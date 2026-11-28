@@ -1,5 +1,5 @@
 import { ORPCError } from '@orpc/server'
-import { AI_BUDGET_SPENT_MESSAGE } from '@tamery/shared/credits'
+import { aiBudgetErrors } from '@tamery/shared/credits'
 import type { MeteredFeature } from '@tamery/shared/usage'
 import { FREE_WEEKLY_LIMITS, usageResetsAt } from '@tamery/shared/usage'
 
@@ -66,9 +66,7 @@ export const usage = {
     }
     if (permissions.check(unlimitedPermission[feature])) {
       if (!(await payForAi(context))) {
-        throw new ORPCError('TOO_MANY_REQUESTS', {
-          message: AI_BUDGET_SPENT_MESSAGE,
-        })
+        throw new ORPCError('AI_BUDGET_SPENT', aiBudgetErrors.AI_BUDGET_SPENT)
       }
       return credits.inPaidSlot(user.id, () => run(skipCount))
     }

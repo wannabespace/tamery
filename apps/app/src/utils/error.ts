@@ -1,10 +1,10 @@
-import { COMMON_ERROR_STATUS_MAP, ORPCError } from '@orpc/client'
+import { ORPCError } from '@orpc/client'
 import {
   PROXY_ERROR_MESSAGE,
   SESSION_EXPIRED_MESSAGE,
   UNKNOWN_ERROR_MESSAGE,
 } from '@tamery/shared/constants'
-import { hasErrorCode } from '@tamery/shared/orpc-error'
+import { ERROR_STATUS, hasErrorCode } from '@tamery/shared/orpc-error'
 import { toast } from 'sonner'
 
 import { fullSignOut } from '~/lib/auth'
@@ -22,7 +22,7 @@ export const isSessionExpiredError = (error: unknown) =>
     error.status === 401) ||
   hasErrorCode(error, 'UNAUTHORIZED')
 
-const errorStatus: Record<string, number | undefined> = COMMON_ERROR_STATUS_MAP
+const errorStatus: Record<string, number | undefined> = ERROR_STATUS
 
 export const isServerError = (error: unknown) =>
   error instanceof ORPCError

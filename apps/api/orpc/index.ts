@@ -4,7 +4,7 @@ import {
   CLIENT_IP_HEADER,
   SESSION_NOT_FOUND_MESSAGE,
 } from '@tamery/shared/constants'
-import { AI_BUDGET_SPENT_MESSAGE } from '@tamery/shared/credits'
+import { aiBudgetErrors } from '@tamery/shared/credits'
 import { decrypt } from '@tamery/shared/crypto-node'
 import type { Permissions } from '@tamery/shared/permissions'
 import { getPermissions } from '@tamery/shared/permissions'
@@ -232,12 +232,11 @@ export const aiPermissionsMiddleware = permissionsWith({ aiKeys: true })
 /** The gate of every AI call Tamery may pay for, after a permissions middleware: `context.payer` is the user's keys, else Tamery while their plan's budget or credits last, holding one of the user's Tamery-paid slots until the handler returns (a chat turn holds its own while it streams). Under `permissionsMiddleware` no key is read, so the call is always Tamery's. */
 export const paidAiMiddleware = os
   .$context<Parameters<typeof payForAi>[0]>()
-  .middleware(async ({ context, next }) => {
+  .errors(aiBudgetErrors)
+  .middleware(async ({ context, errors, next }) => {
     const payer = await payForAi(context)
     if (!payer) {
-      throw new ORPCError('TOO_MANY_REQUESTS', {
-        message: AI_BUDGET_SPENT_MESSAGE,
-      })
+      throw errors.AI_BUDGET_SPENT()
     }
     return payer.keys.length > 0
       ? next({ context: { payer } })

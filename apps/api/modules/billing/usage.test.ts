@@ -115,7 +115,7 @@ test('an unlimited call is held to the AI budget, never the weekly count', async
   expect(await usage.metered(unlimited, feature, run)).toBe('done')
   aiBudgetLeft = false
   await expect(usage.metered(unlimited, feature, run)).rejects.toMatchObject({
-    code: 'TOO_MANY_REQUESTS',
+    code: 'AI_BUDGET_SPENT',
   })
   expect(run).toHaveBeenCalledTimes(1)
   aiBudgetLeft = true
