@@ -12,11 +12,8 @@ const DATABASE_URL =
   'postgres://postgres:postgres@localhost:5432/tamery_test'
 
 Object.assign(process.env, {
-  API_URL: 'https://api.tamery.test',
   DATABASE_URL,
   ENCRYPTION_SECRET: 'test-encryption-secret-of-32-chars',
-  MAIN_URL: 'https://tamery.test',
-  MIN_DESKTOP_VERSION: '0.0.0',
   NODE_ENV: 'test',
   USER_KEY_SECRET: 'test-user-key-secret-of-32-chars',
 })
@@ -28,10 +25,10 @@ mock.module('./subscription', () => ({
 const createIntent = mock(() =>
   Promise.resolve({ status: 'succeeded' } as { status: string })
 )
-const stripe = {
-  customers: { create: () => Promise.resolve({ id: 'cus_test' }) },
-  paymentIntents: { create: createIntent },
-}
+mock.module('~/lib/stripe', () => ({
+  getStripeCustomerId: () => Promise.resolve('cus_test'),
+}))
+const stripe = { paymentIntents: { create: createIntent } }
 
 const database = new URL(DATABASE_URL)
 const admin = new Client({
