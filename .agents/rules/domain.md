@@ -75,6 +75,10 @@ Better Auth's `organization` plugin is remapped to `workspace`; the plugin's `ac
 - **The last owner of a workspace with other members cannot delete their account** (`user.deleteUser.beforeDelete`, which runs before Better Auth deletes the sessions and accounts), as they cannot leave it: the workspace would be left with no one able to name an owner. Workspaces where they are the only member are deleted with the account.
 - **A deleted connection row deletes its local string** once the server confirms the delete (`forgetString` in `createConnectionsCollection`, on all three ways a confirmed delete arrives: the event stream, the catch-up sync and the device's own `remove`), so removing a member wipes what their devices kept, while an optimistic delete the server refuses rolls back with its string intact. `connections.move` therefore sends a member of both workspaces only an upsert: a delete would wipe the secrets their device holds for a **No password** or **Metadata only** connection.
 
+## Plans
+
+- **Getting in stays easy.** Anything that helps someone get their first connection working (the form, parsing, test, diagnosis, Explain with AI on a failed test) is free on every plan, with no quota; plan limits only gate what comes after.
+
 ## Tabs
 
 Tabs live in `connectionResourceStore.tabs` as `{ id, preview?, title? }`, persisted per resource in `localStorage`; import that store from `~/core/connection/stores`. The type lives in the id alone: each tab module registers a kind that matches its ids.

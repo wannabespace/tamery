@@ -30,7 +30,7 @@ import { isShortcutAvailable } from '~/core/keyboard/shortcuts'
 import { useShortcut } from '~/core/keyboard/use-shortcuts'
 import { useActiveWorkspace } from '~/core/workspace/hooks'
 import {
-  checkCanAddConnection,
+  checkWorkspaceEditable,
   isViewOnly,
   VIEW_ONLY_MESSAGE,
 } from '~/core/workspace/utils'
@@ -95,7 +95,7 @@ export const ConnectionsList = () => {
   const viewOnly = isViewOnly(activeWorkspace)
   const navigate = useNavigate()
   useShortcut('newConnection', () => {
-    if (checkCanAddConnection()) {
+    if (checkWorkspaceEditable()) {
       void navigate({ to: '/create' })
     }
   })

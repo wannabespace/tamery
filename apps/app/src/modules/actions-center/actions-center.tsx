@@ -49,7 +49,7 @@ import { openTab } from '~/core/tabs/actions'
 import { tableTabId } from '~/core/tabs/ids'
 import { schemaGroups } from '~/core/tabs/kinds'
 import { useActiveWorkspace } from '~/core/workspace/hooks'
-import { checkCanAddConnection } from '~/core/workspace/utils'
+import { checkWorkspaceEditable } from '~/core/workspace/utils'
 import { globalHooks } from '~/lib/global-hooks'
 import { posthog } from '~/lib/posthog'
 import { chatCommands } from '~/modules/chat/commands'
@@ -402,7 +402,7 @@ export const ActionsCenter = () => {
           'Add new connection…',
           ['new', 'create', 'database'],
           DatabaseAddIcon,
-          () => checkCanAddConnection() && router.navigate({ to: '/create' })
+          () => checkWorkspaceEditable() && router.navigate({ to: '/create' })
         ),
         ...connections,
       ],

@@ -45,7 +45,7 @@ export const workspaceSelection = {
   },
 }
 
-export const checkCanAddConnection = () => {
+export const checkWorkspaceEditable = () => {
   if (
     isViewOnly(
       workspaceSelection.current(getCollections().workspacesCollection.toArray)

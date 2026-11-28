@@ -163,16 +163,22 @@ const AuthPage = () => {
                   'Sign In'
                 )}
               </Button>
-              {isWaiting && (
-                <div className="mb-2 flex flex-col items-center gap-1">
-                  <p className="text-muted-foreground text-center text-xs">
-                    Continue in your browser.
-                  </p>
-                  <Button variant="link-muted" size="xs" onClick={cancelSignIn}>
-                    Cancel
-                  </Button>
-                </div>
-              )}
+              <div className="mb-2 flex min-h-11 flex-col items-center gap-1">
+                {isWaiting && (
+                  <>
+                    <p className="text-muted-foreground text-center text-xs">
+                      Continue in your browser.
+                    </p>
+                    <Button
+                      variant="link-muted"
+                      size="xs"
+                      onClick={cancelSignIn}
+                    >
+                      Cancel
+                    </Button>
+                  </>
+                )}
+              </div>
             </motion.div>
             {failure && (
               <div className="text-muted-foreground flex items-center gap-2 text-sm">

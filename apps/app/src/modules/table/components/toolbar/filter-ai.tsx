@@ -64,9 +64,10 @@ export const useFilterAi = ({
   const { data: enums } = useQuery(
     resourceEnumsQueryOptions({ connectionResource })
   )
+  const { check } = usePermissions()
   const { data: usage } = useQuery({
     ...usageQueryOptions,
-    enabled: !usePermissions().check('ai.filter.unlimited'),
+    enabled: !check('ai.filter.unlimited'),
   })
   const freeAiUsage = usage?.filters && {
     max: usage.filters.max,
