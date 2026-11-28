@@ -22,14 +22,8 @@ import { useLiveQuery } from '@tanstack/react-db'
 import { useQuery } from '@tanstack/react-query'
 import { useParams } from '@tanstack/react-router'
 import { type } from 'arktype'
-import {
-  animate,
-  AnimatePresence,
-  motion,
-  useReducedMotion,
-} from 'motion/react'
+import { AnimatePresence, motion } from 'motion/react'
 import type { ReactNode } from 'react'
-import { useEffect, useRef } from 'react'
 import { useSubscription } from 'seitu/react'
 import { createWebStorageValue } from 'seitu/web'
 
@@ -44,9 +38,8 @@ import {
   openedInvitationId,
   useInvitations,
 } from '~/core/workspace/invitations'
-import { useIsAnonymous } from '~/lib/auth'
 import { orpc } from '~/lib/orpc'
-import { appStore, useIsOnline } from '~/store'
+import { useIsOnline } from '~/store'
 
 type BannerItem = NonNullable<RouterOutputs['banner']>[number]
 
@@ -95,8 +88,6 @@ const typeConfig = {
 
 const INITIAL_DELAY = 1000
 
-const GUEST_TEXT = 'Many features are disabled until you sign in.'
-
 const bannerDismissedValue = createWebStorageValue({
   defaultValue: [],
   key: 'banner-dismissed',
@@ -142,66 +133,6 @@ const Banner = ({
     </div>
   </motion.div>
 )
-
-const SHAKE = { x: [0, -4, 4, -2, 2, 0] }
-
-const GuestBannerContent = ({
-  prompt,
-}: {
-  prompt: { at: number; hint: string | null }
-}) => {
-  const reduceMotion = useReducedMotion()
-  const flashRef = useRef<HTMLSpanElement>(null)
-  const shakeRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    if (!prompt.at || !flashRef.current || !shakeRef.current) {
-      return
-    }
-
-    animate(flashRef.current, { opacity: [1, 0] }, { duration: 0.9 })
-
-    if (!reduceMotion) {
-      animate(shakeRef.current, SHAKE, { duration: 0.3 })
-    }
-  }, [prompt.at, reduceMotion])
-
-  return (
-    <div className="relative flex min-w-0 flex-1 items-center self-stretch">
-      <span
-        ref={flashRef}
-        className="bg-info/20 pointer-events-none absolute -inset-x-4 -inset-y-1 opacity-0"
-      />
-      <div
-        ref={shakeRef}
-        className="relative flex min-w-0 flex-1 items-center gap-2"
-      >
-        {typeConfig.info.icon}
-        <span className="min-w-0 flex-1 truncate leading-none">
-          <span className="font-medium">{GUEST_TEXT}</span>
-          {prompt.hint && (
-            <motion.span
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ duration: 0.2 }}
-              className="ml-3"
-            >
-              {prompt.hint}
-            </motion.span>
-          )}
-        </span>
-        <Button variant="ghost-tint" size="xs" render={<Link to="/auth" />}>
-          Sign in
-          <HugeiconsIcon
-            icon={ArrowRight01Icon}
-            strokeWidth={2}
-            data-icon="inline-end"
-          />
-        </Button>
-      </div>
-    </div>
-  )
-}
 
 const DismissButton = ({ id }: { id: string }) => (
   <Tooltip>
@@ -258,10 +189,6 @@ export const GlobalBanner = () => {
     selector: (state) => (resourceId ? state[resourceId]?.[0] : undefined),
   })
   const isOnline = useIsOnline()
-  const signInPrompt = useSubscription(appStore, {
-    selector: (state) => state.signInPrompt,
-  })
-  const isGuest = useIsAnonymous()
   const dismissed = useSubscription(bannerDismissedValue)
   const delayPassed = useDelay(INITIAL_DELAY)
   const invitation = useInvitations().find(({ id }) => !dismissed.includes(id))
@@ -318,11 +245,6 @@ export const GlobalBanner = () => {
             />
           </Button>
           <DismissButton id={invitation.id} />
-        </Banner>
-      )}
-      {isGuest && (
-        <Banner key="guest" className={typeConfig.info.className}>
-          <GuestBannerContent prompt={signInPrompt} />
         </Banner>
       )}
       {!reconnectingData && waitingSince !== undefined && (

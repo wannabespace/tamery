@@ -1,5 +1,4 @@
 import { getConnectionResourceStore } from '~/core/connection/stores'
-import { permix } from '~/core/user/permissions'
 
 import { resolveTab } from './kinds'
 import type { ConnectionTab } from './types'
@@ -52,22 +51,7 @@ export const removeTabs = (id: string, tabIds: string[]) => {
   }
 }
 
-const closeOtherTabsUnlessMultiple = (id: string, tabId: string) => {
-  if (permix.check('tab.multiple')) {
-    return
-  }
-
-  removeTabs(
-    id,
-    getConnectionResourceStore(id)
-      .get()
-      .tabs.map((tab) => tab.id)
-      .filter((other) => other !== tabId)
-  )
-}
-
 export const ensureTab = (id: string, tabId: string) => {
-  closeOtherTabsUnlessMultiple(id, tabId)
   setTabs(id, (tabs) => {
     if (tabs.some((item) => item.id === tabId)) {
       return tabs
@@ -106,10 +90,6 @@ export const replaceTabId = (id: string, from: string, to: string) => {
 }
 
 export const openTab = (id: string, tabId: string, preview = false) => {
-  // With one tab, the route's `ensureTab` replaces it once the navigation lands: replacing it here would close it before a blocker can keep it.
-  if (!permix.check('tab.multiple')) {
-    return tabId
-  }
   setTabs(id, (tabs) => {
     const existingIndex = tabs.findIndex((item) => item.id === tabId)
 

@@ -49,7 +49,6 @@ import type { ResultChart } from '~/core/table/result-chart'
 import { getResultChart } from '~/core/table/result-chart'
 import { resultGrid } from '~/core/table/result-grid'
 import { ResultsTable } from '~/core/table/results-table'
-import { useIsAnonymous } from '~/lib/auth'
 import { plural } from '~/utils/plural'
 
 import { useRunnerActions } from '../lib/actions'
@@ -72,7 +71,6 @@ const ERROR_TITLES = {
 
 const ResultError = ({ result }: { result: FailedRunnerResult }) => {
   const { fixWithAi } = useRunnerActions()
-  const isAnonymous = useIsAnonymous()
 
   return (
     <IconEmpty
@@ -87,7 +85,6 @@ const ResultError = ({ result }: { result: FailedRunnerResult }) => {
               <Button
                 size="sm"
                 variant="outline"
-                className={isAnonymous ? 'opacity-50' : undefined}
                 onClick={() => fixWithAi(result)}
               />
             }

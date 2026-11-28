@@ -1,4 +1,3 @@
-import { normalizeIP } from '@better-auth/core/utils/ip'
 import { ORPCError, os } from '@orpc/server'
 import type { AiKey } from '@tamery/ai/models'
 import {
@@ -158,29 +157,6 @@ export const authMiddleware = logMiddleware.use(
   })
 )
 
-/** A rate limit key for `authMiddleware` procedures: a guest can mint a new user id at will, so guests are keyed by network. */
-export const callerRateLimitKey = ({
-  context,
-}: {
-  context: {
-    headers: Headers
-    user: { id: string; isAnonymous?: boolean | null }
-  }
-}) =>
-  context.user.isAnonymous
-    ? `ip:${normalizeIP(context.headers.get(CLIENT_IP_HEADER) ?? 'unknown')}`
-    : context.user.id
-
-export const accountMiddleware = authMiddleware.use(({ context, next }) => {
-  if (context.user.isAnonymous) {
-    throw new ORPCError('FORBIDDEN', {
-      message: 'Sign in with an account to continue.',
-    })
-  }
-
-  return next()
-})
-
 export const optionalAuthMiddleware = logMiddleware.use(
   orpc.middleware(async ({ context, next }) => {
     const session = await getSession(context.headers).catch(() => null)
@@ -199,13 +175,7 @@ export const optionalAuthMiddleware = logMiddleware.use(
 )
 
 export const permix = createPermix<Permissions>({
-  onForbidden: ({ context, path }) => {
-    if (context.user.isAnonymous) {
-      throw new ORPCError('FORBIDDEN', {
-        message: 'Sign in with an account to use this feature.',
-      })
-    }
-
+  onForbidden: ({ path }) => {
     throw new ORPCError('FORBIDDEN', {
       message:
         path === 'ai.chat.use'
@@ -246,11 +216,7 @@ const permissionsWith = ({ aiKeys: readsAiKeys }: { aiKeys: boolean }) =>
           decryptConnectionString,
           subscription,
           ...permix.setupContext(
-            getPermissions({
-              hasAiKey: aiKeys.length > 0,
-              subscription,
-              user: session.user,
-            })
+            getPermissions({ hasAiKey: aiKeys.length > 0, subscription })
           ),
         },
       })

@@ -34,7 +34,6 @@ import {
   sensitiveSessionMiddleware,
 } from 'better-auth/api'
 import {
-  anonymous,
   bearer,
   emailOTP,
   lastLoginMethod,
@@ -274,7 +273,7 @@ export const auth = betterAuth({
             properties: { app: 'api' },
           })
 
-          if (resend && !user.isAnonymous) {
+          if (resend) {
             const [firstName = '', ...lastName] = user.name.split(' ')
 
             await resend.contacts.create({
@@ -666,7 +665,6 @@ export const auth = betterAuth({
     },
     lastLoginMethod(),
     emailHarmony({ normalizer: normalizeEmail }),
-    anonymous(),
   ],
   rateLimit: {
     customRules: {

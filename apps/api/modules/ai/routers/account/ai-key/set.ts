@@ -3,12 +3,12 @@ import { logProviderError } from '@tamery/ai/provider-error'
 import { type } from 'arktype'
 
 import { aiKey } from '~/modules/billing/ai-key'
-import { accountMiddleware, orpc } from '~/orpc'
+import { authMiddleware, orpc } from '~/orpc'
 
 import { aiKeyProvider } from './provider'
 
 export const set = orpc
-  .use(accountMiddleware)
+  .use(authMiddleware)
   .input(
     type({
       key: type('string.trim').to('0 < string <= 500'),

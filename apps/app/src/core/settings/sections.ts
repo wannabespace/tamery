@@ -32,7 +32,6 @@ export const settingsSections = [
     group: 'Account',
     icon: UserCircleIcon,
     label: 'Account',
-    needsAccount: true,
     keywords: [
       'Sessions',
       'Sign out other devices',
@@ -46,7 +45,6 @@ export const settingsSections = [
     group: 'Account',
     icon: CrownIcon,
     label: 'Plan',
-    needsAccount: true,
     keywords: [
       'Pro',
       'Team',
@@ -69,7 +67,6 @@ export const settingsSections = [
     group: 'Account',
     icon: SquareLock02Icon,
     label: 'Security',
-    needsAccount: true,
     keywords: [
       'Sign-in methods',
       'Email',

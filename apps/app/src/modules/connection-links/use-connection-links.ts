@@ -8,7 +8,7 @@ import { useEffect } from 'react'
 import { getCollections } from '~/core/collections'
 import { findResource } from '~/core/connection/resources'
 import {
-  checkCanAddConnection,
+  checkWorkspaceEditable,
   workspaceSelection,
 } from '~/core/workspace/utils'
 import { posthog } from '~/lib/posthog'
@@ -79,7 +79,7 @@ export const useConnectionLinks = () => {
           params: { resourceId },
           to: '/connection/$resourceId',
         })
-      } else if (checkCanAddConnection(connectionsCollection.size)) {
+      } else if (checkWorkspaceEditable()) {
         await navigate({ state: { connectionLink: link }, to: '/create' })
       }
     }

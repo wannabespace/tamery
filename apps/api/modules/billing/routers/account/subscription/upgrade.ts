@@ -13,7 +13,7 @@ import {
   stripePrices,
   timedOutUnderLock,
 } from '~/lib/stripe'
-import { accountMiddleware, orpc } from '~/orpc'
+import { authMiddleware, orpc } from '~/orpc'
 
 import { getSubscription, tamerySubscriptions } from '../../../subscription'
 import { billingDestination } from './billing-destination'
@@ -21,7 +21,7 @@ import { billingDestination } from './billing-destination'
 const DEFAULT_TEAM_SEATS = 2
 
 export const upgrade = orpc
-  .use(accountMiddleware)
+  .use(authMiddleware)
   .input(
     type({
       cancelUrl: billingDestination,

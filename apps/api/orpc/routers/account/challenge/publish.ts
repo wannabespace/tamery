@@ -1,6 +1,6 @@
 import { type } from 'arktype'
 
-import { accountMiddleware, orpc } from '~/orpc'
+import { authMiddleware, orpc } from '~/orpc'
 
 import {
   challengeDeviceRedis,
@@ -11,7 +11,7 @@ import {
 const NEW_USER_WINDOW_MS = 10 * 60 * 1000
 
 export const publish = orpc
-  .use(accountMiddleware)
+  .use(authMiddleware)
   .input(type({ codeChallenge: 'string' }))
   .errors({
     NOT_FOUND: {

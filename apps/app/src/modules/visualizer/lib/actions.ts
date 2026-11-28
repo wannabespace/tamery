@@ -13,7 +13,6 @@ import type { TableDialogRequest } from '~/core/table/table-dialog'
 import type { ColumnReference } from '~/core/table/use-reference-targets'
 import { openTab } from '~/core/tabs/actions'
 import { tableTabId } from '~/core/tabs/ids'
-import { checkOrUpgrade } from '~/core/user/permissions'
 import { openNewWindow } from '~/utils/new-window'
 
 import type { DiagramActions } from './context'
@@ -113,9 +112,7 @@ export const useDiagramActions = ({
         to: '/connection/$resourceId/$tabId' as const,
       }
       if (newWindow) {
-        if (checkOrUpgrade('tab.multiple')) {
-          openNewWindow(router.buildLocation(location).href)
-        }
+        openNewWindow(router.buildLocation(location).href)
         return
       }
       openTab(connectionResource.id, tableTabId(table.schema, table.table))

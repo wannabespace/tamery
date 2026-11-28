@@ -23,7 +23,7 @@ It works with **PostgreSQL**, **TimescaleDB**, **MySQL**, **MariaDB**, **SQL Ser
    yay -S tamery-bin            # Arch Linux
    ```
 
-2. Sign in. Or skip it on desktop with **Continue without an account**.
+2. Sign in.
 3. Paste a connection string. Or an `.env` file, a JDBC URL, a `psql` command. Tamery figures it out.
 4. Open a table or run a query.
 

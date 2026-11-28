@@ -8,7 +8,7 @@ import { type } from 'arktype'
 import { redis } from '~/lib/redis'
 import { aiUsage } from '~/modules/billing/ai-usage'
 import { usage } from '~/modules/billing/usage'
-import { orpc, permissionsMiddleware, permix } from '~/orpc'
+import { orpc, permissionsMiddleware } from '~/orpc'
 
 const limiter = new RedisRateLimiter(redis, {
   maxRequests: 100,
@@ -18,7 +18,6 @@ const limiter = new RedisRateLimiter(redis, {
 
 export const filters = orpc
   .use(permissionsMiddleware)
-  .use(permix.checkMiddleware('ai.filter.use'))
   .use(ratelimit({ key: ({ context }) => context.user.id, limiter }))
   .input(
     type({

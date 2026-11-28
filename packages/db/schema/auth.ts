@@ -13,7 +13,6 @@ export const users = d.snakeCase.table('users', {
   email: d.text().notNull().unique(),
   emailVerified: d.boolean().default(false).notNull(),
   image: d.text(),
-  isAnonymous: d.boolean().default(false),
   name: d.text().notNull(),
   normalizedEmail: d.text().unique(),
   stripeCustomerId: d.text(),

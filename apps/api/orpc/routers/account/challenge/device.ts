@@ -2,12 +2,12 @@ import { formatDeviceLabel } from '@tamery/shared/device-label'
 import { type } from 'arktype'
 
 import { locateIp } from '~/lib/geo-ip'
-import { accountMiddleware, orpc } from '~/orpc'
+import { authMiddleware, orpc } from '~/orpc'
 
 import { challengeDeviceRedis } from './code-challenge'
 
 export const device = orpc
-  .use(accountMiddleware)
+  .use(authMiddleware)
   .input(type({ codeChallenge: 'string' }))
   .handler(async ({ input }) => {
     const found = await challengeDeviceRedis.get(input.codeChallenge)

@@ -3,7 +3,7 @@ import { RedisRateLimiter } from '@orpc/ratelimit/redis'
 import { machineAttestationInput } from '@tamery/shared/machine'
 
 import { redis } from '~/lib/redis'
-import { accountMiddleware, orpc } from '~/orpc'
+import { authMiddleware, orpc } from '~/orpc'
 
 import { machineAttestation } from './attestation'
 
@@ -14,7 +14,7 @@ const limiter = new RedisRateLimiter(redis, {
 })
 
 export const attest = orpc
-  .use(accountMiddleware)
+  .use(authMiddleware)
   .use(ratelimit({ key: ({ context }) => context.user.id, limiter }))
   .input(machineAttestationInput)
   .handler(async ({ context, input }) => {

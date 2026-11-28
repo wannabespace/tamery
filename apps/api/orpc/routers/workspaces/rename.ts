@@ -5,13 +5,13 @@ import { type } from 'arktype'
 import { and, eq, inArray } from 'drizzle-orm'
 
 import { workspaceMemberIds, workspaceSlug } from '~/lib/workspace'
-import { accountMiddleware, orpc } from '~/orpc'
+import { authMiddleware, orpc } from '~/orpc'
 
 import { publisher } from './events'
 import { workspaceRows } from './sync'
 
 export const rename = orpc
-  .use(accountMiddleware)
+  .use(authMiddleware)
   .input(type({ name: 'string > 0', workspaceId: 'string.uuid.v7' }))
   .errors({
     FORBIDDEN: { message: 'Only owners and admins can rename this workspace.' },

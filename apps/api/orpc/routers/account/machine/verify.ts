@@ -1,11 +1,11 @@
 import { machineAttestationInput } from '@tamery/shared/machine'
 
-import { accountMiddleware, orpc } from '~/orpc'
+import { authMiddleware, orpc } from '~/orpc'
 
 import { machineAttestation } from './attestation'
 
 export const verify = orpc
-  .use(accountMiddleware)
+  .use(authMiddleware)
   .input(machineAttestationInput)
   .handler(
     async ({ context, input }) =>

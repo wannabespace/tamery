@@ -29,7 +29,6 @@ import { useShortcut } from '~/core/keyboard/use-shortcuts'
 import { resourceRowsQueryKey } from '~/core/queries/rows/list'
 import { resourceTableTotalQueryKey } from '~/core/queries/rows/total'
 import { checkOrUpgrade } from '~/core/user/permissions'
-import { useIsAnonymous } from '~/lib/auth'
 import { queryClient } from '~/lib/query-client'
 import { plural } from '~/utils/plural'
 
@@ -86,7 +85,6 @@ export const SeedPanel = ({
   }, [])
 
   const { hasReachedLimit, remaining, unlimited } = useSeedQuota()
-  const isGuest = useIsAnonymous()
 
   const columnGenerators = Object.fromEntries(
     columns.map((column): [string, Generator] => {
@@ -237,7 +235,6 @@ export const SeedPanel = ({
             <Button
               variant="link"
               size="xs"
-              className={isGuest ? 'opacity-50' : undefined}
               onClick={() => checkOrUpgrade('seed.unlimited')}
             >
               Upgrade
@@ -257,9 +254,6 @@ export const SeedPanel = ({
                   hasReachedLimit ? checkOrUpgrade('seed.unlimited') : seed()
                 }
                 disabled={isPending || (!canSeed && !hasReachedLimit)}
-                className={
-                  isGuest && hasReachedLimit ? 'opacity-50' : undefined
-                }
               />
             }
           >

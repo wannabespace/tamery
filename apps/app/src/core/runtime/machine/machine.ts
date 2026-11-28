@@ -164,9 +164,7 @@ const unpair = async (pairing: MachinePairing) => {
 
 const getThisComputerAccount = async () => {
   const [user, token] = [await getSessionUser(), bearerToken.get()]
-  return user && !user.isAnonymous && token
-    ? { email: user.email, id: user.id, token }
-    : null
+  return user && token ? { email: user.email, id: user.id, token } : null
 }
 
 export const machine = {
@@ -262,7 +260,7 @@ export const machine = {
   unpair,
   unpairAll: () =>
     Promise.all(Object.values(machinePairings.get()).map(unpair)),
-  /** On sign-in, unless the user turned it off. A guest has no other device to serve. */
+  /** On sign-in, unless the user turned it off. */
   startThisComputer: async () => {
     const account = await getThisComputerAccount()
     if (window.electron && account) {
@@ -307,7 +305,7 @@ export const machine = {
   turnThisComputerOff: async () => {
     await window.electron?.machine.turnOff()
   },
-  /** On sign-out or a guest's upgrade: this desktop's machine leaves the account with it, and forgets the browsers it allowed. */
+  /** On sign-out: this desktop's machine leaves the account with it, and forgets the browsers it allowed. */
   forgetThisComputer: async (signedOutToken: string | null) => {
     const id = getThisMachineId()
     await window.electron?.machine.forget(signedOutToken)

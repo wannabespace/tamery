@@ -1,6 +1,5 @@
 import { db } from '@tamery/db'
 import { shares, users } from '@tamery/db/schema'
-import { SHARE_ACCOUNT_MESSAGE } from '@tamery/shared/constants'
 import { SyncType } from '@tamery/shared/enums/sync-type'
 import { NEW_SHARE, shareSaveInput } from '@tamery/shared/share'
 import { FREE_SHARE_LIMIT_MESSAGE } from '@tamery/shared/usage'
@@ -14,7 +13,6 @@ export const save = orpc
   .use(permissionsMiddleware)
   .input(shareSaveInput)
   .errors({
-    ACCOUNT_REQUIRED: { message: SHARE_ACCOUNT_MESSAGE },
     FORBIDDEN: { message: FREE_SHARE_LIMIT_MESSAGE },
     NOT_FOUND: { message: 'This share or its connection no longer exists.' },
     NOT_SYNCED: {
@@ -26,9 +24,6 @@ export const save = orpc
     },
   })
   .handler(async ({ context, errors, input }) => {
-    if (context.user.isAnonymous) {
-      throw errors.ACCOUNT_REQUIRED()
-    }
     const { id, password } = input
     const resource = await db.query.connectionsResources.findFirst({
       columns: { id: true },

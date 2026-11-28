@@ -10,7 +10,6 @@ import { motion } from 'motion/react'
 import { useEffect, useState } from 'react'
 
 import { TitleBar } from '~/components/title-bar'
-import { resetGuestState } from '~/core/user/permissions'
 import {
   authClient,
   bearerToken,
@@ -34,7 +33,7 @@ const signInUrl = (type: 'web' | 'desktop') => {
 
 const AuthPage = () => {
   const router = useRouter()
-  const { data: session, refetch } = authClient.useSession()
+  const { refetch } = authClient.useSession()
   const [verifier, setVerifier] = useState<string | null>(null)
   const [codeChallenge, setCodeChallenge] = useState<string | null>(null)
 
@@ -78,30 +77,14 @@ const AuthPage = () => {
   const { mutate: exchange } = useMutation(
     orpc.account.challenge.exchange.mutationOptions({
       onSuccess: async (exchangeData) => {
-        const wasGuest = !!session?.user.isAnonymous
         bearerToken.set(exchangeData.token)
         await refetch()
-
-        if (wasGuest) {
-          await resetGuestState()
-        }
-
         await router.navigate({ href: lastLocationStorageValue.get() ?? '/' })
         posthog.capture('signed_in')
         successAuthToast(!!exchangeData.newUser)
       },
     })
   )
-
-  const { mutate: continueAnonymously, isPending: isContinuing } = useMutation({
-    meta: { event: 'signed_in_as_guest' },
-    mutationFn: () =>
-      authClient.signIn.anonymous({ fetchOptions: { throw: true } }),
-    onSuccess: async () => {
-      await refetch()
-      router.navigate({ to: '/' })
-    },
-  })
 
   useEffect(() => {
     if (!data?.ready || !codeChallenge || !verifier) {
@@ -180,20 +163,22 @@ const AuthPage = () => {
                   'Sign In'
                 )}
               </Button>
-              {isWaiting ? (
-                <div className="mb-2 flex flex-col items-center gap-1">
-                  <p className="text-muted-foreground text-center text-xs">
-                    Continue in your browser.
-                  </p>
-                  <Button variant="link-muted" size="xs" onClick={cancelSignIn}>
-                    Cancel
-                  </Button>
-                </div>
-              ) : (
-                <p className="text-muted-foreground mb-4 text-center text-xs">
-                  Sign-in unlocks AI and cloud sync.
-                </p>
-              )}
+              <div className="mb-2 flex min-h-11 flex-col items-center gap-1">
+                {isWaiting && (
+                  <>
+                    <p className="text-muted-foreground text-center text-xs">
+                      Continue in your browser.
+                    </p>
+                    <Button
+                      variant="link-muted"
+                      size="xs"
+                      onClick={cancelSignIn}
+                    >
+                      Cancel
+                    </Button>
+                  </>
+                )}
+              </div>
             </motion.div>
             {failure && (
               <div className="text-muted-foreground flex items-center gap-2 text-sm">
@@ -206,37 +191,6 @@ const AuthPage = () => {
               </div>
             )}
           </div>
-          {window.electron && (
-            <motion.div
-              className="relative mx-auto mt-auto w-full max-w-87.5 pt-10 will-change-transform"
-              initial={{
-                opacity: 0,
-                transform: 'translateY(10px)',
-                filter: 'blur(4px)',
-              }}
-              animate={{
-                opacity: 1,
-                transform: 'translateY(0)',
-                filter: 'none',
-              }}
-              transition={{ duration: 0.5, delay: 0.6 }}
-            >
-              <Button
-                className="w-full"
-                variant="outline"
-                disabled={isContinuing}
-                onClick={() =>
-                  session?.user.isAnonymous
-                    ? router.navigate({
-                        href: lastLocationStorageValue.get() ?? '/',
-                      })
-                    : continueAnonymously()
-                }
-              >
-                Continue without an account
-              </Button>
-            </motion.div>
-          )}
         </div>
       </div>
     </>

@@ -29,14 +29,12 @@ import {
 } from '~/core/workspace/invitations'
 import { workspaceSelection } from '~/core/workspace/utils'
 import { WorkspaceNameDialog } from '~/core/workspace/workspace-name-dialog'
-import { useIsAnonymous } from '~/lib/auth'
 import { posthog } from '~/lib/posthog'
 import { useIsOnline } from '~/store'
 
 export const WorkspaceSwitcher = () => {
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
-  const isAnonymous = useIsAnonymous()
   const [createOpen, setCreateOpen] = useState(false)
   const { data: activeWorkspace, workspaces } = useActiveWorkspace()
   const isOnline = useIsOnline()
@@ -161,11 +159,7 @@ export const WorkspaceSwitcher = () => {
               )}
             </span>
           </DropdownMenuItem>
-          <DropdownMenuItem
-            className={isAnonymous ? 'opacity-50' : undefined}
-            disabled={!isOnline}
-            onClick={handleCreate}
-          >
+          <DropdownMenuItem disabled={!isOnline} onClick={handleCreate}>
             <HugeiconsIcon icon={PlusSignIcon} strokeWidth={2} />
             Create workspace
           </DropdownMenuItem>

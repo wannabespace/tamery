@@ -35,7 +35,6 @@ import { ResourceLabel } from '~/core/connection/resource-label'
 import type { Connection, ConnectionResource } from '~/core/connection/sync'
 import { useConnectionResourceLinkParams } from '~/core/connection/use-connection-resource-link-params'
 import { connectionResourcesQueryOptions } from '~/core/queries/connection/resources'
-import { checkOrUpgrade, usePermissions } from '~/core/user/permissions'
 import { useActiveWorkspace } from '~/core/workspace/hooks'
 import { isViewOnly } from '~/core/workspace/utils'
 import { queryClient } from '~/lib/query-client'
@@ -168,9 +167,6 @@ const ConnectionsDropdown = ({
   const [open, setOpen] = useState(false)
   const { connectionStringsCollection } = useCollections()
   const lastOpenedResources = useSubscription(lastOpenedResourcesStorageValue)
-  const atGuestLimit = !usePermissions().check('connection.create', {
-    count: groups.length,
-  })
   const viewOnly = isViewOnly(useActiveWorkspace().data)
 
   return (
@@ -251,18 +247,8 @@ const ConnectionsDropdown = ({
         })}
         <DropdownMenuSeparator />
         <DropdownMenuItem
-          className={atGuestLimit ? 'opacity-50' : undefined}
           disabled={viewOnly}
-          render={
-            <Link
-              to="/create"
-              activateOn="click"
-              disabled={atGuestLimit || viewOnly}
-            />
-          }
-          onClick={() =>
-            checkOrUpgrade('connection.create', { count: groups.length })
-          }
+          render={<Link to="/create" activateOn="click" disabled={viewOnly} />}
         >
           <HugeiconsIcon
             icon={PlusSignIcon}
