@@ -10,26 +10,18 @@ import {
 } from '@tamery/ui/components/custom/settings-group'
 import { useState } from 'react'
 
-import { useHasAccount } from '~/lib/auth'
-import { promptSignIn } from '~/store'
-
 import { AddProvider } from './add-ai-provider'
 import { AiKeyDialog } from './ai-key-dialog'
 import type { SavedAiKey } from './ai-provider-row'
 import { ProviderRow } from './ai-provider-row'
 
 export const AiProviders = ({ aiKeys }: { aiKeys: SavedAiKey[] }) => {
-  const hasAccount = useHasAccount()
   const [editing, setEditing] = useState<AiKeyProvider | null>(null)
   const isSaved = (provider: AiKeyProvider) =>
     aiKeys.some((aiKey) => aiKey.provider === provider)
   const available = objectEntries(AI_KEY_PROVIDERS).filter(
     ([provider]) => !isSaved(provider)
   )
-  const add = (provider: AiKeyProvider) =>
-    hasAccount
-      ? setEditing(provider)
-      : promptSignIn('AI features need an account.')
 
   return (
     <>
@@ -40,7 +32,7 @@ export const AiProviders = ({ aiKeys }: { aiKeys: SavedAiKey[] }) => {
           available.length > 0 && (
             <AddProvider
               providers={available}
-              onPick={add}
+              onPick={setEditing}
               trigger={
                 <Button
                   size="icon-xs"
@@ -68,7 +60,7 @@ export const AiProviders = ({ aiKeys }: { aiKeys: SavedAiKey[] }) => {
           >
             <AddProvider
               providers={available}
-              onPick={add}
+              onPick={setEditing}
               trigger={<Button size="sm" variant="outline" />}
             >
               Add provider

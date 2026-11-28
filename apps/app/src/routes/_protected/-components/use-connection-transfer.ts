@@ -7,14 +7,12 @@ import { useCollections } from '~/core/collections'
 import { createConnection } from '~/core/connection/save'
 import type { Connection } from '~/core/connection/sync'
 import { defaultRunsOn } from '~/core/runtime/machine/pairing'
-import { checkOrUpgrade } from '~/core/user/permissions'
 import { useActiveWorkspace } from '~/core/workspace/hooks'
 import { orpc } from '~/lib/orpc'
 import { useIsOnline } from '~/store'
 
 export const useConnectionTransfer = (connection: Connection) => {
-  const { connectionStringsCollection, connectionsCollection } =
-    useCollections()
+  const { connectionStringsCollection } = useCollections()
   const { workspaces } = useActiveWorkspace()
   const isOnline = useIsOnline()
   const editableWorkspaces = workspaces.filter((workspace) =>
@@ -59,15 +57,7 @@ export const useConnectionTransfer = (connection: Connection) => {
       : moveTargets,
     isOnline,
     moveTargets,
-    onCopyTo: (workspaceId: string) => {
-      if (
-        checkOrUpgrade('connection.create', {
-          count: connectionsCollection.size,
-        })
-      ) {
-        copyTo.mutate(workspaceId)
-      }
-    },
+    onCopyTo: copyTo.mutate,
     onMoveTo: moveTo.mutate,
   }
 }

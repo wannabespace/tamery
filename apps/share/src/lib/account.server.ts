@@ -16,7 +16,7 @@ export const api: ORPCRouter = createORPCClient(
 )
 
 const sessionResponse = type({
-  user: { email: 'string', isAnonymous: 'boolean | null' },
+  user: { email: 'string' },
 }).or('null')
 
 export const getSessionUser = async () => {
@@ -28,7 +28,7 @@ export const getSessionUser = async () => {
     return answer.ok ? answer.json() : null
   })
   const session = sessionResponse(response.unwrapOr(null))
-  if (session instanceof type.errors || !session || session.user.isAnonymous) {
+  if (session instanceof type.errors || !session) {
     return null
   }
   return { email: session.user.email }

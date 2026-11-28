@@ -7,9 +7,8 @@ import {
 import { hasErrorCode } from '@tamery/shared/orpc-error'
 import { toast } from 'sonner'
 
-import { fullSignOut, isAnonymous } from '~/lib/auth'
+import { fullSignOut } from '~/lib/auth'
 import { isAuthLocation } from '~/lib/last-location'
-import { promptSignIn } from '~/store'
 
 const getErrorMessage = (error: unknown) =>
   (error instanceof ORPCError && error.message) ||
@@ -68,11 +67,6 @@ export const handleError = async (
   }
 
   if (context?.silent) {
-    return
-  }
-
-  if (hasErrorCode(error, 'FORBIDDEN') && isAnonymous() && !isAuthLocation()) {
-    promptSignIn(error.message)
     return
   }
 

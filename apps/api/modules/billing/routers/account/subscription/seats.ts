@@ -8,7 +8,7 @@ import normalizeEmail from 'validator/lib/normalizeEmail.js'
 import { env } from '~/env'
 import { redis } from '~/lib/redis'
 import { sendEmail } from '~/lib/resend'
-import { accountMiddleware, orpc } from '~/orpc'
+import { authMiddleware, orpc } from '~/orpc'
 
 import {
   getAssignableSeats,
@@ -40,7 +40,7 @@ const getOwnTeam = async (userId: string) => {
     : null
 }
 
-const list = orpc.use(accountMiddleware).handler(async ({ context }) => {
+const list = orpc.use(authMiddleware).handler(async ({ context }) => {
   const team = await getOwnTeam(context.user.id)
 
   if (!team) {
@@ -55,7 +55,7 @@ const list = orpc.use(accountMiddleware).handler(async ({ context }) => {
 })
 
 const add = orpc
-  .use(accountMiddleware)
+  .use(authMiddleware)
   .input(type({ email: 'string.trim |> string.lower |> string.email' }))
   .errors({
     BAD_REQUEST: { message: 'You already have a seat on your own plan.' },
@@ -154,7 +154,7 @@ const add = orpc
   })
 
 const remove = orpc
-  .use(accountMiddleware)
+  .use(authMiddleware)
   .input(type({ id: 'string.uuid.v7' }))
   .handler(async ({ context, input }) => {
     const team = await getOwnTeam(context.user.id)

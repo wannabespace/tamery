@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { type } from 'arktype'
 import { createWebStorageValue } from 'seitu/web'
 
-import { useHasAccount } from '~/lib/auth'
+import { useIsSignedIn } from '~/lib/auth'
 import type { ORPCOutputs } from '~/lib/orpc'
 import { orpc } from '~/lib/orpc'
 
@@ -37,10 +37,10 @@ export const isActiveSubscription = ({ status }: { status: string | null }) =>
   )
 
 export const useSubscription = () => {
-  const hasAccount = useHasAccount()
+  const isSignedIn = useIsSignedIn()
   const { data: list, isLoading } = useQuery({
     ...subscriptionsQueryOptions,
-    enabled: hasAccount,
+    enabled: isSignedIn,
   })
 
   const subscription = list?.find(isActiveSubscription) ?? null

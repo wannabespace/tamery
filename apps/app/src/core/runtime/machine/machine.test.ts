@@ -8,7 +8,7 @@ const turnOn = mock((_input: object) =>
 mock.module('~/core/collections', () => ({ getCollections: () => ({}) }))
 mock.module('~/lib/auth', () => ({
   bearerToken: { get: () => account.token },
-  getSessionUser: () => Promise.resolve({ ...account, isAnonymous: false }),
+  getSessionUser: () => Promise.resolve(account),
 }))
 mock.module('~/lib/orpc', () => ({ orpc: {} }))
 mock.module('~/lib/posthog', () => ({ posthog: { capture: () => null } }))

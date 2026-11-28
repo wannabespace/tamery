@@ -6,11 +6,10 @@ import { type } from 'arktype'
 
 import { aiUsage } from '~/modules/billing/ai-usage'
 import { usage } from '~/modules/billing/usage'
-import { orpc, permissionsMiddleware, permix } from '~/orpc'
+import { orpc, permissionsMiddleware } from '~/orpc'
 
 export const completeQuery = orpc
   .use(permissionsMiddleware)
-  .use(permix.checkMiddleware('ai.query.complete'))
   .input(
     type({
       context: `string <= ${AI_QUERY_LIMITS.context}`,

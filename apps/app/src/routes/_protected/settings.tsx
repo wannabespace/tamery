@@ -30,7 +30,6 @@ import { Fragment, useRef, useState } from 'react'
 import { ShortcutKbd } from '~/core/keyboard/shortcut-kbd'
 import { settingsSections } from '~/core/settings/sections'
 import { useGoBack } from '~/hooks/use-go-back'
-import { useHasAccount } from '~/lib/auth'
 import { useNavigatorSearch } from '~/modules/navigator/keyboard'
 import {
   resourcePanelClassName,
@@ -43,12 +42,8 @@ const SettingsPage = () => {
   const { section } = useParams({ strict: false })
   const navigate = useNavigate()
   const pageRef = useRef<HTMLDivElement>(null)
-  const hasAccount = useHasAccount()
-  const sections = settingsSections.filter(
-    ({ needsAccount }) => hasAccount || !needsAccount
-  )
   const [search, setSearch] = useState('')
-  const results = sections.flatMap((page) => {
+  const results = settingsSections.flatMap((page) => {
     const hit = matchesSearch(search, page.label, page.group)
       ? null
       : page.keywords.find((keyword) => matchesSearch(search, keyword))
@@ -164,7 +159,7 @@ const SettingsPage = () => {
             <h1
               className={cn(smallItemInsetClassName, 'text-xl font-semibold')}
             >
-              {sections.find(({ slug }) => slug === section)?.label}
+              {settingsSections.find(({ slug }) => slug === section)?.label}
             </h1>
             <Outlet />
           </section>

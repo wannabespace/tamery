@@ -12,7 +12,7 @@ import { getCapabilities } from '~/core/catalog/capabilities'
 import { useConnectionContext } from '~/core/connection/route'
 import { resourceEnumsQueryOptions } from '~/core/queries/enums/list'
 import { schemaNotes } from '~/core/schema-notes/notes'
-import { checkOrUpgrade, usePermissions } from '~/core/user/permissions'
+import { usePermissions } from '~/core/user/permissions'
 import { usageQueryOptions } from '~/core/user/usage'
 import { orpc } from '~/lib/orpc'
 import { posthog } from '~/lib/posthog'
@@ -64,10 +64,9 @@ export const useFilterAi = ({
   const { data: enums } = useQuery(
     resourceEnumsQueryOptions({ connectionResource })
   )
-  const { check } = usePermissions()
   const { data: usage } = useQuery({
     ...usageQueryOptions,
-    enabled: check('ai.filter.use') && !check('ai.filter.unlimited'),
+    enabled: !usePermissions().check('ai.filter.unlimited'),
   })
   const freeAiUsage = usage?.filters && {
     max: usage.filters.max,
@@ -198,27 +197,22 @@ export const FilterAskAiItem = ({
 }: {
   ai: FilterAi
   prompt: string
-}) => {
-  const aiLocked = !usePermissions().check('ai.filter.use')
-
-  return (
-    <CommandItem
-      value={`ai:${prompt.toLowerCase()}`}
-      disabled={!ai.canAsk}
-      className={aiLocked ? 'opacity-50' : undefined}
-      onSelect={() => checkOrUpgrade('ai.filter.use') && ai.ask(prompt)}
-    >
-      <HugeiconsIcon
-        icon={SparklesIcon}
-        strokeWidth={2}
-        className="text-primary/75 size-4"
-      />
-      <span className="min-w-0 flex-1 truncate">Ask AI: “{prompt}”</span>
-      {ai.freeAiUsage && (
-        <CommandShortcut>
-          {ai.freeAiUsage.remaining}/{ai.freeAiUsage.max} left
-        </CommandShortcut>
-      )}
-    </CommandItem>
-  )
-}
+}) => (
+  <CommandItem
+    value={`ai:${prompt.toLowerCase()}`}
+    disabled={!ai.canAsk}
+    onSelect={() => ai.ask(prompt)}
+  >
+    <HugeiconsIcon
+      icon={SparklesIcon}
+      strokeWidth={2}
+      className="text-primary/75 size-4"
+    />
+    <span className="min-w-0 flex-1 truncate">Ask AI: “{prompt}”</span>
+    {ai.freeAiUsage && (
+      <CommandShortcut>
+        {ai.freeAiUsage.remaining}/{ai.freeAiUsage.max} left
+      </CommandShortcut>
+    )}
+  </CommandItem>
+)

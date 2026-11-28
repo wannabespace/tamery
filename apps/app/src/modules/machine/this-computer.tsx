@@ -6,7 +6,6 @@ import type { ReactNode } from 'react'
 
 import { machine } from '~/core/runtime/machine/machine'
 import { thisMachineQuery } from '~/core/runtime/machine/pairing'
-import { useHasAccount } from '~/lib/auth'
 
 import { OnlineStatus } from './online-status'
 
@@ -38,7 +37,6 @@ const describeStatus = (
 /** Desktop only: this computer's row among the account's machines. */
 export const ThisComputerRow = ({ name }: { name: string | null }) => {
   const { data: status } = useQuery(thisMachineQuery)
-  const hasAccount = useHasAccount()
   const turnOn = useMutation({
     meta: { event: 'machine_shared' },
     mutationFn: machine.turnThisComputerOn,
@@ -50,14 +48,11 @@ export const ThisComputerRow = ({ name }: { name: string | null }) => {
   const error = turnOn.error ?? turnOff.error
   const isTurningOn = turnOn.isPending && !!status?.turnedOff
 
-  let description = describeStatus(status)
-  if (!hasAccount) {
-    description = 'Sign in to use this computer from your other devices.'
-  } else if (error) {
-    description = (
-      <span className="text-destructive wrap-break-word">{error.message}</span>
-    )
-  }
+  const description = error ? (
+    <span className="text-destructive wrap-break-word">{error.message}</span>
+  ) : (
+    describeStatus(status)
+  )
 
   return (
     <SettingsRow
@@ -74,7 +69,7 @@ export const ThisComputerRow = ({ name }: { name: string | null }) => {
       }
       description={description}
     >
-      {hasAccount && status && (
+      {status && (
         <Button
           variant="outline"
           size="sm"

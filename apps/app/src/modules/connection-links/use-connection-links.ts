@@ -79,7 +79,7 @@ export const useConnectionLinks = () => {
           params: { resourceId },
           to: '/connection/$resourceId',
         })
-      } else if (checkCanAddConnection(connectionsCollection.size)) {
+      } else if (checkCanAddConnection()) {
         await navigate({ state: { connectionLink: link }, to: '/create' })
       }
     }

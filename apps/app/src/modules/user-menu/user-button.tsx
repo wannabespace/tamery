@@ -4,7 +4,6 @@ import {
   GithubIcon,
   Globe02Icon,
   HistoryIcon,
-  Login03Icon,
   Logout03Icon,
   Message01Icon,
   NewTwitterIcon,
@@ -100,19 +99,11 @@ export const UserButton = ({
       <DropdownMenuContent className="min-w-56" side={side} align={align}>
         <div className="flex flex-col px-2 py-1.5 leading-tight">
           <span className="text-sm font-medium">{data?.user.name}</span>
-          {!data?.user.isAnonymous && (
-            <span className="text-muted-foreground text-xs">
-              {data?.user.email}
-            </span>
-          )}
+          <span className="text-muted-foreground text-xs">
+            {data?.user.email}
+          </span>
         </div>
         <DropdownMenuSeparator />
-        {data?.user.isAnonymous && (
-          <DropdownMenuItem render={<Link to="/auth" activateOn="click" />}>
-            <HugeiconsIcon icon={Login03Icon} strokeWidth={2} />
-            Sign in
-          </DropdownMenuItem>
-        )}
         <DropdownMenuItem render={<Link to="/settings" activateOn="click" />}>
           <HugeiconsIcon icon={Settings02Icon} strokeWidth={2} />
           Settings
@@ -120,12 +111,10 @@ export const UserButton = ({
             <ShortcutKbd shortcut="settings" />
           </DropdownMenuShortcut>
         </DropdownMenuItem>
-        {!data?.user.isAnonymous && (
-          <DropdownMenuItem onClick={() => window.open(sharesUrl, '_blank')}>
-            <HugeiconsIcon icon={Share08Icon} strokeWidth={2} />
-            Shares
-          </DropdownMenuItem>
-        )}
+        <DropdownMenuItem onClick={() => window.open(sharesUrl, '_blank')}>
+          <HugeiconsIcon icon={Share08Icon} strokeWidth={2} />
+          Shares
+        </DropdownMenuItem>
         <DropdownMenuItem onClick={() => window.open(RELEASES_URL, '_blank')}>
           <HugeiconsIcon icon={HistoryIcon} strokeWidth={2} />
           Releases

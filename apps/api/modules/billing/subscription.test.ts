@@ -53,7 +53,6 @@ const asSignedIn = orpc.middleware(({ next }) =>
   next({ context: { user: signedIn } })
 )
 mock.module('~/orpc', () => ({
-  accountMiddleware: asSignedIn,
   authMiddleware: asSignedIn,
   orpc,
 }))

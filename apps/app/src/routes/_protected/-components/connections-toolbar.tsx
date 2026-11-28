@@ -21,7 +21,6 @@ import {
 import { useSubscription } from 'seitu/react'
 
 import { Link } from '~/components/link'
-import { checkOrUpgrade } from '~/core/user/permissions'
 import { useActiveWorkspace } from '~/core/workspace/hooks'
 import { isViewOnly, VIEW_ONLY_MESSAGE } from '~/core/workspace/utils'
 import { plural } from '~/utils/plural'
@@ -97,18 +96,7 @@ export const ConnectionsToolbar = ({ count }: { count: number }) => {
                 size="sm"
                 disabled={viewOnly}
                 focusableWhenDisabled
-                render={
-                  viewOnly ? undefined : (
-                    <Link
-                      to="/create"
-                      onClick={(event) => {
-                        if (!checkOrUpgrade('connection.create', { count })) {
-                          event.preventDefault()
-                        }
-                      }}
-                    />
-                  )
-                }
+                render={viewOnly ? undefined : <Link to="/create" />}
               />
             }
           >

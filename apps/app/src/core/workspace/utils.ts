@@ -7,7 +7,6 @@ import { createWebStorageValue } from 'seitu/web'
 import { toast } from 'sonner'
 
 import { getCollections } from '~/core/collections'
-import { checkOrUpgrade } from '~/core/user/permissions'
 
 import type { Workspace } from './sync'
 
@@ -46,7 +45,7 @@ export const workspaceSelection = {
   },
 }
 
-export const checkCanAddConnection = (count: number) => {
+export const checkCanAddConnection = () => {
   if (
     isViewOnly(
       workspaceSelection.current(getCollections().workspacesCollection.toArray)
@@ -56,5 +55,5 @@ export const checkCanAddConnection = (count: number) => {
     return false
   }
 
-  return checkOrUpgrade('connection.create', { count })
+  return true
 }

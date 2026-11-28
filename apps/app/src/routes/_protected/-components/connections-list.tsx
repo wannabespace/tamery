@@ -28,7 +28,6 @@ import type { Connection } from '~/core/connection/sync'
 import { ShortcutKbd } from '~/core/keyboard/shortcut-kbd'
 import { isShortcutAvailable } from '~/core/keyboard/shortcuts'
 import { useShortcut } from '~/core/keyboard/use-shortcuts'
-import { checkOrUpgrade, usePermissions } from '~/core/user/permissions'
 import { useActiveWorkspace } from '~/core/workspace/hooks'
 import {
   checkCanAddConnection,
@@ -94,12 +93,9 @@ export const ConnectionsList = () => {
   })
 
   const viewOnly = isViewOnly(activeWorkspace)
-  const canCreate =
-    usePermissions().check('connection.create', { count: data.length }) &&
-    !viewOnly
   const navigate = useNavigate()
   useShortcut('newConnection', () => {
-    if (checkCanAddConnection(data.length)) {
+    if (checkCanAddConnection()) {
       void navigate({ to: '/create' })
     }
   })
@@ -230,7 +226,7 @@ export const ConnectionsList = () => {
           )}
           <Tooltip
             shortcut={
-              canCreate &&
+              !viewOnly &&
               isShortcutAvailable('newConnection') && (
                 <ShortcutKbd shortcut="newConnection" />
               )
@@ -240,14 +236,11 @@ export const ConnectionsList = () => {
               render={
                 <Link
                   to="/create"
-                  disabled={!canCreate}
+                  disabled={viewOnly}
                   data-row-link
-                  onClick={() =>
-                    checkOrUpgrade('connection.create', { count: data.length })
-                  }
                   className={cn(
                     'text-muted-foreground hover:bg-popover hover:text-foreground focus-visible:focus-ring flex h-9 cursor-default items-center justify-center gap-2 rounded-xl border border-dashed text-sm outline-hidden transition-colors duration-150',
-                    !canCreate && 'opacity-50'
+                    viewOnly && 'opacity-50'
                   )}
                 />
               }

@@ -33,7 +33,6 @@ import { focusGridWhenReady } from '~/core/table/pending-grid-focus'
 import { tableSessionStore } from '~/core/table/session'
 import { openTab } from '~/core/tabs/actions'
 import { tableTabId } from '~/core/tabs/ids'
-import { checkOrUpgrade } from '~/core/user/permissions'
 import { openNewWindow } from '~/utils/new-window'
 
 import { pinnedTable } from './pinned-tables'
@@ -76,24 +75,17 @@ export const TableRow = ({
 
   const rowLevelSecurityItems = useRowLevelSecurityItems(row)
 
-  const openInNewWindow = () => {
-    if (!checkOrUpgrade('tab.multiple')) {
-      return
-    }
-
-    openNewWindow(
-      router.buildLocation({
-        params: { resourceId: connectionResource.id, tabId },
-        to: '/connection/$resourceId/$tabId',
-      }).href
-    )
-  }
-
   const items: AppMenuNode[] = [
     {
       icon: AppWindowIcon,
       label: 'Open in New Window',
-      onSelect: openInNewWindow,
+      onSelect: () =>
+        openNewWindow(
+          router.buildLocation({
+            params: { resourceId: connectionResource.id, tabId },
+            to: '/connection/$resourceId/$tabId',
+          }).href
+        ),
     },
     { type: 'separator' },
     {

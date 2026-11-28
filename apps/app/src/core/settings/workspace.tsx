@@ -13,7 +13,6 @@ import { NameGlyph } from '~/components/name-glyph'
 import { useActiveWorkspace } from '~/core/workspace/hooks'
 import type { Workspace } from '~/core/workspace/sync'
 import { WorkspaceNameDialog } from '~/core/workspace/workspace-name-dialog'
-import { useIsAnonymous } from '~/lib/auth'
 import { useIsOnline } from '~/store'
 
 import { WorkspaceMembers } from './workspace-members'
@@ -51,7 +50,6 @@ const WorkspaceIdentity = ({ workspace }: { workspace: Workspace }) => {
 
 export const WorkspaceSettings = () => {
   const { data: workspace } = useActiveWorkspace()
-  const isAnonymous = useIsAnonymous()
 
   if (!workspace) {
     return null
@@ -59,8 +57,8 @@ export const WorkspaceSettings = () => {
 
   return (
     <>
-      {!isAnonymous && <WorkspaceIdentity workspace={workspace} />}
-      {isAnonymous || isDefaultWorkspaceMetadata(workspace.metadata) ? (
+      <WorkspaceIdentity workspace={workspace} />
+      {isDefaultWorkspaceMetadata(workspace.metadata) ? (
         <SettingsGroup>
           <SettingsRow
             title="Your personal workspace is private"

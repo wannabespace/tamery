@@ -1,7 +1,6 @@
 import { passkeyClient } from '@better-auth/passkey/client'
 import { type } from 'arktype'
 import {
-  anonymousClient,
   inferAdditionalFields,
   organizationClient,
   twoFactorClient,
@@ -71,7 +70,6 @@ export const authClient = createAuthClient({
     },
   },
   plugins: [
-    anonymousClient(),
     organizationClient(),
     twoFactorClient(),
     passkeyClient(),
@@ -104,7 +102,7 @@ authClient.$store.atoms.session?.listen(({ data }) =>
 const restartDesktopMachine = async (token: string) => {
   const user = sessionCache.get()?.user
 
-  if (user && !user.isAnonymous) {
+  if (user) {
     await window.electron?.machine.renew({
       email: user.email,
       id: user.id,
@@ -125,18 +123,9 @@ export const getSessionUser = async () => {
   return session.unwrapOr(null)?.data?.user
 }
 
-export const isAnonymous = () => !!sessionCache.get()?.user.isAnonymous
-
-export const useIsAnonymous = () =>
-  useSubscription(sessionCache, {
-    selector: (session) => !!session?.user.isAnonymous,
-  })
-
 // Not the better-auth session atom: it keeps the user until the post-sign-out refetch lands.
-export const useHasAccount = () =>
-  useSubscription(sessionCache, {
-    selector: (session) => !!session && !session.user.isAnonymous,
-  })
+export const useIsSignedIn = () =>
+  useSubscription(sessionCache, { selector: (session) => !!session })
 
 export const isSignedIn = async () => !!(await getSessionUser())
 

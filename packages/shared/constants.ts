@@ -46,10 +46,6 @@ export const ACTIVE_SUBSCRIPTION_STATUSES = [
   'past_due',
 ] as const
 
-export const GUEST_CONNECTIONS_MESSAGE = 'Guests can save one connection.'
-
-export const SHARE_ACCOUNT_MESSAGE = 'Sharing tables needs an account.'
-
 export const SESSION_NOT_FOUND_MESSAGE =
   'We could not find your session. Please sign in again.'
 

@@ -402,9 +402,7 @@ export const ActionsCenter = () => {
           'Add new connection…',
           ['new', 'create', 'database'],
           DatabaseAddIcon,
-          () =>
-            checkCanAddConnection(connectionsCollection.size) &&
-            router.navigate({ to: '/create' })
+          () => checkCanAddConnection() && router.navigate({ to: '/create' })
         ),
         ...connections,
       ],

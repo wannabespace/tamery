@@ -27,7 +27,6 @@ import { resourceEnumsQueryOptions } from '~/core/queries/enums/list'
 import { resourceTableColumnsQueryOptions } from '~/core/queries/tables/columns'
 import { resourceTablesAndSchemasQueryOptions } from '~/core/queries/tables/list'
 import { schemaNotes } from '~/core/schema-notes/notes'
-import { permix } from '~/core/user/permissions'
 import { orpc } from '~/lib/orpc'
 import { queryClient } from '~/lib/query-client'
 import { appStore } from '~/store'
@@ -133,8 +132,7 @@ const querySourceFor = (
         { context: { silent: true }, signal }
       ),
     dialect,
-    ghostTextEnabled: () =>
-      appStore.get().isOnline && permix.check('ai.query.complete'),
+    ghostTextEnabled: () => appStore.get().isOnline,
     load: (refs) =>
       [tablesOptions, enumsOptions].every(
         (options) => queryClient.getQueryData(options.queryKey) !== undefined
