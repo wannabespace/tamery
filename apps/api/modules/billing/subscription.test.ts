@@ -1,8 +1,10 @@
+import '@orpc/effect/extensions/effect'
 import { beforeAll, beforeEach, expect, mock, spyOn, test } from 'bun:test'
 import process from 'node:process'
 
 import { call, os } from '@orpc/server'
 import { eq } from 'drizzle-orm'
+import { Context as EffectContext, Effect } from 'effect'
 import { Client } from 'pg'
 import { v7 } from 'uuid'
 
@@ -78,7 +80,9 @@ const { subscriptions, subscriptionSeats, users } =
   await import('@tamery/db/schema')
 const { migrate } = await import('drizzle-orm/node-postgres/migrator')
 const { stripe } = await import('~/lib/stripe')
-const { getSubscription, syncSubscription } = await import('./subscription')
+const { Redis } = await import('~/lib/redis-service')
+const { Stripe } = await import('~/lib/stripe-service')
+const subscription = await import('./subscription')
 const { seats } = await import('./routers/account/subscription/seats')
 const { list } = await import('./routers/account/subscription/list')
 const { upgrade } = await import('./routers/account/subscription/upgrade')
@@ -86,6 +90,14 @@ const { upgrade } = await import('./routers/account/subscription/upgrade')
 if (!stripe) {
   throw new Error('Stripe is not configured')
 }
+
+const services = EffectContext.make(Stripe, stripe).pipe(
+  EffectContext.add(Redis, redisClient as never)
+)
+const run = Effect.runPromiseWith(services)
+const syncSubscription = (id: string) => run(subscription.syncSubscription(id))
+const getSubscription = (userId: string) =>
+  run(subscription.getSubscription(userId))
 
 const retrieve = spyOn(stripe.subscriptions, 'retrieve')
 const cancel = spyOn(stripe.subscriptions, 'cancel')
@@ -117,6 +129,7 @@ beforeEach(async () => {
 const context: Context = {
   addLogData: mock(),
   clientId: undefined,
+  'effect/context': services,
   headers: new Headers(),
   isAppOutdated: false,
   isDesktop: false,

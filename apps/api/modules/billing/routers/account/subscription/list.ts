@@ -4,8 +4,10 @@ import { authMiddleware, orpc } from '~/orpc'
 
 import { getAssignableSeats, getSubscriptions } from '../../../subscription'
 
-export const list = orpc.use(authMiddleware).handler(async ({ context }) => {
-  const subscriptions = await getSubscriptions(context.user.id)
+export const list = orpc.use(authMiddleware).effect(function* listHandler({
+  context,
+}) {
+  const subscriptions = yield* getSubscriptions(context.user.id)
 
   // A seat shows its holder the plan and nothing of the payer's billing.
   return subscriptions.map((subscription) =>

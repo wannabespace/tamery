@@ -25,8 +25,8 @@ export const filters = orpc
       prompt: `string <= ${AI_QUERY_LIMITS.prompt}`,
     })
   )
-  .handler(({ input, signal, context }) =>
-    usage.metered(context, 'filters', async (skipCount) => {
+  .effect(function* filtersHandler({ input, signal, context }) {
+    return yield* usage.metered(context, 'filters', async (skipCount) => {
       const result = await generateFilters({
         context: input.context,
         prompt: input.prompt,
@@ -45,4 +45,4 @@ export const filters = orpc
       }
       return result
     })
-  )
+  })

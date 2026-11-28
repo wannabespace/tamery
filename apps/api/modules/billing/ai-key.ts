@@ -5,9 +5,11 @@ import { db } from '@tamery/db'
 import { aiKeys } from '@tamery/db/schema'
 import type { AiKeyProvider } from '@tamery/shared/ai-key'
 import { and, asc, eq } from 'drizzle-orm'
+import { Effect } from 'effect'
 
 import { aiUsage } from './ai-usage'
 import { credits } from './credits'
+import type { Subscription } from './subscription'
 
 const enabledFor = (userId: string) =>
   and(eq(aiKeys.userId, userId), eq(aiKeys.enabled, true))
@@ -69,15 +71,15 @@ const getAiPayer = (keys: AiKey[]) => {
 export type AiPayer = ReturnType<typeof getAiPayer>
 
 /** The payer of an AI call: the keys permissions were checked against, so a key turned off since never moves the call to Tamery, else Tamery while the plan's budget or credits last; null when neither pays. */
-export const payForAi = async (context: {
+export const payForAi = Effect.fn(function* payForAi(context: {
   aiKeys: AiKey[]
-  subscription: Parameters<typeof credits.canUseAi>[1]
+  subscription: Subscription
   user: { id: string }
-}) => {
+}) {
   if (context.aiKeys.length > 0) {
     return getAiPayer(context.aiKeys)
   }
-  return (await credits.canUseAi(context.user.id, context.subscription))
+  return (yield* credits.canUseAi(context.user.id, context.subscription))
     ? getAiPayer([])
     : null
-}
+})

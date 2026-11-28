@@ -1,5 +1,7 @@
 import { beforeEach, expect, mock, test } from 'bun:test'
 
+import { Effect } from 'effect'
+
 const release = mock(() => Promise.resolve())
 const start = mock(() => Promise.resolve(null))
 let claimed = true
@@ -23,8 +25,9 @@ mock.module('@tamery/ai/features', () => ({
   pickChatModel: () => Promise.resolve(null),
 }))
 let streamFree = true
-const hold = mock(() => Promise.resolve(streamFree))
-const releaseSlot = mock(() => Promise.resolve())
+const hold = mock(() => Effect.sync(() => streamFree))
+const releaseSlot = mock(() => Effect.void)
+mock.module('~/lib/effect', () => ({ runEffect: Effect.runPromise }))
 mock.module('~/modules/billing/credits', () => ({
   credits: { hold, release: releaseSlot },
   PAID_CALLS_BUSY_MESSAGE: 'busy',

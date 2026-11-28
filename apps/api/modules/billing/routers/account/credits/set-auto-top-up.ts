@@ -1,5 +1,6 @@
 import { CREDIT_TOP_UP } from '@tamery/shared/credits'
 import { type } from 'arktype'
+import { Effect } from 'effect'
 
 import { orpc, permissionsMiddleware } from '~/orpc'
 
@@ -32,11 +33,11 @@ export const setAutoTopUp = orpc
     },
   })
   // Turning it off needs no plan, so an account that lost Pro is never charged again.
-  .handler(async ({ context, errors, input }) => {
+  .effect(function* setAutoTopUpHandler({ context, errors, input }) {
     if (input.enabled && !context.permissions.check('ai.credits.buy')) {
-      throw errors.FORBIDDEN()
+      return yield* Effect.fail(errors.FORBIDDEN())
     }
-    if (!(await credits.setAutoTopUp(context.user.id, input))) {
-      throw errors.BAD_REQUEST()
+    if (!(yield* credits.setAutoTopUp(context.user.id, input))) {
+      return yield* Effect.fail(errors.BAD_REQUEST())
     }
   })

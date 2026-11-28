@@ -1,16 +1,18 @@
-import type Stripe from 'stripe'
+import { Effect } from 'effect'
+import type StripeClient from 'stripe'
 
 import { env } from '~/env'
-import { stripe } from '~/lib/stripe'
+import { Stripe } from '~/lib/stripe-service'
 
-/** `null` when the request is not signed by Stripe; throws when webhooks are not configured. */
-export const validateRequest = async (
+/** `null` when the request is not signed by Stripe; dies when webhooks are not configured. */
+export const validateRequest = Effect.fn(function* validateRequest(
   request: Request
-): Promise<Stripe.Event | null> => {
+) {
+  const stripe = yield* Stripe
   const webhookSecret = env.STRIPE_WEBHOOK_SECRET
 
   if (!stripe || !webhookSecret) {
-    throw new Error('Stripe webhooks are not configured')
+    return yield* Effect.die(new Error('Stripe webhooks are not configured'))
   }
 
   const signature = request.headers.get('stripe-signature')
@@ -19,7 +21,9 @@ export const validateRequest = async (
     return null
   }
 
-  return stripe.webhooks
-    .constructEventAsync(await request.text(), signature, webhookSecret)
-    .catch(() => null)
-}
+  return yield* Effect.promise(async (): Promise<StripeClient.Event | null> =>
+    stripe.webhooks
+      .constructEventAsync(await request.text(), signature, webhookSecret)
+      .catch(() => null)
+  )
+})

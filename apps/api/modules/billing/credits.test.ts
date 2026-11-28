@@ -3,6 +3,7 @@ import process from 'node:process'
 
 import { AiFeature } from '@tamery/ai/usage'
 import { eq } from 'drizzle-orm'
+import { Context, Effect } from 'effect'
 import { Client } from 'pg'
 import { v7 } from 'uuid'
 
@@ -11,24 +12,26 @@ const DATABASE_URL =
   'postgres://postgres:postgres@localhost:5432/tamery_test'
 
 Object.assign(process.env, {
+  API_URL: 'https://api.tamery.test',
   DATABASE_URL,
   ENCRYPTION_SECRET: 'test-encryption-secret-of-32-chars',
+  MAIN_URL: 'https://tamery.test',
+  MIN_DESKTOP_VERSION: '0.0.0',
   NODE_ENV: 'test',
   USER_KEY_SECRET: 'test-user-key-secret-of-32-chars',
 })
 
 let subscription: { periodStart: Date | null } | null = null
 mock.module('./subscription', () => ({
-  getSubscription: () => Promise.resolve(subscription),
+  getSubscription: () => Effect.sync(() => subscription),
 }))
 const createIntent = mock(() =>
   Promise.resolve({ status: 'succeeded' } as { status: string })
 )
-mock.module('~/lib/stripe', () => ({
-  getStripeCustomerId: () => Promise.resolve('cus_test'),
-  stripe: { paymentIntents: { create: createIntent } },
-}))
-mock.module('~/lib/redis', () => ({ redis: {} }))
+const stripe = {
+  customers: { create: () => Promise.resolve({ id: 'cus_test' }) },
+  paymentIntents: { create: createIntent },
+}
 
 const database = new URL(DATABASE_URL)
 const admin = new Client({
@@ -50,6 +53,11 @@ const { db } = await import('@tamery/db')
 const { aiUsage, creditAccounts, users } = await import('@tamery/db/schema')
 const { migrate } = await import('drizzle-orm/node-postgres/migrator')
 const { credits } = await import('./credits')
+const { Redis } = await import('~/lib/redis-service')
+const { Stripe } = await import('~/lib/stripe-service')
+const run = Effect.runPromiseWith(
+  Context.make(Stripe, stripe as never).pipe(Context.add(Redis, {} as never))
+)
 
 beforeAll(async () => {
   await migrate(db, {
@@ -74,26 +82,30 @@ beforeEach(async () => {
 })
 
 const call = (cost: number, ownKey = false) =>
-  credits.settle({
-    cost,
-    feature: AiFeature.Chat,
-    model: 'test',
-    ownKey,
-    userId,
-  })
+  run(
+    credits.settle({
+      cost,
+      feature: AiFeature.Chat,
+      model: 'test',
+      ownKey,
+      userId,
+    })
+  )
 
 const topUp = (
   paymentIntentId: string,
   amount: number,
   attemptId: string | null = null
 ) =>
-  credits.credit({
-    amount,
-    attemptId,
-    paymentIntentId,
-    paymentMethodId: 'pm_card',
-    userId,
-  })
+  run(
+    credits.credit({
+      amount,
+      attemptId,
+      paymentIntentId,
+      paymentMethodId: 'pm_card',
+      userId,
+    })
+  )
 
 const account = async () => {
   const [row] = await db
@@ -109,7 +121,7 @@ const attempt = async () => {
 }
 
 const balance = async () => {
-  const state = await credits.get(userId)
+  const state = await run(credits.get(userId))
   return state.balance
 }
 
@@ -128,7 +140,7 @@ test('without credits the overage becomes debt that refuses AI', async () => {
   await Promise.all([call(0.15), call(0.15)])
 
   expect(await balance()).toBeCloseTo(-0.1, 8)
-  expect(await credits.canUseAi(userId, subscription as never)).toBe(false)
+  expect(await run(credits.canUseAi(userId, subscription as never))).toBe(false)
 })
 
 test('a new period does not reopen the budget while the balance is debt', async () => {
@@ -136,7 +148,7 @@ test('a new period does not reopen the budget while the balance is debt', async 
   subscription = { periodStart: new Date() }
 
   expect(await balance()).toBeCloseTo(-0.5, 8)
-  expect(await credits.canUseAi(userId, subscription as never)).toBe(false)
+  expect(await run(credits.canUseAi(userId, subscription as never))).toBe(false)
 })
 
 test('Free usage and own-key calls spend no credits', async () => {
@@ -146,7 +158,7 @@ test('Free usage and own-key calls spend no credits', async () => {
 
   expect(await account()).toBeUndefined()
   expect(await db.$count(aiUsage, eq(aiUsage.userId, userId))).toBe(2)
-  expect(await credits.canUseAi(userId, null)).toBe(false)
+  expect(await run(credits.canUseAi(userId, null))).toBe(false)
 })
 
 test('a payment intent credits once and covers debt', async () => {
@@ -155,40 +167,42 @@ test('a payment intent credits once and covers debt', async () => {
   await Promise.all([topUp('pi_manual', 10), topUp('pi_manual', 10)])
 
   expect(await balance()).toBeCloseTo(9.5, 8)
-  expect(await credits.canUseAi(userId, subscription as never)).toBe(true)
+  expect(await run(credits.canUseAi(userId, subscription as never))).toBe(true)
 })
 
 test('a refund and a dispute take back each share once', async () => {
   await topUp('pi_refunded', 10)
 
-  await credits.reverse('pi_refunded', 0.5)
-  await credits.reverse('pi_refunded', 0.5)
+  await run(credits.reverse('pi_refunded', 0.5))
+  await run(credits.reverse('pi_refunded', 0.5))
   expect(await balance()).toBeCloseTo(5, 8)
 
-  await credits.reverse('pi_refunded', 1)
-  await credits.reverse('pi_refunded', 1)
+  await run(credits.reverse('pi_refunded', 1))
+  await run(credits.reverse('pi_refunded', 1))
   expect(await balance()).toBeCloseTo(0, 8)
 })
 
 test('a reversal before its top-up waits for it, and a won dispute gives back the rest', async () => {
-  expect(await credits.reverse('pi_early', 1)).toBe(false)
+  expect(await run(credits.reverse('pi_early', 1))).toBe(false)
 
   await topUp('pi_disputed', 10)
-  await credits.reverse('pi_disputed', 0.25)
-  await credits.reverse('pi_disputed', 1)
+  await run(credits.reverse('pi_disputed', 0.25))
+  await run(credits.reverse('pi_disputed', 1))
   expect(await balance()).toBeCloseTo(0, 8)
 
-  expect(await credits.reverse('pi_disputed', 0.25, true)).toBe(true)
+  expect(await run(credits.reverse('pi_disputed', 0.25, true))).toBe(true)
   expect(await balance()).toBeCloseTo(7.5, 8)
 })
 
 test('auto top-up charges one attempt at a time and only its own payment ends it', async () => {
   await topUp('pi_first', 6)
-  await credits.setAutoTopUp(userId, {
-    amount: 20,
-    enabled: true,
-    threshold: 5,
-  })
+  await run(
+    credits.setAutoTopUp(userId, {
+      amount: 20,
+      enabled: true,
+      threshold: 5,
+    })
+  )
   await call(5)
 
   await Promise.all([call(0.6), call(0.6), call(0.6)])
@@ -208,17 +222,19 @@ test('auto top-up charges one attempt at a time and only its own payment ends it
 
   await topUp('pi_automatic', 20, attemptId)
   expect(await attempt()).toBeNull()
-  const { autoTopUp } = await credits.get(userId)
+  const { autoTopUp } = await run(credits.get(userId))
   expect(autoTopUp.enabled).toBe(true)
 })
 
 test('a declined auto top-up turns auto top-up off', async () => {
   await topUp('pi_first', 6)
-  await credits.setAutoTopUp(userId, {
-    amount: 20,
-    enabled: true,
-    threshold: 5,
-  })
+  await run(
+    credits.setAutoTopUp(userId, {
+      amount: 20,
+      enabled: true,
+      threshold: 5,
+    })
+  )
   createIntent.mockImplementationOnce(() =>
     Promise.reject(new Error('card_declined'))
   )
@@ -226,7 +242,7 @@ test('a declined auto top-up turns auto top-up off', async () => {
   await call(7)
 
   expect(createIntent).toHaveBeenCalledTimes(1)
-  const { autoTopUp } = await credits.get(userId)
+  const { autoTopUp } = await run(credits.get(userId))
   expect(autoTopUp.enabled).toBe(false)
   expect(autoTopUp.failedAt).not.toBeNull()
 })
@@ -235,9 +251,9 @@ test('auto top-up turns on only with a card from a top-up, and off without one',
   const settings = { amount: 20, threshold: 5 }
 
   expect(
-    await credits.setAutoTopUp(userId, { ...settings, enabled: true })
+    await run(credits.setAutoTopUp(userId, { ...settings, enabled: true }))
   ).toBe(false)
   expect(
-    await credits.setAutoTopUp(userId, { ...settings, enabled: false })
+    await run(credits.setAutoTopUp(userId, { ...settings, enabled: false }))
   ).toBe(true)
 })

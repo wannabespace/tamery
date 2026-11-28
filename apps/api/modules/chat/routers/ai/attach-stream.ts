@@ -7,6 +7,7 @@ import {
 import { db } from '@tamery/db'
 import { type } from 'arktype'
 
+import { runEffect } from '~/lib/effect'
 import { payForAi } from '~/modules/billing/ai-key'
 import { aiPermissionsMiddleware, orpc, permix } from '~/orpc'
 
@@ -47,7 +48,7 @@ export const attachStream = orpc
     }
 
     // Reattaching to a chat streams nothing rather than failing once the budget is spent; only a restart pays.
-    const payer = await payForAi(context)
+    const payer = await runEffect(payForAi(context))
     if (!payer) {
       return
     }

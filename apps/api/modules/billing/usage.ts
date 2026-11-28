@@ -2,8 +2,9 @@ import { ORPCError } from '@orpc/server'
 import { aiBudgetErrors } from '@tamery/shared/credits'
 import type { MeteredFeature } from '@tamery/shared/usage'
 import { FREE_WEEKLY_LIMITS, usageResetsAt } from '@tamery/shared/usage'
+import { Effect, Exit } from 'effect'
 
-import { redis } from '~/lib/redis'
+import { Redis } from '~/lib/redis-service'
 import type { permix } from '~/orpc'
 
 import { payForAi } from './ai-key'
@@ -34,66 +35,80 @@ const getQuota = (feature: MeteredFeature, used: number) => ({
   used,
 })
 
-const increment = async (userId: string, feature: MeteredFeature) => {
+const increment = Effect.fn(function* increment(
+  userId: string,
+  feature: MeteredFeature
+) {
+  const redis = yield* Redis
   const resetsAt = usageResetsAt()
   const key = getKey(userId, feature, resetsAt)
-  const [used] = await redis
-    .multi()
-    .incr(key)
-    .expireAt(key, new Date(resetsAt))
-    .exec()
-  return { release: () => redis.decr(key), used: Number(used) }
-}
+  const [used] = yield* Effect.promise(() =>
+    redis.multi().incr(key).expireAt(key, new Date(resetsAt)).exec()
+  )
+  return {
+    release: Effect.promise(() => redis.decr(key)),
+    used: Number(used),
+  }
+})
 
 export const usage = {
-  get: async ({ permissions, user }: UsageContext, feature: MeteredFeature) =>
-    permissions.check(unlimitedPermission[feature])
-      ? null
-      : getQuota(
-          feature,
-          Number(await redis.get(getKey(user.id, feature, usageResetsAt())))
-        ),
-  /** Free takes the unit before `run` starts, so parallel calls cannot pass the limit, and gets it back when `run` throws or calls `skipCount`; unlimited is held to the AI budget and credits instead, in one of the user's Tamery-paid slots (it always runs on Tamery). */
-  metered: async <T>(
-    context: UsageContext,
-    feature: keyof typeof limitReachedMessage,
-    run: (skipCount: () => void) => Promise<T>
-  ) => {
-    const { permissions, user } = context
-    let counts = true
-    const skipCount = () => {
-      counts = false
-    }
-    if (permissions.check(unlimitedPermission[feature])) {
-      if (!(await payForAi(context))) {
-        throw new ORPCError('AI_BUDGET_SPENT', aiBudgetErrors.AI_BUDGET_SPENT)
-      }
-      return credits.inPaidSlot(user.id, () => run(skipCount))
-    }
-    const { release, used } = await increment(user.id, feature)
-    if (used > FREE_WEEKLY_LIMITS[feature]) {
-      await release()
-      throw new ORPCError('TOO_MANY_REQUESTS', {
-        message: limitReachedMessage[feature],
-      })
-    }
-    const result = await run(skipCount).catch(async (error: unknown) => {
-      await release()
-      throw error
-    })
-    if (!counts) {
-      await release()
-    }
-    return result
-  },
-  record: async (
+  get: Effect.fn(function* get(
     { permissions, user }: UsageContext,
     feature: MeteredFeature
-  ) => {
+  ) {
     if (permissions.check(unlimitedPermission[feature])) {
       return null
     }
-    const { used } = await increment(user.id, feature)
+    const redis = yield* Redis
+    const used = yield* Effect.promise(() =>
+      redis.get(getKey(user.id, feature, usageResetsAt()))
+    )
+    return getQuota(feature, Number(used))
+  }),
+  /** Free takes the unit before `run` starts, so parallel calls cannot pass the limit, and gets it back when `run` fails, is interrupted or calls `skipCount`; unlimited is held to the AI budget and credits instead, in one of the user's Tamery-paid slots (it always runs on Tamery). */
+  metered: Effect.fn(function* metered<A>(
+    context: UsageContext,
+    feature: keyof typeof limitReachedMessage,
+    run: (skipCount: () => void) => Promise<A>
+  ) {
+    const { permissions, user } = context
+    let counts = true
+    const call = Effect.promise(() =>
+      run(() => {
+        counts = false
+      })
+    )
+    if (permissions.check(unlimitedPermission[feature])) {
+      if (!(yield* payForAi(context))) {
+        return yield* Effect.fail(
+          new ORPCError('AI_BUDGET_SPENT', aiBudgetErrors.AI_BUDGET_SPENT)
+        )
+      }
+      return yield* credits.inPaidSlot(user.id, call)
+    }
+    const { release, used } = yield* increment(user.id, feature)
+    if (used > FREE_WEEKLY_LIMITS[feature]) {
+      yield* release
+      return yield* Effect.fail(
+        new ORPCError('TOO_MANY_REQUESTS', {
+          message: limitReachedMessage[feature],
+        })
+      )
+    }
+    return yield* call.pipe(
+      Effect.onExit((exit) =>
+        Exit.isFailure(exit) || !counts ? release : Effect.void
+      )
+    )
+  }),
+  record: Effect.fn(function* record(
+    { permissions, user }: UsageContext,
+    feature: MeteredFeature
+  ) {
+    if (permissions.check(unlimitedPermission[feature])) {
+      return null
+    }
+    const { used } = yield* increment(user.id, feature)
     return getQuota(feature, used)
-  },
+  }),
 }

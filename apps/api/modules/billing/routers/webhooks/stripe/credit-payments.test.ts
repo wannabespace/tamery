@@ -1,12 +1,15 @@
 import { beforeEach, expect, mock, test } from 'bun:test'
 
 import { topUpChargeCents } from '@tamery/shared/credits'
-import type Stripe from 'stripe'
+import { Context, Effect } from 'effect'
+import type StripeClient from 'stripe'
 
-const credit = mock(() => Promise.resolve())
-const failAutoTopUp = mock(() => Promise.resolve())
+import { Stripe } from '~/lib/stripe-service'
+
+const credit = mock(() => Effect.void)
+const failAutoTopUp = mock(() => Effect.void)
 let credited = true
-const reverse = mock(() => Promise.resolve(credited))
+const reverse = mock(() => Effect.sync(() => credited))
 mock.module('../../../credits', () => ({
   CREDITS_PAYMENT_KIND: 'ai_credits',
   credits: { credit, failAutoTopUp, reverse },
@@ -19,20 +22,20 @@ const retrieveCharge = mock(() =>
   Promise.resolve({ amount: 1050, amount_refunded: 525 })
 )
 let disputeStatus = 'needs_response'
-mock.module('~/lib/stripe', () => ({
-  stripe: {
-    charges: { retrieve: retrieveCharge },
-    disputes: {
-      retrieve: () => Promise.resolve({ status: disputeStatus }),
-    },
-    paymentIntents: { retrieve: retrieveIntent },
+const stripe = {
+  charges: { retrieve: retrieveCharge },
+  disputes: {
+    retrieve: () => Promise.resolve({ status: disputeStatus }),
   },
-}))
+  paymentIntents: { retrieve: retrieveIntent },
+}
 
-const { creditPayments } = await import('./credit-payments')
+const { creditPayments: handle } = await import('./credit-payments')
+const creditPayments = (event: StripeClient.Event) =>
+  Effect.runPromiseWith(Context.make(Stripe, stripe as never))(handle(event))
 
-const event = (type: Stripe.Event.Type, object: object) =>
-  ({ data: { object }, type }) as unknown as Stripe.Event
+const event = (type: StripeClient.Event.Type, object: object) =>
+  ({ data: { object }, type }) as unknown as StripeClient.Event
 
 const intent = (overrides: object = {}) => ({
   amount_received: topUpChargeCents(10),

@@ -2,6 +2,7 @@ import { SUBSCRIPTION_PAST_DUE_MESSAGE } from '@tamery/shared/constants'
 import { type } from 'arktype'
 
 import { env } from '~/env'
+import { runEffect } from '~/lib/effect'
 import { getSubscription, optionalAuthMiddleware, orpc } from '~/orpc'
 
 const bannerType = type({
@@ -15,7 +16,7 @@ export const banner = orpc
   .output(bannerType)
   .handler(async ({ context }) => {
     const subscription = context.user
-      ? await getSubscription(context.user.id)
+      ? await runEffect(getSubscription(context.user.id))
       : null
 
     const items: typeof bannerType.infer = []

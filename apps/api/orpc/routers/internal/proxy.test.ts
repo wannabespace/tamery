@@ -3,6 +3,10 @@ import process from 'node:process'
 
 import { call, os } from '@orpc/server'
 import { SyncType } from '@tamery/shared/enums/sync-type'
+import { Context as EffectContext } from 'effect'
+
+import { Redis } from '~/lib/redis-service'
+import { Stripe } from '~/lib/stripe-service'
 
 import type { Context } from '../../context'
 
@@ -64,6 +68,9 @@ const resolve = (
     context: {
       addLogData: mock(),
       clientId: undefined,
+      'effect/context': EffectContext.make(Stripe, null).pipe(
+        EffectContext.add(Redis, {} as never)
+      ),
       headers: new Headers({ 'x-proxy-token': 'secret' }),
       isAppOutdated: false,
       isDesktop: false,

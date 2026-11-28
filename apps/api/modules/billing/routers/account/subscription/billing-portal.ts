@@ -2,9 +2,10 @@ import { db } from '@tamery/db'
 import { users } from '@tamery/db/schema'
 import { type } from 'arktype'
 import { eq } from 'drizzle-orm'
+import { Effect } from 'effect'
 
 import { env } from '~/env'
-import { stripe } from '~/lib/stripe'
+import { Stripe } from '~/lib/stripe-service'
 import { authMiddleware, orpc } from '~/orpc'
 
 import { getSubscription } from '../../../subscription'
@@ -22,42 +23,46 @@ export const billingPortal = orpc
     INTERNAL_SERVER_ERROR: { message: 'Stripe is not configured' },
     NOT_FOUND: { message: 'No customer found' },
   })
-  .handler(async ({ context, errors, input }) => {
+  .effect(function* billingPortalHandler({ context, errors, input }) {
+    const stripe = yield* Stripe
+
     if (!stripe) {
-      throw errors.INTERNAL_SERVER_ERROR()
+      return yield* Effect.fail(errors.INTERNAL_SERVER_ERROR())
     }
 
-    const [user] = await db
-      .select()
-      .from(users)
-      .where(eq(users.id, context.user.id))
-      .limit(1)
+    const [user] = yield* Effect.promise(() =>
+      db.select().from(users).where(eq(users.id, context.user.id)).limit(1)
+    )
 
-    if (!user?.stripeCustomerId) {
-      throw errors.NOT_FOUND()
+    const customer = user?.stripeCustomerId
+
+    if (!(user && customer)) {
+      return yield* Effect.fail(errors.NOT_FOUND())
     }
 
     const subscription = input.changePlan
-      ? await getSubscription(user.id)
+      ? yield* getSubscription(user.id)
       : null
 
-    const portalSession = await stripe.billingPortal.sessions.create({
-      // The account's default portal lists other products' prices too.
-      ...(env.STRIPE_PORTAL_CONFIGURATION_ID && {
-        configuration: env.STRIPE_PORTAL_CONFIGURATION_ID,
-      }),
-      customer: user.stripeCustomerId,
-      return_url: input.returnUrl,
-      ...(subscription?.userId === user.id &&
-        subscription.stripeSubscriptionId && {
-          flow_data: {
-            subscription_update: {
-              subscription: subscription.stripeSubscriptionId,
-            },
-            type: 'subscription_update',
-          },
+    const portalSession = yield* Effect.promise(() =>
+      stripe.billingPortal.sessions.create({
+        // The account's default portal lists other products' prices too.
+        ...(env.STRIPE_PORTAL_CONFIGURATION_ID && {
+          configuration: env.STRIPE_PORTAL_CONFIGURATION_ID,
         }),
-    })
+        customer,
+        return_url: input.returnUrl,
+        ...(subscription?.userId === user.id &&
+          subscription.stripeSubscriptionId && {
+            flow_data: {
+              subscription_update: {
+                subscription: subscription.stripeSubscriptionId,
+              },
+              type: 'subscription_update',
+            },
+          }),
+      })
+    )
 
     return { url: portalSession.url }
   })

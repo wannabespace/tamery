@@ -2,17 +2,18 @@ import { db } from '@tamery/db'
 import type { SubscriptionStatus } from '@tamery/db/schema'
 import { subscriptions, subscriptionSeats, users } from '@tamery/db/schema'
 import { ACTIVE_SUBSCRIPTION_STATUSES } from '@tamery/shared/constants'
-import { Result } from 'better-result'
 import { and, desc, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm'
+import { Effect } from 'effect'
+import type { Stripe as StripeClient } from 'stripe'
 import { v7 } from 'uuid'
 
 import {
   LOCK_TIMEOUT,
   STRIPE_UNDER_LOCK,
-  stripe,
   stripePrices,
-  timedOutUnderLock,
+  underLock,
 } from '~/lib/stripe'
+import { Stripe } from '~/lib/stripe-service'
 
 // Conar's subscriptions share this table without a price id; they never grant Tamery's plan.
 export const tamerySubscriptions = isNotNull(subscriptions.stripePriceId)
@@ -48,56 +49,59 @@ export const getAssignableSeats = (subscription: SeatPlan) =>
 
 /** The user's own subscriptions first, then the active Teams that gave their verified email a seat. */
 export const getSubscriptions = (userId: string) =>
-  db
-    .select()
-    .from(subscriptions)
-    .where(
-      and(
-        tamerySubscriptions,
-        or(
-          eq(subscriptions.userId, userId),
-          and(
-            eq(subscriptions.plan, 'team'),
-            inArray(subscriptions.status, [...ACTIVE_SUBSCRIPTION_STATUSES]),
-            // ARRAY() runs the seat lookup once, so both sides of the OR use an index; `IN (subquery)` becomes a hashed subplan that scans every subscription on each request.
-            sql`${subscriptions.id} = ANY(ARRAY(${db
-              .select({ id: subscriptionSeats.subscriptionId })
-              .from(subscriptionSeats)
-              .innerJoin(
-                users,
-                eq(users.normalizedEmail, subscriptionSeats.normalizedEmail)
-              )
-              // An unverified email would let anyone claim a seat meant for its owner.
-              .where(
-                and(eq(users.id, userId), eq(users.emailVerified, true))
-              )}))`
+  Effect.promise(() =>
+    db
+      .select()
+      .from(subscriptions)
+      .where(
+        and(
+          tamerySubscriptions,
+          or(
+            eq(subscriptions.userId, userId),
+            and(
+              eq(subscriptions.plan, 'team'),
+              inArray(subscriptions.status, [...ACTIVE_SUBSCRIPTION_STATUSES]),
+              // ARRAY() runs the seat lookup once, so both sides of the OR use an index; `IN (subquery)` becomes a hashed subplan that scans every subscription on each request.
+              sql`${subscriptions.id} = ANY(ARRAY(${db
+                .select({ id: subscriptionSeats.subscriptionId })
+                .from(subscriptionSeats)
+                .innerJoin(
+                  users,
+                  eq(users.normalizedEmail, subscriptionSeats.normalizedEmail)
+                )
+                // An unverified email would let anyone claim a seat meant for its owner.
+                .where(
+                  and(eq(users.id, userId), eq(users.emailVerified, true))
+                )}))`
+            )
           )
         )
       )
-    )
-    .orderBy(desc(eq(subscriptions.userId, userId)), desc(subscriptions.id))
-
-export const getSubscription = async (userId: string) => {
-  const userSubscriptions = await getSubscriptions(userId)
-
-  return (
-    userSubscriptions.find((s) =>
-      ACTIVE_SUBSCRIPTION_STATUSES.includes(
-        s.status as (typeof ACTIVE_SUBSCRIPTION_STATUSES)[number]
-      )
-    ) ?? null
+      .orderBy(desc(eq(subscriptions.userId, userId)), desc(subscriptions.id))
   )
-}
+
+export const getSubscription = (userId: string) =>
+  getSubscriptions(userId).pipe(
+    Effect.map(
+      (userSubscriptions) =>
+        userSubscriptions.find((s) =>
+          ACTIVE_SUBSCRIPTION_STATUSES.includes(
+            s.status as (typeof ACTIVE_SUBSCRIPTION_STATUSES)[number]
+          )
+        ) ?? null
+    )
+  )
+
+export type Subscription = Effect.Success<ReturnType<typeof getSubscription>>
 
 const toDate = (seconds: number | null) =>
   seconds ? new Date(seconds * 1000) : null
 
-const storeSubscription = (stripeSubscriptionId: string) =>
+const storeSubscription = (
+  stripe: StripeClient,
+  stripeSubscriptionId: string
+) =>
   db.transaction(async (tx) => {
-    if (!stripe) {
-      throw new Error('Stripe is not configured')
-    }
-
     await tx.execute(LOCK_TIMEOUT)
 
     // Held across the Stripe read: two deliveries that read in one order and write in the other would store the older state.
@@ -209,21 +213,21 @@ const storeSubscription = (stripeSubscriptionId: string) =>
   })
 
 /** The only writer of a Tamery subscription row and its seats: it stores what Stripe holds now, so a late, replayed or out-of-order event changes nothing. */
-export const syncSubscription = async (stripeSubscriptionId: string) => {
-  const result = await Result.tryPromise(() =>
-    storeSubscription(stripeSubscriptionId)
-  )
-
-  if (result.isOk()) {
-    return
+export const syncSubscription = Effect.fn(function* syncSubscription(
+  stripeSubscriptionId: string
+) {
+  const stripe = yield* Stripe
+  if (!stripe) {
+    return yield* Effect.die(new Error('Stripe is not configured'))
   }
-
-  const { cause } = result.error
-
-  throw timedOutUnderLock(cause)
-    ? new Error(
-        `Timed out waiting for Stripe or another sync of ${stripeSubscriptionId}; Stripe retries the event`,
-        { cause }
+  yield* underLock(() => storeSubscription(stripe, stripeSubscriptionId)).pipe(
+    Effect.catchTag('LockTimedOut', ({ cause }) =>
+      Effect.fail(
+        new Error(
+          `Timed out waiting for Stripe or another sync of ${stripeSubscriptionId}; Stripe retries the event`,
+          { cause }
+        )
       )
-    : cause
-}
+    )
+  )
+})

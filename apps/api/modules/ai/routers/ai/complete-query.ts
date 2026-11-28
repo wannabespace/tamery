@@ -18,13 +18,13 @@ export const completeQuery = orpc
       type: type.valueOf(ConnectionType),
     })
   )
-  .handler(({ context, input, signal }) => {
+  .effect(function* completeQueryHandler({ context, input, signal }) {
     const scope = {
       feature: AiFeature.CompleteQuery,
       ownKey: false,
       userId: context.user.id,
     }
-    return usage.metered(context, 'complete', () =>
+    return yield* usage.metered(context, 'complete', () =>
       runCompleteQuery({
         connectionType: input.type,
         context: input.context,
