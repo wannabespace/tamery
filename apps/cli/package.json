@@ -55,6 +55,7 @@
     "arktype": "catalog:",
     "better-result": "catalog:",
     "citty": "catalog:",
+    "effect": "catalog:",
     "mongodb": "catalog:",
     "mssql": "catalog:",
     "mysql2": "catalog:",

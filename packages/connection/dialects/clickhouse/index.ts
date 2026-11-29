@@ -1,30 +1,33 @@
 import { Dialect } from '@tamery/shared/enums/connection-type'
 import { unsupported } from '@tamery/shared/unsupported'
 import { toError, tryParseJson } from '@tamery/shared/utils'
-import { Effect } from 'effect'
+import { Effect, Layer, Redacted } from 'effect'
 
-import type { Executor } from '../../queries'
+import { toDriverError } from '../../errors/to-driver-error'
 import { RunningQueries } from '../../queries/cancellation'
-import { driverCause, driverFailure } from '../../queries/driver'
+import { Executor } from '../../queries/executor'
 import { Transactions } from '../../queries/transactions'
 import { makeClients } from './client'
 import { runQuery } from './run'
 
-export const make = Effect.gen(function* makeClickhouse() {
+const make = Effect.gen(function* makeClickhouse() {
   const queries = yield* RunningQueries
   const transactions = yield* Transactions
   const getClient = yield* makeClients
 
   const execute = (args: Parameters<typeof runQuery>[2]) =>
-    getClient(args.connectionString).pipe(
-      Effect.flatMap((client) => runQuery(queries, client, args)),
+    Effect.scoped(
+      getClient(args.connectionString).pipe(
+        Effect.flatMap((client) => runQuery(queries, client, args))
+      )
+    ).pipe(
       Effect.mapError((failure) => {
-        const cause = driverCause(failure)
+        const cause = Redacted.value(failure.cause)
         const message = tryParseJson<{ message?: string }>(
           toError(cause).message
         )?.message
         return message
-          ? driverFailure(Dialect.ClickHouse, new Error(message, { cause }))
+          ? toDriverError(Dialect.ClickHouse, new Error(message, { cause }))
           : failure
       })
     )
@@ -55,5 +58,7 @@ export const make = Effect.gen(function* makeClickhouse() {
     execute,
 
     openSession: () => Effect.sync(unsupported('Transactions')),
-  } satisfies Executor
+  } satisfies typeof Executor.Service
 })
+
+export const layer = Layer.effect(Executor, make)

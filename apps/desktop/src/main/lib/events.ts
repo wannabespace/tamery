@@ -1,4 +1,4 @@
-import type { QueryExecutor } from '@tamery/connection/queries'
+import type { QueryExecutor } from '@tamery/connection/queries/executor'
 import type {
   MenuPopupRequest,
   MenuPopupResult,

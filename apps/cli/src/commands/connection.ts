@@ -2,7 +2,9 @@ import process from 'node:process'
 
 import { isCancel, log, password, spinner } from '@clack/prompts'
 import { connectionParts } from '@tamery/connection/connection-parts'
-import { executors } from '@tamery/connection/queries/executors'
+import { Executors } from '@tamery/connection/dialects'
+import { Executor } from '@tamery/connection/queries/executor'
+import { queryRuntime, runQuery } from '@tamery/connection/queries/executors'
 import { connectionSecrets } from '@tamery/connection/secrets'
 import { describeConnectionString } from '@tamery/connection/utils'
 import type { Dialect } from '@tamery/shared/enums/connection-type'
@@ -13,6 +15,7 @@ import {
 import { SyncType } from '@tamery/shared/enums/sync-type'
 import { silently } from '@tamery/shared/utils'
 import { Result } from 'better-result'
+import { Effect } from 'effect'
 
 import { analytics } from '../analytics'
 import { api } from '../api'
@@ -103,7 +106,12 @@ const testConnectionString = async () => {
   const testing = spinner()
   testing.start('Connecting')
   try {
-    await executors[dialect].execute({ connectionString, query: PING[dialect] })
+    await runQuery(
+      queryRuntime,
+      Effect.andThen(Executor, (executor) =>
+        executor.execute({ connectionString, query: PING[dialect] })
+      ).pipe(Effect.provide(Executors.get(dialect)))
+    )
   } catch (error) {
     testing.error('Could not connect')
     throw error

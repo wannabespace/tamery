@@ -1,9 +1,7 @@
+import { Predicate } from 'effect'
+
 import { getCategoryTable } from '../../errors/categories'
-import {
-  findCodeOfNumber,
-  getFieldValues,
-  isString,
-} from '../../errors/cause-chain'
+import { findCodeOfNumber, getFieldValues } from '../../errors/cause-chain'
 import type { DriverErrorClassification } from '../../errors/errors'
 import type { MssqlErrorCode } from './codes'
 import { MSSQL_ERROR_CODES } from './codes'
@@ -57,7 +55,8 @@ const CHECK_CONSTRAINT = 'CHECK constraint'
 const classifyClientCode = (
   chain: object[]
 ): DriverErrorClassification | null => {
-  const clientCode = getFieldValues(chain, 'code').find(isString) ?? null
+  const clientCode =
+    getFieldValues(chain, 'code').find(Predicate.isString) ?? null
   if (clientCode === 'ETIMEOUT') {
     return {
       clientCode,

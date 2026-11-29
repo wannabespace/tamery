@@ -1,6 +1,8 @@
 import { MemoryRateLimiter } from '@orpc/ratelimit/memory'
 import { ORPCError } from '@orpc/server'
-import { executors } from '@tamery/connection/queries/executors'
+import { Executors } from '@tamery/connection/dialects'
+import { Executor } from '@tamery/connection/queries/executor'
+import { queryRuntime, runQuery } from '@tamery/connection/queries/executors'
 import { coldDialect, toQueryPayload } from '@tamery/connection/queries/kysely'
 import { mongoPage, selectPage } from '@tamery/connection/queries/select-page'
 import { filterSpellings } from '@tamery/connection/queries/value-binding'
@@ -10,6 +12,7 @@ import { Dialect, isSqlDialect } from '@tamery/shared/enums/connection-type'
 import type { ShareRefresh } from '@tamery/shared/enums/share-refresh'
 import { SHARE_REFRESH_MS } from '@tamery/shared/enums/share-refresh'
 import type { ShareView } from '@tamery/shared/share'
+import { Effect } from 'effect'
 import { LRUCache } from 'lru-cache'
 
 import { assertReachable } from '~/public-host'
@@ -36,10 +39,15 @@ const readMongoRows = async (read: ShareRead) => {
     orderBy: read.view.orderBy,
     select: read.view.columns.map(({ id }) => id),
   })
-  const { result } = await executors[Dialect.MongoDB].execute({
-    connectionString: read.connectionString,
-    query: `db.getCollection(${toShell(read.view.table)}).aggregate(${toShell(pipeline)})`,
-  })
+  const { result } = await runQuery(
+    queryRuntime,
+    Effect.andThen(Executor, (executor) =>
+      executor.execute({
+        connectionString: read.connectionString,
+        query: `db.getCollection(${toShell(read.view.table)}).aggregate(${toShell(pipeline)})`,
+      })
+    ).pipe(Effect.provide(Executors.get(Dialect.MongoDB)))
+  )
   const [set] = result
   const indexOf = new Map(set?.columns.map((column, index) => [column, index]))
   const rows = (set?.rows ?? []).map((row) =>
@@ -76,10 +84,15 @@ export const readShareRows = async (read: ShareRead) => {
     },
     filterSpellings[dialect](view.columnTypes)
   ).compile()
-  const { result } = await executors[dialect].execute({
-    connectionString: read.connectionString,
-    ...toQueryPayload(dialect, compiled),
-  })
+  const { result } = await runQuery(
+    queryRuntime,
+    Effect.andThen(Executor, (executor) =>
+      executor.execute({
+        connectionString: read.connectionString,
+        ...toQueryPayload(dialect, compiled),
+      })
+    ).pipe(Effect.provide(Executors.get(dialect)))
+  )
 
   return { fetchedAt: new Date(), rows: result[0]?.rows ?? [] }
 }

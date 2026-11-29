@@ -1,12 +1,19 @@
 import { afterEach, describe, expect, spyOn, test } from 'bun:test'
 
-import { Dialect } from '@tamery/shared/enums/connection-type'
-import { Effect } from 'effect'
+import { Effect, Layer, ManagedRuntime } from 'effect'
 
-import { Executors } from '..'
-import { executors, queryRuntime } from '../../queries/executors'
+import { layer } from '.'
+import { RunningQueries } from '../../queries/cancellation'
+import { Executor } from '../../queries/executor'
+import { runQuery } from '../../queries/executors'
+import { Transactions } from '../../queries/transactions'
 
-const query = executors[Dialect.SQLite]
+const runtime = ManagedRuntime.make(
+  layer.pipe(
+    Layer.provide(Layer.mergeAll(RunningQueries.layer, Transactions.layer))
+  )
+)
+const query = await runtime.runPromise(Executor)
 
 const CONNECTION = 'd1://acc:tok@api.cloudflare.com/db-id'
 
@@ -51,11 +58,14 @@ describe('D1', () => {
   test('sends one statement to the account and database the string names', async () => {
     const fetch = stubFetch(answer([set(['n'], [[1]])]))
 
-    const { result } = await query.execute({
-      connectionString: CONNECTION,
-      query: 'select ? as n',
-      values: [true],
-    })
+    const { result } = await runQuery(
+      runtime,
+      query.execute({
+        connectionString: CONNECTION,
+        query: 'select ? as n',
+        values: [true],
+      })
+    )
 
     const [[url, init]] = fetch.mock.calls as [[string, RequestInit]]
     expect(url).toBe(
@@ -71,11 +81,14 @@ describe('D1', () => {
   test('sends several statements as one batch', async () => {
     const fetch = stubFetch(answer([set([], [], 2), set(['a'], [[1], [2]])]))
 
-    const { result } = await query.execute({
-      connectionString: CONNECTION,
-      maxRows: 1,
-      query: 'delete from t; select a from t',
-    })
+    const { result } = await runQuery(
+      runtime,
+      query.execute({
+        connectionString: CONNECTION,
+        maxRows: 1,
+        query: 'delete from t; select a from t',
+      })
+    )
 
     expect(sentBodies(fetch)).toEqual([
       {
@@ -95,22 +108,31 @@ describe('D1', () => {
 
   test('holds a write transaction until commit, then sends it as a batch', async () => {
     const fetch = stubFetch(answer([set([], [], 1), set([], [], 1)]))
-    const { txId } = await query.beginTransaction({
-      connectionString: CONNECTION,
-    })
+    const { txId } = await runQuery(
+      runtime,
+      query.beginTransaction({
+        connectionString: CONNECTION,
+      })
+    )
 
-    await query.executeTransaction({
-      query: 'insert into t values (1)',
-      txId,
-      values: [],
-    })
-    await query.executeTransaction({
-      query: 'insert into t values (?)',
-      txId,
-      values: [2],
-    })
+    await runQuery(
+      runtime,
+      query.executeTransaction({
+        query: 'insert into t values (1)',
+        txId,
+        values: [],
+      })
+    )
+    await runQuery(
+      runtime,
+      query.executeTransaction({
+        query: 'insert into t values (?)',
+        txId,
+        values: [2],
+      })
+    )
     expect(fetch).not.toHaveBeenCalled()
-    await query.commitTransaction({ txId })
+    await runQuery(runtime, query.commitTransaction({ txId }))
 
     expect(sentBodies(fetch)).toEqual([
       {
@@ -124,25 +146,37 @@ describe('D1', () => {
 
   test('sends nothing for a rolled back transaction', async () => {
     const fetch = stubFetch()
-    const { txId } = await query.beginTransaction({
-      connectionString: CONNECTION,
-    })
+    const { txId } = await runQuery(
+      runtime,
+      query.beginTransaction({
+        connectionString: CONNECTION,
+      })
+    )
 
-    await query.executeTransaction({ query: 'delete from t', txId, values: [] })
-    await query.rollbackTransaction({ txId })
+    await runQuery(
+      runtime,
+      query.executeTransaction({ query: 'delete from t', txId, values: [] })
+    )
+    await runQuery(runtime, query.rollbackTransaction({ txId }))
 
     expect(fetch).not.toHaveBeenCalled()
   })
 
   test('refuses a write in a read-only transaction before sending it', async () => {
     const fetch = stubFetch()
-    const { txId } = await query.beginTransaction({
-      accessMode: 'read only',
-      connectionString: CONNECTION,
-    })
+    const { txId } = await runQuery(
+      runtime,
+      query.beginTransaction({
+        accessMode: 'read only',
+        connectionString: CONNECTION,
+      })
+    )
 
     await expect(
-      query.executeTransaction({ query: 'delete from t', txId, values: [] })
+      runQuery(
+        runtime,
+        query.executeTransaction({ query: 'delete from t', txId, values: [] })
+      )
     ).rejects.toThrow('only statements that read')
     expect(fetch).not.toHaveBeenCalled()
   })
@@ -150,10 +184,13 @@ describe('D1', () => {
   test('sends a whole BEGIN … COMMIT script without its BEGIN and COMMIT', async () => {
     const fetch = stubFetch(answer([set([], [], 1)]))
 
-    await query.execute({
-      connectionString: CONNECTION,
-      query: 'BEGIN; insert into t values (1); COMMIT;',
-    })
+    await runQuery(
+      runtime,
+      query.execute({
+        connectionString: CONNECTION,
+        query: 'BEGIN; insert into t values (1); COMMIT;',
+      })
+    )
 
     expect(sentBodies(fetch)).toEqual([
       { params: [], sql: 'insert into t values (1)' },
@@ -164,10 +201,13 @@ describe('D1', () => {
     const fetch = stubFetch()
 
     await expect(
-      query.execute({
-        connectionString: CONNECTION,
-        query: 'BEGIN; insert into t values (1)',
-      })
+      runQuery(
+        runtime,
+        query.execute({
+          connectionString: CONNECTION,
+          query: 'BEGIN; insert into t values (1)',
+        })
+      )
     ).rejects.toThrow('one whole script')
     expect(fetch).not.toHaveBeenCalled()
   })
@@ -175,11 +215,14 @@ describe('D1', () => {
   test('sends blobs as byte arrays and reads them back as bytes', async () => {
     const fetch = stubFetch(answer([set(['b'], [[[1, 2, 255]]])]))
 
-    const { result } = await query.execute({
-      connectionString: CONNECTION,
-      query: 'select ? as b',
-      values: [new Uint8Array([1, 2, 255])],
-    })
+    const { result } = await runQuery(
+      runtime,
+      query.execute({
+        connectionString: CONNECTION,
+        query: 'select ? as b',
+        values: [new Uint8Array([1, 2, 255])],
+      })
+    )
 
     expect(sentBodies(fetch)).toEqual([
       { params: [[1, 2, 255]], sql: 'select ? as b' },
@@ -191,7 +234,10 @@ describe('D1', () => {
     stubFetch(new Response('<html>Bad gateway</html>', { status: 502 }))
 
     await expect(
-      query.execute({ connectionString: CONNECTION, query: 'select 1' })
+      runQuery(
+        runtime,
+        query.execute({ connectionString: CONNECTION, query: 'select 1' })
+      )
     ).rejects.toThrow('Cloudflare answered 502')
   })
 
@@ -199,22 +245,25 @@ describe('D1', () => {
     stubFetch(failure('no such table: t: SQLITE_ERROR'))
 
     await expect(
-      query.execute({ connectionString: CONNECTION, query: 'select * from t' })
+      runQuery(
+        runtime,
+        query.execute({
+          connectionString: CONNECTION,
+          query: 'select * from t',
+        })
+      )
     ).rejects.toThrow(/^No such table: t$/u)
   })
 
   test('fails with the code Cloudflare drops from its message', async () => {
     stubFetch(failure('no such table: t: SQLITE_ERROR'))
 
-    const error = await queryRuntime.runPromise(
-      Effect.andThen(Executors, (all) => all.of(Dialect.SQLite)).pipe(
-        Effect.flatMap((sqlite) =>
-          sqlite.execute({
-            connectionString: CONNECTION,
-            query: 'select * from t',
-          })
-        ),
-        Effect.flip
+    const error = await runtime.runPromise(
+      Effect.flip(
+        query.execute({
+          connectionString: CONNECTION,
+          query: 'select * from t',
+        })
       )
     )
 
@@ -229,7 +278,10 @@ describe('D1', () => {
     stubFetch(failure('no such column: titel at offset 7: SQLITE_ERROR'))
 
     await expect(
-      query.execute({ connectionString: CONNECTION, query: 'select titel' })
+      runQuery(
+        runtime,
+        query.execute({ connectionString: CONNECTION, query: 'select titel' })
+      )
     ).rejects.toThrow(/^No such column: titel \(at offset 7\)$/u)
   })
 
@@ -284,7 +336,10 @@ describe('D1', () => {
       stubbed = spyOn(globalThis, 'fetch').mockRejectedValueOnce(rejection)
 
       await expect(
-        query.execute({ connectionString: CONNECTION, query: 'select 1' })
+        runQuery(
+          runtime,
+          query.execute({ connectionString: CONNECTION, query: 'select 1' })
+        )
       ).rejects.toThrow(new RegExp(`^${message}$`, 'iu'))
     }
   )

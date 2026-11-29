@@ -27,26 +27,31 @@ const openClient = Effect.fn(function* openClient(connectionString: string) {
   deleteSshParams(url.searchParams)
 
   return yield* driverCall(Dialect.ClickHouse, () =>
-    clickhouse.createClient({
-      clickhouse_settings: { date_time_output_format: 'iso' },
-      // WARN: The agent's own host and port: a URL without a port means 80 or 443 to the client, never 8123.
-      ...(tunnel && {
-        http_agent:
-          url.protocol === 'https:'
-            ? Object.assign(new https.Agent({ keepAlive: true }), {
-                createConnection: (
-                  options: tls.ConnectionOptions & Destination
-                ) =>
-                  tls.connect({ ...options, socket: tunnel.socketTo(options) }),
-              })
-            : Object.assign(new http.Agent({ keepAlive: true }), {
-                createConnection: (options: Destination) =>
-                  tunnel.socketTo(options),
-              }),
-      }),
-      request_timeout: 0,
-      url: url.toString(),
-    })
+    Promise.resolve(
+      clickhouse.createClient({
+        clickhouse_settings: { date_time_output_format: 'iso' },
+        // WARN: The agent's own host and port: a URL without a port means 80 or 443 to the client, never 8123.
+        ...(tunnel && {
+          http_agent:
+            url.protocol === 'https:'
+              ? Object.assign(new https.Agent({ keepAlive: true }), {
+                  createConnection: (
+                    options: tls.ConnectionOptions & Destination
+                  ) =>
+                    tls.connect({
+                      ...options,
+                      socket: tunnel.socketTo(options),
+                    }),
+                })
+              : Object.assign(new http.Agent({ keepAlive: true }), {
+                  createConnection: (options: Destination) =>
+                    tunnel.socketTo(options),
+                }),
+        }),
+        request_timeout: 0,
+        url: url.toString(),
+      })
+    )
   )
 })
 

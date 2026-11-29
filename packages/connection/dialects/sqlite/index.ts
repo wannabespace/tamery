@@ -1,16 +1,18 @@
 import { Dialect, Provider } from '@tamery/shared/enums/connection-type'
+import type { MaybePromise } from '@tamery/shared/utils'
 import {
   endsTransaction,
   leavesTransactionOpen,
   readsOnly,
   unwrapTransaction,
 } from '@tamery/sql'
-import { Effect } from 'effect'
+import { Effect, Layer } from 'effect'
 
 import { getProviderOfScheme } from '../../connection-parts'
+import { toDriverError } from '../../errors/to-driver-error'
 import { readConnectionString } from '../../parse-connection-string'
-import type { Executor } from '../../queries'
-import { driverCall, driverFailure } from '../../queries/driver'
+import { driverCall } from '../../queries/driver'
+import { Executor } from '../../queries/executor'
 import type { TxHandle } from '../../queries/transactions'
 import { Transactions } from '../../queries/transactions'
 import { d1Transport } from './d1'
@@ -49,12 +51,10 @@ const readingOnly =
           new Error('A read-only transaction runs only statements that read.')
         )
 
-const driver = <A>(call: () => A | PromiseLike<A>) =>
-  driverCall(Dialect.SQLite, call)
+const driver = <A>(call: () => MaybePromise<A>) =>
+  driverCall(Dialect.SQLite, () => Promise.resolve(call()))
 
-const opened = (
-  open: () => SqliteTransaction | PromiseLike<SqliteTransaction>
-) =>
+const opened = (open: () => MaybePromise<SqliteTransaction>) =>
   Effect.acquireRelease(driver(open), (tx) =>
     Effect.orDie(driver(() => tx.release()))
   )
@@ -68,7 +68,7 @@ const toHandle = ({ commit, rollback, run, status }: SqliteTransaction) =>
     ...(status && { status: driver(status) }),
   }) satisfies TxHandle
 
-export const make = Effect.gen(function* makeSqlite() {
+const make = Effect.gen(function* makeSqlite() {
   const transactions = yield* Transactions
 
   return {
@@ -125,7 +125,7 @@ export const make = Effect.gen(function* makeSqlite() {
             )
           ) {
             return yield* Effect.fail(
-              driverFailure(
+              toDriverError(
                 Dialect.SQLite,
                 new Error(
                   'This database keeps no transaction open between requests, so run BEGIN through COMMIT as one whole script.'
@@ -151,7 +151,7 @@ export const make = Effect.gen(function* makeSqlite() {
             const { openSession } = getTransport(connectionString)
             if (!openSession) {
               return Effect.fail(
-                driverFailure(
+                toDriverError(
                   Dialect.SQLite,
                   new Error(
                     'this database keeps no transaction open between requests'
@@ -166,5 +166,7 @@ export const make = Effect.gen(function* makeSqlite() {
           ownerId
         )
         .pipe(Effect.map((txId) => ({ txId }))),
-  } satisfies Executor
+  } satisfies typeof Executor.Service
 })
+
+export const layer = Layer.effect(Executor, make)

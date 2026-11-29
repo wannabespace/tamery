@@ -1,6 +1,6 @@
 import path from 'node:path'
 
-import type { QueryExecutor } from '@tamery/connection/queries'
+import type { QueryExecutor } from '@tamery/connection/queries/executor'
 import type { Dialect } from '@tamery/shared/enums/connection-type'
 import type { UtilityProcess } from 'electron'
 import { utilityProcess } from 'electron'

@@ -2,17 +2,20 @@ import process from 'node:process'
 
 import { createORPCErrorConstructorMap } from '@orpc/contract'
 import { ORPCError } from '@orpc/server'
+import { Executors } from '@tamery/connection/dialects'
 import { confineDuckdbFiles } from '@tamery/connection/dialects/duckdb/instances'
 import { confineSqliteFiles } from '@tamery/connection/dialects/sqlite/client'
 import type { ResultSet } from '@tamery/connection/queries'
 import { NO_ROW_COUNT } from '@tamery/connection/queries'
-import { executors } from '@tamery/connection/queries/executors'
+import { Executor } from '@tamery/connection/queries/executor'
+import { queryRuntime, runQuery } from '@tamery/connection/queries/executors'
 import { readsOnly as mongoReadsOnly } from '@tamery/mongo/effects'
 import type { Dialect } from '@tamery/shared/enums/connection-type'
 import { getDialect, isSqlDialect } from '@tamery/shared/enums/connection-type'
 import { silently } from '@tamery/shared/utils'
 import { dialects, readsOnly as sqlReadsOnly } from '@tamery/sql'
 import { Result } from 'better-result'
+import { Effect } from 'effect'
 
 import { analytics } from '../analytics'
 import { api } from '../api'
@@ -105,9 +108,14 @@ const run = async ({
   sql: string
   write: boolean
 }) => {
-  const executor = executors[dialect]
+  const provided = Effect.provide(Executors.get(dialect))
   if (write) {
-    return executor.execute({ connectionString, maxRows, query: sql })
+    return runQuery(
+      queryRuntime,
+      Effect.andThen(Executor, (executor) =>
+        executor.execute({ connectionString, maxRows, query: sql })
+      ).pipe(provided)
+    )
   }
   const readOnly = isSqlDialect(dialect)
     ? sqlReadsOnly(sql, dialects[dialect])
@@ -117,19 +125,28 @@ const run = async ({
       `Without ${paint.flag('--write')}, one read-only statement runs at a time, such as SELECT, SHOW, EXPLAIN, or a MongoDB find or aggregate.`
     )
   }
-  const { txId } = await executor.beginTransaction({
-    accessMode: 'read only',
-    connectionString,
-  })
+  const { txId } = await runQuery(
+    queryRuntime,
+    Effect.andThen(Executor, (executor) =>
+      executor.beginTransaction({ accessMode: 'read only', connectionString })
+    ).pipe(provided)
+  )
   try {
-    return await executor.executeTransaction({
-      maxRows,
-      query: sql,
-      txId,
-      values: [],
-    })
+    return await runQuery(
+      queryRuntime,
+      Effect.andThen(Executor, (executor) =>
+        executor.executeTransaction({ maxRows, query: sql, txId, values: [] })
+      ).pipe(provided)
+    )
   } finally {
-    await silently(() => executor.rollbackTransaction({ txId }))
+    await silently(() =>
+      runQuery(
+        queryRuntime,
+        Effect.andThen(Executor, (executor) =>
+          executor.rollbackTransaction({ txId })
+        ).pipe(provided)
+      )
+    )
   }
 }
 

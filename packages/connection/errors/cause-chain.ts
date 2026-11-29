@@ -1,3 +1,5 @@
+import { Predicate } from 'effect'
+
 export const getCauseChain = (error: unknown) => {
   const chain: object[] = []
   const queue: unknown[] = [error]
@@ -17,13 +19,10 @@ export const getCauseChain = (error: unknown) => {
 export const getFieldValues = (chain: object[], key: string): unknown[] =>
   chain.map((item) => Reflect.get(item, key))
 
-export const isString = (value: unknown): value is string =>
-  typeof value === 'string'
-
 export const isCodeOf =
   <T extends object>(table: T) =>
   (value: unknown): value is Extract<keyof T, string> =>
-    isString(value) && Object.hasOwn(table, value)
+    Predicate.isString(value) && Object.hasOwn(table, value)
 
 export const findCodeOfNumber = <T extends Record<string, unknown>>(
   table: T,

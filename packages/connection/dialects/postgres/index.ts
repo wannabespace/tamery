@@ -1,17 +1,18 @@
 import { Dialect } from '@tamery/shared/enums/connection-type'
 import { logDriverError } from '@tamery/shared/sanitize-log'
-import { Effect } from 'effect'
+import { Effect, Layer } from 'effect'
 import type { ClientBase, Pool } from 'pg'
 
-import type { Executor } from '../../queries'
 import { RunningQueries } from '../../queries/cancellation'
 import { driverCall } from '../../queries/driver'
+import { Executor } from '../../queries/executor'
 import type { TxHandle } from '../../queries/transactions'
 import { Transactions } from '../../queries/transactions'
-import { makePools, TimedClient } from './client'
+import { poolsLayer, TimedClient } from './client'
+import { PostgresPools } from './pools'
 import { runOn, TRANSACTION_STATUS } from './run'
 
-const driver = <A>(call: () => A | PromiseLike<A>) =>
+const driver = <A>(call: () => PromiseLike<A>) =>
   driverCall(Dialect.Postgres, call)
 
 const pooled = (pool: Pool) =>
@@ -20,10 +21,10 @@ const pooled = (pool: Pool) =>
     (client) => Effect.sync(() => client.release())
   )
 
-export const make = Effect.gen(function* makePostgres() {
+const make = Effect.gen(function* makePostgres() {
   const queries = yield* RunningQueries
   const transactions = yield* Transactions
-  const getPool = yield* makePools
+  const { get: getPool } = yield* PostgresPools
 
   const handle = (
     client: ClientBase,
@@ -38,7 +39,7 @@ export const make = Effect.gen(function* makePostgres() {
     ),
   })
 
-  const executor = {
+  return {
     ...transactions.queries(Dialect.Postgres),
 
     beginTransaction: ({
@@ -106,7 +107,10 @@ export const make = Effect.gen(function* makePostgres() {
           ownerId
         )
         .pipe(Effect.map((txId) => ({ txId }))),
-  } satisfies Executor
-
-  return { ...executor, getPool }
+  } satisfies typeof Executor.Service
 })
+
+// WARN: Copy database reads the pools through `Dialect.Postgres` alone: no other dialect's layer provides them.
+export const layer = Layer.effect(Executor, make).pipe(
+  Layer.provideMerge(poolsLayer)
+)

@@ -5,7 +5,7 @@ import { Context, Effect, Exit, FiberMap, Layer, Scope } from 'effect'
 
 import type { QueryExecuteResult, RunOptions, TransactionStatus } from '.'
 import type { DriverError } from '../errors/errors'
-import { driverFailure } from './driver'
+import { toDriverError } from '../errors/to-driver-error'
 
 export interface TxHandle {
   execute: (
@@ -31,7 +31,7 @@ const IDLE_TX_TIMEOUT_MINUTES = 15
 const TRANSACTION_GONE = `The transaction is no longer open. One left idle for ${IDLE_TX_TIMEOUT_MINUTES} minutes, or open during a Tamery update, rolls back.`
 
 const gone = (dialect: Dialect) =>
-  Effect.fail(driverFailure(dialect, new Error(TRANSACTION_GONE)))
+  Effect.fail(toDriverError(dialect, new Error(TRANSACTION_GONE)))
 
 const owned = (entry: OwnedTx, ownerId?: string) =>
   !entry.ownerId || ownerId === entry.ownerId

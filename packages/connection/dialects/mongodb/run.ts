@@ -12,9 +12,10 @@ import type {
   MongoClient,
 } from 'mongodb'
 
+import { toDriverError } from '../../errors/to-driver-error'
 import type { ResultSet, RunOptions } from '../../queries'
 import type { RunningQueries } from '../../queries/cancellation'
-import { driverCall, driverFailure } from '../../queries/driver'
+import { driverCall } from '../../queries/driver'
 import { parseShellValue } from './client'
 import { rowsOf } from './result'
 import type { QueryCursor } from './runners'
@@ -184,7 +185,7 @@ export const runScript = Effect.fn(function* runScript(
     : undefined
   if (writing) {
     return yield* Effect.fail(
-      driverFailure(
+      toDriverError(
         Dialect.MongoDB,
         new Error(
           `This runs read-only, and ${writing.call.method}() can change data.`

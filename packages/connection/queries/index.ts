@@ -1,8 +1,5 @@
 import type { AnyFunction } from '@tamery/shared/utils'
 import { handleAggregateError, uppercaseFirst } from '@tamery/shared/utils'
-import type { Effect } from 'effect'
-
-import type { DriverError } from '../errors/errors'
 
 export interface QueryExecuteResult {
   result: ResultSet[]
@@ -49,56 +46,6 @@ export interface TransactionSettings {
 }
 
 export type TransactionStatus = 'ended' | 'failed' | 'open'
-
-export interface Executor {
-  execute: (
-    args: {
-      connectionString: string
-      query: string
-      values?: unknown[]
-    } & RunOptions
-  ) => Effect.Effect<QueryExecuteResult, DriverError>
-  beginTransaction: (
-    args: {
-      connectionString: string
-      ownerId?: string
-    } & TransactionSettings
-  ) => Effect.Effect<{ txId: string }, DriverError>
-  openSession: (args: {
-    connectionString: string
-    ownerId?: string
-  }) => Effect.Effect<{ txId: string }, DriverError>
-  executeTransaction: (
-    args: {
-      txId: string
-      query: string
-      values: unknown[]
-      ownerId?: string
-    } & RunOptions
-  ) => Effect.Effect<QueryExecuteResult, DriverError>
-  transactionStatus: (args: {
-    txId: string
-    ownerId?: string
-  }) => Effect.Effect<TransactionStatus, DriverError>
-  commitTransaction: (args: {
-    txId: string
-    ownerId?: string
-  }) => Effect.Effect<void, DriverError>
-  rollbackTransaction: (args: {
-    txId: string
-    ownerId?: string
-  }) => Effect.Effect<void, DriverError>
-  cancel: (args: {
-    connectionString: string
-    queryId: string
-  }) => Effect.Effect<void, DriverError>
-}
-
-export type QueryExecutor = {
-  [Method in keyof Executor]: (
-    args: Parameters<Executor[Method]>[0]
-  ) => Promise<Effect.Success<ReturnType<Executor[Method]>>>
-}
 
 export const replaceErrorPrefix = (message: string) =>
   message.toLowerCase().startsWith('error: ') ? message.slice(7) : message

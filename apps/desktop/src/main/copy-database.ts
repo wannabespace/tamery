@@ -11,16 +11,19 @@ import type { Readable } from 'node:stream'
 import { Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 
+import { Executors } from '@tamery/connection/dialects'
+import { PostgresPools } from '@tamery/connection/dialects/postgres/pools'
 import { getLibpqSslMode } from '@tamery/connection/dialects/postgres/ssl'
 import type { Forwarding } from '@tamery/connection/forwarding'
 import { forwarding } from '@tamery/connection/forwarding'
 import { getDriverConfig } from '@tamery/connection/parse-connection-string'
-import { getPostgresPool } from '@tamery/connection/queries/executors'
+import { queryRuntime } from '@tamery/connection/queries/executors'
 import { Dialect } from '@tamery/shared/enums/connection-type'
 import { hasErrnoCode } from '@tamery/shared/errno'
 import { silently, toError } from '@tamery/shared/utils'
 import { quoteIdentifier } from '@tamery/sql/identifier'
 import { Result } from 'better-result'
+import { Context, Effect, Redacted } from 'effect'
 
 export interface CopyDatabaseRequest {
   id: string
@@ -62,7 +65,14 @@ const openEndpoint = async (connectionString: string) => {
       'Copy database cannot use a client key protected by a passphrase yet.'
     )
   }
-  const pool = await getPostgresPool(connectionString)
+  // WARN: `Executors` types each dialect's context as `Executor` alone; only the Postgres one also holds `PostgresPools`.
+  const pool = await queryRuntime.runPromise(
+    Effect.scoped(
+      Effect.andThen(Executors.contextEffect(Dialect.Postgres), (context) =>
+        Context.getUnsafe(context, PostgresPools).get(connectionString)
+      )
+    ).pipe(Effect.mapError((failure) => Redacted.value(failure.cause)))
+  )
   const { rows } = await pool.query<{ server_version_num: string }>(
     'SHOW server_version_num'
   )

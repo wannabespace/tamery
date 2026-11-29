@@ -41,13 +41,13 @@ const openClient = Effect.fn(function* openClient(connectionString: string) {
     (yield* Effect.promise(() =>
       socksProxy((target) => tunnel.socketTo(target))
     ))
-  const client = yield* driverCall(
-    Dialect.MongoDB,
-    () =>
+  const client = yield* driverCall(Dialect.MongoDB, () =>
+    Promise.resolve(
       new mongodb.MongoClient(url.toString(), {
         appName: 'Tamery',
         ...proxy?.options,
       })
+    )
   )
   yield* driverCall(Dialect.MongoDB, () => client.connect()).pipe(
     Effect.onError(() => Effect.sync(() => proxy?.close()))

@@ -1,5 +1,7 @@
+import { Predicate } from 'effect'
+
 import { SSH_ELSEWHERE, SSH_TUNNEL_ERROR } from '../ssh/params'
-import { getFieldValues, isString } from './cause-chain'
+import { getFieldValues } from './cause-chain'
 import type { DriverErrorClassification } from './errors'
 
 const CLIENT_CODES = new Set([
@@ -41,7 +43,7 @@ export const classifyNetwork = (
 ): DriverErrorClassification | null => {
   const clientCode =
     getFieldValues(chain, 'code')
-      .filter(isString)
+      .filter(Predicate.isString)
       .find((code) => CLIENT_CODES.has(code)) ??
     CLIENT_CODE_IN_TEXT.exec(message)?.groups?.code ??
     null

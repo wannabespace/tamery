@@ -2,12 +2,26 @@ import { expect, mock, spyOn, test } from 'bun:test'
 import process from 'node:process'
 
 import { logDriverError } from '@tamery/shared/sanitize-log'
+import { Effect, Layer, ManagedRuntime } from 'effect'
 import { Pool } from 'pg'
 
-import { executors, getPostgresPool as getPool } from '../../queries/executors'
+import { layer } from '.'
+import { RunningQueries } from '../../queries/cancellation'
+import { Executor } from '../../queries/executor'
+import { runQuery } from '../../queries/executors'
+import { Transactions } from '../../queries/transactions'
 import { SSH_ELSEWHERE } from '../../ssh/params'
+import { PostgresPools } from './pools'
 
-const query = executors.postgres
+const runtime = ManagedRuntime.make(
+  layer.pipe(
+    Layer.provide(Layer.mergeAll(RunningQueries.layer, Transactions.layer))
+  )
+)
+const query = await runtime.runPromise(Executor)
+const { get } = await runtime.runPromise(PostgresPools)
+const getPool = (connectionString: string) =>
+  runtime.runPromise(Effect.scoped(get(connectionString)))
 
 const DATABASE_URL =
   process.env.TEST_DATABASE_URL ??
@@ -77,15 +91,21 @@ test('an SSH string reaches no driver unless the desktop app opens its tunnel', 
 })
 
 test('a query queued behind one running past the connect timeout still runs', async () => {
-  const long = query.execute({
-    connectionString: DATABASE_URL,
-    query: 'select pg_sleep(35)',
-  })
+  const long = runQuery(
+    runtime,
+    query.execute({
+      connectionString: DATABASE_URL,
+      query: 'select pg_sleep(35)',
+    })
+  )
   await Bun.sleep(500)
-  const queued = await query.execute({
-    connectionString: DATABASE_URL,
-    query: 'select 1 as one',
-  })
+  const queued = await runQuery(
+    runtime,
+    query.execute({
+      connectionString: DATABASE_URL,
+      query: 'select 1 as one',
+    })
+  )
   expect(queued.result[0]?.rows).toStrictEqual([[1]])
   await long
 }, 45_000)

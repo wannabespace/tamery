@@ -1251,6 +1251,9 @@ importers:
       citty:
         specifier: 'catalog:'
         version: 0.2.2
+      effect:
+        specifier: 'catalog:'
+        version: 4.1.5
       mongodb:
         specifier: 'catalog:'
         version: 7.9.1(@aws-sdk/credential-providers@3.993.0)(socks@2.8.11)
@@ -1320,6 +1323,9 @@ importers:
       better-result:
         specifier: 'catalog:'
         version: 3.0.1
+      effect:
+        specifier: 'catalog:'
+        version: 4.1.5
       electron-store:
         specifier: 'catalog:'
         version: 12.0.0
@@ -1674,6 +1680,9 @@ importers:
       cross-env:
         specifier: 'catalog:'
         version: 10.1.0
+      effect:
+        specifier: 'catalog:'
+        version: 4.1.5
       hono:
         specifier: 'catalog:'
         version: 4.13.19

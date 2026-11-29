@@ -24,6 +24,7 @@
     "arktype": "catalog:",
     "better-result": "catalog:",
     "cross-env": "catalog:",
+    "effect": "catalog:",
     "hono": "catalog:",
     "lru-cache": "catalog:",
     "mongodb": "catalog:",

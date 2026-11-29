@@ -1,5 +1,7 @@
+import { Predicate } from 'effect'
+
 import { getCategoryTable } from '../../errors/categories'
-import { getFieldValues, isCodeOf, isString } from '../../errors/cause-chain'
+import { getFieldValues, isCodeOf } from '../../errors/cause-chain'
 import type { DriverErrorClassification } from '../../errors/errors'
 import { classifySqlState } from '../../errors/sql-state'
 import type { MysqlErrorCode } from './codes'
@@ -77,7 +79,8 @@ export const classifyMysql = (
 ): DriverErrorClassification | null => {
   const codes = getFieldValues(chain, 'code')
   const code = codes.find(isCodeOf(MYSQL_ERROR_CODES)) ?? null
-  const sqlState = getFieldValues(chain, 'sqlState').find(isString) ?? null
+  const sqlState =
+    getFieldValues(chain, 'sqlState').find(Predicate.isString) ?? null
   const category =
     (code && CATEGORIES.get(code)) ??
     (sqlState ? classifySqlState(sqlState) : null)
@@ -85,7 +88,7 @@ export const classifyMysql = (
     return { code, sqlState, ...(category ?? { tag: 'DriverFailure' }) }
   }
   const clientCode = codes
-    .filter(isString)
+    .filter(Predicate.isString)
     .find((value) => CLIENT_CODES.has(value))
   return clientCode ? { clientCode, code: null, tag: 'ConnectionFailed' } : null
 }

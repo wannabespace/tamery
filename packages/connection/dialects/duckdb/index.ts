@@ -1,16 +1,16 @@
 import { Dialect, Provider } from '@tamery/shared/enums/connection-type'
-import { Effect } from 'effect'
+import { Effect, Layer } from 'effect'
 
 import { getProviderOfScheme } from '../../connection-parts'
 import { readConnectionString } from '../../parse-connection-string'
-import type { Executor } from '../../queries'
 import { RunningQueries } from '../../queries/cancellation'
+import { Executor } from '../../queries/executor'
 import { Transactions } from '../../queries/transactions'
 import { fileTransport } from './file'
 import { makeMotherduckTransport } from './motherduck'
 import type { DuckdbTransport } from './run'
 
-export const make = Effect.gen(function* makeDuckdb() {
+const make = Effect.gen(function* makeDuckdb() {
   const queries = yield* RunningQueries
   const transactions = yield* Transactions
   const file = fileTransport(queries)
@@ -66,5 +66,7 @@ export const make = Effect.gen(function* makeDuckdb() {
           ownerId
         )
         .pipe(Effect.map((txId) => ({ txId }))),
-  } satisfies Executor
+  } satisfies typeof Executor.Service
 })
+
+export const layer = Layer.effect(Executor, make)

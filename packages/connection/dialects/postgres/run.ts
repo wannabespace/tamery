@@ -76,7 +76,9 @@ export const runOn = Effect.fn(function* runOn(
   { maxRows = Infinity, queryId }: RunOptions
 ) {
   const cancelQuery = queryId
-    ? yield* driverCall(Dialect.Postgres, () => prepareCancel(client, pool))
+    ? yield* driverCall(Dialect.Postgres, () =>
+        Promise.resolve(prepareCancel(client, pool))
+      )
     : null
   const start = performance.now()
   const config: QueryArrayConfig = { rowMode: 'array', text: sql, values }

@@ -18,7 +18,9 @@ test('a non-finite float reads apart from NULL', async () => {
       const clientScope = yield* Scope.make()
       const getClient = yield* makeClients.pipe(Scope.provide(clientScope))
       return {
-        client: yield* getClient(connectionString),
+        client: yield* getClient(connectionString).pipe(
+          Scope.provide(clientScope)
+        ),
         queries: yield* RunningQueries.pipe(
           Effect.provide(RunningQueries.layer)
         ),

@@ -1,17 +1,17 @@
 import { Dialect } from '@tamery/shared/enums/connection-type'
-import { Effect } from 'effect'
+import { Effect, Layer } from 'effect'
 import type * as OracleDb from 'oracledb'
 
 import type { DriverError } from '../../errors/errors'
-import type { Executor } from '../../queries'
 import { RunningQueries } from '../../queries/cancellation'
 import { driverCall } from '../../queries/driver'
+import { Executor } from '../../queries/executor'
 import type { TxHandle } from '../../queries/transactions'
 import { Transactions } from '../../queries/transactions'
 import { connect, makePools } from './client'
 import { runOn } from './run'
 
-const driver = <A>(call: () => A | PromiseLike<A>) =>
+const driver = <A>(call: () => PromiseLike<A>) =>
   driverCall(Dialect.Oracle, call)
 
 const closing = (acquire: Effect.Effect<OracleDb.Connection, DriverError>) =>
@@ -19,7 +19,7 @@ const closing = (acquire: Effect.Effect<OracleDb.Connection, DriverError>) =>
     Effect.orDie(driver(() => connection.close()))
   )
 
-export const make = Effect.gen(function* makeOracle() {
+const make = Effect.gen(function* makeOracle() {
   const queries = yield* RunningQueries
   const transactions = yield* Transactions
   const getPool = yield* makePools
@@ -99,5 +99,7 @@ export const make = Effect.gen(function* makeOracle() {
           ownerId
         )
         .pipe(Effect.map((txId) => ({ txId }))),
-  } satisfies Executor
+  } satisfies typeof Executor.Service
 })
+
+export const layer = Layer.effect(Executor, make)

@@ -101,7 +101,7 @@ const statementTexts = (sql: string, values: unknown[]) =>
         (statement) => statement.text
       )
 
-const driver = <A>(call: () => A | PromiseLike<A>) =>
+const driver = <A>(call: () => PromiseLike<A>) =>
   driverCall(Dialect.DuckDB, call)
 
 const connected = (connectionString: string, readOnly: boolean) =>
@@ -133,7 +133,7 @@ export const fileTransport = (
     const sets = yield* queries.run(
       Dialect.DuckDB,
       {
-        cancel: driver(() => connection.interrupt()),
+        cancel: driver(() => Promise.resolve(connection.interrupt())),
         connectionString,
         queryId,
       },

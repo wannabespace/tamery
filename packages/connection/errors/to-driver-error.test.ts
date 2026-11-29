@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'bun:test'
 
 import { Dialect } from '@tamery/shared/enums/connection-type'
-import { Schema } from 'effect'
+import { Redacted, Schema } from 'effect'
 import { DatabaseError } from 'pg'
 
 import { AuthFailed, DriverErrorSchema } from './errors'
 import { toDriverError } from './to-driver-error'
 
 const authFailed = new AuthFailed({
+  cause: Redacted.make(new Error('password authentication failed')),
   clientCode: null,
   code: '28P01',
   dialect: Dialect.Postgres,

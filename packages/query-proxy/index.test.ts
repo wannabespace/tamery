@@ -1,8 +1,9 @@
 import { expect, mock, test } from 'bun:test'
 
 import { call, os } from '@orpc/server'
-import type { Executor, QueryExecuteResult } from '@tamery/connection/queries'
+import type { QueryExecuteResult } from '@tamery/connection/queries'
 import { RunningQueries } from '@tamery/connection/queries/cancellation'
+import type { Executor } from '@tamery/connection/queries/executor'
 import { queryRuntime } from '@tamery/connection/queries/executors'
 import type { TxHandle } from '@tamery/connection/queries/transactions'
 import { Transactions } from '@tamery/connection/queries/transactions'
@@ -21,13 +22,17 @@ const registerTransaction = (handle: TxHandle, ownerId?: string) =>
   )
 
 const transactionQueries = {
-  executeTransaction: (args: Parameters<Executor['executeTransaction']>[0]) =>
+  executeTransaction: (
+    args: Parameters<(typeof Executor.Service)['executeTransaction']>[0]
+  ) =>
     queryRuntime.runPromise(
       Effect.andThen(Transactions, (transactions) =>
         transactions.queries(Dialect.Postgres).executeTransaction(args)
       )
     ),
-  rollbackTransaction: (args: Parameters<Executor['rollbackTransaction']>[0]) =>
+  rollbackTransaction: (
+    args: Parameters<(typeof Executor.Service)['rollbackTransaction']>[0]
+  ) =>
     queryRuntime.runPromise(
       Effect.andThen(Transactions, (transactions) =>
         transactions.queries(Dialect.Postgres).rollbackTransaction(args)

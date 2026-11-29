@@ -1,6 +1,6 @@
 import { Dialect } from '@tamery/shared/enums/connection-type'
 import { objectEntries } from '@tamery/shared/utils'
-import { Schema } from 'effect'
+import { Redacted, Schema, SchemaGetter } from 'effect'
 
 import type { ClickhouseErrorCode } from '../dialects/clickhouse/codes'
 import { CLICKHOUSE_ERROR_CODES } from '../dialects/clickhouse/codes'
@@ -32,7 +32,16 @@ export interface DialectErrorCodes {
 
 export type DriverErrorCode = DialectErrorCodes[Dialect]
 
+const REDACTED = '<redacted>'
+
 const driverFields = {
+  // WARN: Redacted: the driver's own error can carry the connection string and row values, so JSON and logs show only `<redacted>`, and the encoded error carries that text alone, which survives a structured clone.
+  cause: Schema.Redacted(Schema.Unknown).pipe(
+    Schema.encodeTo(Schema.Literal(REDACTED), {
+      decode: SchemaGetter.transform(() => Redacted.make<unknown>(REDACTED)),
+      encode: SchemaGetter.transform((): typeof REDACTED => REDACTED),
+    })
+  ),
   clientCode: Schema.NullOr(Schema.String),
   code: Schema.NullOr(
     Schema.Literals(

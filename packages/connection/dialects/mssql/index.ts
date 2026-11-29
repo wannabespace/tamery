@@ -1,20 +1,20 @@
 import { Dialect } from '@tamery/shared/enums/connection-type'
 import { logDriverError } from '@tamery/shared/sanitize-log'
-import { Effect } from 'effect'
+import { Effect, Layer } from 'effect'
 
-import type { Executor } from '../../queries'
 import { RunningQueries } from '../../queries/cancellation'
 import { driverCall } from '../../queries/driver'
+import { Executor } from '../../queries/executor'
 import { Transactions } from '../../queries/transactions'
 import { makePools, mssql, poolConfig } from './client'
 import { runRequest } from './run'
 
 const XACT_UNCOMMITTABLE = -1
 
-const driver = <A>(call: () => A | PromiseLike<A>) =>
+const driver = <A>(call: () => PromiseLike<A>) =>
   driverCall(Dialect.MSSQL, call)
 
-export const make = Effect.gen(function* makeMssql() {
+const make = Effect.gen(function* makeMssql() {
   const queries = yield* RunningQueries
   const transactions = yield* Transactions
   const getPool = yield* makePools
@@ -55,13 +55,15 @@ export const make = Effect.gen(function* makeMssql() {
     cancel: queries.cancel,
 
     execute: ({ connectionString, query: sql, values = [], ...options }) =>
-      getPool(connectionString).pipe(
-        Effect.flatMap((pool) =>
-          runRequest(
-            queries,
-            pool.request(),
-            { connectionString, sql, values },
-            options
+      Effect.scoped(
+        getPool(connectionString).pipe(
+          Effect.flatMap((pool) =>
+            runRequest(
+              queries,
+              pool.request(),
+              { connectionString, sql, values },
+              options
+            )
           )
         )
       ),
@@ -116,5 +118,7 @@ export const make = Effect.gen(function* makeMssql() {
           ownerId
         )
         .pipe(Effect.map((txId) => ({ txId }))),
-  } satisfies Executor
+  } satisfies typeof Executor.Service
 })
+
+export const layer = Layer.effect(Executor, make)

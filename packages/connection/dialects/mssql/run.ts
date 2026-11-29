@@ -99,9 +99,9 @@ export const runRequest = Effect.fn(function* runRequest(
   const result = yield* queries.run(
     Dialect.MSSQL,
     {
-      cancel: driverCall(Dialect.MSSQL, () => {
-        request.cancel()
-      }),
+      cancel: driverCall(Dialect.MSSQL, () =>
+        Promise.resolve(request.cancel())
+      ),
       connectionString,
       queryId,
     },

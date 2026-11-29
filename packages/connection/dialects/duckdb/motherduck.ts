@@ -22,7 +22,7 @@ const MOTHERDUCK_USER = 'postgres'
 const WORKSPACE_DATABASE = 'md:'
 
 // WARN: MotherDuck speaks the Postgres wire protocol through pg, so its driver failures are pg's.
-const driver = <A>(call: () => A | PromiseLike<A>) =>
+const driver = <A>(call: () => PromiseLike<A>) =>
   driverCall(Dialect.Postgres, call)
 
 const openPool = Effect.fn(function* openPool(connectionString: string) {

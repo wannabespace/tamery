@@ -1,10 +1,12 @@
 import { confineDuckdbFiles } from '@tamery/connection/dialects/duckdb/instances'
 import { confineSqliteFiles } from '@tamery/connection/dialects/sqlite/client'
 import { forwarding } from '@tamery/connection/forwarding'
-import { resetTransactions } from '@tamery/connection/queries/executors'
+import { queryRuntime } from '@tamery/connection/queries/executors'
+import { Transactions } from '@tamery/connection/queries/transactions'
 import { tunnelForwarding } from '@tamery/connection/ssh/tunnel'
 import { silently, toError } from '@tamery/shared/utils'
 import { Result } from 'better-result'
+import { Effect } from 'effect'
 
 import { api } from '../api'
 import { hostKeys } from './host-keys'
@@ -60,7 +62,9 @@ export const runMachine = async ({
     stop: async () => {
       clearInterval(heartbeat)
       await server.stop()
-      await resetTransactions()
+      await queryRuntime.runPromise(
+        Effect.andThen(Transactions, (transactions) => transactions.reset)
+      )
     },
     url,
   }

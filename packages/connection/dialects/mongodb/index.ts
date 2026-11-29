@@ -1,16 +1,16 @@
 import { Dialect } from '@tamery/shared/enums/connection-type'
 import { unsupported } from '@tamery/shared/unsupported'
-import { Effect } from 'effect'
+import { Effect, Layer } from 'effect'
 
-import type { Executor } from '../../queries'
 import { RunningQueries } from '../../queries/cancellation'
 import { driverCall } from '../../queries/driver'
+import { Executor } from '../../queries/executor'
 import { perConnection } from '../../queries/per-connection'
 import { Transactions } from '../../queries/transactions'
 import { makeClients } from './client'
 import { runScript } from './run'
 
-export const make = Effect.gen(function* makeMongodb() {
+const make = Effect.gen(function* makeMongodb() {
   const queries = yield* RunningQueries
   const transactions = yield* Transactions
   const getClient = yield* makeClients
@@ -46,7 +46,9 @@ export const make = Effect.gen(function* makeMongodb() {
             session?.startTransaction()
             return {
               commit: Effect.asVoid(
-                driverCall(Dialect.MongoDB, () => session?.commitTransaction())
+                driverCall(Dialect.MongoDB, () =>
+                  Promise.resolve(session?.commitTransaction())
+                )
               ),
               execute: (text, _values, options) =>
                 runScript(
@@ -61,7 +63,9 @@ export const make = Effect.gen(function* makeMongodb() {
                   options
                 ),
               rollback: Effect.asVoid(
-                driverCall(Dialect.MongoDB, () => session?.abortTransaction())
+                driverCall(Dialect.MongoDB, () =>
+                  Promise.resolve(session?.abortTransaction())
+                )
               ),
             }
           }),
@@ -72,17 +76,21 @@ export const make = Effect.gen(function* makeMongodb() {
     cancel: queries.cancel,
 
     execute: ({ connectionString, query: text, ...options }) =>
-      getClient(connectionString).pipe(
-        Effect.flatMap((client) =>
-          runScript(
-            queries,
-            client,
-            { connectionString, readOnly: false, text },
-            options
+      Effect.scoped(
+        getClient(connectionString).pipe(
+          Effect.flatMap((client) =>
+            runScript(
+              queries,
+              client,
+              { connectionString, readOnly: false, text },
+              options
+            )
           )
         )
       ),
 
     openSession: () => Effect.sync(unsupported('Transactions')),
-  } satisfies Executor
+  } satisfies typeof Executor.Service
 })
+
+export const layer = Layer.effect(Executor, make)

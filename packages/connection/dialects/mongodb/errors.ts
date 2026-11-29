@@ -1,9 +1,10 @@
+import { Predicate } from 'effect'
+
 import { getCategoryTable } from '../../errors/categories'
 import {
   findCodeOfNumber,
   getFieldValues,
   isCodeOf,
-  isString,
 } from '../../errors/cause-chain'
 import type { DriverErrorClassification } from '../../errors/errors'
 import type { MongodbErrorCode } from './codes'
@@ -56,7 +57,7 @@ export const classifyMongodb = (
     return { code, ...(CATEGORIES.get(code) ?? { tag: 'DriverFailure' }) }
   }
   const clientCode = getFieldValues(chain, 'name')
-    .filter(isString)
+    .filter(Predicate.isString)
     .find((name) => DRIVER_ERRORS.has(name))
   const category = clientCode ? DRIVER_ERRORS.get(clientCode) : undefined
   return category ? { clientCode, code: null, ...category } : null
