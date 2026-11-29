@@ -94,11 +94,14 @@ describe('toDriverError on MySQL', () => {
       'ConnectionFailed',
     ],
     ['ER_DIVISION_BY_ZERO', '22012', 'Division by 0', 'DriverFailure'],
-  ] as const)('reads %s as %s', (code, sqlState, message, tag) => {
-    expect(
-      toDriverError(Dialect.MySQL, serverError(code, sqlState, message))
-    ).toMatchObject({ _tag: tag, code, dialect: Dialect.MySQL, sqlState })
-  })
+  ] as const)(
+    'reads %s with SQLSTATE %s (%s) as %s',
+    (code, sqlState, message, tag) => {
+      expect(
+        toDriverError(Dialect.MySQL, serverError(code, sqlState, message))
+      ).toMatchObject({ _tag: tag, code, dialect: Dialect.MySQL, sqlState })
+    }
+  )
 
   it.each([
     ['ER_DUP_ENTRY', '23000', 'unique'],
@@ -106,11 +109,14 @@ describe('toDriverError on MySQL', () => {
     ['ER_ROW_IS_REFERENCED_2', '23000', 'foreignKey'],
     ['ER_BAD_NULL_ERROR', '23000', 'notNull'],
     ['ER_CHECK_CONSTRAINT_VIOLATED', 'HY000', 'check'],
-  ] as const)('reads %s as a %s violation', (code, sqlState, kind) => {
-    expect(
-      toDriverError(Dialect.MySQL, serverError(code, sqlState, 'violation'))
-    ).toMatchObject({ _tag: 'ConstraintViolation', code, kind })
-  })
+  ] as const)(
+    'reads %s with SQLSTATE %s as a %s violation',
+    (code, sqlState, kind) => {
+      expect(
+        toDriverError(Dialect.MySQL, serverError(code, sqlState, 'violation'))
+      ).toMatchObject({ _tag: 'ConstraintViolation', code, kind })
+    }
+  )
 
   it('falls back to the SQLSTATE class for a code MariaDB alone sends', () => {
     expect(
