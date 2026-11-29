@@ -1,13 +1,13 @@
 import { ratelimit } from '@orpc/ratelimit'
 import { RedisRateLimiter } from '@orpc/ratelimit/redis'
-import { db } from '@tamery/db'
-import { passkeys, users } from '@tamery/db/schema'
 import { CLIENT_IP_HEADER } from '@tamery/shared/constants'
-import { type } from 'arktype'
-import { eq } from 'drizzle-orm'
+import { Effect, Schema } from 'effect'
 
+import { emailAddress } from '~/lib/email-address'
 import { redis } from '~/lib/redis'
 import { orpc } from '~/orpc'
+
+import { Users } from '../users'
 
 const limiter = new RedisRateLimiter(redis, {
   maxRequests: 20,
@@ -23,14 +23,9 @@ export const hasPasskey = orpc
       limiter,
     })
   )
-  .input(type({ email: 'string.email <= 254' }))
-  .handler(async ({ input }) => {
-    const [passkey] = await db
-      .select({ id: passkeys.id })
-      .from(passkeys)
-      .innerJoin(users, eq(passkeys.userId, users.id))
-      .where(eq(users.email, input.email.toLowerCase()))
-      .limit(1)
-
-    return !!passkey
+  .input(Schema.Struct({ email: emailAddress }))
+  .effect(function* hasPasskeyHandler({ input }) {
+    return yield* Effect.andThen(Users, (users) =>
+      users.hasPasskey(input.email)
+    )
   })
