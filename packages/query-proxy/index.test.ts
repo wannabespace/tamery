@@ -1,9 +1,11 @@
 import { expect, mock, test } from 'bun:test'
 
+import type { WithEffectContext } from '@orpc/effect'
 import { call, os } from '@orpc/server'
 import type { QueryExecuteResult } from '@tamery/connection/queries'
 import { RunningQueries } from '@tamery/connection/queries/cancellation'
 import type { Executor } from '@tamery/connection/queries/executor'
+import type { QueryServices } from '@tamery/connection/queries/executors'
 import { queryRuntime } from '@tamery/connection/queries/executors'
 import type { TxHandle } from '@tamery/connection/queries/transactions'
 import { Transactions } from '@tamery/connection/queries/transactions'
@@ -60,28 +62,33 @@ const cancellable = (
     )
   ).pipe(Effect.provideContext(queryContext))
 
-const builder = os.$context<{ userId: string }>()
+const builder = os.$context<
+  { userId: string } & WithEffectContext<QueryServices>
+>()
 const orpc = builder.use(builder.middleware(({ next }) => next()))
 const queryContext = await queryRuntime.context()
+const as = (userId: string) => ({ 'effect/context': queryContext, userId })
 const router = createQueryRouter(orpc, {
-  connection: (_input, context) => ({
-    connectionString: '',
-    ownerId: context.userId,
-  }),
-  owner: (context) => context.userId,
+  connection: (_input, context) =>
+    Effect.succeed({
+      connectionString: '',
+      ownerId: context.userId,
+    }),
+  owner: (context) => Effect.succeed(context.userId),
 })
 
 test('only the query owner can cancel a running query', async () => {
-  const owner = { userId: 'owner-a' }
-  const otherUser = { userId: 'owner-b' }
+  const owner = as('owner-a')
+  const otherUser = as('owner-b')
   const connectionString = 'postgres://db.example.test/test'
   const queryId = 'test-query'
   const caller = createQueryRouter(orpc, {
-    connection: (_input, context) => ({
-      connectionString,
-      ownerId: context.userId,
-    }),
-    owner: (context) => context.userId,
+    connection: (_input, context) =>
+      Effect.succeed({
+        connectionString,
+        ownerId: context.userId,
+      }),
+    owner: (context) => Effect.succeed(context.userId),
   }).postgres
   const started = Promise.withResolvers<null>()
   const finished = Promise.withResolvers<null>()
@@ -134,10 +141,10 @@ test('cloud transactions ignore a forged client owner for execute, commit and ro
     ownerId: 'attacker',
   }
   const { txId } = await call(router.clickhouse.beginTransaction, beginInput, {
-    context: { userId: 'owner' },
+    context: as('owner'),
   })
   const forged = { ownerId: 'owner', query: 'SELECT 1', txId, values: [] }
-  const context = { userId: 'attacker' }
+  const context = as('attacker')
   await expect(
     call(router.postgres.executeTransaction, forged, { context })
   ).rejects.toThrow('no longer open')
@@ -156,7 +163,7 @@ test('cloud transactions ignore a forged client owner for execute, commit and ro
   await transactionQueries.rollbackTransaction({ ownerId: 'owner', txId })
   await expect(
     call(router.postgres.commitTransaction, forged, {
-      context: { userId: 'owner' },
+      context: as('owner'),
     })
   ).rejects.toThrow('no longer open')
 })

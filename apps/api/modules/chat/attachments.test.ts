@@ -176,7 +176,7 @@ const storeOne = async (mediaType: string, bytes: Uint8Array) => {
     CHAT_ID,
     userTurn([{ filename: 'file', mediaType, url: dataUrl(mediaType, bytes) }])
   )
-  await copy()
+  await Effect.runPromise(copy)
   const [, part] = message.parts
   const ref = part?.type === 'file' ? parseAttachmentRef(part.url) : null
   if (!ref || part?.type !== 'file') {
@@ -227,7 +227,7 @@ test('the copy is made only once copy runs, so the turn attaching a file sends i
     ])
   )
   expect(isCopied()).toBe(false)
-  await copy()
+  await Effect.runPromise(copy)
   expect(isCopied()).toBe(true)
   expect(message.parts[1]).toMatchObject({ type: 'file' })
 })

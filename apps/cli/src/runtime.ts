@@ -1,4 +1,4 @@
-import { queryRuntime } from '@tamery/connection/queries/executors'
+import { queryLayer } from '@tamery/connection/queries/executors'
 import { Layer, ManagedRuntime } from 'effect'
 
 import { Analytics } from './analytics'
@@ -22,11 +22,9 @@ export const cliLayer = Layer.mergeAll(
   Layer.provide(Keychain.layer)
 )
 
-// WARN: The query services are `queryRuntime`'s own, so the machine's query proxy and the CLI's commands share one set of transactions and pools.
+// WARN: The machine's query router and the CLI's commands share this one set of transactions and pools.
 export const runtime = ManagedRuntime.make(
-  cliLayer.pipe(
-    Layer.provideMerge(Layer.effectContext(queryRuntime.contextEffect))
-  )
+  cliLayer.pipe(Layer.provideMerge(queryLayer))
 )
 
 export type CliServices = ManagedRuntime.ManagedRuntime.Services<typeof runtime>

@@ -1,6 +1,5 @@
 import '@orpc/effect/extensions/effect'
 import '@orpc/effect/extensions/schema'
-import type { EffectWrapOptions, InferEffectServices } from '@orpc/effect'
 import { os } from '@orpc/server'
 import { SESSION_NOT_FOUND_MESSAGE } from '@tamery/shared/constants'
 import { isDevelopmentOrigin, ORIGINS } from '@tamery/shared/origins'
@@ -10,22 +9,12 @@ import { ApiClient } from '~/api-client'
 import { nodeEnv } from '~/env'
 
 import type { Context } from './context'
-import { mapTaggedErrors } from './errors'
 
 export const orpc = os.$context<Context>()
 
 export const isWebOrigin = (origin: string) =>
   origin === ORIGINS.web ||
   (nodeEnv === 'development' && isDevelopmentOrigin(origin))
-
-export const runInContext = <A>(
-  context: Context,
-  effect: Effect.Effect<A, unknown, InferEffectServices<Context>>,
-  errors: EffectWrapOptions['errors'] = {}
-) =>
-  Effect.runPromiseWith(context['effect/context'])(
-    mapTaggedErrors(effect, { errors })
-  )
 
 export const authenticate = Effect.fn(function* authenticate({
   addLogData,

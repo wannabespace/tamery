@@ -8,13 +8,13 @@ import type { AppUIMessage } from '@tamery/ai/message'
 import type { ChatEffort, ChatModelPick, PayingKey } from '@tamery/ai/models'
 import { AUTO_MODEL, resolveCompactAt } from '@tamery/ai/models'
 import { AiFeature } from '@tamery/ai/usage'
-import { runInBackground } from '@tamery/shared/background'
 import type { TelemetryOptions } from 'ai'
 import { isToolUIPart } from 'ai'
 import { Context, Effect, Layer } from 'effect'
 
 import { Credits, PaidCallsBusy } from '~/modules/billing'
 import type { AiPayer } from '~/modules/billing'
+import { BackgroundWork } from '~/platform/background'
 
 import { Attachments } from './attachments'
 import { ChatCompaction } from './compaction'
@@ -25,6 +25,7 @@ import { ChatSuggestion } from './suggestion'
 import { ChatTitle } from './title'
 
 const make = Effect.gen(function* makeChatTurn() {
+  const background = yield* BackgroundWork
   const chatStream = yield* ChatStream
   const credits = yield* Credits
   const persist = yield* ChatPersist
@@ -105,10 +106,8 @@ const make = Effect.gen(function* makeChatTurn() {
         }
 
         if (!data.chat.title) {
-          runInBackground(
-            Effect.runPromise(
-              titles.persist({ ...owner, messages: history, payer: data.payer })
-            )
+          yield* background.fork(
+            titles.persist({ ...owner, messages: history, payer: data.payer })
           )
         }
 
@@ -153,15 +152,13 @@ const make = Effect.gen(function* makeChatTurn() {
               !message.metadata?.stopped &&
               isAnswered
             ) {
-              runInBackground(
-                Effect.runPromise(
-                  suggestions.persist({
-                    ...owner,
-                    history,
-                    message,
-                    payer: data.payer,
-                  })
-                )
+              yield* background.fork(
+                suggestions.persist({
+                  ...owner,
+                  history,
+                  message,
+                  payer: data.payer,
+                })
               )
             }
           }),

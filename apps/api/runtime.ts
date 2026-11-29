@@ -14,6 +14,7 @@ import { queriesLayer } from '~/modules/queries'
 import { releaseAnnouncementLayer } from '~/modules/release-announcement'
 import { sharesLayer } from '~/modules/shares'
 import { workspacesLayer } from '~/modules/workspaces'
+import { BackgroundWork } from '~/platform/background'
 import { Db } from '~/platform/db'
 import { Redis } from '~/platform/redis'
 import { Stripe } from '~/platform/stripe'
@@ -34,6 +35,7 @@ export const runtime = ManagedRuntime.make(
     Layer.provideMerge(workspacesLayer),
     Layer.provideMerge(
       Layer.mergeAll(
+        BackgroundWork.layer,
         ChatStream.layer,
         Db.layer,
         Layer.succeed(Redis, redis),

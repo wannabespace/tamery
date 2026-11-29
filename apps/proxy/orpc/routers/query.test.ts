@@ -31,7 +31,7 @@ const services = await ManagedRuntime.make(
         Effect.promise(() => resolve(input)),
     }),
     ShareRows.layer
-  ).pipe(Layer.provide(queryLayer))
+  ).pipe(Layer.provideMerge(queryLayer))
 ).context()
 
 const context = {

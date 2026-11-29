@@ -331,20 +331,17 @@ const make = Effect.gen(function* makeAttachments() {
           return { ...part, url: attachmentRef(ref) }
         })
       )
-      const copy = () =>
-        Effect.runPromise(
-          Effect.all(
-            files.map(({ bytes, keys, mediaType }) =>
-              copying.withPermits(1)(
-                storeModelCopy(keys, bytes, mediaType).pipe(
-                  Effect.timeout(MODEL_COPY_TIMEOUT_MS),
-                  Effect.catchCause(() => Effect.void)
-                )
-              )
-            ),
-            { discard: true }
+      const copy = Effect.all(
+        files.map(({ bytes, keys, mediaType }) =>
+          copying.withPermits(1)(
+            storeModelCopy(keys, bytes, mediaType).pipe(
+              Effect.timeout(MODEL_COPY_TIMEOUT_MS),
+              Effect.catchCause(() => Effect.void)
+            )
           )
-        )
+        ),
+        { discard: true }
+      )
       return { copy, message: stored }
     }),
   }
