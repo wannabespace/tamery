@@ -145,6 +145,8 @@ export const DriverErrorSchema = Schema.Union([
 
 export type DriverError = typeof DriverErrorSchema.Type
 
+export const isDriverError = Schema.is(DriverErrorSchema)
+
 export type DriverErrorCategory =
   | { kind: (typeof CONSTRAINT_KINDS)[number]; tag: 'ConstraintViolation' }
   | { tag: Exclude<DriverError['_tag'], 'ConstraintViolation'> }

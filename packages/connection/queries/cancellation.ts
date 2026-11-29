@@ -1,20 +1,9 @@
 import type { Dialect } from '@tamery/shared/enums/connection-type'
-import {
-  Cause,
-  Context,
-  Effect,
-  Exit,
-  Fiber,
-  FiberMap,
-  Layer,
-  Schema,
-} from 'effect'
+import { Cause, Context, Effect, Exit, Fiber, FiberMap, Layer } from 'effect'
 
 import type { DriverError } from '../errors/errors'
-import { DriverErrorSchema } from '../errors/errors'
+import { isDriverError } from '../errors/errors'
 import { driverCall } from './driver'
-
-const isDriverError = Schema.is(DriverErrorSchema)
 
 const key = (connectionString: string, queryId: string) =>
   `${connectionString}\n${queryId}`

@@ -1,7 +1,7 @@
 import { Dialect } from '@tamery/shared/enums/connection-type'
 import { redactSecrets } from '@tamery/shared/sanitize-log'
 import { toError } from '@tamery/shared/utils'
-import { Predicate, Redacted, Schema } from 'effect'
+import { Predicate, Redacted } from 'effect'
 
 import { classifyClickhouse } from '../dialects/clickhouse/errors'
 import { classifyDuckdb } from '../dialects/duckdb/errors'
@@ -20,8 +20,8 @@ import {
   Conflict,
   ConnectionFailed,
   ConstraintViolation,
-  DriverErrorSchema,
   DriverFailure,
+  isDriverError,
   NotFound,
   QuerySyntaxError,
   ResourceLimit,
@@ -57,8 +57,6 @@ const ERRORS = {
 }
 
 const UNKNOWN: DriverErrorClassification = { code: null, tag: 'DriverFailure' }
-
-const isDriverError = Schema.is(DriverErrorSchema)
 
 export const toDriverError = (
   dialect: Dialect,

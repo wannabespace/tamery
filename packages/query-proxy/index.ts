@@ -8,14 +8,16 @@ import type {
   ORPCErrorConstructorMap,
   RouterClient,
 } from '@orpc/server'
-import { type } from '@orpc/server'
+import { ORPCError, type } from '@orpc/server'
 import { Executors } from '@tamery/connection/dialects'
+import type { DriverError } from '@tamery/connection/errors/errors'
 import type { QueryExecutor } from '@tamery/connection/queries/executor'
-import { Executor } from '@tamery/connection/queries/executor'
-import { queryRuntime, runQuery } from '@tamery/connection/queries/executors'
+import { Executor, toQueryFailure } from '@tamery/connection/queries/executor'
+import { queryRuntime } from '@tamery/connection/queries/executors'
 import { Dialect } from '@tamery/shared/enums/connection-type'
+import { redactSecrets } from '@tamery/shared/sanitize-log'
 import type { AnyFunction, MaybePromise, Prettify } from '@tamery/shared/utils'
-import { Effect } from 'effect'
+import { Effect, Redacted } from 'effect'
 
 type Params<
   T extends AnyFunction,
@@ -57,7 +59,22 @@ const createQueryDialect = <
   orpc: BuilderWithMiddlewares<TInitial, TInjected, TErrors>,
   resolve: Resolvers<MergedContext<TInitial, TInjected>, TErrors>
 ) => {
-  const run = Effect.provide(Executors.get(name))
+  const answer = <A>(effect: Effect.Effect<A, DriverError, Executor>) =>
+    queryRuntime.runPromise(
+      effect.pipe(
+        Effect.provide(Executors.get(name)),
+        // WARN: The code and message stay what clients read before the failure was typed; a client decodes the `DriverError` from `data`, which the server's error interceptor never redacts.
+        Effect.mapError((failure) => {
+          const encoded = toQueryFailure(failure)
+          const data = { ...encoded, message: redactSecrets(encoded.message) }
+          return new ORPCError('INTERNAL_SERVER_ERROR', {
+            cause: Redacted.value(failure.cause),
+            data,
+            message: data.message,
+          })
+        })
+      )
+    )
   type Methods = typeof Executor.Service
   return {
     beginTransaction: orpc
@@ -69,11 +86,10 @@ const createQueryDialect = <
           name,
           errors
         )
-        return runQuery(
-          queryRuntime,
+        return answer(
           Effect.andThen(Executor, (executor) =>
             executor.beginTransaction({ ...input, ...connection })
-          ).pipe(run)
+          )
         )
       }),
     cancel: orpc
@@ -85,26 +101,24 @@ const createQueryDialect = <
           name,
           errors
         )
-        return runQuery(
-          queryRuntime,
+        return answer(
           Effect.andThen(Executor, (executor) =>
             executor.cancel({
               ...input,
               connectionString,
               queryId: getScopedQueryId(ownerId, input.queryId),
             })
-          ).pipe(run)
+          )
         )
       }),
     commitTransaction: orpc
       .input(type<Params<Methods['commitTransaction']>>())
       .handler(async ({ input, context }) => {
         const ownerId = await resolve.owner(context)
-        return runQuery(
-          queryRuntime,
+        return answer(
           Effect.andThen(Executor, (executor) =>
             executor.commitTransaction({ ...input, ownerId })
-          ).pipe(run)
+          )
         )
       }),
     execute: orpc
@@ -116,8 +130,7 @@ const createQueryDialect = <
           name,
           errors
         )
-        return runQuery(
-          queryRuntime,
+        return answer(
           Effect.andThen(Executor, (executor) =>
             executor.execute({
               ...input,
@@ -127,15 +140,14 @@ const createQueryDialect = <
                 ? getScopedQueryId(ownerId, input.queryId)
                 : undefined,
             })
-          ).pipe(run)
+          )
         )
       }),
     executeTransaction: orpc
       .input(type<Params<Methods['executeTransaction']>>())
       .handler(async ({ input, context }) => {
         const ownerId = await resolve.owner(context)
-        return runQuery(
-          queryRuntime,
+        return answer(
           Effect.andThen(Executor, (executor) =>
             executor.executeTransaction({
               ...input,
@@ -145,7 +157,7 @@ const createQueryDialect = <
                 ? getScopedQueryId(ownerId, input.queryId)
                 : undefined,
             })
-          ).pipe(run)
+          )
         )
       }),
     openSession: orpc
@@ -157,33 +169,30 @@ const createQueryDialect = <
           name,
           errors
         )
-        return runQuery(
-          queryRuntime,
+        return answer(
           Effect.andThen(Executor, (executor) =>
             executor.openSession({ ...input, ...connection })
-          ).pipe(run)
+          )
         )
       }),
     rollbackTransaction: orpc
       .input(type<Params<Methods['rollbackTransaction']>>())
       .handler(async ({ input, context }) => {
         const ownerId = await resolve.owner(context)
-        return runQuery(
-          queryRuntime,
+        return answer(
           Effect.andThen(Executor, (executor) =>
             executor.rollbackTransaction({ ...input, ownerId })
-          ).pipe(run)
+          )
         )
       }),
     transactionStatus: orpc
       .input(type<Params<Methods['transactionStatus']>>())
       .handler(async ({ input, context }) => {
         const ownerId = await resolve.owner(context)
-        return runQuery(
-          queryRuntime,
+        return answer(
           Effect.andThen(Executor, (executor) =>
             executor.transactionStatus({ ...input, ownerId })
-          ).pipe(run)
+          )
         )
       }),
   } satisfies Record<keyof QueryExecutor, unknown>

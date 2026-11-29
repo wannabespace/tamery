@@ -5,8 +5,8 @@ import { Executors } from '@tamery/connection/dialects'
 import type { DriverError } from '@tamery/connection/errors/errors'
 import { forwarding } from '@tamery/connection/forwarding'
 import type { QueryExecutor } from '@tamery/connection/queries/executor'
-import { Executor } from '@tamery/connection/queries/executor'
-import { queryRuntime, runQuery } from '@tamery/connection/queries/executors'
+import { Executor, toQueryOutcome } from '@tamery/connection/queries/executor'
+import { queryRuntime } from '@tamery/connection/queries/executors'
 import { Transactions } from '@tamery/connection/queries/transactions'
 import type { ConfirmHostKey } from '@tamery/connection/ssh/host-key'
 import { tunnelForwarding } from '@tamery/connection/ssh/tunnel'
@@ -52,15 +52,16 @@ const perform = async (
   data: Extract<QueryProcessRequest, { type: 'call' | 'copyDatabase' }>
 ) => {
   if (data.type === 'call') {
-    return runQuery(
-      queryRuntime,
-      Effect.andThen(Executor, (executor) =>
-        (
-          executor[data.method] as (
-            args: unknown
-          ) => Effect.Effect<unknown, DriverError>
-        )(data.args)
-      ).pipe(Effect.provide(Executors.get(data.dialect)))
+    return queryRuntime.runPromise(
+      toQueryOutcome(
+        Effect.andThen(Executor, (executor) =>
+          (
+            executor[data.method] as (
+              args: unknown
+            ) => Effect.Effect<unknown, DriverError>
+          )(data.args)
+        ).pipe(Effect.provide(Executors.get(data.dialect)))
+      )
     )
   }
   const controller = new AbortController()
