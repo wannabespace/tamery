@@ -220,10 +220,8 @@ export const runStatements = Effect.fn(function* runStatements({
   })[] = []
   let params: QueryParams | null = null
 
-  yield* FiberMap.run(
-    runs,
-    key
-  )(
+  // WARN: Not started at once: such a fiber runs until it first suspends before the map holds it, so a run ending without suspending (a missing connection) would never publish its end.
+  yield* FiberMap.run(runs, key, { startImmediately: false })(
     Effect.andThen(Effect.fiber, (self) => {
       const isCurrent = () =>
         Option.getOrNull(FiberMap.getUnsafe(runs, key)) === self

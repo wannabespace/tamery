@@ -10,7 +10,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import { schemaNotes } from '~/core/schema-notes/notes'
-import { orpc } from '~/lib/orpc'
+import { api } from '~/lib/api'
 import { posthog } from '~/lib/posthog'
 import { runtime } from '~/lib/runtime'
 
@@ -140,15 +140,12 @@ export const useAiEdit = ({
   const request = (
     range: Range,
     pending: Phase,
-    call: (
-      input: {
-        context: string
-        editor: string
-        query: string
-        type: ConnectionType
-      },
-      signal: AbortSignal
-    ) => Promise<string>
+    call: (input: {
+      context: string
+      editor: string
+      query: string
+      type: ConnectionType
+    }) => Effect.Effect<string, unknown>
   ) => {
     const model = editorRef.current?.getModel()
     if (!model) {
@@ -169,28 +166,22 @@ export const useAiEdit = ({
     requestRef.current = runtime.runFork(
       Effect.tryPromise({
         catch: toError,
-        try: async (signal) => {
-          const context = schemaNotes
-            .inContext(
-              await catalogSummaryFor(model, original),
-              connectionResourceId
-            )
-            .slice(0, AI_QUERY_LIMITS.context)
-          return call(
-            {
-              context,
-              editor: model.getValue().slice(0, AI_QUERY_LIMITS.query),
-              query: original,
-              type: connectionType,
-            },
-            signal
-          )
-        },
+        try: () => catalogSummaryFor(model, original),
       }).pipe(
+        Effect.andThen((summary) =>
+          call({
+            context: schemaNotes
+              .inContext(summary, connectionResourceId)
+              .slice(0, AI_QUERY_LIMITS.context),
+            editor: model.getValue().slice(0, AI_QUERY_LIMITS.query),
+            query: original,
+            type: connectionType,
+          })
+        ),
         Effect.match({
           onFailure: (error) => {
             captureGenerated(false)
-            toast.error(error.message)
+            toast.error(toError(error).message)
             closeAndFocus()
           },
           onSuccess: (text) => {
@@ -212,8 +203,8 @@ export const useAiEdit = ({
     posthog.capture('ai_query_fix_requested')
     close()
     editorRef.current?.focus()
-    return request(range, { error, kind: 'fixing' }, (input, signal) =>
-      orpc.ai.fixQuery.call({ ...input, error }, { signal })
+    return request(range, { error, kind: 'fixing' }, (input) =>
+      api.ai.fixQuery({ ...input, error })
     )
   }
 
@@ -228,8 +219,8 @@ export const useAiEdit = ({
     posthog.capture('ai_query_edit_requested', { images: images.length })
     const range = target()
     if (range) {
-      request(range, { busy: true, kind: 'prompt' }, (input, signal) =>
-        orpc.ai.updateQuery.call({ ...input, images, prompt }, { signal })
+      request(range, { busy: true, kind: 'prompt' }, (input) =>
+        api.ai.updateQuery({ ...input, images, prompt })
       )
     }
   }
