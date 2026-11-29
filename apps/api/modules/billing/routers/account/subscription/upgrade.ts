@@ -1,21 +1,17 @@
-import { db } from '@tamery/db'
 import { subscriptions, users } from '@tamery/db/schema'
 import { PRO_TRIAL_DAYS } from '@tamery/shared/credits'
-import { type } from 'arktype'
 import { and, eq } from 'drizzle-orm'
-import { Effect } from 'effect'
+import { Effect, Schema } from 'effect'
 
-import {
-  getStripeCustomerId,
-  LOCK_TIMEOUT,
-  STRIPE_UNDER_LOCK,
-  stripePrices,
-  underLock,
-} from '~/lib/stripe'
-import { Stripe } from '~/lib/stripe-service'
 import { authMiddleware, orpc } from '~/orpc'
+import { Db } from '~/platform/db'
+import { Stripe } from '~/platform/stripe'
 
-import { getSubscription, tamerySubscriptions } from '../../../subscription'
+import { getStripeCustomerId } from '../../../customer'
+import { StripeNotConfigured } from '../../../errors'
+import { STRIPE_UNDER_LOCK, underLock } from '../../../lock'
+import { stripePrices } from '../../../prices'
+import { Subscriptions, tamerySubscriptions } from '../../../subscription'
 import { billingDestination } from './billing-destination'
 
 const DEFAULT_TEAM_SEATS = 2
@@ -23,11 +19,13 @@ const DEFAULT_TEAM_SEATS = 2
 export const upgrade = orpc
   .use(authMiddleware)
   .input(
-    type({
+    Schema.Struct({
       cancelUrl: billingDestination,
-      isYearly: 'boolean?',
-      plan: '"pro" | "team" = "pro"',
-      returnUrl: 'string',
+      isYearly: Schema.optionalKey(Schema.Boolean),
+      plan: Schema.Literals(['pro', 'team']).pipe(
+        Schema.withDecodingDefaultKey(Effect.succeed('pro' as const))
+      ),
+      returnUrl: Schema.String,
       successUrl: billingDestination,
     })
   )
@@ -38,13 +36,13 @@ export const upgrade = orpc
     GATEWAY_TIMEOUT: {
       message: 'Checkout took too long to open. Try again in a moment.',
     },
-    INTERNAL_SERVER_ERROR: { message: 'Stripe is not configured' },
+    INTERNAL_SERVER_ERROR: { message: 'Failed to create checkout session' },
   })
   .effect(function* upgradeHandler({ context, errors, input }) {
     const client = yield* Stripe
 
     if (!client) {
-      return yield* Effect.fail(errors.INTERNAL_SERVER_ERROR())
+      return yield* new StripeNotConfigured()
     }
 
     const { successUrl, cancelUrl, isYearly, plan } = input
@@ -59,88 +57,95 @@ export const upgrade = orpc
       )
     }
 
+    const db = yield* Db
+    const subscriptionService = yield* Subscriptions
+
     // WARN: The row lock serializes a user's checkouts, so two tabs cannot pay for two plans.
-    return yield* underLock(() =>
-      db.transaction(async (tx) => {
-        await tx.execute(LOCK_TIMEOUT)
-
-        await tx
-          .select({ id: users.id })
-          .from(users)
-          .where(eq(users.id, context.user.id))
-          .for('update')
-
-        const subscription = await Effect.runPromise(
-          getSubscription(context.user.id)
+    return yield* underLock(
+      db,
+      Effect.gen(function* checkout() {
+        yield* db.use((query) =>
+          query
+            .select({ id: users.id })
+            .from(users)
+            .where(eq(users.id, context.user.id))
+            .for('update')
         )
+
+        const subscription = yield* subscriptionService.get(context.user.id)
 
         if (subscription?.userId === context.user.id) {
-          throw errors.CONFLICT()
+          return yield* Effect.fail(errors.CONFLICT())
         }
 
-        const [previous] = await tx
-          .select({ id: subscriptions.id })
-          .from(subscriptions)
-          .where(
-            and(eq(subscriptions.userId, context.user.id), tamerySubscriptions)
-          )
-          .limit(1)
+        const [previous] = yield* db.use((query) =>
+          query
+            .select({ id: subscriptions.id })
+            .from(subscriptions)
+            .where(
+              and(
+                eq(subscriptions.userId, context.user.id),
+                tamerySubscriptions
+              )
+            )
+            .limit(1)
+        )
 
-        const customerId = await getStripeCustomerId(
+        const customerId = yield* getStripeCustomerId(
+          db,
           client,
           context.user.id,
-          tx,
           STRIPE_UNDER_LOCK
         )
 
-        const open = await client.checkout.sessions.list(
-          { customer: customerId, status: 'open' },
-          STRIPE_UNDER_LOCK
-        )
+        const session = yield* Effect.promise(async () => {
+          const open = await client.checkout.sessions.list(
+            { customer: customerId, status: 'open' },
+            STRIPE_UNDER_LOCK
+          )
 
-        // WARN: Keep payment mode: an open AI credits checkout is the same customer's.
-        await Promise.all(
-          open.data
-            .filter(({ mode }) => mode === 'subscription')
-            .map(({ id }) =>
-              client.checkout.sessions.expire(id, {}, STRIPE_UNDER_LOCK)
-            )
-        )
+          // WARN: Keep payment mode: an open AI credits checkout is the same customer's.
+          await Promise.all(
+            open.data
+              .filter(({ mode }) => mode === 'subscription')
+              .map(({ id }) =>
+                client.checkout.sessions.expire(id, {}, STRIPE_UNDER_LOCK)
+              )
+          )
 
-        const session = await client.checkout.sessions.create(
-          {
-            cancel_url: cancelUrl,
-            customer: customerId,
-            line_items: [
-              {
-                price: priceId,
-                ...(plan === 'team'
-                  ? {
-                      adjustable_quantity: { enabled: true, minimum: 1 },
-                      quantity: DEFAULT_TEAM_SEATS,
-                    }
-                  : { quantity: 1 }),
-              },
-            ],
-            metadata: {
-              userId: context.user.id,
-            },
-            mode: 'subscription',
-            subscription_data: {
+          return client.checkout.sessions.create(
+            {
+              cancel_url: cancelUrl,
+              customer: customerId,
+              line_items: [
+                {
+                  price: priceId,
+                  ...(plan === 'team'
+                    ? {
+                        adjustable_quantity: { enabled: true, minimum: 1 },
+                        quantity: DEFAULT_TEAM_SEATS,
+                      }
+                    : { quantity: 1 }),
+                },
+              ],
               metadata: {
                 userId: context.user.id,
               },
-              ...(!previous && { trial_period_days: PRO_TRIAL_DAYS }),
+              mode: 'subscription',
+              subscription_data: {
+                metadata: {
+                  userId: context.user.id,
+                },
+                ...(!previous && { trial_period_days: PRO_TRIAL_DAYS }),
+              },
+              success_url: successUrl,
             },
-            success_url: successUrl,
-          },
-          STRIPE_UNDER_LOCK
-        )
+            STRIPE_UNDER_LOCK
+          )
+        })
 
         if (!session.url) {
-          throw errors.INTERNAL_SERVER_ERROR({
-            message: 'Failed to create checkout session',
-          })
+          return yield* Effect.fail(errors.INTERNAL_SERVER_ERROR())
         }
 
         return { url: session.url }

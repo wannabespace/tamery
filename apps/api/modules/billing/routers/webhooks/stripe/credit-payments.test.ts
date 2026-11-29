@@ -4,16 +4,14 @@ import { topUpChargeCents } from '@tamery/shared/credits'
 import { Context, Effect } from 'effect'
 import type StripeClient from 'stripe'
 
-import { Stripe } from '~/lib/stripe-service'
+import { Stripe } from '~/platform/stripe'
+
+mock.module('~/env', () => ({ env: {} }))
 
 const credit = mock(() => Effect.void)
 const failAutoTopUp = mock(() => Effect.void)
 let credited = true
 const reverse = mock(() => Effect.sync(() => credited))
-mock.module('../../../credits', () => ({
-  CREDITS_PAYMENT_KIND: 'ai_credits',
-  credits: { credit, failAutoTopUp, reverse },
-}))
 
 const retrieveIntent = mock(() =>
   Promise.resolve({ metadata: { kind: 'ai_credits' } })
@@ -30,9 +28,14 @@ const stripe = {
   paymentIntents: { retrieve: retrieveIntent },
 }
 
+const { Credits } = await import('../../../credits')
 const { creditPayments: handle } = await import('./credit-payments')
 const creditPayments = (event: StripeClient.Event) =>
-  Effect.runPromiseWith(Context.make(Stripe, stripe as never))(handle(event))
+  Effect.runPromiseWith(
+    Context.make(Stripe, stripe as never).pipe(
+      Context.add(Credits, { credit, failAutoTopUp, reverse } as never)
+    )
+  )(handle(event))
 
 const event = (type: StripeClient.Event.Type, object: object) =>
   ({ data: { object }, type }) as unknown as StripeClient.Event

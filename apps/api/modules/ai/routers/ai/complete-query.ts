@@ -4,8 +4,7 @@ import { AiFeature } from '@tamery/ai/usage'
 import { ConnectionType } from '@tamery/shared/enums/connection-type'
 import { type } from 'arktype'
 
-import { aiUsage } from '~/modules/billing/ai-usage'
-import { usage } from '~/modules/billing/usage'
+import { AiUsage, Usage } from '~/modules/billing'
 import { orpc, permissionsMiddleware } from '~/orpc'
 
 export const completeQuery = orpc
@@ -24,6 +23,8 @@ export const completeQuery = orpc
       ownKey: false,
       userId: context.user.id,
     }
+    const aiUsage = yield* AiUsage
+    const usage = yield* Usage
     return yield* usage.metered(context, 'complete', () =>
       runCompleteQuery({
         connectionType: input.type,

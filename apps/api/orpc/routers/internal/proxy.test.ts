@@ -5,8 +5,8 @@ import { call, os } from '@orpc/server'
 import { SyncType } from '@tamery/shared/enums/sync-type'
 import { Context as EffectContext } from 'effect'
 
-import { Redis } from '~/lib/redis-service'
-import { Stripe } from '~/lib/stripe-service'
+import { Redis } from '~/platform/redis'
+import { Stripe } from '~/platform/stripe'
 
 import type { Context } from '../../context'
 
@@ -70,7 +70,8 @@ const resolve = (
       clientId: undefined,
       'effect/context': EffectContext.make(Stripe, null).pipe(
         EffectContext.add(Redis, {} as never)
-      ),
+      ) as Context['effect/context'],
+      'effect/wrap': (effect) => effect,
       headers: new Headers({ 'x-proxy-token': 'secret' }),
       isAppOutdated: false,
       isDesktop: false,

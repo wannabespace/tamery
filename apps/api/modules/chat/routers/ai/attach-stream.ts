@@ -6,10 +6,11 @@ import {
 } from '@tamery/ai/models'
 import { db } from '@tamery/db'
 import { type } from 'arktype'
+import { Effect } from 'effect'
 
-import { runEffect } from '~/lib/effect'
-import { payForAi } from '~/modules/billing/ai-key'
+import { AiKeys } from '~/modules/billing'
 import { aiPermissionsMiddleware, orpc, permix } from '~/orpc'
+import { runtime } from '~/runtime'
 
 import { chatSession } from '../../session'
 import { startChatTurn } from '../../turn'
@@ -47,7 +48,9 @@ export const attachStream = orpc
       return
     }
 
-    const payer = await runEffect(payForAi(context))
+    const payer = await runtime.runPromise(
+      Effect.andThen(AiKeys, (aiKeys) => aiKeys.payFor(context))
+    )
     if (!payer) {
       return
     }

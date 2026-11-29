@@ -1,34 +1,34 @@
 import { CREDIT_TOP_UP, topUpChargeCents } from '@tamery/shared/credits'
-import { type } from 'arktype'
-import { Effect } from 'effect'
+import { Effect, Schema } from 'effect'
 
-import { getStripeCustomerId } from '~/lib/stripe'
-import { Stripe } from '~/lib/stripe-service'
-import { orpc, permissionsMiddleware, permix } from '~/orpc'
+import { orpc, permissionsMiddleware } from '~/orpc'
+import { requirePermission } from '~/orpc/permissions'
+import { Db } from '~/platform/db'
+import { Stripe } from '~/platform/stripe'
 
 import { CREDITS_PAYMENT_KIND } from '../../../credits'
+import { getStripeCustomerId } from '../../../customer'
+import { StripeNotConfigured } from '../../../errors'
 import { billingDestination } from '../subscription/billing-destination'
+import { topUpAmount } from './amount'
 
 export const topUp = orpc
   .use(permissionsMiddleware)
-  .use(permix.checkMiddleware('ai.credits.buy'))
   .input(
-    type({
-      amount: type.number
-        .divisibleBy(1)
-        .atLeast(CREDIT_TOP_UP.min)
-        .atMost(CREDIT_TOP_UP.max),
+    Schema.Struct({
+      amount: topUpAmount,
       cancelUrl: billingDestination,
       successUrl: billingDestination,
     })
   )
   .errors({
-    INTERNAL_SERVER_ERROR: { message: 'Stripe is not configured' },
+    INTERNAL_SERVER_ERROR: { message: 'Failed to create checkout session' },
   })
   .effect(function* topUpHandler({ context, errors, input }) {
+    yield* requirePermission('ai.credits.buy')
     const stripe = yield* Stripe
     if (!stripe) {
-      return yield* Effect.fail(errors.INTERNAL_SERVER_ERROR())
+      return yield* new StripeNotConfigured()
     }
     const metadata = {
       amount: String(input.amount),
@@ -36,10 +36,15 @@ export const topUp = orpc
       kind: CREDITS_PAYMENT_KIND,
       userId: context.user.id,
     }
-    const session = yield* Effect.promise(async () =>
+    const customer = yield* getStripeCustomerId(
+      yield* Db,
+      stripe,
+      context.user.id
+    )
+    const session = yield* Effect.promise(() =>
       stripe.checkout.sessions.create({
         cancel_url: input.cancelUrl,
-        customer: await getStripeCustomerId(stripe, context.user.id),
+        customer,
         line_items: [
           {
             price_data: {
@@ -59,11 +64,7 @@ export const topUp = orpc
       })
     )
     if (!session.url) {
-      return yield* Effect.fail(
-        errors.INTERNAL_SERVER_ERROR({
-          message: 'Failed to create checkout session',
-        })
-      )
+      return yield* Effect.fail(errors.INTERNAL_SERVER_ERROR())
     }
     return { url: session.url }
   })

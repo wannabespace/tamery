@@ -46,15 +46,16 @@ import {
   ownerAc,
 } from 'better-auth/plugins/organization/access'
 import { eq } from 'drizzle-orm'
+import { Effect } from 'effect'
 import normalizeEmail from 'validator/lib/normalizeEmail.js'
 
 import { env, nodeEnv } from '~/env'
-import { runEffect } from '~/lib/effect'
 import { locateIp } from '~/lib/geo-ip'
 import { posthog } from '~/lib/posthog'
 import { resend, sendEmail } from '~/lib/resend'
 import { safeEqual } from '~/lib/safe-equal'
-import { getSubscription } from '~/modules/billing/subscription'
+import { Subscriptions } from '~/modules/billing'
+import { runtime } from '~/runtime'
 
 import { redis, redisMemoize } from './redis'
 import {
@@ -732,7 +733,9 @@ export const auth = betterAuth({
       },
       // WARN: Not the database delete hook: Better Auth deletes sessions and accounts before it runs.
       beforeDelete: async (user) => {
-        const subscription = await runEffect(getSubscription(user.id))
+        const subscription = await runtime.runPromise(
+          Effect.andThen(Subscriptions, (service) => service.get(user.id))
+        )
 
         if (
           subscription?.userId === user.id &&

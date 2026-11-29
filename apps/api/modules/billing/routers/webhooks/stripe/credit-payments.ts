@@ -2,9 +2,9 @@ import { topUpChargeCents } from '@tamery/shared/credits'
 import { Effect } from 'effect'
 import type StripeClient from 'stripe'
 
-import { Stripe } from '~/lib/stripe-service'
+import { Stripe } from '~/platform/stripe'
 
-import { CREDITS_PAYMENT_KIND, credits } from '../../../credits'
+import { Credits, CREDITS_PAYMENT_KIND } from '../../../credits'
 
 // WARN: Keep in sync with the Stripe endpoint's events in `apps/api/SECRETS.md`.
 export const CREDIT_PAYMENT_EVENTS = new Set<StripeClient.Event.Type>([
@@ -38,7 +38,9 @@ const reverse = Effect.fn(function* reverse(
 ) {
   if (
     !paymentIntentId ||
-    (yield* credits.reverse(paymentIntentId, share, won))
+    (yield* Effect.andThen(Credits, (credits) =>
+      credits.reverse(paymentIntentId, share, won)
+    ))
   ) {
     return
   }
@@ -58,6 +60,7 @@ const reverse = Effect.fn(function* reverse(
 export const creditPayments = Effect.fn(function* creditPayments(
   event: StripeClient.Event
 ) {
+  const credits = yield* Credits
   switch (event.type) {
     case 'payment_intent.succeeded': {
       const intent = event.data.object

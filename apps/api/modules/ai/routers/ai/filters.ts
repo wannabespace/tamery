@@ -6,8 +6,7 @@ import { AiFeature } from '@tamery/ai/usage'
 import { type } from 'arktype'
 
 import { redis } from '~/lib/redis'
-import { aiUsage } from '~/modules/billing/ai-usage'
-import { usage } from '~/modules/billing/usage'
+import { AiUsage, Usage } from '~/modules/billing'
 import { orpc, permissionsMiddleware } from '~/orpc'
 
 const limiter = new RedisRateLimiter(redis, {
@@ -26,6 +25,8 @@ export const filters = orpc
     })
   )
   .effect(function* filtersHandler({ input, signal, context }) {
+    const aiUsage = yield* AiUsage
+    const usage = yield* Usage
     return yield* usage.metered(context, 'filters', async (skipCount) => {
       const result = await generateFilters({
         context: input.context,

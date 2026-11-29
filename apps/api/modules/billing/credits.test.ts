@@ -3,7 +3,7 @@ import process from 'node:process'
 
 import { AiFeature } from '@tamery/ai/usage'
 import { eq } from 'drizzle-orm'
-import { Context, Effect } from 'effect'
+import { Effect, Layer, ManagedRuntime } from 'effect'
 import { Client } from 'pg'
 import { v7 } from 'uuid'
 
@@ -18,15 +18,14 @@ Object.assign(process.env, {
   USER_KEY_SECRET: 'test-user-key-secret-of-32-chars',
 })
 
+mock.module('~/env', () => ({ env: {} }))
+
 let subscription: { periodStart: Date | null } | null = null
-mock.module('./subscription', () => ({
-  getSubscription: () => Effect.sync(() => subscription),
-}))
 const createIntent = mock(() =>
   Promise.resolve({ status: 'succeeded' } as { status: string })
 )
-mock.module('~/lib/stripe', () => ({
-  getStripeCustomerId: () => Promise.resolve('cus_test'),
+mock.module('./customer', () => ({
+  getStripeCustomerId: () => Effect.succeed('cus_test'),
 }))
 const stripe = { paymentIntents: { create: createIntent } }
 
@@ -49,12 +48,26 @@ await admin.end()
 const { db } = await import('@tamery/db')
 const { aiUsage, creditAccounts, users } = await import('@tamery/db/schema')
 const { migrate } = await import('drizzle-orm/node-postgres/migrator')
-const { credits } = await import('./credits')
-const { Redis } = await import('~/lib/redis-service')
-const { Stripe } = await import('~/lib/stripe-service')
-const run = Effect.runPromiseWith(
-  Context.make(Stripe, stripe as never).pipe(Context.add(Redis, {} as never))
-)
+const { Credits } = await import('./credits')
+const { Subscriptions } = await import('./subscription')
+const { Db } = await import('~/platform/db')
+const { Redis } = await import('~/platform/redis')
+const { Stripe } = await import('~/platform/stripe')
+const credits = await ManagedRuntime.make(
+  Credits.layer.pipe(
+    Layer.provide(
+      Layer.mergeAll(
+        Db.layer,
+        Layer.succeed(Redis, {} as never),
+        Layer.succeed(Stripe, stripe as never),
+        Layer.succeed(Subscriptions, {
+          get: () => Effect.sync(() => subscription),
+        } as never)
+      )
+    )
+  )
+).runPromise(Credits)
+const run = Effect.runPromise
 
 beforeAll(async () => {
   await migrate(db, {

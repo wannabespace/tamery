@@ -1,4 +1,5 @@
 import '@orpc/effect/extensions/effect'
+import '@orpc/effect/extensions/schema'
 import { middlewareGen } from '@orpc/effect'
 import { ORPCError, os } from '@orpc/server'
 import type { AiKey } from '@tamery/ai/models'
@@ -11,22 +12,20 @@ import { decrypt } from '@tamery/shared/crypto-node'
 import type { Permissions } from '@tamery/shared/permissions'
 import { getPermissions } from '@tamery/shared/permissions'
 import { isAPIError } from 'better-auth/api'
-import { Effect } from 'effect'
+import { Context as EffectContext, Effect } from 'effect'
+import { createPermix as createRulesPermix } from 'permix'
 import { createPermix } from 'permix/orpc'
 
 import { auth } from '~/lib/auth'
-import { runEffect } from '~/lib/effect'
 import { workspaceEncryptionKey } from '~/lib/encryption-key'
 import { redis } from '~/lib/redis'
 import { sessionActivity } from '~/lib/session-activity'
-import { aiKey, payForAi } from '~/modules/billing/ai-key'
-import { credits } from '~/modules/billing/credits'
-import { getSubscription } from '~/modules/billing/subscription'
+import { AiKeys, Credits, Subscriptions } from '~/modules/billing'
+import type { AiPayer, Subscription } from '~/modules/billing'
 
 import type { Context } from './context'
+import { permissions } from './permissions'
 import type { router } from './routers'
-
-export { getSubscription } from '~/modules/billing/subscription'
 
 export const orpc = os.$context<Context>()
 
@@ -191,40 +190,57 @@ export const permix = createPermix<Permissions>({
 
 const permissionsWith = ({ aiKeys: readsAiKeys }: { aiKeys: boolean }) =>
   logMiddleware.use(
-    sessionOrpc.middleware(async ({ context, errors, next }) => {
-      const session = await getSession(context.headers)
+    sessionOrpc.middleware(
+      middlewareGen(function* permissionsHandler({ context, errors, next }) {
+        const session = yield* Effect.promise(() => getSession(context.headers))
 
-      if (!session) {
-        throw errors.UNAUTHORIZED()
-      }
+        if (!session) {
+          return yield* Effect.fail(errors.UNAUTHORIZED())
+        }
 
-      const [subscription, aiKeys] = await Promise.all([
-        runEffect(getSubscription(session.user.id)),
-        readsAiKeys
-          ? aiKey.enabled(session.user.id)
-          : Promise.resolve<AiKey[]>([]),
-      ])
+        const [subscription, aiKeys] = yield* Effect.all(
+          [
+            Effect.andThen(Subscriptions, (service) =>
+              service.get(session.user.id)
+            ),
+            readsAiKeys
+              ? Effect.andThen(AiKeys, (service) =>
+                  service.enabled(session.user.id)
+                )
+              : Effect.succeed<AiKey[]>([]),
+          ],
+          { concurrency: 'unbounded' }
+        )
 
-      context.addLogData({
-        userId: session.user.id,
-        ...(subscription && {
-          subscriptionId: subscription.id,
-          subscriptionStatus: subscription.status,
-        }),
-      })
+        context.addLogData({
+          userId: session.user.id,
+          ...(subscription && {
+            subscriptionId: subscription.id,
+            subscriptionStatus: subscription.status,
+          }),
+        })
 
-      return next({
-        context: {
-          ...session,
-          aiKeys,
-          decryptConnectionString,
+        const rules = getPermissions({
+          hasAiKey: aiKeys.length > 0,
           subscription,
-          ...permix.setupContext(
-            getPermissions({ hasAiKey: aiKeys.length > 0, subscription })
-          ),
-        },
+        })
+
+        return yield* next({
+          context: {
+            ...session,
+            aiKeys,
+            decryptConnectionString,
+            'effect/context': EffectContext.add(
+              context['effect/context'],
+              permissions.Tag,
+              createRulesPermix<Permissions>(rules)
+            ),
+            subscription,
+            ...permix.setupContext(rules),
+          },
+        })
       })
-    })
+    )
   )
 
 export const permissionsMiddleware = permissionsWith({ aiKeys: false })
@@ -233,19 +249,26 @@ export const aiPermissionsMiddleware = permissionsWith({ aiKeys: true })
 
 // WARN: Use after `aiPermissionsMiddleware`: `permissionsMiddleware` reads no AI keys, so Tamery always pays.
 export const paidAiMiddleware = os
-  .$context<Parameters<typeof payForAi>[0] & Pick<Context, 'effect/context'>>()
+  .$context<
+    {
+      aiKeys: AiKey[]
+      subscription: Subscription
+      user: { id: string }
+    } & Pick<Context, 'effect/context'>
+  >()
   .errors(aiBudgetErrors)
   .middleware(
     middlewareGen(function* paidAi({ context, errors, next }) {
-      const payer = yield* payForAi(context)
+      const payer: AiPayer | null = yield* Effect.andThen(AiKeys, (service) =>
+        service.payFor(context)
+      )
       if (!payer) {
         return yield* Effect.fail(errors.AI_BUDGET_SPENT())
       }
       return payer.keys.length > 0
         ? yield* next({ context: { payer } })
-        : yield* credits.inPaidSlot(
-            context.user.id,
-            next({ context: { payer } })
+        : yield* Effect.andThen(Credits, (service) =>
+            service.inPaidSlot(context.user.id, next({ context: { payer } }))
           )
     })
   )

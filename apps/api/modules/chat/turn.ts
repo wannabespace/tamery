@@ -14,10 +14,11 @@ import {
 import { AiFeature } from '@tamery/ai/usage'
 import { runInBackground } from '@tamery/shared/background'
 import { isToolUIPart } from 'ai'
+import { Effect } from 'effect'
 
-import { runEffect } from '~/lib/effect'
+import { Credits, PAID_CALLS_BUSY_MESSAGE } from '~/modules/billing'
 import type { AiPayer } from '~/modules/billing/ai-key'
-import { credits, PAID_CALLS_BUSY_MESSAGE } from '~/modules/billing/credits'
+import { runtime } from '~/runtime'
 
 import { attachments } from './attachments'
 import { chatCompaction } from './compaction'
@@ -60,7 +61,11 @@ export const startChatTurn = async (data: {
   const paidByTamery = data.payer.keys.length === 0
   const end = async () => {
     if (paidByTamery) {
-      await runEffect(credits.release(data.userId, turn.id))
+      await runtime.runPromise(
+        Effect.andThen(Credits, (credits) =>
+          credits.release(data.userId, turn.id)
+        )
+      )
     }
   }
   let asked: string | undefined
@@ -73,7 +78,9 @@ export const startChatTurn = async (data: {
   try {
     if (
       paidByTamery &&
-      !(await runEffect(credits.hold(data.userId, turn.id)))
+      !(await runtime.runPromise(
+        Effect.andThen(Credits, (credits) => credits.hold(data.userId, turn.id))
+      ))
     ) {
       throw new ORPCError('TOO_MANY_REQUESTS', {
         message: PAID_CALLS_BUSY_MESSAGE,

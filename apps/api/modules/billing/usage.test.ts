@@ -2,9 +2,13 @@ import { beforeEach, expect, mock, test } from 'bun:test'
 import { setTimeout as nextTick } from 'node:timers/promises'
 
 import { FREE_WEEKLY_LIMITS } from '@tamery/shared/usage'
-import { Context, Effect } from 'effect'
+import { Effect, Layer, ManagedRuntime } from 'effect'
 
-import { Redis } from '~/lib/redis-service'
+import type { permissions } from '~/orpc/permissions'
+import { Redis } from '~/platform/redis'
+
+mock.module('~/env', () => ({ env: {} }))
+mock.module('~/lib/resend', () => ({ sendEmail: () => Promise.resolve(true) }))
 
 const counters = new Map<string, number>()
 const add = async (key: string, by: number) => {
@@ -30,42 +34,68 @@ const redis = {
     return chain
   },
 }
-const run = Effect.runPromiseWith(Context.make(Redis, redis as never))
-
 let aiBudgetLeft = true
-mock.module('./ai-key', () => ({
-  payForAi: () => Effect.succeed(aiBudgetLeft ? {} : null),
-}))
-
 let slotFree = true
-mock.module('./credits', () => ({
-  credits: {
-    inPaidSlot: (_userId: string, call: Effect.Effect<unknown>) =>
-      slotFree ? call : Effect.fail(new Error('busy')),
-  },
-}))
 
-const { usage } = await import('./usage')
+const { AiKeys } = await import('./ai-key')
+const { Credits } = await import('./credits')
+const { Usage } = await import('./usage')
+const { mapTaggedErrors } = await import('~/orpc/errors')
+const { permissions: permix } = await import('~/orpc/permissions')
+
+const usage = await ManagedRuntime.make(
+  Usage.layer.pipe(
+    Layer.provide(
+      Layer.mergeAll(
+        Layer.succeed(Redis, redis as never),
+        Layer.succeed(AiKeys, {
+          payFor: () => Effect.succeed(aiBudgetLeft ? {} : null),
+        } as never),
+        Layer.succeed(Credits, {
+          inPaidSlot: (_userId: string, call: Effect.Effect<unknown>) =>
+            slotFree ? call : Effect.fail(new Error('busy')),
+        } as never)
+      )
+    )
+  )
+).runPromise(Usage)
+
+let unlimited = false
+const run = <A, E>(
+  effect: Effect.Effect<A, E, typeof permissions.Tag.Identifier>
+) =>
+  Effect.runPromise(
+    mapTaggedErrors(
+      effect.pipe(
+        Effect.provide(permix.layer({ ai: { filter: { unlimited } } } as never))
+      ),
+      { errors: {} } as never
+    )
+  )
 
 const context = {
-  permissions: { check: () => false },
+  aiKeys: [],
+  subscription: null,
   user: { id: 'user-1' },
-} as unknown as Parameters<typeof usage.get>[0]
+}
 const feature = 'filters'
 const max = FREE_WEEKLY_LIMITS[feature]
 const used = async () => {
-  const quota = await run(usage.get(context, feature))
+  const quota = await run(usage.get(context.user.id, feature))
   return quota?.used
 }
 
 const fillTo = (count: number) =>
   Promise.all(
-    Array.from({ length: count }, () => run(usage.record(context, feature)))
+    Array.from({ length: count }, () =>
+      run(usage.record(context.user.id, feature))
+    )
   )
 
 beforeEach(() => {
   counters.clear()
   aiBudgetLeft = true
+  unlimited = false
 })
 
 test('parallel calls at the limit run only the one unit left', async () => {
@@ -114,21 +144,18 @@ test('a call that fails or skips its count gives its unit back', async () => {
 })
 
 test('an unlimited call is held to the AI budget, never the weekly count', async () => {
-  const unlimited = {
-    ...context,
-    permissions: { check: () => true },
-  } as unknown as typeof context
+  unlimited = true
   const answer = mock(() => Promise.resolve('done'))
 
-  expect(await run(usage.metered(unlimited, feature, answer))).toBe('done')
+  expect(await run(usage.metered(context, feature, answer))).toBe('done')
   aiBudgetLeft = false
   await expect(
-    run(usage.metered(unlimited, feature, answer))
+    run(usage.metered(context, feature, answer))
   ).rejects.toMatchObject({ code: 'AI_BUDGET_SPENT' })
   expect(answer).toHaveBeenCalledTimes(1)
   aiBudgetLeft = true
   slotFree = false
-  await expect(run(usage.metered(unlimited, feature, answer))).rejects.toThrow(
+  await expect(run(usage.metered(context, feature, answer))).rejects.toThrow(
     'busy'
   )
   expect(answer).toHaveBeenCalledTimes(1)

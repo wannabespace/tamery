@@ -10,6 +10,7 @@ const BUDGETS: Record<string, number> = {
   '.agents/rules/dialects.md': 10_500,
   '.agents/rules/documentation.md': 1100,
   '.agents/rules/domain.md': 3500,
+  '.agents/rules/effect.md': 4600,
   '.agents/rules/monorepo.md': 6000,
   '.agents/rules/security.md': 17_500,
   '.agents/skills/electron-drive/SKILL.md': 3700,

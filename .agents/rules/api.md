@@ -10,4 +10,4 @@ Placement: `architecture.md` → API modules; a namespace shared by modules (`ai
 - API and proxy deploy in parallel, so each side tolerates the other's previous version.
 - `syncDiff` diffs in memory, never a query per client row. Ids go as one array through `idIn`, never `inArray` (one parameter per id; Postgres refuses past 65535).
 - **Work that outlives its response goes through `runInBackground`**; `DRAIN_LIMIT_MS` stays under Cloud Run's 10 s SIGTERM kill. Sync publishes stay unawaited: Redis queues while offline, so awaiting would hang writes through an outage.
-- **A Stripe call under a held lock is bounded**: `STRIPE_UNDER_LOCK`, `LOCK_TIMEOUT` before the lock, and the transaction runs through `underLock`, which fails with `LockTimedOut` for the caller to answer retryable. Client defaults would hold the lock for minutes.
+- **A Stripe call under a held lock is bounded**: `STRIPE_UNDER_LOCK`, `LOCK_TIMEOUT` before the lock, and the transaction runs through `underLock(db, effect)` (`modules/billing/lock.ts`), which fails with `LockTimedOut` for the caller to answer retryable. Client defaults would hold the lock for minutes.

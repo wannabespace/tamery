@@ -1,11 +1,11 @@
-import { db } from '@tamery/db'
 import { users } from '@tamery/db/schema'
 import { eq } from 'drizzle-orm'
 import { Effect } from 'effect'
 import type StripeClient from 'stripe'
 
-import { Stripe } from '~/lib/stripe-service'
 import { authMiddleware, orpc } from '~/orpc'
+import { Db } from '~/platform/db'
+import { Stripe } from '~/platform/stripe'
 
 export type InvoiceStatus = Extract<StripeClient.Invoice.Status, string>
 
@@ -15,8 +15,9 @@ export const invoices = orpc
     NOT_FOUND: { message: 'User not found' },
   })
   .effect(function* invoicesHandler({ context, errors }) {
-    const [user] = yield* Effect.promise(() =>
-      db.select().from(users).where(eq(users.id, context.user.id))
+    const db = yield* Db
+    const [user] = yield* db.use((query) =>
+      query.select().from(users).where(eq(users.id, context.user.id))
     )
 
     if (!user) {

@@ -1,9 +1,11 @@
 import { SUBSCRIPTION_PAST_DUE_MESSAGE } from '@tamery/shared/constants'
 import { type } from 'arktype'
+import { Effect } from 'effect'
 
 import { env } from '~/env'
-import { runEffect } from '~/lib/effect'
-import { getSubscription, optionalAuthMiddleware, orpc } from '~/orpc'
+import { Subscriptions } from '~/modules/billing'
+import { optionalAuthMiddleware, orpc } from '~/orpc'
+import { runtime } from '~/runtime'
 
 const bannerType = type({
   dismissible: 'boolean',
@@ -15,8 +17,11 @@ export const banner = orpc
   .use(optionalAuthMiddleware)
   .output(bannerType)
   .handler(async ({ context }) => {
-    const subscription = context.user
-      ? await runEffect(getSubscription(context.user.id))
+    const userId = context.user?.id
+    const subscription = userId
+      ? await runtime.runPromise(
+          Effect.andThen(Subscriptions, (service) => service.get(userId))
+        )
       : null
 
     const items: typeof bannerType.infer = []

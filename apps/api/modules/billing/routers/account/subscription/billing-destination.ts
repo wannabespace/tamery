@@ -1,22 +1,23 @@
-import { type } from 'arktype'
+import { Schema } from 'effect'
 
 import { env } from '~/env'
 
 const accountOrigin = new URL(env.MAIN_URL).origin
 const DESTINATION_PATHS = new Set(['/account', '/account/billing'])
 
-export const billingDestination = type('string').pipe((value, ctx) => {
+const isBillingDestination = (value: string) => {
   const url = URL.parse(value)
+  return (
+    !!url &&
+    url.origin === accountOrigin &&
+    !url.username &&
+    !url.password &&
+    DESTINATION_PATHS.has(url.pathname)
+  )
+}
 
-  if (
-    !url ||
-    url.origin !== accountOrigin ||
-    url.username ||
-    url.password ||
-    !DESTINATION_PATHS.has(url.pathname)
-  ) {
-    return ctx.error('a Tamery account or billing URL')
-  }
-
-  return url.href
-})
+export const billingDestination = Schema.String.check(
+  Schema.makeFilter(isBillingDestination, {
+    expected: 'a Tamery account or billing URL',
+  })
+)

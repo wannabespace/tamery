@@ -125,6 +125,13 @@ export default defineConfig({
       rules: { 'shadcn/no-raw-colors': 'off' },
     },
     {
+      files: ['apps/api/**/{errors,permissions}.ts'],
+      rules: {
+        'max-classes-per-file': 'off',
+        'unicorn/throw-new-error': 'off',
+      },
+    },
+    {
       files: ['apps/api/**'],
       rules: {
         'no-restricted-imports': [

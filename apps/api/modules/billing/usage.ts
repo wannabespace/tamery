@@ -1,30 +1,20 @@
-import { ORPCError } from '@orpc/server'
-import { aiBudgetErrors } from '@tamery/shared/credits'
 import type { MeteredFeature } from '@tamery/shared/usage'
 import { FREE_WEEKLY_LIMITS, usageResetsAt } from '@tamery/shared/usage'
-import { Effect, Exit } from 'effect'
+import { Context, Effect, Exit, Layer } from 'effect'
 
-import { Redis } from '~/lib/redis-service'
-import type { permix } from '~/orpc'
+import type { Permission } from '~/orpc/permissions'
+import { checkPermission } from '~/orpc/permissions'
+import { Redis } from '~/platform/redis'
 
-import { payForAi } from './ai-key'
-import { credits } from './credits'
+import { AiKeys } from './ai-key'
+import { Credits } from './credits'
+import { AiBudgetSpent, WeeklyLimitReached } from './errors'
 
 const unlimitedPermission = {
   complete: 'ai.query.completeUnlimited',
   filters: 'ai.filter.unlimited',
   mcp: 'mcp.unlimited',
-} as const satisfies Record<MeteredFeature, typeof permix.$inferPath>
-
-const limitReachedMessage = {
-  complete:
-    'Weekly AI autocomplete limit reached. Upgrade to Pro for unlimited suggestions.',
-  filters:
-    'You have reached the free AI usage limit. Please subscribe to a Pro plan to continue using AI features.',
-} as const satisfies Partial<Record<MeteredFeature, string>>
-
-type UsageContext = ReturnType<typeof permix.setupContext> &
-  Parameters<typeof payForAi>[0]
+} as const satisfies Record<MeteredFeature, Permission>
 
 const getKey = (userId: string, feature: MeteredFeature, resetsAt: number) =>
   `usage:${userId}:${feature}:${resetsAt}`
@@ -35,79 +25,80 @@ const getQuota = (feature: MeteredFeature, used: number) => ({
   used,
 })
 
-const increment = Effect.fn(function* increment(
-  userId: string,
-  feature: MeteredFeature
-) {
+const make = Effect.gen(function* makeUsage() {
   const redis = yield* Redis
-  const resetsAt = usageResetsAt()
-  const key = getKey(userId, feature, resetsAt)
-  const [used] = yield* Effect.promise(() =>
-    redis.multi().incr(key).expireAt(key, new Date(resetsAt)).exec()
-  )
+  const credits = yield* Credits
+  const aiKeys = yield* AiKeys
+
+  const increment = Effect.fn(function* increment(
+    userId: string,
+    feature: MeteredFeature
+  ) {
+    const resetsAt = usageResetsAt()
+    const key = getKey(userId, feature, resetsAt)
+    const [used] = yield* Effect.promise(() =>
+      redis.multi().incr(key).expireAt(key, new Date(resetsAt)).exec()
+    )
+    return {
+      release: Effect.promise(() => redis.decr(key)),
+      used: Number(used),
+    }
+  })
+
   return {
-    release: Effect.promise(() => redis.decr(key)),
-    used: Number(used),
+    get: Effect.fn(function* get(userId: string, feature: MeteredFeature) {
+      if (yield* checkPermission(unlimitedPermission[feature])) {
+        return null
+      }
+      const used = yield* Effect.promise(() =>
+        redis.get(getKey(userId, feature, usageResetsAt()))
+      )
+      return getQuota(feature, Number(used))
+    }),
+    metered: Effect.fn(function* metered<A>(
+      context: Parameters<typeof aiKeys.payFor>[0],
+      feature: WeeklyLimitReached['feature'],
+      run: (skipCount: () => void) => Promise<A>
+    ) {
+      let counts = true
+      const call = Effect.promise(() =>
+        run(() => {
+          counts = false
+        })
+      )
+      if (yield* checkPermission(unlimitedPermission[feature])) {
+        if (!(yield* aiKeys.payFor(context))) {
+          return yield* new AiBudgetSpent()
+        }
+        return yield* credits.inPaidSlot(context.user.id, call)
+      }
+      const { release, used } = yield* increment(context.user.id, feature)
+      if (used > FREE_WEEKLY_LIMITS[feature]) {
+        yield* release
+        return yield* new WeeklyLimitReached({ feature })
+      }
+      return yield* call.pipe(
+        Effect.onExit((exit) =>
+          Exit.isFailure(exit) || !counts ? release : Effect.void
+        )
+      )
+    }),
+    record: Effect.fn(function* record(
+      userId: string,
+      feature: MeteredFeature
+    ) {
+      if (yield* checkPermission(unlimitedPermission[feature])) {
+        return null
+      }
+      const { used } = yield* increment(userId, feature)
+      return getQuota(feature, used)
+    }),
   }
 })
 
-export const usage = {
-  get: Effect.fn(function* get(
-    { permissions, user }: UsageContext,
-    feature: MeteredFeature
-  ) {
-    if (permissions.check(unlimitedPermission[feature])) {
-      return null
-    }
-    const redis = yield* Redis
-    const used = yield* Effect.promise(() =>
-      redis.get(getKey(user.id, feature, usageResetsAt()))
-    )
-    return getQuota(feature, Number(used))
-  }),
-  metered: Effect.fn(function* metered<A>(
-    context: UsageContext,
-    feature: keyof typeof limitReachedMessage,
-    run: (skipCount: () => void) => Promise<A>
-  ) {
-    const { permissions, user } = context
-    let counts = true
-    const call = Effect.promise(() =>
-      run(() => {
-        counts = false
-      })
-    )
-    if (permissions.check(unlimitedPermission[feature])) {
-      if (!(yield* payForAi(context))) {
-        return yield* Effect.fail(
-          new ORPCError('AI_BUDGET_SPENT', aiBudgetErrors.AI_BUDGET_SPENT)
-        )
-      }
-      return yield* credits.inPaidSlot(user.id, call)
-    }
-    const { release, used } = yield* increment(user.id, feature)
-    if (used > FREE_WEEKLY_LIMITS[feature]) {
-      yield* release
-      return yield* Effect.fail(
-        new ORPCError('TOO_MANY_REQUESTS', {
-          message: limitReachedMessage[feature],
-        })
-      )
-    }
-    return yield* call.pipe(
-      Effect.onExit((exit) =>
-        Exit.isFailure(exit) || !counts ? release : Effect.void
-      )
-    )
-  }),
-  record: Effect.fn(function* record(
-    { permissions, user }: UsageContext,
-    feature: MeteredFeature
-  ) {
-    if (permissions.check(unlimitedPermission[feature])) {
-      return null
-    }
-    const { used } = yield* increment(user.id, feature)
-    return getQuota(feature, used)
-  }),
+export class Usage extends Context.Service<
+  Usage,
+  Effect.Success<typeof make>
+>()('billing/Usage') {
+  static readonly layer = Layer.effect(this, make)
 }

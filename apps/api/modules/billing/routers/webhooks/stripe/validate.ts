@@ -2,7 +2,7 @@ import { Effect } from 'effect'
 import type StripeClient from 'stripe'
 
 import { env } from '~/env'
-import { Stripe } from '~/lib/stripe-service'
+import { Stripe } from '~/platform/stripe'
 
 export const validateRequest = Effect.fn(function* validateRequest(
   request: Request

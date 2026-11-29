@@ -1,10 +1,11 @@
 import '@orpc/effect/extensions/effect'
+import '@orpc/effect/extensions/schema'
 import { beforeAll, beforeEach, expect, mock, spyOn, test } from 'bun:test'
 import process from 'node:process'
 
 import { call, os } from '@orpc/server'
 import { eq } from 'drizzle-orm'
-import { Context as EffectContext, Effect } from 'effect'
+import { Layer, ManagedRuntime, Effect } from 'effect'
 import { Client } from 'pg'
 import { v7 } from 'uuid'
 
@@ -80,9 +81,11 @@ const { subscriptions, subscriptionSeats, users } =
   await import('@tamery/db/schema')
 const { migrate } = await import('drizzle-orm/node-postgres/migrator')
 const { stripe } = await import('~/lib/stripe')
-const { Redis } = await import('~/lib/redis-service')
-const { Stripe } = await import('~/lib/stripe-service')
-const subscription = await import('./subscription')
+const { Db } = await import('~/platform/db')
+const { Redis } = await import('~/platform/redis')
+const { Stripe } = await import('~/platform/stripe')
+const { mapTaggedErrors } = await import('~/orpc/errors')
+const { Subscriptions } = await import('./subscription')
 const { seats } = await import('./routers/account/subscription/seats')
 const { list } = await import('./routers/account/subscription/list')
 const { upgrade } = await import('./routers/account/subscription/upgrade')
@@ -91,13 +94,26 @@ if (!stripe) {
   throw new Error('Stripe is not configured')
 }
 
-const services = EffectContext.make(Stripe, stripe).pipe(
-  EffectContext.add(Redis, redisClient as never)
+const runtime = ManagedRuntime.make(
+  Subscriptions.layer.pipe(
+    Layer.provideMerge(
+      Layer.mergeAll(
+        Db.layer,
+        Layer.succeed(Redis, redisClient as never),
+        Layer.succeed(Stripe, stripe)
+      )
+    )
+  )
 )
-const run = Effect.runPromiseWith(services)
-const syncSubscription = (id: string) => run(subscription.syncSubscription(id))
+const services = await runtime.context()
+const syncSubscription = (id: string) =>
+  runtime.runPromise(
+    Effect.andThen(Subscriptions, (service) => service.sync(id))
+  )
 const getSubscription = (userId: string) =>
-  run(subscription.getSubscription(userId))
+  runtime.runPromise(
+    Effect.andThen(Subscriptions, (service) => service.get(userId))
+  )
 
 const retrieve = spyOn(stripe.subscriptions, 'retrieve')
 const cancel = spyOn(stripe.subscriptions, 'cancel')
@@ -129,7 +145,8 @@ beforeEach(async () => {
 const context: Context = {
   addLogData: mock(),
   clientId: undefined,
-  'effect/context': services,
+  'effect/context': services as Context['effect/context'],
+  'effect/wrap': mapTaggedErrors,
   headers: new Headers(),
   isAppOutdated: false,
   isDesktop: false,

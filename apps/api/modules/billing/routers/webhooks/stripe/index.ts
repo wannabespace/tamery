@@ -1,4 +1,3 @@
-import { db } from '@tamery/db'
 import { subscriptions } from '@tamery/db/schema'
 import { sanitizeLogData } from '@tamery/shared/sanitize-log'
 import { and, eq } from 'drizzle-orm'
@@ -7,10 +6,13 @@ import type StripeClient from 'stripe'
 
 import { env } from '~/env'
 import { sendEmail } from '~/lib/resend'
-import { stripePrices } from '~/lib/stripe'
 import { orpc } from '~/orpc'
+import { Db } from '~/platform/db'
+import type { Stripe } from '~/platform/stripe'
 
-import { syncSubscription, tamerySubscriptions } from '../../../subscription'
+import type { Credits } from '../../../credits'
+import { stripePrices } from '../../../prices'
+import { Subscriptions, tamerySubscriptions } from '../../../subscription'
 import { CREDIT_PAYMENT_EVENTS, creditPayments } from './credit-payments'
 import { validateRequest } from './validate'
 
@@ -29,8 +31,9 @@ const isTamerySubscription = Effect.fn(function* isTamerySubscription(
     return true
   }
 
-  const [existing] = yield* Effect.promise(() =>
-    db
+  const db = yield* Db
+  const [existing] = yield* db.use((query) =>
+    query
       .select({ id: subscriptions.id })
       .from(subscriptions)
       .where(
@@ -88,9 +91,19 @@ export const stripe = orpc
         return true
       }
 
-      yield* (
-        subscription ? syncSubscription(subscription.id) : creditPayments(event)
-      ).pipe(Effect.tapCause((cause) => alert(event.type, Cause.squash(cause))))
+      const handle: Effect.Effect<
+        void,
+        Error,
+        Credits | Stripe | Subscriptions
+      > = subscription
+        ? Effect.andThen(Subscriptions, (service) =>
+            service.sync(subscription.id)
+          )
+        : creditPayments(event)
+
+      yield* handle.pipe(
+        Effect.tapCause((cause) => alert(event.type, Cause.squash(cause)))
+      )
 
       context.addLogData({
         stripeEvent: { id: event.id, type: event.type },

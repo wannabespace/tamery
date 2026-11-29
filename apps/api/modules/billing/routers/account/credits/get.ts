@@ -1,9 +1,13 @@
+import { Effect } from 'effect'
+
 import { authMiddleware, orpc } from '~/orpc'
 
-import { credits } from '../../../credits'
+import { Credits } from '../../../credits'
 
 export const get = orpc.use(authMiddleware).effect(function* getHandler({
   context,
 }) {
-  return yield* credits.get(context.user.id)
+  return yield* Effect.andThen(Credits, (credits) =>
+    credits.get(context.user.id)
+  )
 })

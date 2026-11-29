@@ -1,8 +1,9 @@
 import { verifyAiKey } from '@tamery/ai/models'
 import { logProviderError } from '@tamery/ai/provider-error'
 import { type } from 'arktype'
+import { Effect } from 'effect'
 
-import { aiKey } from '~/modules/billing/ai-key'
+import { AiKeys } from '~/modules/billing'
 import { authMiddleware, orpc } from '~/orpc'
 
 import { aiKeyProvider } from './provider'
@@ -20,10 +21,14 @@ export const set = orpc
       message: 'The provider refused this key. Check it and try again.',
     },
   })
-  .handler(async ({ context, errors, input }) => {
-    await verifyAiKey(input).catch((error: unknown) => {
-      logProviderError('ai key verification', error)
-      throw errors.BAD_REQUEST()
-    })
-    await aiKey.set(context.user.id, input)
+  .effect(function* setHandler({ context, errors, input }) {
+    yield* Effect.tryPromise(() => verifyAiKey(input)).pipe(
+      Effect.catch(({ cause }) => {
+        logProviderError('ai key verification', cause)
+        return Effect.fail(errors.BAD_REQUEST())
+      })
+    )
+    yield* Effect.andThen(AiKeys, (aiKeys) =>
+      aiKeys.set(context.user.id, input)
+    )
   })

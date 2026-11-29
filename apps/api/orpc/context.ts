@@ -1,8 +1,10 @@
 import type { Context as HonoContext } from 'hono'
 import { UAParser } from 'ua-parser-js'
 
-import { services } from '~/lib/effect'
+import { services } from '~/runtime'
 import type { AppVariables } from '~/variables'
+
+import { mapTaggedErrors } from './errors'
 
 export const createContext = (c: HonoContext<{ Variables: AppVariables }>) => {
   const ua = c.req.raw.headers.get('User-Agent')
@@ -17,6 +19,7 @@ export const createContext = (c: HonoContext<{ Variables: AppVariables }>) => {
     },
     clientId: c.req.header('x-client-id'),
     'effect/context': services,
+    'effect/wrap': mapTaggedErrors,
     headers: c.req.raw.headers,
     isAppOutdated,
     isDesktop: c.req.header('x-desktop') === 'true',

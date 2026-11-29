@@ -19,6 +19,7 @@
     "@ip-location-db/dbip-city-mmdb": "catalog:",
     "@octokit/rest": "catalog:",
     "@openrouter/ai-sdk-provider": "catalog:",
+    "@orpc/contract": "catalog:",
     "@orpc/effect": "catalog:",
     "@orpc/publisher": "catalog:",
     "@orpc/ratelimit": "catalog:",

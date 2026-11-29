@@ -1,37 +1,37 @@
-import { db } from '@tamery/db'
 import { users } from '@tamery/db/schema'
-import { type } from 'arktype'
 import { eq } from 'drizzle-orm'
-import { Effect } from 'effect'
+import { Effect, Schema } from 'effect'
 
 import { env } from '~/env'
-import { Stripe } from '~/lib/stripe-service'
 import { authMiddleware, orpc } from '~/orpc'
+import { Db } from '~/platform/db'
+import { Stripe } from '~/platform/stripe'
 
-import { getSubscription } from '../../../subscription'
+import { StripeNotConfigured } from '../../../errors'
+import { Subscriptions } from '../../../subscription'
 import { billingDestination } from './billing-destination'
 
 export const billingPortal = orpc
   .use(authMiddleware)
   .input(
-    type({
-      'changePlan?': 'boolean',
+    Schema.Struct({
+      changePlan: Schema.optionalKey(Schema.Boolean),
       returnUrl: billingDestination,
     })
   )
   .errors({
-    INTERNAL_SERVER_ERROR: { message: 'Stripe is not configured' },
     NOT_FOUND: { message: 'No customer found' },
   })
   .effect(function* billingPortalHandler({ context, errors, input }) {
     const stripe = yield* Stripe
 
     if (!stripe) {
-      return yield* Effect.fail(errors.INTERNAL_SERVER_ERROR())
+      return yield* new StripeNotConfigured()
     }
 
-    const [user] = yield* Effect.promise(() =>
-      db.select().from(users).where(eq(users.id, context.user.id)).limit(1)
+    const db = yield* Db
+    const [user] = yield* db.use((query) =>
+      query.select().from(users).where(eq(users.id, context.user.id)).limit(1)
     )
 
     const customer = user?.stripeCustomerId
@@ -41,7 +41,7 @@ export const billingPortal = orpc
     }
 
     const subscription = input.changePlan
-      ? yield* getSubscription(user.id)
+      ? yield* Effect.andThen(Subscriptions, (service) => service.get(user.id))
       : null
 
     const portalSession = yield* Effect.promise(() =>

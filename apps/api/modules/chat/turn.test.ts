@@ -1,6 +1,6 @@
 import { beforeEach, expect, mock, test } from 'bun:test'
 
-import { Effect } from 'effect'
+import { Context, Effect } from 'effect'
 
 const release = mock(() => Promise.resolve())
 const start = mock(() => Promise.resolve(null))
@@ -27,10 +27,23 @@ mock.module('@tamery/ai/features', () => ({
 let streamFree = true
 const hold = mock(() => Effect.sync(() => streamFree))
 const releaseSlot = mock(() => Effect.void)
-mock.module('~/lib/effect', () => ({ runEffect: Effect.runPromise }))
-mock.module('~/modules/billing/credits', () => ({
-  credits: { hold, release: releaseSlot },
+const Credits = Context.Service<{
+  hold: typeof hold
+  release: typeof releaseSlot
+}>('test/Credits')
+mock.module('~/modules/billing', () => ({
+  Credits,
   PAID_CALLS_BUSY_MESSAGE: 'busy',
+}))
+mock.module('~/runtime', () => ({
+  runtime: {
+    runPromise: <A>(
+      effect: Effect.Effect<A, never, typeof Credits.Identifier>
+    ) =>
+      Effect.runPromise(
+        Effect.provideService(effect, Credits, { hold, release: releaseSlot })
+      ),
+  },
 }))
 const markStopped = mock(() => Promise.resolve())
 mock.module('./attachments', () => ({

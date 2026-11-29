@@ -3,12 +3,12 @@
 | Topic | Rule |
 | --- | --- |
 | API layer | oRPC, not REST or tRPC (`api.md`). |
-| Effect | Only the `billing` API module (pilot, issue #970): `.effect` handlers (`@orpc/effect`), Redis and Stripe as services reached through the oRPC context or `runEffect` (`lib/effect.ts`), fakes in a `Context` in tests. A failure a caller answers goes through `Effect.fail`; Drizzle and SDK promises run through `Effect.promise`. |
+| Effect | API code, module by module (`effect.md`); everything else stays on promises. |
 | Client state | TanStack DB collections, not Zustand or React Context for data. `useLiveQuery({ query })`; `queryKey` only for `.fn.where`/opaque queries or a measured hot path. |
 | Cloud DB ORM | Drizzle (`packages/db`), not raw SQL or Prisma. |
 | Runtime | Bun for servers; Node 22+ as fallback. |
 | Testing | Bun test for unit tests, Playwright for E2E. |
-| Schemas | ArkType everywhere, form validators included (a schema covering the checked fields is enough; `.configure({ message })` sets wording). |
+| Schemas | ArkType everywhere except Effect code, which uses Effect Schema (`effect.md`); form validators included (a schema covering the checked fields is enough; `.configure({ message })` sets wording). |
 | UI components | shadcn registry first (`tamery-ui` hard rule 0). |
 | Ids | uuid v7. A library's own id format is mapped in the persistence layer, never by widening a column. |
 | Styles | Tailwind v4; no inline `style=` for layout or theme values unless a library's inline style beats every class. |

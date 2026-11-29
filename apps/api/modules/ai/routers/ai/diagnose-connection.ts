@@ -5,9 +5,10 @@ import { AiFeature } from '@tamery/ai/usage'
 import { ConnectionType } from '@tamery/shared/enums/connection-type'
 import { redactSecrets } from '@tamery/shared/sanitize-log'
 import { type } from 'arktype'
+import { Effect } from 'effect'
 
 import { redis } from '~/lib/redis'
-import { aiUsage } from '~/modules/billing/ai-usage'
+import { AiUsage } from '~/modules/billing'
 import { authMiddleware, orpc } from '~/orpc'
 
 const limiter = new RedisRateLimiter(redis, {
@@ -35,15 +36,25 @@ export const diagnoseConnection = orpc
       userSet: 'boolean',
     })
   )
-  .handler(({ context, input: { error, ...settings }, signal }) =>
-    diagnose({
-      error,
-      settings: { ...settings, runtime: context.isDesktop ? 'desktop' : 'web' },
-      signal,
-      telemetry: aiUsage.telemetry({
-        feature: AiFeature.DiagnoseConnection,
-        ownKey: false,
-        userId: context.user.id,
-      }),
-    })
-  )
+  .effect(function* diagnoseConnectionHandler({
+    context,
+    input: { error, ...settings },
+    signal,
+  }) {
+    const aiUsage = yield* AiUsage
+    return yield* Effect.promise(() =>
+      diagnose({
+        error,
+        settings: {
+          ...settings,
+          runtime: context.isDesktop ? 'desktop' : 'web',
+        },
+        signal,
+        telemetry: aiUsage.telemetry({
+          feature: AiFeature.DiagnoseConnection,
+          ownKey: false,
+          userId: context.user.id,
+        }),
+      })
+    )
+  })
