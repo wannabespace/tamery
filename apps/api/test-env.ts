@@ -1,0 +1,13 @@
+import process from 'node:process'
+
+// WARN: `@tamery/db` and `@tamery/ai` validate their env on import, and CI has no `.env`: every test starts from these, never from a developer's database.
+Object.assign(process.env, {
+  DATABASE_URL:
+    process.env.TEST_DATABASE_URL ??
+    'postgres://postgres:postgres@localhost:5432/tamery_test',
+  ENCRYPTION_SECRET: 'test-encryption-secret-of-32-chars',
+  NODE_ENV: 'test',
+  OPENROUTER_API_KEY: 'test-openrouter-key',
+  REDIS_URL: 'redis://127.0.0.1:1',
+  USER_KEY_SECRET: 'test-user-key-secret-of-32-chars',
+})
