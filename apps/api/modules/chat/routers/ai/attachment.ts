@@ -1,22 +1,34 @@
-import { db } from '@tamery/db'
-import { type } from 'arktype'
+import { Effect, Schema } from 'effect'
 
 import { authMiddleware, orpc } from '~/orpc'
+import { Db } from '~/platform/db'
 
-import { attachments } from '../../attachments'
+import { Attachments } from '../../attachments'
 
 export const attachment = orpc
   .use(authMiddleware)
-  .input(type({ chatId: 'string.uuid.v7', id: 'string.uuid.v7' }))
-  .errors({ NOT_FOUND: { message: 'Attachment not found' } })
-  .handler(async ({ context, errors, input }) => {
-    const owned = await db.query.chats.findFirst({
-      columns: { id: true },
-      where: { id: { eq: input.chatId }, userId: { eq: context.user.id } },
+  .input(
+    Schema.Struct({
+      chatId: Schema.String.check(Schema.isUUID(7)),
+      id: Schema.String.check(Schema.isUUID(7)),
     })
-    const bytes = owned && (await attachments.read(input).catch(() => null))
+  )
+  .errors({ NOT_FOUND: { message: 'Attachment not found' } })
+  .effect(function* attachmentHandler({ context, errors, input }) {
+    const db = yield* Db
+    const owned = yield* db.use((query) =>
+      query.query.chats.findFirst({
+        columns: { id: true },
+        where: { id: { eq: input.chatId }, userId: { eq: context.user.id } },
+      })
+    )
+    const bytes =
+      owned &&
+      (yield* (yield* Attachments)
+        .read(input)
+        .pipe(Effect.catchCause(() => Effect.succeed(null))))
     if (!bytes) {
-      throw errors.NOT_FOUND()
+      return yield* Effect.fail(errors.NOT_FOUND())
     }
     return new Blob([bytes])
   })

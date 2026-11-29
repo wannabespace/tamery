@@ -15,6 +15,9 @@ import {
   parseAttachmentRef,
 } from '@tamery/shared/attachments'
 import { UNTRUSTED_FILE_NOTE } from '@tamery/shared/mcp'
+import { Effect, Layer, ManagedRuntime } from 'effect'
+
+import { Db } from '~/platform/db'
 
 const BROKEN_ID = '019a0000-0000-7000-8000-0000000000bb'
 const CHAT_ID = '019a0000-0000-7000-8000-000000000000'
@@ -59,23 +62,27 @@ const s3 = Bun.serve({
 })
 afterAll(() => s3.stop(true))
 const inChat = new Set<string>()
-mock.module('@tamery/db', () => ({
-  db: {
-    query: {
-      chats: { findFirst: () => Promise.resolve(CHAT) },
-      chatsMessages: {
-        findMany: () =>
-          Promise.resolve([
-            {
-              id: 'message',
-              parts: [...inChat].map((url) => ({
-                part: { type: 'file', url },
-              })),
-            },
-          ]),
-      },
+const query = {
+  query: {
+    chats: { findFirst: () => Promise.resolve(CHAT) },
+    chatsMessages: {
+      findMany: () =>
+        Promise.resolve([
+          {
+            id: 'message',
+            parts: [...inChat].map((url) => ({
+              part: { type: 'file', url },
+            })),
+          },
+        ]),
     },
   },
+}
+mock.module('~/lib/resend', () => ({ sendEmail: () => Promise.resolve(true) }))
+mock.module('./publishers', () => ({
+  chatsMessagesPartsPublisher: {},
+  chatsMessagesPublisher: {},
+  chatsPublisher: {},
 }))
 const mockEnv = (nodeEnv: 'production' | 'test') =>
   mock.module('~/env', () => ({
@@ -90,8 +97,26 @@ const mockEnv = (nodeEnv: 'production' | 'test') =>
     nodeEnv,
   }))
 mockEnv('test')
-const { FRESH_ATTACHMENTS, attachmentLink, attachments } =
-  await import('./attachments')
+const { Attachments, FRESH_ATTACHMENTS } = await import('./attachments')
+const runtime = ManagedRuntime.make(
+  Attachments.layer.pipe(
+    Layer.provide(
+      Layer.succeed(Db, {
+        transaction: (run) => run,
+        use: (use) => Effect.promise(() => use(query as never)),
+      })
+    )
+  )
+)
+mock.module('~/runtime', () => ({ runtime }))
+const service = await runtime.runPromise(Attachments)
+const attachments = {
+  forModel: (messages: AppUIMessage[]) =>
+    Effect.runPromise(service.forModel(messages)),
+  store: (chatId: string, message: AppUIMessage) =>
+    Effect.runPromise(service.store(chatId, message)),
+}
+const attachmentLink = service.link
 const { attachmentsRouter } = await import('~/routers/attachments')
 
 const ONE_PIXEL_PNG =

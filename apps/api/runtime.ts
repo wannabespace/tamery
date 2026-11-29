@@ -3,6 +3,7 @@ import { Layer, ManagedRuntime } from 'effect'
 import { redis } from '~/lib/redis'
 import { stripe } from '~/lib/stripe'
 import { billingLayer } from '~/modules/billing'
+import { chatLayer } from '~/modules/chat'
 import { machinesLayer } from '~/modules/machines'
 import { sharesLayer } from '~/modules/shares'
 import { workspacesLayer } from '~/modules/workspaces'
@@ -11,7 +12,8 @@ import { Redis } from '~/platform/redis'
 import { Stripe } from '~/platform/stripe'
 
 export const runtime = ManagedRuntime.make(
-  Layer.mergeAll(billingLayer, machinesLayer, sharesLayer).pipe(
+  Layer.mergeAll(chatLayer, machinesLayer, sharesLayer).pipe(
+    Layer.provideMerge(billingLayer),
     Layer.provideMerge(workspacesLayer),
     Layer.provideMerge(
       Layer.mergeAll(

@@ -1,15 +1,11 @@
-import { chatsMessagesPartsSelectSchema } from '@tamery/db/schema'
+import { createEventsEndpoint } from '~/orpc/lib/sync'
 
 import {
-  createEventsEndpoint,
-  createSyncOutputSchema,
-  createSyncPublisher,
-} from '~/orpc/lib/sync'
+  chatsMessagesPartsOutput,
+  chatsMessagesPartsPublisher,
+} from '../../publishers'
 
-const output = createSyncOutputSchema(chatsMessagesPartsSelectSchema)
-
-export const publisher = createSyncPublisher(
-  output,
-  'orpc:publisher:chats-messages-parts:'
+export const events = createEventsEndpoint(
+  chatsMessagesPartsOutput,
+  chatsMessagesPartsPublisher
 )
-export const events = createEventsEndpoint(output, publisher)

@@ -3,6 +3,7 @@ import { ORPCError } from '@orpc/server'
 import { Effect, Predicate } from 'effect'
 
 import { billingErrors } from '~/modules/billing'
+import { chatErrors } from '~/modules/chat/errors'
 import { sharesErrors } from '~/modules/shares'
 import type { ORPCErrorTable } from '~/platform/orpc-error'
 
@@ -10,6 +11,7 @@ import { permissionErrors } from './permissions'
 
 const ORPC_ERRORS: ORPCErrorTable = {
   ...billingErrors,
+  ...chatErrors,
   ...permissionErrors,
   ...sharesErrors,
 }
@@ -29,7 +31,7 @@ const toORPCError = (error: unknown, { errors }: EffectWrapOptions) => {
   )
 }
 
-export const mapTaggedErrors = <A>(
-  effect: Effect.Effect<A, unknown>,
+export const mapTaggedErrors = <A, R>(
+  effect: Effect.Effect<A, unknown, R>,
   options: EffectWrapOptions
 ) => Effect.mapError(effect, (failure) => toORPCError(failure, options))

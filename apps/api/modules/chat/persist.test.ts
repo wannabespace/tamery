@@ -1,5 +1,9 @@
 import { expect, mock, test } from 'bun:test'
 
+import { Effect, Layer, ManagedRuntime } from 'effect'
+
+import { Db } from '~/platform/db'
+
 const call = {
   input: { statement: 'select 1' },
   state: 'input-available',
@@ -8,7 +12,12 @@ const call = {
 }
 const stored = [{ id: 'part-1', order: 0, part: call }]
 const updates: unknown[] = []
-const tx = {
+const query = {
+  select: () => ({
+    from: () => ({
+      innerJoin: () => ({ where: () => Promise.resolve(stored) }),
+    }),
+  }),
   update: () => ({
     set: (value: unknown) => {
       updates.push(value)
@@ -16,38 +25,37 @@ const tx = {
     },
   }),
 }
-mock.module('@tamery/db', () => ({
-  db: {
-    select: () => ({
-      from: () => ({
-        innerJoin: () => ({ where: () => Promise.resolve(stored) }),
-      }),
-    }),
-    transaction: (run: (t: typeof tx) => unknown) => run(tx),
-  },
-}))
-mock.module('@tamery/db/schema', () => ({
-  chats: {},
-  chatsMessages: {},
-  chatsMessagesParts: {},
-}))
-mock.module('./attachments', () => ({ attachments: {} }))
-mock.module('./compaction', () => ({ chatCompaction: {} }))
-mock.module('./routers/chats-messages-parts/events', () => ({
-  publisher: { publish: mock() },
-}))
-mock.module('./routers/chats-messages/events', () => ({
-  publisher: { publish: mock() },
+mock.module('./publishers', () => ({
+  chatsMessagesPartsPublisher: { publish: mock() },
+  chatsMessagesPublisher: { publish: mock() },
+  chatsPublisher: { publish: mock() },
 }))
 
-const { chatPersist } = await import('./persist')
+const { ChatCompaction } = await import('./compaction')
+const { ChatPersist } = await import('./persist')
+
+const chatPersist = await ManagedRuntime.make(
+  ChatPersist.layer.pipe(
+    Layer.provide(
+      Layer.mergeAll(
+        Layer.succeed(Db, {
+          transaction: (run) => run,
+          use: (use) => Effect.promise(() => use(query as never)),
+        }),
+        Layer.succeed(ChatCompaction, {} as never)
+      )
+    )
+  )
+).runPromise(ChatPersist)
 
 const answer = (part: object) =>
-  chatPersist.persistToolOutputs({
-    chatId: 'chat',
-    message: { id: 'message', parts: [part], role: 'assistant' } as never,
-    userId: 'user',
-  })
+  Effect.runPromise(
+    chatPersist.persistToolOutputs({
+      chatId: 'chat',
+      message: { id: 'message', parts: [part], role: 'assistant' } as never,
+      userId: 'user',
+    })
+  )
 
 test('a window fills in a tool call output and never its input', async () => {
   const output = { ...call, output: { rows: [] }, state: 'output-available' }
