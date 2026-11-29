@@ -1,10 +1,11 @@
 import process from 'node:process'
 
 import { confirm, isCancel, log } from '@clack/prompts'
+import { Effect, Semaphore } from 'effect'
 
 import { paint } from '../paint'
 
-let queue: Promise<unknown> = Promise.resolve()
+const oneAtATime = Semaphore.makeUnsafe(1)
 
 // WARN: clack leaves a prompt its own `signal` aborts drawn as open, so close it with Ctrl+C: Escape reads as a cursor key and flips a yes/no.
 const dismissPrompt = () => {
@@ -20,17 +21,13 @@ const dismissPrompt = () => {
   )
 }
 
-/** WARN: No is preselected: Enter must never grant access to a request the user did not read. */
-export const askInTerminal = (message: string, signal?: AbortSignal) => {
-  const asked = queue.then(async () => {
-    if (signal?.aborted) {
-      return null
-    }
-    signal?.addEventListener('abort', dismissPrompt, { once: true })
-    const answer = await confirm({ initialValue: false, message })
-    signal?.removeEventListener('abort', dismissPrompt)
-    return isCancel(answer) ? null : answer
-  })
-  queue = asked
-  return asked
-}
+/** WARN: No is preselected: Enter must never grant access to a request the user did not read. Interrupting it closes the prompt. */
+export const askInTerminal = (message: string) =>
+  oneAtATime.withPermits(1)(
+    Effect.promise(async (signal) => {
+      signal.addEventListener('abort', dismissPrompt, { once: true })
+      const answer = await confirm({ initialValue: false, message })
+      signal.removeEventListener('abort', dismissPrompt)
+      return isCancel(answer) ? null : answer
+    })
+  )

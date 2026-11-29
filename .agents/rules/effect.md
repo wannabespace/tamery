@@ -18,8 +18,8 @@ Code moved to Effect v4 (reference: `apps/api/modules/billing`) is native Effect
 
 ## Failures
 
-- **A failure a caller answers** is a `Schema.TaggedError` in the module's `errors.ts` with a row in its error table (`billingErrors`). `effect/wrap` (`orpc/errors.ts`) turns it into the procedure's declared error of that code, else an `ORPCError`; a new table joins `ORPC_ERRORS` there. Procedure-specific answers stay `errors.CODE()` in the handler.
-- A union of tagged errors is `XSchema` with `type X = typeof XSchema.Type`: one name for both fails `no-redeclare`. A package's `errors.ts` joins the same `oxlint.config.ts` override.
+- **A failure a caller answers** is a `Schema.TaggedError` in the module's `errors.ts` with a row in its error table (`billingErrors`). `effect/wrap` (`orpc/errors.ts`) turns it into the procedure's declared error of that code, else an `ORPCError`; a new table joins `ORPC_ERRORS` there. Procedure-specific answers stay `errors.CODE()`.
+- A union of tagged errors is `XSchema` with `type X = typeof XSchema.Type`: one name for both fails `no-redeclare`. A package's or app's `errors.ts` joins the same `oxlint.config.ts` override.
 - Database, SDK and network failures are defects: `Effect.promise`. `Effect.tryPromise` only where the caller recovers.
 - `Effect.runPromise` rejects with the failure itself: a test asserts on it, or on the oRPC code via `mapTaggedErrors`.
 

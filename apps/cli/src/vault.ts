@@ -3,76 +3,42 @@ import fs from 'node:fs'
 import process from 'node:process'
 
 import { decrypt, encrypt } from '@tamery/shared/crypto-node'
-import { omit, silently } from '@tamery/shared/utils'
-import { type } from 'arktype'
-import { Result } from 'better-result'
+import { omit } from '@tamery/shared/utils'
+import { Context, Effect, Layer, Ref, Result, Schema } from 'effect'
 
 import { configFiles } from './config-files'
+import {
+  causedBy,
+  KeychainRefused,
+  MachineKeyLost,
+  VaultUnreadable,
+} from './errors'
+import { Keychain } from './keychain'
 
-const KEYCHAIN_ITEM = { name: 'machine-key', service: 'app.tamery.cli' }
-
-const vaultAccount = type({ email: 'string', id: 'string', token: 'string' })
-
-export type VaultAccount = typeof vaultAccount.infer
-
-const vaultData = type({
-  account: vaultAccount.or('null'),
-  connections: { '[string]': 'string' },
+const vaultAccount = Schema.Struct({
+  email: Schema.String,
+  id: Schema.String,
+  token: Schema.String,
 })
 
-const vaultFile = type('string.json.parse').to(vaultData)
+export type VaultAccount = typeof vaultAccount.Type
 
-type VaultData = typeof vaultData.infer
+const vaultData = Schema.Struct({
+  account: Schema.NullOr(vaultAccount),
+  connections: Schema.Record(Schema.String, Schema.String),
+})
 
-let providedKey: string | null = null
+type VaultData = typeof vaultData.Type
 
-const readKey = async () => {
-  if (providedKey !== null) {
-    return { key: providedKey, keyInFile: false }
-  }
-  if (fs.existsSync(configFiles.key)) {
-    return { key: fs.readFileSync(configFiles.key, 'utf-8'), keyInFile: true }
-  }
-  // WARN: Over SSH a keychain prompt opens on the remote screen, where nobody can answer it; an existing vault keeps its key where it was made.
-  if (process.env.SSH_CONNECTION && !fs.existsSync(configFiles.vault)) {
-    return { key: null, keyInFile: true }
-  }
-  const stored = await Result.tryPromise(() => Bun.secrets.get(KEYCHAIN_ITEM))
-  if (stored.isOk()) {
-    return { key: stored.value, keyInFile: false }
-  }
-  if (process.platform === 'linux' && !fs.existsSync(configFiles.vault)) {
-    return { key: null, keyInFile: true }
-  }
-  throw new Error(
-    'The keychain refused the machine key. Unlock it and run the command again.'
-  )
-}
-
-const getKey = async () => {
-  const stored = await readKey()
-  if (stored.key !== null) {
-    return stored.key
-  }
-  if (fs.existsSync(configFiles.vault)) {
-    throw new Error(
-      'The machine key is gone from the keychain, so the saved secrets cannot be read. Run `tamery logout` to start over.'
-    )
-  }
-  const key = randomBytes(32).toString('base64')
-  if (stored.keyInFile) {
-    configFiles.write(configFiles.key, key)
-  } else {
-    await Bun.secrets.set({ ...KEYCHAIN_ITEM, value: key })
-  }
-  return key
-}
+const decodeVaultFile = Schema.decodeUnknownSync(
+  Schema.fromJsonString(vaultData)
+)
 
 const EMPTY: VaultData = { account: null, connections: {} }
 
 const readData = (key: string): VaultData =>
   fs.existsSync(configFiles.vault)
-    ? vaultFile.assert(
+    ? decodeVaultFile(
         decrypt({
           encryptedText: fs.readFileSync(configFiles.vault, 'utf-8'),
           secret: key,
@@ -80,50 +46,107 @@ const readData = (key: string): VaultData =>
       )
     : EMPTY
 
-/** WARN: Never cached: `tamery login` and `tamery logout` replace key and file from another process while a machine runs. */
-const read = async () =>
-  fs.existsSync(configFiles.vault) ? readData(await getKey()) : EMPTY
+const make = Effect.gen(function* makeVault() {
+  const keychain = yield* Keychain
+  const providedKey = yield* Ref.make<string | null>(null)
 
-/** WARN: Nothing awaits between reading and writing, so two changes in this process never drop each other. */
-const change = async (apply: (data: VaultData) => VaultData) => {
-  const key = await getKey()
-  configFiles.write(
-    configFiles.vault,
-    encrypt({ secret: key, text: JSON.stringify(apply(readData(key))) })
-  )
-}
-
-export const vault = {
-  account: async () => {
-    const { account } = await read()
-    return account
-  },
-  connection: async (id: string) => {
-    const { connections } = await read()
-    return connections[id] ?? null
-  },
-  keyInFile: async () => {
-    const { keyInFile } = await readKey()
-    return keyInFile
-  },
-  removeConnection: (id: string) =>
-    change((data) => ({ ...data, connections: omit(data.connections, [id]) })),
-  reset: async () => {
-    configFiles.remove(configFiles.vault)
-    configFiles.remove(configFiles.key)
-    if (providedKey === null) {
-      await silently(() => Bun.secrets.delete(KEYCHAIN_ITEM))
+  const readKey = Effect.gen(function* readKey() {
+    const provided = yield* Ref.get(providedKey)
+    if (provided !== null) {
+      return { key: provided, keyInFile: false }
     }
-  },
-  setAccount: (account: VaultData['account']) =>
-    change((data) => ({ ...data, account })),
-  /** WARN: Before any other call: the vault then never touches the keychain itself. */
-  useKey: (key: string) => {
-    providedKey = key
-  },
-  setConnection: (id: string, connectionString: string) =>
-    change((data) => ({
-      ...data,
-      connections: { ...data.connections, [id]: connectionString },
-    })),
+    if (fs.existsSync(configFiles.key)) {
+      return {
+        key: fs.readFileSync(configFiles.key, 'utf-8'),
+        keyInFile: true,
+      }
+    }
+    // WARN: Over SSH a keychain prompt opens on the remote screen, where nobody can answer it; an existing vault keeps its key where it was made.
+    if (process.env.SSH_CONNECTION && !fs.existsSync(configFiles.vault)) {
+      return { key: null, keyInFile: true }
+    }
+    const stored = yield* Effect.result(keychain.get)
+    if (Result.isSuccess(stored)) {
+      return { key: stored.success, keyInFile: false }
+    }
+    if (process.platform === 'linux' && !fs.existsSync(configFiles.vault)) {
+      return { key: null, keyInFile: true }
+    }
+    return yield* new KeychainRefused()
+  })
+
+  const getKey = Effect.gen(function* getKey() {
+    const stored = yield* readKey
+    if (stored.key !== null) {
+      return stored.key
+    }
+    if (fs.existsSync(configFiles.vault)) {
+      return yield* new MachineKeyLost()
+    }
+    const key = randomBytes(32).toString('base64')
+    if (stored.keyInFile) {
+      configFiles.write(configFiles.key, key)
+    } else {
+      yield* keychain.set(key)
+    }
+    return key
+  })
+
+  /** WARN: Never cached: `tamery login` and `tamery logout` replace key and file from another process while a machine runs. */
+  const read = Effect.gen(function* read() {
+    if (!fs.existsSync(configFiles.vault)) {
+      return EMPTY
+    }
+    const key = yield* getKey
+    return yield* Effect.try({
+      catch: causedBy(VaultUnreadable),
+      try: () => readData(key),
+    })
+  })
+
+  /** WARN: Nothing yields between reading and writing, so two changes in this process never drop each other. */
+  const change = Effect.fn(function* change(
+    apply: (data: VaultData) => VaultData
+  ) {
+    const key = yield* getKey
+    configFiles.write(
+      configFiles.vault,
+      encrypt({ secret: key, text: JSON.stringify(apply(readData(key))) })
+    )
+  })
+
+  return {
+    account: read.pipe(Effect.map(({ account }) => account)),
+    connection: (id: string) =>
+      read.pipe(Effect.map(({ connections }) => connections[id] ?? null)),
+    keyInFile: readKey.pipe(Effect.map(({ keyInFile }) => keyInFile)),
+    removeConnection: (id: string) =>
+      change((data) => ({
+        ...data,
+        connections: omit(data.connections, [id]),
+      })),
+    reset: Effect.gen(function* reset() {
+      configFiles.remove(configFiles.vault)
+      configFiles.remove(configFiles.key)
+      if ((yield* Ref.get(providedKey)) === null) {
+        yield* keychain.remove
+      }
+    }),
+    setAccount: (account: VaultData['account']) =>
+      change((data) => ({ ...data, account })),
+    setConnection: (id: string, connectionString: string) =>
+      change((data) => ({
+        ...data,
+        connections: { ...data.connections, [id]: connectionString },
+      })),
+    /** WARN: Before any other call: the vault then never touches the keychain itself. */
+    useKey: (key: string) => Ref.set(providedKey, key),
+  }
+})
+
+export class Vault extends Context.Service<
+  Vault,
+  Effect.Success<typeof make>
+>()('cli/Vault') {
+  static readonly layer = Layer.effect(this, make)
 }

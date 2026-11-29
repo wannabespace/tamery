@@ -6,7 +6,7 @@ Tamery is an AI desktop and web app for database connections. Use these terms in
 - **Connection String**: full URL with credentials (`security.md` → Connection strings). _Avoid_: credentials, DSN, URL.
 - **SyncType**: `Cloud`, `CloudWithoutSecrets`, `CloudWithoutConnectionString`, shown as **Full**, **No password**, **Metadata only**. _Avoid_: sync mode, cloud mode.
 - **Collections**: client data in TanStack DB collections persisted to SQLite (`architecture.md` → Collections and sync).
-- **Machine**: `tamery machine` (`apps/cli`), or the desktop app (`runMachine`), running the user's saved connections on its computer for an allowed browser or desktop app (`security.md` → Machine). _Avoid_: bridge, local proxy, agent, daemon, environment, runner.
+- **Machine**: `tamery machine` (`apps/cli`), or the desktop app (`startMachine`), running the user's saved connections on its computer for an allowed browser or desktop app (`security.md` → Machine). _Avoid_: bridge, local proxy, agent, daemon, environment, runner.
 - **Provider**: a service over a `ConnectionType` with its own fields and mark, same dialect (Turso, Cloudflare D1, MongoDB Atlas, MotherDuck); never decides how a query runs. _Avoid_: vendor, service, host (in UI copy).
 - **Workspace**: named group of connections (`security.md` → Workspaces and roles). _Avoid_: organization (in UI copy), team, project.
 - **Team**: the plan paying for Pro per Seat, owned by the payer, never a workspace (`architecture.md` → Permissions). _Avoid_: organization, group, workspace plan.

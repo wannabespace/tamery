@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
 
-import { Result } from 'better-result'
+import { Result } from 'effect'
 
 const CONFIG_DIR =
   process.env.TAMERY_CONFIG_DIR ?? path.join(os.homedir(), '.config', 'tamery')
@@ -26,18 +26,18 @@ export const configFiles = {
     const temporary = writeTemporary(file, data)
     const linked = Result.try(() => fs.linkSync(temporary, file))
     fs.rmSync(temporary, { force: true })
-    if (linked.isOk()) {
+    if (Result.isSuccess(linked)) {
       return true
     }
     if (fs.existsSync(file)) {
       return false
     }
-    throw linked.error.cause
+    throw linked.failure
   },
   duckdb: path.join(CONFIG_DIR, 'duckdb'),
   key: path.join(CONFIG_DIR, 'machine.key'),
   machineId: path.join(CONFIG_DIR, 'machine-id'),
-  readAll: <T>(dir: string, file: { assert: (text: string) => T }) =>
+  readAll: <T extends object>(dir: string, decode: (text: string) => T) =>
     fs.existsSync(dir)
       ? fs
           .readdirSync(dir)
@@ -46,8 +46,8 @@ export const configFiles = {
             const read = Result.try(() =>
               fs.readFileSync(path.join(dir, name), 'utf-8')
             )
-            return read.isOk()
-              ? [{ ...file.assert(read.value), id: path.parse(name).name }]
+            return Result.isSuccess(read)
+              ? [{ ...decode(read.success), id: path.parse(name).name }]
               : []
           })
       : [],

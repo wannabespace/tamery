@@ -1,12 +1,11 @@
 import fs from 'node:fs'
 
-import { type } from 'arktype'
-import { Result } from 'better-result'
+import { Result, Schema } from 'effect'
 import { v7 } from 'uuid'
 
 import { configFiles } from '../config-files'
 
-const machineId = type('string.uuid.v7')
+const isMachineId = Schema.is(Schema.String.check(Schema.isUUID(7)))
 
 export const machineIdentity = {
   get: () => {
@@ -23,6 +22,8 @@ export const machineIdentity = {
     const saved = Result.try(() =>
       fs.readFileSync(configFiles.machineId, 'utf-8').trim()
     )
-    return saved.isOk() && machineId.allows(saved.value) ? saved.value : null
+    return Result.isSuccess(saved) && isMachineId(saved.success)
+      ? saved.success
+      : null
   },
 }

@@ -3,6 +3,7 @@ import process from 'node:process'
 import { log } from '@clack/prompts'
 import { forwarding } from '@tamery/connection/forwarding'
 import { tunnelForwarding } from '@tamery/connection/ssh/tunnel'
+import { Effect } from 'effect'
 
 import { paint } from '../paint'
 import { printable } from './printable'
@@ -20,8 +21,10 @@ export const enableSshTunnels = () =>
           return false
         }
         return (
-          (await askInTerminal(
-            `Trust the SSH host ${paint.bold(printable(host))}? Its ${printable(keyType)} key is ${printable(fingerprint)}.`
+          (await Effect.runPromise(
+            askInTerminal(
+              `Trust the SSH host ${paint.bold(printable(host))}? Its ${printable(keyType)} key is ${printable(fingerprint)}.`
+            )
           )) === true
         )
       }

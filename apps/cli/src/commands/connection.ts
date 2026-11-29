@@ -4,7 +4,6 @@ import { isCancel, log, password, spinner } from '@clack/prompts'
 import { connectionParts } from '@tamery/connection/connection-parts'
 import { Executors } from '@tamery/connection/dialects'
 import { Executor } from '@tamery/connection/queries/executor'
-import { queryRuntime, runQuery } from '@tamery/connection/queries/executors'
 import { connectionSecrets } from '@tamery/connection/secrets'
 import { describeConnectionString } from '@tamery/connection/utils'
 import type { Dialect } from '@tamery/shared/enums/connection-type'
@@ -13,20 +12,25 @@ import {
   getDialect,
 } from '@tamery/shared/enums/connection-type'
 import { SyncType } from '@tamery/shared/enums/sync-type'
-import { silently } from '@tamery/shared/utils'
-import { Result } from 'better-result'
-import { Effect } from 'effect'
+import { Effect, Result } from 'effect'
 
-import { analytics } from '../analytics'
-import { api } from '../api'
+import { Analytics } from '../analytics'
+import { Api } from '../api'
+import {
+  ConnectionNotFound,
+  NeedsTerminal,
+  NotAllowed,
+  queryFailed,
+  UsageError,
+} from '../errors'
 import { getLocalAccess } from '../machine/connections'
-import { installDuckdb } from '../machine/duckdb'
+import { Duckdb } from '../machine/duckdb'
 import { printable } from '../machine/printable'
 import { enableSshTunnels } from '../machine/ssh'
 import { askInTerminal } from '../machine/terminal-question'
 import { paint } from '../paint'
 import { getAccount } from '../sign-in'
-import { vault } from '../vault'
+import { Vault } from '../vault'
 
 export const SYNC_OPTIONS = {
   full: SyncType.Cloud,
@@ -45,77 +49,85 @@ const PING: Record<Dialect, string> = {
   sqlite: 'SELECT 1',
 }
 
+const signInFromTerminal = Effect.suspend(() =>
+  getAccount(!!process.stdin.isTTY)
+)
+
 /** WARN: Never from a flag, which would put the password in shell history. */
-export const readConnectionString = async (message = 'Connection string') => {
+export const readConnectionString = Effect.fn(function* readConnectionString(
+  message = 'Connection string'
+) {
   if (!process.stdin.isTTY) {
-    const piped = await Bun.stdin.text()
+    const piped = yield* Effect.promise(() => Bun.stdin.text())
     if (!piped.trim()) {
-      throw new Error(
-        'No connection string came in. Pipe it in, or run the command in a terminal to paste it.'
-      )
+      return yield* new UsageError({
+        message:
+          'No connection string came in. Pipe it in, or run the command in a terminal to paste it.',
+      })
     }
     return piped.trim()
   }
-  const answer = await password({
-    message,
-    validate: (value) =>
-      value?.trim() ? undefined : 'Paste the connection string.',
-  })
+  const answer = yield* Effect.promise(() =>
+    password({
+      message,
+      validate: (value) =>
+        value?.trim() ? undefined : 'Paste the connection string.',
+    })
+  )
   if (isCancel(answer)) {
-    throw new Error('Cancelled.')
+    return yield* new NotAllowed({ message: 'Cancelled.' })
   }
   return answer.trim()
-}
+})
 
 // WARN: The machine runs vault strings unasked, so only this terminal's yes allows local access, before the test uses it.
-const confirmLocalAccess = async (connectionString: string) => {
+const confirmLocalAccess = Effect.fn(function* confirmLocalAccess(
+  connectionString: string
+) {
   const access = getLocalAccess(connectionString).map(printable)
   if (access.length === 0) {
     return
   }
   const listed = access.map((item) => paint.bold(item)).join(', ')
   if (!process.stdin.isTTY) {
-    throw new Error(
-      `This connection uses ${listed} on this computer. Run the command in a terminal to allow it.`
-    )
+    return yield* new NeedsTerminal({
+      message: `This connection uses ${listed} on this computer. Run the command in a terminal to allow it.`,
+    })
   }
-  const allowed = await askInTerminal(
+  const allowed = yield* askInTerminal(
     `Allow this connection to use ${listed} on this computer?`
   )
   if (!allowed) {
-    throw new Error('Did not allow it.')
+    return yield* new NotAllowed({ message: 'Did not allow it.' })
   }
-}
+})
 
-const testConnectionString = async () => {
-  const connectionString = await readConnectionString()
-  const parts = Result.try(() =>
-    connectionParts.parse(connectionString)
-  ).unwrapOr(null)
+const testConnectionString = Effect.gen(function* testConnectionString() {
+  const connectionString = yield* readConnectionString()
+  const parts = Result.getOrNull(
+    Result.try(() => connectionParts.parse(connectionString))
+  )
   if (!parts?.type) {
-    throw new Error(
-      'Tamery cannot read this connection string. Start it with its scheme, such as postgres://, mysql:// or mongodb://.'
-    )
+    return yield* new UsageError({
+      message:
+        'Tamery cannot read this connection string. Start it with its scheme, such as postgres://, mysql:// or mongodb://.',
+    })
   }
-  await confirmLocalAccess(connectionString)
+  yield* confirmLocalAccess(connectionString)
   if (parts.type === ConnectionType.DuckDB && !parts.host) {
-    await installDuckdb()
+    yield* (yield* Duckdb).install
   }
   const dialect = getDialect(parts.type)
   enableSshTunnels()
   const testing = spinner()
   testing.start('Connecting')
-  try {
-    await runQuery(
-      queryRuntime,
-      Effect.andThen(Executor, (executor) =>
-        executor.execute({ connectionString, query: PING[dialect] })
-      ).pipe(Effect.provide(Executors.get(dialect)))
-    )
-  } catch (error) {
-    testing.error('Could not connect')
-    throw error
-  }
+  yield* Effect.andThen(Executor, (executor) =>
+    executor.execute({ connectionString, query: PING[dialect] })
+  ).pipe(
+    Effect.provide(Executors.get(dialect)),
+    Effect.mapError(queryFailed),
+    Effect.onError(() => Effect.sync(() => testing.error('Could not connect')))
+  )
   testing.stop('Connected')
   const { defaultResourceName, displayUrl, isPasswordPopulated, usesSsh } =
     describeConnectionString(connectionString)
@@ -131,25 +143,32 @@ const testConnectionString = async () => {
     type: parts.type,
     usesSsh,
   }
-}
+})
 
-const saveLocally = (
+const saveLocally = Effect.fn(function* saveLocally(
   connectionId: string,
   connectionString: string,
   resourceName: string | null
-) =>
-  Promise.all([
-    vault.setConnection(connectionId, connectionString),
-    api.connectionsResources.create({
-      connectionId,
-      id: Bun.randomUUIDv7(),
-      name: resourceName,
-    }),
-  ])
+) {
+  const api = yield* Api
+  const vault = yield* Vault
+  yield* Effect.all(
+    [
+      vault.setConnection(connectionId, connectionString),
+      api.rpc.connectionsResources.create({
+        connectionId,
+        id: Bun.randomUUIDv7(),
+        name: resourceName,
+      }),
+    ],
+    { concurrency: 'unbounded' }
+  )
+})
 
 // WARN: Any workspace editor names shared connections; a control character would drive this terminal.
-const fetchConnections = async () => {
-  const messages = await api.connections.sync([])
+const fetchConnections = Effect.gen(function* fetchConnections() {
+  const api = yield* Api
+  const messages = yield* api.rpc.connections.sync([])
   return messages.flatMap((message) =>
     message.type === 'delete'
       ? []
@@ -161,10 +180,10 @@ const fetchConnections = async () => {
           },
         ]
   )
-}
+})
 
-export const findConnection = async (ref: string) => {
-  const connections = await fetchConnections()
+export const findConnection = Effect.fn(function* findConnection(ref: string) {
+  const connections = yield* fetchConnections
   const matches = connections.filter(
     ({ id, name }) => id === ref || name === ref
   )
@@ -173,16 +192,17 @@ export const findConnection = async (ref: string) => {
     return match
   }
   const list = paint.accent('tamery connection list')
-  throw new Error(
-    matches.length === 0
-      ? `No connection "${ref}". ${list} shows them.`
-      : `Several connections are named "${ref}". Pass its id from ${list}.`
-  )
-}
+  return yield* new ConnectionNotFound({
+    message:
+      matches.length === 0
+        ? `No connection "${ref}". ${list} shows them.`
+        : `Several connections are named "${ref}". Pass its id from ${list}.`,
+  })
+})
 
-export const listConnections = async () => {
-  await getAccount(!!process.stdin.isTTY)
-  const fetched = await fetchConnections()
+export const listConnections = Effect.gen(function* listConnections() {
+  yield* signInFromTerminal
+  const fetched = yield* fetchConnections
   const connections = fetched.toSorted(
     (a, b) => b.createdAt.getTime() - a.createdAt.getTime()
   )
@@ -198,19 +218,21 @@ export const listConnections = async () => {
       `${paint.dim(id)}  ${paint.bold(name.padEnd(width))}${[type, label].filter(Boolean).join(paint.dim(' · '))}`
     )
   }
-}
+})
 
-export const createConnection = async (options: {
+export const createConnection = Effect.fn(function* createConnection(options: {
   label: string | undefined
   name: string | undefined
   sync: keyof typeof SYNC_OPTIONS
-}) => {
-  await getAccount(!!process.stdin.isTTY)
+}) {
+  const api = yield* Api
+  const vault = yield* Vault
+  yield* signInFromTerminal
   const syncType = SYNC_OPTIONS[options.sync]
-  const tested = await testConnectionString()
+  const tested = yield* testConnectionString
   const id = Bun.randomUUIDv7()
   const name = options.name || tested.defaultName
-  await api.connections.create({
+  yield* api.rpc.connections.create({
     color: null,
     connectionString: connectionSecrets.forSync(
       tested.connectionString,
@@ -224,44 +246,50 @@ export const createConnection = async (options: {
     syncType,
     type: tested.type,
   })
-  const finished = await Result.tryPromise(() =>
-    saveLocally(id, tested.connectionString, tested.defaultResourceName)
+  yield* saveLocally(
+    id,
+    tested.connectionString,
+    tested.defaultResourceName
+  ).pipe(
+    Effect.onError(() =>
+      Effect.andThen(
+        Effect.ignoreCause(api.rpc.connections.remove({ id })),
+        Effect.ignoreCause(vault.removeConnection(id))
+      )
+    )
   )
-  if (finished.isErr()) {
-    await silently(() => api.connections.remove({ id }))
-    await silently(() => vault.removeConnection(id))
-    throw finished.error.cause
-  }
-  await analytics.capture('connection_created', {
+  yield* (yield* Analytics).capture('connection_created', {
     origin: 'cli',
     ssh: tested.usesSsh,
     syncType,
     type: tested.type,
   })
   log.success(`Created ${paint.bold(name)} ${paint.dim(id)}`)
-}
+})
 
-export const updateConnection = async (options: {
+export const updateConnection = Effect.fn(function* updateConnection(options: {
   'connection-string': boolean | undefined
   connection: string
   label: string | undefined
   name: string | undefined
-}) => {
+}) {
   if (
     !options.name &&
     options.label === undefined &&
     !options['connection-string']
   ) {
-    throw new Error(
-      'Nothing to change. Pass --name, --label or --connection-string.'
-    )
+    return yield* new UsageError({
+      message:
+        'Nothing to change. Pass --name, --label or --connection-string.',
+    })
   }
-  await getAccount(!!process.stdin.isTTY)
-  const found = await findConnection(options.connection)
+  const api = yield* Api
+  yield* signInFromTerminal
+  const found = yield* findConnection(options.connection)
   const tested = options['connection-string']
-    ? await testConnectionString()
+    ? yield* testConnectionString
     : null
-  await api.connections.update({
+  yield* api.rpc.connections.update({
     id: found.id,
     ...(options.name && { name: options.name }),
     ...(options.label !== undefined && { label: options.label || null }),
@@ -276,32 +304,36 @@ export const updateConnection = async (options: {
     }),
   })
   if (tested) {
-    await saveLocally(
+    yield* saveLocally(
       found.id,
       tested.connectionString,
       tested.defaultResourceName
     )
   }
-  await analytics.capture('connection_updated', {
+  yield* (yield* Analytics).capture('connection_updated', {
     connection_string: !!tested,
     label: options.label !== undefined,
     name: !!options.name,
     type: tested?.type ?? found.type,
   })
   log.success(`Updated ${paint.bold(options.name || found.name)}`)
-}
+})
 
-export const deleteConnection = async (options: {
+export const deleteConnection = Effect.fn(function* deleteConnection(options: {
   connection: string
   yes: boolean | undefined
-}) => {
-  await getAccount(!!process.stdin.isTTY)
-  const found = await findConnection(options.connection)
+}) {
+  const api = yield* Api
+  const vault = yield* Vault
+  yield* signInFromTerminal
+  const found = yield* findConnection(options.connection)
   if (!options.yes) {
     if (!process.stdin.isTTY) {
-      throw new Error('Pass --yes to delete without a terminal to confirm in.')
+      return yield* new UsageError({
+        message: 'Pass --yes to delete without a terminal to confirm in.',
+      })
     }
-    const confirmed = await askInTerminal(
+    const confirmed = yield* askInTerminal(
       `Delete ${paint.bold(found.name)} for everyone in its workspace?`
     )
     if (!confirmed) {
@@ -309,10 +341,10 @@ export const deleteConnection = async (options: {
       return
     }
   }
-  await api.connections.remove({ id: found.id })
-  await vault.removeConnection(found.id)
-  await analytics.capture('connection_removed', {
+  yield* api.rpc.connections.remove({ id: found.id })
+  yield* vault.removeConnection(found.id)
+  yield* (yield* Analytics).capture('connection_removed', {
     type: found.type,
   })
   log.success(`Deleted ${paint.bold(found.name)}`)
-}
+})
