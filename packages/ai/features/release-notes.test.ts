@@ -1,7 +1,15 @@
 import { afterAll, afterEach, expect, spyOn, test } from 'bun:test'
 
+import { Effect } from 'effect'
+
 import { models } from '../models/list'
-import { generateReleaseNotes } from './release-notes'
+import { providerCause } from '../provider-error'
+import { generateReleaseNotes as generateReleaseNotesEffect } from './release-notes'
+
+const generateReleaseNotes = (data: { notes: string }) =>
+  Effect.runPromise(
+    generateReleaseNotesEffect(data).pipe(Effect.mapError(providerCause))
+  )
 
 const generate = spyOn(models.structured, 'doGenerate')
 

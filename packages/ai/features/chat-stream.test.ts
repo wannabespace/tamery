@@ -62,7 +62,12 @@ mock.module('./chat-step', () => ({
   },
 }))
 
-const { chatStream } = await import('./chat-stream')
+const { Effect, ManagedRuntime } = await import('effect')
+const { ChatStream } = await import('./chat-stream')
+const chatStream = await ManagedRuntime.make(ChatStream.layer).runPromise(
+  ChatStream
+)
+const run = Effect.runPromise
 
 const input = { key: 'tamery', messages: [], onFinish: () => {} } as never
 
@@ -72,12 +77,12 @@ beforeEach(() => {
 })
 
 test('an attach while a turn starts streaming never frees the chat for a second producer', async () => {
-  const turn = await chatStream.begin('chat')
-  const started = turn?.start(input)
+  const turn = await run(chatStream.begin('chat'))
+  const started = turn && run(turn.start(input))
   await sleep(20)
 
-  await chatStream.resume('chat')
-  const second = await chatStream.begin('chat')
+  await run(chatStream.resume('chat'))
+  const second = await run(chatStream.begin('chat'))
 
   releaseStep()
   await started
@@ -85,15 +90,15 @@ test('an attach while a turn starts streaming never frees the chat for a second 
 })
 
 test('a stop during setup keeps the chat claimed until that setup lets it go', async () => {
-  const first = await chatStream.begin('chat')
-  await chatStream.stop('chat')
+  const first = await run(chatStream.begin('chat'))
+  await run(chatStream.stop('chat'))
 
-  const second = chatStream.begin('chat')
-  expect(await first?.stopped()).toBe(true)
-  expect(await first?.start(input)).toBeNull()
+  const second = run(chatStream.begin('chat'))
+  expect(await (first && run(first.stopped))).toBe(true)
+  expect(await (first && run(first.start(input)))).toBeNull()
   await sleep(300)
   expect(store.get('ai:chat-stream:chat')).toStartWith('stopped:')
 
-  await first?.release()
+  await (first && run(first.release))
   expect(await second).not.toBeNull()
 })

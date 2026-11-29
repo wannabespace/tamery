@@ -22,9 +22,9 @@ export const set = orpc
     },
   })
   .effect(function* setHandler({ context, errors, input }) {
-    yield* Effect.tryPromise(() => verifyAiKey(input)).pipe(
-      Effect.catch(({ cause }) => {
-        logProviderError('ai key verification', cause)
+    yield* verifyAiKey(input).pipe(
+      Effect.catch((error) => {
+        logProviderError('ai key verification', error)
         return Effect.fail(errors.BAD_REQUEST())
       })
     )

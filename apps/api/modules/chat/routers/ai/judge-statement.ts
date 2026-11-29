@@ -123,19 +123,17 @@ export const judgeStatement = orpc
       feature: AiFeature.ApprovalJudge,
       userId: context.user.id,
     }
-    return yield* Effect.promise(() =>
-      judge({
-        additive: isSqlDialect(dialect)
-          ? additiveOnly(statement, dialects[dialect])
-          : mongoAdditiveOnly(statement),
-        dialect,
-        key: context.payer.key,
-        onJevUsage: context.payer.recordJev(scope),
-        proposal,
-        request,
-        signal,
-        statement,
-        telemetry: context.payer.telemetry(scope),
-      })
-    )
+    return yield* judge({
+      additive: isSqlDialect(dialect)
+        ? additiveOnly(statement, dialects[dialect])
+        : mongoAdditiveOnly(statement),
+      dialect,
+      key: context.payer.key,
+      onJevUsage: context.payer.recordJev(scope),
+      proposal,
+      request,
+      signal,
+      statement,
+      telemetry: context.payer.telemetry(scope),
+    })
   })

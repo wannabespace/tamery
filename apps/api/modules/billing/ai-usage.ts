@@ -63,7 +63,7 @@ const make = Effect.gen(function* makeAiUsage() {
     })
   })
 
-  return createAiUsage((record) => Effect.runPromise(recordUsage(record)))
+  return createAiUsage(recordUsage)
 })
 
 export class AiUsage extends Context.Service<

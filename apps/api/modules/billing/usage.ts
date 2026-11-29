@@ -58,10 +58,10 @@ const make = Effect.gen(function* makeUsage() {
     metered: Effect.fn(function* metered<A>(
       context: Parameters<typeof aiKeys.payFor>[0],
       feature: WeeklyLimitReached['feature'],
-      run: (skipCount: () => void) => Promise<A>
+      run: (skipCount: () => void) => Effect.Effect<A>
     ) {
       let counts = true
-      const call = Effect.promise(() =>
+      const call = Effect.suspend(() =>
         run(() => {
           counts = false
         })

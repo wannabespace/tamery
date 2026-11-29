@@ -2,6 +2,7 @@ import type { TelemetryOptions } from 'ai'
 import { generateText } from 'ai'
 
 import { models } from '../models/list'
+import { providerCall } from '../provider-error'
 import { EDITOR_CONTEXT, section, queryOutputRules } from './prompt'
 
 export const updateQueryInstructions = (data: {
@@ -21,7 +22,7 @@ export const updateQueryInstructions = (data: {
     data.context,
   ].join('\n')
 
-export const updateQuery = async (data: {
+export const updateQuery = (data: {
   connectionType: string
   context: string
   editor: string
@@ -30,34 +31,35 @@ export const updateQuery = async (data: {
   signal?: AbortSignal
   query: string
   telemetry?: TelemetryOptions
-}) => {
-  const { text } = await generateText({
-    abortSignal: data.signal,
-    instructions: updateQueryInstructions(data),
-    model: models.query,
-    prompt: [
-      {
-        content: [
-          {
-            text: [
-              section('WHOLE EDITOR', data.editor),
-              section('SELECTED QUERY', data.query),
-              section('PROMPT', data.prompt),
-            ].join('\n'),
-            type: 'text',
-          },
-          ...(await Promise.all(
-            data.images.map(async (image) => ({
-              data: new Uint8Array(await image.arrayBuffer()),
-              mediaType: image.type,
-              type: 'file' as const,
-            }))
-          )),
-        ],
-        role: 'user',
-      },
-    ],
-    telemetry: data.telemetry,
+}) =>
+  providerCall(async () => {
+    const { text } = await generateText({
+      abortSignal: data.signal,
+      instructions: updateQueryInstructions(data),
+      model: models.query,
+      prompt: [
+        {
+          content: [
+            {
+              text: [
+                section('WHOLE EDITOR', data.editor),
+                section('SELECTED QUERY', data.query),
+                section('PROMPT', data.prompt),
+              ].join('\n'),
+              type: 'text',
+            },
+            ...(await Promise.all(
+              data.images.map(async (image) => ({
+                data: new Uint8Array(await image.arrayBuffer()),
+                mediaType: image.type,
+                type: 'file' as const,
+              }))
+            )),
+          ],
+          role: 'user',
+        },
+      ],
+      telemetry: data.telemetry,
+    })
+    return text
   })
-  return text
-}

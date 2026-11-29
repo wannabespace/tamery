@@ -49,19 +49,17 @@ export const diagnoseConnection = orpc
     signal,
   }) {
     const aiUsage = yield* AiUsage
-    return yield* Effect.promise(() =>
-      diagnose({
-        error,
-        settings: {
-          ...settings,
-          runtime: context.isDesktop ? 'desktop' : 'web',
-        },
-        signal,
-        telemetry: aiUsage.telemetry({
-          feature: AiFeature.DiagnoseConnection,
-          ownKey: false,
-          userId: context.user.id,
-        }),
-      })
-    )
+    return yield* diagnose({
+      error,
+      settings: {
+        ...settings,
+        runtime: context.isDesktop ? 'desktop' : 'web',
+      },
+      signal,
+      telemetry: aiUsage.telemetry({
+        feature: AiFeature.DiagnoseConnection,
+        ownKey: false,
+        userId: context.user.id,
+      }),
+    }).pipe(Effect.orDie)
   })

@@ -1,8 +1,9 @@
 import { afterAll, beforeAll, expect, it, spyOn } from 'bun:test'
 
+import { Effect } from 'effect'
 import { clearMemoizeCache } from 'memoza'
 
-import { fetchPrices, getModelCost } from './price'
+import { fetchPrices, getModelCost as getModelCostEffect } from './price'
 
 const fetchSpy = spyOn(globalThis, 'fetch').mockResolvedValue(
   Response.json({
@@ -35,6 +36,9 @@ afterAll(() => {
   clearMemoizeCache(fetchPrices)
   fetchSpy.mockRestore()
 })
+
+const getModelCost = (...args: Parameters<typeof getModelCostEffect>) =>
+  Effect.runPromise(getModelCostEffect(...args))
 
 const usage = {
   inputTokenDetails: {

@@ -23,17 +23,15 @@ const make = Effect.gen(function* makeChatSuggestion() {
       userId: string
     }) =>
       Effect.gen(function* persistChatSuggestion() {
-        const suggestion = yield* Effect.promise(() =>
-          generateNextPrompt({
-            key: data.payer.key,
-            messages: [...data.history, data.message],
-            telemetry: data.payer.telemetry({
-              chatId: data.chatId,
-              feature: AiFeature.ChatSuggestion,
-              userId: data.userId,
-            }),
-          })
-        )
+        const suggestion = yield* generateNextPrompt({
+          key: data.payer.key,
+          messages: [...data.history, data.message],
+          telemetry: data.payer.telemetry({
+            chatId: data.chatId,
+            feature: AiFeature.ChatSuggestion,
+            userId: data.userId,
+          }),
+        })
         if (!suggestion) {
           return
         }

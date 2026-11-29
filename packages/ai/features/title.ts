@@ -1,10 +1,12 @@
 import type { TelemetryOptions } from 'ai'
 import { generateText } from 'ai'
+import { Effect } from 'effect'
 
 import type { AppUIMessage } from '../message'
 import { textFromMessage } from '../message'
 import type { PayingKey } from '../models/own-key'
 import { modelsFor } from '../models/own-key'
+import { providerCall } from '../provider-error'
 import { section } from './prompt'
 
 const TITLE_INSTRUCTIONS = [
@@ -16,7 +18,7 @@ const TITLE_INSTRUCTIONS = [
   'Return only the title text.',
 ].join('\n')
 
-export const generateChatTitle = async (data: {
+export const generateChatTitle = (data: {
   messages: AppUIMessage[]
   signal?: AbortSignal
   key: PayingKey
@@ -28,17 +30,17 @@ export const generateChatTitle = async (data: {
       .map(textFromMessage)
       .find(Boolean) ?? ''
   if (!prompt) {
-    return null
+    return Effect.succeed(null)
   }
 
-  const { text } = await generateText({
-    abortSignal: data.signal,
-    instructions: TITLE_INSTRUCTIONS,
-    maxOutputTokens: 32,
-    model: modelsFor(data.key).fast,
-    prompt: section('MESSAGE', prompt),
-    telemetry: data.telemetry,
-  })
-
-  return text.trim() || null
+  return providerCall(() =>
+    generateText({
+      abortSignal: data.signal,
+      instructions: TITLE_INSTRUCTIONS,
+      maxOutputTokens: 32,
+      model: modelsFor(data.key).fast,
+      prompt: section('MESSAGE', prompt),
+      telemetry: data.telemetry,
+    })
+  ).pipe(Effect.map(({ text }) => text.trim() || null))
 }

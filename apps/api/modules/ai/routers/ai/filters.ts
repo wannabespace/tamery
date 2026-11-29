@@ -3,7 +3,7 @@ import { RedisRateLimiter } from '@orpc/ratelimit/redis'
 import { generateFilters } from '@tamery/ai/features'
 import { AI_QUERY_LIMITS } from '@tamery/ai/limits'
 import { AiFeature } from '@tamery/ai/usage'
-import { Schema } from 'effect'
+import { Effect, Schema } from 'effect'
 
 import { redis } from '~/lib/redis'
 import { AiUsage, Usage } from '~/modules/billing'
@@ -27,8 +27,8 @@ export const filters = orpc
   .effect(function* filtersHandler({ input, signal, context }) {
     const aiUsage = yield* AiUsage
     const usage = yield* Usage
-    return yield* usage.metered(context, 'filters', async (skipCount) => {
-      const result = await generateFilters({
+    return yield* usage.metered(context, 'filters', (skipCount) =>
+      generateFilters({
         context: input.context,
         prompt: input.prompt,
         signal,
@@ -37,13 +37,17 @@ export const filters = orpc
           ownKey: false,
           userId: context.user.id,
         }),
-      })
-      if (
-        result.filters.length === 0 &&
-        Object.keys(result.orderBy).length === 0
-      ) {
-        skipCount()
-      }
-      return result
-    })
+      }).pipe(
+        Effect.orDie,
+        Effect.map((result) => {
+          if (
+            result.filters.length === 0 &&
+            Object.keys(result.orderBy).length === 0
+          ) {
+            skipCount()
+          }
+          return result
+        })
+      )
+    )
   })

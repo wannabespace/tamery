@@ -2,7 +2,7 @@ import { completeQuery as runCompleteQuery } from '@tamery/ai/features'
 import { AI_QUERY_LIMITS } from '@tamery/ai/limits'
 import { AiFeature } from '@tamery/ai/usage'
 import { ConnectionType } from '@tamery/shared/enums/connection-type'
-import { Schema } from 'effect'
+import { Effect, Schema } from 'effect'
 
 import { AiUsage, Usage } from '~/modules/billing'
 import { orpc, permissionsMiddleware } from '~/orpc'
@@ -34,6 +34,6 @@ export const completeQuery = orpc
         prefix: input.prefix,
         signal,
         suffix: input.suffix,
-      })
+      }).pipe(Effect.orDie)
     )
   })

@@ -1,9 +1,11 @@
 import { FILTER_OPERATORS, FILTERS_GROUPED } from '@tamery/shared/filters'
 import type { TelemetryOptions } from 'ai'
 import { generateText, Output } from 'ai'
-import { type } from 'arktype'
+import { Effect, Schema } from 'effect'
 
+import { toAiSchema } from '../ai-schema'
 import { models } from '../models/list'
+import { providerCall } from '../provider-error'
 
 export const filtersInstructions = (tableContext: string) =>
   [
@@ -37,39 +39,50 @@ export const filtersInstructions = (tableContext: string) =>
     tableContext,
   ].join('\n')
 
-const filtersOutputSchema = type({
-  filters: type({
-    column: 'string',
-    operator: type.enumerated(...FILTER_OPERATORS),
-    values: 'string[]',
-  }).array(),
-  ignored: 'string[]',
-  orderBy: type({
-    column: 'string',
-    direction: "'ASC' | 'DESC'",
-  }).array(),
-})
+const filtersOutputSchema = toAiSchema(
+  Schema.Struct({
+    filters: Schema.mutable(
+      Schema.Array(
+        Schema.Struct({
+          column: Schema.String,
+          operator: Schema.Literals(FILTER_OPERATORS),
+          values: Schema.mutable(Schema.Array(Schema.String)),
+        })
+      )
+    ),
+    ignored: Schema.mutable(Schema.Array(Schema.String)),
+    orderBy: Schema.mutable(
+      Schema.Array(
+        Schema.Struct({
+          column: Schema.String,
+          direction: Schema.Literals(['ASC', 'DESC']),
+        })
+      )
+    ),
+  })
+)
 
-export const generateFilters = async (data: {
+export const generateFilters = (data: {
   context: string
   prompt: string
   signal?: AbortSignal
   telemetry?: TelemetryOptions
-}) => {
-  const { output } = await generateText({
-    abortSignal: data.signal,
-    instructions: filtersInstructions(data.context),
-    model: models.structured,
-    output: Output.object({ schema: filtersOutputSchema }),
-    prompt: data.prompt,
-    telemetry: data.telemetry,
-  })
-
-  return {
-    filters: output.filters,
-    ignored: output.ignored,
-    orderBy: Object.fromEntries(
-      output.orderBy.map(({ column, direction }) => [column, direction])
-    ),
-  }
-}
+}) =>
+  providerCall(() =>
+    generateText({
+      abortSignal: data.signal,
+      instructions: filtersInstructions(data.context),
+      model: models.structured,
+      output: Output.object({ schema: filtersOutputSchema }),
+      prompt: data.prompt,
+      telemetry: data.telemetry,
+    })
+  ).pipe(
+    Effect.map(({ output }) => ({
+      filters: output.filters,
+      ignored: output.ignored,
+      orderBy: Object.fromEntries(
+        output.orderBy.map(({ column, direction }) => [column, direction])
+      ),
+    }))
+  )

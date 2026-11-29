@@ -9,6 +9,7 @@ import {
 } from '@tamery/shared/credits'
 import { FREE_WEEKLY_LIMITS } from '@tamery/shared/usage'
 import type { LanguageModelUsage } from 'ai'
+import { Effect } from 'effect'
 
 import { DIAGNOSE_INSTRUCTIONS } from '../features/diagnose-connection'
 import { filtersInstructions } from '../features/filters'
@@ -44,7 +45,9 @@ const usageOf = (input: number, output: number): LanguageModelUsage => ({
 })
 
 export const priced = async (model: string, input: number, output: number) => {
-  const cost = await getModelCost(model, usageOf(input, output))
+  const cost = await Effect.runPromise(
+    getModelCost(model, usageOf(input, output))
+  )
   if (cost === null) {
     throw new Error(`${model} has no price in LiteLLM: see getModelCost`)
   }

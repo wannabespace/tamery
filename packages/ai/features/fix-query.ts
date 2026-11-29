@@ -1,7 +1,9 @@
 import type { TelemetryOptions } from 'ai'
 import { generateText } from 'ai'
+import { Effect } from 'effect'
 
 import { models } from '../models/list'
+import { providerCall } from '../provider-error'
 import { EDITOR_CONTEXT, section, queryOutputRules } from './prompt'
 
 export const fixQueryInstructions = (data: {
@@ -20,7 +22,7 @@ export const fixQueryInstructions = (data: {
     data.context,
   ].join('\n')
 
-export const fixQuery = async (data: {
+export const fixQuery = (data: {
   connectionType: string
   context: string
   editor: string
@@ -28,17 +30,17 @@ export const fixQuery = async (data: {
   signal?: AbortSignal
   query: string
   telemetry?: TelemetryOptions
-}) => {
-  const { text } = await generateText({
-    abortSignal: data.signal,
-    instructions: fixQueryInstructions(data),
-    model: models.query,
-    prompt: [
-      section('WHOLE EDITOR', data.editor),
-      section('QUERY', data.query),
-      section('ERROR', data.error),
-    ].join('\n'),
-    telemetry: data.telemetry,
-  })
-  return text
-}
+}) =>
+  providerCall(() =>
+    generateText({
+      abortSignal: data.signal,
+      instructions: fixQueryInstructions(data),
+      model: models.query,
+      prompt: [
+        section('WHOLE EDITOR', data.editor),
+        section('QUERY', data.query),
+        section('ERROR', data.error),
+      ].join('\n'),
+      telemetry: data.telemetry,
+    })
+  ).pipe(Effect.map(({ text }) => text))
