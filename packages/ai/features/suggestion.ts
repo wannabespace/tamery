@@ -1,10 +1,12 @@
 import type { TelemetryOptions } from 'ai'
 import { generateText } from 'ai'
+import { Effect } from 'effect'
 
 import type { AppUIMessage } from '../message'
 import { textFromMessage } from '../message'
 import type { PayingKey } from '../models/own-key'
 import { modelsFor } from '../models/own-key'
+import { providerCall } from '../provider-error'
 import { SKIPPED } from '../tools'
 import { section } from './prompt'
 
@@ -20,7 +22,7 @@ const SUGGESTION_INSTRUCTIONS = [
   'Return only the message text, or nothing when no follow-up is obvious.',
 ].join('\n')
 
-export const generateNextPrompt = async (data: {
+export const generateNextPrompt = (data: {
   messages: AppUIMessage[]
   key: PayingKey
   telemetry?: TelemetryOptions
@@ -39,21 +41,25 @@ export const generateNextPrompt = async (data: {
         part.errorText === SKIPPED)
   )
   if (!(question && answer) || leavesWaiting) {
-    return null
+    return Effect.succeed(null)
   }
 
-  const { text } = await generateText({
-    instructions: SUGGESTION_INSTRUCTIONS,
-    maxOutputTokens: 48,
-    model: modelsFor(data.key).fast,
-    prompt: [section('MESSAGE', question), section('ANSWER', answer)].join(
-      '\n\n'
-    ),
-    telemetry: data.telemetry,
-  })
-
-  const suggestion = text.trim()
-  return suggestion && suggestion.length <= SUGGESTION_MAX_LENGTH
-    ? suggestion
-    : null
+  return providerCall(() =>
+    generateText({
+      instructions: SUGGESTION_INSTRUCTIONS,
+      maxOutputTokens: 48,
+      model: modelsFor(data.key).fast,
+      prompt: [section('MESSAGE', question), section('ANSWER', answer)].join(
+        '\n\n'
+      ),
+      telemetry: data.telemetry,
+    })
+  ).pipe(
+    Effect.map(({ text }) => {
+      const suggestion = text.trim()
+      return suggestion && suggestion.length <= SUGGESTION_MAX_LENGTH
+        ? suggestion
+        : null
+    })
+  )
 }

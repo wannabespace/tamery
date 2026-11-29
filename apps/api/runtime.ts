@@ -1,3 +1,4 @@
+import { ChatStream } from '@tamery/ai/features'
 import { Layer, ManagedRuntime } from 'effect'
 
 import { redis } from '~/lib/redis'
@@ -33,6 +34,7 @@ export const runtime = ManagedRuntime.make(
     Layer.provideMerge(workspacesLayer),
     Layer.provideMerge(
       Layer.mergeAll(
+        ChatStream.layer,
         Db.layer,
         Layer.succeed(Redis, redis),
         Layer.succeed(Stripe, stripe)

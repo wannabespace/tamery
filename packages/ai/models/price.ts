@@ -1,4 +1,5 @@
 import type { LanguageModelUsage } from 'ai'
+import { Effect } from 'effect'
 import { memoize } from 'memoza'
 
 const LITELLM_PRICES_URL =
@@ -25,11 +26,11 @@ export const fetchPrices = memoize(
   { maxAge: 24 * 60 * 60 * 1000, stale: true }
 )
 
-export const getModelCost = async (
+export const getModelCost = Effect.fn(function* getModelCost(
   modelId: string,
   usage: LanguageModelUsage
-) => {
-  const prices = await fetchPrices().catch(() => null)
+) {
+  const prices = yield* Effect.promise(() => fetchPrices().catch(() => null))
   const id = modelId.replace(/^~/u, '').replace(/:.*$/u, '')
   const name = id.split('/').at(-1) ?? id
   // WARN: LiteLLM keys OpenRouter's `anthropic/claude-opus-5.5` as `claude-opus-5-5`, `x-ai/grok-4.7` as `xai/grok-4.7` and `google/gemini-4-argon` as `gemini/gemini-4-argon`.
@@ -59,4 +60,4 @@ export const getModelCost = async (
     cacheWriteTokens * (price.cache_creation_input_token_cost ?? 0) +
     (usage.outputTokens ?? 0) * (price.output_cost_per_token ?? 0)
   )
-}
+})

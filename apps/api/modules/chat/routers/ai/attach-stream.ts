@@ -1,4 +1,4 @@
-import { chatStream } from '@tamery/ai/features'
+import { ChatStream } from '@tamery/ai/features'
 import {
   chatEffort,
   chatModelPick,
@@ -53,9 +53,8 @@ export const attachStream = orpc
             return null
           }
 
-          const active = yield* Effect.promise(() =>
-            chatStream.resume(input.chatId)
-          )
+          const chatStream = yield* ChatStream
+          const active = yield* chatStream.resume(input.chatId)
           if (active) {
             return active
           }
@@ -81,10 +80,7 @@ export const attachStream = orpc
             settings: input,
             userId: context.user.id,
           })
-          return (
-            restarted ??
-            (yield* Effect.promise(() => chatStream.resume(input.chatId)))
-          )
+          return restarted ?? (yield* chatStream.resume(input.chatId))
         }),
         { ...options, kind: 'handler' }
       )

@@ -100,10 +100,12 @@ beforeEach(() => {
 
 test('parallel calls at the limit run only the one unit left', async () => {
   await fillTo(max - 1)
-  const answer = mock(async () => {
-    await nextTick()
-    return 'done'
-  })
+  const answer = mock(() =>
+    Effect.promise(async () => {
+      await nextTick()
+      return 'done'
+    })
+  )
 
   const results = await Promise.allSettled(
     Array.from({ length: 5 }, () =>
@@ -127,25 +129,25 @@ test('a call that fails or skips its count gives its unit back', async () => {
   await expect(
     run(
       usage.metered(context, feature, () =>
-        Promise.reject(new Error('provider failed'))
+        Effect.promise(() => Promise.reject(new Error('provider failed')))
       )
     )
   ).rejects.toThrow('provider failed')
   await run(
     usage.metered(context, feature, (skipCount) => {
       skipCount()
-      return Promise.resolve([])
+      return Effect.succeed([])
     })
   )
   expect(await used()).toBe(max - 1)
 
-  await run(usage.metered(context, feature, () => Promise.resolve('done')))
+  await run(usage.metered(context, feature, () => Effect.succeed('done')))
   expect(await used()).toBe(max)
 })
 
 test('an unlimited call is held to the AI budget, never the weekly count', async () => {
   unlimited = true
-  const answer = mock(() => Promise.resolve('done'))
+  const answer = mock(() => Effect.succeed('done'))
 
   expect(await run(usage.metered(context, feature, answer))).toBe('done')
   aiBudgetLeft = false

@@ -2,6 +2,7 @@ import { compactAt } from '@tamery/ai/models'
 import { chats, chatsUpdateSchema } from '@tamery/db/schema'
 import { type } from 'arktype'
 import { and, eq } from 'drizzle-orm/sql'
+import { Schema } from 'effect'
 
 import { aiPermissionsMiddleware, orpc } from '~/orpc'
 import { requirePermission } from '~/orpc/permissions'
@@ -15,7 +16,11 @@ export const update = orpc
     chatsUpdateSchema
       .pick('pinnedAt', 'title')
       .merge(chatsUpdateSchema.pick('id').required())
-      .merge(type({ 'compactAt?': compactAt.or('null') }))
+      .merge(
+        type({
+          'compactAt?': Schema.toStandardSchemaV1(Schema.NullOr(compactAt)),
+        })
+      )
   )
   .effect(function* updateHandler({ context, input }) {
     yield* requirePermission('ai.chat.use')

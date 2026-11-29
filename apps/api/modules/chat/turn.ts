@@ -1,6 +1,6 @@
 import {
   afterCompaction,
-  chatStream,
+  ChatStream,
   needsCompaction,
   pickChatModel,
 } from '@tamery/ai/features'
@@ -25,6 +25,7 @@ import { ChatSuggestion } from './suggestion'
 import { ChatTitle } from './title'
 
 const make = Effect.gen(function* makeChatTurn() {
+  const chatStream = yield* ChatStream
   const credits = yield* Credits
   const persist = yield* ChatPersist
   const attachments = yield* Attachments
@@ -64,7 +65,7 @@ const make = Effect.gen(function* makeChatTurn() {
       }
       userId: string
     }) {
-      const turn = yield* Effect.promise(() => chatStream.begin(data.chatId))
+      const turn = yield* chatStream.begin(data.chatId)
       if (!turn) {
         return null
       }
@@ -73,8 +74,7 @@ const make = Effect.gen(function* makeChatTurn() {
       const end = paidByTamery
         ? credits.release(data.userId, turn.id)
         : Effect.void
-      const release = Effect.promise(() => turn.release())
-      const isStopped = Effect.promise(() => turn.stopped())
+      const { release, stopped: isStopped } = turn
       let asked: string | undefined
       const endStopped = Effect.gen(function* endStopped() {
         yield* release
@@ -113,15 +113,13 @@ const make = Effect.gen(function* makeChatTurn() {
         }
 
         const scope = { ...owner, feature: AiFeature.Chat }
-        const pick = yield* Effect.promise(() =>
-          pickChatModel({
-            effort: data.settings.effort,
-            keys: data.payer.keys,
-            messages: history,
-            model: data.settings.model ?? AUTO_MODEL,
-            onJevUsage: data.payer.recordJev(scope),
-          })
-        )
+        const pick = yield* pickChatModel({
+          effort: data.settings.effort,
+          keys: data.payer.keys,
+          messages: history,
+          model: data.settings.model ?? AUTO_MODEL,
+          onJevUsage: data.payer.recordJev(scope),
+        })
         if (!pick) {
           return yield* new ModelUnavailable()
         }
@@ -138,42 +136,38 @@ const make = Effect.gen(function* makeChatTurn() {
           telemetry,
         })
 
-        const stream = yield* Effect.promise(() =>
-          turn.start({
-            ...pick,
-            connection: data.chat.connection,
-            fast: data.settings.fast,
-            isSubagent: data.chat.isSubagent,
-            messages: afterCompaction(sent, compacted),
-            onFinish: async (message) => {
-              await Effect.runPromise(
-                persist
-                  .persistMessage({ ...owner, message })
-                  .pipe(Effect.ensuring(end))
-              )
-              const lastPart = message.parts.at(-1)
-              const isAnswered = !(lastPart && isToolUIPart(lastPart))
-              if (
-                !data.chat.isSubagent &&
-                !message.metadata?.stopped &&
-                isAnswered
-              ) {
-                runInBackground(
-                  Effect.runPromise(
-                    suggestions.persist({
-                      ...owner,
-                      history,
-                      message,
-                      payer: data.payer,
-                    })
-                  )
+        const stream = yield* turn.start({
+          ...pick,
+          connection: data.chat.connection,
+          fast: data.settings.fast,
+          isSubagent: data.chat.isSubagent,
+          messages: afterCompaction(sent, compacted),
+          onFinish: Effect.fn(function* onFinish(message: AppUIMessage) {
+            yield* persist
+              .persistMessage({ ...owner, message })
+              .pipe(Effect.ensuring(end))
+            const lastPart = message.parts.at(-1)
+            const isAnswered = !(lastPart && isToolUIPart(lastPart))
+            if (
+              !data.chat.isSubagent &&
+              !message.metadata?.stopped &&
+              isAnswered
+            ) {
+              runInBackground(
+                Effect.runPromise(
+                  suggestions.persist({
+                    ...owner,
+                    history,
+                    message,
+                    payer: data.payer,
+                  })
                 )
-              }
-            },
-            summary: compacted?.summary,
-            telemetry,
-          })
-        )
+              )
+            }
+          }),
+          summary: compacted?.summary,
+          telemetry,
+        })
         return stream ?? (yield* endStopped)
       }).pipe(Effect.onError(() => Effect.andThen(release, end)))
     }),

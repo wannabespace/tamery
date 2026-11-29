@@ -46,7 +46,7 @@ import {
   ownerAc,
 } from 'better-auth/plugins/organization/access'
 import { eq } from 'drizzle-orm'
-import { Effect } from 'effect'
+import { Effect, Schema } from 'effect'
 import normalizeEmail from 'validator/lib/normalizeEmail.js'
 
 import { env, nodeEnv } from '~/env'
@@ -712,7 +712,9 @@ export const auth = betterAuth({
       chatCompactAt: {
         required: false,
         type: 'number',
-        validator: { input: compactAt.or('null') },
+        validator: {
+          input: Schema.toStandardSchemaV1(Schema.NullOr(compactAt)),
+        },
       },
       desktopVersion: {
         input: false,

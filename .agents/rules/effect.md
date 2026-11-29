@@ -1,14 +1,14 @@
 # Effect
 
-Code moved to Effect v4 (reference: `apps/api/modules/billing`) is native Effect, from every agent: Effect's own primitive before machinery (`LayerMap` keyed lazy services, `RcMap` keyed resources, `Schedule`, `Match`, `Stream`, a `cause` on the error, never a side table), no per-method promise adapters, `runPromise` only at the boundary. v3 docs and memory mislead: check the installed d.ts (`Context.Service`, not `Context.Tag`; `Effect.catch`, not `catchAll`).
+Code moved to Effect v4 (reference: `apps/api/modules/billing`) is native Effect, from every agent: Effect's own primitive before machinery (`LayerMap` keyed lazy services, `RcMap` keyed resources, `Schedule`, `Match`, `Stream`, the cause as an error field (`Schema.Redacted`), never a side table), no per-method promise adapters, `runPromise` only at the boundary. v3 docs and memory mislead: check the installed d.ts (`Context.Service`, not `Context.Tag`; `Effect.catch`, not `catchAll`).
 
 ## Services
 
-- **A module service** is `const make = Effect.gen(…)` yielding its dependencies once, then `class X extends Context.Service<X, Effect.Success<typeof make>>()('<module>/X') { static readonly layer = Layer.effect(this, make) }`. Its methods need nothing but per-request services (permissions), so callers never provide platform services.
+- **A module service** is `const make = Effect.gen(…)` yielding its dependencies once, then `class X extends Context.Service<X, Effect.Success<typeof make>>()('<module>/X') { static readonly layer = Layer.effect(this, make) }`. Its methods need only per-request services (permissions).
 - A module's `index.ts` exports its services, its merged layer (`billingLayer`) and its error table; other modules import only that. `runtime.ts` composes every module layer over `platform/` and is the only place live clients are wired: `platform/redis.ts` and `platform/stripe.ts` are tags, so importing one in a test connects nothing.
 - `orpc/errors.ts` takes a table from the module's `errors.ts` leaf, not its index: every handler test loads it, and an index drags in the module's services and their env.
-- A service never imports a router's `events.ts`: through `orpc/lib/sync` → `~/orpc` → `lib/auth` → `runtime` that closes a cycle. Its publishers live in the module (`modules/chat/publishers.ts`) over `orpc/lib/sync-publisher.ts`, and it diffs through `orpc/lib/sync-diff.ts`.
-- Functions are `Effect.fn(function* name(…))` (`func-names`).
+- A service never imports a router's `events.ts`: via `orpc/lib/sync` → `~/orpc` → `runtime` that closes a cycle. Its publishers live in the module (`modules/chat/publishers.ts`) over `orpc/lib/sync-publisher.ts`, and it diffs through `orpc/lib/sync-diff.ts`.
+- Functions are `Effect.fn(function* name(…))`.
 - In a generator take a service with `yield* X`; elsewhere `Effect.andThen(X, (x) => …)`. Never `X.use(…)` (`react-hooks/rules-of-hooks` reads it as a hook) nor data-first `Effect.flatMap(x, f)` (`no-array-method-this-argument`).
 
 ## Database

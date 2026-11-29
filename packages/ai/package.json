@@ -16,7 +16,7 @@
     "ai": "catalog:",
     "ai-resumable-stream": "catalog:",
     "ai-retry": "catalog:",
-    "arktype": "catalog:",
+    "effect": "catalog:",
     "memoza": "catalog:",
     "redis": "catalog:",
     "uuid": "catalog:"

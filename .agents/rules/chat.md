@@ -12,7 +12,7 @@
 - The wire carries only the new turn; the stored transcript is the model context.
 - `ai.attachStream` may restart an unconcluded turn and spend a model call, so it is not named `resume`; empty is not an error. `ai.abortStream` flags the turn stopped before returning; a client leaving stops nothing.
 - No output schemas on streaming procedures; `ai.stream`'s `messages` stays loose (`validateUIMessages` checks).
-- **Never wire the request signal into `streamText`**: streams are detached, only `chatStream.stop` aborts. A reload is not a cancel.
+- **Never wire the request signal into `streamText`**: streams are detached, only `ChatStream.stop` aborts. A reload is not a cancel.
 - **One turn per chat, claimed first** (`ChatTurn.start`): the Redis pointer is set with NX before the turn is stored or paid for; a loser pays nothing and resumes the winner. A stream is registered before its id enters the pointer. A stream lives in its instance's memory; others join and stop it over Redis.
 - **Ids are the idempotency**: the user turn's id is client-minted; a stored one means regenerate or edit, and `ai.stream` drops it and everything after before storing it again.
 - **Persist the assistant row inside the awaited `onEnd`**, never a detached callback, so a reload mid-finish rejoins or finds the row.
@@ -21,6 +21,7 @@
 ## Tools and approvals
 
 - **Tools run in the window, never on the server** (`chatTools` have no `execute`). **One window answers each tool call**, claimed through `ai.claimToolCall` before reading, running, skipping or answering it.
+- A schema the AI SDK reads goes through `toAiSchema` (JSON Schema and validation both); numbers are `Schema.Finite` (`Number` admits `"NaN"` strings) and an empty input is `Schema.Record(Schema.String, Schema.Never)` (`Struct({})` is no object schema).
 - `ask_user` and `execute` are never answered automatically. Model context keeps `ignoreIncompleteToolCalls`, or an unanswered call fails every later turn.
 - An agent statement's `kind` comes from its text (`prepareRead`/`prepareWrite`), never the prompt; approvals read it, never re-derive. Every agent result goes through `toToolOutput`.
 - **The approval judge reads only the server's copy**: statement, connection and request come from the stored chat, never the client; `persistToolOutputs` never takes a tool input from the window. A refusal or failure leaves the change to the user.
@@ -33,6 +34,7 @@
 - `web_search`'s query leaves Tamery, so database content is forbidden in it.
 - Schema note text is encrypted at rest. Every AI prompt about the resource gets the notes: the chat's instructions on the server, every client context through `schemaNotes.inContext`.
 - Chat and AI-key errors surface generic. Log provider failures only through `logProviderError`, never the error: it carries request and response bodies.
+- Every provider call goes through `providerCall`, so it fails a typed `ProviderError` (`packages/ai/errors.ts`); its `cause` holds the original error, `Redacted` so it never reaches the wire or a log.
 
 ## Attachments
 

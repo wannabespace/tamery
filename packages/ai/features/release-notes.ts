@@ -1,14 +1,18 @@
 import { generateText, Output } from 'ai'
-import { type } from 'arktype'
+import { Effect, Schema } from 'effect'
 
+import { toAiSchema } from '../ai-schema'
 import { models } from '../models/list'
+import { providerCall } from '../provider-error'
 import { section } from './prompt'
 
-const releaseNotesOutput = type({
-  fixes: 'string[]',
-  improvements: 'string[]',
-  summary: 'string > 0',
-})
+const releaseNotesOutput = toAiSchema(
+  Schema.Struct({
+    fixes: Schema.mutable(Schema.Array(Schema.String)),
+    improvements: Schema.mutable(Schema.Array(Schema.String)),
+    summary: Schema.NonEmptyString,
+  })
+)
 
 const INSTRUCTIONS = [
   'Write concise English release notes for Tamery, a desktop and web database client.',
@@ -21,29 +25,32 @@ const INSTRUCTIONS = [
   'Return plain text in each field, without Markdown or HTML. The caller adds headings and bullets.',
 ].join('\n')
 
-export const generateReleaseNotes = async (data: {
+export const generateReleaseNotes = (data: {
   notes: string
   signal?: AbortSignal
-}) => {
-  const { output } = await generateText({
-    abortSignal: data.signal,
-    instructions: INSTRUCTIONS,
-    maxOutputTokens: 2000,
-    model: models.structured,
-    output: Output.object({ schema: releaseNotesOutput }),
-    prompt: section('GITHUB_CHANGELOG', data.notes),
-  })
-
-  return [
-    output.summary,
-    ...(output.improvements.length > 0
-      ? [
-          '### New & improved',
-          output.improvements.map((item) => `- ${item}`).join('\n'),
-        ]
-      : []),
-    ...(output.fixes.length > 0
-      ? ['### Fixes', output.fixes.map((item) => `- ${item}`).join('\n')]
-      : []),
-  ].join('\n\n')
-}
+}) =>
+  providerCall(() =>
+    generateText({
+      abortSignal: data.signal,
+      instructions: INSTRUCTIONS,
+      maxOutputTokens: 2000,
+      model: models.structured,
+      output: Output.object({ schema: releaseNotesOutput }),
+      prompt: section('GITHUB_CHANGELOG', data.notes),
+    })
+  ).pipe(
+    Effect.map(({ output }) =>
+      [
+        output.summary,
+        ...(output.improvements.length > 0
+          ? [
+              '### New & improved',
+              output.improvements.map((item) => `- ${item}`).join('\n'),
+            ]
+          : []),
+        ...(output.fixes.length > 0
+          ? ['### Fixes', output.fixes.map((item) => `- ${item}`).join('\n')]
+          : []),
+      ].join('\n\n')
+    )
+  )

@@ -1,4 +1,4 @@
-import { chatStream } from '@tamery/ai/features'
+import { ChatStream } from '@tamery/ai/features'
 import { Effect, Schema } from 'effect'
 
 import { aiPermissionsMiddleware, orpc } from '~/orpc'
@@ -25,9 +25,10 @@ export const abortStream = orpc
     }
 
     const persist = yield* ChatPersist
+    const chatStream = yield* ChatStream
     yield* Effect.all(
       [
-        Effect.promise(() => chatStream.stop(input.chatId)),
+        chatStream.stop(input.chatId),
         persist.markStopped({
           chatId: input.chatId,
           userId: context.user.id,

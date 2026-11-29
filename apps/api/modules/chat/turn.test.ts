@@ -1,6 +1,6 @@
 import { beforeEach, expect, mock, test } from 'bun:test'
 
-import { Effect, Layer, ManagedRuntime } from 'effect'
+import { Context, Effect, Layer, ManagedRuntime } from 'effect'
 
 mock.module('~/env', () => ({ env: {}, nodeEnv: 'test' }))
 mock.module('~/lib/resend', () => ({ sendEmail: () => Promise.resolve(true) }))
@@ -11,35 +11,24 @@ mock.module('./publishers', () => ({
 }))
 
 const release = mock(() => Promise.resolve())
-const start = mock(() => Promise.resolve(null))
+const start = mock(() => Effect.succeed(null))
 let claimed = true
 let stopped = false
 mock.module('@tamery/ai/features', () => ({
   afterCompaction: (history: unknown) => history,
-  chatStream: {
-    begin: () =>
-      Promise.resolve(
-        claimed
-          ? {
-              id: 'turn',
-              release,
-              start,
-              stopped: () => Promise.resolve(stopped),
-            }
-          : null
-      ),
-  },
+  ChatStream: Context.Service<never, never>()('ai/ChatStream'),
   compactMessages: mock(),
   generateChatTitle: mock(),
   generateNextPrompt: mock(),
   needsCompaction: () => false,
-  pickChatModel: () => Promise.resolve(null),
+  pickChatModel: () => Effect.succeed(null),
 }))
 let streamFree = true
 const hold = mock(() => Effect.sync(() => streamFree))
 const releaseSlot = mock(() => Effect.void)
 const markStopped = mock(() => Effect.void)
 
+const { ChatStream } = await import('@tamery/ai/features')
 const { Credits } = await import('~/modules/billing')
 const { mapTaggedErrors } = await import('~/orpc/errors')
 const { Attachments } = await import('./attachments')
@@ -53,6 +42,19 @@ const turns = await ManagedRuntime.make(
   ChatTurn.layer.pipe(
     Layer.provide(
       Layer.mergeAll(
+        Layer.succeed(ChatStream, {
+          begin: () =>
+            Effect.sync(() =>
+              claimed
+                ? {
+                    id: 'turn',
+                    release: Effect.promise(release),
+                    start,
+                    stopped: Effect.sync(() => stopped),
+                  }
+                : null
+            ),
+        } as never),
         Layer.succeed(Credits, { hold, release: releaseSlot } as never),
         Layer.succeed(Attachments, {
           forModel: (messages: unknown) => Effect.succeed(messages),
