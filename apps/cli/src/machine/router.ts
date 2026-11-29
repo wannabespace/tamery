@@ -5,6 +5,7 @@ import type { WithEffectContext } from '@orpc/effect'
 import { os } from '@orpc/server'
 import type { RouterClient } from '@orpc/server'
 import { forwarding } from '@tamery/connection/forwarding'
+import type { QueryServices } from '@tamery/connection/queries/executors'
 import { connectionSecrets } from '@tamery/connection/secrets'
 import { createQueryRouter } from '@tamery/query-proxy'
 import { challenge } from '@tamery/shared/challenge'
@@ -30,7 +31,12 @@ import { hostKeys } from './host-keys'
 import { pairings } from './pairings'
 import { printable } from './printable'
 
-export type MachineServices = Analytics | Api | Connections | Updates
+export type MachineServices =
+  | Analytics
+  | Api
+  | Connections
+  | QueryServices
+  | Updates
 
 const base = os.$context<
   {
@@ -247,34 +253,30 @@ export const createRouter = ({
     },
     query: createQueryRouter(authed.errors(queryErrors), {
       connection: (input, context, dialect, errors) =>
-        Effect.runPromiseWith(context['effect/context'])(
-          Effect.gen(function* resolveConnection() {
-            const resolved = yield* (yield* Connections).resolve(
-              input,
-              dialect,
-              errors
-            )
-            const refusal = confinement.getRefusal(resolved)
-            if (refusal) {
-              return yield* Effect.fail(
-                errors.BAD_REQUEST({ message: refusal })
-              )
-            }
-            // WARN: Opened here, before the driver, so an unknown host key reaches the browser as its own error.
-            const opened = yield* Effect.result(
-              Effect.tryPromise(() => forwarding.of(resolved))
-            )
-            if (Result.isFailure(opened)) {
-              const { cause } = opened.failure
-              const hostKey = hostKeys.getRefused(resolved, cause)
-              return yield* hostKey
-                ? Effect.fail(errors.UNKNOWN_HOST_KEY({ data: hostKey }))
-                : Effect.die(cause)
-            }
-            return { connectionString: resolved, ownerId: context.browserId }
-          })
-        ),
-      owner: (context) => context.browserId,
+        Effect.gen(function* resolveConnection() {
+          const resolved = yield* (yield* Connections).resolve(
+            input,
+            dialect,
+            errors
+          )
+          const refusal = confinement.getRefusal(resolved)
+          if (refusal) {
+            return yield* Effect.fail(errors.BAD_REQUEST({ message: refusal }))
+          }
+          // WARN: Opened here, before the driver, so an unknown host key reaches the browser as its own error.
+          const opened = yield* Effect.result(
+            Effect.tryPromise(() => forwarding.of(resolved))
+          )
+          if (Result.isFailure(opened)) {
+            const { cause } = opened.failure
+            const hostKey = hostKeys.getRefused(resolved, cause)
+            return yield* hostKey
+              ? Effect.fail(errors.UNKNOWN_HOST_KEY({ data: hostKey }))
+              : Effect.die(cause)
+          }
+          return { connectionString: resolved, ownerId: context.browserId }
+        }),
+      owner: (context) => Effect.succeed(context.browserId),
     }),
   }
 }

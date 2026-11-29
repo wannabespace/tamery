@@ -8,6 +8,7 @@
   },
   "dependencies": {
     "@orpc/client": "catalog:",
+    "@orpc/effect": "catalog:",
     "@orpc/server": "catalog:",
     "@tamery/connection": "workspace:*",
     "@tamery/shared": "workspace:*"

@@ -1,19 +1,13 @@
 import { createQueryRouter } from '@tamery/query-proxy'
 import { Effect } from 'effect'
 
-import {
-  authenticate,
-  orpc,
-  originMiddleware,
-  resolveConnection,
-  runInContext,
-} from '~/orpc'
+import { authenticate, orpc, originMiddleware, resolveConnection } from '~/orpc'
+import { mapTaggedErrors } from '~/orpc/errors'
 import { assertReachable } from '~/public-host'
 
 export const query = createQueryRouter(orpc.use(originMiddleware), {
   connection: (input, context, _dialect, errors) =>
-    runInContext(
-      context,
+    mapTaggedErrors(
       Effect.gen(function* resolveQueryConnection() {
         if ('connectionString' in input) {
           const ownerId = yield* authenticate(context)
@@ -30,7 +24,7 @@ export const query = createQueryRouter(orpc.use(originMiddleware), {
         yield* assertReachable(connectionString)
         return { connectionString, ownerId: userId }
       }),
-      errors
+      { errors }
     ),
-  owner: (context) => runInContext(context, authenticate(context)),
+  owner: (context) => mapTaggedErrors(authenticate(context), { errors: {} }),
 })

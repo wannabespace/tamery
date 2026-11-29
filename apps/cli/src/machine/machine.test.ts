@@ -18,6 +18,7 @@ import { RPCLink } from '@orpc/client/fetch'
 import { createEffectClient } from '@orpc/effect'
 import { confineSqliteFiles } from '@tamery/connection/dialects/sqlite/client'
 import { forwarding } from '@tamery/connection/forwarding'
+import { queryLayer } from '@tamery/connection/queries/executors'
 import { HOST_KEY_REFUSALS } from '@tamery/connection/ssh/host-key'
 import { tunnelError } from '@tamery/connection/ssh/params'
 import { querySerializer } from '@tamery/query-proxy/serializer'
@@ -199,6 +200,7 @@ const runtime = ManagedRuntime.make(
       })
     ),
     Layer.provideMerge(Vault.layer),
+    Layer.provideMerge(queryLayer),
     Layer.provide(Keychain.layer)
   )
 )

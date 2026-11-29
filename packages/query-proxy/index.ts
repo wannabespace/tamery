@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 
+import type { WithEffectContext } from '@orpc/effect'
 import type {
   BuilderWithMiddlewares,
   Context,
@@ -13,10 +14,10 @@ import { Executors } from '@tamery/connection/dialects'
 import type { DriverError } from '@tamery/connection/errors/errors'
 import type { QueryExecutor } from '@tamery/connection/queries/executor'
 import { Executor, toQueryFailure } from '@tamery/connection/queries/executor'
-import { queryRuntime } from '@tamery/connection/queries/executors'
+import type { QueryServices } from '@tamery/connection/queries/executors'
 import { Dialect } from '@tamery/shared/enums/connection-type'
 import { redactSecrets } from '@tamery/shared/sanitize-log'
-import type { AnyFunction, MaybePromise, Prettify } from '@tamery/shared/utils'
+import type { AnyFunction, Prettify } from '@tamery/shared/utils'
 import { Effect, Redacted } from 'effect'
 
 type Params<
@@ -33,14 +34,14 @@ export type ConnectionInput =
   | { connectionId: string; resourceName?: string | null }
   | { resourceId: string }
 
-interface Resolvers<TContext, TErrors extends ErrorMap> {
+interface Resolvers<TContext, TErrors extends ErrorMap, R> {
   connection: (
     input: ConnectionInput,
     context: TContext,
     dialect: Dialect,
     errors: ORPCErrorConstructorMap<TErrors>
-  ) => MaybePromise<{ connectionString: string; ownerId: string }>
-  owner: (context: TContext) => MaybePromise<string>
+  ) => Effect.Effect<{ connectionString: string; ownerId: string }, unknown, R>
+  owner: (context: TContext) => Effect.Effect<string, unknown, R>
 }
 
 const getScopedQueryId = (ownerId: string, queryId: string) =>
@@ -51,160 +52,204 @@ const getScopedQueryId = (ownerId: string, queryId: string) =>
 const MAX_ROWS = 100_000
 
 const createQueryDialect = <
-  TInitial extends Context,
+  TInitial extends Context & WithEffectContext<QueryServices | R>,
   TInjected extends Context,
   TErrors extends ErrorMap,
+  R = never,
 >(
   name: Dialect,
   orpc: BuilderWithMiddlewares<TInitial, TInjected, TErrors>,
-  resolve: Resolvers<MergedContext<TInitial, TInjected>, TErrors>
+  resolve: Resolvers<MergedContext<TInitial, TInjected>, TErrors, R>
 ) => {
+  const run = <A>(
+    context: MergedContext<TInitial, TInjected>,
+    effect: Effect.Effect<A, unknown, QueryServices | R>
+  ) => Effect.runPromiseWith(context['effect/context'])(effect)
   const answer = <A>(effect: Effect.Effect<A, DriverError, Executor>) =>
-    queryRuntime.runPromise(
-      effect.pipe(
-        Effect.provide(Executors.get(name)),
-        // WARN: The code and message stay what clients read before the failure was typed; a client decodes the `DriverError` from `data`, which the server's error interceptor never redacts.
-        Effect.mapError((failure) => {
-          const encoded = toQueryFailure(failure)
-          const data = { ...encoded, message: redactSecrets(encoded.message) }
-          return new ORPCError('INTERNAL_SERVER_ERROR', {
-            cause: Redacted.value(failure.cause),
-            data,
-            message: data.message,
-          })
+    effect.pipe(
+      Effect.provide(Executors.get(name)),
+      // WARN: The code and message stay what clients read before the failure was typed; a client decodes the `DriverError` from `data`, which the server's error interceptor never redacts.
+      Effect.mapError((failure) => {
+        const encoded = toQueryFailure(failure)
+        const data = { ...encoded, message: redactSecrets(encoded.message) }
+        return new ORPCError('INTERNAL_SERVER_ERROR', {
+          cause: Redacted.value(failure.cause),
+          data,
+          message: data.message,
         })
-      )
+      })
     )
   type Methods = typeof Executor.Service
   return {
     beginTransaction: orpc
       .input(type<Params<Methods['beginTransaction']>>())
-      .handler(async ({ context, errors, input }) => {
-        const connection = await resolve.connection(
-          input,
+      .handler(({ context, errors, input }) =>
+        run(
           context,
-          name,
-          errors
+          Effect.gen(function* beginTransaction() {
+            const connection = yield* resolve.connection(
+              input,
+              context,
+              name,
+              errors
+            )
+            return yield* answer(
+              Effect.andThen(Executor, (executor) =>
+                executor.beginTransaction({ ...input, ...connection })
+              )
+            )
+          })
         )
-        return answer(
-          Effect.andThen(Executor, (executor) =>
-            executor.beginTransaction({ ...input, ...connection })
-          )
-        )
-      }),
+      ),
     cancel: orpc
       .input(type<Params<Methods['cancel']>>())
-      .handler(async ({ context, errors, input }) => {
-        const { connectionString, ownerId } = await resolve.connection(
-          input,
+      .handler(({ context, errors, input }) =>
+        run(
           context,
-          name,
-          errors
+          Effect.gen(function* cancel() {
+            const { connectionString, ownerId } = yield* resolve.connection(
+              input,
+              context,
+              name,
+              errors
+            )
+            return yield* answer(
+              Effect.andThen(Executor, (executor) =>
+                executor.cancel({
+                  ...input,
+                  connectionString,
+                  queryId: getScopedQueryId(ownerId, input.queryId),
+                })
+              )
+            )
+          })
         )
-        return answer(
-          Effect.andThen(Executor, (executor) =>
-            executor.cancel({
-              ...input,
-              connectionString,
-              queryId: getScopedQueryId(ownerId, input.queryId),
-            })
-          )
-        )
-      }),
+      ),
     commitTransaction: orpc
       .input(type<Params<Methods['commitTransaction']>>())
-      .handler(async ({ input, context }) => {
-        const ownerId = await resolve.owner(context)
-        return answer(
-          Effect.andThen(Executor, (executor) =>
-            executor.commitTransaction({ ...input, ownerId })
-          )
+      .handler(({ input, context }) =>
+        run(
+          context,
+          Effect.gen(function* commitTransaction() {
+            const ownerId = yield* resolve.owner(context)
+            return yield* answer(
+              Effect.andThen(Executor, (executor) =>
+                executor.commitTransaction({ ...input, ownerId })
+              )
+            )
+          })
         )
-      }),
+      ),
     execute: orpc
       .input(type<Params<Methods['execute']>>())
-      .handler(async ({ context, errors, input }) => {
-        const { connectionString, ownerId } = await resolve.connection(
-          input,
+      .handler(({ context, errors, input }) =>
+        run(
           context,
-          name,
-          errors
+          Effect.gen(function* execute() {
+            const { connectionString, ownerId } = yield* resolve.connection(
+              input,
+              context,
+              name,
+              errors
+            )
+            return yield* answer(
+              Effect.andThen(Executor, (executor) =>
+                executor.execute({
+                  ...input,
+                  connectionString,
+                  maxRows: Math.min(input.maxRows ?? MAX_ROWS, MAX_ROWS),
+                  queryId: input.queryId
+                    ? getScopedQueryId(ownerId, input.queryId)
+                    : undefined,
+                })
+              )
+            )
+          })
         )
-        return answer(
-          Effect.andThen(Executor, (executor) =>
-            executor.execute({
-              ...input,
-              connectionString,
-              maxRows: Math.min(input.maxRows ?? MAX_ROWS, MAX_ROWS),
-              queryId: input.queryId
-                ? getScopedQueryId(ownerId, input.queryId)
-                : undefined,
-            })
-          )
-        )
-      }),
+      ),
     executeTransaction: orpc
       .input(type<Params<Methods['executeTransaction']>>())
-      .handler(async ({ input, context }) => {
-        const ownerId = await resolve.owner(context)
-        return answer(
-          Effect.andThen(Executor, (executor) =>
-            executor.executeTransaction({
-              ...input,
-              maxRows: Math.min(input.maxRows ?? MAX_ROWS, MAX_ROWS),
-              ownerId,
-              queryId: input.queryId
-                ? getScopedQueryId(ownerId, input.queryId)
-                : undefined,
-            })
-          )
+      .handler(({ input, context }) =>
+        run(
+          context,
+          Effect.gen(function* executeTransaction() {
+            const ownerId = yield* resolve.owner(context)
+            return yield* answer(
+              Effect.andThen(Executor, (executor) =>
+                executor.executeTransaction({
+                  ...input,
+                  maxRows: Math.min(input.maxRows ?? MAX_ROWS, MAX_ROWS),
+                  ownerId,
+                  queryId: input.queryId
+                    ? getScopedQueryId(ownerId, input.queryId)
+                    : undefined,
+                })
+              )
+            )
+          })
         )
-      }),
+      ),
     openSession: orpc
       .input(type<Params<Methods['openSession']>>())
-      .handler(async ({ context, errors, input }) => {
-        const connection = await resolve.connection(
-          input,
+      .handler(({ context, errors, input }) =>
+        run(
           context,
-          name,
-          errors
+          Effect.gen(function* openSession() {
+            const connection = yield* resolve.connection(
+              input,
+              context,
+              name,
+              errors
+            )
+            return yield* answer(
+              Effect.andThen(Executor, (executor) =>
+                executor.openSession({ ...input, ...connection })
+              )
+            )
+          })
         )
-        return answer(
-          Effect.andThen(Executor, (executor) =>
-            executor.openSession({ ...input, ...connection })
-          )
-        )
-      }),
+      ),
     rollbackTransaction: orpc
       .input(type<Params<Methods['rollbackTransaction']>>())
-      .handler(async ({ input, context }) => {
-        const ownerId = await resolve.owner(context)
-        return answer(
-          Effect.andThen(Executor, (executor) =>
-            executor.rollbackTransaction({ ...input, ownerId })
-          )
+      .handler(({ input, context }) =>
+        run(
+          context,
+          Effect.gen(function* rollbackTransaction() {
+            const ownerId = yield* resolve.owner(context)
+            return yield* answer(
+              Effect.andThen(Executor, (executor) =>
+                executor.rollbackTransaction({ ...input, ownerId })
+              )
+            )
+          })
         )
-      }),
+      ),
     transactionStatus: orpc
       .input(type<Params<Methods['transactionStatus']>>())
-      .handler(async ({ input, context }) => {
-        const ownerId = await resolve.owner(context)
-        return answer(
-          Effect.andThen(Executor, (executor) =>
-            executor.transactionStatus({ ...input, ownerId })
-          )
+      .handler(({ input, context }) =>
+        run(
+          context,
+          Effect.gen(function* transactionStatus() {
+            const ownerId = yield* resolve.owner(context)
+            return yield* answer(
+              Effect.andThen(Executor, (executor) =>
+                executor.transactionStatus({ ...input, ownerId })
+              )
+            )
+          })
         )
-      }),
+      ),
   } satisfies Record<keyof QueryExecutor, unknown>
 }
 
 export const createQueryRouter = <
-  TInitial extends Context,
+  TInitial extends Context & WithEffectContext<QueryServices | R>,
   TInjected extends Context,
   TErrors extends ErrorMap,
+  R = never,
 >(
   orpc: BuilderWithMiddlewares<TInitial, TInjected, TErrors>,
-  resolve: Resolvers<MergedContext<TInitial, TInjected>, TErrors>
+  resolve: Resolvers<MergedContext<TInitial, TInjected>, TErrors, R>
 ) =>
   ({
     clickhouse: createQueryDialect(Dialect.ClickHouse, orpc, resolve),

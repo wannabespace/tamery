@@ -15,7 +15,7 @@ const { mapTaggedErrors } = await import('./errors')
 const { authenticate, orpc, originMiddleware } = await import('./index')
 const services = await ManagedRuntime.make(
   Layer.mergeAll(ApiClient.layer, ShareRows.layer).pipe(
-    Layer.provide(queryLayer)
+    Layer.provideMerge(queryLayer)
   )
 ).context()
 const whoami = orpc.use(originMiddleware).effect(function* whoami({ context }) {

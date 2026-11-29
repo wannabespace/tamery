@@ -4,7 +4,7 @@ import process from 'node:process'
 import { ORPCError } from '@orpc/server'
 import { RPCHandler } from '@orpc/server/fetch'
 import { forwarding } from '@tamery/connection/forwarding'
-import { queryLayer, queryRuntime } from '@tamery/connection/queries/executors'
+import { queryLayer } from '@tamery/connection/queries/executors'
 import { querySerializer } from '@tamery/query-proxy/serializer'
 import { ORIGINS } from '@tamery/shared/origins'
 import { redactSecrets, sanitizeLogData } from '@tamery/shared/sanitize-log'
@@ -23,12 +23,11 @@ import type { AppVariables } from './variables'
 
 forwarding.use(guardedForwarding)
 
-// WARN: On `queryRuntime`'s memo map, so share reads use the query router's driver pools instead of opening their own.
+// WARN: One runtime for the query router and share reads: they find each other's transactions, queries and driver pools only here.
 const runtime = ManagedRuntime.make(
   Layer.mergeAll(ApiClient.layer, ShareRows.layer).pipe(
-    Layer.provide(queryLayer)
-  ),
-  { memoMap: queryRuntime.memoMap }
+    Layer.provideMerge(queryLayer)
+  )
 )
 const services = await runtime.context()
 

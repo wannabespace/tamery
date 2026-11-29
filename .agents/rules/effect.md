@@ -33,5 +33,5 @@ Code moved to Effect v4 (reference: `apps/api/modules/billing`) is native Effect
 ## Running
 
 - `runtime.runPromise` only where the caller is not Effect yet (better-auth hooks, async-generator handlers, Hono routes, plain `.handler`); a callback a promise library calls runs its provided effect with `Effect.runPromise`.
-- `apps/proxy`: one runtime (`index.ts`) on `queryRuntime.memoMap` (one driver pool set); `createQueryRouter` resolvers run via `runInContext`.
+- `apps/proxy`, `apps/cli`: one runtime over `queryLayer`; `createQueryRouter` resolvers are Effects run with the query from `effect/context`.
 - Tests build the tested service with `ManagedRuntime.make(X.layer.pipe(Layer.provide(fakes)))` and `runPromise(X)`; fakes are `Layer.succeed(Tag, …)`, never `mock.module` of a service file. A test whose imports reach `~/env` or `~/lib/resend` mocks them; a `@tamery/db` mock also exports `relations` once they reach `platform/db`.

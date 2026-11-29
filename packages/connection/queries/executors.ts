@@ -17,6 +17,8 @@ export const queryLayer = Executors.layer.pipe(
   )
 )
 
+export type QueryServices = Layer.Success<typeof queryLayer>
+
 // WARN: One per process: a cancel and a transaction call find their query and transaction only in the runtime that started them.
 export const queryRuntime = ManagedRuntime.make(queryLayer)
 
