@@ -1,4 +1,3 @@
-import type { Publisher } from '@orpc/publisher'
 import { db } from '@tamery/db'
 import {
   connections,
@@ -100,28 +99,6 @@ export const inEditableWorkspace =
   (userId: string) => (table: { workspaceId: Column }) =>
     inArray(table.workspaceId, memberWorkspaces(userId, hasEditorRole))
 
-export const getEditableResourceWorkspaceId = async (
-  userId: string,
-  resourceId: string
-) => {
-  const [row] = await db
-    .select({ workspaceId: connections.workspaceId })
-    .from(connectionsResources)
-    .innerJoin(
-      connections,
-      eq(connections.id, connectionsResources.connectionId)
-    )
-    .where(
-      and(
-        eq(connectionsResources.id, resourceId),
-        inEditableWorkspace(userId)(connections)
-      )
-    )
-    .limit(1)
-
-  return row?.workspaceId ?? null
-}
-
 export const isWorkspaceEditor = async (userId: string, workspaceId: string) =>
   (await db.$count(
     members,
@@ -140,24 +117,6 @@ export const workspaceMemberIds = async (workspaceId: string) => {
 
   return rows.map((row) => row.userId)
 }
-
-export const publishToUsers = async <TPayload extends object>(
-  publisher: Publisher<Record<string, TPayload>>,
-  userIds: string[],
-  payloads: TPayload[]
-) => {
-  await Promise.all(
-    userIds.flatMap((userId) =>
-      payloads.map((payload) => publisher.publish(userId, payload))
-    )
-  )
-}
-
-export const publishToWorkspace = async <TPayload extends object>(
-  publisher: Publisher<Record<string, TPayload>>,
-  workspaceId: string,
-  payload: TPayload
-) => publishToUsers(publisher, await workspaceMemberIds(workspaceId), [payload])
 
 export const revokeNonEditorShares = async (workspaceId: string) => {
   await db.delete(shares).where(

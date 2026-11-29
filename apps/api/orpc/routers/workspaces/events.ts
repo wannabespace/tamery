@@ -1,11 +1,8 @@
 import { workspacesSelectSchema } from '@tamery/db/schema'
 import { workspaceRole } from '@tamery/shared/workspace'
 
-import {
-  createEventsEndpoint,
-  createSyncOutputSchema,
-  createSyncPublisher,
-} from '~/orpc/lib/sync'
+import { createSyncOutputSchema, createSyncPublisher } from '~/orpc/lib/sync'
+import { createEventsEndpoint } from '~/orpc/lib/sync-procedures'
 
 export const output = createSyncOutputSchema(
   workspacesSelectSchema.merge({ role: workspaceRole })

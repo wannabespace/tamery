@@ -3,11 +3,16 @@ import { ORPCError } from '@orpc/server'
 import { Effect, Predicate } from 'effect'
 
 import { billingErrors } from '~/modules/billing'
+import { connectionsErrors } from '~/modules/connections/errors'
 import type { ORPCErrorTable } from '~/platform/orpc-error'
 
 import { permissionErrors } from './permissions'
 
-const ORPC_ERRORS: ORPCErrorTable = { ...billingErrors, ...permissionErrors }
+const ORPC_ERRORS: ORPCErrorTable = {
+  ...billingErrors,
+  ...connectionsErrors,
+  ...permissionErrors,
+}
 
 const toORPCError = (error: unknown, { errors }: EffectWrapOptions) => {
   const toShape =

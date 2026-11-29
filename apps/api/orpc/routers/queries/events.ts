@@ -1,10 +1,7 @@
 import { queriesSelectSchema } from '@tamery/db/schema'
 
-import {
-  createEventsEndpoint,
-  createSyncOutputSchema,
-  createSyncPublisher,
-} from '~/orpc/lib/sync'
+import { createSyncOutputSchema, createSyncPublisher } from '~/orpc/lib/sync'
+import { createEventsEndpoint } from '~/orpc/lib/sync-procedures'
 
 const output = createSyncOutputSchema(queriesSelectSchema)
 

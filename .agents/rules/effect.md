@@ -7,6 +7,7 @@
 - **A module service** is `const make = Effect.gen(…)` yielding its dependencies once, then `class X extends Context.Service<X, Effect.Success<typeof make>>()('<module>/X') { static readonly layer = Layer.effect(this, make) }`. Its methods need nothing but per-request services (permissions), so callers never provide platform services.
 - A module's `index.ts` exports its services, its merged layer (`billingLayer`) and its error table; other modules import only that. `runtime.ts` composes every module layer over `platform/` and is the only place live clients are wired: `platform/redis.ts` and `platform/stripe.ts` are tags, so importing one in a test connects nothing.
 - Functions are `Effect.fn(function* name(…))` (`func-names`).
+- A service never imports a file reaching `~/orpc`: `orpc/index.ts` → `lib/auth` → `runtime.ts` closes a cycle. Sync publishers sit in the module's `publishers.ts` over `orpc/lib/sync.ts`; endpoints come from `orpc/lib/sync-procedures.ts`.
 - In a generator take a service with `yield* X`; elsewhere `Effect.andThen(X, (x) => …)`. Never `X.use(…)` (`react-hooks/rules-of-hooks` reads it as a hook) nor data-first `Effect.flatMap(x, f)` (`no-array-method-this-argument`).
 
 ## Database
