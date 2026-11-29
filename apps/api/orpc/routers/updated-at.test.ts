@@ -1,6 +1,5 @@
 import '@orpc/effect/extensions/effect'
 import '@tamery/shared/arktype-config'
-import '@orpc/effect/extensions/effect'
 import { expect, mock, test } from 'bun:test'
 import process from 'node:process'
 
