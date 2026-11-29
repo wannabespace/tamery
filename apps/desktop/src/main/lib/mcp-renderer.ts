@@ -8,8 +8,8 @@ const ask = (window: BrowserWindow, request: McpRequest) =>
   Effect.callback<McpReply, McpFailed>((resume) => {
     const { port1, port2 } = new MessageChannelMain()
     port1.once('message', ({ data }: { data: McpReply }) => {
-      port1.close()
       resume(Effect.succeed(data))
+      port1.close()
     })
     port1.once('close', () =>
       resume(
