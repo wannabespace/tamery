@@ -29,7 +29,6 @@ mock.module('~/orpc', () => ({
   authMiddleware: passThrough,
   orpc: os,
   permissionsMiddleware: passThrough,
-  permix: { checkMiddleware: () => passThrough },
 }))
 
 const id = (n: number) => `0190a000-0000-7000-8000-00000000000${n}`

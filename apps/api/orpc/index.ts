@@ -12,8 +12,7 @@ import type { Permissions } from '@tamery/shared/permissions'
 import { getPermissions } from '@tamery/shared/permissions'
 import { isAPIError } from 'better-auth/api'
 import { Context as EffectContext, Effect } from 'effect'
-import { createPermix as createRulesPermix } from 'permix'
-import { createPermix } from 'permix/orpc'
+import { createPermix } from 'permix'
 
 import { auth } from '~/lib/auth'
 import { redis } from '~/lib/redis'
@@ -173,17 +172,6 @@ export const optionalAuthMiddleware = logMiddleware.use(
   })
 )
 
-export const permix = createPermix<Permissions>({
-  onForbidden: ({ path }) => {
-    throw new ORPCError('FORBIDDEN', {
-      message:
-        path === 'ai.chat.use'
-          ? 'To use the AI chat, subscribe to a Pro plan or add your own AI provider key in Settings → AI.'
-          : 'To use this feature, a subscription is required. Please subscribe to a Pro plan to continue.',
-    })
-  },
-}).contextKey('permissions')
-
 const permissionsWith = ({ aiKeys: readsAiKeys }: { aiKeys: boolean }) =>
   logMiddleware.use(
     sessionOrpc.middleware(
@@ -229,10 +217,9 @@ const permissionsWith = ({ aiKeys: readsAiKeys }: { aiKeys: boolean }) =>
             'effect/context': EffectContext.add(
               context['effect/context'],
               permissions.Tag,
-              createRulesPermix<Permissions>(rules)
+              createPermix<Permissions>(rules)
             ),
             subscription,
-            ...permix.setupContext(rules),
           },
         })
       })
