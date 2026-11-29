@@ -7,7 +7,7 @@ import { API_KEY_PERMISSIONS, AUTH_COOKIE_PREFIX } from '@conar/shared/constants
 import { betterAuth } from 'better-auth'
 import { emailHarmony } from 'better-auth-harmony'
 import { createAuthMiddleware } from 'better-auth/api'
-import { anonymous, bearer, lastLoginMethod, organization, twoFactor } from 'better-auth/plugins'
+import { bearer, lastLoginMethod, organization, twoFactor } from 'better-auth/plugins'
 import { eq } from 'drizzle-orm'
 
 import { env, nodeEnv } from '~/env'
@@ -48,7 +48,6 @@ export const auth = betterAuth({
     }),
     lastLoginMethod(),
     emailHarmony(),
-    anonymous(),
     apiKey({
       defaultPrefix: nodeEnv === 'production' ? 'tmy_' : 'tmy_test_',
       permissions: {

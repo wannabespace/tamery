@@ -11,7 +11,6 @@ export const users = d.snakeCase.table('users', {
   image: d.text(),
   twoFactorEnabled: d.boolean().default(false),
   normalizedEmail: d.text().unique(),
-  isAnonymous: d.boolean().default(false),
   stripeCustomerId: d.text(),
   desktopVersion: d.text(),
 })

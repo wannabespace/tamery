@@ -130,23 +130,6 @@ function AuthPage() {
           )}
         </AnimatePresence>
       </div>
-      <motion.div
-        className="mx-auto mt-auto w-full max-w-md pt-10"
-        initial={{ y: 50 }}
-        animate={{ y: 0 }}
-        transition={{ duration: 1, delay: 0.4, type: 'spring' }}
-      >
-        <ButtonMotion
-          className="w-full"
-          variant="outline"
-          disabled
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 0.5 }}
-          transition={{ duration: 0.5, delay: 0.32 }}
-        >
-          Anonymous Sign In (soon)
-        </ButtonMotion>
-      </motion.div>
     </div>
   )
 }
