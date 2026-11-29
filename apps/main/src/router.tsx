@@ -43,8 +43,7 @@ export const getRouter = () => {
     defaultPendingMinMs: 0,
     defaultPendingMs: PENDING_DELAY_MS,
     defaultPreload: 'intent',
-    // oxlint-disable-next-line tamery/no-comments
-    // TanStack Query owns data freshness; the router must not serve its own cached loader results.
+    // WARN: TanStack Query owns data freshness; the router must not serve its own cached loader results.
     defaultPreloadStaleTime: 0,
     notFoundMode: 'root',
     routeTree,
@@ -54,8 +53,7 @@ export const getRouter = () => {
   setupRouterSsrQueryIntegration({ queryClient, router })
 
   if (typeof window !== 'undefined') {
-    // oxlint-disable-next-line tamery/no-comments
-    // The signal fires mid root `beforeLoad` fetch: removing a fetching query cancels it and the route throws CancelledError.
+    // WARN: The signal fires mid root `beforeLoad` fetch: removing a fetching query cancels it and the route throws CancelledError.
     authClient.$store.listen('$sessionSignal', () =>
       queryClient.removeQueries({
         fetchStatus: 'idle',

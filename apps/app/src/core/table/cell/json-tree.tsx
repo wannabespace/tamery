@@ -77,8 +77,7 @@ export const JsonPeek = ({
       align="start"
       padding="none"
       className="w-md overflow-hidden"
-      // oxlint-disable-next-line tamery/no-comments
-      // React bubbles portal events to the grid, whose context menu would open over the popover.
+      // WARN: React bubbles portal events to the grid, whose context menu would open over the popover.
       onContextMenu={(event) => event.stopPropagation()}
     >
       <div className="flex h-9 shrink-0 items-center border-b px-4 text-xs">

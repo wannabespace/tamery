@@ -17,13 +17,11 @@ const writeTemporary = (file: string, data: string) => {
   return temporary
 }
 
-// oxlint-disable-next-line tamery/no-comments
-/** One file per browser and per request, written once: the machine and the commands are separate processes, and a whole-file rewrite would drop the other's writes. */
+/** WARN: One file per browser and per request, written once: the machine and the commands are separate processes, and a whole-file rewrite would drop the other's writes. */
 export const configFiles = {
   browsers: path.join(CONFIG_DIR, 'machine-browsers'),
   dir: CONFIG_DIR,
-  // oxlint-disable-next-line tamery/no-comments
-  /** `false` when the file already exists: the first writer wins, across processes too. */
+  /** WARN: `false` when the file already exists: the first writer wins, across processes too. */
   create: (file: string, data: string) => {
     const temporary = writeTemporary(file, data)
     const linked = Result.try(() => fs.linkSync(temporary, file))

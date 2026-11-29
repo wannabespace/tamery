@@ -12,8 +12,7 @@ export enum ConnectionType {
   DuckDB = 'duckdb',
 }
 
-// oxlint-disable-next-line tamery/no-comments
-/** Never build a query from a `ConnectionType`: every query runs on the dialect it speaks through. */
+/** WARN: Never build a query from a `ConnectionType`: every query runs on the dialect it speaks through. */
 export enum Dialect {
   Postgres = 'postgres',
   MySQL = 'mysql',
@@ -30,8 +29,7 @@ export enum QueryLanguage {
   Mongosh = 'mongosh',
 }
 
-// oxlint-disable-next-line tamery/no-comments
-// `satisfies`, never `: Record<…>`: the annotation widens each value to `QueryLanguage` and collapses `SqlDialect` to every dialect.
+// WARN: `satisfies`, never `: Record<…>`: the annotation widens each value to `QueryLanguage` and collapses `SqlDialect` to every dialect.
 export const dialectLanguage = {
   [Dialect.Postgres]: QueryLanguage.SQL,
   [Dialect.MySQL]: QueryLanguage.SQL,
@@ -104,8 +102,7 @@ export const providers: Record<
   [Provider.Turso]: { label: 'Turso', type: ConnectionType.SQLite },
 }
 
-// oxlint-disable-next-line tamery/no-comments
-/** A type appears bare and once per provider, so a list of these is keyed by `label`, never by `type`. */
+/** WARN: A type appears bare and once per provider, so a list of these is keyed by `label`, never by `type`. */
 export const engines = Object.values(ConnectionType).flatMap((type) => [
   { label: connectionTypeLabels[type], provider: null, type },
   ...objectEntries(providers)

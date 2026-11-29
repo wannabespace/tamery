@@ -35,8 +35,7 @@ export const getPool = memoize(async (connectionString: string) => {
   const tunnel = await forwarding.of(connectionString)
   const conf: PoolOptions = {
     ...config,
-    // oxlint-disable-next-line tamery/no-comments
-    // mysql2 keeps an idle connection forever by default, holding the tunnel's SSH session open.
+    // WARN: mysql2 keeps an idle connection forever by default, holding the tunnel's SSH session open.
     ...(tunnel && { maxIdle: 0, stream: tunnel.socket }),
     connectionLimit: 1,
     dateStrings: true,

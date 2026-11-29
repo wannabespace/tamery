@@ -89,6 +89,5 @@ export const RECONNECT_ERROR_PATTERNS = [
   'the database system is starting up',
 ]
 
-// oxlint-disable-next-line tamery/no-comments
-// Only Cloudflare reaches the origins (load balancer mTLS); any other client-IP header can be spoofed.
+// WARN: Only Cloudflare reaches the origins (load balancer mTLS); any other client-IP header can be spoofed.
 export const CLIENT_IP_HEADER = 'cf-connecting-ip'

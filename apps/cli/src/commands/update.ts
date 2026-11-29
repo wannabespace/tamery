@@ -17,8 +17,7 @@ import { updates } from '../update-check'
 const UPDATE_TIMEOUT_MS = 30_000
 const isWindows = process.platform === 'win32'
 const fromScript = installer === 'shell' || installer === 'powershell'
-// oxlint-disable-next-line tamery/no-comments
-/** Sync with `INSTALL_DIR` in `apps/main/public/cli/install.sh` and `$dir` in `install.ps1`. */
+/** WARN: Sync with `INSTALL_DIR` in `apps/main/public/cli/install.sh` and `$dir` in `install.ps1`. */
 const SCRIPT_BINARY = path.join(
   os.homedir(),
   '.tamery',
@@ -26,9 +25,8 @@ const SCRIPT_BINARY = path.join(
   isWindows ? 'tamery.exe' : 'tamery'
 )
 
-// oxlint-disable-next-line tamery/no-comments
 /**
- * `curl … | sh` exits 0 when curl fails, so the script is downloaded and checked here. npm's `.ps1` shims fail under
+ * WARN: `curl … | sh` exits 0 when curl fails, so the script is downloaded and checked here. npm's `.ps1` shims fail under
  * PowerShell's default execution policy, so Windows package managers go through cmd.
  */
 const run = async (command: string, version: string) => {
@@ -60,9 +58,8 @@ const run = async (command: string, version: string) => {
   )
 }
 
-// oxlint-disable-next-line tamery/no-comments
 /**
- * Windows can't delete a running .exe, and the package manager replaces its folder, so it is renamed beside the global
+ * WARN: Windows can't delete a running .exe, and the package manager replaces its folder, so it is renamed beside the global
  * `node_modules` on the same drive. One name: the next update deletes it, unless a machine still runs it.
  */
 const moveRunningBinaryAside = () => {
@@ -115,8 +112,7 @@ export const update = async () => {
   }
 
   const install = MACHINE_INSTALL_COMMANDS[installer]
-  // oxlint-disable-next-line tamery/no-comments
-  // Pinned, here and through TAMERY_VERSION, so neither the package manager's idea of latest nor the user's TAMERY_VERSION picks another.
+  // WARN: Pinned, here and through TAMERY_VERSION, so neither the package manager's idea of latest nor the user's TAMERY_VERSION picks another.
   const command = fromScript ? install : `${install}@${latest}`
   log.step(`Updating ${env.VERSION} to ${latest}: ${paint.dim(command)}`)
 

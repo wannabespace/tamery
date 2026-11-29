@@ -204,8 +204,7 @@ export const parseScript = (text: string) => {
   })
 }
 
-// oxlint-disable-next-line tamery/no-comments
-// Security: the insert text runs as one `insertOne(<text>)` script, so anything parsing into more than that call is rejected.
+// WARN: Security: the insert text runs as one `insertOne(<text>)` script, so anything parsing into more than that call is rejected.
 export const parseInsertOne = (text: string, collection: string): MongoCall => {
   const [call, ...rest] = parseScript(text)
   if (

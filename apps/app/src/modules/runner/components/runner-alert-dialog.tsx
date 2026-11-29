@@ -26,8 +26,7 @@ export const RunnerAlertDialog = ({
   ref: React.RefObject<{
     confirm: (keywords: string[], onConfirmed: () => void) => void
   } | null>
-  // oxlint-disable-next-line tamery/no-comments
-  // The runner must turn its own ⌘↩ and ⇧⌘↩ off while this is open, or one press would confirm and ask again.
+  // WARN: The runner must turn its own ⌘↩ and ⇧⌘↩ off while this is open, or one press would confirm and ask again.
   onOpenChange?: (open: boolean) => void
 }) => {
   const [open, setOpen] = useState(false)

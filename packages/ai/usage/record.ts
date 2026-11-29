@@ -26,8 +26,7 @@ const usageCost = type({
   'costDetails?': { 'upstreamInferenceCost?': 'number | null' },
 })
 
-// oxlint-disable-next-line tamery/no-comments
-// With the provider's own key (BYOK) OpenRouter reports only its fee as `cost`, often 0; a total of 0 is a bill it left out, never a free call.
+// WARN: With the provider's own key (BYOK) OpenRouter reports only its fee as `cost`, often 0; a total of 0 is a bill it left out, never a free call.
 const openRouterCost = (metadata?: ProviderMetadata) => {
   const usage = usageCost(metadata?.openrouter?.usage)
   const total =

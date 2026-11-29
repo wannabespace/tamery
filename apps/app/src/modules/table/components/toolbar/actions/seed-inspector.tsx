@@ -53,8 +53,7 @@ const GeneratorPicker = ({
   useEffect(() => {
     const list = listRef.current
     const item = currentRef.current
-    // oxlint-disable-next-line tamery/no-comments
-    // Not scrollIntoView: it also scrolls every ancestor, jerking the sliding drawer.
+    // WARN: Not scrollIntoView: it also scrolls every ancestor, jerking the sliding drawer.
     if (list && item) {
       list.scrollTop =
         item.getBoundingClientRect().top - list.getBoundingClientRect().top

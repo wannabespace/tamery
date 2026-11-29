@@ -39,8 +39,7 @@ const mainCheckoutRoot = (repoRoot: string) =>
     )
   )
 
-// oxlint-disable-next-line tamery/no-comments
-// A worktree copies the main checkout's real .env; .env.example points at localhost services that don't exist
+// WARN: A worktree copies the main checkout's real .env; .env.example points at localhost services that don't exist
 const createEnvFile = (
   envExamplePath: string,
   repoRoot: string,

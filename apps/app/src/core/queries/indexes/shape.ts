@@ -31,8 +31,7 @@ export const createIndexStatement = ({
 }: IndexShape) =>
   sql`CREATE ${unique ? sql`UNIQUE INDEX` : sql`INDEX`} ${sql.id(name)} ON ${sql.id(schema, table)} (${identifiers(columns)})`
 
-// oxlint-disable-next-line tamery/no-comments
-// SQLite qualifies the index, never the table it is on.
+// WARN: SQLite qualifies the index, never the table it is on.
 export const sqliteCreateIndexStatement = ({
   columns,
   name,
@@ -42,8 +41,7 @@ export const sqliteCreateIndexStatement = ({
 }: IndexShape) =>
   sql`CREATE ${unique ? sql`UNIQUE INDEX` : sql`INDEX`} ${sql.id(schema, name)} ON ${sql.id(table)} (${identifiers(columns)})`
 
-// oxlint-disable-next-line tamery/no-comments
-// Oracle files an unqualified index under the session's schema, not the table's.
+// WARN: Oracle files an unqualified index under the session's schema, not the table's.
 export const oracleCreateIndexStatement = ({
   columns,
   name,

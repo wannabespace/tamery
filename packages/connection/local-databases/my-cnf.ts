@@ -22,8 +22,7 @@ export const myCnf: Finder = {
     if (!client && !mysql) {
       return []
     }
-    // oxlint-disable-next-line tamery/no-comments
-    // The mysql client reads [client] first and lets [mysql] override it.
+    // WARN: The mysql client reads [client] first and lets [mysql] override it.
     const { host = 'localhost', ...rest } = clientSchema.assert({
       ...client,
       ...mysql,

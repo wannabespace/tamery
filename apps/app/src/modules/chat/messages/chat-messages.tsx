@@ -57,8 +57,7 @@ export const ChatMessages = ({
 }) => {
   const transcriptRef = useRef<HTMLDivElement>(null)
   const last = messages.at(-1)
-  // oxlint-disable-next-line tamery/no-comments
-  // A change runs as the user's message, so only where `onEdit` says the chat takes one.
+  // WARN: A change runs as the user's message, so only where `onEdit` says the chat takes one.
   const skipped = onEdit && {
     ran: new Set(
       messages.flatMap((message) =>
@@ -70,16 +69,14 @@ export const ChatMessages = ({
     run: runSkipped,
   }
   return (
-    // oxlint-disable-next-line tamery/no-comments
-    // Without the zero peek, visibility ignores the top 64px where a jump lands, and the turn rail repeats the jump.
+    // WARN: Without the zero peek, visibility ignores the top 64px where a jump lands, and the turn rail repeats the jump.
     <MessageScrollerProvider autoScroll scrollPreviousItemPeek={0}>
       <MessageScroller ref={transcriptRef}>
         <MessageScrollerViewport>
           <MessageScrollerContent
             role="log"
             aria-label="Chat messages"
-            // oxlint-disable-next-line tamery/no-comments
-            // The kit lint wants a static string here: keep in sync with CHAT_COLUMN.
+            // WARN: The kit lint wants a static string here: keep in sync with CHAT_COLUMN.
             className="mx-auto w-full max-w-2xl gap-6 p-3"
           >
             {messages.map((message) =>

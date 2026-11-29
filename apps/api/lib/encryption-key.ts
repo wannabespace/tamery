@@ -29,8 +29,7 @@ export const workspaceEncryptionKey = {
   async get(workspaceId: string) {
     return secretOrThrow(await select(db, workspaceId), workspaceId)
   },
-  // oxlint-disable-next-line tamery/no-comments
-  // Held until `tx` ends. Lock the connection rows first: rotation locks rows, then the key, and the other order deadlocks.
+  // WARN: Held until `tx` ends. Lock the connection rows first: rotation locks rows, then the key, and the other order deadlocks.
   async getLocked(
     tx: NodePgTransaction<typeof relations>,
     workspaceId: string

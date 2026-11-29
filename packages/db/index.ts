@@ -20,6 +20,5 @@ export const db = drizzle(env.DATABASE_URL, {
   relations,
 })
 
-// oxlint-disable-next-line tamery/no-comments
-// An idle client's network error is emitted on the pool; unhandled, it kills the process.
+// WARN: An idle client's network error is emitted on the pool; unhandled, it kills the process.
 db.$client.on('error', logDriverError)

@@ -17,8 +17,7 @@ export const AiKeyDialog = ({
     provider: AiKeyProvider
     replaces: boolean
   } | null>(null)
-  // oxlint-disable-next-line tamery/no-comments
-  // Saving a key turns it into a replacement while the dialog still fades, so the mode is copied with the provider.
+  // WARN: Saving a key turns it into a replacement while the dialog still fades, so the mode is copied with the provider.
   if (provider && provider !== shown?.provider) {
     setShown({ provider, replaces })
   }

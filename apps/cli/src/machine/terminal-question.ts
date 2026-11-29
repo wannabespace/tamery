@@ -6,8 +6,7 @@ import { paint } from '../paint'
 
 let queue: Promise<unknown> = Promise.resolve()
 
-// oxlint-disable-next-line tamery/no-comments
-// clack leaves a prompt its own `signal` aborts drawn as open, so close it with Ctrl+C: Escape reads as a cursor key and flips a yes/no.
+// WARN: clack leaves a prompt its own `signal` aborts drawn as open, so close it with Ctrl+C: Escape reads as a cursor key and flips a yes/no.
 const dismissPrompt = () => {
   process.stdin.emit('keypress', '\u0003', {
     ctrl: true,
@@ -21,8 +20,7 @@ const dismissPrompt = () => {
   )
 }
 
-// oxlint-disable-next-line tamery/no-comments
-/** No is preselected: Enter must never grant access to a request the user did not read. */
+/** WARN: No is preselected: Enter must never grant access to a request the user did not read. */
 export const askInTerminal = (message: string, signal?: AbortSignal) => {
   const asked = queue.then(async () => {
     if (signal?.aborted) {

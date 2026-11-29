@@ -33,8 +33,7 @@ import { getFieldNoun } from '../lib/engine-fields'
 
 export type FixSource = 'ai' | 'rule'
 
-// oxlint-disable-next-line tamery/no-comments
-// Module scope keeps the ref callback's identity, so it scrolls once on mount and never on a later render.
+// WARN: Module scope keeps the ref callback's identity, so it scrolls once on mount and never on a later render.
 const scrollIntoView = (node: HTMLElement | null) =>
   node?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
 
@@ -56,8 +55,7 @@ export const TestAlert = ({
   parts,
 }: {
   error: Error
-  // oxlint-disable-next-line tamery/no-comments
-  // Explain with AI disables itself and then unmounts, so this must move focus.
+  // WARN: Explain with AI disables itself and then unmounts, so this must move focus.
   onAsk: () => void
   onFix: (patch: ConnectionPatch, source: FixSource) => void
   onFocus: (field: Focus) => void

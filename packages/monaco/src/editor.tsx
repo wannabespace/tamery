@@ -29,8 +29,7 @@ const githubTheme = (
     'editor.lineHighlightBorder': '#00000000',
     'editor.selectionBackground': '#5081f150',
     'editorGutter.background': c.background,
-    // oxlint-disable-next-line tamery/no-comments
-    // Monaco outlines any focused button, input or textarea inside the editor, over Tailwind's `outline-none`.
+    // WARN: Monaco outlines any focused button, input or textarea inside the editor, over Tailwind's `outline-none`.
     focusBorder: '#00000000',
   },
   inherit: false,
@@ -97,8 +96,7 @@ export const FIELD_EDITOR_OPTIONS = {
   wordWrap: 'on',
 } satisfies monaco.editor.IStandaloneEditorConstructionOptions
 
-// oxlint-disable-next-line tamery/no-comments
-// Every state Monaco's own Escape undoes must stay listed; without `editorTextFocus` the action swallows Escape from the focused frame too.
+// WARN: Every state Monaco's own Escape undoes must stay listed; without `editorTextFocus` the action swallows Escape from the focused frame too.
 export const ESCAPE_UNUSED =
   'editorTextFocus && !suggestWidgetVisible && !inlineSuggestionVisible && !parameterHintsVisible && !findWidgetVisible && !editorHasSelection && !editorHasMultipleSelections'
 
@@ -119,8 +117,7 @@ export const Monaco = ({
   language?: string
   onChange?: (value: string) => void
   onSubmit?: () => void
-  // oxlint-disable-next-line tamery/no-comments
-  // An unused Escape focuses the editor's frame instead of reaching the page: a surrounding dialog closes on the next one.
+  // WARN: An unused Escape focuses the editor's frame instead of reaching the page: a surrounding dialog closes on the next one.
   leaveOnEscape?: boolean
   options?: monaco.editor.IStandaloneEditorConstructionOptions
 }) => {
@@ -232,8 +229,7 @@ export const Monaco = ({
       return
     }
 
-    // oxlint-disable-next-line tamery/no-comments
-    // A parent can render a value this editor emitted after the user typed past it; writing that echo back drops the newer keystrokes.
+    // WARN: A parent can render a value this editor emitted after the user typed past it; writing that echo back drops the newer keystrokes.
     const echo = pendingEchoesRef.current.indexOf(value)
     if (echo !== -1) {
       pendingEchoesRef.current.splice(0, echo + 1)

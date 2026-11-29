@@ -11,8 +11,7 @@ import { orpc } from '~/lib/orpc'
 import type { BaseTable } from '~/lib/sync'
 import { PERSISTED_SCHEMA_VERSION, syncCollectionOptions } from '~/lib/sync'
 
-// oxlint-disable-next-line tamery/no-comments
-// Rows desktop v0.99.6 stored lack compaction, parentChatId and pinnedAt under this schema version: keep the three optional.
+// WARN: Rows desktop v0.99.6 stored lack compaction, parentChatId and pinnedAt under this schema version: keep the three optional.
 export interface Chat extends BaseTable {
   compactAt: number | null
   compaction?: ChatCompaction | null

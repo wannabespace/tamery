@@ -13,8 +13,7 @@ const limiter = new RedisRateLimiter(redis, {
   window: 60 * 60 * 1000,
 })
 
-// oxlint-disable-next-line tamery/no-comments
-// Unauthenticated: only ever mail CONTACT_EMAIL, never the submitted address, or it becomes a relay.
+// WARN: Unauthenticated: only ever mail CONTACT_EMAIL, never the submitted address, or it becomes a relay.
 export const contactSales = orpc
   .use(optionalAuthMiddleware)
   .use(

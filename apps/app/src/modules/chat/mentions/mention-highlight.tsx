@@ -2,8 +2,7 @@ import type * as React from 'react'
 
 import { splitMentions } from './mention-text'
 
-// oxlint-disable-next-line tamery/no-comments
-// Sits under the textarea and must match it in padding and type; follows its scroll through `ref`.
+// WARN: Sits under the textarea and must match it in padding and type; follows its scroll through `ref`.
 export const MentionHighlight = ({
   labels,
   ref,

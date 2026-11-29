@@ -7,8 +7,7 @@ import { createQuery } from '~/core/runtime/query'
 import type { ResultSet } from './custom'
 import { runInTransaction } from './transaction'
 
-// oxlint-disable-next-line tamery/no-comments
-/** `analyze` runs the statement, so pass it only for a read; both engines roll back either way. */
+/** WARN: `analyze` runs the statement, so pass it only for a read; both engines roll back either way. */
 export const explainQuery = ({
   analyze,
   statement,
@@ -28,8 +27,7 @@ export const explainQuery = ({
         ]),
       mongodb: unsupported('Query plans'),
       mssql: unsupported('Query plans'),
-      // oxlint-disable-next-line tamery/no-comments
-      // Not read only: MySQL refuses even EXPLAIN of a write there.
+      // WARN: Not read only: MySQL refuses even EXPLAIN of a write there.
       mysql: (db) =>
         runInTransaction(db, { commit: false }, [
           CompiledQuery.raw(`EXPLAIN ${analyze ? 'ANALYZE ' : ''}${statement}`),

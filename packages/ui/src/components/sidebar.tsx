@@ -100,8 +100,7 @@ const SidebarMenuSkeleton = ({
     <Skeleton
       className="h-4 max-w-(--skeleton-width) flex-1"
       style={
-        // oxlint-disable-next-line tamery/no-comments
-        // CSSProperties has no index signature for custom properties.
+        // WARN: CSSProperties has no index signature for custom properties.
         {
           '--skeleton-width': `${Math.round(50 + pseudoRandom(seed) * 40)}%`,
         } as CSSProperties

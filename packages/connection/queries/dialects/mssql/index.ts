@@ -15,8 +15,7 @@ export const query = {
   beginTransaction: handleQueryError(async ({ connectionString, ownerId }) => {
     const pool = await getPool(connectionString)
     const transaction = pool.transaction()
-    // oxlint-disable-next-line tamery/no-comments
-    // SQL Server rolls back a transaction a statement aborts, and mssql's rollback() then rejects with EABORT, replacing the statement's error.
+    // WARN: SQL Server rolls back a transaction a statement aborts, and mssql's rollback() then rejects with EABORT, replacing the statement's error.
     let aborted = false
     transaction.on('rollback', (byServer: boolean) => {
       aborted = byServer
@@ -33,8 +32,7 @@ export const query = {
             options
           ),
         release: async () => {
-          // oxlint-disable-next-line tamery/no-comments
-          // mssql's `Transaction` releases its connection itself on commit/rollback.
+          // WARN: mssql's `Transaction` releases its connection itself on commit/rollback.
         },
         rollback: () => (aborted ? undefined : transaction.rollback()),
       },
@@ -60,8 +58,7 @@ export const query = {
     const config = await poolConfig(connectionString)
     const session = await new mssql.ConnectionPool({
       ...config,
-      // oxlint-disable-next-line tamery/no-comments
-      // `min: 1` keeps the idle reaper off the one connection, which would roll the transaction back.
+      // WARN: `min: 1` keeps the idle reaper off the one connection, which would roll the transaction back.
       pool: { max: 1, min: 1 },
     }).connect()
     session.on('error', logDriverError)
@@ -73,8 +70,7 @@ export const query = {
         execute: (sql, values, options) =>
           runRequest(
             session.request(),
-            // oxlint-disable-next-line tamery/no-comments
-            // Not `query`: sp_executesql rejects a batch leaving a transaction open (error 266) and drops its #temp tables.
+            // WARN: Not `query`: sp_executesql rejects a batch leaving a transaction open (error 266) and drops its #temp tables.
             { batch: true, connectionString, sql, values },
             options
           ),

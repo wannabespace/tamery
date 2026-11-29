@@ -11,8 +11,7 @@ import { bearerToken } from '~/lib/auth'
 
 import { MachineAddressDocs } from './machine-address-docs'
 
-// oxlint-disable-next-line tamery/no-comments
-// Desktop only. A draft keeps the session that started it and saves only while that session is the signed-in one.
+// WARN: Desktop only. A draft keeps the session that started it and saves only while that session is the signed-in one.
 export const ThisComputerAddress = () => {
   const { data: status } = useQuery(thisMachineQuery)
   const [draft, setDraft] = useState<{

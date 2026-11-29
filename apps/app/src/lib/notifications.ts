@@ -21,8 +21,7 @@ const notifyInBrowser = async ({ body, title }: AppNotification) => {
 }
 
 export const notifications = {
-  // oxlint-disable-next-line tamery/no-comments
-  // Shown only while the app is unfocused: never the sole place a user learns something.
+  // WARN: Shown only while the app is unfocused: never the sole place a user learns something.
   notify: (notification: AppNotification) => {
     if (window.electron) {
       void window.electron.notifications.notify(notification)

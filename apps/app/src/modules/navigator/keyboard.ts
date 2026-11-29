@@ -41,8 +41,7 @@ const useHotkeysUnlessComposing = (
     options
   )
 
-// oxlint-disable-next-line tamery/no-comments
-// Must stay on window: base-ui popups and scoped hotkeys stop a consumed Escape at the document.
+// WARN: Must stay on window: base-ui popups and scoped hotkeys stop a consumed Escape at the document.
 export const useEscapeToNavigator = (enabled: boolean) =>
   useHotkey(
     'Escape',
@@ -74,8 +73,7 @@ export const useNavigatorSearch = ({
   onClear,
 }: {
   activeId?: string
-  // oxlint-disable-next-line tamery/no-comments
-  // An `open` row's children must follow it directly.
+  // WARN: An `open` row's children must follow it directly.
   nodes: { id: string; open?: boolean }[]
   search: string
   onBack?: () => void
@@ -105,8 +103,7 @@ export const useNavigatorSearch = ({
   const index = nodes.findIndex((candidate) => candidate.id === highlighted)
   const node = nodes[index]
 
-  // oxlint-disable-next-line tamery/no-comments
-  // A virtualized list must keep the highlighted row rendered, or Enter and ⌘. find nothing.
+  // WARN: A virtualized list must keep the highlighted row rendered, or Enter and ⌘. find nothing.
   const highlightedControl = () =>
     document.querySelector<HTMLElement>(`#${CSS.escape(highlightedControlId)}`)
 

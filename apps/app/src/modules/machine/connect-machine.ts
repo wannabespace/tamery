@@ -18,8 +18,7 @@ export const connectMachineMutation = (machineId: MachineId, urls: string[]) =>
     mutationKey: ['connect-machine', machineId],
   })
 
-// oxlint-disable-next-line tamery/no-comments
-// Call only from the user's own pick in Runs on: contacting the machine can raise a Local Network Access prompt.
+// WARN: Call only from the user's own pick in Runs on: contacting the machine can raise a Local Network Access prompt.
 export const connectPickedMachine = (runsOn: RunsOn) => {
   const route = getMachineRouteById(runsOn)
   if (!route || route.pairing) {

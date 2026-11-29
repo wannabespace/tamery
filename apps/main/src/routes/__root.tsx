@@ -118,8 +118,7 @@ export const Route = createRootRouteWithContext<{
 
     return { session: data }
   },
-  // oxlint-disable-next-line tamery/no-comments
-  // Shown on every page without its own `seo()` (auth, account, 404): nothing page-specific here.
+  // WARN: Shown on every page without its own `seo()` (auth, account, 404): nothing page-specific here.
   head: () => ({
     meta: [
       { charSet: 'utf-8' },

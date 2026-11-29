@@ -22,8 +22,7 @@ const backsConstraint = (
       .where('k.CONSTRAINT_TYPE', 'in', types)
   )
 
-// oxlint-disable-next-line tamery/no-comments
-// A DESC key is stored as a function-based key on the quoted column, so the expression names the column.
+// WARN: A DESC key is stored as a function-based key on the quoted column, so the expression names the column.
 export const oracleIndexes = async (db: Kysely<OracleDatabase>) => {
   const rows = await db
     .selectFrom('ALL_INDEXES as i')
@@ -83,8 +82,7 @@ export const oracleIndexes = async (db: Kysely<OracleDatabase>) => {
     .where('i.TABLE_OWNER', 'in', userSchemas(db))
     .where('i.INDEX_TYPE', '!=', 'LOB')
     .where('i.INDEX_NAME', 'not like', 'BIN$%')
-    // oxlint-disable-next-line tamery/no-comments
-    // Oracle generates indexes for its own storage too; only one backing a key is the user's.
+    // WARN: Oracle generates indexes for its own storage too; only one backing a key is the user's.
     .where((eb) =>
       eb.or([eb('i.GENERATED', '=', 'N'), backsConstraint(eb, ['P', 'U'])])
     )

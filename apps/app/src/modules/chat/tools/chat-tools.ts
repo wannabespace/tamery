@@ -41,8 +41,7 @@ const claimOnServer = async (chatId: string, toolCallId: string) => {
   return claimed
 }
 
-// oxlint-disable-next-line tamery/no-comments
-// `addToolOutput` finds a call only among live turns and a chat reopened from the collections holds none, so the transcript is seeded first.
+// WARN: `addToolOutput` finds a call only among live turns and a chat reopened from the collections holds none, so the transcript is seeded first.
 const claimDecision = (
   chat: AppChat,
   toolCallId: string,
@@ -219,8 +218,7 @@ const read = async (
 }
 
 export const chatToolRuns = {
-  // oxlint-disable-next-line tamery/no-comments
-  // `execute` and `ask_user` always wait for the user on their card; a change aimed at another connection fails and is claimed so no card can run it, not even in Auto.
+  // WARN: `execute` and `ask_user` always wait for the user on their card; a change aimed at another connection fails and is claimed so no card can run it, not even in Auto.
   answer: async (
     chat: AppChat,
     toolCall: AnyToolCall,

@@ -30,8 +30,7 @@ export const TeamSeats = ({
   seats: number
 }) => {
   const { data: session } = authClient.useSession()
-  // oxlint-disable-next-line tamery/no-comments
-  // Refetched on focus: the billing portal, opened outside the app, drops seats too.
+  // WARN: Refetched on focus: the billing portal, opened outside the app, drops seats too.
   const {
     data: assigned,
     isError,

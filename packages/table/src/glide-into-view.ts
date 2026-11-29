@@ -6,8 +6,7 @@ const glides = new WeakMap<Element, AnimationPlaybackControls>()
 export const glideIntoView = (scroller: HTMLElement, element: Element) => {
   glides.get(scroller)?.stop()
   const { scrollLeft, scrollTop } = scroller
-  // oxlint-disable-next-line tamery/no-comments
-  // The instant jump measures the target with scroll-margin and scroll-padding applied; the glide replays it.
+  // WARN: The instant jump measures the target with scroll-margin and scroll-padding applied; the glide replays it.
   element.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   const left = scroller.scrollLeft - scrollLeft
   const top = scroller.scrollTop - scrollTop

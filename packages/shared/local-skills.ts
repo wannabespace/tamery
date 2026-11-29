@@ -57,8 +57,7 @@ const readSkill = async (
   }
 }
 
-// oxlint-disable-next-line tamery/no-comments
-// Read fresh on every call, so an edit shows up without a restart.
+// WARN: Read fresh on every call, so an edit shows up without a restart.
 export const localSkills = {
   list: async () => {
     const found = await Promise.all(
@@ -74,8 +73,7 @@ export const localSkills = {
         )
       })
     )
-    // oxlint-disable-next-line tamery/no-comments
-    // One skill is often linked into several of these folders; the `/` menu can hold one row per name, the first source's.
+    // WARN: One skill is often linked into several of these folders; the `/` menu can hold one row per name, the first source's.
     const byName = new Map<string, LocalSkill>()
     for (const skill of found.flat()) {
       if (skill?.instructions && !byName.has(skill.name)) {

@@ -26,8 +26,7 @@ const signIn = async () => {
     AbortSignal.timeout(SIGN_IN_TIMEOUT_MS),
   ])
 
-  // oxlint-disable-next-line tamery/no-comments
-  // The confirm page refuses a challenge no device listens for, so the browser opens only once this one does.
+  // WARN: The confirm page refuses a challenge no device listens for, so the browser opens only once this one does.
   const events = await api.account.challenge.listen(
     { codeChallenge },
     { signal }
@@ -35,8 +34,7 @@ const signIn = async () => {
   await events.next()
 
   void openBrowser(url)
-  // oxlint-disable-next-line tamery/no-comments
-  // `note` hard-wraps into its box, splitting the URL so terminals open a truncated link.
+  // WARN: `note` hard-wraps into its box, splitting the URL so terminals open a truncated link.
   log.step(
     `Sign in to Tamery\n${paint.link(url)}\n${paint.dim('The link expires in 5 minutes.')}`
   )

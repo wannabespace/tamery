@@ -12,8 +12,7 @@ const activityType = type('string.json.parse').to({
   ip: 'string | null',
 })
 
-// oxlint-disable-next-line tamery/no-comments
-// Session rows refresh at most daily and keep their sign-in IP, so they cannot tell when and where a device last called the API.
+// WARN: Session rows refresh at most daily and keep their sign-in IP, so they cannot tell when and where a device last called the API.
 export const sessionActivity = {
   read: async (sessionIds: string[]) => {
     if (sessionIds.length === 0) {

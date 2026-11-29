@@ -15,8 +15,7 @@ const limiter = new RedisRateLimiter(redis, {
   window: 60 * 60 * 1000,
 })
 
-// oxlint-disable-next-line tamery/no-comments
-// Unauthenticated: an account without a passkey must answer the same as no account, or this reveals who has signed up.
+// WARN: Unauthenticated: an account without a passkey must answer the same as no account, or this reveals who has signed up.
 export const hasPasskey = orpc
   .use(
     ratelimit({

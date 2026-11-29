@@ -59,8 +59,7 @@ export const authClient = createAuthClient({
         fullSignOut()
       }
     },
-    // oxlint-disable-next-line tamery/no-comments
-    // Only this header carries the signed token: a sign-in body holds the raw one, and toggling 2FA replaces the session.
+    // WARN: Only this header carries the signed token: a sign-in body holds the raw one, and toggling 2FA replaces the session.
     onSuccess({ response }) {
       const token = response.headers.get('set-auth-token')
 
@@ -90,11 +89,9 @@ const sessionCache = createWebStorageValue({
 const withoutToken = (data: typeof authClient.$Infer.Session | null) =>
   data && { ...data, session: { ...data.session, token: '' } }
 
-// oxlint-disable-next-line tamery/no-comments
-// Before hydrating: an offline boot never emits the session atom that would strip the token.
+// WARN: Before hydrating: an offline boot never emits the session atom that would strip the token.
 sessionCache.set(withoutToken(sessionCache.get()))
-// oxlint-disable-next-line tamery/no-comments
-// Must run before anything subscribes; hydrateSession only fills an empty atom.
+// WARN: Must run before anything subscribes; hydrateSession only fills an empty atom.
 authClient.hydrateSession(sessionCache.get())
 authClient.$store.atoms.session?.listen(({ data }) =>
   sessionCache.set(withoutToken(data))
@@ -125,8 +122,7 @@ export const getSessionUser = async () => {
   return session.unwrapOr(null)?.data?.user
 }
 
-// oxlint-disable-next-line tamery/no-comments
-// Not the better-auth session atom: it keeps the user until the post-sign-out refetch lands.
+// WARN: Not the better-auth session atom: it keeps the user until the post-sign-out refetch lands.
 export const useIsSignedIn = () =>
   useSubscription(sessionCache, { selector: (session) => !!session })
 
@@ -150,8 +146,7 @@ export const fullSignOut = async () => {
     machine.forgetThisComputer(bearerToken.get()),
   ])
 
-  // oxlint-disable-next-line tamery/no-comments
-  // Before revoking the session: a sync loop still running reconnects into a 401.
+  // WARN: Before revoking the session: a sync loop still running reconnects into a 401.
   await cleanCollections()
   await authClient.signOut()
   bearerToken.clear()

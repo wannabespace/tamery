@@ -20,8 +20,7 @@ import { document, runCall } from './runners'
 const evaluate = (text: string, node: Expression) => {
   const source = text.slice(node.start, node.end)
   const parsed: unknown = parseShellValue(source, { mode: 'loose' })
-  // oxlint-disable-next-line tamery/no-comments
-  // The parser answers an expression it refuses with an empty string instead of throwing.
+  // WARN: The parser answers an expression it refuses with an empty string instead of throwing.
   if (
     parsed === '' &&
     !(node.type === 'Literal' || node.type === 'TemplateLiteral')
@@ -75,8 +74,7 @@ const applyStep = (cursor: QueryCursor, method: CursorMethod, arg: unknown) => {
       break
     }
   }
-  // oxlint-disable-next-line tamery/no-comments
-  // The parser allows these after aggregate() too; `in` narrows to the find() cursor that has them.
+  // WARN: The parser allows these after aggregate() too; `in` narrows to the find() cursor that has them.
   if ('allowDiskUse' in cursor) {
     switch (method) {
       case 'allowDiskUse': {
@@ -154,8 +152,7 @@ const hasWriteStage = (node: unknown): boolean => {
   return false
 }
 
-// oxlint-disable-next-line tamery/no-comments
-// Security: getEffect reads syntax only, so a $out/$merge built from BSON constructors slips past it.
+// WARN: Security: getEffect reads syntax only, so a $out/$merge built from BSON constructors slips past it.
 const writesWhenRun = (call: MongoCall, args: unknown[]) =>
   getEffect(call) !== 'read' ||
   (call.method === 'aggregate' && args.some(hasWriteStage))
@@ -188,13 +185,11 @@ export const runScript = async (
     )
   }
 
-  // oxlint-disable-next-line tamery/no-comments
-  // currentOp finds the operation by the query id each call carries as its comment.
+  // WARN: currentOp finds the operation by the query id each call carries as its comment.
   const cancel = async () => {
     const admin = client.db('admin')
     const ownOperation = { $ownOps: true, 'command.comment': queryId }
-    // oxlint-disable-next-line tamery/no-comments
-    // A command's name must be its first key.
+    // WARN: A command's name must be its first key.
     const { inprog } = await admin.command({ currentOp: 1, ...ownOperation })
     await Promise.all(
       (inprog as Document[]).map(({ opid }) =>
@@ -204,8 +199,7 @@ export const runScript = async (
   }
   const options = {
     ...(queryId && { comment: queryId }),
-    // oxlint-disable-next-line tamery/no-comments
-    // Promoted, Double, Int32 and Long all read as one JS number, so `rowsOf` could not keep an integral Double typed.
+    // WARN: Promoted, Double, Int32 and Long all read as one JS number, so `rowsOf` could not keep an integral Double typed.
     promoteValues: false,
     ...(session && { session }),
   }

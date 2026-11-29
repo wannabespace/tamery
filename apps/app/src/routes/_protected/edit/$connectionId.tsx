@@ -67,8 +67,7 @@ export const Route = createFileRoute('/_protected/edit/$connectionId')({
     }
   },
   component: EditConnectionPage,
-  // oxlint-disable-next-line tamery/no-comments
-  // The form reads its values once, so a cached match would reopen it on the values before the last save.
+  // WARN: The form reads its values once, so a cached match would reopen it on the values before the last save.
   gcTime: 0,
   pendingComponent: () => (
     <div className="text-muted-foreground flex h-full items-center justify-center">

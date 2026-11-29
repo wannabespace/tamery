@@ -11,16 +11,40 @@ const GENERIC_FILE_NAMES = new Set([
 
 const CONNECTION_ROUTE = /^\/_protected\/connection(?:\/|$)/u
 
+const DISABLE = /(?:oxlint|eslint)-disable/u
+
+const isWarning = (value) =>
+  value
+    .split('\n')
+    .map((line) => line.replace(/^[*/\s]*/u, ''))
+    .find((line) => line !== '')
+    ?.startsWith('WARN:') ?? false
+
+const disablesNoComments = (value) => {
+  const [rules] = value.split(' -- ')
+  return DISABLE.test(rules) && rules.includes('tamery/no-comments')
+}
+
 const noComments = {
   create(context) {
     return {
       Program() {
         for (const comment of context.sourceCode.getAllComments()) {
-          if (comment.type !== 'Shebang' && !DIRECTIVE.test(comment.value)) {
+          if (disablesNoComments(comment.value)) {
             context.report({
               loc: comment.loc,
               message:
-                'Comments are forbidden. Keep one only when it warns about a constraint the code cannot show, behind `// oxlint-disable-next-line tamery/no-comments`.',
+                'Do not disable `tamery/no-comments`: write the warning as one comment starting with `WARN:`.',
+            })
+          } else if (
+            comment.type !== 'Shebang' &&
+            !DIRECTIVE.test(comment.value) &&
+            !isWarning(comment.value)
+          ) {
+            context.report({
+              loc: comment.loc,
+              message:
+                'Comments are forbidden. Keep one only when it warns about a constraint the code cannot show, as one comment starting with `WARN:`.',
             })
           }
         }

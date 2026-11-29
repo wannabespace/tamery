@@ -9,9 +9,8 @@ import { memoize } from 'memoza'
 export const isLoopbackUrl = (url: string) =>
   LOOPBACK_HOST.test(URL.parse(url)?.host ?? '')
 
-// oxlint-disable-next-line tamery/no-comments
 /**
- * Off this computer only `https://` keeps queries and secrets off the wire, and userinfo would hide the real host. On it only
+ * WARN: Off this computer only `https://` keeps queries and secrets off the wire, and userinfo would hide the real host. On it only
  * `127.0.0.1`, where the machine listens: `localhost` may resolve to `::1`, where any other process can.
  */
 export const parseMachineUrl = (raw: string) => {
@@ -25,8 +24,7 @@ export const parseMachineUrl = (raw: string) => {
     : null
 }
 
-// oxlint-disable-next-line tamery/no-comments
-/** The packaged desktop page is a `file:` one, whose `Origin: null` the machine refuses, so desktop calls go through main. */
+/** WARN: The packaged desktop page is a `file:` one, whose `Origin: null` the machine refuses, so desktop calls go through main. */
 const fetchThroughMain = async (
   machineFetch: NonNullable<Window['electron']>['machine']['fetch'],
   url: string,
@@ -46,14 +44,12 @@ const fetchThroughMain = async (
   })
 }
 
-// oxlint-disable-next-line tamery/no-comments
-/** Never the account bearer: the machine signs in on its own, and the browser proves itself only with its pairing secret. */
+/** WARN: Never the account bearer: the machine signs in on its own, and the browser proves itself only with its pairing secret. */
 export const createMachineLink = (url: string, secret: string | null) => {
   const loopback = isLoopbackUrl(url)
   return new RPCLink({
     fetch: async (requestUrl, init) => {
-      // oxlint-disable-next-line tamery/no-comments
-      // Not yet in the DOM typings: Local Network Access asks for loopback permission only when the request says so.
+      // WARN: Not yet in the DOM typings: Local Network Access asks for loopback permission only when the request says so.
       const options: RequestInit & { targetAddressSpace?: 'loopback' } = {
         ...init,
         credentials: 'omit',

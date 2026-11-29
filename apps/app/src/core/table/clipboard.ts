@@ -9,8 +9,7 @@ import type { Column } from './cell/utils'
 import type { CellPosition, DataGridCell, GridCursor } from './cursor'
 import { getRange } from './cursor'
 
-// oxlint-disable-next-line tamery/no-comments
-// A single cell copies its raw text, whose newlines and quotes would read back as a block; paste matches it to keep one value.
+// WARN: A single cell copies its raw text, whose newlines and quotes would read back as a block; paste matches it to keep one value.
 let copiedCell: string | null = null
 
 const pasted = (

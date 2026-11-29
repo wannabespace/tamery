@@ -5,8 +5,7 @@ export enum ShareRefresh {
   Day = 'day',
 }
 
-// oxlint-disable-next-line tamery/no-comments
-// Live still waits a few seconds, so a busy link cannot hammer the owner's database.
+// WARN: Live still waits a few seconds, so a busy link cannot hammer the owner's database.
 export const SHARE_REFRESH_MS: Record<ShareRefresh, number> = {
   [ShareRefresh.Day]: 24 * 60 * 60 * 1000,
   [ShareRefresh.Hour]: 60 * 60 * 1000,

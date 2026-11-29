@@ -8,8 +8,7 @@ let requireDriver = () =>
   createRequire(import.meta.url)('@duckdb/node-api') as DuckdbDriver
 let driver: DuckdbDriver | null = null
 
-// oxlint-disable-next-line tamery/no-comments
-// Loaded lazily: the machine's binary ships without it and plugs in its own copy.
+// WARN: Loaded lazily: the machine's binary ships without it and plugs in its own copy.
 export const duckdbDriver = {
   load: () => {
     driver ??= requireDriver()

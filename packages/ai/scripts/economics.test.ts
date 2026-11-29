@@ -17,8 +17,7 @@ import {
   TYPICAL,
 } from './economics'
 
-// oxlint-disable-next-line tamery/no-comments
-/** Raising a number here costs money: rethink the change, or raise it on purpose and say why in the commit. */
+/** WARN: Raising a number here costs money: rethink the change, or raise it on purpose and say why in the commit. */
 const BUDGET = {
   heaviestCompletionUsd: 0.012,
   heaviestFilterUsd: 0.045,

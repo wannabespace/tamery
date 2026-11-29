@@ -10,8 +10,7 @@ import { OpenStatus } from '../open-status'
 
 const { useParams } = getRouteApi('/invitation/$invitationId')
 
-// oxlint-disable-next-line tamery/no-comments
-// Answering removes the invitation from the list: a refetch would turn "You joined" into "no longer open".
+// WARN: Answering removes the invitation from the list: a refetch would turn "You joined" into "no longer open".
 const invitationsQueryOptions = orpc.workspaces.invitations.queryOptions({
   staleTime: 'static',
 })

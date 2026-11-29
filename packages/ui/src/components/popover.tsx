@@ -37,8 +37,7 @@ const PopoverContent = ({
     | 'sideOffset'
   > & {
     padding?: 'default' | 'none'
-    // oxlint-disable-next-line tamery/no-comments
-    // Only for popovers opened through `createPopoverHandle`.
+    // WARN: Only for popovers opened through `createPopoverHandle`.
     detached?: boolean
   }) => (
   <PopoverPrimitive.Portal>

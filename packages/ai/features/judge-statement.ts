@@ -9,8 +9,7 @@ import type { JevUsage } from './jev'
 import { askJev } from './jev'
 import { section } from './prompt'
 
-// oxlint-disable-next-line tamery/no-comments
-// Tuned for `JEV_MODEL`: pinning a newer one means re-checking these against the `probability` sent with `ai_chat_write_judged` and `ai_chat_sql_run`.
+// WARN: Tuned for `JEV_MODEL`: pinning a newer one means re-checking these against the `probability` sent with `ai_chat_write_judged` and `ai_chat_sql_run`.
 const AUTO_RUN_THRESHOLD = { additive: 0.5, changing: 0.7 }
 
 const QUESTION =

@@ -42,8 +42,7 @@ const PING: Record<Dialect, string> = {
   sqlite: 'SELECT 1',
 }
 
-// oxlint-disable-next-line tamery/no-comments
-/** From a prompt or stdin, never a flag, so the password stays out of the shell's history. */
+/** WARN: From a prompt or stdin, never a flag, so the password stays out of the shell's history. */
 export const readConnectionString = async (message = 'Connection string') => {
   if (!process.stdin.isTTY) {
     const piped = await Bun.stdin.text()
@@ -65,8 +64,7 @@ export const readConnectionString = async (message = 'Connection string') => {
   return answer.trim()
 }
 
-// oxlint-disable-next-line tamery/no-comments
-// The machine runs vault strings unasked: local access gets in only with this terminal's yes, never a script's, and before the test, which already uses it.
+// WARN: The machine runs vault strings unasked: local access gets in only with this terminal's yes, never a script's, and before the test, which already uses it.
 const confirmLocalAccess = async (connectionString: string) => {
   const access = getLocalAccess(connectionString).map(printable)
   if (access.length === 0) {
@@ -141,8 +139,7 @@ const saveLocally = (
     }),
   ])
 
-// oxlint-disable-next-line tamery/no-comments
-// Any workspace editor names a shared connection, and a control character in it would drive this terminal.
+// WARN: Any workspace editor names a shared connection, and a control character in it would drive this terminal.
 const fetchConnections = async () => {
   const messages = await api.connections.sync([])
   return messages.flatMap((message) =>

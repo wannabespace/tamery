@@ -4,8 +4,7 @@ import { Hono } from 'hono'
 
 import { attachments } from '~/modules/chat/attachments'
 
-// oxlint-disable-next-line tamery/no-comments
-// Public: the signature is the only credential, so the link expires and answers 404 once its file leaves the chat's messages.
+// WARN: Public: the signature is the only credential, so the link expires and answers 404 once its file leaves the chat's messages.
 export const attachmentsRouter = new Hono().get('/:chatId/:file', async (c) => {
   const ref = {
     chatId: c.req.param('chatId'),
@@ -28,11 +27,9 @@ export const attachmentsRouter = new Hono().get('/:chatId/:file', async (c) => {
     return c.notFound()
   }
   return c.body(file.bytes, 200, {
-    // oxlint-disable-next-line tamery/no-comments
-    // Cloudflare caches by extension unless told not to, and would keep serving a file after its chat is deleted.
+    // WARN: Cloudflare caches by extension unless told not to, and would keep serving a file after its chat is deleted.
     'cache-control': 'no-store',
-    // oxlint-disable-next-line tamery/no-comments
-    // The type is whatever the user's client declared, so a browser opening the link must not render it on the API's origin.
+    // WARN: The type is whatever the user's client declared, so a browser opening the link must not render it on the API's origin.
     'content-disposition': 'attachment',
     'content-type': file.type,
     'x-content-type-options': 'nosniff',

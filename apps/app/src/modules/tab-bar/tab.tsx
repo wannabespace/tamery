@@ -135,8 +135,7 @@ export const Tab = ({
 
   useEffect(() => {
     const reveal = async () => {
-      // oxlint-disable-next-line tamery/no-comments
-      // The label font swaps in after mount and widens every tab, so a reveal before it lands leaves this tab clipped.
+      // WARN: The label font swaps in after mount and widens every tab, so a reveal before it lands leaves this tab clipped.
       await document.fonts.ready
       ref.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
     }

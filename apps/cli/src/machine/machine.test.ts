@@ -32,8 +32,7 @@ import type { MachineRouter } from './router'
 const WEB_URL = 'https://app.tamery.test'
 const USER_ID = 'user-1'
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'tamery-machine-'))
-// oxlint-disable-next-line tamery/no-comments
-// The key file keeps the tests off the real keychain; HOME would not do, since the test runner fixes `os.homedir()`.
+// WARN: The key file keeps the tests off the real keychain; HOME would not do, since the test runner fixes `os.homedir()`.
 Object.assign(process.env, {
   API_URL: 'https://api.tamery.test',
   MAIN_URL: 'https://tamery.test',

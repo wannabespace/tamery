@@ -33,8 +33,7 @@ import {
 
 type Statement = AgentTarget & { statement: string }
 
-// oxlint-disable-next-line tamery/no-comments
-/** What a statement does, read from its text, never from what the agent says it does: approvals, policies and the audit log go by it. */
+/** WARN: What a statement does, read from its text, never from what the agent says it does: approvals, policies and the audit log go by it. */
 export type OperationKind = 'destructive' | 'read' | 'write'
 
 export type RowEstimate =
@@ -122,12 +121,10 @@ export const agentDatabase = {
       kind = 'destructive'
     }
     return {
-      // oxlint-disable-next-line tamery/no-comments
-      /** Leaves existing data as it was, the only kind auto mode may run without asking. */
+      /** WARN: Leaves existing data as it was, the only kind auto mode may run without asking. */
       additive: language.additiveOnly(sql),
       connection,
-      // oxlint-disable-next-line tamery/no-comments
-      /** The pool holds one connection, so settle it before `run`. */
+      /** WARN: The pool holds one connection, so settle it before `run`. */
       estimate: async (signal: AbortSignal): Promise<RowEstimate> => {
         if (!estimator) {
           return { kind: 'unavailable' }
@@ -164,8 +161,7 @@ export const agentDatabase = {
   },
   searchSavedQueries,
   searchSchema,
-  // oxlint-disable-next-line tamery/no-comments
-  /** The plan of one statement. Only a read may be analyzed, since that runs it; the text must open with a data verb, so nothing it holds can turn the EXPLAIN into something else. */
+  /** WARN: The plan of one statement. Only a read may be analyzed, since that runs it; the text must open with a data verb, so nothing it holds can turn the EXPLAIN into something else. */
   explain: async ({
     analyze,
     statement: sql,

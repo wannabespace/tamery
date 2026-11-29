@@ -198,8 +198,7 @@ const StatsBody = ({
             <CommandGroup>
               {values.map(({ count, value }, index) => (
                 <CommandItem
-                  // oxlint-disable-next-line tamery/no-comments
-                  // Long values truncate to the same label, and cmdk merges items sharing a `value`.
+                  // WARN: Long values truncate to the same label, and cmdk merges items sharing a `value`.
                   key={index}
                   value={String(index)}
                   onSelect={() =>

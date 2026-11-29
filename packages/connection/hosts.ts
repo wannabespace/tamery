@@ -201,12 +201,10 @@ const isServiceName = (name: string) =>
 
 export const isLocalHost = (host: string) => isLocalName(normalizeHost(host))
 
-// oxlint-disable-next-line tamery/no-comments
-// Security: gates which host may receive a found password, so it reads the host as written, never normalized (`localhost.`, a mapped IPv6).
+// WARN: Security: gates which host may receive a found password, so it reads the host as written, never normalized (`localhost.`, a mapped IPv6).
 export const isLiteralLocalHost = (host: string) => isLocalName(unbracket(host))
 
-// oxlint-disable-next-line tamery/no-comments
-// Literal like `isLiteralLocalHost`: the transport and the stored `isInternal` must agree.
+// WARN: Literal like `isLiteralLocalHost`: the transport and the stored `isInternal` must agree.
 export const isInternalHost = (host: string) => {
   const name = unbracket(host)
   return isLocalName(name) || isPrivateName(name) || isServiceName(name)

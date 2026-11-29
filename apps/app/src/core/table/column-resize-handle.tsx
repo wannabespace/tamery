@@ -4,8 +4,7 @@ import { useRef } from 'react'
 
 const MIN_WIDTH = 100
 
-// oxlint-disable-next-line tamery/no-comments
-/** Must be a direct child of a `group/header relative` header cell: it measures its parent. `onResize` fires once, on release. */
+/** WARN: Must be a direct child of a `group/header relative` header cell: it measures its parent. `onResize` fires once, on release. */
 export const ColumnResizeHandle = ({
   hidden,
   label,

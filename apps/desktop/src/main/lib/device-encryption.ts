@@ -29,8 +29,7 @@ const saveKey = async (encoded: string) => {
   store.set('wrappedKey', wrapped.toString('base64'))
 }
 
-// oxlint-disable-next-line tamery/no-comments
-// A denied prompt must read as locked, never as a wrong key, which the renderer resets.
+// WARN: A denied prompt must read as locked, never as a wrong key, which the renderer resets.
 const unwrapKey = async (wrapped: string) => {
   const decrypted = await Result.tryPromise(() =>
     safeStorage.decryptStringAsync(Buffer.from(wrapped, 'base64'))
@@ -40,8 +39,7 @@ const unwrapKey = async (wrapped: string) => {
   }
   const { result: encoded, shouldReEncrypt } = decrypted.value
   if (shouldReEncrypt) {
-    // oxlint-disable-next-line tamery/no-comments
-    // A failed re-wrap must not fail the decrypt, which the renderer reads as a wrong key and signs out.
+    // WARN: A failed re-wrap must not fail the decrypt, which the renderer reads as a wrong key and signs out.
     await silently(() => saveKey(encoded))
   }
   return importKey(encoded)

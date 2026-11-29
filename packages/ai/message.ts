@@ -39,8 +39,7 @@ export const textFromMessage = (message: Pick<AppUIMessage, 'parts'>) =>
 export const isSqlRun = (message: Pick<AppUIMessage, 'parts'>) =>
   message.parts.some((part) => part.type === 'data-sql')
 
-// oxlint-disable-next-line tamery/no-comments
-/** Sync with the chat's Continue button message. */
+/** WARN: Sync with the chat's Continue button message. */
 export const isContinue = (message: Pick<AppUIMessage, 'parts'>) =>
   message.parts.length === 1 && textFromMessage(message) === 'Continue'
 

@@ -115,8 +115,7 @@ export const todesktop = orpc
             owner: GITHUB_REPO_OWNER,
             release_id: release.id,
             repo: GITHUB_REPO_NAME,
-            // oxlint-disable-next-line tamery/no-comments
-            // Without tag_name GitHub resets a draft's tag to untagged-<hash>, and the next release's notes start from an older version.
+            // WARN: Without tag_name GitHub resets a draft's tag to untagged-<hash>, and the next release's notes start from an older version.
             tag_name: release.tag_name,
           })
         })

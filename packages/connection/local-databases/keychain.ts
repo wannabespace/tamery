@@ -17,8 +17,7 @@ export const keychainPassword = async ({
     return NOTHING_UNLOCKED
   }
   const result = await Result.tryPromise(async () => {
-    // oxlint-disable-next-line tamery/no-comments
-    // Dynamic import: the machine's single-file binary ships without native modules, so there it fails and the user types the password.
+    // WARN: Dynamic import: the machine's single-file binary ships without native modules, so there it fails and the user types the password.
     const { AsyncEntry, findCredentialsAsync } =
       await import('@napi-rs/keyring')
     if (account !== undefined) {

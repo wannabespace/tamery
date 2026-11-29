@@ -33,8 +33,7 @@ const store = createPrivateStore<{
   enabled: boolean
   publicUrl: string | null
   signedOutToken?: string
-  // oxlint-disable-next-line tamery/no-comments
-  /** The user's **Turn off**, kept across sign-out: sign-in starts the machine unless it is set. */
+  /** WARN: The user's **Turn off**, kept across sign-out: sign-in starts the machine unless it is set. */
   turnedOff: boolean
   wrappedKey?: string
 }>({
@@ -51,8 +50,7 @@ let state: MachineState = { status: 'off' }
 let child: UtilityProcess | null = null
 let id: string | null = null
 
-// oxlint-disable-next-line tamery/no-comments
-/** Its own folder, never the CLI's: a `tamery logout` there must not sign this app's machine out. */
+/** WARN: Its own folder, never the CLI's: a `tamery logout` there must not sign this app's machine out. */
 const getConfigDir = () => path.join(app.getPath('userData'), 'machine')
 
 const getVaultKey = async () => {
@@ -90,8 +88,7 @@ const askApproval = async ({
 const send = (forked: UtilityProcess, request: MachineProcessRequest) =>
   forked.postMessage(request)
 
-// oxlint-disable-next-line tamery/no-comments
-/** Read, never minted here: `null` until the machine first starts. */
+/** WARN: Read, never minted here: `null` until the machine first starts. */
 const readMachineId = () => {
   const saved = Result.try(() =>
     readFileSync(
@@ -102,8 +99,7 @@ const readMachineId = () => {
   return (saved.isOk() && saved.value.trim()) || null
 }
 
-// oxlint-disable-next-line tamery/no-comments
-/** Synchronous, so the snapshots every window receives arrive in the order main changed them. */
+/** WARN: Synchronous, so the snapshots every window receives arrive in the order main changed them. */
 const getStatus = () => ({
   enabled: store.get('enabled'),
   id,
@@ -168,8 +164,7 @@ const start = async (account: MachineAccount) => {
     {
       env: {
         ...process.env,
-        // oxlint-disable-next-line tamery/no-comments
-        // A utility process ignores `execArgv: ['--use-system-ca']`; without the keychain its `fetch` refuses portless's dev CA.
+        // WARN: A utility process ignores `execArgv: ['--use-system-ca']`; without the keychain its `fetch` refuses portless's dev CA.
         NODE_USE_SYSTEM_CA: '1',
         TAMERY_CONFIG_DIR: getConfigDir(),
       },
@@ -230,8 +225,7 @@ const start = async (account: MachineAccount) => {
   })
 }
 
-// oxlint-disable-next-line tamery/no-comments
-/** Resolves once the process exited, so a restart never finds the port still taken. */
+/** WARN: Resolves once the process exited, so a restart never finds the port still taken. */
 const stop = async () => {
   const running = child
   child = null
@@ -245,8 +239,7 @@ const stop = async () => {
 
 let lifecycle: Promise<unknown> = Promise.resolve()
 
-// oxlint-disable-next-line tamery/no-comments
-/** `start` awaits the keychain before it holds `child`, so a change running alongside would fork a second process. */
+/** WARN: `start` awaits the keychain before it holds `child`, so a change running alongside would fork a second process. */
 const inTurn = <T>(change: () => Promise<T>) => {
   const turn = lifecycle.then(change)
   lifecycle = silently(() => turn)
@@ -313,8 +306,7 @@ export const machineHost = {
       await stop()
       return getStatus()
     }),
-  // oxlint-disable-next-line tamery/no-comments
-  /** Resolves once the worker listens or failed: a turn waiting on startup would hold sign-out and Turn off behind it. */
+  /** WARN: Resolves once the worker listens or failed: a turn waiting on startup would hold sign-out and Turn off behind it. */
   turnOn: async (account: VaultAccount) => {
     await inTurn(async () => {
       signIn(account)
@@ -324,8 +316,7 @@ export const machineHost = {
     await ready
     return getStatus()
   },
-  // oxlint-disable-next-line tamery/no-comments
-  /** On sign-out, before anything else: the pairings, secrets, account and address it kept belong to the account leaving. */
+  /** WARN: On sign-out, before anything else: the pairings, secrets, account and address it kept belong to the account leaving. */
   forget: (token: string | null) => {
     if (token) {
       store.set('signedOutToken', hashToken(token))

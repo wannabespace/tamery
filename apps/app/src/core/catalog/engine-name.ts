@@ -10,8 +10,7 @@ export const engineName = (dialect: Dialect, name: string) =>
 export const suggestedName = (dialect: Dialect, parts: string[]) =>
   engineName(dialect, parts.join('_'))
 
-// oxlint-disable-next-line tamery/no-comments
-/** A name left as the database stores it keeps its spelling, so opening an existing object never turns its save into a rename. */
+/** WARN: A name left as the database stores it keeps its spelling, so opening an existing object never turns its save into a rename. */
 export const submittedName = (
   dialect: Dialect,
   typed: string,

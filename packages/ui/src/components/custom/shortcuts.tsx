@@ -105,8 +105,7 @@ export const KbdHotkey = ({
           <Fragment key={part}>
             {!isMac && index > 0 && '+'}
             {glyph ? (
-              // oxlint-disable-next-line tamery/no-comments
-              // The size class shields the glyph from its host's icon size; the kbd still shrinks it in tooltips and menus.
+              // WARN: The size class shields the glyph from its host's icon size; the kbd still shrinks it in tooltips and menus.
               <HugeiconsIcon icon={glyph} strokeWidth={2} className="size-3" />
             ) : (
               <span>{LABELS[part] ?? part}</span>

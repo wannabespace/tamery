@@ -27,8 +27,7 @@ const getPool = memoize(async (connectionString: string) => {
     database: database || WORKSPACE_DATABASE,
     host,
     max: 1,
-    // oxlint-disable-next-line tamery/no-comments
-    // Only a function keeps pg from falling back to `PGPASSWORD` and `~/.pgpass`.
+    // WARN: Only a function keeps pg from falling back to `PGPASSWORD` and `~/.pgpass`.
     password: () => password,
     port: Number(port),
     ssl: true,
@@ -52,8 +51,7 @@ interface PgInternals {
   secretKey: number
 }
 
-// oxlint-disable-next-line tamery/no-comments
-// The endpoint has no `pg_cancel_backend`, and pg's `cancel` sends before TLS, which the endpoint requires.
+// WARN: The endpoint has no `pg_cancel_backend`, and pg's `cancel` sends before TLS, which the endpoint requires.
 const cancelOnWire: PrepareCancel = (client, pool) => async () => {
   const busy = client as unknown as PgInternals
   const { connection } = new pg.Client(pool.options) as unknown as PgInternals
@@ -101,8 +99,7 @@ export const motherduckTransport = {
     const pool = await getPool(connectionString)
     const client = new pg.Client(pool.options)
     await client.connect()
-    // oxlint-disable-next-line tamery/no-comments
-    // An unhandled `error` (the server dropping the connection) would crash the process.
+    // WARN: An unhandled `error` (the server dropping the connection) would crash the process.
     client.on('error', logDriverError)
     return handleOn(client, {
       connectionString,

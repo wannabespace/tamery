@@ -11,7 +11,6 @@ export const parseAttachmentRef = (url: string) => {
   return chatId && id ? { chatId, id } : null
 }
 
-// oxlint-disable-next-line tamery/no-comments
-// Chat ids are client-minted and reusable after a delete, so the server-set creation time keeps a new chat and the old files apart.
+// WARN: Chat ids are client-minted and reusable after a delete, so the server-set creation time keeps a new chat and the old files apart.
 export const chatAttachmentsPrefix = (chat: { createdAt: Date; id: string }) =>
   `chats/${chat.id}/${chat.createdAt.getTime()}/`

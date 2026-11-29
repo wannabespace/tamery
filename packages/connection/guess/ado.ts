@@ -7,8 +7,7 @@ const PAIR =
 const QUOTE_CLOSERS: Record<string, string> = { '"': '"', "'": "'", '{': '}' }
 const SERVER = /^(?:\w+:)?(?<host>[^,\\]*)(?:\\[^,]*)?(?:,(?<port>\d+))?/u
 
-// oxlint-disable-next-line tamery/no-comments
-// Not `SSL Mode`: Npgsql uses it too.
+// WARN: Not `SSL Mode`: Npgsql uses it too.
 const MYSQL_KEYS = ['allowpublickeyretrieval', 'allowuservariables']
 const MSSQL_KEYS = [
   'datasource',
@@ -26,8 +25,7 @@ const TYPE_OF_ODBC_DRIVER: [RegExp, ConnectionType][] = [
 const ENCRYPT_OFF = new Set(['false', 'no', 'optional'])
 const TRUST_ON = new Set(['true', 'yes'])
 
-// oxlint-disable-next-line tamery/no-comments
-// Keys come back lowercased, without spaces or underscores.
+// WARN: Keys come back lowercased, without spaces or underscores.
 export const adoPairs = (text: string): Map<string, string> =>
   new Map(
     Array.from(
@@ -102,8 +100,7 @@ export const guessAdo = (text: string): DatabaseGuess | null => {
       driver.test(pairs.get('driver') ?? '')
     )?.[1] ??
     (has(MYSQL_KEYS) ? ConnectionType.MySQL : undefined) ??
-    // oxlint-disable-next-line tamery/no-comments
-    // SQL Server has no `Host` key, and Npgsql shares `Trust Server Certificate`.
+    // WARN: SQL Server has no `Host` key, and Npgsql shares `Trust Server Certificate`.
     (has(MSSQL_KEYS) && !pairs.has('host') ? ConnectionType.MSSQL : undefined)
   return { format: 'ado', parts: { ...parts, type } }
 }

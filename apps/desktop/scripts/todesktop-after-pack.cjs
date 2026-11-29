@@ -10,8 +10,7 @@ const { promisify } = require('node:util')
 
 const run = promisify(execFile)
 
-// oxlint-disable-next-line tamery/no-comments
-// Must stay afterPack, before signing: macOS refuses an unsigned tool in a notarized app. Sync with `<resources>/postgres/bin` in `src/main/copy-database.ts`.
+// WARN: Must stay afterPack, before signing: macOS refuses an unsigned tool in a notarized app. Sync with `<resources>/postgres/bin` in `src/main/copy-database.ts`.
 const VERSION = '18.6-1'
 
 const LICENSES = [
@@ -57,8 +56,7 @@ const ARCHIVES = {
         'pg_dump.exe',
         'psql.exe',
       ].map((file) => [`pgsql/bin/${file}`, `bin/${file}`]),
-      // oxlint-disable-next-line tamery/no-comments
-      // The binaries link the MSVC runtime, which a clean Windows lacks; EDB ships it only beside pgAdmin.
+      // WARN: The binaries link the MSVC runtime, which a clean Windows lacks; EDB ships it only beside pgAdmin.
       ['pgsql/pgAdmin 4/python/vcruntime140.dll', 'bin/vcruntime140.dll'],
     ],
     name: 'windows-x64',
@@ -101,8 +99,7 @@ module.exports = async function toDesktopAfterPack({
   }
   const extracted = await mkdtemp(path.join(os.tmpdir(), 'postgresql-'))
   const entries = [...archive.files, ...LICENSES]
-  // oxlint-disable-next-line tamery/no-comments
-  // Windows' own bsdtar reads zip; a GNU tar earlier on PATH (Git's) does not.
+  // WARN: Windows' own bsdtar reads zip; a GNU tar earlier on PATH (Git's) does not.
   const tar =
     process.platform === 'win32'
       ? path.join(process.env.SystemRoot, 'System32', 'tar.exe')
@@ -129,8 +126,7 @@ module.exports = async function toDesktopAfterPack({
     entries.map(async ([from, to]) => {
       const target = path.join(destination, to)
       await cp(path.join(extracted, from), target)
-      // oxlint-disable-next-line tamery/no-comments
-      // Owner write-bit on every file, or macOS auto-update aborts: ShipIt fails to strip quarantine from a read-only one (EDB's 0444 license .txt).
+      // WARN: Owner write-bit on every file, or macOS auto-update aborts: ShipIt fails to strip quarantine from a read-only one (EDB's 0444 license .txt).
       await chmod(target, to.endsWith('.txt') ? 0o644 : 0o755)
       if (
         LIPO_ARCHS[arch] &&

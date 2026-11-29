@@ -51,8 +51,7 @@ const publicAddresses = async (
 
 const guardedConnect = async ({ host, port }: Destination) => {
   const [address] = await publicAddresses(host)
-  // oxlint-disable-next-line tamery/no-comments
-  // Set here: the facade `tunnelSocket` hands the driver makes its own `setKeepAlive` and `setNoDelay` calls no-ops.
+  // WARN: Set here: the facade `tunnelSocket` hands the driver makes its own `setKeepAlive` and `setNoDelay` calls no-ops.
   return connect({
     family: address.family,
     host: address.address,
@@ -62,8 +61,7 @@ const guardedConnect = async ({ host, port }: Destination) => {
   })
 }
 
-// oxlint-disable-next-line tamery/no-comments
-// Every socket a driver opens dials an address checked just before, which stops DNS rebinding and literal private replica-set members; Oracle and libsql open their own sockets and skip it.
+// WARN: Every socket a driver opens dials an address checked just before, which stops DNS rebinding and literal private replica-set members; Oracle and libsql open their own sockets and skip it.
 export const guardedForwarding = (
   connectionString: string
 ): Promise<Forwarding> => {
@@ -79,8 +77,7 @@ export const guardedForwarding = (
   })
 }
 
-// oxlint-disable-next-line tamery/no-comments
-// Not authoritative: `guardedConnect` re-checks every socket. An empty host is refused because drivers fall back to localhost.
+// WARN: Not authoritative: `guardedConnect` re-checks every socket. An empty host is refused because drivers fall back to localhost.
 export const assertReachable = async (connectionString: string) => {
   const { host, scheme, searchParams } = readConnectionString(connectionString)
   if (FILE_PARAMS.some((param) => searchParams.has(param))) {
@@ -95,8 +92,7 @@ export const assertReachable = async (connectionString: string) => {
         'The cloud proxy cannot sign in with AWS, OIDC or Kerberos credentials. Run `tamery machine` or open this connection in the desktop app.',
     })
   }
-  // oxlint-disable-next-line tamery/no-comments
-  // An SRV name has no address of its own: the servers it lists are checked by `guardedConnect` as the driver dials them.
+  // WARN: An SRV name has no address of its own: the servers it lists are checked by `guardedConnect` as the driver dials them.
   if (host && scheme === SRV_SCHEME) {
     return
   }

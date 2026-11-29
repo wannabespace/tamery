@@ -44,8 +44,7 @@ export type DiagramDraft = { id: string } & TableRef &
     | { kind: 'dropForeignKey'; name: string }
   )
 
-// oxlint-disable-next-line tamery/no-comments
-// Drafts name objects by their original names, so a rename must run after every statement that still names the object.
+// WARN: Drafts name objects by their original names, so a rename must run after every statement that still names the object.
 const APPLY_ORDER: DiagramDraft['kind'][] = [
   'dropForeignKey',
   'createTable',

@@ -102,8 +102,7 @@ export const docker: Finder = {
       const { Config } = inspectSchema.assert(
         await dockerGet(socketPath, `/containers/${Id}/json`)
       )
-      // oxlint-disable-next-line tamery/no-comments
-      // Not `variablesOfLines`: a container's value is exact, so quotes and ` #` belong to the password.
+      // WARN: Not `variablesOfLines`: a container's value is exact, so quotes and ` #` belong to the password.
       const variables: Record<string, string> = Object.fromEntries(
         Config.Env.map((variable) => {
           const equals = variable.indexOf('=')
@@ -122,16 +121,14 @@ export const docker: Finder = {
         const parts = mergeParts(
           {
             ...server,
-            // oxlint-disable-next-line tamery/no-comments
-            // The image's HTTP port is plain text whatever port it is published on.
+            // WARN: The image's HTTP port is plain text whatever port it is published on.
             https: dialect === Dialect.ClickHouse ? false : HTTPS_FROM_PORT,
             type:
               named.find(
                 (candidate) => candidate && getDialect(candidate) === dialect
               ) ?? connectionType,
           },
-          // oxlint-disable-next-line tamery/no-comments
-          // Ahead of `env`: gvenzl's ORACLE_PASSWORD is SYSTEM's, and the app account beside it must win.
+          // WARN: Ahead of `env`: gvenzl's ORACLE_PASSWORD is SYSTEM's, and the app account beside it must win.
           dialect === Dialect.Oracle
             ? {
                 password: variables.APP_USER_PASSWORD,

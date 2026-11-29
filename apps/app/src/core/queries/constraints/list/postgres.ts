@@ -10,8 +10,7 @@ export const postgresConstraints = (db: Kysely<PostgresDatabase>) =>
     .selectFrom('pg_catalog.pg_constraint as con')
     .innerJoin('pg_catalog.pg_class as c', 'con.conrelid', 'c.oid')
     .innerJoin('pg_catalog.pg_namespace as n', 'c.relnamespace', 'n.oid')
-    // oxlint-disable-next-line tamery/no-comments
-    // A check naming no column has no conkey, and still lists.
+    // WARN: A check naming no column has no conkey, and still lists.
     .leftJoin('pg_catalog.pg_attribute as a', (join) =>
       join
         .onRef('a.attrelid', '=', 'con.conrelid')
@@ -83,15 +82,13 @@ export const postgresConstraints = (db: Kysely<PostgresDatabase>) =>
       sql<string | null>`pg_get_expr(con.conbin, con.conrelid)`.as(
         'expression'
       ),
-      // oxlint-disable-next-line tamery/no-comments
-      // DEFERRABLE, NOT VALID, NO INHERIT and MATCH FULL have no form field; a drop-and-add would lose them.
+      // WARN: DEFERRABLE, NOT VALID, NO INHERIT and MATCH FULL have no form field; a drop-and-add would lose them.
       (eb) =>
         eb
           .or([
             eb('con.condeferrable', '=', true),
             eb('con.convalidated', '=', false),
-            // oxlint-disable-next-line tamery/no-comments
-            // Key constraints report connoinherit too; only a check's is a choice.
+            // WARN: Key constraints report connoinherit too; only a check's is a choice.
             eb.and([
               eb('con.contype', '=', 'c'),
               eb('con.connoinherit', '=', true),
@@ -105,8 +102,7 @@ export const postgresConstraints = (db: Kysely<PostgresDatabase>) =>
     ])
     .$narrowType<{ type: (typeof LISTED_CONSTRAINT_TYPES)[number] }>()
     .where('con.contype', 'in', ['p', 'u', 'f', 'c'])
-    // oxlint-disable-next-line tamery/no-comments
-    // A partition's inherited copy neither drops nor renames alone; the parent's row stands for it.
+    // WARN: A partition's inherited copy neither drops nor renames alone; the parent's row stands for it.
     .where('con.coninhcount', '=', 0)
     .where('n.nspname', 'not like', 'pg_%')
     .where('n.nspname', '!=', 'information_schema')

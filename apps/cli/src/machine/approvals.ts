@@ -61,8 +61,7 @@ export const approvals = {
     }
   },
   clear: () => configFiles.remove(configFiles.requests),
-  // oxlint-disable-next-line tamery/no-comments
-  /** The first answer stands: the machine's terminal and `tamery machine approve` can both be asking. */
+  /** WARN: The first answer stands: the machine's terminal and `tamery machine approve` can both be asking. */
   decide: (id: string, allowed: boolean) => {
     configFiles.create(getFiles(id).answer, allowed ? ALLOWED : 'declined')
   },

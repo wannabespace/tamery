@@ -17,8 +17,7 @@ import { useRetryOnRouteChange } from './use-retry-on-route-change'
 export const ConnectionError = (props: ErrorComponentProps) => {
   const queryErrors = useQueryErrorResetBoundary()
   const retry = () => {
-    // oxlint-disable-next-line tamery/no-comments
-    // A failed query stays failed for an error boundary until its reset boundary lets it retry on mount.
+    // WARN: A failed query stays failed for an error boundary until its reset boundary lets it retry on mount.
     queryErrors.reset()
     props.reset()
   }

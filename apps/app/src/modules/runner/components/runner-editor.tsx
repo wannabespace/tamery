@@ -87,8 +87,7 @@ export const RunnerEditor = ({
     )
   )
 
-  // oxlint-disable-next-line tamery/no-comments
-  // The editor's catalog reads these from the cache; observing them keeps them cached and refetched on invalidation.
+  // WARN: The editor's catalog reads these from the cache; observing them keeps them cached and refetched on invalidation.
   useQuery({
     ...resourceTablesAndSchemasQueryOptions({ connectionResource }),
     throwOnError: false,

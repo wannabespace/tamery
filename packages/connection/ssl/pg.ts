@@ -89,8 +89,7 @@ export const parseSSLConfig = (
   return parseSslFlag(ssl)
 }
 
-// oxlint-disable-next-line tamery/no-comments
-// Sync with `parseSSLConfig`.
+// WARN: Sync with `parseSSLConfig`.
 export const getLibpqSslMode = (
   ssl: PoolOptions['ssl'],
   sslMode: string | null

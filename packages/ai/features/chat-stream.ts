@@ -19,8 +19,7 @@ const redis = createClient({
 const subscriber = redis.duplicate().on('error', console.error)
 await redis.connect()
 
-// oxlint-disable-next-line tamery/no-comments
-// The pointer holds `setup:<id>` while its turn is written, paid for and prepared, `stopped:<id>` once a stop came during that setup, then the stream's id once it streams.
+// WARN: The pointer holds `setup:<id>` while its turn is written, paid for and prepared, `stopped:<id>` once a stop came during that setup, then the stream's id once it streams.
 const SETUP = 'setup:'
 const STOPPED = 'stopped:'
 const SETUP_SECONDS = 300
@@ -99,8 +98,7 @@ export const chatStream = {
     })
     return !!claimed || (await redis.get(key)) === data.windowId
   },
-  // oxlint-disable-next-line tamery/no-comments
-  /** Call before anything about the turn is written or paid for; `release` gives the claim up when setup ends without streaming. */
+  /** WARN: Call before anything about the turn is written or paid for; `release` gives the claim up when setup ends without streaming. */
   begin: async (chatId: string) => {
     const id = v7()
     if (!(await claimChat(chatId, SETUP + id))) {
@@ -115,8 +113,7 @@ export const chatStream = {
       start: async (data: ChatStreamInput) => {
         const abortController = new AbortController()
         const { readable, writable } = new TransformStream<StepChunk>()
-        // oxlint-disable-next-line tamery/no-comments
-        // The stream registers before the pointer names it: an attach that reads the id must find it.
+        // WARN: The stream registers before the pointer names it: an attach that reads the id must find it.
         const { stream } = await resumable.startStream(readable, {
           abortController,
           onFinish: () => activeStream.release(chatId, id),

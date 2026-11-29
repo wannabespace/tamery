@@ -7,8 +7,7 @@ import { NO_ROW_COUNT, resultSet } from '../..'
 import { cancellable } from '../../cancellation'
 import { getClient, parseError } from './client'
 
-// oxlint-disable-next-line tamery/no-comments
-// `client.query` appends a FORMAT clause, which only a row-returning statement accepts.
+// WARN: `client.query` appends a FORMAT clause, which only a row-returning statement accepts.
 const ROW_RETURNING_COMMANDS = new Set([
   'CHECK',
   'DESC',
@@ -19,25 +18,21 @@ const ROW_RETURNING_COMMANDS = new Set([
   'SHOW',
   'WITH',
 ])
-// oxlint-disable-next-line tamery/no-comments
-// Each comment must match exactly one way, or a text without a word backtracks exponentially.
+// WARN: Each comment must match exactly one way, or a text without a word backtracks exponentially.
 const FIRST_WORD =
   /^(?:\s|\(|(?:--|#)[^\n]*(?:\n|$)|\/\*(?:[^*]|\*(?!\/))*\*\/)*(?<command>\w+)/u
 
-// oxlint-disable-next-line tamery/no-comments
-// An older server rejects an unknown setting and fails the query (21.12 has no decimal quoting), so these drop per connection on UNKNOWN_SETTING.
+// WARN: An older server rejects an unknown setting and fails the query (21.12 has no decimal quoting), so these drop per connection on UNKNOWN_SETTING.
 const OUTPUT_SETTINGS = {
   output_format_json_quote_64bit_integers: 1,
   output_format_json_quote_decimals: 1,
   output_format_json_named_tuples_as_objects: 1,
-  // oxlint-disable-next-line tamery/no-comments
-  // Unquoted, NaN and ±Infinity read as null, so a row key built from them matches a NULL row.
+  // WARN: Unquoted, NaN and ±Infinity read as null, so a row key built from them matches a NULL row.
   output_format_json_quote_denormals: 1,
 }
 const UNKNOWN_SETTING = /Unknown setting (?<name>\w+)/u
 
-// oxlint-disable-next-line tamery/no-comments
-// An older server appends a stream-stopping error as a plain-text row.
+// WARN: An older server appends a stream-stopping error as a plain-text row.
 const rowValues = (row: { text: string; json: <T>() => T }) => {
   if (row.text.startsWith('Code: ')) {
     throw parseError(row.text)
@@ -100,8 +95,7 @@ export const runQuery = ({
     if (!ROW_RETURNING_COMMANDS.has(command)) {
       await ready.command({
         abort_signal: controller.signal,
-        // oxlint-disable-next-line tamery/no-comments
-        // 2, not 1: 1 also forbids the output settings every query passes.
+        // WARN: 2, not 1: 1 also forbids the output settings every query passes.
         ...(readOnly && { clickhouse_settings: { readonly: '2' } }),
         query: sql,
         query_id: clickhouseQueryId,
@@ -129,8 +123,7 @@ export const runQuery = ({
               )
             ),
             ...(readOnly && { readonly: '2' }),
-            // oxlint-disable-next-line tamery/no-comments
-            // One row past the cap is how `truncated` finds out there were more.
+            // WARN: One row past the cap is how `truncated` finds out there were more.
             ...(Number.isFinite(maxRows) && {
               max_result_rows: String(maxRows + 1),
               result_overflow_mode: 'break',

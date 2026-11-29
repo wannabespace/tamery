@@ -20,8 +20,7 @@ export const mysqlColumns = async (
       const extraHas = (flag: string) => eb('EXTRA', 'like', `%${flag}%`)
       const isAutoIncrement = extraHas('auto_increment')
       const isMariadb = eb(eb.fn('version'), 'like', '%MariaDB%')
-      // oxlint-disable-next-line tamery/no-comments
-      // MariaDB reports COLUMN_DEFAULT as SQL (quoted literals, NULL for none); MySQL the bare value, marking expressions only from 8.0.13.
+      // WARN: MariaDB reports COLUMN_DEFAULT as SQL (quoted literals, NULL for none); MySQL the bare value, marking expressions only from 8.0.13.
       const defaultValue = eb
         .case()
         .when(
@@ -109,8 +108,7 @@ export const mysqlColumns = async (
     .orderBy('ORDINAL_POSITION')
     .execute()
 
-  // oxlint-disable-next-line tamery/no-comments
-  // MariaDB's JSON is a LONGTEXT under a json_valid() check, and before 10.2.22/10.3.10 CHECK_CONSTRAINTS does not exist.
+  // WARN: MariaDB's JSON is a LONGTEXT under a json_valid() check, and before 10.2.22/10.3.10 CHECK_CONSTRAINTS does not exist.
   const readsJsonChecks =
     query.some((column) => column.mariadb && column.type === 'longtext') &&
     (await db

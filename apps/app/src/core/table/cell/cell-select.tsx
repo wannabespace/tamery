@@ -100,8 +100,7 @@ export const CellSelect = ({
         : [...chosen, option]
     )
     cursor.apply(next)
-    // oxlint-disable-next-line tamery/no-comments
-    // The open edit commits its text on blur, so it has to follow the toggles.
+    // WARN: The open edit commits its text on blur, so it has to follow the toggles.
     cursor.change(transformer.fromConnection(next).toRaw())
   }
 

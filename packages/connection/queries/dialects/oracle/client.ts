@@ -11,8 +11,7 @@ export const oracledb = createRequire(import.meta.url)(
   'oracledb'
 ) as typeof OracleDb
 
-// oxlint-disable-next-line tamery/no-comments
-// Sync with `values.ts`: a string bound to a date converts through these; TIMESTAMP WITH LOCAL TIME ZONE reads and binds in this zone.
+// WARN: Sync with `values.ts`: a string bound to a date converts through these; TIMESTAMP WITH LOCAL TIME ZONE reads and binds in this zone.
 const SESSION_SETTINGS = `ALTER SESSION SET NLS_DATE_FORMAT = 'YYYY-MM-DD HH24:MI:SS' NLS_TIMESTAMP_FORMAT = 'YYYY-MM-DD HH24:MI:SS.FF' NLS_TIMESTAMP_TZ_FORMAT = 'YYYY-MM-DD HH24:MI:SS.FF TZH:TZM' TIME_ZONE = '+00:00'`
 
 const connectionConfig = (

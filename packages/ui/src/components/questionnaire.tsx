@@ -50,8 +50,7 @@ const QuestionnaireItem = ({
   />
 )
 
-// oxlint-disable-next-line tamery/no-comments
-// A legend sits outside its fieldset's flex gap: the title spaces itself.
+// WARN: A legend sits outside its fieldset's flex gap: the title spaces itself.
 const QuestionnaireTitle = ({
   className,
   ...props

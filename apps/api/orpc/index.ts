@@ -28,8 +28,7 @@ export const orpc = os.$context<Context>()
 
 type AuthErrorCode = keyof typeof auth.$ERROR_CODES
 
-// oxlint-disable-next-line tamery/no-comments
-// Answered as CONFLICT, not Better Auth's BAD_REQUEST: the API alerts on every 400, and these are an ordinary answer to what the user typed.
+// WARN: Answered as CONFLICT, not Better Auth's BAD_REQUEST: the API alerts on every 400, and these are an ordinary answer to what the user typed.
 const CONFLICT_CODES: ReadonlySet<string> = new Set([
   'USER_IS_ALREADY_A_MEMBER_OF_THIS_ORGANIZATION',
   'USER_IS_ALREADY_INVITED_TO_THIS_ORGANIZATION',
@@ -86,8 +85,7 @@ const sessionOrpc = orpc.errors({
   UNAUTHORIZED: { message: SESSION_NOT_FOUND_MESSAGE },
 })
 
-// oxlint-disable-next-line tamery/no-comments
-// Every other procedure carries what a user typed or what is encrypted at rest: connection strings, SQL, chat text, share passwords.
+// WARN: Every other procedure carries what a user typed or what is encrypted at rest: connection strings, SQL, chat text, share passwords.
 const LOGGED_PAYLOADS: ReadonlySet<string> = new Set([
   'banner',
   'connectionsResources',
@@ -225,14 +223,12 @@ const permissionsWith = ({ aiKeys: readsAiKeys }: { aiKeys: boolean }) =>
     })
   )
 
-// oxlint-disable-next-line tamery/no-comments
-/** Reads no AI keys, so `ai.chat.use` fails for a user who has only a key: a procedure that checks it uses `aiPermissionsMiddleware`. */
+/** WARN: Reads no AI keys, so `ai.chat.use` fails for a user who has only a key: a procedure that checks it uses `aiPermissionsMiddleware`. */
 export const permissionsMiddleware = permissionsWith({ aiKeys: false })
 
 export const aiPermissionsMiddleware = permissionsWith({ aiKeys: true })
 
-// oxlint-disable-next-line tamery/no-comments
-// Goes after a permissions middleware; under `permissionsMiddleware` no key is read, so Tamery always pays.
+// WARN: Goes after a permissions middleware; under `permissionsMiddleware` no key is read, so Tamery always pays.
 export const paidAiMiddleware = os
   .$context<Parameters<typeof payForAi>[0]>()
   .middleware(async ({ context, next }) => {

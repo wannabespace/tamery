@@ -97,8 +97,7 @@ export const AgentParts = ({
   parts: AppMessagePart[]
 }) => {
   const answer = toSegments(parts.filter((part) => !isSkippedChange(part)))
-  // oxlint-disable-next-line tamery/no-comments
-  // Skipped changes sit under the answer, where `chat-step.ts` tells the agent their cards are.
+  // WARN: Skipped changes sit under the answer, where `chat-step.ts` tells the agent their cards are.
   const segments: Segment[] = [
     ...answer,
     ...parts

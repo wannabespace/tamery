@@ -34,8 +34,7 @@ const clickhouseSkipIndexes = async (db: Kysely<ClickhouseDatabase>) => {
 }
 
 const clickhousePrimaryKeys = async (db: Kysely<ClickhouseDatabase>) => {
-  // oxlint-disable-next-line tamery/no-comments
-  // ClickHouse resolves an alias anywhere in the query: a literal `as name` here would turn `name as column` into it.
+  // WARN: ClickHouse resolves an alias anywhere in the query: a literal `as name` here would turn `name as column` into it.
   const rows = await db
     .selectFrom('system.columns')
     .select(['database as schema', 'table', 'name as column'])

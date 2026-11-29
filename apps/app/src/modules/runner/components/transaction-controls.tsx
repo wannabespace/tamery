@@ -30,8 +30,7 @@ const endings = {
   },
 } as const
 
-// oxlint-disable-next-line tamery/no-comments
-// `disabled` while the tab runs: a transaction ended mid-run sends the remaining statements to the pool, where they autocommit.
+// WARN: `disabled` while the tab runs: a transaction ended mid-run sends the remaining statements to the pool, where they autocommit.
 export const TransactionControls = ({ disabled }: { disabled: boolean }) => {
   const tab = useRunnerTab()
   const open = useSubscription(runnerTransaction.state(tab))

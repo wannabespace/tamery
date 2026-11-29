@@ -80,8 +80,7 @@ export const proxy = {
       const resolved = resource
         ? resourceConnectionString(connectionString, resource.name)
         : connectionString
-      // oxlint-disable-next-line tamery/no-comments
-      // The API and the proxy deploy separately: a proxy that does not send `withUserId` reads the bare string.
+      // WARN: The API and the proxy deploy separately: a proxy that does not send `withUserId` reads the bare string.
       return input.withUserId
         ? { connectionString: resolved, userId: context.user.id }
         : resolved

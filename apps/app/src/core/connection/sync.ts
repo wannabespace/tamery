@@ -50,8 +50,7 @@ export interface ConnectionResource extends BaseTable {
 export const createConnectionsCollection = (
   connectionStrings: ConnectionStringsCollection
 ) => {
-  // oxlint-disable-next-line tamery/no-comments
-  // Only for a delete the server confirmed: an optimistic one the server refuses rolls the row back, and its string must still be there.
+  // WARN: Only for a delete the server confirmed: an optimistic one the server refuses rolls the row back, and its string must still be there.
   const forgetString = (id: string) => {
     if (connectionStrings.has(id)) {
       connectionStrings.delete(id)

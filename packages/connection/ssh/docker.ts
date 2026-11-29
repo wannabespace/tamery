@@ -6,14 +6,12 @@ import type { Client } from 'ssh2'
 
 import { tunnelError } from './params'
 
-// oxlint-disable-next-line tamery/no-comments
-// Only a name the SSH host could not resolve falls back to Docker; covers glibc, musl and BSD getaddrinfo wording.
+// WARN: Only a name the SSH host could not resolve falls back to Docker; covers glibc, musl and BSD getaddrinfo wording.
 const UNRESOLVED = /resol|not known|no address/iu
 
 const LOOKUP_TIMEOUT = 5000
 
-// oxlint-disable-next-line tamery/no-comments
-// Only single quotes and a pipe, so a fish or csh login shell runs it too; the host never enters the command.
+// WARN: Only single quotes and a pipe, so a fish or csh login shell runs it too; the host never enters the command.
 const LIST_CONTAINERS = `docker ps -q | xargs docker inspect -f '{{.Name}} {{index .Config.Labels "com.docker.compose.service"}}{{range .NetworkSettings.Networks}} {{.IPAddress}}{{end}}'`
 
 const lookups = new WeakMap<Client, Map<string, Promise<string | null>>>()

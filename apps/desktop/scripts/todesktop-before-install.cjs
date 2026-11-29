@@ -6,9 +6,8 @@ module.exports = async function toDesktopBeforeInstall({
   pkgJson,
   appDir,
 }) {
-  // oxlint-disable-next-line tamery/no-comments
   /*
-   * The monorepo root isn't uploaded, so the app installs as its own workspace. Keep allowBuilds in sync with the root's:
+   * WARN: The monorepo root isn't uploaded, so the app installs as its own workspace. Keep allowBuilds in sync with the root's:
    * pnpm fails the install on any build script left unlisted. cpu-features stays out: Electron Builder rebuilds every
    * binding.gyp, and this one builds only after its own install script. nodeLinker: hoisted, since Node's ESM resolver
    * can't follow pnpm's symlinks inside app.asar. supportedArchitectures: per-CPU prebuilds (@napi-rs/keyring) would be

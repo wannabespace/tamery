@@ -36,8 +36,7 @@ export const additiveOnly = (text: string) => {
   )
 }
 
-// oxlint-disable-next-line tamery/no-comments
-// Text that does not parse is not read-only: nothing proves what it would run.
+// WARN: Text that does not parse is not read-only: nothing proves what it would run.
 export const readsOnly = (text: string) => {
   const effects = effectsIn(text)
   return effects.length > 0 && effects.every(({ effect }) => effect === 'read')

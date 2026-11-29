@@ -50,8 +50,7 @@ export const reportConnectionFailure = (
   })
 }
 
-// oxlint-disable-next-line tamery/no-comments
-/** Caches only what the card and the screen show: a fix patch carries the decrypted driver options, and the key names the attempt, never its message. */
+/** WARN: Caches only what the card and the screen show: a fix patch carries the decrypted driver options, and the key names the attempt, never its message. */
 export const diagnosisQueryOptions = (connectionId: string, error: Error) => {
   const attempt = failedAttempt(error)
   return queryOptions({

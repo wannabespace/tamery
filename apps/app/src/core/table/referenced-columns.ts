@@ -5,8 +5,7 @@ import { resourceTableColumnsQueryOptions } from '~/core/queries/tables/columns'
 
 import type { Column } from './cell/utils'
 
-// oxlint-disable-next-line tamery/no-comments
-// Casting anything else to text can fail (SQL Server `image`, spatial types).
+// WARN: Casting anything else to text can fail (SQL Server `image`, spatial types).
 const TEXT_TYPE = /char|text|uuid|string|enum|name/iu
 
 export const labelCandidates = <T extends { id: string; type: string }>(

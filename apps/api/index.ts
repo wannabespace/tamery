@@ -31,8 +31,7 @@ const errorLogData = (error: unknown) => ({
 })
 
 const handler = new RPCHandler(router, {
-  // oxlint-disable-next-line tamery/no-comments
-  // `interceptors` never sees a stream's errors: they are thrown after its response is sent and logged.
+  // WARN: `interceptors` never sees a stream's errors: they are thrown after its response is sent and logged.
   clientInterceptors: [
     onAsyncIteratorObjectError((thrown, { path }) => {
       if (!(thrown instanceof ORPCError)) {
@@ -79,8 +78,7 @@ const handler = new RPCHandler(router, {
         })
       }
     },
-    // oxlint-disable-next-line tamery/no-comments
-    // Webhook senders post their own JSON, which oRPC's decoder rejects; webhook procedures verify the raw `context.request` body.
+    // WARN: Webhook senders post their own JSON, which oRPC's decoder rejects; webhook procedures verify the raw `context.request` body.
     ({ next, ...options }) =>
       options.path[0] === 'webhooks'
         ? next({ ...options, decodeInput: () => Promise.resolve() })
@@ -95,8 +93,7 @@ const isDesktopVersionOutdated = (
   !!parsedAppVersion?.minor &&
   parsedAppVersion.minor < env.MIN_DESKTOP_VERSION
 
-// oxlint-disable-next-line tamery/no-comments
-// The share site is left out: it renders other people's rows and calls the API only from its server.
+// WARN: The share site is left out: it renders other people's rows and calls the API only from its server.
 const isTrustedOrigin = (origin: string) =>
   origin === ORIGINS.site ||
   origin === ORIGINS.web ||
@@ -168,8 +165,7 @@ const app = new Hono<{
           service: 'API',
           text: JSON.stringify(logInfo, null, 2),
         },
-        // oxlint-disable-next-line tamery/no-comments
-        // The path alone: a query can carry a credential, such as an attachment link's signature.
+        // WARN: The path alone: a query can carry a credential, such as an attachment link's signature.
         subject: `Alert from API: ${status} ${method} ${path}`,
         template: 'Alert',
         to: env.ALERTS_EMAIL,
@@ -192,8 +188,7 @@ const app = new Hono<{
   .on(['GET', 'POST'], '/auth/*', (c) => {
     const req = c.req.raw
 
-    // oxlint-disable-next-line tamery/no-comments
-    // Better Auth checks the origin of cookie requests only: no Origin must not pass as desktop, and `x-desktop` needs a preflight CORS refuses.
+    // WARN: Better Auth checks the origin of cookie requests only: no Origin must not pass as desktop, and `x-desktop` needs a preflight CORS refuses.
     const passesAsDesktop =
       !req.headers.get('origin') &&
       (!req.headers.has('cookie') || req.headers.get('x-desktop') === 'true')
@@ -205,8 +200,7 @@ const app = new Hono<{
     return handleAuth(req)
   })
   .use('/rpc/*', async (c, next) => {
-    // oxlint-disable-next-line tamery/no-comments
-    // CORS only hides the answer: a form on any `*.tamery.app` page still posts multipart input with the session cookie; `x-desktop` needs a preflight.
+    // WARN: CORS only hides the answer: a form on any `*.tamery.app` page still posts multipart input with the session cookie; `x-desktop` needs a preflight.
     const origin = c.req.header('origin')
     if (
       origin &&
@@ -237,8 +231,7 @@ process.once('SIGTERM', shutdown)
 
 export default {
   fetch: app.fetch,
-  // oxlint-disable-next-line tamery/no-comments
-  // Bun's 10s default closes event streams between oRPC's 15s keepalive pings (sign-in shows "network error").
+  // WARN: Bun's 10s default closes event streams between oRPC's 15s keepalive pings (sign-in shows "network error").
   idleTimeout: 60,
   port: Number(process.env.PORT || 3000),
 }

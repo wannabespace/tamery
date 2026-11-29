@@ -3,8 +3,7 @@ import type Stripe from 'stripe'
 import { env } from '~/env'
 import { stripe } from '~/lib/stripe'
 
-// oxlint-disable-next-line tamery/no-comments
-// Throws when webhooks are not configured.
+// WARN: Throws when webhooks are not configured.
 export const validateRequest = async (
   request: Request
 ): Promise<Stripe.Event | null> => {

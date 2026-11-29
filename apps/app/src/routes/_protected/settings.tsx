@@ -66,8 +66,7 @@ const SettingsPage = () => {
 
   const leave = useGoBack()
 
-  // oxlint-disable-next-line tamery/no-comments
-  // Scoped to the page so Escape in a portalled popup closes only the popup, and the page's tabIndex keeps clicks on empty space in scope; fields ignore it so leaving never drops a half-typed value.
+  // WARN: Scoped to the page so Escape in a portalled popup closes only the popup, and the page's tabIndex keeps clicks on empty space in scope; fields ignore it so leaving never drops a half-typed value.
   useHotkey('Escape', leave, { ignoreInputs: true, target: pageRef })
 
   return (
@@ -155,8 +154,7 @@ const SettingsPage = () => {
       </aside>
       <div className={resourcePanelClassName}>
         <ScrollArea className="min-h-0 flex-1">
-          {/* oxlint-disable-next-line tamery/no-comments */}
-          {/* Sync the tables' outer cell padding with `smallItemInsetClassName`. */}
+          {/* WARN: Sync the tables' outer cell padding with `smallItemInsetClassName`. */}
           <section className="mx-auto flex w-full max-w-2xl flex-col gap-8 px-8 py-10 [&_:is(th,td):first-child]:pl-3.5 [&_:is(th,td):last-child]:pr-3.5">
             <h1
               className={cn(smallItemInsetClassName, 'text-xl font-semibold')}

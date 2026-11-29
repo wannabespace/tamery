@@ -83,8 +83,7 @@ export const createRouter = ({
             proof: hash ? machineKey.proof(hash, input.nonce) : null,
           }
         }),
-      // oxlint-disable-next-line tamery/no-comments
-      /** Tamery vouches for each side's account before anyone is asked: anything reaching the port can send `userId` and `label`, so only `browserNonce` proves the request is the user's. */
+      /** WARN: Tamery vouches for each side's account before anyone is asked: anything reaching the port can send `userId` and `label`, so only `browserNonce` proves the request is the user's. */
       pair: base
         .errors({
           DECLINED: {
@@ -112,8 +111,7 @@ export const createRouter = ({
           if (input.userId !== userId) {
             throw errors.OTHER_ACCOUNT()
           }
-          // oxlint-disable-next-line tamery/no-comments
-          // Before any call to Tamery, so a flood of requests costs the API nothing once the terminal has enough to answer.
+          // WARN: Before any call to Tamery, so a flood of requests costs the API nothing once the terminal has enough to answer.
           if (approver.isFull()) {
             throw errors.DECLINED()
           }
@@ -178,8 +176,7 @@ export const createRouter = ({
             confinement.allowsFoundPassword(database.connectionString),
         }))
       }),
-      // oxlint-disable-next-line tamery/no-comments
-      // Never return the password: a found one is another app's secret the browser never had.
+      // WARN: Never return the password: a found one is another app's secret the browser never had.
       keepPassword: authed
         .errors({ NOT_FOUND: queryErrors.NOT_FOUND })
         .input(
@@ -225,8 +222,7 @@ export const createRouter = ({
         if (refusal) {
           throw errors.BAD_REQUEST({ message: refusal })
         }
-        // oxlint-disable-next-line tamery/no-comments
-        // Opened here, before the driver, so an unknown host key reaches the browser as its own error.
+        // WARN: Opened here, before the driver, so an unknown host key reaches the browser as its own error.
         await forwarding.of(connectionString).catch((error: unknown) => {
           const hostKey = hostKeys.getRefused(connectionString, error)
           throw hostKey ? errors.UNKNOWN_HOST_KEY({ data: hostKey }) : error

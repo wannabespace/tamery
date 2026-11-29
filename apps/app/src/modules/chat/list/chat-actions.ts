@@ -12,8 +12,7 @@ export const chatActions = {
     const isShown =
       decodeURIComponent(history.location.pathname) ===
       `/connection/${resourceId}/${chatTabId(chatId)}`
-    // oxlint-disable-next-line tamery/no-comments
-    // Remove before navigating: the resource index redirects back to the active tab while it is still listed.
+    // WARN: Remove before navigating: the resource index redirects back to the active tab while it is still listed.
     removeTabs(resourceId, [chatTabId(chatId)])
     if (isShown) {
       history.push(`/connection/${resourceId}`)

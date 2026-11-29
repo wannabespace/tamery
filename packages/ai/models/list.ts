@@ -12,8 +12,7 @@ interface ChatModel {
   provider: string
 }
 
-// oxlint-disable-next-line tamery/no-comments
-/** Every id must be an OpenRouter id that takes tools and `reasoning.effort`; `context` and `efforts` come from OpenRouter's catalog. */
+/** WARN: Every id must be an OpenRouter id that takes tools and `reasoning.effort`; `context` and `efforts` come from OpenRouter's catalog. */
 export const chatModels = [
   {
     id: 'anthropic/claude-opus-5.5',
@@ -158,8 +157,7 @@ export const chatModelVariations = (id: ChatModelId) => {
   }
 }
 
-// oxlint-disable-next-line tamery/no-comments
-/** Raised toward 1, a turn compacting at the cap has no room left for its answer and tool steps before the window overflows. */
+/** WARN: Raised toward 1, a turn compacting at the cap has no room left for its answer and tool steps before the window overflows. */
 const COMPACT_SHARE = 0.8
 
 export const MIN_COMPACT_AT = 50_000
@@ -203,8 +201,7 @@ export const AUTO_CHAT_MODELS: ChatModelId[] = [
   'anthropic/claude-opus-5.5',
 ]
 
-// oxlint-disable-next-line tamery/no-comments
-/** In the same order as `AUTO_CHAT_MODELS`; each must be an effort its model supports. */
+/** WARN: In the same order as `AUTO_CHAT_MODELS`; each must be an effort its model supports. */
 export const AUTO_CHAT_EFFORTS: ChatEffort[] = ['low', 'medium', 'high']
 
 const CHAT_FALLBACKS: ChatModelId[] = [
@@ -215,8 +212,7 @@ const CHAT_FALLBACKS: ChatModelId[] = [
 
 export const FIM_MODEL = 'codestral-latest'
 
-// oxlint-disable-next-line tamery/no-comments
-/** Recorded under the provider prefix LiteLLM prices it by. */
+/** WARN: Recorded under the provider prefix LiteLLM prices it by. */
 export const FIM_PRICED_ID = `mistral/${FIM_MODEL}`
 
 export const MODEL_IDS = {

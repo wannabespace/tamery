@@ -11,8 +11,7 @@ import { useEffect, useEffectEvent, useState } from 'react'
 import { useTabContext } from '~/core/connection/route'
 import { attachQuerySource } from '~/core/query-editor/query-source'
 
-// oxlint-disable-next-line tamery/no-comments
-// Sync with the composer textarea's two lines and its `max-h-64`.
+// WARN: Sync with the composer textarea's two lines and its `max-h-64`.
 const MIN_HEIGHT = 56
 const MAX_HEIGHT = 256
 
@@ -120,8 +119,7 @@ export const SqlComposer = ({
     <Monaco
       data-mask
       ref={editorRef}
-      // oxlint-disable-next-line tamery/no-comments
-      // Monaco injects its theme after the app's styles; only a descendant selector outranks it.
+      // WARN: Monaco injects its theme after the app's styles; only a descendant selector outranks it.
       className="h-(--sql-height) w-full [&_.monaco-editor]:[--vscode-editor-background:transparent] [&_.monaco-editor]:[--vscode-editorGutter-background:transparent]"
       style={{ '--sql-height': `${height}px` } as CSSProperties}
       language={languageIds[dialect]}

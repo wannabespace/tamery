@@ -111,8 +111,7 @@ const MACHINE_CREDENTIAL_MECHANISMS = new Set([
   'MONGODB-OIDC',
 ])
 
-// oxlint-disable-next-line tamery/no-comments
-// Sync with the driver's `AuthMechanism`, in its order: it takes the first one `authMechanism` matches as a `\b…\b` pattern.
+// WARN: Sync with the driver's `AuthMechanism`, in its order: it takes the first one `authMechanism` matches as a `\b…\b` pattern.
 const MONGODB_AUTH_MECHANISMS = [
   'MONGODB-AWS',
   'DEFAULT',

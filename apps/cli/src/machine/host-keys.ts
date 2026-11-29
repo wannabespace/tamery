@@ -38,8 +38,7 @@ export const hostKeys = {
     toError(error).message === UNTRUSTED
       ? (refused.get(getTunnel(connectionString)) ?? null)
       : null,
-  // oxlint-disable-next-line tamery/no-comments
-  /** Only a key a tunnel presented: a browser cannot plant trust in one ahead of its host. */
+  /** WARN: Only a key a tunnel presented: a browser cannot plant trust in one ahead of its host. */
   trust: (hostKey: HostKey) => {
     for (const [tunnel, asked] of refused) {
       if (getId(asked) === getId(hostKey)) {

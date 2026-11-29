@@ -71,8 +71,7 @@ const PASSKEY_EXISTS_MESSAGE =
 
 const passkeyPlugin = passkey({
   authentication: {
-    // oxlint-disable-next-line tamery/no-comments
-    // A passkey sign-in skips the TOTP challenge, so it must carry its own second factor (fingerprint, face or device PIN).
+    // WARN: A passkey sign-in skips the TOTP challenge, so it must carry its own second factor (fingerprint, face or device PIN).
     afterVerification: ({ verification }) => {
       if (!verification.authenticationInfo.userVerified) {
         throw new APIError('UNAUTHORIZED', {
@@ -85,16 +84,14 @@ const passkeyPlugin = passkey({
     residentKey: 'required',
     userVerification: 'required',
   },
-  // oxlint-disable-next-line tamery/no-comments
-  // Passkeys are used on the site and registered in the web app, never on the API host the plugin defaults to.
+  // WARN: Passkeys are used on the site and registered in the web app, never on the API host the plugin defaults to.
   origin: [mainUrl.origin, ORIGINS.web],
   registration: {
     afterVerification: async ({ ctx, user, verification }) => {
       const { aaguid, credentialDeviceType } =
         verification.registrationInfo ?? {}
 
-      // oxlint-disable-next-line tamery/no-comments
-      // Some password managers ignore excludeCredentials; device-bound passkeys stay allowed as real backups.
+      // WARN: Some password managers ignore excludeCredentials; device-bound passkeys stay allowed as real backups.
       if (credentialDeviceType === 'multiDevice' && aaguid) {
         const duplicate = await ctx.context.adapter.findOne({
           model: 'passkey',
@@ -146,8 +143,7 @@ export const sendNewSignInEmail = async ({
 }) => {
   const location = locateIp(ipAddress ?? '')
   const knownDevicesKey = `auth:known-devices:${userId}`
-  // oxlint-disable-next-line tamery/no-comments
-  // Versionless browser + city, so a browser update or new Wi-Fi is not a new device; a Redis failure counts as new.
+  // WARN: Versionless browser + city, so a browser update or new Wi-Fi is not a new device; a Redis failure counts as new.
   const isNewDevice = await redis
     .sAdd(knownDevicesKey, `${formatBrowserName(userAgent ?? '')}|${location}`)
     .then((added) => added > 0)
@@ -196,8 +192,7 @@ export const auth = betterAuth({
     database: {
       generateId: 'uuid',
     },
-    // oxlint-disable-next-line tamery/no-comments
-    // x-forwarded-for has extra hops through Cloudflare and the load balancer, and a multi-value chain is discarded into one global rate-limit bucket.
+    // WARN: x-forwarded-for has extra hops through Cloudflare and the load balancer, and a multi-value chain is discarded into one global rate-limit bucket.
     ipAddress: {
       ipAddressHeaders: [CLIENT_IP_HEADER],
     },
@@ -205,8 +200,7 @@ export const auth = betterAuth({
   appName: 'Tamery',
   basePath: '/auth',
   baseURL: env.API_URL,
-  // oxlint-disable-next-line tamery/no-comments
-  // Membership changes must go through the workspaces procedures, which sync devices and revoke shares; these endpoints skip that.
+  // WARN: Membership changes must go through the workspaces procedures, which sync devices and revoke shares; these endpoints skip that.
   disabledPaths: [
     '/organization/accept-invitation',
     '/organization/cancel-invitation',
@@ -395,8 +389,7 @@ export const auth = betterAuth({
               ctx.context.adapter.findOne({ model: 'twoFactor', where }),
             ])
 
-            // oxlint-disable-next-line tamery/no-comments
-            // The twoFactor row holds the backup codes, the only way back in if the passkey is lost.
+            // WARN: The twoFactor row holds the backup codes, the only way back in if the passkey is lost.
             if (!(passkeyRow && twoFactorRow)) {
               throw new APIError('BAD_REQUEST', {
                 message: 'Add a passkey before turning this on.',
@@ -413,8 +406,7 @@ export const auth = betterAuth({
       },
       hooks: {
         after: [
-          // oxlint-disable-next-line tamery/no-comments
-          // twoFactor() only challenges password sign-ins; without this an email code or Google/GitHub skips TOTP.
+          // WARN: twoFactor() only challenges password sign-ins; without this an email code or Google/GitHub skips TOTP.
           ...twoFactorPlugin.hooks.after.map(({ handler }) => ({
             handler,
             matcher: (context: { path?: string }) =>
@@ -455,8 +447,7 @@ export const auth = betterAuth({
             matcher: (context: { path?: string }) =>
               context.path === '/two-factor/generate-backup-codes',
           },
-          // oxlint-disable-next-line tamery/no-comments
-          // Must run after twoFactor's hook, which clears newSession while a challenge is pending; the global hooks.after runs before plugin hooks.
+          // WARN: Must run after twoFactor's hook, which clears newSession while a challenge is pending; the global hooks.after runs before plugin hooks.
           {
             handler: createAuthMiddleware(async (ctx) => {
               const { newSession, session } = ctx.context
@@ -474,8 +465,7 @@ export const auth = betterAuth({
             }),
             matcher: () => true,
           },
-          // oxlint-disable-next-line tamery/no-comments
-          // Adding an app to active 2FA updates no user row, so databaseHooks never see it.
+          // WARN: Adding an app to active 2FA updates no user row, so databaseHooks never see it.
           {
             handler: createAuthMiddleware(async (ctx) => {
               if (ctx.context.newSession || isAPIError(ctx.context.returned)) {
@@ -586,8 +576,7 @@ export const auth = betterAuth({
           { method: 'GET' },
           async (ctx) => {
             const session = await getSessionFromCtx(ctx)
-            // oxlint-disable-next-line tamery/no-comments
-            // 'two_factor' is twoFactor()'s challenge cookie, whose name better-auth doesn't export.
+            // WARN: 'two_factor' is twoFactor()'s challenge cookie, whose name better-auth doesn't export.
             const challengeId = session
               ? null
               : await ctx.getSignedCookie(
@@ -652,8 +641,7 @@ export const auth = betterAuth({
           },
         ],
         after: [
-          // oxlint-disable-next-line tamery/no-comments
-          // The plugin writes passkeys through the raw adapter, so databaseHooks never see them.
+          // WARN: The plugin writes passkeys through the raw adapter, so databaseHooks never see them.
           {
             handler: createAuthMiddleware(async (ctx) => {
               const user = ctx.context.session?.user
@@ -679,8 +667,7 @@ export const auth = betterAuth({
   ],
   rateLimit: {
     customRules: {
-      // oxlint-disable-next-line tamery/no-comments
-      // proxy checks every viewer's session from its own NAT address, which would put them all in one bucket.
+      // WARN: proxy checks every viewer's session from its own NAT address, which would put them all in one bucket.
       '/get-session': (request, rule) =>
         safeEqual(
           request.headers.get('x-proxy-token') ?? '',
@@ -700,8 +687,7 @@ export const auth = betterAuth({
     google: {
       clientId: env.GOOGLE_CLIENT_ID ?? '',
       clientSecret: env.GOOGLE_CLIENT_SECRET ?? '',
-      // oxlint-disable-next-line tamery/no-comments
-      // An ID token signs in without the OAuth callback, which is where the TOTP challenge hooks in.
+      // WARN: An ID token signs in without the OAuth callback, which is where the TOTP challenge hooks in.
       disableIdTokenSignIn: true,
       enabled: !!env.GOOGLE_CLIENT_ID && !!env.GOOGLE_CLIENT_SECRET,
       prompt: 'select_account',
@@ -745,8 +731,7 @@ export const auth = betterAuth({
           resend?.contacts.remove({ email: user.email }),
         ])
       },
-      // oxlint-disable-next-line tamery/no-comments
-      // Not the database delete hook: Better Auth deletes sessions and accounts before it, so refusing there signs the user out of a kept account.
+      // WARN: Not the database delete hook: Better Auth deletes sessions and accounts before it, so refusing there signs the user out of a kept account.
       beforeDelete: async (user) => {
         const subscription = await getSubscription(user.id)
 

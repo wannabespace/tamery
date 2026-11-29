@@ -38,8 +38,7 @@ export const SettingsGroup = ({
   </section>
 )
 
-// oxlint-disable-next-line tamery/no-comments
-// `htmlFor` makes the whole row the control's label: only for a `Switch`, never a control that opens a popup.
+// WARN: `htmlFor` makes the whole row the control's label: only for a `Switch`, never a control that opens a popup.
 export const SettingsRow = ({
   children,
   dense,

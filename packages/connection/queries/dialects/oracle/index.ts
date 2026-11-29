@@ -22,8 +22,7 @@ const register = (
         ),
       release: () => connection.close(),
       rollback: () => connection.rollback(),
-      // oxlint-disable-next-line tamery/no-comments
-      // Oracle opens a transaction at the first change and DDL commits it, so only the server's flag knows.
+      // WARN: Oracle opens a transaction at the first change and DDL commits it, so only the server's flag knows.
       status: () =>
         Promise.resolve(connection.transactionInProgress ? 'open' : 'ended'),
     },
@@ -38,8 +37,7 @@ export const query = {
       const pool = await getPool(connectionString)
       const connection = await pool.getConnection()
       try {
-        // oxlint-disable-next-line tamery/no-comments
-        // READ ONLY and ISOLATION LEVEL are alternative clauses of one SET TRANSACTION.
+        // WARN: READ ONLY and ISOLATION LEVEL are alternative clauses of one SET TRANSACTION.
         const setting =
           accessMode === 'read only'
             ? 'READ ONLY'

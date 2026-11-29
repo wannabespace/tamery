@@ -9,8 +9,7 @@ export type ConfirmHostKey = (prompt: {
   keyType: string
 }) => Promise<boolean>
 
-// oxlint-disable-next-line tamery/no-comments
-// No host or user: ~/.ssh/config resolves them, and these reach the AI diagnosis, which redacts only what the form holds.
+// WARN: No host or user: ~/.ssh/config resolves them, and these reach the AI diagnosis, which redacts only what the form holds.
 export const HOST_KEY_REFUSALS: Record<
   Exclude<HostKeyStatus, 'known'>,
   string
@@ -22,15 +21,13 @@ export const HOST_KEY_REFUSALS: Record<
 }
 
 const asking = new Map<string, Promise<boolean>>()
-// oxlint-disable-next-line tamery/no-comments
-// A read-only known_hosts keeps no trusted key, so without this a tunnel reopening mid-query would prompt again.
+// WARN: A read-only known_hosts keeps no trusted key, so without this a tunnel reopening mid-query would prompt again.
 const trustedThisRun = new Set<string>()
 
 const getId = (name: string, key: Buffer) => `${name} ${key.toString('base64')}`
 
 export const hostKeyTrust = {
-  // oxlint-disable-next-line tamery/no-comments
-  // Security: a key trusted this run only stands in for a missing entry; a changed or revoked one still refuses it.
+  // WARN: Security: a key trusted this run only stands in for a missing entry; a changed or revoked one still refuses it.
   check: (known: string, name: string, key: Buffer): HostKeyStatus => {
     const status = knownHosts.check(known, name, key)
     return status === 'unknown' && trustedThisRun.has(getId(name, key))

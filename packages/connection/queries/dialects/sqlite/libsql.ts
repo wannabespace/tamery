@@ -11,8 +11,7 @@ const openClient = (connectionString: string) => {
   const protocol = searchParams.get('tls') === '0' ? 'http' : 'https'
   return createClient({
     authToken: password || undefined,
-    // oxlint-disable-next-line tamery/no-comments
-    // Security: the cloud proxy checks only the first host; a followed redirect would reach its private network.
+    // WARN: Security: the cloud proxy checks only the first host; a followed redirect would reach its private network.
     fetch: (request: Request) => fetch(request, { redirect: 'error' }),
     intMode: 'bigint',
     url: `${protocol}://${host}${port ? `:${port}` : ''}`,
@@ -26,8 +25,7 @@ const runOn = (
   texts: string[],
   args: SqliteValue[]
 ) =>
-  // oxlint-disable-next-line tamery/no-comments
-  // One at a time: each statement sees the one before it.
+  // WARN: One at a time: each statement sees the one before it.
   Array.fromAsync(texts, async (sql) => {
     const set = await target.execute({ args, sql }).catch((error: unknown) => {
       throw error instanceof Error

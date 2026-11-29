@@ -63,8 +63,7 @@ const LINE =
 const QUOTED = /^(?<quote>["'`])(?<inner>.*)\k<quote>/u
 const UNQUOTED_TAIL = /\s+#.*$|,$/u
 
-// oxlint-disable-next-line tamery/no-comments
-// Keys must be uppercase.
+// WARN: Keys must be uppercase.
 export const partsOfVariables = (
   variables: Record<string, string>
 ): GuessedParts | null => {
@@ -117,8 +116,7 @@ export const partsOfVariables = (
   return Object.keys(parts).length > 0 ? mergeParts(parts, { type }) : null
 }
 
-// oxlint-disable-next-line tamery/no-comments
-// Keys come back uppercased.
+// WARN: Keys come back uppercased.
 export const variablesOfLines = (lines: string[]) => {
   const variables: Record<string, string> = {}
   for (const line of lines) {

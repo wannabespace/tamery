@@ -42,8 +42,7 @@ export const billingPortal = orpc
       : null
 
     const portalSession = await stripe.billingPortal.sessions.create({
-      // oxlint-disable-next-line tamery/no-comments
-      // The account's default portal lists other products' prices too.
+      // WARN: The account's default portal lists other products' prices too.
       ...(env.STRIPE_PORTAL_CONFIGURATION_ID && {
         configuration: env.STRIPE_PORTAL_CONFIGURATION_ID,
       }),

@@ -13,8 +13,7 @@ export interface ConnectionParts {
   host: string
   https: boolean | typeof HTTPS_FROM_PORT
   options: string
-  // oxlint-disable-next-line tamery/no-comments
-  // Also holds libSQL, D1 and MotherDuck tokens: every secret path treats this field as the password.
+  // WARN: Also holds libSQL, D1 and MotherDuck tokens: every secret path treats this field as the password.
   password: string
   port: string
   provider: Provider | null
@@ -62,8 +61,7 @@ const getPort = ({
   provider,
   type,
 }: Partial<Pick<ConnectionParts, 'https' | 'port' | 'provider' | 'type'>>) => {
-  // oxlint-disable-next-line tamery/no-comments
-  // The driver refuses a port beside SRV.
+  // WARN: The driver refuses a port beside SRV.
   if (provider === Provider.MongoDBAtlas) {
     return ''
   }
@@ -114,8 +112,7 @@ const TYPE_OF_NAME: Record<string, ConnectionType> = {
 export const getConnectionType = (name: string): ConnectionType | null =>
   TYPE_OF_NAME[name.toLowerCase().replace(/\+.*$/u, '')] ?? null
 
-// oxlint-disable-next-line tamery/no-comments
-// Public host for the cloud proxy's guard; the executor sends the token here whatever the string says.
+// WARN: Public host for the cloud proxy's guard; the executor sends the token here whatever the string says.
 export const D1_HOST = 'api.cloudflare.com'
 
 const PROVIDER_OF_SCHEME: Partial<Record<string, Provider>> = {

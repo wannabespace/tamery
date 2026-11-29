@@ -32,8 +32,7 @@ export const FieldSelect = <Value extends string>({
     >
       <SelectTrigger
         id={field.name}
-        // oxlint-disable-next-line tamery/no-comments
-        // The trigger is a div, which `<label for>` cannot name.
+        // WARN: The trigger is a div, which `<label for>` cannot name.
         aria-labelledby={`${field.name}-label`}
         variant={variant}
         onBlur={field.handleBlur}

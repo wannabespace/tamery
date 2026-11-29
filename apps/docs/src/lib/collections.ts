@@ -9,12 +9,10 @@ export const docs = defineDocs({
     async: true,
     files: ['**/*.mdx'],
     lastModified: true,
-    // oxlint-disable-next-line tamery/no-comments
-    // Shiki output drops the fence language class the kit's CodeBlock highlights by.
+    // WARN: Shiki output drops the fence language class the kit's CodeBlock highlights by.
     mdxOptions: applyMdxPreset({
       rehypeCodeOptions: false,
-      // oxlint-disable-next-line tamery/no-comments
-      // No mdxJsxFlowElement: a textless `<Card href>` would match by its href as an empty result.
+      // WARN: No mdxJsxFlowElement: a textless `<Card href>` would match by its href as an empty result.
       remarkStructureOptions: {
         types: ['heading', 'paragraph', 'blockquote', 'table'],
       },

@@ -17,6 +17,5 @@ export interface ResponseSlots {
   }) => React.ReactNode
 }
 
-// oxlint-disable-next-line tamery/no-comments
-// A context, not per-render `components`: Streamdown remounts blocks whose component identity changes, losing collapsed states each chunk.
+// WARN: A context, not per-render `components`: Streamdown remounts blocks whose component identity changes, losing collapsed states each chunk.
 export const ResponseSlotsContext = createContext<ResponseSlots>({})

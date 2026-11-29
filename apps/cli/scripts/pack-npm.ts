@@ -21,12 +21,10 @@ const shared = {
 
 const LICENSE = path.join(ROOT, '..', '..', 'LICENSE')
 
-// oxlint-disable-next-line tamery/no-comments
-/** Sync with `npm/tamery.js`, which resolves the binary by this name. */
+/** WARN: Sync with `npm/tamery.js`, which resolves the binary by this name. */
 const getPackageName = (target: Target) => `@tamery/cli-${target}`
 
-// oxlint-disable-next-line tamery/no-comments
-/** `copyFileSync` keeps each binary's executable mode, which npm only sets itself for `bin` entries. */
+/** WARN: `copyFileSync` keeps each binary's executable mode, which npm only sets itself for `bin` entries. */
 const writePackage = (
   name: string,
   manifest: object,

@@ -18,8 +18,7 @@ interface OpenFile {
   users: number
 }
 
-// oxlint-disable-next-line tamery/no-comments
-// One instance per real path: two instances of one file never see each other's writes.
+// WARN: One instance per real path: two instances of one file never see each other's writes.
 const openFiles = new Map<string, OpenFile>()
 
 const waitForClose = (entry: OpenFile) =>
@@ -86,8 +85,7 @@ export const connectTo = async (
   readOnly: boolean
 ) => {
   const real = localPath.getDatabaseFile(connectionString)
-  // oxlint-disable-next-line tamery/no-comments
-  // DuckDB would create an empty database at a mistyped path.
+  // WARN: DuckDB would create an empty database at a mistyped path.
   if (!real) {
     throw new Error(
       `There is no file at ${databaseFile.path(connectionString)}.`

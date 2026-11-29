@@ -115,8 +115,7 @@ ${body}`,
       FOR EACH ${sql.raw(shape.orientation)}
       EXECUTE FUNCTION ${sql.id(shape.functionSchema || schema, shape.functionName)}()
     `,
-    // oxlint-disable-next-line tamery/no-comments
-    // SQLite refuses a qualified table here: the trigger's own schema names it.
+    // WARN: SQLite refuses a qualified table here: the trigger's own schema names it.
     sqlite: sql`CREATE TRIGGER ${name} ${timing} ${events} ON ${sql.id(table)} FOR EACH ROW ${body}`,
   }
 }

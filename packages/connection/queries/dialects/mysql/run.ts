@@ -8,8 +8,7 @@ import { NO_ROW_COUNT, resultSet } from '../..'
 import { cancellable } from '../../cancellation'
 import { mysql2 } from './client'
 
-// oxlint-disable-next-line tamery/no-comments
-// mysql2 fills every `?`, so one inside a quoted literal or identifier would take a later placeholder's value.
+// WARN: mysql2 fills every `?`, so one inside a quoted literal or identifier would take a later placeholder's value.
 const placeholderRegex =
   /'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|`(?:[^`]|``)*`|\?/gu
 
@@ -43,8 +42,7 @@ export const runOn = async (
   },
   { maxRows = Infinity, queryId }: RunOptions
 ) => {
-  // oxlint-disable-next-line tamery/no-comments
-  // The pool's one connection is busy, so `KILL QUERY` needs its own.
+  // WARN: The pool's one connection is busy, so `KILL QUERY` needs its own.
   const cancel = async () => {
     const killer = await mysql2.createConnection(conf)
     try {
@@ -57,8 +55,7 @@ export const runOn = async (
   const start = performance.now()
   const sets: Omit<ResultSet, 'truncated'>[] = []
   await cancellable({ cancel, connectionString, queryId }, () => {
-    // oxlint-disable-next-line tamery/no-comments
-    // Every promise wrapper holds the core (event-streaming) connection at `.connection`; mysql2 types it only on a pool's.
+    // WARN: Every promise wrapper holds the core (event-streaming) connection at `.connection`; mysql2 types it only on a pool's.
     const { connection: core } = connection as unknown as {
       connection: Connection
     }

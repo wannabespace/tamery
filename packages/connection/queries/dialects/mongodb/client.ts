@@ -14,8 +14,7 @@ const require = createRequire(import.meta.url)
 
 export const mongodb = require('mongodb') as typeof Mongo
 
-// oxlint-disable-next-line tamery/no-comments
-// Its ESM wrapper loses every export under Bun, so it loads through `require`.
+// WARN: Its ESM wrapper loses every export under Bun, so it loads through `require`.
 export const { parse: parseShellValue } =
   require('@mongodb-js/shell-bson-parser') as typeof ShellParser
 
@@ -34,8 +33,7 @@ export const getClient = memoize(async (connectionString: string) => {
       String(DEFAULT_SERVER_SELECTION_TIMEOUT_MS)
     )
   }
-  // oxlint-disable-next-line tamery/no-comments
-  // The driver dials every member itself, so a tunnel or the proxy's guard must be a SOCKS proxy, not one forwarded socket.
+  // WARN: The driver dials every member itself, so a tunnel or the proxy's guard must be a SOCKS proxy, not one forwarded socket.
   const proxy =
     tunnel && (await socksProxy((target) => tunnel.socketTo(target)))
   const client = new mongodb.MongoClient(url.toString(), {

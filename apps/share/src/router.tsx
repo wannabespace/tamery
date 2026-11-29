@@ -20,8 +20,7 @@ export const getRouter = () => {
   const router = createRouter({
     context: { queryClient },
     defaultPreload: 'intent',
-    // oxlint-disable-next-line tamery/no-comments
-    // TanStack Query owns data freshness; the router must not serve its own cached loader results.
+    // WARN: TanStack Query owns data freshness; the router must not serve its own cached loader results.
     defaultPreloadStaleTime: 0,
     routeTree,
     scrollRestoration: true,

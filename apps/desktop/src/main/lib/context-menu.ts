@@ -6,8 +6,7 @@ import type {
 import type { IpcMainInvokeEvent, MenuItemConstructorOptions } from 'electron'
 import { BrowserWindow, Menu, nativeImage } from 'electron'
 
-// oxlint-disable-next-line tamery/no-comments
-// `click` can fire after the close `callback` on some platforms; a late click gets this long to win.
+// WARN: `click` can fire after the close `callback` on some platforms; a late click gets this long to win.
 const CLOSE_RESOLVE_DELAY_MS = 150
 
 const symbolIcon = (symbol?: string) =>

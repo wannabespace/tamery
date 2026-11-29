@@ -41,14 +41,12 @@ const TabChat = ({
   const hasMessages = session.messages.length > 0
   useEffect(() => {
     if (isUnsentTab && hasMessages) {
-      // oxlint-disable-next-line tamery/no-comments
-      // Rename the tab before navigating: the route adds its tab id as a new tab when it is not listed yet.
+      // WARN: Rename the tab before navigating: the route adds its tab id as a new tab when it is not listed yet.
       replaceTabId(connectionResourceId, newChatTabId, chatTabId(chatId))
       history.replace(tabPath(connectionResourceId, chatTabId(chatId)))
     }
   }, [isUnsentTab, hasMessages, connectionResourceId, chatId])
-  // oxlint-disable-next-line tamery/no-comments
-  // The route's head is computed before the chats sync in and never hears a new title, so the open chat names the window itself.
+  // WARN: The route's head is computed before the chats sync in and never hears a new title, so the open chat names the window itself.
   useEffect(() => {
     document.title = title(
       session.title ?? 'New chat',

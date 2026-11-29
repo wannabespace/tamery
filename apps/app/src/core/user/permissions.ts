@@ -16,8 +16,7 @@ import {
   useSubscription,
 } from './use-subscription'
 
-// oxlint-disable-next-line tamery/no-comments
-// check() throws until setup() runs, so every route under _protected must stay behind loadPermissions.
+// WARN: check() throws until setup() runs, so every route under _protected must stay behind loadPermissions.
 export const permix = createPermix<Permissions>()
 
 export const usePermissions = () => usePermix(permix)

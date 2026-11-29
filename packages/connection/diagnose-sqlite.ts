@@ -29,8 +29,7 @@ const getUnreachableDiagnosis = (parts: ConnectionParts) => {
 const RULES: Omit<DiagnosisRule, 'engine'>[] = [
   {
     diagnose: ({ parts }) => getUnreachableDiagnosis(parts),
-    // oxlint-disable-next-line tamery/no-comments
-    // Before the network rules, which would blame D1's fixed Cloudflare host; also matches the socket code `d1.ts` appends.
+    // WARN: Before the network rules, which would blame D1's fixed Cloudflare host; also matches the socket code `d1.ts` appends.
     match: /^fetch failed(?:: [A-Z_]+)?$/iu,
     offline: 'host',
     providers: [Provider.CloudflareD1, Provider.Turso],

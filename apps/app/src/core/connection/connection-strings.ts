@@ -33,8 +33,7 @@ export type ConnectionStringInput = Pick<
 type ConnectionStringsUtils = {
   decrypt: (connectionId: string) => Promise<string>
   dropQueries: (connectionId: string) => void
-  // oxlint-disable-next-line tamery/no-comments
-  /** `write` stores the record synchronously, so a caller can check the stored one right before it. */
+  /** WARN: `write` stores the record synchronously, so a caller can check the stored one right before it. */
   prepareWrite: (data: ConnectionStringInput) => Promise<{
     record: ConnectionString
     write: () => void
@@ -125,8 +124,7 @@ export const createConnectionStringsCollection = (
             } else {
               collection.insert(record)
             }
-            // oxlint-disable-next-line tamery/no-comments
-            // Compares the plain strings: a rename saves the same string under a new `updatedAt`.
+            // WARN: Compares the plain strings: a rename saves the same string under a new `updatedAt`.
             if (previous !== data.connectionString) {
               collection.utils.dropQueries(data.connectionId)
             }
@@ -135,8 +133,7 @@ export const createConnectionStringsCollection = (
         },
         async resolve(connection, signal) {
           const local = collection.get(connection.id)
-          // oxlint-disable-next-line tamery/no-comments
-          // A save stamps the string and the optimistic row alike, so a match is either this device's unsent edit, which an answer would overwrite with the older string, or the version the server already gave.
+          // WARN: A save stamps the string and the optimistic row alike, so a match is either this device's unsent edit, which an answer would overwrite with the older string, or the version the server already gave.
           if (local?.updatedAt.getTime() === connection.updatedAt.getTime()) {
             return
           }
@@ -164,8 +161,7 @@ export const createConnectionStringsCollection = (
           if (signal.aborted) {
             return
           }
-          // oxlint-disable-next-line tamery/no-comments
-          // Another write landed while this one waited, and the answer may predate it: ask again.
+          // WARN: Another write landed while this one waited, and the answer may predate it: ask again.
           if (collection.get(connection.id)?.encrypted !== local?.encrypted) {
             return collection.utils.resolve(connection, signal)
           }

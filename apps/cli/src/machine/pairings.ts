@@ -17,14 +17,12 @@ const BEARER_PREFIX = 'Bearer '
 const getFile = (browserId: string) =>
   path.join(configFiles.browsers, `${browserId}.json`)
 
-// oxlint-disable-next-line tamery/no-comments
-/** Read on every call, so `tamery machine unpair-all` and `tamery logout` reach a machine already running. */
+/** WARN: Read on every call, so `tamery machine unpair-all` and `tamery logout` reach a machine already running. */
 const readBrowsers = () =>
   configFiles.readAll(configFiles.browsers, browserFile)
 
 export const pairings = {
-  // oxlint-disable-next-line tamery/no-comments
-  /** Only after someone allowed it (`approvals`). */
+  /** WARN: Only after someone allowed it (`approvals`). */
   add: (label: string) => {
     const secret = randomBytes(32).toString('base64url')
     const browserId = randomUUID()

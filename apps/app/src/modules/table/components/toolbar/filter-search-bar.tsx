@@ -167,8 +167,7 @@ export const FilterSearchBar = ({
               stage,
               summary: ai.summary,
             })}
-            // oxlint-disable-next-line tamery/no-comments
-            // Read-only, not disabled: a disabled input drops focus, and Esc must still cancel the request.
+            // WARN: Read-only, not disabled: a disabled input drops focus, and Esc must still cancel the request.
             readOnly={ai.isPending}
             data-mask={ai.summary ? true : undefined}
             className="placeholder:text-muted-foreground h-6 min-w-32 flex-1 truncate bg-transparent text-sm outline-none"

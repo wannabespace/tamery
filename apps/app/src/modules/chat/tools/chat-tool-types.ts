@@ -17,8 +17,7 @@ export interface ToolPartActions {
 
 const USER_ANSWERED = new Set(['tool-ask_user', 'tool-execute'])
 
-// oxlint-disable-next-line tamery/no-comments
-// A read is still `input-available` while the window runs it: only a change or a question waits for the user.
+// WARN: A read is still `input-available` while the window runs it: only a change or a question waits for the user.
 export const awaitsUser = (part: AppMessagePart) =>
   isToolUIPart(part) &&
   USER_ANSWERED.has(part.type) &&

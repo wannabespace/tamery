@@ -57,8 +57,7 @@ export const upgrade = orpc
       })
     }
 
-    // oxlint-disable-next-line tamery/no-comments
-    // Serializes a user's checkouts, so two tabs cannot each open one and pay for two plans.
+    // WARN: Serializes a user's checkouts, so two tabs cannot each open one and pay for two plans.
     const checkout = db.transaction(async (tx) => {
       await tx.execute(LOCK_TIMEOUT)
 
@@ -94,8 +93,7 @@ export const upgrade = orpc
         STRIPE_UNDER_LOCK
       )
 
-      // oxlint-disable-next-line tamery/no-comments
-      // An open AI credits checkout is the same customer's, in payment mode.
+      // WARN: An open AI credits checkout is the same customer's, in payment mode.
       await Promise.all(
         open.data
           .filter(({ mode }) => mode === 'subscription')

@@ -79,8 +79,7 @@ export const PARAMETER_PLACEHOLDERS = {
   sqlite: /\?/u,
 } satisfies Record<SqlDialect, RegExp>
 
-// oxlint-disable-next-line tamery/no-comments
-// Compile-only: executing on one fails; run what it compiles through `toQueryPayload`.
+// WARN: Compile-only: executing on one fails; run what it compiles through `toQueryPayload`.
 export const coldDialect = memoize(
   (dialect: SqlDialect) =>
     new Kysely({

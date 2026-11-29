@@ -95,8 +95,7 @@ const open = async (
     )
   }
   const { txId } = session.value
-  // oxlint-disable-next-line tamery/no-comments
-  // A newer run aborted this one while it connected and may already hold the tab's session.
+  // WARN: A newer run aborted this one while it connected and may already hold the tab's session.
   if (params.signal?.aborted) {
     await silently(() => provider.rollbackTransaction({ txId }))
     params.signal.throwIfAborted()
@@ -179,8 +178,7 @@ const run = async ({
   const sets: ResultSet[] = []
   const last = { failed: true, text: statement.text }
   try {
-    // oxlint-disable-next-line tamery/no-comments
-    // One statement at a time: MySQL rejects several in one string.
+    // WARN: One statement at a time: MySQL rejects several in one string.
     for (const part of language.split(statement.text, {
       groupTransactions: false,
     })) {

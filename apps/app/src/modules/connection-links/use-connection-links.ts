@@ -13,8 +13,7 @@ import { posthog } from '~/lib/posthog'
 
 declare module '@tanstack/react-router' {
   interface HistoryState {
-    // oxlint-disable-next-line tamery/no-comments
-    // History state, not the URL: the link can hold a password and the URL is saved as the last location.
+    // WARN: History state, not the URL: the link can hold a password and the URL is saved as the last location.
     connectionLink?: string
   }
 }
@@ -62,8 +61,7 @@ export const useConnectionLinks = () => {
         )
       )
       const connectionId = candidates[servers.indexOf(getServer(parts))]?.id
-      // oxlint-disable-next-line tamery/no-comments
-      // Never inserts: the link comes from any page the browser opens, so it may only reach a database the user already saved.
+      // WARN: Never inserts: the link comes from any page the browser opens, so it may only reach a database the user already saved.
       const resourceId =
         connectionId &&
         findResource(

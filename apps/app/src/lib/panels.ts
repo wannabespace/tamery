@@ -33,8 +33,7 @@ export const panelSize = memoize(
   { cacheKey: (panel) => panel.id }
 )
 
-// oxlint-disable-next-line tamery/no-comments
-// boot.ts reads this before any JS module loads to size the shell placeholders.
+// WARN: boot.ts reads this before any JS module loads to size the shell placeholders.
 export const useShellLayout = (resourceId: string) => {
   useEffect(() => {
     const write = () =>

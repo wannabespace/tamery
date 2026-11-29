@@ -28,8 +28,7 @@ export const PasskeyButton = (
       }
     },
     onSuccess: () => finishSignIn(),
-    // oxlint-disable-next-line tamery/no-comments
-    // Not handleError: it reads a 401 as an expired session, and a passkey the account no longer has answers 401.
+    // WARN: Not handleError: it reads a 401 as an expired session, and a passkey the account no longer has answers 401.
     onError: (error: { code?: string; message?: string }) => {
       if (error.code === PASSKEY_ERROR_CODES.PASSKEY_NOT_FOUND.code) {
         toast.error(

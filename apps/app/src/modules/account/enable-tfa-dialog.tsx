@@ -20,8 +20,7 @@ import { twoFactorMethodsQuery } from './two-factor-methods'
 
 export interface TotpSetup {
   backupCodes: string[]
-  // oxlint-disable-next-line tamery/no-comments
-  // Setup on an account with 2FA on has already replaced its backup codes, so they must be saved before anything can be abandoned.
+  // WARN: Setup on an account with 2FA on has already replaced its backup codes, so they must be saved before anything can be abandoned.
   codesFirst: boolean
   totpURI: string
 }

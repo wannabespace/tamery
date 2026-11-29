@@ -31,8 +31,7 @@ export const setAutoTopUp = orpc
       message: 'Auto top-up needs a Pro plan; you can still turn it off.',
     },
   })
-  // oxlint-disable-next-line tamery/no-comments
-  // Turning it off needs no plan, so an account that lost Pro is never charged again.
+  // WARN: Turning it off needs no plan, so an account that lost Pro is never charged again.
   .handler(async ({ context, errors, input }) => {
     if (input.enabled && !context.permissions.check('ai.credits.buy')) {
       throw errors.FORBIDDEN()

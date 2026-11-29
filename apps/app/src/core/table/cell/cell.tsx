@@ -188,8 +188,7 @@ export const TableCell = ({
   column: Column
   dialect: Dialect
   draft?: Pick<Draft, 'error' | 'isCommitting'>
-  // oxlint-disable-next-line tamery/no-comments
-  /** Set when a refetch changed the value; a new number replays the flash. */
+  /** WARN: Set when a refetch changed the value; a new number replays the flash. */
   flash?: number
   label?: string
   rowIndex: number

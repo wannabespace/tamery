@@ -49,8 +49,7 @@ const sshErrorMessage = (
   return `SSH connection failed: ${error.message}`
 }
 
-// oxlint-disable-next-line tamery/no-comments
-// ssh2 names the passphrase in both its "no passphrase given" and "bad passphrase?" parse errors, and in nothing else.
+// WARN: ssh2 names the passphrase in both its "no passphrase given" and "bad passphrase?" parse errors, and in nothing else.
 const unreadableKey = ({ auth, passphrase }: SshTunnel, error: Error) => {
   if (!/passphrase/iu.test(error.message)) {
     return auth === 'keyPath'
@@ -135,29 +134,25 @@ export const connectSsh = async (
     }
   }
 
-  // oxlint-disable-next-line tamery/no-comments
-  // ssh2 emits only `close`, never `error`, when the host hangs up after its banner (LoginGraceTime during the host-key prompt).
+  // WARN: ssh2 emits only `close`, never `error`, when the host hangs up after its banner (LoginGraceTime during the host-key prompt).
   const hungUp = async () => {
     await once(client, 'close')
     throw new Error('the SSH host closed the connection')
   }
-  // oxlint-disable-next-line tamery/no-comments
-  // `connect` throws synchronously for an unparsable key; arming the timer or race first leaves an unawaited rejection that crashes the process.
+  // WARN: `connect` throws synchronously for an unparsable key; arming the timer or race first leaves an unawaited rejection that crashes the process.
   const connecting = Result.try(() =>
     client.connect({
       ...auth,
       algorithms: { serverHostKey: listedAlgorithms },
       host,
-      // oxlint-disable-next-line tamery/no-comments
-      // Returns undefined on purpose: ssh2 takes any other return value, a promise included, as the verdict.
+      // WARN: Returns undefined on purpose: ssh2 takes any other return value, a promise included, as the verdict.
       hostVerifier: (key: Buffer, verify: (valid: boolean) => void) => {
         answered = true
         void verifyHostKey(key, verify)
       },
       keepaliveInterval: 10_000,
       port,
-      // oxlint-disable-next-line tamery/no-comments
-      // Replaced by `readyTimer`, which stops while the host-key prompt is open.
+      // WARN: Replaced by `readyTimer`, which stops while the host-key prompt is open.
       readyTimeout: 0,
       username,
     })

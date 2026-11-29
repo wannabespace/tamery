@@ -72,8 +72,7 @@ export const resourceTableTotalQuery = memoize(
       query: {
         clickhouse: async (db) => {
           if (!exact && !filters?.length) {
-            // oxlint-disable-next-line tamery/no-comments
-            // system.parts needs a grant a read-only user often lacks; the exact count below does not.
+            // WARN: system.parts needs a grant a read-only user often lacks; the exact count below does not.
             const estimate = await Result.tryPromise(() =>
               db
                 .selectFrom('system.parts')

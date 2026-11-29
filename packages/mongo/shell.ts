@@ -85,8 +85,7 @@ export const toShell = (value: unknown): string => {
     return `ISODate(${JSON.stringify(value.toISOString())})`
   }
   if (value instanceof RegExp) {
-    // oxlint-disable-next-line tamery/no-comments
-    // Mongo regex options are i, m, s and x; a JS-only flag reaches a strict server (DocumentDB, FerretDB) as a regex it refuses.
+    // WARN: Mongo regex options are i, m, s and x; a JS-only flag reaches a strict server (DocumentDB, FerretDB) as a regex it refuses.
     return `RegExp(${JSON.stringify(value.source)}, ${JSON.stringify(value.flags.replaceAll(/[^imsx]/gu, ''))})`
   }
   if (Array.isArray(value)) {

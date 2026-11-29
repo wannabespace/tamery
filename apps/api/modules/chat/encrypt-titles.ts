@@ -28,8 +28,7 @@ const encryptBatch = async (source: {
   await encryptBatch(source)
 }
 
-// oxlint-disable-next-line tamery/no-comments
-// Must run before the API serves, since the ORM reads only `encrypted_title`; delete it with the migration that drops `title`.
+// WARN: Must run before the API serves, since the ORM reads only `encrypted_title`; delete it with the migration that drops `title`.
 export const encryptChatTitles = async () => {
   await encryptBatch({
     select: () =>

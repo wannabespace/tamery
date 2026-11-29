@@ -109,8 +109,7 @@ export const ChatInput = ({
   onStop,
   suggestion,
 }: {
-  // oxlint-disable-next-line tamery/no-comments
-  // False for a subagent: stopping it would fail its report, so a message waits for its turn.
+  // WARN: False for a subagent: stopping it would fail its report, so a message waits for its turn.
   canInterrupt?: boolean
   chatId: string
   isActive: boolean

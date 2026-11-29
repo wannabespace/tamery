@@ -10,8 +10,7 @@ import { paint } from '../paint'
 import { vault } from '../vault'
 
 export const logout = async () => {
-  // oxlint-disable-next-line tamery/no-comments
-  // Best effort: logout is how a vault whose key is gone or locked gets reset.
+  // WARN: Best effort: logout is how a vault whose key is gone or locked gets reset.
   const saved = await Result.tryPromise(() => vault.account())
   const current = saved.unwrapOr(null)
   if (current) {

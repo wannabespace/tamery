@@ -1,8 +1,7 @@
 import { eq, getTableName, sql } from 'drizzle-orm'
 import * as d from 'drizzle-orm/pg-core'
 
-// oxlint-disable-next-line tamery/no-comments
-// Filled only by the `keep_deleted_record` trigger. No imports reaching `../env`: the purge cron runs without the encryption secrets.
+// WARN: Filled only by the `keep_deleted_record` trigger. No imports reaching `../env`: the purge cron runs without the encryption secrets.
 export const deletedRecords = d.snakeCase.table(
   'deleted_records',
   {
@@ -17,8 +16,7 @@ export const deletedRecords = d.snakeCase.table(
   ]
 )
 
-// oxlint-disable-next-line tamery/no-comments
-// A copy holds each column's raw driver value (ciphertext stays encrypted) under its database name.
+// WARN: A copy holds each column's raw driver value (ciphertext stays encrypted) under its database name.
 export const copies = {
   column: (column: d.PgColumn) =>
     sql<string>`(${deletedRecords.data} ->> ${column.name})`,

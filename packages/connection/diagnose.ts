@@ -161,8 +161,7 @@ const RULES: DiagnosisRule[] = [
       hint: 'The server locked this account, after too many failed sign-ins or by an administrator. Unlock it on the server, or wait for the lockout to clear.',
       title: 'This account is locked',
     }),
-    // oxlint-disable-next-line tamery/no-comments
-    // Before the password rule: the lockout message also carries "access denied"/"login failed".
+    // WARN: Before the password rule: the lockout message also carries "access denied"/"login failed".
     match:
       /account is locked|account has been locked|account is currently locked|ora-28000/iu,
   },
@@ -356,8 +355,7 @@ const redactConnectionSecrets = (
   return redacted
 }
 
-// oxlint-disable-next-line tamery/no-comments
-// Rules match the raw message; only the shown title and hint are redacted, so a secret that is also a matched word keeps its diagnosis.
+// WARN: Rules match the raw message; only the shown title and hint are redacted, so a secret that is also a matched word keeps its diagnosis.
 export const diagnoseConnectionError = (
   context: DiagnosisContext
 ): Diagnosis | null => {

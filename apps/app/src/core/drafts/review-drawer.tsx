@@ -23,8 +23,7 @@ import type { ComponentProps, ReactNode } from 'react'
 
 import { ShortcutKbd } from '~/core/keyboard/shortcut-kbd'
 
-// oxlint-disable-next-line tamery/no-comments
-/** `title` is not masked here; the caller masks its user values. */
+/** WARN: `title` is not masked here; the caller masks its user values. */
 export const ChangeGroup = ({
   action,
   children,

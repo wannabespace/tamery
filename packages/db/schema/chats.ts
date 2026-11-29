@@ -31,8 +31,7 @@ export const chats = d.snakeCase.table(
     compactAt: d.integer(),
     compaction: encryptedJson().$type<ChatCompaction>(),
     pinnedAt: d.timestamp({ withTimezone: true }),
-    // oxlint-disable-next-line tamery/no-comments
-    // The plaintext `title` column still exists and `encrypt-titles.ts` empties it at boot: the migration dropping it ships only after a deploy ran that, and removes it.
+    // WARN: The plaintext `title` column still exists and `encrypt-titles.ts` empties it at boot: the migration dropping it ships only after a deploy ran that, and removes it.
     title: encryptedText('encrypted_title'),
     userId: d
       .uuid()

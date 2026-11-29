@@ -17,8 +17,7 @@ export const useFinishSignIn = () => {
   const { redirectPath } = useSearch()
 
   return async ({ newUser = false } = {}) => {
-    // oxlint-disable-next-line tamery/no-comments
-    // Every in-tab sign-in must pass here: account queries are cached `static` under user-less keys.
+    // WARN: Every in-tab sign-in must pass here: account queries are cached `static` under user-less keys.
     queryClient.clear()
 
     if (!redirectPath) {

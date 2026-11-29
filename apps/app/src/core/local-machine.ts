@@ -32,8 +32,7 @@ export const useLocalMachine = (runsOn: RunsOn) => {
           : { skills: await client.localSkills.list(), state: 'listed' }
       },
       name: route.name,
-      // oxlint-disable-next-line tamery/no-comments
-      // Under the pairing's key, which unpairing drops, so another pairing never shows this computer's databases or skills.
+      // WARN: Under the pairing's key, which unpairing drops, so another pairing never shows this computer's databases or skills.
       queryKey: [MACHINE_QUERY_KEY, pairing.browserId],
     }
   }

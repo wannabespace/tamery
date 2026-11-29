@@ -6,8 +6,7 @@ import { users } from './auth'
 export const creditAccounts = d.snakeCase.table('credit_accounts', {
   ...baseTable,
   autoTopUpAmount: d.numeric({ mode: 'number' }).notNull().default(20),
-  // oxlint-disable-next-line tamery/no-comments
-  // Its id is the charge's Stripe idempotency key, and only that charge's outcome clears it.
+  // WARN: Its id is the charge's Stripe idempotency key, and only that charge's outcome clears it.
   autoTopUpAttemptId: d.uuid(),
   autoTopUpEnabled: d.boolean().notNull().default(false),
   autoTopUpFailedAt: d.timestamp({ withTimezone: true }),

@@ -96,8 +96,7 @@ ipcRenderer.on('mcp.request', async (event, request: McpRequest) => {
     reply({ idle: true })
     return
   }
-  // oxlint-disable-next-line tamery/no-comments
-  // TS cannot correlate `request.method` with `request.args` across the union.
+  // WARN: TS cannot correlate `request.method` with `request.args` across the union.
   const method = mcpSource[request.method] as (
     args: McpRequest['args'],
     onAbort: (listener: () => void) => void
@@ -121,8 +120,7 @@ ipcRenderer.on('mcp.request', async (event, request: McpRequest) => {
 const invokeChannel = (channel: string) =>
   handleElectronError((arg?: unknown) => ipcRenderer.invoke(channel, arg))
 
-// oxlint-disable-next-line tamery/no-comments
-// A method's channel is its key path; sync with `registerHandlers` in main, which derives the same path.
+// WARN: A method's channel is its key path; sync with `registerHandlers` in main, which derives the same path.
 const namespaceBridge = <K extends string>(
   prefix: string,
   methods: readonly K[]

@@ -8,8 +8,7 @@ import { type } from 'arktype'
 import { aiPermissionsMiddleware, orpc, paidAiMiddleware, permix } from '~/orpc'
 
 const WAV_HEADER_BYTES = 44
-// oxlint-disable-next-line tamery/no-comments
-// A second of slack: the recorder's own stop lands a few milliseconds past the limit.
+// WARN: A second of slack: the recorder's own stop lands a few milliseconds past the limit.
 const MAX_AUDIO_BYTES =
   WAV_HEADER_BYTES + DICTATION.sampleRate * 2 * (DICTATION.seconds + 1)
 
@@ -23,8 +22,7 @@ export const transcribe = orpc
   .use(permix.checkMiddleware('ai.chat.use'))
   .input(
     type({
-      // oxlint-disable-next-line tamery/no-comments
-      // The browser's File type does not survive the upload, so the recording is checked by its header in the handler.
+      // WARN: The browser's File type does not survive the upload, so the recording is checked by its header in the handler.
       audio: type
         .instanceOf(File)
         .narrow((audio) => audio.size <= MAX_AUDIO_BYTES),

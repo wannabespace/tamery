@@ -4,8 +4,7 @@ import { oracledb } from './client'
 
 const pad = (value: number, length = 2) => String(value).padStart(length, '0')
 
-// oxlint-disable-next-line tamery/no-comments
-// node-oracledb builds a DATE or TIMESTAMP from wall-clock fields in the local zone, so the local getters give them back.
+// WARN: node-oracledb builds a DATE or TIMESTAMP from wall-clock fields in the local zone, so the local getters give them back.
 const wallClockText = (date: Date, fraction: boolean) => {
   const day = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
   const time = `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
@@ -60,8 +59,7 @@ const READS = new Map<unknown, OracleDb.FetchTypeResponse>([
   [oracledb.DB_TYPE_NCLOB, { type: oracledb.STRING }],
   [oracledb.DB_TYPE_NUMBER, READ_NUMBER],
   [oracledb.DB_TYPE_TIMESTAMP, readDate((date) => wallClockText(date, true))],
-  // oxlint-disable-next-line tamery/no-comments
-  // No offset: Oracle reads it in the session zone, which `client.ts` pins to UTC.
+  // WARN: No offset: Oracle reads it in the session zone, which `client.ts` pins to UTC.
   [oracledb.DB_TYPE_TIMESTAMP_LTZ, readDate(utcText)],
   [
     oracledb.DB_TYPE_TIMESTAMP_TZ,
@@ -73,8 +71,7 @@ export const fetchTypeHandler = ({
   dbType,
 }: Pick<OracleDb.Metadata<unknown>, 'dbType'>) => READS.get(dbType)
 
-// oxlint-disable-next-line tamery/no-comments
-// Oracle SQL has no boolean before 23ai, and node-oracledb binds a plain `Uint8Array` as text.
+// WARN: Oracle SQL has no boolean before 23ai, and node-oracledb binds a plain `Uint8Array` as text.
 export const bindable = (value: unknown) => {
   if (typeof value === 'boolean') {
     return Number(value)

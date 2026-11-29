@@ -39,8 +39,7 @@ const foreignActions: Record<ReferentialAction, OnModifyForeignAction> = {
   'SET NULL': 'set null',
 }
 
-// oxlint-disable-next-line tamery/no-comments
-// Every engine defaults to NO ACTION, and Oracle rejects it spelled out, so the default is spelled by omission.
+// WARN: Every engine defaults to NO ACTION, and Oracle rejects it spelled out, so the default is spelled by omission.
 export const referentialActionClauses = ({
   onDelete,
   onUpdate,

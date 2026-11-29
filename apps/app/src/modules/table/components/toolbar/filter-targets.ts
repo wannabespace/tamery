@@ -15,8 +15,7 @@ import { isJsonColumn } from './filter-composer'
 const JSON_KEYS = 50
 const ARRAY_INDEX = /^\d+$/u
 
-// oxlint-disable-next-line tamery/no-comments
-// SQLite and SQL Server hand a JSON column over as its text.
+// WARN: SQLite and SQL Server hand a JSON column over as its text.
 const valueAt = (value: unknown, path: JsonPath) => {
   let current = typeof value === 'string' ? tryParseJson(value) : value
   for (const step of path) {
@@ -91,8 +90,7 @@ export const useFilterTargets = (
     .toSorted(([, a], [, b]) => b.length - a.length)
     .slice(0, JSON_KEYS)
     .map(([step, entries]) => ({
-      // oxlint-disable-next-line tamery/no-comments
-      // A dotted key cannot be typed back into the field, so it is filtered whole rather than browsed.
+      // WARN: A dotted key cannot be typed back into the field, so it is filtered whole rather than browsed.
       nested:
         !String(step).includes('.') &&
         entries.some(({ value }) => isNested(value)),

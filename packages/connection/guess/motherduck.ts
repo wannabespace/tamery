@@ -58,8 +58,7 @@ export const guessMotherduck = (text: string): DatabaseGuess | null => {
   return parts ? { format: 'url', parts: motherduck(parts, text) } : null
 }
 
-// oxlint-disable-next-line tamery/no-comments
-// Check after every URL, or an `.env` naming another database loses to its token.
+// WARN: Check after every URL, or an `.env` naming another database loses to its token.
 export const guessMotherduckToken = (text: string): DatabaseGuess | null => {
   const parts = tokenVariable(text)
   return parts ? { format: 'env', parts: motherduck(parts, text) } : null

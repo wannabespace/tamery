@@ -10,8 +10,7 @@ const SSH_SECRET_PARAMS = [
   SSH_PARAMS.passphrase,
 ] as const
 
-// oxlint-disable-next-line tamery/no-comments
-// Sync with the secret params `ssl/*.ts`, `ssh/`, ClickHouse (`http_header_*`) and MongoDB read. `sslkey` stays out: it is a file path.
+// WARN: Sync with the secret params `ssl/*.ts`, `ssh/`, ClickHouse (`http_header_*`) and MongoDB read. `sslkey` stays out: it is a file path.
 const SECRET_PARAMS = [
   ...SSH_SECRET_PARAMS,
   'access_token',
@@ -31,8 +30,7 @@ const getUrl = (connectionString: string) => {
   return url
 }
 
-// oxlint-disable-next-line tamery/no-comments
-// `strip` empties a secret rather than dropping it, so another device knows which ones to ask for.
+// WARN: `strip` empties a secret rather than dropping it, so another device knows which ones to ask for.
 export const connectionSecrets = {
   forSync: (connectionString: string, syncType: SyncType) => {
     if (syncType === SyncType.CloudWithoutConnectionString) {
@@ -62,8 +60,7 @@ export const connectionSecrets = {
     const params = lowercaseKeys(searchParams)
     return SECRET_PARAMS.filter((param) => params.get(param) === '')
   },
-  // oxlint-disable-next-line tamery/no-comments
-  // Security: secrets restore only while nothing but the database changed, or an editor of a shared connection could point this device's secrets at their own host.
+  // WARN: Security: secrets restore only while nothing but the database changed, or an editor of a shared connection could point this device's secrets at their own host.
   restore: (
     connectionString: string,
     { isPasswordExists, local }: { isPasswordExists: boolean; local: string }

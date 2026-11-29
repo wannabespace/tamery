@@ -7,8 +7,7 @@ export const AI_KEY_PROVIDERS = {
 
 export type AiKeyProvider = keyof typeof AI_KEY_PROVIDERS
 
-// oxlint-disable-next-line tamery/no-comments
-// Default first; Anthropic's models take no audio.
+// WARN: Default first; Anthropic's models take no audio.
 const DICTATION_MODELS: Record<AiKeyProvider, { id: string; name: string }[]> =
   {
     anthropic: [],

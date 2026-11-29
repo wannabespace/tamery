@@ -12,8 +12,7 @@ let client: PostHog | null = null
 
 const DO_NOT_TRACK = /^(?:1|true)$/iu.test(process.env.DO_NOT_TRACK ?? '')
 
-// oxlint-disable-next-line tamery/no-comments
-/** Properties carry enums and counts only, never names, SQL, values or error messages (the privacy policy promises it). */
+/** WARN: Properties carry enums and counts only, never names, SQL, values or error messages (the privacy policy promises it). */
 export const analytics = {
   capture: (
     event: string,
@@ -41,7 +40,6 @@ export const analytics = {
         })
       }
     }),
-  // oxlint-disable-next-line tamery/no-comments
-  /** Every command exits through `process.exit`, which drops whatever has not been sent. */
+  /** WARN: Every command exits through `process.exit`, which drops whatever has not been sent. */
   shutdown: () => silently(() => client?.shutdown(SHUTDOWN_TIMEOUT_MS)),
 }

@@ -173,8 +173,7 @@ export const ChatConversation = ({
           </ItemGroup>
         )}
         {canReply ? (
-          // oxlint-disable-next-line tamery/no-comments
-          // One element in both layouts, so the composer keeps its draft and focus while it glides.
+          // WARN: One element in both layouts, so the composer keeps its draft and focus while it glides.
           <motion.div layout="position" transition={COMPOSER_TRANSITION}>
             <ChatInput
               key={session.chatId}

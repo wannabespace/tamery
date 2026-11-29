@@ -79,8 +79,7 @@ export const RunsOn = () => {
           )}
         </TooltipTrigger>
         <TooltipContent side="bottom">
-          {/* oxlint-disable-next-line tamery/no-comments */}
-          {/* Tooltip content is a flex row: one span keeps the sentence and its command on one line. */}
+          {/* WARN: Tooltip content is a flex row: one span keeps the sentence and its command on one line. */}
           <span>
             {down ? (
               <>

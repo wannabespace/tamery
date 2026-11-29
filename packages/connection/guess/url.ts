@@ -11,8 +11,7 @@ import { adoPairs, adoParts } from './ado'
 import type { DatabaseGuess } from './types'
 
 const URL_PATTERN = /(?:jdbc:)?(?<scheme>[a-z][\w+.-]*):\/\/[^\s"'`<>]+/giu
-// oxlint-disable-next-line tamery/no-comments
-// The lookbehind keeps the `]` that closes an IPv6 host (`postgres://[::1]`).
+// WARN: The lookbehind keeps the `]` that closes an IPv6 host (`postgres://[::1]`).
 const TRAILING_PUNCTUATION = /(?<!\[[\da-f:.%]*)[.,;:)\]]+$/iu
 const WEB_SCHEME = /^https?:/iu
 const SECURE_VALUES = new Set(['1', 'true'])
@@ -55,8 +54,7 @@ const guessOfUrl = ({ type, url: candidate }: FoundUrl): DatabaseGuess => {
   const user = takeParam(params, ['user', 'username'])
   const password = takeParam(params, ['password'])
   const database = takeParam(params, ['database', 'databasename', 'dbname'])
-  // oxlint-disable-next-line tamery/no-comments
-  // clickhouse-go's DSN names the transport in `secure`, a parameter the ClickHouse client refuses.
+  // WARN: clickhouse-go's DSN names the transport in `secure`, a parameter the ClickHouse client refuses.
   const secure =
     type === ConnectionType.ClickHouse ? takeParam(params, ['secure']) : ''
   const https = secure ? SECURE_VALUES.has(secure.toLowerCase()) : parts.https
@@ -105,8 +103,7 @@ export const guessGoDsn = (text: string): DatabaseGuess | null => {
 const CLICKHOUSE_NAME = /clickhouse/iu
 const MULTI_SEGMENT_PATH = /^\/[^/]+\/./u
 
-// oxlint-disable-next-line tamery/no-comments
-// Keep after the other detectors, or any `APP_URL=https://…` wins.
+// WARN: Keep after the other detectors, or any `APP_URL=https://…` wins.
 export const guessWebUrl = (
   text: string,
   context = text,

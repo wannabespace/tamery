@@ -59,8 +59,7 @@ const machineArgs = {
   },
 } satisfies ArgsDef
 
-// oxlint-disable-next-line tamery/no-comments
-// A parent's `run` would also run after each subcommand's, so plain `tamery machine` is the hidden default `start`.
+// WARN: A parent's `run` would also run after each subcommand's, so plain `tamery machine` is the hidden default `start`.
 const machineCommand = defineCommand({
   args: machineArgs,
   default: 'start',
@@ -104,8 +103,7 @@ const machineCommand = defineCommand({
   },
 })
 
-// oxlint-disable-next-line tamery/no-comments
-/** A tested connection's driver keeps its pool open, which would keep the process from ever exiting. */
+/** WARN: A tested connection's driver keeps its pool open, which would keep the process from ever exiting. */
 const exitingWhenDone =
   <T extends ArgsDef>(run: (context: CommandContext<T>) => unknown) =>
   async (context: CommandContext<T>) => {

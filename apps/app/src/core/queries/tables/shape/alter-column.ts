@@ -22,8 +22,7 @@ const restatedType = ({
   return sql.raw(kept ? `${columnType} ${kept}` : columnType)
 }
 
-// oxlint-disable-next-line tamery/no-comments
-// MySQL drops the comment on a MODIFY or CHANGE COLUMN that does not restate it.
+// WARN: MySQL drops the comment on a MODIFY or CHANGE COLUMN that does not restate it.
 export const mysqlColumnDefinition = (
   target: Pick<AlterColumnTarget, 'original' | 'type'>,
   comment = target.original.comment
@@ -65,8 +64,7 @@ export const alterColumnStatement = (
       .compile()
   }
 
-  // oxlint-disable-next-line tamery/no-comments
-  // Oracle refuses to restate a nullability the column already has (ORA-01442, ORA-01451), and a LOB's own type (ORA-22859).
+  // WARN: Oracle refuses to restate a nullability the column already has (ORA-01442, ORA-01451), and a LOB's own type (ORA-22859).
   if (dialect === Dialect.Oracle) {
     const newType = retyped ? sql` ${sql.raw(columnType)}` : sql``
     const nullability =
@@ -94,9 +92,8 @@ export const alterColumnStatement = (
     .compile()
 }
 
-// oxlint-disable-next-line tamery/no-comments
 /**
- * DuckDB takes one change per ALTER TABLE, so a retype and a nullability change are two statements. A renamed enum value
+ * WARN: DuckDB takes one change per ALTER TABLE, so a retype and a nullability change are two statements. A renamed enum value
  * moves its rows in the retype, which fails on a value the new type lacks.
  */
 export const duckdbAlterColumnStatements = (

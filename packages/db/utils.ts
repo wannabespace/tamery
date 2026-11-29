@@ -4,8 +4,7 @@ import { customType } from 'drizzle-orm/pg-core'
 
 import { env } from './env'
 
-// oxlint-disable-next-line tamery/no-comments
-// Never collapse the decrypt loop to the current key: rows written before a rotation would stop opening.
+// WARN: Never collapse the decrypt loop to the current key: rows written before a rotation would stop opening.
 export const resolveKeyring = (secrets: string) => {
   const { all, current } = parseKeyring(secrets)
 

@@ -36,8 +36,7 @@ export const setIsSubscriptionDialogOpen = (
       ({
         ...state,
         isSubscriptionDialogOpen: isOpen,
-        // oxlint-disable-next-line tamery/no-comments
-        // Kept on close, so the dialog fades out with the text it showed.
+        // WARN: Kept on close, so the dialog fades out with the text it showed.
         upgradeHint: isOpen ? hint : state.upgradeHint,
         offerAiKey: isOpen ? offerAiKey : state.offerAiKey,
       }) satisfies typeof state

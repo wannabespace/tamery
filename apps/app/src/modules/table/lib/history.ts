@@ -84,8 +84,7 @@ export const stagedHistory = memoize(
   }
 )
 
-// oxlint-disable-next-line tamery/no-comments
-// App-wide, not on the grid: removing a filter chip unmounts the focused control, and only the active tab's table is mounted.
+// WARN: App-wide, not on the grid: removing a filter chip unmounts the focused control, and only the active tab's table is mounted.
 export const useStagedHistoryHotkeys = (
   history: ReturnType<typeof stagedHistory>
 ) =>

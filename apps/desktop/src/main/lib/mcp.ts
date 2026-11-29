@@ -105,8 +105,7 @@ const handle = async (req: IncomingMessage, res: ServerResponse) => {
     res.writeHead(401).end()
     return
   }
-  // oxlint-disable-next-line tamery/no-comments
-  // Stays lazy so the SDK and its zod schemas, most of main's bundle, don't load at startup.
+  // WARN: Stays lazy so the SDK and its zod schemas, most of main's bundle, don't load at startup.
   const sdk = await Result.tryPromise(() =>
     Promise.all([
       import('@modelcontextprotocol/sdk/server/streamableHttp.js'),
@@ -172,8 +171,7 @@ const handle = async (req: IncomingMessage, res: ServerResponse) => {
     ...store.get('clients'),
     [client.name]: { lastSeenAt: now, version: client.version },
   })
-  // oxlint-disable-next-line tamery/no-comments
-  // The SDK aborts a tool call only on `notifications/cancelled`, which a client that drops the HTTP request never sends.
+  // WARN: The SDK aborts a tool call only on `notifications/cancelled`, which a client that drops the HTTP request never sends.
   const requestIds = [body]
     .flat()
     .flatMap((message) => (isJSONRPCRequest(message) ? [message.id] : []))
@@ -207,8 +205,7 @@ const start = async () => {
   const opened = await Result.tryPromise(() => once(listening, 'listening'))
   if (opened.isErr()) {
     server = toError(opened.error.cause)
-    // oxlint-disable-next-line tamery/no-comments
-    // Whatever holds the port may have the token from an agent configured for Tamery; one that took it and left keeps it valid.
+    // WARN: Whatever holds the port may have the token from an agent configured for Tamery; one that took it and left keeps it valid.
     if (hasErrnoCode(server, 'EADDRINUSE')) {
       store.set('token', newToken())
     }

@@ -23,8 +23,7 @@ export const SSH_RULES: DiagnosisRule[] = [
       hint: 'Its sshd forbids forwarding to the database (AllowTcpForwarding or PermitOpen). Ask its admin to allow it for your SSH user.',
       title: "The SSH host doesn't allow port forwarding",
     }),
-    // oxlint-disable-next-line tamery/no-comments
-    // OpenSSH describes a forbidden forward only as `open failed`; the reason code is gone by here.
+    // WARN: OpenSSH describes a forbidden forward only as `open failed`; the reason code is gone by here.
     match:
       /channel open failure: (?:administratively prohibited|open failed)/iu,
     tunnel: true,

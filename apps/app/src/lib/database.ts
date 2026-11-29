@@ -13,8 +13,7 @@ const DATABASE_NAME = `${GITHUB_REPO_NAME}.sqlite`
 const OPEN_DATABASE_RETRIES = 2
 const OPEN_DATABASE_RETRY_DELAY = 500
 
-// oxlint-disable-next-line tamery/no-comments
-// OPFSCoopSyncVFS throws NoModificationAllowedError on a reloaded tab's `.ahp-*` dir until the browser frees its handles.
+// WARN: OPFSCoopSyncVFS throws NoModificationAllowedError on a reloaded tab's `.ahp-*` dir until the browser frees its handles.
 const databaseResult = await Result.tryPromise(
   () => openBrowserWASQLiteOPFSDatabase({ databaseName: DATABASE_NAME }),
   {

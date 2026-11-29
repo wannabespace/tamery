@@ -123,8 +123,7 @@ export const guessSsh = (
     command = match
     rest.push(
       ...match.assignments,
-      // oxlint-disable-next-line tamery/no-comments
-      // Not a bare re-join (splits a quoted argument again) nor shell-quote's `quote` (escapes `:@?=`, which the URL and env readers then miss).
+      // WARN: Not a bare re-join (splits a quoted argument again) nor shell-quote's `quote` (escapes `:@?=`, which the URL and env readers then miss).
       ...commands
         .toSpliced(commandAt, 1)
         .map((words) =>

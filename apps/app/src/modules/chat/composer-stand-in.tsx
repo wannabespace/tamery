@@ -40,8 +40,7 @@ export const ChatIntroHeading = () => (
   </h2>
 )
 
-// oxlint-disable-next-line tamery/no-comments
-// Hook-free: the boot shell renders it in Node.
+// WARN: Hook-free: the boot shell renders it in Node.
 export const ComposerStandIn = (props: ComponentProps<'textarea'>) => (
   <div className={cn(CHAT_LAYOUT, CHAT_EMPTY_LAYOUT)}>
     <ChatIntroHeading />
@@ -71,8 +70,7 @@ const currentStandIn = () =>
         '.shell-chat [data-shell-composer]'
       )
 
-// oxlint-disable-next-line tamery/no-comments
-// Call before the boot shell goes: the removed textarea still holds what was typed into it.
+// WARN: Call before the boot shell goes: the removed textarea still holds what was typed into it.
 export const holdShellComposer = () => {
   typedInto = { resolved: true, textarea: currentStandIn() }
 }
@@ -88,8 +86,7 @@ export const adoptStandIn =
     textarea.setSelectionRange(textarea.value.length, textarea.value.length)
   }
 
-// oxlint-disable-next-line tamery/no-comments
-// Null for empty text, so a saved draft still wins.
+// WARN: Null for empty text, so a saved draft still wins.
 export const standInText = () => currentStandIn()?.value || null
 
 export const releaseStandIn = () => {

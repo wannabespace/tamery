@@ -25,8 +25,7 @@ import { oracleFunctions } from './oracle'
 
 const mssqlType = sql<string>`TYPE_NAME(pa.user_type_id)`
 
-// oxlint-disable-next-line tamery/no-comments
-// Without its length or precision a parameter comes back as varchar(1) or decimal(18,0).
+// WARN: Without its length or precision a parameter comes back as varchar(1) or decimal(18,0).
 const mssqlParameterType = sql<string>`CONCAT(${mssqlType}, CASE
   WHEN ${mssqlType} IN ('varchar', 'varbinary', 'char', 'binary') THEN CONCAT('(', IIF(pa.max_length = -1, 'max', CAST(pa.max_length AS varchar(10))), ')')
   WHEN ${mssqlType} IN ('nvarchar', 'nchar') THEN CONCAT('(', IIF(pa.max_length = -1, 'max', CAST(pa.max_length / 2 AS varchar(10))), ')')
@@ -35,13 +34,11 @@ const mssqlParameterType = sql<string>`CONCAT(${mssqlType}, CASE
   ELSE ''
 END)`
 
-// oxlint-disable-next-line tamery/no-comments
-// A parameter default, READONLY and WITH options live only in the header text; a signature rebuilt from the catalog drops them.
+// WARN: A parameter default, READONLY and WITH options live only in the header text; a signature rebuilt from the catalog drops them.
 const mssqlHeaderOptions = /[=]|\bREADONLY\b|\bWITH\b/iu
 const mssqlSchemaBindingOnly = /\bWITH\s+SCHEMABINDING(?=\s+AS\s*$)/iu
 
-// oxlint-disable-next-line tamery/no-comments
-// GROUP_CONCAT silently truncates at group_concat_max_len; a capped signature must read as unreadable.
+// WARN: GROUP_CONCAT silently truncates at group_concat_max_len; a capped signature must read as unreadable.
 const mysqlArguments = sql<string | null>`(
   SELECT GROUP_CONCAT(
     CONCAT_WS(' ', NULLIF(pm.PARAMETER_MODE, 'IN'), pm.PARAMETER_NAME, pm.DTD_IDENTIFIER)
@@ -74,8 +71,7 @@ export const functionsType = type({
   ...item,
   args: item.args ?? null,
   behavior: item.behavior || '',
-  // oxlint-disable-next-line tamery/no-comments
-  // Only blank lines go: PL/Python bodies break if the first line's indent is trimmed.
+  // WARN: Only blank lines go: PL/Python bodies break if the first line's indent is trimmed.
   body: item.body?.replace(/^\s*\n/u, '').trimEnd() || '',
   custom: !!custom,
   extras: item.extras || '',

@@ -61,8 +61,7 @@ export const chatSession = {
     const existing = await findOwnedChat()
 
     if (!existing && data.subagent) {
-      // oxlint-disable-next-line tamery/no-comments
-      // A subagent hangs off a top-level chat of the same user and resource, never off another subagent.
+      // WARN: A subagent hangs off a top-level chat of the same user and resource, never off another subagent.
       const parent = await db.query.chats.findFirst({
         columns: { connectionResourceId: true, parentChatId: true },
         where: {

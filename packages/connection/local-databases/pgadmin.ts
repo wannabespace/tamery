@@ -18,8 +18,7 @@ const serverSchema = type({
 
 export const pgAdmin: Finder = {
   read: (file) => {
-    // oxlint-disable-next-line tamery/no-comments
-    // readOnly also keeps SQLite from creating the file when pgAdmin was never installed.
+    // WARN: readOnly also keeps SQLite from creating the file when pgAdmin was never installed.
     using database = new DatabaseSync(file, { readOnly: true })
     return validEntries(
       serverSchema,

@@ -18,8 +18,7 @@ export const createViewQuery = ({
 
   return createQuery({
     query: {
-      // oxlint-disable-next-line tamery/no-comments
-      // POPULATE is refused on ClickHouse Cloud and Replicated databases.
+      // WARN: POPULATE is refused on ClickHouse Cloud and Replicated databases.
       clickhouse: (db) =>
         materialized
           ? sql`create materialized view ${sql.id(schema, view)} engine = MergeTree order by tuple() as ${definition}`.execute(

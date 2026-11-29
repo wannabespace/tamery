@@ -54,8 +54,7 @@ type YN = 'N' | 'Y'
 
 interface AllUsers {
   USERNAME: string
-  // oxlint-disable-next-line tamery/no-comments
-  /** 12c and up: `Y` for the accounts Oracle ships. */
+  /** WARN: 12c and up: `Y` for the accounts Oracle ships. */
   ORACLE_MAINTAINED: YN
 }
 
@@ -116,8 +115,7 @@ interface AllConstraints {
   CONSTRAINT_NAME: string
   CONSTRAINT_TYPE: 'C' | 'O' | 'P' | 'R' | 'U' | 'V'
   TABLE_NAME: string
-  // oxlint-disable-next-line tamery/no-comments
-  /** 12c and up; SEARCH_CONDITION is a LONG, which no SQL function takes. */
+  /** WARN: 12c and up; SEARCH_CONDITION is a LONG, which no SQL function takes. */
   SEARCH_CONDITION_VC: string | null
   R_OWNER: string | null
   R_CONSTRAINT_NAME: string | null
@@ -165,8 +163,7 @@ interface AllIndExpressions {
   INDEX_NAME: string
   TABLE_OWNER: string
   TABLE_NAME: string
-  // oxlint-disable-next-line tamery/no-comments
-  /** A LONG, which no SQL function takes. */
+  /** WARN: A LONG, which no SQL function takes. */
   COLUMN_EXPRESSION: string | null
   COLUMN_POSITION: number
 }
@@ -184,8 +181,7 @@ interface AllTriggers {
   WHEN_CLAUSE: string | null
   STATUS: 'DISABLED' | 'ENABLED'
   ACTION_TYPE: string
-  // oxlint-disable-next-line tamery/no-comments
-  /** A LONG, which no SQL function takes. */
+  /** WARN: A LONG, which no SQL function takes. */
   TRIGGER_BODY: string | null
 }
 

@@ -216,8 +216,7 @@ export const useGridCursor = ({
         cursor: position,
         peek: false,
       }))
-      // oxlint-disable-next-line tamery/no-comments
-      // The cursor cell renders after the store update; scrolling here, not on cell mount, keeps virtualized remounts from yanking the scroll back.
+      // WARN: The cursor cell renders after the store update; scrolling here, not on cell mount, keeps virtualized remounts from yanking the scroll back.
       requestAnimationFrame(() => {
         const scroller = scrollRef.current
         const element = cursor.element()

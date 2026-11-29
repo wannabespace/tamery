@@ -33,14 +33,12 @@ export const shareUnlockErrors = {
 }
 
 const shareView = type({
-  // oxlint-disable-next-line tamery/no-comments
-  // Every column of the table, which ClickHouse and SQLite bind filter values by.
+  // WARN: Every column of the table, which ClickHouse and SQLite bind filter values by.
   columnTypes: type({ id: 'string', type: 'string' }).array(),
   columns: type({ id: 'string', kind: columnKind, type: 'string | null' })
     .array()
     .atLeastLength(1),
-  // oxlint-disable-next-line tamery/no-comments
-  // The proxy compiles a share's filters itself, so it never runs SQL a client wrote.
+  // WARN: The proxy compiles a share's filters itself, so it never runs SQL a client wrote.
   filters: activeFilter
     .narrow(
       (filter, ctx) =>
@@ -66,13 +64,11 @@ export const shareSaveInput = shareView
     connectionResourceId: 'string.uuid',
     description: 'string | null',
     expiresAt: 'Date | null',
-    // oxlint-disable-next-line tamery/no-comments
-    /** Left out creates a new share. */
+    /** WARN: Left out creates a new share. */
     'id?': 'string.uuid',
     maxRows: shareMaxRows,
     name: 'string > 0',
-    // oxlint-disable-next-line tamery/no-comments
-    /** Left out keeps the current password; `null` removes it. */
+    /** WARN: Left out keeps the current password; `null` removes it. */
     'password?': `string >= ${SHARE_PASSWORD_MIN_LENGTH} | null`,
     refresh: type.valueOf(ShareRefresh),
   })

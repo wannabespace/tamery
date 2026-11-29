@@ -3,24 +3,20 @@ import { pathToFileURL } from 'node:url'
 
 import { localPath } from '../../../local-path'
 
-// oxlint-disable-next-line tamery/no-comments
-// `diagnose-sqlite` matches this message.
+// WARN: `diagnose-sqlite` matches this message.
 const MISSING_FILE = 'unable to open database file'
 
-// oxlint-disable-next-line tamery/no-comments
-// The driver waits for a lock synchronously, blocking the whole desktop database process, so keep this short.
+// WARN: The driver waits for a lock synchronously, blocking the whole desktop database process, so keep this short.
 const BUSY_TIMEOUT_MS = 2000
 
 let isConfined = false
 
-// oxlint-disable-next-line tamery/no-comments
-// Security: `ATTACH` and `VACUUM INTO` would reach other files; a plain `VACUUM` names none, so it still runs.
+// WARN: Security: `ATTACH` and `VACUUM INTO` would reach other files; a plain `VACUUM` names none, so it still runs.
 export const confineSqliteFiles = () => {
   isConfined = true
 }
 
-// oxlint-disable-next-line tamery/no-comments
-// `mode=rw` fails on a missing file instead of creating an empty database at a mistyped path.
+// WARN: `mode=rw` fails on a missing file instead of creating an empty database at a mistyped path.
 export const openDatabase = (connectionString: string) => {
   const file = localPath.getDatabaseFile(connectionString)
   if (!file) {

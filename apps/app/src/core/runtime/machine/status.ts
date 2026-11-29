@@ -37,8 +37,7 @@ const reportOnce = (event: 'machine_outdated' | 'machine_unreachable') => {
   }
 }
 
-// oxlint-disable-next-line tamery/no-comments
-/** Without the machine's name, which the UI shows masked beside it. */
+/** WARN: Without the machine's name, which the UI shows masked beside it. */
 export const getMachineStatusMessage = (status: MachineStatus) => {
   if (status.state === 'connected') {
     return 'Connected.'
@@ -79,8 +78,7 @@ const toUnreachable = async (
   const answers = isLoopbackUrl(pairing.url)
     ? await Promise.allSettled(
         ['loopback-network', 'local-network'].map((name) =>
-          // oxlint-disable-next-line tamery/no-comments
-          // Neither name is a `PermissionName` in the DOM typings yet; a browser that does not know one rejects it.
+          // WARN: Neither name is a `PermissionName` in the DOM typings yet; a browser that does not know one rejects it.
           navigator.permissions.query({ name: name as PermissionName })
         )
       )
@@ -92,8 +90,7 @@ const toUnreachable = async (
 
 export const forget = (pairing: MachinePairing) => {
   const message = `The machine on ${pairing.name} no longer knows this browser. Connect again from Settings → Machines.`
-  // oxlint-disable-next-line tamery/no-comments
-  // A late answer for a pairing this browser already replaced must not clear the new one.
+  // WARN: A late answer for a pairing this browser already replaced must not clear the new one.
   if (machinePairings.get()[pairing.machineId]?.secret === pairing.secret) {
     clearMachinePairing(pairing)
     toast.error(message, { id: 'machine-forgotten' })
@@ -138,9 +135,8 @@ export const statusQueryOptions = (pairing: MachinePairing | null) =>
 export const useMachineStatus = (pairing: MachinePairing | null) =>
   useQuery(statusQueryOptions(pairing)).data ?? null
 
-// oxlint-disable-next-line tamery/no-comments
 /**
- * Every call asks `hello` first, never a cached answer: the machine may have stopped since and another process taken its port,
+ * WARN: Every call asks `hello` first, never a cached answer: the machine may have stopped since and another process taken its port,
  * which must not receive the secret. Calls made together share one `hello`.
  */
 export const ensureConnected = async (pairing: MachinePairing) => {

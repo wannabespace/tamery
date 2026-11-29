@@ -69,8 +69,7 @@ const ShortcutTooltip = ({
   )
 }
 
-// oxlint-disable-next-line tamery/no-comments
-// Pass no `shortcut` while the control is disabled or the key does not fire here.
+// WARN: Pass no `shortcut` while the control is disabled or the key does not fire here.
 const Tooltip = ({
   shortcut,
   ...props

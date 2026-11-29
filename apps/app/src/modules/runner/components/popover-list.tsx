@@ -55,8 +55,7 @@ export const ActionItem = ({
   <AppContextMenu
     items={actions}
     contentProps={{
-      // oxlint-disable-next-line tamery/no-comments
-      // Assumes no other cmdk Command is mounted.
+      // WARN: Assumes no other cmdk Command is mounted.
       finalFocus: () =>
         document.querySelector<HTMLElement>('[cmdk-input]')?.focus(),
     }}

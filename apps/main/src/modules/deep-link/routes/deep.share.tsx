@@ -3,8 +3,7 @@ import { type } from 'arktype'
 
 export const Route = createFileRoute('/deep/share')({
   validateSearch: type({
-    // oxlint-disable-next-line tamery/no-comments
-    // Without the leading slash, `@host` appended to the share origin names another host.
+    // WARN: Without the leading slash, `@host` appended to the share origin names another host.
     path: /^\//u,
   }),
   beforeLoad: ({ context, search: { path } }) => {

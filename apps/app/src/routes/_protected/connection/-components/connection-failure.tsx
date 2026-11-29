@@ -54,8 +54,7 @@ export const ConnectionFailure = ({
             variant="outline"
             onClick={() => {
               posthog.capture('connection_retried')
-              // oxlint-disable-next-line tamery/no-comments
-              // A failed query stays failed for an error boundary until its reset boundary lets it retry on mount.
+              // WARN: A failed query stays failed for an error boundary until its reset boundary lets it retry on mount.
               queryErrors.reset()
               reset()
             }}

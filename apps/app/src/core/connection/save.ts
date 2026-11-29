@@ -80,13 +80,11 @@ export const saveConnectionString = async ({
   const existingResource = findResource(connectionId, resource)
   const resourceId = existingResource?.id ?? v7()
 
-  // oxlint-disable-next-line tamery/no-comments
-  // Before mutateOffline: in a tab that is not the outbox leader, commit runs push synchronously, and push reads the string.
+  // WARN: Before mutateOffline: in a tab that is not the outbox leader, commit runs push synchronously, and push reads the string.
   write()
   const tx = mutateOffline(() => {
     if (writeRow) {
-      // oxlint-disable-next-line tamery/no-comments
-      // An empty password on a device that never had it means "not known here", not "none": clearing the flag would stop every device asking for it.
+      // WARN: An empty password on a device that never had it means "not known here", not "none": clearing the flag would stop every device asking for it.
       writeRow(
         record.isPasswordPopulated ||
           !!foundConnectionString ||
@@ -110,8 +108,7 @@ export const saveConnectionString = async ({
   const settle = async () => {
     const persisted = await Result.tryPromise(() => tx.when('settled'))
     if (persisted.isOk()) {
-      // oxlint-disable-next-line tamery/no-comments
-      // After the server holds the row, which the machine checks first, and before the connection opens, which needs what the machine keeps. A failure only toasts, never fails the save.
+      // WARN: After the server holds the row, which the machine checks first, and before the connection opens, which needs what the machine keeps. A failure only toasts, never fails the save.
       const sent = await Result.tryPromise(async () => {
         await (foundConnectionString
           ? machine.keepFoundPassword({
@@ -168,8 +165,7 @@ const saveConnection = async (
         updatedAt,
       }),
   })
-  // oxlint-disable-next-line tamery/no-comments
-  // The cloud proxy and a machine both read the server's row, so it must hold it before the connection opens.
+  // WARN: The cloud proxy and a machine both read the server's row, so it must hold it before the connection opens.
   if ((!window.electron || runsOn !== THIS_COMPUTER) && navigator.onLine) {
     const persisted = await saved.settled
     if (persisted.isErr()) {

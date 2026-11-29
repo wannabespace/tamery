@@ -26,8 +26,7 @@ export const PromptMenu = ({
 }) => {
   const listRef = useRef<HTMLDivElement>(null)
 
-  // oxlint-disable-next-line tamery/no-comments
-  // The arrows reach the menu through the textarea, never cmdk's own keys, so cmdk never scrolls its selection into view.
+  // WARN: The arrows reach the menu through the textarea, never cmdk's own keys, so cmdk never scrolls its selection into view.
   useEffect(() => {
     listRef.current
       ?.querySelector(

@@ -62,8 +62,7 @@ const createSyncTracker = (): SyncTracker => {
   }
 }
 
-// oxlint-disable-next-line tamery/no-comments
-// Every persisted collection must pass this one version, or they reset each other's tables on every boot; bumping it wipes local data.
+// WARN: Every persisted collection must pass this one version, or they reset each other's tables on every boot; bumping it wipes local data.
 export const PERSISTED_SCHEMA_VERSION = 2
 
 export type SyncMessage<T> =
@@ -118,8 +117,7 @@ export const syncCollectionOptions = <T extends { updatedAt: Date }>(
           write({ key: item.key, type: 'delete' })
           return
         }
-        // oxlint-disable-next-line tamery/no-comments
-        // Always an upsert: `push` may already have written the row as synced, and an `insert` of a differing value throws DuplicateKeySyncError.
+        // WARN: Always an upsert: `push` may already have written the row as synced, and an `insert` of a differing value throws DuplicateKeySyncError.
         write({ type: 'update', value: item.value })
         tracker.markSynced(config.getKey(item.value), item.value.updatedAt)
       }
@@ -153,8 +151,7 @@ export const syncCollectionOptions = <T extends { updatedAt: Date }>(
         const catchUp = async () => {
           try {
             await collection.toArrayWhenReady()
-            // oxlint-disable-next-line tamery/no-comments
-            // Server versions, not visible rows: an unsent insert would come back as a delete racing the outbox, and a pending edit or delete as a new row overwriting the replay.
+            // WARN: Server versions, not visible rows: an unsent insert would come back as a delete racing the outbox, and a pending edit or delete as a new row overwriting the replay.
             const rows = [...collection._state.syncedData.values()].map(
               (item) => ({ id: config.getKey(item), updatedAt: item.updatedAt })
             )
@@ -251,8 +248,7 @@ export const syncCollectionOptions = <T extends { updatedAt: Date }>(
           return
         }
 
-        // oxlint-disable-next-line tamery/no-comments
-        // The server stamps `updatedAt`: the optimistic row's would make the next catch-up resend this row.
+        // WARN: The server stamps `updatedAt`: the optimistic row's would make the next catch-up resend this row.
         if (mutation.type === 'update') {
           const stored = await serverMutation('update')(
             mutation.key,
@@ -265,8 +261,7 @@ export const syncCollectionOptions = <T extends { updatedAt: Date }>(
           return
         }
 
-        // oxlint-disable-next-line tamery/no-comments
-        // A conflicting insert keeps the server's row, which may have another id.
+        // WARN: A conflicting insert keeps the server's row, which may have another id.
         const stored = await serverMutation('insert')(mutation.modified)
         writeSynced?.([{ type: 'update', value: stored ?? mutation.modified }])
       },

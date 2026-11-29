@@ -19,8 +19,7 @@ export interface CellEdit {
 interface CursorState {
   anchor: CellPosition | null
   cursor: CellPosition | null
-  // oxlint-disable-next-line tamery/no-comments
-  /** Its text lives here, not in the field, so an edit survives its row scrolling out and back. */
+  /** WARN: Its text lives here, not in the field, so an edit survives its row scrolling out and back. */
   edit: CellEdit | null
   peek: boolean
 }
@@ -88,8 +87,7 @@ export interface GridCursor {
   change: (text: string | null) => void
   closePeek: () => void
   collapse: () => void
-  // oxlint-disable-next-line tamery/no-comments
-  /** `false` keeps the edit open with the reason the value was rejected. */
+  /** WARN: `false` keeps the edit open with the reason the value was rejected. */
   commit: () => boolean
   dialect: Dialect
   copy: () => void

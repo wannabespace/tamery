@@ -90,8 +90,7 @@ const dataPartText = (part: DataUIPart<ChatDataParts>) => {
 
 const FILE_TOKENS = 1500
 
-// oxlint-disable-next-line tamery/no-comments
-// A file's data URL is base64, never read as text: counting it would drop the whole history to fit one screenshot.
+// WARN: A file's data URL is base64, never read as text: counting it would drop the whole history to fit one screenshot.
 export const estimateTokens = (message: AppUIMessage) =>
   message.parts.reduce(
     (sum, part) =>
@@ -100,8 +99,7 @@ export const estimateTokens = (message: AppUIMessage) =>
     0
   )
 
-// oxlint-disable-next-line tamery/no-comments
-/** The cut lands on a user turn, since providers expect the transcript to open with one. */
+/** WARN: The cut lands on a user turn, since providers expect the transcript to open with one. */
 const fitContext = (messages: AppUIMessage[], budget: number) => {
   let total = messages.reduce(
     (sum, message) => sum + estimateTokens(message),
@@ -128,8 +126,7 @@ export const toModelMessages = (messages: AppUIMessage[]) =>
     tools: chatTools,
   })
 
-// oxlint-disable-next-line tamery/no-comments
-/** Needed in both places: on the system message it caches the tools and instructions, on the request it adds the automatic breakpoint at the last message. */
+/** WARN: Needed in both places: on the system message it caches the tools and instructions, on the request it adds the automatic breakpoint at the last message. */
 const PROMPT_CACHE = {
   anthropic: { cacheControl: { type: 'ephemeral' } },
   openrouter: { cacheControl: { type: 'ephemeral' } },
@@ -142,8 +139,7 @@ export interface ChatStepInput {
   fast?: boolean
   isSubagent?: boolean
   key: PayingKey
-  // oxlint-disable-next-line tamery/no-comments
-  /** The compacted start of the chat; `messages` then holds only what came after it. */
+  /** WARN: The compacted start of the chat; `messages` then holds only what came after it. */
   summary?: string
   connection: ChatConnection
   limits: AgentBudget

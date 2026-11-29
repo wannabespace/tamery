@@ -14,12 +14,10 @@ import {
   timedOutUnderLock,
 } from '~/lib/stripe'
 
-// oxlint-disable-next-line tamery/no-comments
-// Conar's subscriptions share this table without a price id; they never grant Tamery's plan.
+// WARN: Conar's subscriptions share this table without a price id; they never grant Tamery's plan.
 export const tamerySubscriptions = isNotNull(subscriptions.stripePriceId)
 
-// oxlint-disable-next-line tamery/no-comments
-// The owner's seat has no `subscription_seats` row.
+// WARN: The owner's seat has no `subscription_seats` row.
 export const OWNER_SEATS = 1
 const TRIAL_TEAM_SEATS = 2
 const ENDED_STATUSES = new Set<SubscriptionStatus>([
@@ -60,8 +58,7 @@ export const getSubscriptions = (userId: string) =>
           and(
             eq(subscriptions.plan, 'team'),
             inArray(subscriptions.status, [...ACTIVE_SUBSCRIPTION_STATUSES]),
-            // oxlint-disable-next-line tamery/no-comments
-            // ARRAY() runs the seat lookup once so both OR sides use an index; `IN (subquery)` scans every subscription per request.
+            // WARN: ARRAY() runs the seat lookup once so both OR sides use an index; `IN (subquery)` scans every subscription per request.
             sql`${subscriptions.id} = ANY(ARRAY(${db
               .select({ id: subscriptionSeats.subscriptionId })
               .from(subscriptionSeats)
@@ -69,8 +66,7 @@ export const getSubscriptions = (userId: string) =>
                 users,
                 eq(users.normalizedEmail, subscriptionSeats.normalizedEmail)
               )
-              // oxlint-disable-next-line tamery/no-comments
-              // An unverified email would let anyone claim a seat meant for its owner.
+              // WARN: An unverified email would let anyone claim a seat meant for its owner.
               .where(
                 and(eq(users.id, userId), eq(users.emailVerified, true))
               )}))`
@@ -103,8 +99,7 @@ const storeSubscription = (stripeSubscriptionId: string) =>
 
     await tx.execute(LOCK_TIMEOUT)
 
-    // oxlint-disable-next-line tamery/no-comments
-    // Held across the Stripe read: two deliveries that read in one order and write in the other would store the older state.
+    // WARN: Held across the Stripe read: two deliveries that read in one order and write in the other would store the older state.
     await tx.execute(
       sql`SELECT pg_advisory_xact_lock(hashtext(${stripeSubscriptionId}))`
     )
@@ -162,8 +157,7 @@ const storeSubscription = (stripeSubscriptionId: string) =>
         .for('key share')
 
       if (!owner) {
-        // oxlint-disable-next-line tamery/no-comments
-        // A checkout finished or a renewal after the deletion would keep billing an account that no longer exists.
+        // WARN: A checkout finished or a renewal after the deletion would keep billing an account that no longer exists.
         if (
           !ENDED_STATUSES.has(subscription.status) &&
           !subscription.cancel_at_period_end &&
@@ -211,8 +205,7 @@ const storeSubscription = (stripeSubscriptionId: string) =>
       )
   })
 
-// oxlint-disable-next-line tamery/no-comments
-// The only writer of Tamery subscription rows and seats: it stores Stripe's current state, so a replayed or out-of-order event changes nothing.
+// WARN: The only writer of Tamery subscription rows and seats: it stores Stripe's current state, so a replayed or out-of-order event changes nothing.
 export const syncSubscription = async (stripeSubscriptionId: string) => {
   const result = await Result.tryPromise(() =>
     storeSubscription(stripeSubscriptionId)

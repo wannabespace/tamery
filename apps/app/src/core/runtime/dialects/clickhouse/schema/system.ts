@@ -13,8 +13,7 @@ interface DataSkippingIndices {
   table: string
   name: string
   type: string
-  // oxlint-disable-next-line tamery/no-comments
-  /** Missing before 23.x, where `type` carries no parameters. */
+  /** WARN: Missing before 23.x, where `type` carries no parameters. */
   type_full?: string
   expr: string
   granularity: string

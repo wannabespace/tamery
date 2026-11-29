@@ -13,8 +13,7 @@ export const grantPrivilegeQuery = (target: PrivilegeTarget) =>
       duckdb: unsupported('Privileges'),
       mongodb: unsupported('Privileges'),
       mssql: unsupported('Privileges'),
-      // oxlint-disable-next-line tamery/no-comments
-      // A database-wide grant takes a LIKE pattern: unescaped, `my_db` also covers `myXdb`.
+      // WARN: A database-wide grant takes a LIKE pattern: unescaped, `my_db` also covers `myXdb`.
       mysql: async (db) => {
         try {
           await sql`GRANT ${privilegeOn(
@@ -28,8 +27,7 @@ export const grantPrivilegeQuery = (target: PrivilegeTarget) =>
             db
           )
         } catch (error) {
-          // oxlint-disable-next-line tamery/no-comments
-          // MySQL 8 never creates an account through GRANT, and says so in a message that reads like a missing privilege.
+          // WARN: MySQL 8 never creates an account through GRANT, and says so in a message that reads like a missing privilege.
           if (
             error instanceof Error &&
             /not allowed to create a user with grant/iu.test(error.message)

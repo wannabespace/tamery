@@ -9,19 +9,15 @@ export interface AppMenuItem {
   onSelect: () => void
   disabled?: boolean
   variant?: 'default' | 'destructive'
-  // oxlint-disable-next-line tamery/no-comments
-  // Native only; web styles it via `className`/`icon`.
+  // WARN: Native only; web styles it via `className`/`icon`.
   checked?: boolean
-  // oxlint-disable-next-line tamery/no-comments
-  // Native menus show its `sfSymbols` twin; an unmapped icon renders web-only.
+  // WARN: Native menus show its `sfSymbols` twin; an unmapped icon renders web-only.
   icon?: IconSvgElement
   shortcut?: ShortcutId
-  // oxlint-disable-next-line tamery/no-comments
-  // Web only.
+  // WARN: Web only.
   trailing?: ReactNode
   nativeLabel?: string
-  // oxlint-disable-next-line tamery/no-comments
-  // Web only.
+  // WARN: Web only.
   className?: string
 }
 
@@ -56,8 +52,7 @@ export interface AppMenuRadioGroup {
     value: string
     label: string
     disabled?: boolean
-    // oxlint-disable-next-line tamery/no-comments
-    // Web only.
+    // WARN: Web only.
     icon?: IconSvgElement
   }[]
 }

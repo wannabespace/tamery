@@ -7,8 +7,7 @@ import { paint } from './paint'
 
 const STARTUP_TIMEOUT_MS = 3000
 
-// oxlint-disable-next-line tamery/no-comments
-/** The version lands in a shell command, so anything but a version is refused. */
+/** WARN: The version lands in a shell command, so anything but a version is refused. */
 const distTags = type({ latest: 'string.semver', 'next?': 'string.semver' })
 
 let latestVersion: string | null = null
@@ -34,8 +33,7 @@ const fetchLatest = (timeoutMs = STARTUP_TIMEOUT_MS) =>
   })
 
 export const updates = {
-  // oxlint-disable-next-line tamery/no-comments
-  /** Never awaited at startup: the registry must not hold the machine back. */
+  /** WARN: Never awaited at startup: the registry must not hold the machine back. */
   check: async () => {
     const fetched = await fetchLatest()
     if (fetched.isOk() && isNewer(fetched.value)) {

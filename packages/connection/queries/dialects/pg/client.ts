@@ -18,8 +18,7 @@ const POINT_OID = 600
 const TEXT_ARRAY_OID: number = 1009
 const asTextArray = pg.types.getTypeParser(TEXT_ARRAY_OID)
 
-// oxlint-disable-next-line tamery/no-comments
-// Edited cells write this text back verbatim; the default parsers return values Postgres can't re-parse.
+// WARN: Edited cells write this text back verbatim; the default parsers return values Postgres can't re-parse.
 const OIDS_KEPT_AS_POSTGRES_TEXT: [oid: number, arrayOid: number][] = [
   [pg.types.builtins.BYTEA, 1001],
   [pg.types.builtins.CIRCLE, 719],
@@ -37,8 +36,7 @@ for (const [oid, arrayOid] of OIDS_KEPT_AS_POSTGRES_TEXT) {
   pg.types.setTypeParser(arrayOid, asTextArray)
 }
 
-// oxlint-disable-next-line tamery/no-comments
-// pg-pool's `connectionTimeoutMillis` also times the wait for the pooled client, so it is set on the client; pg-pool makes `password` non-enumerable, so a spread drops it.
+// WARN: pg-pool's `connectionTimeoutMillis` also times the wait for the pooled client, so it is set on the client; pg-pool makes `password` non-enumerable, so a spread drops it.
 export class TimedClient extends pg.Client {
   constructor(config?: ClientConfig) {
     super({
@@ -60,8 +58,7 @@ const connect = (options: PoolConfig) =>
     },
   })
 
-// oxlint-disable-next-line tamery/no-comments
-// pg gives this refusal no code, only the message.
+// WARN: pg gives this refusal no code, only the message.
 const refusesTls = (error: unknown) =>
   error instanceof Error &&
   error.message === 'The server does not support SSL connections'
@@ -76,11 +73,9 @@ export const getPool = memoize(async (connectionString: string) => {
     ...(tunnel && { stream: tunnel.socket }),
     Client: TimedClient,
     max: 1,
-    // oxlint-disable-next-line tamery/no-comments
-    // Security: only a function keeps pg from falling back to `PGPASSWORD` and `~/.pgpass`, which would send the stored password to whatever host the string names.
+    // WARN: Security: only a function keeps pg from falling back to `PGPASSWORD` and `~/.pgpass`, which would send the stored password to whatever host the string names.
     password: () => password ?? '',
-    // oxlint-disable-next-line tamery/no-comments
-    // A database can default this off, making `\'` close a string: `readsOnly`, the tokenizer and Kysely's `sql.lit` assume it is on.
+    // WARN: A database can default this off, making `\'` close a string: `readsOnly`, the tokenizer and Kysely's `sql.lit` assume it is on.
     options: '-c standard_conforming_strings=on',
     ssl:
       typeof ssl === 'object' ? readSSLFiles(ssl) : (ssl ?? defaultSSLConfig),

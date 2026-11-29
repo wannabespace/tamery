@@ -10,8 +10,7 @@ import { memoize } from 'memoza'
 import { createStatementRunner } from './driver'
 import type { DialectOptions } from './transport'
 
-// oxlint-disable-next-line tamery/no-comments
-/** A document as it crosses the wire: relaxed Extended JSON, so an `_id` reads `{ $oid: '…' }`. */
+/** WARN: A document as it crosses the wire: relaxed Extended JSON, so an `_id` reads `{ $oid: '…' }`. */
 export type MongoDocument = Record<string, unknown>
 
 export interface MongoFindOptions {
@@ -90,8 +89,7 @@ export interface MongoDatabase {
   ) => Promise<T[]>
   collection: (name: string) => MongoCollection
   collections: () => Promise<{ name: string; type: string }[]>
-  // oxlint-disable-next-line tamery/no-comments
-  /** The server reads a command's first key as its name, so the name comes apart from the options. */
+  /** WARN: The server reads a command's first key as its name, so the name comes apart from the options. */
   command: <T = MongoDocument>(
     name: string,
     fields?: MongoDocument
@@ -104,8 +102,7 @@ export interface MongoDatabase {
   ) => Promise<ResultSet[]>
   name: string
   run: Execute
-  // oxlint-disable-next-line tamery/no-comments
-  /** On a standalone server the calls run one by one, since it has no transactions; `read only` still refuses writes. */
+  /** WARN: On a standalone server the calls run one by one, since it has no transactions; `read only` still refuses writes. */
   transaction: (settings?: TransactionSettings & { commit?: boolean }) => {
     execute: <T>(scope: (tx: MongoDatabase) => Promise<T>) => Promise<T>
   }
@@ -137,8 +134,7 @@ const createMongoDatabase = (
     adminCommand: (name, fields) =>
       documents(`db.${call('adminCommand', { [name]: 1, ...fields })}`),
     collection: (name) => mongoCollection(execute, name),
-    // oxlint-disable-next-line tamery/no-comments
-    // Filtered here, not by a `$not` regex, which strict servers (DocumentDB, FerretDB) refuse.
+    // WARN: Filtered here, not by a `$not` regex, which strict servers (DocumentDB, FerretDB) refuse.
     collections: async () => {
       const infos = await documents<{ name: string; type: string }>(
         `db.${call('getCollectionInfos', {}, { authorizedCollections: true, nameOnly: true })}`

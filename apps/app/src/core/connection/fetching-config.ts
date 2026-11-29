@@ -34,8 +34,7 @@ interface FetchingOptions {
     ConnectionString,
     'isInternal' | 'isPasswordPopulated' | 'missingSecrets' | 'usesSsh'
   > | null
-  // oxlint-disable-next-line tamery/no-comments
-  /** A string under test: the machine runs saved connections only, never a string it is sent. */
+  /** WARN: A string under test: the machine runs saved connections only, never a string it is sent. */
   draft?: boolean
 }
 

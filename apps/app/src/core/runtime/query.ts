@@ -102,8 +102,7 @@ export const createQuery = <T extends Type = Type<unknown>>(options: {
     // oxlint-disable-next-line ts/no-explicit-any
     tx?: Transaction<any> | MongoDatabase
   ): Promise<T extends Type ? T['inferOut'] : unknown> => {
-    // oxlint-disable-next-line tamery/no-comments
-    // Captured before awaiting: past the async boundary the stack no longer holds the caller.
+    // WARN: Captured before awaiting: past the async boundary the stack no longer holds the caller.
     const callSite = new Error('query failed')
     const instance = tx ?? getDatabase(queryParams)
     const queryFn = options.query[queryParams.dialect]
@@ -118,8 +117,7 @@ export const createQuery = <T extends Type = Type<unknown>>(options: {
     let attempt = 0
 
     const resolvers = Promise.withResolvers()
-    // oxlint-disable-next-line tamery/no-comments
-    // Only concurrent reconnect waiters await this; without a handler every failed query is an unhandled rejection.
+    // WARN: Only concurrent reconnect waiters await this; without a handler every failed query is an unhandled rejection.
     resolvers.promise.catch(noop)
 
     const canShowToast = () =>
@@ -174,8 +172,7 @@ export const createQuery = <T extends Type = Type<unknown>>(options: {
         retry: {
           backoff: 'constant',
           delayMs: RECONNECTION_DELAY,
-          // oxlint-disable-next-line tamery/no-comments
-          // A write whose response was lost may still have committed: never retry one.
+          // WARN: A write whose response was lost may still have committed: never retry one.
           shouldRetry: (error) =>
             Boolean(options.type) && isConnectionError(error),
           times: MAX_RECONNECTION_ATTEMPTS,

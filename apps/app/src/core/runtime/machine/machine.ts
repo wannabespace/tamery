@@ -25,9 +25,8 @@ import {
 } from './pairing'
 import { ensureConnected, forget, statusQueryOptions, toStatus } from './status'
 
-// oxlint-disable-next-line tamery/no-comments
 /**
- * A Full string is sent only when the user saved or allowed it here: the machine runs a file or machine login only as this
+ * WARN: A Full string is sent only when the user saved or allowed it here: the machine runs a file or machine login only as this
  * user saved it, and the synced copy may be another member's edit. A row not loaded yet counts as synced.
  */
 const getCompleteString = (connectionId: string, savedHere: boolean) => {
@@ -167,8 +166,7 @@ const getThisComputerAccount = async () => {
 
 export const machine = {
   client: getPairedClient,
-  // oxlint-disable-next-line tamery/no-comments
-  /** Throws when the machine kept nothing: it restarted since finding the database, or `found` is not on its computer or not the saved string's server. */
+  /** WARN: Throws when the machine kept nothing: it restarted since finding the database, or `found` is not on its computer or not the saved string's server. */
   keepFoundPassword: async (input: {
     connectionId: string
     connectionString: string
@@ -199,8 +197,7 @@ export const machine = {
       throw new Error('Sign in to connect a machine.')
     }
     const origin = await findMachineUrl(urls, machineId)
-    // oxlint-disable-next-line tamery/no-comments
-    // Both nonces name the URL this browser calls: a machine reached through a relay at another one attests its own.
+    // WARN: Both nonces name the URL this browser calls: a machine reached through a relay at another one attests its own.
     await orpc.account.machine.attest.call({ nonce: browserNonce, origin })
     const nonce = machineKey.nonce()
     const { info, ...paired } = await getMachineClient(origin).machine.pair({
@@ -209,8 +206,7 @@ export const machine = {
       nonce,
       userId: user.id,
     })
-    // oxlint-disable-next-line tamery/no-comments
-    // The machine's own account check proves nothing, since any server can pass it: only Tamery knows whom the machine signed in as.
+    // WARN: The machine's own account check proves nothing, since any server can pass it: only Tamery knows whom the machine signed in as.
     if (!(await orpc.account.machine.verify.call({ nonce, origin }))) {
       throw new Error(
         'This machine is not signed in to your Tamery account, or answered from another address.'
@@ -231,8 +227,7 @@ export const machine = {
       toStatus(info)
     )
     machinePairings.set((all) => ({ ...all, [info.id]: pairing }))
-    // oxlint-disable-next-line tamery/no-comments
-    // What failed for want of this pairing stays failed for an error boundary until dropped.
+    // WARN: What failed for want of this pairing stays failed for an error boundary until dropped.
     const { connectionMachinesCollection, connectionStringsCollection } =
       getCollections()
     for (const row of connectionMachinesCollection.toArray) {
@@ -257,8 +252,7 @@ export const machine = {
     posthog.capture('machine_secrets_saved')
     return true
   },
-  // oxlint-disable-next-line tamery/no-comments
-  /** Revokes the secret on the machine before forgetting it here, so a copy taken from this browser stops working too. */
+  /** WARN: Revokes the secret on the machine before forgetting it here, so a copy taken from this browser stops working too. */
   unpair,
   unpairAll: () =>
     Promise.all(Object.values(machinePairings.get()).map(unpair)),

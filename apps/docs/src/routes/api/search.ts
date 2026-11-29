@@ -4,8 +4,7 @@ import { createFromSource } from 'fumadocs-core/search/server'
 import { SEARCH_KEYWORDS_ANCHOR } from '~/constants'
 import { source } from '~/lib/source'
 
-// oxlint-disable-next-line tamery/no-comments
-// Keywords get their own record, which the palette hides by its anchor: zbsearch matches only `content`, and in the title they sink its BM25 rank.
+// WARN: Keywords get their own record, which the palette hides by its anchor: zbsearch matches only `content`, and in the title they sink its BM25 rank.
 const server = createFromSource(source, {
   async buildIndex(page) {
     const { description, keywords, title } = page.data

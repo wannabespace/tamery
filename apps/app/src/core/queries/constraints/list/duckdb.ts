@@ -6,8 +6,7 @@ import {
 } from '~/core/queries/shared/duckdb-catalog'
 import type { Database as DuckdbDatabase } from '~/core/runtime/dialects/duckdb/schema'
 
-// oxlint-disable-next-line tamery/no-comments
-/** One row per key column, in key order; a check naming no column still lists. */
+/** WARN: One row per key column, in key order; a check naming no column still lists. */
 export const duckdbConstraints = async (db: Kysely<DuckdbDatabase>) => {
   const rows = await db
     .selectFrom(duckdbCatalog('duckdb_constraints').as('c'))

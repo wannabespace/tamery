@@ -70,8 +70,7 @@ export const recreateTriggerQuery = ({
             table,
           }).mysql.execute(db)
         } catch (error) {
-          // oxlint-disable-next-line tamery/no-comments
-          // MySQL commits the drop at once, so only its saved statement brings the trigger back.
+          // WARN: MySQL commits the drop at once, so only its saved statement brings the trigger back.
           const statement = original?.['SQL Original Statement']
 
           if (statement) {

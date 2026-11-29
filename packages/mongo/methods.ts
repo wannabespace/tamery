@@ -1,5 +1,4 @@
-// oxlint-disable-next-line tamery/no-comments
-// `command` runs whatever its document names, so it counts as every effect.
+// WARN: `command` runs whatever its document names, so it counts as every effect.
 export type MethodEffect =
   | 'command'
   | 'create'

@@ -9,8 +9,7 @@ import type { ScrollToCell } from './grid'
 const clamp = (value: number, min: number, max: number) =>
   Math.min(Math.max(value, min), max)
 
-// oxlint-disable-next-line tamery/no-comments
-// The caller must mark the cursor's cell with `data-cursor` and pass `scrollToRef` to `Grid`, or moves never scroll.
+// WARN: The caller must mark the cursor's cell with `data-cursor` and pass `scrollToRef` to `Grid`, or moves never scroll.
 export const useGridNavigation = ({
   columns,
   rowCount,

@@ -1,7 +1,6 @@
 import { MACHINE_RPC_PATH } from '@tamery/shared/ports'
 
-// oxlint-disable-next-line tamery/no-comments
-/** The packaged `file:` page sends `Origin: null`, which the machine refuses. Only a machine's RPC URL, so no window can make main fetch anything else. */
+/** WARN: The packaged `file:` page sends `Origin: null`, which the machine refuses. Only a machine's RPC URL, so no window can make main fetch anything else. */
 export const machineFetch = async (request: {
   url: string
   method: string

@@ -116,8 +116,7 @@ export const MachineRow = ({
   return (
     <>
       <SettingsRow
-        // oxlint-disable-next-line tamery/no-comments
-        // A title is a flex row: one span keeps the version in the sentence.
+        // WARN: A title is a flex row: one span keeps the version in the sentence.
         title={
           <span>
             {name}

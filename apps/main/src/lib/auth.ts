@@ -44,8 +44,7 @@ export const authClient = createAuthClient({
   ],
 })
 
-// oxlint-disable-next-line tamery/no-comments
-// Dropped only on Better Auth's session signal: a session change outside the auth client must remove it too.
+// WARN: Dropped only on Better Auth's session signal: a session change outside the auth client must remove it too.
 export const sessionQueryOptions = queryOptions({
   queryFn: () => authClient.getSession(),
   queryKey: ['session'],

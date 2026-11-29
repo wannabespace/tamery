@@ -10,8 +10,7 @@ export interface Statement {
   tokens: Token[]
 }
 
-// oxlint-disable-next-line tamery/no-comments
-// Matched by text: most are not keywords in any dialect's list.
+// WARN: Matched by text: most are not keywords in any dialect's list.
 const TRANSACTION_OPENERS = new Set([
   ';',
   'DEFERRABLE',

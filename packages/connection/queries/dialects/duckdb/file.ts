@@ -70,8 +70,7 @@ const readSet = async (
         rows: [],
       }
     }
-    // oxlint-disable-next-line tamery/no-comments
-    // The converter gets a JSON column's type without its alias, so it is read here.
+    // WARN: The converter gets a JSON column's type without its alias, so it is read here.
     const json = result.columnTypes().map((type) => type.alias === 'JSON')
     const rows: unknown[][] = []
     for await (const chunk of result.yieldConvertedRows(getConverter())) {
@@ -88,8 +87,7 @@ const readSet = async (
     }
     return { affectedRows: NO_ROW_COUNT, columns: result.columnNames(), rows }
   } finally {
-    // oxlint-disable-next-line tamery/no-comments
-    // A result left unread blocks its connection's next statement.
+    // WARN: A result left unread blocks its connection's next statement.
     result.closeSync()
   }
 }

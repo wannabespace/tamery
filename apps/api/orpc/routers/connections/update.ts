@@ -24,8 +24,7 @@ export const update = orpc
     const { id, ...changes } = input
 
     const [connection] = await db.transaction(async (tx) => {
-      // oxlint-disable-next-line tamery/no-comments
-      // Locked until the write lands: a move committing in between would leave this string under the old workspace's key.
+      // WARN: Locked until the write lands: a move committing in between would leave this string under the old workspace's key.
       const [found] = await tx
         .select()
         .from(connections)

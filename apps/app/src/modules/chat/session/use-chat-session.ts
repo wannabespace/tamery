@@ -121,8 +121,7 @@ export const useChatSession = ({
     messagesFromPartRows(transcriptRows),
     messages
   )
-  // oxlint-disable-next-line tamery/no-comments
-  // An edited message replaces what followed it, but the synced rows go only once the server re-asks it.
+  // WARN: An edited message replaces what followed it, but the synced rows go only once the server re-asks it.
   const [replacedIds, setReplacedIds] = useState<string[]>([])
   if (
     replacedIds.length > 0 &&
@@ -142,8 +141,7 @@ export const useChatSession = ({
   )
 
   const [stoppedId, setStoppedId] = useState<string>()
-  // oxlint-disable-next-line tamery/no-comments
-  // Between the window answering a step's tool calls and the SDK sending them back nothing streams, and the queue would send into the middle of the turn.
+  // WARN: Between the window answering a step's tool calls and the SDK sending them back nothing streams, and the queue would send into the middle of the turn.
   const isContinuing =
     lastMessage?.id !== stoppedId &&
     lastAssistantMessageIsCompleteWithToolCalls({ messages })
@@ -198,8 +196,7 @@ export const useChatSession = ({
   }, [isAwaitingAnswer, resumeStream])
 
   const [next] = queue
-  // oxlint-disable-next-line tamery/no-comments
-  // A table mention is described before the message goes out and the status turns busy only after, so the next render would send a second queued message.
+  // WARN: A table mention is described before the message goes out and the status turns busy only after, so the next render would send a second queued message.
   const isFlushing = useRef(false)
   useEffect(() => {
     if (!(isWorking || isWaitingOnUser) && next && !isFlushing.current) {
@@ -305,8 +302,7 @@ export const useChatSession = ({
           })
       )
       const added = await Promise.all(fresh.map(mentionPart))
-      // oxlint-disable-next-line tamery/no-comments
-      // `sendMessage` finds `messageId` only among live turns, and a chat reopened from the collections holds none.
+      // WARN: `sendMessage` finds `messageId` only among live turns, and a chat reopened from the collections holds none.
       if (!instance.messages.some(({ id }) => id === messageId)) {
         instance.messages = displayMessages
       }
@@ -340,8 +336,7 @@ export const useChatSession = ({
         return
       }
       if (lastAsked) {
-        // oxlint-disable-next-line tamery/no-comments
-        // The live copy wins over the synced one, so a kept stop would pause the new answer too.
+        // WARN: The live copy wins over the synced one, so a kept stop would pause the new answer too.
         void sendMessage({
           ...lastAsked,
           metadata: omit(lastAsked.metadata ?? {}, ['stopped']),

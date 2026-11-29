@@ -148,8 +148,7 @@ export const resourceRowsQueryInfiniteOptions = memoize(
   }
 )
 
-// oxlint-disable-next-line tamery/no-comments
-/** The reference peek and the reference picker share this cache entry. */
+/** WARN: The reference peek and the reference picker share this cache entry. */
 export const matchingRowsQueryOptions = ({
   column,
   connectionResource,

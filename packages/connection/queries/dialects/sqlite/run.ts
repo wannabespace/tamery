@@ -52,8 +52,7 @@ export const toOutput = (value: unknown) => {
   return value
 }
 
-// oxlint-disable-next-line tamery/no-comments
-// A driver prepares only a text's first statement, so unbound text runs one statement at a time.
+// WARN: A driver prepares only a text's first statement, so unbound text runs one statement at a time.
 export const statementTexts = (sql: string, values: unknown[]) =>
   values.length > 0
     ? [sql]

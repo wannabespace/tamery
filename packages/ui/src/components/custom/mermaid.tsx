@@ -5,8 +5,7 @@ import { useEffect, useId, useState } from 'react'
 const ring = 'color-mix(in oklab, var(--foreground) 8%, transparent)'
 const rule = 'color-mix(in oklab, var(--foreground) 8%, var(--popover))'
 
-// oxlint-disable-next-line tamery/no-comments
-// ER entities are paths (no `rx`): a clip-path 1px inside rounds them and hides each row's stroked sides; it cuts the node's stroke and filter, so the border is the parent's drop-shadows.
+// WARN: ER entities are paths (no `rx`): a clip-path 1px inside rounds them and hides each row's stroked sides; it cuts the node's stroke and filter, so the border is the parent's drop-shadows.
 const themeCSS = `
   .node rect, .node polygon, .node path {
     fill: var(--popover) !important;
@@ -66,8 +65,7 @@ export const Mermaid = ({
   className?: string
   fallback?: ReactNode
 }) => {
-  // oxlint-disable-next-line tamery/no-comments
-  // Mermaid uses the id as a CSS selector, which React's `«r0»` ids break.
+  // WARN: Mermaid uses the id as a CSS selector, which React's `«r0»` ids break.
   const id = `mermaid-${useId().replaceAll(/[^\w-]/gu, '')}`
   const [svg, setSvg] = useState<string | null>(null)
 

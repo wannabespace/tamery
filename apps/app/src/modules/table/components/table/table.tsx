@@ -47,8 +47,7 @@ import { TableFieldLabel, TableHeaderCell } from './table-header-cell'
 import { keysInRange } from './table-selection'
 import { DocumentsSkeleton } from './table-skeleton'
 
-// oxlint-disable-next-line tamery/no-comments
-// A fresh `[]` default stops the compiler from memoizing everything derived from `rows`, re-rendering every grid cell.
+// WARN: A fresh `[]` default stops the compiler from memoizing everything derived from `rows`, re-rendering every grid cell.
 const NO_ROWS: Record<string, unknown>[] = []
 
 export const Table = ({

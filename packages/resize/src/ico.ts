@@ -8,8 +8,7 @@ export const toIco = (images: { png: Buffer; size: number }[]) => {
   let offset = header.length
   for (const [index, { png, size }] of images.entries()) {
     const entry = ICO_HEADER_SIZE + ICO_ENTRY_SIZE * index
-    // oxlint-disable-next-line tamery/no-comments
-    // ICO stores 256 px as 0: one byte cannot hold 256.
+    // WARN: ICO stores 256 px as 0: one byte cannot hold 256.
     const dimension = size === 256 ? 0 : size
     header.writeUInt8(dimension, entry)
     header.writeUInt8(dimension, entry + 1)

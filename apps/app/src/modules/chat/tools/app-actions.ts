@@ -44,8 +44,7 @@ export const openStatement = ({
   show(resource.id, tabId)
 }
 
-// oxlint-disable-next-line tamery/no-comments
-// None may save or change data: each only opens or exports something for the user.
+// WARN: None may save or change data: each only opens or exports something for the user.
 export const appActions = {
   createShare: ({ schema, table, ...target }: Input<'create_share'>) => {
     const { resource } = resolveResource(target)

@@ -25,8 +25,7 @@ export const webSearch = orpc
   })
   .use(paidAiMiddleware)
   .handler(async ({ context, errors, input, signal }) => {
-    // oxlint-disable-next-line tamery/no-comments
-    // The search is billed to this chat's cost and workspace, so it must be the user's own.
+    // WARN: The search is billed to this chat's cost and workspace, so it must be the user's own.
     const [chat] = await db
       .select({ id: chats.id })
       .from(chats)

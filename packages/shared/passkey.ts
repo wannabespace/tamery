@@ -1,8 +1,7 @@
 import { PASSKEY_ERROR_CODES } from '@better-auth/passkey/client'
 import type { WebAuthnErrorCode } from '@simplewebauthn/browser'
 
-// oxlint-disable-next-line tamery/no-comments
-// A dismissed or timed-out browser prompt reports NotAllowedError, which arrives as the passthrough code, not AUTH_CANCELLED.
+// WARN: A dismissed or timed-out browser prompt reports NotAllowedError, which arrives as the passthrough code, not AUTH_CANCELLED.
 const PASSKEY_DISMISSED_CODES = new Set<string>([
   PASSKEY_ERROR_CODES.AUTH_CANCELLED.code,
   ...([

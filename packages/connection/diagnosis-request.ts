@@ -59,8 +59,7 @@ const SSH_CATEGORIES: [RegExp, string][] = [
 ]
 const SSH_FAILURE = tunnelFailure('SSH connection failed')
 const QUOTED_NAME = /"(?:[^"]|"")*"|(?<!\w)'(?:[^']|'')*'/gu
-// oxlint-disable-next-line tamery/no-comments
-// Most specific first: a TLS or permission failure also reads as an address or sign-in one.
+// WARN: Most specific first: a TLS or permission failure also reads as an address or sign-in one.
 const DATABASE_CATEGORIES: [RegExp, string][] = [
   [
     /access denied for user .+ to database|permission denied for database|does not have connect privilege|ora-01045/iu,
@@ -147,8 +146,7 @@ const toCategory = (message: string) => {
   )
 }
 
-// oxlint-disable-next-line tamery/no-comments
-// Allow-list: any other key's value can be a secret or a name (`sslpassword=123456`).
+// WARN: Allow-list: any other key's value can be a secret or a name (`sslpassword=123456`).
 const SETTING_KEYS = new Set([
   'connect_timeout',
   'connecttimeout',
@@ -187,8 +185,7 @@ export const getDiagnosisRequest = ({
     [parts.ssh?.user, '<ssh-user>'],
     [parts.database, '<database>'],
   ]
-  // oxlint-disable-next-line tamery/no-comments
-  // A driver may echo the string's percent-encoded form too.
+  // WARN: A driver may echo the string's percent-encoded form too.
   const replacements = identifying
     .flatMap(([text, label]): [string, string][] =>
       text && text.length > 1
@@ -199,8 +196,7 @@ export const getDiagnosisRequest = ({
         : []
     )
     .toSorted(([a], [b]) => b.length - a.length)
-  // oxlint-disable-next-line tamery/no-comments
-  // One pass, so a value never matches inside a placeholder written before it (a password named `user`).
+  // WARN: One pass, so a value never matches inside a placeholder written before it (a password named `user`).
   const error = message
     .replaceAll(
       new RegExp(
@@ -209,8 +205,7 @@ export const getDiagnosisRequest = ({
       ),
       (match) => replacements.find(([value]) => value === match)?.[1] ?? match
     )
-    // oxlint-disable-next-line tamery/no-comments
-    // IPv4 first, or an IPv4-mapped IPv6 address keeps its IPv4 tail.
+    // WARN: IPv4 first, or an IPv4-mapped IPv6 address keeps its IPv4 tail.
     .replaceAll(ANY_IPV4, '<ip>')
     .replaceAll(ANY_IPV6, '<ip>')
   return {

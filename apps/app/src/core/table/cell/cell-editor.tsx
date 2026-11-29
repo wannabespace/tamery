@@ -167,8 +167,7 @@ export const CellField = ({
 }) => {
   const cursor = useGridCursorContext()
   const { dialect } = cursor
-  // oxlint-disable-next-line tamery/no-comments
-  // State, not a ref: the portal mounts the popup a render after this one, and the hotkeys must bind once it exists.
+  // WARN: State, not a ref: the portal mounts the popup a render after this one, and the hotkeys must bind once it exists.
   const [popup, setPopup] = useState<HTMLDivElement | null>(null)
   const edit = useSubscription(cursor.store, {
     selector: (state) => state.edit,
@@ -233,8 +232,7 @@ export const CellField = ({
   return (
     <Popover
       open
-      // oxlint-disable-next-line tamery/no-comments
-      // Not a hotkey: the popover swallows Escape before the document sees it.
+      // WARN: Not a hotkey: the popover swallows Escape before the document sees it.
       onOpenChange={(_, { reason }) =>
         reason === 'escape-key' && cursor.cancel()
       }
@@ -249,8 +247,7 @@ export const CellField = ({
         finalFocus={false}
         className={cn(
           'min-h-(--anchor-height) overflow-hidden data-closed:animate-none data-open:animate-none',
-          // oxlint-disable-next-line tamery/no-comments
-          // A textarea's min-content is its longest unbroken run, so only a fixed width keeps it wrapping.
+          // WARN: A textarea's min-content is its longest unbroken run, so only a fixed width keeps it wrapping.
           !language &&
             (column.foreign
               ? 'w-[max(var(--anchor-width),--spacing(96))]'
@@ -269,8 +266,7 @@ export const CellField = ({
             requestAnimationFrame(() => blurred.focus())
           }
         }}
-        // oxlint-disable-next-line tamery/no-comments
-        // React bubbles portal events to the grid, whose context menu would open over the field.
+        // WARN: React bubbles portal events to the grid, whose context menu would open over the field.
         onContextMenu={(event) => event.stopPropagation()}
       >
         {field()}

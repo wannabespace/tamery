@@ -14,8 +14,7 @@ export const neighbourhood = <T extends { terminatorEnd: number }>(
   }
   return {
     end: statements[index + 1]?.terminatorEnd ?? length,
-    // oxlint-disable-next-line tamery/no-comments
-    // `index - 2`: comments leading into the previous statement come along.
+    // WARN: `index - 2`: comments leading into the previous statement come along.
     start: statements[index - 2]?.terminatorEnd ?? 0,
   }
 }
@@ -32,15 +31,13 @@ export interface GhostTextLanguage {
   ) => boolean
 }
 
-// oxlint-disable-next-line tamery/no-comments
-// `?` stays out: it is Postgres's jsonb key-exists operator.
+// WARN: `?` stays out: it is Postgres's jsonb key-exists operator.
 const NOT_SQL = /[.!:…]\s|[.!:…]$|```|^\(empty response\b/iu
 
 export const sqlGhostLanguage = (dialect: DialectSpec): GhostTextLanguage => ({
   inString: (before) => {
     const { state } = tokenize(before, dialect)
-    // oxlint-disable-next-line tamery/no-comments
-    // A `$$` body is code, not a string value.
+    // WARN: A `$$` body is code, not a string value.
     return state.kind === 'string' && !state.close.startsWith('$')
   },
   looksInvalid: (suggestion) => NOT_SQL.test(suggestion),

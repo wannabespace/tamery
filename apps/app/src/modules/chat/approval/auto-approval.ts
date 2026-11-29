@@ -19,8 +19,7 @@ type AutoApproval = 'checking' | 'run'
 
 export const autoApprovalsStore = createStore<Record<string, AutoApproval>>({})
 
-// oxlint-disable-next-line tamery/no-comments
-// Cancel before a run: the pool holds one connection.
+// WARN: Cancel before a run: the pool holds one connection.
 export const estimateKey = (toolCallId: string) => [
   'agent-estimate',
   toolCallId,

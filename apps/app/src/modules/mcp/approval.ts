@@ -86,8 +86,7 @@ const request = async ({
       pending: pending.filter((item) => item.id !== id),
     }))
     decided.abort()
-    // oxlint-disable-next-line tamery/no-comments
-    // The pool holds one connection: the approved statement must not start before the estimate has rolled back.
+    // WARN: The pool holds one connection: the approved statement must not start before the estimate has rolled back.
     await estimated
   }
 }

@@ -106,8 +106,7 @@ export const MongoIndexInspector = ({
     enabled: draft.table !== '',
   })
 
-  // oxlint-disable-next-line tamery/no-comments
-  // MongoDB cannot alter an existing index, only drop it.
+  // WARN: MongoDB cannot alter an existing index, only drop it.
   const readOnly = !!item
 
   return (

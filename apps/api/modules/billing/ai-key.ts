@@ -66,8 +66,7 @@ const getAiPayer = (keys: AiKey[]) => {
 
 export type AiPayer = ReturnType<typeof getAiPayer>
 
-// oxlint-disable-next-line tamery/no-comments
-// Pays with the keys permissions were checked against, so a key turned off since never moves the call to Tamery.
+// WARN: Pays with the keys permissions were checked against, so a key turned off since never moves the call to Tamery.
 export const payForAi = async (context: {
   aiKeys: AiKey[]
   subscription: Parameters<typeof credits.canUseAi>[1]

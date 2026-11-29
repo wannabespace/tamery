@@ -51,8 +51,7 @@ export const ModelOptions = ({
       { callback: () => move(-1), hotkey: 'ArrowUp' },
       { callback: onLeave, hotkey: 'Escape' },
     ],
-    // oxlint-disable-next-line tamery/no-comments
-    // Capture with stopPropagation: a slider would take Up and Down as a step, and the window's Escape-to-Navigator would close the picker.
+    // WARN: Capture with stopPropagation: a slider would take Up and Down as a step, and the window's Escape-to-Navigator would close the picker.
     { capture: true, ignoreInputs: false, stopPropagation: true, target: ref }
   )
   return (
