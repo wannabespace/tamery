@@ -23,17 +23,15 @@ const make = Effect.gen(function* makeChatTitle() {
       userId: string
     }) =>
       Effect.gen(function* persistChatTitle() {
-        const title = yield* Effect.promise(() =>
-          generateChatTitle({
-            key: data.payer.key,
-            messages: data.messages,
-            telemetry: data.payer.telemetry({
-              chatId: data.chatId,
-              feature: AiFeature.ChatTitle,
-              userId: data.userId,
-            }),
-          })
-        )
+        const title = yield* generateChatTitle({
+          key: data.payer.key,
+          messages: data.messages,
+          telemetry: data.payer.telemetry({
+            chatId: data.chatId,
+            feature: AiFeature.ChatTitle,
+            userId: data.userId,
+          }),
+        })
         if (!title) {
           return
         }

@@ -7,6 +7,7 @@ import {
   streamText,
   toUIMessageStream,
 } from 'ai'
+import { Effect } from 'effect'
 import { v7 } from 'uuid'
 
 import type { AgentBudget } from '../limits'
@@ -144,7 +145,7 @@ export interface ChatStepInput {
   limits: AgentBudget
   messages: AppUIMessage[]
   model?: ChatModelId
-  onEnd: (message: AppUIMessage) => Promise<void> | void
+  onEnd: (message: AppUIMessage) => Effect.Effect<void>
   onError: (error: unknown) => string
   telemetry?: TelemetryOptions
 }
@@ -217,7 +218,8 @@ export const streamChatStep = async (data: ChatStepInput) => {
             tokens: tokens + (part.totalUsage.totalTokens ?? 0),
           }
         : undefined,
-    onEnd: ({ responseMessage }) => data.onEnd(responseMessage),
+    onEnd: ({ responseMessage }) =>
+      Effect.runPromise(data.onEnd(responseMessage)),
     onError: data.onError,
     originalMessages: data.messages,
     stream: result.stream,

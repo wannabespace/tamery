@@ -1,4 +1,4 @@
-import { chatStream } from '@tamery/ai/features'
+import { ChatStream } from '@tamery/ai/features'
 import { CHAT_LIMITS } from '@tamery/ai/limits'
 import type { AppUIMessage } from '@tamery/ai/message'
 import {
@@ -139,7 +139,11 @@ export const stream = orpc
       return
     }
 
-    const active = await chatStream.resume(input.chatId)
+    const active = await runtime.runPromise(
+      Effect.andThen(ChatStream, (chatStream) =>
+        chatStream.resume(input.chatId)
+      )
+    )
     if (!active) {
       throw errors.CONFLICT()
     }

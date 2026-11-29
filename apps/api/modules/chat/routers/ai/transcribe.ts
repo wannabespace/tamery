@@ -47,18 +47,14 @@ export const transcribe = orpc
     if (!dictation) {
       return yield* Effect.fail(errors.NOT_SUPPORTED())
     }
-    return yield* Effect.tryPromise({
-      catch: (error) => error,
-      try: () =>
-        runTranscribe({
-          audio: input.audio,
-          dictation,
-          signal,
-          telemetry: telemetry({
-            feature: AiFeature.Dictation,
-            userId: context.user.id,
-          }),
-        }),
+    return yield* runTranscribe({
+      audio: input.audio,
+      dictation,
+      signal,
+      telemetry: telemetry({
+        feature: AiFeature.Dictation,
+        userId: context.user.id,
+      }),
     }).pipe(
       Effect.catch((error) => {
         logProviderError('dictation', error)

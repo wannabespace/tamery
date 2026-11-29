@@ -21,18 +21,16 @@ export const fixQuery = orpc
   )
   .use(paidAiMiddleware)
   .effect(function* fixQueryHandler({ context, input, signal }) {
-    return yield* Effect.promise(() =>
-      runFixQuery({
-        connectionType: input.type,
-        context: input.context,
-        editor: input.editor,
-        error: input.error,
-        signal,
-        query: input.query,
-        telemetry: context.payer.telemetry({
-          feature: AiFeature.FixQuery,
-          userId: context.user.id,
-        }),
-      })
-    )
+    return yield* runFixQuery({
+      connectionType: input.type,
+      context: input.context,
+      editor: input.editor,
+      error: input.error,
+      signal,
+      query: input.query,
+      telemetry: context.payer.telemetry({
+        feature: AiFeature.FixQuery,
+        userId: context.user.id,
+      }),
+    }).pipe(Effect.orDie)
   })

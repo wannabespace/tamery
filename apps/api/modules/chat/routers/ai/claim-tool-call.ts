@@ -1,5 +1,5 @@
-import { chatStream } from '@tamery/ai/features'
-import { Effect, Schema } from 'effect'
+import { ChatStream } from '@tamery/ai/features'
+import { Schema } from 'effect'
 
 import { aiPermissionsMiddleware, orpc } from '~/orpc'
 import { requirePermission } from '~/orpc/permissions'
@@ -23,7 +23,5 @@ export const claimToolCall = orpc
         where: { id: { eq: input.chatId }, userId: { eq: context.user.id } },
       })
     )
-    return (
-      !!owned && (yield* Effect.promise(() => chatStream.claimToolCall(input)))
-    )
+    return !!owned && (yield* (yield* ChatStream).claimToolCall(input))
   })

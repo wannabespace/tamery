@@ -1,5 +1,7 @@
 import { afterAll, afterEach, expect, spyOn, test } from 'bun:test'
 
+import { Effect, Redacted } from 'effect'
+
 import { models } from '../models/list'
 import { generateReleaseNotes } from './release-notes'
 
@@ -47,7 +49,7 @@ test.each([
       warnings: [],
     })
 
-    const body = await generateReleaseNotes({ notes })
+    const body = await Effect.runPromise(generateReleaseNotes({ notes }))
 
     expect(body).toStartWith('Easier connection setup.')
     expect(body.includes('### New & improved')).toBe(
@@ -64,7 +66,11 @@ test.each([
 test('propagates provider failure so the release can fall back to GitHub notes', async () => {
   generate.mockRejectedValueOnce(new Error('Provider unavailable'))
 
-  await expect(generateReleaseNotes({ notes })).rejects.toThrow(
-    'Provider unavailable'
-  )
+  await expect(
+    Effect.runPromise(
+      generateReleaseNotes({ notes }).pipe(
+        Effect.mapError((failure) => Redacted.value(failure.cause))
+      )
+    )
+  ).rejects.toThrow('Provider unavailable')
 })

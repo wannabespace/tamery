@@ -1,23 +1,16 @@
-import { setTimeout as sleep } from 'node:timers/promises'
-
 import { runInBackground } from '@tamery/shared/background'
 import { createRedisAdapter } from 'ai-resumable-stream/adapters/redis'
 import { createResumableUIMessageStream } from 'ai-resumable-stream/ai-sdk'
+import { Cause, Context, Effect, Layer, Schedule } from 'effect'
 import { createClient } from 'redis'
 import { v7 } from 'uuid'
 
 import { env } from '../env'
 import { CHAT_LIMITS } from '../limits'
+import type { AppUIMessage } from '../message'
 import { logProviderError } from '../provider-error'
 import type { ChatStepInput } from './chat-step'
 import { streamChatStep } from './chat-step'
-
-const redis = createClient({
-  socket: env.REDIS_CA ? { ca: env.REDIS_CA, tls: true } : undefined,
-  url: env.REDIS_URL,
-}).on('error', console.error)
-const subscriber = redis.duplicate().on('error', console.error)
-await redis.connect()
 
 const SETUP = 'setup:'
 const STOPPED = 'stopped:'
@@ -25,52 +18,18 @@ const SETUP_SECONDS = 300
 const STREAM_SECONDS = 3600
 const SETUP_WAIT_MS = 30_000
 const SETUP_POLL_MS = 250
+const TOOL_CALL_CLAIM_SECONDS = 3600
 
 const SWAP = `if redis.call('get', KEYS[1]) == ARGV[1] then redis.call('set', KEYS[1], ARGV[2], 'EX', ARGV[3]) return 1 end return 0`
 
-const activeStream = {
-  claim: async (chatId: string, value: string) =>
-    !!(await redis.set(activeStream.key(chatId), value, {
-      condition: 'NX',
-      expiration: { type: 'EX', value: SETUP_SECONDS },
-    })),
-  get: (chatId: string) => redis.get(activeStream.key(chatId)),
-  key: (chatId: string) => `ai:chat-stream:${chatId}`,
-  release: async (chatId: string, value: string) => {
-    if ((await activeStream.get(chatId)) === value) {
-      await redis.del(activeStream.key(chatId))
-    }
-  },
-  swap: async (chatId: string, from: string, to: string, seconds: number) =>
-    (await redis.eval(SWAP, {
-      arguments: [from, to, String(seconds)],
-      keys: [activeStream.key(chatId)],
-    })) === 1,
-}
+const key = (chatId: string) => `ai:chat-stream:${chatId}`
+
+const setupPoll = Schedule.spaced(SETUP_POLL_MS).pipe(
+  Schedule.upTo({ duration: SETUP_WAIT_MS })
+)
 
 const isPreparing = (value: string) =>
   value.startsWith(SETUP) || value.startsWith(STOPPED)
-
-const claimChat = async (
-  chatId: string,
-  value: string,
-  waitUntil = Date.now() + SETUP_WAIT_MS
-): Promise<boolean> => {
-  if (await activeStream.claim(chatId, value)) {
-    return true
-  }
-  const current = await activeStream.get(chatId)
-  if (!current?.startsWith(STOPPED) || Date.now() > waitUntil) {
-    return false
-  }
-  await sleep(SETUP_POLL_MS)
-  return claimChat(chatId, value, waitUntil)
-}
-
-const resumable = createResumableUIMessageStream({
-  adapter: createRedisAdapter({ publisher: redis, subscriber }),
-  waitUntil: runInBackground,
-})
 
 type StepChunk =
   Awaited<ReturnType<typeof streamChatStep>> extends ReadableStream<infer C>
@@ -80,108 +39,172 @@ type StepChunk =
 type ChatStreamInput = Omit<
   ChatStepInput,
   'abortSignal' | 'limits' | 'onEnd' | 'onError'
-> & { onFinish: ChatStepInput['onEnd'] }
+> & { onFinish: (message: AppUIMessage) => Effect.Effect<void> }
 
-const TOOL_CALL_CLAIM_SECONDS = 3600
+const make = Effect.gen(function* makeChatStream() {
+  const redis = createClient({
+    socket: env.REDIS_CA ? { ca: env.REDIS_CA, tls: true } : undefined,
+    url: env.REDIS_URL,
+  }).on('error', console.error)
+  const subscriber = redis.duplicate().on('error', console.error)
+  yield* Effect.promise(() => redis.connect())
 
-export const chatStream = {
-  claimToolCall: async (data: {
-    chatId: string
-    toolCallId: string
-    windowId: string
-  }) => {
-    const key = `ai:tool-call:${data.chatId}:${data.toolCallId}`
-    const claimed = await redis.set(key, data.windowId, {
-      condition: 'NX',
-      expiration: { type: 'EX', value: TOOL_CALL_CLAIM_SECONDS },
-    })
-    return !!claimed || (await redis.get(key)) === data.windowId
-  },
-  /** WARN: Call before anything about the turn is written or paid for; `release` gives the claim up when setup ends without streaming. */
-  begin: async (chatId: string) => {
-    const id = v7()
-    if (!(await claimChat(chatId, SETUP + id))) {
-      return null
-    }
-    return {
-      id,
-      release: async () => {
-        await activeStream.release(chatId, SETUP + id)
-        await activeStream.release(chatId, STOPPED + id)
-      },
-      start: async (data: ChatStreamInput) => {
-        const abortController = new AbortController()
-        const { readable, writable } = new TransformStream<StepChunk>()
-        // WARN: The stream registers before the pointer names it: an attach that reads the id must find it.
-        const { stream } = await resumable.startStream(readable, {
-          abortController,
-          onFinish: () => activeStream.release(chatId, id),
-          streamId: id,
+  const resumable = createResumableUIMessageStream({
+    adapter: createRedisAdapter({ publisher: redis, subscriber }),
+    waitUntil: runInBackground,
+  })
+
+  const get = (chatId: string) => Effect.promise(() => redis.get(key(chatId)))
+  const activeStream = {
+    claim: (chatId: string, value: string) =>
+      Effect.promise(() =>
+        redis.set(key(chatId), value, {
+          condition: 'NX',
+          expiration: { type: 'EX', value: SETUP_SECONDS },
         })
-        if (
-          !(await activeStream.swap(chatId, SETUP + id, id, STREAM_SECONDS))
-        ) {
-          await writable.close()
-          return null
-        }
-        try {
-          const uiStream = await streamChatStep({
-            ...data,
-            abortSignal: abortController.signal,
-            limits: CHAT_LIMITS.message,
-            onEnd: data.onFinish,
-            onError: (error) => {
-              logProviderError(`chat stream ${id}`, error)
-              return 'Something went wrong while generating the answer.'
-            },
-          })
-          runInBackground(uiStream.pipeTo(writable).catch(() => null))
-          return stream
-        } catch (error) {
-          await writable.abort(error)
-          await activeStream.release(chatId, id)
-          throw error
-        }
-      },
-      stopped: async () => (await activeStream.get(chatId)) === STOPPED + id,
-    }
-  },
-  resume: async (
-    chatId: string,
-    waitUntil = Date.now() + SETUP_WAIT_MS
-  ): Promise<Awaited<ReturnType<typeof resumable.resumeStream>> | null> => {
-    const value = await activeStream.get(chatId)
-    if (!value) {
-      return null
-    }
-    if (isPreparing(value)) {
-      if (Date.now() > waitUntil) {
+      ).pipe(Effect.map(Boolean)),
+    get,
+    release: Effect.fn(function* release(chatId: string, value: string) {
+      if ((yield* get(chatId)) === value) {
+        yield* Effect.promise(() => redis.del(key(chatId)))
+      }
+    }),
+    swap: (chatId: string, from: string, to: string, seconds: number) =>
+      Effect.promise(() =>
+        redis.eval(SWAP, {
+          arguments: [from, to, String(seconds)],
+          keys: [key(chatId)],
+        })
+      ).pipe(Effect.map((swapped) => swapped === 1)),
+  }
+
+  const claimChat = (chatId: string, value: string) =>
+    Effect.gen(function* claimAttempt() {
+      if (yield* activeStream.claim(chatId, value)) {
+        return 'claimed'
+      }
+      return (yield* get(chatId))?.startsWith(STOPPED) ? 'stopping' : 'taken'
+    }).pipe(
+      Effect.repeat({
+        schedule: setupPoll,
+        while: (attempt) => attempt === 'stopping',
+      }),
+      Effect.map((attempt) => attempt === 'claimed')
+    )
+
+  return {
+    claimToolCall: Effect.fn(function* claimToolCall(data: {
+      chatId: string
+      toolCallId: string
+      windowId: string
+    }) {
+      const callKey = `ai:tool-call:${data.chatId}:${data.toolCallId}`
+      const claimed = yield* Effect.promise(() =>
+        redis.set(callKey, data.windowId, {
+          condition: 'NX',
+          expiration: { type: 'EX', value: TOOL_CALL_CLAIM_SECONDS },
+        })
+      )
+      return (
+        !!claimed ||
+        (yield* Effect.promise(() => redis.get(callKey))) === data.windowId
+      )
+    }),
+    /** WARN: Call before anything about the turn is written or paid for; `release` gives the claim up when setup ends without streaming. */
+    begin: Effect.fn(function* begin(chatId: string) {
+      const id = v7()
+      if (!(yield* claimChat(chatId, SETUP + id))) {
         return null
       }
-      await sleep(SETUP_POLL_MS)
-      return chatStream.resume(chatId, waitUntil)
-    }
+      return {
+        id,
+        release: Effect.andThen(
+          activeStream.release(chatId, SETUP + id),
+          activeStream.release(chatId, STOPPED + id)
+        ),
+        start: Effect.fn(function* start(data: ChatStreamInput) {
+          const abortController = new AbortController()
+          const { readable, writable } = new TransformStream<StepChunk>()
+          // WARN: The stream registers before the pointer names it: an attach that reads the id must find it.
+          const { stream } = yield* Effect.promise(() =>
+            resumable.startStream(readable, {
+              abortController,
+              onFinish: () =>
+                Effect.runPromise(activeStream.release(chatId, id)),
+              streamId: id,
+            })
+          )
+          if (
+            !(yield* activeStream.swap(chatId, SETUP + id, id, STREAM_SECONDS))
+          ) {
+            yield* Effect.promise(() => writable.close())
+            return null
+          }
+          const uiStream = yield* Effect.promise(() =>
+            streamChatStep({
+              ...data,
+              abortSignal: abortController.signal,
+              limits: CHAT_LIMITS.message,
+              onEnd: data.onFinish,
+              onError: (error) => {
+                logProviderError(`chat stream ${id}`, error)
+                return 'Something went wrong while generating the answer.'
+              },
+            })
+          ).pipe(
+            Effect.onError((cause) =>
+              Effect.andThen(
+                Effect.promise(() => writable.abort(Cause.squash(cause))),
+                activeStream.release(chatId, id)
+              )
+            )
+          )
+          runInBackground(uiStream.pipeTo(writable).catch(() => null))
+          return stream
+        }),
+        stopped: activeStream
+          .get(chatId)
+          .pipe(Effect.map((value) => value === STOPPED + id)),
+      }
+    }),
+    resume: Effect.fn(function* resume(chatId: string) {
+      const streamId = yield* get(chatId).pipe(
+        Effect.repeat({
+          schedule: setupPoll,
+          while: (value) => !!value && isPreparing(value),
+        })
+      )
+      if (!streamId || isPreparing(streamId)) {
+        return null
+      }
+      const active = yield* Effect.promise(() =>
+        resumable.resumeStream({ streamId }).catch(() => null)
+      )
+      if (!active) {
+        yield* activeStream.release(chatId, streamId)
+      }
+      return active
+    }),
+    stop: Effect.fn(function* stop(chatId: string) {
+      const value = yield* activeStream.get(chatId)
+      if (!value || value.startsWith(STOPPED)) {
+        return
+      }
+      yield* value.startsWith(SETUP)
+        ? activeStream.swap(
+            chatId,
+            value,
+            STOPPED + value.slice(SETUP.length),
+            SETUP_SECONDS
+          )
+        : Effect.promise(() => resumable.stopStream({ streamId: value }))
+    }),
+  }
+})
 
-    const active = await resumable
-      .resumeStream({ streamId: value })
-      .catch(() => null)
-    if (!active) {
-      await activeStream.release(chatId, value)
-    }
-    return active
-  },
-  stop: async (chatId: string) => {
-    const value = await activeStream.get(chatId)
-    if (!value || value.startsWith(STOPPED)) {
-      return
-    }
-    await (value.startsWith(SETUP)
-      ? activeStream.swap(
-          chatId,
-          value,
-          STOPPED + value.slice(SETUP.length),
-          SETUP_SECONDS
-        )
-      : resumable.stopStream({ streamId: value }))
-  },
+export class ChatStream extends Context.Service<
+  ChatStream,
+  Effect.Success<typeof make>
+>()('ai/ChatStream') {
+  static readonly layer = Layer.effect(this, make)
 }

@@ -1,4 +1,4 @@
-import { type } from 'arktype'
+import { Effect, Schema } from 'effect'
 
 import type { AppUIMessage } from '../message'
 import { textFromMessage } from '../message'
@@ -35,32 +35,35 @@ const DIFFICULTY = {
   type: 'score',
 }
 
-const difficultyAnswer = type({ score: 'number' })
+const decodeDifficultyAnswer = Schema.decodeUnknownEffect(
+  Schema.Struct({ score: Schema.Number })
+)
 
 const REQUEST_LIMIT = 4000
 const STANDARD_TIER = 1
 
-const rate = async (
+const rate = (
   message: AppUIMessage,
-  onJevUsage: (usage: JevUsage) => Promise<void>,
+  onJevUsage: (usage: JevUsage) => Effect.Effect<void>,
   apiKey?: string
 ) => {
   const request = textFromMessage(message).slice(0, REQUEST_LIMIT)
   if (!request) {
-    return STANDARD_TIER
+    return Effect.succeed(STANDARD_TIER)
   }
-  try {
-    const answers = await askJev({
-      apiKey,
-      onUsage: onJevUsage,
-      questions: { difficulty: DIFFICULTY },
-      state: { request },
-    })
-    return Math.round(difficultyAnswer.assert(answers.difficulty).score)
-  } catch (error) {
-    logProviderError('jev difficulty', error)
-    return STANDARD_TIER
-  }
+  return askJev({
+    apiKey,
+    onUsage: onJevUsage,
+    questions: { difficulty: DIFFICULTY },
+    state: { request },
+  }).pipe(
+    Effect.flatMap((answers) => decodeDifficultyAnswer(answers.difficulty)),
+    Effect.map(({ score }) => Math.round(score)),
+    Effect.tapError((failure) =>
+      Effect.sync(() => logProviderError('jev difficulty', failure))
+    ),
+    Effect.orElseSucceed(() => STANDARD_TIER)
+  )
 }
 
 interface ChatPick {
@@ -71,13 +74,13 @@ interface ChatPick {
 }
 
 /** WARN: Never step down a model tier: a lighter model rereads the whole history without the prompt cache. */
-export const pickChatModel = async (data: {
+export const pickChatModel = Effect.fn(function* pickChatModel(data: {
   effort?: ChatEffort
   keys: AiKey[]
   messages: AppUIMessage[]
   model: ChatModelPick
-  onJevUsage: (usage: JevUsage) => Promise<void>
-}): Promise<ChatPick | null> => {
+  onJevUsage: (usage: JevUsage) => Effect.Effect<void>
+}): Effect.gen.Return<ChatPick | null> {
   if (data.model !== AUTO_MODEL) {
     const picked = chatModelsFor(data.keys).find(
       (model) => model.id === data.model
@@ -112,11 +115,11 @@ export const pickChatModel = async (data: {
     }
   }
   const floor = previous?.model ? AUTO_CHAT_MODELS.indexOf(previous.model) : -1
-  const level = await rate(turn, data.onJevUsage, ownApiKey(key))
+  const level = yield* rate(turn, data.onJevUsage, ownApiKey(key))
   return {
     auto: true,
     effort: AUTO_CHAT_EFFORTS[level] ?? DEFAULT_CHAT_EFFORT,
     key,
     model: AUTO_CHAT_MODELS[Math.max(floor, level)] ?? DEFAULT_CHAT_MODEL,
   }
-}
+})

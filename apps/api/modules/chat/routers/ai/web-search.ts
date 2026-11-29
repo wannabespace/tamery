@@ -41,19 +41,15 @@ export const webSearch = orpc
     if (!chat) {
       return yield* Effect.fail(errors.NOT_FOUND())
     }
-    return yield* Effect.tryPromise({
-      catch: (error) => error,
-      try: () =>
-        searchWeb({
-          key: context.payer.key,
-          query: input.query,
-          signal,
-          telemetry: context.payer.telemetry({
-            chatId: input.chatId,
-            feature: AiFeature.WebSearch,
-            userId: context.user.id,
-          }),
-        }),
+    return yield* searchWeb({
+      key: context.payer.key,
+      query: input.query,
+      signal,
+      telemetry: context.payer.telemetry({
+        chatId: input.chatId,
+        feature: AiFeature.WebSearch,
+        userId: context.user.id,
+      }),
     }).pipe(
       Effect.catch((error) => {
         logProviderError('web search', error)

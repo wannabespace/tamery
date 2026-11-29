@@ -33,19 +33,17 @@ export const updateQuery = orpc
   )
   .use(paidAiMiddleware)
   .effect(function* updateQueryHandler({ context, input, signal }) {
-    return yield* Effect.promise(() =>
-      runUpdateQuery({
-        connectionType: input.type,
-        context: input.context,
-        editor: input.editor,
-        images: [...input.images],
-        prompt: input.prompt,
-        signal,
-        query: input.query,
-        telemetry: context.payer.telemetry({
-          feature: AiFeature.UpdateQuery,
-          userId: context.user.id,
-        }),
-      })
-    )
+    return yield* runUpdateQuery({
+      connectionType: input.type,
+      context: input.context,
+      editor: input.editor,
+      images: [...input.images],
+      prompt: input.prompt,
+      signal,
+      query: input.query,
+      telemetry: context.payer.telemetry({
+        feature: AiFeature.UpdateQuery,
+        userId: context.user.id,
+      }),
+    }).pipe(Effect.orDie)
   })

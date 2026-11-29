@@ -54,15 +54,11 @@ const make = Effect.gen(function* makeChatCompaction() {
       if (older.length === 0) {
         return previous
       }
-      const next = yield* Effect.tryPromise({
-        catch: (error) => error,
-        try: () =>
-          compactMessages({
-            key: data.key,
-            messages: older,
-            previous: previous?.summary,
-            telemetry: data.telemetry,
-          }),
+      const next = yield* compactMessages({
+        key: data.key,
+        messages: older,
+        previous: previous?.summary,
+        telemetry: data.telemetry,
       }).pipe(
         Effect.catch((error) =>
           Effect.sync(() => {

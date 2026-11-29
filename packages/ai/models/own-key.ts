@@ -6,7 +6,9 @@ import type { AiKeyProvider } from '@tamery/shared/ai-key'
 import { AI_KEY_PROVIDERS, getDictationModel } from '@tamery/shared/ai-key'
 import type { LanguageModel, Tool, ToolSet, TranscriptionModel } from 'ai'
 import { generateText } from 'ai'
+import { Effect } from 'effect'
 
+import { providerCall } from '../provider-error'
 import type { ChatModelId, ChatRouting } from './list'
 import { chatModel, chatModels, models, openRouterModels } from './list'
 
@@ -153,10 +155,11 @@ export const ownKeyWebSearchTools = (key: PayingKey): ToolSet | undefined => {
   return webSearch.kind === 'tool' ? { web_search: webSearch.tool } : undefined
 }
 
-export const verifyAiKey = async (key: AiKey) => {
-  await generateText({
-    maxOutputTokens: 16,
-    model: modelsFor(key).fast,
-    prompt: 'Reply with OK.',
-  })
-}
+export const verifyAiKey = (key: AiKey) =>
+  providerCall(() =>
+    generateText({
+      maxOutputTokens: 16,
+      model: modelsFor(key).fast,
+      prompt: 'Reply with OK.',
+    })
+  ).pipe(Effect.asVoid)

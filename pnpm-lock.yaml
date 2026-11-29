@@ -1859,9 +1859,9 @@ importers:
       ai-retry:
         specifier: 'catalog:'
         version: 2.8.0(@ai-sdk/provider-utils@5.0.83(zod@4.6.7))(@ai-sdk/provider@4.0.39)(@opentelemetry/api@1.9.1)(ai@7.0.179(zod@4.6.7))(zod@4.6.7)
-      arktype:
+      effect:
         specifier: 'catalog:'
-        version: 2.2.10
+        version: 4.1.5
       memoza:
         specifier: 'catalog:'
         version: 1.4.0

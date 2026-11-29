@@ -8,7 +8,7 @@ import { Effect, Layer, ManagedRuntime } from 'effect'
 import { permissions } from '~/orpc/permissions'
 import { Db } from '~/platform/db'
 
-const judge = mock(() => Promise.resolve({ approve: true }))
+const judge = mock(() => Effect.succeed({ approve: true }))
 mock.module('@tamery/ai/features', () => ({
   afterCompaction: mock(),
   compactMessages: mock(),
