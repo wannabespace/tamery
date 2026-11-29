@@ -50,7 +50,7 @@ const [
   import('~/modules/connections/routers/connections/create'),
   import('~/modules/connections/routers/connections/update'),
   import('~/modules/connections/routers/connections-resources/create'),
-  import('./queries/create'),
+  import('~/modules/queries/routers/queries/create'),
   import('~/modules/connections/routers/schema-notes/create'),
 ])
 const procedures = {

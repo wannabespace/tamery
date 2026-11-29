@@ -4,6 +4,7 @@ import { Effect, Predicate } from 'effect'
 
 import { billingErrors } from '~/modules/billing'
 import { connectionsErrors } from '~/modules/connections/errors'
+import { queriesErrors } from '~/modules/queries/errors'
 import type { ORPCErrorTable } from '~/platform/orpc-error'
 
 import { permissionErrors } from './permissions'
@@ -12,6 +13,7 @@ const ORPC_ERRORS: ORPCErrorTable = {
   ...billingErrors,
   ...connectionsErrors,
   ...permissionErrors,
+  ...queriesErrors,
 }
 
 const toORPCError = (error: unknown, { errors }: EffectWrapOptions) => {
