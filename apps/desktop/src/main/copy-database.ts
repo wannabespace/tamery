@@ -201,15 +201,19 @@ const commitAfter = (
 ) => {
   let header: Buffer | null = stripHeader ? Buffer.alloc(0) : null
   return new Transform({
-    flush: async (done) => {
-      const result = await Effect.runPromise(
-        Effect.result(Deferred.await(dumped))
+    flush: (done) => {
+      Effect.runFork(
+        Deferred.await(dumped).pipe(
+          Effect.match({
+            onFailure: done,
+            onSuccess: () =>
+              done(
+                null,
+                header ? Buffer.concat([strip(header), COMMIT]) : COMMIT
+              ),
+          })
+        )
       )
-      if (Result.isFailure(result)) {
-        done(result.failure)
-        return
-      }
-      done(null, header ? Buffer.concat([strip(header), COMMIT]) : COMMIT)
     },
     transform: (chunk: Buffer, _encoding, done) => {
       if (!header) {
@@ -295,8 +299,8 @@ export const copyDatabase = Effect.fn(function* copyDatabase(
             { signal }
           ),
       }),
-    ].map(Effect.result),
-    { concurrency: 'unbounded' }
+    ],
+    { concurrency: 'unbounded', mode: 'result' }
   )
   for (const result of results) {
     if (Result.isFailure(result)) {
