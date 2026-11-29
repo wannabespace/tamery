@@ -15,7 +15,7 @@ Upstream traps and the house answer to each. Read before debugging a kit compone
 - `render` puts children inside. Non-button triggers need `nativeButton={false}` + `aria-label`, as does `<Button render={<a/>}>`. A render wrapper owns position and shape, never the surface.
 - Orientation is `data-orientation`; rewrite vendored `data-vertical:`. A fixed-height vertical separator passes `h-4!`.
 - `Tabs.Panel` at a `0s` transition never unmounts the exiting panel: render only the active one.
-- A popup root mounting already open skips its entrance: a dialog or drawer root sits above any keyed body.
+- A popup root mounting already open skips its entrance: a dialog or drawer root sits above any keyed body. Keep the body inside the portal so it unmounts on close, or its hotkeys fire against a closed panel.
 - A `Select` trigger is never narrower than its longest option; pass `size` to trigger and content. Its popup overlays the trigger, so `ItemText` and `select-value` share one inner layout.
 - `backdrop-filter` inside a `Positioner` renders unblurred, so popups are opaque; glass only on non-portaled chrome.
 - `Combobox` `items` must be referentially stable.

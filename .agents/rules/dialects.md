@@ -48,15 +48,15 @@ A section entry `false` means *no such section* (no list query); `{}` means *rea
 
 ## Cancelling a running query
 
-Aborting a request never stops the database: every `QueryExecutor` takes a `queryId` and has a native `cancel`. Postgres and MySQL cancel over a **separate** connection (the pool's one is busy). The registry is keyed by connection string and id, so cancelling needs connection access. A new transport forwards `cancel` like every other method.
+Aborting a request never stops the database: every `QueryExecutor` takes a `queryId` and has a native `cancel`. Postgres and MySQL cancel over a **separate** connection (the pool's one is busy). SQLite's `cancel` is a deliberate no-op: `node:sqlite` has finished before a cancel arrives, and a Turso or D1 request cannot be called back. The registry is keyed by connection string and id, so cancelling needs connection access. A new transport forwards `cancel` like every other method.
 
 ## Runner results and transactions
 
 - **Executors keep at most `maxRows + 1` rows per result set.** One that cannot stop reading without cancelling reads to the end: cancelling would roll back a `DELETE … RETURNING` past the cap.
-- **SQLite transports differ only in running statements and holding a transaction.** Remote ones hold no connection, so no sessions and a lone `BEGIN`/`COMMIT` is refused. Turso and D1 let read-only transactions write, so every transport refuses what `readsOnly` rejects.
+- **SQLite transports differ only in running statements and holding a transaction.** Remote ones hold no connection, so no sessions and a lone `BEGIN`/`COMMIT` is refused. Turso and D1 let read-only transactions write, so every transport refuses what `readsOnly` rejects. D1 has no interactive transactions: a write transaction sends its statements as one atomic batch on commit, so a statement inside it answers with no rows.
 - **DuckDB**: a file's instance closes after its last use so other tools can open it. A read-only transaction gets its own instance with `enable_external_access = false`, or a `SELECT` could read any file or URL. A missing file is refused, never created. The machine downloads DuckDB's packages on first use; a compiled Bun binary reads no `package.json` on disk, so the install writes each package a root `index.js` pointing at its `main`.
 - **ClickHouse runs on 21.12+ with no version check**: a new statement or setting must exist there or carry a fallback. It has no transactions.
 - `statementQuery` refuses text that leaves a transaction open on every engine: the pool's one connection would carry it.
 - **A runner tab's open transaction runs on a session** (`openSession`) outside the pool. Its state comes from `transactionStatus`, never parsing; a `failed` one offers no Commit. Skip the post-run refresh while open (it would wait on the locks). SQL Server sessions send plain batches (`sp_executesql` rejects `@@TRANCOUNT` changes) while the pool keeps `sp_executesql`; the session pool keeps `min: 1` or the reaper closes the transaction.
-- **Every executor's `beginTransaction` honours `TransactionSettings`**; ignoring them turns `BEGIN READ ONLY` writable. Oracle's `SET TRANSACTION` takes read-only or an isolation level, never both.
+- **Every executor's `beginTransaction` honours `TransactionSettings`** its engine can spell; ignoring them turns `BEGIN READ ONLY` writable. SQL Server's `BEGIN TRAN` carries neither an isolation level nor an access mode; ClickHouse applies read-only as `readonly=2` on every statement. Oracle's `SET TRANSACTION` takes read-only or an isolation level, never both.
 - **A multi-user transport passes the caller as `ownerId`** on every transaction call; a `txId` alone never drives another user's transaction.

@@ -27,10 +27,10 @@ Record every UI pattern, motion recipe, kit gotcha or design decision in its `ta
 - **A comment is a warning or it does not exist** (repo-wide): only for a constraint the code hides that an innocent edit would break (dialect or platform trap, race or ordering, lint/type escape reason, sync-with-that-file pointer, security invariant, non-obvious contract), and never when the code visibly enforces it. Rationale, what code does, history, section headers: names or nowhere.
 - **Write as little code as possible**: reuse, extend a file before creating one, delete more than you add; nothing speculative, no branches for impossible states; solve the given task only.
 - **Simplest mechanism that works**: library options and built-ins over hand-rolled machinery; when a fix grows guards to defend itself, take the plainer mechanism and accept a documented edge.
-- **Rules are source of truth**: fix a stale claim in the same task; never duplicate a rule (cross-reference) or inline one here. Rules hold project-level knowledge only (decisions, domain terms, constraints invisible in code) with their reason; never history or details the code shows.
-- **Any UI change re-checks its stand-ins**: the boot shell (`apps/app/src/shell.tsx`, one per layout) and every `*-skeleton.tsx` copy the chrome; mirror the change in the same task, shared classes from the exported consts (`tamery-ui` patterns → Boot shell).
-- **Docs stay true to the app**: a change a user can see or do updates `docs/` in the same task (`documentation.md`).
-- **Every new user action is tracked**: a new or changed mutation, command, toggle or AI request ships its PostHog event (`architecture.md` → Analytics).
+- **Rules are source of truth**: fix a stale claim in the same task; never duplicate a rule (cross-reference) or inline one here. Rules hold project-level knowledge only (decisions, domain terms, constraints invisible in code) with their reason; never history or details the code shows. Correct or delete a stale part rather than growing it.
+- **Any UI change re-checks its stand-ins**: the boot shell (`apps/app/src/shell.tsx`, one per layout) and every `*-skeleton.tsx` copy the chrome; mirror the change in the same task, shared classes from the exported consts, and confirm the shell still matches (`tamery-ui` patterns → Window chrome, Boot shell).
+- **Docs stay true to the app**: a change a user can see or do updates `docs/` in the same task, and a new feature gets its home there (`documentation.md`).
+- **Every new user action is tracked**: a new or changed mutation, command, toggle or AI request ships its PostHog event in the same task (`architecture.md` → Analytics).
 - **Every review ask runs the `thermo-nuclear-code-quality-review` skill** first and holds the work to its approval bar.
 
 ## Agent skills

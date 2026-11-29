@@ -9,4 +9,4 @@ Docs are MDX in `docs/` (`apps/docs`), nav `docs/docs.json`, style `docs/AGENTS.
 ## Release notes
 
 - Publish ToDesktop drafts manually, in version order: a draft is tagged only on publish, so out of order the notes repeat.
-- A what's-new card needs a 16:9 1600×900 feature close-up as a release asset (not in the body) before publishing; no image, no card.
+- A what's-new card shows only for the release tagged `v<version>` with an image asset: a 16:9 1600×900 feature close-up attached before publishing (not in the body), and the body's first prose paragraph as its line; no image, no card.

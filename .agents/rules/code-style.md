@@ -11,7 +11,7 @@ Ultracite (Oxlint + Oxfmt): `pnpm run check`, `pnpm run fix`, per file `pnpm oxl
 
 - A `no-restyle` finding means the kit lacks a variant or prop: add it in `packages/ui`, never silence the call site.
 - Only a component owning no surface (`ScrollArea`, primitive triggers, layout) gets a contract in `oxlint.config.ts`, never as a shortcut around a missing variant.
-- `require-static-classes`: no class names passed as data or built by a helper.
+- `require-static-classes`: no class names passed as data or built by a helper; ternaries of literals and `cn(…, cond && '…')` are fine.
 - A disable is the last resort: `// oxlint-disable-next-line shadcn/<rule> -- <reason>`.
 - A workspace rendering kit classes needs a `components.json` pointing at the kit's `globals.css`, or `no-unknown-classes` checks stock Tailwind.
 
@@ -26,11 +26,11 @@ Ultracite (Oxlint + Oxfmt): `pnpm run check`, `pnpm run fix`, per file `pnpm oxl
 
 ## Repo-specific, not linted
 
-- React 19: `ref` as a prop, no `forwardRef`. Memo: `architecture.md` → Memoization, but one `exhaustive-deps` demands stays.
+- React 19: `ref` as a prop, no `forwardRef`. No `useMemo`/`useCallback` (`architecture.md` → Memoization), except where `exhaustive-deps` demands a stable identity: there the memo stays.
 - Seitu `useSubscription`s feeding effect deps stay separate: it deep-compares selector results.
 - **One subject per file**: a second component, a stateful hook, a layout branch or a helper set gets its own file, however short; 300 lines is the ceiling, not the trigger. Library plumbing goes to the package owning it (`@tamery/monaco`).
 - **Name a file after its subject**; never `lib`, `helpers`, `shared`, `common`, `module`. One `utils.ts` per folder for unrelated one-offs; no nested `utils/` except an app's `src/utils/`.
-- **No deprecated API**: use what `@deprecated` names. A TanStack prefetch is `queryClient.query(…)` in `silently()`.
+- **No deprecated API**: use what `@deprecated` names. `ensureQueryData` becomes `queryClient.query({ ...options, staleTime: 'static' })`; a prefetch is the same call in `silently()`.
 - **Use the dependency's exported type**, never rebuild it. A schema's type is `typeof schema.infer`.
 - **Absence is `null`**, never `undefined`: convert library `undefined` on entry (`?? null`); a meaningful state (loading) gets its own name; omittable props and params stay `?:`.
 - **`''` is never a placeholder**: use `null` or a `const` assigned once; `''` only where empty is a real value.

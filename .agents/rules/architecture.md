@@ -30,7 +30,7 @@
 
 ## Permissions
 
-- Permix, defined once in `packages/shared/permissions.ts` (`api.md` → Own keys). Only user/plan grants; engine support stays in `capabilities.ts`.
+- Permix, defined once in `packages/shared/permissions.ts`; a turned-on own AI key opens the chat (`api.md` → Chat, Own keys). Only user/plan grants; engine support stays in `capabilities.ts`.
 - **Plans belong to users, never workspaces**. Team and Seat: `domain.md`. A seat holder never sees the payer's billing.
 - **`syncSubscription` is the only writer of subscription rows and seats**: it re-reads Stripe under a per-subscription lock, so a stale event cannot restore old state. An event for a deleted account stores nothing and cancels billing.
 - Server: `permissionsMiddleware` then `permix.checkMiddleware('<entity>.<action>')`, or `context.permissions` inline when the refusal needs its own error.
@@ -47,7 +47,7 @@
 
 ## Memoization
 
-- React Compiler covers `apps/app`, `apps/main`, `apps/share` and their `packages/*`: no `useMemo`/`useCallback` (exception: `code-style.md`).
+- React Compiler covers `apps/app`, `apps/main`, `apps/share` and their `packages/*`: no `useMemo`/`useCallback` (exception: `code-style.md` → Repo-specific).
 - Never import TanStack Virtual's `useVirtualizer` (compiler bails out of the caller); use `@tamery/ui/hooks/use-virtualizer`.
 - A `use*` function calling no hooks is skipped: mark it `'use memo'` when its results feed props or context.
 - A literal default on a hook result (`data: rows = []`) defeats memoization; hot components default to a module constant.
@@ -58,10 +58,10 @@
 - PostHog only through each app's lazy `~/lib/posthog` facade; nothing else imports posthog-js.
 - A user-facing `useMutation` names its event in `meta: { event: 'object_verb' }`; other actions call `posthog.capture`.
 - **Properties carry enums and counts only**, never SQL, names, values or error messages (privacy policy). Personal data is only email and name via `identify`.
-- An expected failure (refused connection, network drop) is no `$exception`; report `connection_failed`. Other exceptions pass `sanitizeLogData`.
+- An expected failure (refused connection, network drop) is no `$exception`; report `connection_failed`. A cloud proxy failure while the device is online stays an `$exception`. Other exceptions pass `sanitizeLogData`.
 - Replays never record network payloads (decrypted strings); huge DOM regions carry `ph-no-capture`; autocapture masks text.
 - `signed_up` comes only from the API.
-- **Share usage analytics** off: posthog-js never loads, even after sign-out or **Clear cache**.
+- **Share usage analytics** off: posthog-js never loads, even after sign-out or **Clear cache**. It is per device and app only: server events (`signed_up`) and the CLI are outside it.
 - Site and share site: cookieless, no autocapture or recording, never identified; their `before_send` strips URLs (emails, challenges and share ids live there).
 - CLI: nothing while `DO_NOT_TRACK` is `1`/`true`; await the send before `process.exit`.
 
@@ -110,7 +110,7 @@
 - `core/queries` and `core/runtime` stay acyclic, or `createQuery` throws "before initialization".
 - `main.tsx` exports nothing; singletons live in leaves; library code uses the stored history, never the router instance.
 - Only `src/lib/warmup.ts` deliberately starts heavy chunks. Never static-import Monaco or `lib/database` from the entry, or Monaco from a layout; reach an editor dialog through a ref outside its module. Faker only from `@faker-js/faker/locale/en`.
-- Verify by walking the dev module graph from `/src/main.tsx`, not by reading imports. Boot shell: `tamery-ui` patterns → Boot shell.
+- Verify by walking the dev module graph from `/src/main.tsx`, not by reading imports. Boot shell: `tamery-ui` patterns → Window chrome, Boot shell.
 
 ## Connection routes
 
@@ -164,7 +164,7 @@ Concept and machine-side rules: `domain.md` → Machine. Types come from `Machin
 - **Main is the only access gate** (per connection, per device; absent is `ask`), read on every call.
 - **Nothing runs before an `ask` is approved**, in the window. The only earlier query is an `EXPLAIN` of one statement opening with a data verb (no `ANALYZE` or procedure call), cancelled after seconds; planning may still call existing functions (accepted). A rollback is never a safe preview.
 - **A chat changes only its own connection**: `chatToolRuns.answer` refuses others before **Run** renders, Auto included.
-- **Read-only is two layers**: `readsOnly` (a denylist), then a read-only, rolled-back transaction. A hard guarantee needs a read-only login. The tokenizer must read quotes, comments and names exactly as the engine (a misread can hide a `COMMIT`).
+- **Read-only is two layers**: `readsOnly` (a denylist), then a read-only, rolled-back transaction (ClickHouse: `readonly=2`; SQL Server: none). A hard guarantee needs a read-only login. The tokenizer must read quotes, comments and names exactly as the engine (a misread can hide a `COMMIT`).
 - A client's `initialize` name is never access control; the token is.
 - Free-plan runs are counted only by the API, failing open offline.
 - A failed log write never fails a call (agents would retry committed writes); logs never hold a connection string.
@@ -176,7 +176,7 @@ Concept and machine-side rules: `domain.md` → Machine. Types come from `Machin
 - **A device keeps its starting key** until sign-out. `fullSignOut` resets both, so only after collections are cleared.
 - Async `safeStorage` API only (sync blocks main and leaves in Electron 46).
 - A refused keychain read throws `KEYCHAIN_LOCKED_ERROR`, never a decrypt failure (that signs out and orphans every string). The locked screen offers **Restart Tamery** (never Try again) and **Sign out**.
-- Hardening stays: `fuses` off, exit on remote-debugging switches, no navigation off the app, IPC refuses outside frames (`isAppUrl`), sandboxed renderers, an `electron`-only preload, web permissions denied but clipboard.
+- Hardening stays: `fuses` off, exit on remote-debugging switches, no navigation off the app, IPC refuses outside frames (`isAppUrl`), sandboxed renderers, an `electron`-only preload, web permissions denied except clipboard and, for the app's own page, audio-only microphone (`restrictPermissions`).
 - `find` strips secrets from found databases; desktop releases a password only via `unlock` for a string `find` returned; a machine never releases one. Keychain reads use `@napi-rs/keyring` in-process.
 
 ## Reach for the library before writing machinery

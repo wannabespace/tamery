@@ -11,14 +11,14 @@ A strict maintainability audit of the branch's changes. Be ambitious: hunt for "
 
 0. **Simplify structurally.** Push for the path that deletes complexity and makes the code feel inevitable; local cleanup is not enough.
 1. **No file crosses 1000 lines** from below without a strong structural reason; ask to decompose first.
-2. **No spaghetti growth.** Ad-hoc conditionals, one-off flags and special cases in unrelated flows are design problems: move them behind their own abstraction.
+2. **No spaghetti growth.** Ad-hoc conditionals, one-off flags and special cases in unrelated flows, "temporary" branches likely to stay, and narrow edge cases in the middle of a busy function are design problems: move them behind their own abstraction.
 3. **Clean the design, not just the behavior.** "It works" is not approval; prefer removing moving pieces over spreading them around.
 4. **Direct over magic.** Flag brittle or generic mechanisms hiding simple data shapes, and thin, identity or pass-through wrappers.
 5. **Clean types and boundaries.** Question needless optionality, `unknown`, `any`, casts, loose ad-hoc objects, and silent fallbacks papering over an unclear invariant.
-6. **Canonical layer and helpers.** Flag feature logic in shared paths, details leaking through APIs, near-duplicates of existing helpers, code in the wrong package.
+6. **Canonical layer and helpers.** Flag feature logic in shared paths, details leaking through APIs, copy-paste instead of an extracted helper, near-duplicates of existing helpers, code in the wrong package.
 7. **Orchestration.** Flag needlessly sequential independent work and updates that can leave state half-applied; skip micro-optimizations.
 
-A refactor that moves complexity without reducing the concepts a reader holds is not a win. Never settle for "rename this" when the issue is structural.
+A refactor that moves complexity without reducing the concepts a reader holds, or passes tests while making the code less modular or readable, is not a win. Never settle for "rename this" when the issue is structural.
 
 ## Output Expectations
 
