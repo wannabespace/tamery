@@ -101,6 +101,7 @@ const make = Effect.gen(function* makeSqlite() {
         if (!transport.openSession) {
           const block = unwrapTransaction(sql, SQLITE)
           if (block) {
+            // WARN: Uninterruptible: SQLite cannot cancel, and releasing the transaction under its running statements would roll back a script the client already sent whole.
             return yield* Effect.scoped(
               Effect.gen(function* runBlock() {
                 const tx = yield* opened(() =>
@@ -114,7 +115,7 @@ const make = Effect.gen(function* makeSqlite() {
                 )
                 return answer
               })
-            )
+            ).pipe(Effect.uninterruptible)
           }
           // WARN: A lone BEGIN or COMMIT would act on a connection the next statement never sees.
           if (

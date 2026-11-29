@@ -88,7 +88,7 @@ const make = Effect.gen(function* makeTransactions() {
     return entry
   }
 
-  // WARN: The handle's connection is acquired in the transaction's scope; closing that scope is the only release.
+  // WARN: The handle's connection is acquired in the transaction's scope; closing that scope is the only release. Every call on a held connection is uninterruptible: a client disconnect interrupts its handler, and an abandoned BEGIN or COMMIT would release that connection mid-statement, or a cancelled statement abort the transaction. An explicit `cancel` still stops a statement: `RunningQueries` forks it interruptible.
   const register = Effect.fn(function* register(
     acquire: Effect.Effect<TxHandle, DriverError, Scope.Scope>,
     ownerId?: string
@@ -108,7 +108,7 @@ const make = Effect.gen(function* makeTransactions() {
     active.set(entry.txId, entry)
     yield* keepAlive(entry)
     return entry.txId
-  })
+  }, Effect.uninterruptible)
 
   const commitTransactionOf = (dialect: Dialect) =>
     Effect.fn(function* commitTransaction({
@@ -123,7 +123,7 @@ const make = Effect.gen(function* makeTransactions() {
         return yield* gone(dialect)
       }
       yield* entry.handle.commit.pipe(Effect.ensuring(release(entry)))
-    })
+    }, Effect.uninterruptible)
 
   const executeTransactionOf = (dialect: Dialect) =>
     Effect.fn(function* executeTransaction({
@@ -149,7 +149,7 @@ const make = Effect.gen(function* makeTransactions() {
           })
         )
       )
-    })
+    }, Effect.uninterruptible)
 
   const rollbackTransaction = Effect.fn(function* rollbackTransaction({
     ownerId,
@@ -162,7 +162,7 @@ const make = Effect.gen(function* makeTransactions() {
     if (entry) {
       yield* entry.handle.rollback.pipe(Effect.ensuring(release(entry)))
     }
-  })
+  }, Effect.uninterruptible)
 
   const transactionStatus = Effect.fn(function* transactionStatus({
     ownerId,
@@ -181,7 +181,7 @@ const make = Effect.gen(function* makeTransactions() {
       yield* release(ended)
     }
     return status
-  })
+  }, Effect.uninterruptible)
 
   const reset = Effect.suspend(() => {
     const entries = [...active.values()]

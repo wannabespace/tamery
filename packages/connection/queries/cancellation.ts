@@ -11,7 +11,7 @@ const key = (connectionString: string, queryId: string) =>
 const make = Effect.gen(function* makeRunningQueries() {
   const running = yield* FiberMap.make<string>()
 
-  // WARN: The caller reads the driver's promise, not the fiber: the driver's own cancel error ("canceling statement due to user request") is the answer, and the connection is free only once that promise settles.
+  // WARN: The caller reads the driver's promise, not the fiber: the driver's own cancel error ("canceling statement due to user request") is the answer, and the connection is free only once that promise settles, so an interrupted caller sends the cancel and still waits for it before its scope releases the connection.
   const run = <A>(
     dialect: Dialect,
     {
@@ -25,19 +25,18 @@ const make = Effect.gen(function* makeRunningQueries() {
     },
     start: () => Promise<A>
   ) =>
-    Effect.suspend(() => {
+    Effect.uninterruptibleMask((restore) => {
       const pending = start()
-      const answer = driverCall(dialect, () => pending)
+      const settled = Effect.promise(() => Promise.allSettled([pending]))
+      const answer = restore(driverCall(dialect, () => pending))
       if (!queryId) {
-        return answer
+        return answer.pipe(Effect.ensuring(settled))
       }
       const id = key(connectionString, queryId)
       return FiberMap.run(
         running,
         id,
-        Effect.promise(() => Promise.allSettled([pending])).pipe(
-          Effect.onInterrupt(() => Effect.orDie(cancel))
-        ),
+        settled.pipe(Effect.onInterrupt(() => Effect.orDie(cancel))),
         { onlyIfMissing: true }
       ).pipe(
         Effect.andThen((query) =>
@@ -45,7 +44,8 @@ const make = Effect.gen(function* makeRunningQueries() {
             Effect.onInterrupt(() => FiberMap.remove(running, id)),
             Effect.ensuring(Fiber.await(query))
           )
-        )
+        ),
+        Effect.ensuring(settled)
       )
     })
 

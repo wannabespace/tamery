@@ -76,10 +76,11 @@ export const runOn = Effect.fn(function* runOn(
   },
   { maxRows = Infinity, queryId }: RunOptions
 ) {
+  // WARN: Uninterruptible: nothing can cancel this lookup yet, and an abandoned one would hand the connection back while it still runs.
   const cancelQuery = queryId
     ? yield* driverCall(Dialect.Postgres, () =>
         Promise.resolve(prepareCancel(client, pool))
-      )
+      ).pipe(Effect.uninterruptible)
     : null
   const start = performance.now()
   const config: QueryArrayConfig = { rowMode: 'array', text: sql, values }
