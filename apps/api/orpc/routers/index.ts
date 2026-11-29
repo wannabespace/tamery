@@ -4,6 +4,8 @@ import type {
   RouterClient,
 } from '@orpc/server'
 
+import { hasPasskey } from '~/modules/account/routers/has-passkey'
+import { userCount } from '~/modules/account/routers/user-count'
 import * as usage from '~/modules/billing/routers/usage'
 import * as chats from '~/modules/chat/routers/chats'
 import * as chatsMessages from '~/modules/chat/routers/chats-messages'
@@ -18,13 +20,11 @@ import * as connections from './connections'
 import * as connectionsResources from './connections-resources'
 import { contact } from './contact'
 import { contactSales } from './contact-sales'
-import { hasPasskey } from './has-passkey'
 import * as internal from './internal'
 import * as machines from './machines'
 import * as queries from './queries'
 import * as schemaNotes from './schema-notes'
 import * as shares from './shares'
-import { userCount } from './user-count'
 import * as webhooks from './webhooks'
 import * as workspaces from './workspaces'
 
