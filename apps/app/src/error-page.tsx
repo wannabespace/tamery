@@ -18,8 +18,8 @@ import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 
 import { authClient, fullSignOut } from '~/lib/auth'
-import { restartToUnlock } from '~/lib/device-encryption'
 import { posthog } from '~/lib/posthog'
+import { restartToUnlock } from '~/lib/restart-to-unlock'
 import { isSessionExpiredError } from '~/utils/error'
 
 const getStack = (error: Error) => {

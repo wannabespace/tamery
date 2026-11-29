@@ -2,8 +2,8 @@ import type { MachineId, TAMERY_CLOUD } from '@tamery/shared/machine'
 import { persistedCollectionOptions } from '@tanstack/browser-db-sqlite-persistence'
 import { createCollection } from '@tanstack/react-db'
 
+import { api, eventStream } from '~/lib/api'
 import { persistence } from '~/lib/database'
-import { orpc } from '~/lib/orpc'
 import type { BaseTable } from '~/lib/sync'
 import { PERSISTED_SCHEMA_VERSION, syncCollectionOptions } from '~/lib/sync'
 
@@ -23,20 +23,13 @@ export const createMachinesCollection = () =>
   createCollection(
     persistedCollectionOptions({
       ...syncCollectionOptions<Machine>({
-        events: async ({ signal, write }) => {
-          for await (const message of await orpc.machines.events.call(
-            undefined,
-            { signal }
-          )) {
-            write(message)
-          }
-        },
+        events: eventStream(api.machines.events()),
         getKey: (item) => item.id,
         id: 'machines',
         mutations: {
-          delete: (id) => orpc.machines.remove.call({ id }),
+          delete: (id) => api.machines.remove({ id }),
         },
-        sync: ({ rows, signal }) => orpc.machines.sync.call(rows, { signal }),
+        sync: (rows) => api.machines.sync(rows),
       }),
       persistence,
       schemaVersion: PERSISTED_SCHEMA_VERSION,
@@ -47,24 +40,16 @@ export const createConnectionMachinesCollection = () =>
   createCollection(
     persistedCollectionOptions({
       ...syncCollectionOptions<ConnectionMachine>({
-        events: async ({ signal, write }) => {
-          for await (const message of await orpc.connectionMachines.events.call(
-            undefined,
-            { signal }
-          )) {
-            write(message)
-          }
-        },
+        events: eventStream(api.connectionMachines.events()),
         getKey: (item) => item.id,
         id: 'connection-machines',
         mutations: {
-          delete: (id) => orpc.connectionMachines.remove.call({ id }),
-          insert: (value) => orpc.connectionMachines.create.call(value),
+          delete: (id) => api.connectionMachines.remove({ id }),
+          insert: (value) => api.connectionMachines.create(value),
           update: (id, _changes, { machineId }) =>
-            orpc.connectionMachines.update.call({ id, machineId }),
+            api.connectionMachines.update({ id, machineId }),
         },
-        sync: ({ rows, signal }) =>
-          orpc.connectionMachines.sync.call(rows, { signal }),
+        sync: (rows) => api.connectionMachines.sync(rows),
       }),
       persistence,
       schemaVersion: PERSISTED_SCHEMA_VERSION,

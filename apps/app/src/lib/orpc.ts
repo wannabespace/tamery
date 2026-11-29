@@ -23,34 +23,35 @@ export interface AppClientContext {
   silent?: boolean
 }
 
-export const orpc = createTanstackQueryUtils(
-  createORPCClient(
-    new RPCLink<AppClientContext>({
-      fetch: (url, init) =>
-        globalThis.fetch(url, {
-          ...init,
-          credentials: 'include',
-        }),
-      headers: async () => {
-        const token = bearerToken.get()
+export const apiClient = createORPCClient(
+  new RPCLink<AppClientContext>({
+    fetch: (url, init) =>
+      globalThis.fetch(url, {
+        ...init,
+        credentials: 'include',
+      }),
+    headers: async () => {
+      const token = bearerToken.get()
 
-        return {
-          Authorization: token ? `Bearer ${token}` : undefined,
-          ...(window.electron
-            ? {
-                'x-desktop': 'true',
-                'x-desktop-version': await window.electron.versions.app(),
-              }
-            : { 'x-app-version': import.meta.env.VITE_APP_VERSION }),
-        }
-      },
-      interceptors: [onError(handleError)],
-      origin: apiUrl,
-      url: '/rpc',
-    })
-  ) satisfies apiOrpc.ORPCRouter,
-  { prefix: API_QUERY_KEY }
-)
+      return {
+        Authorization: token ? `Bearer ${token}` : undefined,
+        ...(window.electron
+          ? {
+              'x-desktop': 'true',
+              'x-desktop-version': await window.electron.versions.app(),
+            }
+          : { 'x-app-version': import.meta.env.VITE_APP_VERSION }),
+      }
+    },
+    interceptors: [onError(handleError)],
+    origin: apiUrl,
+    url: '/rpc',
+  })
+) satisfies apiOrpc.ORPCRouter
+
+export const orpc = createTanstackQueryUtils(apiClient, {
+  prefix: API_QUERY_KEY,
+})
 
 export const orpcProxy = createORPCClient(
   new RPCLink({

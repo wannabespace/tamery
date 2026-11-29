@@ -1,14 +1,18 @@
+import { Effect } from 'effect'
+
 import { getCollections } from '~/core/collections'
-import { orpc } from '~/lib/orpc'
+import { api } from '~/lib/api'
 
 import { workspaceSelection } from './utils'
 
-export const createWorkspace = async (name: string) => {
+export const createWorkspace = Effect.fn(function* createWorkspace(
+  name: string
+) {
   const { workspacesCollection } = getCollections()
 
-  const workspace = await orpc.workspaces.create.call({ name })
+  const workspace = yield* api.workspaces.create({ name })
 
-  await workspacesCollection.utils.awaitChange(
+  yield* workspacesCollection.utils.awaitChange(
     workspace.id,
     workspace.updatedAt
   )
@@ -16,4 +20,4 @@ export const createWorkspace = async (name: string) => {
   workspaceSelection.set(workspace.id)
 
   return workspace
-}
+})

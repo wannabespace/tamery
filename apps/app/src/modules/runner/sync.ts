@@ -1,8 +1,8 @@
 import { persistedCollectionOptions } from '@tanstack/browser-db-sqlite-persistence'
 import { createCollection } from '@tanstack/react-db'
 
+import { api, eventStream } from '~/lib/api'
 import { persistence } from '~/lib/database'
-import { orpc } from '~/lib/orpc'
 import type { BaseTable } from '~/lib/sync'
 import { PERSISTED_SCHEMA_VERSION, syncCollectionOptions } from '~/lib/sync'
 
@@ -16,22 +16,15 @@ export const createQueriesCollection = () =>
   createCollection(
     persistedCollectionOptions({
       ...syncCollectionOptions<Query>({
-        events: async ({ signal, write }) => {
-          for await (const message of await orpc.queries.events.call(
-            undefined,
-            { signal }
-          )) {
-            write(message)
-          }
-        },
+        events: eventStream(api.queries.events()),
         getKey: (item) => item.id,
         id: 'queries',
         mutations: {
-          delete: (id) => orpc.queries.remove.call({ id }),
-          insert: (value) => orpc.queries.create.call(value),
-          update: (id, { name }) => orpc.queries.update.call({ id, name }),
+          delete: (id) => api.queries.remove({ id }),
+          insert: (value) => api.queries.create(value),
+          update: (id, { name }) => api.queries.update({ id, name }),
         },
-        sync: ({ rows, signal }) => orpc.queries.sync.call(rows, { signal }),
+        sync: (rows) => api.queries.sync(rows),
       }),
       persistence,
       schemaVersion: PERSISTED_SCHEMA_VERSION,

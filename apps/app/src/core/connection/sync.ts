@@ -6,13 +6,15 @@ import type {
 import { SyncType } from '@tamery/shared/enums/sync-type'
 import { persistedCollectionOptions } from '@tanstack/browser-db-sqlite-persistence'
 import { createCollection } from '@tanstack/react-db'
+import { Effect, Redacted, Stream } from 'effect'
 
+import { api, eventStream } from '~/lib/api'
 import { persistence } from '~/lib/database'
-import { orpc } from '~/lib/orpc'
 import type { BaseTable } from '~/lib/sync'
 import { PERSISTED_SCHEMA_VERSION, syncCollectionOptions } from '~/lib/sync'
 
 import type { ConnectionStringsCollection } from './connection-strings'
+import { connectionStrings } from './connection-strings'
 
 export interface Connection extends BaseTable {
   type: ConnectionType
@@ -25,22 +27,26 @@ export interface Connection extends BaseTable {
   syncType: SyncType
 }
 
-const prepareConnectionToCloud = async (
-  connectionStrings: ConnectionStringsCollection,
+const prepareConnectionToCloud = Effect.fn(function* prepareConnectionToCloud(
+  collection: ConnectionStringsCollection,
   connection: Connection
-) => {
+) {
   if (connection.syncType === SyncType.CloudWithoutConnectionString) {
     return { ...connection, connectionString: null }
   }
 
+  const connectionString = yield* connectionStrings.decrypt(
+    collection,
+    connection.id
+  )
   return {
     ...connection,
     connectionString: connectionSecrets.forSync(
-      await connectionStrings.utils.decrypt(connection.id),
+      Redacted.value(connectionString),
       connection.syncType
     ),
   }
-}
+})
 
 export interface ConnectionResource extends BaseTable {
   connectionId: string
@@ -48,54 +54,55 @@ export interface ConnectionResource extends BaseTable {
 }
 
 export const createConnectionsCollection = (
-  connectionStrings: ConnectionStringsCollection
+  strings: ConnectionStringsCollection
 ) => {
   // WARN: Only for a server-confirmed delete: a refused optimistic one rolls the row back and still needs its string.
   const forgetString = (id: string) => {
-    if (connectionStrings.has(id)) {
-      connectionStrings.delete(id)
+    if (strings.has(id)) {
+      strings.delete(id)
     }
   }
 
   return createCollection(
     persistedCollectionOptions({
       ...syncCollectionOptions<Connection>({
-        events: async ({ signal, write }) => {
-          for await (const message of await orpc.connections.events.call(
-            undefined,
-            { signal }
-          )) {
-            write(message)
-            if (message.type === 'delete') {
-              forgetString(message.key)
-            }
-          }
-        },
+        events: eventStream(api.connections.events()).pipe(
+          Stream.tap((message) =>
+            Effect.sync(() => {
+              if (message.type === 'delete') {
+                forgetString(message.key)
+              }
+            })
+          )
+        ),
         getKey: (item) => item.id,
         id: 'connections',
         mutations: {
-          delete: async (id) => {
-            await orpc.connections.remove.call({ id })
-            forgetString(id)
-          },
-          insert: async (value) =>
-            orpc.connections.create.call(
-              await prepareConnectionToCloud(connectionStrings, value)
+          delete: (id) =>
+            api.connections
+              .remove({ id })
+              .pipe(Effect.tap(() => Effect.sync(() => forgetString(id)))),
+          insert: (value) =>
+            prepareConnectionToCloud(strings, value).pipe(
+              Effect.andThen((connection) => api.connections.create(connection))
             ),
-          update: async (_id, _changes, row) =>
-            orpc.connections.update.call(
-              await prepareConnectionToCloud(connectionStrings, row)
+          update: (_id, _changes, row) =>
+            prepareConnectionToCloud(strings, row).pipe(
+              Effect.andThen((connection) => api.connections.update(connection))
             ),
         },
-        sync: async ({ rows, signal }) => {
-          const messages = await orpc.connections.sync.call(rows, { signal })
-          for (const message of messages) {
-            if (message.type === 'delete') {
-              forgetString(message.key)
-            }
-          }
-          return messages
-        },
+        sync: (rows) =>
+          api.connections.sync(rows).pipe(
+            Effect.tap((messages) =>
+              Effect.sync(() => {
+                for (const message of messages) {
+                  if (message.type === 'delete') {
+                    forgetString(message.key)
+                  }
+                }
+              })
+            )
+          ),
       }),
       persistence,
       schemaVersion: PERSISTED_SCHEMA_VERSION,
@@ -107,22 +114,14 @@ export const createConnectionsResourcesCollection = () =>
   createCollection(
     persistedCollectionOptions({
       ...syncCollectionOptions<ConnectionResource>({
-        events: async ({ signal, write }) => {
-          for await (const message of await orpc.connectionsResources.events.call(
-            undefined,
-            { signal }
-          )) {
-            write(message)
-          }
-        },
+        events: eventStream(api.connectionsResources.events()),
         getKey: (item) => item.id,
         id: 'connections-resources',
         mutations: {
-          delete: (id) => orpc.connectionsResources.remove.call({ id }),
-          insert: (value) => orpc.connectionsResources.create.call(value),
+          delete: (id) => api.connectionsResources.remove({ id }),
+          insert: (value) => api.connectionsResources.create(value),
         },
-        sync: ({ rows, signal }) =>
-          orpc.connectionsResources.sync.call(rows, { signal }),
+        sync: (rows) => api.connectionsResources.sync(rows),
       }),
       persistence,
       schemaVersion: PERSISTED_SCHEMA_VERSION,
