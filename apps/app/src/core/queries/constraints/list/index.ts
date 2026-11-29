@@ -1,6 +1,5 @@
 import { queryOptions } from '@tanstack/react-query'
 import { type } from 'arktype'
-import { Effect } from 'effect'
 
 import type { ConnectionResource } from '~/core/connection/sync'
 import { structureQueryKey } from '~/core/queries/indexes/list'
@@ -9,10 +8,7 @@ import {
   nullableString,
   oneOf,
 } from '~/core/queries/shared/catalog-fields'
-import {
-  connectionResourceToQueryParams,
-  createQuery,
-} from '~/core/runtime/query'
+import { createQuery } from '~/core/runtime/query'
 import { runtime } from '~/lib/runtime'
 
 import type { LISTED_CONSTRAINT_TYPES } from '../shape'
@@ -98,12 +94,8 @@ export const resourceConstraintsQueryOptions = ({
 }) =>
   queryOptions({
     queryFn: ({ signal }) =>
-      runtime.runPromise(
-        Effect.andThen(
-          connectionResourceToQueryParams(connectionResource),
-          resourceConstraintsQuery.run
-        ),
-        { signal }
-      ),
+      runtime.runPromise(resourceConstraintsQuery.runOn(connectionResource), {
+        signal,
+      }),
     queryKey: [...structureQueryKey(connectionResource), 'constraints'],
   })

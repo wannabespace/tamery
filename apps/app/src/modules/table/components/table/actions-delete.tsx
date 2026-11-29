@@ -23,7 +23,6 @@ import {
 } from '@tamery/ui/components/tooltip'
 import { cn } from '@tamery/ui/lib/utils'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { Effect } from 'effect'
 import { createRef, useImperativeHandle, useState } from 'react'
 import { useSubscription } from 'seitu/react'
 import { toast } from 'sonner'
@@ -39,7 +38,6 @@ import {
   keyedRowsCountQuery,
   resourceTableTotalQueryKey,
 } from '~/core/queries/rows/total'
-import { connectionResourceToQueryParams } from '~/core/runtime/query'
 import type { PrimaryKeys } from '~/core/table/session'
 import { primaryKeysKey, useTableSessionStore } from '~/core/table/session'
 import { getDisplayValue } from '~/core/transformers/value-transformer'
@@ -92,10 +90,12 @@ export const DeleteRowsDialog = ({
     placeholderData: undefined,
     queryFn: ({ signal }) =>
       runtime.runPromise(
-        Effect.andThen(
-          connectionResourceToQueryParams(connectionResource),
-          keyedRowsCountQuery({ columns, primaryKeys: rows, schema, table }).run
-        ),
+        keyedRowsCountQuery({
+          columns,
+          primaryKeys: rows,
+          schema,
+          table,
+        }).runOn(connectionResource),
         { signal }
       ),
     queryKey: ['keyed-rows-count', connectionResource.id, schema, table, rows],
@@ -112,15 +112,12 @@ export const DeleteRowsDialog = ({
     meta: { event: 'rows_deleted' },
     mutationFn: async () => {
       await runtime.runPromise(
-        Effect.andThen(
-          connectionResourceToQueryParams(connectionResource),
-          deleteRowsQuery({
-            columns,
-            primaryKeys: rows,
-            schema,
-            table,
-          }).run
-        )
+        deleteRowsQuery({
+          columns,
+          primaryKeys: rows,
+          schema,
+          table,
+        }).runOn(connectionResource)
       )
     },
     onError: (error) => {

@@ -1,7 +1,6 @@
 import { IN_FILTER } from '@tamery/shared/filters'
 import type { GridRow } from '@tamery/table'
 import { useQueries } from '@tanstack/react-query'
-import { Effect } from 'effect'
 
 import { useConnectionContext } from '~/core/connection/route'
 import type { ConnectionResource } from '~/core/connection/sync'
@@ -13,7 +12,6 @@ import {
   resourceRowsQueryKey,
 } from '~/core/queries/rows/list'
 import { resourceTableColumnsQueryOptions } from '~/core/queries/tables/columns'
-import { connectionResourceToQueryParams } from '~/core/runtime/query'
 import type { Column } from '~/core/table/cell/utils'
 import {
   labelCandidates,
@@ -110,20 +108,17 @@ const referenceLabelsQueryOptions = ({
 }) => ({
   queryFn: async () => {
     const found = await runtime.runPromise(
-      Effect.andThen(
-        connectionResourceToQueryParams(connectionResource),
-        resourceRowsQuery({
-          columns: referenced,
-          limit: keys.length,
-          offset: 0,
-          query: {
-            filters: [{ column: foreign.column, ref: IN_FILTER, values: keys }],
-          },
-          schema: foreign.schema,
-          select: [foreign.column, label],
-          table: foreign.table,
-        }).run
-      )
+      resourceRowsQuery({
+        columns: referenced,
+        limit: keys.length,
+        offset: 0,
+        query: {
+          filters: [{ column: foreign.column, ref: IN_FILTER, values: keys }],
+        },
+        schema: foreign.schema,
+        select: [foreign.column, label],
+        table: foreign.table,
+      }).runOn(connectionResource)
     )
     return [
       id,

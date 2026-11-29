@@ -5,15 +5,11 @@ import type { ActiveFilter } from '@tamery/shared/filters'
 import { EQUAL_FILTER } from '@tamery/shared/filters'
 import { infiniteQueryOptions } from '@tanstack/react-query'
 import { type } from 'arktype'
-import { Effect } from 'effect'
 import { memoize } from 'memoza'
 
 import type { ConnectionResource } from '~/core/connection/sync'
 import { DEFAULT_PAGE_LIMIT } from '~/core/connection/utils'
-import {
-  connectionResourceToQueryParams,
-  createQuery,
-} from '~/core/runtime/query'
+import { createQuery } from '~/core/runtime/query'
 import { runtime } from '~/lib/runtime'
 
 import { fromMongodbDocument } from './shape'
@@ -119,20 +115,17 @@ export const resourceRowsQueryInfiniteOptions = memoize(
       initialPageParam: 0,
       queryFn: async ({ pageParam: offset, signal }) => {
         const result = await runtime.runPromise(
-          Effect.andThen(
-            connectionResourceToQueryParams(connectionResource),
-            resourceRowsQuery({
-              offset,
-              query: {
-                filters,
-                filtersConcatOperator,
-                orderBy,
-              },
-              schema,
-              table,
-              ...props,
-            }).run
-          ),
+          resourceRowsQuery({
+            offset,
+            query: {
+              filters,
+              filtersConcatOperator,
+              orderBy,
+            },
+            schema,
+            table,
+            ...props,
+          }).runOn(connectionResource),
           { signal }
         )
 

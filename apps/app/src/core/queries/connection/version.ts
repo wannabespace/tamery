@@ -1,11 +1,10 @@
 import { queryOptions } from '@tanstack/react-query'
 import { type } from 'arktype'
-import { Effect } from 'effect'
 import type { Kysely, RawBuilder } from 'kysely'
 import { sql } from 'kysely'
 
 import type { Connection } from '~/core/connection/sync'
-import { connectionToQueryParams, createQuery } from '~/core/runtime/query'
+import { createQuery } from '~/core/runtime/query'
 import { runtime } from '~/lib/runtime'
 
 const connectionVersionType = type({
@@ -52,13 +51,9 @@ const connectionVersionQuery = createQuery({
 export const connectionVersionQueryOptions = (connection: Connection) =>
   queryOptions({
     queryFn: ({ signal }) =>
-      runtime.runPromise(
-        Effect.andThen(
-          connectionToQueryParams(connection),
-          connectionVersionQuery.run
-        ),
-        { signal }
-      ),
+      runtime.runPromise(connectionVersionQuery.runOnConnection(connection), {
+        signal,
+      }),
     queryKey: ['connection-resource', connection.id, 'version'],
     throwOnError: false,
   })

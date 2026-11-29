@@ -1,13 +1,9 @@
 import { queryOptions } from '@tanstack/react-query'
 import { type } from 'arktype'
-import { Effect } from 'effect'
 
 import type { ConnectionResource } from '~/core/connection/sync'
 import { bitFlag, nullableString } from '~/core/queries/shared/catalog-fields'
-import {
-  connectionResourceToQueryParams,
-  createQuery,
-} from '~/core/runtime/query'
+import { createQuery } from '~/core/runtime/query'
 import { runtime } from '~/lib/runtime'
 
 import { clickhouseIndexes } from './clickhouse'
@@ -89,12 +85,8 @@ export const resourceIndexesQueryOptions = ({
 }) =>
   queryOptions({
     queryFn: ({ signal }) =>
-      runtime.runPromise(
-        Effect.andThen(
-          connectionResourceToQueryParams(connectionResource),
-          resourceIndexesQuery.run
-        ),
-        { signal }
-      ),
+      runtime.runPromise(resourceIndexesQuery.runOn(connectionResource), {
+        signal,
+      }),
     queryKey: [...structureQueryKey(connectionResource), 'indexes'],
   })

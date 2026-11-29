@@ -1,14 +1,10 @@
 import { unsupported } from '@tamery/shared/unsupported'
 import { queryOptions } from '@tanstack/react-query'
 import { type } from 'arktype'
-import { Effect } from 'effect'
 import { sql } from 'kysely'
 
 import type { ConnectionResource } from '~/core/connection/sync'
-import {
-  connectionResourceToQueryParams,
-  createQuery,
-} from '~/core/runtime/query'
+import { createQuery } from '~/core/runtime/query'
 import { runtime } from '~/lib/runtime'
 
 const enumDependentType = type({
@@ -86,10 +82,7 @@ export const enumDependentsQueryOptions = ({
   queryOptions({
     queryFn: ({ signal }) =>
       runtime.runPromise(
-        Effect.andThen(
-          connectionResourceToQueryParams(connectionResource),
-          dependentsQuery({ name, schema }).run
-        ),
+        dependentsQuery({ name, schema }).runOn(connectionResource),
         { signal }
       ),
     queryKey: [

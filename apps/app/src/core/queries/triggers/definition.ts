@@ -1,6 +1,5 @@
 import { unsupported } from '@tamery/shared/unsupported'
 import { queryOptions } from '@tanstack/react-query'
-import { Effect } from 'effect'
 import { sql } from 'kysely'
 
 import type { ConnectionResource } from '~/core/connection/sync'
@@ -10,10 +9,7 @@ import {
   readDefinition,
 } from '~/core/queries/shared/definition'
 import { plsqlUnit } from '~/core/queries/shared/plsql'
-import {
-  connectionResourceToQueryParams,
-  createQuery,
-} from '~/core/runtime/query'
+import { createQuery } from '~/core/runtime/query'
 import { runtime } from '~/lib/runtime'
 
 import type { triggersType } from './list'
@@ -72,10 +68,7 @@ export const triggerDefinitionQueryOptions = ({
   queryOptions({
     queryFn: ({ signal }) =>
       runtime.runPromise(
-        Effect.andThen(
-          connectionResourceToQueryParams(connectionResource),
-          triggerDefinitionQuery(item).run
-        ),
+        triggerDefinitionQuery(item).runOn(connectionResource),
         { signal }
       ),
     queryKey: [

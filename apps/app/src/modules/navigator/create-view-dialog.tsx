@@ -9,7 +9,6 @@ import { Field, FieldError, FieldLabel } from '@tamery/ui/components/field'
 import { Switch } from '@tamery/ui/components/switch'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useRouter } from '@tanstack/react-router'
-import { Effect } from 'effect'
 import type { editor } from 'monaco-editor'
 import type { RefObject } from 'react'
 import { useEffect, useImperativeHandle, useRef, useState } from 'react'
@@ -21,7 +20,6 @@ import { ShortcutKbd } from '~/core/keyboard/shortcut-kbd'
 import { resourceTablesAndSchemasQueryOptions } from '~/core/queries/tables/list'
 import { createViewQuery } from '~/core/queries/views/create'
 import { attachQuerySource } from '~/core/query-editor/query-source'
-import { connectionResourceToQueryParams } from '~/core/runtime/query'
 import type { TableDialogRequest } from '~/core/table/table-dialog'
 import { TableDialog } from '~/core/table/table-dialog'
 import { openTab } from '~/core/tabs/actions'
@@ -121,12 +119,7 @@ export const CreateViewDialog = ({ dialect }: { dialect: SqlDialect }) => {
       schema: string
       view: string
     }) => {
-      await runtime.runPromise(
-        Effect.andThen(
-          connectionResourceToQueryParams(connectionResource),
-          createViewQuery(view).run
-        )
-      )
+      await runtime.runPromise(createViewQuery(view).runOn(connectionResource))
     },
     onSuccess: async (_, { schema, view }) => {
       setRequest(null)

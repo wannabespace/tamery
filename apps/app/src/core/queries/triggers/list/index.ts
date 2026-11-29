@@ -3,17 +3,13 @@ import { Dialect } from '@tamery/shared/enums/connection-type'
 import { unsupported } from '@tamery/shared/unsupported'
 import { queryOptions } from '@tanstack/react-query'
 import { type } from 'arktype'
-import { Effect } from 'effect'
 import { sql } from 'kysely'
 
 import { getCapabilities } from '~/core/catalog/capabilities'
 import type { ConnectionResource } from '~/core/connection/sync'
 import { bitFlag, nullableString } from '~/core/queries/shared/catalog-fields'
 import { mssqlModuleBody } from '~/core/queries/shared/definition'
-import {
-  connectionResourceToQueryParams,
-  createQuery,
-} from '~/core/runtime/query'
+import { createQuery } from '~/core/runtime/query'
 import { runtime } from '~/lib/runtime'
 
 import { sqliteTriggerParts } from '../shape'
@@ -268,12 +264,8 @@ export const resourceTriggersQueryOptions = ({
 }) =>
   queryOptions({
     queryFn: ({ signal }) =>
-      runtime.runPromise(
-        Effect.andThen(
-          connectionResourceToQueryParams(connectionResource),
-          resourceTriggersQuery.run
-        ),
-        { signal }
-      ),
+      runtime.runPromise(resourceTriggersQuery.runOn(connectionResource), {
+        signal,
+      }),
     queryKey: ['connection-resource', connectionResource.id, 'triggers'],
   })

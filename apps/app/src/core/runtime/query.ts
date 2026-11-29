@@ -118,25 +118,26 @@ export const createQuery = <T extends Type = Type<unknown>>(options: {
     ) => Promise<T extends Type ? T['inferIn'] : unknown>
   }
 }) => {
-  const run = (
-    queryParams: QueryParams,
+  const runWith = <E, R>(
+    getQueryParams: Effect.Effect<QueryParams, E, R>,
     // oxlint-disable-next-line ts/no-explicit-any
     tx?: Transaction<any> | MongoDatabase
-  ): Effect.Effect<Output<T>, QueryError> => {
+  ): Effect.Effect<Output<T>, QueryError | E, R> => {
     // WARN: Captured when the run is built: once it runs, the stack no longer holds the caller.
     const callSite = new Error('query failed')
-    const { connectionString } = queryParams
-    const queryFn = options.query[queryParams.dialect]
-    const connectionStringToShow = getConnectionStringToShow(connectionString, {
-      withPathname: true,
-      withProtocol: true,
-    })
-    const canShowToast = () =>
-      queryParams.resourceId
-        ? location.href.includes(queryParams.resourceId)
-        : false
 
     return Effect.gen(function* runQuery() {
+      const queryParams = yield* getQueryParams
+      const { connectionString } = queryParams
+      const queryFn = options.query[queryParams.dialect]
+      const connectionStringToShow = getConnectionStringToShow(
+        connectionString,
+        { withPathname: true, withProtocol: true }
+      )
+      const canShowToast = () =>
+        queryParams.resourceId
+          ? location.href.includes(queryParams.resourceId)
+          : false
       let attempt = 0
       const done = yield* Deferred.make<undefined, QueryError>()
       // WARN: Concurrent reconnect waiters await `done`: an interrupted run lets them try on their own.
@@ -231,6 +232,14 @@ export const createQuery = <T extends Type = Type<unknown>>(options: {
   }
 
   return {
-    run,
+    run: (
+      queryParams: QueryParams,
+      // oxlint-disable-next-line ts/no-explicit-any
+      tx?: Transaction<any> | MongoDatabase
+    ) => runWith(Effect.succeed(queryParams), tx),
+    runOn: (connectionResource: ConnectionResource) =>
+      runWith(connectionResourceToQueryParams(connectionResource)),
+    runOnConnection: (connection: Connection) =>
+      runWith(connectionToQueryParams(connection)),
   }
 }

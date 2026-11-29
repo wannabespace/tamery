@@ -1,6 +1,5 @@
 import { queryOptions } from '@tanstack/react-query'
 import { type } from 'arktype'
-import { Effect } from 'effect'
 import { memoize } from 'memoza'
 
 import type { ConnectionResource } from '~/core/connection/sync'
@@ -10,10 +9,7 @@ import {
   nullableNumber,
   nullableString,
 } from '~/core/queries/shared/catalog-fields'
-import {
-  connectionResourceToQueryParams,
-  createQuery,
-} from '~/core/runtime/query'
+import { createQuery } from '~/core/runtime/query'
 import { runtime } from '~/lib/runtime'
 
 import type { ColumnDefinition, ColumnsFilter } from '../shape'
@@ -118,10 +114,7 @@ export const resourceTableColumnsQueryOptions = ({
   queryOptions({
     queryFn: ({ signal }) =>
       runtime.runPromise(
-        Effect.andThen(
-          connectionResourceToQueryParams(connectionResource),
-          columnsQuery({ schema, table }).run
-        ),
+        columnsQuery({ schema, table }).runOn(connectionResource),
         { signal }
       ),
     queryKey: [
@@ -138,13 +131,9 @@ export const resourceColumnsQueryOptions = ({
 }) =>
   queryOptions({
     queryFn: ({ signal }) =>
-      runtime.runPromise(
-        Effect.andThen(
-          connectionResourceToQueryParams(connectionResource),
-          columnsQuery(null).run
-        ),
-        { signal }
-      ),
+      runtime.runPromise(columnsQuery(null).runOn(connectionResource), {
+        signal,
+      }),
     queryKey: [...resourceColumnsQueryKey({ connectionResource }), 'all'],
   })
 
