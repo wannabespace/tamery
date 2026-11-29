@@ -34,7 +34,7 @@
 - `web_search`'s query leaves Tamery, so database content is forbidden in it.
 - Schema note text is encrypted at rest. Every AI prompt about the resource gets the notes: the chat's instructions on the server, every client context through `schemaNotes.inContext`.
 - Chat and AI-key errors surface generic. Log provider failures only through `logProviderError`, never the error: it carries request and response bodies.
-- Every provider call goes through `providerCall`, so it fails a typed `ProviderError` (`packages/ai/errors.ts`); a promise caller rejects with `providerCause`.
+- Every provider call goes through `providerCall`, so it fails a typed `ProviderError` (`packages/ai/errors.ts`); its `cause` holds the original error, `Redacted` so it never reaches the wire or a log.
 
 ## Attachments
 
