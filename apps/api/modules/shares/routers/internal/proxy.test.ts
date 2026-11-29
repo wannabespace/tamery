@@ -1,14 +1,16 @@
+import '@orpc/effect/extensions/effect'
+import '@orpc/effect/extensions/schema'
 import { beforeEach, expect, mock, test } from 'bun:test'
 import process from 'node:process'
 
 import { call, os } from '@orpc/server'
 import { SyncType } from '@tamery/shared/enums/sync-type'
-import { Context as EffectContext } from 'effect'
+import { Context as EffectContext, Effect } from 'effect'
 
+import type { Context } from '~/orpc/context'
+import { Db } from '~/platform/db'
 import { Redis } from '~/platform/redis'
 import { Stripe } from '~/platform/stripe'
-
-import type { Context } from '../../context'
 
 const storedDefaults = () => ({
   connectionString: 'postgres://user:p@ss@host/default?sslmode=require',
@@ -26,18 +28,16 @@ const connection = () => ({
   syncType: stored.syncType,
   workspaceId: 'workspace',
 })
-mock.module('@tamery/db', () => ({
-  db: {
-    query: {
-      connections: { findFirst: () => Promise.resolve(connection()) },
-      connectionsResources: {
-        findFirst: () =>
-          Promise.resolve({ connection: connection(), name: 'other database' }),
-      },
+const db = {
+  query: {
+    connections: { findFirst: () => Promise.resolve(connection()) },
+    connectionsResources: {
+      findFirst: () =>
+        Promise.resolve({ connection: connection(), name: 'other database' }),
     },
   },
-  relations: {},
-}))
+}
+mock.module('@tamery/db', () => ({ db, relations: {} }))
 Object.assign(process.env, {
   DATABASE_URL: 'postgres://test@127.0.0.1:1/test',
   ENCRYPTION_SECRET: 'test-encryption-secret-of-32-chars',
@@ -70,7 +70,11 @@ const resolve = (
       addLogData: mock(),
       clientId: undefined,
       'effect/context': EffectContext.make(Stripe, null).pipe(
-        EffectContext.add(Redis, {} as never)
+        EffectContext.add(Redis, {} as never),
+        EffectContext.add(Db, {
+          transaction: (run) => run,
+          use: (query) => Effect.promise(() => query(db as never)),
+        })
       ) as Context['effect/context'],
       'effect/wrap': (effect) => effect,
       headers: new Headers({ 'x-proxy-token': 'secret' }),

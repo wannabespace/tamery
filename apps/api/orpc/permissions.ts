@@ -12,8 +12,9 @@ export class Forbidden extends Schema.TaggedError<Forbidden>()('Forbidden', {
   path: Schema.String,
 }) {}
 
-export const checkPermission = (path: Permission) =>
-  permissions.check(path).pipe(Effect.orDie)
+export const checkPermission = (
+  ...args: Parameters<typeof permissions.check>
+) => permissions.check(...args).pipe(Effect.orDie)
 
 export const requirePermission = (path: Permission) =>
   checkPermission(path).pipe(
