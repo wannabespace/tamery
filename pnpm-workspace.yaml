@@ -10,19 +10,19 @@ packages:
   - packages/*
   - apps/*
 catalog:
-  '@journeyapps/wa-sqlite': ^1.7.2
+  '@journeyapps/wa-sqlite': ^2.0.10
   '@paper-design/shaders-react': ^0.0.82
   # Pinned to the providers built on the same @ai-sdk/provider-utils as `ai`: a second copy splits the tool types.
-  '@ai-sdk/anthropic': 4.0.107
-  '@ai-sdk/google': 4.0.123
-  '@ai-sdk/openai': 4.0.122
-  '@ai-sdk/react': ^4.0.183
+  '@ai-sdk/anthropic': 4.0.110
+  '@ai-sdk/google': 4.0.128
+  '@ai-sdk/openai': 4.0.125
+  '@ai-sdk/react': ^4.0.188
   '@base-ui/react': ^1.9.0
   '@blobatar/react': ^2.7.0
-  '@better-auth/core': ^1.7.27
-  '@better-auth/drizzle-adapter': ^1.7.27
+  '@better-auth/core': ^1.7.28
+  '@better-auth/drizzle-adapter': ^1.7.28
   # Pinned: a newer patch than @better-auth/core pulls a second core copy and splits the API's auth types.
-  '@better-auth/passkey': 1.7.27
+  '@better-auth/passkey': 1.7.28
   '@simplewebauthn/browser': ^13.3.0
   '@simplewebauthn/server': ^13.3.3
   '@clack/prompts': ^1.9.0
@@ -30,7 +30,7 @@ catalog:
   '@duckdb/node-api': 2.0.0-r.1
   '@libsql/client': ^0.18.0
   '@manypkg/get-packages': ^3.1.0
-  '@dagrejs/dagre': 3.1.3
+  '@dagrejs/dagre': 3.1.4
   '@date-fns/tz': ^1.5.0
   '@faker-js/faker': ^10.6.0
   '@hackylabs/deep-redact': ^4.1.0
@@ -47,12 +47,12 @@ catalog:
   '@number-flow/react': ^0.6.2
   '@octokit/rest': ^22.0.1
   '@openrouter/ai-sdk-provider': ^3.1.0
-  '@orpc/client': 2.0.0-beta.52
-  '@orpc/contract': 2.0.0-beta.52
-  '@orpc/publisher': 2.0.0-beta.52
-  '@orpc/ratelimit': 2.0.0-beta.52
-  '@orpc/server': 2.0.0-beta.52
-  '@orpc/tanstack-query': 2.0.0-beta.52
+  '@orpc/client': 2.0.0-beta.53
+  '@orpc/contract': 2.0.0-beta.53
+  '@orpc/publisher': 2.0.0-beta.53
+  '@orpc/ratelimit': 2.0.0-beta.53
+  '@orpc/server': 2.0.0-beta.53
+  '@orpc/tanstack-query': 2.0.0-beta.53
   '@playwright/test': ^1.65.1
   '@posthog/rollup-plugin': ^1.6.4
   '@react-email/components': ^1.0.10
@@ -67,36 +67,36 @@ catalog:
   '@tanstack/offline-transactions': 1.1.4
   '@tanstack/react-db': 0.5.12
   '@tanstack/react-devtools': ^0.10.15
-  '@tanstack/react-form': ^1.33.5
-  '@tanstack/react-hotkeys': ^0.27.1
-  '@tanstack/react-query': ^5.108.2
-  '@tanstack/react-query-devtools': ^5.108.2
+  '@tanstack/react-form': ^1.33.6
+  '@tanstack/react-hotkeys': ^0.27.5
+  '@tanstack/react-query': ^5.108.4
+  '@tanstack/react-query-devtools': ^5.108.4
   '@tanstack/react-router': ^1.170.46
   '@tanstack/react-router-devtools': ^1.167.4
   '@tanstack/react-start': ^1.169.7
-  '@tanstack/react-virtual': ^3.14.26
+  '@tanstack/react-virtual': ^3.14.28
   '@tanstack/router-plugin': ^1.169.0
   '@tanstack/virtual-file-routes': ^1.162.0
   '@todesktop/cli': ^1.30.1
   '@todesktop/runtime': ^2.1.4
   '@types/bun': ^1.4.5
   '@types/d3-dsv': ^3.0.7
-  '@types/mssql': ^12.3.0
+  '@types/mssql': ^12.3.1
   '@types/oracledb': ^26.0.1
   '@types/pg': ^8.23.1
-  '@types/react': ^19.3.0
+  '@types/react': ^19.3.3
   '@types/react-dom': ^19.3.0
   'typescript': ^7.0.2
   '@upstash/context7-tools-ai-sdk': ^1.0.4
   '@vitejs/plugin-react': ^6.3.0
-  '@xyflow/react': ^13.0.2
+  '@xyflow/react': ^13.0.3
   acorn: ^8.19.0
-  ai: ^7.0.179
+  ai: ^7.0.183
   ai-resumable-stream: ^3.4.0
   ai-retry: ^2.8.0
   arktype: ^2.2.10
   babel-plugin-react-compiler: ^1.0.0
-  better-auth: ^1.7.27
+  better-auth: ^1.7.28
   better-auth-harmony: ^1.3.2
   better-result: ^3.0.1
   blobatar: ^2.7.0
@@ -111,9 +111,9 @@ catalog:
   date-fns: ^4.4.0
   drizzle-kit: ^1.0.0-rc.6
   drizzle-orm: ^1.0.0-rc.6
-  electron: 45.4.1
+  electron: 45.5.0
   electron-store: ^12.0.0
-  hono: ^4.13.19
+  hono: ^4.13.22
   hookable: ^6.1.2
   husky: ^9.1.7
   input-otp: ^1.5.0
@@ -122,11 +122,11 @@ catalog:
   lru-cache: ^11.5.3
   memoza: ^1.4.0
   mmdb-lib: ^3.0.5
-  monaco-editor: ^0.57.0
+  monaco-editor: ^0.58.0
   mongodb: ^7.9.1
   motion: ^14.14.0
-  motion-panels: ^0.7.0
-  mssql: ^12.8.0
+  motion-panels: ^0.7.1
+  mssql: ^12.8.1
   mysql2: ^3.24.6
   nanoid: ^6.0.2
   nitro: 3.0.260903-beta
@@ -136,20 +136,20 @@ catalog:
   pg: ^8.23.1
   playwright: ^1.65.1
   portless: ^0.18.1
-  posthog-js: ^1.453.2
-  posthog-node: ^6.0.5
+  posthog-js: ^1.455.4
+  posthog-node: ^6.2.0
   react: ^19.3.1
   react-day-picker: ^10.0.2
   react-dom: ^19.3.1
   react-qr-code: ^2.2.0
-  recharts: ^3.8.0
-  redis: ^6.3.1
-  resend: ^6.39.0
+  recharts: ^3.11.1
+  redis: ^6.4.0
+  resend: ^6.40.1
   seitu: ^1.4.0
-  shadcn: ^4.23.0
+  shadcn: ^4.23.1
   sonner: ^2.0.8
   sql-formatter: ^15.10.0
-  streamdown: ^2.8.0
+  streamdown: ^2.8.1
   stripe: ^23.2.0
   tailwind-scrollbar: ^4.0.2
   tailwindcss: ^4.3.5
@@ -159,14 +159,14 @@ catalog:
   ua-parser-js: ^2.0.10
   use-stick-to-bottom: ^1.1.6
   uuid: ^14.0.3
-  vite: ^8.3.8
-  oxfmt: '^0.79.0'
-  oxlint: '^1.94.0'
+  vite: ^8.4.0
+  oxfmt: '^0.80.0'
+  oxlint: '^1.95.0'
   vite-plugin-electron: ^1.2.0
   zod: ^4.6.7
   oxlint-tailwindcss: ^1.17.2
-  oxlint-tsgolint: 7.0.2008
-  oxc-parser: ^0.148.0
+  oxlint-tsgolint: 7.0.2009
+  oxc-parser: ^0.160.0
   '@fontsource-variable/geist': ^5.3.0
   '@fontsource-variable/geist-mono': ^5.3.0
   ultracite: ^8.3.1
@@ -184,7 +184,7 @@ catalog:
   validator: ^13.15.35
   '@types/validator': ^13.15.10
   fast-xml-parser: ^5.12.1
-  fumadocs-core: ^16.19.5
+  fumadocs-core: ^16.19.7
   fumadocs-mdx: ^15.6.4
   '@types/ini': ^4.1.1
   '@types/mdx': ^2.0.14
@@ -193,7 +193,7 @@ catalog:
   takumi-js: ^2.22.1
   mermaid: ^12.3.0
   yaml: ^2.9.1
-  unpdf: ^2.2.2
+  unpdf: ^2.2.3
 allowBuilds:
   '@firebase/util': false
   '@google/genai': false
