@@ -1,111 +1,138 @@
 import type { Duplex } from 'node:stream'
 
-import { Result } from 'better-result'
+import { toError } from '@tamery/shared/utils'
+import {
+  Context,
+  Effect,
+  Exit,
+  Layer,
+  ManagedRuntime,
+  RcMap,
+  Scope,
+} from 'effect'
 import type { Client } from 'ssh2'
 
 import { connectionParts } from '../connection-parts'
-import type { Forwarding } from '../forwarding'
+import type { Destination, Forwarding } from '../forwarding'
 import { forwardOut } from './docker'
 import type { ConfirmHostKey } from './host-key'
 import type { SshTunnel } from './params'
 import { connectSsh } from './session'
 import { tunnelSocket } from './socket'
 
-interface Session {
-  channel: (target: { host: string; port: number }) => Promise<Duplex>
-  client: Promise<Client>
-  connect: () => Promise<void>
-}
-
 const IDLE_TIMEOUT = 60_000
 
-const sessions = new Map<string, Session>()
+const HostKeyPrompt = Context.Reference<ConfirmHostKey>(
+  'connection/HostKeyPrompt',
+  { defaultValue: () => () => Promise.resolve(false) }
+)
 
-const openSession = (
-  key: string,
-  tunnel: SshTunnel,
-  confirmHostKey: ConfirmHostKey
-): Session => {
-  const client = connectSsh(tunnel, confirmHostKey)
-  let channels = 0
-  let idleTimer: ReturnType<typeof setTimeout> | undefined
+const make = Effect.gen(function* makeSshTunnels() {
+  const context = yield* Effect.context<never>()
+  const runFork = Effect.runForkWith(context)
 
-  const forget = () => {
-    clearTimeout(idleTimer)
-    if (sessions.get(key)?.client === client) {
-      sessions.delete(key)
-    }
-  }
-  const closeWhenIdle = () => {
-    clearTimeout(idleTimer)
-    if (channels === 0) {
-      idleTimer = setTimeout(async () => {
-        // WARN: Forgotten before the client ends, so a channel asked for meanwhile opens a new session instead of this closing one.
-        forget()
-        const connected = await Result.tryPromise(() => client)
-        connected.unwrapOr(null)?.end()
-      }, IDLE_TIMEOUT)
-    }
-  }
-  const forgetOnClose = async () => {
-    const connected = await Result.tryPromise(() => client)
-    if (connected.isOk()) {
-      connected.value.once('close', forget)
-    } else {
-      forget()
-    }
-  }
-
-  const session: Session = {
-    channel: async (target) => {
-      channels += 1
-      clearTimeout(idleTimer)
-      const release = () => {
-        channels -= 1
-        closeWhenIdle()
-      }
-      try {
-        const connected = await client
-        const channel = await forwardOut(connected, target.host, target.port)
-        channel.once('close', release)
-        return channel
-      } catch (error) {
-        release()
-        throw error
-      }
+  // WARN: A session lives while a channel holds it and for IDLE_TIMEOUT after the last one closes; one the host drops is forgotten so the next channel opens a new one.
+  const sessions = yield* RcMap.make({
+    idleTimeToLive: IDLE_TIMEOUT,
+    lookup: (tunnel: SshTunnel) => {
+      const forget = () => runFork(RcMap.invalidate(sessions, tunnel))
+      return Effect.gen(function* openSession() {
+        const confirmHostKey = yield* HostKeyPrompt
+        const client = yield* Effect.acquireRelease(
+          Effect.tryPromise({
+            catch: toError,
+            try: () => connectSsh(tunnel, confirmHostKey),
+          }),
+          (connected) => Effect.sync(() => connected.end())
+        )
+        client.once('close', forget)
+        yield* Effect.addFinalizer(() =>
+          Effect.sync(() => client.off('close', forget))
+        )
+        return client
+      })
     },
-    client,
-    connect: async () => {
-      await client
-      closeWhenIdle()
-    },
-  }
-  void forgetOnClose()
-  sessions.set(key, session)
-  return session
+  })
+
+  const session = (tunnel: SshTunnel, confirmHostKey: ConfirmHostKey) =>
+    RcMap.get(sessions, tunnel).pipe(
+      Effect.tapError(() => RcMap.invalidate(sessions, tunnel)),
+      Effect.provideService(HostKeyPrompt, confirmHostKey)
+    )
+
+  const channel = Effect.fn(function* channel(
+    tunnel: SshTunnel,
+    confirmHostKey: ConfirmHostKey,
+    target: Destination
+  ) {
+    const scope = yield* Scope.make()
+    return yield* session(tunnel, confirmHostKey).pipe(
+      Effect.flatMap((client: Client) =>
+        Effect.tryPromise({
+          catch: toError,
+          try: (): Promise<Duplex> =>
+            forwardOut(client, target.host, target.port),
+        })
+      ),
+      Effect.tap((opened) =>
+        Effect.sync(() =>
+          opened.once('close', () => runFork(Scope.close(scope, Exit.void)))
+        )
+      ),
+      Scope.provide(scope),
+      Effect.onError((cause) => Scope.close(scope, Exit.failCause(cause)))
+    )
+  })
+
+  // WARN: The string keeps the database's real host, so TLS verifies against it.
+  const forwarding = Effect.fn(function* forwarding(
+    connectionString: string,
+    confirmHostKey: ConfirmHostKey
+  ) {
+    const parts = connectionParts.parse(connectionString)
+    const tunnel = parts.ssh
+    if (!tunnel) {
+      return null
+    }
+    if (!parts.type) {
+      return yield* Effect.fail(
+        new Error('Unsupported connection string scheme')
+      )
+    }
+    const target = {
+      host: parts.host,
+      port: Number(connectionParts.port(parts)),
+    }
+    yield* Effect.scoped(session(tunnel, confirmHostKey))
+    const open = (to: Destination) =>
+      tunnelSocket(
+        Effect.runPromiseWith(context)(channel(tunnel, confirmHostKey, to))
+      )
+    return {
+      encrypted: true,
+      socket: () => open(target),
+      socketTo: open,
+    } satisfies Forwarding
+  })
+
+  return { forwarding }
+})
+
+export class SshTunnels extends Context.Service<
+  SshTunnels,
+  Effect.Success<typeof make>
+>()('connection/SshTunnels') {
+  static readonly layer = Layer.effect(this, make)
 }
 
-// WARN: The string keeps the database's real host, so TLS verifies against it.
-export const tunnelForwarding = async (
+const runtime = ManagedRuntime.make(SshTunnels.layer)
+
+export const tunnelForwarding = (
   connectionString: string,
   confirmHostKey: ConfirmHostKey
-): Promise<Forwarding | null> => {
-  const parts = connectionParts.parse(connectionString)
-  const tunnel = parts.ssh
-  if (!tunnel) {
-    return null
-  }
-  if (!parts.type) {
-    throw new Error('Unsupported connection string scheme')
-  }
-  const target = { host: parts.host, port: Number(connectionParts.port(parts)) }
-  const key = JSON.stringify(tunnel)
-  const session = () =>
-    sessions.get(key) ?? openSession(key, tunnel, confirmHostKey)
-  await session().connect()
-  return {
-    encrypted: true,
-    socket: () => tunnelSocket(session().channel(target)),
-    socketTo: (to) => tunnelSocket(session().channel(to)),
-  }
-}
+): Promise<Forwarding | null> =>
+  runtime.runPromise(
+    Effect.andThen(SshTunnels, (tunnels) =>
+      tunnels.forwarding(connectionString, confirmHostKey)
+    )
+  )
