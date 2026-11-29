@@ -1,3 +1,4 @@
+import { connectionSecrets } from '@tamery/connection/secrets'
 import type {
   ConnectionType,
   Provider,
@@ -13,13 +14,13 @@ import type {
   ConnectionString,
   ConnectionStringInput,
 } from '~/core/connection/connection-strings'
-import { connectionStrings } from '~/core/connection/connection-strings'
 import { findResource } from '~/core/connection/resources'
 import { rememberOpenedResource } from '~/core/connection/stores'
 import type { Connection } from '~/core/connection/sync'
 import { machine } from '~/core/runtime/machine/machine'
 import type { RunsOn } from '~/core/runtime/machine/pairing'
 import { THIS_COMPUTER, writeRunsOn } from '~/core/runtime/machine/pairing'
+import { posthog } from '~/lib/posthog'
 
 export interface ConnectionDetails {
   color?: string | null
@@ -70,14 +71,12 @@ export const saveConnectionString = Effect.fn(function* saveConnectionString({
     connectionsResourcesCollection,
     connectionStringsCollection,
   } = getCollections()
-  const { record, write } = yield* connectionStrings.prepareWrite(
-    connectionStringsCollection,
-    {
+  const { record, write } =
+    yield* connectionStringsCollection.utils.prepareWrite({
       connectionId,
       connectionString: Redacted.make(connectionString),
       updatedAt,
-    }
-  )
+    })
   const stored = connectionStringsCollection.get(connectionId) ?? null
   const resource = record.defaultResourceName || null
   const existingResource = findResource(connectionId, resource)
@@ -120,18 +119,15 @@ export const saveConnectionString = Effect.fn(function* saveConnectionString({
       return persisted
     }
     // WARN: After the server holds the row (the machine checks it) and before the connection opens (it needs what the machine keeps); a failure only toasts.
-    yield* Effect.tryPromise({
-      catch: (error) => error,
-      try: async () => {
-        await (foundConnectionString
-          ? machine.keepFoundPassword({
-              connectionId,
-              connectionString,
-              found: foundConnectionString,
-            })
-          : machine.saveSecrets(connectionId))
-      },
-    }).pipe(
+    yield* (
+      foundConnectionString
+        ? machine.keepFoundPassword({
+            connectionId,
+            connectionString,
+            found: foundConnectionString,
+          })
+        : machine.saveSecrets(connectionId)
+    ).pipe(
       Effect.catch((error) =>
         Effect.sync(() => {
           toast.error(toError(error).message, {
@@ -148,6 +144,34 @@ export const saveConnectionString = Effect.fn(function* saveConnectionString({
 
   return { resource, resourceId, settled: yield* Effect.forkDetach(settle) }
 })
+
+export const clearConnectionPassword = Effect.fn(
+  function* clearConnectionPassword(connectionId: string) {
+    const { connectionStringsCollection } = getCollections()
+    const record = connectionStringsCollection.get(connectionId)
+    if (!record) {
+      return
+    }
+
+    const saved = Redacted.value(
+      yield* connectionStringsCollection.utils.decrypt(connectionId)
+    )
+    if (!connectionSecrets.stored(saved)) {
+      toast.info('No credentials are saved on this device')
+      return
+    }
+
+    const { write } = yield* connectionStringsCollection.utils.prepareWrite({
+      connectionId,
+      connectionString: Redacted.make(connectionSecrets.strip(saved)),
+      updatedAt: record.updatedAt,
+    })
+    write()
+
+    posthog.capture('connection_password_cleared')
+    toast.success('Credentials cleared from this device')
+  }
+)
 
 const saveConnection = Effect.fn(function* saveConnection(
   connectionId: string,

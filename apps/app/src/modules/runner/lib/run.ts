@@ -1,5 +1,4 @@
 import type { Dialect } from '@tamery/shared/enums/connection-type'
-import { toError } from '@tamery/shared/utils'
 import { queryOptions, skipToken } from '@tanstack/react-query'
 import { Effect, Exit, Fiber, FiberMap, Option, Queue, Stream } from 'effect'
 import { toast } from 'sonner'
@@ -239,14 +238,14 @@ export const runStatements = Effect.fn(function* runStatements({
       }
       return Effect.gen(function* runScript() {
         const [first] = statements
-        params = yield* Effect.tryPromise({
-          catch: toError,
-          try: async () => ({
-            ...(await connectionResourceToQueryParams(connectionResource)),
+        params = yield* connectionResourceToQueryParams(
+          connectionResource
+        ).pipe(
+          Effect.map((resolved) => ({
+            ...resolved,
             resultSets: { maxRows: MAX_RESULT_ROWS },
             runsOn,
-          }),
-        }).pipe(
+          })),
           Effect.catch((error) =>
             Effect.sync(() => {
               if (first) {

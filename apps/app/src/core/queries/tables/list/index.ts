@@ -1,6 +1,7 @@
 import { describeConnectionString } from '@tamery/connection/utils'
 import { queryOptions } from '@tanstack/react-query'
 import { type } from 'arktype'
+import { Effect } from 'effect'
 import { sql } from 'kysely'
 import { memoize } from 'memoza'
 
@@ -264,14 +265,20 @@ export const resourceTablesAndSchemasQueryOptions = ({
     // WARN: The key changes only between resources, so the global keepPreviousData would show the previous connection's tables.
     placeholderData: undefined,
     queryFn: async ({ signal }) => {
-      const params = await connectionResourceToQueryParams(connectionResource)
-      const { systemSchemas } = getCapabilities(params.dialect)
-      const results = await runtime.runPromise(
-        resourceTablesAndSchemasQuery({
-          database: connectionResource.name,
-        }).run(params),
+      const { params, results } = await runtime.runPromise(
+        Effect.Do.pipe(
+          Effect.bind('params', () =>
+            connectionResourceToQueryParams(connectionResource)
+          ),
+          Effect.bind('results', (bound) =>
+            resourceTablesAndSchemasQuery({
+              database: connectionResource.name,
+            }).run(bound.params)
+          )
+        ),
         { signal }
       )
+      const { systemSchemas } = getCapabilities(params.dialect)
       const bySchema = Object.groupBy(results, (table) => table.schema)
       const defaultSchema = getDefaultSchema(params.dialect, {
         loginSchema: describeConnectionString(params.connectionString)

@@ -3,6 +3,7 @@ import { connectionParts } from '@tamery/connection/connection-parts'
 import { guessConnection } from '@tamery/connection/guess'
 import { getDialect } from '@tamery/shared/enums/connection-type'
 import { useNavigate } from '@tanstack/react-router'
+import { Effect, Redacted } from 'effect'
 import { useEffect } from 'react'
 
 import { getCollections } from '~/core/collections'
@@ -10,6 +11,7 @@ import { findResource } from '~/core/connection/resources'
 import { checkWorkspaceEditable } from '~/core/workspace/check-editable'
 import { workspaceSelection } from '~/core/workspace/utils'
 import { posthog } from '~/lib/posthog'
+import { runtime } from '~/lib/runtime'
 
 declare module '@tanstack/react-router' {
   interface HistoryState {
@@ -51,13 +53,20 @@ export const useConnectionLinks = () => {
           getDialect(connection.type) === dialect &&
           connectionStringsCollection.has(connection.id)
       )
-      const servers = await Promise.all(
-        candidates.map(async (connection) =>
-          getServer(
-            connectionParts.parse(
-              await connectionStringsCollection.utils.decrypt(connection.id)
-            )
-          )
+      const servers = await runtime.runPromise(
+        Effect.forEach(
+          candidates,
+          (connection) =>
+            connectionStringsCollection.utils
+              .decrypt(connection.id)
+              .pipe(
+                Effect.map((connectionString) =>
+                  getServer(
+                    connectionParts.parse(Redacted.value(connectionString))
+                  )
+                )
+              ),
+          { concurrency: 'unbounded' }
         )
       )
       const connectionId = candidates[servers.indexOf(getServer(parts))]?.id

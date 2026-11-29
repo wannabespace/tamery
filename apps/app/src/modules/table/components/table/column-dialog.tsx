@@ -94,7 +94,9 @@ export const TableColumnDialog = ({
       renamedValues: RenamedValue[]
       request: Request
     }) => {
-      const params = await connectionResourceToQueryParams(connectionResource)
+      const params = await runtime.runPromise(
+        connectionResourceToQueryParams(connectionResource)
+      )
       const constraints = reference
         ? await queryClient.query({
             ...resourceConstraintsQueryOptions({ connectionResource }),

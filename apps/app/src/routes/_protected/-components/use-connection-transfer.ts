@@ -1,6 +1,7 @@
 import { pick } from '@tamery/shared/utils'
 import { EDITOR_ROLES } from '@tamery/shared/workspace'
 import { useMutation } from '@tanstack/react-query'
+import { Effect, Redacted } from 'effect'
 import { toast } from 'sonner'
 
 import { useCollections } from '~/core/collections'
@@ -28,26 +29,28 @@ export const useConnectionTransfer = (connection: Connection) => {
 
   const copyTo = useMutation({
     meta: { event: 'connection_copied' },
-    mutationFn: async (workspaceId: string) =>
+    mutationFn: (workspaceId: string) =>
       runtime.runPromise(
-        createConnection({
-          ...pick(connection, [
-            'color',
-            'label',
-            'provider',
-            'syncType',
-            'type',
-          ]),
-          connectionString: await connectionStringsCollection.utils.decrypt(
-            connection.id
-          ),
-          name:
-            workspaceId === connection.workspaceId
-              ? `${connection.name} copy`
-              : connection.name,
-          runsOn: defaultRunsOn(),
-          workspaceId,
-        })
+        Effect.andThen(
+          connectionStringsCollection.utils.decrypt(connection.id),
+          (connectionString) =>
+            createConnection({
+              ...pick(connection, [
+                'color',
+                'label',
+                'provider',
+                'syncType',
+                'type',
+              ]),
+              connectionString: Redacted.value(connectionString),
+              name:
+                workspaceId === connection.workspaceId
+                  ? `${connection.name} copy`
+                  : connection.name,
+              runsOn: defaultRunsOn(),
+              workspaceId,
+            })
+        )
       ),
     onError: (copyError) => toast.error(copyError.message),
     onSuccess: () => toast.success('Connection copied'),

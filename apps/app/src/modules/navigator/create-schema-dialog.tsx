@@ -17,6 +17,7 @@ import {
   InputGroupInput,
 } from '@tamery/ui/components/input-group'
 import { useMutation, useQuery } from '@tanstack/react-query'
+import { Effect } from 'effect'
 import { createRef, useImperativeHandle, useState } from 'react'
 
 import { submittedName } from '~/core/catalog/engine-name'
@@ -133,8 +134,9 @@ export const CreateSchemaDialog = () => {
     meta: { event: 'schema_created' },
     mutationFn: async (schema: string) => {
       await runtime.runPromise(
-        createSchemaQuery(schema).run(
-          await connectionResourceToQueryParams(connectionResource)
+        Effect.andThen(
+          connectionResourceToQueryParams(connectionResource),
+          createSchemaQuery(schema).run
         )
       )
     },

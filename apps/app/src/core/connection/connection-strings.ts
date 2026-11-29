@@ -4,7 +4,7 @@ import { persistedCollectionOptions } from '@tanstack/browser-db-sqlite-persiste
 import type { PersistedCollectionUtils } from '@tanstack/db-sqlite-persistence-core'
 import type { Collection } from '@tanstack/react-db'
 import { BasicIndex, createCollection } from '@tanstack/react-db'
-import { Cause, Effect, Exit, Redacted } from 'effect'
+import { Effect, Redacted } from 'effect'
 import { toast } from 'sonner'
 
 import { api } from '~/lib/api'
@@ -12,7 +12,6 @@ import { fullSignOut } from '~/lib/auth'
 import { persistence } from '~/lib/database'
 import { DeviceEncryption } from '~/lib/device-encryption'
 import { queryClient } from '~/lib/query-client'
-import { runtime } from '~/lib/runtime'
 import { PERSISTED_SCHEMA_VERSION } from '~/lib/sync'
 
 import { ConnectionStringNotFound } from './errors'
@@ -35,6 +34,12 @@ type SecretInput = Omit<ConnectionStringInput, 'connectionString'> & {
   connectionString: Redacted.Redacted<string>
 }
 
+type ConnectionStringEffect<A> = Effect.Effect<
+  A,
+  Error | Effect.Error<ReturnType<typeof api.connections.resolve>>,
+  DeviceEncryption
+>
+
 type ResolvedConnection = Pick<
   Connection,
   'id' | 'isPasswordExists' | 'updatedAt'
@@ -42,17 +47,16 @@ type ResolvedConnection = Pick<
 
 // oxlint-disable-next-line typescript/consistent-type-definitions
 type ConnectionStringsUtils = {
-  decrypt: (connectionId: string) => Promise<string>
+  decrypt: (
+    connectionId: string
+  ) => ConnectionStringEffect<Redacted.Redacted<string>>
   dropQueries: (connectionId: string) => void
   /** WARN: `write` must store synchronously: callers check the stored record right before it. */
-  prepareWrite: (data: ConnectionStringInput) => Promise<{
+  prepareWrite: (data: SecretInput) => ConnectionStringEffect<{
     record: ConnectionString
     write: () => void
   }>
-  resolve: (
-    connection: ResolvedConnection,
-    signal: AbortSignal
-  ) => Promise<void>
+  resolve: (connection: ResolvedConnection) => ConnectionStringEffect<void>
 }
 
 export type ConnectionStringsCollection = Collection<
@@ -163,8 +167,6 @@ const resolveOnce = Effect.fn(function* resolveOnce(
   return true
 })
 
-export const connectionStrings = { decrypt, prepareWrite }
-
 export const createConnectionStringsCollection = (
   resources: Collection<ConnectionResource>
 ): ConnectionStringsCollection => {
@@ -183,12 +185,7 @@ export const createConnectionStringsCollection = (
       persistence,
       schemaVersion: PERSISTED_SCHEMA_VERSION,
       utils: {
-        decrypt: (connectionId) =>
-          runtime.runPromise(
-            decrypt(collection, connectionId).pipe(
-              Effect.map((connectionString) => Redacted.value(connectionString))
-            )
-          ),
+        decrypt: (connectionId) => decrypt(collection, connectionId),
         dropQueries(connectionId) {
           void queryClient.resetQueries({
             predicate: ({ queryKey: [, id] }) =>
@@ -197,25 +194,12 @@ export const createConnectionStringsCollection = (
                 resources.get(id)?.connectionId === connectionId),
           })
         },
-        prepareWrite: (data) =>
-          runtime.runPromise(
-            prepareWrite(collection, {
-              ...data,
-              connectionString: Redacted.make(data.connectionString),
-            })
+        prepareWrite: (data) => prepareWrite(collection, data),
+        resolve: (connection) =>
+          resolveOnce(collection, connection).pipe(
+            Effect.repeat({ until: (settled) => settled }),
+            Effect.asVoid
           ),
-        resolve: async (connection, signal) => {
-          const exit = await runtime.runPromiseExit(
-            resolveOnce(collection, connection).pipe(
-              Effect.repeat({ until: (settled) => settled })
-            ),
-            { signal }
-          )
-          // WARN: A disposed effect interrupts its resolve: that settles quietly, as an aborted resolve always has.
-          if (Exit.isFailure(exit) && !Cause.hasInterruptsOnly(exit.cause)) {
-            throw Cause.squash(exit.cause)
-          }
-        },
       },
     })
   )

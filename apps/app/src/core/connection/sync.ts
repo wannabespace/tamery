@@ -14,7 +14,6 @@ import type { BaseTable } from '~/lib/sync'
 import { PERSISTED_SCHEMA_VERSION, syncCollectionOptions } from '~/lib/sync'
 
 import type { ConnectionStringsCollection } from './connection-strings'
-import { connectionStrings } from './connection-strings'
 
 export interface Connection extends BaseTable {
   type: ConnectionType
@@ -35,10 +34,7 @@ const prepareConnectionToCloud = Effect.fn(function* prepareConnectionToCloud(
     return { ...connection, connectionString: null }
   }
 
-  const connectionString = yield* connectionStrings.decrypt(
-    collection,
-    connection.id
-  )
+  const connectionString = yield* collection.utils.decrypt(connection.id)
   return {
     ...connection,
     connectionString: connectionSecrets.forSync(

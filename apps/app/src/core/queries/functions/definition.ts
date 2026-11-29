@@ -1,5 +1,6 @@
 import { unsupported } from '@tamery/shared/unsupported'
 import { queryOptions } from '@tanstack/react-query'
+import { Effect } from 'effect'
 import { sql } from 'kysely'
 
 import type { ConnectionResource } from '~/core/connection/sync'
@@ -70,10 +71,11 @@ export const functionDefinitionQueryOptions = ({
   item: FunctionItem
 }) =>
   queryOptions({
-    queryFn: async ({ signal }) =>
+    queryFn: ({ signal }) =>
       runtime.runPromise(
-        functionDefinitionQuery(item).run(
-          await connectionResourceToQueryParams(connectionResource)
+        Effect.andThen(
+          connectionResourceToQueryParams(connectionResource),
+          functionDefinitionQuery(item).run
         ),
         { signal }
       ),

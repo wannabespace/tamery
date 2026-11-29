@@ -1,5 +1,6 @@
 import { queryOptions } from '@tanstack/react-query'
 import { type } from 'arktype'
+import { Effect } from 'effect'
 
 import type { ConnectionResource } from '~/core/connection/sync'
 import { bitFlag, nullableString } from '~/core/queries/shared/catalog-fields'
@@ -87,10 +88,11 @@ export const resourceIndexesQueryOptions = ({
   connectionResource: ConnectionResource
 }) =>
   queryOptions({
-    queryFn: async ({ signal }) =>
+    queryFn: ({ signal }) =>
       runtime.runPromise(
-        resourceIndexesQuery.run(
-          await connectionResourceToQueryParams(connectionResource)
+        Effect.andThen(
+          connectionResourceToQueryParams(connectionResource),
+          resourceIndexesQuery.run
         ),
         { signal }
       ),

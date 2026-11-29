@@ -7,6 +7,7 @@ import { useMutation } from '@tanstack/react-query'
 import { FetchingReason } from '~/core/connection/fetching-reason'
 import type { UnconfirmedConnectionError } from '~/core/runtime/machine/errors'
 import { machine } from '~/core/runtime/machine/machine'
+import { runtime } from '~/lib/runtime'
 
 export const MachineUnconfirmed = ({
   error: { connectionId, message },
@@ -18,7 +19,7 @@ export const MachineUnconfirmed = ({
   const allow = useMutation({
     meta: { event: 'machine_connection_allowed' },
     mutationFn: async () => {
-      if (!(await machine.saveSecrets(connectionId))) {
+      if (!(await runtime.runPromise(machine.saveSecrets(connectionId)))) {
         throw new Error(
           'This browser lacks some of this connection’s details. Enter them, then allow it again.'
         )

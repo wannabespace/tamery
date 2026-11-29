@@ -6,7 +6,7 @@ import { SyncType } from '@tamery/shared/enums/sync-type'
 import type { MachineId, machineHostKey } from '@tamery/shared/machine'
 import { machineIdSchema, machineKey } from '@tamery/shared/machine'
 import { omit, silently, toError } from '@tamery/shared/utils'
-import { Effect, Result } from 'effect'
+import { Effect, Redacted, Result } from 'effect'
 import { memoize } from 'memoza'
 
 import { getCollections } from '~/core/collections'
@@ -14,6 +14,7 @@ import { bearerToken, getSessionUser } from '~/lib/auth'
 import { orpc } from '~/lib/orpc'
 import { posthog } from '~/lib/posthog'
 import { queryClient } from '~/lib/query-client'
+import { runtime } from '~/lib/runtime'
 
 import { createMachineLink, getMachineClient, parseMachineUrl } from './client'
 import { PairingFailed, UnconfirmedConnectionError } from './errors'
@@ -29,7 +30,10 @@ import {
 import { ensureConnected, forget, statusQueryOptions, toStatus } from './status'
 
 /** WARN: Send a full string only when the user saved or allowed it here: the machine runs a file or machine login only as this user saved it. */
-const getCompleteString = (connectionId: string, savedHere: boolean) => {
+const getCompleteString = Effect.fn(function* getCompleteString(
+  connectionId: string,
+  savedHere: boolean
+) {
   const { connectionsCollection, connectionStringsCollection } =
     getCollections()
   const connection = connectionsCollection.get(connectionId)
@@ -40,17 +44,22 @@ const getCompleteString = (connectionId: string, savedHere: boolean) => {
     stored.missingSecrets.length === 0 &&
     (stored.isPasswordPopulated || !connection?.isPasswordExists)
   return complete
-    ? connectionStringsCollection.utils.decrypt(connectionId)
+    ? yield* connectionStringsCollection.utils.decrypt(connectionId)
     : null
-}
+})
 
 const sendStoredSecrets = async (
   client: MachineRouter,
   connectionId: string
 ) => {
-  const connectionString = await getCompleteString(connectionId, false)
+  const connectionString = await runtime.runPromise(
+    getCompleteString(connectionId, false)
+  )
   if (connectionString) {
-    await client.machine.saveSecrets({ connectionId, connectionString })
+    await client.machine.saveSecrets({
+      connectionId,
+      connectionString: Redacted.value(connectionString),
+    })
   }
   return !!connectionString
 }
@@ -164,22 +173,26 @@ const getThisComputerAccount = async () => {
 
 export const machine = {
   client: getPairedClient,
-  keepFoundPassword: async (input: {
+  keepFoundPassword: Effect.fn(function* keepFoundPassword(input: {
     connectionId: string
     connectionString: string
     found: string
-  }) => {
+  }) {
     const pairing = getMachineRoute(input.connectionId)?.pairing
     const kept =
       !!pairing &&
-      (await getPairedClient(pairing).localDatabases.keepPassword(input))
+      (yield* createEffectClient(
+        getPairedClient(pairing)
+      ).localDatabases.keepPassword(input))
     if (!kept) {
-      throw new Error(
-        "The machine couldn't keep this database's saved password. Enter it in the connection."
+      return yield* Effect.fail(
+        new Error(
+          "The machine couldn't keep this database's saved password. Enter it in the connection."
+        )
       )
     }
     posthog.capture('machine_local_password_kept')
-  },
+  }),
   pair: Effect.fn(function* pair({
     browserNonce,
     machineId,
@@ -247,21 +260,21 @@ export const machine = {
     }
     return pairing
   }),
-  saveSecrets: async (connectionId: string) => {
+  saveSecrets: Effect.fn(function* saveSecrets(connectionId: string) {
     const pairing = getMachineRoute(connectionId)?.pairing
     const connectionString =
-      pairing && (await getCompleteString(connectionId, true))
+      pairing && (yield* getCompleteString(connectionId, true))
     if (!(pairing && connectionString)) {
       return false
     }
     machineAsks.set((asks) => omit(asks, [connectionId]))
-    await getPairedClient(pairing).machine.saveSecrets({
+    yield* createEffectClient(getPairedClient(pairing)).machine.saveSecrets({
       connectionId,
-      connectionString,
+      connectionString: Redacted.value(connectionString),
     })
     posthog.capture('machine_secrets_saved')
     return true
-  },
+  }),
   /** WARN: Revokes the secret on the machine before forgetting it here, so a copy taken from this browser stops working too. */
   unpair,
   unpairAll: () =>

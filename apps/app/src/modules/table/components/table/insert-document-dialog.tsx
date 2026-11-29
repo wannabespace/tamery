@@ -17,6 +17,7 @@ import {
   DialogTitle,
 } from '@tamery/ui/components/dialog'
 import { useMutation } from '@tanstack/react-query'
+import { Effect } from 'effect'
 import type { editor } from 'monaco-editor'
 import {
   createRef,
@@ -85,8 +86,9 @@ export const InsertDocumentDialog = ({
     meta: { event: 'document_inserted' },
     mutationFn: async () => {
       await runtime.runPromise(
-        insertDocumentQuery({ document, table }).run(
-          await connectionResourceToQueryParams(connectionResource)
+        Effect.andThen(
+          connectionResourceToQueryParams(connectionResource),
+          insertDocumentQuery({ document, table }).run
         )
       )
     },

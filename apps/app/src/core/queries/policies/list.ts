@@ -1,6 +1,7 @@
 import { unsupported } from '@tamery/shared/unsupported'
 import { queryOptions } from '@tanstack/react-query'
 import { type } from 'arktype'
+import { Effect } from 'effect'
 import { sql } from 'kysely'
 
 import type { ConnectionResource } from '~/core/connection/sync'
@@ -171,9 +172,12 @@ export const resourcePoliciesQueryOptions = ({
   connectionResource: ConnectionResource
 }) =>
   queryOptions({
-    queryFn: async ({ signal }) =>
+    queryFn: ({ signal }) =>
       runtime.runPromise(
-        query.run(await connectionResourceToQueryParams(connectionResource)),
+        Effect.andThen(
+          connectionResourceToQueryParams(connectionResource),
+          query.run
+        ),
         { signal }
       ),
     queryKey: ['connection-resource', connectionResource.id, 'policies'],

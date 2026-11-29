@@ -3,6 +3,7 @@ import { MCP_MAX_ROWS } from '@tamery/shared/mcp'
 import { toToolOutput } from '@tamery/shared/tool-output'
 import { dialects, splitStatements } from '@tamery/sql'
 import { Result } from 'better-result'
+import { Effect } from 'effect'
 
 import { getCollections } from '~/core/collections'
 import { refreshAfterRun } from '~/core/connection/refresh-after-run'
@@ -56,14 +57,14 @@ const EXPLAINED_COMMANDS = new Set([
   'WITH',
 ])
 
-const getQueryParams = async (
+const getQueryParams = Effect.fn(function* getQueryParams(
   connection: Connection,
   resource: ConnectionResource | undefined
-) => ({
-  ...(await (resource
+) {
+  const params = yield* resource
     ? connectionResourceToQueryParams(resource)
-    : connectionToQueryParams(connection))),
-  resultSets: { maxRows: MCP_MAX_ROWS },
+    : connectionToQueryParams(connection)
+  return { ...params, resultSets: { maxRows: MCP_MAX_ROWS } }
 })
 
 export const agentDatabase = {
@@ -92,7 +93,9 @@ export const agentDatabase = {
         'Only one read-only statement (SELECT, WITH, SHOW, DESCRIBE, EXPLAIN, or a MongoDB find, aggregate, count or distinct) runs at a time.'
       )
     }
-    const params = await getQueryParams(connection, resource)
+    const params = await runtime.runPromise(
+      getQueryParams(connection, resource)
+    )
     return {
       connection,
       kind: 'read' as OperationKind,
@@ -118,7 +121,9 @@ export const agentDatabase = {
         'Run one statement at a time, or wrap several in BEGIN … COMMIT to run them together (on Oracle, in one BEGIN … END; block; not on ClickHouse, which has no transactions).'
       )
     }
-    const params = await getQueryParams(connection, resource)
+    const params = await runtime.runPromise(
+      getQueryParams(connection, resource)
+    )
     const estimator = estimateQuery(sql, dialect)
     let kind: OperationKind = language.readsOnly(sql) ? 'read' : 'write'
     if (language.destructive(sql).length > 0) {
@@ -187,10 +192,12 @@ export const agentDatabase = {
         'analyze runs the statement, so only a read takes it. Explain this one without analyze.'
       )
     }
-    const params = await getQueryParams(connection, resource)
     return toToolOutput(
       await runtime.runPromise(
-        explainQuery({ analyze, statement: sql }).run(params)
+        Effect.andThen(
+          getQueryParams(connection, resource),
+          explainQuery({ analyze, statement: sql }).run
+        )
       )
     )
   },

@@ -19,6 +19,7 @@ import { Popover, PopoverContent } from '@tamery/ui/components/popover'
 import { Skeleton } from '@tamery/ui/components/skeleton'
 import { cn } from '@tamery/ui/lib/utils'
 import { useQuery } from '@tanstack/react-query'
+import { Effect } from 'effect'
 import type { CSSProperties } from 'react'
 import { useDeferredValue, useState } from 'react'
 import { useSubscription } from 'seitu/react'
@@ -95,32 +96,38 @@ const StatsBody = ({
   const ranged = isNumericColumn(column) || RANGED_UI_TYPES.has(column.uiType)
 
   const { data: stats } = useQuery({
-    queryFn: async ({ signal }) =>
+    queryFn: ({ signal }) =>
       runtime.runPromise(
-        columnStatsQuery({
-          column: column.id,
-          columns,
-          filters,
-          ranged,
-          schema,
-          table,
-        }).run(await connectionResourceToQueryParams(connectionResource)),
+        Effect.andThen(
+          connectionResourceToQueryParams(connectionResource),
+          columnStatsQuery({
+            column: column.id,
+            columns,
+            filters,
+            ranged,
+            schema,
+            table,
+          }).run
+        ),
         { signal }
       ),
     queryKey: [...key, 'column-stats', column.id, filters],
   })
   const { data: values = [], isPending } = useQuery({
-    queryFn: async ({ signal }) =>
+    queryFn: ({ signal }) =>
       runtime.runPromise(
-        valueCountsQuery({
-          column: column.id,
-          columns,
-          filters,
-          limit: TOP_VALUES,
-          schema,
-          table,
-          term,
-        }).run(await connectionResourceToQueryParams(connectionResource)),
+        Effect.andThen(
+          connectionResourceToQueryParams(connectionResource),
+          valueCountsQuery({
+            column: column.id,
+            columns,
+            filters,
+            limit: TOP_VALUES,
+            schema,
+            table,
+            term,
+          }).run
+        ),
         { signal }
       ),
     queryKey: [...key, 'value-counts', column.id, filters, term],

@@ -2,6 +2,7 @@ import { Dialect } from '@tamery/shared/enums/connection-type'
 import { unsupported } from '@tamery/shared/unsupported'
 import { queryOptions } from '@tanstack/react-query'
 import { type } from 'arktype'
+import { Effect } from 'effect'
 import { sql } from 'kysely'
 
 import { getCapabilities } from '~/core/catalog/capabilities'
@@ -242,10 +243,11 @@ export const resourceFunctionsQueryOptions = ({
   connectionResource: ConnectionResource
 }) =>
   queryOptions({
-    queryFn: async ({ signal }) =>
+    queryFn: ({ signal }) =>
       runtime.runPromise(
-        resourceFunctionsQuery.run(
-          await connectionResourceToQueryParams(connectionResource)
+        Effect.andThen(
+          connectionResourceToQueryParams(connectionResource),
+          resourceFunctionsQuery.run
         ),
         { signal }
       ),

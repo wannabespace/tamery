@@ -8,18 +8,20 @@ import { cn } from '@tamery/ui/lib/utils'
 import { eq, useLiveQuery } from '@tanstack/react-db'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useRouter } from '@tanstack/react-router'
+import { Redacted } from 'effect'
 import type { CSSProperties } from 'react'
 import { useSubscription } from 'seitu/react'
-import { toast } from 'sonner'
 
 import { AppContextMenu, AppMenuButton } from '~/components/app-context-menu'
 import { useCollections } from '~/core/collections'
 import { ConnectionResourceLink } from '~/core/connection/connection-resource-link'
 import { useFetchingConfig } from '~/core/connection/fetching'
+import { clearConnectionPassword } from '~/core/connection/save'
 import { getConnectionStore } from '~/core/connection/stores'
 import type { Connection } from '~/core/connection/sync'
 import { connectionResourcesQueryOptions } from '~/core/queries/connection/resources'
 import { posthog } from '~/lib/posthog'
+import { runtime } from '~/lib/runtime'
 import { getCopyDatabaseAction } from '~/modules/copy-database/copy-database-dialog'
 import { useRunsOnMenu } from '~/modules/machine/runs-on-options'
 import { openNewWindow } from '~/utils/new-window'
@@ -104,35 +106,19 @@ export const ConnectionCard = ({
     copy(
       resourceConnectionString(
         connectionSecrets.copyable(
-          await connectionStringsCollection.utils.decrypt(connection.id)
+          Redacted.value(
+            await runtime.runPromise(
+              connectionStringsCollection.utils.decrypt(connection.id)
+            )
+          )
         ),
         resolvedSelectedResourceName
       ),
       'Connection string copied'
     )
 
-  const handleClearPassword = async () => {
-    const record = connectionStringsCollection.get(connection.id)
-    if (!record) {
-      return
-    }
-
-    const saved = await connectionStringsCollection.utils.decrypt(connection.id)
-    if (!connectionSecrets.stored(saved)) {
-      toast.info('No credentials are saved on this device')
-      return
-    }
-
-    const { write } = await connectionStringsCollection.utils.prepareWrite({
-      connectionId: connection.id,
-      connectionString: connectionSecrets.strip(saved),
-      updatedAt: record.updatedAt,
-    })
-    write()
-
-    posthog.capture('connection_password_cleared')
-    toast.success('Credentials cleared from this device')
-  }
+  const handleClearPassword = () =>
+    runtime.runPromise(clearConnectionPassword(connection.id))
 
   const isLoadingVisible =
     (isFetching && !selectedResource) || refresh.isPending

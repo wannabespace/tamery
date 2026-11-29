@@ -6,6 +6,7 @@ import { toKyselyFilter } from '@tamery/shared/filters'
 import { queryOptions } from '@tanstack/react-query'
 import { type } from 'arktype'
 import { Result } from 'better-result'
+import { Effect } from 'effect'
 import type { AliasableExpression, Kysely } from 'kysely'
 import { sql } from 'kysely'
 import { memoize } from 'memoza'
@@ -244,14 +245,17 @@ export const resourceTableTotalQueryOptions = ({
   query: { filters: ActiveFilter[]; exact: boolean }
 }) =>
   queryOptions({
-    queryFn: async ({ signal }) =>
+    queryFn: ({ signal }) =>
       runtime.runPromise(
-        resourceTableTotalQuery({
-          columns,
-          query: { exact, filters },
-          schema,
-          table,
-        }).run(await connectionResourceToQueryParams(connectionResource)),
+        Effect.andThen(
+          connectionResourceToQueryParams(connectionResource),
+          resourceTableTotalQuery({
+            columns,
+            query: { exact, filters },
+            schema,
+            table,
+          }).run
+        ),
         { signal }
       ),
     queryKey: [

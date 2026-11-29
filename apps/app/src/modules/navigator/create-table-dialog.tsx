@@ -1,6 +1,7 @@
 import { isSqlDialect } from '@tamery/shared/enums/connection-type'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useRouter } from '@tanstack/react-router'
+import { Effect } from 'effect'
 import { createRef, useImperativeHandle, useState } from 'react'
 
 import { getCapabilities } from '~/core/catalog/capabilities'
@@ -44,18 +45,21 @@ export const CreateTableDialog = () => {
       table: string
     }) => {
       await runtime.runPromise(
-        createTableQuery({
-          columns: [
-            {
-              name: engineName(dialect, 'id'),
-              nullable: false,
-              primaryKey: true,
-              type: getCapabilities(dialect).columnTypes.id,
-            },
-          ],
-          schema,
-          table,
-        }).run(await connectionResourceToQueryParams(connectionResource))
+        Effect.andThen(
+          connectionResourceToQueryParams(connectionResource),
+          createTableQuery({
+            columns: [
+              {
+                name: engineName(dialect, 'id'),
+                nullable: false,
+                primaryKey: true,
+                type: getCapabilities(dialect).columnTypes.id,
+              },
+            ],
+            schema,
+            table,
+          }).run
+        )
       )
     },
     onSuccess: async (_, { schema, table }) => {

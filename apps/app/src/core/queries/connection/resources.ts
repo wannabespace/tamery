@@ -144,7 +144,10 @@ const storeResources = async (
 export const connectionResourcesQueryOptions = (connection: Connection) =>
   queryOptions({
     queryFn: async ({ signal }) => {
-      const params = await connectionToQueryParams(connection)
+      const params = await runtime.runPromise(
+        connectionToQueryParams(connection),
+        { signal }
+      )
       const { defaultResourceName } = describeConnectionString(
         params.connectionString
       )
