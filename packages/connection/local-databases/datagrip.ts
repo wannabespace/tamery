@@ -8,7 +8,7 @@ import { XMLParser } from 'fast-xml-parser'
 
 import { guessConnection } from '../guess'
 import { appDataDir } from './app-data'
-import { Keychain } from './keychain'
+import { Keychain, keychainUnlock } from './keychain'
 import { finderFailed, parse, readText, validEntries } from './local-database'
 import type { Finder } from './local-database'
 
@@ -75,7 +75,7 @@ export const dataGrip: Finder = {
       return {
         name,
         parts: { ...parts, user: parts.user || (uuid && userOf.get(uuid)) },
-        unlock: uuid ? keychain.password({ service }) : undefined,
+        unlock: uuid ? keychainUnlock(keychain, { service }) : undefined,
       }
     })
   }),

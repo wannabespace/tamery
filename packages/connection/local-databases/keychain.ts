@@ -7,27 +7,25 @@ import { NOTHING_UNLOCKED } from './local-database'
 
 const DENIED = /^Platform failure/u
 
+interface KeychainItem {
+  account?: string
+  service: string
+}
+
 export class Keychain extends Context.Service<
   Keychain,
   {
-    password: (query: {
-      account?: string
-      service: string
-    }) => Effect.Effect<Unlocked>
+    read: (
+      item: KeychainItem
+    ) => Effect.Effect<
+      Redacted.Redacted | null,
+      KeychainDenied | KeychainFailed
+    >
   }
 >()('connection/Keychain') {
   static readonly layer = Layer.succeed(this, {
-    password: Effect.fn(function* password({
-      account,
-      service,
-    }: {
-      account?: string
-      service: string
-    }) {
-      if (process.platform !== 'darwin') {
-        return NOTHING_UNLOCKED
-      }
-      return yield* Effect.tryPromise({
+    read: ({ account, service }: KeychainItem) =>
+      Effect.tryPromise({
         catch: (cause) =>
           DENIED.test(toError(cause).message)
             ? new KeychainDenied({ message: 'The Keychain refused the read' })
@@ -46,19 +44,29 @@ export class Keychain extends Context.Service<
           return credential?.password
         },
       }).pipe(
-        Effect.map((secret): Unlocked => ({
-          password: Redacted.make(secret ?? ''),
-          withheld: false,
-        })),
+        Effect.map((password) =>
+          password === undefined || password === null
+            ? null
+            : Redacted.make(password)
+        )
+      ),
+  })
+}
+
+// WARN: Only macOS keeps these apps' passwords in a keychain @napi-rs/keyring reads; a refused read is `withheld`, any other failure finds nothing.
+export const keychainUnlock = (
+  keychain: Keychain['Service'],
+  item: KeychainItem
+) =>
+  process.platform === 'darwin'
+    ? keychain.read(item).pipe(
+        Effect.map((password): Unlocked =>
+          password ? { password, withheld: false } : NOTHING_UNLOCKED
+        ),
         Effect.catchTags({
           KeychainDenied: () =>
-            Effect.succeed<Unlocked>({
-              password: Redacted.make(''),
-              withheld: true,
-            }),
+            Effect.succeed<Unlocked>({ ...NOTHING_UNLOCKED, withheld: true }),
           KeychainFailed: () => Effect.succeed(NOTHING_UNLOCKED),
         })
       )
-    }),
-  })
-}
+    : Effect.succeed(NOTHING_UNLOCKED)

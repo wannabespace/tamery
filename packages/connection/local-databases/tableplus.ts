@@ -8,7 +8,7 @@ import { Effect } from 'effect'
 
 import { getConnectionType } from '../connection-parts'
 import { EMPTY_SSH_TUNNEL } from '../ssh/params'
-import { Keychain } from './keychain'
+import { Keychain, keychainUnlock } from './keychain'
 import type { Finder } from './local-database'
 import { finderFailed, parse, validEntries } from './local-database'
 
@@ -66,7 +66,7 @@ export const tablePlus: Finder = {
         type: getConnectionType(connection.Driver),
         user: connection.DatabaseUser,
       },
-      unlock: keychain.password({
+      unlock: keychainUnlock(keychain, {
         account: `${connection.ID}_database`,
         service: 'com.tableplus.TablePlus',
       }),

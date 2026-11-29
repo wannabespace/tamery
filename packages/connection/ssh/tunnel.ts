@@ -43,7 +43,7 @@ const make = Effect.gen(function* makeSshTunnels() {
 
   const session = (tunnel: SshTunnel) =>
     RcMap.get(sessions, tunnel).pipe(
-      Effect.tapError(() => RcMap.invalidate(sessions, tunnel))
+      Effect.onError(() => RcMap.invalidate(sessions, tunnel))
     )
 
   const channel = Effect.fn(function* channel(

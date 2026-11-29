@@ -24,9 +24,10 @@ export const tunnelSocket = <E extends Error>(
       // WARN: The caller attaches its listeners only after this returns, so an already-open channel must not connect the socket before then.
       yield* Effect.yieldNow
       yield* Effect.sync(() => socket.emit('connect'))
-      yield* Effect.tryPromise((signal) =>
-        pipeline(inner, channel, inner, { signal })
-      )
+      yield* Effect.tryPromise({
+        catch: toError,
+        try: () => pipeline(inner, channel, inner),
+      })
     })
   ).pipe(
     Effect.exit,
