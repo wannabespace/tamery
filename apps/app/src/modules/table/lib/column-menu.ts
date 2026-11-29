@@ -5,7 +5,7 @@ import {
   Cancel01Icon,
   ChartHistogramIcon,
   Copy01Icon,
-  LayoutThreeColumnIcon,
+  Layout3ColumnIcon,
   PencilEdit02Icon,
   PinIcon,
   PinOffIcon,
@@ -166,7 +166,7 @@ export const columnMenuItems = ({
     ...(state.columnOrder.length > 0
       ? [
           {
-            icon: LayoutThreeColumnIcon,
+            icon: Layout3ColumnIcon,
             label: `Reset ${Column} Order`,
             onSelect: layout.resetOrder,
           },

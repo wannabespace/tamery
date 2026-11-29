@@ -33,8 +33,8 @@ const SWAP = `if redis.call('get', KEYS[1]) == ARGV[1] then redis.call('set', KE
 const activeStream = {
   claim: async (chatId: string, value: string) =>
     !!(await redis.set(activeStream.key(chatId), value, {
-      EX: SETUP_SECONDS,
-      NX: true,
+      condition: 'NX',
+      expiration: { type: 'EX', value: SETUP_SECONDS },
     })),
   get: (chatId: string) => redis.get(activeStream.key(chatId)),
   key: (chatId: string) => `ai:chat-stream:${chatId}`,
@@ -94,8 +94,8 @@ export const chatStream = {
   }) => {
     const key = `ai:tool-call:${data.chatId}:${data.toolCallId}`
     const claimed = await redis.set(key, data.windowId, {
-      EX: TOOL_CALL_CLAIM_SECONDS,
-      NX: true,
+      condition: 'NX',
+      expiration: { type: 'EX', value: TOOL_CALL_CLAIM_SECONDS },
     })
     return !!claimed || (await redis.get(key)) === data.windowId
   },

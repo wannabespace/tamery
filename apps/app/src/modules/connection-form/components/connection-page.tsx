@@ -7,7 +7,7 @@ import { FieldGroup } from '@tamery/ui/components/field'
 import { Form } from '@tamery/ui/components/tanstack-form'
 import { useSelector } from '@tanstack/react-form'
 import type { Variants } from 'motion/react'
-import { motion } from 'motion/react'
+import { motion, stagger } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 
@@ -206,7 +206,9 @@ export const ConnectionPage = ({
             <motion.div
               key="form"
               className="py-16"
-              variants={{ animate: { transition: { staggerChildren: 0.04 } } }}
+              variants={{
+                animate: { transition: { delayChildren: stagger(0.04) } },
+              }}
               initial="initial"
               animate="animate"
             >

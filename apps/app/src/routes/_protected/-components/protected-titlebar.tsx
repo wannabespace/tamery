@@ -279,7 +279,7 @@ const ResourcesDropdown = ({
   <DropdownMenu
     onOpenChange={(open) => {
       if (open) {
-        void queryClient.fetchQuery({
+        void queryClient.query({
           ...connectionResourcesQueryOptions(connection),
           staleTime: 0,
         })

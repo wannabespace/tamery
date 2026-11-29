@@ -1,4 +1,4 @@
-import { AiChat02Icon, LayoutThreeColumnIcon } from '@hugeicons/core-free-icons'
+import { AiChat02Icon, Layout3ColumnIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { enabledFilters } from '@tamery/shared/filters'
 import { uppercaseFirst, pick } from '@tamery/shared/utils'
@@ -203,7 +203,7 @@ export const Table = ({
   if (visible.length === 0) {
     return (
       <IconEmpty
-        icon={LayoutThreeColumnIcon}
+        icon={Layout3ColumnIcon}
         title={`No ${names.column}s to show`}
         description={`Every ${names.column} is hidden. Show some from the ${uppercaseFirst(names.column)}s menu.`}
       />

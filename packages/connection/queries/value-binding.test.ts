@@ -19,7 +19,7 @@ const filtered = (
   columns: { id: string; type: string }[]
 ) =>
   coldDialect(dialect)
-    .withTables<Record<string, Record<string, unknown>>>()
+    .$extendTables<Record<string, Record<string, unknown>>>()
     .selectFrom('events')
     .selectAll()
     .where((eb) =>

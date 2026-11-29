@@ -103,7 +103,7 @@ export const mutateOffline = (mutate: () => void) => {
   })
   const transaction = tx.mutate(mutate)
   silently(() => tx.commit())
-  silently(() => transaction.isPersisted.promise)
+  silently(() => transaction.when('settled'))
   return transaction
 }
 

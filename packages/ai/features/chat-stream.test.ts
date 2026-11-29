@@ -20,8 +20,8 @@ const client = {
   },
   get: (key: string) => Promise.resolve(store.get(key) ?? null),
   on: () => client,
-  set: (key: string, value: string, options?: { NX?: boolean }) => {
-    if (options?.NX && store.has(key)) {
+  set: (key: string, value: string, options?: { condition?: 'NX' }) => {
+    if (options?.condition === 'NX' && store.has(key)) {
       return Promise.resolve(null)
     }
     store.set(key, value)

@@ -15,11 +15,11 @@ import {
   uniqueKeyOf,
 } from './shape'
 
-const clickhouse = coldDialect(Dialect.ClickHouse).withTables<
+const clickhouse = coldDialect(Dialect.ClickHouse).$extendTables<
   Record<string, Record<string, unknown>>
 >()
 
-const postgres = coldDialect(Dialect.Postgres).withTables<
+const postgres = coldDialect(Dialect.Postgres).$extendTables<
   Record<string, Record<string, unknown>>
 >()
 

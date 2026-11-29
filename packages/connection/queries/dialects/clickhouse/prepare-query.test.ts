@@ -6,7 +6,7 @@ import { sql } from 'kysely'
 import { coldDialect } from '../../kysely'
 import { prepareQuery } from './prepare-query'
 
-const db = coldDialect(Dialect.ClickHouse).withTables<
+const db = coldDialect(Dialect.ClickHouse).$extendTables<
   Record<string, Record<string, unknown>>
 >()
 

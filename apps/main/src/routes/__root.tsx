@@ -114,7 +114,7 @@ export const Route = createRootRouteWithContext<{
   queryClient: QueryClient
 }>()({
   beforeLoad: async ({ context }) => {
-    const { data } = await context.queryClient.fetchQuery(sessionQueryOptions)
+    const { data } = await context.queryClient.query(sessionQueryOptions)
 
     return { session: data }
   },

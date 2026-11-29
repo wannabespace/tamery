@@ -108,7 +108,7 @@ export const saveConnectionString = async ({
   writeRunsOn(connectionId, runsOn)
 
   const settle = async () => {
-    const persisted = await Result.tryPromise(() => tx.isPersisted.promise)
+    const persisted = await Result.tryPromise(() => tx.when('settled'))
     if (persisted.isOk()) {
       // oxlint-disable-next-line tamery/no-comments
       // After the server holds the row, which the machine checks first, and before the connection opens, which needs what the machine keeps. A failure only toasts, never fails the save.
