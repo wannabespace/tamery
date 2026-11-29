@@ -29,10 +29,7 @@ import { createWebStorageValue } from 'seitu/web'
 
 import { Link } from '~/components/link'
 import { useCollections } from '~/core/collections'
-import {
-  MAX_RECONNECTION_ATTEMPTS,
-  reconnectingPromises,
-} from '~/core/runtime/query'
+import { MAX_RECONNECTION_ATTEMPTS, reconnecting } from '~/core/runtime/query'
 import { slowQueries } from '~/core/runtime/slow-queries'
 import {
   openedInvitationId,
@@ -179,7 +176,7 @@ export const GlobalBanner = () => {
   const connectionId = resourceRows.find(
     (row) => row.id === resourceId
   )?.connectionId
-  const reconnectingData = useSubscription(reconnectingPromises, {
+  const reconnectingData = useSubscription(reconnecting, {
     selector: (state) =>
       (resourceId &&
         Object.values(state).find((p) => p.resourceId === resourceId)) ||

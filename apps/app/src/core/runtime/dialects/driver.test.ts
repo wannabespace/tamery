@@ -65,6 +65,7 @@ mock.module('~/core/runtime/machine/pairing', () => ({
 Object.assign(globalThis, { window: {} })
 
 const { fetchingConfig } = await import('~/core/connection/fetching-config')
+const { runtime } = await import('~/lib/runtime')
 const { createDialectProvider } = await import('./driver')
 const { dialects } = await import('./index')
 
@@ -87,14 +88,18 @@ beforeEach(() => {
 test('a paired browser sends the machine ids, never a connection string', async () => {
   state.route = paired
   const connectionString = 'postgres://user@localhost/shop'
-  await createDialectProvider(Dialect.Postgres, {
-    connectionString,
-    resourceId: 'resource',
-  }).execute(select)
-  await createDialectProvider(Dialect.Postgres, {
-    connectionId: 'connection',
-    connectionString,
-  }).execute(select)
+  await runtime.runPromise(
+    createDialectProvider(Dialect.Postgres, {
+      connectionString,
+      resourceId: 'resource',
+    }).execute(select)
+  )
+  await runtime.runPromise(
+    createDialectProvider(Dialect.Postgres, {
+      connectionId: 'connection',
+      connectionString,
+    }).execute(select)
+  )
 
   expect(machine.execute.mock.calls.map(([input]) => input)).toEqual([
     { connectionId: 'connection', resourceName: 'shop', ...select },
@@ -117,10 +122,12 @@ test('the form tests no string on a machine, which runs saved connections only',
 test('a connection the machine asked secrets for waits for them instead of falling back to the cloud', () => {
   state.route = { ...paired, asks: ['password'] }
   expect(() =>
-    createDialectProvider(Dialect.Postgres, {
-      connectionString: 'postgres://user@db.example.com/shop',
-      resourceId: 'resource',
-    }).execute(select)
+    runtime.runSync(
+      createDialectProvider(Dialect.Postgres, {
+        connectionString: 'postgres://user@db.example.com/shop',
+        resourceId: 'resource',
+      }).execute(select)
+    )
   ).toThrow('Enter the password')
   expect(machine.execute).not.toHaveBeenCalled()
   expect(cloud.execute).not.toHaveBeenCalled()
@@ -132,9 +139,9 @@ test('a transaction stays on the machine that opened it', async () => {
     connectionString: 'postgres://user@localhost/shop',
     resourceId: 'resource',
   })
-  const { txId } = await provider.beginTransaction({})
+  const { txId } = await runtime.runPromise(provider.beginTransaction({}))
   state.route = null
-  await provider.executeTransaction({ txId, ...select })
+  await runtime.runPromise(provider.executeTransaction({ txId, ...select }))
   expect(machine.executeTransaction).toHaveBeenCalledTimes(1)
   expect(cloud.executeTransaction).not.toHaveBeenCalled()
 })
@@ -167,10 +174,12 @@ const sshString =
 
 test('an SSH connection runs on the machine by id, its string never sent', async () => {
   state.route = paired
-  await createDialectProvider(Dialect.Postgres, {
-    connectionString: sshString,
-    resourceId: 'resource',
-  }).execute(select)
+  await runtime.runPromise(
+    createDialectProvider(Dialect.Postgres, {
+      connectionString: sshString,
+      resourceId: 'resource',
+    }).execute(select)
+  )
   expect(machine.execute).toHaveBeenCalledTimes(1)
   expect(JSON.stringify(machine.execute.mock.calls)).not.toContain('ssh_key')
   expect(cloud.execute).not.toHaveBeenCalled()
@@ -178,10 +187,12 @@ test('an SSH connection runs on the machine by id, its string never sent', async
 
 test('without a machine, the web app never sends an SSH connection string anywhere', () => {
   expect(() =>
-    createDialectProvider(Dialect.Postgres, {
-      connectionString: sshString,
-      resourceId: 'resource',
-    }).execute(select)
+    runtime.runSync(
+      createDialectProvider(Dialect.Postgres, {
+        connectionString: sshString,
+        resourceId: 'resource',
+      }).execute(select)
+    )
   ).toThrow('SSH tunnels run in the Tamery desktop app or through')
   expect(machine.execute).not.toHaveBeenCalled()
   expect(cloud.execute).not.toHaveBeenCalled()
@@ -189,7 +200,9 @@ test('without a machine, the web app never sends an SSH connection string anywhe
 
 const publicString = 'postgres://user:password@db.example.com/shop'
 const onDesktop = async (run: () => Promise<unknown>) => {
-  const execute = machineCall()
+  const execute = mock((_input: object) =>
+    Promise.resolve({ success: { duration: 0, result: [] } })
+  )
   Object.assign(window, { electron: { query: { postgres: { execute } } } })
   try {
     await run()
@@ -201,10 +214,12 @@ const onDesktop = async (run: () => Promise<unknown>) => {
 
 const testOnDesktop = (runsOn: 'cloud' | 'this-computer') =>
   onDesktop(() =>
-    createDialectProvider(Dialect.Postgres, {
-      connectionString: publicString,
-      runsOn,
-    }).execute(select)
+    runtime.runPromise(
+      createDialectProvider(Dialect.Postgres, {
+        connectionString: publicString,
+        runsOn,
+      }).execute(select)
+    )
   )
 
 test('on desktop a string under test runs in the cloud only when Runs on says so', async () => {
@@ -218,10 +233,12 @@ test('on desktop a connection the cloud cannot reach fails there instead of runn
   state.inCloud = true
   const execute = await onDesktop(async () => {
     expect(() =>
-      createDialectProvider(Dialect.Postgres, {
-        connectionId: 'connection',
-        connectionString: publicString,
-      }).execute(select)
+      runtime.runSync(
+        createDialectProvider(Dialect.Postgres, {
+          connectionId: 'connection',
+          connectionString: publicString,
+        }).execute(select)
+      )
     ).toThrow('Tamery Cloud cannot reach this connection')
     await Promise.resolve()
   })
@@ -232,11 +249,13 @@ test('on desktop a connection the cloud cannot reach fails there instead of runn
 test('a run pinned to where it started keeps going there after Runs on changes', async () => {
   state.route = paired
   const pinned = (runsOn: 'this-computer' | typeof paired.machineId) =>
-    createDialectProvider(Dialect.Postgres, {
-      connectionString: publicString,
-      resourceId: 'resource',
-      runsOn,
-    }).execute(select)
+    runtime.runPromise(
+      createDialectProvider(Dialect.Postgres, {
+        connectionString: publicString,
+        resourceId: 'resource',
+        runsOn,
+      }).execute(select)
+    )
 
   state.inCloud = true
   await pinned(paired.machineId)

@@ -1,10 +1,12 @@
+import type { DriverError } from '@tamery/connection/errors/errors'
+import { isDriverError } from '@tamery/connection/errors/errors'
 import { resourceConnectionString } from '@tamery/connection/utils'
 import { isConnectionError } from '@tamery/shared/connections'
 import type { Dialect } from '@tamery/shared/enums/connection-type'
 import { getDialect } from '@tamery/shared/enums/connection-type'
-import { noop, toError } from '@tamery/shared/utils'
+import { omit, toError } from '@tamery/shared/utils'
 import type { Type } from 'arktype'
-import { Result } from 'better-result'
+import { Cause, Deferred, Duration, Effect, Exit, Schedule } from 'effect'
 import type { Transaction } from 'kysely'
 import { createStore } from 'seitu'
 import { toast } from 'sonner'
@@ -51,8 +53,8 @@ export const connectionResourceToQueryParams = async (
       connectionResource.name
     ),
     dialect: getDialect(connection.type),
-    log: ({ promise, query, values }) =>
-      logQuery({ promise, query, resourceId: connectionResource.id, values }),
+    log: ({ query, values }) =>
+      logQuery({ query, resourceId: connectionResource.id, values }),
     resourceId: connectionResource.id,
   }
 }
@@ -68,25 +70,28 @@ export const transaction = (queryParams: QueryParams) =>
   getDatabase(queryParams).transaction()
 
 export const MAX_RECONNECTION_ATTEMPTS = 5
-const RECONNECTION_DELAY = 3000
+const RECONNECTION_DELAY = Duration.seconds(3)
 
-export const reconnectingPromises = createStore<
+export type QueryError = DriverError | Error
+
+export const reconnecting = createStore<
   Record<
     string,
     {
-      promise: Promise<unknown>
+      done: Deferred.Deferred<undefined, QueryError>
       resourceId?: string
       attempt: number
     }
   >
 >({})
 
-const withCallStack = (error: unknown, callSite: Error) => {
-  const wrapped = toError(error)
-  if (!wrapped.stack?.includes('\n    at ')) {
-    wrapped.stack = `${wrapped.name}: ${wrapped.message}\n${(callSite.stack ?? '').split('\n').slice(1).join('\n')}`
+type Output<T> = T extends Type ? T['inferOut'] : unknown
+
+const withCallStack = (error: QueryError, callSite: Error) => {
+  if (!error.stack?.includes('\n    at ')) {
+    error.stack = `${error.name}: ${error.message}\n${(callSite.stack ?? '').split('\n').slice(1).join('\n')}`
   }
-  return wrapped
+  return error
 }
 
 export const createQuery = <T extends Type = Type<unknown>>(options: {
@@ -97,131 +102,116 @@ export const createQuery = <T extends Type = Type<unknown>>(options: {
     ) => Promise<T extends Type ? T['inferIn'] : unknown>
   }
 }) => {
-  const run = async (
+  const run = (
     queryParams: QueryParams,
     // oxlint-disable-next-line ts/no-explicit-any
     tx?: Transaction<any> | MongoDatabase
-  ): Promise<T extends Type ? T['inferOut'] : unknown> => {
-    // WARN: Captured before awaiting: past the async boundary the stack no longer holds the caller.
+  ): Effect.Effect<Output<T>, QueryError> => {
+    // WARN: Captured when the run is built: once it runs, the stack no longer holds the caller.
     const callSite = new Error('query failed')
-    const instance = tx ?? getDatabase(queryParams)
+    const { connectionString } = queryParams
     const queryFn = options.query[queryParams.dialect]
-
-    const connectionStringToShow = getConnectionStringToShow(
-      queryParams.connectionString,
-      {
-        withPathname: true,
-        withProtocol: true,
-      }
-    )
-    let attempt = 0
-
-    const resolvers = Promise.withResolvers()
-    // WARN: Only concurrent reconnect waiters await this; without a handler every failed query is an unhandled rejection.
-    resolvers.promise.catch(noop)
-
+    const connectionStringToShow = getConnectionStringToShow(connectionString, {
+      withPathname: true,
+      withProtocol: true,
+    })
     const canShowToast = () =>
       queryParams.resourceId
         ? location.href.includes(queryParams.resourceId)
         : false
 
-    const stopSlowQueryWatch = queryParams.resourceId
-      ? watchForSlowQuery(queryParams.resourceId)
-      : noop
+    return Effect.gen(function* runQuery() {
+      let attempt = 0
+      const done = yield* Deferred.make<undefined, QueryError>()
+      // WARN: Concurrent reconnect waiters await `done`: an interrupted run lets them try on their own.
+      yield* Effect.addFinalizer(() =>
+        Deferred.succeed(done, undefined).pipe(
+          Effect.andThen(
+            Effect.sync(() =>
+              reconnecting.set((state) => omit(state, [connectionString]))
+            )
+          )
+        )
+      )
+      if (queryParams.resourceId) {
+        yield* watchForSlowQuery(queryParams.resourceId)
+      }
 
-    const result = await Result.tryPromise(
-      {
-        catch: (error) => {
-          if (isConnectionError(error)) {
+      const exit = yield* Effect.suspend(() => {
+        const waiting = attempt === 0 && reconnecting.get()[connectionString]
+        return (waiting ? Deferred.await(waiting.done) : Effect.void).pipe(
+          Effect.andThen(
+            Effect.tryPromise({
+              catch: (cause): QueryError =>
+                isDriverError(cause) ? cause : toError(cause),
+              try: (signal) =>
+                // oxlint-disable-next-line ts/no-explicit-any
+                queryFn((tx ?? getDatabase({ ...queryParams, signal })) as any),
+            })
+          )
+        )
+      }).pipe(
+        Effect.tapError((failure) =>
+          Effect.sync(() => {
+            if (!isConnectionError(failure)) {
+              return
+            }
             attempt += 1
-
-            reconnectingPromises.set((state) => {
-              const existing = state[queryParams.connectionString]
-
+            reconnecting.set((state) => {
+              const existing = state[connectionString]
               return {
                 ...state,
-                [queryParams.connectionString]: existing
-                  ? {
-                      ...existing,
-                      attempt,
-                    }
-                  : {
-                      attempt,
-                      promise: resolvers.promise,
-                      resourceId: queryParams.resourceId,
-                    },
+                [connectionString]: existing
+                  ? { ...existing, attempt }
+                  : { attempt, done, resourceId: queryParams.resourceId },
               }
             })
-          }
-
-          return error
-        },
-        try: async () => {
-          const retryPromise =
-            reconnectingPromises.get()[queryParams.connectionString]
-
-          if (attempt === 0 && retryPromise) {
-            await retryPromise.promise
-          }
-
-          // oxlint-disable-next-line ts/no-explicit-any
-          return queryFn(instance as any)
-        },
-      },
-      {
-        retry: {
-          backoff: 'constant',
-          delayMs: RECONNECTION_DELAY,
-          // WARN: A write whose response was lost may still have committed: never retry one.
-          shouldRetry: (error) =>
-            Boolean(options.type) && isConnectionError(error),
+          })
+        ),
+        Effect.retry({
+          schedule: Schedule.spaced(RECONNECTION_DELAY),
           times: MAX_RECONNECTION_ATTEMPTS,
-        },
+          // WARN: A write whose response was lost may still have committed: never retry one.
+          while: (error) => Boolean(options.type) && isConnectionError(error),
+        }),
+        Effect.exit
+      )
+
+      if (Exit.isSuccess(exit)) {
+        yield* Deferred.succeed(done, undefined)
+        if (canShowToast() && attempt > 0) {
+          toast.success(
+            `Database connection successful after reconnection ${attempt} attempt${attempt > 1 ? 's' : ''}.`,
+            {
+              description: connectionStringToShow,
+              id: `reconnection-success-${connectionStringToShow}`,
+            }
+          )
+        }
+        const { type: resultType } = options
+        return resultType
+          ? yield* Effect.try({
+              catch: toError,
+              try: () => resultType.assert(exit.value) as Output<T>,
+            })
+          : (exit.value as Output<T>)
       }
-    )
 
-    stopSlowQueryWatch()
-
-    if (Result.isOk(result)) {
-      resolvers.resolve()
-      reconnectingPromises.set((state) => {
-        const { [queryParams.connectionString]: _removed, ...remaining } = state
-        return remaining
-      })
-      if (canShowToast() && attempt > 0) {
-        toast.success(
-          `Database connection successful after reconnection ${attempt} attempt${attempt > 1 ? 's' : ''}.`,
+      const failure = Cause.squash(exit.cause)
+      if (canShowToast() && isConnectionError(failure)) {
+        toast.error(
+          'Could not connect to the connection. Please check your network or connection server and try again.',
           {
             description: connectionStringToShow,
-            id: `reconnection-success-${connectionStringToShow}`,
+            id: `reconnection-error-${connectionStringToShow}`,
           }
         )
       }
-
-      return options.type
-        ? (options.type.assert(result.value) as T extends Type
-            ? T['inferOut']
-            : unknown)
-        : result.value
-    }
-
-    if (canShowToast() && isConnectionError(result.error)) {
-      toast.error(
-        'Could not connect to the connection. Please check your network or connection server and try again.',
-        {
-          description: connectionStringToShow,
-          id: `reconnection-error-${connectionStringToShow}`,
-        }
+      yield* Deferred.failCause(done, exit.cause)
+      return yield* exit.pipe(
+        Effect.mapError((error) => withCallStack(error, callSite))
       )
-    }
-
-    resolvers.reject(result.error)
-    reconnectingPromises.set((state) => {
-      const { [queryParams.connectionString]: _removed, ...remaining } = state
-      return remaining
-    })
-
-    throw withCallStack(result.error, callSite)
+    }).pipe(Effect.scoped)
   }
 
   return {
