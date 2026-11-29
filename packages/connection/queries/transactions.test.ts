@@ -1,8 +1,54 @@
 import { describe, expect, jest, test } from 'bun:test'
 
-import type { TransactionStatus } from '.'
-import type { TxHandle } from './transactions'
-import { registerTransaction, transactionQueries } from './transactions'
+import { Effect, ManagedRuntime } from 'effect'
+
+import type { QueryExecuteResult, RunOptions, TransactionStatus } from '.'
+import { Transactions } from './transactions'
+
+interface TxHandle {
+  commit: () => Promise<void>
+  execute: (
+    query: string,
+    values: unknown[],
+    options: RunOptions
+  ) => Promise<QueryExecuteResult>
+  release: () => Promise<void>
+  rollback: () => Promise<void>
+  status?: () => Promise<TransactionStatus>
+}
+
+const runtime = ManagedRuntime.make(Transactions.layer)
+const { queries, register } = await runtime.runPromise(Transactions)
+
+const registerTransaction = (handle: TxHandle, ownerId?: string) =>
+  runtime.runPromise(
+    register(
+      Effect.acquireRelease(
+        Effect.succeed({
+          commit: Effect.promise(handle.commit),
+          execute: (query: string, values: unknown[], options: RunOptions) =>
+            Effect.promise(() => handle.execute(query, values, options)),
+          rollback: Effect.promise(handle.rollback),
+          ...(handle.status && { status: Effect.promise(handle.status) }),
+        }),
+        () => Effect.promise(handle.release)
+      ),
+      ownerId
+    )
+  )
+
+const transactionQueries = {
+  commitTransaction: (args: Parameters<typeof queries.commitTransaction>[0]) =>
+    runtime.runPromise(queries.commitTransaction(args)),
+  executeTransaction: (
+    args: Parameters<typeof queries.executeTransaction>[0]
+  ) => runtime.runPromise(queries.executeTransaction(args)),
+  rollbackTransaction: (
+    args: Parameters<typeof queries.rollbackTransaction>[0]
+  ) => runtime.runPromise(queries.rollbackTransaction(args)),
+  transactionStatus: (args: Parameters<typeof queries.transactionStatus>[0]) =>
+    runtime.runPromise(queries.transactionStatus(args)),
+}
 
 const spyHandle = () => {
   const calls: string[] = []
@@ -23,7 +69,7 @@ const spyHandle = () => {
 describe('transactionQueries', () => {
   test('commits once and releases', async () => {
     const { calls, handle } = spyHandle()
-    const txId = registerTransaction(handle)
+    const txId = await registerTransaction(handle)
 
     await transactionQueries.commitTransaction({ txId })
 
@@ -32,7 +78,7 @@ describe('transactionQueries', () => {
 
   test('a second commit reports that nothing is active', async () => {
     const { handle } = spyHandle()
-    const txId = registerTransaction(handle)
+    const txId = await registerTransaction(handle)
 
     await transactionQueries.commitTransaction({ txId })
 
@@ -43,7 +89,7 @@ describe('transactionQueries', () => {
 
   test('rollback stays idempotent', async () => {
     const { calls, handle } = spyHandle()
-    const txId = registerTransaction(handle)
+    const txId = await registerTransaction(handle)
 
     await transactionQueries.rollbackTransaction({ txId })
     await transactionQueries.rollbackTransaction({ txId })
@@ -53,7 +99,7 @@ describe('transactionQueries', () => {
 
   test('an owned transaction rejects another owner', async () => {
     const { calls, handle } = spyHandle()
-    const txId = registerTransaction(handle, 'owner-a')
+    const txId = await registerTransaction(handle, 'owner-a')
 
     await expect(
       transactionQueries.executeTransaction({
@@ -79,7 +125,7 @@ describe('transactionQueries', () => {
   test('a session whose transaction ended is released without a rollback', async () => {
     const { calls, handle } = spyHandle()
     let status: TransactionStatus = 'failed'
-    const txId = registerTransaction(
+    const txId = await registerTransaction(
       { ...handle, status: () => Promise.resolve(status) },
       'owner-a'
     )
@@ -106,7 +152,7 @@ test('a statement running past the idle timeout keeps its transaction', async ()
   try {
     const { calls, handle } = spyHandle()
     const finished = Promise.withResolvers<null>()
-    const txId = registerTransaction({
+    const txId = await registerTransaction({
       ...handle,
       execute: async (query) => {
         calls.push(`execute:${query}`)

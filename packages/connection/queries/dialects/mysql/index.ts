@@ -1,114 +1,122 @@
+import { Dialect } from '@tamery/shared/enums/connection-type'
 import { logDriverError } from '@tamery/shared/sanitize-log'
+import { Effect } from 'effect'
 import type { PoolOptions } from 'mysql2'
 import type * as mysql2Promise from 'mysql2/promise'
 
-import type { QueryExecutor } from '../..'
-import { handleQueryError } from '../..'
-import { cancel } from '../../cancellation'
-import { registerTransaction, transactionQueries } from '../../transactions'
-import { getPool, mysql2 } from './client'
+import type { Executor } from '../..'
+import { RunningQueries } from '../../cancellation'
+import { driverCall } from '../../driver'
+import type { TxHandle } from '../../transactions'
+import { Transactions } from '../../transactions'
+import { makePools, mysql2 } from './client'
 import { runOn } from './run'
 
 const SERVER_STATUS_IN_TRANS = 1
 
-const register = (
-  connection: mysql2Promise.Connection,
-  {
-    conf,
-    connectionString,
-    ownerId,
-    release,
-  }: {
-    conf: PoolOptions
-    connectionString: string
-    ownerId?: string
-    release: () => Promise<void>
-  }
-) =>
-  registerTransaction(
-    {
-      commit: () => connection.commit(),
-      execute: (sql, values, options) =>
-        runOn(connection, { conf, connectionString, sql, values }, options),
-      release,
-      rollback: () => connection.rollback(),
-      // WARN: mysql2 exposes the OK packet's transaction flags only on a result header, hence the no-op `DO 0`.
-      status: async () => {
-        const [header] =
-          await connection.query<mysql2Promise.ResultSetHeader>('DO 0')
-        // oxlint-disable-next-line no-bitwise -- the server status is a bit field
-        return (header.serverStatus & SERVER_STATUS_IN_TRANS) === 0
-          ? 'ended'
-          : 'open'
-      },
-    },
-    ownerId
+const driver = <A>(call: () => A | PromiseLike<A>) =>
+  driverCall(Dialect.MySQL, call)
+
+const pooled = (pool: mysql2Promise.Pool) =>
+  Effect.acquireRelease(
+    driver(() => pool.getConnection()),
+    (connection) => Effect.sync(() => connection.release())
   )
 
-export const query = {
-  ...transactionQueries,
+export const make = Effect.gen(function* makeMysql() {
+  const queries = yield* RunningQueries
+  const transactions = yield* Transactions
+  const getPool = yield* makePools
 
-  beginTransaction: handleQueryError(
-    async ({ accessMode, connectionString, isolationLevel, ownerId }) => {
-      const { conf, pool } = await getPool(connectionString)
-      const connection = await pool.getConnection()
+  const handle = (
+    connection: mysql2Promise.Connection,
+    { conf, connectionString }: { conf: PoolOptions; connectionString: string }
+  ): TxHandle => ({
+    commit: driver(() => connection.commit()),
+    execute: (sql, values, options) =>
+      runOn(
+        queries,
+        connection,
+        { conf, connectionString, sql, values },
+        options
+      ),
+    rollback: driver(() => connection.rollback()),
+    // WARN: mysql2 exposes the OK packet's transaction flags only on a result header, hence the no-op `DO 0`.
+    status: driver(() =>
+      connection.query<mysql2Promise.ResultSetHeader>('DO 0')
+    ).pipe(
+      Effect.map(([header]) =>
+        // oxlint-disable-next-line no-bitwise -- the server status is a bit field
+        (header.serverStatus & SERVER_STATUS_IN_TRANS) === 0 ? 'ended' : 'open'
+      )
+    ),
+  })
 
-      try {
-        // WARN: MySQL's START TRANSACTION cannot carry an isolation level; SET TRANSACTION applies it to the next one.
-        if (isolationLevel) {
-          await connection.query(
-            `SET TRANSACTION ISOLATION LEVEL ${isolationLevel}`
-          )
-        }
-        await connection.query(
-          accessMode ? `START TRANSACTION ${accessMode}` : 'START TRANSACTION'
-        )
-      } catch (error) {
-        connection.release()
-        throw error
-      }
+  return {
+    ...transactions.queries,
 
-      const txId = register(connection, {
-        conf,
-        connectionString,
-        ownerId,
-        release: () => {
-          connection.release()
-          return Promise.resolve()
-        },
-      })
-      return { txId }
-    }
-  ),
-
-  cancel,
-
-  execute: handleQueryError(
-    async ({ connectionString, query: sql, values = [], ...options }) => {
-      const { conf, pool } = await getPool(connectionString)
-      const connection = await pool.getConnection()
-      try {
-        return await runOn(
-          connection,
-          { conf, connectionString, sql, values },
-          options
-        )
-      } finally {
-        connection.release()
-      }
-    }
-  ),
-
-  openSession: handleQueryError(async ({ connectionString, ownerId }) => {
-    const { conf } = await getPool(connectionString)
-    const connection = await mysql2.createConnection(conf)
-    connection.on('error', logDriverError)
-    const txId = register(connection, {
-      conf,
+    beginTransaction: ({
+      accessMode,
       connectionString,
+      isolationLevel,
       ownerId,
-      release: () => connection.end(),
-    })
-    return { txId }
-  }),
-} satisfies QueryExecutor
+    }) =>
+      transactions
+        .register(
+          Effect.gen(function* begin() {
+            const { conf, pool } = yield* getPool(connectionString)
+            const connection = yield* pooled(pool)
+            // WARN: MySQL's START TRANSACTION cannot carry an isolation level; SET TRANSACTION applies it to the next one.
+            if (isolationLevel) {
+              yield* driver(() =>
+                connection.query(
+                  `SET TRANSACTION ISOLATION LEVEL ${isolationLevel}`
+                )
+              )
+            }
+            yield* driver(() =>
+              connection.query(
+                accessMode
+                  ? `START TRANSACTION ${accessMode}`
+                  : 'START TRANSACTION'
+              )
+            )
+            return handle(connection, { conf, connectionString })
+          }),
+          ownerId
+        )
+        .pipe(Effect.map((txId) => ({ txId }))),
+
+    cancel: queries.cancel,
+
+    execute: ({ connectionString, query: sql, values = [], ...options }) =>
+      Effect.scoped(
+        Effect.gen(function* execute() {
+          const { conf, pool } = yield* getPool(connectionString)
+          const connection = yield* pooled(pool)
+          return yield* runOn(
+            queries,
+            connection,
+            { conf, connectionString, sql, values },
+            options
+          )
+        })
+      ),
+
+    openSession: ({ connectionString, ownerId }) =>
+      transactions
+        .register(
+          Effect.gen(function* openSession() {
+            const { conf } = yield* getPool(connectionString)
+            const connection = yield* Effect.acquireRelease(
+              driver(() => mysql2.createConnection(conf)),
+              (session) => Effect.orDie(driver(() => session.end()))
+            )
+            connection.on('error', logDriverError)
+            return handle(connection, { conf, connectionString })
+          }),
+          ownerId
+        )
+        .pipe(Effect.map((txId) => ({ txId }))),
+  } satisfies Executor
+})

@@ -1,6 +1,9 @@
 import { expect, spyOn, test } from 'bun:test'
 
-import { getClient } from './client'
+import { Effect, Exit, Scope } from 'effect'
+
+import { RunningQueries } from '../../cancellation'
+import { makeClients } from './client'
 import { runQuery } from './run'
 
 const jsonRow = (values: unknown[]) => ({
@@ -10,7 +13,19 @@ const jsonRow = (values: unknown[]) => ({
 
 test('a non-finite float reads apart from NULL', async () => {
   const connectionString = 'http://u:p@run.example.com/'
-  const client = await getClient(connectionString)
+  const { client, queries, scope } = await Effect.runPromise(
+    Effect.gen(function* harness() {
+      const clientScope = yield* Scope.make()
+      const getClient = yield* makeClients.pipe(Scope.provide(clientScope))
+      return {
+        client: yield* getClient(connectionString),
+        queries: yield* RunningQueries.pipe(
+          Effect.provide(RunningQueries.layer)
+        ),
+        scope: clientScope,
+      }
+    })
+  )
   const query = spyOn(client, 'query').mockImplementation(((params: {
     clickhouse_settings: Record<string, unknown>
   }) => {
@@ -30,12 +45,15 @@ test('a non-finite float reads apart from NULL', async () => {
     })
   }) as unknown as typeof client.query)
   try {
-    const { result } = await runQuery({
-      connectionString,
-      query: 'SELECT ratio FROM events',
-    })
+    const { result } = await Effect.runPromise(
+      runQuery(queries, client, {
+        connectionString,
+        query: 'SELECT ratio FROM events',
+      })
+    )
     expect(result[0]?.rows).toEqual([['inf'], [null]])
   } finally {
     query.mockRestore()
+    await Effect.runPromise(Scope.close(scope, Exit.void))
   }
 })

@@ -52,6 +52,10 @@ A section entry `false` means *no such section* (no list query); `{}` means *rea
 - Postgres and MySQL cancel over a **separate** connection (the pool's one is busy).
 - SQLite's `cancel` stays a no-op: `node:sqlite` has finished before a cancel arrives, and a Turso or D1 request cannot be called back.
 - The cancel registry is keyed by connection string and id, so cancelling needs connection access.
+- **A cancel interrupts the query's fiber in `RunningQueries`**; the driver's cancel runs in its interruption finalizer, and the caller still answers from the driver's own promise, so the driver's cancel error is the reply and the connection is released only once that promise settles.
+- **Every driver promise goes through `driverCall(dialect, …)`** (`queries/driver.ts`), the one place a driver failure gets its shape; a new driver call never awaits a driver promise any other way.
+- **Pools, clients and transaction connections are `acquireRelease`d**: pools per connection string through `perConnection` (kept for the runtime, a failed open forgotten at once), a transaction's connection in the scope `Transactions.register` closes. A connection released any other way leaks or double-releases.
+- **Promise callers run on `queryRuntime`** (`queries/executors.ts`): one runtime per process, or a cancel and a transaction call miss the query and transaction another runtime started.
 
 ## Runner results and transactions
 

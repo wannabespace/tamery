@@ -1,8 +1,9 @@
 import { createRequire } from 'node:module'
 
+import { Dialect } from '@tamery/shared/enums/connection-type'
 import { logDriverError } from '@tamery/shared/sanitize-log'
 import { Result } from 'better-result'
-import { memoize } from 'memoza'
+import { Effect } from 'effect'
 import type { ClientConfig, PoolConfig } from 'pg'
 import type * as PgModule from 'pg'
 
@@ -10,6 +11,8 @@ import { forwarding } from '../../../forwarding'
 import { getDriverConfig } from '../../../parse-connection-string'
 import { readSSLFiles } from '../../../read-ssl-files'
 import { defaultSSLConfig, parseSSLConfig } from '../../../ssl/pg'
+import { driverCall } from '../../driver'
+import { perConnection } from '../../per-connection'
 
 export const pg = createRequire(import.meta.url)('pg') as typeof PgModule
 
@@ -62,11 +65,11 @@ const refusesTls = (error: unknown) =>
   error instanceof Error &&
   error.message === 'The server does not support SSL connections'
 
-export const getPool = memoize(async (connectionString: string) => {
+const openPool = Effect.fn(function* openPool(connectionString: string) {
   const { password, searchParams, ...config } =
     getDriverConfig(connectionString)
   const ssl = parseSSLConfig(searchParams)
-  const tunnel = await forwarding.of(connectionString)
+  const tunnel = yield* forwarding.open(connectionString)
   const conf: PoolConfig = {
     ...config,
     ...(tunnel && { stream: tunnel.socket }),
@@ -80,17 +83,24 @@ export const getPool = memoize(async (connectionString: string) => {
       typeof ssl === 'object' ? readSSLFiles(ssl) : (ssl ?? defaultSSLConfig),
   }
 
-  const secure = await connect(conf)
-  const result =
-    ssl === undefined &&
-    (tunnel?.encrypted ?? true) &&
-    secure.isErr() &&
-    refusesTls(secure.error)
-      ? await connect({ ...conf, ssl: false })
-      : secure
-
-  if (result.isErr()) {
-    throw result.error
-  }
-  return result.value
+  return yield* driverCall(Dialect.Postgres, async () => {
+    const secure = await connect(conf)
+    const result =
+      ssl === undefined &&
+      (tunnel?.encrypted ?? true) &&
+      secure.isErr() &&
+      refusesTls(secure.error)
+        ? await connect({ ...conf, ssl: false })
+        : secure
+    if (result.isErr()) {
+      throw result.error
+    }
+    return result.value
+  })
 })
+
+export const makePools = perConnection((connectionString) =>
+  Effect.acquireRelease(openPool(connectionString), (pool) =>
+    Effect.orDie(driverCall(Dialect.Postgres, () => pool.end()))
+  )
+)

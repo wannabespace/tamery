@@ -1,14 +1,16 @@
 import { createRequire } from 'node:module'
 
 import type * as ShellParser from '@mongodb-js/shell-bson-parser'
+import { Dialect } from '@tamery/shared/enums/connection-type'
 import { SafeURL } from '@tamery/shared/safe-url'
-import { Result } from 'better-result'
-import { memoize } from 'memoza'
+import { Effect } from 'effect'
 import type * as Mongo from 'mongodb'
 
 import { forwarding } from '../../../forwarding'
 import { deleteSshParams } from '../../../ssh/params'
 import { socksProxy } from '../../../ssh/socks'
+import { driverCall } from '../../driver'
+import { perConnection } from '../../per-connection'
 
 const require = createRequire(import.meta.url)
 
@@ -20,8 +22,8 @@ export const { parse: parseShellValue } =
 
 const DEFAULT_SERVER_SELECTION_TIMEOUT_MS = 10_000
 
-export const getClient = memoize(async (connectionString: string) => {
-  const tunnel = await forwarding.of(connectionString)
+const openClient = Effect.fn(function* openClient(connectionString: string) {
+  const tunnel = yield* forwarding.open(connectionString)
   const url = new SafeURL(connectionString)
   deleteSshParams(url.searchParams)
   const setsOwnTimeout = [...url.searchParams.keys()].some(
@@ -35,23 +37,25 @@ export const getClient = memoize(async (connectionString: string) => {
   }
   // WARN: The driver dials every member itself, so a tunnel or the proxy's guard must be a SOCKS proxy, not one forwarded socket.
   const proxy =
-    tunnel && (await socksProxy((target) => tunnel.socketTo(target)))
+    tunnel &&
+    (yield* Effect.promise(() =>
+      socksProxy((target) => tunnel.socketTo(target))
+    ))
   const client = new mongodb.MongoClient(url.toString(), {
     appName: 'Tamery',
     ...proxy?.options,
   })
-  const connected = await Result.tryPromise(() => client.connect())
-  if (connected.isErr()) {
-    proxy?.close()
-    throw connected.error.cause
+  yield* driverCall(Dialect.MongoDB, () => client.connect()).pipe(
+    Effect.onError(() => Effect.sync(() => proxy?.close()))
+  )
+  if (proxy) {
+    yield* Effect.addFinalizer(() => Effect.sync(() => proxy.close()))
   }
   return client
 })
 
-export const supportsTransactions = memoize(
-  async (connectionString: string) => {
-    const client = await getClient(connectionString)
-    const hello = await client.db('admin').command({ hello: 1 })
-    return Boolean(hello.setName) || hello.msg === 'isdbgrid'
-  }
+export const makeClients = perConnection((connectionString) =>
+  Effect.acquireRelease(openClient(connectionString), (client) =>
+    Effect.orDie(driverCall(Dialect.MongoDB, () => client.close()))
+  )
 )

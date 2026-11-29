@@ -1,6 +1,6 @@
 # Effect (API)
 
-`apps/api` code is Effect v4; `modules/billing` is the reference module and the rest moves module by module. v3 docs and memory mislead: check the installed `effect` d.ts (`Context.Service`, not `Context.Tag`/`Effect.Service`; `Schema.TaggedError`; `Effect.catch`, not `catchAll`).
+`apps/api` code is Effect v4; `modules/billing` is the reference module and the rest moves module by module. `packages/connection` follows the same service, error and test patterns (`dialects.md` → Cancelling a running query). v3 docs and memory mislead: check the installed `effect` d.ts (`Context.Service`, not `Context.Tag`/`Effect.Service`; `Schema.TaggedError`; `Effect.catch`, not `catchAll`).
 
 ## Services
 
@@ -29,4 +29,5 @@
 ## Running
 
 - `runtime.runPromise` only where the caller is not Effect yet: better-auth hooks, async-generator handlers, the chat turn, plain `.handler` procedures. A service handing a callback to a promise library (`createAiUsage`) runs its already-provided effects with `Effect.runPromise`.
+- **`RcMap` and `ScopedCache` keep a failed lookup**: `RcMap` until its idle time ends (`invalidate` on failure), `ScopedCache` per its `timeToLive`, and an expired entry's scope closes only on the next access of its key.
 - Tests build the service under test with `ManagedRuntime.make(X.layer.pipe(Layer.provide(fakes)))` and `runPromise(X)`; fakes are `Layer.succeed(Tag, …)`, never `mock.module` of a service file. A test whose import graph reaches `~/env` or `~/lib/resend` mocks them.

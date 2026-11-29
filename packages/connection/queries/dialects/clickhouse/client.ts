@@ -5,12 +5,15 @@ import { createRequire } from 'node:module'
 import tls from 'node:tls'
 
 import type * as ClickHouse from '@clickhouse/client'
+import { Dialect } from '@tamery/shared/enums/connection-type'
 import { SafeURL } from '@tamery/shared/safe-url'
-import { memoize } from 'memoza'
+import { Effect } from 'effect'
 
 import type { Destination } from '../../../forwarding'
 import { forwarding } from '../../../forwarding'
 import { deleteSshParams } from '../../../ssh/params'
+import { driverCall } from '../../driver'
+import { perConnection } from '../../per-connection'
 
 const clickhouse = createRequire(import.meta.url)(
   '@clickhouse/client'
@@ -18,9 +21,9 @@ const clickhouse = createRequire(import.meta.url)(
 
 export const { parseError } = clickhouse
 
-export const getClient = memoize(async (connectionString: string) => {
+const openClient = Effect.fn(function* openClient(connectionString: string) {
   const url = new SafeURL(connectionString)
-  const tunnel = await forwarding.of(connectionString)
+  const tunnel = yield* forwarding.open(connectionString)
   deleteSshParams(url.searchParams)
 
   return clickhouse.createClient({
@@ -44,3 +47,9 @@ export const getClient = memoize(async (connectionString: string) => {
     url: url.toString(),
   })
 })
+
+export const makeClients = perConnection((connectionString) =>
+  Effect.acquireRelease(openClient(connectionString), (client) =>
+    Effect.orDie(driverCall(Dialect.ClickHouse, () => client.close()))
+  )
+)

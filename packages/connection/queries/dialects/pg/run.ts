@@ -1,11 +1,14 @@
 import { once } from 'node:events'
 
+import { Dialect } from '@tamery/shared/enums/connection-type'
 import type { MaybePromise } from '@tamery/shared/utils'
+import { Effect } from 'effect'
 import type { ClientBase, Pool, Query, QueryArrayConfig, QueryResult } from 'pg'
 
 import type { RunOptions, TransactionStatus } from '../..'
 import { NO_ROW_COUNT, resultSet } from '../..'
-import { cancellable } from '../../cancellation'
+import type { RunningQueries } from '../../cancellation'
+import { driverCall } from '../../driver'
 import { pg } from './client'
 
 export const TRANSACTION_STATUS = {
@@ -54,7 +57,8 @@ const cancelBackend: PrepareCancel = async (client, pool) => {
   }
 }
 
-export const runOn = async (
+export const runOn = Effect.fn(function* runOn(
+  queries: typeof RunningQueries.Service,
   client: ClientBase,
   {
     connectionString,
@@ -70,16 +74,19 @@ export const runOn = async (
     values: unknown[]
   },
   { maxRows = Infinity, queryId }: RunOptions
-) => {
-  const cancelQuery = queryId ? await prepareCancel(client, pool) : null
+) {
+  const cancelQuery = queryId
+    ? yield* driverCall(Dialect.Postgres, () => prepareCancel(client, pool))
+    : null
   const start = performance.now()
   const config: QueryArrayConfig = { rowMode: 'array', text: sql, values }
   const query = new pg.Query(config)
-  const [results = []]: (QueryResult | QueryResult[])[] = await cancellable(
+  const [results = []]: (QueryResult | QueryResult[])[] = yield* queries.run(
+    Dialect.Postgres,
     {
-      cancel: async () => {
+      cancel: driverCall(Dialect.Postgres, async () => {
         await cancelQuery?.(query)
-      },
+      }),
       connectionString,
       queryId,
     },
@@ -109,4 +116,4 @@ export const runOn = async (
       )
     ),
   }
-}
+})

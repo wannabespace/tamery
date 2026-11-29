@@ -1,13 +1,17 @@
 import type { EventEmitter } from 'node:events'
 import { once } from 'node:events'
 
+import { Dialect } from '@tamery/shared/enums/connection-type'
 import { logDriverError } from '@tamery/shared/sanitize-log'
-import { memoize } from 'memoza'
+import { Effect } from 'effect'
 import type { ClientBase, Pool } from 'pg'
 
 import { connectionParts } from '../../../connection-parts'
 import { forwarding } from '../../../forwarding'
 import { readConnectionString } from '../../../parse-connection-string'
+import type { RunningQueries } from '../../cancellation'
+import { driverCall } from '../../driver'
+import { perConnection } from '../../per-connection'
 import type { TxHandle } from '../../transactions'
 import { pg } from '../pg/client'
 import type { PrepareCancel } from '../pg/run'
@@ -17,10 +21,14 @@ import type { DuckdbTransport } from './run'
 const MOTHERDUCK_USER = 'postgres'
 const WORKSPACE_DATABASE = 'md:'
 
-const getPool = memoize(async (connectionString: string) => {
+// WARN: MotherDuck speaks the Postgres wire protocol through pg, so its driver failures are pg's.
+const driver = <A>(call: () => A | PromiseLike<A>) =>
+  driverCall(Dialect.Postgres, call)
+
+const openPool = Effect.fn(function* openPool(connectionString: string) {
   const { database, host, password } = readConnectionString(connectionString)
   const port = connectionParts.port(connectionParts.parse(connectionString))
-  const tunnel = await forwarding.of(connectionString)
+  const tunnel = yield* forwarding.open(connectionString)
   const pool = new pg.Pool({
     ...(tunnel && { stream: tunnel.socket }),
     connectionTimeoutMillis: 30_000,
@@ -33,7 +41,7 @@ const getPool = memoize(async (connectionString: string) => {
     user: MOTHERDUCK_USER,
   })
   pool.on('error', logDriverError)
-  await pool.query('SELECT 1')
+  yield* driver(() => pool.query('SELECT 1'))
   return pool
 })
 
@@ -68,76 +76,87 @@ const cancelOnWire: PrepareCancel = (client, pool) => async () => {
   }
 }
 
-const handleOn = (
-  client: ClientBase,
-  {
-    connectionString,
-    pool,
-    release,
-  }: { connectionString: string; pool: Pool; release: () => Promise<void> }
-): TxHandle => ({
-  commit: async () => {
-    await client.query('COMMIT')
-  },
-  execute: (sql, values, options) =>
-    runOn(
-      client,
-      { connectionString, pool, prepareCancel: cancelOnWire, sql, values },
-      options
-    ),
-  release,
-  rollback: async () => {
-    await client.query('ROLLBACK')
-  },
-  status: () =>
-    Promise.resolve(TRANSACTION_STATUS[client.getTransactionStatus() ?? 'I']),
-})
+const pooled = (pool: Pool) =>
+  Effect.acquireRelease(
+    driver(() => pool.connect()),
+    (client) => Effect.sync(() => client.release())
+  )
 
-export const motherduckTransport = {
-  openSession: async (connectionString) => {
-    const pool = await getPool(connectionString)
-    const client = new pg.Client(pool.options)
-    await client.connect()
-    client.on('error', logDriverError)
-    return handleOn(client, {
-      connectionString,
-      pool,
-      release: () => client.end(),
-    })
-  },
-
-  run: async ({ connectionString, sql, values, ...options }) => {
-    const pool = await getPool(connectionString)
-    const client = await pool.connect()
-    try {
-      return await runOn(
-        client,
-        { connectionString, pool, prepareCancel: cancelOnWire, sql, values },
-        options
+export const makeMotherduckTransport = Effect.fn(
+  function* makeMotherduckTransport(queries: typeof RunningQueries.Service) {
+    const getPool = yield* perConnection((connectionString) =>
+      Effect.acquireRelease(openPool(connectionString), (pool) =>
+        Effect.orDie(driver(() => pool.end()))
       )
-    } finally {
-      client.release()
-    }
-  },
+    )
 
-  transaction: async (connectionString, readOnly) => {
-    const pool = await getPool(connectionString)
-    const client = await pool.connect()
-    try {
-      await client.query(
-        readOnly ? 'BEGIN TRANSACTION READ ONLY' : 'BEGIN TRANSACTION'
-      )
-    } catch (error) {
-      client.release()
-      throw error
-    }
-    return handleOn(client, {
-      connectionString,
-      pool,
-      release: () => {
-        client.release()
-        return Promise.resolve()
-      },
+    const handleOn = (
+      client: ClientBase,
+      { connectionString, pool }: { connectionString: string; pool: Pool }
+    ): TxHandle => ({
+      commit: Effect.asVoid(driver(() => client.query('COMMIT'))),
+      execute: (sql, values, options) =>
+        runOn(
+          queries,
+          client,
+          { connectionString, pool, prepareCancel: cancelOnWire, sql, values },
+          options
+        ),
+      rollback: Effect.asVoid(driver(() => client.query('ROLLBACK'))),
+      status: Effect.sync(
+        () => TRANSACTION_STATUS[client.getTransactionStatus() ?? 'I']
+      ),
     })
-  },
-} satisfies DuckdbTransport
+
+    return {
+      openSession: (connectionString) =>
+        Effect.gen(function* openSession() {
+          const pool = yield* getPool(connectionString)
+          const client = yield* Effect.acquireRelease(
+            Effect.suspend(() => {
+              const session = new pg.Client(pool.options)
+              return Effect.as(
+                driver(() => session.connect()),
+                session
+              )
+            }),
+            (session) => Effect.orDie(driver(() => session.end()))
+          )
+          client.on('error', logDriverError)
+          return handleOn(client, { connectionString, pool })
+        }),
+
+      run: ({ connectionString, sql, values, ...options }) =>
+        Effect.scoped(
+          Effect.gen(function* run() {
+            const pool = yield* getPool(connectionString)
+            const client = yield* pooled(pool)
+            return yield* runOn(
+              queries,
+              client,
+              {
+                connectionString,
+                pool,
+                prepareCancel: cancelOnWire,
+                sql,
+                values,
+              },
+              options
+            )
+          })
+        ),
+
+      transaction: (connectionString, readOnly) =>
+        Effect.gen(function* transaction() {
+          const pool = yield* getPool(connectionString)
+          const client = yield* pooled(pool)
+          yield* driver(() =>
+            client.query(
+              readOnly ? 'BEGIN TRANSACTION READ ONLY' : 'BEGIN TRANSACTION'
+            )
+          )
+          return handleOn(client, { connectionString, pool })
+        }),
+    } satisfies DuckdbTransport
+  }
+)

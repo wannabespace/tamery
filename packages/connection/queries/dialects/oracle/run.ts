@@ -1,13 +1,16 @@
 import { Dialect } from '@tamery/shared/enums/connection-type'
 import { dialects, splitStatements } from '@tamery/sql'
+import { Effect } from 'effect'
 import type * as OracleDb from 'oracledb'
 
 import type { RunOptions } from '../..'
 import { NO_ROW_COUNT, resultSet } from '../..'
-import { cancellable } from '../../cancellation'
+import type { RunningQueries } from '../../cancellation'
+import { driverCall } from '../../driver'
 import { bindable, fetchTypeHandler } from './values'
 
-export const runOn = async (
+export const runOn = Effect.fn(function* runOn(
+  queries: typeof RunningQueries.Service,
   connection: OracleDb.Connection,
   {
     autoCommit,
@@ -21,11 +24,16 @@ export const runOn = async (
     values: unknown[]
   },
   { maxRows = Infinity, queryId }: RunOptions
-) => {
+) {
   const start = performance.now()
   const results: OracleDb.Result<unknown[]>[] = []
-  await cancellable(
-    { cancel: () => connection.break(), connectionString, queryId },
+  yield* queries.run(
+    Dialect.Oracle,
+    {
+      cancel: driverCall(Dialect.Oracle, () => connection.break()),
+      connectionString,
+      queryId,
+    },
     async () => {
       // WARN: Oracle runs one statement per call, so unbound text is split first; a PL/SQL unit keeps its own semicolons.
       const texts =
@@ -61,4 +69,4 @@ export const runOn = async (
       )
     ),
   }
-}
+})

@@ -1,11 +1,14 @@
 import { createRequire } from 'node:module'
 
-import { memoize } from 'memoza'
+import { Dialect } from '@tamery/shared/enums/connection-type'
+import { Effect } from 'effect'
 import type * as OracleDb from 'oracledb'
 
 import { getDriverConfig } from '../../../parse-connection-string'
 import { parseSSLConfig } from '../../../ssl/oracle'
 import { describeConnectionString } from '../../../utils'
+import { driverCall } from '../../driver'
+import { perConnection } from '../../per-connection'
 
 export const oracledb = createRequire(import.meta.url)(
   'oracledb'
@@ -30,25 +33,35 @@ const connectionConfig = (
   }
 }
 
-export const connect = async (connectionString: string) => {
-  const connection = await oracledb.getConnection(
-    connectionConfig(connectionString)
-  )
-  await connection.execute(SESSION_SETTINGS)
-  return connection
-}
-
-export const getPool = memoize((connectionString: string) =>
-  oracledb.createPool({
-    ...connectionConfig(connectionString),
-    poolMax: 1,
-    sessionCallback: async (connection, _tag, done) => {
-      try {
-        await connection.execute(SESSION_SETTINGS)
-        done()
-      } catch (error) {
-        done(error)
-      }
-    },
+export const connect = (connectionString: string) =>
+  Effect.suspend(() => {
+    const config = connectionConfig(connectionString)
+    return driverCall(Dialect.Oracle, async () => {
+      const connection = await oracledb.getConnection(config)
+      await connection.execute(SESSION_SETTINGS)
+      return connection
+    })
   })
+
+export const makePools = perConnection((connectionString) =>
+  Effect.acquireRelease(
+    Effect.suspend(() => {
+      const config = connectionConfig(connectionString)
+      return driverCall(Dialect.Oracle, () =>
+        oracledb.createPool({
+          ...config,
+          poolMax: 1,
+          sessionCallback: async (connection, _tag, done) => {
+            try {
+              await connection.execute(SESSION_SETTINGS)
+              done()
+            } catch (error) {
+              done(error)
+            }
+          },
+        })
+      )
+    }),
+    (pool) => Effect.orDie(driverCall(Dialect.Oracle, () => pool.close()))
+  )
 )

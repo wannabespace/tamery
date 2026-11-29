@@ -1,51 +1,54 @@
 import { unsupported } from '@tamery/shared/unsupported'
-import { noop, tryParseJson } from '@tamery/shared/utils'
+import { tryParseJson } from '@tamery/shared/utils'
+import { Effect } from 'effect'
 
-import type { QueryExecutor } from '../..'
-import { handleQueryError } from '../..'
-import { cancel } from '../../cancellation'
-import { registerTransaction, transactionQueries } from '../../transactions'
+import type { Executor } from '../..'
+import { RunningQueries } from '../../cancellation'
+import { Transactions } from '../../transactions'
+import { makeClients } from './client'
 import { runQuery } from './run'
 
-export const query = {
-  ...transactionQueries,
+export const make = Effect.gen(function* makeClickhouse() {
+  const queries = yield* RunningQueries
+  const transactions = yield* Transactions
+  const getClient = yield* makeClients
 
-  beginTransaction: handleQueryError(
-    ({ accessMode, connectionString, ownerId }) => {
-      const txId = registerTransaction(
-        {
-          commit: noop,
-          execute: (sql, _values, options) =>
-            query.execute({
-              connectionString,
-              query: sql,
-              readOnly: accessMode === 'read only',
-              ...options,
-            }),
-          release: noop,
-          rollback: noop,
-        },
-        ownerId
-      )
-      return Promise.resolve({ txId })
-    }
-  ),
+  const execute = (args: Parameters<typeof runQuery>[2]) =>
+    getClient(args.connectionString).pipe(
+      Effect.flatMap((client) => runQuery(queries, client, args)),
+      Effect.mapError((failure) => {
+        const message = tryParseJson<{ message?: string }>(
+          failure.message
+        )?.message
+        return message ? new Error(message, { cause: failure }) : failure
+      })
+    )
 
-  cancel,
+  return {
+    ...transactions.queries,
 
-  execute: async (args: Parameters<typeof runQuery>[0]) => {
-    try {
-      return await handleQueryError(runQuery)(args)
-    } catch (error) {
-      const message =
-        error instanceof Error &&
-        tryParseJson<{ message?: string }>(error.message)?.message
-      if (message) {
-        throw new Error(message, { cause: error })
-      }
-      throw error
-    }
-  },
+    beginTransaction: ({ accessMode, connectionString, ownerId }) =>
+      transactions
+        .register(
+          Effect.succeed({
+            commit: Effect.void,
+            execute: (sql, _values, options) =>
+              execute({
+                connectionString,
+                query: sql,
+                readOnly: accessMode === 'read only',
+                ...options,
+              }),
+            rollback: Effect.void,
+          }),
+          ownerId
+        )
+        .pipe(Effect.map((txId) => ({ txId }))),
 
-  openSession: unsupported('Transactions'),
-} satisfies QueryExecutor
+    cancel: queries.cancel,
+
+    execute,
+
+    openSession: () => Effect.sync(unsupported('Transactions')),
+  } satisfies Executor
+})

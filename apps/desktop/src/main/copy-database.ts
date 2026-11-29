@@ -14,7 +14,7 @@ import { pipeline } from 'node:stream/promises'
 import type { Forwarding } from '@tamery/connection/forwarding'
 import { forwarding } from '@tamery/connection/forwarding'
 import { getDriverConfig } from '@tamery/connection/parse-connection-string'
-import { getPool } from '@tamery/connection/queries/dialects/pg/client'
+import { getPostgresPool } from '@tamery/connection/queries/executors'
 import { getLibpqSslMode } from '@tamery/connection/ssl/pg'
 import { Dialect } from '@tamery/shared/enums/connection-type'
 import { hasErrnoCode } from '@tamery/shared/errno'
@@ -62,7 +62,7 @@ const openEndpoint = async (connectionString: string) => {
       'Copy database cannot use a client key protected by a passphrase yet.'
     )
   }
-  const pool = await getPool(connectionString)
+  const pool = await getPostgresPool(connectionString)
   const { rows } = await pool.query<{ server_version_num: string }>(
     'SHOW server_version_num'
   )

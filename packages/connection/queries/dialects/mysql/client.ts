@@ -1,7 +1,8 @@
 import { createRequire } from 'node:module'
 
+import { Dialect } from '@tamery/shared/enums/connection-type'
 import { Result } from 'better-result'
-import { memoize } from 'memoza'
+import { Effect } from 'effect'
 import type { PoolOptions } from 'mysql2'
 import type * as mysql2Promise from 'mysql2/promise'
 
@@ -9,6 +10,8 @@ import { forwarding } from '../../../forwarding'
 import { getDriverConfig } from '../../../parse-connection-string'
 import { readSSLFiles } from '../../../read-ssl-files'
 import { defaultSSLConfig, parseSSLConfig } from '../../../ssl/mysql'
+import { driverCall } from '../../driver'
+import { perConnection } from '../../per-connection'
 
 export const mysql2 = createRequire(import.meta.url)(
   'mysql2/promise'
@@ -29,10 +32,10 @@ const refusesTls = (error: unknown) =>
   'code' in error &&
   error.code === 'HANDSHAKE_NO_SSL_SUPPORT'
 
-export const getPool = memoize(async (connectionString: string) => {
+const openPool = Effect.fn(function* openPool(connectionString: string) {
   const { searchParams, ...config } = getDriverConfig(connectionString)
   const ssl = parseSSLConfig(searchParams)
-  const tunnel = await forwarding.of(connectionString)
+  const tunnel = yield* forwarding.open(connectionString)
   const conf: PoolOptions = {
     ...config,
     // WARN: mysql2 keeps an idle connection forever by default, holding the tunnel's SSH session open.
@@ -43,16 +46,24 @@ export const getPool = memoize(async (connectionString: string) => {
     ...(ssl !== false && { ssl: readSSLFiles(ssl ?? defaultSSLConfig) }),
   }
 
-  const secure = await connect(conf)
-  const result =
-    ssl === undefined &&
-    (tunnel?.encrypted ?? true) &&
-    secure.isErr() &&
-    refusesTls(secure.error)
-      ? await connect({ ...conf, ssl: undefined })
-      : secure
-  if (result.isErr()) {
-    throw result.error
-  }
-  return result.value
+  return yield* driverCall(Dialect.MySQL, async () => {
+    const secure = await connect(conf)
+    const result =
+      ssl === undefined &&
+      (tunnel?.encrypted ?? true) &&
+      secure.isErr() &&
+      refusesTls(secure.error)
+        ? await connect({ ...conf, ssl: undefined })
+        : secure
+    if (result.isErr()) {
+      throw result.error
+    }
+    return result.value
+  })
 })
+
+export const makePools = perConnection((connectionString) =>
+  Effect.acquireRelease(openPool(connectionString), ({ pool }) =>
+    Effect.orDie(driverCall(Dialect.MySQL, () => pool.end()))
+  )
+)

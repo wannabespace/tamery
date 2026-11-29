@@ -1,77 +1,102 @@
+import { Dialect } from '@tamery/shared/enums/connection-type'
+import { Effect } from 'effect'
 import type * as OracleDb from 'oracledb'
 
-import type { QueryExecutor } from '../..'
-import { handleQueryError } from '../..'
-import { cancel } from '../../cancellation'
-import { registerTransaction, transactionQueries } from '../../transactions'
-import { connect, getPool } from './client'
+import type { Executor } from '../..'
+import { RunningQueries } from '../../cancellation'
+import { driverCall } from '../../driver'
+import type { TxHandle } from '../../transactions'
+import { Transactions } from '../../transactions'
+import { connect, makePools } from './client'
 import { runOn } from './run'
 
-const register = (
-  connection: OracleDb.Connection,
-  { connectionString, ownerId }: { connectionString: string; ownerId?: string }
-) =>
-  registerTransaction(
-    {
-      commit: () => connection.commit(),
-      execute: (sql, values, options) =>
-        runOn(
-          connection,
-          { autoCommit: false, connectionString, sql, values },
-          options
-        ),
-      release: () => connection.close(),
-      rollback: () => connection.rollback(),
-      status: () =>
-        Promise.resolve(connection.transactionInProgress ? 'open' : 'ended'),
-    },
-    ownerId
+const driver = <A>(call: () => A | PromiseLike<A>) =>
+  driverCall(Dialect.Oracle, call)
+
+const closing = (acquire: Effect.Effect<OracleDb.Connection, Error>) =>
+  Effect.acquireRelease(acquire, (connection) =>
+    Effect.orDie(driver(() => connection.close()))
   )
 
-export const query = {
-  ...transactionQueries,
+export const make = Effect.gen(function* makeOracle() {
+  const queries = yield* RunningQueries
+  const transactions = yield* Transactions
+  const getPool = yield* makePools
 
-  beginTransaction: handleQueryError(
-    async ({ accessMode, connectionString, isolationLevel, ownerId }) => {
-      const pool = await getPool(connectionString)
-      const connection = await pool.getConnection()
-      try {
-        // WARN: READ ONLY and ISOLATION LEVEL are alternative clauses of one SET TRANSACTION.
-        const setting =
-          accessMode === 'read only'
-            ? 'READ ONLY'
-            : isolationLevel && `ISOLATION LEVEL ${isolationLevel}`
-        if (setting) {
-          await connection.execute(`SET TRANSACTION ${setting}`)
-        }
-      } catch (error) {
-        await connection.close()
-        throw error
-      }
-      return { txId: register(connection, { connectionString, ownerId }) }
-    }
-  ),
+  const handle = (
+    connection: OracleDb.Connection,
+    connectionString: string
+  ): TxHandle => ({
+    commit: driver(() => connection.commit()),
+    execute: (sql, values, options) =>
+      runOn(
+        queries,
+        connection,
+        { autoCommit: false, connectionString, sql, values },
+        options
+      ),
+    rollback: driver(() => connection.rollback()),
+    status: Effect.sync(() =>
+      connection.transactionInProgress ? 'open' : 'ended'
+    ),
+  })
 
-  cancel,
+  return {
+    ...transactions.queries,
 
-  execute: handleQueryError(
-    async ({ connectionString, query: sql, values = [], ...options }) => {
-      const pool = await getPool(connectionString)
-      const connection = await pool.getConnection()
-      try {
-        return await runOn(
-          connection,
-          { autoCommit: true, connectionString, sql, values },
-          options
+    beginTransaction: ({
+      accessMode,
+      connectionString,
+      isolationLevel,
+      ownerId,
+    }) =>
+      transactions
+        .register(
+          Effect.gen(function* begin() {
+            const pool = yield* getPool(connectionString)
+            const connection = yield* closing(
+              driver(() => pool.getConnection())
+            )
+            // WARN: READ ONLY and ISOLATION LEVEL are alternative clauses of one SET TRANSACTION.
+            const setting =
+              accessMode === 'read only'
+                ? 'READ ONLY'
+                : isolationLevel && `ISOLATION LEVEL ${isolationLevel}`
+            if (setting) {
+              yield* driver(() =>
+                connection.execute(`SET TRANSACTION ${setting}`)
+              )
+            }
+            return handle(connection, connectionString)
+          }),
+          ownerId
         )
-      } finally {
-        await connection.close()
-      }
-    }
-  ),
+        .pipe(Effect.map((txId) => ({ txId }))),
 
-  openSession: handleQueryError(async ({ connectionString, ownerId }) => {
-    const connection = await connect(connectionString)
-    return { txId: register(connection, { connectionString, ownerId }) }
-  }),
-} satisfies QueryExecutor
+    cancel: queries.cancel,
+
+    execute: ({ connectionString, query: sql, values = [], ...options }) =>
+      Effect.scoped(
+        Effect.gen(function* execute() {
+          const pool = yield* getPool(connectionString)
+          const connection = yield* closing(driver(() => pool.getConnection()))
+          return yield* runOn(
+            queries,
+            connection,
+            { autoCommit: true, connectionString, sql, values },
+            options
+          )
+        })
+      ),
+
+    openSession: ({ connectionString, ownerId }) =>
+      transactions
+        .register(
+          closing(connect(connectionString)).pipe(
+            Effect.map((connection) => handle(connection, connectionString))
+          ),
+          ownerId
+        )
+        .pipe(Effect.map((txId) => ({ txId }))),
+  } satisfies Executor
+})

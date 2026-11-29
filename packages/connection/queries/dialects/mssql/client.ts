@@ -2,14 +2,18 @@ import { once } from 'node:events'
 import { createRequire } from 'node:module'
 import type net from 'node:net'
 
+import { Dialect } from '@tamery/shared/enums/connection-type'
 import { logDriverError } from '@tamery/shared/sanitize-log'
-import { memoize } from 'memoza'
+import { toError } from '@tamery/shared/utils'
+import { Effect } from 'effect'
 import type * as mssqlModule from 'mssql'
 
 import type { Destination } from '../../../forwarding'
 import { forwarding } from '../../../forwarding'
 import { getDriverConfig } from '../../../parse-connection-string'
 import { parseSSLConfig } from '../../../ssl/mssql'
+import { driverCall } from '../../driver'
+import { perConnection } from '../../per-connection'
 
 export const mssql = createRequire(import.meta.url)(
   'mssql'
@@ -43,8 +47,18 @@ export const poolConfig = async (
   }
 }
 
-export const getPool = memoize(async (connectionString: string) => {
-  const pool = new mssql.ConnectionPool(await poolConfig(connectionString))
-  pool.on('error', logDriverError)
-  return pool.connect()
-})
+export const makePools = perConnection((connectionString) =>
+  Effect.acquireRelease(
+    Effect.tryPromise({
+      catch: toError,
+      try: () => poolConfig(connectionString),
+    }).pipe(
+      Effect.flatMap((config) => {
+        const pool = new mssql.ConnectionPool(config)
+        pool.on('error', logDriverError)
+        return driverCall(Dialect.MSSQL, () => pool.connect())
+      })
+    ),
+    (pool) => Effect.orDie(driverCall(Dialect.MSSQL, () => pool.close()))
+  )
+)

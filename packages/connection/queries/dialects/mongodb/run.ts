@@ -1,7 +1,9 @@
 import type { CursorMethod } from '@tamery/mongo/methods'
 import type { MongoCall } from '@tamery/mongo/parse'
 import { getEffect, parseScript } from '@tamery/mongo/parse'
+import { Dialect } from '@tamery/shared/enums/connection-type'
 import type { Expression } from 'acorn'
+import { Effect } from 'effect'
 import type {
   ClientSession,
   CollationOptions,
@@ -11,7 +13,8 @@ import type {
 } from 'mongodb'
 
 import type { ResultSet, RunOptions } from '../..'
-import { cancellable } from '../../cancellation'
+import type { RunningQueries } from '../../cancellation'
+import { driverCall } from '../../driver'
 import { parseShellValue } from './client'
 import { rowsOf } from './result'
 import type { QueryCursor } from './runners'
@@ -156,7 +159,8 @@ const writesWhenRun = (call: MongoCall, args: unknown[]) =>
   getEffect(call) !== 'read' ||
   (call.method === 'aggregate' && args.some(hasWriteStage))
 
-export const runScript = async (
+export const runScript = Effect.fn(function* runScript(
+  queries: typeof RunningQueries.Service,
   client: MongoClient,
   {
     connectionString,
@@ -170,7 +174,7 @@ export const runScript = async (
     text: string
   },
   { maxRows = Infinity, queryId }: RunOptions
-) => {
+) {
   const prepared = parseScript(text).map((call) => ({
     args: call.args.map((arg) => evaluate(text, arg)),
     call,
@@ -179,13 +183,15 @@ export const runScript = async (
     ? prepared.find(({ args, call }) => writesWhenRun(call, args))
     : undefined
   if (writing) {
-    throw new Error(
-      `This runs read-only, and ${writing.call.method}() can change data.`
+    return yield* Effect.fail(
+      new Error(
+        `This runs read-only, and ${writing.call.method}() can change data.`
+      )
     )
   }
 
   // WARN: Cancel finds the operation by the `comment` each call carries.
-  const cancel = async () => {
+  const cancel = driverCall(Dialect.MongoDB, async () => {
     const admin = client.db('admin')
     const ownOperation = { $ownOps: true, 'command.comment': queryId }
     // WARN: A command's name must be its first key.
@@ -195,7 +201,7 @@ export const runScript = async (
         admin.command({ killOp: 1, op: opid })
       )
     )
-  }
+  })
   const options = {
     ...(queryId && { comment: queryId }),
     // WARN: Promoted, Double, Int32 and Long all read as one JS number, so `rowsOf` could not keep an integral Double typed.
@@ -212,11 +218,12 @@ export const runScript = async (
       read: chained(call, text, maxRows),
       rows: (docs: Document[]) => rowsOf(docs, maxRows),
     }
-    // oxlint-disable-next-line no-await-in-loop -- statements run in order, like the shell
-    const set = await cancellable({ cancel, connectionString, queryId }, () =>
-      runCall(client, call, context)
+    const set = yield* queries.run(
+      Dialect.MongoDB,
+      { cancel, connectionString, queryId },
+      () => runCall(client, call, context)
     )
     result.push(set)
   }
   return { duration: performance.now() - start, result }
-}
+})

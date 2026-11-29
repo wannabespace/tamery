@@ -1,59 +1,70 @@
 import { Provider } from '@tamery/shared/enums/connection-type'
+import { Effect } from 'effect'
 
-import type { QueryExecutor } from '../..'
-import { handleQueryError } from '../..'
+import type { Executor } from '../..'
 import { getProviderOfScheme } from '../../../connection-parts'
 import { readConnectionString } from '../../../parse-connection-string'
-import { cancel } from '../../cancellation'
-import { registerTransaction, transactionQueries } from '../../transactions'
+import { RunningQueries } from '../../cancellation'
+import { Transactions } from '../../transactions'
 import { fileTransport } from './file'
-import { motherduckTransport } from './motherduck'
+import { makeMotherduckTransport } from './motherduck'
 import type { DuckdbTransport } from './run'
 
-const getTransport = (connectionString: string): DuckdbTransport => {
-  const { host, scheme } = readConnectionString(connectionString)
-  if (!host) {
-    return fileTransport
-  }
-  if (getProviderOfScheme(scheme) !== Provider.MotherDuck) {
-    throw new Error(
-      `Tamery cannot tell which service runs this DuckDB server: its string starts with ${scheme}://, not motherduck://.`
-    )
-  }
-  return motherduckTransport
-}
+export const make = Effect.gen(function* makeDuckdb() {
+  const queries = yield* RunningQueries
+  const transactions = yield* Transactions
+  const file = fileTransport(queries)
+  const motherduck = yield* makeMotherduckTransport(queries)
 
-export const query = {
-  ...transactionQueries,
+  const getTransport = (connectionString: string): DuckdbTransport => {
+    const { host, scheme } = readConnectionString(connectionString)
+    if (!host) {
+      return file
+    }
+    if (getProviderOfScheme(scheme) !== Provider.MotherDuck) {
+      throw new Error(
+        `Tamery cannot tell which service runs this DuckDB server: its string starts with ${scheme}://, not motherduck://.`
+      )
+    }
+    return motherduck
+  }
 
-  beginTransaction: handleQueryError(
-    async ({ accessMode, connectionString, ownerId }) => ({
-      txId: registerTransaction(
-        await getTransport(connectionString).transaction(
+  return {
+    ...transactions.queries,
+
+    beginTransaction: ({ accessMode, connectionString, ownerId }) =>
+      transactions
+        .register(
+          Effect.suspend(() =>
+            getTransport(connectionString).transaction(
+              connectionString,
+              accessMode === 'read only'
+            )
+          ),
+          ownerId
+        )
+        .pipe(Effect.map((txId) => ({ txId }))),
+
+    cancel: queries.cancel,
+
+    execute: ({ connectionString, query: sql, values = [], ...options }) =>
+      Effect.suspend(() =>
+        getTransport(connectionString).run({
           connectionString,
-          accessMode === 'read only'
-        ),
-        ownerId
+          sql,
+          values,
+          ...options,
+        })
       ),
-    })
-  ),
 
-  cancel,
-
-  execute: handleQueryError(
-    ({ connectionString, query: sql, values = [], ...options }) =>
-      getTransport(connectionString).run({
-        connectionString,
-        sql,
-        values,
-        ...options,
-      })
-  ),
-
-  openSession: handleQueryError(async ({ connectionString, ownerId }) => ({
-    txId: registerTransaction(
-      await getTransport(connectionString).openSession(connectionString),
-      ownerId
-    ),
-  })),
-} satisfies QueryExecutor
+    openSession: ({ connectionString, ownerId }) =>
+      transactions
+        .register(
+          Effect.suspend(() =>
+            getTransport(connectionString).openSession(connectionString)
+          ),
+          ownerId
+        )
+        .pipe(Effect.map((txId) => ({ txId }))),
+  } satisfies Executor
+})

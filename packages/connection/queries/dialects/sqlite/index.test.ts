@@ -3,10 +3,12 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
-import { ConnectionType } from '@tamery/shared/enums/connection-type'
+import { ConnectionType, Dialect } from '@tamery/shared/enums/connection-type'
 
-import { query } from '.'
 import { databaseFile } from '../../../database-file'
+import { executors } from '../../executors'
+
+const query = executors[Dialect.SQLite]
 
 const directory = mkdtempSync(path.join(tmpdir(), 'tamery-sqlite-'))
 afterAll(() => rmSync(directory, { force: true, recursive: true }))

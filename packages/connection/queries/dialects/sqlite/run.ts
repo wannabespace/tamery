@@ -1,9 +1,14 @@
 import { Dialect } from '@tamery/shared/enums/connection-type'
+import type { MaybePromise } from '@tamery/shared/utils'
 import { dialects, splitStatements } from '@tamery/sql'
 
-import type { QueryExecuteResult, ResultSet, RunOptions } from '../..'
+import type {
+  QueryExecuteResult,
+  ResultSet,
+  RunOptions,
+  TransactionStatus,
+} from '../..'
 import { NO_ROW_COUNT, resultSet } from '../..'
-import type { TxHandle } from '../../transactions'
 
 export const SQLITE = dialects[Dialect.SQLite]
 
@@ -15,10 +20,13 @@ export type RunStatements = (
   maxRows: number
 ) => Promise<Omit<ResultSet, 'truncated'>[]>
 
-export type SqliteTransaction = Pick<
-  TxHandle,
-  'commit' | 'release' | 'rollback' | 'status'
-> & { run: RunStatements }
+export interface SqliteTransaction {
+  commit: () => MaybePromise<void>
+  release: () => MaybePromise<void>
+  rollback: () => MaybePromise<void>
+  run: RunStatements
+  status?: () => Promise<TransactionStatus>
+}
 
 export interface SqliteTransport {
   run: (

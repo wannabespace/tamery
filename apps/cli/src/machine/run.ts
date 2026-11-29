@@ -1,7 +1,7 @@
 import { forwarding } from '@tamery/connection/forwarding'
 import { confineDuckdbFiles } from '@tamery/connection/queries/dialects/duckdb/instances'
 import { confineSqliteFiles } from '@tamery/connection/queries/dialects/sqlite/client'
-import { resetTransactions } from '@tamery/connection/queries/transactions'
+import { resetTransactions } from '@tamery/connection/queries/executors'
 import { tunnelForwarding } from '@tamery/connection/ssh/tunnel'
 import { silently, toError } from '@tamery/shared/utils'
 import { Result } from 'better-result'

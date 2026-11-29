@@ -4,10 +4,12 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 
 import { DuckDBInstance } from '@duckdb/node-api'
-import { ConnectionType } from '@tamery/shared/enums/connection-type'
+import { ConnectionType, Dialect } from '@tamery/shared/enums/connection-type'
 
-import { query } from '.'
 import { databaseFile } from '../../../database-file'
+import { executors } from '../../executors'
+
+const query = executors[Dialect.DuckDB]
 
 const directory = mkdtempSync(path.join(tmpdir(), 'tamery-duckdb-'))
 afterAll(() => rmSync(directory, { force: true, recursive: true }))

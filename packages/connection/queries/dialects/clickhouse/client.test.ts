@@ -1,9 +1,11 @@
 import { expect, mock, spyOn, test } from 'bun:test'
 
+import { Effect } from 'effect'
+
 import type { Destination } from '../../../forwarding'
 import { forwarding } from '../../../forwarding'
 import { tunnelSocket } from '../../../ssh/socket'
-import { getClient } from './client'
+import { makeClients } from './client'
 
 test.each([
   ['http://u:p@ch.example.com/', 80],
@@ -25,9 +27,14 @@ test.each([
       },
     })
     try {
-      const client = await getClient(connectionString)
-      await client.ping()
-      await client.close()
+      await Effect.runPromise(
+        Effect.scoped(
+          makeClients.pipe(
+            Effect.flatMap((getClient) => getClient(connectionString)),
+            Effect.flatMap((client) => Effect.promise(() => client.ping()))
+          )
+        )
+      )
       expect(dialed[0]).toMatchObject({ host: 'ch.example.com', port })
     } finally {
       of.mockRestore()

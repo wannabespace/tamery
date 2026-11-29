@@ -5,8 +5,9 @@ import { logDriverError } from '@tamery/shared/sanitize-log'
 import { Pool } from 'pg'
 
 import { SSH_ELSEWHERE } from '../../../ssh/params'
-import { getPool } from './client'
-import { query } from './index'
+import { executors, getPostgresPool as getPool } from '../../executors'
+
+const query = executors.postgres
 
 const DATABASE_URL =
   process.env.TEST_DATABASE_URL ??

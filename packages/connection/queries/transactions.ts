@@ -1,177 +1,204 @@
 import { randomUUID } from 'node:crypto'
 
-import type { MaybePromise } from '@tamery/shared/utils'
-import { silently } from '@tamery/shared/utils'
+import { Context, Effect, Exit, FiberMap, Layer, Scope } from 'effect'
 
-import type {
-  QueryExecuteResult,
-  QueryExecutor,
-  RunOptions,
-  TransactionStatus,
-} from '.'
-import { handleQueryError } from '.'
+import type { QueryExecuteResult, RunOptions, TransactionStatus } from '.'
 
 export interface TxHandle {
   execute: (
     query: string,
     values: unknown[],
     options: RunOptions
-  ) => Promise<QueryExecuteResult>
-  commit: () => MaybePromise<void>
-  rollback: () => MaybePromise<void>
-  release: () => MaybePromise<void>
-  status?: () => Promise<TransactionStatus>
+  ) => Effect.Effect<QueryExecuteResult, Error>
+  commit: Effect.Effect<void, Error>
+  rollback: Effect.Effect<void, Error>
+  status?: Effect.Effect<TransactionStatus, Error>
 }
 
 interface OwnedTx {
   handle: TxHandle
   ownerId?: string
+  running: number
+  scope: Scope.Closeable
+  txId: string
 }
 
 const IDLE_TX_TIMEOUT_MINUTES = 15
 
 const TRANSACTION_GONE = `The transaction is no longer open. One left idle for ${IDLE_TX_TIMEOUT_MINUTES} minutes, or open during a Tamery update, rolls back.`
 
-const activeTransactions = new Map<string, OwnedTx>()
-
-export const registerTransaction = (handle: TxHandle, ownerId?: string) => {
-  const txId = randomUUID()
-  let timeout: ReturnType<typeof setTimeout> | undefined
-  let running = 0
-
-  const keepAlive = () => {
-    clearTimeout(timeout)
-    if (running > 0) {
-      return
-    }
-    timeout = setTimeout(() => {
-      void (async () => {
-        const current = activeTransactions.get(txId)
-        if (!current) {
-          return
-        }
-        activeTransactions.delete(txId)
-        await silently(() => current.handle.rollback())
-        await silently(() => current.handle.release())
-      })()
-    }, IDLE_TX_TIMEOUT_MINUTES * 60_000)
-  }
-
-  const wrapped: TxHandle = {
-    ...handle,
-    execute: async (...args) => {
-      running += 1
-      keepAlive()
-      try {
-        return await handle.execute(...args)
-      } finally {
-        running -= 1
-        keepAlive()
-      }
-    },
-    release: async () => {
-      clearTimeout(timeout)
-      await handle.release()
-    },
-  }
-
-  activeTransactions.set(txId, { handle: wrapped, ownerId })
-  keepAlive()
-
-  return txId
-}
-
 const owned = (entry: OwnedTx, ownerId?: string) =>
   !entry.ownerId || ownerId === entry.ownerId
 
-const requireTransaction = (txId: string, ownerId?: string) => {
-  const entry = activeTransactions.get(txId)
-  if (!entry || !owned(entry, ownerId)) {
-    throw new Error(TRANSACTION_GONE)
-  }
-  return entry
-}
+const make = Effect.gen(function* makeTransactions() {
+  const active = new Map<string, OwnedTx>()
+  const idleTimers = yield* FiberMap.make<string>()
 
-const disposeTransaction = (txId: string, ownerId?: string) => {
-  const entry = activeTransactions.get(txId)
-  if (!entry || !owned(entry, ownerId)) {
-    return
-  }
-  activeTransactions.delete(txId)
-  return entry.handle
-}
+  const release = (entry: OwnedTx) =>
+    FiberMap.remove(idleTimers, entry.txId).pipe(
+      Effect.andThen(Scope.close(entry.scope, Exit.void))
+    )
 
-const settle = async (handle: TxHandle, finish: () => MaybePromise<void>) => {
-  try {
-    await finish()
-  } finally {
-    await silently(() => handle.release())
-  }
-}
-
-export const transactionQueries = {
-  commitTransaction: handleQueryError(
-    async ({ txId, ownerId }: { txId: string; ownerId?: string }) => {
-      const handle = disposeTransaction(txId, ownerId)
-      if (!handle) {
-        throw new Error(TRANSACTION_GONE)
+  const expire = (txId: string) =>
+    Effect.suspend(() => {
+      const entry = active.get(txId)
+      if (!entry) {
+        return Effect.void
       }
-      await settle(handle, () => handle.commit())
+      active.delete(txId)
+      return Effect.ignoreCause(entry.handle.rollback).pipe(
+        Effect.andThen(Scope.close(entry.scope, Exit.void))
+      )
+    }).pipe(Effect.uninterruptible)
+
+  const keepAlive = (entry: OwnedTx) =>
+    entry.running > 0
+      ? FiberMap.remove(idleTimers, entry.txId)
+      : FiberMap.run(
+          idleTimers,
+          entry.txId,
+          Effect.sleep(`${IDLE_TX_TIMEOUT_MINUTES} minutes`).pipe(
+            Effect.andThen(expire(entry.txId))
+          )
+        ).pipe(Effect.asVoid)
+
+  const requireTransaction = (txId: string, ownerId?: string) => {
+    const entry = active.get(txId)
+    return entry && owned(entry, ownerId)
+      ? Effect.succeed(entry)
+      : Effect.fail(new Error(TRANSACTION_GONE))
+  }
+
+  const dispose = (txId: string, ownerId?: string) => {
+    const entry = active.get(txId)
+    if (!entry || !owned(entry, ownerId)) {
+      return
     }
-  ),
-  executeTransaction: handleQueryError(
-    ({
-      query,
-      txId,
-      values,
+    active.delete(txId)
+    return entry
+  }
+
+  // WARN: The handle's connection is acquired in the transaction's scope; closing that scope is the only release.
+  const register = Effect.fn(function* register(
+    acquire: Effect.Effect<TxHandle, Error, Scope.Scope>,
+    ownerId?: string
+  ) {
+    const scope = yield* Scope.make()
+    const handle = yield* acquire.pipe(
+      Scope.provide(scope),
+      Effect.onError((cause) => Scope.close(scope, Exit.failCause(cause)))
+    )
+    const entry: OwnedTx = {
+      handle,
       ownerId,
-      ...options
-    }: {
-      txId: string
-      query: string
-      values: unknown[]
-      ownerId?: string
-    } & RunOptions) =>
-      requireTransaction(txId, ownerId).handle.execute(query, values, options)
-  ),
-  rollbackTransaction: handleQueryError(
-    async ({ txId, ownerId }: { txId: string; ownerId?: string }) => {
-      const handle = disposeTransaction(txId, ownerId)
-      if (!handle) {
-        return
-      }
-      await settle(handle, () => handle.rollback())
+      running: 0,
+      scope,
+      txId: randomUUID(),
     }
-  ),
-  transactionStatus: handleQueryError(
-    async ({ txId, ownerId }: { txId: string; ownerId?: string }) => {
-      const entry = activeTransactions.get(txId)
-      if (!entry || !owned(entry, ownerId)) {
-        return 'ended'
-      }
-      const status = (await entry.handle.status?.()) ?? 'open'
-      if (status === 'ended') {
-        await silently(() => disposeTransaction(txId, ownerId)?.release())
-      }
-      return status
+    active.set(entry.txId, entry)
+    yield* keepAlive(entry)
+    return entry.txId
+  })
+
+  const commitTransaction = Effect.fn(function* commitTransaction({
+    ownerId,
+    txId,
+  }: {
+    txId: string
+    ownerId?: string
+  }) {
+    const entry = dispose(txId, ownerId)
+    if (!entry) {
+      return yield* Effect.fail(new Error(TRANSACTION_GONE))
     }
-  ),
-} satisfies Pick<
-  QueryExecutor,
-  | 'commitTransaction'
-  | 'executeTransaction'
-  | 'rollbackTransaction'
-  | 'transactionStatus'
->
+    yield* entry.handle.commit.pipe(Effect.ensuring(release(entry)))
+  })
 
-export const resetTransactions = async () => {
-  const entries = [...activeTransactions.values()]
-  activeTransactions.clear()
+  const executeTransaction = Effect.fn(function* executeTransaction({
+    ownerId,
+    query,
+    txId,
+    values,
+    ...options
+  }: {
+    txId: string
+    query: string
+    values: unknown[]
+    ownerId?: string
+  } & RunOptions) {
+    const entry = yield* requireTransaction(txId, ownerId)
+    entry.running += 1
+    yield* keepAlive(entry)
+    return yield* entry.handle.execute(query, values, options).pipe(
+      Effect.ensuring(
+        Effect.suspend(() => {
+          entry.running -= 1
+          return keepAlive(entry)
+        })
+      )
+    )
+  })
 
-  await Promise.all(
-    entries.map(async ({ handle }) => {
-      await silently(() => handle.rollback())
-      await silently(() => handle.release())
-    })
-  )
+  const rollbackTransaction = Effect.fn(function* rollbackTransaction({
+    ownerId,
+    txId,
+  }: {
+    txId: string
+    ownerId?: string
+  }) {
+    const entry = dispose(txId, ownerId)
+    if (entry) {
+      yield* entry.handle.rollback.pipe(Effect.ensuring(release(entry)))
+    }
+  })
+
+  const transactionStatus = Effect.fn(function* transactionStatus({
+    ownerId,
+    txId,
+  }: {
+    txId: string
+    ownerId?: string
+  }) {
+    const entry = active.get(txId)
+    if (!entry || !owned(entry, ownerId)) {
+      return 'ended' as const
+    }
+    const status = entry.handle.status ? yield* entry.handle.status : 'open'
+    const ended = status === 'ended' && dispose(txId, ownerId)
+    if (ended) {
+      yield* release(ended)
+    }
+    return status
+  })
+
+  const reset = Effect.suspend(() => {
+    const entries = [...active.values()]
+    active.clear()
+    return Effect.forEach(
+      entries,
+      (entry) =>
+        Effect.ignoreCause(entry.handle.rollback).pipe(
+          Effect.andThen(release(entry))
+        ),
+      { concurrency: 'unbounded', discard: true }
+    )
+  })
+
+  return {
+    queries: {
+      commitTransaction,
+      executeTransaction,
+      rollbackTransaction,
+      transactionStatus,
+    },
+    register,
+    reset,
+  }
+})
+
+export class Transactions extends Context.Service<
+  Transactions,
+  Effect.Success<typeof make>
+>()('connection/Transactions') {
+  static readonly layer = Layer.effect(this, make)
 }

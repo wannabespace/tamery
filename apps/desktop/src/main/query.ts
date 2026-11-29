@@ -3,7 +3,10 @@ import process from 'node:process'
 
 import { forwarding } from '@tamery/connection/forwarding'
 import type { QueryExecutor } from '@tamery/connection/queries'
-import { resetTransactions } from '@tamery/connection/queries/transactions'
+import {
+  executors,
+  resetTransactions,
+} from '@tamery/connection/queries/executors'
 import type { ConfirmHostKey } from '@tamery/connection/ssh/host-key'
 import { tunnelForwarding } from '@tamery/connection/ssh/tunnel'
 import { isConnectionError } from '@tamery/shared/connections'
@@ -36,17 +39,6 @@ export type QueryProcessReply =
     }
   | { type: 'copyLog'; id: number; line: string }
 
-const dialects: Record<Dialect, () => Promise<{ query: QueryExecutor }>> = {
-  clickhouse: () => import('@tamery/connection/queries/dialects/clickhouse'),
-  duckdb: () => import('@tamery/connection/queries/dialects/duckdb'),
-  mongodb: () => import('@tamery/connection/queries/dialects/mongodb'),
-  mssql: () => import('@tamery/connection/queries/dialects/mssql'),
-  mysql: () => import('@tamery/connection/queries/dialects/mysql'),
-  oracle: () => import('@tamery/connection/queries/dialects/oracle'),
-  postgres: () => import('@tamery/connection/queries/dialects/pg'),
-  sqlite: () => import('@tamery/connection/queries/dialects/sqlite'),
-}
-
 const reply = (message: QueryProcessReply) =>
   process.parentPort.postMessage(message)
 
@@ -58,8 +50,9 @@ const perform = async (
   data: Extract<QueryProcessRequest, { type: 'call' | 'copyDatabase' }>
 ) => {
   if (data.type === 'call') {
-    const { query } = await dialects[data.dialect]()
-    const run = query[data.method] as (args: unknown) => Promise<unknown>
+    const run = executors[data.dialect][data.method] as (
+      args: unknown
+    ) => Promise<unknown>
     return run(data.args)
   }
   const controller = new AbortController()

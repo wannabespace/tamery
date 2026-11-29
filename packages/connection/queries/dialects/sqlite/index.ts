@@ -1,17 +1,18 @@
-import { Provider } from '@tamery/shared/enums/connection-type'
+import { Dialect, Provider } from '@tamery/shared/enums/connection-type'
 import {
   endsTransaction,
   leavesTransactionOpen,
   readsOnly,
   unwrapTransaction,
 } from '@tamery/sql'
+import { Effect } from 'effect'
 
-import type { QueryExecutor } from '../..'
-import { handleQueryError } from '../..'
+import type { Executor } from '../..'
 import { getProviderOfScheme } from '../../../connection-parts'
 import { readConnectionString } from '../../../parse-connection-string'
+import { driverCall } from '../../driver'
 import type { TxHandle } from '../../transactions'
-import { registerTransaction, transactionQueries } from '../../transactions'
+import { Transactions } from '../../transactions'
 import { d1Transport } from './d1'
 import { fileTransport } from './file'
 import { libsqlTransport } from './libsql'
@@ -48,83 +49,116 @@ const readingOnly =
           new Error('A read-only transaction runs only statements that read.')
         )
 
-const toHandle = ({ run, ...tx }: SqliteTransaction): TxHandle => ({
-  ...tx,
-  execute: (sql, values, options) =>
-    runTimed(run, statementTexts(sql, values), values, options),
-})
+const driver = <A>(call: () => A | PromiseLike<A>) =>
+  driverCall(Dialect.SQLite, call)
 
-export const query = {
-  ...transactionQueries,
+const opened = (
+  open: () => SqliteTransaction | PromiseLike<SqliteTransaction>
+) =>
+  Effect.acquireRelease(driver(open), (tx) =>
+    Effect.orDie(driver(() => tx.release()))
+  )
 
-  beginTransaction: handleQueryError(
-    async ({ accessMode, connectionString, ownerId }) => {
-      const readOnly = accessMode === 'read only'
-      const tx = await getTransport(connectionString).transaction(
-        connectionString,
-        readOnly
-      )
-      return {
-        txId: registerTransaction(
-          toHandle(readOnly ? { ...tx, run: readingOnly(tx.run) } : tx),
+const toHandle = ({ commit, rollback, run, status }: SqliteTransaction) =>
+  ({
+    commit: driver(commit),
+    execute: (sql, values, options) =>
+      driver(() => runTimed(run, statementTexts(sql, values), values, options)),
+    rollback: driver(rollback),
+    ...(status && { status: driver(status) }),
+  }) satisfies TxHandle
+
+export const make = Effect.gen(function* makeSqlite() {
+  const transactions = yield* Transactions
+
+  return {
+    ...transactions.queries,
+
+    beginTransaction: ({ accessMode, connectionString, ownerId }) =>
+      transactions
+        .register(
+          Effect.suspend(() => {
+            const readOnly = accessMode === 'read only'
+            const transport = getTransport(connectionString)
+            return opened(() =>
+              transport.transaction(connectionString, readOnly)
+            ).pipe(
+              Effect.map((tx) =>
+                toHandle(readOnly ? { ...tx, run: readingOnly(tx.run) } : tx)
+              )
+            )
+          }),
           ownerId
-        ),
-      }
-    }
-  ),
+        )
+        .pipe(Effect.map((txId) => ({ txId }))),
 
-  cancel: () => Promise.resolve(),
+    cancel: () => Effect.void,
 
-  execute: handleQueryError(
-    async ({ connectionString, query: sql, values = [], ...options }) => {
-      const transport = getTransport(connectionString)
-      const texts = statementTexts(sql, values)
-      if (!transport.openSession) {
-        const block = unwrapTransaction(sql, SQLITE)
-        if (block) {
-          const tx = await transport.transaction(connectionString, false)
-          try {
-            const answer = await runTimed(tx.run, block.statements, [], options)
-            await (block.commit ? tx.commit() : tx.rollback())
-            return answer
-          } finally {
-            await tx.release()
+    execute: ({ connectionString, query: sql, values = [], ...options }) =>
+      Effect.gen(function* execute() {
+        const transport = getTransport(connectionString)
+        const texts = statementTexts(sql, values)
+        if (!transport.openSession) {
+          const block = unwrapTransaction(sql, SQLITE)
+          if (block) {
+            return yield* Effect.scoped(
+              Effect.gen(function* runBlock() {
+                const tx = yield* opened(() =>
+                  transport.transaction(connectionString, false)
+                )
+                const answer = yield* driver(() =>
+                  runTimed(tx.run, block.statements, [], options)
+                )
+                yield* driver(() =>
+                  block.commit ? tx.commit() : tx.rollback()
+                )
+                return answer
+              })
+            )
+          }
+          // WARN: A lone BEGIN or COMMIT would act on a connection the next statement never sees.
+          if (
+            texts.some(
+              (text) =>
+                leavesTransactionOpen(text, SQLITE) ||
+                endsTransaction(text, SQLITE)
+            )
+          ) {
+            return yield* Effect.fail(
+              new Error(
+                'This database keeps no transaction open between requests, so run BEGIN through COMMIT as one whole script.'
+              )
+            )
           }
         }
-        // WARN: A lone BEGIN or COMMIT would act on a connection the next statement never sees.
-        if (
-          texts.some(
-            (text) =>
-              leavesTransactionOpen(text, SQLITE) ||
-              endsTransaction(text, SQLITE)
+        return yield* driver(() =>
+          runTimed(
+            (...args) => transport.run(connectionString, ...args),
+            texts,
+            values,
+            options
           )
-        ) {
-          throw new Error(
-            'This database keeps no transaction open between requests, so run BEGIN through COMMIT as one whole script.'
-          )
-        }
-      }
-      return runTimed(
-        (...args) => transport.run(connectionString, ...args),
-        texts,
-        values,
-        options
-      )
-    }
-  ),
+        )
+      }),
 
-  openSession: handleQueryError(({ connectionString, ownerId }) => {
-    const { openSession } = getTransport(connectionString)
-    if (!openSession) {
-      return Promise.reject(
-        new Error('this database keeps no transaction open between requests')
-      )
-    }
-    return Promise.resolve({
-      txId: registerTransaction(
-        toHandle(openSession(connectionString)),
-        ownerId
-      ),
-    })
-  }),
-} satisfies QueryExecutor
+    openSession: ({ connectionString, ownerId }) =>
+      transactions
+        .register(
+          Effect.suspend(() => {
+            const { openSession } = getTransport(connectionString)
+            if (!openSession) {
+              return Effect.fail(
+                new Error(
+                  'this database keeps no transaction open between requests'
+                )
+              )
+            }
+            return opened(() => openSession(connectionString)).pipe(
+              Effect.map(toHandle)
+            )
+          }),
+          ownerId
+        )
+        .pipe(Effect.map((txId) => ({ txId }))),
+  } satisfies Executor
+})

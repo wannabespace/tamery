@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, spyOn, test } from 'bun:test'
 
-import { query } from '.'
+import { Dialect } from '@tamery/shared/enums/connection-type'
+
+import { executors } from '../../executors'
+
+const query = executors[Dialect.SQLite]
 
 const CONNECTION = 'd1://acc:tok@api.cloudflare.com/db-id'
 

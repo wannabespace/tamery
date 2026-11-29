@@ -1,111 +1,112 @@
+import { Dialect } from '@tamery/shared/enums/connection-type'
 import { logDriverError } from '@tamery/shared/sanitize-log'
+import { Effect } from 'effect'
 import type { ClientBase, Pool } from 'pg'
 
-import type { QueryExecutor } from '../..'
-import { handleQueryError } from '../..'
-import { cancel } from '../../cancellation'
-import { registerTransaction, transactionQueries } from '../../transactions'
-import { getPool, TimedClient } from './client'
+import type { Executor } from '../..'
+import { RunningQueries } from '../../cancellation'
+import { driverCall } from '../../driver'
+import type { TxHandle } from '../../transactions'
+import { Transactions } from '../../transactions'
+import { makePools, TimedClient } from './client'
 import { runOn, TRANSACTION_STATUS } from './run'
 
-const register = (
-  client: ClientBase,
-  {
-    connectionString,
-    ownerId,
-    pool,
-    release,
-  }: {
-    connectionString: string
-    ownerId?: string
-    pool: Pool
-    release: () => Promise<void>
-  }
-) =>
-  registerTransaction(
-    {
-      commit: async () => {
-        await client.query('COMMIT')
-      },
-      execute: (sql, values, options) =>
-        runOn(client, { connectionString, pool, sql, values }, options),
-      release,
-      rollback: async () => {
-        await client.query('ROLLBACK')
-      },
-      status: () =>
-        Promise.resolve(
-          TRANSACTION_STATUS[client.getTransactionStatus() ?? 'I']
-        ),
-    },
-    ownerId
+const driver = <A>(call: () => A | PromiseLike<A>) =>
+  driverCall(Dialect.Postgres, call)
+
+const pooled = (pool: Pool) =>
+  Effect.acquireRelease(
+    driver(() => pool.connect()),
+    (client) => Effect.sync(() => client.release())
   )
 
-export const query = {
-  ...transactionQueries,
+export const make = Effect.gen(function* makePostgres() {
+  const queries = yield* RunningQueries
+  const transactions = yield* Transactions
+  const getPool = yield* makePools
 
-  beginTransaction: handleQueryError(
-    async ({ accessMode, connectionString, isolationLevel, ownerId }) => {
-      const pool = await getPool(connectionString)
-      const client = await pool.connect()
+  const handle = (
+    client: ClientBase,
+    { connectionString, pool }: { connectionString: string; pool: Pool }
+  ): TxHandle => ({
+    commit: Effect.asVoid(driver(() => client.query('COMMIT'))),
+    execute: (sql, values, options) =>
+      runOn(queries, client, { connectionString, pool, sql, values }, options),
+    rollback: Effect.asVoid(driver(() => client.query('ROLLBACK'))),
+    status: Effect.sync(
+      () => TRANSACTION_STATUS[client.getTransactionStatus() ?? 'I']
+    ),
+  })
 
-      try {
-        await client.query(
-          [
-            'BEGIN',
-            isolationLevel && `ISOLATION LEVEL ${isolationLevel}`,
-            accessMode,
-          ]
-            .filter(Boolean)
-            .join(' ')
-        )
-      } catch (error) {
-        client.release()
-        throw error
-      }
+  const executor = {
+    ...transactions.queries,
 
-      const txId = register(client, {
-        connectionString,
-        ownerId,
-        pool,
-        release: () => {
-          client.release()
-          return Promise.resolve()
-        },
-      })
-      return { txId }
-    }
-  ),
-
-  cancel,
-
-  execute: handleQueryError(
-    async ({ connectionString, query: sql, values = [], ...options }) => {
-      const pool = await getPool(connectionString)
-      const client = await pool.connect()
-      try {
-        return await runOn(
-          client,
-          { connectionString, pool, sql, values },
-          options
-        )
-      } finally {
-        client.release()
-      }
-    }
-  ),
-
-  openSession: handleQueryError(async ({ connectionString, ownerId }) => {
-    const pool = await getPool(connectionString)
-    const client = new TimedClient(pool.options)
-    await client.connect()
-    client.on('error', logDriverError)
-    const txId = register(client, {
+    beginTransaction: ({
+      accessMode,
       connectionString,
+      isolationLevel,
       ownerId,
-      pool,
-      release: () => client.end(),
-    })
-    return { txId }
-  }),
-} satisfies QueryExecutor
+    }) =>
+      transactions
+        .register(
+          Effect.gen(function* begin() {
+            const pool = yield* getPool(connectionString)
+            const client = yield* pooled(pool)
+            yield* driver(() =>
+              client.query(
+                [
+                  'BEGIN',
+                  isolationLevel && `ISOLATION LEVEL ${isolationLevel}`,
+                  accessMode,
+                ]
+                  .filter(Boolean)
+                  .join(' ')
+              )
+            )
+            return handle(client, { connectionString, pool })
+          }),
+          ownerId
+        )
+        .pipe(Effect.map((txId) => ({ txId }))),
+
+    cancel: queries.cancel,
+
+    execute: ({ connectionString, query: sql, values = [], ...options }) =>
+      Effect.scoped(
+        Effect.gen(function* execute() {
+          const pool = yield* getPool(connectionString)
+          const client = yield* pooled(pool)
+          return yield* runOn(
+            queries,
+            client,
+            { connectionString, pool, sql, values },
+            options
+          )
+        })
+      ),
+
+    openSession: ({ connectionString, ownerId }) =>
+      transactions
+        .register(
+          Effect.gen(function* openSession() {
+            const pool = yield* getPool(connectionString)
+            const client = yield* Effect.acquireRelease(
+              Effect.suspend(() => {
+                const session = new TimedClient(pool.options)
+                return Effect.as(
+                  driver(() => session.connect()),
+                  session
+                )
+              }),
+              (session) => Effect.orDie(driver(() => session.end()))
+            )
+            client.on('error', logDriverError)
+            return handle(client, { connectionString, pool })
+          }),
+          ownerId
+        )
+        .pipe(Effect.map((txId) => ({ txId }))),
+  } satisfies Executor
+
+  return { ...executor, getPool }
+})

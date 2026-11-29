@@ -1,8 +1,11 @@
+import { Dialect } from '@tamery/shared/enums/connection-type'
+import { Effect } from 'effect'
 import type * as mssqlModule from 'mssql'
 
 import type { RunOptions } from '../..'
 import { NO_ROW_COUNT, resultSet } from '../..'
-import { cancellable } from '../../cancellation'
+import type { RunningQueries } from '../../cancellation'
+import { driverCall } from '../../driver'
 
 interface ColumnMetadata {
   name: string
@@ -54,7 +57,8 @@ const dateAsText = (value: unknown, column?: ColumnMetadata) => {
   }
 }
 
-export const runRequest = async (
+export const runRequest = Effect.fn(function* runRequest(
+  queries: typeof RunningQueries.Service,
   request: mssqlModule.Request,
   {
     batch = false,
@@ -68,7 +72,7 @@ export const runRequest = async (
     values: unknown[]
   },
   { maxRows = Infinity, queryId }: RunOptions
-) => {
+) {
   for (const [index, value] of values.entries()) {
     request.input(`${index + 1}`, bindable(value))
   }
@@ -92,18 +96,24 @@ export const runRequest = async (
     errors.push(error)
   })
   const start = performance.now()
-  const result = await cancellable(
+  const result = yield* queries.run(
+    Dialect.MSSQL,
     {
-      cancel: () => Promise.resolve(request.cancel()),
+      cancel: driverCall(Dialect.MSSQL, () => {
+        request.cancel()
+      }),
       connectionString,
       queryId,
     },
-    () => (batch ? request.batch(sql) : request.query(sql))
+    async () => {
+      const answer = await (batch ? request.batch(sql) : request.query(sql))
+      const error = errors.at(-1)
+      if (error) {
+        throw error
+      }
+      return answer
+    }
   )
-  const error = errors.at(-1)
-  if (error) {
-    throw error
-  }
 
   if (sets.length > 0) {
     return {
@@ -126,4 +136,4 @@ export const runRequest = async (
     duration: performance.now() - start,
     result: [resultSet({ affectedRows, columns: [], rows: [] }, maxRows)],
   }
-}
+})

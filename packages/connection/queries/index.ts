@@ -1,5 +1,6 @@
 import type { AnyFunction } from '@tamery/shared/utils'
 import { handleAggregateError, uppercaseFirst } from '@tamery/shared/utils'
+import type { Effect } from 'effect'
 
 export interface QueryExecuteResult {
   result: ResultSet[]
@@ -47,24 +48,24 @@ export interface TransactionSettings {
 
 export type TransactionStatus = 'ended' | 'failed' | 'open'
 
-export interface QueryExecutor {
+export interface Executor {
   execute: (
     args: {
       connectionString: string
       query: string
       values?: unknown[]
     } & RunOptions
-  ) => Promise<QueryExecuteResult>
+  ) => Effect.Effect<QueryExecuteResult, Error>
   beginTransaction: (
     args: {
       connectionString: string
       ownerId?: string
     } & TransactionSettings
-  ) => Promise<{ txId: string }>
+  ) => Effect.Effect<{ txId: string }, Error>
   openSession: (args: {
     connectionString: string
     ownerId?: string
-  }) => Promise<{ txId: string }>
+  }) => Effect.Effect<{ txId: string }, Error>
   executeTransaction: (
     args: {
       txId: string
@@ -72,17 +73,29 @@ export interface QueryExecutor {
       values: unknown[]
       ownerId?: string
     } & RunOptions
-  ) => Promise<QueryExecuteResult>
+  ) => Effect.Effect<QueryExecuteResult, Error>
   transactionStatus: (args: {
     txId: string
     ownerId?: string
-  }) => Promise<TransactionStatus>
-  commitTransaction: (args: { txId: string; ownerId?: string }) => Promise<void>
+  }) => Effect.Effect<TransactionStatus, Error>
+  commitTransaction: (args: {
+    txId: string
+    ownerId?: string
+  }) => Effect.Effect<void, Error>
   rollbackTransaction: (args: {
     txId: string
     ownerId?: string
-  }) => Promise<void>
-  cancel: (args: { connectionString: string; queryId: string }) => Promise<void>
+  }) => Effect.Effect<void, Error>
+  cancel: (args: {
+    connectionString: string
+    queryId: string
+  }) => Effect.Effect<void, Error>
+}
+
+export type QueryExecutor = {
+  [Method in keyof Executor]: (
+    args: Parameters<Executor[Method]>[0]
+  ) => Promise<Effect.Success<ReturnType<Executor[Method]>>>
 }
 
 export const replaceErrorPrefix = (message: string) =>

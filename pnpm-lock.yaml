@@ -1897,6 +1897,9 @@ importers:
       bson:
         specifier: 'catalog:'
         version: 7.3.4
+      effect:
+        specifier: 'catalog:'
+        version: 4.1.5
       fast-xml-parser:
         specifier: 'catalog:'
         version: 5.12.1
@@ -2084,6 +2087,9 @@ importers:
       '@tamery/configs':
         specifier: workspace:*
         version: link:../configs
+      effect:
+        specifier: 'catalog:'
+        version: 4.1.5
       typescript:
         specifier: 'catalog:'
         version: 7.0.2

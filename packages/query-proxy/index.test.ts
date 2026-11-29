@@ -1,17 +1,63 @@
 import { expect, mock, test } from 'bun:test'
 
 import { call, os } from '@orpc/server'
-import { cancellable } from '@tamery/connection/queries/cancellation'
-import {
-  registerTransaction,
-  transactionQueries,
-} from '@tamery/connection/queries/transactions'
-import { noop } from '@tamery/shared/utils'
+import type { Executor, QueryExecuteResult } from '@tamery/connection/queries'
+import { RunningQueries } from '@tamery/connection/queries/cancellation'
+import { queryRuntime } from '@tamery/connection/queries/executors'
+import type { TxHandle } from '@tamery/connection/queries/transactions'
+import { Transactions } from '@tamery/connection/queries/transactions'
+import { Dialect } from '@tamery/shared/enums/connection-type'
+import { Effect } from 'effect'
 
 import { createQueryRouter } from '.'
 
+const noop = Effect.void
+
+const registerTransaction = (handle: TxHandle, ownerId?: string) =>
+  queryRuntime.runPromise(
+    Effect.andThen(Transactions, (transactions) =>
+      transactions.register(Effect.succeed(handle), ownerId)
+    )
+  )
+
+const transactionQueries = {
+  executeTransaction: (args: Parameters<Executor['executeTransaction']>[0]) =>
+    queryRuntime.runPromise(
+      Effect.andThen(Transactions, (transactions) =>
+        transactions.queries.executeTransaction(args)
+      )
+    ),
+  rollbackTransaction: (args: Parameters<Executor['rollbackTransaction']>[0]) =>
+    queryRuntime.runPromise(
+      Effect.andThen(Transactions, (transactions) =>
+        transactions.queries.rollbackTransaction(args)
+      )
+    ),
+}
+
+const cancellable = (
+  {
+    cancel,
+    connectionString,
+    queryId,
+  }: {
+    cancel: () => Promise<void>
+    connectionString: string
+    queryId?: string
+  },
+  run: () => Promise<QueryExecuteResult>
+) =>
+  Effect.andThen(RunningQueries, (queries) =>
+    queries.run(
+      Dialect.Postgres,
+      { cancel: Effect.promise(cancel), connectionString, queryId },
+      run
+    )
+  ).pipe(Effect.provideContext(queryContext))
+
 const builder = os.$context<{ userId: string }>()
 const orpc = builder.use(builder.middleware(({ next }) => next()))
+const queryContext = await queryRuntime.context()
 const router = createQueryRouter(orpc, {
   connection: (_input, context) => ({
     connectionString: '',
@@ -35,7 +81,7 @@ test('only the query owner can cancel a running query', async () => {
   const started = Promise.withResolvers<null>()
   const finished = Promise.withResolvers<null>()
   const cancel = mock(() => Promise.resolve())
-  const txId = registerTransaction(
+  const txId = await registerTransaction(
     {
       commit: noop,
       execute: (_query, _values, options) =>
@@ -51,7 +97,6 @@ test('only the query owner can cancel a running query', async () => {
             return { duration: 0, result: [] }
           }
         ),
-      release: noop,
       rollback: noop,
     },
     owner.userId
