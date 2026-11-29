@@ -3,12 +3,18 @@ import { once } from 'node:events'
 import type { Duplex } from 'node:stream'
 import { duplexPair, PassThrough } from 'node:stream'
 
+import { toError } from '@tamery/shared/utils'
+import { Effect } from 'effect'
+
 import { tunnelSocket } from './socket'
+
+const opening = (channel: Promise<Duplex>) =>
+  Effect.tryPromise({ catch: toError, try: () => channel })
 
 test('bytes written before the channel opens reach it, and its replies come back', async () => {
   const [channel, server] = duplexPair()
   const { promise, resolve } = Promise.withResolvers<Duplex>()
-  const socket = tunnelSocket(promise)
+  const socket = tunnelSocket(opening(promise))
   socket.write('ping')
   resolve(channel)
   await once(socket, 'connect')
@@ -37,7 +43,7 @@ test.each([
 ])('destroying the socket %s closes the channel', async (_, openFirst) => {
   const channel = sshLikeChannel()
   const { promise, resolve } = Promise.withResolvers<Duplex>()
-  const socket = tunnelSocket(promise)
+  const socket = tunnelSocket(opening(promise))
   if (openFirst) {
     resolve(channel)
     await once(socket, 'connect')
@@ -48,6 +54,8 @@ test.each([
 })
 
 test('a channel that fails to open fails the socket', async () => {
-  const socket = tunnelSocket(Promise.reject(new Error('Channel open failure')))
+  const socket = tunnelSocket(
+    opening(Promise.reject(new Error('Channel open failure')))
+  )
   await expect(once(socket, 'connect')).rejects.toThrow('Channel open failure')
 })

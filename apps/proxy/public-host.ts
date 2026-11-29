@@ -8,6 +8,7 @@ import { readConnectionString } from '@tamery/connection/parse-connection-string
 import { SSH_ELSEWHERE } from '@tamery/connection/ssh/params'
 import { tunnelSocket } from '@tamery/connection/ssh/socket'
 import { describeConnectionString, FILE_PARAMS } from '@tamery/connection/utils'
+import { toError } from '@tamery/shared/utils'
 import { Effect } from 'effect'
 
 import {
@@ -64,6 +65,12 @@ const guardedConnect = async ({ host, port }: Destination) => {
   })
 }
 
+const connectGuarded = (destination: Destination) =>
+  Effect.tryPromise({
+    catch: toError,
+    try: () => guardedConnect(destination),
+  })
+
 // WARN: Every driver socket dials an address checked just before, against DNS rebinding; Oracle and libsql open their own sockets and skip it.
 export const guardedForwarding = (
   connectionString: string
@@ -75,8 +82,8 @@ export const guardedForwarding = (
   const target = { host: parts.host, port: Number(connectionParts.port(parts)) }
   return Promise.resolve({
     encrypted: false,
-    socket: () => tunnelSocket(guardedConnect(target)),
-    socketTo: (to) => tunnelSocket(guardedConnect(to)),
+    socket: () => tunnelSocket(connectGuarded(target)),
+    socketTo: (to) => tunnelSocket(connectGuarded(to)),
   })
 }
 

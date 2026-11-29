@@ -3,9 +3,10 @@ import { appendFile, mkdir, readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import path from 'node:path'
 
-import { Result } from 'better-result'
+import { Context, Effect, Layer, Redacted } from 'effect'
 import type { ServerHostKeyAlgorithm } from 'ssh2'
 
+import { KnownHostsWriteFailed } from './errors'
 import { DEFAULT_SSH_PORT } from './params'
 
 export type HostKeyStatus = 'changed' | 'known' | 'revoked' | 'unknown'
@@ -31,10 +32,10 @@ const knownHostsPaths = () => [
   '/etc/ssh/ssh_known_hosts2',
 ]
 
-const readOrEmpty = async (file: string) => {
-  const contents = await Result.tryPromise(() => readFile(file, 'utf-8'))
-  return contents.unwrapOr('')
-}
+const readOrEmpty = (file: string) =>
+  Effect.tryPromise(() => readFile(file, 'utf-8')).pipe(
+    Effect.orElseSucceed(() => '')
+  )
 
 const getHash = (salt: Buffer, name: string) =>
   createHmac('sha1', salt).update(name).digest('base64')
@@ -139,24 +140,53 @@ export const knownHosts = {
             Number(listed.has(keyTypeOfAlgorithm(a)))
         )
   },
-  read: async () => {
-    const files = await Promise.all(knownHostsPaths().map(readOrEmpty))
-    return files.join('\n')
-  },
-  trust: async (name: string, key: Buffer, { hashed }: { hashed: boolean }) => {
-    const contents = await readOrEmpty(userKnownHostsPath())
-    if (knownHosts.check(contents, name, key) === 'known') {
-      return
-    }
-    const separator = contents && !contents.endsWith('\n') ? '\n' : ''
-    await mkdir(path.dirname(userKnownHostsPath()), {
-      mode: 0o700,
-      recursive: true,
-    })
-    await appendFile(
-      userKnownHostsPath(),
-      `${separator}${knownHosts.getLine(name, key, { hashed })}\n`,
-      { mode: 0o600 }
-    )
-  },
+}
+
+export class KnownHostsFile extends Context.Service<
+  KnownHostsFile,
+  {
+    read: Effect.Effect<string>
+    trust: (
+      name: string,
+      key: Buffer,
+      options: { hashed: boolean }
+    ) => Effect.Effect<void, KnownHostsWriteFailed>
+  }
+>()('connection/KnownHostsFile') {
+  static readonly layer = Layer.succeed(this, {
+    read: Effect.suspend(() =>
+      Effect.forEach(knownHostsPaths(), readOrEmpty, {
+        concurrency: 'unbounded',
+      })
+    ).pipe(Effect.map((files) => files.join('\n'))),
+    trust: Effect.fn(function* trust(
+      name: string,
+      key: Buffer,
+      { hashed }: { hashed: boolean }
+    ) {
+      const contents = yield* readOrEmpty(userKnownHostsPath())
+      if (knownHosts.check(contents, name, key) === 'known') {
+        return
+      }
+      const separator = contents && !contents.endsWith('\n') ? '\n' : ''
+      yield* Effect.tryPromise({
+        catch: (cause) =>
+          new KnownHostsWriteFailed({
+            cause: Redacted.make(cause),
+            message: "known_hosts couldn't be written",
+          }),
+        try: async () => {
+          await mkdir(path.dirname(userKnownHostsPath()), {
+            mode: 0o700,
+            recursive: true,
+          })
+          await appendFile(
+            userKnownHostsPath(),
+            `${separator}${knownHosts.getLine(name, key, { hashed })}\n`,
+            { mode: 0o600 }
+          )
+        },
+      })
+    }),
+  })
 }

@@ -1,13 +1,23 @@
-import { silently } from '@tamery/shared/utils'
+import { Cache, Context, Duration, Effect, HashSet, Layer, Ref } from 'effect'
 
+import type { HostKeyPromptFailed } from './errors'
 import type { HostKeyStatus } from './known-hosts'
-import { knownHosts } from './known-hosts'
+import { KnownHostsFile, knownHosts } from './known-hosts'
 
-export type ConfirmHostKey = (prompt: {
+export interface HostKeyQuestion {
   fingerprint: string
   host: string
   keyType: string
-}) => Promise<boolean>
+}
+
+export type ConfirmHostKey = (question: HostKeyQuestion) => Promise<boolean>
+
+// WARN: The answer is a reference, not a service: it belongs to whoever opens the tunnel (a window, a terminal), and the default refuses.
+export const HostKeyPrompt = Context.Reference<
+  (question: HostKeyQuestion) => Effect.Effect<boolean, HostKeyPromptFailed>
+>('connection/HostKeyPrompt', {
+  defaultValue: () => () => Effect.succeed(false),
+})
 
 // WARN: No host or user: ~/.ssh/config resolves them, and these reach the AI diagnosis, which redacts only what the form holds.
 export const HOST_KEY_REFUSALS: Record<
@@ -20,50 +30,63 @@ export const HOST_KEY_REFUSALS: Record<
   unknown: "The SSH host's key wasn't trusted",
 }
 
-const asking = new Map<string, Promise<boolean>>()
-// WARN: A read-only known_hosts keeps no trusted key, so without this a tunnel reopening mid-query would prompt again.
-const trustedThisRun = new Set<string>()
+const getId = (name: string, encoded: string) => `${name} ${encoded}`
 
-const getId = (name: string, key: Buffer) => `${name} ${key.toString('base64')}`
-
-export const hostKeyTrust = {
-  // WARN: Security: a key trusted this run only stands in for a missing entry; a changed or revoked one still refuses it.
-  check: (known: string, name: string, key: Buffer): HostKeyStatus => {
-    const status = knownHosts.check(known, name, key)
-    return status === 'unknown' && trustedThisRun.has(getId(name, key))
-      ? 'known'
-      : status
-  },
-  confirm: (
-    name: string,
-    key: Buffer,
-    {
-      confirm,
+const make = Effect.gen(function* makeHostKeyTrust() {
+  const file = yield* KnownHostsFile
+  // WARN: A read-only known_hosts keeps no trusted key, so without this a tunnel reopening mid-query would prompt again.
+  const trustedThisRun = yield* Ref.make(HashSet.empty<string>())
+  // WARN: Only the answer in flight is shared, so racing connects to one host ask once; a declined key is asked again next time.
+  const asking = yield* Cache.make({
+    capacity: 100,
+    lookup: Effect.fn(function* ask({
+      encoded,
       hashed,
-      isLive,
-    }: { confirm: ConfirmHostKey; hashed: boolean; isLive: () => boolean }
-  ) => {
-    const id = getId(name, key)
-    const pending = asking.get(id)
-    if (pending) {
-      return pending
-    }
-    const trusted = (async () => {
-      try {
-        const confirmed = await confirm({
-          host: name,
-          ...knownHosts.describe(key),
-        })
-        if (confirmed && isLive()) {
-          trustedThisRun.add(id)
-          await silently(() => knownHosts.trust(name, key, { hashed }))
-        }
-        return confirmed
-      } finally {
-        asking.delete(id)
+      name,
+    }: {
+      encoded: string
+      hashed: boolean
+      name: string
+    }) {
+      const key = Buffer.from(encoded, 'base64')
+      const prompt = yield* HostKeyPrompt
+      const confirmed = yield* prompt({
+        host: name,
+        ...knownHosts.describe(key),
+      })
+      if (confirmed) {
+        yield* Ref.update(trustedThisRun, HashSet.add(getId(name, encoded)))
+        yield* Effect.ignore(file.trust(name, key, { hashed }))
       }
-    })()
-    asking.set(id, trusted)
-    return trusted
-  },
+      return confirmed
+    }),
+    timeToLive: Duration.zero,
+  })
+
+  return {
+    // WARN: Security: a key trusted this run only stands in for a missing entry; a changed or revoked one still refuses it.
+    check: Effect.fn(function* check(
+      known: string,
+      name: string,
+      key: Buffer
+    ): Effect.fn.Return<HostKeyStatus> {
+      const status = knownHosts.check(known, name, key)
+      if (status !== 'unknown') {
+        return status
+      }
+      const trusted = yield* Ref.get(trustedThisRun)
+      return HashSet.has(trusted, getId(name, key.toString('base64')))
+        ? 'known'
+        : status
+    }),
+    confirm: (name: string, key: Buffer, { hashed }: { hashed: boolean }) =>
+      Cache.get(asking, { encoded: key.toString('base64'), hashed, name }),
+  }
+})
+
+export class HostKeyTrust extends Context.Service<
+  HostKeyTrust,
+  Effect.Success<typeof make>
+>()('connection/HostKeyTrust') {
+  static readonly layer = Layer.effect(this, make)
 }
