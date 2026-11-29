@@ -3,13 +3,14 @@ import { Layer, ManagedRuntime } from 'effect'
 import { redis } from '~/lib/redis'
 import { stripe } from '~/lib/stripe'
 import { accountLayer } from '~/modules/account'
+import { bannerLayer } from '~/modules/banner'
 import { billingLayer } from '~/modules/billing'
 import { Db } from '~/platform/db'
 import { Redis } from '~/platform/redis'
 import { Stripe } from '~/platform/stripe'
 
 export const runtime = ManagedRuntime.make(
-  accountLayer.pipe(
+  Layer.mergeAll(accountLayer, bannerLayer).pipe(
     Layer.provideMerge(billingLayer),
     Layer.provideMerge(
       Layer.mergeAll(
