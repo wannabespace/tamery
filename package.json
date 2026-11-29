@@ -14,6 +14,7 @@
     "portless:stop": "portless proxy stop",
     "x": "bun scripts/run-script.ts",
     "check": "ultracite check",
+    "check:agent-docs": "bun scripts/check-agent-docs.ts",
     "fix": "ultracite fix",
     "icons": "resize-images icons.config.ts",
     "test": "turbo run test",
