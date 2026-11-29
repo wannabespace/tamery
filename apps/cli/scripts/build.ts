@@ -3,7 +3,7 @@ import path from 'node:path'
 import process from 'node:process'
 import { parseArgs } from 'node:util'
 
-import { type } from 'arktype'
+import { Schema } from 'effect'
 
 import { env } from '../src/env'
 import type { Target } from './targets'
@@ -21,15 +21,35 @@ const LOCKFILE = path.join(
 const DUCKDB_API = '@duckdb/node-api'
 const DUCKDB_BINDINGS = '@duckdb/node-bindings'
 
-const lockfile = type({
-  catalogs: { default: { [DUCKDB_API]: { version: 'string' } } },
-  packages: { '[string]': { resolution: { 'integrity?': 'string' } } },
-  snapshots: { '[string]': { 'dependencies?': { '[string]': 'string' } } },
-})
+const decodeLockfile = Schema.decodeUnknownSync(
+  Schema.Struct({
+    catalogs: Schema.Struct({
+      default: Schema.Struct({
+        [DUCKDB_API]: Schema.Struct({ version: Schema.String }),
+      }),
+    }),
+    packages: Schema.Record(
+      Schema.String,
+      Schema.Struct({
+        resolution: Schema.Struct({
+          integrity: Schema.optionalKey(Schema.String),
+        }),
+      })
+    ),
+    snapshots: Schema.Record(
+      Schema.String,
+      Schema.Struct({
+        dependencies: Schema.optionalKey(
+          Schema.Record(Schema.String, Schema.String)
+        ),
+      })
+    ),
+  })
+)
 
 const getDuckdbPackages = async (target: Target) => {
   // WARN: The lockfile holds pnpm's own document first and the workspace's last.
-  const { catalogs, packages, snapshots } = lockfile.assert(
+  const { catalogs, packages, snapshots } = decodeLockfile(
     [Bun.YAML.parse(await Bun.file(LOCKFILE).text())].flat().at(-1)
   )
   const { version } = catalogs.default[DUCKDB_API]

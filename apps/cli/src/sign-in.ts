@@ -2,19 +2,23 @@ import process from 'node:process'
 
 import { log, spinner } from '@clack/prompts'
 import { challenge } from '@tamery/shared/challenge'
-import { Result } from 'better-result'
+import { Effect, Result, Stream } from 'effect'
 
-import { analytics } from './analytics'
-import { account, api } from './api'
+import { Analytics } from './analytics'
+import { Api } from './api'
 import { openBrowser } from './browser'
 import { env } from './env'
-import { localAccount } from './local-account'
+import { NotSignedIn, SignInRejected } from './errors'
+import { LocalAccount } from './local-account'
 import { paint } from './paint'
-import { vault } from './vault'
+import { Vault } from './vault'
 
 const SIGN_IN_TIMEOUT_MS = 5 * 60 * 1000
 
-const signIn = async () => {
+const signIn = Effect.gen(function* signIn() {
+  const api = yield* Api
+  const analytics = yield* Analytics
+  const localAccount = yield* LocalAccount
   const verifier = challenge.generateVerifier()
   const codeChallenge = challenge.generateCode(verifier)
   const url = `${env.MAIN_URL}/deep/sign-in?codeChallenge=${codeChallenge}&type=cli`
@@ -27,13 +31,13 @@ const signIn = async () => {
   ])
 
   // WARN: The confirm page refuses a challenge no device listens for, so the browser opens only once this one does.
-  const events = await api.account.challenge.listen(
+  const events = yield* api.rpc.account.challenge.listen(
     { codeChallenge },
     { signal }
   )
-  await events.next()
+  yield* Effect.promise(() => events.next())
 
-  void openBrowser(url)
+  yield* openBrowser(url)
   // WARN: `note` hard-wraps into its box, splitting the URL so terminals open a truncated link.
   log.step(
     `Sign in to Tamery\n${paint.link(url)}\n${paint.dim('The link expires in 5 minutes.')}`
@@ -41,45 +45,50 @@ const signIn = async () => {
 
   const waiting = spinner({ signal })
   waiting.start('Waiting for you to sign in')
-  try {
-    for await (const event of events) {
-      if (event.ready) {
-        break
-      }
-    }
-    const { token } = await api.account.challenge.exchange(
+  return yield* Effect.gen(function* waitForSignIn() {
+    yield* Stream.fromAsyncIterable(events, (cause) => cause).pipe(
+      Stream.takeUntil((event) => event.ready),
+      Stream.runDrain
+    )
+    const { token } = yield* api.rpc.account.challenge.exchange(
       { codeChallenge, verifier },
       { signal }
     )
-    const user = await account.getUser(token)
+    const user = yield* api.getUser(token)
     if (!user) {
-      throw new Error('Tamery did not accept the new session. Try again.')
+      return yield* new SignInRejected()
     }
     waiting.message(
       'Saving the session. If your system keychain asks, allow it'
     )
     const signedIn = { email: user.email, id: user.id, token }
-    await localAccount.set(signedIn)
-    await analytics.capture('signed_in', {})
+    yield* localAccount.set(signedIn)
+    yield* analytics.capture('signed_in', {})
     waiting.stop(`Signed in as ${paint.bold(user.email)}`)
     return signedIn
-  } catch (error) {
-    waiting.error(
-      signal.aborted ? 'Sign in cancelled or timed out' : 'Sign in failed'
+  }).pipe(
+    Effect.onError(() =>
+      Effect.sync(() =>
+        waiting.error(
+          signal.aborted ? 'Sign in cancelled or timed out' : 'Sign in failed'
+        )
+      )
     )
-    throw error
-  }
-}
+  )
+})
 
-export const getAccount = async (canSignIn = true) => {
-  const saved = await vault.account()
-  const user =
-    saved && (await Result.tryPromise(() => account.getUser(saved.token)))
-  if (saved && !(user?.isOk() && user.value === null)) {
-    return saved
+export const getAccount = Effect.fn(function* getAccount(canSignIn = true) {
+  const api = yield* Api
+  const vault = yield* Vault
+  const saved = yield* vault.account
+  if (saved) {
+    const user = yield* Effect.result(api.getUser(saved.token))
+    if (!(Result.isSuccess(user) && user.success === null)) {
+      return saved
+    }
   }
   if (!canSignIn) {
-    throw new Error(`Not signed in. Run ${paint.accent('tamery login')}.`)
+    return yield* new NotSignedIn()
   }
-  return signIn()
-}
+  return yield* signIn
+})

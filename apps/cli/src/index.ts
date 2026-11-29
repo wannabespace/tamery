@@ -5,11 +5,11 @@ import { log } from '@clack/prompts'
 import { PORTS } from '@tamery/shared/ports'
 import { redactSecrets } from '@tamery/shared/sanitize-log'
 import { objectEntries, toError } from '@tamery/shared/utils'
-import { Result } from 'better-result'
 import type { ArgsDef, CommandContext } from 'citty'
 import { defineCommand, runCommand } from 'citty'
+import { Cause, Effect, Exit } from 'effect'
 
-import { analytics } from './analytics'
+import { Analytics } from './analytics'
 import { approve } from './commands/approve'
 import {
   createConnection,
@@ -28,21 +28,26 @@ import { env } from './env'
 import { findCommand, printHelp } from './help'
 import { pairings } from './machine/pairings'
 import { paint } from './paint'
-
-const MAX_PORT = 65_535
+import type { CliServices } from './runtime'
+import { runtime } from './runtime'
 
 const reportingErrors =
-  <T extends ArgsDef>(run: (context: CommandContext<T>) => unknown) =>
-  async (context: CommandContext<T>) => {
-    const done = await Result.tryPromise(async () => {
-      await run(context)
-    })
-    await analytics.shutdown()
-    if (done.isErr()) {
-      log.error(redactSecrets(toError(done.error.cause).message))
-      process.exit(1)
-    }
-  }
+  <T extends ArgsDef>(
+    run: (
+      context: CommandContext<T>
+    ) => Effect.Effect<unknown, unknown, CliServices>
+  ) =>
+  (context: CommandContext<T>) =>
+    runtime.runPromise(
+      Effect.gen(function* reportErrors() {
+        const done = yield* Effect.exit(Effect.suspend(() => run(context)))
+        yield* (yield* Analytics).shutdown
+        if (Exit.isFailure(done)) {
+          log.error(redactSecrets(toError(Cause.squash(done.cause)).message))
+          process.exit(1)
+        }
+      })
+    )
 
 const machineArgs = {
   port: {
@@ -74,38 +79,40 @@ const machineCommand = defineCommand({
           'Allow a browser waiting to connect, when the machine has no terminal',
         name: 'tamery machine approve',
       },
-      run: reportingErrors(approve),
+      run: reportingErrors(() => approve),
     }),
     start: defineCommand({
       args: machineArgs,
       meta: { hidden: true, name: 'tamery machine' },
-      run: reportingErrors(({ args }) => {
-        const port = Number(args.port)
-        if (!Number.isInteger(port) || port < 1 || port > MAX_PORT) {
-          throw new Error('--port must be a number from 1 to 65535.')
-        }
-        return machine({ port, publicUrl: args['public-url'] })
-      }),
+      run: reportingErrors(({ args }) =>
+        machine({ port: args.port, publicUrl: args['public-url'] })
+      ),
     }),
     'unpair-all': defineCommand({
       meta: {
         description: 'Disconnect every browser',
         name: 'tamery machine unpair-all',
       },
-      run: reportingErrors(async () => {
-        pairings.reset()
-        await analytics.capture('machine_unpaired_all', {})
-        log.success(
-          `Every browser is unpaired. Pair again with ${paint.accent('tamery machine')}.`
-        )
-      }),
+      run: reportingErrors(() =>
+        Effect.gen(function* unpairAll() {
+          pairings.reset()
+          yield* (yield* Analytics).capture('machine_unpaired_all', {})
+          log.success(
+            `Every browser is unpaired. Pair again with ${paint.accent('tamery machine')}.`
+          )
+        })
+      ),
     }),
   },
 })
 
 /** WARN: A tested connection's driver pool would keep the process alive forever. */
 const exitingWhenDone =
-  <T extends ArgsDef>(run: (context: CommandContext<T>) => unknown) =>
+  <T extends ArgsDef>(
+    run: (
+      context: CommandContext<T>
+    ) => Effect.Effect<unknown, unknown, CliServices>
+  ) =>
   async (context: CommandContext<T>) => {
     await reportingErrors(run)(context)
     process.exit(0)
@@ -173,7 +180,7 @@ const connectionCommand = defineCommand({
         description: 'List your connections with their ids',
         name: 'tamery connection list',
       },
-      run: reportingErrors(listConnections),
+      run: reportingErrors(() => listConnections),
     }),
     update: defineCommand({
       args: {
@@ -241,14 +248,14 @@ const main = defineCommand({
         description: 'Sign this computer in to your Tamery account',
         name: 'tamery login',
       },
-      run: reportingErrors(login),
+      run: reportingErrors(() => login),
     }),
     logout: defineCommand({
       meta: {
         description: 'Sign out, forgetting saved secrets and paired browsers',
         name: 'tamery logout',
       },
-      run: reportingErrors(logout),
+      run: reportingErrors(() => logout),
     }),
     machine: machineCommand,
     query: defineCommand({
@@ -264,14 +271,14 @@ const main = defineCommand({
         description: 'Update the CLI the way you installed it',
         name: 'tamery update',
       },
-      run: reportingErrors(update),
+      run: reportingErrors(() => update),
     }),
     whoami: defineCommand({
       meta: {
         description: 'Show which account this computer is signed in to',
         name: 'tamery whoami',
       },
-      run: reportingErrors(whoami),
+      run: reportingErrors(() => whoami),
     }),
   },
 })
@@ -286,10 +293,9 @@ if (wantsHelp) {
 } else if (wantsVersion) {
   console.log(env.VERSION)
 } else {
-  const ran = await Result.tryPromise(() => runCommand(main, { rawArgs }))
-  if (ran.isErr()) {
+  await runCommand(main, { rawArgs }).catch(async (error: unknown) => {
     await printHelp(await findCommand(main, rawArgs))
-    log.error(redactSecrets(toError(ran.error.cause).message))
+    log.error(redactSecrets(toError(error).message))
     process.exit(1)
-  }
+  })
 }

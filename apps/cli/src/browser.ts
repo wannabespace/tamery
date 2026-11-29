@@ -1,6 +1,6 @@
 import process from 'node:process'
 
-import { silently } from '@tamery/shared/utils'
+import { Effect } from 'effect'
 
 /** WARN: `cmd /c start` would split a URL at its `&`. */
 const OPENERS: Partial<Record<NodeJS.Platform, string[]>> = {
@@ -9,8 +9,8 @@ const OPENERS: Partial<Record<NodeJS.Platform, string[]>> = {
 }
 
 export const openBrowser = (url: string) =>
-  silently(() =>
+  Effect.try(() =>
     Bun.spawn([...(OPENERS[process.platform] ?? ['xdg-open']), url], {
       stdio: ['ignore', 'ignore', 'ignore'],
     })
-  )
+  ).pipe(Effect.ignore)

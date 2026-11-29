@@ -3,14 +3,15 @@ import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
 import path from 'node:path'
 
 import { machineKey } from '@tamery/shared/machine'
-import { type } from 'arktype'
+import { Schema } from 'effect'
 
 import { configFiles } from '../config-files'
 
-const browserFile = type('string.json.parse').to({
-  hash: 'string',
-  label: 'string',
-})
+const decodeBrowserFile = Schema.decodeUnknownSync(
+  Schema.fromJsonString(
+    Schema.Struct({ hash: Schema.String, label: Schema.String })
+  )
+)
 
 const BEARER_PREFIX = 'Bearer '
 
@@ -19,7 +20,7 @@ const getFile = (browserId: string) =>
 
 /** WARN: Read on every call, so `tamery machine unpair-all` and `tamery logout` reach a machine already running. */
 const readBrowsers = () =>
-  configFiles.readAll(configFiles.browsers, browserFile)
+  configFiles.readAll(configFiles.browsers, decodeBrowserFile)
 
 export const pairings = {
   /** WARN: Only after an approval (`approvals`). */
