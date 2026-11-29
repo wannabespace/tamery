@@ -4,7 +4,7 @@ import { IconEmpty } from '@tamery/ui/components/custom/icon-empty'
 import type { ReactNode } from 'react'
 
 import { Link } from '~/components/link'
-import type { MachineError } from '~/core/runtime/machine/status'
+import type { MachineError } from '~/core/runtime/machine/errors'
 
 export const MachineFailure = ({
   error: { machineName, status },

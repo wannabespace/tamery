@@ -1,6 +1,7 @@
 import { expect, mock, test } from 'bun:test'
 
 import { LOCAL_SKILLS_PROTOCOL, machineIdSchema } from '@tamery/shared/machine'
+import { Effect } from 'effect'
 
 const MACHINE_ID = machineIdSchema.assert('machine')
 
@@ -21,7 +22,7 @@ mock.module('~/core/runtime/machine/pairing', () => ({
   useMachines: () => [],
 }))
 mock.module('~/core/runtime/machine/status', () => ({
-  ensureConnected: () => Promise.resolve({ protocol }),
+  ensureConnected: () => Effect.succeed({ protocol }),
 }))
 
 const { useLocalMachine } = await import('./local-machine')

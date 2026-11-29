@@ -1,10 +1,12 @@
 import { createORPCClient, ORPCError, safe } from '@orpc/client'
+import { createEffectClient } from '@orpc/effect'
 import type { MachineRouter } from '@tamery/cli/src/machine/router'
 import { formatBrowserName } from '@tamery/shared/device-label'
 import { SyncType } from '@tamery/shared/enums/sync-type'
 import type { MachineId, machineHostKey } from '@tamery/shared/machine'
 import { machineIdSchema, machineKey } from '@tamery/shared/machine'
-import { omit, silently } from '@tamery/shared/utils'
+import { omit, silently, toError } from '@tamery/shared/utils'
+import { Effect, Result } from 'effect'
 import { memoize } from 'memoza'
 
 import { getCollections } from '~/core/collections'
@@ -14,6 +16,7 @@ import { posthog } from '~/lib/posthog'
 import { queryClient } from '~/lib/query-client'
 
 import { createMachineLink, getMachineClient, parseMachineUrl } from './client'
+import { PairingFailed, UnconfirmedConnectionError } from './errors'
 import { machineHostKeys } from './host-keys'
 import type { MachinePairing } from './pairing'
 import {
@@ -39,16 +42,6 @@ const getCompleteString = (connectionId: string, savedHere: boolean) => {
   return complete
     ? connectionStringsCollection.utils.decrypt(connectionId)
     : null
-}
-
-export class UnconfirmedConnectionError extends Error {
-  readonly connectionId: string
-
-  constructor(connectionId: string, message: string) {
-    super(message)
-    this.name = 'UnconfirmedConnectionError'
-    this.connectionId = connectionId
-  }
 }
 
 const sendStoredSecrets = async (
@@ -80,7 +73,7 @@ const getPairedClient = memoize((pairing: MachinePairing): MachineRouter =>
     {
       interceptors: [
         async ({ next }) => {
-          await ensureConnected(pairing)
+          await Effect.runPromise(ensureConnected(pairing))
           const call = () => safe(next())
           const first = await call()
           const asked = first.definedError
@@ -98,10 +91,10 @@ const getPairedClient = memoize((pairing: MachinePairing): MachineRouter =>
             throw forget(pairing)
           }
           if (definedError?.code === 'UNCONFIRMED') {
-            throw new UnconfirmedConnectionError(
-              definedError.data.connectionId,
-              definedError.message
-            )
+            throw new UnconfirmedConnectionError({
+              connectionId: definedError.data.connectionId,
+              message: definedError.message,
+            })
           }
           if (definedError?.code === 'NEEDS_SECRETS') {
             const { connectionId, fields } = definedError.data
@@ -112,7 +105,7 @@ const getPairedClient = memoize((pairing: MachinePairing): MachineRouter =>
             })
           }
           if (!(error instanceof ORPCError)) {
-            await ensureConnected(pairing)
+            await Effect.runPromise(ensureConnected(pairing))
           }
           throw error
         },
@@ -121,34 +114,42 @@ const getPairedClient = memoize((pairing: MachinePairing): MachineRouter =>
   )
 )
 
-const findMachineUrl = async (urls: string[], machineId: MachineId) => {
+const findMachineUrl = Effect.fn(function* findMachineUrl(
+  urls: string[],
+  machineId: MachineId
+) {
   const origins = urls.flatMap((url) => parseMachineUrl(url) ?? [])
   if (origins.length === 0) {
-    throw new Error(
-      'Tamery pairs only with a machine on this computer or at an https:// address.'
-    )
-  }
-  const answers = await Promise.allSettled(
-    origins.map(async (origin) => {
-      const info = await getMachineClient(origin).machine.hello({
-        browserId: null,
-        nonce: machineKey.nonce(),
-      })
-      return { isOther: info.id !== machineId, origin }
+    return yield* new PairingFailed({
+      message:
+        'Tamery pairs only with a machine on this computer or at an https:// address.',
     })
-  )
-  const reached = answers.find(
-    (answer) => answer.status === 'fulfilled' && !answer.value.isOther
-  )
-  if (reached?.status === 'fulfilled') {
-    return reached.value.origin
   }
-  const failed = answers.find((answer) => answer.status === 'rejected')
-  if (failed?.status === 'rejected') {
-    throw failed.reason
+  const answers = yield* Effect.forEach(
+    origins,
+    (origin) =>
+      createEffectClient(getMachineClient(origin))
+        .machine.hello({ browserId: null, nonce: machineKey.nonce() })
+        .pipe(
+          Effect.map((info) => ({ isOther: info.id !== machineId, origin })),
+          Effect.result
+        ),
+    { concurrency: 'unbounded' }
+  )
+  const reached = answers
+    .filter(Result.isSuccess)
+    .find(({ success }) => !success.isOther)
+  if (reached) {
+    return reached.success.origin
   }
-  throw new Error(`Another machine answers at ${origins.join(', ')}.`)
-}
+  const failed = answers.find(Result.isFailure)
+  if (failed) {
+    return yield* Effect.fail(failed.failure)
+  }
+  return yield* new PairingFailed({
+    message: `Another machine answers at ${origins.join(', ')}.`,
+  })
+})
 
 const unpair = async (pairing: MachinePairing) => {
   await silently(() => getPairedClient(pairing).machine.unpair())
@@ -179,7 +180,7 @@ export const machine = {
     }
     posthog.capture('machine_local_password_kept')
   },
-  pair: async ({
+  pair: Effect.fn(function* pair({
     browserNonce,
     machineId,
     urls,
@@ -187,26 +188,39 @@ export const machine = {
     browserNonce: string
     machineId: MachineId
     urls: string[]
-  }) => {
-    const user = await getSessionUser()
+  }) {
+    const user = yield* Effect.promise(() => getSessionUser())
     if (!user) {
-      throw new Error('Sign in to connect a machine.')
+      return yield* new PairingFailed({
+        message: 'Sign in to connect a machine.',
+      })
     }
-    const origin = await findMachineUrl(urls, machineId)
+    const origin = yield* findMachineUrl(urls, machineId)
     // WARN: Both nonces name the URL this browser calls: a machine reached through a relay at another one attests its own.
-    await orpc.account.machine.attest.call({ nonce: browserNonce, origin })
+    yield* Effect.tryPromise({
+      catch: toError,
+      try: () =>
+        orpc.account.machine.attest.call({ nonce: browserNonce, origin }),
+    })
     const nonce = machineKey.nonce()
-    const { info, ...paired } = await getMachineClient(origin).machine.pair({
+    const { info, ...paired } = yield* createEffectClient(
+      getMachineClient(origin)
+    ).machine.pair({
       browserNonce,
       label: formatBrowserName(navigator.userAgent),
       nonce,
       userId: user.id,
     })
+    const verified = yield* Effect.tryPromise({
+      catch: toError,
+      try: () => orpc.account.machine.verify.call({ nonce, origin }),
+    })
     // WARN: The machine's own account check proves nothing, since any server can pass it: only Tamery knows whom the machine signed in as.
-    if (!(await orpc.account.machine.verify.call({ nonce, origin }))) {
-      throw new Error(
-        'This machine is not signed in to your Tamery account, or answered from another address.'
-      )
+    if (!verified) {
+      return yield* new PairingFailed({
+        message:
+          'This machine is not signed in to your Tamery account, or answered from another address.',
+      })
     }
     const pairing = {
       ...paired,
@@ -232,7 +246,7 @@ export const machine = {
       }
     }
     return pairing
-  },
+  }),
   saveSecrets: async (connectionId: string) => {
     const pairing = getMachineRoute(connectionId)?.pairing
     const connectionString =

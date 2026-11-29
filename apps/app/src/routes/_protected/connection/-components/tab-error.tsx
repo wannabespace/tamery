@@ -6,9 +6,11 @@ import { isKeychainLocked } from '@tamery/shared/keychain'
 import { toError } from '@tamery/shared/utils'
 import type { ErrorComponentProps } from '@tanstack/react-router'
 
-import { UnconfirmedConnectionError } from '~/core/runtime/machine/machine'
-import { MachineNotPairedError } from '~/core/runtime/machine/not-paired'
-import { MachineError } from '~/core/runtime/machine/status'
+import {
+  MachineError,
+  MachineNotPairedError,
+  UnconfirmedConnectionError,
+} from '~/core/runtime/machine/errors'
 import { TableError } from '~/core/table/table-error'
 
 export const TabError = ({ error }: ErrorComponentProps) => {

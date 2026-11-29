@@ -127,6 +127,7 @@ export default defineConfig({
     {
       files: [
         'apps/api/**/{errors,permissions}.ts',
+        'apps/app/**/errors.ts',
         'apps/cli/**/errors.ts',
         'apps/proxy/**/errors.ts',
         'packages/ai/**/errors.ts',

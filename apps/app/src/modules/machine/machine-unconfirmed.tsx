@@ -5,7 +5,7 @@ import { LoadingContent } from '@tamery/ui/components/custom/loading-content'
 import { useMutation } from '@tanstack/react-query'
 
 import { FetchingReason } from '~/core/connection/fetching-reason'
-import type { UnconfirmedConnectionError } from '~/core/runtime/machine/machine'
+import type { UnconfirmedConnectionError } from '~/core/runtime/machine/errors'
 import { machine } from '~/core/runtime/machine/machine'
 
 export const MachineUnconfirmed = ({

@@ -1,6 +1,7 @@
 import type { LocalSkill } from '@tamery/shared/local-skills'
 import { LOCAL_SKILLS_PROTOCOL } from '@tamery/shared/machine'
 import { isMac } from '@tamery/ui/lib/os'
+import { Effect } from 'effect'
 import { useSubscription } from 'seitu/react'
 
 import { machine } from '~/core/runtime/machine/machine'
@@ -26,7 +27,7 @@ export const useLocalMachine = (runsOn: RunsOn) => {
     return {
       findDatabases: () => client.localDatabases.find(),
       listSkills: async (): Promise<LocalSkills> => {
-        const { protocol } = await ensureConnected(pairing)
+        const { protocol } = await Effect.runPromise(ensureConnected(pairing))
         return protocol < LOCAL_SKILLS_PROTOCOL
           ? { state: 'outdated' }
           : { skills: await client.localSkills.list(), state: 'listed' }
