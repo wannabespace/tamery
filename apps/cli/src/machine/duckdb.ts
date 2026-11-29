@@ -4,7 +4,7 @@ import { createRequire } from 'node:module'
 import path from 'node:path'
 
 import { log } from '@clack/prompts'
-import { duckdbDriver } from '@tamery/connection/queries/dialects/duckdb/driver'
+import { duckdbDriver } from '@tamery/connection/dialects/duckdb/driver'
 import { type } from 'arktype'
 
 import { configFiles } from '../config-files'

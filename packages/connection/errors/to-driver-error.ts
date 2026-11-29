@@ -3,9 +3,15 @@ import { redactSecrets } from '@tamery/shared/sanitize-log'
 import { toError } from '@tamery/shared/utils'
 import { Schema } from 'effect'
 
+import { classifyClickhouse } from '../dialects/clickhouse/errors'
+import { classifyDuckdb } from '../dialects/duckdb/errors'
+import { classifyMongodb } from '../dialects/mongodb/errors'
+import { classifyMssql } from '../dialects/mssql/errors'
+import { classifyMysql } from '../dialects/mysql/errors'
+import { classifyOracle } from '../dialects/oracle/errors'
+import { classifyPostgres } from '../dialects/postgres/errors'
+import { classifySqlite } from '../dialects/sqlite/errors'
 import { getCauseChain, getFieldValues, isString } from './cause-chain'
-import { classifyClickhouse } from './clickhouse'
-import { classifyDuckdb } from './duckdb'
 import type { DriverError, DriverErrorClassification } from './errors'
 import {
   AccessDenied,
@@ -21,13 +27,7 @@ import {
   ResourceLimit,
   Timeout,
 } from './errors'
-import { classifyMongodb } from './mongodb'
-import { classifyMssql } from './mssql'
-import { classifyMysql } from './mysql'
 import { classifyNetwork } from './network'
-import { classifyOracle } from './oracle'
-import { classifyPostgres } from './postgres'
-import { classifySqlite } from './sqlite'
 
 const CLASSIFIERS = {
   [Dialect.ClickHouse]: classifyClickhouse,

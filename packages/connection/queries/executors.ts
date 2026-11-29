@@ -3,9 +3,9 @@ import { Effect, Layer, ManagedRuntime } from 'effect'
 
 import type { Executor, QueryExecutor } from '.'
 import { handleQueryError } from '.'
+import { Executors } from '../dialects'
 import type { DriverError } from '../errors/errors'
 import { RunningQueries } from './cancellation'
-import { Executors } from './dialects'
 import { driverCause } from './driver'
 import { Transactions } from './transactions'
 

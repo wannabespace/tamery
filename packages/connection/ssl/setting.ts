@@ -1,13 +1,13 @@
 import { getDialect, Dialect } from '@tamery/shared/enums/connection-type'
 
 import type { ConnectionParts } from '../connection-parts'
-import { TLS_PARAMS as MONGODB_TLS_PARAMS } from './mongodb'
-import { TLS_PARAMS as MYSQL_TLS_PARAMS } from './mysql'
-import { TLS_PARAMS as PG_TLS_PARAMS } from './pg'
+import { TLS_PARAMS as MONGODB_TLS_PARAMS } from '../dialects/mongodb/ssl'
+import { TLS_PARAMS as MYSQL_TLS_PARAMS } from '../dialects/mysql/ssl'
+import { TLS_PARAMS as PG_TLS_PARAMS } from '../dialects/postgres/ssl'
 
 export type SslSetting = 'off' | 'on' | 'unverified'
 
-// WARN: Sync with the options `ssl/<engine>.ts` parses.
+// WARN: Sync with the options `dialects/<dialect>/ssl.ts` parses.
 const SSL_OPTIONS: Partial<
   Record<Dialect, Partial<Record<SslSetting, string>>>
 > = {

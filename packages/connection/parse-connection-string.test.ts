@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 
+import { parseSSLConfig } from './dialects/mssql/ssl'
 import { getDriverConfig } from './parse-connection-string'
-import { parseSSLConfig } from './ssl/mssql'
 
 describe('getDriverConfig', () => {
   it('should parse basic connection string', () => {

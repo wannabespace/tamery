@@ -4,8 +4,8 @@ import { redactSecrets } from '@tamery/shared/sanitize-log'
 
 import type { ConnectionParts } from './connection-parts'
 import { NETWORK_RULES } from './diagnose-network'
-import { SQLITE_RULES } from './diagnose-sqlite'
 import type { Diagnosis, DiagnosisContext, DiagnosisRule } from './diagnosis'
+import { SQLITE_RULES } from './dialects/sqlite/diagnose'
 import { getHostHint, isInternetHost, isLocalHost } from './hosts'
 import { SSH_RULES } from './ssh/diagnose'
 import {

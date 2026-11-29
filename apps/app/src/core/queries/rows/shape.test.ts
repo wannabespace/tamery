@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 
-import { prepareQuery } from '@tamery/connection/queries/dialects/clickhouse/prepare-query'
+import { prepareQuery } from '@tamery/connection/dialects/clickhouse/prepare-query'
 import { coldDialect } from '@tamery/connection/queries/kysely'
 import { Dialect } from '@tamery/shared/enums/connection-type'
 
