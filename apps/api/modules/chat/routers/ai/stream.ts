@@ -7,7 +7,6 @@ import {
   MODEL_UNAVAILABLE_MESSAGE,
 } from '@tamery/ai/models'
 import { parseAttachmentRef } from '@tamery/shared/attachments'
-import { runInBackground } from '@tamery/shared/background'
 import { validateUIMessages } from 'ai'
 import { type } from 'arktype'
 import { Effect, Schema } from 'effect'
@@ -15,6 +14,7 @@ import { Effect, Schema } from 'effect'
 import { aiPermissionsMiddleware, orpc, paidAiMiddleware } from '~/orpc'
 import { mapTaggedErrors } from '~/orpc/errors'
 import { requirePermissionMiddleware } from '~/orpc/permissions'
+import { BackgroundWork } from '~/platform/background'
 import { runtime } from '~/runtime'
 
 import { Attachments } from '../../attachments'
@@ -104,6 +104,7 @@ export const stream = orpc
             return yield* Effect.fail(errors.BAD_REQUEST())
           }
 
+          const background = yield* BackgroundWork
           const persist = yield* ChatPersist
           const attachments = yield* Attachments
           const owner = { chatId: input.chatId, userId: context.user.id }
@@ -125,7 +126,7 @@ export const stream = orpc
                 ...owner,
                 message: stored.message,
               })
-              runInBackground(stored.copy())
+              yield* background.fork(stored.copy)
             }),
             settings: input,
           })

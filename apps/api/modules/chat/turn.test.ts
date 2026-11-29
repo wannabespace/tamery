@@ -31,6 +31,7 @@ const markStopped = mock(() => Effect.void)
 const { ChatStream } = await import('@tamery/ai/features')
 const { Credits } = await import('~/modules/billing')
 const { mapTaggedErrors } = await import('~/orpc/errors')
+const { BackgroundWork } = await import('~/platform/background')
 const { Attachments } = await import('./attachments')
 const { ChatCompaction } = await import('./compaction')
 const { ChatPersist } = await import('./persist')
@@ -42,6 +43,7 @@ const turns = await ManagedRuntime.make(
   ChatTurn.layer.pipe(
     Layer.provide(
       Layer.mergeAll(
+        BackgroundWork.layer,
         Layer.succeed(ChatStream, {
           begin: () =>
             Effect.sync(() =>
