@@ -57,7 +57,6 @@ export const ChatMessages = ({
 }) => {
   const transcriptRef = useRef<HTMLDivElement>(null)
   const last = messages.at(-1)
-  // WARN: A change runs as the user's message, so only where `onEdit` says the chat takes one.
   const skipped = onEdit && {
     ran: new Set(
       messages.flatMap((message) =>
@@ -76,7 +75,7 @@ export const ChatMessages = ({
           <MessageScrollerContent
             role="log"
             aria-label="Chat messages"
-            // WARN: The kit lint wants a static string here: keep in sync with CHAT_COLUMN.
+            // WARN: Keep in sync with CHAT_COLUMN: the kit lint wants a static string here.
             className="mx-auto w-full max-w-2xl gap-6 p-3"
           >
             {messages.map((message) =>

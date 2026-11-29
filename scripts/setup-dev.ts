@@ -39,7 +39,6 @@ const mainCheckoutRoot = (repoRoot: string) =>
     )
   )
 
-// WARN: A worktree copies the main checkout's real .env; .env.example points at localhost services that don't exist
 const createEnvFile = (
   envExamplePath: string,
   repoRoot: string,

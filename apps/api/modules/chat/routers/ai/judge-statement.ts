@@ -19,7 +19,6 @@ import { chatPersist } from '../../persist'
 import { chatSession } from '../../session'
 
 const REQUEST_LIMIT = 4000
-// WARN: The window judges a call as soon as the model makes it, which can be before the step's answer is stored.
 const STORED_CALL_WAIT_MS = 10_000
 const STORED_CALL_POLL_MS = 250
 
@@ -82,13 +81,13 @@ export const judgeStatement = orpc
     if (!(chat && stored)) {
       return null
     }
-    // WARN: Everything judged comes from the stored call, the stored transcript and the chat's own connection; the client only names the call.
+    // WARN: Judge only stored data: the client only names the call.
     const connection = await chatSession.connection({
       connectionResourceId: chat.connectionResourceId,
       userId: context.user.id,
     })
     const { statement } = stored.call.input
-    // WARN: Auto runs the whole statement, so one longer than the judge reads waits for Run.
+    // WARN: Auto runs the whole statement, so one longer than the judge reads must wait for Run.
     if (
       stored.call.input.connectionId !== connection.id ||
       statement.length > REQUEST_LIMIT

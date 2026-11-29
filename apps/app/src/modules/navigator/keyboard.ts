@@ -73,7 +73,6 @@ export const useNavigatorSearch = ({
   onClear,
 }: {
   activeId?: string
-  // WARN: An `open` row's children must follow it directly.
   nodes: { id: string; open?: boolean }[]
   search: string
   onBack?: () => void
@@ -103,7 +102,6 @@ export const useNavigatorSearch = ({
   const index = nodes.findIndex((candidate) => candidate.id === highlighted)
   const node = nodes[index]
 
-  // WARN: A virtualized list must keep the highlighted row rendered, or Enter and ⌘. find nothing.
   const highlightedControl = () =>
     document.querySelector<HTMLElement>(`#${CSS.escape(highlightedControlId)}`)
 

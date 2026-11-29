@@ -54,7 +54,6 @@ const getKey = async () => {
   if (stored.key !== null) {
     return stored.key
   }
-  // WARN: A new key would leave every secret in the file unreadable for good.
   if (fs.existsSync(configFiles.vault)) {
     throw new Error(
       'The machine key is gone from the keychain, so the saved secrets cannot be read. Run `tamery logout` to start over.'
@@ -81,7 +80,7 @@ const readData = (key: string): VaultData =>
       )
     : EMPTY
 
-/** WARN: Key and file are read on every call, never cached: `tamery login` and `tamery logout` replace both from another process while a machine runs. */
+/** WARN: Never cached: `tamery login` and `tamery logout` replace key and file from another process while a machine runs. */
 const read = async () =>
   fs.existsSync(configFiles.vault) ? readData(await getKey()) : EMPTY
 

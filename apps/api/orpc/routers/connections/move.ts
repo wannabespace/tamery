@@ -28,7 +28,7 @@ export const move = orpc
     const where = eq(connections.id, input.id)
 
     const fromWorkspaceId = await db.transaction(async (tx) => {
-      // WARN: Locked until the re-encrypted string lands: an edit or move racing this one would write under the key it read before.
+      // WARN: Locked until the re-encrypted string lands, or a racing edit or move writes under the old key.
       const [found] = await tx
         .select({
           connectionString: connections.connectionString,
@@ -82,14 +82,14 @@ export const move = orpc
       revokeNonEditorShares(input.workspaceId),
     ])
 
-    // WARN: A member of both gets the row as an insert (an upsert) only: a delete would wipe the secrets their device keeps for it.
+    // WARN: A member of both gets only the insert: a delete would wipe the secrets their device keeps.
     await Promise.all([
       publishConnections({
         type: 'delete',
         userIds: sourceMembers.filter((id) => !targetMembers.includes(id)),
         where,
       }),
-      // WARN: Scoped to the target: a later move may already have taken the row on, and its members are not these.
+      // WARN: Scoped to the target: a later move may already have taken the row on.
       publishConnections({
         type: 'insert',
         userIds: targetMembers,

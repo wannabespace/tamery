@@ -13,7 +13,6 @@ interface DataSkippingIndices {
   table: string
   name: string
   type: string
-  /** WARN: Missing before 23.x, where `type` carries no parameters. */
   type_full?: string
   expr: string
   granularity: string

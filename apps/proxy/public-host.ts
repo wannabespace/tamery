@@ -51,7 +51,7 @@ const publicAddresses = async (
 
 const guardedConnect = async ({ host, port }: Destination) => {
   const [address] = await publicAddresses(host)
-  // WARN: Set here: the facade `tunnelSocket` hands the driver makes its own `setKeepAlive` and `setNoDelay` calls no-ops.
+  // WARN: Set here: the `tunnelSocket` facade makes the driver's own `setKeepAlive` and `setNoDelay` no-ops.
   return connect({
     family: address.family,
     host: address.address,
@@ -61,7 +61,7 @@ const guardedConnect = async ({ host, port }: Destination) => {
   })
 }
 
-// WARN: Every socket a driver opens dials an address checked just before, which stops DNS rebinding and literal private replica-set members; Oracle and libsql open their own sockets and skip it.
+// WARN: Every driver socket dials an address checked just before, against DNS rebinding; Oracle and libsql open their own sockets and skip it.
 export const guardedForwarding = (
   connectionString: string
 ): Promise<Forwarding> => {
@@ -77,7 +77,7 @@ export const guardedForwarding = (
   })
 }
 
-// WARN: Not authoritative: `guardedConnect` re-checks every socket. An empty host is refused because drivers fall back to localhost.
+// WARN: Not authoritative: `guardedConnect` re-checks every socket. An empty host is refused: drivers fall back to localhost.
 export const assertReachable = async (connectionString: string) => {
   const { host, scheme, searchParams } = readConnectionString(connectionString)
   if (FILE_PARAMS.some((param) => searchParams.has(param))) {
@@ -92,7 +92,7 @@ export const assertReachable = async (connectionString: string) => {
         'The cloud proxy cannot sign in with AWS, OIDC or Kerberos credentials. Run `tamery machine` or open this connection in the desktop app.',
     })
   }
-  // WARN: An SRV name has no address of its own: the servers it lists are checked by `guardedConnect` as the driver dials them.
+  // WARN: An SRV name has no address: `guardedConnect` checks the servers it lists as the driver dials them.
   if (host && scheme === SRV_SCHEME) {
     return
   }

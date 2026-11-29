@@ -25,10 +25,7 @@ import {
 } from './pairing'
 import { ensureConnected, forget, statusQueryOptions, toStatus } from './status'
 
-/**
- * WARN: A Full string is sent only when the user saved or allowed it here: the machine runs a file or machine login only as this
- * user saved it, and the synced copy may be another member's edit. A row not loaded yet counts as synced.
- */
+/** WARN: Send a full string only when the user saved or allowed it here: the machine runs a file or machine login only as this user saved it. */
 const getCompleteString = (connectionId: string, savedHere: boolean) => {
   const { connectionsCollection, connectionStringsCollection } =
     getCollections()
@@ -166,7 +163,6 @@ const getThisComputerAccount = async () => {
 
 export const machine = {
   client: getPairedClient,
-  /** WARN: Throws when the machine kept nothing: it restarted since finding the database, or `found` is not on its computer or not the saved string's server. */
   keepFoundPassword: async (input: {
     connectionId: string
     connectionString: string
@@ -227,7 +223,7 @@ export const machine = {
       toStatus(info)
     )
     machinePairings.set((all) => ({ ...all, [info.id]: pairing }))
-    // WARN: What failed for want of this pairing stays failed for an error boundary until dropped.
+    // WARN: Drop what failed for want of this pairing, or an error boundary keeps it failed.
     const { connectionMachinesCollection, connectionStringsCollection } =
       getCollections()
     for (const row of connectionMachinesCollection.toArray) {

@@ -212,7 +212,6 @@ const closingParen = (words: string[], open: number) => {
   return -1
 }
 
-// WARN: Null means the header cannot be read back (wrapped source, no IS/AS), so the routine opens read-only.
 export const oracleRoutineParts = (source: string) => {
   const { name, tokens } = plsqlHeader(source)
   const words = tokens.map((token) =>

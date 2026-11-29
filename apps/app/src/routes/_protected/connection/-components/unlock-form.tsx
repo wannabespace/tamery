@@ -25,7 +25,7 @@ export const UnlockForm = ({ scope }: { scope: 'credentials' | 'details' }) => {
   const { mutateAsync } = useMutation({
     meta: { event: `connection_${scope}_saved` },
     mutationFn: async (saved: { connectionString: string }) => {
-      // WARN: Keeps the row's `updatedAt`: an unlock never touches the synced row.
+      // WARN: Keep the row's `updatedAt`: an unlock never touches the synced row.
       const opened = await saveConnectionString({
         connectionId: connection.id,
         connectionString: saved.connectionString,

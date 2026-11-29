@@ -9,10 +9,7 @@ import { memoize } from 'memoza'
 export const isLoopbackUrl = (url: string) =>
   LOOPBACK_HOST.test(URL.parse(url)?.host ?? '')
 
-/**
- * WARN: Off this computer only `https://` keeps queries and secrets off the wire, and userinfo would hide the real host. On it only
- * `127.0.0.1`, where the machine listens: `localhost` may resolve to `::1`, where any other process can.
- */
+/** WARN: Off this computer only `https://` without userinfo; on it only `127.0.0.1`, since `localhost` may resolve to `::1`, where any process can listen. */
 export const parseMachineUrl = (raw: string) => {
   const url = URL.parse(raw.trim())
   if (!url || url.username || url.password) {

@@ -14,7 +14,7 @@ interface FieldType {
   position: number
 }
 
-/** WARN: BSON's internal Timestamp would read as a date column; it edits as the Extended JSON it arrives in. */
+/** WARN: BSON's internal Timestamp would read as a date column; it edits as Extended JSON. */
 const AS_JSON = new Set(['null', 'timestamp'])
 
 const fieldTypeOf = (types: FieldType[]) => {

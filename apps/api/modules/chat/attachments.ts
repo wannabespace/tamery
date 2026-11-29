@@ -31,7 +31,7 @@ const PDF_TEXT = { max: 400_000, pages: 300, perPage: 100 } as const
 
 const MODEL_COPY_TIMEOUT_MS = 20_000
 
-// WARN: A link stays the same through a week, so the transcript prefix does not change with it.
+// WARN: A link changes only weekly, so the cached transcript prefix stays the same.
 const LINK_WEEK_SECONDS = 7 * 24 * 60 * 60
 
 const bucket = new S3Client({
@@ -47,7 +47,7 @@ interface Ref {
   id: string
 }
 
-// WARN: Model copies sit beside the stored file under the chat's prefix, so the purge job deletes them together.
+// WARN: Model copies sit under the chat's prefix, so the purge job deletes them with the file.
 const keysOf = async (ref: Ref) => {
   const chat = await db.query.chats.findFirst({
     columns: { createdAt: true, id: true },
@@ -64,7 +64,6 @@ type Keys = NonNullable<Awaited<ReturnType<typeof keysOf>>>
 const linkKey = (secret: string) =>
   Buffer.from(hkdfSync('sha256', secret, '', 'tamery/attachment-link/v1', 32))
 const keyring = parseKeyring(env.ENCRYPTION_SECRET)
-// WARN: Signed with the current key, opened under any key of the keyring: a link outlives a rotation until its key is dropped.
 const signingKey = linkKey(keyring.current)
 const openingKeys = keyring.all.map(linkKey)
 
@@ -76,7 +75,7 @@ const signature = (key: Buffer, ref: Ref, expires: number) =>
 export const attachmentLink = (ref: Ref, mediaType: string) => {
   const expires =
     (Math.floor(Date.now() / 1000 / LINK_WEEK_SECONDS) + 3) * LINK_WEEK_SECONDS
-  // WARN: OpenRouter takes an image link only when its path ends in an image extension; the AI SDK downloads and inlines any other.
+  // WARN: OpenRouter takes an image link only when its path ends in an image extension.
   return `${env.API_URL}/attachments/${ref.chatId}/${ref.id}.${mediaType.split('/')[1]}?expires=${expires}&sig=${signature(signingKey, ref, expires)}`
 }
 
@@ -114,7 +113,7 @@ const storeModelCopy = async (
   signal: AbortSignal
 ) => {
   if (mediaType === 'application/pdf') {
-    // WARN: pdf.js parses without yielding to the event loop, so only a worker can be stopped at the time limit.
+    // WARN: pdf.js parses without yielding, so only a worker can be stopped at the time limit.
     const worker = new Worker(new URL('pdf-text.ts', import.meta.url))
     signal.addEventListener('abort', () => worker.terminate(), { once: true })
     const job = { bytes: new Uint8Array(bytes), maxPages: PDF_TEXT.pages }
@@ -156,7 +155,7 @@ const withinTime = async (work: (signal: AbortSignal) => Promise<void>) => {
   await Promise.race([work(signal), once(signal, 'abort')])
 }
 
-// WARN: One copy at a time on an instance, across all its requests, so concurrent turns never decode several large files at once.
+// WARN: One copy at a time per instance, so concurrent turns never decode several large files at once.
 let copying = Promise.resolve()
 
 const isOwnTurn = (message: AppUIMessage) =>
@@ -201,7 +200,7 @@ export const attachments = {
     const keys = await keysOf(ref)
     return !!keys && bucket.file(keys.file).exists()
   },
-  // WARN: Only the chat stream and compaction may call this: everything else reads the stored transcript, where a file is never the user's words.
+  // WARN: Only the chat stream and compaction: elsewhere a file must never read as the user's words.
   forModel: async (messages: AppUIMessage[]) => {
     const fresh = await freshFiles(messages)
     return Promise.all(
@@ -236,7 +235,7 @@ export const attachments = {
       )
     )
   },
-  // WARN: Whether the file is still in the chat is the caller's to check.
+  // WARN: Checks the signature only; the caller checks the file is still in the chat.
   isSigned: (ref: Ref, expires = '', signed = '') =>
     Number(expires) > Date.now() / 1000 &&
     openingKeys.some((key) =>
@@ -263,7 +262,7 @@ export const attachments = {
     }
     return bucket.file(keys.file).bytes()
   },
-  // WARN: Call `copy` only once the turn no longer waits on it; until then the file reaches the model as sent.
+  // WARN: Call `copy` only once the turn no longer waits on it.
   store: async (chatId: string, message: AppUIMessage) => {
     const files: { bytes: Buffer; keys: Keys; mediaType: string }[] = []
     const stored = await mapParts(message, async (part) => {

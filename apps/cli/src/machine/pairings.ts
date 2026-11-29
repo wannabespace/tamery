@@ -22,7 +22,7 @@ const readBrowsers = () =>
   configFiles.readAll(configFiles.browsers, browserFile)
 
 export const pairings = {
-  /** WARN: Only after someone allowed it (`approvals`). */
+  /** WARN: Only after an approval (`approvals`). */
   add: (label: string) => {
     const secret = randomBytes(32).toString('base64url')
     const browserId = randomUUID()

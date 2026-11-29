@@ -19,7 +19,6 @@ export const useTypeToFocus = ({
     if (
       isActive &&
       focused &&
-      // WARN: A question card in an answer takes its own letter keys.
       !event.defaultPrevented &&
       !focused.closest(TAKES_TYPING) &&
       (focused === document.body ||

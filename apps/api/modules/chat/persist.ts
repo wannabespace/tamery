@@ -29,7 +29,7 @@ export const chatPersist = {
     if (!target) {
       return
     }
-    // WARN: Parts go first and on their own: the cascade would drop them without an event, and a turn stored again under the same id would then show its old parts beside the new ones.
+    // WARN: Parts go first and on their own: the cascade drops them without an event, so a re-stored turn would show stale parts.
     const { deleted, parts } = await db.transaction(async (tx) => {
       const rows = await tx
         .select({ id: chatsMessages.id })
@@ -52,7 +52,6 @@ export const chatPersist = {
       await tx.delete(chatsMessages).where(inArray(chatsMessages.id, ids))
       return { deleted: ids, parts: deletedParts }
     })
-    // WARN: Newest first: while the edited message stays shown live, a later message still synced would otherwise list above it for a frame.
     for (const id of deleted) {
       for (const part of parts.filter(({ messageId }) => messageId === id)) {
         chatsMessagesPartsPublisher.publish(data.userId, {
@@ -129,7 +128,6 @@ export const chatPersist = {
       })
     }
   },
-  // WARN: Only the model's own output comes through here: a window's answer turn goes through `persistToolOutputs`.
   persistMessage: async (data: {
     chatId: string
     message: AppUIMessage
@@ -229,7 +227,7 @@ export const chatPersist = {
       chatsMessagesPartsPublisher.publish(data.userId, part)
     }
   },
-  // WARN: A window may only fill in tool call outputs: text, steps, usage and call inputs stay the server's, which turn limits and the approval judge read.
+  // WARN: A window may only fill in tool outputs: text, steps, usage and call inputs feed turn limits and the approval judge.
   persistToolOutputs: async (data: {
     chatId: string
     message: AppUIMessage

@@ -10,7 +10,6 @@ export const ProductCrop = ({
   className?: string
   stage?: boolean
 }) => (
-  // WARN: The mask clips to this box: the top padding is the room the window lifts into on hover.
   <div
     className={cn(
       'absolute mask-b-from-70%',

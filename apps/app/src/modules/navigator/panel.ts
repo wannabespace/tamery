@@ -5,7 +5,7 @@ import { navigatorOpenValue } from './stores'
 
 export const navigatorPanel: Panel = {
   Component: Navigator,
-  // WARN: Sync with settingsSidebarClassName's width in shell.tsx.
+  // WARN: Keep in sync with settingsSidebarClassName's width in shell.tsx.
   defaultSize: 280,
   id: 'navigator',
   label: 'navigator',

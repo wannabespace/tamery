@@ -33,7 +33,6 @@ export interface CopyDatabaseRequest {
 
 type Tool = 'pg_dump' | 'psql'
 
-// WARN: Packaged by `scripts/todesktop-after-pack.cjs`; Linux and dev builds have none and run the user's own from PATH.
 const BUNDLED_TOOLS = path.join(process.resourcesPath, 'postgres', 'bin')
 
 const POSTGRES_17 = 170_000
@@ -49,16 +48,15 @@ const listenLocally = async (tunnel: Forwarding) => {
     void silently(() => pipeline(local, tunnel.socket(), local))
   })
   await once(server.listen(0, '127.0.0.1'), 'listening')
-  // WARN: A TCP server listening on a port answers with AddressInfo, never a pipe name.
   const { port } = server.address() as AddressInfo
   return { close: () => server.close(), port }
 }
 
-/** WARN: The app's own pool connects first: it opens the tunnel, asks about an unknown host key and settles the TLS fallback the tools then reuse. */
+/** WARN: The app's pool connects first: it opens the tunnel, asks about unknown host keys and settles the TLS fallback the tools reuse. */
 const openEndpoint = async (connectionString: string) => {
   const { database, host, password, port, searchParams, user } =
     getDriverConfig(connectionString)
-  // WARN: libpq takes a key's passphrase only from a connection string or a service file, which would put it in argv or on disk.
+  // WARN: libpq takes a key passphrase only from a connection string or service file, which would put it in argv or on disk.
   if (searchParams.get('sslpassword')) {
     throw new Error(
       'Copy database cannot use a client key protected by a passphrase yet.'
@@ -225,7 +223,6 @@ export const copyDatabase = async (
       '',
     ].join('\n')
   )
-  // WARN: psql's failure first: once it stops, pg_dump only reports the broken pipe.
   const results = await Promise.allSettled([
     watchTool('psql', restore, log),
     dumped,

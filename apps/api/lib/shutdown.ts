@@ -11,7 +11,6 @@ const DRAIN_LIMIT_MS = 8000
 
 const drain = async () => {
   await drainBackground()
-  // WARN: close() sends the publishes handlers fired without awaiting.
   await Promise.allSettled([redis.close(), posthog?.shutdown()])
 }
 

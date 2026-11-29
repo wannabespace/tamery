@@ -1,11 +1,10 @@
 export const PORTS = {
-  /** WARN: Beside `MACHINE`, so `tamery machine` and the desktop app can both serve one computer. */
   DESKTOP_MACHINE: 26_382,
   MACHINE: 26_380,
   MCP: 26_381,
 } as const
 
-/** WARN: Here, not in `./machine`, whose ArkType schemas would load into the desktop main process at startup. */
+/** WARN: Not in `./machine`, whose ArkType schemas would load into the desktop main process at startup. */
 export const MACHINE_RPC_PATH = '/rpc'
 
 /** WARN: A website rebinding its own domain to 127.0.0.1 arrives with its own Host. */

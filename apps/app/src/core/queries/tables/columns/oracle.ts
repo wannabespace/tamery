@@ -47,7 +47,7 @@ export const oracleColumns = async (
   db: Kysely<OracleDatabase>,
   filter: ColumnsFilter
 ) => {
-  // WARN: The dictionary views check privileges per row, so each one is held to the schemas the read covers.
+  // WARN: The dictionary views check privileges per row, so keep each to the schemas the read covers.
   const owners = filter ? [filter.schema] : userSchemas(db)
 
   const query = await db

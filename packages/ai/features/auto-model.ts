@@ -23,7 +23,7 @@ import { logProviderError } from '../provider-error'
 import type { JevUsage } from './jev'
 import { askJev } from './jev'
 
-// WARN: One level per model of `AUTO_CHAT_MODELS` and effort of `AUTO_CHAT_EFFORTS`, in the same order.
+// WARN: One level per `AUTO_CHAT_MODELS` and `AUTO_CHAT_EFFORTS` entry, in the same order.
 const DIFFICULTY = {
   criteria: [
     'A lookup or one simple query: count rows, show a table, find a record, explain a column',
@@ -70,7 +70,7 @@ interface ChatPick {
   model: ChatModelId
 }
 
-/** WARN: A chat never steps down a model tier: a lighter model would read the whole history again without the previous model's prompt cache. */
+/** WARN: Never step down a model tier: a lighter model rereads the whole history without the prompt cache. */
 export const pickChatModel = async (data: {
   effort?: ChatEffort
   keys: AiKey[]

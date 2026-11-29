@@ -17,7 +17,7 @@ export const stripe = env.STRIPE_SECRET_KEY
     })
   : null
 
-// WARN: A call made while holding a database lock keeps the lock and a pool connection as long as it runs, so it gets far less than the client's 80 s and 2 retries.
+// WARN: A call under a database lock holds the lock and a pool connection as long as it runs.
 export const STRIPE_UNDER_LOCK = { maxNetworkRetries: 1, timeout: 15_000 }
 
 export const LOCK_TIMEOUT = sql`SET LOCAL lock_timeout = '5s'`
@@ -31,7 +31,7 @@ export const timedOutUnderLock = (error: unknown) =>
     'code' in error.cause &&
     error.cause.code === LOCK_NOT_AVAILABLE)
 
-// WARN: A caller holding the user row's lock passes its transaction and `STRIPE_UNDER_LOCK`.
+// WARN: Under the user row's lock, pass that `tx` and `STRIPE_UNDER_LOCK`, or the update waits on the lock.
 export const getStripeCustomerId = async (
   client: Stripe,
   userId: string,

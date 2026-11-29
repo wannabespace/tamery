@@ -69,7 +69,6 @@ const ShortcutTooltip = ({
   )
 }
 
-// WARN: Pass no `shortcut` while the control is disabled or the key does not fire here.
 const Tooltip = ({
   shortcut,
   ...props

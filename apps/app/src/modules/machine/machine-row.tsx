@@ -116,7 +116,6 @@ export const MachineRow = ({
   return (
     <>
       <SettingsRow
-        // WARN: A title is a flex row: one span keeps the version in the sentence.
         title={
           <span>
             {name}

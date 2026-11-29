@@ -79,7 +79,7 @@ const capabilities: Record<Dialect, ConnectionCapabilities> = {
     systemSchemas: [],
     triggers: noTriggers,
   },
-  // WARN: DuckDB adds no constraint to a table it created, and alters no column an index or key covers.
+  // WARN: DuckDB adds no constraint to an existing table, nor alters a column an index or key covers.
   [Dialect.DuckDB]: {
     columnTypes: COLUMN_TYPE_CAPABILITIES[Dialect.DuckDB],
     constraintKinds: CONSTRAINT_KINDS,
@@ -142,7 +142,7 @@ const capabilities: Record<Dialect, ConnectionCapabilities> = {
     constraintKinds: CONSTRAINT_KINDS,
     defaultSchema: 'dbo',
     fixedConstraintNames: {},
-    // WARN: renameViews stays off: sp_rename leaves the old name in the view's stored definition, which a refresh or scripted recreate brings back.
+    // WARN: No renameViews: sp_rename leaves the old name in the view's stored definition.
     flags: [
       'alterColumns',
       'comments',
@@ -245,7 +245,7 @@ const capabilities: Record<Dialect, ConnectionCapabilities> = {
     constraintKinds: CONSTRAINT_KINDS,
     defaultSchema: LOGIN_SCHEMA,
     fixedConstraintNames: {},
-    // WARN: renameViews stays off: RENAME reaches only the session's own schema, and ALTER VIEW cannot rename.
+    // WARN: No renameViews: RENAME reaches only the session's own schema, and ALTER VIEW cannot rename.
     flags: [
       'alterColumns',
       'comments',

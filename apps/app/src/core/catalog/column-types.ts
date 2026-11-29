@@ -163,7 +163,7 @@ export const COLUMN_TYPE_CAPABILITIES: Record<Dialect, ColumnTypeCapabilities> =
       xml: null,
       zoned: /\bDateTime/u,
     },
-    // WARN: DuckDB reads a blob as its `\x` text, and edits a list, struct or map as JSON, which casts back from text.
+    // WARN: DuckDB reads a blob as `\x` text; a list, struct or map edits as JSON, which casts back from text.
     [Dialect.DuckDB]: {
       array: { close: '[]', open: '' },
       boolean: /^BOOLEAN$/iu,
@@ -181,7 +181,7 @@ export const COLUMN_TYPE_CAPABILITIES: Record<Dialect, ColumnTypeCapabilities> =
       xml: null,
       zoned: / WITH TIME ZONE$/iu,
     },
-    // WARN: BSON type names as `$type` reports them; a binary value stays Extended JSON, so it edits as JSON.
+    // WARN: Names as `$type` reports them; a binary value stays Extended JSON, so it edits as JSON.
     [Dialect.MongoDB]: {
       array: null,
       boolean: /^bool$/u,
@@ -225,20 +225,18 @@ export const COLUMN_TYPE_CAPABILITIES: Record<Dialect, ColumnTypeCapabilities> =
       enum: mysqlEnum,
       id: 'int auto_increment',
       incomparable: null,
-      // WARN: FLOAT compares as DOUBLE, so 0.1 never equals the 0.1 it reads back as; JSON compares an object with the bound text.
+      // WARN: FLOAT compares as DOUBLE, so `=` misses the 0.1 it reads back; JSON compares an object with the bound text.
       inexact: /^(?:float|json)$/iu,
       json: JSON_COLUMN_TYPE,
       neverNullable: null,
       options: COLUMN_TYPES[Dialect.MySQL],
-      // WARN: MariaDB's native UUID; MySQL has none.
       uuid: /^uuid$/iu,
       xml: null,
-      // WARN: TIMESTAMP holds an instant, but MariaDB refuses an offset in its text.
+      // WARN: MariaDB refuses an offset in TIMESTAMP text.
       zoned: null,
     },
     [Dialect.Oracle]: {
       array: null,
-      // WARN: 23ai's own BOOLEAN; before it a flag is a NUMBER(1) like any other number.
       boolean: /^BOOLEAN$/iu,
       bytes: /^(?:BLOB|(?:LONG )?RAW)\b/iu,
       dateKeywords: null,

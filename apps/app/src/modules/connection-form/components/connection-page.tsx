@@ -95,7 +95,7 @@ export const ConnectionPage = ({
   // WARN: Through the form element, not `form.handleSubmit()`: only then does the kit Form focus the first invalid field.
   const submit = () => formRef.current?.requestSubmit()
 
-  // WARN: Declared before usePasteConnection, so a connection link's paste focuses its first missing field after this.
+  // WARN: Before usePasteConnection, so a pasted link's focus on its first missing field runs after this.
   useEffect(() => {
     if (policy.firstField) {
       focusField(policy.firstField)

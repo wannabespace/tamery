@@ -70,7 +70,6 @@ const readSet = async (
         rows: [],
       }
     }
-    // WARN: The converter gets a JSON column's type without its alias, so it is read here.
     const json = result.columnTypes().map((type) => type.alias === 'JSON')
     const rows: unknown[][] = []
     for await (const chunk of result.yieldConvertedRows(getConverter())) {

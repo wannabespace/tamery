@@ -44,7 +44,7 @@ export const openStatement = ({
   show(resource.id, tabId)
 }
 
-// WARN: None may save or change data: each only opens or exports something for the user.
+// WARN: None may save or change data: each only opens or exports something.
 export const appActions = {
   createShare: ({ schema, table, ...target }: Input<'create_share'>) => {
     const { resource } = resolveResource(target)

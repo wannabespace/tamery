@@ -22,7 +22,6 @@ const lastStep = (message: AppUIMessage) =>
     message.parts.findLastIndex((part) => part.type === 'step-start') + 1
   )
 
-// WARN: The parent sees only the report, so it must be the whole conversation after the task, or the parent reads the extra work as the subagent's own and loses the answer.
 const getReport = (messages: AppUIMessage[]) =>
   messages
     .slice(1)
@@ -93,7 +92,7 @@ export const spawnSubagent = async ({
       } else if (message.parts.some(awaitsUser)) {
         setSubagentStatus(chatId, 'waiting')
       } else if (!lastStep(message).some(isToolUIPart)) {
-        // WARN: The queue for the subagent runs before it reports, or its answer never reaches the parent; it is sent here because the chat view may be closed.
+        // WARN: Send the subagent's queue before it reports, or its answer never reaches the parent; the chat view may be closed.
         const [next, ...rest] = chatQueueStore(chatId).get()
         if (next) {
           chatQueueStore(chatId).set(rest)

@@ -157,7 +157,7 @@ export const chatModelVariations = (id: ChatModelId) => {
   }
 }
 
-/** WARN: Raised toward 1, a turn compacting at the cap has no room left for its answer and tool steps before the window overflows. */
+/** WARN: Toward 1, a turn compacting at the cap has no room for its answer and tool steps before the window overflows. */
 const COMPACT_SHARE = 0.8
 
 export const MIN_COMPACT_AT = 50_000
@@ -212,7 +212,6 @@ const CHAT_FALLBACKS: ChatModelId[] = [
 
 export const FIM_MODEL = 'codestral-latest'
 
-/** WARN: Recorded under the provider prefix LiteLLM prices it by. */
 export const FIM_PRICED_ID = `mistral/${FIM_MODEL}`
 
 export const MODEL_IDS = {

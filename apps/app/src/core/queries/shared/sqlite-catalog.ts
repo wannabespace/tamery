@@ -12,7 +12,7 @@ const eb = expressionBuilder<SqliteDatabase>()
 export const pragma = <Name extends keyof Pragmas>(name: Name, ref: string) =>
   sql<Pragmas[Name]>`${sql.raw(`pragma_${name}`)}(${sql.ref(ref)})`
 
-/** WARN: Every primary key has a backing index except a rowid table's INTEGER PRIMARY KEY, which is the rowid itself (`INTEGER PRIMARY KEY DESC` is not). */
+/** WARN: Every primary key has a backing index except a rowid table's INTEGER PRIMARY KEY (`INTEGER PRIMARY KEY DESC` has one). */
 export const keyIndexed = (table: string) =>
   eb.exists(
     eb
@@ -21,10 +21,7 @@ export const keyIndexed = (table: string) =>
       .where('key_index.origin', '=', 'pk')
   )
 
-/**
- * WARN: SQLite's own objects carry an exact `sqlite_` prefix and Cloudflare D1's an `_cf_` one, which D1 refuses to read, so a
- * catalog read that touches one fails whole. `LIKE` cannot match either, since `_` is its wildcard.
- */
+/** WARN: Touching SQLite's `sqlite_` or D1's `_cf_` objects (D1 refuses them) fails the whole read, and `LIKE` cannot match them: `_` is a wildcard. */
 export const userTables = (
   db: Kysely<SqliteDatabase>,
   types: Exclude<Pragmas['table_list']['type'], 'shadow'>[]

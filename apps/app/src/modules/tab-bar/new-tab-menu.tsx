@@ -41,7 +41,6 @@ import { schemaGroups } from '~/core/tabs/kinds'
 import { startNewChat } from '~/modules/chat/open-chat'
 import { newQueryAction } from '~/modules/runner/lib/new-query'
 
-// WARN: A database can hold thousands of tables, and rendering them all freezes the window.
 const MAX_TABLES = 50
 
 interface TablesAndSchemas {

@@ -55,7 +55,6 @@ const toTurns = (messages: AppUIMessage[]) => {
   return turns
 }
 
-// WARN: `transcript` scopes ⌥↑ and ⌥↓ to the messages, since in the composer they move the caret.
 export const TurnRail = ({
   messages,
   transcript,
@@ -103,10 +102,8 @@ export const TurnRail = ({
   }
 
   return (
-    // WARN: Sized by the scroller, not the viewport, so the rail hides where it would sit over the column's text.
     <div className="@container pointer-events-none absolute inset-0">
       <Tooltip open={isPreviewing ? false : undefined} shortcut={shortcuts}>
-        {/* WARN: Holding ⌘ alone opens this tooltip: on hover it would cover the preview, which carries the shortcuts itself. */}
         <TooltipTrigger
           disabled
           render={

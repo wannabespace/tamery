@@ -62,7 +62,7 @@ const createSyncTracker = (): SyncTracker => {
   }
 }
 
-// WARN: Every persisted collection must pass this one version, or they reset each other's tables on every boot; bumping it wipes local data.
+// WARN: Every persisted collection must pass this one version, or they reset each other's tables; bumping it wipes local data.
 export const PERSISTED_SCHEMA_VERSION = 2
 
 export type SyncMessage<T> =
@@ -117,7 +117,7 @@ export const syncCollectionOptions = <T extends { updatedAt: Date }>(
           write({ key: item.key, type: 'delete' })
           return
         }
-        // WARN: Always an upsert: `push` may already have written the row as synced, and an `insert` of a differing value throws DuplicateKeySyncError.
+        // WARN: Always an upsert: `push` may already have written the row, and a differing `insert` throws DuplicateKeySyncError.
         write({ type: 'update', value: item.value })
         tracker.markSynced(config.getKey(item.value), item.value.updatedAt)
       }
@@ -151,7 +151,7 @@ export const syncCollectionOptions = <T extends { updatedAt: Date }>(
         const catchUp = async () => {
           try {
             await collection.toArrayWhenReady()
-            // WARN: Server versions, not visible rows: an unsent insert would come back as a delete racing the outbox, and a pending edit or delete as a new row overwriting the replay.
+            // WARN: Server versions, not visible rows: pending inserts, edits and deletes would otherwise race the outbox.
             const rows = [...collection._state.syncedData.values()].map(
               (item) => ({ id: config.getKey(item), updatedAt: item.updatedAt })
             )
@@ -248,7 +248,7 @@ export const syncCollectionOptions = <T extends { updatedAt: Date }>(
           return
         }
 
-        // WARN: The server stamps `updatedAt`: the optimistic row's would make the next catch-up resend this row.
+        // WARN: Keep the server's `updatedAt`: the optimistic one makes the next catch-up resend this row.
         if (mutation.type === 'update') {
           const stored = await serverMutation('update')(
             mutation.key,

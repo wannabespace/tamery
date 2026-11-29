@@ -96,7 +96,7 @@ const Trail = ({
     <div className="flex min-h-0 flex-col">
       <div className="flex h-9 shrink-0 items-center gap-1 border-b px-1.5">
         <div
-          // WARN: The compiler memoizes the ref callback, so remounting per hop is what re-runs it.
+          // WARN: The compiler memoizes the ref callback, so the per-hop key is what re-runs it.
           key={hops.length}
           ref={(node) => node?.scrollTo({ left: node.scrollWidth })}
           className="no-scrollbar flex min-w-0 flex-1 items-center overflow-x-auto"

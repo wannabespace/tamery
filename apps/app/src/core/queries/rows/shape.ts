@@ -51,7 +51,7 @@ const bindJsonAsText = (dialect: Dialect): BindValue => {
     if (value === undefined) {
       return sql`default`
     }
-    // WARN: Drafts hold parsed json like driver values do; bound as is, an array would become a SQL array and a string invalid json.
+    // WARN: Drafts hold parsed json: bound as is, an array becomes a SQL array and a string invalid json.
     return value !== null && json.test(columnType)
       ? JSON.stringify(value)
       : value
@@ -82,7 +82,6 @@ const oracleDateTimeType = /^(?:DATE|TIMESTAMP)\b/iu
 // WARN: The session's NLS formats put a space between date and time, so ISO's T fails with ORA-01861.
 const ISO_TIME_SEPARATOR = /(?<=^\d{4}-\d{2}-\d{2})T/u
 
-/** WARN: `undefined` binds the column's DEFAULT; MongoDB has none, so there the field is left out. */
 export const bindValue: Record<Dialect, BindValue> = {
   clickhouse: clickhouseBind(
     (columnType, json) =>
@@ -114,7 +113,7 @@ const NO_FORMAT_FUNCTION = /Unknown table function format\b/u
 
 const CLICKHOUSE_MAP_TYPE = /^Map\([^,(]+(?:\([^)]*\))?,\s*(?<value>.+)\)$/u
 
-// WARN: ClickHouse 21.12 has no `format()`. There only `JSONExtract` parses a value, and it writes the type's default for a misfit where `format(JSONEachRow)` rejects it. It cannot return a Map, so a Map is cast from its key-value pairs; a Map nested in another type stays unwritable there.
+// WARN: ClickHouse 21.12 has no `format()`: `JSONExtract` writes a misfit as the type's default instead of rejecting it, and returns no Map, so a nested Map stays unwritable.
 const bindClickhouseWithoutFormat = clickhouseBind((columnType, json) => {
   const map = CLICKHOUSE_MAP_TYPE.exec(columnType)?.groups
   return map
@@ -177,7 +176,7 @@ export const fromMongodbDocument = (
   Object.fromEntries(
     Object.entries(document).map(([field, value]) => [
       field,
-      // WARN: A mixed-type column has no single BSON type for toWire to rebuild from, so its values stay Extended JSON: collapsing an ObjectId to its hex would give it the grid key of a same-hex string _id, and a write could hit the wrong document.
+      // WARN: A mixed-type column stays Extended JSON: an ObjectId collapsed to hex would share a same-hex string _id's grid key, and a write could hit the wrong document.
       columns.find((column) => column.id === field)?.type === 'mixed'
         ? value
         : fromWire(value),
@@ -195,12 +194,10 @@ export const mongodbMatch = (
     )
   )
 
-/** WARN: Matches as SQL's `%term%` does on the other engines, with `%` and `_` still wildcards inside the term. */
 export const mongodbTextContains = (column: string, term: string) => ({
   [column]: { $options: 'i', $regex: likeToRegex(`%${term}%`) },
 })
 
-/** WARN: A column's unique constraint, unless one of that constraint's columns carries another: `rowIdentity` takes the columns sharing a name as the whole key. */
 export const uniqueKeyOf = (
   constraints: { column: string | null; name: string; type: string }[],
   column: string
@@ -224,10 +221,6 @@ type IdentityColumn = Pick<
   'id' | 'isArray' | 'isNullable' | 'primaryKey' | 'type' | 'unique'
 >
 
-/**
- * WARN: The columns a write finds a row by: its primary key where keys are unique, else a unique key with no nullable column, else every column `=` can compare.
- * `unique: false` means the match can reach identical rows too, so writes count first.
- */
 export const rowIdentity = (columns: IdentityColumn[], dialect: Dialect) => {
   const primary = columns.filter((column) => column.primaryKey)
   if (
@@ -252,7 +245,7 @@ export const rowIdentity = (columns: IdentityColumn[], dialect: Dialect) => {
   }
 }
 
-// WARN: SQL Server caps a statement at 2100 bound parameters, Cloudflare D1 (the tightest SQLite location) at 100.
+// WARN: SQL Server caps a statement at 2100 bound parameters, Cloudflare D1 at 100.
 const PARAMETER_LIMITS: Partial<Record<Dialect, number>> = {
   mssql: 2000,
   sqlite: 100,

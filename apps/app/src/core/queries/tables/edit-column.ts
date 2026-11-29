@@ -147,7 +147,6 @@ export const editColumnQuery = (target: EditColumnTarget) =>
           )
         }
       },
-      // WARN: DuckDB adds no key to a stored table.
       duckdb: target.reference
         ? unsupported('Foreign keys on a stored table')
         : async (db) => {

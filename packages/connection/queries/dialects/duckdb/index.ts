@@ -10,7 +10,6 @@ import { fileTransport } from './file'
 import { motherduckTransport } from './motherduck'
 import type { DuckdbTransport } from './run'
 
-// WARN: Security: only an empty host opens a file, whatever the scheme says, so no server opens one on its own disk.
 const getTransport = (connectionString: string): DuckdbTransport => {
   const { host, scheme } = readConnectionString(connectionString)
   if (!host) {

@@ -10,7 +10,6 @@ export const postgresConstraints = (db: Kysely<PostgresDatabase>) =>
     .selectFrom('pg_catalog.pg_constraint as con')
     .innerJoin('pg_catalog.pg_class as c', 'con.conrelid', 'c.oid')
     .innerJoin('pg_catalog.pg_namespace as n', 'c.relnamespace', 'n.oid')
-    // WARN: A check naming no column has no conkey, and still lists.
     .leftJoin('pg_catalog.pg_attribute as a', (join) =>
       join
         .onRef('a.attrelid', '=', 'con.conrelid')
@@ -82,7 +81,7 @@ export const postgresConstraints = (db: Kysely<PostgresDatabase>) =>
       sql<string | null>`pg_get_expr(con.conbin, con.conrelid)`.as(
         'expression'
       ),
-      // WARN: DEFERRABLE, NOT VALID, NO INHERIT and MATCH FULL have no form field; a drop-and-add would lose them.
+      // WARN: The form has no DEFERRABLE, NOT VALID, NO INHERIT or MATCH FULL; a drop-and-add would lose them.
       (eb) =>
         eb
           .or([

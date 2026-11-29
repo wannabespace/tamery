@@ -19,7 +19,7 @@ type AutoApproval = 'checking' | 'run'
 
 export const autoApprovalsStore = createStore<Record<string, AutoApproval>>({})
 
-// WARN: Cancel before a run: the pool holds one connection.
+// WARN: Cancel the estimate before a run: the pool holds one connection.
 export const estimateKey = (toolCallId: string) => [
   'agent-estimate',
   toolCallId,

@@ -30,7 +30,7 @@ export const usePlayback = (autoplay: boolean) => {
     onPointerLeave: () => {
       hovered.current = false
     },
-    // WARN: Hover starts on a real mouse move, never on enter: scrolling slides cards under a resting cursor (Chrome sends zero-movement moves), and touch drags move the pointer.
+    // WARN: Start hover on a real mouse move, never on enter: scrolling slides cards under a resting cursor (Chrome sends zero-movement moves), and touch drags move it.
     onPointerMove: (event: PointerEvent<HTMLDivElement>) => {
       const moved = event.movementX !== 0 || event.movementY !== 0
       if (event.pointerType !== 'mouse' || !moved || hovered.current) {

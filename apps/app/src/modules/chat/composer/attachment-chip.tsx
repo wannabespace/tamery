@@ -39,7 +39,6 @@ const useFile = (url: string, chip: RefObject<HTMLDivElement | null>) => {
   const ref = parseAttachmentRef(url)
   const isInView = useInView(chip, { once: true })
   const { data, status } = useQuery({
-    // WARN: An object URL is never revoked, so the query must outlive every chip showing it.
     gcTime: Infinity,
     queryFn:
       ref && isInView
@@ -79,7 +78,7 @@ export const AttachmentChip = ({
     if (!file) {
       return
     }
-    // WARN: The desktop app refuses new windows, so a PDF is saved rather than shown.
+    // WARN: The desktop app refuses new windows, so a PDF downloads instead.
     const link = document.createElement('a')
     link.href = file.url
     link.download = part.filename ?? 'attachment.pdf'

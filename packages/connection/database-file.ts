@@ -4,7 +4,7 @@ import { readConnectionString } from './parse-connection-string'
 
 const WINDOWS_DRIVE = /^[a-z]:\//iu
 
-// WARN: Security: a file string never has a host. The proxy refuses an empty host and the executor any other, so no server opens a file on its own disk.
+// WARN: Security: a file string never has a host; the transports open a file only for an empty host, so no server opens its own disk.
 export const databaseFile = {
   connectionString: (
     type: ConnectionType.DuckDB | ConnectionType.SQLite,

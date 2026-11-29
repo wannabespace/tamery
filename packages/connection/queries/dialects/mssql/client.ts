@@ -30,7 +30,6 @@ export const poolConfig = async (
         connector: (async (destination: Destination) => {
           const socket = tunnel.socketTo(destination)
           await once(socket, 'connect')
-          // WARN: tedious types a net.Socket but calls only the stream half and setKeepAlive, which the tunnel socket has.
           return socket as unknown as net.Socket
         }) as () => Promise<net.Socket>,
       }),

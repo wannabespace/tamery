@@ -12,10 +12,10 @@ const AUTHORIZATION =
   /(?<key>authorization\s*[:=]\s*(?:(?:basic|bearer|digest|negotiate)\s+)?)[^\s;&'"]+/giu
 const KEY_VALUE = /(?<key>(?<name>[\w%-]+)\s*=\s*)[^\s;&'"]+/gu
 const MAY_HOLD_SECRET = /[:=]/u
-// WARN: A failed Drizzle query ends its message with its bound values, session tokens among them, which may span lines and in a stack run up to the first frame.
+// WARN: A failed Drizzle query ends with its bound values, session tokens included, possibly over lines up to the first stack frame.
 const QUERY_PARAMS = /^(?<key>params: )[\s\S]*?(?=\n {4}at |$(?![\s\S]))/gmu
 
-/** WARN: The name is decoded first: a driver reads `%73sh_key` as `ssh_key`. */
+/** WARN: Decode the name first: a driver reads `%73sh_key` as `ssh_key`. */
 const redactWhenSecret = (match: string, key: string, name: string) =>
   SECRET_NAME.test(decodeURIComponentOrRaw(name)) ? `${key}[REDACTED]` : match
 
@@ -58,7 +58,7 @@ const redactor = deepRedact({
   stringTests: [{ pattern: MAY_HOLD_SECRET, replacer: redactSecrets }],
   transformers: {
     byConstructor: {
-      // WARN: Unconverted, an Error is logged as-is: a validation error's `invalidData` holds the whole raw input.
+      // WARN: Unconverted, an Error is logged as-is, and a validation error's `invalidData` holds the raw input.
       Error: [
         (error) => {
           const { cause, message, name, stack } = error as Error
@@ -71,7 +71,7 @@ const redactor = deepRedact({
 
 export const sanitizeLogData = <T>(data: T): T => redactor(data) as T
 
-/** WARN: Logs the message alone: a driver's `error` event also hands over its client, whose fields hold the password. */
+/** WARN: The message alone: a driver's `error` event also hands over its client, whose fields hold the password. */
 export const logDriverError = (error: Error) => {
   console.error(sanitizeLogData({ error: error.message }))
 }

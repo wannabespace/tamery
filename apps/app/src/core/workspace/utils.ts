@@ -29,7 +29,6 @@ export const workspaceSelection = {
     ) ??
     workspaces.at(0) ??
     null,
-  /** WARN: Personal when the user only views the active workspace: the server rejects a workspace the user cannot edit. */
   target: (workspaces: Workspace[]) => {
     const current = workspaceSelection.current(workspaces)
 

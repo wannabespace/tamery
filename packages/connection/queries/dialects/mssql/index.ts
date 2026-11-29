@@ -32,7 +32,7 @@ export const query = {
             options
           ),
         release: async () => {
-          // WARN: mssql's `Transaction` releases its connection itself on commit/rollback.
+          // WARN: Empty: mssql's `Transaction` releases its connection on commit/rollback.
         },
         rollback: () => (aborted ? undefined : transaction.rollback()),
       },

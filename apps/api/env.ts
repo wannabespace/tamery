@@ -82,7 +82,7 @@ export const env =
         .omit(...devOptionalEnvs)
         .merge(envType.pick(...devOptionalEnvs).partial())
         .assert(
-          // WARN: `.env.example` lists these empty, and `partial()` admits a missing key but never an empty value.
+          // WARN: `.env.example` lists these empty, and `partial()` rejects an empty value.
           Object.fromEntries(
             Object.entries(process.env).filter(
               ([key, value]) => value !== '' || !devOptional.has(key)

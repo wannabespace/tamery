@@ -71,7 +71,6 @@ export const mysqlEnum: InlineEnum = {
 const duckdbEnumRegex = /^ENUM\(.*\)$/su
 const duckdbQuotedRegex = /'(?<value>(?:[^']|'')*)'/gsu
 
-/** WARN: DuckDB doubles a quote and escapes nothing else, in the catalog's spelling and in its own. */
 export const duckdbEnum: InlineEnum = {
   keyword: 'ENUM',
   parse: (columnType) =>

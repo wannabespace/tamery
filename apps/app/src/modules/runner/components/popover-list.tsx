@@ -55,7 +55,6 @@ export const ActionItem = ({
   <AppContextMenu
     items={actions}
     contentProps={{
-      // WARN: Assumes no other cmdk Command is mounted.
       finalFocus: () =>
         document.querySelector<HTMLElement>('[cmdk-input]')?.focus(),
     }}

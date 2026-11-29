@@ -14,10 +14,9 @@ import {
   timedOutUnderLock,
 } from '~/lib/stripe'
 
-// WARN: Conar's subscriptions share this table without a price id; they never grant Tamery's plan.
+// WARN: Conar's subscriptions share this table without a price id and must never grant Tamery's plan.
 export const tamerySubscriptions = isNotNull(subscriptions.stripePriceId)
 
-// WARN: The owner's seat has no `subscription_seats` row.
 export const OWNER_SEATS = 1
 const TRIAL_TEAM_SEATS = 2
 const ENDED_STATUSES = new Set<SubscriptionStatus>([
@@ -58,7 +57,7 @@ export const getSubscriptions = (userId: string) =>
           and(
             eq(subscriptions.plan, 'team'),
             inArray(subscriptions.status, [...ACTIVE_SUBSCRIPTION_STATUSES]),
-            // WARN: ARRAY() runs the seat lookup once so both OR sides use an index; `IN (subquery)` scans every subscription per request.
+            // WARN: ARRAY() runs the seat lookup once so both OR sides use an index; `IN (subquery)` scans every subscription.
             sql`${subscriptions.id} = ANY(ARRAY(${db
               .select({ id: subscriptionSeats.subscriptionId })
               .from(subscriptionSeats)
@@ -99,7 +98,7 @@ const storeSubscription = (stripeSubscriptionId: string) =>
 
     await tx.execute(LOCK_TIMEOUT)
 
-    // WARN: Held across the Stripe read: two deliveries that read in one order and write in the other would store the older state.
+    // WARN: Held across the Stripe read, or two deliveries racing would store the older state.
     await tx.execute(
       sql`SELECT pg_advisory_xact_lock(hashtext(${stripeSubscriptionId}))`
     )
@@ -157,7 +156,6 @@ const storeSubscription = (stripeSubscriptionId: string) =>
         .for('key share')
 
       if (!owner) {
-        // WARN: A checkout finished or a renewal after the deletion would keep billing an account that no longer exists.
         if (
           !ENDED_STATUSES.has(subscription.status) &&
           !subscription.cancel_at_period_end &&
@@ -205,7 +203,6 @@ const storeSubscription = (stripeSubscriptionId: string) =>
       )
   })
 
-// WARN: The only writer of Tamery subscription rows and seats: it stores Stripe's current state, so a replayed or out-of-order event changes nothing.
 export const syncSubscription = async (stripeSubscriptionId: string) => {
   const result = await Result.tryPromise(() =>
     storeSubscription(stripeSubscriptionId)

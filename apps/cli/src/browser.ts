@@ -2,7 +2,7 @@ import process from 'node:process'
 
 import { silently } from '@tamery/shared/utils'
 
-/** WARN: `cmd /c start` would split a URL at its `&`; the URL handler takes it whole. */
+/** WARN: `cmd /c start` would split a URL at its `&`. */
 const OPENERS: Partial<Record<NodeJS.Platform, string[]>> = {
   darwin: ['open'],
   win32: ['rundll32', 'url.dll,FileProtocolHandler'],

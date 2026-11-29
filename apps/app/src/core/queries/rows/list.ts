@@ -148,7 +148,6 @@ export const resourceRowsQueryInfiniteOptions = memoize(
   }
 )
 
-/** WARN: The reference peek and the reference picker share this cache entry. */
 export const matchingRowsQueryOptions = ({
   column,
   connectionResource,

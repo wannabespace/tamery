@@ -123,7 +123,6 @@ export const runQuery = ({
               )
             ),
             ...(readOnly && { readonly: '2' }),
-            // WARN: One row past the cap is how `truncated` finds out there were more.
             ...(Number.isFinite(maxRows) && {
               max_result_rows: String(maxRows + 1),
               result_overflow_mode: 'break',

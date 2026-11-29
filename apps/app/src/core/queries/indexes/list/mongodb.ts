@@ -17,7 +17,6 @@ interface MongoIndex {
   [option: string]: unknown
 }
 
-/** WARN: One row per key, in key order, as every engine's list returns them; a key's non-numeric kind (`text`, `hashed`, `2dsphere`) is its type. */
 const indexRows = (schema: string, table: string, index: MongoIndex) => {
   const options = Object.fromEntries(
     OPTION_KEYS.flatMap((key) => (key in index ? [[key, index[key]]] : []))

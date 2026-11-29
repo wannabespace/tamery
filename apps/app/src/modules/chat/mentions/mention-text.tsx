@@ -33,7 +33,6 @@ interface Mention {
 export const escapeRegExp = (text: string) =>
   text.replaceAll(/[$()*+.?[\\\]^{|}]/gu, '\\$&')
 
-// WARN: Longest first, so `@db/resource` wins over `@db`.
 export const splitMentions = (text: string, labels: string[]) => {
   const sorted = [...new Set(labels)].toSorted((a, b) => b.length - a.length)
   if (sorted.length === 0) {

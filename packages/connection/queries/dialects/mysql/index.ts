@@ -102,7 +102,6 @@ export const query = {
   openSession: handleQueryError(async ({ connectionString, ownerId }) => {
     const { conf } = await getPool(connectionString)
     const connection = await mysql2.createConnection(conf)
-    // WARN: An unhandled `error` (the server dropping the connection) would crash the process.
     connection.on('error', logDriverError)
     const txId = register(connection, {
       conf,

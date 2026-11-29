@@ -25,7 +25,6 @@ const TYPE_OF_ODBC_DRIVER: [RegExp, ConnectionType][] = [
 const ENCRYPT_OFF = new Set(['false', 'no', 'optional'])
 const TRUST_ON = new Set(['true', 'yes'])
 
-// WARN: Keys come back lowercased, without spaces or underscores.
 export const adoPairs = (text: string): Map<string, string> =>
   new Map(
     Array.from(

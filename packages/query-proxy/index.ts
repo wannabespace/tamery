@@ -145,7 +145,6 @@ const createQueryDialect = <
   } satisfies Record<keyof QueryExecutor, unknown>
 }
 
-// WARN: Generic over the builder's parts, not the builder, so the caller's error map reaches its clients' types.
 export const createQueryRouter = <
   TInitial extends Context,
   TInjected extends Context,

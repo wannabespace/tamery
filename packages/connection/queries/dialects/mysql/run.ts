@@ -55,7 +55,6 @@ export const runOn = async (
   const start = performance.now()
   const sets: Omit<ResultSet, 'truncated'>[] = []
   await cancellable({ cancel, connectionString, queryId }, () => {
-    // WARN: Every promise wrapper holds the core (event-streaming) connection at `.connection`; mysql2 types it only on a pool's.
     const { connection: core } = connection as unknown as {
       connection: Connection
     }

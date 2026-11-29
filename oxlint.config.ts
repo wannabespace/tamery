@@ -106,12 +106,10 @@ export default defineConfig({
   overrides: [
     {
       files: ['apps/app/src/core/{queries,runtime}/**'],
-      // WARN: Kysely's case builder spells its branches .then(); no promise involved.
       rules: { 'promise/prefer-await-to-then': 'off' },
     },
     {
       files: ['apps/desktop/src/main/**'],
-      // WARN: No window here: utility-process and MessagePortMain ports take no target origin.
       rules: { 'unicorn/require-post-message-target-origin': 'off' },
     },
     {
@@ -124,7 +122,6 @@ export default defineConfig({
     },
     {
       files: ['packages/ui/src/components/{brand,icons}/**'],
-      // WARN: Logos keep their own artwork colors.
       rules: { 'shadcn/no-raw-colors': 'off' },
     },
     {
@@ -235,7 +232,6 @@ export default defineConfig({
     },
   ],
   rules: {
-    // WARN: react-compiler memoizes context values; manual useMemo is redundant here.
     'react/jsx-no-constructed-context-values': 'off',
 
     'shadcn/no-arbitrary-values': [
@@ -246,7 +242,6 @@ export default defineConfig({
       'error',
       {
         contracts: [
-          // WARN: Motion drives these through MotionValues; a class cannot.
           {
             allow: ['opacity', 'rotateX', 'scale', 'translateY'],
             pattern: '^motion\\.',
@@ -283,7 +278,6 @@ export default defineConfig({
             pattern:
               '^(CommandPrimitive|DropdownMenuTrigger$|ScrollArea$|TooltipTrigger$)',
           },
-          // WARN: AppContextMenu wraps a complete content element in ContextMenuTrigger, a passthrough that owns no surface, so the element keeps its own effects too.
           {
             allow: [
               ...callSiteClasses,
@@ -306,7 +300,6 @@ export default defineConfig({
     'tailwindcss/enforce-consistent-important-position': 'error',
     'tailwindcss/enforce-consistent-line-wrapping': 'off',
 
-    // WARN: oxfmt sortTailwindcss is the source of truth; this plugin's order disagrees.
     'tailwindcss/enforce-sort-order': 'off',
 
     'tailwindcss/no-conflicting-classes': 'error',

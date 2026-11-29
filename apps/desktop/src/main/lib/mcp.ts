@@ -105,7 +105,6 @@ const handle = async (req: IncomingMessage, res: ServerResponse) => {
     res.writeHead(401).end()
     return
   }
-  // WARN: Stays lazy so the SDK and its zod schemas, most of main's bundle, don't load at startup.
   const sdk = await Result.tryPromise(() =>
     Promise.all([
       import('@modelcontextprotocol/sdk/server/streamableHttp.js'),
@@ -205,7 +204,7 @@ const start = async () => {
   const opened = await Result.tryPromise(() => once(listening, 'listening'))
   if (opened.isErr()) {
     server = toError(opened.error.cause)
-    // WARN: Whatever holds the port may have the token from an agent configured for Tamery; one that took it and left keeps it valid.
+    // WARN: Whatever holds the port may have the token from an agent's config; one that took it and left would keep it valid.
     if (hasErrnoCode(server, 'EADDRINUSE')) {
       store.set('token', newToken())
     }

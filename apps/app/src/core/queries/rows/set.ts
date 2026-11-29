@@ -17,7 +17,6 @@ interface SetParams {
   table: string
   columns: ColumnTypes
   primaryKeys: Record<string, unknown>
-  /** WARN: An `undefined` value sets the column's DEFAULT. */
   values: Record<string, unknown>
 }
 

@@ -118,7 +118,6 @@ export const Route = createRootRouteWithContext<{
 
     return { session: data }
   },
-  // WARN: Shown on every page without its own `seo()` (auth, account, 404): nothing page-specific here.
   head: () => ({
     meta: [
       { charSet: 'utf-8' },

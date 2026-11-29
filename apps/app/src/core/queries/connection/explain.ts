@@ -7,7 +7,7 @@ import { createQuery } from '~/core/runtime/query'
 import type { ResultSet } from './custom'
 import { runInTransaction } from './transaction'
 
-/** WARN: `analyze` runs the statement, so pass it only for a read; both engines roll back either way. */
+/** WARN: `analyze` runs the statement: pass it only for a read. */
 export const explainQuery = ({
   analyze,
   statement,

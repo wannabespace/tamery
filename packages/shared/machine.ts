@@ -5,12 +5,12 @@ import { type } from 'arktype'
 
 import { PORTS } from './ports'
 
-// WARN: Bump only for a change an older machine cannot serve; a missing feature gets its own constant, since raising `MIN` cuts off machines that still run queries.
+// WARN: Bump only for a change an older machine cannot serve; raising `MIN` cuts off machines that still run queries.
 export const MACHINE_PROTOCOL = 4
 export const MIN_MACHINE_PROTOCOL = 3
 export const LOCAL_SKILLS_PROTOCOL = 4
 
-/** WARN: `localhost` may resolve to `::1`, where any other process can listen. */
+/** WARN: Not `localhost`: it may resolve to `::1`, where any other process can listen. */
 export const MACHINE_URL = `http://127.0.0.1:${PORTS.MACHINE}`
 
 // WARN: The machine names its installer, never a command, so no machine picks what the app shows to run.
@@ -25,7 +25,6 @@ export const MACHINE_INSTALL_COMMANDS = {
 
 export const MACHINE_PAIR_PATH = '/settings/machines'
 
-/** WARN: `origin` is the machine's URL as the browser calls it, which both sides name, so a relay elsewhere never matches. */
 export const machineAttestationInput = type({
   nonce: 'string.hex == 64',
   origin: 'string.url',
@@ -35,7 +34,7 @@ export type MachineId = string & { readonly __brand: 'MachineId' }
 
 export const machineIdSchema = type('string').as<MachineId>()
 
-/** WARN: `connection_machines.machine_id` for Tamery Cloud, open to everyone: stored rows hold it, so it never changes. */
+/** WARN: Stored rows hold it, so it never changes. */
 export const TAMERY_CLOUD = '00000000-0000-0000-0000-000000000000'
 
 export const machineUnconfirmed = type({ connectionId: 'string' })
@@ -46,7 +45,6 @@ export const machineHostKey = type({
   keyType: 'string',
 })
 
-// WARN: Released machines send this literal.
 export const ALL_SECRET_FIELDS = 'all'
 
 export const machineNeedsSecrets = type({
@@ -54,7 +52,6 @@ export const machineNeedsSecrets = type({
   fields: type('string[]').or(type.unit(ALL_SECRET_FIELDS)),
 })
 
-// WARN: The machine proves it holds the browser's key, so a process that took the port later never sees the secret; the machine keeps only the secret's hash.
 export const machineKey = {
   hash: (secret: string) => bytesToHex(sha256(utf8ToBytes(secret))),
   nonce: () => bytesToHex(randomBytes(32)),

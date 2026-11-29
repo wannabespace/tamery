@@ -73,7 +73,6 @@ export const RenameChatDialog = ({
   onOpenChange,
   open,
 }: {
-  // WARN: Keep it after closing, so the form stays in place while the dialog animates out.
   chat: { id: string; title: string } | null
   onOpenChange: (open: boolean) => void
   open: boolean

@@ -40,7 +40,6 @@ export const runOn = async (
           await connection.execute<unknown[]>(text, values.map(bindable), {
             autoCommit,
             fetchTypeHandler,
-            // WARN: One row past the cap tells the set was truncated; 0 reads them all.
             maxRows: Number.isFinite(maxRows) ? maxRows + 1 : 0,
           })
         )

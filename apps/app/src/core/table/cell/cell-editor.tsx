@@ -167,7 +167,7 @@ export const CellField = ({
 }) => {
   const cursor = useGridCursorContext()
   const { dialect } = cursor
-  // WARN: State, not a ref: the portal mounts the popup a render after this one, and the hotkeys must bind once it exists.
+  // WARN: State, not a ref: the portal mounts the popup a render later, and the hotkeys must bind once it exists.
   const [popup, setPopup] = useState<HTMLDivElement | null>(null)
   const edit = useSubscription(cursor.store, {
     selector: (state) => state.edit,

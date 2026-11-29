@@ -41,7 +41,6 @@ const classes = {
   mac: isElectron && isMac,
   opaque: read<boolean>(TRANSPARENT_BACKGROUND_KEY) === false,
   'shell-auth': lastLocation === undefined,
-  // WARN: Not for a draft: it shows only once the chat loads, replacing what was typed into the shell.
   'shell-chat':
     !!unsentChatResourceId &&
     !(

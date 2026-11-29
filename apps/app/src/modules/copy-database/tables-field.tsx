@@ -19,7 +19,6 @@ interface CopyTable {
   table: string
 }
 
-// WARN: Rendering every table of a large database at once freezes the window.
 const MAX_TABLES = 100
 
 export type TableSelection =

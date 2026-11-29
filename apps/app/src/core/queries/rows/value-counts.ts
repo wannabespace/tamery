@@ -47,7 +47,6 @@ const countValues = (
     .limit(limit)
     .execute()
 
-/** WARN: `%` and `_` in `term` act as wildcards. */
 export const valueCountsQuery = (params: ValueCountsParams) =>
   createQuery({
     query: {

@@ -5,7 +5,6 @@ import { authMiddleware, orpc } from '~/orpc'
 
 import { attachments } from '../../attachments'
 
-// WARN: Not behind `ai.chat.use`: a user who lost the chat still sees the files in their chats.
 export const attachment = orpc
   .use(authMiddleware)
   .input(type({ chatId: 'string.uuid.v7', id: 'string.uuid.v7' }))

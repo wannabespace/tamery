@@ -54,7 +54,6 @@ type YN = 'N' | 'Y'
 
 interface AllUsers {
   USERNAME: string
-  /** WARN: 12c and up: `Y` for the accounts Oracle ships. */
   ORACLE_MAINTAINED: YN
 }
 

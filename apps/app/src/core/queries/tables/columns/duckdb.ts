@@ -27,7 +27,7 @@ export const duckdbColumns = (
       'c.numeric_scale as scale',
       'c.comment',
       'c.is_nullable as nullable',
-      // WARN: A union reads as its tag and value, which DuckDB casts back to no union. No `is_generated`: MotherDuck runs a DuckDB older than the column.
+      // WARN: A union reads as tag and value, which casts back to no union. No `is_generated`: MotherDuck's DuckDB predates it.
       sql<boolean>`c.data_type NOT LIKE 'UNION(%'`.as('editable'),
     ])
     .where('c.database_name', '=', currentDatabase)

@@ -10,7 +10,7 @@ const { promisify } = require('node:util')
 
 const run = promisify(execFile)
 
-// WARN: Must stay afterPack, before signing: macOS refuses an unsigned tool in a notarized app. Sync with `<resources>/postgres/bin` in `src/main/copy-database.ts`.
+// WARN: Must stay afterPack, before signing: a notarized app refuses an unsigned tool. Sync with `<resources>/postgres/bin` in `src/main/copy-database.ts`.
 const VERSION = '18.6-1'
 
 const LICENSES = [
@@ -126,7 +126,7 @@ module.exports = async function toDesktopAfterPack({
     entries.map(async ([from, to]) => {
       const target = path.join(destination, to)
       await cp(path.join(extracted, from), target)
-      // WARN: Owner write-bit on every file, or macOS auto-update aborts: ShipIt fails to strip quarantine from a read-only one (EDB's 0444 license .txt).
+      // WARN: Owner write-bit on every file, or ShipIt fails to strip quarantine and macOS auto-update aborts.
       await chmod(target, to.endsWith('.txt') ? 0o644 : 0o755)
       if (
         LIPO_ARCHS[arch] &&

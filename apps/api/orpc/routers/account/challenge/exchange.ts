@@ -35,7 +35,7 @@ export const exchange = orpc
     }
 
     const context = await auth.$context
-    // WARN: Outside a better-auth endpoint createSession sees no request headers; the new-sign-in email reads the device from these.
+    // WARN: Outside a better-auth endpoint createSession sees no request headers; the new-sign-in email reads these.
     const session = await context.internalAdapter.createSession(
       data.userId,
       false,

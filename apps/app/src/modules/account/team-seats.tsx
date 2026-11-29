@@ -30,7 +30,6 @@ export const TeamSeats = ({
   seats: number
 }) => {
   const { data: session } = authClient.useSession()
-  // WARN: Refetched on focus: the billing portal, opened outside the app, drops seats too.
   const {
     data: assigned,
     isError,

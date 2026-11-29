@@ -70,7 +70,7 @@ export const runColumnKeyRotation = async ({
           return rows.length + (await reencryptPage(source, last.id))
         }
 
-        // WARN: Compare-and-swap on the old ciphertext: a row rewritten since the read is already current, and overwriting it restores a stale value.
+        // WARN: Compare-and-swap on the old ciphertext: overwriting a row rewritten since the read restores a stale value.
         const updates = await Promise.all(
           reencrypted.map((row) => db.execute(source.update(row)))
         )

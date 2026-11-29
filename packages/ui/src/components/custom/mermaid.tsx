@@ -5,7 +5,7 @@ import { useEffect, useId, useState } from 'react'
 const ring = 'color-mix(in oklab, var(--foreground) 8%, transparent)'
 const rule = 'color-mix(in oklab, var(--foreground) 8%, var(--popover))'
 
-// WARN: ER entities are paths (no `rx`): a clip-path 1px inside rounds them and hides each row's stroked sides; it cuts the node's stroke and filter, so the border is the parent's drop-shadows.
+// WARN: ER entities are paths (no `rx`), rounded by a 1px-inset clip-path that cuts their stroke and filter: the border must stay the parent's drop-shadows.
 const themeCSS = `
   .node rect, .node polygon, .node path {
     fill: var(--popover) !important;

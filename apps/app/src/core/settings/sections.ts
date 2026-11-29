@@ -25,7 +25,7 @@ import { KeyboardSettings } from './keyboard'
 import { SchemaNotesSettings } from './schema-notes'
 import { WorkspaceSettings } from './workspace'
 
-// WARN: Listed in group order: the sidebar labels a group above its first page. `keywords` are the page's group and row titles, which the sidebar search matches too, so keep them in step with the page.
+// WARN: Group order matters: the sidebar labels a group above its first page. Keep `keywords` in step with the page's group and row titles.
 export const settingsSections = [
   {
     component: AccountSettings,

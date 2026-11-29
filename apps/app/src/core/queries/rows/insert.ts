@@ -11,7 +11,6 @@ interface InsertParams {
   schema: string
   table: string
   columns: ColumnTypes
-  /** WARN: A missing or `undefined` value is the column's DEFAULT. */
   rows: Record<string, unknown>[]
 }
 
@@ -37,7 +36,6 @@ const insertRows = (
   // oxlint-disable-next-line ts/no-explicit-any
   db: Kysely<any>,
   bind: BindValue,
-  // WARN: Writes one row only.
   insertDefaultRow: (into: Into) => Into,
   params: InsertParams
 ) => {
@@ -53,7 +51,7 @@ const insertRows = (
   ).execute()
 }
 
-// WARN: ClickHouse 21.12 rejects `DEFAULT` in VALUES, so each group lists only the columns its rows set and the server fills the rest.
+// WARN: ClickHouse 21.12 rejects `DEFAULT` in VALUES, so each group lists only the columns its rows set.
 const insertClickhouseRows = async (
   // oxlint-disable-next-line ts/no-explicit-any
   db: Kysely<any>,

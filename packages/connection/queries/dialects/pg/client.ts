@@ -58,7 +58,6 @@ const connect = (options: PoolConfig) =>
     },
   })
 
-// WARN: pg gives this refusal no code, only the message.
 const refusesTls = (error: unknown) =>
   error instanceof Error &&
   error.message === 'The server does not support SSL connections'

@@ -120,7 +120,7 @@ export const shares = {
 
       const failing = read.isErr()
 
-      // WARN: Only the owner's own first page reports, so no viewer's deeper page can mark the share failing.
+      // WARN: Only the first page reports, so no viewer's deeper page can mark the share failing.
       if (page === 1 && failing !== (share.failingSince !== null)) {
         await silently(() =>
           proxyApi.internal.shares.report({ failing, id: access.id })

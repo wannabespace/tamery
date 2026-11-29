@@ -6,7 +6,7 @@ import type { DrizzleDialect } from './compatibility'
 import type { TypedColumn } from './types'
 import { toStringLiteral } from './utils'
 
-// WARN: `interval` and `point` contain "int"; word-bounded so only integer types match
+// WARN: `interval` and `point` contain "int": keep the word bounds.
 const INT_RE = /\bu?(?:big|small|tiny|medium)?int(?:eger|\d+)?\b|serial/iu
 
 const firstMatch = <T extends string>(

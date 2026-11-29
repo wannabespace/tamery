@@ -83,13 +83,13 @@ export const shares = {
         !connection?.connectionString ||
         connection.syncType !== SyncType.Cloud ||
         (share.expiresAt && share.expiresAt <= new Date()) ||
-        // WARN: Revoking a demoted author's shares can race their creation, so the author's role is checked on every read too.
+        // WARN: Revoking a demoted author's shares can race their creation, so every read re-checks the role.
         !(await isWorkspaceEditor(share.userId, connection.workspaceId))
       ) {
         throw errors.NOT_FOUND()
       }
 
-      // WARN: Signed over the hash, so changing the password turns away every viewer who unlocked with the old one.
+      // WARN: Signed over the hash, so a password change turns away viewers who unlocked with the old one.
       const token = share.passwordHash
         ? new Bun.CryptoHasher('sha256', env.BETTER_AUTH_SECRET)
             .update(`share-unlock:${share.id}:${share.passwordHash}`)

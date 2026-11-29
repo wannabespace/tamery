@@ -52,7 +52,6 @@ const condition = (
     PATTERN_OPERATORS.has(ref.operator)
       ? values
       : values.map((value) =>
-          // WARN: A nested value has no sampled type to bind by, so `5` and `true` match as the JSON they read as.
           path
             ? Result.try(() => JSON.parse(String(value))).unwrapOr(value)
             : bind(column, value)
@@ -61,7 +60,7 @@ const condition = (
 
 const viaField = (index: number) => `__via_${index}`
 
-// WARN: `$lookup` combining `localField` with `pipeline` needs MongoDB 5.0+, and its `from` cannot leave the current database, so `via.schema` goes unused.
+// WARN: `$lookup` with `localField` and `pipeline` needs MongoDB 5.0+, and its `from` cannot leave the current database.
 export const toMongoPipeline = (
   filters: ActiveFilter[],
   concatOperator: 'AND' | 'OR' = 'AND',

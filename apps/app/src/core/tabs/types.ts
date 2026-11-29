@@ -37,7 +37,6 @@ export interface TabView<Params = unknown> {
   load?(context: TabContext & { params: Params; search: TabSearch }): void
   prefetch?(connectionResource: ConnectionResource, params: Params): void
   Refresh?(props: { params: Params }): ReactNode
-  /** WARN: Renames what the tab shows (a chat) instead of the tab; false leaves the tab's own name. */
   renameTitle?(params: Params, title: string): boolean
 }
 /* oxlint-enable typescript/method-signature-style */

@@ -14,7 +14,7 @@ const writeAscii = (view: DataView, offset: number, text: string) => {
 
 const SILENCE = 0.02
 
-// WARN: OpenRouter takes no WebM, the only audio Chromium records, so the recording is resampled into 16-bit mono WAV.
+// WARN: OpenRouter takes no WebM, the only audio Chromium records, so it is resampled into WAV.
 const toWav = async (recording: Blob) => {
   const context = new AudioContext()
   const decoded = await context
@@ -32,7 +32,6 @@ const toWav = async (recording: Blob) => {
   source.start()
   const rendered = await offline.startRendering()
   const samples = rendered.getChannelData(0)
-  // WARN: The model invents words for silence instead of returning nothing, so a silent recording is never sent.
   if (!samples.some((sample) => Math.abs(sample) > SILENCE)) {
     return null
   }

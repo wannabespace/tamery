@@ -47,7 +47,7 @@ export const roleList = (roles: string[]) =>
 
 const EXCEPT_PREFIX = /^EXCEPT\s+/iu
 
-// WARN: The list query reads ClickHouse's audience back as "ALL" plus "EXCEPT <role>", so the same strings round-trip into TO.
+// WARN: Keep in step with the list query, which reads the audience back as "ALL" plus "EXCEPT <role>".
 export const clickhouseRoleList = (roles: string[]) => {
   const excepted = roles
     .filter((role) => EXCEPT_PREFIX.test(role))
@@ -63,7 +63,7 @@ export const clickhouseRoleList = (roles: string[]) => {
   return named.length > 0 ? sql.join(named) : sql`ALL`
 }
 
-// WARN: User-authored SQL, sent verbatim like a runner query.
+// WARN: Raw SQL: pass only text the user authored.
 export const expression = (keyword: string, value: string | null) =>
   value?.trim() ? sql` ${sql.raw(keyword)} (${sql.raw(value.trim())})` : sql``
 

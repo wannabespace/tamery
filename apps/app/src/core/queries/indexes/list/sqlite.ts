@@ -14,7 +14,6 @@ export const sqliteIndexes = (db: Kysely<SqliteDatabase>) =>
       't.name as table',
       'il.name as name',
       'ix.name as column',
-      // WARN: An expression key has no column, and only the definition spells it.
       (eb) =>
         eb
           .case()

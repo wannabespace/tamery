@@ -22,14 +22,13 @@ import { queryProcess } from './query-process'
 import { pickSshKeyFile } from './ssh-key-file'
 import { autoUpdater } from './todesktop'
 
-// WARN: Stays lazy so the native keyring addon and the finders' parsers don't load at startup.
 const loadLocalDatabases = () =>
   import('@tamery/connection/local-databases/find')
 
 const openAtLogin = {
   get: () => {
     const settings = app.getLoginItemSettings()
-    // WARN: `openAtLogin` stays true after the user disables Tamery in Task Manager's Startup tab.
+    // WARN: On Windows `openAtLogin` stays true after the user disables Tamery in Task Manager.
     return process.platform === 'win32'
       ? settings.executableWillLaunchAtLogin
       : settings.openAtLogin

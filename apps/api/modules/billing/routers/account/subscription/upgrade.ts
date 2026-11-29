@@ -57,7 +57,7 @@ export const upgrade = orpc
       })
     }
 
-    // WARN: Serializes a user's checkouts, so two tabs cannot each open one and pay for two plans.
+    // WARN: The row lock serializes a user's checkouts, so two tabs cannot pay for two plans.
     const checkout = db.transaction(async (tx) => {
       await tx.execute(LOCK_TIMEOUT)
 
@@ -93,7 +93,7 @@ export const upgrade = orpc
         STRIPE_UNDER_LOCK
       )
 
-      // WARN: An open AI credits checkout is the same customer's, in payment mode.
+      // WARN: Keep payment mode: an open AI credits checkout is the same customer's.
       await Promise.all(
         open.data
           .filter(({ mode }) => mode === 'subscription')

@@ -70,7 +70,7 @@ const currentStandIn = () =>
         '.shell-chat [data-shell-composer]'
       )
 
-// WARN: Call before the boot shell goes: the removed textarea still holds what was typed into it.
+// WARN: Call before the boot shell goes: its textarea still holds what was typed.
 export const holdShellComposer = () => {
   typedInto = { resolved: true, textarea: currentStandIn() }
 }
@@ -86,7 +86,7 @@ export const adoptStandIn =
     textarea.setSelectionRange(textarea.value.length, textarea.value.length)
   }
 
-// WARN: Null for empty text, so a saved draft still wins.
+// WARN: `||`, not `??`: empty text must not beat a saved draft.
 export const standInText = () => currentStandIn()?.value || null
 
 export const releaseStandIn = () => {

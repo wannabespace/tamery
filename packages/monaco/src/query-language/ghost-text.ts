@@ -124,7 +124,7 @@ const cachedOffer = (
   if (!listOpen) {
     return
   }
-  // WARN: Monaco asks again on every list-row move without changing the text.
+  // WARN: Monaco re-asks on every list-row move without a text change.
   const versionId = model.getVersionId()
   if (askedWithList.get(model) === versionId) {
     return { items: [] }

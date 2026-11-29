@@ -13,7 +13,7 @@ export interface ConnectionParts {
   host: string
   https: boolean | typeof HTTPS_FROM_PORT
   options: string
-  // WARN: Also holds libSQL, D1 and MotherDuck tokens: every secret path treats this field as the password.
+  // WARN: Also holds libSQL, D1 and MotherDuck tokens; every secret path treats it as the password.
   password: string
   port: string
   provider: Provider | null
@@ -112,7 +112,6 @@ const TYPE_OF_NAME: Record<string, ConnectionType> = {
 export const getConnectionType = (name: string): ConnectionType | null =>
   TYPE_OF_NAME[name.toLowerCase().replace(/\+.*$/u, '')] ?? null
 
-// WARN: Public host for the cloud proxy's guard; the executor sends the token here whatever the string says.
 export const D1_HOST = 'api.cloudflare.com'
 
 const PROVIDER_OF_SCHEME: Partial<Record<string, Provider>> = {

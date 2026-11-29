@@ -140,11 +140,11 @@ export const AiEditZone = ({
             rows={1}
             className={cn(
               'max-h-32 min-h-8 py-1.5 pr-10 pl-8 read-only:opacity-50',
-              // WARN: Sync with the xs AttachmentGroup's height: the images overlay this padding.
+              // WARN: Keep in sync with the xs AttachmentGroup's height: the images overlay this padding.
               images.length > 0 && 'max-h-46 pb-14'
             )}
             placeholder="Describe how to change this statement…"
-            // WARN: Read-only, not disabled: a disabled input drops focus, and Esc must still cancel the request.
+            // WARN: Read-only, not disabled: disabled drops focus, and Esc must still cancel the request.
             readOnly={phase.busy}
             spellCheck={false}
             onPaste={(event) => {

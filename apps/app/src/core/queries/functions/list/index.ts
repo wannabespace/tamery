@@ -25,7 +25,7 @@ import { oracleFunctions } from './oracle'
 
 const mssqlType = sql<string>`TYPE_NAME(pa.user_type_id)`
 
-// WARN: Without its length or precision a parameter comes back as varchar(1) or decimal(18,0).
+// WARN: Without length or precision a parameter reads back as varchar(1) or decimal(18,0).
 const mssqlParameterType = sql<string>`CONCAT(${mssqlType}, CASE
   WHEN ${mssqlType} IN ('varchar', 'varbinary', 'char', 'binary') THEN CONCAT('(', IIF(pa.max_length = -1, 'max', CAST(pa.max_length AS varchar(10))), ')')
   WHEN ${mssqlType} IN ('nvarchar', 'nchar') THEN CONCAT('(', IIF(pa.max_length = -1, 'max', CAST(pa.max_length / 2 AS varchar(10))), ')')
@@ -71,7 +71,7 @@ export const functionsType = type({
   ...item,
   args: item.args ?? null,
   behavior: item.behavior || '',
-  // WARN: Only blank lines go: PL/Python bodies break if the first line's indent is trimmed.
+  // WARN: Trim only blank lines: PL/Python bodies break if the first line's indent goes.
   body: item.body?.replace(/^\s*\n/u, '').trimEnd() || '',
   custom: !!custom,
   extras: item.extras || '',

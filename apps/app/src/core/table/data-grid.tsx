@@ -79,7 +79,6 @@ export const DataGrid = ({
   onToggleRows?: (rowIndexes: number[]) => void
   onPreview?: (cell: DataGridCell, anchor: Element) => void
   onReorder?: (ids: string[]) => void
-  /** WARN: Columns stuck to the left edge; they must lead `columns`. */
   pinned?: string[]
   renderCell?: (cell: DataGridCell, props?: CellGeometry) => ReactNode
   renderHeader?: (column: Column, props: GridHeaderProps) => ReactNode

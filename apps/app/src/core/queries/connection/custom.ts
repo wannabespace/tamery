@@ -18,7 +18,7 @@ export const resultSetsType = type({ rows: resultSetType.array() }).pipe(
   ({ rows }) => rows
 )
 
-// WARN: No `type` option on purpose: it would opt a write into retries on reconnect, so the sets are checked inside.
+// WARN: No `type` on purpose: it would retry a write on reconnect.
 export const customQuery = ({
   query,
   values,

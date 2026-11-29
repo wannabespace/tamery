@@ -52,7 +52,6 @@ const selectStats = (
     .where((eb) => toKyselyFilter(eb, filters, 'AND', spelling))
     .executeTakeFirstOrThrow()
 
-// WARN: Pass `ranged` only for ordered types: it adds min and max.
 export const columnStatsQuery = (params: ColumnStatsParams) =>
   createQuery({
     query: {

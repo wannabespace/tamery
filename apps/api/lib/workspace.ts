@@ -159,7 +159,6 @@ export const publishToWorkspace = async <TPayload extends object>(
   payload: TPayload
 ) => publishToUsers(publisher, await workspaceMemberIds(workspaceId), [payload])
 
-// WARN: A share reads its connection with the workspace's key, so it must not outlive its author's right to edit.
 export const revokeNonEditorShares = async (workspaceId: string) => {
   await db.delete(shares).where(
     and(

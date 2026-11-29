@@ -1,4 +1,4 @@
-/** WARN: Sync with `install.sh`, `install.ps1` and `npm/tamery.js`, which rebuild these `<os>-<cpu>[-musl]` names on their own. */
+/** WARN: Sync with `install.sh`, `install.ps1` and `npm/tamery.js`, which rebuild these names. */
 export const TARGETS = {
   'darwin-arm64': 'bun-darwin-arm64',
   'darwin-x64': 'bun-darwin-x64',

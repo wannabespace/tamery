@@ -87,7 +87,6 @@ export interface GridCursor {
   change: (text: string | null) => void
   closePeek: () => void
   collapse: () => void
-  /** WARN: `false` keeps the edit open with the reason the value was rejected. */
   commit: () => boolean
   dialect: Dialect
   copy: () => void

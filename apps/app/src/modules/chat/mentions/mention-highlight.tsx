@@ -2,7 +2,7 @@ import type * as React from 'react'
 
 import { splitMentions } from './mention-text'
 
-// WARN: Sits under the textarea and must match it in padding and type; follows its scroll through `ref`.
+// WARN: Must match the textarea above it in padding and type.
 export const MentionHighlight = ({
   labels,
   ref,

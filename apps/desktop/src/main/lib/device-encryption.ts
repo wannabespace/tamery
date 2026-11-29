@@ -39,7 +39,6 @@ const unwrapKey = async (wrapped: string) => {
   }
   const { result: encoded, shouldReEncrypt } = decrypted.value
   if (shouldReEncrypt) {
-    // WARN: A failed re-wrap must not fail the decrypt, which the renderer reads as a wrong key and signs out.
     await silently(() => saveKey(encoded))
   }
   return importKey(encoded)

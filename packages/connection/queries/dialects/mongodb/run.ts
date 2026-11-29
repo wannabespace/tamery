@@ -74,7 +74,6 @@ const applyStep = (cursor: QueryCursor, method: CursorMethod, arg: unknown) => {
       break
     }
   }
-  // WARN: The parser allows these after aggregate() too; `in` narrows to the find() cursor that has them.
   if ('allowDiskUse' in cursor) {
     switch (method) {
       case 'allowDiskUse': {
@@ -185,7 +184,7 @@ export const runScript = async (
     )
   }
 
-  // WARN: currentOp finds the operation by the query id each call carries as its comment.
+  // WARN: Cancel finds the operation by the `comment` each call carries.
   const cancel = async () => {
     const admin = client.db('admin')
     const ownOperation = { $ownOps: true, 'command.comment': queryId }

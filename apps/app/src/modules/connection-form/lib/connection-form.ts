@@ -37,7 +37,6 @@ export interface ConnectionFormValues extends Omit<
   'ssh' | 'type'
 > {
   color: string | null
-  // WARN: Its password stays on the machine, so the form leaves the password empty.
   foundDatabase: { connectionString: string; source: string } | null
   label: string
   name: string
@@ -198,7 +197,7 @@ export const getMissing = (values: ConnectionFormValues) =>
       : [name]
   )
 
-// WARN: Clears every field, so a password or token never travels to another engine's host.
+// WARN: Clears every field, so a password or token never reaches another engine's host.
 const clearFields = (form: ConnectionForm) => {
   for (const field of SERVER_FIELDS) {
     form.setFieldValue(field, '')

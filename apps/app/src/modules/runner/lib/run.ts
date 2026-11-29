@@ -53,7 +53,6 @@ const MAX_RESULT_ROWS = 10_000
 
 export const runnerResultsOptions = ({ resourceId, tabId }: RunnerTab) =>
   queryOptions<RunnerRun>({
-    // WARN: Results must outlive the view: switching tabs must not drop them; closing the tab removes them.
     gcTime: Number.POSITIVE_INFINITY,
     queryFn: skipToken,
     queryKey: ['query-runner', resourceId, tabId],

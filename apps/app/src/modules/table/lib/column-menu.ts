@@ -37,7 +37,6 @@ export interface ColumnActions {
   sortable?: boolean
 }
 
-// WARN: Reads the page store once, so build it when the menu opens.
 export const columnMenuItems = ({
   anchor,
   column,

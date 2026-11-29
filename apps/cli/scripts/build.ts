@@ -28,7 +28,7 @@ const lockfile = type({
 })
 
 const getDuckdbPackages = async (target: Target) => {
-  // WARN: pnpm writes its own environment's document first and the workspace's last.
+  // WARN: The lockfile holds pnpm's own document first and the workspace's last.
   const { catalogs, packages, snapshots } = lockfile.assert(
     [Bun.YAML.parse(await Bun.file(LOCKFILE).text())].flat().at(-1)
   )
@@ -105,7 +105,6 @@ await Promise.all(
         'import.meta.env.WEB_URL': JSON.stringify(env.WEB_URL),
       },
       entrypoints: [path.join(import.meta.dirname, '..', 'src', 'index.ts')],
-      // WARN: Bundling these fails or bloats the build: ssh2's addons are optional, DuckDB's driver downloads on first use, Keychain's addon is per platform.
       external: [
         'cpu-features',
         '*.node',

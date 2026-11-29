@@ -20,7 +20,6 @@ const keyPart = (key: string) => {
     : { column: null, expression: key }
 }
 
-/** WARN: Only indexes a CREATE INDEX made: DuckDB lists none for the keys that back a primary key or a unique constraint. */
 export const duckdbIndexes = async (db: Kysely<DuckdbDatabase>) => {
   const rows = await db
     .selectFrom(duckdbCatalog('duckdb_indexes').as('i'))
@@ -29,7 +28,7 @@ export const duckdbIndexes = async (db: Kysely<DuckdbDatabase>) => {
       'i.table_name as table',
       'i.index_name as name',
       'i.is_unique',
-      // WARN: Stored as a list printed to text; the cast reads DuckDB's own escaping back.
+      // WARN: Stored as a list printed to text; the cast reads DuckDB's escaping back.
       sql<string[]>`CAST(i.expressions AS VARCHAR[])`.as('expressions'),
       'i.sql as index_definition',
     ])

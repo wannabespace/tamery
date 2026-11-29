@@ -58,7 +58,7 @@ const isInstalled = (folder: string) =>
     .then(() => true)
     .catch(() => false)
 
-/** WARN: Built in its own folder and renamed into place whole, so a download cut short never looks installed. */
+/** WARN: Staged and renamed into place whole, so a cut-short download never looks installed and a racing machine's copy wins. */
 const install = async (packages: DriverPackage[], folder: string) => {
   if (await isInstalled(folder)) {
     return
@@ -69,7 +69,6 @@ const install = async (packages: DriverPackage[], folder: string) => {
   try {
     await Promise.all(packages.map((item) => download(item, staging)))
     await fs.rm(path.join(staging, 'extracted'), { recursive: true })
-    // WARN: Another machine may have finished first, which leaves its copy in place.
     await fs.rename(staging, folder).catch(async (error: unknown) => {
       if (!(await isInstalled(folder))) {
         throw error

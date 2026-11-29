@@ -18,7 +18,6 @@ import {
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
-// WARN: Every assignment mails someone outside Tamery from the Resend quota sign-in codes need.
 const seatEmails = {
   byOwner: new RedisRateLimiter(redis, {
     maxRequests: 20,
@@ -81,7 +80,6 @@ const add = orpc
     }
 
     const inserted = await db.transaction(async (tx) => {
-      // WARN: Serializes assignments with each other and with the Stripe sync that lowers the seat count.
       const [locked] = await tx
         .select({
           plan: subscriptions.plan,

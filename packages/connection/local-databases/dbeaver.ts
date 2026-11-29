@@ -14,7 +14,6 @@ import { validEntries } from './local-database'
 const DATA_SOURCES = 'workspace6/General/.dbeaver/data-sources.json'
 const CREDENTIALS = 'workspace6/General/.dbeaver/credentials-config.json'
 
-// WARN: Not a secret: DBeaver's fixed obfuscation key from its own source.
 const CREDENTIALS_KEY = Buffer.from('babb4a9f774ab853c96c2d653dfe544a', 'hex')
 const IV_BYTES = 16
 

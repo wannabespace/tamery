@@ -1,7 +1,7 @@
 import { SafeURL } from '@tamery/shared/safe-url'
 import { decodeURIComponentOrRaw, lowercaseKeys } from '@tamery/shared/utils'
 
-// WARN: Every reader of a stored string must go through here: it decodes percent-encoded fields and lowercases option keys.
+// WARN: Read every stored string through here: it decodes percent-encoded fields and lowercases option keys.
 export const readConnectionString = (connectionString: string) => {
   const url = new SafeURL(connectionString)
   return {

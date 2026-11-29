@@ -60,7 +60,7 @@ export const decrypt = ({
   }
 }
 
-// WARN: A key itself must never contain a comma, or it splits into fragments that open nothing.
+// WARN: A key must never contain a comma, or it splits into fragments that open nothing.
 export const parseKeyring = (secrets: string) => {
   const all = secrets
     .split(',')

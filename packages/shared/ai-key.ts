@@ -7,7 +7,7 @@ export const AI_KEY_PROVIDERS = {
 
 export type AiKeyProvider = keyof typeof AI_KEY_PROVIDERS
 
-// WARN: Default first; Anthropic's models take no audio.
+// WARN: The first model is the default.
 const DICTATION_MODELS: Record<AiKeyProvider, { id: string; name: string }[]> =
   {
     anthropic: [],

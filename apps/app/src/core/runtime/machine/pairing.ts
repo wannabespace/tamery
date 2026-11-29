@@ -39,7 +39,7 @@ export const machinePairings = createWebStorageValue({
   type: 'localStorage',
 })
 
-/** WARN: Desktop only; main is its only writer, sign-out included. Never collected: its id routes a connection on it here, never over HTTP to itself. */
+/** WARN: Main is its only writer, and it is never collected: its id routes a connection on it here, never over HTTP to itself. */
 export const thisMachineQuery = queryOptions({
   gcTime: Infinity,
   queryFn: async () => (await window.electron?.machine.status()) ?? null,
@@ -212,7 +212,7 @@ export const clearMachinePairing = (pairing: MachinePairing) => {
 
 /** WARN: Its own `mutateOffline`, after the connection's: the server checks the connection exists, and a refusal must not undo it. */
 export const writeRunsOn = (connectionId: string, runsOn: RunsOn) => {
-  // WARN: As this app reads it: a save on the web must not drop the desktop's `CLOUD`, nor one on desktop its own machine's row.
+  // WARN: Compare as this app reads it: a web save must not drop the desktop's `CLOUD`, nor a desktop save its own machine's row.
   if (getConnectionRunsOn(connectionId) === runsOn) {
     return
   }

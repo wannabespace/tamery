@@ -22,7 +22,6 @@ const register = (
         ),
       release: () => connection.close(),
       rollback: () => connection.rollback(),
-      // WARN: Oracle opens a transaction at the first change and DDL commits it, so only the server's flag knows.
       status: () =>
         Promise.resolve(connection.transactionInProgress ? 'open' : 'ended'),
     },

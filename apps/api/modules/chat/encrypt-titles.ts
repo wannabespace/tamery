@@ -28,7 +28,7 @@ const encryptBatch = async (source: {
   await encryptBatch(source)
 }
 
-// WARN: Must run before the API serves, since the ORM reads only `encrypted_title`; delete it with the migration that drops `title`.
+// WARN: Must run before the API serves: the ORM reads only `encrypted_title`.
 export const encryptChatTitles = async () => {
   await encryptBatch({
     select: () =>

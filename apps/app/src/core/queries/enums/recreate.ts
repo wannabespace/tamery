@@ -49,7 +49,7 @@ export const recreateEnumQuery = ({
           const target = sql.id(schema, newName)
           const replacedName = `${name}_tamery_replaced`
 
-          // WARN: A DEFAULT expression cannot hold a subquery, so the server remaps an array default before it goes back into SET DEFAULT.
+          // WARN: A DEFAULT cannot hold a subquery, so the server remaps an array default before SET DEFAULT.
           const remappedArray = async (literal: string) => {
             const { rows } = await sql<{ value: string }>`
               SELECT ARRAY(SELECT ${remapped(renames, sql`value`)} FROM unnest(${sql.lit(literal)}::text[]) AS value)::text AS value
@@ -71,7 +71,7 @@ export const recreateEnumQuery = ({
             if (current === null) {
               return [altered]
             }
-            // WARN: A default the old type still owns blocks the type change, so every default comes off and goes back on.
+            // WARN: A default the old type owns blocks the type change, so every default comes off and goes back on.
             const dropped = sql`ALTER TABLE ${table} ALTER COLUMN ${column} DROP DEFAULT`
             const restore = (expression: RawBuilder<unknown>) =>
               sql`ALTER TABLE ${table} ALTER COLUMN ${column} SET DEFAULT ${expression}`
@@ -92,7 +92,7 @@ export const recreateEnumQuery = ({
             ]
           }
 
-          // WARN: One transaction is one connection, so the reads that build an array default run in turn.
+          // WARN: One transaction is one connection: build array defaults one after another.
           const migrations: RawBuilder<unknown>[][] = []
 
           for (const dependent of dependents) {

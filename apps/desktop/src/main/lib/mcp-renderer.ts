@@ -42,7 +42,6 @@ export const askRenderer = async <Method extends McpRequest['method']>(
       throw new Error(reply.error)
     }
     if ('result' in reply) {
-      // WARN: Wire boundary: the port carries untyped data; the preload answers with `McpSource[request.method]`'s result.
       return reply.result as Awaited<ReturnType<McpSource[Method]>>
     }
   }

@@ -66,7 +66,7 @@ const SettingsPage = () => {
 
   const leave = useGoBack()
 
-  // WARN: Scoped to the page so Escape in a portalled popup closes only the popup, and the page's tabIndex keeps clicks on empty space in scope; fields ignore it so leaving never drops a half-typed value.
+  // WARN: Scoped to the page so Escape in a portalled popup closes only the popup; inputs ignored so leaving never drops a half-typed value.
   useHotkey('Escape', leave, { ignoreInputs: true, target: pageRef })
 
   return (

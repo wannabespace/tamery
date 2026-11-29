@@ -8,7 +8,6 @@ import { createWebStorageValue } from 'seitu/web'
 import type { GeneratorId } from '../seeds/registry'
 
 export const tablePageType = type({
-  // WARN: '' turns off a column's default label.
   columnLabels: 'Record<string, string>',
   columnOrder: 'string[]',
   columnSizes: 'Record<string, number>',

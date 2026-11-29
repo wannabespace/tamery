@@ -19,7 +19,6 @@ const redis = createClient({
 const subscriber = redis.duplicate().on('error', console.error)
 await redis.connect()
 
-// WARN: The pointer holds `setup:<id>` while its turn is written, paid for and prepared, `stopped:<id>` once a stop came during that setup, then the stream's id once it streams.
 const SETUP = 'setup:'
 const STOPPED = 'stopped:'
 const SETUP_SECONDS = 300

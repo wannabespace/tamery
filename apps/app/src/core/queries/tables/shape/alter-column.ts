@@ -92,10 +92,7 @@ export const alterColumnStatement = (
     .compile()
 }
 
-/**
- * WARN: DuckDB takes one change per ALTER TABLE, so a retype and a nullability change are two statements. A renamed enum value
- * moves its rows in the retype, which fails on a value the new type lacks.
- */
+/** WARN: DuckDB takes one change per ALTER TABLE; a renamed enum value moves its rows in the retype, which fails on a value the new type lacks. */
 export const duckdbAlterColumnStatements = (
   db: Db,
   {

@@ -35,7 +35,6 @@ export const alterPolicyQuery = ({
 
   return createQuery({
     query: {
-      // WARN: An empty `using` removes the filter.
       clickhouse: (db) =>
         sql`
           ALTER ROW POLICY ${policy}
@@ -50,7 +49,7 @@ export const alterPolicyQuery = ({
         db.transaction().execute(async (tx) => {
           const policyName = sql.id(target.schema, target.name)
 
-          // WARN: A table holds one predicate per kind and operation, so a changed predicate drops before its replacement adds.
+          // WARN: One predicate per kind and operation: drop a changed one before adding its replacement.
           if (dropped.length > 0) {
             await sql`ALTER SECURITY POLICY ${policyName} ${sql.join(dropped.map(policyPredicate.drop))}`.execute(
               tx

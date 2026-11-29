@@ -39,7 +39,6 @@ const bareId = (id: string) => id.replace(/^~?[^/]+\//u, '')
 const anthropicModels = (apiKey: string): ProviderModels => {
   const anthropic = createAnthropic({ apiKey })
   return {
-    // WARN: Anthropic's API spells a version with dashes where OpenRouter has dots.
     chat: (id) => anthropic(bareId(id).replaceAll('.', '-')),
     dictation: null,
     models: {

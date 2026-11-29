@@ -43,7 +43,7 @@ export const clickhouseConstraints = async (db: Kysely<ClickhouseDatabase>) => {
         ...noReference,
         column: null,
         expression: constraint.expression,
-        // WARN: ASSUME only guides the optimizer; the form writes CHECK.
+        // WARN: The form writes CHECK, so an ASSUME stays custom.
         is_custom: constraint.assume,
         name: constraint.name,
         schema: table.database,

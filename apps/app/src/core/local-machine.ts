@@ -32,7 +32,7 @@ export const useLocalMachine = (runsOn: RunsOn) => {
           : { skills: await client.localSkills.list(), state: 'listed' }
       },
       name: route.name,
-      // WARN: Under the pairing's key, which unpairing drops, so another pairing never shows this computer's databases or skills.
+      // WARN: Keyed by the pairing, which unpairing drops, so another pairing never sees this computer's databases or skills.
       queryKey: [MACHINE_QUERY_KEY, pairing.browserId],
     }
   }

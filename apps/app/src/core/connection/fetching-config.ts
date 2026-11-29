@@ -34,7 +34,6 @@ interface FetchingOptions {
     ConnectionString,
     'isInternal' | 'isPasswordPopulated' | 'missingSecrets' | 'usesSsh'
   > | null
-  /** WARN: A string under test: the machine runs saved connections only, never a string it is sent. */
   draft?: boolean
 }
 

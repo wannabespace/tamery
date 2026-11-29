@@ -13,7 +13,7 @@ const SEARCH_INSTRUCTIONS = [
 
 const withoutProtocol = (url: string) => url.replace(/^https?:\/\//u, '')
 
-/** WARN: The API opens none of the cited pages, since it runs inside the private network. */
+/** WARN: The API never opens the cited pages: it runs inside the private network. */
 export const searchWeb = async (data: {
   key: PayingKey
   query: string
@@ -25,7 +25,6 @@ export const searchWeb = async (data: {
     instructions: SEARCH_INSTRUCTIONS,
     model: modelsFor(data.key).search,
     prompt: data.query,
-    // WARN: The provider's `openrouter.tools.webSearch` does not type-check against this AI SDK, so the server tool goes straight into the request body.
     providerOptions: {
       openrouter: {
         reasoning: { effort: 'low' },

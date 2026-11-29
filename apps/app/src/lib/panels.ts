@@ -33,7 +33,7 @@ export const panelSize = memoize(
   { cacheKey: (panel) => panel.id }
 )
 
-// WARN: boot.ts reads this before any JS module loads to size the shell placeholders.
+// WARN: Keep in sync with boot.ts, which reads this before any JS module loads.
 export const useShellLayout = (resourceId: string) => {
   useEffect(() => {
     const write = () =>

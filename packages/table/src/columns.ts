@@ -6,9 +6,7 @@ export interface GridColumn {
   id: string
   size: number
   fixed?: boolean
-  // WARN: Only for the last column.
   grow?: boolean
-  // WARN: Pinned columns must lead the list.
   pinned?: boolean
 }
 
@@ -24,7 +22,6 @@ export const columnVars = (id: string) => {
   }
 }
 
-// WARN: The fallback is what a server render draws: the variables are set only on the client.
 const liveWidth = (column: GridColumn) =>
   `var(${columnVars(column.id).width}, ${column.size}px)`
 

@@ -75,7 +75,7 @@ const MYSQL_FIELDS = serverFields({
   user: 'e.g. root',
 })
 
-// WARN: Only the fields an engine's rows show are saved, so nothing the form hides reaches the string.
+// WARN: Only fields an engine's rows show are saved, so nothing the form hides reaches the string.
 const ENGINE_FIELDS: Record<ConnectionType | Provider, EngineFields> = {
   [ConnectionType.ClickHouse]: serverFields({
     database: 'default',

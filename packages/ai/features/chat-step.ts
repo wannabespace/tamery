@@ -99,7 +99,7 @@ export const estimateTokens = (message: AppUIMessage) =>
     0
   )
 
-/** WARN: The cut lands on a user turn, since providers expect the transcript to open with one. */
+/** WARN: Cut on a user turn: providers expect the transcript to open with one. */
 const fitContext = (messages: AppUIMessage[], budget: number) => {
   let total = messages.reduce(
     (sum, message) => sum + estimateTokens(message),
@@ -126,7 +126,7 @@ export const toModelMessages = (messages: AppUIMessage[]) =>
     tools: chatTools,
   })
 
-/** WARN: Needed in both places: on the system message it caches the tools and instructions, on the request it adds the automatic breakpoint at the last message. */
+/** WARN: Needed on both the system message (caches tools and instructions) and the request (breakpoint at the last message). */
 const PROMPT_CACHE = {
   anthropic: { cacheControl: { type: 'ephemeral' } },
   openrouter: { cacheControl: { type: 'ephemeral' } },
@@ -139,7 +139,6 @@ export interface ChatStepInput {
   fast?: boolean
   isSubagent?: boolean
   key: PayingKey
-  /** WARN: The compacted start of the chat; `messages` then holds only what came after it. */
   summary?: string
   connection: ChatConnection
   limits: AgentBudget

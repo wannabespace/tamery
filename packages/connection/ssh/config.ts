@@ -17,7 +17,6 @@ const MAX_INCLUDE_DEPTH = 16
 const INCLUDE = /^\s*include[\s=]+(?<patterns>.+)$/iu
 const PROXY_KEYWORDS = ['ProxyJump', 'ProxyCommand']
 
-// WARN: Unlike OpenSSH, an Include inside a Host block leaves the included file's last Host active for the lines after it.
 const readConfigFile = async (file: string, depth = 0): Promise<string> => {
   const contents = await Result.tryPromise(() => readFile(file, 'utf-8'))
   if (contents.isErr() || depth > MAX_INCLUDE_DEPTH) {

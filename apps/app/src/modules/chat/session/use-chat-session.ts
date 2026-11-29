@@ -121,7 +121,6 @@ export const useChatSession = ({
     messagesFromPartRows(transcriptRows),
     messages
   )
-  // WARN: An edited message replaces what followed it, but the synced rows go only once the server re-asks it.
   const [replacedIds, setReplacedIds] = useState<string[]>([])
   if (
     replacedIds.length > 0 &&
@@ -141,7 +140,7 @@ export const useChatSession = ({
   )
 
   const [stoppedId, setStoppedId] = useState<string>()
-  // WARN: Between the window answering a step's tool calls and the SDK sending them back nothing streams, and the queue would send into the middle of the turn.
+  // WARN: Nothing streams between answering a step's tool calls and the SDK sending them back; the queue would send mid-turn.
   const isContinuing =
     lastMessage?.id !== stoppedId &&
     lastAssistantMessageIsCompleteWithToolCalls({ messages })
@@ -196,7 +195,7 @@ export const useChatSession = ({
   }, [isAwaitingAnswer, resumeStream])
 
   const [next] = queue
-  // WARN: A table mention is described before the message goes out and the status turns busy only after, so the next render would send a second queued message.
+  // WARN: Mentions are described before the status turns busy, so the next render would send a second queued message.
   const isFlushing = useRef(false)
   useEffect(() => {
     if (!(isWorking || isWaitingOnUser) && next && !isFlushing.current) {

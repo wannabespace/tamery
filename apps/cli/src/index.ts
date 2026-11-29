@@ -59,7 +59,7 @@ const machineArgs = {
   },
 } satisfies ArgsDef
 
-// WARN: A parent's `run` would also run after each subcommand's, so plain `tamery machine` is the hidden default `start`.
+// WARN: citty also runs a parent's `run` after each subcommand's, so plain `tamery machine` is the hidden default `start`.
 const machineCommand = defineCommand({
   args: machineArgs,
   default: 'start',
@@ -103,7 +103,7 @@ const machineCommand = defineCommand({
   },
 })
 
-/** WARN: A tested connection's driver keeps its pool open, which would keep the process from ever exiting. */
+/** WARN: A tested connection's driver pool would keep the process alive forever. */
 const exitingWhenDone =
   <T extends ArgsDef>(run: (context: CommandContext<T>) => unknown) =>
   async (context: CommandContext<T>) => {

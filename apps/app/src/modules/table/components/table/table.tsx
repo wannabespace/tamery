@@ -47,7 +47,7 @@ import { TableFieldLabel, TableHeaderCell } from './table-header-cell'
 import { keysInRange } from './table-selection'
 import { DocumentsSkeleton } from './table-skeleton'
 
-// WARN: A fresh `[]` default stops the compiler from memoizing everything derived from `rows`, re-rendering every grid cell.
+// WARN: A fresh `[]` default defeats compiler memoization of everything derived from `rows`, re-rendering every cell.
 const NO_ROWS: Record<string, unknown>[] = []
 
 export const Table = ({

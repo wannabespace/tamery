@@ -161,7 +161,7 @@ const RULES: DiagnosisRule[] = [
       hint: 'The server locked this account, after too many failed sign-ins or by an administrator. Unlock it on the server, or wait for the lockout to clear.',
       title: 'This account is locked',
     }),
-    // WARN: Before the password rule: the lockout message also carries "access denied"/"login failed".
+    // WARN: Keep before the password rule: a lockout message also says "access denied"/"login failed".
     match:
       /account is locked|account has been locked|account is currently locked|ora-28000/iu,
   },
@@ -355,7 +355,6 @@ const redactConnectionSecrets = (
   return redacted
 }
 
-// WARN: Rules match the raw message; only the shown title and hint are redacted, so a secret that is also a matched word keeps its diagnosis.
 export const diagnoseConnectionError = (
   context: DiagnosisContext
 ): Diagnosis | null => {

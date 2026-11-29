@@ -50,7 +50,7 @@ export const reportConnectionFailure = (
   })
 }
 
-/** WARN: Caches only what the card and the screen show: a fix patch carries the decrypted driver options, and the key names the attempt, never its message. */
+/** WARN: Cache only what the UI shows: a fix patch carries decrypted driver options, and the key never holds the error message. */
 export const diagnosisQueryOptions = (connectionId: string, error: Error) => {
   const attempt = failedAttempt(error)
   return queryOptions({

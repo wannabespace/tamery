@@ -1,4 +1,4 @@
-// WARN: Sync with apps/app's connection workspace chrome (title bar, navigator, tabs, toolbar, grid, visualizer, chat).
+// WARN: Sync with apps/app's connection workspace chrome.
 
 import { AnimatePresence, motion } from 'motion/react'
 import { useRef } from 'react'

@@ -83,7 +83,7 @@ export const createRouter = ({
             proof: hash ? machineKey.proof(hash, input.nonce) : null,
           }
         }),
-      /** WARN: Tamery vouches for each side's account before anyone is asked: anything reaching the port can send `userId` and `label`, so only `browserNonce` proves the request is the user's. */
+      /** WARN: Anything reaching the port can send `userId` and `label`; only Tamery's check of `browserNonce` proves the request is the user's. */
       pair: base
         .errors({
           DECLINED: {

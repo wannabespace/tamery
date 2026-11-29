@@ -22,7 +22,7 @@ export const myCnf: Finder = {
     if (!client && !mysql) {
       return []
     }
-    // WARN: The mysql client reads [client] first and lets [mysql] override it.
+    // WARN: [mysql] overrides [client], as in the mysql client.
     const { host = 'localhost', ...rest } = clientSchema.assert({
       ...client,
       ...mysql,

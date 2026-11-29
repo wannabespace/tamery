@@ -97,13 +97,13 @@ export const getLocalAccess = (connectionString: string) => {
     describeConnectionString(connectionString).usesMachineCredentials
       ? `its ${searchParams.get('authmechanism')?.toUpperCase()} credentials for ${host}`
       : null,
-    // WARN: The whole SSH route counts: a missing `ssh_auth`, `ssh_port` or `ssh_user` leaves it to the agent or `~/.ssh/config`, so never show one as a fixed default.
+    // WARN: A missing `ssh_auth`, `ssh_port` or `ssh_user` falls to the agent or `~/.ssh/config`, so never show a fixed default.
     tunnel &&
       `SSH (${[tunnel.auth, tunnel.keyPath].filter(Boolean).join(' ')}) as ${tunnel.user || 'the default user'} to ${tunnel.host}${tunnel.port ? `:${tunnel.port}` : ' on the default port'}, on to ${host}:${connectionParts.port(parts)}`,
   ].filter((access) => access !== null)
 }
 
-// WARN: Any change but the database or a secret re-asks for all access: a proxy, TLS or port change sends the same file, keys or login elsewhere under matching descriptions.
+// WARN: Any change but the database or a secret re-asks for all access: a proxy, TLS or port change sends the same file, keys or login elsewhere.
 const getUnconfirmedAccess = (before: string | null, after: string) => {
   const access = getLocalAccess(after)
   if (!before || !connectionSecrets.isSameServer(before, after)) {
@@ -140,7 +140,7 @@ export const connections = {
         message: `This connection does not run as ${dialect}.`,
       })
     }
-    // WARN: Any workspace editor can change the server's copy, so a file or machine login it names runs only as the user saved it here.
+    // WARN: Any workspace editor can change the server's copy, so a file or machine login it names runs only as saved here.
     if (
       server.connectionString &&
       getUnconfirmedAccess(local, server.connectionString).length > 0

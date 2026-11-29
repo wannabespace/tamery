@@ -6,13 +6,7 @@ module.exports = async function toDesktopBeforeInstall({
   pkgJson,
   appDir,
 }) {
-  /*
-   * WARN: The monorepo root isn't uploaded, so the app installs as its own workspace. Keep allowBuilds in sync with the root's:
-   * pnpm fails the install on any build script left unlisted. cpu-features stays out: Electron Builder rebuilds every
-   * binding.gyp, and this one builds only after its own install script. nodeLinker: hoisted, since Node's ESM resolver
-   * can't follow pnpm's symlinks inside app.asar. supportedArchitectures: per-CPU prebuilds (@napi-rs/keyring) would be
-   * missing from a build for the other arch or a universal one.
-   */
+  // WARN: The root isn't uploaded: keep allowBuilds in sync with it (pnpm fails on unlisted builds); cpu-features out (Electron Builder rebuilds it too early); hoisted (Node's ESM can't follow symlinks in app.asar); both CPUs for per-CPU prebuilds.
   await writeFile(
     path.join(appDir, 'pnpm-workspace.yaml'),
     `packages:

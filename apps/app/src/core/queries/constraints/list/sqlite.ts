@@ -16,7 +16,7 @@ const noReference = {
   onUpdate: null,
 }
 
-// WARN: SQLite names no constraint in its catalog: a key backed by an index takes the index's name, so the index links to it.
+// WARN: SQLite stores no constraint names: an index-backed key takes the index's name, which links them.
 export const sqliteConstraints = async (db: Kysely<SqliteDatabase>) => {
   const [indexedKeys, rowidKeys, foreignKeys] = await Promise.all([
     indexKeys(db)
@@ -88,7 +88,7 @@ export const sqliteConstraints = async (db: Kysely<SqliteDatabase>) => {
     ...foreignKeyGroups.flatMap((group) =>
       group.map(({ id, ...key }) => {
         const name = `${key.table}_${group.map(({ column }) => column).join('_')}_${key.foreign_table}_fkey`
-        // WARN: SQLite allows two keys on the same columns to the same table; the later one gets a number, as Postgres does.
+        // WARN: SQLite allows two keys on the same columns to the same table; the later one gets a number.
         const owner = owners.get(name) ?? owners.set(name, id).get(name)
         return {
           ...key,

@@ -20,7 +20,6 @@ const store = new Store<{ icon: AppIcon }>({
   name: 'app-icon',
 })
 
-// WARN: The store outlives releases: an icon a later version drops must fall back, not throw on every launch.
 const storedIcon = () => {
   const icon = store.get('icon')
   return isAppIcon(icon) ? icon : 'light'
@@ -28,7 +27,7 @@ const storedIcon = () => {
 
 const image = (icon: AppIcon) => nativeImage.createFromDataURL(ICONS[icon])
 
-// WARN: An empty image restores the bundled icon, the Icon Composer render that the light PNG only approximates.
+// WARN: An empty image restores the bundled Icon Composer icon, which the light PNG only approximates.
 const setDockIcon = (icon: AppIcon) =>
   app.dock?.setIcon(icon === 'light' ? nativeImage.createEmpty() : image(icon))
 

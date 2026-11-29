@@ -2,7 +2,6 @@ import process from 'node:process'
 
 import type { MACHINE_INSTALL_COMMANDS } from '@tamery/shared/machine'
 
-/** WARN: Matched by folder, never substring: a user or prefix named after a package manager must not pass for its global folder. */
 export const detectInstaller = (
   execPath: string,
   platform: NodeJS.Platform

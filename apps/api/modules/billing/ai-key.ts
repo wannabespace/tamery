@@ -66,7 +66,7 @@ const getAiPayer = (keys: AiKey[]) => {
 
 export type AiPayer = ReturnType<typeof getAiPayer>
 
-// WARN: Pays with the keys permissions were checked against, so a key turned off since never moves the call to Tamery.
+// WARN: Pays with the keys permissions were checked against, so a key turned off since never bills Tamery.
 export const payForAi = async (context: {
   aiKeys: AiKey[]
   subscription: Parameters<typeof credits.canUseAi>[1]

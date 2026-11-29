@@ -10,7 +10,6 @@ import { memoize } from 'memoza'
 import { createStatementRunner } from './driver'
 import type { DialectOptions } from './transport'
 
-/** WARN: A document as it crosses the wire: relaxed Extended JSON, so an `_id` reads `{ $oid: '…' }`. */
 export type MongoDocument = Record<string, unknown>
 
 export interface MongoFindOptions {
@@ -89,7 +88,6 @@ export interface MongoDatabase {
   ) => Promise<T[]>
   collection: (name: string) => MongoCollection
   collections: () => Promise<{ name: string; type: string }[]>
-  /** WARN: The server reads a command's first key as its name, so the name comes apart from the options. */
   command: <T = MongoDocument>(
     name: string,
     fields?: MongoDocument
@@ -102,7 +100,7 @@ export interface MongoDatabase {
   ) => Promise<ResultSet[]>
   name: string
   run: Execute
-  /** WARN: On a standalone server the calls run one by one, since it has no transactions; `read only` still refuses writes. */
+  /** WARN: A standalone server has no transactions, so the calls run one by one; `read only` still refuses writes. */
   transaction: (settings?: TransactionSettings & { commit?: boolean }) => {
     execute: <T>(scope: (tx: MongoDatabase) => Promise<T>) => Promise<T>
   }

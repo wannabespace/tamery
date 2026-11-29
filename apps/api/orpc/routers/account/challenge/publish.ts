@@ -20,7 +20,7 @@ export const publish = orpc
     },
   })
   .handler(async ({ context, errors, input }) => {
-    // WARN: Only a device that is waiting on its own `listen` may be handed a session, never a challenge someone only linked to.
+    // WARN: Only a device waiting on its own `listen` may get a session, never a challenge someone only linked to.
     if (!(await challengeDeviceRedis.get(input.codeChallenge))) {
       throw errors.NOT_FOUND()
     }

@@ -33,7 +33,7 @@ const store = createPrivateStore<{
   enabled: boolean
   publicUrl: string | null
   signedOutToken?: string
-  /** WARN: The user's **Turn off**, kept across sign-out: sign-in starts the machine unless it is set. */
+  /** WARN: Kept across sign-out: sign-in starts the machine unless the user turned it off. */
   turnedOff: boolean
   wrappedKey?: string
 }>({
@@ -88,7 +88,6 @@ const askApproval = async ({
 const send = (forked: UtilityProcess, request: MachineProcessRequest) =>
   forked.postMessage(request)
 
-/** WARN: Read, never minted here: `null` until the machine first starts. */
 const readMachineId = () => {
   const saved = Result.try(() =>
     readFileSync(

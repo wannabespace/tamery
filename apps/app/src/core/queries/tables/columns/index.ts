@@ -25,7 +25,6 @@ import { postgresColumns } from './postgres'
 import { sqliteColumns } from './sqlite'
 
 export const columnType = type({
-  // WARN: MySQL: the clauses a MODIFY COLUMN drops unless it repeats them.
   'attributes?': 'string',
   'collation?': nullableString,
   comment: nullableString,

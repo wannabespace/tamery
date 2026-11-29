@@ -79,7 +79,6 @@ export const RunsOn = () => {
           )}
         </TooltipTrigger>
         <TooltipContent side="bottom">
-          {/* WARN: Tooltip content is a flex row: one span keeps the sentence and its command on one line. */}
           <span>
             {down ? (
               <>

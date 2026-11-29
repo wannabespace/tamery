@@ -61,7 +61,7 @@ export const useConnectionLinks = () => {
         )
       )
       const connectionId = candidates[servers.indexOf(getServer(parts))]?.id
-      // WARN: Never inserts: the link comes from any page the browser opens, so it may only reach a database the user already saved.
+      // WARN: Never insert: any page can open the link, so it may only reach a database the user already saved.
       const resourceId =
         connectionId &&
         findResource(

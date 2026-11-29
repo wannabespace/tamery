@@ -49,7 +49,7 @@ const lineCount = (text: string) => text.split('\n').length
 
 export const plsqlUnit = {
   definition,
-  // WARN: Oracle commits each DDL, and a unit that fails to compile is still created (INVALID) over the one it replaced, so only the original's saved source brings it back.
+  // WARN: Oracle commits each DDL and creates an uncompilable unit INVALID over the old one, so only the saved source restores it.
   save: async (
     db: Kysely<OracleDatabase>,
     {
@@ -59,11 +59,9 @@ export const plsqlUnit = {
       restored,
       unit,
     }: {
-      /** WARN: The Body the form shows, which `create` ends with. */
       body: string
       create: (replace: boolean) => RawBuilder<unknown>
       original: PlsqlUnit | null
-      /** WARN: Redoes what a replayed original's source does not carry (a trigger's DISABLE). */
       restored?: RawBuilder<unknown>
       unit: PlsqlUnit
     }

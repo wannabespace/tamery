@@ -109,7 +109,6 @@ export const ChatInput = ({
   onStop,
   suggestion,
 }: {
-  // WARN: False for a subagent: stopping it would fail its report, so a message waits for its turn.
   canInterrupt?: boolean
   chatId: string
   isActive: boolean

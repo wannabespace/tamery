@@ -9,7 +9,7 @@ export interface Destination {
 
 export interface Forwarding {
   encrypted: boolean
-  // WARN: No argument on purpose: pg calls its `stream` option with its own config.
+  // WARN: No parameter: pg calls its `stream` option with its own config.
   socket: () => ReturnType<typeof tunnelSocket>
   socketTo: (destination: Destination) => ReturnType<typeof tunnelSocket>
 }
@@ -21,7 +21,7 @@ let getForwarding = (connectionString: string): Promise<Forwarding | null> => {
   return Promise.resolve(null)
 }
 
-// WARN: Sockets resolve once the SSH session is open, so a driver's connect timeout never runs during the host-key prompt. Nothing else imports ssh2, so the proxies never load it.
+// WARN: Nothing else may import ssh2, so the proxies never load it.
 export const forwarding = {
   of: (connectionString: string) => getForwarding(connectionString),
   use: (open: typeof getForwarding) => {

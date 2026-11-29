@@ -27,7 +27,7 @@ export const usePickLocalDatabase = ({
     machineId: RunsOn
   ) => {
     setWithheld(undefined)
-    // WARN: Reset, not merged like a paste: another pick on the same host would keep the previous password, database and options.
+    // WARN: Reset, not merged: another pick on the same host would keep the previous password, database and options.
     form.reset()
     read(connectionString, 'found')
     form.setFieldValue('runsOn', machineId)

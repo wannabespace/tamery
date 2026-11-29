@@ -29,7 +29,7 @@ const getUnreachableDiagnosis = (parts: ConnectionParts) => {
 const RULES: Omit<DiagnosisRule, 'engine'>[] = [
   {
     diagnose: ({ parts }) => getUnreachableDiagnosis(parts),
-    // WARN: Before the network rules, which would blame D1's fixed Cloudflare host; also matches the socket code `d1.ts` appends.
+    // WARN: Keep before the network rules, which would blame D1's fixed Cloudflare host.
     match: /^fetch failed(?:: [A-Z_]+)?$/iu,
     offline: 'host',
     providers: [Provider.CloudflareD1, Provider.Turso],

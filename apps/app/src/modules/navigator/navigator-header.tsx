@@ -104,7 +104,7 @@ export const NavigatorHeader = () => {
   ] as const
   const active =
     sections.find(({ value }) => value === navigator) ?? sections[0]
-  // WARN: Deferred: Motion dates an animation from the start of the switch's long synchronous render, so a title rolled in that render shows no roll.
+  // WARN: Deferred: Motion dates an animation from the start of the switch's long synchronous render, so a roll in that render never shows.
   const titledSection = useDeferredValue(navigator)
   const titled =
     sections.find(({ value }) => value === titledSection) ?? sections[0]

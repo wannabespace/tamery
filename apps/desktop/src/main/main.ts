@@ -56,7 +56,7 @@ const NEW_WINDOW_OFFSET = 28
 
 let mainWindow: BrowserWindow | null = null
 
-// WARN: Any other scheme could launch a local app; of cursor: and vscode: only Settings → MCP's install links, or a chat answer could hand those editors an install or a command.
+// WARN: Any other scheme could launch a local app; cursor: and vscode: only for Settings → MCP's install links, or a chat answer could drive those editors.
 const EXTERNAL_URL_PREFIXES = [
   'http://',
   'https://',
@@ -64,7 +64,7 @@ const EXTERNAL_URL_PREFIXES = [
   'vscode:mcp/install?',
 ]
 
-// WARN: Without a handler Electron grants every permission, so this allowlist is the only gate. Clipboard: grid and connection-string paste; microphone: chat dictation.
+// WARN: Without a handler Electron grants every permission, so this allowlist is the only gate.
 const ALLOWED_PERMISSIONS = new Set([
   'clipboard-read',
   'clipboard-sanitized-write',

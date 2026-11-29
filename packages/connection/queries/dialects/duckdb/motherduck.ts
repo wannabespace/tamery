@@ -27,7 +27,6 @@ const getPool = memoize(async (connectionString: string) => {
     database: database || WORKSPACE_DATABASE,
     host,
     max: 1,
-    // WARN: Only a function keeps pg from falling back to `PGPASSWORD` and `~/.pgpass`.
     password: () => password,
     port: Number(port),
     ssl: true,
@@ -99,7 +98,6 @@ export const motherduckTransport = {
     const pool = await getPool(connectionString)
     const client = new pg.Client(pool.options)
     await client.connect()
-    // WARN: An unhandled `error` (the server dropping the connection) would crash the process.
     client.on('error', logDriverError)
     return handleOn(client, {
       connectionString,

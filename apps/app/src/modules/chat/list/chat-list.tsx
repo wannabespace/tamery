@@ -180,7 +180,6 @@ export const ChatList = () => {
   ]
     .filter((row) => matchesSearch(search, row.title) || mentioning.has(row.id))
     .toSorted((a, b) => b.date.getTime() - a.date.getTime())
-  // WARN: Empty while loading: drafts show at once, so they would sit under the skeleton and a sent chat's draft would read as a draft.
   const grouped = Object.groupBy(isLoading ? [] : rows, getGroup)
   const shown = GROUPS.flatMap((group) => grouped[group] ?? [])
   const {

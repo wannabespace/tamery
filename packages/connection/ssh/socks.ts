@@ -55,7 +55,6 @@ const forward = async (
 }
 
 export const socksProxy = async (open: OpenChannel) => {
-  // WARN: Loaded lazily, so processes without a proxy never require it.
   const socks = createRequire(import.meta.url)('@mongodb-js/socksv5') as Socks
   const proxyUsername = secret()
   const proxyPassword = secret()

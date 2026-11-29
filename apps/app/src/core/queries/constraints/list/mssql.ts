@@ -64,7 +64,7 @@ export const mssqlConstraints = (db: Kysely<MssqlDatabase>) =>
       'rc.DELETE_RULE as onDelete',
       'rc.UPDATE_RULE as onUpdate',
       'cc.CHECK_CLAUSE as expression',
-      // WARN: A disabled, untrusted or not-for-replication key or check returns plain from a drop-and-add, so the form only renames it.
+      // WARN: A drop-and-add loses disabled, untrusted or not-for-replication, so the form only renames these.
       (eb) =>
         eb
           .case()

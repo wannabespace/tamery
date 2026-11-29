@@ -132,7 +132,7 @@ export const ModelPicker = () => {
     posthog.capture('ai_chat_model_changed', { model: id })
   }
 
-  // WARN: cmdk scrolls before a controlled value reaches the DOM, bringing the previous row into view; the row scrolls itself once highlighted.
+  // WARN: cmdk scrolls before a controlled value reaches the DOM, revealing the previous row; the row scrolls itself once highlighted.
   const showRow = (row: HTMLElement | null) => {
     setActiveRow(row)
     if (!row || row.matches(':hover')) {
@@ -164,7 +164,6 @@ export const ModelPicker = () => {
     <Popover
       open={open}
       onOpenChange={(next, details) => {
-        // WARN: Escape first hands focus from the options panel back to the search; only then does the picker close.
         if (
           !next &&
           details.reason === 'escape-key' &&
@@ -228,7 +227,6 @@ export const ModelPicker = () => {
             value={search}
             onValueChange={setSearch}
           />
-          {/* WARN: A fixed height, not a cap: the popover opens upward, so a list resizing with the results would move the search field under the caret. */}
           <CommandList className="h-72">
             <ListEmpty icon={AiBrain01Icon}>No matching models</ListEmpty>
             <CommandGroup>

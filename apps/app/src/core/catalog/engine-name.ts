@@ -10,7 +10,7 @@ export const engineName = (dialect: Dialect, name: string) =>
 export const suggestedName = (dialect: Dialect, parts: string[]) =>
   engineName(dialect, parts.join('_'))
 
-/** WARN: A name left as the database stores it keeps its spelling, so opening an existing object never turns its save into a rename. */
+/** WARN: Keeps the stored spelling, so saving an opened object never renames it. */
 export const submittedName = (
   dialect: Dialect,
   typed: string,

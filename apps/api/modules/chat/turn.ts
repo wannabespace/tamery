@@ -38,7 +38,7 @@ const compactFor = async ({
     : stored
 }
 
-// WARN: Claims the chat before anything else, so a request that loses the race writes and pays for nothing.
+// WARN: Claims the chat first, so a request that loses the race writes and pays for nothing.
 export const startChatTurn = async (data: {
   chat: Awaited<ReturnType<typeof chatSession.ensureChat>>
   chatId: string
@@ -136,7 +136,6 @@ export const startChatTurn = async (data: {
           await end()
         }
         const lastPart = message.parts.at(-1)
-        // WARN: A step ending on a tool call is not the answer's end: the window answers it, or the change waits for Run.
         const isAnswered = !(lastPart && isToolUIPart(lastPart))
         if (!data.chat.isSubagent && !message.metadata?.stopped && isAnswered) {
           runInBackground(

@@ -24,7 +24,6 @@ import type { SchemaNote } from '~/core/schema-notes/sync'
 
 import type { DiagramTable } from '../lib/schema'
 
-// WARN: Remounted per open, so its fields start from `editing`.
 export const NoteDialogContent = ({
   editing,
   onClose,

@@ -37,7 +37,7 @@ const reportOnce = (event: 'machine_outdated' | 'machine_unreachable') => {
   }
 }
 
-/** WARN: Without the machine's name, which the UI shows masked beside it. */
+/** WARN: Never include the machine's name: the UI shows it masked beside this. */
 export const getMachineStatusMessage = (status: MachineStatus) => {
   if (status.state === 'connected') {
     return 'Connected.'
@@ -135,10 +135,7 @@ export const statusQueryOptions = (pairing: MachinePairing | null) =>
 export const useMachineStatus = (pairing: MachinePairing | null) =>
   useQuery(statusQueryOptions(pairing)).data ?? null
 
-/**
- * WARN: Every call asks `hello` first, never a cached answer: the machine may have stopped since and another process taken its port,
- * which must not receive the secret. Calls made together share one `hello`.
- */
+/** WARN: Ask `hello` on every call, never a cached answer: another process may hold the port now and must not get the secret. */
 export const ensureConnected = async (pairing: MachinePairing) => {
   const status = await queryClient.query(statusQueryOptions(pairing))
   if (status.state !== 'connected') {

@@ -5,7 +5,7 @@ import { stripe } from '~/lib/stripe'
 
 import { CREDITS_PAYMENT_KIND, credits } from '../../../credits'
 
-// WARN: `apps/api/SECRETS.md` lists these for the Stripe endpoint's setup.
+// WARN: Keep in sync with the Stripe endpoint's events in `apps/api/SECRETS.md`.
 export const CREDIT_PAYMENT_EVENTS = new Set<Stripe.Event.Type>([
   'charge.dispute.closed',
   'charge.dispute.created',
@@ -29,7 +29,7 @@ const creditsIntent = (intent: Stripe.PaymentIntent) => {
   return { amount, attemptId: attemptId ?? null, userId }
 }
 
-// WARN: Stripe may send a refund or dispute before the payment's success; failing it here makes Stripe send it again later.
+// WARN: Stripe may send a refund or dispute before the payment's success; failing it here makes Stripe retry.
 const reverse = async (
   paymentIntentId: string | null,
   share: number,
@@ -87,7 +87,7 @@ export const creditPayments = async (event: Stripe.Event) => {
     }
     case 'charge.dispute.created': {
       const dispute = event.data.object
-      // WARN: Stripe may replay this after the dispute was won, or send it after its close: the live status decides.
+      // WARN: Stripe may replay this after the dispute was won or closed: the live status decides.
       const current = await stripe?.disputes.retrieve(dispute.id)
       if (current?.status !== 'won') {
         await reverse(idOf(dispute.payment_intent), 1)

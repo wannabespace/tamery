@@ -15,7 +15,7 @@ export const SHARE_LOCKED = 'This table needs a password'
 
 const UNAVAILABLE = 'This table cannot be loaded right now.'
 
-// WARN: Thrown, never returned: cached as data it outlives invalidation under `staleTime: 'static'`. Fresh, so no proxy message reaches the viewer.
+// WARN: Throw, never return: as data it outlives invalidation under `staleTime: 'static'`; a fresh Error keeps proxy messages from the viewer.
 const failure = (
   error: { code: keyof typeof shareAccessErrors | 'UNAVAILABLE' } | null
 ) => {

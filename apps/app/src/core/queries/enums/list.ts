@@ -121,7 +121,7 @@ const resourceEnumsQuery = createQuery({
     },
     oracle: () => Promise.resolve([]),
     postgres: async (db) => {
-      // WARN: A hardened role may lack SELECT on pg_enum, and naming it anywhere in a statement fails the whole read.
+      // WARN: A role without SELECT on pg_enum fails any statement that names it.
       const { readable } = await db
         .selectNoFrom(
           sql<boolean>`has_table_privilege('pg_catalog.pg_enum', 'select')`.as(

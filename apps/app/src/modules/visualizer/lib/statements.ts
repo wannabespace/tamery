@@ -44,7 +44,7 @@ export type DiagramDraft = { id: string } & TableRef &
     | { kind: 'dropForeignKey'; name: string }
   )
 
-// WARN: Drafts name objects by their original names, so a rename must run after every statement that still names the object.
+// WARN: Drafts name objects by their original names, so a rename runs after every statement still naming the object.
 const APPLY_ORDER: DiagramDraft['kind'][] = [
   'dropForeignKey',
   'createTable',

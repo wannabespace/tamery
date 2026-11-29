@@ -2,7 +2,7 @@ import { redis } from '~/lib/redis'
 
 const ATTESTATION_TTL_S = 2 * 60
 
-/** WARN: Keyed by the machine's origin too: a relay at another URL would get a nonce the real machine attested under its own. */
+/** WARN: Keyed by origin too: a relay at another URL would get a nonce the real machine attested. */
 const key = (nonce: string, origin: string) =>
   `machine-attestation:${origin}:${nonce}`
 

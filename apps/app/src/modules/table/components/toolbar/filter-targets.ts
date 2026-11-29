@@ -90,7 +90,6 @@ export const useFilterTargets = (
     .toSorted(([, a], [, b]) => b.length - a.length)
     .slice(0, JSON_KEYS)
     .map(([step, entries]) => ({
-      // WARN: A dotted key cannot be typed back into the field, so it is filtered whole rather than browsed.
       nested:
         !String(step).includes('.') &&
         entries.some(({ value }) => isNested(value)),
