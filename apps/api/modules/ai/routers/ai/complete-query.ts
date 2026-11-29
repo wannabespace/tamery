@@ -2,7 +2,7 @@ import { completeQuery as runCompleteQuery } from '@tamery/ai/features'
 import { AI_QUERY_LIMITS } from '@tamery/ai/limits'
 import { AiFeature } from '@tamery/ai/usage'
 import { ConnectionType } from '@tamery/shared/enums/connection-type'
-import { type } from 'arktype'
+import { Schema } from 'effect'
 
 import { AiUsage, Usage } from '~/modules/billing'
 import { orpc, permissionsMiddleware } from '~/orpc'
@@ -10,11 +10,11 @@ import { orpc, permissionsMiddleware } from '~/orpc'
 export const completeQuery = orpc
   .use(permissionsMiddleware)
   .input(
-    type({
-      context: `string <= ${AI_QUERY_LIMITS.context}`,
-      prefix: `string <= ${AI_QUERY_LIMITS.query}`,
-      suffix: `string <= ${AI_QUERY_LIMITS.query}`,
-      type: type.valueOf(ConnectionType),
+    Schema.Struct({
+      context: Schema.String.check(Schema.isMaxLength(AI_QUERY_LIMITS.context)),
+      prefix: Schema.String.check(Schema.isMaxLength(AI_QUERY_LIMITS.query)),
+      suffix: Schema.String.check(Schema.isMaxLength(AI_QUERY_LIMITS.query)),
+      type: Schema.Enum(ConnectionType),
     })
   )
   .effect(function* completeQueryHandler({ context, input, signal }) {

@@ -20,6 +20,11 @@
 - **The cloud proxy checks every host the driver discovers**, not only the seed: the driver skips DNS for IP literals.
 - App queries target MongoDB 5.0+.
 
+## Driver errors
+
+- **Classify by code; a regex only where the driver gives none**: `toDriverError` (`packages/connection/errors/`) reads SQLSTATE, errno names, numbers or the driver's own code; text is read only for DuckDB's type prefix, SQLite's bare `SQLITE_ERROR`, D1's suffix and socket, TLS and SSH failures. A diagnosis rule lists its `codes` per dialect; its regex still serves errors that arrive as text.
+- **`errors/codes/` is generated** by `bun scripts/generate-error-codes.ts` (in `packages/connection`) from pinned source tags and the installed drivers: rerun it after a driver or tag bump, never edit a table. A hand-listed code (Oracle `ORA-`, SQL Server) is added in the script.
+
 ## Never offer what the dialect cannot do
 
 **`unsupported()` is a backstop, never a user path**; reaching one in the UI is a gating bug. Gate at the coarsest level that fits: whole feature `getCapabilities`, whole section `sectionAvailable`, whole operation `getSectionCapabilities`, one operation the section's own rule, one form option a narrowed list in the capability table.
@@ -52,10 +57,9 @@ A section entry `false` means *no such section* (no list query); `{}` means *rea
 - Postgres and MySQL cancel over a **separate** connection (the pool's one is busy).
 - SQLite's `cancel` stays a no-op: `node:sqlite` has finished before a cancel arrives, and a Turso or D1 request cannot be called back.
 - The cancel registry is keyed by connection string and id, so cancelling needs connection access.
-- **A cancel interrupts the query's fiber in `RunningQueries`**; the driver's cancel runs in its interruption finalizer, and the caller still answers from the driver's own promise, so the driver's cancel error is the reply and the connection is released only once that promise settles.
-- **Every driver promise goes through `driverCall(dialect, …)`** (`queries/driver.ts`), the one place a driver failure gets its shape; a new driver call never awaits a driver promise any other way.
-- **Pools, clients and transaction connections are `acquireRelease`d**: pools per connection string through `perConnection` (kept for the runtime, a failed open forgotten at once), a transaction's connection in the scope `Transactions.register` closes. A connection released any other way leaks or double-releases.
-- **Promise callers run on `queryRuntime`** (`queries/executors.ts`): one runtime per process, or a cancel and a transaction call miss the query and transaction another runtime started.
+- **A cancel interrupts the query's fiber** (`RunningQueries`): the driver's cancel runs in its interruption finalizer; the caller still answers from the driver's promise, so its cancel error is the reply.
+- **Driver promises go only through `driverCall`** (`queries/driver.ts`); pools, clients and transaction connections only through `acquireRelease`, pools via `perConnection`. `RcMap`/`ScopedCache` keep a failed lookup: invalidate it or set a zero `timeToLive`.
+- **Promise callers share `queryRuntime`**: a second runtime misses the first's queries and transactions.
 
 ## Runner results and transactions
 

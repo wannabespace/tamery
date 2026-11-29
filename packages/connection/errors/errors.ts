@@ -1,0 +1,147 @@
+import { Dialect } from '@tamery/shared/enums/connection-type'
+import { objectEntries } from '@tamery/shared/utils'
+import { Schema } from 'effect'
+
+import type { ClickhouseErrorCode } from './codes/clickhouse'
+import { CLICKHOUSE_ERROR_CODES } from './codes/clickhouse'
+import type { DuckdbErrorCode } from './codes/duckdb'
+import { DUCKDB_ERROR_CODES } from './codes/duckdb'
+import type { MongodbErrorCode } from './codes/mongodb'
+import { MONGODB_ERROR_CODES } from './codes/mongodb'
+import type { MssqlErrorCode } from './codes/mssql'
+import { MSSQL_ERROR_CODES } from './codes/mssql'
+import type { MysqlErrorCode } from './codes/mysql'
+import { MYSQL_ERROR_CODES } from './codes/mysql'
+import type { OracleErrorCode } from './codes/oracle'
+import { ORACLE_ERROR_CODES } from './codes/oracle'
+import type { PostgresErrorCode } from './codes/postgres'
+import { POSTGRES_ERROR_CODES } from './codes/postgres'
+import type { SqliteErrorCode } from './codes/sqlite'
+import { SQLITE_ERROR_CODES } from './codes/sqlite'
+
+export interface DialectErrorCodes {
+  [Dialect.ClickHouse]: ClickhouseErrorCode
+  [Dialect.DuckDB]: DuckdbErrorCode
+  [Dialect.MongoDB]: MongodbErrorCode
+  [Dialect.MSSQL]: MssqlErrorCode
+  [Dialect.MySQL]: MysqlErrorCode
+  [Dialect.Oracle]: OracleErrorCode
+  [Dialect.Postgres]: PostgresErrorCode
+  [Dialect.SQLite]: SqliteErrorCode
+}
+
+export type DriverErrorCode = DialectErrorCodes[Dialect]
+
+const driverFields = {
+  clientCode: Schema.NullOr(Schema.String),
+  code: Schema.NullOr(
+    Schema.Literals(
+      objectEntries({
+        ...CLICKHOUSE_ERROR_CODES,
+        ...DUCKDB_ERROR_CODES,
+        ...MONGODB_ERROR_CODES,
+        ...MSSQL_ERROR_CODES,
+        ...MYSQL_ERROR_CODES,
+        ...ORACLE_ERROR_CODES,
+        ...POSTGRES_ERROR_CODES,
+        ...SQLITE_ERROR_CODES,
+      }).map(([code]) => code)
+    )
+  ),
+  dialect: Schema.Enum(Dialect),
+  message: Schema.String,
+  sqlState: Schema.NullOr(Schema.String),
+}
+
+export class ConnectionFailed extends Schema.TaggedError<ConnectionFailed>()(
+  'ConnectionFailed',
+  driverFields
+) {}
+
+export class AuthFailed extends Schema.TaggedError<AuthFailed>()(
+  'AuthFailed',
+  driverFields
+) {}
+
+export class AccessDenied extends Schema.TaggedError<AccessDenied>()(
+  'AccessDenied',
+  driverFields
+) {}
+
+export class NotFound extends Schema.TaggedError<NotFound>()(
+  'NotFound',
+  driverFields
+) {}
+
+export class QuerySyntaxError extends Schema.TaggedError<QuerySyntaxError>()(
+  'QuerySyntaxError',
+  driverFields
+) {}
+
+export const CONSTRAINT_KINDS = [
+  'check',
+  'foreignKey',
+  'notNull',
+  'unique',
+] as const
+
+export class ConstraintViolation extends Schema.TaggedError<ConstraintViolation>()(
+  'ConstraintViolation',
+  {
+    ...driverFields,
+    constraint: Schema.NullOr(Schema.String),
+    kind: Schema.Literals(CONSTRAINT_KINDS),
+    table: Schema.NullOr(Schema.String),
+  }
+) {}
+
+export class Conflict extends Schema.TaggedError<Conflict>()(
+  'Conflict',
+  driverFields
+) {}
+
+export class Cancelled extends Schema.TaggedError<Cancelled>()(
+  'Cancelled',
+  driverFields
+) {}
+
+export class Timeout extends Schema.TaggedError<Timeout>()(
+  'Timeout',
+  driverFields
+) {}
+
+export class ResourceLimit extends Schema.TaggedError<ResourceLimit>()(
+  'ResourceLimit',
+  driverFields
+) {}
+
+export class DriverFailure extends Schema.TaggedError<DriverFailure>()(
+  'DriverFailure',
+  driverFields
+) {}
+
+export const DriverErrorSchema = Schema.Union([
+  ConnectionFailed,
+  AuthFailed,
+  AccessDenied,
+  NotFound,
+  QuerySyntaxError,
+  ConstraintViolation,
+  Conflict,
+  Cancelled,
+  Timeout,
+  ResourceLimit,
+  DriverFailure,
+])
+
+export type DriverError = typeof DriverErrorSchema.Type
+
+export type DriverErrorCategory =
+  | { kind: (typeof CONSTRAINT_KINDS)[number]; tag: 'ConstraintViolation' }
+  | { tag: Exclude<DriverError['_tag'], 'ConstraintViolation'> }
+
+export type DriverErrorClassification = DriverErrorCategory & {
+  clientCode?: string | null
+  code: DriverErrorCode | null
+  sqlState?: string | null
+}

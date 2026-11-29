@@ -1,0 +1,21 @@
+import { SCHEMA_NOTE_LIMIT } from '@tamery/ai/schema-notes'
+import { schemaNotesInsertSchema } from '@tamery/db/schema'
+import { Effect } from 'effect'
+
+import { authMiddleware, orpc } from '~/orpc'
+
+import { SchemaNotes } from '../../schema-notes'
+
+export const create = orpc
+  .use(authMiddleware)
+  .input(
+    schemaNotesInsertSchema
+      .omit('userId', 'updatedAt')
+      .merge({ note: `string <= ${SCHEMA_NOTE_LIMIT}` })
+  )
+  .errors({ NOT_FOUND: {} })
+  .effect(function* createHandler({ context, input }) {
+    return yield* Effect.andThen(SchemaNotes, (notes) =>
+      notes.create(context.user.id, input)
+    )
+  })

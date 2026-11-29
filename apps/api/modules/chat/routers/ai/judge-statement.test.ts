@@ -1,26 +1,31 @@
+import '@orpc/effect/extensions/effect'
+import '@orpc/effect/extensions/schema'
 import { beforeEach, expect, mock, test } from 'bun:test'
 
 import { call, os } from '@orpc/server'
+import { Effect, Layer, ManagedRuntime } from 'effect'
+
+import { permissions } from '~/orpc/permissions'
+import { Db } from '~/platform/db'
 
 const judge = mock(() => Promise.resolve({ approve: true }))
-mock.module('@tamery/ai/features', () => ({ judgeStatement: judge }))
-mock.module('@tamery/db', () => ({
-  db: {
-    query: {
-      chats: {
-        findFirst: () => Promise.resolve({ connectionResourceId: 'resource' }),
-      },
+mock.module('@tamery/ai/features', () => ({
+  afterCompaction: mock(),
+  compactMessages: mock(),
+  judgeStatement: judge,
+}))
+const query = {
+  query: {
+    chats: {
+      findFirst: () => Promise.resolve({ connectionResourceId: 'resource' }),
     },
   },
-}))
+}
 let messages: unknown[] = []
-mock.module('../../persist', () => ({
-  chatPersist: { loadMessages: () => Promise.resolve(messages) },
-}))
-mock.module('../../session', () => ({
-  chatSession: {
-    connection: () => Promise.resolve({ id: 'connection', type: 'postgres' }),
-  },
+mock.module('../../publishers', () => ({
+  chatsMessagesPartsPublisher: {},
+  chatsMessagesPublisher: {},
+  chatsPublisher: {},
 }))
 mock.module('~/lib/redis', () => ({ redis: {} }))
 mock.module('@orpc/ratelimit/redis', () => ({ RedisRateLimiter: mock() }))
@@ -31,10 +36,27 @@ mock.module('~/orpc', () => ({
   aiPermissionsMiddleware: passThrough,
   orpc: os.$context<{ user: { id: string } }>(),
   paidAiMiddleware: os.middleware(({ next }) => next({ context: { payer } })),
-  permix: { checkMiddleware: () => passThrough },
 }))
 
+const { ChatPersist } = await import('../../persist')
+const { ChatSession } = await import('../../session')
 const { judgeStatement } = await import('./judge-statement')
+
+const services = await ManagedRuntime.make(
+  Layer.mergeAll(
+    Layer.succeed(Db, {
+      transaction: (run) => run,
+      use: (use) => Effect.promise(() => use(query as never)),
+    }),
+    Layer.succeed(ChatPersist, {
+      loadMessages: () => Effect.sync(() => messages),
+    } as never),
+    Layer.succeed(ChatSession, {
+      connection: () => Effect.succeed({ id: 'connection', type: 'postgres' }),
+    } as never),
+    permissions.layer({ ai: { chat: { use: true } } } as never)
+  )
+).context()
 
 const chatId = '0190a000-0000-7000-8000-000000000001'
 const transcript = (statement: string, connectionId: string) => [
@@ -60,7 +82,7 @@ const judged = () =>
   call(
     judgeStatement,
     { chatId, toolCallId: 'call-1' },
-    { context: { user: { id: 'user' } } as never }
+    { context: { 'effect/context': services, user: { id: 'user' } } as never }
   )
 
 beforeEach(() => {

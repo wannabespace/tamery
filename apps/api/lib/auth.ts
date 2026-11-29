@@ -55,14 +55,10 @@ import { posthog } from '~/lib/posthog'
 import { resend, sendEmail } from '~/lib/resend'
 import { safeEqual } from '~/lib/safe-equal'
 import { Subscriptions } from '~/modules/billing'
+import { Workspaces } from '~/modules/workspaces'
 import { runtime } from '~/runtime'
 
 import { redis, redisMemoize } from './redis'
-import {
-  deleteSoleMemberWorkspaces,
-  ensureDefaultWorkspace,
-  getLastOwnedSharedWorkspaceName,
-} from './workspace'
 
 const twoFactorPlugin = twoFactor({ allowPasswordless: true })
 
@@ -245,7 +241,11 @@ export const auth = betterAuth({
       create: {
         before: async (session) => {
           try {
-            await ensureDefaultWorkspace(session.userId)
+            await runtime.runPromise(
+              Effect.andThen(Workspaces, (workspaces) =>
+                workspaces.ensureDefault(session.userId)
+              )
+            )
           } catch (error) {
             console.error(
               'Failed to ensure default workspace on session create',
@@ -287,7 +287,13 @@ export const auth = betterAuth({
         },
       },
       delete: {
-        before: (user) => deleteSoleMemberWorkspaces(user.id),
+        before: async (user) => {
+          await runtime.runPromise(
+            Effect.andThen(Workspaces, (workspaces) =>
+              workspaces.deleteSoleMemberWorkspaces(user.id)
+            )
+          )
+        },
       },
       update: {
         after: async (user, context) => {
@@ -749,7 +755,11 @@ export const auth = betterAuth({
           })
         }
 
-        const lastOwned = await getLastOwnedSharedWorkspaceName(user.id)
+        const lastOwned = await runtime.runPromise(
+          Effect.andThen(Workspaces, (workspaces) =>
+            workspaces.getLastOwnedSharedName(user.id)
+          )
+        )
 
         if (lastOwned) {
           throw APIError.from('BAD_REQUEST', {

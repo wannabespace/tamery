@@ -8,20 +8,19 @@ import {
   SESSION_NOT_FOUND_MESSAGE,
 } from '@tamery/shared/constants'
 import { aiBudgetErrors } from '@tamery/shared/credits'
-import { decrypt } from '@tamery/shared/crypto-node'
 import type { Permissions } from '@tamery/shared/permissions'
 import { getPermissions } from '@tamery/shared/permissions'
 import { isAPIError } from 'better-auth/api'
 import { Context as EffectContext, Effect } from 'effect'
-import { createPermix as createRulesPermix } from 'permix'
-import { createPermix } from 'permix/orpc'
+import { createPermix } from 'permix'
 
 import { auth } from '~/lib/auth'
-import { workspaceEncryptionKey } from '~/lib/encryption-key'
 import { redis } from '~/lib/redis'
 import { sessionActivity } from '~/lib/session-activity'
 import { AiKeys, Credits, Subscriptions } from '~/modules/billing'
 import type { AiPayer, Subscription } from '~/modules/billing'
+import { EncryptionKeys } from '~/modules/workspaces'
+import { runtime } from '~/runtime'
 
 import type { Context } from './context'
 import { permissions } from './permissions'
@@ -70,17 +69,13 @@ const WORKSPACE_ERROR_MESSAGES: Partial<Record<string, string>> = {
     'Make another member an owner first: a workspace always keeps one.',
 } satisfies Partial<Record<AuthErrorCode, string>>
 
-export const decryptConnectionString = async ({
-  encryptedText,
-  workspaceId,
-}: {
+export const decryptConnectionString = (encrypted: {
   encryptedText: string
   workspaceId: string
 }) =>
-  decrypt({
-    encryptedText,
-    secret: await workspaceEncryptionKey.get(workspaceId),
-  })
+  runtime.runPromise(
+    Effect.andThen(EncryptionKeys, (keys) => keys.decrypt(encrypted))
+  )
 
 const getSession = (headers: Headers) => auth.api.getSession({ headers })
 
@@ -177,17 +172,6 @@ export const optionalAuthMiddleware = logMiddleware.use(
   })
 )
 
-export const permix = createPermix<Permissions>({
-  onForbidden: ({ path }) => {
-    throw new ORPCError('FORBIDDEN', {
-      message:
-        path === 'ai.chat.use'
-          ? 'To use the AI chat, subscribe to a Pro plan or add your own AI provider key in Settings → AI.'
-          : 'To use this feature, a subscription is required. Please subscribe to a Pro plan to continue.',
-    })
-  },
-}).contextKey('permissions')
-
 const permissionsWith = ({ aiKeys: readsAiKeys }: { aiKeys: boolean }) =>
   logMiddleware.use(
     sessionOrpc.middleware(
@@ -233,10 +217,9 @@ const permissionsWith = ({ aiKeys: readsAiKeys }: { aiKeys: boolean }) =>
             'effect/context': EffectContext.add(
               context['effect/context'],
               permissions.Tag,
-              createRulesPermix<Permissions>(rules)
+              createPermix<Permissions>(rules)
             ),
             subscription,
-            ...permix.setupContext(rules),
           },
         })
       })

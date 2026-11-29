@@ -51,7 +51,7 @@ const redisClient = {
   on: () => redisClient,
 }
 mock.module('redis', () => ({ createClient: () => redisClient }))
-const sendEmail = mock()
+const sendEmail = mock(() => Promise.resolve(true))
 mock.module('~/lib/resend', () => ({ resend: null, sendEmail }))
 mock.module('~/modules/chat/encrypt-titles', () => ({
   encryptChatTitles: () => Promise.resolve(),

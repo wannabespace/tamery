@@ -3,8 +3,10 @@ import process from 'node:process'
 import { db } from '@tamery/db'
 import { members, users, workspaces } from '@tamery/db/schema'
 import { and, eq, exists, not, sql } from 'drizzle-orm'
+import { Effect, Layer } from 'effect'
 
-import { ensureDefaultWorkspace } from '~/lib/workspace'
+import { Workspaces, workspacesLayer } from '~/modules/workspaces'
+import { Db } from '~/platform/db'
 
 const usersWithoutWorkspace = await db
   .select({ id: users.id })
@@ -26,8 +28,13 @@ const usersWithoutWorkspace = await db
     )
   )
 
-await Promise.all(
-  usersWithoutWorkspace.map((user) => ensureDefaultWorkspace(user.id))
+await Effect.runPromise(
+  Effect.andThen(Workspaces, (service) =>
+    Effect.all(
+      usersWithoutWorkspace.map((user) => service.ensureDefault(user.id)),
+      { concurrency: 'unbounded' }
+    )
+  ).pipe(Effect.provide(workspacesLayer.pipe(Layer.provide(Db.layer))))
 )
 
 console.log(
