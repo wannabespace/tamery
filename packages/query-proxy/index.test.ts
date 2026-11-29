@@ -1,4 +1,5 @@
 import { expect, mock, test } from 'bun:test'
+import process from 'node:process'
 
 import type { WithEffectContext } from '@orpc/effect'
 import { call, os } from '@orpc/server'
@@ -167,3 +168,136 @@ test('cloud transactions ignore a forged client owner for execute, commit and ro
     })
   ).rejects.toThrow('no longer open')
 })
+
+const DATABASE_URL =
+  process.env.TEST_DATABASE_URL ??
+  'postgres://postgres:postgres@localhost:5432/postgres'
+
+const { postgres } = createQueryRouter(orpc, {
+  connection: (_input, context) =>
+    Effect.succeed({ connectionString: DATABASE_URL, ownerId: context.userId }),
+  owner: (context) => Effect.succeed(context.userId),
+})
+
+const disconnecting = <T>(run: (signal: AbortSignal) => Promise<T>) => {
+  const controller = new AbortController()
+  const running = run(controller.signal)
+  return Bun.sleep(500).then(() => {
+    controller.abort()
+    return running
+  })
+}
+
+test('a disconnect cancels a running statement on the server and frees its connection', async () => {
+  const context = as('owner')
+  const sleep = 'select pg_sleep(30) as disconnected'
+  const started = performance.now()
+  await expect(
+    disconnecting((signal) =>
+      call(
+        postgres.execute,
+        { connectionString: DATABASE_URL, query: sleep, queryId: 'gone' },
+        { context, signal }
+      )
+    )
+  ).rejects.toMatchObject({ name: 'AbortError' })
+  const { result } = await call(
+    postgres.execute,
+    {
+      connectionString: DATABASE_URL,
+      query: 'select count(*)::int from pg_stat_activity where query = $1',
+      values: [sleep],
+    },
+    { context }
+  )
+  expect(result[0]?.rows).toStrictEqual([[0]])
+  expect(performance.now() - started).toBeLessThan(10_000)
+}, 20_000)
+
+test('a disconnect without a query id lets the statement finish before its connection returns', async () => {
+  const context = as('owner')
+  const started = performance.now()
+  await expect(
+    disconnecting((signal) =>
+      call(
+        postgres.execute,
+        { connectionString: DATABASE_URL, query: 'select pg_sleep(2)' },
+        { context, signal }
+      )
+    )
+  ).rejects.toMatchObject({ name: 'AbortError' })
+  expect(performance.now() - started).toBeGreaterThanOrEqual(2000)
+  const { result } = await call(
+    postgres.execute,
+    { connectionString: DATABASE_URL, query: 'select 1' },
+    { context }
+  )
+  expect(result[0]?.rows).toStrictEqual([[1]])
+}, 20_000)
+
+test('a disconnect leaves a statement in a transaction running and the transaction usable', async () => {
+  const context = as('owner')
+  const { txId } = await call(
+    postgres.beginTransaction,
+    { connectionString: DATABASE_URL },
+    { context }
+  )
+  try {
+    await expect(
+      disconnecting((signal) =>
+        call(
+          postgres.executeTransaction,
+          {
+            query:
+              'create temp table survived as select 1 as kept from pg_sleep(1)',
+            queryId: 'kept',
+            txId,
+            values: [],
+          },
+          { context, signal }
+        )
+      )
+    ).rejects.toMatchObject({ name: 'AbortError' })
+    expect(await call(postgres.transactionStatus, { txId }, { context })).toBe(
+      'open'
+    )
+    const { result } = await call(
+      postgres.executeTransaction,
+      { query: 'select count(*)::int from survived', txId, values: [] },
+      { context }
+    )
+    expect(result[0]?.rows).toStrictEqual([[1]])
+  } finally {
+    await call(postgres.rollbackTransaction, { txId }, { context })
+  }
+}, 20_000)
+
+test('an explicit cancel still stops a statement in a transaction', async () => {
+  const context = as('owner')
+  const { txId } = await call(
+    postgres.beginTransaction,
+    { connectionString: DATABASE_URL },
+    { context }
+  )
+  try {
+    const running = call(
+      postgres.executeTransaction,
+      { query: 'select pg_sleep(30)', queryId: 'stop', txId, values: [] },
+      { context }
+    )
+    await Bun.sleep(500)
+    await call(
+      postgres.cancel,
+      { connectionString: DATABASE_URL, queryId: 'stop' },
+      { context }
+    )
+    await expect(running).rejects.toThrow(
+      'Canceling statement due to user request'
+    )
+    expect(await call(postgres.transactionStatus, { txId }, { context })).toBe(
+      'failed'
+    )
+  } finally {
+    await call(postgres.rollbackTransaction, { txId }, { context })
+  }
+}, 20_000)

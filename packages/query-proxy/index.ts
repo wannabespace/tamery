@@ -1,3 +1,4 @@
+import '@orpc/effect/extensions/effect'
 import { createHash } from 'node:crypto'
 
 import type { WithEffectContext } from '@orpc/effect'
@@ -61,10 +62,11 @@ const createQueryDialect = <
   orpc: BuilderWithMiddlewares<TInitial, TInjected, TErrors>,
   resolve: Resolvers<MergedContext<TInitial, TInjected>, TErrors, R>
 ) => {
-  const run = <A>(
-    context: MergedContext<TInitial, TInjected>,
-    effect: Effect.Effect<A, unknown, QueryServices | R>
-  ) => Effect.runPromiseWith(context['effect/context'])(effect)
+  // WARN: `.effect` cannot read the services of a generic builder's context (`InferEffectServices` stays deferred), so each yielded effect takes them from the request here; handlerGen still provides the same context at run time with the request's signal and `effect/wrap`.
+  const withServices =
+    (context: MergedContext<TInitial, TInjected>) =>
+    <A, E>(effect: Effect.Effect<A, E, QueryServices | R>) =>
+      effect.pipe(Effect.provideContext(context['effect/context']))
   const answer = <A>(effect: Effect.Effect<A, DriverError, Executor>) =>
     effect.pipe(
       Effect.provide(Executors.get(name)),
@@ -83,162 +85,118 @@ const createQueryDialect = <
   return {
     beginTransaction: orpc
       .input(type<Params<Methods['beginTransaction']>>())
-      .handler(({ context, errors, input }) =>
-        run(
-          context,
-          Effect.gen(function* beginTransaction() {
-            const connection = yield* resolve.connection(
-              input,
-              context,
-              name,
-              errors
-            )
-            return yield* answer(
-              Effect.andThen(Executor, (executor) =>
-                executor.beginTransaction({ ...input, ...connection })
-              )
-            )
-          })
-        )
-      ),
+      .effect(function* beginTransaction({ context, errors, input }) {
+        const connection = yield* resolve
+          .connection(input, context, name, errors)
+          .pipe(withServices(context))
+        return yield* answer(
+          Effect.andThen(Executor, (executor) =>
+            executor.beginTransaction({ ...input, ...connection })
+          )
+        ).pipe(withServices(context))
+      }),
     cancel: orpc
       .input(type<Params<Methods['cancel']>>())
-      .handler(({ context, errors, input }) =>
-        run(
-          context,
-          Effect.gen(function* cancel() {
-            const { connectionString, ownerId } = yield* resolve.connection(
-              input,
-              context,
-              name,
-              errors
-            )
-            return yield* answer(
-              Effect.andThen(Executor, (executor) =>
-                executor.cancel({
-                  ...input,
-                  connectionString,
-                  queryId: getScopedQueryId(ownerId, input.queryId),
-                })
-              )
-            )
-          })
-        )
-      ),
+      .effect(function* cancel({ context, errors, input }) {
+        const { connectionString, ownerId } = yield* resolve
+          .connection(input, context, name, errors)
+          .pipe(withServices(context))
+        return yield* answer(
+          Effect.andThen(Executor, (executor) =>
+            executor.cancel({
+              ...input,
+              connectionString,
+              queryId: getScopedQueryId(ownerId, input.queryId),
+            })
+          )
+        ).pipe(withServices(context))
+      }),
     commitTransaction: orpc
       .input(type<Params<Methods['commitTransaction']>>())
-      .handler(({ input, context }) =>
-        run(
-          context,
-          Effect.gen(function* commitTransaction() {
-            const ownerId = yield* resolve.owner(context)
-            return yield* answer(
-              Effect.andThen(Executor, (executor) =>
-                executor.commitTransaction({ ...input, ownerId })
-              )
-            )
-          })
-        )
-      ),
+      .effect(function* commitTransaction({ context, input }) {
+        const ownerId = yield* resolve
+          .owner(context)
+          .pipe(withServices(context))
+        return yield* answer(
+          Effect.andThen(Executor, (executor) =>
+            executor.commitTransaction({ ...input, ownerId })
+          )
+        ).pipe(withServices(context))
+      }),
     execute: orpc
       .input(type<Params<Methods['execute']>>())
-      .handler(({ context, errors, input }) =>
-        run(
-          context,
-          Effect.gen(function* execute() {
-            const { connectionString, ownerId } = yield* resolve.connection(
-              input,
-              context,
-              name,
-              errors
-            )
-            return yield* answer(
-              Effect.andThen(Executor, (executor) =>
-                executor.execute({
-                  ...input,
-                  connectionString,
-                  maxRows: Math.min(input.maxRows ?? MAX_ROWS, MAX_ROWS),
-                  queryId: input.queryId
-                    ? getScopedQueryId(ownerId, input.queryId)
-                    : undefined,
-                })
-              )
-            )
-          })
-        )
-      ),
+      .effect(function* execute({ context, errors, input }) {
+        const { connectionString, ownerId } = yield* resolve
+          .connection(input, context, name, errors)
+          .pipe(withServices(context))
+        return yield* answer(
+          Effect.andThen(Executor, (executor) =>
+            executor.execute({
+              ...input,
+              connectionString,
+              maxRows: Math.min(input.maxRows ?? MAX_ROWS, MAX_ROWS),
+              queryId: input.queryId
+                ? getScopedQueryId(ownerId, input.queryId)
+                : undefined,
+            })
+          )
+        ).pipe(withServices(context))
+      }),
     executeTransaction: orpc
       .input(type<Params<Methods['executeTransaction']>>())
-      .handler(({ input, context }) =>
-        run(
-          context,
-          Effect.gen(function* executeTransaction() {
-            const ownerId = yield* resolve.owner(context)
-            return yield* answer(
-              Effect.andThen(Executor, (executor) =>
-                executor.executeTransaction({
-                  ...input,
-                  maxRows: Math.min(input.maxRows ?? MAX_ROWS, MAX_ROWS),
-                  ownerId,
-                  queryId: input.queryId
-                    ? getScopedQueryId(ownerId, input.queryId)
-                    : undefined,
-                })
-              )
-            )
-          })
-        )
-      ),
+      .effect(function* executeTransaction({ context, input }) {
+        const ownerId = yield* resolve
+          .owner(context)
+          .pipe(withServices(context))
+        return yield* answer(
+          Effect.andThen(Executor, (executor) =>
+            executor.executeTransaction({
+              ...input,
+              maxRows: Math.min(input.maxRows ?? MAX_ROWS, MAX_ROWS),
+              ownerId,
+              queryId: input.queryId
+                ? getScopedQueryId(ownerId, input.queryId)
+                : undefined,
+            })
+          )
+        ).pipe(withServices(context))
+      }),
     openSession: orpc
       .input(type<Params<Methods['openSession']>>())
-      .handler(({ context, errors, input }) =>
-        run(
-          context,
-          Effect.gen(function* openSession() {
-            const connection = yield* resolve.connection(
-              input,
-              context,
-              name,
-              errors
-            )
-            return yield* answer(
-              Effect.andThen(Executor, (executor) =>
-                executor.openSession({ ...input, ...connection })
-              )
-            )
-          })
-        )
-      ),
+      .effect(function* openSession({ context, errors, input }) {
+        const connection = yield* resolve
+          .connection(input, context, name, errors)
+          .pipe(withServices(context))
+        return yield* answer(
+          Effect.andThen(Executor, (executor) =>
+            executor.openSession({ ...input, ...connection })
+          )
+        ).pipe(withServices(context))
+      }),
     rollbackTransaction: orpc
       .input(type<Params<Methods['rollbackTransaction']>>())
-      .handler(({ input, context }) =>
-        run(
-          context,
-          Effect.gen(function* rollbackTransaction() {
-            const ownerId = yield* resolve.owner(context)
-            return yield* answer(
-              Effect.andThen(Executor, (executor) =>
-                executor.rollbackTransaction({ ...input, ownerId })
-              )
-            )
-          })
-        )
-      ),
+      .effect(function* rollbackTransaction({ context, input }) {
+        const ownerId = yield* resolve
+          .owner(context)
+          .pipe(withServices(context))
+        return yield* answer(
+          Effect.andThen(Executor, (executor) =>
+            executor.rollbackTransaction({ ...input, ownerId })
+          )
+        ).pipe(withServices(context))
+      }),
     transactionStatus: orpc
       .input(type<Params<Methods['transactionStatus']>>())
-      .handler(({ input, context }) =>
-        run(
-          context,
-          Effect.gen(function* transactionStatus() {
-            const ownerId = yield* resolve.owner(context)
-            return yield* answer(
-              Effect.andThen(Executor, (executor) =>
-                executor.transactionStatus({ ...input, ownerId })
-              )
-            )
-          })
-        )
-      ),
+      .effect(function* transactionStatus({ context, input }) {
+        const ownerId = yield* resolve
+          .owner(context)
+          .pipe(withServices(context))
+        return yield* answer(
+          Effect.andThen(Executor, (executor) =>
+            executor.transactionStatus({ ...input, ownerId })
+          )
+        ).pipe(withServices(context))
+      }),
   } satisfies Record<keyof QueryExecutor, unknown>
 }
 
