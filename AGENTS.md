@@ -10,7 +10,7 @@ Index only: rules live in `.agents/rules/`. Read the rule files a task touches b
 | [monorepo.md](.agents/rules/monorepo.md) | Adding, moving or renaming an app or package; commands, local URLs, services, browser workflow |
 | [architecture.md](.agents/rules/architecture.md) | Library choice, modules, core layout, startup graph, collections and sync, workspaces, permissions, auth, queries, tabs and routes, analytics, desktop processes |
 | [api.md](.agents/rules/api.md) | API procedures, oRPC errors, routers, background work |
-| [effect.md](.agents/rules/effect.md) | Any Effect code (API, packages, CLI): services, layers, database, failures, oRPC handlers, tests |
+| [effect.md](.agents/rules/effect.md) | Any Effect code (API, packages, CLI, app): services, layers, database, failures, oRPC handlers, tests |
 | [security.md](.agents/rules/security.md) | Connection strings, TLS, SSH, Machine, desktop main and Electron, MCP server, device key, sign-in, proxy API, secrets and env vars, shares, workspace roles |
 | [chat.md](.agents/rules/chat.md) | AI chat: models, streams, tools and approvals, attachments, usage, credits, own keys |
 | [dialects.md](.agents/rules/dialects.md) | Anything per database engine: `createQuery`, capability gates, per-dialect options, catalog columns |
