@@ -1,7 +1,9 @@
 import { AI_QUERY_LIMITS } from '@tamery/ai/limits'
 import { catalogSummaryFor } from '@tamery/monaco/query-language'
 import type { ConnectionType } from '@tamery/shared/enums/connection-type'
+import { toError } from '@tamery/shared/utils'
 import { renderWithRoot } from '@tamery/ui/lib/render'
+import { Effect, Fiber } from 'effect'
 import { editor as monacoEditor, Range } from 'monaco-editor'
 import type { RefObject } from 'react'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
@@ -10,6 +12,7 @@ import { toast } from 'sonner'
 import { schemaNotes } from '~/core/schema-notes/notes'
 import { orpc } from '~/lib/orpc'
 import { posthog } from '~/lib/posthog'
+import { runtime } from '~/lib/runtime'
 
 import { AiEditZone } from './runner-ai-edit-zone'
 import type { Phase } from './runner-ai-edit-zone'
@@ -35,7 +38,7 @@ export const useAiEdit = ({
   const targetRef = useRef<monacoEditor.IEditorDecorationsCollection | null>(
     null
   )
-  const requestRef = useRef<AbortController | null>(null)
+  const requestRef = useRef<Fiber.Fiber<void> | null>(null)
 
   const target = () => targetRef.current?.getRange(0) ?? null
 
@@ -60,9 +63,15 @@ export const useAiEdit = ({
     ])
   }
 
+  const cancelRequest = () => {
+    if (requestRef.current) {
+      void runtime.runPromise(Fiber.interrupt(requestRef.current))
+      requestRef.current = null
+    }
+  }
+
   const close = () => {
-    requestRef.current?.abort()
-    requestRef.current = null
+    cancelRequest()
     const editor = editorRef.current
     const zone = zoneRef.current
     if (editor && zone) {
@@ -128,7 +137,7 @@ export const useAiEdit = ({
     editor.focus()
   }
 
-  const request = async (
+  const request = (
     range: Range,
     pending: Phase,
     call: (
@@ -146,9 +155,7 @@ export const useAiEdit = ({
       return
     }
     const original = model.getValueInRange(range)
-    requestRef.current?.abort()
-    const controller = new AbortController()
-    requestRef.current = controller
+    cancelRequest()
     track(range, false)
     setPhase(pending)
     const startedAt = performance.now()
@@ -159,33 +166,40 @@ export const useAiEdit = ({
         success,
         type: connectionType,
       })
-    try {
-      const context = schemaNotes
-        .inContext(
-          await catalogSummaryFor(model, original),
-          connectionResourceId
-        )
-        .slice(0, AI_QUERY_LIMITS.context)
-      const text = await call(
-        {
-          context,
-          editor: model.getValue().slice(0, AI_QUERY_LIMITS.query),
-          query: original,
-          type: connectionType,
+    requestRef.current = runtime.runFork(
+      Effect.tryPromise({
+        catch: toError,
+        try: async (signal) => {
+          const context = schemaNotes
+            .inContext(
+              await catalogSummaryFor(model, original),
+              connectionResourceId
+            )
+            .slice(0, AI_QUERY_LIMITS.context)
+          return call(
+            {
+              context,
+              editor: model.getValue().slice(0, AI_QUERY_LIMITS.query),
+              query: original,
+              type: connectionType,
+            },
+            signal
+          )
         },
-        controller.signal
+      }).pipe(
+        Effect.match({
+          onFailure: (error) => {
+            captureGenerated(false)
+            toast.error(error.message)
+            closeAndFocus()
+          },
+          onSuccess: (text) => {
+            captureGenerated(true)
+            review(original, text, pending.kind === 'fixing')
+          },
+        })
       )
-      if (requestRef.current === controller) {
-        captureGenerated(true)
-        review(original, text, pending.kind === 'fixing')
-      }
-    } catch (error) {
-      if (requestRef.current === controller) {
-        captureGenerated(false)
-        toast.error(error instanceof Error ? error.message : String(error))
-        closeAndFocus()
-      }
-    }
+    )
   }
 
   const open = (range: Range) => {
