@@ -125,7 +125,10 @@ export default defineConfig({
       rules: { 'shadcn/no-raw-colors': 'off' },
     },
     {
-      files: ['apps/api/**/{errors,permissions}.ts'],
+      files: [
+        'apps/api/**/{errors,permissions}.ts',
+        'packages/connection/**/errors.ts',
+      ],
       rules: {
         'max-classes-per-file': 'off',
         'unicorn/throw-new-error': 'off',

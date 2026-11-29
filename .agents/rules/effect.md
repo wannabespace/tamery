@@ -19,6 +19,7 @@
 ## Failures
 
 - **A failure a caller answers** is a `Schema.TaggedError` in the module's `errors.ts` with a row in its error table (`billingErrors`). `effect/wrap` (`orpc/errors.ts`) turns it into the procedure's declared error of that code, else a bare `ORPCError`; a new table joins `ORPC_ERRORS` there. Procedure-specific answers stay `errors.CODE()` in the handler.
+- A union of tagged errors is `XSchema` with `type X = typeof XSchema.Type`: one name for both fails `no-redeclare`. Packages follow the same pattern; their `errors.ts` joins the `max-classes-per-file` override in `oxlint.config.ts`.
 - Database, SDK and network failures are defects: `Effect.promise`. `Effect.tryPromise` only where the caller recovers.
 - `Effect.runPromise` rejects with the failure itself, so a test asserts on the tagged error or, through `mapTaggedErrors`, on the oRPC code.
 

@@ -1,4 +1,8 @@
-import { ConnectionType, Provider } from '@tamery/shared/enums/connection-type'
+import {
+  ConnectionType,
+  Dialect,
+  Provider,
+} from '@tamery/shared/enums/connection-type'
 
 import type { ConnectionParts } from './connection-parts'
 import type { DiagnosisRule } from './diagnosis'
@@ -40,6 +44,7 @@ const RULES: Omit<DiagnosisRule, 'engine'>[] = [
       hint: 'Choose the database file itself, not a backup, journal or other file. An encrypted database cannot be opened.',
       title: "That file isn't a SQLite database",
     }),
+    codes: { [Dialect.SQLite]: ['SQLITE_NOTADB'] },
     match: /file is not a database/iu,
   },
   {
@@ -48,6 +53,7 @@ const RULES: Omit<DiagnosisRule, 'engine'>[] = [
       hint: `Tamery looked for it at ${parts.database}. It may have been moved, renamed or deleted, or the path names a folder. Choose the file again.`,
       title: "Can't open the database file",
     }),
+    codes: { [Dialect.SQLite]: ['SQLITE_CANTOPEN'] },
     match: /unable to open database file/iu,
   },
   {

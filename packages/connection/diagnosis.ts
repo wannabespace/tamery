@@ -1,9 +1,11 @@
 import type {
   ConnectionType,
+  Dialect,
   Provider,
 } from '@tamery/shared/enums/connection-type'
 
 import type { ConnectionParts } from './connection-parts'
+import type { DialectErrorCodes, DriverError } from './errors/errors'
 import type { SSH_FIELD_AT_FAULT } from './ssh/params'
 
 export interface ConnectionPatch {
@@ -26,12 +28,14 @@ export interface Diagnosis {
 
 export interface DiagnosisContext {
   desktop: boolean
+  error?: DriverError
   message: string
   online: boolean
   parts: ConnectionParts
 }
 
 export interface DiagnosisRule {
+  codes?: { [D in Dialect]?: readonly DialectErrorCodes[D][] }
   match: RegExp
   diagnose: (context: DiagnosisContext) => Diagnosis
   engine?: ConnectionType

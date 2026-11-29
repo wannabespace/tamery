@@ -20,6 +20,11 @@
 - **The cloud proxy checks every host the driver discovers**, not only the seed: the driver skips DNS for IP literals.
 - App queries target MongoDB 5.0+.
 
+## Driver errors
+
+- **Classify by code; a regex only where the driver gives none**: `toDriverError` (`packages/connection/errors/`) reads SQLSTATE, errno names, numbers or the driver's own code; text is read only for DuckDB's type prefix, SQLite's bare `SQLITE_ERROR`, D1's suffix and socket, TLS and SSH failures. A diagnosis rule lists its `codes` per dialect; its regex still serves errors that arrive as text.
+- **`errors/codes/` is generated** by `bun scripts/generate-error-codes.ts` (in `packages/connection`) from pinned source tags and the installed drivers: rerun it after a driver or tag bump, never edit a table. A hand-listed code (Oracle `ORA-`, SQL Server) is added in the script.
+
 ## Never offer what the dialect cannot do
 
 **`unsupported()` is a backstop, never a user path**; reaching one in the UI is a gating bug. Gate at the coarsest level that fits: whole feature `getCapabilities`, whole section `sectionAvailable`, whole operation `getSectionCapabilities`, one operation the section's own rule, one form option a narrowed list in the capability table.
