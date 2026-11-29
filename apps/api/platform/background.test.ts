@@ -1,6 +1,6 @@
 import { expect, spyOn, test } from 'bun:test'
 
-import { Deferred, Effect, ManagedRuntime } from 'effect'
+import { Context, Deferred, Effect, ManagedRuntime } from 'effect'
 
 import { BackgroundWork } from './background'
 
@@ -37,4 +37,24 @@ test('disposing the runtime waits for work still running', async () => {
   await runtime.dispose()
 
   expect(Deferred.isDoneUnsafe(finished)).toBe(true)
+})
+
+test('background work never runs in the context of the request that forked it', async () => {
+  const Request = Context.Reference<string | null>('test/Request', {
+    defaultValue: () => null,
+  })
+  const runtime = ManagedRuntime.make(BackgroundWork.layer)
+  const seen = await runtime.runPromise(
+    Effect.gen(function* start() {
+      const background = yield* BackgroundWork
+      const done = yield* Deferred.make<string | null>()
+      yield* background
+        .fork(Effect.andThen(Request, (value) => Deferred.succeed(done, value)))
+        .pipe(Effect.provideService(Request, 'a request'))
+      return yield* Deferred.await(done)
+    })
+  )
+  await runtime.dispose()
+
+  expect(seen).toBeNull()
 })
