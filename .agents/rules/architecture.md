@@ -141,7 +141,7 @@ React Compiler covers `apps/app`, `apps/main`, `apps/share` and their packages.
 
 - `core/queries/<subject>/` per thing the UI edits, `shared/` across subjects. One query per file exporting one `<verb><Subject>Query`; shared builders in `shape.ts`/`shape/`. Subject folders never import each other. Query files hold queries only; sequencing saves lives in the feature.
 - One statement per file, a `createQuery` over every dialect (`dialects.md`). Atomic runs: `transaction(queryParams)`'s `tx`.
-- `createQuery(...).run` is an effect: a `queryFn` runs it as `runtime.runPromise(run, { signal })`, so TanStack's cancel interrupts it and sends the driver's `cancel`. A driver failure arrives as the decoded `DriverError` (proxy and Machine: `INTERNAL_SERVER_ERROR` `data`; desktop: `QueryOutcome`); diagnosis reads its code before the text.
+- A query runs as `runOn(connectionResource)` (`runOnConnection`), `run(queryParams)` only with params in hand: a `queryFn` runs that effect as `runtime.runPromise(effect, { signal })`, so TanStack's cancel interrupts it and sends the driver's `cancel`. A driver failure arrives as the decoded `DriverError` (proxy and Machine: `INTERNAL_SERVER_ERROR` `data`; desktop: `QueryOutcome`); diagnosis reads its code before the text.
 - **A catalog query returning one row per column must ORDER BY key position** (definitions rebuild indexes and constraints from row order); SQL Server's excludes `INCLUDE` columns.
 - User-authored SQL expressions via `sql.raw`; form identifiers and values via `sql.id`/`sql.lit`.
 - A `memoize`d query factory takes what its SQL reads, never the whole `ConnectionResource` (memoza keys structurally).

@@ -1,6 +1,5 @@
 import { useMutation } from '@tanstack/react-query'
 import { useParams, useRouter } from '@tanstack/react-router'
-import { Effect } from 'effect'
 import { useImperativeHandle, useState } from 'react'
 
 import { getCapabilities } from '~/core/catalog/capabilities'
@@ -8,7 +7,6 @@ import { DropDialog } from '~/core/catalog/drop-dialog'
 import { useConnectionContext } from '~/core/connection/route'
 import { getConnectionResourceStore } from '~/core/connection/stores'
 import { dropSchemaQuery } from '~/core/queries/schemas/drop'
-import { connectionResourceToQueryParams } from '~/core/runtime/query'
 import { removeTabs } from '~/core/tabs/actions'
 import { parseTableTabId } from '~/core/tabs/ids'
 import { queryClient } from '~/lib/query-client'
@@ -30,10 +28,7 @@ export const DropSchemaDialog = ({
     meta: { event: 'schema_dropped' },
     mutationFn: async () => {
       await runtime.runPromise(
-        Effect.andThen(
-          connectionResourceToQueryParams(connectionResource),
-          dropSchemaQuery({ cascade, schema }).run
-        )
+        dropSchemaQuery({ cascade, schema }).runOn(connectionResource)
       )
     },
     onSuccess: async () => {

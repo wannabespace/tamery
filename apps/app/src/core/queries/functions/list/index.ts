@@ -2,7 +2,6 @@ import { Dialect } from '@tamery/shared/enums/connection-type'
 import { unsupported } from '@tamery/shared/unsupported'
 import { queryOptions } from '@tanstack/react-query'
 import { type } from 'arktype'
-import { Effect } from 'effect'
 import { sql } from 'kysely'
 
 import { getCapabilities } from '~/core/catalog/capabilities'
@@ -17,10 +16,7 @@ import {
   mssqlModuleParts,
   UNREADABLE_BODY,
 } from '~/core/queries/shared/definition'
-import {
-  connectionResourceToQueryParams,
-  createQuery,
-} from '~/core/runtime/query'
+import { createQuery } from '~/core/runtime/query'
 import { runtime } from '~/lib/runtime'
 
 import { oracleFunctions } from './oracle'
@@ -244,12 +240,8 @@ export const resourceFunctionsQueryOptions = ({
 }) =>
   queryOptions({
     queryFn: ({ signal }) =>
-      runtime.runPromise(
-        Effect.andThen(
-          connectionResourceToQueryParams(connectionResource),
-          resourceFunctionsQuery.run
-        ),
-        { signal }
-      ),
+      runtime.runPromise(resourceFunctionsQuery.runOn(connectionResource), {
+        signal,
+      }),
     queryKey: ['connection-resource', connectionResource.id, 'functions'],
   })

@@ -1,7 +1,6 @@
 import { Dialect } from '@tamery/shared/enums/connection-type'
 import { queryOptions } from '@tanstack/react-query'
 import { type } from 'arktype'
-import { Effect } from 'effect'
 import { sql } from 'kysely'
 
 import { getCapabilities } from '~/core/catalog/capabilities'
@@ -10,10 +9,7 @@ import {
   clickhouseEnumEntries,
   mysqlQuotedValues,
 } from '~/core/queries/shared/inline-enum'
-import {
-  connectionResourceToQueryParams,
-  createQuery,
-} from '~/core/runtime/query'
+import { createQuery } from '~/core/runtime/query'
 import { runtime } from '~/lib/runtime'
 
 export const enumType = type({
@@ -185,12 +181,8 @@ export const resourceEnumsQueryOptions = ({
 }) =>
   queryOptions({
     queryFn: ({ signal }) =>
-      runtime.runPromise(
-        Effect.andThen(
-          connectionResourceToQueryParams(connectionResource),
-          resourceEnumsQuery.run
-        ),
-        { signal }
-      ),
+      runtime.runPromise(resourceEnumsQuery.runOn(connectionResource), {
+        signal,
+      }),
     queryKey: ['connection-resource', connectionResource.id, 'enums'],
   })

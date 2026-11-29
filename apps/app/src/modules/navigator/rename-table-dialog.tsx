@@ -1,6 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useParams, useRouter } from '@tanstack/react-router'
-import { Effect } from 'effect'
 import { useImperativeHandle, useState } from 'react'
 import { toast } from 'sonner'
 
@@ -9,7 +8,6 @@ import { getTableTypeLabel } from '~/core/catalog/table-type'
 import { useConnectionContext } from '~/core/connection/route'
 import { resourceTablesAndSchemasQueryOptions } from '~/core/queries/tables/list'
 import { renameTableQuery } from '~/core/queries/tables/rename'
-import { connectionResourceToQueryParams } from '~/core/runtime/query'
 import type { TableDialogRequest } from '~/core/table/table-dialog'
 import { TableDialog } from '~/core/table/table-dialog'
 import { tableTabId } from '~/core/tabs/ids'
@@ -54,9 +52,8 @@ export const RenameTableDialog = ({ ref }: RenameTableDialogProps) => {
       table: string
     }) => {
       await runtime.runPromise(
-        Effect.andThen(
-          connectionResourceToQueryParams(connectionResource),
-          renameTableQuery({ newTable, oldTable: table, schema }).run
+        renameTableQuery({ newTable, oldTable: table, schema }).runOn(
+          connectionResource
         )
       )
     },

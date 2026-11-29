@@ -19,7 +19,6 @@ import { Popover, PopoverContent } from '@tamery/ui/components/popover'
 import { Skeleton } from '@tamery/ui/components/skeleton'
 import { cn } from '@tamery/ui/lib/utils'
 import { useQuery } from '@tanstack/react-query'
-import { Effect } from 'effect'
 import type { CSSProperties } from 'react'
 import { useDeferredValue, useState } from 'react'
 import { useSubscription } from 'seitu/react'
@@ -29,7 +28,6 @@ import { useConnectionContext } from '~/core/connection/route'
 import { columnStatsQuery } from '~/core/queries/rows/column-stats'
 import { resourceRowsQueryKey } from '~/core/queries/rows/list'
 import { valueCountsQuery } from '~/core/queries/rows/value-counts'
-import { connectionResourceToQueryParams } from '~/core/runtime/query'
 import type { Column } from '~/core/table/cell/utils'
 import { isNumericColumn } from '~/core/table/cell/utils'
 import { createTransformer } from '~/core/transformers/create-transformer'
@@ -98,17 +96,14 @@ const StatsBody = ({
   const { data: stats } = useQuery({
     queryFn: ({ signal }) =>
       runtime.runPromise(
-        Effect.andThen(
-          connectionResourceToQueryParams(connectionResource),
-          columnStatsQuery({
-            column: column.id,
-            columns,
-            filters,
-            ranged,
-            schema,
-            table,
-          }).run
-        ),
+        columnStatsQuery({
+          column: column.id,
+          columns,
+          filters,
+          ranged,
+          schema,
+          table,
+        }).runOn(connectionResource),
         { signal }
       ),
     queryKey: [...key, 'column-stats', column.id, filters],
@@ -116,18 +111,15 @@ const StatsBody = ({
   const { data: values = [], isPending } = useQuery({
     queryFn: ({ signal }) =>
       runtime.runPromise(
-        Effect.andThen(
-          connectionResourceToQueryParams(connectionResource),
-          valueCountsQuery({
-            column: column.id,
-            columns,
-            filters,
-            limit: TOP_VALUES,
-            schema,
-            table,
-            term,
-          }).run
-        ),
+        valueCountsQuery({
+          column: column.id,
+          columns,
+          filters,
+          limit: TOP_VALUES,
+          schema,
+          table,
+          term,
+        }).runOn(connectionResource),
         { signal }
       ),
     queryKey: [...key, 'value-counts', column.id, filters, term],

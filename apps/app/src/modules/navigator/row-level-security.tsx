@@ -9,7 +9,6 @@ import {
   TooltipTrigger,
 } from '@tamery/ui/components/tooltip'
 import { useMutation } from '@tanstack/react-query'
-import { Effect } from 'effect'
 import { toast } from 'sonner'
 
 import type { AppMenuNode } from '~/components/app-menu'
@@ -17,7 +16,6 @@ import { useConnectionContext } from '~/core/connection/route'
 import { resourcePoliciesQueryOptions } from '~/core/queries/policies/list'
 import { setRowLevelSecurityQuery } from '~/core/queries/policies/set-row-level-security'
 import { resourceTablesAndSchemasQueryOptions } from '~/core/queries/tables/list'
-import { connectionResourceToQueryParams } from '~/core/runtime/query'
 import { queryClient } from '~/lib/query-client'
 import { runtime } from '~/lib/runtime'
 
@@ -32,15 +30,12 @@ export const useRowLevelSecurityItems = ({
     meta: { event: 'row_level_security_toggled' },
     mutationFn: (enabled: boolean) =>
       runtime.runPromise(
-        Effect.andThen(
-          connectionResourceToQueryParams(connectionResource),
-          setRowLevelSecurityQuery({
-            enabled,
-            name: table.name,
-            schema,
-            table: table.name,
-          }).run
-        )
+        setRowLevelSecurityQuery({
+          enabled,
+          name: table.name,
+          schema,
+          table: table.name,
+        }).runOn(connectionResource)
       ),
     onError: (error, enabled) =>
       toast.error(

@@ -1,7 +1,6 @@
 import { toError } from '@tamery/shared/utils'
 import { useMutation } from '@tanstack/react-query'
 import { Result } from 'better-result'
-import { Effect } from 'effect'
 import { useState } from 'react'
 import { toast } from 'sonner'
 
@@ -182,10 +181,12 @@ export const useSaveStaged = ({
     setIsCounting(true)
     const matched = await Result.tryPromise(() =>
       runtime.runPromise(
-        Effect.andThen(
-          connectionResourceToQueryParams(connectionResource),
-          keyedRowsCountQuery({ columns, primaryKeys: keys, schema, table }).run
-        )
+        keyedRowsCountQuery({
+          columns,
+          primaryKeys: keys,
+          schema,
+          table,
+        }).runOn(connectionResource)
       )
     )
     setIsCounting(false)

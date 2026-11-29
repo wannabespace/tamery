@@ -2,14 +2,22 @@ import { expect, mock, test } from 'bun:test'
 
 import { Dialect } from '@tamery/shared/enums/connection-type'
 import { type } from 'arktype'
-import { Effect } from 'effect'
+import { Effect, Layer, ManagedRuntime } from 'effect'
 
-mock.module('~/core/collections', () => ({ getCollections: () => ({}) }))
+import type { ConnectionResource } from '~/core/connection/sync'
+
+mock.module('~/core/collections', () => ({
+  getCollections: () => ({ connectionsCollection: { get: () => null } }),
+}))
+mock.module('~/lib/runtime', () => ({
+  runtime: ManagedRuntime.make(Layer.empty),
+}))
 mock.module('./dialects', () => ({
   dialects: new Proxy({}, { get: () => () => ({}) }),
 }))
 
-const { createQuery } = await import('./query')
+const { connectionResourceToQueryParams, createQuery } = await import('./query')
+const { runtime } = await import('~/lib/runtime')
 
 const failOnce = () => {
   const run = mock()
@@ -41,4 +49,21 @@ test('never retries a write that failed with a bare fetch failure', async () => 
     Effect.runPromise(createQuery({ query }).run(params))
   ).rejects.toThrow('fetch failed')
   expect(run).toHaveBeenCalledTimes(1)
+})
+
+test('a resource run fails with the same error when the connection is missing', async () => {
+  const { query, run } = failOnce()
+  const connectionResource = {
+    connectionId: 'gone',
+    id: 'resource-1',
+    name: 'app',
+  } as ConnectionResource
+  const expected = await runtime.runPromise(
+    Effect.flip(connectionResourceToQueryParams(connectionResource))
+  )
+
+  await expect(
+    runtime.runPromise(createQuery({ query }).runOn(connectionResource))
+  ).rejects.toThrow(expected.message)
+  expect(run).not.toHaveBeenCalled()
 })

@@ -20,7 +20,6 @@ import { Label } from '@tamery/ui/components/label'
 import { Switch } from '@tamery/ui/components/switch'
 import { useMutation } from '@tanstack/react-query'
 import { useParams, useRouter } from '@tanstack/react-router'
-import { Effect } from 'effect'
 import { useImperativeHandle, useState } from 'react'
 import { toast } from 'sonner'
 
@@ -31,7 +30,6 @@ import { getTableTypeLabel } from '~/core/catalog/table-type'
 import { useConnectionContext } from '~/core/connection/route'
 import { dropTableQuery } from '~/core/queries/tables/drop'
 import { dropViewQuery } from '~/core/queries/views/drop'
-import { connectionResourceToQueryParams } from '~/core/runtime/query'
 import { tableTabId } from '~/core/tabs/ids'
 import { queryClient } from '~/lib/query-client'
 import { runtime } from '~/lib/runtime'
@@ -82,18 +80,15 @@ export const DropTableDialog = ({ ref }: DropTableDialogProps) => {
     meta: { event: type === 'table' ? 'table_dropped' : 'view_dropped' },
     mutationFn: async () => {
       await runtime.runPromise(
-        Effect.andThen(
-          connectionResourceToQueryParams(connectionResource),
-          (type === 'table'
-            ? dropTableQuery({ cascade, schema, table })
-            : dropViewQuery({
-                cascade,
-                materialized: type === 'materialized view',
-                schema,
-                view: table,
-              })
-          ).run
-        )
+        (type === 'table'
+          ? dropTableQuery({ cascade, schema, table })
+          : dropViewQuery({
+              cascade,
+              materialized: type === 'materialized view',
+              schema,
+              view: table,
+            })
+        ).runOn(connectionResource)
       )
     },
     onError: (error) => {
