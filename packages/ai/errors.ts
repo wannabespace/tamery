@@ -1,13 +1,16 @@
 import { Schema } from 'effect'
 
+/** WARN: Redacted: the provider's own error carries request and response bodies, so encoding, JSON and logs show only `<redacted>`. */
+const cause = Schema.Redacted(Schema.Unknown)
+
 export class ProviderRefused extends Schema.TaggedError<ProviderRefused>()(
   'ProviderRefused',
-  { status: Schema.NullOr(Schema.Number), type: Schema.String }
+  { cause, status: Schema.NullOr(Schema.Number), type: Schema.String }
 ) {}
 
 export class ProviderFailure extends Schema.TaggedError<ProviderFailure>()(
   'ProviderFailure',
-  { type: Schema.String }
+  { cause, type: Schema.String }
 ) {}
 
 export const ProviderErrorSchema = Schema.Union([

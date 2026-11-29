@@ -3,7 +3,7 @@ import { afterAll, beforeAll, expect, it, spyOn } from 'bun:test'
 import { Effect } from 'effect'
 import { clearMemoizeCache } from 'memoza'
 
-import { fetchPrices, getModelCost as getModelCostEffect } from './price'
+import { fetchPrices, getModelCost } from './price'
 
 const fetchSpy = spyOn(globalThis, 'fetch').mockResolvedValue(
   Response.json({
@@ -37,9 +37,6 @@ afterAll(() => {
   fetchSpy.mockRestore()
 })
 
-const getModelCost = (...args: Parameters<typeof getModelCostEffect>) =>
-  Effect.runPromise(getModelCostEffect(...args))
-
 const usage = {
   inputTokenDetails: {
     cacheReadTokens: 400,
@@ -53,35 +50,48 @@ const usage = {
 }
 
 it('prices uncached, cached and output tokens separately', async () => {
-  expect(await getModelCost('claude-opus-5', usage)).toBeCloseTo(
-    600 * 5e-6 + 400 * 0.5e-6 + 200 * 6.25e-6 + 100 * 25e-6,
-    10
-  )
+  expect(
+    await Effect.runPromise(getModelCost('claude-opus-5', usage))
+  ).toBeCloseTo(600 * 5e-6 + 400 * 0.5e-6 + 200 * 6.25e-6 + 100 * 25e-6, 10)
 })
 
 it('matches a dated model id against its base entry', async () => {
-  expect(await getModelCost('claude-opus-5-20260101', usage)).toBeCloseTo(
-    await (getModelCost('claude-opus-5', usage) as Promise<number>),
+  expect(
+    await Effect.runPromise(getModelCost('claude-opus-5-20260101', usage))
+  ).toBeCloseTo(
+    await (Effect.runPromise(
+      getModelCost('claude-opus-5', usage)
+    ) as Promise<number>),
     10
   )
 })
 
 it('matches an OpenRouter model id against its openrouter entry', async () => {
-  expect(await getModelCost('anthropic/claude-opus-5', usage)).toBeCloseTo(
-    await (getModelCost('claude-opus-5', usage) as Promise<number>),
+  expect(
+    await Effect.runPromise(getModelCost('anthropic/claude-opus-5', usage))
+  ).toBeCloseTo(
+    await (Effect.runPromise(
+      getModelCost('claude-opus-5', usage)
+    ) as Promise<number>),
     10
   )
 })
 
 it('matches a dotted OpenRouter id and its variant against the bare entry', async () => {
   expect(
-    await getModelCost('~anthropic/claude-opus-5.5:nitro', usage)
+    await Effect.runPromise(
+      getModelCost('~anthropic/claude-opus-5.5:nitro', usage)
+    )
   ).toBeCloseTo(
-    await (getModelCost('claude-opus-5', usage) as Promise<number>),
+    await (Effect.runPromise(
+      getModelCost('claude-opus-5', usage)
+    ) as Promise<number>),
     10
   )
 })
 
 it('returns null for a model missing from the price sheet', async () => {
-  expect(await getModelCost('unknown-model', usage)).toBeNull()
+  expect(
+    await Effect.runPromise(getModelCost('unknown-model', usage))
+  ).toBeNull()
 })

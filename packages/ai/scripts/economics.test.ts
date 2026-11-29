@@ -1,6 +1,7 @@
 import { expect, it } from 'bun:test'
 
 import { CREDIT_TOP_UP } from '@tamery/shared/credits'
+import { Effect } from 'effect'
 
 import {
   completionCost,
@@ -31,8 +32,11 @@ const BUDGET = {
 }
 
 it('prices every model the API calls, fallbacks too', async () => {
-  const costs = await Promise.all(
-    MODELS.map((model) => priced(model, 1000, 1000))
+  const costs = await Effect.runPromise(
+    Effect.all(
+      MODELS.map((model) => priced(model, 1000, 1000)),
+      { concurrency: 'unbounded' }
+    )
   )
   for (const cost of costs) {
     expect(cost).toBeGreaterThan(0)
@@ -43,32 +47,36 @@ it.each([
   ['typical', TYPICAL, BUDGET.typicalProMargin],
   ['heavy', HEAVY, BUDGET.heavyProMargin],
 ] as const)('keeps a %s Pro month its margin', async (_, use, budget) => {
-  const { total } = await proMonthCost(use)
+  const { total } = await Effect.runPromise(proMonthCost(use))
   expect(margin('monthly', total)).toBeGreaterThanOrEqual(budget.monthly)
   expect(margin('yearly', total)).toBeGreaterThanOrEqual(budget.yearly)
 })
 
 it('holds the dearest single calls to the budget', async () => {
-  expect(await queryEditCost(HEAVY)).toBeLessThanOrEqual(
+  expect(await Effect.runPromise(queryEditCost(HEAVY))).toBeLessThanOrEqual(
     BUDGET.heaviestQueryEditUsd
   )
-  expect(await filterCost(HEAVY)).toBeLessThanOrEqual(BUDGET.heaviestFilterUsd)
-  expect(await completionCost(HEAVY)).toBeLessThanOrEqual(
+  expect(await Effect.runPromise(filterCost(HEAVY))).toBeLessThanOrEqual(
+    BUDGET.heaviestFilterUsd
+  )
+  expect(await Effect.runPromise(completionCost(HEAVY))).toBeLessThanOrEqual(
     BUDGET.heaviestCompletionUsd
   )
 })
 
 it('keeps a free account within the budget', async () => {
-  expect(await freeMonthCost(TYPICAL)).toBeLessThanOrEqual(
+  expect(await Effect.runPromise(freeMonthCost(TYPICAL))).toBeLessThanOrEqual(
     BUDGET.typicalFreeMonthUsd
   )
-  expect(await freeMonthCost(HEAVY)).toBeLessThanOrEqual(
+  expect(await Effect.runPromise(freeMonthCost(HEAVY))).toBeLessThanOrEqual(
     BUDGET.heavyFreeMonthUsd
   )
 })
 
 it('keeps a typical trial within the budget', async () => {
-  expect(await trialCost(TYPICAL)).toBeLessThanOrEqual(BUDGET.typicalTrialUsd)
+  expect(await Effect.runPromise(trialCost(TYPICAL))).toBeLessThanOrEqual(
+    BUDGET.typicalTrialUsd
+  )
 })
 
 it('keeps the smallest top-up its margin', () => {

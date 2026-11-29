@@ -1,12 +1,13 @@
 import { runInBackground } from '@tamery/shared/background'
 import { createRedisAdapter } from 'ai-resumable-stream/adapters/redis'
 import { createResumableUIMessageStream } from 'ai-resumable-stream/ai-sdk'
-import { Cause, Context, Effect, Layer } from 'effect'
+import { Cause, Context, Effect, Layer, Schedule } from 'effect'
 import { createClient } from 'redis'
 import { v7 } from 'uuid'
 
 import { env } from '../env'
 import { CHAT_LIMITS } from '../limits'
+import type { AppUIMessage } from '../message'
 import { logProviderError } from '../provider-error'
 import type { ChatStepInput } from './chat-step'
 import { streamChatStep } from './chat-step'
@@ -23,6 +24,10 @@ const SWAP = `if redis.call('get', KEYS[1]) == ARGV[1] then redis.call('set', KE
 
 const key = (chatId: string) => `ai:chat-stream:${chatId}`
 
+const setupPoll = Schedule.spaced(SETUP_POLL_MS).pipe(
+  Schedule.upTo({ duration: SETUP_WAIT_MS })
+)
+
 const isPreparing = (value: string) =>
   value.startsWith(SETUP) || value.startsWith(STOPPED)
 
@@ -34,7 +39,7 @@ type StepChunk =
 type ChatStreamInput = Omit<
   ChatStepInput,
   'abortSignal' | 'limits' | 'onEnd' | 'onError'
-> & { onFinish: ChatStepInput['onEnd'] }
+> & { onFinish: (message: AppUIMessage) => Effect.Effect<void> }
 
 const make = Effect.gen(function* makeChatStream() {
   const redis = createClient({
@@ -73,20 +78,19 @@ const make = Effect.gen(function* makeChatStream() {
       ).pipe(Effect.map((swapped) => swapped === 1)),
   }
 
-  const claimChat = Effect.fn(function* claimChat(
-    chatId: string,
-    value: string
-  ) {
-    const waitUntil = Date.now() + SETUP_WAIT_MS
-    while (!(yield* activeStream.claim(chatId, value))) {
-      const current = yield* activeStream.get(chatId)
-      if (!current?.startsWith(STOPPED) || Date.now() > waitUntil) {
-        return false
+  const claimChat = (chatId: string, value: string) =>
+    Effect.gen(function* claimAttempt() {
+      if (yield* activeStream.claim(chatId, value)) {
+        return 'claimed'
       }
-      yield* Effect.sleep(SETUP_POLL_MS)
-    }
-    return true
-  })
+      return (yield* get(chatId))?.startsWith(STOPPED) ? 'stopping' : 'taken'
+    }).pipe(
+      Effect.repeat({
+        schedule: setupPoll,
+        while: (attempt) => attempt === 'stopping',
+      }),
+      Effect.map((attempt) => attempt === 'claimed')
+    )
 
   return {
     claimToolCall: Effect.fn(function* claimToolCall(data: {
@@ -164,19 +168,15 @@ const make = Effect.gen(function* makeChatStream() {
       }
     }),
     resume: Effect.fn(function* resume(chatId: string) {
-      const waitUntil = Date.now() + SETUP_WAIT_MS
-      let value = yield* activeStream.get(chatId)
-      while (value && isPreparing(value)) {
-        if (Date.now() > waitUntil) {
-          return null
-        }
-        yield* Effect.sleep(SETUP_POLL_MS)
-        value = yield* activeStream.get(chatId)
-      }
-      if (!value) {
+      const streamId = yield* get(chatId).pipe(
+        Effect.repeat({
+          schedule: setupPoll,
+          while: (value) => !!value && isPreparing(value),
+        })
+      )
+      if (!streamId || isPreparing(streamId)) {
         return null
       }
-      const streamId = value
       const active = yield* Effect.promise(() =>
         resumable.resumeStream({ streamId }).catch(() => null)
       )

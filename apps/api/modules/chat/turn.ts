@@ -142,12 +142,10 @@ const make = Effect.gen(function* makeChatTurn() {
           fast: data.settings.fast,
           isSubagent: data.chat.isSubagent,
           messages: afterCompaction(sent, compacted),
-          onFinish: async (message) => {
-            await Effect.runPromise(
-              persist
-                .persistMessage({ ...owner, message })
-                .pipe(Effect.ensuring(end))
-            )
+          onFinish: Effect.fn(function* onFinish(message: AppUIMessage) {
+            yield* persist
+              .persistMessage({ ...owner, message })
+              .pipe(Effect.ensuring(end))
             const lastPart = message.parts.at(-1)
             const isAnswered = !(lastPart && isToolUIPart(lastPart))
             if (
@@ -166,7 +164,7 @@ const make = Effect.gen(function* makeChatTurn() {
                 )
               )
             }
-          },
+          }),
           summary: compacted?.summary,
           telemetry,
         })

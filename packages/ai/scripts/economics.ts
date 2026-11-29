@@ -44,15 +44,19 @@ const usageOf = (input: number, output: number): LanguageModelUsage => ({
   totalTokens: input + output,
 })
 
-export const priced = async (model: string, input: number, output: number) => {
-  const cost = await Effect.runPromise(
-    getModelCost(model, usageOf(input, output))
-  )
+export const priced = Effect.fn(function* priced(
+  model: string,
+  input: number,
+  output: number
+) {
+  const cost = yield* getModelCost(model, usageOf(input, output))
   if (cost === null) {
-    throw new Error(`${model} has no price in LiteLLM: see getModelCost`)
+    return yield* Effect.fail(
+      new Error(`${model} has no price in LiteLLM: see getModelCost`)
+    )
   }
   return cost
-}
+})
 
 export const MODELS = [
   ...new Set([...Object.values(MODEL_IDS).flat(), FIM_PRICED_ID]),
@@ -165,19 +169,22 @@ const dictationCost = (use: Use) =>
 const freeCap = (feature: keyof typeof FREE_WEEKLY_LIMITS, wanted: number) =>
   Math.min(wanted, FREE_WEEKLY_LIMITS[feature] * WEEKS_A_MONTH)
 
-export const freeMonthCost = async (use: Use) =>
-  freeCap('filters', use.filters) * (await filterCost(use)) +
-  freeCap('complete', use.completions) * (await completionCost(use)) +
-  use.diagnoses * (await diagnosisCost(use))
+export const freeMonthCost = Effect.fn(function* freeMonthCost(use: Use) {
+  return (
+    freeCap('filters', use.filters) * (yield* filterCost(use)) +
+    freeCap('complete', use.completions) * (yield* completionCost(use)) +
+    use.diagnoses * (yield* diagnosisCost(use))
+  )
+})
 
-export const proMonthCost = async (use: Use) => {
+export const proMonthCost = Effect.fn(function* proMonthCost(use: Use) {
   const chat = use.chatUsd
-  const filters = use.filters * (await filterCost(use))
-  const completions = use.completions * (await completionCost(use))
-  const queryEdits = use.queryEdits * (await queryEditCost(use))
+  const filters = use.filters * (yield* filterCost(use))
+  const completions = use.completions * (yield* completionCost(use))
+  const queryEdits = use.queryEdits * (yield* queryEditCost(use))
   const other =
-    use.diagnoses * (await diagnosisCost(use)) +
-    use.dictations * (await dictationCost(use))
+    use.diagnoses * (yield* diagnosisCost(use)) +
+    use.dictations * (yield* dictationCost(use))
   return {
     chat,
     completions,
@@ -189,17 +196,17 @@ export const proMonthCost = async (use: Use) => {
       PRO_INCLUDED_AI_USD
     ),
   }
-}
+})
 
-export const trialCost = async (use: Use) => {
-  const month = await proMonthCost(use)
+export const trialCost = Effect.fn(function* trialCost(use: Use) {
+  const month = yield* proMonthCost(use)
   const other =
     month.filters + month.completions + month.queryEdits + month.other
   return Math.min(
     month.chat + (other * PRO_TRIAL_DAYS) / DAYS,
     PRO_INCLUDED_AI_USD
   )
-}
+})
 
 const STRIPE_CARD_RATE = 0.029
 const STRIPE_BILLING_RATE = 0.007
@@ -230,32 +237,37 @@ export const topUpMargin = (credits: number) => {
 const usd = (n: number) => `$${n < 0.01 ? n.toFixed(4) : n.toFixed(2)}`
 const pct = (n: number) => `${(n * 100).toFixed(1)}%`
 
-const unitLines = async (name: string, use: Use) => [
-  name,
-  `  AI filter: ${usd(await filterCost(use))}`,
-  `  completion: ${usd(await completionCost(use))}`,
-  `  Fix / Update query: ${usd(await queryEditCost(use))}`,
-  `  connection diagnosis: ${usd(await diagnosisCost(use))}`,
-  `  dictation: ${usd(await dictationCost(use))}`,
-]
+const unitLines = Effect.fn(function* unitLines(name: string, use: Use) {
+  return [
+    name,
+    `  AI filter: ${usd(yield* filterCost(use))}`,
+    `  completion: ${usd(yield* completionCost(use))}`,
+    `  Fix / Update query: ${usd(yield* queryEditCost(use))}`,
+    `  connection diagnosis: ${usd(yield* diagnosisCost(use))}`,
+    `  dictation: ${usd(yield* dictationCost(use))}`,
+  ]
+})
 
-const printReport = async () => {
+const printReport = Effect.gen(function* printReport() {
   const lines = [
     `Models: ${MODELS.join(', ')}`,
     '',
-    ...(await unitLines('Typical use', TYPICAL)),
+    ...(yield* unitLines('Typical use', TYPICAL)),
     '',
-    ...(await unitLines('Heavy use (every size at its cap)', HEAVY)),
+    ...(yield* unitLines('Heavy use (every size at its cap)', HEAVY)),
     '',
     `Pro $${PRO_PRICE_USD.monthly}/mo or $${PRO_PRICE_USD.yearly}/yr: net ${usd(netRevenue('monthly'))} / ${usd(netRevenue('yearly'))} a month, ${usd(PRO_INCLUDED_AI_USD)} of AI included`,
   ]
-  const months = await Promise.all(
+  const months = yield* Effect.all(
     (
       [
         ['typical', TYPICAL],
         ['heavy', HEAVY],
       ] as const
-    ).map(async ([name, use]) => ({ month: await proMonthCost(use), name }))
+    ).map(([name, use]) =>
+      proMonthCost(use).pipe(Effect.map((month) => ({ month, name })))
+    ),
+    { concurrency: 'unbounded' }
   )
   for (const { month, name } of months) {
     lines.push(
@@ -264,14 +276,14 @@ const printReport = async () => {
   }
   lines.push(
     '',
-    `Trial (${PRO_TRIAL_DAYS} days): typical ${usd(await trialCost(TYPICAL))}, heavy ${usd(await trialCost(HEAVY))}`,
-    `Free: typical ${usd(await freeMonthCost(TYPICAL))} a month, heavy ${usd(await freeMonthCost(HEAVY))} (${FREE_WEEKLY_LIMITS.filters} filters and ${FREE_WEEKLY_LIMITS.complete} completions a week)`,
+    `Trial (${PRO_TRIAL_DAYS} days): typical ${usd(yield* trialCost(TYPICAL))}, heavy ${usd(yield* trialCost(HEAVY))}`,
+    `Free: typical ${usd(yield* freeMonthCost(TYPICAL))} a month, heavy ${usd(yield* freeMonthCost(HEAVY))} (${FREE_WEEKLY_LIMITS.filters} filters and ${FREE_WEEKLY_LIMITS.complete} completions a week)`,
     '',
     `Top-up margin with its ${pct(CREDIT_TOP_UP.fee)} fee: ${[...new Set([...CREDIT_TOP_UP.amounts, CREDIT_TOP_UP.autoTopUpAmount])].map((amount) => `$${amount} ${pct(topUpMargin(amount))}`).join(', ')}`
   )
   process.stdout.write(`${lines.join('\n')}\n`)
-}
+})
 
 if (import.meta.main) {
-  await printReport()
+  await Effect.runPromise(printReport)
 }
