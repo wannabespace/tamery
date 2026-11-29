@@ -21,9 +21,9 @@ import type { AppMenuNode } from '~/components/app-menu'
 import type { ConnectionResource } from '~/core/connection/sync'
 import { ShortcutKbd } from '~/core/keyboard/shortcut-kbd'
 import { openTab, renameTab } from '~/core/tabs/actions'
-import { renameTabTitle, resolveTab } from '~/core/tabs/kinds'
+import { resolveTab } from '~/core/tabs/kinds'
 import type { ConnectionTab } from '~/core/tabs/types'
-import { tabViews } from '~/core/tabs/views'
+import { renameTabTitle, tabViews } from '~/core/tabs/views'
 import { pressNavProps } from '~/utils/press-nav'
 
 const REORDER_TRANSITION = {

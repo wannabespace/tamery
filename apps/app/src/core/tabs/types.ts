@@ -23,9 +23,6 @@ export interface TabKind<Params = unknown> {
   onActivate?(resourceId: string, params: Params): void
   onClose?(resourceId: string, id: string): void
   onRename?(resourceId: string, from: Params, to: Params): void
-  // oxlint-disable-next-line tamery/no-comments
-  /** Renames what the tab shows (a chat) instead of the tab; false leaves the tab's own name. */
-  renameTitle?(params: Params, title: string): boolean
   title(params: Params): string
   type: string
 }
@@ -40,6 +37,9 @@ export interface TabView<Params = unknown> {
   load?(context: TabContext & { params: Params; search: TabSearch }): void
   prefetch?(connectionResource: ConnectionResource, params: Params): void
   Refresh?(props: { params: Params }): ReactNode
+  // oxlint-disable-next-line tamery/no-comments
+  /** Renames what the tab shows (a chat) instead of the tab; false leaves the tab's own name. */
+  renameTitle?(params: Params, title: string): boolean
 }
 /* oxlint-enable typescript/method-signature-style */
 

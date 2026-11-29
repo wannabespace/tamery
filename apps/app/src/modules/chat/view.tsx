@@ -2,14 +2,17 @@ import { title } from '@tamery/shared/title'
 import { Suspense, useEffect } from 'react'
 import { useSubscription } from 'seitu/react'
 
+import { getCollections } from '~/core/collections'
 import { useTabContext } from '~/core/connection/route'
 import { replaceTabId } from '~/core/tabs/actions'
 import { tabPath } from '~/core/tabs/ids'
+import type { TabView } from '~/core/tabs/types'
 import { history } from '~/lib/last-location'
 
 import { ChatSkeleton } from './chat-skeleton'
 import { adoptStandIn, ComposerStandIn } from './composer-stand-in'
 import { ChatConversation } from './conversation/chat-conversation'
+import { renameChat } from './list/rename-chat'
 import { startNewChat } from './open-chat'
 import { useChatSession } from './session/use-chat-session'
 import { chatDraftsValue, newChatIdsValue, unreadChatsValue } from './stores'
@@ -114,4 +117,13 @@ const ChatTabContent = ({ id, params }: { id: string; params: ChatParams }) => {
   )
 }
 
-export const chatView = { Content: ChatTabContent }
+export const chatView: TabView<ChatParams> = {
+  Content: ChatTabContent,
+  renameTitle: ({ chatId }, name) => {
+    if (!getCollections().chatsCollection.has(chatId)) {
+      return false
+    }
+    renameChat(chatId, name)
+    return true
+  },
+}

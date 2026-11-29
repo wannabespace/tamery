@@ -7,10 +7,8 @@ import { useEffect } from 'react'
 
 import { getCollections } from '~/core/collections'
 import { findResource } from '~/core/connection/resources'
-import {
-  checkWorkspaceEditable,
-  workspaceSelection,
-} from '~/core/workspace/utils'
+import { checkWorkspaceEditable } from '~/core/workspace/check-editable'
+import { workspaceSelection } from '~/core/workspace/utils'
 import { posthog } from '~/lib/posthog'
 
 declare module '@tanstack/react-router' {

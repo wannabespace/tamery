@@ -115,17 +115,16 @@ React Compiler covers `apps/app`, `apps/main`, `apps/share` and their packages.
 ## ArkType config ordering
 
 - Every entry imports `@tamery/shared/arktype-config` first (`onUndeclaredKey: 'delete'`: input never smuggles a column into `.set()`). Combine objects with `.merge`, never `.and` (unsatisfiable, throws at load).
-- `configure()` must run before the `arktype` module body, and bundlers hoist cross-chunk imports: `apps/app`'s entry `src/entry.ts` configures, then `import('./main')`. Never make `main.tsx` the entry or add a static import to `entry.ts`. Only production builds show a break.
+- `configure()` must run before the `arktype` module body: `apps/app`'s entry `src/entry.ts` configures, then `import('./main')`. Never make `main.tsx` the entry. Only production builds show a break.
 - `apps/app` ArkType is jitless (CSP), so a union builds an error per missed branch: schemas over thousands of rows use `core/queries/shared/catalog-fields.ts`.
 
 ## App startup graph (`apps/app`)
 
-- `lib/database.ts` has a top-level await; anything reachable from `main.tsx`/`routeTree.gen.ts` blocks first paint.
 - `beforeLoad` imports stay eager: reach collections via parent route context or `await import()`; import the owning leaf (`code-style.md`).
 - `core/queries` and `core/runtime` stay acyclic, or `createQuery` throws "before initialization".
 - `main.tsx` exports nothing; singletons live in leaves; library code uses the stored history, never the router instance.
-- Only `src/lib/warmup.ts` starts heavy chunks early. Never static-import Monaco or `lib/database` from the entry, or Monaco from a layout; reach an editor dialog through a ref outside its module.
-- Verify by walking the dev module graph from `/src/main.tsx`, not by reading imports. Boot shell: `tamery-ui` patterns → Window chrome, Boot shell.
+- Only `src/lib/warmup.ts` starts heavy chunks early; reach an editor dialog through a ref outside its module.
+- `pnpm run check:app-graph` keeps `lib/database` and Monaco off first paint and layouts, and `entry.ts` to its one import. Boot shell: `tamery-ui` patterns → Window chrome, Boot shell.
 
 ## Connection routes
 

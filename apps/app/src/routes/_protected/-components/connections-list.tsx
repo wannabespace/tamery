@@ -28,12 +28,9 @@ import type { Connection } from '~/core/connection/sync'
 import { ShortcutKbd } from '~/core/keyboard/shortcut-kbd'
 import { isShortcutAvailable } from '~/core/keyboard/shortcuts'
 import { useShortcut } from '~/core/keyboard/use-shortcuts'
+import { checkWorkspaceEditable } from '~/core/workspace/check-editable'
 import { useActiveWorkspace } from '~/core/workspace/hooks'
-import {
-  checkWorkspaceEditable,
-  isViewOnly,
-  VIEW_ONLY_MESSAGE,
-} from '~/core/workspace/utils'
+import { isViewOnly, VIEW_ONLY_MESSAGE } from '~/core/workspace/utils'
 
 import { ConnectionCard } from './connection-card'
 import { Empty } from './connections-empty'

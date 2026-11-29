@@ -70,15 +70,6 @@ export const resolveTab = (id: string, resourceId: string) => {
 
 export type ResolvedTab = NonNullable<ReturnType<typeof resolveTab>>
 
-export const renameTabTitle = (
-  resourceId: string,
-  tabId: string,
-  title: string
-) => {
-  const resolved = resolveTab(tabId, resourceId)
-  return !!resolved?.kind.renameTitle?.(resolved.params, title)
-}
-
 export const tabFullTitle = ({ kind, params }: ResolvedTab) =>
   kind.fullTitle?.(params) ?? kind.title(params)
 

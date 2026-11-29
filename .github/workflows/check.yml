@@ -68,6 +68,9 @@ jobs:
       - name: Check CSS tokens
         run: pnpm run check:css-tokens
 
+      - name: Check app startup graph
+        run: pnpm run check:app-graph
+
       - name: Check deprecated APIs
         run: pnpm run check:deprecated
 
