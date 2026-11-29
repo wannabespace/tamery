@@ -156,6 +156,9 @@ Security: `security.md` → Desktop, MCP server.
 - **Database drivers never run in main**: synchronous driver work beachballs every window. Keep other blocking work (sync file, keychain, process calls) out of main too.
 - Main's static imports run before its first window: `import()` on-demand dependencies, and build no ArkType schema at load.
 - **The desktop machine is its own utility process**, never the database process (host-key handling differs; `forwarding.use` is one per process). Its config folder is never the CLI's.
+- Main's services share one runtime (`lib/runtime.ts`) and the IPC table is built from them (`makeElectron`): a method returning an Effect runs at the boundary and fails as a plain `Error(message)`, since the preload strips only an `Error: ` prefix.
+- A process main forks is a scoped resource whose finalizer kills it; the machine's also awaits its exit, or a restart finds the port taken. Stop one by closing its scope or interrupting its fiber.
+- A `Stream.callback` over a process's messages subscribes when its consumer runs: fork that consumer with `startImmediately: true`, or a reply sent first is lost.
 - Copying a database needs both ends on this computer (`canCopyHere`) and writes `BEGIN`/`COMMIT` itself, never `--single-transaction` (EOF commits).
 
 ## Reach for the library before writing machinery
