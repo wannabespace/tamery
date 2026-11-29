@@ -1,4 +1,5 @@
 import {
+  afterAll,
   afterEach,
   beforeEach,
   expect,
@@ -11,8 +12,20 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import * as os from 'node:os'
 import path from 'node:path'
 
+import { Effect, Layer, ManagedRuntime } from 'effect'
+
+import { HostKeyTrust } from './host-key'
+import { KnownHostsFile } from './known-hosts'
+import type { SshTunnel } from './params'
 import { EMPTY_SSH_TUNNEL } from './params'
 import { connectSsh } from './session'
+
+const runtime = ManagedRuntime.make(
+  HostKeyTrust.layer.pipe(Layer.provideMerge(KnownHostsFile.layer))
+)
+
+const connect = (tunnel: SshTunnel) =>
+  runtime.runPromise(Effect.scoped(connectSsh(tunnel)))
 
 let home = ''
 
@@ -33,15 +46,12 @@ test('a key ssh2 cannot parse fails as a tunnel error and arms no handshake time
   jest.useFakeTimers()
   try {
     await expect(
-      connectSsh(
-        {
-          ...EMPTY_SSH_TUNNEL,
-          auth: 'key',
-          host: '127.0.0.1',
-          privateKey: 'not a key',
-        },
-        () => Promise.resolve(false)
-      )
+      connect({
+        ...EMPTY_SSH_TUNNEL,
+        auth: 'key',
+        host: '127.0.0.1',
+        privateKey: 'not a key',
+      })
     ).rejects.toThrow("SSH tunnel: That isn't an SSH private key")
     jest.advanceTimersByTime(60_000)
     jest.useRealTimers()
@@ -61,9 +71,7 @@ test('a ProxyJump from an included ~/.ssh/config file fails instead of dialing t
     'Host bastion\n  ProxyJump jump.example.com\n'
   )
   await expect(
-    connectSsh({ ...EMPTY_SSH_TUNNEL, host: 'bastion' }, () =>
-      Promise.resolve(false)
-    )
+    connect({ ...EMPTY_SSH_TUNNEL, host: 'bastion' })
   ).rejects.toThrow(
     "SSH tunnel: ProxyJump in ~/.ssh/config isn't supported yet"
   )
@@ -76,10 +84,12 @@ test('an alias that resolves to an IPv6-only host fails as unreachable from this
     'Host prod\n  HostName db.tamery-test-missing.supabase.co\n'
   )
   await expect(
-    connectSsh(
-      { ...EMPTY_SSH_TUNNEL, auth: 'password', host: 'prod', password: 'pw' },
-      () => Promise.resolve(false)
-    )
+    connect({
+      ...EMPTY_SSH_TUNNEL,
+      auth: 'password',
+      host: 'prod',
+      password: 'pw',
+    })
   ).rejects.toThrow(
     /^SSH tunnel: Can't reach the SSH host: (?:ENOTFOUND|EAI_AGAIN)$/u
   )
@@ -92,16 +102,15 @@ test('an alias that resolves to a private host never fails as unreachable from t
     'Host bastion.acme.io\n  HostName bastion.internal\n'
   )
   await expect(
-    connectSsh(
-      {
-        ...EMPTY_SSH_TUNNEL,
-        auth: 'password',
-        host: 'bastion.acme.io',
-        password: 'pw',
-      },
-      () => Promise.resolve(false)
-    )
+    connect({
+      ...EMPTY_SSH_TUNNEL,
+      auth: 'password',
+      host: 'bastion.acme.io',
+      password: 'pw',
+    })
   ).rejects.toThrow(
     /^SSH tunnel: Can't reach the SSH host at bastion\.internal: /u
   )
 })
+
+afterAll(() => runtime.dispose())

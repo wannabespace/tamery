@@ -37,10 +37,7 @@ const openClient = Effect.fn(function* openClient(connectionString: string) {
   }
   // WARN: The driver dials every member itself, so a tunnel or the proxy's guard must be a SOCKS proxy, not one forwarded socket.
   const proxy =
-    tunnel &&
-    (yield* Effect.promise(() =>
-      socksProxy((target) => tunnel.socketTo(target))
-    ))
+    tunnel && (yield* socksProxy((target) => tunnel.socketTo(target)))
   const client = yield* driverCall(Dialect.MongoDB, () =>
     Promise.resolve(
       new mongodb.MongoClient(url.toString(), {
@@ -49,12 +46,7 @@ const openClient = Effect.fn(function* openClient(connectionString: string) {
       })
     )
   )
-  yield* driverCall(Dialect.MongoDB, () => client.connect()).pipe(
-    Effect.onError(() => Effect.sync(() => proxy?.close()))
-  )
-  if (proxy) {
-    yield* Effect.addFinalizer(() => Effect.sync(() => proxy.close()))
-  }
+  yield* driverCall(Dialect.MongoDB, () => client.connect())
   return client
 })
 

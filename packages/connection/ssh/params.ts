@@ -1,3 +1,5 @@
+import { SshTunnelError } from './errors'
+
 export const SSH_AUTH_METHODS = ['agent', 'keyPath', 'key', 'password'] as const
 
 export type SshAuth = (typeof SSH_AUTH_METHODS)[number]
@@ -37,7 +39,7 @@ export const SSH_HOST_TIMEOUT_AT = 'Timed out connecting to the SSH host at '
 export const SSH_HOST_UNREACHABLE_AT = "Can't reach the SSH host at "
 
 export const tunnelError = (message: string) =>
-  new Error(`${SSH_TUNNEL_ERROR}${message}`)
+  new SshTunnelError({ message: `${SSH_TUNNEL_ERROR}${message}` })
 
 export const SSH_AUTH_ERRORS = {
   keyFileMissing: "The SSH key file wasn't found. Check its path.",

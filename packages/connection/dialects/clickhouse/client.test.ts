@@ -23,7 +23,7 @@ test.each([
       },
       socketTo: (destination) => {
         dialed.push(destination)
-        return tunnelSocket(Promise.reject(new Error('refused')))
+        return tunnelSocket(Effect.fail(new Error('refused')))
       },
     })
     try {

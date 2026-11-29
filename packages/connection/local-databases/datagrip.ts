@@ -1,16 +1,16 @@
-import { glob, readFile } from 'node:fs/promises'
+import { glob } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import path from 'node:path'
 
 import { type } from 'arktype'
-import { Result } from 'better-result'
+import { Effect, Option } from 'effect'
 import { XMLParser } from 'fast-xml-parser'
 
 import { guessConnection } from '../guess'
 import { appDataDir } from './app-data'
-import { keychainPassword } from './keychain'
+import { Keychain, keychainUnlock } from './keychain'
+import { finderFailed, parse, readText, validEntries } from './local-database'
 import type { Finder } from './local-database'
-import { validEntries } from './local-database'
 
 const DATA_SOURCE_FILES = [
   path.join(appDataDir(), 'JetBrains/*/options/dataSources.xml'),
@@ -36,40 +36,51 @@ const dataSourceSchema = type({
   'uuid?': 'string',
 })
 
-const dataSourcesIn = async (file: string) =>
-  validEntries(
-    dataSourceSchema,
-    fileSchema
-      .assert(parser.parse(await readFile(file, 'utf-8')))
-      .project.component.flatMap((component) => component['data-source'] ?? [])
+const dataSourcesIn = (file: string) =>
+  readText(file).pipe(
+    Effect.andThen((contents) =>
+      parse(() =>
+        validEntries(
+          dataSourceSchema,
+          fileSchema
+            .assert(parser.parse(contents))
+            .project.component.flatMap(
+              (component) => component['data-source'] ?? []
+            )
+        )
+      )
+    )
   )
 
 export const dataGrip: Finder = {
-  read: async (file) => {
-    const [dataSources, local] = await Promise.all([
-      dataSourcesIn(file),
-      Result.tryPromise(() =>
-        dataSourcesIn(file.replace(/\.xml$/u, '.local.xml'))
-      ),
-    ])
+  read: Effect.fn(function* readDataGrip(file: string) {
+    const keychain = yield* Keychain
+    const [dataSources, local] = yield* Effect.all(
+      [
+        dataSourcesIn(file),
+        Effect.option(dataSourcesIn(file.replace(/\.xml$/u, '.local.xml'))),
+      ],
+      { concurrency: 'unbounded' }
+    )
     const userOf = new Map(
-      local
-        .unwrapOr([])
-        .map((dataSource) => [dataSource.uuid, dataSource['user-name']])
+      Option.getOrElse(local, () => []).map((dataSource) => [
+        dataSource.uuid,
+        dataSource['user-name'],
+      ])
     )
     return dataSources.map(({ 'jdbc-url': url = '', name, uuid }) => {
       const parts = guessConnection(url)?.parts ?? {}
+      // WARN: JetBrains' exact service name, em dash included: any other character finds nothing.
+      const service = `IntelliJ Platform DB — ${uuid}`
       return {
         name,
         parts: { ...parts, user: parts.user || (uuid && userOf.get(uuid)) },
-        unlock: uuid
-          ? () =>
-              // WARN: JetBrains' exact service name, em dash included: any other character finds nothing.
-              keychainPassword({ service: `IntelliJ Platform DB — ${uuid}` })
-          : undefined,
+        unlock: uuid ? keychainUnlock(keychain, { service }) : undefined,
       }
     })
-  },
+  }),
   source: 'DataGrip',
-  targets: () => Array.fromAsync(glob(DATA_SOURCE_FILES)),
+  targets: Effect.tryPromise(() =>
+    Array.fromAsync(glob(DATA_SOURCE_FILES))
+  ).pipe(Effect.mapError(finderFailed)),
 }

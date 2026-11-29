@@ -1,6 +1,8 @@
 import { expect, spyOn, test } from 'bun:test'
 import { duplexPair } from 'node:stream'
 
+import { Effect } from 'effect'
+
 import type { Destination } from '../../forwarding'
 import { forwarding } from '../../forwarding'
 import { tunnelSocket } from '../../ssh/socket'
@@ -15,7 +17,7 @@ test('the connector dials the address tedious names, not the seed', async () => 
     },
     socketTo: (destination) => {
       dialed.push(destination)
-      return tunnelSocket(Promise.resolve(duplexPair()[0]))
+      return tunnelSocket(Effect.succeed(duplexPair()[0]))
     },
   })
   try {

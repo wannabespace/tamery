@@ -1,15 +1,26 @@
-import { afterEach, describe, expect, it, mock, spyOn } from 'bun:test'
+import {
+  afterAll,
+  afterEach,
+  describe,
+  expect,
+  it,
+  mock,
+  spyOn,
+} from 'bun:test'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import * as os from 'node:os'
 import path from 'node:path'
 
 import { ConnectionType } from '@tamery/shared/enums/connection-type'
 import { toError } from '@tamery/shared/utils'
+import { Effect, Layer, ManagedRuntime } from 'effect'
 import { Client } from 'ssh2'
 
 import type { ConnectionParts } from './connection-parts'
 import { connectionParts } from './connection-parts'
 import { getDiagnosisRequest, SSH_ON_ERRORS } from './diagnosis-request'
+import { HostKeyTrust } from './ssh/host-key'
+import { KnownHostsFile } from './ssh/known-hosts'
 import { EMPTY_SSH_TUNNEL } from './ssh/params'
 import { connectSsh } from './ssh/session'
 
@@ -274,7 +285,11 @@ describe('getDiagnosisRequest', () => {
   })
 })
 
-const refuseHostKey = () => Promise.resolve(false)
+const runtime = ManagedRuntime.make(
+  HostKeyTrust.layer.pipe(Layer.provideMerge(KnownHostsFile.layer))
+)
+
+afterAll(() => runtime.dispose())
 
 describe('a failed SSH session', () => {
   const ssh = {
@@ -300,7 +315,9 @@ describe('a failed SSH session', () => {
           return this
         }
       )
-      const connected = await connectSsh(ssh, refuseHostKey).catch(toError)
+      const connected = await runtime
+        .runPromise(Effect.scoped(connectSsh(ssh)))
+        .catch(toError)
       const shown = toError(connected).message
       return { sent: request(shown, { ssh }).error, shown }
     } finally {
