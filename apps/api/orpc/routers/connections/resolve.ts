@@ -1,7 +1,7 @@
 import { db } from '@tamery/db'
 import { type } from 'arktype'
 
-import { inMemberWorkspace } from '~/lib/workspace'
+import { inMemberWorkspace } from '~/modules/workspaces'
 import { authMiddleware, orpc } from '~/orpc'
 
 export const resolve = orpc

@@ -5,9 +5,11 @@ import {
   connectionsResourcesInsertSchema,
 } from '@tamery/db/schema'
 import { and, eq } from 'drizzle-orm'
+import { Effect } from 'effect'
 
-import { inMemberWorkspace, publishToWorkspace } from '~/lib/workspace'
+import { inMemberWorkspace, Workspaces } from '~/modules/workspaces'
 import { authMiddleware, orpc } from '~/orpc'
+import { runtime } from '~/runtime'
 
 import { publisher } from './events'
 
@@ -50,9 +52,13 @@ export const create = orpc
       })
     }
 
-    await publishToWorkspace(publisher, connection.workspaceId, {
-      type: 'insert',
-      value: inserted,
-    })
+    await runtime.runPromise(
+      Effect.andThen(Workspaces, (workspaces) =>
+        workspaces.publish(publisher, connection.workspaceId, {
+          type: 'insert',
+          value: inserted,
+        })
+      )
+    )
     return inserted
   })

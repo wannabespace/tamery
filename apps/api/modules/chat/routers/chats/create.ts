@@ -1,7 +1,7 @@
 import { db } from '@tamery/db'
 import { chats, chatsInsertSchema } from '@tamery/db/schema'
 
-import { inMemberWorkspace } from '~/lib/workspace'
+import { inMemberWorkspace } from '~/modules/workspaces'
 import { orpc, aiPermissionsMiddleware, permix } from '~/orpc'
 
 import { publisher } from './events'

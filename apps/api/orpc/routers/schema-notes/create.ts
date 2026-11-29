@@ -3,7 +3,7 @@ import { db } from '@tamery/db'
 import { schemaNotesInsertSchema } from '@tamery/db/schema'
 import { schemaNotes } from '@tamery/db/schema/schema-notes'
 
-import { inMemberWorkspace } from '~/lib/workspace'
+import { inMemberWorkspace } from '~/modules/workspaces'
 import { authMiddleware, orpc } from '~/orpc'
 
 import { publisher } from './events'

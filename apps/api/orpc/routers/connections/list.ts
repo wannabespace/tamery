@@ -2,7 +2,7 @@ import { db } from '@tamery/db'
 import { connections } from '@tamery/db/schema'
 import { and, desc, isNotNull } from 'drizzle-orm'
 
-import { inMemberWorkspace } from '~/lib/workspace'
+import { inMemberWorkspace } from '~/modules/workspaces'
 import { authMiddleware, orpc } from '~/orpc'
 
 export const list = orpc

@@ -3,7 +3,7 @@ import { connections } from '@tamery/db/schema'
 import { type } from 'arktype'
 import { and } from 'drizzle-orm'
 
-import { inMemberWorkspace } from '~/lib/workspace'
+import { inMemberWorkspace } from '~/modules/workspaces'
 import { authMiddleware, orpc } from '~/orpc'
 import { idIn, syncDiff } from '~/orpc/lib/sync'
 

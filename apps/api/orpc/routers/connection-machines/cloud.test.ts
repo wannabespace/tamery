@@ -41,7 +41,9 @@ mock.module('~/lib/redis', () => ({
   redis: {},
   redisSubscriber: { on: () => {} },
 }))
-mock.module('~/lib/workspace', () => ({ inMemberWorkspace: () => () => null }))
+mock.module('~/modules/workspaces', () => ({
+  inMemberWorkspace: () => () => null,
+}))
 const passThrough = os.middleware(({ next }) => next())
 mock.module('~/orpc', () => ({ authMiddleware: passThrough, orpc: os }))
 mock.module('./events', () => ({ publisher: { publish: () => null } }))

@@ -4,12 +4,11 @@ import {
   connectionsResourcesUpdateSchema,
 } from '@tamery/db/schema'
 import { eq } from 'drizzle-orm'
+import { Effect } from 'effect'
 
-import {
-  getEditableResourceWorkspaceId,
-  publishToWorkspace,
-} from '~/lib/workspace'
+import { Workspaces } from '~/modules/workspaces'
 import { authMiddleware, orpc } from '~/orpc'
+import { runtime } from '~/runtime'
 
 import { publisher } from './events'
 
@@ -26,9 +25,10 @@ export const update = orpc
   .handler(async ({ context, errors, input }) => {
     const { id, ...changes } = input
 
-    const workspaceId = await getEditableResourceWorkspaceId(
-      context.user.id,
-      id
+    const workspaceId = await runtime.runPromise(
+      Effect.andThen(Workspaces, (workspaces) =>
+        workspaces.getEditableResourceWorkspaceId(context.user.id, id)
+      )
     )
 
     if (!workspaceId) {
@@ -47,8 +47,12 @@ export const update = orpc
       })
     }
 
-    await publishToWorkspace(publisher, workspaceId, {
-      type: 'update',
-      value: resource,
-    })
+    await runtime.runPromise(
+      Effect.andThen(Workspaces, (workspaces) =>
+        workspaces.publish(publisher, workspaceId, {
+          type: 'update',
+          value: resource,
+        })
+      )
+    )
   })

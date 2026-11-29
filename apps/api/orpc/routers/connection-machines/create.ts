@@ -8,7 +8,7 @@ import { machineIdSchema, TAMERY_CLOUD } from '@tamery/shared/machine'
 import { type } from 'arktype'
 import { and, eq } from 'drizzle-orm'
 
-import { inMemberWorkspace } from '~/lib/workspace'
+import { inMemberWorkspace } from '~/modules/workspaces'
 import { authMiddleware, orpc } from '~/orpc'
 
 import { publisher } from './events'

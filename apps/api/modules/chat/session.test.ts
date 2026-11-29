@@ -25,7 +25,7 @@ mock.module('@tamery/db/schema', () => ({
   chats: {},
   schemaNotes: {},
 }))
-mock.module('~/lib/workspace', () => ({ inMemberWorkspace: () => null }))
+mock.module('~/modules/workspaces', () => ({ inMemberWorkspace: () => null }))
 mock.module('./routers/chats/events', () => ({ publisher: {} }))
 
 const { chatSession } = await import('./session')

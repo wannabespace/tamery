@@ -1,15 +1,11 @@
-import { db } from '@tamery/db'
 import { connections, connectionsInsertSchema } from '@tamery/db/schema'
 import { type } from 'arktype'
+import { Effect } from 'effect'
 
 import { encryptConnectionString } from '~/lib/connection-string'
-import { workspaceEncryptionKey } from '~/lib/encryption-key'
-import {
-  ensureDefaultWorkspace,
-  isWorkspaceEditor,
-  publishToWorkspace,
-} from '~/lib/workspace'
+import { EncryptionKeys, Workspaces } from '~/modules/workspaces'
 import { authMiddleware, orpc } from '~/orpc'
+import { Db } from '~/platform/db'
 
 import { publisher, syncedColumns } from './events'
 
@@ -25,36 +21,46 @@ export const create = orpc
       message: 'Only editors can add connections to this workspace.',
     },
   })
-  .handler(async ({ context, errors, input }) => {
+  .effect(function* createConnection({ context, errors, input }) {
+    const workspaces = yield* Workspaces
+
     if (
       input.workspaceId &&
-      !(await isWorkspaceEditor(context.user.id, input.workspaceId))
+      !(yield* workspaces.isEditor(context.user.id, input.workspaceId))
     ) {
-      throw errors.FORBIDDEN()
+      return yield* Effect.fail(errors.FORBIDDEN())
     }
 
     const workspaceId =
-      input.workspaceId ?? (await ensureDefaultWorkspace(context.user.id))
+      input.workspaceId ?? (yield* workspaces.ensureDefault(context.user.id))
 
-    const [inserted] = await db.transaction(async (tx) =>
-      tx
-        .insert(connections)
-        .values({
-          ...input,
-          connectionString: encryptConnectionString({
-            connectionString: input.connectionString,
-            secret: await workspaceEncryptionKey.getLocked(tx, workspaceId),
-            syncType: input.syncType,
-          }),
-          userId: context.user.id,
-          workspaceId,
-        })
-        .onConflictDoNothing()
-        .returning(syncedColumns)
+    const db = yield* Db
+    const keys = yield* EncryptionKeys
+    const [inserted] = yield* db.transaction(
+      keys.getLocked(workspaceId).pipe(
+        Effect.andThen((secret) =>
+          db.use((query) =>
+            query
+              .insert(connections)
+              .values({
+                ...input,
+                connectionString: encryptConnectionString({
+                  connectionString: input.connectionString,
+                  secret,
+                  syncType: input.syncType,
+                }),
+                userId: context.user.id,
+                workspaceId,
+              })
+              .onConflictDoNothing()
+              .returning(syncedColumns)
+          )
+        )
+      )
     )
 
     if (inserted) {
-      await publishToWorkspace(publisher, workspaceId, {
+      yield* workspaces.publish(publisher, workspaceId, {
         type: 'insert',
         value: inserted,
       })

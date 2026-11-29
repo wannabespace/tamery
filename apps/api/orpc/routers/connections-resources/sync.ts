@@ -8,7 +8,7 @@ import { type } from 'arktype'
 import { and, eq, getColumns } from 'drizzle-orm'
 import type { SelectedFields } from 'drizzle-orm/pg-core'
 
-import { inMemberWorkspace } from '~/lib/workspace'
+import { inMemberWorkspace } from '~/modules/workspaces'
 import { authMiddleware, orpc } from '~/orpc'
 import { createSyncOutputSchema, idIn, syncDiff } from '~/orpc/lib/sync'
 

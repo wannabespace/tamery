@@ -1,6 +1,6 @@
 import { db } from '@tamery/db'
 
-import { inMemberWorkspace } from '~/lib/workspace'
+import { inMemberWorkspace } from '~/modules/workspaces'
 import { authMiddleware, orpc } from '~/orpc'
 
 export const list = orpc.use(authMiddleware).handler(({ context }) =>

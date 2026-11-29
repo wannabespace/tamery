@@ -6,7 +6,7 @@ import { db } from '@tamery/db'
 import { SyncType } from '@tamery/shared/enums/sync-type'
 import { type } from 'arktype'
 
-import { inMemberWorkspace } from '~/lib/workspace'
+import { inMemberWorkspace } from '~/modules/workspaces'
 import { authMiddleware, orpc } from '~/orpc'
 
 import { proxySecretMiddleware } from './proxy-secret'

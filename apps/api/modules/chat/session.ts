@@ -3,7 +3,7 @@ import { db } from '@tamery/db'
 import { chats, schemaNotes } from '@tamery/db/schema'
 import { and, eq } from 'drizzle-orm'
 
-import { inMemberWorkspace } from '~/lib/workspace'
+import { inMemberWorkspace } from '~/modules/workspaces'
 
 import { publisher as chatsPublisher } from './routers/chats/events'
 

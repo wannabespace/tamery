@@ -23,7 +23,7 @@ mock.module('@tamery/db', () => ({
     },
   },
 }))
-mock.module('~/lib/workspace', () => ({ inMemberWorkspace: () => {} }))
+mock.module('~/modules/workspaces', () => ({ inMemberWorkspace: () => {} }))
 const orpc = os.$context<Context>()
 mock.module('~/orpc', () => ({
   authMiddleware: orpc.middleware(({ next }) =>
