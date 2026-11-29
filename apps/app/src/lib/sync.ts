@@ -1,12 +1,15 @@
 import { hasErrorCode } from '@tamery/shared/orpc-error'
-import { sleep } from '@tamery/shared/utils'
 import { NonRetriableError } from '@tanstack/offline-transactions'
 import type { PendingMutation, SyncConfig } from '@tanstack/react-db'
 import { BasicIndex } from '@tanstack/react-db'
 import { Result } from 'better-result'
+import { Deferred, Effect, Exit, PubSub, Schedule, Stream } from 'effect'
 
 import { database } from './database'
+import { ChangeNotSynced } from './errors'
 import { posthog } from './posthog'
+import type { AppServices } from './runtime'
+import { runtime } from './runtime'
 
 export interface BaseTable {
   id: string
@@ -14,50 +17,36 @@ export interface BaseTable {
   updatedAt: Date
 }
 
-interface SyncTracker {
-  markSynced: (key: string, updatedAt: Date) => void
-  awaitChange: (key: string, updatedAt: Date, timeout?: number) => Promise<void>
-}
-
 const versionKey = (key: string, updatedAt: Date) =>
   `${key}:${updatedAt.getTime()}`
 
-const createSyncTracker = (): SyncTracker => {
+const createSyncTracker = () => {
   const synced = new Set<string>()
-  const listeners = new Set<() => void>()
+  const changes = Effect.runSync(PubSub.unbounded<string>())
 
   return {
-    awaitChange(key, updatedAt, timeout = 10_000) {
-      const versioned = versionKey(key, updatedAt)
-
-      if (synced.has(versioned)) {
-        return Promise.resolve()
-      }
-
-      const { promise, resolve, reject } = Promise.withResolvers<undefined>()
-
-      const listener = () => {
-        if (synced.has(versioned)) {
-          resolve()
-        }
-      }
-
-      const timer = setTimeout(() => {
-        reject(new Error('awaitChange timed out'))
-      }, timeout)
-
-      listeners.add(listener)
-
-      return promise.finally(() => {
-        clearTimeout(timer)
-        listeners.delete(listener)
-      })
+    awaitChange: (key: string, updatedAt: Date) => {
+      const version = versionKey(key, updatedAt)
+      return Effect.scoped(
+        Effect.gen(function* awaitChange() {
+          const subscription = yield* PubSub.subscribe(changes)
+          if (!synced.has(version)) {
+            yield* Effect.repeat(PubSub.take(subscription), {
+              until: (changed) => changed === version,
+            })
+          }
+        })
+      ).pipe(
+        Effect.timeoutOrElse({
+          duration: '10 seconds',
+          orElse: () => Effect.fail(new ChangeNotSynced()),
+        })
+      )
     },
-    markSynced(key, updatedAt) {
-      synced.add(versionKey(key, updatedAt))
-      for (const listener of listeners) {
-        listener()
-      }
+    markSynced: (key: string, updatedAt: Date) => {
+      const version = versionKey(key, updatedAt)
+      synced.add(version)
+      PubSub.publishUnsafe(changes, version)
     },
   }
 }
@@ -70,32 +59,31 @@ export type SyncMessage<T> =
   | { type: 'update'; value: T }
   | { type: 'delete'; key: string }
 
-type SyncEventsFn<T> = (params: {
-  signal: AbortSignal
-  write: (message: SyncMessage<T>) => void
-}) => void | Promise<void>
+type ServerEffect<A> = Effect.Effect<A, unknown, AppServices>
 
-const RETRY_MIN_DELAY = 1000
-const RETRY_MAX_DELAY = 30_000
+const RETRY = Schedule.min([
+  Schedule.exponential('2 seconds'),
+  Schedule.spaced('30 seconds'),
+])
+const RESUBSCRIBE = Schedule.spaced('1 second')
 
 interface ServerMutations<T> {
-  delete?: (key: string) => Promise<unknown>
-  insert?: (value: T) => Promise<T | undefined> | Promise<void>
+  delete?: (key: string) => ServerEffect<unknown>
+  insert?: (value: T) => ServerEffect<T | undefined> | ServerEffect<void>
   update?: (
     key: string,
     changes: Partial<T>,
     row: T
-  ) => Promise<T | undefined> | Promise<void>
+  ) => ServerEffect<T | undefined> | ServerEffect<void>
 }
 
 export interface SyncCollectionConfig<T extends { updatedAt: Date }> {
   id: string
   getKey: (item: T) => string
-  events: SyncEventsFn<T>
-  sync: (params: {
+  events: Stream.Stream<SyncMessage<T>, unknown, AppServices>
+  sync: (
     rows: { id: string; updatedAt: Date }[]
-    signal: AbortSignal
-  }) => Promise<SyncMessage<T>[]>
+  ) => ServerEffect<SyncMessage<T>[]>
   mutations?: ServerMutations<T>
 }
 
@@ -103,14 +91,13 @@ export const syncCollectionOptions = <T extends { updatedAt: Date }>(
   config: SyncCollectionConfig<T>
 ) => {
   const tracker = createSyncTracker()
-  const firstSync = Promise.withResolvers<undefined>()
+  const firstSync = Deferred.makeUnsafe<undefined>()
   let writeSynced: ((items: SyncMessage<T>[]) => void) | null = null
   let abortSync: (() => void) | null = null
 
   const sync: SyncConfig<T, string> = {
     sync: ({ begin, commit, write, collection, markReady }) => {
-      const abortController = new AbortController()
-      const { signal } = abortController
+      let stopped = false
 
       const writeItem = (item: SyncMessage<T>) => {
         if (item.type === 'delete') {
@@ -123,7 +110,7 @@ export const syncCollectionOptions = <T extends { updatedAt: Date }>(
       }
 
       const writeItems = (items: SyncMessage<T>[]) => {
-        if (signal.aborted) {
+        if (stopped) {
           return
         }
 
@@ -134,103 +121,111 @@ export const syncCollectionOptions = <T extends { updatedAt: Date }>(
         commit()
       }
 
-      const subscribe = async () => {
-        const attempt = new AbortController()
-        const attemptSignal = AbortSignal.any([signal, attempt.signal])
+      const subscribe = Effect.suspend(() => {
         let buffered: SyncMessage<T>[] | null = []
-        const events = config.events({
-          signal: attemptSignal,
-          write: (item) => {
+        const catchUp = Effect.tryPromise({
+          catch: (error) => error,
+          try: () => collection.toArrayWhenReady(),
+        }).pipe(
+          // WARN: Server versions, not visible rows: pending inserts, edits and deletes would otherwise race the outbox.
+          Effect.andThen(() =>
+            config.sync(
+              [...collection._state.syncedData.values()].map((item) => ({
+                id: config.getKey(item),
+                updatedAt: item.updatedAt,
+              }))
+            )
+          ),
+          Effect.andThen((messages) => Effect.sync(() => writeItems(messages))),
+          Effect.ensuring(
+            Effect.andThen(
+              Effect.sync(() => {
+                writeItems(buffered ?? [])
+                buffered = null
+              }),
+              Deferred.succeed(firstSync, undefined)
+            )
+          )
+        )
+        const events = Stream.runForEach(config.events, (item) =>
+          Effect.sync(() => {
             if (buffered) {
               buffered.push(item)
             } else {
               writeItems([item])
             }
-          },
-        })
-        const catchUp = async () => {
-          try {
-            await collection.toArrayWhenReady()
-            // WARN: Server versions, not visible rows: pending inserts, edits and deletes would otherwise race the outbox.
-            const rows = [...collection._state.syncedData.values()].map(
-              (item) => ({ id: config.getKey(item), updatedAt: item.updatedAt })
-            )
-            writeItems(await config.sync({ rows, signal: attemptSignal }))
-          } finally {
-            writeItems(buffered ?? [])
-            buffered = null
-            firstSync.resolve()
-          }
-        }
-
-        try {
-          await Promise.all([catchUp(), events])
-        } finally {
-          attempt.abort()
-        }
-      }
-
-      const run = async () => {
-        let failures = 0
-
-        while (!signal.aborted) {
-          if (!navigator.onLine) {
-            firstSync.resolve()
-            const online = Promise.withResolvers<undefined>()
-            window.addEventListener('online', () => online.resolve(), {
-              once: true,
-              signal,
-            })
-            // oxlint-disable-next-line no-await-in-loop
-            await online.promise
-          }
-          // oxlint-disable-next-line no-await-in-loop
-          const result = await Result.tryPromise({
-            catch: (error) => error,
-            try: subscribe,
           })
+        )
+        return Effect.all([catchUp, events], {
+          concurrency: 'unbounded',
+          discard: true,
+        })
+      })
 
-          if (result.isOk()) {
-            failures = 0
-          } else if (signal.aborted) {
-            return
-          } else if (hasErrorCode(result.error, 'UNAUTHORIZED')) {
-            abortController.abort(`${config.id} sync unauthorized`)
-            return
-          } else {
-            if (navigator.onLine) {
-              posthog.captureException(result.error)
-            }
-            failures += 1
-          }
-
-          // oxlint-disable-next-line no-await-in-loop
-          await sleep(
-            Math.min(RETRY_MIN_DELAY * 2 ** failures, RETRY_MAX_DELAY),
-            signal
-          )
-        }
-      }
+      const whenOnline = Effect.suspend(() =>
+        navigator.onLine
+          ? Effect.void
+          : Effect.andThen(
+              Deferred.succeed(firstSync, undefined),
+              Effect.callback<undefined>((resume, signal) => {
+                window.addEventListener(
+                  'online',
+                  () => resume(Effect.succeed(undefined)),
+                  {
+                    once: true,
+                    signal,
+                  }
+                )
+              })
+            )
+      )
 
       writeSynced = writeItems
-      abortSync = () => {
-        abortController.abort(`${config.id} sync aborted`)
-        firstSync.resolve()
-      }
       markReady()
-      run()
+      const fiber = runtime.runFork(
+        whenOnline.pipe(
+          Effect.andThen(subscribe),
+          // WARN: A throw from a TanStack DB write is a defect, which `retry` skips: fail it, or one bad batch ends sync for good.
+          Effect.catchDefect((defect) => Effect.fail(defect)),
+          Effect.tapError((failure) =>
+            Effect.sync(() => {
+              if (navigator.onLine && !hasErrorCode(failure, 'UNAUTHORIZED')) {
+                posthog.captureException(failure)
+              }
+            })
+          ),
+          Effect.retry({
+            schedule: RETRY,
+            while: (failure) => !hasErrorCode(failure, 'UNAUTHORIZED'),
+          }),
+          Effect.repeat(RESUBSCRIBE),
+          Effect.catch(() =>
+            Effect.sync(() => {
+              stopped = true
+            })
+          )
+        )
+      )
+
+      abortSync = () => {
+        stopped = true
+        fiber.interruptUnsafe()
+        Deferred.doneUnsafe(firstSync, Exit.succeed(undefined))
+      }
 
       return abortSync
     },
   }
 
-  const serverMutation = <K extends keyof ServerMutations<T>>(type: K) => {
-    const send = config.mutations?.[type]
-    if (!send) {
-      throw new NonRetriableError(`${config.id} has no server ${type}`)
-    }
-    return send
-  }
+  const serverMutation = <K extends keyof ServerMutations<T>>(type: K) =>
+    Effect.suspend(() => {
+      const send = config.mutations?.[type]
+      return send
+        ? Effect.succeed(send)
+        : Effect.fail(
+            new NonRetriableError(`${config.id} has no server ${type}`)
+          )
+    })
 
   return {
     autoIndex: 'eager' as const,
@@ -241,16 +236,18 @@ export const syncCollectionOptions = <T extends { updatedAt: Date }>(
     utils: {
       abortSync: () => abortSync?.(),
       awaitChange: tracker.awaitChange,
-      push: async (mutation: PendingMutation<T>) => {
+      push: Effect.fn(function* push(mutation: PendingMutation<T>) {
         if (mutation.type === 'delete') {
-          await serverMutation('delete')(mutation.key)
+          const remove = yield* serverMutation('delete')
+          yield* remove(mutation.key)
           writeSynced?.([{ key: mutation.key, type: 'delete' }])
           return
         }
 
         // WARN: Keep the server's `updatedAt`: the optimistic one makes the next catch-up resend this row.
         if (mutation.type === 'update') {
-          const stored = await serverMutation('update')(
+          const update = yield* serverMutation('update')
+          const stored = yield* update(
             mutation.key,
             mutation.changes,
             mutation.modified
@@ -262,10 +259,11 @@ export const syncCollectionOptions = <T extends { updatedAt: Date }>(
         }
 
         // WARN: A conflicting insert keeps the server's row, which may have another id.
-        const stored = await serverMutation('insert')(mutation.modified)
+        const insert = yield* serverMutation('insert')
+        const stored = yield* insert(mutation.modified)
         writeSynced?.([{ type: 'update', value: stored ?? mutation.modified }])
-      },
-      whenSynced: () => firstSync.promise,
+      }),
+      whenSynced: () => Effect.runPromise(Deferred.await(firstSync)),
     },
   }
 }

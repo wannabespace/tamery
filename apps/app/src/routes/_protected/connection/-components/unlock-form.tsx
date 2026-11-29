@@ -6,6 +6,7 @@ import { useCollections } from '~/core/collections'
 import { useConnectionContext } from '~/core/connection/route'
 import { saveConnectionString } from '~/core/connection/save'
 import { getConnectionRunsOn } from '~/core/runtime/machine/pairing'
+import { runtime } from '~/lib/runtime'
 import { ConnectionPage } from '~/modules/connection-form/components/connection-page'
 import { getEditMode } from '~/modules/connection-form/lib/form-mode'
 
@@ -26,12 +27,14 @@ export const UnlockForm = ({ scope }: { scope: 'credentials' | 'details' }) => {
     meta: { event: `connection_${scope}_saved` },
     mutationFn: async (saved: { connectionString: string }) => {
       // WARN: Keep the row's `updatedAt`: an unlock never touches the synced row.
-      const opened = await saveConnectionString({
-        connectionId: connection.id,
-        connectionString: saved.connectionString,
-        runsOn: getConnectionRunsOn(connection.id),
-        updatedAt: connection.updatedAt,
-      })
+      const opened = await runtime.runPromise(
+        saveConnectionString({
+          connectionId: connection.id,
+          connectionString: saved.connectionString,
+          runsOn: getConnectionRunsOn(connection.id),
+          updatedAt: connection.updatedAt,
+        })
+      )
       toast.success(scope === 'details' ? 'Details saved' : 'Credentials saved')
       if (
         scope === 'details' &&

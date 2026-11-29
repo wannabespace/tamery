@@ -63,7 +63,7 @@ Types come from `MachineRouter`, never a copy.
 - Local strings use a device key, never the workspace secret. Desktop: `safeStorage`-wrapped, **never leaves main**. Web, Linux `basic_text` or keychain failure: non-extractable IndexedDB key.
 - **A device keeps its starting key** until sign-out. `fullSignOut` resets both, so only after collections are cleared.
 - Async `safeStorage` API only (sync blocks main and leaves in Electron 46).
-- A refused keychain read throws `KEYCHAIN_LOCKED_ERROR`, never a decrypt failure (that signs out and orphans every string). The locked screen offers **Restart Tamery** (never Try again) and **Sign out**.
+- A refused keychain read fails `KeychainLocked` (message `KEYCHAIN_LOCKED_ERROR`), never `DeviceKeyUnusable` (that signs out and orphans every string). Inside effects a decrypted string stays `Redacted` until a promise boundary or a parser needs it. The locked screen offers **Restart Tamery** (never Try again) and **Sign out**.
 
 ## MCP server
 

@@ -3,7 +3,7 @@
 | Topic | Rule |
 | --- | --- |
 | API layer | oRPC, not REST or tRPC (`api.md`). |
-| Effect | API code, module by module, and the app's query transport and Machine on one runtime, `src/lib/runtime.ts` (`effect.md`); everything else stays on promises. |
+| Effect | API code, module by module, and the app's query transport, Machine, sync, saved connections and device key on one runtime, `src/lib/runtime.ts` (`effect.md`); everything else stays on promises. |
 | Client state | TanStack DB collections, not Zustand or React Context for data. `useLiveQuery({ query })`; `queryKey` only for `.fn.where`/opaque queries or a measured hot path. |
 | Cloud DB ORM | Drizzle (`packages/db`), not raw SQL or Prisma. |
 | Runtime | Bun for servers; Node 22+ as fallback. |
@@ -126,6 +126,7 @@ React Compiler covers `apps/app`, `apps/main`, `apps/share` and their packages.
 - `main.tsx` exports nothing; singletons live in leaves; library code uses the stored history, never the router instance.
 - Only `src/lib/warmup.ts` starts heavy chunks early; reach an editor dialog through a ref outside its module.
 - `pnpm run check:app-graph` keeps `lib/database` and Monaco off first paint and layouts, and `entry.ts` to its one import. Boot shell: `tamery-ui` patterns → Window chrome, Boot shell.
+- One browser runtime (`lib/runtime.ts`), run only at a TanStack boundary (`queryFn`, `mutationFn`, collection utils) as `runtime.runPromise(effect, { signal })`. The Effect API client is `lib/api.ts`, never `lib/orpc.ts` (on first paint); `lib/auth.ts` reaches the runtime by `import()`.
 
 ## Connection routes
 

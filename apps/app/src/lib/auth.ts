@@ -11,7 +11,6 @@ import { useSubscription } from 'seitu/react'
 import { createWebStorageValue } from 'seitu/web'
 import { toast } from 'sonner'
 
-import { deviceEncryption } from './device-encryption'
 import {
   history,
   isAuthLocation,
@@ -134,11 +133,15 @@ export const fullSignOut = async () => {
     { clearDb },
     { subscriptionsCache },
     { machine },
+    { runtime },
+    { resetDeviceEncryption },
   ] = await Promise.all([
     import('~/core/collections'),
     import('./sync'),
     import('~/core/user/use-subscription'),
     import('~/core/runtime/machine/machine'),
+    import('./runtime'),
+    import('./device-encryption'),
   ])
 
   await Promise.all([
@@ -160,5 +163,5 @@ export const fullSignOut = async () => {
   subscriptionsCache.clear()
   posthog.reset()
   queryClient.removeQueries({ queryKey: [API_QUERY_KEY] })
-  await Promise.all([clearDb(), deviceEncryption.reset()])
+  await Promise.all([clearDb(), runtime.runPromise(resetDeviceEncryption)])
 }

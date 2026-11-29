@@ -4,7 +4,7 @@ import type {
 } from '@tamery/shared/enums/connection-type'
 import type { SyncType } from '@tamery/shared/enums/sync-type'
 import { toError } from '@tamery/shared/utils'
-import { Result } from 'better-result'
+import { Effect, Exit, Fiber, Redacted } from 'effect'
 import { toast } from 'sonner'
 import { v7 } from 'uuid'
 
@@ -13,6 +13,7 @@ import type {
   ConnectionString,
   ConnectionStringInput,
 } from '~/core/connection/connection-strings'
+import { connectionStrings } from '~/core/connection/connection-strings'
 import { findResource } from '~/core/connection/resources'
 import { rememberOpenedResource } from '~/core/connection/stores'
 import type { Connection } from '~/core/connection/sync'
@@ -52,7 +53,7 @@ const rollback = (
   connectionStringsCollection.utils.dropQueries(failed.connectionId)
 }
 
-export const saveConnectionString = async ({
+export const saveConnectionString = Effect.fn(function* saveConnectionString({
   connectionString,
   connectionId,
   foundConnectionString,
@@ -63,18 +64,20 @@ export const saveConnectionString = async ({
   foundConnectionString?: string
   runsOn: RunsOn
   writeRow?: (isPasswordExists: boolean) => void
-}) => {
+}) {
   const {
     connectionsCollection,
     connectionsResourcesCollection,
     connectionStringsCollection,
   } = getCollections()
-  const { record, write } =
-    await connectionStringsCollection.utils.prepareWrite({
+  const { record, write } = yield* connectionStrings.prepareWrite(
+    connectionStringsCollection,
+    {
       connectionId,
-      connectionString,
+      connectionString: Redacted.make(connectionString),
       updatedAt,
-    })
+    }
+  )
   const stored = connectionStringsCollection.get(connectionId) ?? null
   const resource = record.defaultResourceName || null
   const existingResource = findResource(connectionId, resource)
@@ -105,11 +108,21 @@ export const saveConnectionString = async ({
   })
   writeRunsOn(connectionId, runsOn)
 
-  const settle = async () => {
-    const persisted = await Result.tryPromise(() => tx.when('settled'))
-    if (persisted.isOk()) {
-      // WARN: After the server holds the row (the machine checks it) and before the connection opens (it needs what the machine keeps); a failure only toasts.
-      const sent = await Result.tryPromise(async () => {
+  const settle = Effect.gen(function* settle() {
+    const persisted = yield* Effect.exit(
+      Effect.tryPromise({
+        catch: (error) => error,
+        try: () => tx.when('settled'),
+      })
+    )
+    if (Exit.isFailure(persisted)) {
+      rollback(record, stored)
+      return persisted
+    }
+    // WARN: After the server holds the row (the machine checks it) and before the connection opens (it needs what the machine keeps); a failure only toasts.
+    yield* Effect.tryPromise({
+      catch: (error) => error,
+      try: async () => {
         await (foundConnectionString
           ? machine.keepFoundPassword({
               connectionId,
@@ -117,25 +130,26 @@ export const saveConnectionString = async ({
               found: foundConnectionString,
             })
           : machine.saveSecrets(connectionId))
-      })
-      if (sent.isErr()) {
-        toast.error(toError(sent.error.cause).message, {
-          id: `machine-save-${connectionId}`,
+      },
+    }).pipe(
+      Effect.catch((error) =>
+        Effect.sync(() => {
+          toast.error(toError(error).message, {
+            id: `machine-save-${connectionId}`,
+          })
         })
-      }
-      if (resource && resource !== stored?.defaultResourceName) {
-        rememberOpenedResource(connectionId, resource)
-      }
-    } else {
-      rollback(record, stored)
+      )
+    )
+    if (resource && resource !== stored?.defaultResourceName) {
+      rememberOpenedResource(connectionId, resource)
     }
     return persisted
-  }
+  })
 
-  return { resource, resourceId, settled: settle() }
-}
+  return { resource, resourceId, settled: yield* Effect.forkDetach(settle) }
+})
 
-const saveConnection = async (
+const saveConnection = Effect.fn(function* saveConnection(
   connectionId: string,
   {
     connectionString,
@@ -146,9 +160,9 @@ const saveConnection = async (
   writeRow: (
     row: Omit<Connection, 'createdAt' | 'id' | 'syncType' | 'workspaceId'>
   ) => void
-) => {
+) {
   const updatedAt = new Date()
-  const saved = await saveConnectionString({
+  const saved = yield* saveConnectionString({
     connectionId,
     connectionString: connectionString.trim(),
     foundConnectionString,
@@ -167,21 +181,19 @@ const saveConnection = async (
   })
   // WARN: The cloud proxy and a machine read the server's row, so it must hold it before the connection opens.
   if ((!window.electron || runsOn !== THIS_COMPUTER) && navigator.onLine) {
-    const persisted = await saved.settled
-    if (persisted.isErr()) {
-      throw persisted.error.cause
-    }
+    const persisted = yield* Fiber.join(saved.settled)
+    yield* persisted
   }
   return saved
-}
+})
 
-export const createConnection = async ({
+export const createConnection = Effect.fn(function* createConnection({
   syncType,
   workspaceId,
   ...details
-}: ConnectionDetails & { syncType: SyncType; workspaceId: string }) => {
+}: ConnectionDetails & { syncType: SyncType; workspaceId: string }) {
   const id = v7()
-  const { resourceId } = await saveConnection(id, details, (row) => {
+  const { resourceId } = yield* saveConnection(id, details, (row) => {
     getCollections().connectionsCollection.insert({
       ...row,
       createdAt: row.updatedAt,
@@ -191,7 +203,7 @@ export const createConnection = async ({
     })
   })
   return { id, resourceId }
-}
+})
 
 export const updateConnection = (
   connectionId: string,

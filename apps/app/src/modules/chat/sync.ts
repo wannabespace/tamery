@@ -6,8 +6,8 @@ import type {
 import { persistedCollectionOptions } from '@tanstack/browser-db-sqlite-persistence'
 import { createCollection } from '@tanstack/react-db'
 
+import { api, eventStream } from '~/lib/api'
 import { persistence } from '~/lib/database'
-import { orpc } from '~/lib/orpc'
 import type { BaseTable } from '~/lib/sync'
 import { PERSISTED_SCHEMA_VERSION, syncCollectionOptions } from '~/lib/sync'
 
@@ -37,21 +37,15 @@ export const createChatsCollection = () =>
   createCollection(
     persistedCollectionOptions({
       ...syncCollectionOptions<Chat>({
-        events: async ({ signal, write }) => {
-          for await (const message of await orpc.chats.events.call(undefined, {
-            signal,
-          })) {
-            write(message)
-          }
-        },
+        events: eventStream(api.chats.events()),
         getKey: (item) => item.id,
         id: 'chats',
         mutations: {
-          delete: (id) => orpc.chats.remove.call({ id }),
+          delete: (id) => api.chats.remove({ id }),
           update: (id, { compactAt, pinnedAt, title }) =>
-            orpc.chats.update.call({ compactAt, id, pinnedAt, title }),
+            api.chats.update({ compactAt, id, pinnedAt, title }),
         },
-        sync: ({ rows, signal }) => orpc.chats.sync.call(rows, { signal }),
+        sync: (rows) => api.chats.sync(rows),
       }),
       persistence,
       schemaVersion: PERSISTED_SCHEMA_VERSION,
@@ -62,18 +56,10 @@ export const createChatsMessagesCollection = () =>
   createCollection(
     persistedCollectionOptions({
       ...syncCollectionOptions<ChatMessage>({
-        events: async ({ signal, write }) => {
-          for await (const message of await orpc.chatsMessages.events.call(
-            undefined,
-            { signal }
-          )) {
-            write(message)
-          }
-        },
+        events: eventStream(api.chatsMessages.events()),
         getKey: (item) => item.id,
         id: 'chatsMessages',
-        sync: ({ rows, signal }) =>
-          orpc.chatsMessages.sync.call(rows, { signal }),
+        sync: (rows) => api.chatsMessages.sync(rows),
       }),
       persistence,
       schemaVersion: PERSISTED_SCHEMA_VERSION,
@@ -84,18 +70,10 @@ export const createChatsMessagesPartsCollection = () =>
   createCollection(
     persistedCollectionOptions({
       ...syncCollectionOptions<ChatMessagePart>({
-        events: async ({ signal, write }) => {
-          for await (const message of await orpc.chatsMessagesParts.events.call(
-            undefined,
-            { signal }
-          )) {
-            write(message)
-          }
-        },
+        events: eventStream(api.chatsMessagesParts.events()),
         getKey: (item) => item.id,
         id: 'chatsMessagesParts',
-        sync: ({ rows, signal }) =>
-          orpc.chatsMessagesParts.sync.call(rows, { signal }),
+        sync: (rows) => api.chatsMessagesParts.sync(rows),
       }),
       persistence,
       schemaVersion: PERSISTED_SCHEMA_VERSION,

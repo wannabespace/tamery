@@ -6,6 +6,7 @@ import {
   startOfflineExecutor,
 } from '@tanstack/offline-transactions'
 import { getRouteApi } from '@tanstack/react-router'
+import { Effect } from 'effect'
 
 import { createConnectionStringsCollection } from '~/core/connection/connection-strings'
 import {
@@ -18,6 +19,8 @@ import {
 } from '~/core/runtime/machine/sync'
 import { createSchemaNotesCollection } from '~/core/schema-notes/sync'
 import { createWorkspacesCollection } from '~/core/workspace/sync'
+import type { AppServices } from '~/lib/runtime'
+import { runtime } from '~/lib/runtime'
 import {
   createChatsCollection,
   createChatsMessagesCollection,
@@ -66,24 +69,36 @@ const init = () => {
     offline: startOfflineExecutor({
       collections,
       mutationFns: {
-        push: async ({ transaction }) => {
-          for (const mutation of transaction.mutations) {
-            const { push } = mutation.collection.utils
-            if (!push) {
-              throw new NonRetriableError(
-                `${mutation.collection.id} cannot be written offline`
-              )
-            }
-            // oxlint-disable-next-line no-await-in-loop -- a connection must land before the resource referencing it
-            await push(mutation).catch((error: unknown) => {
-              // WARN: The executor retries every other error forever.
-              if (error instanceof ORPCError && !isServerError(error)) {
-                throw new NonRetriableError(error.message)
-              }
-              throw error
-            })
-          }
-        },
+        push: ({ transaction }) =>
+          runtime.runPromise(
+            // WARN: One at a time: a connection must land before the resource referencing it.
+            Effect.forEach(
+              transaction.mutations,
+              (mutation) => {
+                const push:
+                  | ((
+                      pending: typeof mutation
+                    ) => Effect.Effect<void, unknown, AppServices>)
+                  | undefined = mutation.collection.utils.push
+                if (!push) {
+                  return Effect.fail(
+                    new NonRetriableError(
+                      `${mutation.collection.id} cannot be written offline`
+                    )
+                  )
+                }
+                return push(mutation).pipe(
+                  // WARN: The executor retries every other error forever.
+                  Effect.mapError((failure) =>
+                    failure instanceof ORPCError && !isServerError(failure)
+                      ? new NonRetriableError(failure.message)
+                      : failure
+                  )
+                )
+              },
+              { discard: true }
+            )
+          ),
       },
     }),
   }

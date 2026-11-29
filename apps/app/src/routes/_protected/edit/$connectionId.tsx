@@ -11,6 +11,7 @@ import { toast } from 'sonner'
 import type { ConnectionDetails } from '~/core/connection/save'
 import { updateConnection } from '~/core/connection/save'
 import { useGoBack } from '~/hooks/use-go-back'
+import { runtime } from '~/lib/runtime'
 import { ConnectionPage } from '~/modules/connection-form/components/connection-page'
 import { getEditMode } from '~/modules/connection-form/lib/form-mode'
 
@@ -22,7 +23,7 @@ const EditConnectionPage = () => {
   const { mutateAsync } = useMutation({
     meta: { event: 'connection_updated' },
     mutationFn: async (saved: ConnectionDetails) => {
-      await updateConnection(connection.id, saved)
+      await runtime.runPromise(updateConnection(connection.id, saved))
       goBack()
       toast.success('Connection saved')
     },
