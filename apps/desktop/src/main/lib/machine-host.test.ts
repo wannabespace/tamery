@@ -6,6 +6,8 @@ import path from 'node:path'
 import { setTimeout as nextTick } from 'node:timers/promises'
 
 import { configFiles } from '@tamery/cli/src/config-files'
+import type { VaultAccount } from '@tamery/cli/src/vault'
+import { ManagedRuntime } from 'effect'
 
 import type { MachineProcessReply, MachineProcessRequest } from '../machine'
 
@@ -77,7 +79,20 @@ mock.module('electron', () => ({
   },
 }))
 
-const { machineHost } = await import('./machine-host')
+const { MachineHost } = await import('./machine-host')
+
+const runtime = ManagedRuntime.make(MachineHost.layer)
+const host = await runtime.runPromise(MachineHost)
+const machineHost = {
+  enable: (account: VaultAccount) => runtime.runPromise(host.enable(account)),
+  forget: (token: string | null) => runtime.runPromise(host.forget(token)),
+  renew: (account: VaultAccount) => runtime.runPromise(host.renew(account)),
+  setPublicUrl: (change: Parameters<typeof host.setPublicUrl>[0]) =>
+    runtime.runPromise(host.setPublicUrl(change)),
+  status: host.status,
+  turnOff: () => runtime.runPromise(host.turnOff),
+  turnOn: (account: VaultAccount) => runtime.runPromise(host.turnOn(account)),
+}
 
 const account = { email: 'a@example.com', id: 'user-a', token: 'token-a' }
 const nextAccount = { email: 'b@example.com', id: 'user-b', token: 'token-b' }

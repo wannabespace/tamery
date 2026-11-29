@@ -18,6 +18,7 @@ import { LOOPBACK_HOST, PORTS } from '@tamery/shared/ports'
 import { sanitizeLogData } from '@tamery/shared/sanitize-log'
 import { omit, silently, toError } from '@tamery/shared/utils'
 import { Result } from 'better-result'
+import { Context, Effect, Layer, ScopedRef } from 'effect'
 
 import { createPrivateStore } from './private-store'
 
@@ -55,8 +56,6 @@ const logCall = (call: Omit<McpCall, 'id'>) => {
     .slice(0, MAX_LOGGED_CALLS)
   void silently(() => log.set('calls', loggedCalls))
 }
-
-let server: Server | Error | null = null
 
 const SESSION_IDLE_MS = 30 * 60 * 1000
 
@@ -195,32 +194,36 @@ const handle = async (req: IncomingMessage, res: ServerResponse) => {
   }
 }
 
-const start = async () => {
-  if (server instanceof Server) {
-    return
-  }
-  const listening = createServer(handle).listen(PORTS.MCP, '127.0.0.1')
-  server = listening
-  const opened = await Result.tryPromise(() => once(listening, 'listening'))
-  if (opened.isErr()) {
-    server = toError(opened.error.cause)
-    // WARN: Whatever holds the port may have the token from an agent's config; one that took it and left would keep it valid.
-    if (hasErrnoCode(server, 'EADDRINUSE')) {
-      store.set('token', newToken())
-    }
-  }
-}
+const listen = Effect.gen(function* listen() {
+  return yield* Effect.acquireRelease(
+    Effect.tryPromise({
+      catch: toError,
+      try: async () => {
+        const listening = createServer(handle).listen(PORTS.MCP, '127.0.0.1')
+        await once(listening, 'listening')
+        return listening
+      },
+    }),
+    (listening) =>
+      Effect.sync(() => {
+        closeSessions()
+        listening.closeAllConnections()
+        listening.close()
+      })
+  ).pipe(
+    Effect.catch((error) =>
+      Effect.sync(() => {
+        // WARN: Whatever holds the port may have the token from an agent's config; one that took it and left would keep it valid.
+        if (hasErrnoCode(error, 'EADDRINUSE')) {
+          store.set('token', newToken())
+        }
+        return error
+      })
+    )
+  )
+})
 
-const stop = () => {
-  closeSessions()
-  if (server instanceof Server) {
-    server.closeAllConnections()
-    server.close()
-  }
-  server = null
-}
-
-const status = (): McpStatus => {
+const toStatus = (server: Server | Error | null): McpStatus => {
   if (server instanceof Error) {
     const portTaken = hasErrnoCode(server, 'EADDRINUSE')
     return {
@@ -245,46 +248,60 @@ const clients = (): McpClient[] =>
     .map(([name, client]) => ({ ...client, name }))
     .toSorted((a, b) => b.lastSeenAt - a.lastSeenAt)
 
-export const mcp = {
-  calls: () => loggedCalls,
-  clients,
-  connectionAccess,
-  forgetClient: (name: string) => {
-    store.set('clients', omit(store.get('clients'), [name]))
-    return clients()
-  },
-  regenerateToken: () => {
-    store.set('token', newToken())
-    store.set('clients', {})
-    closeSessions()
-    return status()
-  },
-  setAccess: ({
-    access,
-    connectionId,
-  }: {
-    access: McpAccess
-    connectionId: string
-  }) => {
-    const { [connectionId]: _previous, ...others } = store.get('access')
-    store.set(
-      'access',
-      access === DEFAULT_MCP_ACCESS
-        ? others
-        : { ...others, [connectionId]: access }
-    )
-    return connectionAccess()
-  },
-  setEnabled: async (enabled: boolean) => {
-    store.set('enabled', enabled)
-    await (enabled ? start() : stop())
-    return status()
-  },
-  status,
-}
+const make = Effect.gen(function* makeMcp() {
+  const server = yield* ScopedRef.make<Server | Error | null>(() => null)
+  const status = () => toStatus(ScopedRef.getUnsafe(server))
 
-export const restoreMcpServer = async () => {
-  if (store.get('enabled')) {
-    await start()
+  const start = Effect.suspend(() =>
+    ScopedRef.getUnsafe(server) instanceof Server
+      ? Effect.void
+      : ScopedRef.set(server, listen)
+  )
+
+  const setEnabled = Effect.fn(function* setEnabled(enabled: boolean) {
+    store.set('enabled', enabled)
+    yield* enabled ? start : ScopedRef.set(server, Effect.succeed(null))
+    return status()
+  })
+
+  return {
+    calls: () => loggedCalls,
+    clients,
+    connectionAccess,
+    forgetClient: (name: string) => {
+      store.set('clients', omit(store.get('clients'), [name]))
+      return clients()
+    },
+    regenerateToken: () => {
+      store.set('token', newToken())
+      store.set('clients', {})
+      closeSessions()
+      return status()
+    },
+    restore: Effect.suspend(() => (store.get('enabled') ? start : Effect.void)),
+    setAccess: ({
+      access,
+      connectionId,
+    }: {
+      access: McpAccess
+      connectionId: string
+    }) => {
+      const { [connectionId]: _previous, ...others } = store.get('access')
+      store.set(
+        'access',
+        access === DEFAULT_MCP_ACCESS
+          ? others
+          : { ...others, [connectionId]: access }
+      )
+      return connectionAccess()
+    },
+    setEnabled,
+    status,
   }
+})
+
+export class Mcp extends Context.Service<Mcp, Effect.Success<typeof make>>()(
+  'desktop/Mcp'
+) {
+  static readonly layer = Layer.effect(this, make)
 }

@@ -1,9 +1,8 @@
 import { decryptWithKey, encryptWithKey } from '@tamery/shared/crypto-web'
-import { KEYCHAIN_LOCKED_ERROR } from '@tamery/shared/keychain'
-import { silently } from '@tamery/shared/utils'
-import { Result } from 'better-result'
+import { Context, Duration, Effect, Layer, Redacted, Semaphore } from 'effect'
 import { safeStorage } from 'electron'
 
+import { KeychainLocked } from '../errors'
 import { createPrivateStore } from './private-store'
 
 const KEY_BYTES = 32
@@ -12,83 +11,102 @@ const store = createPrivateStore<{ wrappedKey?: string }>({
   name: 'encryption-key',
 })
 
-let key: Promise<CryptoKey> | null = null
-let creation: Promise<boolean> | null = null
-
-const importKey = (encoded: string) =>
-  crypto.subtle.importKey(
-    'raw',
-    new Uint8Array(Buffer.from(encoded, 'base64')),
-    'AES-GCM',
-    false,
-    ['encrypt', 'decrypt']
+const importKey = (encoded: Redacted.Redacted<string>) =>
+  Effect.promise(() =>
+    crypto.subtle.importKey(
+      'raw',
+      new Uint8Array(Buffer.from(Redacted.value(encoded), 'base64')),
+      'AES-GCM',
+      false,
+      ['encrypt', 'decrypt']
+    )
   )
 
-const saveKey = async (encoded: string) => {
-  const wrapped = await safeStorage.encryptStringAsync(encoded)
-  store.set('wrappedKey', wrapped.toString('base64'))
-}
+const saveKey = (encoded: Redacted.Redacted<string>) =>
+  Effect.tryPromise(() =>
+    safeStorage.encryptStringAsync(Redacted.value(encoded))
+  ).pipe(
+    Effect.map((wrapped) => store.set('wrappedKey', wrapped.toString('base64')))
+  )
 
 // WARN: A denied prompt must read as locked, never as a wrong key, which the renderer resets.
-const unwrapKey = async (wrapped: string) => {
-  const decrypted = await Result.tryPromise(() =>
-    safeStorage.decryptStringAsync(Buffer.from(wrapped, 'base64'))
-  )
-  if (decrypted.isErr() || !decrypted.value.result) {
-    throw new Error(KEYCHAIN_LOCKED_ERROR)
-  }
-  const { result: encoded, shouldReEncrypt } = decrypted.value
-  if (shouldReEncrypt) {
-    await silently(() => saveKey(encoded))
-  }
-  return importKey(encoded)
-}
-
-const deviceKey = () => {
+const unwrapKey = Effect.gen(function* unwrapKey() {
   const wrapped = store.get('wrappedKey')
   if (!wrapped) {
-    throw new Error(KEYCHAIN_LOCKED_ERROR)
+    return yield* new KeychainLocked()
   }
-  key ??= unwrapKey(wrapped)
-  return key
-}
-
-const create = async () => {
-  if (store.has('wrappedKey')) {
-    return true
+  const decrypted = yield* Effect.tryPromise(() =>
+    safeStorage.decryptStringAsync(Buffer.from(wrapped, 'base64'))
+  ).pipe(Effect.mapError(() => new KeychainLocked()))
+  if (!decrypted.result) {
+    return yield* new KeychainLocked()
   }
-
-  const available = await safeStorage.isAsyncEncryptionAvailable()
-  const plainText =
-    process.platform === 'linux' &&
-    safeStorage.getSelectedStorageBackend() === 'basic_text'
-  if (!available || plainText) {
-    return false
+  const encoded = Redacted.make(decrypted.result)
+  if (decrypted.shouldReEncrypt) {
+    yield* Effect.ignore(saveKey(encoded))
   }
+  return yield* importKey(encoded)
+})
 
-  const encoded = Buffer.from(
-    crypto.getRandomValues(new Uint8Array(KEY_BYTES))
-  ).toString('base64')
-  const saved = await Result.tryPromise(() => saveKey(encoded))
-  if (saved.isErr()) {
-    return false
+const make = Effect.gen(function* makeDeviceEncryption() {
+  const [deviceKey, forgetKey] = yield* Effect.cachedInvalidateWithTTL(
+    unwrapKey,
+    Duration.infinity
+  )
+
+  const create = Effect.gen(function* create() {
+    if (store.has('wrappedKey')) {
+      return true
+    }
+    const available = yield* Effect.promise(() =>
+      safeStorage.isAsyncEncryptionAvailable()
+    )
+    const plainText =
+      process.platform === 'linux' &&
+      safeStorage.getSelectedStorageBackend() === 'basic_text'
+    if (!available || plainText) {
+      return false
+    }
+    const encoded = Redacted.make(
+      Buffer.from(crypto.getRandomValues(new Uint8Array(KEY_BYTES))).toString(
+        'base64'
+      )
+    )
+    return yield* saveKey(encoded).pipe(
+      Effect.andThen(forgetKey),
+      Effect.as(true),
+      Effect.orElseSucceed(() => false)
+    )
+  })
+
+  // WARN: A reset waits out a creation in flight, or that creation would save a key the reset just deleted.
+  const creating = yield* Semaphore.make(1)
+  const [createKey, forgetCreation] = yield* Effect.cachedInvalidateWithTTL(
+    creating.withPermit(create),
+    Duration.infinity
+  )
+
+  return {
+    createKey,
+    decrypt: (encrypted: string) =>
+      Effect.andThen(deviceKey, (key) =>
+        Effect.promise(() => decryptWithKey(key, encrypted))
+      ),
+    encrypt: (text: string) =>
+      Effect.andThen(deviceKey, (key) =>
+        Effect.promise(() => encryptWithKey(key, text))
+      ),
+    reset: creating.withPermit(
+      Effect.all([forgetKey, forgetCreation]).pipe(
+        Effect.andThen(Effect.sync(() => store.delete('wrappedKey')))
+      )
+    ),
   }
-  key = importKey(encoded)
-  return true
-}
+})
 
-export const deviceEncryption = {
-  createKey: () => {
-    creation ??= create()
-    return creation
-  },
-  decrypt: async (encrypted: string) =>
-    decryptWithKey(await deviceKey(), encrypted),
-  encrypt: async (text: string) => encryptWithKey(await deviceKey(), text),
-  reset: async () => {
-    await creation
-    key = null
-    creation = null
-    store.delete('wrappedKey')
-  },
+export class DeviceEncryption extends Context.Service<
+  DeviceEncryption,
+  Effect.Success<typeof make>
+>()('desktop/DeviceEncryption') {
+  static readonly layer = Layer.effect(this, make)
 }

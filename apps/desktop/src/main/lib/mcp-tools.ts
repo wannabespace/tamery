@@ -15,11 +15,11 @@ import {
   SEARCH_SCHEMA_DESCRIPTION,
   UNTRUSTED_DATA_NOTE,
 } from '@tamery/shared/mcp'
-import { toError } from '@tamery/shared/utils'
-import { Result } from 'better-result'
+import { Clock, Effect, Exit } from 'effect'
 import { app } from 'electron'
 import { z } from 'zod'
 
+import { causeMessage, McpFailed } from '../errors'
 import { askRenderer } from './mcp-renderer'
 
 const DATABASE_DATA_TOOLS = new Set<McpTool>([
@@ -81,49 +81,55 @@ export const createMcpServer = (
 
   const getSharedAccess = (connectionId: string) => {
     const connectionAccess = getAccess(connectionId)
-    if (connectionAccess === 'off') {
-      throw new Error(
-        `Connection "${connectionId}" is not shared with agents. The user can share it in Tamery → Settings → MCP.`
-      )
-    }
-    return connectionAccess
+    return connectionAccess === 'off'
+      ? Effect.fail(
+          new McpFailed({
+            message: `Connection "${connectionId}" is not shared with agents. The user can share it in Tamery → Settings → MCP.`,
+          })
+        )
+      : Effect.succeed(connectionAccess)
   }
 
-  const askShared = (
-    request: Extract<McpRequest, { args: McpTarget }>,
-    signal: AbortSignal
-  ) => {
-    getSharedAccess(request.args.connectionId)
-    return askRenderer(request, signal)
-  }
+  const askShared = (request: Extract<McpRequest, { args: McpTarget }>) =>
+    Effect.andThen(getSharedAccess(request.args.connectionId), () =>
+      askRenderer(request)
+    )
 
-  const runLogged = async (
+  // WARN: The SDK aborts `signal` on `notifications/cancelled`; it interrupts the run, which tells the window to stop.
+  const runLogged = (
     tool: McpTool,
     call: Partial<McpTarget & Pick<McpCall, 'detail' | 'query'>>,
-    run: () => Promise<unknown>
-  ) => {
-    const at = Date.now()
-    const result = await Result.tryPromise(run)
-    const {
-      connectionId = null,
-      detail = null,
-      query = null,
-      resource = null,
-    } = call
-    logCall({
-      at,
-      connectionId,
-      detail,
-      error: result.isErr() ? toError(result.error.cause).message : null,
-      query,
-      resource,
-      tool,
-    })
-    if (result.isErr()) {
-      throw result.error.cause
-    }
-    return jsonContent(tool, result.value)
-  }
+    run: Effect.Effect<unknown, McpFailed>,
+    signal: AbortSignal
+  ) =>
+    Effect.runPromise(
+      Effect.gen(function* logged() {
+        const at = yield* Clock.currentTimeMillis
+        const {
+          connectionId = null,
+          detail = null,
+          query = null,
+          resource = null,
+        } = call
+        const value = yield* run.pipe(
+          Effect.onExit((exit) =>
+            Effect.sync(() =>
+              logCall({
+                at,
+                connectionId,
+                detail,
+                error: Exit.isFailure(exit) ? causeMessage(exit.cause) : null,
+                query,
+                resource,
+                tool,
+              })
+            )
+          )
+        )
+        return jsonContent(tool, value)
+      }),
+      { signal }
+    )
 
   server.registerTool(
     'list_connections',
@@ -133,18 +139,21 @@ export const createMcpServer = (
         'List the database connections saved in Tamery: id, name, the label the user groups it under (e.g. prod, staging; several connections can share a name and differ only by label), engine, the resources (databases) opened in it, and the access the user gave agents: "read" (query only), "ask" (each execute waits for the user to approve it) or "write" (execute runs at once).',
     },
     ({ signal }) =>
-      runLogged('list_connections', {}, async () => {
-        const connections = await askRenderer(
-          { args: undefined, method: 'connections' },
-          signal
-        )
-        return connections.flatMap((connection) => {
-          const connectionAccess = getAccess(connection.id)
-          return connectionAccess === 'off'
-            ? []
-            : [{ ...connection, access: connectionAccess }]
-        })
-      })
+      runLogged(
+        'list_connections',
+        {},
+        askRenderer({ args: undefined, method: 'connections' }).pipe(
+          Effect.map((connections) =>
+            connections.flatMap((connection) => {
+              const connectionAccess = getAccess(connection.id)
+              return connectionAccess === 'off'
+                ? []
+                : [{ ...connection, access: connectionAccess }]
+            })
+          )
+        ),
+        signal
+      )
   )
 
   server.registerTool(
@@ -155,8 +164,11 @@ export const createMcpServer = (
       inputSchema: statementInput,
     },
     (args, { signal }) =>
-      runLogged('query', { ...args, query: args.statement }, () =>
-        askShared({ args, method: 'query' }, signal)
+      runLogged(
+        'query',
+        { ...args, query: args.statement },
+        askShared({ args, method: 'query' }),
+        signal
       )
   )
 
@@ -172,8 +184,11 @@ export const createMcpServer = (
       },
     },
     (args, { signal }) =>
-      runLogged('list_tables', { ...args, detail: args.schema }, () =>
-        askShared({ args, method: 'tables' }, signal)
+      runLogged(
+        'list_tables',
+        { ...args, detail: args.schema },
+        askShared({ args, method: 'tables' }),
+        signal
       )
   )
 
@@ -193,7 +208,8 @@ export const createMcpServer = (
       runLogged(
         'describe_table',
         { ...args, detail: `${args.schema}.${args.table}` },
-        () => askShared({ args, method: 'describeTable' }, signal)
+        askShared({ args, method: 'describeTable' }),
+        signal
       )
   )
 
@@ -213,8 +229,11 @@ export const createMcpServer = (
         inputSchema: { ...targetInput, query: z.string() },
       },
       (args, { signal }) =>
-        runLogged(tool, { ...args, detail: args.query }, () =>
-          askShared({ args, method }, signal)
+        runLogged(
+          tool,
+          { ...args, detail: args.query },
+          askShared({ args, method }),
+          signal
         )
     )
   }
@@ -235,7 +254,8 @@ export const createMcpServer = (
       runLogged(
         'column_values',
         { ...args, detail: `${args.schema}.${args.table}.${args.column}` },
-        () => askShared({ args, method: 'columnValues' }, signal)
+        askShared({ args, method: 'columnValues' }),
+        signal
       )
   )
 
@@ -247,8 +267,11 @@ export const createMcpServer = (
       inputSchema: { ...statementInput, analyze: z.boolean() },
     },
     (args, { signal }) =>
-      runLogged('explain', { ...args, query: args.statement }, () =>
-        askShared({ args, method: 'explain' }, signal)
+      runLogged(
+        'explain',
+        { ...args, query: args.statement },
+        askShared({ args, method: 'explain' }),
+        signal
       )
   )
 
@@ -260,26 +283,33 @@ export const createMcpServer = (
       inputSchema: statementInput,
     },
     (args, { signal }) =>
-      runLogged('execute', { ...args, query: args.statement }, async () => {
-        const connectionAccess = getSharedAccess(args.connectionId)
-        if (connectionAccess === 'read') {
-          throw new Error(
-            `Connection "${args.connectionId}" is read-only for agents. The user can allow writes in Tamery → Settings → MCP.`
-          )
-        }
-        const approve = connectionAccess === 'ask'
-        const bounce = approve ? app.dock?.bounce('critical') : undefined
-        try {
-          return await askRenderer(
-            { args: { ...args, approve }, method: 'execute' },
-            signal
-          )
-        } finally {
-          if (bounce !== undefined) {
-            app.dock?.cancelBounce(bounce)
+      runLogged(
+        'execute',
+        { ...args, query: args.statement },
+        Effect.gen(function* execute() {
+          const connectionAccess = yield* getSharedAccess(args.connectionId)
+          if (connectionAccess === 'read') {
+            return yield* new McpFailed({
+              message: `Connection "${args.connectionId}" is read-only for agents. The user can allow writes in Tamery → Settings → MCP.`,
+            })
           }
-        }
-      })
+          const approve = connectionAccess === 'ask'
+          return yield* Effect.acquireUseRelease(
+            Effect.sync(() =>
+              approve ? app.dock?.bounce('critical') : undefined
+            ),
+            () =>
+              askRenderer({ args: { ...args, approve }, method: 'execute' }),
+            (bounce) =>
+              Effect.sync(() => {
+                if (bounce !== undefined) {
+                  app.dock?.cancelBounce(bounce)
+                }
+              })
+          )
+        }),
+        signal
+      )
   )
 
   return server
