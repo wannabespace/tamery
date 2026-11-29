@@ -33,6 +33,7 @@ export type MachineProcessReply =
   | { type: 'started'; registerError: string | null; url: string }
   | { type: 'failed'; message: string }
   | { type: 'approval'; id: string; label: string; code: string }
+  | { type: 'settled'; id: string }
 
 const ANSWER_TIMEOUT_MS = 2 * 60 * 1000
 const MAX_WAITING = 3
@@ -53,7 +54,12 @@ const approver: Approver = {
         duration: ANSWER_TIMEOUT_MS,
         orElse: () => Effect.succeed(false),
       }),
-      Effect.ensuring(Effect.sync(() => waiting.delete(id)))
+      Effect.ensuring(
+        Effect.sync(() => {
+          waiting.delete(id)
+          reply({ id, type: 'settled' })
+        })
+      )
     )
   }),
   isFull: () => waiting.size >= MAX_WAITING,
