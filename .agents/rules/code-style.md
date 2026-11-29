@@ -1,52 +1,49 @@
 # Code standards (Ultracite)
 
-Lint + format = **Ultracite** (Oxlint + Oxfmt preset): `pnpm run check` (read-only), `pnpm run fix` (autofix), or per-file `pnpm oxlint --fix <paths>` + `pnpm oxfmt <paths>`. Most style issues are autofixable — run `fix` and spend attention on what it cannot check: naming, business logic, architecture, edge cases.
+Ultracite (Oxlint + Oxfmt): `pnpm run check`, `pnpm run fix`, per file `pnpm oxlint --fix` + `pnpm oxfmt`.
 
-`oxlint.config.ts` turns rules **off** only where a preset rule contradicts how this repo works, each with the reason inline. A rule that merely fails is a defect to fix, not an entry to add. Directives that suppress nothing: `pnpm exec oxlint -c oxlint.config.ts --report-unused-disable-directives <paths>`.
-
-Lint vetoes some obvious rewrites: `no-nested-ternary` (a three-way value is an `if` chain); `prefer-array-index-of` rejects `findIndex((x) => x === v)`, so an `indexOf(… as HTMLElement)` cast stays; `hook-use-state` rejects destructuring an object state in the `useState` line — take `[thing, setThing]` and destructure on the next line.
+- `oxlint.config.ts` turns a rule off only where the preset contradicts this repo, reason inline; a failing rule is a defect to fix. Unused disables: `--report-unused-disable-directives`.
+- Lint vetoes: three-way values are an `if` chain (`no-nested-ternary`); an `indexOf(… as HTMLElement)` cast stays (`prefer-array-index-of`); object state is `[thing, setThing]`, destructured on the next line (`hook-use-state`).
 
 ## Design-system lint (`@shadcn/lint`)
 
-The `shadcn/*` rules enforce the `tamery-ui` hard rules: `no-restyle` is rule 11, `no-raw-colors` and `no-arbitrary-values` keep values on theme tokens, `no-inline-styles` sends dynamic values through CSS custom properties (`w-(--x)` + `style={{ '--x': … }}`).
+`shadcn/*` enforces `tamery-ui` hard rules (`no-restyle` = rule 11); dynamic values via custom properties (`w-(--x)` + `style={{ '--x': … }}`).
 
-- A `no-restyle` finding means the kit is missing a `variant`/`size`/prop — add it in `packages/ui`, never silence the call site. `packages/ui/src/components/**` is exempt from `no-restyle`, `no-arbitrary-values` and `require-static-classes`: components own their appearance.
-- Call sites may always pass layout, motion, `opacity` (hover reveals, display-only disabled state), `truncate` and the scroller utilities. A component that owns no surface (`ScrollArea`, raw primitive triggers, layout containers) gets a **contract** in `oxlint.config.ts` widening what call sites may pass; a contract is never a shortcut around a missing variant on a component that does own a surface.
-- `require-static-classes` needs class strings the linter can read in the same file — no class names passed in as data or built by a helper; ternaries of literals and `cn(…, cond && '…')` are fine.
-- A disable is the last resort and always says why: `// oxlint-disable-next-line shadcn/<rule> -- <reason>` (third-party code that only accepts inline styles, a value no token can describe).
-- Theme discovery reads the nearest `components.json`: a workspace that renders kit classes but lacks one (`apps/main`, `packages/table`) carries a minimal one pointing at the kit's `globals.css`, or `no-unknown-classes` falls back to stock Tailwind.
+- A `no-restyle` finding means the kit lacks a variant or prop: add it in `packages/ui`, never silence the call site.
+- Only a component owning no surface (`ScrollArea`, primitive triggers, layout) gets a contract in `oxlint.config.ts`, never as a shortcut around a missing variant.
+- `require-static-classes`: no class names passed as data or built by a helper.
+- A disable is the last resort: `// oxlint-disable-next-line shadcn/<rule> -- <reason>`.
+- A workspace rendering kit classes needs a `components.json` pointing at the kit's `globals.css`, or `no-unknown-classes` checks stock Tailwind.
 
 ## No import cycles, no star barrels
 
-`import/no-cycle` and `oxc/no-barrel-file` are on repo-wide and the tree satisfies both — keep it that way rather than adding an override.
+`import/no-cycle` and `oxc/no-barrel-file` pass; never add an override.
 
-- **A module that composes children must not also define what they import.** That mix produced every cycle here: an entry, registry or barrel exporting a contract or singleton its own children reach back for. Put the shared piece in a leaf below both — contracts in `types.ts`, a driver toolkit beside its registry, stores beside their helpers, infrastructure beside the router that composes it.
-- **A factory takes what it depends on; it does not look itself up.** A collection's own utils close over the collection rather than reading it back out of `getCollections()`; operations that *do* need the registry live outside the factory module.
-- **No `export *` anywhere; re-export by name.** Star exports trip `no-barrel-file` once a folder pulls >100 modules and they hide what a path actually offers. A package's public folder API stays a barrel of explicit names; app code has no `core/*` re-export barrels — import the leaf that owns the symbol (`architecture.md` explains the bundling cost).
-- Type-only imports count: `import type` still closes a cycle for the linter.
-- The tanstack preset turns `sort-keys` **off** under `**/routes/**`, so code moved from a route into `core/`, a module outside its `routes/`, or `packages/` can surface fresh `sort-keys` errors it never had.
+- A module composing children never defines what they import: shared pieces go in a leaf below both (`types.ts`, a toolkit beside its registry).
+- A factory takes its dependencies, never looks itself up (`getCollections()`).
+- No `export *`; package folder APIs re-export by name. No `core/*` barrels in apps: import the owning leaf.
+- `import type` still closes a cycle.
 
 ## Repo-specific, not linted
 
-- React 19: `ref` as a prop, no `forwardRef`. No `useMemo`/`useCallback` (`architecture.md` → Memoization) — but `react-hooks(exhaustive-deps)` outranks that: where it demands a stable identity, the memo stays.
-- Separate seitu `useSubscription`s that feed effect deps stay separate: it deep-compares selector results, so folding them into one `pick` changes which references the effect sees.
-- Kit variants live in `<component>.utils.ts` as `cva`, not as a record inside the `.tsx`.
-- **A file holds one subject.** A second component, a hook with its own state, a layout branch or a helper set goes in its own file, however short the file is; 300 lines is the ceiling, not the trigger, and one past it is always more than one subject. Split by subject, and move anything not tied to a Tamery feature into the package that owns the library (Monaco plumbing into `@tamery/monaco`).
-- **A file is named after its subject; `utils.ts` is the only generic name.** Never `lib`, `helpers`, `shared`, `common`, `module` — one word or none. `utils.ts` is the leftover bin for unrelated one-offs with no shared subject, at most one per folder; a file with a real subject takes the subject's name (`base64.ts`, `slugify.ts`, `layout.ts`). A nested `utils/` **folder** is the same word twice — put the files at the parent level instead; the one exception is an app's `src/utils/` (`architecture.md` → Core layout).
-- **No deprecated API.** A struck-through call is a defect: use the replacement its `@deprecated` names. TanStack Query reads imperatively through `queryClient.query` / `infiniteQuery` — `ensureQueryData` becomes `query({ ...options, staleTime: 'static' })`, and a prefetch is the same call wrapped in `silently()`.
-- **Use the type the dependency exports.** Never rebuild a library type from its parts or copy its fields (`Readable & Subscribable & Writable` for seitu's `WebStorageValue`, `readonly unknown[]` for `QueryKey`, `ReturnType<typeof useRouter>` for `RegisteredRouter`). A shape with an ArkType schema has one source: its type is `typeof schema.infer`, never a hand-written copy kept in sync.
-- **Absence has one spelling: `null`.** A value that can be missing is `T | null`, never `T | undefined` or `T | null | undefined`, two states a reader must tell apart when the code treats them the same. A library that answers `undefined` (a collection `get`, a `findOne`) is converted where its result enters our code (`?? null`). A state with its own meaning (loading, unresolved) gets its own name in a union or status field, never the leftover `undefined`. Optional props and params for an omittable option stay `?:`.
-- **An empty string is never a placeholder.** `''` is not a start value for something assigned later, nor a stand-in for "none" or "not known yet": that is `null` (above), or the code is reshaped so the value is a `const` assigned once. `''` stays only where empty is a real value: a string built up by `+=`, a text field the user left empty, a format's own empty segment.
-- **A cast is a smell.** Narrow, or model the shape in ArkType instead of `as` — a schema deletes both the cast and the validation gap. A surviving cast sits at a wire boundary with a warning comment saying why.
-- **Parsing reads like prose.** Reach first for what already parses: `URL.parse` and its `hostname` and `pathname` segments, a reader the module already has (env lines, key-value pairs), an ArkType keyword for a value's shape (`string.uuid`, `string.hex == 32`, `string.email`). A regex is for one small token no parser covers: a short named constant, built from a single literal, each pattern written once.
-- A magic number gets a name, not a comment explaining it; a value with no reason behind it gets no constant either.
-- Modern built-ins (`toSorted`, `at(-1)`, `Object.groupBy`, `Array.fromAsync`, …) over hand-rolled loops and copy-then-mutate — every runtime here supports them. Only when shorter *and* clearer; don't chain five methods where `for...of` reads better.
+- React 19: `ref` as a prop, no `forwardRef`. Memo: `architecture.md` → Memoization, but one `exhaustive-deps` demands stays.
+- Seitu `useSubscription`s feeding effect deps stay separate: it deep-compares selector results.
+- **One subject per file**: a second component, a stateful hook, a layout branch or a helper set gets its own file, however short; 300 lines is the ceiling, not the trigger. Library plumbing goes to the package owning it (`@tamery/monaco`).
+- **Name a file after its subject**; never `lib`, `helpers`, `shared`, `common`, `module`. One `utils.ts` per folder for unrelated one-offs; no nested `utils/` except an app's `src/utils/`.
+- **No deprecated API**: use what `@deprecated` names. A TanStack prefetch is `queryClient.query(…)` in `silently()`.
+- **Use the dependency's exported type**, never rebuild it. A schema's type is `typeof schema.infer`.
+- **Absence is `null`**, never `undefined`: convert library `undefined` on entry (`?? null`); a meaningful state (loading) gets its own name; omittable props and params stay `?:`.
+- **`''` is never a placeholder**: use `null` or a `const` assigned once; `''` only where empty is a real value.
+- **A cast is a smell**: narrow or use ArkType; a surviving cast sits at a wire boundary with a warning comment.
+- **Parse with parsers** (`URL.parse`, an existing reader, ArkType keywords); a regex only for one small token, a named constant written once.
+- Name magic numbers; a value with no reason gets no constant.
+- Modern built-ins over hand-rolled loops, when shorter and clearer.
 - No `.only`/`.skip` in committed tests.
-- Arktype's builder is imported bare: `import { type } from 'arktype'` — never aliased. A local binding that would shadow it (a `type: ConnectionType` prop) gets renamed instead (`connectionType`), since `no-shadow` is on.
-- `useState` used only to freeze a first-render value is a lone `const [thing] =` under `// oxlint-disable-next-line react/hook-use-state -- <reason>`. Never keep an unused setter alive with `void setThing` or similar tricks to satisfy a lint rule; disable the rule on that line instead.
-- Swallowing a failure on purpose (cleanup, best-effort side effect) goes through `silently()` from `@tamery/shared/utils` — no bare empty `catch`. A failure that needs a fallback value or a branch goes through `better-result`'s `Result.try` / `Result.tryPromise`, always with an arrow (the thunk receives a context argument). Its error is an `UnhandledException` whose message is prefixed `Unhandled exception: `, so anything shown, logged, rethrown or compared reads `error.cause`, the original thrown value, through `toError` (`@tamery/shared/utils`) where an `Error` is needed.
-- **Related operations around one concept live in one object** — a Redis key and its ops, a model registry, a client's verbs (`const activeStream = { claim, get, key, release }`), not loose top-level functions: the import site names the concept once and the object is the unit of ownership. Group only where functions share state or a key builder; independent pure helpers and single-function modules stay flat. `sort-keys` is on, so keys go alphabetical.
-- **A helper with one caller is inlined.** A named helper at one call site (a validator, a key builder, a formatter) buys an extra name and a jump; write the code where it runs. Name it only when it is reused, recursive, or inlining pushes the caller past `complexity` — and prefer a schema or library option over a hand-rolled helper. The exception is a **default prop value**: `no-object-type-as-default-prop` rejects an inline function or object there, so those stay hoisted consts.
-- **A wrapper that only renames one call is inlined, however many callers it has.** `const isUnlimited = () => permix.check('mcp.unlimited')` adds a name and no logic: the call already says what it does, so write the call at each site. It stays when the function itself is the value, passed as a callback, listener or getter (`onClick={close}`, `createMcpServer(connectionAccess)`), or when its signature types what the call would leave loose (`reply(message: McpReply)` over an untyped `port.postMessage`).
-- **A function that derives or looks up a value is `getX`, never `xOf`**: `getDialect(type)`, not `dialectOf(type)`. A lookup table stays a noun (`TYPE_OF_PORT`, a `Map`), and a function that acts is named for its verb.
-- **Name for the thing, not the mechanism.** The object is the subject and the method the verb, so the call site reads as a sentence (`chatStream.resume(chatId)`). A name describing the data structure or the plumbing (`pointer`, `map`, `handler`) tells a reader nothing; if the concept cannot be named, the grouping is wrong. No stutter — the object already carries the noun, so drop the repeat from the method.
+- `import { type } from 'arktype'`, never aliased; rename a local that would shadow it (`connectionType`).
+- `useState` freezing a first-render value: `const [thing] =` under `// oxlint-disable-next-line react/hook-use-state -- <reason>`; never keep a setter alive to please lint.
+- Empty `catch` and fallback `try` owners: `architecture.md` → Reach for the library. `Result.try`/`tryPromise` take an arrow (the thunk gets a context argument); its `UnhandledException` message is prefixed, so read `error.cause` via `toError` (`@tamery/shared/utils`).
+- **One object per concept** for operations sharing state or a key builder (`activeStream = { claim, get, key, release }`); independent helpers stay flat.
+- **Inline a one-caller helper** unless reused, recursive or needed for `complexity`; default prop values stay hoisted consts.
+- **Inline a wrapper that only renames a call**, at any caller count, unless the function is the value (callback, getter) or its signature adds types.
+- Derive or look up = `getX`, never `xOf`; lookup tables are nouns; actions are verbs.
+- **Name the thing, not the mechanism** (`chatStream.resume(chatId)`); no `pointer`/`map`/`handler`, no stutter.

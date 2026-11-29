@@ -1,5 +1,5 @@
 # UI design rules
 
-**Load the `tamery-ui` skill before the first className** (`.agents/skills/tamery-ui/` — `SKILL.md` = hard rules + index; read every topic file the task touches). **Hard rules are review blockers**; they live only in `SKILL.md`.
+Load the `tamery-ui` skill before the first className; read the topic files the task touches. Its `SKILL.md` hard rules are review blockers.
 
-Companion skills for deeper design work: `apple-design`, `emil-design-eng`, `design-an-interface`, `design-taste-frontend` (marketing/landing only — never app chrome) — `tamery-ui` wins on conflicts.
+Companions: `apple-design`, `emil-design-eng`, `design-an-interface`, `design-taste-frontend` (marketing only); `tamery-ui` wins.
