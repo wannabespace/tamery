@@ -19,15 +19,15 @@
 ## Failures
 
 - **A failure a caller answers** is a `Schema.TaggedError` in the module's `errors.ts` with a row in its error table (`billingErrors`). `effect/wrap` (`orpc/errors.ts`) turns it into the procedure's declared error of that code, else a bare `ORPCError`; a new table joins `ORPC_ERRORS` there. Procedure-specific answers stay `errors.CODE()` in the handler.
-- A union of tagged errors is `XSchema` with `type X = typeof XSchema.Type`: one name for both fails `no-redeclare`. Packages follow the same pattern; their `errors.ts` joins the `max-classes-per-file` override in `oxlint.config.ts`.
+- A union of tagged errors is `XSchema` with `type X = typeof XSchema.Type`: one name for both fails `no-redeclare`. A package's `errors.ts` joins the same `oxlint.config.ts` override.
 - Database, SDK and network failures are defects: `Effect.promise`. `Effect.tryPromise` only where the caller recovers.
-- `Effect.runPromise` rejects with the failure itself, so a test asserts on the tagged error or, through `mapTaggedErrors`, on the oRPC code.
+- `Effect.runPromise` rejects with the failure itself: a test asserts on it, or on the oRPC code through `mapTaggedErrors`.
 
 ## oRPC
 
 - Handlers are `.effect(function* name(…))`; middleware that needs services is `middlewareGen`. Inputs are Effect Schema (`@orpc/effect/extensions/schema`, imported in `orpc/index.ts`; a test building its own `os` imports it too).
 - `@orpc/contract` is a dependency of every package whose emitted `.types` carry a router (api, proxy): with the schema extension those types reference it, and without it every client sees `any` outputs.
-- Permissions: `permissionsMiddleware` puts a per-request `permix/effect` instance in `effect/context`; check with `checkPermission`/`requirePermission` (`orpc/permissions.ts`), which fails `Forbidden`. A check that must precede `paidAiMiddleware` (else a refused call takes a paid slot and answers `AI_BUDGET_SPENT`) or guards a generator handler is `requirePermissionMiddleware`.
+- Permissions: `permissionsMiddleware` puts a per-request `permix/effect` instance in `effect/context`; check with `checkPermission`/`requirePermission` (`orpc/permissions.ts`), which fails `Forbidden`. A check that must precede `paidAiMiddleware` (else a refused call takes a paid slot) or guards a generator handler is `requirePermissionMiddleware`.
 - An async-generator handler runs its effect as `runtime.runPromise(mapTaggedErrors(effect, { ...options, kind: 'handler' }))`: without the wrap a tagged failure reaches oRPC as a 500.
 
 ## Running
