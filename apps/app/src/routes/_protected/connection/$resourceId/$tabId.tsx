@@ -1,9 +1,10 @@
 import { title } from '@tamery/shared/title'
-import { createFileRoute, getRouteApi, redirect } from '@tanstack/react-router'
+import { createFileRoute, redirect } from '@tanstack/react-router'
 import { AnimateView } from 'motion/react-animate-view'
 import { useDeferredValue, useEffect } from 'react'
 
 import { prefetchConnectionResourceCore } from '~/core/connection/fetching'
+import { useTabContext } from '~/core/connection/route'
 import { ensureTab, setActiveTab } from '~/core/tabs/actions'
 import { resolveTab, tabFullTitle } from '~/core/tabs/kinds'
 import { tabSearchType } from '~/core/tabs/types'
@@ -11,12 +12,8 @@ import { tabViews } from '~/core/tabs/views'
 
 import { TabError } from '../-components/tab-error'
 
-const { useRouteContext } = getRouteApi(
-  '/_protected/connection/$resourceId/$tabId'
-)
-
 const TabPage = () => {
-  const { connectionResource, tab } = useRouteContext()
+  const { connectionResource, tab } = useTabContext()
 
   useEffect(() => {
     ensureTab(connectionResource.id, tab.id)

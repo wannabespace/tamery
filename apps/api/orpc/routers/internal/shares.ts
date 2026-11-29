@@ -1,5 +1,3 @@
-import { timingSafeEqual } from 'node:crypto'
-
 import { normalizeIP } from '@better-auth/core/utils/ip'
 import { RedisRateLimiter } from '@orpc/ratelimit/redis'
 import { resourceConnectionString } from '@tamery/connection/utils'
@@ -17,6 +15,7 @@ import { eq } from 'drizzle-orm'
 
 import { env } from '~/env'
 import { redis } from '~/lib/redis'
+import { safeEqual } from '~/lib/safe-equal'
 import { isWorkspaceEditor } from '~/lib/workspace'
 import { decryptConnectionString, orpc } from '~/orpc'
 
@@ -100,11 +99,7 @@ export const shares = {
         : null
       const unlocked =
         token === null ||
-        (input.token !== null &&
-          timingSafeEqual(
-            Buffer.from(input.token, 'hex'),
-            Buffer.from(token, 'hex')
-          ))
+        (input.token !== null && safeEqual(input.token, token))
 
       if (!unlocked && share.passwordHash) {
         const { unlock } = input

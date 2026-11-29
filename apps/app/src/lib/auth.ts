@@ -119,6 +119,7 @@ export const getSessionUser = async () => {
     return user
   }
 
+  // oxlint-disable-next-line no-restricted-properties -- getSessionUser's network fallback when the cache is empty
   const session = await Result.tryPromise(() => authClient.getSession())
 
   return session.unwrapOr(null)?.data?.user

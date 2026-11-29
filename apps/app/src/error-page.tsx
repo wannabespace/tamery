@@ -77,8 +77,7 @@ export const ErrorPage = ({ error: thrown }: ErrorComponentProps) => {
     <Button
       onClick={async () => {
         posthog.capture('session_sign_in_retried')
-        // oxlint-disable-next-line tamery/no-comments
-        // Ask the server: the /auth guard trusts the cached session, which cannot tell revoked from transient.
+        // oxlint-disable-next-line no-restricted-properties -- ask the server: the /auth guard trusts the cached session, which cannot tell revoked from transient
         const response = await Result.tryPromise(() => authClient.getSession())
         const session = response.unwrapOr(null)
         if (!session || session.error) {
