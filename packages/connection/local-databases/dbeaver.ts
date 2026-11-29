@@ -1,15 +1,14 @@
 import { createDecipheriv } from 'node:crypto'
-import { readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import path from 'node:path'
 
 import { type } from 'arktype'
-import { Result } from 'better-result'
+import { Effect, Option } from 'effect'
 
 import { getConnectionType } from '../connection-parts'
 import { appDataDir } from './app-data'
 import type { Finder } from './local-database'
-import { validEntries } from './local-database'
+import { parse, readBytes, readText, validEntries } from './local-database'
 
 const DATA_SOURCES = 'workspace6/General/.dbeaver/data-sources.json'
 const CREDENTIALS = 'workspace6/General/.dbeaver/credentials-config.json'
@@ -45,29 +44,37 @@ const credentialsSchema = type({
 })
 
 export const dbeaver: Finder = {
-  read: async (dataDir) => {
-    const { connections } = dataSourcesSchema.assert(
-      JSON.parse(await readFile(path.join(dataDir, DATA_SOURCES), 'utf-8'))
+  read: Effect.fn(function* readDbeaver(dataDir: string) {
+    const { connections } = yield* readText(
+      path.join(dataDir, DATA_SOURCES)
+    ).pipe(
+      Effect.andThen((contents) =>
+        parse(() => dataSourcesSchema.assert(JSON.parse(contents)))
+      )
     )
-    const credentials = await Result.tryPromise(async () => {
-      const file = await readFile(path.join(dataDir, CREDENTIALS))
-      const decipher = createDecipheriv(
-        'aes-128-cbc',
-        CREDENTIALS_KEY,
-        file.subarray(0, IV_BYTES)
-      )
-      return credentialsSchema.assert(
-        JSON.parse(
-          Buffer.concat([
-            decipher.update(file.subarray(IV_BYTES)),
-            decipher.final(),
-          ]).toString('utf-8')
-        )
-      )
-    })
+    const credentials = yield* readBytes(path.join(dataDir, CREDENTIALS)).pipe(
+      Effect.andThen((file) =>
+        parse(() => {
+          const decipher = createDecipheriv(
+            'aes-128-cbc',
+            CREDENTIALS_KEY,
+            file.subarray(0, IV_BYTES)
+          )
+          return credentialsSchema.assert(
+            JSON.parse(
+              Buffer.concat([
+                decipher.update(file.subarray(IV_BYTES)),
+                decipher.final(),
+              ]).toString('utf-8')
+            )
+          )
+        })
+      ),
+      Effect.option
+    )
     return validEntries(connectionSchema, Object.entries(connections)).map(
       ([id, { configuration, driver, name, provider }]) => {
-        const saved = credentials.unwrapOr(null)?.[id]?.['#connection']
+        const saved = Option.getOrUndefined(credentials)?.[id]?.['#connection']
         return {
           name,
           parts: {
@@ -83,7 +90,7 @@ export const dbeaver: Finder = {
         }
       }
     )
-  },
+  }),
   source: 'DBeaver',
-  targets: () => DATA_DIRS,
+  targets: Effect.succeed(DATA_DIRS),
 }

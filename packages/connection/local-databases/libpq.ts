@@ -1,14 +1,14 @@
-import { readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import path from 'node:path'
 
 import { ConnectionType } from '@tamery/shared/enums/connection-type'
 import { type } from 'arktype'
+import { Effect } from 'effect'
 import ini from 'ini'
 
 import { guessPgpass } from '../guess/host'
 import type { Finder } from './local-database'
-import { validEntries } from './local-database'
+import { parse, readText, validEntries } from './local-database'
 
 const serviceSchema = type([
   'string',
@@ -23,8 +23,8 @@ const serviceSchema = type([
 ])
 
 export const pgpass: Finder = {
-  read: async (file) => {
-    const pgpassFile = await readFile(file, 'utf-8')
+  read: Effect.fn(function* readPgpass(file: string) {
+    const pgpassFile = yield* readText(file)
     return pgpassFile
       .split('\n')
       .filter((line) => !line.startsWith('#'))
@@ -32,29 +32,33 @@ export const pgpass: Finder = {
         const guess = guessPgpass(line)
         return guess ? [{ name: '', parts: guess.parts }] : []
       })
-  },
+  }),
   source: '.pgpass',
-  targets: () => [process.env.PGPASSFILE ?? path.join(homedir(), '.pgpass')],
+  targets: Effect.sync(() => [
+    process.env.PGPASSFILE ?? path.join(homedir(), '.pgpass'),
+  ]),
 }
 
 export const pgService: Finder = {
-  read: async (file) =>
-    validEntries(
-      serviceSchema,
-      Object.entries(ini.parse(await readFile(file, 'utf-8')))
-    ).map(([name, { dbname, host = 'localhost', password, port, user }]) => ({
-      name,
-      parts: {
-        database: dbname,
-        host,
-        password,
-        port,
-        type: ConnectionType.Postgres,
-        user,
-      },
-    })),
+  read: Effect.fn(function* readPgService(file: string) {
+    const contents = yield* readText(file)
+    const sections = yield* parse(() => Object.entries(ini.parse(contents)))
+    return validEntries(serviceSchema, sections).map(
+      ([name, { dbname, host = 'localhost', password, port, user }]) => ({
+        name,
+        parts: {
+          database: dbname,
+          host,
+          password,
+          port,
+          type: ConnectionType.Postgres,
+          user,
+        },
+      })
+    )
+  }),
   source: 'pg_service.conf',
-  targets: () => [
+  targets: Effect.sync(() => [
     process.env.PGSERVICEFILE ?? path.join(homedir(), '.pg_service.conf'),
-  ],
+  ]),
 }

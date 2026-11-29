@@ -1,17 +1,26 @@
+import { readFile } from 'node:fs/promises'
+
 import type { ConnectionType } from '@tamery/shared/enums/connection-type'
-import type { MaybePromise } from '@tamery/shared/utils'
 import type { ArkErrors } from 'arktype'
 import { type } from 'arktype'
-import { Result } from 'better-result'
+import { Effect, Redacted } from 'effect'
 
 import type { GuessedParts } from '../guess/types'
+import { FinderFailed } from './errors'
+import type { Keychain } from './keychain'
 
 export interface Unlocked {
-  password: string
+  password: Redacted.Redacted
   withheld: boolean
 }
 
-export const NOTHING_UNLOCKED: Unlocked = { password: '', withheld: false }
+export const NOTHING_UNLOCKED: Unlocked = {
+  password: Redacted.make(''),
+  withheld: false,
+}
+
+export const hasPassword = ({ password }: Unlocked) =>
+  Redacted.value(password) !== ''
 
 export interface LocalDatabase {
   connectionString: string
@@ -19,30 +28,52 @@ export interface LocalDatabase {
   name: string
   source: string
   type: ConnectionType
-  unlock: () => Promise<Unlocked>
+  unlock: Effect.Effect<Unlocked>
 }
 
 export interface FoundEntry {
   name: string
   parts: GuessedParts
-  unlock?: () => Promise<Unlocked>
+  unlock?: Effect.Effect<Unlocked>
 }
 
 export interface Finder {
-  read: (target: string) => MaybePromise<FoundEntry[]>
+  read: (target: string) => Effect.Effect<FoundEntry[], FinderFailed, Keychain>
   source: string
-  targets: () => MaybePromise<readonly string[]>
+  targets: Effect.Effect<readonly string[], FinderFailed>
 }
 
-export const findEach = async <T, R>(
-  items: readonly T[],
-  find: (item: T) => MaybePromise<R[]>
-) => {
-  const found = await Promise.all(
-    items.map((item) => Result.tryPromise(() => Promise.try(find, item)))
+export const finderFailed = (cause: unknown) =>
+  new FinderFailed({
+    cause: Redacted.make(cause),
+    message: "A local database source couldn't be read",
+  })
+
+export const readText = (file: string) =>
+  Effect.tryPromise(() => readFile(file, 'utf-8')).pipe(
+    Effect.mapError(finderFailed)
   )
-  return found.flatMap((result) => result.unwrapOr([]))
-}
+
+export const readBytes = (file: string) =>
+  Effect.tryPromise(() => readFile(file)).pipe(Effect.mapError(finderFailed))
+
+export const parse = <A>(run: () => A) =>
+  Effect.try(run).pipe(Effect.mapError(finderFailed))
+
+// WARN: A source, or a target of one, that fails or throws only drops its own entries: the scan never fails with it.
+export const findEach = <T, A, R>(
+  items: readonly T[],
+  find: (item: T) => Effect.Effect<A[], FinderFailed, R>
+) =>
+  Effect.forEach(
+    items,
+    (item) =>
+      find(item).pipe(
+        Effect.orElseSucceed((): A[] => []),
+        Effect.catchDefect(() => Effect.succeed<A[]>([]))
+      ),
+    { concurrency: 'unbounded' }
+  ).pipe(Effect.map((found) => found.flat()))
 
 export const validEntries = <T>(
   schema: (entry: unknown) => T | ArkErrors,

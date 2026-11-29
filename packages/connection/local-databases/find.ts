@@ -1,4 +1,5 @@
 import { omit } from '@tamery/shared/utils'
+import { Context, Effect, Layer, ManagedRuntime, Redacted, Ref } from 'effect'
 
 import { connectionParts, HTTPS_FROM_PORT } from '../connection-parts'
 import { mergeParts } from '../guess/parts'
@@ -6,6 +7,7 @@ import { connectionSecrets } from '../secrets'
 import { dataGrip } from './datagrip'
 import { dbeaver } from './dbeaver'
 import { docker } from './docker'
+import { Keychain } from './keychain'
 import { pgpass, pgService } from './libpq'
 import type {
   Finder,
@@ -13,7 +15,12 @@ import type {
   LocalDatabase,
   Unlocked,
 } from './local-database'
-import { findEach, NOTHING_UNLOCKED } from './local-database'
+import {
+  findEach,
+  hasPassword,
+  NOTHING_UNLOCKED,
+  parse,
+} from './local-database'
 import { myCnf } from './my-cnf'
 import { pgAdmin } from './pgadmin'
 import { tablePlus } from './tableplus'
@@ -44,7 +51,7 @@ const NO_PARTS = {
 // WARN: Security: the string never carries a secret; only `unlock` hands out the password.
 const localDatabase = (
   source: string,
-  { name, parts, unlock = () => Promise.resolve(NOTHING_UNLOCKED) }: FoundEntry
+  { name, parts, unlock = Effect.succeed(NOTHING_UNLOCKED) }: FoundEntry
 ): LocalDatabase[] => {
   const { password, type, ...server } = { ...NO_PARTS, ...mergeParts(parts) }
   return type && server.host
@@ -58,48 +65,96 @@ const localDatabase = (
           source,
           type,
           unlock: password
-            ? () => Promise.resolve({ password, withheld: false })
+            ? Effect.succeed({
+                password: Redacted.make(password),
+                withheld: false,
+              })
             : unlock,
         },
       ]
     : []
 }
 
-const getDatabases = async ({ read, source, targets }: Finder) =>
-  findEach(await targets(), async (target) => {
-    const entries = await read(target)
-    return entries.flatMap((entry) => localDatabase(source, entry))
-  })
-
-// WARN: Security: keyed by what `find` returned, so the renderer can never name an arbitrary Keychain item.
-let found = new Map<string, LocalDatabase>()
-
-export const localDatabases = {
-  find: async () => {
-    const unique = new Map<string, LocalDatabase>()
-    for (const database of await findEach(FINDERS, getDatabases)) {
-      const first = unique.get(database.connectionString)
-      unique.set(
-        database.connectionString,
-        first
-          ? {
-              ...first,
-              hasPassword: first.hasPassword || database.hasPassword,
-              unlock: async () => {
-                const unlocked = await first.unlock()
-                if (unlocked.password) {
-                  return unlocked
-                }
-                const next = await database.unlock()
-                return next.password ? next : unlocked
-              },
-            }
-          : database
+const getDatabases = ({ read, source, targets }: Finder) =>
+  Effect.andThen(targets, (found) =>
+    findEach(found, (target) =>
+      read(target).pipe(
+        Effect.andThen((entries) =>
+          parse(() => entries.flatMap((entry) => localDatabase(source, entry)))
+        )
       )
-    }
-    found = unique
-    return [...unique.values()].map((database) => omit(database, ['unlock']))
-  },
-  unlock: async (connectionString: string): Promise<Unlocked> =>
-    (await found.get(connectionString)?.unlock()) ?? NOTHING_UNLOCKED,
+    )
+  )
+
+const make = Effect.gen(function* makeLocalDatabases() {
+  const keychain = yield* Keychain
+  // WARN: Security: keyed by what `find` returned, so the renderer can never name an arbitrary Keychain item.
+  const found = yield* Ref.make<ReadonlyMap<string, LocalDatabase>>(new Map())
+
+  return {
+    find: Effect.gen(function* find() {
+      const unique = new Map<string, LocalDatabase>()
+      const scanned = yield* findEach(FINDERS, getDatabases).pipe(
+        Effect.provideService(Keychain, keychain)
+      )
+      for (const database of scanned) {
+        const first = unique.get(database.connectionString)
+        unique.set(
+          database.connectionString,
+          first
+            ? {
+                ...first,
+                hasPassword: first.hasPassword || database.hasPassword,
+                unlock: Effect.gen(function* unlockFromEither() {
+                  const unlocked = yield* first.unlock
+                  if (hasPassword(unlocked)) {
+                    return unlocked
+                  }
+                  const next = yield* database.unlock
+                  return hasPassword(next) ? next : unlocked
+                }),
+              }
+            : database
+        )
+      }
+      yield* Ref.set(found, unique)
+      return [...unique.values()].map((database) => omit(database, ['unlock']))
+    }),
+    unlock: Effect.fn(function* unlock(
+      connectionString: string
+    ): Effect.fn.Return<Unlocked> {
+      const database = (yield* Ref.get(found)).get(connectionString)
+      return database ? yield* database.unlock : NOTHING_UNLOCKED
+    }),
+  }
+})
+
+export class LocalDatabases extends Context.Service<
+  LocalDatabases,
+  Effect.Success<typeof make>
+>()('connection/LocalDatabases') {
+  static readonly layer = Layer.effect(this, make)
+}
+
+const runtime = ManagedRuntime.make(
+  LocalDatabases.layer.pipe(Layer.provide(Keychain.layer))
+)
+
+// WARN: The promise boundary for the desktop's IPC handlers and the CLI's machine router, which load this module on demand.
+export const localDatabases = {
+  find: () =>
+    runtime.runPromise(
+      Effect.andThen(LocalDatabases, (databases) => databases.find)
+    ),
+  unlock: (connectionString: string) =>
+    runtime.runPromise(
+      Effect.andThen(LocalDatabases, (databases) =>
+        databases.unlock(connectionString)
+      ).pipe(
+        Effect.map(({ password, withheld }) => ({
+          password: Redacted.value(password),
+          withheld,
+        }))
+      )
+    ),
 }

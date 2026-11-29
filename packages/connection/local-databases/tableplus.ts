@@ -4,12 +4,15 @@ import path from 'node:path'
 import { promisify } from 'node:util'
 
 import { type } from 'arktype'
+import { Effect } from 'effect'
 
 import { getConnectionType } from '../connection-parts'
 import { EMPTY_SSH_TUNNEL } from '../ssh/params'
-import { keychainPassword } from './keychain'
+import { Keychain } from './keychain'
 import type { Finder } from './local-database'
-import { validEntries } from './local-database'
+import { finderFailed, parse, validEntries } from './local-database'
+
+const run = promisify(execFile)
 
 const CONNECTION_FILES = [
   'com.tinyapp.TablePlus',
@@ -38,18 +41,15 @@ const connectionSchema = type({
 })
 
 export const tablePlus: Finder = {
-  read: async (file) => {
-    const { stdout } = await promisify(execFile)('/usr/bin/plutil', [
-      '-convert',
-      'json',
-      '-o',
-      '-',
-      file,
-    ])
-    return validEntries(
-      connectionSchema,
+  read: Effect.fn(function* readTablePlus(file: string) {
+    const keychain = yield* Keychain
+    const { stdout } = yield* Effect.tryPromise(() =>
+      run('/usr/bin/plutil', ['-convert', 'json', '-o', '-', file])
+    ).pipe(Effect.mapError(finderFailed))
+    const connections = yield* parse(() =>
       type('unknown[]').assert(JSON.parse(stdout))
-    ).map((connection) => ({
+    )
+    return validEntries(connectionSchema, connections).map((connection) => ({
       name: connection.ConnectionName,
       parts: {
         database: connection.DatabaseName,
@@ -66,13 +66,14 @@ export const tablePlus: Finder = {
         type: getConnectionType(connection.Driver),
         user: connection.DatabaseUser,
       },
-      unlock: () =>
-        keychainPassword({
-          account: `${connection.ID}_database`,
-          service: 'com.tableplus.TablePlus',
-        }),
+      unlock: keychain.password({
+        account: `${connection.ID}_database`,
+        service: 'com.tableplus.TablePlus',
+      }),
     }))
-  },
+  }),
   source: 'TablePlus',
-  targets: () => (process.platform === 'darwin' ? CONNECTION_FILES : []),
+  targets: Effect.succeed(
+    process.platform === 'darwin' ? CONNECTION_FILES : []
+  ),
 }
