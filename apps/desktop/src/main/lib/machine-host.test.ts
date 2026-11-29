@@ -32,6 +32,11 @@ let values: Record<string, unknown> = {}
 let workers: FakeWorker[] = []
 let forked = Promise.withResolvers<FakeWorker>()
 const sent: { channel: string; window: number; status: unknown }[] = []
+const boxes: {
+  answer: (response: number) => void
+  parent: unknown
+  signal: AbortSignal
+}[] = []
 const userData = mkdtempSync(path.join(os.tmpdir(), 'machine-host-'))
 
 mock.module('./private-store', () => ({
@@ -53,17 +58,28 @@ mock.module('./private-store', () => ({
   }),
 }))
 mock.module('electron', () => ({
-  app: { getPath: () => userData },
+  app: { focus: () => null, getPath: () => userData },
   BrowserWindow: {
     getAllWindows: () =>
       [1, 2].map((window) => ({
+        show: () => null,
         webContents: {
           send: (channel: string, status: unknown) =>
             sent.push({ channel, status, window }),
         },
+        window,
       })),
+    getFocusedWindow: () => null,
   },
-  dialog: {},
+  dialog: {
+    showMessageBox: (parent: unknown, { signal }: { signal: AbortSignal }) => {
+      const { promise, resolve } = Promise.withResolvers<{ response: number }>()
+      const answer = (response: number) => resolve({ response })
+      signal.addEventListener('abort', () => answer(0))
+      boxes.push({ answer, parent, signal })
+      return promise
+    },
+  },
   safeStorage: {
     decryptStringAsync: (sealed: Buffer) =>
       Promise.resolve({ result: sealed.toString() }),
@@ -112,6 +128,7 @@ beforeEach(async () => {
   workers = []
   forked = Promise.withResolvers<FakeWorker>()
   sent.length = 0
+  boxes.length = 0
 })
 
 test('turn on reports a failure after the worker forked', async () => {
@@ -282,4 +299,37 @@ test('a replaced session restarts the running machine with the new token, and ne
   await machineHost.renew(renewed)
   expect(workers).toHaveLength(2)
   expect(machineHost.status()).toMatchObject({ status: 'off', turnedOff: true })
+})
+
+test('an approval asks on a window, answers the machine, and its box closes once the machine settles it unanswered', async () => {
+  const { turnedOn, worker } = await startWorker()
+  worker.reply({ type: 'listening', url })
+  await turnedOn
+
+  worker.reply({
+    code: 'AB12',
+    id: 'answered',
+    label: 'Chrome',
+    type: 'approval',
+  })
+  worker.reply({ code: 'CD34', id: 'expired', label: 'Arc', type: 'approval' })
+  await nextTick()
+  expect(boxes.map(({ parent }) => parent)).toEqual([
+    expect.objectContaining({ window: 1 }),
+    expect.objectContaining({ window: 1 }),
+  ])
+
+  boxes[0]?.answer(1)
+  worker.reply({ id: 'expired', type: 'settled' })
+  await nextTick()
+
+  expect(boxes[1]?.signal.aborted).toBe(true)
+  expect(worker.requests.filter(({ type }) => type === 'answer')).toEqual([
+    { allowed: true, id: 'answered', type: 'answer' },
+  ])
+
+  worker.reply({ code: 'EF56', id: 'open', label: 'Safari', type: 'approval' })
+  await nextTick()
+  await machineHost.turnOff()
+  expect(boxes[2]?.signal.aborted).toBe(true)
 })

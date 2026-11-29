@@ -13,6 +13,7 @@ import {
   Deferred,
   Effect,
   FiberHandle,
+  FiberMap,
   Latch,
   Layer,
   Match,
@@ -22,7 +23,7 @@ import {
   Semaphore,
   Stream,
 } from 'effect'
-import type { UtilityProcess } from 'electron'
+import type { MessageBoxOptions, UtilityProcess } from 'electron'
 import {
   app,
   BrowserWindow,
@@ -79,16 +80,24 @@ const getVaultKey = Effect.gen(function* getVaultKey() {
 })
 
 const askApproval = ({ code, label }: { code: string; label: string }) =>
-  Effect.promise(() => {
-    app.focus({ steal: true })
-    return dialog.showMessageBox({
+  Effect.promise((signal) => {
+    const options: MessageBoxOptions = {
       buttons: ['Don’t Allow', 'Allow'],
       cancelId: 0,
       defaultId: 0,
       detail: `Allow ${label} to run queries on this computer, with its files, SSH keys and credentials? Only if Tamery shows ${code}.`,
       message: 'Allow a browser to use this computer?',
+      signal,
       type: 'question',
-    })
+    }
+    const parent =
+      BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
+    parent?.show()
+    app.focus({ steal: true })
+    // WARN: macOS runs a box without a parent synchronously, blocking main until answered and ignoring `signal`; it is left only when no window is open.
+    return parent
+      ? dialog.showMessageBox(parent, options)
+      : dialog.showMessageBox(options)
   }).pipe(Effect.map(({ response }) => response === 1))
 
 const send = (worker: UtilityProcess, request: MachineProcessRequest) =>
@@ -204,6 +213,7 @@ const make = Effect.gen(function* makeMachineHost() {
     ready: Deferred.Deferred<undefined>
   ) {
     const { exited, worker } = yield* forkWorker
+    const approvals = yield* FiberMap.make<string>()
     const answered = replies(worker).pipe(
       Stream.takeUntil((reply) => reply.type === 'failed'),
       Stream.runForEach((reply) =>
@@ -214,7 +224,7 @@ const make = Effect.gen(function* makeMachineHost() {
                 Effect.map((allowed) =>
                   send(worker, { allowed, id: approval.id, type: 'answer' })
                 ),
-                Effect.forkScoped,
+                FiberMap.run(approvals, approval.id),
                 Effect.asVoid
               ),
             failed: ({ message }) =>
@@ -227,6 +237,8 @@ const make = Effect.gen(function* makeMachineHost() {
                 }),
                 Deferred.succeed(ready, undefined)
               ),
+            settled: ({ id: approvalId }) =>
+              FiberMap.remove(approvals, approvalId),
             started: ({ registerError, url }) =>
               Effect.sync(() => setState({ registerError, status: 'on', url })),
           }),
