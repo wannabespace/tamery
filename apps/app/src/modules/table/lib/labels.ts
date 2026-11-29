@@ -20,6 +20,7 @@ import {
 } from '~/core/table/referenced-columns'
 import { getDisplayValue } from '~/core/transformers/value-transformer'
 import { queryClient } from '~/lib/query-client'
+import { runtime } from '~/lib/runtime'
 
 const keysIn = (rows: GridRow[], column: string) =>
   [
@@ -107,17 +108,19 @@ const referenceLabelsQueryOptions = ({
   referenced: RowsQueryProps['columns']
 }) => ({
   queryFn: async () => {
-    const found = await resourceRowsQuery({
-      columns: referenced,
-      limit: keys.length,
-      offset: 0,
-      query: {
-        filters: [{ column: foreign.column, ref: IN_FILTER, values: keys }],
-      },
-      schema: foreign.schema,
-      select: [foreign.column, label],
-      table: foreign.table,
-    }).run(await connectionResourceToQueryParams(connectionResource))
+    const found = await runtime.runPromise(
+      resourceRowsQuery({
+        columns: referenced,
+        limit: keys.length,
+        offset: 0,
+        query: {
+          filters: [{ column: foreign.column, ref: IN_FILTER, values: keys }],
+        },
+        schema: foreign.schema,
+        select: [foreign.column, label],
+        table: foreign.table,
+      }).run(await connectionResourceToQueryParams(connectionResource))
+    )
     return [
       id,
       new Map(

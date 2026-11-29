@@ -13,6 +13,7 @@ import {
   connectionResourceToQueryParams,
   createQuery,
 } from '~/core/runtime/query'
+import { runtime } from '~/lib/runtime'
 
 export const enumType = type({
   metadata: type({
@@ -182,9 +183,12 @@ export const resourceEnumsQueryOptions = ({
   connectionResource: ConnectionResource
 }) =>
   queryOptions({
-    queryFn: async () =>
-      resourceEnumsQuery.run(
-        await connectionResourceToQueryParams(connectionResource)
+    queryFn: async ({ signal }) =>
+      runtime.runPromise(
+        resourceEnumsQuery.run(
+          await connectionResourceToQueryParams(connectionResource)
+        ),
+        { signal }
       ),
     queryKey: ['connection-resource', connectionResource.id, 'enums'],
   })

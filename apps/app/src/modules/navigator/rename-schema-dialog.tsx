@@ -11,6 +11,7 @@ import { connectionResourceToQueryParams } from '~/core/runtime/query'
 import { removeTabs } from '~/core/tabs/actions'
 import { parseTableTabId } from '~/core/tabs/ids'
 import { queryClient } from '~/lib/query-client'
+import { runtime } from '~/lib/runtime'
 
 import { SchemaForm } from './create-schema-dialog'
 
@@ -36,8 +37,10 @@ export const RenameSchemaDialog = ({
   } = useMutation({
     meta: { event: 'schema_renamed' },
     mutationFn: async (name: string) => {
-      await renameSchemaQuery({ name, schema }).run(
-        await connectionResourceToQueryParams(connectionResource)
+      await runtime.runPromise(
+        renameSchemaQuery({ name, schema }).run(
+          await connectionResourceToQueryParams(connectionResource)
+        )
       )
     },
     onSuccess: async () => {

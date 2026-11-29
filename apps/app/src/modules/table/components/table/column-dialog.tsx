@@ -27,6 +27,7 @@ import { ColumnDialog } from '~/core/table/column-dialog'
 import type { SubmittedColumn } from '~/core/table/submitted-column'
 import type { ColumnReference } from '~/core/table/use-reference-targets'
 import { queryClient } from '~/lib/query-client'
+import { runtime } from '~/lib/runtime'
 
 import { useTableColumnsContext } from '../../lib/columns'
 
@@ -123,26 +124,28 @@ export const TableColumnDialog = ({
           }
         : undefined
       await transaction(params).execute((tx) =>
-        (column === null
-          ? addColumnQuery({
-              column: next,
-              reference: foreignKey,
-              schema,
-              table,
-            })
-          : editColumnQuery({
-              column: column.id,
-              comment: next.comment,
-              newName: next.name,
-              nullable: next.nullable,
-              original: column.original,
-              reference: foreignKey,
-              renamedValues,
-              schema,
-              table,
-              type: next.type,
-            })
-        ).run(params, tx)
+        runtime.runPromise(
+          (column === null
+            ? addColumnQuery({
+                column: next,
+                reference: foreignKey,
+                schema,
+                table,
+              })
+            : editColumnQuery({
+                column: column.id,
+                comment: next.comment,
+                newName: next.name,
+                nullable: next.nullable,
+                original: column.original,
+                reference: foreignKey,
+                renamedValues,
+                schema,
+                table,
+                type: next.type,
+              })
+          ).run(params, tx)
+        )
       )
     },
     onError: (error, { request: { column } }) => {

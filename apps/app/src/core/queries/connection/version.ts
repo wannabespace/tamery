@@ -5,6 +5,7 @@ import { sql } from 'kysely'
 
 import type { Connection } from '~/core/connection/sync'
 import { connectionToQueryParams, createQuery } from '~/core/runtime/query'
+import { runtime } from '~/lib/runtime'
 
 const connectionVersionType = type({
   version: 'string',
@@ -49,8 +50,11 @@ const connectionVersionQuery = createQuery({
 
 export const connectionVersionQueryOptions = (connection: Connection) =>
   queryOptions({
-    queryFn: async () =>
-      connectionVersionQuery.run(await connectionToQueryParams(connection)),
+    queryFn: async ({ signal }) =>
+      runtime.runPromise(
+        connectionVersionQuery.run(await connectionToQueryParams(connection)),
+        { signal }
+      ),
     queryKey: ['connection-resource', connection.id, 'version'],
     throwOnError: false,
   })

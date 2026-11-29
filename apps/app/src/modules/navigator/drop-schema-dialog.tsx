@@ -11,6 +11,7 @@ import { connectionResourceToQueryParams } from '~/core/runtime/query'
 import { removeTabs } from '~/core/tabs/actions'
 import { parseTableTabId } from '~/core/tabs/ids'
 import { queryClient } from '~/lib/query-client'
+import { runtime } from '~/lib/runtime'
 
 export const DropSchemaDialog = ({
   ref,
@@ -27,8 +28,10 @@ export const DropSchemaDialog = ({
   const { mutate, isPending, error, reset } = useMutation({
     meta: { event: 'schema_dropped' },
     mutationFn: async () => {
-      await dropSchemaQuery({ cascade, schema }).run(
-        await connectionResourceToQueryParams(connectionResource)
+      await runtime.runPromise(
+        dropSchemaQuery({ cascade, schema }).run(
+          await connectionResourceToQueryParams(connectionResource)
+        )
       )
     },
     onSuccess: async () => {

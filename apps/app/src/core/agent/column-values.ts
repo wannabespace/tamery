@@ -6,6 +6,7 @@ import { valueCountsQuery } from '~/core/queries/rows/value-counts'
 import { resourceTableColumnsQueryOptions } from '~/core/queries/tables/columns'
 import { connectionResourceToQueryParams } from '~/core/runtime/query'
 import { getColumnUiType, isNumericColumn } from '~/core/table/cell/utils'
+import { runtime } from '~/lib/runtime'
 
 import type { AgentTarget } from './target'
 import { fetchForAgent, resolveResource } from './target'
@@ -35,8 +36,10 @@ export const columnValues = async ({
   const params = await connectionResourceToQueryParams(connectionResource)
   const query = { column, columns, filters: [], schema, table }
   const [stats, counts] = await Promise.all([
-    columnStatsQuery({ ...query, ranged }).run(params),
-    valueCountsQuery({ ...query, limit: TOP_VALUES, term: '' }).run(params),
+    runtime.runPromise(columnStatsQuery({ ...query, ranged }).run(params)),
+    runtime.runPromise(
+      valueCountsQuery({ ...query, limit: TOP_VALUES, term: '' }).run(params)
+    ),
   ])
   const [values] = toToolOutput([
     {

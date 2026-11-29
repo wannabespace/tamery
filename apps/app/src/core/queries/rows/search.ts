@@ -7,6 +7,7 @@ import {
   connectionResourceToQueryParams,
   createQuery,
 } from '~/core/runtime/query'
+import { runtime } from '~/lib/runtime'
 
 import { resourceRowsQueryKey } from './list'
 import type { ContainsText } from './shape'
@@ -74,9 +75,12 @@ export const searchRowsQueryOptions = ({
   ...params
 }: SearchRowsParams & { connectionResource: ConnectionResource }) =>
   queryOptions({
-    queryFn: async () =>
-      searchRowsQuery(params).run(
-        await connectionResourceToQueryParams(connectionResource)
+    queryFn: async ({ signal }) =>
+      runtime.runPromise(
+        searchRowsQuery(params).run(
+          await connectionResourceToQueryParams(connectionResource)
+        ),
+        { signal }
       ),
     queryKey: [
       ...resourceRowsQueryKey({ connectionResource, ...params }),

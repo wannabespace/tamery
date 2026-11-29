@@ -18,6 +18,7 @@ import {
   connectionToQueryParams,
 } from '~/core/runtime/query'
 import { workspaceSelection } from '~/core/workspace/utils'
+import { runtime } from '~/lib/runtime'
 
 import { columnValues } from './column-values'
 import { describeTable } from './describe-table'
@@ -97,11 +98,14 @@ export const agentDatabase = {
       kind: 'read' as OperationKind,
       run: async (signal: AbortSignal) =>
         toToolOutput(
-          await transactionQuery({
-            accessMode: 'read only',
-            commit: false,
-            statements: [sql],
-          }).run({ ...params, signal })
+          await runtime.runPromise(
+            transactionQuery({
+              accessMode: 'read only',
+              commit: false,
+              statements: [sql],
+            }).run(params),
+            { signal }
+          )
         ),
     }
   },
@@ -129,8 +133,7 @@ export const agentDatabase = {
           return { kind: 'unavailable' }
         }
         const rows = await Result.tryPromise(() =>
-          estimator.run({
-            ...params,
+          runtime.runPromise(estimator.run(params), {
             signal: AbortSignal.any([
               signal,
               AbortSignal.timeout(ESTIMATE_BUDGET_MS),
@@ -147,10 +150,10 @@ export const agentDatabase = {
       kind,
       resource,
       run: async (signal: AbortSignal) => {
-        const sets = await statementQuery(sql, dialect).run({
-          ...params,
-          signal,
-        })
+        const sets = await runtime.runPromise(
+          statementQuery(sql, dialect).run(params),
+          { signal }
+        )
         if (resource) {
           refreshAfterRun(resource, dialect, sql)
         }
@@ -186,7 +189,9 @@ export const agentDatabase = {
     }
     const params = await getQueryParams(connection, resource)
     return toToolOutput(
-      await explainQuery({ analyze, statement: sql }).run(params)
+      await runtime.runPromise(
+        explainQuery({ analyze, statement: sql }).run(params)
+      )
     )
   },
   tables: async ({

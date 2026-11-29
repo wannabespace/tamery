@@ -8,6 +8,7 @@ import {
   connectionResourceToQueryParams,
   createQuery,
 } from '~/core/runtime/query'
+import { runtime } from '~/lib/runtime'
 
 const enumDependentType = type({
   column: 'string',
@@ -82,9 +83,12 @@ export const enumDependentsQueryOptions = ({
   schema: string
 }) =>
   queryOptions({
-    queryFn: async () =>
-      dependentsQuery({ name, schema }).run(
-        await connectionResourceToQueryParams(connectionResource)
+    queryFn: async ({ signal }) =>
+      runtime.runPromise(
+        dependentsQuery({ name, schema }).run(
+          await connectionResourceToQueryParams(connectionResource)
+        ),
+        { signal }
       ),
     queryKey: [
       'connection-resource',

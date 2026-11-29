@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import type { Effect } from 'effect'
 import { useState } from 'react'
 
 import { getSectionCapabilities } from '~/core/catalog/section-capabilities'
@@ -8,11 +9,12 @@ import type { RelationKind } from '~/core/queries/tables/list'
 import { resourceTablesAndSchemasQueryOptions } from '~/core/queries/tables/list'
 import type { QueryParams } from '~/core/runtime/query'
 import { connectionResourceToQueryParams } from '~/core/runtime/query'
+import { runtime } from '~/lib/runtime'
 
 const noTables: string[] = []
 
-export type RunQuery = <T>(query: {
-  run: (params: QueryParams) => Promise<T>
+export type RunQuery = <T, E>(query: {
+  run: (params: QueryParams) => Effect.Effect<T, E>
 }) => Promise<T>
 
 export const useDefinitionsState = ({
@@ -40,7 +42,9 @@ export const useDefinitionsState = ({
       .toSorted() ?? noTables
 
   const run: RunQuery = async (query) =>
-    query.run(await connectionResourceToQueryParams(connectionResource))
+    runtime.runPromise(
+      query.run(await connectionResourceToQueryParams(connectionResource))
+    )
 
   return {
     can: getSectionCapabilities(section, dialect),

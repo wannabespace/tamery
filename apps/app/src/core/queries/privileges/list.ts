@@ -9,6 +9,7 @@ import {
   connectionResourceToQueryParams,
   createQuery,
 } from '~/core/runtime/query'
+import { runtime } from '~/lib/runtime'
 
 import { ALL_TABLES } from './shape'
 
@@ -82,7 +83,10 @@ export const resourcePrivilegesQueryOptions = ({
   connectionResource: ConnectionResource
 }) =>
   queryOptions({
-    queryFn: async () =>
-      query.run(await connectionResourceToQueryParams(connectionResource)),
+    queryFn: async ({ signal }) =>
+      runtime.runPromise(
+        query.run(await connectionResourceToQueryParams(connectionResource)),
+        { signal }
+      ),
     queryKey: ['connection-resource', connectionResource.id, 'privileges'],
   })

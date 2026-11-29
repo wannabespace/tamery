@@ -6,6 +6,7 @@ import {
   isProxyFailure,
   OFFLINE_DIAGNOSIS,
 } from '@tamery/connection/diagnose'
+import { isDriverError } from '@tamery/connection/errors/errors'
 import { isLocalHost } from '@tamery/connection/hosts'
 import { queryOptions, useQuery } from '@tanstack/react-query'
 
@@ -63,6 +64,7 @@ export const diagnosisQueryOptions = (connectionId: string, error: Error) => {
       )
       const diagnosis = diagnoseConnectionError({
         desktop: !!window.electron,
+        error: isDriverError(error) ? error : undefined,
         message: error.message,
         online: attempt.online,
         parts,

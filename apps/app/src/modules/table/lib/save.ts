@@ -27,6 +27,7 @@ import {
   useTableSessionStore,
 } from '~/core/table/session'
 import { queryClient } from '~/lib/query-client'
+import { runtime } from '~/lib/runtime'
 import { plural } from '~/utils/plural'
 
 import { useTableColumnsContext } from './columns'
@@ -99,15 +100,25 @@ export const useSaveStaged = ({
       await transaction(queryParams).execute(async (tx) => {
         for (const { primaryKeys, values } of getUpdates(drafts)) {
           // oxlint-disable-next-line no-await-in-loop
-          await setQuery({ columns, primaryKeys, schema, table, values })
-            .run(queryParams, tx)
+          await runtime
+            .runPromise(
+              setQuery({ columns, primaryKeys, schema, table, values }).run(
+                queryParams,
+                tx
+              )
+            )
             .catch(failingAs({ kind: 'row', primaryKeys }))
         }
         // WARN: Staged rows list the newest first; insert in the order they were added.
         for (const { id, values } of newRows.toReversed()) {
           // oxlint-disable-next-line no-await-in-loop
-          await insertQuery({ columns, rows: [values], schema, table })
-            .run(queryParams, tx)
+          await runtime
+            .runPromise(
+              insertQuery({ columns, rows: [values], schema, table }).run(
+                queryParams,
+                tx
+              )
+            )
             .catch(failingAs({ id, kind: 'new' }))
         }
       })
@@ -168,8 +179,10 @@ export const useSaveStaged = ({
     }
     setIsCounting(true)
     const matched = await Result.tryPromise(async () =>
-      keyedRowsCountQuery({ columns, primaryKeys: keys, schema, table }).run(
-        await connectionResourceToQueryParams(connectionResource)
+      runtime.runPromise(
+        keyedRowsCountQuery({ columns, primaryKeys: keys, schema, table }).run(
+          await connectionResourceToQueryParams(connectionResource)
+        )
       )
     )
     setIsCounting(false)

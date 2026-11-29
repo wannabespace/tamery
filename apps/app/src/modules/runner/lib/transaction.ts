@@ -19,6 +19,7 @@ import { createDialectProvider } from '~/core/runtime/dialects/driver'
 import { getQueryLanguage } from '~/core/runtime/language'
 import type { QueryParams } from '~/core/runtime/query'
 import { posthog } from '~/lib/posthog'
+import { runtime } from '~/lib/runtime'
 import { plural } from '~/utils/plural'
 
 import type { RunnerStatement } from './run'
@@ -69,9 +70,9 @@ const close = async (tab: RunnerTab, reason: CloseReason) => {
   posthog.capture('transaction_close', { reason, type: dialect })
   try {
     if (reason === 'commit') {
-      await provider.commitTransaction({ txId })
+      await runtime.runPromise(provider.commitTransaction({ txId }))
     } else if (reason !== 'ended') {
-      await provider.rollbackTransaction({ txId })
+      await runtime.runPromise(provider.rollbackTransaction({ txId }))
     }
   } finally {
     refreshAfterRun(
@@ -88,7 +89,9 @@ const open = async (
   params: QueryParams
 ) => {
   const provider = createDialectProvider(params.dialect, params)
-  const session = await Result.tryPromise(() => provider.openSession())
+  const session = await Result.tryPromise(() =>
+    runtime.runPromise(provider.openSession())
+  )
   if (session.isErr()) {
     throw new SessionRefusedError(
       `The transaction could not stay open (${toError(session.error.cause).message}). Run the whole block with Run all, or select it, to use the app's own connection.`
@@ -97,7 +100,9 @@ const open = async (
   const { txId } = session.value
   // WARN: A newer run aborted this one while it connected and may already hold the tab's session.
   if (params.signal?.aborted) {
-    await silently(() => provider.rollbackTransaction({ txId }))
+    await silently(() =>
+      runtime.runPromise(provider.rollbackTransaction({ txId }))
+    )
     params.signal.throwIfAborted()
   }
   state(tab).set({
@@ -123,7 +128,7 @@ const sync = async (
     return
   }
   const status = await Result.tryPromise(() =>
-    current.provider.transactionStatus({ txId })
+    runtime.runPromise(current.provider.transactionStatus({ txId }))
   )
   if (status.isErr()) {
     return
@@ -173,7 +178,10 @@ const run = async ({
       ? await open(tab, connectionResource, params)
       : null)
   if (!txId) {
-    return statementQuery(statement.text, params.dialect).run(params)
+    return runtime.runPromise(
+      statementQuery(statement.text, params.dialect).run(params),
+      { signal: params.signal }
+    )
   }
   const sets: ResultSet[] = []
   const last = { failed: true, text: statement.text }
@@ -184,10 +192,10 @@ const run = async ({
     })) {
       last.text = part.text
       // oxlint-disable-next-line no-await-in-loop -- statements run in order on the session's connection
-      const partSets = await customQuery({ query: part.text }).run({
-        ...params,
-        txId,
-      })
+      const partSets = await runtime.runPromise(
+        customQuery({ query: part.text }).run({ ...params, txId }),
+        { signal: params.signal }
+      )
       sets.push(...partSets)
       state(tab).set(
         (current) =>

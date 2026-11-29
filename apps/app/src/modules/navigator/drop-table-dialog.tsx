@@ -33,6 +33,7 @@ import { dropViewQuery } from '~/core/queries/views/drop'
 import { connectionResourceToQueryParams } from '~/core/runtime/query'
 import { tableTabId } from '~/core/tabs/ids'
 import { queryClient } from '~/lib/query-client'
+import { runtime } from '~/lib/runtime'
 
 import { pinnedTable } from './pinned-tables'
 
@@ -79,8 +80,8 @@ export const DropTableDialog = ({ ref }: DropTableDialogProps) => {
   const { mutate: dropTable, isPending } = useMutation({
     meta: { event: type === 'table' ? 'table_dropped' : 'view_dropped' },
     mutationFn: async () => {
-      await (
-        type === 'table'
+      await runtime.runPromise(
+        (type === 'table'
           ? dropTableQuery({ cascade, schema, table })
           : dropViewQuery({
               cascade,
@@ -88,7 +89,8 @@ export const DropTableDialog = ({ ref }: DropTableDialogProps) => {
               schema,
               view: table,
             })
-      ).run(await connectionResourceToQueryParams(connectionResource))
+        ).run(await connectionResourceToQueryParams(connectionResource))
+      )
     },
     onError: (error) => {
       toast.error(`Failed to drop ${noun} "${error.message}".`)

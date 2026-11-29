@@ -13,6 +13,7 @@ import {
   connectionResourceToQueryParams,
   createQuery,
 } from '~/core/runtime/query'
+import { runtime } from '~/lib/runtime'
 
 import type { triggersType } from './list'
 
@@ -68,9 +69,12 @@ export const triggerDefinitionQueryOptions = ({
   item: TriggerItem
 }) =>
   queryOptions({
-    queryFn: async () =>
-      triggerDefinitionQuery(item).run(
-        await connectionResourceToQueryParams(connectionResource)
+    queryFn: async ({ signal }) =>
+      runtime.runPromise(
+        triggerDefinitionQuery(item).run(
+          await connectionResourceToQueryParams(connectionResource)
+        ),
+        { signal }
       ),
     queryKey: [
       'connection-resource',

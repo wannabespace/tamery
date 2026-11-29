@@ -26,6 +26,7 @@ import { TableDialog } from '~/core/table/table-dialog'
 import { openTab } from '~/core/tabs/actions'
 import { tableTabId } from '~/core/tabs/ids'
 import { queryClient } from '~/lib/query-client'
+import { runtime } from '~/lib/runtime'
 
 import { createViewDialogRef } from './stores'
 
@@ -119,8 +120,10 @@ export const CreateViewDialog = ({ dialect }: { dialect: SqlDialect }) => {
       schema: string
       view: string
     }) => {
-      await createViewQuery(view).run(
-        await connectionResourceToQueryParams(connectionResource)
+      await runtime.runPromise(
+        createViewQuery(view).run(
+          await connectionResourceToQueryParams(connectionResource)
+        )
       )
     },
     onSuccess: async (_, { schema, view }) => {

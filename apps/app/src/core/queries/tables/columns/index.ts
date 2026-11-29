@@ -13,6 +13,7 @@ import {
   connectionResourceToQueryParams,
   createQuery,
 } from '~/core/runtime/query'
+import { runtime } from '~/lib/runtime'
 
 import type { ColumnDefinition, ColumnsFilter } from '../shape'
 import { clickhouseColumns } from './clickhouse'
@@ -114,9 +115,12 @@ export const resourceTableColumnsQueryOptions = ({
   schema: string
 }) =>
   queryOptions({
-    queryFn: async () =>
-      columnsQuery({ schema, table }).run(
-        await connectionResourceToQueryParams(connectionResource)
+    queryFn: async ({ signal }) =>
+      runtime.runPromise(
+        columnsQuery({ schema, table }).run(
+          await connectionResourceToQueryParams(connectionResource)
+        ),
+        { signal }
       ),
     queryKey: [
       ...resourceColumnsQueryKey({ connectionResource }),
@@ -131,9 +135,12 @@ export const resourceColumnsQueryOptions = ({
   connectionResource: ConnectionResource
 }) =>
   queryOptions({
-    queryFn: async () =>
-      columnsQuery(null).run(
-        await connectionResourceToQueryParams(connectionResource)
+    queryFn: async ({ signal }) =>
+      runtime.runPromise(
+        columnsQuery(null).run(
+          await connectionResourceToQueryParams(connectionResource)
+        ),
+        { signal }
       ),
     queryKey: [...resourceColumnsQueryKey({ connectionResource }), 'all'],
   })

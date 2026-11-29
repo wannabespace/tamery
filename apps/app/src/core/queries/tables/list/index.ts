@@ -18,6 +18,7 @@ import {
   connectionResourceToQueryParams,
   createQuery,
 } from '~/core/runtime/query'
+import { runtime } from '~/lib/runtime'
 
 import { oracleTablesAndSchemas } from './oracle'
 
@@ -262,12 +263,15 @@ export const resourceTablesAndSchemasQueryOptions = ({
   queryOptions({
     // WARN: The key changes only between resources, so the global keepPreviousData would show the previous connection's tables.
     placeholderData: undefined,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const params = await connectionResourceToQueryParams(connectionResource)
       const { systemSchemas } = getCapabilities(params.dialect)
-      const results = await resourceTablesAndSchemasQuery({
-        database: connectionResource.name,
-      }).run(params)
+      const results = await runtime.runPromise(
+        resourceTablesAndSchemasQuery({
+          database: connectionResource.name,
+        }).run(params),
+        { signal }
+      )
       const bySchema = Object.groupBy(results, (table) => table.schema)
       const defaultSchema = getDefaultSchema(params.dialect, {
         loginSchema: describeConnectionString(params.connectionString)

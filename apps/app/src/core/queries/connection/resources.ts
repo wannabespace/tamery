@@ -14,6 +14,7 @@ import type { Connection } from '~/core/connection/sync'
 import { duckdbCatalog } from '~/core/queries/shared/duckdb-catalog'
 import { connectionToQueryParams, createQuery } from '~/core/runtime/query'
 import { isViewOnly } from '~/core/workspace/utils'
+import { runtime } from '~/lib/runtime'
 
 const MONGODB_SYSTEM_DATABASES = new Set(['admin', 'config', 'local'])
 
@@ -142,7 +143,7 @@ const storeResources = async (
 
 export const connectionResourcesQueryOptions = (connection: Connection) =>
   queryOptions({
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const params = await connectionToQueryParams(connection)
       const { defaultResourceName } = describeConnectionString(
         params.connectionString
@@ -153,8 +154,10 @@ export const connectionResourcesQueryOptions = (connection: Connection) =>
         await storeResources(connection, [defaultResourceName])
       }
 
-      const resources =
-        await connectionResourcesQuery(defaultResourceName).run(params)
+      const resources = await runtime.runPromise(
+        connectionResourcesQuery(defaultResourceName).run(params),
+        { signal }
+      )
 
       // WARN: Keep the connection's own database: the list may hide it, and the connection row links to it.
       await storeResources(connection, resources, {

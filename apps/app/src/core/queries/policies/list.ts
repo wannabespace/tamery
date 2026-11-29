@@ -8,6 +8,7 @@ import {
   connectionResourceToQueryParams,
   createQuery,
 } from '~/core/runtime/query'
+import { runtime } from '~/lib/runtime'
 
 import { BLOCK_OPERATIONS } from './shape'
 
@@ -170,7 +171,10 @@ export const resourcePoliciesQueryOptions = ({
   connectionResource: ConnectionResource
 }) =>
   queryOptions({
-    queryFn: async () =>
-      query.run(await connectionResourceToQueryParams(connectionResource)),
+    queryFn: async ({ signal }) =>
+      runtime.runPromise(
+        query.run(await connectionResourceToQueryParams(connectionResource)),
+        { signal }
+      ),
     queryKey: ['connection-resource', connectionResource.id, 'policies'],
   })

@@ -13,6 +13,7 @@ import type { TableDialogRequest } from '~/core/table/table-dialog'
 import { TableDialog } from '~/core/table/table-dialog'
 import { tableTabId } from '~/core/tabs/ids'
 import { queryClient } from '~/lib/query-client'
+import { runtime } from '~/lib/runtime'
 
 import { pinnedTable } from './pinned-tables'
 
@@ -51,8 +52,10 @@ export const RenameTableDialog = ({ ref }: RenameTableDialogProps) => {
       schema: string
       table: string
     }) => {
-      await renameTableQuery({ newTable, oldTable: table, schema }).run(
-        await connectionResourceToQueryParams(connectionResource)
+      await runtime.runPromise(
+        renameTableQuery({ newTable, oldTable: table, schema }).run(
+          await connectionResourceToQueryParams(connectionResource)
+        )
       )
     },
     onSuccess: async (_, { newTable, schema, table }) => {

@@ -5,6 +5,7 @@ import { sql } from 'kysely'
 
 import type { Connection } from '~/core/connection/sync'
 import { connectionToQueryParams, createQuery } from '~/core/runtime/query'
+import { runtime } from '~/lib/runtime'
 
 const connectionCurrentDatabaseQuery = createQuery({
   query: {
@@ -45,9 +46,12 @@ const connectionCurrentDatabaseQuery = createQuery({
 
 export const connectionCurrentDatabaseQueryOptions = (connection: Connection) =>
   queryOptions({
-    queryFn: async () =>
-      connectionCurrentDatabaseQuery.run(
-        await connectionToQueryParams(connection)
+    queryFn: async ({ signal }) =>
+      runtime.runPromise(
+        connectionCurrentDatabaseQuery.run(
+          await connectionToQueryParams(connection)
+        ),
+        { signal }
       ),
     queryKey: ['connection', connection.id, 'current-database'],
     throwOnError: false,

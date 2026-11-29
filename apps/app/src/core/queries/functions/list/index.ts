@@ -20,6 +20,7 @@ import {
   connectionResourceToQueryParams,
   createQuery,
 } from '~/core/runtime/query'
+import { runtime } from '~/lib/runtime'
 
 import { oracleFunctions } from './oracle'
 
@@ -241,9 +242,12 @@ export const resourceFunctionsQueryOptions = ({
   connectionResource: ConnectionResource
 }) =>
   queryOptions({
-    queryFn: async () =>
-      resourceFunctionsQuery.run(
-        await connectionResourceToQueryParams(connectionResource)
+    queryFn: async ({ signal }) =>
+      runtime.runPromise(
+        resourceFunctionsQuery.run(
+          await connectionResourceToQueryParams(connectionResource)
+        ),
+        { signal }
       ),
     queryKey: ['connection-resource', connectionResource.id, 'functions'],
   })

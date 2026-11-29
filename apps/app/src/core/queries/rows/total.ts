@@ -15,6 +15,7 @@ import {
   connectionResourceToQueryParams,
   createQuery,
 } from '~/core/runtime/query'
+import { runtime } from '~/lib/runtime'
 
 import { TABLE_DATA_STALE_TIME } from './list'
 import type { BindValue } from './shape'
@@ -243,13 +244,16 @@ export const resourceTableTotalQueryOptions = ({
   query: { filters: ActiveFilter[]; exact: boolean }
 }) =>
   queryOptions({
-    queryFn: async () =>
-      resourceTableTotalQuery({
-        columns,
-        query: { exact, filters },
-        schema,
-        table,
-      }).run(await connectionResourceToQueryParams(connectionResource)),
+    queryFn: async ({ signal }) =>
+      runtime.runPromise(
+        resourceTableTotalQuery({
+          columns,
+          query: { exact, filters },
+          schema,
+          table,
+        }).run(await connectionResourceToQueryParams(connectionResource)),
+        { signal }
+      ),
     queryKey: [
       ...resourceTableTotalQueryKey({ connectionResource, schema, table }),
       {

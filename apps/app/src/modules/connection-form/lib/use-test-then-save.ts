@@ -15,6 +15,7 @@ import type { ConnectionDetails } from '~/core/connection/save'
 import { testConnectionQuery } from '~/core/queries/connection/test'
 import type { RunsOn } from '~/core/runtime/machine/pairing'
 import { getMachineRouteById } from '~/core/runtime/machine/pairing'
+import { runtime } from '~/lib/runtime'
 import { generateRandomName } from '~/utils/faker'
 
 import type { ConnectionForm, ConnectionFormValues } from './connection-form'
@@ -37,7 +38,7 @@ export const useTestThenSave = (mode: FormMode, onSave: OnSave) => {
       connectionString: string
       dialect: Dialect
       runsOn: RunsOn
-    }) => testConnectionQuery.run(params),
+    }) => runtime.runPromise(testConnectionQuery.run(params)),
   })
   const inFlight = useRef<Promise<Result<unknown, unknown>>>(null)
 

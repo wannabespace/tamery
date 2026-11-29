@@ -13,6 +13,7 @@ import {
   connectionResourceToQueryParams,
   createQuery,
 } from '~/core/runtime/query'
+import { runtime } from '~/lib/runtime'
 
 import { sqliteTriggerParts } from '../shape'
 import { oracleTriggers } from './oracle'
@@ -265,9 +266,12 @@ export const resourceTriggersQueryOptions = ({
   connectionResource: ConnectionResource
 }) =>
   queryOptions({
-    queryFn: async () =>
-      resourceTriggersQuery.run(
-        await connectionResourceToQueryParams(connectionResource)
+    queryFn: async ({ signal }) =>
+      runtime.runPromise(
+        resourceTriggersQuery.run(
+          await connectionResourceToQueryParams(connectionResource)
+        ),
+        { signal }
       ),
     queryKey: ['connection-resource', connectionResource.id, 'triggers'],
   })

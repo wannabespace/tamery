@@ -7,6 +7,7 @@ import {
   connectionResourceToQueryParams,
   createQuery,
 } from '~/core/runtime/query'
+import { runtime } from '~/lib/runtime'
 
 import { clickhouseIndexes } from './clickhouse'
 import { duckdbIndexes } from './duckdb'
@@ -86,9 +87,12 @@ export const resourceIndexesQueryOptions = ({
   connectionResource: ConnectionResource
 }) =>
   queryOptions({
-    queryFn: async () =>
-      resourceIndexesQuery.run(
-        await connectionResourceToQueryParams(connectionResource)
+    queryFn: async ({ signal }) =>
+      runtime.runPromise(
+        resourceIndexesQuery.run(
+          await connectionResourceToQueryParams(connectionResource)
+        ),
+        { signal }
       ),
     queryKey: [...structureQueryKey(connectionResource), 'indexes'],
   })

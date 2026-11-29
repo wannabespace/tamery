@@ -13,6 +13,7 @@ import {
   connectionResourceToQueryParams,
   createQuery,
 } from '~/core/runtime/query'
+import { runtime } from '~/lib/runtime'
 
 import type { functionsType } from './list'
 import { routineType, routineKeyword } from './shape'
@@ -69,9 +70,12 @@ export const functionDefinitionQueryOptions = ({
   item: FunctionItem
 }) =>
   queryOptions({
-    queryFn: async () =>
-      functionDefinitionQuery(item).run(
-        await connectionResourceToQueryParams(connectionResource)
+    queryFn: async ({ signal }) =>
+      runtime.runPromise(
+        functionDefinitionQuery(item).run(
+          await connectionResourceToQueryParams(connectionResource)
+        ),
+        { signal }
       ),
     queryKey: [
       'connection-resource',
