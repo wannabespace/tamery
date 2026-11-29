@@ -6,6 +6,7 @@ import { Spinner } from '@tamery/ui/components/spinner'
 import { useMutation } from '@tanstack/react-query'
 import { createFileRoute, getRouteApi, redirect } from '@tanstack/react-router'
 import { Result } from 'better-result'
+import { Effect, Redacted } from 'effect'
 import { toast } from 'sonner'
 
 import type { ConnectionDetails } from '~/core/connection/save'
@@ -32,7 +33,7 @@ const EditConnectionPage = () => {
 }
 
 export const Route = createFileRoute('/_protected/edit/$connectionId')({
-  loader: async ({ context: { collections }, params }) => {
+  loader: async ({ abortController, context: { collections }, params }) => {
     const connection = collections.connectionsCollection.get(
       params.connectionId
     )
@@ -42,7 +43,12 @@ export const Route = createFileRoute('/_protected/edit/$connectionId')({
       throw redirect({ to: '/' })
     }
     const decrypted = await Result.tryPromise(() =>
-      collections.connectionStringsCollection.utils.decrypt(connection.id)
+      runtime.runPromise(
+        collections.connectionStringsCollection.utils
+          .decrypt(connection.id)
+          .pipe(Effect.map(Redacted.value)),
+        { signal: abortController.signal }
+      )
     )
     if (decrypted.isErr() && isKeychainLocked(decrypted.error.cause)) {
       throw decrypted.error.cause

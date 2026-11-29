@@ -1,5 +1,6 @@
 import { queryOptions } from '@tanstack/react-query'
 import { type } from 'arktype'
+import { Effect } from 'effect'
 import type { Kysely } from 'kysely'
 
 import type { ConnectionResource } from '~/core/connection/sync'
@@ -75,10 +76,11 @@ export const searchRowsQueryOptions = ({
   ...params
 }: SearchRowsParams & { connectionResource: ConnectionResource }) =>
   queryOptions({
-    queryFn: async ({ signal }) =>
+    queryFn: ({ signal }) =>
       runtime.runPromise(
-        searchRowsQuery(params).run(
-          await connectionResourceToQueryParams(connectionResource)
+        Effect.andThen(
+          connectionResourceToQueryParams(connectionResource),
+          searchRowsQuery(params).run
         ),
         { signal }
       ),

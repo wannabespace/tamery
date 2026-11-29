@@ -9,6 +9,7 @@ import { Field, FieldError, FieldLabel } from '@tamery/ui/components/field'
 import { Switch } from '@tamery/ui/components/switch'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useRouter } from '@tanstack/react-router'
+import { Effect } from 'effect'
 import type { editor } from 'monaco-editor'
 import type { RefObject } from 'react'
 import { useEffect, useImperativeHandle, useRef, useState } from 'react'
@@ -121,8 +122,9 @@ export const CreateViewDialog = ({ dialect }: { dialect: SqlDialect }) => {
       view: string
     }) => {
       await runtime.runPromise(
-        createViewQuery(view).run(
-          await connectionResourceToQueryParams(connectionResource)
+        Effect.andThen(
+          connectionResourceToQueryParams(connectionResource),
+          createViewQuery(view).run
         )
       )
     },

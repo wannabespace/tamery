@@ -20,6 +20,7 @@ import { Label } from '@tamery/ui/components/label'
 import { Switch } from '@tamery/ui/components/switch'
 import { useMutation } from '@tanstack/react-query'
 import { useParams, useRouter } from '@tanstack/react-router'
+import { Effect } from 'effect'
 import { useImperativeHandle, useState } from 'react'
 import { toast } from 'sonner'
 
@@ -81,15 +82,18 @@ export const DropTableDialog = ({ ref }: DropTableDialogProps) => {
     meta: { event: type === 'table' ? 'table_dropped' : 'view_dropped' },
     mutationFn: async () => {
       await runtime.runPromise(
-        (type === 'table'
-          ? dropTableQuery({ cascade, schema, table })
-          : dropViewQuery({
-              cascade,
-              materialized: type === 'materialized view',
-              schema,
-              view: table,
-            })
-        ).run(await connectionResourceToQueryParams(connectionResource))
+        Effect.andThen(
+          connectionResourceToQueryParams(connectionResource),
+          (type === 'table'
+            ? dropTableQuery({ cascade, schema, table })
+            : dropViewQuery({
+                cascade,
+                materialized: type === 'materialized view',
+                schema,
+                view: table,
+              })
+          ).run
+        )
       )
     },
     onError: (error) => {

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import type { Effect } from 'effect'
+import { Effect } from 'effect'
 import { useState } from 'react'
 
 import { getSectionCapabilities } from '~/core/catalog/section-capabilities'
@@ -41,9 +41,12 @@ export const useDefinitionsState = ({
       .map((table) => table.name)
       .toSorted() ?? noTables
 
-  const run: RunQuery = async (query) =>
+  const run: RunQuery = (query) =>
     runtime.runPromise(
-      query.run(await connectionResourceToQueryParams(connectionResource))
+      Effect.andThen(
+        connectionResourceToQueryParams(connectionResource),
+        query.run
+      )
     )
 
   return {

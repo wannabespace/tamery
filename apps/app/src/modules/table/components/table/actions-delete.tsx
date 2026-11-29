@@ -23,6 +23,7 @@ import {
 } from '@tamery/ui/components/tooltip'
 import { cn } from '@tamery/ui/lib/utils'
 import { useMutation, useQuery } from '@tanstack/react-query'
+import { Effect } from 'effect'
 import { createRef, useImperativeHandle, useState } from 'react'
 import { useSubscription } from 'seitu/react'
 import { toast } from 'sonner'
@@ -89,10 +90,11 @@ export const DeleteRowsDialog = ({
     enabled: open && !unique,
     // WARN: The global keepPreviousData would show the last delete's count for these rows.
     placeholderData: undefined,
-    queryFn: async ({ signal }) =>
+    queryFn: ({ signal }) =>
       runtime.runPromise(
-        keyedRowsCountQuery({ columns, primaryKeys: rows, schema, table }).run(
-          await connectionResourceToQueryParams(connectionResource)
+        Effect.andThen(
+          connectionResourceToQueryParams(connectionResource),
+          keyedRowsCountQuery({ columns, primaryKeys: rows, schema, table }).run
         ),
         { signal }
       ),
@@ -110,12 +112,15 @@ export const DeleteRowsDialog = ({
     meta: { event: 'rows_deleted' },
     mutationFn: async () => {
       await runtime.runPromise(
-        deleteRowsQuery({
-          columns,
-          primaryKeys: rows,
-          schema,
-          table,
-        }).run(await connectionResourceToQueryParams(connectionResource))
+        Effect.andThen(
+          connectionResourceToQueryParams(connectionResource),
+          deleteRowsQuery({
+            columns,
+            primaryKeys: rows,
+            schema,
+            table,
+          }).run
+        )
       )
     },
     onError: (error) => {

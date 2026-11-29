@@ -32,7 +32,9 @@ export const insertSeedRows = async ({
   schema: string
   table: string
 }) => {
-  const queryParams = await connectionResourceToQueryParams(connectionResource)
+  const queryParams = await runtime.runPromise(
+    connectionResourceToQueryParams(connectionResource)
+  )
 
   const referenceData = Object.fromEntries(
     await Promise.all(

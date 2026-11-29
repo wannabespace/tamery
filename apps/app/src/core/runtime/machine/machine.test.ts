@@ -15,6 +15,7 @@ mock.module('~/lib/auth', () => ({
 mock.module('~/lib/orpc', () => ({ orpc: {} }))
 mock.module('~/lib/posthog', () => ({ posthog: { capture: () => null } }))
 mock.module('~/lib/query-client', () => ({ queryClient: {} }))
+mock.module('~/lib/runtime', () => ({ runtime: {} }))
 mock.module('./pairing', () => ({
   clearMachinePairing: () => null,
   getMachineRoute: () => null,

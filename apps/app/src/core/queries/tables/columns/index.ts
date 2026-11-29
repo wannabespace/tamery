@@ -1,5 +1,6 @@
 import { queryOptions } from '@tanstack/react-query'
 import { type } from 'arktype'
+import { Effect } from 'effect'
 import { memoize } from 'memoza'
 
 import type { ConnectionResource } from '~/core/connection/sync'
@@ -115,10 +116,11 @@ export const resourceTableColumnsQueryOptions = ({
   schema: string
 }) =>
   queryOptions({
-    queryFn: async ({ signal }) =>
+    queryFn: ({ signal }) =>
       runtime.runPromise(
-        columnsQuery({ schema, table }).run(
-          await connectionResourceToQueryParams(connectionResource)
+        Effect.andThen(
+          connectionResourceToQueryParams(connectionResource),
+          columnsQuery({ schema, table }).run
         ),
         { signal }
       ),
@@ -135,10 +137,11 @@ export const resourceColumnsQueryOptions = ({
   connectionResource: ConnectionResource
 }) =>
   queryOptions({
-    queryFn: async ({ signal }) =>
+    queryFn: ({ signal }) =>
       runtime.runPromise(
-        columnsQuery(null).run(
-          await connectionResourceToQueryParams(connectionResource)
+        Effect.andThen(
+          connectionResourceToQueryParams(connectionResource),
+          columnsQuery(null).run
         ),
         { signal }
       ),

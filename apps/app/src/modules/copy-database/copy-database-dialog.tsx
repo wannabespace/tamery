@@ -7,12 +7,14 @@ import {
   DialogTitle,
 } from '@tamery/ui/components/dialog'
 import { useMutation } from '@tanstack/react-query'
+import { Effect } from 'effect'
 import { createRef, useEffect, useImperativeHandle, useState } from 'react'
 import { v7 as uuidv7 } from 'uuid'
 
 import { getCapabilities } from '~/core/catalog/capabilities'
 import { refreshCatalog } from '~/core/connection/refresh-after-run'
 import { connectionResourceToQueryParams } from '~/core/runtime/query'
+import { runtime } from '~/lib/runtime'
 
 import type { CopyEnd } from './copy-end-label'
 import { canCopyHere, CopyEndLabel } from './copy-end-label'
@@ -57,10 +59,12 @@ const startCopy = async (run: CopyRun) => {
       'Both databases must run on this computer. Set Runs on to This computer for each, then copy again.'
     )
   }
-  const [from, to] = await Promise.all([
-    connectionResourceToQueryParams(run.source.resource),
-    connectionResourceToQueryParams(run.target.resource),
-  ])
+  const [from, to] = await runtime.runPromise(
+    Effect.all([
+      connectionResourceToQueryParams(run.source.resource),
+      connectionResourceToQueryParams(run.target.resource),
+    ])
+  )
   run.stop.signal.throwIfAborted()
   run.stop.signal.addEventListener('abort', () => {
     void window.electron?.copyDatabase.cancel(run.id)

@@ -1,5 +1,6 @@
 import { useMutation } from '@tanstack/react-query'
 import { useParams, useRouter } from '@tanstack/react-router'
+import { Effect } from 'effect'
 import { useImperativeHandle, useState } from 'react'
 
 import { getCapabilities } from '~/core/catalog/capabilities'
@@ -29,8 +30,9 @@ export const DropSchemaDialog = ({
     meta: { event: 'schema_dropped' },
     mutationFn: async () => {
       await runtime.runPromise(
-        dropSchemaQuery({ cascade, schema }).run(
-          await connectionResourceToQueryParams(connectionResource)
+        Effect.andThen(
+          connectionResourceToQueryParams(connectionResource),
+          dropSchemaQuery({ cascade, schema }).run
         )
       )
     },

@@ -9,6 +9,7 @@ import {
   TooltipTrigger,
 } from '@tamery/ui/components/tooltip'
 import { useMutation } from '@tanstack/react-query'
+import { Effect } from 'effect'
 import { toast } from 'sonner'
 
 import type { AppMenuNode } from '~/components/app-menu'
@@ -29,14 +30,17 @@ export const useRowLevelSecurityItems = ({
   const { connectionResource } = useConnectionContext()
   const mutation = useMutation({
     meta: { event: 'row_level_security_toggled' },
-    mutationFn: async (enabled: boolean) =>
+    mutationFn: (enabled: boolean) =>
       runtime.runPromise(
-        setRowLevelSecurityQuery({
-          enabled,
-          name: table.name,
-          schema,
-          table: table.name,
-        }).run(await connectionResourceToQueryParams(connectionResource))
+        Effect.andThen(
+          connectionResourceToQueryParams(connectionResource),
+          setRowLevelSecurityQuery({
+            enabled,
+            name: table.name,
+            schema,
+            table: table.name,
+          }).run
+        )
       ),
     onError: (error, enabled) =>
       toast.error(

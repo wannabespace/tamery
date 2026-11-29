@@ -33,7 +33,9 @@ export const columnValues = async ({
   const uiType = getColumnUiType(getDialect(connection.type), found)
   const ranged =
     isNumericColumn({ ...found, uiType }) || RANGED_UI_TYPES.has(uiType)
-  const params = await connectionResourceToQueryParams(connectionResource)
+  const params = await runtime.runPromise(
+    connectionResourceToQueryParams(connectionResource)
+  )
   const query = { column, columns, filters: [], schema, table }
   const [stats, counts] = await Promise.all([
     runtime.runPromise(columnStatsQuery({ ...query, ranged }).run(params)),

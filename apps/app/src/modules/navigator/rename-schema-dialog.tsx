@@ -1,6 +1,7 @@
 import { Dialog, DialogContent } from '@tamery/ui/components/dialog'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useParams, useRouter } from '@tanstack/react-router'
+import { Effect } from 'effect'
 import { useImperativeHandle, useState } from 'react'
 
 import { useConnectionContext } from '~/core/connection/route'
@@ -38,8 +39,9 @@ export const RenameSchemaDialog = ({
     meta: { event: 'schema_renamed' },
     mutationFn: async (name: string) => {
       await runtime.runPromise(
-        renameSchemaQuery({ name, schema }).run(
-          await connectionResourceToQueryParams(connectionResource)
+        Effect.andThen(
+          connectionResourceToQueryParams(connectionResource),
+          renameSchemaQuery({ name, schema }).run
         )
       )
     },

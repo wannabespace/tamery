@@ -1,6 +1,7 @@
 import { SQLITE_RESOURCE_NAME } from '@tamery/connection/utils'
 import { queryOptions } from '@tanstack/react-query'
 import { type } from 'arktype'
+import { Effect } from 'effect'
 import { sql } from 'kysely'
 
 import type { Connection } from '~/core/connection/sync'
@@ -46,10 +47,11 @@ const connectionCurrentDatabaseQuery = createQuery({
 
 export const connectionCurrentDatabaseQueryOptions = (connection: Connection) =>
   queryOptions({
-    queryFn: async ({ signal }) =>
+    queryFn: ({ signal }) =>
       runtime.runPromise(
-        connectionCurrentDatabaseQuery.run(
-          await connectionToQueryParams(connection)
+        Effect.andThen(
+          connectionToQueryParams(connection),
+          connectionCurrentDatabaseQuery.run
         ),
         { signal }
       ),

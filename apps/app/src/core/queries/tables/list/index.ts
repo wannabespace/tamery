@@ -264,7 +264,10 @@ export const resourceTablesAndSchemasQueryOptions = ({
     // WARN: The key changes only between resources, so the global keepPreviousData would show the previous connection's tables.
     placeholderData: undefined,
     queryFn: async ({ signal }) => {
-      const params = await connectionResourceToQueryParams(connectionResource)
+      const params = await runtime.runPromise(
+        connectionResourceToQueryParams(connectionResource),
+        { signal }
+      )
       const { systemSchemas } = getCapabilities(params.dialect)
       const results = await runtime.runPromise(
         resourceTablesAndSchemasQuery({

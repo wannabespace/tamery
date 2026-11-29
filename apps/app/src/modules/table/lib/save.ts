@@ -1,6 +1,7 @@
 import { toError } from '@tamery/shared/utils'
 import { useMutation } from '@tanstack/react-query'
 import { Result } from 'better-result'
+import { Effect } from 'effect'
 import { useState } from 'react'
 import { toast } from 'sonner'
 
@@ -95,8 +96,9 @@ export const useSaveStaged = ({
   const mutation = useMutation({
     meta: { event: 'row_changes_saved' },
     mutationFn: async ({ drafts, newRows }: Submitted) => {
-      const queryParams =
-        await connectionResourceToQueryParams(connectionResource)
+      const queryParams = await runtime.runPromise(
+        connectionResourceToQueryParams(connectionResource)
+      )
       await transaction(queryParams).execute(async (tx) => {
         for (const { primaryKeys, values } of getUpdates(drafts)) {
           // oxlint-disable-next-line no-await-in-loop
@@ -178,10 +180,11 @@ export const useSaveStaged = ({
       return
     }
     setIsCounting(true)
-    const matched = await Result.tryPromise(async () =>
+    const matched = await Result.tryPromise(() =>
       runtime.runPromise(
-        keyedRowsCountQuery({ columns, primaryKeys: keys, schema, table }).run(
-          await connectionResourceToQueryParams(connectionResource)
+        Effect.andThen(
+          connectionResourceToQueryParams(connectionResource),
+          keyedRowsCountQuery({ columns, primaryKeys: keys, schema, table }).run
         )
       )
     )

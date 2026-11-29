@@ -6,7 +6,15 @@ import type { Dialect } from '@tamery/shared/enums/connection-type'
 import { getDialect } from '@tamery/shared/enums/connection-type'
 import { omit, toError } from '@tamery/shared/utils'
 import type { Type } from 'arktype'
-import { Cause, Deferred, Duration, Effect, Exit, Schedule } from 'effect'
+import {
+  Cause,
+  Deferred,
+  Duration,
+  Effect,
+  Exit,
+  Redacted,
+  Schedule,
+} from 'effect'
 import type { Transaction } from 'kysely'
 import { createStore } from 'seitu'
 import { toast } from 'sonner'
@@ -21,43 +29,51 @@ import type { DialectOptions } from './dialects/transport'
 import { logQuery } from './log'
 import { watchForSlowQuery } from './slow-queries'
 
-export const connectionToQueryParams = async (
-  connection: Connection
-): Promise<QueryParams> => {
-  const { connectionStringsCollection } = getCollections()
-  return {
-    connectionId: connection.id,
-    connectionString: await connectionStringsCollection.utils.decrypt(
-      connection.id
-    ),
-    dialect: getDialect(connection.type),
+export const connectionToQueryParams = Effect.fn(
+  function* connectionToQueryParams(connection: Connection) {
+    const { connectionStringsCollection } = getCollections()
+    return {
+      connectionId: connection.id,
+      connectionString: Redacted.value(
+        yield* connectionStringsCollection.utils.decrypt(connection.id)
+      ),
+      dialect: getDialect(connection.type),
+    } satisfies QueryParams
   }
-}
+)
 
-export const connectionResourceToQueryParams = async (
-  connectionResource: ConnectionResource
-): Promise<QueryParams> => {
-  const { connectionsCollection, connectionStringsCollection } =
-    getCollections()
-  const connection = connectionsCollection.get(connectionResource.connectionId)
-
-  if (!connection) {
-    throw new Error(
-      `Connection not found for connection resource "${connectionResource.id}"`
+export const connectionResourceToQueryParams = Effect.fn(
+  function* connectionResourceToQueryParams(
+    connectionResource: ConnectionResource
+  ) {
+    const { connectionsCollection, connectionStringsCollection } =
+      getCollections()
+    const connection = connectionsCollection.get(
+      connectionResource.connectionId
     )
-  }
 
-  return {
-    connectionString: resourceConnectionString(
-      await connectionStringsCollection.utils.decrypt(connection.id),
-      connectionResource.name
-    ),
-    dialect: getDialect(connection.type),
-    log: ({ query, values }) =>
-      logQuery({ query, resourceId: connectionResource.id, values }),
-    resourceId: connectionResource.id,
+    if (!connection) {
+      return yield* Effect.fail(
+        new Error(
+          `Connection not found for connection resource "${connectionResource.id}"`
+        )
+      )
+    }
+
+    return {
+      connectionString: resourceConnectionString(
+        Redacted.value(
+          yield* connectionStringsCollection.utils.decrypt(connection.id)
+        ),
+        connectionResource.name
+      ),
+      dialect: getDialect(connection.type),
+      log: ({ query, values }) =>
+        logQuery({ query, resourceId: connectionResource.id, values }),
+      resourceId: connectionResource.id,
+    } satisfies QueryParams
   }
-}
+)
 
 export interface QueryParams extends DialectOptions {
   dialect: Dialect

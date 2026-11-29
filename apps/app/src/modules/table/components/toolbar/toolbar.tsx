@@ -104,8 +104,9 @@ export const TableToolbar = ({
   )
 
   const getData = async ({ limit }: { limit?: number }) => {
-    const queryParams =
-      await connectionResourceToQueryParams(connectionResource)
+    const queryParams = await runtime.runPromise(
+      connectionResourceToQueryParams(connectionResource)
+    )
     const fetchRows = (offset: number, pageSize: number) =>
       runtime.runPromise(
         resourceRowsQuery({
