@@ -59,7 +59,8 @@ export const authClient = createAuthClient({
         fullSignOut()
       }
     },
-    // The signed token rides only in this header: a sign-in's body carries the raw one, and turning two-factor on or off replaces the session.
+    // oxlint-disable-next-line tamery/no-comments
+    // Only this header carries the signed token: a sign-in body holds the raw one, and toggling 2FA replaces the session.
     onSuccess({ response }) {
       const token = response.headers.get('set-auth-token')
 
@@ -86,19 +87,19 @@ const sessionCache = createWebStorageValue({
   type: 'localStorage',
 })
 
-// Nothing reads the token from this cache: requests carry the cookie or `bearerToken`.
 const withoutToken = (data: typeof authClient.$Infer.Session | null) =>
   data && { ...data, session: { ...data.session, token: '' } }
 
-// Rewritten before hydrating, since an offline boot never emits the session atom that would rewrite it.
+// oxlint-disable-next-line tamery/no-comments
+// Before hydrating: an offline boot never emits the session atom that would strip the token.
 sessionCache.set(withoutToken(sessionCache.get()))
-// Must run before anything subscribes to the session atom; hydrateSession only fills an empty atom.
+// oxlint-disable-next-line tamery/no-comments
+// Must run before anything subscribes; hydrateSession only fills an empty atom.
 authClient.hydrateSession(sessionCache.get())
 authClient.$store.atoms.session?.listen(({ data }) =>
   sessionCache.set(withoutToken(data))
 )
 
-// The desktop's machine process signed in with the replaced token, and a session Tamery ended stops it.
 const restartDesktopMachine = async (token: string) => {
   const user = sessionCache.get()?.user
 
@@ -123,6 +124,7 @@ export const getSessionUser = async () => {
   return session.unwrapOr(null)?.data?.user
 }
 
+// oxlint-disable-next-line tamery/no-comments
 // Not the better-auth session atom: it keeps the user until the post-sign-out refetch lands.
 export const useIsSignedIn = () =>
   useSubscription(sessionCache, { selector: (session) => !!session })
@@ -147,7 +149,8 @@ export const fullSignOut = async () => {
     machine.forgetThisComputer(bearerToken.get()),
   ])
 
-  // Before the session is revoked: a sync loop still running reconnects into a 401.
+  // oxlint-disable-next-line tamery/no-comments
+  // Before revoking the session: a sync loop still running reconnects into a 401.
   await cleanCollections()
   await authClient.signOut()
   bearerToken.clear()

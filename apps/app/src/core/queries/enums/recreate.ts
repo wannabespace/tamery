@@ -49,8 +49,8 @@ export const recreateEnumQuery = ({
           const target = sql.id(schema, newName)
           const replacedName = `${name}_tamery_replaced`
 
-          // A DEFAULT expression cannot hold a subquery, so an array default is
-          // remapped by the server before it goes back into SET DEFAULT.
+          // oxlint-disable-next-line tamery/no-comments
+          // A DEFAULT expression cannot hold a subquery, so the server remaps an array default before it goes back into SET DEFAULT.
           const remappedArray = async (literal: string) => {
             const { rows } = await sql<{ value: string }>`
               SELECT ARRAY(SELECT ${remapped(renames, sql`value`)} FROM unnest(${sql.lit(literal)}::text[]) AS value)::text AS value
@@ -72,8 +72,8 @@ export const recreateEnumQuery = ({
             if (current === null) {
               return [altered]
             }
-            // A default the old type still owns blocks the column's type
-            // change, so every default comes off and goes back on.
+            // oxlint-disable-next-line tamery/no-comments
+            // A default the old type still owns blocks the type change, so every default comes off and goes back on.
             const dropped = sql`ALTER TABLE ${table} ALTER COLUMN ${column} DROP DEFAULT`
             const restore = (expression: RawBuilder<unknown>) =>
               sql`ALTER TABLE ${table} ALTER COLUMN ${column} SET DEFAULT ${expression}`
@@ -94,8 +94,8 @@ export const recreateEnumQuery = ({
             ]
           }
 
-          // One transaction is one connection, so the reads that build an
-          // array default run in turn rather than all at once.
+          // oxlint-disable-next-line tamery/no-comments
+          // One transaction is one connection, so the reads that build an array default run in turn.
           const migrations: RawBuilder<unknown>[][] = []
 
           for (const dependent of dependents) {

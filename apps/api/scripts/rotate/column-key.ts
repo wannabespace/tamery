@@ -10,8 +10,6 @@ import type { PgColumn } from 'drizzle-orm/pg-core'
 
 const BATCH_SIZE = 500
 
-// A real schema column pair, so a wrong name is a compile error, not a silent runtime
-// no-op: `cipher` is the encrypted column to rotate, `id` its table's primary key.
 export interface EncryptedColumn {
   cipher: PgColumn
   id: PgColumn
@@ -72,8 +70,8 @@ export const runColumnKeyRotation = async ({
           return rows.length + (await reencryptPage(source, last.id))
         }
 
-        // Compare-and-swap on the old ciphertext: a row the app rewrote since the read is
-        // already under the current key, and overwriting it would restore a stale value.
+        // oxlint-disable-next-line tamery/no-comments
+        // Compare-and-swap on the old ciphertext: a row rewritten since the read is already current, and overwriting it restores a stale value.
         const updates = await Promise.all(
           reencrypted.map((row) => db.execute(source.update(row)))
         )

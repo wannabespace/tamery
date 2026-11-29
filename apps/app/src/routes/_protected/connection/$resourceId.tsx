@@ -154,7 +154,8 @@ const ResourcePage = () => {
   )
   useEscapeToNavigator(!locked)
 
-  // Route context keeps the row from entry, so without this a refetch under a removed connection throws its way to the error page.
+  // oxlint-disable-next-line tamery/no-comments
+  // Route context keeps the row from entry, so a refetch under a removed connection would throw its way to the error page.
   if (isRemoved) {
     return null
   }

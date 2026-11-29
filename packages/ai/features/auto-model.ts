@@ -23,6 +23,7 @@ import { logProviderError } from '../provider-error'
 import type { JevUsage } from './jev'
 import { askJev } from './jev'
 
+// oxlint-disable-next-line tamery/no-comments
 // One level per model of `AUTO_CHAT_MODELS` and effort of `AUTO_CHAT_EFFORTS`, in the same order.
 const DIFFICULTY = {
   criteria: [
@@ -64,14 +65,14 @@ const rate = async (
 }
 
 interface ChatPick {
-  /** Auto chose the model, so it may fall back to another company's. */
   auto: boolean
   effort: ChatEffort
   key: PayingKey
   model: ChatModelId
 }
 
-/** The user's pick, Auto's when they picked Auto, or null when no key serves the picked model. A picked model runs on the key that serves it, Auto on the first key. On a provider's own key Auto is that provider's model at the default effort, since Jev runs only on OpenRouter; otherwise it has Jev rate each new user turn and keeps a turn's tool steps on the model and effort that started it. The effort follows each turn's own rating, but a chat never steps down a model tier: a lighter model would read the whole history again without the previous model's prompt cache. */
+// oxlint-disable-next-line tamery/no-comments
+/** A chat never steps down a model tier: a lighter model would read the whole history again without the previous model's prompt cache. */
 export const pickChatModel = async (data: {
   effort?: ChatEffort
   keys: AiKey[]

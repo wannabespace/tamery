@@ -2,11 +2,13 @@ import type { PostHog } from 'posthog-js'
 
 let instance: Promise<PostHog> | null = null
 
-/** Only an id in a path: the event's own session and device ids are uuids too. */
+// oxlint-disable-next-line tamery/no-comments
+// Only ids in a path: the event's own session and device ids are uuids too.
 const SHARE_ID_IN_PATH =
   /(?<=\/|%2F)[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}/giu
 
-/** A share's URL is enough to read it when it has no password, so no URL in an event keeps its id. */
+// oxlint-disable-next-line tamery/no-comments
+// A share's URL alone opens a passwordless share: no event may keep its id.
 const withoutShareIds = <T>(value: T): T =>
   value === undefined
     ? value
@@ -15,7 +17,8 @@ const withoutShareIds = <T>(value: T): T =>
 const init = async () => {
   const { default: posthogJs } = await import('posthog-js')
 
-  // Memory persistence and no recording keep the site cookieless, like the website: viewers have no account and agreed to nothing.
+  // oxlint-disable-next-line tamery/no-comments
+  // Memory persistence, no recording: viewers have no account and agreed to no cookies.
   const client = posthogJs.init(import.meta.env.VITE_PUBLIC_POSTHOG_TOKEN, {
     api_host: 'https://eu.i.posthog.com',
     autocapture: false,

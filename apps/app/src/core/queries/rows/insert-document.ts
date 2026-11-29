@@ -5,7 +5,8 @@ import { createQuery } from '~/core/runtime/query'
 
 const DOCUMENT = 'Insert document'
 
-// The user's own text is evaluated as BSON by the executor's shell parser, so a typed literal like ObjectId("…") inserts as itself; binding it through the sampled columns would retype or drop fields the sample never saw.
+// oxlint-disable-next-line tamery/no-comments
+// The executor's shell parser evaluates the user's text as BSON, so ObjectId("…") inserts as itself; binding it through the sampled columns would retype or drop unsampled fields.
 export const insertDocumentQuery = ({
   document,
   table,
@@ -17,9 +18,10 @@ export const insertDocumentQuery = ({
   return createQuery({
     query: {
       clickhouse: unsupported(DOCUMENT),
-      // The statement runs as a script, so a crafted document could chain extra calls; parseInsertOne refuses anything but this one insertOne.
       duckdb: unsupported(DOCUMENT),
       mongodb: (db) => {
+        // oxlint-disable-next-line tamery/no-comments
+        // The statement runs as a script: parseInsertOne refuses anything but this one insertOne, so a crafted document chains no extra calls.
         parseInsertOne(statement, table)
         return db.run(statement)
       },

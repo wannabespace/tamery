@@ -11,7 +11,8 @@ const openClient = (connectionString: string) => {
   const protocol = searchParams.get('tls') === '0' ? 'http' : 'https'
   return createClient({
     authToken: password || undefined,
-    // The cloud proxy checks only the first host; a followed redirect would reach its private network.
+    // oxlint-disable-next-line tamery/no-comments
+    // Security: the cloud proxy checks only the first host; a followed redirect would reach its private network.
     fetch: (request: Request) => fetch(request, { redirect: 'error' }),
     intMode: 'bigint',
     url: `${protocol}://${host}${port ? `:${port}` : ''}`,
@@ -20,12 +21,12 @@ const openClient = (connectionString: string) => {
 
 const SQLITE_ERROR_PREFIX = /^(?:[A-Z][A-Z_]*: )+SQLite(?: input)? error: /u
 
-/** On a client, each statement runs on a stream of its own; only a `Transaction` keeps one between them. */
 const runOn = (
   target: Client | Transaction,
   texts: string[],
   args: SqliteValue[]
 ) =>
+  // oxlint-disable-next-line tamery/no-comments
   // One at a time: each statement sees the one before it.
   Array.fromAsync(texts, async (sql) => {
     const set = await target.execute({ args, sql }).catch((error: unknown) => {

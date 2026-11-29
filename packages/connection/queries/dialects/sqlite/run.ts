@@ -9,10 +9,6 @@ export const SQLITE = dialects[Dialect.SQLite]
 
 export type SqliteValue = bigint | number | string | Uint8Array | null
 
-/**
- * `affectedRows` is the raw change count, `null` for a statement held until its transaction commits; `maxRows` lets a
- * transport stop reading early. `runTimed` drops both past their use.
- */
 export type RunStatements = (
   texts: string[],
   values: SqliteValue[],
@@ -24,7 +20,6 @@ export type SqliteTransaction = Pick<
   'commit' | 'release' | 'rollback' | 'status'
 > & { run: RunStatements }
 
-/** How a file, D1 or a libSQL server runs statements; everything else about SQLite is shared. */
 export interface SqliteTransport {
   run: (
     connectionString: string,
@@ -34,7 +29,6 @@ export interface SqliteTransport {
     connectionString: string,
     readOnly: boolean
   ) => Promise<SqliteTransaction>
-  /** Only a transport that holds a connection between requests has one. */
   openSession?: (connectionString: string) => SqliteTransaction
 }
 
@@ -48,7 +42,6 @@ const toInput = (value: unknown): SqliteValue => {
   return (value ?? null) as SqliteValue
 }
 
-/** A blob arrives as an `ArrayBuffer` from libSQL and as a number array from D1. */
 export const toOutput = (value: unknown) => {
   if (typeof value === 'bigint') {
     return Number.isSafeInteger(Number(value)) ? Number(value) : String(value)
@@ -59,7 +52,8 @@ export const toOutput = (value: unknown) => {
   return value
 }
 
-/** A driver prepares only the first statement of a text, so a text without bound values runs one statement at a time. */
+// oxlint-disable-next-line tamery/no-comments
+// A driver prepares only a text's first statement, so unbound text runs one statement at a time.
 export const statementTexts = (sql: string, values: unknown[]) =>
   values.length > 0
     ? [sql]

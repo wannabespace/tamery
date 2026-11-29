@@ -41,7 +41,8 @@ const NO_PARTS = {
   user: '',
 }
 
-/** The connection string never carries a secret: only `unlock` hands out the password, and other secrets the user types. */
+// oxlint-disable-next-line tamery/no-comments
+// Security: the string never carries a secret; only `unlock` hands out the password.
 const localDatabase = (
   source: string,
   { name, parts, unlock = () => Promise.resolve(NOTHING_UNLOCKED) }: FoundEntry
@@ -71,7 +72,8 @@ const getDatabases = async ({ read, source, targets }: Finder) =>
     return entries.flatMap((entry) => localDatabase(source, entry))
   })
 
-// Keyed by what `find` returned, so the renderer can only unlock a password a found database points at, never name an arbitrary Keychain item.
+// oxlint-disable-next-line tamery/no-comments
+// Security: keyed by what `find` returned, so the renderer can never name an arbitrary Keychain item.
 let found = new Map<string, LocalDatabase>()
 
 export const localDatabases = {

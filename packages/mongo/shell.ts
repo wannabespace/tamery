@@ -4,7 +4,6 @@ const INTEGER = /^-?\d+$/u
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null
 
-/** Extended JSON keys whose string payload becomes `Constructor("payload")`. */
 const STRING_CONSTRUCTORS: Record<string, string> = {
   $numberDecimal: 'NumberDecimal',
   $numberDouble: 'Double',
@@ -14,10 +13,6 @@ const STRING_CONSTRUCTORS: Record<string, string> = {
   $uuid: 'UUID',
 }
 
-/**
- * Extended JSON keys whose payload is shaped before it becomes a constructor call. Each returns `null` when the payload
- * is not the shape it needs, so the value falls back to rendering as a plain object.
- */
 const SHAPED_CONSTRUCTORS: Record<string, (inner: unknown) => string | null> = {
   $binary: (inner) => {
     if (!isRecord(inner)) {
@@ -73,10 +68,6 @@ const asWrapper = (object: Record<string, unknown>): string | null => {
     : null
 }
 
-/**
- * Writes a value as mongosh source. Rows arrive as relaxed Extended JSON, so a value read from the database goes back
- * as the same BSON type; an `undefined` field is left out, as the driver leaves it out.
- */
 export const toShell = (value: unknown): string => {
   if (value === null || value === undefined) {
     return 'null'
@@ -94,7 +85,8 @@ export const toShell = (value: unknown): string => {
     return `ISODate(${JSON.stringify(value.toISOString())})`
   }
   if (value instanceof RegExp) {
-    // Mongo regex options are i, m, s and x; a JS-only flag like `u` reaches a strict server (DocumentDB, FerretDB) as a regex it refuses.
+    // oxlint-disable-next-line tamery/no-comments
+    // Mongo regex options are i, m, s and x; a JS-only flag reaches a strict server (DocumentDB, FerretDB) as a regex it refuses.
     return `RegExp(${JSON.stringify(value.source)}, ${JSON.stringify(value.flags.replaceAll(/[^imsx]/gu, ''))})`
   }
   if (Array.isArray(value)) {

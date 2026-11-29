@@ -24,10 +24,8 @@ const vaultFile = type('string.json.parse').to(vaultData)
 
 type VaultData = typeof vaultData.infer
 
-/** Set by the desktop app's machine process, whose app keeps the key in its own keychain item through `safeStorage`. */
 let providedKey: string | null = null
 
-/** A headless Linux box usually has no Secret Service, so the key sits in a file beside the vault there. */
 const readKey = async () => {
   if (providedKey !== null) {
     return { key: providedKey, keyInFile: false }
@@ -35,8 +33,8 @@ const readKey = async () => {
   if (fs.existsSync(configFiles.key)) {
     return { key: fs.readFileSync(configFiles.key, 'utf-8'), keyInFile: true }
   }
-  // Over SSH a keychain prompt opens on the remote computer's own screen, where nobody in this session can answer it.
-  // A vault that already exists keeps its key where it was made.
+  // oxlint-disable-next-line tamery/no-comments
+  // Over SSH a keychain prompt opens on the remote screen, where nobody can answer it; an existing vault keeps its key where it was made.
   if (process.env.SSH_CONNECTION && !fs.existsSync(configFiles.vault)) {
     return { key: null, keyInFile: true }
   }
@@ -57,6 +55,7 @@ const getKey = async () => {
   if (stored.key !== null) {
     return stored.key
   }
+  // oxlint-disable-next-line tamery/no-comments
   // A new key would leave every secret in the file unreadable for good.
   if (fs.existsSync(configFiles.vault)) {
     throw new Error(
@@ -84,13 +83,12 @@ const readData = (key: string): VaultData =>
       )
     : EMPTY
 
-/**
- * Key and file are read on every call, never kept: `tamery login` and `tamery logout` replace both from another process
- * while a machine runs, and a copy held here would write the old account back under a key that is gone.
- */
+// oxlint-disable-next-line tamery/no-comments
+/** Key and file are read on every call, never cached: `tamery login` and `tamery logout` replace both from another process while a machine runs. */
 const read = async () =>
   fs.existsSync(configFiles.vault) ? readData(await getKey()) : EMPTY
 
+// oxlint-disable-next-line tamery/no-comments
 /** Nothing awaits between reading and writing, so two changes in this process never drop each other. */
 const change = async (apply: (data: VaultData) => VaultData) => {
   const key = await getKey()
@@ -124,6 +122,7 @@ export const vault = {
   },
   setAccount: (account: VaultData['account']) =>
     change((data) => ({ ...data, account })),
+  // oxlint-disable-next-line tamery/no-comments
   /** Before any other call: the vault then never touches the keychain itself. */
   useKey: (key: string) => {
     providedKey = key

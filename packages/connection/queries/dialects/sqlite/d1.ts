@@ -17,7 +17,6 @@ const d1Answer = type({
   success: 'boolean',
 })
 
-/** D1 ends a SQL error with its result code, which a file's error never carries. */
 const SQLITE_CODE_SUFFIX = /: SQLITE_\w+(?: \(extended: \w+\))?$/u
 
 const BARE_OFFSET = / at offset (?<offset>\d+)$/u
@@ -27,7 +26,6 @@ interface D1Statement {
   sql: string
 }
 
-/** JSON carries neither a 64-bit integer nor bytes. */
 const toParam = (value: SqliteValue) => {
   if (typeof value === 'bigint') {
     return String(value)
@@ -40,12 +38,14 @@ const toStatements = (texts: string[], values: SqliteValue[]) => {
   return texts.map((sql): D1Statement => ({ params, sql }))
 }
 
+// oxlint-disable-next-line tamery/no-comments
 // `diagnose-sqlite.ts` matches this text, with or without the code.
 const D1_TRANSPORT_ERROR = 'fetch failed'
 
 const SOCKET_CODE = /^(?:E[A-Z]+|EAI_[A-Z]+|UND_ERR_[A-Z_]+)$/u
 
-// Node's fetch names the failed lookup or socket in its cause, an `AggregateError` with an empty message for a dual-stack connect, Bun's (the CLI) on the error itself, and the desktop worker forwards nothing but the message.
+// oxlint-disable-next-line tamery/no-comments
+// Node puts the code in the cause (an AggregateError for dual-stack), Bun on the error itself, and the desktop worker forwards only the message.
 const socketCode = (error: unknown) => {
   const cause = error instanceof Error ? error.cause : undefined
   return [error, ...(cause instanceof AggregateError ? cause.errors : [cause])]
@@ -55,7 +55,6 @@ const socketCode = (error: unknown) => {
     .find((code: unknown) => typeof code === 'string' && SOCKET_CODE.test(code))
 }
 
-/** One statement goes alone; several go as a batch, which D1 runs in one transaction. */
 const send = async (
   connectionString: string,
   statements: D1Statement[]

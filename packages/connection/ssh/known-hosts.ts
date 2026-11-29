@@ -82,7 +82,8 @@ const keyTypeOfAlgorithm = (algorithm: ServerHostKeyAlgorithm) =>
   algorithm.startsWith('rsa-sha2-') ? 'ssh-rsa' : algorithm
 
 export const knownHosts = {
-  /** Any listed key for the host other than this one refuses it, whatever its type: the algorithm order makes a server that still has the listed type present it. */
+  // oxlint-disable-next-line tamery/no-comments
+  // Security: any other listed key for the host refuses this one, whatever its type.
   check: (contents: string, name: string, key: Buffer): HostKeyStatus => {
     const encoded = key.toString('base64')
     const entries = entriesFor(contents, name)

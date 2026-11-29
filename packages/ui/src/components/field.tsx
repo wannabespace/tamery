@@ -233,6 +233,7 @@ const FieldError = ({
   const triggerRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
+    // oxlint-disable-next-line tamery/no-comments
     // A label's CSS-hidden twin of an input's error must not peek: its tooltip anchors at the window corner.
     if (!content || !triggerRef.current?.checkVisibility()) {
       return

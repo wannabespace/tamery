@@ -31,6 +31,7 @@ export const createIndexStatement = ({
 }: IndexShape) =>
   sql`CREATE ${unique ? sql`UNIQUE INDEX` : sql`INDEX`} ${sql.id(name)} ON ${sql.id(schema, table)} (${identifiers(columns)})`
 
+// oxlint-disable-next-line tamery/no-comments
 // SQLite qualifies the index, never the table it is on.
 export const sqliteCreateIndexStatement = ({
   columns,
@@ -41,6 +42,7 @@ export const sqliteCreateIndexStatement = ({
 }: IndexShape) =>
   sql`CREATE ${unique ? sql`UNIQUE INDEX` : sql`INDEX`} ${sql.id(schema, name)} ON ${sql.id(table)} (${identifiers(columns)})`
 
+// oxlint-disable-next-line tamery/no-comments
 // Oracle files an unqualified index under the session's schema, not the table's.
 export const oracleCreateIndexStatement = ({
   columns,
@@ -61,7 +63,6 @@ export const addSkipIndexStatement = ({
 }: IndexShape) =>
   sql`ALTER TABLE ${sql.id(schema, table)} ADD INDEX ${sql.id(name)} (${identifiers(columns)}) TYPE ${sql.raw(skipType)} GRANULARITY ${sql.lit(granularity)}`
 
-// ADD INDEX only covers parts written afterwards; this builds it for the rest.
 export const materializeIndexStatement = ({
   name,
   schema,

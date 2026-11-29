@@ -27,7 +27,8 @@ export const runOn = async (
   await cancellable(
     { cancel: () => connection.break(), connectionString, queryId },
     async () => {
-      // Oracle runs one statement per call, so a text without bound values is split first; a PL/SQL unit keeps its own semicolons.
+      // oxlint-disable-next-line tamery/no-comments
+      // Oracle runs one statement per call, so unbound text is split first; a PL/SQL unit keeps its own semicolons.
       const texts =
         values.length > 0
           ? [sql]
@@ -40,6 +41,7 @@ export const runOn = async (
           await connection.execute<unknown[]>(text, values.map(bindable), {
             autoCommit,
             fetchTypeHandler,
+            // oxlint-disable-next-line tamery/no-comments
             // One row past the cap tells the set was truncated; 0 reads them all.
             maxRows: Number.isFinite(maxRows) ? maxRows + 1 : 0,
           })

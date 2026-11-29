@@ -30,6 +30,7 @@ export const osMap: Record<OS, { type: OS; label: string }> = {
 export const getOS = (userAgent: string): { type: OS; label: string } => {
   const agent = userAgent.toLowerCase()
 
+  // oxlint-disable-next-line tamery/no-comments
   // Mobile first: iPhone agents say "like Mac OS X" and Android ones say "Linux".
   if (agent.includes('android')) {
     return osMap.android

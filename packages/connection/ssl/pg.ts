@@ -89,7 +89,8 @@ export const parseSSLConfig = (
   return parseSslFlag(ssl)
 }
 
-/** The libpq `sslmode` matching the `ssl` a pool settled on; sync with `parseSSLConfig`. */
+// oxlint-disable-next-line tamery/no-comments
+// Sync with `parseSSLConfig`.
 export const getLibpqSslMode = (
   ssl: PoolOptions['ssl'],
   sslMode: string | null

@@ -5,14 +5,10 @@ import { Result } from 'better-result'
 
 import { databaseFile } from './database-file'
 
-/** Paths on the computer that runs the driver: node only, unlike `databaseFile`. */
 export const localPath = {
   expand: (file: string) => file.replace(/^~(?=$|\/)/u, os.homedir()),
-  /**
-   * The file a SQLite or DuckDB string opens, every symlink and `..` resolved on disk, or `null` when there is none. The
-   * machine's confinement checks this very path, so both drivers open it and nothing else: resolving `..` by text instead
-   * would open another file than the one checked.
-   */
+  // oxlint-disable-next-line tamery/no-comments
+  // Security: the machine's confinement checks this resolved path and both drivers open it; resolving `..` by text would open another file.
   getDatabaseFile: (connectionString: string) =>
     Result.try(() =>
       fs.realpathSync.native(

@@ -28,7 +28,8 @@ const encryptBatch = async (source: {
   await encryptBatch(source)
 }
 
-/** Moves plaintext chat titles, deleted copies' too, into `encrypted_title` before the API serves, since the ORM reads only that column. Once a deploy has run it, the migration that drops the plaintext `title` column removes this with it. A title another device kept writing in plaintext during the rollout is picked up on the next batch, since the update matches the value it read. */
+// oxlint-disable-next-line tamery/no-comments
+// Must run before the API serves, since the ORM reads only `encrypted_title`; delete it with the migration that drops `title`.
 export const encryptChatTitles = async () => {
   await encryptBatch({
     select: () =>

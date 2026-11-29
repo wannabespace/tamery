@@ -45,7 +45,6 @@ const asDatabaseData = ({ output }: { output: unknown }) => ({
   value: `${UNTRUSTED_DATA_NOTE}\n${JSON.stringify(output)}`,
 })
 
-/** The answer to an `execute` call Auto mode did not run; its card offers Run. */
 export const SKIPPED =
   'Auto mode did not run this change: it was not sure the change is what the user asked for. The user can run it from its card.'
 
@@ -171,6 +170,7 @@ export const chatTools = {
     }),
     outputSchema: type({ note: 'string | null', saved: 'boolean' }),
   }),
+  // oxlint-disable-next-line tamery/no-comments
   /** Never offered to a subagent: one level deep, so a task cannot fan out without the user seeing it. */
   spawn_agent: tool({
     description:
@@ -253,7 +253,6 @@ export type ChatDataParts = {
   chat: { chatId: string; title: string }
   connection: typeof target.infer & { name: string; type: ConnectionType }
   skill: { instructions: string; name: string; source: string }
-  /** A statement the user ran themselves: from the composer, or a change Auto skipped (`toolCallId`). */
   sql: typeof target.infer & {
     error: string | null
     output: typeof resultSetsType.infer | null

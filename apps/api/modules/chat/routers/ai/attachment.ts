@@ -5,6 +5,7 @@ import { authMiddleware, orpc } from '~/orpc'
 
 import { attachments } from '../../attachments'
 
+// oxlint-disable-next-line tamery/no-comments
 // Not behind `ai.chat.use`: a user who lost the chat still sees the files in their chats.
 export const attachment = orpc
   .use(authMiddleware)

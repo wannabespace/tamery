@@ -23,6 +23,7 @@ const getDeclaredType = ({
   type: string
 }) => {
   if (CHARACTER_TYPES.has(dataType)) {
+    // oxlint-disable-next-line tamery/no-comments
     // NCHAR and NVARCHAR2 always count characters and refuse the CHAR qualifier.
     const semantics =
       charUsed === 'C' && !dataType.startsWith('N') ? ' CHAR' : ''
@@ -47,6 +48,7 @@ export const oracleColumns = async (
   db: Kysely<OracleDatabase>,
   filter: ColumnsFilter
 ) => {
+  // oxlint-disable-next-line tamery/no-comments
   // The dictionary views check privileges per row, so each one is held to the schemas the read covers.
   const owners = filter ? [filter.schema] : userSchemas(db)
 
@@ -102,7 +104,8 @@ export const oracleColumns = async (
     }) => {
       const isIdentity = identityColumn === 'YES'
       const isVirtual = virtualColumn === 'YES'
-      // DATA_DEFAULT is the text after DEFAULT as typed, trailing whitespace included, and a dropped default reads NULL.
+      // oxlint-disable-next-line tamery/no-comments
+      // DATA_DEFAULT keeps the trailing whitespace typed after DEFAULT, and a dropped default reads NULL.
       const defaultText = dataDefault?.trim() ?? null
       return {
         ...column,

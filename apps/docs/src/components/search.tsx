@@ -48,7 +48,8 @@ const findAll = (node: HastNode, tagName: string): HastNode[] =>
     ? [node]
     : (node.children?.flatMap((child) => findAll(child, tagName)) ?? [])
 
-// A table row is indexed as a Markdown table with its header; only the row's own cells are the match.
+// oxlint-disable-next-line tamery/no-comments
+// A table row is indexed with its header; show only the row's own cells.
 const resultText = (record: SearchResultRecord) => {
   const cells = findAll(record.hastContent, 'td')
 

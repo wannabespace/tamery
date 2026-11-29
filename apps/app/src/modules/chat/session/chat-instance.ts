@@ -26,7 +26,6 @@ type FinishListener = Parameters<ChatOnFinishCallback<AppUIMessage>>[0]
 
 const finishListeners = new Map<string, (event: FinishListener) => void>()
 
-/** Hears every stream of the chat end, a tool step included; returns the unsubscribe. */
 export const onChatFinish = (
   chatId: string,
   listener: (event: FinishListener) => void
@@ -39,9 +38,7 @@ export const getChatInstance = memoize(
   (data: {
     chatId: string
     connectionResourceId: string
-    /** The model the parent agent picked for its subagent, used on every turn instead of the user's pick. */
     model?: ChatModelId
-    /** Sent with every turn: only the first creates the chat, as a subagent of `parentChatId`. */
     subagent?: { parentChatId: string; title: string }
   }) => {
     const chat: Chat<AppUIMessage> = new Chat<AppUIMessage>({

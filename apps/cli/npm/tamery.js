@@ -3,7 +3,6 @@ import { spawnSync } from 'node:child_process'
 import { createRequire } from 'node:module'
 import process from 'node:process'
 
-/** Node on glibc names the version in its process report; on musl it names none. */
 const hasGlibc = () => {
   const report = process.report.getReport()
   const header = 'header' in report ? report.header : null
@@ -35,8 +34,7 @@ const findBinary = () => {
 
 const binary = findBinary()
 
-// Ctrl+C reaches the binary too, which stops on its own; without a listener Node would quit first and lose its exit code.
-// oxlint-disable-next-line eslint/no-empty-function
+// oxlint-disable-next-line eslint/no-empty-function -- Ctrl+C reaches the binary too; without a listener Node would quit first and lose its exit code
 process.on('SIGINT', () => {})
 
 const result = spawnSync(binary, process.argv.slice(2), { stdio: 'inherit' })

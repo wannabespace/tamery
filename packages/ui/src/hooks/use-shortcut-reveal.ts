@@ -24,7 +24,8 @@ export const useShortcutReveal = (trigger: HTMLElement | null) => {
     if (!isHeld || !trigger) {
       return
     }
-    // The trigger is hit-tested only once, so a shortcut pressed mid-hold must end the reveal: what it opens would sit under the hints.
+    // oxlint-disable-next-line tamery/no-comments
+    // The trigger is hit-tested once: a shortcut pressed mid-hold must end the reveal, or what it opens sits under the hints.
     const timeout = setTimeout(() => {
       const { left, top, width, height } = trigger.getBoundingClientRect()
       setHeldLongEnough(

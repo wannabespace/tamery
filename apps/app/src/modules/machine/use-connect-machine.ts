@@ -6,7 +6,6 @@ import { toast } from 'sonner'
 
 import { connectMachineMutation } from './connect-machine'
 
-/** Connects this browser to a machine the account lists, at whichever of its URLs answers. */
 export const useConnectMachine = ({
   machineId,
   urls,

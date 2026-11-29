@@ -51,7 +51,6 @@ const { create } = await import('./create')
 const { update } = await import('./update')
 
 const id = (n: number) => `0190a000-0000-7000-8000-00000000000${n}`
-// The middlewares are mocked away, so the handler reads only `user`.
 const context = { context: { user: { id: id(9) } } as never }
 
 beforeEach(() => {

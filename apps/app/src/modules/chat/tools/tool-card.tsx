@@ -1,6 +1,5 @@
 import type * as React from 'react'
 
-/** The level-3 surface every tool result and decision sits on in an answer; it rules its own sections apart. */
 export const ToolCard = ({ children }: { children: React.ReactNode }) => (
   <div className="bg-popover ring-foreground/4 flex flex-col divide-y overflow-hidden rounded-xl shadow-xs ring [--grid-surface:var(--popover)]">
     {children}

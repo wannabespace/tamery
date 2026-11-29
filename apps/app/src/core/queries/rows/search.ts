@@ -41,6 +41,7 @@ const searchRows = (
     .limit(limit)
     .execute()
 
+// oxlint-disable-next-line tamery/no-comments
 /** `%` and `_` in `term` act as wildcards. */
 export const searchRowsQuery = (params: SearchRowsParams) =>
   createQuery({

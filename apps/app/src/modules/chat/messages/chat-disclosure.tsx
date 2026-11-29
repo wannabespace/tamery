@@ -9,7 +9,6 @@ import {
 import { cn } from '@tamery/ui/lib/utils'
 import type * as React from 'react'
 
-/** A step's line; with children it opens to show them, without it is a plain line. */
 export const ChatDisclosure = ({
   action,
   children,
@@ -19,15 +18,12 @@ export const ChatDisclosure = ({
   status,
   summary,
 }: {
-  /** A control beside the line, outside its toggle. */
   action?: React.ReactNode
   children?: React.ReactNode
   icon: IconSvgElement
   label: React.ReactNode
-  /** The step is running: its label shimmers. */
   live?: boolean
   status?: React.ReactNode
-  /** What the step found, muted after its label: `5 columns`, `3 matches`. */
   summary?: string | null
 }) => {
   const line = (

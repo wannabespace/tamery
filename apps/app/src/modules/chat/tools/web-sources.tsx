@@ -1,6 +1,5 @@
 import { Source } from '@tamery/ui/components/sources'
 
-/** The pages a web search read. */
 export const WebSources = ({
   sources,
 }: {

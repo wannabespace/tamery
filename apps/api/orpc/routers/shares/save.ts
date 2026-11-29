@@ -85,6 +85,7 @@ export const save = orpc
       return row
     }
 
+    // oxlint-disable-next-line tamery/no-comments
     // The user's row lock serializes their saves, or two at once both count under the free limit.
     return db.transaction(async (tx) => {
       await tx

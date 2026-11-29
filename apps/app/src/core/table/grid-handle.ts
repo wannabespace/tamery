@@ -10,9 +10,11 @@ interface RevealTarget {
 }
 
 export interface DataGridHandle {
-  /** Applies the open edit; `false` keeps it open with the reason the value was rejected. */
+  // oxlint-disable-next-line tamery/no-comments
+  /** `false` keeps the edit open with the reason the value was rejected. */
   commit: () => boolean
   focus: () => void
+  // oxlint-disable-next-line tamery/no-comments
   /** `row` is a `rowKey`, so a row staged in the same tick is found once it renders. */
   reveal: (target: RevealTarget) => void
 }

@@ -23,7 +23,8 @@ export const IS_NULL_FILTER = {
   symbol: 'IS NULL',
 } as const satisfies Filter
 
-/** A raw `WHERE` condition, the one value; never offered as an operator or to AI. */
+// oxlint-disable-next-line tamery/no-comments
+// Never offered as an operator or to AI.
 export const SQL_FILTER = {
   label: 'SQL',
   operator: 'sql',
@@ -79,6 +80,7 @@ export const FILTERS_LIST = FILTERS_GROUPED.map((group) => group.filters).flat()
 
 export const FILTER_OPERATORS = FILTERS_LIST.map((filter) => filter.operator)
 
+// oxlint-disable-next-line tamery/no-comments
 // Only the operator is read: the rest of `ref` decides how values reach SQL, so it is always the canonical filter.
 export const activeFilter = type({
   column: 'string',

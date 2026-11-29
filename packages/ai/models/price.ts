@@ -32,6 +32,7 @@ export const getModelCost = async (
   const prices = await fetchPrices().catch(() => null)
   const id = modelId.replace(/^~/u, '').replace(/:.*$/u, '')
   const name = id.split('/').at(-1) ?? id
+  // oxlint-disable-next-line tamery/no-comments
   // LiteLLM keys OpenRouter's `anthropic/claude-opus-5.5` as `claude-opus-5-5`, `x-ai/grok-4.7` as `xai/grok-4.7` and `google/gemini-4-argon` as `gemini/gemini-4-argon`.
   const price =
     [

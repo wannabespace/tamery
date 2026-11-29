@@ -86,6 +86,7 @@ export const DeleteRowsDialog = ({
   const { unique } = rowIdentity(columns, dialect)
   const { data: matched, isPending: isCounting } = useQuery({
     enabled: open && !unique,
+    // oxlint-disable-next-line tamery/no-comments
     // The global keepPreviousData would show the last delete's count for these rows.
     placeholderData: undefined,
     queryFn: async () =>

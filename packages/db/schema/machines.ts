@@ -23,10 +23,8 @@ export const machines = d.snakeCase.table(
 
 export const machinesSelectSchema = createSelectSchema(machines)
 
-/**
- * Per user: a teammate's choice never sends a workspace connection through another member's machine. A row naming
- * `TAMERY_CLOUD` is Tamery Cloud, which the desktop app must be told, since its own default is its computer.
- */
+// oxlint-disable-next-line tamery/no-comments
+// Per user, so a teammate's choice never routes a connection through another member's machine; the desktop app must be told about `TAMERY_CLOUD` rows.
 export const connectionMachines = d.snakeCase.table(
   'connection_machines',
   {

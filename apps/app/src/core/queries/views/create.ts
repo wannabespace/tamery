@@ -18,6 +18,7 @@ export const createViewQuery = ({
 
   return createQuery({
     query: {
+      // oxlint-disable-next-line tamery/no-comments
       // POPULATE is refused on ClickHouse Cloud and Replicated databases.
       clickhouse: (db) =>
         materialized

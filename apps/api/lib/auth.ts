@@ -71,6 +71,7 @@ const PASSKEY_EXISTS_MESSAGE =
 
 const passkeyPlugin = passkey({
   authentication: {
+    // oxlint-disable-next-line tamery/no-comments
     // A passkey sign-in skips the TOTP challenge, so it must carry its own second factor (fingerprint, face or device PIN).
     afterVerification: ({ verification }) => {
       if (!verification.authenticationInfo.userVerified) {
@@ -84,14 +85,16 @@ const passkeyPlugin = passkey({
     residentKey: 'required',
     userVerification: 'required',
   },
-  // Sign-in runs on the site and Settings → Security registers passkeys in the web app, neither on the API's own host the plugin would default to.
+  // oxlint-disable-next-line tamery/no-comments
+  // Passkeys are used on the site and registered in the web app, never on the API host the plugin defaults to.
   origin: [mainUrl.origin, ORIGINS.web],
   registration: {
     afterVerification: async ({ ctx, user, verification }) => {
       const { aaguid, credentialDeviceType } =
         verification.registrationInfo ?? {}
 
-      // excludeCredentials is only a request some password managers ignore. Device-bound passkeys stay allowed: two security keys of one model, or one per computer, are real backups.
+      // oxlint-disable-next-line tamery/no-comments
+      // Some password managers ignore excludeCredentials; device-bound passkeys stay allowed as real backups.
       if (credentialDeviceType === 'multiDevice' && aaguid) {
         const duplicate = await ctx.context.adapter.findOne({
           model: 'passkey',
@@ -143,7 +146,8 @@ export const sendNewSignInEmail = async ({
 }) => {
   const location = locateIp(ipAddress ?? '')
   const knownDevicesKey = `auth:known-devices:${userId}`
-  // Versionless browser + city: a browser update or a new Wi-Fi is not a new device. A Redis failure counts as new so the warning still goes out.
+  // oxlint-disable-next-line tamery/no-comments
+  // Versionless browser + city, so a browser update or new Wi-Fi is not a new device; a Redis failure counts as new.
   const isNewDevice = await redis
     .sAdd(knownDevicesKey, `${formatBrowserName(userAgent ?? '')}|${location}`)
     .then((added) => added > 0)
@@ -180,7 +184,6 @@ const isOAuthCallback = ({ path }: { path?: string }) =>
 export const auth = betterAuth({
   account: {
     accountLinking: {
-      // An email code needs no account row, so disconnecting the last provider locks nobody out.
       allowUnlinkingAll: true,
     },
   },
@@ -193,6 +196,7 @@ export const auth = betterAuth({
     database: {
       generateId: 'uuid',
     },
+    // oxlint-disable-next-line tamery/no-comments
     // x-forwarded-for has extra hops through Cloudflare and the load balancer, and a multi-value chain is discarded into one global rate-limit bucket.
     ipAddress: {
       ipAddressHeaders: [CLIENT_IP_HEADER],
@@ -201,7 +205,8 @@ export const auth = betterAuth({
   appName: 'Tamery',
   basePath: '/auth',
   baseURL: env.API_URL,
-  // Membership changes go through the workspaces oRPC procedures only: they sync members' devices and revoke shares, which these endpoints would skip.
+  // oxlint-disable-next-line tamery/no-comments
+  // Membership changes must go through the workspaces procedures, which sync devices and revoke shares; these endpoints skip that.
   disabledPaths: [
     '/organization/accept-invitation',
     '/organization/cancel-invitation',
@@ -390,6 +395,7 @@ export const auth = betterAuth({
               ctx.context.adapter.findOne({ model: 'twoFactor', where }),
             ])
 
+            // oxlint-disable-next-line tamery/no-comments
             // The twoFactor row holds the backup codes, the only way back in if the passkey is lost.
             if (!(passkeyRow && twoFactorRow)) {
               throw new APIError('BAD_REQUEST', {
@@ -407,6 +413,7 @@ export const auth = betterAuth({
       },
       hooks: {
         after: [
+          // oxlint-disable-next-line tamery/no-comments
           // twoFactor() only challenges password sign-ins; without this an email code or Google/GitHub skips TOTP.
           ...twoFactorPlugin.hooks.after.map(({ handler }) => ({
             handler,
@@ -448,6 +455,7 @@ export const auth = betterAuth({
             matcher: (context: { path?: string }) =>
               context.path === '/two-factor/generate-backup-codes',
           },
+          // oxlint-disable-next-line tamery/no-comments
           // Must run after twoFactor's hook, which clears newSession while a challenge is pending; the global hooks.after runs before plugin hooks.
           {
             handler: createAuthMiddleware(async (ctx) => {
@@ -466,7 +474,8 @@ export const auth = betterAuth({
             }),
             matcher: () => true,
           },
-          // Turning 2FA on and signing in both start a new session; adding an app to active 2FA updates no user row, so databaseHooks never see it.
+          // oxlint-disable-next-line tamery/no-comments
+          // Adding an app to active 2FA updates no user row, so databaseHooks never see it.
           {
             handler: createAuthMiddleware(async (ctx) => {
               if (ctx.context.newSession || isAPIError(ctx.context.returned)) {
@@ -577,6 +586,7 @@ export const auth = betterAuth({
           { method: 'GET' },
           async (ctx) => {
             const session = await getSessionFromCtx(ctx)
+            // oxlint-disable-next-line tamery/no-comments
             // 'two_factor' is twoFactor()'s challenge cookie, whose name better-auth doesn't export.
             const challengeId = session
               ? null
@@ -642,6 +652,7 @@ export const auth = betterAuth({
           },
         ],
         after: [
+          // oxlint-disable-next-line tamery/no-comments
           // The plugin writes passkeys through the raw adapter, so databaseHooks never see them.
           {
             handler: createAuthMiddleware(async (ctx) => {
@@ -668,6 +679,7 @@ export const auth = betterAuth({
   ],
   rateLimit: {
     customRules: {
+      // oxlint-disable-next-line tamery/no-comments
       // proxy checks every viewer's session from its own NAT address, which would put them all in one bucket.
       '/get-session': (request, rule) =>
         safeEqual(
@@ -688,6 +700,7 @@ export const auth = betterAuth({
     google: {
       clientId: env.GOOGLE_CLIENT_ID ?? '',
       clientSecret: env.GOOGLE_CLIENT_SECRET ?? '',
+      // oxlint-disable-next-line tamery/no-comments
       // An ID token signs in without the OAuth callback, which is where the TOTP challenge hooks in.
       disableIdTokenSignIn: true,
       enabled: !!env.GOOGLE_CLIENT_ID && !!env.GOOGLE_CLIENT_SECRET,
@@ -732,7 +745,8 @@ export const auth = betterAuth({
           resend?.contacts.remove({ email: user.email }),
         ])
       },
-      // Not the database delete hook: Better Auth deletes the user's sessions and accounts before that one runs, so refusing there would sign them out of an account it keeps.
+      // oxlint-disable-next-line tamery/no-comments
+      // Not the database delete hook: Better Auth deletes sessions and accounts before it, so refusing there signs the user out of a kept account.
       beforeDelete: async (user) => {
         const subscription = await getSubscription(user.id)
 

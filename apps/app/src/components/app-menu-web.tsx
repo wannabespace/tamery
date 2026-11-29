@@ -69,7 +69,8 @@ export const renderWebNodes = (
         return <parts.Separator key={index} />
       }
       case 'label': {
-        // Base UI's label must sit inside a group, or it throws on render.
+        // oxlint-disable-next-line tamery/no-comments
+        // Base UI throws on render when a label sits outside a group.
         return (
           <parts.Group key={index}>
             <parts.Label>{node.label}</parts.Label>

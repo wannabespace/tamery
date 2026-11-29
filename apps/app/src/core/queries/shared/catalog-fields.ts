@@ -1,7 +1,7 @@
 import { type } from 'arktype'
 
-// Never a string union in a catalog read's schema: jitless ArkType builds an ArkError per missed branch, which across a
-// whole database blocks the window (`architecture.md` → ArkType config ordering). Each field here is one predicate.
+// oxlint-disable-next-line tamery/no-comments
+// Never a string union in a catalog read's schema: jitless ArkType builds an ArkError per missed branch, which across a whole database blocks the window (`architecture.md` → ArkType config ordering). Each field here is one predicate.
 
 export const nullableString = type('unknown')
   .narrow(

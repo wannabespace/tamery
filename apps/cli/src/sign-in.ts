@@ -26,6 +26,7 @@ const signIn = async () => {
     AbortSignal.timeout(SIGN_IN_TIMEOUT_MS),
   ])
 
+  // oxlint-disable-next-line tamery/no-comments
   // The confirm page refuses a challenge no device listens for, so the browser opens only once this one does.
   const events = await api.account.challenge.listen(
     { codeChallenge },
@@ -34,6 +35,7 @@ const signIn = async () => {
   await events.next()
 
   void openBrowser(url)
+  // oxlint-disable-next-line tamery/no-comments
   // `note` hard-wraps into its box, splitting the URL so terminals open a truncated link.
   log.step(
     `Sign in to Tamery\n${paint.link(url)}\n${paint.dim('The link expires in 5 minutes.')}`
@@ -71,10 +73,6 @@ const signIn = async () => {
   }
 }
 
-/**
- * The saved account, unless Tamery answered that its session is over; with Tamery unreachable it still stands. Without
- * `canSignIn`, a missing one fails at once instead of waiting minutes for a browser nobody is watching.
- */
 export const getAccount = async (canSignIn = true) => {
   const saved = await vault.account()
   const user =

@@ -11,6 +11,7 @@ interface PlsqlUnit {
   type: 'FUNCTION' | 'PROCEDURE' | 'TRIGGER'
 }
 
+// oxlint-disable-next-line tamery/no-comments
 // ALL_SOURCE keeps a unit from its kind keyword on; a routine's schema is blanked out, a trigger's kept.
 export const plsqlHeader = (source: string) => {
   const tokens = tokenize(source, dialects[Dialect.Oracle]).tokens.filter(
@@ -36,6 +37,7 @@ const definition = async (
   const header = plsqlHeader(source)
   const nameToken = header.tokens[header.name]
 
+  // oxlint-disable-next-line tamery/no-comments
   // Replaying the bare text would land in the session's schema.
   return nameToken
     ? `CREATE OR REPLACE ${type} "${schema}"."${name}"${source.slice(nameToken.end)}`
@@ -49,8 +51,8 @@ const lineCount = (text: string) => text.split('\n').length
 
 export const plsqlUnit = {
   definition,
-  // Oracle commits each DDL statement, and a unit that fails to compile is still created (INVALID),
-  // even over the one CREATE OR REPLACE replaced; so only the original's saved source brings it back.
+  // oxlint-disable-next-line tamery/no-comments
+  // Oracle commits each DDL, and a unit that fails to compile is still created (INVALID) over the one it replaced, so only the original's saved source brings it back.
   save: async (
     db: Kysely<OracleDatabase>,
     {
@@ -60,11 +62,12 @@ export const plsqlUnit = {
       restored,
       unit,
     }: {
+      // oxlint-disable-next-line tamery/no-comments
       /** The Body the form shows, which `create` ends with. */
       body: string
       create: (replace: boolean) => RawBuilder<unknown>
-      /** The unit this save replaces, `null` for a new one. */
       original: PlsqlUnit | null
+      // oxlint-disable-next-line tamery/no-comments
       /** Redoes what a replayed original's source does not carry (a trigger's DISABLE). */
       restored?: RawBuilder<unknown>
       unit: PlsqlUnit
@@ -97,6 +100,7 @@ export const plsqlUnit = {
       }
       throw error
     }
+    // oxlint-disable-next-line tamery/no-comments
     // ALL_ERRORS counts a trigger's lines from its PL/SQL block, a routine's from its header.
     const headerLines =
       unit.type === 'TRIGGER' ? 0 : lineCount(statement.sql) - lineCount(body)
@@ -111,6 +115,7 @@ export const plsqlUnit = {
       .execute()
 
     if (errors.length > 0) {
+      // oxlint-disable-next-line tamery/no-comments
       // Left in place, a broken unit makes the next save fail as a duplicate name, and an invalid trigger fails every write to its table.
       if (!inPlace) {
         await dropUnit(unit).execute(db)

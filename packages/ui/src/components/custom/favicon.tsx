@@ -3,7 +3,6 @@ import { HugeiconsIcon } from '@hugeicons/react'
 import { cn } from '@tamery/ui/lib/utils'
 import { useState } from 'react'
 
-/** A site's icon by its host, a globe when the site has none. */
 export const Favicon = ({
   className,
   host,

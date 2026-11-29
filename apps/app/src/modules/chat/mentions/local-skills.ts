@@ -3,7 +3,6 @@ import { useQuery } from '@tanstack/react-query'
 import { useLocalMachine } from '~/core/local-machine'
 import { useConnectionRunsOn } from '~/core/runtime/machine/pairing'
 
-/** The user's skills on the computer a connection runs on, for the `/` menu; `outdatedOn` names a machine whose CLI predates skills. */
 export const useLocalSkills = (connectionId: string) => {
   const machine = useLocalMachine(useConnectionRunsOn(connectionId))
   const { data = null } = useQuery({

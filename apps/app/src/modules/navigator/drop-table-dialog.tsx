@@ -101,6 +101,7 @@ export const DropTableDialog = ({ ref }: DropTableDialogProps) => {
         queryKey: ['connection-resource', connectionResource.id],
       })
 
+      // oxlint-disable-next-line tamery/no-comments
       // Before navigating: the resource index redirects back to the active tab while it is still listed.
       pinnedTable.remove(connectionResource.id, schema, table)
       if (isCurrentTable) {

@@ -6,6 +6,7 @@ import type { DrizzleDialect } from './compatibility'
 import type { TypedColumn } from './types'
 import { toStringLiteral } from './utils'
 
+// oxlint-disable-next-line tamery/no-comments
 // `interval` and `point` contain "int"; word-bounded so only integer types match
 const INT_RE = /\bu?(?:big|small|tiny|medium)?int(?:eger|\d+)?\b|serial/iu
 

@@ -1,7 +1,8 @@
 import { RPCSerializer } from '@orpc/client'
 import { base64ToBytes, bytesToBase64 } from '@tamery/shared/base64'
 
-/** Both ends of the query router must use it. */
+// oxlint-disable-next-line tamery/no-comments
+// Both ends of the query router must use it.
 export const querySerializer = new RPCSerializer({
   handlers: {
     bytes: {

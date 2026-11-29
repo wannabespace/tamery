@@ -27,6 +27,7 @@ export const NavigationGuard = ({
   title: string
 }) => {
   const { proceed, reset, status } = useBlocker({
+    // oxlint-disable-next-line tamery/no-comments
     // In Electron a beforeunload veto cancels closing the window with no prompt.
     enableBeforeUnload: false,
     shouldBlockFn: shouldBlock,

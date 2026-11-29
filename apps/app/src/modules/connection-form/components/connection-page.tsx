@@ -92,10 +92,12 @@ export const ConnectionPage = ({
     onSubmit: () => save(form, filled?.origin),
     unfilledSecrets: policy.unfilledSecrets,
   })
-  // Through the form element, not `form.handleSubmit()`: the kit Form's submit handler then focuses the first invalid field.
+  // oxlint-disable-next-line tamery/no-comments
+  // Through the form element, not `form.handleSubmit()`: only then does the kit Form focus the first invalid field.
   const submit = () => formRef.current?.requestSubmit()
 
-  // Declared before usePasteConnection: a connection link's paste then focuses its first missing field after this.
+  // oxlint-disable-next-line tamery/no-comments
+  // Declared before usePasteConnection, so a connection link's paste focuses its first missing field after this.
   useEffect(() => {
     if (policy.firstField) {
       focusField(policy.firstField)

@@ -17,6 +17,7 @@ interface SetParams {
   table: string
   columns: ColumnTypes
   primaryKeys: Record<string, unknown>
+  // oxlint-disable-next-line tamery/no-comments
   /** An `undefined` value sets the column's DEFAULT. */
   values: Record<string, unknown>
 }

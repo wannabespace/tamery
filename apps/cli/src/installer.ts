@@ -2,10 +2,8 @@ import process from 'node:process'
 
 import type { MACHINE_INSTALL_COMMANDS } from '@tamery/shared/machine'
 
-/**
- * The npm launcher runs the binary from inside its own package; the install scripts put it anywhere else. Matched by
- * folder, never substring: a user or prefix named after a package manager must not pass for its global folder.
- */
+// oxlint-disable-next-line tamery/no-comments
+/** Matched by folder, never substring: a user or prefix named after a package manager must not pass for its global folder. */
 export const detectInstaller = (
   execPath: string,
   platform: NodeJS.Platform

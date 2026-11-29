@@ -99,6 +99,7 @@ export const query = {
     const pool = await getPool(connectionString)
     const client = new TimedClient(pool.options)
     await client.connect()
+    // oxlint-disable-next-line tamery/no-comments
     // An unhandled `error` (the server dropping the connection) would crash the process.
     client.on('error', logDriverError)
     const txId = register(client, {

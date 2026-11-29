@@ -14,7 +14,6 @@ interface HostHint {
   projectInUser?: RegExp
   provider?: Provider
   suffixes: string[]
-  /** The engine's default port skips this provider's transaction pooler. */
   transactionPoolerPort?: string
   type?: ConnectionType
 }
@@ -172,7 +171,6 @@ const BYTE = 256
 const unbracket = (host: string) =>
   host.toLowerCase().replace(/^\[(?<address>.*)\]$/u, '$<address>')
 
-/** A resolver ignores a name's root dot, and an IPv4-mapped IPv6 address reaches that IPv4 address, which URL parsing spells as hex groups (`[::ffff:7f00:1]`). */
 const normalizeHost = (host: string) => {
   const name = unbracket(host).replace(/\.$/u, '')
   const mapped = MAPPED_IPV4.exec(name)?.groups
@@ -203,10 +201,12 @@ const isServiceName = (name: string) =>
 
 export const isLocalHost = (host: string) => isLocalName(normalizeHost(host))
 
-/** Gates which host may receive a found password, so it reads the host as written: a spelling a resolver may send elsewhere (`localhost.`, a mapped IPv6 address) never counts as this computer. */
+// oxlint-disable-next-line tamery/no-comments
+// Security: gates which host may receive a found password, so it reads the host as written, never normalized (`localhost.`, a mapped IPv6).
 export const isLiteralLocalHost = (host: string) => isLocalName(unbracket(host))
 
-/** Literal like `isLiteralLocalHost`: the transport and the stored `isInternal` must agree. */
+// oxlint-disable-next-line tamery/no-comments
+// Literal like `isLiteralLocalHost`: the transport and the stored `isInternal` must agree.
 export const isInternalHost = (host: string) => {
   const name = unbracket(host)
   return isLocalName(name) || isPrivateName(name) || isServiceName(name)
@@ -228,13 +228,11 @@ export const getHostKind = (host: string): HostKind => {
   return getHostHint(name)?.ipv6Only?.test(name) ? 'ipv6-only' : 'public'
 }
 
-/** Reached over the internet, so a device with no network can't reach it. */
 export const isInternetHost = (host: string) => {
   const kind = getHostKind(host)
   return kind === 'public' || kind === 'ipv6-only'
 }
 
-/** A pasted scheme or port already says how to reach the host, so only a bare one takes its provider from the hint. */
 export const getBareHostProvider = ({
   host = '',
   port,

@@ -19,10 +19,8 @@ const refFor = (scope: NameScope, qualifier: string) =>
       sameName(ref.name, qualifier)
   )
 
-/** A select item's column; an unaliased expression has no name until a column list gives it one. */
 type ItemColumn = Omit<SqlColumn, 'name'> & { name: string | null }
 
-/** Passed down rather than imported, since a relation's columns resolve through the tables it reads, relations included. */
 type TableLookup = (scope: NameScope, ref: TableRef) => SqlTable | undefined
 
 const columnIn = (
@@ -112,7 +110,6 @@ const relationColumns = (
   })
 }
 
-/** A CTE or derived table shadows the catalog's table of the same name, as it does in the query. */
 export const scopeTable = (
   scope: NameScope,
   catalog: SqlCatalog,

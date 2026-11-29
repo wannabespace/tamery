@@ -1,7 +1,6 @@
 import type { AppUIMessage } from '@tamery/ai/message'
 import { isToolUIPart } from 'ai'
 
-/** The first result set of a query or change the chat already ran, named by its tool call. */
 export const findChatResult = (
   messages: AppUIMessage[],
   toolCallId: string

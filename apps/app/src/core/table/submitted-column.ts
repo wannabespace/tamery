@@ -7,9 +7,11 @@ import type {
 import type { ReferenceTarget } from './use-reference-targets'
 
 export interface EditableColumn extends NewColumn {
+  // oxlint-disable-next-line tamery/no-comments
   // Omitted hides the comment field and leaves the stored comment alone.
   comment?: string | null
   foreign: boolean
+  // oxlint-disable-next-line tamery/no-comments
   // Name in the database; differs from `name` while a rename is pending.
   id: string
   state?: DraftState

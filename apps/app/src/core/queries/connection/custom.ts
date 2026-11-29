@@ -18,6 +18,7 @@ export const resultSetsType = type({ rows: resultSetType.array() }).pipe(
   ({ rows }) => rows
 )
 
+// oxlint-disable-next-line tamery/no-comments
 // No `type` option on purpose: it would opt a write into retries on reconnect, so the sets are checked inside.
 export const customQuery = ({
   query,

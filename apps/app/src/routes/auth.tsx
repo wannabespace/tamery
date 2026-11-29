@@ -46,6 +46,7 @@ const AuthPage = () => {
         return
       }
 
+      // oxlint-disable-next-line tamery/no-comments
       // The confirm page refuses a challenge no device listens for, so the browser opens only once this one does.
       const events = await orpc.account.challenge.listen.call({
         codeChallenge: signIn.codeChallenge,

@@ -11,7 +11,6 @@ export interface CopyEnd {
   resource: ConnectionResource
 }
 
-/** The copy runs this computer's `pg_dump` and `psql`, so both ends must run here: elsewhere `localhost` is another server. */
 export const canCopyHere = ({ connection }: CopyEnd) =>
   canQueryConnection(connection) &&
   getConnectionRunsOn(connection.id) === THIS_COMPUTER

@@ -60,7 +60,6 @@ const TIMING_BEFORE_EVENT: Record<string, TriggerTiming> = {
   OF: 'INSTEAD OF',
 }
 
-// Trigger events are reserved words, so the first unquoted one is the event and the timing sits right before it.
 export const sqliteTriggerParts = (statement: string) => {
   const tokens = tokenize(statement, dialects[Dialect.SQLite]).tokens.filter(
     (token) => token.kind !== 'comment'
@@ -116,6 +115,7 @@ ${body}`,
       FOR EACH ${sql.raw(shape.orientation)}
       EXECUTE FUNCTION ${sql.id(shape.functionSchema || schema, shape.functionName)}()
     `,
+    // oxlint-disable-next-line tamery/no-comments
     // SQLite refuses a qualified table here: the trigger's own schema names it.
     sqlite: sql`CREATE TRIGGER ${name} ${timing} ${events} ON ${sql.id(table)} FOR EACH ROW ${body}`,
   }

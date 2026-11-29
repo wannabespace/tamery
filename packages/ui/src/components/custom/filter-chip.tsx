@@ -15,7 +15,6 @@ export const ChipDivider = () => (
   <span aria-hidden className="bg-border w-px shrink-0" />
 )
 
-/** A read-only picture of the table toolbar's chip. */
 export const FilterChip = ({
   column,
   operator,

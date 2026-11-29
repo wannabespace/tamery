@@ -17,6 +17,7 @@ interface MongoIndex {
   [option: string]: unknown
 }
 
+// oxlint-disable-next-line tamery/no-comments
 /** One row per key, in key order, as every engine's list returns them; a key's non-numeric kind (`text`, `hashed`, `2dsphere`) is its type. */
 const indexRows = (schema: string, table: string, index: MongoIndex) => {
   const options = Object.fromEntries(

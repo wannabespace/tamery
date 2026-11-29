@@ -13,7 +13,6 @@ import { fetchForAgent, resolveResource } from './target'
 const TOP_VALUES = 50
 const RANGED_UI_TYPES = new Set(['date', 'datetime', 'time'])
 
-/** The most common values of one column with their counts, plus min and max for numbers and dates: what a filter should compare against, instead of a guess at `'paid'` or `'PAID'`. */
 export const columnValues = async ({
   column,
   schema,

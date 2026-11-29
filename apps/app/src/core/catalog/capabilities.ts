@@ -79,6 +79,7 @@ const capabilities: Record<Dialect, ConnectionCapabilities> = {
     systemSchemas: [],
     triggers: noTriggers,
   },
+  // oxlint-disable-next-line tamery/no-comments
   // DuckDB adds no constraint to a table it created, and alters no column an index or key covers.
   [Dialect.DuckDB]: {
     columnTypes: COLUMN_TYPE_CAPABILITIES[Dialect.DuckDB],
@@ -142,6 +143,7 @@ const capabilities: Record<Dialect, ConnectionCapabilities> = {
     constraintKinds: CONSTRAINT_KINDS,
     defaultSchema: 'dbo',
     fixedConstraintNames: {},
+    // oxlint-disable-next-line tamery/no-comments
     // renameViews stays off: sp_rename leaves the old name in the view's stored definition, which a refresh or scripted recreate brings back.
     flags: [
       'alterColumns',
@@ -216,6 +218,7 @@ const capabilities: Record<Dialect, ConnectionCapabilities> = {
     indexes: { plainTypes: ['BTREE'], rename: true, skipTypes: [] },
     names: SQL_NAMES,
     policies: noPolicies,
+    // oxlint-disable-next-line tamery/no-comments
     // InnoDB parses SET DEFAULT but rejects the table.
     referentialActions: REFERENTIAL_ACTIONS.filter(
       (action) => action !== 'SET DEFAULT'
@@ -245,6 +248,7 @@ const capabilities: Record<Dialect, ConnectionCapabilities> = {
     constraintKinds: CONSTRAINT_KINDS,
     defaultSchema: LOGIN_SCHEMA,
     fixedConstraintNames: {},
+    // oxlint-disable-next-line tamery/no-comments
     // renameViews stays off: RENAME reaches only the session's own schema, and ALTER VIEW cannot rename.
     flags: [
       'alterColumns',

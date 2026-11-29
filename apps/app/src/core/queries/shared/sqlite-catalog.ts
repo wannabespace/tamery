@@ -12,6 +12,7 @@ const eb = expressionBuilder<SqliteDatabase>()
 export const pragma = <Name extends keyof Pragmas>(name: Name, ref: string) =>
   sql<Pragmas[Name]>`${sql.raw(`pragma_${name}`)}(${sql.ref(ref)})`
 
+// oxlint-disable-next-line tamery/no-comments
 /** Every primary key has a backing index except a rowid table's INTEGER PRIMARY KEY, which is the rowid itself (`INTEGER PRIMARY KEY DESC` is not). */
 export const keyIndexed = (table: string) =>
   eb.exists(
@@ -21,6 +22,7 @@ export const keyIndexed = (table: string) =>
       .where('key_index.origin', '=', 'pk')
   )
 
+// oxlint-disable-next-line tamery/no-comments
 /**
  * SQLite's own objects carry an exact `sqlite_` prefix and Cloudflare D1's an `_cf_` one, which D1 refuses to read, so a
  * catalog read that touches one fails whole. `LIKE` cannot match either, since `_` is its wildcard.

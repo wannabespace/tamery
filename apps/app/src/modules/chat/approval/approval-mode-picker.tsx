@@ -30,7 +30,6 @@ const APPROVAL_MODES = {
   },
 } satisfies Record<ApprovalMode, unknown>
 
-/** How the agent's changes get approved; reads stay automatic in every mode. */
 export const ApprovalModePicker = () => {
   const mode = useSubscription(approvalModeValue)
   const { icon, label } = APPROVAL_MODES[mode]

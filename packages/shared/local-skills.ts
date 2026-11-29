@@ -6,7 +6,6 @@ import { type } from 'arktype'
 import { Result } from 'better-result'
 import { parse } from 'yaml'
 
-/** An agent skill or command from the user's home folder, offered in the chat's `/` menu by the desktop app and the bridge. */
 export interface LocalSkill {
   description: string | null
   instructions: string
@@ -23,7 +22,6 @@ const SOURCES = [
   { kind: 'skill', pattern: '.codex/skills/*/SKILL.md', source: 'Codex' },
 ] as const
 
-// A skill is sent to the model with every message that uses it, so a huge file would eat the turn's budget.
 const MAX_SKILL_BYTES = 32 * 1024
 
 const FRONTMATTER = /^---\r?\n(?<head>[\s\S]*?)\r?\n---\r?\n?(?<body>[\s\S]*)$/u
@@ -40,7 +38,6 @@ const readSkill = async (
   }
   const text = await readFile(file, 'utf-8')
   const match = FRONTMATTER.exec(text)
-  // A skill whose frontmatter does not parse still offers its body, named after its file.
   const frontmatter = frontmatterType(
     Result.try(() => parse(match?.groups?.head ?? '')).unwrapOr(null)
   )
@@ -60,7 +57,8 @@ const readSkill = async (
   }
 }
 
-/** The user's own agent skills and commands from their home folder, read fresh on every call so an edit shows up without a restart. */
+// oxlint-disable-next-line tamery/no-comments
+// Read fresh on every call, so an edit shows up without a restart.
 export const localSkills = {
   list: async () => {
     const found = await Promise.all(
@@ -76,6 +74,7 @@ export const localSkills = {
         )
       })
     )
+    // oxlint-disable-next-line tamery/no-comments
     // One skill is often linked into several of these folders; the `/` menu can hold one row per name, the first source's.
     const byName = new Map<string, LocalSkill>()
     for (const skill of found.flat()) {

@@ -11,11 +11,8 @@ import { bearerToken } from '~/lib/auth'
 
 import { MachineAddressDocs } from './machine-address-docs'
 
-/**
- * Desktop only: where other computers reach this one; browsers here need none. Each status main sends, sign-out
- * included, and each save drop the draft, so the field shows main's address whenever it is not being edited. A draft
- * keeps the session that started it, and saves only while that session is the signed-in one.
- */
+// oxlint-disable-next-line tamery/no-comments
+// Desktop only. A draft keeps the session that started it and saves only while that session is the signed-in one.
 export const ThisComputerAddress = () => {
   const { data: status } = useQuery(thisMachineQuery)
   const [draft, setDraft] = useState<{

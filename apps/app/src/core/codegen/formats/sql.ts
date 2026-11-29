@@ -207,6 +207,7 @@ const indexStatement = (
         'CREATE',
         idx.isUnique ? 'UNIQUE' : '',
         'INDEX',
+        // oxlint-disable-next-line tamery/no-comments
         // An unqualified Oracle index lands in the session's schema, not the table's.
         dialect === Dialect.Oracle
           ? qualify(schema, idx.name, dialect)

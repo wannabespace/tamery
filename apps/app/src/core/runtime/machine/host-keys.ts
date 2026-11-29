@@ -13,6 +13,7 @@ interface HostKeyQuestion {
 const store = createStore<HostKeyQuestion[]>([])
 
 export const machineHostKeys = {
+  // oxlint-disable-next-line tamery/no-comments
   /** Per machine: each trusts the key in its own known_hosts, so one answer never covers another computer. */
   ask: (machineId: MachineId, hostKey: MachineHostKey) => {
     const id = `${machineId} ${hostKey.host} ${hostKey.fingerprint}`

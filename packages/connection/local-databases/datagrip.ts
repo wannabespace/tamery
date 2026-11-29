@@ -64,7 +64,8 @@ export const dataGrip: Finder = {
         parts: { ...parts, user: parts.user || (uuid && userOf.get(uuid)) },
         unlock: uuid
           ? () =>
-              // JetBrains' own service name, em dash included: any other character finds nothing.
+              // oxlint-disable-next-line tamery/no-comments
+              // JetBrains' exact service name, em dash included: any other character finds nothing.
               keychainPassword({ service: `IntelliJ Platform DB — ${uuid}` })
           : undefined,
       }

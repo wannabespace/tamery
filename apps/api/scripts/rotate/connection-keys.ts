@@ -33,9 +33,8 @@ const rotateWorkspace = async (workspaceId: string, oldKey: string) => {
         )
       )
 
-  // Live rows load before the copies, so a connection deleted any time after is still a
-  // live row the locked re-read below misses, aborting the workspace, instead of its copy
-  // being left under the key the transaction replaces.
+  // oxlint-disable-next-line tamery/no-comments
+  // Live rows load before the copies, so a connection deleted after this aborts the workspace instead of leaving its copy under the old key.
   const rows = await selectRows(db)
   const copyRows = await db
     .select({
@@ -97,7 +96,8 @@ const rotateWorkspace = async (workspaceId: string, oldKey: string) => {
 
   try {
     await db.transaction(async (tx) => {
-      // Rows, then the key, then the rows again: writers take the row before the key (`workspaceEncryptionKey.getLocked`), so the other order deadlocks, and only the read after the key lock sees a string a create or move wrote under the old key while this waited. That read is compared with what was decrypted, so an edit, move or delete since aborts the run.
+      // oxlint-disable-next-line tamery/no-comments
+      // Rows, then the key, then the rows again: writers lock the row before the key, so the other order deadlocks, and only the re-read sees a string written under the old key meanwhile.
       await selectRows(tx).for('update')
       await tx
         .select({ workspaceId: workspaceEncryptionKeys.workspaceId })

@@ -2,6 +2,7 @@ import process from 'node:process'
 
 import { silently } from '@tamery/shared/utils'
 
+// oxlint-disable-next-line tamery/no-comments
 /** `cmd /c start` would split a URL at its `&`; the URL handler takes it whole. */
 const OPENERS: Partial<Record<NodeJS.Platform, string[]>> = {
   darwin: ['open'],

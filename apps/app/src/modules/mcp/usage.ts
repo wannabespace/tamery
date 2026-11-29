@@ -16,6 +16,7 @@ export const assertQuota = async () => {
   if (permix.check('mcp.unlimited')) {
     return
   }
+  // oxlint-disable-next-line tamery/no-comments
   // Offline, an 'online' query pauses instead of failing and the agent would hang.
   const read = await Result.tryPromise(() =>
     queryClient.query({

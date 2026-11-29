@@ -11,6 +11,7 @@ interface InsertParams {
   schema: string
   table: string
   columns: ColumnTypes
+  // oxlint-disable-next-line tamery/no-comments
   /** A missing or `undefined` value is the column's DEFAULT. */
   rows: Record<string, unknown>[]
 }
@@ -37,6 +38,7 @@ const insertRows = (
   // oxlint-disable-next-line ts/no-explicit-any
   db: Kysely<any>,
   bind: BindValue,
+  // oxlint-disable-next-line tamery/no-comments
   // Writes one row only.
   insertDefaultRow: (into: Into) => Into,
   params: InsertParams
@@ -53,6 +55,7 @@ const insertRows = (
   ).execute()
 }
 
+// oxlint-disable-next-line tamery/no-comments
 // ClickHouse 21.12 rejects `DEFAULT` in VALUES, so each group lists only the columns its rows set and the server fills the rest.
 const insertClickhouseRows = async (
   // oxlint-disable-next-line ts/no-explicit-any
@@ -101,10 +104,9 @@ export const insertQuery = (params: InsertParams) =>
         insertRows(db, bindValue.mssql, (into) => into.defaultValues(), params),
       mysql: (db) =>
         insertRows(db, bindValue.mysql, (into) => into.values({}), params),
-      // Oracle before 23ai has neither multi-row VALUES nor DEFAULT VALUES.
       oracle: async (db) => {
         for (const row of params.rows) {
-          // oxlint-disable-next-line no-await-in-loop
+          // oxlint-disable-next-line no-await-in-loop -- Oracle before 23ai has neither multi-row VALUES nor DEFAULT VALUES
           await insertRows(
             db,
             bindValue.oracle,

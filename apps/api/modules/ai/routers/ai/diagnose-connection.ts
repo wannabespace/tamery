@@ -16,7 +16,8 @@ const limiter = new RedisRateLimiter(redis, {
   window: 60 * 60 * 1000,
 })
 
-/** The client already swaps secrets for placeholders; this keeps any client from sending one on to the model provider. */
+// oxlint-disable-next-line tamery/no-comments
+// The client redacts too; this keeps any client from sending a secret on to the model provider.
 const redacted = (length: number) =>
   type('string').pipe((value) => redactSecrets(value).slice(0, length))
 

@@ -99,7 +99,8 @@ export const CopyDatabaseDialog = () => {
   })
 
   const runId = copy.variables?.id
-  // Electron delivers a run's last lines after its result, so the log listens for as long as the run is shown, not until it settles.
+  // oxlint-disable-next-line tamery/no-comments
+  // Electron delivers a run's last lines after its result, so the log listens while the run is shown, not until it settles.
   useEffect(
     () =>
       window.electron?.copyDatabase.onLog(({ copyId, line }) => {

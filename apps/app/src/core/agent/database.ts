@@ -33,6 +33,7 @@ import {
 
 type Statement = AgentTarget & { statement: string }
 
+// oxlint-disable-next-line tamery/no-comments
 /** What a statement does, read from its text, never from what the agent says it does: approvals, policies and the audit log go by it. */
 export type OperationKind = 'destructive' | 'read' | 'write'
 
@@ -65,10 +66,8 @@ const getQueryParams = async (
   resultSets: { maxRows: MCP_MAX_ROWS },
 })
 
-/** What an agent (MCP or the chat) does to the user's databases. `prepare*` checks a statement and resolves its target without running anything, so a caller can count, approve or refuse it before `run`. */
 export const agentDatabase = {
   columnValues,
-  /** The chat sees the active workspace's connections; MCP sees every one and gates them by its own access. */
   connections: (scope: 'active-workspace' | 'all') => {
     const { connectionsCollection, workspacesCollection } = getCollections()
     const workspace = workspaceSelection.current(workspacesCollection.toArray)
@@ -123,9 +122,11 @@ export const agentDatabase = {
       kind = 'destructive'
     }
     return {
+      // oxlint-disable-next-line tamery/no-comments
       /** Leaves existing data as it was, the only kind auto mode may run without asking. */
       additive: language.additiveOnly(sql),
       connection,
+      // oxlint-disable-next-line tamery/no-comments
       /** The pool holds one connection, so settle it before `run`. */
       estimate: async (signal: AbortSignal): Promise<RowEstimate> => {
         if (!estimator) {
@@ -163,6 +164,7 @@ export const agentDatabase = {
   },
   searchSavedQueries,
   searchSchema,
+  // oxlint-disable-next-line tamery/no-comments
   /** The plan of one statement. Only a read may be analyzed, since that runs it; the text must open with a data verb, so nothing it holds can turn the EXPLAIN into something else. */
   explain: async ({
     analyze,

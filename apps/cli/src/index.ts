@@ -31,7 +31,6 @@ import { paint } from './paint'
 
 const MAX_PORT = 65_535
 
-/** citty prints any error but its own usage errors with a stack trace; the CLI shows only the message, secrets redacted. */
 const reportingErrors =
   <T extends ArgsDef>(run: (context: CommandContext<T>) => unknown) =>
   async (context: CommandContext<T>) => {
@@ -60,6 +59,7 @@ const machineArgs = {
   },
 } satisfies ArgsDef
 
+// oxlint-disable-next-line tamery/no-comments
 // A parent's `run` would also run after each subcommand's, so plain `tamery machine` is the hidden default `start`.
 const machineCommand = defineCommand({
   args: machineArgs,
@@ -104,6 +104,7 @@ const machineCommand = defineCommand({
   },
 })
 
+// oxlint-disable-next-line tamery/no-comments
 /** A tested connection's driver keeps its pool open, which would keep the process from ever exiting. */
 const exitingWhenDone =
   <T extends ArgsDef>(run: (context: CommandContext<T>) => unknown) =>
@@ -287,7 +288,6 @@ if (wantsHelp) {
 } else if (wantsVersion) {
   console.log(env.VERSION)
 } else {
-  // Every command reports its own errors, so only citty's usage errors (an unknown command, a missing argument) land here.
   const ran = await Result.tryPromise(() => runCommand(main, { rawArgs }))
   if (ran.isErr()) {
     await printHelp(await findCommand(main, rawArgs))

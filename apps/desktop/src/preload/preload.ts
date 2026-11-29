@@ -96,6 +96,7 @@ ipcRenderer.on('mcp.request', async (event, request: McpRequest) => {
     reply({ idle: true })
     return
   }
+  // oxlint-disable-next-line tamery/no-comments
   // TS cannot correlate `request.method` with `request.args` across the union.
   const method = mcpSource[request.method] as (
     args: McpRequest['args'],
@@ -120,8 +121,8 @@ ipcRenderer.on('mcp.request', async (event, request: McpRequest) => {
 const invokeChannel = (channel: string) =>
   handleElectronError((arg?: unknown) => ipcRenderer.invoke(channel, arg))
 
-// A method's channel is its key path, so a typo becomes a `satisfies ElectronPreload`
-// error here instead of a runtime failure — the main side derives the same path in `registerHandlers`.
+// oxlint-disable-next-line tamery/no-comments
+// A method's channel is its key path; sync with `registerHandlers` in main, which derives the same path.
 const namespaceBridge = <K extends string>(
   prefix: string,
   methods: readonly K[]

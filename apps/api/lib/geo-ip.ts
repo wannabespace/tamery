@@ -3,12 +3,14 @@ import { isIPv4, isIPv6 } from 'node:net'
 import type { Response } from 'mmdb-lib'
 import { Reader } from 'mmdb-lib'
 
+// oxlint-disable-next-line tamery/no-comments
 // mmdb-lib types only MaxMind's layouts; ip-location-db stores these flat fields.
 interface DbipCity {
   city?: string
   country_code?: string
 }
 
+// oxlint-disable-next-line tamery/no-comments
 // Reading the ~130 MB of databases into a Buffer would pin them in API memory; mmap leaves them to the page cache.
 const openDatabase = (file: string) => {
   const bytes = Bun.mmap(

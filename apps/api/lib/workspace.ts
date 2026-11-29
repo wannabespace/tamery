@@ -51,6 +51,7 @@ export const ensureDefaultWorkspace = async (userId: string) => {
   }
 
   return db.transaction(async (tx) => {
+    // oxlint-disable-next-line tamery/no-comments
     // Re-checked under the lock: racing sign-in requests would each create a default workspace.
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${userId}))`)
 
@@ -159,7 +160,8 @@ export const publishToWorkspace = async <TPayload extends object>(
   payload: TPayload
 ) => publishToUsers(publisher, await workspaceMemberIds(workspaceId), [payload])
 
-/** A share reads its connection with the workspace's key, so it must not outlive its author's right to edit that workspace. */
+// oxlint-disable-next-line tamery/no-comments
+// A share reads its connection with the workspace's key, so it must not outlive its author's right to edit.
 export const revokeNonEditorShares = async (workspaceId: string) => {
   await db.delete(shares).where(
     and(

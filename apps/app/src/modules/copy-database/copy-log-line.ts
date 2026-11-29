@@ -1,6 +1,5 @@
 export interface CopyLogEntry {
   kind: 'step' | 'error' | 'warning' | 'detail' | 'info'
-  /** pg_dump's name for the object a step creates, or `TABLE DATA` for copied rows. */
   object: string | null
   text: string
 }
@@ -59,7 +58,6 @@ export const parseCopyLogLine = (line: string): CopyLogEntry | null => {
   return { kind: 'info', object: null, text: line }
 }
 
-/** A failure reaches the log twice, as the tool's own lines and as the copy's error, in either order, so a problem already shown is not repeated. */
 export const appendCopyLog = (
   previous: CopyLogLine[],
   next: CopyLogEntry[]

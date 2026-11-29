@@ -10,7 +10,6 @@ import { generateText } from 'ai'
 import type { ChatModelId, ChatRouting } from './list'
 import { chatModel, chatModels, models, openRouterModels } from './list'
 
-/** A user's own provider key, decrypted for one call. */
 export interface AiKey {
   key: string
   provider: AiKeyProvider
@@ -24,15 +23,12 @@ export const ownApiKey = (key: PayingKey) =>
 
 type FixedModels = Record<'fast' | 'search' | 'summary', LanguageModel>
 
-/** A chat model reading the recording from its prompt, or a provider's own speech-to-text model. */
 export type Dictation =
   | { kind: 'prompt'; model: LanguageModel }
   | { kind: 'transcription'; model: TranscriptionModel }
 
 interface ProviderModels {
-  /** Takes a chat model's OpenRouter id; the routing only reaches OpenRouter. */
   chat: (id: ChatModelId, routing: ChatRouting) => LanguageModel
-  /** Takes an id from the provider's dictation models (`getDictationModels`). */
   dictation: ((id: string) => Dictation) | null
   models: FixedModels
   webSearch: { kind: 'tool'; tool: Tool } | { kind: 'openrouter-server-tool' }
@@ -43,6 +39,7 @@ const bareId = (id: string) => id.replace(/^~?[^/]+\//u, '')
 const anthropicModels = (apiKey: string): ProviderModels => {
   const anthropic = createAnthropic({ apiKey })
   return {
+    // oxlint-disable-next-line tamery/no-comments
     // Anthropic's API spells a version with dashes where OpenRouter has dots.
     chat: (id) => anthropic(bareId(id).replaceAll('.', '-')),
     dictation: null,
@@ -102,30 +99,25 @@ const providerModels = {
   openrouter: userOpenRouterModels,
 } satisfies Record<AiKeyProvider, (apiKey: string) => ProviderModels>
 
-/** What Auto answers with on a provider's own key, since Jev runs only on OpenRouter. */
 export const OWN_KEY_AUTO_MODELS = {
   anthropic: 'anthropic/claude-sonnet-5.5',
   google: 'google/gemini-4-argon',
   openai: 'openai/gpt-6.1-sol',
 } as const satisfies Record<Exclude<AiKeyProvider, 'openrouter'>, ChatModelId>
 
-/** The key a chat model runs on: its provider's own, else OpenRouter's, which serves every one. */
 export const chatKeyFor = (keys: AiKey[], model: (typeof chatModels)[number]) =>
   keys.find(({ provider }) => AI_KEY_PROVIDERS[provider] === model.provider) ??
   keys.find(({ provider }) => provider === 'openrouter') ??
   null
 
-/** The chat models the keys can run; every one without a key. */
 export const chatModelsFor = (keys: AiKey[]) =>
   keys.length > 0
     ? chatModels.filter((model) => chatKeyFor(keys, model))
     : chatModels
 
-/** The chat's helper models (titles, suggestions, compaction, web search, dictation) on the user's key; Tamery's otherwise. */
 export const modelsFor = (key: PayingKey): FixedModels =>
   key === TAMERY_ACCOUNT ? models : providerModels[key.provider](key.key).models
 
-/** Only an OpenRouter account has cross-provider fallbacks and `:nitro` routing. */
 export const chatModelFor = (
   id: ChatModelId,
   routing: ChatRouting,
@@ -135,7 +127,6 @@ export const chatModelFor = (
     ? chatModel(id, routing)
     : providerModels[key.provider](key.key).chat(id, routing)
 
-/** How a call dictates: on Tamery's model without a key, else on the pick of the keys' models; null when none of their providers takes audio. */
 export const dictationFor = (
   keys: AiKey[],
   picked: string | null
@@ -164,7 +155,6 @@ export const ownKeyWebSearchTools = (key: PayingKey): ToolSet | undefined => {
   return webSearch.kind === 'tool' ? { web_search: webSearch.tool } : undefined
 }
 
-/** Throws when the provider refuses the key; a one-token call on the user's bill. */
 export const verifyAiKey = async (key: AiKey) => {
   await generateText({
     maxOutputTokens: 16,

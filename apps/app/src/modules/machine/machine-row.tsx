@@ -29,13 +29,11 @@ import { posthog } from '~/lib/posthog'
 import { OnlineStatus } from './online-status'
 import { useConnectMachine } from './use-connect-machine'
 
-/** A machine that registered within this long reads as running to a browser not paired with it. */
 const RUNNING_WITHIN_MS = 10 * 60 * 1000
 const CLOCK_MS = 60 * 1000
 
 export interface ListedMachine {
   id: MachineId
-  /** `false` for a pairing whose machine was removed from the account: no connection runs on it. */
   isListed: boolean
   name: string
   seenAt: Date | null
@@ -118,6 +116,7 @@ export const MachineRow = ({
   return (
     <>
       <SettingsRow
+        // oxlint-disable-next-line tamery/no-comments
         // A title is a flex row: one span keeps the version in the sentence.
         title={
           <span>

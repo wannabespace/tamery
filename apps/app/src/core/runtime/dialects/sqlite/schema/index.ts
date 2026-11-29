@@ -50,6 +50,7 @@ export interface Pragmas {
     notnull: 0 | 1
     dflt_value: string | null
     pk: number
+    // oxlint-disable-next-line tamery/no-comments
     /** 1 a virtual table's hidden column, 2 a virtual generated column, 3 a stored one. */
     hidden: 0 | 1 | 2 | 3
   }

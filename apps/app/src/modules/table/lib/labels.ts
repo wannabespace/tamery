@@ -44,7 +44,6 @@ const byColumn = (
   return merged
 }
 
-// Chunked like the grid's pages, so a newly loaded page fetches only its own labels and the loaded ones stay cached.
 const rowChunks = (rows: GridRow[]) =>
   Array.from(
     { length: Math.ceil(rows.length / DEFAULT_PAGE_LIMIT) },

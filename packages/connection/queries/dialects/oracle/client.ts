@@ -11,13 +11,13 @@ export const oracledb = createRequire(import.meta.url)(
   'oracledb'
 ) as typeof OracleDb
 
-// A string bound to a date column converts through these, so it takes the same text `values.ts` reads a date back as; a TIMESTAMP WITH LOCAL TIME ZONE reads and binds in this zone.
+// oxlint-disable-next-line tamery/no-comments
+// Sync with `values.ts`: a string bound to a date converts through these; TIMESTAMP WITH LOCAL TIME ZONE reads and binds in this zone.
 const SESSION_SETTINGS = `ALTER SESSION SET NLS_DATE_FORMAT = 'YYYY-MM-DD HH24:MI:SS' NLS_TIMESTAMP_FORMAT = 'YYYY-MM-DD HH24:MI:SS.FF' NLS_TIMESTAMP_TZ_FORMAT = 'YYYY-MM-DD HH24:MI:SS.FF TZH:TZM' TIME_ZONE = '+00:00'`
 
 const connectionConfig = (
   connectionString: string
 ): OracleDb.ConnectionAttributes => {
-  // node-oracledb opens its own socket, so an SSH channel has nothing to plug into.
   if (describeConnectionString(connectionString).usesSsh) {
     throw new Error('Oracle connections cannot use an SSH tunnel.')
   }

@@ -125,6 +125,7 @@ export const useColumnDrag = ({
         (column) => column.id === event.currentTarget.dataset.gridColumn
       )
       const column = columns[from]
+      // oxlint-disable-next-line tamery/no-comments
       // Capturing a portalled menu item's press swallows the item's click.
       if (
         !column ||
@@ -158,7 +159,8 @@ export const useColumnDrag = ({
       if (!current.moved) {
         current.moved = true
         dragged.current = true
-        // A pointermove update renders after the shift has already painted, so the lifted column slides a few frames without its background.
+        // oxlint-disable-next-line tamery/no-comments
+        // A plain update renders after the shift paints: the lifted column would slide without its background.
         flushSync(() => setDragging(current.column.id))
       }
       getShift(current.column.id).jump(offset)

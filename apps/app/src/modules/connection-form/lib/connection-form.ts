@@ -37,7 +37,8 @@ export interface ConnectionFormValues extends Omit<
   'ssh' | 'type'
 > {
   color: string | null
-  /** A database the machine found with its password, which stays on the machine: the form leaves the password empty. */
+  // oxlint-disable-next-line tamery/no-comments
+  // Its password stays on the machine, so the form leaves the password empty.
   foundDatabase: { connectionString: string; source: string } | null
   label: string
   name: string
@@ -174,7 +175,6 @@ export const getParts = (values: ConnectionFormValues): ConnectionParts => {
   }
 }
 
-/** `null` once the form has a password or names another server than the one the machine found the password for. */
 export const getFoundDatabase = (values: ConnectionFormValues) => {
   const { foundDatabase } = values
   const sameServer =
@@ -199,7 +199,8 @@ export const getMissing = (values: ConnectionFormValues) =>
       : [name]
   )
 
-/** Starts every field over, so a password or token never travels to another engine's host. */
+// oxlint-disable-next-line tamery/no-comments
+// Clears every field, so a password or token never travels to another engine's host.
 const clearFields = (form: ConnectionForm) => {
   for (const field of SERVER_FIELDS) {
     form.setFieldValue(field, '')

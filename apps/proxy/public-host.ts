@@ -51,6 +51,7 @@ const publicAddresses = async (
 
 const guardedConnect = async ({ host, port }: Destination) => {
   const [address] = await publicAddresses(host)
+  // oxlint-disable-next-line tamery/no-comments
   // Set here: the facade `tunnelSocket` hands the driver makes its own `setKeepAlive` and `setNoDelay` calls no-ops.
   return connect({
     family: address.family,
@@ -61,11 +62,8 @@ const guardedConnect = async ({ host, port }: Destination) => {
   })
 }
 
-/**
- * Plugged in as every dialect's socket source, so each socket a driver opens dials an address checked just before: a name
- * re-resolving to a private host after `assertReachable` (DNS rebinding) is refused, and so is a MongoDB replica set
- * member at a literal private IP, which a DNS lookup never sees. Oracle and libsql open their own sockets and skip it.
- */
+// oxlint-disable-next-line tamery/no-comments
+// Every socket a driver opens dials an address checked just before, which stops DNS rebinding and literal private replica-set members; Oracle and libsql open their own sockets and skip it.
 export const guardedForwarding = (
   connectionString: string
 ): Promise<Forwarding> => {
@@ -81,10 +79,8 @@ export const guardedForwarding = (
   })
 }
 
-/**
- * A fast pre-check that refuses the seed before the driver starts; `guardedConnect` re-checks every socket a driver opens, the
- * seed included, so this one need not be authoritative. An empty host is refused too: drivers fall back to localhost for it.
- */
+// oxlint-disable-next-line tamery/no-comments
+// Not authoritative: `guardedConnect` re-checks every socket. An empty host is refused because drivers fall back to localhost.
 export const assertReachable = async (connectionString: string) => {
   const { host, scheme, searchParams } = readConnectionString(connectionString)
   if (FILE_PARAMS.some((param) => searchParams.has(param))) {
@@ -99,6 +95,7 @@ export const assertReachable = async (connectionString: string) => {
         'The cloud proxy cannot sign in with AWS, OIDC or Kerberos credentials. Run `tamery machine` or open this connection in the desktop app.',
     })
   }
+  // oxlint-disable-next-line tamery/no-comments
   // An SRV name has no address of its own: the servers it lists are checked by `guardedConnect` as the driver dials them.
   if (host && scheme === SRV_SCHEME) {
     return

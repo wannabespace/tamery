@@ -108,10 +108,12 @@ export const TableHeaderCell = ({
             gridColumn.pinned && 'bg-background z-10',
             isDragging && 'bg-background z-10 rounded-md shadow-md'
           )}
+          // oxlint-disable-next-line tamery/no-comments
           // Read on press: the press blurs an open cell edit, which commits and clears it before the click.
           onPointerDownCapture={() => {
             pressClosedEditor.current = !!cursor.store.get().edit
           }}
+          // oxlint-disable-next-line tamery/no-comments
           // Focusing the grid without a cursor places one on the first cell and scrolls to it, away from the pressed column.
           onMouseDown={(event) => {
             if (!cursor.store.get().cursor && isHeaderPress(event)) {

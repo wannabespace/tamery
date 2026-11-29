@@ -32,7 +32,8 @@ export const workspaceSelection = {
     ) ??
     workspaces.at(0) ??
     null,
-  /** Where a new connection lands: the active workspace, or Personal when the user only views it, since the server rejects a workspace the user cannot edit. */
+  // oxlint-disable-next-line tamery/no-comments
+  /** Personal when the user only views the active workspace: the server rejects a workspace the user cannot edit. */
   target: (workspaces: Workspace[]) => {
     const current = workspaceSelection.current(workspaces)
 

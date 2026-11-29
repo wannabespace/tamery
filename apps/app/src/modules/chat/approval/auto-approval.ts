@@ -15,13 +15,12 @@ import { queryClient } from '~/lib/query-client'
 import { approvalModeValue } from '../stores'
 import { chatToolRuns } from '../tools/chat-tools'
 
-/** `checking` while the judge reads the change, then `run` while it runs; a change Auto would not run is answered as skipped instead. */
 type AutoApproval = 'checking' | 'run'
 
-/** What Auto is doing, by tool call; its card shows it. */
 export const autoApprovalsStore = createStore<Record<string, AutoApproval>>({})
 
-/** The card's row estimate, cancelled before a run: the pool holds one connection. */
+// oxlint-disable-next-line tamery/no-comments
+// Cancel before a run: the pool holds one connection.
 export const estimateKey = (toolCallId: string) => [
   'agent-estimate',
   toolCallId,
@@ -29,7 +28,6 @@ export const estimateKey = (toolCallId: string) => [
 
 const verdicts = new Map<string, StatementVerdict>()
 
-/** The judge's verdict on the change, for the user's Run or Decline to be measured against. */
 export const getJudgedVerdict = (toolCallId: string) => verdicts.get(toolCallId)
 
 const setApproval = (toolCallId: string, approval: AutoApproval) =>
@@ -41,7 +39,6 @@ const setApproval = (toolCallId: string, approval: AutoApproval) =>
 const forget = (toolCallId: string) =>
   autoApprovalsStore.set((approvals) => omit(approvals, [toolCallId]))
 
-/** Auto mode for one change: the judge reads it against the user's request and it runs when the judge is sure enough, more so for a change to existing data; otherwise it is skipped, so the agent goes on and the user can run it from its card. It runs where the window answers the call, so a chat out of view or a subagent's closed panel still runs it, and again from a card for a call no window judged yet (after a reload, or Auto switched on). Once per call. */
 export const autoApprove = async ({
   chat,
   connectionResourceId,
@@ -71,7 +68,6 @@ export const autoApprove = async ({
   const run = async () => {
     setApproval(toolCallId, 'run')
     await queryClient.cancelQueries({ queryKey: estimateKey(toolCallId) })
-    // A failed run answers the call with its error, which its card shows and the agent can fix.
     await silently(() =>
       chatToolRuns.write({
         approved: true,

@@ -38,6 +38,7 @@ const query = createQuery({
         .select([
           'database',
           'table',
+          // oxlint-disable-next-line tamery/no-comments
           // name is "<policy> ON <db>.<table>"; DROP takes the short name.
           'short_name as name',
           'is_restrictive',

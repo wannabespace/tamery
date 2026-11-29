@@ -3,6 +3,7 @@ import { sql } from 'kysely'
 
 import { createQuery } from '~/core/runtime/query'
 
+// oxlint-disable-next-line tamery/no-comments
 // The schema's first table is created right after, in another user's schema, and opened in a tab.
 const ORACLE_SCHEMA_PRIVILEGES = [
   'CREATE USER',
@@ -21,9 +22,8 @@ export const createSchemaQuery = (schema: string) =>
       mongodb: unsupported('Schemas'),
       mssql: (db) => db.schema.createSchema(schema).execute(),
       mysql: (db) => db.schema.createSchema(schema).execute(),
-      // NO AUTHENTICATION is 18c and up, so a schema-only user is a locked account with a
-      // password nobody knows. Without a quota on the default tablespace, its tables are
-      // created but refuse every row.
+      // oxlint-disable-next-line tamery/no-comments
+      // NO AUTHENTICATION is 18c and up, so a schema-only user is a locked account with a password nobody knows. Without a quota on the default tablespace, its tables are created but refuse every row.
       oracle: async (db) => {
         const held = await db
           .selectFrom('SESSION_PRIVS')

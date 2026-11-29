@@ -10,6 +10,7 @@ export const healthRouter = new Hono().get('/', async (c) => {
 
   if (database.isErr()) {
     logDriverError(toError(database.error.cause))
+    // oxlint-disable-next-line tamery/no-comments
     // Public route: the driver's message can name the database host, so it stays in the logs.
     return c.json({ status: 'error' }, 500)
   }

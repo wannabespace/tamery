@@ -20,7 +20,8 @@ import { document, runCall } from './runners'
 const evaluate = (text: string, node: Expression) => {
   const source = text.slice(node.start, node.end)
   const parsed: unknown = parseShellValue(source, { mode: 'loose' })
-  // The parser answers an expression it refuses (a function, a variable) with an empty string instead of throwing.
+  // oxlint-disable-next-line tamery/no-comments
+  // The parser answers an expression it refuses with an empty string instead of throwing.
   if (
     parsed === '' &&
     !(node.type === 'Literal' || node.type === 'TemplateLiteral')
@@ -74,7 +75,8 @@ const applyStep = (cursor: QueryCursor, method: CursorMethod, arg: unknown) => {
       break
     }
   }
-  // The parser allows these after aggregate() too, where they do not exist; `in` narrows to the find() cursor that has them.
+  // oxlint-disable-next-line tamery/no-comments
+  // The parser allows these after aggregate() too; `in` narrows to the find() cursor that has them.
   if ('allowDiskUse' in cursor) {
     switch (method) {
       case 'allowDiskUse': {
@@ -103,7 +105,6 @@ const applyStep = (cursor: QueryCursor, method: CursorMethod, arg: unknown) => {
   throw new TypeError(`.${method}() does not apply to this cursor.`)
 }
 
-// One document past maxRows lets resultSet flag truncation; closing the cursor stops the read without side effects.
 const readCursor = async (cursor: QueryCursor, maxRows: number) => {
   const docs: Document[] = []
   for await (const doc of cursor) {
@@ -153,7 +154,8 @@ const hasWriteStage = (node: unknown): boolean => {
   return false
 }
 
-// getEffect reads syntax only, so a $out/$merge assembled from BSON constructors slips past it; scanning the evaluated pipeline catches it before a read-only run.
+// oxlint-disable-next-line tamery/no-comments
+// Security: getEffect reads syntax only, so a $out/$merge built from BSON constructors slips past it.
 const writesWhenRun = (call: MongoCall, args: unknown[]) =>
   getEffect(call) !== 'read' ||
   (call.method === 'aggregate' && args.some(hasWriteStage))
@@ -186,10 +188,12 @@ export const runScript = async (
     )
   }
 
-  // The query id rides along as each call's comment, so currentOp can find the operation to kill.
+  // oxlint-disable-next-line tamery/no-comments
+  // currentOp finds the operation by the query id each call carries as its comment.
   const cancel = async () => {
     const admin = client.db('admin')
     const ownOperation = { $ownOps: true, 'command.comment': queryId }
+    // oxlint-disable-next-line tamery/no-comments
     // A command's name must be its first key.
     const { inprog } = await admin.command({ currentOp: 1, ...ownOperation })
     await Promise.all(
@@ -200,7 +204,8 @@ export const runScript = async (
   }
   const options = {
     ...(queryId && { comment: queryId }),
-    // Promoted, a Double, an Int32 and a Long all read as one JS number, so `rowsOf` could not keep an integral Double typed.
+    // oxlint-disable-next-line tamery/no-comments
+    // Promoted, Double, Int32 and Long all read as one JS number, so `rowsOf` could not keep an integral Double typed.
     promoteValues: false,
     ...(session && { session }),
   }

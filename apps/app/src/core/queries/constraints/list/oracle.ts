@@ -9,6 +9,7 @@ import type { LISTED_CONSTRAINT_TYPES } from '../shape'
 export const oracleConstraints = (db: Kysely<OracleDatabase>) =>
   db
     .selectFrom('ALL_CONSTRAINTS as c')
+    // oxlint-disable-next-line tamery/no-comments
     // A check naming no column has no ALL_CONS_COLUMNS row, and still lists.
     .leftJoin('ALL_CONS_COLUMNS as cc', (join) =>
       join
@@ -44,7 +45,8 @@ export const oracleConstraints = (db: Kysely<OracleDatabase>) =>
       'c.DELETE_RULE as onDelete',
       eb.lit(null).as('onUpdate'),
       'c.SEARCH_CONDITION_VC as expression',
-      // DEFERRABLE, DISABLE and NOVALIDATE have no field in the form, and a drop-and-add would leave them behind.
+      // oxlint-disable-next-line tamery/no-comments
+      // DEFERRABLE, DISABLE and NOVALIDATE have no form field; a drop-and-add would lose them.
       eb
         .case()
         .when(
@@ -65,6 +67,7 @@ export const oracleConstraints = (db: Kysely<OracleDatabase>) =>
       type: (typeof LISTED_CONSTRAINT_TYPES)[number]
     }>()
     .where('c.CONSTRAINT_TYPE', 'in', ['P', 'U', 'R', 'C'])
+    // oxlint-disable-next-line tamery/no-comments
     // A column's NOT NULL is a system-named check; the column, not this list, owns it.
     .where((eb) =>
       eb.or([

@@ -26,6 +26,7 @@ export interface FunctionShape {
   args: string
   behavior: string
   body: string
+  // oxlint-disable-next-line tamery/no-comments
   // Options the form does not show (STRICT, PARALLEL, COST, SET …); an edit drops them unless re-emitted.
   extras: string
   kind: RoutineKind
@@ -73,12 +74,14 @@ export const getFunctionBodyTemplate = ({
     return 'BEGIN\n  RETURN 0;\nEND'
   }
 
+  // oxlint-disable-next-line tamery/no-comments
   // T-SQL rejects a block holding no statement; MySQL takes one.
   return dialect === Dialect.MSSQL
     ? 'BEGIN\n  SET NOCOUNT ON;\nEND'
     : 'BEGIN\n\nEND'
 }
 
+// oxlint-disable-next-line tamery/no-comments
 // SQL Server's CREATE OR ALTER and Oracle's CREATE OR REPLACE also rewrite the arguments and the return type.
 export const replacesRoutine = (
   saved: {
@@ -98,7 +101,8 @@ export const replacesRoutine = (
       (saved.returnType ?? '') !== shape.returnType))
 
 export interface RoutineTarget {
-  // pg_get_function_identity_arguments output, the form DROP expects
+  // oxlint-disable-next-line tamery/no-comments
+  // pg_get_function_identity_arguments output, the form DROP expects.
   identity?: string
   kind: RoutineKind
   name: string
@@ -137,6 +141,7 @@ export const createFunctionStatements = ({
       : sql``
 
   return {
+    // oxlint-disable-next-line tamery/no-comments
     // T-SQL takes procedure parameters bare; empty parentheses are a syntax error.
     mssql: sql`
       ${replace ? sql`CREATE OR ALTER` : sql`CREATE`} ${routine} ${shape.kind === 'function' ? sql`(${args})` : args} ${returns}
@@ -146,6 +151,7 @@ export const createFunctionStatements = ({
       CREATE ${mysqlDefiner(definer)} ${routine}(${args}) ${returns} ${behavior} ${extras}
       ${body}
     `,
+    // oxlint-disable-next-line tamery/no-comments
     // PL/SQL rejects empty parentheses.
     oracle: sql`${replace ? sql`CREATE OR REPLACE` : sql`CREATE`} ${routine}${shape.args ? sql`(${args})` : sql``} ${shape.kind === 'function' ? sql`RETURN ${sql.raw(shape.returnType)}` : sql``} ${extras} IS
 ${body}`,
@@ -212,6 +218,7 @@ const closingParen = (words: string[], open: number) => {
   return -1
 }
 
+// oxlint-disable-next-line tamery/no-comments
 // Null means the header cannot be read back (wrapped source, no IS/AS), so the routine opens read-only.
 export const oracleRoutineParts = (source: string) => {
   const { name, tokens } = plsqlHeader(source)

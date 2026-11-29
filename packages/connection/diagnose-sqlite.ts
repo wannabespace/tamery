@@ -6,7 +6,6 @@ import { isLocalHost } from './hosts'
 
 const TURSO_HOST = /\.turso\.io\.?$/iu
 
-/** Every `libsql://` URL parses as Turso, a self-hosted libSQL server's too. */
 const isTurso = ({ host }: ConnectionParts) => TURSO_HOST.test(host)
 
 const NO_ANSWER_HINT =
@@ -30,8 +29,8 @@ const getUnreachableDiagnosis = (parts: ConnectionParts) => {
 const RULES: Omit<DiagnosisRule, 'engine'>[] = [
   {
     diagnose: ({ parts }) => getUnreachableDiagnosis(parts),
-    // D1's and libSQL's transport failure, before the network rules, which would blame D1's fixed Cloudflare host.
-    // Also reads the socket code `d1.ts` puts after it.
+    // oxlint-disable-next-line tamery/no-comments
+    // Before the network rules, which would blame D1's fixed Cloudflare host; also matches the socket code `d1.ts` appends.
     match: /^fetch failed(?:: [A-Z_]+)?$/iu,
     offline: 'host',
     providers: [Provider.CloudflareD1, Provider.Turso],

@@ -21,7 +21,6 @@ import { connectTo } from './instances'
 import type { DuckdbTransport } from './run'
 import { DUCKDB } from './run'
 
-/** The JSON converter, but a map reads as an object, which casts back through JSON, and an interval as DuckDB's own text, which a cell writes back as is. */
 const getConverter = memoize((): DuckDBValueConverter<Json> => {
   const { DuckDBTypeId, JsonDuckDBValueConverter, objectArrayFromMapValue } =
     duckdbDriver.load()
@@ -55,7 +54,6 @@ const toInput = (value: unknown): DuckDBValue => {
   return (value ?? null) as DuckDBValue
 }
 
-/** A RETURNING write makes all its changes before its first row, so stopping past `maxRows` leaves nothing half done. */
 const readSet = async (
   result: DuckDBResult,
   maxRows: number
@@ -72,7 +70,8 @@ const readSet = async (
         rows: [],
       }
     }
-    // A JSON column reads as text, and its type reaches the converter without the alias that says so.
+    // oxlint-disable-next-line tamery/no-comments
+    // The converter gets a JSON column's type without its alias, so it is read here.
     const json = result.columnTypes().map((type) => type.alias === 'JSON')
     const rows: unknown[][] = []
     for await (const chunk of result.yieldConvertedRows(getConverter())) {
@@ -89,12 +88,12 @@ const readSet = async (
     }
     return { affectedRows: NO_ROW_COUNT, columns: result.columnNames(), rows }
   } finally {
+    // oxlint-disable-next-line tamery/no-comments
     // A result left unread blocks its connection's next statement.
     result.closeSync()
   }
 }
 
-/** The driver binds values to one statement, so a text without them runs one statement at a time. */
 const statementTexts = (sql: string, values: unknown[]) =>
   values.length > 0
     ? [sql]
@@ -145,7 +144,6 @@ const runOn = async (
   }
 }
 
-/** DuckDB reports no transaction state, so a session reads it from its own SQL; an error inside a transaction aborts it until a rollback. */
 const sessionOn = async (
   connectionString: string,
   opener: string | null,

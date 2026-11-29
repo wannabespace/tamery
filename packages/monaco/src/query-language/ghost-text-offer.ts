@@ -15,7 +15,8 @@ export const needsLeadingSpace = (
   if (!typed) {
     return false
   }
-  // An explicit ask sends the model a space after the word, so its reply, `*` included, follows one.
+  // oxlint-disable-next-line tamery/no-comments
+  // Sync with ghost-text.ts: an explicit ask sends a space after the word, so the reply, `*` included, follows one.
   if (explicit) {
     return !LEADING_SPACE.test(reply)
   }

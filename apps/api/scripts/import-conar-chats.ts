@@ -5,6 +5,7 @@ import { chats, chatsMessages, chatsMessagesParts } from '@tamery/db/schema'
 import { resolveKeyring } from '@tamery/db/utils'
 import { sql } from 'drizzle-orm'
 
+// oxlint-disable-next-line tamery/no-comments
 // Chat v2 runs without tools: replaying Conar's tool calls makes the provider reject the request.
 const IMPORTED_PART_TYPES = new Set<AppMessagePart['type']>([
   'reasoning',

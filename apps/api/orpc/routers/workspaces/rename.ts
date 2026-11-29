@@ -44,6 +44,7 @@ export const rename = orpc
       throw errors.FORBIDDEN()
     }
 
+    // oxlint-disable-next-line tamery/no-comments
     // Each member's row carries their own role, so one payload can't go to all of them.
     const userIds = await workspaceMemberIds(input.workspaceId)
     await Promise.all(

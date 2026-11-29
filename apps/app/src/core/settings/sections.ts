@@ -25,7 +25,8 @@ import { KeyboardSettings } from './keyboard'
 import { SchemaNotesSettings } from './schema-notes'
 import { WorkspaceSettings } from './workspace'
 
-// Listed in group order: the sidebar prints a group's label above the first of its pages. `keywords` are the page's group and row titles, which the sidebar search matches too, so keep them in step with the page.
+// oxlint-disable-next-line tamery/no-comments
+// Listed in group order: the sidebar labels a group above its first page. `keywords` are the page's group and row titles, which the sidebar search matches too, so keep them in step with the page.
 export const settingsSections = [
   {
     component: AccountSettings,

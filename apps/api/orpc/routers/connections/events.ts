@@ -17,6 +17,7 @@ import {
 
 import { publisher as resourcesPublisher } from '../connections-resources/events'
 
+// oxlint-disable-next-line tamery/no-comments
 /** A device persists synced rows as-is, so the string reaches it only through `resolve`. */
 export const syncedColumns = omit(getColumns(connections), ['connectionString'])
 

@@ -10,10 +10,8 @@ const SSH_SECRET_PARAMS = [
   SSH_PARAMS.passphrase,
 ] as const
 
-/**
- * Sync with the secret params `ssl/*.ts` and `ssh/` read, and the ones ClickHouse (`http_header_*`) and MongoDB take
- * straight from the string. `sslkey` stays out: the drivers read it as a file path.
- */
+// oxlint-disable-next-line tamery/no-comments
+// Sync with the secret params `ssl/*.ts`, `ssh/`, ClickHouse (`http_header_*`) and MongoDB read. `sslkey` stays out: it is a file path.
 const SECRET_PARAMS = [
   ...SSH_SECRET_PARAMS,
   'access_token',
@@ -33,9 +31,9 @@ const getUrl = (connectionString: string) => {
   return url
 }
 
-/** `strip` empties a secret rather than dropping it, so another device knows which ones to ask for. */
+// oxlint-disable-next-line tamery/no-comments
+// `strip` empties a secret rather than dropping it, so another device knows which ones to ask for.
 export const connectionSecrets = {
-  /** What the server may hold of a string under the connection's sync type. */
   forSync: (connectionString: string, syncType: SyncType) => {
     if (syncType === SyncType.CloudWithoutConnectionString) {
       return null
@@ -44,7 +42,6 @@ export const connectionSecrets = {
       ? new SafeURL(connectionString.trim()).toString()
       : connectionSecrets.strip(connectionString.trim())
   },
-  /** Equal but for the database and secrets: the same host, port, user, proxy, TLS and every other option. */
   isSameServer: (a: string, b: string) => {
     const [first, second] = [a, b].map((value) => {
       const stripped = getUrl(connectionSecrets.strip(value))
@@ -54,7 +51,6 @@ export const connectionSecrets = {
     })
     return first === second
   },
-  /** Keeps the database password and the SSL key passphrase: a copied string must still connect from another client. */
   copyable: (connectionString: string) => {
     const url = getUrl(connectionString)
     for (const param of SSH_SECRET_PARAMS) {
@@ -66,12 +62,8 @@ export const connectionSecrets = {
     const params = lowercaseKeys(searchParams)
     return SECRET_PARAMS.filter((param) => params.get(param) === '')
   },
-  /**
-   * `isPasswordExists` is the synced connection's flag: an empty synced password is only a stripped one while it is set,
-   * otherwise another device removed it. Secrets restore only while nothing but the database changed: anyone who can edit
-   * a shared connection could otherwise point it at their own host (or route it through a MongoDB `proxyHost`, or turn
-   * TLS off) and have this device send them there.
-   */
+  // oxlint-disable-next-line tamery/no-comments
+  // Security: secrets restore only while nothing but the database changed, or an editor of a shared connection could point this device's secrets at their own host.
   restore: (
     connectionString: string,
     { isPasswordExists, local }: { isPasswordExists: boolean; local: string }

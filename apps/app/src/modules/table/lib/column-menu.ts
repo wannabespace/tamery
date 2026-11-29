@@ -37,7 +37,8 @@ export interface ColumnActions {
   sortable?: boolean
 }
 
-/** Reads the page store once, so build it when the menu opens. */
+// oxlint-disable-next-line tamery/no-comments
+// Reads the page store once, so build it when the menu opens.
 export const columnMenuItems = ({
   anchor,
   column,

@@ -4,7 +4,6 @@ import { workspaceEncryptionKeys } from '@tamery/db/schema'
 
 import { runColumnKeyRotation } from './column-key'
 
-// USER_KEY_SECRET wraps every per-workspace connection key in workspace_encryption_keys.
 await runColumnKeyRotation({
   columns: [
     {

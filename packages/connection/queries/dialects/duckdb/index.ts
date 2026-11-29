@@ -10,7 +10,8 @@ import { fileTransport } from './file'
 import { motherduckTransport } from './motherduck'
 import type { DuckdbTransport } from './run'
 
-/** Only an empty host opens a file, whatever the scheme says, so no server ever opens one on its own disk. */
+// oxlint-disable-next-line tamery/no-comments
+// Security: only an empty host opens a file, whatever the scheme says, so no server opens one on its own disk.
 const getTransport = (connectionString: string): DuckdbTransport => {
   const { host, scheme } = readConnectionString(connectionString)
   if (!host) {
@@ -24,7 +25,6 @@ const getTransport = (connectionString: string): DuckdbTransport => {
   return motherduckTransport
 }
 
-/** DuckDB has only snapshot isolation, so a transaction's isolation level is left out of its opener. */
 export const query = {
   ...transactionQueries,
 

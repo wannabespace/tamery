@@ -3,7 +3,6 @@ import { type } from 'arktype'
 
 import pkg from '../package.json' with { type: 'json' }
 
-// The build inlines the URLs; only a run from source looks them up.
 if (!import.meta.env.API_URL) {
   setupPortlessEnvs({
     API_URL: 'api.local.tamery',

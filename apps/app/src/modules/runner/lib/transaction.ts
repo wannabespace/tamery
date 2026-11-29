@@ -43,7 +43,6 @@ const state = memoize((_tab: RunnerTab) =>
   createStore<OpenTransaction | null>(null)
 )
 
-// A reload loses every open transaction (the desktop main process rolls them back), so the next load says so.
 const openTxIds = createWebStorageValue({
   defaultValue: [],
   key: 'runner-open-transactions',
@@ -96,6 +95,7 @@ const open = async (
     )
   }
   const { txId } = session.value
+  // oxlint-disable-next-line tamery/no-comments
   // A newer run aborted this one while it connected and may already hold the tab's session.
   if (params.signal?.aborted) {
     await silently(() => provider.rollbackTransaction({ txId }))
@@ -156,7 +156,6 @@ const sync = async (
   state(tab).set((item) => item && { ...item, failed })
 }
 
-/** The statement's SQL runs verbatim: a `BEGIN` left open moves the tab onto a session of its own until the database reports its transaction over. */
 const run = async ({
   connectionResource,
   params,
@@ -180,13 +179,13 @@ const run = async ({
   const sets: ResultSet[] = []
   const last = { failed: true, text: statement.text }
   try {
-    // A `BEGIN … COMMIT` group goes one statement at a time: MySQL rejects several in one string.
+    // oxlint-disable-next-line tamery/no-comments
+    // One statement at a time: MySQL rejects several in one string.
     for (const part of language.split(statement.text, {
       groupTransactions: false,
     })) {
       last.text = part.text
-      // Sequential by design: the statements run in order on the session's connection.
-      // oxlint-disable-next-line no-await-in-loop
+      // oxlint-disable-next-line no-await-in-loop -- statements run in order on the session's connection
       const partSets = await customQuery({ query: part.text }).run({
         ...params,
         txId,
@@ -210,7 +209,6 @@ const run = async ({
   return sets
 }
 
-/** The statement of a `BEGIN … COMMIT` block whose turn it is: the one after the last of the block's statements that ran in the tab's transaction, else its opener. */
 const step = ({
   dialect,
   statement,

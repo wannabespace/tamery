@@ -6,6 +6,7 @@ import {
 } from 'kysely'
 
 export class MssqlQueryCompiler extends DefaultMssqlQueryCompiler {
+  // oxlint-disable-next-line tamery/no-comments
   // A NULL parameter is typed nvarchar, which SQL Server refuses to convert to varbinary.
   protected override appendValue(value: unknown) {
     if (value === null) {

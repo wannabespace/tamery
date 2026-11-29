@@ -16,7 +16,6 @@ const ofProvider = (userId: string, provider: AiKeyProvider) =>
   and(eq(aiKeys.userId, userId), eq(aiKeys.provider, provider))
 
 export const aiKey = {
-  /** The keys calls run on, the first connected first. */
   enabled: (userId: string): Promise<AiKey[]> =>
     db
       .select({ key: aiKeys.key, provider: aiKeys.provider })
@@ -47,7 +46,6 @@ export const aiKey = {
     db.update(aiKeys).set({ enabled }).where(ofProvider(userId, provider)),
 }
 
-/** Who pays for a call: the user's own keys, else Tamery. `key` is the first of them, which the chat's helper calls run on. A user with a key runs every call on one of their keys, so each is recorded as `ownKey`: AI usage shows it while it never counts toward the budget or spends credits. */
 const getAiPayer = (keys: AiKey[]) => {
   const [key = TAMERY_ACCOUNT] = keys
   const scoped = (scope: Omit<AiUsageScope, 'ownKey'>) => ({
@@ -68,7 +66,8 @@ const getAiPayer = (keys: AiKey[]) => {
 
 export type AiPayer = ReturnType<typeof getAiPayer>
 
-/** The payer of an AI call: the keys permissions were checked against, so a key turned off since never moves the call to Tamery, else Tamery while the plan's budget or credits last; null when neither pays. */
+// oxlint-disable-next-line tamery/no-comments
+// Pays with the keys permissions were checked against, so a key turned off since never moves the call to Tamery.
 export const payForAi = async (context: {
   aiKeys: AiKey[]
   subscription: Parameters<typeof credits.canUseAi>[1]

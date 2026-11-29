@@ -23,7 +23,8 @@ const SERVER_TRANSPORTS: Partial<Record<Provider, SqliteTransport>> = {
   [Provider.Turso]: libsqlTransport,
 }
 
-/** Only an empty host opens a file, whatever the scheme says, so no server ever opens one on its own disk. */
+// oxlint-disable-next-line tamery/no-comments
+// Security: only an empty host opens a file, whatever the scheme says, so no server opens one on its own disk.
 const getTransport = (connectionString: string) => {
   const { host, scheme } = readConnectionString(connectionString)
   if (!host) {
@@ -39,7 +40,8 @@ const getTransport = (connectionString: string) => {
   return transport
 }
 
-/** Turso and D1 let a read-only transaction write, so every transport refuses a write before sending it. */
+// oxlint-disable-next-line tamery/no-comments
+// Turso and D1 let a read-only transaction write, so every transport refuses a write before sending it.
 const readingOnly =
   (run: RunStatements): RunStatements =>
   (texts, values, maxRows) =>
@@ -92,6 +94,7 @@ export const query = {
             await tx.release()
           }
         }
+        // oxlint-disable-next-line tamery/no-comments
         // A lone BEGIN or COMMIT would act on a connection the next statement never sees.
         if (
           texts.some(
@@ -117,7 +120,6 @@ export const query = {
   openSession: handleQueryError(({ connectionString, ownerId }) => {
     const { openSession } = getTransport(connectionString)
     if (!openSession) {
-      // The runner wraps it in its own advice to run the whole block.
       return Promise.reject(
         new Error('this database keeps no transaction open between requests')
       )

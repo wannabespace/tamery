@@ -73,7 +73,8 @@ export const RenameChatDialog = ({
   onOpenChange,
   open,
 }: {
-  /** Kept after closing, so the form stays in place while the dialog animates out. */
+  // oxlint-disable-next-line tamery/no-comments
+  // Keep it after closing, so the form stays in place while the dialog animates out.
   chat: { id: string; title: string } | null
   onOpenChange: (open: boolean) => void
   open: boolean

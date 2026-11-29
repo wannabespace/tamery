@@ -9,7 +9,6 @@ import type {
 } from './run'
 import { toOutput } from './run'
 
-/** A RETURNING write makes all its changes on the first step, so stopping past `maxRows` leaves nothing half done. */
 const runOn = (
   db: DatabaseSync,
   texts: string[],
@@ -18,6 +17,7 @@ const runOn = (
 ): Awaited<ReturnType<RunStatements>> =>
   texts.map((text) => {
     const statement = db.prepare(text)
+    // oxlint-disable-next-line tamery/no-comments
     // Not the constructor's readBigInts/returnArrays: Node 22.16, the CLI's floor, ignores them.
     statement.setReadBigInts(true)
     statement.setReturnArrays(true)
@@ -49,6 +49,7 @@ const sessionOn = (db: DatabaseSync): SqliteTransaction => ({
 export const fileTransport = {
   openSession: (connectionString) => sessionOn(openDatabase(connectionString)),
 
+  // oxlint-disable-next-line tamery/no-comments
   // A handle per call: a cached one keeps reading a file another tool deleted and recreated.
   run: (connectionString, texts, values, maxRows) => {
     using db = openDatabase(connectionString)

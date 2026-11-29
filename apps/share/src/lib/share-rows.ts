@@ -22,6 +22,7 @@ export const shareRowsQueryOptions = (id: string) =>
     initialPageParam: 1,
     queryFn: ({ pageParam }) => getShare({ data: { id, page: pageParam } }),
     queryKey: shareRowsQueryKey(id),
+    // oxlint-disable-next-line tamery/no-comments
     // Refetching an infinite query refetches every loaded page, each a read of the owner's database.
     refetchInterval: ({ state }) =>
       state.data?.pages.length === 1 && state.data.pages[0]

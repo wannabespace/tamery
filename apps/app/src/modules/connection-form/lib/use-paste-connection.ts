@@ -28,7 +28,8 @@ const DUCKDB_MAGIC = 'DUCK'
 const DUCKDB_MAGIC_OFFSET = 8
 
 const getDatabaseFileType = async (file: File) => {
-  // One character per byte: a DuckDB file's binary checksum would decode to fewer as UTF-8, moving its magic.
+  // oxlint-disable-next-line tamery/no-comments
+  // One character per byte: as UTF-8 a DuckDB file's binary checksum decodes to fewer, moving its magic.
   const header = new TextDecoder('latin1').decode(
     await file.slice(0, SQLITE_HEADER.length).arrayBuffer()
   )

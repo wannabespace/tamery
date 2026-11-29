@@ -28,7 +28,6 @@ export interface RunnerStatement {
 }
 
 export interface RunnerError {
-  /** `block`: a `BEGIN … COMMIT` block the failure rolled back whole; `connection`: no fix to the SQL makes the run start. */
   kind: 'block' | 'connection' | 'statement'
   message: string
 }
@@ -54,7 +53,8 @@ const MAX_RESULT_ROWS = 10_000
 
 export const runnerResultsOptions = ({ resourceId, tabId }: RunnerTab) =>
   queryOptions<RunnerRun>({
-    // Results outlive the view: switching tabs must not drop them. Closing the tab removes them.
+    // oxlint-disable-next-line tamery/no-comments
+    // Results must outlive the view: switching tabs must not drop them; closing the tab removes them.
     gcTime: Number.POSITIVE_INFINITY,
     queryFn: skipToken,
     queryKey: ['query-runner', resourceId, tabId],
@@ -216,6 +216,7 @@ export const runStatements = async ({
   publish()
 
   const [first] = statements
+  // oxlint-disable-next-line tamery/no-comments
   // Read before any await: every statement runs where the run started, even when Runs on changes meanwhile.
   const runsOn = getConnectionRunsOn(connectionResource.connectionId)
   const paramsResult = await Result.tryPromise(async () => ({
@@ -250,8 +251,7 @@ export const runStatements = async ({
         continue
       }
       const ranAt = Date.now()
-      // Sequential by design: statements run in order on one connection.
-      // oxlint-disable-next-line no-await-in-loop
+      // oxlint-disable-next-line no-await-in-loop -- statements run in order on one connection
       const results = await runOne({
         connectionResource,
         params,
@@ -290,6 +290,7 @@ export const runStatements = async ({
     statements: statements.length,
     stopped: signal.aborted,
   })
+  // oxlint-disable-next-line tamery/no-comments
   // The pool sees none of an open transaction's writes and would wait on its locks; closing it refreshes instead.
   if (dialect && !runnerTransaction.state(tab).get()) {
     refreshAfterRun(

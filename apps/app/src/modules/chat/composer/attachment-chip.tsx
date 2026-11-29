@@ -39,6 +39,7 @@ const useFile = (url: string, chip: RefObject<HTMLDivElement | null>) => {
   const ref = parseAttachmentRef(url)
   const isInView = useInView(chip, { once: true })
   const { data, status } = useQuery({
+    // oxlint-disable-next-line tamery/no-comments
     // An object URL is never revoked, so the query must outlive every chip showing it.
     gcTime: Infinity,
     queryFn:
@@ -79,6 +80,7 @@ export const AttachmentChip = ({
     if (!file) {
       return
     }
+    // oxlint-disable-next-line tamery/no-comments
     // The desktop app refuses new windows, so a PDF is saved rather than shown.
     const link = document.createElement('a')
     link.href = file.url

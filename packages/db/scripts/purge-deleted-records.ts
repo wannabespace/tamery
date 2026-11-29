@@ -6,6 +6,7 @@ import { S3Client } from 'bun'
 import { and, eq, lt, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/node-postgres'
 
+// oxlint-disable-next-line tamery/no-comments
 // Only this schema file: the chats schema reaches `../env`, which asserts secrets this job does not have.
 import { deletedRecords } from '../schema/deleted-records'
 
@@ -28,6 +29,7 @@ const bucket = new S3Client({
   secretAccessKey: env.S3_SECRET_ACCESS_KEY,
 })
 
+// oxlint-disable-next-line tamery/no-comments
 // One cutoff for both steps: a copy that turns old between them would lose its row and keep its files.
 const expired = lt(
   deletedRecords.deletedAt,
@@ -43,6 +45,7 @@ const deleteFiles = async (prefix: string): Promise<void> => {
   await deleteFiles(prefix)
 }
 
+// oxlint-disable-next-line tamery/no-comments
 // Files go before the copies: a failed delete leaves the chat's copy for the next run to try again, never files no copy points to.
 const chats = await db
   .select({

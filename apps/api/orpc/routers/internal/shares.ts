@@ -84,12 +84,14 @@ export const shares = {
         !connection?.connectionString ||
         connection.syncType !== SyncType.Cloud ||
         (share.expiresAt && share.expiresAt <= new Date()) ||
+        // oxlint-disable-next-line tamery/no-comments
         // Revoking a demoted author's shares can race their creation, so the author's role is checked on every read too.
         !(await isWorkspaceEditor(share.userId, connection.workspaceId))
       ) {
         throw errors.NOT_FOUND()
       }
 
+      // oxlint-disable-next-line tamery/no-comments
       // Signed over the hash, so changing the password turns away every viewer who unlocked with the old one.
       const token = share.passwordHash
         ? new Bun.CryptoHasher('sha256', env.BETTER_AUTH_SECRET)

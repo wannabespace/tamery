@@ -167,6 +167,7 @@ export const CellField = ({
 }) => {
   const cursor = useGridCursorContext()
   const { dialect } = cursor
+  // oxlint-disable-next-line tamery/no-comments
   // State, not a ref: the portal mounts the popup a render after this one, and the hotkeys must bind once it exists.
   const [popup, setPopup] = useState<HTMLDivElement | null>(null)
   const edit = useSubscription(cursor.store, {
@@ -232,6 +233,7 @@ export const CellField = ({
   return (
     <Popover
       open
+      // oxlint-disable-next-line tamery/no-comments
       // Not a hotkey: the popover swallows Escape before the document sees it.
       onOpenChange={(_, { reason }) =>
         reason === 'escape-key' && cursor.cancel()
@@ -247,6 +249,7 @@ export const CellField = ({
         finalFocus={false}
         className={cn(
           'min-h-(--anchor-height) overflow-hidden data-closed:animate-none data-open:animate-none',
+          // oxlint-disable-next-line tamery/no-comments
           // A textarea's min-content is its longest unbroken run, so only a fixed width keeps it wrapping.
           !language &&
             (column.foreign
@@ -257,7 +260,6 @@ export const CellField = ({
             'w-max min-w-[max(var(--anchor-width),--spacing(72))]'
         )}
         onBlur={(event) => {
-          // Leaving the window, or moving focus inside the field, is not leaving the cell.
           const blurred = event.target
           if (
             document.hasFocus() &&
@@ -267,6 +269,7 @@ export const CellField = ({
             requestAnimationFrame(() => blurred.focus())
           }
         }}
+        // oxlint-disable-next-line tamery/no-comments
         // React bubbles portal events to the grid, whose context menu would open over the field.
         onContextMenu={(event) => event.stopPropagation()}
       >

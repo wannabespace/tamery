@@ -8,7 +8,6 @@ import {
   machinePairings,
 } from '~/core/runtime/machine/pairing'
 
-/** The title bar stays usable over a failed connection: picking another place to run it, or connecting its machine, outdates the error. */
 export const useRetryOnRouteChange = (retry: () => void) => {
   const { resourceId } = useConnectionParams()
   const onRouteChange = useEffectEvent(retry)

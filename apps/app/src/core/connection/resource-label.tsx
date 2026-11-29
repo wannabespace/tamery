@@ -7,7 +7,6 @@ import { connectionCurrentDatabaseQueryOptions } from '~/core/queries/connection
 import { useFetchingConfig } from './fetching'
 import type { Connection } from './sync'
 
-/** A resource whose string names no database shows the one the server opens, or No database where the server opens none (MySQL); `prefix` renders only beside a label, so nothing is left behind while the server can't be asked. */
 export const ResourceLabel = ({
   connection,
   name,

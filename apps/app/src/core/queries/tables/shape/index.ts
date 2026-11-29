@@ -52,6 +52,7 @@ export type Db = Kysely<any>
 
 const LOW_CARDINALITY = 'LowCardinality('
 
+// oxlint-disable-next-line tamery/no-comments
 // ClickHouse needs Nullable() inside LowCardinality(), never around it.
 export const clickhouseColumnType = ({
   nullable,
@@ -121,6 +122,7 @@ export const renameTableStatement = (
   db: Db,
   { newName, schema, table }: TableTarget & { newName: string }
 ) => {
+  // oxlint-disable-next-line tamery/no-comments
   // MySQL's ALTER TABLE refuses a view; RENAME TABLE takes both.
   if (dialect === Dialect.ClickHouse || dialect === Dialect.MySQL) {
     return sql`RENAME TABLE ${sql.id(schema, table)} TO ${sql.id(schema, newName)}`.compile(

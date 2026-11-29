@@ -66,7 +66,6 @@ const init = () => {
     offline: startOfflineExecutor({
       collections,
       mutationFns: {
-        // Sequential: a connection must land before the resource referencing it.
         push: async ({ transaction }) => {
           for (const mutation of transaction.mutations) {
             const { push } = mutation.collection.utils
@@ -75,8 +74,9 @@ const init = () => {
                 `${mutation.collection.id} cannot be written offline`
               )
             }
-            // oxlint-disable-next-line no-await-in-loop
+            // oxlint-disable-next-line no-await-in-loop -- a connection must land before the resource referencing it
             await push(mutation).catch((error: unknown) => {
+              // oxlint-disable-next-line tamery/no-comments
               // The executor retries every other error forever.
               if (error instanceof ORPCError && !isServerError(error)) {
                 throw new NonRetriableError(error.message)
@@ -116,6 +116,7 @@ export const cleanCollections = async () => {
   current = null
   await offline.clearOutbox()
   offline.dispose()
+  // oxlint-disable-next-line tamery/no-comments
   // Not collection.cleanup(): it wipes rows under still-mounted live queries.
   for (const collection of Object.values(collections)) {
     if ('abortSync' in collection.utils) {

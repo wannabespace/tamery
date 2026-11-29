@@ -3,6 +3,7 @@ import { sql } from 'kysely'
 
 import type { Database as OracleDatabase } from '~/core/runtime/dialects/oracle/schema'
 
+// oxlint-disable-next-line tamery/no-comments
 /** Every account Oracle does not maintain, plus the session's own schema: SYSTEM's is Oracle-maintained, yet a SYSTEM login works there. */
 export const userSchemas = (db: Kysely<OracleDatabase>) =>
   db

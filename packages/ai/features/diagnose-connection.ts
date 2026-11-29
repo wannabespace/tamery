@@ -8,7 +8,8 @@ import { section } from './prompt'
 
 const diagnosisOutput = type({
   explanation: 'string',
-  /** Every key is required and nullable: an optional key has no JSON Schema form once `exactOptionalPropertyTypes` is off (`@tamery/shared/arktype-config`). */
+  // oxlint-disable-next-line tamery/no-comments
+  /** Every key required and nullable: an optional key has no JSON Schema form while `exactOptionalPropertyTypes` is off (`@tamery/shared/arktype-config`). */
   fix: type({
     database: 'string | null',
     label: 'string',

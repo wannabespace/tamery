@@ -278,7 +278,6 @@ const ResourcesDropdown = ({
 }) => (
   <DropdownMenu
     onOpenChange={(open) => {
-      // Pick up databases created since the catalog last synced, so the list is current when opened — no refresh button needed.
       if (open) {
         void queryClient.fetchQuery({
           ...connectionResourcesQueryOptions(connection),

@@ -1,5 +1,4 @@
 interface EnumValue {
-  // The catalog value this one was loaded as; absent for a value added in the form.
   origin?: string
   value: string
 }
@@ -12,7 +11,6 @@ export interface RenamedValue {
 export interface InlineEnum {
   keyword: string
   parse: (columnType: string) => string[] | null
-  // `previous` is the type before the edit, so a kept value keeps its number.
   spell: (values: EnumValue[], previous: string) => string
 }
 
@@ -40,8 +38,8 @@ const unescape = (text: string) =>
 const escape = (value: string, escaped: RegExp) =>
   value.replaceAll(escaped, (char) => `\\${escapeLetters.get(char) ?? char}`)
 
-// Each catalog escapes exactly these, so an unchanged type respells
-// character for character.
+// oxlint-disable-next-line tamery/no-comments
+// Each catalog escapes exactly these, so an unchanged type respells character for character.
 const mysqlEscapedRegex = /[\\\n\r\0]/gu
 const clickhouseEscapedRegex = /[\\'\b\f\n\r\t\0]/gu
 
@@ -74,6 +72,7 @@ export const mysqlEnum: InlineEnum = {
 const duckdbEnumRegex = /^ENUM\(.*\)$/su
 const duckdbQuotedRegex = /'(?<value>(?:[^']|'')*)'/gsu
 
+// oxlint-disable-next-line tamery/no-comments
 /** DuckDB doubles a quote and escapes nothing else, in the catalog's spelling and in its own. */
 export const duckdbEnum: InlineEnum = {
   keyword: 'ENUM',
@@ -97,6 +96,7 @@ export const clickhouseEnum: InlineEnum = {
     clickhouseEnumRegex.test(columnType)
       ? clickhouseEnumEntries(columnType).map((entry) => entry.value)
       : null,
+  // oxlint-disable-next-line tamery/no-comments
   // ClickHouse refuses renumbering a stored value, and the catalog lists values by number, so every save would read as a change.
   spell: (values, previous) => {
     const kept = new Map(

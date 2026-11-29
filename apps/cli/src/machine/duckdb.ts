@@ -20,7 +20,6 @@ const packageMain = type('string.json.parse').to({ 'main?': 'string' })
 const tarballUrl = ({ name, version }: DriverPackage) =>
   `https://registry.npmjs.org/${name}/-/${name.split('/').at(-1)}-${version}.tgz`
 
-/** Each package lands where Node's resolution looks from the next: `<folder>/node_modules/<name>`. */
 const download = async (driverPackage: DriverPackage, folder: string) => {
   const response = await fetch(tarballUrl(driverPackage))
   if (!response.ok) {
@@ -40,6 +39,7 @@ const download = async (driverPackage: DriverPackage, folder: string) => {
   const installed = path.join(folder, 'node_modules', driverPackage.name)
   await fs.mkdir(path.dirname(installed), { recursive: true })
   await fs.rename(path.join(extracted, 'package'), installed)
+  // oxlint-disable-next-line tamery/no-comments
   // A compiled Bun binary reads no package.json on disk, so a package resolves by name only through its root index.js.
   const { main } = packageMain.assert(
     await fs.readFile(path.join(installed, 'package.json'), 'utf-8')
@@ -59,7 +59,8 @@ const isInstalled = (folder: string) =>
     .then(() => true)
     .catch(() => false)
 
-/** Built into a folder of its own and renamed into place whole, so a download cut short never looks installed. */
+// oxlint-disable-next-line tamery/no-comments
+/** Built in its own folder and renamed into place whole, so a download cut short never looks installed. */
 const install = async (packages: DriverPackage[], folder: string) => {
   if (await isInstalled(folder)) {
     return
@@ -70,6 +71,7 @@ const install = async (packages: DriverPackage[], folder: string) => {
   try {
     await Promise.all(packages.map((item) => download(item, staging)))
     await fs.rm(path.join(staging, 'extracted'), { recursive: true })
+    // oxlint-disable-next-line tamery/no-comments
     // Another machine may have finished first, which leaves its copy in place.
     await fs.rename(staging, folder).catch(async (error: unknown) => {
       if (!(await isInstalled(folder))) {
@@ -87,7 +89,6 @@ const installOnce = async (packages: DriverPackage[], folder: string) => {
   try {
     await install(packages, folder)
   } catch (error) {
-    // A failed download is tried again on the next DuckDB file.
     installing = null
     throw error
   }
@@ -96,10 +97,6 @@ const installOnce = async (packages: DriverPackage[], folder: string) => {
   )
 }
 
-/**
- * The binary ships without DuckDB's driver, tens of megabytes per platform: the build pins this platform's packages and
- * the machine installs them on its first DuckDB file. A run from source loads the workspace's own.
- */
 export const installDuckdb = () => {
   if (!import.meta.env.DUCKDB_PACKAGES) {
     return Promise.resolve()

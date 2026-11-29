@@ -43,6 +43,7 @@ export const clickhouseConstraints = async (db: Kysely<ClickhouseDatabase>) => {
         ...noReference,
         column: null,
         expression: constraint.expression,
+        // oxlint-disable-next-line tamery/no-comments
         // ASSUME only guides the optimizer; the form writes CHECK.
         is_custom: constraint.assume,
         name: constraint.name,

@@ -28,8 +28,7 @@ export const runInTransaction = async <DB>(
   try {
     const sets: ResultSet[] = []
     for (const query of compiled) {
-      // Sequential by design: the statements run in order inside one transaction.
-      // oxlint-disable-next-line no-await-in-loop
+      // oxlint-disable-next-line no-await-in-loop -- statements run in order inside one transaction
       sets.push(...resultSetsType.assert(await trx.executeQuery(query)))
     }
     await (commit ? trx.commit() : trx.rollback()).execute()
@@ -55,8 +54,7 @@ export const transactionQuery = ({
         db.transaction(options).execute(async (tx) => {
           const sets: ResultSet[] = []
           for (const statement of statements) {
-            // Sequential by design: the statements run in order inside one transaction.
-            // oxlint-disable-next-line no-await-in-loop
+            // oxlint-disable-next-line no-await-in-loop -- statements run in order inside one transaction
             sets.push(...(await tx.run(statement)))
           }
           return sets

@@ -1,4 +1,5 @@
-// Copies apps/app's connection workspace chrome (title bar, navigator, tab bar, table toolbar, grid, visualizer, chat tab); keep in sync when it changes.
+// oxlint-disable-next-line tamery/no-comments
+// Sync with apps/app's connection workspace chrome (title bar, navigator, tabs, toolbar, grid, visualizer, chat).
 
 import { AnimatePresence, motion } from 'motion/react'
 import { useRef } from 'react'

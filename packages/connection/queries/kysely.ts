@@ -37,7 +37,6 @@ export const kyselyDialects = {
     createIntrospector,
     createQueryCompiler: () => new ClickhouseQueryCompiler(),
   },
-  // DuckDB's SQL takes Postgres's quoting, `$1` parameters and RETURNING.
   duckdb: {
     createAdapter: () => new PostgresAdapter(),
     createIntrospector,
@@ -70,7 +69,6 @@ export const kyselyDialects = {
   },
 } satisfies Record<SqlDialect, Omit<KyselyDialect, 'createDriver'>>
 
-/** Each compiler's token for a bound value, `index` naming the value when the token numbers it. */
 export const PARAMETER_PLACEHOLDERS = {
   clickhouse: /\?/u,
   duckdb: /\$(?<index>\d+)/u,
@@ -81,7 +79,8 @@ export const PARAMETER_PLACEHOLDERS = {
   sqlite: /\?/u,
 } satisfies Record<SqlDialect, RegExp>
 
-/** Compile-only: executing on one fails. Run what it compiles through `toQueryPayload`. */
+// oxlint-disable-next-line tamery/no-comments
+// Compile-only: executing on one fails; run what it compiles through `toQueryPayload`.
 export const coldDialect = memoize(
   (dialect: SqlDialect) =>
     new Kysely({

@@ -29,10 +29,10 @@ interface FunctionCapabilities {
 }
 
 interface IndexCapabilities {
+  // oxlint-disable-next-line tamery/no-comments
   // The method the engine builds unless told otherwise; the list names only the others.
   plainTypes: readonly string[]
   rename: boolean
-  // Data-skipping index types; offering any swaps Unique for Type and Granularity.
   skipTypes: readonly string[]
 }
 
@@ -60,32 +60,36 @@ export interface ArrayType {
 
 export interface ColumnTypeCapabilities {
   array: ArrayType | null
+  // oxlint-disable-next-line tamery/no-comments
   // Matched against the type label, which drops ClickHouse's Nullable and LowCardinality wrappers.
   boolean: RegExp | null
+  // oxlint-disable-next-line tamery/no-comments
   // The driver hands these values over as bytes; Postgres reads `bytea` as text, so it matches none.
   bytes: RegExp | null
-  // Words a date or timestamp column takes in place of a date; the rest fail on save.
   dateKeywords: RegExp | null
+  // oxlint-disable-next-line tamery/no-comments
   // Named like a date but hold a time of day too (Oracle's DATE), so they edit as a datetime.
   datesWithTime: RegExp | null
   enum: InlineEnum | null
   id: string
+  // oxlint-disable-next-line tamery/no-comments
   // ORDER BY, GROUP BY or COUNT(DISTINCT) reject these; Distinct Values also skips `bytes`.
   incomparable: RegExp | null
+  // oxlint-disable-next-line tamery/no-comments
   // Sortable, but `col = value` misses the value they read back as, so row identity and Distinct Values leave them out.
   inexact: RegExp | null
+  // oxlint-disable-next-line tamery/no-comments
   // Edited as JSON text; ClickHouse reads its composite types back as JSON too.
   json: RegExp
+  // oxlint-disable-next-line tamery/no-comments
   // ClickHouse refuses Nullable() around these, so Allow NULL is off and locked for them.
   neverNullable: RegExp | null
   options: readonly string[]
   uuid: RegExp | null
   xml: RegExp | null
-  // Hold an instant, so Now spells the local offset; the rest take the local wall clock.
   zoned: RegExp | null
 }
 
-/** What the UI calls a table, a column and a row: MongoDB's collections, fields and documents. */
 export interface ObjectNames {
   column: string
   row: string
@@ -98,6 +102,7 @@ export const SQL_NAMES: ObjectNames = {
   table: 'table',
 }
 
+// oxlint-disable-next-line tamery/no-comments
 /**
  * A yes/no capability, listed in `flags` only by the engines that have it:
  * - `copyDatabase` — desktop only: the copy runs the engine's own dump tool.

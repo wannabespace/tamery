@@ -48,7 +48,8 @@ export const readOnlyEditorOptions = {
 
 const identity = (value: string): string => value
 const noOptions: readonly string[] = []
-// Rendering every table of a large database in one popup freezes the window; typing reaches the rest.
+// oxlint-disable-next-line tamery/no-comments
+// Rendering every table of a large database in one popup freezes the window.
 const SEARCH_LIMIT = 100
 
 export const OptionSelect = <T extends string>({
@@ -85,6 +86,7 @@ export const OptionSelect = <T extends string>({
   >
     <SelectTrigger
       id={id}
+      // oxlint-disable-next-line tamery/no-comments
       // The trigger is a div, which `<label for>` cannot name; the form's `FieldLabel` has `${field.name}-label`.
       aria-labelledby={id && `${id}-label`}
       data-mask={mask || undefined}
@@ -162,7 +164,8 @@ export const BodyField = ({
   const { connection, connectionResource, dialect } = useConnectionContext()
   const editorRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null)
 
-  // Schema and AI ghost text, but no SQL diagnostics: a routine body is not a top-level statement.
+  // oxlint-disable-next-line tamery/no-comments
+  // No SQL diagnostics: a routine body is not a top-level statement.
   useEffect(() => {
     const codeEditor = disabled ? null : editorRef.current
     return codeEditor

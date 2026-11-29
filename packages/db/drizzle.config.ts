@@ -3,8 +3,8 @@ import process from 'node:process'
 import { type } from 'arktype'
 import { defineConfig } from 'drizzle-kit'
 
-// Not ./env: the migrate job gets DATABASE_URL alone, so ./env would fail to load on
-// the missing ENCRYPTION_SECRET/USER_KEY_SECRET.
+// oxlint-disable-next-line tamery/no-comments
+// Not ./env: the migrate job gets DATABASE_URL alone, and ./env fails without ENCRYPTION_SECRET/USER_KEY_SECRET.
 const { DATABASE_URL, NODE_ENV } = type({
   DATABASE_URL: 'string',
   'NODE_ENV?': 'string',

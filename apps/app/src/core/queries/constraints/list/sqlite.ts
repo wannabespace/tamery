@@ -16,6 +16,7 @@ const noReference = {
   onUpdate: null,
 }
 
+// oxlint-disable-next-line tamery/no-comments
 // SQLite names no constraint in its catalog: a key backed by an index takes the index's name, so the index links to it.
 export const sqliteConstraints = async (db: Kysely<SqliteDatabase>) => {
   const [indexedKeys, rowidKeys, foreignKeys] = await Promise.all([
@@ -46,6 +47,7 @@ export const sqliteConstraints = async (db: Kysely<SqliteDatabase>) => {
       .execute(),
     userTables(db, ['table'])
       .crossJoin(pragma('foreign_key_list', 't.name').as('fk'))
+      // oxlint-disable-next-line tamery/no-comments
       // `REFERENCES parent` without columns stores no target: it names the parent's primary key, in key order.
       .leftJoin(pragma('table_xinfo', 'fk.table').as('target'), (join) =>
         join.on((eb) =>
@@ -88,6 +90,7 @@ export const sqliteConstraints = async (db: Kysely<SqliteDatabase>) => {
     ...foreignKeyGroups.flatMap((group) =>
       group.map(({ id, ...key }) => {
         const name = `${key.table}_${group.map(({ column }) => column).join('_')}_${key.foreign_table}_fkey`
+        // oxlint-disable-next-line tamery/no-comments
         // SQLite allows two keys on the same columns to the same table; the later one gets a number, as Postgres does.
         const owner = owners.get(name) ?? owners.set(name, id).get(name)
         return {

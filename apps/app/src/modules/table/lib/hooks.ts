@@ -29,6 +29,7 @@ export const useSyncSelectionWithRows = (
   }, [store, rows, primaryColumns])
 }
 
+// oxlint-disable-next-line tamery/no-comments
 // null, '' and DEFAULT (`undefined`) share one editor text and must stay distinct.
 export const isSameValue = (
   a: unknown,

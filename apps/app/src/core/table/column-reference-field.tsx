@@ -15,7 +15,6 @@ import { useConnectionContext } from '~/core/connection/route'
 import type { ReferenceTarget } from './use-reference-targets'
 import { useReferenceTargets } from './use-reference-targets'
 
-// Rendering every key of a large database in one popup freezes the window; typing reaches the rest.
 const MAX_KEYS = 100
 
 export const ReferenceField = ({

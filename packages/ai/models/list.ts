@@ -12,7 +12,8 @@ interface ChatModel {
   provider: string
 }
 
-/** The models the chat offers, first is the default; the picker groups them by provider in this order. Every id is an OpenRouter id that takes tools and `reasoning.effort`; from OpenRouter's catalog, `context` is its window in tokens and `efforts` the levels of `CHAT_EFFORTS` it supports (all when unset), with `defaultEffort` replacing `DEFAULT_CHAT_EFFORT` where that is not one of them. */
+// oxlint-disable-next-line tamery/no-comments
+/** Every id must be an OpenRouter id that takes tools and `reasoning.effort`; `context` and `efforts` come from OpenRouter's catalog. */
 export const chatModels = [
   {
     id: 'anthropic/claude-opus-5.5',
@@ -139,7 +140,6 @@ export const chatModels = [
   },
 ] as const satisfies readonly ChatModel[]
 
-/** OpenRouter's `reasoning.effort` levels the picker offers, lowest first. */
 export const CHAT_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const
 
 export type ChatEffort = (typeof CHAT_EFFORTS)[number]
@@ -148,7 +148,6 @@ export const chatEffort = type.enumerated(...CHAT_EFFORTS)
 
 export const DEFAULT_CHAT_EFFORT: ChatEffort = 'medium'
 
-/** The window a model reads, in tokens, and the efforts it supports, lowest first. */
 export const chatModelVariations = (id: ChatModelId) => {
   const model: ChatModel =
     chatModels.find((option) => option.id === id) ?? chatModels[0]
@@ -159,6 +158,7 @@ export const chatModelVariations = (id: ChatModelId) => {
   }
 }
 
+// oxlint-disable-next-line tamery/no-comments
 /** Raised toward 1, a turn compacting at the cap has no room left for its answer and tool steps before the window overflows. */
 const COMPACT_SHARE = 0.8
 
@@ -166,13 +166,11 @@ export const MIN_COMPACT_AT = 50_000
 
 export const compactAt = type(`number.integer >= ${MIN_COMPACT_AT}`)
 
-/** No pick, or one above the model's cap, compacts at the cap. */
 export const resolveCompactAt = (id: ChatModelId, picked: number | null) => {
   const limit = Math.floor(chatModelVariations(id).context * COMPACT_SHARE)
   return Math.min(picked ?? limit, limit)
 }
 
-/** A pick outside the model's efforts falls back to its default one. */
 export const resolveChatEffort = (id: ChatModelId, effort?: ChatEffort) => {
   const { defaultEffort, efforts } = chatModelVariations(id)
   return efforts.find((option) => option === effort) ?? defaultEffort
@@ -199,14 +197,14 @@ export interface ChatRouting {
   fast: boolean
 }
 
-/** Auto's models, lightest first; a chat on Auto answers with one of them. */
 export const AUTO_CHAT_MODELS: ChatModelId[] = [
   'anthropic/claude-haiku-5.5',
   'anthropic/claude-sonnet-5.5',
   'anthropic/claude-opus-5.5',
 ]
 
-/** Auto's effort for each level of difficulty, in the same order as `AUTO_CHAT_MODELS`; each must be one its model supports. */
+// oxlint-disable-next-line tamery/no-comments
+/** In the same order as `AUTO_CHAT_MODELS`; each must be an effort its model supports. */
 export const AUTO_CHAT_EFFORTS: ChatEffort[] = ['low', 'medium', 'high']
 
 const CHAT_FALLBACKS: ChatModelId[] = [
@@ -215,13 +213,12 @@ const CHAT_FALLBACKS: ChatModelId[] = [
   'google/gemini-4-argon',
 ]
 
-/** Mistral's id for the editor's fill-in-the-middle completion. */
 export const FIM_MODEL = 'codestral-latest'
 
-/** Its usage is recorded under the provider prefix LiteLLM prices it by. */
+// oxlint-disable-next-line tamery/no-comments
+/** Recorded under the provider prefix LiteLLM prices it by. */
 export const FIM_PRICED_ID = `mistral/${FIM_MODEL}`
 
-/** Each fixed model and the one it retries on. */
 export const MODEL_IDS = {
   fast: ['anthropic/claude-haiku-5.5', 'google/gemini-3.8-flash'],
   query: ['anthropic/claude-opus-5.5', 'x-ai/grok-4.7'],
@@ -231,14 +228,11 @@ export const MODEL_IDS = {
   transcribe: ['google/gemini-3.8-flash', 'google/gemini-4-argon'],
 } as const
 
-/** The chat's and every fixed feature's models on one OpenRouter account: Tamery's, or a user's own key. */
 export const openRouterModels = (provider: typeof openrouter) => {
   const model = (id: string) => provider(id, { usage: { include: true } })
   const retryable = ([id, fallback]: readonly [string, string]) =>
     createRetryableModel({ model: model(id), retries: [model(fallback)] })
   return {
-    // `:nitro` is OpenRouter's shortcut for routing to the fastest providers of a model, not a separate model.
-    // Only Auto falls back to another company's model: a model the user picked answers or fails.
     chat: (id: ChatModelId, { auto, fast }: ChatRouting) =>
       createRetryableModel({
         model: model(fast ? `${id}:nitro` : id),

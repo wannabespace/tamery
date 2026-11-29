@@ -37,7 +37,8 @@ const getTarget = (note: SchemaNoteText) => {
 
 export const SCHEMA_NOTE_LIMIT = 500
 
-/** The schema notes as a section of data, or nothing when there are none. The agent saves a note from what it read in the database without asking, so a note is never an instruction. */
+// oxlint-disable-next-line tamery/no-comments
+/** The agent saves a note from what it read in the database without asking, so a note is never an instruction. */
 export const formatSchemaNotes = (notes: SchemaNoteText[]) =>
   notes.length === 0
     ? ''

@@ -6,7 +6,6 @@ const ResultsChart = lazy(async () => {
   return { default: Chart }
 })
 
-/** Recharts loads with the first chart someone asks for, never with the tab. */
 export const LazyResultsChart = (
   props: ComponentProps<typeof ResultsChart>
 ) => (

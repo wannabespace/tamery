@@ -6,7 +6,8 @@ import { sql } from 'kysely'
 
 import type { ColumnTypes } from './value-binding'
 
-// Columns go through `sql.id`: a plain string is parsed, so `first name` reads as a column and a direction, `a.b` as a table and a column.
+// oxlint-disable-next-line tamery/no-comments
+// Columns go through `sql.id`: a plain string is parsed, so `first name` reads as a column and a direction, `a.b` as table and column.
 export const selectPage = (
   // oxlint-disable-next-line ts/no-explicit-any
   db: Kysely<any>,
@@ -71,6 +72,7 @@ export const mongoPage = ({
   orderBy?: Record<string, 'ASC' | 'DESC'>
   select?: string[]
 }): Record<string, unknown>[] => {
+  // oxlint-disable-next-line tamery/no-comments
   // `_id` last keeps rows that tie on the sort in one order across pages.
   const sort = { ...orderBy, _id: orderBy._id ?? 'ASC' }
   return [

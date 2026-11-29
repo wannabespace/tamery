@@ -29,10 +29,6 @@ const DISPLAYED: Record<string, (inner: unknown) => unknown> = {
   $oid: String,
 }
 
-/**
- * A top-level field as the grid shows and edits it: an ObjectId as its hex, a date as ISO text, a number as a number.
- * Nested values keep their Extended JSON, which `toShell` writes back as the same types.
- */
 export const fromWire = (value: unknown) => {
   const object = record(value)
   if (!object) {
@@ -72,7 +68,6 @@ export const toWire = (bsonType: string, value: unknown) =>
 const hex = (bytes: Uint8Array) =>
   Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
 
-/** A fresh ObjectId's 24-hex id: a 4-byte seconds timestamp followed by 8 random bytes, enough to pre-fill an `_id` the user can keep or replace. */
 export const newObjectId = () =>
   `${Math.floor(Date.now() / 1000)
     .toString(16)

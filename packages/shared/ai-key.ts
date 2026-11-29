@@ -1,4 +1,3 @@
-/** The model providers whose API key a user can bring; the AI chat then runs on that provider on the user's bill instead of Tamery's. */
 export const AI_KEY_PROVIDERS = {
   anthropic: 'Anthropic',
   google: 'Google',
@@ -8,7 +7,8 @@ export const AI_KEY_PROVIDERS = {
 
 export type AiKeyProvider = keyof typeof AI_KEY_PROVIDERS
 
-/** The models a key can dictate with, its default first; Anthropic's take no audio. */
+// oxlint-disable-next-line tamery/no-comments
+// Default first; Anthropic's models take no audio.
 const DICTATION_MODELS: Record<AiKeyProvider, { id: string; name: string }[]> =
   {
     anthropic: [],
@@ -32,7 +32,6 @@ export const getDictationModels = (providers: AiKeyProvider[]) =>
     DICTATION_MODELS[provider].map((model) => ({ ...model, provider }))
   )
 
-/** The picked dictation model when one of the keys' providers offers it, else the first provider's default; null when none takes audio. */
 export const getDictationModel = (
   providers: AiKeyProvider[],
   picked: string | null

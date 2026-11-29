@@ -1,7 +1,5 @@
-/**
- * `read` never changes anything; `insert` only adds data, `write` changes or removes it; `create` adds to the catalog,
- * `drop` changes or removes catalog objects. `command` runs whatever the document names, so it counts as every effect.
- */
+// oxlint-disable-next-line tamery/no-comments
+// `command` runs whatever its document names, so it counts as every effect.
 export type MethodEffect =
   | 'command'
   | 'create'
@@ -145,7 +143,6 @@ export const COLLECTION_METHODS = {
   ),
 } satisfies Record<string, MongoMethod>
 
-/** Chained after `find` or `aggregate`; `toArray` and `pretty` change nothing and are accepted so pasted shell code runs. */
 export const CURSOR_METHODS = {
   allowDiskUse: method('read', 'allowDiskUse()', 'allowDiskUse()'),
   batchSize: method('read', 'batchSize(size)', 'batchSize($0)'),

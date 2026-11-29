@@ -16,7 +16,6 @@ declare module '@tanstack/react-query' {
 
 export const API_QUERY_KEY = 'api'
 
-// A promise may reject with any value, and a WeakMap takes objects only.
 const recordAttempt = (error: unknown) => {
   if (error instanceof Error) {
     failedAttempt(error)

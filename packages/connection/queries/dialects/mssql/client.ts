@@ -26,12 +26,13 @@ export const poolConfig = async (
     options: {
       ...parseSSLConfig(searchParams),
       ...(tunnel && {
-        // tedious types its connector without arguments, but hands it the address it dials: a named instance's looked-up
-        // port, or the server a routing redirect (Azure SQL) names.
+        // oxlint-disable-next-line tamery/no-comments
+        // tedious types its connector without arguments but passes the address it dials: a named instance's port or an Azure SQL redirect.
         connector: (async (destination: Destination) => {
           const socket = tunnel.socketTo(destination)
           await once(socket, 'connect')
-          // tedious types its socket as net.Socket but calls only the stream half and setKeepAlive, which the tunnel socket has.
+          // oxlint-disable-next-line tamery/no-comments
+          // tedious types a net.Socket but calls only the stream half and setKeepAlive, which the tunnel socket has.
           return socket as unknown as net.Socket
         }) as () => Promise<net.Socket>,
       }),

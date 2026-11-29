@@ -6,7 +6,6 @@ import { ShortcutKbd } from '~/core/keyboard/shortcut-kbd'
 
 import { actionCenterOpen } from './action-center-open'
 
-/** Reads as a search field, like a search box in a native title bar; below `md` it folds to its icon. */
 export const CommandPaletteButton = () => (
   <Button
     size="sm"

@@ -48,7 +48,6 @@ type ChatGroup = (typeof GROUPS)[number]
 const waitsOnUser = (part: AppMessagePart) =>
   awaitsUser(part) || (isStaticToolUIPart(part) && isSkipped(part))
 
-/** Chats whose latest message holds a change waiting on the user: one to approve, or one Auto skipped, which the user's next message settles. */
 const waitingChatIds = (
   rows: { chatId: string; messageId: string; part: AppMessagePart }[]
 ) => {
@@ -181,7 +180,8 @@ export const ChatList = () => {
   ]
     .filter((row) => matchesSearch(search, row.title) || mentioning.has(row.id))
     .toSorted((a, b) => b.date.getTime() - a.date.getTime())
-  // Drafts live in this window and show at once, so before the chats load they would sit under the skeleton, and a sent chat's draft would show as a draft.
+  // oxlint-disable-next-line tamery/no-comments
+  // Empty while loading: drafts show at once, so they would sit under the skeleton and a sent chat's draft would read as a draft.
   const grouped = Object.groupBy(isLoading ? [] : rows, getGroup)
   const shown = GROUPS.flatMap((group) => grouped[group] ?? [])
   const {

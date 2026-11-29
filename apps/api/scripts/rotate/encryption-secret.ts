@@ -13,7 +13,6 @@ import {
 
 import { runColumnKeyRotation } from './column-key'
 
-// ENCRYPTION_SECRET is the at-rest key for every encryptedText/encryptedJson column.
 await runColumnKeyRotation({
   columns: [
     { cipher: connections.connectionString, id: connections.id },

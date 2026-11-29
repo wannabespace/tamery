@@ -40,6 +40,7 @@ const openSession = (
     clearTimeout(idleTimer)
     if (channels === 0) {
       idleTimer = setTimeout(async () => {
+        // oxlint-disable-next-line tamery/no-comments
         // Forgotten before the client ends, so a channel asked for meanwhile opens a new session instead of this closing one.
         forget()
         const connected = await Result.tryPromise(() => client)
@@ -85,7 +86,8 @@ const openSession = (
   return session
 }
 
-/** The string keeps the database's real host, so TLS verifies against it. */
+// oxlint-disable-next-line tamery/no-comments
+// The string keeps the database's real host, so TLS verifies against it.
 export const tunnelForwarding = async (
   connectionString: string,
   confirmHostKey: ConfirmHostKey

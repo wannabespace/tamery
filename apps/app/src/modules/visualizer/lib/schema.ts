@@ -15,6 +15,7 @@ import type { triggersType } from '~/core/queries/triggers/list'
 import type { DiagramDraft } from './statements'
 
 export interface DiagramColumn {
+  // oxlint-disable-next-line tamery/no-comments
   // Original name: the handle id and the key every draft on it carries.
   id: string
   name: string
@@ -32,6 +33,7 @@ export interface DiagramColumn {
 export interface DiagramTable {
   id: string
   schema: string
+  // oxlint-disable-next-line tamery/no-comments
   // Original name: the key every draft on it carries.
   table: string
   name: string
@@ -51,7 +53,8 @@ export interface DiagramRelation {
 }
 
 export interface Diagram {
-  /** One per index in the schema, though the list query answers one row per indexed column. */
+  // oxlint-disable-next-line tamery/no-comments
+  // One per index, though the list query answers one row per indexed column.
   indexes: (typeof indexesType.infer)[]
   relations: DiagramRelation[]
   tables: DiagramTable[]

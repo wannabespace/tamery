@@ -23,8 +23,8 @@ export const columnMaxLength = (column: Column) =>
   column.maxLength && column.maxLength > 0 ? column.maxLength : undefined
 
 const DEFAULT_MAX = 10_000
-// One-byte integers: ClickHouse Int8/UInt8, MySQL and MSSQL tinyint. Postgres' int8 is a bigint,
-// but only its array label ("int8[]") reaches here and 127 is still a valid bigint.
+// oxlint-disable-next-line tamery/no-comments
+// One-byte integers (ClickHouse Int8/UInt8, MySQL and MSSQL tinyint); Postgres' int8 reaches here only as "int8[]", where 127 is still valid.
 const ONE_BYTE_INT_MAX: Record<string, number> = {
   int8: 127,
   tinyint: 127,

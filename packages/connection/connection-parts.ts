@@ -9,17 +9,14 @@ import type { SshTunnel } from './ssh/params'
 import { deleteSshParams, setSshParams, getSshTunnel } from './ssh/params'
 
 export interface ConnectionParts {
-  /** A SQLite or DuckDB file's path, D1's database ID. */
   database: string
   host: string
-  /** ClickHouse's transport as the string named it (`https://` or `http://`). */
   https: boolean | typeof HTTPS_FROM_PORT
-  /** Driver options as a query string, without the leading `?` and without the `ssh_*` params. */
   options: string
-  /** Also a libSQL, D1 or MotherDuck token, so every secret path treats it as the password. */
+  // oxlint-disable-next-line tamery/no-comments
+  // Also holds libSQL, D1 and MotherDuck tokens: every secret path treats this field as the password.
   password: string
   port: string
-  /** Read from a server's scheme; `null` for a file and every engine without providers. */
   provider: Provider | null
   ssh: SshTunnel | null
   type: ConnectionType | null
@@ -40,7 +37,6 @@ export const DEFAULT_PORTS: Record<ConnectionType, number | null> = {
   [ConnectionType.SQLite]: null,
 }
 
-/** MariaDB shares MySQL's port, so a bare port names MySQL. */
 export const TYPE_OF_DEFAULT_PORT: Record<string, ConnectionType> =
   Object.fromEntries(
     objectEntries(DEFAULT_PORTS)
@@ -57,9 +53,7 @@ export const CLICKHOUSE_HTTP_PORT_OF_NATIVE: Record<string, string> = {
 }
 
 export const MOTHERDUCK_DEFAULT_DATABASE = 'my_db'
-/** The endpoint answers on Postgres's port in every region, whatever a string says. */
 const MOTHERDUCK_PORT = '5432'
-/** MotherDuck's own clients take the token from here; Tamery keeps it as the password. */
 const MOTHERDUCK_TOKEN_PARAM = 'motherduck_token'
 
 const getPort = ({
@@ -68,7 +62,8 @@ const getPort = ({
   provider,
   type,
 }: Partial<Pick<ConnectionParts, 'https' | 'port' | 'provider' | 'type'>>) => {
-  // SRV resolves the servers and their ports from DNS, and the driver refuses a port beside it.
+  // oxlint-disable-next-line tamery/no-comments
+  // The driver refuses a port beside SRV.
   if (provider === Provider.MongoDBAtlas) {
     return ''
   }
@@ -116,14 +111,11 @@ const TYPE_OF_NAME: Record<string, ConnectionType> = {
   trilogy: ConnectionType.MySQL,
 }
 
-/** A URL scheme or a tool's driver name, never a whole URL; a `+driver` suffix (`postgresql+asyncpg`) is dropped. */
 export const getConnectionType = (name: string): ConnectionType | null =>
   TYPE_OF_NAME[name.toLowerCase().replace(/\+.*$/u, '')] ?? null
 
-/**
- * A D1 string names Cloudflare's API host, so the cloud proxy sees a public host; its executor sends the token to this
- * host whatever the string says.
- */
+// oxlint-disable-next-line tamery/no-comments
+// Public host for the cloud proxy's guard; the executor sends the token here whatever the string says.
 export const D1_HOST = 'api.cloudflare.com'
 
 const PROVIDER_OF_SCHEME: Partial<Record<string, Provider>> = {
@@ -134,7 +126,6 @@ const PROVIDER_OF_SCHEME: Partial<Record<string, Provider>> = {
   motherduck: Provider.MotherDuck,
 }
 
-/** `null` for a scheme Tamery does not know: a SQLite server is never guessed to be one it does. */
 export const getProviderOfScheme = (scheme: string) =>
   PROVIDER_OF_SCHEME[scheme] ?? null
 
@@ -172,7 +163,6 @@ const PROVIDER_FORMATS: Record<Provider, (parts: ConnectionParts) => string> = {
     ).toString(),
 }
 
-/** A host without a provider formats to nothing, never to a file string. */
 const formatFile = (
   type: ConnectionType.DuckDB | ConnectionType.SQLite,
   parts: ConnectionParts
@@ -222,7 +212,6 @@ const format = (
 
 const HTTPS_OF_SCHEME: Record<string, boolean> = { http: false, https: true }
 
-/** The engines whose string is a file without a host, and the param their servers' own strings carry the token in. */
 const TOKEN_PARAMS: Partial<Record<string, string>> = {
   [ConnectionType.DuckDB]: MOTHERDUCK_TOKEN_PARAM,
   [ConnectionType.SQLite]: 'authtoken',

@@ -41,6 +41,7 @@ interface Version {
   updatedAt: Date
 }
 
+// oxlint-disable-next-line tamery/no-comments
 /** One bound array, not a parameter per id: Postgres refuses a statement with more than 65535 parameters. */
 export const idIn = (column: AnyPgColumn, ids: string[]) =>
   sql`${column} = any(${sql.param(ids)}::uuid[])`
@@ -59,8 +60,8 @@ export const syncDiff = async <TItem extends { id: string }>(opts: {
   const changedIds = versions
     .filter(({ id, updatedAt }) => {
       const known = clientVersions.get(id)
-      // A device reports the server's own millisecond stamp, so any difference is a change, an older one included:
-      // ordering or slack here hides edits.
+      // oxlint-disable-next-line tamery/no-comments
+      // Devices report the server's own millisecond stamp, so any difference is a change; ordering or slack here hides edits.
       return !known || updatedAt.getTime() !== known.getTime()
     })
     .map(({ id }) => id)
@@ -107,6 +108,7 @@ export const createUserScopedSync = <
         },
       })
 
+      // oxlint-disable-next-line tamery/no-comments
       // Drizzle cannot infer a row from a generic table (`T['$inferSelect']`, `.from(T)` both fail as of 1.0.0-rc.6); `.output` validates it.
       return [
         ...updatedItems.map((value) => ({ type: 'update', value })),

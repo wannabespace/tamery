@@ -97,18 +97,15 @@ export const getLocalAccess = (connectionString: string) => {
     describeConnectionString(connectionString).usesMachineCredentials
       ? `its ${searchParams.get('authmechanism')?.toUpperCase()} credentials for ${host}`
       : null,
-    // A tunnel signs in with this computer's key file, ssh-agent or `~/.ssh/config` and reaches whatever the database host names
-    // from the SSH host, so the whole route counts, defaults included: dropping `ssh_auth` alone would switch to the agent, and
-    // dropping `ssh_port` or `ssh_user` to whatever `~/.ssh/config` names, so a missing one is never shown as its default.
+    // oxlint-disable-next-line tamery/no-comments
+    // The whole SSH route counts: a missing `ssh_auth`, `ssh_port` or `ssh_user` leaves it to the agent or `~/.ssh/config`, so never show one as a fixed default.
     tunnel &&
       `SSH (${[tunnel.auth, tunnel.keyPath].filter(Boolean).join(' ')}) as ${tunnel.user || 'the default user'} to ${tunnel.host}${tunnel.port ? `:${tunnel.port}` : ' on the default port'}, on to ${host}:${connectionParts.port(parts)}`,
   ].filter((access) => access !== null)
 }
 
-/**
- * All of `after`'s local access once anything but its database or a secret changed: a proxy, TLS or port change sends the
- * same file, keys or machine login elsewhere while every description still matches.
- */
+// oxlint-disable-next-line tamery/no-comments
+// Any change but the database or a secret re-asks for all access: a proxy, TLS or port change sends the same file, keys or login elsewhere under matching descriptions.
 const getUnconfirmedAccess = (before: string | null, after: string) => {
   const access = getLocalAccess(after)
   if (!before || !connectionSecrets.isSameServer(before, after)) {
@@ -138,6 +135,7 @@ export const connections = {
         data: { connectionId, fields: ALL_SECRET_FIELDS },
       })
     }
+    // oxlint-disable-next-line tamery/no-comments
     // Approval reads a string as its own connection type: SQLite under another dialect's name would open a file unasked.
     const { host, type } = connectionParts.parse(known)
     if (!type || getDialect(type) !== dialect) {
@@ -145,6 +143,7 @@ export const connections = {
         message: `This connection does not run as ${dialect}.`,
       })
     }
+    // oxlint-disable-next-line tamery/no-comments
     // Any workspace editor can change the server's copy, so a file or machine login it names runs only as the user saved it here.
     if (
       server.connectionString &&
@@ -176,10 +175,6 @@ export const connections = {
       ? resourceConnectionString(connectionString, input.resourceName)
       : connectionString
   },
-  /**
-   * `false` when the string asks for a file, SSH route or machine login the machine's copy did not have and `confirm` declined
-   * it.
-   */
   save: async (
     {
       connectionId,
@@ -191,6 +186,7 @@ export const connections = {
     confirm: (access: string[]) => Promise<boolean>,
     errors: Pick<QueryErrors, 'NOT_FOUND'>
   ) => {
+    // oxlint-disable-next-line tamery/no-comments
     // `resolve` trusts a local copy while the API is down, so only a connection the API confirms right now gets one.
     serverCopies.delete(connectionId)
     const { isPasswordExists } = await getServerCopy(

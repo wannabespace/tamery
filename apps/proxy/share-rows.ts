@@ -25,6 +25,7 @@ interface ShareRead {
   view: ShareView
 }
 
+// oxlint-disable-next-line tamery/no-comments
 // The executor orders columns by the documents' own keys, so each row is realigned to the shown columns a viewer reads positionally.
 const readMongoRows = async (read: ShareRead) => {
   await assertReachable(read.connectionString)
@@ -56,6 +57,7 @@ export const readShareRows = async (read: ShareRead) => {
   if (!isSqlDialect(dialect)) {
     return readMongoRows(read)
   }
+  // oxlint-disable-next-line tamery/no-comments
   // A stored view is not re-validated on its way here, and a SQL filter would run text its author wrote on the owner's database.
   if (view.filters.some((filter) => filter.ref.operator === 'sql')) {
     throw new ORPCError('BAD_REQUEST', {

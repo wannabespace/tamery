@@ -43,10 +43,6 @@ const getServerConnectionString = async (id: string) => {
   return server.connectionString
 }
 
-/**
- * The machine's own checks: a string a teammate edited to open a file or sign in with this computer's credentials runs only
- * once someone at this terminal allows it, and secrets that never synced are asked for here and kept like the machine's.
- */
 const resolveConnectionString = async (
   { id, name }: { id: string; name: string },
   dialect: Dialect,
@@ -93,7 +89,6 @@ const resolveConnectionString = async (
   if (!allowed) {
     throw new Error(`Did not allow ${paint.bold(name)}.`)
   }
-  // A connection can need both: access allowed first, then the secrets its server copy lacks.
   return resolveConnectionString({ id, name }, dialect, resourceName)
 }
 
@@ -191,7 +186,6 @@ const printTable = ({ affectedRows, columns, rows, truncated }: ResultSet) => {
   )
 }
 
-// Redirected CSV keeps every byte; only what lands on a terminal loses the control characters that would drive it.
 const csvField = (value: unknown) => {
   const text = process.stdout.isTTY ? printable(toText(value)) : toText(value)
   return /[",\n\r]/u.test(text) ? `"${text.replaceAll('"', '""')}"` : text

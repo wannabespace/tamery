@@ -135,6 +135,7 @@ export const Tab = ({
 
   useEffect(() => {
     const reveal = async () => {
+      // oxlint-disable-next-line tamery/no-comments
       // The label font swaps in after mount and widens every tab, so a reveal before it lands leaves this tab clipped.
       await document.fonts.ready
       ref.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
@@ -255,8 +256,7 @@ export const Tab = ({
           >
             <TooltipTrigger
               render={
-                // Nested button is invalid HTML (parent tab is already a button); the keyboard closes a tab from its ⌘. menu.
-                // oxlint-disable-next-line jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events
+                // oxlint-disable-next-line jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events -- a nested button is invalid HTML inside the tab button; the keyboard closes a tab from its ⌘. menu
                 <span
                   tabIndex={-1}
                   aria-label="Close tab"

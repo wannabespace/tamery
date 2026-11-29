@@ -43,12 +43,9 @@ export type PromptMention =
 export type PromptSuggestion =
   | { command: ChatCommand; id: string; kind: 'command'; label: string }
   | {
-      /** A connection row standing for its most recent resource whose others ArrowRight lists. */
       expandable?: boolean
       id: string
-      /** A row of an expanded connection, named by its resource. */
       isResource?: boolean
-      /** A table outside the connection's default schema, so its row names the schema. */
       showsSchema?: boolean
       kind: PromptMention['kind']
       mention: PromptMention
@@ -69,7 +66,6 @@ interface Trigger {
 }
 
 const MAX_SUGGESTIONS = 30
-/** Chats come last and only once the query names one, so they never crowd out connections and tables. */
 const MAX_CHAT_SUGGESTIONS = 3
 
 const skillCommand = (name: string) => `skill:${name}`
@@ -90,7 +86,6 @@ const suggestionName = (suggestion: PromptSuggestion) => {
     : mention.connection.name
 }
 
-/** Lower first: a name starting with the query, then one containing it, then a match only in a description or resource. */
 const matchRank = (query: string, suggestion: PromptSuggestion) => {
   const name = suggestionName(suggestion).toLowerCase()
   const needle = query.trim().toLowerCase()
@@ -117,7 +112,6 @@ const resourceSuggestion = (
       type: item.type,
     },
     kind: 'connection',
-    // The resource tells two mentions of one connection apart.
     label:
       siblings > 1 && item.resource
         ? `@${item.name}/${item.resource}`
@@ -125,7 +119,6 @@ const resourceSuggestion = (
   },
 })
 
-/** The label stands as a word of its own, so `@users` never matches inside `a@users.com` or `@users_v2`. */
 const mentionedIn = (text: string, label: string) =>
   new RegExp(`(?:^|\\s)${escapeRegExp(label)}(?=$|[\\s.,;:!?)])`, 'u').test(
     text
@@ -145,7 +138,6 @@ const triggerAt = (text: string, caret: number): Trigger | null => {
   return { char, query, start: caret - query.length - 1 }
 }
 
-/** A chat's title has spaces, so its query runs on past them while some title still holds it; the space after a whole title ends it, so a picked chat never reopens the menu. */
 const chatTriggerAt = (
   text: string,
   caret: number,
@@ -159,14 +151,12 @@ const chatTriggerAt = (
     : null
 }
 
-/** `@` mentions a connection or a table of this one, `/` at the start writes a command for Enter to run. The textarea keeps focus; the arrows and Enter drive the menu through `onKeyDown` while it is open. */
 export const usePromptMentions = ({
   commands = true,
   setValue,
   textareaRef,
   value,
 }: {
-  /** False where a command means nothing, such as an edited message: `/` then lists only skills. */
   commands?: boolean
   setValue: (value: string) => void
   textareaRef: React.RefObject<HTMLTextAreaElement | null>
@@ -264,7 +254,6 @@ export const usePromptMentions = ({
       (item) => item.connectionId
     )
   ).flatMap((group) => (group ? [group] : []))
-  /** Every connection and table the text could mention, so a mention typed by hand or restored with a draft counts like a picked one. */
   const known = (): PromptMention[] => [
     ...byConnection.flatMap((group) =>
       group.map((item) => resourceSuggestion(item, group.length).mention)
@@ -420,11 +409,9 @@ export const usePromptMentions = ({
 
   return {
     expand,
-    /** The connection whose resources the menu lists instead of its own rows. */
     expanded: expanded?.[0]?.name ?? null,
     highlighted: active?.id ?? '',
     isOpen,
-    /** Returns whether the menu consumed the key. */
     onKeyDown: (event: React.KeyboardEvent) => {
       if (!isOpen || event.nativeEvent.isComposing) {
         return false
@@ -466,7 +453,6 @@ export const usePromptMentions = ({
       )
     },
     setHighlighted,
-    /** The machine whose CLI predates skills, while `/` is open on it. */
     skillsOutdatedOn,
     suggestions,
   }

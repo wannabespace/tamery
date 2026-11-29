@@ -29,6 +29,7 @@ const saveKey = async (encoded: string) => {
   store.set('wrappedKey', wrapped.toString('base64'))
 }
 
+// oxlint-disable-next-line tamery/no-comments
 // A denied prompt must read as locked, never as a wrong key, which the renderer resets.
 const unwrapKey = async (wrapped: string) => {
   const decrypted = await Result.tryPromise(() =>
@@ -39,7 +40,8 @@ const unwrapKey = async (wrapped: string) => {
   }
   const { result: encoded, shouldReEncrypt } = decrypted.value
   if (shouldReEncrypt) {
-    // The key already unwrapped: a failed re-wrap must not fail the decrypt, which the renderer reads as a wrong key and signs out.
+    // oxlint-disable-next-line tamery/no-comments
+    // A failed re-wrap must not fail the decrypt, which the renderer reads as a wrong key and signs out.
     await silently(() => saveKey(encoded))
   }
   return importKey(encoded)
@@ -87,7 +89,6 @@ export const deviceEncryption = {
     decryptWithKey(await deviceKey(), encrypted),
   encrypt: async (text: string) => encryptWithKey(await deviceKey(), text),
   reset: async () => {
-    // A creation still in flight would write its key after the delete and hand the next account this one's key.
     await creation
     key = null
     creation = null

@@ -24,6 +24,7 @@ const postgresPlan = type([
   },
 ]).pipe(([{ Plan }]) => Plan)
 
+// oxlint-disable-next-line tamery/no-comments
 // Only a statement that opens with a data verb: EXPLAIN takes no `ANALYZE …` or procedure call that would make it run. Planning can still call its functions (architecture.md → MCP server).
 const ESTIMATED_COMMANDS = new Set([
   'DELETE',
@@ -56,8 +57,8 @@ export const estimateQuery = (text: string, dialect: Dialect) => {
       mongodb: unsupported('Row estimates'),
       mssql: unsupported('Row estimates'),
       mysql: async (db) => {
-        // Not read only: MySQL refuses even EXPLAIN of a write there.
-        // MySQL 9's JSON plan has no row estimate for a single-table UPDATE or DELETE; the tabular one always has.
+        // oxlint-disable-next-line tamery/no-comments
+        // Not read only: MySQL refuses even EXPLAIN of a write there. MySQL 9's JSON plan has no row estimate for a single-table UPDATE or DELETE; the tabular one always has.
         const [set] = await runInTransaction(db, { commit: false }, [
           CompiledQuery.raw(`EXPLAIN FORMAT=TRADITIONAL ${text}`),
         ])
@@ -106,6 +107,7 @@ export const estimateQuery = (text: string, dialect: Dialect) => {
           .where('pg_catalog.pg_namespace.nspname', '=', plan.Schema)
           .where('pg_catalog.pg_class.relname', '=', plan['Relation Name'])
           .executeTakeFirst()
+        // oxlint-disable-next-line tamery/no-comments
         // A table never analyzed has no row count (-1, or 0 before Postgres 14), so the planner guesses from its pages: a thousand rows for a handful.
         return (target?.count ?? 0) > 0 ? rows : null
       },

@@ -23,9 +23,7 @@ export type FilterValueBinding = (column: string, value: unknown) => unknown
 
 export interface FilterSpelling {
   bind?: FilterValueBinding
-  /** The text found at `path` inside a JSON column, null when nothing is there. */
   jsonText: (column: string, path: JsonPath) => Expression<unknown>
-  /** The token the engine's compiler writes for a bound value. */
   placeholder: RegExp
 }
 

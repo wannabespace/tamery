@@ -1,5 +1,6 @@
 import type { ComponentProps, ReactNode } from 'react'
 
+// oxlint-disable-next-line tamery/no-comments
 // Paths from @lobehub/icons-static-svg (MIT).
 const PROVIDER_PATHS: Record<string, ReactNode> = {
   Anthropic: (
@@ -42,7 +43,6 @@ const PROVIDER_PATHS: Record<string, ReactNode> = {
   ),
 }
 
-/** A model provider's mark in the current text color, or nothing for a provider without one. */
 export const AiProviderIcon = ({
   provider,
   ...props

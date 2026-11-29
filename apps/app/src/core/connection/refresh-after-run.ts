@@ -24,6 +24,7 @@ export const refreshAfterRun = (
   if (language.invalidatesCatalog(text)) {
     refreshCatalog(connectionResource)
   } else if (language.writesData(text)) {
+    // oxlint-disable-next-line tamery/no-comments
     // Sync with resourceRowsQueryKey and resourceTableTotalQueryKey: every row-data key starts with this prefix.
     void queryClient.invalidateQueries({
       queryKey: ['connection-resource', connectionResource.id, 'schema'],

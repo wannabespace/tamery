@@ -32,7 +32,6 @@ const pairingSchema = type({
 
 export type MachinePairing = typeof pairingSchema.infer
 
-/** One per machine this browser was allowed on, keyed by its id. */
 export const machinePairings = createWebStorageValue({
   defaultValue: {},
   key: 'machine-pairings',
@@ -40,11 +39,8 @@ export const machinePairings = createWebStorageValue({
   type: 'localStorage',
 })
 
-/**
- * Desktop only: main's state of this computer's own machine, read from main and then replaced by each status main sends
- * to every window. Main is its only writer, sign-out included. Kept for the session, never collected: its id routes a
- * connection on it here, never over HTTP to itself.
- */
+// oxlint-disable-next-line tamery/no-comments
+/** Desktop only; main is its only writer, sign-out included. Never collected: its id routes a connection on it here, never over HTTP to itself. */
 export const thisMachineQuery = queryOptions({
   gcTime: Infinity,
   queryFn: async () => (await window.electron?.machine.status()) ?? null,
@@ -61,7 +57,6 @@ export const getThisMachineId = () =>
 export const useThisMachineId = () =>
   useQuery({ ...thisMachineQuery, enabled: !!window.electron }).data?.id ?? null
 
-/** Per connection, what its machine last answered `NEEDS_SECRETS` with while this browser lacked it too. */
 export const machineAsks = createStore<
   Record<string, (typeof machineNeedsSecrets.infer)['fields']>
 >({})
@@ -87,7 +82,6 @@ export interface MachineRoute {
   asks: (typeof machineNeedsSecrets.infer)['fields'] | null
   machineId: MachineId
   name: string
-  /** `null` until this browser is allowed on the machine. */
   pairing: MachinePairing | null
 }
 
@@ -191,7 +185,6 @@ export const useConnectionRunsOn = (connectionId: string | null) => {
 export const useMachineRoute = (connectionId: string | null) =>
   useMachineRouteById(useConnectionRunsOn(connectionId), connectionId)
 
-/** Query keys name the connection, not the computer, so a connection that moves must not keep what the previous one answered. */
 export const useDropQueriesOnMachineChange = () => {
   const { connectionMachinesCollection, connectionStringsCollection } =
     useCollections()
@@ -211,7 +204,6 @@ export const useDropQueriesOnMachineChange = () => {
   }, [connectionMachinesCollection, connectionStringsCollection])
 }
 
-/** Drops this browser's pairing with one machine and every `['machine', browserId]` query it made. */
 export const clearMachinePairing = (pairing: MachinePairing) => {
   machinePairings.set((all) => omit(all, [pairing.machineId]))
   queryClient.removeQueries({
@@ -219,8 +211,10 @@ export const clearMachinePairing = (pairing: MachinePairing) => {
   })
 }
 
+// oxlint-disable-next-line tamery/no-comments
 /** Its own `mutateOffline`, after the connection's: the server checks the connection exists, and a refusal must not undo it. */
 export const writeRunsOn = (connectionId: string, runsOn: RunsOn) => {
+  // oxlint-disable-next-line tamery/no-comments
   // As this app reads it: a save on the web must not drop the desktop's `CLOUD`, nor one on desktop its own machine's row.
   if (getConnectionRunsOn(connectionId) === runsOn) {
     return
@@ -251,7 +245,6 @@ export const writeRunsOn = (connectionId: string, runsOn: RunsOn) => {
     }
   })
   posthog.capture('connection_machine_set', {
-    // A stored cloud row only: on the web Tamery Cloud is the default, which writes no row.
     on_cloud: !isDefault && runsOn === CLOUD,
     on_machine: isMachine(runsOn),
   })

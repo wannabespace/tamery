@@ -45,6 +45,7 @@ export const RenameSchemaDialog = ({
       queryClient.invalidateQueries({
         queryKey: ['connection-resource', connectionResource.id],
       })
+      // oxlint-disable-next-line tamery/no-comments
       // Before navigating: the resource index redirects back to the active tab while it is still listed.
       removeTabs(
         connectionResource.id,

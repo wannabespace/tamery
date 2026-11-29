@@ -10,7 +10,8 @@ import { serve } from 'srvx'
 import { env } from '../env'
 import type { createRouter } from './router'
 
-/** Bun's maximum; its 10 s default cuts off any query that runs longer. Node keeps a response open as long as it takes. */
+// oxlint-disable-next-line tamery/no-comments
+/** Bun's maximum; its 10 s default cuts off any query that runs longer. */
 const IDLE_TIMEOUT_S = 255
 
 const PREFLIGHT_HEADERS = {
@@ -70,6 +71,7 @@ export const serveMachine = async ({
           `Refused a request for ${host}. To reach the machine there, start it with --public-url https://${host}.`
         )
       }
+      // oxlint-disable-next-line tamery/no-comments
       // A request with no Origin is not a browser's; the browser secret still gates it.
       const origin = request.headers.get('origin')
       if (origin !== null && origin !== webOrigin) {
@@ -90,6 +92,7 @@ export const serveMachine = async ({
       const { matched, response } = await handler.handle(request, {
         context: {
           authorization: request.headers.get('authorization'),
+          // oxlint-disable-next-line tamery/no-comments
           // Never built from the Host header, whose port a relay on another loopback port picks.
           origin: isPublic ? publicUrl.origin : `http://127.0.0.1:${getPort()}`,
         },
@@ -109,7 +112,6 @@ export const serveMachine = async ({
     port,
     silent: true,
   })
-  // srvx knows the port only once listening, which `port: 0` leaves to the system.
   const getPort = () => {
     if (!server.url) {
       throw new Error('The machine is not listening.')

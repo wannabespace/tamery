@@ -27,7 +27,8 @@ export const usePickLocalDatabase = ({
     machineId: RunsOn
   ) => {
     setWithheld(undefined)
-    // Replaces the form rather than merging like a paste: another pick on the same host would keep the previous password, database and options.
+    // oxlint-disable-next-line tamery/no-comments
+    // Reset, not merged like a paste: another pick on the same host would keep the previous password, database and options.
     form.reset()
     read(connectionString, 'found')
     form.setFieldValue('runsOn', machineId)

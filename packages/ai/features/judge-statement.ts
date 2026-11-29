@@ -9,7 +9,8 @@ import type { JevUsage } from './jev'
 import { askJev } from './jev'
 import { section } from './prompt'
 
-// Tuned for `JEV_MODEL`: Jev's probabilities shift between releases, so pinning a newer version means re-checking these against the `probability` the app sends with `ai_chat_write_judged`, and with `ai_chat_sql_run` when the user runs a change Auto skipped.
+// oxlint-disable-next-line tamery/no-comments
+// Tuned for `JEV_MODEL`: pinning a newer one means re-checking these against the `probability` sent with `ai_chat_write_judged` and `ai_chat_sql_run`.
 const AUTO_RUN_THRESHOLD = { additive: 0.5, changing: 0.7 }
 
 const QUESTION =
@@ -24,11 +25,9 @@ export type StatementVerdict =
   | { autoRun: boolean; judge: 'fallback' }
 
 interface JudgeInput {
-  /** Leaves existing data as it was, so the judge may be less sure before it runs. */
   additive: boolean
   dialect: string
   key: PayingKey
-  /** The agent's reply before `request`, which the request may agree to. */
   proposal: string
   request: string
   signal?: AbortSignal
@@ -86,7 +85,6 @@ const askJevToAutoRun = async (
   }
 }
 
-/** Decides whether a change runs on its own in the chat's auto mode. Jev answers first, except on a provider's own key, since Jev runs only on OpenRouter; when it cannot, a fast model decides. Never throws: a judge that cannot answer leaves the change to the user. */
 export const judgeStatement = async (
   data: JudgeInput & {
     onJevUsage: (usage: JevUsage) => Promise<void>

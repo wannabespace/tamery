@@ -34,7 +34,6 @@ const connectionResourcesQuery = (defaultResourceName: string | null) =>
         return rows.map((r) => r.name)
       },
 
-      // A file lists only itself; MotherDuck every database of the workspace.
       duckdb: async (db) => {
         const rows = await db
           .selectFrom(duckdbCatalog('duckdb_databases').as('d'))
@@ -115,7 +114,6 @@ const storeResources = async (
   const storedNames = new Set(stored.map((resource) => resource.name))
   const listedNames = new Set<string | null>([...names, prune?.keep ?? null])
   const missing = names.filter((name) => !storedNames.has(name))
-  // Only an editor may remove a resource.
   const gone =
     prune &&
     !isViewOnly(workspacesCollection.get(connection.workspaceId) ?? null)
@@ -150,6 +148,7 @@ export const connectionResourcesQueryOptions = (connection: Connection) =>
         params.connectionString
       )
 
+      // oxlint-disable-next-line tamery/no-comments
       // Before the list, which can take seconds or fail: the connection row links only to a stored resource.
       if (defaultResourceName) {
         await storeResources(connection, [defaultResourceName])
@@ -158,6 +157,7 @@ export const connectionResourcesQueryOptions = (connection: Connection) =>
       const resources =
         await connectionResourcesQuery(defaultResourceName).run(params)
 
+      // oxlint-disable-next-line tamery/no-comments
       // The connection's own database stays: the list may hide it (a system or empty database) and the connection row links to it.
       await storeResources(connection, resources, {
         keep: defaultResourceName || null,

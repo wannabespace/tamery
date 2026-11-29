@@ -54,6 +54,7 @@ export const useGridHotkeys = ({
   const ownsKeys = gridFocused && !isEditing
   const navigating = ownsKeys && hasCursor
 
+  // oxlint-disable-next-line tamery/no-comments
   // Listens on document: switching Grid ↔ Documents swaps the scroller element behind the same ref.
   const track = useEffectEvent(() => {
     const focused = document.activeElement === scrollRef.current
@@ -77,6 +78,7 @@ export const useGridHotkeys = ({
     }
   }, [])
 
+  // oxlint-disable-next-line tamery/no-comments
   // A far edge is virtualized away, so the cursor's own glide finds no cell to scroll to.
   const jumpToEdge = (down: number, right: number, extend?: boolean) => {
     cursor.step(down * TO_EDGE, right * TO_EDGE, extend)
@@ -208,6 +210,7 @@ export const useGridPointer = (
       scroller.contains(target.closest('[role=row]')) ||
       barRef.current?.contains(target) ||
       target.closest('[data-base-ui-portal]') ||
+      // oxlint-disable-next-line tamery/no-comments
       // A scrollbar press lands on the scroller itself, outside its client box.
       (target === scroller &&
         (event.offsetX >= scroller.clientWidth ||
@@ -218,6 +221,7 @@ export const useGridPointer = (
     }
     cursor.store.set({ anchor: null, cursor: null, edit: null, peek: false })
     if (scroller.contains(target)) {
+      // oxlint-disable-next-line tamery/no-comments
       // Focusing the scroller would place a fresh cursor on the first cell.
       event.preventDefault()
       scroller.blur()

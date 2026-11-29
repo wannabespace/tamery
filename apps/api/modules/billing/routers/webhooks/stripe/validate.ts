@@ -3,7 +3,8 @@ import type Stripe from 'stripe'
 import { env } from '~/env'
 import { stripe } from '~/lib/stripe'
 
-/** `null` when the request is not signed by Stripe; throws when webhooks are not configured. */
+// oxlint-disable-next-line tamery/no-comments
+// Throws when webhooks are not configured.
 export const validateRequest = async (
   request: Request
 ): Promise<Stripe.Event | null> => {

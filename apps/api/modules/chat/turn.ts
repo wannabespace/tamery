@@ -38,12 +38,12 @@ const compactFor = async ({
     : stored
 }
 
-/** One turn of a chat, for a new message and a restart alike. It claims the chat first, so a request that loses the race writes and pays for nothing, then stores the turn, picks the model, compacts and streams. Null when another turn holds the chat, a stop came during setup, or a restart finds nothing left to answer. */
+// oxlint-disable-next-line tamery/no-comments
+// Claims the chat before anything else, so a request that loses the race writes and pays for nothing.
 export const startChatTurn = async (data: {
   chat: Awaited<ReturnType<typeof chatSession.ensureChat>>
   chatId: string
   payer: AiPayer
-  /** Stores the new turn. A restart has none and goes on only while the transcript ends on a user turn nobody answered or stopped. */
   persistTurn?: () => Promise<unknown>
   settings: {
     effort?: ChatEffort
@@ -137,6 +137,7 @@ export const startChatTurn = async (data: {
           await end()
         }
         const lastPart = message.parts.at(-1)
+        // oxlint-disable-next-line tamery/no-comments
         // A step ending on a tool call is not the answer's end: the window answers it, or the change waits for Run.
         const isAnswered = !(lastPart && isToolUIPart(lastPart))
         if (!data.chat.isSubagent && !message.metadata?.stopped && isAnswered) {

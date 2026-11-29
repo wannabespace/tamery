@@ -6,12 +6,14 @@ import { sleep } from '@tamery/shared/utils'
 import { posthog } from './posthog'
 import { redis } from './redis'
 
+// oxlint-disable-next-line tamery/no-comments
 // Must stay under Cloud Run's fixed 10 seconds between SIGTERM and its kill.
 const DRAIN_LIMIT_MS = 8000
 
 const drain = async () => {
   await drainBackground()
-  // close() sends the publishes that handlers fired without awaiting.
+  // oxlint-disable-next-line tamery/no-comments
+  // close() sends the publishes handlers fired without awaiting.
   await Promise.allSettled([redis.close(), posthog?.shutdown()])
 }
 

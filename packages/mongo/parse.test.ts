@@ -71,7 +71,6 @@ describe('parseInsertOne', () => {
   })
 
   it.each([
-    // A document that closes insertOne and chains more statements.
     '{}); db.dropDatabase(); db.getCollection("users").insertOne({',
     '{}); db.getCollection("secret").deleteMany({',
     '{}); db.runCommand({ dropDatabase: 1 }); db.getCollection("users").insertOne({',

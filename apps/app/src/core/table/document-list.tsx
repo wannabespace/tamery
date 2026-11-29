@@ -15,6 +15,7 @@ import { rowSelectId } from './cell/utils'
 import type { DataGridCell } from './cursor'
 
 const OVERSCAN = 4
+// oxlint-disable-next-line tamery/no-comments
 // Keep in step with DOCUMENT_ITEM_CLASS's `pt-5` plus DOCUMENT_HEADER_CLASS's `h-8`.
 const DOCUMENT_CHROME = 52
 

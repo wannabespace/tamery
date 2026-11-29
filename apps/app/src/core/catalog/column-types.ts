@@ -163,6 +163,7 @@ export const COLUMN_TYPE_CAPABILITIES: Record<Dialect, ColumnTypeCapabilities> =
       xml: null,
       zoned: /\bDateTime/u,
     },
+    // oxlint-disable-next-line tamery/no-comments
     // DuckDB reads a blob as its `\x` text, and edits a list, struct or map as JSON, which casts back from text.
     [Dialect.DuckDB]: {
       array: { close: '[]', open: '' },
@@ -181,6 +182,7 @@ export const COLUMN_TYPE_CAPABILITIES: Record<Dialect, ColumnTypeCapabilities> =
       xml: null,
       zoned: / WITH TIME ZONE$/iu,
     },
+    // oxlint-disable-next-line tamery/no-comments
     // BSON type names as `$type` reports them; a binary value stays Extended JSON, so it edits as JSON.
     [Dialect.MongoDB]: {
       array: null,
@@ -225,19 +227,23 @@ export const COLUMN_TYPE_CAPABILITIES: Record<Dialect, ColumnTypeCapabilities> =
       enum: mysqlEnum,
       id: 'int auto_increment',
       incomparable: null,
+      // oxlint-disable-next-line tamery/no-comments
       // FLOAT compares as DOUBLE, so 0.1 never equals the 0.1 it reads back as; JSON compares an object with the bound text.
       inexact: /^(?:float|json)$/iu,
       json: JSON_COLUMN_TYPE,
       neverNullable: null,
       options: COLUMN_TYPES[Dialect.MySQL],
+      // oxlint-disable-next-line tamery/no-comments
       // MariaDB's native UUID; MySQL has none.
       uuid: /^uuid$/iu,
       xml: null,
+      // oxlint-disable-next-line tamery/no-comments
       // TIMESTAMP holds an instant, but MariaDB refuses an offset in its text.
       zoned: null,
     },
     [Dialect.Oracle]: {
       array: null,
+      // oxlint-disable-next-line tamery/no-comments
       // 23ai's own BOOLEAN; before it a flag is a NUMBER(1) like any other number.
       boolean: /^BOOLEAN$/iu,
       bytes: /^(?:BLOB|(?:LONG )?RAW)\b/iu,

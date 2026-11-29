@@ -18,7 +18,6 @@ let identity: Parameters<PostHog['identify']> | null = null
 const uuid = type('string.uuid')
 
 const normalizeSegment = (segment: string) => {
-  // A tab id carries schema and table names after its kind (`table:public:users`).
   const [kind = segment] = segment.split(':')
   return uuid.allows(segment) ? ':id' : kind
 }
@@ -53,7 +52,8 @@ const init = async () => {
   const getAppPath = () =>
     history.location.pathname.split('/').map(normalizeSegment).join('/')
 
-  // The window URL is a local file path in Electron, so replay URL triggers and events match this logical URL instead.
+  // oxlint-disable-next-line tamery/no-comments
+  // Electron's window URL is a local file path, so replay URL triggers match this logical URL instead.
   const getAppUrl = () =>
     `${window.electron ? 'tamery://app' : location.origin}${getAppPath()}`
 
@@ -84,23 +84,26 @@ const init = async () => {
     capture_pageview: false,
     defaults: '2026-01-30',
     disable_session_recording: false,
+    // oxlint-disable-next-line tamery/no-comments
     // Overrides the project's console log toggle: database errors echo query text and row values.
     enable_recording_console_log: false,
     get_current_url: getAppUrl,
+    // oxlint-disable-next-line tamery/no-comments
     // Autocapture's `$el_text` would carry connection, table and column names.
     mask_all_text: true,
     session_recording: {
       maskAllInputs: true,
       maskTextSelector: '[data-mask]',
-      // Pinned off: the project's own network-capture setting would otherwise record bodies, and `connections.resolve`
-      // answers with decrypted connection strings.
+      // oxlint-disable-next-line tamery/no-comments
+      // Pinned off: the project's network capture would record bodies, and `connections.resolve` answers with decrypted connection strings.
       recordBody: false,
       recordHeaders: false,
     },
     ui_host: POSTHOG_UI_HOST,
   })
   client.register({ app: 'app', ...getAppProperties() })
-  // Applied once here too: PostHog persists an opt-out across reloads, and the choice may have changed during the import.
+  // oxlint-disable-next-line tamery/no-comments
+  // Also applied here: PostHog persists an opt-out across reloads, and the choice may have changed during the import.
   applyAnalyticsChoice(client)
   analyticsStore.subscribe(() => applyAnalyticsChoice(client))
   if (identity) {
@@ -112,7 +115,8 @@ const init = async () => {
   return client
 }
 
-// A loaded client keeps receiving identify/reset while opted out, or the next opt-in sends events under the previous user's id.
+// oxlint-disable-next-line tamery/no-comments
+// A loaded client must keep receiving identify/reset while opted out, or the next opt-in sends events under the previous user's id.
 const withClient = async (run: (client: PostHog) => void) => {
   if (
     import.meta.env.VITE_PUBLIC_POSTHOG_TOKEN &&
@@ -135,6 +139,7 @@ export const posthog = {
     identity = null
     return withClient((client) => {
       client.reset(...args)
+      // oxlint-disable-next-line tamery/no-comments
       // `reset` also clears PostHog's stored opt-out, which would turn capturing back on at sign-out.
       applyAnalyticsChoice(client)
     })

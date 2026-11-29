@@ -47,7 +47,6 @@ const IMAGE_USERS: Partial<Record<Dialect, string>> = {
   [Dialect.Postgres]: 'postgres',
 }
 
-/** The pluggable database each Oracle image creates; the root container holds no app schemas. */
 const ORACLE_IMAGE_SERVICES: Record<string, string> = {
   'container-registry.oracle.com/database/express': 'XEPDB1',
   'container-registry.oracle.com/database/free': 'FREEPDB1',
@@ -103,7 +102,8 @@ export const docker: Finder = {
       const { Config } = inspectSchema.assert(
         await dockerGet(socketPath, `/containers/${Id}/json`)
       )
-      // Split by hand, not `variablesOfLines`: a container's value is exact, so quotes and ` #` belong to the password.
+      // oxlint-disable-next-line tamery/no-comments
+      // Not `variablesOfLines`: a container's value is exact, so quotes and ` #` belong to the password.
       const variables: Record<string, string> = Object.fromEntries(
         Config.Env.map((variable) => {
           const equals = variable.indexOf('=')
@@ -122,14 +122,16 @@ export const docker: Finder = {
         const parts = mergeParts(
           {
             ...server,
-            // The image's HTTP port is plain text whatever port it is published on, which would read as HTTPS.
+            // oxlint-disable-next-line tamery/no-comments
+            // The image's HTTP port is plain text whatever port it is published on.
             https: dialect === Dialect.ClickHouse ? false : HTTPS_FROM_PORT,
             type:
               named.find(
                 (candidate) => candidate && getDialect(candidate) === dialect
               ) ?? connectionType,
           },
-          // Ahead of `env`: the gvenzl Oracle images' ORACLE_PASSWORD is SYSTEM's, and the app account they create beside it must win.
+          // oxlint-disable-next-line tamery/no-comments
+          // Ahead of `env`: gvenzl's ORACLE_PASSWORD is SYSTEM's, and the app account beside it must win.
           dialect === Dialect.Oracle
             ? {
                 password: variables.APP_USER_PASSWORD,

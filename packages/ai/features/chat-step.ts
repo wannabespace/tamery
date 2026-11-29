@@ -90,6 +90,7 @@ const dataPartText = (part: DataUIPart<ChatDataParts>) => {
 
 const FILE_TOKENS = 1500
 
+// oxlint-disable-next-line tamery/no-comments
 // A file's data URL is base64, never read as text: counting it would drop the whole history to fit one screenshot.
 export const estimateTokens = (message: AppUIMessage) =>
   message.parts.reduce(
@@ -99,7 +100,8 @@ export const estimateTokens = (message: AppUIMessage) =>
     0
   )
 
-/** Drops the oldest turns until the transcript fits; the cut lands on a user turn, since providers expect the transcript to open with one. */
+// oxlint-disable-next-line tamery/no-comments
+/** The cut lands on a user turn, since providers expect the transcript to open with one. */
 const fitContext = (messages: AppUIMessage[], budget: number) => {
   let total = messages.reduce(
     (sum, message) => sum + estimateTokens(message),
@@ -126,7 +128,8 @@ export const toModelMessages = (messages: AppUIMessage[]) =>
     tools: chatTools,
   })
 
-/** Needed in both places: on the system message it caches the tools and instructions, on the request it adds the automatic breakpoint at the last message (OpenRouter's, and Anthropic's own for a user's key), which caches the transcript, its files and mention definitions for the next step. Whether a later turn reuses it is not measured. OpenAI and Google cache on their own. */
+// oxlint-disable-next-line tamery/no-comments
+/** Needed in both places: on the system message it caches the tools and instructions, on the request it adds the automatic breakpoint at the last message. */
 const PROMPT_CACHE = {
   anthropic: { cacheControl: { type: 'ephemeral' } },
   openrouter: { cacheControl: { type: 'ephemeral' } },
@@ -137,9 +140,9 @@ export interface ChatStepInput {
   auto?: boolean
   effort?: ChatEffort
   fast?: boolean
-  /** A subagent's chat: told to report back, and offered every tool but `ask_user` and `spawn_agent`. */
   isSubagent?: boolean
   key: PayingKey
+  // oxlint-disable-next-line tamery/no-comments
   /** The compacted start of the chat; `messages` then holds only what came after it. */
   summary?: string
   connection: ChatConnection
@@ -161,7 +164,6 @@ const stepInstructions = (data: ChatStepInput, capped: boolean) =>
     .filter(Boolean)
     .join('\n')
 
-/** One model step of the chat agent as a UI message stream: the instructions, tools and turn limits every caller (the API, the eval) runs. A step that calls tools ends the stream; the caller answers them and sends the turn back. */
 export const streamChatStep = async (data: ChatStepInput) => {
   const answer = data.messages.at(-1)
   const continued = answer?.role === 'assistant' ? answer : null

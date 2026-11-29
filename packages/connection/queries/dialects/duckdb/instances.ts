@@ -18,11 +18,8 @@ interface OpenFile {
   users: number
 }
 
-/**
- * One instance per file, keyed by its real path: two in one process each keep their own state of the file and never see
- * the other's writes, a symlink's included. It closes once its last user is done, so another tool can open the file
- * between Tamery's calls.
- */
+// oxlint-disable-next-line tamery/no-comments
+// One instance per real path: two instances of one file never see each other's writes.
 const openFiles = new Map<string, OpenFile>()
 
 const waitForClose = (entry: OpenFile) =>
@@ -35,7 +32,6 @@ const waitForClose = (entry: OpenFile) =>
 
 let isConfined = false
 
-/** The machine opens only the file its connection names: a confined instance reads no other file or URL, writes included. */
 export const confineDuckdbFiles = () => {
   isConfined = true
 }
@@ -54,10 +50,6 @@ const open = (file: string, readOnly: boolean) => {
   return entry
 }
 
-/**
- * Resolves only once this call holds a use of the file's instance, and its `release` gives back that use alone. A read-only
- * instance also turns off reading any other file or URL, which DuckDB allows only per instance.
- */
 const acquire = async (
   file: string,
   readOnly: boolean
@@ -94,6 +86,7 @@ export const connectTo = async (
   readOnly: boolean
 ) => {
   const real = localPath.getDatabaseFile(connectionString)
+  // oxlint-disable-next-line tamery/no-comments
   // DuckDB would create an empty database at a mistyped path.
   if (!real) {
     throw new Error(

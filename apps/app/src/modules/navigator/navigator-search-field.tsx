@@ -4,7 +4,8 @@ import { SearchInput } from '@tamery/ui/components/custom/search-input'
 import { cn } from '@tamery/ui/lib/utils'
 import type { ComponentProps } from 'react'
 
-// Keep it mounted and focusable while hidden (no conditional render, no `invisible`): it is the Navigator's keyboard home, and typing into it is what reveals it.
+// oxlint-disable-next-line tamery/no-comments
+// Keep it mounted and focusable while hidden (no conditional render, no `invisible`): it is the Navigator's keyboard home, and typing into it reveals it.
 export const NavigatorSearchField = ({
   open,
   placeholder,

@@ -1,7 +1,6 @@
 import { cn } from '@tamery/ui/lib/utils'
 import type { ComponentProps } from 'react'
 
-/** Colour and surface follow the text around it, so it reads the same in a muted line, on a card or in an inverted tooltip. */
 export const InlineCode = ({ className, ...props }: ComponentProps<'code'>) => (
   <code
     className={cn(

@@ -50,6 +50,7 @@ const resourceEnumsQuery = createQuery({
   query: {
     clickhouse: async (db) => {
       const query = await db
+        // oxlint-disable-next-line tamery/no-comments
         // system.columns lists what the user may read without a grant; information_schema needs one.
         .selectFrom('system.columns')
         .select(['database as schema', 'table', 'name', 'type'])
@@ -121,6 +122,7 @@ const resourceEnumsQuery = createQuery({
     },
     oracle: () => Promise.resolve([]),
     postgres: async (db) => {
+      // oxlint-disable-next-line tamery/no-comments
       // A hardened role may lack SELECT on pg_enum, and naming it anywhere in a statement fails the whole read.
       const { readable } = await db
         .selectNoFrom(

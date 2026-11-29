@@ -29,7 +29,8 @@ const requestCurrent = (
   token: CancellationToken
 ) => !token.isCancellationRequested && boundSources.get(model) === source
 
-/** Monaco's default range swallows the rest of the line, including auto-closed quotes and `;`. */
+// oxlint-disable-next-line tamery/no-comments
+// Monaco's default range swallows the rest of the line, auto-closed quotes and `;` included.
 const ghostItem = (
   model: editor.ITextModel,
   position: Position,
@@ -124,6 +125,7 @@ const cachedOffer = (
   if (!listOpen) {
     return
   }
+  // oxlint-disable-next-line tamery/no-comments
   // Monaco asks again on every list-row move without changing the text.
   const versionId = model.getVersionId()
   if (askedWithList.get(model) === versionId) {
@@ -258,6 +260,7 @@ export const registerGhostText = (id: string, lang: GhostTextLanguage) =>
       const explicit =
         context.triggerKind === languages.InlineCompletionTriggerKind.Explicit
       const before = text.slice(window.start, offset)
+      // oxlint-disable-next-line tamery/no-comments
       // Sync with `needsLeadingSpace`'s explicit branch, which expects this space.
       const prefix = (
         explicit && /\w$/u.test(before) ? `${before} ` : before
@@ -290,6 +293,7 @@ export const registerGhostText = (id: string, lang: GhostTextLanguage) =>
         .getLineContent(position.lineNumber)
         .slice(0, position.column - 1)
         .trim()
+      // oxlint-disable-next-line tamery/no-comments
       // Judged after the cut: what follows the statement (echoed schema comments) is never shown.
       const suggestion = lang.trimToStatement(
         text.slice(0, offset),

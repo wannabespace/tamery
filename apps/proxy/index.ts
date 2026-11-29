@@ -68,8 +68,7 @@ const app = new Hono<{
     const startTime = Date.now()
     c.set('logEvent', {})
 
-    // Logging runs after the downstream handlers; must not return next().
-    // oxlint-disable-next-line node/callback-return
+    // oxlint-disable-next-line node/callback-return -- logging runs after the downstream handlers, so next() is awaited, not returned
     await next()
 
     const { status } = c.res
@@ -126,6 +125,7 @@ const app = new Hono<{
 
 export default {
   fetch: app.fetch,
+  // oxlint-disable-next-line tamery/no-comments
   // Bun's 10s default cuts off any query that runs longer; 255 is Bun's max.
   idleTimeout: 255,
   port: Number(process.env.PORT || 3004),

@@ -38,7 +38,6 @@ const isBlankChat = (resourceId: string, chatId: string) =>
   getChatInstance({ chatId, connectionResourceId: resourceId }).messages
     .length === 0
 
-/** Opens the resource's unsent chat, starting a fresh one unless nothing was written in it yet; a draft stays listed under its own id. */
 export const startNewChat = (resourceId: string) => {
   if (!checkOrUpgrade('ai.chat.use')) {
     return
@@ -91,7 +90,6 @@ const openDraftedChat = (
   openChat(resourceId, chatId)
 }
 
-/** Opens a new chat with the row already in the composer, for the user to finish the question. */
 export const askAboutRow = (data: {
   resourceId: string
   row: Record<string, unknown>
@@ -104,7 +102,6 @@ export const askAboutRow = (data: {
     `About this row of ${data.schema}.${data.table}: ${valueToText(data.row).slice(0, DRAFT_TEXT_LIMIT)}\n`
   )
 
-/** Opens a new chat with the failure already in the composer, for the user to send or finish. */
 export const askAboutError = (data: {
   message: string
   resourceId: string

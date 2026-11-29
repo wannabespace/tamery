@@ -10,7 +10,6 @@ import type { RunsOn } from '~/core/runtime/machine/pairing'
 import { getMachineRouteById } from '~/core/runtime/machine/pairing'
 import { queryClient } from '~/lib/query-client'
 
-/** The key is shared, so a machine already asked from one place is not asked again from another. */
 export const connectMachineMutation = (machineId: MachineId, urls: string[]) =>
   mutationOptions({
     meta: { event: 'machine_paired' },
@@ -19,7 +18,8 @@ export const connectMachineMutation = (machineId: MachineId, urls: string[]) =>
     mutationKey: ['connect-machine', machineId],
   })
 
-/** Call only from the user's own pick in Runs on: it contacts the machine, which can raise a Local Network Access prompt. */
+// oxlint-disable-next-line tamery/no-comments
+// Call only from the user's own pick in Runs on: contacting the machine can raise a Local Network Access prompt.
 export const connectPickedMachine = (runsOn: RunsOn) => {
   const route = getMachineRouteById(runsOn)
   if (!route || route.pairing) {

@@ -22,15 +22,17 @@ const callSiteClasses = [
 export default defineConfig({
   extends: [core, react, tanstack],
   ignorePatterns: [...(core.ignorePatterns || []), ...ignorePatterns],
-  jsPlugins: ['oxlint-tailwindcss', '@shadcn/lint'],
+  jsPlugins: ['oxlint-tailwindcss', '@shadcn/lint', './oxc.comments.ts'],
   overrides: [
     {
       files: ['apps/app/src/core/{queries,runtime}/**'],
+      // oxlint-disable-next-line tamery/no-comments
       // Kysely's case builder spells its branches .then(); no promise involved.
       rules: { 'promise/prefer-await-to-then': 'off' },
     },
     {
       files: ['apps/desktop/src/main/**'],
+      // oxlint-disable-next-line tamery/no-comments
       // No window here: utility-process and MessagePortMain ports take no target origin.
       rules: { 'unicorn/require-post-message-target-origin': 'off' },
     },
@@ -44,11 +46,13 @@ export default defineConfig({
     },
     {
       files: ['packages/ui/src/components/{brand,icons}/**'],
+      // oxlint-disable-next-line tamery/no-comments
       // Logos keep their own artwork colors.
       rules: { 'shadcn/no-raw-colors': 'off' },
     },
   ],
   rules: {
+    // oxlint-disable-next-line tamery/no-comments
     // react-compiler memoizes context values; manual useMemo is redundant here.
     'react/jsx-no-constructed-context-values': 'off',
 
@@ -60,6 +64,7 @@ export default defineConfig({
       'error',
       {
         contracts: [
+          // oxlint-disable-next-line tamery/no-comments
           // Motion drives these through MotionValues; a class cannot.
           {
             allow: ['opacity', 'rotateX', 'scale', 'translateY'],
@@ -97,6 +102,7 @@ export default defineConfig({
             pattern:
               '^(CommandPrimitive|DropdownMenuTrigger$|ScrollArea$|TooltipTrigger$)',
           },
+          // oxlint-disable-next-line tamery/no-comments
           // AppContextMenu wraps a complete content element in ContextMenuTrigger, a passthrough that owns no surface, so the element keeps its own effects too.
           {
             allow: [
@@ -120,6 +126,7 @@ export default defineConfig({
     'tailwindcss/enforce-consistent-important-position': 'error',
     'tailwindcss/enforce-consistent-line-wrapping': 'off',
 
+    // oxlint-disable-next-line tamery/no-comments
     // oxfmt sortTailwindcss is the source of truth; this plugin's order disagrees.
     'tailwindcss/enforce-sort-order': 'off',
 
@@ -154,6 +161,8 @@ export default defineConfig({
       },
     ],
     'tailwindcss/no-unnecessary-arbitrary-value': 'error',
+
+    'tamery/no-comments': 'error',
   },
   settings: {
     'react-hooks': { additionalEffectHooks: '(useMountedEffect)' },

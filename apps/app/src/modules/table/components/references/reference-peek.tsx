@@ -96,6 +96,7 @@ const Trail = ({
     <div className="flex min-h-0 flex-col">
       <div className="flex h-9 shrink-0 items-center gap-1 border-b px-1.5">
         <div
+          // oxlint-disable-next-line tamery/no-comments
           // The compiler memoizes the ref callback, so remounting per hop is what re-runs it.
           key={hops.length}
           ref={(node) => node?.scrollTo({ left: node.scrollWidth })}
@@ -281,6 +282,7 @@ export const ReferencePeek = ({
           padding="none"
           initialFocus={ref}
           className="w-3xl overflow-hidden"
+          // oxlint-disable-next-line tamery/no-comments
           // React bubbles portal events to the grid, whose context menu would open over the popover.
           onContextMenu={(event) => event.stopPropagation()}
         >

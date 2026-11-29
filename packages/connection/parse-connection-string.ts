@@ -1,7 +1,8 @@
 import { SafeURL } from '@tamery/shared/safe-url'
 import { decodeURIComponentOrRaw, lowercaseKeys } from '@tamery/shared/utils'
 
-/** Every reader of a stored string must go through here: it decodes the percent-encoded fields and lowercases option keys. */
+// oxlint-disable-next-line tamery/no-comments
+// Every reader of a stored string must go through here: it decodes percent-encoded fields and lowercases option keys.
 export const readConnectionString = (connectionString: string) => {
   const url = new SafeURL(connectionString)
   return {
@@ -15,7 +16,8 @@ export const readConnectionString = (connectionString: string) => {
   }
 }
 
-/** Absent fields stay `undefined`, the drivers' spelling for "use your default": an empty string or a `0` port reaches them as a real value. */
+// oxlint-disable-next-line tamery/no-comments
+// Absent fields stay `undefined`: an empty string or a `0` port reaches the drivers as a real value.
 export const getDriverConfig = (connectionString: string) => {
   const { database, host, password, port, searchParams, user } =
     readConnectionString(connectionString)

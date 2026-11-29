@@ -55,6 +55,7 @@ export const Grid = ({
     overscan: COLUMN_OVERSCAN,
     paddingEnd: GUTTER_WIDTH,
     paddingStart: GUTTER_WIDTH,
+    // oxlint-disable-next-line tamery/no-comments
     // Reads `columns`, not a precomputed count: closing over one makes the compiler drop this options object's memo.
     rangeExtractor: (range: Range) =>
       [

@@ -26,6 +26,7 @@ export const UserMessage = ({
 }) => {
   const [isEditing, setIsEditing] = useState(false)
   const text = textFromMessage(message)
+  // oxlint-disable-next-line tamery/no-comments
   // An edit goes out only after its new mentions are described, so the bubble shows the new text until the message carries it.
   const [sentText, setSentText] = useState<string | null>(null)
   if (sentText !== null && sentText === text) {

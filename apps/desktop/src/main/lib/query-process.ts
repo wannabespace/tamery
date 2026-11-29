@@ -45,6 +45,7 @@ const start = () => {
       request?.resolve(reply.result)
     }
   })
+  // oxlint-disable-next-line tamery/no-comments
   // Without a listener the emitter throws a fatal child error into main.
   forked.on('error', (type, location) => {
     console.error('[Database process]', type, location)

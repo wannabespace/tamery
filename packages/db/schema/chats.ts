@@ -25,15 +25,14 @@ export const chats = d.snakeCase.table(
       .uuid()
       .references(() => connectionsResources.id, { onDelete: 'cascade' })
       .notNull(),
-    /** Set on a subagent's chat: the chat whose agent started it. Chat lists show only chats without one. */
     parentChatId: d
       .uuid()
       .references((): d.AnyPgColumn => chats.id, { onDelete: 'cascade' }),
-    /** Tokens the chat fills before a new message compacts it; null follows the user's `chatCompactAt`. */
     compactAt: d.integer(),
     compaction: encryptedJson().$type<ChatCompaction>(),
     pinnedAt: d.timestamp({ withTimezone: true }),
-    // The table still has the plaintext `title` column, which the API empties into this one at boot (`apps/api/modules/chat/encrypt-titles.ts`): the migration that drops it must ship after a deploy has run that, and remove it.
+    // oxlint-disable-next-line tamery/no-comments
+    // The plaintext `title` column still exists and `encrypt-titles.ts` empties it at boot: the migration dropping it ships only after a deploy ran that, and removes it.
     title: encryptedText('encrypted_title'),
     userId: d
       .uuid()

@@ -5,7 +5,8 @@ import { stripe } from '~/lib/stripe'
 
 import { CREDITS_PAYMENT_KIND, credits } from '../../../credits'
 
-/** The events the Stripe endpoint must send for AI credits; `apps/api/SECRETS.md` lists them for its setup. */
+// oxlint-disable-next-line tamery/no-comments
+// `apps/api/SECRETS.md` lists these for the Stripe endpoint's setup.
 export const CREDIT_PAYMENT_EVENTS = new Set<Stripe.Event.Type>([
   'charge.dispute.closed',
   'charge.dispute.created',
@@ -29,7 +30,8 @@ const creditsIntent = (intent: Stripe.PaymentIntent) => {
   return { amount, attemptId: attemptId ?? null, userId }
 }
 
-/** Takes back a share of a top-up. Stripe may send a refund or dispute before the payment's own success, so one for a credits payment not credited yet fails, and Stripe sends it again later. */
+// oxlint-disable-next-line tamery/no-comments
+// Stripe may send a refund or dispute before the payment's success; failing it here makes Stripe send it again later.
 const reverse = async (
   paymentIntentId: string | null,
   share: number,
@@ -47,7 +49,6 @@ const reverse = async (
   }
 }
 
-/** Credits a paid top-up once, for what Stripe actually received; takes back what a refund or dispute returned. */
 export const creditPayments = async (event: Stripe.Event) => {
   switch (event.type) {
     case 'payment_intent.succeeded': {
@@ -88,6 +89,7 @@ export const creditPayments = async (event: Stripe.Event) => {
     }
     case 'charge.dispute.created': {
       const dispute = event.data.object
+      // oxlint-disable-next-line tamery/no-comments
       // Stripe may replay this after the dispute was won, or send it after its close: the live status decides.
       const current = await stripe?.disputes.retrieve(dispute.id)
       if (current?.status !== 'won') {

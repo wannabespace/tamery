@@ -9,7 +9,8 @@ const ICONS = { blue, dark, light }
 
 type AppIcon = keyof typeof ICONS
 
-// Sync with the icon grid in the PNGs: a 412px body inset 50px into 512px, the rest is padding and shadow.
+// oxlint-disable-next-line tamery/no-comments
+// Sync with the icon grid in the PNGs: a 412px body inset 50px into 512px.
 const ICON_BODY = { height: 412, width: 412, x: 50, y: 50 }
 
 const isAppIcon = (icon: unknown): icon is AppIcon =>
@@ -20,6 +21,7 @@ const store = new Store<{ icon: AppIcon }>({
   name: 'app-icon',
 })
 
+// oxlint-disable-next-line tamery/no-comments
 // The store outlives releases: an icon a later version drops must fall back, not throw on every launch.
 const storedIcon = () => {
   const icon = store.get('icon')
@@ -28,6 +30,7 @@ const storedIcon = () => {
 
 const image = (icon: AppIcon) => nativeImage.createFromDataURL(ICONS[icon])
 
+// oxlint-disable-next-line tamery/no-comments
 // An empty image restores the bundled icon, the Icon Composer render that the light PNG only approximates.
 const setDockIcon = (icon: AppIcon) =>
   app.dock?.setIcon(icon === 'light' ? nativeImage.createEmpty() : image(icon))

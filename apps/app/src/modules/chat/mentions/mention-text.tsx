@@ -33,7 +33,8 @@ interface Mention {
 export const escapeRegExp = (text: string) =>
   text.replaceAll(/[$()*+.?[\\\]^{|}]/gu, '\\$&')
 
-/** The text cut at each label, the longest first so `@db/resource` wins over `@db`. */
+// oxlint-disable-next-line tamery/no-comments
+// Longest first, so `@db/resource` wins over `@db`.
 export const splitMentions = (text: string, labels: string[]) => {
   const sorted = [...new Set(labels)].toSorted((a, b) => b.length - a.length)
   if (sorted.length === 0) {
@@ -46,7 +47,6 @@ export const splitMentions = (text: string, labels: string[]) => {
     .map((part) => ({ isMention: sorted.includes(part), text: part }))
 }
 
-/** Opens the mentioned database; a plain chip once it is gone from the workspace. */
 const ConnectionChip = ({
   children,
   connection,
@@ -87,7 +87,6 @@ const ConnectionChip = ({
   )
 }
 
-/** Opens the mentioned chat; a plain chip once it is deleted. */
 const ChatChip = ({
   children,
   chatId,
@@ -121,7 +120,6 @@ const ChatChip = ({
   )
 }
 
-/** The connections and tables a sent message mentioned, under the labels the composer wrote for them. */
 const messageMentions = (message: AppUIMessage): Mention[] =>
   message.parts.flatMap((part) => {
     if (part.type === 'data-connection') {
@@ -171,7 +169,6 @@ const messageMentions = (message: AppUIMessage): Mention[] =>
     return []
   })
 
-/** A sent message's text with each mention drawn as a chip led by what it names: a database chip opens it, a table chip peeks its rows. */
 export const MentionText = ({
   message,
   text,

@@ -6,9 +6,8 @@ import { mongodb } from './client'
 
 const { Double, EJSON, Long } = mongodb.BSON
 
-// Rows are read with `promoteValues: false`, and relaxed Extended JSON writes an integral Double and a Long as plain numbers:
-// `toShell` would write the Double back as Int32, and a Long past 2^53 would read back changed, so an edit or delete
-// would hit the wrong document. Both stay typed; every other value goes out relaxed.
+// oxlint-disable-next-line tamery/no-comments
+// Integral Doubles and Longs stay typed: `toShell` would write a Double back as Int32 and a Long past 2^53 changed, so an edit would hit the wrong document.
 const keepTypes = (value: unknown): unknown => {
   if (value instanceof Long && !Number.isSafeInteger(value.toNumber())) {
     return { $numberLong: value.toString() }
@@ -42,7 +41,8 @@ export const value = (column: string, result: unknown): ResultSet => ({
 })
 
 export const affected = (count: number): ResultSet => ({
-  // Under `promoteValues: false` a delete's count arrives as an Int32, whatever its type says.
+  // oxlint-disable-next-line tamery/no-comments
+  // Under `promoteValues: false` a delete's count arrives as an Int32.
   affectedRows: Number(count),
   columns: [],
   rows: [],

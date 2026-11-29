@@ -10,6 +10,7 @@ import { sharesQueryOptions } from './shares-query'
 
 type ComparedView = Pick<ShareView, 'columns' | 'filters' | 'orderBy'>
 
+// oxlint-disable-next-line tamery/no-comments
 // Built from named fields, so a stored view whose JSON keys came back in another order still compares equal.
 const viewKey = ({ columns, filters, orderBy }: ComparedView) =>
   JSON.stringify([

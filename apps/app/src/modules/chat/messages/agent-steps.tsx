@@ -39,7 +39,6 @@ const isVisible = (part: AppMessagePart) =>
     ? !!part.text.trim()
     : isStaticToolUIPart(part) && (!isLegwork(part) || hasLabel(part.type))
 
-/** A turn interrupted before it wrote or ran anything has nothing to show. */
 export const hasContent = (parts: AppMessagePart[]) => parts.some(isVisible)
 
 const toSegments = (parts: AppMessagePart[]) => {
@@ -57,7 +56,6 @@ const toSegments = (parts: AppMessagePart[]) => {
   return segments
 }
 
-/** The live fold names the step in flight, or Thinking between steps. */
 const currentStep = (parts: AppMessagePart[]) => {
   const last = parts.at(-1)
   return last &&
@@ -71,7 +69,6 @@ const currentStep = (parts: AppMessagePart[]) => {
 const isText = (segment: Segment) =>
   segment.kind === 'part' && segment.part.type === 'text'
 
-/** Tool work that follows tool work sits close as one block, step lines closer still; text keeps the answer's wider rhythm around it. */
 const toBlocks = (segments: Segment[]) => {
   const blocks: { prose: boolean; segments: Segment[]; start: number }[] = []
   for (const [index, segment] of segments.entries()) {
@@ -96,11 +93,11 @@ export const AgentParts = ({
   parts,
 }: {
   actions: ToolPartActions
-  /** The answer is still being written: its last run of steps is live. */
   isWorking: boolean
   parts: AppMessagePart[]
 }) => {
   const answer = toSegments(parts.filter((part) => !isSkippedChange(part)))
+  // oxlint-disable-next-line tamery/no-comments
   // Skipped changes sit under the answer, where `chat-step.ts` tells the agent their cards are.
   const segments: Segment[] = [
     ...answer,
@@ -148,7 +145,6 @@ export const AgentParts = ({
   )
 }
 
-/** The live answer's last part already shows that work goes on: text being written, the Working fold, or a tool still running or waiting. */
 export const showsProgress = (parts: AppMessagePart[]) => {
   const last = toSegments(parts).at(-1)
   if (!last || last.kind === 'steps') {

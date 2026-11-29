@@ -33,7 +33,6 @@ import {
 
 import { pickRunsOn, useConnectionRunsOnOptions } from './runs-on-options'
 
-/** Where the open connection runs for this user; absent while there is only one place to pick. */
 export const RunsOn = () => {
   const connectionId = useOpenConnectionId()
   const runsOn = useConnectionRunsOn(connectionId)
@@ -80,6 +79,7 @@ export const RunsOn = () => {
           )}
         </TooltipTrigger>
         <TooltipContent side="bottom">
+          {/* oxlint-disable-next-line tamery/no-comments */}
           {/* Tooltip content is a flex row: one span keeps the sentence and its command on one line. */}
           <span>
             {down ? (

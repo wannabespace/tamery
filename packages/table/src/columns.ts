@@ -6,14 +6,16 @@ export interface GridColumn {
   id: string
   size: number
   fixed?: boolean
-  /** Takes the room the columns leave in the row; only for the last column. */
+  // oxlint-disable-next-line tamery/no-comments
+  // Only for the last column.
   grow?: boolean
-  /** Pinned columns must lead the list. */
+  // oxlint-disable-next-line tamery/no-comments
+  // Pinned columns must lead the list.
   pinned?: boolean
 }
 
-// A custom property name must be a plain ident: `setProperty` takes the name
-// literally while `var()` unescapes it, so a `CSS.escape`d id never matches.
+// oxlint-disable-next-line tamery/no-comments
+// A plain ident: `setProperty` takes the name literally while `var()` unescapes it, so a `CSS.escape`d id never matches.
 export const columnVars = (id: string) => {
   const key = id.replaceAll(
     /[^a-zA-Z0-9-]/gu,
@@ -25,7 +27,8 @@ export const columnVars = (id: string) => {
   }
 }
 
-// The fallback is what a server render draws: the variables are only set on the client.
+// oxlint-disable-next-line tamery/no-comments
+// The fallback is what a server render draws: the variables are set only on the client.
 const liveWidth = (column: GridColumn) =>
   `var(${columnVars(column.id).width}, ${column.size}px)`
 
@@ -34,7 +37,8 @@ export const pinnedCount = (columns: GridColumn[]) => {
   return index === -1 ? columns.length : index
 }
 
-// Sums the live width variables, not `size`, so pinned offsets follow a resize drag before it commits.
+// oxlint-disable-next-line tamery/no-comments
+// Live width variables, not `size`: pinned offsets follow a resize drag before it commits.
 const pinnedLeft = (columns: GridColumn[], index: number) =>
   `calc(${[`${GUTTER_WIDTH}px`, ...columns.slice(0, index).map(liveWidth)].join(' + ')})`
 

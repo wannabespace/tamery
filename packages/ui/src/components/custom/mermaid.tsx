@@ -5,7 +5,8 @@ import { useEffect, useId, useState } from 'react'
 const ring = 'color-mix(in oklab, var(--foreground) 8%, transparent)'
 const rule = 'color-mix(in oklab, var(--foreground) 8%, var(--popover))'
 
-// An ER entity is drawn as paths, which take no `rx`: it is rounded by a clip-path, and its border is the drop-shadows on its parent, since a stroke or filter on the clipped node itself would be clipped away. The clip sits 1px inside the edge because every row is a stroked rectangle whose sides would otherwise draw a second line against that border.
+// oxlint-disable-next-line tamery/no-comments
+// ER entities are paths (no `rx`): a clip-path 1px inside rounds them and hides each row's stroked sides; it cuts the node's stroke and filter, so the border is the parent's drop-shadows.
 const themeCSS = `
   .node rect, .node polygon, .node path {
     fill: var(--popover) !important;
@@ -63,9 +64,9 @@ export const Mermaid = ({
 }: {
   chart: string
   className?: string
-  /** Shown until the chart renders, and instead of it when the chart does not parse. */
   fallback?: ReactNode
 }) => {
+  // oxlint-disable-next-line tamery/no-comments
   // Mermaid uses the id as a CSS selector, which React's `«r0»` ids break.
   const id = `mermaid-${useId().replaceAll(/[^\w-]/gu, '')}`
   const [svg, setSvg] = useState<string | null>(null)

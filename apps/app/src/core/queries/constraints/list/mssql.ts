@@ -25,8 +25,8 @@ export const mssqlConstraints = (db: Kysely<MssqlDatabase>) =>
         .onRef('tc.CONSTRAINT_NAME', '=', 'cc.CONSTRAINT_NAME')
         .onRef('tc.CONSTRAINT_SCHEMA', '=', 'cc.CONSTRAINT_SCHEMA')
     )
-    // A key may reference a unique index rather than a constraint, which
-    // KEY_COLUMN_USAGE never lists, so the referenced side comes from sys.
+    // oxlint-disable-next-line tamery/no-comments
+    // A key may reference a unique index, which KEY_COLUMN_USAGE never lists, so the referenced side comes from sys.
     .leftJoin('sys.schemas as fs', 'fs.name', 'tc.CONSTRAINT_SCHEMA')
     .leftJoin('sys.foreign_keys as fk', (join) =>
       join
@@ -65,8 +65,8 @@ export const mssqlConstraints = (db: Kysely<MssqlDatabase>) =>
       'rc.DELETE_RULE as onDelete',
       'rc.UPDATE_RULE as onUpdate',
       'cc.CHECK_CLAUSE as expression',
-      // A disabled, untrusted or not-for-replication key or check comes
-      // back plain from a drop-and-add, so the form only renames it.
+      // oxlint-disable-next-line tamery/no-comments
+      // A disabled, untrusted or not-for-replication key or check returns plain from a drop-and-add, so the form only renames it.
       (eb) =>
         eb
           .case()

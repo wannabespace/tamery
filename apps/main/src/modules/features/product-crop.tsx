@@ -10,7 +10,8 @@ export const ProductCrop = ({
   className?: string
   stage?: boolean
 }) => (
-  // The mask clips to this box, so the window keeps padding above it to lift into on hover.
+  // oxlint-disable-next-line tamery/no-comments
+  // The mask clips to this box: the top padding is the room the window lifts into on hover.
   <div
     className={cn(
       'absolute mask-b-from-70%',

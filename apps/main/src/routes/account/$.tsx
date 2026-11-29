@@ -1,7 +1,8 @@
 import { createFileRoute, redirect } from '@tanstack/react-router'
 import { type } from 'arktype'
 
-// Emails already sent and older apps still link to the account area that moved into the app's Settings.
+// oxlint-disable-next-line tamery/no-comments
+// Emails already sent still link to the old account area, now the app's Settings.
 const SECTIONS: Partial<Record<string, string>> = {
   authentication: 'security',
   billing: 'plan',

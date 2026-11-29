@@ -118,7 +118,8 @@ export const Route = createRootRouteWithContext<{
 
     return { session: data }
   },
-  // Every tag here shows on pages without their own `seo()` (auth, account, 404), so nothing page-specific belongs in it.
+  // oxlint-disable-next-line tamery/no-comments
+  // Shown on every page without its own `seo()` (auth, account, 404): nothing page-specific here.
   head: () => ({
     meta: [
       { charSet: 'utf-8' },

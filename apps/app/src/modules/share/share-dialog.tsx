@@ -26,7 +26,8 @@ import { SHARE_FORM_ID, ShareLinkForm } from './share-link-form'
 import { useShareView } from './use-share-view'
 import { sameShareView, useTableShare } from './use-table-share'
 
-// Its state must live inside DialogContent, which unmounts on close, so every open picks the link that matches the table again.
+// oxlint-disable-next-line tamery/no-comments
+// Its state must live inside DialogContent, which unmounts on close, so every open picks the matching link again.
 const ShareDialogBody = ({
   schema,
   table,

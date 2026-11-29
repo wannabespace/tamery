@@ -48,6 +48,7 @@ const SelectTrigger = ({
       data-slot="select-trigger"
       data-size={size}
       aria-invalid={invalidMark ? true : undefined}
+      // oxlint-disable-next-line tamery/no-comments
       // A div, not a button: the invalid mark inside is a button of its own.
       nativeButton={false}
       render={<div />}
@@ -167,6 +168,7 @@ const SelectItem = ({
     )}
     {...props}
   >
+    {/* oxlint-disable-next-line tamery/no-comments */}
     {/* Sync with the trigger's `select-value` layout: the open popup lays this text over it. */}
     <SelectPrimitive.ItemText className="flex min-w-0 flex-1 items-center gap-2 truncate in-data-[size=xs]:gap-1.5">
       {children}

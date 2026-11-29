@@ -17,7 +17,6 @@ const TOOL_OUTPUT_KEYS: ('errorText' | 'output' | 'state')[] = [
 ]
 
 export const chatPersist = {
-  /** Drops `messageId` and every message after it, so an edited or re-asked turn replaces what followed; a compaction that covered a dropped message goes too. */
   truncateFrom: async (data: {
     chatId: string
     messageId: string
@@ -30,6 +29,7 @@ export const chatPersist = {
     if (!target) {
       return
     }
+    // oxlint-disable-next-line tamery/no-comments
     // Parts go first and on their own: the cascade would drop them without an event, and a turn stored again under the same id would then show its old parts beside the new ones.
     const { deleted, parts } = await db.transaction(async (tx) => {
       const rows = await tx
@@ -53,6 +53,7 @@ export const chatPersist = {
       await tx.delete(chatsMessages).where(inArray(chatsMessages.id, ids))
       return { deleted: ids, parts: deletedParts }
     })
+    // oxlint-disable-next-line tamery/no-comments
     // Newest first: while the edited message stays shown live, a later message still synced would otherwise list above it for a frame.
     for (const id of deleted) {
       for (const part of parts.filter(({ messageId }) => messageId === id)) {
@@ -97,7 +98,8 @@ export const chatPersist = {
 
     return messagesFromPartRows(rows)
   },
-  /** Flags the turn's question (`messageId`, else the chat's last user turn), never its answer: the answer's row is still being written and its next persist would replace the flag. */
+  // oxlint-disable-next-line tamery/no-comments
+  // Never flag the answer: its row is still being written, and its next persist would replace the flag.
   markStopped: async (data: {
     chatId: string
     messageId?: string
@@ -130,7 +132,8 @@ export const chatPersist = {
       })
     }
   },
-  /** Inserts a new turn; an answer that already exists grows in place, since the reply after its tool calls extends the same message. Only the model's own output comes through here: a window's answer turn goes through `persistToolOutputs`. */
+  // oxlint-disable-next-line tamery/no-comments
+  // Only the model's own output comes through here: a window's answer turn goes through `persistToolOutputs`.
   persistMessage: async (data: {
     chatId: string
     message: AppUIMessage
@@ -230,7 +233,8 @@ export const chatPersist = {
       chatsMessagesPartsPublisher.publish(data.userId, part)
     }
   },
-  /** A window's answer turn may only fill in the outputs of tool calls the model made: its text, steps, usage and each call's input stay the server's, which the turn limits and the approval judge read. */
+  // oxlint-disable-next-line tamery/no-comments
+  // A window may only fill in tool call outputs: text, steps, usage and call inputs stay the server's, which turn limits and the approval judge read.
   persistToolOutputs: async (data: {
     chatId: string
     message: AppUIMessage

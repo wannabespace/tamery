@@ -81,6 +81,7 @@ const mistral = new Mistral({ apiKey: env.MISTRAL_API_KEY })
 
 const TABLE_LINE = /^(?<name>[^\s(]+)(?:\((?<columns>.*)\))?$/u
 
+// oxlint-disable-next-line tamery/no-comments
 /** Codestral takes a bare word under comment-only context for the start of Lua or JS; DDL makes the file read as SQL. */
 const schemaAsDdl = (context: string) =>
   context.split('\n').map((line) => {
@@ -143,7 +144,6 @@ const fimComplete = async (data: CompleteQueryInput) => {
 }
 
 export const completeQuery = async (data: CompleteQueryInput) => {
-  // Codestral FIM completes mongosh and SQL alike and never writes prose; the chat model is only a fallback when FIM errors.
   try {
     return await fimComplete(data)
   } catch (error) {

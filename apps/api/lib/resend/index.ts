@@ -15,6 +15,7 @@ export const resend = env.RESEND_API_KEY ? new Resend(env.RESEND_API_KEY) : null
 
 const NO_REPLY_EMAIL = 'no-reply@tamery.app'
 
+// oxlint-disable-next-line tamery/no-comments
 // Anyone can make the API fail a request, and alerts share the Resend quota that sign-in codes need.
 const ALERTS_PER_MINUTE = 10
 
@@ -41,6 +42,7 @@ export const sendEmail = async <
     return false
   }
 
+  // oxlint-disable-next-line tamery/no-comments
   // Never throws: auth database hooks send mid-operation, and a Redis or Resend failure must not leave e.g. 2FA half-disabled.
   try {
     if (template === 'Alert') {
@@ -71,6 +73,7 @@ export const sendEmail = async <
           throw error
         }
       },
+      // oxlint-disable-next-line tamery/no-comments
       // Keyed: the message carries a six-digit sign-in code, which a plain hash in a listed key name gives up to brute force.
       `resend:${new Bun.CryptoHasher('sha256', env.BETTER_AUTH_SECRET).update(JSON.stringify(options)).digest('hex')}`,
       10 * 60

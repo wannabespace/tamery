@@ -120,6 +120,7 @@ export const shares = {
 
       const failing = read.isErr()
 
+      // oxlint-disable-next-line tamery/no-comments
       // Only the owner's own first page reports, so no viewer's deeper page can mark the share failing.
       if (page === 1 && failing !== (share.failingSince !== null)) {
         await silently(() =>
