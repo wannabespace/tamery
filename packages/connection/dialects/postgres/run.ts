@@ -23,12 +23,27 @@ export type PrepareCancel = (
   pool: Pool
 ) => MaybePromise<(query: Query) => MaybePromise<void>>
 
-// WARN: The pool's one connection is busy, so `pg_cancel_backend` needs its own.
-const cancelBackend: PrepareCancel = async (client, pool) => {
+// WARN: Asked once per pooled client, not read from pg's `processID`: behind PgBouncer that is the pooler's key, not the server's pid.
+const backendPids = new WeakMap<ClientBase, number>()
+
+const backendPid = async (client: ClientBase) => {
+  const cached = backendPids.get(client)
+  if (cached !== undefined) {
+    return cached
+  }
   const { rows } = await client.query<{ pid: number }>(
     'SELECT pg_backend_pid() AS pid'
   )
   const pid = rows[0]?.pid
+  if (pid !== undefined) {
+    backendPids.set(client, pid)
+  }
+  return pid
+}
+
+// WARN: The pool's one connection is busy, so `pg_cancel_backend` needs its own.
+const cancelBackend: PrepareCancel = async (client, pool) => {
+  const pid = await backendPid(client)
   return async () => {
     if (pid === undefined) {
       return
