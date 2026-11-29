@@ -1,5 +1,7 @@
 import { expect, mock, test } from 'bun:test'
 
+import { relations } from '@tamery/db'
+import { drizzle } from 'drizzle-orm/node-postgres'
 import { Effect, Layer, ManagedRuntime } from 'effect'
 
 import { Db } from '~/platform/db'
@@ -12,7 +14,19 @@ const call = {
 }
 const stored = [{ id: 'part-1', order: 0, part: call }]
 const updates: unknown[] = []
+const lookups: { params: unknown[] }[] = []
+const built = drizzle.mock({ relations })
 const query = {
+  query: {
+    chatsMessages: {
+      findFirst: (
+        config: Parameters<typeof built.query.chatsMessages.findFirst>[0]
+      ) => {
+        lookups.push(built.query.chatsMessages.findFirst(config).toSQL())
+        return Promise.resolve()
+      },
+    },
+  },
   select: () => ({
     from: () => ({
       innerJoin: () => ({ where: () => Promise.resolve(stored) }),
@@ -66,4 +80,18 @@ test('a window fills in a tool call output and never its input', async () => {
 
   await answer(output)
   expect(updates).toEqual([{ part: output }])
+})
+
+const stop = (messageId?: string) =>
+  Effect.runPromise(
+    chatPersist.markStopped({ chatId: 'chat', messageId, userId: 'user' })
+  )
+
+test('a stop before the turn knows its question flags the latest one', async () => {
+  await stop()
+  await stop('asked')
+  expect(lookups.map(({ params }) => params)).toEqual([
+    ['chat', 'user', 1],
+    ['chat', 'asked', 'user', 1],
+  ])
 })
