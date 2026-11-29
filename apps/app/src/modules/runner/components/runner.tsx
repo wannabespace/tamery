@@ -46,6 +46,7 @@ import { ShortcutKbd } from '~/core/keyboard/shortcut-kbd'
 import { useShortcuts } from '~/core/keyboard/use-shortcuts'
 import { getQueryLanguage } from '~/core/runtime/language'
 import { checkOrUpgrade } from '~/core/user/permissions'
+import { runtime } from '~/lib/runtime'
 import { formatSql } from '~/utils/formatter'
 
 import type { RunnerActions } from '../lib/actions'
@@ -224,11 +225,13 @@ export const Runner = () => {
       return
     }
     const start = () =>
-      runStatements({
-        connectionResource,
-        statements: pending,
-        tabId: tab.tabId,
-      })
+      runtime.runPromise(
+        runStatements({
+          connectionResource,
+          statements: pending,
+          tabId: tab.tabId,
+        })
+      )
     const keywords = language.destructive(
       pending.map((statement) => statement.text).join(';\n')
     )
@@ -329,7 +332,11 @@ export const Runner = () => {
         <ResizablePanel className="flex min-h-0 flex-col">
           <div className="flex shrink-0 items-center gap-2 px-3 py-2">
             {running ? (
-              <Button size="sm" variant="outline" onClick={() => stopRun(tab)}>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => runtime.runPromise(stopRun(tab))}
+              >
                 <HugeiconsIcon icon={StopIcon} strokeWidth={2} />
                 Stop
               </Button>

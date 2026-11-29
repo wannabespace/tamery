@@ -58,9 +58,9 @@ export const createDialectProvider = (
       ? fromDesktop(() => t.electron.cancel({ connectionString, queryId }))
       : fromServer(t.proxy.cancel({ ...t.input, queryId }))
 
-  const close = (
+  const close = <E>(
     txId: string,
-    end: (t: Transport) => Effect.Effect<void, unknown>
+    end: (t: Transport) => Effect.Effect<void, E>
   ) => Effect.andThen(pinned(txId), end).pipe(Effect.ensuring(release(txId)))
 
   return {
