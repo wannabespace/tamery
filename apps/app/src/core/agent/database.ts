@@ -192,12 +192,12 @@ export const agentDatabase = {
         'analyze runs the statement, so only a read takes it. Explain this one without analyze.'
       )
     }
-    const params = await runtime.runPromise(
-      getQueryParams(connection, resource)
-    )
     return toToolOutput(
       await runtime.runPromise(
-        explainQuery({ analyze, statement: sql }).run(params)
+        Effect.andThen(
+          getQueryParams(connection, resource),
+          explainQuery({ analyze, statement: sql }).run
+        )
       )
     )
   },

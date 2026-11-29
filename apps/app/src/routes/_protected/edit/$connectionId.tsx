@@ -33,7 +33,7 @@ const EditConnectionPage = () => {
 }
 
 export const Route = createFileRoute('/_protected/edit/$connectionId')({
-  loader: async ({ abortController, context: { collections }, params }) => {
+  loader: async ({ context: { collections }, params }) => {
     const connection = collections.connectionsCollection.get(
       params.connectionId
     )
@@ -46,8 +46,7 @@ export const Route = createFileRoute('/_protected/edit/$connectionId')({
       runtime.runPromise(
         collections.connectionStringsCollection.utils
           .decrypt(connection.id)
-          .pipe(Effect.map(Redacted.value)),
-        { signal: abortController.signal }
+          .pipe(Effect.map(Redacted.value))
       )
     )
     if (decrypted.isErr() && isKeychainLocked(decrypted.error.cause)) {

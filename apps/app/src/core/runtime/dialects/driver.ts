@@ -220,7 +220,7 @@ export const createKyselyDriver = (
         txId ?? options.txId ?? null,
         {
           query: compiledQuery.sql,
-          values: compiledQuery.parameters as unknown[],
+          values: [...compiledQuery.parameters],
         }
       ),
       { signal: options.signal }

@@ -60,10 +60,13 @@ const startCopy = async (run: CopyRun) => {
     )
   }
   const [from, to] = await runtime.runPromise(
-    Effect.all([
-      connectionResourceToQueryParams(run.source.resource),
-      connectionResourceToQueryParams(run.target.resource),
-    ])
+    Effect.all(
+      [
+        connectionResourceToQueryParams(run.source.resource),
+        connectionResourceToQueryParams(run.target.resource),
+      ],
+      { concurrency: 'unbounded' }
+    )
   )
   run.stop.signal.throwIfAborted()
   run.stop.signal.addEventListener('abort', () => {

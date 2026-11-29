@@ -1,5 +1,6 @@
 import { getDialect } from '@tamery/shared/enums/connection-type'
 import { toToolOutput } from '@tamery/shared/tool-output'
+import { Effect } from 'effect'
 
 import { columnStatsQuery } from '~/core/queries/rows/column-stats'
 import { valueCountsQuery } from '~/core/queries/rows/value-counts'
@@ -33,16 +34,22 @@ export const columnValues = async ({
   const uiType = getColumnUiType(getDialect(connection.type), found)
   const ranged =
     isNumericColumn({ ...found, uiType }) || RANGED_UI_TYPES.has(uiType)
-  const params = await runtime.runPromise(
-    connectionResourceToQueryParams(connectionResource)
-  )
   const query = { column, columns, filters: [], schema, table }
-  const [stats, counts] = await Promise.all([
-    runtime.runPromise(columnStatsQuery({ ...query, ranged }).run(params)),
-    runtime.runPromise(
-      valueCountsQuery({ ...query, limit: TOP_VALUES, term: '' }).run(params)
-    ),
-  ])
+  const [stats, counts] = await runtime.runPromise(
+    Effect.andThen(
+      connectionResourceToQueryParams(connectionResource),
+      (params) =>
+        Effect.all(
+          [
+            columnStatsQuery({ ...query, ranged }).run(params),
+            valueCountsQuery({ ...query, limit: TOP_VALUES, term: '' }).run(
+              params
+            ),
+          ],
+          { concurrency: 'unbounded' }
+        )
+    )
+  )
   const [values] = toToolOutput([
     {
       rows: counts.map(({ count, value }) => [value, count]),

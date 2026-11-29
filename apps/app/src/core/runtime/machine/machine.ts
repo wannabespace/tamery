@@ -44,9 +44,7 @@ const getCompleteString = Effect.fn(function* getCompleteString(
     stored.missingSecrets.length === 0 &&
     (stored.isPasswordPopulated || !connection?.isPasswordExists)
   return complete
-    ? Redacted.value(
-        yield* connectionStringsCollection.utils.decrypt(connectionId)
-      )
+    ? yield* connectionStringsCollection.utils.decrypt(connectionId)
     : null
 })
 
@@ -58,7 +56,10 @@ const sendStoredSecrets = async (
     getCompleteString(connectionId, false)
   )
   if (connectionString) {
-    await client.machine.saveSecrets({ connectionId, connectionString })
+    await client.machine.saveSecrets({
+      connectionId,
+      connectionString: Redacted.value(connectionString),
+    })
   }
   return !!connectionString
 }
@@ -180,10 +181,9 @@ export const machine = {
     const pairing = getMachineRoute(input.connectionId)?.pairing
     const kept =
       !!pairing &&
-      (yield* Effect.tryPromise({
-        catch: toError,
-        try: () => getPairedClient(pairing).localDatabases.keepPassword(input),
-      }))
+      (yield* createEffectClient(
+        getPairedClient(pairing)
+      ).localDatabases.keepPassword(input))
     if (!kept) {
       return yield* Effect.fail(
         new Error(
@@ -268,13 +268,9 @@ export const machine = {
       return false
     }
     machineAsks.set((asks) => omit(asks, [connectionId]))
-    yield* Effect.tryPromise({
-      catch: toError,
-      try: () =>
-        getPairedClient(pairing).machine.saveSecrets({
-          connectionId,
-          connectionString,
-        }),
+    yield* createEffectClient(getPairedClient(pairing)).machine.saveSecrets({
+      connectionId,
+      connectionString: Redacted.value(connectionString),
     })
     posthog.capture('machine_secrets_saved')
     return true

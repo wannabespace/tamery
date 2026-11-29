@@ -126,7 +126,7 @@ React Compiler covers `apps/app`, `apps/main`, `apps/share` and their packages.
 - `main.tsx` exports nothing; singletons live in leaves; library code uses the stored history, never the router instance.
 - Only `src/lib/warmup.ts` starts heavy chunks early; reach an editor dialog through a ref outside its module.
 - `pnpm run check:app-graph` keeps `lib/database` and Monaco off first paint and layouts, and `entry.ts` to its one import. Boot shell: `tamery-ui` patterns → Window chrome, Boot shell.
-- One browser runtime (`lib/runtime.ts`), run only at a TanStack boundary (`queryFn`, `mutationFn`, collection utils) as `runtime.runPromise(effect, { signal })`. The Effect API client is `lib/api.ts`, never `lib/orpc.ts` (on first paint); `lib/auth.ts` reaches the runtime by `import()`.
+- One browser runtime (`lib/runtime.ts`), run only at a TanStack boundary (`queryFn`, `mutationFn`, a DB callback) as `runtime.runPromise(effect, { signal })`; collection utils return effects. The Effect API client is `lib/api.ts`, never `lib/orpc.ts` (on first paint); `lib/auth.ts` reaches the runtime by `import()`.
 
 ## Connection routes
 
