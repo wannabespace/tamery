@@ -8,7 +8,7 @@ import { driverCall } from '../../queries/driver'
 import { Executor } from '../../queries/executor'
 import type { TxHandle } from '../../queries/transactions'
 import { Transactions } from '../../queries/transactions'
-import { poolsLayer, TimedClient } from './client'
+import { TimedClient } from './client'
 import { PostgresPools } from './pools'
 import { runOn, TRANSACTION_STATUS } from './run'
 
@@ -110,7 +110,4 @@ const make = Effect.gen(function* makePostgres() {
   } satisfies typeof Executor.Service
 })
 
-// WARN: Copy database reads the pools through `Dialect.Postgres` alone: no other dialect's layer provides them.
-export const layer = Layer.effect(Executor, make).pipe(
-  Layer.provideMerge(poolsLayer)
-)
+export const layer = Layer.effect(Executor, make)

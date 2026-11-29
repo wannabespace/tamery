@@ -15,7 +15,13 @@ import { PostgresPools } from './pools'
 
 const runtime = ManagedRuntime.make(
   layer.pipe(
-    Layer.provide(Layer.mergeAll(RunningQueries.layer, Transactions.layer))
+    Layer.provideMerge(
+      Layer.mergeAll(
+        RunningQueries.layer,
+        Transactions.layer,
+        PostgresPools.layer
+      )
+    )
   )
 )
 const query = await runtime.runPromise(Executor)

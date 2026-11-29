@@ -3,16 +3,14 @@ import { createRequire } from 'node:module'
 import { Dialect } from '@tamery/shared/enums/connection-type'
 import { logDriverError } from '@tamery/shared/sanitize-log'
 import { Result } from 'better-result'
-import { Effect, Layer } from 'effect'
+import { Effect } from 'effect'
 import type { ClientConfig, PoolConfig } from 'pg'
 import type * as PgModule from 'pg'
 
 import { forwarding } from '../../forwarding'
 import { getDriverConfig } from '../../parse-connection-string'
 import { driverCall } from '../../queries/driver'
-import { perConnection } from '../../queries/per-connection'
 import { readSSLFiles } from '../../read-ssl-files'
-import { PostgresPools } from './pools'
 import { defaultSSLConfig, parseSSLConfig } from './ssl'
 
 export const pg = createRequire(import.meta.url)('pg') as typeof PgModule
@@ -100,11 +98,7 @@ const openPool = Effect.fn(function* openPool(connectionString: string) {
   })
 })
 
-export const poolsLayer = Layer.effect(
-  PostgresPools,
-  perConnection((connectionString) =>
-    Effect.acquireRelease(openPool(connectionString), (pool) =>
-      Effect.orDie(driverCall(Dialect.Postgres, () => pool.end()))
-    )
-  ).pipe(Effect.map((get) => ({ get })))
-)
+export const acquirePool = (connectionString: string) =>
+  Effect.acquireRelease(openPool(connectionString), (pool) =>
+    Effect.orDie(driverCall(Dialect.Postgres, () => pool.end()))
+  )

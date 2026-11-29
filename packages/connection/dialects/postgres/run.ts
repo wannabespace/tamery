@@ -17,23 +17,6 @@ export const TRANSACTION_STATUS = {
   T: 'open',
 } as const satisfies Record<string, TransactionStatus>
 
-const backendPids = new WeakMap<ClientBase, number>()
-
-const backendPid = async (client: ClientBase) => {
-  const cached = backendPids.get(client)
-  if (cached !== undefined) {
-    return cached
-  }
-  const { rows } = await client.query<{ pid: number }>(
-    'SELECT pg_backend_pid() AS pid'
-  )
-  const pid = rows[0]?.pid
-  if (pid !== undefined) {
-    backendPids.set(client, pid)
-  }
-  return pid
-}
-
 // WARN: Called before the query runs: the busy connection answers nothing else.
 export type PrepareCancel = (
   client: ClientBase,
@@ -42,7 +25,10 @@ export type PrepareCancel = (
 
 // WARN: The pool's one connection is busy, so `pg_cancel_backend` needs its own.
 const cancelBackend: PrepareCancel = async (client, pool) => {
-  const pid = await backendPid(client)
+  const { rows } = await client.query<{ pid: number }>(
+    'SELECT pg_backend_pid() AS pid'
+  )
+  const pid = rows[0]?.pid
   return async () => {
     if (pid === undefined) {
       return
