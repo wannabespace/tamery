@@ -21,7 +21,6 @@ export const readDefinition =
     return { definition: row?.definition ?? null }
   }
 
-// Oracle commits each DDL statement, so only the object's saved DDL brings it back when its replacement fails.
 export const replaceWithSavedDdl = async (
   db: Kysely<OracleDatabase>,
   {

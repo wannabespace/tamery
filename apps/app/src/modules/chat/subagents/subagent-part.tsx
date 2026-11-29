@@ -12,7 +12,6 @@ import { openSubagent, subagentsStore } from './subagents-store'
 
 type SpawnPart = Extract<ChatToolPart, { type: 'tool-spawn_agent' }>
 
-/** On the live turn an unsettled call is a subagent starting; on an earlier one it never finished. */
 const partStatus = (
   part: SpawnPart,
   isLive: boolean
@@ -26,7 +25,6 @@ const partStatus = (
   return isLive ? 'running' : 'stopped'
 }
 
-/** The line a `spawn_agent` call leaves in its parent's answer: its state, its prompt when opened, and a way into its chat. */
 export const SubagentPart = ({
   isLive,
   part,

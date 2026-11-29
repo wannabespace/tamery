@@ -17,21 +17,17 @@ const RESOURCE_IN_PATH = null
 const LOGIN_DEFAULT_DATABASE = null
 
 type EngineString = {
-  /** The login is checked against the path's database unless `authSource` says otherwise, so a resource switch keeps it there. */
   authenticatesInPath?: boolean
-  /** The schema unqualified names resolve in, where the engine takes it from the login rather than the database. */
   defaultSchema?: (user: string) => string
   label: (parts: { address: string; database: string; host: string }) => string
 } & (
   | {
-      /** The database the server opens when the string names none. */
       defaultDatabase:
         | ((user: string) => string)
         | typeof LOGIN_DEFAULT_DATABASE
       resource: typeof RESOURCE_IN_PATH
     }
   | {
-      /** The one resource the engine opens, kept out of the string's path. */
       resource: (database: string) => string
     }
 )
@@ -46,7 +42,6 @@ const fileName = (path: string) => path.slice(path.lastIndexOf('/') + 1)
 
 const sqliteResource = () => SQLITE_RESOURCE_NAME
 
-/** DuckDB names a file's database after the file, cut at its first dot. */
 const duckdbResource = (path: string) => fileName(path).replace(/\..*$/u, '')
 
 const MONGODB_STRING: EngineString = {
@@ -100,7 +95,6 @@ const getEngineString = (connectionString: string): EngineString => {
   return type ? ENGINE_STRINGS[provider ?? type] : SERVER_STRING
 }
 
-/** The drivers read each of these as a path on the disk of whatever runs them. */
 export const FILE_PARAMS = [
   'sslca',
   'sslcert',
@@ -111,14 +105,13 @@ export const FILE_PARAMS = [
   'tlscrlfile',
 ]
 
-/** The MongoDB driver takes these logins' credentials from the machine running it: its environment, `~/.aws`, a cloud metadata service or a Kerberos ticket. */
 const MACHINE_CREDENTIAL_MECHANISMS = new Set([
   'GSSAPI',
   'MONGODB-AWS',
   'MONGODB-OIDC',
 ])
 
-// Sync with the driver's `AuthMechanism`, in its order: it takes the first one `authMechanism` matches as a `\b…\b` pattern, so `AWS` or `A.S` is MONGODB-AWS.
+// WARN: Sync with the driver's `AuthMechanism`, in its order: it takes the first one `authMechanism` matches as a `\b…\b` pattern.
 const MONGODB_AUTH_MECHANISMS = [
   'MONGODB-AWS',
   'DEFAULT',

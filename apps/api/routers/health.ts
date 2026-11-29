@@ -10,7 +10,7 @@ export const healthRouter = new Hono().get('/', async (c) => {
 
   if (database.isErr()) {
     logDriverError(toError(database.error.cause))
-    // Public route: the driver's message can name the database host, so it stays in the logs.
+    // WARN: Public route: the driver's message can name the database host.
     return c.json({ status: 'error' }, 500)
   }
 

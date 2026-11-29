@@ -21,7 +21,6 @@ export const EFFORT_LABELS: Record<ChatEffort, string> = {
 
 export const CONTROLS = 'input[type="range"], [role="switch"]'
 
-/** The model picker's options submenu: the highlighted model's Effort and Fast. Up and Down move between its controls; Escape hands focus back through `onLeave`. */
 export const ModelOptions = ({
   efforts,
   options,
@@ -52,7 +51,7 @@ export const ModelOptions = ({
       { callback: () => move(-1), hotkey: 'ArrowUp' },
       { callback: onLeave, hotkey: 'Escape' },
     ],
-    // Capture with stopPropagation: a slider would take Up and Down as a step, and the window's Escape-to-Navigator would pull focus out and close the picker.
+    // WARN: Capture with stopPropagation: a slider would take Up and Down as a step, and the window's Escape-to-Navigator would close the picker.
     { capture: true, ignoreInputs: false, stopPropagation: true, target: ref }
   )
   return (

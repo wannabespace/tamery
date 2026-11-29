@@ -7,7 +7,6 @@ const isTypedCharacter = (event: KeyboardEvent) =>
   !event.metaKey &&
   !event.isComposing
 
-/** Hears every typed character in the document, so `onTyped` decides whether the focus makes it its own. */
 export const useTypedCharacter = (onTyped: (event: KeyboardEvent) => void) => {
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
     if (isTypedCharacter(event)) {

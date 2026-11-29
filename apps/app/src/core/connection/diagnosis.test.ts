@@ -35,7 +35,7 @@ const { queryClient } = await import('~/lib/query-client')
 const SSL_REQUIRED = 'no pg_hba.conf entry for host "1.2.3.4", no encryption'
 
 const diagnose = (error: Error) =>
-  queryClient.fetchQuery(diagnosisQueryOptions('connection', error))
+  queryClient.query(diagnosisQueryOptions('connection', error))
 
 beforeEach(() => {
   network.online = true
@@ -126,7 +126,7 @@ test('keeps the network a query failed on', async () => {
   network.online = false
   const error = new Error('getaddrinfo ENOTFOUND db.acme.io')
   await queryClient
-    .fetchQuery({ queryFn: () => Promise.reject(error), queryKey: ['failing'] })
+    .query({ queryFn: () => Promise.reject(error), queryKey: ['failing'] })
     .catch(noop)
   network.online = true
 
@@ -148,7 +148,7 @@ test('a failure the cloud proxy answered with never reads as offline', async () 
 
 test('a rejection that is not an Error keeps its reason', async () => {
   await expect(
-    queryClient.fetchQuery({
+    queryClient.query({
       // oxlint-disable-next-line eslint/prefer-promise-reject-errors -- the hooks must survive a reason that is not an Error
       queryFn: () => Promise.reject('x'),
       queryKey: ['primitive'],

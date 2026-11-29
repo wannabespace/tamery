@@ -14,12 +14,11 @@ export const neighbourhood = <T extends { terminatorEnd: number }>(
   }
   return {
     end: statements[index + 1]?.terminatorEnd ?? length,
-    // From the end of the statement before, so comments leading into the previous one come along.
+    // WARN: `index - 2`: comments leading into the previous statement come along.
     start: statements[index - 2]?.terminatorEnd ?? 0,
   }
 }
 
-/** What differs per query language in the shared ghost-text flow: the statement window, string detection, and judging the model's reply. */
 export interface GhostTextLanguage {
   window: (text: string, offset: number) => { end: number; start: number }
   inString: (before: string) => boolean
@@ -32,13 +31,13 @@ export interface GhostTextLanguage {
   ) => boolean
 }
 
-// `?` stays out: it is Postgres's jsonb key-exists operator.
+// WARN: `?` stays out: it is Postgres's jsonb key-exists operator.
 const NOT_SQL = /[.!:…]\s|[.!:…]$|```|^\(empty response\b/iu
 
 export const sqlGhostLanguage = (dialect: DialectSpec): GhostTextLanguage => ({
   inString: (before) => {
     const { state } = tokenize(before, dialect)
-    // A `$$` body is code, not a string value.
+    // WARN: A `$$` body is code, not a string value.
     return state.kind === 'string' && !state.close.startsWith('$')
   },
   looksInvalid: (suggestion) => NOT_SQL.test(suggestion),

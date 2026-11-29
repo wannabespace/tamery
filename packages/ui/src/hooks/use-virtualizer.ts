@@ -2,6 +2,7 @@ import type {
   PartialKeys,
   ReactVirtualizerOptions,
 } from '@tanstack/react-virtual'
+// oxlint-disable-next-line no-restricted-imports -- the compiler-safe wrapper callers import instead
 import { useVirtualizer as useTanstackVirtualizer } from '@tanstack/react-virtual'
 
 export const useVirtualizer = <

@@ -53,7 +53,6 @@ export const usage = {
           feature,
           Number(await redis.get(getKey(user.id, feature, usageResetsAt())))
         ),
-  /** Free takes the unit before `run` starts, so parallel calls cannot pass the limit, and gets it back when `run` throws or calls `skipCount`; unlimited is held to the AI budget and credits instead, in one of the user's Tamery-paid slots (it always runs on Tamery). */
   metered: async <T>(
     context: UsageContext,
     feature: keyof typeof limitReachedMessage,

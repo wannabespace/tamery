@@ -27,7 +27,6 @@ const NETWORK_ERROR_CODES = [
 
 const reported = new WeakSet<Error>()
 
-/** Counts a saved connection's failed statement once, where the plain string is still at hand: no diagnosis read or decrypt has to follow. */
 export const reportConnectionFailure = (
   error: unknown,
   connectionString: string
@@ -51,7 +50,7 @@ export const reportConnectionFailure = (
   })
 }
 
-/** Caches only what the card and the screen show: a fix patch carries the decrypted driver options, and the key names the attempt, never its message. */
+/** WARN: Cache only what the UI shows: a fix patch carries decrypted driver options, and the key never holds the error message. */
 export const diagnosisQueryOptions = (connectionId: string, error: Error) => {
   const attempt = failedAttempt(error)
   return queryOptions({
@@ -81,7 +80,6 @@ export const diagnosisQueryOptions = (connectionId: string, error: Error) => {
   })
 }
 
-/** `undefined` while the diagnosis loads, so a screen shows neither the raw error nor a stale diagnosis in the meantime. */
 export const useDiagnosis = (connectionId: string, error: Error) => {
   const online = useIsOnline()
   const { data, isPending } = useQuery(
@@ -90,7 +88,6 @@ export const useDiagnosis = (connectionId: string, error: Error) => {
   return isPending ? undefined : adviseRetry(data ?? null, online)
 }
 
-/** For a screen that shows a cloud proxy failure in place, with no connection at hand to diagnose it against. */
 export const diagnoseProxyFailure = (error: Error, online: boolean) =>
   isProxyFailure(error.message) && !failedAttempt(error).online
     ? adviseRetry(OFFLINE_DIAGNOSIS, online)

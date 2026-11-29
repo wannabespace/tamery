@@ -25,7 +25,6 @@ interface PageResult {
 }
 
 export interface RowsQueryProps {
-  /** The table's columns, whose types ClickHouse and SQLite bind filter values by. */
   columns?: ColumnTypes
   limit?: number
   select?: string[]
@@ -149,7 +148,6 @@ export const resourceRowsQueryInfiniteOptions = memoize(
   }
 )
 
-/** The reference peek and the reference picker share this cache entry. */
 export const matchingRowsQueryOptions = ({
   column,
   connectionResource,

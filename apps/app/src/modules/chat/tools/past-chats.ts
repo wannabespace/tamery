@@ -50,7 +50,6 @@ const describe = (chat: Chat) => ({
   title: chat.title,
 })
 
-/** The user's own chats as the agent reads them: subagents' chats and the asking chat are left out, like in the chat list. */
 export const pastChats = {
   read: (chatId: string) => {
     const {

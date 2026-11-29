@@ -28,7 +28,6 @@ const capCell = (value: unknown) => {
   }
 }
 
-/** What an agent gets back from a statement: JSON values only, each long value cut, and rows dropped from the end past the result's byte budget, every cut marked `truncated`. */
 export const toToolOutput = <
   Set extends { rows: unknown[][]; truncated: boolean },
 >(

@@ -4,7 +4,7 @@ const settle = async (work: Promise<unknown>) => {
   try {
     await work
   } catch (error) {
-    // Never the error itself: a provider's error can carry chat text and database content.
+    // WARN: Never the error itself: a provider's error can carry chat text and database content.
     console.error('background work failed', {
       type: error instanceof Error ? error.name : typeof error,
     })

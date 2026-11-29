@@ -10,7 +10,6 @@ export interface Engine {
   type: ConnectionType
 }
 
-/** A file type's string is its file path; a provider over it (Turso, D1, MotherDuck) is a server. */
 export const getFileType = ({ provider, type }: Engine) =>
   (type === ConnectionType.DuckDB || type === ConnectionType.SQLite) &&
   !provider
@@ -20,18 +19,14 @@ export const getFileType = ({ provider, type }: Engine) =>
 interface FieldRow {
   label: string
   name: Exclude<ServerField, 'port'> | 'options'
-  /** Left out of what a paste says is still missing. */
   optional?: true
   placeholder?: string
-  /** Shows the port beside it, which saves the port too. */
   port?: true
-  /** Blocks saving while empty, with this message; the engine's `field` is always required. */
   required?: string
   secret?: true
 }
 
 export interface EngineFields {
-  /** Names where the database is: required, read whole on blur like a paste, focused when an edit opens. */
   field: 'database' | 'host' | 'password'
   fixedHost?: string
   message: string
@@ -80,7 +75,7 @@ const MYSQL_FIELDS = serverFields({
   user: 'e.g. root',
 })
 
-/** Only the fields an engine's rows show are saved, so nothing the form hides reaches the string. */
+// WARN: Only fields an engine's rows show are saved, so nothing the form hides reaches the string.
 const ENGINE_FIELDS: Record<ConnectionType | Provider, EngineFields> = {
   [ConnectionType.ClickHouse]: serverFields({
     database: 'default',
@@ -112,7 +107,7 @@ const ENGINE_FIELDS: Record<ConnectionType | Provider, EngineFields> = {
       required: 'Enter the service name',
     },
     options: 'e.g. ssl=true',
-    // node-oracledb opens its own socket, so the executor refuses a tunnel.
+    // WARN: node-oracledb opens its own socket, so the executor refuses a tunnel.
     sshTunnel: false,
     user: 'e.g. system',
   }),

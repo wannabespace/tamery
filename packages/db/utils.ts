@@ -4,10 +4,7 @@ import { customType } from 'drizzle-orm/pg-core'
 
 import { env } from './env'
 
-// A comma-separated secret is a keyring, current key first: the current key encrypts, every
-// key is tried on decrypt (AES-GCM's tag rejects the wrong ones), so a new key is rotated in
-// while old rows still open under a retiring key, then dropped once the rows are re-encrypted.
-// Never collapse the decrypt loop to the current key — rows written before a rotation stop opening.
+// WARN: Never decrypt with the current key alone: rows written before a rotation would stop opening.
 export const resolveKeyring = (secrets: string) => {
   const { all, current } = parseKeyring(secrets)
 

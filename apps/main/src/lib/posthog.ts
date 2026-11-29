@@ -2,7 +2,7 @@ import type { PostHog } from 'posthog-js'
 
 let instance: Promise<PostHog> | null = null
 
-/** Sign-in and deep-link URLs carry an email, a share path or a sign-in challenge in their query, and a share's URL alone opens it. */
+// WARN: Queries carry emails, share paths and sign-in challenges, and a share's URL alone opens it.
 const keepPageOnly = (_key: string, value: unknown) => {
   if (typeof value !== 'string' || !/^https?:\/\//u.test(value)) {
     return value
@@ -22,7 +22,7 @@ const withoutUrlDetails = <T>(value: T): T =>
 const init = async () => {
   const { default: posthogJs } = await import('posthog-js')
 
-  // Memory persistence and no recording keep the site cookieless: the privacy policy promises the website stores nothing on the device.
+  // WARN: Memory persistence, no recording: the privacy policy promises the website stores nothing on the device.
   const client = posthogJs.init(import.meta.env.VITE_PUBLIC_POSTHOG_TOKEN, {
     api_host: 'https://eu.i.posthog.com',
     autocapture: false,

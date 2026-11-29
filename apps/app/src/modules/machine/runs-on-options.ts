@@ -38,7 +38,6 @@ const THIS_COMPUTER_PLACE = {
   label: 'This computer',
 }
 
-/** Where a connection can run for this user; empty while there is only one place. */
 export const useRunsOnOptions = (
   runsOn: RunsOn,
   isReachableFromWeb: boolean
@@ -88,7 +87,6 @@ export const pickRunsOn = (connectionId: string, runsOn: RunsOn) => {
   connectPickedMachine(runsOn)
 }
 
-/** Per user, so a workspace member who cannot edit the connection still picks where it runs for them. */
 export const useRunsOnMenu = (connectionId: string): AppMenuNode | null => {
   const runsOn = useConnectionRunsOn(connectionId)
   const options = useConnectionRunsOnOptions(connectionId)

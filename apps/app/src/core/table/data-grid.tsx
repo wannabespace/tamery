@@ -63,7 +63,6 @@ export const DataGrid = ({
   columns: Column[]
   dialect: Dialect
   cursorRef?: Ref<DataGridHandle>
-  /** The grid takes focus when `focusGridWhenReady` names this key, now or once it mounts. */
   focusKey?: string
   footer?: ReactNode
   getValue?: (cell: DataGridCell) => unknown
@@ -80,12 +79,10 @@ export const DataGrid = ({
   onToggleRows?: (rowIndexes: number[]) => void
   onPreview?: (cell: DataGridCell, anchor: Element) => void
   onReorder?: (ids: string[]) => void
-  /** Columns stuck to the left edge; they must lead `columns`. */
   pinned?: string[]
   renderCell?: (cell: DataGridCell, props?: CellGeometry) => ReactNode
   renderHeader?: (column: Column, props: GridHeaderProps) => ReactNode
   renderLabel?: (column: Column) => ReactNode
-  /** A row's identity across inserts and refetches; without it the cursor stays on its index. */
   rowKey?: (rowIndex: number) => string
   rows: GridRow[]
   scrollRef?: RefObject<HTMLDivElement | null>

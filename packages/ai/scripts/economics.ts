@@ -1,11 +1,3 @@
-/**
- * What a month of Free, Pro and a trial costs in AI, estimated from the prompts, input caps and models the API
- * really uses and LiteLLM's prices (`getModelCost`), against what Pro and AI credit top-ups bring in after Stripe.
- * It counts no OpenRouter fee: the models run on Tamery's own provider keys (BYOK), free up to $25,000 of list price
- * a month; a call that falls back to OpenRouter's keys costs 5.5% more.
- * `economics.test.ts` holds the budget; `bun run economics` prints the table. Tokens are estimates at
- * 3.5 characters each (schemas and SQL), with no prompt caching.
- */
 import process from 'node:process'
 
 import {
@@ -63,7 +55,6 @@ export const MODELS = [
   ...new Set([...Object.values(MODEL_IDS).flat(), FIM_PRICED_ID]),
 ]
 
-/** How one account uses the AI: sizes of what it sends and how often a month. */
 interface Use {
   chatUsd: number
   completionOutputTokens: number
@@ -102,7 +93,6 @@ export const TYPICAL: Use = {
   suffixChars: 200,
 }
 
-/** Every size at its cap and far more use than anyone sensible: the most a month can cost. */
 export const HEAVY: Use = {
   chatUsd: PRO_INCLUDED_AI_USD,
   completionOutputTokens: 200,
@@ -132,7 +122,6 @@ export const filterCost = (use: Use) =>
     FILTER_OUTPUT_TOKENS
   )
 
-/** The dearer of Fix and Update on the query model; either returns the whole query. */
 export const queryEditCost = (use: Use) => {
   const data = { connectionType: 'postgres', context: context(use) }
   const query = use.editorChars + use.queryChars
@@ -173,13 +162,11 @@ const dictationCost = (use: Use) =>
 const freeCap = (feature: keyof typeof FREE_WEEKLY_LIMITS, wanted: number) =>
   Math.min(wanted, FREE_WEEKLY_LIMITS[feature] * WEEKS_A_MONTH)
 
-/** Filters and completions held to the weekly limits; diagnosis has none. No chat, Fix or Update. */
 export const freeMonthCost = async (use: Use) =>
   freeCap('filters', use.filters) * (await filterCost(use)) +
   freeCap('complete', use.completions) * (await completionCost(use)) +
   use.diagnoses * (await diagnosisCost(use))
 
-/** Every AI feature spends the included budget; past it, credits pay, so `total` stops there. */
 export const proMonthCost = async (use: Use) => {
   const chat = use.chatUsd
   const filters = use.filters * (await filterCost(use))
@@ -201,7 +188,6 @@ export const proMonthCost = async (use: Use) => {
   }
 }
 
-/** A trial gets the whole included budget in its days, and may never pay. */
 export const trialCost = async (use: Use) => {
   const month = await proMonthCost(use)
   const other =
@@ -225,7 +211,6 @@ const monthsOf = (interval: Interval) =>
 const grossRevenue = (interval: Interval) =>
   PRO_PRICE_USD[interval] / monthsOf(interval)
 
-/** A yearly charge pays Stripe's fixed fee once for twelve months. */
 const netRevenue = (interval: Interval) =>
   (PRO_PRICE_USD[interval] * (1 - STRIPE_CARD_RATE - STRIPE_BILLING_RATE) -
     STRIPE_FIXED_USD) /
@@ -234,7 +219,6 @@ const netRevenue = (interval: Interval) =>
 export const margin = (interval: Interval, aiUsd: number) =>
   (netRevenue(interval) - aiUsd) / grossRevenue(interval)
 
-/** What a top-up of `credits` dollars keeps once they are spent, as a share of the charge. */
 export const topUpMargin = (credits: number) => {
   const charge = topUpChargeCents(credits) / 100
   return (charge * (1 - STRIPE_CARD_RATE) - STRIPE_FIXED_USD - credits) / charge

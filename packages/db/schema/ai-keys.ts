@@ -5,7 +5,6 @@ import { baseTable } from '../base-table'
 import { encryptedText } from '../utils'
 import { users } from './auth'
 
-/** A user's own model provider keys, one per provider: while any is enabled, the AI chat runs on them on their bill. */
 export const aiKeys = d.snakeCase.table(
   'ai_keys',
   {

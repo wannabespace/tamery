@@ -9,7 +9,6 @@ import { readConnectionString } from '@tamery/connection/parse-connection-string
 import { describeConnectionString, FILE_PARAMS } from '@tamery/connection/utils'
 import { ConnectionType, Provider } from '@tamery/shared/enums/connection-type'
 
-/** Besides every dot folder: where browsers, mail and other apps keep cookies, sessions and keys. */
 const APP_DATA_FOLDERS = new Set(['appdata', 'library', 'snap'])
 const UNVERIFIED_TLS_PARAMS = [
   'tlsallowinvalidcertificates',
@@ -27,10 +26,7 @@ const isAppDataFolder = (folder: string) => {
   return name.startsWith('.') || APP_DATA_FOLDERS.has(name)
 }
 
-/**
- * This computer's home is found by identity, not spelling: a symlinked home, macOS's `/System/Volumes/Data` and another case
- * all name it. Any other `Users/<name>` counts too, as WSL mounts Windows' homes under `/mnt/c/Users`.
- */
+// WARN: Match home by identity, not spelling (symlinks, `/System/Volumes/Data`, case); any `Users/<name>` counts for WSL's `/mnt/c/Users`.
 const isInAppData = (file: string) => {
   const folders = file.split(path.sep)
   if (
@@ -56,16 +52,13 @@ const isInAppData = (file: string) => {
   return false
 }
 
-// A driver reads these with a blocking `readFileSync`, which a device or pipe (`/dev/zero`) never lets return.
+// WARN: A driver reads these with a blocking `readFileSync`, which a device or pipe (`/dev/zero`) never lets return.
 const isSpecialFile = (file: string) => {
   const stats = fs.statSync(file, { throwIfNoEntry: false })
   return !!stats && !stats.isFile()
 }
 
-/**
- * Every seed must be Atlas, since the driver signs in to each. `mongodb+srv://` turns TLS on unless the string turns it off;
- * `mongodb://` leaves it off unless the string turns it on. A `tlsCAFile` replaces the system's authorities.
- */
+// WARN: Every seed must be Atlas, since the driver signs in to each. `mongodb+srv://` defaults TLS on, `mongodb://` off; `tlsCAFile` replaces the system authorities.
 const reachesAtlasOverVerifiedTls = (connectionString: string) => {
   const { host, scheme, searchParams } = readConnectionString(connectionString)
   const tls = [...searchParams.getAll('tls'), ...searchParams.getAll('ssl')]
@@ -83,13 +76,7 @@ const reachesAtlasOverVerifiedTls = (connectionString: string) => {
   )
 }
 
-/**
- * What a paired browser may not have the machine open, even in a connection it saved: pairing trusts the browser, and code
- * running in it (a compromised web app, a browser extension) must not read other apps' files, hang the machine on a device
- * or hand this computer's cloud login to a server that could replay it.
- */
 export const confinement = {
-  /** Another app's saved password serves only a database on this computer, never a server that app reaches (a production one in DBeaver). */
   allowsFoundPassword: (connectionString: string) => {
     const { host, ssh } = connectionParts.parse(connectionString)
     return !ssh && isLiteralLocalHost(host)

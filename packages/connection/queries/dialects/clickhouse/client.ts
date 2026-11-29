@@ -25,7 +25,7 @@ export const getClient = memoize(async (connectionString: string) => {
 
   return clickhouse.createClient({
     clickhouse_settings: { date_time_output_format: 'iso' },
-    // The agent's own host and port, not the form's: a URL that omits its port means 80 or 443 to the client, never 8123.
+    // WARN: The agent's own host and port: a URL without a port means 80 or 443 to the client, never 8123.
     ...(tunnel && {
       http_agent:
         url.protocol === 'https:'

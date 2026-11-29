@@ -8,7 +8,7 @@ import { prepareQuery } from './prepare-query'
 
 test('a backslash or backquote in a name cannot end the identifier', () => {
   const query = coldDialect(Dialect.ClickHouse)
-    .withTables<Record<string, Record<string, unknown>>>()
+    .$extendTables<Record<string, Record<string, unknown>>>()
     .selectFrom('events')
     .select(sql.id('a\\').as('a\\`?'))
     .where('id', '=', 1)

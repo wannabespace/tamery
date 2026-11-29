@@ -114,11 +114,10 @@ export const Route = createRootRouteWithContext<{
   queryClient: QueryClient
 }>()({
   beforeLoad: async ({ context }) => {
-    const { data } = await context.queryClient.fetchQuery(sessionQueryOptions)
+    const { data } = await context.queryClient.query(sessionQueryOptions)
 
     return { session: data }
   },
-  // Every tag here shows on pages without their own `seo()` (auth, account, 404), so nothing page-specific belongs in it.
   head: () => ({
     meta: [
       { charSet: 'utf-8' },

@@ -17,7 +17,7 @@ import { updates } from '../update-check'
 const UPDATE_TIMEOUT_MS = 30_000
 const isWindows = process.platform === 'win32'
 const fromScript = installer === 'shell' || installer === 'powershell'
-/** Sync with `INSTALL_DIR` in `apps/main/public/cli/install.sh` and `$dir` in `install.ps1`. */
+/** WARN: Sync with `INSTALL_DIR` in `apps/main/public/cli/install.sh` and `$dir` in `install.ps1`. */
 const SCRIPT_BINARY = path.join(
   os.homedir(),
   '.tamery',
@@ -25,10 +25,7 @@ const SCRIPT_BINARY = path.join(
   isWindows ? 'tamery.exe' : 'tamery'
 )
 
-/**
- * `curl … | sh` exits 0 when curl fails, so the script is downloaded and checked here. npm's `.ps1` shims fail under
- * PowerShell's default execution policy, so package managers on Windows go through cmd.
- */
+/** WARN: `curl … | sh` exits 0 when curl fails; npm's `.ps1` shims fail under PowerShell's default execution policy. */
 const run = async (command: string, version: string) => {
   const spawn = (args: string[], stdin: Response | 'inherit' = 'inherit') =>
     Bun.spawn(args, {
@@ -58,11 +55,7 @@ const run = async (command: string, version: string) => {
   )
 }
 
-/**
- * Windows can't delete a running .exe, and a package manager replaces the package folder it sits in, but it can be
- * renamed on its own drive: beside the global `node_modules`, outside that folder. One name, so the last update's copy
- * is deleted here, unless a machine started before that update still runs it.
- */
+/** WARN: Windows can't delete a running .exe; renaming it beside the global `node_modules` keeps it on the same drive. */
 const moveRunningBinaryAside = () => {
   if (!isWindows || fromScript) {
     return null
@@ -113,7 +106,6 @@ export const update = async () => {
   }
 
   const install = MACHINE_INSTALL_COMMANDS[installer]
-  // Pinned, here and through TAMERY_VERSION, so neither the package manager's own idea of latest nor the user's TAMERY_VERSION picks another version.
   const command = fromScript ? install : `${install}@${latest}`
   log.step(`Updating ${env.VERSION} to ${latest}: ${paint.dim(command)}`)
 

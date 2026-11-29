@@ -100,7 +100,7 @@ export const CellSelect = ({
         : [...chosen, option]
     )
     cursor.apply(next)
-    // The open edit commits its text on blur, so it has to follow the toggles.
+    // WARN: The open edit commits its text on blur, so it has to follow the toggles.
     cursor.change(transformer.fromConnection(next).toRaw())
   }
 

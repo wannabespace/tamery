@@ -69,7 +69,6 @@ const PeekRows = ({ schema, table }: Omit<PeekTarget, 'type'>) => {
   )
 }
 
-/** A table an answer names, peeked in place: its first rows, and a way into the table itself. */
 export const TablePeek = ({
   target,
   trigger,

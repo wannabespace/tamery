@@ -21,7 +21,6 @@ export const TextRow = ({
   ComponentProps<'input'>,
   'aria-label' | 'autoComplete' | 'placeholder'
 > & {
-  /** Ignored on a `secret` row. */
   children?: ReactNode
   form: ConnectionForm
   label: string

@@ -20,7 +20,6 @@ const ANY_IPV6 = new RegExp(
 )
 
 const tunnelFailure = (text: string) => tunnelError(text).message
-/** Where an SSH session, the tunnel or ssh-config wrote the failure; a driver may wrap it in its own message. */
 const SSH_ENVELOPE =
   /SSH tunnel: |\(SSH\) |Unexpected line break at |Missing value for match criteria |SSH tunnels run in the Tamery desktop/u
 const SSH_CATEGORIES: [RegExp, string][] = [
@@ -59,9 +58,8 @@ const SSH_CATEGORIES: [RegExp, string][] = [
   ],
 ]
 const SSH_FAILURE = tunnelFailure('SSH connection failed')
-// Drivers quote every name they echo; masking those keeps a name from reading as a form, and no name can rewrite one.
 const QUOTED_NAME = /"(?:[^"]|"")*"|(?<!\w)'(?:[^']|'')*'/gu
-// The forms `diagnose.ts` tells apart, most specific first: a TLS or permission failure also reads as an address or sign-in one.
+// WARN: Most specific first: a TLS or permission failure also reads as an address or sign-in one.
 const DATABASE_CATEGORIES: [RegExp, string][] = [
   [
     /access denied for user .+ to database|permission denied for database|does not have connect privilege|ora-01045/iu,
@@ -126,17 +124,12 @@ const DATABASE_CATEGORIES: [RegExp, string][] = [
 ]
 const CONNECTION_FAILURE = 'Connection failed'
 
-/** Every error text the AI may get for a connection with an SSH tunnel. */
 export const SSH_ON_ERRORS = new Set([
   ...[...SSH_CATEGORIES, ...DATABASE_CATEGORIES].map(([, text]) => text),
   SSH_FAILURE,
   CONNECTION_FAILURE,
 ])
 
-/**
- * With a tunnel on, an error can name the host `~/.ssh/config` resolved however it reads, so the AI gets only the
- * category its form points to, read once the names in the text are masked: the SSH envelope, or the database form.
- */
 const toCategory = (message: string) => {
   const unquoted = message.replaceAll(QUOTED_NAME, '""')
   const envelope = unquoted.search(SSH_ENVELOPE)
@@ -153,7 +146,7 @@ const toCategory = (message: string) => {
   )
 }
 
-/** Any other key's value can be a secret or a name, however harmless it looks (`sslpassword=123456`). */
+// WARN: Allow-list: any other key's value can be a secret or a name (`sslpassword=123456`).
 const SETTING_KEYS = new Set([
   'connect_timeout',
   'connecttimeout',
@@ -192,7 +185,7 @@ export const getDiagnosisRequest = ({
     [parts.ssh?.user, '<ssh-user>'],
     [parts.database, '<database>'],
   ]
-  // A driver may echo the string's own percent-encoded form.
+  // WARN: A driver may echo the string's percent-encoded form too.
   const replacements = identifying
     .flatMap(([text, label]): [string, string][] =>
       text && text.length > 1
@@ -203,7 +196,7 @@ export const getDiagnosisRequest = ({
         : []
     )
     .toSorted(([a], [b]) => b.length - a.length)
-  // One pass, so a value never matches inside a placeholder written before it (a password named `user`).
+  // WARN: One pass, so a value never matches inside a placeholder written before it (a password named `user`).
   const error = message
     .replaceAll(
       new RegExp(
@@ -212,7 +205,7 @@ export const getDiagnosisRequest = ({
       ),
       (match) => replacements.find(([value]) => value === match)?.[1] ?? match
     )
-    // IPv4 goes first: an IPv4-mapped IPv6 address would otherwise keep its IPv4 tail.
+    // WARN: IPv4 first, or an IPv4-mapped IPv6 address keeps its IPv4 tail.
     .replaceAll(ANY_IPV4, '<ip>')
     .replaceAll(ANY_IPV6, '<ip>')
   return {

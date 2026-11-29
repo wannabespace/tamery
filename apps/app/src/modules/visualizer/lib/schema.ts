@@ -15,7 +15,6 @@ import type { triggersType } from '~/core/queries/triggers/list'
 import type { DiagramDraft } from './statements'
 
 export interface DiagramColumn {
-  // Original name: the handle id and the key every draft on it carries.
   id: string
   name: string
   type: string
@@ -32,7 +31,6 @@ export interface DiagramColumn {
 export interface DiagramTable {
   id: string
   schema: string
-  // Original name: the key every draft on it carries.
   table: string
   name: string
   kind: TableType
@@ -51,7 +49,6 @@ export interface DiagramRelation {
 }
 
 export interface Diagram {
-  /** One per index in the schema, though the list query answers one row per indexed column. */
   indexes: (typeof indexesType.infer)[]
   relations: DiagramRelation[]
   tables: DiagramTable[]

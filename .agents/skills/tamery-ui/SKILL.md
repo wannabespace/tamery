@@ -16,9 +16,9 @@ Every screen reads like a native macOS app. Hard rules are review blockers. Read
 ## Hard rules
 
 0. **Registry first**: `pnpm dlx shadcn@latest search @shadcn -q <term>` (chat: `@ai-elements`) before markup; vendor what is missing into `packages/ui`, our own components in `components/custom/`. A `div` stack re-implementing a registry component is a review blocker, including "just this once". Prose via `Response`, code via `CodeBlock`.
-1. **No `dark:`** or theme-pair vars. Call sites each dialing alpha on one token = wrong token.
-2. **No pixel font sizes**; add a rem token in `@theme`.
-3. **No `cursor-pointer`**: `cursor-default` on link-based controls, I-beam and col-resize the only other cursors; docs-site links excepted.
+1. **No theme-pair vars**: call sites each dialing alpha on one token = wrong token.
+2. **Type sizes are rem tokens** in `@theme`.
+3. **Cursors**: `cursor-default` on link-based controls; I-beam and col-resize are the only others.
 4. **Systemic fixes go in `packages/ui`**; sizes via `size` props.
 5. **Interactive icons**: hover fill + color shift + tooltip.
 6. **No `sidebar-*` color tokens.**

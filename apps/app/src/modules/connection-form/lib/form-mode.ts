@@ -83,7 +83,6 @@ export const getFormPolicy = (mode: FormMode) => {
       : []
   const missingFields = missing.map((secret) => SECRETS[secret].field)
   return {
-    /** `null` focuses the page itself. */
     firstField:
       mode.kind === 'create'
         ? null

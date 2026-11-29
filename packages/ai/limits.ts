@@ -12,7 +12,6 @@ export interface AgentBudget {
   tokens: number
 }
 
-/** The chat agent's limits, Pro only (`ai.chat.use`): what one user message may take before it pauses. The month's cost is `PRO_INCLUDED_AI_USD`, shared by every AI feature. */
 export const CHAT_LIMITS = {
   attachmentBytes: 5 * 1024 * 1024,
   attachmentTypes: new Set([
@@ -27,5 +26,4 @@ export const CHAT_LIMITS = {
   subagentTitle: 200,
 } as const
 
-/** A dictated message: the window records 16-bit mono WAV at this rate for at most this long, and the API rejects anything larger. */
 export const DICTATION = { sampleRate: 16_000, seconds: 120 } as const

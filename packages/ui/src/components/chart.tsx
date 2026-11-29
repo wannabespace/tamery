@@ -2,7 +2,6 @@ import { cn } from '@tamery/ui/lib/utils'
 import type { ComponentProps, ReactElement, ReactNode } from 'react'
 import * as RechartsPrimitive from 'recharts'
 
-/** Recharts in kit colors: axis ticks, grid and the hover cursor take theme tokens, and the chart fills its box. Adapted from the shadcn `chart` registry item, keeping only what the app draws. */
 export const ChartContainer = ({
   children,
   className,
@@ -24,7 +23,6 @@ export const ChartContainer = ({
 
 export const ChartTooltip = RechartsPrimitive.Tooltip
 
-/** The hovered point: its x label over its value, in the kit tooltip's surface. */
 export const ChartTooltipContent = ({
   active,
   label,

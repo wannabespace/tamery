@@ -29,7 +29,7 @@ export const generateNextPrompt = async (data: {
   const answered = data.messages.at(-1)
   const question = asked ? textFromMessage(asked) : ''
   const answer = answered?.role === 'assistant' ? textFromMessage(answered) : ''
-  // What comes next is a button on a change or a question, and the model suggests pressing it however it is told not to.
+  // WARN: The model suggests pressing a waiting change's or question's button however it is told not to.
   const leavesWaiting = answered?.parts.some(
     (part) =>
       ((part.type === 'tool-execute' || part.type === 'tool-ask_user') &&
@@ -53,7 +53,6 @@ export const generateNextPrompt = async (data: {
   })
 
   const suggestion = text.trim()
-  // A model with nothing to offer sometimes explains that at length instead of returning nothing.
   return suggestion && suggestion.length <= SUGGESTION_MAX_LENGTH
     ? suggestion
     : null

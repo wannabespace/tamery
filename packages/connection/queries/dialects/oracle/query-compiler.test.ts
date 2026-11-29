@@ -5,7 +5,7 @@ import { sql } from 'kysely'
 
 import { coldDialect } from '../../kysely'
 
-const db = coldDialect(Dialect.Oracle).withTables<
+const db = coldDialect(Dialect.Oracle).$extendTables<
   Record<string, Record<string, unknown>>
 >()
 

@@ -25,14 +25,14 @@ export class OracleQueryCompiler extends DefaultQueryCompiler {
     return `:${this.numParameters}`
   }
 
-  // Oracle SQL before 23ai has no boolean literal.
+  // WARN: Oracle SQL before 23ai has no boolean literal.
   protected override appendImmediateValue(value: unknown) {
     super.appendImmediateValue(
       typeof value === 'boolean' ? Number(value) : value
     )
   }
 
-  // A table alias takes no AS in Oracle; a column alias does.
+  // WARN: A table alias takes no AS in Oracle; a column alias does.
   protected override visitAlias(node: AliasNode) {
     if (!namesTable(this.parentNode)) {
       super.visitAlias(node)
@@ -43,7 +43,7 @@ export class OracleQueryCompiler extends DefaultQueryCompiler {
     this.visitNode(node.alias)
   }
 
-  // OFFSET has to come before FETCH, and a SELECT without FROM before 23ai needs DUAL.
+  // WARN: OFFSET must come before FETCH, and a SELECT without FROM before 23ai needs DUAL.
   protected override visitSelectQuery(node: SelectQueryNode) {
     super.visitSelectQuery({
       ...node,

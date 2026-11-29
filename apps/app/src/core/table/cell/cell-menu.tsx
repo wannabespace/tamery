@@ -31,7 +31,6 @@ export const cellMenu = ({
 }: {
   columns: string[]
   cursor: GridCursor
-  /** What the engine calls a row. */
   row: string
   extra?: (
     cell: DataGridCell,

@@ -1,7 +1,6 @@
 import { motion } from 'motion/react'
 import type { Variants } from 'motion/react'
 
-// An untyped character takes no width, so a caret after the text follows what is typed so far.
 const typeIn = (delay: number): Variants => ({
   hidden: { display: 'none' },
   shown: { display: 'inline', transition: { delay } },

@@ -46,21 +46,17 @@ export const ChatMessages = ({
   onRegenerate,
   runSkipped,
 }: {
-  /** The last message the model now reads only as a summary. */
   compactedThroughId?: string
   decide?: ToolPartActions['decide']
-  /** The request is in flight: the first-token wait under a just-sent message. */
   isPending: boolean
   isWorking: boolean
   messages: AppUIMessage[]
-  /** Unset while the chat cannot take a new message, such as a subagent's. */
   onEdit?: (messageId: string, text: string, mentions: PromptMention[]) => void
   onRegenerate?: () => void
   runSkipped: NonNullable<ToolPartActions['skipped']>['run']
 }) => {
   const transcriptRef = useRef<HTMLDivElement>(null)
   const last = messages.at(-1)
-  // A change runs as the user's message, so only where `onEdit` says the chat takes one.
   const skipped = onEdit && {
     ran: new Set(
       messages.flatMap((message) =>
@@ -72,14 +68,14 @@ export const ChatMessages = ({
     run: runSkipped,
   }
   return (
-    // Without the zero peek, visibility ignores the top 64px, where a jump lands: the turn rail would not see a short turn there and repeat the jump.
+    // WARN: Without the zero peek, visibility ignores the top 64px where a jump lands, and the turn rail repeats the jump.
     <MessageScrollerProvider autoScroll scrollPreviousItemPeek={0}>
       <MessageScroller ref={transcriptRef}>
         <MessageScrollerViewport>
           <MessageScrollerContent
             role="log"
             aria-label="Chat messages"
-            // The kit lint wants a static string here: keep in sync with CHAT_COLUMN.
+            // WARN: Keep in sync with CHAT_COLUMN: the kit lint wants a static string here.
             className="mx-auto w-full max-w-2xl gap-6 p-3"
           >
             {messages.map((message) =>

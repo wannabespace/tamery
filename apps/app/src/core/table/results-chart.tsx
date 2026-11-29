@@ -27,7 +27,6 @@ const shorten = (label: string) =>
     ? `${label.slice(0, MAX_TICK_LENGTH - 1)}…`
     : label
 
-/** A few bars each keep their label, cut short with the whole name in the tooltip; a line or many bars thin their ticks to fit. */
 const axes = (chart: ResultChart) => (
   <>
     <CartesianGrid vertical={false} />
@@ -64,7 +63,6 @@ const axes = (chart: ResultChart) => (
   </>
 )
 
-/** A result drawn as the chart its shape asks for, one series in the primary color: the toggle beside the table swaps it in. */
 export const ResultsChart = ({ chart }: { chart: ResultChart }) => (
   <ChartContainer data-mask className="size-full">
     {chart.kind === 'line' ? (

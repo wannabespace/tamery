@@ -12,13 +12,13 @@ interface ColumnMetadata {
 
 const DEFAULT_TIME_SCALE = 3
 
-// mssql binds a plain `Uint8Array` (how bytes arrive over the wire and Electron IPC) as `NVarChar`; only a `Buffer` infers `VarBinary`.
+// WARN: mssql binds a plain `Uint8Array` (wire and IPC bytes) as `NVarChar`; only a `Buffer` infers `VarBinary`.
 const bindable = (value: unknown) =>
   value instanceof Uint8Array && !Buffer.isBuffer(value)
     ? Buffer.from(value.buffer, value.byteOffset, value.byteLength)
     : value
 
-// Text, as pg and mysql give: a `Date` drops datetime2's last four digits and shifts a `time` into the viewer's zone. tedious reads every value as UTC.
+// WARN: Text: a `Date` drops datetime2's last four digits and shifts a `time` into the viewer's zone (tedious reads every value as UTC).
 const dateAsText = (value: unknown, column?: ColumnMetadata) => {
   if (!(value instanceof Date)) {
     return value
@@ -87,7 +87,7 @@ export const runRequest = async (
       )
     }
   })
-  // A stream reports each error as an event, then still resolves; without this listener the emit throws.
+  // WARN: A stream reports each error as an event and still resolves; without this listener the emit throws.
   request.on('error', (error: Error) => {
     errors.push(error)
   })

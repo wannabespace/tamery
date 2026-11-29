@@ -44,7 +44,6 @@ export const TableError = ({
   error,
   title,
 }: {
-  /** The remedies, as `sm` buttons. */
   children?: ReactNode
   error: Error
   title: ReactNode

@@ -13,7 +13,6 @@ const Slider = ({
   variant = 'default',
   ...props
 }: SliderPrimitive.Root.Props & {
-  /** `steps` is a 24px track with a tick per step and a fill that dithers toward the thumb, for picking one of a few levels. */
   variant?: 'default' | 'steps'
 }) => {
   const initial = value ?? defaultValue

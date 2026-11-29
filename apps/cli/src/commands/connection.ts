@@ -42,7 +42,7 @@ const PING: Record<Dialect, string> = {
   sqlite: 'SELECT 1',
 }
 
-/** Read from a prompt or stdin, never a flag, so the password stays out of the shell's history. */
+/** WARN: Never from a flag, which would put the password in shell history. */
 export const readConnectionString = async (message = 'Connection string') => {
   if (!process.stdin.isTTY) {
     const piped = await Bun.stdin.text()
@@ -64,10 +64,7 @@ export const readConnectionString = async (message = 'Connection string') => {
   return answer.trim()
 }
 
-/**
- * The machine runs a string from its vault without asking, so a file, SSH route or machine login gets into the vault only
- * once the person at this terminal allowed it, never from a script; and before the test, which already uses them.
- */
+// WARN: The machine runs vault strings unasked, so only this terminal's yes allows local access, before the test uses it.
 const confirmLocalAccess = async (connectionString: string) => {
   const access = getLocalAccess(connectionString).map(printable)
   if (access.length === 0) {
@@ -128,7 +125,6 @@ const testConnectionString = async () => {
   }
 }
 
-/** The machine's copy of the string, and the resource the app opens it at, as the app's own save adds. */
 const saveLocally = (
   connectionId: string,
   connectionString: string,
@@ -143,7 +139,7 @@ const saveLocally = (
     }),
   ])
 
-/** Any workspace editor names a shared connection, and a control character in it would drive this terminal. */
+// WARN: Any workspace editor names shared connections; a control character would drive this terminal.
 const fetchConnections = async () => {
   const messages = await api.connections.sync([])
   return messages.flatMap((message) =>

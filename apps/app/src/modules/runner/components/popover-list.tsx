@@ -55,14 +55,12 @@ export const ActionItem = ({
   <AppContextMenu
     items={actions}
     contentProps={{
-      // Assumes no other cmdk Command is mounted.
       finalFocus: () =>
         document.querySelector<HTMLElement>('[cmdk-input]')?.focus(),
     }}
     render={<CommandItem {...props} />}
   >
     {children}
-    {/* The negative margin keeps the buttons inside the row's 16px line, so a row with them is as tall as one without. */}
     <div className="-my-0.5 ml-auto flex shrink-0 items-center">
       {actions.map(({ icon, label, onSelect, variant }) => (
         <Tooltip key={label}>

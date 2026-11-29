@@ -28,7 +28,6 @@ import { chatToolRuns } from '../tools/chat-tools'
 import { getChatInstance } from './chat-instance'
 import { mentionPart, messageParts } from './message-parts'
 
-/** A read the window is still answering keeps the turn open; a change waiting on the user does not, nor a read left behind by Stop or a reload, which no one will answer. */
 const isAnswering = (
   message: AppUIMessage | undefined,
   live: AppUIMessage[],
@@ -122,7 +121,6 @@ export const useChatSession = ({
     messagesFromPartRows(transcriptRows),
     messages
   )
-  // An edited message replaces what followed it, but the synced rows go only once the server re-asks it.
   const [replacedIds, setReplacedIds] = useState<string[]>([])
   if (
     replacedIds.length > 0 &&
@@ -142,7 +140,7 @@ export const useChatSession = ({
   )
 
   const [stoppedId, setStoppedId] = useState<string>()
-  // Between the window answering a step's tool calls and the SDK sending them back, nothing streams: without this the queue would send into the middle of the turn.
+  // WARN: Nothing streams between answering a step's tool calls and the SDK sending them back; the queue would send mid-turn.
   const isContinuing =
     lastMessage?.id !== stoppedId &&
     lastAssistantMessageIsCompleteWithToolCalls({ messages })
@@ -151,7 +149,6 @@ export const useChatSession = ({
     isAwaitingAnswer ||
     isContinuing ||
     isAnswering(lastMessage, messages, stoppedId)
-  // A queued message would answer for the user and skip what the agent waits on, a change or a question they have not seen yet.
   const isWaitingOnUser =
     lastMessage?.role === 'assistant' &&
     lastMessage.id !== stoppedId &&
@@ -198,7 +195,7 @@ export const useChatSession = ({
   }, [isAwaitingAnswer, resumeStream])
 
   const [next] = queue
-  // A table mention is described before the message goes out, and the status only turns busy after, so without this the next render would send a second queued message too.
+  // WARN: Mentions are described before the status turns busy, so the next render would send a second queued message.
   const isFlushing = useRef(false)
   useEffect(() => {
     if (!(isWorking || isWaitingOnUser) && next && !isFlushing.current) {
@@ -252,7 +249,6 @@ export const useChatSession = ({
           transcript: displayMessages,
         }),
     },
-    /** Asks `messageId` again with new text; everything after it is replaced by the new answer. */
     edit: async (
       messageId: string,
       text: string,
@@ -267,7 +263,6 @@ export const useChatSession = ({
       setReplacedIds(displayMessages.slice(index + 1).map(({ id }) => id))
       const kept = original.parts.filter((part) => part.type !== 'text')
       const parts = [{ text, type: 'text' as const }, ...kept]
-      // Describing a table queries the database, so only a mention the original lacks is described.
       const fresh = mentions.filter(
         (mention) =>
           !kept.some((part) => {
@@ -306,7 +301,7 @@ export const useChatSession = ({
           })
       )
       const added = await Promise.all(fresh.map(mentionPart))
-      // `sendMessage` finds `messageId` only among live turns, and a chat reopened from the collections holds none.
+      // WARN: `sendMessage` finds `messageId` only among live turns, and a chat reopened from the collections holds none.
       if (!instance.messages.some(({ id }) => id === messageId)) {
         instance.messages = displayMessages
       }
@@ -317,7 +312,6 @@ export const useChatSession = ({
       })
     },
     error,
-    /** Why the last answer stopped short and can be continued: its step limit, or the user's Stop. */
     pausedBy: pausedBy({ lastAsked, lastMessage, status, stoppedId }),
     isReady: status === 'ready',
     isStreaming,
@@ -341,14 +335,13 @@ export const useChatSession = ({
         return
       }
       if (lastAsked) {
-        // The live copy wins over the synced one, so a kept stop would pause the new answer too.
+        // WARN: The live copy wins over the synced one, so a kept stop would pause the new answer too.
         void sendMessage({
           ...lastAsked,
           metadata: omit(lastAsked.metadata ?? {}, ['stopped']),
         })
       }
     },
-    /** While the agent works, a message waits in the queue, unless `now` stops the agent and sends it at once. */
     send: async (
       text: string,
       mentions: PromptMention[],
@@ -376,7 +369,6 @@ export const useChatSession = ({
       }
       await deliver({ files, mentions, text })
     },
-    /** Runs a change Auto skipped as the user's own statement, after the turn if the agent still works. */
     runSkipped: (
       { statement, ...target }: ChatTools['execute']['input'],
       toolCallId: string

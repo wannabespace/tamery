@@ -15,7 +15,6 @@ import { queryClient } from '~/lib/query-client'
 
 import { DollarsField } from './dollars-field'
 
-/** Off until the user turns it on; a failed charge turns it off and says so here. */
 export const AutoTopUp = ({
   settings,
 }: {

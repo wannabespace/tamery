@@ -30,7 +30,6 @@ export const READ_ONLY =
 
 const runs = new Map<string, AbortController>()
 const decided = new Set<string>()
-/** Calls another window or device answers or decides; their cards say so instead of offering Run. */
 export const decidedElsewhereStore = createStore<Record<string, true>>({})
 
 const claimOnServer = async (chatId: string, toolCallId: string) => {
@@ -42,7 +41,7 @@ const claimOnServer = async (chatId: string, toolCallId: string) => {
   return claimed
 }
 
-/** A call is decided once per window: a second press, or a card remounted mid-run by a chat switch, is ignored. A chat reopened from the collections holds no live turns, and `addToolOutput` only finds a call among those, so the transcript is seeded first. */
+// WARN: `addToolOutput` finds a call only among live turns and a reopened chat holds none, so seed the transcript first.
 const claimDecision = (
   chat: AppChat,
   toolCallId: string,
@@ -219,7 +218,7 @@ const read = async (
 }
 
 export const chatToolRuns = {
-  /** Answers the model's tool calls in the window that claims each first. Everything but an `execute` or an `ask_user` runs on its own: those wait for the user on their card, whatever the transcript or the data it read says. A change aimed at another connection than the chat's fails here, and is claimed so its card can never run it, not even in Auto. */
+  // WARN: `execute` and `ask_user` always wait for the user; a change aimed at another connection is failed and claimed so no card runs it, even in Auto.
   answer: async (
     chat: AppChat,
     toolCall: AnyToolCall,
@@ -267,7 +266,6 @@ export const chatToolRuns = {
     }
   },
   isDecided: (toolCallId: string) => decided.has(toolCallId),
-  /** Answers a change Auto would not run, so the agent goes on without it; its card offers Run to the user. */
   skip: async ({
     chat,
     toolCallId,
@@ -291,7 +289,6 @@ export const chatToolRuns = {
       toolCallId,
     })
   },
-  /** Aborted when the user stops the chat: a run, or an auto-run judged before the stop. */
   signal: getSignal,
   stop: (chatId: string) => runs.get(chatId)?.abort(),
   write: async ({

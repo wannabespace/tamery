@@ -107,7 +107,6 @@ export const WorkspaceNameDialog = ({
   open,
   onOpenChange,
 }: {
-  /** Renames this workspace; without it the dialog creates one. */
   workspace?: Workspace
   open: boolean
   onOpenChange: (open: boolean) => void

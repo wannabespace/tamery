@@ -53,7 +53,7 @@ export const Route = createFileRoute('/_auth')({
     ],
   }),
   validateSearch: type({
-    // Without the leading slash, `@host` appended to `location.origin` names another host.
+    // WARN: Without the leading slash, `@host` appended to `location.origin` names another host.
     'redirectPath?': /^\//u,
   }),
 })

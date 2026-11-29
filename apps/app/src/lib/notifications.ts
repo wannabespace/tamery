@@ -21,7 +21,6 @@ const notifyInBrowser = async ({ body, title }: AppNotification) => {
 }
 
 export const notifications = {
-  // Shown only while the app is not focused: never the sole place a user learns something.
   notify: (notification: AppNotification) => {
     if (window.electron) {
       void window.electron.notifications.notify(notification)

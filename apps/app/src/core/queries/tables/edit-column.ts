@@ -38,8 +38,7 @@ const commented = (
   target.comment.kind === 'set' &&
   target.comment.text !== target.original.comment
 
-// Alters under the old name first, so a failing alter leaves the column as it
-// was; the key names the new one.
+// WARN: Alters under the old name first, so a failing alter leaves the column as it was; the key names the new one.
 const editInSteps = async (
   dialect: Dialect,
   // oxlint-disable-next-line ts/no-explicit-any
@@ -58,16 +57,14 @@ const editInSteps = async (
   }
 }
 
-// MySQL converts enum rows by label, so a renamed label would truncate them:
-// widen the type to hold both labels, then move the rows across.
+// WARN: MySQL converts enum rows by label, so a renamed label would truncate them: widen the type to hold both, then move the rows.
 const mysqlMoveRenamedValues = async (
   // oxlint-disable-next-line ts/no-explicit-any
   db: Kysely<any>,
   target: EditColumnTarget
 ) => {
   const { column, schema, table } = target
-  // The default collation matches labels case-insensitively: a case-only
-  // rename converts by itself, and widening would list the label twice.
+  // WARN: The default collation matches labels case-insensitively: a case-only rename converts by itself, and widening would list it twice.
   const renamed = target.renamedValues.filter(
     ({ from, to }) => from.toLowerCase() !== to.toLowerCase()
   )
@@ -150,7 +147,6 @@ export const editColumnQuery = (target: EditColumnTarget) =>
           )
         }
       },
-      // DuckDB adds no key to a stored table.
       duckdb: target.reference
         ? unsupported('Foreign keys on a stored table')
         : async (db) => {
@@ -162,8 +158,7 @@ export const editColumnQuery = (target: EditColumnTarget) =>
                 : [renameColumnStatement(Dialect.DuckDB, db, target)]),
             ]
             for (const statement of statements) {
-              // Sequential by design: under the old name first, so a failing alter leaves the column as it was.
-              // oxlint-disable-next-line no-await-in-loop
+              // oxlint-disable-next-line no-await-in-loop -- under the old name first, so a failing alter leaves the column as it was
               await db.executeQuery(statement)
             }
             if (commented(target)) {
@@ -184,8 +179,7 @@ export const editColumnQuery = (target: EditColumnTarget) =>
           )
         }
       },
-      // MySQL commits each DDL statement, so the rename, the alter and the key
-      // go in one ALTER: a part that fails leaves the column untouched.
+      // WARN: MySQL commits each DDL, so the rename, the alter and the key go in one ALTER: a failing part leaves the column untouched.
       mysql: async (db) => {
         const { column, comment, newName, nullable, reference, schema, table } =
           target

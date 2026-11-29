@@ -12,7 +12,7 @@ export const usePlayback = (autoplay: boolean) => {
 
   const play = () => {
     if (reduceMotion) {
-      // controls.set() never reaches the variant children, so the final frame is played instantly instead.
+      // WARN: controls.set() never reaches the variant children, so the final frame is played instantly instead.
       void controls.start('shown', { duration: 0 })
       return
     }
@@ -30,7 +30,7 @@ export const usePlayback = (autoplay: boolean) => {
     onPointerLeave: () => {
       hovered.current = false
     },
-    // Hover starts on a real mouse move, never on enter: scrolling slides cards under a resting cursor (Chrome even sends it moves with no movement), and a touch drag moves the pointer too.
+    // WARN: Start hover on a real mouse move, never on enter: scrolling slides cards under a resting cursor (Chrome sends zero-movement moves), and touch drags move it.
     onPointerMove: (event: PointerEvent<HTMLDivElement>) => {
       const moved = event.movementX !== 0 || event.movementY !== 0
       if (event.pointerType !== 'mouse' || !moved || hovered.current) {

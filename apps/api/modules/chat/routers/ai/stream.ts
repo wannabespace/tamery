@@ -20,7 +20,7 @@ import { startChatTurn } from '../../turn'
 
 const isAttachmentId = type('string.uuid.v7')
 
-// A file arrives as a data URL, or as a reference to one already stored in this chat when a turn is edited or asked again; a remote URL would have the model provider fetch it on the user's behalf.
+// WARN: Never a remote URL: the model provider would fetch it on the user's behalf.
 const attachmentsFit = async (chatId: string, message: AppUIMessage) => {
   const files = message.parts.filter((part) => part.type === 'file')
   if (files.length > CHAT_LIMITS.attachments) {

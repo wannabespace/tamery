@@ -43,7 +43,7 @@ const InputGroupAddon = ({
     data-align={align}
     className={cn(inputGroupAddonVariants({ align }), className)}
     onClick={(e) => {
-      // React bubbles clicks out of portals, so a popover opened from the addon would hand focus to the input.
+      // WARN: React bubbles clicks out of portals: a popover opened from the addon would hand focus to the input.
       if (
         !e.currentTarget.contains(e.target as Node) ||
         (e.target as HTMLElement).closest('button')

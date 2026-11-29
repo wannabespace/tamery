@@ -84,7 +84,6 @@ export const registerMongoCompletion = (id: string) =>
     triggerCharacters: ['.', '$', '{', ',', ':', '('],
   })
 
-/** The language for the Insert document editor: the collection cannot name an insert's keys, so a fixed wrapper just lets the shared parser reach the value position, where it offers the BSON constructors. */
 export const MONGO_DOCUMENT_LANGUAGE = 'mongodb-document'
 
 const DOCUMENT_WRAPPER = 'db.getCollection("_").insertOne('

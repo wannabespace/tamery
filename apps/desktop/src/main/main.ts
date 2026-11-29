@@ -29,7 +29,7 @@ if (
 
 const RENDERER_INDEX = path.join(import.meta.dirname, './renderer/index.html')
 
-// The preload runs in whatever page a window navigates to, so anything that is not the app itself must never reach it or IPC.
+// WARN: The preload runs in whatever page a window navigates to, so anything that is not the app itself must never reach it or IPC.
 const isAppUrl = (url: string) => {
   const parsed = URL.parse(url)
   if (!parsed) {
@@ -56,8 +56,7 @@ const NEW_WINDOW_OFFSET = 28
 
 let mainWindow: BrowserWindow | null = null
 
-// Any other URL could launch a local app; and of cursor: and vscode: only the MCP install links Settings → MCP builds, since
-// a link in a chat answer could otherwise hand those editors an extension install or a command with chosen arguments.
+// WARN: Any other scheme could launch a local app; cursor: and vscode: only for Settings → MCP's install links, or a chat answer could drive those editors.
 const EXTERNAL_URL_PREFIXES = [
   'http://',
   'https://',
@@ -65,7 +64,7 @@ const EXTERNAL_URL_PREFIXES = [
   'vscode:mcp/install?',
 ]
 
-// With no handler Electron grants every web permission, so this allowlist is the only gate. Clipboard must stay — grid and connection-string paste read it; the microphone is chat dictation, for the app's own page and audio only; nothing behind the rest (camera, geolocation, midi, web notifications: desktop notifies natively over IPC).
+// WARN: Without a handler Electron grants every permission, so this allowlist is the only gate.
 const ALLOWED_PERMISSIONS = new Set([
   'clipboard-read',
   'clipboard-sanitized-write',

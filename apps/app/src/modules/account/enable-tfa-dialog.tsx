@@ -20,7 +20,7 @@ import { twoFactorMethodsQuery } from './two-factor-methods'
 
 export interface TotpSetup {
   backupCodes: string[]
-  // Starting setup on an account with 2FA on has already replaced its backup codes, so they must be saved before anything else can be abandoned.
+  // WARN: With 2FA already on, setup has replaced the backup codes, so they must be saved before anything can be abandoned.
   codesFirst: boolean
   totpURI: string
 }

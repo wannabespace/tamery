@@ -24,7 +24,6 @@ import type { SchemaNote } from '~/core/schema-notes/sync'
 
 import type { DiagramTable } from '../lib/schema'
 
-/** Adds a note to the table or one of its columns, or edits or deletes an existing one; remounted per open, so its fields start from `editing`. */
 export const NoteDialogContent = ({
   editing,
   onClose,

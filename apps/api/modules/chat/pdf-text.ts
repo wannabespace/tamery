@@ -2,7 +2,6 @@ import { extractText, getDocumentProxy } from 'unpdf'
 
 declare const self: Worker
 
-/** A PDF's text, or null when it has more than `maxPages` pages or cannot be read. */
 export type PdfText = { text: string; totalPages: number } | null
 
 self.addEventListener(

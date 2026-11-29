@@ -7,7 +7,7 @@ import { NO_ROW_COUNT, resultSet } from '../..'
 import { cancellable } from '../../cancellation'
 import { getClient, parseError } from './client'
 
-// `client.query` appends a FORMAT clause, which only a statement that returns rows accepts.
+// WARN: `client.query` appends a FORMAT clause, which only a row-returning statement accepts.
 const ROW_RETURNING_COMMANDS = new Set([
   'CHECK',
   'DESC',
@@ -18,21 +18,21 @@ const ROW_RETURNING_COMMANDS = new Set([
   'SHOW',
   'WITH',
 ])
-// Leading comments and parentheses skipped. Each comment matches exactly one way, or a text without a word backtracks exponentially.
+// WARN: Each comment must match exactly one way, or a text without a word backtracks exponentially.
 const FIRST_WORD =
   /^(?:\s|\(|(?:--|#)[^\n]*(?:\n|$)|\/\*(?:[^*]|\*(?!\/))*\*\/)*(?<command>\w+)/u
 
-// A server older than a setting rejects it and fails the query (21.12 has no decimal quoting), so these are dropped per connection on UNKNOWN_SETTING.
+// WARN: An older server rejects an unknown setting and fails the query (21.12 has no decimal quoting), so these drop per connection on UNKNOWN_SETTING.
 const OUTPUT_SETTINGS = {
   output_format_json_quote_64bit_integers: 1,
   output_format_json_quote_decimals: 1,
   output_format_json_named_tuples_as_objects: 1,
-  // Unquoted, NaN and ±Infinity read as null, so a row key built from them matches a row whose value is NULL.
+  // WARN: Unquoted, NaN and ±Infinity read as null, so a row key built from them matches a NULL row.
   output_format_json_quote_denormals: 1,
 }
 const UNKNOWN_SETTING = /Unknown setting (?<name>\w+)/u
 
-// An older server appends an error that stops a started stream as a plain-text row.
+// WARN: An older server appends a stream-stopping error as a plain-text row.
 const rowValues = (row: { text: string; json: <T>() => T }) => {
   if (row.text.startsWith('Code: ')) {
     throw parseError(row.text)
@@ -46,7 +46,6 @@ const unknownSettingsOf = memoize(
 
 const bigIntegerType = /^(?:Nullable\()?U?Int(?:64|128|256)\b/u
 
-// Quoted so a value past 2^53 survives `JSON.parse`; a safe one goes back to a number, as catalog reads expect.
 const unquoteSafeIntegers = (meta: { type: string }[], data: unknown[][]) => {
   const indexes = meta.flatMap((column, index) =>
     bigIntegerType.test(column.type) ? [index] : []
@@ -96,7 +95,7 @@ export const runQuery = ({
     if (!ROW_RETURNING_COMMANDS.has(command)) {
       await ready.command({
         abort_signal: controller.signal,
-        // 2, not 1: 1 also forbids the output settings every query passes.
+        // WARN: 2, not 1: 1 also forbids the output settings every query passes.
         ...(readOnly && { clickhouse_settings: { readonly: '2' } }),
         query: sql,
         query_id: clickhouseQueryId,
@@ -124,7 +123,6 @@ export const runQuery = ({
               )
             ),
             ...(readOnly && { readonly: '2' }),
-            // One row past the cap is how `truncated` finds out there were more.
             ...(Number.isFinite(maxRows) && {
               max_result_rows: String(maxRows + 1),
               result_overflow_mode: 'break',
@@ -147,7 +145,6 @@ export const runQuery = ({
       }
     }
     const response = await send()
-    // `break` overflows to the end of a block, so the read itself stops at the cap. The first two rows are the names and types.
     const header: unknown[][] = []
     const rows: unknown[][] = []
     for await (const batch of response.stream()) {

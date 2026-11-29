@@ -5,7 +5,6 @@ import { useLayoutEffect, useRef, useState } from 'react'
 
 const HEIGHTS = { short: 'max-h-16', tall: 'max-h-56' } as const
 
-/** Long content shows its top and a toggle for the rest; content that fits shows whole, with no toggle. */
 export const Clamped = ({
   children,
   height = 'tall',

@@ -14,7 +14,6 @@ import { posthog } from '~/lib/posthog'
 import { isServerError } from '~/utils/error'
 
 const ChatErrorText = ({ error }: { error: Error }) => {
-  // fetch throws a TypeError only when the request never reached the API
   if (error instanceof TypeError) {
     return (
       <>

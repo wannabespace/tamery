@@ -2,10 +2,8 @@ import { AiChat02Icon } from '@hugeicons/core-free-icons'
 import { memoize } from 'memoza'
 import { v7 } from 'uuid'
 
-import { getCollections } from '~/core/collections'
 import type { TabKind } from '~/core/tabs/types'
 
-import { renameChat } from './list/rename-chat'
 import { newChatIdsValue, setNewChatId } from './stores'
 
 export interface ChatParams {
@@ -34,13 +32,6 @@ export const chatTab: TabKind<ChatParams> = {
     if (!newChatIdsValue.get()[resourceId]) {
       setNewChatId(resourceId, getNewChatId(resourceId))
     }
-  },
-  renameTitle: ({ chatId }, title) => {
-    if (!getCollections().chatsCollection.has(chatId)) {
-      return false
-    }
-    renameChat(chatId, title)
-    return true
   },
   title: () => 'New chat',
   type: 'chat',

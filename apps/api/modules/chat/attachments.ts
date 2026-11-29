@@ -23,19 +23,15 @@ import { safeEqual } from '~/lib/safe-equal'
 
 import type { PdfText } from './pdf-text'
 
-/** The files of the last `turns` messages the user wrote reach the model as files: all of the latest one's, and an older one's, newest first, while it still fits `bytes` with the files before it. Every other one is a line of text naming it. */
 export const FRESH_ATTACHMENTS = { bytes: 10 * 1024 * 1024, turns: 3 } as const
 
-/** `edge`: the long edge past which models scale an image down on their own, so more pixels only cost upload. `maxPixels`: a larger image is never decoded, since four of them at once would exhaust an instance's memory; it goes to the model as sent. */
 const MODEL_IMAGE = { edge: 1568, maxPixels: 25_000_000 } as const
 
-/** A PDF goes to the model as its text when it has at most `pages` pages (more costs too much to parse), at least `perPage` characters a page (less is a scan or mostly pictures) and at most `max` in all (more would not fit a context window as text either). */
 const PDF_TEXT = { max: 400_000, pages: 300, perPage: 100 } as const
 
-/** A copy taking longer is dropped, and its file reaches the model as sent. */
 const MODEL_COPY_TIMEOUT_MS = 20_000
 
-/** A link stays the same through a week, so the transcript prefix does not change with it, and stops working two to three weeks after it is made. */
+// WARN: A link changes only weekly, so the cached transcript prefix stays the same.
 const LINK_WEEK_SECONDS = 7 * 24 * 60 * 60
 
 const bucket = new S3Client({
@@ -51,7 +47,7 @@ interface Ref {
   id: string
 }
 
-/** A stored file's key and its model copies' beside it under the chat's prefix, so the purge job deletes them together; null when the chat is gone. */
+// WARN: Model copies sit under the chat's prefix, so the purge job deletes them with the file.
 const keysOf = async (ref: Ref) => {
   const chat = await db.query.chats.findFirst({
     columns: { createdAt: true, id: true },
@@ -68,7 +64,6 @@ type Keys = NonNullable<Awaited<ReturnType<typeof keysOf>>>
 const linkKey = (secret: string) =>
   Buffer.from(hkdfSync('sha256', secret, '', 'tamery/attachment-link/v1', 32))
 const keyring = parseKeyring(env.ENCRYPTION_SECRET)
-// Signed with the current key, opened under any key of the keyring: a link outlives a rotation until its key is dropped.
 const signingKey = linkKey(keyring.current)
 const openingKeys = keyring.all.map(linkKey)
 
@@ -80,7 +75,7 @@ const signature = (key: Buffer, ref: Ref, expires: number) =>
 export const attachmentLink = (ref: Ref, mediaType: string) => {
   const expires =
     (Math.floor(Date.now() / 1000 / LINK_WEEK_SECONDS) + 3) * LINK_WEEK_SECONDS
-  // OpenRouter takes an image link only when its path ends in an image extension; the AI SDK downloads and inlines any other.
+  // WARN: OpenRouter takes an image link only when its path ends in an image extension.
   return `${env.API_URL}/attachments/${ref.chatId}/${ref.id}.${mediaType.split('/')[1]}?expires=${expires}&sig=${signature(signingKey, ref, expires)}`
 }
 
@@ -96,7 +91,6 @@ const statOrNull = async (key: string) => {
   }
 }
 
-/** What the model reads for a stored file: a PDF's text when it has enough, else the downscaled copy when one was made, else the file. */
 const modelFile = async (ref: Ref, mediaType: string) => {
   const keys = await keysOf(ref)
   if (!keys) {
@@ -119,7 +113,7 @@ const storeModelCopy = async (
   signal: AbortSignal
 ) => {
   if (mediaType === 'application/pdf') {
-    // pdf.js parses without yielding to the event loop, so only a worker can be stopped at the time limit.
+    // WARN: pdf.js parses without yielding, so only a worker can be stopped at the time limit.
     const worker = new Worker(new URL('pdf-text.ts', import.meta.url))
     signal.addEventListener('abort', () => worker.terminate(), { once: true })
     const job = { bytes: new Uint8Array(bytes), maxPages: PDF_TEXT.pages }
@@ -139,7 +133,7 @@ const storeModelCopy = async (
     }
     return
   }
-  // A GIF may be animated, and Bun encodes no GIF.
+  // WARN: A GIF may be animated, and Bun encodes no GIF.
   if (mediaType === 'image/gif') {
     return
   }
@@ -161,13 +155,12 @@ const withinTime = async (work: (signal: AbortSignal) => Promise<void>) => {
   await Promise.race([work(signal), once(signal, 'abort')])
 }
 
-// One copy at a time on an instance, across all its requests, so concurrent turns never decode several large files at once.
+// WARN: One copy at a time per instance, so concurrent turns never decode several large files at once.
 let copying = Promise.resolve()
 
 const isOwnTurn = (message: AppUIMessage) =>
   message.role === 'user' && !isSqlRun(message) && !isContinue(message)
 
-/** The file parts sent as files, each with what the model reads for it. Only these are looked up in the bucket. */
 const freshFiles = async (messages: AppUIMessage[]) => {
   const candidates = messages
     .filter(isOwnTurn)
@@ -207,7 +200,7 @@ export const attachments = {
     const keys = await keysOf(ref)
     return !!keys && bucket.file(keys.file).exists()
   },
-  /** Stored files as the chat model is sent them, so only the chat stream and compaction call it: everything else reads the stored transcript, where a file is never the user's words. Fresh files go as a link in production, where a provider can fetch it, and inline elsewhere; a PDF with enough text as that text, framed as data; every other one as a line naming it. */
+  // WARN: Only the chat stream and compaction: elsewhere a file must never read as the user's words.
   forModel: async (messages: AppUIMessage[]) => {
     const fresh = await freshFiles(messages)
     return Promise.all(
@@ -242,13 +235,12 @@ export const attachments = {
       )
     )
   },
-  /** Whether `attachmentLink` made this link and it has not expired; whether its file is still in the chat is the caller's to check. */
+  // WARN: Checks the signature only; the caller checks the file is still in the chat.
   isSigned: (ref: Ref, expires = '', signed = '') =>
     Number(expires) > Date.now() / 1000 &&
     openingKeys.some((key) =>
       safeEqual(signed, signature(key, ref, Number(expires)))
     ),
-  /** What a signed link serves: the copy the model reads in place of the file (never a PDF's text), or null once the file is gone. */
   linked: async (ref: Ref) => {
     const keys = await keysOf(ref)
     if (!keys) {
@@ -270,7 +262,7 @@ export const attachments = {
     }
     return bucket.file(keys.file).bytes()
   },
-  /** Moves the turn's data URLs into the bucket and leaves references in their place, so the transcript every device syncs stays small. The file stays as sent, for the user; `copy` puts a smaller copy for the model beside it when one helps, so call it once the turn no longer waits on it: until then the file reaches the model as sent. */
+  // WARN: Call `copy` only once the turn no longer waits on it.
   store: async (chatId: string, message: AppUIMessage) => {
     const files: { bytes: Buffer; keys: Keys; mediaType: string }[] = []
     const stored = await mapParts(message, async (part) => {

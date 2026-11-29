@@ -173,7 +173,6 @@ const unknownStatementDiagnostics = (statement: Statement): Diagnostic[] => {
 }
 
 const PSEUDO_TABLES = new Set(['excluded', 'inserted', 'deleted', 'new', 'old'])
-// Only these read qualifiers against a FROM list; DDL qualifies by schema.
 const QUERY_VERBS = ['SELECT', 'WITH', 'UPDATE', 'DELETE', 'INSERT']
 
 const isKnownQualifier = (
@@ -349,11 +348,11 @@ const unqualifiedColumnDiagnostics = (
 }
 
 const UUID_TYPE = /^(?:uuid|uniqueidentifier)$/iu
-// Keep as lenient as Postgres (braces, no hyphens, any version nibble) — stricter warns on values that run.
+// WARN: Keep as lenient as Postgres (braces, no hyphens, any version nibble): stricter warns on values that run.
 const UUID_VALUE = /^\{?[\da-f]{8}(?:-?[\da-f]{4}){3}-?[\da-f]{12}\}?$/iu
 const INTEGER_TYPE =
   /^(?:u?int\d*|integer|bigint|smallint|tinyint|mediumint)$/iu
-// Postgres 16 reads underscores and 0x/0o/0b prefixes in integer input.
+// WARN: Postgres 16 reads underscores and 0x/0o/0b prefixes in integer input.
 const INTEGER_VALUE =
   /^\s*[+-]?(?:\d[\d_]*|0x[\da-f_]+|0o[0-7_]+|0b[01_]+)\s*$/iu
 const EQUALITY = new Set(['=', '<>', '!='])

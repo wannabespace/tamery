@@ -123,10 +123,8 @@ export const ConnectionCardMeta = ({
 }: {
   canSend: boolean
   connection: Connection
-  /** Off until this device has the server details: the selected database is then only the first one the list stored. */
   databaseKnown: boolean
   displayUrl: string | undefined
-  /** The address is a link to it too: its tooltip takes the pointer the row link would otherwise get. */
   openResourceId: string | undefined
   resources: (string | typeof CONNECTION_RESOURCE_ROOT_SYMBOL)[]
   selectedResourceName: string | typeof CONNECTION_RESOURCE_ROOT_SYMBOL | null

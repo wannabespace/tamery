@@ -91,7 +91,6 @@ Types come from `MachineRouter`, never a copy.
 
 - Workspace keys live in `workspace_encryption_keys` wrapped by `USER_KEY_SECRET`, other encrypted columns by `ENCRYPTION_SECRET`, never plaintext; local strings use the Device key.
 - **Logs go through `sanitizeLogData`**, driver `error` events through `logDriverError`, never a bare `console.error` (pg-pool's client prints its `password`). Better Auth's `logger` and alert emails too: Drizzle and Postgres errors carry bound values.
-- Compare a caller-sent secret with `safeEqual`, never a bare `timingSafeEqual` (throws on a caller-chosen length).
 - **Credentialed origins are listed, never suffix-matched** (`@tamery/shared/origins`): the session cookie covers every `*.tamery.app`. The API refuses the share site's origin; `/rpc/*` and the proxy refuse a cookie-carrying request from an unlisted origin (forms still post). A new browser-calling site joins the list.
 - Each app's `env.ts` validates with ArkType. Dev service URLs come from portless (`monorepo.md`); never add them to `.env`.
 - **Production wrapping keys live in Secret Manager** under Cloud KMS; no app code touches KMS. Revoking Secret Manager's service-agent KMS binding stops every new instance booting. Operator steps: `apps/api/SECRETS.md`.

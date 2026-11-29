@@ -25,10 +25,7 @@ import {
 } from './pairing'
 import { ensureConnected, forget, statusQueryOptions, toStatus } from './status'
 
-/**
- * A Full string is sent only when the user saved or allowed it here: the machine runs a file or machine login only as this
- * user saved it, and the synced copy may be another member's edit. A row not loaded yet counts as synced.
- */
+/** WARN: Send a full string only when the user saved or allowed it here: the machine runs a file or machine login only as this user saved it. */
 const getCompleteString = (connectionId: string, savedHere: boolean) => {
   const { connectionsCollection, connectionStringsCollection } =
     getCollections()
@@ -114,7 +111,6 @@ const getPairedClient = memoize((pairing: MachinePairing): MachineRouter =>
               queryKey: statusQueryOptions(pairing).queryKey,
             })
           }
-          // A request that never got an answer: if the machine went away meanwhile, say so instead of the network error.
           if (!(error instanceof ORPCError)) {
             await ensureConnected(pairing)
           }
@@ -125,7 +121,6 @@ const getPairedClient = memoize((pairing: MachinePairing): MachineRouter =>
   )
 )
 
-/** The machine at one of these URLs: a listed machine names every address it listens at, and this browser may reach only some. */
 const findMachineUrl = async (urls: string[], machineId: MachineId) => {
   const origins = urls.flatMap((url) => parseMachineUrl(url) ?? [])
   if (origins.length === 0) {
@@ -148,7 +143,6 @@ const findMachineUrl = async (urls: string[], machineId: MachineId) => {
   if (reached?.status === 'fulfilled') {
     return reached.value.origin
   }
-  // A machine that did not answer says more than another one answering on its loopback port.
   const failed = answers.find((answer) => answer.status === 'rejected')
   if (failed?.status === 'rejected') {
     throw failed.reason
@@ -169,7 +163,6 @@ const getThisComputerAccount = async () => {
 
 export const machine = {
   client: getPairedClient,
-  /** Throws when the machine kept nothing: it restarted since finding the database, or `found` is not on its computer or not the saved string's server. */
   keepFoundPassword: async (input: {
     connectionId: string
     connectionString: string
@@ -200,7 +193,7 @@ export const machine = {
       throw new Error('Sign in to connect a machine.')
     }
     const origin = await findMachineUrl(urls, machineId)
-    // Both nonces name the URL this browser calls: a machine reached through a relay at another one attests its own.
+    // WARN: Both nonces name the URL this browser calls: a machine reached through a relay at another one attests its own.
     await orpc.account.machine.attest.call({ nonce: browserNonce, origin })
     const nonce = machineKey.nonce()
     const { info, ...paired } = await getMachineClient(origin).machine.pair({
@@ -209,7 +202,7 @@ export const machine = {
       nonce,
       userId: user.id,
     })
-    // The machine's own account check proves nothing, since any server can pass it: only Tamery knows whom the machine signed in as.
+    // WARN: The machine's own account check proves nothing, since any server can pass it: only Tamery knows whom the machine signed in as.
     if (!(await orpc.account.machine.verify.call({ nonce, origin }))) {
       throw new Error(
         'This machine is not signed in to your Tamery account, or answered from another address.'
@@ -230,7 +223,7 @@ export const machine = {
       toStatus(info)
     )
     machinePairings.set((all) => ({ ...all, [info.id]: pairing }))
-    // What failed for want of this pairing stays failed for an error boundary until dropped.
+    // WARN: Drop what failed for want of this pairing, or an error boundary keeps it failed.
     const { connectionMachinesCollection, connectionStringsCollection } =
       getCollections()
     for (const row of connectionMachinesCollection.toArray) {
@@ -240,7 +233,6 @@ export const machine = {
     }
     return pairing
   },
-  /** `false` when this browser lacks part of the string too, or the connection runs on no machine it is paired with. */
   saveSecrets: async (connectionId: string) => {
     const pairing = getMachineRoute(connectionId)?.pairing
     const connectionString =
@@ -256,18 +248,16 @@ export const machine = {
     posthog.capture('machine_secrets_saved')
     return true
   },
-  /** Revokes the secret on the machine before forgetting it here, so a copy taken from this browser stops working too. */
+  /** WARN: Revokes the secret on the machine before forgetting it here, so a copy taken from this browser stops working too. */
   unpair,
   unpairAll: () =>
     Promise.all(Object.values(machinePairings.get()).map(unpair)),
-  /** On sign-in, unless the user turned it off. */
   startThisComputer: async () => {
     const account = await getThisComputerAccount()
     if (window.electron && account) {
       await window.electron.machine.enable(account)
     }
   },
-  /** Restarts it when it runs; one the user turned off only keeps the address. `draftToken` is the session that typed it. */
   saveThisComputerAddress: async ({
     draftToken,
     publicUrl,
@@ -305,7 +295,6 @@ export const machine = {
   turnThisComputerOff: async () => {
     await window.electron?.machine.turnOff()
   },
-  /** On sign-out: this desktop's machine leaves the account with it, and forgets the browsers it allowed. */
   forgetThisComputer: async (signedOutToken: string | null) => {
     const id = getThisMachineId()
     await window.electron?.machine.forget(signedOutToken)

@@ -104,7 +104,6 @@ const png = (width: number, height: number) =>
     .png()
     .bytes()
 
-/** A one-page PDF whose only content is `text`, with a valid cross-reference table. */
 const pdf = (text: string) => {
   const stream = `BT /F1 6 Tf 10 700 Td (${text}) Tj ET`
   const bodies = [

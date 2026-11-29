@@ -5,10 +5,10 @@ import { pipeline } from 'node:stream/promises'
 import { toError } from '@tamery/shared/utils'
 import { Result } from 'better-result'
 
-// An ssh2 channel emits 'close' only once its readable side ends, so it is drained as it closes or the session counts it open forever.
+// WARN: An ssh2 channel emits 'close' only once its readable side ends, so drain it or the session counts it open forever.
 const close = (channel: Duplex) => channel.resume().destroy()
 
-/** pg and mysql2 take their socket synchronously; pg, tedious and Node's HTTP agent call the no-op methods unguarded. */
+// WARN: pg and mysql2 take their socket synchronously; pg, tedious and Node's HTTP agent call the no-op methods unguarded.
 export const tunnelSocket = (channel: Promise<Duplex>) => {
   const [socket, inner] = duplexPair()
   const self = () => socket
@@ -23,7 +23,7 @@ export const tunnelSocket = (channel: Promise<Duplex>) => {
       close(opened)
       return
     }
-    // A destroyed pair side doesn't destroy the other on Electron's Node, so the channel is closed here.
+    // WARN: A destroyed pair side doesn't destroy the other on Electron's Node.
     socket.once('close', () => close(opened))
     socket.emit('connect')
     const piped = await Result.tryPromise(() => pipeline(inner, opened, inner))

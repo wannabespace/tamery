@@ -233,7 +233,7 @@ const FieldError = ({
   const triggerRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
-    // A label's CSS-hidden twin of an input's error must not peek: its tooltip anchors at the window corner.
+    // WARN: A label's CSS-hidden twin of an input's error must not peek: its tooltip anchors at the window corner.
     if (!content || !triggerRef.current?.checkVisibility()) {
       return
     }

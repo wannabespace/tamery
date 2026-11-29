@@ -43,7 +43,7 @@ const OBJECT_ICONS: Record<string, IconSvgElement> = {
   VIEW: ViewIcon,
 }
 
-/** pg_dump names these `"schema.table name"`; every other object is `"schema.name"`, whose arguments may hold spaces. */
+// WARN: pg_dump names these `"schema.table name"`; every other object is `"schema.name"`, whose arguments may hold spaces.
 const TABLE_OWNED = new Set([
   'CONSTRAINT',
   'FK CONSTRAINT',

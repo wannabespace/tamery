@@ -52,10 +52,9 @@ const MONACO_KEYS: Record<string, KeyCode> = {
   Escape: KeyCode.Escape,
 }
 
-// Monaco keybindings are bit flags; bitwise OR is required by the API.
-/* oxlint-disable no-bitwise */
+/* oxlint-disable no-bitwise -- Monaco keybindings are bit flags */
 const monacoKeybinding = (hotkey: HotkeyChord) => {
-  // Parsed as macOS so Mod lands on meta, which is what Monaco's CtrlCmd means on every platform.
+  // WARN: Parsed as macOS so Mod lands on meta, which is Monaco's CtrlCmd on every platform.
   const { alt, code, ctrl, key, meta, shift } = parseHotkey(hotkey, 'mac')
   const name = key ?? code
   const keyCode =
@@ -85,7 +84,7 @@ export const useEditorActions = (
       return
     }
     const disposables = [
-      // Monaco claims ⌘L (expand line selection) and ⌘E (find with selection) and stops them bubbling, so the app's shortcuts are re-dispatched.
+      // WARN: Monaco claims ⌘L and ⌘E and stops them bubbling, so the app's shortcuts are re-dispatched.
       ...(['aiChat', 'newQuery'] as const)
         .flatMap((shortcut) =>
           SHORTCUTS[shortcut].hotkeys.map((hotkey) => ({ hotkey, shortcut }))

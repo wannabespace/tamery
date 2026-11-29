@@ -17,7 +17,7 @@ setupPortlessEnvs({
 
 export default defineConfig(({ command }) => ({
   plugins: [
-    // `include` keeps it off `.md?raw` imports (the legal pages), which it would otherwise compile into a component.
+    // WARN: `include` keeps it off `.md?raw` imports (the legal pages), which it would compile into components.
     {
       enforce: 'pre',
       ...mdx({ include: /\.mdx$/u, remarkPlugins: [remarkGfm] }),
@@ -34,7 +34,7 @@ export default defineConfig(({ command }) => ({
         ]),
       },
     }),
-    // Without `!unwasm` Nitro hands Takumi its WebAssembly build instead of the native binding.
+    // WARN: Without `!unwasm` Nitro hands Takumi its WebAssembly build instead of the native binding.
     nitro({ exportConditions: ['!unwasm'], preset: 'bun' }),
     react(),
     babel({
@@ -45,9 +45,9 @@ export default defineConfig(({ command }) => ({
     tsconfigPaths: true,
   },
   ssr: {
-    // Takumi's native addon cannot be inlined; Nitro resolves it from node_modules.
+    // WARN: Takumi's native addon cannot be inlined; Nitro resolves it from node_modules.
     external: ['takumi-js'],
-    // Build externals load a second React through base-ui's CJS require; dev's module runner cannot inline CJS React.
+    // WARN: Build externals load a second React through base-ui's CJS require; dev's module runner cannot inline CJS React.
     noExternal: command === 'build' ? true : [],
   },
 }))

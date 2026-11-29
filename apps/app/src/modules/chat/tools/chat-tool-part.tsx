@@ -23,7 +23,6 @@ import { NotePart } from './note-part'
 import { getStatus, isAnsweredByApp, isRunning } from './tool-status'
 import { WebSources } from './web-sources'
 
-/** A call's line, in the past once it is done and in the present while it runs; it names its input's `detail` field once the model has sent it. */
 const LABELS: Partial<
   Record<
     ChatToolPart['type'],
@@ -139,7 +138,6 @@ const getLabel = (part: ChatToolPart) => {
   return label.object ? `${label.done} ${label.object}` : label.done
 }
 
-/** What a running call is doing, as plain text a shimmer can sweep. */
 export const getLiveLabel = (part: ChatToolPart) => {
   const label = LABELS[part.type]
   if (!label) {

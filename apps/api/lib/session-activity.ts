@@ -12,7 +12,6 @@ const activityType = type('string.json.parse').to({
   ip: 'string | null',
 })
 
-/** Better Auth refreshes a session row at most once a day and keeps the IP it was created from, so the row alone can't say when and where a device last called the API. */
 export const sessionActivity = {
   read: async (sessionIds: string[]) => {
     if (sessionIds.length === 0) {

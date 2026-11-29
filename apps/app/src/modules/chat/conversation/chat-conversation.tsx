@@ -49,9 +49,7 @@ export const ChatConversation = ({
   session,
 }: {
   beforeInput?: ReactNode
-  /** False for a subagent: what the user writes waits for its turn instead of stopping it. */
   canInterrupt?: boolean
-  /** False for a finished subagent's chat: it answered its parent, so the user only reads it. */
   canReply?: boolean
   isActive: boolean
   onNewChat: () => void
@@ -175,7 +173,7 @@ export const ChatConversation = ({
           </ItemGroup>
         )}
         {canReply ? (
-          // One element in both layouts, so the composer keeps its draft and focus while it glides from the middle to the bottom.
+          // WARN: One element in both layouts, or the composer loses its draft and focus while it glides.
           <motion.div layout="position" transition={COMPOSER_TRANSITION}>
             <ChatInput
               key={session.chatId}

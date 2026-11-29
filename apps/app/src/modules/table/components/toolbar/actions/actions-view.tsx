@@ -1,4 +1,4 @@
-import { Grid3X2Icon, ListViewIcon } from '@hugeicons/core-free-icons'
+import { Grid3x2Icon, ListViewIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { Button } from '@tamery/ui/components/button'
 import {
@@ -45,7 +45,7 @@ export const ActionsView = () => {
         }
       >
         <HugeiconsIcon
-          icon={view === 'grid' ? ListViewIcon : Grid3X2Icon}
+          icon={view === 'grid' ? ListViewIcon : Grid3x2Icon}
           strokeWidth={2}
           className="text-muted-foreground/60"
         />

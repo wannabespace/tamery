@@ -10,7 +10,6 @@ export const registerMongoTokens = (id: string) => {
   const configuration = languages.setLanguageConfiguration(id, conf)
   const tokens = languages.setMonarchTokensProvider(id, {
     ...language,
-    // mongosh is JavaScript; it only adds `$`-prefixed operators, which JS would read as plain identifiers.
     defaultToken: '',
     tokenizer: {
       ...language.tokenizer,

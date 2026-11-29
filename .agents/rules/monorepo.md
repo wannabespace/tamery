@@ -11,7 +11,7 @@
 - `@tamery/vite-inline-html` stays app-agnostic (targets come from each `vite.config.ts`). A build's CSP never takes `'unsafe-inline'`: inlined scripts are hashed.
 - `apps/share` holds no data or secrets. A share password goes from the browser to the proxy's `shares.unlock`, never through the site's server; `/deep/share?path=` never redirects to another origin.
 - `apps/main` is marketing and auth only.
-- `apps/cli` is the **Machine** (`domain.md`; rules: `security.md` → Machine). The code desktop bundles (`src/machine/run.ts` and its imports) stays runtime-neutral: `srvx`, never `Bun.serve`.
+- `apps/cli` is the **Machine** (`domain.md`; rules: `security.md` → Machine). The code desktop bundles (`src/machine/run.ts` and its imports) stays runtime-neutral (`srvx`, no Bun-only APIs).
 - CLI `<target>` names live in `apps/cli/scripts/targets.ts`; `apps/main/public/cli/install.{sh,ps1}` and `apps/cli/npm/tamery.js` rebuild them on their own: change them together. Publishing and new target packages: `apps/cli/RELEASING.md`.
 - `motion-panels` is an external package: import the kit wrapper (`packages/ui/src/components/custom/resizable.tsx`), never the package. Test a local build through a `pnpm-workspace.yaml` `overrides` `file:` entry, never `link:` (bundles a second React), and drop it before merging.
 

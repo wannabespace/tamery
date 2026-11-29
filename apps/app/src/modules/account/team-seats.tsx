@@ -30,7 +30,6 @@ export const TeamSeats = ({
   seats: number
 }) => {
   const { data: session } = authClient.useSession()
-  // The billing portal, opened outside the app, drops seats too.
   const {
     data: assigned,
     isError,

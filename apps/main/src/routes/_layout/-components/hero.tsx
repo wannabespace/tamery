@@ -21,7 +21,7 @@ const riseClassName =
 
 const WORD_STAGGER_MS = 80
 
-// Blur stays on the inner span: Chrome never composites a blur, so on one element it freezes the word during hydration.
+// WARN: Blur stays on the inner span: Chrome never composites a blur, so on one element it freezes the word during hydration.
 const wordClassName =
   'animate-in fade-in slide-in-from-bottom-3 fill-mode-both inline-block duration-900 ease-house motion-reduce:animate-none'
 

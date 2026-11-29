@@ -104,7 +104,7 @@ export const NavigatorHeader = () => {
   ] as const
   const active =
     sections.find(({ value }) => value === navigator) ?? sections[0]
-  // The switch commits with the shown section's list in one long synchronous render, and Motion dates an animation from the start of that render: rolling the title in its own render after it is what lets the roll be seen.
+  // WARN: Deferred: Motion dates an animation from the start of the switch's long synchronous render, so a roll in that render never shows.
   const titledSection = useDeferredValue(navigator)
   const titled =
     sections.find(({ value }) => value === titledSection) ?? sections[0]

@@ -10,7 +10,7 @@ import { OpenStatus } from '../open-status'
 
 const { useParams } = getRouteApi('/invitation/$invitationId')
 
-// Answering removes the invitation from the list, so a refetch on window focus would replace "You joined" with "no longer open".
+// WARN: Answering removes the invitation from the list: a refetch would turn "You joined" into "no longer open".
 const invitationsQueryOptions = orpc.workspaces.invitations.queryOptions({
   staleTime: 'static',
 })

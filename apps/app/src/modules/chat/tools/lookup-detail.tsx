@@ -140,7 +140,6 @@ const TableRows = ({
   )
 }
 
-/** What a lookup read, drawn the way the app draws it elsewhere; never its JSON. Null when the output is not one of these shapes. */
 export const getLookupDetail = (part: ChatToolPart) => {
   if (part.state !== 'output-available') {
     return null

@@ -29,7 +29,7 @@ const requestCurrent = (
   token: CancellationToken
 ) => !token.isCancellationRequested && boundSources.get(model) === source
 
-/** Monaco's default range swallows the rest of the line, including auto-closed quotes and `;`. */
+// WARN: Monaco's default range swallows the rest of the line, auto-closed quotes and `;` included.
 const ghostItem = (
   model: editor.ITextModel,
   position: Position,
@@ -124,7 +124,7 @@ const cachedOffer = (
   if (!listOpen) {
     return
   }
-  // Monaco asks again on every list-row move without changing the text.
+  // WARN: Monaco re-asks on every list-row move without a text change.
   const versionId = model.getVersionId()
   if (askedWithList.get(model) === versionId) {
     return { items: [] }
@@ -258,7 +258,7 @@ export const registerGhostText = (id: string, lang: GhostTextLanguage) =>
       const explicit =
         context.triggerKind === languages.InlineCompletionTriggerKind.Explicit
       const before = text.slice(window.start, offset)
-      // Sync with `needsLeadingSpace`'s explicit branch, which expects this space.
+      // WARN: Sync with `needsLeadingSpace`'s explicit branch, which expects this space.
       const prefix = (
         explicit && /\w$/u.test(before) ? `${before} ` : before
       ).slice(-AI_QUERY_LIMITS.query)
@@ -290,7 +290,7 @@ export const registerGhostText = (id: string, lang: GhostTextLanguage) =>
         .getLineContent(position.lineNumber)
         .slice(0, position.column - 1)
         .trim()
-      // Judged after the cut: what follows the statement (echoed schema comments) is never shown.
+      // WARN: Judged after the cut: what follows the statement (echoed schema comments) is never shown.
       const suggestion = lang.trimToStatement(
         text.slice(0, offset),
         blankLine ? reply.replace(LEADING_BLANK_LINES, '') : reply

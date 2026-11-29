@@ -101,7 +101,7 @@ export const DropTableDialog = ({ ref }: DropTableDialogProps) => {
         queryKey: ['connection-resource', connectionResource.id],
       })
 
-      // Before navigating: the resource index redirects back to the active tab while it is still listed.
+      // WARN: Before navigating, or the resource index redirects back to the still-listed tab.
       pinnedTable.remove(connectionResource.id, schema, table)
       if (isCurrentTable) {
         await router.navigate({

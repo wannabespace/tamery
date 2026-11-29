@@ -9,7 +9,7 @@ import { identifierName, isKeyword, isPunctuation, tokenize } from './tokenizer'
 
 const RUNNING_EXPLAIN_OPTIONS = new Set(['ANALYSE', 'ANALYZE'])
 
-// Never a read-only admission: SQL Server runs `EXPLAIN 1 DELETE FROM t` as a procedure call, then the DELETE.
+// WARN: Never a read-only admission: SQL Server runs `EXPLAIN 1 DELETE FROM t` as a procedure call, then the DELETE.
 const isPlanOnlyExplain = ({ tokens }: Statement) =>
   isKeyword(tokens[0], 'EXPLAIN') &&
   !tokens.some((token) =>
@@ -44,7 +44,7 @@ const namesWithoutRunning = (
   words[index - 1] === 'FOR' ||
   namesTriggerEvent(words, index) ||
   (words[index - 1] === 'ON' &&
-    // SQL Server runs `SET NOCOUNT ON DELETE FROM t` as a setting and a DELETE.
+    // WARN: SQL Server runs `SET NOCOUNT ON DELETE FROM t` as a setting and a DELETE.
     (!dialect.separatorFreeStatements ||
       REFERENTIAL_ACTIONS.has(words[index + 1] ?? ''))) ||
   (words[index - 3] === 'FOR' && words[index - 2] === 'NO') ||
@@ -92,13 +92,13 @@ const keywordsRun = (
       (word, index) =>
         (index === 0 && DYNAMIC_SQL_COMMANDS.has(word)) ||
         (keywords.has(word) &&
-          // A first word counts whatever it tokenized as: MySQL's `REPLACE INTO` and `MERGE` are not keywords in every dialect's list.
+          // WARN: A first word counts whatever it tokenized as: MySQL's `REPLACE INTO` and `MERGE` are not keywords in every dialect's list.
           (statement.tokens[index]?.kind === 'keyword' || index === 0) &&
           !namesWithoutRunning(words, index, dialect))
     )
   })
 
-// Counted whatever it tokenized as: PostgreSQL and Oracle do not list `REPLACE` as a keyword, and `CREATE OR REPLACE` swaps out the object it names.
+// WARN: Counted whatever it tokenized as: PostgreSQL and Oracle do not list `REPLACE` as a keyword.
 const replacedObjects = (text: string, dialect: DialectSpec) =>
   splitStatements(text, dialect).flatMap(({ tokens }) => {
     const [command, or, verb = ''] = tokens.map((token) =>
@@ -109,7 +109,6 @@ const replacedObjects = (text: string, dialect: DialectSpec) =>
       : []
   })
 
-/** Additive writes (INSERT, CREATE) are left out on purpose. */
 export const destructiveKeywords = (text: string, dialect: DialectSpec) => [
   ...new Set([
     ...replacedObjects(text, dialect),
@@ -117,7 +116,7 @@ export const destructiveKeywords = (text: string, dialect: DialectSpec) => [
   ]),
 ]
 
-// COMMENT counts only as a statement's first word: as a keyword it would make `SELECT comment` a write to `readsOnly`.
+// WARN: COMMENT counts only as a first word: as a keyword it would make `SELECT comment` a write to `readsOnly`.
 export const invalidatesCatalog = (text: string, dialect: DialectSpec) =>
   keywordsRun(DDL_KEYWORDS, text, dialect).length > 0 ||
   splitStatements(text, dialect).some(
@@ -126,7 +125,6 @@ export const invalidatesCatalog = (text: string, dialect: DialectSpec) =>
 
 const ADDITIVE_COMMANDS = new Set(['CREATE', 'INSERT'])
 
-/** Writes that leave existing data as it was, so deleting or dropping what they made undoes them: only INSERT and CREATE, and neither as an upsert or OR REPLACE, alone or in a committed transaction of them. */
 export const additiveOnly = (text: string, dialect: DialectSpec): boolean => {
   const transaction = unwrapTransaction(text, dialect)
   if (transaction) {
@@ -162,10 +160,10 @@ const READ_COMMANDS = new Set([
   'WITH',
 ])
 
-// SQL Server has no EXPLAIN, SHOW, DESCRIBE, TABLE or VALUES statement: a batch's first bare word runs as a procedure.
+// WARN: SQL Server has no EXPLAIN, SHOW, DESCRIBE, TABLE or VALUES statement: a batch's first bare word runs as a procedure.
 const SQL_SERVER_READ_COMMANDS = new Set(['SELECT', 'WITH'])
 
-// No `FOR`/`ON` exemption: SQL Server's `SET NOCOUNT ON COMMIT` would pass as a referential action.
+// WARN: No `FOR`/`ON` exemption: SQL Server's `SET NOCOUNT ON COMMIT` would pass as a referential action.
 const WRITES_INSIDE_READ = new Set([
   ...DDL_KEYWORDS,
   ...DATA_WRITE_KEYWORDS,
@@ -206,7 +204,7 @@ export const readsOnly = (text: string, dialect: DialectSpec) => {
     return false
   }
   const words = statement.tokens
-    // Most commands are not keywords in any dialect's list, so a bare word counts too.
+    // WARN: Most commands are not keywords in any dialect's list, so a bare word counts too.
     .filter(
       ({ kind, quoted }) =>
         kind === 'keyword' || (kind === 'identifier' && !quoted)
@@ -230,13 +228,13 @@ export const readsOnly = (text: string, dialect: DialectSpec) => {
         isPunctuation(statement.tokens[index + 1], '(') &&
         SIDE_EFFECT_FUNCTION.test(identifierName(token).toUpperCase())
     ) &&
-    // Postgres reads `U&"lo_\0065xport"` as `lo_export`, a name the check above never sees.
+    // WARN: Postgres reads `U&"lo_\0065xport"` as `lo_export`, a name the check above never sees.
     !statement.tokens.some(
       (token) =>
         token.quoted &&
         text.slice(token.start - 2, token.start).toUpperCase() === 'U&'
     ) &&
-    // MySQL and MariaDB run `/*! … */` and `/*M! … */` as SQL; the tokenizer reads them as comments.
+    // WARN: MySQL and MariaDB run `/*! … */` and `/*M! … */` as SQL; the tokenizer reads them as comments.
     !tokens.some(
       (token) => token.kind === 'comment' && /^\/\*M?!/u.test(token.text)
     )

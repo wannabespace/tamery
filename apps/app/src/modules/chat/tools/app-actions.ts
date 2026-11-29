@@ -27,7 +27,6 @@ const show = (resourceId: string, tabId: string) => {
   history.push(tabPath(resourceId, tabId))
 }
 
-/** Puts a statement in a new Query tab of its connection and shows it, without running it. */
 export const openStatement = ({
   statement,
   ...target
@@ -45,7 +44,7 @@ export const openStatement = ({
   show(resource.id, tabId)
 }
 
-/** What the agent does in the app rather than in a database. Each opens or exports something for the user; none saves or changes data. */
+// WARN: None may save or change data: each only opens or exports something.
 export const appActions = {
   createShare: ({ schema, table, ...target }: Input<'create_share'>) => {
     const { resource } = resolveResource(target)

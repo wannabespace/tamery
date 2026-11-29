@@ -4,9 +4,6 @@ import {
 } from '@tamery/shared/workspace'
 import { type } from 'arktype'
 import { createWebStorageValue } from 'seitu/web'
-import { toast } from 'sonner'
-
-import { getCollections } from '~/core/collections'
 
 import type { Workspace } from './sync'
 
@@ -32,7 +29,6 @@ export const workspaceSelection = {
     ) ??
     workspaces.at(0) ??
     null,
-  /** Where a new connection lands: the active workspace, or Personal when the user only views it, since the server rejects a workspace the user cannot edit. */
   target: (workspaces: Workspace[]) => {
     const current = workspaceSelection.current(workspaces)
 
@@ -43,17 +39,4 @@ export const workspaceSelection = {
   set: (workspaceId: string) => {
     workspaceSelection.id.set(workspaceId)
   },
-}
-
-export const checkWorkspaceEditable = () => {
-  if (
-    isViewOnly(
-      workspaceSelection.current(getCollections().workspacesCollection.toArray)
-    )
-  ) {
-    toast.error(VIEW_ONLY_MESSAGE)
-    return false
-  }
-
-  return true
 }

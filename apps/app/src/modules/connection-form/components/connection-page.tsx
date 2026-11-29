@@ -7,7 +7,7 @@ import { FieldGroup } from '@tamery/ui/components/field'
 import { Form } from '@tamery/ui/components/tanstack-form'
 import { useSelector } from '@tanstack/react-form'
 import type { Variants } from 'motion/react'
-import { motion } from 'motion/react'
+import { motion, stagger } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 
@@ -92,10 +92,10 @@ export const ConnectionPage = ({
     onSubmit: () => save(form, filled?.origin),
     unfilledSecrets: policy.unfilledSecrets,
   })
-  // Through the form element, not `form.handleSubmit()`: the kit Form's submit handler then focuses the first invalid field.
+  // WARN: Through the form element, not `form.handleSubmit()`: only then does the kit Form focus the first invalid field.
   const submit = () => formRef.current?.requestSubmit()
 
-  // Declared before usePasteConnection: a connection link's paste then focuses its first missing field after this.
+  // WARN: Before usePasteConnection, so a pasted link's focus on its first missing field runs after this.
   useEffect(() => {
     if (policy.firstField) {
       focusField(policy.firstField)
@@ -204,7 +204,9 @@ export const ConnectionPage = ({
             <motion.div
               key="form"
               className="py-16"
-              variants={{ animate: { transition: { staggerChildren: 0.04 } } }}
+              variants={{
+                animate: { transition: { delayChildren: stagger(0.04) } },
+              }}
               initial="initial"
               animate="animate"
             >

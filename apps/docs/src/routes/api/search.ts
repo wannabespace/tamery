@@ -4,9 +4,7 @@ import { createFromSource } from 'fumadocs-core/search/server'
 import { SEARCH_KEYWORDS_ANCHOR } from '~/constants'
 import { source } from '~/lib/source'
 
-// zbsearch's advanced mode only matches `content` (not the `tags` filter facet, nor breadcrumbs).
-// Keywords get their own record: appended to the title they lengthen it, and BM25 then ranks the
-// page's title hit below short body lines. The palette hides the record by its anchor.
+// WARN: Keywords get their own record, which the palette hides by its anchor: zbsearch matches only `content`, and in the title they sink its BM25 rank.
 const server = createFromSource(source, {
   async buildIndex(page) {
     const { description, keywords, title } = page.data

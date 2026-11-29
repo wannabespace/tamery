@@ -85,7 +85,7 @@ export const save = orpc
       return row
     }
 
-    // The user's row lock serializes their saves, or two at once both count under the free limit.
+    // WARN: The row lock serializes a user's saves, or two at once both fit under the free limit.
     return db.transaction(async (tx) => {
       await tx
         .select({ id: users.id })

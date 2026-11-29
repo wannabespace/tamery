@@ -45,7 +45,6 @@ const RULES: DiagnosisRule[] = [
       const database = /database (?<quote>["'])(?<name>.+?)\k<quote>/iu.exec(
         message
       )?.groups?.name
-      // Postgres reads an empty database as the user's name, which rarely exists either.
       const fallback = parts.type === ConnectionType.Postgres ? 'postgres' : ''
       return {
         fix:
@@ -162,7 +161,7 @@ const RULES: DiagnosisRule[] = [
       hint: 'The server locked this account, after too many failed sign-ins or by an administrator. Unlock it on the server, or wait for the lockout to clear.',
       title: 'This account is locked',
     }),
-    // Before the password rule: the lockout message also carries "access denied"/"login failed".
+    // WARN: Keep before the password rule: a lockout message also says "access denied"/"login failed".
     match:
       /account is locked|account has been locked|account is currently locked|ora-28000/iu,
   },
@@ -198,7 +197,6 @@ const RULES: DiagnosisRule[] = [
             title: 'This server needs a password',
           }
     },
-    // `client password must be a` is node-postgres refusing SCRAM without a password, before the server sees one.
     match:
       /password authentication failed|access denied for user|login failed for user|authentication failed|wrong password|invalid password|password is incorrect|no password supplied|password required|client password must be a|ora-01017/iu,
   },
@@ -252,7 +250,6 @@ const RULES: DiagnosisRule[] = [
       /self[- ]signed certificate|unable to verify the first certificate|unable to get (?:local )?issuer certificate|certificate has expired|hostname\/ip does not match|altnames|depth_zero_self_signed/iu,
   },
   {
-    // Atlas aborts the TLS handshake with this alert when the IP is not on its access list, so SSL settings are not the fix.
     engine: ConnectionType.MongoDB,
     diagnose: () => ({
       hint: 'MongoDB Atlas ends the handshake this way when your IP is not on its access list. Add your current IP under Network Access in Atlas, or allow it in the server’s firewall, then try again.',
@@ -306,11 +303,9 @@ const RULES: DiagnosisRule[] = [
 export const isConnectionFailure = (message: string) =>
   RULES.some(({ match }) => match.test(message))
 
-/** A connection failure like any other on screen, but the cloud proxy's own outage, so error tracking keeps it and a tab keeps it to itself. */
 export const isProxyFailure = (message: string) =>
   message.includes(PROXY_ERROR_MESSAGE)
 
-// Only these session outcomes mean this device never reached the SSH host; a refusal came from a host it did reach, and everything after the session opened ran on the bastion.
 const SSH_HOST_LOST = new RegExp(
   `^${RegExp.escape(SSH_TUNNEL_ERROR)}(?:${RegExp.escape(SSH_HOST_TIMEOUT)}|${RegExp.escape(SSH_HOST_UNREACHABLE)}(?:ENOTFOUND|EAI_AGAIN|ETIMEDOUT|ENETUNREACH|EHOSTUNREACH))$`,
   'u'
@@ -339,11 +334,9 @@ const RECONNECTED_DIAGNOSIS: Diagnosis = {
   title: 'This failed while you were offline',
 }
 
-/** A diagnosis belongs to the attempt that failed; the network since then only says whether to try again. */
 export const adviseRetry = (diagnosis: Diagnosis | null, online: boolean) =>
   online && diagnosis?.offline ? RECONNECTED_DIAGNOSIS : diagnosis
 
-/** A driver or ssh2 may echo a credential, and a rule may quote a field that holds one; only a literal match catches either. */
 const redactConnectionSecrets = (
   text: string,
   { password, ssh }: ConnectionParts
@@ -362,12 +355,10 @@ const redactConnectionSecrets = (
   return redacted
 }
 
-/** The rules read the message as the driver wrote it, so a secret that is also a word they match keeps its diagnosis; only the title and hint shown are redacted. */
 export const diagnoseConnectionError = (
   context: DiagnosisContext
 ): Diagnosis | null => {
   const { message, online, parts } = context
-  // A SQLite file reaches no server, so the host and network rules would give it server advice.
   const isFile = parts.type === ConnectionType.SQLite && !parts.provider
   const rule = RULES.find(
     ({ engine, match, providers }) =>

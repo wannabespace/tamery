@@ -21,7 +21,6 @@ const statsType = type({
 
 interface ColumnStatsParams {
   column: string
-  /** The table's columns, whose types ClickHouse and SQLite bind filter values by. */
   columns: ColumnTypes
   filters: ActiveFilter[]
   ranged: boolean
@@ -53,7 +52,6 @@ const selectStats = (
     .where((eb) => toKyselyFilter(eb, filters, 'AND', spelling))
     .executeTakeFirstOrThrow()
 
-// Pass `ranged` only for ordered types: it adds min and max.
 export const columnStatsQuery = (params: ColumnStatsParams) =>
   createQuery({
     query: {

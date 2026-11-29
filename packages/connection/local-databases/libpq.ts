@@ -13,7 +13,6 @@ import { validEntries } from './local-database'
 const serviceSchema = type([
   'string',
   {
-    // A dotted section name nests as an object, which a service never is.
     '[string]': 'string',
     'dbname?': 'string',
     'host?': 'string',

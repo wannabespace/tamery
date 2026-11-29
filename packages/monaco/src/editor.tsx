@@ -29,7 +29,7 @@ const githubTheme = (
     'editor.lineHighlightBorder': '#00000000',
     'editor.selectionBackground': '#5081f150',
     'editorGutter.background': c.background,
-    // Monaco outlines any focused button, input or textarea inside the editor, over Tailwind's `outline-none`.
+    // WARN: Monaco outlines any focused button, input or textarea inside the editor, over Tailwind's `outline-none`.
     focusBorder: '#00000000',
   },
   inherit: false,
@@ -96,7 +96,7 @@ export const FIELD_EDITOR_OPTIONS = {
   wordWrap: 'on',
 } satisfies monaco.editor.IStandaloneEditorConstructionOptions
 
-// Every editor state Monaco's own Escape bindings undo; the leave action must not shadow any of them. Monaco also dispatches keys from its focused frame, so without `editorTextFocus` the action would swallow every later Escape.
+// WARN: Every state Monaco's own Escape undoes must stay listed; without `editorTextFocus` the action swallows Escape from the focused frame too.
 export const ESCAPE_UNUSED =
   'editorTextFocus && !suggestWidgetVisible && !inlineSuggestionVisible && !parameterHintsVisible && !findWidgetVisible && !editorHasSelection && !editorHasMultipleSelections'
 
@@ -117,7 +117,7 @@ export const Monaco = ({
   language?: string
   onChange?: (value: string) => void
   onSubmit?: () => void
-  /** Escape the editor has no use for moves focus from the text to the editor's frame instead of reaching the page, so a dialog around it stays open until the next Escape. */
+  // WARN: An unused Escape focuses the editor's frame instead of reaching the page: a surrounding dialog closes on the next one.
   leaveOnEscape?: boolean
   options?: monaco.editor.IStandaloneEditorConstructionOptions
 }) => {
@@ -229,7 +229,7 @@ export const Monaco = ({
       return
     }
 
-    // A parent can render a value this editor emitted after the user typed past it; writing that echo back drops the newer keystrokes.
+    // WARN: A parent can render a value this editor emitted after the user typed past it; writing that echo back drops the newer keystrokes.
     const echo = pendingEchoesRef.current.indexOf(value)
     if (echo !== -1) {
       pendingEchoesRef.current.splice(0, echo + 1)

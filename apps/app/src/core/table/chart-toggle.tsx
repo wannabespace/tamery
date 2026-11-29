@@ -3,7 +3,6 @@ import { IconButton } from '@tamery/ui/components/custom/icon-button'
 
 import { posthog } from '~/lib/posthog'
 
-/** Swaps a result between its table and its chart; shown only when the result has a chart. */
 export const ChartToggle = ({
   asChart,
   onChange,

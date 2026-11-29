@@ -1,7 +1,6 @@
 import type { PrimaryKeys, TableSessionState } from '~/core/table/session'
 import { getRowKeyByPrimaryKeys, primaryKeysKey } from '~/core/table/session'
 
-/** Identical rows share one key, so one selected key can tick several rows. */
 export const tickedRowCount = (
   selected: PrimaryKeys[],
   rows: Record<string, unknown>[],

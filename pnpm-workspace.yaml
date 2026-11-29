@@ -165,6 +165,8 @@ catalog:
   vite-plugin-electron: ^1.2.0
   zod: ^4.6.7
   oxlint-tailwindcss: ^1.17.2
+  oxlint-tsgolint: 7.0.2008
+  oxc-parser: ^0.148.0
   '@fontsource-variable/geist': ^5.3.0
   '@fontsource-variable/geist-mono': ^5.3.0
   ultracite: ^8.3.1

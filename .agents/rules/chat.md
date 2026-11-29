@@ -5,7 +5,7 @@
 - AI SDK + OpenRouter (the only provider on Tamery's account) + `ai-retry` + `ai-resumable-stream`; not `@tanstack/ai`. `@ai-sdk/anthropic`/`openai`/`google` serve own keys only, pinned to the `@ai-sdk/provider-utils` `ai` resolves (a second copy splits tool types).
 - **`@tamery/ai` vs `apps/api` splits by dependency**: db/auth/oRPC in the app, models and stream lifecycle in the package.
 - Provider fallbacks run only on Auto: a picked model answers or fails, never moving data to a company the user did not choose. Auto never steps a chat down a model tier (cache loss). Every `AUTO_CHAT_EFFORTS` level must be one its model supports; every listed model must take tools and `reasoning` on OpenRouter.
-- Structured output uses `generateText` + `Output.object`, never `generateObject` (skips the usage hook). An output schema has no optional keys (`'key?'` fails JSON Schema at runtime); use a required `| null` key.
+- An output schema has no optional keys (`'key?'` fails JSON Schema at runtime); use a required `| null` key.
 
 ## Streams and turns
 

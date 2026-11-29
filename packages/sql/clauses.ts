@@ -78,7 +78,6 @@ export const isTerm = (token: Token | undefined) =>
     isPunctuation(token, ')') ||
     isKeyword(token, ...TERM_KEYWORDS))
 
-/** `flat` has every closed parenthesis group emptied, so a group reads `(` `)`. */
 const termBefore = (flat: Token[], end = flat.length) => {
   let index = end - 1
   const closesGroup = isPunctuation(flat[index], ')')
@@ -120,7 +119,6 @@ const spoken = (clause: string, dialect: DialectSpec) =>
     .split(' ')
     .every((word) => !WORD.test(word) || dialect.keywords.has(word))
 
-/** `nested`: the caret sits in a parenthesized group opened after the clause, where only `AND`/`OR` can continue it. */
 export const nextClauses = (
   flat: Token[],
   clause: string,

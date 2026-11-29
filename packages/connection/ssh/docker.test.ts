@@ -116,8 +116,7 @@ test('a hung docker command is closed and the SSH host error is thrown', async (
   const { client, closed } = sshHost({ docker: 'hangs' })
   const forwarding = Result.tryPromise(() => forwardOut(client, 'db', 5432))
   while (jest.getTimerCount() === 0) {
-    // Fake timers also fake Bun.sleep, so only microtasks let the lookup arm its timer.
-    // oxlint-disable-next-line no-await-in-loop
+    // oxlint-disable-next-line no-await-in-loop -- fake timers also fake Bun.sleep, so only microtasks let the lookup arm its timer
     await Promise.resolve()
   }
   jest.advanceTimersByTime(5000)

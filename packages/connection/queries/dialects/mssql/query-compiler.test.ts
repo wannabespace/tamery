@@ -4,7 +4,7 @@ import { Dialect } from '@tamery/shared/enums/connection-type'
 
 import { coldDialect } from '../../kysely'
 
-const db = coldDialect(Dialect.MSSQL).withTables<
+const db = coldDialect(Dialect.MSSQL).$extendTables<
   Record<string, Record<string, unknown>>
 >()
 

@@ -51,7 +51,6 @@ const credentialsBeside = (
   return { password, user }
 }
 
-/** `isConnection`: the text is known to name a database (a Host field, a found server), so a bare http(s) URL is ClickHouse. */
 export const guessConnection = (
   text: string,
   isConnection = false

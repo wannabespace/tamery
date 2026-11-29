@@ -122,7 +122,6 @@ const QuestionsForm = ({
   </ToolCard>
 )
 
-/** The agent's questions: a form while they wait for the user, then a line that opens what was answered. */
 export const AskUserPart = ({
   actions,
   part,

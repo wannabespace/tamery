@@ -6,8 +6,7 @@ import { paint } from '../paint'
 
 let queue: Promise<unknown> = Promise.resolve()
 
-// clack closes a prompt its own `signal` aborts without drawing it again, leaving the question on screen as if open;
-// Ctrl+C closes it the way the user would. Not Escape: clack also reads it as a cursor key, which flips a yes/no.
+// WARN: clack leaves a prompt its own `signal` aborts drawn as open, so close it with Ctrl+C: Escape reads as a cursor key and flips a yes/no.
 const dismissPrompt = () => {
   process.stdin.emit('keypress', '\u0003', {
     ctrl: true,
@@ -21,11 +20,7 @@ const dismissPrompt = () => {
   )
 }
 
-/**
- * One yes/no on screen at a time, since two prompts would fight over the terminal. `null` when withdrawn through `signal`
- * before or while it is shown, or dismissed with Ctrl+C. No is preselected: Enter must never grant access to a request
- * the user did not read.
- */
+/** WARN: No is preselected: Enter must never grant access to a request the user did not read. */
 export const askInTerminal = (message: string, signal?: AbortSignal) => {
   const asked = queue.then(async () => {
     if (signal?.aborted) {

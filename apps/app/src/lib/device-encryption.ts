@@ -31,7 +31,7 @@ const cipher = (key: CryptoKey) => ({
   encrypt: (text: string) => encryptWithKey(key, text),
 })
 
-// IndexedDB key first: a device never switches keys, since strings encrypted under one never decrypt under the other.
+// WARN: IndexedDB key first: strings encrypted under one key never decrypt under the other.
 const deviceCipher = memoize(async () => {
   await db.ready
   const saved = storage.get().encryptionKey

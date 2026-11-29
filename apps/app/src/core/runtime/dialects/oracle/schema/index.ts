@@ -1,4 +1,3 @@
-/** Oracle's data dictionary views, reached through their public synonyms and spelled in their stored (upper) case. */
 export interface Database {
   ALL_COL_COMMENTS: AllColComments
   ALL_CONS_COLUMNS: AllConsColumns
@@ -35,7 +34,6 @@ export interface Database {
     TRIGGER_OWNER: string
     TRIGGER_NAME: string
     COLUMN_NAME: string
-    /** `YES` for a column named in `UPDATE OF`. */
     COLUMN_LIST: YesNo
   }
   ALL_TRIGGER_ORDERING: {
@@ -56,7 +54,6 @@ type YN = 'N' | 'Y'
 
 interface AllUsers {
   USERNAME: string
-  /** 12c and up: `Y` for the accounts Oracle ships (SYS, XDB, MDSYS…). */
   ORACLE_MAINTAINED: YN
 }
 
@@ -115,10 +112,9 @@ interface AllColComments {
 interface AllConstraints {
   OWNER: string
   CONSTRAINT_NAME: string
-  /** P primary key, U unique, R foreign key, C check or NOT NULL, V view check option, O read-only view. */
   CONSTRAINT_TYPE: 'C' | 'O' | 'P' | 'R' | 'U' | 'V'
   TABLE_NAME: string
-  /** 12c and up; SEARCH_CONDITION is a LONG, which no SQL function takes. */
+  /** WARN: 12c and up; SEARCH_CONDITION is a LONG, which no SQL function takes. */
   SEARCH_CONDITION_VC: string | null
   R_OWNER: string | null
   R_CONSTRAINT_NAME: string | null
@@ -166,7 +162,7 @@ interface AllIndExpressions {
   INDEX_NAME: string
   TABLE_OWNER: string
   TABLE_NAME: string
-  /** A LONG, which no SQL function takes. */
+  /** WARN: A LONG, which no SQL function takes. */
   COLUMN_EXPRESSION: string | null
   COLUMN_POSITION: number
 }
@@ -184,7 +180,7 @@ interface AllTriggers {
   WHEN_CLAUSE: string | null
   STATUS: 'DISABLED' | 'ENABLED'
   ACTION_TYPE: string
-  /** A LONG, which no SQL function takes. */
+  /** WARN: A LONG, which no SQL function takes. */
   TRIGGER_BODY: string | null
 }
 

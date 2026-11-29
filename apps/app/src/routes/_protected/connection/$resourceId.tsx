@@ -11,7 +11,6 @@ import {
 import { eq, useLiveQuery } from '@tanstack/react-db'
 import {
   createFileRoute,
-  getRouteApi,
   Outlet,
   redirect,
   useNavigate,
@@ -30,6 +29,7 @@ import {
   lastOpenedResourcesStorageValue,
   MAX_REMEMBERED_RESOURCES,
 } from '~/core/connection/last-opened-resources'
+import { useConnectionContext } from '~/core/connection/route'
 import { useShortcut, useShortcuts } from '~/core/keyboard/use-shortcuts'
 import { useMachineRoute } from '~/core/runtime/machine/pairing'
 import { workspaceSelection } from '~/core/workspace/utils'
@@ -49,8 +49,6 @@ import { resourcePanelClassName } from '~/shell'
 
 import { ConnectionError } from './-components/connection-error'
 import { UnlockForm } from './-components/unlock-form'
-
-const { useRouteContext } = getRouteApi('/_protected/connection/$resourceId')
 
 const REGION_MOTION = {
   bottom: {
@@ -99,7 +97,7 @@ const RegionPanel = ({
 }
 
 const ResourcePage = () => {
-  const { collections, connection, connectionResource } = useRouteContext()
+  const { collections, connection, connectionResource } = useConnectionContext()
   const goBack = useGoBack()
   const navigate = useNavigate()
   const { data: liveConnection, isReady } = useLiveQuery(
@@ -154,7 +152,7 @@ const ResourcePage = () => {
   )
   useEscapeToNavigator(!locked)
 
-  // Route context keeps the row from entry, so without this a refetch under a removed connection throws its way to the error page.
+  // WARN: Route context keeps the row from entry, so a refetch under a removed connection would throw to the error page.
   if (isRemoved) {
     return null
   }

@@ -28,7 +28,7 @@ export const PasskeyRow = ({
   const [isRenaming, setIsRenaming] = useState(false)
   const { mutate: deletePasskey, isPending } = useMutation({
     meta: { event: 'passkey_deleted' },
-    // Not fetchOptions.throw: its error carries only the HTTP status text, and the server's refusal has to reach the toast.
+    // WARN: Not fetchOptions.throw: its error carries only the HTTP status text, losing the server's refusal.
     mutationFn: async () => {
       const { error } = await authClient.passkey.deletePasskey({ id })
 

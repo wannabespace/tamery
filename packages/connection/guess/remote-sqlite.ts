@@ -25,10 +25,8 @@ const API_TOKEN_KEYS = [
   'D1_TOKEN',
   'TOKEN',
 ]
-/** A bare `database_id` counts only inside a wrangler `d1_databases` entry: plenty of other configs have one. */
 const WRANGLER_D1 = /d1_databases/iu
 
-/** A `libsql://` URL is read by the URL detector; Turso's dashboard also hands out the same database as `https://` or `wss://`. */
 const turso = (text: string): DatabaseGuess | null => {
   const url = parsedUrlsIn(text).find(({ hostname }) =>
     hostname.endsWith(TURSO_DOMAIN)
@@ -81,6 +79,5 @@ const d1 = (text: string): DatabaseGuess | null => {
   return { format: link ? 'url' : 'env', parts }
 }
 
-/** Turso hands out its URL and token apart; D1 a dashboard link, a wrangler config or Cloudflare's env names. */
 export const guessRemoteSqlite = (text: string): DatabaseGuess | null =>
   turso(text) ?? d1(text)

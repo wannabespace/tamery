@@ -71,7 +71,7 @@ const getSqlCatalog = (
               comment: column.comment,
               name: column.id,
               nullable: column.isNullable,
-              // Postgres reports enum columns as `USER-DEFINED`; the label names the enum.
+              // WARN: Postgres reports enum columns as `USER-DEFINED`; the label names the enum.
               type: column.typeLabel,
             })) ?? COLUMNS_NOT_LOADED,
         comment: table.comment,
@@ -159,7 +159,6 @@ export const attachQuerySource = (
   connectionResource: ConnectionResource,
   connectionType: ConnectionType,
   dialect: Dialect,
-  // A routine body is not a top-level statement, so SQL diagnostics would flag valid PL/pgSQL; completion and ghost text still help.
   { diagnostics = true }: { diagnostics?: boolean } = {}
 ) => {
   const source = querySourceFor(connectionResource, connectionType, dialect)

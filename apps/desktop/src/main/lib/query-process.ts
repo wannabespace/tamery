@@ -45,7 +45,7 @@ const start = () => {
       request?.resolve(reply.result)
     }
   })
-  // Without a listener the emitter throws a fatal child error into main.
+  // WARN: Without a listener the emitter throws the child's error fatally into main.
   forked.on('error', (type, location) => {
     console.error('[Database process]', type, location)
   })

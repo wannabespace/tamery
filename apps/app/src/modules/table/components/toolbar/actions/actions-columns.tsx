@@ -1,6 +1,6 @@
 import {
   DatabaseIcon,
-  LayoutThreeColumnIcon,
+  Layout3ColumnIcon,
   Tick02Icon,
 } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
@@ -76,7 +76,7 @@ export const ActionsColumns = () => {
           }
         >
           <HugeiconsIcon
-            icon={LayoutThreeColumnIcon}
+            icon={Layout3ColumnIcon}
             strokeWidth={2}
             className="text-muted-foreground/60"
           />
@@ -120,7 +120,7 @@ export const ActionsColumns = () => {
                   )}
                 </span>
                 <HugeiconsIcon
-                  icon={LayoutThreeColumnIcon}
+                  icon={Layout3ColumnIcon}
                   strokeWidth={2}
                   className="size-4 opacity-50"
                 />

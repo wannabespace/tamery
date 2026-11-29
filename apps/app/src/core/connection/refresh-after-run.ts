@@ -24,7 +24,7 @@ export const refreshAfterRun = (
   if (language.invalidatesCatalog(text)) {
     refreshCatalog(connectionResource)
   } else if (language.writesData(text)) {
-    // Sync with resourceRowsQueryKey and resourceTableTotalQueryKey: every row-data key starts with this prefix.
+    // WARN: Keep in sync with resourceRowsQueryKey and resourceTableTotalQueryKey: every row-data key starts with this prefix.
     void queryClient.invalidateQueries({
       queryKey: ['connection-resource', connectionResource.id, 'schema'],
     })

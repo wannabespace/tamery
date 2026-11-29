@@ -19,11 +19,9 @@ const isReadOnly = (
 export const isSkipped = (part: ChatToolPart) =>
   part.state === 'output-error' && part.errorText === SKIPPED
 
-/** Its error was written for the model, and the card's status says it instead. */
 export const isAnsweredByApp = (part: ChatToolPart) =>
   isDeclined(part) || isReadOnly(part) || isSkipped(part)
 
-/** While its turn still works an unsettled call is running; once the turn ended or was stopped, it never ran. */
 export const isRunning = (part: ChatToolPart, isLive: boolean) =>
   isLive && part.state !== 'output-available' && part.state !== 'output-error'
 

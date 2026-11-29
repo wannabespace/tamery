@@ -10,10 +10,8 @@ interface RevealTarget {
 }
 
 export interface DataGridHandle {
-  /** Applies the open edit; `false` keeps it open with the reason the value was rejected. */
   commit: () => boolean
   focus: () => void
-  /** `row` is a `rowKey`, so a row staged in the same tick is found once it renders. */
   reveal: (target: RevealTarget) => void
 }
 

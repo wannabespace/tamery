@@ -6,13 +6,12 @@ export interface QueryExecuteResult {
   duration: number
 }
 
-// Wire value: released machines (cli-v0.99.4) and the proxy send `null`, so it stays `null`.
+// WARN: Wire value: the proxy sends `null`.
 export const NO_ROW_COUNT = null
 
 export interface ResultSet {
   columns: string[]
   rows: unknown[][]
-  /** Rows a write changed. */
   affectedRows: number | typeof NO_ROW_COUNT
   truncated: boolean
 }
@@ -22,7 +21,7 @@ export interface RunOptions {
   maxRows?: number
 }
 
-/** Callers keep one row past `maxRows`, which is how it tells the set was truncated. */
+// WARN: Callers fetch one row past `maxRows`; that extra row is how it tells the set was truncated.
 export const resultSet = (
   { affectedRows, columns, rows }: Omit<ResultSet, 'truncated'>,
   maxRows: number
@@ -40,13 +39,12 @@ export const rowObjects = ([first]: ResultSet[]) =>
       )
     : []
 
-/** Kysely's `TransactionSettings`, lowercase as Kysely validates them. Interpolated into the opener. */
+// WARN: Interpolated into the opener's SQL; lowercase, as Kysely validates them.
 export interface TransactionSettings {
   accessMode?: string
   isolationLevel?: string
 }
 
-/** `failed`: the transaction is open but refuses everything except a rollback (Postgres after an error, SQL Server's uncommittable state). */
 export type TransactionStatus = 'ended' | 'failed' | 'open'
 
 export interface QueryExecutor {
@@ -63,7 +61,6 @@ export interface QueryExecutor {
       ownerId?: string
     } & TransactionSettings
   ) => Promise<{ txId: string }>
-  /** A connection of its own, driven through the transaction calls but opening nothing: the SQL run in it begins and ends its transaction verbatim. */
   openSession: (args: {
     connectionString: string
     ownerId?: string
@@ -76,7 +73,6 @@ export interface QueryExecutor {
       ownerId?: string
     } & RunOptions
   ) => Promise<QueryExecuteResult>
-  /** Asks the database for the session's transaction state; one that ended (a COMMIT, an implicit commit, a server-side abort) releases the session. */
   transactionStatus: (args: {
     txId: string
     ownerId?: string

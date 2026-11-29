@@ -11,7 +11,7 @@ export const oracleTablesAndSchemas = (db: Kysely<OracleDatabase>) =>
       (eb) =>
         eb
           .selectFrom('ALL_TABLES as t')
-          // ALL_TABLES also lists the table that holds a materialized view's rows, under the view's name.
+          // WARN: ALL_TABLES also lists the table that holds a materialized view's rows, under the view's name.
           .leftJoin('ALL_MVIEWS as m', (join) =>
             join
               .onRef('m.OWNER', '=', 't.OWNER')

@@ -32,7 +32,6 @@ const base = os.$context<{ authorization: string | null; origin: string }>()
 
 const UNNAMED_BROWSER = 'A browser'
 
-/** Asks the person at the machine whether a browser may pair: the terminal for `tamery machine`, a dialog on desktop. */
 export interface Approver {
   ask: (request: { code: string; label: string }) => Promise<boolean>
   isFull: () => boolean
@@ -84,10 +83,7 @@ export const createRouter = ({
             proof: hash ? machineKey.proof(hash, input.nonce) : null,
           }
         }),
-      /**
-       * Each side has Tamery vouch for its account before anyone is asked: anything that reaches the port (a local process, a
-       * `--public-url` client) can send `userId` and pick `label`, so only `browserNonce` shows the request is the user's.
-       */
+      /** WARN: Anything reaching the port can send `userId` and `label`; only Tamery's check of `browserNonce` proves the request is the user's. */
       pair: base
         .errors({
           DECLINED: {
@@ -115,7 +111,7 @@ export const createRouter = ({
           if (input.userId !== userId) {
             throw errors.OTHER_ACCOUNT()
           }
-          // Before any call to Tamery, so a flood of requests costs the API nothing once the terminal has enough to answer.
+          // WARN: Before any call to Tamery, so a flood of requests costs the API nothing once the terminal has enough to answer.
           if (approver.isFull()) {
             throw errors.DECLINED()
           }
@@ -180,7 +176,7 @@ export const createRouter = ({
             confinement.allowsFoundPassword(database.connectionString),
         }))
       }),
-      // Never return the password: a found one is another app's secret the browser never had, kept here as the connection's local copy.
+      // WARN: Never return the password: a found one is another app's secret the browser never had.
       keepPassword: authed
         .errors({ NOT_FOUND: queryErrors.NOT_FOUND })
         .input(
@@ -226,7 +222,7 @@ export const createRouter = ({
         if (refusal) {
           throw errors.BAD_REQUEST({ message: refusal })
         }
-        // Opened here, before the driver, so an unknown host key reaches the browser as its own error.
+        // WARN: Opened here, before the driver, so an unknown host key reaches the browser as its own error.
         await forwarding.of(connectionString).catch((error: unknown) => {
           const hostKey = hostKeys.getRefused(connectionString, error)
           throw hostKey ? errors.UNKNOWN_HOST_KEY({ data: hostKey }) : error

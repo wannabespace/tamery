@@ -5,7 +5,7 @@ import {
   Cancel01Icon,
   ChartHistogramIcon,
   Copy01Icon,
-  LayoutThreeColumnIcon,
+  Layout3ColumnIcon,
   PencilEdit02Icon,
   PinIcon,
   PinOffIcon,
@@ -37,7 +37,6 @@ export interface ColumnActions {
   sortable?: boolean
 }
 
-/** Reads the page store once, so build it when the menu opens. */
 export const columnMenuItems = ({
   anchor,
   column,
@@ -165,7 +164,7 @@ export const columnMenuItems = ({
     ...(state.columnOrder.length > 0
       ? [
           {
-            icon: LayoutThreeColumnIcon,
+            icon: Layout3ColumnIcon,
             label: `Reset ${Column} Order`,
             onSelect: layout.resetOrder,
           },

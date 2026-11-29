@@ -10,8 +10,7 @@ const { promisify } = require('node:util')
 
 const run = promisify(execFile)
 
-// Must stay afterPack: it runs before signing, and macOS refuses to run an unsigned tool from a notarized app.
-// `src/main/copy-database.ts` reads the tools from `<resources>/postgres/bin`; keep the two in sync.
+// WARN: Must stay afterPack, before signing: a notarized app refuses an unsigned tool. Sync with `<resources>/postgres/bin` in `src/main/copy-database.ts`.
 const VERSION = '18.6-1'
 
 const LICENSES = [
@@ -57,7 +56,7 @@ const ARCHIVES = {
         'pg_dump.exe',
         'psql.exe',
       ].map((file) => [`pgsql/bin/${file}`, `bin/${file}`]),
-      // The binaries link the MSVC runtime, which a clean Windows lacks; EDB ships it only beside pgAdmin.
+      // WARN: The binaries link the MSVC runtime, which a clean Windows lacks; EDB ships it only beside pgAdmin.
       ['pgsql/pgAdmin 4/python/vcruntime140.dll', 'bin/vcruntime140.dll'],
     ],
     name: 'windows-x64',
@@ -100,7 +99,7 @@ module.exports = async function toDesktopAfterPack({
   }
   const extracted = await mkdtemp(path.join(os.tmpdir(), 'postgresql-'))
   const entries = [...archive.files, ...LICENSES]
-  // Windows' own bsdtar reads zip; a GNU tar earlier on PATH (Git's) does not.
+  // WARN: Windows' own bsdtar reads zip; a GNU tar earlier on PATH (Git's) does not.
   const tar =
     process.platform === 'win32'
       ? path.join(process.env.SystemRoot, 'System32', 'tar.exe')
@@ -127,9 +126,7 @@ module.exports = async function toDesktopAfterPack({
     entries.map(async ([from, to]) => {
       const target = path.join(destination, to)
       await cp(path.join(extracted, from), target)
-      // Every file needs the owner write-bit or macOS auto-update aborts: on install
-      // ShipIt strips the quarantine xattr from each file and fails on a read-only one
-      // (the EDB zip ships commandlinetools_3rd_party_licenses.txt as 0444).
+      // WARN: Owner write-bit on every file, or ShipIt fails to strip quarantine and macOS auto-update aborts.
       await chmod(target, to.endsWith('.txt') ? 0o644 : 0o755)
       if (
         LIPO_ARCHS[arch] &&

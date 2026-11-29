@@ -13,7 +13,6 @@ import { ToolCard } from '../tools/tool-card'
 
 const unquote = (name: string) => name.replaceAll(/["`[\]]/gu, '')
 
-/** What an answer's Markdown can do in this connection: peek a table it names in code, and draw its tables as the results grid. */
 export const useResponseSlots = (): ResponseSlots => {
   const { connectionResource } = useConnectionContext()
   const { data } = useQuery(

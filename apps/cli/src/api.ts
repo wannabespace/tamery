@@ -22,7 +22,6 @@ export const api: ORPCRouter = createORPCClient(
 const sessionUser = type({ user: { email: 'string', id: 'string' } }).or('null')
 
 export const account = {
-  /** `null` for a token the API no longer accepts. */
   getUser: async (token: string) => {
     const response = await fetch(`${env.API_URL}/auth/get-session`, {
       headers: authorization(token),

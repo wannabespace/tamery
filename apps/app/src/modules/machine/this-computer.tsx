@@ -34,7 +34,6 @@ const describeStatus = (
   return 'Not running. Restart Tamery to try again.'
 }
 
-/** Desktop only: this computer's row among the account's machines. */
 export const ThisComputerRow = ({ name }: { name: string | null }) => {
   const { data: status } = useQuery(thisMachineQuery)
   const turnOn = useMutation({

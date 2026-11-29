@@ -7,7 +7,7 @@ import { Stripe } from 'stripe'
 const STRIPE_WEBHOOK_SECRET = 'whsec_test'
 const TODESKTOP_WEBHOOK_SECRET = 'todesktop_test'
 
-// Overrides a local `.env` too, so no test call reaches a real service with real keys.
+// WARN: Overrides a local `.env` too, so no test reaches a real service with real keys.
 Object.assign(process.env, {
   ALERTS_EMAIL: 'alerts@tamery.test',
   API_URL: 'https://api.tamery.test',

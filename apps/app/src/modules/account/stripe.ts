@@ -1,6 +1,6 @@
 const ACCOUNT_PAGES = { ai: 'credits', plan: 'billing' } as const
 
-// The API takes billing returns only on the site's /account pages, which send the browser back to Settings. A desktop app's Stripe page opens in the system browser, as does Settings when an installed app's account link (`?type=desktop`) opened it, so it returns through /open, which hands back to the app.
+// WARN: The API takes billing returns only on the site's /account pages; a Stripe page in the system browser returns to the app through /open.
 export const stripeReturnUrl = (section: keyof typeof ACCOUNT_PAGES) =>
   window.electron ||
   new URLSearchParams(location.search).get('type') === 'desktop'

@@ -73,7 +73,6 @@ export const WriteApproval = ({
     },
   })
 
-  // A call no window judged yet: Auto switched on while it waits, or the window reloaded since.
   useEffect(() => {
     if (isAuto) {
       void auto({ input, toolCallId })

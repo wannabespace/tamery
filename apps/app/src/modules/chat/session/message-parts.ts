@@ -28,7 +28,6 @@ export const mentionPart = async (
   }
 }
 
-/** A user turn's parts: its text, then its files, then what its mentions describe. */
 export const messageParts = async (
   text: string,
   mentions: PromptMention[],

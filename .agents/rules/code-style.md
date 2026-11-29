@@ -1,6 +1,6 @@
 # Code standards (Ultracite)
 
-Ultracite (Oxlint + Oxfmt): `pnpm run check`, `pnpm run fix`, per file `pnpm oxlint --fix` + `pnpm oxfmt`.
+Ultracite (Oxlint + Oxfmt): `pnpm run check`, `pnpm run fix`, per file `pnpm oxlint --fix` + `pnpm oxfmt`. CI also runs `pnpm run check:deprecated` (type-aware `no-deprecated`) and `check:css-tokens`.
 
 - `oxlint.config.ts` turns a rule off only where the preset contradicts this repo, reason inline; a failing rule is a defect to fix. Find unused disables with `--report-unused-disable-directives`.
 - Lint vetoes: three-way values are an `if` chain (`no-nested-ternary`); an `indexOf(… as HTMLElement)` cast stays (`prefer-array-index-of`); object state is `[thing, setThing]`, destructured on the next line (`hook-use-state`).
@@ -8,6 +8,8 @@ Ultracite (Oxlint + Oxfmt): `pnpm run check`, `pnpm run fix`, per file `pnpm oxl
 ## Comments
 
 **A comment is a warning or it does not exist** (repo-wide, any file type). Write one only for a constraint the code hides that an innocent edit would break: a dialect or platform trap, a race or ordering, the reason for a lint or type escape, a pointer to a file that must change in sync, a security invariant, a non-obvious contract. Never when the code visibly enforces it. Rationale, what the code does, history and section headers go in names or nowhere.
+
+A kept warning is one comment starting with `WARN:` (`// WARN: …`, `/** WARN: … */`, `{/* WARN: … */}`). `tamery/no-comments` (`oxc.tamery.ts`) rejects every other comment and any directive disabling it; a lint escape's reason goes in its directive (`-- reason`).
 
 ## Design-system lint (`@shadcn/lint`)
 
@@ -25,15 +27,14 @@ Ultracite (Oxlint + Oxfmt): `pnpm run check`, `pnpm run fix`, per file `pnpm oxl
 
 - A module composing children never defines what they import: shared pieces go in a leaf below both (`types.ts`, a toolkit beside its registry).
 - A factory takes its dependencies, never looks itself up (`getCollections()`).
-- No `export *`; package folder APIs re-export by name. No `core/*` barrels in apps: import the owning leaf.
+- No `core/*` barrels in apps: import the owning leaf.
 
 ## Repo-specific, not linted
 
-- React 19: `ref` as a prop, no `forwardRef`. No `useMemo`/`useCallback` (`architecture.md` → Memoization), except where `exhaustive-deps` demands a stable identity: there the memo stays.
 - Seitu `useSubscription`s feeding effect deps stay separate: it deep-compares selector results.
 - **One subject per file**: a second component, a stateful hook, a layout branch or a helper set gets its own file, however short; 300 lines is the ceiling, not the trigger. Library plumbing goes to the package owning it (`@tamery/monaco`).
-- **Name a file after its subject**; never `lib`, `helpers`, `shared`, `common`, `module`. One `utils.ts` per folder for unrelated one-offs; no nested `utils/` except an app's `src/utils/`.
-- **No deprecated API**: use what `@deprecated` names. `ensureQueryData` becomes `queryClient.query({ ...options, staleTime: 'static' })`; a prefetch is the same call in `silently()`.
+- **Name a file after its subject**. One `utils.ts` per folder for unrelated one-offs; no nested `utils/` except an app's `src/utils/`.
+- A prefetch is `queryClient.query({ ...options, staleTime: 'static' })` in `silently()`.
 - **Use the dependency's exported type**, never rebuild it. A schema's type is `typeof schema.infer`.
 - **Absence is `null`**, never `undefined`: convert library `undefined` on entry (`?? null`); a meaningful state (loading) gets its own name; omittable props and params stay `?:`.
 - **`''` is never a placeholder**: use `null` or a `const` assigned once; `''` only where empty is a real value.
@@ -41,7 +42,6 @@ Ultracite (Oxlint + Oxfmt): `pnpm run check`, `pnpm run fix`, per file `pnpm oxl
 - **Parse with parsers** (`URL.parse`, an existing reader, ArkType keywords); a regex only for one small token, a named constant written once.
 - Name magic numbers; a value with no reason gets no constant.
 - Modern built-ins over hand-rolled loops, when shorter and clearer.
-- No `.only`/`.skip` in committed tests.
 - `import { type } from 'arktype'`, never aliased; rename a local that would shadow it (`connectionType`).
 - `useState` freezing a first-render value: `const [thing] =` under `// oxlint-disable-next-line react/hook-use-state -- <reason>`; never keep a setter alive to please lint.
 - Empty `catch` and fallback `try`: `architecture.md` → Reach for the library. `Result.try`/`tryPromise` take an arrow (the thunk gets a context argument); their `UnhandledException` message is prefixed, so read `error.cause` via `toError` (`@tamery/shared/utils`).

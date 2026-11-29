@@ -16,8 +16,7 @@ export const alterColumnQuery = (target: AlterColumnTarget) =>
         db.executeQuery(alterColumnStatement(Dialect.ClickHouse, db, target)),
       duckdb: async (db) => {
         for (const statement of duckdbAlterColumnStatements(db, target)) {
-          // Sequential by design: DuckDB takes one change per ALTER, in order.
-          // oxlint-disable-next-line no-await-in-loop
+          // oxlint-disable-next-line no-await-in-loop -- DuckDB takes one change per ALTER, in order
           await db.executeQuery(statement)
         }
       },

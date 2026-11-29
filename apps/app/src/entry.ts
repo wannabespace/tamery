@@ -1,4 +1,4 @@
 import '@tamery/shared/arktype-config'
 
-// Keep every other module behind a dynamic import: a static one that reaches arktype runs before configure() in the production bundle, which dev does not show.
+// WARN: Keep every other module behind a dynamic import: a static one reaching arktype runs before configure() in production.
 await import('./main')

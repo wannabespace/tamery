@@ -16,11 +16,8 @@ export interface StatementScope {
   derived: string[]
   hasUnknownColumns: boolean
   relations: Relation[]
-  /** The tables a name at the scope's offset can see: enclosing queries' first, its own query's last, so `at(-1)` is the latest join. */
   visible: TableRef[]
-  /** The part of `visible` that belongs to the enclosing queries. */
   enclosing: TableRef[]
-  /** The table an `INSERT INTO` or `UPDATE` at the top level writes. */
   target: TableRef | null
 }
 
@@ -138,7 +135,6 @@ const openFrame = (tokens: Token[], index: number, block: QueryBlock) => {
   }
 }
 
-/** A derived table is named only outside its parentheses, so a caret inside them never sees it. */
 const derivedTable = (
   tokens: Token[],
   open: number,
@@ -167,7 +163,6 @@ const derivedTable = (
   }
 }
 
-/** `offset` picks which query's tables `visible` holds: a subquery sees its own and its enclosing queries', never a sibling's or a nested one's. */
 export const statementScope = (
   tokens: Token[],
   offset = Number.POSITIVE_INFINITY

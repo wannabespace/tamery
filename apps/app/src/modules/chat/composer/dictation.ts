@@ -14,7 +14,7 @@ const writeAscii = (view: DataView, offset: number, text: string) => {
 
 const SILENCE = 0.02
 
-// OpenRouter takes no WebM, the only audio Chromium records, so the recording is resampled into 16-bit mono WAV.
+// WARN: OpenRouter takes no WebM, the only audio Chromium records, so it is resampled into WAV.
 const toWav = async (recording: Blob) => {
   const context = new AudioContext()
   const decoded = await context
@@ -32,7 +32,6 @@ const toWav = async (recording: Blob) => {
   source.start()
   const rendered = await offline.startRendering()
   const samples = rendered.getChannelData(0)
-  // The model invents words for silence instead of returning nothing, so a silent recording is never sent.
   if (!samples.some((sample) => Math.abs(sample) > SILENCE)) {
     return null
   }
@@ -66,7 +65,6 @@ const stopRecording = (media: MediaRecorder | null) => {
   }
 }
 
-/** Records the microphone until `stop`, then hands the transcript to `onText`; `cancel` drops the recording. Stops by itself at the length the API takes. */
 export const useDictation = (onText: (text: string) => void) => {
   const recorder = useRef<MediaRecorder | null>(null)
   const kept = useRef(true)

@@ -6,7 +6,6 @@ import type { TxHandle } from '../../transactions'
 
 export const DUCKDB = dialects[Dialect.DuckDB]
 
-/** How a file and MotherDuck run statements; the executor around them is shared. */
 export interface DuckdbTransport {
   run: (
     args: {
@@ -15,7 +14,6 @@ export interface DuckdbTransport {
       values: unknown[]
     } & RunOptions
   ) => Promise<QueryExecuteResult>
-  /** `readOnly` also keeps a file's SQL from reading any other file or URL. */
   transaction: (
     connectionString: string,
     readOnly: boolean

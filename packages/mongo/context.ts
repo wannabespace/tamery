@@ -16,7 +16,6 @@ export type Target =
   | { kind: 'value' }
 
 export interface MongoCompletionContext {
-  /** The collection whose fields the items name, so the editor can load them first. */
   collection: string | null
   replaceEnd: number
   replaceStart: number

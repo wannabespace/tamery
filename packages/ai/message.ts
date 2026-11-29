@@ -6,23 +6,17 @@ import type { ChatDataParts, ChatTools } from './tools'
 
 export interface AppMessageMetadata {
   capped?: boolean
-  /** Input tokens of the answer's last step: how much of the window the chat fills now. */
   context?: number
-  /** The `reasoning.effort` the answer ran at; Auto keeps a turn's tool steps on it. */
   effort?: ChatEffort
   finishedAt?: number
-  /** The model that wrote the answer; Auto keeps a turn's tool steps on it. */
   model?: ChatModelId
-  /** The user's thumbs on the answer. */
   rating?: 'down' | 'up'
   startedAt?: number
   stopped?: boolean
-  /** The user's likely next message, offered as the composer's placeholder once the answer ends. */
   suggestion?: string
   tokens?: number
 }
 
-/** The transcript up to `throughMessageId`, summarized; the model reads the summary instead of those messages. */
 export interface ChatCompaction {
   summary: string
   throughMessageId: string
@@ -42,11 +36,10 @@ export const textFromMessage = (message: Pick<AppUIMessage, 'parts'>) =>
     .join('\n')
     .trim()
 
-/** A statement the user ran themselves from the composer, which the agent answers like a message. */
 export const isSqlRun = (message: Pick<AppUIMessage, 'parts'>) =>
   message.parts.some((part) => part.type === 'data-sql')
 
-/** What the chat's Continue sends after an answer stops at its step limit, which carries nothing the user wrote. Sync with that button's message. */
+/** WARN: Sync with the chat's Continue button message. */
 export const isContinue = (message: Pick<AppUIMessage, 'parts'>) =>
   message.parts.length === 1 && textFromMessage(message) === 'Continue'
 
@@ -76,7 +69,6 @@ export const messagesFromPartRows = (rows: MessagePartRow[]): AppUIMessage[] =>
     }
   )
 
-// A message only grows, so the longer copy is the newer one; on a tie the live copy carries tool outputs the row lacks. The row still adds what the server writes after the stream ends (the suggestion).
 export const mergeMessages = (
   persisted: AppUIMessage[],
   live: AppUIMessage[]

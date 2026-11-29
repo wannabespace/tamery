@@ -77,7 +77,7 @@ export const ErrorPage = ({ error: thrown }: ErrorComponentProps) => {
     <Button
       onClick={async () => {
         posthog.capture('session_sign_in_retried')
-        // The /auth guard trusts the locally cached session, so only the server can tell a revoked session from a transient failure.
+        // oxlint-disable-next-line no-restricted-properties -- ask the server: the /auth guard trusts the cached session, which cannot tell revoked from transient
         const response = await Result.tryPromise(() => authClient.getSession())
         const session = response.unwrapOr(null)
         if (!session || session.error) {
@@ -99,7 +99,6 @@ export const ErrorPage = ({ error: thrown }: ErrorComponentProps) => {
     <Button onClick={() => window.location.reload()}>Refresh</Button>
   )
 
-  // A connection failure's message is a raw driver/OpenSSL dump; the description already explains it, and the full text stays under Show details.
   const summary =
     !(isConnectionError || isSessionLost) && isReadableMessage(error.message)
       ? error.message.split('\n')[0]

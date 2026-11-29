@@ -17,7 +17,7 @@ export const useFinishSignIn = () => {
   const { redirectPath } = useSearch()
 
   return async ({ newUser = false } = {}) => {
-    // Every in-tab sign-in must pass here: account queries are cached `static` under keys without the user, so the previous account's data would show.
+    // WARN: Every in-tab sign-in must pass here: account queries are cached `static` under user-less keys.
     queryClient.clear()
 
     if (!redirectPath) {

@@ -23,10 +23,8 @@ import { THIS_COMPUTER, writeRunsOn } from '~/core/runtime/machine/pairing'
 export interface ConnectionDetails {
   color?: string | null
   connectionString: string
-  /** A string `find` returned on the machine, which keeps its password: `machine.keepFoundPassword`. */
   foundConnectionString?: string
   label?: string | null
-  /** For this user. */
   runsOn: RunsOn
   name: string
   provider: Provider | null
@@ -82,11 +80,11 @@ export const saveConnectionString = async ({
   const existingResource = findResource(connectionId, resource)
   const resourceId = existingResource?.id ?? v7()
 
-  // Before mutateOffline: in a tab that is not the outbox leader, commit runs push synchronously, and push reads the string.
+  // WARN: Before mutateOffline: outside the outbox leader tab, commit pushes synchronously and push reads the string.
   write()
   const tx = mutateOffline(() => {
     if (writeRow) {
-      // An empty password on a device that never had it means "not known here", not "none": clearing the flag would stop every device asking for it.
+      // WARN: An empty password on a device that never had it means unknown, not none: clearing the flag stops every device asking for it.
       writeRow(
         record.isPasswordPopulated ||
           !!foundConnectionString ||
@@ -108,10 +106,9 @@ export const saveConnectionString = async ({
   writeRunsOn(connectionId, runsOn)
 
   const settle = async () => {
-    const persisted = await Result.tryPromise(() => tx.isPersisted.promise)
+    const persisted = await Result.tryPromise(() => tx.when('settled'))
     if (persisted.isOk()) {
-      // After the server holds the row, which the machine checks first, and before the connection opens, which needs what the
-      // machine keeps. A failure only toasts, never fails the save.
+      // WARN: After the server holds the row (the machine checks it) and before the connection opens (it needs what the machine keeps); a failure only toasts.
       const sent = await Result.tryPromise(async () => {
         await (foundConnectionString
           ? machine.keepFoundPassword({
@@ -168,7 +165,7 @@ const saveConnection = async (
         updatedAt,
       }),
   })
-  // The cloud proxy and a machine both read the server's row, so it must hold it before the connection opens.
+  // WARN: The cloud proxy and a machine read the server's row, so it must hold it before the connection opens.
   if ((!window.electron || runsOn !== THIS_COMPUTER) && navigator.onLine) {
     const persisted = await saved.settled
     if (persisted.isErr()) {

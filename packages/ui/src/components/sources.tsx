@@ -7,7 +7,6 @@ import {
 import { cn } from '@tamery/ui/lib/utils'
 import type * as React from 'react'
 
-/** A page an answer read: its site's icon and its title, opening in the browser; the address shows on hover. */
 const Source = ({
   className,
   href,

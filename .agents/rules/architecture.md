@@ -7,9 +7,8 @@
 | Cloud DB ORM | Drizzle (`packages/db`), not raw SQL or Prisma. |
 | Runtime | Bun for servers; Node 22+ as fallback. |
 | Testing | Bun test for unit tests, Playwright for E2E. |
-| Schemas | ArkType everywhere, form validators included (a schema covering the checked fields is enough; `.configure({ message })` sets wording). Zod only for MCP tool schemas (all `registerTool` accepts), codegen's Zod output and docs collections. |
+| Schemas | ArkType everywhere, form validators included (a schema covering the checked fields is enough; `.configure({ message })` sets wording). |
 | UI components | shadcn registry first (`tamery-ui` hard rule 0). |
-| Markdown | Kit `Response` (streamdown), never react-markdown or a custom pipeline. |
 | Ids | uuid v7. A library's own id format is mapped in the persistence layer, never by widening a column. |
 | Styles | Tailwind v4; no inline `style=` for layout or theme values unless a library's inline style beats every class. |
 | Geo-IP | DB-IP Lite read in-process; user IPs never go to a lookup service. Not GeoLite2 (EULA demands deleting outdated copies). CC BY 4.0: UI showing a result links to DB-IP. |
@@ -37,7 +36,7 @@
 Better Auth's `organization` plugin is remapped to `workspace`. Roles and access: `security.md` → Workspaces and roles.
 
 - Every user has a default personal workspace.
-- Scope connections inside each `useLiveQuery`, never a post-query `.filter()`. Read workspaces from `workspacesCollection` (offline), never `useListOrganizations`.
+- Scope connections inside each `useLiveQuery`, never a post-query `.filter()`. Read workspaces from `workspacesCollection` (offline).
 - The active workspace is per-device `localStorage`, never on the session; pass its id to Better Auth explicitly.
 - The workspace row carries the member's `role`, and its `updatedAt` is the later of the workspace's and the membership's, so a role change reaches an offline device.
 - Every change publishes to every member.
@@ -62,21 +61,18 @@ Better Auth's `organization` plugin is remapped to `workspace`. Roles and access
 
 Better Auth, never custom JWT or NextAuth. Token and challenge invariants: `security.md` → Auth.
 
-- Read the app session with `getSessionUser` (works offline), never `authClient.getSession` (always network).
-- Client plugins from `better-auth/client/plugins` or a plugin's subpath; `better-auth/plugins` is the server barrel.
 - The site caches the session and drops it on `$sessionSignal`; a session change outside the auth client must drop it too.
 
 ## Memoization
 
-- React Compiler covers `apps/app`, `apps/main`, `apps/share` and their `packages/*`: no `useMemo`/`useCallback` (exception: `code-style.md` → Repo-specific).
-- Never import TanStack Virtual's `useVirtualizer` (compiler bails out of the caller); use `@tamery/ui/hooks/use-virtualizer`.
+React Compiler covers `apps/app`, `apps/main`, `apps/share` and their packages.
+
 - A `use*` function calling no hooks is skipped: mark it `'use memo'` when its results feed props or context.
 - A literal default on a hook result (`data: rows = []`) defeats memoization; hot components default to a module constant.
 - Verify a bailout with `babel-plugin-react-compiler` and a `logger`, not by reading source.
 
 ## Analytics
 
-- PostHog only through each app's lazy `~/lib/posthog` facade; nothing else imports posthog-js.
 - A user-facing `useMutation` names its event in `meta: { event: 'object_verb' }`; other actions call `posthog.capture`.
 - **Properties carry enums and counts only**, never SQL, names, values or error messages (privacy policy). Personal data is only email and name via `identify`.
 - An expected failure (refused connection, network drop) is no `$exception`; report `connection_failed`. A cloud proxy failure while the device is online stays an `$exception`. Other exceptions pass `sanitizeLogData`.
@@ -96,7 +92,7 @@ Better Auth, never custom JWT or NextAuth. Token and challenge invariants: `secu
 
 `apps/app` and `apps/main`: a core plus `src/modules/<name>/`.
 
-- **No registries**: whoever renders or runs a feature imports it from its module file. Never an `import.meta.glob` loader or slot array (hides wiring from find-references).
+- **No registries**: whoever renders or runs a feature imports it from its module file. Never a slot array (hides wiring from find-references).
 - **Import where the chunk loads**: wire a feature from the layout that shows it; nothing reachable from the entry touches `lib/database`.
 - A module owns its state under its own storage key; the resource store keeps only `activeTabId`, `tabs`, `showSystem`.
 - `apps/main` module pages live in the module's `routes/`, listed in `virtualRouteConfig`.
@@ -119,21 +115,19 @@ Better Auth, never custom JWT or NextAuth. Token and challenge invariants: `secu
 ## ArkType config ordering
 
 - Every entry imports `@tamery/shared/arktype-config` first (`onUndeclaredKey: 'delete'`: input never smuggles a column into `.set()`). Combine objects with `.merge`, never `.and` (unsatisfiable, throws at load).
-- `configure()` must run before the `arktype` module body, and bundlers hoist cross-chunk imports: `apps/app`'s entry `src/entry.ts` configures, then `import('./main')`. Never make `main.tsx` the entry or add a static import to `entry.ts`. Only production builds show a break.
+- `configure()` must run before the `arktype` module body: `apps/app`'s entry `src/entry.ts` configures, then `import('./main')`. Never make `main.tsx` the entry. Only production builds show a break.
 - `apps/app` ArkType is jitless (CSP), so a union builds an error per missed branch: schemas over thousands of rows use `core/queries/shared/catalog-fields.ts`.
 
 ## App startup graph (`apps/app`)
 
-- `lib/database.ts` has a top-level await; anything reachable from `main.tsx`/`routeTree.gen.ts` blocks first paint.
 - `beforeLoad` imports stay eager: reach collections via parent route context or `await import()`; import the owning leaf (`code-style.md`).
 - `core/queries` and `core/runtime` stay acyclic, or `createQuery` throws "before initialization".
 - `main.tsx` exports nothing; singletons live in leaves; library code uses the stored history, never the router instance.
-- Only `src/lib/warmup.ts` starts heavy chunks early. Never static-import Monaco or `lib/database` from the entry, or Monaco from a layout; reach an editor dialog through a ref outside its module. Faker only from `@faker-js/faker/locale/en`.
-- Verify by walking the dev module graph from `/src/main.tsx`, not by reading imports. Boot shell: `tamery-ui` patterns → Window chrome, Boot shell.
+- Only `src/lib/warmup.ts` starts heavy chunks early; reach an editor dialog through a ref outside its module.
+- `pnpm run check:app-graph` keeps `lib/database` and Monaco off first paint and layouts, and `entry.ts` to its one import. Boot shell: `tamery-ui` patterns → Window chrome, Boot shell.
 
 ## Connection routes
 
-- Connection and tab route context are read only through `core/connection/route.ts`; no other component calls `getRouteApi` for them.
 - Tabs live in `connectionResourceStore.tabs` (`~/core/connection/stores`); a tab's type lives in its id alone. A tab id is readable and the only route param; an unmatched id is closed.
 - `$tabId`'s `beforeLoad` stays pure (it runs on hover preload).
 - The resource page leaves for the dashboard when its connection row disappears (a refetch would throw). Leaving a tab whose object is gone: remove the tab before navigating to the index.

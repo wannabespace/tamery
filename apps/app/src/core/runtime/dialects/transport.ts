@@ -18,12 +18,10 @@ import { orpcProxy } from '~/lib/orpc'
 export interface DialectOptions {
   connectionString: string
   connectionId?: string
-  /** Where it runs instead of the connection's own choice: a string under test, or a run pinned to where it started. */
   runsOn?: RunsOn
   resourceId?: string
   resultSets?: { maxRows: number }
   signal?: AbortSignal
-  /** Runs every query in this open transaction or session instead of the pool. */
   txId?: string
   log?: (entry: QueryLogEntry) => void
 }

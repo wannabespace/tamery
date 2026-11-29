@@ -11,7 +11,6 @@ import { encryptedText } from '../utils'
 import { users } from './auth'
 import { connectionsResources } from './connections'
 
-/** What the user knows about a database that its schema does not say. No schema and table is a note on the whole database, no column one on the table. */
 export const schemaNotes = d.snakeCase.table(
   'schema_notes',
   {

@@ -86,7 +86,7 @@ const request = async ({
       pending: pending.filter((item) => item.id !== id),
     }))
     decided.abort()
-    // The pool holds one connection: the approved statement must not start before the estimate has rolled back.
+    // WARN: The pool holds one connection: the approved statement must wait for the estimate's rollback.
     await estimated
   }
 }

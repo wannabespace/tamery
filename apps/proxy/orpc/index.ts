@@ -39,12 +39,11 @@ export const resolveConnection = async (
   context: Context,
   input: { connectionId: string } | { resourceId: string }
 ) => {
-  // No `authenticate` here: the API refuses this call without a valid session, and the user it answers with is the caller.
+  // WARN: No `authenticate`: the API refuses this call without a valid session and answers with the caller.
   const resolved = await createApiClient({
     authorization: context.headers.get('authorization'),
     cookie: context.headers.get('cookie'),
   }).internal.proxy.resolveConnectionString({ ...input, withUserId: true })
-  // An API deployed before `withUserId` ignores it and answers with the bare string.
   if (typeof resolved === 'string') {
     return { connectionString: resolved, userId: await authenticate(context) }
   }
@@ -57,8 +56,7 @@ export const originMiddleware = orpc
     UNAUTHORIZED: { message: SESSION_NOT_FOUND_MESSAGE },
   })
   .middleware(({ context, errors, next }) => {
-    // CORS only hides the answer: a form on any `*.tamery.app` page, the share site's included, still posts with the
-    // viewer's cookie.
+    // WARN: CORS only hides the answer: a form on any `*.tamery.app` page, the share site included, still posts with the cookie.
     const origin = context.headers.get('origin')
     if (origin && context.headers.has('cookie') && !isWebOrigin(origin)) {
       throw errors.UNAUTHORIZED()

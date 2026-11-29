@@ -60,9 +60,8 @@ export const toError = (cause: unknown) =>
 export const silently = async (fn: () => MaybePromise<unknown>) => {
   try {
     await fn()
-  } catch {
-    // empty
-  }
+    // oxlint-disable-next-line no-empty -- silently swallows every failure on purpose
+  } catch {}
 }
 
 export const pseudoRandom = (seed: number) =>
@@ -75,7 +74,7 @@ export const sameList = (left: string[], right: string[]) =>
   left.length === right.length &&
   left.every((item, index) => item === right[index])
 
-// Key order decides the result, so both sides have to come from one builder.
+// WARN: Key order decides the result, so both sides must come from one builder.
 export const sameShape = (left: object, right: object) =>
   JSON.stringify(left) === JSON.stringify(right)
 

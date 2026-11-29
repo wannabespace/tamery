@@ -125,7 +125,6 @@ export const useAiEdit = ({
     track(rewritten, true)
     editor.revealRangeInCenterIfOutsideViewport(rewritten)
     setPhase({ applied: text, fix, kind: 'review', original })
-    // The prompt input unmounts on review; without focus back in the editor ⌘↩ and Esc reach nothing.
     editor.focus()
   }
 
@@ -198,7 +197,6 @@ export const useAiEdit = ({
   const fix = (range: Range, error: string) => {
     posthog.capture('ai_query_fix_requested')
     close()
-    // Fixing has no input to hold focus, so Esc reaches the editor's reject binding instead.
     editorRef.current?.focus()
     return request(range, { error, kind: 'fixing' }, (input, signal) =>
       orpc.ai.fixQuery.call({ ...input, error }, { signal })
@@ -253,7 +251,7 @@ export const useAiEdit = ({
     }
     const { domNode, root } = renderWithRoot(element)
     domNode.style.zIndex = '10'
-    // The card lives in an overlay widget, the zone only makes room: Monaco marks every view zone aria-hidden.
+    // WARN: Monaco marks every view zone aria-hidden, so the card lives in an overlay widget.
     const widget = {
       getDomNode: () => domNode,
       getId: () => 'tamery.ai-edit',

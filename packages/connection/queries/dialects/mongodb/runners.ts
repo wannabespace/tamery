@@ -135,7 +135,8 @@ const COLLECTION_RUNNERS: Record<CollectionMethod, Runner<Collection>> = {
       'name',
       await run.target.createIndex(
         run.args[0] as IndexSpecification,
-        withOptions(run.args[1], run)
+        document(run.args[1]),
+        run.options
       )
     ),
   deleteMany: async (run) => {

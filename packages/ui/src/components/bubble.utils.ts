@@ -11,10 +11,10 @@ export const bubbleVariants = cva(
         default: `*:data-[slot=bubble-content]:bg-primary *:data-[slot=bubble-content]:text-primary-foreground [&>[data-slot=bubble-content]:is(button,a):hover]:bg-primary/80`,
         destructive: `*:data-[slot=bubble-content]:bg-destructive/15 *:data-[slot=bubble-content]:text-destructive [&>[data-slot=bubble-content]:is(button,a):hover]:bg-destructive/25`,
         ghost: `[&>[data-slot=bubble-content]:is(button,a):hover]:bg-foreground/5 [&>[data-slot=bubble-content]:is(button,a):hover]:text-foreground border-none *:data-[slot=bubble-content]:rounded-none *:data-[slot=bubble-content]:bg-transparent *:data-[slot=bubble-content]:p-0`,
-        muted: `*:data-[slot=bubble-content]:bg-muted [&>[data-slot=bubble-content]:is(button,a):hover]:bg-[color-mix(in_oklch,var(--muted),var(--foreground)_5%)]`,
+        muted: `*:data-[slot=bubble-content]:bg-muted [&>[data-slot=bubble-content]:is(button,a):hover]:bg-[color-mix(in_oklab,var(--muted),var(--foreground)_5%)]`,
         outline: `*:data-[slot=bubble-content]:border-border *:data-[slot=bubble-content]:bg-background [&>[data-slot=bubble-content]:is(button,a):hover]:bg-foreground/5 [&>[data-slot=bubble-content]:is(button,a):hover]:text-foreground`,
-        secondary: `*:data-[slot=bubble-content]:bg-secondary *:data-[slot=bubble-content]:text-secondary-foreground [&>[data-slot=bubble-content]:is(button,a):hover]:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)]`,
-        tinted: `*:data-[slot=bubble-content]:text-foreground *:data-[slot=bubble-content]:bg-[color-mix(in_oklch,var(--primary)_18%,var(--background))] [&>[data-slot=bubble-content]:is(button,a):hover]:bg-[color-mix(in_oklch,var(--primary)_26%,var(--background))]`,
+        secondary: `*:data-[slot=bubble-content]:bg-secondary *:data-[slot=bubble-content]:text-secondary-foreground [&>[data-slot=bubble-content]:is(button,a):hover]:bg-[color-mix(in_oklab,var(--secondary),var(--foreground)_5%)]`,
+        tinted: `*:data-[slot=bubble-content]:text-foreground *:data-[slot=bubble-content]:bg-[color-mix(in_oklab,var(--primary)_18%,var(--background))] [&>[data-slot=bubble-content]:is(button,a):hover]:bg-[color-mix(in_oklab,var(--primary)_26%,var(--background))]`,
       },
     },
   }

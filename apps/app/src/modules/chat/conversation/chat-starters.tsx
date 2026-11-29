@@ -80,7 +80,6 @@ const useStarters = () => {
   return isLoading || chats.length ? [] : FIRST_CHAT_STARTERS
 }
 
-/** Ways to start, under the empty chat's composer, until the user has chatted about this database; each sends a fuller prompt than its label. */
 export const ChatStarters = ({
   onStart,
 }: {

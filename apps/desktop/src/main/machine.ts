@@ -19,11 +19,9 @@ export type MachineProcessRequest =
   | {
       type: 'start'
       account: MachineAccount
-      /** The vault's key, which main keeps through `safeStorage` so the vault never asks the keychain itself. */
       key: string
       name: string
       port: number
-      /** An `https://` origin main checked, as `tamery machine --public-url` requires. */
       publicUrl: string | null
     }
   | { type: 'answer'; id: string; allowed: boolean }

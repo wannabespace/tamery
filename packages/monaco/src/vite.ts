@@ -5,8 +5,7 @@ const UNUSED_LANGUAGE =
   /^\.\/languages\/(?:features\/(?:css|html|typescript)|definitions\/(?!xml\/)[^/]+)\/register\.js$/u
 const NO_LANGUAGE = '\0tamery-monaco-no-language'
 
-// Drops every stock Monaco language but JSON and XML: an editor that needs another one must be allowed here first.
-// Add it to optimizeDeps too, or dev keeps languages that production drops.
+// WARN: Drops every stock language but JSON and XML: allow a new one here and in optimizeDeps, or dev keeps what production drops.
 export const dropUnusedMonacoLanguages = (): Plugin => ({
   enforce: 'pre',
   load: (id) => (id === NO_LANGUAGE ? 'export {}' : null),
