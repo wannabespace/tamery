@@ -50,14 +50,14 @@ const flowStyle = {
   '--xy-controls-button-background-color-default': 'var(--color-popover)',
   '--xy-controls-button-background-color-hover-default': 'var(--color-accent)',
   '--xy-controls-button-border-color-default':
-    'color-mix(in oklch, var(--color-foreground) 6%, transparent)',
+    'color-mix(in oklab, var(--color-foreground) 6%, transparent)',
   '--xy-controls-button-color-default': 'var(--color-muted-foreground)',
   '--xy-controls-button-color-hover-default': 'var(--color-foreground)',
   '--xy-minimap-background-color-default': 'var(--color-popover)',
   '--xy-minimap-mask-background-color-default':
-    'color-mix(in oklch, var(--color-foreground) 6%, transparent)',
+    'color-mix(in oklab, var(--color-foreground) 6%, transparent)',
   '--xy-minimap-node-background-color-default':
-    'color-mix(in oklch, var(--color-foreground) 35%, transparent)',
+    'color-mix(in oklab, var(--color-foreground) 35%, transparent)',
 } as CSSProperties
 /* oxlint-enable shadcn/no-inline-styles */
 

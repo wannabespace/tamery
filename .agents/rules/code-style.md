@@ -1,6 +1,6 @@
 # Code standards (Ultracite)
 
-Ultracite (Oxlint + Oxfmt): `pnpm run check`, `pnpm run fix`, per file `pnpm oxlint --fix` + `pnpm oxfmt`.
+Ultracite (Oxlint + Oxfmt): `pnpm run check`, `pnpm run fix`, per file `pnpm oxlint --fix` + `pnpm oxfmt`. CI also runs `pnpm run check:deprecated` (type-aware `no-deprecated`) and `check:css-tokens`.
 
 - `oxlint.config.ts` turns a rule off only where the preset contradicts this repo, reason inline; a failing rule is a defect to fix. Find unused disables with `--report-unused-disable-directives`.
 - Lint vetoes: three-way values are an `if` chain (`no-nested-ternary`); an `indexOf(… as HTMLElement)` cast stays (`prefer-array-index-of`); object state is `[thing, setThing]`, destructured on the next line (`hook-use-state`).
@@ -34,7 +34,7 @@ Ultracite (Oxlint + Oxfmt): `pnpm run check`, `pnpm run fix`, per file `pnpm oxl
 - Seitu `useSubscription`s feeding effect deps stay separate: it deep-compares selector results.
 - **One subject per file**: a second component, a stateful hook, a layout branch or a helper set gets its own file, however short; 300 lines is the ceiling, not the trigger. Library plumbing goes to the package owning it (`@tamery/monaco`).
 - **Name a file after its subject**. One `utils.ts` per folder for unrelated one-offs; no nested `utils/` except an app's `src/utils/`.
-- **No deprecated API**: use what `@deprecated` names. `ensureQueryData` becomes `queryClient.query({ ...options, staleTime: 'static' })`; a prefetch is the same call in `silently()`.
+- A prefetch is `queryClient.query({ ...options, staleTime: 'static' })` in `silently()`.
 - **Use the dependency's exported type**, never rebuild it. A schema's type is `typeof schema.infer`.
 - **Absence is `null`**, never `undefined`: convert library `undefined` on entry (`?? null`); a meaningful state (loading) gets its own name; omittable props and params stay `?:`.
 - **`''` is never a placeholder**: use `null` or a `const` assigned once; `''` only where empty is a real value.

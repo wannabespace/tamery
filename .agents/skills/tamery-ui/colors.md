@@ -11,12 +11,12 @@
 
 ## Shadows
 
-Use the `--shadow-*` scale; never `shadow-[...]` or re-darkening at a call site (fix in globals). Control tiers (`2xs`–`sm`) stay near-invisible; elevated tiers are heavier in dark. Menu-like popups `shadow-xl`. Only the shadow shows which of two level-3 surfaces floats.
+Use the `--shadow-*` scale; never re-darken at a call site (fix in globals). Control tiers (`2xs`–`sm`) stay near-invisible; elevated tiers are heavier in dark. Menu-like popups `shadow-xl`. Only the shadow shows which of two level-3 surfaces floats.
 
 ## Accent, muted, and the tint rule
 
 - Emails use sRGB equivalents of the accent and light `muted-foreground`; fine print via `Base`'s `footnote`.
-- Filled buttons hover opaque: `color-mix` with `--foreground` `in oklab` (never alpha; never `in oklch`, which rotates hue).
+- Filled buttons hover opaque: `color-mix` with `--foreground`, never alpha.
 - `--accent` is the one hover surface: always `bg-accent`, never a tint or call-site colour; retune it per level in globals.
 - Rows and controls hover `bg-accent`; keyboard cursors and dense full-bleed lists use `bg-foreground/10`.
 - Rows on the translucent canvas hover `bg-foreground/5` and latch `/10` (`ghost-faint`); controls there keep solid fills.
@@ -40,8 +40,8 @@ Cursor, draft, error and selection share one square overlay inside the cell, str
 
 ## Token definitions in globals
 
-- Colour tokens are literal `oklch()`, never `var(--other)` (aliases inherit later alpha); only `--body` uses `var(--surface-alpha)`. `.dark` holds only differing values.
-- Only `--body` is translucent; `--background` stays opaque (reused as paint). No `bg-body/N`; never `--body` as text, ring or border (except `apps/main`'s shell mask). Dark translucent `--body` must stay below level 2 over the brightest wallpaper.
+- `.dark` holds only differing values.
+- Only `--body` is translucent; `--background` stays opaque (reused as paint). No `bg-body/N`. Dark translucent `--body` must stay below level 2 over the brightest wallpaper.
 - Modals and fullscreen are opaque: `:not(:has([data-slot$='-overlay']))` and `:not(.window-fullscreen, .opaque)` on the same rules. Re-check if a virtualized list ever renders `data-slot` per row.
 
 ## Text selection

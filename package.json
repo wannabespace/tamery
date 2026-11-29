@@ -15,6 +15,7 @@
     "x": "bun scripts/run-script.ts",
     "check": "ultracite check",
     "check:agent-docs": "bun scripts/check-agent-docs.ts",
+    "check:css-tokens": "bun scripts/check-css-tokens.ts",
     "check:deprecated": "oxlint -c oxlint.deprecated.config.ts",
     "fix": "ultracite fix",
     "icons": "resize-images icons.config.ts",

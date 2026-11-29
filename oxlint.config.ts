@@ -28,6 +28,14 @@ const restrictedClasses = [
     message: 'No pixel font sizes: add a rem token in `@theme`.',
     pattern: String.raw`(^|:)!?text-\[(length:)?[\d.]+px\]!?$`,
   },
+  {
+    message: 'color-mix in oklch rotates hue: mix in oklab.',
+    pattern: 'color-mix\\(in_oklch',
+  },
+  {
+    message: '`--body` is never a text, ring or border colour.',
+    pattern: String.raw`(^|:)!?(text|caret|decoration|outline|divide|border(-[xytrblse])?|(inset-)?ring(-offset)?)-body(/|!|$)`,
+  },
 ]
 
 const cursorPointer = {

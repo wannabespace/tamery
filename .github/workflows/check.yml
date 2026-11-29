@@ -65,6 +65,9 @@ jobs:
       - name: Check agent docs
         run: pnpm run check:agent-docs
 
+      - name: Check CSS tokens
+        run: pnpm run check:css-tokens
+
       - name: Check deprecated APIs
         run: pnpm run check:deprecated
 

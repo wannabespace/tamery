@@ -3,11 +3,11 @@
 }
 
 .monaco-editor .sql-active-band {
-  background-color: color-mix(in oklch, var(--foreground) 6%, transparent);
+  background-color: color-mix(in oklab, var(--foreground) 6%, transparent);
 }
 
 .monaco-editor .ai-edit-band {
-  background-color: color-mix(in oklch, var(--primary) 12%, transparent);
+  background-color: color-mix(in oklab, var(--primary) 12%, transparent);
 }
 
 /* Set Monaco's vars, not the properties: its stylesheet is injected at runtime, after this one, and wins ties. */
