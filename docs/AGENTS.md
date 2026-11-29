@@ -1,16 +1,8 @@
-# Documentation project instructions
+# Documentation style
 
-## About this project
+Where docs live and when to update them: `.agents/rules/documentation.md`. Terms: `.agents/rules/domain.md`.
 
-- MDX pages with YAML frontmatter, rendered by `apps/docs`; nav in `docs.json`.
-- `keywords` frontmatter: search-only synonyms not in the title or description (`erd`); omit when none fit.
-
-## Terminology
-
-Domain terms: `.agents/rules/domain.md`.
-
-## Style preferences
-
+- `keywords` frontmatter holds search-only synonyms not in the title or description (`erd`); omit it when none fit.
 - English, for a Tamery user; the shortest path to finishing the task.
 - Open with what it does and how to open it; numbered setup steps, tables for choices.
 - Only shipped behavior verified in code; no internals or future features.

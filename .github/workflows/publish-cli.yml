@@ -169,7 +169,7 @@ jobs:
         run: bun scripts/pack-npm.ts
 
       # Trusted publishing (OIDC through `id-token: write`, provenance included), so no token: each package names this
-      # workflow as its trusted publisher (`monorepo.md`). Platform packages first, so the main package never points at a
+      # workflow as its trusted publisher (`apps/cli/RELEASING.md`). Platform packages first, so the main package never points at a
       # version that is not on npm yet. A version already on npm is skipped, so a rerun finishes what a failed one started.
       - name: Publish to npm
         working-directory: apps/cli/dist/npm

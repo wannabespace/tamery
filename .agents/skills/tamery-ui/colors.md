@@ -6,7 +6,7 @@
 
 - Level-2/3 boxes: `rounded-xl` + `ring ring-foreground/4`, never `border` (takes layout) or `ring-1`.
 - Popups are opaque `bg-popover` ([gotchas.md](gotchas.md)); dark `--popover` stays between the pane and `--input`.
-- A card on a level-2 pane is level 3 (`--card` equals `--background`). The connection list is level 3.
+- A card on a level-2 pane is level 3 (`--card` equals `--background`).
 - A grid's sticky header and pinned cells paint `bg-grid-surface`; a non-pane host sets `--grid-surface`.
 
 ## Shadows
@@ -23,7 +23,7 @@ Use the `--shadow-*` scale; never `shadow-[...]` or re-darkening at a call site 
 - Controls inside an accent-hovering row use `ghost-faint`(`-muted`); ghost controls on tinted surfaces use `ghost-tint`(`-muted`).
 - `--secondary` must stay visible on hovered rows; retune it with `--accent`.
 - `--muted` is static fills only, never hover or code blocks. Skeletons are `bg-foreground/10`.
-- Toggles latch via `aria-pressed`, never a className or `text-primary`.
+- Toggles latch via `aria-pressed`, never a className or `text-primary`. A calendar range's middle takes the latched tint, never `bg-muted` (it vanishes on a popover).
 - Kit variants used as links carry `[a]:text-foreground`; one without a rest text colour renders blue.
 - Selected rows are never `bg-primary`: sidebar menus use weight 550 over `bg-foreground/5`, other lists `bg-foreground/10`. List rows never draw a focus ring; focus is the cursor fill.
 - In a sidebar menu `text-primary/75` marks tables only.

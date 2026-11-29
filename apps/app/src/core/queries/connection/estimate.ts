@@ -25,7 +25,7 @@ const postgresPlan = type([
 ]).pipe(([{ Plan }]) => Plan)
 
 // oxlint-disable-next-line tamery/no-comments
-// Only a statement that opens with a data verb: EXPLAIN takes no `ANALYZE …` or procedure call that would make it run. Planning can still call its functions (architecture.md → MCP server).
+// Only a statement that opens with a data verb: EXPLAIN takes no `ANALYZE …` or procedure call that would make it run. Planning can still call its functions (security.md → MCP server).
 const ESTIMATED_COMMANDS = new Set([
   'DELETE',
   'INSERT',

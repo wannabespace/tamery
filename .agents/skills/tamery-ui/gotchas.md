@@ -7,15 +7,15 @@ Upstream traps and the house answer to each. Read before debugging a kit compone
 - `CommandDialog` is only a Dialog shell: wrap contents in `<Command>` or cmdk crashes.
 - `CommandItem`'s check takes space only with `data-checked`. Right-aligned meta goes in `CommandShortcut`; row actions in flow after a `flex-1 min-w-0` block, never absolute. Items mounting mid-search need `value`.
 - A `Command` without `CommandInput` focuses its root on mount, or arrows are dead.
-- A focusable control in a `CommandItem`: `tabIndex={-1}`, `preventDefault` on pointerdown, refocus `CommandInput` in `onSelect`.
-- cmdk 1.1.1: groups never reorder by score (`shouldFilter={false}` + `defaultFilter`); the highlight is lost when it unmounts with siblings, so query-fed lists control `value` with a first-option fallback; a controlled `value` scrolls one step behind, so scroll the highlighted row from its callback ref.
+- A focusable control in a `CommandItem`: `tabIndex={-1}`, `preventDefault` on pointerdown, `stopPropagation` on `onPointerDown` *and* `onClick` (cmdk selects on click), refocus `CommandInput` in `onSelect`.
+- cmdk 1.1.1: groups never reorder by score (`shouldFilter={false}` + `defaultFilter`); the highlight is lost when it unmounts with siblings, so query-fed lists control `value` with a first-option fallback; a controlled `value` scrolls one step behind, so scroll the highlighted row from its callback ref; it scrolls only on its own keys, so a menu driven from a textarea scrolls its highlight itself.
 - `PopoverContent` defaults to a padded `w-72` form box; menu-like popovers need `padding` and usually `w-auto`.
 - `DropdownMenuLabel` needs a `DropdownMenuGroup` parent.
 - `Menu.Item` closes on click (toggles: `closeOnClick={false}`); `NavigationMenu.Link` does not (navbar links pass `closeOnClick`).
 - `render` puts children inside. Non-button triggers need `nativeButton={false}` + `aria-label`, as does `<Button render={<a/>}>`. A render wrapper owns position and shape, never the surface.
 - Orientation is `data-orientation`; rewrite vendored `data-vertical:`. A fixed-height vertical separator passes `h-4!`.
 - `Tabs.Panel` at a `0s` transition never unmounts the exiting panel: render only the active one.
-- A popup root mounting already open skips its entrance: a dialog or drawer root sits above any keyed body.
+- A popup root mounting already open skips its entrance: a dialog or drawer root sits above any keyed body. Keep the body inside the portal so it unmounts on close, or its hotkeys fire against a closed panel.
 - A `Select` trigger is never narrower than its longest option; pass `size` to trigger and content. Its popup overlays the trigger, so `ItemText` and `select-value` share one inner layout.
 - `backdrop-filter` inside a `Positioner` renders unblurred, so popups are opaque; glass only on non-portaled chrome.
 - `Combobox` `items` must be referentially stable.
@@ -42,6 +42,12 @@ Upstream traps and the house answer to each. Read before debugging a kit compone
 - `TooltipTrigger` replaces `data-slot`: select `button`, not `[data-slot=button]`.
 - Input-group end buttons inset by `--button-size`: a new button size or raw addon button sets it.
 - An un-gated tooltip appearing under the cursor makes its trigger hover flicker.
+- Tooltips never nest triggers; multi-node content is one block child (`TooltipContent` is `inline-flex`).
+- A popup whose anchor scrolls out hides with `display` (it would slide to the window edge), never `invisible` (`visibility` rides a child's `transition-all`).
+- A `steps` slider's thumb ring is plain ring classes: `focus-ring`'s `transition-none` makes it jump while the fill glides.
+- A vertical `Attachment` never pairs with `sm`/`xs`: their media width beats `w-full`.
+- A stretched `ItemLink` keeps other controls as siblings, never nested in the anchor.
+- TanStack Form marks a field touched on every set: cascade resets use `setFieldValue(…, { dontUpdateMeta: true })`.
 
 ## Focus, keyboard, input
 
@@ -50,7 +56,8 @@ Upstream traps and the house answer to each. Read before debugging a kit compone
 - React Flow strips node outlines: cards use `in-[[aria-roledescription=node]:focus-visible]:focus-ring`.
 - Form pages focus the first required field by id, never a "first input" query; paste-first pages focus the page.
 - Hotkeys always `preventDefault()`; ⌘ vs Ctrl via `getOS(navigator.userAgent)`.
-- A `target`-scoped hotkey hears every descendant: gate container-only bindings on the container holding focus.
+- A `target`-scoped hotkey hears every descendant and goes deaf when the focused control unmounts: tab-wide shortcuts bind app-wide (`useHotkeys`, `ignoreInputs`, no `target`); gate container-only bindings on the container holding focus.
+- A menu action that swaps out its own trigger passes `finalFocus`, or base-ui's fallback steals focus.
 - Page-sized scrollers and `tabIndex={-1}` containers are `outline-none`.
 - A scrolling popup takes initial focus on the scroller itself.
 - An overflowing scroller with nothing tabbable becomes a Tab stop: give it `tabIndex={-1}`.
@@ -102,10 +109,12 @@ Upstream traps and the house answer to each. Read before debugging a kit compone
 - Table skeletons pin the real column widths (`ch` bars, same width classes).
 - A server-rendered virtual grid needs `initialRect`; column `var()`s carry size fallbacks.
 
-## Code rendering (streamdown, shiki, Monaco)
+## Code rendering
 
 - Streamdown needs its `@source` in globals. `ResponseCodeBlock` takes over via `components.code` (branch on `'data-block' in props`, drop `node`).
 - Streamdown ships its own spacing: `Response`'s prose replaces it, lists `list-outside`.
+- Streamed answers use `smoothStream()` and no text animation: Streamdown's `animated` breaks streamed Markdown, and passing `streaming` restarts the per-block fade.
+- App behaviour reaches answer Markdown through `Response` slots passed by context: a per-render `components` map remounts every block each chunk.
 - Call `@streamdown/code`'s `highlight` only from `subscribe`.
 - Shiki dark needs the globals `!important` rule; keep `data-slot="code-block"`.
 - Monaco language: `languageIds[dialect]` from `@tamery/monaco/query-language`, never `"sql"` (stock languages are dropped). Keep Monaco themes in step with shiki.
@@ -135,3 +144,5 @@ Upstream traps and the house answer to each. Read before debugging a kit compone
 - Unsized icons take the host's size: icons that keep theirs carry `size-*`.
 - React bubbles portal clicks to parents: check `currentTarget.contains(target)`.
 - Base UI reads a function `anchor` once: pass the element.
+- The `Toaster` portals to `document.body`: `#root` is `isolate`, so nothing inside it paints over body portals; its `z-60` sits under the window-too-small cover.
+- A truncated value over a row link is its own `tabIndex={-1}` link as tooltip trigger, never a `pointer-events-auto` span (a dead spot).
