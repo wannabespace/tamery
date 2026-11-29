@@ -3,7 +3,7 @@
 | Topic | Rule |
 | --- | --- |
 | API layer | oRPC, not REST or tRPC (`api.md`). |
-| Effect | API code, module by module, and the app's query transport, Machine, sync, saved connections and device key on one runtime, `src/lib/runtime.ts` (`effect.md`); everything else stays on promises. |
+| Effect | API code, module by module, and the app's query transport, Machine, sync, saved connections, device key and SQL runner on one runtime, `src/lib/runtime.ts` (`effect.md`); everything else stays on promises. |
 | Client state | TanStack DB collections, not Zustand or React Context for data. `useLiveQuery({ query })`; `queryKey` only for `.fn.where`/opaque queries or a measured hot path. |
 | Cloud DB ORM | Drizzle (`packages/db`), not raw SQL or Prisma. |
 | Runtime | Bun for servers; Node 22+ as fallback. |
@@ -133,7 +133,7 @@ React Compiler covers `apps/app`, `apps/main`, `apps/share` and their packages.
 - Tabs live in `connectionResourceStore.tabs` (`~/core/connection/stores`); a tab's type lives in its id alone. A tab id is readable and the only route param; an unmatched id is closed.
 - `$tabId`'s `beforeLoad` stays pure (it runs on hover preload).
 - The resource page leaves for the dashboard when its connection row disappears (a refetch would throw). Leaving a tab whose object is gone: remove the tab before navigating to the index.
-- Runner state is per tab, never on the resource store. Visualizer DDL drafts are memory-only per resource.
+- Runner state is per tab, never on the resource store. A run is a fiber in `RunnerRuns`, keyed by tab: Stop and closing the tab interrupt it (the transport cancels the statement); an open transaction outlives its run. Visualizer DDL drafts are memory-only per resource.
 - Which Navigator list is up is never persisted: every reload opens on Tables.
 - A new `connectionResourceType` key may be required (seitu fills it from defaults); changing a key's `typeof` drops it.
 

@@ -1,6 +1,5 @@
 import { ArrowTurnBackwardIcon, Tick02Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { toError } from '@tamery/shared/utils'
 import { Button } from '@tamery/ui/components/button'
 import { Separator } from '@tamery/ui/components/separator'
 import {
@@ -8,9 +7,11 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@tamery/ui/components/tooltip'
-import { Result } from 'better-result'
+import { Effect } from 'effect'
 import { useSubscription } from 'seitu/react'
 import { toast } from 'sonner'
+
+import { runtime } from '~/lib/runtime'
 
 import { useRunnerTab } from '../lib/store'
 import { runnerTransaction } from '../lib/transaction'
@@ -39,16 +40,15 @@ export const TransactionControls = ({ disabled }: { disabled: boolean }) => {
     return null
   }
 
-  const end = async (reason: keyof typeof endings) => {
-    const result = await Result.tryPromise(() =>
-      runnerTransaction.close(tab, reason)
+  const end = (reason: keyof typeof endings) =>
+    runtime.runPromise(
+      runnerTransaction.close(tab, reason).pipe(
+        Effect.match({
+          onFailure: (error) => toast.error(error.message),
+          onSuccess: () => toast.success(endings[reason].done),
+        })
+      )
     )
-    if (result.isErr()) {
-      toast.error(toError(result.error.cause).message)
-    } else {
-      toast.success(endings[reason].done)
-    }
-  }
 
   return (
     <>

@@ -1,10 +1,10 @@
 import type { Dialect } from '@tamery/shared/enums/connection-type'
 import { isSqlDialect } from '@tamery/shared/enums/connection-type'
-import { silently, toError } from '@tamery/shared/utils'
+import { toError } from '@tamery/shared/utils'
 import type { Statement } from '@tamery/sql'
 import { dialects, statementsFromTokens, unwrapTransaction } from '@tamery/sql'
 import { type } from 'arktype'
-import { Result } from 'better-result'
+import { Effect, Exit, Match, Option } from 'effect'
 import { memoize } from 'memoza'
 import { createStore } from 'seitu'
 import { createWebStorageValue } from 'seitu/web'
@@ -19,9 +19,9 @@ import { createDialectProvider } from '~/core/runtime/dialects/driver'
 import { getQueryLanguage } from '~/core/runtime/language'
 import type { QueryParams } from '~/core/runtime/query'
 import { posthog } from '~/lib/posthog'
-import { runtime } from '~/lib/runtime'
 import { plural } from '~/utils/plural'
 
+import { SessionRefused } from './errors'
 import type { RunnerStatement } from './run'
 import type { RunnerTab } from './store'
 
@@ -35,10 +35,6 @@ interface OpenTransaction {
 }
 
 type CloseReason = 'commit' | 'ended' | 'rollback' | 'tab_closed'
-
-export class SessionRefusedError extends Error {
-  override name = 'SessionRefusedError'
-}
 
 const state = memoize((_tab: RunnerTab) =>
   createStore<OpenTransaction | null>(null)
@@ -59,7 +55,7 @@ if (lostTxCount > 0) {
   })
 }
 
-const close = async (tab: RunnerTab, reason: CloseReason) => {
+const close = Effect.fn(function* close(tab: RunnerTab, reason: CloseReason) {
   const open = state(tab).get()
   if (!open) {
     return
@@ -68,69 +64,72 @@ const close = async (tab: RunnerTab, reason: CloseReason) => {
   const { connectionResource, dialect, provider, ran, txId } = open
   openTxIds.set((ids) => ids.filter((id) => id !== txId))
   posthog.capture('transaction_close', { reason, type: dialect })
-  try {
-    if (reason === 'commit') {
-      await runtime.runPromise(provider.commitTransaction({ txId }))
-    } else if (reason !== 'ended') {
-      await runtime.runPromise(provider.rollbackTransaction({ txId }))
-    }
-  } finally {
-    refreshAfterRun(
-      connectionResource,
-      dialect,
-      ran.map((statement) => statement.text).join(';\n')
+  yield* Match.value(reason).pipe(
+    Match.when('commit', () => provider.commitTransaction({ txId })),
+    Match.when('ended', () => Effect.void),
+    Match.orElse(() => provider.rollbackTransaction({ txId })),
+    Effect.ensuring(
+      Effect.sync(() =>
+        refreshAfterRun(
+          connectionResource,
+          dialect,
+          ran.map((statement) => statement.text).join(';\n')
+        )
+      )
     )
-  }
-}
+  )
+})
 
-const open = async (
+const open = Effect.fn(function* openTransaction(
   tab: RunnerTab,
   connectionResource: ConnectionResource,
   params: QueryParams
-) => {
+) {
   const provider = createDialectProvider(params.dialect, params)
-  const session = await Result.tryPromise(() =>
-    runtime.runPromise(provider.openSession())
+  // WARN: A run interrupted while the session connects never reaches the registration, so the release rolls the session back; a newer run may already hold the tab's.
+  return yield* Effect.acquireUseRelease(
+    provider.openSession().pipe(
+      Effect.mapError(
+        (error) =>
+          new SessionRefused({
+            message: `The transaction could not stay open (${toError(error).message}). Run the whole block with Run all, or select it, to use the app's own connection.`,
+          })
+      )
+    ),
+    ({ txId }) =>
+      Effect.sync(() => {
+        state(tab).set({
+          connectionResource,
+          dialect: params.dialect,
+          failed: false,
+          provider,
+          ran: [],
+          txId,
+        })
+        openTxIds.set((ids) => [...ids, txId])
+        posthog.capture('transaction_open', { type: params.dialect })
+        return txId
+      }),
+    ({ txId }, exit) =>
+      Exit.isFailure(exit)
+        ? provider.rollbackTransaction({ txId }).pipe(Effect.ignore)
+        : Effect.void
   )
-  if (session.isErr()) {
-    throw new SessionRefusedError(
-      `The transaction could not stay open (${toError(session.error.cause).message}). Run the whole block with Run all, or select it, to use the app's own connection.`
-    )
-  }
-  const { txId } = session.value
-  // WARN: A newer run aborted this one while it connected and may already hold the tab's session.
-  if (params.signal?.aborted) {
-    await silently(() =>
-      runtime.runPromise(provider.rollbackTransaction({ txId }))
-    )
-    params.signal.throwIfAborted()
-  }
-  state(tab).set({
-    connectionResource,
-    dialect: params.dialect,
-    failed: false,
-    provider,
-    ran: [],
-    txId,
-  })
-  openTxIds.set((ids) => [...ids, txId])
-  posthog.capture('transaction_open', { type: params.dialect })
-  return txId
-}
+})
 
-const sync = async (
+const sync = Effect.fn(function* sync(
   tab: RunnerTab,
   txId: string,
   last: { failed: boolean; text: string }
-) => {
+) {
   const current = state(tab).get()
   if (current?.txId !== txId) {
     return
   }
-  const status = await Result.tryPromise(() =>
-    runtime.runPromise(current.provider.transactionStatus({ txId }))
-  )
-  if (status.isErr()) {
+  const status = yield* current.provider
+    .transactionStatus({ txId })
+    .pipe(Effect.option)
+  if (Option.isNone(status)) {
     return
   }
   if (status.value === 'ended') {
@@ -147,7 +146,7 @@ const sync = async (
         description: 'The database committed it implicitly',
       })
     }
-    await close(tab, 'ended')
+    yield* close(tab, 'ended')
     return
   }
   const failed = status.value === 'failed'
@@ -158,9 +157,9 @@ const sync = async (
     })
   }
   state(tab).set((item) => item && { ...item, failed })
-}
+})
 
-const run = async ({
+const run = Effect.fn(function* run({
   connectionResource,
   params,
   statement,
@@ -170,33 +169,30 @@ const run = async ({
   params: QueryParams
   statement: RunnerStatement
   tab: RunnerTab
-}): Promise<ResultSet[]> => {
+}) {
   const language = getQueryLanguage(params.dialect)
   const txId =
     state(tab).get()?.txId ??
     (language.transactions && language.leavesTransactionOpen(statement.text)
-      ? await open(tab, connectionResource, params)
+      ? yield* open(tab, connectionResource, params)
       : null)
   if (!txId) {
-    return runtime.runPromise(
-      statementQuery(statement.text, params.dialect).run(params),
-      { signal: params.signal }
-    )
+    return yield* Effect.try({
+      catch: toError,
+      try: () => statementQuery(statement.text, params.dialect),
+    }).pipe(Effect.andThen((query) => query.run(params)))
   }
   const sets: ResultSet[] = []
-  const last = { failed: true, text: statement.text }
-  try {
-    // WARN: One statement at a time: MySQL rejects several in one string.
+  let lastText = statement.text
+  // WARN: One statement at a time: MySQL rejects several in one string.
+  yield* Effect.gen(function* inTransaction() {
     for (const part of language.split(statement.text, {
       groupTransactions: false,
     })) {
-      last.text = part.text
-      // oxlint-disable-next-line no-await-in-loop -- statements run in order on the session's connection
-      const partSets = await runtime.runPromise(
-        customQuery({ query: part.text }).run({ ...params, txId }),
-        { signal: params.signal }
+      lastText = part.text
+      sets.push(
+        ...(yield* customQuery({ query: part.text }).run({ ...params, txId }))
       )
-      sets.push(...partSets)
       state(tab).set(
         (current) =>
           current && {
@@ -208,12 +204,13 @@ const run = async ({
           }
       )
     }
-    last.failed = false
-  } finally {
-    await sync(tab, txId, last)
-  }
+  }).pipe(
+    Effect.onExit((exit) =>
+      sync(tab, txId, { failed: Exit.isFailure(exit), text: lastText })
+    )
+  )
   return sets
-}
+})
 
 const step = ({
   dialect,
