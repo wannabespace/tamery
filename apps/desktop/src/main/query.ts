@@ -13,10 +13,11 @@ import { tunnelForwarding } from '@tamery/connection/ssh/tunnel'
 import { isConnectionError } from '@tamery/shared/connections'
 import type { Dialect } from '@tamery/shared/enums/connection-type'
 import { logDriverError } from '@tamery/shared/sanitize-log'
-import { Effect } from 'effect'
+import { Deferred, Effect, Exit, FiberMap, Match, Queue, Stream } from 'effect'
 
 import type { CopyDatabaseRequest } from './copy-database'
 import { copyDatabase } from './copy-database'
+import { causeMessage } from './errors'
 
 export type QueryProcessRequest =
   | {
@@ -44,76 +45,101 @@ export type QueryProcessReply =
 const reply = (message: QueryProcessReply) =>
   process.parentPort.postMessage(message)
 
-const hostKeyAnswers = new Map<number, (trusted: boolean) => void>()
-const copies = new Map<string, AbortController>()
+const hostKeyAnswers = new Map<number, Deferred.Deferred<boolean>>()
 let nextHostKeyId = 0
 
-const perform = async (
-  data: Extract<QueryProcessRequest, { type: 'call' | 'copyDatabase' }>
-) => {
-  if (data.type === 'call') {
-    return queryRuntime.runPromise(
-      toQueryOutcome(
-        Effect.andThen(Executor, (executor) =>
-          (
-            executor[data.method] as (
-              args: unknown
-            ) => Effect.Effect<unknown, DriverError>
-          )(data.args)
-        ).pipe(Effect.provide(Executors.get(data.dialect)))
-      )
-    )
-  }
-  const controller = new AbortController()
-  copies.set(data.request.id, controller)
-  await copyDatabase(
-    data.request,
-    (line) => reply({ id: data.id, line, type: 'copyLog' }),
-    controller.signal
-  ).finally(() => copies.delete(data.request.id))
-  return null
-}
+const askHostKey = Effect.fn(function* askHostKey(
+  prompt: Parameters<ConfirmHostKey>[0]
+) {
+  const hostKeyId = nextHostKeyId
+  nextHostKeyId += 1
+  const answer = yield* Deferred.make<boolean>()
+  hostKeyAnswers.set(hostKeyId, answer)
+  reply({ hostKeyId, prompt, type: 'hostKey' })
+  return yield* Deferred.await(answer).pipe(
+    Effect.ensuring(Effect.sync(() => hostKeyAnswers.delete(hostKeyId)))
+  )
+})
 
 forwarding.use((connectionString) =>
-  tunnelForwarding(connectionString, (prompt) => {
-    const hostKeyId = nextHostKeyId
-    nextHostKeyId += 1
-    const answer = Promise.withResolvers<boolean>()
-    hostKeyAnswers.set(hostKeyId, answer.resolve)
-    reply({ hostKeyId, prompt, type: 'hostKey' })
-    return answer.promise
-  })
+  tunnelForwarding(connectionString, (prompt) =>
+    queryRuntime.runPromise(askHostKey(prompt))
+  )
 )
 
-process.parentPort.on(
-  'message',
-  async ({ data }: { data: QueryProcessRequest }) => {
-    if (data.type === 'resetTransactions') {
-      await queryRuntime.runPromise(
-        Effect.andThen(Transactions, (transactions) => transactions.reset)
+const execute = ({
+  args,
+  dialect,
+  method,
+}: Extract<QueryProcessRequest, { type: 'call' }>) =>
+  toQueryOutcome(
+    Effect.andThen(Executor, (executor) =>
+      (
+        executor[method] as (
+          args: unknown
+        ) => Effect.Effect<unknown, DriverError>
+      )(args)
+    ).pipe(Effect.provide(Executors.get(dialect)))
+  )
+
+// WARN: A cancelled copy still answers, or its caller never settles.
+const respond =
+  (id: number) =>
+  <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+    effect.pipe(
+      Effect.onExit((exit) =>
+        Effect.sync(() =>
+          reply(
+            Exit.isSuccess(exit)
+              ? { id, result: exit.value, type: 'result' }
+              : { error: causeMessage(exit.cause), id, type: 'error' }
+          )
+        )
       )
-      return
-    }
-    if (data.type === 'cancelCopy') {
-      copies.get(data.copyId)?.abort()
-      return
-    }
-    if (data.type === 'hostKey') {
-      hostKeyAnswers.get(data.hostKeyId)?.(data.trusted)
-      hostKeyAnswers.delete(data.hostKeyId)
-      return
-    }
-    try {
-      reply({ id: data.id, result: await perform(data), type: 'result' })
-    } catch (error) {
-      reply({
-        error: error instanceof Error ? error.message : String(error),
-        id: data.id,
-        type: 'error',
-      })
-    }
+    )
+
+const requests = Stream.callback<QueryProcessRequest>((queue) => {
+  const listener = ({ data }: { data: QueryProcessRequest }) => {
+    Queue.offerUnsafe(queue, data)
   }
-)
+  return Effect.acquireRelease(
+    Effect.sync(() => process.parentPort.on('message', listener)),
+    () => Effect.sync(() => process.parentPort.off('message', listener))
+  )
+})
+
+const serve = Effect.gen(function* serve() {
+  const copies = yield* FiberMap.make<string>()
+  const handle = Match.type<QueryProcessRequest>().pipe(
+    Match.discriminators('type')({
+      call: (call) => respond(call.id)(execute(call)),
+      cancelCopy: ({ copyId }) => FiberMap.remove(copies, copyId),
+      copyDatabase: ({ id, request: copy }) =>
+        FiberMap.run(
+          copies,
+          copy.id,
+          copyDatabase(copy, (line) =>
+            reply({ id, line, type: 'copyLog' })
+          ).pipe(Effect.as(null), respond(id))
+        ),
+      hostKey: ({ hostKeyId, trusted }) =>
+        Effect.sync(() => {
+          const answer = hostKeyAnswers.get(hostKeyId)
+          if (answer) {
+            Deferred.doneUnsafe(answer, Exit.succeed(trusted))
+          }
+        }),
+      resetTransactions: () =>
+        Effect.andThen(Transactions, (transactions) => transactions.reset),
+    }),
+    Match.exhaustive
+  )
+  yield* Stream.runForEach(requests, (request) =>
+    Effect.forkScoped(handle(request), { startImmediately: true })
+  )
+})
+
+queryRuntime.runFork(Effect.scoped(serve))
 
 process.on('uncaughtException', (error) => {
   if (isConnectionError(error)) {

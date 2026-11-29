@@ -1,49 +1,42 @@
-import { once } from 'node:events'
-
 import type { McpReply, McpRequest, McpSource } from '@tamery/shared/mcp'
+import { Effect } from 'effect'
 import { BrowserWindow, MessageChannelMain } from 'electron'
 
-const ask = async (
-  window: BrowserWindow,
-  request: McpRequest,
-  signal: AbortSignal
-): Promise<McpReply> => {
-  signal.throwIfAborted()
-  const { port1, port2 } = new MessageChannelMain()
-  const closed = new AbortController()
-  const abort = () => port1.postMessage('abort')
-  port1.once('close', () => closed.abort())
-  signal.addEventListener('abort', abort, { once: true })
-  port1.start()
-  window.webContents.postMessage('mcp.request', request, [port2])
-  try {
-    const [{ data }] = await once(port1, 'message', {
-      signal: AbortSignal.any([signal, closed.signal]),
-    })
-    port1.close()
-    return data
-  } catch (askError) {
-    throw closed.signal.aborted
-      ? new Error('The Tamery window closed before answering.')
-      : askError
-  } finally {
-    signal.removeEventListener('abort', abort)
-  }
-}
+import { McpFailed } from '../errors'
 
-export const askRenderer = async <Method extends McpRequest['method']>(
-  request: Extract<McpRequest, { method: Method }>,
-  signal: AbortSignal
-) => {
-  for (const window of BrowserWindow.getAllWindows()) {
-    // oxlint-disable-next-line no-await-in-loop -- sequential: the first window serving answers, the rest are never asked
-    const reply = await ask(window, request, signal)
-    if ('error' in reply) {
-      throw new Error(reply.error)
+const ask = (window: BrowserWindow, request: McpRequest) =>
+  Effect.callback<McpReply, McpFailed>((resume) => {
+    const { port1, port2 } = new MessageChannelMain()
+    port1.once('message', ({ data }: { data: McpReply }) => {
+      resume(Effect.succeed(data))
+      port1.close()
+    })
+    port1.once('close', () =>
+      resume(
+        Effect.fail(
+          new McpFailed({
+            message: 'The Tamery window closed before answering.',
+          })
+        )
+      )
+    )
+    port1.start()
+    window.webContents.postMessage('mcp.request', request, [port2])
+    return Effect.sync(() => port1.postMessage('abort'))
+  })
+
+export const askRenderer = <Method extends McpRequest['method']>(
+  request: Extract<McpRequest, { method: Method }>
+) =>
+  Effect.gen(function* askWindows() {
+    for (const window of BrowserWindow.getAllWindows()) {
+      const reply = yield* ask(window, request)
+      if ('error' in reply) {
+        return yield* new McpFailed({ message: reply.error })
+      }
+      if ('result' in reply) {
+        return reply.result as Awaited<ReturnType<McpSource[Method]>>
+      }
     }
-    if ('result' in reply) {
-      return reply.result as Awaited<ReturnType<McpSource[Method]>>
-    }
-  }
-  throw new Error('Open Tamery and sign in first.')
-}
+    return yield* new McpFailed({ message: 'Open Tamery and sign in first.' })
+  })

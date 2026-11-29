@@ -1,5 +1,4 @@
 import { createHash, randomBytes } from 'node:crypto'
-import { once } from 'node:events'
 import { readFileSync, rmSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -8,8 +7,21 @@ import process from 'node:process'
 import { configFiles } from '@tamery/cli/src/config-files'
 import type { VaultAccount } from '@tamery/cli/src/vault'
 import { PORTS } from '@tamery/shared/ports'
-import { silently } from '@tamery/shared/utils'
 import { Result } from 'better-result'
+import {
+  Context,
+  Deferred,
+  Effect,
+  FiberHandle,
+  Latch,
+  Layer,
+  Match,
+  Option,
+  Queue,
+  Redacted,
+  Semaphore,
+  Stream,
+} from 'effect'
 import type { UtilityProcess } from 'electron'
 import {
   app,
@@ -19,6 +31,7 @@ import {
   utilityProcess,
 } from 'electron'
 
+import { MachineRefused } from '../errors'
 import type {
   MachineAccount,
   MachineProcessReply,
@@ -46,47 +59,40 @@ export type MachineState =
   | { status: 'failed'; message: string }
   | { status: 'on'; registerError: string | null; url: string }
 
-let state: MachineState = { status: 'off' }
-let child: UtilityProcess | null = null
-let id: string | null = null
-
 /** WARN: Its own folder, never the CLI's: a `tamery logout` there must not sign this app's machine out. */
 const getConfigDir = () => path.join(app.getPath('userData'), 'machine')
 
-const getVaultKey = async () => {
+const getVaultKey = Effect.gen(function* getVaultKey() {
   const wrapped = store.get('wrappedKey')
   if (wrapped) {
-    return safeStorage
-      .decryptStringAsync(Buffer.from(wrapped, 'base64'))
-      .then(({ result }) => result)
+    const { result } = yield* Effect.tryPromise(() =>
+      safeStorage.decryptStringAsync(Buffer.from(wrapped, 'base64'))
+    )
+    return Redacted.make(result)
   }
-  const key = randomBytes(KEY_BYTES).toString('base64')
-  const sealed = await safeStorage.encryptStringAsync(key)
+  const key = Redacted.make(randomBytes(KEY_BYTES).toString('base64'))
+  const sealed = yield* Effect.tryPromise(() =>
+    safeStorage.encryptStringAsync(Redacted.value(key))
+  )
   store.set('wrappedKey', sealed.toString('base64'))
   return key
-}
+})
 
-const askApproval = async ({
-  code,
-  label,
-}: {
-  code: string
-  label: string
-}) => {
-  app.focus({ steal: true })
-  const { response } = await dialog.showMessageBox({
-    buttons: ['Don’t Allow', 'Allow'],
-    cancelId: 0,
-    defaultId: 0,
-    detail: `Allow ${label} to run queries on this computer, with its files, SSH keys and credentials? Only if Tamery shows ${code}.`,
-    message: 'Allow a browser to use this computer?',
-    type: 'question',
-  })
-  return response === 1
-}
+const askApproval = ({ code, label }: { code: string; label: string }) =>
+  Effect.promise(() => {
+    app.focus({ steal: true })
+    return dialog.showMessageBox({
+      buttons: ['Don’t Allow', 'Allow'],
+      cancelId: 0,
+      defaultId: 0,
+      detail: `Allow ${label} to run queries on this computer, with its files, SSH keys and credentials? Only if Tamery shows ${code}.`,
+      message: 'Allow a browser to use this computer?',
+      type: 'question',
+    })
+  }).pipe(Effect.map(({ response }) => response === 1))
 
-const send = (forked: UtilityProcess, request: MachineProcessRequest) =>
-  forked.postMessage(request)
+const send = (worker: UtilityProcess, request: MachineProcessRequest) =>
+  worker.postMessage(request)
 
 const readMachineId = () => {
   const saved = Result.try(() =>
@@ -98,245 +104,305 @@ const readMachineId = () => {
   return (saved.isOk() && saved.value.trim()) || null
 }
 
-/** WARN: Synchronous, so the snapshots every window receives arrive in the order main changed them. */
-const getStatus = () => ({
-  enabled: store.get('enabled'),
-  id,
-  publicUrl: store.get('publicUrl'),
-  turnedOff: store.get('turnedOff'),
-  ...state,
-})
-
-const publish = () => {
-  const status = getStatus()
-  for (const win of BrowserWindow.getAllWindows()) {
-    win.webContents.send('machine.status', status)
-  }
-  return status
-}
-
-const setState = (next: MachineState) => {
-  state = next
-  publish()
-}
-
 const hashToken = (token: string) =>
   createHash('sha256').update(token).digest('base64')
 
-const assertSignedIn = (account: VaultAccount) => {
+const assertSignedIn = Effect.fn(function* assertSignedIn(
+  account: VaultAccount
+) {
   if (hashToken(account.token) === store.get('signedOutToken')) {
-    throw new Error('You signed out. Sign in again to use this computer.')
+    return yield* new MachineRefused({
+      message: 'You signed out. Sign in again to use this computer.',
+    })
   }
-}
+})
 
-const signIn = (account: VaultAccount) => {
-  assertSignedIn(account)
-  const isNewOwner = store.get('accountId') !== account.id
-  if (isNewOwner) {
-    store.set({ accountId: account.id, publicUrl: null })
+const replies = (worker: UtilityProcess) =>
+  Stream.callback<MachineProcessReply>((queue) => {
+    const listener = (reply: MachineProcessReply) => {
+      Queue.offerUnsafe(queue, reply)
+    }
+    return Effect.acquireRelease(
+      Effect.sync(() => worker.on('message', listener)),
+      () => Effect.sync(() => worker.off('message', listener))
+    )
+  })
+
+/** WARN: Its finalizer resolves once the process exited, so a restart never finds the port still taken. */
+const forkWorker = Effect.acquireRelease(
+  Effect.sync(() => {
+    const worker = utilityProcess.fork(
+      path.join(import.meta.dirname, './machine.js'),
+      [],
+      {
+        env: {
+          ...process.env,
+          // WARN: A utility process ignores `execArgv: ['--use-system-ca']`; without the keychain its `fetch` refuses portless's dev CA.
+          NODE_USE_SYSTEM_CA: '1',
+          TAMERY_CONFIG_DIR: getConfigDir(),
+        },
+        serviceName: 'Tamery Machine',
+      }
+    )
+    const exited = Latch.makeUnsafe()
+    worker.on('error', (type, location) => {
+      console.error('[Machine process]', type, location)
+    })
+    worker.once('exit', () => Latch.openUnsafe(exited))
+    return { exited, worker }
+  }),
+  ({ exited, worker }) =>
+    Effect.andThen(
+      Effect.sync(() => worker.kill()),
+      Latch.await(exited)
+    )
+)
+
+const make = Effect.gen(function* makeMachineHost() {
+  let state: MachineState = { status: 'off' }
+  let id: string | null = null
+  const running = yield* FiberHandle.make()
+  /** WARN: `start` awaits the keychain before it holds the process, so a change running alongside would fork a second one. */
+  const turn = yield* Semaphore.make(1)
+
+  /** WARN: Synchronous, so the snapshots every window receives arrive in the order main changed them. */
+  const getStatus = () => ({
+    enabled: store.get('enabled'),
+    id,
+    publicUrl: store.get('publicUrl'),
+    turnedOff: store.get('turnedOff'),
+    ...state,
+  })
+
+  const publish = () => {
+    const status = getStatus()
+    for (const win of BrowserWindow.getAllWindows()) {
+      win.webContents.send('machine.status', status)
+    }
+    return status
+  }
+
+  const setState = (next: MachineState) => {
+    state = next
     publish()
   }
-  return isNewOwner
-}
 
-let ready = Promise.resolve(null)
+  const signIn = (account: VaultAccount) =>
+    assertSignedIn(account).pipe(
+      Effect.map(() => {
+        const isNewOwner = store.get('accountId') !== account.id
+        if (isNewOwner) {
+          store.set({ accountId: account.id, publicUrl: null })
+          publish()
+        }
+        return isNewOwner
+      })
+    )
 
-const start = async (account: MachineAccount) => {
-  if (child) {
-    return
-  }
-  setState({ status: 'starting' })
-  const key = await Result.tryPromise(getVaultKey)
-  if (key.isErr() || !key.value) {
-    setState({
-      message:
-        'The keychain refused this computer’s machine key. Unlock it, then restart Tamery.',
-      status: 'failed',
-    })
-    return
-  }
-  const settled = Promise.withResolvers<null>()
-  ready = settled.promise
-  const forked = utilityProcess.fork(
-    path.join(import.meta.dirname, './machine.js'),
-    [],
-    {
-      env: {
-        ...process.env,
-        // WARN: A utility process ignores `execArgv: ['--use-system-ca']`; without the keychain its `fetch` refuses portless's dev CA.
-        NODE_USE_SYSTEM_CA: '1',
-        TAMERY_CONFIG_DIR: getConfigDir(),
-      },
-      serviceName: 'Tamery Machine',
-    }
-  )
-  child = forked
-  forked.on('message', async (reply: MachineProcessReply) => {
-    if (child !== forked) {
-      return
-    }
-    if (reply.type === 'approval') {
-      send(forked, {
-        allowed: await askApproval(reply),
-        id: reply.id,
-        type: 'answer',
+  const serve = Effect.fn(function* serve(
+    start: MachineProcessRequest,
+    ready: Deferred.Deferred<undefined>
+  ) {
+    const { exited, worker } = yield* forkWorker
+    const answered = replies(worker).pipe(
+      Stream.takeUntil((reply) => reply.type === 'failed'),
+      Stream.runForEach((reply) =>
+        Match.value(reply).pipe(
+          Match.discriminators('type')({
+            approval: (approval) =>
+              askApproval(approval).pipe(
+                Effect.map((allowed) =>
+                  send(worker, { allowed, id: approval.id, type: 'answer' })
+                ),
+                Effect.forkScoped,
+                Effect.asVoid
+              ),
+            failed: ({ message }) =>
+              Effect.sync(() => setState({ message, status: 'failed' })),
+            listening: ({ url }) =>
+              Effect.andThen(
+                Effect.sync(() => {
+                  id = readMachineId()
+                  setState({ registerError: null, status: 'on', url })
+                }),
+                Deferred.succeed(ready, undefined)
+              ),
+            started: ({ registerError, url }) =>
+              Effect.sync(() => setState({ registerError, status: 'on', url })),
+          }),
+          Match.exhaustive
+        )
+      )
+    )
+    const stoppedUnexpectedly = Effect.andThen(
+      Latch.await(exited),
+      Effect.sync(() => {
+        if (state.status !== 'failed') {
+          setState({
+            message:
+              'This computer’s machine stopped unexpectedly. Turn it off and on again.',
+            status: 'failed',
+          })
+        }
       })
-    } else if (reply.type === 'listening') {
-      id = readMachineId()
-      setState({ registerError: null, status: 'on', url: reply.url })
-      settled.resolve(null)
-    } else if (reply.type === 'started') {
-      setState({
-        registerError: reply.registerError,
-        status: 'on',
-        url: reply.url,
-      })
-    } else {
-      setState({ message: reply.message, status: 'failed' })
-      forked.kill()
-      settled.resolve(null)
-    }
-  })
-  forked.on('error', (type, location) => {
-    console.error('[Machine process]', type, location)
-  })
-  forked.once('exit', () => {
-    settled.resolve(null)
-    if (child !== forked) {
-      return
-    }
-    child = null
-    if (state.status !== 'failed') {
+    )
+    send(worker, start)
+    yield* Effect.raceFirst(answered, stoppedUnexpectedly)
+  }, Effect.scoped)
+
+  const start = Effect.fn(function* start(account: MachineAccount) {
+    setState({ status: 'starting' })
+    const key = yield* Effect.option(getVaultKey)
+    if (Option.isNone(key) || !Redacted.value(key.value)) {
       setState({
         message:
-          'This computer’s machine stopped unexpectedly. Turn it off and on again.',
+          'The keychain refused this computer’s machine key. Unlock it, then restart Tamery.',
         status: 'failed',
       })
+      return Option.none()
     }
+    const ready = yield* Deferred.make<undefined>()
+    yield* FiberHandle.run(
+      running,
+      serve(
+        {
+          account,
+          key: Redacted.value(key.value),
+          name: `${os.hostname().replace(/\.local$/u, '')} (desktop app)`,
+          port: PORTS.DESKTOP_MACHINE,
+          publicUrl: store.get('publicUrl'),
+          type: 'start',
+        },
+        ready
+      ).pipe(Effect.ensuring(Deferred.succeed(ready, undefined)))
+    )
+    return Option.some(ready)
   })
-  send(forked, {
-    account,
-    key: key.value,
-    name: `${os.hostname().replace(/\.local$/u, '')} (desktop app)`,
-    port: PORTS.DESKTOP_MACHINE,
-    publicUrl: store.get('publicUrl'),
-    type: 'start',
-  })
-}
 
-/** WARN: Resolves once the process exited, so a restart never finds the port still taken. */
-const stop = async () => {
-  const running = child
-  child = null
-  setState({ status: 'off' })
-  if (running) {
-    const exited = once(running, 'exit')
-    running.kill()
-    await exited
-  }
-}
+  const stop = Effect.andThen(
+    FiberHandle.clear(running),
+    Effect.sync(() => setState({ status: 'off' }))
+  )
 
-let lifecycle: Promise<unknown> = Promise.resolve()
+  const isRunning = () => Option.isSome(FiberHandle.getUnsafe(running))
 
-/** WARN: `start` awaits the keychain before it holds `child`, so a change running alongside would fork a second process. */
-const inTurn = <T>(change: () => Promise<T>) => {
-  const turn = lifecycle.then(change)
-  lifecycle = silently(() => turn)
-  return turn
-}
+  const restart = (account: MachineAccount) =>
+    stop.pipe(
+      Effect.andThen(Effect.sync(() => store.set('enabled', true))),
+      Effect.andThen(start(account))
+    )
 
-const restart = async (account: MachineAccount) => {
-  await stop()
-  store.set('enabled', true)
-  await start(account)
-}
-
-export const machineHost = {
-  enable: (account: VaultAccount) =>
-    inTurn(async () => {
-      const isNewOwner = signIn(account)
-      if (!store.get('turnedOff') && (isNewOwner || !child)) {
-        await restart({ account, kind: 'switch' })
-      }
-      return getStatus()
-    }),
-  setPublicUrl: ({
-    account,
-    publicUrl,
-  }: {
-    account: VaultAccount
-    publicUrl: string | null
-  }) => {
-    const parsed = publicUrl === null ? null : URL.parse(publicUrl)
-    if (
-      publicUrl !== null &&
-      (parsed?.protocol !== 'https:' || parsed.username || parsed.password)
-    ) {
-      throw new Error(
-        'The address must be an https:// URL, such as https://my-mac.tail1234.ts.net.'
-      )
-    }
-    return inTurn(async () => {
-      assertSignedIn(account)
-      if (account.id !== store.get('accountId')) {
-        throw new Error(
-          'Sign in as the account this computer’s machine runs for to change its address.'
+  return {
+    enable: (account: VaultAccount) =>
+      turn.withPermit(
+        Effect.gen(function* enable() {
+          const isNewOwner = yield* signIn(account)
+          if (!store.get('turnedOff') && (isNewOwner || !isRunning())) {
+            yield* restart({ account, kind: 'switch' })
+          }
+          return getStatus()
+        })
+      ),
+    /** WARN: On sign-out, before anything else: the pairings, secrets, account and address it kept belong to the account leaving. */
+    forget: (token: string | null) =>
+      Effect.suspend(() => {
+        if (token) {
+          store.set('signedOutToken', hashToken(token))
+        }
+        return turn.withPermit(
+          Effect.andThen(
+            stop,
+            Effect.sync(() => {
+              store.set({ enabled: false, publicUrl: null })
+              store.delete('accountId')
+              store.delete('wrappedKey')
+              rmSync(getConfigDir(), { force: true, recursive: true })
+              id = null
+              publish()
+            })
+          )
         )
+      }),
+    renew: (account: VaultAccount) =>
+      turn.withPermit(
+        Effect.gen(function* renew() {
+          yield* assertSignedIn(account)
+          if (store.get('enabled') && account.id === store.get('accountId')) {
+            yield* restart({ account, kind: 'switch' })
+          }
+          return getStatus()
+        })
+      ),
+    restore: turn.withPermit(
+      Effect.suspend(() => {
+        id = readMachineId()
+        return store.get('enabled')
+          ? Effect.asVoid(start({ kind: 'keep' }))
+          : Effect.void
+      })
+    ),
+    setPublicUrl: Effect.fn(function* setPublicUrl({
+      account,
+      publicUrl,
+    }: {
+      account: VaultAccount
+      publicUrl: string | null
+    }) {
+      const parsed = publicUrl === null ? null : URL.parse(publicUrl)
+      if (
+        publicUrl !== null &&
+        (parsed?.protocol !== 'https:' || parsed.username || parsed.password)
+      ) {
+        return yield* new MachineRefused({
+          message:
+            'The address must be an https:// URL, such as https://my-mac.tail1234.ts.net.',
+        })
       }
-      store.set('publicUrl', parsed?.origin ?? null)
-      publish()
-      if (child) {
-        await restart({ kind: 'keep' })
-      }
-      return getStatus()
-    })
-  },
-  renew: (account: VaultAccount) =>
-    inTurn(async () => {
-      assertSignedIn(account)
-      if (store.get('enabled') && account.id === store.get('accountId')) {
-        await restart({ account, kind: 'switch' })
+      return yield* turn.withPermit(
+        Effect.gen(function* changeAddress() {
+          yield* assertSignedIn(account)
+          if (account.id !== store.get('accountId')) {
+            return yield* new MachineRefused({
+              message:
+                'Sign in as the account this computer’s machine runs for to change its address.',
+            })
+          }
+          store.set('publicUrl', parsed?.origin ?? null)
+          publish()
+          if (isRunning()) {
+            yield* restart({ kind: 'keep' })
+          }
+          return getStatus()
+        })
+      )
+    }),
+    status: getStatus,
+    turnOff: turn.withPermit(
+      Effect.suspend(() => {
+        store.set({ enabled: false, turnedOff: true })
+        return Effect.andThen(stop, Effect.sync(getStatus))
+      })
+    ),
+    /** WARN: Resolves once the worker listens or failed: a turn waiting on startup would hold sign-out and Turn off behind it. */
+    turnOn: Effect.fn(function* turnOn(account: VaultAccount) {
+      const ready = yield* turn.withPermit(
+        Effect.gen(function* switchOn() {
+          yield* signIn(account)
+          store.set('turnedOff', false)
+          return yield* restart({ account, kind: 'switch' })
+        })
+      )
+      if (Option.isSome(ready)) {
+        yield* Deferred.await(ready.value)
       }
       return getStatus()
     }),
-  turnOff: () =>
-    inTurn(async () => {
-      store.set({ enabled: false, turnedOff: true })
-      await stop()
-      return getStatus()
-    }),
-  /** WARN: Resolves once the worker listens or failed: a turn waiting on startup would hold sign-out and Turn off behind it. */
-  turnOn: async (account: VaultAccount) => {
-    await inTurn(async () => {
-      signIn(account)
-      store.set('turnedOff', false)
-      await restart({ account, kind: 'switch' })
-    })
-    await ready
-    return getStatus()
-  },
-  /** WARN: On sign-out, before anything else: the pairings, secrets, account and address it kept belong to the account leaving. */
-  forget: (token: string | null) => {
-    if (token) {
-      store.set('signedOutToken', hashToken(token))
-    }
-    return inTurn(async () => {
-      await stop()
-      store.set({ enabled: false, publicUrl: null })
-      store.delete('accountId')
-      store.delete('wrappedKey')
-      rmSync(getConfigDir(), { force: true, recursive: true })
-      id = null
-      publish()
-    })
-  },
-  status: getStatus,
-}
+  }
+})
 
-export const restoreMachine = () =>
-  inTurn(async () => {
-    id = readMachineId()
-    if (store.get('enabled')) {
-      await start({ kind: 'keep' })
-    }
-  })
+export class MachineHost extends Context.Service<
+  MachineHost,
+  Effect.Success<typeof make>
+>()('desktop/MachineHost') {
+  static readonly layer = Layer.effect(this, make)
+}
