@@ -125,7 +125,7 @@ const make = Effect.gen(function* makeChatPersist() {
           orderBy: { createdAt: 'desc' },
           where: {
             chatId: { eq: data.chatId },
-            id: data.messageId ? { eq: data.messageId } : undefined,
+            ...(data.messageId ? { id: { eq: data.messageId } } : {}),
             role: { eq: 'user' },
           },
         })
