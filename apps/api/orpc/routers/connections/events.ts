@@ -8,7 +8,7 @@ import { omit } from '@tamery/shared/utils'
 import type { SQL } from 'drizzle-orm'
 import { getColumns, inArray } from 'drizzle-orm'
 
-import { publishToUsers } from '~/lib/workspace'
+import { publishToUsers } from '~/modules/workspaces'
 import {
   createEventsEndpoint,
   createSyncOutputSchema,

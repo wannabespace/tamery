@@ -2,7 +2,7 @@ import { db } from '@tamery/db'
 import { queriesInsertSchema } from '@tamery/db/schema'
 import { queries } from '@tamery/db/schema/queries'
 
-import { inMemberWorkspace } from '~/lib/workspace'
+import { inMemberWorkspace } from '~/modules/workspaces'
 import { authMiddleware, orpc } from '~/orpc'
 
 import { publisher } from './events'

@@ -9,6 +9,7 @@ import * as chats from '~/modules/chat/routers/chats'
 import * as chatsMessages from '~/modules/chat/routers/chats-messages'
 import * as chatsMessagesParts from '~/modules/chat/routers/chats-messages-parts'
 import { releases } from '~/modules/release-announcement/routers/releases'
+import * as workspaces from '~/modules/workspaces/routers/workspaces'
 
 import * as account from './account'
 import * as ai from './ai'
@@ -26,7 +27,6 @@ import * as schemaNotes from './schema-notes'
 import * as shares from './shares'
 import { userCount } from './user-count'
 import * as webhooks from './webhooks'
-import * as workspaces from './workspaces'
 
 export const router = {
   account,

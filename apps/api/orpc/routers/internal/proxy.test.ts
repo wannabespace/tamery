@@ -36,6 +36,7 @@ mock.module('@tamery/db', () => ({
       },
     },
   },
+  relations: {},
 }))
 Object.assign(process.env, {
   DATABASE_URL: 'postgres://test@127.0.0.1:1/test',

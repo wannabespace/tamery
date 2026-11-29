@@ -2,13 +2,15 @@ import { db } from '@tamery/db'
 import { connections } from '@tamery/db/schema'
 import { type } from 'arktype'
 import { and, eq } from 'drizzle-orm'
+import { Effect } from 'effect'
 
 import {
   inEditableWorkspace,
   inMemberWorkspace,
-  publishToWorkspace,
-} from '~/lib/workspace'
+  Workspaces,
+} from '~/modules/workspaces'
 import { authMiddleware, orpc } from '~/orpc'
+import { runtime } from '~/runtime'
 
 import { publisher } from './events'
 
@@ -27,10 +29,14 @@ export const remove = orpc
       .returning({ workspaceId: connections.workspaceId })
 
     if (removed) {
-      await publishToWorkspace(publisher, removed.workspaceId, {
-        key: id,
-        type: 'delete',
-      })
+      await runtime.runPromise(
+        Effect.andThen(Workspaces, (workspaces) =>
+          workspaces.publish(publisher, removed.workspaceId, {
+            key: id,
+            type: 'delete',
+          })
+        )
+      )
       return
     }
 

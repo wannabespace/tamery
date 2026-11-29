@@ -104,7 +104,7 @@ The Stripe endpoint signs with `STRIPE_WEBHOOK_SECRET` and must send these event
 - **Key version scheduled for destruction by mistake:** restore it within the 120 days.
 - **Lost KMS key:** create the secrets again under a new key and set the backed-up values. Without the backup, the data is gone.
 - **Lost workspace key row:**
-  1. Mint a new key with `workspaceEncryptionKey.create(workspaceId, db)`.
+  1. Mint a new key with `EncryptionKeys.create(workspaceId)` (`apps/api/modules/workspaces/encryption-keys.ts`).
   2. Clear `connection_string` on that workspace's connections.
   3. Have the members re-enter their connection strings.
 - **Restoring a backup from before a rotation:**

@@ -1,4 +1,5 @@
 import '@tamery/shared/arktype-config'
+import '@orpc/effect/extensions/effect'
 import { expect, mock, test } from 'bun:test'
 import process from 'node:process'
 
@@ -9,20 +10,19 @@ Object.assign(process.env, {
   ENCRYPTION_SECRET: 'test-encryption-secret-of-32-chars',
   USER_KEY_SECRET: 'test-user-key-secret-of-32-chars',
 })
-mock.module('@tamery/db', () => ({ db: {} }))
+mock.module('@tamery/db', () => ({ db: {}, relations: {} }))
 mock.module('~/lib/redis', () => ({
   redis: {},
   redisSubscriber: { on: () => {} },
 }))
-mock.module('~/lib/workspace', () => ({
-  ensureDefaultWorkspace: {},
+mock.module('~/modules/workspaces', () => ({
+  EncryptionKeys: {},
   inEditableWorkspace: {},
   inMemberWorkspace: {},
-  isWorkspaceEditor: {},
   publishToUsers: {},
-  publishToWorkspace: {},
+  Workspaces: {},
 }))
-mock.module('~/lib/encryption-key', () => ({ workspaceEncryptionKey: {} }))
+mock.module('~/runtime', () => ({ runtime: {} }))
 mock.module('~/lib/connection-string', () => ({ encryptConnectionString: {} }))
 const passThrough = os.middleware(({ next }) => next())
 mock.module('~/orpc', () => ({

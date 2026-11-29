@@ -5,9 +5,11 @@ import { NEW_SHARE, shareSaveInput } from '@tamery/shared/share'
 import { FREE_SHARE_LIMIT_MESSAGE } from '@tamery/shared/usage'
 import { pick } from '@tamery/shared/utils'
 import { and, eq, gt, isNull, or, sql } from 'drizzle-orm'
+import { Effect } from 'effect'
 
-import { inMemberWorkspace, isWorkspaceEditor } from '~/lib/workspace'
+import { inMemberWorkspace, Workspaces } from '~/modules/workspaces'
 import { orpc, permissionsMiddleware } from '~/orpc'
+import { runtime } from '~/runtime'
 
 export const save = orpc
   .use(permissionsMiddleware)
@@ -37,10 +39,12 @@ export const save = orpc
     if (!resource?.connection) {
       throw errors.NOT_FOUND()
     }
+    const { workspaceId } = resource.connection
     if (
-      !(await isWorkspaceEditor(
-        context.user.id,
-        resource.connection.workspaceId
+      !(await runtime.runPromise(
+        Effect.andThen(Workspaces, (workspaces) =>
+          workspaces.isEditor(context.user.id, workspaceId)
+        )
       ))
     ) {
       throw errors.READ_ONLY()

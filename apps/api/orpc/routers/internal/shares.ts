@@ -12,12 +12,14 @@ import {
 } from '@tamery/shared/share'
 import { type } from 'arktype'
 import { eq } from 'drizzle-orm'
+import { Effect } from 'effect'
 
 import { env } from '~/env'
 import { redis } from '~/lib/redis'
 import { safeEqual } from '~/lib/safe-equal'
-import { isWorkspaceEditor } from '~/lib/workspace'
+import { Workspaces } from '~/modules/workspaces'
 import { decryptConnectionString, orpc } from '~/orpc'
+import { runtime } from '~/runtime'
 
 import { proxySecretMiddleware } from './proxy-secret'
 
@@ -84,7 +86,11 @@ export const shares = {
         connection.syncType !== SyncType.Cloud ||
         (share.expiresAt && share.expiresAt <= new Date()) ||
         // WARN: Revoking a demoted author's shares can race their creation, so every read re-checks the role.
-        !(await isWorkspaceEditor(share.userId, connection.workspaceId))
+        !(await runtime.runPromise(
+          Effect.andThen(Workspaces, (workspaces) =>
+            workspaces.isEditor(share.userId, connection.workspaceId)
+          )
+        ))
       ) {
         throw errors.NOT_FOUND()
       }

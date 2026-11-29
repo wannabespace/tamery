@@ -1,12 +1,16 @@
-import { db } from '@tamery/db'
 import { connections, connectionsUpdateSchema } from '@tamery/db/schema'
 import { decrypt } from '@tamery/shared/crypto-node'
 import { and, eq } from 'drizzle-orm'
+import { Effect } from 'effect'
 
 import { encryptConnectionString } from '~/lib/connection-string'
-import { workspaceEncryptionKey } from '~/lib/encryption-key'
-import { inEditableWorkspace, publishToWorkspace } from '~/lib/workspace'
+import {
+  EncryptionKeys,
+  inEditableWorkspace,
+  Workspaces,
+} from '~/modules/workspaces'
 import { authMiddleware, orpc } from '~/orpc'
+import { Db } from '~/platform/db'
 
 import { publisher, syncedColumns } from './events'
 
@@ -20,55 +24,61 @@ export const update = orpc
   .errors({
     NOT_FOUND: { message: 'Connection not found' },
   })
-  .handler(async ({ context, errors, input }) => {
+  .effect(function* updateConnection({ context, errors, input }) {
     const { id, ...changes } = input
+    const db = yield* Db
+    const keys = yield* EncryptionKeys
 
-    const [connection] = await db.transaction(async (tx) => {
-      // WARN: Locked until the write lands, or a racing move leaves this string under the old workspace's key.
-      const [found] = await tx
-        .select()
-        .from(connections)
-        .where(
-          and(
-            eq(connections.id, id),
-            inEditableWorkspace(context.user.id)(connections)
-          )
+    const [connection] = yield* db.transaction(
+      Effect.gen(function* updateUnderLock() {
+        // WARN: Locked until the write lands, or a racing move leaves this string under the old workspace's key.
+        const [found] = yield* db.use((query) =>
+          query
+            .select()
+            .from(connections)
+            .where(
+              and(
+                eq(connections.id, id),
+                inEditableWorkspace(context.user.id)(connections)
+              )
+            )
+            .for('update')
         )
-        .for('update')
 
-      if (!found) {
-        throw errors.NOT_FOUND()
-      }
+        if (!found) {
+          return yield* Effect.fail(errors.NOT_FOUND())
+        }
 
-      const secret = await workspaceEncryptionKey.getLocked(
-        tx,
-        found.workspaceId
-      )
+        const secret = yield* keys.getLocked(found.workspaceId)
 
-      const connectionString =
-        changes.connectionString ??
-        (found.connectionString &&
-          decrypt({ encryptedText: found.connectionString, secret }))
+        const connectionString =
+          changes.connectionString ??
+          (found.connectionString &&
+            decrypt({ encryptedText: found.connectionString, secret }))
 
-      return tx
-        .update(connections)
-        .set({
-          ...changes,
-          connectionString: encryptConnectionString({
-            connectionString,
-            secret,
-            syncType: found.syncType,
-          }),
-        })
-        .where(eq(connections.id, id))
-        .returning(syncedColumns)
-    })
+        return yield* db.use((query) =>
+          query
+            .update(connections)
+            .set({
+              ...changes,
+              connectionString: encryptConnectionString({
+                connectionString,
+                secret,
+                syncType: found.syncType,
+              }),
+            })
+            .where(eq(connections.id, id))
+            .returning(syncedColumns)
+        )
+      })
+    )
 
     if (!connection) {
-      throw errors.NOT_FOUND()
+      return yield* Effect.fail(errors.NOT_FOUND())
     }
 
-    await publishToWorkspace(publisher, connection.workspaceId, {
+    const workspaces = yield* Workspaces
+    yield* workspaces.publish(publisher, connection.workspaceId, {
       type: 'update',
       value: connection,
     })
