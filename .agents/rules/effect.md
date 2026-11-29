@@ -32,5 +32,5 @@
 
 ## Running
 
-- `runtime.runPromise` only where the caller is not Effect yet: better-auth hooks, async-generator handlers, Hono routes, plain `.handler` procedures. A service handing a callback to a promise library (`createAiUsage`) runs its already-provided effects with `Effect.runPromise`.
+- `runtime.runPromise` only where the caller is not Effect yet: better-auth hooks, async-generator handlers, Hono routes, plain `.handler` procedures. Code handing a callback to a promise library (`usageTelemetry`) runs its already-provided effects with `Effect.runPromise`.
 - Tests build the service under test with `ManagedRuntime.make(X.layer.pipe(Layer.provide(fakes)))` and `runPromise(X)`; fakes are `Layer.succeed(Tag, …)`, never `mock.module` of a service file. A test whose import graph reaches `~/env` or `~/lib/resend` mocks them; a `@tamery/db` mock also exports `relations` once the graph reaches `platform/db`.
