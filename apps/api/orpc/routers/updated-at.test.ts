@@ -1,5 +1,5 @@
-import '@tamery/shared/arktype-config'
 import '@orpc/effect/extensions/effect'
+import '@tamery/shared/arktype-config'
 import { expect, mock, test } from 'bun:test'
 import process from 'node:process'
 
@@ -15,15 +15,14 @@ mock.module('~/lib/redis', () => ({
   redis: {},
   redisSubscriber: { on: () => {} },
 }))
-mock.module('~/lib/workspace', () => ({
-  ensureDefaultWorkspace: {},
+mock.module('~/modules/workspaces', () => ({
+  EncryptionKeys: {},
   inEditableWorkspace: {},
   inMemberWorkspace: {},
-  isWorkspaceEditor: {},
-  revokeNonEditorShares: {},
-  workspaceMemberIds: {},
+  publishToUsers: {},
+  Workspaces: {},
 }))
-mock.module('~/lib/encryption-key', () => ({ workspaceEncryptionKey: {} }))
+mock.module('~/runtime', () => ({ runtime: {} }))
 const passThrough = os.middleware(({ next }) => next())
 mock.module('~/orpc', () => ({
   aiPermissionsMiddleware: passThrough,
@@ -46,7 +45,7 @@ const [
 ] = await Promise.all([
   import('~/modules/chat/routers/chats/create'),
   import('~/modules/chat/routers/chats-messages/create'),
-  import('./connection-machines/create'),
+  import('~/modules/machines/routers/connection-machines/create'),
   import('~/modules/connections/routers/connections/create'),
   import('~/modules/connections/routers/connections/update'),
   import('~/modules/connections/routers/connections-resources/create'),

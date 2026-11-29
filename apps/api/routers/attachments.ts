@@ -1,27 +1,21 @@
-import { db } from '@tamery/db'
-import { attachmentRef } from '@tamery/shared/attachments'
+import { Effect } from 'effect'
 import { Hono } from 'hono'
 
-import { attachments } from '~/modules/chat/attachments'
+import { Attachments } from '~/modules/chat'
+import { runtime } from '~/runtime'
 
 export const attachmentsRouter = new Hono().get('/:chatId/:file', async (c) => {
   const ref = {
     chatId: c.req.param('chatId'),
     id: c.req.param('file').split('.')[0] ?? '',
   }
-  if (!attachments.isSigned(ref, c.req.query('expires'), c.req.query('sig'))) {
-    return c.notFound()
-  }
-  const asked = await db.query.chatsMessages.findMany({
-    columns: { id: true },
-    where: { chatId: { eq: ref.chatId }, role: { eq: 'user' } },
-    with: { parts: { columns: { part: true } } },
-  })
-  const url = attachmentRef(ref)
-  const isInChat = asked.some(({ parts }) =>
-    parts.some(({ part }) => part.type === 'file' && part.url === url)
+  const file = await runtime.runPromise(
+    Effect.andThen(Attachments, (attachments) =>
+      attachments.isSigned(ref, c.req.query('expires'), c.req.query('sig'))
+        ? attachments.linked(ref)
+        : Effect.succeed(null)
+    )
   )
-  const file = isInChat && (await attachments.linked(ref))
   if (!file) {
     return c.notFound()
   }

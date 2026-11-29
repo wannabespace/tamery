@@ -8,7 +8,6 @@ import {
   SESSION_NOT_FOUND_MESSAGE,
 } from '@tamery/shared/constants'
 import { aiBudgetErrors } from '@tamery/shared/credits'
-import { decrypt } from '@tamery/shared/crypto-node'
 import type { Permissions } from '@tamery/shared/permissions'
 import { getPermissions } from '@tamery/shared/permissions'
 import { isAPIError } from 'better-auth/api'
@@ -17,11 +16,12 @@ import { createPermix as createRulesPermix } from 'permix'
 import { createPermix } from 'permix/orpc'
 
 import { auth } from '~/lib/auth'
-import { workspaceEncryptionKey } from '~/lib/encryption-key'
 import { redis } from '~/lib/redis'
 import { sessionActivity } from '~/lib/session-activity'
 import { AiKeys, Credits, Subscriptions } from '~/modules/billing'
 import type { AiPayer, Subscription } from '~/modules/billing'
+import { EncryptionKeys } from '~/modules/workspaces'
+import { runtime } from '~/runtime'
 
 import type { Context } from './context'
 import { permissions } from './permissions'
@@ -70,17 +70,13 @@ const WORKSPACE_ERROR_MESSAGES: Partial<Record<string, string>> = {
     'Make another member an owner first: a workspace always keeps one.',
 } satisfies Partial<Record<AuthErrorCode, string>>
 
-export const decryptConnectionString = async ({
-  encryptedText,
-  workspaceId,
-}: {
+export const decryptConnectionString = (encrypted: {
   encryptedText: string
   workspaceId: string
 }) =>
-  decrypt({
-    encryptedText,
-    secret: await workspaceEncryptionKey.get(workspaceId),
-  })
+  runtime.runPromise(
+    Effect.andThen(EncryptionKeys, (keys) => keys.decrypt(encrypted))
+  )
 
 const getSession = (headers: Headers) => auth.api.getSession({ headers })
 

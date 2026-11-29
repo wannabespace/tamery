@@ -1,9 +1,5 @@
-import { chatsSelectSchema } from '@tamery/db/schema'
+import { createEventsEndpoint } from '~/orpc/lib/sync'
 
-import { createSyncOutputSchema, createSyncPublisher } from '~/orpc/lib/sync'
-import { createEventsEndpoint } from '~/orpc/lib/sync-procedures'
+import { chatsOutput, chatsPublisher } from '../../publishers'
 
-const output = createSyncOutputSchema(chatsSelectSchema)
-
-export const publisher = createSyncPublisher(output, 'orpc:publisher:chats:')
-export const events = createEventsEndpoint(output, publisher)
+export const events = createEventsEndpoint(chatsOutput, chatsPublisher)

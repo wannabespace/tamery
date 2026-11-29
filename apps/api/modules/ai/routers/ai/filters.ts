@@ -3,7 +3,7 @@ import { RedisRateLimiter } from '@orpc/ratelimit/redis'
 import { generateFilters } from '@tamery/ai/features'
 import { AI_QUERY_LIMITS } from '@tamery/ai/limits'
 import { AiFeature } from '@tamery/ai/usage'
-import { type } from 'arktype'
+import { Schema } from 'effect'
 
 import { redis } from '~/lib/redis'
 import { AiUsage, Usage } from '~/modules/billing'
@@ -19,9 +19,9 @@ export const filters = orpc
   .use(permissionsMiddleware)
   .use(ratelimit({ key: ({ context }) => context.user.id, limiter }))
   .input(
-    type({
-      context: `string <= ${AI_QUERY_LIMITS.context}`,
-      prompt: `string <= ${AI_QUERY_LIMITS.prompt}`,
+    Schema.Struct({
+      context: Schema.String.check(Schema.isMaxLength(AI_QUERY_LIMITS.context)),
+      prompt: Schema.String.check(Schema.isMaxLength(AI_QUERY_LIMITS.prompt)),
     })
   )
   .effect(function* filtersHandler({ input, signal, context }) {

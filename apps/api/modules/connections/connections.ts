@@ -4,16 +4,14 @@ import type { SQL } from 'drizzle-orm'
 import { and, desc, eq, isNotNull, sql } from 'drizzle-orm'
 import { Context, Effect, Layer } from 'effect'
 
-import { workspaceEncryptionKey } from '~/lib/encryption-key'
 import {
-  ensureDefaultWorkspace,
+  EncryptionKeys,
   inEditableWorkspace,
   inMemberWorkspace,
-  isWorkspaceEditor,
-  revokeNonEditorShares,
-  workspaceMemberIds,
-} from '~/lib/workspace'
-import { idIn, syncDiff } from '~/orpc/lib/sync'
+  publishToUsers,
+  Workspaces,
+} from '~/modules/workspaces'
+import { idIn, syncDiff } from '~/orpc/lib/sync-diff'
 import { Db } from '~/platform/db'
 
 import { encryptConnectionString } from './connection-string'
@@ -22,7 +20,6 @@ import {
   ConnectionStringUndecryptable,
   NotWorkspaceEditor,
 } from './errors'
-import { publishToUsers, publishToWorkspace } from './publish'
 import {
   connectionsPublisher,
   resourcesPublisher,
@@ -33,16 +30,8 @@ type Insert = typeof connections.$inferInsert
 
 const make = Effect.gen(function* makeConnections() {
   const db = yield* Db
-
-  const decryptString = Effect.fn(function* decryptString(
-    encryptedText: string,
-    workspaceId: string
-  ) {
-    const secret = yield* db.use((query) =>
-      workspaceEncryptionKey.get(workspaceId, query)
-    )
-    return decrypt({ encryptedText, secret })
-  })
+  const keys = yield* EncryptionKeys
+  const workspaces = yield* Workspaces
 
   const publish = Effect.fn(function* publish({
     type,
@@ -67,8 +56,8 @@ const make = Effect.gen(function* makeConnections() {
           )
         )
     )
-    yield* Effect.all(
-      [
+    yield* Effect.promise(() =>
+      Promise.all([
         publishToUsers(
           connectionsPublisher,
           userIds,
@@ -85,8 +74,7 @@ const make = Effect.gen(function* makeConnections() {
               : { key: resource.id, type }
           )
         ),
-      ],
-      { concurrency: 'unbounded' }
+      ])
     )
   })
 
@@ -99,20 +87,13 @@ const make = Effect.gen(function* makeConnections() {
       }
     ) {
       const requested = input.workspaceId
-      if (
-        requested &&
-        !(yield* Effect.promise(() => isWorkspaceEditor(userId, requested)))
-      ) {
+      if (requested && !(yield* workspaces.isEditor(userId, requested))) {
         return yield* new NotWorkspaceEditor({ action: 'add' })
       }
-      const workspaceId =
-        requested ??
-        (yield* Effect.promise(() => ensureDefaultWorkspace(userId)))
+      const workspaceId = requested ?? (yield* workspaces.ensureDefault(userId))
       const [inserted] = yield* db.transaction(
         Effect.gen(function* insert() {
-          const secret = yield* db.use((query) =>
-            workspaceEncryptionKey.getLocked(query, workspaceId)
-          )
+          const secret = yield* keys.getLocked(workspaceId)
           return yield* db.use((query) =>
             query
               .insert(connections)
@@ -132,7 +113,7 @@ const make = Effect.gen(function* makeConnections() {
         })
       )
       if (inserted) {
-        yield* publishToWorkspace(connectionsPublisher, workspaceId, {
+        yield* workspaces.publish(connectionsPublisher, workspaceId, {
           type: 'insert',
           value: inserted,
         })
@@ -164,7 +145,7 @@ const make = Effect.gen(function* makeConnections() {
       return yield* Effect.all(
         rows.map(({ connectionString, workspaceId, ...connection }) =>
           // oxlint-disable-next-line typescript/no-non-null-assertion -- isNotNull in where
-          decryptString(connectionString!, workspaceId).pipe(
+          keys.decrypt({ encryptedText: connectionString!, workspaceId }).pipe(
             Effect.map((decrypted) => ({
               ...connection,
               connectionString: decrypted,
@@ -201,19 +182,11 @@ const make = Effect.gen(function* makeConnections() {
           if (found.workspaceId === input.workspaceId) {
             return null
           }
-          if (
-            !(yield* Effect.promise(() =>
-              isWorkspaceEditor(userId, input.workspaceId)
-            ))
-          ) {
+          if (!(yield* workspaces.isEditor(userId, input.workspaceId))) {
             return yield* new NotWorkspaceEditor({ action: 'move' })
           }
-          const from = yield* db.use((query) =>
-            workspaceEncryptionKey.getLocked(query, found.workspaceId)
-          )
-          const to = yield* db.use((query) =>
-            workspaceEncryptionKey.getLocked(query, input.workspaceId)
-          )
+          const from = yield* keys.getLocked(found.workspaceId)
+          const to = yield* keys.getLocked(input.workspaceId)
           yield* db.use((query) =>
             query
               .update(connections)
@@ -237,12 +210,13 @@ const make = Effect.gen(function* makeConnections() {
       if (!fromWorkspaceId) {
         return
       }
-      const [sourceMembers, targetMembers] = yield* Effect.promise(() =>
-        Promise.all([
-          workspaceMemberIds(fromWorkspaceId),
-          workspaceMemberIds(input.workspaceId),
-          revokeNonEditorShares(input.workspaceId),
-        ])
+      const [sourceMembers, targetMembers] = yield* Effect.all(
+        [
+          workspaces.memberIds(fromWorkspaceId),
+          workspaces.memberIds(input.workspaceId),
+          workspaces.revokeNonEditorShares(input.workspaceId),
+        ],
+        { concurrency: 'unbounded' }
       )
       // WARN: A member of both gets only the insert: a delete would wipe the secrets their device keeps.
       yield* Effect.all(
@@ -272,7 +246,7 @@ const make = Effect.gen(function* makeConnections() {
           .returning({ workspaceId: connections.workspaceId })
       )
       if (removed) {
-        yield* publishToWorkspace(connectionsPublisher, removed.workspaceId, {
+        yield* workspaces.publish(connectionsPublisher, removed.workspaceId, {
           key: id,
           type: 'delete',
         })
@@ -320,10 +294,10 @@ const make = Effect.gen(function* makeConnections() {
         return { status: 'no-connection-string' as const }
       }
       return {
-        connectionString: yield* decryptString(
-          connection.connectionString,
-          connection.workspaceId
-        ),
+        connectionString: yield* keys.decrypt({
+          encryptedText: connection.connectionString,
+          workspaceId: connection.workspaceId,
+        }),
         isPasswordExists: connection.isPasswordExists,
         status: 'modified' as const,
         updatedAt: connection.updatedAt,
@@ -396,9 +370,7 @@ const make = Effect.gen(function* makeConnections() {
           if (!found) {
             return yield* new ConnectionNotFound()
           }
-          const secret = yield* db.use((query) =>
-            workspaceEncryptionKey.getLocked(query, found.workspaceId)
-          )
+          const secret = yield* keys.getLocked(found.workspaceId)
           const connectionString =
             changes.connectionString ??
             (found.connectionString &&
@@ -422,7 +394,7 @@ const make = Effect.gen(function* makeConnections() {
       if (!connection) {
         return yield* new ConnectionNotFound()
       }
-      yield* publishToWorkspace(connectionsPublisher, connection.workspaceId, {
+      yield* workspaces.publish(connectionsPublisher, connection.workspaceId, {
         type: 'update',
         value: connection,
       })

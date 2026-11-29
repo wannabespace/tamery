@@ -1,8 +1,6 @@
-import { describe, expect, mock, test } from 'bun:test'
+import { describe, expect, test } from 'bun:test'
 
-mock.module('~/lib/redis', () => ({ redis: {}, redisSubscriber: {} }))
-
-const { syncDiff } = await import('./sync')
+import { syncDiff } from './sync-diff'
 
 const at = (ms: number) => new Date(Date.UTC(2026, 0, 1) + ms)
 const uuid = (n: number) => `0190a000-0000-7000-8000-00000000000${n}`

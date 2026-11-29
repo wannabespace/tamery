@@ -4,8 +4,7 @@ import { diagnoseConnection as diagnose } from '@tamery/ai/features'
 import { AiFeature } from '@tamery/ai/usage'
 import { ConnectionType } from '@tamery/shared/enums/connection-type'
 import { redactSecrets } from '@tamery/shared/sanitize-log'
-import { type } from 'arktype'
-import { Effect } from 'effect'
+import { Effect, Schema, SchemaTransformation } from 'effect'
 
 import { redis } from '~/lib/redis'
 import { AiUsage } from '~/modules/billing'
@@ -19,21 +18,29 @@ const limiter = new RedisRateLimiter(redis, {
 
 // WARN: The client redacts too, but no client may send a secret on to the model provider.
 const redacted = (length: number) =>
-  type('string').pipe((value) => redactSecrets(value).slice(0, length))
+  Schema.String.pipe(
+    Schema.decodeTo(
+      Schema.String,
+      SchemaTransformation.transform({
+        decode: (value) => redactSecrets(value).slice(0, length),
+        encode: (value) => value,
+      })
+    )
+  )
 
 export const diagnoseConnection = orpc
   .use(authMiddleware)
   .use(ratelimit({ key: ({ context }) => context.user.id, limiter }))
   .input(
-    type({
+    Schema.Struct({
       error: redacted(4000),
-      hostKind: 'string <= 100',
+      hostKind: Schema.String.check(Schema.isMaxLength(100)),
       options: redacted(2000),
-      passwordSet: 'boolean',
-      port: 'string <= 10',
-      sshEnabled: 'boolean',
-      type: type.valueOf(ConnectionType).or('null'),
-      userSet: 'boolean',
+      passwordSet: Schema.Boolean,
+      port: Schema.String.check(Schema.isMaxLength(10)),
+      sshEnabled: Schema.Boolean,
+      type: Schema.NullOr(Schema.Enum(ConnectionType)),
+      userSet: Schema.Boolean,
     })
   )
   .effect(function* diagnoseConnectionHandler({

@@ -3,13 +3,12 @@ import { and, eq, getColumns } from 'drizzle-orm'
 import type { SelectedFields } from 'drizzle-orm/pg-core'
 import { Context, Effect, Layer } from 'effect'
 
-import { inEditableWorkspace, inMemberWorkspace } from '~/lib/workspace'
-import { idIn, syncDiff } from '~/orpc/lib/sync'
+import { inMemberWorkspace, Workspaces } from '~/modules/workspaces'
+import { idIn, syncDiff } from '~/orpc/lib/sync-diff'
 import type { Query } from '~/platform/db'
 import { Db } from '~/platform/db'
 
 import { ConnectionNotFound, ConnectionResourceNotFound } from './errors'
-import { publishToWorkspace } from './publish'
 import { resourcesPublisher } from './publishers'
 
 type Insert = typeof connectionsResources.$inferInsert
@@ -28,20 +27,7 @@ const userResources = <TSelection extends SelectedFields>(
 
 const make = Effect.gen(function* makeConnectionResources() {
   const db = yield* Db
-
-  const getEditableWorkspaceId = (userId: string, resourceId: string) =>
-    db
-      .use((query) =>
-        userResources(query, { workspaceId: connections.workspaceId })
-          .where(
-            and(
-              eq(connectionsResources.id, resourceId),
-              inEditableWorkspace(userId)(connections)
-            )
-          )
-          .limit(1)
-      )
-      .pipe(Effect.map(([row]) => row?.workspaceId ?? null))
+  const workspaces = yield* Workspaces
 
   return {
     create: Effect.fn(function* create(
@@ -82,7 +68,7 @@ const make = Effect.gen(function* makeConnectionResources() {
           })
         )
       }
-      yield* publishToWorkspace(resourcesPublisher, connection.workspaceId, {
+      yield* workspaces.publish(resourcesPublisher, connection.workspaceId, {
         type: 'insert',
         value: inserted,
       })
@@ -107,7 +93,10 @@ const make = Effect.gen(function* makeConnectionResources() {
         })
       ),
     remove: Effect.fn(function* remove(userId: string, id: string) {
-      const workspaceId = yield* getEditableWorkspaceId(userId, id)
+      const workspaceId = yield* workspaces.getEditableResourceWorkspaceId(
+        userId,
+        id
+      )
       if (!workspaceId) {
         return
       }
@@ -116,7 +105,7 @@ const make = Effect.gen(function* makeConnectionResources() {
           .delete(connectionsResources)
           .where(eq(connectionsResources.id, id))
       )
-      yield* publishToWorkspace(resourcesPublisher, workspaceId, {
+      yield* workspaces.publish(resourcesPublisher, workspaceId, {
         key: id,
         type: 'delete',
       })
@@ -180,7 +169,10 @@ const make = Effect.gen(function* makeConnectionResources() {
       > & { id: string }
     ) {
       const { id, ...changes } = input
-      const workspaceId = yield* getEditableWorkspaceId(userId, id)
+      const workspaceId = yield* workspaces.getEditableResourceWorkspaceId(
+        userId,
+        id
+      )
       if (!workspaceId) {
         return yield* new ConnectionResourceNotFound()
       }
@@ -194,7 +186,7 @@ const make = Effect.gen(function* makeConnectionResources() {
       if (!resource) {
         return false
       }
-      yield* publishToWorkspace(resourcesPublisher, workspaceId, {
+      yield* workspaces.publish(resourcesPublisher, workspaceId, {
         type: 'update',
         value: resource,
       })

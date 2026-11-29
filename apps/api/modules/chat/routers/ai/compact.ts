@@ -1,39 +1,31 @@
 import { AiFeature } from '@tamery/ai/usage'
-import { type } from 'arktype'
+import { Schema } from 'effect'
 
-import { aiPermissionsMiddleware, orpc, paidAiMiddleware, permix } from '~/orpc'
+import { aiPermissionsMiddleware, orpc, paidAiMiddleware } from '~/orpc'
+import { requirePermissionMiddleware } from '~/orpc/permissions'
 
-import { attachments } from '../../attachments'
-import { chatCompaction } from '../../compaction'
-import { chatPersist } from '../../persist'
+import { Attachments } from '../../attachments'
+import { ChatCompaction } from '../../compaction'
+import { ChatPersist } from '../../persist'
 
 export const compact = orpc
   .use(aiPermissionsMiddleware)
-  .use(permix.checkMiddleware('ai.chat.use'))
+  .use(requirePermissionMiddleware('ai.chat.use'))
   .use(paidAiMiddleware)
-  .input(type({ chatId: 'string.uuid.v7' }))
-  .handler(async ({ context, input }) => {
+  .input(Schema.Struct({ chatId: Schema.String.check(Schema.isUUID(7)) }))
+  .effect(function* compactHandler({ context, input }) {
     const { key, telemetry } = context.payer
-    const history = await chatPersist.loadMessages({
-      chatId: input.chatId,
-      userId: context.user.id,
-    })
+    const owner = { chatId: input.chatId, userId: context.user.id }
+    const history = yield* (yield* ChatPersist).loadMessages(owner)
     if (history.length === 0) {
       return
     }
-    await chatCompaction.compact({
-      chatId: input.chatId,
-      history: await attachments.forModel(history),
+    const compaction = yield* ChatCompaction
+    yield* compaction.compact({
+      ...owner,
+      history: yield* (yield* Attachments).forModel(history),
       key,
-      previous: await chatCompaction.get({
-        chatId: input.chatId,
-        userId: context.user.id,
-      }),
-      telemetry: telemetry({
-        chatId: input.chatId,
-        feature: AiFeature.Chat,
-        userId: context.user.id,
-      }),
-      userId: context.user.id,
+      previous: yield* compaction.get(owner),
+      telemetry: telemetry({ ...owner, feature: AiFeature.Chat }),
     })
   })

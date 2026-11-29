@@ -1,7 +1,6 @@
 import { beforeEach, expect, mock, test } from 'bun:test'
 import process from 'node:process'
 
-import { decrypt } from '@tamery/shared/crypto-node'
 import { ConnectionType } from '@tamery/shared/enums/connection-type'
 import { SyncType } from '@tamery/shared/enums/sync-type'
 import { omit } from '@tamery/shared/utils'
@@ -60,12 +59,17 @@ mock.module('./publishers', () => ({
   syncedColumns: omit(getColumns(connections), ['connectionString']),
 }))
 
-const { workspaceEncryptionKey } = await import('~/lib/encryption-key')
+const { EncryptionKeys, workspacesLayer } = await import('~/modules/workspaces')
 const { Db } = await import('~/platform/db')
 const { Connections } = await import('./connections')
-const service = await ManagedRuntime.make(
-  Connections.layer.pipe(Layer.provide(Db.layer))
-).runPromise(Connections)
+const runtime = ManagedRuntime.make(
+  Connections.layer.pipe(
+    Layer.provideMerge(workspacesLayer),
+    Layer.provideMerge(Db.layer)
+  )
+)
+const service = await runtime.runPromise(Connections)
+const keys = await runtime.runPromise(EncryptionKeys)
 const run = Effect.runPromise
 
 await migrate(db, {
@@ -101,7 +105,7 @@ const createWorkspace = async (
       workspaceId: workspace.id,
     }))
   )
-  await workspaceEncryptionKey.create(workspace.id, db)
+  await run(keys.create(workspace.id))
   return workspace.id
 }
 
@@ -116,10 +120,12 @@ const stored = async (id: string) => {
   if (!row?.connectionString) {
     return null
   }
-  return decrypt({
-    encryptedText: row.connectionString,
-    secret: await workspaceEncryptionKey.get(row.workspaceId),
-  })
+  return run(
+    keys.decrypt({
+      encryptedText: row.connectionString,
+      workspaceId: row.workspaceId,
+    })
+  )
 }
 
 let owner = ''

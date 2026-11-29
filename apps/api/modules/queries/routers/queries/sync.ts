@@ -1,6 +1,6 @@
 import { queries } from '@tamery/db/schema'
 
-import { createUserScopedSync } from '~/orpc/lib/sync-procedures'
+import { createUserScopedSync } from '~/orpc/lib/sync'
 
 import { output } from '../../publisher'
 

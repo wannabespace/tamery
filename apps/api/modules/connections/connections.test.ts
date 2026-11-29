@@ -1,29 +1,17 @@
 import { expect, mock, test } from 'bun:test'
 
-import { encrypt } from '@tamery/shared/crypto-node'
 import { Effect, Layer, ManagedRuntime } from 'effect'
 
+import { EncryptionKeys, Workspaces } from '~/modules/workspaces'
 import { Db } from '~/platform/db'
 
 const SERVER_VERSION = new Date(Date.UTC(2026, 0, 1, 10, 30))
 const minutes = (offset: number) =>
   new Date(SERVER_VERSION.getTime() + offset * 60_000)
-const SECRET = 'workspace-secret'
 
-mock.module('~/lib/encryption-key', () => ({
-  workspaceEncryptionKey: { get: () => Promise.resolve(SECRET) },
-}))
 mock.module('~/lib/redis', () => ({
   redis: {},
   redisSubscriber: { on: () => {} },
-}))
-mock.module('~/lib/workspace', () => ({
-  ensureDefaultWorkspace: {},
-  inEditableWorkspace: {},
-  inMemberWorkspace: () => {},
-  isWorkspaceEditor: {},
-  revokeNonEditorShares: {},
-  workspaceMemberIds: {},
 }))
 
 const query = {
@@ -31,10 +19,7 @@ const query = {
     connections: {
       findFirst: () =>
         Promise.resolve({
-          connectionString: encrypt({
-            secret: SECRET,
-            text: 'postgres://new-host',
-          }),
+          connectionString: 'encrypted',
           isPasswordExists: true,
           updatedAt: SERVER_VERSION,
           workspaceId: 'workspace',
@@ -47,10 +32,16 @@ const { Connections } = await import('./connections')
 const connections = await ManagedRuntime.make(
   Connections.layer.pipe(
     Layer.provide(
-      Layer.succeed(Db, {
-        transaction: (run) => run,
-        use: (run) => Effect.promise(() => run(query as never)),
-      })
+      Layer.mergeAll(
+        Layer.succeed(Db, {
+          transaction: (run) => run,
+          use: (run) => Effect.promise(() => run(query as never)),
+        }),
+        Layer.succeed(EncryptionKeys, {
+          decrypt: () => Effect.succeed('postgres://new-host'),
+        } as never),
+        Layer.succeed(Workspaces, {} as never)
+      )
     )
   )
 ).runPromise(Connections)

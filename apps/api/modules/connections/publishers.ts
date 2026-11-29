@@ -7,7 +7,10 @@ import {
 import { omit } from '@tamery/shared/utils'
 import { getColumns } from 'drizzle-orm'
 
-import { createSyncOutputSchema, createSyncPublisher } from '~/orpc/lib/sync'
+import {
+  createSyncOutputSchema,
+  createSyncPublisher,
+} from '~/orpc/lib/sync-publisher'
 
 /** WARN: A device persists synced rows as-is, so the string reaches it only through `resolve`. */
 export const syncedColumns = omit(getColumns(connections), ['connectionString'])

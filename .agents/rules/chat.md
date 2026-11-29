@@ -13,7 +13,7 @@
 - `ai.attachStream` may restart an unconcluded turn and spend a model call, so it is not named `resume`; empty is not an error. `ai.abortStream` flags the turn stopped before returning; a client leaving stops nothing.
 - No output schemas on streaming procedures; `ai.stream`'s `messages` stays loose (`validateUIMessages` checks).
 - **Never wire the request signal into `streamText`**: streams are detached, only `chatStream.stop` aborts. A reload is not a cancel.
-- **One turn per chat, claimed first** (`startChatTurn`): the Redis pointer is set with NX before the turn is stored or paid for; a loser pays nothing and resumes the winner. A stream is registered before its id enters the pointer. A stream lives in its instance's memory; others join and stop it over Redis.
+- **One turn per chat, claimed first** (`ChatTurn.start`): the Redis pointer is set with NX before the turn is stored or paid for; a loser pays nothing and resumes the winner. A stream is registered before its id enters the pointer. A stream lives in its instance's memory; others join and stop it over Redis.
 - **Ids are the idempotency**: the user turn's id is client-minted; a stored one means regenerate or edit, and `ai.stream` drops it and everything after before storing it again.
 - **Persist the assistant row inside the awaited `onEnd`**, never a detached callback, so a reload mid-finish rejoins or finds the row.
 - **Compaction** never writes through `chats.update` and summarizes only what precedes the last user message; its threshold is capped at 80% of the model's window. `fitContext` stays as the backstop.

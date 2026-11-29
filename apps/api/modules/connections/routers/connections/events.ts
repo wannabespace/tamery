@@ -1,4 +1,4 @@
-import { createEventsEndpoint } from '~/orpc/lib/sync-procedures'
+import { createEventsEndpoint } from '~/orpc/lib/sync'
 
 import { connectionsOutput, connectionsPublisher } from '../../publishers'
 
