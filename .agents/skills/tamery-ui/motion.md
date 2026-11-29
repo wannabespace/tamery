@@ -6,7 +6,7 @@
 - **Drags move from the first pixel**, animate nothing while down and stop any fold they interrupt; a threshold decides only the outcome.
 - **Commit by cost**: reversible visual outcomes resolve live (Escape restores the start); anything persisted or run commits once on release.
 - **Enter and leave from where the surface lives** (drawers right, panes from their seam, popups from their anchor); never fade in place.
-- **Frequency is the budget**: held-key repeats get no animation; frequent popups 150 in / 100 out; longer curves only for rare, page-sized moments.
+- **Frequency is the budget**: held-key repeats get no animation; popups `data-open:duration-150 data-closed:duration-100` on the house curve; longer curves only for rare, page-sized moments. The grid's cell editor does not animate.
 
 ## Recipes
 
@@ -25,7 +25,6 @@
 - **A refused action shakes its control** (not under reduced motion) and says why in its own text, never a toast.
 - **Blur** (`filter`) animates only where a Retina performance trace drops no frames, and never loops.
 - **Conditional notes** use `MotionCollapse` under `AnimatePresence initial={false}`, keyed per condition; it clips with `clip-path`, never `overflow-hidden` (cuts focus rings). It folds a flex parent's `rowGap` into its height; grid parents (kit dialogs) still snap.
-- **Popups**: `data-open:duration-150 data-closed:duration-100` on the house curve. The grid's cell editor does not animate.
 - **One popover for a row of triggers**: `createPopoverHandle` + `PopoverContent detached`, never one per trigger (flicker).
 - **Tab content swap** (`AnimateView`, `$tabId.tsx`) renders from `useDeferredValue` of the route ids, since sync commits start no view transition, keyed on resource id + tab id. Page-level only: in-page swaps, or content re-rendering through transitions while shown, use `AnimatePresence`. `globals.css` keeps the root out of the capture and lets the pointer through, so the page stays live.
 - **The grid cursor jumps; its scroller glides** 120ms, restarting per key repeat; never `behavior: 'smooth'`.
@@ -36,7 +35,7 @@
 - **Unknown-length work**: `Progress value={null}`, settling to `success` (the one place a finished run turns green), `destructive` or empty; only for long, rare waits (else `Spinner`), never travelling dots.
 - **Refetching values pulse** (gate on `isFetching`); only first load gets a skeleton.
 - **`MeshBackground`** mounts immediately and fades in through its wrapper; never a mount timer.
-- **Marketing** (`apps/main`): one `FeatureStage` per chapter plays once in view, `FeatureCard`s rest finished. Pictures replay on click and on hover after a real mouse move (`pointerType === 'mouse'`, non-zero movement), rewinding via `REWIND`, never snapping or reversing.
+- **Marketing** (`apps/main`): motion is the feature doing its job in under two seconds, never a plain fade. One `FeatureStage` per chapter plays once in view, `FeatureCard`s rest finished. Pictures replay on click and on hover after a real mouse move (`pointerType === 'mouse'`, non-zero movement), rewinding via `REWIND`, never snapping or reversing. Typed characters use `display`, never opacity.
 
 ## Pane folds
 

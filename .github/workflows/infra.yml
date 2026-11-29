@@ -20,7 +20,7 @@ env:
   TF_IN_AUTOMATION: 'true'
   TF_VAR_alerts_email: ${{ secrets.TF_VAR_ALERTS_EMAIL }}
   TF_VAR_sql_authorized_networks: ${{ secrets.TF_VAR_SQL_AUTHORIZED_NETWORKS }}
-  # tamery-tofu may only update existing Cloud Run services and jobs (monorepo.md), and the apply job runs only on the changes the plan job showed.
+  # tamery-tofu may only update existing Cloud Run services and jobs (infra/README.md → Least privilege), and the apply job runs only on the changes the plan job showed.
   BEYOND_CLOUD_RUN: '.resource_changes[] | select(.change.actions != ["no-op"] and .change.actions != ["read"]) | select((.type | IN("google_cloud_run_v2_service", "google_cloud_run_v2_job")) and .change.actions == ["update"] | not) | .address'
   CHANGES: '[.resource_changes[] | select(.change.actions != ["no-op"]) | {address, change: (.change | {actions, before, after, after_unknown})}] | sort_by(.address)'
 
@@ -75,7 +75,7 @@ jobs:
           tofu show -json tfplan > plan.json
           beyond=$(jq -r "$BEYOND_CLOUD_RUN" plan.json)
           if [ -n "$beyond" ]; then
-            echo "**Not applied here:** it changes more than Cloud Run service and job updates (`$(echo $beyond)`). Apply it from Cloud Shell (`.agents/rules/monorepo.md` → Deploys)." >> "$GITHUB_STEP_SUMMARY"
+            echo "**Not applied here:** it changes more than Cloud Run service and job updates (`$(echo $beyond)`). Apply it from Cloud Shell (`infra/README.md` → Applying)." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           echo "apply=true" >> "$GITHUB_OUTPUT"

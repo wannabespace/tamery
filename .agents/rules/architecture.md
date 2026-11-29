@@ -2,7 +2,7 @@
 
 | Topic | Rule |
 | --- | --- |
-| API layer | oRPC, not REST or tRPC. |
+| API layer | oRPC, not REST or tRPC (`api.md`). |
 | Client state | TanStack DB collections, not Zustand or React Context for data. `useLiveQuery({ query })`; `queryKey` only for `.fn.where`/opaque queries or a measured hot path. |
 | Cloud DB ORM | Drizzle (`packages/db`), not raw SQL or Prisma. |
 | Runtime | Bun for servers; Node 22+ as fallback. |
@@ -14,36 +14,57 @@
 | Styles | Tailwind v4; no inline `style=` for layout or theme values unless a library's inline style beats every class. |
 | Geo-IP | DB-IP Lite read in-process; user IPs never go to a lookup service. Not GeoLite2 (EULA demands deleting outdated copies). CC BY 4.0: UI showing a result links to DB-IP. |
 | Table page state | Selection and drafts never persist in `tablePageStore` (every cell subscribes); they live in `tableSessionStore`. |
-| Secrets | Workspace keys in `workspace_encryption_keys` wrapped by `USER_KEY_SECRET`, other encrypted columns by `ENCRYPTION_SECRET`, never plaintext (`api.md` → Secrets). Local strings: Device key. |
+| Secrets | `security.md` → Secrets and environment. |
 | Feature code | A module (Modules). A single page's code sits beside its route in `-components/`, `-lib/`, `-utils/`; shared code in `core/<domain>/` (Core layout). |
 
-## Persisted collections
+## Collections and sync
 
+- Every synced collection is in `core/collections.ts`. Online-only: auth, workspace creation, AI.
+- Synced writes go through `mutateOffline`: synced collections have no `onInsert`/`onUpdate`/`onDelete`, so a bare `insert` outside it throws. A collection's `mutations` lists only the operations the app issues; a missing one rolls back instead of retrying, since a retried write blocks the FIFO outbox. The executor retries every error except a non-5xx `ORPCError`, which rolls back.
+- Server `create`/`remove` are idempotent through ids, never `updatedAt` (`onConflictDoNothing`, `remove` succeeds on a missing row, plan-limit counts exclude the incoming id), or a lost response becomes a 5xx retried forever or a `FORBIDDEN`/`NOT_FOUND` rollback. A `create` whose unique key holds another row returns that row.
+- **The server owns `updatedAt`**. A catch-up sends `{ id, updatedAt }` of the synced layer, never whole or visible rows (an empty array is normal), and gets every row whose version differs, older included.
+- `connections.resolve` answers `unchanged` only for the exact `version`; the app skips it while string and row share a stamp (else an unsent edit is overwritten).
+- Only the Web Locks leader window persists the outbox.
+- In `connectionStringsCollection` (local-only) an absent row means "not resolved yet", never a negative answer.
+- A collection joins the `_protected` readiness await only if something reads it synchronously.
+- **Only `fullSignOut` may call `cleanCollections()`**, or route context and `getCollections()` split.
 - `persistedCollectionOptions` takes `schemaVersion: PERSISTED_SCHEMA_VERSION`, never a literal (mixed versions reset each other's tables). Bump it to invalidate all local data.
 - A row field is never optional: a value or `null`. A new field needs no bump and no read default; rows from earlier builds are unsupported.
 - Derive on read what stored fields imply; never store it.
 
+## Workspaces
+
+Better Auth's `organization` plugin is remapped to `workspace`. Roles and access: `security.md` → Workspaces and roles.
+
+- Every user has a default personal workspace.
+- Scope connections inside each `useLiveQuery`, never a post-query `.filter()`. Read workspaces from `workspacesCollection` (offline), never `useListOrganizations`.
+- The active workspace is per-device `localStorage`, never on the session; pass its id to Better Auth explicitly.
+- The workspace row carries the member's `role`, and its `updatedAt` is the later of the workspace's and the membership's, so a role change reaches an offline device.
+- Every change publishes to every member.
+- A confirmed connection delete wipes its local string, so `connections.move` sends a member of both workspaces only an upsert.
+
 ## Deleted records
 
 - Hard deletes only: no `deleted_at`, no read filters. A new table gets the `keep_deleted_record` trigger (copies into `deleted_records`) or joins the left-out list in `packages/db/schema/deleted-records.test.ts`.
-- Restore is manual SQL; rotation covers the copies (`api.md` → Secrets); the purge erases them after 90 days (`monorepo.md` → Deploys).
+- Restore is manual SQL; key rotation re-encrypts the copies; the purge erases them after 90 days (`monorepo.md` → Deploys).
 
 ## Permissions
 
-- Permix, defined once in `packages/shared/permissions.ts`; a turned-on own AI key opens the chat (`api.md` → Chat, Own keys). Only user/plan grants; engine support stays in `capabilities.ts`.
-- **Plans belong to users, never workspaces**. Team and Seat: `domain.md`. A seat holder never sees the payer's billing.
+- Permix, defined once in `packages/shared/permissions.ts`. Only user/plan grants; engine support stays in `capabilities.ts`. Own AI keys: `chat.md` → Own keys.
+- **Plans belong to users, never workspaces.** A Team grants nothing beyond Pro, and a seat holder never sees the payer's billing.
+- A Seat matches the account's normalized email once verified, only while the Team is active. During a trial only one seat can be given besides the payer's own; the Stripe sync drops the newest seats when the count falls.
 - **`syncSubscription` is the only writer of subscription rows and seats**: it re-reads Stripe under a per-subscription lock, so a stale event cannot restore old state. An event for a deleted account stores nothing and cancels billing.
+- **Getting in stays easy**: getting a first connection working (form, parsing, test, diagnosis, Explain with AI on a failed test) is free on every plan, no quota.
 - Server: `permissionsMiddleware` then `permix.checkMiddleware('<entity>.<action>')`, or `context.permissions` inline when the refusal needs its own error.
-- Client: render reads `usePermissions().check` (plain `permix.check` never sees access arrive); a locked control's press goes through `checkOrUpgrade`; plain `permix.check` only in route guards and lazy menus.
-- A metered model call runs inside `usage.metered`, which takes its unit before the call so parallel calls cannot pass the limit.
+- Client: render reads `usePermissions().check` (plain `permix.check`, only for route guards and lazy menus, never sees access arrive); a locked control's press goes through `checkOrUpgrade`.
 
 ## Auth
 
-- Better Auth, never custom JWT or NextAuth.
+Better Auth, never custom JWT or NextAuth. Token and challenge invariants: `security.md` → Auth.
+
 - Read the app session with `getSessionUser` (works offline), never `authClient.getSession` (always network).
 - Client plugins from `better-auth/client/plugins` or a plugin's subpath; `better-auth/plugins` is the server barrel.
 - The site caches the session and drops it on `$sessionSignal`; a session change outside the auth client must drop it too.
-- Bearer tokens are signed: store the `set-auth-token` header, never a sign-in body's raw `token`.
 
 ## Memoization
 
@@ -61,7 +82,7 @@
 - An expected failure (refused connection, network drop) is no `$exception`; report `connection_failed`. A cloud proxy failure while the device is online stays an `$exception`. Other exceptions pass `sanitizeLogData`.
 - Replays never record network payloads (decrypted strings); huge DOM regions carry `ph-no-capture`; autocapture masks text.
 - `signed_up` comes only from the API.
-- **Share usage analytics** off: posthog-js never loads, even after sign-out or **Clear cache**. It is per device and app only: server events (`signed_up`) and the CLI are outside it.
+- **Share usage analytics** off: posthog-js never loads, even after sign-out or **Clear cache**; per device and app, so server events and the CLI are outside it.
 - Site and share site: cookieless, no autocapture or recording, never identified; their `before_send` strips URLs (emails, challenges and share ids live there).
 - CLI: nothing while `DO_NOT_TRACK` is `1`/`true`; await the send before `process.exit`.
 
@@ -92,8 +113,6 @@
 - One folder per domain; a file goes in the domain it is about, never a technical bucket. Domain-less infrastructure in `lib/`, stateless helpers in `utils/`.
 - `components/` only for app-global UI no feature owns; UI modules share for one feature goes in that feature's folder.
 - Core holds only what more than one route or module uses.
-- Every synced collection is in `core/collections.ts`.
-- An agent statement's `kind` comes from its text (`prepareRead`/`prepareWrite`), never the prompt; approvals read it, never re-derive. Every agent result goes through `toToolOutput`.
 - Shortcuts are bound and hinted by id (`core/keyboard/shortcuts.ts`), never literal keys; a `Tooltip` hint gates `desktopOnly` itself. Arrows, Escape ladder steps and widget-local keys stay literal.
 - Every Settings page is listed in `core/settings/sections.ts`.
 
@@ -109,13 +128,17 @@
 - `beforeLoad` imports stay eager: reach collections via parent route context or `await import()`; import the owning leaf (`code-style.md`).
 - `core/queries` and `core/runtime` stay acyclic, or `createQuery` throws "before initialization".
 - `main.tsx` exports nothing; singletons live in leaves; library code uses the stored history, never the router instance.
-- Only `src/lib/warmup.ts` deliberately starts heavy chunks. Never static-import Monaco or `lib/database` from the entry, or Monaco from a layout; reach an editor dialog through a ref outside its module. Faker only from `@faker-js/faker/locale/en`.
+- Only `src/lib/warmup.ts` starts heavy chunks early. Never static-import Monaco or `lib/database` from the entry, or Monaco from a layout; reach an editor dialog through a ref outside its module. Faker only from `@faker-js/faker/locale/en`.
 - Verify by walking the dev module graph from `/src/main.tsx`, not by reading imports. Boot shell: `tamery-ui` patterns → Window chrome, Boot shell.
 
 ## Connection routes
 
 - Connection and tab route context are read only through `core/connection/route.ts`; no other component calls `getRouteApi` for them.
+- Tabs live in `connectionResourceStore.tabs` (`~/core/connection/stores`); a tab's type lives in its id alone. A tab id is readable and the only route param; an unmatched id is closed.
+- `$tabId`'s `beforeLoad` stays pure (it runs on hover preload).
+- The resource page leaves for the dashboard when its connection row disappears (a refetch would throw). Leaving a tab whose object is gone: remove the tab before navigating to the index.
 - Runner state is per tab, never on the resource store. Visualizer DDL drafts are memory-only per resource.
+- Which Navigator list is up is never persisted: every reload opens on Tables.
 - A new `connectionResourceType` key may be required (seitu fills it from defaults); changing a key's `typeof` drops it.
 
 ## Connection introspection queries
@@ -129,55 +152,14 @@
 - Diagnose errors with `failedAttempt(error).online`, never `useIsOnline()`.
 - Where `keepPreviousData` would show the previous connection's data, keep it only for the same resource id.
 
-## Machine (app side)
-
-Concept and machine-side rules: `domain.md` → Machine. Types come from `MachineRouter`, never a copy.
-
-- One pairing per machine, removed only by `clearMachinePairing`; disconnect, removal and sign-out go through `machine.unpair`, which revokes the secret first.
-- **Never contact an unpaired machine** before **Connect** or a **Runs on** pick, never from a synced row or opened connection (no unasked Local Network Access prompt).
-- Pair only with a listed machine whose `hello` `id` matches. URLs: `https://` without userinfo or `http://127.0.0.1`, never `localhost` (may hit `::1`).
-- The registry is a list, never a pairing; removing a machine keeps its `connection_machines` rows.
-- **A pairing is stored only after Tamery vouches** (`OTHER_ACCOUNT` proves nothing): each side attests a nonce with its own sign-in and the other keeps the pairing only if `account.machine.verify` confirms the same user. Both name the machine's URL, so a relay never matches. Before that only label (control characters stripped), user id and nonces reach the machine.
-- **The machine proves itself before any secret leaves**: every paired call needs a fresh `hello` proof, the only status gate. Requests omit credentials, refuse redirects, never carry the account bearer. A newer feature checks its own protocol constant, never raises `MIN_MACHINE_PROTOCOL`. The update command comes from `MACHINE_INSTALL_COMMANDS`, never the machine.
-- **Runs on is per user**, read only as `RunsOn`; `writeRunsOn` never drops the other app's choice. Desktop offers Cloud only where `isReachableFromWeb` holds.
-- Never fall back: an unreachable target fails the call; a run keeps its starting target.
-- **Runs on** writes its row in its own `mutateOffline` after the save, so a refusal never undoes it. Offer only listed machines: a pairing is a credential, never a route.
-- Query keys name the connection, never the computer; opening never waits for the API.
-- Answer `NEEDS_SECRETS` (one retry) only from a complete non-**Full** string. Send a **Full** string only on save or **Allow** (`UNCONFIRMED`): it may be another member's edit.
-- A draft runs nowhere when **Runs on** names a machine.
-- A transaction keeps its transport (`pinnedTransports`).
-
 ## Desktop processes
+
+Security: `security.md` → Desktop, MCP server.
 
 - **Database drivers never run in main**: synchronous driver work beachballs every window. Keep other blocking work (sync file, keychain, process calls) out of main too.
 - Main's static imports run before its first window: `import()` on-demand dependencies, and build no ArkType schema at load.
 - **The desktop machine is its own utility process**, never the database process (host-key handling differs; `forwarding.use` is one per process). Its config folder is never the CLI's.
-- **Main is the only owner of machine state**, pushed to every window; no window polls, writes or copies it. This computer's machine runs its connections here, never over HTTP to itself.
-- Main refuses a start, **Turn on** or address save with a signed-out token; only the recorded account changes the address, and with none, nobody can. Approval defaults to Don't Allow.
-- Renderer calls to machines go through main's `machine.fetch` (`Origin: null`), only to a machine RPC URL.
 - Copying a database needs both ends on this computer (`canCopyHere`) and writes `BEGIN`/`COMMIT` itself, never `--single-transaction` (EOF commits).
-
-## MCP server (desktop)
-
-- Main holds no connections; it forwards each call to a window, which runs it as an ordinary app query. A window without a source replies idle.
-- **Agents never add, change or remove a connection** (a string could open any local key, file or credential).
-- **Main is the only access gate** (per connection, per device; absent is `ask`), read on every call.
-- **Nothing runs before an `ask` is approved**, in the window. The only earlier query is an `EXPLAIN` of one statement opening with a data verb (no `ANALYZE` or procedure call), cancelled after seconds; planning may still call existing functions (accepted). A rollback is never a safe preview.
-- **A chat changes only its own connection**: `chatToolRuns.answer` refuses others before **Run** renders, Auto included.
-- **Read-only is two layers**: `readsOnly` (a denylist), then a read-only, rolled-back transaction (ClickHouse: `readonly=2`; SQL Server: none). A hard guarantee needs a read-only login. The tokenizer must read quotes, comments and names exactly as the engine (a misread can hide a `COMMIT`).
-- A client's `initialize` name is never access control; the token is.
-- Free-plan runs are counted only by the API, failing open offline.
-- A failed log write never fails a call (agents would retry committed writes); logs never hold a connection string.
-- A port squatter can collect tokens; accepted (issue #922).
-
-## Device key
-
-- Local strings use a device key, never the workspace secret. Desktop: `safeStorage`-wrapped, **never leaves main**. Web, Linux `basic_text` or keychain failure: non-extractable IndexedDB key.
-- **A device keeps its starting key** until sign-out. `fullSignOut` resets both, so only after collections are cleared.
-- Async `safeStorage` API only (sync blocks main and leaves in Electron 46).
-- A refused keychain read throws `KEYCHAIN_LOCKED_ERROR`, never a decrypt failure (that signs out and orphans every string). The locked screen offers **Restart Tamery** (never Try again) and **Sign out**.
-- Hardening stays: `fuses` off, exit on remote-debugging switches, no navigation off the app, IPC refuses outside frames (`isAppUrl`), sandboxed renderers, an `electron`-only preload, web permissions denied except clipboard and, for the app's own page, audio-only microphone (`restrictPermissions`).
-- `find` strips secrets from found databases; desktop releases a password only via `unlock` for a string `find` returned; a machine never releases one. Keychain reads use `@napi-rs/keyring` in-process.
 
 ## Reach for the library before writing machinery
 

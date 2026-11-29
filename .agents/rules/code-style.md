@@ -2,12 +2,16 @@
 
 Ultracite (Oxlint + Oxfmt): `pnpm run check`, `pnpm run fix`, per file `pnpm oxlint --fix` + `pnpm oxfmt`.
 
-- `oxlint.config.ts` turns a rule off only where the preset contradicts this repo, reason inline; a failing rule is a defect to fix. Unused disables: `--report-unused-disable-directives`.
+- `oxlint.config.ts` turns a rule off only where the preset contradicts this repo, reason inline; a failing rule is a defect to fix. Find unused disables with `--report-unused-disable-directives`.
 - Lint vetoes: three-way values are an `if` chain (`no-nested-ternary`); an `indexOf(… as HTMLElement)` cast stays (`prefer-array-index-of`); object state is `[thing, setThing]`, destructured on the next line (`hook-use-state`).
+
+## Comments
+
+**A comment is a warning or it does not exist** (repo-wide, any file type). Write one only for a constraint the code hides that an innocent edit would break: a dialect or platform trap, a race or ordering, the reason for a lint or type escape, a pointer to a file that must change in sync, a security invariant, a non-obvious contract. Never when the code visibly enforces it. Rationale, what the code does, history and section headers go in names or nowhere.
 
 ## Design-system lint (`@shadcn/lint`)
 
-`shadcn/*` enforces `tamery-ui` hard rules (`no-restyle` = rule 11); dynamic values via custom properties (`w-(--x)` + `style={{ '--x': … }}`).
+`shadcn/*` enforces `tamery-ui` hard rules (`no-restyle` = rule 11). Dynamic values go through custom properties (`w-(--x)` + `style={{ '--x': … }}`).
 
 - A `no-restyle` finding means the kit lacks a variant or prop: add it in `packages/ui`, never silence the call site.
 - Only a component owning no surface (`ScrollArea`, primitive triggers, layout) gets a contract in `oxlint.config.ts`, never as a shortcut around a missing variant.
@@ -17,12 +21,11 @@ Ultracite (Oxlint + Oxfmt): `pnpm run check`, `pnpm run fix`, per file `pnpm oxl
 
 ## No import cycles, no star barrels
 
-`import/no-cycle` and `oxc/no-barrel-file` pass; never add an override.
+`import/no-cycle` and `oxc/no-barrel-file` pass; never add an override. `import type` still closes a cycle.
 
 - A module composing children never defines what they import: shared pieces go in a leaf below both (`types.ts`, a toolkit beside its registry).
 - A factory takes its dependencies, never looks itself up (`getCollections()`).
 - No `export *`; package folder APIs re-export by name. No `core/*` barrels in apps: import the owning leaf.
-- `import type` still closes a cycle.
 
 ## Repo-specific, not linted
 
@@ -41,7 +44,7 @@ Ultracite (Oxlint + Oxfmt): `pnpm run check`, `pnpm run fix`, per file `pnpm oxl
 - No `.only`/`.skip` in committed tests.
 - `import { type } from 'arktype'`, never aliased; rename a local that would shadow it (`connectionType`).
 - `useState` freezing a first-render value: `const [thing] =` under `// oxlint-disable-next-line react/hook-use-state -- <reason>`; never keep a setter alive to please lint.
-- Empty `catch` and fallback `try` owners: `architecture.md` → Reach for the library. `Result.try`/`tryPromise` take an arrow (the thunk gets a context argument); its `UnhandledException` message is prefixed, so read `error.cause` via `toError` (`@tamery/shared/utils`).
+- Empty `catch` and fallback `try`: `architecture.md` → Reach for the library. `Result.try`/`tryPromise` take an arrow (the thunk gets a context argument); their `UnhandledException` message is prefixed, so read `error.cause` via `toError` (`@tamery/shared/utils`).
 - **One object per concept** for operations sharing state or a key builder (`activeStream = { claim, get, key, release }`); independent helpers stay flat.
 - **Inline a one-caller helper** unless reused, recursive or needed for `complexity`; default prop values stay hoisted consts.
 - **Inline a wrapper that only renames a call**, at any caller count, unless the function is the value (callback, getter) or its signature adds types.
