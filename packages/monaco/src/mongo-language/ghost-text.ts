@@ -4,10 +4,9 @@ import { splitStatements, statementAt } from '@tamery/mongo/statements'
 import type { GhostTextLanguage } from '../query-language/ghost-text-language'
 import { neighbourhood } from '../query-language/ghost-text-language'
 
-// mongosh uses `.` and `:` as syntax, so the SQL punctuation check does not apply; only prose and fences are rejected.
 const NOT_MONGO = /```|^\(empty response\b/iu
 
-// The runner executes only db.<collection>.<method>(…) chains (see @tamery/mongo/parse), so a suggestion of shell JS it cannot run — a function body, an arrow, or cursor iteration like forEach/map — is dropped rather than offered and then failing on Run.
+// WARN: Sync with @tamery/mongo/parse: the runner runs only db.<collection>.<method>(…) chains.
 const UNRUNNABLE_JS = /\bfunction\b|=>|\.(?:forEach|map|filter|reduce)\s*\(/u
 
 export const mongoGhostLanguage = (): GhostTextLanguage => ({

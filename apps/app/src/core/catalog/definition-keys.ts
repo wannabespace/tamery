@@ -1,5 +1,4 @@
-// The definitions tab reads these back from the `open` search param, so every
-// link to a definition row builds its key here.
+// WARN: The definitions tab parses these from the `open` search param: build every definition link's key here.
 export const definitionKey = {
   index: (item: { name: string; table: string }) =>
     JSON.stringify([item.table, item.name]),

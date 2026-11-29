@@ -33,33 +33,30 @@ export interface CopyDatabaseRequest {
 
 type Tool = 'pg_dump' | 'psql'
 
-// Packaged by `scripts/todesktop-after-pack.cjs`; Linux and dev builds have none and run the user's own from PATH.
 const BUNDLED_TOOLS = path.join(process.resourcesPath, 'postgres', 'bin')
 
 const POSTGRES_17 = 170_000
-// pg_dump 17+ writes this into every dump's header, and older servers refuse the whole transaction over it.
+// WARN: pg_dump 17+ writes this into every dump's header, and older servers refuse the whole transaction over it.
 const TRANSACTION_TIMEOUT = Buffer.from('SET transaction_timeout = 0;')
 const HEADER_BYTES = 4096
 const COMMIT = Buffer.from('COMMIT;\n')
 const KEEPALIVES =
   '--dbname=keepalives_idle=10 keepalives_interval=5 keepalives_count=3'
 
-/** libpq dials a TCP port, while a tunnel opens none, so the copy gets a loopback listener for its length. */
 const listenLocally = async (tunnel: Forwarding) => {
   const server = createServer((local) => {
     void silently(() => pipeline(local, tunnel.socket(), local))
   })
   await once(server.listen(0, '127.0.0.1'), 'listening')
-  // A TCP server listening on a port answers with AddressInfo, never a pipe name.
   const { port } = server.address() as AddressInfo
   return { close: () => server.close(), port }
 }
 
-/** The app's own pool connects first: it opens the tunnel, asks about an unknown host key and settles the TLS fallback the tools then reuse. */
+/** WARN: The app's pool connects first: it opens the tunnel, asks about unknown host keys and settles the TLS fallback the tools reuse. */
 const openEndpoint = async (connectionString: string) => {
   const { database, host, password, port, searchParams, user } =
     getDriverConfig(connectionString)
-  // libpq takes a key's passphrase only from a connection string or a service file, which would put it in argv or on disk.
+  // WARN: libpq takes a key passphrase only from a connection string or service file, which would put it in argv or on disk.
   if (searchParams.get('sslpassword')) {
     throw new Error(
       'Copy database cannot use a client key protected by a passphrase yet.'
@@ -69,7 +66,7 @@ const openEndpoint = async (connectionString: string) => {
   const { rows } = await pool.query<{ server_version_num: string }>(
     'SHOW server_version_num'
   )
-  // pg_control_system() is 9.6+, and a provider may revoke it.
+  // WARN: pg_control_system() is 9.6+, and a provider may revoke it.
   const identity = await Result.tryPromise(() =>
     pool.query<{ database: string }>(
       "SELECT system_identifier || '/' || current_database() AS database FROM pg_control_system()"
@@ -89,7 +86,7 @@ const openEndpoint = async (connectionString: string) => {
       PGCONNECT_TIMEOUT: '30',
       PGDATABASE: database,
       PGHOST: host,
-      // libpq dials the address and still checks the certificate against the host.
+      // WARN: libpq dials the address and still checks the certificate against the host.
       PGHOSTADDR: local ? '127.0.0.1' : undefined,
       PGPASSWORD: password,
       PGPORT: local ? String(local.port) : port?.toString(),
@@ -147,7 +144,7 @@ const strip = (bytes: Buffer) => {
       ])
 }
 
-/** Holds the end of the dump until pg_dump has exited, so only a complete dump commits; any other end leaves the transaction open and psql's exit rolls it back. */
+/** WARN: Holds the dump's end until pg_dump exits, so only a complete dump commits; any other end leaves psql's exit to roll it back. */
 const commitAfter = (dumped: Promise<void>, stripHeader: boolean) => {
   let header: Buffer | null = stripHeader ? Buffer.alloc(0) : null
   return new Transform({
@@ -213,7 +210,7 @@ export const copyDatabase = async (
   const dumped = watchTool('pg_dump', dump, log)
   restore.stdin.write(
     [
-      // Not PGOPTIONS: PgBouncer refuses the startup `options` parameter. Before BEGIN, or a rollback resets them and the server keeps a dead client's locks for hours.
+      // WARN: Not PGOPTIONS: PgBouncer refuses the startup `options` parameter. Before BEGIN, or a rollback resets them and the server keeps a dead client's locks for hours.
       'SET tcp_keepalives_idle = 10;',
       'SET tcp_keepalives_interval = 5;',
       'SET tcp_keepalives_count = 3;',
@@ -226,7 +223,6 @@ export const copyDatabase = async (
       '',
     ].join('\n')
   )
-  // psql's failure first: once it stops, pg_dump only reports the broken pipe.
   const results = await Promise.allSettled([
     watchTool('psql', restore, log),
     dumped,

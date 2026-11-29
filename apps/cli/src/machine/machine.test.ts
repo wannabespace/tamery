@@ -32,7 +32,7 @@ import type { MachineRouter } from './router'
 const WEB_URL = 'https://app.tamery.test'
 const USER_ID = 'user-1'
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'tamery-machine-'))
-// The key file keeps the tests off the real keychain; HOME would not do, since the test runner fixes `os.homedir()`.
+// WARN: The key file keeps the tests off the real keychain; HOME would not do, since the test runner fixes `os.homedir()`.
 Object.assign(process.env, {
   API_URL: 'https://api.tamery.test',
   MAIN_URL: 'https://tamery.test',
@@ -95,7 +95,6 @@ let apiDown = false
 let signedOut = false
 let attestDown = false
 const attested: string[] = []
-/** `origin nonce` pairs the user's own browser had Tamery vouch for. */
 const browserNonces = new Set<string>()
 
 interface Attestation {
@@ -204,7 +203,6 @@ const createClient = (secret: string | null): MachineRouter =>
     })
   )
 
-/** Plays the person at the terminal: answers the next request to arrive and returns it. */
 const answer = async (allowed: boolean) => {
   while (approvals.waiting().length === 0) {
     // oxlint-disable-next-line eslint/no-await-in-loop -- waiting for the request to arrive
@@ -215,7 +213,6 @@ const answer = async (allowed: boolean) => {
   return request
 }
 
-/** The browser attests `browserNonce` for the URL it calls, `attestedFor`, which a relay would name instead of the machine's. */
 const requestAccess = (
   overrides: {
     attestedFor?: string
@@ -263,7 +260,6 @@ afterAll(async () => {
   fs.rmSync(home, { force: true, recursive: true })
 })
 
-// A test that stands in for the tunnel opener puts back none, so the next one never runs through its stand-in.
 afterEach(() => {
   forwarding.use(() => Promise.resolve(null))
 })

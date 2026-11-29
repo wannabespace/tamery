@@ -20,7 +20,6 @@ const SUBSCRIPTION_EVENTS = new Set<StripeClient.Event.Type>([
   'customer.subscription.updated',
 ])
 
-// A subscription moved to a custom price in the Stripe dashboard is still ours once we track it.
 const isTamerySubscription = Effect.fn(function* isTamerySubscription(
   subscription: StripeClient.Subscription
 ) {

@@ -17,7 +17,6 @@ const usePartSource = (connectionId: string | undefined): StatementSource => {
   return connection ? { connection, kind: 'connection' } : { kind: 'missing' }
 }
 
-/** A call that names no resource runs on its connection's default one, which its card names too. */
 const usePartTarget = <T extends ChatTools['query']['input']>(
   input: T | undefined
 ) => {
@@ -54,7 +53,6 @@ export const ExplainPlan = ({
   )
 }
 
-/** A statement the user ran themselves, from the composer or a skipped change's card. */
 export const SqlRunCard = ({ data }: { data: ChatDataParts['sql'] }) => {
   const source = usePartSource(data.connectionId)
   const target = usePartTarget(data)

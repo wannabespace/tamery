@@ -46,7 +46,6 @@ export const billingPortal = orpc
 
     const portalSession = yield* Effect.promise(() =>
       stripe.billingPortal.sessions.create({
-        // The account's default portal lists other products' prices too.
         ...(env.STRIPE_PORTAL_CONFIGURATION_ID && {
           configuration: env.STRIPE_PORTAL_CONFIGURATION_ID,
         }),

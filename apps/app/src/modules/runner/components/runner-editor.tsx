@@ -87,7 +87,7 @@ export const RunnerEditor = ({
     )
   )
 
-  // The editor's catalog reads these from the cache; observing them keeps them cached and refetched on invalidation.
+  // WARN: Unused on purpose: observing keeps the editor catalog's cached data alive and refetched on invalidation.
   useQuery({
     ...resourceTablesAndSchemasQueryOptions({ connectionResource }),
     throwOnError: false,

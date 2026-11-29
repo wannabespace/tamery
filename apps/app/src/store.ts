@@ -36,7 +36,6 @@ export const setIsSubscriptionDialogOpen = (
       ({
         ...state,
         isSubscriptionDialogOpen: isOpen,
-        // Kept on close, so the dialog fades out with the text it showed.
         upgradeHint: isOpen ? hint : state.upgradeHint,
         offerAiKey: isOpen ? offerAiKey : state.offerAiKey,
       }) satisfies typeof state

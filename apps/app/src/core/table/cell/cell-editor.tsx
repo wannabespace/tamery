@@ -167,7 +167,7 @@ export const CellField = ({
 }) => {
   const cursor = useGridCursorContext()
   const { dialect } = cursor
-  // State, not a ref: the portal mounts the popup a render after this one, and the hotkeys must bind once it exists.
+  // WARN: State, not a ref: the portal mounts the popup a render later, and the hotkeys must bind once it exists.
   const [popup, setPopup] = useState<HTMLDivElement | null>(null)
   const edit = useSubscription(cursor.store, {
     selector: (state) => state.edit,
@@ -232,7 +232,7 @@ export const CellField = ({
   return (
     <Popover
       open
-      // Not a hotkey: the popover swallows Escape before the document sees it.
+      // WARN: Not a hotkey: the popover swallows Escape before the document sees it.
       onOpenChange={(_, { reason }) =>
         reason === 'escape-key' && cursor.cancel()
       }
@@ -247,7 +247,7 @@ export const CellField = ({
         finalFocus={false}
         className={cn(
           'min-h-(--anchor-height) overflow-hidden data-closed:animate-none data-open:animate-none',
-          // A textarea's min-content is its longest unbroken run, so only a fixed width keeps it wrapping.
+          // WARN: A textarea's min-content is its longest unbroken run, so only a fixed width keeps it wrapping.
           !language &&
             (column.foreign
               ? 'w-[max(var(--anchor-width),--spacing(96))]'
@@ -257,7 +257,6 @@ export const CellField = ({
             'w-max min-w-[max(var(--anchor-width),--spacing(72))]'
         )}
         onBlur={(event) => {
-          // Leaving the window, or moving focus inside the field, is not leaving the cell.
           const blurred = event.target
           if (
             document.hasFocus() &&
@@ -267,7 +266,7 @@ export const CellField = ({
             requestAnimationFrame(() => blurred.focus())
           }
         }}
-        // React bubbles portal events to the grid, whose context menu would open over the field.
+        // WARN: React bubbles portal events to the grid, whose context menu would open over the field.
         onContextMenu={(event) => event.stopPropagation()}
       >
         {field()}

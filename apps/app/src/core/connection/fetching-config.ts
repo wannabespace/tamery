@@ -22,7 +22,6 @@ export interface FetchingConfig {
   reason: string | null
 }
 
-/** `null` for a string no saved connection holds, such as one under test: it carries everything it needs. */
 type FetchingConnection = Pick<
   Connection,
   'syncType' | 'isPasswordExists'
@@ -31,12 +30,10 @@ type FetchingConnection = Pick<
 interface FetchingOptions {
   runsOn: RunsOn
   machine: MachineRoute | null
-  /** `null` while the row loads leaves the password unresolved. */
   connectionString: Pick<
     ConnectionString,
     'isInternal' | 'isPasswordPopulated' | 'missingSecrets' | 'usesSsh'
   > | null
-  /** A string under test: the machine runs saved connections only, never a string it is sent. */
   draft?: boolean
 }
 

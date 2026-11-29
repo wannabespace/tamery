@@ -83,7 +83,7 @@ export const Triggers = () => {
   const inSchema = triggers.filter((item) => item.schema === selectedSchema)
   const toggle = useToggle({ queryKey: query.queryKey, run })
   const matches = (item: TriggerItem) =>
-    // A Postgres trigger lists every event it answers to in one row.
+    // WARN: A Postgres trigger lists every event it answers to in one row.
     (eventFilter.value === 'all' || item.event.includes(eventFilter.value)) &&
     timingFilter.matches(item.timing) &&
     matchesSearch(search, item.name, item.table, item.functionName)

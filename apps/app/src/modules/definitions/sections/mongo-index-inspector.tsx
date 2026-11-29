@@ -45,7 +45,6 @@ const mongoIndexSchema = type({
   fields: type('string[] >= 1').configure({
     message: 'Pick at least one field.',
   }),
-  // Blank keeps a non-expiring index; a positive whole number makes it a TTL index.
   expireAfterSeconds: type(/^(?:[1-9]\d*)?$/u).configure({
     message: 'Use a whole number of seconds, or leave it empty.',
   }),
@@ -107,7 +106,7 @@ export const MongoIndexInspector = ({
     enabled: draft.table !== '',
   })
 
-  // An existing index cannot be altered in MongoDB, only dropped, so it opens read-only.
+  // WARN: MongoDB cannot alter an existing index, only drop it.
   const readOnly = !!item
 
   return (

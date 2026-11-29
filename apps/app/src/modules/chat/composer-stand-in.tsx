@@ -40,7 +40,7 @@ export const ChatIntroHeading = () => (
   </h2>
 )
 
-/** The unsent chat's intro and composer, drawn before the chat can load; hook-free, since the boot shell renders it in Node. */
+// WARN: Hook-free: the boot shell renders it in Node.
 export const ComposerStandIn = (props: ComponentProps<'textarea'>) => (
   <div className={cn(CHAT_LAYOUT, CHAT_EMPTY_LAYOUT)}>
     <ChatIntroHeading />
@@ -57,7 +57,6 @@ export const ComposerStandIn = (props: ComponentProps<'textarea'>) => (
   </div>
 )
 
-/** Until something looks, the boot shell's composer, if shown, is the one typed into. */
 let typedInto:
   | { resolved: false }
   | { resolved: true; textarea: HTMLTextAreaElement | null } = {
@@ -71,12 +70,11 @@ const currentStandIn = () =>
         '.shell-chat [data-shell-composer]'
       )
 
-/** Call before the boot shell goes: the removed textarea still holds what was typed into it. */
+// WARN: Call before the boot shell goes: its textarea still holds what was typed.
 export const holdShellComposer = () => {
   typedInto = { resolved: true, textarea: currentStandIn() }
 }
 
-/** Ref for a stand-in shown while the chat loads: it takes over the text and focus of the one before it. */
 export const adoptStandIn =
   (draft: string) => (textarea: HTMLTextAreaElement | null) => {
     if (!textarea) {
@@ -88,7 +86,7 @@ export const adoptStandIn =
     textarea.setSelectionRange(textarea.value.length, textarea.value.length)
   }
 
-/** What the user typed before the composer mounted; null when nothing was, so a saved draft still wins. */
+// WARN: `||`, not `??`: empty text must not beat a saved draft.
 export const standInText = () => currentStandIn()?.value || null
 
 export const releaseStandIn = () => {

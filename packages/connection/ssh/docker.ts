@@ -6,12 +6,12 @@ import type { Client } from 'ssh2'
 
 import { tunnelError } from './params'
 
-// Only a name the SSH host could not resolve falls back to Docker, so a working host or a refused port is never redirected. Covers glibc, musl and BSD getaddrinfo wording.
+// WARN: Only a name the SSH host could not resolve falls back to Docker; covers glibc, musl and BSD getaddrinfo wording.
 const UNRESOLVED = /resol|not known|no address/iu
 
 const LOOKUP_TIMEOUT = 5000
 
-// Single quotes and a pipe are the only shell syntax used, so a fish or csh login shell runs it too, and the host never enters the command.
+// WARN: Only single quotes and a pipe, so a fish or csh login shell runs it too; the host never enters the command.
 const LIST_CONTAINERS = `docker ps -q | xargs docker inspect -f '{{.Name}} {{index .Config.Labels "com.docker.compose.service"}}{{range .NetworkSettings.Networks}} {{.IPAddress}}{{end}}'`
 
 const lookups = new WeakMap<Client, Map<string, Promise<string | null>>>()
@@ -65,7 +65,6 @@ const getContainerAddress = async (client: Client, host: string) => {
   }
 }
 
-/** Forwards to the host as the SSH host resolves it; a name it can't resolve goes to the running container or Compose service of that name. */
 export const forwardOut = async (
   client: Client,
   host: string,

@@ -15,10 +15,9 @@ import {
 } from '~/lib/stripe'
 import { Stripe } from '~/lib/stripe-service'
 
-// Conar's subscriptions share this table without a price id; they never grant Tamery's plan.
+// WARN: Conar's subscriptions share this table without a price id and must never grant Tamery's plan.
 export const tamerySubscriptions = isNotNull(subscriptions.stripePriceId)
 
-// The owner's seat has no `subscription_seats` row.
 export const OWNER_SEATS = 1
 const TRIAL_TEAM_SEATS = 2
 const ENDED_STATUSES = new Set<SubscriptionStatus>([
@@ -47,7 +46,6 @@ export const getAssignableSeats = (subscription: SeatPlan) =>
     ? getSeatCapacity(subscription)
     : 0
 
-/** The user's own subscriptions first, then the active Teams that gave their verified email a seat. */
 export const getSubscriptions = (userId: string) =>
   Effect.promise(() =>
     db
@@ -61,7 +59,7 @@ export const getSubscriptions = (userId: string) =>
             and(
               eq(subscriptions.plan, 'team'),
               inArray(subscriptions.status, [...ACTIVE_SUBSCRIPTION_STATUSES]),
-              // ARRAY() runs the seat lookup once, so both sides of the OR use an index; `IN (subquery)` becomes a hashed subplan that scans every subscription on each request.
+              // WARN: ARRAY() runs the seat lookup once so both OR sides use an index; `IN (subquery)` scans every subscription.
               sql`${subscriptions.id} = ANY(ARRAY(${db
                 .select({ id: subscriptionSeats.subscriptionId })
                 .from(subscriptionSeats)
@@ -69,7 +67,7 @@ export const getSubscriptions = (userId: string) =>
                   users,
                   eq(users.normalizedEmail, subscriptionSeats.normalizedEmail)
                 )
-                // An unverified email would let anyone claim a seat meant for its owner.
+                // WARN: An unverified email would let anyone claim a seat meant for its owner.
                 .where(
                   and(eq(users.id, userId), eq(users.emailVerified, true))
                 )}))`
@@ -104,7 +102,7 @@ const storeSubscription = (
   db.transaction(async (tx) => {
     await tx.execute(LOCK_TIMEOUT)
 
-    // Held across the Stripe read: two deliveries that read in one order and write in the other would store the older state.
+    // WARN: Held across the Stripe read, or two deliveries racing would store the older state.
     await tx.execute(
       sql`SELECT pg_advisory_xact_lock(hashtext(${stripeSubscriptionId}))`
     )
@@ -126,7 +124,6 @@ const storeSubscription = (
       .where(eq(subscriptions.stripeSubscriptionId, subscription.id))
       .limit(1)
 
-    // A custom price from the Stripe dashboard names no plan, so the stored one stays.
     const plan = stripePrices.getPlan(item.price.id) ?? existing?.plan ?? 'pro'
     const values = {
       cancelAt: toDate(subscription.cancel_at),
@@ -156,7 +153,6 @@ const storeSubscription = (
         throw new Error('No userId found in subscription metadata')
       }
 
-      // Deleting the account deleted its row, and Stripe keeps sending events until the subscription ends.
       const [owner] = await tx
         .select({ id: users.id })
         .from(users)
@@ -164,7 +160,6 @@ const storeSubscription = (
         .for('key share')
 
       if (!owner) {
-        // A checkout finished or a renewal after the deletion would keep billing an account that no longer exists.
         if (
           !ENDED_STATUSES.has(subscription.status) &&
           !subscription.cancel_at_period_end &&
@@ -212,7 +207,6 @@ const storeSubscription = (
       )
   })
 
-/** The only writer of a Tamery subscription row and its seats: it stores what Stripe holds now, so a late, replayed or out-of-order event changes nothing. */
 export const syncSubscription = Effect.fn(function* syncSubscription(
   stripeSubscriptionId: string
 ) {

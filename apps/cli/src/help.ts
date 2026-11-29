@@ -42,7 +42,6 @@ const renderSection = (
         ),
       ]
 
-/** The command a command line names, the way citty picks it: each level's first argument that is not a flag. */
 export const findCommand = async (
   command: CommandDef,
   rawArgs: string[]

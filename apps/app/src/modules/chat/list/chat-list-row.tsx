@@ -43,7 +43,6 @@ export interface ChatRow {
   id: string
   isDraft: boolean
   isPinned: boolean
-  /** What the synced transcript says; whether this window is answering it is read live per row. */
   status?: ChatStatus
   title: string
 }

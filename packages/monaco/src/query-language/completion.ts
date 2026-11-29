@@ -24,7 +24,7 @@ export const QUERY_COMPLETION_OPTIONS = {
     enabled: true,
     showToolbar: 'never',
   },
-  // `other` defaults to 'offWhenInlineCompletions': the list would wait on the AI ghost-text request.
+  // WARN: `other` defaults to 'offWhenInlineCompletions', which makes the list wait on the AI ghost-text request.
   quickSuggestions: { comments: 'off', other: 'on', strings: 'on' },
   quickSuggestionsDelay: 0,
   suggest: {

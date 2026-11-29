@@ -15,7 +15,6 @@ import { ACTIVE, DOT } from './subagent-status'
 import type { Subagent } from './subagents-store'
 import { openSubagent } from './subagents-store'
 
-/** The subagents still at work above the composer, as one menu: gone once none is working or waiting. */
 export const SubagentStrip = ({ subagents }: { subagents: Subagent[] }) => {
   const { connectionResource } = useConnectionContext()
   const active = subagents.filter(({ status }) =>

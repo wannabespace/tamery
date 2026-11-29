@@ -12,7 +12,6 @@ export enum ConnectionType {
   DuckDB = 'duckdb',
 }
 
-/** Never build a query from a `ConnectionType`: every query runs on the dialect it speaks through. */
 export enum Dialect {
   Postgres = 'postgres',
   MySQL = 'mysql',
@@ -29,8 +28,7 @@ export enum QueryLanguage {
   Mongosh = 'mongosh',
 }
 
-// `satisfies`, never `: Record<…>`: the annotation would widen each value to
-// `QueryLanguage` and collapse `SqlDialect` to every dialect.
+// WARN: `satisfies`, never `: Record<…>`: the annotation collapses `SqlDialect` to every dialect.
 export const dialectLanguage = {
   [Dialect.Postgres]: QueryLanguage.SQL,
   [Dialect.MySQL]: QueryLanguage.SQL,
@@ -103,7 +101,6 @@ export const providers: Record<
   [Provider.Turso]: { label: 'Turso', type: ConnectionType.SQLite },
 }
 
-/** A type appears bare and once per provider, so a list of these is keyed by `label`, never by `type`. */
 export const engines = Object.values(ConnectionType).flatMap((type) => [
   { label: connectionTypeLabels[type], provider: null, type },
   ...objectEntries(providers)

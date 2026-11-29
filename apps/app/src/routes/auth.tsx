@@ -46,7 +46,7 @@ const AuthPage = () => {
         return
       }
 
-      // The confirm page refuses a challenge no device listens for, so the browser opens only once this one does.
+      // WARN: The confirm page refuses a challenge no device listens for, so open the browser only once this listens.
       const events = await orpc.account.challenge.listen.call({
         codeChallenge: signIn.codeChallenge,
       })

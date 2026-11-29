@@ -4,7 +4,6 @@ import { useSubscription } from 'seitu/react'
 import type { Subagent } from './subagents-store'
 import { subagentsStore } from './subagents-store'
 
-/** A chat's subagents in the order they started: the live ones of this window, then the finished ones of its transcript. */
 export const useSubagents = (
   parentChatId: string,
   messages: AppUIMessage[]

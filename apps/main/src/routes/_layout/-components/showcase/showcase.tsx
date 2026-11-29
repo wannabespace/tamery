@@ -1,4 +1,4 @@
-// Copies apps/app's connection workspace chrome (title bar, navigator, tab bar, table toolbar, grid, visualizer, chat tab); keep in sync when it changes.
+// WARN: Sync with apps/app's connection workspace chrome.
 
 import { AnimatePresence, motion } from 'motion/react'
 import { useRef } from 'react'

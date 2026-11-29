@@ -13,9 +13,7 @@ export const connectionTabType = type({
 
 export type ConnectionTab = typeof connectionTabType.infer
 
-// Methods, not properties: method parameters are bivariant, so a kind or view
-// typed with its own params still fits `TabKind[]` / `TabView`.
-/* oxlint-disable typescript/method-signature-style */
+/* oxlint-disable typescript/method-signature-style -- method parameters are bivariant, so a kind or view typed with its own params still fits TabKind[] / TabView */
 export interface TabKind<Params = unknown> {
   available?(params: Params, dialect: Dialect): boolean
   fullTitle?(params: Params): string
@@ -25,8 +23,6 @@ export interface TabKind<Params = unknown> {
   onActivate?(resourceId: string, params: Params): void
   onClose?(resourceId: string, id: string): void
   onRename?(resourceId: string, from: Params, to: Params): void
-  /** Renames what the tab shows rather than the tab itself, such as a chat; false leaves it to the tab's own name. */
-  renameTitle?(params: Params, title: string): boolean
   title(params: Params): string
   type: string
 }
@@ -41,6 +37,7 @@ export interface TabView<Params = unknown> {
   load?(context: TabContext & { params: Params; search: TabSearch }): void
   prefetch?(connectionResource: ConnectionResource, params: Params): void
   Refresh?(props: { params: Params }): ReactNode
+  renameTitle?(params: Params, title: string): boolean
 }
 /* oxlint-enable typescript/method-signature-style */
 

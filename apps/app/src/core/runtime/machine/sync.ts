@@ -13,7 +13,7 @@ export interface Machine extends BaseTable {
   urls: string[]
 }
 
-/** Where a connection runs for this user; no row means here, the cloud proxy on the web or this computer on desktop. Read it as `RunsOn`. */
+/** WARN: No row means here: the cloud proxy on the web, this computer on desktop. Read it as `RunsOn`. */
 export interface ConnectionMachine extends BaseTable {
   connectionId: string
   machineId: MachineId | typeof TAMERY_CLOUD

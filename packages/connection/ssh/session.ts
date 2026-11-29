@@ -21,11 +21,9 @@ import {
 } from './params'
 
 const READY_TIMEOUT = 20_000
-// The two errors ssh2's `connect` throws for a key it cannot parse, an encrypted one without its passphrase included.
 const SSH2_KEY_ERROR =
   /^(?:Cannot parse privateKey|privateKey value does not contain)/u
 
-/** `lost`: no host key came back from a public destination, so this device may never have reached it; `diagnose.ts` reads only those outcomes as offline. */
 const sshErrorMessage = (
   error: Error & { code?: string; level?: string },
   auth: ConnectConfig,
@@ -51,7 +49,7 @@ const sshErrorMessage = (
   return `SSH connection failed: ${error.message}`
 }
 
-// ssh2 names the passphrase in both its "no passphrase given" and "bad passphrase?" parse errors, and in nothing else.
+// WARN: ssh2 names the passphrase in both its "no passphrase given" and "bad passphrase?" parse errors, and in nothing else.
 const unreadableKey = ({ auth, passphrase }: SshTunnel, error: Error) => {
   if (!/passphrase/iu.test(error.message)) {
     return auth === 'keyPath'
@@ -136,25 +134,25 @@ export const connectSsh = async (
     }
   }
 
-  // ssh2 emits only `close`, never `error`, when the host hangs up after its banner (sshd's LoginGraceTime while the host-key prompt is open).
+  // WARN: ssh2 emits only `close`, never `error`, when the host hangs up after its banner (LoginGraceTime during the host-key prompt).
   const hungUp = async () => {
     await once(client, 'close')
     throw new Error('the SSH host closed the connection')
   }
-  // `connect` throws synchronously for a key it cannot parse; arming the timer or the race before it leaves an unawaited rejection that crashes the desktop database process.
+  // WARN: `connect` throws synchronously for an unparsable key; arming the timer or race first leaves an unawaited rejection that crashes the process.
   const connecting = Result.try(() =>
     client.connect({
       ...auth,
       algorithms: { serverHostKey: listedAlgorithms },
       host,
-      // Returns undefined on purpose: ssh2 takes any other return value, a promise included, as the verdict.
+      // WARN: Returns undefined on purpose: ssh2 takes any other return value, a promise included, as the verdict.
       hostVerifier: (key: Buffer, verify: (valid: boolean) => void) => {
         answered = true
         void verifyHostKey(key, verify)
       },
       keepaliveInterval: 10_000,
       port,
-      // Replaced by `readyTimer`, which stops while the host-key prompt is open.
+      // WARN: Replaced by `readyTimer`, which stops while the host-key prompt is open.
       readyTimeout: 0,
       username,
     })

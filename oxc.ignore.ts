@@ -4,6 +4,6 @@ export const ignorePatterns = [
   '.github/**',
   '**/migrations/**',
   '**/routeTree.gen.ts',
-  // The presets skip every `codegen` dir as generated output; ours is source.
+  // WARN: The presets skip every `codegen` dir as generated output; ours is source.
   '!**/codegen',
 ]

@@ -10,7 +10,7 @@ export interface Statement {
   tokens: Token[]
 }
 
-// Matched by text: most are not keywords in any dialect's list.
+// WARN: Matched by text: most are not keywords in any dialect's list.
 const TRANSACTION_OPENERS = new Set([
   ';',
   'DEFERRABLE',
@@ -180,7 +180,6 @@ const closedBlockAt = (
     ? openBlocks.lastIndexOf(tokens[index + 1]?.text.toUpperCase() ?? '')
     : -1
 
-/** `END CASE` closes the CASE its END already counted. */
 const blockDepthChange = (tokens: Token[], index: number) => {
   const token = tokens[index]
   const previous = tokens[index - 1]

@@ -150,8 +150,7 @@ export const TableColumnDialog = ({
         `Failed to ${column ? 'save' : 'add'} column "${error.message}".`
       )
     },
-    // MySQL and ClickHouse keep what ran before a failing statement, so the
-    // grid refreshes on failure too.
+    // WARN: MySQL and ClickHouse keep what ran before a failing statement, so refresh on failure too.
     onSettled: () =>
       Promise.all([
         queryClient.invalidateQueries({

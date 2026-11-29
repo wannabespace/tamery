@@ -4,7 +4,6 @@ import type StripeClient from 'stripe'
 import { env } from '~/env'
 import { Stripe } from '~/lib/stripe-service'
 
-/** `null` when the request is not signed by Stripe; dies when webhooks are not configured. */
 export const validateRequest = Effect.fn(function* validateRequest(
   request: Request
 ) {

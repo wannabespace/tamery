@@ -5,7 +5,7 @@ import { and, eq, gt } from 'drizzle-orm'
 import { sessionActivity } from '~/lib/session-activity'
 import { authMiddleware, orpc } from '~/orpc'
 
-// better-auth's /list-sessions demands a session younger than freshAge, so a day-old sign-in lists nothing.
+// WARN: Not better-auth's /list-sessions: it demands a session younger than freshAge.
 export const sessions = orpc
   .use(authMiddleware)
   .handler(async ({ context }) => {
@@ -29,7 +29,6 @@ export const sessions = orpc
     return rows
       .map(({ ipAddress, updatedAt, ...row }, index) => ({
         ...row,
-        // A session no request has touched since activity was recorded only has the row's daily refresh and its sign-in IP.
         ipAddress: activity[index]?.ip ?? ipAddress,
         lastActiveAt: activity[index]?.at ?? updatedAt,
       }))

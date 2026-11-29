@@ -13,7 +13,7 @@ export const Route = createFileRoute('/blog/$slug/og.png')({
           return new Response(null, { status: 404 })
         }
 
-        // Colors copy the light theme of `@tamery/ui` globals.css: the renderer cannot read the kit's CSS variables.
+        // WARN: Sync with the light theme in `@tamery/ui` globals.css: the renderer cannot read CSS variables.
         return new ImageResponse(
           <div tw="flex h-full w-full flex-col justify-between bg-[oklch(0.9651_0.0013_282.73)] p-18 text-[oklch(0.18_0_0)]">
             <div tw="flex items-center gap-4 text-4xl font-semibold tracking-tight">

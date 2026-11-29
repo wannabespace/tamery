@@ -9,7 +9,6 @@ export const list = orpc.use(authMiddleware).effect(function* listHandler({
 }) {
   const subscriptions = yield* getSubscriptions(context.user.id)
 
-  // A seat shows its holder the plan and nothing of the payer's billing.
   return subscriptions.map((subscription) =>
     subscription.userId === context.user.id
       ? {

@@ -10,7 +10,6 @@ import type { Database as DuckdbDatabase } from '~/core/runtime/dialects/duckdb/
 const QUOTED_NAME = /^"(?<name>(?:[^"]|"")*)"$/u
 const BARE_NAME = /^[\p{L}_][\p{L}\p{N}_$]*$/u
 
-/** Each key is a column, quoted only where its name needs it, or an expression's own text. */
 const keyPart = (key: string) => {
   const quoted = QUOTED_NAME.exec(key)?.groups?.name
   if (quoted !== undefined) {
@@ -21,7 +20,6 @@ const keyPart = (key: string) => {
     : { column: null, expression: key }
 }
 
-/** Only indexes a CREATE INDEX made: DuckDB lists none for the keys that back a primary key or a unique constraint. */
 export const duckdbIndexes = async (db: Kysely<DuckdbDatabase>) => {
   const rows = await db
     .selectFrom(duckdbCatalog('duckdb_indexes').as('i'))
@@ -30,7 +28,7 @@ export const duckdbIndexes = async (db: Kysely<DuckdbDatabase>) => {
       'i.table_name as table',
       'i.index_name as name',
       'i.is_unique',
-      // Stored as a list printed to text; the cast reads DuckDB's own escaping back.
+      // WARN: Stored as a list printed to text; the cast reads DuckDB's escaping back.
       sql<string[]>`CAST(i.expressions AS VARCHAR[])`.as('expressions'),
       'i.sql as index_definition',
     ])

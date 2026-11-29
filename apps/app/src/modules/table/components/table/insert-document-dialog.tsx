@@ -37,7 +37,6 @@ import { attachQuerySource } from '~/core/query-editor/query-source'
 import { connectionResourceToQueryParams } from '~/core/runtime/query'
 import { queryClient } from '~/lib/query-client'
 
-// Pre-fill a fresh _id like Compass does, so the inserted document has a stable key the user can see and edit.
 const documentTemplate = () => `{\n  _id: ObjectId("${newObjectId()}")\n}`
 
 const EDITOR_OPTIONS = {
@@ -61,7 +60,6 @@ export const InsertDocumentDialog = ({
   const [document, setDocument] = useState(documentTemplate)
   const [error, setError] = useState<string | null>(null)
 
-  // Binds the AI ghost-text source (completion + schema) to the editor; it reads the connection's collections and fields.
   useEffect(() => {
     const codeEditor = open ? editorRef.current : null
     return codeEditor

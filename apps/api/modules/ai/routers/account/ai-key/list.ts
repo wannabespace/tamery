@@ -3,7 +3,6 @@ import { authMiddleware, orpc } from '~/orpc'
 
 const VISIBLE_CHARS = 4
 
-/** Never the keys themselves: only their last characters, so the user can tell which key is saved. */
 export const list = orpc.use(authMiddleware).handler(async ({ context }) => {
   const saved = await aiKey.list(context.user.id)
   return saved.map(({ enabled, key, provider }) => ({

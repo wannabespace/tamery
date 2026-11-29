@@ -30,7 +30,6 @@ export interface ResultChart {
   y: string
 }
 
-/** The chart a result's shape asks for: a time and a number make a line in time order, a few categories and a number make bars. Bars label by the short text column that tells rows apart best, and plot the first number that is not an id. Anything else has none. */
 export const getResultChart = (
   columns: string[],
   rows: Record<string, unknown>[]

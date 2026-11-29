@@ -6,7 +6,7 @@ import { S3Client } from 'bun'
 import { and, eq, lt, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/node-postgres'
 
-// Only this schema file: the chats schema reaches `../env`, which asserts secrets this job does not have.
+// WARN: Only this schema file: the chats schema reaches `../env`, which asserts secrets this job lacks.
 import { deletedRecords } from '../schema/deleted-records'
 
 const RETENTION_DAYS = 90
@@ -28,7 +28,7 @@ const bucket = new S3Client({
   secretAccessKey: env.S3_SECRET_ACCESS_KEY,
 })
 
-// One cutoff for both steps: a copy that turns old between them would lose its row and keep its files.
+// WARN: One cutoff for both steps: a copy that turns old between them would lose its row and keep its files.
 const expired = lt(
   deletedRecords.deletedAt,
   new Date(Date.now() - RETENTION_DAYS * 24 * 60 * 60 * 1000)
@@ -43,7 +43,7 @@ const deleteFiles = async (prefix: string): Promise<void> => {
   await deleteFiles(prefix)
 }
 
-// Files go before the copies: a failed delete leaves the chat's copy for the next run to try again, never files no copy points to.
+// WARN: Files go before the copies, so a failed delete never leaves files no copy points to.
 const chats = await db
   .select({
     createdAt: sql<string>`${deletedRecords.data} ->> 'created_at'`,

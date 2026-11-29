@@ -3,13 +3,12 @@ import { isIPv4, isIPv6 } from 'node:net'
 import type { Response } from 'mmdb-lib'
 import { Reader } from 'mmdb-lib'
 
-// mmdb-lib types only MaxMind's layouts; ip-location-db stores these flat fields.
 interface DbipCity {
   city?: string
   country_code?: string
 }
 
-// Reading the ~130 MB of databases into a Buffer would pin them in API memory; mmap leaves them to the page cache.
+// WARN: mmap, not a Buffer: ~130 MB read into memory would stay pinned in the API.
 const openDatabase = (file: string) => {
   const bytes = Bun.mmap(
     Bun.resolveSync(`@ip-location-db/dbip-city-mmdb/${file}`, import.meta.dir)

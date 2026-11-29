@@ -10,7 +10,6 @@ export const postgresConstraints = (db: Kysely<PostgresDatabase>) =>
     .selectFrom('pg_catalog.pg_constraint as con')
     .innerJoin('pg_catalog.pg_class as c', 'con.conrelid', 'c.oid')
     .innerJoin('pg_catalog.pg_namespace as n', 'c.relnamespace', 'n.oid')
-    // A check naming no column has no conkey, and still lists.
     .leftJoin('pg_catalog.pg_attribute as a', (join) =>
       join
         .onRef('a.attrelid', '=', 'con.conrelid')
@@ -82,14 +81,13 @@ export const postgresConstraints = (db: Kysely<PostgresDatabase>) =>
       sql<string | null>`pg_get_expr(con.conbin, con.conrelid)`.as(
         'expression'
       ),
-      // DEFERRABLE, NOT VALID, NO INHERIT and MATCH FULL have no field in
-      // the form, and a drop-and-add would leave them behind.
+      // WARN: The form has no DEFERRABLE, NOT VALID, NO INHERIT or MATCH FULL; a drop-and-add would lose them.
       (eb) =>
         eb
           .or([
             eb('con.condeferrable', '=', true),
             eb('con.convalidated', '=', false),
-            // Key constraints report connoinherit too; only a check's is a choice.
+            // WARN: Key constraints report connoinherit too; only a check's is a choice.
             eb.and([
               eb('con.contype', '=', 'c'),
               eb('con.connoinherit', '=', true),
@@ -103,8 +101,7 @@ export const postgresConstraints = (db: Kysely<PostgresDatabase>) =>
     ])
     .$narrowType<{ type: (typeof LISTED_CONSTRAINT_TYPES)[number] }>()
     .where('con.contype', 'in', ['p', 'u', 'f', 'c'])
-    // A partition's copy of its parent's constraint neither drops nor
-    // renames on its own, and the parent's row already stands for it.
+    // WARN: A partition's inherited copy neither drops nor renames alone; the parent's row stands for it.
     .where('con.coninhcount', '=', 0)
     .where('n.nspname', 'not like', 'pg_%')
     .where('n.nspname', '!=', 'information_schema')

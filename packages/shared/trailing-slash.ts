@@ -1,6 +1,6 @@
 const TRAILING_SLASHES = /\/+$/u
 
-// The router strips a trailing slash itself, but with a temporary 307 that search engines do not treat as the page's address.
+// WARN: The router's own trailing-slash redirect is a temporary 307, which search engines ignore.
 export const getTrailingSlashRedirect = (request: Request) => {
   const { pathname, search } = new URL(request.url)
   if (pathname === '/' || !pathname.endsWith('/')) {

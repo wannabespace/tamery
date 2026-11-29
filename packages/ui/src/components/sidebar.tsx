@@ -100,8 +100,6 @@ const SidebarMenuSkeleton = ({
     <Skeleton
       className="h-4 max-w-(--skeleton-width) flex-1"
       style={
-        // SAFETY: CSSProperties has no index signature for custom properties,
-        // which are valid CSS and handled by React at runtime.
         {
           '--skeleton-width': `${Math.round(50 + pseudoRandom(seed) * 40)}%`,
         } as CSSProperties

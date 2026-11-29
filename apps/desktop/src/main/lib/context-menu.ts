@@ -6,8 +6,7 @@ import type {
 import type { IpcMainInvokeEvent, MenuItemConstructorOptions } from 'electron'
 import { BrowserWindow, Menu, nativeImage } from 'electron'
 
-// `click` can fire after the close `callback` on some platforms; give a late
-// click time to win before resolving the dismissal as "nothing selected".
+// WARN: `click` can fire after the close `callback` on some platforms; a late click gets this long to win.
 const CLOSE_RESOLVE_DELAY_MS = 150
 
 const symbolIcon = (symbol?: string) =>
@@ -19,8 +18,7 @@ export const popupNativeContextMenu = (
   { items, position }: MenuPopupRequest,
   event?: IpcMainInvokeEvent
 ): Promise<MenuPopupResult> =>
-  // Electron Menu.popup resolves via callback; Promise constructor is required.
-  // oxlint-disable-next-line promise/avoid-new
+  // oxlint-disable-next-line promise/avoid-new -- Electron's Menu.popup resolves via callback
   new Promise((resolve) => {
     let settled = false
     const settle = (id: MenuPopupResult) => {

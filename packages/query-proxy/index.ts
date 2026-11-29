@@ -29,11 +29,6 @@ export type ConnectionInput =
   | { resourceId: string }
 
 interface Resolvers<TContext, TErrors extends ErrorMap> {
-  /**
-   * `dialect` is the executor that will run the string, which may not be the one its connection names; `errors` builds the
-   * errors the caller's builder declares. Returns the query's owner too, so a resolver that learns the caller while resolving
-   * needs no separate `owner` lookup.
-   */
   connection: (
     input: ConnectionInput,
     context: TContext,
@@ -48,7 +43,6 @@ const getScopedQueryId = (ownerId: string, queryId: string) =>
     .update(JSON.stringify([ownerId, queryId]))
     .digest('hex')
 
-// A proxy serves many users at once; one unbounded result would hold its memory for all of them.
 const MAX_ROWS = 100_000
 
 const createQueryDialect = <
@@ -151,7 +145,6 @@ const createQueryDialect = <
   } satisfies Record<keyof QueryExecutor, unknown>
 }
 
-/** Generic over the builder's parts, not the builder, so the error map a caller declares reaches its clients' types. */
 export const createQueryRouter = <
   TInitial extends Context,
   TInjected extends Context,

@@ -1,7 +1,6 @@
 import { Toolbar as ToolbarPrimitive } from '@base-ui/react/toolbar'
 import { cn } from '@tamery/ui/lib/utils'
 
-/** A row or column of controls that is one Tab stop: the arrows move between them. */
 const Toolbar = ({ className, ...props }: ToolbarPrimitive.Root.Props) => (
   <ToolbarPrimitive.Root
     data-slot="toolbar"

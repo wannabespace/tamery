@@ -90,7 +90,6 @@ export const Route = createFileRoute('/deep/sign-in')({
       })
     }
 
-    // The web app signs in with the session cookie this site just set: it never exchanges a challenge.
     if (search.type === 'web') {
       throw redirect({ to: '/open', search: { type: 'web' } })
     }

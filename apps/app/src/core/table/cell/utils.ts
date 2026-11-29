@@ -53,7 +53,6 @@ export const TIME_FORMATS: Partial<Record<Column['uiType'], string>> = {
   time: 'HH:mm:ss',
 }
 
-/** Local wall-clock text, with the offset only where the column stores a time zone. */
 export const formatColumnTime = (
   date: Date,
   pattern: string,
@@ -70,7 +69,6 @@ export const formatColumnTime = (
 const ZONED_TIME_TEXT =
   /^(?:(?<day>\d{4}-\d{2}-\d{2})[ T])?(?<minutes>\d{2}:\d{2})(?<seconds>:\d{2}(?:\.\d+)?)?\s?(?:Z|(?<zoneHours>[+-]\d{2}):?(?<zoneMinutes>\d{2})?)$/iu
 
-/** The viewer's wall-clock text for a time stored with an offset other than theirs, dated only when the day differs. */
 export const getLocalTime = (value: unknown) => {
   const groups =
     typeof value === 'string' && ZONED_TIME_TEXT.exec(value.trim())?.groups
@@ -189,7 +187,6 @@ export const getColumnKind = (dialect: Dialect, column: Column): ColumnKind => {
   return 'text'
 }
 
-// A write finds a row by `col = value`; these reject `=`, compare something else, or arrive as bytes that may not bind back.
 export const isComparableColumn = (
   dialect: Dialect,
   column: Pick<Column, 'isArray' | 'type'>

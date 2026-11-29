@@ -67,7 +67,6 @@ export const TableStats = ({
 }: {
   failed: boolean
   filters: ActiveFilter[]
-  /** Set once every row is loaded, which makes it the exact count. */
   loaded: number | undefined
   ready: boolean
   schema: string

@@ -12,7 +12,6 @@ const toPart = async (file: File): Promise<FileUIPart> => ({
   url: `data:${file.type};base64,${bytesToBase64(new Uint8Array(await file.arrayBuffer()))}`,
 })
 
-/** Reads the files the API takes into message parts, at most as many as still fit beside `attached`, and says why the rest stay out. */
 export const readAttachments = (files: File[], attached: number) => {
   const fitting = files.filter(
     (file) =>

@@ -3,23 +3,20 @@ import { pathToFileURL } from 'node:url'
 
 import { localPath } from '../../../local-path'
 
-// SQLite's own message for a missing file, which `diagnose-sqlite` explains.
+// WARN: `diagnose-sqlite` matches this message.
 const MISSING_FILE = 'unable to open database file'
 
-// The driver waits for a lock synchronously, holding every other query in the desktop database process, so the wait stays short.
+// WARN: The driver waits for a lock synchronously, blocking the whole desktop database process, so keep this short.
 const BUSY_TIMEOUT_MS = 2000
 
 let isConfined = false
 
-/**
- * The machine opens only the file its connection names: `ATTACH` and `VACUUM INTO` would reach any other. A plain `VACUUM`
- * attaches an unnamed temporary database, which names no file, so it still runs.
- */
+// WARN: Security: `ATTACH` and `VACUUM INTO` would reach other files; a plain `VACUUM` names none, so it still runs.
 export const confineSqliteFiles = () => {
   isConfined = true
 }
 
-/** `mode=rw` fails on a missing file instead of creating an empty database at a mistyped path. */
+// WARN: `mode=rw` fails on a missing file instead of creating an empty database at a mistyped path.
 export const openDatabase = (connectionString: string) => {
   const file = localPath.getDatabaseFile(connectionString)
   if (!file) {

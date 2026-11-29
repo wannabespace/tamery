@@ -3,7 +3,6 @@ import { randomBytes } from '@noble/hashes/utils.js'
 
 import { b64UrlEncode } from './base64'
 
-/** No 0/O, 1/I/L: the code is read off one screen and compared with another. */
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
 const CODE_LENGTH = 8
 

@@ -18,7 +18,6 @@ const getTunnel = (connectionString: string) =>
 
 const getId = ({ fingerprint, host }: HostKey) => `${host} ${fingerprint}`
 
-// By tunnel: queries through one share its session, so only the first is asked.
 const refused = new Map<string, HostKey>()
 const trusted = new Set<string>()
 
@@ -39,7 +38,7 @@ export const hostKeys = {
     toError(error).message === UNTRUSTED
       ? (refused.get(getTunnel(connectionString)) ?? null)
       : null,
-  /** Only a key a tunnel presented: a browser cannot plant trust in one ahead of its host. */
+  /** WARN: Only a key a tunnel presented: a browser cannot plant trust in one ahead of its host. */
   trust: (hostKey: HostKey) => {
     for (const [tunnel, asked] of refused) {
       if (getId(asked) === getId(hostKey)) {

@@ -2,7 +2,6 @@ import { homedir } from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
 
-/** Where apps keep their settings, the folder Electron calls `appData`. */
 export const appDataDir = () => {
   if (process.platform === 'darwin') {
     return path.join(homedir(), 'Library', 'Application Support')

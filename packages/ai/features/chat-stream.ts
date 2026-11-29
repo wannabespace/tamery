@@ -19,7 +19,6 @@ const redis = createClient({
 const subscriber = redis.duplicate().on('error', console.error)
 await redis.connect()
 
-// The pointer holds `setup:<id>` while its turn is written, paid for and prepared, `stopped:<id>` once a stop came during that setup, then the stream's id once it streams.
 const SETUP = 'setup:'
 const STOPPED = 'stopped:'
 const SETUP_SECONDS = 300
@@ -32,8 +31,8 @@ const SWAP = `if redis.call('get', KEYS[1]) == ARGV[1] then redis.call('set', KE
 const activeStream = {
   claim: async (chatId: string, value: string) =>
     !!(await redis.set(activeStream.key(chatId), value, {
-      EX: SETUP_SECONDS,
-      NX: true,
+      condition: 'NX',
+      expiration: { type: 'EX', value: SETUP_SECONDS },
     })),
   get: (chatId: string) => redis.get(activeStream.key(chatId)),
   key: (chatId: string) => `ai:chat-stream:${chatId}`,
@@ -52,7 +51,6 @@ const activeStream = {
 const isPreparing = (value: string) =>
   value.startsWith(SETUP) || value.startsWith(STOPPED)
 
-/** Claims the chat, waiting out a turn whose setup a stop ended but that has not released it yet. */
 const claimChat = async (
   chatId: string,
   value: string,
@@ -87,7 +85,6 @@ type ChatStreamInput = Omit<
 const TOOL_CALL_CLAIM_SECONDS = 3600
 
 export const chatStream = {
-  /** The first window to claim a tool call answers or decides it; the others watch its output arrive. Claiming again from the same window keeps it. */
   claimToolCall: async (data: {
     chatId: string
     toolCallId: string
@@ -95,12 +92,12 @@ export const chatStream = {
   }) => {
     const key = `ai:tool-call:${data.chatId}:${data.toolCallId}`
     const claimed = await redis.set(key, data.windowId, {
-      EX: TOOL_CALL_CLAIM_SECONDS,
-      NX: true,
+      condition: 'NX',
+      expiration: { type: 'EX', value: TOOL_CALL_CLAIM_SECONDS },
     })
     return !!claimed || (await redis.get(key)) === data.windowId
   },
-  /** Claims the chat's one turn before anything about it is written or paid for; null when another turn holds it. `stopped` says a stop came during setup, `start` streams the step or answers null after such a stop, and `release` gives the claim up when setup ends without streaming. */
+  /** WARN: Call before anything about the turn is written or paid for; `release` gives the claim up when setup ends without streaming. */
   begin: async (chatId: string) => {
     const id = v7()
     if (!(await claimChat(chatId, SETUP + id))) {
@@ -115,7 +112,7 @@ export const chatStream = {
       start: async (data: ChatStreamInput) => {
         const abortController = new AbortController()
         const { readable, writable } = new TransformStream<StepChunk>()
-        // The stream registers before the pointer names it: an attach that reads the id must find it.
+        // WARN: The stream registers before the pointer names it: an attach that reads the id must find it.
         const { stream } = await resumable.startStream(readable, {
           abortController,
           onFinish: () => activeStream.release(chatId, id),
@@ -149,7 +146,6 @@ export const chatStream = {
       stopped: async () => (await activeStream.get(chatId)) === STOPPED + id,
     }
   },
-  /** The chat's live stream, waiting out a turn still in setup; null when none streams. */
   resume: async (
     chatId: string,
     waitUntil = Date.now() + SETUP_WAIT_MS

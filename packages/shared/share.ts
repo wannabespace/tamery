@@ -33,13 +33,11 @@ export const shareUnlockErrors = {
 }
 
 const shareView = type({
-  /** The type of every column in the table, which ClickHouse and SQLite bind filter values by. */
+  // WARN: Every column of the table, which ClickHouse and SQLite bind filter values by.
   columnTypes: type({ id: 'string', type: 'string' }).array(),
-  /** The shown columns, in their order. */
   columns: type({ id: 'string', kind: columnKind, type: 'string | null' })
     .array()
     .atLeastLength(1),
-  // The proxy compiles a share's filters itself, so it never runs SQL a client wrote.
   filters: activeFilter
     .narrow(
       (filter, ctx) =>
@@ -65,11 +63,9 @@ export const shareSaveInput = shareView
     connectionResourceId: 'string.uuid',
     description: 'string | null',
     expiresAt: 'Date | null',
-    /** Left out creates a new share. */
     'id?': 'string.uuid',
     maxRows: shareMaxRows,
     name: 'string > 0',
-    /** Left out keeps the current password; `null` removes it. */
     'password?': `string >= ${SHARE_PASSWORD_MIN_LENGTH} | null`,
     refresh: type.valueOf(ShareRefresh),
   })

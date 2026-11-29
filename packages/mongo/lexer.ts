@@ -1,5 +1,4 @@
 const QUOTES = new Set(['"', "'", '`'])
-/** A `/` after one of these opens a regex literal; after anything else it divides. */
 const REGEX_PRECEDERS = new Set([
   '',
   '!',
@@ -21,10 +20,6 @@ export interface CodeChar {
   index: number
 }
 
-/**
- * The characters outside strings, comments and regex literals. `state.open` names the literal or comment the text ends
- * inside, which is where completion has nothing to offer.
- */
 export const codeChars = (text: string, end = text.length) => {
   const chars: CodeChar[] = []
   const state: { open: 'comment' | 'regex' | 'string' | null } = { open: null }

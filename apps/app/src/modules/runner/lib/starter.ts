@@ -6,6 +6,7 @@ import { SHORTCUTS } from '~/core/keyboard/shortcuts'
 
 const keys = (shortcut: ShortcutId) =>
   SHORTCUTS[shortcut].hotkeys
+    // oxlint-disable-next-line typescript/no-deprecated -- deprecated for components only; outside one the docs say keep calling it
     .map((hotkey) => formatForDisplay(hotkey))
     .join(' or ')
 

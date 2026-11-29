@@ -12,7 +12,6 @@ import {
   routineType,
 } from './shape'
 
-// replacesObject marks a signature the engine cannot replace in place.
 export const recreateFunctionQuery = ({
   replacesObject,
   shape,
@@ -64,7 +63,7 @@ export const recreateFunctionQuery = ({
             shape,
           }).mysql.execute(db)
         } catch (error) {
-          // MySQL commits the drop at once, so only its saved statement brings the routine back.
+          // WARN: MySQL commits the drop at once, so only its saved statement brings the routine back.
           const statement = original?.[column]
 
           if (statement) {

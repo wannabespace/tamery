@@ -19,19 +19,97 @@ const callSiteClasses = [
   'ph-no-capture',
 ]
 
+const restrictedClasses = [
+  {
+    message: 'No `dark:`: pick a token that adapts to the theme.',
+    pattern: '(^|:)dark:',
+  },
+  {
+    message: 'No pixel font sizes: add a rem token in `@theme`.',
+    pattern: String.raw`(^|:)!?text-\[(length:)?[\d.]+px\]!?$`,
+  },
+  {
+    message: 'color-mix in oklch rotates hue: mix in oklab.',
+    pattern: 'color-mix\\(in_oklch',
+  },
+  {
+    message: '`--body` is never a text, ring or border colour.',
+    pattern: String.raw`(^|:)!?(text|caret|decoration|outline|divide|border(-[xytrblse])?|(inset-)?ring(-offset)?)-body(/|!|$)`,
+  },
+]
+
+const cursorPointer = {
+  message: 'No `cursor-pointer`: controls keep the arrow like native macOS.',
+  pattern: '(^|:)!?cursor-pointer!?$',
+}
+
+const restrictedImports = [
+  {
+    message: 'Faker only from `@faker-js/faker/locale/en`.',
+    name: '@faker-js/faker',
+  },
+  {
+    importNames: ['useVirtualizer'],
+    message:
+      'Use `@tamery/ui/hooks/use-virtualizer`: the compiler bails out of the caller.',
+    name: '@tanstack/react-virtual',
+  },
+  {
+    importNames: ['generateObject'],
+    message:
+      'Structured output is `generateText` + `Output.object`: `generateObject` skips the usage hook.',
+    name: 'ai',
+  },
+  {
+    message:
+      'Client plugins come from `better-auth/client/plugins` or a plugin subpath; this is the server barrel.',
+    name: 'better-auth/plugins',
+  },
+  {
+    message: 'Render Markdown with the kit `Response`.',
+    name: 'react-markdown',
+  },
+]
+
+const posthogImports = {
+  message: "PostHog only through the app's `~/lib/posthog` facade.",
+  regex: '^posthog-js(/|$)',
+}
+
+const zodImports = {
+  message:
+    'Schemas are ArkType; Zod only for MCP tool schemas, codegen output and docs collections.',
+  regex: '^zod(/|$)',
+}
+
+const restrictedImportPatterns = [posthogImports, zodImports]
+
+const committedTests = ['describe', 'it', 'test'].flatMap((object) =>
+  ['only', 'skip'].map((property) => ({
+    message: 'No committed `.only`/`.skip`.',
+    object,
+    property,
+  }))
+)
+
+const forwardRef = 'React 19 takes `ref` as a prop.'
+
+const memo =
+  'React Compiler memoizes; keep it only where `exhaustive-deps` demands a stable identity, behind a directive.'
+
+const compilerReactApis = { forwardRef, useCallback: memo, useMemo: memo }
+
 export default defineConfig({
   extends: [core, react, tanstack],
   ignorePatterns: [...(core.ignorePatterns || []), ...ignorePatterns],
-  jsPlugins: ['oxlint-tailwindcss', '@shadcn/lint'],
+  jsPlugins: ['oxlint-tailwindcss', '@shadcn/lint', './oxc.tamery.ts'],
   overrides: [
     {
       files: ['apps/app/src/core/{queries,runtime}/**'],
-      // Kysely's case builder spells its branches .then(); no promise involved.
       rules: { 'promise/prefer-await-to-then': 'off' },
     },
     {
       files: ['apps/desktop/src/main/**'],
-      // No window here: utility-process and MessagePortMain ports take no target origin.
       rules: { 'unicorn/require-post-message-target-origin': 'off' },
     },
     {
@@ -44,12 +122,116 @@ export default defineConfig({
     },
     {
       files: ['packages/ui/src/components/{brand,icons}/**'],
-      // Logos keep their own artwork colors.
       rules: { 'shadcn/no-raw-colors': 'off' },
+    },
+    {
+      files: ['apps/api/**'],
+      rules: {
+        'no-restricted-imports': [
+          'error',
+          {
+            paths: [
+              ...restrictedImports.filter(
+                ({ name }) => name !== 'better-auth/plugins'
+              ),
+              ...['crypto', 'node:crypto'].map((name) => ({
+                importNames: ['timingSafeEqual'],
+                message:
+                  'Compare a caller-sent secret with `safeEqual`: `timingSafeEqual` throws on a caller-chosen length.',
+                name,
+              })),
+            ],
+            patterns: restrictedImportPatterns,
+          },
+        ],
+      },
+    },
+    {
+      files: ['apps/*/src/lib/posthog.ts'],
+      rules: {
+        'no-restricted-imports': [
+          'error',
+          { paths: restrictedImports, patterns: [zodImports] },
+        ],
+      },
+    },
+    {
+      files: [
+        'apps/desktop/src/main/lib/mcp-tools.ts',
+        'apps/docs/src/lib/collections.ts',
+      ],
+      rules: {
+        'no-restricted-imports': [
+          'error',
+          { paths: restrictedImports, patterns: [posthogImports] },
+        ],
+      },
+    },
+    {
+      files: ['apps/app/**'],
+      rules: {
+        'no-restricted-properties': [
+          'error',
+          ...committedTests,
+          {
+            message: 'Read the session with `getSessionUser` (works offline).',
+            object: 'authClient',
+            property: 'getSession',
+          },
+          {
+            message: 'Read workspaces from `workspacesCollection` (offline).',
+            object: 'authClient',
+            property: 'useListOrganizations',
+          },
+        ],
+        'tamery/no-restricted-react-apis': ['error', compilerReactApis],
+        'tamery/no-connection-route-api': 'error',
+        'tamery/no-import-meta-glob': 'error',
+      },
+    },
+    {
+      files: ['apps/app/src/core/connection/route.ts'],
+      rules: { 'tamery/no-connection-route-api': 'off' },
+    },
+    {
+      files: ['apps/main/**'],
+      rules: {
+        'tamery/no-import-meta-glob': 'error',
+        'tamery/no-restricted-react-apis': ['error', compilerReactApis],
+      },
+    },
+    {
+      files: ['apps/share/**', 'packages/**'],
+      rules: {
+        'tamery/no-restricted-react-apis': ['error', compilerReactApis],
+      },
+    },
+    {
+      files: ['apps/cli/src/**'],
+      rules: {
+        'no-restricted-properties': [
+          'error',
+          ...committedTests,
+          {
+            message:
+              'Machine code desktop bundles stays runtime-neutral: serve with `srvx`.',
+            object: 'Bun',
+            property: 'serve',
+          },
+        ],
+      },
+    },
+    {
+      files: ['apps/docs/**'],
+      rules: {
+        'tailwindcss/no-restricted-classes': [
+          'error',
+          { patterns: restrictedClasses },
+        ],
+      },
     },
   ],
   rules: {
-    // react-compiler memoizes context values; manual useMemo is redundant here.
     'react/jsx-no-constructed-context-values': 'off',
 
     'shadcn/no-arbitrary-values': [
@@ -60,7 +242,6 @@ export default defineConfig({
       'error',
       {
         contracts: [
-          // Motion drives these through MotionValues; a class cannot.
           {
             allow: ['opacity', 'rotateX', 'scale', 'translateY'],
             pattern: '^motion\\.',
@@ -97,7 +278,6 @@ export default defineConfig({
             pattern:
               '^(CommandPrimitive|DropdownMenuTrigger$|ScrollArea$|TooltipTrigger$)',
           },
-          // AppContextMenu wraps a complete content element in ContextMenuTrigger, a passthrough that owns no surface, so the element keeps its own effects too.
           {
             allow: [
               ...callSiteClasses,
@@ -120,7 +300,6 @@ export default defineConfig({
     'tailwindcss/enforce-consistent-important-position': 'error',
     'tailwindcss/enforce-consistent-line-wrapping': 'off',
 
-    // oxfmt sortTailwindcss is the source of truth; this plugin's order disagrees.
     'tailwindcss/enforce-sort-order': 'off',
 
     'tailwindcss/no-conflicting-classes': 'error',
@@ -153,7 +332,23 @@ export default defineConfig({
         ],
       },
     ],
+    'tailwindcss/no-restricted-classes': [
+      'error',
+      { patterns: [...restrictedClasses, cursorPointer] },
+    ],
     'tailwindcss/no-unnecessary-arbitrary-value': 'error',
+
+    'no-restricted-properties': ['error', ...committedTests],
+
+    'no-restricted-imports': [
+      'error',
+      { paths: restrictedImports, patterns: restrictedImportPatterns },
+    ],
+
+    'tamery/no-comments': 'error',
+    'tamery/no-export-all': 'error',
+    'tamery/no-generic-file-names': 'error',
+    'tamery/no-restricted-react-apis': ['error', { forwardRef }],
   },
   settings: {
     'react-hooks': { additionalEffectHooks: '(useMountedEffect)' },

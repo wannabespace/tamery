@@ -7,7 +7,6 @@ export interface Relation {
   columnNames: string[]
 }
 
-/** The names in a `(a, b)` column list at `from`, and the index right after it; none when `from` opens no list. */
 const columnList = (tokens: Token[], from: number) => {
   const names: string[] = []
   if (!isPunctuation(tokens[from], '(')) {

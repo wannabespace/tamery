@@ -20,7 +20,6 @@ const SubagentChat = ({
   onClose,
 }: {
   chatId: string
-  /** While it works or waits, the user can write to it; its answer to them still goes to its parent. */
   isActive: boolean
   onClose: () => void
 }) => {
@@ -40,7 +39,6 @@ const SubagentChat = ({
   )
 }
 
-/** A subagent's own chat in a side drawer over its parent: read, approved, and written to while it works; it reports to the chat that started it. */
 export const SubagentDrawer = ({
   agent,
   onClose,

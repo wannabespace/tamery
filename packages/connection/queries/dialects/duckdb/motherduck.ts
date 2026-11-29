@@ -15,13 +15,8 @@ import { runOn, TRANSACTION_STATUS } from '../pg/run'
 import type { DuckdbTransport } from './run'
 
 const MOTHERDUCK_USER = 'postgres'
-/** The endpoint's own name for every database of the workspace. */
 const WORKSPACE_DATABASE = 'md:'
 
-/**
- * DuckDB SQL over the Postgres protocol: the endpoint runs it on MotherDuck, which never reads a file on the machine
- * sending it, so the cloud proxy can run it too.
- */
 const getPool = memoize(async (connectionString: string) => {
   const { database, host, password } = readConnectionString(connectionString)
   const port = connectionParts.port(connectionParts.parse(connectionString))
@@ -32,7 +27,6 @@ const getPool = memoize(async (connectionString: string) => {
     database: database || WORKSPACE_DATABASE,
     host,
     max: 1,
-    // Only a function keeps pg from falling back to `PGPASSWORD` and `~/.pgpass`.
     password: () => password,
     port: Number(port),
     ssl: true,
@@ -45,7 +39,6 @@ const getPool = memoize(async (connectionString: string) => {
 
 const CANCEL_TIMEOUT_MS = 5000
 
-/** pg's own, left out of its types: the busy connection's cancel key and the protocol connection under a client. */
 interface PgInternals {
   connection: EventEmitter & {
     cancel: (processID: number, secretKey: number) => void
@@ -57,10 +50,7 @@ interface PgInternals {
   secretKey: number
 }
 
-/**
- * The endpoint has no `pg_cancel_backend`, so a cancel is the protocol's CancelRequest on a connection of its own. pg's
- * `cancel` sends it before TLS, which the endpoint requires on every connection.
- */
+// WARN: The endpoint has no `pg_cancel_backend`, and pg's `cancel` sends before TLS, which the endpoint requires.
 const cancelOnWire: PrepareCancel = (client, pool) => async () => {
   const busy = client as unknown as PgInternals
   const { connection } = new pg.Client(pool.options) as unknown as PgInternals
@@ -108,7 +98,6 @@ export const motherduckTransport = {
     const pool = await getPool(connectionString)
     const client = new pg.Client(pool.options)
     await client.connect()
-    // An unhandled `error` (the server dropping the connection) would crash the process.
     client.on('error', logDriverError)
     return handleOn(client, {
       connectionString,

@@ -36,7 +36,7 @@ export const buttonVariants = cva(
         'link-muted': `text-muted-foreground px-0 underline-offset-4 hover:underline`,
         outline: `text-foreground ${outline}`,
         'outline-muted': `text-muted-foreground hover:text-foreground ${outline}`,
-        secondary: `bg-secondary text-secondary-foreground aria-expanded:bg-secondary aria-expanded:text-secondary-foreground hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)]`,
+        secondary: `bg-secondary text-secondary-foreground aria-expanded:bg-secondary aria-expanded:text-secondary-foreground hover:bg-[color-mix(in_oklab,var(--secondary),var(--foreground)_5%)]`,
         warning: `bg-warning hover:bg-warning/85 text-white shadow-xs`,
       },
     },

@@ -65,7 +65,6 @@ export const usage = {
     )
     return getQuota(feature, Number(used))
   }),
-  /** Free takes the unit before `run` starts, so parallel calls cannot pass the limit, and gets it back when `run` fails, is interrupted or calls `skipCount`; unlimited is held to the AI budget and credits instead, in one of the user's Tamery-paid slots (it always runs on Tamery). */
   metered: Effect.fn(function* metered<A>(
     context: UsageContext,
     feature: keyof typeof limitReachedMessage,

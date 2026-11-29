@@ -9,15 +9,11 @@ export interface AppMenuItem {
   onSelect: () => void
   disabled?: boolean
   variant?: 'default' | 'destructive'
-  /** Native only; web styles it via `className`/`icon`. */
   checked?: boolean
-  /** Native menus show its `sfSymbols` twin; an unmapped icon renders web-only. */
   icon?: IconSvgElement
   shortcut?: ShortcutId
-  /** Web only. */
   trailing?: ReactNode
   nativeLabel?: string
-  /** Web only. */
   className?: string
 }
 
@@ -52,7 +48,6 @@ export interface AppMenuRadioGroup {
     value: string
     label: string
     disabled?: boolean
-    /** Web only. */
     icon?: IconSvgElement
   }[]
 }

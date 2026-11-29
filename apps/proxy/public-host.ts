@@ -51,7 +51,7 @@ const publicAddresses = async (
 
 const guardedConnect = async ({ host, port }: Destination) => {
   const [address] = await publicAddresses(host)
-  // Set here: the facade `tunnelSocket` hands the driver makes its own `setKeepAlive` and `setNoDelay` calls no-ops.
+  // WARN: Set here: the `tunnelSocket` facade makes the driver's own `setKeepAlive` and `setNoDelay` no-ops.
   return connect({
     family: address.family,
     host: address.address,
@@ -61,11 +61,7 @@ const guardedConnect = async ({ host, port }: Destination) => {
   })
 }
 
-/**
- * Plugged in as every dialect's socket source, so each socket a driver opens dials an address checked just before: a name
- * re-resolving to a private host after `assertReachable` (DNS rebinding) is refused, and so is a MongoDB replica set
- * member at a literal private IP, which a DNS lookup never sees. Oracle and libsql open their own sockets and skip it.
- */
+// WARN: Every driver socket dials an address checked just before, against DNS rebinding; Oracle and libsql open their own sockets and skip it.
 export const guardedForwarding = (
   connectionString: string
 ): Promise<Forwarding> => {
@@ -81,10 +77,7 @@ export const guardedForwarding = (
   })
 }
 
-/**
- * A fast pre-check that refuses the seed before the driver starts; `guardedConnect` re-checks every socket a driver opens, the
- * seed included, so this one need not be authoritative. An empty host is refused too: drivers fall back to localhost for it.
- */
+// WARN: Not authoritative: `guardedConnect` re-checks every socket. An empty host is refused: drivers fall back to localhost.
 export const assertReachable = async (connectionString: string) => {
   const { host, scheme, searchParams } = readConnectionString(connectionString)
   if (FILE_PARAMS.some((param) => searchParams.has(param))) {
@@ -99,7 +92,7 @@ export const assertReachable = async (connectionString: string) => {
         'The cloud proxy cannot sign in with AWS, OIDC or Kerberos credentials. Run `tamery machine` or open this connection in the desktop app.',
     })
   }
-  // An SRV name has no address of its own: the servers it lists are checked by `guardedConnect` as the driver dials them.
+  // WARN: An SRV name has no address: `guardedConnect` checks the servers it lists as the driver dials them.
   if (host && scheme === SRV_SCHEME) {
     return
   }

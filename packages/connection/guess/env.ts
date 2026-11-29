@@ -8,7 +8,6 @@ import type { DatabaseGuess, GuessedParts, ServerField } from './types'
 interface VariableGroup {
   type?: ConnectionType
   prefix: string
-  /** A group with a user reads only its password (`MYSQL_ROOT_HOST` is an allow-list, not a host) and implies the user when nothing else named one. */
   user?: string
 }
 
@@ -47,7 +46,6 @@ const GROUPS: VariableGroup[] = [
   { prefix: 'MSSQL_SA_', type: ConnectionType.MSSQL, user: 'sa' },
   { prefix: 'SA_', type: ConnectionType.MSSQL, user: 'sa' },
   { prefix: 'ORACLE_', type: ConnectionType.Oracle },
-  // The official image's root user lives in admin, which a string without a database authenticates against; its MONGO_INITDB_DATABASE only names the init scripts' database.
   { prefix: 'MONGO_INITDB_ROOT_', type: ConnectionType.MongoDB },
   { prefix: 'MONGODB_', type: ConnectionType.MongoDB },
   { prefix: 'MONGODB_ROOT_', type: ConnectionType.MongoDB, user: 'root' },
@@ -65,7 +63,6 @@ const LINE =
 const QUOTED = /^(?<quote>["'`])(?<inner>.*)\k<quote>/u
 const UNQUOTED_TAIL = /\s+#.*$|,$/u
 
-/** Keys must be uppercase. */
 export const partsOfVariables = (
   variables: Record<string, string>
 ): GuessedParts | null => {
@@ -118,7 +115,6 @@ export const partsOfVariables = (
   return Object.keys(parts).length > 0 ? mergeParts(parts, { type }) : null
 }
 
-/** Keys come back uppercased. */
 export const variablesOfLines = (lines: string[]) => {
   const variables: Record<string, string> = {}
   for (const line of lines) {

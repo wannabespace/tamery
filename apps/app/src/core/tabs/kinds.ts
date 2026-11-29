@@ -70,20 +70,9 @@ export const resolveTab = (id: string, resourceId: string) => {
 
 export type ResolvedTab = NonNullable<ReturnType<typeof resolveTab>>
 
-/** True when the tab's kind renamed what it shows, so the tab keeps no name of its own. */
-export const renameTabTitle = (
-  resourceId: string,
-  tabId: string,
-  title: string
-) => {
-  const resolved = resolveTab(tabId, resourceId)
-  return !!resolved?.kind.renameTitle?.(resolved.params, title)
-}
-
 export const tabFullTitle = ({ kind, params }: ResolvedTab) =>
   kind.fullTitle?.(params) ?? kind.title(params)
 
-/** `titles` names tabs whose label lives in a collection rather than in the id, like a chat's generated title. */
 export const tabLabels = (
   resourceId: string,
   tabs: ConnectionTab[],

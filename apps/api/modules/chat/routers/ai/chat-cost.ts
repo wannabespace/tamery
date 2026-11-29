@@ -5,7 +5,6 @@ import { and, eq, or, sum } from 'drizzle-orm'
 
 import { orpc, aiPermissionsMiddleware, permix } from '~/orpc'
 
-/** What the chat and its subagents have cost so far, in USD. */
 export const chatCost = orpc
   .use(aiPermissionsMiddleware)
   .use(permix.checkMiddleware('ai.chat.use'))

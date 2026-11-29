@@ -19,9 +19,7 @@ export type JevUsage = Pick<
   'cost' | 'inputTokens' | 'model' | 'outputTokens'
 >
 
-/** Asks Jev, TypeSafe's decision model on OpenRouter, and reports its usage. Throws when it fails or takes too long, so each caller keeps its own fallback. */
 export const askJev = async (data: {
-  /** A user's own OpenRouter key; Tamery's account otherwise. */
   apiKey?: string
   onUsage: (usage: JevUsage) => Promise<void>
   questions: Record<string, object>

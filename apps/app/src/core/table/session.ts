@@ -28,7 +28,6 @@ export interface TableSessionState {
   drafts: Record<string, Draft>
   flash: { at: number; keys: ReadonlySet<string> } | null
   lastClickedIndex: number | null
-  /** Staged inserts, newest first; they lead the grid (`stagedGrid`). */
   newRows: NewRow[]
   selected: PrimaryKeys[]
   selectionState: { anchorIndex: number | null; focusIndex: number | null }
@@ -117,7 +116,7 @@ export const draftsActions = (store: TableSessionStore) => {
     )
   }
 
-  // A row saves as one statement, so its error stops applying once any of its changes goes.
+  // WARN: A row saves as one statement, so its error stops applying once any of its changes goes.
   const remove = (primaryKeys: PrimaryKeys, columnId: string) => {
     updateRow(primaryKeys, (draft) =>
       draft.columnId === columnId ? null : { ...draft, error: undefined }

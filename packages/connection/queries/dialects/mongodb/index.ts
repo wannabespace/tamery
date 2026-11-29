@@ -14,7 +14,6 @@ export const query = {
     async ({ accessMode, connectionString, ownerId }) => {
       const client = await getClient(connectionString)
       const readOnly = accessMode === 'read only'
-      // A standalone server has no transactions, so its calls run one by one, as ClickHouse's do; read only still holds.
       const session = (await supportsTransactions(connectionString))
         ? client.startSession()
         : null

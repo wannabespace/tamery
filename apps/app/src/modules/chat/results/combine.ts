@@ -29,7 +29,6 @@ const toSqliteValue = (value: unknown) => {
   return JSON.stringify(value)
 }
 
-/** Runs SQLite over result sets the chat already fetched, each loaded as a table of its own, in a database that lives for this one call. */
 export const combineResults = async (
   messages: AppUIMessage[],
   { inputs, statement }: ChatTools['combine']['input']

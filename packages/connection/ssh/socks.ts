@@ -11,7 +11,6 @@ interface SocksServer extends Server {
   useAuth: (auth: unknown) => void
 }
 
-// The package ships no types; this is the part of its API Tamery calls.
 interface Socks {
   auth: {
     UserPassword: (
@@ -34,7 +33,6 @@ const LOOPBACK = '127.0.0.1'
 
 const secret = () => randomBytes(24).toString('hex')
 
-/** Opens the byte channel to one target the driver dials: an SSH tunnel on the desktop, a validated TCP socket in the proxy. */
 export type OpenChannel = (target: {
   host: string
   port: number
@@ -50,19 +48,13 @@ const forward = async (
   try {
     channel = await open({ host, port })
   } catch {
-    // A target the guard refuses ends the driver's connection here instead of reaching the host.
     client.destroy()
     return
   }
   void silently(() => pipeline(client, channel, client))
 }
 
-/**
- * Serves `open` as a SOCKS5 proxy for a driver that takes no stream and dials every server it discovers.
- * It listens on loopback only, and its random credentials keep any other local process from using it.
- */
 export const socksProxy = async (open: OpenChannel) => {
-  // Loaded only where a proxy is needed — an SSH tunnel or the cloud egress guard — so other processes never require it.
   const socks = createRequire(import.meta.url)('@mongodb-js/socksv5') as Socks
   const proxyUsername = secret()
   const proxyPassword = secret()

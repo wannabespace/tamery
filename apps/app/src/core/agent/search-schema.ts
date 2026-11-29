@@ -8,7 +8,6 @@ import { fetchForAgent, resolveResource } from './target'
 
 const SEARCH_LIMIT = 50
 
-/** Tables and columns whose name or comment holds any word of `query`, so a database of hundreds of tables needs no full listing. */
 export const searchSchema = async ({
   query,
   ...target

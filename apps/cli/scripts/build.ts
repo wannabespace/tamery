@@ -27,12 +27,8 @@ const lockfile = type({
   snapshots: { '[string]': { 'dependencies?': { '[string]': 'string' } } },
 })
 
-/**
- * What the machine downloads on its first DuckDB file, pinned to the lockfile's versions and checksums: the binding of this
- * target alone, since each platform's is tens of megabytes.
- */
 const getDuckdbPackages = async (target: Target) => {
-  // pnpm writes its own environment's document first and the workspace's last.
+  // WARN: The lockfile holds pnpm's own document first and the workspace's last.
   const { catalogs, packages, snapshots } = lockfile.assert(
     [Bun.YAML.parse(await Bun.file(LOCKFILE).text())].flat().at(-1)
   )
@@ -52,11 +48,6 @@ const getDuckdbPackages = async (target: Target) => {
   })
 }
 
-/**
- * `@tamery/connection` loads its drivers through `createRequire(import.meta.url)`, which the bundler cannot follow, so the
- * binary would ship without them. The bundler's own `require` loads the same CommonJS build and gets bundled; a spelling
- * this rewrite misses fails the build instead of shipping a binary without its driver.
- */
 const bundleDrivers: Bun.BunPlugin = {
   name: 'bundle-drivers',
   setup: (build) => {
@@ -114,9 +105,6 @@ await Promise.all(
         'import.meta.env.WEB_URL': JSON.stringify(env.WEB_URL),
       },
       entrypoints: [path.join(import.meta.dirname, '..', 'src', 'index.ts')],
-      // ssh2 loads these native addons inside a try and runs on pure JS without them; bundled, an unbuilt one fails the build.
-      // DuckDB's driver is tens of megabytes per platform, so the machine downloads it on its first DuckDB file.
-      // Keychain's addon is per platform too; the machine finds local databases without it and leaves their Keychain passwords to the user.
       external: [
         'cpu-features',
         '*.node',

@@ -207,7 +207,7 @@ const indexStatement = (
         'CREATE',
         idx.isUnique ? 'UNIQUE' : '',
         'INDEX',
-        // An unqualified Oracle index lands in the session's schema, not the table's.
+        // WARN: An unqualified Oracle index lands in the session's schema, not the table's.
         dialect === Dialect.Oracle
           ? qualify(schema, idx.name, dialect)
           : quoteIdentifier(idx.name, dialect),

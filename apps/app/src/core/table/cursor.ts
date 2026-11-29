@@ -13,15 +13,13 @@ export interface CellPosition {
 
 export interface CellEdit {
   error?: string
-  /** `null` is the NULL value, distinct from an empty string. */
   text: string | null
 }
 
 interface CursorState {
-  /** The corner a Shift-extended selection grows from; `null` selects the cursor cell alone. */
   anchor: CellPosition | null
   cursor: CellPosition | null
-  /** Its text lives here, not in the field, so an edit survives its row scrolling out and back. */
+  /** WARN: Its text lives here, not in the field, so an edit survives its row scrolling out and back. */
   edit: CellEdit | null
   peek: boolean
 }
@@ -36,7 +34,6 @@ export const createCursorStore = () =>
 
 type SelectionEnds = Pick<CursorState, 'anchor' | 'cursor'>
 
-/** Inclusive bounds by row and column index; `null` for a single cell. */
 export const getRange = (
   { anchor, cursor }: SelectionEnds,
   getIndex: (column: string) => number
@@ -90,12 +87,10 @@ export interface GridCursor {
   change: (text: string | null) => void
   closePeek: () => void
   collapse: () => void
-  /** Applies the open edit; `false` keeps it open with the reason the value was rejected. */
   commit: () => boolean
   dialect: Dialect
   copy: () => void
   current: () => DataGridCell | null
-  /** `text` types over the cell; without it the edit starts from the current value. */
   edit: (text?: string) => void
   element: () => Element | null | undefined
   fill: () => void

@@ -29,10 +29,8 @@ interface FunctionCapabilities {
 }
 
 interface IndexCapabilities {
-  // The method the engine builds unless told otherwise; the list names only the others.
   plainTypes: readonly string[]
   rename: boolean
-  // Data-skipping index types; offering any swaps Unique for Type and Granularity.
   skipTypes: readonly string[]
 }
 
@@ -60,32 +58,23 @@ export interface ArrayType {
 
 export interface ColumnTypeCapabilities {
   array: ArrayType | null
-  // Matched against the type label, which drops ClickHouse's Nullable and LowCardinality wrappers.
   boolean: RegExp | null
-  // The driver hands these values over as bytes; Postgres reads `bytea` as text, so it matches none.
+  // WARN: Only types the driver returns as bytes; Postgres reads `bytea` as text.
   bytes: RegExp | null
-  // Words a date or timestamp column takes in place of a date; the rest fail on save.
   dateKeywords: RegExp | null
-  // Named like a date but hold a time of day too (Oracle's DATE), so they edit as a datetime.
   datesWithTime: RegExp | null
   enum: InlineEnum | null
   id: string
-  // ORDER BY, GROUP BY or COUNT(DISTINCT) reject these; Distinct Values also skips `bytes`.
   incomparable: RegExp | null
-  // Sortable, but `col = value` misses the value they read back as, so row identity and Distinct Values leave them out.
   inexact: RegExp | null
-  // Edited as JSON text; ClickHouse reads its composite types back as JSON too.
   json: RegExp
-  // ClickHouse refuses Nullable() around these, so Allow NULL is off and locked for them.
   neverNullable: RegExp | null
   options: readonly string[]
   uuid: RegExp | null
   xml: RegExp | null
-  // Hold an instant, so Now spells the local offset; the rest take the local wall clock.
   zoned: RegExp | null
 }
 
-/** What the UI calls a table, a column and a row: MongoDB's collections, fields and documents. */
 export interface ObjectNames {
   column: string
   row: string
@@ -98,15 +87,6 @@ export const SQL_NAMES: ObjectNames = {
   table: 'table',
 }
 
-/**
- * A yes/no capability, listed in `flags` only by the engines that have it:
- * - `copyDatabase` — desktop only: the copy runs the engine's own dump tool.
- * - `declaredColumns` — columns are declared, not sampled from documents, so they can be added, edited and dropped.
- * - `replacesInPlace` — a routine or trigger save overwrites the object instead of dropping it first.
- * - `retypeKeyColumns` — a primary key column's type and nullability; SQL Server and ClickHouse refuse the ALTER.
- * - `setDefault` — `UPDATE … SET column = DEFAULT`; ClickHouse's ALTER UPDATE takes expressions only.
- * - `uniqueKeys` — a write by key reaches exactly the rows the user picked; off where the key repeats (ClickHouse's sorting key).
- */
 export type CapabilityFlag =
   | 'alterColumns'
   | 'cascade'

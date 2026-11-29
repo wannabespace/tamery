@@ -27,7 +27,7 @@ export const NavigationGuard = ({
   title: string
 }) => {
   const { proceed, reset, status } = useBlocker({
-    // In Electron a beforeunload veto cancels closing the window with no prompt.
+    // WARN: In Electron a beforeunload veto silently cancels closing the window.
     enableBeforeUnload: false,
     shouldBlockFn: shouldBlock,
     withResolver: true,

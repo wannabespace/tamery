@@ -13,11 +13,9 @@ import type { Approver } from './router'
 import { createRouter } from './router'
 import { serveMachine } from './server'
 
-/** Often enough that another device reads `seenAt` as up while the machine runs. */
 const REGISTER_INTERVAL_MS = 5 * 60 * 1000
 const MAX_NAME_LENGTH = 100
 
-/** A machine once its account is known: `tamery machine` and the desktop app's machine process both run this. */
 export const runMachine = async ({
   approver,
   name,
@@ -28,7 +26,6 @@ export const runMachine = async ({
 }: {
   approver: Approver
   name: string
-  /** Before the account lists it, which waits on the network. */
   onListening?: (url: string) => void
   port: number
   publicUrl: URL | null
@@ -57,7 +54,6 @@ export const runMachine = async ({
   const heartbeat = setInterval(() => silently(register), REGISTER_INTERVAL_MS)
   return {
     id,
-    /** `null` once the account lists it; until it does, no connection runs on it. */
     registerError: registered.isErr()
       ? toError(registered.error.cause).message
       : null,

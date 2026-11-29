@@ -12,7 +12,6 @@ type NoteTarget = Pick<
   'column' | 'connectionResourceId' | 'schema' | 'table'
 >
 
-/** `table.column` or `table`; null for a note on the whole database. */
 export const getNoteLabel = (target: Omit<SchemaNoteText, 'note'>) => {
   const scope = getNoteScope(target)
   if (scope.kind === 'database') {
@@ -23,7 +22,6 @@ export const getNoteLabel = (target: Omit<SchemaNoteText, 'note'>) => {
     : scope.table
 }
 
-/** Every write to the user's schema notes, each tracked with what it is about and where it came from. */
 export const schemaNotes = {
   add: (target: NoteTarget & { note: string }, source: 'agent' | 'manual') => {
     posthog.capture('schema_note_added', {
@@ -48,7 +46,6 @@ export const schemaNotes = {
       })
     )
   },
-  /** An AI prompt's database context with the resource's notes after it. */
   inContext: (context: string, connectionResourceId: string) =>
     [
       context,

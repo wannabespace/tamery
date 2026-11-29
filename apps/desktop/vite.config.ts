@@ -13,7 +13,6 @@ setupPortlessEnvs({
   WEB_URL: 'app.local.tamery',
 })
 
-// The machine process runs the CLI's machine, which reads these where the CLI's build inlines them.
 const machineEnv = {
   API_URL: process.env.VITE_PUBLIC_API_URL ?? process.env.API_URL,
   MAIN_URL: process.env.VITE_PUBLIC_MAIN_URL ?? process.env.MAIN_URL,
@@ -56,13 +55,12 @@ export default defineConfig(({ command, mode }) => ({
                   `Set VITE_PUBLIC_${name}: a production build inlines the machine's service URLs.`
                 )
               }
-              // Unset in dev without portless, the process reads it when it runs, as `bun` does.
               return [`import.meta.env.${name}`, `process.env.${name}`]
             })
           ),
         },
       },
-      // A sandboxed preload cannot be an ES module or require anything but `electron`, so it is one CommonJS file.
+      // WARN: A sandboxed preload cannot be an ES module or require anything but `electron`, so it is one CommonJS file.
       preload: {
         input: 'src/preload/preload.ts',
         vite: {

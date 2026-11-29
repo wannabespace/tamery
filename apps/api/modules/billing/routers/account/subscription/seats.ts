@@ -19,7 +19,6 @@ import {
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
-// Every assignment mails someone outside Tamery, from the Resend quota sign-in codes need; removing a seat refunds nothing.
 const seatEmailLimits = Effect.gen(function* makeSeatEmailLimits() {
   const redis = yield* Redis
   return {
@@ -96,7 +95,6 @@ const add = orpc
     const seatEmails = yield* seatEmailLimits
     const inserted = yield* Effect.promise(() =>
       db.transaction(async (tx) => {
-        // Serializes assignments with each other and with the Stripe sync that lowers the seat count.
         const [locked] = await tx
           .select({
             plan: subscriptions.plan,

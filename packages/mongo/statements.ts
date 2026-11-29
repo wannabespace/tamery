@@ -5,13 +5,11 @@ export interface MongoStatement {
   text: string
   start: number
   end: number
-  /** Past the `;` that ends the statement, or `end` when a line break does. */
   terminatorEnd: number
 }
 
 const OPENERS = new Set(['(', '[', '{'])
 const CLOSERS = new Set([')', ']', '}'])
-/** A line ending in one of these goes on below, as JavaScript reads it. */
 const CONTINUES_LINE = new Set([
   '!',
   '&',

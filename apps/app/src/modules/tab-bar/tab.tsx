@@ -21,9 +21,9 @@ import type { AppMenuNode } from '~/components/app-menu'
 import type { ConnectionResource } from '~/core/connection/sync'
 import { ShortcutKbd } from '~/core/keyboard/shortcut-kbd'
 import { openTab, renameTab } from '~/core/tabs/actions'
-import { renameTabTitle, resolveTab } from '~/core/tabs/kinds'
+import { resolveTab } from '~/core/tabs/kinds'
 import type { ConnectionTab } from '~/core/tabs/types'
-import { tabViews } from '~/core/tabs/views'
+import { renameTabTitle, tabViews } from '~/core/tabs/views'
 import { pressNavProps } from '~/utils/press-nav'
 
 const REORDER_TRANSITION = {
@@ -135,7 +135,7 @@ export const Tab = ({
 
   useEffect(() => {
     const reveal = async () => {
-      // The label font swaps in after mount and widens every tab, so a reveal before it lands leaves this tab clipped.
+      // WARN: The label font swaps in after mount and widens every tab, so revealing before it lands leaves this tab clipped.
       await document.fonts.ready
       ref.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
     }
@@ -255,8 +255,7 @@ export const Tab = ({
           >
             <TooltipTrigger
               render={
-                // Nested button is invalid HTML (parent tab is already a button); the keyboard closes a tab from its ⌘. menu.
-                // oxlint-disable-next-line jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events
+                // oxlint-disable-next-line jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events -- a nested button is invalid HTML inside the tab button; the keyboard closes a tab from its ⌘. menu
                 <span
                   tabIndex={-1}
                   aria-label="Close tab"

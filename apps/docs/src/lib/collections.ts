@@ -9,10 +9,10 @@ export const docs = defineDocs({
     async: true,
     files: ['**/*.mdx'],
     lastModified: true,
-    // Shiki output hides each fence's language class; the kit's CodeBlock highlights instead.
+    // WARN: Shiki output drops the fence language class the kit's CodeBlock highlights by.
     mdxOptions: applyMdxPreset({
       rehypeCodeOptions: false,
-      // Without mdxJsxFlowElement: a `<Card href>` has no text, indexed it matches its href and shows as an empty result.
+      // WARN: No mdxJsxFlowElement: a textless `<Card href>` would match by its href as an empty result.
       remarkStructureOptions: {
         types: ['heading', 'paragraph', 'blockquote', 'table'],
       },

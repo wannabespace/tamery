@@ -113,7 +113,7 @@
   /* A grid's sticky header and pinned cells paint this; a surface that hosts a grid sets `--grid-surface` to its own fill. */
   --color-grid-surface: var(--grid-surface, var(--background));
   --color-body: var(--body);
-  --color-chip: color-mix(in oklch, var(--input), var(--foreground) 4%);
+  --color-chip: color-mix(in oklab, var(--input), var(--foreground) 4%);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -159,7 +159,7 @@
   --info-foreground: oklch(0.985 0 0);
   --border: oklch(0 0 0 / 6%);
   --input: oklch(1 0 0);
-  --ring: var(--primary);
+  --ring: oklch(0.5788 0.2316 259.64);
   --radius: 0.4rem;
 }
 
@@ -212,6 +212,7 @@
 .electron.window-blurred {
   --primary: oklch(0.87 0 0);
   --primary-foreground: oklch(0.3 0 0);
+  --ring: oklch(0.87 0 0);
 }
 
 .electron.window-blurred.dark {

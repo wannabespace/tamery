@@ -17,7 +17,6 @@ const MAX_INCLUDE_DEPTH = 16
 const INCLUDE = /^\s*include[\s=]+(?<patterns>.+)$/iu
 const PROXY_KEYWORDS = ['ProxyJump', 'ProxyCommand']
 
-/** Inlines each `Include`, which ssh-config keeps as a plain directive. Unlike OpenSSH, an Include inside a Host block leaves the included file's last Host active for the lines after it. */
 const readConfigFile = async (file: string, depth = 0): Promise<string> => {
   const contents = await Result.tryPromise(() => readFile(file, 'utf-8'))
   if (contents.isErr() || depth > MAX_INCLUDE_DEPTH) {
@@ -54,7 +53,7 @@ const getAuth = async (
   tunnel: SshTunnel,
   sshConfig: (key: string) => string | undefined
 ): Promise<ConnectConfig> => {
-  // ssh2 tries to decrypt with an empty passphrase rather than report the key as encrypted.
+  // WARN: ssh2 tries an empty passphrase rather than report the key as encrypted.
   const passphrase = tunnel.passphrase || undefined
   if (tunnel.auth === 'password') {
     if (!tunnel.password) {
@@ -81,7 +80,7 @@ const getAuth = async (
     }
     return { passphrase, privateKey: privateKey.value }
   }
-  // Windows' OpenSSH agent sets no SSH_AUTH_SOCK: it always listens on this pipe.
+  // WARN: Windows' OpenSSH agent sets no SSH_AUTH_SOCK: it always listens on this pipe.
   const agent =
     sshConfig('IdentityAgent') ??
     process.env.SSH_AUTH_SOCK ??
@@ -99,7 +98,7 @@ export const getSshConfig = async (tunnel: SshTunnel) => {
   const userConfig = await readConfigFile(
     path.join(homedir(), '.ssh', 'config')
   )
-  // OpenSSH keywords are case-insensitive, and `Match exec` runs through spawnSync, which would freeze the desktop database process.
+  // WARN: OpenSSH keywords are case-insensitive, and `Match exec` runs through spawnSync, which would freeze the desktop database process.
   const computed = parse(userConfig).compute(tunnel.host, {
     ignoreCase: true,
     matchExec: false,

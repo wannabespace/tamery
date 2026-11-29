@@ -25,7 +25,6 @@ const FILE_ENGINES = [
 
 const unquote = (text: string) => text.replace(QUOTED, '$<inner>')
 
-/** A bare path counts only with the engine's extension; its CLI (`sqlite3 <file>`, `duckdb <file>`) and URL schemes name one outright. */
 export const guessDatabaseFile = (text: string): DatabaseGuess | null => {
   const trimmed = unquote(text.trim())
   for (const engine of FILE_ENGINES) {

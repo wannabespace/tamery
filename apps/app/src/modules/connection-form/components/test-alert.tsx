@@ -33,7 +33,6 @@ import { getFieldNoun } from '../lib/engine-fields'
 
 export type FixSource = 'ai' | 'rule'
 
-// Module scope keeps the ref callback's identity, so it scrolls once on mount and never on a later render.
 const scrollIntoView = (node: HTMLElement | null) =>
   node?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
 
@@ -55,7 +54,6 @@ export const TestAlert = ({
   parts,
 }: {
   error: Error
-  /** Explain with AI disables itself and then unmounts, so focus has to go somewhere. */
   onAsk: () => void
   onFix: (patch: ConnectionPatch, source: FixSource) => void
   onFocus: (field: Focus) => void

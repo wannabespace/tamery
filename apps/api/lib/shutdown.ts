@@ -6,12 +6,11 @@ import { sleep } from '@tamery/shared/utils'
 import { posthog } from './posthog'
 import { redis } from './redis'
 
-// Must stay under Cloud Run's fixed 10 seconds between SIGTERM and its kill.
+// WARN: Must stay under Cloud Run's fixed 10 seconds between SIGTERM and its kill.
 const DRAIN_LIMIT_MS = 8000
 
 const drain = async () => {
   await drainBackground()
-  // close() sends the publishes that handlers fired without awaiting.
   await Promise.allSettled([redis.close(), posthog?.shutdown()])
 }
 

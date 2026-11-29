@@ -59,7 +59,6 @@ const reply = step(
   { id: 'text', type: 'text-end' }
 )
 
-/** A chat wired like the app's, answering each send with the next scripted step. */
 const createChat = (answers: UIMessageChunk[][]) => {
   const sent: AppUIMessage[][] = []
   const chat: Chat<AppUIMessage> = new Chat<AppUIMessage>({

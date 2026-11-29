@@ -32,7 +32,7 @@ export const orpc = os.$context<Context>()
 
 type AuthErrorCode = keyof typeof auth.$ERROR_CODES
 
-// Answered as CONFLICT, not Better Auth's BAD_REQUEST: the API alerts on every 400, and these are an ordinary answer to what the user typed.
+// WARN: Not BAD_REQUEST: the API alerts on every 400.
 const CONFLICT_CODES: ReadonlySet<string> = new Set([
   'USER_IS_ALREADY_A_MEMBER_OF_THIS_ORGANIZATION',
   'USER_IS_ALREADY_INVITED_TO_THIS_ORGANIZATION',
@@ -89,7 +89,7 @@ const sessionOrpc = orpc.errors({
   UNAUTHORIZED: { message: SESSION_NOT_FOUND_MESSAGE },
 })
 
-// Every other procedure carries what a user typed or what is encrypted at rest: connection strings, SQL, chat text, share passwords.
+// WARN: Every other procedure carries user input or secrets: connection strings, SQL, chat text, share passwords.
 const LOGGED_PAYLOADS: ReadonlySet<string> = new Set([
   'banner',
   'connectionsResources',
@@ -227,13 +227,11 @@ const permissionsWith = ({ aiKeys: readsAiKeys }: { aiKeys: boolean }) =>
     })
   )
 
-/** Reads no AI keys, so `ai.chat.use` fails for a user who has only a key: a procedure that checks it uses `aiPermissionsMiddleware`. */
 export const permissionsMiddleware = permissionsWith({ aiKeys: false })
 
-/** Also reads the user's enabled AI keys, which `ai.chat.use` and `paidAiMiddleware` both go by. */
 export const aiPermissionsMiddleware = permissionsWith({ aiKeys: true })
 
-/** The gate of every AI call Tamery may pay for, after a permissions middleware: `context.payer` is the user's keys, else Tamery while their plan's budget or credits last, holding one of the user's Tamery-paid slots until the handler returns (a chat turn holds its own while it streams). Under `permissionsMiddleware` no key is read, so the call is always Tamery's. */
+// WARN: Use after `aiPermissionsMiddleware`: `permissionsMiddleware` reads no AI keys, so Tamery always pays.
 export const paidAiMiddleware = os
   .$context<Parameters<typeof payForAi>[0] & Pick<Context, 'effect/context'>>()
   .errors(aiBudgetErrors)

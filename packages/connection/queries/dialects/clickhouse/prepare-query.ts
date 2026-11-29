@@ -5,12 +5,12 @@ const escapeSqlStringRegex = /[\\']/gu
 const escapeSqlString = (v: string) =>
   v.replaceAll(escapeSqlStringRegex, '\\$&')
 
-// Quoted text is matched first so a `?` inside a literal or an identifier is not taken for a placeholder.
+// WARN: Quoted text first, so a `?` inside a literal or identifier is not a placeholder.
 const compiledSqlRegex =
   /'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|`(?:[^`\\]|\\.|``)*`|\?/gu
 const TABLE = '(?<table>(?:`(?:[^`]|``)+`\\.)*`(?:[^`]|``)+`)'
 const UPDATE = new RegExp(`^update ${TABLE} set`, 'iu')
-// ClickHouse before 22.8 has no `DELETE FROM`; the mutation form runs on every version.
+// WARN: ClickHouse before 22.8 has no `DELETE FROM`; the mutation form runs on every version.
 const DELETE = new RegExp(`^delete from ${TABLE} where`, 'iu')
 
 const formatArrayValue = (value: unknown) => {

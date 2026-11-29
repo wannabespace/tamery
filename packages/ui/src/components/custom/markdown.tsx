@@ -63,7 +63,6 @@ export const Fence = ({ children }: { children?: ReactNode }) => {
   )
 }
 
-// Fumadocs passes `id`; a bare MDX pipeline does not, so derive it from the text.
 export const SectionHeading = ({
   children,
   id,

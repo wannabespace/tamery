@@ -18,7 +18,6 @@ export type LocalSkills =
   | { skills: LocalSkill[]; state: 'listed' }
   | { state: 'outdated' }
 
-/** The computer whose databases and skill files a connection uses: a paired machine it runs on, else this desktop. */
 export const useLocalMachine = (runsOn: RunsOn) => {
   const route = useMachineRouteById(runsOn)
   const pairing = route?.pairing
@@ -33,7 +32,7 @@ export const useLocalMachine = (runsOn: RunsOn) => {
           : { skills: await client.localSkills.list(), state: 'listed' }
       },
       name: route.name,
-      // Under the pairing's key, which unpairing drops, so another pairing never shows this computer's databases or skills.
+      // WARN: Keyed by the pairing, which unpairing drops, so another pairing never sees this computer's databases or skills.
       queryKey: [MACHINE_QUERY_KEY, pairing.browserId],
     }
   }
@@ -52,10 +51,6 @@ export const useLocalMachine = (runsOn: RunsOn) => {
   return null
 }
 
-/**
- * Every computer this app can list databases on: this desktop and each machine it is paired with that the
- * account lists, since a connection runs only on a listed one.
- */
 export const useLocalMachineIds = (): RunsOn[] => {
   const pairings = useSubscription(machinePairings)
   const listed = useMachines()

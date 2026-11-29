@@ -7,7 +7,7 @@ import { paint } from './paint'
 
 const STARTUP_TIMEOUT_MS = 3000
 
-/** The version lands in a shell command, so anything but a version is refused. */
+/** WARN: The version lands in a shell command, so anything but a version is refused. */
 const distTags = type({ latest: 'string.semver', 'next?': 'string.semver' })
 
 let latestVersion: string | null = null
@@ -15,7 +15,6 @@ let latestVersion: string | null = null
 const isNewer = (version: string) =>
   Bun.semver.order(version, env.VERSION) === 1
 
-/** A release candidate follows `next` too, so it is offered the next candidate and then the release. */
 const fetchLatest = (timeoutMs = STARTUP_TIMEOUT_MS) =>
   Result.tryPromise(async () => {
     const response = await fetch(
@@ -34,7 +33,6 @@ const fetchLatest = (timeoutMs = STARTUP_TIMEOUT_MS) =>
   })
 
 export const updates = {
-  /** Never awaited at startup: the registry must not hold the machine back. */
   check: async () => {
     const fetched = await fetchLatest()
     if (fetched.isOk() && isNewer(fetched.value)) {

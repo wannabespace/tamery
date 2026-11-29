@@ -54,7 +54,6 @@ export const topUp = orpc
         ],
         metadata,
         mode: 'payment',
-        // Saves the card for auto top-up, which charges it off session.
         payment_intent_data: { metadata, setup_future_usage: 'off_session' },
         success_url: input.successUrl,
       })

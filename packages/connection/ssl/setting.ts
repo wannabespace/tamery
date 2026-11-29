@@ -7,7 +7,7 @@ import { TLS_PARAMS as PG_TLS_PARAMS } from './pg'
 
 export type SslSetting = 'off' | 'on' | 'unverified'
 
-// Sync with the options `ssl/<engine>.ts` parses.
+// WARN: Sync with the options `ssl/<engine>.ts` parses.
 const SSL_OPTIONS: Partial<
   Record<Dialect, Partial<Record<SslSetting, string>>>
 > = {

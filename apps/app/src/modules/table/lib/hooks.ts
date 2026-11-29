@@ -29,7 +29,7 @@ export const useSyncSelectionWithRows = (
   }, [store, rows, primaryColumns])
 }
 
-// null, '' and DEFAULT (`undefined`) share one editor text and must stay distinct.
+// WARN: null, '' and DEFAULT (`undefined`) share one editor text and must stay distinct.
 export const isSameValue = (
   a: unknown,
   b: unknown,

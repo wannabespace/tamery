@@ -9,7 +9,6 @@ import type { ScrollToCell } from './grid'
 const clamp = (value: number, min: number, max: number) =>
   Math.min(Math.max(value, min), max)
 
-/** The caller marks the cursor's cell with `data-cursor` and passes `scrollToRef` to `Grid`: that is how a move finds the cell to scroll to, or mounts a virtualized one. */
 export const useGridNavigation = ({
   columns,
   rowCount,

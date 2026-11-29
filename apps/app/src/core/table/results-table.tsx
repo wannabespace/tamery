@@ -45,7 +45,6 @@ export const ResultsTable = ({
   columns: string[]
   rows: Record<string, unknown>[]
   dialect: Dialect
-  /** Drag a column edge to resize it; widths live until the table unmounts. */
   resizable?: boolean
 }) => {
   const [widths, setWidths] = useState<Record<string, number>>({})

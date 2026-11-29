@@ -23,7 +23,6 @@ import { getSubscription } from './subscription'
 
 const MONTH_MS = 30 * 24 * 60 * 60 * 1000
 
-/** A Tamery-paid call can spend up to a full context window before its usage settles, so a user runs only this many at once, chat turns and every other AI call together. */
 const PAID_CALLS_AT_ONCE = 4
 const PAID_CALL_MS = 15 * 60 * 1000
 
@@ -32,10 +31,8 @@ export const PAID_CALLS_BUSY_MESSAGE =
 
 const paidCallsKey = (userId: string) => `credits:paid-calls:${userId}`
 
-/** Marks a payment intent as AI credits, so the webhook credits it and ignores every other payment. */
 export const CREDITS_PAYMENT_KIND = 'ai_credits'
 
-/** The included budget's month: since the paid period started, at most 30 days back, so a monthly plan renews with its payment and a yearly one rolls. */
 const periodStart = (subscription: Subscription) =>
   new Date(
     Math.max(subscription?.periodStart?.getTime() ?? 0, Date.now() - MONTH_MS)
@@ -83,7 +80,6 @@ const failAttempt = (userId: string, attemptId: string) =>
       )
   )
 
-/** Charges the card of the user's last top-up, off session, once the balance is under the threshold; the webhook adds the credits once the payment succeeds. One charge at a time per account, and one that fails turns auto top-up off, so it never retries a declined card. */
 const topUpAutomatically = Effect.fn(function* topUpAutomatically(
   userId: string
 ) {
@@ -145,7 +141,6 @@ const topUpAutomatically = Effect.fn(function* topUpAutomatically(
   }
 })
 
-/** Takes one of the Tamery-paid calls a user may run at once, under the call's own id; false when none is free. A slot never released expires after PAID_CALL_MS. */
 const hold = Effect.fn(function* hold(userId: string, callId: string) {
   const redis = yield* Redis
   const key = paidCallsKey(userId)
@@ -171,9 +166,7 @@ const release = Effect.fn(function* release(userId: string, callId: string) {
   yield* Effect.promise(() => redis.zRem(paidCallsKey(userId), callId))
 })
 
-/** AI credits: a plan spends its month's included budget first, then the dollars it bought. */
 export const credits = {
-  /** Whether Tamery may pay for an AI call: an active plan with no debt, and included budget or credits left. */
   canUseAi: Effect.fn(function* canUseAi(
     userId: string,
     subscription: Subscription
@@ -193,7 +186,6 @@ export const credits = {
     const balance = account?.balance ?? 0
     return balance > 0 || (balance === 0 && spent < PRO_INCLUDED_AI_USD)
   }),
-  /** Adds a paid top-up once, by its payment intent. A manual top-up's card becomes the one auto top-up charges; an automatic one ends its attempt. */
   credit: (topUp: {
     amount: number
     attemptId: string | null
@@ -237,7 +229,6 @@ export const credits = {
           })
       })
     ),
-  /** An automatic top-up whose charge failed after it was created: auto top-up turns off. */
   failAutoTopUp: failAttempt,
   get: Effect.fn(function* get(userId: string) {
     const since = periodStart(yield* getSubscription(userId))
@@ -279,7 +270,6 @@ export const credits = {
   }),
   hold,
   release,
-  /** Runs a Tamery-paid call in one of the user's slots until `run` ends, however it ends; `TOO_MANY_REQUESTS` when none is free. */
   inPaidSlot: <A, E, R>(userId: string, run: Effect.Effect<A, E, R>) =>
     Effect.acquireUseRelease(
       Effect.gen(function* takeSlot() {
@@ -296,7 +286,6 @@ export const credits = {
       () => run,
       (callId) => release(userId, callId)
     ),
-  /** Sets the share of a top-up a refund or dispute took back, once however often Stripe repeats the event: a refund or an opened dispute only raises it, a won dispute lowers it back to what was refunded. The balance may go below zero. False when no top-up has that payment intent yet. */
   reverse: (paymentIntentId: string, share: number, won = false) =>
     Effect.promise(() =>
       db.transaction(async (tx) => {
@@ -325,7 +314,6 @@ export const credits = {
         return true
       })
     ),
-  /** Auto top-up charges the card of a top-up, so turning it on before any top-up saves nothing and answers false. */
   setAutoTopUp: Effect.fn(function* setAutoTopUp(
     userId: string,
     settings: { amount: number; enabled: boolean; threshold: number }
@@ -349,7 +337,6 @@ export const credits = {
     yield* topUpAutomatically(userId)
     return true
   }),
-  /** Records an AI call. A plan's Tamery-paid call also takes what it cost past the included budget out of the credits, in one transaction locked on the account, so parallel calls settle one after another and each pays only the overage it adds; without credits the balance goes below zero. Free usage is Tamery's own and spends nothing. */
   settle: Effect.fn(function* settle(usage: typeof aiUsageTable.$inferInsert) {
     const { cost, userId } = usage
     const subscription =

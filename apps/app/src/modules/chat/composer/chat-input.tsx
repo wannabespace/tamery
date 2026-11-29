@@ -109,19 +109,13 @@ export const ChatInput = ({
   onStop,
   suggestion,
 }: {
-  /** False for a subagent: a message while it works always waits for its turn, since stopping it would fail its report. */
   canInterrupt?: boolean
-  /** Whose draft the composer keeps; the draft survives tabs and reloads until it is sent or emptied. */
   chatId: string
-  /** Focuses the composer whenever it turns true. */
   isActive: boolean
-  /** While it is true, Enter queues the message for when the turn ends; the send button and ⌘↩ stop the agent and send it at once. */
   isWorking: boolean
-  /** What ArrowUp brings back into an empty composer. */
   lastPrompt?: string
   meter?: ReactNode
   onCommand: (command: ChatCommand) => void
-  /** `now` asks to send at once even while the agent works. */
   onSend: (
     text: string,
     mentions: PromptMention[],
@@ -129,7 +123,6 @@ export const ChatInput = ({
     now: boolean
   ) => void
   onStop: () => void
-  /** The placeholder of an empty composer, which Tab takes as the message. */
   suggestion?: string
 }) => {
   const isOnline = useIsOnline()

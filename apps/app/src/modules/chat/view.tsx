@@ -2,14 +2,17 @@ import { title } from '@tamery/shared/title'
 import { Suspense, useEffect } from 'react'
 import { useSubscription } from 'seitu/react'
 
+import { getCollections } from '~/core/collections'
 import { useTabContext } from '~/core/connection/route'
 import { replaceTabId } from '~/core/tabs/actions'
 import { tabPath } from '~/core/tabs/ids'
+import type { TabView } from '~/core/tabs/types'
 import { history } from '~/lib/last-location'
 
 import { ChatSkeleton } from './chat-skeleton'
 import { adoptStandIn, ComposerStandIn } from './composer-stand-in'
 import { ChatConversation } from './conversation/chat-conversation'
+import { renameChat } from './list/rename-chat'
 import { startNewChat } from './open-chat'
 import { useChatSession } from './session/use-chat-session'
 import { chatDraftsValue, newChatIdsValue, unreadChatsValue } from './stores'
@@ -38,12 +41,12 @@ const TabChat = ({
   const hasMessages = session.messages.length > 0
   useEffect(() => {
     if (isUnsentTab && hasMessages) {
-      // Rename the tab before navigating: the route adds its tab id as a new tab when it is not listed yet.
+      // WARN: Rename the tab before navigating, or the route adds its tab id as a new tab.
       replaceTabId(connectionResourceId, newChatTabId, chatTabId(chatId))
       history.replace(tabPath(connectionResourceId, chatTabId(chatId)))
     }
   }, [isUnsentTab, hasMessages, connectionResourceId, chatId])
-  // The route's head is computed before the chats sync in and never hears a new title, so the open chat names the window itself.
+  // WARN: The route's head never hears a synced-in title, so the open chat names the window itself.
   useEffect(() => {
     document.title = title(
       session.title ?? 'New chat',
@@ -112,4 +115,13 @@ const ChatTabContent = ({ id, params }: { id: string; params: ChatParams }) => {
   )
 }
 
-export const chatView = { Content: ChatTabContent }
+export const chatView: TabView<ChatParams> = {
+  Content: ChatTabContent,
+  renameTitle: ({ chatId }, name) => {
+    if (!getCollections().chatsCollection.has(chatId)) {
+      return false
+    }
+    renameChat(chatId, name)
+    return true
+  },
+}

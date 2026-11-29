@@ -6,7 +6,7 @@ import { Stripe } from '~/lib/stripe-service'
 
 import { CREDITS_PAYMENT_KIND, credits } from '../../../credits'
 
-/** The events the Stripe endpoint must send for AI credits; `apps/api/SECRETS.md` lists them for its setup. */
+// WARN: Keep in sync with the Stripe endpoint's events in `apps/api/SECRETS.md`.
 export const CREDIT_PAYMENT_EVENTS = new Set<StripeClient.Event.Type>([
   'charge.dispute.closed',
   'charge.dispute.created',
@@ -30,7 +30,7 @@ const creditsIntent = (intent: StripeClient.PaymentIntent) => {
   return { amount, attemptId: attemptId ?? null, userId }
 }
 
-/** Takes back a share of a top-up. Stripe may send a refund or dispute before the payment's own success, so one for a credits payment not credited yet fails, and Stripe sends it again later. */
+// WARN: Stripe may send a refund or dispute before the payment's success; failing it here makes Stripe retry.
 const reverse = Effect.fn(function* reverse(
   paymentIntentId: string | null,
   share: number,
@@ -55,7 +55,6 @@ const reverse = Effect.fn(function* reverse(
   }
 })
 
-/** Credits a paid top-up once, for what Stripe actually received; takes back what a refund or dispute returned. */
 export const creditPayments = Effect.fn(function* creditPayments(
   event: StripeClient.Event
 ) {
@@ -101,7 +100,7 @@ export const creditPayments = Effect.fn(function* creditPayments(
     case 'charge.dispute.created': {
       const dispute = event.data.object
       const stripe = yield* Stripe
-      // Stripe may replay this after the dispute was won, or send it after its close: the live status decides.
+      // WARN: Stripe may replay this after the dispute was won or closed: the live status decides.
       const current = stripe
         ? yield* Effect.promise(() => stripe.disputes.retrieve(dispute.id))
         : null

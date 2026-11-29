@@ -1,4 +1,4 @@
-import { AiChat02Icon, LayoutThreeColumnIcon } from '@hugeicons/core-free-icons'
+import { AiChat02Icon, Layout3ColumnIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { enabledFilters } from '@tamery/shared/filters'
 import { uppercaseFirst, pick } from '@tamery/shared/utils'
@@ -47,7 +47,7 @@ import { TableFieldLabel, TableHeaderCell } from './table-header-cell'
 import { keysInRange } from './table-selection'
 import { DocumentsSkeleton } from './table-skeleton'
 
-// A fresh `[]` default here stops the compiler from memoizing everything derived from `rows`, so every Table render re-renders every grid cell.
+// WARN: A fresh `[]` default defeats compiler memoization of everything derived from `rows`, re-rendering every cell.
 const NO_ROWS: Record<string, unknown>[] = []
 
 export const Table = ({
@@ -202,7 +202,7 @@ export const Table = ({
   if (visible.length === 0) {
     return (
       <IconEmpty
-        icon={LayoutThreeColumnIcon}
+        icon={Layout3ColumnIcon}
         title={`No ${names.column}s to show`}
         description={`Every ${names.column} is hidden. Show some from the ${uppercaseFirst(names.column)}s menu.`}
       />

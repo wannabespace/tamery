@@ -11,7 +11,7 @@ import { useEffect, useEffectEvent, useState } from 'react'
 import { useTabContext } from '~/core/connection/route'
 import { attachQuerySource } from '~/core/query-editor/query-source'
 
-// The composer textarea's two lines and its `max-h-64`.
+// WARN: Sync with the composer textarea's two lines and its `max-h-64`.
 const MIN_HEIGHT = 56
 const MAX_HEIGHT = 256
 
@@ -39,7 +39,6 @@ const OPTIONS = {
   wordWrap: 'on',
 } satisfies editor.IStandaloneEditorConstructionOptions
 
-/** The composer's SQL mode: the Query tab's editor, with its schema completion and AI ghost text, keyed like the message box. Enter runs, ⌘↩ runs now, Escape or Backspace at the start goes back to a message. */
 export const SqlComposer = ({
   editorRef,
   value,
@@ -120,7 +119,7 @@ export const SqlComposer = ({
     <Monaco
       data-mask
       ref={editorRef}
-      // Monaco injects its theme after the app's styles; a descendant selector outranks it, so the editor takes the composer's fill.
+      // WARN: Monaco injects its theme after the app's styles; only a descendant selector outranks it.
       className="h-(--sql-height) w-full [&_.monaco-editor]:[--vscode-editor-background:transparent] [&_.monaco-editor]:[--vscode-editorGutter-background:transparent]"
       style={{ '--sql-height': `${height}px` } as CSSProperties}
       language={languageIds[dialect]}

@@ -26,13 +26,13 @@ export const EMPTY_SSH_TUNNEL: SshTunnel = {
 
 export const DEFAULT_SSH_PORT = 22
 
-// Errors reach the renderer as bare messages over IPC, so this prefix is the only way `diagnose.ts` tells a tunnel failure from a driver's.
+// WARN: The only way `diagnose.ts` tells a tunnel failure from a driver's: errors cross IPC as bare messages.
 export const SSH_TUNNEL_ERROR = 'SSH tunnel: '
 
-/** The session's own outcomes when this device never reached the SSH host; `diagnose.ts` reads them verbatim. */
+// WARN: `diagnose.ts` reads these verbatim.
 export const SSH_HOST_TIMEOUT = 'Timed out reaching the SSH host'
 export const SSH_HOST_UNREACHABLE = "Can't reach the SSH host: "
-/** Followed by the host `~/.ssh/config` resolved, which the renderer never knows, so `diagnosis-request.ts` sends the AI only the failure's category. */
+// WARN: Followed by a host the renderer never knows, so `diagnosis-request.ts` sends the AI only the category.
 export const SSH_HOST_TIMEOUT_AT = 'Timed out connecting to the SSH host at '
 export const SSH_HOST_UNREACHABLE_AT = "Can't reach the SSH host at "
 
@@ -104,7 +104,7 @@ export const getSshTunnel = (
 
 const SSH_PARAM_NAMES = new Set<string>(Object.values(SSH_PARAMS))
 
-/** Matches keys case-insensitively: a raw string's `SSH_HOST` opens a tunnel too, and a driver rejects the leftover param. */
+// WARN: Case-insensitive: a raw `SSH_HOST` opens a tunnel too, and a driver rejects the leftover param.
 export const deleteSshParams = (searchParams: URLSearchParams) => {
   for (const key of new Set(searchParams.keys())) {
     if (SSH_PARAM_NAMES.has(key.toLowerCase())) {
@@ -120,7 +120,6 @@ const AUTH_PARAMS: Record<SshAuth, (keyof SshTunnel)[]> = {
   password: ['password'],
 }
 
-/** `missing` lists the secrets this device lacks: an empty field writes their empty marker back, so the device keeps asking and the others keep theirs (`connectionSecrets`). */
 export const setSshParams = (
   searchParams: URLSearchParams,
   tunnel: SshTunnel,

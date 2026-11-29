@@ -8,7 +8,6 @@ import { NO_ROW_COUNT, resultSet } from '../..'
 import { cancellable } from '../../cancellation'
 import { pg } from './client'
 
-/** The ready-for-query status pg keeps for each connection. */
 export const TRANSACTION_STATUS = {
   E: 'failed',
   I: 'ended',
@@ -32,13 +31,13 @@ const backendPid = async (client: ClientBase) => {
   return pid
 }
 
-/** Readies a cancel of the query about to run on `client`, before it runs: the busy connection answers nothing else. */
+// WARN: Called before the query runs: the busy connection answers nothing else.
 export type PrepareCancel = (
   client: ClientBase,
   pool: Pool
 ) => MaybePromise<(query: Query) => MaybePromise<void>>
 
-// The pool holds one connection and it is busy, so `pg_cancel_backend` needs its own.
+// WARN: The pool's one connection is busy, so `pg_cancel_backend` needs its own.
 const cancelBackend: PrepareCancel = async (client, pool) => {
   const pid = await backendPid(client)
   return async () => {
@@ -88,7 +87,7 @@ export const runOn = async (
       once(
         client
           .query(query)
-          // A `row` listener stops pg filling `rows` itself.
+          // WARN: A `row` listener stops pg filling `rows` itself.
           .on('row', (row: unknown[], result) => {
             if (result && result.rows.length <= maxRows) {
               result.rows.push(row)

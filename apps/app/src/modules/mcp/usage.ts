@@ -16,7 +16,7 @@ export const assertQuota = async () => {
   if (permix.check('mcp.unlimited')) {
     return
   }
-  // Offline, an 'online' query pauses instead of failing and the agent would hang.
+  // WARN: Offline, an 'online' query pauses instead of failing, hanging the agent.
   const read = await Result.tryPromise(() =>
     queryClient.query({
       ...usageQueryOptions,

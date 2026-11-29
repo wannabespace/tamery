@@ -8,7 +8,6 @@ import type { AiFeature } from './feature'
 export interface AiUsageScope {
   chatId?: string
   feature: AiFeature
-  /** Paid by the user's own provider key, so the cost is an estimate that spends nothing. */
   ownKey: boolean
   userId: string
 }
@@ -27,7 +26,7 @@ const usageCost = type({
   'costDetails?': { 'upstreamInferenceCost?': 'number | null' },
 })
 
-// With the provider's own key (BYOK) OpenRouter reports only its fee as `cost`, often 0, and the provider's bill apart; a total of 0 is a bill it left out, never a free call.
+// WARN: With the provider's own key (BYOK) OpenRouter reports only its fee as `cost`, often 0; a total of 0 is a bill it left out, never a free call.
 const openRouterCost = (metadata?: ProviderMetadata) => {
   const usage = usageCost(metadata?.openrouter?.usage)
   const total =
@@ -81,7 +80,6 @@ export const createAiUsage = (
     }))
   return {
     record,
-    /** For a call the AI SDK does not see, priced by its own provider. */
     recordPriced: (
       scope: AiUsageScope,
       priced: Pick<

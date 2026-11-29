@@ -7,7 +7,6 @@ import { resolveResource } from './target'
 
 const SAVED_QUERIES_LIMIT = 20
 
-/** The user's saved queries for a resource whose name or SQL holds every word of `query`, newest first, so the agent reuses SQL the user already trusts. */
 export const searchSavedQueries = ({
   query,
   ...target

@@ -37,7 +37,7 @@ const reportOnce = (event: 'machine_outdated' | 'machine_unreachable') => {
   }
 }
 
-/** Without the machine's name, which the UI shows masked beside it. */
+/** WARN: Never include the machine's name: the UI shows it masked beside this. */
 export const getMachineStatusMessage = (status: MachineStatus) => {
   if (status.state === 'connected') {
     return 'Connected.'
@@ -78,7 +78,7 @@ const toUnreachable = async (
   const answers = isLoopbackUrl(pairing.url)
     ? await Promise.allSettled(
         ['loopback-network', 'local-network'].map((name) =>
-          // Neither name is a `PermissionName` in the DOM typings yet; a browser that does not know one rejects it.
+          // WARN: Neither name is a `PermissionName` in the DOM typings yet; a browser that does not know one rejects it.
           navigator.permissions.query({ name: name as PermissionName })
         )
       )
@@ -90,7 +90,7 @@ const toUnreachable = async (
 
 export const forget = (pairing: MachinePairing) => {
   const message = `The machine on ${pairing.name} no longer knows this browser. Connect again from Settings → Machines.`
-  // A late answer for a pairing this browser already replaced must not clear the new one.
+  // WARN: A late answer for a pairing this browser already replaced must not clear the new one.
   if (machinePairings.get()[pairing.machineId]?.secret === pairing.secret) {
     clearMachinePairing(pairing)
     toast.error(message, { id: 'machine-forgotten' })
@@ -113,7 +113,6 @@ const check = async (pairing: MachinePairing) => {
   if (proof === null) {
     throw forget(pairing)
   }
-  // Another process took the port: whatever it is, it is not the machine this browser paired with.
   if (proof !== machineKey.proof(machineKey.hash(pairing.secret), nonce)) {
     return toUnreachable(pairing)
   }
@@ -136,10 +135,7 @@ export const statusQueryOptions = (pairing: MachinePairing | null) =>
 export const useMachineStatus = (pairing: MachinePairing | null) =>
   useQuery(statusQueryOptions(pairing)).data ?? null
 
-/**
- * Every call asks `hello` first, never a cached answer: the machine may have stopped since and another process taken its port,
- * which must not receive the secret. Calls made together share one `hello`.
- */
+/** WARN: Ask `hello` on every call, never a cached answer: another process may hold the port now and must not get the secret. */
 export const ensureConnected = async (pairing: MachinePairing) => {
   const status = await queryClient.query(statusQueryOptions(pairing))
   if (status.state !== 'connected') {

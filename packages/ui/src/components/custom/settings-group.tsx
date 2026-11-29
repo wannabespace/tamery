@@ -38,7 +38,6 @@ export const SettingsGroup = ({
   </section>
 )
 
-/** `htmlFor`: makes the whole row the control's label, for a `Switch`; leave it out for a control that opens a popup. */
 export const SettingsRow = ({
   children,
   dense,

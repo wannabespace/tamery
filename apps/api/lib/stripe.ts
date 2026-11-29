@@ -18,7 +18,7 @@ export const stripe = env.STRIPE_SECRET_KEY
     })
   : null
 
-// A call made while holding a database lock keeps the lock and a pool connection as long as it runs, so it gets far less than the client's 80 s and 2 retries.
+// WARN: A call under a database lock holds the lock and a pool connection as long as it runs.
 export const STRIPE_UNDER_LOCK = { maxNetworkRetries: 1, timeout: 15_000 }
 
 export const LOCK_TIMEOUT = sql`SET LOCAL lock_timeout = '5s'`
@@ -36,7 +36,6 @@ export class LockTimedOut extends Data.TaggedError('LockTimedOut')<{
   cause: unknown
 }> {}
 
-/** Runs a transaction that takes `LOCK_TIMEOUT` and calls Stripe with `STRIPE_UNDER_LOCK`: giving up on either fails with `LockTimedOut`, which a caller answers as retryable; any other failure is a defect. */
 export const underLock = <A>(transaction: () => Promise<A>) =>
   Effect.tryPromise({
     catch: (cause) => new LockTimedOut({ cause }),
@@ -48,7 +47,7 @@ export const underLock = <A>(transaction: () => Promise<A>) =>
     )
   )
 
-/** The user's Stripe customer, created on their first checkout and kept on the user row. A caller holding the row's lock passes its transaction and `STRIPE_UNDER_LOCK`. */
+// WARN: Under the user row's lock, pass that `tx` and `STRIPE_UNDER_LOCK`, or the update waits on the lock.
 export const getStripeCustomerId = async (
   client: Stripe,
   userId: string,

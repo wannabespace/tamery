@@ -47,7 +47,6 @@ export const attachStream = orpc
       return
     }
 
-    // Reattaching to a chat streams nothing rather than failing once the budget is spent; only a restart pays.
     const payer = await runEffect(payForAi(context))
     if (!payer) {
       return

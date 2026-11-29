@@ -7,7 +7,7 @@ import { createQuery } from '~/core/runtime/query'
 import type { ResultSet } from './custom'
 import { runInTransaction } from './transaction'
 
-/** A statement's plan in the engine's own words. `analyze` runs it, so the caller passes it only for a read; both engines roll back either way. */
+/** WARN: `analyze` runs the statement: pass it only for a read. */
 export const explainQuery = ({
   analyze,
   statement,
@@ -27,7 +27,7 @@ export const explainQuery = ({
         ]),
       mongodb: unsupported('Query plans'),
       mssql: unsupported('Query plans'),
-      // Not read only: MySQL refuses even EXPLAIN of a write there.
+      // WARN: Not read only: MySQL refuses even EXPLAIN of a write there.
       mysql: (db) =>
         runInTransaction(db, { commit: false }, [
           CompiledQuery.raw(`EXPLAIN ${analyze ? 'ANALYZE ' : ''}${statement}`),

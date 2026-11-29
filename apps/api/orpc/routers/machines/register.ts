@@ -7,7 +7,6 @@ import { authMiddleware, orpc } from '~/orpc'
 
 import { publisher } from './events'
 
-/** Called by a machine when it starts and while it runs, so `seenAt` tells another device whether it is up. */
 export const register = orpc
   .use(authMiddleware)
   .input(

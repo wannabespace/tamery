@@ -20,7 +20,6 @@ interface CursorCall {
   args: Expression[]
 }
 
-/** Arguments stay syntax: the executor evaluates them as BSON, the editor only reads their keys. */
 export type MongoCall = {
   database: string | null
   cursor: CursorCall[]
@@ -205,11 +204,7 @@ export const parseScript = (text: string) => {
   })
 }
 
-/**
- * Insert document assembles the user's text into one `insertOne(<text>)` and runs it as a script, so a crafted document
- * can close the call and chain more statements (`dropDatabase()`, another collection's write). This rejects anything that
- * parses into more than that single `insertOne` on the collection — extra calls, a cursor chain or `getSiblingDB`.
- */
+// WARN: Security: the insert text runs as one `insertOne(<text>)` script, so anything parsing into more than that call is rejected.
 export const parseInsertOne = (text: string, collection: string): MongoCall => {
   const [call, ...rest] = parseScript(text)
   if (
@@ -272,7 +267,6 @@ const commandName = ([command]: Expression[]) => {
   return first?.type === 'Property' ? keyName(first.key)?.toLowerCase() : null
 }
 
-/** An aggregation that ends in `$out` or `$merge` writes its result into a collection; a command is read-only only when listed. */
 export const getEffect = (call: MongoCall): MethodEffect => {
   if (call.method === 'aggregate' && call.args.some(namesWritingStage)) {
     return 'write'

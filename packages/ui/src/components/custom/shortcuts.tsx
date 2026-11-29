@@ -105,7 +105,6 @@ export const KbdHotkey = ({
           <Fragment key={part}>
             {!isMac && index > 0 && '+'}
             {glyph ? (
-              // A size class keeps a host's own icon size (a button's, a field's) off the glyph; the kbd still shrinks it in tooltips and menus.
               <HugeiconsIcon icon={glyph} strokeWidth={2} className="size-3" />
             ) : (
               <span>{LABELS[part] ?? part}</span>

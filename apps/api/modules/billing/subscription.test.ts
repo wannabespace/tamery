@@ -168,7 +168,6 @@ const stripeSubscription = ({
   status: string
   userId: string
 }) =>
-  // A wire fixture: only the fields the sync reads.
   ({
     cancel_at: null,
     cancel_at_period_end: cancelAtPeriodEnd,

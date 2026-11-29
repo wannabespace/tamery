@@ -9,7 +9,6 @@ const TRANSCRIBE_INSTRUCTIONS = [
   'Return only the transcript. For silence or noise, return nothing.',
 ].join('\n')
 
-/** `dictation` comes from `dictationFor`: a speech-to-text model hears the audio alone, a chat model reads it with the instructions. */
 export const transcribe = async (data: {
   audio: File
   dictation: Dictation

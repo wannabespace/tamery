@@ -15,7 +15,6 @@ const SUMMARY_REQUEST = [
   'Drop chatter and failed attempts unless the reason they failed matters. Write in the language of the conversation, as dense plain text.',
 ].join('\n')
 
-/** The messages the model still reads in full: those after the last compaction. */
 export const afterCompaction = (
   messages: AppUIMessage[],
   compaction: ChatCompaction | null
@@ -33,7 +32,6 @@ export const needsCompaction = (messages: AppUIMessage[], compactAt: number) =>
   messages.reduce((sum, message) => sum + estimateTokens(message), 0) >
   compactAt
 
-/** Folds `messages` and any earlier summary into one summary that stands in for everything through the last of them. */
 export const compactMessages = async (data: {
   messages: AppUIMessage[]
   previous?: string

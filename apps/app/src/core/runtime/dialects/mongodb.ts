@@ -10,7 +10,6 @@ import { memoize } from 'memoza'
 import { createStatementRunner } from './driver'
 import type { DialectOptions } from './transport'
 
-/** A document as it crosses the wire: relaxed Extended JSON, so an `_id` reads `{ $oid: '…' }`. */
 export type MongoDocument = Record<string, unknown>
 
 export interface MongoFindOptions {
@@ -88,9 +87,7 @@ export interface MongoDatabase {
     fields?: MongoDocument
   ) => Promise<T[]>
   collection: (name: string) => MongoCollection
-  /** Without the server's own collections (`system.views`, `system.profile`, a time series' buckets). */
   collections: () => Promise<{ name: string; type: string }[]>
-  /** The server reads a command's first key as its name, so the name comes apart from the options. */
   command: <T = MongoDocument>(
     name: string,
     fields?: MongoDocument
@@ -103,7 +100,7 @@ export interface MongoDatabase {
   ) => Promise<ResultSet[]>
   name: string
   run: Execute
-  /** On a standalone server the calls run one by one, since it has no transactions; `read only` still refuses writes. */
+  /** WARN: A standalone server has no transactions, so the calls run one by one; `read only` still refuses writes. */
   transaction: (settings?: TransactionSettings & { commit?: boolean }) => {
     execute: <T>(scope: (tx: MongoDatabase) => Promise<T>) => Promise<T>
   }
@@ -123,7 +120,6 @@ const createMongoDatabase = (
       )
       return result
     } catch (error) {
-      // A server or driver error arrives without a stack, so the failing statement is the only pointer to what ran.
       const wrapped = toError(error)
       wrapped.cause ??= `Failed statement:\n${text}`
       throw wrapped
@@ -136,7 +132,7 @@ const createMongoDatabase = (
     adminCommand: (name, fields) =>
       documents(`db.${call('adminCommand', { [name]: 1, ...fields })}`),
     collection: (name) => mongoCollection(execute, name),
-    // The server's own collections are dropped here, not through a `$not` regex filter a strict server (DocumentDB, FerretDB) refuses.
+    // WARN: Filtered here, not by a `$not` regex, which strict servers (DocumentDB, FerretDB) refuse.
     collections: async () => {
       const infos = await documents<{ name: string; type: string }>(
         `db.${call('getCollectionInfos', {}, { authorizedCollections: true, nameOnly: true })}`

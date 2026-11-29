@@ -1,5 +1,3 @@
-import { timingSafeEqual } from 'node:crypto'
-
 import { normalizeIP } from '@better-auth/core/utils/ip'
 import { RedisRateLimiter } from '@orpc/ratelimit/redis'
 import { resourceConnectionString } from '@tamery/connection/utils'
@@ -17,6 +15,7 @@ import { eq } from 'drizzle-orm'
 
 import { env } from '~/env'
 import { redis } from '~/lib/redis'
+import { safeEqual } from '~/lib/safe-equal'
 import { isWorkspaceEditor } from '~/lib/workspace'
 import { decryptConnectionString, orpc } from '~/orpc'
 
@@ -84,13 +83,13 @@ export const shares = {
         !connection?.connectionString ||
         connection.syncType !== SyncType.Cloud ||
         (share.expiresAt && share.expiresAt <= new Date()) ||
-        // Revoking a demoted author's shares can race their creation, so the author's role is checked on every read too.
+        // WARN: Revoking a demoted author's shares can race their creation, so every read re-checks the role.
         !(await isWorkspaceEditor(share.userId, connection.workspaceId))
       ) {
         throw errors.NOT_FOUND()
       }
 
-      // Signed over the hash, so changing the password turns away every viewer who unlocked with the old one.
+      // WARN: Signed over the hash, so a password change turns away viewers who unlocked with the old one.
       const token = share.passwordHash
         ? new Bun.CryptoHasher('sha256', env.BETTER_AUTH_SECRET)
             .update(`share-unlock:${share.id}:${share.passwordHash}`)
@@ -98,11 +97,7 @@ export const shares = {
         : null
       const unlocked =
         token === null ||
-        (input.token !== null &&
-          timingSafeEqual(
-            Buffer.from(input.token, 'hex'),
-            Buffer.from(token, 'hex')
-          ))
+        (input.token !== null && safeEqual(input.token, token))
 
       if (!unlocked && share.passwordHash) {
         const { unlock } = input

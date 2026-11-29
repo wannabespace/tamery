@@ -33,7 +33,7 @@ export const Base = ({
       theme: {
         extend: {
           colors: {
-            // Keep in sync with --muted-foreground and --primary in packages/ui/src/styles/globals.css; email clients need sRGB.
+            // WARN: Keep in sync with --muted-foreground and --primary in packages/ui/src/styles/globals.css, as sRGB.
             'muted-foreground': '#717171',
             primary: '#006eff',
           },

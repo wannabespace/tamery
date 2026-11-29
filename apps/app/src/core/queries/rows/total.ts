@@ -58,7 +58,6 @@ export const resourceTableTotalQuery = memoize(
     schema,
     query: { filters, exact },
   }: {
-    /** The table's columns, whose types ClickHouse and SQLite bind filter values by. */
     columns?: ColumnTypes
     table: string
     schema: string
@@ -73,7 +72,7 @@ export const resourceTableTotalQuery = memoize(
       query: {
         clickhouse: async (db) => {
           if (!exact && !filters?.length) {
-            // system.parts needs a grant a read-only user often lacks; the exact count below does not.
+            // WARN: system.parts needs a grant a read-only user often lacks; the exact count below does not.
             const estimate = await Result.tryPromise(() =>
               db
                 .selectFrom('system.parts')
@@ -302,7 +301,6 @@ const countKeyedRows = async (
   return total
 }
 
-/** How many rows a write by these keys touches: more than the keys when they are not unique, as ClickHouse's are not. */
 export const keyedRowsCountQuery = (target: KeyedRowsTarget) =>
   createQuery({
     query: {

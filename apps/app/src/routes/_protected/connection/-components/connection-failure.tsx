@@ -54,7 +54,7 @@ export const ConnectionFailure = ({
             variant="outline"
             onClick={() => {
               posthog.capture('connection_retried')
-              // A failed query stays failed for an error boundary until its reset boundary lets it retry on mount.
+              // WARN: A failed query stays failed for an error boundary until its reset boundary lets it retry.
               queryErrors.reset()
               reset()
             }}

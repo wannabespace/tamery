@@ -126,7 +126,6 @@ export const AuthForm = () => {
         hasPasskey
           ? router.navigate({ to: '/passkey', search: { ...search, email } })
           : sendCode(email),
-      // A rate-limited or failed lookup must never block signing in.
       onError: (_, email) => sendCode(email),
     })
 

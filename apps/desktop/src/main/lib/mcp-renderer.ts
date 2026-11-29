@@ -36,14 +36,12 @@ export const askRenderer = async <Method extends McpRequest['method']>(
   signal: AbortSignal
 ) => {
   for (const window of BrowserWindow.getAllWindows()) {
-    // Sequential by design: the first window serving answers, the rest are never asked.
-    // oxlint-disable-next-line no-await-in-loop
+    // oxlint-disable-next-line no-await-in-loop -- sequential: the first window serving answers, the rest are never asked
     const reply = await ask(window, request, signal)
     if ('error' in reply) {
       throw new Error(reply.error)
     }
     if ('result' in reply) {
-      // Wire boundary: the port carries untyped data; the preload answers with `McpSource[request.method]`'s result.
       return reply.result as Awaited<ReturnType<McpSource[Method]>>
     }
   }

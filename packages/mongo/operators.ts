@@ -19,7 +19,6 @@ export const EXPRESSION_OPERATORS = [
   ),
 ]
 
-// mongodb-constants ships no update-operator set, so this stays the source for them.
 export const UPDATE_OPERATORS = [
   '$addToSet',
   '$currentDate',

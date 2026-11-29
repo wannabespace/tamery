@@ -102,7 +102,8 @@ export const Route = createFileRoute('/_protected')({
       c.connectionsResourcesCollection.stateWhenReady(),
       c.workspacesCollection.stateWhenReady(),
       permix.isReady() || loadPermissions(),
-      window.electron && queryClient.ensureQueryData(thisMachineQuery),
+      window.electron &&
+        queryClient.query({ ...thisMachineQuery, staleTime: 'static' }),
     ])
 
     const thisMachine = queryClient.getQueryData(thisMachineQuery.queryKey)

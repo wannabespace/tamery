@@ -3,7 +3,6 @@ import { useParams } from '@tanstack/react-router'
 
 import { useCollections } from '~/core/collections'
 
-/** The connection this page has open, for chrome outside its route. */
 export const useOpenConnectionId = () => {
   const { resourceId } = useParams({ strict: false })
   const { connectionsResourcesCollection } = useCollections()

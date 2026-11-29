@@ -8,7 +8,6 @@ import { configFiles } from '../config-files'
 
 const machineId = type('string.uuid.v7')
 
-/** The id the account lists this computer under, kept until the account changes so a restart never lists it twice. */
 export const machineIdentity = {
   get: () => {
     const saved = machineIdentity.saved()

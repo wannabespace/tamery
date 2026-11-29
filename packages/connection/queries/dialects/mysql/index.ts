@@ -32,7 +32,7 @@ const register = (
         runOn(connection, { conf, connectionString, sql, values }, options),
       release,
       rollback: () => connection.rollback(),
-      // MySQL and MariaDB both report the transaction in an OK packet's status flags, and mysql2 exposes them only on a result header, hence the no-op `DO 0`.
+      // WARN: mysql2 exposes the OK packet's transaction flags only on a result header, hence the no-op `DO 0`.
       status: async () => {
         const [header] =
           await connection.query<mysql2Promise.ResultSetHeader>('DO 0')
@@ -54,7 +54,7 @@ export const query = {
       const connection = await pool.getConnection()
 
       try {
-        // MySQL's START TRANSACTION cannot carry an isolation level; SET TRANSACTION applies it to the next one.
+        // WARN: MySQL's START TRANSACTION cannot carry an isolation level; SET TRANSACTION applies it to the next one.
         if (isolationLevel) {
           await connection.query(
             `SET TRANSACTION ISOLATION LEVEL ${isolationLevel}`
@@ -102,7 +102,6 @@ export const query = {
   openSession: handleQueryError(async ({ connectionString, ownerId }) => {
     const { conf } = await getPool(connectionString)
     const connection = await mysql2.createConnection(conf)
-    // An unhandled `error` (the server dropping the connection) would crash the process.
     connection.on('error', logDriverError)
     const txId = register(connection, {
       conf,

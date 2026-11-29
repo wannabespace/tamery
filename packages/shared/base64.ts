@@ -15,7 +15,7 @@ const toCodePoint = (char: string) => {
 export const fromBase64 = (base64: string) =>
   new TextDecoder().decode(Uint8Array.from(atob(base64), toCodePoint))
 
-// Spreading a whole blob into `fromCodePoint` overflows the call stack.
+// WARN: Spreading a whole blob into `fromCodePoint` overflows the call stack.
 const BYTE_CHUNK = 0x80_00
 
 export const bytesToBase64 = (bytes: Uint8Array) => {

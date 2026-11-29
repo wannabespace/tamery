@@ -29,14 +29,11 @@ import { createPrivateStore } from './private-store'
 const KEY_BYTES = 32
 
 const store = createPrivateStore<{
-  /** The account the machine runs for, recorded by sign-in or Turn on: only it can change the address. */
   accountId?: string
   enabled: boolean
-  /** What a tunnel on this computer serves the machine at, as `tamery machine --public-url`. */
   publicUrl: string | null
-  /** The hash of the session token that signed out: a window still holding it must not start the machine or set its address. */
   signedOutToken?: string
-  /** The user's **Turn off**, kept across sign-out: sign-in starts the machine unless it is set. */
+  /** WARN: Kept across sign-out: sign-in starts the machine unless the user turned it off. */
   turnedOff: boolean
   wrappedKey?: string
 }>({
@@ -51,10 +48,9 @@ export type MachineState =
 
 let state: MachineState = { status: 'off' }
 let child: UtilityProcess | null = null
-/** Read from the machine's folder only when it can change: at launch and once the process listens. */
 let id: string | null = null
 
-/** Its own folder, never the CLI's: a `tamery logout` there must not sign this app's machine out. */
+/** WARN: Its own folder, never the CLI's: a `tamery logout` there must not sign this app's machine out. */
 const getConfigDir = () => path.join(app.getPath('userData'), 'machine')
 
 const getVaultKey = async () => {
@@ -92,7 +88,6 @@ const askApproval = async ({
 const send = (forked: UtilityProcess, request: MachineProcessRequest) =>
   forked.postMessage(request)
 
-/** Read, never minted here: `null` until the machine first starts. */
 const readMachineId = () => {
   const saved = Result.try(() =>
     readFileSync(
@@ -103,7 +98,7 @@ const readMachineId = () => {
   return (saved.isOk() && saved.value.trim()) || null
 }
 
-/** Synchronous, so the snapshots every window receives arrive in the order main changed them. */
+/** WARN: Synchronous, so the snapshots every window receives arrive in the order main changed them. */
 const getStatus = () => ({
   enabled: store.get('enabled'),
   id,
@@ -112,7 +107,6 @@ const getStatus = () => ({
   ...state,
 })
 
-/** Every window shows this computer's machine, so each hears every change, not only the one that asked. */
 const publish = () => {
   const status = getStatus()
   for (const win of BrowserWindow.getAllWindows()) {
@@ -135,7 +129,6 @@ const assertSignedIn = (account: VaultAccount) => {
   }
 }
 
-/** Another account, such as one desktop recovery signed in without a sign-out, must not inherit the previous one's address. */
 const signIn = (account: VaultAccount) => {
   assertSignedIn(account)
   const isNewOwner = store.get('accountId') !== account.id
@@ -146,7 +139,6 @@ const signIn = (account: VaultAccount) => {
   return isNewOwner
 }
 
-/** Settles once the latest started process listens, failed or exited; registration with the account may still run. */
 let ready = Promise.resolve(null)
 
 const start = async (account: MachineAccount) => {
@@ -171,7 +163,7 @@ const start = async (account: MachineAccount) => {
     {
       env: {
         ...process.env,
-        // A utility process ignores `execArgv: ['--use-system-ca']`; without the keychain its `fetch` refuses portless's dev CA.
+        // WARN: A utility process ignores `execArgv: ['--use-system-ca']`; without the keychain its `fetch` refuses portless's dev CA.
         NODE_USE_SYSTEM_CA: '1',
         TAMERY_CONFIG_DIR: getConfigDir(),
       },
@@ -180,7 +172,6 @@ const start = async (account: MachineAccount) => {
   )
   child = forked
   forked.on('message', async (reply: MachineProcessReply) => {
-    // A reply that lands after this process exited or was stopped would overwrite the state of the one that replaced it.
     if (child !== forked) {
       return
     }
@@ -209,7 +200,6 @@ const start = async (account: MachineAccount) => {
   forked.on('error', (type, location) => {
     console.error('[Machine process]', type, location)
   })
-  // A restart forks the next process before this one exits, which must not reset the next one's state.
   forked.once('exit', () => {
     settled.resolve(null)
     if (child !== forked) {
@@ -234,7 +224,7 @@ const start = async (account: MachineAccount) => {
   })
 }
 
-/** Resolves once the process exited, so a restart never finds the port still taken. */
+/** WARN: Resolves once the process exited, so a restart never finds the port still taken. */
 const stop = async () => {
   const running = child
   child = null
@@ -248,7 +238,7 @@ const stop = async () => {
 
 let lifecycle: Promise<unknown> = Promise.resolve()
 
-/** `start` awaits the keychain before it holds `child`, so a change running alongside would fork a second process. */
+/** WARN: `start` awaits the keychain before it holds `child`, so a change running alongside would fork a second process. */
 const inTurn = <T>(change: () => Promise<T>) => {
   const turn = lifecycle.then(change)
   lifecycle = silently(() => turn)
@@ -262,7 +252,6 @@ const restart = async (account: MachineAccount) => {
 }
 
 export const machineHost = {
-  /** On every sign-in, a running machine included: it restarts for a new owner, unless the user turned it off. */
   enable: (account: VaultAccount) =>
     inTurn(async () => {
       const isNewOwner = signIn(account)
@@ -302,7 +291,6 @@ export const machineHost = {
       return getStatus()
     })
   },
-  /** A replaced session (turning two-factor on or off) ends the one the worker signed in with; one turned off stays off. */
   renew: (account: VaultAccount) =>
     inTurn(async () => {
       assertSignedIn(account)
@@ -317,7 +305,7 @@ export const machineHost = {
       await stop()
       return getStatus()
     }),
-  /** Resolves once the worker listens or failed: a turn waiting on startup would hold sign-out and Turn off behind it. */
+  /** WARN: Resolves once the worker listens or failed: a turn waiting on startup would hold sign-out and Turn off behind it. */
   turnOn: async (account: VaultAccount) => {
     await inTurn(async () => {
       signIn(account)
@@ -327,7 +315,7 @@ export const machineHost = {
     await ready
     return getStatus()
   },
-  /** On sign-out, before anything else: the pairings, secrets, account and address it kept belong to the account leaving. */
+  /** WARN: On sign-out, before anything else: the pairings, secrets, account and address it kept belong to the account leaving. */
   forget: (token: string | null) => {
     if (token) {
       store.set('signedOutToken', hashToken(token))
@@ -345,7 +333,6 @@ export const machineHost = {
   status: getStatus,
 }
 
-/** At launch, with the account the machine kept: it serves other devices with no window open. */
 export const restoreMachine = () =>
   inTurn(async () => {
     id = readMachineId()

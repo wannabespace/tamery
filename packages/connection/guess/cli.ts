@@ -14,9 +14,7 @@ const DROP_VALUE = null
 
 interface Client {
   type: ConnectionType
-  /** Flags that prompt when bare, so their value must be glued on: `-pSECRET`, `--password=SECRET`. */
   gluedOnly?: string[]
-  /** Every flag that takes a value, so its value is never read as a positional. */
   options: Record<string, Field | typeof DROP_VALUE>
   positionals: ServerField[]
 }

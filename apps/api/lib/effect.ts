@@ -9,5 +9,4 @@ export const services = Context.make(Redis, redis).pipe(
   Context.add(Stripe, stripe)
 )
 
-/** Runs an effect outside an oRPC `.effect` handler; a failure rejects with the error the effect failed or died with. */
 export const runEffect = Effect.runPromiseWith(services)

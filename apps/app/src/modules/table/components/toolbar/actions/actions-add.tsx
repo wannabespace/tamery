@@ -1,6 +1,6 @@
 import {
-  LayoutThreeColumnIcon,
-  LayoutThreeRowIcon,
+  Layout3ColumnIcon,
+  Layout3RowIcon,
   PlusSignIcon,
   SproutIcon,
 } from '@hugeicons/core-free-icons'
@@ -70,12 +70,12 @@ export const ActionsAdd = ({
       </Tooltip>
       <DropdownMenuContent align="end" className="min-w-36">
         <DropdownMenuItem disabled={!onAddRow} onClick={onAddRow}>
-          <HugeiconsIcon icon={LayoutThreeRowIcon} strokeWidth={2} />
+          <HugeiconsIcon icon={Layout3RowIcon} strokeWidth={2} />
           Add {names.row}
         </DropdownMenuItem>
         {onAddColumn && (
           <DropdownMenuItem onClick={onAddColumn}>
-            <HugeiconsIcon icon={LayoutThreeColumnIcon} strokeWidth={2} />
+            <HugeiconsIcon icon={Layout3ColumnIcon} strokeWidth={2} />
             Add column
           </DropdownMenuItem>
         )}

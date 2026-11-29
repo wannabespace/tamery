@@ -37,7 +37,6 @@ const PopoverContent = ({
     | 'sideOffset'
   > & {
     padding?: 'default' | 'none'
-    // Only for popovers opened through `createPopoverHandle`.
     detached?: boolean
   }) => (
   <PopoverPrimitive.Portal>

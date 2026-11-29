@@ -41,7 +41,6 @@ export const summarize = (sets: ResultSets) => {
   const counts = sets.flatMap(({ affectedRows }) =>
     affectedRows === null ? [] : [affectedRows]
   )
-  // A schema change counts no rows, and "0 rows affected" would read as if it did nothing.
   if (counts.length === 0) {
     return 'Done'
   }
@@ -58,7 +57,6 @@ export const ResultGrid = ({
   grid,
 }: {
   aligns?: ColumnAlign[]
-  /** Set while the result shows as its chart. */
   chart: ResultChart | null
   dialect: Dialect
   grid: ReturnType<typeof resultGrid>
@@ -115,7 +113,6 @@ const connectionTitle = (connection: Connection, resource?: string | null) => (
   </span>
 )
 
-/** One statement the agent ran or wants to run: where and its state (or the decision it waits on), the SQL, then its rows or its error. */
 export const StatementCard = ({
   error,
   sets,
@@ -126,10 +123,8 @@ export const StatementCard = ({
 }: {
   error?: string
   sets?: ResultSets
-  /** Combined results run in the chat's own SQLite; a missing connection was deleted after the call. */
   source: StatementSource
   statement: string | undefined
-  /** Replaces the result's row count while the statement is not done; a pending change's decision sits here. */
   status: ReactNode
   target?: Omit<ChatTools['query']['input'], 'statement'>
 }) => {

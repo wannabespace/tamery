@@ -18,7 +18,6 @@ const valueCountsType = type({
 
 interface ValueCountsParams {
   column: string
-  /** The table's columns, whose types ClickHouse and SQLite bind filter values by. */
   columns: ColumnTypes
   filters: ActiveFilter[]
   limit: number
@@ -48,7 +47,6 @@ const countValues = (
     .limit(limit)
     .execute()
 
-/** `%` and `_` in `term` act as wildcards. */
 export const valueCountsQuery = (params: ValueCountsParams) =>
   createQuery({
     query: {

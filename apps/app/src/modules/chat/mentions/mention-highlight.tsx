@@ -2,7 +2,7 @@ import type * as React from 'react'
 
 import { splitMentions } from './mention-text'
 
-/** Draws a chip behind each mention of a textarea's text; it sits under the textarea, which it must match in padding and type, and follows its scroll through `ref`. */
+// WARN: Must match the textarea above it in padding and type.
 export const MentionHighlight = ({
   labels,
   ref,
