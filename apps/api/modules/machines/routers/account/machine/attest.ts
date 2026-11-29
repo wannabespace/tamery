@@ -5,7 +5,7 @@ import { machineAttestationInput } from '@tamery/shared/machine'
 import { redis } from '~/lib/redis'
 import { authMiddleware, orpc } from '~/orpc'
 
-import { machineAttestation } from './attestation'
+import { MachineAttestations } from '../../../attestation'
 
 const limiter = new RedisRateLimiter(redis, {
   maxRequests: 30,
@@ -17,6 +17,7 @@ export const attest = orpc
   .use(authMiddleware)
   .use(ratelimit({ key: ({ context }) => context.user.id, limiter }))
   .input(machineAttestationInput)
-  .handler(async ({ context, input }) => {
-    await machineAttestation.set(input.nonce, input.origin, context.user.id)
+  .effect(function* attestHandler({ context, input }) {
+    const attestations = yield* MachineAttestations
+    yield* attestations.set(input.nonce, input.origin, context.user.id)
   })

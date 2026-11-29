@@ -1,0 +1,62 @@
+import { challenge } from '@tamery/shared/challenge'
+import { CLIENT_IP_HEADER } from '@tamery/shared/constants'
+import { makeSignature } from 'better-auth/crypto'
+import { Effect, Schema } from 'effect'
+
+import { auth, sendNewSignInEmail } from '~/lib/auth'
+import { orpc } from '~/orpc'
+
+import { SignInChallenges } from '../../../sign-in-challenge'
+
+export const exchange = orpc
+  .input(
+    Schema.Struct({
+      codeChallenge: Schema.String,
+      verifier: Schema.String,
+    })
+  )
+  .errors({
+    FORBIDDEN: {
+      message: "We couldn't authenticate you. Please try signing in again.",
+    },
+    NOT_ACCEPTABLE: {
+      message: "We couldn't authenticate you. Please try signing in again.",
+    },
+  })
+  .effect(function* exchangeHandler({ errors, input, context: { headers } }) {
+    if (challenge.generateCode(input.verifier) !== input.codeChallenge) {
+      return yield* Effect.fail(errors.NOT_ACCEPTABLE())
+    }
+
+    const challenges = yield* SignInChallenges
+    const signIn = yield* challenges.getSignIn(input.codeChallenge)
+
+    if (!signIn) {
+      return yield* Effect.fail(errors.FORBIDDEN())
+    }
+
+    const context = yield* Effect.promise(() => auth.$context)
+    // WARN: Outside a better-auth endpoint createSession sees no request headers; the new-sign-in email reads these.
+    const session = yield* Effect.promise(() =>
+      context.internalAdapter.createSession(signIn.userId, false, {
+        ipAddress: headers.get(CLIENT_IP_HEADER),
+        userAgent: headers.get('User-Agent'),
+      })
+    )
+    yield* Effect.all(
+      [
+        challenges.remove(input.codeChallenge),
+        Effect.promise(() =>
+          sendNewSignInEmail({ ...session, newUser: signIn.newUser })
+        ),
+      ],
+      { concurrency: 'unbounded' }
+    )
+    const signature = yield* Effect.promise(() =>
+      makeSignature(session.token, context.secret)
+    )
+    return {
+      newUser: signIn.newUser,
+      token: `${session.token}.${signature}`,
+    }
+  })
