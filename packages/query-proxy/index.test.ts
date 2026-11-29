@@ -24,13 +24,13 @@ const transactionQueries = {
   executeTransaction: (args: Parameters<Executor['executeTransaction']>[0]) =>
     queryRuntime.runPromise(
       Effect.andThen(Transactions, (transactions) =>
-        transactions.queries.executeTransaction(args)
+        transactions.queries(Dialect.Postgres).executeTransaction(args)
       )
     ),
   rollbackTransaction: (args: Parameters<Executor['rollbackTransaction']>[0]) =>
     queryRuntime.runPromise(
       Effect.andThen(Transactions, (transactions) =>
-        transactions.queries.rollbackTransaction(args)
+        transactions.queries(Dialect.Postgres).rollbackTransaction(args)
       )
     ),
 }

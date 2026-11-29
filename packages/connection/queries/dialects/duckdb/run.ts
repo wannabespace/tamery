@@ -3,6 +3,7 @@ import { dialects } from '@tamery/sql'
 import type { Effect, Scope } from 'effect'
 
 import type { QueryExecuteResult, RunOptions } from '../..'
+import type { DriverError } from '../../../errors/errors'
 import type { TxHandle } from '../../transactions'
 
 export const DUCKDB = dialects[Dialect.DuckDB]
@@ -14,12 +15,12 @@ export interface DuckdbTransport {
       sql: string
       values: unknown[]
     } & RunOptions
-  ) => Effect.Effect<QueryExecuteResult, Error>
+  ) => Effect.Effect<QueryExecuteResult, DriverError>
   transaction: (
     connectionString: string,
     readOnly: boolean
-  ) => Effect.Effect<TxHandle, Error, Scope.Scope>
+  ) => Effect.Effect<TxHandle, DriverError, Scope.Scope>
   openSession: (
     connectionString: string
-  ) => Effect.Effect<TxHandle, Error, Scope.Scope>
+  ) => Effect.Effect<TxHandle, DriverError, Scope.Scope>
 }

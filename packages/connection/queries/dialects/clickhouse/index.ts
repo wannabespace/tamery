@@ -1,9 +1,11 @@
+import { Dialect } from '@tamery/shared/enums/connection-type'
 import { unsupported } from '@tamery/shared/unsupported'
-import { tryParseJson } from '@tamery/shared/utils'
+import { toError, tryParseJson } from '@tamery/shared/utils'
 import { Effect } from 'effect'
 
 import type { Executor } from '../..'
 import { RunningQueries } from '../../cancellation'
+import { driverCause, driverFailure } from '../../driver'
 import { Transactions } from '../../transactions'
 import { makeClients } from './client'
 import { runQuery } from './run'
@@ -17,15 +19,18 @@ export const make = Effect.gen(function* makeClickhouse() {
     getClient(args.connectionString).pipe(
       Effect.flatMap((client) => runQuery(queries, client, args)),
       Effect.mapError((failure) => {
+        const cause = driverCause(failure)
         const message = tryParseJson<{ message?: string }>(
-          failure.message
+          toError(cause).message
         )?.message
-        return message ? new Error(message, { cause: failure }) : failure
+        return message
+          ? driverFailure(Dialect.ClickHouse, new Error(message, { cause }))
+          : failure
       })
     )
 
   return {
-    ...transactions.queries,
+    ...transactions.queries(Dialect.ClickHouse),
 
     beginTransaction: ({ accessMode, connectionString, ownerId }) =>
       transactions

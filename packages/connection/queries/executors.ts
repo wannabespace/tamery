@@ -3,8 +3,10 @@ import { Effect, Layer, ManagedRuntime } from 'effect'
 
 import type { Executor, QueryExecutor } from '.'
 import { handleQueryError } from '.'
+import type { DriverError } from '../errors/errors'
 import { RunningQueries } from './cancellation'
 import { Executors } from './dialects'
+import { driverCause } from './driver'
 import { Transactions } from './transactions'
 
 export const queryLayer = Executors.layer.pipe(
@@ -14,11 +16,17 @@ export const queryLayer = Executors.layer.pipe(
 // WARN: One per process: a cancel and a transaction call find their query and transaction only in the runtime that started them.
 export const queryRuntime = ManagedRuntime.make(queryLayer)
 
-const run = <A>(effect: Effect.Effect<A, Error, Executors | Transactions>) =>
-  handleQueryError(() => queryRuntime.runPromise(effect))()
+const run = <A>(
+  effect: Effect.Effect<A, DriverError, Executors | Transactions>
+) =>
+  handleQueryError(() =>
+    queryRuntime.runPromise(effect.pipe(Effect.mapError(driverCause)))
+  )()
 
 const promised = (dialect: Dialect): QueryExecutor => {
-  const call = <A>(method: (executor: Executor) => Effect.Effect<A, Error>) =>
+  const call = <A>(
+    method: (executor: Executor) => Effect.Effect<A, DriverError>
+  ) =>
     run(
       Effect.andThen(Executors, (all) => all.of(dialect)).pipe(
         Effect.flatMap(method)
@@ -58,6 +66,7 @@ export const resetTransactions = () =>
 export const getPostgresPool = (connectionString: string) =>
   queryRuntime.runPromise(
     Effect.andThen(Executors, (all) => all.postgres).pipe(
-      Effect.flatMap((postgres) => postgres.getPool(connectionString))
+      Effect.flatMap((postgres) => postgres.getPool(connectionString)),
+      Effect.mapError(driverCause)
     )
   )

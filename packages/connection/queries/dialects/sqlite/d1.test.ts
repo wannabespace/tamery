@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, spyOn, test } from 'bun:test'
 
 import { Dialect } from '@tamery/shared/enums/connection-type'
+import { Effect } from 'effect'
 
-import { executors } from '../../executors'
+import { Executors } from '..'
+import { executors, queryRuntime } from '../../executors'
 
 const query = executors[Dialect.SQLite]
 
@@ -199,6 +201,28 @@ describe('D1', () => {
     await expect(
       query.execute({ connectionString: CONNECTION, query: 'select * from t' })
     ).rejects.toThrow(/^No such table: t$/u)
+  })
+
+  test('fails with the code Cloudflare drops from its message', async () => {
+    stubFetch(failure('no such table: t: SQLITE_ERROR'))
+
+    const error = await queryRuntime.runPromise(
+      Effect.andThen(Executors, (all) => all.of(Dialect.SQLite)).pipe(
+        Effect.flatMap((sqlite) =>
+          sqlite.execute({
+            connectionString: CONNECTION,
+            query: 'select * from t',
+          })
+        ),
+        Effect.flip
+      )
+    )
+
+    expect(error).toMatchObject({
+      _tag: 'NotFound',
+      code: 'SQLITE_ERROR',
+      message: 'no such table: t',
+    })
   })
 
   test('words an offset like a libSQL error', async () => {

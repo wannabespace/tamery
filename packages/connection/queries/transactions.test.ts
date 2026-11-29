@@ -1,5 +1,6 @@
 import { describe, expect, jest, test } from 'bun:test'
 
+import { Dialect } from '@tamery/shared/enums/connection-type'
 import { Effect, ManagedRuntime } from 'effect'
 
 import type { QueryExecuteResult, RunOptions, TransactionStatus } from '.'
@@ -18,7 +19,9 @@ interface TxHandle {
 }
 
 const runtime = ManagedRuntime.make(Transactions.layer)
-const { queries, register } = await runtime.runPromise(Transactions)
+const transactions = await runtime.runPromise(Transactions)
+const { register } = transactions
+const queries = transactions.queries(Dialect.Postgres)
 
 const registerTransaction = (handle: TxHandle, ownerId?: string) =>
   runtime.runPromise(

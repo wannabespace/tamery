@@ -1,6 +1,5 @@
 import { Dialect } from '@tamery/shared/enums/connection-type'
 import { logDriverError } from '@tamery/shared/sanitize-log'
-import { toError } from '@tamery/shared/utils'
 import { Effect } from 'effect'
 
 import type { Executor } from '../..'
@@ -21,7 +20,7 @@ export const make = Effect.gen(function* makeMssql() {
   const getPool = yield* makePools
 
   return {
-    ...transactions.queries,
+    ...transactions.queries(Dialect.MSSQL),
 
     beginTransaction: ({ connectionString, ownerId }) =>
       transactions
@@ -71,10 +70,7 @@ export const make = Effect.gen(function* makeMssql() {
       transactions
         .register(
           Effect.gen(function* openSession() {
-            const config = yield* Effect.tryPromise({
-              catch: toError,
-              try: () => poolConfig(connectionString),
-            })
+            const config = yield* driver(() => poolConfig(connectionString))
             const session = yield* Effect.acquireRelease(
               driver(() =>
                 new mssql.ConnectionPool({

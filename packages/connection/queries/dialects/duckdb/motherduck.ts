@@ -28,7 +28,7 @@ const driver = <A>(call: () => A | PromiseLike<A>) =>
 const openPool = Effect.fn(function* openPool(connectionString: string) {
   const { database, host, password } = readConnectionString(connectionString)
   const port = connectionParts.port(connectionParts.parse(connectionString))
-  const tunnel = yield* forwarding.open(connectionString)
+  const tunnel = yield* forwarding.open(Dialect.Postgres, connectionString)
   const pool = new pg.Pool({
     ...(tunnel && { stream: tunnel.socket }),
     connectionTimeoutMillis: 30_000,

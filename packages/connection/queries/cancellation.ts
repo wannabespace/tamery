@@ -1,8 +1,20 @@
 import type { Dialect } from '@tamery/shared/enums/connection-type'
-import { toError } from '@tamery/shared/utils'
-import { Cause, Context, Effect, Exit, Fiber, FiberMap, Layer } from 'effect'
+import {
+  Cause,
+  Context,
+  Effect,
+  Exit,
+  Fiber,
+  FiberMap,
+  Layer,
+  Schema,
+} from 'effect'
 
+import type { DriverError } from '../errors/errors'
+import { DriverErrorSchema } from '../errors/errors'
 import { driverCall } from './driver'
+
+const isDriverError = Schema.is(DriverErrorSchema)
 
 const key = (connectionString: string, queryId: string) =>
   `${connectionString}\n${queryId}`
@@ -18,7 +30,7 @@ const make = Effect.gen(function* makeRunningQueries() {
       connectionString,
       queryId,
     }: {
-      cancel: Effect.Effect<void, Error>
+      cancel: Effect.Effect<void, DriverError>
       connectionString: string
       queryId?: string
     },
@@ -62,7 +74,10 @@ const make = Effect.gen(function* makeRunningQueries() {
     yield* Fiber.interrupt(query.value)
     const exit = yield* Fiber.await(query.value)
     if (Exit.isFailure(exit) && Cause.hasDies(exit.cause)) {
-      return yield* Effect.fail(toError(Cause.squash(exit.cause)))
+      const defect = Cause.squash(exit.cause)
+      return yield* isDriverError(defect)
+        ? Effect.fail(defect)
+        : Effect.die(defect)
     }
   })
 

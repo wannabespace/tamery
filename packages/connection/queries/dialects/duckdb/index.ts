@@ -1,4 +1,4 @@
-import { Provider } from '@tamery/shared/enums/connection-type'
+import { Dialect, Provider } from '@tamery/shared/enums/connection-type'
 import { Effect } from 'effect'
 
 import type { Executor } from '../..'
@@ -30,7 +30,7 @@ export const make = Effect.gen(function* makeDuckdb() {
   }
 
   return {
-    ...transactions.queries,
+    ...transactions.queries(Dialect.DuckDB),
 
     beginTransaction: ({ accessMode, connectionString, ownerId }) =>
       transactions

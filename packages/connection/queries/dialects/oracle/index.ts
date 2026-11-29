@@ -3,6 +3,7 @@ import { Effect } from 'effect'
 import type * as OracleDb from 'oracledb'
 
 import type { Executor } from '../..'
+import type { DriverError } from '../../../errors/errors'
 import { RunningQueries } from '../../cancellation'
 import { driverCall } from '../../driver'
 import type { TxHandle } from '../../transactions'
@@ -13,7 +14,7 @@ import { runOn } from './run'
 const driver = <A>(call: () => A | PromiseLike<A>) =>
   driverCall(Dialect.Oracle, call)
 
-const closing = (acquire: Effect.Effect<OracleDb.Connection, Error>) =>
+const closing = (acquire: Effect.Effect<OracleDb.Connection, DriverError>) =>
   Effect.acquireRelease(acquire, (connection) =>
     Effect.orDie(driver(() => connection.close()))
   )
@@ -42,7 +43,7 @@ export const make = Effect.gen(function* makeOracle() {
   })
 
   return {
-    ...transactions.queries,
+    ...transactions.queries(Dialect.Oracle),
 
     beginTransaction: ({
       accessMode,

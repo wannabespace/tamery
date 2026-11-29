@@ -69,7 +69,7 @@ const openPool = Effect.fn(function* openPool(connectionString: string) {
   const { password, searchParams, ...config } =
     getDriverConfig(connectionString)
   const ssl = parseSSLConfig(searchParams)
-  const tunnel = yield* forwarding.open(connectionString)
+  const tunnel = yield* forwarding.open(Dialect.Postgres, connectionString)
   const conf: PoolConfig = {
     ...config,
     ...(tunnel && { stream: tunnel.socket }),

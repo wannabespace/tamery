@@ -1,6 +1,6 @@
-import { toError } from '@tamery/shared/utils'
-import { Effect } from 'effect'
+import type { Dialect } from '@tamery/shared/enums/connection-type'
 
+import { driverCall } from './queries/driver'
 import { SSH_ELSEWHERE } from './ssh/params'
 import type { tunnelSocket } from './ssh/socket'
 import { describeConnectionString } from './utils'
@@ -27,11 +27,8 @@ let getForwarding = (connectionString: string): Promise<Forwarding | null> => {
 // WARN: Nothing else may import ssh2, so the proxies never load it.
 export const forwarding = {
   of: (connectionString: string) => getForwarding(connectionString),
-  open: (connectionString: string) =>
-    Effect.tryPromise({
-      catch: toError,
-      try: () => forwarding.of(connectionString),
-    }),
+  open: (dialect: Dialect, connectionString: string) =>
+    driverCall(dialect, () => forwarding.of(connectionString)),
   use: (open: typeof getForwarding) => {
     getForwarding = open
   },

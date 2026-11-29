@@ -17,7 +17,8 @@ const d1Answer = type({
   success: 'boolean',
 })
 
-const SQLITE_CODE_SUFFIX = /: SQLITE_\w+(?: \(extended: \w+\))?$/u
+const SQLITE_CODE_SUFFIX =
+  /: (?<code>SQLITE_\w+)(?: \(extended: (?<extendedCode>\w+)\))?$/u
 
 const BARE_OFFSET = / at offset (?<offset>\d+)$/u
 
@@ -80,16 +81,18 @@ const send = async (
   })
   const answer = d1Answer(await response.json().catch(() => null))
   if (answer instanceof type.errors || !answer.success || !answer.result) {
-    const messages =
-      answer instanceof type.errors
-        ? []
-        : answer.errors.map(({ message }) =>
-            message
-              .replace(SQLITE_CODE_SUFFIX, '')
-              .replace(BARE_OFFSET, ' (at offset $<offset>)')
-          )
-    throw new Error(
-      messages.join('\n') || `Cloudflare answered ${response.status}`
+    const errors = answer instanceof type.errors ? [] : answer.errors
+    const messages = errors.map(({ message }) =>
+      message
+        .replace(SQLITE_CODE_SUFFIX, '')
+        .replace(BARE_OFFSET, ' (at offset $<offset>)')
+    )
+    // WARN: The code leaves the text here, so it rides as fields for `toDriverError`.
+    throw Object.assign(
+      new Error(
+        messages.join('\n') || `Cloudflare answered ${response.status}`
+      ),
+      errors[0] && SQLITE_CODE_SUFFIX.exec(errors[0].message)?.groups
     )
   }
   return answer.result.map(({ meta, results }) => ({

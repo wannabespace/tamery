@@ -23,7 +23,7 @@ export const { parse: parseShellValue } =
 const DEFAULT_SERVER_SELECTION_TIMEOUT_MS = 10_000
 
 const openClient = Effect.fn(function* openClient(connectionString: string) {
-  const tunnel = yield* forwarding.open(connectionString)
+  const tunnel = yield* forwarding.open(Dialect.MongoDB, connectionString)
   const url = new SafeURL(connectionString)
   deleteSshParams(url.searchParams)
   const setsOwnTimeout = [...url.searchParams.keys()].some(
@@ -41,10 +41,14 @@ const openClient = Effect.fn(function* openClient(connectionString: string) {
     (yield* Effect.promise(() =>
       socksProxy((target) => tunnel.socketTo(target))
     ))
-  const client = new mongodb.MongoClient(url.toString(), {
-    appName: 'Tamery',
-    ...proxy?.options,
-  })
+  const client = yield* driverCall(
+    Dialect.MongoDB,
+    () =>
+      new mongodb.MongoClient(url.toString(), {
+        appName: 'Tamery',
+        ...proxy?.options,
+      })
+  )
   yield* driverCall(Dialect.MongoDB, () => client.connect()).pipe(
     Effect.onError(() => Effect.sync(() => proxy?.close()))
   )

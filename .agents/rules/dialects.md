@@ -58,7 +58,7 @@ A section entry `false` means *no such section* (no list query); `{}` means *rea
 - SQLite's `cancel` stays a no-op: `node:sqlite` has finished before a cancel arrives, and a Turso or D1 request cannot be called back.
 - The cancel registry is keyed by connection string and id, so cancelling needs connection access.
 - **A cancel interrupts the query's fiber** (`RunningQueries`): the driver's cancel runs in its interruption finalizer; the caller still answers from the driver's promise, so its cancel error is the reply.
-- **Driver promises go only through `driverCall`** (`queries/driver.ts`); pools, clients and transaction connections only through `acquireRelease`, pools via `perConnection`. `RcMap`/`ScopedCache` keep a failed lookup: invalidate it or set a zero `timeToLive`.
+- **Driver calls go only through `driverCall`** (`queries/driver.ts`), so each failure is a `DriverError`; promise callers reject with `driverCause`, the driver's own error. Pools, clients and transaction connections only through `acquireRelease`, pools via `perConnection`. `RcMap`/`ScopedCache` keep a failed lookup: invalidate it or set a zero `timeToLive`.
 - **Promise callers share `queryRuntime`**: a second runtime misses the first's queries and transactions.
 
 ## Runner results and transactions

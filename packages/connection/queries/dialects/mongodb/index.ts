@@ -26,7 +26,7 @@ export const make = Effect.gen(function* makeMongodb() {
   )
 
   return {
-    ...transactions.queries,
+    ...transactions.queries(Dialect.MongoDB),
 
     beginTransaction: ({ accessMode, connectionString, ownerId }) =>
       transactions

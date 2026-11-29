@@ -39,7 +39,7 @@ export const make = Effect.gen(function* makePostgres() {
   })
 
   const executor = {
-    ...transactions.queries,
+    ...transactions.queries(Dialect.Postgres),
 
     beginTransaction: ({
       accessMode,

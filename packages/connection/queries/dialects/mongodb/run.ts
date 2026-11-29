@@ -14,7 +14,7 @@ import type {
 
 import type { ResultSet, RunOptions } from '../..'
 import type { RunningQueries } from '../../cancellation'
-import { driverCall } from '../../driver'
+import { driverCall, driverFailure } from '../../driver'
 import { parseShellValue } from './client'
 import { rowsOf } from './result'
 import type { QueryCursor } from './runners'
@@ -184,8 +184,11 @@ export const runScript = Effect.fn(function* runScript(
     : undefined
   if (writing) {
     return yield* Effect.fail(
-      new Error(
-        `This runs read-only, and ${writing.call.method}() can change data.`
+      driverFailure(
+        Dialect.MongoDB,
+        new Error(
+          `This runs read-only, and ${writing.call.method}() can change data.`
+        )
       )
     )
   }

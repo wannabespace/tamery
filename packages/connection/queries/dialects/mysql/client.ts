@@ -35,7 +35,7 @@ const refusesTls = (error: unknown) =>
 const openPool = Effect.fn(function* openPool(connectionString: string) {
   const { searchParams, ...config } = getDriverConfig(connectionString)
   const ssl = parseSSLConfig(searchParams)
-  const tunnel = yield* forwarding.open(connectionString)
+  const tunnel = yield* forwarding.open(Dialect.MySQL, connectionString)
   const conf: PoolOptions = {
     ...config,
     // WARN: mysql2 keeps an idle connection forever by default, holding the tunnel's SSH session open.

@@ -4,7 +4,6 @@ import type net from 'node:net'
 
 import { Dialect } from '@tamery/shared/enums/connection-type'
 import { logDriverError } from '@tamery/shared/sanitize-log'
-import { toError } from '@tamery/shared/utils'
 import { Effect } from 'effect'
 import type * as mssqlModule from 'mssql'
 
@@ -49,15 +48,14 @@ export const poolConfig = async (
 
 export const makePools = perConnection((connectionString) =>
   Effect.acquireRelease(
-    Effect.tryPromise({
-      catch: toError,
-      try: () => poolConfig(connectionString),
-    }).pipe(
-      Effect.flatMap((config) => {
-        const pool = new mssql.ConnectionPool(config)
-        pool.on('error', logDriverError)
-        return driverCall(Dialect.MSSQL, () => pool.connect())
-      })
+    driverCall(Dialect.MSSQL, () => poolConfig(connectionString)).pipe(
+      Effect.flatMap((config) =>
+        driverCall(Dialect.MSSQL, () => {
+          const pool = new mssql.ConnectionPool(config)
+          pool.on('error', logDriverError)
+          return pool.connect()
+        })
+      )
     ),
     (pool) => Effect.orDie(driverCall(Dialect.MSSQL, () => pool.close()))
   )

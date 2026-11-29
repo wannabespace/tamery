@@ -10,7 +10,7 @@ import { Effect } from 'effect'
 import type { Executor } from '../..'
 import { getProviderOfScheme } from '../../../connection-parts'
 import { readConnectionString } from '../../../parse-connection-string'
-import { driverCall } from '../../driver'
+import { driverCall, driverFailure } from '../../driver'
 import type { TxHandle } from '../../transactions'
 import { Transactions } from '../../transactions'
 import { d1Transport } from './d1'
@@ -72,7 +72,7 @@ export const make = Effect.gen(function* makeSqlite() {
   const transactions = yield* Transactions
 
   return {
-    ...transactions.queries,
+    ...transactions.queries(Dialect.SQLite),
 
     beginTransaction: ({ accessMode, connectionString, ownerId }) =>
       transactions
@@ -125,8 +125,11 @@ export const make = Effect.gen(function* makeSqlite() {
             )
           ) {
             return yield* Effect.fail(
-              new Error(
-                'This database keeps no transaction open between requests, so run BEGIN through COMMIT as one whole script.'
+              driverFailure(
+                Dialect.SQLite,
+                new Error(
+                  'This database keeps no transaction open between requests, so run BEGIN through COMMIT as one whole script.'
+                )
               )
             )
           }
@@ -148,8 +151,11 @@ export const make = Effect.gen(function* makeSqlite() {
             const { openSession } = getTransport(connectionString)
             if (!openSession) {
               return Effect.fail(
-                new Error(
-                  'this database keeps no transaction open between requests'
+                driverFailure(
+                  Dialect.SQLite,
+                  new Error(
+                    'this database keeps no transaction open between requests'
+                  )
                 )
               )
             }

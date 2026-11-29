@@ -53,7 +53,7 @@ export const make = Effect.gen(function* makeMysql() {
   })
 
   return {
-    ...transactions.queries,
+    ...transactions.queries(Dialect.MySQL),
 
     beginTransaction: ({
       accessMode,
