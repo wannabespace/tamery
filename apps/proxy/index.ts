@@ -4,20 +4,33 @@ import process from 'node:process'
 import { ORPCError } from '@orpc/server'
 import { RPCHandler } from '@orpc/server/fetch'
 import { forwarding } from '@tamery/connection/forwarding'
+import { queryLayer, queryRuntime } from '@tamery/connection/queries/executors'
 import { querySerializer } from '@tamery/query-proxy/serializer'
 import { ORIGINS } from '@tamery/shared/origins'
 import { redactSecrets, sanitizeLogData } from '@tamery/shared/sanitize-log'
+import { Layer, ManagedRuntime } from 'effect'
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 
+import { ApiClient } from './api-client'
 import { env, nodeEnv } from './env'
 import { isWebOrigin } from './orpc'
 import { createContext } from './orpc/context'
 import { router } from './orpc/routers'
 import { guardedForwarding } from './public-host'
+import { ShareRows } from './share-rows'
 import type { AppVariables } from './variables'
 
 forwarding.use(guardedForwarding)
+
+// WARN: On `queryRuntime`'s memo map, so share reads use the query router's driver pools instead of opening their own.
+const runtime = ManagedRuntime.make(
+  Layer.mergeAll(ApiClient.layer, ShareRows.layer).pipe(
+    Layer.provide(queryLayer)
+  ),
+  { memoMap: queryRuntime.memoMap }
+)
+const services = await runtime.context()
 
 const handler = new RPCHandler(router, {
   interceptors: [
@@ -112,7 +125,7 @@ const app = new Hono<{
   })
   .use('/rpc/*', async (c, next) => {
     const { matched, response } = await handler.handle(c.req.raw.clone(), {
-      context: createContext(c),
+      context: createContext(c, services),
       prefix: '/rpc',
     })
 

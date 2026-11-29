@@ -1,19 +1,31 @@
 import { expect, mock, spyOn, test } from 'bun:test'
 
 import { call } from '@orpc/server'
+import { queryLayer } from '@tamery/connection/queries/executors'
 import { ORIGINS } from '@tamery/shared/origins'
+import { Layer, ManagedRuntime } from 'effect'
 
 mock.module('~/env', () => ({
   env: { API_URL: 'https://api.test' },
   nodeEnv: 'test',
 }))
+const { ApiClient } = await import('~/api-client')
+const { ShareRows } = await import('~/share-rows')
+const { mapTaggedErrors } = await import('./errors')
 const { authenticate, orpc, originMiddleware } = await import('./index')
-const whoami = orpc
-  .use(originMiddleware)
-  .handler(({ context }) => authenticate(context))
+const services = await ManagedRuntime.make(
+  Layer.mergeAll(ApiClient.layer, ShareRows.layer).pipe(
+    Layer.provide(queryLayer)
+  )
+).context()
+const whoami = orpc.use(originMiddleware).effect(function* whoami({ context }) {
+  return yield* authenticate(context)
+})
 
 const contextWith = (headers: HeadersInit = {}) => ({
   addLogData: mock(),
+  'effect/context': services,
+  'effect/wrap': mapTaggedErrors,
   headers: new Headers(headers),
   request: new Request('https://proxy.test/rpc'),
   setHeader: mock(),
