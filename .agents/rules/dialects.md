@@ -54,11 +54,11 @@ A section entry `false` means *no such section* (no list query); `{}` means *rea
 
 ## Cancelling a running query
 
-- Aborting a request never stops the database: every `Executor` takes a `queryId` and has a native `cancel`; a new transport forwards it like every other method.
+- Every `Executor` takes a `queryId` and has a native `cancel`; a new transport forwards it like every other method.
 - Postgres and MySQL cancel over a **separate** connection (the pool's one is busy).
 - SQLite's `cancel` stays a no-op: `node:sqlite` has finished before a cancel arrives, and a Turso or D1 request cannot be called back.
 - The cancel registry is keyed by connection string and id, so cancelling needs connection access.
-- **A cancel interrupts the query's fiber** (`RunningQueries`): the driver's cancel runs in its interruption finalizer; the caller still answers from the driver's promise, so its cancel error is the reply.
+- **A cancel or disconnect interrupts the query's fiber** (`RunningQueries`): the driver's cancel runs in its interruption finalizer; the caller answers from, and waits for, the driver's promise. `Transactions` calls are uninterruptible.
 - **Driver calls go only through `driverCall`** (`queries/driver.ts`), so each failure is a `DriverError` whose redacted `cause` is the driver's error. Pools, clients and transaction connections only through `acquireRelease`, per connection via `perConnection`.
 - **Promise callers use `runQuery` on `queryRuntime`**, rejecting with that `cause`; a second runtime misses the first's queries and transactions.
 
