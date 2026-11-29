@@ -1,9 +1,12 @@
+import '@orpc/effect/extensions/effect'
 import '@tamery/shared/arktype-config'
 import { beforeEach, expect, mock, test } from 'bun:test'
 import process from 'node:process'
 
 import { call, os } from '@orpc/server'
+import type { MachineId } from '@tamery/shared/machine'
 import { machineIdSchema, TAMERY_CLOUD } from '@tamery/shared/machine'
+import { Effect, Layer, ManagedRuntime } from 'effect'
 
 Object.assign(process.env, {
   DATABASE_URL: 'postgres://test@127.0.0.1:1/test',
@@ -12,31 +15,31 @@ Object.assign(process.env, {
 })
 
 let stored: unknown[] = []
-const canRunOn = mock(() => Promise.resolve(true))
+const canRunOn = mock((_userId: string, _machineId: MachineId) =>
+  Promise.resolve(true)
+)
 const returning = (values: object) => () =>
   Promise.resolve([{ createdAt: new Date(), updatedAt: new Date(), ...values }])
 
-mock.module('@tamery/db', () => ({
-  db: {
-    insert: () => ({
-      values: (values: { machineId: unknown }) => {
-        stored.push(values.machineId)
-        return {
-          onConflictDoUpdate: () => ({ returning: returning(values) }),
-        }
-      },
-    }),
-    select: () => ({
-      from: () => ({ where: () => Promise.resolve([{ id: 'connection' }]) }),
-    }),
-    update: () => ({
-      set: (values: { machineId: unknown }) => {
-        stored.push(values.machineId)
-        return { where: () => ({ returning: returning(values) }) }
-      },
-    }),
-  },
-}))
+const query = {
+  insert: () => ({
+    values: (values: { machineId: unknown }) => {
+      stored.push(values.machineId)
+      return {
+        onConflictDoUpdate: () => ({ returning: returning(values) }),
+      }
+    },
+  }),
+  select: () => ({
+    from: () => ({ where: () => Promise.resolve([{ id: 'connection' }]) }),
+  }),
+  update: () => ({
+    set: (values: { machineId: unknown }) => {
+      stored.push(values.machineId)
+      return { where: () => ({ returning: returning(values) }) }
+    },
+  }),
+}
 mock.module('~/lib/redis', () => ({
   redis: {},
   redisSubscriber: { on: () => {} },
@@ -47,13 +50,34 @@ mock.module('~/modules/workspaces', () => ({
 const passThrough = os.middleware(({ next }) => next())
 mock.module('~/orpc', () => ({ authMiddleware: passThrough, orpc: os }))
 mock.module('./events', () => ({ publisher: { publish: () => null } }))
-mock.module('./machine', () => ({ canRunOn }))
 
+const { ConnectionMachines } = await import('../../connection-machines')
+const { Machines } = await import('../../machines')
+const { Db } = await import('~/platform/db')
 const { create } = await import('./create')
 const { update } = await import('./update')
 
+const services = await ManagedRuntime.make(
+  ConnectionMachines.layer.pipe(
+    Layer.provide(
+      Layer.mergeAll(
+        Layer.succeed(Db, {
+          transaction: (run) => run,
+          use: (run) => Effect.promise(() => run(query as never)),
+        }),
+        Layer.succeed(Machines, {
+          canRunOn: (userId: string, machineId: MachineId) =>
+            Effect.promise(() => canRunOn(userId, machineId)),
+        } as never)
+      )
+    )
+  )
+).context()
+
 const id = (n: number) => `0190a000-0000-7000-8000-00000000000${n}`
-const context = { context: { user: { id: id(9) } } as never }
+const context = {
+  context: { 'effect/context': services, user: { id: id(9) } } as never,
+}
 
 beforeEach(() => {
   stored = []

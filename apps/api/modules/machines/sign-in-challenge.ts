@@ -1,0 +1,58 @@
+import { Context, Effect, Layer } from 'effect'
+
+import { Redis } from '~/platform/redis'
+
+const TTL_S = 60 * 5
+
+const signInKey = (codeChallenge: string) => `code-challenge:${codeChallenge}`
+
+const deviceKey = (codeChallenge: string) =>
+  `code-challenge-device:${codeChallenge}`
+
+interface SignIn {
+  newUser: boolean
+  userId: string
+}
+
+interface ChallengeDevice {
+  ipAddress: string | null
+  userAgent: string | null
+}
+
+const make = Effect.gen(function* makeSignInChallenges() {
+  const redis = yield* Redis
+
+  const read = <A>(key: string) =>
+    Effect.promise(() => redis.get(key)).pipe(
+      Effect.map((value) => (value ? (JSON.parse(value) as A) : null))
+    )
+
+  return {
+    getDevice: (codeChallenge: string) =>
+      read<ChallengeDevice>(deviceKey(codeChallenge)),
+    getSignIn: (codeChallenge: string) =>
+      read<SignIn>(signInKey(codeChallenge)),
+    registerDevice: (codeChallenge: string, device: ChallengeDevice) =>
+      Effect.promise(() =>
+        redis.set(deviceKey(codeChallenge), JSON.stringify(device), {
+          condition: 'NX',
+          expiration: { type: 'EX', value: TTL_S },
+        })
+      ).pipe(Effect.asVoid),
+    remove: (codeChallenge: string) =>
+      Effect.promise(() =>
+        redis.del([signInKey(codeChallenge), deviceKey(codeChallenge)])
+      ).pipe(Effect.asVoid),
+    setSignIn: (codeChallenge: string, signIn: SignIn) =>
+      Effect.promise(() =>
+        redis.setEx(signInKey(codeChallenge), TTL_S, JSON.stringify(signIn))
+      ).pipe(Effect.asVoid),
+  }
+})
+
+export class SignInChallenges extends Context.Service<
+  SignInChallenges,
+  Effect.Success<typeof make>
+>()('machines/SignInChallenges') {
+  static readonly layer = Layer.effect(this, make)
+}

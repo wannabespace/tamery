@@ -1,16 +1,17 @@
 import { formatDeviceLabel } from '@tamery/shared/device-label'
-import { type } from 'arktype'
+import { Schema } from 'effect'
 
 import { locateIp } from '~/lib/geo-ip'
 import { authMiddleware, orpc } from '~/orpc'
 
-import { challengeDeviceRedis } from './code-challenge'
+import { SignInChallenges } from '../../../sign-in-challenge'
 
 export const device = orpc
   .use(authMiddleware)
-  .input(type({ codeChallenge: 'string' }))
-  .handler(async ({ input }) => {
-    const found = await challengeDeviceRedis.get(input.codeChallenge)
+  .input(Schema.Struct({ codeChallenge: Schema.String }))
+  .effect(function* deviceHandler({ input }) {
+    const challenges = yield* SignInChallenges
+    const found = yield* challenges.getDevice(input.codeChallenge)
 
     return (
       found && {

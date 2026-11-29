@@ -1,3 +1,4 @@
+import '@orpc/effect/extensions/effect'
 import '@tamery/shared/arktype-config'
 import '@orpc/effect/extensions/effect'
 import { expect, mock, test } from 'bun:test'
@@ -46,7 +47,7 @@ const [
 ] = await Promise.all([
   import('~/modules/chat/routers/chats/create'),
   import('~/modules/chat/routers/chats-messages/create'),
-  import('./connection-machines/create'),
+  import('~/modules/machines/routers/connection-machines/create'),
   import('./connections/create'),
   import('./connections/update'),
   import('./connections-resources/create'),
