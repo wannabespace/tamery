@@ -1,6 +1,5 @@
 import process from 'node:process'
 
-import { drainBackground } from '@tamery/shared/background'
 import { sleep } from '@tamery/shared/utils'
 
 import { runtime } from '~/runtime'
@@ -12,7 +11,6 @@ import { redis } from './redis'
 const DRAIN_LIMIT_MS = 8000
 
 const drain = async () => {
-  await drainBackground()
   await runtime.dispose()
   await Promise.allSettled([redis.close(), posthog?.shutdown()])
 }

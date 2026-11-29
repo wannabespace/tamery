@@ -1,5 +1,6 @@
 import { expect, spyOn, test } from 'bun:test'
 
+import { runInBackground } from '@tamery/shared/background'
 import { Context, Deferred, Effect, ManagedRuntime } from 'effect'
 
 import { BackgroundWork } from './background'
@@ -57,4 +58,34 @@ test('background work never runs in the context of the request that forked it', 
   await runtime.dispose()
 
   expect(seen).toBeNull()
+})
+
+test('disposing the runtime loses no work registered while it drains', async () => {
+  const runtime = ManagedRuntime.make(BackgroundWork.layer)
+  const finished = await runtime.runPromise(
+    Effect.gen(function* start() {
+      const background = yield* BackgroundWork
+      const ended = yield* Deferred.make<string>()
+      const forkLater = Effect.sync(() => {
+        runInBackground(
+          Bun.sleep(20).then(() =>
+            Effect.runPromise(
+              background.fork(
+                Effect.andThen(
+                  Effect.sleep(20),
+                  Deferred.succeed(ended, 'finished')
+                )
+              )
+            )
+          )
+        )
+      })
+      yield* background.fork(Effect.andThen(Effect.sleep(20), forkLater))
+      return ended
+    })
+  )
+
+  await runtime.dispose()
+
+  expect(Deferred.isDoneUnsafe(finished)).toBe(true)
 })
