@@ -1,49 +1,53 @@
-import { db } from '@tamery/db'
 import {
   chats,
   chatsMessages,
   chatsMessagesSelectSchema,
 } from '@tamery/db/schema'
-import { type } from 'arktype'
 import { and, eq, getColumns } from 'drizzle-orm'
-import type { SelectedFields } from 'drizzle-orm/pg-core'
+import { Schema } from 'effect'
 
 import { authMiddleware, orpc } from '~/orpc'
 import { createSyncOutputSchema, idIn, syncDiff } from '~/orpc/lib/sync'
+import { Db } from '~/platform/db'
 
 const output = createSyncOutputSchema(chatsMessagesSelectSchema).array()
-
-const userMessages = <TSelection extends SelectedFields>(fields: TSelection) =>
-  db
-    .select(fields)
-    .from(chatsMessages)
-    .innerJoin(chats, eq(chatsMessages.chatId, chats.id))
 
 export const sync = orpc
   .use(authMiddleware)
   .input(
-    type({
-      id: 'string.uuid.v7',
-      updatedAt: 'Date',
-    }).array()
+    Schema.Array(
+      Schema.Struct({
+        id: Schema.String.check(Schema.isUUID(7)),
+        updatedAt: Schema.Date,
+      })
+    )
   )
   .output(output)
-  .handler(async ({ input, context }) => {
+  .effect(function* syncHandler({ input, context }) {
     const owned = eq(chats.userId, context.user.id)
-    const { updatedItems, newItems, missingIds } = await syncDiff({
-      input,
-      queries: {
-        rows: (ids) =>
-          userMessages(getColumns(chatsMessages)).where(
-            and(owned, idIn(chatsMessages.id, ids))
-          ),
-        versions: () =>
-          userMessages({
-            id: chatsMessages.id,
-            updatedAt: chatsMessages.updatedAt,
-          }).where(owned),
-      },
-    })
+    const db = yield* Db
+    const { updatedItems, newItems, missingIds } = yield* db.use((query) =>
+      syncDiff({
+        input: [...input],
+        queries: {
+          rows: (ids) =>
+            query
+              .select(getColumns(chatsMessages))
+              .from(chatsMessages)
+              .innerJoin(chats, eq(chatsMessages.chatId, chats.id))
+              .where(and(owned, idIn(chatsMessages.id, ids))),
+          versions: () =>
+            query
+              .select({
+                id: chatsMessages.id,
+                updatedAt: chatsMessages.updatedAt,
+              })
+              .from(chatsMessages)
+              .innerJoin(chats, eq(chatsMessages.chatId, chats.id))
+              .where(owned),
+        },
+      })
+    )
 
     const result: typeof output.infer = []
 

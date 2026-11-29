@@ -1,22 +1,21 @@
-import { setTimeout as sleep } from 'node:timers/promises'
-
 import { ratelimit } from '@orpc/ratelimit'
 import { RedisRateLimiter } from '@orpc/ratelimit/redis'
 import { judgeStatement as judge } from '@tamery/ai/features'
 import type { AppUIMessage } from '@tamery/ai/message'
 import { isSqlRun, textFromMessage } from '@tamery/ai/message'
 import { AiFeature } from '@tamery/ai/usage'
-import { db } from '@tamery/db'
 import { additiveOnly as mongoAdditiveOnly } from '@tamery/mongo/effects'
 import { getDialect, isSqlDialect } from '@tamery/shared/enums/connection-type'
 import { additiveOnly, dialects } from '@tamery/sql'
-import { type } from 'arktype'
+import { Effect, Schema } from 'effect'
 
 import { redis } from '~/lib/redis'
-import { aiPermissionsMiddleware, orpc, paidAiMiddleware, permix } from '~/orpc'
+import { aiPermissionsMiddleware, orpc, paidAiMiddleware } from '~/orpc'
+import { requirePermissionMiddleware } from '~/orpc/permissions'
+import { Db } from '~/platform/db'
 
-import { chatPersist } from '../../persist'
-import { chatSession } from '../../session'
+import { ChatPersist } from '../../persist'
+import { ChatSession } from '../../session'
 
 const REQUEST_LIMIT = 4000
 const STORED_CALL_WAIT_MS = 10_000
@@ -41,48 +40,48 @@ const pendingExecute = (messages: AppUIMessage[], toolCallId: string) =>
     )
     .at(0)
 
-const loadPendingExecute = async (
-  data: { chatId: string; toolCallId: string; userId: string },
-  deadline = Date.now() + STORED_CALL_WAIT_MS
-): Promise<{
-  call: NonNullable<ReturnType<typeof pendingExecute>>
-  messages: AppUIMessage[]
-} | null> => {
-  const messages = await chatPersist.loadMessages(data)
-  const call = pendingExecute(messages, data.toolCallId)
-  if (call) {
-    return { call, messages }
-  }
-  if (Date.now() > deadline) {
-    return null
-  }
-  await sleep(STORED_CALL_POLL_MS)
-  return loadPendingExecute(data, deadline)
-}
-
 export const judgeStatement = orpc
   .use(aiPermissionsMiddleware)
-  .use(permix.checkMiddleware('ai.chat.use'))
+  .use(requirePermissionMiddleware('ai.chat.use'))
   .use(ratelimit({ key: ({ context }) => context.user.id, limiter }))
   .use(paidAiMiddleware)
-  .input(type({ chatId: 'string.uuid.v7', toolCallId: 'string <= 200' }))
-  .handler(async ({ context, input, signal }) => {
-    const chat = await db.query.chats.findFirst({
-      columns: { connectionResourceId: true },
-      where: { id: { eq: input.chatId }, userId: { eq: context.user.id } },
+  .input(
+    Schema.Struct({
+      chatId: Schema.String.check(Schema.isUUID(7)),
+      toolCallId: Schema.String.check(Schema.isMaxLength(200)),
     })
-    const stored =
-      chat &&
-      (await loadPendingExecute({
-        chatId: input.chatId,
-        toolCallId: input.toolCallId,
-        userId: context.user.id,
-      }))
-    if (!(chat && stored)) {
+  )
+  .effect(function* judgeStatementHandler({ context, input, signal }) {
+    const db = yield* Db
+    const chat = yield* db.use((query) =>
+      query.query.chats.findFirst({
+        columns: { connectionResourceId: true },
+        where: { id: { eq: input.chatId }, userId: { eq: context.user.id } },
+      })
+    )
+    if (!chat) {
+      return null
+    }
+    const persist = yield* ChatPersist
+    const findStored = persist
+      .loadMessages({ chatId: input.chatId, userId: context.user.id })
+      .pipe(
+        Effect.map((messages) => {
+          const call = pendingExecute(messages, input.toolCallId)
+          return call ? { call, messages } : null
+        })
+      )
+    const deadline = Date.now() + STORED_CALL_WAIT_MS
+    let stored = yield* findStored
+    while (!stored && Date.now() <= deadline) {
+      yield* Effect.sleep(STORED_CALL_POLL_MS)
+      stored = yield* findStored
+    }
+    if (!stored) {
       return null
     }
     // WARN: Judge only stored data: the client only names the call.
-    const connection = await chatSession.connection({
+    const connection = yield* (yield* ChatSession).connection({
       connectionResourceId: chat.connectionResourceId,
       userId: context.user.id,
     })
@@ -124,17 +123,19 @@ export const judgeStatement = orpc
       feature: AiFeature.ApprovalJudge,
       userId: context.user.id,
     }
-    return judge({
-      additive: isSqlDialect(dialect)
-        ? additiveOnly(statement, dialects[dialect])
-        : mongoAdditiveOnly(statement),
-      dialect,
-      key: context.payer.key,
-      onJevUsage: context.payer.recordJev(scope),
-      proposal,
-      request,
-      signal,
-      statement,
-      telemetry: context.payer.telemetry(scope),
-    })
+    return yield* Effect.promise(() =>
+      judge({
+        additive: isSqlDialect(dialect)
+          ? additiveOnly(statement, dialects[dialect])
+          : mongoAdditiveOnly(statement),
+        dialect,
+        key: context.payer.key,
+        onJevUsage: context.payer.recordJev(scope),
+        proposal,
+        request,
+        signal,
+        statement,
+        telemetry: context.payer.telemetry(scope),
+      })
+    )
   })

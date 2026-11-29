@@ -1,4 +1,3 @@
-import { RedisPublisher } from '@orpc/publisher/redis'
 import type { InferSchemaInput } from '@orpc/server'
 import { asyncIteratorObject } from '@orpc/server'
 import { db } from '@tamery/db'
@@ -7,34 +6,11 @@ import { type } from 'arktype'
 import { and, eq, getColumns, sql } from 'drizzle-orm'
 import type { AnyPgColumn, PgTable } from 'drizzle-orm/pg-core'
 
-import { redis, redisSubscriber } from '~/lib/redis'
 import { authMiddleware, orpc } from '~/orpc'
 
-export function createSyncOutputSchema<const T>(
-  schema: type.validate<T>
-): type.instantiate<
-  | { type: '"insert"'; value: T }
-  | { type: '"update"'; value: T }
-  | { type: '"delete"'; key: 'string.uuid.v7' }
->
-export function createSyncOutputSchema(schema: Type) {
-  return type.or(
-    type({ type: '"insert"', value: schema }),
-    type({ type: '"update"', value: schema }),
-    type({ key: 'string.uuid.v7', type: '"delete"' })
-  )
-}
+import type { createSyncPublisher } from './sync-publisher'
 
-export const createSyncPublisher = <
-  T extends Type<{ type: 'insert' | 'update' | 'delete' }>,
->(
-  _output: T,
-  prefix: string
-) =>
-  new RedisPublisher<Record<string, T['inferIn']>>(redis, {
-    prefix,
-    subscriber: redisSubscriber,
-  })
+export { createSyncOutputSchema, createSyncPublisher } from './sync-publisher'
 
 interface Version {
   id: string

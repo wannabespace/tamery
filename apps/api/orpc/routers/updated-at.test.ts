@@ -1,3 +1,4 @@
+import '@orpc/effect/extensions/effect'
 import '@tamery/shared/arktype-config'
 import { expect, mock, test } from 'bun:test'
 import process from 'node:process'
@@ -9,7 +10,7 @@ Object.assign(process.env, {
   ENCRYPTION_SECRET: 'test-encryption-secret-of-32-chars',
   USER_KEY_SECRET: 'test-user-key-secret-of-32-chars',
 })
-mock.module('@tamery/db', () => ({ db: {} }))
+mock.module('@tamery/db', () => ({ db: {}, relations: {} }))
 mock.module('~/lib/redis', () => ({
   redis: {},
   redisSubscriber: { on: () => {} },
