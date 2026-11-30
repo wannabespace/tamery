@@ -137,13 +137,12 @@ export const useChatSession = ({
     ({ id }) => !replacedIds.includes(id)
   )
   const lastMessage = displayMessages.at(-1)
-  const {
-    agent,
-    chatAgent,
-    metadata: turnMetadata,
-    offersAgents,
-  } = useChatAgent(transcript)
-  const hasAgent = agent !== null
+  const { agent, composerAgent, startChat } = useChatAgent({
+    chat,
+    chatId,
+    connectionResourceId,
+    isEmpty: transcript.length === 0,
+  })
   const isAwaitingAnswer =
     !!chat && status === 'ready' && lastMessage?.role === 'user'
   const firstMessage = displayMessages.at(0)
@@ -189,9 +188,9 @@ export const useChatSession = ({
     text,
   }: Omit<QueuedMessage, 'id'>) => {
     if (agent) {
+      startChat()
       await sendMessage({
         id: v7(),
-        metadata: { agent },
         parts: [{ text, type: 'text' }],
         role: 'user',
       })
@@ -218,10 +217,10 @@ export const useChatSession = ({
     queueStore.set((current) => [...current, { ...message, id: v7() }])
 
   useEffect(() => {
-    if (isAwaitingAnswer && !hasAgent) {
+    if (isAwaitingAnswer) {
       void resumeStream()
     }
-  }, [hasAgent, isAwaitingAnswer, resumeStream])
+  }, [isAwaitingAnswer, resumeStream])
 
   const [next] = queue
   // WARN: Mentions are described before the status turns busy, so the next render would send a second queued message.
@@ -237,7 +236,7 @@ export const useChatSession = ({
   })
 
   return {
-    agent: chatAgent,
+    agent: composerAgent,
     chatHistory: chatHistory.filter((row) => !row.parentChatId),
     chatId,
     compaction: chat?.compaction ?? null,
@@ -291,9 +290,7 @@ export const useChatSession = ({
       }
       posthog.capture('ai_chat_message_edited')
       setReplacedIds(displayMessages.slice(index + 1).map(({ id }) => id))
-      const kept = agent
-        ? []
-        : original.parts.filter((part) => part.type !== 'text')
+      const kept = original.parts.filter((part) => part.type !== 'text')
       const parts = [{ text, type: 'text' as const }, ...kept]
       const fresh = mentions.filter(
         (mention) =>
@@ -339,7 +336,6 @@ export const useChatSession = ({
       }
       await sendMessage({
         messageId,
-        metadata: turnMetadata,
         parts: [...parts, ...added],
         role: 'user',
       })
@@ -348,7 +344,6 @@ export const useChatSession = ({
     pausedBy: pausedBy({ lastAsked, lastMessage, status, stoppedId }),
     pendingCalls,
     isReady: status === 'ready',
-    offersAgents,
     isStreaming,
     isWorking,
     messages: displayMessages,
@@ -359,7 +354,6 @@ export const useChatSession = ({
       posthog.capture('ai_chat_continued')
       void sendMessage({
         id: v7(),
-        metadata: turnMetadata,
         parts: [{ text: 'Continue', type: 'text' }],
         role: 'user',
       })

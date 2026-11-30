@@ -1,17 +1,45 @@
-import type { AppUIMessage } from '@tamery/ai/message'
+import type { ChatAgent } from '@tamery/ai/message'
 
+import { mutateOffline, useCollections } from '~/core/collections'
+
+import type { Chat } from '../sync'
 import { usePickedAgent } from './use-picked-agent'
 
-export const useChatAgent = (transcript: AppUIMessage[]) => {
-  const chatAgent =
-    transcript.find(({ metadata }) => metadata?.agent)?.metadata?.agent ?? null
-  const offersAgents = !transcript.some(({ role }) => role === 'assistant')
+export const useChatAgent = ({
+  chat,
+  chatId,
+  connectionResourceId,
+  isEmpty,
+}: {
+  chat: Chat | undefined
+  chatId: string
+  connectionResourceId: string
+  isEmpty: boolean
+}) => {
+  const { chatsCollection } = useCollections()
+  const offersAgents = !chat && isEmpty
   const { picked } = usePickedAgent(offersAgents)
-  const agent = chatAgent ?? (picked && { id: picked.id, name: picked.name })
+  const agent: ChatAgent | null =
+    chat?.agent ?? (picked && { id: picked.id, name: picked.name })
   return {
     agent,
-    chatAgent,
-    metadata: agent ? { agent } : undefined,
-    offersAgents,
+    composerAgent: chat?.agent ?? (offersAgents ? ('offered' as const) : null),
+    startChat: () => {
+      if (chat || !agent) {
+        return
+      }
+      const now = new Date()
+      mutateOffline(() =>
+        chatsCollection.insert({
+          agent,
+          compactAt: null,
+          connectionResourceId,
+          createdAt: now,
+          id: chatId,
+          title: null,
+          updatedAt: now,
+        })
+      )
+    },
   }
 }

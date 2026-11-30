@@ -52,9 +52,12 @@ const session = {
   connectionResourceId: 'resource',
   userId: 'member',
 }
-const ensureChat = () =>
+const agent = { id: 'agent', name: 'Claude Code' }
+const ensureChat = (withAgent?: typeof agent) =>
   Effect.runPromise(
-    mapTaggedErrors(chatSession.ensureChat(session), { errors: {} } as never)
+    mapTaggedErrors(chatSession.ensureChat({ ...session, agent: withAgent }), {
+      errors: {},
+    } as never)
   )
 
 test('a concurrent chat insert requires a matching owner and resource', async () => {
@@ -65,7 +68,12 @@ test('a concurrent chat insert requires a matching owner and resource', async ()
   })
   expect(findFirst).toHaveBeenCalledTimes(2)
   expect(findFirst).toHaveBeenLastCalledWith({
-    columns: { compactAt: true, parentChatId: true, title: true },
+    columns: {
+      agent: true,
+      compactAt: true,
+      parentChatId: true,
+      title: true,
+    },
     where: {
       connectionResourceId: { eq: session.connectionResourceId },
       id: { eq: session.chatId },
@@ -83,4 +91,26 @@ test('a concurrent insert for the same chat returns the stored metadata', async 
     isSubagent: true,
     title: 'Stored title',
   })
+})
+
+test("a Tamery turn never runs in an agent's chat", async () => {
+  findFirst.mockResolvedValueOnce({ agent, parentChatId: null, title: null })
+
+  await expect(ensureChat()).rejects.toMatchObject({ code: 'NOT_FOUND' })
+})
+
+test("an agent's turn never lands in a Tamery chat", async () => {
+  findFirst.mockResolvedValueOnce({
+    agent: null,
+    parentChatId: null,
+    title: null,
+  })
+
+  await expect(ensureChat(agent)).rejects.toMatchObject({ code: 'NOT_FOUND' })
+})
+
+test("an agent's turn continues its own chat", async () => {
+  findFirst.mockResolvedValueOnce({ agent, parentChatId: null, title: 'Fix' })
+
+  await expect(ensureChat(agent)).resolves.toMatchObject({ title: 'Fix' })
 })

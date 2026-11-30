@@ -1,6 +1,4 @@
-import { spawn } from 'node:child_process'
 import { homedir } from 'node:os'
-import process from 'node:process'
 import { Readable, Writable } from 'node:stream'
 
 import type {
@@ -10,20 +8,14 @@ import type {
 import { silently, toError } from '@tamery/shared/utils'
 import { Context, Deferred, Effect, Exit, Layer, RcMap } from 'effect'
 import type { IpcMainInvokeEvent } from 'electron'
-import { app, BrowserWindow, dialog } from 'electron'
+import { app } from 'electron'
 import { v7 } from 'uuid'
 
 import { AcpFailed } from '../errors'
+import { addAgent, listAgents, removeAgent, spawnAgent } from './acp-agents'
 import { permissionOutcome } from './acp-permission'
 import { Mcp } from './mcp'
-import { createPrivateStore } from './private-store'
-
-export interface AcpAgent {
-  args: string[]
-  command: string
-  id: string
-  name: string
-}
+import { lendToken } from './mcp-token'
 
 export type AcpEvent =
   | { kind: 'update'; update: SessionUpdate }
@@ -37,14 +29,9 @@ export type AcpEvent =
 export interface AcpPrompt {
   agentId: string
   chatId: string
+  fresh: boolean
   text: string
 }
-
-/** WARN: Code execution on this computer: the list never leaves this device and changes only through `add`'s native confirmation. */
-const store = createPrivateStore<{ agents: AcpAgent[] }>({
-  defaults: { agents: [] },
-  name: 'acp-agents',
-})
 
 const IDLE_TIME = '30 minutes'
 const START_TIME = '2 minutes'
@@ -54,47 +41,6 @@ interface Turn {
   cancel: () => Promise<void>
   send: (event: AcpEvent) => void
 }
-
-const spawnAgent = (agent: AcpAgent) => {
-  // WARN: An app opened from the Dock inherits no shell PATH, so `npx` and `node` resolve only through the user's login shell.
-  const [file, args] =
-    process.platform === 'win32'
-      ? [agent.command, agent.args]
-      : [
-          process.env.SHELL || '/bin/sh',
-          ['-lc', 'exec "$0" "$@"', agent.command, ...agent.args],
-        ]
-  return spawn(file, args, {
-    cwd: homedir(),
-    env: Object.fromEntries(
-      Object.entries(process.env).filter(
-        ([key]) => !key.startsWith('ELECTRON_')
-      )
-    ),
-    stdio: 'pipe',
-  })
-}
-
-const confirmAgent = (
-  agent: Omit<AcpAgent, 'id'>,
-  event?: IpcMainInvokeEvent
-) =>
-  Effect.promise(() => {
-    const parent =
-      (event && BrowserWindow.fromWebContents(event.sender)) ??
-      BrowserWindow.getAllWindows()[0]
-    const options = {
-      buttons: ['Cancel', 'Add Agent'],
-      cancelId: 0,
-      defaultId: 0,
-      detail: `Tamery runs this command on this computer, with access to your files and credentials, whenever you chat with ${agent.name}:\n\n${[agent.command, ...agent.args].join(' ')}`,
-      message: `Add ${agent.name}?`,
-      type: 'question' as const,
-    }
-    return parent
-      ? dialog.showMessageBox(parent, options)
-      : dialog.showMessageBox(options)
-  }).pipe(Effect.map(({ response }) => response === 1))
 
 const make = Effect.gen(function* makeAcp() {
   const mcp = yield* Mcp
@@ -142,7 +88,7 @@ const make = Effect.gen(function* makeAcp() {
       agentId: string
       chatId: string
     }) {
-      const agent = store.get('agents').find(({ id }) => id === agentId)
+      const agent = listAgents().find(({ id }) => id === agentId)
       if (!agent) {
         return yield* new AcpFailed({
           message: 'This agent is no longer in Settings → Agents.',
@@ -194,31 +140,28 @@ const make = Effect.gen(function* makeAcp() {
           }),
       }).pipe(Effect.timeout(START_TIME), Effect.mapError(failed))
       const server = mcp.status()
+      const mcpServers =
+        server.state === 'running' && agentCapabilities?.mcpCapabilities?.http
+          ? [
+              {
+                headers: [
+                  {
+                    name: 'Authorization',
+                    value: `Bearer ${yield* lendToken}`,
+                  },
+                ],
+                name: 'tamery',
+                type: 'http' as const,
+                url: server.url,
+              },
+            ]
+          : []
       const session = yield* Effect.acquireRelease(
         Effect.tryPromise({
           catch: failed,
           try: () =>
             connection.agent
-              .buildSession({
-                cwd: homedir(),
-                mcpServers:
-                  server.state === 'running' &&
-                  agentCapabilities?.mcpCapabilities?.http
-                    ? [
-                        {
-                          headers: [
-                            {
-                              name: 'Authorization',
-                              value: `Bearer ${server.token}`,
-                            },
-                          ],
-                          name: 'tamery',
-                          type: 'http',
-                          url: server.url,
-                        },
-                      ]
-                    : [],
-              })
+              .buildSession({ cwd: homedir(), mcpServers })
               .start(),
         }),
         (open) => Effect.sync(() => open.dispose())
@@ -249,17 +192,8 @@ const make = Effect.gen(function* makeAcp() {
     )
 
   return {
-    add: Effect.fn(function* add(
-      agent: Omit<AcpAgent, 'id'>,
-      event?: IpcMainInvokeEvent
-    ) {
-      if (!(yield* confirmAgent(agent, event))) {
-        return null
-      }
-      store.set('agents', [...store.get('agents'), { ...agent, id: v7() }])
-      return store.get('agents')
-    }),
-    agents: () => store.get('agents'),
+    add: addAgent,
+    agents: listAgents,
     answer: ({ approved, id }: { approved: boolean; id: string }) => {
       const pending = asks.get(id)
       return pending ? Deferred.succeed(pending.answer, approved) : Effect.void
@@ -277,6 +211,9 @@ const make = Effect.gen(function* makeAcp() {
         }
       }
       return Effect.gen(function* runPrompt() {
+        if (prompt.fresh) {
+          yield* RcMap.invalidate(sessions, key)
+        }
         const { cancel: stop, session } = yield* RcMap.get(sessions, key)
         yield* Effect.acquireRelease(
           Effect.sync(() => {
@@ -327,17 +264,14 @@ const make = Effect.gen(function* makeAcp() {
       )
     },
     remove: Effect.fn(function* remove(agentId: string) {
-      store.set(
-        'agents',
-        store.get('agents').filter(({ id }) => id !== agentId)
-      )
+      removeAgent(agentId)
       const keys = yield* RcMap.keys(sessions)
       yield* Effect.forEach(
         [...keys].filter((key) => key.agentId === agentId),
         (key) => RcMap.invalidate(sessions, key),
         { discard: true }
       )
-      return store.get('agents')
+      return listAgents()
     }),
   }
 })

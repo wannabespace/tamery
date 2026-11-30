@@ -8,6 +8,7 @@ import { requirePermission } from '~/orpc/permissions'
 
 import { ChatPersist } from '../../persist'
 import { ChatSession } from '../../session'
+import { chatAgent } from './create'
 
 const ASKED_PARTS = new Set(['text'])
 const ANSWER_PARTS = new Set([
@@ -25,9 +26,10 @@ export const saveAgentTurn = orpc
   .use(aiPermissionsMiddleware)
   .input(
     type({
+      agent: chatAgent,
       chatId: 'string.uuid.v7',
       connectionResourceId: 'string.uuid.v7',
-      messages: 'object[] == 2',
+      messages: '1 <= object[] <= 2',
     })
   )
   .errors({
@@ -40,21 +42,24 @@ export const saveAgentTurn = orpc
     ).pipe(Effect.catch(() => Effect.fail(errors.BAD_REQUEST())))
     if (
       asked?.role !== 'user' ||
-      !asked.metadata?.agent ||
       !holdsOnly(asked, ASKED_PARTS) ||
-      answer?.role !== 'assistant' ||
-      answer.parts.length === 0 ||
-      !holdsOnly(answer, ANSWER_PARTS)
+      (answer &&
+        (answer.role !== 'assistant' ||
+          answer.parts.length === 0 ||
+          !holdsOnly(answer, ANSWER_PARTS)))
     ) {
       return yield* Effect.fail(errors.BAD_REQUEST())
     }
     const owner = { chatId: input.chatId, userId: context.user.id }
     yield* (yield* ChatSession).ensureChat({
       ...owner,
+      agent: input.agent,
       connectionResourceId: input.connectionResourceId,
     })
     const persist = yield* ChatPersist
     yield* persist.truncateFrom({ ...owner, messageId: asked.id })
     yield* persist.persistMessage({ ...owner, message: asked })
-    yield* persist.persistMessage({ ...owner, message: answer })
+    if (answer) {
+      yield* persist.persistMessage({ ...owner, message: answer })
+    }
   })

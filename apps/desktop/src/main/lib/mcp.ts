@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
+import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { createServer, Server } from 'node:http'
@@ -20,9 +20,8 @@ import { omit, silently, toError } from '@tamery/shared/utils'
 import { Result } from 'better-result'
 import { Context, Effect, Layer, ScopedRef } from 'effect'
 
+import { isAuthorized, newToken } from './mcp-token'
 import { createPrivateStore } from './private-store'
-
-const newToken = () => randomBytes(32).toString('base64url')
 
 const store = createPrivateStore<{
   access: Record<string, McpAccess>
@@ -95,12 +94,7 @@ const handle = async (req: IncomingMessage, res: ServerResponse) => {
     res.writeHead(403).end()
     return
   }
-  const expected = Buffer.from(`Bearer ${store.get('token')}`)
-  const received = Buffer.from(req.headers.authorization ?? '')
-  if (
-    received.length !== expected.length ||
-    !timingSafeEqual(received, expected)
-  ) {
+  if (!isAuthorized(req.headers.authorization, store.get('token'))) {
     res.writeHead(401).end()
     return
   }
