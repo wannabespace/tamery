@@ -1,6 +1,6 @@
 # Code standards (Ultracite)
 
-Ultracite (Oxlint + Oxfmt): `pnpm run check`, `pnpm run fix`, per file `pnpm oxlint --fix` + `pnpm oxfmt`. CI also runs `pnpm run check:deprecated` (type-aware `no-deprecated`) and `check:css-tokens`.
+Ultracite (Oxlint + Oxfmt): `pnpm run check`, `pnpm run fix`, per file `pnpm oxlint --fix` + `pnpm oxfmt`. CI also runs `pnpm run check:deprecated` (the same config with `--type-aware`, narrowed to `typescript/no-deprecated`: the preset's other type-aware rules are thousands of findings and 8× slower) and `check:css-tokens`.
 
 - `oxlint.config.ts` turns a rule off only where the preset contradicts this repo, reason inline; a failing rule is a defect to fix. Find unused disables with `--report-unused-disable-directives`.
 - Lint vetoes: three-way values are an `if` chain (`no-nested-ternary`); an `indexOf(… as HTMLElement)` cast stays (`prefer-array-index-of`); object state is `[thing, setThing]`, destructured on the next line (`hook-use-state`).
