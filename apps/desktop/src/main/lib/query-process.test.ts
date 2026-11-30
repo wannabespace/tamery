@@ -98,6 +98,24 @@ test('an exit fails what was in flight, and the next call forks a new process', 
   expect(await next).toEqual({ success: 1 })
 })
 
+test('a copy log that throws still lets later replies through', async () => {
+  const copy = runtime.runPromise(
+    Effect.andThen(QueryProcess, (queryProcess) =>
+      queryProcess.copyDatabase({ id: 'copy' } as never, () => {
+        throw new Error('Object has been destroyed')
+      })
+    )
+  )
+  const worker = await settled(1, 2)
+  worker.reply({ id: 5, line: 'copying', type: 'copyLog' })
+  const next = run()
+  await settled(1, 3)
+  worker.reply({ id: 6, result: { success: 1 }, type: 'result' })
+  expect(await next).toEqual({ success: 1 })
+  worker.reply({ id: 5, result: null, type: 'result' })
+  expect(await copy).toBeNull()
+})
+
 test('disposing the runtime kills the process', async () => {
   await runtime.dispose()
   expect(workers.at(-1)?.killed).toBe(true)
