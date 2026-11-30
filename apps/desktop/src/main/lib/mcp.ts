@@ -17,7 +17,7 @@ import { DEFAULT_MCP_ACCESS } from '@tamery/shared/mcp'
 import { LOOPBACK_HOST, PORTS } from '@tamery/shared/ports'
 import { sanitizeLogData } from '@tamery/shared/sanitize-log'
 import { omit, silently, toError } from '@tamery/shared/utils'
-import { Context, Effect, Layer, Result, ScopedRef } from 'effect'
+import { Context, Effect, Layer, Result, ScopedRef, Semaphore } from 'effect'
 
 import { createPrivateStore } from './private-store'
 
@@ -256,16 +256,22 @@ const clients = (): McpClient[] =>
 const make = Effect.gen(function* makeMcp() {
   const server = yield* ScopedRef.make<Server | Error | null>(() => null)
   const status = () => toStatus(ScopedRef.getUnsafe(server))
+  /** WARN: `ScopedRef.set` acquires before it releases, so a second start running alongside would find the port taken and rotate the token. */
+  const turn = yield* Semaphore.make(1)
 
-  const start = Effect.suspend(() =>
-    ScopedRef.getUnsafe(server) instanceof Server
-      ? Effect.void
-      : ScopedRef.set(server, listen)
+  const start = turn.withPermit(
+    Effect.suspend(() =>
+      ScopedRef.getUnsafe(server) instanceof Server
+        ? Effect.void
+        : ScopedRef.set(server, listen)
+    )
   )
 
   const setEnabled = Effect.fn(function* setEnabled(enabled: boolean) {
     store.set('enabled', enabled)
-    yield* enabled ? start : ScopedRef.set(server, Effect.succeed(null))
+    yield* enabled
+      ? start
+      : turn.withPermit(ScopedRef.set(server, Effect.succeed(null)))
     return status()
   })
 
