@@ -282,9 +282,14 @@ export const Runner = () => {
     },
     focus: () => editorRef.current?.focus(),
     format: () => {
-      setQuery(store, formatSql(store.get().query, dialect))
+      const { query } = store.get()
+      const next = formatSql(query, dialect)
+      setQuery(store, next)
       setFormatted(true)
-      posthog.capture('query_formatted', { type: dialect })
+      posthog.capture('query_formatted', {
+        changed: next !== query,
+        type: dialect,
+      })
     },
     renameSaved: (query) =>
       saveDialogRef.current?.open({ kind: 'rename', query }),

@@ -219,6 +219,7 @@ export const runStatements = Effect.fn(function* runStatements({
     error: RunnerError | null
   })[] = []
   let params: QueryParams | null = null
+  let connectionFailed = false
 
   // WARN: Started at once, the body yields before anything else: the map then holds the fiber before the run can end, and Stop always lands inside onExit (a fiber interrupted before it starts never publishes its end).
   yield* FiberMap.run(
@@ -250,6 +251,7 @@ export const runStatements = Effect.fn(function* runStatements({
           })),
           Effect.catch((error) =>
             Effect.sync(() => {
+              connectionFailed = true
               if (first) {
                 slots.splice(0, slots.length, [
                   getResult(first, {
@@ -314,7 +316,7 @@ export const runStatements = Effect.fn(function* runStatements({
             const dialect = params?.dialect
             captureQueryRun({
               dialect,
-              failed: failedAt !== -1 || !params,
+              failed: failedAt !== -1 || connectionFailed,
               ran,
               results: run.results,
               statements: statements.length,
