@@ -1,5 +1,6 @@
 import {
   AiMagicIcon,
+  AiNetworkIcon,
   ComputerTerminal01Icon,
   CrownIcon,
   KeyboardIcon,
@@ -15,6 +16,7 @@ import {
 import { AccountSettings } from '~/modules/account/account-settings'
 import { PlanSettings } from '~/modules/account/plan-settings'
 import { SecuritySettings } from '~/modules/account/security-settings'
+import { AgentsSettings } from '~/modules/chat/agent/agents-settings'
 import { MachineSettings } from '~/modules/machine/machine-settings'
 import { McpSettings } from '~/modules/mcp/mcp-settings'
 
@@ -156,6 +158,21 @@ export const settingsSections = [
             'Access',
           ],
           slug: 'mcp',
+        },
+        {
+          component: AgentsSettings,
+          group: 'App',
+          icon: AiNetworkIcon,
+          label: 'Agents',
+          keywords: [
+            'Your agents',
+            'Add an agent',
+            'Agent Client Protocol',
+            'ACP',
+            'Claude Code',
+            'Gemini CLI',
+          ],
+          slug: 'agents',
         },
       ]
     : []),

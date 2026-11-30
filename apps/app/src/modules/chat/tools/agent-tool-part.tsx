@@ -1,0 +1,133 @@
+import {
+  CheckListIcon,
+  CommandLineIcon,
+  Delete02Icon,
+  Edit02Icon,
+  FileSearchIcon,
+  GlobalSearchIcon,
+  Search01Icon,
+  Wrench01Icon,
+} from '@hugeicons/core-free-icons'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { Response } from '@tamery/ui/components/response'
+import type { DynamicToolUIPart } from 'ai'
+
+import type { AgentToolInput } from '../agent/acp-chunks'
+import { PLAN_TOOL } from '../agent/acp-chunks'
+import { AgentApproval } from '../approval/agent-approval'
+import { ChatDisclosure } from '../messages/chat-disclosure'
+import { MODEL_DISALLOWED_ELEMENTS } from '../messages/model-elements'
+import { ToolCard, ToolCardHeader } from './tool-card'
+
+const ICONS: Record<string, typeof Wrench01Icon> = {
+  delete: Delete02Icon,
+  edit: Edit02Icon,
+  execute: CommandLineIcon,
+  fetch: GlobalSearchIcon,
+  [PLAN_TOOL]: CheckListIcon,
+  read: FileSearchIcon,
+  search: Search01Icon,
+}
+
+/** WARN: Parts come from the agent the user ran, through the chunks `createAcpChunks` builds; read their fields defensively. */
+const getInput = (part: DynamicToolUIPart): AgentToolInput => {
+  const input: unknown = part.input
+  const field = (key: string) => {
+    const value: unknown =
+      input && typeof input === 'object'
+        ? Object.entries(input).find(([name]) => name === key)?.[1]
+        : null
+    return typeof value === 'string' ? value : null
+  }
+  return {
+    kind: field('kind') ?? 'other',
+    title: field('title') ?? 'Tool call',
+  }
+}
+
+const getOutput = (part: DynamicToolUIPart) => {
+  if (part.state !== 'output-available' || !part.output) {
+    return null
+  }
+  const output: unknown = part.output
+  if (typeof output !== 'object' || output === null) {
+    return null
+  }
+  if ('entries' in output && Array.isArray(output.entries)) {
+    return output.entries
+      .map(
+        (entry: { content?: unknown; status?: unknown }) =>
+          `- [${entry.status === 'completed' ? 'x' : ' '}] ${String(entry.content)}`
+      )
+      .join('\n')
+  }
+  return 'text' in output && typeof output.text === 'string' && output.text
+    ? output.text
+    : null
+}
+
+const getStatus = (part: DynamicToolUIPart, running: boolean) => {
+  if (part.state === 'output-denied') {
+    return <span className="text-muted-foreground">Declined</span>
+  }
+  if (part.state === 'output-error') {
+    return <span className="text-destructive">Failed</span>
+  }
+  if (part.state === 'output-available' || running) {
+    return null
+  }
+  return <span className="text-muted-foreground">Not run</span>
+}
+
+export const AgentToolPart = ({
+  isLive,
+  part,
+}: {
+  isLive: boolean
+  part: DynamicToolUIPart
+}) => {
+  const { kind, title } = getInput(part)
+  const icon = ICONS[kind] ?? Wrench01Icon
+  if (part.state === 'approval-requested' && isLive) {
+    return (
+      <ToolCard>
+        <ToolCardHeader
+          icon={<HugeiconsIcon icon={icon} strokeWidth={2} />}
+          title={<span data-mask>{title}</span>}
+          status="Waiting for you"
+          actions={<AgentApproval approvalId={part.approval.id} kind={kind} />}
+        />
+      </ToolCard>
+    )
+  }
+  const running =
+    isLive &&
+    (part.state === 'input-streaming' ||
+      part.state === 'input-available' ||
+      part.state === 'approval-responded')
+  const output = getOutput(part)
+  const error = part.state === 'output-error' ? part.errorText : null
+  return (
+    <ChatDisclosure
+      icon={icon}
+      label={<span data-mask>{title}</span>}
+      live={running}
+      status={getStatus(part, running)}
+    >
+      {kind === PLAN_TOOL && output ? (
+        <Response disallowedElements={MODEL_DISALLOWED_ELEMENTS}>
+          {output}
+        </Response>
+      ) : (
+        (output ?? error) && (
+          <p
+            data-mask
+            className="text-muted-foreground text-xs whitespace-pre-wrap"
+          >
+            {output ?? error}
+          </p>
+        )
+      )}
+    </ChatDisclosure>
+  )
+}

@@ -31,6 +31,7 @@ import { posthog } from '~/lib/posthog'
 import { RunnerAlertDialog } from '~/modules/runner/components/runner-alert-dialog'
 import { useIsOnline } from '~/store'
 
+import { LockedAgent } from '../agent/locked-agent'
 import { ApprovalModePicker } from '../approval/approval-mode-picker'
 import {
   CHAT_COMPOSER_FIELD,
@@ -98,6 +99,7 @@ const getPlaceholder = ({
 }) => (isRecording ? 'Listening…' : (suggestion ?? CHAT_PLACEHOLDER))
 
 export const ChatInput = ({
+  agent,
   canInterrupt = true,
   chatId,
   isActive,
@@ -106,9 +108,11 @@ export const ChatInput = ({
   meter,
   onCommand,
   onSend,
+  offersAgents,
   onStop,
   suggestion,
 }: {
+  agent: { id: string; name: string } | null
   canInterrupt?: boolean
   chatId: string
   isActive: boolean
@@ -122,6 +126,7 @@ export const ChatInput = ({
     files: FileUIPart[],
     now: boolean
   ) => void
+  offersAgents: boolean
   onStop: () => void
   suggestion?: string
 }) => {
@@ -371,7 +376,11 @@ export const ChatInput = ({
                     Attach images or PDFs
                   </TooltipContent>
                 </Tooltip>
-                <ModelPicker />
+                {agent ? (
+                  <LockedAgent name={agent.name} />
+                ) : (
+                  <ModelPicker offersAgents={offersAgents} />
+                )}
                 <ApprovalModePicker />
               </>
             )}

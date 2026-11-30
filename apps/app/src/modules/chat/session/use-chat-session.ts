@@ -18,6 +18,7 @@ import { useCollections } from '~/core/collections'
 import { orpc } from '~/lib/orpc'
 import { posthog } from '~/lib/posthog'
 
+import { useChatAgent } from '../agent/use-chat-agent'
 import { autoApprove } from '../approval/auto-approval'
 import { runSql, getStatement } from '../composer/sql-run'
 import type { PromptMention } from '../mentions/prompt-mentions'
@@ -132,6 +133,13 @@ export const useChatSession = ({
     ({ id }) => !replacedIds.includes(id)
   )
   const lastMessage = displayMessages.at(-1)
+  const {
+    agent,
+    chatAgent,
+    metadata: turnMetadata,
+    offersAgents,
+  } = useChatAgent(transcript)
+  const hasAgent = agent !== null
   const isAwaitingAnswer =
     !!chat && status === 'ready' && lastMessage?.role === 'user'
   const firstMessage = displayMessages.at(0)
@@ -168,6 +176,15 @@ export const useChatSession = ({
     skipped,
     text,
   }: Omit<QueuedMessage, 'id'>) => {
+    if (agent) {
+      await sendMessage({
+        id: v7(),
+        metadata: { agent },
+        parts: [{ text, type: 'text' }],
+        role: 'user',
+      })
+      return
+    }
     const statement = getStatement(text)
     await sendMessage({
       id: v7(),
@@ -189,10 +206,10 @@ export const useChatSession = ({
     queueStore.set((current) => [...current, { ...message, id: v7() }])
 
   useEffect(() => {
-    if (isAwaitingAnswer) {
+    if (isAwaitingAnswer && !hasAgent) {
       void resumeStream()
     }
-  }, [isAwaitingAnswer, resumeStream])
+  }, [hasAgent, isAwaitingAnswer, resumeStream])
 
   const [next] = queue
   // WARN: Mentions are described before the status turns busy, so the next render would send a second queued message.
@@ -208,6 +225,7 @@ export const useChatSession = ({
   })
 
   return {
+    agent: chatAgent,
     chatHistory: chatHistory.filter((row) => !row.parentChatId),
     chatId,
     compaction: chat?.compaction ?? null,
@@ -261,7 +279,9 @@ export const useChatSession = ({
       }
       posthog.capture('ai_chat_message_edited')
       setReplacedIds(displayMessages.slice(index + 1).map(({ id }) => id))
-      const kept = original.parts.filter((part) => part.type !== 'text')
+      const kept = agent
+        ? []
+        : original.parts.filter((part) => part.type !== 'text')
       const parts = [{ text, type: 'text' as const }, ...kept]
       const fresh = mentions.filter(
         (mention) =>
@@ -300,13 +320,14 @@ export const useChatSession = ({
             }
           })
       )
-      const added = await Promise.all(fresh.map(mentionPart))
+      const added = agent ? [] : await Promise.all(fresh.map(mentionPart))
       // WARN: `sendMessage` finds `messageId` only among live turns, and a chat reopened from the collections holds none.
       if (!instance.messages.some(({ id }) => id === messageId)) {
         instance.messages = displayMessages
       }
       await sendMessage({
         messageId,
+        metadata: turnMetadata,
         parts: [...parts, ...added],
         role: 'user',
       })
@@ -314,6 +335,7 @@ export const useChatSession = ({
     error,
     pausedBy: pausedBy({ lastAsked, lastMessage, status, stoppedId }),
     isReady: status === 'ready',
+    offersAgents,
     isStreaming,
     isWorking,
     messages: displayMessages,
@@ -324,6 +346,7 @@ export const useChatSession = ({
       posthog.capture('ai_chat_continued')
       void sendMessage({
         id: v7(),
+        metadata: turnMetadata,
         parts: [{ text: 'Continue', type: 'text' }],
         role: 'user',
       })

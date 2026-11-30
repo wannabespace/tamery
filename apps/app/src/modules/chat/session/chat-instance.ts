@@ -9,6 +9,7 @@ import { v7 } from 'uuid'
 
 import { orpc } from '~/lib/orpc'
 
+import { sendToAgent } from '../agent/agent-transport'
 import { autoApprove } from '../approval/auto-approval'
 import {
   chatModelOptionsValue,
@@ -49,6 +50,18 @@ export const getChatInstance = memoize(
           unreadChatsValue.set((ids) => [...new Set([...ids, data.chatId])])
         }
         finishListeners.get(data.chatId)?.(event)
+        const asked = chat.messages.findLast(({ role }) => role === 'user')
+        if (
+          asked?.metadata?.agent &&
+          event.message.role === 'assistant' &&
+          event.message.parts.length > 0
+        ) {
+          void orpc.chats.saveAgentTurn.call({
+            chatId: data.chatId,
+            connectionResourceId: data.connectionResourceId,
+            messages: [asked, event.message],
+          })
+        }
       },
       onToolCall: ({ toolCall }) => {
         void chatToolRuns.answer(chat, toolCall, data.connectionResourceId)
@@ -80,8 +93,18 @@ export const getChatInstance = memoize(
             })()
           )
         },
-        sendMessages: async ({ abortSignal, messages }) =>
-          asyncIteratorToStream(
+        sendMessages: async ({ abortSignal, messages }) => {
+          const turn = messages.at(-1)
+          const agent = turn?.metadata?.agent
+          if (turn && agent) {
+            return sendToAgent({
+              abortSignal,
+              agent,
+              chatId: data.chatId,
+              message: turn,
+            })
+          }
+          return asyncIteratorToStream(
             await orpc.ai.stream.call(
               {
                 chatId: data.chatId,
@@ -92,7 +115,8 @@ export const getChatInstance = memoize(
               },
               { context: { silent: true }, signal: abortSignal }
             )
-          ),
+          )
+        },
       },
     })
     return chat

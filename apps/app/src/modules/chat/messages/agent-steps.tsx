@@ -37,7 +37,8 @@ const isLegwork = (part: AppMessagePart) => {
 const isVisible = (part: AppMessagePart) =>
   part.type === 'text' || part.type === 'reasoning'
     ? !!part.text.trim()
-    : isStaticToolUIPart(part) && (!isLegwork(part) || hasLabel(part.type))
+    : part.type === 'dynamic-tool' ||
+      (isStaticToolUIPart(part) && (!isLegwork(part) || hasLabel(part.type)))
 
 export const hasContent = (parts: AppMessagePart[]) => parts.some(isVisible)
 
