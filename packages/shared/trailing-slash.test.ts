@@ -15,4 +15,10 @@ test('always redirects to a path on the same site', () => {
   expect(redirect('https://tamery.app//example.com/')).toBe('/example.com')
   expect(redirect('https://tamery.app/\\example.com/')).toBe('/example.com')
   expect(redirect('https://tamery.app//')).toBe('/')
+  expect(redirect('https://tamery.app/%2f%5cexample.com/')).toBe(
+    '/%2f%5cexample.com'
+  )
+  expect(redirect('https://tamery.app//example.com/?next=//example.com')).toBe(
+    '/example.com?next=//example.com'
+  )
 })
