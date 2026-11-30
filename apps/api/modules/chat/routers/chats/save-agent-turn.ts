@@ -1,0 +1,60 @@
+import type { AppUIMessage } from '@tamery/ai/message'
+import { validateUIMessages } from 'ai'
+import { type } from 'arktype'
+import { Effect } from 'effect'
+
+import { aiPermissionsMiddleware, orpc } from '~/orpc'
+import { requirePermission } from '~/orpc/permissions'
+
+import { ChatPersist } from '../../persist'
+import { ChatSession } from '../../session'
+
+const ASKED_PARTS = new Set(['text'])
+const ANSWER_PARTS = new Set([
+  'dynamic-tool',
+  'reasoning',
+  'step-start',
+  'text',
+])
+
+const holdsOnly = (message: AppUIMessage, types: Set<string>) =>
+  message.parts.every((part) => types.has(part.type))
+
+/** WARN: Stores what the user's own agent did, so it never reaches `paidAiMiddleware`, and holds only parts no Tamery tool or approval judge reads. */
+export const saveAgentTurn = orpc
+  .use(aiPermissionsMiddleware)
+  .input(
+    type({
+      chatId: 'string.uuid.v7',
+      connectionResourceId: 'string.uuid.v7',
+      messages: 'object[] == 2',
+    })
+  )
+  .errors({
+    BAD_REQUEST: { message: 'Invalid messages' },
+  })
+  .effect(function* saveAgentTurnHandler({ context, errors, input }) {
+    yield* requirePermission('ai.chat.use')
+    const [asked, answer] = yield* Effect.tryPromise(() =>
+      validateUIMessages<AppUIMessage>({ messages: input.messages })
+    ).pipe(Effect.catch(() => Effect.fail(errors.BAD_REQUEST())))
+    if (
+      asked?.role !== 'user' ||
+      !asked.metadata?.agent ||
+      !holdsOnly(asked, ASKED_PARTS) ||
+      answer?.role !== 'assistant' ||
+      answer.parts.length === 0 ||
+      !holdsOnly(answer, ANSWER_PARTS)
+    ) {
+      return yield* Effect.fail(errors.BAD_REQUEST())
+    }
+    const owner = { chatId: input.chatId, userId: context.user.id }
+    yield* (yield* ChatSession).ensureChat({
+      ...owner,
+      connectionResourceId: input.connectionResourceId,
+    })
+    const persist = yield* ChatPersist
+    yield* persist.truncateFrom({ ...owner, messageId: asked.id })
+    yield* persist.persistMessage({ ...owner, message: asked })
+    yield* persist.persistMessage({ ...owner, message: answer })
+  })
