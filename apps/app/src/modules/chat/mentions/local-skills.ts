@@ -5,14 +5,11 @@ import { useConnectionRunsOn } from '~/core/runtime/machine/pairing'
 
 export const useLocalSkills = (connectionId: string) => {
   const machine = useLocalMachine(useConnectionRunsOn(connectionId))
-  const { data = null } = useQuery({
+  const { data = [] } = useQuery({
     enabled: !!machine,
-    queryFn: () => machine?.listSkills() ?? null,
+    queryFn: () => machine?.listSkills() ?? [],
     queryKey: [...(machine?.queryKey ?? []), 'skills'],
     staleTime: 30_000,
   })
-  return {
-    outdatedOn: data?.state === 'outdated' ? (machine?.name ?? null) : null,
-    skills: data?.state === 'listed' ? data.skills : [],
-  }
+  return data
 }

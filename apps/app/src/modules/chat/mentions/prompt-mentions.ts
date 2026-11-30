@@ -200,7 +200,7 @@ export const usePromptMentions = ({
           type: connections.type,
         })),
   })
-  const { outdatedOn, skills } = useLocalSkills(connection.id)
+  const skills = useLocalSkills(connection.id)
   const { data: catalog } = useQuery(
     resourceTablesAndSchemasQueryOptions({ connectionResource })
   )
@@ -353,8 +353,7 @@ export const usePromptMentions = ({
   }
   const suggestions = listed()
 
-  const skillsOutdatedOn = trigger?.char === '/' ? outdatedOn : null
-  const isOpen = !!trigger && (suggestions.length > 0 || !!skillsOutdatedOn)
+  const isOpen = !!trigger && suggestions.length > 0
   const active =
     suggestions.find(({ id }) => id === highlighted) ?? suggestions[0]
 
@@ -453,7 +452,6 @@ export const usePromptMentions = ({
       )
     },
     setHighlighted,
-    skillsOutdatedOn,
     suggestions,
   }
 }
