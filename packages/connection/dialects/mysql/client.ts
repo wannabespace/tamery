@@ -23,7 +23,11 @@ const connect = (conf: PoolOptions) =>
     catch: (error) => error,
     try: async () => {
       const pool = mysql2.createPool(conf)
-      await pool.query('SELECT 1')
+      // WARN: A pool whose probe failed is ended here: only the returned one is released, and a dropped one keeps its socket (and SSH channel).
+      await pool.query('SELECT 1').catch(async (error: unknown) => {
+        await Promise.allSettled([pool.end()])
+        throw error
+      })
       return { conf, pool }
     },
   })

@@ -56,7 +56,11 @@ const connect = (options: PoolConfig) =>
     try: async () => {
       const pool = new pg.Pool(options)
       pool.on('error', logDriverError)
-      await pool.query('SELECT 1')
+      // WARN: A pool whose probe failed is ended here: only the returned one is released, and a dropped one keeps its socket (and SSH channel).
+      await pool.query('SELECT 1').catch(async (error: unknown) => {
+        await Promise.allSettled([pool.end()])
+        throw error
+      })
       return pool
     },
   })

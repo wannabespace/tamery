@@ -41,7 +41,9 @@ const openPool = Effect.fn(function* openPool(connectionString: string) {
     user: MOTHERDUCK_USER,
   })
   pool.on('error', logDriverError)
-  yield* driver(() => pool.query('SELECT 1'))
+  yield* driver(() => pool.query('SELECT 1')).pipe(
+    Effect.onError(() => Effect.promise(() => Promise.allSettled([pool.end()])))
+  )
   return pool
 })
 
