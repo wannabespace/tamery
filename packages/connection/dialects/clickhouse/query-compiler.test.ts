@@ -17,3 +17,9 @@ test('a backslash or backquote in a name cannot end the identifier', () => {
     'select `a\\\\` as `a\\\\``?` from `events` where `id` = 1'
   )
 })
+
+test('a backslash in a literal cannot end the string', () => {
+  expect(sql.lit("a\\'b\\").compile(coldDialect(Dialect.ClickHouse)).sql).toBe(
+    "'a\\\\''b\\\\'"
+  )
+})

@@ -2,6 +2,7 @@ import type { ChatDataParts, ChatTools } from '@tamery/ai/tools'
 import { Button } from '@tamery/ui/components/button'
 import { useSubscription } from 'seitu/react'
 
+import { safeEntries } from '~/core/agent/safe-entries'
 import { useCollections } from '~/core/collections'
 
 import { WriteApproval } from '../approval/write-approval'
@@ -61,7 +62,9 @@ export const SqlRunCard = ({ data }: { data: ChatDataParts['sql'] }) => {
       error={data.error ?? undefined}
       source={source}
       statement={data.statement}
-      sets={data.output ?? undefined}
+      sets={
+        (data.output && safeEntries.shown(data)) ?? data.output ?? undefined
+      }
       status={
         <span className={data.error ? 'text-destructive' : undefined}>
           {data.output ? `You ran · ${summarize(data.output)}` : 'Failed'}
@@ -154,7 +157,11 @@ export const StatementPart = ({
           ? part.errorText
           : undefined
       }
-      sets={part.state === 'output-available' ? part.output : undefined}
+      sets={
+        part.state === 'output-available'
+          ? (safeEntries.shown(part.input) ?? part.output)
+          : undefined
+      }
       source={source}
       statement={input?.statement}
       status={status}

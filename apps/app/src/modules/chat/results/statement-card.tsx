@@ -132,7 +132,8 @@ export const StatementCard = ({
   const connection = source.kind === 'connection' ? source.connection : null
   const dialect = connection ? getDialect(connection.type) : Dialect.SQLite
   const set = sets?.findLast(({ columns }) => columns.length > 0)
-  const grid = set && set.rows.length > 0 ? resultGrid(set, '') : null
+  const grid =
+    set && set.rows.some((row) => row.length > 0) ? resultGrid(set, '') : null
   const chart = grid && getResultChart(grid.columns, grid.rows)
 
   return (

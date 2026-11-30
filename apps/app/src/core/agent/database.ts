@@ -128,6 +128,11 @@ export const agentDatabase = {
         'Run one statement at a time, or wrap several in BEGIN … COMMIT to run them together (on Oracle, in one BEGIN … END; block; not on ClickHouse, which has no transactions).'
       )
     }
+    if (safeEntries.inText(sql, dialect)) {
+      throw new Error(
+        "Write {{safe:Name}} as a whole value, never inside a quoted string or a comment. To put it into text, concatenate, such as 'Bearer ' || {{safe:Token}} or CONCAT('Bearer ', {{safe:Token}})."
+      )
+    }
     const params = await runtime.runPromise(
       getQueryParams(connection, resource)
     )
@@ -180,7 +185,10 @@ export const agentDatabase = {
         if (resource) {
           refreshAfterRun(resource, dialect, sql)
         }
-        return safeStorage.redact(toToolOutput(sets), hidden)
+        const output = safeStorage.redact(toToolOutput(sets), hidden)
+        return hidden.length > 0
+          ? safeEntries.withhold({ ...target, statement: sql }, output)
+          : output
       },
       usesSafeEntries,
     }

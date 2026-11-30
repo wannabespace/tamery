@@ -1,9 +1,11 @@
+import type { ChatTools } from '@tamery/ai/tools'
 import { coldDialect } from '@tamery/connection/queries/kysely'
 import type { Dialect } from '@tamery/shared/enums/connection-type'
 import { isSqlDialect } from '@tamery/shared/enums/connection-type'
 import type { SafeEntry } from '@tamery/shared/safe-storage'
 import { safeStorage } from '@tamery/shared/safe-storage'
 import { toError } from '@tamery/shared/utils'
+import { dialects, tokenize } from '@tamery/sql'
 import { Cause, Exit } from 'effect'
 import { sql } from 'kysely'
 
@@ -11,13 +13,32 @@ import type { QueryParams } from '~/core/runtime/query'
 import { orpc } from '~/lib/orpc'
 import { posthog } from '~/lib/posthog'
 
+import type { AgentTarget } from './target'
+
+type Target = AgentTarget & { statement: string }
+type ResultSets = ChatTools['execute']['output']
+
+const WHOLE_PLACEHOLDER = /^(?<quote>['"]?)\{\{safe:[^{}]+\}\}\k<quote>$/u
+
+const shownSets = new Map<string, ResultSets>()
+
+const shownKey = ({ connectionId, resource, statement }: Target) =>
+  JSON.stringify([connectionId, resource, statement])
+
 const toLiteral = (dialect: Dialect) => (value: string) =>
   isSqlDialect(dialect)
     ? sql.lit(value).compile(coldDialect(dialect)).sql
     : JSON.stringify(value)
 
-const redactedError = (error: unknown, hidden: SafeEntry[]) =>
-  new Error(safeStorage.redact(toError(error).message, hidden))
+// WARN: Keeps the failure's class and fields (a `DriverError`'s tag, an ORPCError's code and data), so a retry or Allow still reads them.
+const redactedError = (error: unknown, hidden: SafeEntry[]): Error => {
+  const failure = toError(error)
+  return Object.assign(
+    Object.create(Object.getPrototypeOf(failure)) as Error,
+    safeStorage.redact({ ...failure }, hidden),
+    { message: safeStorage.redact(failure.message, hidden) }
+  )
+}
 
 export const safeEntries = {
   fetch: async (statement: string) => {
@@ -38,7 +59,22 @@ export const safeEntries = {
       entry,
       { name: entry.name, value: toLiteral(dialect)(entry.value) },
     ]),
+  // WARN: `fill` swaps the placeholder wherever it stands: inside a string or a comment it would cut the literal around the value.
+  inText: (statement: string, dialect: Dialect) =>
+    isSqlDialect(dialect) &&
+    tokenize(statement, dialects[dialect]).tokens.some(
+      ({ text }) => text.includes('{{safe:') && !WHOLE_PLACEHOLDER.test(text)
+    ),
   redactedError,
+  shown: (target: Target) => shownSets.get(shownKey(target)),
+  // WARN: Redaction matches the value exactly, so a transformed one (base64, reverse, substr) passes it: the chat, and so the model, gets row counts and column names only. The rows stay in this window's memory for its card.
+  withhold: <Set extends ResultSets[number]>(
+    target: Target,
+    sets: Set[]
+  ): Set[] => {
+    shownSets.set(shownKey(target), sets)
+    return sets.map((set) => ({ ...set, rows: set.rows.map(() => []) }))
+  },
   withRedactedLog: (params: QueryParams, hidden: SafeEntry[]): QueryParams => {
     const { log } = params
     if (!log || hidden.length === 0) {

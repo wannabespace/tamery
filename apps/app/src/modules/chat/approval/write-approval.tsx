@@ -99,7 +99,7 @@ export const WriteApproval = ({
       {safeNames.length > 0 && (
         <span className="truncate">
           Waits for Run: uses <span data-mask>{safeNames.join(', ')}</span> from
-          safe storage
+          safe storage, and the AI gets row counts only, never values
         </span>
       )}
       {hint && (

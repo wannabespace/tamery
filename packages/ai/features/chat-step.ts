@@ -63,7 +63,7 @@ const chatInstructions = (connection: ChatConnection) =>
         'SAFE STORAGE',
         [
           'The user keeps sensitive values (a card number, a token) in safe storage. You never see a value, only its name. Never ask the user to type one in this chat.',
-          'To use one, write {{safe:Name}} in the statement where the value goes, as a whole value without quotes. Tamery puts the value in as a literal when the statement runs, and results show [safe:Name] where the value would be. A statement using an entry goes through execute even when it only reads, and always waits for the user to press Run.',
+          "To use one, write {{safe:Name}} in the statement where the value goes, as a whole value without quotes, never inside a string or a comment: to put it into text, concatenate, such as 'Bearer ' || {{safe:Token}} or CONCAT('Bearer ', {{safe:Token}}). Tamery puts the value in as a literal when the statement runs. A statement using an entry goes through execute even when it only reads, always waits for the user to press Run, and gives you back only column names, row counts and affected rows: its rows come back empty.",
           `Entries: ${connection.safeEntries.join(', ')}`,
         ].join('\n')
       ),
