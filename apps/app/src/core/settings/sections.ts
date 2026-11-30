@@ -110,7 +110,13 @@ export const settingsSections = [
     group: 'Account',
     icon: SafeIcon,
     label: 'Safe storage',
-    keywords: ['Secrets', 'Card number', 'Sensitive values', 'Replace value'],
+    keywords: [
+      'Entries',
+      'Secrets',
+      'Card number',
+      'Sensitive values',
+      'Replace value',
+    ],
     slug: 'safe-storage',
   },
   {

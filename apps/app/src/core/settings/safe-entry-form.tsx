@@ -67,39 +67,41 @@ export const SafeEntryForm = ({
         </DialogDescription>
       </DialogHeader>
       <Form form={form} id={FORM_ID}>
-        <form.AppField name="name">
-          {(field) => (
-            <field.Field>
-              <field.Label>Name</field.Label>
-              <field.Input
-                autoFocus={!name}
-                autoComplete="off"
-                data-mask
-                disabled={!!name}
-                placeholder="Card"
-              />
-            </field.Field>
+        <div className="flex flex-col gap-3">
+          <form.AppField name="name">
+            {(field) => (
+              <field.Field>
+                <field.Label>Name</field.Label>
+                <field.Input
+                  autoFocus={!name}
+                  autoComplete="off"
+                  data-mask
+                  disabled={!!name}
+                  placeholder="Card"
+                />
+              </field.Field>
+            )}
+          </form.AppField>
+          <form.AppField name="value">
+            {(field) => (
+              <field.Field>
+                <field.Label>Value</field.Label>
+                <field.PasswordInput
+                  autoFocus={!!name}
+                  autoComplete="off"
+                  data-mask
+                />
+              </field.Field>
+            )}
+          </form.AppField>
+          {error && (
+            <Alert variant="destructive">
+              <AlertDescription className="wrap-anywhere">
+                {error.message}
+              </AlertDescription>
+            </Alert>
           )}
-        </form.AppField>
-        <form.AppField name="value">
-          {(field) => (
-            <field.Field>
-              <field.Label>Value</field.Label>
-              <field.PasswordInput
-                autoFocus={!!name}
-                autoComplete="off"
-                data-mask
-              />
-            </field.Field>
-          )}
-        </form.AppField>
-        {error && (
-          <Alert variant="destructive">
-            <AlertDescription className="wrap-anywhere">
-              {error.message}
-            </AlertDescription>
-          </Alert>
-        )}
+        </div>
       </Form>
       <DialogFooter>
         <DialogClose render={<Button type="button" variant="outline" />}>

@@ -33,7 +33,7 @@ export const SafeStorageSettings = () => {
   return (
     <>
       <SettingsGroup
-        title="Safe storage"
+        title="Entries"
         action={
           entries.length > 0 && (
             <Button
