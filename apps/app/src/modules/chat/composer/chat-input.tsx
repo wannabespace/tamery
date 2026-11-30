@@ -4,7 +4,6 @@ import {
   StopIcon,
 } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
-import type { ChatAgent } from '@tamery/ai/message'
 import { AttachmentGroup } from '@tamery/ui/components/attachment'
 import { Badge } from '@tamery/ui/components/badge'
 import { EnterIcon } from '@tamery/ui/components/custom/shortcuts'
@@ -32,7 +31,7 @@ import { posthog } from '~/lib/posthog'
 import { RunnerAlertDialog } from '~/modules/runner/components/runner-alert-dialog'
 import { useIsOnline } from '~/store'
 
-import { AgentOrModel } from '../agent/agent-or-model'
+import { ModelPicker } from '../model/model-picker'
 import { ApprovalModePicker } from '../approval/approval-mode-picker'
 import {
   CHAT_COMPOSER_FIELD,
@@ -99,7 +98,6 @@ const getPlaceholder = ({
 }) => (isRecording ? 'Listening…' : (suggestion ?? CHAT_PLACEHOLDER))
 
 export const ChatInput = ({
-  agent,
   canInterrupt = true,
   chatId,
   isActive,
@@ -111,7 +109,6 @@ export const ChatInput = ({
   onStop,
   suggestion,
 }: {
-  agent: ChatAgent | 'offered' | null
   canInterrupt?: boolean
   chatId: string
   isActive: boolean
@@ -374,7 +371,7 @@ export const ChatInput = ({
                     Attach images or PDFs
                   </TooltipContent>
                 </Tooltip>
-                <AgentOrModel agent={agent} />
+                <ModelPicker />
                 <ApprovalModePicker />
               </>
             )}

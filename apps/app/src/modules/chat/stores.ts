@@ -18,13 +18,6 @@ export const chatModelValue = createWebStorageValue({
   type: 'localStorage',
 })
 
-export const chatAgentValue = createWebStorageValue({
-  defaultValue: null as string | null,
-  key: 'chat-agent',
-  schema: type('string | null'),
-  type: 'localStorage',
-})
-
 export type ApprovalMode = 'ask' | 'auto'
 
 export const approvalModeValue = createWebStorageValue({

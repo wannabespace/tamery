@@ -11,13 +11,10 @@ import {
   DEFAULT_CHAT_EFFORT,
   DEFAULT_CHAT_MODEL,
   resolveChatEffort,
+  servesModel,
 } from '../models/list'
 import type { ChatProvider } from '../models/own-key'
-import {
-  OWN_KEY_AUTO_MODELS,
-  ownApiKey,
-  servesModel,
-} from '../models/own-key'
+import { OWN_KEY_AUTO_MODELS, ownApiKey } from '../models/own-key'
 import { logProviderError } from '../provider-error'
 import type { JevUsage } from './jev'
 import { askJev } from './jev'

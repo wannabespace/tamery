@@ -6,6 +6,7 @@ export {
   chatModel,
   chatModelPick,
   chatModels,
+  chatModelsFor,
   chatModelVariations,
   DEFAULT_CHAT_MODEL,
   getCompactAt,
@@ -13,15 +14,14 @@ export {
   models,
   resolveChatEffort,
   resolveCompactAt,
+  servesModel,
 } from './list'
 export type { ChatEffort, ChatModelId, ChatModelPick } from './list'
 export {
   dictationFor,
-  chatModelsFor,
   isPublicEndpoint,
   OWN_KEY_AUTO_MODELS,
   PRIVATE_ENDPOINT_MESSAGE,
-  servesModel,
   TAMERY_ACCOUNT,
   verifyAiKey,
 } from './own-key'

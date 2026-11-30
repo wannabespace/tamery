@@ -26,10 +26,10 @@ export const saveAgentTurn = orpc
   .use(aiPermissionsMiddleware)
   .input(
     type({
-      agentId: 'string.uuid.v7',
       chatId: 'string.uuid.v7',
       connectionResourceId: 'string.uuid.v7',
       messages: '1 <= object[] <= 2',
+      providerId: 'string.uuid.v7',
     })
   )
   .errors({
@@ -39,7 +39,7 @@ export const saveAgentTurn = orpc
   .effect(function* saveAgentTurnHandler({ context, errors, input }) {
     yield* requirePermission('ai.chat.use')
     const agent = context.aiProviders?.find(
-      ({ id, kind }) => kind === 'agent' && id === input.agentId
+      ({ id, kind }) => kind === 'agent' && id === input.providerId
     )
     if (!agent) {
       return yield* Effect.fail(errors.NOT_FOUND())

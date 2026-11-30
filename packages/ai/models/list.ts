@@ -3,6 +3,9 @@ import { createRetryableModel } from 'ai-retry/language-model'
 import { Schema } from 'effect'
 import { memoize } from 'memoza'
 
+import type { AiProviderKind } from '@tamery/shared/ai-provider'
+import { AI_KEY_PROVIDERS } from '@tamery/shared/ai-provider'
+
 interface ChatModel {
   cheap?: true
   context: number
@@ -236,6 +239,30 @@ export const chatModelPick = Schema.toStandardSchemaV1(
 )
 
 export type ChatModelPick = typeof chatModelPick.Type
+
+/** WARN: The equivalence map: one model id runs on every provider serving its maker (`AI_KEY_PROVIDERS`, an agent's `family`); OpenRouter and Tamery serve all, an endpoint only Auto. Sync with `docs/features/ai-providers.mdx`. */
+export const servesModel = (
+  provider: { family: string | null; kind: AiProviderKind },
+  model: (typeof chatModels)[number]
+) => {
+  if (provider.kind === 'tamery' || provider.kind === 'openrouter') {
+    return true
+  }
+  if (provider.kind === 'agent') {
+    return provider.family === model.provider
+  }
+  return (
+    provider.kind !== 'endpoint' &&
+    AI_KEY_PROVIDERS[provider.kind] === model.provider
+  )
+}
+
+export const chatModelsFor = (
+  providers: { family: string | null; kind: AiProviderKind }[]
+) =>
+  chatModels.filter((model) =>
+    providers.some((provider) => servesModel(provider, model))
+  )
 
 export const MODEL_UNAVAILABLE_MESSAGE =
   'None of your AI keys runs the picked model. Pick another model or Auto.'
