@@ -3,6 +3,7 @@ import { expect, mock, test } from 'bun:test'
 import { Effect, Layer, ManagedRuntime } from 'effect'
 
 import { Db } from '~/platform/db'
+import { Publisher } from '~/platform/publisher'
 
 const findFirst = mock()
 const query = {
@@ -24,8 +25,6 @@ const query = {
   }),
 }
 mock.module('~/env', () => ({ env: {}, nodeEnv: 'test' }))
-mock.module('~/lib/resend', () => ({ sendEmail: () => Promise.resolve(true) }))
-mock.module('./publishers', () => ({ chatsPublisher: {} }))
 
 const { ChatSession } = await import('./session')
 const { mapTaggedErrors } = await import('~/orpc/errors')
@@ -33,10 +32,13 @@ const { mapTaggedErrors } = await import('~/orpc/errors')
 const chatSession = await ManagedRuntime.make(
   ChatSession.layer.pipe(
     Layer.provide(
-      Layer.succeed(Db, {
-        transaction: (run) => run,
-        use: (use) => Effect.promise(() => use(query as never)),
-      })
+      Layer.mergeAll(
+        Layer.succeed(Db, {
+          transaction: (run) => run,
+          use: (use) => Effect.promise(() => use(query as never)),
+        }),
+        Layer.succeed(Publisher, (() => ({})) as never)
+      )
     )
   )
 ).runPromise(ChatSession)

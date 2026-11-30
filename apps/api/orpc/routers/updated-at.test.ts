@@ -10,10 +10,6 @@ Object.assign(process.env, {
   USER_KEY_SECRET: 'test-user-key-secret-of-32-chars',
 })
 mock.module('@tamery/db', () => ({ db: {}, relations: {} }))
-mock.module('~/lib/redis', () => ({
-  redis: {},
-  redisSubscriber: { on: () => {} },
-}))
 mock.module('~/modules/workspaces', () => ({
   EncryptionKeys: {},
   inEditableWorkspace: {},

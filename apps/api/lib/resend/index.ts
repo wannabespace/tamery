@@ -1,12 +1,14 @@
+import { NodeRedis } from '@effect/platform-node'
 import { CONTACT_EMAIL } from '@tamery/shared/constants'
 import { sanitizeLogData } from '@tamery/shared/sanitize-log'
+import { Cause, Context, Effect, Layer } from 'effect'
+import { RateLimiter } from 'effect/persistence'
 import type { ComponentProps } from 'react'
 import type { CreateEmailOptions } from 'resend'
 import { Resend } from 'resend'
 
 import { env } from '~/env'
 
-import { redis, redisMemoize } from '../redis'
 import * as templatesNamespace from './templates'
 
 const templates = { ...templatesNamespace }
@@ -18,68 +20,99 @@ const NO_REPLY_EMAIL = 'no-reply@tamery.app'
 // WARN: Anyone can make a request fail, and alerts share the Resend quota sign-in codes need.
 const ALERTS_PER_MINUTE = 10
 
-export const sendEmail = async <
-  T extends keyof typeof templates,
-  P extends ComponentProps<(typeof templates)[T]>,
->({
-  to,
-  subject,
-  template,
-  props,
-}: {
-  to: string
-  subject: string
-  template: T
-} & (keyof P extends never ? { props?: never } : { props: P })) => {
-  if (!resend) {
-    console.error('Resend email service is not configured.', {
-      props,
+const DUPLICATE_WINDOW_SECONDS = 10 * 60
+
+const make = Effect.gen(function* makeEmails() {
+  const { client: redis } = yield* NodeRedis.NodeRedis
+  const limiter = yield* RateLimiter.RateLimiter
+
+  return {
+    send: <
+      T extends keyof typeof templates,
+      P extends ComponentProps<(typeof templates)[T]>,
+    >({
+      to,
       subject,
       template,
-      to,
-    })
-    return false
-  }
-
-  // WARN: Never throws: auth database hooks send mid-operation, so a failure would leave e.g. 2FA half-disabled.
-  try {
-    if (template === 'Alert') {
-      const key = `resend:alerts:${Math.floor(Date.now() / 60_000)}`
-      const sent = await redis.incr(key)
-      if (sent === 1) {
-        await redis.expire(key, 60)
-      }
-      if (sent > ALERTS_PER_MINUTE) {
-        return false
-      }
-    }
-
-    const Template = templates[template] as (props?: P) => React.ReactElement
-    const options: CreateEmailOptions = {
-      from: `Tamery <${NO_REPLY_EMAIL}>`,
-      react: Template(props),
-      replyTo: CONTACT_EMAIL,
-      subject,
-      to,
-    }
-
-    await redisMemoize(
-      async () => {
-        const { error } = await resend.emails.send(options)
-
-        if (error) {
-          throw error
+      props,
+    }: {
+      to: string
+      subject: string
+      template: T
+    } & (keyof P extends never ? { props?: never } : { props: P })) =>
+      Effect.gen(function* sendEmail() {
+        if (!resend) {
+          yield* Effect.logError('Resend email service is not configured.', {
+            props,
+            subject,
+            template,
+            to,
+          })
+          return false
         }
-      },
-      // WARN: Keyed: the message holds a six-digit sign-in code, which a plain hash gives up to brute force.
-      `resend:${new Bun.CryptoHasher('sha256', env.BETTER_AUTH_SECRET).update(JSON.stringify(options)).digest('hex')}`,
-      10 * 60
-    )
 
-    return true
-  } catch (error) {
-    console.error('Resend email service error:', sanitizeLogData(error))
+        if (
+          template === 'Alert' &&
+          !(yield* limiter
+            .consume({
+              key: 'resend:alerts',
+              limit: ALERTS_PER_MINUTE,
+              window: '1 minute',
+            })
+            .pipe(
+              Effect.as(true),
+              Effect.catchReason('RateLimiterError', 'RateLimitExceeded', () =>
+                Effect.succeed(false)
+              )
+            ))
+        ) {
+          return false
+        }
 
-    return false
+        const Template = templates[template] as (
+          props?: P
+        ) => React.ReactElement
+        const options: CreateEmailOptions = {
+          from: `Tamery <${NO_REPLY_EMAIL}>`,
+          react: Template(props),
+          replyTo: CONTACT_EMAIL,
+          subject,
+          to,
+        }
+        // WARN: Keyed: the message holds a six-digit sign-in code, which a plain hash gives up to brute force.
+        const key = `resend:${new Bun.CryptoHasher('sha256', env.BETTER_AUTH_SECRET).update(JSON.stringify(options)).digest('hex')}`
+        const claimed = yield* Effect.promise(() =>
+          redis.set(key, '1', {
+            condition: 'NX',
+            expiration: { type: 'EX', value: DUPLICATE_WINDOW_SECONDS },
+          })
+        )
+
+        if (claimed) {
+          yield* Effect.promise(() => resend.emails.send(options)).pipe(
+            Effect.andThen(({ error }) =>
+              error ? Effect.fail(error) : Effect.void
+            ),
+            Effect.onError(() => Effect.promise(() => redis.del(key)))
+          )
+        }
+
+        return true
+      }).pipe(
+        // WARN: Never fails: auth database hooks send mid-operation, so a failure would leave e.g. 2FA half-disabled.
+        Effect.catchCause((cause) =>
+          Effect.logError(
+            'Resend email service error',
+            sanitizeLogData(Cause.squash(cause))
+          ).pipe(Effect.as(false))
+        )
+      ),
   }
+})
+
+export class Emails extends Context.Service<
+  Emails,
+  Effect.Success<typeof make>
+>()('platform/Emails') {
+  static readonly layer = Layer.effect(this, make)
 }

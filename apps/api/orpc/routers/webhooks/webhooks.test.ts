@@ -47,12 +47,20 @@ Object.assign(process.env, {
 
 const redisClient = {
   connect: () => Promise.resolve(),
+  destroy: () => {},
   duplicate: () => redisClient,
   on: () => redisClient,
+  once: () => redisClient,
+  set: () => Promise.resolve('OK'),
 }
-mock.module('redis', () => ({ createClient: () => redisClient }))
-const sendEmail = mock(() => Promise.resolve(true))
-mock.module('~/lib/resend', () => ({ resend: null, sendEmail }))
+mock.module('redis', () => ({
+  createClient: () => redisClient,
+  SocketTimeoutError: Error,
+}))
+const sendEmail = mock(() => Promise.resolve({ error: null }))
+mock.module('resend', () => ({
+  Resend: mock(() => ({ emails: { send: sendEmail } })),
+}))
 mock.module('~/modules/chat/encrypt-titles', () => ({
   encryptChatTitles: () => Promise.resolve(),
 }))
@@ -147,7 +155,7 @@ test('ToDesktop: a signed build drafts a GitHub release for its version', async 
   )
   expect(sendEmail).toHaveBeenCalledWith(
     expect.objectContaining({
-      template: 'ReleaseDrafted',
+      subject: 'Release 1.2.3 is drafted',
       to: 'alerts@tamery.test',
     })
   )

@@ -27,6 +27,7 @@ const userResources = <TSelection extends SelectedFields>(
 
 const make = Effect.gen(function* makeConnectionResources() {
   const db = yield* Db
+  const resourceEvents = yield* resourcesPublisher
   const workspaces = yield* Workspaces
 
   return {
@@ -68,7 +69,7 @@ const make = Effect.gen(function* makeConnectionResources() {
           })
         )
       }
-      yield* workspaces.publish(resourcesPublisher, connection.workspaceId, {
+      yield* workspaces.publish(resourceEvents, connection.workspaceId, {
         type: 'insert',
         value: inserted,
       })
@@ -105,7 +106,7 @@ const make = Effect.gen(function* makeConnectionResources() {
           .delete(connectionsResources)
           .where(eq(connectionsResources.id, id))
       )
-      yield* workspaces.publish(resourcesPublisher, workspaceId, {
+      yield* workspaces.publish(resourceEvents, workspaceId, {
         key: id,
         type: 'delete',
       })
@@ -179,7 +180,7 @@ const make = Effect.gen(function* makeConnectionResources() {
       if (!resource) {
         return false
       }
-      yield* workspaces.publish(resourcesPublisher, workspaceId, {
+      yield* workspaces.publish(resourceEvents, workspaceId, {
         type: 'update',
         value: resource,
       })

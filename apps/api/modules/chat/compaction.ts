@@ -16,6 +16,7 @@ import { chatsPublisher } from './publishers'
 
 const make = Effect.gen(function* makeChatCompaction() {
   const db = yield* Db
+  const chatEvents = yield* chatsPublisher
 
   const save = Effect.fn(function* save(data: {
     chatId: string
@@ -30,7 +31,7 @@ const make = Effect.gen(function* makeChatCompaction() {
         .returning()
     )
     if (updated) {
-      chatsPublisher.publish(data.userId, { type: 'update', value: updated })
+      chatEvents.publish(data.userId, { type: 'update', value: updated })
     }
   })
 

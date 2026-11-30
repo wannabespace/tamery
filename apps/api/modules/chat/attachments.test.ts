@@ -78,7 +78,6 @@ const query = {
     },
   },
 }
-mock.module('~/lib/resend', () => ({ sendEmail: () => Promise.resolve(true) }))
 mock.module('./publishers', () => ({
   chatsMessagesPartsPublisher: {},
   chatsMessagesPublisher: {},

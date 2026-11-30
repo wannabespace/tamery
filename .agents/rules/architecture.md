@@ -165,6 +165,7 @@ If a dependency owns the concern (retry, fallback, queueing, ordering, ids, stre
 | Effect copying data into `useState` | Derive inline; `select`; `useLiveQuery` |
 | Loading / error flags | `useQuery` / `useMutation` state |
 | Cached async function | `memoize` (memoza) |
+| Redis counter with a window | `RateLimiter` (`effect/persistence`); a procedure's: `rateLimitMiddleware` |
 | Shared or persisted UI state | seitu stores |
 | `keydown` / `onKeyDown` | `useShortcut(s)`, else `@tanstack/react-hotkeys`; typed characters: `useTypedCharacter` |
 | App-wide event | `globalHooks` |

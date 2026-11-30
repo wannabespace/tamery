@@ -8,12 +8,13 @@ import {
 import { RPCHandler } from '@orpc/server/fetch'
 import { isDevelopmentOrigin, ORIGINS } from '@tamery/shared/origins'
 import { sanitizeLogData } from '@tamery/shared/sanitize-log'
+import { Context } from 'effect'
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 
 import { env, nodeEnv } from '~/env'
 import { handleAuth } from '~/lib/auth'
-import { sendEmail } from '~/lib/resend'
+import { Emails } from '~/lib/resend'
 import { shutdown } from '~/lib/shutdown'
 import { encryptChatTitles } from '~/modules/chat/encrypt-titles'
 import { createContext } from '~/orpc/context'
@@ -21,7 +22,10 @@ import { ERROR_STATUS_MAP } from '~/orpc/errors'
 import { router } from '~/orpc/routers'
 import { attachmentsRouter } from '~/routers/attachments'
 import { healthRouter } from '~/routers/health'
+import { runtime, services } from '~/runtime'
 import type { AppVariables } from '~/variables'
+
+const emails = Context.get(services, Emails)
 
 const errorLogData = (error: unknown) => ({
   cause: error instanceof Error ? error.cause : undefined,
@@ -161,16 +165,18 @@ const app = new Hono<{
       (status >= 500 || !path.startsWith('/auth/')) &&
       env.ALERTS_EMAIL
     ) {
-      sendEmail({
-        props: {
-          service: 'API',
-          text: JSON.stringify(logInfo, null, 2),
-        },
-        // WARN: Path only: a query can carry a credential, such as an attachment link's signature.
-        subject: `Alert from API: ${status} ${method} ${path}`,
-        template: 'Alert',
-        to: env.ALERTS_EMAIL,
-      })
+      runtime.runFork(
+        emails.send({
+          props: {
+            service: 'API',
+            text: JSON.stringify(logInfo, null, 2),
+          },
+          // WARN: Path only: a query can carry a credential, such as an attachment link's signature.
+          subject: `Alert from API: ${status} ${method} ${path}`,
+          template: 'Alert',
+          to: env.ALERTS_EMAIL,
+        })
+      )
     }
 
     const log = JSON.stringify(

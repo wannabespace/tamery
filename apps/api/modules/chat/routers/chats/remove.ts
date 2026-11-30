@@ -45,8 +45,9 @@ export const remove = orpc
       )
     )
 
+    const events = yield* chatsPublisher
     for (const item of input) {
-      chatsPublisher.publish(context.user.id, {
+      events.publish(context.user.id, {
         key: item.id,
         type: 'delete',
       })

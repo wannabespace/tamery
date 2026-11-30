@@ -30,6 +30,8 @@ type Insert = typeof connections.$inferInsert
 
 const make = Effect.gen(function* makeConnections() {
   const db = yield* Db
+  const connectionEvents = yield* connectionsPublisher
+  const resourceEvents = yield* resourcesPublisher
   const keys = yield* EncryptionKeys
   const workspaces = yield* Workspaces
 
@@ -59,14 +61,14 @@ const make = Effect.gen(function* makeConnections() {
     yield* Effect.promise(() =>
       Promise.all([
         publishToUsers(
-          connectionsPublisher,
+          connectionEvents,
           userIds,
           rows.map((row) =>
             type === 'insert' ? { type, value: row } : { key: row.id, type }
           )
         ),
         publishToUsers(
-          resourcesPublisher,
+          resourceEvents,
           userIds,
           resources.map((resource) =>
             type === 'insert'
@@ -113,7 +115,7 @@ const make = Effect.gen(function* makeConnections() {
         })
       )
       if (inserted) {
-        yield* workspaces.publish(connectionsPublisher, workspaceId, {
+        yield* workspaces.publish(connectionEvents, workspaceId, {
           type: 'insert',
           value: inserted,
         })
@@ -246,7 +248,7 @@ const make = Effect.gen(function* makeConnections() {
           .returning({ workspaceId: connections.workspaceId })
       )
       if (removed) {
-        yield* workspaces.publish(connectionsPublisher, removed.workspaceId, {
+        yield* workspaces.publish(connectionEvents, removed.workspaceId, {
           key: id,
           type: 'delete',
         })
@@ -263,7 +265,7 @@ const make = Effect.gen(function* makeConnections() {
         return yield* new NotWorkspaceEditor({ action: 'remove' })
       }
       yield* Effect.sync(() => {
-        connectionsPublisher.publish(userId, { key: id, type: 'delete' })
+        connectionEvents.publish(userId, { key: id, type: 'delete' })
       })
     }),
     resolve: Effect.fn(function* resolve(
@@ -387,7 +389,7 @@ const make = Effect.gen(function* makeConnections() {
       if (!connection) {
         return yield* new ConnectionNotFound()
       }
-      yield* workspaces.publish(connectionsPublisher, connection.workspaceId, {
+      yield* workspaces.publish(connectionEvents, connection.workspaceId, {
         type: 'update',
         value: connection,
       })

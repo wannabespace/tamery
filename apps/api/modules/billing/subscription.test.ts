@@ -6,6 +6,7 @@ import process from 'node:process'
 import { call, os } from '@orpc/server'
 import { eq } from 'drizzle-orm'
 import { Layer, ManagedRuntime, Effect } from 'effect'
+import { RateLimiter } from 'effect/persistence'
 import { Client } from 'pg'
 import { v7 } from 'uuid'
 
@@ -37,18 +38,8 @@ mock.module('~/env', () => ({
     STRIPE_TEAM_MONTH_PRICE_ID: PRICES.team,
   },
 }))
-const redisClient = {
-  connect: () => Promise.resolve(),
-  duplicate: () => redisClient,
-  on: () => redisClient,
-}
-mock.module('redis', () => ({ createClient: () => redisClient }))
-const limit = mock(() => Promise.resolve({ success: true }))
-mock.module('@orpc/ratelimit/redis', () => ({
-  RedisRateLimiter: mock(() => ({ limit })),
-}))
-const sendEmail = mock(() => Promise.resolve(true))
-mock.module('~/lib/resend', () => ({ sendEmail }))
+const consume = mock(() => Effect.succeed({} as RateLimiter.ConsumeResult))
+const sendEmail = mock(() => Effect.succeed(true))
 
 let signedIn = { email: '', id: '' }
 const orpc = os.$context<Context>()
@@ -82,8 +73,9 @@ const { subscriptions, subscriptionSeats, users } =
 const { migrate } = await import('drizzle-orm/node-postgres/migrator')
 const { stripe } = await import('~/lib/stripe')
 const { Db } = await import('~/platform/db')
-const { Redis } = await import('~/platform/redis')
+const { NodeRedis } = await import('@effect/platform-node')
 const { Stripe } = await import('~/platform/stripe')
+const { Emails } = await import('~/lib/resend')
 const { mapTaggedErrors } = await import('~/orpc/errors')
 const { Subscriptions } = await import('./subscription')
 const { seats } = await import('./routers/account/subscription/seats')
@@ -99,7 +91,9 @@ const runtime = ManagedRuntime.make(
     Layer.provideMerge(
       Layer.mergeAll(
         Db.layer,
-        Layer.succeed(Redis, redisClient as never),
+        Layer.succeed(NodeRedis.NodeRedis, {} as never),
+        Layer.succeed(Emails, { send: sendEmail } as never),
+        Layer.succeed(RateLimiter.RateLimiter, { consume } as never),
         Layer.succeed(Stripe, stripe)
       )
     )
@@ -137,7 +131,7 @@ beforeEach(async () => {
   listCheckouts.mockResolvedValue({ data: [] } as never)
   retrieve.mockReset()
   cancel.mockReset()
-  limit.mockClear()
+  consume.mockClear()
   sendEmail.mockClear()
   await db.execute('TRUNCATE users, subscriptions CASCADE')
 })
@@ -295,7 +289,7 @@ test('an email that already has a seat, or a full Team, sends no email and spend
   await expect(assign(owner, 'bob@tamery.test')).rejects.toThrow(
     'Every seat is taken'
   )
-  expect(limit).toHaveBeenCalledTimes(2)
+  expect(consume).toHaveBeenCalledTimes(2)
   expect(sendEmail).toHaveBeenCalledTimes(1)
 })
 

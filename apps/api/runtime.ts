@@ -1,7 +1,10 @@
+import { NodeRedis } from '@effect/platform-node'
 import { ChatStream } from '@tamery/ai/features'
 import { Layer, ManagedRuntime } from 'effect'
+import { RateLimiter } from 'effect/persistence'
 
-import { redis } from '~/lib/redis'
+import { env } from '~/env'
+import { Emails } from '~/lib/resend'
 import { stripe } from '~/lib/stripe'
 import { accountLayer } from '~/modules/account'
 import { bannerLayer } from '~/modules/banner'
@@ -16,7 +19,7 @@ import { sharesLayer } from '~/modules/shares'
 import { workspacesLayer } from '~/modules/workspaces'
 import { BackgroundWork } from '~/platform/background'
 import { Db } from '~/platform/db'
-import { Redis } from '~/platform/redis'
+import { Publisher } from '~/platform/publisher'
 import { Stripe } from '~/platform/stripe'
 
 export const runtime = ManagedRuntime.make(
@@ -33,13 +36,23 @@ export const runtime = ManagedRuntime.make(
     Layer.provideMerge(connectionsLayer),
     Layer.provideMerge(billingLayer),
     Layer.provideMerge(workspacesLayer),
+    Layer.provideMerge(BackgroundWork.layer),
     Layer.provideMerge(
       Layer.mergeAll(
-        BackgroundWork.layer,
         ChatStream.layer,
         Db.layer,
-        Layer.succeed(Redis, redis),
+        Emails.layer,
+        Publisher.layer,
         Layer.succeed(Stripe, stripe)
+      ).pipe(
+        Layer.provideMerge(RateLimiter.layer),
+        Layer.provideMerge(RateLimiter.layerStoreRedis()),
+        Layer.provideMerge(
+          NodeRedis.layer({
+            socket: env.REDIS_CA ? { ca: env.REDIS_CA, tls: true } : undefined,
+            url: env.REDIS_URL,
+          })
+        )
       )
     )
   )

@@ -5,30 +5,29 @@ import { eq } from 'drizzle-orm'
 import { Context, Effect, Layer } from 'effect'
 
 import { env } from '~/env'
-import { sendEmail } from '~/lib/resend'
+import { Emails } from '~/lib/resend'
 import { Db } from '~/platform/db'
 
 import { Credits } from './credits'
 
-const alertNoCost = (record: AiUsageRecord) => {
-  const text = JSON.stringify(record, null, 2)
-  console.error(`AI usage of ${record.model} has no cost`, text)
-  const to = env.ALERTS_EMAIL
-  return to
-    ? Effect.promise(() =>
-        sendEmail({
+const make = Effect.gen(function* makeAiUsage() {
+  const db = yield* Db
+  const credits = yield* Credits
+  const emails = yield* Emails
+
+  const alertNoCost = (record: AiUsageRecord) => {
+    const text = JSON.stringify(record, null, 2)
+    console.error(`AI usage of ${record.model} has no cost`, text)
+    const to = env.ALERTS_EMAIL
+    return to
+      ? emails.send({
           props: { service: 'AI usage', text },
           subject: `Alert from AI usage: ${record.model} has no cost`,
           template: 'Alert',
           to,
         })
-      )
-    : Effect.void
-}
-
-const make = Effect.gen(function* makeAiUsage() {
-  const db = yield* Db
-  const credits = yield* Credits
+      : Effect.void
+  }
 
   const getWorkspaceIdFromChat = (chatId: string) =>
     db

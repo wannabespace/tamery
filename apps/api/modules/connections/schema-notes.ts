@@ -12,6 +12,7 @@ type Insert = typeof schemaNotes.$inferInsert
 
 const make = Effect.gen(function* makeSchemaNotes() {
   const db = yield* Db
+  const noteEvents = yield* schemaNotesPublisher
   const resources = yield* ConnectionResources
 
   return {
@@ -29,7 +30,7 @@ const make = Effect.gen(function* makeSchemaNotes() {
       )
       if (inserted) {
         yield* Effect.sync(() => {
-          schemaNotesPublisher.publish(userId, {
+          noteEvents.publish(userId, {
             type: 'insert',
             value: inserted,
           })
@@ -44,7 +45,7 @@ const make = Effect.gen(function* makeSchemaNotes() {
           .where(and(eq(schemaNotes.userId, userId), eq(schemaNotes.id, id)))
       )
       yield* Effect.sync(() => {
-        schemaNotesPublisher.publish(userId, { key: id, type: 'delete' })
+        noteEvents.publish(userId, { key: id, type: 'delete' })
       })
     }),
     update: Effect.fn(function* update(
@@ -62,7 +63,7 @@ const make = Effect.gen(function* makeSchemaNotes() {
         return yield* new SchemaNoteNotFound()
       }
       yield* Effect.sync(() => {
-        schemaNotesPublisher.publish(userId, { type: 'update', value: updated })
+        noteEvents.publish(userId, { type: 'update', value: updated })
       })
       return updated
     }),

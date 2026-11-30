@@ -29,6 +29,7 @@ export const update = orpc
       return yield* Effect.fail(errors.NOT_FOUND())
     }
 
-    publisher.publish(context.user.id, { type: 'update', value: updated })
+    const events = yield* publisher
+    events.publish(context.user.id, { type: 'update', value: updated })
     return updated
   })

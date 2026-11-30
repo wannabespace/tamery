@@ -31,4 +31,4 @@ Native Effect only: an Effect primitive before hand-rolled machinery (`LayerMap`
 ## Running
 
 - `runPromise` only at a boundary that is not Effect: better-auth, generator handlers, Hono, a promise library's callback. Never nested inside an Effect.
-- Tests build a service with `ManagedRuntime.make(X.layer.pipe(Layer.provide(fakes)))`; fakes are `Layer.succeed(Tag, …)`, never `mock.module` of a service file. A test whose imports reach `~/env` or `~/lib/resend` mocks them; a `@tamery/db` mock also exports `relations`.
+- Tests build a service with `ManagedRuntime.make(X.layer.pipe(Layer.provide(fakes)))`; fakes are `Layer.succeed(Tag, …)`, never `mock.module` of a service file. A test whose imports reach `~/env` mocks it; a `@tamery/db` mock also exports `relations`.

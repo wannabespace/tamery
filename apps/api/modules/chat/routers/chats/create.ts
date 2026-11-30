@@ -63,7 +63,8 @@ export const create = orpc
       return
     }
 
-    chatsPublisher.publish(context.user.id, {
+    const events = yield* chatsPublisher
+    events.publish(context.user.id, {
       type: 'insert',
       value: inserted,
     })

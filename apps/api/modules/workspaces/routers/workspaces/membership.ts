@@ -13,6 +13,7 @@ export const syncMembership = Effect.fn(function* syncMembership(
 ) {
   const workspaces = yield* Workspaces
   const connectionsService = yield* Connections
+  const events = yield* publisher
   const [[row]] = yield* Effect.all(
     [
       workspaces.rows(userId, eq(workspacesTable.id, workspaceId)),
@@ -29,13 +30,13 @@ export const syncMembership = Effect.fn(function* syncMembership(
       where: inWorkspace,
     })
     yield* Effect.promise(() =>
-      publisher.publish(userId, { key: workspaceId, type: 'delete' })
+      events.publish(userId, { key: workspaceId, type: 'delete' })
     )
     return
   }
 
   yield* Effect.promise(() =>
-    publisher.publish(userId, { type: 'insert', value: row })
+    events.publish(userId, { type: 'insert', value: row })
   )
   yield* connectionsService.publish({
     type: 'insert',

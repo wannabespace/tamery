@@ -26,7 +26,8 @@ export const create = orpc
       return yield* Effect.fail(errors.NOT_FOUND())
     }
 
-    publisher.publish(context.user.id, {
+    const events = yield* publisher
+    events.publish(context.user.id, {
       type:
         row.createdAt.getTime() === row.updatedAt.getTime()
           ? 'insert'

@@ -51,14 +51,14 @@ const { migrate } = await import('drizzle-orm/node-postgres/migrator')
 const { Credits } = await import('./credits')
 const { Subscriptions } = await import('./subscription')
 const { Db } = await import('~/platform/db')
-const { Redis } = await import('~/platform/redis')
+const { NodeRedis } = await import('@effect/platform-node')
 const { Stripe } = await import('~/platform/stripe')
 const credits = await ManagedRuntime.make(
   Credits.layer.pipe(
     Layer.provide(
       Layer.mergeAll(
         Db.layer,
-        Layer.succeed(Redis, {} as never),
+        Layer.succeed(NodeRedis.NodeRedis, {} as never),
         Layer.succeed(Stripe, stripe as never),
         Layer.succeed(Subscriptions, {
           get: () => Effect.sync(() => subscription),

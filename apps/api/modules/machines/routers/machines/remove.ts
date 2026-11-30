@@ -12,5 +12,6 @@ export const remove = orpc
     const machines = yield* Machines
     yield* machines.remove(context.user.id, id)
 
-    publisher.publish(context.user.id, { key: id, type: 'delete' })
+    const events = yield* publisher
+    events.publish(context.user.id, { key: id, type: 'delete' })
   })

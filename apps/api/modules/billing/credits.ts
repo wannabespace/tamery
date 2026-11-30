@@ -1,3 +1,4 @@
+import { NodeRedis } from '@effect/platform-node'
 import {
   aiUsage as aiUsageTable,
   creditAccounts,
@@ -13,7 +14,6 @@ import { Cause, Context, Effect, Layer } from 'effect'
 import { v7 } from 'uuid'
 
 import { Db } from '~/platform/db'
-import { Redis } from '~/platform/redis'
 import { Stripe } from '~/platform/stripe'
 
 import { getStripeCustomerId } from './customer'
@@ -37,7 +37,7 @@ const periodStart = (subscription: Subscription) =>
 
 const make = Effect.gen(function* makeCredits() {
   const db = yield* Db
-  const redis = yield* Redis
+  const { client: redis } = yield* NodeRedis.NodeRedis
   const stripe = yield* Stripe
   const subscriptions = yield* Subscriptions
 

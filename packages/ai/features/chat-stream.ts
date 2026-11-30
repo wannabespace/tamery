@@ -1,11 +1,10 @@
+import { NodeRedis } from '@effect/platform-node'
 import { runInBackground } from '@tamery/shared/background'
 import { createRedisAdapter } from 'ai-resumable-stream/adapters/redis'
 import { createResumableUIMessageStream } from 'ai-resumable-stream/ai-sdk'
 import { Cause, Context, Effect, Layer, Schedule } from 'effect'
-import { createClient } from 'redis'
 import { v7 } from 'uuid'
 
-import { env } from '../env'
 import { CHAT_LIMITS } from '../limits'
 import type { AppUIMessage } from '../message'
 import { logProviderError } from '../provider-error'
@@ -42,21 +41,23 @@ type ChatStreamInput = Omit<
 > & { onFinish: (message: AppUIMessage) => Effect.Effect<void> }
 
 const make = Effect.gen(function* makeChatStream() {
-  const redis = createClient({
-    socket: env.REDIS_CA ? { ca: env.REDIS_CA, tls: true } : undefined,
-    url: env.REDIS_URL,
-  }).on('error', console.error)
-  const subscriber = redis.duplicate().on('error', console.error)
-  yield* Effect.addFinalizer(() =>
-    Effect.promise(() =>
-      Promise.allSettled(
-        [redis, subscriber]
-          .filter((client) => client.isOpen)
-          .map((client) => client.close())
-      )
-    )
+  const { client: redis } = yield* NodeRedis.NodeRedis
+  const runSync = Effect.runSyncWith(yield* Effect.context<never>())
+  const subscriber = yield* Effect.acquireRelease(
+    Effect.sync(() =>
+      redis
+        .duplicate()
+        .on('error', (cause) =>
+          runSync(Effect.logWarning('chat stream subscriber error', cause))
+        )
+    ),
+    (connection) =>
+      Effect.promise(async () => {
+        if (connection.isOpen) {
+          await connection.close()
+        }
+      })
   )
-  yield* Effect.promise(() => redis.connect())
 
   const resumable = createResumableUIMessageStream({
     adapter: createRedisAdapter({ publisher: redis, subscriber }),

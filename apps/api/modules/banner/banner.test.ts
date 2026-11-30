@@ -4,7 +4,6 @@ import { SUBSCRIPTION_PAST_DUE_MESSAGE } from '@tamery/shared/constants'
 import { Effect, Layer, ManagedRuntime } from 'effect'
 
 mock.module('~/env', () => ({ env: { BANNER_TEXT: 'Maintenance tonight' } }))
-mock.module('~/lib/resend', () => ({ sendEmail: () => Promise.resolve(true) }))
 
 const { Subscriptions } = await import('~/modules/billing')
 const { Banner } = await import('./banner')

@@ -1,18 +1,14 @@
-import { expect, mock, test } from 'bun:test'
+import { expect, test } from 'bun:test'
 
 import { Effect, Layer, ManagedRuntime } from 'effect'
 
 import { EncryptionKeys, Workspaces } from '~/modules/workspaces'
 import { Db } from '~/platform/db'
+import { Publisher } from '~/platform/publisher'
 
 const SERVER_VERSION = new Date(Date.UTC(2026, 0, 1, 10, 30))
 const minutes = (offset: number) =>
   new Date(SERVER_VERSION.getTime() + offset * 60_000)
-
-mock.module('~/lib/redis', () => ({
-  redis: {},
-  redisSubscriber: { on: () => {} },
-}))
 
 const query = {
   query: {
@@ -40,7 +36,8 @@ const connections = await ManagedRuntime.make(
         Layer.succeed(EncryptionKeys, {
           decrypt: () => Effect.succeed('postgres://new-host'),
         } as never),
-        Layer.succeed(Workspaces, {} as never)
+        Layer.succeed(Workspaces, {} as never),
+        Layer.succeed(Publisher, (() => ({})) as never)
       )
     )
   )

@@ -1,6 +1,6 @@
 import { passkeys, users } from '@tamery/db/schema'
 import { eq } from 'drizzle-orm'
-import { Context, Effect, Layer } from 'effect'
+import { Context, Effect, Exit, Layer } from 'effect'
 
 import { Db } from '~/platform/db'
 
@@ -10,14 +10,14 @@ const make = Effect.gen(function* makeUsers() {
   const db = yield* Db
 
   return {
-    getPublicCount: () =>
-      db
-        .use((query) => query.$count(users))
-        .pipe(
-          Effect.map(
-            (count) => Math.floor(count / PUBLIC_PRECISION) * PUBLIC_PRECISION
-          )
+    getPublicCount: yield* db
+      .use((query) => query.$count(users))
+      .pipe(
+        Effect.map(
+          (count) => Math.floor(count / PUBLIC_PRECISION) * PUBLIC_PRECISION
         ),
+        Effect.cachedWithTTL((exit) => (Exit.isSuccess(exit) ? '1 hour' : 0))
+      ),
     hasPasskey: (email: string) =>
       db
         .use((query) =>

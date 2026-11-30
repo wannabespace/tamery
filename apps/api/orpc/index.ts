@@ -1,5 +1,6 @@
 import '@orpc/effect/extensions/effect'
 import '@orpc/effect/extensions/schema'
+import { NodeRedis } from '@effect/platform-node'
 import { middlewareGen } from '@orpc/effect'
 import { ORPCError, os } from '@orpc/server'
 import type { AiKey } from '@tamery/ai/models'
@@ -11,11 +12,11 @@ import { aiBudgetErrors } from '@tamery/shared/credits'
 import type { Permissions } from '@tamery/shared/permissions'
 import { getPermissions } from '@tamery/shared/permissions'
 import { isAPIError } from 'better-auth/api'
-import { Context as EffectContext, Effect } from 'effect'
+import { Duration, Context as EffectContext, Effect } from 'effect'
+import { RateLimiter } from 'effect/persistence'
 import { createPermix } from 'permix'
 
 import { auth } from '~/lib/auth'
-import { redis } from '~/lib/redis'
 import { sessionActivity } from '~/lib/session-activity'
 import { AiKeys, Credits, Subscriptions } from '~/modules/billing'
 import type { AiPayer, Subscription } from '~/modules/billing'
@@ -83,7 +84,7 @@ const LOGGED_PAYLOADS: ReadonlySet<string> = new Set([
   'workspaces',
 ] satisfies (keyof typeof router)[])
 
-const logMiddleware = orpc.middleware(
+export const logMiddleware = orpc.middleware(
   async ({ context, next, path }, input) => {
     // oxlint-disable-next-line node/callback-return -- middleware post-processes next()
     const result = await next()
@@ -118,10 +119,9 @@ export const authMiddleware = logMiddleware.use(
     }
 
     context.addLogData({ userId: session.user.id })
-    void sessionActivity.touch(
-      session.session.id,
-      context.headers.get(CLIENT_IP_HEADER)
-    )
+    void sessionActivity(
+      EffectContext.get(context['effect/context'], NodeRedis.NodeRedis)
+    ).touch(session.session.id, context.headers.get(CLIENT_IP_HEADER))
 
     try {
       return await next({ context: session })
@@ -240,20 +240,40 @@ export const paidAiMiddleware = os
     })
   )
 
-export const cacheMiddleware = (ttl: number = 60 * 60 * 24) =>
-  logMiddleware.use(
-    orpc.middleware(async ({ next, path }, input, done) => {
-      const cacheKey = path.join('/') + JSON.stringify(input)
-      const cached = await redis.get(cacheKey)
-      if (cached) {
-        return done({ output: JSON.parse(cached) })
-      }
-
-      // oxlint-disable-next-line node/callback-return -- middleware caches after next()
-      const result = await next()
-
-      await redis.setEx(cacheKey, ttl, JSON.stringify(result.output))
-
-      return result
+export const rateLimitMiddleware = <C extends object>({
+  key,
+  prefix,
+  ...limit
+}: {
+  key: (context: C) => string
+  limit: number
+  prefix: string
+  window: Duration.Input
+}) =>
+  os.$context<C & Pick<Context, 'effect/context'>>().middleware(
+    middlewareGen(function* rateLimit({ context, next }) {
+      // WARN: Read, not yielded: middlewareGen cannot resolve the services of a generic context.
+      const limiter = EffectContext.get(
+        context['effect/context'],
+        RateLimiter.RateLimiter
+      )
+      yield* limiter.consume({ ...limit, key: prefix + key(context) }).pipe(
+        Effect.catchReason(
+          'RateLimiterError',
+          'RateLimitExceeded',
+          (exceeded) =>
+            Effect.fail(
+              new ORPCError('TOO_MANY_REQUESTS', {
+                data: {
+                  limit: exceeded.limit,
+                  remaining: 0,
+                  reset: Date.now() + Duration.toMillis(exceeded.retryAfter),
+                },
+              })
+            ),
+          (reason) => Effect.die(reason)
+        )
+      )
+      return yield* next()
     })
   )

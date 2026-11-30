@@ -1,15 +1,16 @@
+import { beforeEach, expect, mock, test } from 'bun:test'
+
 import '@orpc/effect/extensions/effect'
 import '@orpc/effect/extensions/schema'
-import { beforeEach, expect, mock, test } from 'bun:test'
 import process from 'node:process'
 
+import { NodeRedis } from '@effect/platform-node'
 import { call, os } from '@orpc/server'
 import { SyncType } from '@tamery/shared/enums/sync-type'
 import { Context as EffectContext, Effect } from 'effect'
 
 import type { Context } from '~/orpc/context'
 import { Db } from '~/platform/db'
-import { Redis } from '~/platform/redis'
 import { Stripe } from '~/platform/stripe'
 
 const storedDefaults = () => ({
@@ -66,7 +67,7 @@ const resolve = (
       addLogData: mock(),
       clientId: undefined,
       'effect/context': EffectContext.make(Stripe, null).pipe(
-        EffectContext.add(Redis, {} as never),
+        EffectContext.add(NodeRedis.NodeRedis, {} as never),
         EffectContext.add(EncryptionKeys, {
           decrypt: () => Effect.succeed(stored.connectionString),
         } as never),

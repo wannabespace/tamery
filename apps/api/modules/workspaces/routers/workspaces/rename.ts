@@ -20,6 +20,7 @@ export const rename = orpc
   })
   .effect(function* renameHandler({ context, errors, input }) {
     const workspaces = yield* Workspaces
+    const events = yield* publisher
 
     if (
       !(yield* workspaces.rename(
@@ -41,7 +42,7 @@ export const rename = orpc
             Effect.andThen(([row]) =>
               row
                 ? Effect.promise(() =>
-                    publisher.publish(userId, { type: 'update', value: row })
+                    events.publish(userId, { type: 'update', value: row })
                   )
                 : Effect.void
             )
