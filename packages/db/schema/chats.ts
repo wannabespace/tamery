@@ -28,6 +28,8 @@ export const chats = d.snakeCase.table(
     parentChatId: d
       .uuid()
       .references((): d.AnyPgColumn => chats.id, { onDelete: 'cascade' }),
+    // WARN: Read by the previous release only, so it keeps serving during rollout and rollback; never use it. Dropped in #985.
+    agent: encryptedJson(),
     compactAt: d.integer(),
     compaction: encryptedJson().$type<ChatCompaction>(),
     pinnedAt: d.timestamp({ withTimezone: true }),

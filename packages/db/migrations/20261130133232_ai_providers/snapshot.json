@@ -1,7 +1,7 @@
 {
   "version": "8",
   "dialect": "postgres",
-  "id": "91e87503-e2aa-4440-8656-0b95d394add2",
+  "id": "beb6a3b4-ca95-41f2-9f81-a22599b2663b",
   "prevIds": [
     "a9039655-bcfd-4d1d-a1d5-009125ab349f"
   ],
@@ -84,6 +84,12 @@
     {
       "isRlsEnabled": false,
       "name": "accounts",
+      "entityType": "tables",
+      "schema": "public"
+    },
+    {
+      "isRlsEnabled": false,
+      "name": "ai_keys",
       "entityType": "tables",
       "schema": "public"
     },
@@ -423,6 +429,97 @@
       "entityType": "columns",
       "schema": "public",
       "table": "accounts"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "name": "created_at",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "ai_keys"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "id",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "ai_keys"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "name": "updated_at",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "ai_keys"
+    },
+    {
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "true",
+      "generated": null,
+      "identity": null,
+      "name": "enabled",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "ai_keys"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "key",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "ai_keys"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "provider",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "ai_keys"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "user_id",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "ai_keys"
     },
     {
       "type": "timestamp with time zone",
@@ -867,6 +964,19 @@
       "table": "chats"
     },
     {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "agent",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "chats"
+    },
+    {
       "type": "integer",
       "typeSchema": null,
       "notNull": false,
@@ -914,6 +1024,19 @@
       "generated": null,
       "identity": null,
       "name": "encrypted_title",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "chats"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "title",
       "entityType": "columns",
       "schema": "public",
       "table": "chats"
@@ -4335,6 +4458,23 @@
       "name": "ai_keys_user_id_users_id_fkey",
       "entityType": "fks",
       "schema": "public",
+      "table": "ai_keys"
+    },
+    {
+      "nameExplicit": false,
+      "columns": [
+        "user_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "users",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "name": "ai_providers_user_id_users_id_fkey",
+      "entityType": "fks",
+      "schema": "public",
       "table": "ai_providers"
     },
     {
@@ -4926,6 +5066,16 @@
       "nameExplicit": false,
       "name": "ai_keys_pkey",
       "schema": "public",
+      "table": "ai_keys",
+      "entityType": "pks"
+    },
+    {
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "name": "ai_providers_pkey",
+      "schema": "public",
       "table": "ai_providers",
       "entityType": "pks"
     },
@@ -5193,6 +5343,18 @@
       "nameExplicit": false,
       "columns": [
         "user_id",
+        "provider"
+      ],
+      "nullsNotDistinct": false,
+      "name": "ai_keys_user_id_provider_unique",
+      "entityType": "uniques",
+      "schema": "public",
+      "table": "ai_keys"
+    },
+    {
+      "nameExplicit": false,
+      "columns": [
+        "user_id",
         "kind",
         "agent_id"
       ],
@@ -5344,23 +5506,7 @@
       "entityType": "checks",
       "schema": "public",
       "table": "schema_notes"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "title",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "chats"
     }
   ],
-  "renames": [
-    "public.ai_keys->public.ai_providers",
-    "public.ai_providers.provider->public.ai_providers.kind"
-  ]
+  "renames": []
 }
