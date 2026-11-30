@@ -256,6 +256,17 @@ export const servesModel = (
   )
 }
 
+export const servesPick = (
+  provider: { family: string | null; kind: AiProviderKind },
+  pick: ChatModelPick
+) => {
+  if (pick === AUTO_MODEL) {
+    return true
+  }
+  const model = chatModels.find(({ id }) => id === pick)
+  return !!model && servesModel(provider, model)
+}
+
 export const chatModelsFor = (
   providers: { family: string | null; kind: AiProviderKind }[]
 ) =>
@@ -264,7 +275,7 @@ export const chatModelsFor = (
   )
 
 export const MODEL_UNAVAILABLE_MESSAGE =
-  'None of your AI keys runs the picked model. Pick another model or Auto.'
+  'None of your providers runs this model. Pick another model or Auto.'
 
 export interface ChatRouting {
   auto: boolean

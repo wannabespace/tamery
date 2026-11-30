@@ -1,5 +1,6 @@
 import type { ConnectionType } from '@tamery/shared/enums/connection-type'
 import { UNTRUSTED_DATA_NOTE } from '@tamery/shared/mcp'
+import { noop } from '@tamery/shared/utils'
 import type { DataUIPart, TelemetryOptions } from 'ai'
 import {
   APICallError,
@@ -261,6 +262,8 @@ export const streamChatStep = async (data: ChatStepInput) => {
       reset: 'never',
       retries: fallbacks.map((attempt) => attempt.model),
     }),
+    // WARN: By default streamText logs the whole provider error, a custom endpoint's address included; `onError` of the UI stream logs it redacted.
+    onError: noop,
     providerOptions: {
       anthropic: PROMPT_CACHE.anthropic,
       openrouter: {

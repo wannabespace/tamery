@@ -8,7 +8,7 @@ import { v7 } from 'uuid'
 import { env } from '../env'
 import { CHAT_LIMITS } from '../limits'
 import type { AppUIMessage } from '../message'
-import { logProviderError } from '../provider-error'
+import { logProviderError, toProviderError } from '../provider-error'
 import { RESUMABLE_TOOLS } from '../tools'
 import type { ChatStepInput } from './chat-step'
 import { streamChatStep } from './chat-step'
@@ -171,7 +171,9 @@ const make = Effect.gen(function* makeChatStream() {
               onEnd: data.onFinish,
               onError: (error) => {
                 logProviderError(`chat stream ${id}`, error)
-                return 'Something went wrong while generating the answer.'
+                return toProviderError(error)._tag === 'ProviderRefused'
+                  ? 'None of your providers could answer. Their status is in Settings → Providers.'
+                  : 'Something went wrong while generating the answer.'
               },
             })
           ).pipe(

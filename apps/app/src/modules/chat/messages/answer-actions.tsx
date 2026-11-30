@@ -44,8 +44,8 @@ const AnsweredBy = ({
     </TooltipTrigger>
     <TooltipContent side="top">
       {fellBackFrom?.length
-        ? `Answered by ${name} because ${fellBackFrom.join(', ')} couldn’t`
-        : `Answered by ${name}, the first provider in Settings → Providers`}
+        ? `Answered by ${name} because ${fellBackFrom.join(', ')} couldn’t answer`
+        : `Answered by ${name}, the first provider in Settings → Providers that could answer`}
     </TooltipContent>
   </Tooltip>
 )

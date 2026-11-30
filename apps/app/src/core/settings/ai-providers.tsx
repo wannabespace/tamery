@@ -68,7 +68,7 @@ export const ProvidersSettings = () => {
   return (
     <>
       <SettingsGroup
-        title="Providers"
+        title="Your providers"
         action={
           <AddProvider
             providers={aiProviders}
@@ -124,7 +124,7 @@ export const ProvidersSettings = () => {
         {!hasOwnAiProvider(aiProviders) && (
           <SettingsRow
             title="Use your own AI"
-            description="Add an API key, an OpenAI-compatible endpoint or a coding agent on this computer. The chat tries your providers from the top, and the next one that serves the model answers when one can’t."
+            description="Add an API key, an OpenAI-compatible endpoint or a coding agent. The chat tries your providers from the top."
           >
             <AddProvider
               providers={aiProviders}

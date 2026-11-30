@@ -1,8 +1,10 @@
 import { ChatStream } from '@tamery/ai/features'
 import {
+  AUTO_MODEL,
   chatEffort,
   chatModelPick,
   MODEL_UNAVAILABLE_MESSAGE,
+  servesPick,
 } from '@tamery/ai/models'
 import { Effect, Schema } from 'effect'
 
@@ -48,7 +50,13 @@ export const attachStream = orpc
               },
             })
           )
-          if (!owned) {
+          // WARN: A question a leading coding agent took runs on the user's computer: restarting it here would answer it twice and bill the user.
+          if (
+            !owned ||
+            context.aiProviders?.find((provider) =>
+              servesPick(provider, input.model ?? AUTO_MODEL)
+            )?.kind === 'agent'
+          ) {
             return null
           }
 

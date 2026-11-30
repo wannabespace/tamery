@@ -42,7 +42,7 @@ export const permissionErrors = {
     code: 'FORBIDDEN',
     message:
       path === 'ai.chat.use'
-        ? 'To use the AI chat, subscribe to a Pro plan or add your own AI provider key in Settings → AI.'
+        ? 'To use the AI chat, subscribe to a Pro plan or add an AI provider in Settings → Providers.'
         : 'To use this feature, a subscription is required. Please subscribe to a Pro plan to continue.',
   }),
 } satisfies ORPCErrorTable

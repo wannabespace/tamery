@@ -16,7 +16,11 @@ export const CREDIT_TOP_UP = {
 export const topUpChargeCents = (credits: number) =>
   Math.round(credits * (1 + CREDIT_TOP_UP.fee) * 100)
 
-export const aiBudgetStatus = { AI_BUDGET_SPENT: 429, NO_AI_PROVIDER: 403 }
+export const aiErrorStatus = {
+  AI_BUDGET_SPENT: 429,
+  MODEL_UNAVAILABLE: 422,
+  NO_AI_PROVIDER: 403,
+}
 
 export const aiBudgetErrors = {
   AI_BUDGET_SPENT: {

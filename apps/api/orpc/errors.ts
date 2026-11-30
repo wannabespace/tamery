@@ -1,6 +1,6 @@
 import type { EffectWrapOptions } from '@orpc/effect'
 import { COMMON_ERROR_STATUS_MAP, ORPCError } from '@orpc/server'
-import { aiBudgetStatus } from '@tamery/shared/credits'
+import { aiErrorStatus } from '@tamery/shared/credits'
 import { Effect, Predicate } from 'effect'
 
 import { billingErrors } from '~/modules/billing/errors'
@@ -24,7 +24,7 @@ const ORPC_ERRORS: ORPCErrorTable = {
 // WARN: oRPC takes a response's status only from here (an unlisted code answers 400); `ERROR_STATUS` in @tamery/shared/orpc-error lists the same codes for the app.
 export const ERROR_STATUS_MAP = {
   ...COMMON_ERROR_STATUS_MAP,
-  ...aiBudgetStatus,
+  ...aiErrorStatus,
 }
 
 const toORPCError = (error: unknown, { errors }: EffectWrapOptions) => {

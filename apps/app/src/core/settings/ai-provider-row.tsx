@@ -12,6 +12,7 @@ import { HugeiconsIcon } from '@hugeicons/react'
 import {
   AI_KEY_PROVIDERS,
   CUSTOM_ENDPOINT,
+  isAiKeyProvider,
   TAMERY_CREDITS,
 } from '@tamery/shared/ai-provider'
 import { IconButton } from '@tamery/ui/components/custom/icon-button'
@@ -27,6 +28,7 @@ import { useState } from 'react'
 import { AppContextMenu, AppMenuButton } from '~/components/app-context-menu'
 import type { AppMenuNode } from '~/components/app-menu'
 import type { AiProvider } from '~/core/user/ai-providers'
+import { useSubscription } from '~/core/user/use-subscription'
 import { orpc } from '~/lib/orpc'
 import { queryClient } from '~/lib/query-client'
 import { agentsQuery } from '~/modules/chat/agent/agents'
@@ -154,6 +156,7 @@ export const ProviderRow = ({
 }) => {
   const name = getProviderName(provider)
   const dragControls = useDragControls()
+  const { isLoading, subscription } = useSubscription()
   const [isDragging, setIsDragging] = useState(false)
   const remove = useMutation({
     ...orpc.account.aiProviders.remove.mutationOptions(),
@@ -188,7 +191,7 @@ export const ProviderRow = ({
             onSelect: () => onMove(1),
           },
         ]),
-    ...(provider.kind in AI_KEY_PROVIDERS || provider.kind === 'endpoint'
+    ...(isAiKeyProvider(provider.kind) || provider.kind === 'endpoint'
       ? [{ icon: PencilEdit01Icon, label: 'Replace key', onSelect: onReplace }]
       : []),
     ...(provider.kind === 'tamery'
@@ -203,7 +206,11 @@ export const ProviderRow = ({
           },
         ]),
   ]
-  const status = provider.enabled && statusText(provider)
+  const status =
+    provider.enabled &&
+    (provider.kind === 'tamery' && !isLoading && !subscription
+      ? 'Needs a Pro plan, so it’s skipped for now.'
+      : statusText(provider))
 
   return (
     <Reorder.Item

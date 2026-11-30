@@ -7,6 +7,9 @@ export const AI_KEY_PROVIDERS = {
 
 export type AiKeyProvider = keyof typeof AI_KEY_PROVIDERS
 
+export const isAiKeyProvider = (kind: string): kind is AiKeyProvider =>
+  kind in AI_KEY_PROVIDERS
+
 // WARN: The first model is the default.
 const DICTATION_MODELS: Record<AiKeyProvider, { id: string; name: string }[]> =
   {

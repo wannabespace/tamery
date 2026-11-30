@@ -9,11 +9,11 @@ import { Db } from '~/platform/db'
 
 const service = (key: string) => Context.Service<never, never>()(key)
 const ChatStream = service('ai/ChatStream')
-const AiKeys = service('billing/AiKeys')
+const AiProviders = service('billing/AiProviders')
 const ChatSession = service('chat/ChatSession')
 const ChatTurn = service('chat/ChatTurn')
 mock.module('@tamery/ai/features', () => ({ ChatStream }))
-mock.module('~/modules/billing', () => ({ AiKeys }))
+mock.module('~/modules/billing', () => ({ AiProviders }))
 mock.module('../../session', () => ({ ChatSession }))
 mock.module('../../turn', () => ({ ChatTurn }))
 const passThrough = os.middleware(({ next }) => next())
@@ -38,7 +38,7 @@ mock.module('~/runtime', () => ({
       Layer.succeed(ChatStream, {
         resume: () => Effect.succeed(null),
       } as never),
-      Layer.succeed(AiKeys, { payFor } as never),
+      Layer.succeed(AiProviders, { payFor } as never),
       Layer.succeed(ChatSession, {
         connection: () => Effect.succeed({ id: 'connection' }),
       } as never),
@@ -49,9 +49,8 @@ mock.module('~/runtime', () => ({
 
 const { attachStream } = await import('./attach-stream')
 
-test('an own-agent chat never restarts its unanswered question on Tamery', async () => {
+test('a question a leading coding agent took never restarts on Tamery', async () => {
   findFirst.mockResolvedValue({
-    agent: { id: 'agent', name: 'Claude Code' },
     compactAt: null,
     connectionResourceId: 'resource',
     parentChatId: null,
@@ -63,6 +62,10 @@ test('an own-agent chat never restarts its unanswered question on Tamery', async
     { chatId: '0190a000-0000-7000-8000-000000000001' },
     {
       context: {
+        aiProviders: [
+          { family: 'Anthropic', kind: 'agent' },
+          { family: null, kind: 'tamery' },
+        ],
         'effect/context': await ManagedRuntime.make(
           permissions.layer({ ai: { chat: { use: true } } } as never)
         ).context(),

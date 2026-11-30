@@ -2,7 +2,7 @@ import { Chat } from '@ai-sdk/react'
 import { asyncIteratorToStream } from '@orpc/client'
 import type { AppUIMessage } from '@tamery/ai/message'
 import type { ChatModelId, ChatModelPick } from '@tamery/ai/models/list'
-import { AUTO_MODEL, chatModels, servesModel } from '@tamery/ai/models/list'
+import { servesPick } from '@tamery/ai/models/list'
 import type { ChatOnFinishCallback } from 'ai'
 import { lastAssistantMessageIsCompleteWithToolCalls } from 'ai'
 import { memoize } from 'memoza'
@@ -39,11 +39,10 @@ const leadingAgent = async (
     queryClient.ensureQueryData(aiProvidersQueryOptions),
     queryClient.ensureQueryData(agentsQuery),
   ])
-  const model = chatModels.find(({ id }) => id === pick)
   const lead = providers.find(
     (provider) =>
       provider.enabled &&
-      (pick === AUTO_MODEL || (model && servesModel(provider, model))) &&
+      servesPick(provider, pick) &&
       !(provider.kind === 'tamery' && provider.status === 'limited') &&
       (provider.kind !== 'agent' ||
         agents.some(({ id }) => id === provider.agentId))

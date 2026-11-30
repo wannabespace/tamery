@@ -8,7 +8,7 @@ import {
   CUSTOM_ENDPOINT,
   TAMERY_CREDITS,
 } from '@tamery/shared/ai-provider'
-import { and, asc, eq, ne, sql } from 'drizzle-orm'
+import { and, asc, eq, gte, ne, sql } from 'drizzle-orm'
 import { Context, Effect, Layer } from 'effect'
 
 import { Db } from '~/platform/db'
@@ -89,6 +89,9 @@ const isOwn = (provider: ChatProvider) => provider.key !== TAMERY_ACCOUNT
 const nextPosition = (userId: string) =>
   sql`(select coalesce(max(${aiProviders.position}) + 1, 0) from ${aiProviders} where ${aiProviders.userId} = ${userId})`
 
+const tameryPosition = (userId: string) =>
+  sql`(select ${aiProviders.position} from ${aiProviders} where ${aiProviders.userId} = ${userId} and ${aiProviders.kind} = 'tamery')`
+
 const getAiPayer = (
   aiUsage: AiUsage['Service'],
   providers: [ChatProvider, ...ChatProvider[]]
@@ -132,23 +135,47 @@ const make = Effect.gen(function* makeAiProviders() {
     )
 
   return {
+    // WARN: A new provider goes just above Tamery credits, so credits stay the last resort until the user moves them.
     add: (userId: string, provider: Omit<EnabledAiProvider, 'id' | 'status'>) =>
-      db.use((query) =>
-        query
-          .insert(aiProviders)
-          .values({ ...provider, position: nextPosition(userId), userId })
-          .onConflictDoUpdate({
-            set: {
-              baseUrl: provider.baseUrl,
-              enabled: true,
-              key: provider.key,
-              model: provider.model,
-              name: provider.name,
-              status: null,
-              statusAt: null,
-            },
-            target: [aiProviders.userId, aiProviders.kind, aiProviders.agentId],
-          })
+      db.transaction(
+        Effect.andThen(
+          db.use((query) =>
+            query
+              .update(aiProviders)
+              .set({ position: sql`${aiProviders.position} + 1` })
+              .where(
+                and(
+                  eq(aiProviders.userId, userId),
+                  gte(aiProviders.position, tameryPosition(userId))
+                )
+              )
+          ),
+          db.use((query) =>
+            query
+              .insert(aiProviders)
+              .values({
+                ...provider,
+                position: sql`coalesce(${tameryPosition(userId)} - 1, ${nextPosition(userId)})`,
+                userId,
+              })
+              .onConflictDoUpdate({
+                set: {
+                  baseUrl: provider.baseUrl,
+                  enabled: true,
+                  key: provider.key,
+                  model: provider.model,
+                  name: provider.name,
+                  status: null,
+                  statusAt: null,
+                },
+                target: [
+                  aiProviders.userId,
+                  aiProviders.kind,
+                  aiProviders.agentId,
+                ],
+              })
+          )
+        )
       ),
     /** WARN: Enabled providers in the user's order; with no stored Tamery row, Tamery credits come last and on. */
     enabled: (userId: string) =>

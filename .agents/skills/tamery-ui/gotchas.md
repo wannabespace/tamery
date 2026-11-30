@@ -26,6 +26,7 @@ Upstream traps and the house answer to each. Read before debugging a kit compone
 - Kit `Item` has a transparent hairline: full-bleed rows add `border-0`.
 - `FieldLabel` around a `Field` is the choice card; prefer it to `Item` rows.
 - Kit `Alert` is `w-full`: with `mx-*` add `w-auto`.
+- Kit `AlertAction` is absolute and the `Alert` reserves `pr-18`, room for one `xs` button: with two, the title runs under them. Put them under the text in a plain `div` (`col-start-2 mt-1.5 flex gap-1.5`) instead of `AlertAction`, as the chat error does.
 - A vertical `Field` stretches children: others need `w-fit`.
 - `Field`/`FieldGroup` spacing is variants; a call-site `gap-*` means the wrong variant.
 - `DialogFooter` is outside the `<form>`: the form gets an `id`, the button `form="<id>"`. `Form` sets `noValidate`.

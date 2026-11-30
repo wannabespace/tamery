@@ -34,6 +34,10 @@ export const AddProvider = ({
   const keys = objectEntries(AI_KEY_PROVIDERS).filter(
     ([kind]) => !isAdded(kind)
   )
+  const canAddEndpoint = !isAdded('endpoint')
+  if (keys.length === 0 && !canAddEndpoint && !window.electron) {
+    return null
+  }
 
   return (
     <DropdownMenu>
@@ -50,21 +54,23 @@ export const AddProvider = ({
             ))}
           </DropdownMenuGroup>
         )}
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>Other</DropdownMenuLabel>
-          {!isAdded('endpoint') && (
-            <DropdownMenuItem onClick={() => onPick('endpoint')}>
-              <HugeiconsIcon icon={ApiIcon} strokeWidth={2} />
-              {CUSTOM_ENDPOINT}
-            </DropdownMenuItem>
-          )}
-          {window.electron && (
-            <DropdownMenuItem onClick={() => onPick('agent')}>
-              <HugeiconsIcon icon={AiNetworkIcon} strokeWidth={2} />
-              Coding agent
-            </DropdownMenuItem>
-          )}
-        </DropdownMenuGroup>
+        {(canAddEndpoint || window.electron) && (
+          <DropdownMenuGroup>
+            <DropdownMenuLabel>Other</DropdownMenuLabel>
+            {canAddEndpoint && (
+              <DropdownMenuItem onClick={() => onPick('endpoint')}>
+                <HugeiconsIcon icon={ApiIcon} strokeWidth={2} />
+                {CUSTOM_ENDPOINT}
+              </DropdownMenuItem>
+            )}
+            {window.electron && (
+              <DropdownMenuItem onClick={() => onPick('agent')}>
+                <HugeiconsIcon icon={AiNetworkIcon} strokeWidth={2} />
+                Coding agent
+              </DropdownMenuItem>
+            )}
+          </DropdownMenuGroup>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   )

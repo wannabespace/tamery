@@ -15,6 +15,7 @@ export {
   resolveChatEffort,
   resolveCompactAt,
   servesModel,
+  servesPick,
 } from './list'
 export type { ChatEffort, ChatModelId, ChatModelPick } from './list'
 export {

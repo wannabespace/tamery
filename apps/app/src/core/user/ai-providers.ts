@@ -1,5 +1,4 @@
-import type { AiKeyProvider } from '@tamery/shared/ai-provider'
-import { AI_KEY_PROVIDERS } from '@tamery/shared/ai-provider'
+import { isAiKeyProvider } from '@tamery/shared/ai-provider'
 import { useQuery } from '@tanstack/react-query'
 import { type } from 'arktype'
 import { createWebStorageValue } from 'seitu/web'
@@ -25,7 +24,7 @@ export const hasOwnAiProvider = (providers: AiProvider[]) =>
 
 export const enabledKeyKinds = (providers: AiProvider[]) =>
   providers.flatMap(({ enabled, kind }) =>
-    enabled && kind in AI_KEY_PROVIDERS ? [kind as AiKeyProvider] : []
+    enabled && isAiKeyProvider(kind) ? [kind] : []
   )
 
 export const useAiProviders = () => {
