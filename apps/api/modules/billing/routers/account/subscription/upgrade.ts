@@ -91,8 +91,7 @@ export const upgrade = orpc
         const customerId = yield* getStripeCustomerId(
           db,
           client,
-          context.user.id,
-          STRIPE_UNDER_LOCK
+          context.user.id
         )
 
         const session = yield* Effect.promise(async () => {
