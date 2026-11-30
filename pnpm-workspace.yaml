@@ -111,7 +111,7 @@ catalog:
   date-fns: ^4.4.0
   drizzle-kit: ^1.0.0-rc.6
   drizzle-orm: ^1.0.0-rc.6
-  effect: ^4.1.5
+  effect: ^4.1.7
   electron: 45.4.1
   electron-store: ^12.0.0
   hono: ^4.13.19
