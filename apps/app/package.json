@@ -73,6 +73,7 @@
     "uuid": "catalog:"
   },
   "devDependencies": {
+    "@agentclientprotocol/sdk": "catalog:",
     "@playwright/test": "catalog:",
     "@posthog/rollup-plugin": "catalog:",
     "@rolldown/plugin-babel": "catalog:",

@@ -19,6 +19,7 @@
     "todesktop:beforeInstall": "./scripts/todesktop-before-install.cjs"
   },
   "dependencies": {
+    "@agentclientprotocol/sdk": "catalog:",
     "@clickhouse/client": "catalog:",
     "@duckdb/node-api": "catalog:",
     "@libsql/client": "catalog:",
@@ -41,6 +42,7 @@
     "socks": "catalog:",
     "ssh-config": "catalog:",
     "ssh2": "catalog:",
+    "uuid": "catalog:",
     "yaml": "catalog:",
     "zod": "catalog:"
   },

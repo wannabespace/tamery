@@ -28,6 +28,11 @@ export class MachineRefused extends Schema.TaggedError<MachineRefused>()(
   reported
 ) {}
 
+export class AcpFailed extends Schema.TaggedError<AcpFailed>()(
+  'AcpFailed',
+  reported
+) {}
+
 export class McpFailed extends Schema.TaggedError<McpFailed>()(
   'McpFailed',
   reported
