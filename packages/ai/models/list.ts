@@ -239,7 +239,7 @@ export const chatModelPick = Schema.toStandardSchemaV1(
 
 export type ChatModelPick = typeof chatModelPick.Type
 
-/** WARN: The equivalence map: one model id runs on every provider serving its maker (`AI_KEY_PROVIDERS`, an agent's `family`); OpenRouter and Tamery serve all, an endpoint only Auto. Sync with `docs/features/ai-providers.mdx`. */
+/** WARN: The equivalence map: one model id runs on every provider serving its maker (`AI_KEY_PROVIDERS`, an agent's `family`); OpenRouter and Tamery serve all, an endpoint only Auto. Sync with `docs/account/ai-providers.mdx`. */
 export const servesModel = (
   provider: { family: string | null; kind: AiProviderKind },
   model: (typeof chatModels)[number]

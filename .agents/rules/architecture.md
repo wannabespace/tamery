@@ -50,7 +50,7 @@ Better Auth's `organization` plugin is remapped to `workspace`. Roles and access
 
 ## Permissions
 
-- Permix, defined once in `packages/shared/permissions.ts`. Only user/plan grants; engine support stays in `capabilities.ts`. Own AI keys: `chat.md` → Own keys.
+- Permix, defined once in `packages/shared/permissions.ts`. Only user/plan grants; engine support stays in `capabilities.ts`. AI providers: `chat.md` → AI providers.
 - **Plans belong to users, never workspaces.** A Team grants nothing beyond Pro, and a seat holder never sees the payer's billing.
 - A Seat matches the account's normalized email once verified, only while the Team is active. During a trial only one seat can be given besides the payer's own; the Stripe sync drops the newest seats when the count falls.
 - **`syncSubscription` is the only writer of subscription rows and seats**: it re-reads Stripe under a per-subscription lock, so a stale event cannot restore old state. An event for a deleted account stores nothing and cancels billing.

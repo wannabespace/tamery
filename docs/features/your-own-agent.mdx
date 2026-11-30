@@ -4,11 +4,11 @@ description: 'Chat with Claude Code, Gemini CLI or another coding agent in the d
 keywords: ['acp', 'agent client protocol', 'claude code', 'gemini cli']
 ---
 
-The desktop app can run a coding agent you already use as a chat. It speaks the [Agent Client Protocol](https://agentclientprotocol.com) (ACP), so any agent with an ACP mode works. The agent runs on your computer under your own account and plan, so its chats spend no Tamery AI budget or [AI credits](/account/ai-credits). The web app does not offer it.
+The desktop app can run a coding agent you already use as a chat. It speaks the [Agent Client Protocol](https://agentclientprotocol.com) (ACP), so any agent with an ACP mode works. The agent runs on your computer under your own account and plan, so its answers spend no Tamery AI budget or [AI credits](/account/ai-credits). It is one of your [AI providers](/account/ai-providers), and the web app skips it.
 
 ## Add an agent
 
-1. Open **Settings → Agents** and click **Add agent**.
+1. Open **Settings → Providers**, click **+** and pick **Coding agent**.
 2. Give the agent a name, such as Claude Code.
 3. Enter the command that starts it in ACP mode, then click **Add**.
 4. Tamery shows the exact command it will run and asks you to confirm. Click **Add Agent**.
@@ -20,11 +20,11 @@ The desktop app can run a coding agent you already use as a chat. It speaks the 
 
 Tamery runs the command through your login shell, so it finds `npx`, `node` and the keys your shell profile sets. On Windows, enter the full path of the program. Spaces separate the arguments, so an argument cannot contain a space.
 
-The list stays on this computer: it never syncs to your account or your other devices. To remove an agent, click its trash icon.
+The command stays on this computer: only the agent's name joins your providers, so your other devices show it as **Added on another computer** and skip it. To remove an agent, pick **Remove** in its **⋯** menu.
 
 ## Chat with it
 
-In a new chat, open the model menu under the message box and pick your agent under **Your agents**. Your first message starts it, and the chat stays with that agent: the menu shows its name and cannot switch the chat to a model. To use a Tamery model again, start a new chat. Only a new chat, before its first message, offers your agents. Tamery's agent cannot message a chat that runs on your agent.
+The agent answers when it is the first provider in **Settings → Providers** that is on and serves the model you picked: Claude Code serves Anthropic's models, Gemini CLI Google's, Codex OpenAI's, and any other agent **Auto** only. It answers with the model it is set up to use. If it fails before its first word, for example because its plan hit a limit or it isn't signed in, the next provider that serves the model answers the same message. Move the agent down or turn it off to have the chat answer elsewhere.
 
 The answer streams in as the agent writes it. Its reasoning folds into **Thinking**, its plan shows as a checklist, and each tool it runs, such as reading a file or running a command, shows as a line you can open to see what it returned. The agent sees the text of your messages only, never attached files or mentions.
 
@@ -38,4 +38,4 @@ When the [MCP server](/mcp/overview) is on and the agent supports it, Tamery giv
 
 The agent runs in your home folder with your files and credentials, and starts with your shell's environment. Besides the MCP access token above, Tamery gives it no session token, device key, connection string or other secret of yours.
 
-Your message is saved to the chat when you send it, and the agent's answer when it finishes, encrypted like any other chat, so the chat shows under **Chats** on your devices. If Tamery cannot save an answer, it says so and offers **Retry**. The agent keeps its own memory of the conversation while Tamery stays open. After 30 minutes without a message, after you quit Tamery, or after you edit a message or retry an answer, your next message starts a new session of the agent, which does not see the earlier messages.
+Your message is saved to the chat when you send it, and the agent's answer when it finishes, encrypted like any other chat, so the chat shows under **Chats** on your devices. If Tamery cannot save an answer, it says so and offers **Retry**. The agent keeps its own memory of the conversation while Tamery stays open, so it doesn't see answers another provider gave. After 30 minutes without a message, after you quit Tamery, or after you edit a message or retry an answer, your next message starts a new session of the agent, which does not see the earlier messages.

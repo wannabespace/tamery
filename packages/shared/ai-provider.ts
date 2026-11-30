@@ -68,7 +68,7 @@ export const TAMERY_CREDITS = 'Tamery credits'
 
 export const CUSTOM_ENDPOINT = 'Custom endpoint'
 
-/** WARN: The model maker a known ACP adapter runs, matched in its command; an unknown agent serves Auto only. Sync with `docs/features/ai-providers.mdx`. */
+/** WARN: The model maker a known ACP adapter runs, matched in its command; an unknown agent serves Auto only. Sync with `docs/account/ai-providers.mdx`. */
 const AGENT_FAMILIES = [
   { command: 'claude', family: 'Anthropic' },
   { command: 'gemini', family: 'Google' },

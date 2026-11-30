@@ -26,7 +26,7 @@
 - `ask_user` and `execute` are never answered automatically. Model context keeps `ignoreIncompleteToolCalls`, or an unanswered call fails every later turn.
 - An agent statement's `kind` comes from its text (`prepareRead`/`prepareWrite`), never the prompt; approvals read it, never re-derive. Every agent result goes through `toToolOutput`.
 - **The approval judge reads only the server's copy**: statement, connection and request come from the stored chat, never the client; `persistToolOutputs` never takes a tool input from the window. A refusal or failure leaves the change to the user.
-- The chat is Pro only (or own key) and acts as the signed-in user, ignoring MCP's per-connection access. A chat changes only its own connection: `chatToolRuns.answer` refuses others before **Run** renders, Auto included.
+- The chat is Pro only (or an AI provider of the user's own) and acts as the signed-in user, ignoring MCP's per-connection access. A chat changes only its own connection: `chatToolRuns.answer` refuses others before **Run** renders, Auto included.
 - Subagents are one level deep, at most `MAX_RUNNING` at once per chat, and never get `ask_user` or `spawn_agent`; their changes are approved like any other.
 - `message_chat` is one hop: a `data-sender` turn or subagent never gets it, and the judge never approves a change it asked for.
 
@@ -53,9 +53,12 @@
 - **Who pays** (`apps/api/modules/billing/credits.ts`): every procedure Tamery may pay for runs `paidAiMiddleware` or `payForAi`; a spent budget answers `AI_BUDGET_SPENT` (`aiBudgetErrors`, a 429 the chat answers with **Add credits**), never `TOO_MANY_REQUESTS`, which the weekly limit and busy paid slots answer. `credits.settle` takes overage in one transaction locked on the account row; debt refuses Tamery-paid AI until covered. `PAID_CALLS_AT_ONCE` bounds in-flight cost.
 - **Credits**: a payment credits once per payment intent and only for the exact charge. Auto top-up runs one attempt at a time and turns off on failure, never retrying a declined card. Refunds and disputes take back once, even below zero. Required Stripe events: `apps/api/SECRETS.md`.
 
-## Own keys
+## AI providers
 
-- A turned-on own key opens the chat (Permix, `architecture.md` → Permissions). While any key is enabled the chat never falls back to Tamery's account.
+- One ordered `ai_providers` list per user decides who answers; Tamery credits are a row like any other (missing means last and on, `AiProviders.enabled`). A turned-on provider other than Tamery opens the chat (Permix, `architecture.md` → Permissions).
+- A turn tries the enabled providers serving the pick in order (`servesModel`, the one equivalence map; update `docs/account/ai-providers.mdx` with it) through `createRetryableModel`; a provider failing records `getProviderStatus` and the next answers. Tamery is skipped, never waited for, when credits are out or its paid slots are busy.
+- A coding agent runs in the window only (`leadingAgent`), when it leads the list for the pick. A failure before its first chunk hands the same turn to `ai.stream` with `fellBackFrom`; after it, the error stands, so one answer never mixes providers. The server never runs an agent row.
+- A custom endpoint is reached by Tamery's servers: `isPublicEndpoint` and `publicFetch` refuse anything but public HTTPS on every request, redirects included.
 - A key runs the chat only (`ai.chat.use`); query edits and fixes, completions, filters and connection diagnosis always run on Tamery under the plan. Only `aiPermissionsMiddleware` reads keys. Keyed calls (`ownKey`) never count toward Pro's budget or credits. Buying credits stays Pro.
 - Auto on a provider key is that provider's `OWN_KEY_AUTO_MODELS` entry (Jev runs only on OpenRouter). Dictation on keys none of which takes audio (Anthropic alone) is refused; with no key it runs on Tamery.
 

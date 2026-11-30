@@ -133,6 +133,7 @@
 ## Other surfaces
 
 - **Settings**: Escape leaves, bound to the page, so Escape in a popup closes only the popup.
+- **Ordered settings rows** (Providers): a motion `Reorder.Item` wraps each `SettingsRow` and carries the grouped border (`border-b last:border-b-0`), since the wrapper makes every row its own last child; the drag handle is an action beside the switch, and **Move up**/**Move down** in the row menu are the keyboard path.
 - **An agent's write approval** gives `Decline` initial focus, so a stray Enter never commits. Replacing the MCP token confirms (nothing undoes it).
 - **Schema visualizer**: views and generated columns are read-only (restating drops the expression); edits are drafts until Apply, and the review is a queued drop's only confirmation. A pointer frame re-renders only the cards and edges it touches (hundreds of tables).
 - **Query logger**: status dots colour only error and pending (green competes with the SQL); values are length-capped before highlighting; the active tab is state keyed to the query id, never a `key` on the `Tabs` root (it holds the virtualized list).

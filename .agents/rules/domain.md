@@ -8,6 +8,7 @@ Tamery is an AI desktop and web app for database connections. Use these terms in
 - **Collections**: client data in TanStack DB collections persisted to SQLite (`architecture.md` → Collections and sync).
 - **Machine**: `tamery machine` (`apps/cli`), or the desktop app (`startMachine`), running the user's saved connections on its computer for an allowed browser or desktop app (`security.md` → Machine). _Avoid_: bridge, local proxy, agent, daemon, environment, runner.
 - **Provider**: a service over a `ConnectionType` with its own fields and mark, same dialect (Turso, Cloudflare D1, MongoDB Atlas, MotherDuck); never decides how a query runs. _Avoid_: vendor, service, host (in UI copy).
+- **AI provider**: one row in **Settings → Providers** the chat can answer with (an API key, a custom endpoint, a coding agent, Tamery credits), tried in the user's order (`chat.md` → AI providers). Always "AI provider" or, inside AI settings and the chat, "provider", never a database Provider. _Avoid_: connection, integration, account, backend.
 - **Workspace**: named group of connections (`security.md` → Workspaces and roles). _Avoid_: organization (in UI copy), team, project.
 - **Team**: the plan paying for Pro per Seat, owned by the payer, never a workspace (`architecture.md` → Permissions). _Avoid_: organization, group, workspace plan.
 - **Seat**: a Team's grant of Pro to one email. _Avoid_: license, member, invite.
