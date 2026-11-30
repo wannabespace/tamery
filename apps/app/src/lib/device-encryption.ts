@@ -35,27 +35,27 @@ const cipher = (key: CryptoKey): Cipher => ({
   encrypt: (text) => encryptWithKey(key, text),
 })
 
-// WARN: IndexedDB key first: strings encrypted under one key never decrypt under the other.
-const loadCipher = async (): Promise<Cipher> => {
-  await db.ready
-  const saved = storage.get().encryptionKey
-  if (saved) {
-    return cipher(saved)
-  }
+// WARN: IndexedDB key first: strings encrypted under one key never decrypt under the other. A load keeps running after its callers leave, so every load, in any tab, takes the lock and re-reads the key inside it, or two loads each store a key.
+const loadCipher = () =>
+  navigator.locks.request('tamery:device-key', async (): Promise<Cipher> => {
+    const { encryptionKey } = await storage.hydrate()
+    if (encryptionKey) {
+      return cipher(encryptionKey)
+    }
 
-  const keychain = window.electron?.deviceEncryption
-  if (keychain && (await keychain.createKey())) {
-    return keychain
-  }
+    const keychain = window.electron?.deviceEncryption
+    if (keychain && (await keychain.createKey())) {
+      return keychain
+    }
 
-  const generated = await crypto.subtle.generateKey(
-    { length: 256, name: 'AES-GCM' },
-    false,
-    ['encrypt', 'decrypt']
-  )
-  await storage.set({ encryptionKey: generated })
-  return cipher(generated)
-}
+    const generated = await crypto.subtle.generateKey(
+      { length: 256, name: 'AES-GCM' },
+      false,
+      ['encrypt', 'decrypt']
+    )
+    await storage.set({ encryptionKey: generated })
+    return cipher(generated)
+  })
 
 const toDeviceKeyError = (cause: unknown) =>
   isKeychainLocked(cause)
@@ -79,9 +79,8 @@ const make = Effect.gen(function* makeDeviceEncryption() {
     (exit) => (Exit.isSuccess(exit) ? Duration.infinity : Duration.zero)
   )
 
-  // WARN: Uninterruptible: the cache abandons a load every caller left, yet the load still stores its key, so a second load would write another key.
   const run = <A>(operation: (deviceKey: Cipher) => Promise<A>) =>
-    Effect.andThen(Effect.uninterruptible(deviceCipher), (deviceKey) =>
+    Effect.andThen(deviceCipher, (deviceKey) =>
       Effect.tryPromise({
         catch: toDeviceKeyError,
         try: () => operation(deviceKey),
