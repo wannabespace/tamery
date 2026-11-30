@@ -1,7 +1,7 @@
 import { Effect, Schema } from 'effect'
 
 import { orpc, permissionsMiddleware } from '~/orpc'
-import { checkPermission } from '~/orpc/permissions'
+import { permissions } from '~/orpc/permissions'
 
 import { Credits } from '../../../credits'
 import { topUpAmount } from './amount'
@@ -30,7 +30,7 @@ export const setAutoTopUp = orpc
   })
   // WARN: Turning it off needs no plan, or an account that lost Pro keeps being charged.
   .effect(function* setAutoTopUpHandler({ context, errors, input }) {
-    if (input.enabled && !(yield* checkPermission('ai.credits.buy'))) {
+    if (input.enabled && !(yield* permissions.checkOrDie('ai.credits.buy'))) {
       return yield* Effect.fail(errors.FORBIDDEN())
     }
     const credits = yield* Credits
