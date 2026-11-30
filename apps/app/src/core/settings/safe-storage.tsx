@@ -76,7 +76,11 @@ export const SafeStorageSettings = () => {
       >
         {shown && (
           <DialogContent>
-            <SafeEntryForm name={shown.name} onSaved={() => setEditing(null)} />
+            <SafeEntryForm
+              name={shown.name}
+              taken={entries.map((entry) => entry.name)}
+              onSaved={() => setEditing(null)}
+            />
           </DialogContent>
         )}
       </Dialog>

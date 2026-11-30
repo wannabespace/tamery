@@ -18,23 +18,37 @@ import { queryClient } from '~/lib/query-client'
 
 const FORM_ID = 'safe-entry-form'
 
-const safeEntrySchema = type({
-  name: type('string').narrow(
-    (name, ctx) =>
-      SAFE_ENTRY_NAME.test(name) ||
-      ctx.reject({
-        expected: 'up to 64 letters, digits, _ or -, with no spaces',
-      })
-  ),
-  value: `${SAFE_VALUE_LENGTH.min} <= string <= ${SAFE_VALUE_LENGTH.max}`,
-})
+const safeEntrySchema = (taken: string[]) =>
+  type({
+    name: type('string').narrow((name, ctx) => {
+      if (!SAFE_ENTRY_NAME.test(name)) {
+        return ctx.reject({
+          message: 'Use up to 64 letters, digits, _ or -, with no spaces.',
+        })
+      }
+      return (
+        !taken.includes(name) ||
+        ctx.reject({
+          message:
+            'An entry already has this name. To change its value, use Replace value in its menu.',
+        })
+      )
+    }),
+    value: type(
+      `${SAFE_VALUE_LENGTH.min} <= string <= ${SAFE_VALUE_LENGTH.max}`
+    ).configure({
+      message: `Enter ${SAFE_VALUE_LENGTH.min} to ${SAFE_VALUE_LENGTH.max} characters.`,
+    }),
+  })
 
 export const SafeEntryForm = ({
   name,
   onSaved,
+  taken,
 }: {
   name: string | null
   onSaved: () => void
+  taken: string[]
 }) => {
   const { error, isPending, mutate } = useMutation({
     ...orpc.account.safeEntries.set.mutationOptions(),
@@ -46,12 +60,13 @@ export const SafeEntryForm = ({
       onSaved()
     },
   })
+  const schema = safeEntrySchema(name ? [] : taken)
   const form = useAppForm({
     defaultValues: { name: name ?? '', value: '' },
     onSubmit: ({ value }) => {
       mutate(value)
     },
-    validators: { onChange: safeEntrySchema, onMount: safeEntrySchema },
+    validators: { onChange: schema, onMount: schema },
   })
 
   return (
