@@ -27,6 +27,7 @@
 - **The approval judge reads only the server's copy**: statement, connection and request come from the stored chat, never the client; `persistToolOutputs` never takes a tool input from the window. A refusal or failure leaves the change to the user.
 - The chat is Pro only (or own key) and acts as the signed-in user, ignoring MCP's per-connection access. A chat changes only its own connection: `chatToolRuns.answer` refuses others before **Run** renders, Auto included.
 - Subagents are one level deep, at most `MAX_RUNNING` at once per chat, and never get `ask_user` or `spawn_agent`; their changes are approved like any other.
+- **Your agent (ACP)** runs in desktop main; its command list stays on the device and changes only through `add`'s native confirmation. Its permission asks answer once-only options, never an always one, and wait for the user even on Auto. Its turns save through `chats.saveAgentTurn`, which never pays for AI.
 
 ## Untrusted data
 

@@ -29,6 +29,7 @@
           "features/export",
           "features/copy-database",
           "features/ai-assistant",
+          "features/your-own-agent",
           "features/schema-visualizer",
           "features/definitions",
           "features/sharing",
