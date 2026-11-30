@@ -75,6 +75,14 @@ While a subagent works, you can write to it in its panel: your message waits unt
 
 Once a subagent is done its chat is read-only: it answers the agent, not you. Subagents do not appear in your list of chats.
 
+### Other chats
+
+The agent can hand a task to another of your chats, such as one in a different connection, and read how that chat stands and what it answered. It can message only your own chats in connections you can still open, never a subagent or the chat it writes from, and never a chat that is working or waiting for you. It sends at most three messages per answer, and either waits for the reply or goes on while the other chat works.
+
+The message shows in the answer as a line with the other chat's title and whether it is working, needs your approval, is done, stopped or failed; open the line to read the message, and the arrow button beside it opens that chat in its tab. In the other chat, the message shows as yours with **From** and the sending chat's title above it; click it to go back.
+
+The other chat answers with its own tools, and its changes wait for your **Run** in that chat. In **Auto** mode a change asked for by another chat is always skipped, so it waits for you too. A chat answering another chat's message cannot message chats itself.
+
 ### In the app
 
 Ask the agent to open things for you: a table with filters and a sort ("show me last week's refunded orders"), SQL in a new Query tab, a download of a result as CSV or JSON, or the share dialog for a table. The share dialog opens filled in, and nothing is shared until you save it.
