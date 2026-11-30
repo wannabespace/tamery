@@ -2,17 +2,13 @@ import { ChatStream } from '@tamery/ai/features'
 import { CHAT_LIMITS } from '@tamery/ai/limits'
 import type { AppUIMessage } from '@tamery/ai/message'
 import { isRelayed } from '@tamery/ai/message'
-import {
-  chatEffort,
-  chatModelPick,
-  MODEL_UNAVAILABLE_MESSAGE,
-} from '@tamery/ai/models'
+import { chatEffort, chatModelPick } from '@tamery/ai/models'
 import { parseAttachmentRef } from '@tamery/shared/attachments'
+import { ModelUnavailable } from '@tamery/shared/errors/chat'
 import { validateUIMessages } from 'ai'
 import { Effect, Schema } from 'effect'
 
 import { aiPermissionsMiddleware, orpc, paidAiMiddleware } from '~/orpc'
-import { mapTaggedErrors } from '~/orpc/errors'
 import { requirePermissionMiddleware } from '~/orpc/permissions'
 import { BackgroundWork } from '~/platform/background'
 import { runtime } from '~/runtime'
@@ -81,69 +77,65 @@ export const stream = orpc
   .errors({
     BAD_REQUEST: { message: 'Invalid messages' },
     CONFLICT: { message: 'This chat is already generating an answer.' },
-    MODEL_UNAVAILABLE: { message: MODEL_UNAVAILABLE_MESSAGE },
+    [ModelUnavailable.code]: ModelUnavailable,
   })
   .use(paidAiMiddleware)
-  .handler(async function* streamHandler(options) {
-    const { context, errors, input } = options
+  .handler(async function* streamHandler({ context, errors, input }) {
     const started = await runtime.runPromise(
-      mapTaggedErrors(
-        Effect.gen(function* startTurn() {
-          const messages = yield* Effect.tryPromise(() =>
-            validateUIMessages<AppUIMessage>({ messages: input.messages })
-          ).pipe(Effect.catch(() => Effect.fail(errors.BAD_REQUEST())))
+      Effect.gen(function* startTurn() {
+        const messages = yield* Effect.tryPromise(() =>
+          validateUIMessages<AppUIMessage>({ messages: input.messages })
+        ).pipe(Effect.catch(() => Effect.fail(errors.BAD_REQUEST())))
 
-          const turn = messages.at(-1)
-          if (!turn || turn.role === 'system') {
-            return yield* Effect.fail(errors.BAD_REQUEST())
-          }
+        const turn = messages.at(-1)
+        if (!turn || turn.role === 'system') {
+          return yield* Effect.fail(errors.BAD_REQUEST())
+        }
 
-          const chatSession = yield* ChatSession
-          const chat = yield* chatSession.ensureChat({
-            chatId: input.chatId,
-            connectionResourceId: input.connectionResourceId,
-            subagent: input.subagent,
-            userId: context.user.id,
-          })
-          if (!(yield* attachmentsFit(input.chatId, turn))) {
-            return yield* Effect.fail(errors.BAD_REQUEST())
-          }
+        const chatSession = yield* ChatSession
+        const chat = yield* chatSession.ensureChat({
+          chatId: input.chatId,
+          connectionResourceId: input.connectionResourceId,
+          subagent: input.subagent,
+          userId: context.user.id,
+        })
+        if (!(yield* attachmentsFit(input.chatId, turn))) {
+          return yield* Effect.fail(errors.BAD_REQUEST())
+        }
 
-          const background = yield* BackgroundWork
-          const persist = yield* ChatPersist
-          const attachments = yield* Attachments
-          const chatTurn = yield* ChatTurn
-          const owner = { chatId: input.chatId, userId: context.user.id }
-          const turnStream = yield* chatTurn.start({
-            ...owner,
-            chat: {
-              ...chat,
-              compactAt: chat.compactAt ?? context.user.chatCompactAt ?? null,
-            },
-            payer: context.payer,
-            persistTurn: Effect.gen(function* persistTurn() {
-              if (turn.role !== 'user') {
-                yield* persist.persistToolOutputs({ ...owner, message: turn })
-                return
-              }
-              yield* persist.truncateFrom({ ...owner, messageId: turn.id })
-              const stored = yield* attachments.store(input.chatId, turn)
-              yield* persist.persistMessage({
-                ...owner,
-                message: stored.message,
-              })
-              yield* background.fork(stored.copy)
-            }),
-            settings: input,
-          })
-          // WARN: Another chat's message to a chat that is answering is refused, never joined: its sender would read someone else's answer as the reply.
-          if (!turnStream && turn.role === 'user' && isRelayed(turn)) {
-            return yield* Effect.fail(errors.CONFLICT())
-          }
-          return turnStream
-        }),
-        { ...options, kind: 'handler' }
-      )
+        const background = yield* BackgroundWork
+        const persist = yield* ChatPersist
+        const attachments = yield* Attachments
+        const chatTurn = yield* ChatTurn
+        const owner = { chatId: input.chatId, userId: context.user.id }
+        const turnStream = yield* chatTurn.start({
+          ...owner,
+          chat: {
+            ...chat,
+            compactAt: chat.compactAt ?? context.user.chatCompactAt ?? null,
+          },
+          payer: context.payer,
+          persistTurn: Effect.gen(function* persistTurn() {
+            if (turn.role !== 'user') {
+              yield* persist.persistToolOutputs({ ...owner, message: turn })
+              return
+            }
+            yield* persist.truncateFrom({ ...owner, messageId: turn.id })
+            const stored = yield* attachments.store(input.chatId, turn)
+            yield* persist.persistMessage({
+              ...owner,
+              message: stored.message,
+            })
+            yield* background.fork(stored.copy)
+          }),
+          settings: input,
+        })
+        // WARN: Another chat's message to a chat that is answering is refused, never joined: its sender would read someone else's answer as the reply.
+        if (!turnStream && turn.role === 'user' && isRelayed(turn)) {
+          return yield* Effect.fail(errors.CONFLICT())
+        }
+        return turnStream
+      })
     )
 
     if (started) {

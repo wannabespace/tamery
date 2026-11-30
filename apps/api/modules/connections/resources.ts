@@ -1,4 +1,8 @@
 import { connections, connectionsResources } from '@tamery/db/schema'
+import {
+  ConnectionNotFound,
+  ConnectionResourceNotFound,
+} from '@tamery/shared/errors/connections'
 import { and, eq, getColumns } from 'drizzle-orm'
 import type { SelectedFields } from 'drizzle-orm/pg-core'
 import { Context, Effect, Layer } from 'effect'
@@ -8,7 +12,6 @@ import { idIn, syncDiff } from '~/orpc/lib/sync-diff'
 import type { Query } from '~/platform/db'
 import { Db } from '~/platform/db'
 
-import { ConnectionNotFound, ConnectionResourceNotFound } from './errors'
 import { resourcesPublisher } from './publishers'
 
 type Insert = typeof connectionsResources.$inferInsert
@@ -47,7 +50,7 @@ const make = Effect.gen(function* makeConnectionResources() {
           .limit(1)
       )
       if (!connection) {
-        return yield* new ConnectionNotFound()
+        return yield* Effect.fail(new ConnectionNotFound())
       }
       const [inserted] = yield* db.use((query) =>
         query
@@ -124,7 +127,7 @@ const make = Effect.gen(function* makeConnectionResources() {
         })
       )
       if (!resource) {
-        return yield* new ConnectionResourceNotFound()
+        return yield* Effect.fail(new ConnectionResourceNotFound())
       }
     }),
     sync: Effect.fn(function* sync(
@@ -167,7 +170,7 @@ const make = Effect.gen(function* makeConnectionResources() {
         id
       )
       if (!workspaceId) {
-        return yield* new ConnectionResourceNotFound()
+        return yield* Effect.fail(new ConnectionResourceNotFound())
       }
       const [resource] = yield* db.use((query) =>
         query

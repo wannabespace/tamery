@@ -1,14 +1,18 @@
+import type { WeeklyLimitedFeature } from '@tamery/shared/errors/billing'
+import {
+  AiBudgetSpent,
+  WeeklyLimitReached,
+} from '@tamery/shared/errors/billing'
 import type { MeteredFeature } from '@tamery/shared/usage'
 import { FREE_WEEKLY_LIMITS, usageResetsAt } from '@tamery/shared/usage'
 import { Context, Effect, Exit, Layer } from 'effect'
 
 import type { Permission } from '~/orpc/permissions'
-import { checkPermission } from '~/orpc/permissions'
+import { permissions } from '~/orpc/permissions'
 import { Redis } from '~/platform/redis'
 
 import { AiKeys } from './ai-key'
 import { Credits } from './credits'
-import { AiBudgetSpent, WeeklyLimitReached } from './errors'
 
 const unlimitedPermission = {
   complete: 'ai.query.completeUnlimited',
@@ -47,7 +51,7 @@ const make = Effect.gen(function* makeUsage() {
 
   return {
     get: Effect.fn(function* get(userId: string, feature: MeteredFeature) {
-      if (yield* checkPermission(unlimitedPermission[feature])) {
+      if (yield* permissions.checkOrDie(unlimitedPermission[feature])) {
         return null
       }
       const used = yield* Effect.promise(() =>
@@ -57,7 +61,7 @@ const make = Effect.gen(function* makeUsage() {
     }),
     metered: Effect.fn(function* metered<A>(
       context: Parameters<typeof aiKeys.payFor>[0],
-      feature: WeeklyLimitReached['feature'],
+      feature: WeeklyLimitedFeature,
       run: (skipCount: () => void) => Effect.Effect<A>
     ) {
       let counts = true
@@ -66,16 +70,16 @@ const make = Effect.gen(function* makeUsage() {
           counts = false
         })
       )
-      if (yield* checkPermission(unlimitedPermission[feature])) {
+      if (yield* permissions.checkOrDie(unlimitedPermission[feature])) {
         if (!(yield* aiKeys.payFor(context))) {
-          return yield* new AiBudgetSpent()
+          return yield* Effect.fail(new AiBudgetSpent())
         }
         return yield* credits.inPaidSlot(context.user.id, call)
       }
       const { release, used } = yield* increment(context.user.id, feature)
       if (used > FREE_WEEKLY_LIMITS[feature]) {
         yield* release
-        return yield* new WeeklyLimitReached({ feature })
+        return yield* Effect.fail(new WeeklyLimitReached(feature))
       }
       return yield* call.pipe(
         Effect.onExit((exit) =>
@@ -87,7 +91,7 @@ const make = Effect.gen(function* makeUsage() {
       userId: string,
       feature: MeteredFeature
     ) {
-      if (yield* checkPermission(unlimitedPermission[feature])) {
+      if (yield* permissions.checkOrDie(unlimitedPermission[feature])) {
         return null
       }
       const { used } = yield* increment(userId, feature)

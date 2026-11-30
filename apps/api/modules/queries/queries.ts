@@ -1,11 +1,11 @@
 import { queries } from '@tamery/db/schema/queries'
+import { SavedQueryNotFound } from '@tamery/shared/errors/queries'
 import { and, desc, eq } from 'drizzle-orm'
 import { Context, Effect, Layer } from 'effect'
 
 import { ConnectionResources } from '~/modules/connections'
 import { Db } from '~/platform/db'
 
-import { SavedQueryNotFound } from './errors'
 import { publisher } from './publisher'
 
 type Insert = typeof queries.$inferInsert
@@ -64,7 +64,7 @@ const make = Effect.gen(function* makeQueries() {
           .returning()
       )
       if (!updated) {
-        return yield* new SavedQueryNotFound()
+        return yield* Effect.fail(new SavedQueryNotFound())
       }
       yield* Effect.sync(() => {
         publisher.publish(userId, { type: 'update', value: updated })

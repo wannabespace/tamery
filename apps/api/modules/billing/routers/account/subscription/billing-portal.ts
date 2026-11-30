@@ -1,4 +1,5 @@
 import { users } from '@tamery/db/schema'
+import { StripeNotConfigured } from '@tamery/shared/errors/billing'
 import { eq } from 'drizzle-orm'
 import { Effect, Schema } from 'effect'
 
@@ -7,7 +8,6 @@ import { authMiddleware, orpc } from '~/orpc'
 import { Db } from '~/platform/db'
 import { Stripe } from '~/platform/stripe'
 
-import { StripeNotConfigured } from '../../../errors'
 import { Subscriptions } from '../../../subscription'
 import { billingDestination } from './billing-destination'
 
@@ -26,7 +26,7 @@ export const billingPortal = orpc
     const stripe = yield* Stripe
 
     if (!stripe) {
-      return yield* new StripeNotConfigured()
+      return yield* Effect.fail(new StripeNotConfigured())
     }
 
     const db = yield* Db

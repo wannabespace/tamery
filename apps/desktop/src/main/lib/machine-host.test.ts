@@ -28,6 +28,14 @@ class FakeWorker extends EventEmitter {
   }
 }
 
+const until = async (done: () => boolean): Promise<void> => {
+  if (done()) {
+    return
+  }
+  await nextTick()
+  await until(done)
+}
+
 let values: Record<string, unknown> = {}
 let workers: FakeWorker[] = []
 let forked = Promise.withResolvers<FakeWorker>()
@@ -314,7 +322,7 @@ test('an approval asks on a window, answers the machine, and its box closes once
     type: 'approval',
   })
   worker.reply({ code: 'CD34', id: 'expired', label: 'Arc', type: 'approval' })
-  await nextTick()
+  await until(() => boxes.length === 2)
   expect(boxes.map(({ parent }) => parent)).toEqual([
     expect.objectContaining({ window: 1 }),
     expect.objectContaining({ window: 1 }),
@@ -322,7 +330,11 @@ test('an approval asks on a window, answers the machine, and its box closes once
 
   boxes[0]?.answer(1)
   worker.reply({ id: 'expired', type: 'settled' })
-  await nextTick()
+  await until(
+    () =>
+      boxes[1]?.signal.aborted === true &&
+      worker.requests.some(({ type }) => type === 'answer')
+  )
 
   expect(boxes[1]?.signal.aborted).toBe(true)
   expect(worker.requests.filter(({ type }) => type === 'answer')).toEqual([
@@ -330,7 +342,7 @@ test('an approval asks on a window, answers the machine, and its box closes once
   ])
 
   worker.reply({ code: 'EF56', id: 'open', label: 'Safari', type: 'approval' })
-  await nextTick()
+  await until(() => boxes.length === 3)
   await machineHost.turnOff()
   expect(boxes[2]?.signal.aborted).toBe(true)
 })
@@ -347,7 +359,7 @@ test('with no window open an approval is declined without a box', async () => {
     label: 'Arc',
     type: 'approval',
   })
-  await nextTick()
+  await until(() => worker.requests.some(({ type }) => type === 'answer'))
   windows = [1, 2]
 
   expect(boxes).toHaveLength(shown)

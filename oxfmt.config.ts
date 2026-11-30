@@ -1,12 +1,17 @@
 import { defineConfig } from 'oxfmt'
 import ultracite from 'ultracite/oxfmt'
 
-// @ts-expect-error extension
-import { ignorePatterns } from './oxc.ignore.ts'
-
 export default defineConfig({
   ...ultracite,
-  ignorePatterns: [...(ultracite.ignorePatterns || []), ...ignorePatterns],
+  ignorePatterns: [
+    ...ultracite.ignorePatterns,
+    '.agents/**',
+    '.claude/**',
+    '.github/**',
+    '**/migrations/**',
+    // WARN: The presets skip every `codegen` dir as generated output; ours is source.
+    '!**/codegen',
+  ],
   semi: false,
   singleQuote: true,
 })

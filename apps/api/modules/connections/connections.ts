@@ -1,5 +1,10 @@
 import { connections, connectionsResources } from '@tamery/db/schema'
 import { decrypt, encrypt } from '@tamery/shared/crypto-node'
+import {
+  ConnectionNotFound,
+  ConnectionStringUndecryptable,
+  NotWorkspaceEditor,
+} from '@tamery/shared/errors/connections'
 import type { SQL } from 'drizzle-orm'
 import { and, desc, eq, isNotNull, sql } from 'drizzle-orm'
 import { Context, Effect, Layer } from 'effect'
@@ -15,11 +20,6 @@ import { idIn, syncDiff } from '~/orpc/lib/sync-diff'
 import { Db } from '~/platform/db'
 
 import { encryptConnectionString } from './connection-string'
-import {
-  ConnectionNotFound,
-  ConnectionStringUndecryptable,
-  NotWorkspaceEditor,
-} from './errors'
 import {
   connectionsPublisher,
   resourcesPublisher,
@@ -88,7 +88,7 @@ const make = Effect.gen(function* makeConnections() {
     ) {
       const requested = input.workspaceId
       if (requested && !(yield* workspaces.isEditor(userId, requested))) {
-        return yield* new NotWorkspaceEditor({ action: 'add' })
+        return yield* Effect.fail(new NotWorkspaceEditor('add'))
       }
       const workspaceId = requested ?? (yield* workspaces.ensureDefault(userId))
       const [inserted] = yield* db.transaction(
@@ -177,13 +177,13 @@ const make = Effect.gen(function* makeConnections() {
               .for('update')
           )
           if (!found) {
-            return yield* new ConnectionNotFound()
+            return yield* Effect.fail(new ConnectionNotFound())
           }
           if (found.workspaceId === input.workspaceId) {
             return null
           }
           if (!(yield* workspaces.isEditor(userId, input.workspaceId))) {
-            return yield* new NotWorkspaceEditor({ action: 'move' })
+            return yield* Effect.fail(new NotWorkspaceEditor('move'))
           }
           const from = yield* keys.getLocked(found.workspaceId)
           const to = yield* keys.getLocked(input.workspaceId)
@@ -260,7 +260,7 @@ const make = Effect.gen(function* makeConnections() {
           )
         )
       ) {
-        return yield* new NotWorkspaceEditor({ action: 'remove' })
+        return yield* Effect.fail(new NotWorkspaceEditor('remove'))
       }
       yield* Effect.sync(() => {
         connectionsPublisher.publish(userId, { key: id, type: 'delete' })
@@ -361,7 +361,7 @@ const make = Effect.gen(function* makeConnections() {
               .for('update')
           )
           if (!found) {
-            return yield* new ConnectionNotFound()
+            return yield* Effect.fail(new ConnectionNotFound())
           }
           const secret = yield* keys.getLocked(found.workspaceId)
           const connectionString =
@@ -385,7 +385,7 @@ const make = Effect.gen(function* makeConnections() {
         })
       )
       if (!connection) {
-        return yield* new ConnectionNotFound()
+        return yield* Effect.fail(new ConnectionNotFound())
       }
       yield* workspaces.publish(connectionsPublisher, connection.workspaceId, {
         type: 'update',

@@ -1,14 +1,14 @@
 import type { ChatAgent } from '@tamery/ai/message'
 import { chats, schemaNotes } from '@tamery/db/schema'
+import { ChatNotFound } from '@tamery/shared/errors/chat'
+import { ConnectionResourceNotFound } from '@tamery/shared/errors/connections'
 import { and, eq } from 'drizzle-orm'
 import { Context, Effect, Layer } from 'effect'
 
-import { ConnectionResourceNotFound } from '~/modules/connections/errors'
 import { SafeEntries } from '~/modules/safe-storage'
 import { inMemberWorkspace } from '~/modules/workspaces'
 import { Db } from '~/platform/db'
 
-import { ChatNotFound } from './errors'
 import { chatsPublisher } from './publishers'
 
 const make = Effect.gen(function* makeChatSession() {
@@ -32,7 +32,7 @@ const make = Effect.gen(function* makeChatSession() {
       })
     )
     if (!resource?.connection) {
-      return yield* new ConnectionResourceNotFound()
+      return yield* Effect.fail(new ConnectionResourceNotFound())
     }
     const notes = yield* db.use((query) =>
       query
@@ -100,7 +100,7 @@ const make = Effect.gen(function* makeChatSession() {
           parent.parentChatId ||
           parent.connectionResourceId !== data.connectionResourceId
         ) {
-          return yield* new ChatNotFound()
+          return yield* Effect.fail(new ChatNotFound())
         }
       }
 
@@ -123,7 +123,7 @@ const make = Effect.gen(function* makeChatSession() {
       const chat = existing ?? inserted ?? (yield* findOwnedChat)
       // WARN: A chat runs on Tamery or on the user's own agent for good; a Tamery turn in an agent's chat would bill it.
       if (!chat || Boolean(chat.agent) !== Boolean(data.agent)) {
-        return yield* new ChatNotFound()
+        return yield* Effect.fail(new ChatNotFound())
       }
 
       if (inserted) {

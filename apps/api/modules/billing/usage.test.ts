@@ -40,7 +40,6 @@ let slotFree = true
 const { AiKeys } = await import('./ai-key')
 const { Credits } = await import('./credits')
 const { Usage } = await import('./usage')
-const { mapTaggedErrors } = await import('~/orpc/errors')
 const { permissions: permix } = await import('~/orpc/permissions')
 
 const usage = await ManagedRuntime.make(
@@ -65,11 +64,8 @@ const run = <A, E>(
   effect: Effect.Effect<A, E, typeof permissions.Tag.Identifier>
 ) =>
   Effect.runPromise(
-    mapTaggedErrors(
-      effect.pipe(
-        Effect.provide(permix.layer({ ai: { filter: { unlimited } } } as never))
-      ),
-      { errors: {} } as never
+    effect.pipe(
+      Effect.provide(permix.layer({ ai: { filter: { unlimited } } } as never))
     )
   )
 
