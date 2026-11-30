@@ -28,7 +28,6 @@ const markStopped = mock(() => Effect.void)
 
 const { ChatStream } = await import('@tamery/ai/features')
 const { Credits } = await import('~/modules/billing')
-const { mapTaggedErrors } = await import('~/orpc/errors')
 const { BackgroundWork } = await import('~/platform/background')
 const { Attachments } = await import('./attachments')
 const { ChatCompaction } = await import('./compaction')
@@ -75,22 +74,19 @@ const turns = await ManagedRuntime.make(
 const persistTurn = mock(() => Promise.resolve())
 const turn = (keys: unknown[] = []) =>
   Effect.runPromise(
-    mapTaggedErrors(
-      turns.start({
-        chat: { isSubagent: false, title: 'Title' } as never,
-        chatId: 'chat',
-        payer: {
-          key: {},
-          keys,
-          recordJev: () => mock(),
-          telemetry: () => ({}),
-        } as never,
-        persistTurn: Effect.promise(persistTurn),
-        settings: {},
-        userId: 'user',
-      }),
-      { errors: {} } as never
-    )
+    turns.start({
+      chat: { isSubagent: false, title: 'Title' } as never,
+      chatId: 'chat',
+      payer: {
+        key: {},
+        keys,
+        recordJev: () => mock(),
+        telemetry: () => ({}),
+      } as never,
+      persistTurn: Effect.promise(persistTurn),
+      settings: {},
+      userId: 'user',
+    })
   )
 
 beforeEach(() => {

@@ -4,6 +4,16 @@ import process from 'node:process'
 import { ConnectionType } from '@tamery/shared/enums/connection-type'
 import { ShareRefresh } from '@tamery/shared/enums/share-refresh'
 import { SyncType } from '@tamery/shared/enums/sync-type'
+import {
+  FreeShareLimitReached,
+  ShareLocked,
+  ShareNotFound,
+  ShareNotSynced,
+  ShareReadOnly,
+  ShareTargetGone,
+  TooManyPasswordAttempts,
+  WrongSharePassword,
+} from '@tamery/shared/errors/shares'
 import type { Permissions } from '@tamery/shared/permissions'
 import { getPermissions } from '@tamery/shared/permissions'
 import { NEW_SHARE } from '@tamery/shared/share'
@@ -94,8 +104,10 @@ const runtime = ManagedRuntime.make(
 const [service, access] = await runtime.runPromise(
   Effect.all([Shares, ShareAccess])
 )
-const failure = <A, E>(effect: Effect.Effect<A, E>) =>
-  Effect.runPromise(Effect.flip(effect))
+const failure = <A, E extends Error>(effect: Effect.Effect<A, E>) =>
+  Effect.runPromise(
+    Effect.flip(effect).pipe(Effect.map((error) => error.constructor))
+  )
 
 const onFreePlan = Effect.provideService(
   permissions.Tag,
@@ -186,7 +198,7 @@ const save = (input = shareInput()) =>
 test('the free plan saves up to its limit', async () => {
   await Effect.runPromise(Effect.all([save(), save(), save()]))
 
-  expect(await failure(save())).toHaveProperty('_tag', 'FreeShareLimitReached')
+  expect(await failure(save())).toBe(FreeShareLimitReached)
   expect(await db.$count(shares)).toBe(3)
 })
 
@@ -202,7 +214,7 @@ test('a viewer cannot share and a connection without Full sync cannot be shared'
     .update(members)
     .set({ role: 'viewer' })
     .where(eq(members.userId, userId))
-  expect(await failure(save())).toHaveProperty('_tag', 'ShareReadOnly')
+  expect(await failure(save())).toBe(ShareReadOnly)
 
   await db
     .update(members)
@@ -212,15 +224,15 @@ test('a viewer cannot share and a connection without Full sync cannot be shared'
     .update(connections)
     .set({ syncType: SyncType.CloudWithoutSecrets })
     .where(eq(connections.id, connectionId))
-  expect(await failure(save())).toHaveProperty('_tag', 'ShareNotSynced')
+  expect(await failure(save())).toBe(ShareNotSynced)
 })
 
 test('updating a share of another table is refused', async () => {
   const { id } = (await Effect.runPromise(save())) ?? { id: '' }
 
-  expect(
-    await failure(save({ ...shareInput(), id, table: 'customers' }))
-  ).toHaveProperty('_tag', 'ShareTargetGone')
+  expect(await failure(save({ ...shareInput(), id, table: 'customers' }))).toBe(
+    ShareTargetGone
+  )
 })
 
 const resolve = (
@@ -250,10 +262,10 @@ test('a password share asks for the password, counts the attempt, then trusts it
     save(shareInput({ kind: 'set', password: 'correct horse' }))
   )) ?? { id: '' }
 
-  expect(await failure(resolve(id))).toHaveProperty('_tag', 'ShareLocked')
-  expect(
-    await failure(resolve(id, { password: 'wrong guess' }))
-  ).toHaveProperty('_tag', 'WrongSharePassword')
+  expect(await failure(resolve(id))).toBe(ShareLocked)
+  expect(await failure(resolve(id, { password: 'wrong guess' }))).toBe(
+    WrongSharePassword
+  )
   expect(consume).toHaveBeenCalledTimes(2)
 
   const { token } = await Effect.runPromise(
@@ -272,9 +284,9 @@ test('a rate-limited viewer is refused before the password is checked', async ()
   )) ?? { id: '' }
   consume.mockImplementation(refuse)
 
-  expect(
-    await failure(resolve(id, { password: 'correct horse' }))
-  ).toHaveProperty('_tag', 'TooManyPasswordAttempts')
+  expect(await failure(resolve(id, { password: 'correct horse' }))).toBe(
+    TooManyPasswordAttempts
+  )
 })
 
 test('a password change turns away viewers holding the old token', async () => {
@@ -291,10 +303,7 @@ test('a password change turns away viewers holding the old token', async () => {
     })
   )
 
-  expect(await failure(resolve(id, null, token))).toHaveProperty(
-    '_tag',
-    'ShareLocked'
-  )
+  expect(await failure(resolve(id, null, token))).toBe(ShareLocked)
 })
 
 test('an expired share or one whose author lost the editor role is not found', async () => {
@@ -304,12 +313,12 @@ test('an expired share or one whose author lost the editor role is not found', a
     .update(members)
     .set({ role: 'viewer' })
     .where(eq(members.userId, userId))
-  expect(await failure(resolve(id))).toHaveProperty('_tag', 'ShareNotFound')
+  expect(await failure(resolve(id))).toBe(ShareNotFound)
 
   await db
     .update(members)
     .set({ role: 'editor' })
     .where(eq(members.userId, userId))
   await db.update(shares).set({ expiresAt: new Date(Date.now() - 1000) })
-  expect(await failure(resolve(id))).toHaveProperty('_tag', 'ShareNotFound')
+  expect(await failure(resolve(id))).toBe(ShareNotFound)
 })

@@ -1,7 +1,7 @@
 import { generateFilters } from '@tamery/ai/features'
 import { AI_QUERY_LIMITS } from '@tamery/ai/limits'
 import { AiFeature } from '@tamery/ai/usage'
-import { aiBudgetErrors } from '@tamery/shared/credits'
+import { AiBudgetSpent } from '@tamery/shared/errors/billing'
 import { Effect, Schema } from 'effect'
 
 import { AiUsage, Usage } from '~/modules/billing'
@@ -17,7 +17,7 @@ export const filters = orpc
       window: '1 hour',
     })
   )
-  .errors(aiBudgetErrors)
+  .errors({ [AiBudgetSpent.code]: AiBudgetSpent })
   .input(
     Schema.Struct({
       context: Schema.String.check(Schema.isMaxLength(AI_QUERY_LIMITS.context)),

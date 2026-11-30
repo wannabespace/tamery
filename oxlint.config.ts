@@ -178,6 +178,7 @@ export default defineConfig({
         'apps/proxy/**/errors.ts',
         'packages/ai/**/errors.ts',
         'packages/connection/**/errors.ts',
+        'packages/shared/errors/*.ts',
       ],
       rules: {
         'max-classes-per-file': 'off',
