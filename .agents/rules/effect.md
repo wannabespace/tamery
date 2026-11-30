@@ -1,6 +1,6 @@
 # Effect
 
-Code moved to Effect v4 (reference: `apps/api/modules/billing`) is native Effect, from every agent: Effect's own primitive before machinery (`LayerMap` keyed lazy services, `RcMap` keyed resources, `Schedule`, `Match`, `Stream`, the cause as an error field (`Schema.Redacted`), never a side table), no per-method promise adapters, `runPromise` only at the boundary. v3 docs and memory mislead: check the installed d.ts (`Context.Service`, not `Context.Tag`; `Effect.catch`, not `catchAll`).
+Code moved to Effect v4 (reference: `apps/api/modules/billing`) is native Effect: Effect's own primitive before machinery (`LayerMap` keyed lazy services, `RcMap` keyed resources, `Schedule`, `Match`, `Stream`, the cause as an error field (`Schema.Redacted`), never a side table), no per-method promise adapters, `runPromise` only at the boundary. v3 docs mislead: check the installed d.ts (`Context.Service`, not `Context.Tag`; `Effect.catch`, not `catchAll`).
 
 ## Services
 
@@ -25,13 +25,13 @@ Code moved to Effect v4 (reference: `apps/api/modules/billing`) is native Effect
 
 ## oRPC
 
-- Handlers are `.effect(function* name(…))`; middleware that needs services is `middlewareGen`. Inputs are Effect Schema (`@orpc/effect/extensions/schema`, imported in `orpc/index.ts`; a test building its own `os` imports it too), except an input built from a `@tamery/db` table schema or an arktype type the apps share (`machineIdSchema`, `shareToken`): those stay arktype, since a copy in Schema drifts from the column or the client check.
-- `@orpc/contract` is a dependency of every package whose emitted `.types` carry a router (api, proxy), else clients see `any` outputs.
+- Handlers are `.effect(function* name(…))`; middleware that needs services is `middlewareGen`. Inputs are Effect Schema (`@orpc/effect/extensions/schema`, imported in `orpc/index.ts`; a test's own `os` imports it too), except one built from a `@tamery/db` or shared arktype schema (a copy drifts).
+- `@orpc/contract` is a dependency of every package whose emitted `.types` carry a router, else clients see `any` outputs.
 - Permissions: `permissionsMiddleware` puts a per-request `permix/effect` instance in `effect/context`; check with `checkPermission`/`requirePermission` (`orpc/permissions.ts`; fails `Forbidden`). A check that must precede `paidAiMiddleware` (else a refused call takes a paid slot) or guards a generator handler is `requirePermissionMiddleware`.
 - An async-generator handler runs its effect as `runtime.runPromise(mapTaggedErrors(effect, { ...options, kind: 'handler' }))`: without the wrap a tagged failure reaches oRPC as a 500.
 
 ## Running
 
-- `runtime.runPromise` only where the caller is not Effect yet (better-auth hooks, async-generator handlers, Hono routes, plain `.handler`); a callback a promise library calls runs its provided effect with `Effect.runPromise`.
+- `runtime.runPromise` only where the caller is not Effect yet (better-auth, generator handlers, Hono, plain `.handler`); a callback a promise library calls runs its provided effect with `Effect.runPromise`.
 - `apps/proxy`, `apps/cli`: one runtime over `queryLayer`; `createQueryRouter` resolvers are Effects run with the query from `effect/context`.
 - Tests build the tested service with `ManagedRuntime.make(X.layer.pipe(Layer.provide(fakes)))` and `runPromise(X)`; fakes are `Layer.succeed(Tag, …)`, never `mock.module` of a service file. A test whose imports reach `~/env` or `~/lib/resend` mocks them; a `@tamery/db` mock also exports `relations` once they reach `platform/db`.
