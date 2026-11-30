@@ -8,17 +8,18 @@ import type { AppUIMessage } from '@tamery/ai/message'
 import type { ChatEffort, ChatModelPick, PayingKey } from '@tamery/ai/models'
 import { AUTO_MODEL, resolveCompactAt } from '@tamery/ai/models'
 import { AiFeature } from '@tamery/ai/usage'
+import { PaidCallsBusy } from '@tamery/shared/errors/billing'
+import { ModelUnavailable } from '@tamery/shared/errors/chat'
 import type { TelemetryOptions } from 'ai'
 import { isToolUIPart } from 'ai'
 import { Context, Effect, Layer } from 'effect'
 
-import { Credits, PaidCallsBusy } from '~/modules/billing'
+import { Credits } from '~/modules/billing'
 import type { AiPayer } from '~/modules/billing'
 import { BackgroundWork } from '~/platform/background'
 
 import { Attachments } from './attachments'
 import { ChatCompaction } from './compaction'
-import { ModelUnavailable } from './errors'
 import { ChatPersist } from './persist'
 import type { ChatSession } from './session'
 import { ChatSuggestion } from './suggestion'
@@ -85,7 +86,7 @@ const make = Effect.gen(function* makeChatTurn() {
       })
       return yield* Effect.gen(function* setUpTurn() {
         if (paidByTamery && !(yield* credits.hold(data.userId, turn.id))) {
-          return yield* new PaidCallsBusy()
+          return yield* Effect.fail(new PaidCallsBusy())
         }
         if (data.persistTurn) {
           yield* data.persistTurn
@@ -120,7 +121,7 @@ const make = Effect.gen(function* makeChatTurn() {
           onJevUsage: data.payer.recordJev(scope),
         })
         if (!pick) {
-          return yield* new ModelUnavailable()
+          return yield* Effect.fail(new ModelUnavailable())
         }
         if (yield* isStopped) {
           return yield* endStopped

@@ -1,5 +1,11 @@
 import { shares, users } from '@tamery/db/schema'
 import { SyncType } from '@tamery/shared/enums/sync-type'
+import {
+  FreeShareLimitReached,
+  ShareNotSynced,
+  ShareReadOnly,
+  ShareTargetGone,
+} from '@tamery/shared/errors/shares'
 import type { ShareSaveInput } from '@tamery/shared/share'
 import { NEW_SHARE } from '@tamery/shared/share'
 import { omit, pick } from '@tamery/shared/utils'
@@ -9,13 +15,6 @@ import { Context, Effect, Layer } from 'effect'
 import { inMemberWorkspace, Workspaces } from '~/modules/workspaces'
 import { permissions } from '~/orpc/permissions'
 import { Db } from '~/platform/db'
-
-import {
-  FreeShareLimitReached,
-  ShareNotSynced,
-  ShareReadOnly,
-  ShareTargetGone,
-} from './errors'
 
 const make = Effect.gen(function* makeShares() {
   const db = yield* Db
@@ -79,14 +78,14 @@ const make = Effect.gen(function* makeShares() {
       )
 
       if (!resource?.connection) {
-        return yield* new ShareTargetGone()
+        return yield* Effect.fail(new ShareTargetGone())
       }
       const { workspaceId } = resource.connection
       if (!(yield* workspaces.isEditor(userId, workspaceId))) {
-        return yield* new ShareReadOnly()
+        return yield* Effect.fail(new ShareReadOnly())
       }
       if (resource.connection.syncType !== SyncType.Cloud) {
-        return yield* new ShareNotSynced()
+        return yield* Effect.fail(new ShareNotSynced())
       }
 
       const changes = {
@@ -123,7 +122,7 @@ const make = Effect.gen(function* makeShares() {
             .returning({ id: shares.id })
         )
         if (!row) {
-          return yield* new ShareTargetGone()
+          return yield* Effect.fail(new ShareTargetGone())
         }
         return row
       }
@@ -150,7 +149,7 @@ const make = Effect.gen(function* makeShares() {
           )
 
           if (!(yield* permissions.checkOrDie('share.create', { count }))) {
-            return yield* new FreeShareLimitReached()
+            return yield* Effect.fail(new FreeShareLimitReached())
           }
 
           const [row] = yield* db.use((query) =>

@@ -26,7 +26,6 @@ const query = {
 }
 
 const { ChatSession } = await import('./session')
-const { mapTaggedErrors } = await import('~/orpc/errors')
 
 const chatSession = await ManagedRuntime.make(
   ChatSession.layer.pipe(
@@ -47,10 +46,7 @@ const session = {
   connectionResourceId: 'resource',
   userId: 'member',
 }
-const ensureChat = () =>
-  Effect.runPromise(
-    mapTaggedErrors(chatSession.ensureChat(session), { errors: {} } as never)
-  )
+const ensureChat = () => Effect.runPromise(chatSession.ensureChat(session))
 
 test('a concurrent chat insert requires a matching owner and resource', async () => {
   findFirst.mockResolvedValue(undefined)

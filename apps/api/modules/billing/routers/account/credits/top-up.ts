@@ -1,4 +1,5 @@
 import { CREDIT_TOP_UP, topUpChargeCents } from '@tamery/shared/credits'
+import { StripeNotConfigured } from '@tamery/shared/errors/billing'
 import { Effect, Schema } from 'effect'
 
 import { orpc, permissionsMiddleware } from '~/orpc'
@@ -8,7 +9,6 @@ import { Stripe } from '~/platform/stripe'
 
 import { CREDITS_PAYMENT_KIND } from '../../../credits'
 import { getStripeCustomerId } from '../../../customer'
-import { StripeNotConfigured } from '../../../errors'
 import { billingDestination } from '../subscription/billing-destination'
 import { topUpAmount } from './amount'
 
@@ -28,7 +28,7 @@ export const topUp = orpc
     yield* requirePermission('ai.credits.buy')
     const stripe = yield* Stripe
     if (!stripe) {
-      return yield* new StripeNotConfigured()
+      return yield* Effect.fail(new StripeNotConfigured())
     }
     const metadata = {
       amount: String(input.amount),
