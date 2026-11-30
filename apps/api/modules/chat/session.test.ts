@@ -10,20 +10,18 @@ const query = {
   insert: () => ({
     values: () => ({
       onConflictDoNothing: () => ({
-        returning: () => Effect.succeed([]),
+        returning: () => Promise.resolve([]),
       }),
     }),
   }),
   query: {
-    chats: {
-      findFirst: (config: unknown) => Effect.suspend(() => findFirst(config)),
-    },
+    chats: { findFirst },
     connectionsResources: {
-      findFirst: () => Effect.succeed({ connection: {}, name: 'fixture' }),
+      findFirst: () => Promise.resolve({ connection: {}, name: 'fixture' }),
     },
   },
   select: () => ({
-    from: () => ({ where: () => Effect.succeed([]) }),
+    from: () => ({ where: () => Promise.resolve([]) }),
   }),
 }
 
@@ -34,9 +32,9 @@ const chatSession = await ManagedRuntime.make(
     Layer.provide(
       Layer.mergeAll(
         Layer.succeed(Db, {
-          ...query,
-          transaction: (run: () => unknown) => run(),
-        } as never),
+          transaction: (run) => run,
+          use: (use) => Effect.promise(() => use(query as never)),
+        }),
         Layer.succeed(Publisher, (() => ({})) as never)
       )
     )
@@ -51,7 +49,7 @@ const session = {
 const ensureChat = () => Effect.runPromise(chatSession.ensureChat(session))
 
 test('a concurrent chat insert requires a matching owner and resource', async () => {
-  findFirst.mockReturnValue(Effect.succeed(undefined))
+  findFirst.mockResolvedValue(undefined)
 
   await expect(ensureChat()).rejects.toMatchObject({
     code: 'NOT_FOUND',
@@ -69,10 +67,8 @@ test('a concurrent chat insert requires a matching owner and resource', async ()
 
 test('a concurrent insert for the same chat returns the stored metadata', async () => {
   findFirst
-    .mockReturnValueOnce(Effect.succeed(undefined))
-    .mockReturnValueOnce(
-      Effect.succeed({ parentChatId: 'parent', title: 'Stored title' })
-    )
+    .mockResolvedValueOnce(undefined)
+    .mockResolvedValueOnce({ parentChatId: 'parent', title: 'Stored title' })
 
   await expect(ensureChat()).resolves.toMatchObject({
     isSubagent: true,

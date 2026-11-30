@@ -27,11 +27,13 @@ export const update = orpc
     const { id, ...changes } = input
     const db = yield* Db
 
-    const [chat] = yield* db
-      .update(chats)
-      .set(changes)
-      .where(and(eq(chats.id, id), eq(chats.userId, context.user.id)))
-      .returning()
+    const [chat] = yield* db.use((query) =>
+      query
+        .update(chats)
+        .set(changes)
+        .where(and(eq(chats.id, id), eq(chats.userId, context.user.id)))
+        .returning()
+    )
 
     if (!chat) {
       return

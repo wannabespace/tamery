@@ -68,11 +68,13 @@ export const upgrade = orpc
     return yield* underLock(
       db,
       Effect.gen(function* checkout() {
-        yield* db
-          .select({ id: users.id })
-          .from(users)
-          .where(eq(users.id, context.user.id))
-          .for('update')
+        yield* db.use((query) =>
+          query
+            .select({ id: users.id })
+            .from(users)
+            .where(eq(users.id, context.user.id))
+            .for('update')
+        )
 
         const subscription = yield* subscriptionService.get(context.user.id)
 
@@ -80,13 +82,18 @@ export const upgrade = orpc
           return yield* Effect.fail(errors.CONFLICT())
         }
 
-        const [previous] = yield* db
-          .select({ id: subscriptions.id })
-          .from(subscriptions)
-          .where(
-            and(eq(subscriptions.userId, context.user.id), tamerySubscriptions)
-          )
-          .limit(1)
+        const [previous] = yield* db.use((query) =>
+          query
+            .select({ id: subscriptions.id })
+            .from(subscriptions)
+            .where(
+              and(
+                eq(subscriptions.userId, context.user.id),
+                tamerySubscriptions
+              )
+            )
+            .limit(1)
+        )
 
         const customerId = yield* getStripeCustomerId(
           db,

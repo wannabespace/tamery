@@ -40,11 +40,14 @@ const make = Effect.gen(function* makeWorkspaces() {
 
   const getDefaultId = (userId: string) =>
     db
-      .select({ id: workspaces.id, metadata: workspaces.metadata })
-      .from(members)
-      .innerJoin(workspaces, eq(workspaces.id, members.workspaceId))
-      .where(eq(members.userId, userId))
-      .orderBy(asc(members.createdAt))
+      .use((query) =>
+        query
+          .select({ id: workspaces.id, metadata: workspaces.metadata })
+          .from(members)
+          .innerJoin(workspaces, eq(workspaces.id, members.workspaceId))
+          .where(eq(members.userId, userId))
+          .orderBy(asc(members.createdAt))
+      )
       .pipe(
         Effect.map(
           (rows) =>
@@ -57,25 +60,32 @@ const make = Effect.gen(function* makeWorkspaces() {
     userId: string,
     values: { metadata?: string; name: string }
   ) {
-    const [workspace] = yield* db
-      .insert(workspaces)
-      .values({ ...values, slug: workspaceSlug(values.name) })
-      .returning()
+    const [workspace] = yield* db.use((query) =>
+      query
+        .insert(workspaces)
+        .values({ ...values, slug: workspaceSlug(values.name) })
+        .returning()
+    )
     if (!workspace) {
       return yield* Effect.die(new Error('Failed to create workspace'))
     }
-    yield* db
-      .insert(members)
-      .values({ role: 'owner', userId, workspaceId: workspace.id })
+    yield* db.use((query) =>
+      query
+        .insert(members)
+        .values({ role: 'owner', userId, workspaceId: workspace.id })
+    )
     yield* keys.create(workspace.id)
     return workspace
   })
 
   const memberIds = (workspaceId: string) =>
     db
-      .select({ userId: members.userId })
-      .from(members)
-      .where(eq(members.workspaceId, workspaceId))
+      .use((query) =>
+        query
+          .select({ userId: members.userId })
+          .from(members)
+          .where(eq(members.workspaceId, workspaceId))
+      )
       .pipe(Effect.map((rows) => rows.map((row) => row.userId)))
 
   const publishToUsers = <TPayload extends object>(
@@ -96,21 +106,23 @@ const make = Effect.gen(function* makeWorkspaces() {
   return {
     create: (userId: string, name: string) =>
       db
-        .transaction(() => createOwned(userId, { name }))
+        .transaction(createOwned(userId, { name }))
         .pipe(
           Effect.map((workspace) => ({ ...workspace, role: 'owner' as const }))
         ),
     deleteSoleMemberWorkspaces: (userId: string) =>
-      db.delete(workspaces).where(
-        and(
-          inArray(workspaces.id, memberWorkspaces(userId)),
-          inArray(
-            workspaces.id,
-            db
-              .select({ id: members.workspaceId })
-              .from(members)
-              .groupBy(members.workspaceId)
-              .having(sql`count(*) = 1`)
+      db.use((query) =>
+        query.delete(workspaces).where(
+          and(
+            inArray(workspaces.id, memberWorkspaces(userId)),
+            inArray(
+              workspaces.id,
+              query
+                .select({ id: members.workspaceId })
+                .from(members)
+                .groupBy(members.workspaceId)
+                .having(sql`count(*) = 1`)
+            )
           )
         )
       ),
@@ -119,11 +131,13 @@ const make = Effect.gen(function* makeWorkspaces() {
       if (existingId) {
         return existingId
       }
-      return yield* db.transaction(() =>
+      return yield* db.transaction(
         Effect.gen(function* createDefault() {
           // WARN: Re-checked under the lock: racing sign-in requests would each create a default workspace.
-          yield* db.execute(
-            sql`SELECT pg_advisory_xact_lock(hashtext(${userId}))`
+          yield* db.use((query) =>
+            query.execute(
+              sql`SELECT pg_advisory_xact_lock(hashtext(${userId}))`
+            )
           )
           const lockedId = yield* getDefaultId(userId)
           if (lockedId) {
@@ -139,48 +153,56 @@ const make = Effect.gen(function* makeWorkspaces() {
     }),
     getEditableResourceWorkspaceId: (userId: string, resourceId: string) =>
       db
-        .select({ workspaceId: connections.workspaceId })
-        .from(connectionsResources)
-        .innerJoin(
-          connections,
-          eq(connections.id, connectionsResources.connectionId)
+        .use((query) =>
+          query
+            .select({ workspaceId: connections.workspaceId })
+            .from(connectionsResources)
+            .innerJoin(
+              connections,
+              eq(connections.id, connectionsResources.connectionId)
+            )
+            .where(
+              and(
+                eq(connectionsResources.id, resourceId),
+                inEditableWorkspace(userId)(connections)
+              )
+            )
+            .limit(1)
         )
-        .where(
-          and(
-            eq(connectionsResources.id, resourceId),
-            inEditableWorkspace(userId)(connections)
-          )
-        )
-        .limit(1)
         .pipe(Effect.map(([row]) => row?.workspaceId ?? null)),
     getLastOwnedSharedName: (userId: string) =>
       db
-        .select({ name: workspaces.name })
-        .from(workspaces)
-        .innerJoin(members, eq(members.workspaceId, workspaces.id))
-        .where(
-          inArray(
-            workspaces.id,
-            memberWorkspaces(userId, eq(members.role, 'owner'))
-          )
+        .use((query) =>
+          query
+            .select({ name: workspaces.name })
+            .from(workspaces)
+            .innerJoin(members, eq(members.workspaceId, workspaces.id))
+            .where(
+              inArray(
+                workspaces.id,
+                memberWorkspaces(userId, eq(members.role, 'owner'))
+              )
+            )
+            .groupBy(workspaces.id, workspaces.name)
+            .having(
+              and(
+                sql`count(*) > 1`,
+                sql`count(*) filter (where ${members.role} = 'owner') = 1`
+              )
+            )
+            .limit(1)
         )
-        .groupBy(workspaces.id, workspaces.name)
-        .having(
-          and(
-            sql`count(*) > 1`,
-            sql`count(*) filter (where ${members.role} = 'owner') = 1`
-          )
-        )
-        .limit(1)
         .pipe(Effect.map(([row]) => row?.name ?? null)),
     isEditor: (userId: string, workspaceId: string) =>
       db
-        .$count(
-          members,
-          and(
-            eq(members.userId, userId),
-            eq(members.workspaceId, workspaceId),
-            hasEditorRole
+        .use((query) =>
+          query.$count(
+            members,
+            and(
+              eq(members.userId, userId),
+              eq(members.workspaceId, workspaceId),
+              hasEditorRole
+            )
           )
         )
         .pipe(Effect.map((count) => count > 0)),
@@ -198,71 +220,80 @@ const make = Effect.gen(function* makeWorkspaces() {
     publishToUsers,
     rename: (userId: string, workspaceId: string, name: string) =>
       db
-        .update(workspaces)
-        .set({ name, slug: workspaceSlug(name) })
-        .where(
-          and(
-            eq(workspaces.id, workspaceId),
-            inArray(
-              workspaces.id,
-              db
-                .select({ id: members.workspaceId })
-                .from(members)
-                .where(
-                  and(
-                    eq(members.userId, userId),
-                    inArray(members.role, MEMBER_MANAGER_ROLES)
-                  )
+        .use((query) =>
+          query
+            .update(workspaces)
+            .set({ name, slug: workspaceSlug(name) })
+            .where(
+              and(
+                eq(workspaces.id, workspaceId),
+                inArray(
+                  workspaces.id,
+                  query
+                    .select({ id: members.workspaceId })
+                    .from(members)
+                    .where(
+                      and(
+                        eq(members.userId, userId),
+                        inArray(members.role, MEMBER_MANAGER_ROLES)
+                      )
+                    )
                 )
+              )
             )
-          )
+            .returning({ id: workspaces.id })
         )
-        .returning({ id: workspaces.id })
         .pipe(Effect.map((renamed) => renamed.length > 0)),
     revokeNonEditorShares: (workspaceId: string) =>
-      db.delete(shares).where(
-        and(
-          inArray(
-            shares.connectionResourceId,
-            db
-              .select({ id: connectionsResources.id })
-              .from(connectionsResources)
-              .innerJoin(
-                connections,
-                eq(connections.id, connectionsResources.connectionId)
-              )
-              .where(eq(connections.workspaceId, workspaceId))
-          ),
-          notInArray(
-            shares.userId,
-            db
-              .select({ id: members.userId })
-              .from(members)
-              .where(and(eq(members.workspaceId, workspaceId), hasEditorRole))
+      db.use((query) =>
+        query.delete(shares).where(
+          and(
+            inArray(
+              shares.connectionResourceId,
+              query
+                .select({ id: connectionsResources.id })
+                .from(connectionsResources)
+                .innerJoin(
+                  connections,
+                  eq(connections.id, connectionsResources.connectionId)
+                )
+                .where(eq(connections.workspaceId, workspaceId))
+            ),
+            notInArray(
+              shares.userId,
+              query
+                .select({ id: members.userId })
+                .from(members)
+                .where(and(eq(members.workspaceId, workspaceId), hasEditorRole))
+            )
           )
         )
       ),
     rows: (userId: string, filter?: SQL) =>
-      db
-        .select({
-          createdAt: workspaces.createdAt,
-          id: workspaces.id,
-          logo: workspaces.logo,
-          metadata: workspaces.metadata,
-          name: workspaces.name,
-          role: members.role,
-          slug: workspaces.slug,
-          updatedAt,
-        })
-        .from(workspaces)
-        .innerJoin(members, eq(members.workspaceId, workspaces.id))
-        .where(and(eq(members.userId, userId), filter)),
+      db.use((query) =>
+        query
+          .select({
+            createdAt: workspaces.createdAt,
+            id: workspaces.id,
+            logo: workspaces.logo,
+            metadata: workspaces.metadata,
+            name: workspaces.name,
+            role: members.role,
+            slug: workspaces.slug,
+            updatedAt,
+          })
+          .from(workspaces)
+          .innerJoin(members, eq(members.workspaceId, workspaces.id))
+          .where(and(eq(members.userId, userId), filter))
+      ),
     versions: (userId: string) =>
-      db
-        .select({ id: workspaces.id, updatedAt })
-        .from(workspaces)
-        .innerJoin(members, eq(members.workspaceId, workspaces.id))
-        .where(eq(members.userId, userId)),
+      db.use((query) =>
+        query
+          .select({ id: workspaces.id, updatedAt })
+          .from(workspaces)
+          .innerJoin(members, eq(members.workspaceId, workspaces.id))
+          .where(eq(members.userId, userId))
+      ),
   }
 })
 

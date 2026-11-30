@@ -43,16 +43,20 @@ const make = Effect.gen(function* makeConnections() {
     userIds: string[]
     where: SQL
   }) {
-    const rows = yield* db.select(syncedColumns).from(connections).where(where)
-    const resources = yield* db
-      .select()
-      .from(connectionsResources)
-      .where(
-        idIn(
-          connectionsResources.connectionId,
-          rows.map((row) => row.id)
+    const rows = yield* db.use((query) =>
+      query.select(syncedColumns).from(connections).where(where)
+    )
+    const resources = yield* db.use((query) =>
+      query
+        .select()
+        .from(connectionsResources)
+        .where(
+          idIn(
+            connectionsResources.connectionId,
+            rows.map((row) => row.id)
+          )
         )
-      )
+    )
     yield* workspaces.publishToUsers(
       connectionEvents,
       userIds,
@@ -84,23 +88,25 @@ const make = Effect.gen(function* makeConnections() {
         return yield* Effect.fail(new NotWorkspaceEditor('add'))
       }
       const workspaceId = requested ?? (yield* workspaces.ensureDefault(userId))
-      const [inserted] = yield* db.transaction(() =>
+      const [inserted] = yield* db.transaction(
         Effect.gen(function* insert() {
           const secret = yield* keys.getLocked(workspaceId)
-          return yield* db
-            .insert(connections)
-            .values({
-              ...input,
-              connectionString: encryptConnectionString({
-                connectionString: input.connectionString,
-                secret,
-                syncType: input.syncType,
-              }),
-              userId,
-              workspaceId,
-            })
-            .onConflictDoNothing()
-            .returning(syncedColumns)
+          return yield* db.use((query) =>
+            query
+              .insert(connections)
+              .values({
+                ...input,
+                connectionString: encryptConnectionString({
+                  connectionString: input.connectionString,
+                  secret,
+                  syncType: input.syncType,
+                }),
+                userId,
+                workspaceId,
+              })
+              .onConflictDoNothing()
+              .returning(syncedColumns)
+          )
         })
       )
       if (inserted) {
@@ -112,25 +118,27 @@ const make = Effect.gen(function* makeConnections() {
       return inserted
     }),
     list: Effect.fn(function* list(userId: string) {
-      const rows = yield* db
-        .select({
-          connectionString: connections.connectionString,
-          createdAt: connections.createdAt,
-          id: connections.id,
-          isPasswordExists: connections.isPasswordExists,
-          name: connections.name,
-          type: connections.type,
-          updatedAt: connections.updatedAt,
-          workspaceId: connections.workspaceId,
-        })
-        .from(connections)
-        .where(
-          and(
-            inMemberWorkspace(userId)(connections),
-            isNotNull(connections.connectionString)
+      const rows = yield* db.use((query) =>
+        query
+          .select({
+            connectionString: connections.connectionString,
+            createdAt: connections.createdAt,
+            id: connections.id,
+            isPasswordExists: connections.isPasswordExists,
+            name: connections.name,
+            type: connections.type,
+            updatedAt: connections.updatedAt,
+            workspaceId: connections.workspaceId,
+          })
+          .from(connections)
+          .where(
+            and(
+              inMemberWorkspace(userId)(connections),
+              isNotNull(connections.connectionString)
+            )
           )
-        )
-        .orderBy(desc(connections.createdAt))
+          .orderBy(desc(connections.createdAt))
+      )
       return yield* Effect.all(
         rows.map(({ connectionString, workspaceId, ...connection }) =>
           // oxlint-disable-next-line typescript/no-non-null-assertion -- isNotNull in where
@@ -152,17 +160,19 @@ const make = Effect.gen(function* makeConnections() {
       input: { id: string; workspaceId: string }
     ) {
       const where = eq(connections.id, input.id)
-      const fromWorkspaceId = yield* db.transaction(() =>
+      const fromWorkspaceId = yield* db.transaction(
         Effect.gen(function* reencrypt() {
           // WARN: Locked until the re-encrypted string lands, or a racing edit or move writes under the old key.
-          const [found] = yield* db
-            .select({
-              connectionString: connections.connectionString,
-              workspaceId: connections.workspaceId,
-            })
-            .from(connections)
-            .where(and(where, inEditableWorkspace(userId)(connections)))
-            .for('update')
+          const [found] = yield* db.use((query) =>
+            query
+              .select({
+                connectionString: connections.connectionString,
+                workspaceId: connections.workspaceId,
+              })
+              .from(connections)
+              .where(and(where, inEditableWorkspace(userId)(connections)))
+              .for('update')
+          )
           if (!found) {
             return yield* Effect.fail(new ConnectionNotFound())
           }
@@ -174,21 +184,23 @@ const make = Effect.gen(function* makeConnections() {
           }
           const from = yield* keys.getLocked(found.workspaceId)
           const to = yield* keys.getLocked(input.workspaceId)
-          yield* db
-            .update(connections)
-            .set({
-              connectionString:
-                found.connectionString &&
-                encrypt({
-                  secret: to,
-                  text: decrypt({
-                    encryptedText: found.connectionString,
-                    secret: from,
+          yield* db.use((query) =>
+            query
+              .update(connections)
+              .set({
+                connectionString:
+                  found.connectionString &&
+                  encrypt({
+                    secret: to,
+                    text: decrypt({
+                      encryptedText: found.connectionString,
+                      secret: from,
+                    }),
                   }),
-                }),
-              workspaceId: input.workspaceId,
-            })
-            .where(where)
+                workspaceId: input.workspaceId,
+              })
+              .where(where)
+          )
           return found.workspaceId
         })
       )
@@ -224,10 +236,12 @@ const make = Effect.gen(function* makeConnections() {
     publish,
     remove: Effect.fn(function* remove(userId: string, id: string) {
       const where = eq(connections.id, id)
-      const [removed] = yield* db
-        .delete(connections)
-        .where(and(where, inEditableWorkspace(userId)(connections)))
-        .returning({ workspaceId: connections.workspaceId })
+      const [removed] = yield* db.use((query) =>
+        query
+          .delete(connections)
+          .where(and(where, inEditableWorkspace(userId)(connections)))
+          .returning({ workspaceId: connections.workspaceId })
+      )
       if (removed) {
         yield* workspaces.publish(connectionEvents, removed.workspaceId, {
           key: id,
@@ -236,9 +250,11 @@ const make = Effect.gen(function* makeConnections() {
         return
       }
       if (
-        yield* db.$count(
-          connections,
-          and(where, inMemberWorkspace(userId)(connections))
+        yield* db.use((query) =>
+          query.$count(
+            connections,
+            and(where, inMemberWorkspace(userId)(connections))
+          )
         )
       ) {
         return yield* Effect.fail(new NotWorkspaceEditor('remove'))
@@ -251,18 +267,20 @@ const make = Effect.gen(function* makeConnections() {
       userId: string,
       input: { id: string; version?: Date }
     ) {
-      const connection = yield* db.query.connections.findFirst({
-        columns: {
-          connectionString: true,
-          isPasswordExists: true,
-          updatedAt: true,
-          workspaceId: true,
-        },
-        where: {
-          RAW: inMemberWorkspace(userId),
-          id: { eq: input.id },
-        },
-      })
+      const connection = yield* db.use((query) =>
+        query.query.connections.findFirst({
+          columns: {
+            connectionString: true,
+            isPasswordExists: true,
+            updatedAt: true,
+            workspaceId: true,
+          },
+          where: {
+            RAW: inMemberWorkspace(userId),
+            id: { eq: input.id },
+          },
+        })
+      )
       if (!connection) {
         return { status: 'not-found' as const }
       }
@@ -291,17 +309,21 @@ const make = Effect.gen(function* makeConnections() {
         input,
         queries: {
           rows: (ids) =>
-            db
-              .select(syncedColumns)
+            db.use((query) =>
+              query
+                .select(syncedColumns)
+                .from(connections)
+                .where(and(owned, idIn(connections.id, ids)))
+            ),
+          versions: db.use((query) =>
+            query
+              .select({
+                id: connections.id,
+                updatedAt: connections.updatedAt,
+              })
               .from(connections)
-              .where(and(owned, idIn(connections.id, ids))),
-          versions: db
-            .select({
-              id: connections.id,
-              updatedAt: connections.updatedAt,
-            })
-            .from(connections)
-            .where(owned),
+              .where(owned)
+          ),
         },
       })
       return [
@@ -320,19 +342,21 @@ const make = Effect.gen(function* makeConnections() {
       > & { id: string }
     ) {
       const { id, ...changes } = input
-      const [connection] = yield* db.transaction(() =>
+      const [connection] = yield* db.transaction(
         Effect.gen(function* write() {
           // WARN: Locked until the write lands, or a racing move leaves this string under the old workspace's key.
-          const [found] = yield* db
-            .select()
-            .from(connections)
-            .where(
-              and(
-                eq(connections.id, id),
-                inEditableWorkspace(userId)(connections)
+          const [found] = yield* db.use((query) =>
+            query
+              .select()
+              .from(connections)
+              .where(
+                and(
+                  eq(connections.id, id),
+                  inEditableWorkspace(userId)(connections)
+                )
               )
-            )
-            .for('update')
+              .for('update')
+          )
           if (!found) {
             return yield* Effect.fail(new ConnectionNotFound())
           }
@@ -341,18 +365,20 @@ const make = Effect.gen(function* makeConnections() {
             changes.connectionString ??
             (found.connectionString &&
               decrypt({ encryptedText: found.connectionString, secret }))
-          return yield* db
-            .update(connections)
-            .set({
-              ...changes,
-              connectionString: encryptConnectionString({
-                connectionString,
-                secret,
-                syncType: found.syncType,
-              }),
-            })
-            .where(eq(connections.id, id))
-            .returning(syncedColumns)
+          return yield* db.use((query) =>
+            query
+              .update(connections)
+              .set({
+                ...changes,
+                connectionString: encryptConnectionString({
+                  connectionString,
+                  secret,
+                  syncType: found.syncType,
+                }),
+              })
+              .where(eq(connections.id, id))
+              .returning(syncedColumns)
+          )
         })
       )
       if (!connection) {

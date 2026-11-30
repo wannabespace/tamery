@@ -45,21 +45,25 @@ const make = Effect.gen(function* makeAiKeys() {
 
   return {
     enabled: (userId: string) =>
-      db
-        .select({ key: aiKeys.key, provider: aiKeys.provider })
-        .from(aiKeys)
-        .where(enabledFor(userId))
-        .orderBy(asc(aiKeys.createdAt)),
+      db.use((query): Promise<AiKey[]> =>
+        query
+          .select({ key: aiKeys.key, provider: aiKeys.provider })
+          .from(aiKeys)
+          .where(enabledFor(userId))
+          .orderBy(asc(aiKeys.createdAt))
+      ),
     list: (userId: string) =>
-      db
-        .select({
-          enabled: aiKeys.enabled,
-          key: aiKeys.key,
-          provider: aiKeys.provider,
-        })
-        .from(aiKeys)
-        .where(eq(aiKeys.userId, userId))
-        .orderBy(asc(aiKeys.createdAt)),
+      db.use((query) =>
+        query
+          .select({
+            enabled: aiKeys.enabled,
+            key: aiKeys.key,
+            provider: aiKeys.provider,
+          })
+          .from(aiKeys)
+          .where(eq(aiKeys.userId, userId))
+          .orderBy(asc(aiKeys.createdAt))
+      ),
     // WARN: Pays with the keys permissions were checked against, so a key turned off since never bills Tamery.
     payFor: Effect.fn(function* payFor(context: {
       aiKeys: AiKey[]
@@ -74,17 +78,26 @@ const make = Effect.gen(function* makeAiKeys() {
         : null
     }),
     remove: (userId: string, provider: AiKeyProvider) =>
-      db.delete(aiKeys).where(ofProvider(userId, provider)),
+      db.use((query) =>
+        query.delete(aiKeys).where(ofProvider(userId, provider))
+      ),
     set: (userId: string, { key, provider }: AiKey) =>
-      db
-        .insert(aiKeys)
-        .values({ key, provider, userId })
-        .onConflictDoUpdate({
-          set: { key },
-          target: [aiKeys.userId, aiKeys.provider],
-        }),
+      db.use((query) =>
+        query
+          .insert(aiKeys)
+          .values({ key, provider, userId })
+          .onConflictDoUpdate({
+            set: { key },
+            target: [aiKeys.userId, aiKeys.provider],
+          })
+      ),
     setEnabled: (userId: string, provider: AiKeyProvider, enabled: boolean) =>
-      db.update(aiKeys).set({ enabled }).where(ofProvider(userId, provider)),
+      db.use((query) =>
+        query
+          .update(aiKeys)
+          .set({ enabled })
+          .where(ofProvider(userId, provider))
+      ),
   }
 })
 

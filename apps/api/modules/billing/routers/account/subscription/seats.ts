@@ -35,11 +35,13 @@ const list = orpc.use(authMiddleware).effect(function* listHandler({
   }
 
   return yield* Effect.andThen(Db, (db) =>
-    db
-      .select({ email: subscriptionSeats.email, id: subscriptionSeats.id })
-      .from(subscriptionSeats)
-      .where(eq(subscriptionSeats.subscriptionId, team.id))
-      .orderBy(subscriptionSeats.id)
+    db.use((query) =>
+      query
+        .select({ email: subscriptionSeats.email, id: subscriptionSeats.id })
+        .from(subscriptionSeats)
+        .where(eq(subscriptionSeats.subscriptionId, team.id))
+        .orderBy(subscriptionSeats.id)
+    )
   )
 })
 
@@ -76,22 +78,26 @@ const add = orpc
     const limiter = yield* RateLimiter.RateLimiter
     const db = yield* Db
     const config = yield* ApiConfig
-    const inserted = yield* db.transaction(() =>
+    const inserted = yield* db.transaction(
       Effect.gen(function* assignSeat() {
-        const [locked] = yield* db
-          .select({
-            plan: subscriptions.plan,
-            seats: subscriptions.seats,
-            status: subscriptions.status,
-          })
-          .from(subscriptions)
-          .where(eq(subscriptions.id, team.id))
-          .for('update')
+        const [locked] = yield* db.use((query) =>
+          query
+            .select({
+              plan: subscriptions.plan,
+              seats: subscriptions.seats,
+              status: subscriptions.status,
+            })
+            .from(subscriptions)
+            .where(eq(subscriptions.id, team.id))
+            .for('update')
+        )
 
-        const assigned = yield* db
-          .select({ normalizedEmail: subscriptionSeats.normalizedEmail })
-          .from(subscriptionSeats)
-          .where(eq(subscriptionSeats.subscriptionId, team.id))
+        const assigned = yield* db.use((query) =>
+          query
+            .select({ normalizedEmail: subscriptionSeats.normalizedEmail })
+            .from(subscriptionSeats)
+            .where(eq(subscriptionSeats.subscriptionId, team.id))
+        )
 
         if (assigned.some((seat) => seat.normalizedEmail === normalizedEmail)) {
           return false
@@ -146,9 +152,11 @@ const add = orpc
           return yield* Effect.fail(errors.TOO_MANY_REQUESTS())
         }
 
-        yield* db
-          .insert(subscriptionSeats)
-          .values({ email, normalizedEmail, subscriptionId: team.id })
+        yield* db.use((query) =>
+          query
+            .insert(subscriptionSeats)
+            .values({ email, normalizedEmail, subscriptionId: team.id })
+        )
 
         return true
       })
@@ -183,14 +191,16 @@ const remove = orpc
     }
 
     yield* Effect.andThen(Db, (db) =>
-      db
-        .delete(subscriptionSeats)
-        .where(
-          and(
-            eq(subscriptionSeats.id, input.id),
-            eq(subscriptionSeats.subscriptionId, team.id)
+      db.use((query) =>
+        query
+          .delete(subscriptionSeats)
+          .where(
+            and(
+              eq(subscriptionSeats.id, input.id),
+              eq(subscriptionSeats.subscriptionId, team.id)
+            )
           )
-        )
+      )
     )
   })
 

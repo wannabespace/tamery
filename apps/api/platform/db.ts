@@ -1,50 +1,54 @@
-import { PgClient } from '@effect/sql-pg'
-import { relations } from '@tamery/db'
-import type { QueryEffectHKTBase } from 'drizzle-orm/effect-core'
-import { EffectPgDatabase, effectPgCodecs } from 'drizzle-orm/effect-postgres'
-import type { EffectPgQueryResultHKT } from 'drizzle-orm/effect-postgres'
-import { PgDialect } from 'drizzle-orm/pg-core'
-import type { PgEffectDatabase } from 'drizzle-orm/pg-core/effect'
-import { Config, Context, Effect, Layer } from 'effect'
+import { db } from '@tamery/db'
+import type { relations } from '@tamery/db'
+import type { NodePgDatabase } from 'drizzle-orm/node-postgres'
+import { Context, Effect, Exit, Layer } from 'effect'
 
-import { DefectSession } from './db-session'
+export type Query = NodePgDatabase<typeof relations>
 
-export interface Defects extends QueryEffectHKTBase {
-  readonly context: never
-  readonly error: never
-}
+const CurrentTransaction = Context.Reference<Query | null>(
+  'platform/Db/CurrentTransaction',
+  { defaultValue: () => null }
+)
 
-type Database = Omit<
-  PgEffectDatabase<Defects, EffectPgQueryResultHKT, typeof relations>,
-  'transaction'
-> & {
-  readonly transaction: <A, E, R>(
-    run: () => Effect.Effect<A, E, R>
-  ) => Effect.Effect<A, E, R>
-}
-
-export class Db extends Context.Service<Db, Database>()('platform/Db') {
-  static readonly layer = Layer.effect(
-    this,
-    PgClient.PgClient.pipe(
-      Effect.map((client) => {
-        const dialect = new PgDialect({ codecs: effectPgCodecs })
-        // WARN: Retyped, not converted: `DefectSession` turns every failure into a defect, which drizzle's own types cannot express.
-        return new EffectPgDatabase(
-          dialect,
-          new DefectSession(client, dialect, relations, {
-            logger: { logQuery: () => Effect.void },
-          }),
-          relations
-        ) as unknown as Database
-      })
-    )
-  ).pipe(
-    Layer.provide(
-      PgClient.layerConfig({
-        idleTimeout: Config.succeed('10 seconds'),
-        url: Config.Redacted('DATABASE_URL'),
-      })
-    )
-  )
+export class Db extends Context.Service<
+  Db,
+  {
+    readonly transaction: <A, E, R>(
+      run: Effect.Effect<A, E, R>
+    ) => Effect.Effect<A, E, R>
+    readonly use: <A>(query: (db: Query) => Promise<A>) => Effect.Effect<A>
+  }
+>()('platform/Db') {
+  static readonly layer = Layer.succeed(this, {
+    transaction: <A, E, R>(run: Effect.Effect<A, E, R>) =>
+      Effect.andThen(CurrentTransaction, (current) =>
+        current
+          ? run
+          : Effect.andThen(Effect.context<R>(), (context) =>
+              // WARN: The body runs to its end on its own fiber: interrupting the caller neither cancels a statement nor rolls back, so a started transaction always commits or rolls back by its own outcome.
+              Effect.promise(async () => {
+                try {
+                  return await db.transaction(async (tx) => {
+                    const exit = await Effect.runPromiseExitWith(
+                      Context.add(context, CurrentTransaction, tx)
+                    )(run)
+                    if (Exit.isFailure(exit)) {
+                      throw exit
+                    }
+                    return exit
+                  })
+                } catch (error) {
+                  if (Exit.isExit(error)) {
+                    return error as Exit.Exit<A, E>
+                  }
+                  throw error
+                }
+              }).pipe(Effect.flatten)
+            )
+      ),
+    use: (query) =>
+      Effect.andThen(CurrentTransaction, (current) =>
+        Effect.promise(() => query(current ?? db))
+      ),
+  })
 }

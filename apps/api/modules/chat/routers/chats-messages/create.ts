@@ -21,25 +21,31 @@ export const create = orpc
   .effect(function* createHandler({ context, errors, input }) {
     yield* requirePermission('ai.chat.use')
     const db = yield* Db
-    const [chat] = yield* db
-      .select({ id: chats.id })
-      .from(chats)
-      .where(and(eq(chats.id, input.chatId), eq(chats.userId, context.user.id)))
-      .limit(1)
+    const [chat] = yield* db.use((query) =>
+      query
+        .select({ id: chats.id })
+        .from(chats)
+        .where(
+          and(eq(chats.id, input.chatId), eq(chats.userId, context.user.id))
+        )
+        .limit(1)
+    )
 
     if (!chat) {
       return yield* Effect.fail(errors.NOT_FOUND())
     }
 
-    const [inserted] = yield* db
-      .insert(chatsMessages)
-      .values(input)
-      .onConflictDoUpdate({
-        set: input,
-        setWhere: eq(chatsMessages.chatId, input.chatId),
-        target: chatsMessages.id,
-      })
-      .returning()
+    const [inserted] = yield* db.use((query) =>
+      query
+        .insert(chatsMessages)
+        .values(input)
+        .onConflictDoUpdate({
+          set: input,
+          setWhere: eq(chatsMessages.chatId, input.chatId),
+          target: chatsMessages.id,
+        })
+        .returning()
+    )
 
     if (!inserted) {
       return yield* Effect.die(new Error('Failed to create chat message'))

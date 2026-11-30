@@ -43,38 +43,46 @@ const make = Effect.gen(function* makeCredits() {
 
   const getIncludedSpent = (userId: string, since: Date) =>
     db
-      .select({ cost: sum(aiUsageTable.cost).mapWith(Number) })
-      .from(aiUsageTable)
-      .where(
-        and(
-          eq(aiUsageTable.userId, userId),
-          eq(aiUsageTable.ownKey, false),
-          gt(aiUsageTable.createdAt, since)
-        )
+      .use((query) =>
+        query
+          .select({ cost: sum(aiUsageTable.cost).mapWith(Number) })
+          .from(aiUsageTable)
+          .where(
+            and(
+              eq(aiUsageTable.userId, userId),
+              eq(aiUsageTable.ownKey, false),
+              gt(aiUsageTable.createdAt, since)
+            )
+          )
       )
       .pipe(Effect.map(([spent]) => spent?.cost ?? 0))
 
   const getAccount = (userId: string) =>
     db
-      .select()
-      .from(creditAccounts)
-      .where(eq(creditAccounts.userId, userId))
+      .use((query) =>
+        query
+          .select()
+          .from(creditAccounts)
+          .where(eq(creditAccounts.userId, userId))
+      )
       .pipe(Effect.map(([account]) => account ?? null))
 
   const failAutoTopUp = (userId: string, attemptId: string) =>
-    db
-      .update(creditAccounts)
-      .set({
-        autoTopUpAttemptId: null,
-        autoTopUpEnabled: false,
-        autoTopUpFailedAt: new Date(),
-      })
-      .where(
-        and(
-          eq(creditAccounts.userId, userId),
-          eq(creditAccounts.autoTopUpAttemptId, attemptId)
+    db.use((query) =>
+      query
+        .update(creditAccounts)
+        .set({
+          autoTopUpAttemptId: null,
+          autoTopUpEnabled: false,
+          autoTopUpFailedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(creditAccounts.userId, userId),
+            eq(creditAccounts.autoTopUpAttemptId, attemptId)
+          )
         )
-      )
+    )
 
   // WARN: Uninterruptible: a disconnect between claiming the attempt and charging or releasing it would block every later auto top-up.
   const topUpAutomatically = Effect.fn(function* topUpAutomatically(
@@ -84,19 +92,21 @@ const make = Effect.gen(function* makeCredits() {
       return
     }
     const attemptId = v7()
-    const [account] = yield* db
-      .update(creditAccounts)
-      .set({ autoTopUpAttemptId: attemptId })
-      .where(
-        and(
-          eq(creditAccounts.userId, userId),
-          eq(creditAccounts.autoTopUpEnabled, true),
-          isNull(creditAccounts.autoTopUpAttemptId),
-          isNotNull(creditAccounts.autoTopUpPaymentMethodId),
-          lt(creditAccounts.balance, creditAccounts.autoTopUpThreshold)
+    const [account] = yield* db.use((query) =>
+      query
+        .update(creditAccounts)
+        .set({ autoTopUpAttemptId: attemptId })
+        .where(
+          and(
+            eq(creditAccounts.userId, userId),
+            eq(creditAccounts.autoTopUpEnabled, true),
+            isNull(creditAccounts.autoTopUpAttemptId),
+            isNotNull(creditAccounts.autoTopUpPaymentMethodId),
+            lt(creditAccounts.balance, creditAccounts.autoTopUpThreshold)
+          )
         )
-      )
-      .returning()
+        .returning()
+    )
     const paymentMethod = account?.autoTopUpPaymentMethodId
     if (!(account && paymentMethod)) {
       return
@@ -183,40 +193,44 @@ const make = Effect.gen(function* makeCredits() {
       paymentMethodId: string | null
       userId: string
     }) =>
-      db.transaction(() =>
+      db.transaction(
         Effect.gen(function* credit() {
-          const [inserted] = yield* db
-            .insert(creditTopUps)
-            .values({
-              amount: topUp.amount,
-              automatic: !!topUp.attemptId,
-              stripePaymentIntentId: topUp.paymentIntentId,
-              userId: topUp.userId,
-            })
-            .onConflictDoNothing()
-            .returning({ id: creditTopUps.id })
+          const [inserted] = yield* db.use((query) =>
+            query
+              .insert(creditTopUps)
+              .values({
+                amount: topUp.amount,
+                automatic: !!topUp.attemptId,
+                stripePaymentIntentId: topUp.paymentIntentId,
+                userId: topUp.userId,
+              })
+              .onConflictDoNothing()
+              .returning({ id: creditTopUps.id })
+          )
           if (!inserted) {
             return
           }
-          yield* db
-            .insert(creditAccounts)
-            .values({
-              autoTopUpPaymentMethodId: topUp.paymentMethodId,
-              balance: topUp.amount,
-              userId: topUp.userId,
-            })
-            .onConflictDoUpdate({
-              set: {
-                balance: sql`${creditAccounts.balance} + ${topUp.amount}`,
-                ...(topUp.attemptId
-                  ? {
-                      autoTopUpAttemptId: sql`nullif(${creditAccounts.autoTopUpAttemptId}, ${topUp.attemptId}::uuid)`,
-                      autoTopUpFailedAt: null,
-                    }
-                  : { autoTopUpPaymentMethodId: topUp.paymentMethodId }),
-              },
-              target: creditAccounts.userId,
-            })
+          yield* db.use((query) =>
+            query
+              .insert(creditAccounts)
+              .values({
+                autoTopUpPaymentMethodId: topUp.paymentMethodId,
+                balance: topUp.amount,
+                userId: topUp.userId,
+              })
+              .onConflictDoUpdate({
+                set: {
+                  balance: sql`${creditAccounts.balance} + ${topUp.amount}`,
+                  ...(topUp.attemptId
+                    ? {
+                        autoTopUpAttemptId: sql`nullif(${creditAccounts.autoTopUpAttemptId}, ${topUp.attemptId}::uuid)`,
+                        autoTopUpFailedAt: null,
+                      }
+                    : { autoTopUpPaymentMethodId: topUp.paymentMethodId }),
+                },
+                target: creditAccounts.userId,
+              })
+          )
         })
       ),
     failAutoTopUp,
@@ -226,17 +240,19 @@ const make = Effect.gen(function* makeCredits() {
         [
           getIncludedSpent(userId, since),
           getAccount(userId),
-          db
-            .select({
-              amount: creditTopUps.amount,
-              automatic: creditTopUps.automatic,
-              createdAt: creditTopUps.createdAt,
-              id: creditTopUps.id,
-            })
-            .from(creditTopUps)
-            .where(eq(creditTopUps.userId, userId))
-            .orderBy(desc(creditTopUps.createdAt))
-            .limit(20),
+          db.use((query) =>
+            query
+              .select({
+                amount: creditTopUps.amount,
+                automatic: creditTopUps.automatic,
+                createdAt: creditTopUps.createdAt,
+                id: creditTopUps.id,
+              })
+              .from(creditTopUps)
+              .where(eq(creditTopUps.userId, userId))
+              .orderBy(desc(creditTopUps.createdAt))
+              .limit(20)
+          ),
         ],
         { concurrency: 'unbounded' }
       )
@@ -271,13 +287,15 @@ const make = Effect.gen(function* makeCredits() {
       ),
     release,
     reverse: (paymentIntentId: string, share: number, won = false) =>
-      db.transaction(() =>
+      db.transaction(
         Effect.gen(function* reverse() {
-          const [topUp] = yield* db
-            .select()
-            .from(creditTopUps)
-            .where(eq(creditTopUps.stripePaymentIntentId, paymentIntentId))
-            .for('update')
+          const [topUp] = yield* db.use((query) =>
+            query
+              .select()
+              .from(creditTopUps)
+              .where(eq(creditTopUps.stripePaymentIntentId, paymentIntentId))
+              .for('update')
+          )
           if (!topUp) {
             return false
           }
@@ -287,14 +305,16 @@ const make = Effect.gen(function* makeCredits() {
           if (taken === 0) {
             return true
           }
-          yield* db
-            .update(creditTopUps)
-            .set({ reversed })
-            .where(eq(creditTopUps.id, topUp.id))
-          yield* db
-            .update(creditAccounts)
-            .set({ balance: sql`${creditAccounts.balance} - ${taken}` })
-            .where(eq(creditAccounts.userId, topUp.userId))
+          yield* db.use(async (query) => {
+            await query
+              .update(creditTopUps)
+              .set({ reversed })
+              .where(eq(creditTopUps.id, topUp.id))
+            await query
+              .update(creditAccounts)
+              .set({ balance: sql`${creditAccounts.balance} - ${taken}` })
+              .where(eq(creditAccounts.userId, topUp.userId))
+          })
           return true
         })
       ),
@@ -312,10 +332,12 @@ const make = Effect.gen(function* makeCredits() {
         autoTopUpFailedAt: null,
         autoTopUpThreshold: settings.threshold,
       }
-      yield* db
-        .insert(creditAccounts)
-        .values({ ...values, userId })
-        .onConflictDoUpdate({ set: values, target: creditAccounts.userId })
+      yield* db.use((query) =>
+        query
+          .insert(creditAccounts)
+          .values({ ...values, userId })
+          .onConflictDoUpdate({ set: values, target: creditAccounts.userId })
+      )
       yield* topUpAutomatically(userId)
       return true
     }),
@@ -326,35 +348,39 @@ const make = Effect.gen(function* makeCredits() {
       const subscription =
         cost && !usage.ownKey ? yield* subscriptions.get(userId) : null
       if (!(cost && subscription)) {
-        yield* db.insert(aiUsageTable).values(usage)
+        yield* db.use((query) => query.insert(aiUsageTable).values(usage))
         return
       }
-      const debited = yield* db.transaction(() =>
+      const debited = yield* db.transaction(
         Effect.gen(function* debit() {
-          yield* db
-            .insert(creditAccounts)
-            .values({ userId })
-            .onConflictDoNothing()
-          yield* db
-            .select({ id: creditAccounts.id })
-            .from(creditAccounts)
-            .where(eq(creditAccounts.userId, userId))
-            .for('update')
+          yield* db.use(async (query) => {
+            await query
+              .insert(creditAccounts)
+              .values({ userId })
+              .onConflictDoNothing()
+            await query
+              .select({ id: creditAccounts.id })
+              .from(creditAccounts)
+              .where(eq(creditAccounts.userId, userId))
+              .for('update')
+          })
           const before = yield* getIncludedSpent(
             userId,
             periodStart(subscription)
           )
-          yield* db.insert(aiUsageTable).values(usage)
+          yield* db.use((query) => query.insert(aiUsageTable).values(usage))
           const overage =
             Math.max(0, before + cost - PRO_INCLUDED_AI_USD) -
             Math.max(0, before - PRO_INCLUDED_AI_USD)
           if (overage <= 0) {
             return false
           }
-          yield* db
-            .update(creditAccounts)
-            .set({ balance: sql`${creditAccounts.balance} - ${overage}` })
-            .where(eq(creditAccounts.userId, userId))
+          yield* db.use((query) =>
+            query
+              .update(creditAccounts)
+              .set({ balance: sql`${creditAccounts.balance} - ${overage}` })
+              .where(eq(creditAccounts.userId, userId))
+          )
           return true
         })
       )

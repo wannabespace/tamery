@@ -24,11 +24,7 @@ test('a rejected publish is logged in the background, never thrown', async () =>
             )
           ),
           Layer.succeed(Db, {
-            select: () => ({
-              from: () => ({
-                where: () => Effect.succeed([{ userId: 'user' }]),
-              }),
-            }),
+            use: () => Effect.succeed([{ userId: 'user' }]),
           } as never),
           Layer.succeed(EncryptionKeys, {} as never)
         )

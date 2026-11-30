@@ -16,10 +16,9 @@ export const invoices = orpc
   })
   .effect(function* invoicesHandler({ context, errors }) {
     const db = yield* Db
-    const [user] = yield* db
-      .select()
-      .from(users)
-      .where(eq(users.id, context.user.id))
+    const [user] = yield* db.use((query) =>
+      query.select().from(users).where(eq(users.id, context.user.id))
+    )
 
     if (!user) {
       return yield* Effect.fail(errors.NOT_FOUND())

@@ -22,27 +22,29 @@ const make = Effect.gen(function* makeShares() {
 
   return {
     list: (userId: string) =>
-      db.query.shares
-        .findMany({
-          columns: { userId: false },
-          orderBy: { createdAt: 'desc' },
-          where: { userId: { eq: userId } },
-          with: {
-            connectionResource: {
-              columns: {},
-              with: {
-                connection: {
-                  columns: {
-                    label: true,
-                    name: true,
-                    provider: true,
-                    type: true,
+      db
+        .use((query) =>
+          query.query.shares.findMany({
+            columns: { userId: false },
+            orderBy: { createdAt: 'desc' },
+            where: { userId: { eq: userId } },
+            with: {
+              connectionResource: {
+                columns: {},
+                with: {
+                  connection: {
+                    columns: {
+                      label: true,
+                      name: true,
+                      provider: true,
+                      type: true,
+                    },
                   },
                 },
               },
             },
-          },
-        })
+          })
+        )
         .pipe(
           Effect.map((rows) =>
             rows.map(({ connectionResource, ...share }) => ({
@@ -53,23 +55,27 @@ const make = Effect.gen(function* makeShares() {
           )
         ),
     remove: (userId: string, id: string) =>
-      db
-        .delete(shares)
-        .where(and(eq(shares.id, id), eq(shares.userId, userId))),
+      db.use((query) =>
+        query
+          .delete(shares)
+          .where(and(eq(shares.id, id), eq(shares.userId, userId)))
+      ),
     save: Effect.fn(function* save(userId: string, input: ShareSaveInput) {
       const { id, password } = input
       const newPassword =
         password.kind === 'set' ? password.password : undefined
-      const resource = yield* db.query.connectionsResources.findFirst({
-        columns: { id: true },
-        where: {
-          connection: { RAW: inMemberWorkspace(userId) },
-          id: { eq: input.connectionResourceId },
-        },
-        with: {
-          connection: { columns: { syncType: true, workspaceId: true } },
-        },
-      })
+      const resource = yield* db.use((query) =>
+        query.query.connectionsResources.findFirst({
+          columns: { id: true },
+          where: {
+            connection: { RAW: inMemberWorkspace(userId) },
+            id: { eq: input.connectionResourceId },
+          },
+          with: {
+            connection: { columns: { syncType: true, workspaceId: true } },
+          },
+        })
+      )
 
       if (!resource?.connection) {
         return yield* Effect.fail(new ShareTargetGone())
@@ -100,19 +106,21 @@ const make = Effect.gen(function* makeShares() {
       }
 
       if (id !== NEW_SHARE) {
-        const [row] = yield* db
-          .update(shares)
-          .set(changes)
-          .where(
-            and(
-              eq(shares.id, id),
-              eq(shares.userId, userId),
-              eq(shares.connectionResourceId, input.connectionResourceId),
-              eq(shares.schema, input.schema),
-              eq(shares.table, input.table)
+        const [row] = yield* db.use((query) =>
+          query
+            .update(shares)
+            .set(changes)
+            .where(
+              and(
+                eq(shares.id, id),
+                eq(shares.userId, userId),
+                eq(shares.connectionResourceId, input.connectionResourceId),
+                eq(shares.schema, input.schema),
+                eq(shares.table, input.table)
+              )
             )
-          )
-          .returning({ id: shares.id })
+            .returning({ id: shares.id })
+        )
         if (!row) {
           return yield* Effect.fail(new ShareTargetGone())
         }
@@ -120,19 +128,23 @@ const make = Effect.gen(function* makeShares() {
       }
 
       // WARN: The row lock serializes a user's saves, or two at once both fit under the free limit.
-      return yield* db.transaction(() =>
+      return yield* db.transaction(
         Effect.gen(function* create() {
-          yield* db
-            .select({ id: users.id })
-            .from(users)
-            .where(eq(users.id, userId))
-            .for('update')
+          yield* db.use((query) =>
+            query
+              .select({ id: users.id })
+              .from(users)
+              .where(eq(users.id, userId))
+              .for('update')
+          )
 
-          const count = yield* db.$count(
-            shares,
-            and(
-              eq(shares.userId, userId),
-              or(isNull(shares.expiresAt), gt(shares.expiresAt, sql`now()`))
+          const count = yield* db.use((query) =>
+            query.$count(
+              shares,
+              and(
+                eq(shares.userId, userId),
+                or(isNull(shares.expiresAt), gt(shares.expiresAt, sql`now()`))
+              )
             )
           )
 
@@ -140,23 +152,27 @@ const make = Effect.gen(function* makeShares() {
             return yield* Effect.fail(new FreeShareLimitReached())
           }
 
-          const [row] = yield* db
-            .insert(shares)
-            .values({
-              ...changes,
-              ...pick(input, ['connectionResourceId', 'schema', 'table']),
-              userId,
-            })
-            .returning({ id: shares.id })
+          const [row] = yield* db.use((query) =>
+            query
+              .insert(shares)
+              .values({
+                ...changes,
+                ...pick(input, ['connectionResourceId', 'schema', 'table']),
+                userId,
+              })
+              .returning({ id: shares.id })
+          )
           return row
         })
       )
     }),
     setFailing: (id: string, failing: boolean) =>
-      db
-        .update(shares)
-        .set({ failingSince: failing ? new Date() : null })
-        .where(eq(shares.id, id)),
+      db.use((query) =>
+        query
+          .update(shares)
+          .set({ failingSince: failing ? new Date() : null })
+          .where(eq(shares.id, id))
+      ),
   }
 })
 

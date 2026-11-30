@@ -31,16 +31,18 @@ const isTamerySubscription = Effect.fn(function* isTamerySubscription(
   }
 
   const db = yield* Db
-  const [existing] = yield* db
-    .select({ id: subscriptions.id })
-    .from(subscriptions)
-    .where(
-      and(
-        eq(subscriptions.stripeSubscriptionId, subscription.id),
-        tamerySubscriptions
+  const [existing] = yield* db.use((query) =>
+    query
+      .select({ id: subscriptions.id })
+      .from(subscriptions)
+      .where(
+        and(
+          eq(subscriptions.stripeSubscriptionId, subscription.id),
+          tamerySubscriptions
+        )
       )
-    )
-    .limit(1)
+      .limit(1)
+  )
 
   return Boolean(existing)
 })

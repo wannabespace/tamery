@@ -230,7 +230,7 @@ const app = new Hono<{
   .route('/attachments', attachmentsRouter)
   .route('/health', healthRouter)
 
-await runtime.runPromise(encryptChatTitles)
+await encryptChatTitles()
 
 process.once('SIGTERM', shutdown)
 

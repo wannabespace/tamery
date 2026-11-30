@@ -65,10 +65,10 @@ afterAll(() => s3.stop(true))
 const inChat = new Set<string>()
 const query = {
   query: {
-    chats: { findFirst: () => Effect.succeed(CHAT) },
+    chats: { findFirst: () => Promise.resolve(CHAT) },
     chatsMessages: {
       findMany: () =>
-        Effect.succeed([
+        Promise.resolve([
           {
             id: 'message',
             parts: [...inChat].map((url) => ({
@@ -99,9 +99,9 @@ const runtime = ManagedRuntime.make(
       Layer.mergeAll(
         Layer.succeed(ApiConfig, config as never),
         Layer.succeed(Db, {
-          ...query,
-          transaction: (run: () => unknown) => run(),
-        } as never)
+          transaction: (run) => run,
+          use: (use) => Effect.promise(() => use(query as never)),
+        })
       )
     )
   )

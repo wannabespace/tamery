@@ -36,28 +36,32 @@ export const remove = orpc
     }
 
     const db = yield* Db
-    const toRemove = yield* db
-      .select({ id: chatsMessages.id })
-      .from(chatsMessages)
-      .innerJoin(chats, eq(chatsMessages.chatId, chats.id))
-      .where(
-        and(
-          eq(chats.userId, context.user.id),
-          or(
-            ...input.map((item) =>
-              and(
-                eq(chatsMessages.id, item.id),
-                eq(chatsMessages.chatId, item.chatId)
+    const toRemove = yield* db.use((query) =>
+      query
+        .select({ id: chatsMessages.id })
+        .from(chatsMessages)
+        .innerJoin(chats, eq(chatsMessages.chatId, chats.id))
+        .where(
+          and(
+            eq(chats.userId, context.user.id),
+            or(
+              ...input.map((item) =>
+                and(
+                  eq(chatsMessages.id, item.id),
+                  eq(chatsMessages.chatId, item.chatId)
+                )
               )
             )
           )
         )
-      )
+    )
 
-    yield* db.delete(chatsMessages).where(
-      inArray(
-        chatsMessages.id,
-        toRemove.map((item) => item.id)
+    yield* db.use((query) =>
+      query.delete(chatsMessages).where(
+        inArray(
+          chatsMessages.id,
+          toRemove.map((item) => item.id)
+        )
       )
     )
 

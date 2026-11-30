@@ -42,16 +42,16 @@ const make = Effect.gen(function* makeChatSuggestion() {
           eq(chatsMessages.chatId, data.chatId),
           eq(chatsMessages.role, 'assistant')
         )
-        const updated = yield* db.transaction(() =>
-          Effect.gen(function* storeSuggestion() {
-            const [current] = yield* db
+        const updated = yield* db.transaction(
+          db.use(async (query) => {
+            const [current] = await query
               .select({ metadata: chatsMessages.metadata })
               .from(chatsMessages)
               .where(where)
             if (!current) {
               return null
             }
-            const [value] = yield* db
+            const [value] = await query
               .update(chatsMessages)
               .set({ metadata: { ...current.metadata, suggestion } })
               .where(where)

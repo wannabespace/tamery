@@ -16,7 +16,14 @@ export const relations = {
   ...sharesRelations,
 }
 
-export const db = drizzle(env.DATABASE_URL, {
+// WARN: One pool per process for the API and Better Auth. Cloud SQL allows 100 connections, 3 reserved: 5 API instances x 8, doubled while a rollout runs both revisions, plus the purge, rotate and migrate jobs (8 + 8 + 1) is 97.
+export const db = drizzle({
+  connection: {
+    connectionString: env.DATABASE_URL,
+    connectionTimeoutMillis: 5000,
+    max: 8,
+    statement_timeout: 30_000,
+  },
   relations,
 })
 

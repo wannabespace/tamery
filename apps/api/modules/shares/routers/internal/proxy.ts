@@ -46,21 +46,25 @@ export const proxy = {
       const owned = { RAW: inMemberWorkspace(context.user.id) }
       const resource =
         'resourceId' in input
-          ? yield* db.query.connectionsResources.findFirst({
-              columns: { name: true },
-              where: { id: { eq: input.resourceId } },
-              with: {
-                connection: { columns: CONNECTION_COLUMNS, where: owned },
-              },
-            })
+          ? yield* db.use((query) =>
+              query.query.connectionsResources.findFirst({
+                columns: { name: true },
+                where: { id: { eq: input.resourceId } },
+                with: {
+                  connection: { columns: CONNECTION_COLUMNS, where: owned },
+                },
+              })
+            )
           : undefined
       const connection =
         'resourceId' in input
           ? resource?.connection
-          : yield* db.query.connections.findFirst({
-              columns: CONNECTION_COLUMNS,
-              where: { id: { eq: input.connectionId }, ...owned },
-            })
+          : yield* db.use((query) =>
+              query.query.connections.findFirst({
+                columns: CONNECTION_COLUMNS,
+                where: { id: { eq: input.connectionId }, ...owned },
+              })
+            )
       if (!connection) {
         return yield* Effect.fail(errors.NOT_FOUND())
       }

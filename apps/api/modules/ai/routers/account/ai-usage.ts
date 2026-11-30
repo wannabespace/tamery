@@ -1,9 +1,9 @@
+import { db } from '@tamery/db'
 import { aiUsage as aiUsageTable } from '@tamery/db/schema'
 import { and, count, desc, eq, gte, lte, sql, sum } from 'drizzle-orm'
 import { Schema } from 'effect'
 
 import { authMiddleware, orpc } from '~/orpc'
-import { Db } from '~/platform/db'
 
 const month = sql<string>`to_char(date_trunc('month', ${aiUsageTable.createdAt}), 'YYYY-MM')`
 
@@ -15,9 +15,8 @@ export const aiUsage = orpc
       to: Schema.optionalKey(Schema.Date),
     })
   )
-  .effect(function* aiUsageHandler({ context, input }) {
-    const db = yield* Db
-    return yield* db
+  .handler(({ context, input }) =>
+    db
       .select({
         calls: count(),
         cost: sum(aiUsageTable.cost).mapWith(Number),
@@ -36,4 +35,4 @@ export const aiUsage = orpc
       )
       .groupBy(month, aiUsageTable.ownKey)
       .orderBy(desc(month), aiUsageTable.ownKey)
-  })
+  )

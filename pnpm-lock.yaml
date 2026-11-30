@@ -209,9 +209,6 @@ catalogs:
     '@effect/platform-node':
       specifier: 4.1.7
       version: 4.1.7
-    '@effect/sql-pg':
-      specifier: 4.1.7
-      version: 4.1.7
     '@faker-js/faker':
       specifier: ^10.6.0
       version: 10.6.0
@@ -474,7 +471,7 @@ catalogs:
       specifier: ^4.4.0
       version: 4.4.0
     drizzle-kit:
-      specifier: ^1.0.0-rc.6
+      specifier: 1.0.0-rc.5-ab785fc
       version: 1.0.0-rc.5-ab785fc
     drizzle-orm:
       specifier: 1.0.0-rc.6
@@ -790,9 +787,6 @@ importers:
       '@effect/platform-node':
         specifier: 'catalog:'
         version: 4.1.7(effect@4.1.7)(redis@6.3.1(@opentelemetry/api@1.9.1))
-      '@effect/sql-pg':
-        specifier: 'catalog:'
-        version: 4.1.7(effect@4.1.7)
       '@ip-location-db/dbip-city-mmdb':
         specifier: 'catalog:'
         version: 2.3.2026060513
@@ -12715,6 +12709,7 @@ snapshots:
   '@effect/sql-pg@4.1.7(effect@4.1.7)':
     dependencies:
       effect: 4.1.7
+    optional: true
 
   '@electron-internal/extract-zip@1.0.5': {}
 

@@ -38,17 +38,20 @@ const make = Effect.gen(function* makeAiUsage() {
 
   const getWorkspaceIdFromChat = (chatId: string) =>
     db
-      .select({ workspaceId: connections.workspaceId })
-      .from(chats)
-      .innerJoin(
-        connectionsResources,
-        eq(chats.connectionResourceId, connectionsResources.id)
+      .use((query) =>
+        query
+          .select({ workspaceId: connections.workspaceId })
+          .from(chats)
+          .innerJoin(
+            connectionsResources,
+            eq(chats.connectionResourceId, connectionsResources.id)
+          )
+          .innerJoin(
+            connections,
+            eq(connectionsResources.connectionId, connections.id)
+          )
+          .where(eq(chats.id, chatId))
       )
-      .innerJoin(
-        connections,
-        eq(connectionsResources.connectionId, connections.id)
-      )
-      .where(eq(chats.id, chatId))
       .pipe(Effect.map(([row]) => row?.workspaceId ?? null))
 
   const recordUsage = Effect.fn(function* recordUsage(record: AiUsageRecord) {

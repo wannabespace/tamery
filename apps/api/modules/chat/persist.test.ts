@@ -24,19 +24,19 @@ const query = {
         config: Parameters<typeof built.query.chatsMessages.findFirst>[0]
       ) => {
         lookups.push(built.query.chatsMessages.findFirst(config).toSQL())
-        return Effect.void
+        return Promise.resolve()
       },
     },
   },
   select: () => ({
     from: () => ({
-      innerJoin: () => ({ where: () => Effect.succeed(stored) }),
+      innerJoin: () => ({ where: () => Promise.resolve(stored) }),
     }),
   }),
   update: () => ({
     set: (value: unknown) => {
       updates.push(value)
-      return { where: () => ({ returning: () => Effect.succeed([]) }) }
+      return { where: () => ({ returning: () => Promise.resolve([]) }) }
     },
   }),
 }
@@ -49,9 +49,9 @@ const chatPersist = await ManagedRuntime.make(
     Layer.provide(
       Layer.mergeAll(
         Layer.succeed(Db, {
-          ...query,
-          transaction: (run: () => unknown) => run(),
-        } as never),
+          transaction: (run) => run,
+          use: (use) => Effect.promise(() => use(query as never)),
+        }),
         Layer.succeed(ChatCompaction, {} as never),
         Layer.succeed(Publisher, () => ({ publish: mock() }) as never)
       )

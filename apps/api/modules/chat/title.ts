@@ -37,17 +37,19 @@ const make = Effect.gen(function* makeChatTitle() {
           return
         }
 
-        const [updated] = yield* db
-          .update(chats)
-          .set({ title: redactSecrets(title) })
-          .where(
-            and(
-              eq(chats.id, data.chatId),
-              eq(chats.userId, data.userId),
-              isNull(chats.title)
+        const [updated] = yield* db.use((query) =>
+          query
+            .update(chats)
+            .set({ title: redactSecrets(title) })
+            .where(
+              and(
+                eq(chats.id, data.chatId),
+                eq(chats.userId, data.userId),
+                isNull(chats.title)
+              )
             )
-          )
-          .returning()
+            .returning()
+        )
 
         if (updated) {
           chatEvents.publish(data.userId, {

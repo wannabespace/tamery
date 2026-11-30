@@ -8,7 +8,7 @@ import { Db } from '~/platform/db'
 import { runtime } from '~/runtime'
 
 const checkDatabase = Effect.andThen(Db, (db) =>
-  db.execute(sql`select 1`)
+  db.use((query) => query.execute(sql`select 1`))
 ).pipe(
   Effect.as(true),
   Effect.catchCause((cause) =>

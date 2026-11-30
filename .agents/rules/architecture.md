@@ -5,7 +5,7 @@
 | API layer | oRPC, not REST or tRPC (`api.md`). |
 | Effect | API code, module by module, and the app's query transport, Machine, sync, saved connections, device key and SQL runner on one runtime, `src/lib/runtime.ts` (`effect.md`); everything else stays on promises. |
 | Client state | TanStack DB collections, not Zustand or React Context for data. `useLiveQuery({ query })`; `queryKey` only for `.fn.where`/opaque queries or a measured hot path. |
-| Cloud DB ORM | Drizzle (`packages/db`), not raw SQL or Prisma. |
+| Cloud DB ORM | Drizzle (`packages/db`) on `pg`, not raw SQL or Prisma; the API too, never drizzle's Effect driver (`effect.md` → Database). |
 | Runtime | Bun for servers; Node 22+ as fallback. |
 | Testing | Bun test for unit tests, Playwright for E2E. |
 | Schemas | zod everywhere except Effect code, which uses Effect Schema (`effect.md`). Objects strip unknown keys, never loose: input never smuggles a column into `.set()`. |

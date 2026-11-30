@@ -32,10 +32,10 @@ const connection = () => ({
 })
 const db = {
   query: {
-    connections: { findFirst: () => Effect.succeed(connection()) },
+    connections: { findFirst: () => Promise.resolve(connection()) },
     connectionsResources: {
       findFirst: () =>
-        Effect.succeed({ connection: connection(), name: 'other database' }),
+        Promise.resolve({ connection: connection(), name: 'other database' }),
     },
   },
 }
@@ -75,9 +75,9 @@ const resolve = (
           decrypt: () => Effect.succeed(stored.connectionString),
         } as never),
         EffectContext.add(Db, {
-          ...db,
-          transaction: (run: () => unknown) => run(),
-        } as never)
+          transaction: (run) => run,
+          use: (query) => Effect.promise(() => query(db as never)),
+        })
       ) as Context['effect/context'],
       headers: new Headers({ 'x-proxy-token': 'secret' }),
       isAppOutdated: false,

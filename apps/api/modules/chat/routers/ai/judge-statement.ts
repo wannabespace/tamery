@@ -56,10 +56,12 @@ export const judgeStatement = orpc
   )
   .effect(function* judgeStatementHandler({ context, input, signal }) {
     const db = yield* Db
-    const chat = yield* db.query.chats.findFirst({
-      columns: { connectionResourceId: true },
-      where: { id: { eq: input.chatId }, userId: { eq: context.user.id } },
-    })
+    const chat = yield* db.use((query) =>
+      query.query.chats.findFirst({
+        columns: { connectionResourceId: true },
+        where: { id: { eq: input.chatId }, userId: { eq: context.user.id } },
+      })
+    )
     if (!chat) {
       return null
     }

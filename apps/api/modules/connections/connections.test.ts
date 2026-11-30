@@ -14,7 +14,7 @@ const query = {
   query: {
     connections: {
       findFirst: () =>
-        Effect.succeed({
+        Promise.resolve({
           connectionString: 'encrypted',
           isPasswordExists: true,
           updatedAt: SERVER_VERSION,
@@ -30,9 +30,9 @@ const connections = await ManagedRuntime.make(
     Layer.provide(
       Layer.mergeAll(
         Layer.succeed(Db, {
-          ...query,
-          transaction: (run: () => unknown) => run(),
-        } as never),
+          transaction: (run) => run,
+          use: (run) => Effect.promise(() => run(query as never)),
+        }),
         Layer.succeed(EncryptionKeys, {
           decrypt: () => Effect.succeed('postgres://new-host'),
         } as never),

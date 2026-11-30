@@ -21,11 +21,13 @@ const make = Effect.gen(function* makeQueries() {
       input: Omit<Insert, 'updatedAt' | 'userId'>
     ) {
       yield* resources.requireMember(userId, input.connectionResourceId)
-      const [inserted] = yield* db
-        .insert(queries)
-        .values({ ...input, userId })
-        .onConflictDoNothing()
-        .returning()
+      const [inserted] = yield* db.use((query) =>
+        query
+          .insert(queries)
+          .values({ ...input, userId })
+          .onConflictDoNothing()
+          .returning()
+      )
       if (inserted) {
         yield* Effect.sync(() => {
           queryEvents.publish(userId, { type: 'insert', value: inserted })
@@ -34,15 +36,19 @@ const make = Effect.gen(function* makeQueries() {
       return inserted
     }),
     list: (userId: string) =>
-      db
-        .select()
-        .from(queries)
-        .where(eq(queries.userId, userId))
-        .orderBy(desc(queries.createdAt)),
+      db.use((query) =>
+        query
+          .select()
+          .from(queries)
+          .where(eq(queries.userId, userId))
+          .orderBy(desc(queries.createdAt))
+      ),
     remove: Effect.fn(function* remove(userId: string, id: string) {
-      yield* db
-        .delete(queries)
-        .where(and(eq(queries.userId, userId), eq(queries.id, id)))
+      yield* db.use((query) =>
+        query
+          .delete(queries)
+          .where(and(eq(queries.userId, userId), eq(queries.id, id)))
+      )
       yield* Effect.sync(() => {
         queryEvents.publish(userId, { key: id, type: 'delete' })
       })
@@ -51,11 +57,13 @@ const make = Effect.gen(function* makeQueries() {
       userId: string,
       { id, ...changes }: { id: string; name?: string }
     ) {
-      const [updated] = yield* db
-        .update(queries)
-        .set({ ...changes, updatedAt: new Date() })
-        .where(and(eq(queries.id, id), eq(queries.userId, userId)))
-        .returning()
+      const [updated] = yield* db.use((query) =>
+        query
+          .update(queries)
+          .set({ ...changes, updatedAt: new Date() })
+          .where(and(eq(queries.id, id), eq(queries.userId, userId)))
+          .returning()
+      )
       if (!updated) {
         return yield* Effect.fail(new SavedQueryNotFound())
       }

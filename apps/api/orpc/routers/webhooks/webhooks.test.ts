@@ -1,8 +1,7 @@
-import { beforeEach, expect, mock, test } from 'bun:test'
+import { beforeEach, expect, mock, spyOn, test } from 'bun:test'
 import { createHmac } from 'node:crypto'
 import process from 'node:process'
 
-import { Effect } from 'effect'
 import { Stripe } from 'stripe'
 
 const STRIPE_WEBHOOK_SECRET = 'whsec_test'
@@ -47,7 +46,7 @@ Object.assign(process.env, {
 })
 
 mock.module('~/modules/chat/encrypt-titles', () => ({
-  encryptChatTitles: Effect.void,
+  encryptChatTitles: () => Promise.resolve(),
 }))
 
 const sendEmail = mock(() => Promise.resolve({ error: null }))
@@ -75,13 +74,7 @@ const runtime = ManagedRuntime.make(
     Layer.provideMerge(
       Layer.mergeAll(
         BackgroundWork.layer,
-        Layer.succeed(Db, {
-          select: () => ({
-            from: () => ({
-              where: () => ({ limit: () => Effect.succeed([]) }),
-            }),
-          }),
-        } as never),
+        Db.layer,
         Emails.layer,
         StripeService.layer
       )
@@ -106,6 +99,7 @@ const services = await runtime.context()
 mock.module('~/runtime', () => ({ runtime, services }))
 
 const { default: api } = await import('~/index')
+const { db } = await import('@tamery/db')
 
 beforeEach(() => {
   createRelease.mockClear()
@@ -146,6 +140,10 @@ const postStripe = async (secret: string) =>
   })
 
 test('Stripe: a signed event reaches its handler through the HTTP API', async () => {
+  spyOn(db, 'select').mockReturnValue({
+    from: () => ({ where: () => ({ limit: () => Promise.resolve([]) }) }),
+  } as never)
+
   const response = await postStripe(STRIPE_WEBHOOK_SECRET)
 
   expect(response.status).toBe(200)

@@ -28,18 +28,20 @@ export const attachStream = orpc
     const stream = await runtime.runPromise(
       Effect.gen(function* attachTurn() {
         const db = yield* Db
-        const owned = yield* db.query.chats.findFirst({
-          columns: {
-            compactAt: true,
-            connectionResourceId: true,
-            parentChatId: true,
-            title: true,
-          },
-          where: {
-            id: { eq: input.chatId },
-            userId: { eq: context.user.id },
-          },
-        })
+        const owned = yield* db.use((query) =>
+          query.query.chats.findFirst({
+            columns: {
+              compactAt: true,
+              connectionResourceId: true,
+              parentChatId: true,
+              title: true,
+            },
+            where: {
+              id: { eq: input.chatId },
+              userId: { eq: context.user.id },
+            },
+          })
+        )
         if (!owned) {
           return null
         }
