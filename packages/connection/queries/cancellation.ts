@@ -49,7 +49,7 @@ const make = Effect.gen(function* makeRunningQueries() {
           settled.pipe(
             Effect.onInterrupt(() =>
               cancel.pipe(
-                Effect.tapError(() => Effect.sync(register)),
+                Effect.onError(() => Effect.sync(register)),
                 Effect.orDie
               )
             ),

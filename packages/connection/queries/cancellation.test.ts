@@ -3,6 +3,7 @@ import { expect, test } from 'bun:test'
 import { Dialect } from '@tamery/shared/enums/connection-type'
 import { Cause, Effect, ManagedRuntime } from 'effect'
 
+import { isDriverError } from '../errors/errors'
 import { toDriverError } from '../errors/to-driver-error'
 import { RunningQueries } from './cancellation'
 
@@ -82,7 +83,11 @@ test('a driver that throws before returning its promise fails as a driver error'
     )
   )
 
-  expect(exit._tag === 'Failure' && Cause.hasFails(exit.cause)).toBe(true)
+  expect(
+    exit._tag === 'Failure' &&
+      Cause.hasFails(exit.cause) &&
+      isDriverError(Cause.squash(exit.cause))
+  ).toBe(true)
 })
 
 test('an interrupted run never cancels a later run of the same id', async () => {
