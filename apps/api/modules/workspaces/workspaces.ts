@@ -17,10 +17,10 @@ import { and, asc, eq, inArray, notInArray, sql } from 'drizzle-orm'
 import { Context, Effect, Layer } from 'effect'
 import { nanoid } from 'nanoid'
 
+import { BackgroundWork } from '~/platform/background'
 import { Db } from '~/platform/db'
 
 import { EncryptionKeys } from './encryption-keys'
-import { publishToUsers } from './publish'
 import { hasEditorRole, memberWorkspaces } from './scope'
 
 const DEFAULT_WORKSPACE_NAME = 'Personal'
@@ -36,6 +36,7 @@ const updatedAt =
 const make = Effect.gen(function* makeWorkspaces() {
   const db = yield* Db
   const keys = yield* EncryptionKeys
+  const background = yield* BackgroundWork
 
   const getDefaultId = (userId: string) =>
     db
@@ -76,6 +77,21 @@ const make = Effect.gen(function* makeWorkspaces() {
       .from(members)
       .where(eq(members.workspaceId, workspaceId))
       .pipe(Effect.map((rows) => rows.map((row) => row.userId)))
+
+  const publishToUsers = <TPayload extends object>(
+    publisher: Publisher<Record<string, TPayload>>,
+    userIds: string[],
+    payloads: TPayload[]
+  ) =>
+    background.fork(
+      Effect.tryPromise(() =>
+        Promise.all(
+          userIds.flatMap((userId) =>
+            payloads.map((payload) => publisher.publish(userId, payload))
+          )
+        )
+      )
+    )
 
   return {
     create: (userId: string, name: string) =>
@@ -159,8 +175,11 @@ const make = Effect.gen(function* makeWorkspaces() {
       payload: TPayload
     ) =>
       memberIds(workspaceId).pipe(
-        Effect.map((userIds) => publishToUsers(publisher, userIds, [payload]))
+        Effect.andThen((userIds) =>
+          publishToUsers(publisher, userIds, [payload])
+        )
       ),
+    publishToUsers,
     rename: (userId: string, workspaceId: string, name: string) =>
       db
         .update(workspaces)

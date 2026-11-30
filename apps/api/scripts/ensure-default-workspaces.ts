@@ -5,6 +5,7 @@ import { and, eq, exists, not, sql } from 'drizzle-orm'
 import { Effect, Layer } from 'effect'
 
 import { Workspaces, workspacesLayer } from '~/modules/workspaces'
+import { BackgroundWork } from '~/platform/background'
 import { Db } from '~/platform/db'
 
 const created = await Effect.runPromise(
@@ -35,7 +36,13 @@ const created = await Effect.runPromise(
       { concurrency: 'unbounded' }
     )
     return usersWithoutWorkspace.length
-  }).pipe(Effect.provide(workspacesLayer.pipe(Layer.provideMerge(Db.layer))))
+  }).pipe(
+    Effect.provide(
+      workspacesLayer.pipe(
+        Layer.provideMerge(Layer.mergeAll(BackgroundWork.layer, Db.layer))
+      )
+    )
+  )
 )
 
 console.log(`Created a default workspace for ${created} users.`)

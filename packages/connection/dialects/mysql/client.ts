@@ -35,9 +35,18 @@ const refusesTls = (error: unknown) =>
 
 const openPool = Effect.fn(function* openPool(connectionString: string) {
   const { searchParams, ...config } = getDriverConfig(connectionString)
-  const ssl = yield* Effect.try({
+  const { ssl, tls } = yield* Effect.try({
     catch: (cause) => toDriverError(Dialect.MySQL, cause),
-    try: () => parseSSLConfig(searchParams),
+    try: () => {
+      const parsed = parseSSLConfig(searchParams)
+      return {
+        ssl: parsed,
+        tls:
+          parsed === false
+            ? undefined
+            : readSSLFiles(parsed ?? defaultSSLConfig),
+      }
+    },
   })
   const tunnel = yield* forwarding.open(Dialect.MySQL, connectionString)
   const conf: PoolOptions = {
@@ -47,7 +56,7 @@ const openPool = Effect.fn(function* openPool(connectionString: string) {
     connectionLimit: 1,
     dateStrings: true,
     supportBigNumbers: true,
-    ...(ssl !== false && { ssl: readSSLFiles(ssl ?? defaultSSLConfig) }),
+    ...(tls && { ssl: tls }),
   }
 
   const retriesWithoutTls = ssl === undefined && (tunnel?.encrypted ?? true)
