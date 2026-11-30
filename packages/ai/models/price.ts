@@ -1,5 +1,5 @@
 import type { LanguageModelUsage } from 'ai'
-import { Effect, Schema } from 'effect'
+import { Effect, Option, Schema } from 'effect'
 import { memoize } from 'memoza'
 
 const LITELLM_PRICES_URL =
@@ -53,10 +53,12 @@ const OpenRouterPricing = Schema.Struct({
 const decodeOpenRouterModels = Schema.decodeUnknownSync(
   Schema.Struct({
     data: Schema.Array(
-      Schema.Struct({ id: Schema.String, pricing: OpenRouterPricing })
+      Schema.Struct({ id: Schema.String, pricing: Schema.Unknown })
     ),
   })
 )
+
+const decodePricing = Schema.decodeUnknownOption(OpenRouterPricing)
 
 export const fetchOpenRouterPrices = memoize(
   async () => {
@@ -116,7 +118,9 @@ const openRouterPrice = Effect.fn(function* openRouterPrice(
   const catalog = yield* Effect.promise(() =>
     fetchOpenRouterPrices().catch(() => null)
   )
-  const pricing = catalog?.get(modelId.replace(/:.*$/u, ''))
+  const pricing = Option.getOrUndefined(
+    decodePricing(catalog?.get(modelId.replace(/:.*$/u, '')))
+  )
   return pricing ? activePricing(pricing, new Date(), promptTokens) : null
 })
 

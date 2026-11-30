@@ -302,7 +302,6 @@ export const RESUMABLE_TOOLS: ReadonlySet<string> = new Set<
   'combine',
   'describe_table',
   'explain',
-  'export_result',
   'list_connections',
   'list_tables',
   'query',
