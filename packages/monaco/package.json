@@ -20,7 +20,7 @@
     "@tamery/sql": "workspace:*",
     "@tamery/ui": "workspace:*",
     "@types/react": "catalog:",
-    "better-result": "catalog:",
+    "effect": "catalog:",
     "monaco-editor": "catalog:",
     "react": "catalog:"
   },

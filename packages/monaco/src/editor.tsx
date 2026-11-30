@@ -4,7 +4,7 @@ import { formatXml } from '@tamery/shared/xml'
 import { ResizablePin } from '@tamery/ui/components/custom/resizable'
 import { useMountedEffect } from '@tamery/ui/hookas/use-mounted-effect'
 import { resolvedTheme } from '@tamery/ui/theme-store'
-import { Result } from 'better-result'
+import { Result } from 'effect'
 import * as monaco from 'monaco-editor'
 import type { RefObject } from 'react'
 import { useEffect, useEffectEvent, useRef } from 'react'
@@ -136,9 +136,11 @@ export const Monaco = ({
     if (editorLanguage?.includes('json')) {
       initialValue = Result.try(() =>
         JSON.stringify(JSON.parse(value), null, 2)
-      ).unwrapOr(value)
+      ).pipe(Result.getOrElse(() => value))
     } else if (editorLanguage?.includes('xml')) {
-      initialValue = Result.try(() => formatXml(value)).unwrapOr(value)
+      initialValue = Result.try(() => formatXml(value)).pipe(
+        Result.getOrElse(() => value)
+      )
     }
     return {
       automaticLayout: true,

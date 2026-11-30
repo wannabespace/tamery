@@ -10,6 +10,6 @@
     "@mongodb-js/mongodb-constants": "catalog:",
     "@tamery/configs": "workspace:*",
     "acorn": "catalog:",
-    "better-result": "catalog:"
+    "effect": "catalog:"
   }
 }

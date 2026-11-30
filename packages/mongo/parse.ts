@@ -1,6 +1,6 @@
 import type { AnyNode, Expression, MemberExpression } from 'acorn'
 import { parse } from 'acorn'
-import { Result } from 'better-result'
+import { Result } from 'effect'
 
 import type {
   CollectionMethod,
@@ -187,13 +187,13 @@ export const parseScript = (text: string) => {
       sourceType: 'script',
     })
   )
-  if (parsed.isErr()) {
-    const { cause } = parsed.error
+  if (Result.isFailure(parsed)) {
+    const cause = parsed.failure
     return fail(
       `This is not MongoDB shell syntax (${cause instanceof Error ? cause.message : String(cause)}).`
     )
   }
-  return parsed.value.body.flatMap((statement) => {
+  return parsed.success.body.flatMap((statement) => {
     if (statement.type === 'EmptyStatement') {
       return []
     }

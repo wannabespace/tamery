@@ -2,7 +2,6 @@ import { createORPCClient } from '@orpc/client'
 import { RPCLink } from '@orpc/client/fetch'
 import type { ORPCRouter } from '@tamery/api/orpc/routers'
 import { getRequest } from '@tanstack/react-start/server'
-import { Result } from 'better-result'
 import { z } from 'zod'
 
 const cookie = () => getRequest().headers.get('cookie') ?? ''
@@ -20,14 +19,13 @@ const sessionResponse = z
   .nullable()
 
 export const getSessionUser = async () => {
-  const response = await Result.tryPromise(async () => {
-    const answer = await fetch(
-      `${import.meta.env.VITE_PUBLIC_API_URL}/auth/get-session`,
-      { headers: { cookie: cookie() } }
-    )
-    return answer.ok ? answer.json() : null
-  })
-  const session = sessionResponse.safeParse(response.unwrapOr(null))
+  const answer = await fetch(
+    `${import.meta.env.VITE_PUBLIC_API_URL}/auth/get-session`,
+    { headers: { cookie: cookie() } }
+  ).catch(() => null)
+  const session = sessionResponse.safeParse(
+    answer?.ok ? await answer.json().catch(() => null) : null
+  )
   if (!session.success || !session.data) {
     return null
   }

@@ -58,6 +58,12 @@ describe('parseScript', () => {
   ])('refuses %j', (text) => {
     expect(() => parseScript(text)).toThrow()
   })
+
+  it('names the syntax error acorn found', () => {
+    expect(() => parseScript('db.users.find(')).toThrow(
+      'This is not MongoDB shell syntax (Unexpected token (1:14)).'
+    )
+  })
 })
 
 const insert = (document: string, collection = 'users') =>

@@ -100,7 +100,6 @@ catalog:
   babel-plugin-react-compiler: ^1.0.0
   better-auth: ^1.7.27
   better-auth-harmony: ^1.3.2
-  better-result: ^3.0.1
   blobatar: ^2.7.0
   bson: ^7.3.4
   change-case: ^5.4.4

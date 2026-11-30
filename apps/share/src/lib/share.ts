@@ -5,7 +5,6 @@ import { sharePage, shareToken } from '@tamery/shared/share'
 import { valueToText } from '@tamery/shared/value-text'
 import { notFound } from '@tanstack/react-router'
 import { createServerFn } from '@tanstack/react-start'
-import { Result } from 'better-result'
 import { z } from 'zod'
 
 import { proxy } from './proxy'
@@ -85,15 +84,18 @@ const rememberUnlock = createServerFn({ method: 'POST' })
   })
 
 // WARN: Call from the browser, never a server function: the proxy locks out wrong guesses by the caller's address.
-export const unlockShare = async (data: { id: string; password: string }) => {
+export const unlockShare = async (data: {
+  id: string
+  password: string
+}): Promise<string | null> => {
   const { data: unlocked, definedError } = await safe(proxy.shares.unlock(data))
 
   if (!unlocked) {
-    return Result.err(definedError?.message ?? UNAVAILABLE)
+    return definedError?.message ?? UNAVAILABLE
   }
 
   if (unlocked.token) {
     await rememberUnlock({ data: { id: data.id, token: unlocked.token } })
   }
-  return Result.ok()
+  return null
 }

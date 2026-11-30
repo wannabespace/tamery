@@ -15,7 +15,6 @@
     "@tanstack/react-router": "catalog:",
     "@tanstack/react-router-ssr-query": "catalog:",
     "@tanstack/react-start": "catalog:",
-    "better-result": "catalog:",
     "date-fns": "catalog:",
     "motion": "catalog:",
     "nitro": "catalog:",
