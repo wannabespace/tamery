@@ -86,7 +86,6 @@ mock.module('./publishers', () => ({
 }))
 const config = {
   API_URL: 'https://api.test',
-  ENCRYPTION_SECRET: Redacted.make('test-encryption-secret-of-32-chars'),
   NODE_ENV: 'test',
   S3_ACCESS_KEY_ID: 'key',
   S3_BUCKET: 'bucket',

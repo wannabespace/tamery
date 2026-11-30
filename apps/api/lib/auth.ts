@@ -357,16 +357,15 @@ export const auth = betterAuth({
       const { session } = ctx.context.session
 
       if (desktopVersion) {
-        const { userId } = session
-        const claimed = await redis.set(`desktop-version:${userId}`, '1', {
-          condition: 'NX',
-          expiration: { type: 'EX', value: DESKTOP_VERSION_TTL },
-        })
-        if (claimed) {
+        const key = `desktop-version:${session.userId}`
+        if (!(await redis.exists(key))) {
           await db
             .update(users)
             .set({ desktopVersion })
-            .where(eq(users.id, userId))
+            .where(eq(users.id, session.userId))
+          await redis.set(key, '1', {
+            expiration: { type: 'EX', value: DESKTOP_VERSION_TTL },
+          })
         }
       }
     }),

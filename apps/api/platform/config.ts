@@ -9,7 +9,6 @@ const fields = {
   BANNER_TEXT: Schema.optionalKey(Schema.String),
   BETTER_AUTH_SECRET: longSecret,
   CONTEXT7_API_KEY: secret,
-  ENCRYPTION_SECRET: secret,
   EXA_API_KEY: secret,
   GITHUB_CLIENT_ID: Schema.String,
   GITHUB_CLIENT_SECRET: secret,

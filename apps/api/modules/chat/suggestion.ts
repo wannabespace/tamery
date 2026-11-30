@@ -68,11 +68,9 @@ const make = Effect.gen(function* makeChatSuggestion() {
         }
       }).pipe(
         Effect.catchCause((cause) =>
-          Effect.sync(() =>
-            logProviderError(
-              `chat suggestion ${data.chatId}`,
-              Cause.squash(cause)
-            )
+          logProviderError(
+            `chat suggestion ${data.chatId}`,
+            Cause.squash(cause)
           )
         )
       ),

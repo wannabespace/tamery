@@ -19,6 +19,7 @@ import { encryptChatTitles } from '~/modules/chat/encrypt-titles'
 import { createContext } from '~/orpc/context'
 import { ERROR_STATUS_MAP } from '~/orpc/errors'
 import { router } from '~/orpc/routers'
+import { BackgroundWork } from '~/platform/background'
 import { ApiConfig } from '~/platform/config'
 import { attachmentsRouter } from '~/routers/attachments'
 import { healthRouter } from '~/routers/health'
@@ -27,6 +28,7 @@ import type { AppVariables } from '~/variables'
 
 const emails = Context.get(services, Emails)
 const config = Context.get(services, ApiConfig)
+const background = Context.get(services, BackgroundWork)
 
 const errorLogData = (error: unknown) => ({
   cause: error instanceof Error ? error.cause : undefined,
@@ -166,17 +168,19 @@ const app = new Hono<{
       (status >= 500 || !path.startsWith('/auth/')) &&
       config.ALERTS_EMAIL
     ) {
-      runtime.runFork(
-        emails.send({
-          props: {
-            service: 'API',
-            text: JSON.stringify(logInfo, null, 2),
-          },
-          // WARN: Path only: a query can carry a credential, such as an attachment link's signature.
-          subject: `Alert from API: ${status} ${method} ${path}`,
-          template: 'Alert',
-          to: config.ALERTS_EMAIL,
-        })
+      runtime.runSync(
+        background.fork(
+          emails.send({
+            props: {
+              service: 'API',
+              text: JSON.stringify(logInfo, null, 2),
+            },
+            // WARN: Path only: a query can carry a credential, such as an attachment link's signature.
+            subject: `Alert from API: ${status} ${method} ${path}`,
+            template: 'Alert',
+            to: config.ALERTS_EMAIL,
+          })
+        )
       )
     }
 

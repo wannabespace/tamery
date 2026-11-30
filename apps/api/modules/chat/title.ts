@@ -59,9 +59,7 @@ const make = Effect.gen(function* makeChatTitle() {
         }
       }).pipe(
         Effect.catchCause((cause) =>
-          Effect.sync(() =>
-            logProviderError(`chat title ${data.chatId}`, Cause.squash(cause))
-          )
+          logProviderError(`chat title ${data.chatId}`, Cause.squash(cause))
         )
       ),
   }

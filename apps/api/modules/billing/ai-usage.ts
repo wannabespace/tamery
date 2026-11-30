@@ -69,7 +69,7 @@ const make = Effect.gen(function* makeAiUsage() {
     })
   })
 
-  return createAiUsage(recordUsage)
+  return yield* createAiUsage(recordUsage)
 })
 
 export class AiUsage extends Context.Service<

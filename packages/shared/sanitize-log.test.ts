@@ -127,4 +127,33 @@ describe('jsonLogger', () => {
       path: '/rpc/queries/run',
     })
   })
+
+  it('redacts the fields of a failure and a defect before it renders the cause', () => {
+    const lines: unknown[] = []
+    const stderr = spyOn(console, 'error').mockImplementation((line) => {
+      lines.push(line)
+    })
+    const query = new Error('Failed query: select 1\nparams: SESSIONTOKEN')
+    Effect.runSync(
+      Effect.fail({ apiKey: 'sk-live', password: 'hunter2' }).pipe(
+        Effect.catchCause((cause) => Effect.logError('failed', cause)),
+        Effect.andThen(
+          Effect.die(query).pipe(
+            Effect.catchCause((cause) => Effect.logError('died', cause))
+          )
+        ),
+        Effect.provide(Logger.layer([jsonLogger(false)]))
+      )
+    )
+    stderr.mockRestore()
+
+    expect(lines).toHaveLength(2)
+    for (const line of lines) {
+      expect(String(line)).not.toContain('hunter2')
+      expect(String(line)).not.toContain('sk-live')
+      expect(String(line)).not.toContain('SESSIONTOKEN')
+    }
+    expect(String(lines[0])).toContain('[REDACTED]')
+    expect(String(lines[1])).toContain('Failed query: select 1')
+  })
 })

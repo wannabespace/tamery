@@ -8,6 +8,7 @@ import { v7 } from 'uuid'
 import { CHAT_LIMITS } from '../limits'
 import type { AppUIMessage } from '../message'
 import { logProviderError } from '../provider-error'
+import { redisSubscriber } from '../redis-subscriber'
 import type { ChatStepInput } from './chat-step'
 import { streamChatStep } from './chat-step'
 
@@ -43,21 +44,7 @@ type ChatStreamInput = Omit<
 const make = Effect.gen(function* makeChatStream() {
   const { client: redis } = yield* NodeRedis.NodeRedis
   const runSync = Effect.runSyncWith(yield* Effect.context<never>())
-  const subscriber = yield* Effect.acquireRelease(
-    Effect.sync(() =>
-      redis
-        .duplicate()
-        .on('error', (cause) =>
-          runSync(Effect.logWarning('chat stream subscriber error', cause))
-        )
-    ),
-    (connection) =>
-      Effect.promise(async () => {
-        if (connection.isOpen) {
-          await connection.close()
-        }
-      })
-  )
+  const subscriber = yield* redisSubscriber
 
   const resumable = createResumableUIMessageStream({
     adapter: createRedisAdapter({ publisher: redis, subscriber }),
@@ -157,7 +144,7 @@ const make = Effect.gen(function* makeChatStream() {
               limits: CHAT_LIMITS.message,
               onEnd: data.onFinish,
               onError: (error) => {
-                logProviderError(`chat stream ${id}`, error)
+                runSync(logProviderError(`chat stream ${id}`, error))
                 return 'Something went wrong while generating the answer.'
               },
             })
