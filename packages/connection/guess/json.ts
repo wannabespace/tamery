@@ -1,4 +1,4 @@
-import { Result } from 'better-result'
+import { Result } from 'effect'
 import JSON5 from 'json5'
 
 import { partsOfVariables } from './env'
@@ -65,7 +65,7 @@ export const guessJson = (text: string): DatabaseGuess | null => {
         .replaceAll(/process\.env\.\w+\s*(?:\|\||\?\?)\s*/gu, '')
         .replaceAll(/process\.env\.\w+/gu, 'null')
     )
-  ).unwrapOr(null)
+  ).pipe(Result.getOrNull)
   let fallback: GuessedParts | null = null
   const visit = (
     value: unknown,

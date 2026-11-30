@@ -15,7 +15,7 @@ import { ConnectionType, Provider } from '@tamery/shared/enums/connection-type'
 import { SyncType } from '@tamery/shared/enums/sync-type'
 import { pick } from '@tamery/shared/utils'
 import { useAppForm } from '@tamery/ui/components/tanstack-form'
-import { Result } from 'better-result'
+import { Result } from 'effect'
 import { useState } from 'react'
 import { z } from 'zod'
 
@@ -188,7 +188,7 @@ export const getFoundDatabase = (values: ConnectionFormValues) => {
         connectionParts.format(getParts(values)),
         foundDatabase.connectionString
       )
-    ).unwrapOr(false)
+    ).pipe(Result.getOrElse(() => false))
   return sameServer ? foundDatabase : null
 }
 

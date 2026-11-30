@@ -169,7 +169,7 @@ If a dependency owns the concern (retry, fallback, queueing, ordering, ids, stre
 | `keydown` / `onKeyDown` | `useShortcut(s)`, else `@tanstack/react-hotkeys`; typed characters: `useTypedCharacter` |
 | App-wide event | `globalHooks` |
 | System notification | `notifications.notify` |
-| `try`/`catch` fallback | `Result.try` / `Result.tryPromise` |
+| `try`/`catch` fallback | `Result.try`; async in an `effect` workspace: `Effect.tryPromise` + `Effect.result` / `orElseSucceed`, else `Result.tryPromise` |
 | Empty `catch` | `silently` |
 | `pick`, `omit`, typed entries, list equality, search, push-if-absent | `@tamery/shared/utils` |
 | `n === 1 ? '' : 's'` | `plural` |

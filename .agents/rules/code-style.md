@@ -46,7 +46,7 @@ A kept warning is one comment starting with `WARN:` (`// WARN: …`, `/** WARN: 
 - `import { z } from 'zod'`, never a subpath or `* as z`.
 - An Effect schema inside zod is `z.custom<T>(Schema.is(x))`, unioned in Effect (one definition, no drift); a Standard Schema consumer gets `Schema.toStandardSchemaV1(x)`.
 - `useState` freezing a first-render value: `const [thing] =` under `// oxlint-disable-next-line react/hook-use-state -- <reason>`; never keep a setter alive to please lint.
-- Empty `catch` and fallback `try`: `architecture.md` → Reach for the library. `Result.try`/`tryPromise` take an arrow (the thunk gets a context argument); their `UnhandledException` message is prefixed, so read `error.cause` via `toError` (`@tamery/shared/utils`).
+- Empty `catch` and fallback `try`: `architecture.md` → Reach for the library. A workspace on `effect` takes `Result` from it, never `better-result`. Thunks are arrows (they get a context or signal argument); `better-result`'s `UnhandledException` and `Effect.tryPromise`'s `UnknownError` keep the throw in `cause`: read it via `toError` (`@tamery/shared/utils`).
 - **One object per concept** for operations sharing state or a key builder (`activeStream = { claim, get, key, release }`); independent helpers stay flat.
 - **Inline a one-caller helper** unless reused, recursive or needed for `complexity`; default prop values stay hoisted consts.
 - **Inline a wrapper that only renames a call**, at any caller count, unless the function is the value (callback, getter) or its signature adds types.

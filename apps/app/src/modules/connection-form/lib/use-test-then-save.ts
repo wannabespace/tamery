@@ -6,7 +6,7 @@ import { getDialect } from '@tamery/shared/enums/connection-type'
 import type { SyncType } from '@tamery/shared/enums/sync-type'
 import { toError } from '@tamery/shared/utils'
 import { useMutation } from '@tanstack/react-query'
-import { Result } from 'better-result'
+import { Effect, Result } from 'effect'
 import { useRef } from 'react'
 import { toast } from 'sonner'
 
@@ -40,16 +40,16 @@ export const useTestThenSave = (mode: FormMode, onSave: OnSave) => {
       runsOn: RunsOn
     }) => runtime.runPromise(testConnectionQuery.run(params)),
   })
-  const inFlight = useRef<Promise<Result<unknown, unknown>>>(null)
+  const inFlight = useRef<Promise<Result.Result<unknown, unknown>>>(null)
 
   const getDraft = (values: ConnectionFormValues) => {
     const editing = mode.kind === 'edit' ? mode : null
     const connectionString = Result.try(() =>
       connectionParts.format(getParts(values), editing?.missingSecrets ?? [])
-    ).unwrapOr(null)
+    ).pipe(Result.getOrNull)
     const described = connectionString
-      ? Result.try(() => describeConnectionString(connectionString)).unwrapOr(
-          null
+      ? Result.try(() => describeConnectionString(connectionString)).pipe(
+          Result.getOrNull
         )
       : null
     if (!connectionString || !described) {
@@ -92,12 +92,14 @@ export const useTestThenSave = (mode: FormMode, onSave: OnSave) => {
     if (!canSend) {
       return null
     }
-    inFlight.current = Result.tryPromise(() =>
-      test.mutateAsync({
-        connectionString,
-        dialect: getDialect(values.type),
-        runsOn: values.runsOn,
-      })
+    inFlight.current = Effect.runPromise(
+      Effect.tryPromise(() =>
+        test.mutateAsync({
+          connectionString,
+          dialect: getDialect(values.type),
+          runsOn: values.runsOn,
+        })
+      ).pipe(Effect.result)
     )
     return inFlight.current
   }
@@ -114,7 +116,7 @@ export const useTestThenSave = (mode: FormMode, onSave: OnSave) => {
       const result = await (draft.testStatus === 'pending'
         ? inFlight.current
         : runTest(form.state.values))
-      if (result?.isErr()) {
+      if (result && Result.isFailure(result)) {
         return
       }
       if (
@@ -125,31 +127,33 @@ export const useTestThenSave = (mode: FormMode, onSave: OnSave) => {
     }
     const { values } = form.state
     const { connectionString } = draft
-    const saved = await Result.tryPromise(() => {
-      if (!connectionString) {
-        throw new Error("The host isn't a valid address.")
-      }
-      return onSave(
-        {
-          color: values.color,
-          connectionString,
-          foundConnectionString: getFoundDatabase(values)?.connectionString,
-          label: values.label.trim() || null,
-          name: values.name.trim() || generateRandomName(),
-          provider: values.provider,
-          runsOn: values.runsOn,
-          type: values.type,
-        },
-        {
-          origin,
-          syncType: values.syncType,
-          testFailed: draft.testStatus === 'error',
+    const saved = await Effect.runPromise(
+      Effect.tryPromise(() => {
+        if (!connectionString) {
+          throw new Error("The host isn't a valid address.")
         }
-      )
-    })
-    if (saved.isErr()) {
+        return onSave(
+          {
+            color: values.color,
+            connectionString,
+            foundConnectionString: getFoundDatabase(values)?.connectionString,
+            label: values.label.trim() || null,
+            name: values.name.trim() || generateRandomName(),
+            provider: values.provider,
+            runsOn: values.runsOn,
+            type: values.type,
+          },
+          {
+            origin,
+            syncType: values.syncType,
+            testFailed: draft.testStatus === 'error',
+          }
+        )
+      }).pipe(Effect.result)
+    )
+    if (Result.isFailure(saved)) {
       toast.error("Couldn't save the connection", {
-        description: toError(saved.error.cause).message,
+        description: toError(saved.failure.cause).message,
       })
     }
   }

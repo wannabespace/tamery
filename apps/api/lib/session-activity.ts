@@ -1,5 +1,5 @@
 import { silently } from '@tamery/shared/utils'
-import { Result } from 'better-result'
+import { Result } from 'effect'
 import { z } from 'zod'
 
 import { redis } from './redis'
@@ -20,7 +20,7 @@ export const sessionActivity = {
       const activity = activitySchema.safeParse(
         value === null
           ? null
-          : Result.try(() => JSON.parse(value)).unwrapOr(null)
+          : Result.try(() => JSON.parse(value)).pipe(Result.getOrNull)
       )
       return activity.success
         ? { at: new Date(activity.data.at), ip: activity.data.ip }

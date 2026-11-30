@@ -4,7 +4,7 @@ import { Dialect } from '@tamery/shared/enums/connection-type'
 import type { ActiveFilter, FilterSpelling } from '@tamery/shared/filters'
 import { toKyselyFilter } from '@tamery/shared/filters'
 import { queryOptions } from '@tanstack/react-query'
-import { Result } from 'better-result'
+import { Effect } from 'effect'
 import type { AliasableExpression, Kysely } from 'kysely'
 import { sql } from 'kysely'
 import { memoize } from 'memoza'
@@ -71,17 +71,19 @@ export const resourceTableTotalQuery = memoize(
         clickhouse: async (db) => {
           if (!exact && !filters?.length) {
             // WARN: system.parts needs a grant a read-only user often lacks; the exact count below does not.
-            const estimate = await Result.tryPromise(() =>
-              db
-                .selectFrom('system.parts')
-                .select(db.fn.sum(sql.ref('rows')).as('count'))
-                .where('database', '=', schema)
-                .where('table', '=', table)
-                .where('active', '=', 1)
-                .executeTakeFirst()
+            const estimate = await Effect.runPromise(
+              Effect.tryPromise(() =>
+                db
+                  .selectFrom('system.parts')
+                  .select(db.fn.sum(sql.ref('rows')).as('count'))
+                  .where('database', '=', schema)
+                  .where('table', '=', table)
+                  .where('active', '=', 1)
+                  .executeTakeFirst()
+              ).pipe(Effect.orElseSucceed(() => null))
             )
 
-            const count = Number(estimate.unwrapOr(null)?.count)
+            const count = Number(estimate?.count)
             if (count > 0) {
               return { count, isEstimated: true }
             }

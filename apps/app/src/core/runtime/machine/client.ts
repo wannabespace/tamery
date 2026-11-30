@@ -3,7 +3,7 @@ import { RPCLink } from '@orpc/client/fetch'
 import type { MachineRouter } from '@tamery/cli/src/machine/router'
 import { querySerializer } from '@tamery/query-proxy/serializer'
 import { LOOPBACK_HOST, MACHINE_RPC_PATH } from '@tamery/shared/ports'
-import { Result } from 'better-result'
+import { Effect, Result } from 'effect'
 import { memoize } from 'memoza'
 
 export const isLoopbackUrl = (url: string) =>
@@ -54,23 +54,29 @@ export const createMachineLink = (url: string, secret: string | null) => {
         ...(loopback && { targetAddressSpace: 'loopback' }),
       }
       const machineFetch = window.electron?.machine.fetch
-      const response = await Result.tryPromise(async () => {
-        if (!machineFetch) {
-          return globalThis.fetch(requestUrl, options)
-        }
-        const answered = await fetchThroughMain(machineFetch, requestUrl, init)
-        init.signal?.throwIfAborted()
-        return answered
-      })
-      if (response.isOk()) {
-        return response.value
+      const response = await Effect.runPromise(
+        Effect.tryPromise(async () => {
+          if (!machineFetch) {
+            return globalThis.fetch(requestUrl, options)
+          }
+          const answered = await fetchThroughMain(
+            machineFetch,
+            requestUrl,
+            init
+          )
+          init.signal?.throwIfAborted()
+          return answered
+        }).pipe(Effect.result)
+      )
+      if (Result.isSuccess(response)) {
+        return response.success
       }
       if (init.signal?.aborted) {
-        throw response.error.cause
+        throw response.failure.cause
       }
       throw new Error(
         `Tamery can’t reach the machine at ${url}. Check that \`tamery machine\` runs there${loopback ? ' and that this browser allows local network access for this site' : ''}.`,
-        { cause: response.error.cause }
+        { cause: response.failure.cause }
       )
     },
     headers: () => (secret ? { Authorization: `Bearer ${secret}` } : {}),

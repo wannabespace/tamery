@@ -5,7 +5,7 @@ import {
   twoFactorClient,
 } from 'better-auth/client/plugins'
 import { createAuthClient } from 'better-auth/react'
-import { Result } from 'better-result'
+import { Effect } from 'effect'
 import { useSubscription } from 'seitu/react'
 import { createWebStorageValue } from 'seitu/web'
 import { toast } from 'sonner'
@@ -118,10 +118,14 @@ export const getSessionUser = async () => {
     return user
   }
 
-  // oxlint-disable-next-line no-restricted-properties -- getSessionUser's network fallback when the cache is empty
-  const session = await Result.tryPromise(() => authClient.getSession())
+  const session = await Effect.runPromise(
+    // oxlint-disable-next-line no-restricted-properties -- getSessionUser's network fallback when the cache is empty
+    Effect.tryPromise(() => authClient.getSession()).pipe(
+      Effect.orElseSucceed(() => null)
+    )
+  )
 
-  return session.unwrapOr(null)?.data?.user
+  return session?.data?.user
 }
 
 // WARN: Not the better-auth session atom: it keeps the user until the post-sign-out refetch lands.

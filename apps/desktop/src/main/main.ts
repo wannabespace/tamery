@@ -4,8 +4,7 @@ import { fileURLToPath } from 'node:url'
 
 import { MIN_WINDOW_HEIGHT, MIN_WINDOW_WIDTH } from '@tamery/shared/constants'
 import type { UpdatesStatus } from '@tamery/shared/updates'
-import { Result } from 'better-result'
-import { Effect } from 'effect'
+import { Effect, Result } from 'effect'
 import type { Rectangle } from 'electron'
 import { app, BrowserWindow, screen, session, shell } from 'electron'
 import Store from 'electron-store'
@@ -105,8 +104,10 @@ const stayInApp = (event: Electron.Event<{ url: string }>) => {
 }
 
 const openExternal = async (win: BrowserWindow, url: string) => {
-  const opened = await Result.tryPromise(() => shell.openExternal(url))
-  if (opened.isErr()) {
+  const opened = await Effect.runPromise(
+    Effect.tryPromise(() => shell.openExternal(url)).pipe(Effect.result)
+  )
+  if (Result.isFailure(opened)) {
     win.webContents.send('toast', {
       description:
         'No app on this computer opens it. Install the app, or copy the config instead.',

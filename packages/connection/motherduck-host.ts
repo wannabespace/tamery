@@ -1,5 +1,4 @@
-import { Result } from 'better-result'
-import { Schema } from 'effect'
+import { Result, Schema } from 'effect'
 
 const MOTHERDUCK_HOST = 'pg.us-east-1-aws.motherduck.com'
 const MOTHERDUCK_REGION = /^(?<cloud>[a-z]+)-(?<region>[a-z\d-]+)$/u
@@ -19,4 +18,4 @@ export const getMotherduckHost = (token: string) =>
     )
     const { cloud, region } = MOTHERDUCK_REGION.exec(mdRegion)?.groups ?? {}
     return `pg.${region}-${cloud}.motherduck.com`
-  }).unwrapOr(MOTHERDUCK_HOST)
+  }).pipe(Result.getOrElse(() => MOTHERDUCK_HOST))

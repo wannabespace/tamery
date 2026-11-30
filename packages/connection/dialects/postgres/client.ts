@@ -2,7 +2,6 @@ import { createRequire } from 'node:module'
 
 import { Dialect } from '@tamery/shared/enums/connection-type'
 import { logDriverError } from '@tamery/shared/sanitize-log'
-import { Result } from 'better-result'
 import { Effect } from 'effect'
 import type { ClientConfig, PoolConfig } from 'pg'
 import type * as PgModule from 'pg'
@@ -51,7 +50,7 @@ export class TimedClient extends pg.Client {
 }
 
 const connect = (options: PoolConfig) =>
-  Result.tryPromise({
+  Effect.tryPromise({
     catch: (error) => error,
     try: async () => {
       const pool = new pg.Pool(options)
@@ -90,20 +89,14 @@ const openPool = Effect.fn(function* openPool(connectionString: string) {
       typeof ssl === 'object' ? readSSLFiles(ssl) : (ssl ?? defaultSSLConfig),
   }
 
-  return yield* driverCall(Dialect.Postgres, async () => {
-    const secure = await connect(conf)
-    const result =
-      ssl === undefined &&
-      (tunnel?.encrypted ?? true) &&
-      secure.isErr() &&
-      refusesTls(secure.error)
-        ? await connect({ ...conf, ssl: false })
-        : secure
-    if (result.isErr()) {
-      throw result.error
-    }
-    return result.value
-  })
+  const retriesWithoutTls = ssl === undefined && (tunnel?.encrypted ?? true)
+  return yield* connect(conf).pipe(
+    Effect.catchIf(
+      (error) => retriesWithoutTls && refusesTls(error),
+      () => connect({ ...conf, ssl: false })
+    ),
+    Effect.mapError((cause) => toDriverError(Dialect.Postgres, cause))
+  )
 })
 
 export const acquirePool = (connectionString: string) =>

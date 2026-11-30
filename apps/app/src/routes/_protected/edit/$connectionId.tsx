@@ -5,8 +5,7 @@ import { EDITOR_ROLES } from '@tamery/shared/workspace'
 import { Spinner } from '@tamery/ui/components/spinner'
 import { useMutation } from '@tanstack/react-query'
 import { createFileRoute, getRouteApi, redirect } from '@tanstack/react-router'
-import { Result } from 'better-result'
-import { Effect, Redacted } from 'effect'
+import { Cause, Effect, Redacted } from 'effect'
 import { toast } from 'sonner'
 
 import type { ConnectionDetails } from '~/core/connection/save'
@@ -42,17 +41,16 @@ export const Route = createFileRoute('/_protected/edit/$connectionId')({
     if (!(connection && workspace && EDITOR_ROLES.includes(workspace.role))) {
       throw redirect({ to: '/' })
     }
-    const decrypted = await Result.tryPromise(() =>
-      runtime.runPromise(
-        collections.connectionStringsCollection.utils
-          .decrypt(connection.id)
-          .pipe(Effect.map(Redacted.value))
+    const connectionString = await runtime.runPromise(
+      collections.connectionStringsCollection.utils.decrypt(connection.id).pipe(
+        Effect.map(Redacted.value),
+        Effect.catchCause((cause) =>
+          isKeychainLocked(Cause.squash(cause))
+            ? Effect.failCause(cause)
+            : Effect.succeed(null)
+        )
       )
     )
-    if (decrypted.isErr() && isKeychainLocked(decrypted.error.cause)) {
-      throw decrypted.error.cause
-    }
-    const connectionString = decrypted.unwrapOr(null)
     if (
       connectionString === null &&
       connection.syncType !== SyncType.CloudWithoutConnectionString

@@ -11,7 +11,7 @@ import { cn } from '@tamery/ui/lib/utils'
 import { ThemeObserver } from '@tamery/ui/theme-observer'
 import type { ErrorComponentProps } from '@tanstack/react-router'
 import { useRouter } from '@tanstack/react-router'
-import { Result } from 'better-result'
+import { Effect } from 'effect'
 import { motion } from 'motion/react'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
@@ -76,9 +76,12 @@ export const ErrorPage = ({ error: thrown }: ErrorComponentProps) => {
     <Button
       onClick={async () => {
         posthog.capture('session_sign_in_retried')
-        // oxlint-disable-next-line no-restricted-properties -- ask the server: the /auth guard trusts the cached session, which cannot tell revoked from transient
-        const response = await Result.tryPromise(() => authClient.getSession())
-        const session = response.unwrapOr(null)
+        const session = await Effect.runPromise(
+          // oxlint-disable-next-line no-restricted-properties -- ask the server: the /auth guard trusts the cached session, which cannot tell revoked from transient
+          Effect.tryPromise(() => authClient.getSession()).pipe(
+            Effect.orElseSucceed(() => null)
+          )
+        )
         if (!session || session.error) {
           toast.error(
             "Tamery couldn't reach the server. Try again in a moment."

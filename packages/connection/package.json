@@ -13,7 +13,6 @@
     "@tamery/shared": "workspace:*",
     "@tamery/sql": "workspace:*",
     "acorn": "catalog:",
-    "better-result": "catalog:",
     "bson": "catalog:",
     "effect": "catalog:",
     "fast-xml-parser": "catalog:",

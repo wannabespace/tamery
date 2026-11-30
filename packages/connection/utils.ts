@@ -1,6 +1,6 @@
 import { ConnectionType, Provider } from '@tamery/shared/enums/connection-type'
 import { SafeURL } from '@tamery/shared/safe-url'
-import { Result } from 'better-result'
+import { Result } from 'effect'
 
 import {
   connectionParts,
@@ -129,7 +129,7 @@ const isMachineCredentialLogin = (authMechanism: string) =>
     const pattern = new RegExp(String.raw`\b${authMechanism}\b`, 'i')
     const mechanism = MONGODB_AUTH_MECHANISMS.find((name) => pattern.test(name))
     return !!mechanism && MACHINE_CREDENTIAL_MECHANISMS.has(mechanism)
-  }).unwrapOr(false)
+  }).pipe(Result.getOrElse(() => false))
 
 export const describeConnectionString = (connectionString: string) => {
   const { database, host, password, searchParams, user } =

@@ -27,7 +27,6 @@
     "@mongodb-js/socksv5": "catalog:",
     "@napi-rs/keyring": "catalog:",
     "@todesktop/runtime": "catalog:",
-    "better-result": "catalog:",
     "effect": "catalog:",
     "electron-store": "catalog:",
     "fast-xml-parser": "catalog:",

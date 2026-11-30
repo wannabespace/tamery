@@ -1,6 +1,6 @@
 import type { AppUIMessage } from '@tamery/ai/message'
 import type { FileUIPart } from 'ai'
-import { Result } from 'better-result'
+import { Effect } from 'effect'
 
 import { agentDatabase } from '~/core/agent/database'
 
@@ -19,11 +19,13 @@ export const mentionPart = async (
     const { description: _, ...skill } = mention.skill
     return { data: skill, type: 'data-skill' }
   }
-  const definition = await Result.tryPromise(() =>
-    agentDatabase.describeTable(mention.table)
+  const definition = await Effect.runPromise(
+    Effect.tryPromise(() => agentDatabase.describeTable(mention.table)).pipe(
+      Effect.orElseSucceed(() => null)
+    )
   )
   return {
-    data: { ...mention.table, definition: definition.unwrapOr(null) },
+    data: { ...mention.table, definition },
     type: 'data-table',
   }
 }

@@ -3,10 +3,10 @@ import process from 'node:process'
 import { db } from '@tamery/db'
 import { copies, deletedRecords } from '@tamery/db/schema'
 import { resolveKeyring } from '@tamery/db/utils'
-import { Result } from 'better-result'
 import { getColumnTable, getTableName, sql } from 'drizzle-orm'
 import type { SQL } from 'drizzle-orm'
 import type { PgColumn } from 'drizzle-orm/pg-core'
+import { Result } from 'effect'
 
 const BATCH_SIZE = 500
 
@@ -55,15 +55,16 @@ export const runColumnKeyRotation = async ({
         }
 
         const reencrypted = rows.map((row) => {
-          const plaintext = Result.try(() => keyring.decrypt(row.cipher))
-
-          if (plaintext.isErr()) {
-            throw new Error(
-              `${source.label} ${row.id} does not decrypt with any key in the keyring`
+          const plaintext = Result.try(() => keyring.decrypt(row.cipher)).pipe(
+            Result.getOrThrowWith(
+              () =>
+                new Error(
+                  `${source.label} ${row.id} does not decrypt with any key in the keyring`
+                )
             )
-          }
+          )
 
-          return { ...row, newCipher: keyring.encrypt(plaintext.value) }
+          return { ...row, newCipher: keyring.encrypt(plaintext) }
         })
 
         if (!execute) {

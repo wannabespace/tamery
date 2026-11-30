@@ -1,7 +1,6 @@
 import { createRequire } from 'node:module'
 
 import { Dialect } from '@tamery/shared/enums/connection-type'
-import { Result } from 'better-result'
 import { Effect } from 'effect'
 import type { PoolOptions } from 'mysql2'
 import type * as mysql2Promise from 'mysql2/promise'
@@ -19,7 +18,7 @@ export const mysql2 = createRequire(import.meta.url)(
 ) as typeof mysql2Promise
 
 const connect = (conf: PoolOptions) =>
-  Result.tryPromise({
+  Effect.tryPromise({
     catch: (error) => error,
     try: async () => {
       const pool = mysql2.createPool(conf)
@@ -54,20 +53,14 @@ const openPool = Effect.fn(function* openPool(connectionString: string) {
     ...(ssl !== false && { ssl: readSSLFiles(ssl ?? defaultSSLConfig) }),
   }
 
-  return yield* driverCall(Dialect.MySQL, async () => {
-    const secure = await connect(conf)
-    const result =
-      ssl === undefined &&
-      (tunnel?.encrypted ?? true) &&
-      secure.isErr() &&
-      refusesTls(secure.error)
-        ? await connect({ ...conf, ssl: undefined })
-        : secure
-    if (result.isErr()) {
-      throw result.error
-    }
-    return result.value
-  })
+  const retriesWithoutTls = ssl === undefined && (tunnel?.encrypted ?? true)
+  return yield* connect(conf).pipe(
+    Effect.catchIf(
+      (error) => retriesWithoutTls && refusesTls(error),
+      () => connect({ ...conf, ssl: undefined })
+    ),
+    Effect.mapError((cause) => toDriverError(Dialect.MySQL, cause))
+  )
 })
 
 export const makePools = perConnection((connectionString) =>
