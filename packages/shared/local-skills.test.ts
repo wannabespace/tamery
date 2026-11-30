@@ -53,6 +53,14 @@ await write(
   '.codex/skills/backtick/SKILL.md',
   '---\nname: pnpm-helper\ndescription: `pnpm` workspace helper\n---\nRun pnpm.\n'
 )
+await write(
+  '.codex/skills/tagged/SKILL.md',
+  '---\nname: !!str tagged-name\ndescription: !!str Shown with its tag\n---\nTagged.\n'
+)
+await write(
+  '.codex/skills/merge/SKILL.md',
+  '---\nbase: &base\n  name: merged-name\n  description: From the merge\n<<: *base\n---\nMerged.\n'
+)
 
 describe('localSkills', () => {
   it('reads names and descriptions from front matter, falling back to the path', async () => {
@@ -73,6 +81,7 @@ describe('localSkills', () => {
       ],
       ['Agents', 'skill', 'crlf', "Saved on Windows, it's fine"],
       ['Codex', 'skill', 'duplicate', null],
+      ['Codex', 'skill', 'merge', null],
       ['Codex', 'skill', 'numeric', null],
       [
         'Claude',
@@ -88,6 +97,7 @@ describe('localSkills', () => {
         'release-notes',
         'Drafts release notes from merged PRs.',
       ],
+      ['Codex', 'skill', 'tagged', null],
       ['Codex', 'skill', 'unparsable', null],
     ])
   })
