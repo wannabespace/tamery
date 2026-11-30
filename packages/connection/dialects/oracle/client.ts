@@ -34,34 +34,30 @@ const connectionConfig = (
 }
 
 export const connect = (connectionString: string) =>
-  Effect.suspend(() => {
-    const config = connectionConfig(connectionString)
-    return driverCall(Dialect.Oracle, async () => {
-      const connection = await oracledb.getConnection(config)
-      await connection.execute(SESSION_SETTINGS)
-      return connection
-    })
+  driverCall(Dialect.Oracle, async () => {
+    const connection = await oracledb.getConnection(
+      connectionConfig(connectionString)
+    )
+    await connection.execute(SESSION_SETTINGS)
+    return connection
   })
 
 export const makePools = perConnection((connectionString) =>
   Effect.acquireRelease(
-    Effect.suspend(() => {
-      const config = connectionConfig(connectionString)
-      return driverCall(Dialect.Oracle, () =>
-        oracledb.createPool({
-          ...config,
-          poolMax: 1,
-          sessionCallback: async (connection, _tag, done) => {
-            try {
-              await connection.execute(SESSION_SETTINGS)
-              done()
-            } catch (error) {
-              done(error)
-            }
-          },
-        })
-      )
-    }),
+    driverCall(Dialect.Oracle, () =>
+      oracledb.createPool({
+        ...connectionConfig(connectionString),
+        poolMax: 1,
+        sessionCallback: async (connection, _tag, done) => {
+          try {
+            await connection.execute(SESSION_SETTINGS)
+            done()
+          } catch (error) {
+            done(error)
+          }
+        },
+      })
+    ),
     (pool) => Effect.orDie(driverCall(Dialect.Oracle, () => pool.close()))
   )
 )

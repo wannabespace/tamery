@@ -29,16 +29,21 @@ const SERVER_TRANSPORTS: Partial<Record<Provider, SqliteTransport>> = {
 const getTransport = (connectionString: string) => {
   const { host, scheme } = readConnectionString(connectionString)
   if (!host) {
-    return fileTransport
+    return Effect.succeed(fileTransport)
   }
   const provider = getProviderOfScheme(scheme)
   const transport = provider && SERVER_TRANSPORTS[provider]
   if (!transport) {
-    throw new Error(
-      `Tamery cannot tell which provider serves this SQLite server: its string starts with ${scheme}://, not libsql:// or d1://.`
+    return Effect.fail(
+      toDriverError(
+        Dialect.SQLite,
+        new Error(
+          `Tamery cannot tell which provider serves this SQLite server: its string starts with ${scheme}://, not libsql:// or d1://.`
+        )
+      )
     )
   }
-  return transport
+  return Effect.succeed(transport)
 }
 
 // WARN: Turso and D1 let a read-only transaction write, so every transport refuses a write before sending it.
@@ -77,10 +82,10 @@ const make = Effect.gen(function* makeSqlite() {
     beginTransaction: ({ accessMode, connectionString, ownerId }) =>
       transactions
         .register(
-          Effect.suspend(() => {
+          Effect.gen(function* begin() {
             const readOnly = accessMode === 'read only'
-            const transport = getTransport(connectionString)
-            return opened(() =>
+            const transport = yield* getTransport(connectionString)
+            return yield* opened(() =>
               transport.transaction(connectionString, readOnly)
             ).pipe(
               Effect.map((tx) =>
@@ -96,7 +101,7 @@ const make = Effect.gen(function* makeSqlite() {
 
     execute: ({ connectionString, query: sql, values = [], ...options }) =>
       Effect.gen(function* execute() {
-        const transport = getTransport(connectionString)
+        const transport = yield* getTransport(connectionString)
         const texts = statementTexts(sql, values)
         if (!transport.openSession) {
           const block = unwrapTransaction(sql, SQLITE)
@@ -148,10 +153,10 @@ const make = Effect.gen(function* makeSqlite() {
     openSession: ({ connectionString, ownerId }) =>
       transactions
         .register(
-          Effect.suspend(() => {
-            const { openSession } = getTransport(connectionString)
+          Effect.gen(function* open() {
+            const { openSession } = yield* getTransport(connectionString)
             if (!openSession) {
-              return Effect.fail(
+              return yield* Effect.fail(
                 toDriverError(
                   Dialect.SQLite,
                   new Error(
@@ -160,9 +165,7 @@ const make = Effect.gen(function* makeSqlite() {
                 )
               )
             }
-            return opened(() => openSession(connectionString)).pipe(
-              Effect.map(toHandle)
-            )
+            return toHandle(yield* opened(() => openSession(connectionString)))
           }),
           ownerId
         )

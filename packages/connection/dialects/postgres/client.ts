@@ -7,6 +7,7 @@ import { Effect } from 'effect'
 import type { ClientConfig, PoolConfig } from 'pg'
 import type * as PgModule from 'pg'
 
+import { toDriverError } from '../../errors/to-driver-error'
 import { forwarding } from '../../forwarding'
 import { getDriverConfig } from '../../parse-connection-string'
 import { driverCall } from '../../queries/driver'
@@ -67,7 +68,10 @@ const refusesTls = (error: unknown) =>
 const openPool = Effect.fn(function* openPool(connectionString: string) {
   const { password, searchParams, ...config } =
     getDriverConfig(connectionString)
-  const ssl = parseSSLConfig(searchParams)
+  const ssl = yield* Effect.try({
+    catch: (cause) => toDriverError(Dialect.Postgres, cause),
+    try: () => parseSSLConfig(searchParams),
+  })
   const tunnel = yield* forwarding.open(Dialect.Postgres, connectionString)
   const conf: PoolConfig = {
     ...config,

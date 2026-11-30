@@ -176,10 +176,14 @@ export const runScript = Effect.fn(function* runScript(
   },
   { maxRows = Infinity, queryId }: RunOptions
 ) {
-  const prepared = parseScript(text).map((call) => ({
-    args: call.args.map((arg) => evaluate(text, arg)),
-    call,
-  }))
+  const prepared = yield* Effect.try({
+    catch: (cause) => toDriverError(Dialect.MongoDB, cause),
+    try: () =>
+      parseScript(text).map((call) => ({
+        args: call.args.map((arg) => evaluate(text, arg)),
+        call,
+      })),
+  })
   const writing = readOnly
     ? prepared.find(({ args, call }) => writesWhenRun(call, args))
     : undefined
