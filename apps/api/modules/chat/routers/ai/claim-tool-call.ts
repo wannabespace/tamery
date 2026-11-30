@@ -23,5 +23,6 @@ export const claimToolCall = orpc
         where: { id: { eq: input.chatId }, userId: { eq: context.user.id } },
       })
     )
-    return !!owned && (yield* (yield* ChatStream).claimToolCall(input))
+    const chatStream = yield* ChatStream
+    return !!owned && (yield* chatStream.claimToolCall(input))
   })

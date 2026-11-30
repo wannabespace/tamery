@@ -15,14 +15,16 @@ export const logout = Effect.gen(function* logout() {
     Effect.catchCause(() => Effect.succeed(null))
   )
   if (current) {
-    yield* (yield* Analytics).capture('signed_out', {})
+    const analytics = yield* Analytics
+    yield* analytics.capture('signed_out', {})
     const id = machineIdentity.saved()
     if (id) {
       yield* api.rpc.machines.remove({ id }).pipe(Effect.ignore)
     }
     yield* api.signOut(current.token)
   }
-  yield* (yield* LocalAccount).reset
+  const localAccount = yield* LocalAccount
+  yield* localAccount.reset
   log.success(
     current
       ? `Signed out of ${paint.bold(current.email)}. Saved secrets and paired browsers are gone.`

@@ -39,7 +39,8 @@ const bigintAsText = (_key: string, item: unknown) =>
 const getServerConnectionString = Effect.fn(function* getServerConnectionString(
   id: string
 ) {
-  const server = yield* (yield* Api).rpc.connections.resolve({ id })
+  const api = yield* Api
+  const server = yield* api.rpc.connections.resolve({ id })
   if (server.status !== 'modified') {
     return yield* Effect.fail(errors.NOT_FOUND())
   }
@@ -259,7 +260,8 @@ export const query = Effect.fn(function* query(options: {
       Effect.provide(Executors.get(dialect))
     )
   )
-  yield* (yield* Analytics).capture('query_run', {
+  const analytics = yield* Analytics
+  yield* analytics.capture('query_run', {
     duration_ms: Exit.isSuccess(ran) ? Math.round(ran.value.duration) : null,
     format: options.format,
     rows: Exit.isSuccess(ran)

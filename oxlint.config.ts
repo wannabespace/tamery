@@ -364,6 +364,7 @@ export default defineConfig({
     'tamery/no-export-all': 'error',
     'tamery/no-generic-file-names': 'error',
     'tamery/no-restricted-react-apis': ['error', { forwardRef }],
+    'tamery/no-unnamed-service': 'error',
   },
   settings: {
     'react-hooks': { additionalEffectHooks: '(useMountedEffect)' },

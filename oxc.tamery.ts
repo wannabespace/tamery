@@ -124,6 +124,26 @@ const noConnectionRouteApi = {
   },
 }
 
+const noUnnamedService = {
+  create(context) {
+    return {
+      MemberExpression(node) {
+        if (
+          node.object.type === 'YieldExpression' &&
+          node.object.delegate &&
+          node.object.argument.type === 'Identifier'
+        ) {
+          context.report({
+            message:
+              'Name the service first: `const x = yield* X`, then `x.method(…)` (`effect.md` → Services).',
+            node,
+          })
+        }
+      },
+    }
+  },
+}
+
 const noRestrictedReactApis = {
   meta: {
     schema: [{ additionalProperties: { type: 'string' }, type: 'object' }],
@@ -170,5 +190,6 @@ export default {
     'no-generic-file-names': noGenericFileNames,
     'no-import-meta-glob': noImportMetaGlob,
     'no-restricted-react-apis': noRestrictedReactApis,
+    'no-unnamed-service': noUnnamedService,
   },
 }

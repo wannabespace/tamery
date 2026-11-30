@@ -41,7 +41,8 @@ const reportingErrors =
     runtime.runPromise(
       Effect.gen(function* reportErrors() {
         const done = yield* Effect.exit(Effect.suspend(() => run(context)))
-        yield* (yield* Analytics).shutdown
+        const analytics = yield* Analytics
+        yield* analytics.shutdown
         if (Exit.isFailure(done)) {
           log.error(redactSecrets(toError(Cause.squash(done.cause)).message))
           process.exit(1)
@@ -96,7 +97,8 @@ const machineCommand = defineCommand({
       run: reportingErrors(() =>
         Effect.gen(function* unpairAll() {
           pairings.reset()
-          yield* (yield* Analytics).capture('machine_unpaired_all', {})
+          const analytics = yield* Analytics
+          yield* analytics.capture('machine_unpaired_all', {})
           log.success(
             `Every browser is unpaired. Pair again with ${paint.accent('tamery machine')}.`
           )
