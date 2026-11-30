@@ -97,16 +97,15 @@ const makeElectron = Effect.gen(function* makeElectron() {
     },
     deviceEncryption: yield* DeviceEncryption,
     localDatabases: {
-      find: async () => {
-        const { localDatabases } = await loadLocalDatabases()
-
-        return Effect.runPromise(localDatabases.find)
-      },
-      unlock: async (connectionString: string) => {
-        const { localDatabases } = await loadLocalDatabases()
-
-        return Effect.runPromise(localDatabases.unlock(connectionString))
-      },
+      find: Effect.andThen(
+        Effect.promise(loadLocalDatabases),
+        ({ localDatabases }) => localDatabases.find
+      ),
+      unlock: (connectionString: string) =>
+        Effect.andThen(
+          Effect.promise(loadLocalDatabases),
+          ({ localDatabases }) => localDatabases.unlock(connectionString)
+        ),
     },
     localSkills,
     machine: { ...omit(yield* MachineHost, ['restore']), fetch: machineFetch },
