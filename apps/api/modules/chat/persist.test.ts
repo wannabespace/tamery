@@ -50,6 +50,7 @@ const { ChatPersist } = await import('./persist')
 const { SafeEntries } = await import('~/modules/safe-storage')
 
 const card = { name: 'Card', value: '4111111111111111' }
+const protocol = { name: 'Protocol', value: 'tool-execute' }
 
 const chatPersist = await ManagedRuntime.make(
   ChatPersist.layer.pipe(
@@ -61,7 +62,7 @@ const chatPersist = await ManagedRuntime.make(
         }),
         Layer.succeed(ChatCompaction, {} as never),
         Layer.succeed(SafeEntries, {
-          values: () => Effect.succeed([card]),
+          values: () => Effect.succeed([card, protocol]),
         } as never)
       )
     )
@@ -113,6 +114,26 @@ test('a stored output never holds a safe storage value, so the model never reads
       part: {
         ...call,
         output: [{ columns: ['number'], rows: [['[safe:Card]']] }],
+        state: 'output-available',
+      },
+    },
+  ])
+})
+
+test('redaction touches only the output, never the call it answers', async () => {
+  updates.length = 0
+  const output = {
+    ...call,
+    output: [{ columns: ['tool-execute'], rows: [['tool-execute']] }],
+    state: 'output-available',
+  }
+  await answer(output)
+
+  expect(updates).toEqual([
+    {
+      part: {
+        ...call,
+        output: [{ columns: ['[safe:Protocol]'], rows: [['[safe:Protocol]']] }],
         state: 'output-available',
       },
     },

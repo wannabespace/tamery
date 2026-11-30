@@ -159,6 +159,7 @@ contextBridge.exposeInMainWorld('electron', {
       'agents',
       'answer',
       'cancel',
+      'close',
       'prompt',
       'remove',
     ]),

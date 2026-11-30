@@ -1,6 +1,7 @@
 import { ChatStream } from '@tamery/ai/features'
 import { CHAT_LIMITS } from '@tamery/ai/limits'
 import type { AppUIMessage } from '@tamery/ai/message'
+import { isRelayed } from '@tamery/ai/message'
 import {
   chatEffort,
   chatModelPick,
@@ -111,7 +112,7 @@ export const stream = orpc
           const persist = yield* ChatPersist
           const attachments = yield* Attachments
           const owner = { chatId: input.chatId, userId: context.user.id }
-          return yield* (yield* ChatTurn).start({
+          const turnStream = yield* (yield* ChatTurn).start({
             ...owner,
             chat: {
               ...chat,
@@ -133,6 +134,11 @@ export const stream = orpc
             }),
             settings: input,
           })
+          // WARN: Another chat's message to a chat that is answering is refused, never joined: its sender would read someone else's answer as the reply.
+          if (!turnStream && turn.role === 'user' && isRelayed(turn)) {
+            return yield* Effect.fail(errors.CONFLICT())
+          }
+          return turnStream
         }),
         { ...options, kind: 'handler' }
       )

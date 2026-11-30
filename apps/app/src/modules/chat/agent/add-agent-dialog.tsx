@@ -14,6 +14,7 @@ import { Form, useAppForm } from '@tamery/ui/components/tanstack-form'
 import { useMutation } from '@tanstack/react-query'
 import { type } from 'arktype'
 
+import { posthog } from '~/lib/posthog'
 import { queryClient } from '~/lib/query-client'
 
 import { agentsQuery } from './agents'
@@ -22,7 +23,6 @@ const FORM_ID = 'add-agent-form'
 
 const AddAgentForm = ({ onAdded }: { onAdded: () => void }) => {
   const { error, isPending, mutate } = useMutation({
-    meta: { event: 'acp_agent_added' },
     mutationFn: async (value: { command: string; name: string }) => {
       const [command = '', ...args] = value.command.trim().split(/\s+/u)
       return await window.electron?.acp.add({
@@ -30,6 +30,11 @@ const AddAgentForm = ({ onAdded }: { onAdded: () => void }) => {
         command,
         name: value.name.trim(),
       })
+    },
+    onSettled: (agents, failure) => {
+      if (agents !== null) {
+        posthog.capture('acp_agent_added', { success: !failure })
+      }
     },
     onSuccess: (agents) => {
       if (agents) {

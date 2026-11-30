@@ -386,6 +386,9 @@ catalogs:
     '@types/bun':
       specifier: ^1.4.5
       version: 1.4.5
+    '@types/cross-spawn':
+      specifier: ^6.0.6
+      version: 6.0.6
     '@types/d3-dsv':
       specifier: ^3.0.7
       version: 3.0.7
@@ -476,6 +479,9 @@ catalogs:
     cross-env:
       specifier: ^10.1.0
       version: 10.1.0
+    cross-spawn:
+      specifier: ^7.0.6
+      version: 7.0.6
     d3-dsv:
       specifier: ^3.0.2
       version: 3.0.2
@@ -1335,6 +1341,9 @@ importers:
       better-result:
         specifier: 'catalog:'
         version: 3.0.1
+      cross-spawn:
+        specifier: 'catalog:'
+        version: 7.0.6
       effect:
         specifier: 'catalog:'
         version: 4.1.5
@@ -1399,6 +1408,9 @@ importers:
       '@todesktop/cli':
         specifier: 'catalog:'
         version: 1.30.1(@opentelemetry/core@2.9.0(@opentelemetry/api@1.9.1))(@types/react@19.3.0)(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
+      '@types/cross-spawn':
+        specifier: 'catalog:'
+        version: 6.0.6
       '@types/mssql':
         specifier: 'catalog:'
         version: 12.3.0(supports-color@7.2.0)
@@ -6414,6 +6426,9 @@ packages:
 
   '@types/bun@1.4.5':
     resolution: {integrity: sha512-DpgwNI9z0L1S0gtb45QLCWgwCUcMLnsHYMJHQvpNj7erGiCGBvpggltAIeARrtobNMKMuy0UP7i56tKKgwFs/Q==}
+
+  '@types/cross-spawn@6.0.6':
+    resolution: {integrity: sha512-fXRhhUkG4H3TQk5dBhQ7m/JDdSNHKwR2BBia62lhwEIq9xGiQKLxd6LymNhn47SjXhsUEPmxi+PKw2OkW4LLjA==}
 
   '@types/d3-array@3.2.2':
     resolution: {integrity: sha512-hOLWVbm7uRza0BYXpIIW5pxfrKe0W+D5lrFiAEYR+pb6w3N2SwSMaJbXdUfSEv+dT4MfHBLtn5js0LAWaO6otw==}
@@ -16058,6 +16073,10 @@ snapshots:
   '@types/bun@1.4.5':
     dependencies:
       bun-types: 1.4.5
+
+  '@types/cross-spawn@6.0.6':
+    dependencies:
+      '@types/node': 26.1.1
 
   '@types/d3-array@3.2.2': {}
 

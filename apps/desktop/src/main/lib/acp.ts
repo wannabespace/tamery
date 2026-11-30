@@ -1,3 +1,4 @@
+import { once } from 'node:events'
 import { homedir } from 'node:os'
 import { Readable, Writable } from 'node:stream'
 
@@ -62,13 +63,17 @@ const make = Effect.gen(function* makeAcp() {
       }
       const id = v7()
       const answer = yield* Deferred.make<boolean>()
+      const onAbort = () => Deferred.doneUnsafe(answer, Exit.succeed(false))
       asks.set(id, { answer, chatId })
-      signal.addEventListener('abort', () =>
-        Deferred.doneUnsafe(answer, Exit.succeed(false))
-      )
+      signal.addEventListener('abort', onAbort, { once: true })
       turn.send({ id, kind: 'permission', toolCall: params.toolCall })
       const approved = yield* Deferred.await(answer).pipe(
-        Effect.ensuring(Effect.sync(() => asks.delete(id)))
+        Effect.ensuring(
+          Effect.sync(() => {
+            asks.delete(id)
+            signal.removeEventListener('abort', onAbort)
+          })
+        )
       )
       turn.send({
         approved,
@@ -97,20 +102,27 @@ const make = Effect.gen(function* makeAcp() {
       const acp = yield* Effect.promise(
         () => import('@agentclientprotocol/sdk')
       )
-      const child = yield* Effect.acquireRelease(
-        Effect.sync(() => spawnAgent(agent)),
-        (running) => Effect.sync(() => running.kill())
-      )
       let stderr = ''
-      child.stderr.on('data', (chunk: Buffer) => {
-        stderr = `${stderr}${chunk.toString()}`.slice(-STDERR_TAIL)
-      })
       const failed = () =>
         new AcpFailed({
           message: stderr.trim()
             ? `${agent.name} did not start: ${stderr.trim()}`
             : `${agent.name} did not start. Check its command in Settings → Agents.`,
         })
+      // WARN: A missing program emits 'error' on the next tick; listening in the same tick keeps it from crashing the main process.
+      const { child, crashed } = yield* Effect.acquireRelease(
+        Effect.try({
+          catch: failed,
+          try: () => {
+            const running = spawnAgent(agent)
+            return { child: running, crashed: once(running, 'error') }
+          },
+        }),
+        ({ child: running }) => Effect.sync(() => running.kill())
+      )
+      child.stderr.on('data', (chunk: Buffer) => {
+        stderr = `${stderr}${chunk.toString()}`.slice(-STDERR_TAIL)
+      })
       const connection = yield* Effect.acquireRelease(
         Effect.sync(() =>
           acp
@@ -133,11 +145,16 @@ const make = Effect.gen(function* makeAcp() {
       const { agentCapabilities } = yield* Effect.tryPromise({
         catch: failed,
         try: () =>
-          connection.agent.request(acp.methods.agent.initialize, {
-            clientCapabilities: {},
-            clientInfo: { name: 'Tamery', version: app.getVersion() },
-            protocolVersion: acp.PROTOCOL_VERSION,
-          }),
+          Promise.race([
+            connection.agent.request(acp.methods.agent.initialize, {
+              clientCapabilities: {},
+              clientInfo: { name: 'Tamery', version: app.getVersion() },
+              protocolVersion: acp.PROTOCOL_VERSION,
+            }),
+            crashed.then(([error]) => {
+              throw error
+            }),
+          ]),
       }).pipe(Effect.timeout(START_TIME), Effect.mapError(failed))
       const server = mcp.status()
       const mcpServers =
@@ -191,6 +208,17 @@ const make = Effect.gen(function* makeAcp() {
       Effect.sync(() => turns.get(chatId)?.cancel())
     )
 
+  const close = Effect.fn(function* close(
+    matches: (key: { agentId: string; chatId: string }) => boolean
+  ) {
+    const keys = yield* RcMap.keys(sessions)
+    yield* Effect.forEach(
+      [...keys].filter(matches),
+      (key) => RcMap.invalidate(sessions, key),
+      { discard: true }
+    )
+  })
+
   return {
     add: addAgent,
     agents: listAgents,
@@ -199,6 +227,7 @@ const make = Effect.gen(function* makeAcp() {
       return pending ? Deferred.succeed(pending.answer, approved) : Effect.void
     },
     cancel,
+    close: (chatId: string) => close((key) => key.chatId === chatId),
     prompt: (prompt: AcpPrompt, event?: IpcMainInvokeEvent) => {
       const key = { agentId: prompt.agentId, chatId: prompt.chatId }
       const sender = event?.sender
@@ -210,11 +239,22 @@ const make = Effect.gen(function* makeAcp() {
           leave()
         }
       }
-      return Effect.gen(function* runPrompt() {
+      let stop: Turn['cancel'] | null = null
+      const turn: Turn = {
+        cancel: () => stop?.() ?? Promise.resolve(),
+        send: (acpEvent) => {
+          if (sender && !sender.isDestroyed()) {
+            sender.send('acp.event', { chatId: prompt.chatId, event: acpEvent })
+          }
+        },
+      }
+      const run = Effect.gen(function* runPrompt() {
         if (prompt.fresh) {
           yield* RcMap.invalidate(sessions, key)
         }
-        const { cancel: stop, session } = yield* RcMap.get(sessions, key)
+        const opened = yield* RcMap.get(sessions, key)
+        stop = opened.cancel
+        const { session } = opened
         yield* Effect.acquireRelease(
           Effect.sync(() => {
             sender?.once('destroyed', leave)
@@ -226,17 +266,6 @@ const make = Effect.gen(function* makeAcp() {
               sender?.off('did-start-navigation', leaveOnNavigation)
             })
         )
-        turns.set(prompt.chatId, {
-          cancel: stop,
-          send: (acpEvent) => {
-            if (sender && !sender.isDestroyed()) {
-              sender.send('acp.event', {
-                chatId: prompt.chatId,
-                event: acpEvent,
-              })
-            }
-          },
-        })
         void silently(() => session.prompt(prompt.text))
         for (;;) {
           const message = yield* Effect.tryPromise({
@@ -247,30 +276,37 @@ const make = Effect.gen(function* makeAcp() {
           if (message.kind === 'stop') {
             return message.stopReason
           }
-          turns.get(prompt.chatId)?.send({
-            kind: 'update',
-            update: message.update,
-          })
+          turn.send({ kind: 'update', update: message.update })
         }
       }).pipe(
         Effect.scoped,
-        Effect.tapError(() => RcMap.invalidate(sessions, key)),
-        Effect.ensuring(
-          Effect.andThen(
-            decline(prompt.chatId),
-            Effect.sync(() => turns.delete(prompt.chatId))
-          )
-        )
+        Effect.tapError(() => RcMap.invalidate(sessions, key))
+      )
+      // WARN: One turn per chat: a second one would split the session's updates and lose the first turn's permission asks.
+      return Effect.acquireUseRelease(
+        Effect.sync(
+          () => !turns.has(prompt.chatId) && !!turns.set(prompt.chatId, turn)
+        ),
+        (owned) =>
+          owned
+            ? run
+            : Effect.fail(
+                new AcpFailed({
+                  message: 'This chat is already answering in another window.',
+                })
+              ),
+        (owned) =>
+          owned
+            ? Effect.andThen(
+                decline(prompt.chatId),
+                Effect.sync(() => turns.delete(prompt.chatId))
+              )
+            : Effect.void
       )
     },
     remove: Effect.fn(function* remove(agentId: string) {
       removeAgent(agentId)
-      const keys = yield* RcMap.keys(sessions)
-      yield* Effect.forEach(
-        [...keys].filter((key) => key.agentId === agentId),
-        (key) => RcMap.invalidate(sessions, key),
-        { discard: true }
-      )
+      yield* close((key) => key.agentId === agentId)
       return listAgents()
     }),
   }

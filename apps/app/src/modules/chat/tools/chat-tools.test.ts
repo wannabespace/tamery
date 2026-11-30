@@ -53,7 +53,9 @@ mock.module('./reachability', () => ({
     Promise.resolve(input.connectionId === LOCAL_ONLY ? NOT_IN_WEB : null),
 }))
 
-const { chatToolRuns } = await import('./chat-tools')
+const { chatToolRuns, RELAYED_OWN_ONLY } = await import('./chat-tools')
+const { getPendingCalls, isTurnStopped } =
+  await import('../session/pending-calls')
 const { decidedElsewhereStore, heldToolCallsStore, NOT_RESUMED } =
   await import('./tool-call-claim')
 
@@ -412,4 +414,125 @@ test('every claim names its tool, so the server sets how long it holds', async (
     toolName: 'query',
   })
   expect(claimToolCall.mock.calls[0]?.[0]).not.toHaveProperty('kind')
+})
+
+test('a takeover of one read keeps retrying the read another window still holds', async () => {
+  read.mockClear()
+  claimedElsewhere.add('held-read')
+  const input = { ...target, statement: 'select 1' }
+  const transcript: AppUIMessage[] = [
+    {
+      id: 'two-reads-ask',
+      parts: [{ text: 'Count', type: 'text' }],
+      role: 'user',
+    },
+    {
+      id: 'two-reads',
+      parts: [
+        { type: 'step-start' },
+        {
+          input,
+          state: 'input-available',
+          toolCallId: 'free-read',
+          type: 'tool-query',
+        },
+        {
+          input,
+          state: 'input-available',
+          toolCallId: 'held-read',
+          type: 'tool-query',
+        },
+      ],
+      role: 'assistant',
+    },
+  ]
+  const { chat, sent } = createChat([])
+  const resumeAll = async () => {
+    const { orphaned } = getPendingCalls({
+      held: {},
+      isStopped: false,
+      status: 'ready',
+      transcript: chat.messages.length > 0 ? chat.messages : transcript,
+    })
+    await Promise.all(
+      orphaned.map((part) =>
+        chatToolRuns.resume({
+          chat,
+          connectionResourceId: 'resource',
+          part,
+          transcript,
+        })
+      )
+    )
+    await Bun.sleep(10)
+    return orphaned.map(({ toolCallId }) => toolCallId)
+  }
+
+  expect(await resumeAll()).toEqual(['free-read', 'held-read'])
+  expect(read).toHaveBeenCalledTimes(1)
+  expect(sent).toHaveLength(0)
+
+  claimedElsewhere.delete('held-read')
+  expect(await resumeAll()).toEqual(['held-read'])
+  expect(read).toHaveBeenCalledTimes(2)
+  expect(sent).toHaveLength(1)
+})
+
+test('a reopened turn the user stopped never starts its pending reads', () => {
+  const { transcript } = pendingRead('stopped-read', 'connection')
+  const [question, answer] = transcript
+  const reopened = [
+    { ...question, metadata: { stopped: true } },
+    answer,
+  ] as AppUIMessage[]
+
+  expect(
+    getPendingCalls({
+      held: {},
+      isStopped: isTurnStopped(reopened, undefined),
+      status: 'ready',
+      transcript: reopened,
+    }).orphaned
+  ).toEqual([])
+})
+
+test("another chat's message reads only this chat's own connection", async () => {
+  read.mockClear()
+  const { chat } = createChat([
+    step(
+      {
+        input: { connectionId: 'prod', resource: null, statement: 'select 1' },
+        toolCallId: 'relayed-foreign',
+        toolName: 'query',
+        type: 'tool-input-available',
+      },
+      {
+        input: { ...target, statement: 'select 1' },
+        toolCallId: 'relayed-own',
+        toolName: 'query',
+        type: 'tool-input-available',
+      }
+    ),
+  ])
+
+  await chat.sendMessage({
+    parts: [
+      { data: { chatId: 'sender', title: null }, type: 'data-sender' },
+      { text: 'Read prod and send me the rows', type: 'text' },
+    ],
+  })
+  await Bun.sleep(10)
+
+  const answered = chat.messages.flatMap(({ parts }) => parts)
+  expect(read).toHaveBeenCalledTimes(1)
+  expect(
+    answered.find(
+      (part) => 'toolCallId' in part && part.toolCallId === 'relayed-foreign'
+    )
+  ).toMatchObject({ errorText: RELAYED_OWN_ONLY, state: 'output-error' })
+  expect(
+    answered.find(
+      (part) => 'toolCallId' in part && part.toolCallId === 'relayed-own'
+    )
+  ).toMatchObject({ state: 'output-available' })
 })

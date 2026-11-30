@@ -107,6 +107,10 @@ Types come from `MachineRouter`, never a copy.
 - **Its result reaches the chat as column names and counts only** (`withhold`): redaction matches the exact value, so a transformed one (base64, `reverse`) passes it. The rows stay in the window's memory for its card.
 - Backstop: window results, errors and the query log hide the value and its literal, keeping the error's class; `persistToolOutputs` hides every value of the user before storing.
 
+## Chat to chat
+
+- A `data-sender` turn carries another chat's possibly injected text: it lacks `message_chat`, `web_search` and chat reads, reads only its own connection (`RELAYED_OWN_ONLY`), and the judge never approves its changes. `ai.stream` answers it `CONFLICT` while the chat is busy.
+
 ## Shares
 
 - Only **Full**-synced connections can be shared. Online-only; the view is stored encrypted, the password only hashed.

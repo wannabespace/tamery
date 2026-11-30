@@ -294,7 +294,15 @@ const make = Effect.gen(function* makeChatPersist() {
             omit(part, TOOL_OUTPUT_KEYS)
           ) &&
           !isDeepEqualData(existing.part, part)
-          ? [{ id: existing.id, part: safeStorage.redact(part, entries) }]
+          ? [
+              {
+                id: existing.id,
+                part: Object.assign(
+                  safeStorage.redact(part, entries),
+                  omit(part, ['errorText', 'output'])
+                ),
+              },
+            ]
           : []
       })
       const updated = yield* db.transaction(

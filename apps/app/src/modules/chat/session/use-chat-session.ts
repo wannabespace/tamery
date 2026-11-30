@@ -28,6 +28,7 @@ import { awaitsUser } from '../tools/chat-tool-types'
 import { chatToolRuns } from '../tools/chat-tools'
 import { getChatInstance } from './chat-instance'
 import { mentionPart, messageParts } from './message-parts'
+import { isTurnStopped } from './pending-calls'
 import { usePendingCalls } from './use-pending-calls'
 
 const isAnswering = (
@@ -49,15 +50,13 @@ const isAnswering = (
   )
 
 const pausedBy = ({
-  lastAsked,
+  isStopped,
   lastMessage,
   status,
-  stoppedId,
 }: {
-  lastAsked: AppUIMessage | undefined
+  isStopped: boolean
   lastMessage: AppUIMessage | undefined
   status: string
-  stoppedId: string | undefined
 }): 'limit' | 'user' | null => {
   if (status !== 'ready' || !lastMessage) {
     return null
@@ -65,9 +64,7 @@ const pausedBy = ({
   if (lastMessage.role === 'assistant' && lastMessage.metadata?.capped) {
     return 'limit'
   }
-  return lastMessage.id === stoppedId || lastAsked?.metadata?.stopped
-    ? 'user'
-    : null
+  return isStopped ? 'user' : null
 }
 
 export const useChatSession = ({
@@ -151,6 +148,7 @@ export const useChatSession = ({
   )
 
   const [stoppedId, setStoppedId] = useState<string>()
+  const isStopped = isTurnStopped(displayMessages, stoppedId)
   // WARN: Nothing streams between answering a step's tool calls and the SDK sending them back; the queue would send mid-turn.
   const isContinuing =
     lastMessage?.id !== stoppedId &&
@@ -158,9 +156,8 @@ export const useChatSession = ({
   const pendingCalls = usePendingCalls({
     chat: instance,
     connectionResourceId,
-    live: messages,
+    isStopped,
     status,
-    stoppedId,
     transcript: displayMessages,
   })
   const isWorking =
@@ -341,7 +338,7 @@ export const useChatSession = ({
       })
     },
     error,
-    pausedBy: pausedBy({ lastAsked, lastMessage, status, stoppedId }),
+    pausedBy: pausedBy({ isStopped, lastMessage, status }),
     pendingCalls,
     isReady: status === 'ready',
     isStreaming,

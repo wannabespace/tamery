@@ -12,14 +12,13 @@ import { persistence } from '~/lib/database'
 import type { BaseTable } from '~/lib/sync'
 import { PERSISTED_SCHEMA_VERSION, syncCollectionOptions } from '~/lib/sync'
 
-// WARN: Rows from desktop v0.99.6 lack compaction, parentChatId and pinnedAt: keep the three optional.
 export interface Chat extends BaseTable {
-  agent?: ChatAgent | null
+  agent: ChatAgent | null
   compactAt: number | null
-  compaction?: ChatCompaction | null
+  compaction: ChatCompaction | null
   connectionResourceId: string
-  parentChatId?: string | null
-  pinnedAt?: Date | null
+  parentChatId: string | null
+  pinnedAt: Date | null
   title: string | null
 }
 

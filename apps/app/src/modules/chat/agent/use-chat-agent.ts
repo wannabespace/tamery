@@ -33,9 +33,12 @@ export const useChatAgent = ({
         chatsCollection.insert({
           agent,
           compactAt: null,
+          compaction: null,
           connectionResourceId,
           createdAt: now,
           id: chatId,
+          parentChatId: null,
+          pinnedAt: null,
           title: null,
           updatedAt: now,
         })
