@@ -83,7 +83,7 @@ export const removeMember = orpc
   .use(authMiddleware)
   .input(z.object({ memberId: z.string(), workspaceId }))
   .effect(function* removeMemberHandler({ context: { headers }, input }) {
-    const removed = yield* Effect.promise(() =>
+    yield* Effect.promise(() =>
       auth.api.removeMember({
         body: {
           memberIdOrEmail: input.memberId,
@@ -91,16 +91,19 @@ export const removeMember = orpc
         },
         headers,
       })
+    ).pipe(
+      Effect.andThen((removed) =>
+        syncMembership(removed.member.userId, input.workspaceId)
+      ),
+      Effect.uninterruptible
     )
-
-    yield* syncMembership(removed.member.userId, input.workspaceId)
   })
 
 export const updateMemberRole = orpc
   .use(authMiddleware)
   .input(z.object({ memberId: z.string(), role: workspaceRole, workspaceId }))
   .effect(function* updateMemberRoleHandler({ context: { headers }, input }) {
-    const member = yield* Effect.promise(() =>
+    yield* Effect.promise(() =>
       auth.api.updateMemberRole({
         body: {
           memberId: input.memberId,
@@ -109,9 +112,12 @@ export const updateMemberRole = orpc
         },
         headers,
       })
+    ).pipe(
+      Effect.andThen((member) =>
+        syncMembership(member.userId, input.workspaceId)
+      ),
+      Effect.uninterruptible
     )
-
-    yield* syncMembership(member.userId, input.workspaceId)
   })
 
 export const leave = orpc
@@ -123,6 +129,8 @@ export const leave = orpc
         body: { organizationId: input.workspaceId },
         headers,
       })
+    ).pipe(
+      Effect.andThen(syncMembership(user.id, input.workspaceId)),
+      Effect.uninterruptible
     )
-    yield* syncMembership(user.id, input.workspaceId)
   })

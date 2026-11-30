@@ -51,9 +51,12 @@ export const acceptInvitation = orpc
   }) {
     const accepted = yield* Effect.promise(() =>
       auth.api.acceptInvitation({ body: input, headers })
+    ).pipe(
+      Effect.tap((joined) =>
+        syncMembership(user.id, joined.member.organizationId)
+      ),
+      Effect.uninterruptible
     )
-
-    yield* syncMembership(user.id, accepted.member.organizationId)
 
     return { workspaceId: accepted.member.organizationId }
   })

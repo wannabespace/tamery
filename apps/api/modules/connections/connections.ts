@@ -152,6 +152,7 @@ const make = Effect.gen(function* makeConnections() {
         { concurrency: 'unbounded' }
       )
     }),
+    // WARN: Uninterruptible: a disconnect after the commit would skip revoking non-editor shares in the target workspace.
     move: Effect.fn(function* move(
       userId: string,
       input: { id: string; workspaceId: string }
@@ -225,7 +226,7 @@ const make = Effect.gen(function* makeConnections() {
         ],
         { concurrency: 'unbounded' }
       )
-    }),
+    }, Effect.uninterruptible),
     publish,
     remove: Effect.fn(function* remove(userId: string, id: string) {
       const where = eq(connections.id, id)

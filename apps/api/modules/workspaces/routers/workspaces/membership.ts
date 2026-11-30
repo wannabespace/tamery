@@ -7,6 +7,7 @@ import { Connections } from '~/modules/connections'
 import { Workspaces } from '../../workspaces'
 import { publisher } from './events'
 
+// WARN: Run uninterruptibly with the Better Auth change it follows: a disconnect between them would keep a demoted author's shares and leave devices stale.
 export const syncMembership = Effect.fn(function* syncMembership(
   userId: string,
   workspaceId: string
