@@ -6,7 +6,8 @@ import { getAccount } from '../sign-in'
 import { Vault } from '../vault'
 
 export const login = Effect.gen(function* login() {
-  const saved = yield* (yield* Vault).account
+  const vault = yield* Vault
+  const saved = yield* vault.account
   const current = yield* getAccount()
   if (current.token === saved?.token) {
     log.info(

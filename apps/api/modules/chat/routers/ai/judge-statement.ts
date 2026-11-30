@@ -80,8 +80,9 @@ export const judgeStatement = orpc
     if (!stored) {
       return null
     }
+    const chatSession = yield* ChatSession
     // WARN: Judge only stored data: the client only names the call.
-    const connection = yield* (yield* ChatSession).connection({
+    const connection = yield* chatSession.connection({
       connectionResourceId: chat.connectionResourceId,
       userId: context.user.id,
     })

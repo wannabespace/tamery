@@ -16,14 +16,16 @@ export const compact = orpc
   .effect(function* compactHandler({ context, input }) {
     const { key, telemetry } = context.payer
     const owner = { chatId: input.chatId, userId: context.user.id }
-    const history = yield* (yield* ChatPersist).loadMessages(owner)
+    const chatPersist = yield* ChatPersist
+    const history = yield* chatPersist.loadMessages(owner)
     if (history.length === 0) {
       return
     }
     const compaction = yield* ChatCompaction
+    const attachments = yield* Attachments
     yield* compaction.compact({
       ...owner,
-      history: yield* (yield* Attachments).forModel(history),
+      history: yield* attachments.forModel(history),
       key,
       previous: yield* compaction.get(owner),
       telemetry: telemetry({ ...owner, feature: AiFeature.Chat }),

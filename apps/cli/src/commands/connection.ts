@@ -115,7 +115,8 @@ const testConnectionString = Effect.gen(function* testConnectionString() {
   }
   yield* confirmLocalAccess(connectionString)
   if (parts.type === ConnectionType.DuckDB && !parts.host) {
-    yield* (yield* Duckdb).install
+    const duckdb = yield* Duckdb
+    yield* duckdb.install
   }
   const dialect = getDialect(parts.type)
   yield* enableSshTunnels
@@ -258,7 +259,8 @@ export const createConnection = Effect.fn(function* createConnection(options: {
       )
     )
   )
-  yield* (yield* Analytics).capture('connection_created', {
+  const analytics = yield* Analytics
+  yield* analytics.capture('connection_created', {
     origin: 'cli',
     ssh: tested.usesSsh,
     syncType,
@@ -310,7 +312,8 @@ export const updateConnection = Effect.fn(function* updateConnection(options: {
       tested.defaultResourceName
     )
   }
-  yield* (yield* Analytics).capture('connection_updated', {
+  const analytics = yield* Analytics
+  yield* analytics.capture('connection_updated', {
     connection_string: !!tested,
     label: options.label !== undefined,
     name: !!options.name,
@@ -343,7 +346,8 @@ export const deleteConnection = Effect.fn(function* deleteConnection(options: {
   }
   yield* api.rpc.connections.remove({ id: found.id })
   yield* vault.removeConnection(found.id)
-  yield* (yield* Analytics).capture('connection_removed', {
+  const analytics = yield* Analytics
+  yield* analytics.capture('connection_removed', {
     type: found.type,
   })
   log.success(`Deleted ${paint.bold(found.name)}`)
