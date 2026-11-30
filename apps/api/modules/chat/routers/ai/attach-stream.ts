@@ -4,8 +4,7 @@ import {
   chatModelPick,
   MODEL_UNAVAILABLE_MESSAGE,
 } from '@tamery/ai/models'
-import { type } from 'arktype'
-import { Effect } from 'effect'
+import { Effect, Schema } from 'effect'
 
 import { AiKeys } from '~/modules/billing'
 import { aiPermissionsMiddleware, orpc } from '~/orpc'
@@ -21,11 +20,11 @@ export const attachStream = orpc
   .use(aiPermissionsMiddleware)
   .use(requirePermissionMiddleware('ai.chat.use'))
   .input(
-    type({
-      chatId: 'string.uuid.v7',
-      'effort?': chatEffort,
-      'fast?': 'boolean',
-      'model?': chatModelPick,
+    Schema.Struct({
+      chatId: Schema.String.check(Schema.isUUID(7)),
+      effort: Schema.optionalKey(chatEffort),
+      fast: Schema.optionalKey(Schema.Boolean),
+      model: Schema.optionalKey(chatModelPick),
     })
   )
   .errors({ MODEL_UNAVAILABLE: { message: MODEL_UNAVAILABLE_MESSAGE } })

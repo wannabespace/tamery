@@ -57,11 +57,12 @@ mock.module('./private-store', () => ({
     },
   }),
 }))
+let windows = [1, 2]
 mock.module('electron', () => ({
   app: { focus: () => null, getPath: () => userData },
   BrowserWindow: {
     getAllWindows: () =>
-      [1, 2].map((window) => ({
+      windows.map((window) => ({
         show: () => null,
         webContents: {
           send: (channel: string, status: unknown) =>
@@ -332,4 +333,26 @@ test('an approval asks on a window, answers the machine, and its box closes once
   await nextTick()
   await machineHost.turnOff()
   expect(boxes[2]?.signal.aborted).toBe(true)
+})
+
+test('with no window open an approval is declined without a box', async () => {
+  const { turnedOn, worker } = await startWorker()
+  worker.reply({ type: 'listening', url })
+  await turnedOn
+  const shown = boxes.length
+  windows = []
+  worker.reply({
+    code: 'GH78',
+    id: 'windowless',
+    label: 'Arc',
+    type: 'approval',
+  })
+  await nextTick()
+  windows = [1, 2]
+
+  expect(boxes).toHaveLength(shown)
+  expect(worker.requests.filter(({ type }) => type === 'answer')).toEqual([
+    { allowed: false, id: 'windowless', type: 'answer' },
+  ])
+  await machineHost.turnOff()
 })

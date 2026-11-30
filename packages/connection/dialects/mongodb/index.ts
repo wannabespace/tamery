@@ -1,7 +1,7 @@
 import { Dialect } from '@tamery/shared/enums/connection-type'
-import { unsupported } from '@tamery/shared/unsupported'
 import { Effect, Layer } from 'effect'
 
+import { toDriverError } from '../../errors/to-driver-error'
 import { RunningQueries } from '../../queries/cancellation'
 import { driverCall } from '../../queries/driver'
 import { Executor } from '../../queries/executor'
@@ -89,7 +89,13 @@ const make = Effect.gen(function* makeMongodb() {
         )
       ),
 
-    openSession: () => Effect.sync(unsupported('Transactions')),
+    openSession: () =>
+      Effect.fail(
+        toDriverError(
+          Dialect.MongoDB,
+          new Error('Transactions are not supported')
+        )
+      ),
   } satisfies typeof Executor.Service
 })
 

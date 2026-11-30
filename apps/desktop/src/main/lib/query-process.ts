@@ -61,7 +61,9 @@ const answerReplies = (running: Running) =>
     Match.value(reply).pipe(
       Match.discriminators('type')({
         copyLog: ({ id, line }) =>
-          Effect.sync(() => running.inflight.get(id)?.log?.(line)),
+          Effect.try(() => running.inflight.get(id)?.log?.(line)).pipe(
+            Effect.ignore
+          ),
         error: ({ error, id }) =>
           settle(
             running,
@@ -119,9 +121,12 @@ const make = Effect.gen(function* makeQueryProcess() {
               )
             )
         )
-        yield* Effect.forkScoped(answerReplies(running), {
-          startImmediately: true,
-        })
+        // WARN: Replies stop only with the process: if the stream ends any other way, nothing would answer, so the process is replaced.
+        yield* answerReplies(running).pipe(
+          Effect.exit,
+          Effect.andThen(RcMap.invalidate(processes, key)),
+          Effect.forkScoped({ startImmediately: true })
+        )
         yield* Latch.await(exited).pipe(
           Effect.andThen(RcMap.invalidate(processes, key)),
           Effect.forkScoped

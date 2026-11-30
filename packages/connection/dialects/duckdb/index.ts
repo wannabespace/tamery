@@ -2,6 +2,8 @@ import { Dialect, Provider } from '@tamery/shared/enums/connection-type'
 import { Effect, Layer } from 'effect'
 
 import { getProviderOfScheme } from '../../connection-parts'
+import type { DriverError } from '../../errors/errors'
+import { toDriverError } from '../../errors/to-driver-error'
 import { readConnectionString } from '../../parse-connection-string'
 import { RunningQueries } from '../../queries/cancellation'
 import { Executor } from '../../queries/executor'
@@ -16,17 +18,24 @@ const make = Effect.gen(function* makeDuckdb() {
   const file = fileTransport(queries)
   const motherduck = yield* makeMotherduckTransport(queries)
 
-  const getTransport = (connectionString: string): DuckdbTransport => {
+  const getTransport = (
+    connectionString: string
+  ): Effect.Effect<DuckdbTransport, DriverError> => {
     const { host, scheme } = readConnectionString(connectionString)
     if (!host) {
-      return file
+      return Effect.succeed(file)
     }
     if (getProviderOfScheme(scheme) !== Provider.MotherDuck) {
-      throw new Error(
-        `Tamery cannot tell which service runs this DuckDB server: its string starts with ${scheme}://, not motherduck://.`
+      return Effect.fail(
+        toDriverError(
+          Dialect.DuckDB,
+          new Error(
+            `Tamery cannot tell which service runs this DuckDB server: its string starts with ${scheme}://, not motherduck://.`
+          )
+        )
       )
     }
-    return motherduck
+    return Effect.succeed(motherduck)
   }
 
   return {
@@ -35,10 +44,12 @@ const make = Effect.gen(function* makeDuckdb() {
     beginTransaction: ({ accessMode, connectionString, ownerId }) =>
       transactions
         .register(
-          Effect.suspend(() =>
-            getTransport(connectionString).transaction(
-              connectionString,
-              accessMode === 'read only'
+          getTransport(connectionString).pipe(
+            Effect.flatMap((transport) =>
+              transport.transaction(
+                connectionString,
+                accessMode === 'read only'
+              )
             )
           ),
           ownerId
@@ -48,20 +59,19 @@ const make = Effect.gen(function* makeDuckdb() {
     cancel: queries.cancel,
 
     execute: ({ connectionString, query: sql, values = [], ...options }) =>
-      Effect.suspend(() =>
-        getTransport(connectionString).run({
-          connectionString,
-          sql,
-          values,
-          ...options,
-        })
+      getTransport(connectionString).pipe(
+        Effect.flatMap((transport) =>
+          transport.run({ connectionString, sql, values, ...options })
+        )
       ),
 
     openSession: ({ connectionString, ownerId }) =>
       transactions
         .register(
-          Effect.suspend(() =>
-            getTransport(connectionString).openSession(connectionString)
+          getTransport(connectionString).pipe(
+            Effect.flatMap((transport) =>
+              transport.openSession(connectionString)
+            )
           ),
           ownerId
         )

@@ -124,22 +124,20 @@ const fimComplete = Effect.fn(function* fimComplete(data: CompleteQueryInput) {
   )
   const inputTokens = usage.promptTokens ?? 0
   const outputTokens = usage.completionTokens ?? 0
-  yield* Effect.forkDetach(
-    data.onUsage(FIM_PRICED_ID, {
-      inputTokenDetails: {
-        cacheReadTokens: 0,
-        cacheWriteTokens: 0,
-        noCacheTokens: inputTokens,
-      },
-      inputTokens,
-      outputTokenDetails: {
-        reasoningTokens: 0,
-        textTokens: outputTokens,
-      },
-      outputTokens,
-      totalTokens: inputTokens + outputTokens,
-    })
-  )
+  yield* data.onUsage(FIM_PRICED_ID, {
+    inputTokenDetails: {
+      cacheReadTokens: 0,
+      cacheWriteTokens: 0,
+      noCacheTokens: inputTokens,
+    },
+    inputTokens,
+    outputTokenDetails: {
+      reasoningTokens: 0,
+      textTokens: outputTokens,
+    },
+    outputTokens,
+    totalTokens: inputTokens + outputTokens,
+  })
   const content = choices[0]?.message?.content
   return typeof content === 'string' ? content : ''
 })

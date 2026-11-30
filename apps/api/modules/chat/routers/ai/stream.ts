@@ -8,7 +8,6 @@ import {
 } from '@tamery/ai/models'
 import { parseAttachmentRef } from '@tamery/shared/attachments'
 import { validateUIMessages } from 'ai'
-import { type } from 'arktype'
 import { Effect, Schema } from 'effect'
 
 import { aiPermissionsMiddleware, orpc, paidAiMiddleware } from '~/orpc'
@@ -61,17 +60,21 @@ export const stream = orpc
   .use(aiPermissionsMiddleware)
   .use(requirePermissionMiddleware('ai.chat.use'))
   .input(
-    type({
-      chatId: 'string.uuid.v7',
-      connectionResourceId: 'string.uuid.v7',
-      messages: 'object[]',
-      'effort?': chatEffort,
-      'fast?': 'boolean',
-      'model?': chatModelPick,
-      'subagent?': {
-        parentChatId: 'string.uuid.v7',
-        title: `string <= ${CHAT_LIMITS.subagentTitle}`,
-      },
+    Schema.Struct({
+      chatId: Schema.String.check(Schema.isUUID(7)),
+      connectionResourceId: Schema.String.check(Schema.isUUID(7)),
+      messages: Schema.Array(Schema.ObjectKeyword),
+      effort: Schema.optionalKey(chatEffort),
+      fast: Schema.optionalKey(Schema.Boolean),
+      model: Schema.optionalKey(chatModelPick),
+      subagent: Schema.optionalKey(
+        Schema.Struct({
+          parentChatId: Schema.String.check(Schema.isUUID(7)),
+          title: Schema.String.check(
+            Schema.isMaxLength(CHAT_LIMITS.subagentTitle)
+          ),
+        })
+      ),
     })
   )
   .errors({

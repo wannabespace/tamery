@@ -79,6 +79,28 @@ describe('transactionQueries', () => {
     expect(calls).toEqual(['commit', 'release'])
   })
 
+  test('a commit waits for the statement still running on the transaction', async () => {
+    const { calls, handle } = spyHandle()
+    const statement = Promise.withResolvers<QueryExecuteResult>()
+    handle.execute = (query) => {
+      calls.push(`execute:${query}`)
+      return statement.promise
+    }
+    const txId = await registerTransaction(handle)
+    const running = transactionQueries.executeTransaction({
+      query: 'update t set a = 1',
+      txId,
+      values: [],
+    })
+    const committing = transactionQueries.commitTransaction({ txId })
+    await Bun.sleep(5)
+    expect(calls).toEqual(['execute:update t set a = 1'])
+    statement.resolve({ duration: 0, result: [] })
+    await running
+    await committing
+    expect(calls).toEqual(['execute:update t set a = 1', 'commit', 'release'])
+  })
+
   test('a second commit reports that nothing is active', async () => {
     const { handle } = spyHandle()
     const txId = await registerTransaction(handle)

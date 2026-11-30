@@ -8,7 +8,6 @@ import { PORTS } from './ports'
 // WARN: Bump only for a change an older machine cannot serve; raising `MIN` cuts off machines that still run queries.
 export const MACHINE_PROTOCOL = 4
 export const MIN_MACHINE_PROTOCOL = 3
-export const LOCAL_SKILLS_PROTOCOL = 4
 
 /** WARN: Not `localhost`: it may resolve to `::1`, where any other process can listen. */
 export const MACHINE_URL = `http://127.0.0.1:${PORTS.MACHINE}`

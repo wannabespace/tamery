@@ -1,5 +1,4 @@
 import { Dialect } from '@tamery/shared/enums/connection-type'
-import { unsupported } from '@tamery/shared/unsupported'
 import { toError, tryParseJson } from '@tamery/shared/utils'
 import { Effect, Layer, Redacted } from 'effect'
 
@@ -57,7 +56,13 @@ const make = Effect.gen(function* makeClickhouse() {
 
     execute,
 
-    openSession: () => Effect.sync(unsupported('Transactions')),
+    openSession: () =>
+      Effect.fail(
+        toDriverError(
+          Dialect.ClickHouse,
+          new Error('Transactions are not supported')
+        )
+      ),
   } satisfies typeof Executor.Service
 })
 

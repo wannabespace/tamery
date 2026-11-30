@@ -4,10 +4,11 @@ import { log } from '@clack/prompts'
 import type { WithEffectContext } from '@orpc/effect'
 import { os } from '@orpc/server'
 import type { RouterClient } from '@orpc/server'
+import { toDriverError } from '@tamery/connection/errors/to-driver-error'
 import { forwarding } from '@tamery/connection/forwarding'
 import type { QueryServices } from '@tamery/connection/queries/executors'
 import { connectionSecrets } from '@tamery/connection/secrets'
-import { createQueryRouter } from '@tamery/query-proxy'
+import { createQueryRouter, toQueryError } from '@tamery/query-proxy'
 import { challenge } from '@tamery/shared/challenge'
 import { localSkills } from '@tamery/shared/local-skills'
 import {
@@ -267,7 +268,9 @@ export const createRouter = ({
             const hostKey = hostKeys.getRefused(resolved, opened.failure)
             return yield* hostKey
               ? Effect.fail(errors.UNKNOWN_HOST_KEY({ data: hostKey }))
-              : Effect.die(opened.failure)
+              : Effect.fail(
+                  toQueryError(toDriverError(dialect, opened.failure))
+                )
           }
           return { connectionString: resolved, ownerId: context.browserId }
         }),

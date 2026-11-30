@@ -33,6 +33,16 @@ test.each([
   await expect(reach(connectionString)).rejects.toThrow('only public hosts')
 })
 
+test('a host that does not resolve fails with the resolver text, as an answer', async () => {
+  const failure = await Effect.runPromise(
+    Effect.flip(assertReachable('postgres://u:p@db.tamery.invalid/db'))
+  )
+  expect(failure).toMatchObject({
+    _tag: 'PrivateHost',
+    message: expect.stringContaining('ENOTFOUND'),
+  })
+})
+
 test.each(['postgres://u:p@8.8.8.8/db', 'postgres://u:p@[2001:4860::8888]/db'])(
   'allows %p',
   async (connectionString) => {

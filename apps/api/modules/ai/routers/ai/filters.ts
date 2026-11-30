@@ -3,6 +3,7 @@ import { RedisRateLimiter } from '@orpc/ratelimit/redis'
 import { generateFilters } from '@tamery/ai/features'
 import { AI_QUERY_LIMITS } from '@tamery/ai/limits'
 import { AiFeature } from '@tamery/ai/usage'
+import { aiBudgetErrors } from '@tamery/shared/credits'
 import { Effect, Schema } from 'effect'
 
 import { redis } from '~/lib/redis'
@@ -18,6 +19,7 @@ const limiter = new RedisRateLimiter(redis, {
 export const filters = orpc
   .use(permissionsMiddleware)
   .use(ratelimit({ key: ({ context }) => context.user.id, limiter }))
+  .errors(aiBudgetErrors)
   .input(
     Schema.Struct({
       context: Schema.String.check(Schema.isMaxLength(AI_QUERY_LIMITS.context)),

@@ -52,6 +52,17 @@ const getScopedQueryId = (ownerId: string, queryId: string) =>
 
 const MAX_ROWS = 100_000
 
+// WARN: The code and message stay what clients read before the failure was typed; a client decodes the `DriverError` from `data`, which the server's error interceptor never redacts.
+export const toQueryError = (failure: DriverError) => {
+  const encoded = toQueryFailure(failure)
+  const data = { ...encoded, message: redactSecrets(encoded.message) }
+  return new ORPCError('INTERNAL_SERVER_ERROR', {
+    cause: Redacted.value(failure.cause),
+    data,
+    message: data.message,
+  })
+}
+
 const createQueryDialect = <
   TInitial extends Context & WithEffectContext<QueryServices | R>,
   TInjected extends Context,
@@ -70,16 +81,7 @@ const createQueryDialect = <
   const answer = <A>(effect: Effect.Effect<A, DriverError, Executor>) =>
     effect.pipe(
       Effect.provide(Executors.get(name)),
-      // WARN: The code and message stay what clients read before the failure was typed; a client decodes the `DriverError` from `data`, which the server's error interceptor never redacts.
-      Effect.mapError((failure) => {
-        const encoded = toQueryFailure(failure)
-        const data = { ...encoded, message: redactSecrets(encoded.message) }
-        return new ORPCError('INTERNAL_SERVER_ERROR', {
-          cause: Redacted.value(failure.cause),
-          data,
-          message: data.message,
-        })
-      })
+      Effect.mapError(toQueryError)
     )
   type Methods = typeof Executor.Service
   return {

@@ -18,6 +18,7 @@ import { sendEmail } from '~/lib/resend'
 import { shutdown } from '~/lib/shutdown'
 import { encryptChatTitles } from '~/modules/chat/encrypt-titles'
 import { createContext } from '~/orpc/context'
+import { ERROR_STATUS_MAP } from '~/orpc/errors'
 import { router } from '~/orpc/routers'
 import { attachmentsRouter } from '~/routers/attachments'
 import { healthRouter } from '~/routers/health'
@@ -31,6 +32,7 @@ const errorLogData = (error: unknown) => ({
 })
 
 const handler = new RPCHandler(router, {
+  errorStatusMap: ERROR_STATUS_MAP,
   // WARN: `interceptors` never sees a stream's errors: they throw after the response is sent.
   clientInterceptors: [
     onAsyncIteratorObjectError((thrown, { path }) => {

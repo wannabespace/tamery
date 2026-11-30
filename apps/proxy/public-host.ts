@@ -102,7 +102,13 @@ export const assertReachable = Effect.fn(function* assertReachable(
   if (host && scheme === SRV_SCHEME) {
     return
   }
-  if (!host || !(yield* Effect.promise(() => getPublicAddress(host)))) {
+  const address = host
+    ? yield* Effect.tryPromise({
+        catch: (cause) => new PrivateHost({ message: toError(cause).message }),
+        try: () => getPublicAddress(host),
+      })
+    : null
+  if (!address) {
     return yield* new PrivateHost()
   }
 })

@@ -35,9 +35,9 @@ const execute = (
   dialect: Dialect,
   args: Parameters<(typeof Executor.Service)['execute']>[0]
 ) =>
-  Effect.andThen(Executor, (executor) => executor.execute(args)).pipe(
-    Effect.provide(Executors.get(dialect))
-  )
+  Effect.andThen(Executor, (executor) =>
+    executor.execute({ ...args, queryId: crypto.randomUUID() })
+  ).pipe(Effect.provide(Executors.get(dialect)))
 
 // WARN: The executor orders columns by each document's own keys, but a viewer reads rows positionally.
 const readMongoRows = Effect.fn(function* readMongoRows(read: ShareRead) {
@@ -105,7 +105,8 @@ const make = Effect.gen(function* makeShareRows() {
     Effect.Success<ReturnType<typeof readShareRows>>,
     { read: ShareRead; shareId: string }
   >({
-    fetchMethod: (_key, stale, { context: { read, shareId } }) =>
+    // WARN: The read runs under the requesting viewer's signal: a viewer who leaves cancels it, and a viewer awaiting the same page then fails and reloads.
+    fetchMethod: (_key, stale, { context: { read, shareId }, signal }) =>
       Effect.runPromiseWith(context)(
         limiter
           .consume({
@@ -120,7 +121,8 @@ const make = Effect.gen(function* makeShareRows() {
                 ? Effect.succeed(stale)
                 : Effect.fail(new TooManyDatabaseReads())
             )
-          )
+          ),
+        { signal }
       ),
     maxSize: MAX_CACHED_BYTES,
     sizeCalculation: ({ rows }) => JSON.stringify(rows).length,
@@ -138,7 +140,7 @@ const make = Effect.gen(function* makeShareRows() {
           cause instanceof TooManyDatabaseReads
             ? cause
             : new ShareUnreadable({ cause }),
-        try: () =>
+        try: (signal) =>
           pages.forceFetch(
             JSON.stringify([
               share.id,
@@ -148,6 +150,7 @@ const make = Effect.gen(function* makeShareRows() {
             ]),
             {
               context: { read, shareId: share.id },
+              signal,
               ttl: SHARE_REFRESH_MS[share.refresh],
             }
           ),

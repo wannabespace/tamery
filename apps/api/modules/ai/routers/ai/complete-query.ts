@@ -1,14 +1,17 @@
 import { completeQuery as runCompleteQuery } from '@tamery/ai/features'
 import { AI_QUERY_LIMITS } from '@tamery/ai/limits'
 import { AiFeature } from '@tamery/ai/usage'
+import { aiBudgetErrors } from '@tamery/shared/credits'
 import { ConnectionType } from '@tamery/shared/enums/connection-type'
 import { Effect, Schema } from 'effect'
 
 import { AiUsage, Usage } from '~/modules/billing'
 import { orpc, permissionsMiddleware } from '~/orpc'
+import { BackgroundWork } from '~/platform/background'
 
 export const completeQuery = orpc
   .use(permissionsMiddleware)
+  .errors(aiBudgetErrors)
   .input(
     Schema.Struct({
       context: Schema.String.check(Schema.isMaxLength(AI_QUERY_LIMITS.context)),
@@ -24,13 +27,16 @@ export const completeQuery = orpc
       userId: context.user.id,
     }
     const aiUsage = yield* AiUsage
+    const background = yield* BackgroundWork
     const usage = yield* Usage
     return yield* usage.metered(context, 'complete', () =>
       runCompleteQuery({
         connectionType: input.type,
         context: input.context,
         onUsage: (modelId, modelUsage, providerCost) =>
-          aiUsage.record(scope, modelId, modelUsage, providerCost),
+          background.fork(
+            aiUsage.record(scope, modelId, modelUsage, providerCost)
+          ),
         prefix: input.prefix,
         signal,
         suffix: input.suffix,

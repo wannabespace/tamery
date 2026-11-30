@@ -3,7 +3,7 @@ import process from 'node:process'
 
 import { AiFeature } from '@tamery/ai/usage'
 import { eq } from 'drizzle-orm'
-import { Effect, Layer, ManagedRuntime } from 'effect'
+import { Effect, Fiber, Layer, ManagedRuntime } from 'effect'
 import { Client } from 'pg'
 import { v7 } from 'uuid'
 
@@ -254,6 +254,40 @@ test('a declined auto top-up turns auto top-up off', async () => {
   expect(createIntent).toHaveBeenCalledTimes(1)
   const { autoTopUp } = await run(credits.get(userId))
   expect(autoTopUp.enabled).toBe(false)
+  expect(autoTopUp.failedAt).not.toBeNull()
+})
+
+test('a disconnect during an auto top-up charge still settles the attempt', async () => {
+  await topUp('pi_first', 6)
+  await run(
+    credits.setAutoTopUp(userId, {
+      amount: 20,
+      enabled: true,
+      threshold: 5,
+    })
+  )
+  createIntent.mockImplementationOnce(async () => {
+    await Bun.sleep(20)
+    throw new Error('card_declined')
+  })
+
+  const settling = Effect.runFork(
+    credits.settle({
+      cost: 7,
+      feature: AiFeature.Chat,
+      model: 'test',
+      ownKey: false,
+      userId,
+    })
+  )
+  while (createIntent.mock.calls.length === 0) {
+    // oxlint-disable-next-line no-await-in-loop -- polling the fake
+    await Bun.sleep(1)
+  }
+  await run(Fiber.interrupt(settling))
+
+  expect(await attempt()).toBeNull()
+  const { autoTopUp } = await run(credits.get(userId))
   expect(autoTopUp.failedAt).not.toBeNull()
 })
 

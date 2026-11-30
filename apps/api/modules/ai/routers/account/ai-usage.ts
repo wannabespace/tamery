@@ -1,7 +1,7 @@
 import { db } from '@tamery/db'
 import { aiUsage as aiUsageTable } from '@tamery/db/schema'
-import { type } from 'arktype'
 import { and, count, desc, eq, gte, lte, sql, sum } from 'drizzle-orm'
+import { Schema } from 'effect'
 
 import { authMiddleware, orpc } from '~/orpc'
 
@@ -10,9 +10,9 @@ const month = sql<string>`to_char(date_trunc('month', ${aiUsageTable.createdAt})
 export const aiUsage = orpc
   .use(authMiddleware)
   .input(
-    type({
-      'from?': 'Date',
-      'to?': 'Date',
+    Schema.Struct({
+      from: Schema.optionalKey(Schema.Date),
+      to: Schema.optionalKey(Schema.Date),
     })
   )
   .handler(({ context, input }) =>

@@ -80,25 +80,27 @@ const getVaultKey = Effect.gen(function* getVaultKey() {
 })
 
 const askApproval = ({ code, label }: { code: string; label: string }) =>
-  Effect.promise((signal) => {
-    const options: MessageBoxOptions = {
-      buttons: ['Don’t Allow', 'Allow'],
-      cancelId: 0,
-      defaultId: 0,
-      detail: `Allow ${label} to run queries on this computer, with its files, SSH keys and credentials? Only if Tamery shows ${code}.`,
-      message: 'Allow a browser to use this computer?',
-      signal,
-      type: 'question',
-    }
+  Effect.suspend(() => {
     const parent =
       BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
-    parent?.show()
+    // WARN: No window, no box: macOS runs a box without a parent synchronously, blocking main until answered and ignoring `signal`. Declined, the browser asks again once a window is open.
+    if (!parent) {
+      return Effect.succeed(false)
+    }
+    parent.show()
     app.focus({ steal: true })
-    // WARN: macOS runs a box without a parent synchronously, blocking main until answered and ignoring `signal`; it is left only when no window is open.
-    return parent
-      ? dialog.showMessageBox(parent, options)
-      : dialog.showMessageBox(options)
-  }).pipe(Effect.map(({ response }) => response === 1))
+    return Effect.promise((signal) =>
+      dialog.showMessageBox(parent, {
+        buttons: ['Don’t Allow', 'Allow'],
+        cancelId: 0,
+        defaultId: 0,
+        detail: `Allow ${label} to run queries on this computer, with its files, SSH keys and credentials? Only if Tamery shows ${code}.`,
+        message: 'Allow a browser to use this computer?',
+        signal,
+        type: 'question',
+      } satisfies MessageBoxOptions)
+    ).pipe(Effect.map(({ response }) => response === 1))
+  })
 
 const send = (worker: UtilityProcess, request: MachineProcessRequest) =>
   worker.postMessage(request)

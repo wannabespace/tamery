@@ -7,6 +7,7 @@ import { Effect } from 'effect'
 import type { ClientConfig, PoolConfig } from 'pg'
 import type * as PgModule from 'pg'
 
+import { toDriverError } from '../../errors/to-driver-error'
 import { forwarding } from '../../forwarding'
 import { getDriverConfig } from '../../parse-connection-string'
 import { driverCall } from '../../queries/driver'
@@ -55,7 +56,11 @@ const connect = (options: PoolConfig) =>
     try: async () => {
       const pool = new pg.Pool(options)
       pool.on('error', logDriverError)
-      await pool.query('SELECT 1')
+      // WARN: A pool whose probe failed is ended here: only the returned one is released, and a dropped one keeps its socket (and SSH channel).
+      await pool.query('SELECT 1').catch(async (error: unknown) => {
+        await Promise.allSettled([pool.end()])
+        throw error
+      })
       return pool
     },
   })
@@ -67,7 +72,10 @@ const refusesTls = (error: unknown) =>
 const openPool = Effect.fn(function* openPool(connectionString: string) {
   const { password, searchParams, ...config } =
     getDriverConfig(connectionString)
-  const ssl = parseSSLConfig(searchParams)
+  const ssl = yield* Effect.try({
+    catch: (cause) => toDriverError(Dialect.Postgres, cause),
+    try: () => parseSSLConfig(searchParams),
+  })
   const tunnel = yield* forwarding.open(Dialect.Postgres, connectionString)
   const conf: PoolConfig = {
     ...config,

@@ -6,6 +6,7 @@ import { Effect } from 'effect'
 import type { PoolOptions } from 'mysql2'
 import type * as mysql2Promise from 'mysql2/promise'
 
+import { toDriverError } from '../../errors/to-driver-error'
 import { forwarding } from '../../forwarding'
 import { getDriverConfig } from '../../parse-connection-string'
 import { driverCall } from '../../queries/driver'
@@ -22,7 +23,11 @@ const connect = (conf: PoolOptions) =>
     catch: (error) => error,
     try: async () => {
       const pool = mysql2.createPool(conf)
-      await pool.query('SELECT 1')
+      // WARN: A pool whose probe failed is ended here: only the returned one is released, and a dropped one keeps its socket (and SSH channel).
+      await pool.query('SELECT 1').catch(async (error: unknown) => {
+        await Promise.allSettled([pool.end()])
+        throw error
+      })
       return { conf, pool }
     },
   })
@@ -34,7 +39,10 @@ const refusesTls = (error: unknown) =>
 
 const openPool = Effect.fn(function* openPool(connectionString: string) {
   const { searchParams, ...config } = getDriverConfig(connectionString)
-  const ssl = parseSSLConfig(searchParams)
+  const ssl = yield* Effect.try({
+    catch: (cause) => toDriverError(Dialect.MySQL, cause),
+    try: () => parseSSLConfig(searchParams),
+  })
   const tunnel = yield* forwarding.open(Dialect.MySQL, connectionString)
   const conf: PoolOptions = {
     ...config,

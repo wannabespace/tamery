@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 
 import { ConnectionType } from '@tamery/shared/enums/connection-type'
-import { Layer, ManagedRuntime } from 'effect'
+import { Effect, Layer, ManagedRuntime } from 'effect'
 
 import { layer } from '.'
 import { databaseFile } from '../../database-file'
@@ -131,5 +131,17 @@ describe('sqlite executor', () => {
     expect(await Bun.file(path.join(directory, 'missing.db')).exists()).toBe(
       false
     )
+  })
+
+  test('a server string of an unknown provider fails as a driver error', async () => {
+    const failure = await runtime.runPromise(
+      Effect.flip(
+        query.execute({
+          connectionString: 'https://db.acme.io',
+          query: 'SELECT 1',
+        })
+      )
+    )
+    expect(failure.message).toContain('which provider serves')
   })
 })
