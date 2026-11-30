@@ -15,16 +15,14 @@ export class Forbidden extends Schema.TaggedError<Forbidden>()('Forbidden', {
   path: Schema.String,
 }) {}
 
-export const checkPermission = (
-  ...args: Parameters<typeof permissions.check>
-) => permissions.check(...args).pipe(Effect.orDie)
-
 export const requirePermission = (path: Permission) =>
-  checkPermission(path).pipe(
-    Effect.flatMap((allowed) =>
-      allowed ? Effect.void : Effect.fail(new Forbidden({ path }))
+  permissions
+    .checkOrDie(path)
+    .pipe(
+      Effect.flatMap((allowed) =>
+        allowed ? Effect.void : Effect.fail(new Forbidden({ path }))
+      )
     )
-  )
 
 // WARN: Only where the check must run before a later middleware (`paidAiMiddleware` takes a paid slot) or the handler is a generator; elsewhere call `requirePermission` in the handler.
 export const requirePermissionMiddleware = (path: Permission) =>

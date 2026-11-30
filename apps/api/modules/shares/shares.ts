@@ -7,7 +7,7 @@ import { and, eq, gt, isNull, or, sql } from 'drizzle-orm'
 import { Context, Effect, Layer } from 'effect'
 
 import { inMemberWorkspace, Workspaces } from '~/modules/workspaces'
-import { checkPermission } from '~/orpc/permissions'
+import { permissions } from '~/orpc/permissions'
 import { Db } from '~/platform/db'
 
 import {
@@ -152,7 +152,7 @@ const make = Effect.gen(function* makeShares() {
             )
           )
 
-          if (!(yield* checkPermission('share.create', { count }))) {
+          if (!(yield* permissions.checkOrDie('share.create', { count }))) {
             return yield* new FreeShareLimitReached()
           }
 
