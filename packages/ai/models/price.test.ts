@@ -1,40 +1,88 @@
-import { afterAll, beforeAll, expect, it, spyOn } from 'bun:test'
+import { afterAll, beforeAll, expect, it, setSystemTime, spyOn } from 'bun:test'
 
 import { Effect } from 'effect'
 import { clearMemoizeCache } from 'memoza'
 
-import { fetchPrices, getModelCost } from './price'
+import { fetchOpenRouterPrices, fetchPrices, getModelCost } from './price'
 
-const fetchSpy = spyOn(globalThis, 'fetch').mockResolvedValue(
-  Response.json({
-    'claude-opus-5': {
-      cache_creation_input_token_cost: 6.25e-6,
-      cache_read_input_token_cost: 0.5e-6,
-      input_cost_per_token: 5e-6,
-      output_cost_per_token: 25e-6,
+const openRouterCatalog = {
+  data: [
+    {
+      id: 'minimax/minimax-m3.1-flash',
+      pricing: {
+        completion: '0.0000003',
+        input_cache_read: '0.0000000075',
+        overrides: [
+          {
+            completion: '0.0000003',
+            input_cache_read: '0.0000000075',
+            prompt: '0.000000075',
+            utc_end: 100,
+            utc_start: 1500,
+          },
+          {
+            completion: '0.0000006',
+            input_cache_read: '0.000000015',
+            prompt: '0.00000015',
+            utc_end: 1500,
+            utc_start: 100,
+          },
+        ],
+        prompt: '0.000000075',
+      },
     },
-    'claude-opus-5-5': {
-      cache_creation_input_token_cost: 6.25e-6,
-      cache_read_input_token_cost: 0.5e-6,
-      input_cost_per_token: 5e-6,
-      output_cost_per_token: 25e-6,
+    {
+      id: 'particle-ai/particle-1',
+      pricing: {
+        completion: '0.0000005',
+        input_cache_read: '0.00000003',
+        prompt: '0.00000007',
+      },
     },
-    'openrouter/anthropic/claude-opus-5': {
-      cache_creation_input_token_cost: 6.25e-6,
-      cache_read_input_token_cost: 0.5e-6,
-      input_cost_per_token: 5e-6,
-      output_cost_per_token: 25e-6,
-    },
-  })
+  ],
+}
+
+const fetchSpy = spyOn(globalThis, 'fetch').mockImplementation(
+  Object.assign(
+    (url: URL | RequestInfo) =>
+      Promise.resolve(
+        String(url).startsWith('https://openrouter.ai/')
+          ? Response.json(openRouterCatalog)
+          : Response.json({
+              'claude-opus-5': {
+                cache_creation_input_token_cost: 6.25e-6,
+                cache_read_input_token_cost: 0.5e-6,
+                input_cost_per_token: 5e-6,
+                output_cost_per_token: 25e-6,
+              },
+              'claude-opus-5-5': {
+                cache_creation_input_token_cost: 6.25e-6,
+                cache_read_input_token_cost: 0.5e-6,
+                input_cost_per_token: 5e-6,
+                output_cost_per_token: 25e-6,
+              },
+              'openrouter/anthropic/claude-opus-5': {
+                cache_creation_input_token_cost: 6.25e-6,
+                cache_read_input_token_cost: 0.5e-6,
+                input_cost_per_token: 5e-6,
+                output_cost_per_token: 25e-6,
+              },
+            })
+      ),
+    { preconnect: fetch.preconnect }
+  )
 )
 
 beforeAll(() => {
   clearMemoizeCache(fetchPrices)
+  clearMemoizeCache(fetchOpenRouterPrices)
 })
 
 afterAll(() => {
   clearMemoizeCache(fetchPrices)
+  clearMemoizeCache(fetchOpenRouterPrices)
   fetchSpy.mockRestore()
+  setSystemTime()
 })
 
 const usage = {
@@ -94,4 +142,21 @@ it('returns null for a model missing from the price sheet', async () => {
   expect(
     await Effect.runPromise(getModelCost('unknown-model', usage))
   ).toBeNull()
+})
+
+it("prices a model missing from LiteLLM at OpenRouter's catalog rate", async () => {
+  expect(
+    await Effect.runPromise(getModelCost('particle-ai/particle-1:nitro', usage))
+  ).toBeCloseTo(600 * 7e-8 + 400 * 3e-8 + 200 * 7e-8 + 100 * 5e-7, 15)
+})
+
+it("prices a time-of-day model at the rate of the call's UTC window", async () => {
+  setSystemTime(new Date('2026-11-30T16:00:00Z'))
+  expect(
+    await Effect.runPromise(getModelCost('minimax/minimax-m3.1-flash', usage))
+  ).toBeCloseTo(600 * 7.5e-8 + 400 * 7.5e-9 + 200 * 7.5e-8 + 100 * 3e-7, 15)
+  setSystemTime(new Date('2026-11-30T09:00:00Z'))
+  expect(
+    await Effect.runPromise(getModelCost('minimax/minimax-m3.1-flash', usage))
+  ).toBeCloseTo(600 * 1.5e-7 + 400 * 1.5e-8 + 200 * 1.5e-7 + 100 * 6e-7, 15)
 })

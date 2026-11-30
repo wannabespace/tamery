@@ -26,6 +26,63 @@ export const fetchPrices = memoize(
   { maxAge: 24 * 60 * 60 * 1000, stale: true }
 )
 
+const OPENROUTER_MODELS_URL = 'https://openrouter.ai/api/v1/models'
+
+interface OpenRouterRate {
+  completion: string
+  input_cache_read?: string
+  input_cache_write?: string
+  prompt: string
+}
+
+interface OpenRouterPricing extends OpenRouterRate {
+  overrides?: (OpenRouterRate & { utc_end: number; utc_start: number })[]
+}
+
+export const fetchOpenRouterPrices = memoize(
+  async () => {
+    const response = await fetch(OPENROUTER_MODELS_URL)
+    if (!response.ok) {
+      throw new Error(`OpenRouter models fetch failed: ${response.status}`)
+    }
+    const { data } = (await response.json()) as {
+      data?: {
+        id: string
+        pricing: OpenRouterPricing
+      }[]
+    }
+    return new Map((data ?? []).map(({ id, pricing }) => [id, pricing]))
+  },
+  { maxAge: 24 * 60 * 60 * 1000, stale: true }
+)
+
+// WARN: OpenRouter bills some models by time of day: an override's window is UTC HHMM and may wrap past midnight.
+const activePricing = (pricing: OpenRouterPricing, at: Date) => {
+  const now = at.getUTCHours() * 100 + at.getUTCMinutes()
+  const active =
+    pricing.overrides?.find(({ utc_end, utc_start }) =>
+      utc_start <= utc_end
+        ? now >= utc_start && now < utc_end
+        : now >= utc_start || now < utc_end
+    ) ?? pricing
+  return {
+    cache_creation_input_token_cost: Number(
+      active.input_cache_write ?? active.prompt
+    ),
+    cache_read_input_token_cost: Number(active.input_cache_read ?? 0),
+    input_cost_per_token: Number(active.prompt),
+    output_cost_per_token: Number(active.completion),
+  }
+}
+
+const openRouterPrice = Effect.fn(function* openRouterPrice(modelId: string) {
+  const catalog = yield* Effect.promise(() =>
+    fetchOpenRouterPrices().catch(() => null)
+  )
+  const pricing = catalog?.get(modelId.replace(/:.*$/u, ''))
+  return pricing ? activePricing(pricing, new Date()) : null
+})
+
 export const getModelCost = Effect.fn(function* getModelCost(
   modelId: string,
   usage: LanguageModelUsage
@@ -45,7 +102,7 @@ export const getModelCost = Effect.fn(function* getModelCost(
       name.replace(/-\d{8}$/u, ''),
     ]
       .map((key) => prices?.[key])
-      .find(Boolean) ?? null
+      .find(Boolean) ?? (yield* openRouterPrice(modelId))
 
   if (!price) {
     return null
