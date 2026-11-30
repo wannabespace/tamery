@@ -2,10 +2,11 @@ import { chats, schemaNotes } from '@tamery/db/schema'
 import { and, eq } from 'drizzle-orm'
 import { Context, Effect, Layer } from 'effect'
 
+import { ConnectionResourceNotFound } from '~/modules/connections/errors'
 import { inMemberWorkspace } from '~/modules/workspaces'
 import { Db } from '~/platform/db'
 
-import { ChatNotFound, ConnectionResourceNotFound } from './errors'
+import { ChatNotFound } from './errors'
 import { chatsPublisher } from './publishers'
 
 const make = Effect.gen(function* makeChatSession() {
