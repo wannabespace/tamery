@@ -10,7 +10,6 @@ import { ChatTurn } from './turn'
 
 export { Attachments } from './attachments'
 export { ChatCompaction } from './compaction'
-export { chatErrors } from './errors'
 export { ChatPersist } from './persist'
 export { ChatSession } from './session'
 export { ChatSuggestion } from './suggestion'

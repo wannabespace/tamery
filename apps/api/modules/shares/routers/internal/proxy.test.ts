@@ -79,7 +79,6 @@ const resolve = (
           use: (query) => Effect.promise(() => query(db as never)),
         })
       ) as Context['effect/context'],
-      'effect/wrap': (effect) => effect,
       headers: new Headers({ 'x-proxy-token': 'secret' }),
       isAppOutdated: false,
       isDesktop: false,

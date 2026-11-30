@@ -191,9 +191,6 @@ export const chatModelPick = Schema.toStandardSchemaV1(
 
 export type ChatModelPick = typeof chatModelPick.Type
 
-export const MODEL_UNAVAILABLE_MESSAGE =
-  'None of your AI keys runs the picked model. Pick another model or Auto.'
-
 export interface ChatRouting {
   auto: boolean
   fast: boolean

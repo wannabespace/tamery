@@ -57,6 +57,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@orpc/client": "catalog:",
     "@playwright/test": "catalog:",
     "@simplewebauthn/server": "catalog:",
     "@tamery/configs": "workspace:*",

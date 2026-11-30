@@ -84,7 +84,6 @@ const { Db } = await import('~/platform/db')
 const { NodeRedis } = await import('@effect/platform-node')
 const { Stripe } = await import('~/platform/stripe')
 const { Emails } = await import('~/lib/resend')
-const { mapTaggedErrors } = await import('~/orpc/errors')
 const { Subscriptions } = await import('./subscription')
 const { seats } = await import('./routers/account/subscription/seats')
 const { list } = await import('./routers/account/subscription/list')
@@ -145,7 +144,6 @@ const context: Context = {
   addLogData: mock(),
   clientId: undefined,
   'effect/context': services as Context['effect/context'],
-  'effect/wrap': mapTaggedErrors,
   headers: new Headers(),
   isAppOutdated: false,
   isDesktop: false,

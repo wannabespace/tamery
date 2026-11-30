@@ -11,6 +11,7 @@
     "@hackylabs/deep-redact": "catalog:",
     "@noble/hashes": "catalog:",
     "@orpc/client": "catalog:",
+    "@orpc/contract": "catalog:",
     "@simplewebauthn/browser": "catalog:",
     "@tamery/configs": "workspace:*",
     "better-result": "catalog:",
