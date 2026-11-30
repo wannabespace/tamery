@@ -3,9 +3,6 @@ import core from 'ultracite/oxlint/core'
 import react from 'ultracite/oxlint/react'
 import tanstack from 'ultracite/oxlint/tanstack'
 
-// @ts-expect-error extension
-import { ignorePatterns } from './oxc.ignore.ts'
-
 const callSiteClasses = [
   'layout',
   'motion',
@@ -101,7 +98,11 @@ const compilerReactApis = { forwardRef, useCallback: memo, useMemo: memo }
 
 export default defineConfig({
   extends: [core, react, tanstack],
-  ignorePatterns: [...(core.ignorePatterns || []), ...ignorePatterns],
+  ignorePatterns: [
+    ...core.ignorePatterns,
+    // WARN: The presets skip every `codegen` dir as generated output; ours is source.
+    '!**/codegen',
+  ],
   jsPlugins: ['oxlint-tailwindcss', '@shadcn/lint', './oxc.tamery.ts'],
   overrides: [
     {
