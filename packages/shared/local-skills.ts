@@ -26,9 +26,14 @@ const MAX_SKILL_BYTES = 32 * 1024
 
 const FRONTMATTER = /^---\r?\n(?<head>[\s\S]*?)\r?\n---\r?\n?(?<body>[\s\S]*)$/u
 
+// WARN: Effect's Yaml keeps a tag in the value (`!!str x`) and applies an unquoted top-level `<<` merge key: tagged values are refused and `<<` is quoted into an ordinary key.
+const untagged = z.string().refine((value) => !value.startsWith('!'))
+
+const MERGE_KEY = /^<<(?=[ \t]*:)/gmu
+
 const frontmatterSchema = z.object({
-  description: z.string().optional(),
-  name: z.string().optional(),
+  description: untagged.optional(),
+  name: untagged.optional(),
 })
 
 const readSkill = async (
@@ -42,9 +47,9 @@ const readSkill = async (
   const text = await readFile(file, 'utf-8')
   const match = FRONTMATTER.exec(text)
   const frontmatter = frontmatterSchema.safeParse(
-    Result.try(() => Yaml.parse(match?.groups?.head ?? '')).pipe(
-      Result.getOrNull
-    )
+    Result.try(() =>
+      Yaml.parse((match?.groups?.head ?? '').replaceAll(MERGE_KEY, '"<<"'))
+    ).pipe(Result.getOrNull)
   )
   const { description, name } = frontmatter.success ? frontmatter.data : {}
   return {

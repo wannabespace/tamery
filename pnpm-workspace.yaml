@@ -112,6 +112,7 @@ catalog:
   date-fns: ^4.4.0
   drizzle-kit: ^1.0.0-rc.6
   drizzle-orm: ^1.0.0-rc.6
+  # WARN: Exact: effect/encoding (Json5, Yaml) and other modules we use are @stability unstable, so a minor release may change them; bump only with their tests passing.
   effect: 4.1.7
   electron: 45.4.1
   electron-store: ^12.0.0
