@@ -43,6 +43,7 @@ const send = async (messages: AppUIMessage[] = [HI]) => {
       name: 'db',
       notes: [],
       resource: null,
+      safeEntries: [],
       type: ConnectionType.Postgres,
     },
     key: 'tamery',
