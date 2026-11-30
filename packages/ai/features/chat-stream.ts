@@ -167,6 +167,7 @@ const make = Effect.gen(function* makeChatStream() {
           .pipe(Effect.map((value) => value === STOPPED + id)),
       }
     }),
+    isRunning: (chatId: string) => get(chatId).pipe(Effect.map(Boolean)),
     resume: Effect.fn(function* resume(chatId: string) {
       const streamId = yield* get(chatId).pipe(
         Effect.repeat({
