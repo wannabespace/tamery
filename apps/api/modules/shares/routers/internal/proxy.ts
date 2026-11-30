@@ -75,7 +75,8 @@ export const proxy = {
         return yield* Effect.fail(errors.FORBIDDEN())
       }
 
-      const connectionString = yield* (yield* EncryptionKeys).decrypt({
+      const encryptionKeys = yield* EncryptionKeys
+      const connectionString = yield* encryptionKeys.decrypt({
         encryptedText,
         workspaceId: connection.workspaceId,
       })

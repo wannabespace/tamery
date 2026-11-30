@@ -22,9 +22,10 @@ export const attachment = orpc
         where: { id: { eq: input.chatId }, userId: { eq: context.user.id } },
       })
     )
+    const attachments = yield* Attachments
     const bytes =
       owned &&
-      (yield* (yield* Attachments)
+      (yield* attachments
         .read(input)
         .pipe(Effect.catchCause(() => Effect.succeed(null))))
     if (!bytes) {

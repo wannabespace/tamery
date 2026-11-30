@@ -75,7 +75,8 @@ export const machine = Effect.fn(function* machine(options: {
           )
         )
       )
-      yield* Effect.forkScoped((yield* Updates).check)
+      const updates = yield* Updates
+      yield* Effect.forkScoped(updates.check)
       if (registerError) {
         log.warn(
           `Could not list this machine in your account: ${registerError} No connection runs on it until it is listed; it tries again every 5 minutes.`
@@ -90,7 +91,8 @@ export const machine = Effect.fn(function* machine(options: {
             : []),
         ].join('\n')
       )
-      if (yield* (yield* Vault).keyInFile) {
+      const vault = yield* Vault
+      if (yield* vault.keyInFile) {
         log.warn(
           `No keychain here: saved secrets are protected only by the permissions of ${configFiles.dir}.`
         )

@@ -98,7 +98,8 @@ export const stream = orpc
             return yield* Effect.fail(errors.BAD_REQUEST())
           }
 
-          const chat = yield* (yield* ChatSession).ensureChat({
+          const chatSession = yield* ChatSession
+          const chat = yield* chatSession.ensureChat({
             chatId: input.chatId,
             connectionResourceId: input.connectionResourceId,
             subagent: input.subagent,
@@ -111,8 +112,9 @@ export const stream = orpc
           const background = yield* BackgroundWork
           const persist = yield* ChatPersist
           const attachments = yield* Attachments
+          const chatTurn = yield* ChatTurn
           const owner = { chatId: input.chatId, userId: context.user.id }
-          const turnStream = yield* (yield* ChatTurn).start({
+          const turnStream = yield* chatTurn.start({
             ...owner,
             chat: {
               ...chat,
