@@ -30,7 +30,6 @@
     "effect": "catalog:",
     "electron-store": "catalog:",
     "fast-xml-parser": "catalog:",
-    "ini": "catalog:",
     "mongodb": "catalog:",
     "mssql": "catalog:",
     "mysql2": "catalog:",

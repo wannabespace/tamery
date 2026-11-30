@@ -386,9 +386,6 @@ catalogs:
     '@types/d3-dsv':
       specifier: ^3.0.7
       version: 3.0.7
-    '@types/ini':
-      specifier: ^4.1.1
-      version: 4.1.1
     '@types/mdx':
       specifier: ^2.0.14
       version: 2.0.14
@@ -509,9 +506,6 @@ catalogs:
     husky:
       specifier: ^9.1.7
       version: 9.1.7
-    ini:
-      specifier: ^7.0.0
-      version: 7.0.0
     input-otp:
       specifier: ^1.5.0
       version: 1.5.0
@@ -1317,9 +1311,6 @@ importers:
       fast-xml-parser:
         specifier: 'catalog:'
         version: 5.12.1
-      ini:
-        specifier: 'catalog:'
-        version: 7.0.0
       mongodb:
         specifier: 'catalog:'
         version: 7.9.1(@aws-sdk/credential-providers@3.993.0)(socks@2.8.11)
@@ -1891,9 +1882,6 @@ importers:
       fast-xml-parser:
         specifier: 'catalog:'
         version: 5.12.1
-      ini:
-        specifier: 'catalog:'
-        version: 7.0.0
       json5:
         specifier: 'catalog:'
         version: 2.2.3
@@ -1925,9 +1913,6 @@ importers:
       '@types/bun':
         specifier: 'catalog:'
         version: 1.4.5
-      '@types/ini':
-        specifier: 'catalog:'
-        version: 4.1.1
       '@types/mssql':
         specifier: 'catalog:'
         version: 12.3.0(supports-color@7.2.0)
@@ -6480,9 +6465,6 @@ packages:
   '@types/hast@3.0.5':
     resolution: {integrity: sha512-rp/ezSWaD1m44dPKICGhiskI13nVr7qTloFwDa/IYkhhf5nzwP+zIQcIJh3WIFSBOy/H1PzB40jPjMDksN4F+g==}
 
-  '@types/ini@4.1.1':
-    resolution: {integrity: sha512-MIyNUZipBTbyUNnhvuXJTY7B6qNI78meck9Jbv3wk0OgNwRyOOVEKDutAkOs1snB/tx0FafyR6/SN4Ps0hZPeg==}
-
   '@types/json-schema@7.0.15':
     resolution: {integrity: sha512-5+fP8P8MFNC+AyZCDxrB2pkZFPGzqQWUzpSeuuVLvm8VMcorNYavBqoFcxK8bQz4Qsbn4oUEEem4wDLfcysGHA==}
 
@@ -8842,10 +8824,6 @@ packages:
   ini@2.0.0:
     resolution: {integrity: sha512-7PnF4oN3CvZF23ADhA5wRaYEQpJ8qygSkbtTXWBeXWXmEVRXK+1ITciHWwHhsjv1TmW0MgacIv6hEi5pX5NQdA==}
     engines: {node: '>=10'}
-
-  ini@7.0.0:
-    resolution: {integrity: sha512-ifK0CgjALofS5bkrcTy4RaQ9Vx2Knf/eLeIO+NaswQEpH1UblrtTSCIvN71qQDMq0PeQ/SSPojvEJp9vvvfr+w==}
-    engines: {node: ^22.22.2 || ^24.15.0 || >=26.0.0}
 
   ink-gradient@2.0.0:
     resolution: {integrity: sha512-d2BK/EzzBRoDL54NWkS3JGE4J8xtzwRVWxDAIkQ/eQ60XIzrFMtT5JlUqgV05Qlt32Jvk50qW51YqxGJggTuqA==}
@@ -16157,8 +16135,6 @@ snapshots:
     dependencies:
       '@types/unist': 3.0.3
 
-  '@types/ini@4.1.1': {}
-
   '@types/json-schema@7.0.15': {}
 
   '@types/mdast@4.0.4':
@@ -18433,8 +18409,6 @@ snapshots:
   ini@1.3.8: {}
 
   ini@2.0.0: {}
-
-  ini@7.0.0: {}
 
   ink-gradient@2.0.0(ink@3.2.0(@types/react@19.3.0)(react@17.0.2))(react@17.0.2):
     dependencies:

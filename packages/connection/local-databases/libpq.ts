@@ -3,7 +3,7 @@ import path from 'node:path'
 
 import { ConnectionType } from '@tamery/shared/enums/connection-type'
 import { Effect, Schema } from 'effect'
-import ini from 'ini'
+import { Ini } from 'effect/encoding'
 
 import { guessPgpass } from '../guess/host'
 import type { Finder } from './local-database'
@@ -43,7 +43,7 @@ export const pgpass: Finder = {
 export const pgService: Finder = {
   read: Effect.fn(function* readPgService(file: string) {
     const contents = yield* readText(file)
-    const sections = yield* parse(() => Object.entries(ini.parse(contents)))
+    const sections = yield* parse(() => Object.entries(Ini.parse(contents)))
     return validEntries(serviceSchema, sections).map(
       ([name, { dbname, host = 'localhost', password, port, user }]) => ({
         name,
