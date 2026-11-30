@@ -29,6 +29,7 @@ import { orpc } from '~/lib/orpc'
 import { posthog } from '~/lib/posthog'
 import { ActionItem, ListEmpty } from '~/modules/runner/components/popover-list'
 
+import { agentsQuery } from '../agent/agents'
 import type { ChatModelOptions } from '../stores'
 import {
   chatModelOptionsValue,
@@ -73,8 +74,15 @@ const setOption = (
 }
 
 export const ModelPicker = () => {
+  const { data: agents = [] } = useQuery({
+    ...agentsQuery,
+    enabled: !!window.electron,
+  })
   const { data } = useQuery(
-    orpc.ai.models.queryOptions({ staleTime: Infinity })
+    orpc.ai.models.queryOptions({
+      input: { agentIds: agents.map(({ id }) => id) },
+      staleTime: Infinity,
+    })
   )
   const picked = useSubscription(chatModelValue)
   const recentIds = useSubscription(recentChatModelsValue)

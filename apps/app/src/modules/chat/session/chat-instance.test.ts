@@ -126,7 +126,7 @@ test("an agent that can't answer hands the same turn to the server, naming itsel
   await sentToAgent[0]?.fallBack()
 
   expect(streamed).toEqual([
-    expect.objectContaining({ fellBackFrom: 'agent-row' }),
+    expect.objectContaining({ fellBackFrom: ['agent-row'] }),
   ])
 })
 

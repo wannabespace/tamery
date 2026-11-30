@@ -1,7 +1,9 @@
-import { PlusSignIcon } from '@hugeicons/core-free-icons'
+import { Delete02Icon, PlusSignIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import type { AiKeyProvider } from '@tamery/shared/ai-provider'
+import { getAgentFamily } from '@tamery/shared/ai-provider'
 import { Button } from '@tamery/ui/components/button'
+import { IconButton } from '@tamery/ui/components/custom/icon-button'
 import {
   SettingsGroup,
   SettingsRow,
@@ -28,6 +30,17 @@ import { refreshAi } from './refresh-ai'
 
 const NO_AGENTS: never[] = []
 
+// WARN: Agents run in the window before anything the server runs, so they stay at the top (the server refuses another order).
+const agentsFirst = (
+  ids: string[],
+  providers: { id: string; kind: string }[]
+) =>
+  ids.toSorted(
+    (a, b) =>
+      Number(providers.find(({ id }) => id === a)?.kind !== 'agent') -
+      Number(providers.find(({ id }) => id === b)?.kind !== 'agent')
+  )
+
 export const ProvidersSettings = () => {
   const { aiProviders, isLoading } = useAiProviders()
   const { data: agents = NO_AGENTS } = useQuery({
@@ -50,6 +63,25 @@ export const ProvidersSettings = () => {
       ),
     onSettled: refreshAi,
   })
+  const link = useMutation({
+    meta: { event: 'acp_agent_linked' },
+    mutationFn: ({ args, command, id, name }: (typeof agents)[number]) =>
+      orpc.account.aiProviders.add.call({
+        agentId: id,
+        family: getAgentFamily([command, ...args]),
+        kind: 'agent',
+        name,
+      }),
+    onSuccess: refreshAi,
+  })
+  const removeLocal = useMutation({
+    meta: { event: 'acp_agent_removed' },
+    mutationFn: async (id: string) =>
+      queryClient.setQueryData(
+        agentsQuery.queryKey,
+        await window.electron?.acp.remove(id)
+      ),
+  })
 
   if (isLoading) {
     return null
@@ -61,8 +93,11 @@ export const ProvidersSettings = () => {
     const from = ids.indexOf(id)
     const next = ids.filter((other) => other !== id)
     next.splice(from + delta, 0, id)
-    reorder.mutate({ ids: next })
+    reorder.mutate({ ids: agentsFirst(next, aiProviders) })
   }
+  const unlisted = agents.filter(
+    (agent) => !aiProviders.some(({ agentId }) => agentId === agent.id)
+  )
   const keyKind = adding === 'agent' ? null : adding
 
   return (
@@ -111,8 +146,9 @@ export const ProvidersSettings = () => {
                       setReplacing(provider.kind)
                     }
                     onDragEnd={() => {
-                      if (dragged && dragged.join(',') !== ids.join(',')) {
-                        reorder.mutate({ ids: dragged })
+                      const next = dragged && agentsFirst(dragged, aiProviders)
+                      if (next && next.join(',') !== ids.join(',')) {
+                        reorder.mutate({ ids: next })
                       }
                       setDragged(null)
                     }}
@@ -121,6 +157,29 @@ export const ProvidersSettings = () => {
               : []
           })}
         </Reorder.Group>
+        {unlisted.map((agent) => (
+          <SettingsRow
+            key={agent.id}
+            title={<span data-mask>{agent.name}</span>}
+            description="On this computer, not in your list"
+          >
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={link.isPending}
+              onClick={() => link.mutate(agent)}
+            >
+              Add to list
+            </Button>
+            <IconButton
+              icon={Delete02Icon}
+              label="Remove from this computer"
+              size="icon-xs"
+              variant="ghost-muted"
+              onClick={() => removeLocal.mutate(agent.id)}
+            />
+          </SettingsRow>
+        ))}
         {!hasOwnAiProvider(aiProviders) && (
           <SettingsRow
             title="Use your own AI"

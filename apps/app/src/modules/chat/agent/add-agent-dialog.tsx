@@ -35,13 +35,16 @@ const AddAgentForm = ({ onAdded }: { onAdded: () => void }) => {
       if (!agents || !added) {
         return agents
       }
-      queryClient.setQueryData(agentsQuery.queryKey, agents)
-      await orpc.account.aiProviders.add.call({
+      const linked = orpc.account.aiProviders.add.call({
         agentId: added.id,
         family: getAgentFamily(words),
         kind: 'agent',
         name,
       })
+      // WARN: A command the list never got would run code with no row to show or remove it.
+      await linked.catch(() => window.electron?.acp.remove(added.id))
+      await linked
+      queryClient.setQueryData(agentsQuery.queryKey, agents)
       return agents
     },
     onSettled: (agents, failure) => {

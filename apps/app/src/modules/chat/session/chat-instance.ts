@@ -1,9 +1,10 @@
 import { Chat } from '@ai-sdk/react'
 import { asyncIteratorToStream } from '@orpc/client'
 import type { AppUIMessage } from '@tamery/ai/message'
+import { isRelayed } from '@tamery/ai/message'
 import type { ChatModelId, ChatModelPick } from '@tamery/ai/models/list'
 import { servesPick } from '@tamery/ai/models/list'
-import type { ChatOnFinishCallback } from 'ai'
+import type { ChatOnFinishCallback, UIMessageChunk } from 'ai'
 import { lastAssistantMessageIsCompleteWithToolCalls } from 'ai'
 import { memoize } from 'memoza'
 import { v7 } from 'uuid'
@@ -28,28 +29,29 @@ const modelPick = (model: ChatModelPick = chatModelValue.get()) => ({
   model,
 })
 
-// WARN: Mirrors the server's order: the first turned-on provider serving the pick answers, and only one leading as an agent on this computer runs here.
-const leadingAgent = async (
-  pick: ChatModelPick
-): Promise<AgentProvider | null> => {
+// WARN: The list's agents lead it (the server keeps them first): the ones on this computer serving the pick run here in order, before the server takes the rest. An agent added elsewhere is skipped, as the server skips Tamery when it cannot pay.
+const leadingAgents = async (pick: ChatModelPick): Promise<AgentProvider[]> => {
   if (!window.electron) {
-    return null
+    return []
   }
   const [providers, agents] = await Promise.all([
     queryClient.ensureQueryData(aiProvidersQueryOptions),
     queryClient.ensureQueryData(agentsQuery),
   ])
-  const lead = providers.find(
+  const serving = providers.filter(
     (provider) =>
       provider.enabled &&
       servesPick(provider, pick) &&
-      !(provider.kind === 'tamery' && provider.status === 'limited') &&
-      (provider.kind !== 'agent' ||
-        agents.some(({ id }) => id === provider.agentId))
+      !(provider.kind === 'tamery' && provider.status === 'limited')
   )
-  return lead?.kind === 'agent' && lead.agentId
-    ? { agentId: lead.agentId, id: lead.id, name: lead.name ?? '' }
-    : null
+  const firstServer = serving.findIndex(({ kind }) => kind !== 'agent')
+  return serving
+    .slice(0, firstServer === -1 ? serving.length : firstServer)
+    .flatMap(({ agentId, id, name }) =>
+      agentId && agents.some((agent) => agent.id === agentId)
+        ? [{ agentId, id, name: name ?? '' }]
+        : []
+    )
 }
 
 type FinishListener = Parameters<ChatOnFinishCallback<AppUIMessage>>[0]
@@ -114,9 +116,6 @@ export const getChatInstance = memoize(
       transport: {
         reconnectToStream: async ({ abortSignal }) => {
           const pick = modelPick(data.model)
-          if (!data.subagent && (await leadingAgent(pick.model))) {
-            return null
-          }
           const chunks = await orpc.ai.attachStream.call(
             { chatId: data.chatId, ...pick },
             { context: { silent: true }, signal: abortSignal }
@@ -134,7 +133,7 @@ export const getChatInstance = memoize(
         },
         sendMessages: async ({ abortSignal, messageId, messages, trigger }) => {
           const pick = modelPick(data.model)
-          const stream = async (fellBackFrom?: string) =>
+          const stream = async (fellBackFrom?: string[]) =>
             asyncIteratorToStream(
               await orpc.ai.stream.call(
                 {
@@ -149,19 +148,29 @@ export const getChatInstance = memoize(
               )
             )
           const message = messages.at(-1)
-          const provider = data.subagent ? null : await leadingAgent(pick.model)
-          if (!provider || !message) {
+          // WARN: Another chat's message runs on the server, with the tools it limits a relay to; an agent would run it with the user's.
+          if (!message || data.subagent || isRelayed(message)) {
             return stream()
           }
-          return sendToAgent({
-            abortSignal,
-            chatId: data.chatId,
-            connectionResourceId: data.connectionResourceId,
-            fallBack: () => stream(provider.id),
-            fresh: trigger === 'regenerate-message' || messageId !== undefined,
-            message,
-            provider,
-          })
+          const agents = await leadingAgents(pick.model)
+          const tryFrom = (
+            index: number
+          ): Promise<ReadableStream<UIMessageChunk>> => {
+            const provider = agents[index]
+            return provider
+              ? sendToAgent({
+                  abortSignal,
+                  chatId: data.chatId,
+                  connectionResourceId: data.connectionResourceId,
+                  fallBack: () => tryFrom(index + 1),
+                  fresh:
+                    trigger === 'regenerate-message' || messageId !== undefined,
+                  message,
+                  provider,
+                })
+              : stream(index === 0 ? undefined : agents.map(({ id }) => id))
+          }
+          return tryFrom(0)
         },
       },
     })
