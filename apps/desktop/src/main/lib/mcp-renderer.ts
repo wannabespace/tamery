@@ -1,4 +1,5 @@
 import type { McpReply, McpRequest, McpSource } from '@tamery/shared/mcp'
+import { toError } from '@tamery/shared/utils'
 import { Effect } from 'effect'
 import { BrowserWindow, MessageChannelMain } from 'electron'
 
@@ -21,8 +22,16 @@ const ask = (window: BrowserWindow, request: McpRequest) =>
       )
     )
     port1.start()
-    window.webContents.postMessage('mcp.request', request, [port2])
-    return Effect.sync(() => port1.postMessage('abort'))
+    try {
+      window.webContents.postMessage('mcp.request', request, [port2])
+    } catch (error) {
+      resume(Effect.fail(new McpFailed({ message: toError(error).message })))
+      port1.close()
+    }
+    return Effect.sync(() => {
+      port1.postMessage('abort')
+      port1.close()
+    })
   })
 
 export const askRenderer = <Method extends McpRequest['method']>(
