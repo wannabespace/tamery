@@ -1,4 +1,5 @@
 import { queryLayer } from '@tamery/connection/queries/executors'
+import { sshTunnelsLayer } from '@tamery/connection/ssh/tunnel'
 import { Layer, ManagedRuntime } from 'effect'
 
 import { Analytics } from './analytics'
@@ -24,7 +25,7 @@ export const cliLayer = Layer.mergeAll(
 
 // WARN: The machine's query router and the CLI's commands share this one set of transactions and pools.
 export const runtime = ManagedRuntime.make(
-  cliLayer.pipe(Layer.provideMerge(queryLayer))
+  Layer.mergeAll(cliLayer, sshTunnelsLayer).pipe(Layer.provideMerge(queryLayer))
 )
 
 export type CliServices = ManagedRuntime.ManagedRuntime.Services<typeof runtime>

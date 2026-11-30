@@ -10,14 +10,17 @@ export interface HostKeyQuestion {
   keyType: string
 }
 
-export type ConfirmHostKey = (question: HostKeyQuestion) => Promise<boolean>
+export type ConfirmHostKey = (
+  question: HostKeyQuestion
+) => Effect.Effect<boolean, HostKeyPromptFailed>
 
 // WARN: The answer is a reference, not a service: it belongs to whoever opens the tunnel (a window, a terminal), and the default refuses.
-export const HostKeyPrompt = Context.Reference<
-  (question: HostKeyQuestion) => Effect.Effect<boolean, HostKeyPromptFailed>
->('connection/HostKeyPrompt', {
-  defaultValue: () => () => Effect.succeed(false),
-})
+export const HostKeyPrompt = Context.Reference<ConfirmHostKey>(
+  'connection/HostKeyPrompt',
+  {
+    defaultValue: () => () => Effect.succeed(false),
+  }
+)
 
 // WARN: No host or user: ~/.ssh/config resolves them, and these reach the AI diagnosis, which redacts only what the form holds.
 export const HOST_KEY_REFUSALS: Record<

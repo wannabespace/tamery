@@ -72,20 +72,20 @@ const connectGuarded = (destination: Destination) =>
   })
 
 // WARN: Every driver socket dials an address checked just before, against DNS rebinding; Oracle and libsql open their own sockets and skip it.
-export const guardedForwarding = (
+export const guardedForwarding = Effect.fn(function* guardedForwarding(
   connectionString: string
-): Promise<Forwarding> => {
+) {
   if (describeConnectionString(connectionString).usesSsh) {
-    throw new Error(SSH_ELSEWHERE)
+    return yield* Effect.fail(new Error(SSH_ELSEWHERE))
   }
   const parts = connectionParts.parse(connectionString)
   const target = { host: parts.host, port: Number(connectionParts.port(parts)) }
-  return Promise.resolve({
+  return {
     encrypted: false,
     socket: () => tunnelSocket(connectGuarded(target)),
-    socketTo: (to) => tunnelSocket(connectGuarded(to)),
-  })
-}
+    socketTo: (to: Destination) => tunnelSocket(connectGuarded(to)),
+  } satisfies Forwarding
+})
 
 // WARN: Not authoritative: `guardedConnect` re-checks every socket. An empty host is refused: drivers fall back to localhost.
 export const assertReachable = Effect.fn(function* assertReachable(

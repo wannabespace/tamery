@@ -5,6 +5,7 @@ import { HOST_KEY_REFUSALS } from '@tamery/connection/ssh/host-key'
 import { tunnelError } from '@tamery/connection/ssh/params'
 import type { machineHostKey } from '@tamery/shared/machine'
 import { toError } from '@tamery/shared/utils'
+import { Effect } from 'effect'
 
 import { paint } from '../paint'
 import { printable } from './printable'
@@ -24,16 +25,17 @@ const trusted = new Set<string>()
 export const hostKeys = {
   confirm:
     (connectionString: string): ConfirmHostKey =>
-    (hostKey) => {
-      if (trusted.delete(getId(hostKey))) {
-        return Promise.resolve(true)
-      }
-      refused.set(getTunnel(connectionString), hostKey)
-      log.info(
-        `Refused the SSH host ${paint.bold(printable(hostKey.host))} until a browser trusts its key.`
-      )
-      return Promise.resolve(false)
-    },
+    (hostKey) =>
+      Effect.sync(() => {
+        if (trusted.delete(getId(hostKey))) {
+          return true
+        }
+        refused.set(getTunnel(connectionString), hostKey)
+        log.info(
+          `Refused the SSH host ${paint.bold(printable(hostKey.host))} until a browser trusts its key.`
+        )
+        return false
+      }),
   getRefused: (connectionString: string, error: unknown) =>
     toError(error).message === UNTRUSTED
       ? (refused.get(getTunnel(connectionString)) ?? null)

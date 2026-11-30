@@ -262,15 +262,12 @@ export const createRouter = ({
             return yield* Effect.fail(errors.BAD_REQUEST({ message: refusal }))
           }
           // WARN: Opened here, before the driver, so an unknown host key reaches the browser as its own error.
-          const opened = yield* Effect.result(
-            Effect.tryPromise(() => forwarding.of(resolved))
-          )
+          const opened = yield* Effect.result(forwarding.of(resolved))
           if (Result.isFailure(opened)) {
-            const { cause } = opened.failure
-            const hostKey = hostKeys.getRefused(resolved, cause)
+            const hostKey = hostKeys.getRefused(resolved, opened.failure)
             return yield* hostKey
               ? Effect.fail(errors.UNKNOWN_HOST_KEY({ data: hostKey }))
-              : Effect.die(cause)
+              : Effect.die(opened.failure)
           }
           return { connectionString: resolved, ownerId: context.browserId }
         }),

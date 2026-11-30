@@ -72,7 +72,7 @@ const make = Effect.gen(function* makeMssql() {
       transactions
         .register(
           Effect.gen(function* openSession() {
-            const config = yield* driver(() => poolConfig(connectionString))
+            const config = yield* poolConfig(connectionString)
             const session = yield* Effect.acquireRelease(
               driver(() =>
                 new mssql.ConnectionPool({

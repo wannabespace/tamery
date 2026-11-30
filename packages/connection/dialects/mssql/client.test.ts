@@ -10,18 +10,22 @@ import { poolConfig } from './client'
 
 test('the connector dials the address tedious names, not the seed', async () => {
   const dialed: Destination[] = []
-  const of = spyOn(forwarding, 'of').mockResolvedValue({
-    encrypted: true,
-    socket: () => {
-      throw new Error('dialed the seed')
-    },
-    socketTo: (destination) => {
-      dialed.push(destination)
-      return tunnelSocket(Effect.succeed(duplexPair()[0]))
-    },
-  })
+  const of = spyOn(forwarding, 'of').mockReturnValue(
+    Effect.succeed({
+      encrypted: true,
+      socket: () => {
+        throw new Error('dialed the seed')
+      },
+      socketTo: (destination) => {
+        dialed.push(destination)
+        return tunnelSocket(Effect.succeed(duplexPair()[0]))
+      },
+    })
+  )
   try {
-    const { options } = await poolConfig('sqlserver://u:p@seed.example.com/db')
+    const { options } = await Effect.runPromise(
+      poolConfig('sqlserver://u:p@seed.example.com/db')
+    )
     const connect:
       | ((destination: Destination) => Promise<{ destroy: () => unknown }>)
       | undefined = options?.connector

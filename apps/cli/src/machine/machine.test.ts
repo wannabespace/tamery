@@ -305,7 +305,7 @@ afterAll(async () => {
 })
 
 afterEach(() => {
-  forwarding.use(() => Promise.resolve(null))
+  forwarding.use(() => Effect.succeed(null))
 })
 
 describe('requests', () => {
@@ -577,13 +577,15 @@ describe('connections', () => {
       keyType: 'ssh-ed25519',
     }
     let isTrusted = false
-    forwarding.use(async (connectionString) => {
-      isTrusted ||= await hostKeys.confirm(connectionString)(hostKey)
-      if (!isTrusted) {
-        throw tunnelError(HOST_KEY_REFUSALS.unknown)
-      }
-      return null
-    })
+    forwarding.use(
+      Effect.fn(function* openTunnel(connectionString) {
+        isTrusted ||= yield* hostKeys.confirm(connectionString)(hostKey)
+        if (!isTrusted) {
+          return yield* tunnelError(HOST_KEY_REFUSALS.unknown)
+        }
+        return null
+      })
+    )
     const saved = `${sqliteString}?ssh_host=bastion.example.com&ssh_user=deploy&ssh_auth=agent`
     serverCopies[ids.socketless] = modified(saved)
     await client.machine.saveSecrets({
@@ -827,7 +829,7 @@ describe('local databases', () => {
     let resolved = ''
     forwarding.use((connectionString) => {
       resolved = connectionString
-      throw new Error('stopped before connecting')
+      return Effect.fail(new Error('stopped before connecting'))
     })
     const runOn = (connectionId: string) =>
       client.query.postgres.execute({ connectionId, query: 'select 1' })

@@ -1,8 +1,9 @@
-import { Context, Effect, Layer, ManagedRuntime, RcMap, Redacted } from 'effect'
+import { Context, Effect, Layer, RcMap, Redacted } from 'effect'
 import type { Client } from 'ssh2'
 
 import { connectionParts } from '../connection-parts'
 import type { Destination, Forwarding } from '../forwarding'
+import { forwarding } from '../forwarding'
 import { containerForwarder } from './docker'
 import type { SshTunnelError } from './errors'
 import { HostKeyPromptFailed } from './errors'
@@ -55,7 +56,7 @@ const make = Effect.gen(function* makeSshTunnels() {
   })
 
   // WARN: The string keeps the database's real host, so TLS verifies against it.
-  const forwarding = Effect.fn(function* forwarding(connectionString: string) {
+  const forward = Effect.fn(function* forward(connectionString: string) {
     const parts = connectionParts.parse(connectionString)
     const tunnel = parts.ssh
     if (!tunnel) {
@@ -83,7 +84,7 @@ const make = Effect.gen(function* makeSshTunnels() {
     } satisfies Forwarding
   })
 
-  return { forwarding }
+  return { forward }
 })
 
 export class SshTunnels extends Context.Service<
@@ -93,31 +94,29 @@ export class SshTunnels extends Context.Service<
   static readonly layer = Layer.effect(this, make)
 }
 
-const runtime = ManagedRuntime.make(
-  SshTunnels.layer.pipe(
-    Layer.provide(HostKeyTrust.layer),
-    Layer.provide(KnownHostsFile.layer)
-  )
+export const sshTunnelsLayer = SshTunnels.layer.pipe(
+  Layer.provide(HostKeyTrust.layer),
+  Layer.provide(KnownHostsFile.layer)
 )
 
-// WARN: The promise boundary for the desktop and the CLI, whose confirmation dialogs are promises and which install this through `forwarding.use`.
-export const tunnelForwarding = (
-  connectionString: string,
-  confirmHostKey: ConfirmHostKey
-): Promise<Forwarding | null> =>
-  runtime.runPromise(
-    Effect.andThen(SshTunnels, (tunnels) =>
-      tunnels.forwarding(connectionString)
-    ).pipe(
+export const installSshTunnels = Effect.fn(function* installSshTunnels(
+  confirmHostKey: (connectionString: string) => ConfirmHostKey
+) {
+  const tunnels = yield* SshTunnels
+  forwarding.use((connectionString) =>
+    tunnels.forward(connectionString).pipe(
       Effect.provideService(HostKeyPrompt, (question) =>
-        Effect.tryPromise({
-          catch: (cause) =>
-            new HostKeyPromptFailed({
-              cause: Redacted.make(cause),
-              message: "The SSH host key prompt couldn't be answered",
-            }),
-          try: () => confirmHostKey(question),
-        })
+        confirmHostKey(connectionString)(question).pipe(
+          Effect.catchDefect((cause) =>
+            Effect.fail(
+              new HostKeyPromptFailed({
+                cause: Redacted.make(cause),
+                message: "The SSH host key prompt couldn't be answered",
+              })
+            )
+          )
+        )
       )
     )
   )
+})
