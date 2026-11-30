@@ -5,9 +5,9 @@ import { machineIdSchema, TAMERY_CLOUD } from '@tamery/shared/machine'
 
 import type { ConnectionMachine } from './sync'
 
-const OWN_ID = machineIdSchema.assert('own')
-const OTHER_ID = machineIdSchema.assert('other')
-const PREVIOUS_ID = machineIdSchema.assert('previous')
+const OWN_ID = machineIdSchema.parse('own')
+const OTHER_ID = machineIdSchema.parse('other')
+const PREVIOUS_ID = machineIdSchema.parse('previous')
 let rows: ConnectionMachine[] = []
 const capture = mock((_event: string, _properties: object) => null)
 

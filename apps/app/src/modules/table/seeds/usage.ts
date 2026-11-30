@@ -1,6 +1,6 @@
-import { type } from 'arktype'
 import { useSubscription } from 'seitu/react'
 import { createWebStorageValue } from 'seitu/web'
+import { z } from 'zod'
 
 import { usePermissions } from '~/core/user/permissions'
 
@@ -9,7 +9,7 @@ export const FREE_SEED_LIMIT = 10
 export const seedUsageValue = createWebStorageValue({
   defaultValue: 0,
   key: 'seed-usage-count',
-  schema: type('number'),
+  schema: z.number(),
   type: 'localStorage',
 })
 

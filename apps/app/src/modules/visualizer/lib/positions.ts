@@ -1,26 +1,27 @@
-import { type } from 'arktype'
 import { memoize } from 'memoza'
 import { createWebStorageValue } from 'seitu/web'
+import { z } from 'zod'
 
-const viewportType = type({
-  x: 'number',
-  y: 'number',
-  zoom: 'number',
+const viewportType = z.object({
+  x: z.number(),
+  y: z.number(),
+  zoom: z.number(),
 })
 
-const positionsType = type({
-  '[string]': { x: 'number', y: 'number' },
-})
+const positionsType = z.record(
+  z.string(),
+  z.object({ x: z.number(), y: z.number() })
+)
 
-export type Positions = typeof positionsType.infer
+export type Positions = z.infer<typeof positionsType>
 
 export const visualizerStore = memoize((resourceId: string) =>
   createWebStorageValue({
     defaultValue: { positions: {}, viewports: {} },
     key: `visualizer-${resourceId}`,
-    schema: type({
-      positions: { '[string]': positionsType },
-      viewports: { '[string]': viewportType },
+    schema: z.object({
+      positions: z.record(z.string(), positionsType),
+      viewports: z.record(z.string(), viewportType),
     }),
     type: 'localStorage',
   })
@@ -52,7 +53,7 @@ export const visualizerLayout = {
   setViewport: (
     id: string,
     schema: string,
-    viewport: typeof viewportType.infer
+    viewport: z.infer<typeof viewportType>
   ) => {
     visualizerStore(id).set(
       (state) =>

@@ -1,9 +1,9 @@
 import type { Dialect } from '@tamery/shared/enums/connection-type'
-import { type } from 'arktype'
 import { memoize } from 'memoza'
 import { createContext, use } from 'react'
 import { createComputed } from 'seitu'
 import { createWebStorageValue } from 'seitu/web'
+import { z } from 'zod'
 
 import { useTabContext } from '~/core/connection/route'
 import { getQueryLanguage } from '~/core/runtime/language'
@@ -15,12 +15,12 @@ export const RUNNER_RESULTS_MIN_HEIGHT = 160
 export const RUNNER_RESULTS_MAX_HEIGHT = 720
 export const RUNNER_RESULTS_DEFAULT_HEIGHT = 240
 
-export const runnerPageType = type({
-  layout: {
-    resultsHeight: ['number', '=', RUNNER_RESULTS_DEFAULT_HEIGHT],
-    resultsVisible: 'boolean',
-  },
-  query: 'string',
+export const runnerPageType = z.object({
+  layout: z.object({
+    resultsHeight: z.number().default(RUNNER_RESULTS_DEFAULT_HEIGHT),
+    resultsVisible: z.boolean(),
+  }),
+  query: z.string(),
 })
 
 export interface RunnerTab {
@@ -81,7 +81,7 @@ export const appendQuery = (store: RunnerPageStore, sql: string) => {
 
 export const setLayout = (
   store: RunnerPageStore,
-  patch: Partial<(typeof runnerPageType.infer)['layout']>
+  patch: Partial<z.infer<typeof runnerPageType>['layout']>
 ) => {
   store.set(
     (state) =>

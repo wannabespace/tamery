@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useReactFlow } from '@xyflow/react'
 import { useRef, useState } from 'react'
 import { useSubscription } from 'seitu/react'
+import type { z } from 'zod'
 
 import type { TableType } from '~/core/catalog/table-type'
 import { useConnectionContext } from '~/core/connection/route'
@@ -38,8 +39,8 @@ export const Visualizer = ({
   constraints,
   tables,
 }: {
-  columns: (typeof columnType.infer)[]
-  constraints: (typeof constraintsType.infer)[]
+  columns: z.infer<typeof columnType>[]
+  constraints: z.infer<typeof constraintsType>[]
   tables: { schema: string; table: string; type: TableType }[]
 }) => {
   const { connectionResource, defaultSchema, dialect } = useConnectionContext()

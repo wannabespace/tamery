@@ -1,5 +1,4 @@
 import { passkeyClient } from '@better-auth/passkey/client'
-import { type } from 'arktype'
 import {
   inferAdditionalFields,
   organizationClient,
@@ -10,6 +9,7 @@ import { Result } from 'better-result'
 import { useSubscription } from 'seitu/react'
 import { createWebStorageValue } from 'seitu/web'
 import { toast } from 'sonner'
+import { z } from 'zod'
 
 import {
   history,
@@ -26,7 +26,7 @@ const SESSION_CACHE_KEY = 'tamery.session'
 export const bearerToken = createWebStorageValue({
   defaultValue: null,
   key: BEARER_TOKEN_KEY,
-  schema: type('string | null'),
+  schema: z.string().nullable(),
   type: 'localStorage',
 })
 
@@ -81,7 +81,10 @@ export const authClient = createAuthClient({
 const sessionCache = createWebStorageValue({
   defaultValue: null,
   key: SESSION_CACHE_KEY,
-  schema: type('object | null').as<typeof authClient.$Infer.Session | null>(),
+  schema: z
+    .looseObject({})
+    .nullable()
+    .pipe(z.custom<typeof authClient.$Infer.Session | null>()),
   type: 'localStorage',
 })
 

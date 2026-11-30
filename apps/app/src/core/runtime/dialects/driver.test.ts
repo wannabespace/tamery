@@ -18,7 +18,7 @@ const machine = {
 const cloud = { execute: machineCall(), executeTransaction: machineCall() }
 const pairing = {
   browserId: 'browser',
-  machineId: machineIdSchema.assert('machine'),
+  machineId: machineIdSchema.parse('machine'),
   name: 'valerii-mbp',
   secret: 'secret',
   url: 'http://127.0.0.1:26380',

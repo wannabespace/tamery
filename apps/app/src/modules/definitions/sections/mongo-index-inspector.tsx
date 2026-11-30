@@ -1,8 +1,8 @@
 import { useAppForm } from '@tamery/ui/components/tanstack-form'
 import { useSelector } from '@tanstack/react-form'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { type } from 'arktype'
 import { toast } from 'sonner'
+import { z } from 'zod'
 
 import { createIndexQuery } from '~/core/queries/indexes/create'
 import { resourceTableColumnIdsQueryOptions } from '~/core/queries/tables/columns'
@@ -41,17 +41,15 @@ const getDraft = (item: GroupedIndex | null): MongoIndexDraft => ({
   unique: item ? item.kind !== 'regular' : false,
 })
 
-const mongoIndexSchema = type({
-  fields: type('string[] >= 1').configure({
-    message: 'Pick at least one field.',
-  }),
-  expireAfterSeconds: type(/^(?:[1-9]\d*)?$/u).configure({
-    message: 'Use a whole number of seconds, or leave it empty.',
-  }),
-  table: type(/\S/u).configure({
-    message: 'Pick the collection to index.',
-  }),
-})
+const mongoIndexSchema = z.custom<MongoIndexDraft>().and(
+  z.object({
+    fields: z.array(z.string()).min(1, { error: 'Pick at least one field.' }),
+    expireAfterSeconds: z.string().regex(/^(?:[1-9]\d*)?$/u, {
+      error: 'Use a whole number of seconds, or leave it empty.',
+    }),
+    table: z.string().regex(/\S/u, { error: 'Pick the collection to index.' }),
+  })
+)
 
 const saveIndex = (
   draft: MongoIndexDraft,

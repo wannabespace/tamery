@@ -5,8 +5,8 @@ import {
 import { Dialect } from '@tamery/shared/enums/connection-type'
 import { eq, queryOnce } from '@tanstack/react-db'
 import { queryOptions } from '@tanstack/react-query'
-import { type } from 'arktype'
 import { v7 } from 'uuid'
+import { z } from 'zod'
 
 import { getCapabilities } from '~/core/catalog/capabilities'
 import { getCollections, mutateOffline } from '~/core/collections'
@@ -93,7 +93,7 @@ const connectionResourcesQuery = (defaultResourceName: string | null) =>
       },
       sqlite: () => Promise.resolve([SQLITE_RESOURCE_NAME]),
     },
-    type: type('string[]'),
+    type: z.array(z.string()),
   })
 
 const storeResources = async (

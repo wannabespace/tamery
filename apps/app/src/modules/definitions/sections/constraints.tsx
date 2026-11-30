@@ -11,8 +11,8 @@ import { FieldDescription } from '@tamery/ui/components/field'
 import { useAppForm } from '@tamery/ui/components/tanstack-form'
 import { useSelector } from '@tanstack/react-form'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { type } from 'arktype'
 import { toast } from 'sonner'
+import { z } from 'zod'
 
 import { getCapabilities } from '~/core/catalog/capabilities'
 import { submittedName, suggestedName } from '~/core/catalog/engine-name'
@@ -31,6 +31,7 @@ import type {
 import { REFERENTIAL_ACTIONS } from '~/core/queries/constraints/shape'
 import { structureQueryKey } from '~/core/queries/indexes/list'
 import { resourceTableColumnIdsQueryOptions } from '~/core/queries/tables/columns'
+import { whenValid } from '~/lib/form'
 import { queryClient } from '~/lib/query-client'
 
 import {
@@ -59,7 +60,7 @@ import { useFilter } from '../hooks/use-filter'
 import type { DefinitionsColumn } from '../lib/columns'
 import { labelColumn, nameColumn, textColumn } from '../lib/columns'
 
-type ConstraintItem = typeof constraintsType.infer
+type ConstraintItem = z.infer<typeof constraintsType>
 
 interface GroupedConstraint extends Omit<
   ConstraintItem,
@@ -214,52 +215,59 @@ const getChange = (
   }
 }
 
-const constraintSchema = type({
-  columns: 'string[]',
-  expression: 'string',
-  foreignColumns: 'string[]',
-  foreignTable: 'string',
-  kind: 'string',
-  table: type(/\S/u).configure({
-    message: 'Pick the table to constrain.',
-  }),
-}).narrow((draft, ctx) => {
-  if (draft.kind === 'check') {
-    return (
-      /\S/u.test(draft.expression) ||
-      ctx.reject({
-        message: 'Write the condition every row must meet.',
-        relativePath: ['expression'],
-      })
-    )
-  }
-
-  if (draft.columns.length === 0) {
-    return ctx.reject({
-      message: 'Pick at least one column.',
-      relativePath: ['columns'],
+const constraintSchema = z.custom<ConstraintDraft>().and(
+  z
+    .object({
+      columns: z.array(z.string()),
+      expression: z.string(),
+      foreignColumns: z.array(z.string()),
+      foreignTable: z.string(),
+      kind: z.string(),
+      table: z.string().regex(/\S/u, { error: 'Pick the table to constrain.' }),
     })
-  }
+    .superRefine((draft, ctx) => {
+      if (draft.kind === 'check') {
+        if (!/\S/u.test(draft.expression)) {
+          ctx.addIssue({
+            code: 'custom',
+            message: 'Write the condition every row must meet.',
+            path: ['expression'],
+          })
+        }
+        return
+      }
 
-  if (draft.kind !== 'foreignKey') {
-    return true
-  }
+      if (draft.columns.length === 0) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'Pick at least one column.',
+          path: ['columns'],
+        })
+        return
+      }
 
-  if (draft.foreignTable === '') {
-    return ctx.reject({
-      message: 'Pick the table this key points at.',
-      relativePath: ['foreignTable'],
-    })
-  }
+      if (draft.kind !== 'foreignKey') {
+        return
+      }
 
-  return (
-    draft.foreignColumns.length === draft.columns.length ||
-    ctx.reject({
-      message: 'Reference one column per column of this constraint.',
-      relativePath: ['foreignColumns'],
-    })
-  )
-})
+      if (draft.foreignTable === '') {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'Pick the table this key points at.',
+          path: ['foreignTable'],
+        })
+        return
+      }
+
+      if (draft.foreignColumns.length !== draft.columns.length) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'Reference one column per column of this constraint.',
+          path: ['foreignColumns'],
+        })
+      }
+    }, whenValid)
+)
 
 const recreateWarning = (
   item: GroupedConstraint,

@@ -15,9 +15,9 @@ import { ConnectionType, Provider } from '@tamery/shared/enums/connection-type'
 import { SyncType } from '@tamery/shared/enums/sync-type'
 import { pick } from '@tamery/shared/utils'
 import { useAppForm } from '@tamery/ui/components/tanstack-form'
-import { type } from 'arktype'
 import { Result } from 'better-result'
 import { useState } from 'react'
+import { z } from 'zod'
 
 import type { Connection } from '~/core/connection/sync'
 import type { RunsOn } from '~/core/runtime/machine/pairing'
@@ -25,6 +25,7 @@ import {
   defaultRunsOn,
   getConnectionRunsOn,
 } from '~/core/runtime/machine/pairing'
+import { whenValid } from '~/lib/form'
 import { posthog } from '~/lib/posthog'
 import { generateRandomName } from '~/utils/faker'
 
@@ -76,7 +77,7 @@ const SERVER_FIELDS = [
   'user',
 ] as const
 
-const port = type(/^\d{0,5}$/u).configure({ message: 'Use a port number' })
+const port = z.string().regex(/^\d{0,5}$/u, { error: 'Use a port number' })
 
 const FULL_PATH = /^\s*(?:\/|~\/|[a-z]:[\\/])/iu
 const FULL_PATH_EXAMPLES = {
@@ -84,50 +85,54 @@ const FULL_PATH_EXAMPLES = {
   [ConnectionType.SQLite]: '/Users/me/app.db',
 }
 
-const connectionFormSchema = type({
-  database: 'string',
-  host: 'string',
-  options: 'string',
-  password: 'string',
-  port,
-  provider: type.valueOf(Provider).or('null'),
-  ssh: { host: 'string', port },
-  sshEnabled: 'boolean',
-  type: type.valueOf(ConnectionType),
-  user: 'string',
-})
-  .narrow((values, ctx) => {
-    const { field, message, rows } = getEngineFields(values)
-    const empty = [
-      { message, name: field },
-      ...rows.flatMap(({ name, required }) =>
-        required ? [{ message: required, name }] : []
-      ),
-    ].filter(({ name }) => !/\S/u.test(values[name]))
-    for (const row of empty) {
-      ctx.reject({ message: row.message, path: [row.name] })
-    }
-    return empty.length === 0
-  })
-  .narrow((values, ctx) => {
-    const fileType = getFileType(values)
-    return (
-      !fileType ||
-      !/\S/u.test(values.database) ||
-      FULL_PATH.test(values.database) ||
-      ctx.reject({
-        message: `Use the file's full path, like ${FULL_PATH_EXAMPLES[fileType]}`,
-        path: ['database'],
-      })
+const connectionFormSchema = z.custom<ConnectionFormValues>().and(
+  z
+    .object({
+      database: z.string(),
+      host: z.string(),
+      options: z.string(),
+      password: z.string(),
+      port,
+      provider: z.enum(Provider).nullable(),
+      ssh: z.object({ host: z.string(), port }),
+      sshEnabled: z.boolean(),
+      type: z.enum(ConnectionType),
+      user: z.string(),
+    })
+    .superRefine((values, ctx) => {
+      const { field, message, rows } = getEngineFields(values)
+      const empty = [
+        { message, name: field },
+        ...rows.flatMap(({ name, required }) =>
+          required ? [{ message: required, name }] : []
+        ),
+      ].filter(({ name }) => !/\S/u.test(values[name]))
+      for (const row of empty) {
+        ctx.addIssue({ code: 'custom', message: row.message, path: [row.name] })
+      }
+    }, whenValid)
+    .superRefine((values, ctx) => {
+      const fileType = getFileType(values)
+      if (
+        fileType &&
+        /\S/u.test(values.database) &&
+        !FULL_PATH.test(values.database)
+      ) {
+        ctx.addIssue({
+          code: 'custom',
+          message: `Use the file's full path, like ${FULL_PATH_EXAMPLES[fileType]}`,
+          path: ['database'],
+        })
+      }
+    }, whenValid)
+    .refine(
+      (values) =>
+        !values.sshEnabled ||
+        !getEngineFields(values).sshTunnel ||
+        /\S/u.test(values.ssh.host),
+      { ...whenValid, message: 'Enter the SSH host', path: ['ssh', 'host'] }
     )
-  })
-  .narrow(
-    (values, ctx) =>
-      !values.sshEnabled ||
-      !getEngineFields(values).sshTunnel ||
-      /\S/u.test(values.ssh.host) ||
-      ctx.reject({ message: 'Enter the SSH host', path: ['ssh', 'host'] })
-  )
+)
 
 export const getFormValues = (
   connection: Connection,

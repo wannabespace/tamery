@@ -1,9 +1,9 @@
 import { describeConnectionString } from '@tamery/connection/utils'
 import { queryOptions } from '@tanstack/react-query'
-import { type } from 'arktype'
 import { Effect } from 'effect'
 import { sql } from 'kysely'
 import { memoize } from 'memoza'
+import { z } from 'zod'
 
 import { getCapabilities, getDefaultSchema } from '~/core/catalog/capabilities'
 import { getConnectionResourceStore } from '~/core/connection/stores'
@@ -11,7 +11,6 @@ import type { ConnectionResource } from '~/core/connection/sync'
 import {
   nullableBoolean,
   nullableString,
-  oneOf,
 } from '~/core/queries/shared/catalog-fields'
 import { currentDatabase } from '~/core/queries/shared/duckdb-catalog'
 import { userTables } from '~/core/queries/shared/sqlite-catalog'
@@ -31,26 +30,31 @@ const tableTypes = ['base table', 'view', 'materialized view'] as const
 
 export type RelationKind = 'table' | 'view'
 
-export const tablesAndSchemasType = type({
-  comment: nullableString,
-  'partition?': nullableBoolean,
-  'row_level_security?': nullableBoolean,
-  schema: 'string',
-  table: nullableString,
-  type: oneOf(
-    ...tableTypes,
-    ...(tableTypes.map((t) => t.toUpperCase()) as Uppercase<
-      (typeof tableTypes)[number]
-    >[])
-  ),
-}).pipe(({ row_level_security: rowLevelSecurity, type: rawType, ...props }) => {
-  const formattedType = rawType.toLowerCase() as (typeof tableTypes)[number]
-  return {
-    ...props,
-    rowLevelSecurity: rowLevelSecurity ?? undefined,
-    type: formattedType === 'base table' ? ('table' as const) : formattedType,
-  }
-})
+export const tablesAndSchemasType = z
+  .object({
+    comment: nullableString,
+    partition: nullableBoolean.optional(),
+    row_level_security: nullableBoolean.optional(),
+    schema: z.string(),
+    table: nullableString,
+    type: z.enum([
+      ...tableTypes,
+      ...(tableTypes.map((t) => t.toUpperCase()) as Uppercase<
+        (typeof tableTypes)[number]
+      >[]),
+    ]),
+  })
+  .transform(
+    ({ row_level_security: rowLevelSecurity, type: rawType, ...props }) => {
+      const formattedType = rawType.toLowerCase() as (typeof tableTypes)[number]
+      return {
+        ...props,
+        rowLevelSecurity: rowLevelSecurity ?? undefined,
+        type:
+          formattedType === 'base table' ? ('table' as const) : formattedType,
+      }
+    }
+  )
 
 export const resourceTablesAndSchemasQuery = memoize(
   ({ database }: { database: string | null }) =>

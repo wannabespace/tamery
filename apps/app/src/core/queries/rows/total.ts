@@ -4,11 +4,11 @@ import { Dialect } from '@tamery/shared/enums/connection-type'
 import type { ActiveFilter, FilterSpelling } from '@tamery/shared/filters'
 import { toKyselyFilter } from '@tamery/shared/filters'
 import { queryOptions } from '@tanstack/react-query'
-import { type } from 'arktype'
 import { Result } from 'better-result'
 import type { AliasableExpression, Kysely } from 'kysely'
 import { sql } from 'kysely'
 import { memoize } from 'memoza'
+import { z } from 'zod'
 
 import type { ConnectionResource } from '~/core/connection/sync'
 import { createQuery } from '~/core/runtime/query'
@@ -201,9 +201,9 @@ export const resourceTableTotalQuery = memoize(
             filterSpellings.sqlite(columns)
           ),
       },
-      type: type({
-        count: 'number',
-        isEstimated: 'boolean',
+      type: z.object({
+        count: z.number(),
+        isEstimated: z.boolean(),
       }),
     })
   }
@@ -326,5 +326,5 @@ export const keyedRowsCountQuery = (target: KeyedRowsTarget) =>
       sqlite: (db) =>
         countKeyedRows(db, bindValue.sqlite, Dialect.SQLite, target),
     },
-    type: type('number'),
+    type: z.number(),
   })

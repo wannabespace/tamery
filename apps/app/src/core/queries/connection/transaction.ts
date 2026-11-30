@@ -1,7 +1,7 @@
 import { silently } from '@tamery/shared/utils'
-import type { Type } from 'arktype'
 import type { Kysely, TransactionSettings } from 'kysely'
 import { CompiledQuery } from 'kysely'
+import type { z } from 'zod'
 
 import { createQuery } from '~/core/runtime/query'
 
@@ -29,7 +29,7 @@ export const runInTransaction = async <DB>(
     const sets: ResultSet[] = []
     for (const query of compiled) {
       // oxlint-disable-next-line no-await-in-loop -- statements run in order inside one transaction
-      sets.push(...resultSetsType.assert(await trx.executeQuery(query)))
+      sets.push(...resultSetsType.parse(await trx.executeQuery(query)))
     }
     await (commit ? trx.commit() : trx.rollback()).execute()
     return sets
@@ -46,7 +46,7 @@ export const transactionQuery = ({
   const compiled = statements.map((statement) => CompiledQuery.raw(statement))
   const run = <DB>(db: Kysely<DB>) => runInTransaction(db, options, compiled)
 
-  return createQuery<Type<ResultSet[]>>({
+  return createQuery<z.ZodType<ResultSet[]>>({
     query: {
       clickhouse: run,
       duckdb: run,

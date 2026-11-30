@@ -1,7 +1,13 @@
-import { type } from 'arktype'
+import { z } from 'zod'
 
-export const definitionsSectionType = type(
-  "'enums' | 'constraints' | 'indexes' | 'policies' | 'privileges' | 'triggers' | 'functions'"
-)
+export const definitionsSectionType = z.enum([
+  'enums',
+  'constraints',
+  'indexes',
+  'policies',
+  'privileges',
+  'triggers',
+  'functions',
+])
 
-export type DefinitionsSection = typeof definitionsSectionType.infer
+export type DefinitionsSection = z.infer<typeof definitionsSectionType>

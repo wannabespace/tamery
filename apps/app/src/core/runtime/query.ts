@@ -5,7 +5,6 @@ import { isConnectionError } from '@tamery/shared/connections'
 import type { Dialect } from '@tamery/shared/enums/connection-type'
 import { getDialect } from '@tamery/shared/enums/connection-type'
 import { omit, toError } from '@tamery/shared/utils'
-import type { Type } from 'arktype'
 import {
   Cause,
   Deferred,
@@ -18,6 +17,7 @@ import {
 import type { Transaction } from 'kysely'
 import { createStore } from 'seitu'
 import { toast } from 'sonner'
+import type { z } from 'zod'
 
 import { getCollections } from '~/core/collections'
 import type { Connection, ConnectionResource } from '~/core/connection/sync'
@@ -101,7 +101,7 @@ export const reconnecting = createStore<
   >
 >({})
 
-type Output<T> = T extends Type ? T['inferOut'] : unknown
+type Output<T> = T extends z.ZodType ? z.output<T> : unknown
 
 const withCallStack = (error: QueryError, callSite: Error) => {
   if (!error.stack?.includes('\n    at ')) {
@@ -110,12 +110,12 @@ const withCallStack = (error: QueryError, callSite: Error) => {
   return error
 }
 
-export const createQuery = <T extends Type = Type<unknown>>(options: {
+export const createQuery = <T extends z.ZodType = z.ZodType<unknown>>(options: {
   type?: T
   query: {
     [D in Dialect]: (
       dialect: ReturnType<(typeof dialects)[D]>
-    ) => Promise<T extends Type ? T['inferIn'] : unknown>
+    ) => Promise<T extends z.ZodType ? z.input<T> : unknown>
   }
 }) => {
   const runWith = <E, R>(
@@ -164,7 +164,7 @@ export const createQuery = <T extends Type = Type<unknown>>(options: {
           Effect.andThen(
             // WARN: Interruption waits for the statement: aborting only asks the driver to cancel, and a transaction's status is read once this returns.
             Effect.callback<
-              T extends Type ? T['inferIn'] : unknown,
+              T extends z.ZodType ? z.input<T> : unknown,
               QueryError
             >((resume, signal) => {
               // oxlint-disable-next-line ts/no-explicit-any
@@ -227,7 +227,7 @@ export const createQuery = <T extends Type = Type<unknown>>(options: {
         return resultType
           ? yield* Effect.try({
               catch: toError,
-              try: () => resultType.assert(exit.value) as Output<T>,
+              try: () => resultType.parse(exit.value) as Output<T>,
             })
           : (exit.value as Output<T>)
       }
@@ -243,7 +243,7 @@ export const createQuery = <T extends Type = Type<unknown>>(options: {
         )
       }
       yield* Deferred.failCause(done, exit.cause)
-      return yield* exit.pipe(
+      return yield* Effect.failCause(exit.cause).pipe(
         Effect.mapError((error) => withCallStack(error, callSite))
       )
     }).pipe(Effect.scoped)

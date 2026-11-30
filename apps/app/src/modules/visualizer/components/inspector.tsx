@@ -17,6 +17,7 @@ import { cn } from '@tamery/ui/lib/utils'
 import { useQuery } from '@tanstack/react-query'
 import { AnimatePresence, motion } from 'motion/react'
 import type { ComponentProps } from 'react'
+import type { z } from 'zod'
 
 import { AppContextMenu, AppMenuButton } from '~/components/app-context-menu'
 import { useConnectionContext } from '~/core/connection/route'
@@ -142,11 +143,11 @@ const Inspector = ({
   table,
   triggers,
 }: {
-  indexes: (typeof indexesType.infer)[]
+  indexes: z.infer<typeof indexesType>[]
   onClose: () => void
-  policies: (typeof policyType.infer)[]
+  policies: z.infer<typeof policyType>[]
   table: DiagramTable
-  triggers: (typeof triggersType.infer)[]
+  triggers: z.infer<typeof triggersType>[]
 }) => {
   const { actions, can } = useDiagram()
   const editable = table.kind === 'table' && table.state !== 'dropped'

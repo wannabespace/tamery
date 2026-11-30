@@ -1,16 +1,16 @@
-import { type } from 'arktype'
 import { memoize } from 'memoza'
 import { createWebStorageValue } from 'seitu/web'
+import { z } from 'zod'
 
-const entryType = type({
-  duration: 'number',
-  error: 'string | null',
-  id: 'string',
-  ranAt: 'number',
-  sql: 'string',
+const entryType = z.object({
+  duration: z.number(),
+  error: z.string().nullable(),
+  id: z.string(),
+  ranAt: z.number(),
+  sql: z.string(),
 })
 
-export type HistoryEntry = typeof entryType.infer
+export type HistoryEntry = z.infer<typeof entryType>
 
 const HISTORY_LIMIT = 200
 

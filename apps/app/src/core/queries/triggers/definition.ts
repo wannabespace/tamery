@@ -1,6 +1,7 @@
 import { unsupported } from '@tamery/shared/unsupported'
 import { queryOptions } from '@tanstack/react-query'
 import { sql } from 'kysely'
+import type { z } from 'zod'
 
 import type { ConnectionResource } from '~/core/connection/sync'
 import {
@@ -14,7 +15,7 @@ import { runtime } from '~/lib/runtime'
 
 import type { triggersType } from './list'
 
-type TriggerItem = typeof triggersType.infer
+type TriggerItem = z.infer<typeof triggersType>
 
 const triggerDefinitionQuery = ({ name, oid, schema }: TriggerItem) =>
   createQuery({

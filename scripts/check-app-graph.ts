@@ -9,7 +9,7 @@ const root = path.join(import.meta.dirname, '..')
 const src = path.join(root, 'apps/app/src')
 const routes = path.join(src, 'routes')
 const DATABASE = path.join(src, 'lib/database.ts')
-const ARKTYPE_CONFIG = '@tamery/shared/arktype-config'
+const ZOD = 'zod'
 const MONACO = /^(?:monaco-editor|@tamery\/monaco)(?:\/|$)/u
 const SCRIPT = /\.[cm]?[jt]sx?$/u
 const CANDIDATES = ['', '.ts', '.tsx', '/index.ts', '/index.tsx']
@@ -233,10 +233,10 @@ const layoutProblems = [...new Bun.Glob('**/_*.tsx').scanSync(routes)].flatMap(
 )
 
 const entryProblems = staticImports(path.join(src, 'entry.ts'), false)
-  .filter((specifier) => specifier !== ARKTYPE_CONFIG)
+  .filter((specifier) => specifier !== ZOD)
   .map(
     (specifier) =>
-      `apps/app/src/entry.ts statically imports ${specifier}; only ${ARKTYPE_CONFIG} may run before configure()`
+      `apps/app/src/entry.ts statically imports ${specifier}; only ${ZOD} may run before z.config()`
   )
 
 const problems = [...startupProblems, ...layoutProblems, ...entryProblems]

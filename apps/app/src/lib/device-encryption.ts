@@ -1,10 +1,10 @@
 import { decryptWithKey, encryptWithKey } from '@tamery/shared/crypto-web'
 import { isKeychainLocked } from '@tamery/shared/keychain'
 import { toError } from '@tamery/shared/utils'
-import { type } from 'arktype'
 import { Context, Duration, Effect, Exit, Layer, Redacted } from 'effect'
 import { createIndexedDb, createIndexedDbStorage } from 'seitu/web'
 import { toast } from 'sonner'
+import { z } from 'zod'
 
 import { DeviceKeyUnusable, KeychainLocked } from './errors'
 import { restartToUnlock } from './restart-to-unlock'
@@ -17,7 +17,7 @@ const db = createIndexedDb({
         encryptionKey: null,
       },
       schemas: {
-        encryptionKey: type.instanceOf(CryptoKey).or('null'),
+        encryptionKey: z.instanceof(CryptoKey).nullable(),
       },
     }),
   },

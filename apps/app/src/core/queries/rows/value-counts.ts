@@ -3,18 +3,20 @@ import { filterSpellings } from '@tamery/connection/queries/value-binding'
 import { fromWire } from '@tamery/mongo/values'
 import type { ActiveFilter, FilterSpelling } from '@tamery/shared/filters'
 import { toKyselyFilter } from '@tamery/shared/filters'
-import { type } from 'arktype'
 import type { Kysely } from 'kysely'
+import { z } from 'zod'
 
 import { createQuery } from '~/core/runtime/query'
 
 import type { ContainsText } from './shape'
 import { mongodbMatch, mongodbTextContains, textContains } from './shape'
 
-const valueCountsType = type({
-  count: type('number | string | bigint').pipe(Number),
-  value: 'unknown',
-}).array()
+const valueCountsType = z
+  .object({
+    count: z.union([z.number(), z.string(), z.bigint()]).transform(Number),
+    value: z.unknown(),
+  })
+  .array()
 
 interface ValueCountsParams {
   column: string

@@ -9,6 +9,7 @@ import {
 } from '@tamery/ui/components/tooltip'
 import { cn } from '@tamery/ui/lib/utils'
 import type { ReactNode } from 'react'
+import type { z } from 'zod'
 
 import { AppContextMenu, AppMenuButton } from '~/components/app-context-menu'
 import { Link } from '~/components/link'
@@ -200,10 +201,10 @@ export const DefinitionsSections = ({
   table,
   triggers,
 }: {
-  indexes: (typeof indexesType.infer)[]
-  policies: (typeof policyType.infer)[]
+  indexes: z.infer<typeof indexesType>[]
+  policies: z.infer<typeof policyType>[]
   table: DiagramTable
-  triggers: (typeof triggersType.infer)[]
+  triggers: z.infer<typeof triggersType>[]
 }) => {
   const { can } = useDiagram()
   const ofTable = <T extends { schema: string; table: string }>(items: T[]) =>

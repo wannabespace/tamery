@@ -1,7 +1,7 @@
 import { Dialect } from '@tamery/shared/enums/connection-type'
 import { queryOptions } from '@tanstack/react-query'
-import { type } from 'arktype'
 import { sql } from 'kysely'
+import { z } from 'zod'
 
 import { getCapabilities } from '~/core/catalog/capabilities'
 import type { ConnectionResource } from '~/core/connection/sync'
@@ -12,14 +12,16 @@ import {
 import { createQuery } from '~/core/runtime/query'
 import { runtime } from '~/lib/runtime'
 
-export const enumType = type({
-  metadata: type({
-    column: 'string?',
-    table: 'string?',
-  }).optional(),
-  name: 'string',
-  schema: 'string',
-  values: 'string[]',
+export const enumType = z.object({
+  metadata: z
+    .object({
+      column: z.string().optional(),
+      table: z.string().optional(),
+    })
+    .optional(),
+  name: z.string(),
+  schema: z.string(),
+  values: z.array(z.string()),
 })
 
 export const findEnum = ({
@@ -27,7 +29,7 @@ export const findEnum = ({
   column,
   table,
 }: {
-  enums: (typeof enumType.infer)[]
+  enums: z.infer<typeof enumType>[]
   column: {
     id: string
     enumName?: string
@@ -76,7 +78,7 @@ const resourceEnumsQuery = createQuery({
               values: clickhouseEnumEntries(row.type).map(
                 (entry) => entry.value
               ),
-            }) satisfies typeof enumType.infer
+            }) satisfies z.infer<typeof enumType>
         )
         .filter((res) => res.values.length > 0)
     },
@@ -114,7 +116,7 @@ const resourceEnumsQuery = createQuery({
             name: row.name,
             schema: row.schema,
             values: mysqlQuotedValues(row.value),
-          }) satisfies typeof enumType.infer
+          }) satisfies z.infer<typeof enumType>
       )
     },
     oracle: () => Promise.resolve([]),
@@ -151,7 +153,7 @@ const resourceEnumsQuery = createQuery({
         .orderBy('pg_enum.enumsortorder')
         .execute()
 
-      const grouped = new Map<string, typeof enumType.infer>()
+      const grouped = new Map<string, z.infer<typeof enumType>>()
 
       for (const row of query) {
         const key = `${row.schema}.${row.name}`
