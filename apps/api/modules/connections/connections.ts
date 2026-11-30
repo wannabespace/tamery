@@ -2,11 +2,10 @@ import { connections, connectionsResources } from '@tamery/db/schema'
 import { decrypt, encrypt } from '@tamery/shared/crypto-node'
 import {
   ConnectionNotFound,
-  ConnectionStringUndecryptable,
   NotWorkspaceEditor,
 } from '@tamery/shared/errors/connections'
 import type { SQL } from 'drizzle-orm'
-import { and, desc, eq, isNotNull, sql } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import { Context, Effect, Layer } from 'effect'
 
 import {
@@ -115,42 +114,6 @@ const make = Effect.gen(function* makeConnections() {
         })
       }
       return inserted
-    }),
-    list: Effect.fn(function* list(userId: string) {
-      const rows = yield* db
-        .select({
-          connectionString: connections.connectionString,
-          createdAt: connections.createdAt,
-          id: connections.id,
-          isPasswordExists: connections.isPasswordExists,
-          name: connections.name,
-          type: connections.type,
-          updatedAt: connections.updatedAt,
-          workspaceId: connections.workspaceId,
-        })
-        .from(connections)
-        .where(
-          and(
-            inMemberWorkspace(userId)(connections),
-            isNotNull(connections.connectionString)
-          )
-        )
-        .orderBy(desc(connections.createdAt))
-      return yield* Effect.all(
-        rows.map(({ connectionString, workspaceId, ...connection }) =>
-          // oxlint-disable-next-line typescript/no-non-null-assertion -- isNotNull in where
-          keys.decrypt({ encryptedText: connectionString!, workspaceId }).pipe(
-            Effect.map((decrypted) => ({
-              ...connection,
-              connectionString: decrypted,
-            })),
-            Effect.catchDefect(() =>
-              Effect.fail(new ConnectionStringUndecryptable())
-            )
-          )
-        ),
-        { concurrency: 'unbounded' }
-      )
     }),
     move: Effect.fn(function* move(
       userId: string,
