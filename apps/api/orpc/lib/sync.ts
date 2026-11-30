@@ -1,9 +1,9 @@
 import type { InferSchemaInput } from '@orpc/server'
 import { asyncIteratorObject } from '@orpc/server'
 import type { Type } from 'arktype'
-import { type } from 'arktype'
 import { and, eq, getColumns } from 'drizzle-orm'
 import type { AnyPgColumn, PgTable } from 'drizzle-orm/pg-core'
+import { Schema } from 'effect'
 
 import { authMiddleware, orpc } from '~/orpc'
 import { Db } from '~/platform/db'
@@ -24,7 +24,14 @@ export const createUserScopedSync = <
 ) =>
   orpc
     .use(authMiddleware)
-    .input(type({ id: 'string.uuid.v7', updatedAt: 'Date' }).array())
+    .input(
+      Schema.Array(
+        Schema.Struct({
+          id: Schema.String.check(Schema.isUUID(7)),
+          updatedAt: Schema.Date,
+        })
+      )
+    )
     .output(output)
     .effect(function* syncHandler({ input, context }) {
       const db = yield* Db

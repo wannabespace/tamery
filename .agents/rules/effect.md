@@ -25,7 +25,7 @@ Code moved to Effect v4 (reference: `apps/api/modules/billing`) is native Effect
 
 ## oRPC
 
-- Handlers are `.effect(function* name(…))`; middleware that needs services is `middlewareGen`. Inputs are Effect Schema (`@orpc/effect/extensions/schema`, imported in `orpc/index.ts`; a test building its own `os` imports it too).
+- Handlers are `.effect(function* name(…))`; middleware that needs services is `middlewareGen`. Inputs are Effect Schema (`@orpc/effect/extensions/schema`, imported in `orpc/index.ts`; a test building its own `os` imports it too), except an input built from a `@tamery/db` table schema or an arktype type the apps share (`machineIdSchema`, `shareToken`): those stay arktype, since a copy in Schema drifts from the column or the client check.
 - `@orpc/contract` is a dependency of every package whose emitted `.types` carry a router (api, proxy), else clients see `any` outputs.
 - Permissions: `permissionsMiddleware` puts a per-request `permix/effect` instance in `effect/context`; check with `checkPermission`/`requirePermission` (`orpc/permissions.ts`; fails `Forbidden`). A check that must precede `paidAiMiddleware` (else a refused call takes a paid slot) or guards a generator handler is `requirePermissionMiddleware`.
 - An async-generator handler runs its effect as `runtime.runPromise(mapTaggedErrors(effect, { ...options, kind: 'handler' }))`: without the wrap a tagged failure reaches oRPC as a 500.
