@@ -18,7 +18,7 @@ const canRunOn = mock((_userId: string, _machineId: MachineId) =>
   Promise.resolve(true)
 )
 const returning = (values: object) => () =>
-  Promise.resolve([{ createdAt: new Date(), updatedAt: new Date(), ...values }])
+  Effect.succeed([{ createdAt: new Date(), updatedAt: new Date(), ...values }])
 
 const query = {
   insert: () => ({
@@ -30,7 +30,7 @@ const query = {
     },
   }),
   select: () => ({
-    from: () => ({ where: () => Promise.resolve([{ id: 'connection' }]) }),
+    from: () => ({ where: () => Effect.succeed([{ id: 'connection' }]) }),
   }),
   update: () => ({
     set: (values: { machineId: unknown }) => {
@@ -60,9 +60,9 @@ const services = await ManagedRuntime.make(
     Layer.provide(
       Layer.mergeAll(
         Layer.succeed(Db, {
-          transaction: (run) => run,
-          use: (run) => Effect.promise(() => run(query as never)),
-        }),
+          ...query,
+          transaction: (run: () => unknown) => run(),
+        } as never),
         Layer.succeed(Machines, {
           canRunOn: (userId: string, machineId: MachineId) =>
             Effect.promise(() => canRunOn(userId, machineId)),

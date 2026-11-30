@@ -32,19 +32,17 @@ const make = Effect.gen(function* makeChatPersist() {
       messageId: string
       userId: string
     }) {
-      const target = yield* db.use((query) =>
-        query.query.chatsMessages.findFirst({
-          columns: { createdAt: true },
-          where: { chatId: { eq: data.chatId }, id: { eq: data.messageId } },
-        })
-      )
+      const target = yield* db.query.chatsMessages.findFirst({
+        columns: { createdAt: true },
+        where: { chatId: { eq: data.chatId }, id: { eq: data.messageId } },
+      })
       if (!target) {
         return
       }
       // WARN: Parts go first and on their own: the cascade drops them without an event, so a re-stored turn would show stale parts.
-      const { deleted, parts } = yield* db.transaction(
-        db.use(async (query) => {
-          const rows = await query
+      const { deleted, parts } = yield* db.transaction(() =>
+        Effect.gen(function* deleteFromMessage() {
+          const rows = yield* db
             .select({ id: chatsMessages.id })
             .from(chatsMessages)
             .where(
@@ -55,16 +53,14 @@ const make = Effect.gen(function* makeChatPersist() {
             )
             .orderBy(desc(chatsMessages.createdAt))
           const ids = rows.map(({ id }) => id)
-          const deletedParts = await query
+          const deletedParts = yield* db
             .delete(chatsMessagesParts)
             .where(inArray(chatsMessagesParts.messageId, ids))
             .returning({
               id: chatsMessagesParts.id,
               messageId: chatsMessagesParts.messageId,
             })
-          await query
-            .delete(chatsMessages)
-            .where(inArray(chatsMessages.id, ids))
+          yield* db.delete(chatsMessages).where(inArray(chatsMessages.id, ids))
           return { deleted: ids, parts: deletedParts }
         })
       )
@@ -88,32 +84,26 @@ const make = Effect.gen(function* makeChatPersist() {
     }),
     loadMessages: (data: { chatId: string; userId: string }) =>
       db
-        .use((query) =>
-          query
-            .select({
-              messageId: chatsMessages.id,
-              metadata: chatsMessages.metadata,
-              order: chatsMessagesParts.order,
-              part: chatsMessagesParts.part,
-              role: chatsMessages.role,
-            })
-            .from(chatsMessages)
-            .innerJoin(chats, eq(chatsMessages.chatId, chats.id))
-            .innerJoin(
-              chatsMessagesParts,
-              eq(chatsMessagesParts.messageId, chatsMessages.id)
-            )
-            .where(
-              and(
-                eq(chatsMessages.chatId, data.chatId),
-                eq(chats.userId, data.userId)
-              )
-            )
-            .orderBy(
-              asc(chatsMessages.createdAt),
-              asc(chatsMessagesParts.order)
-            )
+        .select({
+          messageId: chatsMessages.id,
+          metadata: chatsMessages.metadata,
+          order: chatsMessagesParts.order,
+          part: chatsMessagesParts.part,
+          role: chatsMessages.role,
+        })
+        .from(chatsMessages)
+        .innerJoin(chats, eq(chatsMessages.chatId, chats.id))
+        .innerJoin(
+          chatsMessagesParts,
+          eq(chatsMessagesParts.messageId, chatsMessages.id)
         )
+        .where(
+          and(
+            eq(chatsMessages.chatId, data.chatId),
+            eq(chats.userId, data.userId)
+          )
+        )
+        .orderBy(asc(chatsMessages.createdAt), asc(chatsMessagesParts.order))
         .pipe(Effect.map((rows) => messagesFromPartRows(rows))),
     // WARN: Never flag the answer: its row is still being written, and its next persist would replace the flag.
     markStopped: Effect.fn(function* markStopped(data: {
@@ -121,29 +111,25 @@ const make = Effect.gen(function* makeChatPersist() {
       messageId?: string
       userId: string
     }) {
-      const lastAsked = yield* db.use((query) =>
-        query.query.chatsMessages.findFirst({
-          columns: { id: true, metadata: true },
-          orderBy: { createdAt: 'desc' },
-          where: {
-            chatId: { eq: data.chatId },
-            ...(data.messageId ? { id: { eq: data.messageId } } : {}),
-            role: { eq: 'user' },
-          },
-        })
-      )
+      const lastAsked = yield* db.query.chatsMessages.findFirst({
+        columns: { id: true, metadata: true },
+        orderBy: { createdAt: 'desc' },
+        where: {
+          chatId: { eq: data.chatId },
+          ...(data.messageId ? { id: { eq: data.messageId } } : {}),
+          role: { eq: 'user' },
+        },
+      })
 
       if (!lastAsked) {
         return
       }
 
-      const [updated] = yield* db.use((query) =>
-        query
-          .update(chatsMessages)
-          .set({ metadata: { ...lastAsked.metadata, stopped: true } })
-          .where(eq(chatsMessages.id, lastAsked.id))
-          .returning()
-      )
+      const [updated] = yield* db
+        .update(chatsMessages)
+        .set({ metadata: { ...lastAsked.metadata, stopped: true } })
+        .where(eq(chatsMessages.id, lastAsked.id))
+        .returning()
 
       if (updated) {
         messageEvents.publish(data.userId, {
@@ -161,9 +147,9 @@ const make = Effect.gen(function* makeChatPersist() {
         return
       }
 
-      const { message, parts } = yield* db.transaction(
-        db.use(async (query) => {
-          const [insertedMessage] = await query
+      const { message, parts } = yield* db.transaction(() =>
+        Effect.gen(function* storeMessage() {
+          const [insertedMessage] = yield* db
             .insert(chatsMessages)
             .values({
               chatId: data.chatId,
@@ -175,7 +161,7 @@ const make = Effect.gen(function* makeChatPersist() {
             .returning()
 
           if (insertedMessage) {
-            const insertedParts = await query
+            const insertedParts = yield* db
               .insert(chatsMessagesParts)
               .values(
                 data.message.parts.map((part, order) => ({
@@ -198,7 +184,7 @@ const make = Effect.gen(function* makeChatPersist() {
             return { message: null, parts: [] }
           }
 
-          const [updatedMessage] = await query
+          const [updatedMessage] = yield* db
             .update(chatsMessages)
             .set({ metadata: data.message.metadata ?? null })
             .where(
@@ -213,31 +199,33 @@ const make = Effect.gen(function* makeChatPersist() {
             return { message: null, parts: [] }
           }
 
-          const existingParts = await query
+          const existingParts = yield* db
             .select()
             .from(chatsMessagesParts)
             .where(eq(chatsMessagesParts.messageId, updatedMessage.id))
           const byOrder = new Map(existingParts.map((row) => [row.order, row]))
-          const changed = await Promise.all(
-            data.message.parts.map(async (part, order) => {
-              const existing = byOrder.get(order)
-              if (!existing) {
-                const [value] = await query
-                  .insert(chatsMessagesParts)
-                  .values({ messageId: updatedMessage.id, order, part })
+          const changed = yield* Effect.all(
+            data.message.parts.map((part, order) =>
+              Effect.gen(function* storePart() {
+                const existing = byOrder.get(order)
+                if (!existing) {
+                  const [value] = yield* db
+                    .insert(chatsMessagesParts)
+                    .values({ messageId: updatedMessage.id, order, part })
+                    .returning()
+                  return value && { type: 'insert' as const, value }
+                }
+                if (isDeepEqualData(existing.part, part)) {
+                  return null
+                }
+                const [value] = yield* db
+                  .update(chatsMessagesParts)
+                  .set({ part })
+                  .where(eq(chatsMessagesParts.id, existing.id))
                   .returning()
-                return value && { type: 'insert' as const, value }
-              }
-              if (isDeepEqualData(existing.part, part)) {
-                return null
-              }
-              const [value] = await query
-                .update(chatsMessagesParts)
-                .set({ part })
-                .where(eq(chatsMessagesParts.id, existing.id))
-                .returning()
-              return value && { type: 'update' as const, value }
-            })
+                return value && { type: 'update' as const, value }
+              })
+            )
           )
           return {
             message: { type: 'update' as const, value: updatedMessage },
@@ -259,26 +247,24 @@ const make = Effect.gen(function* makeChatPersist() {
       message: AppUIMessage
       userId: string
     }) {
-      const existingParts = yield* db.use((query) =>
-        query
-          .select({
-            id: chatsMessagesParts.id,
-            order: chatsMessagesParts.order,
-            part: chatsMessagesParts.part,
-          })
-          .from(chatsMessagesParts)
-          .innerJoin(
-            chatsMessages,
-            eq(chatsMessagesParts.messageId, chatsMessages.id)
+      const existingParts = yield* db
+        .select({
+          id: chatsMessagesParts.id,
+          order: chatsMessagesParts.order,
+          part: chatsMessagesParts.part,
+        })
+        .from(chatsMessagesParts)
+        .innerJoin(
+          chatsMessages,
+          eq(chatsMessagesParts.messageId, chatsMessages.id)
+        )
+        .where(
+          and(
+            eq(chatsMessages.id, data.message.id),
+            eq(chatsMessages.chatId, data.chatId),
+            eq(chatsMessages.role, 'assistant')
           )
-          .where(
-            and(
-              eq(chatsMessages.id, data.message.id),
-              eq(chatsMessages.chatId, data.chatId),
-              eq(chatsMessages.role, 'assistant')
-            )
-          )
-      )
+        )
 
       const updates = existingParts.flatMap((existing) => {
         const part = data.message.parts[existing.order]
@@ -295,11 +281,11 @@ const make = Effect.gen(function* makeChatPersist() {
           ? [{ id: existing.id, part }]
           : []
       })
-      const updated = yield* db.transaction(
-        db.use((query) =>
-          Promise.all(
-            updates.map(async ({ id, part }) => {
-              const [value] = await query
+      const updated = yield* db.transaction(() =>
+        Effect.all(
+          updates.map(({ id, part }) =>
+            Effect.gen(function* storeToolOutput() {
+              const [value] = yield* db
                 .update(chatsMessagesParts)
                 .set({ part })
                 .where(eq(chatsMessagesParts.id, id))

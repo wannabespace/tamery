@@ -10,24 +10,19 @@ const make = Effect.gen(function* makeUsers() {
   const db = yield* Db
 
   return {
-    getPublicCount: yield* db
-      .use((query) => query.$count(users))
-      .pipe(
-        Effect.map(
-          (count) => Math.floor(count / PUBLIC_PRECISION) * PUBLIC_PRECISION
-        ),
-        Effect.cachedWithTTL((exit) => (Exit.isSuccess(exit) ? '1 hour' : 0))
+    getPublicCount: yield* db.$count(users).pipe(
+      Effect.map(
+        (count) => Math.floor(count / PUBLIC_PRECISION) * PUBLIC_PRECISION
       ),
+      Effect.cachedWithTTL((exit) => (Exit.isSuccess(exit) ? '1 hour' : 0))
+    ),
     hasPasskey: (email: string) =>
       db
-        .use((query) =>
-          query
-            .select({ id: passkeys.id })
-            .from(passkeys)
-            .innerJoin(users, eq(passkeys.userId, users.id))
-            .where(eq(users.email, email.toLowerCase()))
-            .limit(1)
-        )
+        .select({ id: passkeys.id })
+        .from(passkeys)
+        .innerJoin(users, eq(passkeys.userId, users.id))
+        .where(eq(users.email, email.toLowerCase()))
+        .limit(1)
         .pipe(Effect.map(([passkey]) => !!passkey)),
   }
 })

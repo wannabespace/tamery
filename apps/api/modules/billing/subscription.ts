@@ -7,7 +7,6 @@ import type { Stripe as StripeClient } from 'stripe'
 import { v7 } from 'uuid'
 
 import { ApiConfig } from '~/platform/config'
-import type { Query } from '~/platform/db'
 import { Db } from '~/platform/db'
 import { Stripe } from '~/platform/stripe'
 
@@ -48,8 +47,8 @@ export const getAssignableSeats = (subscription: SeatPlan) =>
 const toDate = (seconds: number | null) =>
   seconds ? new Date(seconds * 1000) : null
 
-const findSubscriptions = (query: Query, userId: string) =>
-  query
+const findSubscriptions = (db: Db['Service'], userId: string) =>
+  db
     .select()
     .from(subscriptions)
     .where(
@@ -61,7 +60,7 @@ const findSubscriptions = (query: Query, userId: string) =>
             eq(subscriptions.plan, 'team'),
             inArray(subscriptions.status, [...ACTIVE_SUBSCRIPTION_STATUSES]),
             // WARN: ARRAY() runs the seat lookup once so both OR sides use an index; `IN (subquery)` scans every subscription.
-            sql`${subscriptions.id} = ANY(ARRAY(${query
+            sql`${subscriptions.id} = ANY(ARRAY(${db
               .select({ id: subscriptionSeats.subscriptionId })
               .from(subscriptionSeats)
               .innerJoin(
@@ -83,8 +82,7 @@ const make = Effect.gen(function* makeSubscriptions() {
   const prices = stripePrices(yield* ApiConfig)
   const stripe = yield* Stripe
 
-  const getAll = (userId: string) =>
-    db.use((query) => findSubscriptions(query, userId))
+  const getAll = (userId: string) => findSubscriptions(db, userId)
 
   const get = (userId: string) =>
     getAll(userId).pipe(
@@ -103,10 +101,8 @@ const make = Effect.gen(function* makeSubscriptions() {
     stripeSubscriptionId: string
   ) {
     // WARN: Held across the Stripe read, or two deliveries racing would store the older state.
-    yield* db.use((query) =>
-      query.execute(
-        sql`SELECT pg_advisory_xact_lock(hashtext(${stripeSubscriptionId}))`
-      )
+    yield* db.execute(
+      sql`SELECT pg_advisory_xact_lock(hashtext(${stripeSubscriptionId}))`
     )
 
     const subscription = yield* Effect.promise(() =>
@@ -120,13 +116,11 @@ const make = Effect.gen(function* makeSubscriptions() {
       )
     }
 
-    const [existing] = yield* db.use((query) =>
-      query
-        .select({ id: subscriptions.id, plan: subscriptions.plan })
-        .from(subscriptions)
-        .where(eq(subscriptions.stripeSubscriptionId, subscription.id))
-        .limit(1)
-    )
+    const [existing] = yield* db
+      .select({ id: subscriptions.id, plan: subscriptions.plan })
+      .from(subscriptions)
+      .where(eq(subscriptions.stripeSubscriptionId, subscription.id))
+      .limit(1)
 
     const plan = prices.getPlan(item.price.id) ?? existing?.plan ?? 'pro'
     const values = {
@@ -149,9 +143,10 @@ const make = Effect.gen(function* makeSubscriptions() {
     const id = existing?.id ?? v7()
 
     if (existing) {
-      yield* db.use((query) =>
-        query.update(subscriptions).set(values).where(eq(subscriptions.id, id))
-      )
+      yield* db
+        .update(subscriptions)
+        .set(values)
+        .where(eq(subscriptions.id, id))
     } else {
       const { userId } = subscription.metadata
 
@@ -161,13 +156,11 @@ const make = Effect.gen(function* makeSubscriptions() {
         )
       }
 
-      const [owner] = yield* db.use((query) =>
-        query
-          .select({ id: users.id })
-          .from(users)
-          .where(eq(users.id, userId))
-          .for('key share')
-      )
+      const [owner] = yield* db
+        .select({ id: users.id })
+        .from(users)
+        .where(eq(users.id, userId))
+        .for('key share')
 
       if (!owner) {
         if (
@@ -183,40 +176,36 @@ const make = Effect.gen(function* makeSubscriptions() {
         return
       }
 
-      yield* db.use(async (query) => {
-        await query.insert(subscriptions).values({
-          ...values,
-          id,
-          stripeSubscriptionId: subscription.id,
-          userId,
-        })
-        await query
-          .update(users)
-          .set({
-            stripeCustomerId:
-              typeof subscription.customer === 'string'
-                ? subscription.customer
-                : subscription.customer.id,
-          })
-          .where(and(eq(users.id, userId), isNull(users.stripeCustomerId)))
+      yield* db.insert(subscriptions).values({
+        ...values,
+        id,
+        stripeSubscriptionId: subscription.id,
+        userId,
       })
+      yield* db
+        .update(users)
+        .set({
+          stripeCustomerId:
+            typeof subscription.customer === 'string'
+              ? subscription.customer
+              : subscription.customer.id,
+        })
+        .where(and(eq(users.id, userId), isNull(users.stripeCustomerId)))
     }
 
-    yield* db.use((query) =>
-      query
-        .delete(subscriptionSeats)
-        .where(
-          inArray(
-            subscriptionSeats.id,
-            query
-              .select({ id: subscriptionSeats.id })
-              .from(subscriptionSeats)
-              .where(eq(subscriptionSeats.subscriptionId, id))
-              .orderBy(subscriptionSeats.id)
-              .offset(getSeatCapacity(values))
-          )
+    yield* db
+      .delete(subscriptionSeats)
+      .where(
+        inArray(
+          subscriptionSeats.id,
+          db
+            .select({ id: subscriptionSeats.id })
+            .from(subscriptionSeats)
+            .where(eq(subscriptionSeats.subscriptionId, id))
+            .orderBy(subscriptionSeats.id)
+            .offset(getSeatCapacity(values))
         )
-    )
+      )
   })
 
   const sync = Effect.fn(function* sync(stripeSubscriptionId: string) {

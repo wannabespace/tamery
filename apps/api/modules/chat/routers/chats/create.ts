@@ -23,39 +23,33 @@ export const create = orpc
   .effect(function* createHandler({ context, errors, input }) {
     yield* requirePermission('ai.chat.use')
     const db = yield* Db
-    const resource = yield* db.use((query) =>
-      query.query.connectionsResources.findFirst({
-        columns: { id: true },
-        where: {
-          connection: { RAW: inMemberWorkspace(context.user.id) },
-          id: { eq: input.connectionResourceId },
-        },
-      })
-    )
+    const resource = yield* db.query.connectionsResources.findFirst({
+      columns: { id: true },
+      where: {
+        connection: { RAW: inMemberWorkspace(context.user.id) },
+        id: { eq: input.connectionResourceId },
+      },
+    })
     if (!resource) {
       return yield* Effect.fail(errors.NOT_FOUND())
     }
 
-    const [inserted] = yield* db.use((query) =>
-      query
-        .insert(chats)
-        .values({
-          ...input,
-          userId: context.user.id,
-        })
-        .onConflictDoNothing()
-        .returning()
-    )
+    const [inserted] = yield* db
+      .insert(chats)
+      .values({
+        ...input,
+        userId: context.user.id,
+      })
+      .onConflictDoNothing()
+      .returning()
 
     if (!inserted) {
       const { id } = input
       const existing = id
-        ? yield* db.use((query) =>
-            query.query.chats.findFirst({
-              columns: { id: true },
-              where: { id: { eq: id }, userId: { eq: context.user.id } },
-            })
-          )
+        ? yield* db.query.chats.findFirst({
+            columns: { id: true },
+            where: { id: { eq: id }, userId: { eq: context.user.id } },
+          })
         : undefined
       if (!existing) {
         return yield* Effect.fail(errors.NOT_FOUND())

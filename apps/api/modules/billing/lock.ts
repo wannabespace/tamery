@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm'
-import { DrizzleQueryError } from 'drizzle-orm/errors'
-import { Effect } from 'effect'
+import { EffectDrizzleQueryError } from 'drizzle-orm/effect-core'
+import { Cause, Effect } from 'effect'
+import { isSqlError } from 'effect/sql/SqlError'
 import { Stripe as StripeClient } from 'stripe'
 
 import type { Db } from '~/platform/db'
@@ -12,14 +13,16 @@ export const STRIPE_UNDER_LOCK = { maxNetworkRetries: 1, timeout: 15_000 }
 
 const LOCK_TIMEOUT = sql`SET LOCAL lock_timeout = '5s'`
 
-const LOCK_NOT_AVAILABLE = '55P03'
-
-const timedOutUnderLock = (error: unknown) =>
-  error instanceof StripeClient.errors.StripeConnectionError ||
-  (error instanceof DrizzleQueryError &&
-    error.cause !== undefined &&
-    'code' in error.cause &&
-    error.cause.code === LOCK_NOT_AVAILABLE)
+const timedOutUnderLock = (defect: unknown) => {
+  if (defect instanceof StripeClient.errors.StripeConnectionError) {
+    return true
+  }
+  const failure =
+    defect instanceof EffectDrizzleQueryError && Cause.isCause(defect.cause)
+      ? Cause.squash(defect.cause)
+      : undefined
+  return isSqlError(failure) && failure.reason._tag === 'LockTimeoutError'
+}
 
 // WARN: Uninterruptible: a client disconnect between the Stripe call and the database write would change Stripe and not the row. The Stripe and lock timeouts bound it.
 export const underLock = <A, E, R>(
@@ -27,12 +30,7 @@ export const underLock = <A, E, R>(
   run: Effect.Effect<A, E, R>
 ) =>
   db
-    .transaction(
-      Effect.andThen(
-        db.use((query) => query.execute(LOCK_TIMEOUT)),
-        run
-      )
-    )
+    .transaction(() => Effect.andThen(db.execute(LOCK_TIMEOUT), run))
     .pipe(
       Effect.uninterruptible,
       Effect.catchDefect((cause) =>

@@ -38,27 +38,25 @@ const make = Effect.gen(function* makeShareAccess() {
       token: string | null
       unlock: { client: string; password: string } | null
     }) {
-      const share = yield* db.use((query) =>
-        query.query.shares.findFirst({
-          columns: { connectionResourceId: false },
-          where: { id: { eq: input.id } },
-          with: {
-            connectionResource: {
-              columns: { name: true },
-              with: {
-                connection: {
-                  columns: {
-                    connectionString: true,
-                    syncType: true,
-                    type: true,
-                    workspaceId: true,
-                  },
+      const share = yield* db.query.shares.findFirst({
+        columns: { connectionResourceId: false },
+        where: { id: { eq: input.id } },
+        with: {
+          connectionResource: {
+            columns: { name: true },
+            with: {
+              connection: {
+                columns: {
+                  connectionString: true,
+                  syncType: true,
+                  type: true,
+                  workspaceId: true,
                 },
               },
             },
           },
-        })
-      )
+        },
+      })
       const connection = share?.connectionResource.connection
 
       if (

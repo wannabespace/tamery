@@ -40,18 +40,14 @@ export const createUserScopedSync = <
         input,
         queries: {
           rows: (ids) =>
-            db.use((query) =>
-              query
-                .select({ ...getColumns(table), id: table.id })
-                .from(table)
-                .where(and(ownRows, idIn(table.id, ids)))
-            ),
-          versions: db.use((query) =>
-            query
-              .select({ id: table.id, updatedAt: table.updatedAt })
+            db
+              .select({ ...getColumns(table), id: table.id })
               .from(table)
-              .where(ownRows)
-          ),
+              .where(and(ownRows, idIn(table.id, ids))),
+          versions: db
+            .select({ id: table.id, updatedAt: table.updatedAt })
+            .from(table)
+            .where(ownRows),
         },
       })
 

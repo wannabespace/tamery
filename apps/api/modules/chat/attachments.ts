@@ -86,13 +86,11 @@ const make = Effect.gen(function* makeAttachments() {
 
   // WARN: Model copies sit under the chat's prefix, so the purge job deletes them with the file.
   const keysOf = (ref: Ref) =>
-    db
-      .use((query) =>
-        query.query.chats.findFirst({
-          columns: { createdAt: true, id: true },
-          where: { id: { eq: ref.chatId } },
-        })
-      )
+    db.query.chats
+      .findFirst({
+        columns: { createdAt: true, id: true },
+        where: { id: { eq: ref.chatId } },
+      })
       .pipe(
         Effect.map((chat): Keys | null => {
           if (!chat) {
@@ -276,13 +274,11 @@ const make = Effect.gen(function* makeAttachments() {
       ),
     link,
     linked: Effect.fn(function* linked(ref: Ref) {
-      const asked = yield* db.use((query) =>
-        query.query.chatsMessages.findMany({
-          columns: { id: true },
-          where: { chatId: { eq: ref.chatId }, role: { eq: 'user' } },
-          with: { parts: { columns: { part: true } } },
-        })
-      )
+      const asked = yield* db.query.chatsMessages.findMany({
+        columns: { id: true },
+        where: { chatId: { eq: ref.chatId }, role: { eq: 'user' } },
+        with: { parts: { columns: { part: true } } },
+      })
       const url = attachmentRef(ref)
       const isInChat = asked.some(({ parts }) =>
         parts.some(({ part }) => part.type === 'file' && part.url === url)

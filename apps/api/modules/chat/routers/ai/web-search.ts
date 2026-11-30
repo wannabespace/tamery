@@ -30,14 +30,10 @@ export const webSearch = orpc
   .use(paidAiMiddleware)
   .effect(function* webSearchHandler({ context, errors, input, signal }) {
     const db = yield* Db
-    const [chat] = yield* db.use((query) =>
-      query
-        .select({ id: chats.id })
-        .from(chats)
-        .where(
-          and(eq(chats.id, input.chatId), eq(chats.userId, context.user.id))
-        )
-    )
+    const [chat] = yield* db
+      .select({ id: chats.id })
+      .from(chats)
+      .where(and(eq(chats.id, input.chatId), eq(chats.userId, context.user.id)))
     if (!chat) {
       return yield* Effect.fail(errors.NOT_FOUND())
     }

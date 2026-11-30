@@ -9,7 +9,6 @@ import { Context, Effect, Layer } from 'effect'
 
 import { inMemberWorkspace, Workspaces } from '~/modules/workspaces'
 import { idIn, syncDiff } from '~/orpc/lib/sync-diff'
-import type { Query } from '~/platform/db'
 import { Db } from '~/platform/db'
 
 import { resourcesPublisher } from './publishers'
@@ -17,10 +16,10 @@ import { resourcesPublisher } from './publishers'
 type Insert = typeof connectionsResources.$inferInsert
 
 const userResources = <TSelection extends SelectedFields>(
-  query: Query,
+  db: Db['Service'],
   fields: TSelection
 ) =>
-  query
+  db
     .select(fields)
     .from(connectionsResources)
     .innerJoin(
@@ -38,39 +37,33 @@ const make = Effect.gen(function* makeConnectionResources() {
       userId: string,
       input: Omit<Insert, 'updatedAt'>
     ) {
-      const [connection] = yield* db.use((query) =>
-        query
-          .select({ workspaceId: connections.workspaceId })
-          .from(connections)
-          .where(
-            and(
-              eq(connections.id, input.connectionId),
-              inMemberWorkspace(userId)(connections)
-            )
+      const [connection] = yield* db
+        .select({ workspaceId: connections.workspaceId })
+        .from(connections)
+        .where(
+          and(
+            eq(connections.id, input.connectionId),
+            inMemberWorkspace(userId)(connections)
           )
-          .limit(1)
-      )
+        )
+        .limit(1)
       if (!connection) {
         return yield* Effect.fail(new ConnectionNotFound())
       }
-      const [inserted] = yield* db.use((query) =>
-        query
-          .insert(connectionsResources)
-          .values(input)
-          .onConflictDoNothing()
-          .returning()
-      )
+      const [inserted] = yield* db
+        .insert(connectionsResources)
+        .values(input)
+        .onConflictDoNothing()
+        .returning()
       if (!inserted) {
-        return yield* db.use((query) =>
-          query.query.connectionsResources.findFirst({
-            where: {
-              connectionId: { eq: input.connectionId },
-              ...(input.name === null || input.name === undefined
-                ? { id: { eq: input.id } }
-                : { name: { eq: input.name } }),
-            },
-          })
-        )
+        return yield* db.query.connectionsResources.findFirst({
+          where: {
+            connectionId: { eq: input.connectionId },
+            ...(input.name === null || input.name === undefined
+              ? { id: { eq: input.id } }
+              : { name: { eq: input.name } }),
+          },
+        })
       }
       yield* workspaces.publish(resourceEvents, connection.workspaceId, {
         type: 'insert',
@@ -79,23 +72,21 @@ const make = Effect.gen(function* makeConnectionResources() {
       return inserted
     }),
     list: (userId: string) =>
-      db.use((query) =>
-        query.query.connectionsResources.findMany({
-          columns: {
-            connectionId: true,
-            createdAt: true,
-            id: true,
-            name: true,
-            updatedAt: true,
-          },
-          orderBy: {
-            createdAt: 'desc',
-          },
-          where: {
-            connection: { RAW: inMemberWorkspace(userId) },
-          },
-        })
-      ),
+      db.query.connectionsResources.findMany({
+        columns: {
+          connectionId: true,
+          createdAt: true,
+          id: true,
+          name: true,
+          updatedAt: true,
+        },
+        orderBy: {
+          createdAt: 'desc',
+        },
+        where: {
+          connection: { RAW: inMemberWorkspace(userId) },
+        },
+      }),
     remove: Effect.fn(function* remove(userId: string, id: string) {
       const workspaceId = yield* workspaces.getEditableResourceWorkspaceId(
         userId,
@@ -104,11 +95,9 @@ const make = Effect.gen(function* makeConnectionResources() {
       if (!workspaceId) {
         return
       }
-      yield* db.use((query) =>
-        query
-          .delete(connectionsResources)
-          .where(eq(connectionsResources.id, id))
-      )
+      yield* db
+        .delete(connectionsResources)
+        .where(eq(connectionsResources.id, id))
       yield* workspaces.publish(resourceEvents, workspaceId, {
         key: id,
         type: 'delete',
@@ -118,15 +107,13 @@ const make = Effect.gen(function* makeConnectionResources() {
       userId: string,
       id: string
     ) {
-      const resource = yield* db.use((query) =>
-        query.query.connectionsResources.findFirst({
-          columns: { id: true },
-          where: {
-            connection: { RAW: inMemberWorkspace(userId) },
-            id: { eq: id },
-          },
-        })
-      )
+      const resource = yield* db.query.connectionsResources.findFirst({
+        columns: { id: true },
+        where: {
+          connection: { RAW: inMemberWorkspace(userId) },
+          id: { eq: id },
+        },
+      })
       if (!resource) {
         return yield* Effect.fail(new ConnectionResourceNotFound())
       }
@@ -140,17 +127,13 @@ const make = Effect.gen(function* makeConnectionResources() {
         input,
         queries: {
           rows: (ids) =>
-            db.use((query) =>
-              userResources(query, getColumns(connectionsResources)).where(
-                and(owned, idIn(connectionsResources.id, ids))
-              )
+            userResources(db, getColumns(connectionsResources)).where(
+              and(owned, idIn(connectionsResources.id, ids))
             ),
-          versions: db.use((query) =>
-            userResources(query, {
-              id: connectionsResources.id,
-              updatedAt: connectionsResources.updatedAt,
-            }).where(owned)
-          ),
+          versions: userResources(db, {
+            id: connectionsResources.id,
+            updatedAt: connectionsResources.updatedAt,
+          }).where(owned),
         },
       })
       return [
@@ -173,13 +156,11 @@ const make = Effect.gen(function* makeConnectionResources() {
       if (!workspaceId) {
         return yield* Effect.fail(new ConnectionResourceNotFound())
       }
-      const [resource] = yield* db.use((query) =>
-        query
-          .update(connectionsResources)
-          .set(changes)
-          .where(eq(connectionsResources.id, id))
-          .returning()
-      )
+      const [resource] = yield* db
+        .update(connectionsResources)
+        .set(changes)
+        .where(eq(connectionsResources.id, id))
+        .returning()
       if (!resource) {
         return false
       }

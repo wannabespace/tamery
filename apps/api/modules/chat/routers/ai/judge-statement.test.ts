@@ -17,7 +17,7 @@ mock.module('@tamery/ai/features', () => ({
 const query = {
   query: {
     chats: {
-      findFirst: () => Promise.resolve({ connectionResourceId: 'resource' }),
+      findFirst: () => Effect.succeed({ connectionResourceId: 'resource' }),
     },
   },
 }
@@ -43,9 +43,9 @@ const { judgeStatement } = await import('./judge-statement')
 const services = await ManagedRuntime.make(
   Layer.mergeAll(
     Layer.succeed(Db, {
-      transaction: (run) => run,
-      use: (use) => Effect.promise(() => use(query as never)),
-    }),
+      ...query,
+      transaction: (run: () => unknown) => run(),
+    } as never),
     Layer.succeed(ChatPersist, {
       loadMessages: () => Effect.sync(() => messages),
     } as never),

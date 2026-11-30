@@ -31,9 +31,11 @@ export const billingPortal = orpc
     }
 
     const db = yield* Db
-    const [user] = yield* db.use((query) =>
-      query.select().from(users).where(eq(users.id, context.user.id)).limit(1)
-    )
+    const [user] = yield* db
+      .select()
+      .from(users)
+      .where(eq(users.id, context.user.id))
+      .limit(1)
 
     const customer = user?.stripeCustomerId
 

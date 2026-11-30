@@ -1,56 +1,50 @@
-import { db, relations } from '@tamery/db'
-import { drizzle } from 'drizzle-orm/node-postgres'
-import type { NodePgDatabase } from 'drizzle-orm/node-postgres'
-import { Context, Effect, Exit, Layer } from 'effect'
+import { PgClient } from '@effect/sql-pg'
+import { relations } from '@tamery/db'
+import type { QueryEffectHKTBase } from 'drizzle-orm/effect-core'
+import { EffectPgDatabase, effectPgCodecs } from 'drizzle-orm/effect-postgres'
+import type { EffectPgQueryResultHKT } from 'drizzle-orm/effect-postgres'
+import { PgDialect } from 'drizzle-orm/pg-core'
+import type { PgEffectDatabase } from 'drizzle-orm/pg-core/effect'
+import { Config, Context, Effect, Layer } from 'effect'
 
-export type Query = NodePgDatabase<typeof relations>
+import { DefectSession } from './db-session'
 
-const CurrentTransaction = Context.Reference<Query | null>(
-  'platform/Db/CurrentTransaction',
-  { defaultValue: () => null }
-)
+export interface Defects extends QueryEffectHKTBase {
+  readonly context: never
+  readonly error: never
+}
 
-const begin = Effect.promise(async () => {
-  const client = await db.$client.connect()
-  await client.query('BEGIN')
-  return client
-})
+type Database = Omit<
+  PgEffectDatabase<Defects, EffectPgQueryResultHKT, typeof relations>,
+  'transaction'
+> & {
+  readonly transaction: <A, E, R>(
+    run: () => Effect.Effect<A, E, R>
+  ) => Effect.Effect<A, E, R>
+}
 
-export class Db extends Context.Service<
-  Db,
-  {
-    readonly transaction: <A, E, R>(
-      run: Effect.Effect<A, E, R>
-    ) => Effect.Effect<A, E, R>
-    readonly use: <A>(query: (db: Query) => Promise<A>) => Effect.Effect<A>
-  }
->()('platform/Db') {
-  static readonly layer = Layer.succeed(this, {
-    transaction: (run) =>
-      Effect.andThen(CurrentTransaction, (current) =>
-        current
-          ? run
-          : Effect.acquireUseRelease(
-              begin,
-              (client) =>
-                Effect.provideService(
-                  run,
-                  CurrentTransaction,
-                  drizzle({ client, relations })
-                ),
-              (client, exit) =>
-                Effect.promise(() =>
-                  client.query(Exit.isSuccess(exit) ? 'COMMIT' : 'ROLLBACK')
-                ).pipe(
-                  Effect.onExit((ended) =>
-                    Effect.sync(() => client.release(Exit.isFailure(ended)))
-                  )
-                )
-            )
-      ),
-    use: (query) =>
-      Effect.andThen(CurrentTransaction, (current) =>
-        Effect.promise(() => query(current ?? db))
-      ),
-  })
+export class Db extends Context.Service<Db, Database>()('platform/Db') {
+  static readonly layer = Layer.effect(
+    this,
+    PgClient.PgClient.pipe(
+      Effect.map((client) => {
+        const dialect = new PgDialect({ codecs: effectPgCodecs })
+        // WARN: Retyped, not converted: `DefectSession` turns every failure into a defect, which drizzle's own types cannot express.
+        return new EffectPgDatabase(
+          dialect,
+          new DefectSession(client, dialect, relations, {
+            logger: { logQuery: () => Effect.void },
+          }),
+          relations
+        ) as unknown as Database
+      })
+    )
+  ).pipe(
+    Layer.provide(
+      PgClient.layerConfig({
+        idleTimeout: Config.succeed('10 seconds'),
+        url: Config.Redacted('DATABASE_URL'),
+      })
+    )
+  )
 }

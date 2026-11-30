@@ -12,17 +12,15 @@ export const chatCost = orpc
   .effect(function* chatCostHandler({ context, input }) {
     yield* requirePermission('ai.chat.use')
     const db = yield* Db
-    const [row] = yield* db.use((query) =>
-      query
-        .select({ cost: sum(aiUsage.cost).mapWith(Number) })
-        .from(aiUsage)
-        .innerJoin(chats, eq(aiUsage.chatId, chats.id))
-        .where(
-          and(
-            eq(chats.userId, context.user.id),
-            or(eq(chats.id, input.chatId), eq(chats.parentChatId, input.chatId))
-          )
+    const [row] = yield* db
+      .select({ cost: sum(aiUsage.cost).mapWith(Number) })
+      .from(aiUsage)
+      .innerJoin(chats, eq(aiUsage.chatId, chats.id))
+      .where(
+        and(
+          eq(chats.userId, context.user.id),
+          or(eq(chats.id, input.chatId), eq(chats.parentChatId, input.chatId))
         )
-    )
+      )
     return row?.cost ?? 0
   })

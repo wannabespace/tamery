@@ -21,13 +21,11 @@ const make = Effect.gen(function* makeSchemaNotes() {
       input: Omit<Insert, 'updatedAt' | 'userId'>
     ) {
       yield* resources.requireMember(userId, input.connectionResourceId)
-      const [inserted] = yield* db.use((query) =>
-        query
-          .insert(schemaNotes)
-          .values({ ...input, userId })
-          .onConflictDoNothing()
-          .returning()
-      )
+      const [inserted] = yield* db
+        .insert(schemaNotes)
+        .values({ ...input, userId })
+        .onConflictDoNothing()
+        .returning()
       if (inserted) {
         yield* Effect.sync(() => {
           noteEvents.publish(userId, {
@@ -39,11 +37,9 @@ const make = Effect.gen(function* makeSchemaNotes() {
       return inserted
     }),
     remove: Effect.fn(function* remove(userId: string, id: string) {
-      yield* db.use((query) =>
-        query
-          .delete(schemaNotes)
-          .where(and(eq(schemaNotes.userId, userId), eq(schemaNotes.id, id)))
-      )
+      yield* db
+        .delete(schemaNotes)
+        .where(and(eq(schemaNotes.userId, userId), eq(schemaNotes.id, id)))
       yield* Effect.sync(() => {
         noteEvents.publish(userId, { key: id, type: 'delete' })
       })
@@ -52,13 +48,11 @@ const make = Effect.gen(function* makeSchemaNotes() {
       userId: string,
       { id, ...changes }: { id: string; note?: string }
     ) {
-      const [updated] = yield* db.use((query) =>
-        query
-          .update(schemaNotes)
-          .set({ ...changes, updatedAt: new Date() })
-          .where(and(eq(schemaNotes.id, id), eq(schemaNotes.userId, userId)))
-          .returning()
-      )
+      const [updated] = yield* db
+        .update(schemaNotes)
+        .set({ ...changes, updatedAt: new Date() })
+        .where(and(eq(schemaNotes.id, id), eq(schemaNotes.userId, userId)))
+        .returning()
       if (!updated) {
         return yield* Effect.fail(new SchemaNoteNotFound())
       }

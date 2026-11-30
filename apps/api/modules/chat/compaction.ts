@@ -23,13 +23,11 @@ const make = Effect.gen(function* makeChatCompaction() {
     compaction: Compaction | null
     userId: string
   }) {
-    const [updated] = yield* db.use((query) =>
-      query
-        .update(chats)
-        .set({ compaction: data.compaction })
-        .where(and(eq(chats.id, data.chatId), eq(chats.userId, data.userId)))
-        .returning()
-    )
+    const [updated] = yield* db
+      .update(chats)
+      .set({ compaction: data.compaction })
+      .where(and(eq(chats.id, data.chatId), eq(chats.userId, data.userId)))
+      .returning()
     if (updated) {
       chatEvents.publish(data.userId, { type: 'update', value: updated })
     }
@@ -76,13 +74,11 @@ const make = Effect.gen(function* makeChatCompaction() {
       return next
     }),
     get: (data: { chatId: string; userId: string }) =>
-      db
-        .use((query) =>
-          query.query.chats.findFirst({
-            columns: { compaction: true },
-            where: { id: { eq: data.chatId }, userId: { eq: data.userId } },
-          })
-        )
+      db.query.chats
+        .findFirst({
+          columns: { compaction: true },
+          where: { id: { eq: data.chatId }, userId: { eq: data.userId } },
+        })
         .pipe(Effect.map((chat) => chat?.compaction ?? null)),
     save,
   }

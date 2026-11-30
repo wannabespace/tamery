@@ -5,24 +5,22 @@ export const list = orpc.use(authMiddleware).effect(function* listHandler({
   context,
 }) {
   const db = yield* Db
-  return yield* db.use((query) =>
-    query.query.chats.findMany({
-      orderBy: {
-        createdAt: 'desc',
-      },
-      where: {
-        userId: context.user.id,
-      },
-      with: {
-        messages: {
-          orderBy: { createdAt: 'desc' },
-          with: {
-            parts: {
-              orderBy: { order: 'asc' },
-            },
+  return yield* db.query.chats.findMany({
+    orderBy: {
+      createdAt: 'desc',
+    },
+    where: {
+      userId: context.user.id,
+    },
+    with: {
+      messages: {
+        orderBy: { createdAt: 'desc' },
+        with: {
+          parts: {
+            orderBy: { order: 'asc' },
           },
         },
       },
-    })
-  )
+    },
+  })
 })

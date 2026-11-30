@@ -31,23 +31,19 @@ export const sync = orpc
       input,
       queries: {
         rows: (ids) =>
-          db.use((query) =>
-            query
-              .select(getColumns(chatsMessages))
-              .from(chatsMessages)
-              .innerJoin(chats, eq(chatsMessages.chatId, chats.id))
-              .where(and(owned, idIn(chatsMessages.id, ids)))
-          ),
-        versions: db.use((query) =>
-          query
-            .select({
-              id: chatsMessages.id,
-              updatedAt: chatsMessages.updatedAt,
-            })
+          db
+            .select(getColumns(chatsMessages))
             .from(chatsMessages)
             .innerJoin(chats, eq(chatsMessages.chatId, chats.id))
-            .where(owned)
-        ),
+            .where(and(owned, idIn(chatsMessages.id, ids))),
+        versions: db
+          .select({
+            id: chatsMessages.id,
+            updatedAt: chatsMessages.updatedAt,
+          })
+          .from(chatsMessages)
+          .innerJoin(chats, eq(chatsMessages.chatId, chats.id))
+          .where(owned),
       },
     })
 
