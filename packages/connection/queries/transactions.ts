@@ -41,9 +41,11 @@ const make = Effect.gen(function* makeTransactions() {
   const active = new Map<string, OwnedTx>()
   const idleTimers = yield* FiberMap.make<string>()
 
+  // WARN: A failed close is ignored: the transaction already ended, so its commit or rollback stays the answer, and `reset` still reaches every other entry.
   const release = (entry: OwnedTx) =>
     FiberMap.remove(idleTimers, entry.txId).pipe(
-      Effect.andThen(Scope.close(entry.scope, Exit.void))
+      Effect.andThen(Scope.close(entry.scope, Exit.void)),
+      Effect.ignoreCause
     )
 
   const expire = (txId: string) =>
@@ -203,6 +205,7 @@ const make = Effect.gen(function* makeTransactions() {
       { concurrency: 'unbounded', discard: true }
     )
   })
+  yield* Effect.addFinalizer(() => reset)
 
   return {
     queries: (dialect: Dialect) => ({
