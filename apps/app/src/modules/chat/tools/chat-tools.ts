@@ -100,6 +100,15 @@ const addReadOutput = async (
       const output = appActions.exportResult(chat.messages, toolCall.input)
       return chat.addToolOutput({ output, tool: toolCall.toolName, toolCallId })
     }
+    case 'message_chat': {
+      const { messageChat } = await import('../chat-links/message-chat')
+      const output = await messageChat({
+        input: toolCall.input,
+        sender: chat,
+        signal,
+      })
+      return chat.addToolOutput({ output, tool: toolCall.toolName, toolCallId })
+    }
     case 'open_query': {
       const { appActions } = await import('./app-actions')
       const output = appActions.openQuery(toolCall.input)
@@ -132,7 +141,7 @@ const addReadOutput = async (
     }
     case 'read_chat': {
       const { pastChats } = await import('./past-chats')
-      const output = pastChats.read(toolCall.input.chatId)
+      const output = await pastChats.read(toolCall.input.chatId)
       return chat.addToolOutput({ output, tool: toolCall.toolName, toolCallId })
     }
     case 'search_chats': {

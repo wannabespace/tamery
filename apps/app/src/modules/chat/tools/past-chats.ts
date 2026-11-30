@@ -4,6 +4,7 @@ import { matchesSearch } from '@tamery/shared/utils'
 
 import { getCollections } from '~/core/collections'
 
+import { readChatStatus } from '../chat-links/read-chat-status'
 import type { Chat } from '../sync'
 
 const SEARCH_LIMIT = 10
@@ -51,7 +52,7 @@ const describe = (chat: Chat) => ({
 })
 
 export const pastChats = {
-  read: (chatId: string) => {
+  read: async (chatId: string) => {
     const {
       chatsCollection,
       chatsMessagesCollection,
@@ -87,6 +88,7 @@ export const pastChats = {
     return {
       ...describe(chat),
       messages: messages.slice(kept + 1),
+      status: await readChatStatus(chat),
       truncated: kept !== -1,
     }
   },
