@@ -35,15 +35,15 @@ A kept warning is one comment starting with `WARN:` (`// WARN: …`, `/** WARN: 
 - **One subject per file**: a second component, a stateful hook, a layout branch or a helper set gets its own file, however short; 300 lines is the ceiling, not the trigger. Library plumbing goes to the package owning it (`@tamery/monaco`).
 - **Name a file after its subject**. One `utils.ts` per folder for unrelated one-offs; no nested `utils/` except an app's `src/utils/`.
 - A prefetch is `queryClient.query({ ...options, staleTime: 'static' })` in `silently()`.
-- **Use the dependency's exported type**, never rebuild it. A schema's type is `typeof schema.infer`.
+- **Use the dependency's exported type**, never rebuild it. A schema's type is `z.infer<typeof schema>`.
 - **Absence is `null`**, never `undefined`: convert library `undefined` on entry (`?? null`); a meaningful state (loading) gets its own name; omittable props and params stay `?:`.
 - **`''` is never a placeholder**: use `null` or a `const` assigned once; `''` only where empty is a real value.
-- **A cast is a smell**: narrow or use ArkType; a surviving cast sits at a wire boundary with a warning comment.
-- **Parse with parsers** (`URL.parse`, an existing reader, ArkType keywords); a regex only for one small token, a named constant written once.
+- **A cast is a smell**: narrow or parse with zod; a surviving cast sits at a wire boundary with a warning comment.
+- **Parse with parsers** (`URL.parse`, an existing reader, zod formats); a regex only for one small token, a named constant written once.
 - Name magic numbers; a value with no reason gets no constant.
 - Modern built-ins over hand-rolled loops, when shorter and clearer.
-- `import { type } from 'arktype'`, never aliased; rename a local that would shadow it (`connectionType`).
-- An Effect schema inside arktype is a Standard Schema (`toStandardSchemaV1`), never `type(x).or(…)`: arktype reads it as a morph and throws on the overlap; union it in Effect.
+- `import { z } from 'zod'`, never a subpath or `* as z`.
+- An Effect schema inside zod is `z.custom<T>(Schema.is(x))`, unioned in Effect (one definition, no drift); a Standard Schema consumer gets `Schema.toStandardSchemaV1(x)`.
 - `useState` freezing a first-render value: `const [thing] =` under `// oxlint-disable-next-line react/hook-use-state -- <reason>`; never keep a setter alive to please lint.
 - Empty `catch` and fallback `try`: `architecture.md` → Reach for the library. `Result.try`/`tryPromise` take an arrow (the thunk gets a context argument); their `UnhandledException` message is prefixed, so read `error.cause` via `toError` (`@tamery/shared/utils`).
 - **One object per concept** for operations sharing state or a key builder (`activeStream = { claim, get, key, release }`); independent helpers stay flat.

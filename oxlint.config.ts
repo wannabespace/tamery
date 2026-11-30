@@ -78,8 +78,8 @@ const posthogImports = {
 
 const zodImports = {
   message:
-    'Schemas are ArkType; Zod only for MCP tool schemas, codegen output and docs collections.',
-  regex: '^zod(/|$)',
+    "Import `z` from 'zod', never a subpath: mixed builds ship zod twice.",
+  regex: '^zod/',
 }
 
 const restrictedImportPatterns = [posthogImports, zodImports]

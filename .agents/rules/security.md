@@ -92,7 +92,7 @@ Types come from `MachineRouter`, never a copy.
 - Workspace keys live in `workspace_encryption_keys` wrapped by `USER_KEY_SECRET`, other encrypted columns by `ENCRYPTION_SECRET`, never plaintext; local strings use the Device key.
 - **Logs go through `sanitizeLogData`**, driver `error` events through `logDriverError`, never a bare `console.error` (pg-pool's client prints its `password`). Better Auth's `logger` and alert emails too: Drizzle and Postgres errors carry bound values.
 - **Credentialed origins are listed, never suffix-matched** (`@tamery/shared/origins`): the session cookie covers every `*.tamery.app`. The API refuses the share site's origin; `/rpc/*` and the proxy refuse a cookie-carrying request from an unlisted origin (forms still post). A new browser-calling site joins the list.
-- Each app's `env.ts` validates with ArkType. Dev service URLs come from portless (`monorepo.md`); never add them to `.env`.
+- Each app's `env.ts` validates with zod. Dev service URLs come from portless (`monorepo.md`); never add them to `.env`.
 - **Production wrapping keys live in Secret Manager** under Cloud KMS; no app code touches KMS. Revoking Secret Manager's service-agent KMS binding stops every new instance booting. Operator steps: `apps/api/SECRETS.md`.
 - **A wrapping key rotates as a keyring**: comma-separated, current first, each ≥ 32 characters with no comma. Rotate straight to `new,old`; a retired key's offline copy outlives every backup under it. Steps: `apps/api/SECRETS.md` → Rotation.
 - **Rotate through `bun run rotate:*`** as the `api-rotate` Cloud Run Job, so no secret passes through a shell; a half-done wrapping-key run is valid, rerun it.

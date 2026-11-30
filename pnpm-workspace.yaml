@@ -95,7 +95,6 @@ catalog:
   ai: ^7.0.179
   ai-resumable-stream: ^3.4.0
   ai-retry: ^2.8.0
-  arktype: ^2.2.10
   babel-plugin-react-compiler: ^1.0.0
   better-auth: ^1.7.27
   better-auth-harmony: ^1.3.2
