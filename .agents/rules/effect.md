@@ -8,7 +8,7 @@ Native Effect only: an Effect primitive before hand-rolled machinery (`LayerMap`
 - A module's `index.ts` exports its services, layer and error table; other modules import only it. `runtime.ts` alone composes layers and wires live clients; `platform/*` files are tags.
 - `orpc/errors.ts` imports a module's `errors.ts` leaf, never its index: that drags services and env into every handler test.
 - A service never imports a router's `events.ts` (cycle via `~/orpc` → `runtime`); publishers live in the module.
-- Functions are `Effect.fn(function* name(…))`. In a generator name a service, then call it: `const chatSession = yield* ChatSession`, `chatSession.ensureChat(…)`. Never `yield* (yield* X).method(…)` (`tamery/no-unnamed-service`), and one yield per service per generator. Elsewhere `Effect.andThen(X, (x) => …)`. Never `X.use(…)` nor data-first `Effect.flatMap(x, f)`.
+- Functions are `Effect.fn(function* name(…))`. In a generator name a service, then call it: `const chatSession = yield* ChatSession`, `chatSession.ensureChat(…)`. Never `yield* (yield* X).method(…)` (`tamery/no-restricted-syntax`), and one yield per service per generator. Elsewhere `Effect.andThen(X, (x) => …)`. Never `X.use(…)` nor data-first `Effect.flatMap(x, f)`.
 
 ## Database
 
