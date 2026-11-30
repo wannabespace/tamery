@@ -47,9 +47,7 @@ export class Db extends Context.Service<Db, Database>()('platform/Db') {
       Layer.unwrap(
         Effect.gen(function* connect() {
           const databaseUrl = yield* Config.Redacted('DATABASE_URL')
-          const { ssl, url } = yield* Effect.try(() =>
-            getDbConnection(Redacted.value(databaseUrl))
-          )
+          const { ssl, url } = getDbConnection(Redacted.value(databaseUrl))
           return PgClient.layer({
             idleTimeout: '10 seconds',
             // WARN: With @tamery/db's pool (3) this is 10 per api instance; × max instances (infra/run.tf) plus jobs must stay under Cloud SQL's max_connections (100 on db-custom-1-3840, infra/data.tf).

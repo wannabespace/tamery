@@ -45,6 +45,7 @@
     "nanoid": "catalog:",
     "permix": "catalog:",
     "pg": "catalog:",
+    "pg-connection-string": "catalog:",
     "posthog-node": "catalog:",
     "react": "catalog:",
     "redis": "catalog:",

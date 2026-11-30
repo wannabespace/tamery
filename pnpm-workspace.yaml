@@ -140,6 +140,7 @@ catalog:
   oracledb: ^26.0.0
   permix: ^4.5.0
   pg: ^8.23.1
+  pg-connection-string: ^2.14.1
   playwright: ^1.65.1
   portless: ^0.18.1
   posthog-js: ^1.453.2
