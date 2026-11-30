@@ -21,7 +21,10 @@ const env = z
   })
   .parse(process.env)
 
-const db = drizzle(env.DATABASE_URL)
+// WARN: One connection: `packages/db/index.ts` counts this job as one in the connection budget.
+const db = drizzle({
+  connection: { connectionString: env.DATABASE_URL, max: 1 },
+})
 const bucket = new S3Client({
   accessKeyId: env.S3_ACCESS_KEY_ID,
   bucket: env.S3_BUCKET,
