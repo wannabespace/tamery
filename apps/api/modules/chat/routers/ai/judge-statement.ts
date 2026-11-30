@@ -6,6 +6,7 @@ import { isSqlRun, textFromMessage } from '@tamery/ai/message'
 import { AiFeature } from '@tamery/ai/usage'
 import { additiveOnly as mongoAdditiveOnly } from '@tamery/mongo/effects'
 import { getDialect, isSqlDialect } from '@tamery/shared/enums/connection-type'
+import { safeStorage } from '@tamery/shared/safe-storage'
 import { additiveOnly, dialects } from '@tamery/sql'
 import { Effect, Schema } from 'effect'
 
@@ -86,10 +87,11 @@ export const judgeStatement = orpc
       userId: context.user.id,
     })
     const { statement } = stored.call.input
-    // WARN: Auto runs the whole statement, so one longer than the judge reads must wait for Run.
+    // WARN: Auto runs the whole statement, so one longer than the judge reads must wait for Run; one using a safe storage entry always does.
     if (
       stored.call.input.connectionId !== connection.id ||
-      statement.length > REQUEST_LIMIT
+      statement.length > REQUEST_LIMIT ||
+      safeStorage.names(statement).length > 0
     ) {
       return null
     }

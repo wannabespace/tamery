@@ -122,6 +122,16 @@ test('a statement longer than the judge reads waits for Run', async () => {
   expect(judge).not.toHaveBeenCalled()
 })
 
+test('a statement using a safe storage entry is never judged, so Auto cannot run it', async () => {
+  messages = transcript(
+    'insert into payments (card) values ({{safe:Card}})',
+    'connection'
+  )
+
+  expect(await judged()).toBeNull()
+  expect(judge).not.toHaveBeenCalled()
+})
+
 test('a message another chat sent is never judged', async () => {
   const [asked, pending] = transcript(
     'create index on users (email)',

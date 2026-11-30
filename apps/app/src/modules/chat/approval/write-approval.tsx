@@ -1,5 +1,6 @@
 import type { ChatTools } from '@tamery/ai/tools'
 import { getDialect } from '@tamery/shared/enums/connection-type'
+import { safeStorage } from '@tamery/shared/safe-storage'
 import { Button } from '@tamery/ui/components/button'
 import { Spinner } from '@tamery/ui/components/spinner'
 import {
@@ -80,17 +81,27 @@ export const WriteApproval = ({
   }, [auto, input, isAuto, toolCallId])
 
   const note = approval && AUTO_NOTES[approval]
+  const safeNames = safeStorage.names(input.statement)
 
   const hint = [
     note,
     estimate.data?.kind === 'rows' && `~${plural(estimate.data.rows, 'row')}`,
-    !isAuto && !hasDecided && 'Changes wait for Run unless Auto is on',
+    !isAuto &&
+      !hasDecided &&
+      safeNames.length === 0 &&
+      'Changes wait for Run unless Auto is on',
   ]
     .filter(Boolean)
     .join(' · ')
 
   return (
     <>
+      {safeNames.length > 0 && (
+        <span className="truncate">
+          Waits for Run: uses <span data-mask>{safeNames.join(', ')}</span> from
+          safe storage
+        </span>
+      )}
       {hint && (
         <span className={cn('truncate', approval === 'checking' && 'shimmer')}>
           {hint}

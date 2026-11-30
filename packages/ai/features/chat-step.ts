@@ -31,6 +31,7 @@ interface ChatConnection {
   name: string
   notes: SchemaNoteText[]
   resource: string | null
+  safeEntries: string[]
   type: ConnectionType
 }
 const inResource = (resource?: string | null) =>
@@ -57,6 +58,15 @@ const chatInstructions = (connection: ChatConnection) =>
     'Be concise. Use fenced code blocks with a language tag for SQL and code.',
     'Never name your tools or show ids to the user: say what you did or need in plain words ("I\'ll add the row", not "I\'ll call execute").',
     formatSchemaNotes(connection.notes),
+    connection.safeEntries.length > 0 &&
+      section(
+        'SAFE STORAGE',
+        [
+          'The user keeps sensitive values (a card number, a token) in safe storage. You never see a value, only its name. Never ask the user to type one in this chat.',
+          'To use one, write {{safe:Name}} in the statement where the value goes, as a whole value without quotes. Tamery puts the value in as a literal when the statement runs, and results show [safe:Name] where the value would be. A statement using an entry goes through execute even when it only reads, and always waits for the user to press Run.',
+          `Entries: ${connection.safeEntries.join(', ')}`,
+        ].join('\n')
+      ),
   ]
     .filter(Boolean)
     .join('\n')

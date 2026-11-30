@@ -29,14 +29,20 @@ mock.module('./publishers', () => ({ chatsPublisher: {} }))
 
 const { ChatSession } = await import('./session')
 const { mapTaggedErrors } = await import('~/orpc/errors')
+const { SafeEntries } = await import('~/modules/safe-storage')
 
 const chatSession = await ManagedRuntime.make(
   ChatSession.layer.pipe(
     Layer.provide(
-      Layer.succeed(Db, {
-        transaction: (run) => run,
-        use: (use) => Effect.promise(() => use(query as never)),
-      })
+      Layer.mergeAll(
+        Layer.succeed(Db, {
+          transaction: (run) => run,
+          use: (use) => Effect.promise(() => use(query as never)),
+        }),
+        Layer.succeed(SafeEntries, {
+          list: () => Effect.succeed([]),
+        } as never)
+      )
     )
   )
 ).runPromise(ChatSession)

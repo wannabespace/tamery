@@ -7,6 +7,7 @@ import {
   chatsMessagesParts,
   connections,
   queries,
+  safeEntries,
   schemaNotes,
   shares,
 } from '@tamery/db/schema'
@@ -24,6 +25,7 @@ await runColumnKeyRotation({
     { cipher: chatsMessages.metadata, id: chatsMessages.id },
     { cipher: chatsMessagesParts.part, id: chatsMessagesParts.id },
     { cipher: shares.view, id: shares.id },
+    { cipher: safeEntries.value, id: safeEntries.id },
   ],
   secretName: 'ENCRYPTION_SECRET',
   secrets: env.ENCRYPTION_SECRET,

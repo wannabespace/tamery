@@ -66,6 +66,7 @@ export {
   schemaNotesSelectSchema,
   schemaNotesUpdateSchema,
 } from './schema-notes'
+export { safeEntries } from './safe-entries'
 export { shareRefresh, shares, sharesRelations } from './shares'
 export {
   subscriptionPeriod,

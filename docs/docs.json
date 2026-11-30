@@ -51,6 +51,7 @@
           "account/plans",
           "account/ai-credits",
           "account/ai-key",
+          "account/safe-storage",
           "account/settings"
         ]
       }

@@ -43,6 +43,7 @@ const send = async (messages: AppUIMessage[] = [HI], isSubagent = false) => {
       name: 'db',
       notes: [],
       resource: null,
+      safeEntries: [],
       type: ConnectionType.Postgres,
     },
     isSubagent,

@@ -2,6 +2,7 @@ import { chats, schemaNotes } from '@tamery/db/schema'
 import { and, eq } from 'drizzle-orm'
 import { Context, Effect, Layer } from 'effect'
 
+import { SafeEntries } from '~/modules/safe-storage'
 import { inMemberWorkspace } from '~/modules/workspaces'
 import { Db } from '~/platform/db'
 
@@ -10,6 +11,7 @@ import { chatsPublisher } from './publishers'
 
 const make = Effect.gen(function* makeChatSession() {
   const db = yield* Db
+  const safeEntries = yield* SafeEntries
 
   const connection = Effect.fn(function* connection(data: {
     connectionResourceId: string
@@ -46,7 +48,13 @@ const make = Effect.gen(function* makeChatSession() {
           )
         )
     )
-    return { ...resource.connection, notes, resource: resource.name }
+    const saved = yield* safeEntries.list(data.userId)
+    return {
+      ...resource.connection,
+      notes,
+      resource: resource.name,
+      safeEntries: saved.map(({ name }) => name),
+    }
   })
 
   return {

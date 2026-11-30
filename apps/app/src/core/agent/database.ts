@@ -1,5 +1,6 @@
 import { getDialect, isSqlDialect } from '@tamery/shared/enums/connection-type'
 import { MCP_MAX_ROWS } from '@tamery/shared/mcp'
+import { safeStorage } from '@tamery/shared/safe-storage'
 import { toToolOutput } from '@tamery/shared/tool-output'
 import { dialects, splitStatements } from '@tamery/sql'
 import { Result } from 'better-result'
@@ -23,6 +24,7 @@ import { runtime } from '~/lib/runtime'
 
 import { columnValues } from './column-values'
 import { describeTable } from './describe-table'
+import { safeEntries } from './safe-entries'
 import { searchSavedQueries } from './saved-queries'
 import { searchSchema } from './search-schema'
 import type { AgentTarget } from './target'
@@ -88,6 +90,11 @@ export const agentDatabase = {
   describeTable,
   prepareRead: async ({ statement: sql, ...target }: Statement) => {
     const { connection, resource } = resolveTarget(target)
+    if (safeStorage.names(sql).length > 0) {
+      throw new Error(
+        'A statement using a safe storage entry runs only through execute, which waits for the user to press Run.'
+      )
+    }
     if (!getQueryLanguage(getDialect(connection.type)).readsOnly(sql)) {
       throw new Error(
         'Only one read-only statement (SELECT, WITH, SHOW, DESCRIBE, EXPLAIN, or a MongoDB find, aggregate, count or distinct) runs at a time.'
@@ -124,7 +131,8 @@ export const agentDatabase = {
     const params = await runtime.runPromise(
       getQueryParams(connection, resource)
     )
-    const estimator = estimateQuery(sql, dialect)
+    const usesSafeEntries = safeStorage.names(sql).length > 0
+    const estimator = usesSafeEntries ? null : estimateQuery(sql, dialect)
     let kind: OperationKind = language.readsOnly(sql) ? 'read' : 'write'
     if (language.destructive(sql).length > 0) {
       kind = 'destructive'
@@ -155,15 +163,26 @@ export const agentDatabase = {
       kind,
       resource,
       run: async (signal: AbortSignal) => {
+        const entries = await safeEntries.fetch(sql)
+        const hidden = safeEntries.hidden(dialect, entries)
         const sets = await runtime.runPromise(
-          statementQuery(sql, dialect).run(params),
+          statementQuery(safeEntries.fill(sql, dialect, entries), dialect)
+            .run(safeEntries.withRedactedLog(params, hidden))
+            .pipe(
+              Effect.mapError((error) =>
+                hidden.length > 0
+                  ? safeEntries.redactedError(error, hidden)
+                  : error
+              )
+            ),
           { signal }
         )
         if (resource) {
           refreshAfterRun(resource, dialect, sql)
         }
-        return toToolOutput(sets)
+        return safeStorage.redact(toToolOutput(sets), hidden)
       },
+      usesSafeEntries,
     }
   },
   searchSavedQueries,

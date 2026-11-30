@@ -3,6 +3,7 @@ import type { StatementVerdict } from '@tamery/ai/features'
 import type { AppUIMessage } from '@tamery/ai/message'
 import type { ChatTools } from '@tamery/ai/tools'
 import { getDialect } from '@tamery/shared/enums/connection-type'
+import { safeStorage } from '@tamery/shared/safe-storage'
 import { omit, silently } from '@tamery/shared/utils'
 import { Result } from 'better-result'
 import { createStore } from 'seitu'
@@ -51,10 +52,12 @@ export const autoApprove = async ({
   toolCallId: string
   transcript: AppUIMessage[]
 }) => {
+  // WARN: A statement using a safe storage entry waits for the user's Run even in Auto: never judged, skipped or run here.
   if (
     approvalModeValue.get() !== 'auto' ||
     toolCallId in autoApprovalsStore.get() ||
-    chatToolRuns.isDecided(toolCallId)
+    chatToolRuns.isDecided(toolCallId) ||
+    safeStorage.names(input.statement).length > 0
   ) {
     return
   }

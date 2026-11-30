@@ -7,6 +7,7 @@ import {
   McpServerIcon,
   NoteIcon,
   PaintBoardIcon,
+  SafeIcon,
   Settings02Icon,
   SquareLock02Icon,
   UserCircleIcon,
@@ -24,6 +25,7 @@ import { AiSettings } from './ai'
 import { AppearanceSettings } from './appearance'
 import { GeneralSettings } from './general'
 import { KeyboardSettings } from './keyboard'
+import { SafeStorageSettings } from './safe-storage'
 import { SchemaNotesSettings } from './schema-notes'
 import { WorkspaceSettings } from './workspace'
 
@@ -104,6 +106,20 @@ export const settingsSections = [
       'Tokens',
     ],
     slug: 'ai',
+  },
+  {
+    component: SafeStorageSettings,
+    group: 'Account',
+    icon: SafeIcon,
+    label: 'Safe storage',
+    keywords: [
+      'Entries',
+      'Secrets',
+      'Card number',
+      'Sensitive values',
+      'Replace value',
+    ],
+    slug: 'safe-storage',
   },
   {
     component: GeneralSettings,

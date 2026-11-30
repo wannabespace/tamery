@@ -1,5 +1,6 @@
 import type { ConnectionType } from '@tamery/shared/enums/connection-type'
 import type { McpAccess, McpSource, McpTarget } from '@tamery/shared/mcp'
+import { safeStorage } from '@tamery/shared/safe-storage'
 import { Result } from 'better-result'
 
 import { agentDatabase } from '~/core/agent/database'
@@ -65,6 +66,10 @@ export const mcpSource: McpSource = {
   },
   execute: async ({ approve, ...mcpStatement }, onAbort) => {
     const statement = toAgentTarget(mcpStatement)
+    // WARN: Access `write` runs without asking, and safe storage values need the user's Run each time, so only Tamery's chat uses them.
+    if (safeStorage.names(statement.statement).length > 0) {
+      throw new Error('Safe storage entries are used only by the Tamery chat.')
+    }
     const { connection, estimate, kind, resource, run } =
       await agentDatabase.prepareWrite(statement)
     await assertQuota()
