@@ -62,7 +62,9 @@ test.each([
 )
 
 test('a driver socket refuses a host that resolves to a private address', async () => {
-  const forwarding = await guardedForwarding('postgres://u:p@localhost/db')
+  const forwarding = await Effect.runPromise(
+    guardedForwarding('postgres://u:p@localhost/db')
+  )
   const [error] = await once(forwarding.socket(), 'error')
   expect(error).toBeInstanceOf(Error)
   expect(String(error)).toContain('only public hosts')

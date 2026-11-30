@@ -18,13 +18,13 @@ export const mssql = createRequire(import.meta.url)(
   'mssql'
 ) as typeof mssqlModule
 
-export const poolConfig = async (
+export const poolConfig = Effect.fn(function* poolConfig(
   connectionString: string
-): Promise<mssqlModule.config> => {
+) {
   const { database, host, password, port, searchParams, user } =
     getDriverConfig(connectionString)
-  const tunnel = await forwarding.of(connectionString)
-  return {
+  const tunnel = yield* forwarding.open(Dialect.MSSQL, connectionString)
+  const config: mssqlModule.config = {
     database,
     options: {
       ...parseSSLConfig(searchParams),
@@ -44,11 +44,12 @@ export const poolConfig = async (
     server: host,
     user,
   }
-}
+  return config
+})
 
 export const makePools = perConnection((connectionString) =>
   Effect.acquireRelease(
-    driverCall(Dialect.MSSQL, () => poolConfig(connectionString)).pipe(
+    poolConfig(connectionString).pipe(
       Effect.flatMap((config) =>
         driverCall(Dialect.MSSQL, () => {
           const pool = new mssql.ConnectionPool(config)

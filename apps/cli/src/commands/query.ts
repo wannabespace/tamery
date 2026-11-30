@@ -245,7 +245,7 @@ export const query = Effect.fn(function* query(options: {
   yield* getAccount(!!process.stdin.isTTY)
   const found = yield* findConnection(options.connection)
   const dialect = getDialect(found.type)
-  enableSshTunnels()
+  yield* enableSshTunnels
   confineDuckdbFiles()
   confineSqliteFiles()
   const connectionString = yield* resolveConnectionString(

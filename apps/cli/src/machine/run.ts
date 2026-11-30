@@ -1,8 +1,7 @@
 import { confineDuckdbFiles } from '@tamery/connection/dialects/duckdb/instances'
 import { confineSqliteFiles } from '@tamery/connection/dialects/sqlite/client'
-import { forwarding } from '@tamery/connection/forwarding'
 import { Transactions } from '@tamery/connection/queries/transactions'
-import { tunnelForwarding } from '@tamery/connection/ssh/tunnel'
+import { installSshTunnels } from '@tamery/connection/ssh/tunnel'
 import { toError } from '@tamery/shared/utils'
 import { Effect, Result, Schedule } from 'effect'
 
@@ -34,9 +33,7 @@ export const startMachine = Effect.fn(function* startMachine({
   userId,
 }: MachineOptions) {
   const api = yield* Api
-  forwarding.use((connectionString) =>
-    tunnelForwarding(connectionString, hostKeys.confirm(connectionString))
-  )
+  yield* installSshTunnels(hostKeys.confirm)
   confineDuckdbFiles()
   confineSqliteFiles()
   const id = machineIdentity.get()

@@ -3,13 +3,15 @@ import process from 'node:process'
 
 import { Executors } from '@tamery/connection/dialects'
 import type { DriverError } from '@tamery/connection/errors/errors'
-import { forwarding } from '@tamery/connection/forwarding'
 import type { QueryExecutor } from '@tamery/connection/queries/executor'
 import { Executor, toQueryOutcome } from '@tamery/connection/queries/executor'
 import { queryRuntime } from '@tamery/connection/queries/executors'
 import { Transactions } from '@tamery/connection/queries/transactions'
 import type { ConfirmHostKey } from '@tamery/connection/ssh/host-key'
-import { tunnelForwarding } from '@tamery/connection/ssh/tunnel'
+import {
+  sshTunnelsLayer,
+  installSshTunnels,
+} from '@tamery/connection/ssh/tunnel'
 import { isConnectionError } from '@tamery/shared/connections'
 import type { Dialect } from '@tamery/shared/enums/connection-type'
 import { logDriverError } from '@tamery/shared/sanitize-log'
@@ -61,12 +63,6 @@ const askHostKey = Effect.fn(function* askHostKey(
   )
 })
 
-forwarding.use((connectionString) =>
-  tunnelForwarding(connectionString, (prompt) =>
-    queryRuntime.runPromise(askHostKey(prompt))
-  )
-)
-
 const execute = ({
   args,
   dialect,
@@ -109,6 +105,7 @@ const requests = Stream.callback<QueryProcessRequest>((queue) => {
 })
 
 const serve = Effect.gen(function* serve() {
+  yield* installSshTunnels(() => askHostKey)
   const copies = yield* FiberMap.make<string>()
   const handle = Match.type<QueryProcessRequest>().pipe(
     Match.discriminators('type')({
@@ -139,7 +136,7 @@ const serve = Effect.gen(function* serve() {
   )
 })
 
-queryRuntime.runFork(Effect.scoped(serve))
+queryRuntime.runFork(Effect.scoped(serve).pipe(Effect.provide(sshTunnelsLayer)))
 
 process.on('uncaughtException', (error) => {
   if (isConnectionError(error)) {

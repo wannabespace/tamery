@@ -43,16 +43,12 @@ const hostKeyTrust = {
 
 const trust = (
   name: string,
-  confirm: ConfirmHostKey = () => Promise.resolve(true)
+  confirm: ConfirmHostKey = () => Effect.succeed(true)
 ) =>
   runtime.runPromise(
     Effect.andThen(HostKeyTrust, (hostKeys) =>
       hostKeys.confirm(name, KEY, { hashed: false })
-    ).pipe(
-      Effect.provideService(HostKeyPrompt, (question) =>
-        Effect.promise(() => confirm(question))
-      )
-    )
+    ).pipe(Effect.provideService(HostKeyPrompt, confirm))
   )
 
 afterAll(() => runtime.dispose())
@@ -76,7 +72,7 @@ describe('hostKeyTrust', () => {
   })
 
   it('asks once for connects to the same host racing each other', async () => {
-    const confirm = mock(() => Promise.resolve(true))
+    const confirm = mock(() => Effect.succeed(true))
     await Promise.all([
       trust('raced.example.com', confirm),
       trust('raced.example.com', confirm),
@@ -86,7 +82,7 @@ describe('hostKeyTrust', () => {
 
   it('neither writes nor remembers a declined key', async () => {
     expect(
-      await trust('declined.example.com', () => Promise.resolve(false))
+      await trust('declined.example.com', () => Effect.succeed(false))
     ).toBe(false)
     expect(await hostKeyTrust.check('', 'declined.example.com')).toBe('unknown')
     await expect(readFile(knownHostsPath(), 'utf-8')).rejects.toThrow()

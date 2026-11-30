@@ -98,10 +98,11 @@ const openEndpoint = Effect.fn(function* openEndpoint(
     Effect.map((result) => result.rows[0]?.database ?? null),
     Effect.orElseSucceed(() => null)
   )
-  const tunnel = yield* Effect.tryPromise({
-    catch: copyFailed,
-    try: () => forwarding.of(connectionString),
-  })
+  const tunnel = yield* forwarding
+    .open(Dialect.Postgres, connectionString)
+    .pipe(
+      Effect.mapError((failure) => copyFailed(Redacted.value(failure.cause)))
+    )
   const localPort = tunnel ? yield* listenLocally(tunnel) : null
   const sslMode = getLibpqSslMode(pool.options.ssl, searchParams.get('sslmode'))
   return {

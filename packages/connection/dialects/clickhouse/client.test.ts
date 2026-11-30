@@ -16,16 +16,18 @@ test.each([
   async (connectionString, port) => {
     const warning = spyOn(console, 'warn').mockImplementation(mock())
     const dialed: Destination[] = []
-    const of = spyOn(forwarding, 'of').mockResolvedValue({
-      encrypted: true,
-      socket: () => {
-        throw new Error('dialed the form default port')
-      },
-      socketTo: (destination) => {
-        dialed.push(destination)
-        return tunnelSocket(Effect.fail(new Error('refused')))
-      },
-    })
+    const of = spyOn(forwarding, 'of').mockReturnValue(
+      Effect.succeed({
+        encrypted: true,
+        socket: () => {
+          throw new Error('dialed the form default port')
+        },
+        socketTo: (destination) => {
+          dialed.push(destination)
+          return tunnelSocket(Effect.fail(new Error('refused')))
+        },
+      })
+    )
     try {
       await Effect.runPromise(
         Effect.scoped(

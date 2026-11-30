@@ -118,7 +118,7 @@ const testConnectionString = Effect.gen(function* testConnectionString() {
     yield* (yield* Duckdb).install
   }
   const dialect = getDialect(parts.type)
-  enableSshTunnels()
+  yield* enableSshTunnels
   const testing = spinner()
   testing.start('Connecting')
   yield* Effect.andThen(Executor, (executor) =>
