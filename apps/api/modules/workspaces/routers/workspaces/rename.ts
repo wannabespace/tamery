@@ -39,9 +39,14 @@ export const rename = orpc
         workspaces
           .rows(userId, inWorkspace)
           .pipe(
-            Effect.map(
-              ([row]) =>
-                row && events.publish(userId, { type: 'update', value: row })
+            Effect.andThen(([row]) =>
+              row
+                ? workspaces.publishToUsers(
+                    events,
+                    [userId],
+                    [{ type: 'update', value: row }]
+                  )
+                : Effect.void
             )
           )
       ),
