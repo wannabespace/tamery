@@ -273,10 +273,11 @@ export const registerGhostText = (id: string, lang: GhostTextLanguage) =>
       const cancellation = token.onCancellationRequested(() =>
         controller.abort()
       )
-      const reply = await source
-        .complete({ context: schema, prefix, suffix }, controller.signal)
+      const reply = await Promise.try(() =>
+        source.complete({ context: schema, prefix, suffix }, controller.signal)
+      )
         .catch(() => null)
-      cancellation.dispose()
+        .finally(() => cancellation.dispose())
       if (
         !reply ||
         !requestCurrent(model, source, token) ||
