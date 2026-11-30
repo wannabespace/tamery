@@ -11,7 +11,7 @@ Native Effect only: an Effect primitive before hand-rolled machinery (`LayerMap`
 
 ## Database
 
-- Every query is `db.use((query) => …)`. Inside `db.transaction(effect)` it joins through `CurrentTransaction`: never pass a `tx`, never open a promise `query.transaction(…)` inside `db.use`.
+- `Db` is drizzle's Effect API (`yield* db.select()…`; promise `@tamery/db`: Better Auth, scripts). `db.transaction(() => effect)` joins each `db` query, no `tx`; nested is a savepoint.
 - A transaction holding a lock across a Stripe call runs through `underLock` (`api.md`).
 
 ## Failures
@@ -19,7 +19,7 @@ Native Effect only: an Effect primitive before hand-rolled machinery (`LayerMap`
 - A failure a caller answers is an oRPC `error(code, { message })` class with `static status` in `@tamery/shared/errors/<module>.ts`, failed as is (`Effect.fail(new X())`), never mapped. A new file joins `declaredErrors`: both sides' `ERROR_STATUS` derive from it, else its code answers 400 and the app reads a 500.
 - A failure the module recovers itself is a `Schema.TaggedError` in its `errors.ts`.
 - A union of tagged errors is `XSchema` with `type X = typeof XSchema.Type`.
-- Database, SDK and network failures are defects (`Effect.promise`); `Effect.tryPromise` only where the caller recovers.
+- Database (`db-session.ts`), SDK, network failures are defects (`Effect.promise`); recover via `Effect.tryPromise` or `catchDefect` on `SqlError` (`underLock`).
 
 ## oRPC
 
