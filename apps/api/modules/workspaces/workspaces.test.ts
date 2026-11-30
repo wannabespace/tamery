@@ -39,11 +39,12 @@ const { members, users, workspaceEncryptionKeys, workspaces } =
 const { migrate } = await import('drizzle-orm/node-postgres/migrator')
 const { EncryptionKeys } = await import('./encryption-keys')
 const { Workspaces } = await import('./workspaces')
+const { BackgroundWork } = await import('~/platform/background')
 const { Db } = await import('~/platform/db')
 const service = await ManagedRuntime.make(
   Workspaces.layer.pipe(
     Layer.provide(EncryptionKeys.layer),
-    Layer.provide(Db.layer)
+    Layer.provide(Layer.mergeAll(BackgroundWork.layer, Db.layer))
   )
 ).runPromise(Workspaces)
 const run = Effect.runPromise
