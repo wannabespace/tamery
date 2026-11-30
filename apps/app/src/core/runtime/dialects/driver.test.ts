@@ -3,7 +3,7 @@ import { beforeEach, expect, mock, test } from 'bun:test'
 import { Dialect } from '@tamery/shared/enums/connection-type'
 import { SyncType } from '@tamery/shared/enums/sync-type'
 import { machineIdSchema } from '@tamery/shared/machine'
-import { Fiber } from 'effect'
+import { Exit, Fiber } from 'effect'
 import { sql } from 'kysely'
 import { clearMemoizeCache, getCacheStore } from 'memoza'
 
@@ -278,6 +278,7 @@ test('Stop ends with the statement it cancelled, even while the cancel request h
   const statement = Promise.withResolvers<{ duration: number; result: [] }>()
   const started = Promise.withResolvers<undefined>()
   const cancelled = Promise.withResolvers<undefined>()
+  const finished = mock()
   cloud.execute.mockImplementationOnce(() => {
     started.resolve(undefined)
     return statement.promise
@@ -289,6 +290,7 @@ test('Stop ends with the statement it cancelled, even while the cancel request h
   const run = runtime.runFork(
     createStatementRunner(Dialect.Postgres, {
       connectionString: publicString,
+      log: () => finished,
     }).run({ ...select, queryId: 'query' }, null)
   )
   await started.promise
@@ -296,4 +298,7 @@ test('Stop ends with the statement it cancelled, even while the cancel request h
   await cancelled.promise
   statement.resolve({ duration: 0, result: [] })
   await stopped
+  expect(finished.mock.calls).toEqual([
+    [Exit.succeed({ duration: 0, result: [] })],
+  ])
 })

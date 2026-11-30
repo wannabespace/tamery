@@ -163,7 +163,12 @@ export const createStatementRunner = (
             Effect.onInterrupt(() =>
               Effect.andThen(
                 Effect.forkDetach(
-                  provider.cancel(t, payload.queryId).pipe(Effect.ignore)
+                  provider
+                    .cancel(t, payload.queryId)
+                    .pipe(
+                      Effect.timeout('10 seconds'),
+                      Effect.ignoreCause({ log: true })
+                    )
                 ),
                 Fiber.await(fiber)
               )
