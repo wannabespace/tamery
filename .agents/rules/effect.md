@@ -16,7 +16,7 @@ Native Effect only: an Effect primitive before hand-rolled machinery (`LayerMap`
 
 ## Failures
 
-- A failure a caller answers is an oRPC `error(code, { message })` class with `static status` in `@tamery/shared/errors/<module>.ts`, failed as is (`Effect.fail(new X())`), never mapped. A new file joins `declaredErrors`: both sides' `ERROR_STATUS` derive from it, else its code answers 400 and the app reads a 500.
+- A failure a caller answers is an oRPC `error(code, { message })` class with `static status` in `@tamery/shared/errors/<module>.ts`, failed as is (`Effect.fail(new X())`), never mapped. A new file joins `declaredErrors` in `orpc-error.ts`: the API's `ERROR_STATUS` derives from it, else its code answers 400. The app reads a status from the response (`ResponseError` cause), never from a code map.
 - A failure the module recovers itself is a `Schema.TaggedError` in its `errors.ts`.
 - A union of tagged errors is `XSchema` with `type X = typeof XSchema.Type`.
 - Database (`db-session.ts`), SDK, network failures are defects (`Effect.promise`); recover via `Effect.tryPromise` or `catchDefect` on `SqlError` (`underLock`).
