@@ -1,5 +1,5 @@
 import { createEffectClient } from '@orpc/effect'
-import { machineKey, MIN_MACHINE_PROTOCOL } from '@tamery/shared/machine'
+import { MACHINE_PROTOCOL, machineKey } from '@tamery/shared/machine'
 import { toError } from '@tamery/shared/utils'
 import { queryOptions, skipToken, useQuery } from '@tanstack/react-query'
 import { Effect, Option, Result } from 'effect'
@@ -48,7 +48,7 @@ export const getMachineStatusMessage = (status: MachineStatus) => {
 }
 
 export const toStatus = (info: MachineInfo): MachineStatus => {
-  if (info.protocol >= MIN_MACHINE_PROTOCOL) {
+  if (info.protocol >= MACHINE_PROTOCOL) {
     return { info, state: 'connected' }
   }
   reportOnce('machine_outdated')
