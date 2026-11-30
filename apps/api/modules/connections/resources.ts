@@ -88,16 +88,23 @@ const make = Effect.gen(function* makeConnectionResources() {
         },
       }),
     remove: Effect.fn(function* remove(userId: string, id: string) {
-      const workspaceId = yield* workspaces.getEditableResourceWorkspaceId(
-        userId,
-        id
+      const workspaceId = yield* db.transaction(() =>
+        Effect.gen(function* removeLocked() {
+          const locked = yield* workspaces.getEditableResourceWorkspaceId(
+            userId,
+            id
+          )
+          if (locked) {
+            yield* db
+              .delete(connectionsResources)
+              .where(eq(connectionsResources.id, id))
+          }
+          return locked
+        })
       )
       if (!workspaceId) {
         return
       }
-      yield* db
-        .delete(connectionsResources)
-        .where(eq(connectionsResources.id, id))
       yield* workspaces.publish(resourceEvents, workspaceId, {
         key: id,
         type: 'delete',
@@ -149,18 +156,23 @@ const make = Effect.gen(function* makeConnectionResources() {
       > & { id: string }
     ) {
       const { id, ...changes } = input
-      const workspaceId = yield* workspaces.getEditableResourceWorkspaceId(
-        userId,
-        id
+      const { resource, workspaceId } = yield* db.transaction(() =>
+        Effect.gen(function* updateLocked() {
+          const locked = yield* workspaces.getEditableResourceWorkspaceId(
+            userId,
+            id
+          )
+          if (!locked) {
+            return yield* Effect.fail(new ConnectionResourceNotFound())
+          }
+          const [updated] = yield* db
+            .update(connectionsResources)
+            .set(changes)
+            .where(eq(connectionsResources.id, id))
+            .returning()
+          return { resource: updated, workspaceId: locked }
+        })
       )
-      if (!workspaceId) {
-        return yield* Effect.fail(new ConnectionResourceNotFound())
-      }
-      const [resource] = yield* db
-        .update(connectionsResources)
-        .set(changes)
-        .where(eq(connectionsResources.id, id))
-        .returning()
       if (!resource) {
         return false
       }

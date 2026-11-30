@@ -121,6 +121,7 @@ const make = Effect.gen(function* makeWorkspaces() {
         })
       )
     }),
+    // WARN: Locks the connection row: callers check and write in one transaction, so a move cannot land between them.
     getEditableResourceWorkspaceId: (userId: string, resourceId: string) =>
       db
         .select({ workspaceId: connections.workspaceId })
@@ -136,6 +137,7 @@ const make = Effect.gen(function* makeWorkspaces() {
           )
         )
         .limit(1)
+        .for('update', { of: connections })
         .pipe(Effect.map(([row]) => row?.workspaceId ?? null)),
     getLastOwnedSharedName: (userId: string) =>
       db
