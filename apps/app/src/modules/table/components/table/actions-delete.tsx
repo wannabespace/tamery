@@ -84,7 +84,11 @@ export const DeleteRowsDialog = ({
   }))
 
   const { unique } = rowIdentity(columns, dialect)
-  const { data: matched, isPending: isCounting } = useQuery({
+  const {
+    data: matched,
+    isError: countFailed,
+    isPending: isCounting,
+  } = useQuery({
     enabled: open && !unique,
     // WARN: The global keepPreviousData would show the last delete's count for these rows.
     placeholderData: undefined,
@@ -178,6 +182,8 @@ export const DeleteRowsDialog = ({
               ` ${plural(sameValueRows, `other ${names.row}`)} with the same values ${sameValueRows === 1 ? 'goes' : 'go'} too.`}
             {nothingMatches &&
               ` No ${names.row} in the table has these values anymore, so there is nothing to delete.`}
+            {countFailed &&
+              ` Tamery could not count the ${names.row}s with these values, so it cannot delete them. Try again later.`}
           </AlertDialogDescription>
         </AlertDialogHeader>
         {!only && (
@@ -201,7 +207,7 @@ export const DeleteRowsDialog = ({
           <AlertDialogCancel>Cancel</AlertDialogCancel>
           <AlertDialogCancel
             variant="destructive"
-            disabled={counting || nothingMatches}
+            disabled={counting || countFailed || nothingMatches}
             onClick={() => deleteRows()}
           >
             <LoadingContent loading={isDeleting || counting}>
