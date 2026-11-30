@@ -5,9 +5,8 @@ import { z } from 'zod'
 
 import { PORTS } from './ports'
 
-// WARN: Bump only for a change an older machine cannot serve; raising `MIN` cuts off machines that still run queries.
+// WARN: Bumping it marks every older machine outdated until it updates.
 export const MACHINE_PROTOCOL = 4
-export const MIN_MACHINE_PROTOCOL = 3
 
 /** WARN: Not `localhost`: it may resolve to `::1`, where any other process can listen. */
 export const MACHINE_URL = `http://127.0.0.1:${PORTS.MACHINE}`
