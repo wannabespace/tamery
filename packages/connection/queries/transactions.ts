@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 
 import type { Dialect } from '@tamery/shared/enums/connection-type'
-import { Context, Effect, Exit, FiberMap, Layer, Scope } from 'effect'
+import { Context, Effect, Exit, FiberMap, Latch, Layer, Scope } from 'effect'
 
 import type { QueryExecuteResult, RunOptions, TransactionStatus } from '.'
 import type { DriverError } from '../errors/errors'
@@ -20,6 +20,7 @@ export interface TxHandle {
 
 interface OwnedTx {
   handle: TxHandle
+  idle: Latch.Latch
   ownerId?: string
   running: number
   scope: Scope.Closeable
@@ -48,7 +49,7 @@ const make = Effect.gen(function* makeTransactions() {
   const expire = (txId: string) =>
     Effect.suspend(() => {
       const entry = active.get(txId)
-      if (!entry) {
+      if (!entry || entry.running > 0) {
         return Effect.void
       }
       active.delete(txId)
@@ -88,7 +89,7 @@ const make = Effect.gen(function* makeTransactions() {
     return entry
   }
 
-  // WARN: The handle's connection is acquired in the transaction's scope; closing that scope is the only release. Every call on a held connection is uninterruptible: a client disconnect interrupts its handler, and an abandoned BEGIN or COMMIT would release that connection mid-statement, or a cancelled statement abort the transaction. An explicit `cancel` still stops a statement: `RunningQueries` forks it interruptible.
+  // WARN: The handle's connection is acquired in the transaction's scope; closing that scope is the only release, so commit and rollback wait for the statements running on it (`idle`). Every call on a held connection is uninterruptible: a client disconnect interrupts its handler, and an abandoned BEGIN or COMMIT would release that connection mid-statement, or a cancelled statement abort the transaction. An explicit `cancel` still stops a statement: `RunningQueries` forks it interruptible.
   const register = Effect.fn(function* register(
     acquire: Effect.Effect<TxHandle, DriverError, Scope.Scope>,
     ownerId?: string
@@ -100,6 +101,7 @@ const make = Effect.gen(function* makeTransactions() {
     )
     const entry: OwnedTx = {
       handle,
+      idle: Latch.makeUnsafe(true),
       ownerId,
       running: 0,
       scope,
@@ -122,6 +124,7 @@ const make = Effect.gen(function* makeTransactions() {
       if (!entry) {
         return yield* gone(dialect)
       }
+      yield* Latch.await(entry.idle)
       yield* entry.handle.commit.pipe(Effect.ensuring(release(entry)))
     }, Effect.uninterruptible)
 
@@ -140,11 +143,15 @@ const make = Effect.gen(function* makeTransactions() {
     } & RunOptions) {
       const entry = yield* requireTransaction(dialect, txId, ownerId)
       entry.running += 1
+      Latch.closeUnsafe(entry.idle)
       yield* keepAlive(entry)
       return yield* entry.handle.execute(query, values, options).pipe(
         Effect.ensuring(
           Effect.suspend(() => {
             entry.running -= 1
+            if (entry.running === 0) {
+              Latch.openUnsafe(entry.idle)
+            }
             return keepAlive(entry)
           })
         )
@@ -160,6 +167,7 @@ const make = Effect.gen(function* makeTransactions() {
   }) {
     const entry = dispose(txId, ownerId)
     if (entry) {
+      yield* Latch.await(entry.idle)
       yield* entry.handle.rollback.pipe(Effect.ensuring(release(entry)))
     }
   }, Effect.uninterruptible)
