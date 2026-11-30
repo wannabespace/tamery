@@ -32,7 +32,7 @@ export const ChatSkeleton = () => (
       ))}
     </div>
     <div className={cn(CHAT_COLUMN, 'shrink-0 px-3 py-2')}>
-      <Skeleton className="h-24 rounded-xl" />
+      <Skeleton className="h-24 rounded-4xl" />
     </div>
   </>
 )

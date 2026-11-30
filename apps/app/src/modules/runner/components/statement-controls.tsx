@@ -70,9 +70,13 @@ export const openMenuFromKeyboard = (trigger: HTMLButtonElement | null) => {
     if (id) {
       observer.disconnect()
       document.querySelector<HTMLElement>(`#${CSS.escape(id)}`)?.focus()
+    } else if (trigger.getAttribute('aria-expanded') === 'false') {
+      observer.disconnect()
     }
   })
-  observer.observe(trigger, { attributeFilter: ['aria-controls'] })
+  observer.observe(trigger, {
+    attributeFilter: ['aria-controls', 'aria-expanded'],
+  })
   trigger.click()
 }
 
