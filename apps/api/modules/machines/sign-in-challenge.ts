@@ -18,15 +18,20 @@ interface ChallengeDevice {
   userAgent: string | null
 }
 
+const parse = <A>(value: string | null) =>
+  value ? (JSON.parse(value) as A) : null
+
 const make = Effect.gen(function* makeSignInChallenges() {
   const { client: redis } = yield* NodeRedis.NodeRedis
 
   const read = <A>(key: string) =>
-    Effect.promise(() => redis.get(key)).pipe(
-      Effect.map((value) => (value ? (JSON.parse(value) as A) : null))
-    )
+    Effect.promise(() => redis.get(key)).pipe(Effect.map(parse<A>))
 
   return {
+    claimSignIn: (codeChallenge: string) =>
+      Effect.promise(() => redis.getDel(signInKey(codeChallenge))).pipe(
+        Effect.map(parse<SignIn>)
+      ),
     getDevice: (codeChallenge: string) =>
       read<ChallengeDevice>(deviceKey(codeChallenge)),
     getSignIn: (codeChallenge: string) =>
