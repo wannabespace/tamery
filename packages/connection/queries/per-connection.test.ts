@@ -28,16 +28,16 @@ test('an open that died is retried on the next call', async () => {
 })
 
 test('an open that fails after its caller left still closes what it opened', async () => {
-  const closed: string[] = []
-  const closedBeforeShutdown = await Effect.runPromise(
+  const closedBeforeShutdown = Effect.runPromise(
     Effect.scoped(
       Effect.gen(function* failAfterCallerLeft() {
         const started = yield* Deferred.make<null>()
         const connected = yield* Deferred.make<null, string>()
+        const listenerClosed = yield* Deferred.make<null>()
         const get = yield* perConnection(() =>
           Effect.gen(function* openListener() {
             yield* Effect.addFinalizer(() =>
-              Effect.sync(() => closed.push('listener'))
+              Deferred.succeed(listenerClosed, null)
             )
             yield* Deferred.succeed(started, null)
             return yield* Deferred.await(connected)
@@ -47,11 +47,12 @@ test('an open that fails after its caller left still closes what it opened', asy
         yield* Deferred.await(started)
         yield* Fiber.interrupt(caller)
         yield* Deferred.fail(connected, 'refused')
-        yield* Effect.sleep(10)
-        return [...closed]
+        return yield* Deferred.await(listenerClosed).pipe(
+          Effect.timeout('1 second')
+        )
       })
     )
   )
 
-  expect(closedBeforeShutdown).toEqual(['listener'])
+  await expect(closedBeforeShutdown).resolves.toBeNull()
 })
