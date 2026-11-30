@@ -9,6 +9,7 @@ import {
 import { Button } from '@tamery/ui/components/button'
 
 import type { ChatSession } from '../session/use-chat-session'
+import { NOT_RESUMED } from '../tools/tool-call-claim'
 
 export const ChatUnreachable = ({
   calls,
@@ -27,11 +28,13 @@ export const ChatUnreachable = ({
             <p key={reason}>{reason}</p>
           ))}
         </AlertDescription>
-        <AlertAction>
-          <Button size="xs" variant="outline" onClick={() => calls.retry()}>
-            Try again
-          </Button>
-        </AlertAction>
+        {calls.reasons.some((reason) => reason !== NOT_RESUMED) && (
+          <AlertAction>
+            <Button size="xs" variant="outline" onClick={() => calls.retry()}>
+              Try again
+            </Button>
+          </AlertAction>
+        )}
       </Alert>
     </div>
   )

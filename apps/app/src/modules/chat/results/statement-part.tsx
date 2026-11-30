@@ -89,7 +89,7 @@ const SkippedRun = ({
   ) : (
     <>
       <span className="text-muted-foreground truncate">
-        Skipped: Auto was not sure it is what you asked
+        Skipped: Auto runs only a change it is sure you asked for
       </span>
       <Button
         size="xs"
