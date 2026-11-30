@@ -1,5 +1,3 @@
-import { Result } from 'effect'
-
 import { unsupported } from '../unsupported'
 import type { FilterValueBinding } from './kysely'
 import type { ActiveFilter, FilterOperator } from './types'
@@ -51,13 +49,16 @@ const condition = (
   MONGO_CONDITIONS[ref.operator](
     PATTERN_OPERATORS.has(ref.operator)
       ? values
-      : values.map((value) =>
-          path
-            ? Result.try(() => JSON.parse(String(value))).pipe(
-                Result.getOrElse(() => value)
-              )
-            : bind(column, value)
-        )
+      : values.map((value) => {
+          if (!path) {
+            return bind(column, value)
+          }
+          try {
+            return JSON.parse(String(value))
+          } catch {
+            return value
+          }
+        })
   )
 
 const viaField = (index: number) => `__via_${index}`

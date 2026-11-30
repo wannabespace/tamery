@@ -1,4 +1,3 @@
-import { Result } from 'effect'
 import { z } from 'zod'
 
 const workspaceMetadataSchema = z.object({ default: z.boolean().optional() })
@@ -10,11 +9,12 @@ const parseWorkspaceMetadata = (metadata: string | null): WorkspaceMetadata => {
     return {}
   }
 
-  const parsed = workspaceMetadataSchema.safeParse(
-    Result.try(() => JSON.parse(metadata)).pipe(Result.getOrNull)
-  )
-
-  return parsed.success ? parsed.data : {}
+  try {
+    const parsed = workspaceMetadataSchema.safeParse(JSON.parse(metadata))
+    return parsed.success ? parsed.data : {}
+  } catch {
+    return {}
+  }
 }
 
 export const serializeWorkspaceMetadata = (metadata: WorkspaceMetadata) =>

@@ -170,7 +170,7 @@ If a dependency owns the concern (retry, fallback, queueing, ordering, ids, stre
 | `keydown` / `onKeyDown` | `useShortcut(s)`, else `@tanstack/react-hotkeys`; typed characters: `useTypedCharacter` |
 | App-wide event | `globalHooks` |
 | System notification | `notifications.notify` |
-| `try`/`catch` fallback | `Result.try` (`effect`); async: `Effect.tryPromise` + `Effect.result` / `orElseSucceed` inside an Effect, `.catch` in a plain async function or the preload (sandboxed, no Effect runtime). `apps/main` and `apps/share` bundle no `effect`: `.catch`, `try`/`catch` |
+| `try`/`catch` fallback | `Result.try` (`effect`); async: `Effect.tryPromise` + `Effect.result` / `orElseSucceed` inside an Effect, `.catch` in a plain async function or the preload (sandboxed, no Effect runtime). `apps/main` and `apps/share` bundle no `effect`: `.catch`, `try`/`catch`, there and in every module they import (`check:app-graph`) |
 | Empty `catch` | `silently` |
 | `pick`, `omit`, typed entries, list equality, search, push-if-absent | `@tamery/shared/utils` |
 | `n === 1 ? '' : 's'` | `plural` |
