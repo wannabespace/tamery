@@ -1,4 +1,4 @@
-import { type } from 'arktype'
+import { z } from 'zod'
 
 import { columnKind } from './column-kind'
 import { Dialect } from './enums/connection-type'
@@ -12,12 +12,12 @@ export const SHARE_PASSWORD_MIN_LENGTH = 6
 
 export const SHARE_ROW_LIMITS = [100, 500, 1000, 5000, SHARE_MAX_ROWS] as const
 
-export const sharePage = type(`1 <= number.integer <= ${SHARE_MAX_PAGES}`)
-export const shareMaxRows = type(`1 <= number.integer <= ${SHARE_MAX_ROWS}`)
+export const sharePage = z.int().min(1).max(SHARE_MAX_PAGES)
+export const shareMaxRows = z.int().min(1).max(SHARE_MAX_ROWS)
 
-const orderDirection = type('"ASC" | "DESC"')
+const orderDirection = z.enum(['ASC', 'DESC'])
 
-export const shareToken = type('string.hex == 64')
+export const shareToken = z.hex().length(64)
 
 export const shareAccessErrors = {
   LOCKED: { message: 'This table needs a password.' },
@@ -32,44 +32,49 @@ export const shareUnlockErrors = {
   WRONG_PASSWORD: { message: 'That password is not right.' },
 }
 
-const shareView = type({
+const shareView = z.object({
   // WARN: Every column of the table, which ClickHouse and SQLite bind filter values by.
-  columnTypes: type({ id: 'string', type: 'string' }).array(),
-  columns: type({ id: 'string', kind: columnKind, type: 'string | null' })
-    .array()
-    .atLeastLength(1),
-  filters: activeFilter
-    .narrow(
-      (filter, ctx) =>
-        filter.ref.operator !== 'sql' || ctx.mustBe('a filter other than SQL')
+  columnTypes: z.array(z.object({ id: z.string(), type: z.string() })),
+  columns: z
+    .array(
+      z.object({
+        id: z.string(),
+        kind: columnKind,
+        type: z.string().nullable(),
+      })
     )
-    .array(),
-  orderBy: { '[string]': orderDirection },
-  schema: 'string',
-  table: 'string',
+    .min(1),
+  filters: z.array(
+    activeFilter.refine((filter) => filter.ref.operator !== 'sql', {
+      message: 'must be a filter other than SQL',
+    })
+  ),
+  orderBy: z.record(z.string(), orderDirection),
+  schema: z.string(),
+  table: z.string(),
 })
 
-export type ShareView = typeof shareView.infer
+export type ShareView = z.infer<typeof shareView>
 
-export const shareCheckInput = shareView.merge({
-  dialect: type.valueOf(Dialect),
-  resourceId: 'string.uuid',
+export const shareCheckInput = shareView.extend({
+  dialect: z.enum(Dialect),
+  resourceId: z.uuid(),
 })
 
 export const NEW_SHARE = null
 
 export const shareSaveInput = shareView
-  .merge({
-    connectionResourceId: 'string.uuid',
-    description: 'string | null',
-    expiresAt: 'Date | null',
-    'id?': 'string.uuid',
+  .extend({
+    connectionResourceId: z.uuid(),
+    description: z.string().nullable(),
+    expiresAt: z.date().nullable(),
+    id: z.uuid().optional(),
     maxRows: shareMaxRows,
-    name: 'string > 0',
-    'password?': `string >= ${SHARE_PASSWORD_MIN_LENGTH} | null`,
-    refresh: type.valueOf(ShareRefresh),
+    name: z.string().min(1),
+    password: z.string().min(SHARE_PASSWORD_MIN_LENGTH).nullable().optional(),
+    refresh: z.enum(ShareRefresh),
   })
-  .pipe(({ id, password, ...share }) => ({
+  .transform(({ id, password, ...share }) => ({
     ...share,
     id: id ?? NEW_SHARE,
     password:
@@ -77,3 +82,5 @@ export const shareSaveInput = shareView
         ? ({ kind: 'keep' } as const)
         : ({ kind: 'set', password } as const),
   }))
+
+export type ShareSaveInput = z.infer<typeof shareSaveInput>

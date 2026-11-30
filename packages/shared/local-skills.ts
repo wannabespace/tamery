@@ -2,9 +2,9 @@ import { glob, readFile, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import path from 'node:path'
 
-import { type } from 'arktype'
 import { Result } from 'better-result'
 import { parse } from 'yaml'
+import { z } from 'zod'
 
 export interface LocalSkill {
   description: string | null
@@ -26,7 +26,10 @@ const MAX_SKILL_BYTES = 32 * 1024
 
 const FRONTMATTER = /^---\r?\n(?<head>[\s\S]*?)\r?\n---\r?\n?(?<body>[\s\S]*)$/u
 
-const frontmatterType = type({ 'description?': 'string', 'name?': 'string' })
+const frontmatterSchema = z.object({
+  description: z.string().optional(),
+  name: z.string().optional(),
+})
 
 const readSkill = async (
   file: string,
@@ -38,11 +41,10 @@ const readSkill = async (
   }
   const text = await readFile(file, 'utf-8')
   const match = FRONTMATTER.exec(text)
-  const frontmatter = frontmatterType(
+  const frontmatter = frontmatterSchema.safeParse(
     Result.try(() => parse(match?.groups?.head ?? '')).unwrapOr(null)
   )
-  const { description, name } =
-    frontmatter instanceof type.errors ? {} : frontmatter
+  const { description, name } = frontmatter.success ? frontmatter.data : {}
   return {
     description: description?.trim() || null,
     instructions: (match?.groups?.body ?? text).trim(),
