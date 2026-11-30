@@ -3,7 +3,7 @@ import process from 'node:process'
 
 import { eq, sql } from 'drizzle-orm'
 import { DrizzleQueryError } from 'drizzle-orm/errors'
-import { Cause, Effect, Exit, Fiber, ManagedRuntime } from 'effect'
+import { Cause, Effect, Exit, Fiber, Latch, ManagedRuntime } from 'effect'
 import { Client } from 'pg'
 import { v7 } from 'uuid'
 
@@ -129,27 +129,84 @@ test('a typed failure rolls the whole transaction back and stays typed', async (
   expect(await stored(inner.id)).toBe(0)
 })
 
-test('an interrupted caller leaves the transaction to commit and free its connection', async () => {
+test('a nested transaction joins the outer one, so a caught failure keeps its writes', async () => {
+  const outer = newUser()
+  const inner = newUser()
+  const backend = db
+    .use((query) =>
+      query.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`)
+    )
+    .pipe(Effect.map(({ rows }) => rows[0]?.pid))
+  const { innerExit, outerPid } = await runtime.runPromise(
+    db.transaction(
+      Effect.gen(function* insertBoth() {
+        yield* db.use((query) => query.insert(users).values(outer))
+        const caught = yield* Effect.exit(
+          db.transaction(
+            Effect.andThen(
+              db.use((query) => query.insert(users).values(inner)),
+              Effect.flip(backend)
+            )
+          )
+        )
+        return { innerExit: caught, outerPid: yield* backend }
+      })
+    )
+  )
+
+  expect(innerExit).toEqual(Exit.fail(outerPid))
+  expect(await stored(outer.id)).toBe(1)
+  expect(await stored(inner.id)).toBe(1)
+})
+
+test('an interrupted caller rolls the transaction back and frees its connection before it returns', async () => {
   const user = newUser()
-  await runtime.runPromise(
-    Effect.gen(function* interruptMidStatement() {
+  const exit = await runtime.runPromise(
+    Effect.gen(function* interruptMidTransaction() {
+      const started = yield* Latch.make()
       const fiber = yield* db
         .transaction(
           Effect.andThen(
-            db.use((query) => query.execute(sql`select pg_sleep(0.5)`)),
-            db.use((query) => query.insert(users).values(user))
+            db.use((query) => query.insert(users).values(user)),
+            Effect.andThen(Latch.open(started), Effect.never)
           )
         )
         .pipe(Effect.forkChild)
-      yield* Effect.sleep('100 millis')
+      yield* Latch.await(started)
       yield* Fiber.interrupt(fiber)
+      return yield* Fiber.await(fiber)
+    })
+  )
+  const { idleCount, totalCount } = promiseDb.$client
+
+  expect(Exit.hasInterrupts(exit)).toBe(true)
+  expect(idleCount).toBe(totalCount)
+  expect(await stored(user.id)).toBe(0)
+})
+
+test('underLock commits even when its caller is interrupted', async () => {
+  const user = newUser()
+  await runtime.runPromise(
+    Effect.gen(function* interruptUnderLock() {
+      const started = yield* Latch.make()
+      const release = yield* Latch.make()
+      const fiber = yield* underLock(
+        db,
+        Effect.andThen(
+          db.use((query) => query.insert(users).values(user)),
+          Effect.andThen(Latch.open(started), Latch.await(release))
+        )
+      ).pipe(Effect.forkChild)
+      yield* Latch.await(started)
+      const interrupting = yield* Fiber.interrupt(fiber).pipe(
+        Effect.forkChild({ startImmediately: true })
+      )
+      yield* Latch.open(release)
+      yield* Fiber.join(interrupting)
     })
   )
 
-  expect(await stored(user.id)).toBe(0)
-  await Bun.sleep(1000)
   expect(await stored(user.id)).toBe(1)
-  expect(promiseDb.$client.idleCount).toBe(promiseDb.$client.totalCount)
 })
 
 test('a lock held past the lock timeout fails underLock with LockTimedOut', async () => {

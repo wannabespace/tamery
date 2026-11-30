@@ -21,6 +21,7 @@ const timedOutUnderLock = (error: unknown) =>
     'code' in error.cause &&
     error.cause.code === LOCK_NOT_AVAILABLE)
 
+// WARN: Uninterruptible: a client disconnect between the Stripe call and the database write would change Stripe and not the row. The Stripe and lock timeouts bound it.
 export const underLock = <A, E, R>(
   db: Db['Service'],
   run: Effect.Effect<A, E, R>
@@ -33,6 +34,7 @@ export const underLock = <A, E, R>(
       )
     )
     .pipe(
+      Effect.uninterruptible,
       Effect.catchDefect((cause) =>
         timedOutUnderLock(cause)
           ? Effect.fail(new LockTimedOut({ cause }))

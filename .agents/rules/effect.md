@@ -11,7 +11,7 @@ Native Effect only: an Effect primitive before hand-rolled machinery (`LayerMap`
 
 ## Database
 
-- `Db` is promise drizzle on `@tamery/db`'s pool, `db.use((query) => …)`; never `@effect/sql-pg` (rejects `sslmode=no-verify`). Inner `db.use`s and transactions join `db.transaction(effect)`; its body runs to the end on its own fiber.
+- `Db` is promise drizzle on `@tamery/db`'s pool, `db.use((query) => …)`; never `@effect/sql-pg` (rejects `sslmode=no-verify`). Inner `db.use`s and transactions join `db.transaction(effect)`; interrupting it rolls the body back.
 - A transaction holding a lock across a Stripe call runs through `underLock` (`api.md`).
 
 ## Failures

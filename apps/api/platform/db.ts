@@ -5,6 +5,7 @@ import { Context, Effect, Exit, Layer } from 'effect'
 
 export type Query = NodePgDatabase<typeof relations>
 
+// WARN: Never detach DB work from a transaction body (`forkDetach`): it inherits this handle and writes through the released client after commit.
 const CurrentTransaction = Context.Reference<Query | null>(
   'platform/Db/CurrentTransaction',
   { defaultValue: () => null }
@@ -25,25 +26,31 @@ export class Db extends Context.Service<
         current
           ? run
           : Effect.andThen(Effect.context<R>(), (context) =>
-              // WARN: The body runs to its end on its own fiber: interrupting the caller neither cancels a statement nor rolls back, so a started transaction always commits or rolls back by its own outcome.
-              Effect.promise(async () => {
-                try {
-                  return await db.transaction(async (tx) => {
-                    const exit = await Effect.runPromiseExitWith(
-                      Context.add(context, CurrentTransaction, tx)
-                    )(run)
-                    if (Exit.isFailure(exit)) {
-                      throw exit
-                    }
-                    return exit
-                  })
-                } catch (error) {
-                  if (Exit.isExit(error)) {
-                    return error as Exit.Exit<A, E>
+              Effect.callback<A, E>((resume, signal) => {
+                const settled = (async () => {
+                  try {
+                    resume(
+                      await db.transaction(async (tx) => {
+                        const exit = await Effect.runPromiseExitWith(
+                          Context.add(context, CurrentTransaction, tx)
+                        )(run, { signal })
+                        if (Exit.isFailure(exit)) {
+                          throw exit
+                        }
+                        return exit
+                      })
+                    )
+                  } catch (error) {
+                    resume(
+                      Exit.isExit(error)
+                        ? (error as Exit.Exit<A, E>)
+                        : Effect.die(error)
+                    )
                   }
-                  throw error
-                }
-              }).pipe(Effect.flatten)
+                })()
+                // WARN: An interrupted caller waits for the rollback, so the body never outlives the caller's scope or the runtime.
+                return Effect.promise(() => settled)
+              })
             )
       ),
     use: (query) =>
