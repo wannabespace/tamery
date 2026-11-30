@@ -73,7 +73,9 @@ export const runColumnKeyRotation = async ({
 
         // WARN: Compare-and-swap on the old ciphertext: overwriting a row rewritten since the read restores a stale value.
         const updates = await Promise.all(
-          reencrypted.map((row) => db.execute(source.update(row)))
+          reencrypted.map((row) =>
+            db.execute<Record<string, never>>(source.update(row))
+          )
         )
         const updated = updates.reduce(
           (sum, { rowCount }) => sum + (rowCount ?? 0),

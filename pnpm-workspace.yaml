@@ -35,6 +35,7 @@ catalog:
   '@date-fns/tz': ^1.5.0
   # WARN: Exact, like effect: NodeRedis and the RateLimiter Redis store are unstable modules a minor release may change.
   '@effect/platform-node': 4.1.7
+  '@effect/sql-pg': 4.1.7
   '@faker-js/faker': ^10.6.0
   '@hackylabs/deep-redact': ^4.1.0
   '@hugeicons/core-free-icons': ^4.4.0
@@ -111,7 +112,8 @@ catalog:
   d3-dsv: ^3.0.2
   date-fns: ^4.4.0
   drizzle-kit: ^1.0.0-rc.6
-  drizzle-orm: ^1.0.0-rc.6
+  # WARN: Exact: semver ranks nightlies like 1.0.0-rc.5-ab785fc above rc.6, so a caret resolves to one whose Effect types import paths effect 4 dropped.
+  drizzle-orm: 1.0.0-rc.6
   # WARN: Exact: effect/encoding (Json5, Yaml) and other modules we use are @stability unstable, so a minor release may change them; bump only with their tests passing.
   effect: 4.1.7
   electron: 45.4.1
