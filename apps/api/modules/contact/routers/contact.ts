@@ -1,6 +1,7 @@
 import { ratelimit } from '@orpc/ratelimit'
 import { RedisRateLimiter } from '@orpc/ratelimit/redis'
-import { Effect, Schema } from 'effect'
+import { Effect } from 'effect'
+import { z } from 'zod'
 
 import { redis } from '~/lib/redis'
 import { authMiddleware, orpc } from '~/orpc'
@@ -17,7 +18,7 @@ const limiter = new RedisRateLimiter(redis, {
 export const contact = orpc
   .use(authMiddleware)
   .use(ratelimit({ key: ({ context }) => context.user.id, limiter }))
-  .input(Schema.Struct({ message }))
+  .input(z.object({ message }))
   .effect(function* contactHandler({ context, input }) {
     const emailData = yield* Effect.andThen(Contact, (service) =>
       service.send(context.user, input.message)

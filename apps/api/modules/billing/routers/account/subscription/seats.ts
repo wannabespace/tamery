@@ -1,9 +1,9 @@
 import { RedisRateLimiter } from '@orpc/ratelimit/redis'
 import { subscriptions, subscriptionSeats } from '@tamery/db/schema'
 import { and, eq } from 'drizzle-orm'
-import { Effect, Schema, SchemaTransformation } from 'effect'
-import isEmail from 'validator/lib/isEmail.js'
+import { Effect, Schema } from 'effect'
 import normalizeEmail from 'validator/lib/normalizeEmail.js'
+import { z } from 'zod'
 
 import { env } from '~/env'
 import { sendEmail } from '~/lib/resend'
@@ -18,20 +18,6 @@ import {
 } from '../../../subscription'
 
 const DAY_MS = 24 * 60 * 60 * 1000
-
-const seatEmail = Schema.String.pipe(
-  Schema.decodeTo(
-    Schema.String.check(
-      Schema.makeFilter((value: string) => isEmail(value), {
-        expected: 'an email address',
-      })
-    ),
-    SchemaTransformation.transform({
-      decode: (value) => value.trim().toLowerCase(),
-      encode: (value) => value,
-    })
-  )
-)
 
 const seatEmailLimits = Effect.gen(function* makeSeatEmailLimits() {
   const redis = yield* Redis
@@ -80,7 +66,7 @@ const list = orpc.use(authMiddleware).effect(function* listHandler({
 
 const add = orpc
   .use(authMiddleware)
-  .input(Schema.Struct({ email: seatEmail }))
+  .input(z.object({ email: z.string().trim().toLowerCase().pipe(z.email()) }))
   .errors({
     BAD_REQUEST: { message: 'You already have a seat on your own plan.' },
     CONFLICT: {

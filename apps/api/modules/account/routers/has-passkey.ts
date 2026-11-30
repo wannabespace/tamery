@@ -1,9 +1,9 @@
 import { ratelimit } from '@orpc/ratelimit'
 import { RedisRateLimiter } from '@orpc/ratelimit/redis'
 import { CLIENT_IP_HEADER } from '@tamery/shared/constants'
-import { Effect, Schema } from 'effect'
+import { Effect } from 'effect'
+import { z } from 'zod'
 
-import { emailAddress } from '~/lib/email-address'
 import { redis } from '~/lib/redis'
 import { orpc } from '~/orpc'
 
@@ -23,7 +23,7 @@ export const hasPasskey = orpc
       limiter,
     })
   )
-  .input(Schema.Struct({ email: emailAddress }))
+  .input(z.object({ email: z.email().max(254) }))
   .effect(function* hasPasskeyHandler({ input }) {
     return yield* Effect.andThen(Users, (users) =>
       users.hasPasskey(input.email)

@@ -1,9 +1,9 @@
 import { ratelimit } from '@orpc/ratelimit'
 import { RedisRateLimiter } from '@orpc/ratelimit/redis'
 import { CLIENT_IP_HEADER } from '@tamery/shared/constants'
-import { Effect, Schema } from 'effect'
+import { Effect } from 'effect'
+import { z } from 'zod'
 
-import { emailAddress } from '~/lib/email-address'
 import { redis } from '~/lib/redis'
 import { optionalAuthMiddleware, orpc } from '~/orpc'
 
@@ -24,7 +24,7 @@ export const contactSales = orpc
       limiter,
     })
   )
-  .input(Schema.Struct({ email: emailAddress, message }))
+  .input(z.object({ email: z.email().max(254), message }))
   .effect(function* contactSalesHandler({ context, input }) {
     const sent = yield* Effect.andThen(Contact, (service) =>
       service.sendSales(input.email, input.message)

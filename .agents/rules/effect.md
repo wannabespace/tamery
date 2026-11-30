@@ -23,7 +23,7 @@ Native Effect only: an Effect primitive before hand-rolled machinery (`LayerMap`
 
 ## oRPC
 
-- Handlers are `.effect(function* name(…))`; middleware that needs services is `middlewareGen`. Inputs are Effect Schema, except one built from a `@tamery/db` or shared schema (a copy drifts).
+- Handlers are `.effect(function* name(…))`; middleware that needs services is `middlewareGen`. Inputs are Effect Schema, except one built from a `@tamery/db` or shared schema (a copy drifts) or checking an email (`z.email()`, never a hand-written regex).
 - Every package whose emitted `.types` carry a router depends on `@orpc/contract`, else clients see `any` outputs.
 - A permission check that must precede `paidAiMiddleware` (else a refused call takes a paid slot) or guards a generator handler is `requirePermissionMiddleware`.
 - An async-generator handler runs `runtime.runPromise(mapTaggedErrors(effect, { ...options, kind: 'handler' }))`: unwrapped, a tagged failure is a 500.

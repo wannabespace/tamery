@@ -1,23 +1,21 @@
 import {
-  INVITABLE_ROLES,
   invitableRole,
   MEMBER_MANAGER_ROLES,
-  WORKSPACE_ROLES,
   workspaceRole,
 } from '@tamery/shared/workspace'
-import { Effect, Schema } from 'effect'
-import isEmail from 'validator/lib/isEmail.js'
+import { Effect } from 'effect'
+import { z } from 'zod'
 
 import { auth } from '~/lib/auth'
 import { authMiddleware, orpc } from '~/orpc'
 
 import { syncMembership } from './membership'
 
-const workspaceId = Schema.String.check(Schema.isUUID(7))
+const workspaceId = z.uuid({ version: 'v7' })
 
 export const members = orpc
   .use(authMiddleware)
-  .input(Schema.Struct({ workspaceId }))
+  .input(z.object({ workspaceId }))
   .effect(function* membersHandler({ context: { headers, user }, input }) {
     const query = { organizationId: input.workspaceId }
     const { members: rows } = yield* Effect.promise(() =>
@@ -58,17 +56,7 @@ export const members = orpc
 
 export const invite = orpc
   .use(authMiddleware)
-  .input(
-    Schema.Struct({
-      email: Schema.String.check(
-        Schema.makeFilter((value: string) => isEmail(value), {
-          expected: 'an email address',
-        })
-      ),
-      role: Schema.Literals(INVITABLE_ROLES),
-      workspaceId,
-    })
-  )
+  .input(z.object({ email: z.email(), role: invitableRole, workspaceId }))
   .effect(function* inviteHandler({ context: { headers }, input }) {
     yield* Effect.promise(() =>
       auth.api.createInvitation({
@@ -84,7 +72,7 @@ export const invite = orpc
 
 export const cancelInvitation = orpc
   .use(authMiddleware)
-  .input(Schema.Struct({ invitationId: Schema.String }))
+  .input(z.object({ invitationId: z.string() }))
   .effect(function* cancelInvitationHandler({ context: { headers }, input }) {
     yield* Effect.promise(() =>
       auth.api.cancelInvitation({ body: input, headers })
@@ -93,7 +81,7 @@ export const cancelInvitation = orpc
 
 export const removeMember = orpc
   .use(authMiddleware)
-  .input(Schema.Struct({ memberId: Schema.String, workspaceId }))
+  .input(z.object({ memberId: z.string(), workspaceId }))
   .effect(function* removeMemberHandler({ context: { headers }, input }) {
     const removed = yield* Effect.promise(() =>
       auth.api.removeMember({
@@ -110,13 +98,7 @@ export const removeMember = orpc
 
 export const updateMemberRole = orpc
   .use(authMiddleware)
-  .input(
-    Schema.Struct({
-      memberId: Schema.String,
-      role: Schema.Literals(WORKSPACE_ROLES),
-      workspaceId,
-    })
-  )
+  .input(z.object({ memberId: z.string(), role: workspaceRole, workspaceId }))
   .effect(function* updateMemberRoleHandler({ context: { headers }, input }) {
     const member = yield* Effect.promise(() =>
       auth.api.updateMemberRole({
@@ -134,7 +116,7 @@ export const updateMemberRole = orpc
 
 export const leave = orpc
   .use(authMiddleware)
-  .input(Schema.Struct({ workspaceId }))
+  .input(z.object({ workspaceId }))
   .effect(function* leaveHandler({ context: { headers, user }, input }) {
     yield* Effect.promise(() =>
       auth.api.leaveOrganization({
