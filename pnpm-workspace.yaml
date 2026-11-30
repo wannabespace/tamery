@@ -6,6 +6,7 @@ minimumReleaseAge: 4320
 minimumReleaseAgeExclude:
   - kysely@0.29.8
   - motion-panels@0.7.0
+  - permix@4.5.0
 packages:
   - packages/*
   - apps/*
@@ -135,7 +136,7 @@ catalog:
   nitro: 3.0.260903-beta
   npm-run-all2: ^9.1.0
   oracledb: ^26.0.0
-  permix: ^4.4.1
+  permix: ^4.5.0
   pg: ^8.23.1
   playwright: ^1.65.1
   portless: ^0.18.1

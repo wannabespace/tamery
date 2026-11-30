@@ -8,6 +8,7 @@ import {
   CUSTOM_ENDPOINT,
   TAMERY_CREDITS,
 } from '@tamery/shared/ai-provider'
+import type { PaidCallsBusy } from '@tamery/shared/errors/billing'
 import {
   and,
   asc,
@@ -26,7 +27,6 @@ import { Db } from '~/platform/db'
 
 import { AiUsage } from './ai-usage'
 import { Credits } from './credits'
-import type { PaidCallsBusy } from './errors'
 import type { Subscription } from './subscription'
 
 const COLUMNS = {

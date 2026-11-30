@@ -3,6 +3,12 @@ import { type } from 'arktype'
 import { columnKind } from './column-kind'
 import { Dialect } from './enums/connection-type'
 import { ShareRefresh } from './enums/share-refresh'
+import {
+  ShareLocked,
+  ShareNotFound,
+  TooManyPasswordAttempts,
+  WrongSharePassword,
+} from './errors/shares'
 import { activeFilter } from './filters'
 
 export const SHARE_PAGE_SIZE = 100
@@ -20,16 +26,14 @@ const orderDirection = type('"ASC" | "DESC"')
 export const shareToken = type('string.hex == 64')
 
 export const shareAccessErrors = {
-  LOCKED: { message: 'This table needs a password.' },
-  NOT_FOUND: { message: 'This table is not shared anymore.' },
+  [ShareLocked.code]: ShareLocked,
+  [ShareNotFound.code]: ShareNotFound,
 }
 
 export const shareUnlockErrors = {
-  NOT_FOUND: shareAccessErrors.NOT_FOUND,
-  TOO_MANY_ATTEMPTS: {
-    message: 'Too many wrong passwords. Try again in a few minutes.',
-  },
-  WRONG_PASSWORD: { message: 'That password is not right.' },
+  [ShareNotFound.code]: ShareNotFound,
+  [TooManyPasswordAttempts.code]: TooManyPasswordAttempts,
+  [WrongSharePassword.code]: WrongSharePassword,
 }
 
 const shareView = type({

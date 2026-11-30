@@ -10,7 +10,6 @@ export {
   chatModelVariations,
   DEFAULT_CHAT_MODEL,
   getCompactAt,
-  MODEL_UNAVAILABLE_MESSAGE,
   models,
   resolveChatEffort,
   resolveCompactAt,

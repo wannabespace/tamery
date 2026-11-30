@@ -274,9 +274,6 @@ export const chatModelsFor = (
     providers.some((provider) => servesModel(provider, model))
   )
 
-export const MODEL_UNAVAILABLE_MESSAGE =
-  'None of your providers runs this model. Pick another model or Auto.'
-
 export interface ChatRouting {
   auto: boolean
   fast: boolean

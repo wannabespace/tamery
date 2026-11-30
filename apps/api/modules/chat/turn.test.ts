@@ -32,7 +32,6 @@ const markStopped = mock(() => Effect.void)
 
 const { ChatStream } = await import('@tamery/ai/features')
 const { AiProviders, Credits } = await import('~/modules/billing')
-const { mapTaggedErrors } = await import('~/orpc/errors')
 const { BackgroundWork } = await import('~/platform/background')
 const { Attachments } = await import('./attachments')
 const { ChatCompaction } = await import('./compaction')
@@ -82,21 +81,18 @@ const tamery = { key: 'tamery', kind: 'tamery' }
 const openRouter = { key: { provider: 'openrouter' }, kind: 'openrouter' }
 const turn = (providers: unknown[] = [tamery]) =>
   Effect.runPromise(
-    mapTaggedErrors(
-      turns.start({
-        chat: { isSubagent: false, title: 'Title' } as never,
-        chatId: 'chat',
-        payer: {
-          providers,
-          recordJev: () => mock(),
-          telemetry: () => ({}),
-        } as never,
-        persistTurn: Effect.promise(persistTurn),
-        settings: {},
-        userId: 'user',
-      }),
-      { errors: {} } as never
-    )
+    turns.start({
+      chat: { isSubagent: false, title: 'Title' } as never,
+      chatId: 'chat',
+      payer: {
+        providers,
+        recordJev: () => mock(),
+        telemetry: () => ({}),
+      } as never,
+      persistTurn: Effect.promise(persistTurn),
+      settings: {},
+      userId: 'user',
+    })
   )
 
 beforeEach(() => {

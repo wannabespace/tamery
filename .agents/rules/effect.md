@@ -5,10 +5,9 @@ Native Effect only: an Effect primitive before hand-rolled machinery (`LayerMap`
 ## Services
 
 - A module service is a `Context.Service` built from `Effect.gen` that yields its dependencies once (reference: `apps/api/modules/billing`); its methods need only per-request services.
-- A module's `index.ts` exports its services, layer and error table; other modules import only it. `runtime.ts` alone composes layers and wires live clients; `platform/*` files are tags.
-- `orpc/errors.ts` imports a module's `errors.ts` leaf, never its index: that drags services and env into every handler test.
+- A module's `index.ts` exports its services and layer; other modules import only it. `runtime.ts` alone composes layers and wires live clients; `platform/*` files are tags.
 - A service never imports a router's `events.ts` (cycle via `~/orpc` → `runtime`); publishers live in the module.
-- Functions are `Effect.fn(function* name(…))`. In a generator name a service, then call it: `const chatSession = yield* ChatSession`, `chatSession.ensureChat(…)`. Never `yield* (yield* X).method(…)` (`tamery/no-unnamed-service`), and one yield per service per generator. Elsewhere `Effect.andThen(X, (x) => …)`. Never `X.use(…)` nor data-first `Effect.flatMap(x, f)`.
+- Functions are `Effect.fn(function* name(…))`. In a generator name a service, then call it: `const chatSession = yield* ChatSession`, `chatSession.ensureChat(…)`. Never `yield* (yield* X).method(…)` (`tamery/no-restricted-syntax`), and one yield per service per generator. Elsewhere `Effect.andThen(X, (x) => …)`. Never `X.use(…)` nor data-first `Effect.flatMap(x, f)`.
 
 ## Database
 
@@ -17,7 +16,8 @@ Native Effect only: an Effect primitive before hand-rolled machinery (`LayerMap`
 
 ## Failures
 
-- A failure a caller answers is a `Schema.TaggedError` in the module's `errors.ts`, the only place tagged errors live, with a row in its error table. `effect/wrap` maps it to the procedure's declared error of that code; a new table joins `ORPC_ERRORS`.
+- A failure a caller answers is an oRPC `error(code, { message })` class with `static status` in `@tamery/shared/errors/<module>.ts`, failed as is (`Effect.fail(new X())`), never mapped. A new file joins `declaredErrors`: both sides' `ERROR_STATUS` derive from it, else its code answers 400 and the app reads a 500.
+- A failure the module recovers itself is a `Schema.TaggedError` in its `errors.ts`.
 - A union of tagged errors is `XSchema` with `type X = typeof XSchema.Type`.
 - Database, SDK and network failures are defects (`Effect.promise`); `Effect.tryPromise` only where the caller recovers.
 
@@ -26,7 +26,6 @@ Native Effect only: an Effect primitive before hand-rolled machinery (`LayerMap`
 - Handlers are `.effect(function* name(…))`; middleware that needs services is `middlewareGen`. Inputs are Effect Schema, except one built from a `@tamery/db` or shared schema (a copy drifts).
 - Every package whose emitted `.types` carry a router depends on `@orpc/contract`, else clients see `any` outputs.
 - A permission check that must precede `paidAiMiddleware` (else a refused call takes a paid slot) or guards a generator handler is `requirePermissionMiddleware`.
-- An async-generator handler runs `runtime.runPromise(mapTaggedErrors(effect, { ...options, kind: 'handler' }))`: unwrapped, a tagged failure is a 500.
 
 ## Running
 

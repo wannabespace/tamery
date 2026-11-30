@@ -17,7 +17,7 @@
     "check:agent-docs": "bun scripts/check-agent-docs.ts",
     "check:app-graph": "bun scripts/check-app-graph.ts",
     "check:css-tokens": "bun scripts/check-css-tokens.ts",
-    "check:deprecated": "oxlint -c oxlint.deprecated.config.ts",
+    "check:deprecated": "oxlint --type-aware -A all -D typescript/no-deprecated",
     "fix": "ultracite fix",
     "icons": "resize-images icons.config.ts",
     "test": "turbo run test",

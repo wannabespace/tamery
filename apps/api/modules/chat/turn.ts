@@ -16,22 +16,18 @@ import type {
 import { AUTO_MODEL, getCompactAt } from '@tamery/ai/models'
 import { AiFeature } from '@tamery/ai/usage'
 import type { AiProviderStatus } from '@tamery/shared/ai-provider'
+import { PaidCallsBusy } from '@tamery/shared/errors/billing'
+import { ModelUnavailable } from '@tamery/shared/errors/chat'
 import type { TelemetryOptions } from 'ai'
 import { isToolUIPart } from 'ai'
 import { Context, Effect, Layer } from 'effect'
 
-import {
-  AiProviders,
-  Credits,
-  isTamery,
-  PaidCallsBusy,
-} from '~/modules/billing'
+import { AiProviders, Credits, isTamery } from '~/modules/billing'
 import type { AiPayer } from '~/modules/billing'
 import { BackgroundWork } from '~/platform/background'
 
 import { Attachments } from './attachments'
 import { ChatCompaction } from './compaction'
-import { ModelUnavailable } from './errors'
 import { ChatPersist } from './persist'
 import type { ChatSession } from './session'
 import { ChatSuggestion } from './suggestion'
@@ -118,7 +114,7 @@ const make = Effect.gen(function* makeChatTurn() {
             ? data.payer.providers.slice(1)
             : data.payer.providers
         if (providers.length === 0) {
-          return yield* new PaidCallsBusy()
+          return yield* Effect.fail(new PaidCallsBusy())
         }
         if (data.persistTurn) {
           yield* data.persistTurn
@@ -153,7 +149,7 @@ const make = Effect.gen(function* makeChatTurn() {
           providers,
         })
         if (!pick) {
-          return yield* new ModelUnavailable()
+          return yield* Effect.fail(new ModelUnavailable())
         }
         if (yield* isStopped) {
           return yield* endStopped

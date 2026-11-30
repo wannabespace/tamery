@@ -28,7 +28,6 @@ mock.module('~/lib/resend', () => ({ sendEmail: () => Promise.resolve(true) }))
 mock.module('./publishers', () => ({ chatsPublisher: {} }))
 
 const { ChatSession } = await import('./session')
-const { mapTaggedErrors } = await import('~/orpc/errors')
 const { SafeEntries } = await import('~/modules/safe-storage')
 
 const chatSession = await ManagedRuntime.make(
@@ -52,12 +51,7 @@ const session = {
   connectionResourceId: 'resource',
   userId: 'member',
 }
-const ensureChat = () =>
-  Effect.runPromise(
-    mapTaggedErrors(chatSession.ensureChat(session), {
-      errors: {},
-    } as never)
-  )
+const ensureChat = () => Effect.runPromise(chatSession.ensureChat(session))
 
 test('a concurrent chat insert requires a matching owner and resource', async () => {
   findFirst.mockResolvedValue(undefined)

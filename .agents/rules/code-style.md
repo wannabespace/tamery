@@ -1,15 +1,16 @@
 # Code standards (Ultracite)
 
-Ultracite (Oxlint + Oxfmt): `pnpm run check`, `pnpm run fix`, per file `pnpm oxlint --fix` + `pnpm oxfmt`. CI also runs `pnpm run check:deprecated` (type-aware `no-deprecated`) and `check:css-tokens`.
+Ultracite (Oxlint + Oxfmt): `pnpm run check`, `pnpm run fix`, per file `pnpm oxlint --fix` + `pnpm oxfmt`. CI also runs `pnpm run check:deprecated` (the same config with `--type-aware`, narrowed to `typescript/no-deprecated`: the preset's other type-aware rules are thousands of findings and 8× slower) and `check:css-tokens`.
 
 - `oxlint.config.ts` turns a rule off only where the preset contradicts this repo, reason inline; a failing rule is a defect to fix. Find unused disables with `--report-unused-disable-directives`.
+- A ban an AST selector can express is a `tamery/no-restricted-syntax` entry (ESLint's `no-restricted-syntax`, which oxlint lacks), never a new plugin rule. An override replaces its whole option list, so restate it from the shared arrays.
 - Lint vetoes: three-way values are an `if` chain (`no-nested-ternary`); an `indexOf(… as HTMLElement)` cast stays (`prefer-array-index-of`); object state is `[thing, setThing]`, destructured on the next line (`hook-use-state`).
 
 ## Comments
 
 **A comment is a warning or it does not exist** (repo-wide, any file type). Write one only for a constraint the code hides that an innocent edit would break: a dialect or platform trap, a race or ordering, the reason for a lint or type escape, a pointer to a file that must change in sync, a security invariant, a non-obvious contract. Never when the code visibly enforces it. Rationale, what the code does, history and section headers go in names or nowhere.
 
-A kept warning is one comment starting with `WARN:` (`// WARN: …`, `/** WARN: … */`, `{/* WARN: … */}`). `tamery/no-comments` (`oxc.tamery.ts`) rejects every other comment and any directive disabling it; a lint escape's reason goes in its directive (`-- reason`).
+A kept warning is one comment starting with `WARN:` (`// WARN: …`, `/** WARN: … */`, `{/* WARN: … */}`). `tamery/no-comments` (`packages/configs/oxlint-plugin.ts`) rejects every other comment and any directive disabling it; a lint escape's reason goes in its directive (`-- reason`).
 
 ## Design-system lint (`@shadcn/lint`)
 

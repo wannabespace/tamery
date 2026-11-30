@@ -1,7 +1,7 @@
 import type { MDXProps } from 'mdx/types'
 import type { ComponentType } from 'react'
 
-// oxlint-disable-next-line tamery/no-import-meta-glob -- loads MDX post content, not feature wiring
+// oxlint-disable-next-line tamery/no-restricted-syntax -- loads MDX post content, not feature wiring
 const modules = import.meta.glob<{ default: ComponentType<MDXProps> }>(
   './content/*.mdx',
   { eager: true }

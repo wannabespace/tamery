@@ -3,6 +3,12 @@ import { RedisRateLimiter } from '@orpc/ratelimit/redis'
 import { resourceConnectionString } from '@tamery/connection/utils'
 import { getDialect } from '@tamery/shared/enums/connection-type'
 import { SyncType } from '@tamery/shared/enums/sync-type'
+import {
+  ShareLocked,
+  ShareNotFound,
+  TooManyPasswordAttempts,
+  WrongSharePassword,
+} from '@tamery/shared/errors/shares'
 import { Context, Effect, Layer } from 'effect'
 
 import { env } from '~/env'
@@ -10,13 +16,6 @@ import { safeEqual } from '~/lib/safe-equal'
 import { EncryptionKeys, Workspaces } from '~/modules/workspaces'
 import { Db } from '~/platform/db'
 import { Redis } from '~/platform/redis'
-
-import {
-  ShareLocked,
-  ShareNotFound,
-  TooManyPasswordAttempts,
-  WrongSharePassword,
-} from './errors'
 
 const PASSWORD_WINDOW_MS = 10 * 60 * 1000
 
@@ -75,7 +74,7 @@ const make = Effect.gen(function* makeShareAccess() {
         // WARN: Revoking a demoted author's shares can race their creation, so every read re-checks the role.
         !(yield* workspaces.isEditor(share.userId, connection.workspaceId))
       ) {
-        return yield* new ShareNotFound()
+        return yield* Effect.fail(new ShareNotFound())
       }
 
       // WARN: Signed over the hash, so a password change turns away viewers who unlocked with the old one.
@@ -92,7 +91,7 @@ const make = Effect.gen(function* makeShareAccess() {
         const { passwordHash } = share
         const { unlock } = input
         if (!unlock) {
-          return yield* new ShareLocked()
+          return yield* Effect.fail(new ShareLocked())
         }
         const byClient = yield* Effect.promise(() =>
           passwordAttempts.byClient.limit(
@@ -100,20 +99,20 @@ const make = Effect.gen(function* makeShareAccess() {
           )
         )
         if (!byClient.success) {
-          return yield* new TooManyPasswordAttempts()
+          return yield* Effect.fail(new TooManyPasswordAttempts())
         }
         const byShare = yield* Effect.promise(() =>
           passwordAttempts.byShare.limit(share.id)
         )
         if (!byShare.success) {
-          return yield* new TooManyPasswordAttempts()
+          return yield* Effect.fail(new TooManyPasswordAttempts())
         }
         if (
           !(yield* Effect.promise(() =>
             Bun.password.verify(unlock.password, passwordHash)
           ))
         ) {
-          return yield* new WrongSharePassword()
+          return yield* Effect.fail(new WrongSharePassword())
         }
       }
 
