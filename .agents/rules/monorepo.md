@@ -22,7 +22,7 @@ Setup is in `README.md`, commands in the root `package.json`. Traps:
 - Branch from and target `main`; the `conar` branch is the legacy Conar app and takes Conar fixes only.
 - `pnpm dev` opens an interactive picker; `pnpm run dev -a` skips it.
 - Billing and Postgres executor tests need a real Postgres: `TEST_DATABASE_URL`, else the `docker:start` server.
-- `apps/app` runs `bun test --isolate` (`mock.module` leaks across files). A module reading `window` at load gets it set before a dynamic `import()`.
+- `apps/app` and `apps/desktop` run `bun test --isolate` (`mock.module` leaks across files). A module reading `window` at load gets it set before a dynamic `import()`.
 - A dead backend shows as a **CORS error** (portless's 502). `bun --watch` stays down after a crash and ignores `node_modules`: restart `dev` after installing a missing package.
 - Bun calling a portless HTTPS URL outside `portless run` needs `--use-system-ca`; an Electron utility process needs `NODE_USE_SYSTEM_CA=1` (it ignores `execArgv`).
 - `.env` files are gitignored, created by `scripts/setup-dev.ts` and never overwritten (a worktree copies the main checkout's): to resync, delete them and rerun it.

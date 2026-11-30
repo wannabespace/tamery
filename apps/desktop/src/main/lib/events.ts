@@ -25,8 +25,9 @@ import { runtime } from './runtime'
 import { pickSshKeyFile } from './ssh-key-file'
 import { autoUpdater } from './todesktop'
 
-const loadLocalDatabases = () =>
-  import('@tamery/connection/local-databases/find')
+const loadLocalDatabases = Effect.promise(
+  () => import('@tamery/connection/local-databases/find')
+)
 
 const openAtLogin = {
   get: () => {
@@ -98,13 +99,12 @@ const makeElectron = Effect.gen(function* makeElectron() {
     deviceEncryption: yield* DeviceEncryption,
     localDatabases: {
       find: Effect.andThen(
-        Effect.promise(loadLocalDatabases),
+        loadLocalDatabases,
         ({ localDatabases }) => localDatabases.find
       ),
       unlock: (connectionString: string) =>
-        Effect.andThen(
-          Effect.promise(loadLocalDatabases),
-          ({ localDatabases }) => localDatabases.unlock(connectionString)
+        Effect.andThen(loadLocalDatabases, ({ localDatabases }) =>
+          localDatabases.unlock(connectionString)
         ),
     },
     localSkills,
