@@ -22,7 +22,7 @@ export const ToolCardHeader = ({
       {icon}
     </span>
     <span className="min-w-0 truncate font-medium">{title}</span>
-    <span className="text-muted-foreground ml-auto flex shrink-0 items-center gap-1.5 pr-1.5 tabular-nums">
+    <span className="text-muted-foreground ml-auto flex min-w-0 items-center gap-1.5 pr-1.5 tabular-nums">
       {status}
     </span>
     {actions && <div className="flex shrink-0 items-center">{actions}</div>}

@@ -30,6 +30,7 @@ Upstream traps and the house answer to each. Read before debugging a kit compone
 - `Field`/`FieldGroup` spacing is variants; a call-site `gap-*` means the wrong variant.
 - `DialogFooter` is outside the `<form>`: the form gets an `id`, the button `form="<id>"`. `Form` sets `noValidate`.
 - A dialog's column grows to its widest child's min-content: children holding truncated text need `min-w-0`.
+- A header slot holding text beside buttons is `min-w-0`, never `shrink-0`: a `shrink-0` slot with a long note pushes its buttons out of the card (the safe storage note on a Run card).
 - Field errors show once `isBlurred`: custom controls forward `onBlur` to `field.handleBlur`.
 - A router blocker sees Back only after `popstate`; a library limit.
 - `<label for>` cannot name a `div` trigger: use `aria-labelledby`.
