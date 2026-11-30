@@ -3,6 +3,7 @@ import { Cause, Context, Effect, Exit, Fiber, FiberMap, Layer } from 'effect'
 
 import type { DriverError } from '../errors/errors'
 import { isDriverError } from '../errors/errors'
+import { toDriverError } from '../errors/to-driver-error'
 import { driverCall } from './driver'
 
 const key = (connectionString: string, queryId: string) =>
@@ -10,6 +11,7 @@ const key = (connectionString: string, queryId: string) =>
 
 const make = Effect.gen(function* makeRunningQueries() {
   const running = yield* FiberMap.make<string>()
+  const watch = yield* FiberMap.runtime(running)()
 
   // WARN: The caller reads the driver's promise, not the fiber: the driver's own cancel error ("canceling statement due to user request") is the answer, and the connection is free only once that promise settles, so an interrupted caller sends the cancel and still waits for it before its scope releases the connection.
   const run = <A>(
@@ -26,25 +28,26 @@ const make = Effect.gen(function* makeRunningQueries() {
     start: () => Promise<A>
   ) =>
     Effect.uninterruptibleMask((restore) => {
+      const id = queryId && key(connectionString, queryId)
+      // WARN: Checked, started and registered in one synchronous step: a second run of an id that is still running would otherwise take over the first one's cancel.
+      if (id && FiberMap.hasUnsafe(running, id)) {
+        return Effect.fail(
+          toDriverError(dialect, new Error('This query is already running.'))
+        )
+      }
       const pending = start()
       const settled = Effect.promise(() => Promise.allSettled([pending]))
       const answer = restore(driverCall(dialect, () => pending))
-      if (!queryId) {
+      if (!id) {
         return answer.pipe(Effect.ensuring(settled))
       }
-      const id = key(connectionString, queryId)
-      return FiberMap.run(
-        running,
+      const query = watch(
         id,
-        settled.pipe(Effect.onInterrupt(() => Effect.orDie(cancel))),
-        { onlyIfMissing: true }
-      ).pipe(
-        Effect.andThen((query) =>
-          answer.pipe(
-            Effect.onInterrupt(() => FiberMap.remove(running, id)),
-            Effect.ensuring(Fiber.await(query))
-          )
-        ),
+        settled.pipe(Effect.onInterrupt(() => Effect.orDie(cancel)))
+      )
+      return answer.pipe(
+        Effect.onInterrupt(() => FiberMap.remove(running, id)),
+        Effect.ensuring(Fiber.await(query)),
         Effect.ensuring(settled)
       )
     })
