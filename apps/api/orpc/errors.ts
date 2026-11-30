@@ -2,11 +2,11 @@ import type { EffectWrapOptions } from '@orpc/effect'
 import { ORPCError } from '@orpc/server'
 import { Effect, Predicate } from 'effect'
 
-import { billingErrors } from '~/modules/billing'
+import { billingErrors } from '~/modules/billing/errors'
 import { chatErrors } from '~/modules/chat/errors'
 import { connectionsErrors } from '~/modules/connections/errors'
 import { queriesErrors } from '~/modules/queries/errors'
-import { sharesErrors } from '~/modules/shares'
+import { sharesErrors } from '~/modules/shares/errors'
 import type { ORPCErrorTable } from '~/platform/orpc-error'
 
 import { permissionErrors } from './permissions'
