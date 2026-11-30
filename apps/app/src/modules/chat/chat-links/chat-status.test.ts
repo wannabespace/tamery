@@ -1,0 +1,52 @@
+import { expect, test } from 'bun:test'
+
+import type { AppUIMessage } from '@tamery/ai/message'
+
+import { getChatStatus } from './chat-status'
+
+const answer: AppUIMessage = {
+  id: 'a',
+  parts: [{ text: 'Done.', type: 'text' }],
+  role: 'assistant',
+}
+const asked: AppUIMessage = {
+  id: 'u',
+  parts: [{ text: 'Count orders', type: 'text' }],
+  role: 'user',
+}
+const pending: AppUIMessage = {
+  ...answer,
+  parts: [
+    {
+      input: { connectionId: 'c', resource: null, statement: 'delete' },
+      state: 'input-available',
+      toolCallId: 't',
+      type: 'tool-execute',
+    },
+  ],
+}
+
+const status = (
+  last: AppUIMessage | null,
+  { errored = false, running = false } = {}
+) => getChatStatus({ errored, last, running })
+
+test('a live turn is running whatever the transcript says', () => {
+  expect(status(asked, { running: true })).toBe('running')
+  expect(status(pending, { running: true })).toBe('running')
+})
+
+test('a change or question left for the user is waiting', () => {
+  expect(status(pending)).toBe('waiting')
+})
+
+test('a question with no answer and no live turn failed', () => {
+  expect(status(asked)).toBe('failed')
+  expect(status(answer, { errored: true })).toBe('failed')
+})
+
+test('a stopped turn is stopped, an answered one done', () => {
+  expect(status({ ...asked, metadata: { stopped: true } })).toBe('stopped')
+  expect(status(answer)).toBe('done')
+  expect(status(null)).toBe('done')
+})

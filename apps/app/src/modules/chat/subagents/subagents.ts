@@ -15,9 +15,9 @@ import { awaitsUser } from '../tools/chat-tool-types'
 import { setSubagentStatus, subagentsStore } from './subagents-store'
 
 const MAX_RUNNING = 4
-const ANSWER_LIMIT = 8000
+export const ANSWER_LIMIT = 8000
 
-const lastStep = (message: AppUIMessage) =>
+export const lastStep = (message: AppUIMessage) =>
   message.parts.slice(
     message.parts.findLastIndex((part) => part.type === 'step-start') + 1
   )

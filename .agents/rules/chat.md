@@ -21,12 +21,14 @@
 ## Tools and approvals
 
 - **Tools run in the window, never on the server** (`chatTools` have no `execute`). **One window answers each tool call**, claimed through `ai.claimToolCall` before reading, running, skipping or answering it.
+- **A read outlives its window, a change never**: a read's claim is short and renewed while it runs, so another window answers a read the desktop app left; a change's claim lasts an hour (it may have committed). A call this app cannot reach waits with its reason (`heldToolCallsStore`), never failing or hanging silently.
 - A schema the AI SDK reads goes through `toAiSchema` (JSON Schema and validation both); numbers are `Schema.Finite` (`Number` admits `"NaN"` strings) and an empty input is `Schema.Record(Schema.String, Schema.Never)` (`Struct({})` is no object schema).
 - `ask_user` and `execute` are never answered automatically. Model context keeps `ignoreIncompleteToolCalls`, or an unanswered call fails every later turn.
 - An agent statement's `kind` comes from its text (`prepareRead`/`prepareWrite`), never the prompt; approvals read it, never re-derive. Every agent result goes through `toToolOutput`.
 - **The approval judge reads only the server's copy**: statement, connection and request come from the stored chat, never the client; `persistToolOutputs` never takes a tool input from the window. A refusal or failure leaves the change to the user.
 - The chat is Pro only (or own key) and acts as the signed-in user, ignoring MCP's per-connection access. A chat changes only its own connection: `chatToolRuns.answer` refuses others before **Run** renders, Auto included.
 - Subagents are one level deep, at most `MAX_RUNNING` at once per chat, and never get `ask_user` or `spawn_agent`; their changes are approved like any other.
+- `message_chat` is one hop: a `data-sender` turn or subagent never gets it, and the judge never approves a change it asked for.
 
 ## Untrusted data
 

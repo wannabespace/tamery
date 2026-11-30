@@ -108,8 +108,10 @@ export const judgeStatement = orpc
           : []
       )
       .map(({ answer, question }) => `${question} ${answer.join(', ')}`)
-    const asks = textFromMessage(messages[asked] ?? { parts: [] })
-    if (!asks) {
+    const asking = messages[asked] ?? { parts: [] }
+    const asks = textFromMessage(asking)
+    // WARN: Another chat's agent wrote a relayed message, so it is no request of the user's to approve a change against.
+    if (!asks || asking.parts.some((part) => part.type === 'data-sender')) {
       return null
     }
     const request = [asks, ...answers].join('\n').slice(0, REQUEST_LIMIT)

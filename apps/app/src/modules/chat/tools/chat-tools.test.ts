@@ -41,7 +41,19 @@ mock.module('~/core/collections', () => ({
   }),
 }))
 
-const { chatToolRuns, decidedElsewhereStore } = await import('./chat-tools')
+const LOCAL_ONLY = 'local-only'
+const NOT_IN_WEB = 'Open it in the desktop app.'
+mock.module('./reachability', () => ({
+  getUnreachableReason: (input: { connectionId?: string }) =>
+    Promise.resolve(
+      input.connectionId === LOCAL_ONLY
+        ? { connectionId: LOCAL_ONLY, reason: NOT_IN_WEB }
+        : null
+    ),
+}))
+
+const { chatToolRuns, decidedElsewhereStore, heldToolCallsStore } =
+  await import('./chat-tools')
 
 const target = { connectionId: 'connection', resource: null }
 
@@ -270,4 +282,72 @@ test('Run rechecks the connection of a restored pending statement', async () => 
   })
 
   expect(write).not.toHaveBeenCalled()
+})
+
+const pendingRead = (toolCallId: string, connectionId: string) => {
+  const input = { connectionId, resource: null, statement: 'select 1' }
+  const transcript: AppUIMessage[] = [
+    {
+      id: 'ask',
+      parts: [{ text: 'Count orders', type: 'text' }],
+      role: 'user',
+    },
+    {
+      id: `answer-${toolCallId}`,
+      parts: [
+        { type: 'step-start' },
+        { input, state: 'input-available', toolCallId, type: 'tool-query' },
+      ],
+      role: 'assistant',
+    },
+  ]
+  const part = transcript[1]?.parts[1]
+  if (part?.type !== 'tool-query') {
+    throw new Error('unreachable')
+  }
+  return { part, transcript }
+}
+
+test('a read the desktop app left unanswered runs once here and the turn continues', async () => {
+  read.mockClear()
+  const { part, transcript } = pendingRead('left-behind', 'connection')
+  const { chat, sent } = createChat([])
+  const resume = () =>
+    chatToolRuns.resume({
+      chat,
+      connectionResourceId: 'resource',
+      part,
+      transcript,
+    })
+
+  await Promise.all([resume(), resume()])
+  await Bun.sleep(10)
+
+  expect(read).toHaveBeenCalledTimes(1)
+  expect(sent).toHaveLength(1)
+  expect(sent[0]?.at(-1)?.parts.at(-1)).toMatchObject({
+    state: 'output-available',
+    toolCallId: 'left-behind',
+  })
+})
+
+test('a read this app cannot reach waits with its reason instead of failing or hanging', async () => {
+  read.mockClear()
+  const { part, transcript } = pendingRead('needs-desktop', LOCAL_ONLY)
+  const { chat, sent } = createChat([])
+
+  await chatToolRuns.resume({
+    chat,
+    connectionResourceId: 'resource',
+    part,
+    transcript,
+  })
+  await Bun.sleep(10)
+
+  expect(read).not.toHaveBeenCalled()
+  expect(sent).toHaveLength(0)
+  expect(heldToolCallsStore.get()['needs-desktop']).toEqual({
+    connectionId: LOCAL_ONLY,
+    reason: NOT_IN_WEB,
+  })
 })

@@ -18,7 +18,8 @@ const SETUP_SECONDS = 300
 const STREAM_SECONDS = 3600
 const SETUP_WAIT_MS = 30_000
 const SETUP_POLL_MS = 250
-const TOOL_CALL_CLAIM_SECONDS = 3600
+/** WARN: A read's claim is renewed while it runs (`TOOL_CALL_RENEW_MS` in the app), so a window that closes mid-read frees it this soon; a change's claim never frees early, or a committed change could run twice. */
+const TOOL_CALL_CLAIM_SECONDS = { change: 3600, read: 60 }
 
 const SWAP = `if redis.call('get', KEYS[1]) == ARGV[1] then redis.call('set', KEYS[1], ARGV[2], 'EX', ARGV[3]) return 1 end return 0`
 
@@ -95,19 +96,26 @@ const make = Effect.gen(function* makeChatStream() {
   return {
     claimToolCall: Effect.fn(function* claimToolCall(data: {
       chatId: string
+      kind: keyof typeof TOOL_CALL_CLAIM_SECONDS
       toolCallId: string
       windowId: string
     }) {
+      const seconds = TOOL_CALL_CLAIM_SECONDS[data.kind]
       const callKey = `ai:tool-call:${data.chatId}:${data.toolCallId}`
       const claimed = yield* Effect.promise(() =>
         redis.set(callKey, data.windowId, {
           condition: 'NX',
-          expiration: { type: 'EX', value: TOOL_CALL_CLAIM_SECONDS },
+          expiration: { type: 'EX', value: seconds },
         })
       )
       return (
         !!claimed ||
-        (yield* Effect.promise(() => redis.get(callKey))) === data.windowId
+        (yield* Effect.promise(() =>
+          redis.eval(SWAP, {
+            arguments: [data.windowId, data.windowId, String(seconds)],
+            keys: [callKey],
+          })
+        )) === 1
       )
     }),
     /** WARN: Call before anything about the turn is written or paid for; `release` gives the claim up when setup ends without streaming. */
@@ -167,6 +175,7 @@ const make = Effect.gen(function* makeChatStream() {
           .pipe(Effect.map((value) => value === STOPPED + id)),
       }
     }),
+    isRunning: (chatId: string) => get(chatId).pipe(Effect.map(Boolean)),
     resume: Effect.fn(function* resume(chatId: string) {
       const streamId = yield* get(chatId).pipe(
         Effect.repeat({
