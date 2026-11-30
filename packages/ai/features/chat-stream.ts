@@ -47,6 +47,15 @@ const make = Effect.gen(function* makeChatStream() {
     url: env.REDIS_URL,
   }).on('error', console.error)
   const subscriber = redis.duplicate().on('error', console.error)
+  yield* Effect.addFinalizer(() =>
+    Effect.promise(() =>
+      Promise.allSettled(
+        [redis, subscriber]
+          .filter((client) => client.isOpen)
+          .map((client) => client.close())
+      )
+    )
+  )
   yield* Effect.promise(() => redis.connect())
 
   const resumable = createResumableUIMessageStream({
