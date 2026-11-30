@@ -5,7 +5,7 @@ import { z } from 'zod'
 
 import { PORTS } from './ports'
 
-// WARN: Bumping it marks every older machine outdated until it updates.
+// WARN: Bump it with any change to the machine router an older machine cannot serve; every older machine shows outdated until it updates.
 export const MACHINE_PROTOCOL = 4
 
 /** WARN: Not `localhost`: it may resolve to `::1`, where any other process can listen. */
