@@ -155,9 +155,9 @@ const FOUND_PASSWORD = 'found@secret/1'
 
 void mock.module('@tamery/connection/local-databases/find', () => ({
   localDatabases: {
-    find: () => Promise.resolve([FOUND, FOUND_WITHOUT_PASSWORD, FOUND_REMOTE]),
+    find: Effect.succeed([FOUND, FOUND_WITHOUT_PASSWORD, FOUND_REMOTE]),
     unlock: (connectionString: string) =>
-      Promise.resolve({
+      Effect.succeed({
         password: [FOUND, FOUND_REMOTE].some(
           (found) => found.connectionString === connectionString
         )

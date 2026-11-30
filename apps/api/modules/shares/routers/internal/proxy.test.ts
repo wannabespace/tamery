@@ -47,16 +47,12 @@ mock.module('~/env', () => ({ env: { PROXY_SHARED_SECRET: 'secret' } }))
 const orpc = os.$context<Context>()
 mock.module('~/orpc', () => ({
   authMiddleware: orpc.middleware(({ next }) =>
-    next({
-      context: {
-        decryptConnectionString: () => Promise.resolve(stored.connectionString),
-        user: { id: 'user' },
-      },
-    })
+    next({ context: { user: { id: 'user' } } })
   ),
   orpc,
 }))
 const { proxy } = await import('./proxy')
+const { EncryptionKeys } = await import('~/modules/workspaces')
 
 const BY_RESOURCE = { resourceId: 'resource' }
 
@@ -71,6 +67,9 @@ const resolve = (
       clientId: undefined,
       'effect/context': EffectContext.make(Stripe, null).pipe(
         EffectContext.add(Redis, {} as never),
+        EffectContext.add(EncryptionKeys, {
+          decrypt: () => Effect.succeed(stored.connectionString),
+        } as never),
         EffectContext.add(Db, {
           transaction: (run) => run,
           use: (query) => Effect.promise(() => query(db as never)),

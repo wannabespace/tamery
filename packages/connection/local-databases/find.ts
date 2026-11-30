@@ -140,21 +140,20 @@ const runtime = ManagedRuntime.make(
   LocalDatabases.layer.pipe(Layer.provide(Keychain.layer))
 )
 
-// WARN: The promise boundary for the desktop's IPC handlers and the CLI's machine router, which load this module on demand.
+const databases = runtime.contextEffect.pipe(
+  Effect.map((context) => Context.get(context, LocalDatabases))
+)
+
+// WARN: One runtime per process: `unlock` reads what `find` found, and the desktop's IPC handlers and the CLI's machine router load this module on demand.
 export const localDatabases = {
-  find: () =>
-    runtime.runPromise(
-      Effect.andThen(LocalDatabases, (databases) => databases.find)
-    ),
+  find: Effect.andThen(databases, (service) => service.find),
   unlock: (connectionString: string) =>
-    runtime.runPromise(
-      Effect.andThen(LocalDatabases, (databases) =>
-        databases.unlock(connectionString)
-      ).pipe(
-        Effect.map(({ password, withheld }) => ({
-          password: Redacted.value(password),
-          withheld,
-        }))
-      )
+    Effect.andThen(databases, (service) =>
+      service.unlock(connectionString)
+    ).pipe(
+      Effect.map(({ password, withheld }) => ({
+        password: Redacted.value(password),
+        withheld,
+      }))
     ),
 }

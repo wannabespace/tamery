@@ -5,7 +5,7 @@ import {
 import { SyncType } from '@tamery/shared/enums/sync-type'
 import { Effect, Schema } from 'effect'
 
-import { inMemberWorkspace } from '~/modules/workspaces'
+import { EncryptionKeys, inMemberWorkspace } from '~/modules/workspaces'
 import { authMiddleware, orpc } from '~/orpc'
 import { Db } from '~/platform/db'
 
@@ -75,12 +75,10 @@ export const proxy = {
         return yield* Effect.fail(errors.FORBIDDEN())
       }
 
-      const connectionString = yield* Effect.promise(() =>
-        context.decryptConnectionString({
-          encryptedText,
-          workspaceId: connection.workspaceId,
-        })
-      )
+      const connectionString = yield* (yield* EncryptionKeys).decrypt({
+        encryptedText,
+        workspaceId: connection.workspaceId,
+      })
       if (
         withoutSecrets &&
         describeConnectionString(connectionString).missingSecrets.length > 0

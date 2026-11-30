@@ -19,8 +19,6 @@ import { redis } from '~/lib/redis'
 import { sessionActivity } from '~/lib/session-activity'
 import { AiKeys, Credits, Subscriptions } from '~/modules/billing'
 import type { AiPayer, Subscription } from '~/modules/billing'
-import { EncryptionKeys } from '~/modules/workspaces'
-import { runtime } from '~/runtime'
 
 import type { Context } from './context'
 import { permissions } from './permissions'
@@ -68,14 +66,6 @@ const WORKSPACE_ERROR_MESSAGES: Partial<Record<string, string>> = {
   YOU_CANNOT_LEAVE_THE_ORGANIZATION_WITHOUT_AN_OWNER:
     'Make another member an owner first: a workspace always keeps one.',
 } satisfies Partial<Record<AuthErrorCode, string>>
-
-export const decryptConnectionString = (encrypted: {
-  encryptedText: string
-  workspaceId: string
-}) =>
-  runtime.runPromise(
-    Effect.andThen(EncryptionKeys, (keys) => keys.decrypt(encrypted))
-  )
 
 const getSession = (headers: Headers) => auth.api.getSession({ headers })
 
@@ -134,12 +124,7 @@ export const authMiddleware = logMiddleware.use(
     )
 
     try {
-      return await next({
-        context: {
-          ...session,
-          decryptConnectionString,
-        },
-      })
+      return await next({ context: session })
     } catch (error) {
       if (!isAPIError(error)) {
         throw error
@@ -213,7 +198,6 @@ const permissionsWith = ({ aiKeys: readsAiKeys }: { aiKeys: boolean }) =>
           context: {
             ...session,
             aiKeys,
-            decryptConnectionString,
             'effect/context': EffectContext.add(
               context['effect/context'],
               permissions.Tag,
