@@ -1,11 +1,11 @@
 import { searchWeb } from '@tamery/ai/features'
-import { TAMERY_ACCOUNT } from '@tamery/ai/models'
 import { logProviderError } from '@tamery/ai/provider-error'
 import { AiFeature } from '@tamery/ai/usage'
 import { chats } from '@tamery/db/schema'
 import { and, eq } from 'drizzle-orm'
 import { Effect, Schema } from 'effect'
 
+import { isTamery } from '~/modules/billing'
 import { aiPermissionsMiddleware, orpc, paidAiMiddleware } from '~/orpc'
 import { requirePermissionMiddleware } from '~/orpc/permissions'
 import { Db } from '~/platform/db'
@@ -46,28 +46,29 @@ export const webSearch = orpc
     if (!chat) {
       return yield* Effect.fail(errors.NOT_FOUND())
     }
-    const searcher = context.payer.providers.find(
-      ({ kind }) => kind !== 'endpoint'
-    )
-    if (!searcher) {
-      return yield* Effect.fail(errors.NOT_SUPPORTED())
-    }
-    return yield* searchWeb({
-      key: searcher.key,
-      query: input.query,
-      signal,
-      telemetry: context.payer.telemetry(
-        {
-          chatId: input.chatId,
-          feature: AiFeature.WebSearch,
-          userId: context.user.id,
-        },
-        () => searcher.key !== TAMERY_ACCOUNT
-      ),
-    }).pipe(
-      Effect.catch((error) => {
-        logProviderError('web search', error)
-        return Effect.fail(errors.INTERNAL_SERVER_ERROR())
-      })
-    )
+    const found = yield* context.payer
+      .answer((searcher) =>
+        searcher.kind === 'endpoint'
+          ? null
+          : searchWeb({
+              key: searcher.key,
+              query: input.query,
+              signal,
+              telemetry: context.payer.telemetry(
+                {
+                  chatId: input.chatId,
+                  feature: AiFeature.WebSearch,
+                  userId: context.user.id,
+                },
+                () => !isTamery(searcher)
+              ),
+            })
+      )
+      .pipe(
+        Effect.catchTag(['ProviderFailure', 'ProviderRefused'], (error) => {
+          logProviderError('web search', error)
+          return Effect.fail(errors.INTERNAL_SERVER_ERROR())
+        })
+      )
+    return found ?? (yield* Effect.fail(errors.NOT_SUPPORTED()))
   })

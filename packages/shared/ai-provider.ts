@@ -71,16 +71,47 @@ export const TAMERY_CREDITS = 'Tamery credits'
 
 export const CUSTOM_ENDPOINT = 'Custom endpoint'
 
-/** WARN: The model maker a known ACP adapter runs, matched in its command; an unknown agent serves Auto only. */
-const AGENT_FAMILIES = [
-  { command: 'claude', family: 'Anthropic' },
-  { command: 'gemini', family: 'Google' },
-  { command: 'codex', family: 'OpenAI' },
-] as const
+/** WARN: The model maker of a known ACP adapter, by its exact program or package name; an unknown agent serves Auto only. */
+const AGENT_FAMILIES = {
+  Anthropic: ['claude-agent-acp', 'claude-code-acp'],
+  Google: ['gemini', 'gemini-cli'],
+  OpenAI: ['codex-acp'],
+} as const
 
-export type AgentFamily = (typeof AGENT_FAMILIES)[number]['family']
+export type AgentFamily = keyof typeof AGENT_FAMILIES
 
-export const getAgentFamily = (command: string[]): AgentFamily | null =>
-  AGENT_FAMILIES.find(({ command: name }) =>
-    command.some((part) => part.toLowerCase().includes(name))
-  )?.family ?? null
+const LAUNCHERS = new Set([
+  'bun',
+  'bunx',
+  'dlx',
+  'exec',
+  'npm',
+  'npx',
+  'pnpm',
+  'pnpx',
+  'uvx',
+  'x',
+  'yarn',
+])
+
+const programName = (word: string) =>
+  (
+    word
+      .replace(/(?<=.)@[^/]*$/u, '')
+      .split(/[\\/]/u)
+      .at(-1) ?? ''
+  )
+    .toLowerCase()
+    .replace(/\.(?:cmd|exe)$/u, '')
+
+export const getAgentFamily = (command: string[]): AgentFamily | null => {
+  const program = command
+    .filter((word) => !word.startsWith('-'))
+    .map(programName)
+    .find((name) => !LAUNCHERS.has(name))
+  return (
+    (Object.keys(AGENT_FAMILIES) as AgentFamily[]).find((family) =>
+      (AGENT_FAMILIES[family] as readonly string[]).includes(program ?? '')
+    ) ?? null
+  )
+}

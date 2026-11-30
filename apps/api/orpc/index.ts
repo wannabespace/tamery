@@ -2,7 +2,6 @@ import '@orpc/effect/extensions/effect'
 import '@orpc/effect/extensions/schema'
 import { middlewareGen } from '@orpc/effect'
 import { ORPCError, os } from '@orpc/server'
-import { TAMERY_ACCOUNT } from '@tamery/ai/models'
 import {
   CLIENT_IP_HEADER,
   SESSION_NOT_FOUND_MESSAGE,
@@ -247,11 +246,12 @@ export const paidAiMiddleware = os
           offersCredits ? errors.AI_BUDGET_SPENT() : errors.NO_AI_PROVIDER()
         )
       }
-      return payer.key === TAMERY_ACCOUNT
-        ? yield* Effect.andThen(Credits, (service) =>
+      // WARN: Only a Tamery-only procedure (`permissionsMiddleware`) takes its paid slot here; a chat procedure takes one per Tamery attempt (`AiPayer.answer`, `ChatTurn`), so a busy Tamery never blocks a provider after it.
+      return context.aiProviders
+        ? yield* next({ context: { payer } })
+        : yield* Effect.andThen(Credits, (service) =>
             service.inPaidSlot(context.user.id, next({ context: { payer } }))
           )
-        : yield* next({ context: { payer } })
     })
   )
 

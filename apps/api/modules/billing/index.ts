@@ -6,7 +6,7 @@ import { Credits } from './credits'
 import { Subscriptions } from './subscription'
 import { Usage } from './usage'
 
-export { AiProviders } from './ai-providers'
+export { AiProviders, isTamery } from './ai-providers'
 export type { AiPayer, EnabledAiProvider } from './ai-providers'
 export { AiUsage } from './ai-usage'
 export { Credits } from './credits'

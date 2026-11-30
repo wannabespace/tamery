@@ -1,3 +1,4 @@
+import { TAMERY_ACCOUNT } from '@tamery/ai/models'
 import { Effect, Schema } from 'effect'
 
 import { AiProviders } from '~/modules/billing'
@@ -8,7 +9,10 @@ export const setEnabled = orpc
   .input(
     Schema.Struct({
       enabled: Schema.Boolean,
-      id: Schema.String.check(Schema.isUUID(7)),
+      id: Schema.Union([
+        Schema.String.check(Schema.isUUID(7)),
+        Schema.Literal(TAMERY_ACCOUNT),
+      ]),
     })
   )
   .effect(function* setEnabledHandler({ context, input }) {

@@ -1,10 +1,12 @@
 import { transcribe as runTranscribe } from '@tamery/ai/features'
 import { DICTATION } from '@tamery/ai/limits'
-import { dictationFor } from '@tamery/ai/models'
+import type { ChatProvider } from '@tamery/ai/models'
+import { dictationFor, TAMERY_ACCOUNT } from '@tamery/ai/models'
 import { logProviderError } from '@tamery/ai/provider-error'
 import { AiFeature } from '@tamery/ai/usage'
 import { Effect, Schema } from 'effect'
 
+import { isTamery } from '~/modules/billing'
 import { aiPermissionsMiddleware, orpc, paidAiMiddleware } from '~/orpc'
 import { requirePermissionMiddleware } from '~/orpc/permissions'
 
@@ -42,27 +44,34 @@ export const transcribe = orpc
     if (!(head.startsWith('RIFF') && head.endsWith('WAVE'))) {
       return yield* Effect.fail(errors.BAD_REQUEST())
     }
-    const { keys, providers, telemetry } = context.payer
-    const paidByTamery = keys.length === 0
-    const dictation =
-      paidByTamery && !providers.some(({ kind }) => kind === 'tamery')
+    const { answer, telemetry } = context.payer
+    const dictationOf = ({ key }: ChatProvider) => {
+      if (key === TAMERY_ACCOUNT) {
+        return dictationFor([], null)
+      }
+      return key.provider === 'endpoint'
         ? null
-        : dictationFor(keys, input.model ?? null)
-    if (!dictation) {
-      return yield* Effect.fail(errors.NOT_SUPPORTED())
+        : dictationFor([key], input.model ?? null)
     }
-    return yield* runTranscribe({
-      audio: input.audio,
-      dictation,
-      signal,
-      telemetry: telemetry(
-        { feature: AiFeature.Dictation, userId: context.user.id },
-        () => !paidByTamery
-      ),
+    const text = yield* answer((provider) => {
+      const dictation = dictationOf(provider)
+      return (
+        dictation &&
+        runTranscribe({
+          audio: input.audio,
+          dictation,
+          signal,
+          telemetry: telemetry(
+            { feature: AiFeature.Dictation, userId: context.user.id },
+            () => !isTamery(provider)
+          ),
+        })
+      )
     }).pipe(
-      Effect.catch((error) => {
+      Effect.catchTag(['ProviderFailure', 'ProviderRefused'], (error) => {
         logProviderError('dictation', error)
         return Effect.fail(errors.INTERNAL_SERVER_ERROR())
       })
     )
+    return text ?? (yield* Effect.fail(errors.NOT_SUPPORTED()))
   })

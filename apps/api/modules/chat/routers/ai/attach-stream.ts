@@ -1,10 +1,8 @@
 import { ChatStream } from '@tamery/ai/features'
 import {
-  AUTO_MODEL,
   chatEffort,
   chatModelPick,
   MODEL_UNAVAILABLE_MESSAGE,
-  servesPick,
 } from '@tamery/ai/models'
 import { Effect, Schema } from 'effect'
 
@@ -15,6 +13,7 @@ import { requirePermissionMiddleware } from '~/orpc/permissions'
 import { Db } from '~/platform/db'
 import { runtime } from '~/runtime'
 
+import { ChatPersist } from '../../persist'
 import { ChatSession } from '../../session'
 import { ChatTurn } from '../../turn'
 
@@ -50,13 +49,7 @@ export const attachStream = orpc
               },
             })
           )
-          // WARN: A question a leading coding agent took runs on the user's computer: restarting it here would answer it twice and bill the user.
-          if (
-            !owned ||
-            context.aiProviders?.find((provider) =>
-              servesPick(provider, input.model ?? AUTO_MODEL)
-            )?.kind === 'agent'
-          ) {
+          if (!owned) {
             return null
           }
 
@@ -64,6 +57,16 @@ export const attachStream = orpc
           const active = yield* chatStream.resume(input.chatId)
           if (active) {
             return active
+          }
+
+          // WARN: A question a coding agent took (`saveAgentTurn` names it on the question) runs on the user's computer: restarting it here would answer it twice and bill the user.
+          const persist = yield* ChatPersist
+          const history = yield* persist.loadMessages({
+            chatId: input.chatId,
+            userId: context.user.id,
+          })
+          if (history.at(-1)?.metadata?.provider?.kind === 'agent') {
+            return null
           }
 
           const aiProviders = yield* AiProviders

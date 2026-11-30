@@ -31,7 +31,18 @@ mock.module('~/lib/redis', () => ({ redis: {} }))
 mock.module('@orpc/ratelimit/redis', () => ({ RedisRateLimiter: mock() }))
 const passThrough = os.middleware(({ next }) => next())
 mock.module('@orpc/ratelimit', () => ({ ratelimit: () => passThrough }))
-const payer = { key: {}, recordJev: () => mock(), telemetry: () => ({}) }
+mock.module('~/modules/billing', () => ({
+  isTamery: ({ kind }: { kind: string }) => kind === 'tamery',
+}))
+let providers: { key: unknown; kind: string }[] = [
+  { key: 'tamery', kind: 'tamery' },
+]
+const payer = {
+  answer: (attempt: (provider: unknown) => Effect.Effect<unknown> | null) =>
+    providers.map(attempt).find((run) => run !== null) ?? Effect.succeed(null),
+  recordJev: () => mock(),
+  telemetry: () => ({}),
+}
 mock.module('~/orpc', () => ({
   aiPermissionsMiddleware: passThrough,
   orpc: os.$context<{ user: { id: string } }>(),
@@ -87,6 +98,7 @@ const judged = () =>
 
 beforeEach(() => {
   judge.mockClear()
+  providers = [{ key: 'tamery', kind: 'tamery' }]
 })
 
 test('the judge reads the stored call and works out its risk on the server', async () => {
@@ -161,3 +173,11 @@ test('a user message shaped like the call is never judged', async () => {
   expect(await judged()).toBeNull()
   expect(judge).not.toHaveBeenCalled()
 }, 15_000)
+
+test('the judge never runs on a custom endpoint, so the change waits for Run', async () => {
+  messages = transcript('create index on users (email)', 'connection')
+  providers = [{ key: { provider: 'endpoint' }, kind: 'endpoint' }]
+
+  expect(await judged()).toBeNull()
+  expect(judge).not.toHaveBeenCalled()
+})

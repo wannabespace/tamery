@@ -41,24 +41,33 @@ export const ENDPOINT_CONTEXT = 128_000
 export const PRIVATE_ENDPOINT_MESSAGE =
   "Tamery's servers can't reach this address. Use a public HTTPS address."
 
-export const isPublicEndpoint = async (baseUrl: string) => {
-  const url = URL.parse(baseUrl)
-  return (
-    url?.protocol === 'https:' &&
-    !url.username &&
-    !url.password &&
-    !!(await getPublicAddress(url.hostname).catch(() => null))
-  )
-}
+const publicAddress = (url: URL | null) =>
+  url?.protocol === 'https:' && !url.username && !url.password
+    ? getPublicAddress(url.hostname).catch(() => null)
+    : null
 
-/** WARN: SSRF guard for a user-supplied base URL, checked on every request with redirects refused; DNS can still rebind between this lookup and the connect (accepted, like Oracle and libsql in the proxy). */
+export const isPublicEndpoint = async (baseUrl: string) =>
+  !!(await publicAddress(URL.parse(baseUrl)))
+
+/** WARN: SSRF guard for a user-supplied base URL, on every request with redirects refused. It dials the address it just checked, keeping the name for SNI and the certificate check, so DNS cannot rebind in between; Bun's `tls.serverName`, so it runs on Bun only. */
 const publicFetch: typeof fetch = Object.assign(
   async (input: RequestInfo | URL, init?: RequestInit) => {
-    const url = input instanceof Request ? input.url : String(input)
-    if (!(await isPublicEndpoint(url))) {
+    const url = new URL(input instanceof Request ? input.url : input)
+    const address = await publicAddress(url)
+    if (!address) {
       throw new Error(PRIVATE_ENDPOINT_MESSAGE)
     }
-    return fetch(input, { ...init, redirect: 'error' })
+    const pinned = new URL(url)
+    pinned.hostname =
+      address.family === 6 ? `[${address.address}]` : address.address
+    const headers = new Headers(init?.headers)
+    headers.set('host', url.host)
+    return fetch(pinned, {
+      ...init,
+      headers,
+      redirect: 'error',
+      tls: { serverName: url.hostname },
+    })
   },
   { preconnect: fetch.preconnect }
 )
@@ -69,7 +78,10 @@ export type Dictation =
   | { kind: 'prompt'; model: LanguageModel }
   | { kind: 'transcription'; model: TranscriptionModel }
 
-type ChatLanguageModel = Parameters<typeof createRetryableModel>[0]['model']
+type ChatLanguageModel = Exclude<
+  Parameters<typeof createRetryableModel>[0]['model'],
+  string
+>
 
 interface ProviderModels {
   chat: (id: ChatModelId, routing: ChatRouting) => ChatLanguageModel

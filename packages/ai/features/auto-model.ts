@@ -77,22 +77,26 @@ type OnJevUsage = (
   rater: ChatProvider
 ) => (usage: JevUsage) => Effect.Effect<void>
 
+const previousMetadata = (messages: AppUIMessage[]) =>
+  messages.findLast((message) => message.role === 'assistant')?.metadata
+
+const unratedModel = (messages: AppUIMessage[]) => {
+  const previous = previousMetadata(messages)
+  return {
+    effort: previous?.effort ?? DEFAULT_CHAT_EFFORT,
+    model:
+      previous?.model ?? AUTO_CHAT_MODELS[STANDARD_TIER] ?? DEFAULT_CHAT_MODEL,
+  }
+}
+
 const ratedModel = Effect.fn(function* ratedModel(
   data: { messages: AppUIMessage[]; onJevUsage: OnJevUsage },
   rater: ChatProvider
 ) {
-  const previous = data.messages.findLast(
-    (message) => message.role === 'assistant'
-  )?.metadata
+  const previous = previousMetadata(data.messages)
   const turn = data.messages.at(-1)
   if (turn?.role !== 'user') {
-    return {
-      effort: previous?.effort ?? DEFAULT_CHAT_EFFORT,
-      model:
-        previous?.model ??
-        AUTO_CHAT_MODELS[STANDARD_TIER] ??
-        DEFAULT_CHAT_MODEL,
-    }
+    return unratedModel(data.messages)
   }
   const floor = previous?.model ? AUTO_CHAT_MODELS.indexOf(previous.model) : -1
   const level = yield* rate(turn, data.onJevUsage(rater), ownApiKey(rater.key))
@@ -125,20 +129,21 @@ export const pickChatModel = Effect.fn(function* pickChatModel(data: {
       : []
     return Arr.isArrayNonEmpty(candidates) ? { auto: false, candidates } : null
   }
-  let rated: ReturnType<typeof ratedModel> | null = null
-  const autoCandidate = Effect.fn(function* autoCandidate(
-    provider: ChatProvider
-  ): Effect.gen.Return<ChatCandidate> {
+  // WARN: Jev rates only for a leading Tamery or OpenRouter: rating for a fallback would send the request past a provider that may answer, and bill Tamery for it.
+  const [lead] = data.providers
+  const tier =
+    lead?.kind === 'tamery' || lead?.kind === 'openrouter'
+      ? yield* ratedModel(data, lead)
+      : unratedModel(data.messages)
+  const candidates = data.providers.map((provider): ChatCandidate => {
     if (provider.kind === 'endpoint') {
       return { effort: DEFAULT_CHAT_EFFORT, model: null, provider }
     }
     if (provider.kind === 'tamery' || provider.kind === 'openrouter') {
-      rated ??= yield* Effect.cached(ratedModel(data, provider))
-      return { ...(yield* rated), provider }
+      return { ...tier, provider }
     }
     const model = OWN_KEY_AUTO_MODELS[provider.kind]
     return { effort: resolveChatEffort(model), model, provider }
   })
-  const candidates = yield* Effect.all(data.providers.map(autoCandidate))
   return Arr.isArrayNonEmpty(candidates) ? { auto: true, candidates } : null
 })

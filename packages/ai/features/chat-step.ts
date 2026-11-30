@@ -1,3 +1,4 @@
+import type { AiProviderStatus } from '@tamery/shared/ai-provider'
 import type { ConnectionType } from '@tamery/shared/enums/connection-type'
 import { UNTRUSTED_DATA_NOTE } from '@tamery/shared/mcp'
 import { noop } from '@tamery/shared/utils'
@@ -8,7 +9,10 @@ import {
   smoothStream,
   streamText,
   toUIMessageStream,
+  wrapLanguageModel,
 } from 'ai'
+import type { LanguageModel, ModelRetryContext } from 'ai-retry'
+import { isErrorAttempt } from 'ai-retry'
 import { createRetryableModel } from 'ai-retry/language-model'
 import { Effect } from 'effect'
 import { v7 } from 'uuid'
@@ -162,6 +166,8 @@ const PROMPT_CACHE = {
 
 export interface ChatStepInput {
   abortSignal?: AbortSignal
+  /** WARN: Asked before a fallback runs; `false` skips it, as when Tamery has no free paid slot. */
+  admit?: (provider: ChatProvider) => Promise<boolean>
   auto?: boolean
   candidates: readonly [ChatCandidate, ...ChatCandidate[]]
   fast?: boolean
@@ -177,15 +183,31 @@ export interface ChatStepInput {
   telemetry?: (answering: () => ChatProvider) => TelemetryOptions
 }
 
-export const getCandidateContext = ({ model }: ChatCandidate) =>
-  model ? chatModelVariations(model).context : ENDPOINT_CONTEXT
+/** WARN: The smallest context of the candidates: history fits whichever of them ends up answering. */
+export const getCandidatesContext = (candidates: readonly ChatCandidate[]) =>
+  Math.min(
+    ...candidates.map(({ model }) =>
+      model ? chatModelVariations(model).context : ENDPOINT_CONTEXT
+    )
+  )
 
-export const getProviderStatus = (error: unknown) => {
-  const status = APICallError.isInstance(error) ? error.statusCode : null
+const REQUEST_ERRORS = new Set([400, 413, 422])
+
+/** WARN: `null` when the request, not the provider, failed (a malformed or oversized request, a stop): the provider stays as it was. */
+export const getProviderStatus = (error: unknown): AiProviderStatus | null => {
+  if (error instanceof Error && error.name === 'AbortError') {
+    return null
+  }
+  const status = APICallError.isInstance(error) ? error.statusCode : undefined
   if (status === 401 || status === 403) {
     return 'invalid'
   }
-  return status === 402 || status === 429 ? 'limited' : 'unavailable'
+  if (status === 402 || status === 429) {
+    return 'limited'
+  }
+  return status !== undefined && REQUEST_ERRORS.has(status)
+    ? null
+    : 'unavailable'
 }
 
 const stepInstructions = (data: ChatStepInput, capped: boolean) =>
@@ -221,11 +243,28 @@ export const streamChatStep = async (data: ChatStepInput) => {
   const routing = { auto: data.auto ?? false, fast: data.fast ?? false }
   const toAttempt = (candidate: ChatCandidate) => ({
     candidate,
-    model: chatModelFor(
-      candidate.model ?? DEFAULT_CHAT_MODEL,
-      routing,
-      candidate.provider.key
-    ),
+    model: wrapLanguageModel({
+      middleware: {
+        specificationVersion: 'v4',
+        transformParams: ({ params }) =>
+          Promise.resolve({
+            ...params,
+            providerOptions: {
+              ...params.providerOptions,
+              openrouter: {
+                ...params.providerOptions?.openrouter,
+                reasoning: { effort: candidate.effort },
+              },
+            },
+            reasoning: candidate.effort,
+          }),
+      },
+      model: chatModelFor(
+        candidate.model ?? DEFAULT_CHAT_MODEL,
+        routing,
+        candidate.provider.key
+      ),
+    }),
   })
   const [primary, ...rest] = data.candidates
   const first = toAttempt(primary)
@@ -236,7 +275,19 @@ export const streamChatStep = async (data: ChatStepInput) => {
   const candidateOf = (model: unknown) =>
     attempts.find((attempt) => attempt.model === model)?.candidate ??
     first.candidate
-  const { effort } = first.candidate
+  // WARN: Each fallback runs once, by row: OpenRouter and Tamery serving one model share ai-retry's provider and model id, which would count as one already tried.
+  const retries = fallbacks.map((attempt) => {
+    let tried = false
+    return async ({ current }: ModelRetryContext<LanguageModel>) => {
+      if (tried || !isErrorAttempt(current)) {
+        return
+      }
+      tried = true
+      return (await (data.admit?.(attempt.candidate.provider) ?? true))
+        ? { maxAttempts: attempts.length, model: attempt.model }
+        : undefined
+    }
+  })
   const tools = getTools(data)
   const result = streamText({
     abortSignal: data.abortSignal,
@@ -247,7 +298,7 @@ export const streamChatStep = async (data: ChatStepInput) => {
       role: 'system',
     },
     messages: await toModelMessages(
-      fitContext(data.messages, getCandidateContext(first.candidate))
+      fitContext(data.messages, getCandidatesContext(data.candidates))
     ),
     model: createRetryableModel({
       model: first.model,
@@ -260,18 +311,11 @@ export const streamChatStep = async (data: ChatStepInput) => {
         answering = candidateOf(current.model)
       },
       reset: 'never',
-      retries: fallbacks.map((attempt) => attempt.model),
+      retries,
     }),
     // WARN: By default streamText logs the whole provider error, a custom endpoint's address included; `onError` of the UI stream logs it redacted.
     onError: noop,
-    providerOptions: {
-      anthropic: PROMPT_CACHE.anthropic,
-      openrouter: {
-        ...PROMPT_CACHE.openrouter,
-        reasoning: { effort },
-      },
-    },
-    reasoning: effort,
+    providerOptions: PROMPT_CACHE,
     telemetry: data.telemetry?.(() => answering.provider),
     toolChoice: capped ? 'none' : 'auto',
     tools,

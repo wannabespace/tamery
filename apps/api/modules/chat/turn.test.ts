@@ -20,7 +20,7 @@ mock.module('@tamery/ai/features', () => ({
   compactMessages: mock(),
   generateChatTitle: mock(),
   generateNextPrompt: mock(),
-  getCandidateContext: () => 200_000,
+  getCandidatesContext: () => 200_000,
   getProviderStatus: () => 'unavailable',
   needsCompaction: () => false,
   pickChatModel: () => Effect.succeed(null),

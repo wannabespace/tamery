@@ -1,36 +1,89 @@
 import { describe, expect, mock, test } from 'bun:test'
 
 import { ConnectionType } from '@tamery/shared/enums/connection-type'
+import { APICallError } from 'ai'
 import { convertArrayToReadableStream, MockLanguageModelV4 } from 'ai/test'
 import { Effect } from 'effect'
 
 import type { AppUIMessage } from '../message'
+import type { ChatProvider } from '../models/own-key'
+import type { ChatCandidate } from './auto-model'
+
+type Behavior = 'answers' | 'fails-after-text' | 'fails-first'
+type StreamPart =
+  Awaited<
+    ReturnType<MockLanguageModelV4['doStream']>
+  >['stream'] extends ReadableStream<infer Part>
+    ? Part
+    : never
+
+const FINISH = {
+  finishReason: { raw: 'stop', unified: 'stop' },
+  type: 'finish',
+  usage: {
+    inputTokens: { cacheRead: 0, cacheWrite: 0, noCache: 1, total: 1 },
+    outputTokens: { reasoning: 0, text: 1, total: 1 },
+  },
+} as const
+
+const limited = () =>
+  new APICallError({
+    isRetryable: false,
+    message: 'limit',
+    requestBodyValues: {},
+    statusCode: 429,
+    url: 'https://provider.test',
+  })
+
+const refused = (statusCode: number) =>
+  new APICallError({
+    message: 'refused',
+    requestBodyValues: {},
+    statusCode,
+    url: 'https://provider.test',
+  })
 
 const calls: Parameters<MockLanguageModelV4['doStream']>[0][] = []
-const model = new MockLanguageModelV4({
-  doStream: (options) => {
-    calls.push(options)
-    return Promise.resolve({
-      stream: convertArrayToReadableStream([
-        { type: 'stream-start', warnings: [] },
-        {
-          finishReason: { raw: 'stop', unified: 'stop' },
-          type: 'finish',
-          usage: {
-            inputTokens: { cacheRead: 0, cacheWrite: 0, noCache: 1, total: 1 },
-            outputTokens: { reasoning: 0, text: 1, total: 1 },
-          },
-        },
-      ]),
-    })
-  },
-})
+const called: string[] = []
+const behaviors = new Map<string, Behavior>()
+// WARN: Every mock shares one provider and model id, as OpenRouter and Tamery serving one model do.
+const modelOf = (row: string) =>
+  new MockLanguageModelV4({
+    doStream: (options) => {
+      calls.push(options)
+      called.push(row)
+      const behavior = behaviors.get(row) ?? 'answers'
+      if (behavior === 'fails-first') {
+        return Promise.reject(limited())
+      }
+      return Promise.resolve({
+        stream: convertArrayToReadableStream<StreamPart>(
+          behavior === 'answers'
+            ? [
+                { type: 'stream-start', warnings: [] },
+                { id: 't', type: 'text-start' },
+                { delta: row, id: 't', type: 'text-delta' },
+                { id: 't', type: 'text-end' },
+                FINISH,
+              ]
+            : [
+                { type: 'stream-start', warnings: [] },
+                { id: 't', type: 'text-start' },
+                { delta: 'Half', id: 't', type: 'text-delta' },
+                { error: limited(), type: 'error' },
+              ]
+        ),
+      })
+    },
+  })
 
 mock.module('../models/own-key', () => ({
-  chatModelFor: () => model,
+  chatModelFor: (_id: string, _routing: unknown, key: unknown) =>
+    modelOf(typeof key === 'string' ? key : (key as { key: string }).key),
   ENDPOINT_CONTEXT: 128_000,
 }))
-const { streamChatStep } = await import('./chat-step')
+const { getCandidatesContext, getProviderStatus, streamChatStep } =
+  await import('./chat-step')
 
 const HI: AppUIMessage = {
   id: 'm1',
@@ -100,6 +153,147 @@ const NEXT: AppUIMessage = {
   parts: [{ text: 'and now?', type: 'text' }],
   role: 'user',
 }
+
+const provider = (row: string, kind: ChatProvider['kind']): ChatProvider => ({
+  id: row,
+  key:
+    kind === 'tamery'
+      ? 'tamery'
+      : { key: row, provider: kind as 'anthropic' | 'openrouter' },
+  kind,
+  name: row,
+  status: null,
+})
+
+const candidate = (
+  row: string,
+  kind: ChatProvider['kind'] = 'openrouter',
+  effort: ChatCandidate['effort'] = 'medium'
+): ChatCandidate => ({
+  effort,
+  model: 'anthropic/claude-sonnet-5.5',
+  provider: provider(row, kind),
+})
+
+const answer = async (
+  candidates: [ChatCandidate, ...ChatCandidate[]],
+  admit?: (provider: ChatProvider) => Promise<boolean>
+) => {
+  calls.length = 0
+  called.length = 0
+  const failed: [string, unknown][] = []
+  let message = null as AppUIMessage | null
+  const stream = await streamChatStep({
+    admit,
+    candidates,
+    connection: {
+      id: 'c',
+      name: 'db',
+      notes: [],
+      resource: null,
+      safeEntries: [],
+      type: ConnectionType.Postgres,
+    },
+    limits: { steps: 10, tokens: 100_000 },
+    messages: [HI],
+    onEnd: (ended) =>
+      Effect.sync(() => {
+        message = ended
+      }),
+    onError: () => 'error',
+    onProviderFailed: (failedProvider, error) =>
+      failed.push([failedProvider.id, getProviderStatus(error)]),
+  })
+  const chunks = await Array.fromAsync(stream)
+  return { called: [...called], chunks, failed, message }
+}
+
+describe('fallback', () => {
+  test('a provider failing before its first word hands the step to the next row, even serving the same model', async () => {
+    behaviors.clear()
+    behaviors.set('own-openrouter', 'fails-first')
+
+    const result = await answer([
+      candidate('own-openrouter'),
+      candidate('tamery', 'tamery'),
+    ])
+
+    expect(result.called).toEqual(['own-openrouter', 'tamery'])
+    expect(result.failed).toEqual([['own-openrouter', 'limited']])
+    expect(result.message?.metadata).toMatchObject({
+      fellBackFrom: ['own-openrouter'],
+      provider: { id: 'tamery', kind: 'tamery' },
+    })
+  })
+
+  test('a provider failing after its first word keeps its partial answer and error, never another provider', async () => {
+    behaviors.clear()
+    behaviors.set('anthropic', 'fails-after-text')
+
+    const result = await answer([
+      candidate('anthropic', 'anthropic'),
+      candidate('tamery', 'tamery'),
+    ])
+
+    expect(result.called).toEqual(['anthropic'])
+    expect(result.chunks).toContainEqual(
+      expect.objectContaining({ delta: 'Half', type: 'text-delta' })
+    )
+    expect(result.chunks).toContainEqual(
+      expect.objectContaining({ errorText: 'error', type: 'error' })
+    )
+  })
+
+  test('a fallback the payer does not admit, such as Tamery without a free slot, is skipped for the next', async () => {
+    behaviors.clear()
+    behaviors.set('anthropic', 'fails-first')
+    const admitted: string[] = []
+
+    const result = await answer(
+      [
+        candidate('anthropic', 'anthropic'),
+        candidate('tamery', 'tamery'),
+        candidate('own-openrouter'),
+      ],
+      (asked) => {
+        admitted.push(asked.id)
+        return Promise.resolve(asked.kind !== 'tamery')
+      }
+    )
+
+    expect(admitted).toEqual(['tamery', 'own-openrouter'])
+    expect(result.called).toEqual(['anthropic', 'own-openrouter'])
+    expect(result.message?.metadata?.provider?.id).toBe('own-openrouter')
+  })
+
+  test('each attempt runs at its own effort', async () => {
+    behaviors.clear()
+    behaviors.set('anthropic', 'fails-first')
+
+    await answer([
+      candidate('anthropic', 'anthropic', 'high'),
+      candidate('own-openrouter', 'openrouter', 'low'),
+    ])
+
+    expect(calls.map(({ reasoning }) => reasoning)).toEqual(['high', 'low'])
+  })
+
+  test('history fits the smallest context among the candidates', () => {
+    expect(
+      getCandidatesContext([
+        candidate('anthropic', 'anthropic'),
+        { ...candidate('endpoint'), model: null },
+      ])
+    ).toBe(128_000)
+  })
+
+  test('a request the provider refuses as malformed, or a stop, leaves its status alone', () => {
+    expect(getProviderStatus(refused(400))).toBeNull()
+    expect(getProviderStatus(new DOMException('stop', 'AbortError'))).toBeNull()
+    expect(getProviderStatus(refused(401))).toBe('invalid')
+    expect(getProviderStatus(refused(503))).toBe('unavailable')
+  })
+})
 
 describe('chat step', () => {
   test('every step gets the tools the window answers', async () => {

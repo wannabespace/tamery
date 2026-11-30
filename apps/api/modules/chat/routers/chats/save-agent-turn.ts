@@ -58,13 +58,11 @@ export const saveAgentTurn = orpc
         ...message,
         metadata: {
           ...pick(message.metadata ?? {}, ['finishedAt', 'startedAt']),
-          ...(message.role === 'assistant' && {
-            provider: {
-              id: agent.id,
-              kind: 'agent' as const,
-              name: agent.name ?? '',
-            },
-          }),
+          provider: {
+            id: agent.id,
+            kind: 'agent' as const,
+            name: agent.name ?? '',
+          },
         },
       })
     )
@@ -95,8 +93,13 @@ export const saveAgentTurn = orpc
         }
       })
     )
-    if (answer && agent.status) {
+    if (answer) {
       const aiProviders = yield* AiProviders
-      yield* aiProviders.setStatus(context.user.id, agent.id, null)
+      yield* aiProviders.recordStatus(
+        context.user.id,
+        agent.id,
+        null,
+        new Date(answer.metadata?.startedAt ?? Date.now())
+      )
     }
   })

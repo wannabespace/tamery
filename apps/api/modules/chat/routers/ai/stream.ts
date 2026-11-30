@@ -23,6 +23,8 @@ import { ChatPersist } from '../../persist'
 import { ChatSession } from '../../session'
 import { ChatTurn } from '../../turn'
 
+const MAX_AGENTS = 100
+
 const isAttachmentId = Schema.is(Schema.String.check(Schema.isUUID(7)))
 
 // WARN: Never a remote URL: the model provider would fetch it on the user's behalf.
@@ -68,7 +70,11 @@ export const stream = orpc
       messages: Schema.Array(Schema.ObjectKeyword),
       effort: Schema.optionalKey(chatEffort),
       fast: Schema.optionalKey(Schema.Boolean),
-      fellBackFrom: Schema.optionalKey(Schema.String.check(Schema.isUUID(7))),
+      fellBackFrom: Schema.optionalKey(
+        Schema.Array(Schema.String.check(Schema.isUUID(7))).check(
+          Schema.isMaxLength(MAX_AGENTS)
+        )
+      ),
       model: Schema.optionalKey(chatModelPick),
       subagent: Schema.optionalKey(
         Schema.Struct({
@@ -116,18 +122,26 @@ export const stream = orpc
           const attachments = yield* Attachments
           const chatTurn = yield* ChatTurn
           const owner = { chatId: input.chatId, userId: context.user.id }
-          const agent = context.aiProviders?.find(
-            ({ id, kind }) => kind === 'agent' && id === input.fellBackFrom
-          )
-          if (agent) {
-            const aiProviders = yield* AiProviders
+          const failed =
+            context.aiProviders?.filter(
+              ({ id, kind }) =>
+                kind === 'agent' && !!input.fellBackFrom?.includes(id)
+            ) ?? []
+          const aiProviders = yield* AiProviders
+          const since = new Date()
+          for (const agent of failed) {
             yield* background.fork(
-              aiProviders.setStatus(context.user.id, agent.id, 'unavailable')
+              aiProviders.recordStatus(
+                context.user.id,
+                agent.id,
+                'unavailable',
+                since
+              )
             )
           }
           const turnStream = yield* chatTurn.start({
             ...owner,
-            fellBackFrom: agent?.name ?? undefined,
+            fellBackFrom: failed.map(({ name }) => name ?? ''),
             chat: {
               ...chat,
               compactAt: chat.compactAt ?? context.user.chatCompactAt ?? null,

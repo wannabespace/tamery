@@ -11,6 +11,7 @@ import { additiveOnly, dialects } from '@tamery/sql'
 import { Effect, Schema } from 'effect'
 
 import { redis } from '~/lib/redis'
+import { isTamery } from '~/modules/billing'
 import { aiPermissionsMiddleware, orpc, paidAiMiddleware } from '~/orpc'
 import { requirePermissionMiddleware } from '~/orpc/permissions'
 import { Db } from '~/platform/db'
@@ -127,17 +128,26 @@ export const judgeStatement = orpc
       feature: AiFeature.ApprovalJudge,
       userId: context.user.id,
     }
-    return yield* judge({
-      additive: isSqlDialect(dialect)
-        ? additiveOnly(statement, dialects[dialect])
-        : mongoAdditiveOnly(statement),
-      dialect,
-      key: context.payer.key,
-      onJevUsage: context.payer.recordJev(scope),
-      proposal,
-      request,
-      signal,
-      statement,
-      telemetry: context.payer.telemetry(scope),
-    })
+    const additive = isSqlDialect(dialect)
+      ? additiveOnly(statement, dialects[dialect])
+      : mongoAdditiveOnly(statement)
+    // WARN: Never an endpoint: whether a change runs unreviewed is not left to an arbitrary model.
+    return yield* context.payer.answer((provider) =>
+      provider.kind === 'endpoint'
+        ? null
+        : judge({
+            additive,
+            dialect,
+            key: provider.key,
+            onJevUsage: context.payer.recordJev(scope, provider),
+            proposal,
+            request,
+            signal,
+            statement,
+            telemetry: context.payer.telemetry(
+              scope,
+              () => !isTamery(provider)
+            ),
+          })
+    )
   })

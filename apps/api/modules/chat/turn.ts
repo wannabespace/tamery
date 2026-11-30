@@ -1,7 +1,7 @@
 import {
   afterCompaction,
   ChatStream,
-  getCandidateContext,
+  getCandidatesContext,
   getProviderStatus,
   needsCompaction,
   pickChatModel,
@@ -13,14 +13,19 @@ import type {
   ChatProvider,
   PayingKey,
 } from '@tamery/ai/models'
-import { AUTO_MODEL, getCompactAt, TAMERY_ACCOUNT } from '@tamery/ai/models'
+import { AUTO_MODEL, getCompactAt } from '@tamery/ai/models'
 import { AiFeature } from '@tamery/ai/usage'
 import type { AiProviderStatus } from '@tamery/shared/ai-provider'
 import type { TelemetryOptions } from 'ai'
 import { isToolUIPart } from 'ai'
 import { Context, Effect, Layer } from 'effect'
 
-import { AiProviders, Credits, PaidCallsBusy } from '~/modules/billing'
+import {
+  AiProviders,
+  Credits,
+  isTamery,
+  PaidCallsBusy,
+} from '~/modules/billing'
 import type { AiPayer } from '~/modules/billing'
 import { BackgroundWork } from '~/platform/background'
 
@@ -31,8 +36,6 @@ import { ChatPersist } from './persist'
 import type { ChatSession } from './session'
 import { ChatSuggestion } from './suggestion'
 import { ChatTitle } from './title'
-
-const isTamery = (provider: ChatProvider) => provider.key === TAMERY_ACCOUNT
 
 const make = Effect.gen(function* makeChatTurn() {
   const background = yield* BackgroundWork
@@ -68,7 +71,7 @@ const make = Effect.gen(function* makeChatTurn() {
     start: Effect.fn(function* start(data: {
       chat: Effect.Success<ReturnType<ChatSession['Service']['ensureChat']>>
       chatId: string
-      fellBackFrom?: string
+      fellBackFrom?: string[]
       payer: AiPayer
       persistTurn?: Effect.Effect<void>
       settings: {
@@ -83,8 +86,23 @@ const make = Effect.gen(function* makeChatTurn() {
         return null
       }
       const owner = { chatId: data.chatId, userId: data.userId }
-      const paysTamery = data.payer.providers.some(isTamery)
-      let end: Effect.Effect<void> = Effect.void
+      const since = new Date()
+      const services = yield* Effect.context<never>()
+      let held = false
+      const holdTamery = Effect.suspend(() =>
+        credits.hold(data.userId, turn.id)
+      ).pipe(
+        Effect.tap((ok) =>
+          Effect.sync(() => {
+            held = ok
+          })
+        )
+      )
+      const end = Effect.suspend(() =>
+        held
+          ? Effect.asVoid(credits.release(data.userId, turn.id))
+          : Effect.void
+      )
       const { release, stopped: isStopped } = turn
       let asked: string | undefined
       const endStopped = Effect.gen(function* endStopped() {
@@ -94,13 +112,11 @@ const make = Effect.gen(function* makeChatTurn() {
         return null
       })
       return yield* Effect.gen(function* setUpTurn() {
-        const held = paysTamery && (yield* credits.hold(data.userId, turn.id))
-        if (held) {
-          end = Effect.asVoid(credits.release(data.userId, turn.id))
-        }
-        const providers = data.payer.providers.filter(
-          (provider) => held || !isTamery(provider)
-        )
+        const [lead] = data.payer.providers
+        const providers =
+          isTamery(lead) && !(yield* holdTamery)
+            ? data.payer.providers.slice(1)
+            : data.payer.providers
         if (providers.length === 0) {
           return yield* new PaidCallsBusy()
         }
@@ -147,7 +163,7 @@ const make = Effect.gen(function* makeChatTurn() {
         const compacted = yield* compactFor({
           ...owner,
           compactAt: getCompactAt(
-            getCandidateContext(first),
+            getCandidatesContext(pick.candidates),
             data.chat.compactAt
           ),
           history: sent,
@@ -157,18 +173,22 @@ const make = Effect.gen(function* makeChatTurn() {
             () => !isTamery(first.provider)
           ),
         })
-        const setStatus = (
+        const recordStatus = (
           provider: ChatProvider,
           status: AiProviderStatus | null
         ) =>
           background.fork(
-            aiProviders.setStatus(data.userId, provider.id, status)
+            aiProviders.recordStatus(data.userId, provider.id, status, since)
           )
 
         const stream = yield* turn.start({
           ...pick,
+          admit: (provider) =>
+            isTamery(provider) && !held
+              ? Effect.runPromiseWith(services)(holdTamery)
+              : Promise.resolve(true),
           connection: data.chat.connection,
-          fellBackFrom: data.fellBackFrom ? [data.fellBackFrom] : [],
+          fellBackFrom: data.fellBackFrom,
           fast: data.settings.fast,
           isSubagent: data.chat.isSubagent,
           messages: afterCompaction(sent, compacted),
@@ -179,8 +199,8 @@ const make = Effect.gen(function* makeChatTurn() {
             const answered = providers.find(
               ({ id }) => id === message.metadata?.provider?.id
             )
-            if (answered?.status && !isTamery(answered)) {
-              yield* setStatus(answered, null)
+            if (answered && !isTamery(answered)) {
+              yield* recordStatus(answered, null)
             }
             const lastPart = message.parts.at(-1)
             const isAnswered = !(lastPart && isToolUIPart(lastPart))
@@ -200,8 +220,9 @@ const make = Effect.gen(function* makeChatTurn() {
             }
           }),
           onProviderFailed: (provider, error) => {
-            if (!isTamery(provider)) {
-              Effect.runFork(setStatus(provider, getProviderStatus(error)))
+            const status = getProviderStatus(error)
+            if (status && !isTamery(provider)) {
+              Effect.runForkWith(services)(recordStatus(provider, status))
             }
           },
           summary: compacted?.summary,
