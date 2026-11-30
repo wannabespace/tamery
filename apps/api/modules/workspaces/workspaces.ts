@@ -175,9 +175,7 @@ const make = Effect.gen(function* makeWorkspaces() {
       payload: TPayload
     ) =>
       memberIds(workspaceId).pipe(
-        Effect.andThen((userIds) =>
-          Effect.promise(() => publishToUsers(publisher, userIds, [payload]))
-        )
+        Effect.map((userIds) => publishToUsers(publisher, userIds, [payload]))
       ),
     rename: (userId: string, workspaceId: string, name: string) =>
       db
