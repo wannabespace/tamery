@@ -2,6 +2,7 @@ import { beforeAll, expect, test } from 'bun:test'
 import process from 'node:process'
 
 import { eq, sql } from 'drizzle-orm'
+import { EffectDrizzleQueryError } from 'drizzle-orm/effect-core'
 import { Cause, Effect, Exit, Fiber, ManagedRuntime } from 'effect'
 import { Client } from 'pg'
 import { v7 } from 'uuid'
@@ -182,5 +183,20 @@ test('a lock held past the lock timeout fails underLock with LockTimedOut', asyn
 
   expect(Exit.isFailure(exit) && Cause.squash(exit.cause)).toMatchObject({
     _tag: 'LockTimedOut',
+  })
+})
+
+test('a unique violation dies with the SqlError reason and constraint', async () => {
+  const user = newUser()
+  await promiseDb.insert(users).values(user)
+  const exit = await runtime.runPromiseExit(
+    db.insert(users).values({ ...user, id: v7() })
+  )
+
+  const defect = Exit.isFailure(exit) ? Cause.squash(exit.cause) : undefined
+  expect(defect).toBeInstanceOf(EffectDrizzleQueryError)
+  const { cause } = defect as EffectDrizzleQueryError
+  expect(Cause.isCause(cause) && Cause.squash(cause)).toMatchObject({
+    reason: { _tag: 'UniqueViolation', constraint: 'users_email_unique' },
   })
 })
