@@ -2,6 +2,7 @@ import { beforeEach, expect, mock, spyOn, test } from 'bun:test'
 import { createHmac } from 'node:crypto'
 import process from 'node:process'
 
+import { Effect } from 'effect'
 import { Stripe } from 'stripe'
 
 const STRIPE_WEBHOOK_SECRET = 'whsec_test'
@@ -46,7 +47,7 @@ Object.assign(process.env, {
 })
 
 mock.module('~/modules/chat/encrypt-titles', () => ({
-  encryptChatTitles: () => Promise.resolve(),
+  encryptChatTitles: Effect.void,
 }))
 
 const sendEmail = mock(() => Promise.resolve({ error: null }))
