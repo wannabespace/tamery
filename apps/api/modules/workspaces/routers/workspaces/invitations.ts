@@ -7,7 +7,7 @@ import { auth } from '~/lib/auth'
 import { authMiddleware, orpc } from '~/orpc'
 import { Db } from '~/platform/db'
 
-import { syncMembership } from './membership'
+import { changeMembership } from './membership'
 
 const invitationInput = Schema.Struct({ invitationId: Schema.String })
 
@@ -49,13 +49,9 @@ export const acceptInvitation = orpc
     context: { headers, user },
     input,
   }) {
-    const accepted = yield* Effect.promise(() =>
-      auth.api.acceptInvitation({ body: input, headers })
-    ).pipe(
-      Effect.tap((joined) =>
-        syncMembership(user.id, joined.member.organizationId)
-      ),
-      Effect.uninterruptible
+    const accepted = yield* changeMembership(
+      () => auth.api.acceptInvitation({ body: input, headers }),
+      (joined) => [user.id, joined.member.organizationId]
     )
 
     return { workspaceId: accepted.member.organizationId }

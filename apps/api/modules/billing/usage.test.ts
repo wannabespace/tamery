@@ -155,11 +155,13 @@ test('a call cancelled while its unit is taken gives the unit back', async () =>
       ),
     { signal: controller.signal }
   )
-  await taking.promise
-  controller.abort()
-
-  await expect(call).rejects.toBeDefined()
-  redis.multi = multi
+  try {
+    await taking.promise
+    controller.abort()
+    await expect(call).rejects.toBeDefined()
+  } finally {
+    redis.multi = multi
+  }
   await nextTick()
   expect(answer).not.toHaveBeenCalled()
   expect(await used()).toBe(0)

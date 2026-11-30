@@ -53,6 +53,7 @@ const publisher = {
 }
 
 const { EncryptionKeys, workspacesLayer } = await import('~/modules/workspaces')
+const { BackgroundWork } = await import('~/platform/background')
 const { Db } = await import('~/platform/db')
 const { Publisher } = await import('~/platform/publisher')
 const { Connections } = await import('./connections')
@@ -60,6 +61,7 @@ const runtime = ManagedRuntime.make(
   Connections.layer.pipe(
     Layer.provideMerge(workspacesLayer),
     Layer.provideMerge(Db.layer),
+    Layer.provide(BackgroundWork.layer),
     Layer.provide(Layer.succeed(Publisher, (() => publisher) as never))
   )
 )
