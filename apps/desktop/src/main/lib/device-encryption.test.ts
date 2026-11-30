@@ -1,4 +1,4 @@
-import { expect, mock, test } from 'bun:test'
+import { afterAll, beforeEach, expect, mock, test } from 'bun:test'
 
 import { ManagedRuntime } from 'effect'
 
@@ -36,11 +36,22 @@ const { DeviceEncryption } = await import('./device-encryption')
 const runtime = ManagedRuntime.make(DeviceEncryption.layer)
 const deviceEncryption = await runtime.runPromise(DeviceEncryption)
 
-test('a key the store cannot save is reported as not created', async () => {
-  writable = false
-  expect(await runtime.runPromise(deviceEncryption.createKey)).toBe(false)
-  writable = true
+beforeEach(async () => {
   await runtime.runPromise(deviceEncryption.reset)
+  values = {}
+  writable = true
+  shouldReEncrypt = false
+})
+
+afterAll(() => runtime.dispose())
+
+test('a key the store cannot save fails creation, and the next call creates it', async () => {
+  writable = false
+  await expect(runtime.runPromise(deviceEncryption.createKey)).rejects.toThrow(
+    'ENOSPC'
+  )
+  writable = true
+  expect(await runtime.runPromise(deviceEncryption.createKey)).toBe(true)
 })
 
 test('a saved key whose rewrap cannot be saved still decrypts', async () => {
@@ -51,4 +62,5 @@ test('a saved key whose rewrap cannot be saved still decrypts', async () => {
   const restarted = ManagedRuntime.make(DeviceEncryption.layer)
   const reopened = await restarted.runPromise(DeviceEncryption)
   expect(await restarted.runPromise(reopened.decrypt(encrypted))).toBe('secret')
+  await restarted.dispose()
 })

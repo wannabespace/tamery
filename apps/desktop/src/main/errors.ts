@@ -41,8 +41,16 @@ export class KeychainLocked extends Schema.TaggedError<KeychainLocked>()(
   override readonly message = KEYCHAIN_LOCKED_ERROR
 }
 
+export class StoreWriteFailed extends Schema.TaggedError<StoreWriteFailed>()(
+  'StoreWriteFailed',
+  reported
+) {}
+
 export const copyFailed = (cause: unknown) =>
   new CopyFailed({ message: toError(cause).message })
+
+export const storeWriteFailed = (cause: unknown) =>
+  new StoreWriteFailed({ message: toError(cause).message })
 
 /** WARN: The text a cancelled copy or tool call reported when it ran on an `AbortSignal`, which the renderer and the MCP log show. */
 export const causeMessage = (cause: Cause.Cause<unknown>) =>

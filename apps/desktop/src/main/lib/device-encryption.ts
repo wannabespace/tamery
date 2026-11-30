@@ -1,8 +1,16 @@
 import { decryptWithKey, encryptWithKey } from '@tamery/shared/crypto-web'
-import { Context, Duration, Effect, Layer, Redacted, Semaphore } from 'effect'
+import {
+  Context,
+  Duration,
+  Effect,
+  Exit,
+  Layer,
+  Redacted,
+  Semaphore,
+} from 'effect'
 import { safeStorage } from 'electron'
 
-import { KeychainLocked } from '../errors'
+import { KeychainLocked, storeWriteFailed } from '../errors'
 import { createPrivateStore } from './private-store'
 
 const KEY_BYTES = 32
@@ -23,12 +31,16 @@ const importKey = (encoded: Redacted.Redacted<string>) =>
   )
 
 const saveKey = (encoded: Redacted.Redacted<string>) =>
-  Effect.tryPromise(async () => {
-    const wrapped = await safeStorage.encryptStringAsync(
-      Redacted.value(encoded)
+  Effect.tryPromise(() =>
+    safeStorage.encryptStringAsync(Redacted.value(encoded))
+  ).pipe(
+    Effect.andThen((wrapped) =>
+      Effect.try({
+        catch: storeWriteFailed,
+        try: () => store.set('wrappedKey', wrapped.toString('base64')),
+      })
     )
-    store.set('wrappedKey', wrapped.toString('base64'))
-  })
+  )
 
 // WARN: A denied prompt must read as locked, never as a wrong key, which the renderer resets.
 const unwrapKey = Effect.gen(function* unwrapKey() {
@@ -73,10 +85,11 @@ const make = Effect.gen(function* makeDeviceEncryption() {
         'base64'
       )
     )
+    // WARN: Only a keychain refusal answers false: the renderer then encrypts with its IndexedDB key for good, so a failed write must fail.
     return yield* saveKey(encoded).pipe(
       Effect.andThen(forgetKey),
       Effect.as(true),
-      Effect.orElseSucceed(() => false)
+      Effect.catchTag('UnknownError', () => Effect.succeed(false))
     )
   })
 
@@ -84,7 +97,7 @@ const make = Effect.gen(function* makeDeviceEncryption() {
   const creating = yield* Semaphore.make(1)
   const [createKey, forgetCreation] = yield* Effect.cachedInvalidateWithTTL(
     creating.withPermit(create),
-    Duration.infinity
+    (exit) => (Exit.isSuccess(exit) ? Duration.infinity : Duration.zero)
   )
 
   return {
@@ -99,7 +112,12 @@ const make = Effect.gen(function* makeDeviceEncryption() {
       ),
     reset: creating.withPermit(
       Effect.all([forgetKey, forgetCreation]).pipe(
-        Effect.andThen(Effect.sync(() => store.delete('wrappedKey')))
+        Effect.andThen(
+          Effect.try({
+            catch: storeWriteFailed,
+            try: () => store.delete('wrappedKey'),
+          })
+        )
       )
     ),
   }
