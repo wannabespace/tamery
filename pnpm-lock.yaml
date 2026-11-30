@@ -474,7 +474,7 @@ catalogs:
       specifier: ^4.4.0
       version: 4.4.0
     drizzle-kit:
-      specifier: ^1.0.0-rc.6
+      specifier: 1.0.0-rc.5-ab785fc
       version: 1.0.0-rc.5-ab785fc
     drizzle-orm:
       specifier: 1.0.0-rc.6

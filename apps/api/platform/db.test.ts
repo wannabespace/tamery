@@ -1,9 +1,19 @@
-import { beforeAll, expect, test } from 'bun:test'
+import { afterAll, beforeAll, expect, test } from 'bun:test'
 import process from 'node:process'
 
+import { PgClient } from '@effect/sql-pg'
 import { eq, sql } from 'drizzle-orm'
 import { EffectDrizzleQueryError } from 'drizzle-orm/effect-core'
-import { Cause, Effect, Exit, Fiber, ManagedRuntime } from 'effect'
+import {
+  Cause,
+  Effect,
+  Exit,
+  Fiber,
+  Layer,
+  ManagedRuntime,
+  Redacted,
+  Schedule,
+} from 'effect'
 import { Client } from 'pg'
 import { v7 } from 'uuid'
 
@@ -36,6 +46,8 @@ const { underLock } = await import('~/modules/billing/lock')
 const { Db } = await import('./db')
 const runtime = ManagedRuntime.make(Db.layer)
 const db = await runtime.runPromise(Db)
+
+afterAll(() => runtime.dispose())
 
 beforeAll(async () => {
   await migrate(promiseDb, {
@@ -134,29 +146,50 @@ test('an inner failure left unhandled rolls the whole transaction back', async (
   expect(await stored(inner.id)).toBe(0)
 })
 
-test('an interrupted transaction rolls back and frees its connection', async () => {
+test('an interrupted transaction cancels its query, rolls back and frees its connection', async () => {
   const user = newUser()
-  const after = await runtime.runPromise(
-    Effect.gen(function* interruptMidStatement() {
-      const fiber = yield* db
-        .transaction(() =>
-          Effect.andThen(
-            db.insert(users).values(user),
-            db.execute(sql`select pg_sleep(10)`)
-          )
-        )
-        .pipe(Effect.forkChild)
-      yield* Effect.sleep('200 millis')
-      yield* Fiber.interrupt(fiber)
-      return yield* Effect.forEach(
-        Array.from({ length: 20 }),
-        () => db.transaction(() => db.$count(users, eq(users.id, user.id))),
-        { concurrency: 'unbounded' }
+  const sleep = 'select pg_sleep(9.876)'
+  const single = ManagedRuntime.make(
+    Db.fromPgClient.pipe(
+      Layer.provide(
+        PgClient.layer({ maxConnections: 1, url: Redacted.make(DATABASE_URL) })
       )
-    })
+    )
   )
+  const singleDb = await single.runPromise(Db)
+  const sleeping = Effect.promise(() =>
+    promiseDb.$count(
+      sql`pg_stat_activity`,
+      sql`state = 'active' and query = ${sleep}`
+    )
+  )
+  const after = await single
+    .runPromise(
+      Effect.gen(function* interruptMidStatement() {
+        const fiber = yield* singleDb
+          .transaction(() =>
+            Effect.andThen(
+              singleDb.insert(users).values(user),
+              singleDb.execute(sql.raw(sleep))
+            )
+          )
+          .pipe(Effect.forkChild)
+        yield* sleeping.pipe(
+          Effect.repeat({
+            schedule: Schedule.spaced('20 millis'),
+            until: (count) => count === 1,
+          })
+        )
+        yield* Fiber.interrupt(fiber)
+        const count = yield* singleDb
+          .$count(users, eq(users.id, user.id))
+          .pipe(Effect.timeout('2 seconds'))
+        return { count, sleeping: yield* sleeping }
+      })
+    )
+    .finally(() => single.dispose())
 
-  expect(after.every((count) => count === 0)).toBe(true)
+  expect(after).toEqual({ count: 0, sleeping: 0 })
   expect(await stored(user.id)).toBe(0)
 })
 

@@ -16,7 +16,9 @@ export const relations = {
   ...sharesRelations,
 }
 
-export const db = drizzle(env.DATABASE_URL, {
+export const db = drizzle({
+  // WARN: Sized with the api's Effect pool (apps/api/platform/db.ts) to 10 connections per instance.
+  connection: { connectionString: env.DATABASE_URL, max: 3 },
   relations,
 })
 

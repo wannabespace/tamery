@@ -111,7 +111,8 @@ catalog:
   cross-env: ^10.1.0
   d3-dsv: ^3.0.2
   date-fns: ^4.4.0
-  drizzle-kit: ^1.0.0-rc.6
+  # WARN: Exact: kit rc.6 refuses generate and migrate until `drizzle-kit up` rewrites all 84 snapshots (v8), which breaks the api-migrate job; upgrade both together.
+  drizzle-kit: 1.0.0-rc.5-ab785fc
   # WARN: Exact: semver ranks nightlies like 1.0.0-rc.5-ab785fc above rc.6, so a caret resolves to one whose Effect types import paths effect 4 dropped.
   drizzle-orm: 1.0.0-rc.6
   # WARN: Exact: effect/encoding (Json5, Yaml) and other modules we use are @stability unstable, so a minor release may change them; bump only with their tests passing.
