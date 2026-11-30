@@ -15,7 +15,6 @@
     "@tanstack/react-router": "catalog:",
     "@tanstack/react-router-ssr-query": "catalog:",
     "@tanstack/react-start": "catalog:",
-    "arktype": "catalog:",
     "better-result": "catalog:",
     "date-fns": "catalog:",
     "motion": "catalog:",
@@ -23,7 +22,8 @@
     "posthog-js": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
-    "sonner": "catalog:"
+    "sonner": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@orpc/server": "catalog:",

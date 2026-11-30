@@ -1,7 +1,7 @@
 import { pick } from '@tamery/shared/utils'
 import { queryOptions } from '@tanstack/react-query'
 import { createServerFn } from '@tanstack/react-start'
-import { type } from 'arktype'
+import { z } from 'zod'
 
 import { api, getSessionUser } from './account.server'
 
@@ -37,5 +37,5 @@ export const getMyShares = createServerFn({ method: 'GET' }).handler(
 export type MyShare = Awaited<ReturnType<typeof getMyShares>>[number]
 
 export const stopSharing = createServerFn({ method: 'POST' })
-  .validator(type({ id: 'string.uuid' }))
+  .validator(z.object({ id: z.uuid() }))
   .handler(({ data }) => api.shares.remove(data))

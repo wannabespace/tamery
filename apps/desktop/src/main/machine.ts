@@ -1,4 +1,3 @@
-import '@tamery/shared/arktype-config'
 import { randomUUID } from 'node:crypto'
 import process from 'node:process'
 

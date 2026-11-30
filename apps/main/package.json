@@ -18,7 +18,6 @@
     "@tanstack/react-router-devtools": "catalog:",
     "@tanstack/react-router-ssr-query": "catalog:",
     "@tanstack/react-start": "catalog:",
-    "arktype": "catalog:",
     "better-auth": "catalog:",
     "better-result": "catalog:",
     "date-fns": "catalog:",
@@ -31,7 +30,8 @@
     "react-dom": "catalog:",
     "remark-gfm": "^4.0.0",
     "sonner": "catalog:",
-    "takumi-js": "catalog:"
+    "takumi-js": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@hugeicons/core-free-icons": "catalog:",

@@ -1,4 +1,3 @@
-import '@tamery/shared/arktype-config'
 import path from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'

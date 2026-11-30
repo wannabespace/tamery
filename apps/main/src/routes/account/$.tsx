@@ -1,5 +1,5 @@
 import { createFileRoute, redirect } from '@tanstack/react-router'
-import { type } from 'arktype'
+import { z } from 'zod'
 
 const SECTIONS: Partial<Record<string, string>> = {
   authentication: 'security',
@@ -9,9 +9,9 @@ const SECTIONS: Partial<Record<string, string>> = {
 }
 
 export const Route = createFileRoute('/account/$')({
-  validateSearch: type({
-    'subscription?': 'string',
-    'type?': 'string',
+  validateSearch: z.object({
+    subscription: z.string().optional(),
+    type: z.string().optional(),
   }),
   beforeLoad: ({ params, search }) => {
     const fromDesktop = search.type === 'desktop'
