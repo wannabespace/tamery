@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm'
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
+import { Effect } from 'effect'
 
 interface Version {
   id: string
@@ -10,17 +11,21 @@ interface Version {
 export const idIn = (column: AnyPgColumn, ids: string[]) =>
   sql`${column} = any(${sql.param(ids)}::uuid[])`
 
-export const syncDiff = async <TItem extends { id: string }>(opts: {
-  input: Version[]
+export const syncDiff = Effect.fn(function* syncDiff<
+  TItem extends { id: string },
+  E,
+  R,
+>(opts: {
+  input: readonly Version[]
   queries: {
-    versions: () => Promise<Version[]>
-    rows: (ids: string[]) => Promise<TItem[]>
+    versions: Effect.Effect<Version[], E, R>
+    rows: (ids: string[]) => Effect.Effect<TItem[], E, R>
   }
-}) => {
+}) {
   const clientVersions = new Map(
     opts.input.map((item) => [item.id, item.updatedAt])
   )
-  const versions = await opts.queries.versions()
+  const versions = yield* opts.queries.versions
   const changedIds = versions
     .filter(({ id, updatedAt }) => {
       const known = clientVersions.get(id)
@@ -29,7 +34,7 @@ export const syncDiff = async <TItem extends { id: string }>(opts: {
     })
     .map(({ id }) => id)
   const changed =
-    changedIds.length > 0 ? await opts.queries.rows(changedIds) : []
+    changedIds.length > 0 ? yield* opts.queries.rows(changedIds) : []
   const serverIds = new Set(versions.map(({ id }) => id))
 
   return {
@@ -39,4 +44,4 @@ export const syncDiff = async <TItem extends { id: string }>(opts: {
     newItems: changed.filter(({ id }) => !clientVersions.has(id)),
     updatedItems: changed.filter(({ id }) => clientVersions.has(id)),
   }
-}
+})

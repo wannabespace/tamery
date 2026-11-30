@@ -1,12 +1,12 @@
 import type { InferSchemaInput } from '@orpc/server'
 import { asyncIteratorObject } from '@orpc/server'
-import { db } from '@tamery/db'
 import type { Type } from 'arktype'
 import { type } from 'arktype'
 import { and, eq, getColumns } from 'drizzle-orm'
 import type { AnyPgColumn, PgTable } from 'drizzle-orm/pg-core'
 
 import { authMiddleware, orpc } from '~/orpc'
+import { Db } from '~/platform/db'
 
 import { idIn, syncDiff } from './sync-diff'
 import type { createSyncPublisher } from './sync-publisher'
@@ -26,21 +26,25 @@ export const createUserScopedSync = <
     .use(authMiddleware)
     .input(type({ id: 'string.uuid.v7', updatedAt: 'Date' }).array())
     .output(output)
-    .handler(async ({ input, context }) => {
+    .effect(function* syncHandler({ input, context }) {
+      const db = yield* Db
       const ownRows = eq(table.userId, context.user.id)
-      const { updatedItems, newItems, missingIds } = await syncDiff({
+      const { updatedItems, newItems, missingIds } = yield* syncDiff({
         input,
         queries: {
           rows: (ids) =>
-            db
-              .select({ ...getColumns(table), id: table.id })
-              .from(table)
-              .where(and(ownRows, idIn(table.id, ids))),
-          versions: () =>
-            db
+            db.use((query) =>
+              query
+                .select({ ...getColumns(table), id: table.id })
+                .from(table)
+                .where(and(ownRows, idIn(table.id, ids)))
+            ),
+          versions: db.use((query) =>
+            query
               .select({ id: table.id, updatedAt: table.updatedAt })
               .from(table)
-              .where(ownRows),
+              .where(ownRows)
+          ),
         },
       })
 

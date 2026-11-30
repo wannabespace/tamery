@@ -100,12 +100,12 @@ const makeElectron = Effect.gen(function* makeElectron() {
       find: async () => {
         const { localDatabases } = await loadLocalDatabases()
 
-        return localDatabases.find()
+        return Effect.runPromise(localDatabases.find)
       },
       unlock: async (connectionString: string) => {
         const { localDatabases } = await loadLocalDatabases()
 
-        return localDatabases.unlock(connectionString)
+        return Effect.runPromise(localDatabases.unlock(connectionString))
       },
     },
     localSkills,

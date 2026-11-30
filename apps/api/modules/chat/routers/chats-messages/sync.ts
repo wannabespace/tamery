@@ -26,28 +26,29 @@ export const sync = orpc
   .effect(function* syncHandler({ input, context }) {
     const owned = eq(chats.userId, context.user.id)
     const db = yield* Db
-    const { updatedItems, newItems, missingIds } = yield* db.use((query) =>
-      syncDiff({
-        input: [...input],
-        queries: {
-          rows: (ids) =>
+    const { updatedItems, newItems, missingIds } = yield* syncDiff({
+      input,
+      queries: {
+        rows: (ids) =>
+          db.use((query) =>
             query
               .select(getColumns(chatsMessages))
               .from(chatsMessages)
               .innerJoin(chats, eq(chatsMessages.chatId, chats.id))
-              .where(and(owned, idIn(chatsMessages.id, ids))),
-          versions: () =>
-            query
-              .select({
-                id: chatsMessages.id,
-                updatedAt: chatsMessages.updatedAt,
-              })
-              .from(chatsMessages)
-              .innerJoin(chats, eq(chatsMessages.chatId, chats.id))
-              .where(owned),
-        },
-      })
-    )
+              .where(and(owned, idIn(chatsMessages.id, ids)))
+          ),
+        versions: db.use((query) =>
+          query
+            .select({
+              id: chatsMessages.id,
+              updatedAt: chatsMessages.updatedAt,
+            })
+            .from(chatsMessages)
+            .innerJoin(chats, eq(chatsMessages.chatId, chats.id))
+            .where(owned)
+        ),
+      },
+    })
 
     const result: typeof output.infer = []
 

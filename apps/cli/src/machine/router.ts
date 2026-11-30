@@ -204,9 +204,9 @@ export const createRouter = ({
       ),
     },
     localDatabases: {
-      find: authed.handler(async () => {
-        const { localDatabases } = await loadLocalDatabases()
-        const found = await localDatabases.find()
+      find: authed.effect(function* find() {
+        const { localDatabases } = yield* Effect.promise(loadLocalDatabases)
+        const found = yield* localDatabases.find
         return found.map((database) => ({
           ...database,
           hasPassword:
@@ -226,9 +226,7 @@ export const createRouter = ({
         )
         .effect(function* keepPassword({ errors, input }) {
           const { localDatabases } = yield* Effect.promise(loadLocalDatabases)
-          const { password } = yield* Effect.promise(() =>
-            localDatabases.unlock(input.found)
-          )
+          const { password } = yield* localDatabases.unlock(input.found)
           if (
             !password ||
             !confinement.allowsFoundPassword(input.found) ||

@@ -27,11 +27,11 @@ export const sync = orpc
   .effect(function* syncHandler({ input, context }) {
     const owned = eq(chats.userId, context.user.id)
     const db = yield* Db
-    const { newItems, missingIds } = yield* db.use((query) =>
-      syncDiff({
-        input: [...input],
-        queries: {
-          rows: (ids) =>
+    const { newItems, missingIds } = yield* syncDiff({
+      input,
+      queries: {
+        rows: (ids) =>
+          db.use((query) =>
             query
               .select(getColumns(chatsMessagesParts))
               .from(chatsMessagesParts)
@@ -40,23 +40,24 @@ export const sync = orpc
                 eq(chatsMessagesParts.messageId, chatsMessages.id)
               )
               .innerJoin(chats, eq(chatsMessages.chatId, chats.id))
-              .where(and(owned, idIn(chatsMessagesParts.id, ids))),
-          versions: () =>
-            query
-              .select({
-                id: chatsMessagesParts.id,
-                updatedAt: chatsMessagesParts.updatedAt,
-              })
-              .from(chatsMessagesParts)
-              .innerJoin(
-                chatsMessages,
-                eq(chatsMessagesParts.messageId, chatsMessages.id)
-              )
-              .innerJoin(chats, eq(chatsMessages.chatId, chats.id))
-              .where(owned),
-        },
-      })
-    )
+              .where(and(owned, idIn(chatsMessagesParts.id, ids)))
+          ),
+        versions: db.use((query) =>
+          query
+            .select({
+              id: chatsMessagesParts.id,
+              updatedAt: chatsMessagesParts.updatedAt,
+            })
+            .from(chatsMessagesParts)
+            .innerJoin(
+              chatsMessages,
+              eq(chatsMessagesParts.messageId, chatsMessages.id)
+            )
+            .innerJoin(chats, eq(chatsMessages.chatId, chats.id))
+            .where(owned)
+        ),
+      },
+    })
 
     const result: typeof output.infer = []
 

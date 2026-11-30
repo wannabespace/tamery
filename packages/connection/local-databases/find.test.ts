@@ -8,6 +8,8 @@ import { createServer } from 'node:http'
 import * as os from 'node:os'
 import path from 'node:path'
 
+import { Effect } from 'effect'
+
 import { connectionParts } from '../connection-parts'
 import { connectionSecrets } from '../secrets'
 
@@ -189,7 +191,7 @@ afterAll(async () => {
 })
 
 const findIn = async (source: string, name: string) => {
-  const found = await localDatabases.find()
+  const found = await Effect.runPromise(localDatabases.find)
   const database = found.find(
     (candidate) => candidate.source === source && candidate.name === name
   )
@@ -203,7 +205,7 @@ const findIn = async (source: string, name: string) => {
 
 describe('localDatabases', () => {
   it('never puts a secret in a found connection string', async () => {
-    const found = await localDatabases.find()
+    const found = await Effect.runPromise(localDatabases.find)
     expect(found.length).toBeGreaterThan(0)
     for (const { connectionString } of found) {
       expect(connectionSecrets.stored(connectionString)).toBe(false)
@@ -212,12 +214,14 @@ describe('localDatabases', () => {
   })
 
   it('hands out a found password only through unlock, from a later source when the first saved none', async () => {
-    const found = await localDatabases.find()
+    const found = await Effect.runPromise(localDatabases.find)
     const passwords = await Promise.all(
       found
         .filter(({ source }) => source !== 'TablePlus' && source !== 'DataGrip')
         .map(async ({ connectionString, name, source }) => {
-          const { password } = await localDatabases.unlock(connectionString)
+          const { password } = await Effect.runPromise(
+            localDatabases.unlock(connectionString)
+          )
           return [`${source} ${name}`, password]
         })
     )
@@ -234,7 +238,7 @@ describe('localDatabases', () => {
   })
 
   it('says an entry has a password only when one was read with it, never asking the Keychain', async () => {
-    const found = await localDatabases.find()
+    const found = await Effect.runPromise(localDatabases.find)
     const withPassword = found.flatMap(({ hasPassword, name, source }) =>
       hasPassword ? [`${source} ${name}`] : []
     )
@@ -255,7 +259,9 @@ describe('localDatabases', () => {
 
   it('unlocks nothing for a string find never returned', async () => {
     expect(
-      await localDatabases.unlock('postgresql://me@elsewhere/app')
+      await Effect.runPromise(
+        localDatabases.unlock('postgresql://me@elsewhere/app')
+      )
     ).toEqual({ password: '', withheld: false })
   })
 

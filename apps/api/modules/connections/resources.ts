@@ -132,30 +132,23 @@ const make = Effect.gen(function* makeConnectionResources() {
       input: readonly { id: string; updatedAt: Date }[]
     ) {
       const owned = inMemberWorkspace(userId)(connections)
-      const { updatedItems, newItems, missingIds } = yield* Effect.promise(() =>
-        syncDiff({
-          input: [...input],
-          queries: {
-            rows: (ids) =>
-              Effect.runPromise(
-                db.use((query) =>
-                  userResources(query, getColumns(connectionsResources)).where(
-                    and(owned, idIn(connectionsResources.id, ids))
-                  )
-                )
-              ),
-            versions: () =>
-              Effect.runPromise(
-                db.use((query) =>
-                  userResources(query, {
-                    id: connectionsResources.id,
-                    updatedAt: connectionsResources.updatedAt,
-                  }).where(owned)
-                )
-              ),
-          },
-        })
-      )
+      const { updatedItems, newItems, missingIds } = yield* syncDiff({
+        input,
+        queries: {
+          rows: (ids) =>
+            db.use((query) =>
+              userResources(query, getColumns(connectionsResources)).where(
+                and(owned, idIn(connectionsResources.id, ids))
+              )
+            ),
+          versions: db.use((query) =>
+            userResources(query, {
+              id: connectionsResources.id,
+              updatedAt: connectionsResources.updatedAt,
+            }).where(owned)
+          ),
+        },
+      })
       return [
         ...updatedItems.map((value) => ({ type: 'update' as const, value })),
         ...newItems.map((value) => ({ type: 'insert' as const, value })),
