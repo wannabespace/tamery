@@ -7,17 +7,18 @@ import { forwarding } from '@tamery/connection/forwarding'
 import { queryLayer } from '@tamery/connection/queries/executors'
 import { querySerializer } from '@tamery/query-proxy/serializer'
 import { ORIGINS } from '@tamery/shared/origins'
-import { redactSecrets, sanitizeLogData } from '@tamery/shared/sanitize-log'
+import { redactSecrets } from '@tamery/shared/sanitize-log'
 import { Layer, ManagedRuntime } from 'effect'
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 
 import { ApiClient } from './api-client'
-import { env, nodeEnv } from './env'
+import { env } from './env'
 import { isWebOrigin } from './orpc'
 import { createContext } from './orpc/context'
 import { router } from './orpc/routers'
 import { guardedForwarding } from './public-host'
+import { logRequests } from './request-log'
 import { ShareRows } from './share-rows'
 import type { AppVariables } from './variables'
 
@@ -38,6 +39,7 @@ const handler = new RPCHandler(router, {
         return await options.next()
       } catch (error) {
         options.context.addLogData({
+          code: error instanceof ORPCError ? error.code : undefined,
           error: {
             cause: error instanceof Error ? error.cause : undefined,
             message: error instanceof Error ? error.message : String(error),
@@ -76,52 +78,7 @@ const app = new Hono<{
     })
   )
   .get('/', (c) => c.redirect(env.MAIN_URL))
-  .use('*', async (c, next) => {
-    const startTime = Date.now()
-    c.set('logEvent', {})
-
-    // oxlint-disable-next-line node/callback-return -- logging runs after the downstream handlers, so next() is awaited, not returned
-    await next()
-
-    const { status } = c.res
-    const { method } = c.req
-    const path = new URL(c.req.url).pathname
-    const userAgent = c.req.header('User-Agent')
-    const version = c.req.header('x-desktop-version')
-    const logEvent = c.get('logEvent') || {}
-
-    if (!logEvent.userId && c.req.header('user-id')) {
-      logEvent.userId = c.req.header('user-id')
-    }
-
-    const body =
-      status >= 400 ? redactSecrets(await c.res.clone().text()) : undefined
-
-    const logInfo = {
-      duration: `${Date.now() - startTime}ms`,
-      method,
-      path,
-      status,
-      ...(version ? { version } : {}),
-      ...(userAgent ? { userAgent } : {}),
-      ...sanitizeLogData({
-        ...logEvent,
-        ...(body === undefined ? {} : { body }),
-      }),
-    }
-
-    const log = JSON.stringify(
-      logInfo,
-      null,
-      nodeEnv === 'production' ? undefined : 2
-    )
-
-    if (status >= 400) {
-      console.error(log)
-    } else {
-      console.info(log)
-    }
-  })
+  .use('*', logRequests)
   .use('/rpc/*', async (c, next) => {
     const { matched, response } = await handler.handle(c.req.raw.clone(), {
       context: createContext(c, services),

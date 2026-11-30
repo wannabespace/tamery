@@ -18,10 +18,12 @@ You type the value in Settings, never in the chat, so it never reaches the AI. I
 
 ## Use an entry in the chat
 
-Ask for what you need by the entry's name, for example "add a payment with my Card". The agent writes `{{safe:Card}}` where the value goes in the statement.
+Ask for what you need by the entry's name, for example "add a payment with my Card". The agent writes `{{safe:Card}}` where the value goes in the statement, as a whole value: to put it into text, it joins the pieces, such as `'Bearer ' || {{safe:Token}}`. A statement with `{{safe:Card}}` inside a quoted string or a comment is refused.
 
 - A statement that uses an entry always waits for your **Run**, also in **Auto** mode and also when it only reads. Its card says which entries it uses.
 - On **Run**, Tamery fetches the value and puts it into the statement as a quoted value just before the statement goes to the database. The statement on the card, in the chat and in the query log keeps `{{safe:Card}}`.
-- Wherever the value comes back, in the result, an error or the query log, it reads `[safe:Card]` instead. Results stored with the chat are cleaned the same way before the agent reads them.
+- The agent gets back only the result's column names, row count and affected rows, never its rows, so it cannot read the value even in a changed form, such as base64. You see the rows on the card in the window where you ran it; elsewhere, and after a reload, the card shows the row count.
+- Wherever the value comes back to you, in the result, an error or the query log, it reads `[safe:Card]` instead.
+- On a connection that runs in the Cloud, the statement with the value passes through Tamery's query proxy on its way to the database. The proxy never logs a statement or its error.
 
 Only the Tamery chat uses safe storage. Agents connected through [MCP](/mcp/overview) cannot.

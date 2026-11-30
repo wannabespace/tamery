@@ -1,7 +1,9 @@
 import { expect, mock, test } from 'bun:test'
 
+import { ORPCError } from '@orpc/client'
+import { ConstraintViolation } from '@tamery/connection/errors/errors'
 import { Dialect } from '@tamery/shared/enums/connection-type'
-import { Effect, Exit } from 'effect'
+import { Effect, Exit, Redacted } from 'effect'
 
 import { getQueryLogsStore, logQuery } from '~/core/runtime/log'
 
@@ -108,4 +110,74 @@ test('a failure naming the value is rethrown with its name instead', async () =>
   await expect(Effect.runPromise(run)).rejects.toThrow(
     'bad card [safe:Card] near [safe:Card]'
   )
+})
+
+test('a failure keeps its class and fields with the value hidden', () => {
+  const hidden = safeEntries.hidden(Dialect.Postgres, [card])
+  const violation = safeEntries.redactedError(
+    new ConstraintViolation({
+      cause: Redacted.make(card.value),
+      clientCode: null,
+      code: null,
+      constraint: 'cards_number_key',
+      dialect: Dialect.Postgres,
+      kind: 'unique',
+      message: `Key (number)=(${card.value}) already exists`,
+      sqlState: '23505',
+      table: 'cards',
+    }),
+    hidden
+  )
+  expect(violation).toBeInstanceOf(ConstraintViolation)
+  expect(violation).toMatchObject({
+    _tag: 'ConstraintViolation',
+    kind: 'unique',
+    message: 'Key (number)=([safe:Card]) already exists',
+  })
+
+  const asked = safeEntries.redactedError(
+    new ORPCError('NEEDS_SECRETS', {
+      data: { connectionId: 'c', fields: [card.value] },
+      message: `needs ${card.value}`,
+    }),
+    hidden
+  )
+  expect(asked).toBeInstanceOf(ORPCError)
+  expect(asked).toMatchObject({
+    code: 'NEEDS_SECRETS',
+    data: { connectionId: 'c', fields: ['[safe:Card]'] },
+    message: 'needs [safe:Card]',
+  })
+})
+
+test('a placeholder inside a string or a comment is caught, a whole one is not', () => {
+  const inText = (text: string) => safeEntries.inText(text, Dialect.Postgres)
+  expect(inText("UPDATE t SET auth = 'Bearer ' || {{safe:Token}}")).toBe(false)
+  expect(inText("UPDATE t SET auth = '{{safe:Token}}'")).toBe(false)
+  expect(inText("UPDATE t SET auth = 'Bearer {{safe:Token}}'")).toBe(true)
+  expect(inText('UPDATE t SET a = 1 -- {{safe:Token}}')).toBe(true)
+  expect(inText('UPDATE t SET a = $$x {{safe:Token}}$$')).toBe(true)
+  expect(
+    safeEntries.inText(
+      "db.t.insertOne({ a: 'x {{safe:Token}}' })",
+      Dialect.MongoDB
+    )
+  ).toBe(false)
+})
+
+test('the chat gets row counts and columns, the card keeps the rows', () => {
+  const target = { connectionId: 'c', resource: null, statement }
+  const sets = [
+    {
+      affectedRows: null,
+      columns: ['b64'],
+      rows: [['NDExMQ=='], ['eA==']],
+      truncated: false,
+    },
+  ]
+  expect(safeEntries.withhold(target, sets)).toEqual([
+    { affectedRows: null, columns: ['b64'], rows: [[], []], truncated: false },
+  ])
+  expect(safeEntries.shown(target)).toEqual(sets)
+  expect(safeEntries.shown({ ...target, resource: 'other' })).toBeUndefined()
 })

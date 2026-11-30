@@ -101,9 +101,11 @@ Types come from `MachineRouter`, never a copy.
 ## Safe storage
 
 - Entries are the user's, never a workspace's: `safe_entries.value` is encrypted with `ENCRYPTION_SECRET` (`rotate:encryption-secret`). A value leaves the server only via `account.safeEntries.values`, called by the window on **Run**; never in a list, message, log or event.
-- The model sees names only and writes `{{safe:Name}}`; `core/agent/safe-entries.ts` fills it as a dialect literal only on the way to the driver. The stored, shown and logged statement keeps the placeholder.
+- The model sees names only and writes `{{safe:Name}}` as a whole value; `core/agent/safe-entries.ts` fills it as a dialect literal only on the way to the driver. The stored, shown and logged statement keeps the placeholder; `prepareWrite` refuses one inside a string or comment, which the fill would cut.
+- The filled statement passes through the Cloud proxy on a Cloud-run connection, and driver errors quote it: the proxy logs a query procedure's status and code only, never its error or body.
 - A placeholder runs only through `execute` on the user's **Run**: `query` and MCP refuse it, Auto and the judge never pass it.
-- Backstop: window results, errors and the query log hide the value and its literal; `persistToolOutputs` hides every value of the user before storing.
+- **Its result reaches the chat as column names and counts only** (`withhold`): redaction matches the exact value, so a transformed one (base64, `reverse`) passes it. The rows stay in the window's memory for its card.
+- Backstop: window results, errors and the query log hide the value and its literal, keeping the error's class; `persistToolOutputs` hides every value of the user before storing.
 
 ## Shares
 
