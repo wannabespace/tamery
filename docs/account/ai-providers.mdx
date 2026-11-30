@@ -41,14 +41,7 @@ Keys and endpoint addresses are stored encrypted with your account, so they work
 
 Drag a provider by its handle, or use **Move up** and **Move down** in its **⋯** menu, to change the order. The switch turns a provider off without removing it.
 
-A provider serves the models of its maker. When the first one can't serve your pick, the chat moves down the list:
-
-| Provider | Serves |
-| --- | --- |
-| **Tamery credits**, **OpenRouter** | Every model |
-| **Anthropic**, **OpenAI**, **Google** key | That maker's models |
-| Coding agent | Its maker's models: Claude Code (a command with `claude`) serves Anthropic's, Gemini CLI (`gemini`) Google's, Codex (`codex`) OpenAI's. Any other agent serves **Auto** only. The agent answers with the model it is set up to use. |
-| **Custom endpoint** | **Auto** only, with the model you entered |
+A model runs on every provider whose maker matches the model's maker (a coding agent counts as its maker's, such as Claude Code for Anthropic), OpenRouter and Tamery credits serve every model, and a custom endpoint serves only **Auto**. When the first provider can't serve your pick, the chat moves down the list.
 
 **Auto** goes to the first provider that is on. With Tamery credits or OpenRouter it picks a model for each message; with an Anthropic, OpenAI or Google key it uses Claude Sonnet, GPT-6.1 Sol or Gemini 4 Argon.
 

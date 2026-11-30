@@ -56,7 +56,7 @@
 ## AI providers
 
 - One ordered `ai_providers` list per user decides who answers; Tamery credits are a row like any other (missing means last and on, `AiProviders.enabled`). A turned-on provider other than Tamery opens the chat (Permix, `architecture.md` → Permissions).
-- A turn tries the enabled providers serving the pick in order (`servesModel`, the one equivalence map; update `docs/account/ai-providers.mdx` with it) through `createRetryableModel`; a provider failing records `getProviderStatus` and the next answers. Tamery is skipped, never waited for, when credits are out or its paid slots are busy.
+- A turn tries the enabled providers serving the pick in order (`servesModel`, the one equivalence map) through `createRetryableModel`; a provider failing records `getProviderStatus` and the next answers. Tamery is skipped, never waited for, when credits are out or its paid slots are busy.
 - A coding agent runs in the window only (`leadingAgent`), when it leads the list for the pick. A failure before its first chunk hands the same turn to `ai.stream` with `fellBackFrom`; after it, the error stands, so one answer never mixes providers. The server never runs an agent row.
 - A custom endpoint is reached by Tamery's servers: `isPublicEndpoint` and `publicFetch` refuse anything but public HTTPS on every request, redirects included.
 - A key runs the chat only (`ai.chat.use`); query edits and fixes, completions, filters and connection diagnosis always run on Tamery under the plan. Only `aiPermissionsMiddleware` reads keys. Keyed calls (`ownKey`) never count toward Pro's budget or credits. Buying credits stays Pro.
