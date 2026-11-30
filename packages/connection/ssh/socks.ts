@@ -50,13 +50,18 @@ export const socksProxy = Effect.fn(function* socksProxy(open: OpenChannel) {
           return
         }
         run(
-          Effect.try(() => open({ host: dstAddr, port: dstPort })).pipe(
+          Effect.acquireRelease(
+            Effect.try(() => open({ host: dstAddr, port: dstPort })),
+            (channel) => Effect.sync(() => channel.destroy())
+          ).pipe(
             Effect.andThen((channel) =>
               Effect.tryPromise((signal) =>
                 pipeline(client, channel, client, { signal })
               )
             ),
-            Effect.catch(() => Effect.sync(() => client.destroy()))
+            Effect.scoped,
+            Effect.ensuring(Effect.sync(() => client.destroy())),
+            Effect.ignore
           )
         )
       })
