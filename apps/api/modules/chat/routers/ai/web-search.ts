@@ -51,9 +51,11 @@ export const webSearch = orpc
         userId: context.user.id,
       }),
     }).pipe(
-      Effect.catch((error) => {
-        logProviderError('web search', error)
-        return Effect.fail(errors.INTERNAL_SERVER_ERROR())
-      })
+      Effect.catch((error) =>
+        Effect.andThen(
+          logProviderError('web search', error),
+          Effect.fail(errors.INTERNAL_SERVER_ERROR())
+        )
+      )
     )
   })

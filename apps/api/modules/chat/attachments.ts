@@ -5,6 +5,7 @@ import { once } from 'node:events'
 import { section } from '@tamery/ai/features/prompt'
 import type { AppMessagePart, AppUIMessage } from '@tamery/ai/message'
 import { isContinue, isSqlRun } from '@tamery/ai/message'
+import { env } from '@tamery/db/env'
 import {
   attachmentRef,
   chatAttachmentsPrefix,
@@ -77,7 +78,7 @@ const make = Effect.gen(function* makeAttachments() {
     region: 'auto',
     secretAccessKey: Redacted.value(config.S3_SECRET_ACCESS_KEY),
   })
-  const keyring = parseKeyring(Redacted.value(config.ENCRYPTION_SECRET))
+  const keyring = parseKeyring(env.ENCRYPTION_SECRET)
   const signingKey = linkKey(keyring.current)
   const openingKeys = keyring.all.map(linkKey)
   // WARN: One copy at a time per instance, so concurrent turns never decode several large files at once.

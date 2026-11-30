@@ -56,9 +56,11 @@ export const transcribe = orpc
         userId: context.user.id,
       }),
     }).pipe(
-      Effect.catch((error) => {
-        logProviderError('dictation', error)
-        return Effect.fail(errors.INTERNAL_SERVER_ERROR())
-      })
+      Effect.catch((error) =>
+        Effect.andThen(
+          logProviderError('dictation', error),
+          Effect.fail(errors.INTERNAL_SERVER_ERROR())
+        )
+      )
     )
   })

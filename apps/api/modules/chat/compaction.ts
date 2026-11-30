@@ -62,10 +62,7 @@ const make = Effect.gen(function* makeChatCompaction() {
         telemetry: data.telemetry,
       }).pipe(
         Effect.catch((error) =>
-          Effect.sync(() => {
-            logProviderError('chat compaction', error)
-            return null
-          })
+          logProviderError('chat compaction', error).pipe(Effect.as(null))
         )
       )
       if (!next) {

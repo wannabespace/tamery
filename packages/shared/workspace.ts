@@ -1,4 +1,4 @@
-import { Result } from 'better-result'
+import { Result } from 'effect'
 import { z } from 'zod'
 
 const workspaceMetadataSchema = z.object({ default: z.boolean().optional() })
@@ -11,7 +11,7 @@ const parseWorkspaceMetadata = (metadata: string | null): WorkspaceMetadata => {
   }
 
   const parsed = workspaceMetadataSchema.safeParse(
-    Result.try(() => JSON.parse(metadata)).unwrapOr(null)
+    Result.try(() => JSON.parse(metadata)).pipe(Result.getOrNull)
   )
 
   return parsed.success ? parsed.data : {}

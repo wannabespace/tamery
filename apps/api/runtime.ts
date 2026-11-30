@@ -14,6 +14,7 @@ import {
 import { RateLimiter } from 'effect/persistence'
 
 import { Emails } from '~/lib/resend'
+import { SessionActivity } from '~/lib/session-activity'
 import { accountLayer } from '~/modules/account'
 import { bannerLayer } from '~/modules/banner'
 import { billingLayer } from '~/modules/billing'
@@ -92,6 +93,7 @@ export const runtime = ManagedRuntime.make(
         GitHub.layer,
         PostHog.layer,
         Publisher.layer,
+        SessionActivity.layer,
         Stripe.layer
       ).pipe(
         Layer.provideMerge(Resend.layer),

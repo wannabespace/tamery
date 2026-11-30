@@ -13,7 +13,6 @@
     "@orpc/client": "catalog:",
     "@simplewebauthn/browser": "catalog:",
     "@tamery/configs": "workspace:*",
-    "better-result": "catalog:",
     "d3-dsv": "catalog:",
     "drizzle-orm": "catalog:",
     "effect": "catalog:",

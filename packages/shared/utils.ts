@@ -1,4 +1,4 @@
-import { Result } from 'better-result'
+import { Result } from 'effect'
 
 export const sleep = (ms: number, signal?: AbortSignal) =>
   // oxlint-disable-next-line promise/avoid-new -- timer-based delay requires Promise constructor
@@ -130,7 +130,9 @@ export const handleAggregateError = <T extends AnyFunction>(fn: T): T =>
   }) as T
 
 export const decodeURIComponentOrRaw = (component: string) =>
-  Result.try(() => decodeURIComponent(component)).unwrapOr(component)
+  Result.try(() => decodeURIComponent(component)).pipe(
+    Result.getOrElse(() => component)
+  )
 
 export const lowercaseKeys = (searchParams: URLSearchParams) =>
   new URLSearchParams(

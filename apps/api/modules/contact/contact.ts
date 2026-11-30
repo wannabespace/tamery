@@ -1,7 +1,9 @@
 import { CONTACT_EMAIL } from '@tamery/shared/constants'
 import { Context, Effect, Layer } from 'effect'
 
+import { withMainUrl } from '~/lib/resend/components/base'
 import { ContactReceived } from '~/lib/resend/templates'
+import { ApiConfig } from '~/platform/config'
 import { Resend } from '~/platform/resend'
 
 const FROM = `Tamery <${CONTACT_EMAIL}>`
@@ -10,6 +12,7 @@ const toHtml = (text: string) => Bun.escapeHTML(text).replaceAll('\n', '<br>')
 
 const make = Effect.gen(function* makeContact() {
   const client = yield* Resend
+  const { MAIN_URL } = yield* ApiConfig
 
   return {
     send: Effect.fn(function* send(
@@ -30,7 +33,10 @@ const make = Effect.gen(function* makeContact() {
           },
           {
             from: FROM,
-            react: ContactReceived({ name: user.name || user.email }),
+            react: withMainUrl(
+              MAIN_URL,
+              ContactReceived({ name: user.name || user.email })
+            ),
             subject: "We've received your message",
             to: user.email,
           },

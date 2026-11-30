@@ -1,28 +1,15 @@
 import { NodeRedis } from '@effect/platform-node'
 import { RedisPublisher } from '@orpc/publisher/redis'
+import { redisSubscriber } from '@tamery/ai/redis-subscriber'
 import { Context, Effect, Layer } from 'effect'
 
 const make = Effect.gen(function* makePublisher() {
   const { client } = yield* NodeRedis.NodeRedis
-  const runSync = Effect.runSyncWith(yield* Effect.context<never>())
-  const subscriber = yield* Effect.acquireRelease(
-    Effect.sync(() =>
-      client
-        .duplicate()
-        .on('error', (cause) =>
-          runSync(Effect.logWarning('Redis subscriber error', cause))
-        )
-    ),
-    (connection) =>
-      Effect.promise(async () => {
-        if (connection.isOpen) {
-          await connection.close()
-        }
-      })
-  )
-
+  const root = new RedisPublisher<Record<string, object>>(client, {
+    subscriber: yield* redisSubscriber,
+  })
   return <T extends object>(prefix: string) =>
-    new RedisPublisher<Record<string, T>>(client, { prefix, subscriber })
+    root.prefix(prefix) as RedisPublisher<Record<string, T>>
 })
 
 export class Publisher extends Context.Service<
