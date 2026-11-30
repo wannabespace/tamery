@@ -23,11 +23,12 @@ const importKey = (encoded: Redacted.Redacted<string>) =>
   )
 
 const saveKey = (encoded: Redacted.Redacted<string>) =>
-  Effect.tryPromise(() =>
-    safeStorage.encryptStringAsync(Redacted.value(encoded))
-  ).pipe(
-    Effect.map((wrapped) => store.set('wrappedKey', wrapped.toString('base64')))
-  )
+  Effect.tryPromise(async () => {
+    const wrapped = await safeStorage.encryptStringAsync(
+      Redacted.value(encoded)
+    )
+    store.set('wrappedKey', wrapped.toString('base64'))
+  })
 
 // WARN: A denied prompt must read as locked, never as a wrong key, which the renderer resets.
 const unwrapKey = Effect.gen(function* unwrapKey() {
