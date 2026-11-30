@@ -34,8 +34,8 @@ import { resourceRowsQueryKey } from '~/core/queries/rows/list'
 import { resourceTableTotalQueryKey } from '~/core/queries/rows/total'
 import { resourceColumnsQueryKey } from '~/core/queries/tables/columns'
 import { attachQuerySource } from '~/core/query-editor/query-source'
-import { connectionResourceToQueryParams } from '~/core/runtime/query'
 import { queryClient } from '~/lib/query-client'
+import { runtime } from '~/lib/runtime'
 
 const documentTemplate = () => `{\n  _id: ObjectId("${newObjectId()}")\n}`
 
@@ -83,8 +83,8 @@ export const InsertDocumentDialog = ({
   const { mutate, isPending } = useMutation({
     meta: { event: 'document_inserted' },
     mutationFn: async () => {
-      await insertDocumentQuery({ document, table }).run(
-        await connectionResourceToQueryParams(connectionResource)
+      await runtime.runPromise(
+        insertDocumentQuery({ document, table }).runOn(connectionResource)
       )
     },
     onError: (mutationError) => setError(mutationError.message),

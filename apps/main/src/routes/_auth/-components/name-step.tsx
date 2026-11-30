@@ -3,15 +3,15 @@ import { LoadingContent } from '@tamery/ui/components/custom/loading-content'
 import { FieldSet } from '@tamery/ui/components/field'
 import { Form, useAppForm } from '@tamery/ui/components/tanstack-form'
 import { useMutation } from '@tanstack/react-query'
-import { type } from 'arktype'
+import { z } from 'zod'
 
 import { authClient } from '~/lib/auth'
 import { handleError } from '~/utils/error'
 
 import { useFinishSignIn } from '../-lib/sign-in'
 
-const nameSchema = type({
-  name: type(/\S/u).configure({ message: 'Name is required' }),
+const nameSchema = z.object({
+  name: z.string().regex(/\S/u, { error: 'Name is required' }),
 })
 
 export const NameStep = () => {

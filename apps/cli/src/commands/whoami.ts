@@ -1,12 +1,15 @@
 import { log } from '@clack/prompts'
+import { Effect } from 'effect'
 
+import { NotSignedIn } from '../errors'
 import { paint } from '../paint'
-import { vault } from '../vault'
+import { Vault } from '../vault'
 
-export const whoami = async () => {
-  const account = await vault.account()
+export const whoami = Effect.gen(function* whoami() {
+  const vault = yield* Vault
+  const account = yield* vault.account
   if (!account) {
-    throw new Error(`Not signed in. Run ${paint.accent('tamery login')}.`)
+    return yield* new NotSignedIn()
   }
   log.info(`Signed in as ${paint.bold(account.email)}`)
-}
+})

@@ -5,7 +5,7 @@ import type { AddressInfo, Server, Socket } from 'node:net'
 import type { Duplex } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 
-import { silently } from '@tamery/shared/utils'
+import { Effect, FiberSet } from 'effect'
 
 interface SocksServer extends Server {
   useAuth: (auth: unknown) => void
@@ -33,47 +33,51 @@ const LOOPBACK = '127.0.0.1'
 
 const secret = () => randomBytes(24).toString('hex')
 
-export type OpenChannel = (target: {
-  host: string
-  port: number
-}) => Duplex | Promise<Duplex>
+export type OpenChannel = (target: { host: string; port: number }) => Duplex
 
-const forward = async (
-  client: Socket,
-  open: OpenChannel,
-  host: string,
-  port: number
-) => {
-  let channel: Duplex
-  try {
-    channel = await open({ host, port })
-  } catch {
-    client.destroy()
-    return
-  }
-  void silently(() => pipeline(client, channel, client))
-}
-
-export const socksProxy = async (open: OpenChannel) => {
+// WARN: Binds loopback only, with per-tunnel random credentials, so no other local process can use the proxy; it stops listening and drops its connections with the scope.
+export const socksProxy = Effect.fn(function* socksProxy(open: OpenChannel) {
   const socks = createRequire(import.meta.url)('@mongodb-js/socksv5') as Socks
   const proxyUsername = secret()
   const proxyPassword = secret()
-  const server = socks.createServer(({ dstAddr, dstPort }, accept) => {
-    const client = accept(true)
-    if (client) {
-      void forward(client, open, dstAddr, dstPort)
-    }
-  })
-  server.useAuth(
-    socks.auth.UserPassword((user, password, done) =>
-      done(user === proxyUsername && password === proxyPassword)
-    )
+  const connections = yield* FiberSet.make()
+  const run = yield* FiberSet.runtime(connections)<never>()
+  const server = yield* Effect.acquireRelease(
+    Effect.promise(async () => {
+      const listening = socks.createServer(({ dstAddr, dstPort }, accept) => {
+        const client = accept(true)
+        if (!client) {
+          return
+        }
+        run(
+          Effect.acquireRelease(
+            Effect.try(() => open({ host: dstAddr, port: dstPort })),
+            (channel) => Effect.sync(() => channel.destroy())
+          ).pipe(
+            Effect.andThen((channel) =>
+              Effect.tryPromise((signal) =>
+                pipeline(client, channel, client, { signal })
+              )
+            ),
+            Effect.scoped,
+            Effect.ensuring(Effect.sync(() => client.destroy())),
+            Effect.ignore
+          )
+        )
+      })
+      listening.useAuth(
+        socks.auth.UserPassword((user, password, done) =>
+          done(user === proxyUsername && password === proxyPassword)
+        )
+      )
+      listening.listen(0, LOOPBACK)
+      await once(listening, 'listening')
+      return listening
+    }),
+    (listening) => Effect.sync(() => listening.close())
   )
-  server.listen(0, LOOPBACK)
-  await once(server, 'listening')
   const { port } = server.address() as AddressInfo
   return {
-    close: () => server.close(),
     options: {
       proxyHost: LOOPBACK,
       proxyPassword,
@@ -81,4 +85,4 @@ export const socksProxy = async (open: OpenChannel) => {
       proxyUsername,
     },
   }
-}
+})

@@ -1,7 +1,12 @@
 import { expect, test } from 'bun:test'
 import { once } from 'node:events'
 
+import { Effect } from 'effect'
+
 import { assertReachable, guardedForwarding } from './public-host'
+
+const reach = (connectionString: string) =>
+  Effect.runPromise(assertReachable(connectionString))
 
 test.each([
   'postgres://u:p@127.0.0.1/db',
@@ -25,15 +30,23 @@ test.each([
   'postgres:///db',
   'sqlite:///etc/hosts',
 ])('refuses %p', async (connectionString) => {
-  await expect(assertReachable(connectionString)).rejects.toThrow(
-    'only public hosts'
+  await expect(reach(connectionString)).rejects.toThrow('only public hosts')
+})
+
+test('a host that does not resolve fails with the resolver text, as an answer', async () => {
+  const failure = await Effect.runPromise(
+    Effect.flip(assertReachable('postgres://u:p@db.tamery.invalid/db'))
   )
+  expect(failure).toMatchObject({
+    _tag: 'PrivateHost',
+    message: expect.stringContaining('ENOTFOUND'),
+  })
 })
 
 test.each(['postgres://u:p@8.8.8.8/db', 'postgres://u:p@[2001:4860::8888]/db'])(
   'allows %p',
   async (connectionString) => {
-    await expect(assertReachable(connectionString)).resolves.toBeUndefined()
+    await expect(reach(connectionString)).resolves.toBeUndefined()
   }
 )
 
@@ -41,7 +54,7 @@ test.each([
   'postgres://u:p@8.8.8.8/db?sslrootcert=/etc/passwd',
   'mysql://u:p@8.8.8.8/db?sslCA=/etc/passwd',
 ])('refuses a file on its own disk in %p', async (connectionString) => {
-  await expect(assertReachable(connectionString)).rejects.toThrow(
+  await expect(reach(connectionString)).rejects.toThrow(
     'cannot read certificate files'
   )
 })
@@ -52,14 +65,16 @@ test.each([
 ])(
   'refuses credentials from its own machine in %p',
   async (connectionString) => {
-    await expect(assertReachable(connectionString)).rejects.toThrow(
+    await expect(reach(connectionString)).rejects.toThrow(
       'AWS, OIDC or Kerberos'
     )
   }
 )
 
 test('a driver socket refuses a host that resolves to a private address', async () => {
-  const forwarding = await guardedForwarding('postgres://u:p@localhost/db')
+  const forwarding = await Effect.runPromise(
+    guardedForwarding('postgres://u:p@localhost/db')
+  )
   const [error] = await once(forwarding.socket(), 'error')
   expect(error).toBeInstanceOf(Error)
   expect(String(error)).toContain('only public hosts')

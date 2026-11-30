@@ -28,10 +28,10 @@ import { useConnectionContext } from '~/core/connection/route'
 import { columnStatsQuery } from '~/core/queries/rows/column-stats'
 import { resourceRowsQueryKey } from '~/core/queries/rows/list'
 import { valueCountsQuery } from '~/core/queries/rows/value-counts'
-import { connectionResourceToQueryParams } from '~/core/runtime/query'
 import type { Column } from '~/core/table/cell/utils'
 import { isNumericColumn } from '~/core/table/cell/utils'
 import { createTransformer } from '~/core/transformers/create-transformer'
+import { runtime } from '~/lib/runtime'
 
 import { useTableColumnsContext } from '../../lib/columns'
 import { useReferenceLabels } from '../../lib/labels'
@@ -94,28 +94,34 @@ const StatsBody = ({
   const ranged = isNumericColumn(column) || RANGED_UI_TYPES.has(column.uiType)
 
   const { data: stats } = useQuery({
-    queryFn: async () =>
-      columnStatsQuery({
-        column: column.id,
-        columns,
-        filters,
-        ranged,
-        schema,
-        table,
-      }).run(await connectionResourceToQueryParams(connectionResource)),
+    queryFn: ({ signal }) =>
+      runtime.runPromise(
+        columnStatsQuery({
+          column: column.id,
+          columns,
+          filters,
+          ranged,
+          schema,
+          table,
+        }).runOn(connectionResource),
+        { signal }
+      ),
     queryKey: [...key, 'column-stats', column.id, filters],
   })
   const { data: values = [], isPending } = useQuery({
-    queryFn: async () =>
-      valueCountsQuery({
-        column: column.id,
-        columns,
-        filters,
-        limit: TOP_VALUES,
-        schema,
-        table,
-        term,
-      }).run(await connectionResourceToQueryParams(connectionResource)),
+    queryFn: ({ signal }) =>
+      runtime.runPromise(
+        valueCountsQuery({
+          column: column.id,
+          columns,
+          filters,
+          limit: TOP_VALUES,
+          schema,
+          table,
+          term,
+        }).runOn(connectionResource),
+        { signal }
+      ),
     queryKey: [...key, 'value-counts', column.id, filters, term],
   })
 

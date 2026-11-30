@@ -1,4 +1,3 @@
-import '@tamery/shared/arktype-config'
 import {
   keepPreviousData,
   MutationCache,

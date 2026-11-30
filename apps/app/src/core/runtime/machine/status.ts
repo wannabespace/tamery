@@ -1,14 +1,16 @@
-import type { InferClientOutputs } from '@orpc/client'
-import type { MachineRouter } from '@tamery/cli/src/machine/router'
+import { createEffectClient } from '@orpc/effect'
 import { machineKey, MIN_MACHINE_PROTOCOL } from '@tamery/shared/machine'
+import { toError } from '@tamery/shared/utils'
 import { queryOptions, skipToken, useQuery } from '@tanstack/react-query'
-import { Result } from 'better-result'
+import { Effect, Option, Result } from 'effect'
 import { toast } from 'sonner'
 
 import { posthog } from '~/lib/posthog'
 import { queryClient } from '~/lib/query-client'
 
 import { getMachineClient, isLoopbackUrl } from './client'
+import type { MachineInfo, MachineTrouble } from './errors'
+import { MachineError } from './errors'
 import type { MachinePairing } from './pairing'
 import {
   clearMachinePairing,
@@ -17,12 +19,6 @@ import {
 } from './pairing'
 
 const MACHINE_CHECK_INTERVAL = 10_000
-
-type MachineInfo = InferClientOutputs<MachineRouter>['machine']['pair']['info']
-
-type MachineTrouble =
-  | { info: MachineInfo; state: 'outdated' }
-  | { reason: 'denied' | 'stopped'; state: 'unreachable' }
 
 export type MachineStatus =
   | { info: MachineInfo; state: 'connected' }
@@ -51,18 +47,6 @@ export const getMachineStatusMessage = (status: MachineStatus) => {
   return 'Not running. Start `tamery machine` or the desktop app there.'
 }
 
-export class MachineError extends Error {
-  readonly machineName: string
-  readonly status: MachineTrouble
-
-  constructor(status: MachineTrouble, machineName: string) {
-    super(`${machineName}: ${getMachineStatusMessage(status)}`)
-    this.name = 'MachineError'
-    this.machineName = machineName
-    this.status = status
-  }
-}
-
 export const toStatus = (info: MachineInfo): MachineStatus => {
   if (info.protocol >= MIN_MACHINE_PROTOCOL) {
     return { info, state: 'connected' }
@@ -71,22 +55,26 @@ export const toStatus = (info: MachineInfo): MachineStatus => {
   return { info, state: 'outdated' }
 }
 
-const toUnreachable = async (
+const toUnreachable = Effect.fn(function* toUnreachable(
   pairing: MachinePairing
-): Promise<MachineStatus> => {
+) {
   reportOnce('machine_unreachable')
-  const answers = isLoopbackUrl(pairing.url)
-    ? await Promise.allSettled(
+  const known = isLoopbackUrl(pairing.url)
+    ? yield* Effect.firstSuccessOf(
         ['loopback-network', 'local-network'].map((name) =>
-          // WARN: Neither name is a `PermissionName` in the DOM typings yet; a browser that does not know one rejects it.
-          navigator.permissions.query({ name: name as PermissionName })
+          Effect.tryPromise(() =>
+            // WARN: Neither name is a `PermissionName` in the DOM typings yet; a browser that does not know one rejects it.
+            navigator.permissions.query({ name: name as PermissionName })
+          )
         )
-      )
-    : []
-  const known = answers.find((answer) => answer.status === 'fulfilled')
-  const denied = known?.status === 'fulfilled' && known.value.state === 'denied'
-  return { reason: denied ? 'denied' : 'stopped', state: 'unreachable' }
-}
+      ).pipe(Effect.option)
+    : Option.none()
+  const denied = Option.isSome(known) && known.value.state === 'denied'
+  return {
+    reason: denied ? 'denied' : 'stopped',
+    state: 'unreachable',
+  } satisfies MachineStatus
+})
 
 export const forget = (pairing: MachinePairing) => {
   const message = `The machine on ${pairing.name} no longer knows this browser. Connect again from Settings → Machines.`
@@ -98,30 +86,32 @@ export const forget = (pairing: MachinePairing) => {
   return new Error(message)
 }
 
-const check = async (pairing: MachinePairing) => {
+const check = Effect.fn(function* check(pairing: MachinePairing) {
   const nonce = machineKey.nonce()
-  const hello = await Result.tryPromise(() =>
-    getMachineClient(pairing.url).machine.hello({
+  const hello = yield* Effect.result(
+    createEffectClient(getMachineClient(pairing.url)).machine.hello({
       browserId: pairing.browserId,
       nonce,
     })
   )
-  if (hello.isErr()) {
-    return toUnreachable(pairing)
+  if (Result.isFailure(hello)) {
+    return yield* toUnreachable(pairing)
   }
-  const { proof, ...info } = hello.value
+  const { proof, ...info } = hello.success
   if (proof === null) {
-    throw forget(pairing)
+    return yield* Effect.fail(forget(pairing))
   }
   if (proof !== machineKey.proof(machineKey.hash(pairing.secret), nonce)) {
-    return toUnreachable(pairing)
+    return yield* toUnreachable(pairing)
   }
   return toStatus(info)
-}
+})
 
 export const statusQueryOptions = (pairing: MachinePairing | null) =>
   queryOptions({
-    queryFn: pairing ? () => check(pairing) : skipToken,
+    queryFn: pairing
+      ? ({ signal }) => Effect.runPromise(check(pairing), { signal })
+      : skipToken,
     queryKey: [MACHINE_QUERY_KEY, pairing?.browserId ?? null],
     refetchInterval: ({ state: { data } }) =>
       data?.state === 'unreachable' && data.reason === 'denied'
@@ -136,10 +126,19 @@ export const useMachineStatus = (pairing: MachinePairing | null) =>
   useQuery(statusQueryOptions(pairing)).data ?? null
 
 /** WARN: Ask `hello` on every call, never a cached answer: another process may hold the port now and must not get the secret. */
-export const ensureConnected = async (pairing: MachinePairing) => {
-  const status = await queryClient.query(statusQueryOptions(pairing))
+export const ensureConnected = Effect.fn(function* ensureConnected(
+  pairing: MachinePairing
+) {
+  const status = yield* Effect.tryPromise({
+    catch: toError,
+    try: () => queryClient.query(statusQueryOptions(pairing)),
+  })
   if (status.state !== 'connected') {
-    throw new MachineError(status, pairing.name)
+    return yield* new MachineError({
+      machineName: pairing.name,
+      message: `${pairing.name}: ${getMachineStatusMessage(status)}`,
+      status,
+    })
   }
   return status.info
-}
+})

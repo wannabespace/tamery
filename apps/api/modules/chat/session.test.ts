@@ -1,45 +1,59 @@
 import { expect, mock, test } from 'bun:test'
 
+import { Effect, Layer, ManagedRuntime } from 'effect'
+
+import { Db } from '~/platform/db'
+import { Publisher } from '~/platform/publisher'
+
 const findFirst = mock()
-mock.module('@tamery/db', () => ({
-  db: {
-    insert: () => ({
-      values: () => ({
-        onConflictDoNothing: () => ({
-          returning: () => Promise.resolve([]),
-        }),
+const query = {
+  insert: () => ({
+    values: () => ({
+      onConflictDoNothing: () => ({
+        returning: () => Effect.succeed([]),
       }),
     }),
-    query: {
-      chats: { findFirst },
-      connectionsResources: {
-        findFirst: () => Promise.resolve({ connection: {}, name: 'fixture' }),
-      },
+  }),
+  query: {
+    chats: {
+      findFirst: (config: unknown) => Effect.suspend(() => findFirst(config)),
     },
-    select: () => ({
-      from: () => ({ where: () => Promise.resolve([]) }),
-    }),
+    connectionsResources: {
+      findFirst: () => Effect.succeed({ connection: {}, name: 'fixture' }),
+    },
   },
-}))
-mock.module('@tamery/db/schema', () => ({
-  chats: {},
-  schemaNotes: {},
-}))
-mock.module('~/lib/workspace', () => ({ inMemberWorkspace: () => null }))
-mock.module('./routers/chats/events', () => ({ publisher: {} }))
+  select: () => ({
+    from: () => ({ where: () => Effect.succeed([]) }),
+  }),
+}
 
-const { chatSession } = await import('./session')
+const { ChatSession } = await import('./session')
+
+const chatSession = await ManagedRuntime.make(
+  ChatSession.layer.pipe(
+    Layer.provide(
+      Layer.mergeAll(
+        Layer.succeed(Db, {
+          ...query,
+          transaction: (run: () => unknown) => run(),
+        } as never),
+        Layer.succeed(Publisher, (() => ({})) as never)
+      )
+    )
+  )
+).runPromise(ChatSession)
 
 const session = {
   chatId: 'chat',
   connectionResourceId: 'resource',
   userId: 'member',
 }
+const ensureChat = () => Effect.runPromise(chatSession.ensureChat(session))
 
 test('a concurrent chat insert requires a matching owner and resource', async () => {
-  findFirst.mockResolvedValue(undefined)
+  findFirst.mockReturnValue(Effect.succeed(undefined))
 
-  await expect(chatSession.ensureChat(session)).rejects.toMatchObject({
+  await expect(ensureChat()).rejects.toMatchObject({
     code: 'NOT_FOUND',
   })
   expect(findFirst).toHaveBeenCalledTimes(2)
@@ -55,10 +69,12 @@ test('a concurrent chat insert requires a matching owner and resource', async ()
 
 test('a concurrent insert for the same chat returns the stored metadata', async () => {
   findFirst
-    .mockResolvedValueOnce(undefined)
-    .mockResolvedValueOnce({ parentChatId: 'parent', title: 'Stored title' })
+    .mockReturnValueOnce(Effect.succeed(undefined))
+    .mockReturnValueOnce(
+      Effect.succeed({ parentChatId: 'parent', title: 'Stored title' })
+    )
 
-  await expect(chatSession.ensureChat(session)).resolves.toMatchObject({
+  await expect(ensureChat()).resolves.toMatchObject({
     isSubagent: true,
     title: 'Stored title',
   })

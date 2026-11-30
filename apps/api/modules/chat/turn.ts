@@ -1,160 +1,180 @@
-import { ORPCError } from '@orpc/server'
 import {
   afterCompaction,
-  chatStream,
+  ChatStream,
   needsCompaction,
   pickChatModel,
 } from '@tamery/ai/features'
-import type { ChatEffort, ChatModelPick } from '@tamery/ai/models'
-import {
-  AUTO_MODEL,
-  MODEL_UNAVAILABLE_MESSAGE,
-  resolveCompactAt,
-} from '@tamery/ai/models'
+import type { AppUIMessage } from '@tamery/ai/message'
+import type { ChatEffort, ChatModelPick, PayingKey } from '@tamery/ai/models'
+import { AUTO_MODEL, resolveCompactAt } from '@tamery/ai/models'
 import { AiFeature } from '@tamery/ai/usage'
-import { runInBackground } from '@tamery/shared/background'
+import { PaidCallsBusy } from '@tamery/shared/errors/billing'
+import { ModelUnavailable } from '@tamery/shared/errors/chat'
+import type { TelemetryOptions } from 'ai'
 import { isToolUIPart } from 'ai'
+import { Context, Effect, Layer } from 'effect'
 
-import type { AiPayer } from '~/modules/billing/ai-key'
-import { credits, PAID_CALLS_BUSY_MESSAGE } from '~/modules/billing/credits'
+import { Credits } from '~/modules/billing'
+import type { AiPayer } from '~/modules/billing'
+import { BackgroundWork } from '~/platform/background'
 
-import { attachments } from './attachments'
-import { chatCompaction } from './compaction'
-import { chatPersist } from './persist'
-import type { chatSession } from './session'
-import { persistChatSuggestion } from './suggestion'
-import { persistChatTitle } from './title'
+import { Attachments } from './attachments'
+import { ChatCompaction } from './compaction'
+import { ChatPersist } from './persist'
+import type { ChatSession } from './session'
+import { ChatSuggestion } from './suggestion'
+import { ChatTitle } from './title'
 
-const compactFor = async ({
-  compactAt,
-  ...data
-}: Omit<Parameters<typeof chatCompaction.compact>[0], 'previous'> & {
-  compactAt: number
-}) => {
-  const stored = await chatCompaction.get(data)
-  return data.history.at(-1)?.role === 'user' &&
-    needsCompaction(afterCompaction(data.history, stored), compactAt)
-    ? chatCompaction.compact({ ...data, previous: stored })
-    : stored
-}
+const make = Effect.gen(function* makeChatTurn() {
+  const background = yield* BackgroundWork
+  const chatStream = yield* ChatStream
+  const credits = yield* Credits
+  const persist = yield* ChatPersist
+  const attachments = yield* Attachments
+  const compaction = yield* ChatCompaction
+  const titles = yield* ChatTitle
+  const suggestions = yield* ChatSuggestion
 
-// WARN: Claims the chat first, so a request that loses the race writes and pays for nothing.
-export const startChatTurn = async (data: {
-  chat: Awaited<ReturnType<typeof chatSession.ensureChat>>
-  chatId: string
-  payer: AiPayer
-  persistTurn?: () => Promise<unknown>
-  settings: {
-    effort?: ChatEffort
-    fast?: boolean
-    model?: ChatModelPick
-  }
-  userId: string
-}) => {
-  const turn = await chatStream.begin(data.chatId)
-  if (!turn) {
-    return null
-  }
-  const owner = { chatId: data.chatId, userId: data.userId }
-  const paidByTamery = data.payer.keys.length === 0
-  const end = async () => {
-    if (paidByTamery) {
-      await credits.release(data.userId, turn.id)
-    }
-  }
-  let asked: string | undefined
-  const endStopped = async () => {
-    await turn.release()
-    await end()
-    await chatPersist.markStopped({ ...owner, messageId: asked })
-    return null
-  }
-  try {
-    if (paidByTamery && !(await credits.hold(data.userId, turn.id))) {
-      throw new ORPCError('TOO_MANY_REQUESTS', {
-        message: PAID_CALLS_BUSY_MESSAGE,
+  const compactFor = Effect.fn(function* compactFor({
+    compactAt,
+    ...data
+  }: {
+    chatId: string
+    compactAt: number
+    history: AppUIMessage[]
+    key: PayingKey
+    telemetry?: TelemetryOptions
+    userId: string
+  }) {
+    const stored = yield* compaction.get(data)
+    return data.history.at(-1)?.role === 'user' &&
+      needsCompaction(afterCompaction(data.history, stored), compactAt)
+      ? yield* compaction.compact({ ...data, previous: stored })
+      : stored
+  })
+
+  return {
+    // WARN: Claims the chat first, so a request that loses the race writes and pays for nothing.
+    start: Effect.fn(function* start(data: {
+      chat: Effect.Success<ReturnType<ChatSession['Service']['ensureChat']>>
+      chatId: string
+      payer: AiPayer
+      persistTurn?: Effect.Effect<void>
+      settings: {
+        effort?: ChatEffort
+        fast?: boolean
+        model?: ChatModelPick
+      }
+      userId: string
+    }) {
+      const turn = yield* chatStream.begin(data.chatId)
+      if (!turn) {
+        return null
+      }
+      const owner = { chatId: data.chatId, userId: data.userId }
+      const paidByTamery = data.payer.keys.length === 0
+      const end = paidByTamery
+        ? credits.release(data.userId, turn.id)
+        : Effect.void
+      const { release, stopped: isStopped } = turn
+      let asked: string | undefined
+      const endStopped = Effect.gen(function* endStopped() {
+        yield* release
+        yield* end
+        yield* persist.markStopped({ ...owner, messageId: asked })
+        return null
       })
-    }
-    await data.persistTurn?.()
-    const history = await chatPersist.loadMessages(owner)
-    const last = history.at(-1)
-    if (
-      !data.persistTurn &&
-      (last?.role !== 'user' || last.metadata?.stopped)
-    ) {
-      await turn.release()
-      await end()
-      return null
-    }
-    asked = history.findLast((message) => message.role === 'user')?.id
-    if (await turn.stopped()) {
-      return await endStopped()
-    }
-
-    if (!data.chat.title) {
-      runInBackground(
-        persistChatTitle({ ...owner, messages: history, payer: data.payer })
-      )
-    }
-
-    const scope = { ...owner, feature: AiFeature.Chat }
-    const pick = await pickChatModel({
-      effort: data.settings.effort,
-      keys: data.payer.keys,
-      messages: history,
-      model: data.settings.model ?? AUTO_MODEL,
-      onJevUsage: data.payer.recordJev(scope),
-    })
-    if (!pick) {
-      throw new ORPCError('MODEL_UNAVAILABLE', {
-        message: MODEL_UNAVAILABLE_MESSAGE,
-      })
-    }
-    if (await turn.stopped()) {
-      return await endStopped()
-    }
-    const telemetry = data.payer.telemetry(scope)
-    const sent = await attachments.forModel(history)
-    const compaction = await compactFor({
-      ...owner,
-      compactAt: resolveCompactAt(pick.model, data.chat.compactAt),
-      history: sent,
-      key: data.payer.key,
-      telemetry,
-    })
-
-    const stream = await turn.start({
-      ...pick,
-      connection: data.chat.connection,
-      fast: data.settings.fast,
-      isSubagent: data.chat.isSubagent,
-      messages: afterCompaction(sent, compaction),
-      onFinish: async (message) => {
-        try {
-          await chatPersist.persistMessage({ ...owner, message })
-        } finally {
-          await end()
+      return yield* Effect.gen(function* setUpTurn() {
+        if (paidByTamery && !(yield* credits.hold(data.userId, turn.id))) {
+          return yield* Effect.fail(new PaidCallsBusy())
         }
-        const lastPart = message.parts.at(-1)
-        const isAnswered = !(lastPart && isToolUIPart(lastPart))
-        if (!data.chat.isSubagent && !message.metadata?.stopped && isAnswered) {
-          runInBackground(
-            persistChatSuggestion({
-              ...owner,
-              history,
-              message,
-              payer: data.payer,
-            })
+        if (data.persistTurn) {
+          yield* data.persistTurn
+        }
+        const history = yield* persist.loadMessages(owner)
+        const last = history.at(-1)
+        if (
+          !data.persistTurn &&
+          (last?.role !== 'user' || last.metadata?.stopped)
+        ) {
+          yield* release
+          yield* end
+          return null
+        }
+        asked = history.findLast((message) => message.role === 'user')?.id
+        if (yield* isStopped) {
+          return yield* endStopped
+        }
+
+        if (!data.chat.title) {
+          yield* background.fork(
+            titles.persist({ ...owner, messages: history, payer: data.payer })
           )
         }
-      },
-      summary: compaction?.summary,
-      telemetry,
-    })
-    return stream ?? (await endStopped())
-  } catch (error) {
-    await turn.release()
-    await end()
-    throw error
+
+        const scope = { ...owner, feature: AiFeature.Chat }
+        const pick = yield* pickChatModel({
+          effort: data.settings.effort,
+          keys: data.payer.keys,
+          messages: history,
+          model: data.settings.model ?? AUTO_MODEL,
+          onJevUsage: data.payer.recordJev(scope),
+        })
+        if (!pick) {
+          return yield* Effect.fail(new ModelUnavailable())
+        }
+        if (yield* isStopped) {
+          return yield* endStopped
+        }
+        const telemetry = data.payer.telemetry(scope)
+        const sent = yield* attachments.forModel(history)
+        const compacted = yield* compactFor({
+          ...owner,
+          compactAt: resolveCompactAt(pick.model, data.chat.compactAt),
+          history: sent,
+          key: data.payer.key,
+          telemetry,
+        })
+
+        const stream = yield* turn.start({
+          ...pick,
+          connection: data.chat.connection,
+          fast: data.settings.fast,
+          isSubagent: data.chat.isSubagent,
+          messages: afterCompaction(sent, compacted),
+          onFinish: Effect.fn(function* onFinish(message: AppUIMessage) {
+            yield* persist
+              .persistMessage({ ...owner, message })
+              .pipe(Effect.ensuring(end))
+            const lastPart = message.parts.at(-1)
+            const isAnswered = !(lastPart && isToolUIPart(lastPart))
+            if (
+              !data.chat.isSubagent &&
+              !message.metadata?.stopped &&
+              isAnswered
+            ) {
+              yield* background.fork(
+                suggestions.persist({
+                  ...owner,
+                  history,
+                  message,
+                  payer: data.payer,
+                })
+              )
+            }
+          }),
+          summary: compacted?.summary,
+          telemetry,
+        })
+        return stream ?? (yield* endStopped)
+      }).pipe(Effect.onError(() => Effect.andThen(release, end)))
+    }),
   }
+})
+
+export class ChatTurn extends Context.Service<
+  ChatTurn,
+  Effect.Success<typeof make>
+>()('chat/ChatTurn') {
+  static readonly layer = Layer.effect(this, make)
 }

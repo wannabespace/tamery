@@ -2,7 +2,7 @@ import { Key01Icon, Link01Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { valueToText } from '@tamery/shared/value-text'
 import { Item } from '@tamery/ui/components/item'
-import { type } from 'arktype'
+import { z } from 'zod'
 
 import type { AgentTarget } from '~/core/agent/target'
 import { resolveResource } from '~/core/agent/target'
@@ -15,43 +15,53 @@ import { posthog } from '~/lib/posthog'
 
 import type { ChatToolPart } from './chat-tool-types'
 
-const describedTable = type({
-  columns: type({
-    name: 'string',
-    nullable: 'boolean',
-    type: 'string',
-  }).array(),
-  constraints: type({
-    columns: 'string[]',
-    'references?': 'object',
-    'type?': 'string',
-  }).array(),
+const describedTable = z.object({
+  columns: z
+    .object({
+      name: z.string(),
+      nullable: z.boolean(),
+      type: z.string(),
+    })
+    .array(),
+  constraints: z
+    .object({
+      columns: z.array(z.string()),
+      references: z.looseObject({}).optional(),
+      type: z.string().optional(),
+    })
+    .array(),
 })
 
-const tableType = type("'table' | 'view' | 'materialized view'")
+const tableType = z.enum(['table', 'view', 'materialized view'])
 
-const listedTables = type({
-  schemas: type({
-    name: 'string',
-    tables: type({ name: 'string', type: tableType }).array(),
-  }).array(),
+const listedTables = z.object({
+  schemas: z
+    .object({
+      name: z.string(),
+      tables: z.object({ name: z.string(), type: tableType }).array(),
+    })
+    .array(),
 })
 
-const schemaMatches = type({
-  columns: type({
-    column: 'string',
-    schema: 'string',
-    table: 'string',
-    type: 'string',
-  }).array(),
-  tables: type({ schema: 'string', table: 'string', type: tableType }).array(),
+const schemaMatches = z.object({
+  columns: z
+    .object({
+      column: z.string(),
+      schema: z.string(),
+      table: z.string(),
+      type: z.string(),
+    })
+    .array(),
+  tables: z
+    .object({ schema: z.string(), table: z.string(), type: tableType })
+    .array(),
 })
 
-const columnValues = type({
-  values: type({ count: 'number', value: 'unknown' }).array(),
+const columnValues = z.object({
+  values: z.object({ count: z.number(), value: z.unknown() }).array(),
 })
 
-type Constraint = (typeof describedTable.infer)['constraints'][number]
+type Constraint = z.infer<typeof describedTable>['constraints'][number]
 
 interface TableRow {
   schema: string
@@ -64,7 +74,7 @@ const ColumnRow = ({
   foreign,
   primary,
 }: {
-  column: (typeof describedTable.infer)['columns'][number]
+  column: z.infer<typeof describedTable>['columns'][number]
   foreign: boolean
   primary: boolean
 }) => (
@@ -146,10 +156,11 @@ export const getLookupDetail = (part: ChatToolPart) => {
   }
   switch (part.type) {
     case 'tool-describe_table': {
-      const described = describedTable(part.output)
-      if (described instanceof type.errors) {
+      const parsed = describedTable.safeParse(part.output)
+      if (!parsed.success) {
         return null
       }
+      const described = parsed.data
       const { constraints } = described
       const keyed = (isKey: (constraint: Constraint) => boolean) =>
         new Set(constraints.filter(isKey).flatMap(({ columns }) => columns))
@@ -169,10 +180,11 @@ export const getLookupDetail = (part: ChatToolPart) => {
       )
     }
     case 'tool-list_tables': {
-      const listed = listedTables(part.output)
-      if (listed instanceof type.errors) {
+      const parsed = listedTables.safeParse(part.output)
+      if (!parsed.success) {
         return null
       }
+      const listed = parsed.data
       return (
         <TableRows
           target={part.input}
@@ -188,10 +200,11 @@ export const getLookupDetail = (part: ChatToolPart) => {
       )
     }
     case 'tool-search_schema': {
-      const found = schemaMatches(part.output)
-      if (found instanceof type.errors) {
+      const parsed = schemaMatches.safeParse(part.output)
+      if (!parsed.success) {
         return null
       }
+      const found = parsed.data
       return (
         <>
           {found.tables.length > 0 && (
@@ -225,10 +238,11 @@ export const getLookupDetail = (part: ChatToolPart) => {
       )
     }
     case 'tool-column_values': {
-      const read = columnValues(part.output)
-      if (read instanceof type.errors || read.values.length === 0) {
+      const parsed = columnValues.safeParse(part.output)
+      if (!parsed.success || parsed.data.values.length === 0) {
         return null
       }
+      const read = parsed.data
       return (
         <ul className="flex flex-col">
           {read.values.map(({ count, value }) => (

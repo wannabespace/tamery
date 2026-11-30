@@ -1,5 +1,6 @@
 # Database dialects
 
+- **One folder per database**: `packages/connection/dialects/<name>/` holds all only it uses, tests too; shared code stays outside.
 - Code that builds or gates SQL takes a `Dialect` (`getDialect(type)`), never a `ConnectionType`, which can be narrower (MariaDB).
 - Under a resource, read `dialect` and `defaultSchema` from the `$resourceId` route context; never convert `connection.type` again.
 - A saved string keeps its type's own scheme (`mariadb://`) so it parses back to that type.
@@ -19,6 +20,11 @@
 - `read only` is enforced by the parser, on any topology.
 - **The cloud proxy checks every host the driver discovers**, not only the seed: the driver skips DNS for IP literals.
 - App queries target MongoDB 5.0+.
+
+## Driver errors
+
+- **Classify by code; a regex only where the driver gives none**: `toDriverError` (`errors/`) reads SQLSTATE, errno names, numbers or the driver's own code; text only for DuckDB's type prefix, SQLite's bare `SQLITE_ERROR`, D1's suffix and socket, TLS and SSH failures. A diagnosis rule lists its `codes` per dialect; its regex still serves errors that arrive as text.
+- **`codes.ts` is generated** by `bun scripts/generate-error-codes.ts` (in `packages/connection`) from pinned source tags and the installed drivers: rerun it after a driver or tag bump, never edit a table. A hand-listed code (Oracle `ORA-`, SQL Server) is added in the script.
 
 ## Never offer what the dialect cannot do
 
@@ -48,10 +54,13 @@ A section entry `false` means *no such section* (no list query); `{}` means *rea
 
 ## Cancelling a running query
 
-- Aborting a request never stops the database: every `QueryExecutor` takes a `queryId` and has a native `cancel`, and a new transport forwards it like every other method.
+- Every `Executor` takes a `queryId` and has a native `cancel`; a new transport forwards it like every other method.
 - Postgres and MySQL cancel over a **separate** connection (the pool's one is busy).
 - SQLite's `cancel` stays a no-op: `node:sqlite` has finished before a cancel arrives, and a Turso or D1 request cannot be called back.
 - The cancel registry is keyed by connection string and id, so cancelling needs connection access.
+- **A cancel or disconnect interrupts the query's fiber** (`RunningQueries`): the driver's cancel runs in its interruption finalizer; the caller answers from, and waits for, the driver's promise. `Transactions` calls are uninterruptible.
+- **Driver calls go only through `driverCall`** (`queries/driver.ts`), so each failure is a `DriverError` whose redacted `cause` is the driver's error. Pools, clients and transaction connections only through `acquireRelease`, per connection via `perConnection`.
+- **Promise callers use `runQuery` on `queryRuntime`**, rejecting with that `cause`; a second runtime misses the first's queries and transactions.
 
 ## Runner results and transactions
 

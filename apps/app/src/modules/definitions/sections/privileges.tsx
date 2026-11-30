@@ -2,8 +2,8 @@ import { matchesSearch } from '@tamery/shared/utils'
 import { useAppForm } from '@tamery/ui/components/tanstack-form'
 import { useSelector } from '@tanstack/react-form'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { type } from 'arktype'
 import { toast } from 'sonner'
+import { z } from 'zod'
 
 import { grantPrivilegeQuery } from '~/core/queries/privileges/grant'
 import type { privilegeType } from '~/core/queries/privileges/list'
@@ -33,17 +33,19 @@ import { useFilter } from '../hooks/use-filter'
 import type { DefinitionsColumn } from '../lib/columns'
 import { labelColumn, textColumn } from '../lib/columns'
 
-type PrivilegeItem = typeof privilegeType.infer
+type PrivilegeItem = z.infer<typeof privilegeType>
 
 const tableLabel = (table: string) =>
   table === ALL_TABLES ? 'All tables' : table
 
-const privilegeSchema = type({
-  grantee: type(/\S/u).configure({
-    message: 'Name the account, as user@host.',
-  }),
-  table: type(/\S/u).configure({ message: 'Pick a table, or all of them.' }),
-})
+const privilegeSchema = z.custom<Required<PrivilegeTarget>>().and(
+  z.object({
+    grantee: z
+      .string()
+      .regex(/\S/u, { error: 'Name the account, as user@host.' }),
+    table: z.string().regex(/\S/u, { error: 'Pick a table, or all of them.' }),
+  })
+)
 
 const PrivilegeInspector = ({
   can,

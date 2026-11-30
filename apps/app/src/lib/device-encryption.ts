@@ -1,14 +1,13 @@
 import { decryptWithKey, encryptWithKey } from '@tamery/shared/crypto-web'
-import {
-  isKeychainLocked,
-  KEYCHAIN_LOCKED_ERROR,
-} from '@tamery/shared/keychain'
-import { type } from 'arktype'
-import { clearMemoizeCache, memoize } from 'memoza'
+import { isKeychainLocked } from '@tamery/shared/keychain'
+import { toError } from '@tamery/shared/utils'
+import { Context, Duration, Effect, Exit, Layer, Redacted } from 'effect'
 import { createIndexedDb, createIndexedDbStorage } from 'seitu/web'
 import { toast } from 'sonner'
+import { z } from 'zod'
 
-import { posthog } from './posthog'
+import { DeviceKeyUnusable, KeychainLocked } from './errors'
+import { restartToUnlock } from './restart-to-unlock'
 
 const db = createIndexedDb({
   name: 'secure-storage',
@@ -18,7 +17,7 @@ const db = createIndexedDb({
         encryptionKey: null,
       },
       schemas: {
-        encryptionKey: type.instanceOf(CryptoKey).or('null'),
+        encryptionKey: z.instanceof(CryptoKey).nullable(),
       },
     }),
   },
@@ -26,13 +25,18 @@ const db = createIndexedDb({
 
 const storage = db.stores['encryption-key']
 
-const cipher = (key: CryptoKey) => ({
-  decrypt: (encrypted: string) => decryptWithKey(key, encrypted),
-  encrypt: (text: string) => encryptWithKey(key, text),
+interface Cipher {
+  decrypt: (encrypted: string) => Promise<string>
+  encrypt: (text: string) => Promise<string>
+}
+
+const cipher = (key: CryptoKey): Cipher => ({
+  decrypt: (encrypted) => decryptWithKey(key, encrypted),
+  encrypt: (text) => encryptWithKey(key, text),
 })
 
 // WARN: IndexedDB key first: strings encrypted under one key never decrypt under the other.
-const deviceCipher = memoize(async () => {
+const loadCipher = async (): Promise<Cipher> => {
   await db.ready
   const saved = storage.get().encryptionKey
   if (saved) {
@@ -51,41 +55,64 @@ const deviceCipher = memoize(async () => {
   )
   await storage.set({ encryptionKey: generated })
   return cipher(generated)
+}
+
+const toDeviceKeyError = (cause: unknown) =>
+  isKeychainLocked(cause)
+    ? new KeychainLocked()
+    : new DeviceKeyUnusable({
+        cause: Redacted.make(cause),
+        message: toError(cause).message,
+      })
+
+const toastLocked = (error: KeychainLocked) =>
+  Effect.sync(() => {
+    toast.error(error.message, {
+      action: { label: 'Restart', onClick: restartToUnlock },
+      id: 'keychain-locked',
+    })
+  })
+
+const make = Effect.gen(function* makeDeviceEncryption() {
+  const [deviceCipher, forgetCipher] = yield* Effect.cachedInvalidateWithTTL(
+    Effect.tryPromise({ catch: toDeviceKeyError, try: loadCipher }),
+    (exit) => (Exit.isSuccess(exit) ? Duration.infinity : Duration.zero)
+  )
+
+  const run = <A>(operation: (deviceKey: Cipher) => Promise<A>) =>
+    Effect.andThen(deviceCipher, (deviceKey) =>
+      Effect.tryPromise({
+        catch: toDeviceKeyError,
+        try: () => operation(deviceKey),
+      }).pipe(Effect.tapErrorTag('KeychainLocked', toastLocked))
+    )
+
+  return {
+    decrypt: (encrypted: string) =>
+      run((deviceKey) => deviceKey.decrypt(encrypted)).pipe(
+        Effect.map((text) => Redacted.make(text))
+      ),
+    encrypt: (text: Redacted.Redacted<string>) =>
+      run((deviceKey) => deviceKey.encrypt(Redacted.value(text))),
+    reset: Effect.andThen(forgetCipher, () =>
+      Effect.promise(() =>
+        Promise.all([
+          storage.set({ encryptionKey: null }),
+          window.electron?.deviceEncryption.reset(),
+        ])
+      )
+    ),
+  }
 })
 
-export const restartToUnlock = () => {
-  posthog.capture('app_restarted_to_unlock')
-  window.electron?.app.relaunch()
+export class DeviceEncryption extends Context.Service<
+  DeviceEncryption,
+  Effect.Success<typeof make>
+>()('app/DeviceEncryption') {
+  static readonly layer = Layer.effect(this, make)
 }
 
-const toastIfLocked = async <T>(operation: Promise<T>) => {
-  try {
-    return await operation
-  } catch (error) {
-    if (isKeychainLocked(error)) {
-      toast.error(KEYCHAIN_LOCKED_ERROR, {
-        action: { label: 'Restart', onClick: restartToUnlock },
-        id: 'keychain-locked',
-      })
-    }
-    throw error
-  }
-}
-
-export const deviceEncryption = {
-  decrypt: async (encrypted: string) => {
-    const { decrypt } = await deviceCipher()
-    return toastIfLocked(decrypt(encrypted))
-  },
-  encrypt: async (text: string) => {
-    const { encrypt } = await deviceCipher()
-    return toastIfLocked(encrypt(text))
-  },
-  reset: async () => {
-    clearMemoizeCache(deviceCipher)
-    await Promise.all([
-      storage.set({ encryptionKey: null }),
-      window.electron?.deviceEncryption.reset(),
-    ])
-  },
-}
+export const resetDeviceEncryption = Effect.andThen(
+  DeviceEncryption,
+  (encryption) => encryption.reset
+)

@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
-import { type } from 'arktype'
 import { createWebStorageValue } from 'seitu/web'
+import { z } from 'zod'
 
 import { useIsSignedIn } from '~/lib/auth'
 import { orpc } from '~/lib/orpc'
@@ -8,7 +8,7 @@ import { orpc } from '~/lib/orpc'
 export const dictationModelValue = createWebStorageValue({
   defaultValue: null,
   key: 'dictation-model',
-  schema: type('string | null'),
+  schema: z.string().nullable(),
   type: 'localStorage',
 })
 

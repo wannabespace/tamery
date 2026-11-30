@@ -1,5 +1,5 @@
 import type { Dialect } from '@tamery/shared/enums/connection-type'
-import { type } from 'arktype'
+import { z } from 'zod'
 
 import { getCapabilities } from '~/core/catalog/capabilities'
 import { alterPolicyQuery } from '~/core/queries/policies/alter'
@@ -12,7 +12,7 @@ import { POLICY_COMMANDS } from '~/core/queries/policies/shape'
 
 import type { RunQuery } from '../../hooks/use-definitions-state'
 
-export type PolicyItem = typeof policyType.infer
+export type PolicyItem = z.infer<typeof policyType>
 
 export interface PolicyDraft {
   check: string
@@ -101,10 +101,12 @@ export const replaces = (
     draft.kind !== item.type ||
     clearsExpression(item, draft))
 
-export const policySchema = type({
-  name: type(/\S/u).configure({ message: 'Give the policy a name.' }),
-  table: type(/\S/u).configure({ message: 'Pick the table to protect.' }),
-})
+export const policySchema = z.custom<PolicyDraft>().and(
+  z.object({
+    name: z.string().regex(/\S/u, { error: 'Give the policy a name.' }),
+    table: z.string().regex(/\S/u, { error: 'Pick the table to protect.' }),
+  })
+)
 
 export const savePolicy = async ({
   dialect,

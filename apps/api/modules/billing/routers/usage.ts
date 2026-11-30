@@ -1,20 +1,25 @@
-import { type } from 'arktype'
+import { Effect, Schema } from 'effect'
 
 import { orpc, permissionsMiddleware } from '~/orpc'
 
-import { usage } from '../usage'
+import { Usage } from '../usage'
 
-export const get = orpc
-  .use(permissionsMiddleware)
-  .handler(async ({ context }) => {
-    const [filters, mcp] = await Promise.all([
-      usage.get(context, 'filters'),
-      usage.get(context, 'mcp'),
-    ])
-    return { filters, mcp }
-  })
+export const get = orpc.use(permissionsMiddleware).effect(function* getHandler({
+  context,
+}) {
+  const usage = yield* Usage
+  const [filters, mcp] = yield* Effect.all(
+    [usage.get(context.user.id, 'filters'), usage.get(context.user.id, 'mcp')],
+    { concurrency: 'unbounded' }
+  )
+  return { filters, mcp }
+})
 
 export const record = orpc
   .use(permissionsMiddleware)
-  .input(type({ feature: "'mcp'" }))
-  .handler(({ context, input }) => usage.record(context, input.feature))
+  .input(Schema.Struct({ feature: Schema.Literal('mcp') }))
+  .effect(function* recordHandler({ context, input }) {
+    return yield* Effect.andThen(Usage, (usage) =>
+      usage.record(context.user.id, input.feature)
+    )
+  })

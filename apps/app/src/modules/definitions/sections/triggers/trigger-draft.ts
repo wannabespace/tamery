@@ -1,6 +1,6 @@
 import type { Dialect } from '@tamery/shared/enums/connection-type'
 import { uppercaseFirst } from '@tamery/shared/utils'
-import { type } from 'arktype'
+import { z } from 'zod'
 
 import { getCapabilities } from '~/core/catalog/capabilities'
 import { submittedName } from '~/core/catalog/engine-name'
@@ -16,8 +16,9 @@ import {
   TRIGGER_TIMINGS,
   triggerBodyTemplates,
 } from '~/core/queries/triggers/shape'
+import { whenValid } from '~/lib/form'
 
-export type TriggerItem = typeof triggersType.infer
+export type TriggerItem = z.infer<typeof triggersType>
 
 export const sentenceCase = (value: string) =>
   uppercaseFirst(value.toLowerCase())
@@ -35,33 +36,34 @@ export interface TriggerDraft {
 }
 
 const getTriggerSchema = (usesBody: boolean) =>
-  type({
-    body: 'string',
-    events: type('string[] >= 1').configure({
-      message: 'Pick at least one event.',
-    }),
-    functionName: 'string',
-    name: type(/\S/u).configure({ message: 'Give the trigger a name.' }),
-    table: type(/\S/u).configure({ message: 'Pick the table to watch.' }),
-  }).narrow((draft, ctx) => {
-    if (usesBody) {
-      return (
-        /\S/u.test(draft.body) ||
-        ctx.reject({
-          message: 'Write what the trigger runs.',
-          relativePath: ['body'],
-        })
-      )
-    }
-
-    return (
-      draft.functionName !== '' ||
-      ctx.reject({
-        message: 'Pick the function to run.',
-        relativePath: ['functionName'],
+  z.custom<TriggerDraft>().and(
+    z
+      .object({
+        body: z.string(),
+        events: z
+          .array(z.string())
+          .min(1, { error: 'Pick at least one event.' }),
+        functionName: z.string(),
+        name: z.string().regex(/\S/u, { error: 'Give the trigger a name.' }),
+        table: z.string().regex(/\S/u, { error: 'Pick the table to watch.' }),
       })
-    )
-  })
+      .superRefine((draft, ctx) => {
+        if (usesBody && !/\S/u.test(draft.body)) {
+          ctx.addIssue({
+            code: 'custom',
+            message: 'Write what the trigger runs.',
+            path: ['body'],
+          })
+        }
+        if (!usesBody && draft.functionName === '') {
+          ctx.addIssue({
+            code: 'custom',
+            message: 'Pick the function to run.',
+            path: ['functionName'],
+          })
+        }
+      }, whenValid)
+  )
 
 export const triggerSchemas = {
   body: getTriggerSchema(true),

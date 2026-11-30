@@ -4,24 +4,22 @@ import { filterSpellings } from '@tamery/connection/queries/value-binding'
 import type { ActiveFilter } from '@tamery/shared/filters'
 import { EQUAL_FILTER } from '@tamery/shared/filters'
 import { infiniteQueryOptions } from '@tanstack/react-query'
-import { type } from 'arktype'
 import { memoize } from 'memoza'
+import { z } from 'zod'
 
 import type { ConnectionResource } from '~/core/connection/sync'
 import { DEFAULT_PAGE_LIMIT } from '~/core/connection/utils'
-import {
-  connectionResourceToQueryParams,
-  createQuery,
-} from '~/core/runtime/query'
+import { createQuery } from '~/core/runtime/query'
+import { runtime } from '~/lib/runtime'
 
 import { fromMongodbDocument } from './shape'
 
-const rowType = type('Record<string, unknown>')
+const rowType = z.record(z.string(), z.unknown())
 
 export const TABLE_DATA_STALE_TIME = 5 * 60 * 1000
 
 interface PageResult {
-  rows: (typeof rowType.inferIn)[]
+  rows: z.input<typeof rowType>[]
 }
 
 export interface RowsQueryProps {
@@ -115,18 +113,21 @@ export const resourceRowsQueryInfiniteOptions = memoize(
           ? null
           : lastPageParam + pageLimit,
       initialPageParam: 0,
-      queryFn: async ({ pageParam: offset }) => {
-        const result = await resourceRowsQuery({
-          offset,
-          query: {
-            filters,
-            filtersConcatOperator,
-            orderBy,
-          },
-          schema,
-          table,
-          ...props,
-        }).run(await connectionResourceToQueryParams(connectionResource))
+      queryFn: async ({ pageParam: offset, signal }) => {
+        const result = await runtime.runPromise(
+          resourceRowsQuery({
+            offset,
+            query: {
+              filters,
+              filtersConcatOperator,
+              orderBy,
+            },
+            schema,
+            table,
+            ...props,
+          }).runOn(connectionResource),
+          { signal }
+        )
 
         return {
           rows: result,

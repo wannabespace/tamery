@@ -19,6 +19,7 @@ import { toast } from 'sonner'
 import { createWorkspace } from '~/core/workspace/create'
 import type { Workspace } from '~/core/workspace/sync'
 import { orpc } from '~/lib/orpc'
+import { runtime } from '~/lib/runtime'
 
 const WorkspaceNameForm = ({
   workspace,
@@ -39,7 +40,7 @@ const WorkspaceNameForm = ({
             name: trimmedName,
             workspaceId: workspace.id,
           })
-        : createWorkspace(trimmedName))
+        : runtime.runPromise(createWorkspace(trimmedName)))
     },
     onSuccess: async () => {
       toast.success(workspace ? 'Workspace renamed' : 'Workspace created')

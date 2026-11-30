@@ -1,10 +1,8 @@
-import { describe, expect, mock, test } from 'bun:test'
+import { describe, expect, test } from 'bun:test'
 
-mock.module('@tamery/db', () => ({ db: {} }))
-mock.module('~/lib/redis', () => ({ redis: {}, redisSubscriber: {} }))
-mock.module('~/orpc', () => ({ authMiddleware: {}, orpc: {} }))
+import { Effect } from 'effect'
 
-const { syncDiff } = await import('./sync')
+import { syncDiff } from './sync-diff'
 
 const at = (ms: number) => new Date(Date.UTC(2026, 0, 1) + ms)
 const uuid = (n: number) => `0190a000-0000-7000-8000-00000000000${n}`
@@ -14,16 +12,19 @@ const diff = async (
   client: { id: string; updatedAt: Date }[]
 ) => {
   const requested: string[][] = []
-  const result = await syncDiff({
-    input: client,
-    queries: {
-      rows: (ids) => {
-        requested.push(ids)
-        return Promise.resolve(server.filter((row) => ids.includes(row.id)))
+  const result = await Effect.runPromise(
+    syncDiff({
+      input: client,
+      queries: {
+        rows: (ids) =>
+          Effect.sync(() => {
+            requested.push(ids)
+            return server.filter((row) => ids.includes(row.id))
+          }),
+        versions: Effect.succeed(server),
       },
-      versions: () => Promise.resolve(server),
-    },
-  })
+    })
+  )
   return {
     missingIds: result.missingIds,
     newIds: result.newItems.map((row) => row.id),

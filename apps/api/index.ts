@@ -1,4 +1,3 @@
-import '@tamery/shared/arktype-config'
 import process from 'node:process'
 
 import {
@@ -9,19 +8,27 @@ import {
 import { RPCHandler } from '@orpc/server/fetch'
 import { isDevelopmentOrigin, ORIGINS } from '@tamery/shared/origins'
 import { sanitizeLogData } from '@tamery/shared/sanitize-log'
+import { Context, Effect } from 'effect'
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 
-import { env, nodeEnv } from '~/env'
 import { handleAuth } from '~/lib/auth'
-import { sendEmail } from '~/lib/resend'
+import { Emails } from '~/lib/resend'
 import { shutdown } from '~/lib/shutdown'
 import { encryptChatTitles } from '~/modules/chat/encrypt-titles'
 import { createContext } from '~/orpc/context'
+import { ERROR_STATUS } from '~/orpc/errors'
 import { router } from '~/orpc/routers'
+import { BackgroundWork } from '~/platform/background'
+import { ApiConfig } from '~/platform/config'
 import { attachmentsRouter } from '~/routers/attachments'
 import { healthRouter } from '~/routers/health'
+import { runtime, services } from '~/runtime'
 import type { AppVariables } from '~/variables'
+
+const emails = Context.get(services, Emails)
+const config = Context.get(services, ApiConfig)
+const background = Context.get(services, BackgroundWork)
 
 const errorLogData = (error: unknown) => ({
   cause: error instanceof Error ? error.cause : undefined,
@@ -31,13 +38,14 @@ const errorLogData = (error: unknown) => ({
 })
 
 const handler = new RPCHandler(router, {
+  errorStatusMap: ERROR_STATUS,
   // WARN: `interceptors` never sees a stream's errors: they throw after the response is sent.
   clientInterceptors: [
     onAsyncIteratorObjectError((thrown, { path }) => {
       if (!(thrown instanceof ORPCError)) {
-        console.error(
-          JSON.stringify(
-            sanitizeLogData({
+        runtime.runSync(
+          Effect.logError('stream failed').pipe(
+            Effect.annotateLogs({
               error: errorLogData(thrown),
               path: path.join('/'),
             })
@@ -89,15 +97,15 @@ const handler = new RPCHandler(router, {
 const isDesktopVersionOutdated = (
   parsedAppVersion: AppVariables['parsedAppVersion']
 ) =>
-  !!env.MIN_DESKTOP_VERSION &&
+  !!config.MIN_DESKTOP_VERSION &&
   !!parsedAppVersion?.minor &&
-  parsedAppVersion.minor < env.MIN_DESKTOP_VERSION
+  parsedAppVersion.minor < config.MIN_DESKTOP_VERSION
 
 // WARN: Never the share site: it renders other people's rows and calls the API only from its server.
 const isTrustedOrigin = (origin: string) =>
   origin === ORIGINS.site ||
   origin === ORIGINS.web ||
-  (nodeEnv === 'development' && isDevelopmentOrigin(origin))
+  (config.NODE_ENV === 'development' && isDevelopmentOrigin(origin))
 
 const app = new Hono<{
   Variables: AppVariables
@@ -108,7 +116,7 @@ const app = new Hono<{
       origin: (origin) => (isTrustedOrigin(origin) ? origin : null),
     })
   )
-  .get('/', (c) => c.redirect(env.MAIN_URL))
+  .get('/', (c) => c.redirect(config.MAIN_URL))
   .use('*', async (c, next) => {
     const startTime = Date.now()
     const xAppVersion =
@@ -158,32 +166,29 @@ const app = new Hono<{
       status >= 400 &&
       ![401, 403, 404, 409, 499].includes(status) &&
       (status >= 500 || !path.startsWith('/auth/')) &&
-      env.ALERTS_EMAIL
+      config.ALERTS_EMAIL
     ) {
-      sendEmail({
-        props: {
-          service: 'API',
-          text: JSON.stringify(logInfo, null, 2),
-        },
-        // WARN: Path only: a query can carry a credential, such as an attachment link's signature.
-        subject: `Alert from API: ${status} ${method} ${path}`,
-        template: 'Alert',
-        to: env.ALERTS_EMAIL,
-      })
+      runtime.runSync(
+        background.fork(
+          emails.send({
+            props: {
+              service: 'API',
+              text: JSON.stringify(logInfo, null, 2),
+            },
+            // WARN: Path only: a query can carry a credential, such as an attachment link's signature.
+            subject: `Alert from API: ${status} ${method} ${path}`,
+            template: 'Alert',
+            to: config.ALERTS_EMAIL,
+          })
+        )
+      )
     }
 
-    const log = JSON.stringify(
-      logInfo,
-      null,
-      nodeEnv === 'production' ? undefined : 2
+    runtime.runSync(
+      (status >= 400 ? Effect.logError : Effect.logInfo)('request').pipe(
+        Effect.annotateLogs(logInfo)
+      )
     )
-
-    if (status >= 400) {
-      console.error(log)
-    } else {
-      // oxlint-disable-next-line no-console
-      console.info(log)
-    }
   })
   .on(['GET', 'POST'], '/auth/*', (c) => {
     const req = c.req.raw
@@ -225,7 +230,7 @@ const app = new Hono<{
   .route('/attachments', attachmentsRouter)
   .route('/health', healthRouter)
 
-await encryptChatTitles()
+await runtime.runPromise(encryptChatTitles)
 
 process.once('SIGTERM', shutdown)
 

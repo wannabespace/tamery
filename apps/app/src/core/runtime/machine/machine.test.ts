@@ -1,5 +1,7 @@
 import { beforeEach, expect, mock, test } from 'bun:test'
 
+import { Effect } from 'effect'
+
 const account = { email: 'a@example.com', id: 'user-a', token: 'token-a' }
 const turnOn = mock((_input: object) =>
   Promise.resolve<object>({ status: 'on' })
@@ -13,6 +15,7 @@ mock.module('~/lib/auth', () => ({
 mock.module('~/lib/orpc', () => ({ orpc: {} }))
 mock.module('~/lib/posthog', () => ({ posthog: { capture: () => null } }))
 mock.module('~/lib/query-client', () => ({ queryClient: {} }))
+mock.module('~/lib/runtime', () => ({ runtime: {} }))
 mock.module('./pairing', () => ({
   clearMachinePairing: () => null,
   getMachineRoute: () => null,
@@ -22,7 +25,7 @@ mock.module('./pairing', () => ({
   thisMachineQuery: {},
 }))
 mock.module('./status', () => ({
-  ensureConnected: () => Promise.resolve(null),
+  ensureConnected: () => Effect.succeed(null),
   forget: () => null,
   statusQueryOptions: () => ({}),
   toStatus: () => null,

@@ -4,17 +4,15 @@ import { Dialect } from '@tamery/shared/enums/connection-type'
 import type { ActiveFilter, FilterSpelling } from '@tamery/shared/filters'
 import { toKyselyFilter } from '@tamery/shared/filters'
 import { queryOptions } from '@tanstack/react-query'
-import { type } from 'arktype'
-import { Result } from 'better-result'
+import { Effect } from 'effect'
 import type { AliasableExpression, Kysely } from 'kysely'
 import { sql } from 'kysely'
 import { memoize } from 'memoza'
+import { z } from 'zod'
 
 import type { ConnectionResource } from '~/core/connection/sync'
-import {
-  connectionResourceToQueryParams,
-  createQuery,
-} from '~/core/runtime/query'
+import { createQuery } from '~/core/runtime/query'
+import { runtime } from '~/lib/runtime'
 
 import { TABLE_DATA_STALE_TIME } from './list'
 import type { BindValue } from './shape'
@@ -73,17 +71,19 @@ export const resourceTableTotalQuery = memoize(
         clickhouse: async (db) => {
           if (!exact && !filters?.length) {
             // WARN: system.parts needs a grant a read-only user often lacks; the exact count below does not.
-            const estimate = await Result.tryPromise(() =>
-              db
-                .selectFrom('system.parts')
-                .select(db.fn.sum(sql.ref('rows')).as('count'))
-                .where('database', '=', schema)
-                .where('table', '=', table)
-                .where('active', '=', 1)
-                .executeTakeFirst()
+            const estimate = await Effect.runPromise(
+              Effect.tryPromise(() =>
+                db
+                  .selectFrom('system.parts')
+                  .select(db.fn.sum(sql.ref('rows')).as('count'))
+                  .where('database', '=', schema)
+                  .where('table', '=', table)
+                  .where('active', '=', 1)
+                  .executeTakeFirst()
+              ).pipe(Effect.orElseSucceed(() => null))
             )
 
-            const count = Number(estimate.unwrapOr(null)?.count)
+            const count = Number(estimate?.count)
             if (count > 0) {
               return { count, isEstimated: true }
             }
@@ -203,9 +203,9 @@ export const resourceTableTotalQuery = memoize(
             filterSpellings.sqlite(columns)
           ),
       },
-      type: type({
-        count: 'number',
-        isEstimated: 'boolean',
+      type: z.object({
+        count: z.number(),
+        isEstimated: z.boolean(),
       }),
     })
   }
@@ -243,13 +243,16 @@ export const resourceTableTotalQueryOptions = ({
   query: { filters: ActiveFilter[]; exact: boolean }
 }) =>
   queryOptions({
-    queryFn: async () =>
-      resourceTableTotalQuery({
-        columns,
-        query: { exact, filters },
-        schema,
-        table,
-      }).run(await connectionResourceToQueryParams(connectionResource)),
+    queryFn: ({ signal }) =>
+      runtime.runPromise(
+        resourceTableTotalQuery({
+          columns,
+          query: { exact, filters },
+          schema,
+          table,
+        }).runOn(connectionResource),
+        { signal }
+      ),
     queryKey: [
       ...resourceTableTotalQueryKey({ connectionResource, schema, table }),
       {
@@ -325,5 +328,5 @@ export const keyedRowsCountQuery = (target: KeyedRowsTarget) =>
       sqlite: (db) =>
         countKeyedRows(db, bindValue.sqlite, Dialect.SQLite, target),
     },
-    type: type('number'),
+    type: z.number(),
   })

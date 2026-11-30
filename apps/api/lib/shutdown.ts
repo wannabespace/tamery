@@ -1,20 +1,13 @@
 import process from 'node:process'
 
-import { drainBackground } from '@tamery/shared/background'
 import { sleep } from '@tamery/shared/utils'
 
-import { posthog } from './posthog'
-import { redis } from './redis'
+import { runtime } from '~/runtime'
 
 // WARN: Must stay under Cloud Run's fixed 10 seconds between SIGTERM and its kill.
 const DRAIN_LIMIT_MS = 8000
 
-const drain = async () => {
-  await drainBackground()
-  await Promise.allSettled([redis.close(), posthog?.shutdown()])
-}
-
 export const shutdown = async () => {
-  await Promise.race([drain(), sleep(DRAIN_LIMIT_MS)])
+  await Promise.race([runtime.dispose(), sleep(DRAIN_LIMIT_MS)])
   process.exit(0)
 }

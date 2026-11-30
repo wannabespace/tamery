@@ -23,8 +23,8 @@ import { submittedName } from '~/core/catalog/engine-name'
 import { useConnectionContext } from '~/core/connection/route'
 import { createSchemaQuery } from '~/core/queries/schemas/create'
 import { resourceTablesAndSchemasQueryOptions } from '~/core/queries/tables/list'
-import { connectionResourceToQueryParams } from '~/core/runtime/query'
 import { queryClient } from '~/lib/query-client'
+import { runtime } from '~/lib/runtime'
 
 import { createTableDialogRef } from './create-table-dialog'
 
@@ -131,8 +131,8 @@ export const CreateSchemaDialog = () => {
   } = useMutation({
     meta: { event: 'schema_created' },
     mutationFn: async (schema: string) => {
-      await createSchemaQuery(schema).run(
-        await connectionResourceToQueryParams(connectionResource)
+      await runtime.runPromise(
+        createSchemaQuery(schema).runOn(connectionResource)
       )
     },
     onSuccess: (_, schema) => {

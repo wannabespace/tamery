@@ -3,20 +3,25 @@ import type { McpReply, McpRequest, McpSource } from '@tamery/shared/mcp'
 import type { UpdatesStatus } from '@tamery/shared/updates'
 import type { AnyFunction } from '@tamery/shared/utils'
 import { toError } from '@tamery/shared/utils'
-import { Result } from 'better-result'
+import type { Effect } from 'effect'
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 
-import type { electron } from '../main/lib/events'
-import type { machineHost } from '../main/lib/machine-host'
+import type { ElectronApi } from '../main/lib/events'
 import type { sendToast } from '../main/main'
 
 type Promisified<T> = {
-  [K in keyof T]: T[K] extends (...args: infer A) => infer R
-    ? (...args: A) => Promise<Awaited<R>>
-    : Promisified<T[K]>
+  [K in keyof T]: T[K] extends Effect.Effect<infer Success, unknown, unknown>
+    ? () => Promise<Success>
+    : T[K] extends (...args: infer A) => infer R
+      ? (
+          ...args: A
+        ) => [R] extends [Effect.Effect<infer Success, unknown, unknown>]
+          ? Promise<Success>
+          : Promise<Awaited<R>>
+      : Promisified<T[K]>
 }
 
-export type ElectronPreload = Promisified<typeof electron> & {
+export type ElectronPreload = Promisified<ElectronApi> & {
   app: {
     onUpdatesStatus: (
       callback: (params: { status: UpdatesStatus; message?: string }) => void
@@ -38,7 +43,7 @@ export type ElectronPreload = Promisified<typeof electron> & {
   }
   machine: {
     onStatus: (
-      callback: (status: Awaited<ReturnType<typeof machineHost.status>>) => void
+      callback: (status: ReturnType<ElectronApi['machine']['status']>) => void
     ) => () => void
   }
   mcp: {
@@ -100,19 +105,15 @@ ipcRenderer.on('mcp.request', async (event, request: McpRequest) => {
     args: McpRequest['args'],
     onAbort: (listener: () => void) => void
   ) => unknown
-  const result = await Result.tryPromise(() =>
-    Promise.resolve(
-      method(request.args, (listener) => {
-        port.addEventListener('message', listener)
-        port.start()
-      })
-    )
-  )
   reply(
-    result.match<McpReply>({
-      err: ({ cause }) => ({ error: toError(cause).message }),
-      ok: (value) => ({ result: value }),
-    })
+    await Promise.resolve()
+      .then(async (): Promise<McpReply> => ({
+        result: await method(request.args, (listener) => {
+          port.addEventListener('message', listener)
+          port.start()
+        }),
+      }))
+      .catch((error: unknown) => ({ error: toError(error).message }))
   )
 })
 

@@ -6,12 +6,15 @@ import {
   isProxyFailure,
   OFFLINE_DIAGNOSIS,
 } from '@tamery/connection/diagnose'
+import { isDriverError } from '@tamery/connection/errors/errors'
 import { isLocalHost } from '@tamery/connection/hosts'
 import { queryOptions, useQuery } from '@tanstack/react-query'
+import { Effect, Redacted } from 'effect'
 
 import { getCollections } from '~/core/collections'
 import { failedAttempt } from '~/lib/failed-attempt'
 import { posthog } from '~/lib/posthog'
+import { runtime } from '~/lib/runtime'
 import { useIsOnline } from '~/store'
 
 const NETWORK_ERROR_CODES = [
@@ -55,14 +58,20 @@ export const diagnosisQueryOptions = (connectionId: string, error: Error) => {
   const attempt = failedAttempt(error)
   return queryOptions({
     placeholderData: undefined,
-    queryFn: async () => {
-      const parts = connectionParts.parse(
-        await getCollections().connectionStringsCollection.utils.decrypt(
-          connectionId
-        )
+    queryFn: async ({ signal }) => {
+      const parts = await runtime.runPromise(
+        getCollections()
+          .connectionStringsCollection.utils.decrypt(connectionId)
+          .pipe(
+            Effect.map((connectionString) =>
+              connectionParts.parse(Redacted.value(connectionString))
+            )
+          ),
+        { signal }
       )
       const diagnosis = diagnoseConnectionError({
         desktop: !!window.electron,
+        error: isDriverError(error) ? error : undefined,
         message: error.message,
         online: attempt.online,
         parts,

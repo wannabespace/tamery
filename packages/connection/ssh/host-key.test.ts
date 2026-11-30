@@ -1,4 +1,5 @@
 import {
+  afterAll,
   afterEach,
   beforeEach,
   describe,
@@ -11,8 +12,12 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import * as os from 'node:os'
 import path from 'node:path'
 
-import { hostKeyTrust } from './host-key'
+import { Effect, Layer, ManagedRuntime } from 'effect'
+
+import type { ConfirmHostKey } from './host-key'
+import { HostKeyPrompt, HostKeyTrust } from './host-key'
 import type { HostKeyStatus } from './known-hosts'
+import { KnownHostsFile } from './known-hosts'
 
 const KEY_DATA =
   'AAAAC3NzaC1lZDI1NTE5AAAAIA5ZQGz/jkvzkrmq7wh10u7paft8xgs+DXjosBeu7fNZ'
@@ -23,12 +28,30 @@ const KEY = Buffer.from(KEY_DATA, 'base64')
 let home = ''
 const knownHostsPath = () => path.join(home, '.ssh', 'known_hosts')
 
-const trust = (name: string, confirm = () => Promise.resolve(true)) =>
-  hostKeyTrust.confirm(name, KEY, {
-    confirm,
-    hashed: false,
-    isLive: () => true,
-  })
+const runtime = ManagedRuntime.make(
+  HostKeyTrust.layer.pipe(Layer.provide(KnownHostsFile.layer))
+)
+
+const hostKeyTrust = {
+  check: (known: string, name: string) =>
+    runtime.runPromise(
+      Effect.andThen(HostKeyTrust, (hostKeys) =>
+        hostKeys.check(known, name, KEY)
+      )
+    ),
+}
+
+const trust = (
+  name: string,
+  confirm: ConfirmHostKey = () => Effect.succeed(true)
+) =>
+  runtime.runPromise(
+    Effect.andThen(HostKeyTrust, (hostKeys) =>
+      hostKeys.confirm(name, KEY, { hashed: false })
+    ).pipe(Effect.provideService(HostKeyPrompt, confirm))
+  )
+
+afterAll(() => runtime.dispose())
 
 beforeEach(async () => {
   home = await mkdtemp(path.join(os.tmpdir(), 'tamery-host-key-'))
@@ -49,7 +72,7 @@ describe('hostKeyTrust', () => {
   })
 
   it('asks once for connects to the same host racing each other', async () => {
-    const confirm = mock(() => Promise.resolve(true))
+    const confirm = mock(() => Effect.succeed(true))
     await Promise.all([
       trust('raced.example.com', confirm),
       trust('raced.example.com', confirm),
@@ -59,9 +82,9 @@ describe('hostKeyTrust', () => {
 
   it('neither writes nor remembers a declined key', async () => {
     expect(
-      await trust('declined.example.com', () => Promise.resolve(false))
+      await trust('declined.example.com', () => Effect.succeed(false))
     ).toBe(false)
-    expect(hostKeyTrust.check('', 'declined.example.com', KEY)).toBe('unknown')
+    expect(await hostKeyTrust.check('', 'declined.example.com')).toBe('unknown')
     await expect(readFile(knownHostsPath(), 'utf-8')).rejects.toThrow()
   })
 
@@ -69,7 +92,7 @@ describe('hostKeyTrust', () => {
     await mkdir(path.dirname(knownHostsPath()))
     await writeFile(knownHostsPath(), '', { mode: 0o400 })
     expect(await trust('readonly.example.com')).toBe(true)
-    expect(hostKeyTrust.check('', 'readonly.example.com', KEY)).toBe('known')
+    expect(await hostKeyTrust.check('', 'readonly.example.com')).toBe('known')
   })
 
   it.each<[string, string, HostKeyStatus]>([
@@ -79,7 +102,9 @@ describe('hostKeyTrust', () => {
     'still refuses a key trusted this run once known_hosts lists it as %s',
     async (_, known, status) => {
       await trust('refused.example.com')
-      expect(hostKeyTrust.check(known, 'refused.example.com', KEY)).toBe(status)
+      expect(await hostKeyTrust.check(known, 'refused.example.com')).toBe(
+        status
+      )
     }
   )
 })

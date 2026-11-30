@@ -1,13 +1,15 @@
-import { type } from 'arktype'
+import { Effect, Schema } from 'effect'
 
-import { aiKey } from '~/modules/billing/ai-key'
+import { AiKeys } from '~/modules/billing'
 import { authMiddleware, orpc } from '~/orpc'
 
 import { aiKeyProvider } from './provider'
 
 export const remove = orpc
   .use(authMiddleware)
-  .input(type({ provider: aiKeyProvider }))
-  .handler(async ({ context, input }) => {
-    await aiKey.remove(context.user.id, input.provider)
+  .input(Schema.Struct({ provider: aiKeyProvider }))
+  .effect(function* removeHandler({ context, input }) {
+    yield* Effect.andThen(AiKeys, (aiKeys) =>
+      aiKeys.remove(context.user.id, input.provider)
+    )
   })

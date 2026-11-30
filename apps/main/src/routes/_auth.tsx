@@ -6,7 +6,7 @@ import {
   Outlet,
   useMatches,
 } from '@tanstack/react-router'
-import { type } from 'arktype'
+import { z } from 'zod'
 
 import { Brand } from '~/components/brand'
 import { Consent } from '~/modules/legal/legal-links'
@@ -52,8 +52,8 @@ export const Route = createFileRoute('/_auth')({
       { content: 'noindex', name: 'robots' },
     ],
   }),
-  validateSearch: type({
+  validateSearch: z.object({
     // WARN: Without the leading slash, `@host` appended to `location.origin` names another host.
-    'redirectPath?': /^\//u,
+    redirectPath: z.string().regex(/^\//u).optional(),
   }),
 })

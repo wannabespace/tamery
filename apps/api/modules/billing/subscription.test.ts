@@ -1,9 +1,20 @@
+import '@orpc/effect/extensions/effect'
+import '@orpc/effect/extensions/schema'
 import { beforeAll, beforeEach, expect, mock, spyOn, test } from 'bun:test'
 import process from 'node:process'
 
 import { call, os } from '@orpc/server'
 import { eq } from 'drizzle-orm'
+import {
+  Context as EffectContext,
+  Effect,
+  Layer,
+  ManagedRuntime,
+  Redacted,
+} from 'effect'
+import { RateLimiter } from 'effect/persistence'
 import { Client } from 'pg'
+import type { Stripe as StripeClient } from 'stripe'
 import { v7 } from 'uuid'
 
 import type { Context } from '~/orpc/context'
@@ -24,28 +35,8 @@ const PRICES = {
   team: 'price_team_month',
 }
 
-mock.module('~/env', () => ({
-  env: {
-    MAIN_URL: 'https://tamery.test',
-    STRIPE_PRO_ANNUAL_PRICE_ID: 'price_pro_annual',
-    STRIPE_PRO_MONTH_PRICE_ID: PRICES.pro,
-    STRIPE_SECRET_KEY: 'sk_test',
-    STRIPE_TEAM_ANNUAL_PRICE_ID: 'price_team_annual',
-    STRIPE_TEAM_MONTH_PRICE_ID: PRICES.team,
-  },
-}))
-const redisClient = {
-  connect: () => Promise.resolve(),
-  duplicate: () => redisClient,
-  on: () => redisClient,
-}
-mock.module('redis', () => ({ createClient: () => redisClient }))
-const limit = mock(() => Promise.resolve({ success: true }))
-mock.module('@orpc/ratelimit/redis', () => ({
-  RedisRateLimiter: mock(() => ({ limit })),
-}))
-const sendEmail = mock(() => Promise.resolve(true))
-mock.module('~/lib/resend', () => ({ sendEmail }))
+const consume = mock(() => Effect.succeed({} as RateLimiter.ConsumeResult))
+const sendEmail = mock(() => Effect.succeed(true))
 
 let signedIn = { email: '', id: '' }
 const orpc = os.$context<Context>()
@@ -77,15 +68,50 @@ const { db } = await import('@tamery/db')
 const { subscriptions, subscriptionSeats, users } =
   await import('@tamery/db/schema')
 const { migrate } = await import('drizzle-orm/node-postgres/migrator')
-const { stripe } = await import('~/lib/stripe')
-const { getSubscription, syncSubscription } = await import('./subscription')
+const { ApiConfig } = await import('~/platform/config')
+const config = {
+  MAIN_URL: 'https://tamery.test',
+  STRIPE_PRO_ANNUAL_PRICE_ID: 'price_pro_annual',
+  STRIPE_PRO_MONTH_PRICE_ID: PRICES.pro,
+  STRIPE_SECRET_KEY: Redacted.make('sk_test'),
+  STRIPE_TEAM_ANNUAL_PRICE_ID: 'price_team_annual',
+  STRIPE_TEAM_MONTH_PRICE_ID: PRICES.team,
+} as never
+mock.module('~/runtime', () => ({
+  services: EffectContext.make(ApiConfig, config),
+}))
+const { Db } = await import('~/platform/db')
+const { NodeRedis } = await import('@effect/platform-node')
+const { Stripe } = await import('~/platform/stripe')
+const { Emails } = await import('~/lib/resend')
+const { Subscriptions } = await import('./subscription')
 const { seats } = await import('./routers/account/subscription/seats')
 const { list } = await import('./routers/account/subscription/list')
 const { upgrade } = await import('./routers/account/subscription/upgrade')
 
-if (!stripe) {
-  throw new Error('Stripe is not configured')
-}
+const runtime = ManagedRuntime.make(
+  Subscriptions.layer.pipe(
+    Layer.provideMerge(
+      Layer.mergeAll(
+        Db.layer,
+        Layer.succeed(NodeRedis.NodeRedis, {} as never),
+        Layer.succeed(Emails, { send: sendEmail } as never),
+        Layer.succeed(RateLimiter.RateLimiter, { consume } as never),
+        Stripe.layer
+      ).pipe(Layer.provideMerge(Layer.succeed(ApiConfig, config)))
+    )
+  )
+)
+const services = await runtime.context()
+const stripe = EffectContext.get(services, Stripe) as StripeClient
+const syncSubscription = (id: string) =>
+  runtime.runPromise(
+    Effect.andThen(Subscriptions, (service) => service.sync(id))
+  )
+const getSubscription = (userId: string) =>
+  runtime.runPromise(
+    Effect.andThen(Subscriptions, (service) => service.get(userId))
+  )
 
 const retrieve = spyOn(stripe.subscriptions, 'retrieve')
 const cancel = spyOn(stripe.subscriptions, 'cancel')
@@ -109,7 +135,7 @@ beforeEach(async () => {
   listCheckouts.mockResolvedValue({ data: [] } as never)
   retrieve.mockReset()
   cancel.mockReset()
-  limit.mockClear()
+  consume.mockClear()
   sendEmail.mockClear()
   await db.execute('TRUNCATE users, subscriptions CASCADE')
 })
@@ -117,6 +143,7 @@ beforeEach(async () => {
 const context: Context = {
   addLogData: mock(),
   clientId: undefined,
+  'effect/context': services as Context['effect/context'],
   headers: new Headers(),
   isAppOutdated: false,
   isDesktop: false,
@@ -265,7 +292,7 @@ test('an email that already has a seat, or a full Team, sends no email and spend
   await expect(assign(owner, 'bob@tamery.test')).rejects.toThrow(
     'Every seat is taken'
   )
-  expect(limit).toHaveBeenCalledTimes(2)
+  expect(consume).toHaveBeenCalledTimes(2)
   expect(sendEmail).toHaveBeenCalledTimes(1)
 })
 

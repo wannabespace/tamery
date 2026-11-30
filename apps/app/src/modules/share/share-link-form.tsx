@@ -28,15 +28,16 @@ import { Switch } from '@tamery/ui/components/switch'
 import { Form, useAppForm } from '@tamery/ui/components/tanstack-form'
 import { copy } from '@tamery/ui/lib/copy'
 import { useMutation } from '@tanstack/react-query'
-import { type } from 'arktype'
 import { isFuture } from 'date-fns'
 import { AnimatePresence } from 'motion/react'
 import { useState } from 'react'
 import { toast } from 'sonner'
+import { z } from 'zod'
 
 import { OptionField } from '~/components/option-field'
 import { useConnectionContext } from '~/core/connection/route'
 import { checkOrUpgrade } from '~/core/user/permissions'
+import { whenValid } from '~/lib/form'
 import { orpc, orpcProxy } from '~/lib/orpc'
 import { queryClient } from '~/lib/query-client'
 import { shareUrl } from '~/lib/urls'
@@ -147,26 +148,31 @@ export const ShareLinkForm = ({
       }
     },
     validators: {
-      onChange: type({
-        name: type(/\S/u).configure({ message: 'Give the share a name.' }),
-        password: 'string',
-        protect: 'boolean',
-      }).narrow(({ password, protect }, ctx) => {
-        if (
-          !protect ||
-          password.length >= SHARE_PASSWORD_MIN_LENGTH ||
-          (password === '' && share?.hasPassword)
-        ) {
-          return true
-        }
-        return ctx.reject({
-          message:
-            password === ''
-              ? 'Enter a password.'
-              : `Use at least ${SHARE_PASSWORD_MIN_LENGTH} characters.`,
-          path: ['password'],
-        })
-      }),
+      onChange: z.custom<ReturnType<typeof formDefaults>>().and(
+        z
+          .object({
+            name: z.string().regex(/\S/u, { error: 'Give the share a name.' }),
+            password: z.string(),
+            protect: z.boolean(),
+          })
+          .superRefine(({ password, protect }, ctx) => {
+            if (
+              !protect ||
+              password.length >= SHARE_PASSWORD_MIN_LENGTH ||
+              (password === '' && share?.hasPassword)
+            ) {
+              return
+            }
+            ctx.addIssue({
+              code: 'custom',
+              message:
+                password === ''
+                  ? 'Enter a password.'
+                  : `Use at least ${SHARE_PASSWORD_MIN_LENGTH} characters.`,
+              path: ['password'],
+            })
+          }, whenValid)
+      ),
     },
   })
 

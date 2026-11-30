@@ -4,9 +4,11 @@ import { toError } from '@tamery/shared/utils'
 import { useQueryErrorResetBoundary } from '@tanstack/react-query'
 import type { ErrorComponentProps } from '@tanstack/react-router'
 
-import { UnconfirmedConnectionError } from '~/core/runtime/machine/machine'
-import { MachineNotPairedError } from '~/core/runtime/machine/not-paired'
-import { MachineError } from '~/core/runtime/machine/status'
+import {
+  MachineError,
+  MachineNotPairedError,
+  UnconfirmedConnectionError,
+} from '~/core/runtime/machine/errors'
 import { MachineFailure } from '~/modules/machine/machine-failure'
 import { MachineNotPaired } from '~/modules/machine/machine-not-paired'
 import { MachineUnconfirmed } from '~/modules/machine/machine-unconfirmed'

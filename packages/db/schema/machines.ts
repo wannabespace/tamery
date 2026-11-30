@@ -1,6 +1,8 @@
-import type { MachineId, TAMERY_CLOUD } from '@tamery/shared/machine'
-import { createInsertSchema, createSelectSchema } from 'drizzle-orm/arktype'
+import type { MachineId } from '@tamery/shared/machine'
+import { machineIdSchema, TAMERY_CLOUD } from '@tamery/shared/machine'
 import * as d from 'drizzle-orm/pg-core'
+import { createInsertSchema, createSelectSchema } from 'drizzle-orm/zod'
+import { z } from 'zod'
 
 import { baseTable } from '../base-table'
 import { users } from './auth'
@@ -41,7 +43,16 @@ export const connectionMachines = d.snakeCase.table(
   (t) => [d.unique().on(t.userId, t.connectionId), d.index().on(t.connectionId)]
 )
 
-export const connectionMachinesSelectSchema =
-  createSelectSchema(connectionMachines)
-export const connectionMachinesInsertSchema =
-  createInsertSchema(connectionMachines)
+const connectionMachinesColumns = {
+  machineId: () =>
+    z.union([z.literal(TAMERY_CLOUD), z.uuid().pipe(machineIdSchema)]),
+}
+
+export const connectionMachinesSelectSchema = createSelectSchema(
+  connectionMachines,
+  connectionMachinesColumns
+)
+export const connectionMachinesInsertSchema = createInsertSchema(
+  connectionMachines,
+  connectionMachinesColumns
+)

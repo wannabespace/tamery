@@ -1,24 +1,30 @@
 import { ConnectionType } from '@tamery/shared/enums/connection-type'
 import type { TelemetryOptions } from 'ai'
 import { generateText, Output } from 'ai'
-import { type } from 'arktype'
+import { Effect, Schema } from 'effect'
 
+import { toAiSchema } from '../ai-schema'
 import { models } from '../models/list'
+import { providerCall } from '../provider-error'
 import { section } from './prompt'
 
-const diagnosisOutput = type({
-  explanation: 'string',
-  /** WARN: Every key required and nullable: an optional key has no JSON Schema form while `exactOptionalPropertyTypes` is off. */
-  fix: type({
-    database: 'string | null',
-    label: 'string',
-    port: 'string | null',
-    sshEnabled: 'boolean | null',
-    ssl: "'off' | 'on' | 'unverified' | null",
-    type: type.valueOf(ConnectionType).or('null'),
-  }).or('null'),
-  steps: 'string[]',
-})
+const diagnosisOutput = toAiSchema(
+  Schema.Struct({
+    explanation: Schema.String,
+    /** WARN: Every key required and nullable: providers reject an optional key in a structured output. */
+    fix: Schema.NullOr(
+      Schema.Struct({
+        database: Schema.NullOr(Schema.String),
+        label: Schema.String,
+        port: Schema.NullOr(Schema.String),
+        sshEnabled: Schema.NullOr(Schema.Boolean),
+        ssl: Schema.NullOr(Schema.Literals(['off', 'on', 'unverified'])),
+        type: Schema.NullOr(Schema.Literals(Object.values(ConnectionType))),
+      })
+    ),
+    steps: Schema.mutable(Schema.Array(Schema.String)),
+  })
+)
 
 const PLACEHOLDER = /[<>]/u
 const PORT = /^\d{1,5}$/u
@@ -33,27 +39,31 @@ export const DIAGNOSE_INSTRUCTIONS = [
   'Never ask for or repeat a password, never invent hostnames, and never put a placeholder or <redacted> in a fix.',
 ].join('\n')
 
-export const diagnoseConnection = async (data: {
+export const diagnoseConnection = (data: {
   error: string
   settings: Record<string, unknown>
   signal?: AbortSignal
   telemetry?: TelemetryOptions
-}) => {
-  const { output } = await generateText({
-    abortSignal: data.signal,
-    instructions: DIAGNOSE_INSTRUCTIONS,
-    model: models.structured,
-    output: Output.object({ schema: diagnosisOutput }),
-    prompt: [
-      section('SETTINGS', JSON.stringify(data.settings, null, 2)),
-      section('ERROR', data.error),
-    ].join('\n'),
-    telemetry: data.telemetry,
-  })
-  const { fix } = output
-  const unsafe =
-    !!fix &&
-    ((!!fix.database && PLACEHOLDER.test(fix.database)) ||
-      (!!fix.port && !PORT.test(fix.port)))
-  return unsafe ? { ...output, fix: null } : output
-}
+}) =>
+  providerCall(() =>
+    generateText({
+      abortSignal: data.signal,
+      instructions: DIAGNOSE_INSTRUCTIONS,
+      model: models.structured,
+      output: Output.object({ schema: diagnosisOutput }),
+      prompt: [
+        section('SETTINGS', JSON.stringify(data.settings, null, 2)),
+        section('ERROR', data.error),
+      ].join('\n'),
+      telemetry: data.telemetry,
+    })
+  ).pipe(
+    Effect.map(({ output }) => {
+      const { fix } = output
+      const unsafe =
+        !!fix &&
+        ((!!fix.database && PLACEHOLDER.test(fix.database)) ||
+          (!!fix.port && !PORT.test(fix.port)))
+      return unsafe ? { ...output, fix: null } : output
+    })
+  )

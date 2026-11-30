@@ -1,23 +1,26 @@
-import { chatStream } from '@tamery/ai/features'
-import { db } from '@tamery/db'
-import { type } from 'arktype'
+import { ChatStream } from '@tamery/ai/features'
+import { Schema } from 'effect'
 
-import { orpc, aiPermissionsMiddleware, permix } from '~/orpc'
+import { aiPermissionsMiddleware, orpc } from '~/orpc'
+import { requirePermission } from '~/orpc/permissions'
+import { Db } from '~/platform/db'
 
 export const claimToolCall = orpc
   .use(aiPermissionsMiddleware)
-  .use(permix.checkMiddleware('ai.chat.use'))
   .input(
-    type({
-      chatId: 'string.uuid.v7',
-      toolCallId: 'string > 0',
-      windowId: 'string.uuid.v7',
+    Schema.Struct({
+      chatId: Schema.String.check(Schema.isUUID(7)),
+      toolCallId: Schema.String.check(Schema.isMinLength(1)),
+      windowId: Schema.String.check(Schema.isUUID(7)),
     })
   )
-  .handler(async ({ context, input }) => {
-    const owned = await db.query.chats.findFirst({
+  .effect(function* claimToolCallHandler({ context, input }) {
+    yield* requirePermission('ai.chat.use')
+    const db = yield* Db
+    const owned = yield* db.query.chats.findFirst({
       columns: { id: true },
       where: { id: { eq: input.chatId }, userId: { eq: context.user.id } },
     })
-    return !!owned && chatStream.claimToolCall(input)
+    const chatStream = yield* ChatStream
+    return !!owned && (yield* chatStream.claimToolCall(input))
   })

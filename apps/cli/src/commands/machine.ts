@@ -5,24 +5,40 @@ import { intro, log, outro } from '@clack/prompts'
 import { hasErrnoCode } from '@tamery/shared/errno'
 import { MACHINE_PAIR_PATH } from '@tamery/shared/machine'
 import { PORTS } from '@tamery/shared/ports'
-import { Result } from 'better-result'
+import { Effect, Redacted } from 'effect'
 
-import { analytics } from '../analytics'
+import { Analytics } from '../analytics'
 import { openBrowser } from '../browser'
 import { configFiles } from '../config-files'
 import { env } from '../env'
+import { PortBusy, UsageError } from '../errors'
 import { approvals } from '../machine/approvals'
 import { pairings } from '../machine/pairings'
-import { runMachine } from '../machine/run'
+import { startMachine } from '../machine/run'
 import { paint } from '../paint'
 import { getAccount } from '../sign-in'
-import { updates } from '../update-check'
-import { vault } from '../vault'
+import { Updates } from '../update-check'
+import { Vault } from '../vault'
 
-export const machine = async (options: {
-  port: number
+const MAX_PORT = 65_535
+
+const stopSignal = Effect.callback<undefined>((resume) => {
+  const stop = () => resume(Effect.undefined)
+  process.once('SIGINT', stop)
+  process.once('SIGTERM', stop)
+})
+
+export const machine = Effect.fn(function* machine(options: {
+  port: string
   publicUrl: string | undefined
-}) => {
+}) {
+  const analytics = yield* Analytics
+  const port = Number(options.port)
+  if (!Number.isInteger(port) || port < 1 || port > MAX_PORT) {
+    return yield* new UsageError({
+      message: '--port must be a number from 1 to 65535.',
+    })
+  }
   const publicUrl = options.publicUrl ? URL.parse(options.publicUrl) : null
   if (
     options.publicUrl &&
@@ -30,78 +46,83 @@ export const machine = async (options: {
       publicUrl.username ||
       publicUrl.password)
   ) {
-    throw new Error(
-      '--public-url must be an https:// URL, such as https://db-box.tail1234.ts.net.'
-    )
+    return yield* new UsageError({
+      message:
+        '--public-url must be an https:// URL, such as https://db-box.tail1234.ts.net.',
+    })
   }
   intro(`${paint.brand('◆ Tamery machine')} ${paint.dim(env.VERSION)}`)
-  const account = await getAccount()
+  const account = yield* getAccount()
   const name = os.hostname().replace(/\.local$/u, '')
   approvals.clear()
-  const started = await Result.tryPromise(() =>
-    runMachine({
-      approver: approvals,
-      name,
-      port: options.port,
-      publicUrl,
-      userId: account.id,
+  yield* Effect.scoped(
+    Effect.gen(function* runningMachine() {
+      const { registerError, url } = yield* startMachine({
+        approver: approvals,
+        name,
+        port,
+        publicUrl,
+        userId: account.id,
+      }).pipe(
+        Effect.catchTag('ListenFailed', (failure) =>
+          Effect.fail(
+            hasErrnoCode(
+              failure.cause && Redacted.value(failure.cause),
+              'EADDRINUSE'
+            )
+              ? new PortBusy({ port })
+              : failure
+          )
+        )
+      )
+      const updates = yield* Updates
+      yield* Effect.forkScoped(updates.check)
+      if (registerError) {
+        log.warn(
+          `Could not list this machine in your account: ${registerError} No connection runs on it until it is listed; it tries again every 5 minutes.`
+        )
+      }
+      log.info(
+        [
+          `${paint.bold(name)} ${paint.dim('·')} ${account.email}`,
+          `${paint.dim('Listening on')} ${url}`,
+          ...(publicUrl
+            ? [`${paint.dim('Reached at')} ${publicUrl.origin}`]
+            : []),
+        ].join('\n')
+      )
+      const vault = yield* Vault
+      if (yield* vault.keyInFile) {
+        log.warn(
+          `No keychain here: saved secrets are protected only by the permissions of ${configFiles.dir}.`
+        )
+      }
+
+      const connectUrl = `${env.WEB_URL}${MACHINE_PAIR_PATH}`
+      const paired = [...new Set(pairings.labels())]
+      yield* analytics.capture('machine_started', {
+        custom_port: port !== PORTS.MACHINE,
+        paired_browsers: paired.length,
+        remote: !!publicUrl,
+      })
+      if (paired.length === 0) {
+        yield* openBrowser(connectUrl)
+      }
+      log.step(
+        [
+          ...(paired.length > 0
+            ? [
+                `Paired with ${paired.map((label) => paint.bold(label)).join(', ')}`,
+              ]
+            : []),
+          `${paint.dim(paired.length > 0 ? 'Connect another browser at' : 'Connect a browser at')} ${paint.link(connectUrl)}`,
+          paint.dim('Ctrl+C to stop'),
+        ].join('\n')
+      )
+      yield* stopSignal
     })
   )
-  if (started.isErr()) {
-    const { cause } = started.error
-    if (hasErrnoCode(cause, 'EADDRINUSE')) {
-      throw new Error(
-        `Port ${options.port} is busy. Is another machine running? Use --port to pick another.`
-      )
-    }
-    throw cause
-  }
-  const { registerError, stop, url } = started.value
-  void updates.check()
-  if (registerError) {
-    log.warn(
-      `Could not list this machine in your account: ${registerError} No connection runs on it until it is listed; it tries again every 5 minutes.`
-    )
-  }
-  log.info(
-    [
-      `${paint.bold(name)} ${paint.dim('·')} ${account.email}`,
-      `${paint.dim('Listening on')} ${url}`,
-      ...(publicUrl ? [`${paint.dim('Reached at')} ${publicUrl.origin}`] : []),
-    ].join('\n')
-  )
-  if (await vault.keyInFile()) {
-    log.warn(
-      `No keychain here: saved secrets are protected only by the permissions of ${configFiles.dir}.`
-    )
-  }
-
-  const connectUrl = `${env.WEB_URL}${MACHINE_PAIR_PATH}`
-  const paired = [...new Set(pairings.labels())]
-  await analytics.capture('machine_started', {
-    custom_port: options.port !== PORTS.MACHINE,
-    paired_browsers: paired.length,
-    remote: !!publicUrl,
-  })
-  if (paired.length === 0) {
-    void openBrowser(connectUrl)
-  }
-  log.step(
-    [
-      ...(paired.length > 0
-        ? [`Paired with ${paired.map((label) => paint.bold(label)).join(', ')}`]
-        : []),
-      `${paint.dim(paired.length > 0 ? 'Connect another browser at' : 'Connect a browser at')} ${paint.link(connectUrl)}`,
-      paint.dim('Ctrl+C to stop'),
-    ].join('\n')
-  )
-
-  const quit = async () => {
-    await stop()
-    outro(`Machine on ${name} stopped.`)
-    await analytics.shutdown()
-    process.exit(0)
-  }
-  process.once('SIGINT', quit)
-  process.once('SIGTERM', quit)
-}
+  outro(`Machine on ${name} stopped.`)
+  yield* analytics.shutdown
+  process.exit(0)
+})

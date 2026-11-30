@@ -3,12 +3,12 @@ import { machineIdSchema, TAMERY_CLOUD } from '@tamery/shared/machine'
 import { omit } from '@tamery/shared/utils'
 import { useLiveQuery } from '@tanstack/react-db'
 import { queryOptions, useQuery } from '@tanstack/react-query'
-import { type } from 'arktype'
 import { useEffect } from 'react'
 import { createStore } from 'seitu'
 import { useSubscription } from 'seitu/react'
 import { createWebStorageValue } from 'seitu/web'
 import { v7 } from 'uuid'
+import { z } from 'zod'
 
 import {
   getCollections,
@@ -22,20 +22,20 @@ import type { ConnectionMachine, Machine } from './sync'
 
 export const MACHINE_QUERY_KEY = 'machine'
 
-const pairingSchema = type({
-  browserId: 'string',
+const pairingSchema = z.object({
+  browserId: z.string(),
   machineId: machineIdSchema,
-  name: 'string',
-  secret: 'string',
-  url: 'string',
+  name: z.string(),
+  secret: z.string(),
+  url: z.string(),
 })
 
-export type MachinePairing = typeof pairingSchema.infer
+export type MachinePairing = z.infer<typeof pairingSchema>
 
 export const machinePairings = createWebStorageValue({
   defaultValue: {},
   key: 'machine-pairings',
-  schema: type({ '[string]': pairingSchema }),
+  schema: z.record(z.string(), pairingSchema),
   type: 'localStorage',
 })
 
@@ -57,7 +57,7 @@ export const useThisMachineId = () =>
   useQuery({ ...thisMachineQuery, enabled: !!window.electron }).data?.id ?? null
 
 export const machineAsks = createStore<
-  Record<string, (typeof machineNeedsSecrets.infer)['fields']>
+  Record<string, z.infer<typeof machineNeedsSecrets>['fields']>
 >({})
 
 const toRoute = ({
@@ -78,7 +78,7 @@ const toRoute = ({
 })
 
 export interface MachineRoute {
-  asks: (typeof machineNeedsSecrets.infer)['fields'] | null
+  asks: z.infer<typeof machineNeedsSecrets>['fields'] | null
   machineId: MachineId
   name: string
   pairing: MachinePairing | null
@@ -98,7 +98,7 @@ export const isMachine = (runsOn: RunsOn): runsOn is MachineId =>
 export const parseRunsOn = (value: string): RunsOn =>
   value === CLOUD || value === THIS_COMPUTER
     ? value
-    : machineIdSchema.assert(value)
+    : machineIdSchema.parse(value)
 
 const toRunsOn = (
   row: ConnectionMachine | null,
@@ -145,7 +145,7 @@ export const useMachines = () => {
   )
   return data.map((machine) => ({
     ...machine,
-    id: machineIdSchema.assert(machine.id),
+    id: machineIdSchema.parse(machine.id),
   }))
 }
 

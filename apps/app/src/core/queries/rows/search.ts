@@ -1,18 +1,16 @@
 import { queryOptions } from '@tanstack/react-query'
-import { type } from 'arktype'
 import type { Kysely } from 'kysely'
+import { z } from 'zod'
 
 import type { ConnectionResource } from '~/core/connection/sync'
-import {
-  connectionResourceToQueryParams,
-  createQuery,
-} from '~/core/runtime/query'
+import { createQuery } from '~/core/runtime/query'
+import { runtime } from '~/lib/runtime'
 
 import { resourceRowsQueryKey } from './list'
 import type { ContainsText } from './shape'
 import { fromMongodbDocument, mongodbTextContains, textContains } from './shape'
 
-const rowsType = type('Record<string, unknown>[]')
+const rowsType = z.array(z.record(z.string(), z.unknown()))
 
 interface SearchRowsParams {
   columns: string[]
@@ -74,10 +72,10 @@ export const searchRowsQueryOptions = ({
   ...params
 }: SearchRowsParams & { connectionResource: ConnectionResource }) =>
   queryOptions({
-    queryFn: async () =>
-      searchRowsQuery(params).run(
-        await connectionResourceToQueryParams(connectionResource)
-      ),
+    queryFn: ({ signal }) =>
+      runtime.runPromise(searchRowsQuery(params).runOn(connectionResource), {
+        signal,
+      }),
     queryKey: [
       ...resourceRowsQueryKey({ connectionResource, ...params }),
       'search',

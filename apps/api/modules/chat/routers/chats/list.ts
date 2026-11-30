@@ -1,9 +1,11 @@
-import { db } from '@tamery/db'
-
 import { authMiddleware, orpc } from '~/orpc'
+import { Db } from '~/platform/db'
 
-export const list = orpc.use(authMiddleware).handler(({ context }) =>
-  db.query.chats.findMany({
+export const list = orpc.use(authMiddleware).effect(function* listHandler({
+  context,
+}) {
+  const db = yield* Db
+  return yield* db.query.chats.findMany({
     orderBy: {
       createdAt: 'desc',
     },
@@ -21,4 +23,4 @@ export const list = orpc.use(authMiddleware).handler(({ context }) =>
       },
     },
   })
-)
+})

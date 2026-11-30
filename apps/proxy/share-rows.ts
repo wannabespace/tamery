@@ -1,6 +1,5 @@
-import { MemoryRateLimiter } from '@orpc/ratelimit/memory'
-import { ORPCError } from '@orpc/server'
-import { executors } from '@tamery/connection/queries/executors'
+import { Executors } from '@tamery/connection/dialects'
+import { Executor } from '@tamery/connection/queries/executor'
 import { coldDialect, toQueryPayload } from '@tamery/connection/queries/kysely'
 import { mongoPage, selectPage } from '@tamery/connection/queries/select-page'
 import { filterSpellings } from '@tamery/connection/queries/value-binding'
@@ -10,8 +9,15 @@ import { Dialect, isSqlDialect } from '@tamery/shared/enums/connection-type'
 import type { ShareRefresh } from '@tamery/shared/enums/share-refresh'
 import { SHARE_REFRESH_MS } from '@tamery/shared/enums/share-refresh'
 import type { ShareView } from '@tamery/shared/share'
+import { Context, Duration, Effect, Layer } from 'effect'
+import { RateLimiter } from 'effect/persistence'
 import { LRUCache } from 'lru-cache'
 
+import {
+  ShareUnreadable,
+  SqlFilterInShare,
+  TooManyDatabaseReads,
+} from '~/errors'
 import { assertReachable } from '~/public-host'
 
 const MAX_CACHED_BYTES = 64 * 1024 * 1024
@@ -25,9 +31,17 @@ interface ShareRead {
   view: ShareView
 }
 
+const execute = (
+  dialect: Dialect,
+  args: Parameters<(typeof Executor.Service)['execute']>[0]
+) =>
+  Effect.andThen(Executor, (executor) =>
+    executor.execute({ ...args, queryId: crypto.randomUUID() })
+  ).pipe(Effect.provide(Executors.get(dialect)))
+
 // WARN: The executor orders columns by each document's own keys, but a viewer reads rows positionally.
-const readMongoRows = async (read: ShareRead) => {
-  await assertReachable(read.connectionString)
+const readMongoRows = Effect.fn(function* readMongoRows(read: ShareRead) {
+  yield* assertReachable(read.connectionString)
   const pipeline = mongoPage({
     columnTypes: read.view.columnTypes,
     filters: read.view.filters,
@@ -36,7 +50,7 @@ const readMongoRows = async (read: ShareRead) => {
     orderBy: read.view.orderBy,
     select: read.view.columns.map(({ id }) => id),
   })
-  const { result } = await executors[Dialect.MongoDB].execute({
+  const { result } = yield* execute(Dialect.MongoDB, {
     connectionString: read.connectionString,
     query: `db.getCollection(${toShell(read.view.table)}).aggregate(${toShell(pipeline)})`,
   })
@@ -49,20 +63,18 @@ const readMongoRows = async (read: ShareRead) => {
     })
   )
   return { fetchedAt: new Date(), rows }
-}
+})
 
-export const readShareRows = async (read: ShareRead) => {
+const readShareRows = Effect.fn(function* readShareRows(read: ShareRead) {
   const { dialect, view } = read
   if (!isSqlDialect(dialect)) {
-    return readMongoRows(read)
+    return yield* readMongoRows(read)
   }
   // WARN: A stored view is not re-validated here, and a SQL filter would run its author's text on the owner's database.
   if (view.filters.some((filter) => filter.ref.operator === 'sql')) {
-    throw new ORPCError('BAD_REQUEST', {
-      message: 'A shared view cannot hold a SQL filter',
-    })
+    return yield* new SqlFilterInShare()
   }
-  await assertReachable(read.connectionString)
+  yield* assertReachable(read.connectionString)
   const compiled = selectPage(
     coldDialect(dialect),
     {
@@ -76,46 +88,82 @@ export const readShareRows = async (read: ShareRead) => {
     },
     filterSpellings[dialect](view.columnTypes)
   ).compile()
-  const { result } = await executors[dialect].execute({
+  const { result } = yield* execute(dialect, {
     connectionString: read.connectionString,
     ...toQueryPayload(dialect, compiled),
   })
 
   return { fetchedAt: new Date(), rows: result[0]?.rows ?? [] }
-}
-
-const databaseReads = new MemoryRateLimiter({
-  maxRequests: DATABASE_READS_PER_MINUTE,
-  window: 60 * 1000,
 })
 
-const pages = new LRUCache<
-  string,
-  Awaited<ReturnType<typeof readShareRows>>,
-  { read: ShareRead; shareId: string }
->({
-  fetchMethod: async (_key, stale, { context: { read, shareId } }) => {
-    const { success } = await databaseReads.limit(shareId)
-    if (!success) {
-      if (stale) {
-        return stale
-      }
-      throw new ORPCError('TOO_MANY_REQUESTS')
-    }
-    return readShareRows(read)
-  },
-  maxSize: MAX_CACHED_BYTES,
-  sizeCalculation: ({ rows }) => JSON.stringify(rows).length,
+const make = Effect.gen(function* makeShareRows() {
+  const context = yield* Effect.context<Executors>()
+  const limiter = yield* RateLimiter.RateLimiter
+
+  const pages = new LRUCache<
+    string,
+    Effect.Success<ReturnType<typeof readShareRows>>,
+    { read: ShareRead; shareId: string }
+  >({
+    // WARN: The read runs under the requesting viewer's signal: a viewer who leaves cancels it, and a viewer awaiting the same page then fails and reloads.
+    fetchMethod: (_key, stale, { context: { read, shareId }, signal }) =>
+      Effect.runPromiseWith(context)(
+        limiter
+          .consume({
+            key: shareId,
+            limit: DATABASE_READS_PER_MINUTE,
+            window: Duration.minutes(1),
+          })
+          .pipe(
+            Effect.andThen(readShareRows(read)),
+            Effect.catchTag('RateLimiterError', () =>
+              stale
+                ? Effect.succeed(stale)
+                : Effect.fail(new TooManyDatabaseReads())
+            )
+          ),
+        { signal }
+      ),
+    maxSize: MAX_CACHED_BYTES,
+    sizeCalculation: ({ rows }) => JSON.stringify(rows).length,
+  })
+
+  return {
+    read: (read: ShareRead) =>
+      readShareRows(read).pipe(Effect.provideContext(context)),
+    readCached: (
+      share: { id: string; refresh: ShareRefresh; updatedAt: Date },
+      read: ShareRead
+    ) =>
+      Effect.tryPromise({
+        catch: (cause) =>
+          cause instanceof TooManyDatabaseReads
+            ? cause
+            : new ShareUnreadable({ cause }),
+        try: (signal) =>
+          pages.forceFetch(
+            JSON.stringify([
+              share.id,
+              share.updatedAt,
+              read.limit,
+              read.offset,
+            ]),
+            {
+              context: { read, shareId: share.id },
+              signal,
+              ttl: SHARE_REFRESH_MS[share.refresh],
+            }
+          ),
+      }),
+  }
 })
 
-export const readCachedShareRows = (
-  share: { id: string; refresh: ShareRefresh; updatedAt: Date },
-  read: ShareRead
-) =>
-  pages.forceFetch(
-    JSON.stringify([share.id, share.updatedAt, read.limit, read.offset]),
-    {
-      context: { read, shareId: share.id },
-      ttl: SHARE_REFRESH_MS[share.refresh],
-    }
+export class ShareRows extends Context.Service<
+  ShareRows,
+  Effect.Success<typeof make>
+>()('proxy/ShareRows') {
+  static readonly layer = Layer.effect(this, make).pipe(
+    Layer.provide(RateLimiter.layer),
+    Layer.provide(RateLimiter.layerStoreMemory)
   )
+}

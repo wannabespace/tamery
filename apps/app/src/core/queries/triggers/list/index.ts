@@ -2,57 +2,57 @@ import { SQLITE_RESOURCE_NAME } from '@tamery/connection/utils'
 import { Dialect } from '@tamery/shared/enums/connection-type'
 import { unsupported } from '@tamery/shared/unsupported'
 import { queryOptions } from '@tanstack/react-query'
-import { type } from 'arktype'
 import { sql } from 'kysely'
+import { z } from 'zod'
 
 import { getCapabilities } from '~/core/catalog/capabilities'
 import type { ConnectionResource } from '~/core/connection/sync'
 import { bitFlag, nullableString } from '~/core/queries/shared/catalog-fields'
 import { mssqlModuleBody } from '~/core/queries/shared/definition'
-import {
-  connectionResourceToQueryParams,
-  createQuery,
-} from '~/core/runtime/query'
+import { createQuery } from '~/core/runtime/query'
+import { runtime } from '~/lib/runtime'
 
 import { sqliteTriggerParts } from '../shape'
 import { oracleTriggers } from './oracle'
 
-export const triggersType = type({
-  'body?': nullableString,
-  'custom?': bitFlag,
-  'enabled?': bitFlag,
-  'enabled_mode?': 'string',
-  event: 'string',
-  'function_name?': nullableString,
-  'function_schema?': nullableString,
-  name: 'string',
-  'oid?': 'number',
-  'orientation?': 'string',
-  schema: 'string',
-  table: 'string',
-  timing: 'string',
-}).pipe(
-  ({
-    body,
-    custom,
-    enabled,
-    enabled_mode,
-    function_name,
-    function_schema,
-    orientation,
-    ...item
-  }) => ({
-    ...item,
-    body: body ?? null,
-    custom: !!custom,
-    enabled: enabled === undefined ? null : !!enabled,
-    enabledMode: enabled_mode || 'O',
-    functionName: function_name || null,
-    functionSchema: function_schema || null,
-    orientation:
-      orientation === 'ROW' ? ('ROW' as const) : ('STATEMENT' as const),
+export const triggersType = z
+  .object({
+    body: nullableString.optional(),
+    custom: bitFlag.optional(),
+    enabled: bitFlag.optional(),
+    enabled_mode: z.string().optional(),
+    event: z.string(),
+    function_name: nullableString.optional(),
+    function_schema: nullableString.optional(),
+    name: z.string(),
+    oid: z.number().optional(),
+    orientation: z.string().optional(),
+    schema: z.string(),
+    table: z.string(),
+    timing: z.string(),
   })
-)
+  .transform(
+    ({
+      body,
+      custom,
+      enabled,
+      enabled_mode,
+      function_name,
+      function_schema,
+      orientation,
+      ...item
+    }) => ({
+      ...item,
+      body: body ?? null,
+      custom: !!custom,
+      enabled: enabled === undefined ? null : !!enabled,
+      enabledMode: enabled_mode || 'O',
+      functionName: function_name || null,
+      functionSchema: function_schema || null,
+      orientation:
+        orientation === 'ROW' ? ('ROW' as const) : ('STATEMENT' as const),
+    })
+  )
 
 const resourceTriggersQuery = createQuery({
   query: {
@@ -265,9 +265,9 @@ export const resourceTriggersQueryOptions = ({
   connectionResource: ConnectionResource
 }) =>
   queryOptions({
-    queryFn: async () =>
-      resourceTriggersQuery.run(
-        await connectionResourceToQueryParams(connectionResource)
-      ),
+    queryFn: ({ signal }) =>
+      runtime.runPromise(resourceTriggersQuery.runOn(connectionResource), {
+        signal,
+      }),
     queryKey: ['connection-resource', connectionResource.id, 'triggers'],
   })

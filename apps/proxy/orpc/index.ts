@@ -1,10 +1,12 @@
-import { ORPCError, os } from '@orpc/server'
+import '@orpc/effect/extensions/effect'
+import '@orpc/effect/extensions/schema'
+import { os } from '@orpc/server'
 import { SESSION_NOT_FOUND_MESSAGE } from '@tamery/shared/constants'
 import { isDevelopmentOrigin, ORIGINS } from '@tamery/shared/origins'
-import { type } from 'arktype'
+import { Effect } from 'effect'
 
-import { createApiClient } from '~/api-client'
-import { env, nodeEnv } from '~/env'
+import { ApiClient } from '~/api-client'
+import { nodeEnv } from '~/env'
 
 import type { Context } from './context'
 
@@ -14,42 +16,35 @@ export const isWebOrigin = (origin: string) =>
   origin === ORIGINS.web ||
   (nodeEnv === 'development' && isDevelopmentOrigin(origin))
 
-const sessionResponse = type({ session: { userId: 'string' } })
-
-export const authenticate = async ({ addLogData, headers }: Context) => {
-  const res = await fetch(`${env.API_URL}/auth/get-session`, {
-    headers: {
-      authorization: headers.get('authorization') ?? '',
-      cookie: headers.get('cookie') ?? '',
-      'x-proxy-token': env.PROXY_SHARED_SECRET,
-    },
-  })
-  const data = res.ok ? await res.json() : null
-
-  if (!data) {
-    throw new ORPCError('UNAUTHORIZED', { message: SESSION_NOT_FOUND_MESSAGE })
-  }
-
-  const { userId } = sessionResponse.assert(data).session
+export const authenticate = Effect.fn(function* authenticate({
+  addLogData,
+  headers,
+}: Context) {
+  const api = yield* ApiClient
+  const userId = yield* api.getSessionUserId(headers)
   addLogData({ userId })
   return userId
-}
+})
 
-export const resolveConnection = async (
+export const resolveConnection = Effect.fn(function* resolveConnection(
   context: Context,
   input: { connectionId: string } | { resourceId: string }
-) => {
+) {
+  const api = yield* ApiClient
   // WARN: No `authenticate`: the API refuses this call without a valid session and answers with the caller.
-  const resolved = await createApiClient({
-    authorization: context.headers.get('authorization'),
-    cookie: context.headers.get('cookie'),
-  }).internal.proxy.resolveConnectionString({ ...input, withUserId: true })
+  const resolved = yield* api.resolveConnectionString(
+    {
+      authorization: context.headers.get('authorization'),
+      cookie: context.headers.get('cookie'),
+    },
+    { ...input, withUserId: true }
+  )
   if (typeof resolved === 'string') {
-    return { connectionString: resolved, userId: await authenticate(context) }
+    return { connectionString: resolved, userId: yield* authenticate(context) }
   }
   context.addLogData({ userId: resolved.userId })
   return resolved
-}
+})
 
 export const originMiddleware = orpc
   .errors({

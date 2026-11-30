@@ -1,6 +1,6 @@
 import { toError } from '@tamery/shared/utils'
 import { useMutation } from '@tanstack/react-query'
-import { Result } from 'better-result'
+import { Cause, Exit } from 'effect'
 import { useState } from 'react'
 import { toast } from 'sonner'
 
@@ -27,6 +27,7 @@ import {
   useTableSessionStore,
 } from '~/core/table/session'
 import { queryClient } from '~/lib/query-client'
+import { runtime } from '~/lib/runtime'
 import { plural } from '~/utils/plural'
 
 import { useTableColumnsContext } from './columns'
@@ -94,20 +95,31 @@ export const useSaveStaged = ({
   const mutation = useMutation({
     meta: { event: 'row_changes_saved' },
     mutationFn: async ({ drafts, newRows }: Submitted) => {
-      const queryParams =
-        await connectionResourceToQueryParams(connectionResource)
+      const queryParams = await runtime.runPromise(
+        connectionResourceToQueryParams(connectionResource)
+      )
       await transaction(queryParams).execute(async (tx) => {
         for (const { primaryKeys, values } of getUpdates(drafts)) {
           // oxlint-disable-next-line no-await-in-loop
-          await setQuery({ columns, primaryKeys, schema, table, values })
-            .run(queryParams, tx)
+          await runtime
+            .runPromise(
+              setQuery({ columns, primaryKeys, schema, table, values }).run(
+                queryParams,
+                tx
+              )
+            )
             .catch(failingAs({ kind: 'row', primaryKeys }))
         }
         // WARN: Staged rows list the newest first; insert in the order they were added.
         for (const { id, values } of newRows.toReversed()) {
           // oxlint-disable-next-line no-await-in-loop
-          await insertQuery({ columns, rows: [values], schema, table })
-            .run(queryParams, tx)
+          await runtime
+            .runPromise(
+              insertQuery({ columns, rows: [values], schema, table }).run(
+                queryParams,
+                tx
+              )
+            )
             .catch(failingAs({ id, kind: 'new' }))
         }
       })
@@ -167,15 +179,18 @@ export const useSaveStaged = ({
       return
     }
     setIsCounting(true)
-    const matched = await Result.tryPromise(async () =>
-      keyedRowsCountQuery({ columns, primaryKeys: keys, schema, table }).run(
-        await connectionResourceToQueryParams(connectionResource)
-      )
+    const matched = await runtime.runPromiseExit(
+      keyedRowsCountQuery({
+        columns,
+        primaryKeys: keys,
+        schema,
+        table,
+      }).runOn(connectionResource)
     )
     setIsCounting(false)
-    if (matched.isErr()) {
+    if (Exit.isFailure(matched)) {
       toast.error('Failed to save changes', {
-        description: toError(matched.error.cause).message,
+        description: toError(Cause.squash(matched.cause)).message,
       })
     } else if (matched.value < keys.length) {
       toast.error('Failed to save changes', {

@@ -15,8 +15,10 @@ import process from 'node:process'
 
 import { createORPCClient, ORPCError } from '@orpc/client'
 import { RPCLink } from '@orpc/client/fetch'
+import { createEffectClient } from '@orpc/effect'
+import { confineSqliteFiles } from '@tamery/connection/dialects/sqlite/client'
 import { forwarding } from '@tamery/connection/forwarding'
-import { confineSqliteFiles } from '@tamery/connection/queries/dialects/sqlite/client'
+import { queryLayer } from '@tamery/connection/queries/executors'
 import { HOST_KEY_REFUSALS } from '@tamery/connection/ssh/host-key'
 import { tunnelError } from '@tamery/connection/ssh/params'
 import { querySerializer } from '@tamery/query-proxy/serializer'
@@ -26,6 +28,7 @@ import { ConnectionType } from '@tamery/shared/enums/connection-type'
 import { machineKey } from '@tamery/shared/machine'
 import { SafeURL } from '@tamery/shared/safe-url'
 import { sleep } from '@tamery/shared/utils'
+import { Effect, Exit, Layer, ManagedRuntime, Scope } from 'effect'
 
 import type { MachineRouter } from './router'
 
@@ -102,38 +105,35 @@ interface Attestation {
   origin: string
 }
 
-void mock.module('../api', () => ({
-  account: {},
-  api: {
-    account: {
-      machine: {
-        attest: ({ nonce, origin }: Attestation) => {
-          if (attestDown) {
-            return Promise.reject(new Error('fetch failed'))
-          }
-          attested.push(`${origin} ${nonce}`)
-          return Promise.resolve()
-        },
-        verify: ({ nonce, origin }: Attestation) => {
-          if (attestDown) {
-            return Promise.reject(new Error('fetch failed'))
-          }
-          return Promise.resolve(browserNonces.delete(`${origin} ${nonce}`))
-        },
-      },
-    },
-    connections: {
-      resolve: ({ id }: { id: string }) => {
-        if (signedOut) {
-          return Promise.reject(new ORPCError('UNAUTHORIZED'))
+const api = {
+  account: {
+    machine: {
+      attest: ({ nonce, origin }: Attestation) => {
+        if (attestDown) {
+          return Promise.reject(new Error('fetch failed'))
         }
-        return apiDown
-          ? Promise.reject(new Error('fetch failed'))
-          : Promise.resolve(serverCopies[id])
+        attested.push(`${origin} ${nonce}`)
+        return Promise.resolve()
+      },
+      verify: ({ nonce, origin }: Attestation) => {
+        if (attestDown) {
+          return Promise.reject(new Error('fetch failed'))
+        }
+        return Promise.resolve(browserNonces.delete(`${origin} ${nonce}`))
       },
     },
   },
-}))
+  connections: {
+    resolve: ({ id }: { id: string }) => {
+      if (signedOut) {
+        return Promise.reject(new ORPCError('UNAUTHORIZED'))
+      }
+      return apiDown
+        ? Promise.reject(new Error('fetch failed'))
+        : Promise.resolve(serverCopies[id])
+    },
+  },
+}
 
 const FOUND = {
   connectionString: 'postgresql://me@localhost:5433/app',
@@ -155,9 +155,9 @@ const FOUND_PASSWORD = 'found@secret/1'
 
 void mock.module('@tamery/connection/local-databases/find', () => ({
   localDatabases: {
-    find: () => Promise.resolve([FOUND, FOUND_WITHOUT_PASSWORD, FOUND_REMOTE]),
+    find: Effect.succeed([FOUND, FOUND_WITHOUT_PASSWORD, FOUND_REMOTE]),
     unlock: (connectionString: string) =>
-      Promise.resolve({
+      Effect.succeed({
         password: [FOUND, FOUND_REMOTE].some(
           (found) => found.connectionString === connectionString
         )
@@ -173,21 +173,65 @@ const { serveMachine } = await import('./server')
 const { pairings } = await import('./pairings')
 const { approvals } = await import('./approvals')
 const { hostKeys } = await import('./host-keys')
-const { vault } = await import('../vault')
+const { Connections } = await import('./connections')
+const { Duckdb } = await import('./duckdb')
+const { Analytics } = await import('../analytics')
+const { Api } = await import('../api')
+const { Keychain } = await import('../keychain')
+const { LocalAccount } = await import('../local-account')
+const { Updates } = await import('../update-check')
+const { Vault } = await import('../vault')
 const { configFiles } = await import('../config-files')
+const commands = await import('../commands/logout')
+
+const runtime = ManagedRuntime.make(
+  Layer.mergeAll(
+    Analytics.layer,
+    Connections.layer,
+    LocalAccount.layer,
+    Updates.layer
+  ).pipe(
+    Layer.provideMerge(Duckdb.layer),
+    Layer.provideMerge(
+      Layer.succeed(Api, {
+        getUser: () => Effect.succeed(null),
+        rpc: createEffectClient(api as never),
+        signOut: () => Effect.void,
+      })
+    ),
+    Layer.provideMerge(Vault.layer),
+    Layer.provideMerge(queryLayer),
+    Layer.provide(Keychain.layer)
+  )
+)
+
+const vault = {
+  account: () => runtime.runPromise(Effect.andThen(Vault, (it) => it.account)),
+  connection: (id: string) =>
+    runtime.runPromise(Effect.andThen(Vault, (it) => it.connection(id))),
+  setConnection: (id: string, connectionString: string) =>
+    runtime.runPromise(
+      Effect.andThen(Vault, (it) => it.setConnection(id, connectionString))
+    ),
+}
+
+const logout = () => runtime.runPromise(commands.logout)
 
 confineSqliteFiles()
 
-const server = await serveMachine({
-  port: 0,
-  publicUrl: new URL('https://db-box.tail1234.ts.net'),
-  router: createRouter({
-    approver: approvals,
-    id: '0190a1b2-0000-7000-8000-0000000000ff',
-    name: 'test-box',
-    userId: USER_ID,
-  }),
-})
+const scope = Scope.makeUnsafe()
+const server = await runtime.runPromise(
+  serveMachine({
+    port: 0,
+    publicUrl: new URL('https://db-box.tail1234.ts.net'),
+    router: createRouter({
+      approver: approvals,
+      id: '0190a1b2-0000-7000-8000-0000000000ff',
+      name: 'test-box',
+      userId: USER_ID,
+    }),
+  }).pipe(Scope.provide(scope))
+)
 const machineUrl = `http://127.0.0.1:${server.port}`
 
 const createClient = (secret: string | null): MachineRouter =>
@@ -256,12 +300,12 @@ beforeAll(async () => {
 })
 
 afterAll(async () => {
-  await server.stop()
+  await Effect.runPromise(Scope.close(scope, Exit.void))
   fs.rmSync(home, { force: true, recursive: true })
 })
 
 afterEach(() => {
-  forwarding.use(() => Promise.resolve(null))
+  forwarding.use(() => Effect.succeed(null))
 })
 
 describe('requests', () => {
@@ -533,13 +577,15 @@ describe('connections', () => {
       keyType: 'ssh-ed25519',
     }
     let isTrusted = false
-    forwarding.use(async (connectionString) => {
-      isTrusted ||= await hostKeys.confirm(connectionString)(hostKey)
-      if (!isTrusted) {
-        throw tunnelError(HOST_KEY_REFUSALS.unknown)
-      }
-      return null
-    })
+    forwarding.use(
+      Effect.fn(function* openTunnel(connectionString) {
+        isTrusted ||= yield* hostKeys.confirm(connectionString)(hostKey)
+        if (!isTrusted) {
+          return yield* tunnelError(HOST_KEY_REFUSALS.unknown)
+        }
+        return null
+      })
+    )
     const saved = `${sqliteString}?ssh_host=bastion.example.com&ssh_user=deploy&ssh_auth=agent`
     serverCopies[ids.socketless] = modified(saved)
     await client.machine.saveSecrets({
@@ -783,7 +829,7 @@ describe('local databases', () => {
     let resolved = ''
     forwarding.use((connectionString) => {
       resolved = connectionString
-      throw new Error('stopped before connecting')
+      return Effect.fail(new Error('stopped before connecting'))
     })
     const runOn = (connectionId: string) =>
       client.query.postgres.execute({ connectionId, query: 'select 1' })
@@ -871,7 +917,6 @@ describe('vault', () => {
   })
 
   test('logout resets a vault it cannot read', async () => {
-    const { logout } = await import('../commands/logout')
     configFiles.write(configFiles.vault, 'not a vault')
     const keychain = spyOn(Bun.secrets, 'delete').mockResolvedValue(true)
     try {

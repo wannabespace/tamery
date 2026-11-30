@@ -9,7 +9,7 @@ import {
   toKyselyFilter,
 } from '@tamery/shared/filters'
 
-import { prepareQuery } from './dialects/clickhouse/prepare-query'
+import { prepareQuery } from '../dialects/clickhouse/prepare-query'
 import { coldDialect } from './kysely'
 import { filterSpellings } from './value-binding'
 

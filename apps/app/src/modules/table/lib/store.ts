@@ -1,35 +1,34 @@
 import { activeFilter } from '@tamery/shared/filters'
 import { omit } from '@tamery/shared/utils'
-import { type } from 'arktype'
 import { memoize } from 'memoza'
 import { createContext, use } from 'react'
 import { createWebStorageValue } from 'seitu/web'
+import { z } from 'zod'
 
 import type { GeneratorId } from '../seeds/registry'
 
-export const tablePageType = type({
-  columnLabels: 'Record<string, string>',
-  columnOrder: 'string[]',
-  columnSizes: 'Record<string, number>',
+export const tablePageType = z.object({
+  columnLabels: z.record(z.string(), z.string()),
+  columnOrder: z.array(z.string()),
+  columnSizes: z.record(z.string(), z.number()),
   filters: activeFilter.array(),
-  generators: {
-    '[string]': {
-      'customExpression?': 'string',
-      generatorId: 'string' as type.cast<GeneratorId>,
-      isNullable: 'boolean',
-    },
-  },
-  hiddenColumns: 'string[]',
-  orderBy: {
-    '[string]': '"ASC" | "DESC"',
-  },
-  pinnedColumns: 'string[]',
-  prompt: 'string',
-  seedsCount: 'number',
-  view: '"grid" | "documents"',
+  generators: z.record(
+    z.string(),
+    z.object({
+      customExpression: z.string().optional(),
+      generatorId: z.string().pipe(z.custom<GeneratorId>()),
+      isNullable: z.boolean(),
+    })
+  ),
+  hiddenColumns: z.array(z.string()),
+  orderBy: z.record(z.string(), z.enum(['ASC', 'DESC'])),
+  pinnedColumns: z.array(z.string()),
+  prompt: z.string(),
+  seedsCount: z.number(),
+  view: z.enum(['grid', 'documents']),
 })
 
-const defaultState: typeof tablePageType.infer = {
+const defaultState: z.infer<typeof tablePageType> = {
   columnLabels: {},
   columnOrder: [],
   columnSizes: {},
@@ -67,7 +66,7 @@ export const useTablePageStore = () => {
 
 const NEXT_ORDER = { ASC: 'DESC', DESC: null } as const
 
-type OrderBy = typeof tablePageType.infer.orderBy
+type OrderBy = z.infer<typeof tablePageType>['orderBy']
 
 export const columnsOrder = (store: TablePageStore) => {
   const updateOrderBy = (update: (orderBy: OrderBy) => OrderBy) =>
@@ -115,7 +114,7 @@ export const columnView = <T extends { id: string }>(
     hiddenColumns,
     pinnedColumns,
   }: Pick<
-    typeof tablePageType.infer,
+    z.infer<typeof tablePageType>,
     'columnOrder' | 'hiddenColumns' | 'pinnedColumns'
   >,
   canPin: boolean

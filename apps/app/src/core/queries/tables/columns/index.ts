@@ -1,6 +1,6 @@
 import { queryOptions } from '@tanstack/react-query'
-import { type } from 'arktype'
 import { memoize } from 'memoza'
+import { z } from 'zod'
 
 import type { ConnectionResource } from '~/core/connection/sync'
 import {
@@ -9,10 +9,8 @@ import {
   nullableNumber,
   nullableString,
 } from '~/core/queries/shared/catalog-fields'
-import {
-  connectionResourceToQueryParams,
-  createQuery,
-} from '~/core/runtime/query'
+import { createQuery } from '~/core/runtime/query'
+import { runtime } from '~/lib/runtime'
 
 import type { ColumnDefinition, ColumnsFilter } from '../shape'
 import { clickhouseColumns } from './clickhouse'
@@ -24,40 +22,42 @@ import { oracleColumns } from './oracle'
 import { postgresColumns } from './postgres'
 import { sqliteColumns } from './sqlite'
 
-export const columnType = type({
-  'attributes?': 'string',
-  'collation?': nullableString,
-  comment: nullableString,
-  'declaredType?': nullableString,
-  default: nullableString,
-  'editable?': bitFlag,
-  'enumName?': 'string',
-  id: 'string',
-  'isArray?': 'boolean',
-  'isGenerated?': nullableFlag,
-  'isIdentity?': nullableFlag,
-  'maxLength?': nullableNumber,
-  nullable: bitFlag,
-  'precision?': nullableNumber,
-  'scale?': nullableNumber,
-  schema: 'string',
-  table: 'string',
-  type: 'string',
-  'typeLabel?': 'string',
-}).pipe(
-  ({ typeLabel, editable, nullable, isGenerated, isIdentity, ...data }) => ({
-    ...data,
-    isEditable: Boolean(editable ?? true),
-    isGenerated: Boolean(isGenerated),
-    isIdentity: Boolean(isIdentity),
-    isNullable: Boolean(nullable),
-    typeLabel: typeLabel ?? data.type,
+export const columnType = z
+  .object({
+    attributes: z.string().optional(),
+    collation: nullableString.optional(),
+    comment: nullableString,
+    declaredType: nullableString.optional(),
+    default: nullableString,
+    editable: bitFlag.optional(),
+    enumName: z.string().optional(),
+    id: z.string(),
+    isArray: z.boolean().optional(),
+    isGenerated: nullableFlag.optional(),
+    isIdentity: nullableFlag.optional(),
+    maxLength: nullableNumber.optional(),
+    nullable: bitFlag,
+    precision: nullableNumber.optional(),
+    scale: nullableNumber.optional(),
+    schema: z.string(),
+    table: z.string(),
+    type: z.string(),
+    typeLabel: z.string().optional(),
   })
-)
+  .transform(
+    ({ typeLabel, editable, nullable, isGenerated, isIdentity, ...data }) => ({
+      ...data,
+      isEditable: Boolean(editable ?? true),
+      isGenerated: Boolean(isGenerated),
+      isIdentity: Boolean(isIdentity),
+      isNullable: Boolean(nullable),
+      typeLabel: typeLabel ?? data.type,
+    })
+  )
 
 type CatalogColumn = Partial<
   Pick<
-    typeof columnType.infer,
+    z.infer<typeof columnType>,
     | 'attributes'
     | 'collation'
     | 'comment'
@@ -114,9 +114,10 @@ export const resourceTableColumnsQueryOptions = ({
   schema: string
 }) =>
   queryOptions({
-    queryFn: async () =>
-      columnsQuery({ schema, table }).run(
-        await connectionResourceToQueryParams(connectionResource)
+    queryFn: ({ signal }) =>
+      runtime.runPromise(
+        columnsQuery({ schema, table }).runOn(connectionResource),
+        { signal }
       ),
     queryKey: [
       ...resourceColumnsQueryKey({ connectionResource }),
@@ -131,10 +132,10 @@ export const resourceColumnsQueryOptions = ({
   connectionResource: ConnectionResource
 }) =>
   queryOptions({
-    queryFn: async () =>
-      columnsQuery(null).run(
-        await connectionResourceToQueryParams(connectionResource)
-      ),
+    queryFn: ({ signal }) =>
+      runtime.runPromise(columnsQuery(null).runOn(connectionResource), {
+        signal,
+      }),
     queryKey: [...resourceColumnsQueryKey({ connectionResource }), 'all'],
   })
 
@@ -142,6 +143,6 @@ export const resourceTableColumnIdsQueryOptions = (
   params: Parameters<typeof resourceTableColumnsQueryOptions>[0]
 ) => ({
   ...resourceTableColumnsQueryOptions(params),
-  select: (columns: (typeof columnType.infer)[]) =>
+  select: (columns: z.infer<typeof columnType>[]) =>
     columns.map((column) => column.id),
 })

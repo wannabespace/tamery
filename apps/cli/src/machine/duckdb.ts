@@ -4,103 +4,148 @@ import { createRequire } from 'node:module'
 import path from 'node:path'
 
 import { log } from '@clack/prompts'
-import { duckdbDriver } from '@tamery/connection/queries/dialects/duckdb/driver'
-import { type } from 'arktype'
+import { duckdbDriver } from '@tamery/connection/dialects/duckdb/driver'
+import { Context, Duration, Effect, Layer, Schema } from 'effect'
 
 import { configFiles } from '../config-files'
+import { causedBy, DuckdbInstallFailed } from '../errors'
 
-const driverPackages = type('string.json.parse').to(
-  type({ integrity: 'string', name: 'string', version: 'string' }).array()
+const driverPackageSchema = Schema.Struct({
+  integrity: Schema.String,
+  name: Schema.String,
+  version: Schema.String,
+})
+
+type DriverPackage = typeof driverPackageSchema.Type
+
+const decodeDriverPackages = Schema.decodeUnknownEffect(
+  Schema.fromJsonString(Schema.Array(driverPackageSchema))
 )
 
-type DriverPackage = (typeof driverPackages.infer)[number]
+const decodePackageMain = Schema.decodeUnknownEffect(
+  Schema.fromJsonString(
+    Schema.Struct({ main: Schema.optionalKey(Schema.String) })
+  )
+)
 
-const packageMain = type('string.json.parse').to({ 'main?': 'string' })
+const failed = causedBy(DuckdbInstallFailed)
+
+const attempt = <A>(run: () => PromiseLike<A>) =>
+  Effect.tryPromise({ catch: failed, try: run })
 
 const tarballUrl = ({ name, version }: DriverPackage) =>
   `https://registry.npmjs.org/${name}/-/${name.split('/').at(-1)}-${version}.tgz`
 
-const download = async (driverPackage: DriverPackage, folder: string) => {
-  const response = await fetch(tarballUrl(driverPackage))
+const download = Effect.fn(function* download(
+  driverPackage: DriverPackage,
+  folder: string
+) {
+  const response = yield* attempt(() => fetch(tarballUrl(driverPackage)))
   if (!response.ok) {
-    throw new Error(
-      `The machine could not download DuckDB: npm answered ${response.status} for ${driverPackage.name}.`
-    )
+    return yield* new DuckdbInstallFailed({
+      message: `The machine could not download DuckDB: npm answered ${response.status} for ${driverPackage.name}.`,
+    })
   }
-  const bytes = await response.bytes()
+  const bytes = yield* attempt(() => response.bytes())
   const integrity = `sha512-${createHash('sha512').update(bytes).digest('base64')}`
   if (integrity !== driverPackage.integrity) {
-    throw new Error(
-      `The machine refused the DuckDB it downloaded: ${driverPackage.name} differs from the one this machine was built with.`
-    )
+    return yield* new DuckdbInstallFailed({
+      message: `The machine refused the DuckDB it downloaded: ${driverPackage.name} differs from the one this machine was built with.`,
+    })
   }
   const extracted = path.join(folder, 'extracted', driverPackage.name)
-  await new Bun.Archive(bytes).extract(extracted)
+  yield* attempt(() => new Bun.Archive(bytes).extract(extracted))
   const installed = path.join(folder, 'node_modules', driverPackage.name)
-  await fs.mkdir(path.dirname(installed), { recursive: true })
-  await fs.rename(path.join(extracted, 'package'), installed)
+  yield* attempt(() => fs.mkdir(path.dirname(installed), { recursive: true }))
+  yield* attempt(() => fs.rename(path.join(extracted, 'package'), installed))
   // WARN: A compiled Bun binary reads no package.json on disk, so a package resolves by name only through its root index.js.
-  const { main } = packageMain.assert(
-    await fs.readFile(path.join(installed, 'package.json'), 'utf-8')
+  const packageJson = yield* attempt(() =>
+    fs.readFile(path.join(installed, 'package.json'), 'utf-8')
+  )
+  const { main } = yield* decodePackageMain(packageJson).pipe(
+    Effect.mapError(failed)
   )
   if (main && path.normalize(main) !== 'index.js') {
-    await fs.writeFile(
-      path.join(installed, 'index.js'),
-      `module.exports = require(${JSON.stringify(`./${path.normalize(main)}`)})\n`,
-      { flag: 'wx' }
+    yield* attempt(() =>
+      fs.writeFile(
+        path.join(installed, 'index.js'),
+        `module.exports = require(${JSON.stringify(`./${path.normalize(main)}`)})\n`,
+        { flag: 'wx' }
+      )
     )
   }
-}
+})
 
 const isInstalled = (folder: string) =>
-  fs
-    .access(path.join(folder, 'node_modules', '@duckdb/node-api'))
-    .then(() => true)
-    .catch(() => false)
+  Effect.tryPromise(() =>
+    fs.access(path.join(folder, 'node_modules', '@duckdb/node-api'))
+  ).pipe(
+    Effect.as(true),
+    Effect.orElseSucceed(() => false)
+  )
 
 /** WARN: Staged and renamed into place whole, so a cut-short download never looks installed and a racing machine's copy wins. */
-const install = async (packages: DriverPackage[], folder: string) => {
-  if (await isInstalled(folder)) {
+const install = Effect.fn(function* install(
+  packages: readonly DriverPackage[],
+  folder: string
+) {
+  if (yield* isInstalled(folder)) {
     return
   }
   log.step('Downloading DuckDB for the machine. This happens once.')
-  await fs.mkdir(configFiles.duckdb, { mode: 0o700, recursive: true })
+  yield* attempt(() =>
+    fs.mkdir(configFiles.duckdb, { mode: 0o700, recursive: true })
+  )
   const staging = `${folder}.${randomUUID()}.tmp`
-  try {
-    await Promise.all(packages.map((item) => download(item, staging)))
-    await fs.rm(path.join(staging, 'extracted'), { recursive: true })
-    await fs.rename(staging, folder).catch(async (error: unknown) => {
-      if (!(await isInstalled(folder))) {
-        throw error
-      }
-    })
-  } finally {
-    await fs.rm(staging, { force: true, recursive: true })
-  }
-}
+  yield* Effect.gen(function* installStaged() {
+    yield* Effect.all(
+      packages.map((item) => download(item, staging)),
+      { concurrency: 'unbounded' }
+    )
+    yield* attempt(() =>
+      fs.rm(path.join(staging, 'extracted'), { recursive: true })
+    )
+    yield* attempt(() => fs.rename(staging, folder)).pipe(
+      Effect.catch((error) =>
+        isInstalled(folder).pipe(
+          Effect.flatMap((installed) =>
+            installed ? Effect.void : Effect.fail(error)
+          )
+        )
+      )
+    )
+  }).pipe(
+    Effect.ensuring(
+      Effect.promise(() => fs.rm(staging, { force: true, recursive: true }))
+    )
+  )
+})
 
-let installing: Promise<void> | null = null
-
-const installOnce = async (packages: DriverPackage[], folder: string) => {
-  try {
-    await install(packages, folder)
-  } catch (error) {
-    installing = null
-    throw error
+const installOnce = Effect.gen(function* installOnce() {
+  if (!import.meta.env.DUCKDB_PACKAGES) {
+    return
   }
+  const packages = yield* decodeDriverPackages(
+    import.meta.env.DUCKDB_PACKAGES
+  ).pipe(Effect.mapError(failed))
+  const folder = path.join(configFiles.duckdb, packages[0]?.version ?? '')
+  yield* install(packages, folder)
   duckdbDriver.use(() =>
     createRequire(path.join(folder, 'index.js'))('@duckdb/node-api')
   )
-}
+})
 
-export const installDuckdb = () => {
-  if (!import.meta.env.DUCKDB_PACKAGES) {
-    return Promise.resolve()
-  }
-  const packages = driverPackages.assert(import.meta.env.DUCKDB_PACKAGES)
-  installing ??= installOnce(
-    packages,
-    path.join(configFiles.duckdb, packages[0]?.version ?? '')
+const make = Effect.gen(function* makeDuckdb() {
+  const [installed, forget] = yield* Effect.cachedInvalidateWithTTL(
+    installOnce,
+    Duration.infinity
   )
-  return installing
+  return { install: installed.pipe(Effect.tapError(() => forget)) }
+})
+
+export class Duckdb extends Context.Service<
+  Duckdb,
+  Effect.Success<typeof make>
+>()('cli/Duckdb') {
+  static readonly layer = Layer.effect(this, make)
 }

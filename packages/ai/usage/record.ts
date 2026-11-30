@@ -1,6 +1,6 @@
 import { runInBackground } from '@tamery/shared/background'
 import type { LanguageModelUsage, ProviderMetadata, TelemetryOptions } from 'ai'
-import { type } from 'arktype'
+import { Cause, Effect, Option, Schema } from 'effect'
 
 import { getModelCost } from '../models/price'
 import type { AiFeature } from './feature'
@@ -21,63 +21,76 @@ export interface AiUsageRecord extends AiUsageScope {
   outputTokens: number
 }
 
-const usageCost = type({
-  cost: 'number',
-  'costDetails?': { 'upstreamInferenceCost?': 'number | null' },
-})
+export type OnUsage = (
+  modelId: string,
+  usage: LanguageModelUsage,
+  providerCost?: number
+) => Effect.Effect<void>
+
+const decodeUsageCost = Schema.decodeUnknownOption(
+  Schema.Struct({
+    cost: Schema.Number,
+    costDetails: Schema.optionalKey(
+      Schema.Struct({
+        upstreamInferenceCost: Schema.optionalKey(Schema.NullOr(Schema.Number)),
+      })
+    ),
+  })
+)
 
 // WARN: With the provider's own key (BYOK) OpenRouter reports only its fee as `cost`, often 0; a total of 0 is a bill it left out, never a free call.
 const openRouterCost = (metadata?: ProviderMetadata) => {
-  const usage = usageCost(metadata?.openrouter?.usage)
-  const total =
-    usage instanceof type.errors
-      ? 0
-      : usage.cost + (usage.costDetails?.upstreamInferenceCost ?? 0)
+  const usage = Option.getOrNull(decodeUsageCost(metadata?.openrouter?.usage))
+  const total = usage
+    ? usage.cost + (usage.costDetails?.upstreamInferenceCost ?? 0)
+    : 0
   return total > 0 ? total : undefined
 }
 
-export const usageTelemetry = (
-  onUsage: (
-    modelId: string,
-    usage: LanguageModelUsage,
-    providerCost?: number
-  ) => Promise<void>
-): TelemetryOptions => ({
+export const usageTelemetry = (onUsage: OnUsage): TelemetryOptions => ({
   integrations: {
     onLanguageModelCallEnd: ({ modelId, providerMetadata, usage }) =>
       runInBackground(
-        onUsage(modelId, usage, openRouterCost(providerMetadata))
+        Effect.runPromise(
+          onUsage(modelId, usage, openRouterCost(providerMetadata))
+        )
       ),
   },
 })
 
-export const createAiUsage = (
-  onRecord: (record: AiUsageRecord) => Promise<void>
-) => {
-  const persist = async (
-    build: () => AiUsageRecord | Promise<AiUsageRecord>
-  ) => {
-    try {
-      await onRecord(await build())
-    } catch (error) {
-      console.error('ai usage record failed', error)
-    }
-  }
+export const createAiUsage = Effect.fn(function* createAiUsage(
+  onRecord: (record: AiUsageRecord) => Effect.Effect<void, unknown>
+) {
+  const context = yield* Effect.context<never>()
+  const persist = (build: Effect.Effect<AiUsageRecord>) =>
+    build.pipe(
+      Effect.flatMap(onRecord),
+      Effect.catchCause((cause) =>
+        Effect.logError('ai usage record failed', Cause.squash(cause))
+      )
+    )
   const record = (
     scope: AiUsageScope,
     modelId: string,
     usage: LanguageModelUsage,
     providerCost?: number
   ) =>
-    persist(async () => ({
-      ...scope,
-      cacheReadTokens: usage.inputTokenDetails.cacheReadTokens ?? 0,
-      cacheWriteTokens: usage.inputTokenDetails.cacheWriteTokens ?? 0,
-      cost: providerCost ?? (await getModelCost(modelId, usage)),
-      inputTokens: usage.inputTokens ?? 0,
-      model: modelId,
-      outputTokens: usage.outputTokens ?? 0,
-    }))
+    persist(
+      (providerCost === undefined
+        ? getModelCost(modelId, usage)
+        : Effect.succeed(providerCost)
+      ).pipe(
+        Effect.map((cost) => ({
+          ...scope,
+          cacheReadTokens: usage.inputTokenDetails.cacheReadTokens ?? 0,
+          cacheWriteTokens: usage.inputTokenDetails.cacheWriteTokens ?? 0,
+          cost,
+          inputTokens: usage.inputTokens ?? 0,
+          model: modelId,
+          outputTokens: usage.outputTokens ?? 0,
+        }))
+      )
+    )
   return {
     record,
     recordPriced: (
@@ -87,15 +100,20 @@ export const createAiUsage = (
         'cost' | 'inputTokens' | 'model' | 'outputTokens'
       >
     ) =>
-      persist(() => ({
-        ...scope,
-        ...priced,
-        cacheReadTokens: 0,
-        cacheWriteTokens: 0,
-      })),
+      persist(
+        Effect.succeed({
+          ...scope,
+          ...priced,
+          cacheReadTokens: 0,
+          cacheWriteTokens: 0,
+        })
+      ),
+    // WARN: The SDK callback runs outside any runtime: without this context its logs skip the sanitizing logger.
     telemetry: (scope: AiUsageScope) =>
       usageTelemetry((modelId, usage, providerCost) =>
-        record(scope, modelId, usage, providerCost)
+        record(scope, modelId, usage, providerCost).pipe(
+          Effect.provideContext(context)
+        )
       ),
   }
-}
+})

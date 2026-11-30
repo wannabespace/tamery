@@ -38,11 +38,11 @@ import {
   keyedRowsCountQuery,
   resourceTableTotalQueryKey,
 } from '~/core/queries/rows/total'
-import { connectionResourceToQueryParams } from '~/core/runtime/query'
 import type { PrimaryKeys } from '~/core/table/session'
 import { primaryKeysKey, useTableSessionStore } from '~/core/table/session'
 import { getDisplayValue } from '~/core/transformers/value-transformer'
 import { queryClient } from '~/lib/query-client'
+import { runtime } from '~/lib/runtime'
 import { plural } from '~/utils/plural'
 
 import { useTableColumnsContext } from '../../lib/columns'
@@ -88,9 +88,15 @@ export const DeleteRowsDialog = ({
     enabled: open && !unique,
     // WARN: The global keepPreviousData would show the last delete's count for these rows.
     placeholderData: undefined,
-    queryFn: async () =>
-      keyedRowsCountQuery({ columns, primaryKeys: rows, schema, table }).run(
-        await connectionResourceToQueryParams(connectionResource)
+    queryFn: ({ signal }) =>
+      runtime.runPromise(
+        keyedRowsCountQuery({
+          columns,
+          primaryKeys: rows,
+          schema,
+          table,
+        }).runOn(connectionResource),
+        { signal }
       ),
     queryKey: ['keyed-rows-count', connectionResource.id, schema, table, rows],
   })
@@ -105,12 +111,14 @@ export const DeleteRowsDialog = ({
   const { mutate: deleteRows, isPending: isDeleting } = useMutation({
     meta: { event: 'rows_deleted' },
     mutationFn: async () => {
-      await deleteRowsQuery({
-        columns,
-        primaryKeys: rows,
-        schema,
-        table,
-      }).run(await connectionResourceToQueryParams(connectionResource))
+      await runtime.runPromise(
+        deleteRowsQuery({
+          columns,
+          primaryKeys: rows,
+          schema,
+          table,
+        }).runOn(connectionResource)
+      )
     },
     onError: (error) => {
       toast.error(`Failed to delete ${names.row}s`, {

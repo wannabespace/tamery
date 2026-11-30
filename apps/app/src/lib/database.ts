@@ -4,7 +4,7 @@ import {
   createBrowserWASQLitePersistence,
   openBrowserWASQLiteOPFSDatabase,
 } from '@tanstack/browser-db-sqlite-persistence'
-import { Result } from 'better-result'
+import { Effect, Schedule } from 'effect'
 
 import { posthog } from './posthog'
 
@@ -14,23 +14,20 @@ const OPEN_DATABASE_RETRIES = 2
 const OPEN_DATABASE_RETRY_DELAY = 500
 
 // WARN: OPFSCoopSyncVFS throws NoModificationAllowedError on a reloaded tab until the browser frees its handles.
-const databaseResult = await Result.tryPromise(
-  () => openBrowserWASQLiteOPFSDatabase({ databaseName: DATABASE_NAME }),
-  {
-    retry: {
-      backoff: 'linear',
-      delayMs: OPEN_DATABASE_RETRY_DELAY,
+export const database = await Effect.runPromise(
+  Effect.tryPromise({
+    catch: (error) => error,
+    try: () => openBrowserWASQLiteOPFSDatabase({ databaseName: DATABASE_NAME }),
+  }).pipe(
+    Effect.retry({
+      schedule: Schedule.exponential(OPEN_DATABASE_RETRY_DELAY),
       times: OPEN_DATABASE_RETRIES,
-    },
-  }
+    }),
+    Effect.tapError((error) =>
+      Effect.sync(() => posthog.captureException(error))
+    )
+  )
 )
-
-if (databaseResult.isErr()) {
-  posthog.captureException(databaseResult.error)
-  throw databaseResult.error
-}
-
-export const database = databaseResult.value
 
 if (import.meta.env.DEV) {
   // @ts-expect-error window is not typed

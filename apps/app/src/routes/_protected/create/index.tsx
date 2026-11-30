@@ -9,6 +9,7 @@ import { createConnection } from '~/core/connection/save'
 import { useActiveWorkspace } from '~/core/workspace/hooks'
 import { workspaceSelection } from '~/core/workspace/utils'
 import { posthog } from '~/lib/posthog'
+import { runtime } from '~/lib/runtime'
 import { ConnectionPage } from '~/modules/connection-form/components/connection-page'
 
 const CreateConnectionPage = () => {
@@ -24,11 +25,13 @@ const CreateConnectionPage = () => {
           throw new Error('Workspace is still loading. Please try again.')
         }
 
-        const { id, resourceId } = await createConnection({
-          ...connection,
-          syncType,
-          workspaceId: workspace.id,
-        })
+        const { id, resourceId } = await runtime.runPromise(
+          createConnection({
+            ...connection,
+            syncType,
+            workspaceId: workspace.id,
+          })
+        )
         workspaceSelection.set(workspace.id)
         const saved = getCollections().connectionsCollection.get(id)
 

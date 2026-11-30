@@ -1,12 +1,10 @@
 import process from 'node:process'
 
-import { type } from 'arktype'
+import { Schema } from 'effect'
 
-export const envType = type({
-  'MISTRAL_API_KEY?': 'string',
-  OPENROUTER_API_KEY: 'string',
-  'REDIS_CA?': 'string',
-  REDIS_URL: 'string',
-})
-
-export const env = envType.assert(process.env)
+export const env = Schema.decodeUnknownSync(
+  Schema.Struct({
+    MISTRAL_API_KEY: Schema.optionalKey(Schema.String),
+    OPENROUTER_API_KEY: Schema.String,
+  })
+)(process.env)

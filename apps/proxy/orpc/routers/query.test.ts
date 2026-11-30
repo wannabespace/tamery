@@ -1,27 +1,43 @@
 import { afterEach, beforeEach, expect, mock, spyOn, test } from 'bun:test'
 
 import { call, ORPCError } from '@orpc/server'
+import { queryLayer } from '@tamery/connection/queries/executors'
 import { SESSION_NOT_FOUND_MESSAGE } from '@tamery/shared/constants'
 import { noop } from '@tamery/shared/utils'
+import { Effect, Layer, ManagedRuntime } from 'effect'
 
 const PRIVATE_STRING = 'postgres://user:password@10.0.0.5/db'
 const resolve = mock(
-  (): Promise<string | { connectionString: string; userId: string }> =>
+  (
+    _input: unknown
+  ): Promise<string | { connectionString: string; userId: string }> =>
     Promise.resolve({ connectionString: PRIVATE_STRING, userId: 'user' })
 )
-mock.module('~/api-client', () => ({
-  createApiClient: () => ({
-    internal: { proxy: { resolveConnectionString: resolve } },
-  }),
-}))
 mock.module('~/env', () => ({
   env: { API_URL: 'https://api.test' },
   nodeEnv: 'test',
 }))
+const { ApiClient } = await import('~/api-client')
+const { ShareRows } = await import('~/share-rows')
+const { mapTaggedErrors } = await import('../errors')
 const { query } = await import('./query')
+
+const api = await ManagedRuntime.make(ApiClient.layer).runPromise(ApiClient)
+const services = await ManagedRuntime.make(
+  Layer.mergeAll(
+    Layer.succeed(ApiClient, {
+      ...api,
+      resolveConnectionString: (_credentials, input) =>
+        Effect.promise(() => resolve(input)),
+    }),
+    ShareRows.layer
+  ).pipe(Layer.provideMerge(queryLayer))
+).context()
 
 const context = {
   addLogData: noop,
+  'effect/context': services,
+  'effect/wrap': mapTaggedErrors,
   headers: new Headers(),
   request: new Request('https://proxy.tamery.test'),
   setHeader: noop,

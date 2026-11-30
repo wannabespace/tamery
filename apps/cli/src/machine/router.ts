@@ -1,9 +1,14 @@
+import '@orpc/effect/extensions/effect'
+import '@orpc/effect/extensions/schema'
 import { log } from '@clack/prompts'
+import type { WithEffectContext } from '@orpc/effect'
 import { os } from '@orpc/server'
 import type { RouterClient } from '@orpc/server'
+import { toDriverError } from '@tamery/connection/errors/to-driver-error'
 import { forwarding } from '@tamery/connection/forwarding'
+import type { QueryServices } from '@tamery/connection/queries/executors'
 import { connectionSecrets } from '@tamery/connection/secrets'
-import { createQueryRouter } from '@tamery/query-proxy'
+import { createQueryRouter, toQueryError } from '@tamery/query-proxy'
 import { challenge } from '@tamery/shared/challenge'
 import { localSkills } from '@tamery/shared/local-skills'
 import {
@@ -12,33 +17,52 @@ import {
   machineKey,
 } from '@tamery/shared/machine'
 import { SafeURL } from '@tamery/shared/safe-url'
-import { type } from 'arktype'
-import { Result } from 'better-result'
+import { Effect, Result, Schema, SchemaTransformation } from 'effect'
 
-import { analytics } from '../analytics'
-import { api } from '../api'
+import { Analytics } from '../analytics'
+import { Api } from '../api'
 import { env } from '../env'
 import { installer } from '../installer'
 import { paint } from '../paint'
-import { updates } from '../update-check'
+import { Updates } from '../update-check'
 import { confinement } from './confinement'
-import { connections } from './connections'
+import { Connections } from './connections'
 import { queryErrors } from './errors'
 import { hostKeys } from './host-keys'
 import { pairings } from './pairings'
 import { printable } from './printable'
 
-const base = os.$context<{ authorization: string | null; origin: string }>()
+export type MachineServices =
+  | Analytics
+  | Api
+  | Connections
+  | QueryServices
+  | Updates
+
+const base = os.$context<
+  {
+    authorization: string | null
+    origin: string
+  } & WithEffectContext<MachineServices>
+>()
 
 const UNNAMED_BROWSER = 'A browser'
+const HEX_64 = /^[\dA-Fa-f]{64}$/u
+const MAX_LABEL_LENGTH = 100
+
+const nonce = Schema.String.check(Schema.isPattern(HEX_64))
+const connectionId = Schema.String.check(Schema.isUUID(7))
+const connectionString = Schema.String.check(Schema.isMinLength(1))
 
 export interface Approver {
-  ask: (request: { code: string; label: string }) => Promise<boolean>
+  ask: (request: { code: string; label: string }) => Effect.Effect<boolean>
   isFull: () => boolean
 }
 
 const loadLocalDatabases = () =>
   import('@tamery/connection/local-databases/find')
+
+const allowAll = () => Effect.succeed(true)
 
 const authed = base
   .errors({
@@ -63,23 +87,28 @@ export const createRouter = ({
   name: string
   userId: string
 }) => {
-  const getInfo = () => ({
-    id,
-    installer,
-    latestVersion: updates.latest(),
-    name,
-    protocol: MACHINE_PROTOCOL,
-    version: env.VERSION,
+  const getInfo = Effect.gen(function* getInfo() {
+    const updates = yield* Updates
+    return {
+      id,
+      installer,
+      latestVersion: yield* updates.latest,
+      name,
+      protocol: MACHINE_PROTOCOL,
+      version: env.VERSION,
+    }
   })
 
   return {
     machine: {
       hello: base
-        .input(type({ browserId: 'string | null', nonce: 'string.hex == 64' }))
-        .handler(({ input }) => {
+        .input(
+          Schema.Struct({ browserId: Schema.NullOr(Schema.String), nonce })
+        )
+        .effect(function* hello({ input }) {
           const hash = input.browserId && pairings.find(input.browserId)?.hash
           return {
-            ...getInfo(),
+            ...(yield* getInfo),
             proof: hash ? machineKey.proof(hash, input.nonce) : null,
           }
         }),
@@ -100,63 +129,76 @@ export const createRouter = ({
           },
         })
         .input(
-          type({
-            browserNonce: 'string.hex == 64',
-            label: type('string <= 100').pipe(printable),
-            nonce: 'string.hex == 64',
-            userId: 'string',
+          Schema.Struct({
+            browserNonce: nonce,
+            label: Schema.String.check(
+              Schema.isMaxLength(MAX_LABEL_LENGTH)
+            ).pipe(
+              Schema.decodeTo(
+                Schema.String,
+                SchemaTransformation.transform({
+                  decode: printable,
+                  encode: (label) => label,
+                })
+              )
+            ),
+            nonce,
+            userId: Schema.String,
           })
         )
-        .handler(async ({ context, errors, input }) => {
+        .effect(function* pair({ context, errors, input }) {
           if (input.userId !== userId) {
-            throw errors.OTHER_ACCOUNT()
+            return yield* Effect.fail(errors.OTHER_ACCOUNT())
           }
           // WARN: Before any call to Tamery, so a flood of requests costs the API nothing once the terminal has enough to answer.
           if (approver.isFull()) {
-            throw errors.DECLINED()
+            return yield* Effect.fail(errors.DECLINED())
           }
-          const isUsersBrowser = await Result.tryPromise(async () => {
-            const verified = await api.account.machine.verify({
-              nonce: input.browserNonce,
-              origin: context.origin,
-            })
-            if (verified) {
-              await api.account.machine.attest({
-                nonce: input.nonce,
-                origin: context.origin,
-              })
-            }
-            return verified
-          })
-          if (isUsersBrowser.isErr()) {
-            throw errors.NOT_ATTESTED({ cause: isUsersBrowser.error.cause })
+          const api = yield* Api
+          const isUsersBrowser = yield* Effect.result(
+            api.rpc.account.machine
+              .verify({ nonce: input.browserNonce, origin: context.origin })
+              .pipe(
+                Effect.tap((verified) =>
+                  verified
+                    ? api.rpc.account.machine.attest({
+                        nonce: input.nonce,
+                        origin: context.origin,
+                      })
+                    : Effect.void
+                )
+              )
+          )
+          if (Result.isFailure(isUsersBrowser)) {
+            return yield* Effect.fail(
+              errors.NOT_ATTESTED({ cause: isUsersBrowser.failure })
+            )
           }
-          if (!isUsersBrowser.value) {
-            throw errors.OTHER_ACCOUNT()
+          if (!isUsersBrowser.success) {
+            return yield* Effect.fail(errors.OTHER_ACCOUNT())
           }
           const label = input.label || UNNAMED_BROWSER
-          const allowed = await approver.ask({
+          const allowed = yield* approver.ask({
             code: challenge.getUserCode(input.browserNonce),
             label,
           })
-          await analytics.capture('machine_pair_answered', { allowed })
+          const analytics = yield* Analytics
+          yield* analytics.capture('machine_pair_answered', {
+            allowed,
+          })
           if (!allowed) {
             log.info(`Did not allow ${paint.bold(label)}.`)
-            throw errors.DECLINED()
+            return yield* Effect.fail(errors.DECLINED())
           }
           log.success(`Allowed ${paint.bold(label)}.`)
-          return { ...pairings.add(label), info: getInfo() }
+          return { ...pairings.add(label), info: yield* getInfo }
         }),
       saveSecrets: authed
         .errors({ NOT_FOUND: queryErrors.NOT_FOUND })
-        .input(
-          type({
-            connectionId: 'string.uuid.v7',
-            connectionString: 'string > 0',
-          })
-        )
-        .handler(async ({ errors, input }) => {
-          await connections.save(input, () => Promise.resolve(true), errors)
+        .input(Schema.Struct({ connectionId, connectionString }))
+        .effect(function* saveSecrets({ errors, input }) {
+          const connections = yield* Connections
+          yield* connections.save(input, allowAll, errors)
         }),
       trustHostKey: authed
         .input(machineHostKey)
@@ -166,9 +208,9 @@ export const createRouter = ({
       ),
     },
     localDatabases: {
-      find: authed.handler(async () => {
-        const { localDatabases } = await loadLocalDatabases()
-        const found = await localDatabases.find()
+      find: authed.effect(function* find() {
+        const { localDatabases } = yield* Effect.promise(loadLocalDatabases)
+        const found = yield* localDatabases.find
         return found.map((database) => ({
           ...database,
           hasPassword:
@@ -180,15 +222,15 @@ export const createRouter = ({
       keepPassword: authed
         .errors({ NOT_FOUND: queryErrors.NOT_FOUND })
         .input(
-          type({
-            connectionId: 'string.uuid.v7',
-            connectionString: 'string > 0',
-            found: 'string > 0',
+          Schema.Struct({
+            connectionId,
+            connectionString,
+            found: connectionString,
           })
         )
-        .handler(async ({ errors, input }) => {
-          const { localDatabases } = await loadLocalDatabases()
-          const { password } = await localDatabases.unlock(input.found)
+        .effect(function* keepPassword({ errors, input }) {
+          const { localDatabases } = yield* Effect.promise(loadLocalDatabases)
+          const { password } = yield* localDatabases.unlock(input.found)
           if (
             !password ||
             !confinement.allowsFoundPassword(input.found) ||
@@ -198,12 +240,13 @@ export const createRouter = ({
           }
           const kept = new SafeURL(input.connectionString)
           kept.password = encodeURIComponent(password)
-          return connections.save(
+          const connections = yield* Connections
+          return yield* connections.save(
             {
               connectionId: input.connectionId,
               connectionString: kept.toString(),
             },
-            () => Promise.resolve(true),
+            allowAll,
             errors
           )
         }),
@@ -212,24 +255,27 @@ export const createRouter = ({
       list: authed.handler(() => localSkills.list()),
     },
     query: createQueryRouter(authed.errors(queryErrors), {
-      connection: async (input, context, dialect, errors) => {
-        const connectionString = await connections.resolve(
-          input,
-          dialect,
-          errors
-        )
-        const refusal = confinement.getRefusal(connectionString)
-        if (refusal) {
-          throw errors.BAD_REQUEST({ message: refusal })
-        }
-        // WARN: Opened here, before the driver, so an unknown host key reaches the browser as its own error.
-        await forwarding.of(connectionString).catch((error: unknown) => {
-          const hostKey = hostKeys.getRefused(connectionString, error)
-          throw hostKey ? errors.UNKNOWN_HOST_KEY({ data: hostKey }) : error
-        })
-        return { connectionString, ownerId: context.browserId }
-      },
-      owner: (context) => context.browserId,
+      connection: (input, context, dialect, errors) =>
+        Effect.gen(function* resolveConnection() {
+          const connections = yield* Connections
+          const resolved = yield* connections.resolve(input, dialect, errors)
+          const refusal = confinement.getRefusal(resolved)
+          if (refusal) {
+            return yield* Effect.fail(errors.BAD_REQUEST({ message: refusal }))
+          }
+          // WARN: Opened here, before the driver, so an unknown host key reaches the browser as its own error.
+          const opened = yield* Effect.result(forwarding.of(resolved))
+          if (Result.isFailure(opened)) {
+            const hostKey = hostKeys.getRefused(resolved, opened.failure)
+            return yield* hostKey
+              ? Effect.fail(errors.UNKNOWN_HOST_KEY({ data: hostKey }))
+              : Effect.fail(
+                  toQueryError(toDriverError(dialect, opened.failure))
+                )
+          }
+          return { connectionString: resolved, ownerId: context.browserId }
+        }),
+      owner: (context) => Effect.succeed(context.browserId),
     }),
   }
 }

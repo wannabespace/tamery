@@ -1,72 +1,92 @@
 import { afterCompaction, compactMessages } from '@tamery/ai/features'
-import type { AppUIMessage, ChatCompaction } from '@tamery/ai/message'
+import type {
+  AppUIMessage,
+  ChatCompaction as Compaction,
+} from '@tamery/ai/message'
 import type { PayingKey } from '@tamery/ai/models'
 import { logProviderError } from '@tamery/ai/provider-error'
-import { db } from '@tamery/db'
 import { chats } from '@tamery/db/schema'
 import type { TelemetryOptions } from 'ai'
 import { and, eq } from 'drizzle-orm'
+import { Context, Effect, Layer } from 'effect'
 
-import { publisher as chatsPublisher } from './routers/chats/events'
+import { Db } from '~/platform/db'
 
-export const chatCompaction = {
-  compact: async (data: {
+import { chatsPublisher } from './publishers'
+
+const make = Effect.gen(function* makeChatCompaction() {
+  const db = yield* Db
+  const chatEvents = yield* chatsPublisher
+
+  const save = Effect.fn(function* save(data: {
     chatId: string
-    history: AppUIMessage[]
-    key: PayingKey
-    previous: ChatCompaction | null
-    telemetry?: TelemetryOptions
+    compaction: Compaction | null
     userId: string
-  }) => {
-    const { previous } = data
-    const lastUser = data.history.findLastIndex(
-      (message) => message.role === 'user'
-    )
-    const older = afterCompaction(
-      data.history.slice(0, Math.max(lastUser, 0)),
-      previous
-    )
-    if (older.length === 0) {
-      return previous
-    }
-    const next = await compactMessages({
-      key: data.key,
-      messages: older,
-      previous: previous?.summary,
-      telemetry: data.telemetry,
-    }).catch((error: unknown) => {
-      logProviderError('chat compaction', error)
-      return null
-    })
-    if (!next) {
-      return previous
-    }
-    await chatCompaction.save({
-      chatId: data.chatId,
-      compaction: next,
-      userId: data.userId,
-    })
-    return next
-  },
-  get: async (data: { chatId: string; userId: string }) => {
-    const chat = await db.query.chats.findFirst({
-      columns: { compaction: true },
-      where: { id: { eq: data.chatId }, userId: { eq: data.userId } },
-    })
-    return chat?.compaction ?? null
-  },
-  save: async (data: {
-    chatId: string
-    compaction: ChatCompaction | null
-    userId: string
-  }) => {
-    const [updated] = await db
+  }) {
+    const [updated] = yield* db
       .update(chats)
       .set({ compaction: data.compaction })
       .where(and(eq(chats.id, data.chatId), eq(chats.userId, data.userId)))
       .returning()
     if (updated) {
-      chatsPublisher.publish(data.userId, { type: 'update', value: updated })
+      chatEvents.publish(data.userId, { type: 'update', value: updated })
     }
-  },
+  })
+
+  return {
+    compact: Effect.fn(function* compact(data: {
+      chatId: string
+      history: AppUIMessage[]
+      key: PayingKey
+      previous: Compaction | null
+      telemetry?: TelemetryOptions
+      userId: string
+    }) {
+      const { previous } = data
+      const lastUser = data.history.findLastIndex(
+        (message) => message.role === 'user'
+      )
+      const older = afterCompaction(
+        data.history.slice(0, Math.max(lastUser, 0)),
+        previous
+      )
+      if (older.length === 0) {
+        return previous
+      }
+      const next = yield* compactMessages({
+        key: data.key,
+        messages: older,
+        previous: previous?.summary,
+        telemetry: data.telemetry,
+      }).pipe(
+        Effect.catch((error) =>
+          logProviderError('chat compaction', error).pipe(Effect.as(null))
+        )
+      )
+      if (!next) {
+        return previous
+      }
+      yield* save({
+        chatId: data.chatId,
+        compaction: next,
+        userId: data.userId,
+      })
+      return next
+    }),
+    get: (data: { chatId: string; userId: string }) =>
+      db.query.chats
+        .findFirst({
+          columns: { compaction: true },
+          where: { id: { eq: data.chatId }, userId: { eq: data.userId } },
+        })
+        .pipe(Effect.map((chat) => chat?.compaction ?? null)),
+    save,
+  }
+})
+
+export class ChatCompaction extends Context.Service<
+  ChatCompaction,
+  Effect.Success<typeof make>
+>()('chat/ChatCompaction') {
+  static readonly layer = Layer.effect(this, make)
 }

@@ -2,6 +2,7 @@ import { describe, expect, mock, test } from 'bun:test'
 
 import { ConnectionType } from '@tamery/shared/enums/connection-type'
 import { convertArrayToReadableStream, MockLanguageModelV4 } from 'ai/test'
+import { Effect } from 'effect'
 
 import type { AppUIMessage } from '../message'
 
@@ -47,7 +48,7 @@ const send = async (messages: AppUIMessage[] = [HI]) => {
     key: 'tamery',
     limits: { steps: 10, tokens: 100_000 },
     messages,
-    onEnd: () => {},
+    onEnd: () => Effect.void,
     onError: () => 'error',
   })
   await Array.fromAsync(stream)

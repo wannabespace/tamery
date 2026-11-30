@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 
 import { Dialect } from '@tamery/shared/enums/connection-type'
+import type { z } from 'zod'
 
 import type { columnType } from '~/core/queries/tables/columns'
 
@@ -22,8 +23,8 @@ const column = (over: Partial<Column>): Column => ({
 })
 
 const catalogColumn = (
-  over: Partial<typeof columnType.infer> & { type: string }
-): typeof columnType.infer => ({
+  over: Partial<z.infer<typeof columnType>> & { type: string }
+): z.infer<typeof columnType> => ({
   comment: null,
   default: null,
   id: 'c',
@@ -39,8 +40,9 @@ const catalogColumn = (
 
 const numeric = (type: string) => isNumericColumn(column({ type }))
 
-const pgUiType = (over: Partial<typeof columnType.infer> & { type: string }) =>
-  getColumnUiType(Dialect.Postgres, catalogColumn(over))
+const pgUiType = (
+  over: Partial<z.infer<typeof columnType>> & { type: string }
+) => getColumnUiType(Dialect.Postgres, catalogColumn(over))
 
 const pgKind = (over: Partial<Column>) =>
   getColumnKind(Dialect.Postgres, column(over))

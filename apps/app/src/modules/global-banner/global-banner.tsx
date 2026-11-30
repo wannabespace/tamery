@@ -21,18 +21,15 @@ import { cn } from '@tamery/ui/lib/utils'
 import { useLiveQuery } from '@tanstack/react-db'
 import { useQuery } from '@tanstack/react-query'
 import { useParams } from '@tanstack/react-router'
-import { type } from 'arktype'
 import { AnimatePresence, motion } from 'motion/react'
 import type { ReactNode } from 'react'
 import { useSubscription } from 'seitu/react'
 import { createWebStorageValue } from 'seitu/web'
+import { z } from 'zod'
 
 import { Link } from '~/components/link'
 import { useCollections } from '~/core/collections'
-import {
-  MAX_RECONNECTION_ATTEMPTS,
-  reconnectingPromises,
-} from '~/core/runtime/query'
+import { MAX_RECONNECTION_ATTEMPTS, reconnecting } from '~/core/runtime/query'
 import { slowQueries } from '~/core/runtime/slow-queries'
 import {
   openedInvitationId,
@@ -91,14 +88,14 @@ const INITIAL_DELAY = 1000
 const bannerDismissedValue = createWebStorageValue({
   defaultValue: [],
   key: 'banner-dismissed',
-  schema: type('string[]'),
+  schema: z.array(z.string()),
   type: 'localStorage',
 })
 
 const lastBannersValue = createWebStorageValue({
   defaultValue: [],
   key: 'banner-last',
-  schema: type('object[]').as<BannerItem[]>(),
+  schema: z.array(z.looseObject({})).pipe(z.custom<BannerItem[]>()),
   type: 'localStorage',
 })
 
@@ -179,7 +176,7 @@ export const GlobalBanner = () => {
   const connectionId = resourceRows.find(
     (row) => row.id === resourceId
   )?.connectionId
-  const reconnectingData = useSubscription(reconnectingPromises, {
+  const reconnectingData = useSubscription(reconnecting, {
     selector: (state) =>
       (resourceId &&
         Object.values(state).find((p) => p.resourceId === resourceId)) ||

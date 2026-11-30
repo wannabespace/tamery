@@ -1,22 +1,26 @@
 import { searchWeb } from '@tamery/ai/features'
 import { logProviderError } from '@tamery/ai/provider-error'
 import { AiFeature } from '@tamery/ai/usage'
-import { db } from '@tamery/db'
 import { chats } from '@tamery/db/schema'
-import { type } from 'arktype'
 import { and, eq } from 'drizzle-orm'
+import { Effect, Schema } from 'effect'
 
-import { aiPermissionsMiddleware, orpc, paidAiMiddleware, permix } from '~/orpc'
+import { aiPermissionsMiddleware, orpc, paidAiMiddleware } from '~/orpc'
+import { requirePermissionMiddleware } from '~/orpc/permissions'
+import { Db } from '~/platform/db'
 
 const QUERY_LIMIT = 500
 
 export const webSearch = orpc
   .use(aiPermissionsMiddleware)
-  .use(permix.checkMiddleware('ai.chat.use'))
+  .use(requirePermissionMiddleware('ai.chat.use'))
   .input(
-    type({
-      chatId: 'string.uuid.v7',
-      query: `0 < string <= ${QUERY_LIMIT}`,
+    Schema.Struct({
+      chatId: Schema.String.check(Schema.isUUID(7)),
+      query: Schema.String.check(
+        Schema.isMinLength(1),
+        Schema.isMaxLength(QUERY_LIMIT)
+      ),
     })
   )
   .errors({
@@ -24,27 +28,30 @@ export const webSearch = orpc
     NOT_FOUND: { message: 'Chat not found.' },
   })
   .use(paidAiMiddleware)
-  .handler(async ({ context, errors, input, signal }) => {
-    const [chat] = await db
+  .effect(function* webSearchHandler({ context, errors, input, signal }) {
+    const db = yield* Db
+    const [chat] = yield* db
       .select({ id: chats.id })
       .from(chats)
       .where(and(eq(chats.id, input.chatId), eq(chats.userId, context.user.id)))
     if (!chat) {
-      throw errors.NOT_FOUND()
+      return yield* Effect.fail(errors.NOT_FOUND())
     }
-    try {
-      return await searchWeb({
-        key: context.payer.key,
-        query: input.query,
-        signal,
-        telemetry: context.payer.telemetry({
-          chatId: input.chatId,
-          feature: AiFeature.WebSearch,
-          userId: context.user.id,
-        }),
-      })
-    } catch (error) {
-      logProviderError('web search', error)
-      throw errors.INTERNAL_SERVER_ERROR()
-    }
+    return yield* searchWeb({
+      key: context.payer.key,
+      query: input.query,
+      signal,
+      telemetry: context.payer.telemetry({
+        chatId: input.chatId,
+        feature: AiFeature.WebSearch,
+        userId: context.user.id,
+      }),
+    }).pipe(
+      Effect.catch((error) =>
+        Effect.andThen(
+          logProviderError('web search', error),
+          Effect.fail(errors.INTERNAL_SERVER_ERROR())
+        )
+      )
+    )
   })

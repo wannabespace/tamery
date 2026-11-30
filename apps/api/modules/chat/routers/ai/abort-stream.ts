@@ -1,17 +1,19 @@
-import { chatStream } from '@tamery/ai/features'
-import { db } from '@tamery/db'
-import { type } from 'arktype'
+import { ChatStream } from '@tamery/ai/features'
+import { Effect, Schema } from 'effect'
 
-import { orpc, aiPermissionsMiddleware, permix } from '~/orpc'
+import { aiPermissionsMiddleware, orpc } from '~/orpc'
+import { requirePermission } from '~/orpc/permissions'
+import { Db } from '~/platform/db'
 
-import { chatPersist } from '../../persist'
+import { ChatPersist } from '../../persist'
 
 export const abortStream = orpc
   .use(aiPermissionsMiddleware)
-  .use(permix.checkMiddleware('ai.chat.use'))
-  .input(type({ chatId: 'string.uuid.v7' }))
-  .handler(async ({ context, input }) => {
-    const owned = await db.query.chats.findFirst({
+  .input(Schema.Struct({ chatId: Schema.String.check(Schema.isUUID(7)) }))
+  .effect(function* abortStreamHandler({ context, input }) {
+    yield* requirePermission('ai.chat.use')
+    const db = yield* Db
+    const owned = yield* db.query.chats.findFirst({
       columns: { id: true },
       where: { id: { eq: input.chatId }, userId: { eq: context.user.id } },
     })
@@ -20,11 +22,16 @@ export const abortStream = orpc
       return
     }
 
-    await Promise.all([
-      chatStream.stop(input.chatId),
-      chatPersist.markStopped({
-        chatId: input.chatId,
-        userId: context.user.id,
-      }),
-    ])
+    const persist = yield* ChatPersist
+    const chatStream = yield* ChatStream
+    yield* Effect.all(
+      [
+        chatStream.stop(input.chatId),
+        persist.markStopped({
+          chatId: input.chatId,
+          userId: context.user.id,
+        }),
+      ],
+      { concurrency: 'unbounded' }
+    )
   })

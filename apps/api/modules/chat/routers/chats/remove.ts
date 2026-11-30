@@ -1,32 +1,39 @@
-import { db } from '@tamery/db'
 import { chats } from '@tamery/db/schema'
-import { type } from 'arktype'
 import { and, eq, inArray } from 'drizzle-orm'
+import { Effect, Schema, SchemaTransformation } from 'effect'
 
 import { authMiddleware, orpc } from '~/orpc'
+import { Db } from '~/platform/db'
 
-import { publisher } from './events'
+import { chatsPublisher } from '../../publishers'
 
-const removeInput = type({
-  id: 'string.uuid.v7',
+const removeInput = Schema.Struct({
+  id: Schema.String.check(Schema.isUUID(7)),
 })
 
 export const remove = orpc
   .use(authMiddleware)
   .input(
-    type
-      .or(removeInput, removeInput.array())
-      .pipe((data) => (Array.isArray(data) ? data : [data]))
+    Schema.Union([removeInput, Schema.Array(removeInput)]).pipe(
+      Schema.decodeTo(
+        Schema.Array(removeInput),
+        SchemaTransformation.transform({
+          decode: (data) => ('id' in data ? [data] : data),
+          encode: (data) => data,
+        })
+      )
+    )
   )
   .errors({
     BAD_REQUEST: { message: 'No chats to remove' },
   })
-  .handler(async ({ context, errors, input }) => {
+  .effect(function* removeHandler({ context, errors, input }) {
     if (input.length === 0) {
-      throw errors.BAD_REQUEST()
+      return yield* Effect.fail(errors.BAD_REQUEST())
     }
 
-    await db.delete(chats).where(
+    const db = yield* Db
+    yield* db.delete(chats).where(
       and(
         inArray(
           chats.id,
@@ -36,8 +43,9 @@ export const remove = orpc
       )
     )
 
+    const events = yield* chatsPublisher
     for (const item of input) {
-      publisher.publish(context.user.id, {
+      events.publish(context.user.id, {
         key: item.id,
         type: 'delete',
       })

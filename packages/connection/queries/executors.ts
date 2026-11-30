@@ -1,22 +1,34 @@
-import type { Dialect } from '@tamery/shared/enums/connection-type'
+import { Effect, Layer, ManagedRuntime, Redacted } from 'effect'
 
-import type { QueryExecutor } from '.'
-import * as clickhouse from './dialects/clickhouse'
-import * as duckdb from './dialects/duckdb'
-import * as mongodb from './dialects/mongodb'
-import * as mssql from './dialects/mssql'
-import * as mysql from './dialects/mysql'
-import * as oracle from './dialects/oracle'
-import * as pg from './dialects/pg'
-import * as sqlite from './dialects/sqlite'
+import { handleQueryError } from '.'
+import { Executors } from '../dialects'
+import { PostgresPools } from '../dialects/postgres/pools'
+import type { DriverError } from '../errors/errors'
+import { RunningQueries } from './cancellation'
+import { Transactions } from './transactions'
 
-export const executors: Record<Dialect, QueryExecutor> = {
-  clickhouse: clickhouse.query,
-  duckdb: duckdb.query,
-  mongodb: mongodb.query,
-  mssql: mssql.query,
-  mysql: mysql.query,
-  oracle: oracle.query,
-  postgres: pg.query,
-  sqlite: sqlite.query,
-}
+export const queryLayer = Executors.layer.pipe(
+  Layer.provideMerge(
+    Layer.mergeAll(
+      RunningQueries.layer,
+      Transactions.layer,
+      PostgresPools.layer
+    )
+  )
+)
+
+export type QueryServices = Layer.Success<typeof queryLayer>
+
+// WARN: One per process: a cancel and a transaction call find their query and transaction only in the runtime that started them.
+export const queryRuntime = ManagedRuntime.make(queryLayer)
+
+// WARN: Promise callers reject with the driver's own error: `DriverError.message` is redacted, and the app's messages and diagnosis read the driver's text.
+export const runQuery = <A, R>(
+  runtime: ManagedRuntime.ManagedRuntime<R, never>,
+  effect: Effect.Effect<A, DriverError, R>
+) =>
+  handleQueryError(() =>
+    runtime.runPromise(
+      effect.pipe(Effect.mapError((failure) => Redacted.value(failure.cause)))
+    )
+  )()

@@ -6,6 +6,8 @@ import path from 'node:path'
 import { setTimeout as nextTick } from 'node:timers/promises'
 
 import { configFiles } from '@tamery/cli/src/config-files'
+import type { VaultAccount } from '@tamery/cli/src/vault'
+import { ManagedRuntime } from 'effect'
 
 import type { MachineProcessReply, MachineProcessRequest } from '../machine'
 
@@ -26,10 +28,23 @@ class FakeWorker extends EventEmitter {
   }
 }
 
+const until = async (done: () => boolean): Promise<void> => {
+  if (done()) {
+    return
+  }
+  await nextTick()
+  await until(done)
+}
+
 let values: Record<string, unknown> = {}
 let workers: FakeWorker[] = []
 let forked = Promise.withResolvers<FakeWorker>()
 const sent: { channel: string; window: number; status: unknown }[] = []
+const boxes: {
+  answer: (response: number) => void
+  parent: unknown
+  signal: AbortSignal
+}[] = []
 const userData = mkdtempSync(path.join(os.tmpdir(), 'machine-host-'))
 
 mock.module('./private-store', () => ({
@@ -50,18 +65,30 @@ mock.module('./private-store', () => ({
     },
   }),
 }))
+let windows = [1, 2]
 mock.module('electron', () => ({
-  app: { getPath: () => userData },
+  app: { focus: () => null, getPath: () => userData },
   BrowserWindow: {
     getAllWindows: () =>
-      [1, 2].map((window) => ({
+      windows.map((window) => ({
+        show: () => null,
         webContents: {
           send: (channel: string, status: unknown) =>
             sent.push({ channel, status, window }),
         },
+        window,
       })),
+    getFocusedWindow: () => null,
   },
-  dialog: {},
+  dialog: {
+    showMessageBox: (parent: unknown, { signal }: { signal: AbortSignal }) => {
+      const { promise, resolve } = Promise.withResolvers<{ response: number }>()
+      const answer = (response: number) => resolve({ response })
+      signal.addEventListener('abort', () => answer(0))
+      boxes.push({ answer, parent, signal })
+      return promise
+    },
+  },
   safeStorage: {
     decryptStringAsync: (sealed: Buffer) =>
       Promise.resolve({ result: sealed.toString() }),
@@ -77,7 +104,20 @@ mock.module('electron', () => ({
   },
 }))
 
-const { machineHost } = await import('./machine-host')
+const { MachineHost } = await import('./machine-host')
+
+const runtime = ManagedRuntime.make(MachineHost.layer)
+const host = await runtime.runPromise(MachineHost)
+const machineHost = {
+  enable: (account: VaultAccount) => runtime.runPromise(host.enable(account)),
+  forget: (token: string | null) => runtime.runPromise(host.forget(token)),
+  renew: (account: VaultAccount) => runtime.runPromise(host.renew(account)),
+  setPublicUrl: (change: Parameters<typeof host.setPublicUrl>[0]) =>
+    runtime.runPromise(host.setPublicUrl(change)),
+  status: host.status,
+  turnOff: () => runtime.runPromise(host.turnOff),
+  turnOn: (account: VaultAccount) => runtime.runPromise(host.turnOn(account)),
+}
 
 const account = { email: 'a@example.com', id: 'user-a', token: 'token-a' }
 const nextAccount = { email: 'b@example.com', id: 'user-b', token: 'token-b' }
@@ -97,6 +137,7 @@ beforeEach(async () => {
   workers = []
   forked = Promise.withResolvers<FakeWorker>()
   sent.length = 0
+  boxes.length = 0
 })
 
 test('turn on reports a failure after the worker forked', async () => {
@@ -267,4 +308,63 @@ test('a replaced session restarts the running machine with the new token, and ne
   await machineHost.renew(renewed)
   expect(workers).toHaveLength(2)
   expect(machineHost.status()).toMatchObject({ status: 'off', turnedOff: true })
+})
+
+test('an approval asks on a window, answers the machine, and its box closes once the machine settles it unanswered', async () => {
+  const { turnedOn, worker } = await startWorker()
+  worker.reply({ type: 'listening', url })
+  await turnedOn
+
+  worker.reply({
+    code: 'AB12',
+    id: 'answered',
+    label: 'Chrome',
+    type: 'approval',
+  })
+  worker.reply({ code: 'CD34', id: 'expired', label: 'Arc', type: 'approval' })
+  await until(() => boxes.length === 2)
+  expect(boxes.map(({ parent }) => parent)).toEqual([
+    expect.objectContaining({ window: 1 }),
+    expect.objectContaining({ window: 1 }),
+  ])
+
+  boxes[0]?.answer(1)
+  worker.reply({ id: 'expired', type: 'settled' })
+  await until(
+    () =>
+      boxes[1]?.signal.aborted === true &&
+      worker.requests.some(({ type }) => type === 'answer')
+  )
+
+  expect(boxes[1]?.signal.aborted).toBe(true)
+  expect(worker.requests.filter(({ type }) => type === 'answer')).toEqual([
+    { allowed: true, id: 'answered', type: 'answer' },
+  ])
+
+  worker.reply({ code: 'EF56', id: 'open', label: 'Safari', type: 'approval' })
+  await until(() => boxes.length === 3)
+  await machineHost.turnOff()
+  expect(boxes[2]?.signal.aborted).toBe(true)
+})
+
+test('with no window open an approval is declined without a box', async () => {
+  const { turnedOn, worker } = await startWorker()
+  worker.reply({ type: 'listening', url })
+  await turnedOn
+  const shown = boxes.length
+  windows = []
+  worker.reply({
+    code: 'GH78',
+    id: 'windowless',
+    label: 'Arc',
+    type: 'approval',
+  })
+  await until(() => worker.requests.some(({ type }) => type === 'answer'))
+  windows = [1, 2]
+
+  expect(boxes).toHaveLength(shown)
+  expect(worker.requests.filter(({ type }) => type === 'answer')).toEqual([
+    { allowed: false, id: 'windowless', type: 'answer' },
+  ])
+  await machineHost.turnOff()
 })

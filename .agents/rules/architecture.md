@@ -3,11 +3,12 @@
 | Topic | Rule |
 | --- | --- |
 | API layer | oRPC, not REST or tRPC (`api.md`). |
+| Effect | API code, module by module, and the app's query transport, Machine, sync, saved connections, device key and SQL runner on one runtime, `src/lib/runtime.ts` (`effect.md`); everything else stays on promises. |
 | Client state | TanStack DB collections, not Zustand or React Context for data. `useLiveQuery({ query })`; `queryKey` only for `.fn.where`/opaque queries or a measured hot path. |
 | Cloud DB ORM | Drizzle (`packages/db`), not raw SQL or Prisma. |
 | Runtime | Bun for servers; Node 22+ as fallback. |
 | Testing | Bun test for unit tests, Playwright for E2E. |
-| Schemas | ArkType everywhere, form validators included (a schema covering the checked fields is enough; `.configure({ message })` sets wording). |
+| Schemas | zod everywhere except Effect code, which uses Effect Schema (`effect.md`). Objects strip unknown keys, never loose: input never smuggles a column into `.set()`. |
 | UI components | shadcn registry first (`tamery-ui` hard rule 0). |
 | Ids | uuid v7. A library's own id format is mapped in the persistence layer, never by widening a column. |
 | Styles | Tailwind v4; no inline `style=` for layout or theme values unless a library's inline style beats every class. |
@@ -54,7 +55,7 @@ Better Auth's `organization` plugin is remapped to `workspace`. Roles and access
 - A Seat matches the account's normalized email once verified, only while the Team is active. During a trial only one seat can be given besides the payer's own; the Stripe sync drops the newest seats when the count falls.
 - **`syncSubscription` is the only writer of subscription rows and seats**: it re-reads Stripe under a per-subscription lock, so a stale event cannot restore old state. An event for a deleted account stores nothing and cancels billing.
 - **Getting in stays easy**: getting a first connection working (form, parsing, test, diagnosis, Explain with AI on a failed test) is free on every plan, no quota.
-- Server: `permissionsMiddleware` then `permix.checkMiddleware('<entity>.<action>')`, or `context.permissions` inline when the refusal needs its own error.
+- Server: `permissionsMiddleware` then `requirePermission('<entity>.<action>')` in the handler, or `permissions.checkOrDie` when the refusal needs its own error (`effect.md` → oRPC).
 - Client: render reads `usePermissions().check` (plain `permix.check`, only for route guards and lazy menus, never sees access arrive); a locked control's press goes through `checkOrUpgrade`.
 
 ## Auth
@@ -112,26 +113,22 @@ React Compiler covers `apps/app`, `apps/main`, `apps/share` and their packages.
 - Shortcuts are bound and hinted by id (`core/keyboard/shortcuts.ts`), never literal keys; a `Tooltip` hint gates `desktopOnly` itself. Arrows, Escape ladder steps and widget-local keys stay literal.
 - Every Settings page is listed in `core/settings/sections.ts`.
 
-## ArkType config ordering
-
-- Every entry imports `@tamery/shared/arktype-config` first (`onUndeclaredKey: 'delete'`: input never smuggles a column into `.set()`). Combine objects with `.merge`, never `.and` (unsatisfiable, throws at load).
-- `configure()` must run before the `arktype` module body: `apps/app`'s entry `src/entry.ts` configures, then `import('./main')`. Never make `main.tsx` the entry. Only production builds show a break.
-- `apps/app` ArkType is jitless (CSP), so a union builds an error per missed branch: schemas over thousands of rows use `core/queries/shared/catalog-fields.ts`.
-
 ## App startup graph (`apps/app`)
 
+- The entry `src/entry.ts` runs `z.config({ jitless: true })`, then `import('./main')`: zod reads it as each object schema is built, and its eval probe breaks the CSP. Never make `main.tsx` the entry.
 - `beforeLoad` imports stay eager: reach collections via parent route context or `await import()`; import the owning leaf (`code-style.md`).
 - `core/queries` and `core/runtime` stay acyclic, or `createQuery` throws "before initialization".
 - `main.tsx` exports nothing; singletons live in leaves; library code uses the stored history, never the router instance.
 - Only `src/lib/warmup.ts` starts heavy chunks early; reach an editor dialog through a ref outside its module.
 - `pnpm run check:app-graph` keeps `lib/database` and Monaco off first paint and layouts, and `entry.ts` to its one import. Boot shell: `tamery-ui` patterns → Window chrome, Boot shell.
+- One browser runtime (`lib/runtime.ts`), run only at a TanStack boundary (`queryFn`, `mutationFn`, a DB callback) as `runtime.runPromise(effect, { signal })`; collection utils return effects. The Effect API client is `lib/api.ts`, never `lib/orpc.ts` (on first paint); `lib/auth.ts` reaches the runtime by `import()`.
 
 ## Connection routes
 
 - Tabs live in `connectionResourceStore.tabs` (`~/core/connection/stores`); a tab's type lives in its id alone. A tab id is readable and the only route param; an unmatched id is closed.
 - `$tabId`'s `beforeLoad` stays pure (it runs on hover preload).
 - The resource page leaves for the dashboard when its connection row disappears (a refetch would throw). Leaving a tab whose object is gone: remove the tab before navigating to the index.
-- Runner state is per tab, never on the resource store. Visualizer DDL drafts are memory-only per resource.
+- Runner state is per tab, never on the resource store. A run is a fiber in `RunnerRuns`, keyed by tab: Stop and closing the tab interrupt it (the transport cancels the statement); an open transaction outlives its run. Visualizer DDL drafts are memory-only per resource.
 - Which Navigator list is up is never persisted: every reload opens on Tables.
 - A new `connectionResourceType` key may be required (seitu fills it from defaults); changing a key's `typeof` drops it.
 
@@ -139,6 +136,7 @@ React Compiler covers `apps/app`, `apps/main`, `apps/share` and their packages.
 
 - `core/queries/<subject>/` per thing the UI edits, `shared/` across subjects. One query per file exporting one `<verb><Subject>Query`; shared builders in `shape.ts`/`shape/`. Subject folders never import each other. Query files hold queries only; sequencing saves lives in the feature.
 - One statement per file, a `createQuery` over every dialect (`dialects.md`). Atomic runs: `transaction(queryParams)`'s `tx`.
+- A query runs as `runOn(connectionResource)` (`runOnConnection`), `run(queryParams)` only with params in hand: a `queryFn` runs that effect as `runtime.runPromise(effect, { signal })`, so TanStack's cancel interrupts it and sends the driver's `cancel`. A driver failure arrives as the decoded `DriverError` (proxy and Machine: `INTERNAL_SERVER_ERROR` `data`; desktop: `QueryOutcome`); diagnosis reads its code before the text.
 - **A catalog query returning one row per column must ORDER BY key position** (definitions rebuild indexes and constraints from row order); SQL Server's excludes `INCLUDE` columns.
 - User-authored SQL expressions via `sql.raw`; form identifiers and values via `sql.id`/`sql.lit`.
 - A `memoize`d query factory takes what its SQL reads, never the whole `ConnectionResource` (memoza keys structurally).
@@ -151,8 +149,11 @@ React Compiler covers `apps/app`, `apps/main`, `apps/share` and their packages.
 Security: `security.md` → Desktop, MCP server.
 
 - **Database drivers never run in main**: synchronous driver work beachballs every window. Keep other blocking work (sync file, keychain, process calls) out of main too.
-- Main's static imports run before its first window: `import()` on-demand dependencies, and build no ArkType schema at load.
+- Main's static imports run before its first window: `import()` on-demand dependencies, and build no zod schema at load.
 - **The desktop machine is its own utility process**, never the database process (host-key handling differs; `forwarding.use` is one per process). Its config folder is never the CLI's.
+- Main's services share one runtime (`lib/runtime.ts`) and the IPC table is built from them (`makeElectron`): a method returning an Effect runs at the boundary and fails as a plain `Error(message)`, since the preload strips only an `Error: ` prefix.
+- A process main forks is a scoped resource whose finalizer kills it; the machine's also awaits its exit, or a restart finds the port taken. Stop one by closing its scope or interrupting its fiber.
+- A `Stream.callback` over a process's messages subscribes when its consumer runs: fork that consumer with `startImmediately: true`, or a reply sent first is lost.
 - Copying a database needs both ends on this computer (`canCopyHere`) and writes `BEGIN`/`COMMIT` itself, never `--single-transaction` (EOF commits).
 
 ## Reach for the library before writing machinery
@@ -164,16 +165,18 @@ If a dependency owns the concern (retry, fallback, queueing, ordering, ids, stre
 | Effect copying data into `useState` | Derive inline; `select`; `useLiveQuery` |
 | Loading / error flags | `useQuery` / `useMutation` state |
 | Cached async function | `memoize` (memoza) |
+| Redis counter with a window | `RateLimiter` (`effect/persistence`); a procedure's: `rateLimitMiddleware` |
 | Shared or persisted UI state | seitu stores |
 | `keydown` / `onKeyDown` | `useShortcut(s)`, else `@tanstack/react-hotkeys`; typed characters: `useTypedCharacter` |
 | App-wide event | `globalHooks` |
 | System notification | `notifications.notify` |
-| `try`/`catch` fallback | `Result.try` / `Result.tryPromise` |
+| `try`/`catch` fallback | `Result.try` (`effect`); async: `Effect.tryPromise` + `Effect.result` / `orElseSucceed` inside an Effect, `.catch` in a plain async function or the preload (sandboxed, no Effect runtime). `apps/main` and `apps/share` bundle no `effect`: `.catch`, `try`/`catch`, there and in every module they import (`check:app-graph`) |
 | Empty `catch` | `silently` |
 | `pick`, `omit`, typed entries, list equality, search, push-if-absent | `@tamery/shared/utils` |
 | `n === 1 ? '' : 's'` | `plural` |
 | Key sliced from another `queryOptions` | The subject's `*QueryKey` builder |
 | CSV / TSV | `d3-dsv` |
+| JSON5, YAML | `effect/encoding` |
 | Identifier casing | `change-case` |
 | Dates | `date-fns`, `@date-fns/tz` |
 | SQL formatting | `formatSql` |

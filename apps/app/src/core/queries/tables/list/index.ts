@@ -1,8 +1,9 @@
 import { describeConnectionString } from '@tamery/connection/utils'
 import { queryOptions } from '@tanstack/react-query'
-import { type } from 'arktype'
+import { Effect } from 'effect'
 import { sql } from 'kysely'
 import { memoize } from 'memoza'
+import { z } from 'zod'
 
 import { getCapabilities, getDefaultSchema } from '~/core/catalog/capabilities'
 import { getConnectionResourceStore } from '~/core/connection/stores'
@@ -10,7 +11,6 @@ import type { ConnectionResource } from '~/core/connection/sync'
 import {
   nullableBoolean,
   nullableString,
-  oneOf,
 } from '~/core/queries/shared/catalog-fields'
 import { currentDatabase } from '~/core/queries/shared/duckdb-catalog'
 import { userTables } from '~/core/queries/shared/sqlite-catalog'
@@ -18,6 +18,7 @@ import {
   connectionResourceToQueryParams,
   createQuery,
 } from '~/core/runtime/query'
+import { runtime } from '~/lib/runtime'
 
 import { oracleTablesAndSchemas } from './oracle'
 
@@ -29,26 +30,31 @@ const tableTypes = ['base table', 'view', 'materialized view'] as const
 
 export type RelationKind = 'table' | 'view'
 
-export const tablesAndSchemasType = type({
-  comment: nullableString,
-  'partition?': nullableBoolean,
-  'row_level_security?': nullableBoolean,
-  schema: 'string',
-  table: nullableString,
-  type: oneOf(
-    ...tableTypes,
-    ...(tableTypes.map((t) => t.toUpperCase()) as Uppercase<
-      (typeof tableTypes)[number]
-    >[])
-  ),
-}).pipe(({ row_level_security: rowLevelSecurity, type: rawType, ...props }) => {
-  const formattedType = rawType.toLowerCase() as (typeof tableTypes)[number]
-  return {
-    ...props,
-    rowLevelSecurity: rowLevelSecurity ?? undefined,
-    type: formattedType === 'base table' ? ('table' as const) : formattedType,
-  }
-})
+export const tablesAndSchemasType = z
+  .object({
+    comment: nullableString,
+    partition: nullableBoolean.optional(),
+    row_level_security: nullableBoolean.optional(),
+    schema: z.string(),
+    table: nullableString,
+    type: z.enum([
+      ...tableTypes,
+      ...(tableTypes.map((t) => t.toUpperCase()) as Uppercase<
+        (typeof tableTypes)[number]
+      >[]),
+    ]),
+  })
+  .transform(
+    ({ row_level_security: rowLevelSecurity, type: rawType, ...props }) => {
+      const formattedType = rawType.toLowerCase() as (typeof tableTypes)[number]
+      return {
+        ...props,
+        rowLevelSecurity: rowLevelSecurity ?? undefined,
+        type:
+          formattedType === 'base table' ? ('table' as const) : formattedType,
+      }
+    }
+  )
 
 export const resourceTablesAndSchemasQuery = memoize(
   ({ database }: { database: string | null }) =>
@@ -262,12 +268,21 @@ export const resourceTablesAndSchemasQueryOptions = ({
   queryOptions({
     // WARN: The key changes only between resources, so the global keepPreviousData would show the previous connection's tables.
     placeholderData: undefined,
-    queryFn: async () => {
-      const params = await connectionResourceToQueryParams(connectionResource)
+    queryFn: async ({ signal }) => {
+      const { params, results } = await runtime.runPromise(
+        Effect.Do.pipe(
+          Effect.bind('params', () =>
+            connectionResourceToQueryParams(connectionResource)
+          ),
+          Effect.bind('results', (bound) =>
+            resourceTablesAndSchemasQuery({
+              database: connectionResource.name,
+            }).run(bound.params)
+          )
+        ),
+        { signal }
+      )
       const { systemSchemas } = getCapabilities(params.dialect)
-      const results = await resourceTablesAndSchemasQuery({
-        database: connectionResource.name,
-      }).run(params)
       const bySchema = Object.groupBy(results, (table) => table.schema)
       const defaultSchema = getDefaultSchema(params.dialect, {
         loginSchema: describeConnectionString(params.connectionString)

@@ -1,6 +1,7 @@
 import { unsupported } from '@tamery/shared/unsupported'
 import { queryOptions } from '@tanstack/react-query'
 import { sql } from 'kysely'
+import type { z } from 'zod'
 
 import type { ConnectionResource } from '~/core/connection/sync'
 import {
@@ -9,15 +10,13 @@ import {
   readDefinition,
 } from '~/core/queries/shared/definition'
 import { plsqlUnit } from '~/core/queries/shared/plsql'
-import {
-  connectionResourceToQueryParams,
-  createQuery,
-} from '~/core/runtime/query'
+import { createQuery } from '~/core/runtime/query'
+import { runtime } from '~/lib/runtime'
 
 import type { functionsType } from './list'
 import { routineType, routineKeyword } from './shape'
 
-type FunctionItem = typeof functionsType.infer
+type FunctionItem = z.infer<typeof functionsType>
 
 const functionDefinitionQuery = ({
   name,
@@ -69,9 +68,10 @@ export const functionDefinitionQueryOptions = ({
   item: FunctionItem
 }) =>
   queryOptions({
-    queryFn: async () =>
-      functionDefinitionQuery(item).run(
-        await connectionResourceToQueryParams(connectionResource)
+    queryFn: ({ signal }) =>
+      runtime.runPromise(
+        functionDefinitionQuery(item).runOn(connectionResource),
+        { signal }
       ),
     queryKey: [
       'connection-resource',

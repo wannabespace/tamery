@@ -1,6 +1,6 @@
 import { openrouter } from '@openrouter/ai-sdk-provider'
 import { createRetryableModel } from 'ai-retry/language-model'
-import { type } from 'arktype'
+import { Schema } from 'effect'
 import { memoize } from 'memoza'
 
 interface ChatModel {
@@ -143,7 +143,10 @@ export const CHAT_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const
 
 export type ChatEffort = (typeof CHAT_EFFORTS)[number]
 
-export const chatEffort = type.enumerated(...CHAT_EFFORTS)
+/** WARN: Standard Schema too: the app's stored settings and better-auth validate with these. */
+export const chatEffort = Schema.toStandardSchemaV1(
+  Schema.Literals(CHAT_EFFORTS)
+)
 
 export const DEFAULT_CHAT_EFFORT: ChatEffort = 'medium'
 
@@ -162,7 +165,9 @@ const COMPACT_SHARE = 0.8
 
 export const MIN_COMPACT_AT = 50_000
 
-export const compactAt = type(`number.integer >= ${MIN_COMPACT_AT}`)
+export const compactAt = Schema.toStandardSchemaV1(
+  Schema.Int.check(Schema.isGreaterThanOrEqualTo(MIN_COMPACT_AT))
+)
 
 export const resolveCompactAt = (id: ChatModelId, picked: number | null) => {
   const limit = Math.floor(chatModelVariations(id).context * COMPACT_SHARE)
@@ -180,15 +185,11 @@ export const DEFAULT_CHAT_MODEL: ChatModelId = chatModels[0].id
 
 export const AUTO_MODEL = 'auto'
 
-export const chatModelPick = type.enumerated(
-  AUTO_MODEL,
-  ...chatModels.map(({ id }) => id)
+export const chatModelPick = Schema.toStandardSchemaV1(
+  Schema.Literals([AUTO_MODEL, ...chatModels.map(({ id }) => id)])
 )
 
-export type ChatModelPick = typeof chatModelPick.infer
-
-export const MODEL_UNAVAILABLE_MESSAGE =
-  'None of your AI keys runs the picked model. Pick another model or Auto.'
+export type ChatModelPick = typeof chatModelPick.Type
 
 export interface ChatRouting {
   auto: boolean

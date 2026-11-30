@@ -1,18 +1,17 @@
-import { db } from '@tamery/db'
 import type { SubscriptionStatus } from '@tamery/db/schema'
 import { subscriptions, subscriptionSeats, users } from '@tamery/db/schema'
 import { ACTIVE_SUBSCRIPTION_STATUSES } from '@tamery/shared/constants'
-import { Result } from 'better-result'
 import { and, desc, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm'
+import { Context, Effect, Layer } from 'effect'
+import type { Stripe as StripeClient } from 'stripe'
 import { v7 } from 'uuid'
 
-import {
-  LOCK_TIMEOUT,
-  STRIPE_UNDER_LOCK,
-  stripe,
-  stripePrices,
-  timedOutUnderLock,
-} from '~/lib/stripe'
+import { ApiConfig } from '~/platform/config'
+import { Db } from '~/platform/db'
+import { Stripe } from '~/platform/stripe'
+
+import { STRIPE_UNDER_LOCK, underLock } from './lock'
+import { stripePrices } from './prices'
 
 // WARN: Conar's subscriptions share this table without a price id and must never grant Tamery's plan.
 export const tamerySubscriptions = isNotNull(subscriptions.stripePriceId)
@@ -45,7 +44,10 @@ export const getAssignableSeats = (subscription: SeatPlan) =>
     ? getSeatCapacity(subscription)
     : 0
 
-export const getSubscriptions = (userId: string) =>
+const toDate = (seconds: number | null) =>
+  seconds ? new Date(seconds * 1000) : null
+
+const findSubscriptions = (db: Db['Service'], userId: string) =>
   db
     .select()
     .from(subscriptions)
@@ -75,52 +77,52 @@ export const getSubscriptions = (userId: string) =>
     )
     .orderBy(desc(eq(subscriptions.userId, userId)), desc(subscriptions.id))
 
-export const getSubscription = async (userId: string) => {
-  const userSubscriptions = await getSubscriptions(userId)
+const make = Effect.gen(function* makeSubscriptions() {
+  const db = yield* Db
+  const prices = stripePrices(yield* ApiConfig)
+  const stripe = yield* Stripe
 
-  return (
-    userSubscriptions.find((s) =>
-      ACTIVE_SUBSCRIPTION_STATUSES.includes(
-        s.status as (typeof ACTIVE_SUBSCRIPTION_STATUSES)[number]
+  const getAll = (userId: string) => findSubscriptions(db, userId)
+
+  const get = (userId: string) =>
+    getAll(userId).pipe(
+      Effect.map(
+        (userSubscriptions) =>
+          userSubscriptions.find((s) =>
+            ACTIVE_SUBSCRIPTION_STATUSES.includes(
+              s.status as (typeof ACTIVE_SUBSCRIPTION_STATUSES)[number]
+            )
+          ) ?? null
       )
-    ) ?? null
-  )
-}
+    )
 
-const toDate = (seconds: number | null) =>
-  seconds ? new Date(seconds * 1000) : null
-
-const storeSubscription = (stripeSubscriptionId: string) =>
-  db.transaction(async (tx) => {
-    if (!stripe) {
-      throw new Error('Stripe is not configured')
-    }
-
-    await tx.execute(LOCK_TIMEOUT)
-
+  const store = Effect.fn(function* store(
+    client: StripeClient,
+    stripeSubscriptionId: string
+  ) {
     // WARN: Held across the Stripe read, or two deliveries racing would store the older state.
-    await tx.execute(
+    yield* db.execute(
       sql`SELECT pg_advisory_xact_lock(hashtext(${stripeSubscriptionId}))`
     )
 
-    const subscription = await stripe.subscriptions.retrieve(
-      stripeSubscriptionId,
-      {},
-      STRIPE_UNDER_LOCK
+    const subscription = yield* Effect.promise(() =>
+      client.subscriptions.retrieve(stripeSubscriptionId, {}, STRIPE_UNDER_LOCK)
     )
     const [item] = subscription.items.data
 
     if (!item) {
-      throw new Error(`Subscription ${subscription.id} has no items`)
+      return yield* Effect.die(
+        new Error(`Subscription ${subscription.id} has no items`)
+      )
     }
 
-    const [existing] = await tx
+    const [existing] = yield* db
       .select({ id: subscriptions.id, plan: subscriptions.plan })
       .from(subscriptions)
       .where(eq(subscriptions.stripeSubscriptionId, subscription.id))
       .limit(1)
 
-    const plan = stripePrices.getPlan(item.price.id) ?? existing?.plan ?? 'pro'
+    const plan = prices.getPlan(item.price.id) ?? existing?.plan ?? 'pro'
     const values = {
       cancelAt: toDate(subscription.cancel_at),
       cancelAtPeriodEnd: subscription.cancel_at_period_end,
@@ -141,15 +143,20 @@ const storeSubscription = (stripeSubscriptionId: string) =>
     const id = existing?.id ?? v7()
 
     if (existing) {
-      await tx.update(subscriptions).set(values).where(eq(subscriptions.id, id))
+      yield* db
+        .update(subscriptions)
+        .set(values)
+        .where(eq(subscriptions.id, id))
     } else {
       const { userId } = subscription.metadata
 
       if (!userId) {
-        throw new Error('No userId found in subscription metadata')
+        return yield* Effect.die(
+          new Error('No userId found in subscription metadata')
+        )
       }
 
-      const [owner] = await tx
+      const [owner] = yield* db
         .select({ id: users.id })
         .from(users)
         .where(eq(users.id, userId))
@@ -161,23 +168,21 @@ const storeSubscription = (stripeSubscriptionId: string) =>
           !subscription.cancel_at_period_end &&
           !subscription.cancel_at
         ) {
-          await stripe.subscriptions.cancel(
-            subscription.id,
-            {},
-            STRIPE_UNDER_LOCK
+          yield* Effect.promise(() =>
+            client.subscriptions.cancel(subscription.id, {}, STRIPE_UNDER_LOCK)
           )
         }
 
         return
       }
 
-      await tx.insert(subscriptions).values({
+      yield* db.insert(subscriptions).values({
         ...values,
         id,
         stripeSubscriptionId: subscription.id,
         userId,
       })
-      await tx
+      yield* db
         .update(users)
         .set({
           stripeCustomerId:
@@ -188,12 +193,12 @@ const storeSubscription = (stripeSubscriptionId: string) =>
         .where(and(eq(users.id, userId), isNull(users.stripeCustomerId)))
     }
 
-    await tx
+    yield* db
       .delete(subscriptionSeats)
       .where(
         inArray(
           subscriptionSeats.id,
-          tx
+          db
             .select({ id: subscriptionSeats.id })
             .from(subscriptionSeats)
             .where(eq(subscriptionSeats.subscriptionId, id))
@@ -203,21 +208,32 @@ const storeSubscription = (stripeSubscriptionId: string) =>
       )
   })
 
-export const syncSubscription = async (stripeSubscriptionId: string) => {
-  const result = await Result.tryPromise(() =>
-    storeSubscription(stripeSubscriptionId)
-  )
-
-  if (result.isOk()) {
-    return
-  }
-
-  const { cause } = result.error
-
-  throw timedOutUnderLock(cause)
-    ? new Error(
-        `Timed out waiting for Stripe or another sync of ${stripeSubscriptionId}; Stripe retries the event`,
-        { cause }
+  const sync = Effect.fn(function* sync(stripeSubscriptionId: string) {
+    if (!stripe) {
+      return yield* Effect.die(new Error('Stripe is not configured'))
+    }
+    yield* underLock(db, store(stripe, stripeSubscriptionId)).pipe(
+      Effect.catchTag('LockTimedOut', ({ cause }) =>
+        Effect.die(
+          new Error(
+            `Timed out waiting for Stripe or another sync of ${stripeSubscriptionId}; Stripe retries the event`,
+            { cause }
+          )
+        )
       )
-    : cause
+    )
+  })
+
+  return { get, getAll, sync }
+})
+
+export class Subscriptions extends Context.Service<
+  Subscriptions,
+  Effect.Success<typeof make>
+>()('billing/Subscriptions') {
+  static readonly layer = Layer.effect(this, make)
 }
+
+export type Subscription = Effect.Success<
+  ReturnType<Subscriptions['Service']['get']>
+>

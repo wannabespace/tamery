@@ -1,26 +1,33 @@
 import { compactAt } from '@tamery/ai/models'
-import { db } from '@tamery/db'
 import { chats, chatsUpdateSchema } from '@tamery/db/schema'
-import { type } from 'arktype'
 import { and, eq } from 'drizzle-orm/sql'
+import { Schema } from 'effect'
+import { z } from 'zod'
 
-import { orpc, aiPermissionsMiddleware, permix } from '~/orpc'
+import { aiPermissionsMiddleware, orpc } from '~/orpc'
+import { requirePermission } from '~/orpc/permissions'
+import { Db } from '~/platform/db'
 
-import { publisher } from './events'
+import { chatsPublisher } from '../../publishers'
 
 export const update = orpc
   .use(aiPermissionsMiddleware)
-  .use(permix.checkMiddleware('ai.chat.use'))
   .input(
     chatsUpdateSchema
-      .pick('pinnedAt', 'title')
-      .merge(chatsUpdateSchema.pick('id').required())
-      .merge(type({ 'compactAt?': compactAt.or('null') }))
+      .pick({ id: true, pinnedAt: true, title: true })
+      .required({ id: true })
+      .extend({
+        compactAt: z
+          .custom<number | null>(Schema.is(Schema.NullOr(compactAt)))
+          .optional(),
+      })
   )
-  .handler(async ({ context, input }) => {
+  .effect(function* updateHandler({ context, input }) {
+    yield* requirePermission('ai.chat.use')
     const { id, ...changes } = input
+    const db = yield* Db
 
-    const [chat] = await db
+    const [chat] = yield* db
       .update(chats)
       .set(changes)
       .where(and(eq(chats.id, id), eq(chats.userId, context.user.id)))
@@ -30,7 +37,8 @@ export const update = orpc
       return
     }
 
-    publisher.publish(context.user.id, {
+    const events = yield* chatsPublisher
+    events.publish(context.user.id, {
       type: 'update',
       value: chat,
     })

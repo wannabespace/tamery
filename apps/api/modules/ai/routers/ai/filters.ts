@@ -1,33 +1,34 @@
-import { ratelimit } from '@orpc/ratelimit'
-import { RedisRateLimiter } from '@orpc/ratelimit/redis'
 import { generateFilters } from '@tamery/ai/features'
 import { AI_QUERY_LIMITS } from '@tamery/ai/limits'
 import { AiFeature } from '@tamery/ai/usage'
-import { type } from 'arktype'
+import { AiBudgetSpent } from '@tamery/shared/errors/billing'
+import { Effect, Schema } from 'effect'
 
-import { redis } from '~/lib/redis'
-import { aiUsage } from '~/modules/billing/ai-usage'
-import { usage } from '~/modules/billing/usage'
-import { orpc, permissionsMiddleware } from '~/orpc'
-
-const limiter = new RedisRateLimiter(redis, {
-  maxRequests: 100,
-  prefix: 'ai-filters:',
-  window: 60 * 60 * 1000,
-})
+import { AiUsage, Usage } from '~/modules/billing'
+import { orpc, permissionsMiddleware, rateLimitMiddleware } from '~/orpc'
 
 export const filters = orpc
   .use(permissionsMiddleware)
-  .use(ratelimit({ key: ({ context }) => context.user.id, limiter }))
-  .input(
-    type({
-      context: `string <= ${AI_QUERY_LIMITS.context}`,
-      prompt: `string <= ${AI_QUERY_LIMITS.prompt}`,
+  .use(
+    rateLimitMiddleware({
+      key: (context) => context.user.id,
+      limit: 100,
+      prefix: 'ai-filters:',
+      window: '1 hour',
     })
   )
-  .handler(({ input, signal, context }) =>
-    usage.metered(context, 'filters', async (skipCount) => {
-      const result = await generateFilters({
+  .errors({ [AiBudgetSpent.code]: AiBudgetSpent })
+  .input(
+    Schema.Struct({
+      context: Schema.String.check(Schema.isMaxLength(AI_QUERY_LIMITS.context)),
+      prompt: Schema.String.check(Schema.isMaxLength(AI_QUERY_LIMITS.prompt)),
+    })
+  )
+  .effect(function* filtersHandler({ input, signal, context }) {
+    const aiUsage = yield* AiUsage
+    const usage = yield* Usage
+    return yield* usage.metered(context, 'filters', (skipCount) =>
+      generateFilters({
         context: input.context,
         prompt: input.prompt,
         signal,
@@ -36,13 +37,17 @@ export const filters = orpc
           ownKey: false,
           userId: context.user.id,
         }),
-      })
-      if (
-        result.filters.length === 0 &&
-        Object.keys(result.orderBy).length === 0
-      ) {
-        skipCount()
-      }
-      return result
-    })
-  )
+      }).pipe(
+        Effect.orDie,
+        Effect.map((result) => {
+          if (
+            result.filters.length === 0 &&
+            Object.keys(result.orderBy).length === 0
+          ) {
+            skipCount()
+          }
+          return result
+        })
+      )
+    )
+  })

@@ -1,20 +1,29 @@
-import { db } from '@tamery/db'
 import { chats, chatsInsertSchema } from '@tamery/db/schema'
+import { Effect } from 'effect'
 
-import { inMemberWorkspace } from '~/lib/workspace'
-import { orpc, aiPermissionsMiddleware, permix } from '~/orpc'
+import { inMemberWorkspace } from '~/modules/workspaces'
+import { aiPermissionsMiddleware, orpc } from '~/orpc'
+import { requirePermission } from '~/orpc/permissions'
+import { Db } from '~/platform/db'
 
-import { publisher } from './events'
+import { chatsPublisher } from '../../publishers'
 
 export const create = orpc
   .use(aiPermissionsMiddleware)
-  .use(permix.checkMiddleware('ai.chat.use'))
-  .input(chatsInsertSchema.pick('connectionResourceId', 'id', 'pinnedAt'))
+  .input(
+    chatsInsertSchema.pick({
+      connectionResourceId: true,
+      id: true,
+      pinnedAt: true,
+    })
+  )
   .errors({
     NOT_FOUND: { message: 'Chat not found' },
   })
-  .handler(async ({ context, errors, input }) => {
-    const resource = await db.query.connectionsResources.findFirst({
+  .effect(function* createHandler({ context, errors, input }) {
+    yield* requirePermission('ai.chat.use')
+    const db = yield* Db
+    const resource = yield* db.query.connectionsResources.findFirst({
       columns: { id: true },
       where: {
         connection: { RAW: inMemberWorkspace(context.user.id) },
@@ -22,10 +31,10 @@ export const create = orpc
       },
     })
     if (!resource) {
-      throw errors.NOT_FOUND()
+      return yield* Effect.fail(errors.NOT_FOUND())
     }
 
-    const [inserted] = await db
+    const [inserted] = yield* db
       .insert(chats)
       .values({
         ...input,
@@ -35,19 +44,21 @@ export const create = orpc
       .returning()
 
     if (!inserted) {
-      const existing = input.id
-        ? await db.query.chats.findFirst({
+      const { id } = input
+      const existing = id
+        ? yield* db.query.chats.findFirst({
             columns: { id: true },
-            where: { id: { eq: input.id }, userId: { eq: context.user.id } },
+            where: { id: { eq: id }, userId: { eq: context.user.id } },
           })
         : undefined
       if (!existing) {
-        throw errors.NOT_FOUND()
+        return yield* Effect.fail(errors.NOT_FOUND())
       }
       return
     }
 
-    publisher.publish(context.user.id, {
+    const events = yield* chatsPublisher
+    events.publish(context.user.id, {
       type: 'insert',
       value: inserted,
     })

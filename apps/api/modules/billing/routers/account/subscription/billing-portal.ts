@@ -1,62 +1,70 @@
-import { db } from '@tamery/db'
 import { users } from '@tamery/db/schema'
-import { type } from 'arktype'
+import { StripeNotConfigured } from '@tamery/shared/errors/billing'
 import { eq } from 'drizzle-orm'
+import { Effect, Schema } from 'effect'
 
-import { env } from '~/env'
-import { stripe } from '~/lib/stripe'
 import { authMiddleware, orpc } from '~/orpc'
+import { ApiConfig } from '~/platform/config'
+import { Db } from '~/platform/db'
+import { Stripe } from '~/platform/stripe'
 
-import { getSubscription } from '../../../subscription'
+import { Subscriptions } from '../../../subscription'
 import { billingDestination } from './billing-destination'
 
 export const billingPortal = orpc
   .use(authMiddleware)
   .input(
-    type({
-      'changePlan?': 'boolean',
+    Schema.Struct({
+      changePlan: Schema.optionalKey(Schema.Boolean),
       returnUrl: billingDestination,
     })
   )
   .errors({
-    INTERNAL_SERVER_ERROR: { message: 'Stripe is not configured' },
     NOT_FOUND: { message: 'No customer found' },
   })
-  .handler(async ({ context, errors, input }) => {
+  .effect(function* billingPortalHandler({ context, errors, input }) {
+    const stripe = yield* Stripe
+    const config = yield* ApiConfig
+
     if (!stripe) {
-      throw errors.INTERNAL_SERVER_ERROR()
+      return yield* Effect.fail(new StripeNotConfigured())
     }
 
-    const [user] = await db
+    const db = yield* Db
+    const [user] = yield* db
       .select()
       .from(users)
       .where(eq(users.id, context.user.id))
       .limit(1)
 
-    if (!user?.stripeCustomerId) {
-      throw errors.NOT_FOUND()
+    const customer = user?.stripeCustomerId
+
+    if (!(user && customer)) {
+      return yield* Effect.fail(errors.NOT_FOUND())
     }
 
     const subscription = input.changePlan
-      ? await getSubscription(user.id)
+      ? yield* Effect.andThen(Subscriptions, (service) => service.get(user.id))
       : null
 
-    const portalSession = await stripe.billingPortal.sessions.create({
-      ...(env.STRIPE_PORTAL_CONFIGURATION_ID && {
-        configuration: env.STRIPE_PORTAL_CONFIGURATION_ID,
-      }),
-      customer: user.stripeCustomerId,
-      return_url: input.returnUrl,
-      ...(subscription?.userId === user.id &&
-        subscription.stripeSubscriptionId && {
-          flow_data: {
-            subscription_update: {
-              subscription: subscription.stripeSubscriptionId,
-            },
-            type: 'subscription_update',
-          },
+    const portalSession = yield* Effect.promise(() =>
+      stripe.billingPortal.sessions.create({
+        ...(config.STRIPE_PORTAL_CONFIGURATION_ID && {
+          configuration: config.STRIPE_PORTAL_CONFIGURATION_ID,
         }),
-    })
+        customer,
+        return_url: input.returnUrl,
+        ...(subscription?.userId === user.id &&
+          subscription.stripeSubscriptionId && {
+            flow_data: {
+              subscription_update: {
+                subscription: subscription.stripeSubscriptionId,
+              },
+              type: 'subscription_update',
+            },
+          }),
+      })
+    )
 
     return { url: portalSession.url }
   })

@@ -1,68 +1,93 @@
 import { beforeEach, expect, mock, test } from 'bun:test'
 
+import { Context, Effect, Layer, ManagedRuntime } from 'effect'
+
+mock.module('./publishers', () => ({
+  chatsMessagesPartsPublisher: { publish: mock() },
+  chatsMessagesPublisher: { publish: mock() },
+  chatsPublisher: { publish: mock() },
+}))
+
 const release = mock(() => Promise.resolve())
-const start = mock(() => Promise.resolve(null))
+const start = mock(() => Effect.succeed(null))
 let claimed = true
 let stopped = false
 mock.module('@tamery/ai/features', () => ({
   afterCompaction: (history: unknown) => history,
-  chatStream: {
-    begin: () =>
-      Promise.resolve(
-        claimed
-          ? {
-              id: 'turn',
-              release,
-              start,
-              stopped: () => Promise.resolve(stopped),
-            }
-          : null
-      ),
-  },
+  ChatStream: Context.Service<never, never>()('ai/ChatStream'),
+  compactMessages: mock(),
+  generateChatTitle: mock(),
+  generateNextPrompt: mock(),
   needsCompaction: () => false,
-  pickChatModel: () => Promise.resolve(null),
+  pickChatModel: () => Effect.succeed(null),
 }))
 let streamFree = true
-const hold = mock(() => Promise.resolve(streamFree))
-const releaseSlot = mock(() => Promise.resolve())
-mock.module('~/modules/billing/credits', () => ({
-  credits: { hold, release: releaseSlot },
-  PAID_CALLS_BUSY_MESSAGE: 'busy',
-}))
-const markStopped = mock(() => Promise.resolve())
-mock.module('./attachments', () => ({
-  attachments: { forModel: (messages: unknown) => Promise.resolve(messages) },
-}))
-mock.module('./compaction', () => ({ chatCompaction: {} }))
-mock.module('./persist', () => ({
-  chatPersist: {
-    loadMessages: () =>
-      Promise.resolve([{ id: 'm1', parts: [], role: 'user' }]),
-    markStopped,
-  },
-}))
-mock.module('./suggestion', () => ({
-  persistChatSuggestion: mock(),
-}))
-mock.module('./title', () => ({ persistChatTitle: mock() }))
+const hold = mock(() => Effect.sync(() => streamFree))
+const releaseSlot = mock(() => Effect.void)
+const markStopped = mock(() => Effect.void)
 
-const { startChatTurn } = await import('./turn')
+const { ChatStream } = await import('@tamery/ai/features')
+const { Credits } = await import('~/modules/billing')
+const { BackgroundWork } = await import('~/platform/background')
+const { Attachments } = await import('./attachments')
+const { ChatCompaction } = await import('./compaction')
+const { ChatPersist } = await import('./persist')
+const { ChatSuggestion } = await import('./suggestion')
+const { ChatTitle } = await import('./title')
+const { ChatTurn } = await import('./turn')
+
+const turns = await ManagedRuntime.make(
+  ChatTurn.layer.pipe(
+    Layer.provide(
+      Layer.mergeAll(
+        BackgroundWork.layer,
+        Layer.succeed(ChatStream, {
+          begin: () =>
+            Effect.sync(() =>
+              claimed
+                ? {
+                    id: 'turn',
+                    release: Effect.promise(release),
+                    start,
+                    stopped: Effect.sync(() => stopped),
+                  }
+                : null
+            ),
+        } as never),
+        Layer.succeed(Credits, { hold, release: releaseSlot } as never),
+        Layer.succeed(Attachments, {
+          forModel: (messages: unknown) => Effect.succeed(messages),
+        } as never),
+        Layer.succeed(ChatCompaction, {} as never),
+        Layer.succeed(ChatPersist, {
+          loadMessages: () =>
+            Effect.succeed([{ id: 'm1', parts: [], role: 'user' }]),
+          markStopped,
+        } as never),
+        Layer.succeed(ChatSuggestion, { persist: mock() } as never),
+        Layer.succeed(ChatTitle, { persist: mock() } as never)
+      )
+    )
+  )
+).runPromise(ChatTurn)
 
 const persistTurn = mock(() => Promise.resolve())
 const turn = (keys: unknown[] = []) =>
-  startChatTurn({
-    chat: { isSubagent: false, title: 'Title' } as never,
-    chatId: 'chat',
-    payer: {
-      key: {},
-      keys,
-      recordJev: () => mock(),
-      telemetry: () => ({}),
-    } as never,
-    persistTurn,
-    settings: {},
-    userId: 'user',
-  })
+  Effect.runPromise(
+    turns.start({
+      chat: { isSubagent: false, title: 'Title' } as never,
+      chatId: 'chat',
+      payer: {
+        key: {},
+        keys,
+        recordJev: () => mock(),
+        telemetry: () => ({}),
+      } as never,
+      persistTurn: Effect.promise(persistTurn),
+      settings: {},
+      userId: 'user',
+    })
+  )
 
 beforeEach(() => {
   claimed = true

@@ -1,5 +1,5 @@
 import { ConnectionType } from '@tamery/shared/enums/connection-type'
-import { Result } from 'better-result'
+import { Result } from 'effect'
 
 import { CLICKHOUSE_HTTP_PORT_OF_NATIVE } from '../connection-parts'
 import { getBareHostProvider, getHostHint, TYPE_OF_PORT } from '../hosts'
@@ -93,4 +93,4 @@ export const guessConnection = (
       format: database?.format ?? 'ssh',
       parts: fixed,
     }
-  }).unwrapOr(null)
+  }).pipe(Result.getOrNull)

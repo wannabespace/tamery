@@ -7,10 +7,10 @@ import { DropDialog } from '~/core/catalog/drop-dialog'
 import { useConnectionContext } from '~/core/connection/route'
 import { getConnectionResourceStore } from '~/core/connection/stores'
 import { dropSchemaQuery } from '~/core/queries/schemas/drop'
-import { connectionResourceToQueryParams } from '~/core/runtime/query'
 import { removeTabs } from '~/core/tabs/actions'
 import { parseTableTabId } from '~/core/tabs/ids'
 import { queryClient } from '~/lib/query-client'
+import { runtime } from '~/lib/runtime'
 
 export const DropSchemaDialog = ({
   ref,
@@ -27,8 +27,8 @@ export const DropSchemaDialog = ({
   const { mutate, isPending, error, reset } = useMutation({
     meta: { event: 'schema_dropped' },
     mutationFn: async () => {
-      await dropSchemaQuery({ cascade, schema }).run(
-        await connectionResourceToQueryParams(connectionResource)
+      await runtime.runPromise(
+        dropSchemaQuery({ cascade, schema }).runOn(connectionResource)
       )
     },
     onSuccess: async () => {

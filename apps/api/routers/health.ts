@@ -1,15 +1,26 @@
-import { db } from '@tamery/db'
 import { logDriverError } from '@tamery/shared/sanitize-log'
 import { toError } from '@tamery/shared/utils'
-import { Result } from 'better-result'
 import { sql } from 'drizzle-orm'
+import { Cause, Effect } from 'effect'
 import { Hono } from 'hono'
 
-export const healthRouter = new Hono().get('/', async (c) => {
-  const database = await Result.tryPromise(() => db.execute(sql`select 1`))
+import { Db } from '~/platform/db'
+import { runtime } from '~/runtime'
 
-  if (database.isErr()) {
-    logDriverError(toError(database.error.cause))
+const checkDatabase = Effect.andThen(Db, (db) =>
+  db.execute(sql`select 1`)
+).pipe(
+  Effect.as(true),
+  Effect.catchCause((cause) =>
+    Effect.sync(() => {
+      logDriverError(toError(Cause.squash(cause)))
+      return false
+    })
+  )
+)
+
+export const healthRouter = new Hono().get('/', async (c) => {
+  if (!(await runtime.runPromise(checkDatabase))) {
     // WARN: Public route: the driver's message can name the database host.
     return c.json({ status: 'error' }, 500)
   }

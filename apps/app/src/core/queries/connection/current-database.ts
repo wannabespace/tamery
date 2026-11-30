@@ -1,10 +1,11 @@
 import { SQLITE_RESOURCE_NAME } from '@tamery/connection/utils'
 import { queryOptions } from '@tanstack/react-query'
-import { type } from 'arktype'
 import { sql } from 'kysely'
+import { z } from 'zod'
 
 import type { Connection } from '~/core/connection/sync'
-import { connectionToQueryParams, createQuery } from '~/core/runtime/query'
+import { createQuery } from '~/core/runtime/query'
+import { runtime } from '~/lib/runtime'
 
 const connectionCurrentDatabaseQuery = createQuery({
   query: {
@@ -40,14 +41,15 @@ const connectionCurrentDatabaseQuery = createQuery({
         .executeTakeFirstOrThrow(),
     sqlite: () => Promise.resolve({ name: SQLITE_RESOURCE_NAME }),
   },
-  type: type({ name: 'string | null' }).pipe((row) => row.name),
+  type: z.object({ name: z.string().nullable() }).transform((row) => row.name),
 })
 
 export const connectionCurrentDatabaseQueryOptions = (connection: Connection) =>
   queryOptions({
-    queryFn: async () =>
-      connectionCurrentDatabaseQuery.run(
-        await connectionToQueryParams(connection)
+    queryFn: ({ signal }) =>
+      runtime.runPromise(
+        connectionCurrentDatabaseQuery.runOnConnection(connection),
+        { signal }
       ),
     queryKey: ['connection', connection.id, 'current-database'],
     throwOnError: false,

@@ -1,10 +1,12 @@
 import { Mistral } from '@mistralai/mistralai'
 import { ConnectionType } from '@tamery/shared/enums/connection-type'
-import type { LanguageModelUsage } from 'ai'
 import { generateText } from 'ai'
+import { Effect } from 'effect'
 
 import { env } from '../env'
 import { FIM_MODEL, FIM_PRICED_ID, models } from '../models/list'
+import { providerCall } from '../provider-error'
+import type { OnUsage } from '../usage/record'
 import { usageTelemetry } from '../usage/record'
 import { MATCH_USER_STYLE, section } from './prompt'
 
@@ -46,36 +48,32 @@ const completeInstructions = (data: {
 interface CompleteQueryInput {
   connectionType: ConnectionType
   context: string
-  onUsage: (
-    modelId: string,
-    usage: LanguageModelUsage,
-    providerCost?: number
-  ) => Promise<void>
+  onUsage: OnUsage
   prefix: string
   signal?: AbortSignal
   suffix: string
 }
 
-const chatComplete = async (data: CompleteQueryInput) => {
-  const { text } = await generateText({
-    abortSignal: data.signal,
-    instructions: {
-      content: completeInstructions(data),
-      providerOptions: {
-        openrouter: { cacheControl: { type: 'ephemeral' } },
+const chatComplete = (data: CompleteQueryInput) =>
+  providerCall(() =>
+    generateText({
+      abortSignal: data.signal,
+      instructions: {
+        content: completeInstructions(data),
+        providerOptions: {
+          openrouter: { cacheControl: { type: 'ephemeral' } },
+        },
+        role: 'system',
       },
-      role: 'system',
-    },
-    maxOutputTokens: 200,
-    model: models.fast,
-    prompt: [
-      section('TEXT BEFORE CARET', `${data.prefix}${CARET}`),
-      section('TEXT AFTER CARET', `${CARET}${data.suffix}`),
-    ].join('\n'),
-    telemetry: usageTelemetry(data.onUsage),
-  })
-  return text
-}
+      maxOutputTokens: 200,
+      model: models.fast,
+      prompt: [
+        section('TEXT BEFORE CARET', `${data.prefix}${CARET}`),
+        section('TEXT AFTER CARET', `${CARET}${data.suffix}`),
+      ].join('\n'),
+      telemetry: usageTelemetry(data.onUsage),
+    })
+  ).pipe(Effect.map(({ text }) => text))
 
 const mistral = new Mistral({ apiKey: env.MISTRAL_API_KEY })
 
@@ -110,21 +108,23 @@ const fimPrompt = (data: CompleteQueryInput) =>
     data.prefix,
   ].join('\n')
 
-const fimComplete = async (data: CompleteQueryInput) => {
-  const { choices, usage } = await mistral.fim.complete(
-    {
-      maxTokens: 200,
-      model: FIM_MODEL,
-      prompt: fimPrompt(data),
-      stop: ['\n\n'],
-      suffix: data.suffix,
-      temperature: 0,
-    },
-    { signal: data.signal }
+const fimComplete = Effect.fn(function* fimComplete(data: CompleteQueryInput) {
+  const { choices, usage } = yield* providerCall(() =>
+    mistral.fim.complete(
+      {
+        maxTokens: 200,
+        model: FIM_MODEL,
+        prompt: fimPrompt(data),
+        stop: ['\n\n'],
+        suffix: data.suffix,
+        temperature: 0,
+      },
+      { signal: data.signal }
+    )
   )
   const inputTokens = usage.promptTokens ?? 0
   const outputTokens = usage.completionTokens ?? 0
-  void data.onUsage(FIM_PRICED_ID, {
+  yield* data.onUsage(FIM_PRICED_ID, {
     inputTokenDetails: {
       cacheReadTokens: 0,
       cacheWriteTokens: 0,
@@ -140,15 +140,12 @@ const fimComplete = async (data: CompleteQueryInput) => {
   })
   const content = choices[0]?.message?.content
   return typeof content === 'string' ? content : ''
-}
+})
 
-export const completeQuery = async (data: CompleteQueryInput) => {
-  try {
-    return await fimComplete(data)
-  } catch (error) {
-    if (data.signal?.aborted) {
-      throw error
-    }
-    return chatComplete(data)
-  }
-}
+export const completeQuery = (data: CompleteQueryInput) =>
+  fimComplete(data).pipe(
+    Effect.catchIf(
+      () => !data.signal?.aborted,
+      () => chatComplete(data)
+    )
+  )

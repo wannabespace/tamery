@@ -1,11 +1,11 @@
-import { Result } from 'better-result'
+import { Result } from 'effect'
 
 import type { MethodEffect } from './methods'
 import { getEffect, parseScript } from './parse'
 
 const effectsIn = (text: string) =>
   Result.try(() => parseScript(text))
-    .unwrapOr([])
+    .pipe(Result.getOrElse(() => []))
     .map((call) => ({ effect: getEffect(call), method: call.method }))
 
 const DESTRUCTIVE = new Set<MethodEffect>(['command', 'drop', 'write'])

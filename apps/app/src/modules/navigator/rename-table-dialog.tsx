@@ -8,11 +8,11 @@ import { getTableTypeLabel } from '~/core/catalog/table-type'
 import { useConnectionContext } from '~/core/connection/route'
 import { resourceTablesAndSchemasQueryOptions } from '~/core/queries/tables/list'
 import { renameTableQuery } from '~/core/queries/tables/rename'
-import { connectionResourceToQueryParams } from '~/core/runtime/query'
 import type { TableDialogRequest } from '~/core/table/table-dialog'
 import { TableDialog } from '~/core/table/table-dialog'
 import { tableTabId } from '~/core/tabs/ids'
 import { queryClient } from '~/lib/query-client'
+import { runtime } from '~/lib/runtime'
 
 import { pinnedTable } from './pinned-tables'
 
@@ -51,8 +51,10 @@ export const RenameTableDialog = ({ ref }: RenameTableDialogProps) => {
       schema: string
       table: string
     }) => {
-      await renameTableQuery({ newTable, oldTable: table, schema }).run(
-        await connectionResourceToQueryParams(connectionResource)
+      await runtime.runPromise(
+        renameTableQuery({ newTable, oldTable: table, schema }).runOn(
+          connectionResource
+        )
       )
     },
     onSuccess: async (_, { newTable, schema, table }) => {

@@ -20,12 +20,12 @@ import { ShortcutKbd } from '~/core/keyboard/shortcut-kbd'
 import { resourceTablesAndSchemasQueryOptions } from '~/core/queries/tables/list'
 import { createViewQuery } from '~/core/queries/views/create'
 import { attachQuerySource } from '~/core/query-editor/query-source'
-import { connectionResourceToQueryParams } from '~/core/runtime/query'
 import type { TableDialogRequest } from '~/core/table/table-dialog'
 import { TableDialog } from '~/core/table/table-dialog'
 import { openTab } from '~/core/tabs/actions'
 import { tableTabId } from '~/core/tabs/ids'
 import { queryClient } from '~/lib/query-client'
+import { runtime } from '~/lib/runtime'
 
 import { createViewDialogRef } from './stores'
 
@@ -119,9 +119,7 @@ export const CreateViewDialog = ({ dialect }: { dialect: SqlDialect }) => {
       schema: string
       view: string
     }) => {
-      await createViewQuery(view).run(
-        await connectionResourceToQueryParams(connectionResource)
-      )
+      await runtime.runPromise(createViewQuery(view).runOn(connectionResource))
     },
     onSuccess: async (_, { schema, view }) => {
       setRequest(null)

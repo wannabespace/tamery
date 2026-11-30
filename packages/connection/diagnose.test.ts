@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'bun:test'
 
 import { PROXY_ERROR_MESSAGE } from '@tamery/shared/constants'
-import { ConnectionType } from '@tamery/shared/enums/connection-type'
+import { ConnectionType, Dialect } from '@tamery/shared/enums/connection-type'
+import { DatabaseError } from 'pg'
 
 import type { ConnectionParts } from './connection-parts'
 import { connectionParts } from './connection-parts'
@@ -11,6 +12,7 @@ import {
   OFFLINE_DIAGNOSIS,
 } from './diagnose'
 import { PRIVATE_HOST_MESSAGE } from './diagnose-network'
+import { toDriverError } from './errors/to-driver-error'
 import {
   EMPTY_SSH_TUNNEL,
   SSH_AUTH_ERRORS,
@@ -590,5 +592,61 @@ describe('diagnoseConnectionError', () => {
 
   it('returns nothing for an error it does not know', () => {
     expect(diagnose('something odd happened')).toBeNull()
+  })
+})
+
+const diagnosePostgres = (
+  code: string,
+  message: string,
+  overrides: Partial<ConnectionParts> = {}
+) => {
+  const error = toDriverError(
+    Dialect.Postgres,
+    Object.assign(new DatabaseError(message, message.length, 'error'), {
+      code,
+      severity: 'FATAL',
+    })
+  )
+  return diagnoseConnectionError({
+    desktop: true,
+    error,
+    message: error.message,
+    online: true,
+    parts: { ...parts, ...overrides },
+  })
+}
+
+describe('diagnoseConnectionError with a driver error', () => {
+  it('reads a wrong password from its SQLSTATE, whatever the language', () => {
+    expect(
+      diagnosePostgres(
+        '28P01',
+        'Passwort-Authentifizierung für Benutzer »me« fehlgeschlagen'
+      )
+    ).toMatchObject({ focus: 'password', title: 'Wrong user or password' })
+  })
+
+  it('reads a missing database from its SQLSTATE, whatever the language', () => {
+    expect(
+      diagnosePostgres('3D000', 'база данных «shop» не существует', {
+        database: 'shop',
+      })
+    ).toMatchObject({
+      fix: { patch: { database: 'postgres' } },
+      title: "That database doesn't exist",
+    })
+  })
+
+  it('keeps the same diagnosis for the English text with its code', () => {
+    expect(
+      diagnosePostgres('28P01', 'password authentication failed for user "me"')
+        ?.title
+    ).toBe(diagnose('password authentication failed for user "me"')?.title)
+  })
+
+  it('reads a code another rule does not list by its text', () => {
+    expect(diagnosePostgres('28000', 'role "me" does not exist')?.title).toBe(
+      'User "me" doesn\'t exist'
+    )
   })
 })

@@ -1,23 +1,21 @@
 import { unsupported } from '@tamery/shared/unsupported'
 import { queryOptions } from '@tanstack/react-query'
-import { type } from 'arktype'
 import { sql } from 'kysely'
+import { z } from 'zod'
 
 import type { ConnectionResource } from '~/core/connection/sync'
-import {
-  connectionResourceToQueryParams,
-  createQuery,
-} from '~/core/runtime/query'
+import { createQuery } from '~/core/runtime/query'
+import { runtime } from '~/lib/runtime'
 
-const enumDependentType = type({
-  column: 'string',
-  default: 'string | null',
-  isArray: 'boolean',
-  schema: 'string',
-  table: 'string',
+const enumDependentType = z.object({
+  column: z.string(),
+  default: z.string().nullable(),
+  isArray: z.boolean(),
+  schema: z.string(),
+  table: z.string(),
 })
 
-export type EnumDependent = typeof enumDependentType.infer
+export type EnumDependent = z.infer<typeof enumDependentType>
 
 const dependentsQuery = ({ name, schema }: { name: string; schema: string }) =>
   createQuery({
@@ -82,9 +80,10 @@ export const enumDependentsQueryOptions = ({
   schema: string
 }) =>
   queryOptions({
-    queryFn: async () =>
-      dependentsQuery({ name, schema }).run(
-        await connectionResourceToQueryParams(connectionResource)
+    queryFn: ({ signal }) =>
+      runtime.runPromise(
+        dependentsQuery({ name, schema }).runOn(connectionResource),
+        { signal }
       ),
     queryKey: [
       'connection-resource',

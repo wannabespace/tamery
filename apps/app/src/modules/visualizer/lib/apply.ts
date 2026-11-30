@@ -8,6 +8,7 @@ import {
 } from '~/core/runtime/query'
 import { useSaveHotkey } from '~/hooks/use-save-hotkey'
 import { queryClient } from '~/lib/query-client'
+import { runtime } from '~/lib/runtime'
 import { plural } from '~/utils/plural'
 
 import { getGates } from './context'
@@ -60,13 +61,15 @@ export const useApplyDrafts = ({
   const mutation = useMutation({
     meta: { event: 'diagram_changes_applied' },
     mutationFn: async (pending: DiagramDraft[]) => {
-      const params = await connectionResourceToQueryParams(connectionResource)
+      const params = await runtime.runPromise(
+        connectionResourceToQueryParams(connectionResource)
+      )
       const ordered = inApplyOrder(pending)
       if (ddlRollback) {
         await transaction(params).execute(async (tx) => {
           for (const draft of ordered) {
             // oxlint-disable-next-line no-await-in-loop
-            await draftQuery(draft).run(params, tx)
+            await runtime.runPromise(draftQuery(draft).run(params, tx))
           }
         })
         return ordered
@@ -75,7 +78,7 @@ export const useApplyDrafts = ({
       try {
         for (const draft of ordered) {
           // oxlint-disable-next-line no-await-in-loop
-          await draftQuery(draft).run(params)
+          await runtime.runPromise(draftQuery(draft).run(params))
           committed.push(draft)
         }
       } catch (error) {

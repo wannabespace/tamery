@@ -1,15 +1,16 @@
-import '@tamery/shared/arktype-config'
 import { randomUUID } from 'node:crypto'
 import process from 'node:process'
 
-import { localAccount } from '@tamery/cli/src/local-account'
+import { ListenFailed } from '@tamery/cli/src/errors'
+import { LocalAccount } from '@tamery/cli/src/local-account'
 import type { Approver } from '@tamery/cli/src/machine/router'
-import { runMachine } from '@tamery/cli/src/machine/run'
+import { startMachine } from '@tamery/cli/src/machine/run'
+import { runtime } from '@tamery/cli/src/runtime'
 import type { VaultAccount } from '@tamery/cli/src/vault'
-import { vault } from '@tamery/cli/src/vault'
+import { Vault } from '@tamery/cli/src/vault'
 import { hasErrnoCode } from '@tamery/shared/errno'
 import { toError } from '@tamery/shared/utils'
-import { Result } from 'better-result'
+import { Cause, Deferred, Effect, Exit, Redacted } from 'effect'
 
 export type MachineAccount =
   | { kind: 'keep' }
@@ -31,6 +32,7 @@ export type MachineProcessReply =
   | { type: 'started'; registerError: string | null; url: string }
   | { type: 'failed'; message: string }
   | { type: 'approval'; id: string; label: string; code: string }
+  | { type: 'settled'; id: string }
 
 const ANSWER_TIMEOUT_MS = 2 * 60 * 1000
 const MAX_WAITING = 3
@@ -38,82 +40,91 @@ const MAX_WAITING = 3
 const reply = (message: MachineProcessReply) =>
   process.parentPort.postMessage(message)
 
-const waiting = new Map<string, (allowed: boolean) => void>()
+const waiting = new Map<string, Deferred.Deferred<boolean>>()
 
 const approver: Approver = {
-  ask: async (request) => {
+  ask: Effect.fn(function* ask(request) {
     const id = randomUUID()
-    const answer = Promise.withResolvers<boolean>()
-    waiting.set(id, answer.resolve)
-    const timeout = setTimeout(() => answer.resolve(false), ANSWER_TIMEOUT_MS)
+    const answer = yield* Deferred.make<boolean>()
+    waiting.set(id, answer)
     reply({ ...request, id, type: 'approval' })
-    try {
-      return await answer.promise
-    } finally {
-      clearTimeout(timeout)
-      waiting.delete(id)
-    }
-  },
+    return yield* Deferred.await(answer).pipe(
+      Effect.timeoutOrElse({
+        duration: ANSWER_TIMEOUT_MS,
+        orElse: () => Effect.succeed(false),
+      }),
+      Effect.ensuring(
+        Effect.sync(() => {
+          waiting.delete(id)
+          reply({ id, type: 'settled' })
+        })
+      )
+    )
+  }),
   isFull: () => waiting.size >= MAX_WAITING,
 }
 
-const start = async ({
+const failed = (message: string) => reply({ message, type: 'failed' })
+
+const serve = Effect.fn(function* serve({
   account,
   key,
   name,
   port,
   publicUrl,
-}: Extract<MachineProcessRequest, { type: 'start' }>) => {
-  vault.useKey(key)
-  const saved = await Result.tryPromise(async () => {
-    if (account.kind === 'switch') {
-      await localAccount.set(account.account)
-    }
-    return vault.account()
-  })
-  if (saved.isErr()) {
-    reply({ message: toError(saved.error.cause).message, type: 'failed' })
-    return
+}: Extract<MachineProcessRequest, { type: 'start' }>) {
+  const vault = yield* Vault
+  yield* vault.useKey(key)
+  if (account.kind === 'switch') {
+    const localAccount = yield* LocalAccount
+    yield* localAccount.set(account.account)
   }
-  const signedIn = saved.value
+  const signedIn = yield* vault.account
   if (!signedIn) {
-    reply({
-      message: 'Sign in again to let other devices use this computer.',
-      type: 'failed',
-    })
+    failed('Sign in again to let other devices use this computer.')
     return
   }
-  const started = await Result.tryPromise(() =>
-    runMachine({
-      approver,
-      name,
-      onListening: (url) => reply({ type: 'listening', url }),
-      port,
-      publicUrl: publicUrl === null ? null : new URL(publicUrl),
-      userId: signedIn.id,
-    })
-  )
-  if (started.isErr()) {
-    const { cause } = started.error
-    reply({
-      message: hasErrnoCode(cause, 'EADDRINUSE')
-        ? `Port ${port} is busy. Quit whatever else uses it, then restart Tamery.`
-        : toError(cause).message,
-      type: 'failed',
-    })
-    return
-  }
-  const { registerError, url } = started.value
+  const { registerError, url } = yield* startMachine({
+    approver,
+    name,
+    onListening: (listening) => reply({ type: 'listening', url: listening }),
+    port,
+    publicUrl: publicUrl === null ? null : new URL(publicUrl),
+    userId: signedIn.id,
+  })
   reply({ registerError, type: 'started', url })
-}
+  yield* Effect.never
+})
+
+const start = (request: Extract<MachineProcessRequest, { type: 'start' }>) =>
+  serve(request).pipe(
+    Effect.scoped,
+    Effect.catchCause((cause) =>
+      Effect.sync(() => {
+        const failure = Cause.squash(cause)
+        failed(
+          failure instanceof ListenFailed &&
+            hasErrnoCode(
+              failure.cause && Redacted.value(failure.cause),
+              'EADDRINUSE'
+            )
+            ? `Port ${request.port} is busy. Quit whatever else uses it, then restart Tamery.`
+            : toError(failure).message
+        )
+      })
+    )
+  )
 
 process.parentPort.on(
   'message',
   ({ data }: { data: MachineProcessRequest }) => {
     if (data.type === 'start') {
-      void start(data)
+      runtime.runFork(start(data))
     } else {
-      waiting.get(data.id)?.(data.allowed)
+      const answer = waiting.get(data.id)
+      if (answer) {
+        Deferred.doneUnsafe(answer, Exit.succeed(data.allowed))
+      }
     }
   }
 )

@@ -1,7 +1,6 @@
 import type { Dialect } from '@tamery/shared/enums/connection-type'
-import { silently, toError } from '@tamery/shared/utils'
 import { queryOptions, skipToken } from '@tanstack/react-query'
-import { Result } from 'better-result'
+import { Effect, Exit, Fiber, FiberMap, Option, Queue, Stream } from 'effect'
 import { toast } from 'sonner'
 
 import { refreshAfterRun } from '~/core/connection/refresh-after-run'
@@ -15,10 +14,12 @@ import { connectionResourceToQueryParams } from '~/core/runtime/query'
 import { posthog } from '~/lib/posthog'
 import { queryClient } from '~/lib/query-client'
 
+import { SessionRefused } from './errors'
 import type { HistoryEntry } from './history'
 import { runHistory } from './history'
+import { RunnerRuns } from './runs'
 import type { RunnerTab } from './store'
-import { runnerTransaction, SessionRefusedError } from './transaction'
+import { runnerTransaction } from './transaction'
 
 export interface RunnerStatement {
   text: string
@@ -58,36 +59,51 @@ export const runnerResultsOptions = ({ resourceId, tabId }: RunnerTab) =>
     queryKey: ['query-runner', resourceId, tabId],
   })
 
-const runs = new Map<string, AbortController>()
-const watchedTabs = new Set<string>()
 const runKey = ({ resourceId, tabId }: RunnerTab) => `${resourceId}\n${tabId}`
 
-const watchTab = (tab: RunnerTab) => {
-  const key = runKey(tab)
-  if (watchedTabs.has(key)) {
-    return
+export const stopRun = Effect.fn(function* stopRun(tab: RunnerTab) {
+  const { runs } = yield* RunnerRuns
+  const fiber = yield* FiberMap.get(runs, runKey(tab))
+  if (Option.isSome(fiber)) {
+    yield* Fiber.interrupt(fiber.value)
   }
-  watchedTabs.add(key)
-  const unsubscribe = getConnectionResourceStore(tab.resourceId).subscribe(
-    (state) => {
-      if (state.tabs.some((item) => item.id === tab.tabId)) {
-        return
-      }
-      runs.get(key)?.abort()
-      if (runnerTransaction.state(tab).get()) {
-        void silently(() => runnerTransaction.close(tab, 'tab_closed'))
-        toast.info('Transaction rolled back', {
-          description: 'Its query tab was closed',
+})
+
+const watchTab = Effect.fn(function* watchTab(tab: RunnerTab) {
+  const { watchers } = yield* RunnerRuns
+  const store = getConnectionResourceStore(tab.resourceId)
+  yield* FiberMap.run(watchers, runKey(tab), { onlyIfMissing: true })(
+    Stream.callback<ReturnType<typeof store.get>>((queue) =>
+      Effect.acquireRelease(
+        Effect.sync(() =>
+          store.subscribe((state) => Queue.offerUnsafe(queue, state))
+        ),
+        (unsubscribe) => Effect.sync(unsubscribe)
+      )
+    ).pipe(
+      Stream.filter(
+        (state) => !state.tabs.some((item) => item.id === tab.tabId)
+      ),
+      Stream.runHead,
+      Effect.andThen(
+        Effect.gen(function* closeTab() {
+          yield* stopRun(tab)
+          if (runnerTransaction.state(tab).get()) {
+            yield* runnerTransaction
+              .close(tab, 'tab_closed')
+              .pipe(Effect.ignore)
+            toast.info('Transaction rolled back', {
+              description: 'Its query tab was closed',
+            })
+          }
+          queryClient.removeQueries({
+            queryKey: runnerResultsOptions(tab).queryKey,
+          })
         })
-      }
-      queryClient.removeQueries({
-        queryKey: runnerResultsOptions(tab).queryKey,
-      })
-      watchedTabs.delete(key)
-      unsubscribe()
-    }
+      )
+    )
   )
-}
+})
 
 const getResult = (
   statement: RunnerStatement,
@@ -105,53 +121,46 @@ const getResult = (
   ...patch,
 })
 
-const runOne = async ({
+const runOne = Effect.fn(function* runOne({
   connectionResource,
   params,
-  signal,
   statement,
   tab,
 }: {
   connectionResource: ConnectionResource
   params: QueryParams
-  signal: AbortSignal
   statement: RunnerStatement
   tab: RunnerTab
-}): Promise<RunnerResult[]> => {
+}) {
   const startedAt = performance.now()
   const inSession = !!runnerTransaction.state(tab).get()
-  try {
-    const sets = await runnerTransaction.run({
-      connectionResource,
-      params: { ...params, signal },
-      statement,
-      tab,
-    })
-    const duration = performance.now() - startedAt
-    return (sets.length > 0 ? sets : [null]).map((set) =>
-      getResult(statement, { duration, set })
+  return yield* runnerTransaction
+    .run({ connectionResource, params, statement, tab })
+    .pipe(
+      Effect.map((sets) =>
+        (sets.length > 0 ? sets : [null]).map((set) =>
+          getResult(statement, { duration: performance.now() - startedAt, set })
+        )
+      ),
+      Effect.catch((error) => {
+        let kind: RunnerError['kind'] = 'statement'
+        if (error instanceof SessionRefused) {
+          kind = 'connection'
+        } else if (
+          !inSession &&
+          getQueryLanguage(params.dialect).unwrapTransaction(statement.text)
+        ) {
+          kind = 'block'
+        }
+        return Effect.succeed([
+          getResult(statement, {
+            duration: performance.now() - startedAt,
+            error: { kind, message: error.message },
+          }),
+        ])
+      })
     )
-  } catch (error) {
-    let kind: RunnerError['kind'] = 'statement'
-    if (error instanceof SessionRefusedError) {
-      kind = 'connection'
-    } else if (
-      !inSession &&
-      getQueryLanguage(params.dialect).unwrapTransaction(statement.text)
-    ) {
-      kind = 'block'
-    }
-    return [
-      getResult(statement, {
-        duration: performance.now() - startedAt,
-        error: signal.aborted
-          ? null
-          : { kind, message: toError(error).message },
-        stopped: signal.aborted,
-      }),
-    ]
-  }
-}
+})
 
 const captureQueryRun = ({
   dialect,
@@ -183,7 +192,7 @@ const captureQueryRun = ({
     type: dialect,
   })
 
-export const runStatements = async ({
+export const runStatements = Effect.fn(function* runStatements({
   connectionResource,
   statements,
   tabId,
@@ -191,122 +200,147 @@ export const runStatements = async ({
   connectionResource: ConnectionResource
   statements: RunnerStatement[]
   tabId: string
-}) => {
+}) {
   const tab = { resourceId: connectionResource.id, tabId }
   const key = runKey(tab)
   const { queryKey } = runnerResultsOptions(tab)
-  runs.get(key)?.abort()
-  const controller = new AbortController()
-  runs.set(key, controller)
-  watchTab(tab)
-  const { signal } = controller
-  const current = () => runs.get(key) === controller
+  const { runs } = yield* RunnerRuns
   const run: RunnerRun = { id: crypto.randomUUID(), results: [], running: true }
   const slots = statements.map((statement) => [
     getResult(statement, { pending: true }),
   ])
-  const publish = () => {
-    run.results = slots.flat()
-    if (current()) {
-      queryClient.setQueryData(queryKey, { ...run, results: [...run.results] })
-    }
-  }
-  publish()
+  run.results = slots.flat()
+  queryClient.setQueryData(queryKey, { ...run, results: [...run.results] })
+  yield* watchTab(tab)
 
-  const [first] = statements
-  // WARN: Read before any await: every statement runs where the run started, even when Runs on changes meanwhile.
+  // WARN: Read before the run forks: every statement runs where the run started, even when Runs on changes meanwhile.
   const runsOn = getConnectionRunsOn(connectionResource.connectionId)
-  const paramsResult = await Result.tryPromise(async () => ({
-    ...(await connectionResourceToQueryParams(connectionResource)),
-    resultSets: { maxRows: MAX_RESULT_ROWS },
-    runsOn,
-  }))
-  if (paramsResult.isErr() && first) {
-    slots.splice(0, slots.length, [
-      getResult(first, {
-        error: {
-          kind: 'connection',
-          message: toError(paramsResult.error.cause).message,
-        },
-      }),
-    ])
-  }
-  const params = paramsResult.unwrapOr(null)
   const ran: (Omit<HistoryEntry, 'error' | 'id'> & {
     error: RunnerError | null
   })[] = []
-  let failedAt: number | undefined
-  if (params) {
-    for (const [index, statement] of statements.entries()) {
-      if (signal.aborted || failedAt !== undefined) {
-        slots[index] = [
-          getResult(
+  let params: QueryParams | null = null
+
+  // WARN: Started at once, the body yields before anything else: the map then holds the fiber before the run can end, and Stop always lands inside onExit (a fiber interrupted before it starts never publishes its end).
+  yield* FiberMap.run(
+    runs,
+    key
+  )(
+    Effect.andThen(Effect.fiber, (self) => {
+      const isCurrent = () =>
+        Option.getOrNull(FiberMap.getUnsafe(runs, key)) === self
+      const publish = () => {
+        run.results = slots.flat()
+        if (isCurrent()) {
+          queryClient.setQueryData(queryKey, {
+            ...run,
+            results: [...run.results],
+          })
+        }
+      }
+      return Effect.gen(function* runScript() {
+        yield* Effect.yieldNow
+        const [first] = statements
+        params = yield* connectionResourceToQueryParams(
+          connectionResource
+        ).pipe(
+          Effect.map((resolved) => ({
+            ...resolved,
+            resultSets: { maxRows: MAX_RESULT_ROWS },
+            runsOn,
+          })),
+          Effect.catch((error) =>
+            Effect.sync(() => {
+              if (first) {
+                slots.splice(0, slots.length, [
+                  getResult(first, {
+                    error: { kind: 'connection', message: error.message },
+                  }),
+                ])
+              }
+              return null
+            })
+          )
+        )
+        if (!params) {
+          return
+        }
+        for (const [index, statement] of statements.entries()) {
+          const ranAt = Date.now()
+          const results = yield* runOne({
+            connectionResource,
+            params,
             statement,
-            signal.aborted ? { stopped: true } : { skipped: true }
-          ),
-        ]
-        continue
-      }
-      const ranAt = Date.now()
-      // oxlint-disable-next-line no-await-in-loop -- statements run in order on one connection
-      const results = await runOne({
-        connectionResource,
-        params,
-        signal,
-        statement,
-        tab,
-      })
-      slots[index] = results
-      const [head] = results
-      if (head?.error) {
-        failedAt = index
-      }
-      if (head && !head.stopped) {
-        ran.push({
-          duration: head.duration,
-          error: head.error,
-          ranAt,
-          sql: statement.source,
-        })
-      }
-      publish()
-    }
-  }
-  run.running = false
-  publish()
-  runHistory.add(
-    connectionResource.id,
-    ran.map((entry) => ({ ...entry, error: entry.error?.message ?? null }))
+            tab,
+          })
+          slots[index] = results
+          const [head] = results
+          if (head) {
+            ran.push({
+              duration: head.duration,
+              error: head.error,
+              ranAt,
+              sql: statement.source,
+            })
+          }
+          publish()
+          if (head?.error) {
+            for (const [skipped, rest] of statements.entries()) {
+              if (skipped > index) {
+                slots[skipped] = [getResult(rest, { skipped: true })]
+              }
+            }
+            return
+          }
+        }
+      }).pipe(
+        Effect.onExit((exit) =>
+          Effect.sync(() => {
+            const stopped = Exit.isFailure(exit)
+            for (const [index, slot] of slots.entries()) {
+              slots[index] = slot.map((result) =>
+                result.pending ? { ...result, pending: false, stopped } : result
+              )
+            }
+            run.running = false
+            publish()
+            runHistory.add(
+              connectionResource.id,
+              ran.map((entry) => ({
+                ...entry,
+                error: entry.error?.message ?? null,
+              }))
+            )
+            const failedAt = ran.findIndex((entry) => entry.error)
+            const dialect = params?.dialect
+            captureQueryRun({
+              dialect,
+              failed: failedAt !== -1,
+              ran,
+              results: run.results,
+              statements: statements.length,
+              stopped,
+            })
+            // WARN: The pool sees none of an open transaction's writes and would wait on its locks; closing it refreshes instead.
+            if (dialect && !runnerTransaction.state(tab).get()) {
+              refreshAfterRun(
+                connectionResource,
+                dialect,
+                statements.map((statement) => statement.text).join(';\n')
+              )
+            }
+            if (!isCurrent()) {
+              return
+            }
+            if (stopped) {
+              toast.info('Run stopped')
+            } else if (failedAt !== -1 && failedAt < statements.length - 1) {
+              toast.warning(
+                `Statement ${failedAt + 1} of ${statements.length} failed, so the rest did not run`
+              )
+            }
+          })
+        )
+      )
+    })
   )
-  const dialect = params?.dialect
-  captureQueryRun({
-    dialect,
-    failed: failedAt !== undefined,
-    ran,
-    results: run.results,
-    statements: statements.length,
-    stopped: signal.aborted,
-  })
-  // WARN: The pool sees none of an open transaction's writes and would wait on its locks; closing it refreshes instead.
-  if (dialect && !runnerTransaction.state(tab).get()) {
-    refreshAfterRun(
-      connectionResource,
-      dialect,
-      statements.map((statement) => statement.text).join(';\n')
-    )
-  }
-
-  if (!current()) {
-    return
-  }
-  runs.delete(key)
-  if (signal.aborted) {
-    toast.info('Run stopped')
-  } else if (failedAt !== undefined && failedAt < statements.length - 1) {
-    toast.warning(
-      `Statement ${failedAt + 1} of ${statements.length} failed, so the rest did not run`
-    )
-  }
-}
-
-export const stopRun = (tab: RunnerTab) => runs.get(runKey(tab))?.abort()
+})

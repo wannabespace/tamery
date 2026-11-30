@@ -10,6 +10,7 @@ Index only: rules live in `.agents/rules/`. Read the rule files a task touches b
 | [monorepo.md](.agents/rules/monorepo.md) | Adding, moving or renaming an app or package; commands, local URLs, services, browser workflow |
 | [architecture.md](.agents/rules/architecture.md) | Library choice, modules, core layout, startup graph, collections and sync, workspaces, permissions, auth, queries, tabs and routes, analytics, desktop processes |
 | [api.md](.agents/rules/api.md) | API procedures, oRPC errors, routers, background work |
+| [effect.md](.agents/rules/effect.md) | Any Effect code (API, packages, CLI, app): services, layers, database, failures, oRPC handlers, tests |
 | [security.md](.agents/rules/security.md) | Connection strings, TLS, SSH, Machine, desktop main and Electron, MCP server, device key, sign-in, proxy API, secrets and env vars, shares, workspace roles |
 | [chat.md](.agents/rules/chat.md) | AI chat: models, streams, tools and approvals, attachments, usage, credits, own keys |
 | [dialects.md](.agents/rules/dialects.md) | Anything per database engine: `createQuery`, capability gates, per-dialect options, catalog columns |
@@ -26,6 +27,7 @@ Record every UI pattern, motion recipe, kit gotcha or design decision in its `ta
 ## Always applies
 
 - **Issues live in GitHub Issues via `gh`**: an improvement idea becomes an issue (`enhancement`, or `needs-triage` when unsure), never only chat or a PR; a rejected one closes as `wontfix` with the reason. Triage labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. `gh api` takes database ids (`--jq .id`), never `#number` or `node_id`; `#42` may be a PR.
+- **Effect code is native Effect**, whoever writes it: an Effect primitive before hand-rolled machinery (`effect.md`).
 - **A comment is a warning or it does not exist** (`code-style.md` → Comments).
 - **Write as little code as possible**: reuse, extend a file before creating one, delete more than you add; nothing speculative, no branches for impossible states; solve the given task only.
 - **Simplest mechanism that works**: library options and built-ins over hand-rolled machinery; when a fix grows guards to defend itself, take the plainer mechanism and accept a documented edge.

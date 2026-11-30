@@ -11,16 +11,18 @@ import type { Readable } from 'node:stream'
 import { Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 
+import { PostgresPools } from '@tamery/connection/dialects/postgres/pools'
+import { getLibpqSslMode } from '@tamery/connection/dialects/postgres/ssl'
 import type { Forwarding } from '@tamery/connection/forwarding'
 import { forwarding } from '@tamery/connection/forwarding'
 import { getDriverConfig } from '@tamery/connection/parse-connection-string'
-import { getPool } from '@tamery/connection/queries/dialects/pg/client'
-import { getLibpqSslMode } from '@tamery/connection/ssl/pg'
 import { Dialect } from '@tamery/shared/enums/connection-type'
 import { hasErrnoCode } from '@tamery/shared/errno'
-import { silently, toError } from '@tamery/shared/utils'
+import { silently } from '@tamery/shared/utils'
 import { quoteIdentifier } from '@tamery/sql/identifier'
-import { Result } from 'better-result'
+import { Deferred, Effect, Exit, Redacted } from 'effect'
+
+import { CopyFailed, copyFailed } from './errors'
 
 export interface CopyDatabaseRequest {
   id: string
@@ -43,41 +45,68 @@ const COMMIT = Buffer.from('COMMIT;\n')
 const KEEPALIVES =
   '--dbname=keepalives_idle=10 keepalives_interval=5 keepalives_count=3'
 
-const listenLocally = async (tunnel: Forwarding) => {
-  const server = createServer((local) => {
-    void silently(() => pipeline(local, tunnel.socket(), local))
-  })
-  await once(server.listen(0, '127.0.0.1'), 'listening')
-  const { port } = server.address() as AddressInfo
-  return { close: () => server.close(), port }
-}
+const listenLocally = Effect.fn(function* listenLocally(tunnel: Forwarding) {
+  const server = yield* Effect.acquireRelease(
+    Effect.tryPromise({
+      catch: copyFailed,
+      try: async () => {
+        const listening = createServer((local) => {
+          void silently(() => pipeline(local, tunnel.socket(), local))
+        })
+        await once(listening.listen(0, '127.0.0.1'), 'listening')
+        return listening
+      },
+    }),
+    (listening) =>
+      Effect.sync(() => {
+        listening.close()
+      })
+  )
+  return (server.address() as AddressInfo).port
+})
 
 /** WARN: The app's pool connects first: it opens the tunnel, asks about unknown host keys and settles the TLS fallback the tools reuse. */
-const openEndpoint = async (connectionString: string) => {
+const openEndpoint = Effect.fn(function* openEndpoint(
+  connectionString: string
+) {
   const { database, host, password, port, searchParams, user } =
     getDriverConfig(connectionString)
   // WARN: libpq takes a key passphrase only from a connection string or service file, which would put it in argv or on disk.
   if (searchParams.get('sslpassword')) {
-    throw new Error(
-      'Copy database cannot use a client key protected by a passphrase yet.'
-    )
+    return yield* new CopyFailed({
+      message:
+        'Copy database cannot use a client key protected by a passphrase yet.',
+    })
   }
-  const pool = await getPool(connectionString)
-  const { rows } = await pool.query<{ server_version_num: string }>(
-    'SHOW server_version_num'
+  const pools = yield* PostgresPools
+  const pool = yield* Effect.scoped(pools.get(connectionString)).pipe(
+    Effect.mapError((failure) => copyFailed(Redacted.value(failure.cause)))
   )
+  const { rows } = yield* Effect.tryPromise({
+    catch: copyFailed,
+    try: () =>
+      pool.query<{ server_version_num: string }>('SHOW server_version_num'),
+  })
   // WARN: pg_control_system() is 9.6+, and a provider may revoke it.
-  const identity = await Result.tryPromise(() =>
-    pool.query<{ database: string }>(
-      "SELECT system_identifier || '/' || current_database() AS database FROM pg_control_system()"
-    )
+  const identity = yield* Effect.tryPromise({
+    catch: copyFailed,
+    try: () =>
+      pool.query<{ database: string }>(
+        "SELECT system_identifier || '/' || current_database() AS database FROM pg_control_system()"
+      ),
+  }).pipe(
+    Effect.map((result) => result.rows[0]?.database ?? null),
+    Effect.orElseSucceed(() => null)
   )
-  const tunnel = await forwarding.of(connectionString)
-  const local = tunnel ? await listenLocally(tunnel) : null
+  const tunnel = yield* forwarding
+    .open(Dialect.Postgres, connectionString)
+    .pipe(
+      Effect.mapError((failure) => copyFailed(Redacted.value(failure.cause)))
+    )
+  const localPort = tunnel ? yield* listenLocally(tunnel) : null
   const sslMode = getLibpqSslMode(pool.options.ssl, searchParams.get('sslmode'))
   return {
-    [Symbol.dispose]: () => local?.close(),
-    database: identity.unwrapOr(null)?.rows[0]?.database ?? null,
+    database: identity,
     env: {
       ...Object.fromEntries(
         Object.entries(process.env).filter(([key]) => !key.startsWith('PG'))
@@ -87,9 +116,9 @@ const openEndpoint = async (connectionString: string) => {
       PGDATABASE: database,
       PGHOST: host,
       // WARN: libpq dials the address and still checks the certificate against the host.
-      PGHOSTADDR: local ? '127.0.0.1' : undefined,
+      PGHOSTADDR: localPort ? '127.0.0.1' : undefined,
       PGPASSWORD: password,
-      PGPORT: local ? String(local.port) : port?.toString(),
+      PGPORT: localPort ? String(localPort) : port?.toString(),
       PGSSLCERT: searchParams.get('sslcert') ?? undefined,
       PGSSLKEY: searchParams.get('sslkey') ?? undefined,
       PGSSLMODE: sslMode,
@@ -100,39 +129,61 @@ const openEndpoint = async (connectionString: string) => {
     },
     version: Number(rows[0]?.server_version_num),
   }
-}
+})
 
 const toolPath = (tool: Tool) =>
   existsSync(BUNDLED_TOOLS) ? path.join(BUNDLED_TOOLS, tool) : tool
 
-const watchTool = async (
+// WARN: The listeners attach in the same tick as the spawn: a missing tool emits `error` on the next one, and an emitter without a listener throws.
+const supervise = <Child extends ChildProcess & { stderr: Readable }>(
   tool: Tool,
-  child: ChildProcess & { stderr: Readable },
-  log: (line: string) => void
-) => {
-  let lastError: string | null = null
-  createInterface({ input: child.stderr }).on('line', (line) => {
-    if (/error:/iu.test(line)) {
-      lastError = line
-    } else if (lastError && line.startsWith('DETAIL:')) {
-      lastError = `${lastError}\n${line}`
-    }
-    log(line)
-  })
-  const closed = await Result.tryPromise(() => once(child, 'close'))
-  if (closed.isErr()) {
-    const error = toError(closed.error.cause)
-    throw hasErrnoCode(error, 'ENOENT')
-      ? new Error(
-          `${tool} was not found. Install the PostgreSQL client tools to copy databases.`
+  log: (line: string) => void,
+  start: () => Child
+) =>
+  Effect.acquireRelease(
+    Effect.sync(() => {
+      const child = start()
+      const done = Deferred.makeUnsafe<undefined, CopyFailed>()
+      let lastError: string | null = null
+      createInterface({ input: child.stderr }).on('line', (line) => {
+        if (/error:/iu.test(line)) {
+          lastError = line
+        } else if (lastError && line.startsWith('DETAIL:')) {
+          lastError = `${lastError}\n${line}`
+        }
+        log(line)
+      })
+      child.once('error', (error) => {
+        Deferred.doneUnsafe(
+          done,
+          Exit.fail(
+            hasErrnoCode(error, 'ENOENT')
+              ? new CopyFailed({
+                  message: `${tool} was not found. Install the PostgreSQL client tools to copy databases.`,
+                })
+              : copyFailed(error)
+          )
         )
-      : error
-  }
-  const [code] = closed.value
-  if (code !== 0) {
-    throw new Error(lastError ?? `${tool} stopped with code ${code}`)
-  }
-}
+      })
+      child.once('close', (code) => {
+        Deferred.doneUnsafe(
+          done,
+          code === 0
+            ? Exit.succeed(undefined)
+            : Exit.fail(
+                new CopyFailed({
+                  message: lastError ?? `${tool} stopped with code ${code}`,
+                })
+              )
+        )
+      })
+      return { child, done }
+    }),
+    ({ child }) =>
+      Effect.sync(() => {
+        child.kill()
+      })
+  )
 
 const strip = (bytes: Buffer) => {
   const at = bytes.indexOf(TRANSACTION_TIMEOUT)
@@ -145,16 +196,25 @@ const strip = (bytes: Buffer) => {
 }
 
 /** WARN: Holds the dump's end until pg_dump exits, so only a complete dump commits; any other end leaves psql's exit to roll it back. */
-const commitAfter = (dumped: Promise<void>, stripHeader: boolean) => {
+const commitAfter = (
+  dumped: Deferred.Deferred<undefined, CopyFailed>,
+  stripHeader: boolean
+) => {
   let header: Buffer | null = stripHeader ? Buffer.alloc(0) : null
   return new Transform({
-    flush: async (done) => {
-      const result = await Result.tryPromise(() => dumped)
-      if (result.isErr()) {
-        done(toError(result.error.cause))
-        return
-      }
-      done(null, header ? Buffer.concat([strip(header), COMMIT]) : COMMIT)
+    flush: (done) => {
+      Effect.runFork(
+        Deferred.await(dumped).pipe(
+          Effect.match({
+            onFailure: done,
+            onSuccess: () =>
+              done(
+                null,
+                header ? Buffer.concat([strip(header), COMMIT]) : COMMIT
+              ),
+          })
+        )
+      )
     },
     transform: (chunk: Buffer, _encoding, done) => {
       if (!header) {
@@ -173,42 +233,45 @@ const commitAfter = (dumped: Promise<void>, stripHeader: boolean) => {
   })
 }
 
-export const copyDatabase = async (
+export const copyDatabase = Effect.fn(function* copyDatabase(
   { scope, source, target }: CopyDatabaseRequest,
-  log: (line: string) => void,
-  signal: AbortSignal
-) => {
-  using from = await openEndpoint(source)
-  using to = await openEndpoint(target)
+  log: (line: string) => void
+) {
+  const from = yield* openEndpoint(source)
+  const to = yield* openEndpoint(target)
   if (from.database !== null && from.database === to.database) {
-    throw new Error(
-      'The target is the source database, reached through another connection. Choose another one.'
-    )
+    return yield* new CopyFailed({
+      message:
+        'The target is the source database, reached through another connection. Choose another one.',
+    })
   }
   const tables = scope.kind === 'tables' ? scope.tables : []
-  const dump = spawn(
-    toolPath('pg_dump'),
-    [
-      '--clean',
-      '--if-exists',
-      '--no-owner',
-      '--no-privileges',
-      '--verbose',
-      KEEPALIVES,
-      ...tables.map(
-        ({ schema, table }) =>
-          `--table-and-children=${quoteIdentifier(schema, Dialect.Postgres)}.${quoteIdentifier(table, Dialect.Postgres)}`
-      ),
-    ],
-    { env: from.env, signal, stdio: ['ignore', 'pipe', 'pipe'] }
+  const dump = yield* supervise('pg_dump', log, () =>
+    spawn(
+      toolPath('pg_dump'),
+      [
+        '--clean',
+        '--if-exists',
+        '--no-owner',
+        '--no-privileges',
+        '--verbose',
+        KEEPALIVES,
+        ...tables.map(
+          ({ schema, table }) =>
+            `--table-and-children=${quoteIdentifier(schema, Dialect.Postgres)}.${quoteIdentifier(table, Dialect.Postgres)}`
+        ),
+      ],
+      { env: from.env, stdio: ['ignore', 'pipe', 'pipe'] }
+    )
   )
-  const restore = spawn(
-    toolPath('psql'),
-    ['--no-psqlrc', '--quiet', '--set=ON_ERROR_STOP=1', KEEPALIVES],
-    { env: to.env, signal, stdio: ['pipe', 'ignore', 'pipe'] }
+  const restore = yield* supervise('psql', log, () =>
+    spawn(
+      toolPath('psql'),
+      ['--no-psqlrc', '--quiet', '--set=ON_ERROR_STOP=1', KEEPALIVES],
+      { env: to.env, stdio: ['pipe', 'ignore', 'pipe'] }
+    )
   )
-  const dumped = watchTool('pg_dump', dump, log)
-  restore.stdin.write(
+  restore.child.stdin.write(
     [
       // WARN: Not PGOPTIONS: PgBouncer refuses the startup `options` parameter. Before BEGIN, or a rollback resets them and the server keeps a dead client's locks for hours.
       'SET tcp_keepalives_idle = 10;',
@@ -223,18 +286,22 @@ export const copyDatabase = async (
       '',
     ].join('\n')
   )
-  const results = await Promise.allSettled([
-    watchTool('psql', restore, log),
-    dumped,
-    pipeline(
-      dump.stdout,
-      commitAfter(dumped, to.version < POSTGRES_17),
-      restore.stdin
-    ),
-  ])
-  for (const result of results) {
-    if (result.status === 'rejected') {
-      throw result.reason
-    }
-  }
-}
+  // WARN: Fails fast: leaving the scope kills the other tool, which could otherwise wait forever (a dump blocked on a lock after the restore failed).
+  yield* Effect.all(
+    [
+      Deferred.await(restore.done),
+      Deferred.await(dump.done),
+      Effect.tryPromise({
+        catch: copyFailed,
+        try: (signal) =>
+          pipeline(
+            dump.child.stdout,
+            commitAfter(dump.done, to.version < POSTGRES_17),
+            restore.child.stdin,
+            { signal }
+          ),
+      }),
+    ],
+    { concurrency: 'unbounded' }
+  )
+}, Effect.scoped)

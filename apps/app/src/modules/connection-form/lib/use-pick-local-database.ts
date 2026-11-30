@@ -1,6 +1,6 @@
 import type { LocalDatabase as FoundDatabase } from '@tamery/connection/local-databases/local-database'
 import { useSelector } from '@tanstack/react-form'
-import { Result } from 'better-result'
+import { Effect } from 'effect'
 import { useRef, useState } from 'react'
 
 import type { RunsOn } from '~/core/runtime/machine/pairing'
@@ -45,10 +45,11 @@ export const usePickLocalDatabase = ({
     }
     unlocking.current = connectionString
     const { localDatabases } = window.electron
-    const unlock = await Result.tryPromise(() =>
-      localDatabases.unlock(connectionString)
+    const unlocked = await Effect.runPromise(
+      Effect.tryPromise(() => localDatabases.unlock(connectionString)).pipe(
+        Effect.orElseSucceed(() => null)
+      )
     )
-    const unlocked = unlock.unwrapOr(null)
     if (unlocking.current !== connectionString) {
       return
     }

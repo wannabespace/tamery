@@ -1,61 +1,62 @@
-import { db } from '@tamery/db'
 import {
   chats,
   chatsMessages,
   chatsMessagesParts,
   chatsMessagesPartsSelectSchema,
 } from '@tamery/db/schema'
-import { type } from 'arktype'
 import { and, eq, getColumns } from 'drizzle-orm'
+import { Schema } from 'effect'
+import type { z } from 'zod'
 
 import { authMiddleware, orpc } from '~/orpc'
 import { createSyncOutputSchema, idIn, syncDiff } from '~/orpc/lib/sync'
+import { Db } from '~/platform/db'
 
 const output = createSyncOutputSchema(chatsMessagesPartsSelectSchema).array()
-
-const userParts = () =>
-  db
-    .select(getColumns(chatsMessagesParts))
-    .from(chatsMessagesParts)
-    .innerJoin(
-      chatsMessages,
-      eq(chatsMessagesParts.messageId, chatsMessages.id)
-    )
-    .innerJoin(chats, eq(chatsMessages.chatId, chats.id))
 
 export const sync = orpc
   .use(authMiddleware)
   .input(
-    type({
-      id: 'string.uuid.v7',
-      updatedAt: 'Date',
-    }).array()
+    Schema.Array(
+      Schema.Struct({
+        id: Schema.String.check(Schema.isUUID(7)),
+        updatedAt: Schema.Date,
+      })
+    )
   )
   .output(output)
-  .handler(async ({ input, context }) => {
+  .effect(function* syncHandler({ input, context }) {
     const owned = eq(chats.userId, context.user.id)
-    const { newItems, missingIds } = await syncDiff({
+    const db = yield* Db
+    const { newItems, missingIds } = yield* syncDiff({
       input,
       queries: {
         rows: (ids) =>
-          userParts().where(and(owned, idIn(chatsMessagesParts.id, ids))),
-        versions: () =>
           db
-            .select({
-              id: chatsMessagesParts.id,
-              updatedAt: chatsMessagesParts.updatedAt,
-            })
+            .select(getColumns(chatsMessagesParts))
             .from(chatsMessagesParts)
             .innerJoin(
               chatsMessages,
               eq(chatsMessagesParts.messageId, chatsMessages.id)
             )
             .innerJoin(chats, eq(chatsMessages.chatId, chats.id))
-            .where(owned),
+            .where(and(owned, idIn(chatsMessagesParts.id, ids))),
+        versions: db
+          .select({
+            id: chatsMessagesParts.id,
+            updatedAt: chatsMessagesParts.updatedAt,
+          })
+          .from(chatsMessagesParts)
+          .innerJoin(
+            chatsMessages,
+            eq(chatsMessagesParts.messageId, chatsMessages.id)
+          )
+          .innerJoin(chats, eq(chatsMessages.chatId, chats.id))
+          .where(owned),
       },
     })
 
-    const result: typeof output.infer = []
+    const result: z.infer<typeof output> = []
 
     for (const item of newItems) {
       result.push({

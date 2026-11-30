@@ -1,7 +1,7 @@
 import { LayoutTable02Icon } from '@hugeicons/core-free-icons'
-import { type } from 'arktype'
 import { memoize } from 'memoza'
 import { createWebStorageValue } from 'seitu/web'
+import { z } from 'zod'
 
 import { parseTableTabId } from '~/core/tabs/ids'
 import type { TabKind } from '~/core/tabs/types'
@@ -19,7 +19,7 @@ export const recentTables = memoize((resourceId: string) =>
   createWebStorageValue({
     defaultValue: [],
     key: `recent-tables-${resourceId}`,
-    schema: type({ schema: 'string', table: 'string' }).array(),
+    schema: z.object({ schema: z.string(), table: z.string() }).array(),
     type: 'localStorage',
   })
 )

@@ -1,9 +1,12 @@
 import type { TelemetryOptions } from 'ai'
 import { generateText } from 'ai'
+import { Effect } from 'effect'
 
+import type { ProviderError } from '../errors'
 import type { AppUIMessage, ChatCompaction } from '../message'
 import type { PayingKey } from '../models/own-key'
 import { modelsFor } from '../models/own-key'
+import { providerCall } from '../provider-error'
 import { estimateTokens, toModelMessages } from './chat-step'
 import { section } from './prompt'
 
@@ -32,29 +35,31 @@ export const needsCompaction = (messages: AppUIMessage[], compactAt: number) =>
   messages.reduce((sum, message) => sum + estimateTokens(message), 0) >
   compactAt
 
-export const compactMessages = async (data: {
+export const compactMessages = (data: {
   messages: AppUIMessage[]
   previous?: string
   key: PayingKey
   telemetry?: TelemetryOptions
-}): Promise<ChatCompaction | null> => {
+}): Effect.Effect<ChatCompaction | null, ProviderError> => {
   const last = data.messages.at(-1)
   if (!last) {
-    return null
+    return Effect.succeed(null)
   }
-  const { text } = await generateText({
-    maxOutputTokens: SUMMARY_TOKENS,
-    messages: [
-      ...(await toModelMessages(data.messages)),
-      {
-        content: data.previous
-          ? `${section('EARLIER SUMMARY', data.previous)}\n${SUMMARY_REQUEST} Fold the earlier summary in.`
-          : SUMMARY_REQUEST,
-        role: 'user',
-      },
-    ],
-    model: modelsFor(data.key).summary,
-    telemetry: data.telemetry,
+  return providerCall(async () => {
+    const { text } = await generateText({
+      maxOutputTokens: SUMMARY_TOKENS,
+      messages: [
+        ...(await toModelMessages(data.messages)),
+        {
+          content: data.previous
+            ? `${section('EARLIER SUMMARY', data.previous)}\n${SUMMARY_REQUEST} Fold the earlier summary in.`
+            : SUMMARY_REQUEST,
+          role: 'user',
+        },
+      ],
+      model: modelsFor(data.key).summary,
+      telemetry: data.telemetry,
+    })
+    return { summary: text.trim(), throughMessageId: last.id }
   })
-  return { summary: text.trim(), throughMessageId: last.id }
 }

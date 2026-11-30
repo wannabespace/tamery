@@ -13,13 +13,13 @@
     "@tamery/ai": "workspace:*",
     "@tamery/configs": "workspace:*",
     "@tamery/shared": "workspace:*",
-    "arktype": "catalog:",
-    "better-result": "catalog:",
     "cross-env": "catalog:",
     "drizzle-kit": "catalog:",
     "drizzle-orm": "catalog:",
+    "effect": "catalog:",
     "pg": "catalog:",
-    "uuid": "catalog:"
+    "uuid": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@types/pg": "catalog:",

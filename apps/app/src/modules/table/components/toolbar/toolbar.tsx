@@ -27,6 +27,7 @@ import {
 } from '~/core/queries/rows/list'
 import { resourceTablesAndSchemasQueryOptions } from '~/core/queries/tables/list'
 import { connectionResourceToQueryParams } from '~/core/runtime/query'
+import { runtime } from '~/lib/runtime'
 import { ShareDialog } from '~/modules/share/share-dialog'
 import { ShareMenuItem } from '~/modules/share/share-menu-item'
 import {
@@ -103,29 +104,32 @@ export const TableToolbar = ({
   )
 
   const getData = async ({ limit }: { limit?: number }) => {
-    const queryParams =
-      await connectionResourceToQueryParams(connectionResource)
+    const queryParams = await runtime.runPromise(
+      connectionResourceToQueryParams(connectionResource)
+    )
     const fetchRows = (offset: number, pageSize: number) =>
-      resourceRowsQuery({
-        columns,
-        limit: pageSize,
-        offset,
-        query: {
-          filters,
-          orderBy: {
-            ...orderBy,
-            ...Object.fromEntries(
-              columns
-                .filter(
-                  (column) => column.primaryKey && !(column.id in orderBy)
-                )
-                .map((column) => [column.id, 'ASC' as const])
-            ),
+      runtime.runPromise(
+        resourceRowsQuery({
+          columns,
+          limit: pageSize,
+          offset,
+          query: {
+            filters,
+            orderBy: {
+              ...orderBy,
+              ...Object.fromEntries(
+                columns
+                  .filter(
+                    (column) => column.primaryKey && !(column.id in orderBy)
+                  )
+                  .map((column) => [column.id, 'ASC' as const])
+              ),
+            },
           },
-        },
-        schema,
-        table,
-      }).run(queryParams)
+          schema,
+          table,
+        }).run(queryParams)
+      )
 
     if (limit) {
       return fetchRows(0, limit)

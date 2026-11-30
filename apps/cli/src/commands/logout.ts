@@ -1,29 +1,33 @@
 import { log } from '@clack/prompts'
-import { silently } from '@tamery/shared/utils'
-import { Result } from 'better-result'
+import { Effect } from 'effect'
 
-import { analytics } from '../analytics'
-import { account, api } from '../api'
-import { localAccount } from '../local-account'
+import { Analytics } from '../analytics'
+import { Api } from '../api'
+import { LocalAccount } from '../local-account'
 import { machineIdentity } from '../machine/identity'
 import { paint } from '../paint'
-import { vault } from '../vault'
+import { Vault } from '../vault'
 
-export const logout = async () => {
-  const saved = await Result.tryPromise(() => vault.account())
-  const current = saved.unwrapOr(null)
+export const logout = Effect.gen(function* logout() {
+  const api = yield* Api
+  const vault = yield* Vault
+  const current = yield* vault.account.pipe(
+    Effect.catchCause(() => Effect.succeed(null))
+  )
   if (current) {
-    await analytics.capture('signed_out', {})
+    const analytics = yield* Analytics
+    yield* analytics.capture('signed_out', {})
     const id = machineIdentity.saved()
     if (id) {
-      await silently(() => api.machines.remove({ id }))
+      yield* api.rpc.machines.remove({ id }).pipe(Effect.ignore)
     }
-    await silently(() => account.signOut(current.token))
+    yield* api.signOut(current.token)
   }
-  await localAccount.reset()
+  const localAccount = yield* LocalAccount
+  yield* localAccount.reset
   log.success(
     current
       ? `Signed out of ${paint.bold(current.email)}. Saved secrets and paired browsers are gone.`
       : 'Not signed in. Saved secrets and paired browsers are gone.'
   )
-}
+})

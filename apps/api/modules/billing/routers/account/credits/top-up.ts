@@ -1,31 +1,34 @@
 import { CREDIT_TOP_UP, topUpChargeCents } from '@tamery/shared/credits'
-import { type } from 'arktype'
+import { StripeNotConfigured } from '@tamery/shared/errors/billing'
+import { Effect, Schema } from 'effect'
 
-import { getStripeCustomerId, stripe } from '~/lib/stripe'
-import { orpc, permissionsMiddleware, permix } from '~/orpc'
+import { orpc, permissionsMiddleware } from '~/orpc'
+import { requirePermission } from '~/orpc/permissions'
+import { Db } from '~/platform/db'
+import { Stripe } from '~/platform/stripe'
 
 import { CREDITS_PAYMENT_KIND } from '../../../credits'
+import { getStripeCustomerId } from '../../../customer'
 import { billingDestination } from '../subscription/billing-destination'
+import { topUpAmount } from './amount'
 
 export const topUp = orpc
   .use(permissionsMiddleware)
-  .use(permix.checkMiddleware('ai.credits.buy'))
   .input(
-    type({
-      amount: type.number
-        .divisibleBy(1)
-        .atLeast(CREDIT_TOP_UP.min)
-        .atMost(CREDIT_TOP_UP.max),
+    Schema.Struct({
+      amount: topUpAmount,
       cancelUrl: billingDestination,
       successUrl: billingDestination,
     })
   )
   .errors({
-    INTERNAL_SERVER_ERROR: { message: 'Stripe is not configured' },
+    INTERNAL_SERVER_ERROR: { message: 'Failed to create checkout session' },
   })
-  .handler(async ({ context, errors, input }) => {
+  .effect(function* topUpHandler({ context, errors, input }) {
+    yield* requirePermission('ai.credits.buy')
+    const stripe = yield* Stripe
     if (!stripe) {
-      throw errors.INTERNAL_SERVER_ERROR()
+      return yield* Effect.fail(new StripeNotConfigured())
     }
     const metadata = {
       amount: String(input.amount),
@@ -33,30 +36,35 @@ export const topUp = orpc
       kind: CREDITS_PAYMENT_KIND,
       userId: context.user.id,
     }
-    const session = await stripe.checkout.sessions.create({
-      cancel_url: input.cancelUrl,
-      customer: await getStripeCustomerId(stripe, context.user.id),
-      line_items: [
-        {
-          price_data: {
-            currency: 'usd',
-            product_data: {
-              name: `Tamery AI credits, including a ${CREDIT_TOP_UP.fee * 100}% fee`,
+    const customer = yield* getStripeCustomerId(
+      yield* Db,
+      stripe,
+      context.user.id
+    )
+    const session = yield* Effect.promise(() =>
+      stripe.checkout.sessions.create({
+        cancel_url: input.cancelUrl,
+        customer,
+        line_items: [
+          {
+            price_data: {
+              currency: 'usd',
+              product_data: {
+                name: `Tamery AI credits, including a ${CREDIT_TOP_UP.fee * 100}% fee`,
+              },
+              unit_amount: topUpChargeCents(input.amount),
             },
-            unit_amount: topUpChargeCents(input.amount),
+            quantity: 1,
           },
-          quantity: 1,
-        },
-      ],
-      metadata,
-      mode: 'payment',
-      payment_intent_data: { metadata, setup_future_usage: 'off_session' },
-      success_url: input.successUrl,
-    })
-    if (!session.url) {
-      throw errors.INTERNAL_SERVER_ERROR({
-        message: 'Failed to create checkout session',
+        ],
+        metadata,
+        mode: 'payment',
+        payment_intent_data: { metadata, setup_future_usage: 'off_session' },
+        success_url: input.successUrl,
       })
+    )
+    if (!session.url) {
+      return yield* Effect.fail(errors.INTERNAL_SERVER_ERROR())
     }
     return { url: session.url }
   })

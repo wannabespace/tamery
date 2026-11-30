@@ -3,9 +3,6 @@ import core from 'ultracite/oxlint/core'
 import react from 'ultracite/oxlint/react'
 import tanstack from 'ultracite/oxlint/tanstack'
 
-// @ts-expect-error extension
-import { ignorePatterns } from './oxc.ignore.ts'
-
 const callSiteClasses = [
   'layout',
   'motion',
@@ -78,8 +75,8 @@ const posthogImports = {
 
 const zodImports = {
   message:
-    'Schemas are ArkType; Zod only for MCP tool schemas, codegen output and docs collections.',
-  regex: '^zod(/|$)',
+    "Import `z` from 'zod', never a subpath: mixed builds ship zod twice.",
+  regex: '^zod/',
 }
 
 const restrictedImportPatterns = [posthogImports, zodImports]
@@ -97,12 +94,60 @@ const forwardRef = 'React 19 takes `ref` as a prop.'
 const memo =
   'React Compiler memoizes; keep it only where `exhaustive-deps` demands a stable identity, behind a directive.'
 
-const compilerReactApis = { forwardRef, useCallback: memo, useMemo: memo }
+const reactApi = (name: string, message: string) => ({
+  message,
+  selector: `ImportDeclaration[source.value='react'] > ImportSpecifier[imported.name='${name}'], MemberExpression[object.name='React'][property.name='${name}']`,
+})
+
+const syntax = [
+  {
+    message: 'No `export *`: re-export by name.',
+    selector: 'ExportAllDeclaration',
+  },
+  {
+    message:
+      'Name the service first: `const x = yield* X`, then `x.method(…)` (`effect.md` → Services).',
+    selector:
+      "MemberExpression[object.type='YieldExpression'][object.delegate=true][object.argument.type='Identifier']",
+  },
+  {
+    message: 'Import React as `React`.',
+    selector:
+      "ImportDeclaration[source.value='react'] > :matches(ImportDefaultSpecifier, ImportNamespaceSpecifier)[local.name!='React']",
+  },
+  reactApi('forwardRef', forwardRef),
+]
+
+const compilerSyntax = [
+  ...syntax,
+  reactApi('useCallback', memo),
+  reactApi('useMemo', memo),
+]
+
+const importMetaGlob = {
+  message:
+    'No `import.meta.glob` registries: import a feature from its module file where it renders or runs.',
+  selector: "MemberExpression[object.meta.name='import'][property.name='glob']",
+}
+
+const connectionRouteApi = {
+  message:
+    'Read connection and tab route context through `~/core/connection/route`.',
+  selector: String.raw`CallExpression[callee.name='getRouteApi'][arguments.0.value=/^\/_protected\/connection(\/|$)/]`,
+}
 
 export default defineConfig({
   extends: [core, react, tanstack],
-  ignorePatterns: [...(core.ignorePatterns || []), ...ignorePatterns],
-  jsPlugins: ['oxlint-tailwindcss', '@shadcn/lint', './oxc.tamery.ts'],
+  ignorePatterns: [
+    ...core.ignorePatterns,
+    // WARN: The presets skip every `codegen` dir as generated output; ours is source.
+    '!**/codegen',
+  ],
+  jsPlugins: [
+    'oxlint-tailwindcss',
+    '@shadcn/lint',
+    './packages/configs/oxlint-plugin.ts',
+  ],
   overrides: [
     {
       files: ['apps/app/src/core/{queries,runtime}/**'],
@@ -123,6 +168,22 @@ export default defineConfig({
     {
       files: ['packages/ui/src/components/{brand,icons}/**'],
       rules: { 'shadcn/no-raw-colors': 'off' },
+    },
+    {
+      files: [
+        'apps/api/**/{errors,permissions}.ts',
+        'apps/app/**/errors.ts',
+        'apps/cli/**/errors.ts',
+        'apps/desktop/**/errors.ts',
+        'apps/proxy/**/errors.ts',
+        'packages/ai/**/errors.ts',
+        'packages/connection/**/errors.ts',
+        'packages/shared/errors/*.ts',
+      ],
+      rules: {
+        'max-classes-per-file': 'off',
+        'unicorn/throw-new-error': 'off',
+      },
     },
     {
       files: ['apps/api/**'],
@@ -184,27 +245,37 @@ export default defineConfig({
             property: 'useListOrganizations',
           },
         ],
-        'tamery/no-restricted-react-apis': ['error', compilerReactApis],
-        'tamery/no-connection-route-api': 'error',
-        'tamery/no-import-meta-glob': 'error',
+        'tamery/no-restricted-syntax': [
+          'error',
+          ...compilerSyntax,
+          importMetaGlob,
+          connectionRouteApi,
+        ],
       },
     },
     {
       files: ['apps/app/src/core/connection/route.ts'],
-      rules: { 'tamery/no-connection-route-api': 'off' },
+      rules: {
+        'tamery/no-restricted-syntax': [
+          'error',
+          ...compilerSyntax,
+          importMetaGlob,
+        ],
+      },
     },
     {
       files: ['apps/main/**'],
       rules: {
-        'tamery/no-import-meta-glob': 'error',
-        'tamery/no-restricted-react-apis': ['error', compilerReactApis],
+        'tamery/no-restricted-syntax': [
+          'error',
+          ...compilerSyntax,
+          importMetaGlob,
+        ],
       },
     },
     {
       files: ['apps/share/**', 'packages/**'],
-      rules: {
-        'tamery/no-restricted-react-apis': ['error', compilerReactApis],
-      },
+      rules: { 'tamery/no-restricted-syntax': ['error', ...compilerSyntax] },
     },
     {
       files: ['apps/cli/src/**'],
@@ -227,6 +298,19 @@ export default defineConfig({
         'tailwindcss/no-restricted-classes': [
           'error',
           { patterns: restrictedClasses },
+        ],
+      },
+    },
+    {
+      files: ['**/{common,helpers,lib,module,shared}.*'],
+      rules: {
+        'tamery/no-restricted-syntax': [
+          'error',
+          {
+            message:
+              'Name the file after its subject, never `common`, `helpers`, `lib`, `module` or `shared`.',
+            selector: 'Program',
+          },
         ],
       },
     },
@@ -346,9 +430,7 @@ export default defineConfig({
     ],
 
     'tamery/no-comments': 'error',
-    'tamery/no-export-all': 'error',
-    'tamery/no-generic-file-names': 'error',
-    'tamery/no-restricted-react-apis': ['error', { forwardRef }],
+    'tamery/no-restricted-syntax': ['error', ...syntax],
   },
   settings: {
     'react-hooks': { additionalEffectHooks: '(useMountedEffect)' },

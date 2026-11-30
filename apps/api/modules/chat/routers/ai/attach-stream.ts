@@ -1,73 +1,82 @@
-import { chatStream } from '@tamery/ai/features'
-import {
-  chatEffort,
-  chatModelPick,
-  MODEL_UNAVAILABLE_MESSAGE,
-} from '@tamery/ai/models'
-import { db } from '@tamery/db'
-import { type } from 'arktype'
+import { ChatStream } from '@tamery/ai/features'
+import { chatEffort, chatModelPick } from '@tamery/ai/models'
+import { ModelUnavailable } from '@tamery/shared/errors/chat'
+import { Effect, Schema } from 'effect'
 
-import { payForAi } from '~/modules/billing/ai-key'
-import { aiPermissionsMiddleware, orpc, permix } from '~/orpc'
+import { AiKeys } from '~/modules/billing'
+import { aiPermissionsMiddleware, orpc } from '~/orpc'
+import { requirePermissionMiddleware } from '~/orpc/permissions'
+import { Db } from '~/platform/db'
+import { runtime } from '~/runtime'
 
-import { chatSession } from '../../session'
-import { startChatTurn } from '../../turn'
+import { ChatSession } from '../../session'
+import { ChatTurn } from '../../turn'
 
 export const attachStream = orpc
   .use(aiPermissionsMiddleware)
-  .use(permix.checkMiddleware('ai.chat.use'))
+  .use(requirePermissionMiddleware('ai.chat.use'))
   .input(
-    type({
-      chatId: 'string.uuid.v7',
-      'effort?': chatEffort,
-      'fast?': 'boolean',
-      'model?': chatModelPick,
+    Schema.Struct({
+      chatId: Schema.String.check(Schema.isUUID(7)),
+      effort: Schema.optionalKey(chatEffort),
+      fast: Schema.optionalKey(Schema.Boolean),
+      model: Schema.optionalKey(chatModelPick),
     })
   )
-  .errors({ MODEL_UNAVAILABLE: { message: MODEL_UNAVAILABLE_MESSAGE } })
+  .errors({ [ModelUnavailable.code]: ModelUnavailable })
   .handler(async function* attachStream({ context, input }) {
-    const owned = await db.query.chats.findFirst({
-      columns: {
-        compactAt: true,
-        connectionResourceId: true,
-        parentChatId: true,
-        title: true,
-      },
-      where: { id: { eq: input.chatId }, userId: { eq: context.user.id } },
-    })
+    const stream = await runtime.runPromise(
+      Effect.gen(function* attachTurn() {
+        const db = yield* Db
+        const owned = yield* db.query.chats.findFirst({
+          columns: {
+            compactAt: true,
+            connectionResourceId: true,
+            parentChatId: true,
+            title: true,
+          },
+          where: {
+            id: { eq: input.chatId },
+            userId: { eq: context.user.id },
+          },
+        })
+        if (!owned) {
+          return null
+        }
 
-    if (!owned) {
-      return
-    }
+        const chatStream = yield* ChatStream
+        const active = yield* chatStream.resume(input.chatId)
+        if (active) {
+          return active
+        }
 
-    const active = await chatStream.resume(input.chatId)
-    if (active) {
-      yield* active
-      return
-    }
+        const aiKeys = yield* AiKeys
+        const payer = yield* aiKeys.payFor(context)
+        if (!payer) {
+          return null
+        }
 
-    const payer = await payForAi(context)
-    if (!payer) {
-      return
-    }
-
-    const restarted = await startChatTurn({
-      chat: {
-        compactAt: owned.compactAt ?? context.user.chatCompactAt ?? null,
-        connection: await chatSession.connection({
-          connectionResourceId: owned.connectionResourceId,
+        const session = yield* ChatSession
+        const chatTurn = yield* ChatTurn
+        const restarted = yield* chatTurn.start({
+          chat: {
+            compactAt: owned.compactAt ?? context.user.chatCompactAt ?? null,
+            connection: yield* session.connection({
+              connectionResourceId: owned.connectionResourceId,
+              userId: context.user.id,
+            }),
+            isSubagent: !!owned.parentChatId,
+            title: owned.title,
+          },
+          chatId: input.chatId,
+          payer,
+          settings: input,
           userId: context.user.id,
-        }),
-        isSubagent: !!owned.parentChatId,
-        title: owned.title,
-      },
-      chatId: input.chatId,
-      payer,
-      settings: input,
-      userId: context.user.id,
-    })
-    const racing = restarted ?? (await chatStream.resume(input.chatId))
-    if (racing) {
-      yield* racing
+        })
+        return restarted ?? (yield* chatStream.resume(input.chatId))
+      })
+    )
+    if (stream) {
+      yield* stream
     }
   })

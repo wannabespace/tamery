@@ -1,4 +1,4 @@
-import '@tamery/shared/arktype-config'
+import '@orpc/effect/extensions/effect'
 import { expect, mock, test } from 'bun:test'
 import process from 'node:process'
 
@@ -9,28 +9,21 @@ Object.assign(process.env, {
   ENCRYPTION_SECRET: 'test-encryption-secret-of-32-chars',
   USER_KEY_SECRET: 'test-user-key-secret-of-32-chars',
 })
-mock.module('@tamery/db', () => ({ db: {} }))
-mock.module('~/lib/redis', () => ({
-  redis: {},
-  redisSubscriber: { on: () => {} },
-}))
-mock.module('~/lib/workspace', () => ({
-  ensureDefaultWorkspace: {},
+mock.module('@tamery/db', () => ({ db: {}, relations: {} }))
+mock.module('~/modules/workspaces', () => ({
+  EncryptionKeys: {},
   inEditableWorkspace: {},
   inMemberWorkspace: {},
-  isWorkspaceEditor: {},
   publishToUsers: {},
-  publishToWorkspace: {},
+  Workspaces: {},
 }))
-mock.module('~/lib/encryption-key', () => ({ workspaceEncryptionKey: {} }))
-mock.module('~/lib/connection-string', () => ({ encryptConnectionString: {} }))
+mock.module('~/runtime', () => ({ runtime: {} }))
 const passThrough = os.middleware(({ next }) => next())
 mock.module('~/orpc', () => ({
   aiPermissionsMiddleware: passThrough,
   authMiddleware: passThrough,
   orpc: os,
   permissionsMiddleware: passThrough,
-  permix: { checkMiddleware: () => passThrough },
 }))
 
 const id = (n: number) => `0190a000-0000-7000-8000-00000000000${n}`
@@ -46,12 +39,12 @@ const [
 ] = await Promise.all([
   import('~/modules/chat/routers/chats/create'),
   import('~/modules/chat/routers/chats-messages/create'),
-  import('./connection-machines/create'),
-  import('./connections/create'),
-  import('./connections/update'),
-  import('./connections-resources/create'),
-  import('./queries/create'),
-  import('./schema-notes/create'),
+  import('~/modules/machines/routers/connection-machines/create'),
+  import('~/modules/connections/routers/connections/create'),
+  import('~/modules/connections/routers/connections/update'),
+  import('~/modules/connections/routers/connections-resources/create'),
+  import('~/modules/queries/routers/queries/create'),
+  import('~/modules/connections/routers/schema-notes/create'),
 ])
 const procedures = {
   'chats.create': [chats.create, { connectionResourceId: id(2), id: id(1) }],

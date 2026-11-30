@@ -1,13 +1,16 @@
 import type { AiKey } from '@tamery/ai/models'
 import { TAMERY_ACCOUNT } from '@tamery/ai/models'
 import type { AiUsageScope } from '@tamery/ai/usage'
-import { db } from '@tamery/db'
 import { aiKeys } from '@tamery/db/schema'
 import type { AiKeyProvider } from '@tamery/shared/ai-key'
 import { and, asc, eq } from 'drizzle-orm'
+import { Context, Effect, Layer } from 'effect'
 
-import { aiUsage } from './ai-usage'
-import { credits } from './credits'
+import { Db } from '~/platform/db'
+
+import { AiUsage } from './ai-usage'
+import { Credits } from './credits'
+import type { Subscription } from './subscription'
 
 const enabledFor = (userId: string) =>
   and(eq(aiKeys.userId, userId), eq(aiKeys.enabled, true))
@@ -15,38 +18,7 @@ const enabledFor = (userId: string) =>
 const ofProvider = (userId: string, provider: AiKeyProvider) =>
   and(eq(aiKeys.userId, userId), eq(aiKeys.provider, provider))
 
-export const aiKey = {
-  enabled: (userId: string): Promise<AiKey[]> =>
-    db
-      .select({ key: aiKeys.key, provider: aiKeys.provider })
-      .from(aiKeys)
-      .where(enabledFor(userId))
-      .orderBy(asc(aiKeys.createdAt)),
-  list: (userId: string) =>
-    db
-      .select({
-        enabled: aiKeys.enabled,
-        key: aiKeys.key,
-        provider: aiKeys.provider,
-      })
-      .from(aiKeys)
-      .where(eq(aiKeys.userId, userId))
-      .orderBy(asc(aiKeys.createdAt)),
-  remove: (userId: string, provider: AiKeyProvider) =>
-    db.delete(aiKeys).where(ofProvider(userId, provider)),
-  set: (userId: string, { key, provider }: AiKey) =>
-    db
-      .insert(aiKeys)
-      .values({ key, provider, userId })
-      .onConflictDoUpdate({
-        set: { key },
-        target: [aiKeys.userId, aiKeys.provider],
-      }),
-  setEnabled: (userId: string, provider: AiKeyProvider, enabled: boolean) =>
-    db.update(aiKeys).set({ enabled }).where(ofProvider(userId, provider)),
-}
-
-const getAiPayer = (keys: AiKey[]) => {
+const getAiPayer = (aiUsage: AiUsage['Service'], keys: AiKey[]) => {
   const [key = TAMERY_ACCOUNT] = keys
   const scoped = (scope: Omit<AiUsageScope, 'ownKey'>) => ({
     ...scope,
@@ -66,16 +38,59 @@ const getAiPayer = (keys: AiKey[]) => {
 
 export type AiPayer = ReturnType<typeof getAiPayer>
 
-// WARN: Pays with the keys permissions were checked against, so a key turned off since never bills Tamery.
-export const payForAi = async (context: {
-  aiKeys: AiKey[]
-  subscription: Parameters<typeof credits.canUseAi>[1]
-  user: { id: string }
-}) => {
-  if (context.aiKeys.length > 0) {
-    return getAiPayer(context.aiKeys)
+const make = Effect.gen(function* makeAiKeys() {
+  const db = yield* Db
+  const credits = yield* Credits
+  const aiUsage = yield* AiUsage
+
+  return {
+    enabled: (userId: string) =>
+      db
+        .select({ key: aiKeys.key, provider: aiKeys.provider })
+        .from(aiKeys)
+        .where(enabledFor(userId))
+        .orderBy(asc(aiKeys.createdAt)),
+    list: (userId: string) =>
+      db
+        .select({
+          enabled: aiKeys.enabled,
+          key: aiKeys.key,
+          provider: aiKeys.provider,
+        })
+        .from(aiKeys)
+        .where(eq(aiKeys.userId, userId))
+        .orderBy(asc(aiKeys.createdAt)),
+    // WARN: Pays with the keys permissions were checked against, so a key turned off since never bills Tamery.
+    payFor: Effect.fn(function* payFor(context: {
+      aiKeys: AiKey[]
+      subscription: Subscription
+      user: { id: string }
+    }) {
+      if (context.aiKeys.length > 0) {
+        return getAiPayer(aiUsage, context.aiKeys)
+      }
+      return (yield* credits.canUseAi(context.user.id, context.subscription))
+        ? getAiPayer(aiUsage, [])
+        : null
+    }),
+    remove: (userId: string, provider: AiKeyProvider) =>
+      db.delete(aiKeys).where(ofProvider(userId, provider)),
+    set: (userId: string, { key, provider }: AiKey) =>
+      db
+        .insert(aiKeys)
+        .values({ key, provider, userId })
+        .onConflictDoUpdate({
+          set: { key },
+          target: [aiKeys.userId, aiKeys.provider],
+        }),
+    setEnabled: (userId: string, provider: AiKeyProvider, enabled: boolean) =>
+      db.update(aiKeys).set({ enabled }).where(ofProvider(userId, provider)),
   }
-  return (await credits.canUseAi(context.user.id, context.subscription))
-    ? getAiPayer([])
-    : null
+})
+
+export class AiKeys extends Context.Service<
+  AiKeys,
+  Effect.Success<typeof make>
+>()('billing/AiKeys') {
+  static readonly layer = Layer.effect(this, make)
 }

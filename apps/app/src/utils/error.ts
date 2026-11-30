@@ -1,4 +1,4 @@
-import { COMMON_ERROR_STATUS_MAP, ORPCError } from '@orpc/client'
+import { ORPCError, ResponseError } from '@orpc/client'
 import {
   PROXY_ERROR_MESSAGE,
   SESSION_EXPIRED_MESSAGE,
@@ -22,11 +22,11 @@ export const isSessionExpiredError = (error: unknown) =>
     error.status === 401) ||
   hasErrorCode(error, 'UNAUTHORIZED')
 
-const errorStatus: Record<string, number | undefined> = COMMON_ERROR_STATUS_MAP
-
 export const isServerError = (error: unknown) =>
   error instanceof ORPCError
-    ? (errorStatus[error.code] ?? 500) >= 500
+    ? (error.cause instanceof ResponseError
+        ? error.cause.response.status
+        : 500) >= 500
     : typeof error === 'object' &&
       error !== null &&
       'status' in error &&

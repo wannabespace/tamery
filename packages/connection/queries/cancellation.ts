@@ -1,41 +1,84 @@
-import { handleQueryError } from '.'
+import type { Dialect } from '@tamery/shared/enums/connection-type'
+import { Cause, Context, Effect, Exit, Fiber, FiberMap, Layer } from 'effect'
 
-const running = new Map<string, () => Promise<unknown>>()
+import type { DriverError } from '../errors/errors'
+import { isDriverError } from '../errors/errors'
+import { toDriverError } from '../errors/to-driver-error'
+import { driverCall } from './driver'
 
 const key = (connectionString: string, queryId: string) =>
   `${connectionString}\n${queryId}`
 
-export const cancellable = async <T>(
-  {
-    cancel,
-    connectionString,
-    queryId,
-  }: {
-    cancel: () => Promise<unknown>
-    connectionString: string
-    queryId?: string
-  },
-  run: () => Promise<T>
-) => {
-  if (!queryId) {
-    return run()
-  }
-  running.set(key(connectionString, queryId), cancel)
-  try {
-    return await run()
-  } finally {
-    running.delete(key(connectionString, queryId))
-  }
-}
+const make = Effect.gen(function* makeRunningQueries() {
+  const running = yield* FiberMap.make<string>()
+  const watch = yield* FiberMap.runtime(running)()
 
-export const cancel = handleQueryError(
-  async ({
+  // WARN: The caller reads the driver's promise, not the fiber: the driver's own cancel error ("canceling statement due to user request") is the answer, and the connection is free only once that promise settles, so an interrupted caller sends the cancel and still waits for it before its scope releases the connection.
+  const run = <A>(
+    dialect: Dialect,
+    {
+      cancel,
+      connectionString,
+      queryId,
+    }: {
+      cancel: Effect.Effect<void, DriverError>
+      connectionString: string
+      queryId?: string
+    },
+    start: () => Promise<A>
+  ) =>
+    Effect.uninterruptibleMask((restore) => {
+      const id = queryId && key(connectionString, queryId)
+      // WARN: Checked, started and registered in one synchronous step: a second run of an id that is still running would otherwise take over the first one's cancel.
+      if (id && FiberMap.hasUnsafe(running, id)) {
+        return Effect.fail(
+          toDriverError(dialect, new Error('This query is already running.'))
+        )
+      }
+      const pending = start()
+      const settled = Effect.promise(() => Promise.allSettled([pending]))
+      const answer = restore(driverCall(dialect, () => pending))
+      if (!id) {
+        return answer.pipe(Effect.ensuring(settled))
+      }
+      const query = watch(
+        id,
+        settled.pipe(Effect.onInterrupt(() => Effect.orDie(cancel)))
+      )
+      return answer.pipe(
+        Effect.onInterrupt(() => FiberMap.remove(running, id)),
+        Effect.ensuring(Fiber.await(query)),
+        Effect.ensuring(settled)
+      )
+    })
+
+  const cancel = Effect.fn(function* cancel({
     connectionString,
     queryId,
   }: {
     connectionString: string
     queryId: string
-  }) => {
-    await running.get(key(connectionString, queryId))?.()
-  }
-)
+  }) {
+    const query = FiberMap.getUnsafe(running, key(connectionString, queryId))
+    if (query._tag === 'None') {
+      return
+    }
+    yield* Fiber.interrupt(query.value)
+    const exit = yield* Fiber.await(query.value)
+    if (Exit.isFailure(exit) && Cause.hasDies(exit.cause)) {
+      const defect = Cause.squash(exit.cause)
+      return yield* isDriverError(defect)
+        ? Effect.fail(defect)
+        : Effect.die(defect)
+    }
+  })
+
+  return { cancel, run }
+})
+
+export class RunningQueries extends Context.Service<
+  RunningQueries,
+  Effect.Success<typeof make>
+>()('connection/RunningQueries') {
+  static readonly layer = Layer.effect(this, make)
+}

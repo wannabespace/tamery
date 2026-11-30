@@ -1,34 +1,42 @@
-import { db } from '@tamery/db'
 import { chats, chatsMessages } from '@tamery/db/schema'
-import { type } from 'arktype'
 import { and, eq, inArray, or } from 'drizzle-orm'
+import { Effect, Schema, SchemaTransformation } from 'effect'
 
-import { orpc, aiPermissionsMiddleware, permix } from '~/orpc'
+import { aiPermissionsMiddleware, orpc } from '~/orpc'
+import { requirePermission } from '~/orpc/permissions'
+import { Db } from '~/platform/db'
 
-import { publisher } from './events'
+import { chatsMessagesPublisher } from '../../publishers'
 
-const removeInput = type({
-  chatId: 'string.uuid.v7',
-  id: 'string.uuid.v7',
+const removeInput = Schema.Struct({
+  chatId: Schema.String.check(Schema.isUUID(7)),
+  id: Schema.String.check(Schema.isUUID(7)),
 })
 
 export const remove = orpc
   .use(aiPermissionsMiddleware)
-  .use(permix.checkMiddleware('ai.chat.use'))
   .input(
-    type
-      .or(removeInput, removeInput.array())
-      .pipe((data) => (Array.isArray(data) ? data : [data]))
+    Schema.Union([removeInput, Schema.Array(removeInput)]).pipe(
+      Schema.decodeTo(
+        Schema.Array(removeInput),
+        SchemaTransformation.transform({
+          decode: (data) => ('id' in data ? [data] : data),
+          encode: (data) => data,
+        })
+      )
+    )
   )
   .errors({
     BAD_REQUEST: { message: 'No chat messages to remove' },
   })
-  .handler(async ({ context, errors, input }) => {
+  .effect(function* removeHandler({ context, errors, input }) {
+    yield* requirePermission('ai.chat.use')
     if (input.length === 0) {
-      throw errors.BAD_REQUEST()
+      return yield* Effect.fail(errors.BAD_REQUEST())
     }
 
-    const toRemove = await db
+    const db = yield* Db
+    const toRemove = yield* db
       .select({ id: chatsMessages.id })
       .from(chatsMessages)
       .innerJoin(chats, eq(chatsMessages.chatId, chats.id))
@@ -46,15 +54,16 @@ export const remove = orpc
         )
       )
 
-    await db.delete(chatsMessages).where(
+    yield* db.delete(chatsMessages).where(
       inArray(
         chatsMessages.id,
         toRemove.map((item) => item.id)
       )
     )
 
+    const events = yield* chatsMessagesPublisher
     for (const item of toRemove) {
-      publisher.publish(context.user.id, {
+      events.publish(context.user.id, {
         key: item.id,
         type: 'delete',
       })

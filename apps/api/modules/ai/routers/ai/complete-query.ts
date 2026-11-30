@@ -2,37 +2,44 @@ import { completeQuery as runCompleteQuery } from '@tamery/ai/features'
 import { AI_QUERY_LIMITS } from '@tamery/ai/limits'
 import { AiFeature } from '@tamery/ai/usage'
 import { ConnectionType } from '@tamery/shared/enums/connection-type'
-import { type } from 'arktype'
+import { AiBudgetSpent } from '@tamery/shared/errors/billing'
+import { Effect, Schema } from 'effect'
 
-import { aiUsage } from '~/modules/billing/ai-usage'
-import { usage } from '~/modules/billing/usage'
+import { AiUsage, Usage } from '~/modules/billing'
 import { orpc, permissionsMiddleware } from '~/orpc'
+import { BackgroundWork } from '~/platform/background'
 
 export const completeQuery = orpc
   .use(permissionsMiddleware)
+  .errors({ [AiBudgetSpent.code]: AiBudgetSpent })
   .input(
-    type({
-      context: `string <= ${AI_QUERY_LIMITS.context}`,
-      prefix: `string <= ${AI_QUERY_LIMITS.query}`,
-      suffix: `string <= ${AI_QUERY_LIMITS.query}`,
-      type: type.valueOf(ConnectionType),
+    Schema.Struct({
+      context: Schema.String.check(Schema.isMaxLength(AI_QUERY_LIMITS.context)),
+      prefix: Schema.String.check(Schema.isMaxLength(AI_QUERY_LIMITS.query)),
+      suffix: Schema.String.check(Schema.isMaxLength(AI_QUERY_LIMITS.query)),
+      type: Schema.Enum(ConnectionType),
     })
   )
-  .handler(({ context, input, signal }) => {
+  .effect(function* completeQueryHandler({ context, input, signal }) {
     const scope = {
       feature: AiFeature.CompleteQuery,
       ownKey: false,
       userId: context.user.id,
     }
-    return usage.metered(context, 'complete', () =>
+    const aiUsage = yield* AiUsage
+    const background = yield* BackgroundWork
+    const usage = yield* Usage
+    return yield* usage.metered(context, 'complete', () =>
       runCompleteQuery({
         connectionType: input.type,
         context: input.context,
         onUsage: (modelId, modelUsage, providerCost) =>
-          aiUsage.record(scope, modelId, modelUsage, providerCost),
+          background.fork(
+            aiUsage.record(scope, modelId, modelUsage, providerCost)
+          ),
         prefix: input.prefix,
         signal,
         suffix: input.suffix,
-      })
+      }).pipe(Effect.orDie)
     )
   })

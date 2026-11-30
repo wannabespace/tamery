@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { readdirSync } from 'node:fs'
 
-import { type } from 'arktype'
+import { z } from 'zod'
 
 const MIGRATIONS = new URL('../migrations/', import.meta.url)
 const KEEP_DELETED_RECORD_TRIGGER =
@@ -23,13 +23,13 @@ const TABLES_NOT_KEPT = [
   'verifications',
 ]
 
-const snapshot = type({
-  ddl: type({ entityType: 'string', name: 'string' }).array(),
+const snapshot = z.object({
+  ddl: z.array(z.object({ entityType: z.string(), name: z.string() })),
 })
 
 test('every table keeps its deleted rows or is listed as left out', async () => {
   const migrations = readdirSync(MIGRATIONS).toSorted()
-  const latest = snapshot.assert(
+  const latest = snapshot.parse(
     await Bun.file(
       new URL(`${migrations.at(-1)}/snapshot.json`, MIGRATIONS)
     ).json()

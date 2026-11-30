@@ -4,6 +4,7 @@ import { ORPCError } from '@orpc/client'
 import { PROXY_ERROR_MESSAGE } from '@tamery/shared/constants'
 import { noop } from '@tamery/shared/utils'
 import { QueryObserver } from '@tanstack/react-query'
+import { Effect, Layer, ManagedRuntime, Redacted } from 'effect'
 
 const capture = mock()
 const network = { online: true }
@@ -16,9 +17,14 @@ mock.module('~/lib/posthog', () => ({ posthog: { capture } }))
 mock.module('~/core/collections', () => ({
   getCollections: () => ({
     connectionStringsCollection: {
-      utils: { decrypt: () => Promise.resolve(stored.connectionString) },
+      utils: {
+        decrypt: () => Effect.succeed(Redacted.make(stored.connectionString)),
+      },
     },
   }),
+}))
+mock.module('~/lib/runtime', () => ({
+  runtime: ManagedRuntime.make(Layer.empty),
 }))
 mock.module('~/store', () => ({ useIsOnline: () => network.online }))
 Object.assign(globalThis, { window: {} })

@@ -8,9 +8,9 @@ import {
   redirect,
   useRouter,
 } from '@tanstack/react-router'
-import { type } from 'arktype'
 import { useState } from 'react'
 import { toast } from 'sonner'
+import { z } from 'zod'
 
 import { authClient } from '~/lib/auth'
 import { handleError } from '~/utils/error'
@@ -20,8 +20,8 @@ import { sendSignInCode, useFinishSignIn } from './-lib/sign-in'
 
 const { useSearch } = getRouteApi('/_auth/email-code')
 
-const twoFactorRedirectSchema = type({
-  twoFactorRedirect: 'true',
+const twoFactorRedirectSchema = z.object({
+  twoFactorRedirect: z.literal(true),
 })
 
 const EmailCodePage = () => {
@@ -50,7 +50,7 @@ const EmailCodePage = () => {
       return data
     },
     onSuccess: async (data) => {
-      if (twoFactorRedirectSchema.allows(data)) {
+      if (twoFactorRedirectSchema.safeParse(data).success) {
         await router.navigate({ to: '/two-factor', search: { redirectPath } })
       } else if (data.user.name) {
         await finishSignIn()
@@ -112,8 +112,8 @@ const EmailCodePage = () => {
 
 export const Route = createFileRoute('/_auth/email-code')({
   component: EmailCodePage,
-  validateSearch: type({
-    email: 'string.email',
+  validateSearch: z.object({
+    email: z.email(),
   }),
   loader: async () => {
     const { data } = await authClient.getSession()

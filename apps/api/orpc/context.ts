@@ -1,6 +1,7 @@
 import type { Context as HonoContext } from 'hono'
 import { UAParser } from 'ua-parser-js'
 
+import { services } from '~/runtime'
 import type { AppVariables } from '~/variables'
 
 export const createContext = (c: HonoContext<{ Variables: AppVariables }>) => {
@@ -15,6 +16,7 @@ export const createContext = (c: HonoContext<{ Variables: AppVariables }>) => {
       c.set('logEvent', { ...c.get('logEvent'), ...data })
     },
     clientId: c.req.header('x-client-id'),
+    'effect/context': services,
     headers: c.req.raw.headers,
     isAppOutdated,
     isDesktop: c.req.header('x-desktop') === 'true',

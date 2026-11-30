@@ -8,12 +8,12 @@ import { engineName } from '~/core/catalog/engine-name'
 import { useConnectionContext } from '~/core/connection/route'
 import { createTableQuery } from '~/core/queries/tables/create'
 import { resourceTablesAndSchemasQueryOptions } from '~/core/queries/tables/list'
-import { connectionResourceToQueryParams } from '~/core/runtime/query'
 import type { TableDialogRequest } from '~/core/table/table-dialog'
 import { TableDialog } from '~/core/table/table-dialog'
 import { openTab } from '~/core/tabs/actions'
 import { tableTabId } from '~/core/tabs/ids'
 import { queryClient } from '~/lib/query-client'
+import { runtime } from '~/lib/runtime'
 
 export const createTableDialogRef = createRef<{
   create: (schema?: string) => void
@@ -42,18 +42,20 @@ export const CreateTableDialog = () => {
       schema: string
       table: string
     }) => {
-      await createTableQuery({
-        columns: [
-          {
-            name: engineName(dialect, 'id'),
-            nullable: false,
-            primaryKey: true,
-            type: getCapabilities(dialect).columnTypes.id,
-          },
-        ],
-        schema,
-        table,
-      }).run(await connectionResourceToQueryParams(connectionResource))
+      await runtime.runPromise(
+        createTableQuery({
+          columns: [
+            {
+              name: engineName(dialect, 'id'),
+              nullable: false,
+              primaryKey: true,
+              type: getCapabilities(dialect).columnTypes.id,
+            },
+          ],
+          schema,
+          table,
+        }).runOn(connectionResource)
+      )
     },
     onSuccess: async (_, { schema, table }) => {
       setRequest(null)

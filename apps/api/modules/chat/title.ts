@@ -2,51 +2,70 @@ import { generateChatTitle } from '@tamery/ai/features'
 import type { AppUIMessage } from '@tamery/ai/message'
 import { logProviderError } from '@tamery/ai/provider-error'
 import { AiFeature } from '@tamery/ai/usage'
-import { db } from '@tamery/db'
 import { chats } from '@tamery/db/schema'
 import { redactSecrets } from '@tamery/shared/sanitize-log'
 import { and, eq, isNull } from 'drizzle-orm'
+import { Cause, Context, Effect, Layer } from 'effect'
 
-import type { AiPayer } from '~/modules/billing/ai-key'
+import type { AiPayer } from '~/modules/billing'
+import { Db } from '~/platform/db'
 
-import { publisher as chatsPublisher } from './routers/chats/events'
+import { chatsPublisher } from './publishers'
 
-export const persistChatTitle = async (data: {
-  chatId: string
-  messages: AppUIMessage[]
-  payer: AiPayer
-  userId: string
-}) => {
-  try {
-    const title = await generateChatTitle({
-      key: data.payer.key,
-      messages: data.messages,
-      telemetry: data.payer.telemetry({
-        chatId: data.chatId,
-        feature: AiFeature.ChatTitle,
-        userId: data.userId,
-      }),
-    })
-    if (!title) {
-      return
-    }
+const make = Effect.gen(function* makeChatTitle() {
+  const db = yield* Db
+  const chatEvents = yield* chatsPublisher
 
-    const [updated] = await db
-      .update(chats)
-      .set({ title: redactSecrets(title) })
-      .where(
-        and(
-          eq(chats.id, data.chatId),
-          eq(chats.userId, data.userId),
-          isNull(chats.title)
+  return {
+    persist: (data: {
+      chatId: string
+      messages: AppUIMessage[]
+      payer: AiPayer
+      userId: string
+    }) =>
+      Effect.gen(function* persistChatTitle() {
+        const title = yield* generateChatTitle({
+          key: data.payer.key,
+          messages: data.messages,
+          telemetry: data.payer.telemetry({
+            chatId: data.chatId,
+            feature: AiFeature.ChatTitle,
+            userId: data.userId,
+          }),
+        })
+        if (!title) {
+          return
+        }
+
+        const [updated] = yield* db
+          .update(chats)
+          .set({ title: redactSecrets(title) })
+          .where(
+            and(
+              eq(chats.id, data.chatId),
+              eq(chats.userId, data.userId),
+              isNull(chats.title)
+            )
+          )
+          .returning()
+
+        if (updated) {
+          chatEvents.publish(data.userId, {
+            type: 'update',
+            value: updated,
+          })
+        }
+      }).pipe(
+        Effect.catchCause((cause) =>
+          logProviderError(`chat title ${data.chatId}`, Cause.squash(cause))
         )
-      )
-      .returning()
-
-    if (updated) {
-      chatsPublisher.publish(data.userId, { type: 'update', value: updated })
-    }
-  } catch (error) {
-    logProviderError(`chat title ${data.chatId}`, error)
+      ),
   }
+})
+
+export class ChatTitle extends Context.Service<
+  ChatTitle,
+  Effect.Success<typeof make>
+>()('chat/ChatTitle') {
+  static readonly layer = Layer.effect(this, make)
 }

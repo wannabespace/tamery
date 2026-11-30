@@ -1,24 +1,22 @@
 import { Dialect } from '@tamery/shared/enums/connection-type'
 import { unsupported } from '@tamery/shared/unsupported'
 import { queryOptions } from '@tanstack/react-query'
-import { type } from 'arktype'
+import { z } from 'zod'
 
 import { getCapabilities } from '~/core/catalog/capabilities'
 import type { ConnectionResource } from '~/core/connection/sync'
-import {
-  connectionResourceToQueryParams,
-  createQuery,
-} from '~/core/runtime/query'
+import { createQuery } from '~/core/runtime/query'
+import { runtime } from '~/lib/runtime'
 
 import { ALL_TABLES } from './shape'
 
-export const privilegeType = type({
-  grantable: 'boolean',
-  grantee: 'string',
-  name: 'string',
-  privilege: 'string',
-  schema: 'string',
-  table: 'string',
+export const privilegeType = z.object({
+  grantable: z.boolean(),
+  grantee: z.string(),
+  name: z.string(),
+  privilege: z.string(),
+  schema: z.string(),
+  table: z.string(),
 })
 
 const query = createQuery({
@@ -82,7 +80,7 @@ export const resourcePrivilegesQueryOptions = ({
   connectionResource: ConnectionResource
 }) =>
   queryOptions({
-    queryFn: async () =>
-      query.run(await connectionResourceToQueryParams(connectionResource)),
+    queryFn: ({ signal }) =>
+      runtime.runPromise(query.runOn(connectionResource), { signal }),
     queryKey: ['connection-resource', connectionResource.id, 'privileges'],
   })

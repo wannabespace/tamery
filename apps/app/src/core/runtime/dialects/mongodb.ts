@@ -4,8 +4,11 @@ import { describeConnectionString } from '@tamery/connection/utils'
 import { toShell } from '@tamery/mongo/shell'
 import { Dialect } from '@tamery/shared/enums/connection-type'
 import { toError } from '@tamery/shared/utils'
+import { Effect } from 'effect'
 import type { TransactionSettings } from 'kysely'
 import { memoize } from 'memoza'
+
+import { runtime } from '~/lib/runtime'
 
 import { createStatementRunner } from './driver'
 import type { DialectOptions } from './transport'
@@ -114,9 +117,13 @@ const createMongoDatabase = (
 
   const execute: Execute = async (text) => {
     try {
-      const { result } = await run(
-        { query: text, queryId: crypto.randomUUID(), values: [] },
-        txId ?? options.txId ?? null
+      // WARN: Builders call this with promises, so each statement runs on the app runtime; `signal` is the run's own (`createQuery`), and aborting it interrupts the statement.
+      const { result } = await runtime.runPromise(
+        run(
+          { query: text, queryId: crypto.randomUUID(), values: [] },
+          txId ?? options.txId ?? null
+        ),
+        { signal: options.signal }
       )
       return result
     } catch (error) {
@@ -149,22 +156,25 @@ const createMongoDatabase = (
       '',
     run: execute,
     transaction: ({ commit = true, ...settings } = {}) => ({
-      execute: async (scope) => {
-        const { txId: transactionId } =
-          await provider.beginTransaction(settings)
-        try {
-          const result = await scope(
-            createMongoDatabase(options, transactionId)
-          )
-          await (commit
-            ? provider.commitTransaction({ txId: transactionId })
-            : provider.rollbackTransaction({ txId: transactionId }))
-          return result
-        } catch (error) {
-          await provider.rollbackTransaction({ txId: transactionId })
-          throw error
-        }
-      },
+      execute: (scope) =>
+        runtime.runPromise(
+          Effect.gen(function* runMongoTransaction() {
+            const { txId: transactionId } =
+              yield* provider.beginTransaction(settings)
+            const end = { txId: transactionId }
+            return yield* Effect.tryPromise({
+              catch: toError,
+              try: () => scope(createMongoDatabase(options, transactionId)),
+            }).pipe(
+              Effect.tap(() =>
+                commit
+                  ? provider.commitTransaction(end)
+                  : provider.rollbackTransaction(end)
+              ),
+              Effect.tapError(() => provider.rollbackTransaction(end))
+            )
+          })
+        ),
     }),
   }
 }

@@ -1,10 +1,11 @@
 import { defineRelationsPart } from 'drizzle-orm'
+import * as d from 'drizzle-orm/pg-core'
 import {
   createInsertSchema,
   createSelectSchema,
   createUpdateSchema,
-} from 'drizzle-orm/arktype'
-import * as d from 'drizzle-orm/pg-core'
+} from 'drizzle-orm/zod'
+import { z } from 'zod'
 
 import { baseTable } from '../base-table'
 import { encryptedText } from '../utils'
@@ -29,9 +30,11 @@ export const queries = d.snakeCase.table(
   (t) => [d.index().on(t.userId), d.index().on(t.connectionResourceId)]
 )
 
-export const queriesSelectSchema = createSelectSchema(queries)
-export const queriesInsertSchema = createInsertSchema(queries)
-export const queriesUpdateSchema = createUpdateSchema(queries)
+const queriesColumns = { query: () => z.string() }
+
+export const queriesSelectSchema = createSelectSchema(queries, queriesColumns)
+export const queriesInsertSchema = createInsertSchema(queries, queriesColumns)
+export const queriesUpdateSchema = createUpdateSchema(queries, queriesColumns)
 
 export const queriesRelations = defineRelationsPart(
   { connectionsResources, queries, users },

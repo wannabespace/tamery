@@ -1,15 +1,19 @@
-import type { ConfirmHostKey } from '@tamery/connection/ssh/host-key'
+import { Effect } from 'effect'
 import type { MessageBoxOptions } from 'electron'
 import { BrowserWindow, dialog } from 'electron'
 
 const TRUST = 0
 const CANCEL = 1
 
-export const confirmHostKey: ConfirmHostKey = async ({
+export const confirmHostKey = Effect.fn(function* confirmHostKey({
   fingerprint,
   host,
   keyType,
-}) => {
+}: {
+  fingerprint: string
+  host: string
+  keyType: string
+}) {
   const options: MessageBoxOptions = {
     buttons: ['Trust and Connect', 'Cancel'],
     cancelId: CANCEL,
@@ -19,8 +23,10 @@ export const confirmHostKey: ConfirmHostKey = async ({
     type: 'warning',
   }
   const window = BrowserWindow.getFocusedWindow()
-  const { response } = window
-    ? await dialog.showMessageBox(window, options)
-    : await dialog.showMessageBox(options)
+  const { response } = yield* Effect.promise(() =>
+    window
+      ? dialog.showMessageBox(window, options)
+      : dialog.showMessageBox(options)
+  )
   return response === TRUST
-}
+})

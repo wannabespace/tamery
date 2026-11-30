@@ -1,6 +1,7 @@
 import { pick } from '@tamery/shared/utils'
 import { EDITOR_ROLES } from '@tamery/shared/workspace'
 import { useMutation } from '@tanstack/react-query'
+import { Effect, Redacted } from 'effect'
 import { toast } from 'sonner'
 
 import { useCollections } from '~/core/collections'
@@ -9,6 +10,7 @@ import type { Connection } from '~/core/connection/sync'
 import { defaultRunsOn } from '~/core/runtime/machine/pairing'
 import { useActiveWorkspace } from '~/core/workspace/hooks'
 import { orpc } from '~/lib/orpc'
+import { runtime } from '~/lib/runtime'
 import { useIsOnline } from '~/store'
 
 export const useConnectionTransfer = (connection: Connection) => {
@@ -27,19 +29,29 @@ export const useConnectionTransfer = (connection: Connection) => {
 
   const copyTo = useMutation({
     meta: { event: 'connection_copied' },
-    mutationFn: async (workspaceId: string) =>
-      createConnection({
-        ...pick(connection, ['color', 'label', 'provider', 'syncType', 'type']),
-        connectionString: await connectionStringsCollection.utils.decrypt(
-          connection.id
-        ),
-        name:
-          workspaceId === connection.workspaceId
-            ? `${connection.name} copy`
-            : connection.name,
-        runsOn: defaultRunsOn(),
-        workspaceId,
-      }),
+    mutationFn: (workspaceId: string) =>
+      runtime.runPromise(
+        Effect.andThen(
+          connectionStringsCollection.utils.decrypt(connection.id),
+          (connectionString) =>
+            createConnection({
+              ...pick(connection, [
+                'color',
+                'label',
+                'provider',
+                'syncType',
+                'type',
+              ]),
+              connectionString: Redacted.value(connectionString),
+              name:
+                workspaceId === connection.workspaceId
+                  ? `${connection.name} copy`
+                  : connection.name,
+              runsOn: defaultRunsOn(),
+              workspaceId,
+            })
+        )
+      ),
     onError: (copyError) => toast.error(copyError.message),
     onSuccess: () => toast.success('Connection copied'),
   })

@@ -7,6 +7,7 @@ import {
 } from '@tamery/connection/diagnose'
 import type { ConnectionPatch, Diagnosis } from '@tamery/connection/diagnosis'
 import { getDiagnosisRequest } from '@tamery/connection/diagnosis-request'
+import { isDriverError } from '@tamery/connection/errors/errors'
 import { getSslOptions } from '@tamery/connection/ssl/setting'
 import {
   Alert,
@@ -63,6 +64,7 @@ export const TestAlert = ({
   const isOnline = useIsOnline()
   const context = {
     desktop: !!window.electron,
+    error: isDriverError(error) ? error : undefined,
     message: error.message,
     online: failedAttempt(error).online,
     parts,

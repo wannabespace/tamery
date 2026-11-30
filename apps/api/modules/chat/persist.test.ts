@@ -1,5 +1,12 @@
 import { expect, mock, test } from 'bun:test'
 
+import { relations } from '@tamery/db'
+import { drizzle } from 'drizzle-orm/node-postgres'
+import { Effect, Layer, ManagedRuntime } from 'effect'
+
+import { Db } from '~/platform/db'
+import { Publisher } from '~/platform/publisher'
+
 const call = {
   input: { statement: 'select 1' },
   state: 'input-available',
@@ -8,46 +15,58 @@ const call = {
 }
 const stored = [{ id: 'part-1', order: 0, part: call }]
 const updates: unknown[] = []
-const tx = {
+const lookups: { params: unknown[] }[] = []
+const built = drizzle.mock({ relations })
+const query = {
+  query: {
+    chatsMessages: {
+      findFirst: (
+        config: Parameters<typeof built.query.chatsMessages.findFirst>[0]
+      ) => {
+        lookups.push(built.query.chatsMessages.findFirst(config).toSQL())
+        return Effect.void
+      },
+    },
+  },
+  select: () => ({
+    from: () => ({
+      innerJoin: () => ({ where: () => Effect.succeed(stored) }),
+    }),
+  }),
   update: () => ({
     set: (value: unknown) => {
       updates.push(value)
-      return { where: () => ({ returning: () => Promise.resolve([]) }) }
+      return { where: () => ({ returning: () => Effect.succeed([]) }) }
     },
   }),
 }
-mock.module('@tamery/db', () => ({
-  db: {
-    select: () => ({
-      from: () => ({
-        innerJoin: () => ({ where: () => Promise.resolve(stored) }),
-      }),
-    }),
-    transaction: (run: (t: typeof tx) => unknown) => run(tx),
-  },
-}))
-mock.module('@tamery/db/schema', () => ({
-  chats: {},
-  chatsMessages: {},
-  chatsMessagesParts: {},
-}))
-mock.module('./attachments', () => ({ attachments: {} }))
-mock.module('./compaction', () => ({ chatCompaction: {} }))
-mock.module('./routers/chats-messages-parts/events', () => ({
-  publisher: { publish: mock() },
-}))
-mock.module('./routers/chats-messages/events', () => ({
-  publisher: { publish: mock() },
-}))
 
-const { chatPersist } = await import('./persist')
+const { ChatCompaction } = await import('./compaction')
+const { ChatPersist } = await import('./persist')
+
+const chatPersist = await ManagedRuntime.make(
+  ChatPersist.layer.pipe(
+    Layer.provide(
+      Layer.mergeAll(
+        Layer.succeed(Db, {
+          ...query,
+          transaction: (run: () => unknown) => run(),
+        } as never),
+        Layer.succeed(ChatCompaction, {} as never),
+        Layer.succeed(Publisher, () => ({ publish: mock() }) as never)
+      )
+    )
+  )
+).runPromise(ChatPersist)
 
 const answer = (part: object) =>
-  chatPersist.persistToolOutputs({
-    chatId: 'chat',
-    message: { id: 'message', parts: [part], role: 'assistant' } as never,
-    userId: 'user',
-  })
+  Effect.runPromise(
+    chatPersist.persistToolOutputs({
+      chatId: 'chat',
+      message: { id: 'message', parts: [part], role: 'assistant' } as never,
+      userId: 'user',
+    })
+  )
 
 test('a window fills in a tool call output and never its input', async () => {
   const output = { ...call, output: { rows: [] }, state: 'output-available' }
@@ -58,4 +77,18 @@ test('a window fills in a tool call output and never its input', async () => {
 
   await answer(output)
   expect(updates).toEqual([{ part: output }])
+})
+
+const stop = (messageId?: string) =>
+  Effect.runPromise(
+    chatPersist.markStopped({ chatId: 'chat', messageId, userId: 'user' })
+  )
+
+test('a stop before the turn knows its question flags the latest one', async () => {
+  await stop()
+  await stop('asked')
+  expect(lookups.map(({ params }) => params)).toEqual([
+    ['chat', 'user', 1],
+    ['chat', 'asked', 'user', 1],
+  ])
 })

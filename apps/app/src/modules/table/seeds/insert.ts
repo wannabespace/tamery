@@ -9,6 +9,7 @@ import {
   transaction,
 } from '~/core/runtime/query'
 import type { Column } from '~/core/table/cell/utils'
+import { runtime } from '~/lib/runtime'
 
 import { generateRows } from '.'
 import type { Generator } from './registry'
@@ -31,19 +32,23 @@ export const insertSeedRows = async ({
   schema: string
   table: string
 }) => {
-  const queryParams = await connectionResourceToQueryParams(connectionResource)
+  const queryParams = await runtime.runPromise(
+    connectionResourceToQueryParams(connectionResource)
+  )
 
   const referenceData = Object.fromEntries(
     await Promise.all(
       columns.flatMap(({ foreign, id }) =>
         foreign && columnGenerators[id]?.generatorId === REFERENCE_GENERATOR
           ? [
-              distinctQuery({
-                column: foreign.column,
-                schema: foreign.schema,
-                table: foreign.table,
-              })
-                .run(queryParams)
+              runtime
+                .runPromise(
+                  distinctQuery({
+                    column: foreign.column,
+                    schema: foreign.schema,
+                    table: foreign.table,
+                  }).run(queryParams)
+                )
                 .then(
                   (rows) =>
                     [id, rows.map((row) => row[foreign.column])] as const
@@ -69,12 +74,14 @@ export const insertSeedRows = async ({
   await transaction(queryParams).execute(async (tx) => {
     for (let index = 0; index < rows.length; index += batchSize) {
       // oxlint-disable-next-line no-await-in-loop -- batches share one transaction connection
-      await insertQuery({
-        columns,
-        rows: rows.slice(index, index + batchSize),
-        schema,
-        table,
-      }).run(queryParams, tx)
+      await runtime.runPromise(
+        insertQuery({
+          columns,
+          rows: rows.slice(index, index + batchSize),
+          schema,
+          table,
+        }).run(queryParams, tx)
+      )
     }
   })
 }

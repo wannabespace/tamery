@@ -60,7 +60,7 @@
 
 - **One form per thing**: editing opens the filled-in creation form, never a second form or dialog; a form grows from its fields' values, never a mode switch.
 - **Forms are `useAppForm` + kit `Form`**, never `useState`s or a raw `<form>` (browser bubbles preempt the house errors); a Save outside submits by `form=<id>`. Call sites write label, options and prose, never `Field` + `Label` + control wiring.
-- Validation is one arktype schema on `onChange` **and** `onMount`; never `onSubmit` alone (the next press is refused before validation re-runs and every mark disappears).
+- Validation is one `z.custom<Draft>().and(z.object({ …checked fields }))` on `onChange` **and** `onMount`, refinements passing `whenValid` (`~/lib/form`: one mark at a time); never `onSubmit` alone (the next press is refused before validation re-runs and every mark disappears).
 - **Save is disabled by "nothing changed", never by "not valid"**; a form with no object behind it has always changed. `changed` compares against the opening draft, never the row (the seed normalizes, so a re-derived diff arms the destructive label on an untouched form).
 - `onSubmit` calls `mutate`, never `mutateAsync`: `onSuccess` owns invalidation, the toast and closing.
 - **A field error takes no vertical space and never names a user value** (its portalled tooltip escapes `data-mask`); it marks the control from inside (`FieldInvalidProvider`).

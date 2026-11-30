@@ -17,11 +17,10 @@ export const definitionsTab: TabKind<DefinitionsParams> = {
   icon: ({ section }) => getSectionMeta(section).icon,
   match: (id) => {
     const [kind, section, ...extra] = id.split(':')
+    const parsed = definitionsSectionType.safeParse(section)
 
-    return kind === 'definitions' &&
-      extra.length === 0 &&
-      definitionsSectionType.allows(section)
-      ? { section }
+    return kind === 'definitions' && extra.length === 0 && parsed.success
+      ? { section: parsed.data }
       : null
   },
   title: ({ section }) => uppercaseFirst(section),

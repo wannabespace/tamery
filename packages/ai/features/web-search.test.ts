@@ -2,7 +2,9 @@ import { expect, mock, spyOn, test } from 'bun:test'
 
 const redirect =
   'https://vertexaisearch.cloud.google.com/grounding-api-redirect/abc'
+const ai = await import('ai')
 mock.module('ai', () => ({
+  ...ai,
   generateText: () =>
     Promise.resolve({
       sources: [
@@ -18,12 +20,15 @@ mock.module('../models/own-key', () => ({
   ownKeyWebSearchTools: () => ({}),
 }))
 
+const { Effect } = await import('effect')
 const { searchWeb } = await import('./web-search')
 
 test('sources come from the provider and no page is opened', async () => {
   const fetchSpy = spyOn(globalThis, 'fetch')
 
-  const result = await searchWeb({ key: {} as never, query: 'latest version' })
+  const result = await Effect.runPromise(
+    searchWeb({ key: {} as never, query: 'latest version' })
+  )
 
   expect(fetchSpy).not.toHaveBeenCalled()
   expect(result).toEqual({

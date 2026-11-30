@@ -5,10 +5,12 @@ import { querySerializer } from '@tamery/query-proxy/serializer'
 import { LOOPBACK_HOST, MACHINE_RPC_PATH } from '@tamery/shared/ports'
 import { redactSecrets } from '@tamery/shared/sanitize-log'
 import { toError } from '@tamery/shared/utils'
+import { Effect } from 'effect'
 import { serve } from 'srvx'
 
 import { env } from '../env'
-import type { createRouter } from './router'
+import { causedBy, ListenFailed } from '../errors'
+import type { createRouter, MachineServices } from './router'
 
 /** WARN: Bun's maximum; its 10 s default cuts off any query that runs longer. */
 const IDLE_TIMEOUT_S = 255
@@ -30,7 +32,7 @@ const refuse = (status: number, reason: string) => {
   return new Response(reason, { status })
 }
 
-export const serveMachine = async ({
+export const serveMachine = Effect.fn(function* serveMachine({
   port,
   publicUrl,
   router,
@@ -38,7 +40,8 @@ export const serveMachine = async ({
   port: number
   publicUrl: URL | null
   router: ReturnType<typeof createRouter>
-}) => {
+}) {
+  const services = yield* Effect.context<MachineServices>()
   const webOrigin = new URL(env.WEB_URL).origin
   const handler = new RPCHandler(router, {
     interceptors: [
@@ -90,6 +93,7 @@ export const serveMachine = async ({
       const { matched, response } = await handler.handle(request, {
         context: {
           authorization: request.headers.get('authorization'),
+          'effect/context': services,
           // WARN: Never built from the Host header, whose port a relay on another loopback port picks.
           origin: isPublic ? publicUrl.origin : `http://127.0.0.1:${getPort()}`,
         },
@@ -115,9 +119,14 @@ export const serveMachine = async ({
     }
     return Number(new URL(server.url).port)
   }
-  await server.serve()
-  return {
-    port: getPort(),
-    stop: () => server.close(true),
-  }
-}
+  yield* Effect.acquireRelease(
+    Effect.tryPromise({
+      catch: causedBy(ListenFailed),
+      try: async () => {
+        await server.serve()
+      },
+    }),
+    () => Effect.promise(() => server.close(true))
+  )
+  return { port: getPort() }
+})

@@ -5,12 +5,13 @@ import { EDITOR_ROLES } from '@tamery/shared/workspace'
 import { Spinner } from '@tamery/ui/components/spinner'
 import { useMutation } from '@tanstack/react-query'
 import { createFileRoute, getRouteApi, redirect } from '@tanstack/react-router'
-import { Result } from 'better-result'
+import { Cause, Effect, Exit, Redacted } from 'effect'
 import { toast } from 'sonner'
 
 import type { ConnectionDetails } from '~/core/connection/save'
 import { updateConnection } from '~/core/connection/save'
 import { useGoBack } from '~/hooks/use-go-back'
+import { runtime } from '~/lib/runtime'
 import { ConnectionPage } from '~/modules/connection-form/components/connection-page'
 import { getEditMode } from '~/modules/connection-form/lib/form-mode'
 
@@ -22,7 +23,7 @@ const EditConnectionPage = () => {
   const { mutateAsync } = useMutation({
     meta: { event: 'connection_updated' },
     mutationFn: async (saved: ConnectionDetails) => {
-      await updateConnection(connection.id, saved)
+      await runtime.runPromise(updateConnection(connection.id, saved))
       goBack()
       toast.success('Connection saved')
     },
@@ -40,13 +41,19 @@ export const Route = createFileRoute('/_protected/edit/$connectionId')({
     if (!(connection && workspace && EDITOR_ROLES.includes(workspace.role))) {
       throw redirect({ to: '/' })
     }
-    const decrypted = await Result.tryPromise(() =>
-      collections.connectionStringsCollection.utils.decrypt(connection.id)
+    // WARN: An exit, not a catch inside the program: a failed runtime build (a lost transport chunk) must also open the form without its string.
+    const decrypted = await runtime.runPromiseExit(
+      collections.connectionStringsCollection.utils
+        .decrypt(connection.id)
+        .pipe(Effect.map(Redacted.value))
     )
-    if (decrypted.isErr() && isKeychainLocked(decrypted.error.cause)) {
-      throw decrypted.error.cause
+    if (
+      Exit.isFailure(decrypted) &&
+      isKeychainLocked(Cause.squash(decrypted.cause))
+    ) {
+      throw Cause.squash(decrypted.cause)
     }
-    const connectionString = decrypted.unwrapOr(null)
+    const connectionString = Exit.isSuccess(decrypted) ? decrypted.value : null
     if (
       connectionString === null &&
       connection.syncType !== SyncType.CloudWithoutConnectionString

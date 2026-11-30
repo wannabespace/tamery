@@ -1,31 +1,36 @@
-import { ORPCError } from '@orpc/server'
-import { db } from '@tamery/db'
 import { chats, schemaNotes } from '@tamery/db/schema'
+import { ChatNotFound } from '@tamery/shared/errors/chat'
+import { ConnectionResourceNotFound } from '@tamery/shared/errors/connections'
 import { and, eq } from 'drizzle-orm'
+import { Context, Effect, Layer } from 'effect'
 
-import { inMemberWorkspace } from '~/lib/workspace'
+import { inMemberWorkspace } from '~/modules/workspaces'
+import { Db } from '~/platform/db'
 
-import { publisher as chatsPublisher } from './routers/chats/events'
+import { chatsPublisher } from './publishers'
 
-export const chatSession = {
-  connection: async (data: {
+const make = Effect.gen(function* makeChatSession() {
+  const db = yield* Db
+  const chatEvents = yield* chatsPublisher
+
+  const connection = Effect.fn(function* connection(data: {
     connectionResourceId: string
     userId: string
-  }) => {
-    const resource = await db.query.connectionsResources.findFirst({
+  }) {
+    const resource = yield* db.query.connectionsResources.findFirst({
       columns: { name: true },
       where: {
         connection: { RAW: inMemberWorkspace(data.userId) },
         id: { eq: data.connectionResourceId },
       },
-      with: { connection: { columns: { id: true, name: true, type: true } } },
+      with: {
+        connection: { columns: { id: true, name: true, type: true } },
+      },
     })
     if (!resource?.connection) {
-      throw new ORPCError('NOT_FOUND', {
-        message: 'Connection resource not found',
-      })
+      return yield* Effect.fail(new ConnectionResourceNotFound())
     }
-    const notes = await db
+    const notes = yield* db
       .select({
         column: schemaNotes.column,
         note: schemaNotes.note,
@@ -40,17 +45,19 @@ export const chatSession = {
         )
       )
     return { ...resource.connection, notes, resource: resource.name }
-  },
-  ensureChat: async (data: {
-    chatId: string
-    connectionResourceId: string
-    subagent?: { parentChatId: string; title: string }
-    userId: string
-  }) => {
-    const connection = await chatSession.connection(data)
+  })
 
-    const findOwnedChat = () =>
-      db.query.chats.findFirst({
+  return {
+    connection,
+    ensureChat: Effect.fn(function* ensureChat(data: {
+      chatId: string
+      connectionResourceId: string
+      subagent?: { parentChatId: string; title: string }
+      userId: string
+    }) {
+      const chatConnection = yield* connection(data)
+
+      const findOwnedChat = db.query.chats.findFirst({
         columns: { compactAt: true, parentChatId: true, title: true },
         where: {
           connectionResourceId: { eq: data.connectionResourceId },
@@ -58,51 +65,57 @@ export const chatSession = {
           userId: { eq: data.userId },
         },
       })
-    const existing = await findOwnedChat()
+      const existing = yield* findOwnedChat
 
-    if (!existing && data.subagent) {
-      const parent = await db.query.chats.findFirst({
-        columns: { connectionResourceId: true, parentChatId: true },
-        where: {
-          id: { eq: data.subagent.parentChatId },
-          userId: { eq: data.userId },
-        },
-      })
-      if (
-        !parent ||
-        parent.parentChatId ||
-        parent.connectionResourceId !== data.connectionResourceId
-      ) {
-        throw new ORPCError('NOT_FOUND', { message: 'Chat not found' })
+      if (!existing && data.subagent) {
+        const { parentChatId } = data.subagent
+        const parent = yield* db.query.chats.findFirst({
+          columns: { connectionResourceId: true, parentChatId: true },
+          where: { id: { eq: parentChatId }, userId: { eq: data.userId } },
+        })
+        if (
+          !parent ||
+          parent.parentChatId ||
+          parent.connectionResourceId !== data.connectionResourceId
+        ) {
+          return yield* Effect.fail(new ChatNotFound())
+        }
       }
-    }
 
-    const [inserted] = existing
-      ? []
-      : await db
-          .insert(chats)
-          .values({
-            connectionResourceId: data.connectionResourceId,
-            id: data.chatId,
-            parentChatId: data.subagent?.parentChatId,
-            title: data.subagent?.title,
-            userId: data.userId,
-          })
-          .onConflictDoNothing()
-          .returning()
-    const chat = existing ?? inserted ?? (await findOwnedChat())
-    if (!chat) {
-      throw new ORPCError('NOT_FOUND', { message: 'Chat not found' })
-    }
+      const [inserted] = existing
+        ? []
+        : yield* db
+            .insert(chats)
+            .values({
+              connectionResourceId: data.connectionResourceId,
+              id: data.chatId,
+              parentChatId: data.subagent?.parentChatId,
+              title: data.subagent?.title,
+              userId: data.userId,
+            })
+            .onConflictDoNothing()
+            .returning()
+      const chat = existing ?? inserted ?? (yield* findOwnedChat)
+      if (!chat) {
+        return yield* Effect.fail(new ChatNotFound())
+      }
 
-    if (inserted) {
-      chatsPublisher.publish(data.userId, { type: 'insert', value: inserted })
-    }
-    return {
-      compactAt: chat.compactAt,
-      connection,
-      isSubagent: !!chat.parentChatId,
-      title: chat.title,
-    }
-  },
+      if (inserted) {
+        chatEvents.publish(data.userId, { type: 'insert', value: inserted })
+      }
+      return {
+        compactAt: chat.compactAt,
+        connection: chatConnection,
+        isSubagent: !!chat.parentChatId,
+        title: chat.title,
+      }
+    }),
+  }
+})
+
+export class ChatSession extends Context.Service<
+  ChatSession,
+  Effect.Success<typeof make>
+>()('chat/ChatSession') {
+  static readonly layer = Layer.effect(this, make)
 }

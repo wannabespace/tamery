@@ -15,6 +15,10 @@ import {
   parseAttachmentRef,
 } from '@tamery/shared/attachments'
 import { UNTRUSTED_FILE_NOTE } from '@tamery/shared/mcp'
+import { Effect, Layer, ManagedRuntime, Redacted } from 'effect'
+
+import { ApiConfig } from '~/platform/config'
+import { Db } from '~/platform/db'
 
 const BROKEN_ID = '019a0000-0000-7000-8000-0000000000bb'
 const CHAT_ID = '019a0000-0000-7000-8000-000000000000'
@@ -59,39 +63,58 @@ const s3 = Bun.serve({
 })
 afterAll(() => s3.stop(true))
 const inChat = new Set<string>()
-mock.module('@tamery/db', () => ({
-  db: {
-    query: {
-      chats: { findFirst: () => Promise.resolve(CHAT) },
-      chatsMessages: {
-        findMany: () =>
-          Promise.resolve([
-            {
-              id: 'message',
-              parts: [...inChat].map((url) => ({
-                part: { type: 'file', url },
-              })),
-            },
-          ]),
-      },
+const query = {
+  query: {
+    chats: { findFirst: () => Effect.succeed(CHAT) },
+    chatsMessages: {
+      findMany: () =>
+        Effect.succeed([
+          {
+            id: 'message',
+            parts: [...inChat].map((url) => ({
+              part: { type: 'file', url },
+            })),
+          },
+        ]),
     },
   },
+}
+mock.module('./publishers', () => ({
+  chatsMessagesPartsPublisher: {},
+  chatsMessagesPublisher: {},
+  chatsPublisher: {},
 }))
-const mockEnv = (nodeEnv: 'production' | 'test') =>
-  mock.module('~/env', () => ({
-    env: {
-      API_URL: 'https://api.test',
-      ENCRYPTION_SECRET: 'test-encryption-secret-of-32-chars',
-      S3_ACCESS_KEY_ID: 'key',
-      S3_BUCKET: 'bucket',
-      S3_ENDPOINT: s3.url.origin,
-      S3_SECRET_ACCESS_KEY: 'secret',
-    },
-    nodeEnv,
-  }))
-mockEnv('test')
-const { FRESH_ATTACHMENTS, attachmentLink, attachments } =
-  await import('./attachments')
+const config = {
+  API_URL: 'https://api.test',
+  NODE_ENV: 'test',
+  S3_ACCESS_KEY_ID: 'key',
+  S3_BUCKET: 'bucket',
+  S3_ENDPOINT: s3.url.origin,
+  S3_SECRET_ACCESS_KEY: Redacted.make('secret'),
+}
+const { Attachments, FRESH_ATTACHMENTS } = await import('./attachments')
+const runtime = ManagedRuntime.make(
+  Attachments.layer.pipe(
+    Layer.provide(
+      Layer.mergeAll(
+        Layer.succeed(ApiConfig, config as never),
+        Layer.succeed(Db, {
+          ...query,
+          transaction: (run: () => unknown) => run(),
+        } as never)
+      )
+    )
+  )
+)
+mock.module('~/runtime', () => ({ runtime }))
+const service = await runtime.runPromise(Attachments)
+const attachments = {
+  forModel: (messages: AppUIMessage[]) =>
+    Effect.runPromise(service.forModel(messages)),
+  store: (chatId: string, message: AppUIMessage) =>
+    Effect.runPromise(service.store(chatId, message)),
+}
+const attachmentLink = service.link
 const { attachmentsRouter } = await import('~/routers/attachments')
 
 const ONE_PIXEL_PNG =
@@ -151,7 +174,7 @@ const storeOne = async (mediaType: string, bytes: Uint8Array) => {
     CHAT_ID,
     userTurn([{ filename: 'file', mediaType, url: dataUrl(mediaType, bytes) }])
   )
-  await copy()
+  await Effect.runPromise(copy)
   const [, part] = message.parts
   const ref = part?.type === 'file' ? parseAttachmentRef(part.url) : null
   if (!ref || part?.type !== 'file') {
@@ -173,7 +196,7 @@ beforeEach(() => {
   inChat.clear()
 })
 afterEach(() => {
-  mockEnv('test')
+  config.NODE_ENV = 'test'
   setSystemTime()
 })
 
@@ -202,7 +225,7 @@ test('the copy is made only once copy runs, so the turn attaching a file sends i
     ])
   )
   expect(isCopied()).toBe(false)
-  await copy()
+  await Effect.runPromise(copy)
   expect(isCopied()).toBe(true)
   expect(message.parts[1]).toMatchObject({ type: 'file' })
 })
@@ -374,7 +397,7 @@ const statusOf = async (link: string) => {
 }
 
 test('in production a fresh file goes as a link that serves the model copy without letting anything cache it', async () => {
-  mockEnv('production')
+  config.NODE_ENV = 'production'
   const { id, url } = await storeOne('image/png', await png(3000, 2000))
   const key = keyOf({ chatId: CHAT_ID, id })
 

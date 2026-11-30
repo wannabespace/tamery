@@ -1,11 +1,11 @@
 import { PROXY_ERROR_MESSAGE } from '@tamery/shared/constants'
-import { ConnectionType } from '@tamery/shared/enums/connection-type'
+import { ConnectionType, Dialect } from '@tamery/shared/enums/connection-type'
 import { redactSecrets } from '@tamery/shared/sanitize-log'
 
 import type { ConnectionParts } from './connection-parts'
 import { NETWORK_RULES } from './diagnose-network'
-import { SQLITE_RULES } from './diagnose-sqlite'
 import type { Diagnosis, DiagnosisContext, DiagnosisRule } from './diagnosis'
+import { SQLITE_RULES } from './dialects/sqlite/diagnose'
 import { getHostHint, isInternetHost, isLocalHost } from './hosts'
 import { SSH_RULES } from './ssh/diagnose'
 import {
@@ -37,6 +37,10 @@ const RULES: DiagnosisRule[] = [
       hint: 'The sign-in worked, but this user may not open that database. Grant it access, or pick another database or user.',
       title: "This user can't open that database",
     }),
+    codes: {
+      [Dialect.MySQL]: ['ER_DBACCESS_DENIED_ERROR'],
+      [Dialect.Oracle]: ['ORA-01045'],
+    },
     match:
       /access denied for user .+ to database|permission denied for database|does not have connect privilege|ora-01045/iu,
   },
@@ -59,6 +63,12 @@ const RULES: DiagnosisRule[] = [
           ? `Database "${database}" doesn't exist`
           : "That database doesn't exist",
       }
+    },
+    codes: {
+      [Dialect.ClickHouse]: ['UNKNOWN_DATABASE'],
+      [Dialect.MSSQL]: ['CANNOT_OPEN_DATABASE', 'DATABASE_NOT_FOUND'],
+      [Dialect.MySQL]: ['ER_BAD_DB_ERROR'],
+      [Dialect.Postgres]: ['3D000'],
     },
     match:
       /database "[^"]+" does not exist|unknown database|cannot open database|database '[^']+' does not exist|unknown_database/iu,
@@ -83,6 +93,7 @@ const RULES: DiagnosisRule[] = [
       hint: "MySQL only lets this user in from other addresses. Create it for '%' or for your address, or connect from an allowed host.",
       title: "This user can't connect from your address",
     }),
+    codes: { [Dialect.MySQL]: ['ER_HOST_NOT_PRIVILEGED'] },
     match: /host '[^']*' is not allowed to connect/iu,
   },
   {
@@ -90,6 +101,7 @@ const RULES: DiagnosisRule[] = [
       hint: "Azure SQL blocks your IP at the server firewall. Add it under the server's Networking → firewall rules in the Azure portal, then try again.",
       title: "Azure SQL won't accept connections from here",
     }),
+    codes: { [Dialect.MSSQL]: ['FIREWALL_BLOCKED'] },
     engine: ConnectionType.MSSQL,
     match: /is not allowed to access the server/iu,
   },
@@ -104,6 +116,9 @@ const RULES: DiagnosisRule[] = [
           : "That service isn't on this server",
       }
     },
+    codes: {
+      [Dialect.Oracle]: ['NJS-518', 'NJS-519', 'ORA-12505', 'ORA-12514'],
+    },
     engine: ConnectionType.Oracle,
     match: /is not registered with the listener|ora-12514|ora-12505/iu,
   },
@@ -112,6 +127,7 @@ const RULES: DiagnosisRule[] = [
       hint: 'Oracle is reachable but its listener refused the connection. Check that the database and its listener are running, and that the port is right.',
       title: "Oracle's listener isn't answering",
     }),
+    codes: { [Dialect.Oracle]: ['ORA-12541'] },
     engine: ConnectionType.Oracle,
     match: /ora-12541|tns:no listener/iu,
   },
@@ -136,6 +152,7 @@ const RULES: DiagnosisRule[] = [
             hint: 'MongoDB checks a user against the database in the string unless authSource names another; a root user lives in admin.',
             title: 'Wrong user or password',
           },
+    codes: { [Dialect.MongoDB]: ['AuthenticationFailed'] },
     engine: ConnectionType.MongoDB,
     match: /authentication failed/iu,
   },
@@ -161,6 +178,11 @@ const RULES: DiagnosisRule[] = [
       hint: 'The server locked this account, after too many failed sign-ins or by an administrator. Unlock it on the server, or wait for the lockout to clear.',
       title: 'This account is locked',
     }),
+    codes: {
+      [Dialect.MSSQL]: ['ACCOUNT_LOCKED'],
+      [Dialect.MySQL]: ['ER_ACCOUNT_HAS_BEEN_LOCKED'],
+      [Dialect.Oracle]: ['ORA-28000'],
+    },
     // WARN: Keep before the password rule: a lockout message also says "access denied"/"login failed".
     match:
       /account is locked|account has been locked|account is currently locked|ora-28000/iu,
@@ -171,6 +193,11 @@ const RULES: DiagnosisRule[] = [
       hint: 'The server still knows this user, but the password has expired and must be changed on the server before it will let a client in.',
       title: 'The password has expired',
     }),
+    codes: {
+      [Dialect.MSSQL]: ['PASSWORD_EXPIRED', 'PASSWORD_MUST_CHANGE'],
+      [Dialect.MySQL]: ['ER_MUST_CHANGE_PASSWORD_LOGIN'],
+      [Dialect.Oracle]: ['ORA-28001'],
+    },
     match: /password has expired|password .+ must be changed|ora-28001/iu,
   },
   {
@@ -197,6 +224,20 @@ const RULES: DiagnosisRule[] = [
             title: 'This server needs a password',
           }
     },
+    codes: {
+      [Dialect.ClickHouse]: [
+        'AUTHENTICATION_FAILED',
+        'REQUIRED_PASSWORD',
+        'WRONG_PASSWORD',
+      ],
+      [Dialect.MSSQL]: ['LOGIN_FAILED'],
+      [Dialect.MySQL]: [
+        'ER_ACCESS_DENIED_ERROR',
+        'ER_ACCESS_DENIED_NO_PASSWORD_ERROR',
+      ],
+      [Dialect.Oracle]: ['ORA-01005', 'ORA-01017'],
+      [Dialect.Postgres]: ['28P01'],
+    },
     match:
       /password authentication failed|access denied for user|login failed for user|authentication failed|wrong password|invalid password|password is incorrect|no password supplied|password required|client password must be a|ora-01017/iu,
   },
@@ -206,6 +247,7 @@ const RULES: DiagnosisRule[] = [
       hint: 'The server only accepts encrypted connections.',
       title: 'The server requires SSL',
     }),
+    codes: { [Dialect.MySQL]: ['ER_SECURE_TRANSPORT_REQUIRED'] },
     match:
       /no pg_hba\.conf entry.*(?:no encryption|ssl off)|ssl connection is required|requires? (?:an )?ssl|insecure transport are prohibited|ssl required|sslmode value "require" invalid/iu,
   },
@@ -271,6 +313,10 @@ const RULES: DiagnosisRule[] = [
       hint: "Close idle sessions, or connect through the provider's pooler in session mode.",
       title: 'The server is out of connections',
     }),
+    codes: {
+      [Dialect.MySQL]: ['ER_CON_COUNT_ERROR'],
+      [Dialect.Postgres]: ['53300'],
+    },
     match:
       /too many connections|too many clients|remaining connection slots|too_many_connections|max_connections|max client connections reached/iu,
   },
@@ -279,6 +325,7 @@ const RULES: DiagnosisRule[] = [
       hint: 'The database is starting, shutting down or recovering. Wait a moment and test again.',
       title: "The database isn't ready",
     }),
+    codes: { [Dialect.Postgres]: ['57P03'] },
     match:
       /the database system is (?:starting up|shutting down|in recovery mode)|server is (?:in )?shutdown/iu,
   },
@@ -299,6 +346,14 @@ const RULES: DiagnosisRule[] = [
       /auth_switch_plugin_error|client does not support authentication protocol|auth_gssapi|unknown authentication plugin/iu,
   },
 ]
+
+const matchesRule = (
+  { codes, match }: DiagnosisRule,
+  { error, message }: DiagnosisContext
+) => {
+  const listed: readonly string[] = (error && codes?.[error.dialect]) ?? []
+  return (!!error?.code && listed.includes(error.code)) || match.test(message)
+}
 
 export const isConnectionFailure = (message: string) =>
   RULES.some(({ match }) => match.test(message))
@@ -358,14 +413,14 @@ const redactConnectionSecrets = (
 export const diagnoseConnectionError = (
   context: DiagnosisContext
 ): Diagnosis | null => {
-  const { message, online, parts } = context
+  const { online, parts } = context
   const isFile = parts.type === ConnectionType.SQLite && !parts.provider
   const rule = RULES.find(
-    ({ engine, match, providers }) =>
-      (engine ? engine === parts.type : !isFile) &&
-      (!providers ||
-        (!!parts.provider && providers.includes(parts.provider))) &&
-      match.test(message)
+    (candidate) =>
+      (candidate.engine ? candidate.engine === parts.type : !isFile) &&
+      (!candidate.providers ||
+        (!!parts.provider && candidate.providers.includes(parts.provider))) &&
+      matchesRule(candidate, context)
   )
   if (!rule) {
     return null

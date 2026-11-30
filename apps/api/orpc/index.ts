@@ -1,28 +1,28 @@
+import '@orpc/effect/extensions/effect'
+import '@orpc/effect/extensions/schema'
+import { middlewareGen } from '@orpc/effect'
 import { ORPCError, os } from '@orpc/server'
 import type { AiKey } from '@tamery/ai/models'
 import {
   CLIENT_IP_HEADER,
   SESSION_NOT_FOUND_MESSAGE,
 } from '@tamery/shared/constants'
-import { AI_BUDGET_SPENT_MESSAGE } from '@tamery/shared/credits'
-import { decrypt } from '@tamery/shared/crypto-node'
+import { AiBudgetSpent } from '@tamery/shared/errors/billing'
 import type { Permissions } from '@tamery/shared/permissions'
 import { getPermissions } from '@tamery/shared/permissions'
 import { isAPIError } from 'better-auth/api'
-import { createPermix } from 'permix/orpc'
+import { Duration, Context as EffectContext, Effect } from 'effect'
+import { RateLimiter } from 'effect/persistence'
+import { createPermix } from 'permix'
 
 import { auth } from '~/lib/auth'
-import { workspaceEncryptionKey } from '~/lib/encryption-key'
-import { redis } from '~/lib/redis'
-import { sessionActivity } from '~/lib/session-activity'
-import { aiKey, payForAi } from '~/modules/billing/ai-key'
-import { credits } from '~/modules/billing/credits'
-import { getSubscription } from '~/modules/billing/subscription'
+import { SessionActivity } from '~/lib/session-activity'
+import { AiKeys, Credits, Subscriptions } from '~/modules/billing'
+import type { AiPayer, Subscription } from '~/modules/billing'
 
 import type { Context } from './context'
+import { permissions } from './permissions'
 import type { router } from './routers'
-
-export { getSubscription } from '~/modules/billing/subscription'
 
 export const orpc = os.$context<Context>()
 
@@ -67,18 +67,6 @@ const WORKSPACE_ERROR_MESSAGES: Partial<Record<string, string>> = {
     'Make another member an owner first: a workspace always keeps one.',
 } satisfies Partial<Record<AuthErrorCode, string>>
 
-export const decryptConnectionString = async ({
-  encryptedText,
-  workspaceId,
-}: {
-  encryptedText: string
-  workspaceId: string
-}) =>
-  decrypt({
-    encryptedText,
-    secret: await workspaceEncryptionKey.get(workspaceId),
-  })
-
 const getSession = (headers: Headers) => auth.api.getSession({ headers })
 
 const sessionOrpc = orpc.errors({
@@ -95,7 +83,7 @@ const LOGGED_PAYLOADS: ReadonlySet<string> = new Set([
   'workspaces',
 ] satisfies (keyof typeof router)[])
 
-const logMiddleware = orpc.middleware(
+export const logMiddleware = orpc.middleware(
   async ({ context, next, path }, input) => {
     // oxlint-disable-next-line node/callback-return -- middleware post-processes next()
     const result = await next()
@@ -130,18 +118,13 @@ export const authMiddleware = logMiddleware.use(
     }
 
     context.addLogData({ userId: session.user.id })
-    void sessionActivity.touch(
+    void EffectContext.get(context['effect/context'], SessionActivity).touch(
       session.session.id,
       context.headers.get(CLIENT_IP_HEADER)
     )
 
     try {
-      return await next({
-        context: {
-          ...session,
-          decryptConnectionString,
-        },
-      })
+      return await next({ context: session })
     } catch (error) {
       if (!isAPIError(error)) {
         throw error
@@ -174,53 +157,57 @@ export const optionalAuthMiddleware = logMiddleware.use(
   })
 )
 
-export const permix = createPermix<Permissions>({
-  onForbidden: ({ path }) => {
-    throw new ORPCError('FORBIDDEN', {
-      message:
-        path === 'ai.chat.use'
-          ? 'To use the AI chat, subscribe to a Pro plan or add your own AI provider key in Settings → AI.'
-          : 'To use this feature, a subscription is required. Please subscribe to a Pro plan to continue.',
-    })
-  },
-}).contextKey('permissions')
-
 const permissionsWith = ({ aiKeys: readsAiKeys }: { aiKeys: boolean }) =>
   logMiddleware.use(
-    sessionOrpc.middleware(async ({ context, errors, next }) => {
-      const session = await getSession(context.headers)
+    sessionOrpc.middleware(
+      middlewareGen(function* permissionsHandler({ context, errors, next }) {
+        const session = yield* Effect.promise(() => getSession(context.headers))
 
-      if (!session) {
-        throw errors.UNAUTHORIZED()
-      }
+        if (!session) {
+          return yield* Effect.fail(errors.UNAUTHORIZED())
+        }
 
-      const [subscription, aiKeys] = await Promise.all([
-        getSubscription(session.user.id),
-        readsAiKeys
-          ? aiKey.enabled(session.user.id)
-          : Promise.resolve<AiKey[]>([]),
-      ])
+        const [subscription, aiKeys] = yield* Effect.all(
+          [
+            Effect.andThen(Subscriptions, (service) =>
+              service.get(session.user.id)
+            ),
+            readsAiKeys
+              ? Effect.andThen(AiKeys, (service) =>
+                  service.enabled(session.user.id)
+                )
+              : Effect.succeed<AiKey[]>([]),
+          ],
+          { concurrency: 'unbounded' }
+        )
 
-      context.addLogData({
-        userId: session.user.id,
-        ...(subscription && {
-          subscriptionId: subscription.id,
-          subscriptionStatus: subscription.status,
-        }),
-      })
+        context.addLogData({
+          userId: session.user.id,
+          ...(subscription && {
+            subscriptionId: subscription.id,
+            subscriptionStatus: subscription.status,
+          }),
+        })
 
-      return next({
-        context: {
-          ...session,
-          aiKeys,
-          decryptConnectionString,
+        const rules = getPermissions({
+          hasAiKey: aiKeys.length > 0,
           subscription,
-          ...permix.setupContext(
-            getPermissions({ hasAiKey: aiKeys.length > 0, subscription })
-          ),
-        },
+        })
+
+        return yield* next({
+          context: {
+            ...session,
+            aiKeys,
+            'effect/context': EffectContext.add(
+              context['effect/context'],
+              permissions.Tag,
+              createPermix<Permissions>(rules)
+            ),
+            subscription,
+          },
+        })
       })
-    })
+    )
   )
 
 export const permissionsMiddleware = permissionsWith({ aiKeys: false })
@@ -229,33 +216,64 @@ export const aiPermissionsMiddleware = permissionsWith({ aiKeys: true })
 
 // WARN: Use after `aiPermissionsMiddleware`: `permissionsMiddleware` reads no AI keys, so Tamery always pays.
 export const paidAiMiddleware = os
-  .$context<Parameters<typeof payForAi>[0]>()
-  .middleware(async ({ context, next }) => {
-    const payer = await payForAi(context)
-    if (!payer) {
-      throw new ORPCError('TOO_MANY_REQUESTS', {
-        message: AI_BUDGET_SPENT_MESSAGE,
-      })
-    }
-    return payer.keys.length > 0
-      ? next({ context: { payer } })
-      : credits.inPaidSlot(context.user.id, () => next({ context: { payer } }))
-  })
-
-export const cacheMiddleware = (ttl: number = 60 * 60 * 24) =>
-  logMiddleware.use(
-    orpc.middleware(async ({ next, path }, input, done) => {
-      const cacheKey = path.join('/') + JSON.stringify(input)
-      const cached = await redis.get(cacheKey)
-      if (cached) {
-        return done({ output: JSON.parse(cached) })
+  .$context<
+    {
+      aiKeys: AiKey[]
+      subscription: Subscription
+      user: { id: string }
+    } & Pick<Context, 'effect/context'>
+  >()
+  .errors({ [AiBudgetSpent.code]: AiBudgetSpent })
+  .middleware(
+    middlewareGen(function* paidAi({ context, errors, next }) {
+      const payer: AiPayer | null = yield* Effect.andThen(AiKeys, (service) =>
+        service.payFor(context)
+      )
+      if (!payer) {
+        return yield* Effect.fail(errors.AI_BUDGET_SPENT())
       }
+      return payer.keys.length > 0
+        ? yield* next({ context: { payer } })
+        : yield* Effect.andThen(Credits, (service) =>
+            service.inPaidSlot(context.user.id, next({ context: { payer } }))
+          )
+    })
+  )
 
-      // oxlint-disable-next-line node/callback-return -- middleware caches after next()
-      const result = await next()
-
-      await redis.setEx(cacheKey, ttl, JSON.stringify(result.output))
-
-      return result
+export const rateLimitMiddleware = <C extends object>({
+  key,
+  prefix,
+  ...limit
+}: {
+  key: (context: C) => string
+  limit: number
+  prefix: string
+  window: Duration.Input
+}) =>
+  os.$context<C & Pick<Context, 'effect/context'>>().middleware(
+    middlewareGen(function* rateLimit({ context, next }) {
+      // WARN: Read, not yielded: middlewareGen cannot resolve the services of a generic context.
+      const limiter = EffectContext.get(
+        context['effect/context'],
+        RateLimiter.RateLimiter
+      )
+      yield* limiter.consume({ ...limit, key: prefix + key(context) }).pipe(
+        Effect.catchReason(
+          'RateLimiterError',
+          'RateLimitExceeded',
+          (exceeded) =>
+            Effect.fail(
+              new ORPCError('TOO_MANY_REQUESTS', {
+                data: {
+                  limit: exceeded.limit,
+                  remaining: 0,
+                  reset: Date.now() + Duration.toMillis(exceeded.retryAfter),
+                },
+              })
+            ),
+          (reason) => Effect.die(reason)
+        )
+      )
+      return yield* next()
     })
   )

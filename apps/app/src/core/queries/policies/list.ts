@@ -1,33 +1,34 @@
 import { unsupported } from '@tamery/shared/unsupported'
 import { queryOptions } from '@tanstack/react-query'
-import { type } from 'arktype'
 import { sql } from 'kysely'
+import { z } from 'zod'
 
 import type { ConnectionResource } from '~/core/connection/sync'
-import {
-  connectionResourceToQueryParams,
-  createQuery,
-} from '~/core/runtime/query'
+import { createQuery } from '~/core/runtime/query'
+import { runtime } from '~/lib/runtime'
 
 import { BLOCK_OPERATIONS } from './shape'
 
-export const policyType = type({
-  check: 'string | null',
-  command: 'string',
-  enabled: 'boolean',
-  name: 'string',
-  'predicates?': type({
-    definition: 'string',
-    kind: '"FILTER" | "BLOCK"',
-    operation: type.enumerated(...BLOCK_OPERATIONS).or('null'),
-    schema: 'string',
-    table: 'string',
-  }).array(),
-  roles: 'string[]',
-  schema: 'string',
-  table: 'string',
-  type: '"PERMISSIVE" | "RESTRICTIVE"',
-  using: 'string | null',
+export const policyType = z.object({
+  check: z.string().nullable(),
+  command: z.string(),
+  enabled: z.boolean(),
+  name: z.string(),
+  predicates: z
+    .object({
+      definition: z.string(),
+      kind: z.enum(['FILTER', 'BLOCK']),
+      operation: z.enum(BLOCK_OPERATIONS).nullable(),
+      schema: z.string(),
+      table: z.string(),
+    })
+    .array()
+    .optional(),
+  roles: z.array(z.string()),
+  schema: z.string(),
+  table: z.string(),
+  type: z.enum(['PERMISSIVE', 'RESTRICTIVE']),
+  using: z.string().nullable(),
 })
 
 const query = createQuery({
@@ -170,7 +171,7 @@ export const resourcePoliciesQueryOptions = ({
   connectionResource: ConnectionResource
 }) =>
   queryOptions({
-    queryFn: async () =>
-      query.run(await connectionResourceToQueryParams(connectionResource)),
+    queryFn: ({ signal }) =>
+      runtime.runPromise(query.runOn(connectionResource), { signal }),
     queryKey: ['connection-resource', connectionResource.id, 'policies'],
   })

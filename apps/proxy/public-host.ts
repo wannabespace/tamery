@@ -2,14 +2,20 @@ import type { LookupAddress } from 'node:dns'
 import { lookup } from 'node:dns/promises'
 import { BlockList, connect } from 'node:net'
 
-import { ORPCError } from '@orpc/server'
 import { connectionParts } from '@tamery/connection/connection-parts'
-import { PRIVATE_HOST_MESSAGE } from '@tamery/connection/diagnose-network'
 import type { Destination, Forwarding } from '@tamery/connection/forwarding'
 import { readConnectionString } from '@tamery/connection/parse-connection-string'
 import { SSH_ELSEWHERE } from '@tamery/connection/ssh/params'
 import { tunnelSocket } from '@tamery/connection/ssh/socket'
 import { describeConnectionString, FILE_PARAMS } from '@tamery/connection/utils'
+import { toError } from '@tamery/shared/utils'
+import { Effect } from 'effect'
+
+import {
+  CertificateFilesUnreadable,
+  MachineCredentialsUnsupported,
+  PrivateHost,
+} from './errors'
 
 const NON_PUBLIC_NETWORKS = new BlockList()
 for (const [network, prefix, family] of [
@@ -39,18 +45,16 @@ const SRV_SCHEME = 'mongodb+srv'
 const isPublic = ({ address, family }: LookupAddress) =>
   !NON_PUBLIC_NETWORKS.check(address, family === 6 ? 'ipv6' : 'ipv4')
 
-const publicAddresses = async (
-  hostname: string
-): Promise<[LookupAddress, ...LookupAddress[]]> => {
-  const [first, ...rest] = await lookup(hostname, { all: true })
-  if (!first || ![first, ...rest].every(isPublic)) {
-    throw new ORPCError('FORBIDDEN', { message: PRIVATE_HOST_MESSAGE })
-  }
-  return [first, ...rest]
+const getPublicAddress = async (hostname: string) => {
+  const addresses = await lookup(hostname, { all: true })
+  return addresses.every(isPublic) ? (addresses[0] ?? null) : null
 }
 
 const guardedConnect = async ({ host, port }: Destination) => {
-  const [address] = await publicAddresses(host)
+  const address = await getPublicAddress(host)
+  if (!address) {
+    throw new PrivateHost()
+  }
   // WARN: Set here: the `tunnelSocket` facade makes the driver's own `setKeepAlive` and `setNoDelay` no-ops.
   return connect({
     family: address.family,
@@ -61,43 +65,50 @@ const guardedConnect = async ({ host, port }: Destination) => {
   })
 }
 
+const connectGuarded = (destination: Destination) =>
+  Effect.tryPromise({
+    catch: toError,
+    try: () => guardedConnect(destination),
+  })
+
 // WARN: Every driver socket dials an address checked just before, against DNS rebinding; Oracle and libsql open their own sockets and skip it.
-export const guardedForwarding = (
+export const guardedForwarding = Effect.fn(function* guardedForwarding(
   connectionString: string
-): Promise<Forwarding> => {
+) {
   if (describeConnectionString(connectionString).usesSsh) {
-    throw new Error(SSH_ELSEWHERE)
+    return yield* Effect.fail(new Error(SSH_ELSEWHERE))
   }
   const parts = connectionParts.parse(connectionString)
   const target = { host: parts.host, port: Number(connectionParts.port(parts)) }
-  return Promise.resolve({
+  return {
     encrypted: false,
-    socket: () => tunnelSocket(guardedConnect(target)),
-    socketTo: (to) => tunnelSocket(guardedConnect(to)),
-  })
-}
+    socket: () => tunnelSocket(connectGuarded(target)),
+    socketTo: (to: Destination) => tunnelSocket(connectGuarded(to)),
+  } satisfies Forwarding
+})
 
 // WARN: Not authoritative: `guardedConnect` re-checks every socket. An empty host is refused: drivers fall back to localhost.
-export const assertReachable = async (connectionString: string) => {
+export const assertReachable = Effect.fn(function* assertReachable(
+  connectionString: string
+) {
   const { host, scheme, searchParams } = readConnectionString(connectionString)
   if (FILE_PARAMS.some((param) => searchParams.has(param))) {
-    throw new ORPCError('FORBIDDEN', {
-      message:
-        'The cloud proxy cannot read certificate files. Run `tamery machine` or open this connection in the desktop app.',
-    })
+    return yield* new CertificateFilesUnreadable()
   }
   if (describeConnectionString(connectionString).usesMachineCredentials) {
-    throw new ORPCError('FORBIDDEN', {
-      message:
-        'The cloud proxy cannot sign in with AWS, OIDC or Kerberos credentials. Run `tamery machine` or open this connection in the desktop app.',
-    })
+    return yield* new MachineCredentialsUnsupported()
   }
   // WARN: An SRV name has no address: `guardedConnect` checks the servers it lists as the driver dials them.
   if (host && scheme === SRV_SCHEME) {
     return
   }
-  if (!host) {
-    throw new ORPCError('FORBIDDEN', { message: PRIVATE_HOST_MESSAGE })
+  const address = host
+    ? yield* Effect.tryPromise({
+        catch: (cause) => new PrivateHost({ message: toError(cause).message }),
+        try: () => getPublicAddress(host),
+      })
+    : null
+  if (!address) {
+    return yield* new PrivateHost()
   }
-  await publicAddresses(host)
-}
+})

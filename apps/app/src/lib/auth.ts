@@ -1,17 +1,15 @@
 import { passkeyClient } from '@better-auth/passkey/client'
-import { type } from 'arktype'
 import {
   inferAdditionalFields,
   organizationClient,
   twoFactorClient,
 } from 'better-auth/client/plugins'
 import { createAuthClient } from 'better-auth/react'
-import { Result } from 'better-result'
 import { useSubscription } from 'seitu/react'
 import { createWebStorageValue } from 'seitu/web'
 import { toast } from 'sonner'
+import { z } from 'zod'
 
-import { deviceEncryption } from './device-encryption'
 import {
   history,
   isAuthLocation,
@@ -27,7 +25,7 @@ const SESSION_CACHE_KEY = 'tamery.session'
 export const bearerToken = createWebStorageValue({
   defaultValue: null,
   key: BEARER_TOKEN_KEY,
-  schema: type('string | null'),
+  schema: z.string().nullable(),
   type: 'localStorage',
 })
 
@@ -82,7 +80,10 @@ export const authClient = createAuthClient({
 const sessionCache = createWebStorageValue({
   defaultValue: null,
   key: SESSION_CACHE_KEY,
-  schema: type('object | null').as<typeof authClient.$Infer.Session | null>(),
+  schema: z
+    .looseObject({})
+    .nullable()
+    .pipe(z.custom<typeof authClient.$Infer.Session | null>()),
   type: 'localStorage',
 })
 
@@ -117,9 +118,9 @@ export const getSessionUser = async () => {
   }
 
   // oxlint-disable-next-line no-restricted-properties -- getSessionUser's network fallback when the cache is empty
-  const session = await Result.tryPromise(() => authClient.getSession())
+  const session = await authClient.getSession().catch(() => null)
 
-  return session.unwrapOr(null)?.data?.user
+  return session?.data?.user
 }
 
 // WARN: Not the better-auth session atom: it keeps the user until the post-sign-out refetch lands.
@@ -134,11 +135,15 @@ export const fullSignOut = async () => {
     { clearDb },
     { subscriptionsCache },
     { machine },
+    { runtime },
+    { resetDeviceEncryption },
   ] = await Promise.all([
     import('~/core/collections'),
     import('./sync'),
     import('~/core/user/use-subscription'),
     import('~/core/runtime/machine/machine'),
+    import('./runtime'),
+    import('./device-encryption'),
   ])
 
   await Promise.all([
@@ -160,5 +165,5 @@ export const fullSignOut = async () => {
   subscriptionsCache.clear()
   posthog.reset()
   queryClient.removeQueries({ queryKey: [API_QUERY_KEY] })
-  await Promise.all([clearDb(), deviceEncryption.reset()])
+  await Promise.all([clearDb(), runtime.runPromise(resetDeviceEncryption)])
 }

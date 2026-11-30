@@ -1,15 +1,18 @@
 import { AI_QUERY_LIMITS } from '@tamery/ai/limits'
 import { catalogSummaryFor } from '@tamery/monaco/query-language'
 import type { ConnectionType } from '@tamery/shared/enums/connection-type'
+import { toError } from '@tamery/shared/utils'
 import { renderWithRoot } from '@tamery/ui/lib/render'
+import { Effect, Fiber } from 'effect'
 import { editor as monacoEditor, Range } from 'monaco-editor'
 import type { RefObject } from 'react'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import { schemaNotes } from '~/core/schema-notes/notes'
-import { orpc } from '~/lib/orpc'
+import { api } from '~/lib/api'
 import { posthog } from '~/lib/posthog'
+import { runtime } from '~/lib/runtime'
 
 import { AiEditZone } from './runner-ai-edit-zone'
 import type { Phase } from './runner-ai-edit-zone'
@@ -35,7 +38,7 @@ export const useAiEdit = ({
   const targetRef = useRef<monacoEditor.IEditorDecorationsCollection | null>(
     null
   )
-  const requestRef = useRef<AbortController | null>(null)
+  const requestRef = useRef<Fiber.Fiber<void> | null>(null)
 
   const target = () => targetRef.current?.getRange(0) ?? null
 
@@ -60,9 +63,15 @@ export const useAiEdit = ({
     ])
   }
 
+  const cancelRequest = () => {
+    if (requestRef.current) {
+      void runtime.runPromise(Fiber.interrupt(requestRef.current))
+      requestRef.current = null
+    }
+  }
+
   const close = () => {
-    requestRef.current?.abort()
-    requestRef.current = null
+    cancelRequest()
     const editor = editorRef.current
     const zone = zoneRef.current
     if (editor && zone) {
@@ -128,27 +137,22 @@ export const useAiEdit = ({
     editor.focus()
   }
 
-  const request = async (
+  const request = (
     range: Range,
     pending: Phase,
-    call: (
-      input: {
-        context: string
-        editor: string
-        query: string
-        type: ConnectionType
-      },
-      signal: AbortSignal
-    ) => Promise<string>
+    call: (input: {
+      context: string
+      editor: string
+      query: string
+      type: ConnectionType
+    }) => Effect.Effect<string, unknown>
   ) => {
     const model = editorRef.current?.getModel()
     if (!model) {
       return
     }
     const original = model.getValueInRange(range)
-    requestRef.current?.abort()
-    const controller = new AbortController()
-    requestRef.current = controller
+    cancelRequest()
     track(range, false)
     setPhase(pending)
     const startedAt = performance.now()
@@ -159,33 +163,34 @@ export const useAiEdit = ({
         success,
         type: connectionType,
       })
-    try {
-      const context = schemaNotes
-        .inContext(
-          await catalogSummaryFor(model, original),
-          connectionResourceId
-        )
-        .slice(0, AI_QUERY_LIMITS.context)
-      const text = await call(
-        {
-          context,
-          editor: model.getValue().slice(0, AI_QUERY_LIMITS.query),
-          query: original,
-          type: connectionType,
-        },
-        controller.signal
+    requestRef.current = runtime.runFork(
+      Effect.tryPromise({
+        catch: toError,
+        try: () => catalogSummaryFor(model, original),
+      }).pipe(
+        Effect.andThen((summary) =>
+          call({
+            context: schemaNotes
+              .inContext(summary, connectionResourceId)
+              .slice(0, AI_QUERY_LIMITS.context),
+            editor: model.getValue().slice(0, AI_QUERY_LIMITS.query),
+            query: original,
+            type: connectionType,
+          })
+        ),
+        Effect.match({
+          onFailure: (error) => {
+            captureGenerated(false)
+            toast.error(toError(error).message)
+            closeAndFocus()
+          },
+          onSuccess: (text) => {
+            captureGenerated(true)
+            review(original, text, pending.kind === 'fixing')
+          },
+        })
       )
-      if (requestRef.current === controller) {
-        captureGenerated(true)
-        review(original, text, pending.kind === 'fixing')
-      }
-    } catch (error) {
-      if (requestRef.current === controller) {
-        captureGenerated(false)
-        toast.error(error instanceof Error ? error.message : String(error))
-        closeAndFocus()
-      }
-    }
+    )
   }
 
   const open = (range: Range) => {
@@ -198,8 +203,8 @@ export const useAiEdit = ({
     posthog.capture('ai_query_fix_requested')
     close()
     editorRef.current?.focus()
-    return request(range, { error, kind: 'fixing' }, (input, signal) =>
-      orpc.ai.fixQuery.call({ ...input, error }, { signal })
+    return request(range, { error, kind: 'fixing' }, (input) =>
+      api.ai.fixQuery({ ...input, error })
     )
   }
 
@@ -214,8 +219,8 @@ export const useAiEdit = ({
     posthog.capture('ai_query_edit_requested', { images: images.length })
     const range = target()
     if (range) {
-      request(range, { busy: true, kind: 'prompt' }, (input, signal) =>
-        orpc.ai.updateQuery.call({ ...input, images, prompt }, { signal })
+      request(range, { busy: true, kind: 'prompt' }, (input) =>
+        api.ai.updateQuery({ ...input, images, prompt })
       )
     }
   }

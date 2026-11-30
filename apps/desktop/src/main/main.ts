@@ -1,11 +1,10 @@
-import '@tamery/shared/arktype-config'
 import path from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 
 import { MIN_WINDOW_HEIGHT, MIN_WINDOW_WIDTH } from '@tamery/shared/constants'
 import type { UpdatesStatus } from '@tamery/shared/updates'
-import { Result } from 'better-result'
+import { Effect, Result } from 'effect'
 import type { Rectangle } from 'electron'
 import { app, BrowserWindow, screen, session, shell } from 'electron'
 import Store from 'electron-store'
@@ -13,10 +12,11 @@ import Store from 'electron-store'
 import { restoreDockIcon, windowIcon } from './lib/app-icon'
 import { setupProtocolHandler } from './lib/deep-link'
 import { initElectronEvents, registerHandlers } from './lib/events'
-import { restoreMachine } from './lib/machine-host'
-import { restoreMcpServer } from './lib/mcp'
+import { MachineHost } from './lib/machine-host'
+import { Mcp } from './lib/mcp'
 import { buildMenu } from './lib/menu'
-import { queryProcess } from './lib/query-process'
+import { QueryProcess } from './lib/query-process'
+import { runtime } from './lib/runtime'
 import { autoUpdater } from './lib/todesktop'
 
 const DEBUGGING_SWITCHES = ['remote-debugging-port', 'remote-debugging-pipe']
@@ -104,8 +104,10 @@ const stayInApp = (event: Electron.Event<{ url: string }>) => {
 }
 
 const openExternal = async (win: BrowserWindow, url: string) => {
-  const opened = await Result.tryPromise(() => shell.openExternal(url))
-  if (opened.isErr()) {
+  const opened = await Effect.runPromise(
+    Effect.tryPromise(() => shell.openExternal(url)).pipe(Effect.result)
+  )
+  if (Result.isFailure(opened)) {
     win.webContents.send('toast', {
       description:
         'No app on this computer opens it. Install the app, or copy the config instead.',
@@ -222,7 +224,12 @@ export const createWindow = (route?: string) => {
 
   win.webContents.on('did-start-navigation', (details) => {
     if (details.isMainFrame && !details.isSameDocument) {
-      queryProcess.resetTransactions()
+      runtime.runFork(
+        Effect.andThen(
+          QueryProcess,
+          (queryProcess) => queryProcess.resetTransactions
+        )
+      )
     }
   })
 
@@ -279,8 +286,15 @@ app.on('ready', () => {
 
   setupProtocolHandler(createWindow)
 
-  void restoreMcpServer()
-  void restoreMachine()
+  runtime.runFork(
+    Effect.all(
+      [
+        Effect.andThen(Mcp, (mcp) => mcp.restore),
+        Effect.andThen(MachineHost, (machine) => machine.restore),
+      ],
+      { concurrency: 'unbounded' }
+    )
+  )
 })
 
 app.on('window-all-closed', () => {

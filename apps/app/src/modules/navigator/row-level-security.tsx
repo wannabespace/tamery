@@ -16,8 +16,8 @@ import { useConnectionContext } from '~/core/connection/route'
 import { resourcePoliciesQueryOptions } from '~/core/queries/policies/list'
 import { setRowLevelSecurityQuery } from '~/core/queries/policies/set-row-level-security'
 import { resourceTablesAndSchemasQueryOptions } from '~/core/queries/tables/list'
-import { connectionResourceToQueryParams } from '~/core/runtime/query'
 import { queryClient } from '~/lib/query-client'
+import { runtime } from '~/lib/runtime'
 
 import type { TreeRow } from './tree-row'
 
@@ -28,13 +28,15 @@ export const useRowLevelSecurityItems = ({
   const { connectionResource } = useConnectionContext()
   const mutation = useMutation({
     meta: { event: 'row_level_security_toggled' },
-    mutationFn: async (enabled: boolean) =>
-      setRowLevelSecurityQuery({
-        enabled,
-        name: table.name,
-        schema,
-        table: table.name,
-      }).run(await connectionResourceToQueryParams(connectionResource)),
+    mutationFn: (enabled: boolean) =>
+      runtime.runPromise(
+        setRowLevelSecurityQuery({
+          enabled,
+          name: table.name,
+          schema,
+          table: table.name,
+        }).runOn(connectionResource)
+      ),
     onError: (error, enabled) =>
       toast.error(
         `Failed to ${enabled ? 'enable' : 'disable'} row level security on "${table.name}"`,

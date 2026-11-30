@@ -12,8 +12,8 @@
 - The wire carries only the new turn; the stored transcript is the model context.
 - `ai.attachStream` may restart an unconcluded turn and spend a model call, so it is not named `resume`; empty is not an error. `ai.abortStream` flags the turn stopped before returning; a client leaving stops nothing.
 - No output schemas on streaming procedures; `ai.stream`'s `messages` stays loose (`validateUIMessages` checks).
-- **Never wire the request signal into `streamText`**: streams are detached, only `chatStream.stop` aborts. A reload is not a cancel.
-- **One turn per chat, claimed first** (`startChatTurn`): the Redis pointer is set with NX before the turn is stored or paid for; a loser pays nothing and resumes the winner. A stream is registered before its id enters the pointer. A stream lives in its instance's memory; others join and stop it over Redis.
+- **Never wire the request signal into `streamText`**: streams are detached, only `ChatStream.stop` aborts. A reload is not a cancel.
+- **One turn per chat, claimed first** (`ChatTurn.start`): the Redis pointer is set with NX before the turn is stored or paid for; a loser pays nothing and resumes the winner. A stream is registered before its id enters the pointer. A stream lives in its instance's memory; others join and stop it over Redis.
 - **Ids are the idempotency**: the user turn's id is client-minted; a stored one means regenerate or edit, and `ai.stream` drops it and everything after before storing it again.
 - **Persist the assistant row inside the awaited `onEnd`**, never a detached callback, so a reload mid-finish rejoins or finds the row.
 - **Compaction** never writes through `chats.update` and summarizes only what precedes the last user message; its threshold is capped at 80% of the model's window. `fitContext` stays as the backstop.
@@ -21,6 +21,7 @@
 ## Tools and approvals
 
 - **Tools run in the window, never on the server** (`chatTools` have no `execute`). **One window answers each tool call**, claimed through `ai.claimToolCall` before reading, running, skipping or answering it.
+- A schema the AI SDK reads goes through `toAiSchema` (JSON Schema and validation both); numbers are `Schema.Finite` (`Number` admits `"NaN"` strings) and an empty input is `Schema.Record(Schema.String, Schema.Never)` (`Struct({})` is no object schema).
 - `ask_user` and `execute` are never answered automatically. Model context keeps `ignoreIncompleteToolCalls`, or an unanswered call fails every later turn.
 - An agent statement's `kind` comes from its text (`prepareRead`/`prepareWrite`), never the prompt; approvals read it, never re-derive. Every agent result goes through `toToolOutput`.
 - **The approval judge reads only the server's copy**: statement, connection and request come from the stored chat, never the client; `persistToolOutputs` never takes a tool input from the window. A refusal or failure leaves the change to the user.
@@ -33,6 +34,7 @@
 - `web_search`'s query leaves Tamery, so database content is forbidden in it.
 - Schema note text is encrypted at rest. Every AI prompt about the resource gets the notes: the chat's instructions on the server, every client context through `schemaNotes.inContext`.
 - Chat and AI-key errors surface generic. Log provider failures only through `logProviderError`, never the error: it carries request and response bodies.
+- Every provider call goes through `providerCall`, so it fails a typed `ProviderError` (`packages/ai/errors.ts`); its `cause` holds the original error, `Redacted` so it never reaches the wire or a log.
 
 ## Attachments
 
@@ -46,7 +48,7 @@
 - Pass `createAiUsage`'s per-call `telemetry(scope)` to every model call; never a global registration or ambient context. Aborted streams record nothing.
 - A metered model call runs inside `usage.metered`, which takes its unit before the call so parallel calls cannot pass the limit.
 - A call with tokens and no known cost is stored uncharged and alerts. A change to a model, prompt, input cap, limit or price runs `bun run economics` (`packages/ai`) before and after and reports cost per call and Pro's margin; never raise `scripts/economics.test.ts`'s budget without saying what it costs.
-- **Who pays** (`apps/api/modules/billing/credits.ts`): every procedure Tamery may pay for runs `paidAiMiddleware` or `payForAi`. `credits.settle` takes overage in one transaction locked on the account row; debt refuses Tamery-paid AI until covered. `PAID_CALLS_AT_ONCE` bounds in-flight cost.
+- **Who pays** (`apps/api/modules/billing/credits.ts`): every procedure Tamery may pay for runs `paidAiMiddleware` or `payForAi`; a spent budget answers `AI_BUDGET_SPENT` (`AiBudgetSpent`, a 429 the chat answers with **Add credits**), never `TOO_MANY_REQUESTS`, which the weekly limit and busy paid slots answer. `credits.settle` takes overage in one transaction locked on the account row; debt refuses Tamery-paid AI until covered. `PAID_CALLS_AT_ONCE` bounds in-flight cost.
 - **Credits**: a payment credits once per payment intent and only for the exact charge. Auto top-up runs one attempt at a time and turns off on failure, never retrying a declined card. Refunds and disputes take back once, even below zero. Required Stripe events: `apps/api/SECRETS.md`.
 
 ## Own keys
