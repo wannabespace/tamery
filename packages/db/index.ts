@@ -17,8 +17,13 @@ export const relations = {
 }
 
 export const db = drizzle({
-  // WARN: The API's only pool: Better Auth and the Effect `Db` (apps/api/platform/db.ts) share it. max × api max instances (infra/run.tf) plus jobs and a rollout's old revision must stay under Cloud SQL's max_connections (100 on db-custom-1-3840, infra/data.tf).
-  connection: { connectionString: env.DATABASE_URL, max: 10 },
+  connection: {
+    // WARN: Bounds connecting and waiting for a free client alike: past it a query dies instead of queueing behind held transactions.
+    connectionTimeoutMillis: 10_000,
+    connectionString: env.DATABASE_URL,
+    // WARN: The API's only pool (Better Auth and the Effect `Db`, apps/api/platform/db.ts), also api-rotate's. Budget under Cloud SQL's 97 user connections (100 on db-custom-1-3840, infra/data.tf, less 3 superuser slots): 2 revisions in a rollout × 5 api instances (infra/run.tf) × 8 + rotate 8 + purge 1 (sequential) + migrate 1 = 90. A cancel (@tamery/drizzle-effect) briefly takes one more; past the limit it closes the statement's connection instead.
+    max: 8,
+  },
   relations,
 })
 

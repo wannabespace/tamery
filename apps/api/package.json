@@ -28,6 +28,7 @@
     "@tamery/ai": "workspace:*",
     "@tamery/connection": "workspace:*",
     "@tamery/db": "workspace:*",
+    "@tamery/drizzle-effect": "workspace:*",
     "@tamery/mongo": "workspace:*",
     "@tamery/shared": "workspace:*",
     "@tamery/sql": "workspace:*",

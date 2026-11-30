@@ -1,0 +1,22 @@
+{
+  "name": "@tamery/drizzle-effect",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./index.ts",
+    "./errors": "./errors.ts"
+  },
+  "scripts": {
+    "check-types": "bun check",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "drizzle-orm": "catalog:",
+    "effect": "catalog:",
+    "pg": "catalog:"
+  },
+  "devDependencies": {
+    "@tamery/configs": "workspace:*",
+    "@types/pg": "catalog:"
+  }
+}
