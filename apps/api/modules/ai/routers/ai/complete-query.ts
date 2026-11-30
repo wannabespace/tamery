@@ -1,6 +1,7 @@
 import { completeQuery as runCompleteQuery } from '@tamery/ai/features'
 import { AI_QUERY_LIMITS } from '@tamery/ai/limits'
 import { AiFeature } from '@tamery/ai/usage'
+import { aiBudgetErrors } from '@tamery/shared/credits'
 import { ConnectionType } from '@tamery/shared/enums/connection-type'
 import { Effect, Schema } from 'effect'
 
@@ -9,6 +10,7 @@ import { orpc, permissionsMiddleware } from '~/orpc'
 
 export const completeQuery = orpc
   .use(permissionsMiddleware)
+  .errors(aiBudgetErrors)
   .input(
     Schema.Struct({
       context: Schema.String.check(Schema.isMaxLength(AI_QUERY_LIMITS.context)),
