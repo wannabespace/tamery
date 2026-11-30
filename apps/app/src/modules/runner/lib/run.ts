@@ -220,8 +220,11 @@ export const runStatements = Effect.fn(function* runStatements({
   })[] = []
   let params: QueryParams | null = null
 
-  // WARN: Not started at once: such a fiber runs until it first suspends before the map holds it, so a run ending without suspending (a missing connection) would never publish its end.
-  yield* FiberMap.run(runs, key, { startImmediately: false })(
+  // WARN: Started at once, the body yields before anything else: the map then holds the fiber before the run can end, and Stop always lands inside onExit (a fiber interrupted before it starts never publishes its end).
+  yield* FiberMap.run(
+    runs,
+    key
+  )(
     Effect.andThen(Effect.fiber, (self) => {
       const isCurrent = () =>
         Option.getOrNull(FiberMap.getUnsafe(runs, key)) === self
@@ -235,6 +238,7 @@ export const runStatements = Effect.fn(function* runStatements({
         }
       }
       return Effect.gen(function* runScript() {
+        yield* Effect.yieldNow
         const [first] = statements
         params = yield* connectionResourceToQueryParams(
           connectionResource

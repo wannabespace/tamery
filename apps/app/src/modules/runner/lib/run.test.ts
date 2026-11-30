@@ -97,6 +97,15 @@ test('Stop interrupts the statement and marks it stopped', async () => {
   expect(toasts).toEqual(['Run stopped'])
 })
 
+test('Stop right after Start publishes the end', async () => {
+  runOne = () => Effect.never
+  await start([statement])
+  await runtime.runPromise(stopRun(tab))
+  expect(data()?.running).toBe(false)
+  expect(data()?.results[0]?.pending).toBe(false)
+  expect(data()?.results[0]?.stopped).toBe(true)
+})
+
 test('a new run replaces a running one without the old one publishing', async () => {
   runOne = () => Effect.never
   await start([statement])
