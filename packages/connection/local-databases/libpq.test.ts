@@ -33,10 +33,10 @@ port=5433
 user=admin
 
 [prod]
-host = db.prod.example.com
-dbname = app
-user = deploy
-password = s3cret
+  host=db.prod.example.com
+  dbname=app
+  user=deploy
+  password=s3cret
 sslmode=verify-full
 connect_timeout=10
 
@@ -94,6 +94,44 @@ dbname=scratch
   it('skips a service with a key that has no value, keeping the others', async () => {
     expect(await read('[broken]\nhost\n[ok]\nhost=db.local\n')).toMatchObject([
       { name: 'ok', parts: { host: 'db.local' } },
+    ])
+  })
+
+  it('reads values verbatim, as libpq does', async () => {
+    expect(
+      await read(
+        '[hash]\npassword=ab#cd;e"f\'g\\h  \n[bool]\npassword=false\nuser=null\n[quoted]\npassword="s3cret"\n[prod.eu]\nhost=db.eu\n'
+      )
+    ).toMatchObject([
+      { name: 'hash', parts: { password: `ab#cd;e"f'g\\h` } },
+      { name: 'bool', parts: { password: 'false', user: 'null' } },
+      { name: 'quoted', parts: { password: '"s3cret"' } },
+      { name: 'prod.eu', parts: { host: 'db.eu' } },
+    ])
+  })
+
+  it('takes the first of a repeated key or service, as libpq does', async () => {
+    expect(
+      await read('[app]\nhost=first\nhost=second\n[app]\nhost=third\nuser=me\n')
+    ).toMatchObject([
+      { name: 'app', parts: { host: 'first', user: undefined } },
+    ])
+  })
+
+  it('skips a service libpq rejects for spaces around = or a ; line', async () => {
+    expect(
+      await read(
+        '[spaced]\nhost = db.local\n[semicolon]\nhost=db.local\n; note\n[ok]\nhost=db.local\n'
+      )
+    ).toMatchObject([{ name: 'ok', parts: { host: 'db.local' } }])
+  })
+
+  it('ignores a line before the first service, even one named like a service', async () => {
+    expect(
+      await read('client=1\n[client]\nuser=u\n[other]\nuser=o\n')
+    ).toMatchObject([
+      { name: 'client', parts: { user: 'u' } },
+      { name: 'other', parts: { user: 'o' } },
     ])
   })
 

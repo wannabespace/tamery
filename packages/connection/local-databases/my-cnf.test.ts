@@ -22,10 +22,9 @@ const read = async (contents: string) => {
 }
 
 describe('myCnf', () => {
-  it('reads quoted values, inline comments and directives of a real option file', async () => {
+  it('reads quoted values and comments as the mysql client does', async () => {
     expect(
       await read(`# ~/.my.cnf
-!includedir /etc/mysql/conf.d/
 
 [client]
 user = root
@@ -47,7 +46,7 @@ max_allowed_packet = 16M
         {
           name: '',
           parts: {
-            database: 'shop',
+            database: 'shop ; default schema',
             host: '127.0.0.1',
             password: 'p#ss;w"rd',
             port: '3307',
@@ -72,6 +71,59 @@ max_allowed_packet = 16M
             type: ConnectionType.MySQL,
             user: 'me',
           },
+        },
+      ])
+    )
+  })
+
+  it('reads MySQL escapes and keeps true, false and null as text', async () => {
+    expect(
+      await read(
+        "[client]\npassword = a\\sb\\\\c\\'d\\qe\nuser = 'false'\nhost = null\nport=3306#x\ndatabase = it#s\n"
+      )
+    ).toStrictEqual(
+      Result.succeed([
+        {
+          name: '',
+          parts: {
+            database: 'it',
+            host: 'null',
+            password: "a b\\c'd\\qe",
+            port: '3306',
+            type: ConnectionType.MySQL,
+            user: 'false',
+          },
+        },
+      ])
+    )
+  })
+
+  it('lets a later option win across [client] and [mysql], as the mysql client does', async () => {
+    expect(
+      await read(
+        '[client]\nuser=a\nhost=h\n[mysql]\nuser=m\n[client.eu]\nhost=eu\n[ Client ]\nhost=spaced\n[CLIENT  ]\nuser=last\n'
+      )
+    ).toMatchObject(Result.succeed([{ parts: { host: 'h', user: 'last' } }]))
+  })
+
+  it('reads the groups after an option with no group, which the mysql client rejects', async () => {
+    expect(await read('client=1\n[client]\nuser=u\n')).toMatchObject(
+      Result.succeed([{ parts: { user: 'u' } }])
+    )
+  })
+
+  it('skips !include and !includedir without reading the files they name', async () => {
+    const included = path.join(dir, 'included.cnf')
+    await writeFile(included, '[client]\nport=3311\n')
+    expect(
+      await read(
+        `[client]\n!include ${included}\n!includedir ${dir}\nuser=me\n`
+      )
+    ).toStrictEqual(
+      Result.succeed([
+        {
+          name: '',
+          parts: { host: 'localhost', type: ConnectionType.MySQL, user: 'me' },
         },
       ])
     )
