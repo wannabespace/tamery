@@ -77,7 +77,8 @@ const serve = Effect.fn(function* serve({
   const vault = yield* Vault
   yield* vault.useKey(key)
   if (account.kind === 'switch') {
-    yield* (yield* LocalAccount).set(account.account)
+    const localAccount = yield* LocalAccount
+    yield* localAccount.set(account.account)
   }
   const signedIn = yield* vault.account
   if (!signedIn) {

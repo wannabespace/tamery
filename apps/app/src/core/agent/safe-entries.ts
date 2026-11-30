@@ -20,6 +20,7 @@ type ResultSets = ChatTools['execute']['output']
 
 const WHOLE_PLACEHOLDER = /^(?<quote>['"]?)\{\{safe:[^{}]+\}\}\k<quote>$/u
 
+const SHOWN_SETS_KEPT = 50
 const shownSets = new Map<string, ResultSets>()
 
 const shownKey = ({ connectionId, resource, statement }: Target) =>
@@ -73,6 +74,10 @@ export const safeEntries = {
     sets: Set[]
   ): Set[] => {
     shownSets.set(shownKey(target), sets)
+    const [oldest] = shownSets.keys()
+    if (shownSets.size > SHOWN_SETS_KEPT && oldest) {
+      shownSets.delete(oldest)
+    }
     return sets.map((set) => ({ ...set, rows: set.rows.map(() => []) }))
   },
   withRedactedLog: (params: QueryParams, hidden: SafeEntry[]): QueryParams => {

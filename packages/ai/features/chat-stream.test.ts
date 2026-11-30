@@ -132,3 +132,21 @@ test('only a call that only reads frees its claim soon; any other holds it an ho
   expect(expiries.get('ai:tool-call:chat:message')).toBe(3600)
   expect(expiries.get('ai:tool-call:chat:note')).toBe(3600)
 })
+
+const claimRenewed = (toolName: string, windowId: string) =>
+  runtime.runPromise(
+    chatStream.claimToolCall({
+      chatId: 'chat',
+      toolCallId: 'renewed',
+      toolName,
+      windowId,
+    })
+  )
+
+test('a renewal cannot change how long a call is held, and another window cannot take it', async () => {
+  expect(await claimRenewed('query', 'window')).toBe(true)
+  expect(await claimRenewed('query', 'window')).toBe(true)
+  expect(await claimRenewed('execute', 'window')).toBe(false)
+  expect(await claimRenewed('query', 'other-window')).toBe(false)
+  expect(expiries.get('ai:tool-call:chat:renewed')).toBe(60)
+})

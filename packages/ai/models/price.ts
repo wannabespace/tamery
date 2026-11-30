@@ -2,37 +2,52 @@ import type { LanguageModelUsage } from 'ai'
 import { Effect, Option, Schema } from 'effect'
 import { memoize } from 'memoza'
 
+const PRICES_MAX_AGE_MS = 24 * 60 * 60 * 1000
+const PRICES_STALE_MS = 7 * PRICES_MAX_AGE_MS
+const PRICES_TIMEOUT_MS = 10_000
+
+const pricesCache = (name: string) => ({
+  maxAge: PRICES_MAX_AGE_MS,
+  onError: (error: unknown) =>
+    console.error(`${name} prices refresh failed`, error),
+  stale: PRICES_STALE_MS,
+})
+
 const LITELLM_PRICES_URL =
   'https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json'
 
-export const fetchPrices = memoize(
-  async () => {
-    const response = await fetch(LITELLM_PRICES_URL)
-    if (!response.ok) {
-      throw new Error(`LiteLLM prices fetch failed: ${response.status}`)
-    }
-    return response.json() as Promise<
-      Record<
-        string,
-        {
-          cache_creation_input_token_cost?: number
-          cache_read_input_token_cost?: number
-          input_cost_per_token?: number
-          output_cost_per_token?: number
-        }
-      >
+export const fetchPrices = memoize(async () => {
+  const response = await fetch(LITELLM_PRICES_URL, {
+    signal: AbortSignal.timeout(PRICES_TIMEOUT_MS),
+  })
+  if (!response.ok) {
+    throw new Error(`LiteLLM prices fetch failed: ${response.status}`)
+  }
+  return response.json() as Promise<
+    Record<
+      string,
+      {
+        cache_creation_input_token_cost?: number
+        cache_read_input_token_cost?: number
+        input_cost_per_token?: number
+        output_cost_per_token?: number
+      }
     >
-  },
-  { maxAge: 24 * 60 * 60 * 1000, stale: true }
-)
+  >
+}, pricesCache('LiteLLM'))
 
 const OPENROUTER_MODELS_URL = 'https://openrouter.ai/api/v1/models'
 
+// WARN: OpenRouter marks a variable rate as "-1"; a rate that is not a finite non-negative decimal makes the price unknown, never 0 or negative.
+const Rate = Schema.Trimmed.check(Schema.isNonEmpty())
+  .pipe(Schema.decodeTo(Schema.FiniteFromString))
+  .check(Schema.isGreaterThanOrEqualTo(0))
+
 const OpenRouterRate = Schema.Struct({
-  completion: Schema.String,
-  input_cache_read: Schema.optional(Schema.String),
-  input_cache_write: Schema.optional(Schema.String),
-  prompt: Schema.String,
+  completion: Rate,
+  input_cache_read: Schema.optional(Rate),
+  input_cache_write: Schema.optional(Rate),
+  prompt: Rate,
 })
 
 const OpenRouterPricing = Schema.Struct({
@@ -60,17 +75,16 @@ const decodeOpenRouterModels = Schema.decodeUnknownSync(
 
 const decodePricing = Schema.decodeUnknownOption(OpenRouterPricing)
 
-export const fetchOpenRouterPrices = memoize(
-  async () => {
-    const response = await fetch(OPENROUTER_MODELS_URL)
-    if (!response.ok) {
-      throw new Error(`OpenRouter models fetch failed: ${response.status}`)
-    }
-    const { data } = decodeOpenRouterModels(await response.json())
-    return new Map(data.map(({ id, pricing }) => [id, pricing]))
-  },
-  { maxAge: 24 * 60 * 60 * 1000, stale: true }
-)
+export const fetchOpenRouterPrices = memoize(async () => {
+  const response = await fetch(OPENROUTER_MODELS_URL, {
+    signal: AbortSignal.timeout(PRICES_TIMEOUT_MS),
+  })
+  if (!response.ok) {
+    throw new Error(`OpenRouter models fetch failed: ${response.status}`)
+  }
+  const { data } = decodeOpenRouterModels(await response.json())
+  return new Map(data.map(({ id, pricing }) => [id, pricing]))
+}, pricesCache('OpenRouter'))
 
 const WEEKDAYS = [
   'sunday',
@@ -82,7 +96,7 @@ const WEEKDAYS = [
   'saturday',
 ]
 
-// WARN: An OpenRouter override applies by UTC weekday, by a UTC HHMM window that may wrap past midnight, or from a prompt size; any it names must all hold.
+// WARN: An OpenRouter override applies by UTC weekday, by a UTC HHMM window that may wrap past midnight, or from a prompt size; any it names must all hold, and of several that hold the highest prompt size wins.
 const activePricing = (
   pricing: typeof OpenRouterPricing.Type,
   at: Date,
@@ -91,44 +105,51 @@ const activePricing = (
   const now = at.getUTCHours() * 100 + at.getUTCMinutes()
   const day = WEEKDAYS[at.getUTCDay()] ?? ''
   const active =
-    pricing.overrides?.find(
-      ({ min_prompt_tokens = 0, utc_days, utc_end, utc_start }) =>
-        promptTokens >= min_prompt_tokens &&
-        (utc_days?.includes(day) ?? true) &&
-        (utc_start === undefined ||
-          utc_end === undefined ||
-          (utc_start <= utc_end
-            ? now >= utc_start && now < utc_end
-            : now >= utc_start || now < utc_end))
-    ) ?? pricing
+    pricing.overrides
+      ?.filter(
+        ({ min_prompt_tokens = 0, utc_days, utc_end, utc_start }) =>
+          promptTokens >= min_prompt_tokens &&
+          (utc_days?.includes(day) ?? true) &&
+          (utc_start === undefined ||
+            utc_end === undefined ||
+            (utc_start <= utc_end
+              ? now >= utc_start && now < utc_end
+              : now >= utc_start || now < utc_end))
+      )
+      .toSorted(
+        (a, b) => (b.min_prompt_tokens ?? 0) - (a.min_prompt_tokens ?? 0)
+      )
+      .at(0) ?? pricing
   return {
-    cache_creation_input_token_cost: Number(
-      active.input_cache_write ?? active.prompt
-    ),
-    cache_read_input_token_cost: Number(active.input_cache_read ?? 0),
-    input_cost_per_token: Number(active.prompt),
-    output_cost_per_token: Number(active.completion),
+    cache_creation_input_token_cost: active.input_cache_write ?? active.prompt,
+    cache_read_input_token_cost: active.input_cache_read ?? 0,
+    input_cost_per_token: active.prompt,
+    output_cost_per_token: active.completion,
   }
 }
 
 const openRouterPrice = Effect.fn(function* openRouterPrice(
   modelId: string,
-  promptTokens: number
+  promptTokens: number,
+  at: Date
 ) {
-  const catalog = yield* Effect.promise(() =>
-    fetchOpenRouterPrices().catch(() => null)
+  const catalog = yield* Effect.tryPromise(() => fetchOpenRouterPrices()).pipe(
+    Effect.orElseSucceed(() => null)
   )
   const pricing = Option.getOrUndefined(
     decodePricing(catalog?.get(modelId.replace(/:.*$/u, '')))
   )
-  return pricing ? activePricing(pricing, new Date(), promptTokens) : null
+  return pricing ? activePricing(pricing, at, promptTokens) : null
 })
 
 export const getModelCost = Effect.fn(function* getModelCost(
   modelId: string,
-  usage: LanguageModelUsage
+  usage: LanguageModelUsage,
+  at = new Date()
 ) {
-  const prices = yield* Effect.promise(() => fetchPrices().catch(() => null))
+  const prices = yield* Effect.tryPromise(() => fetchPrices()).pipe(
+    Effect.orElseSucceed(() => null)
+  )
   const id = modelId.replace(/^~/u, '').replace(/:.*$/u, '')
   const name = id.split('/').at(-1) ?? id
   // WARN: LiteLLM keys OpenRouter's `anthropic/claude-opus-5.5` as `claude-opus-5-5`, `x-ai/grok-4.7` as `xai/grok-4.7` and `google/gemini-4-argon` as `gemini/gemini-4-argon`.
@@ -144,7 +165,7 @@ export const getModelCost = Effect.fn(function* getModelCost(
     ]
       .map((key) => prices?.[key])
       .find(Boolean) ??
-    (yield* openRouterPrice(modelId, usage.inputTokens ?? 0))
+    (yield* openRouterPrice(modelId, usage.inputTokens ?? 0, at))
 
   if (!price) {
     return null

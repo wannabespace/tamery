@@ -88,10 +88,11 @@ export const createRouter = ({
   userId: string
 }) => {
   const getInfo = Effect.gen(function* getInfo() {
+    const updates = yield* Updates
     return {
       id,
       installer,
-      latestVersion: yield* (yield* Updates).latest,
+      latestVersion: yield* updates.latest,
       name,
       protocol: MACHINE_PROTOCOL,
       version: env.VERSION,
@@ -181,7 +182,8 @@ export const createRouter = ({
             code: challenge.getUserCode(input.browserNonce),
             label,
           })
-          yield* (yield* Analytics).capture('machine_pair_answered', {
+          const analytics = yield* Analytics
+          yield* analytics.capture('machine_pair_answered', {
             allowed,
           })
           if (!allowed) {
@@ -195,7 +197,8 @@ export const createRouter = ({
         .errors({ NOT_FOUND: queryErrors.NOT_FOUND })
         .input(Schema.Struct({ connectionId, connectionString }))
         .effect(function* saveSecrets({ errors, input }) {
-          yield* (yield* Connections).save(input, allowAll, errors)
+          const connections = yield* Connections
+          yield* connections.save(input, allowAll, errors)
         }),
       trustHostKey: authed
         .input(machineHostKey)
@@ -237,7 +240,8 @@ export const createRouter = ({
           }
           const kept = new SafeURL(input.connectionString)
           kept.password = encodeURIComponent(password)
-          return yield* (yield* Connections).save(
+          const connections = yield* Connections
+          return yield* connections.save(
             {
               connectionId: input.connectionId,
               connectionString: kept.toString(),
@@ -253,11 +257,8 @@ export const createRouter = ({
     query: createQueryRouter(authed.errors(queryErrors), {
       connection: (input, context, dialect, errors) =>
         Effect.gen(function* resolveConnection() {
-          const resolved = yield* (yield* Connections).resolve(
-            input,
-            dialect,
-            errors
-          )
+          const connections = yield* Connections
+          const resolved = yield* connections.resolve(input, dialect, errors)
           const refusal = confinement.getRefusal(resolved)
           if (refusal) {
             return yield* Effect.fail(errors.BAD_REQUEST({ message: refusal }))

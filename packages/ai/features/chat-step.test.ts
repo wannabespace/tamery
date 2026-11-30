@@ -121,6 +121,10 @@ describe('chat step', () => {
     expect(own.tools).toContain('message_chat')
     expect(relayedTurn.tools).not.toContain('message_chat')
     expect(subagent.tools).not.toContain('message_chat')
+    for (const reach of ['read_chat', 'search_chats', 'web_search']) {
+      expect(own.tools).toContain(reach)
+      expect(relayedTurn.tools).not.toContain(reach)
+    }
   })
 
   test('finished tool calls stay in the transcript', async () => {

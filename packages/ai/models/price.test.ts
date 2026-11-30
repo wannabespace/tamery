@@ -51,6 +51,31 @@ const openRouterCatalog = {
       },
     },
     {
+      id: 'qwen/qwen3.7-flash',
+      pricing: {
+        completion: '0.0000004',
+        overrides: [
+          {
+            completion: '0.0000008',
+            min_prompt_tokens: 32_000,
+            prompt: '0.0000002',
+          },
+          {
+            completion: '0.0000016',
+            min_prompt_tokens: 256_000,
+            prompt: '0.0000004',
+          },
+        ],
+        prompt: '0.0000001',
+      },
+    },
+    { id: 'vendor/variable', pricing: { completion: '-1', prompt: '-1' } },
+    { id: 'vendor/blank', pricing: { completion: '', prompt: '0.0000001' } },
+    {
+      id: 'vendor/garbage',
+      pricing: { completion: 'n/a', prompt: '0.0000001' },
+    },
+    {
       id: 'particle-ai/particle-1',
       pricing: {
         completion: '0.0000005',
@@ -193,4 +218,34 @@ it('prices an override by UTC weekday or prompt size only when it applies', asyn
   expect(
     await Effect.runPromise(getModelCost('deepseek/deepseek-v4.1-flash', usage))
   ).toBeCloseTo(800 * 2e-7 + 100 * 2e-6, 15)
+})
+
+it('prices a call at the instant it was requested, not when it is priced', async () => {
+  setSystemTime(new Date('2026-11-30T09:00:00Z'))
+  expect(
+    await Effect.runPromise(
+      getModelCost(
+        'minimax/minimax-m3.1-flash',
+        usage,
+        new Date('2026-11-30T00:59:00Z')
+      )
+    )
+  ).toBeCloseTo(600 * 7.5e-8 + 400 * 7.5e-9 + 200 * 7.5e-8 + 100 * 3e-7, 15)
+})
+
+it('prices a prompt that passes several size tiers at the highest one', async () => {
+  const large = { ...usage, inputTokens: 300_000 }
+  expect(
+    await Effect.runPromise(getModelCost('qwen/qwen3.7-flash', large))
+  ).toBeCloseTo(800 * 4e-7 + 100 * 1.6e-6, 15)
+})
+
+it('treats a variable, blank or unreadable OpenRouter rate as an unknown price', async () => {
+  expect(
+    await Promise.all(
+      ['vendor/variable', 'vendor/blank', 'vendor/garbage'].map((model) =>
+        Effect.runPromise(getModelCost(model, usage))
+      )
+    )
+  ).toEqual([null, null, null])
 })

@@ -115,8 +115,10 @@ const make = Effect.gen(function* makeChatStream() {
         ? RESUMABLE_CLAIM_SECONDS
         : CLAIM_SECONDS
       const callKey = `ai:tool-call:${data.chatId}:${data.toolCallId}`
+      // WARN: The hold time is part of the owner, so a renewal naming another tool is refused instead of changing how long the call is held.
+      const owner = `${seconds}:${data.windowId}`
       const claimed = yield* Effect.promise(() =>
-        redis.set(callKey, data.windowId, {
+        redis.set(callKey, owner, {
           condition: 'NX',
           expiration: { type: 'EX', value: seconds },
         })
@@ -125,7 +127,7 @@ const make = Effect.gen(function* makeChatStream() {
         !!claimed ||
         (yield* Effect.promise(() =>
           redis.eval(SWAP, {
-            arguments: [data.windowId, data.windowId, String(seconds)],
+            arguments: [owner, owner, String(seconds)],
             keys: [callKey],
           })
         )) === 1

@@ -77,22 +77,43 @@ const claim = async (chatId: string, toolCallId: string, toolName: string) => {
 
 export const toolCallClaims = {
   claim,
-  claimRead: async (chatId: string, call: ClaimedCall) =>
-    !(await isUnreachable(call)) &&
-    claim(chatId, call.toolCallId, call.toolName),
+  // WARN: Marks the call decided before awaiting, so the pending-call scan never resumes a read this window is claiming; a call held here, or a read lost to another window, stays open for a later takeover.
+  claimRead: async (chatId: string, call: ClaimedCall) => {
+    decided.add(call.toolCallId)
+    if (await isUnreachable(call)) {
+      decided.delete(call.toolCallId)
+      return false
+    }
+    if (await claim(chatId, call.toolCallId, call.toolName)) {
+      return true
+    }
+    if (RESUMABLE_TOOLS.has(call.toolName)) {
+      decided.delete(call.toolCallId)
+    }
+    return false
+  },
   decide,
   isDecided: (toolCallId: string) => decided.has(toolCallId),
+  // WARN: A renewal another window won aborts the run and drops its failure, since that window answers the call now; a tool that ignores the signal can still answer late.
   keep: async <T>(
     chatId: string,
     { toolCallId, toolName }: ClaimedCall,
-    run: () => Promise<T>
+    run: (lease: AbortSignal) => Promise<T>
   ) => {
     decided.add(toolCallId)
+    const lease = new AbortController()
     const timer = setInterval(() => {
-      void requestClaim(chatId, toolCallId, toolName).catch(() => null)
+      void requestClaim(chatId, toolCallId, toolName)
+        .then((claimed) => claimed || lease.abort())
+        .catch(() => null)
     }, RENEW_MS)
     try {
-      return await run()
+      return await run(lease.signal)
+    } catch (error) {
+      if (lease.signal.aborted) {
+        return null
+      }
+      throw error
     } finally {
       clearInterval(timer)
     }

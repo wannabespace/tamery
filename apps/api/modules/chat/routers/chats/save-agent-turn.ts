@@ -1,4 +1,5 @@
 import type { AppUIMessage } from '@tamery/ai/message'
+import { pick } from '@tamery/shared/utils'
 import { validateUIMessages } from 'ai'
 import { type } from 'arktype'
 import { Effect } from 'effect'
@@ -6,6 +7,7 @@ import { Effect } from 'effect'
 import { AiProviders } from '~/modules/billing'
 import { aiPermissionsMiddleware, orpc } from '~/orpc'
 import { requirePermission } from '~/orpc/permissions'
+import { Db } from '~/platform/db'
 
 import { ChatPersist } from '../../persist'
 import { ChatSession } from '../../session'
@@ -18,10 +20,12 @@ const ANSWER_PARTS = new Set([
   'text',
 ])
 
+const agentMetadata = type({ 'finishedAt?': 'number', 'startedAt?': 'number' })
+
 const holdsOnly = (message: AppUIMessage, types: Set<string>) =>
   message.parts.every((part) => types.has(part.type))
 
-/** WARN: Stores what the user's own agent did, so it never reaches `paidAiMiddleware`, and holds only parts no Tamery tool or approval judge reads. */
+/** WARN: Stores what the user's own agent did, so it never reaches `paidAiMiddleware`, and holds only parts no Tamery tool or approval judge reads, and only the timing metadata: the rest is server-written and drives the context meter, model label and suggestions. */
 export const saveAgentTurn = orpc
   .use(aiPermissionsMiddleware)
   .input(
@@ -44,9 +48,22 @@ export const saveAgentTurn = orpc
     if (!agent) {
       return yield* Effect.fail(errors.NOT_FOUND())
     }
-    const [asked, answer] = yield* Effect.tryPromise(() =>
-      validateUIMessages<AppUIMessage>({ messages: input.messages })
-    ).pipe(Effect.catch(() => Effect.fail(errors.BAD_REQUEST())))
+    const [asked, answer] = (yield* Effect.tryPromise(() =>
+      validateUIMessages<AppUIMessage>({
+        messages: input.messages,
+        metadataSchema: agentMetadata,
+      })
+    ).pipe(Effect.catch(() => Effect.fail(errors.BAD_REQUEST())))).map(
+      (message) => ({
+        ...message,
+        metadata: {
+          ...pick(message.metadata ?? {}, ['finishedAt', 'startedAt']),
+          ...(message.role === 'assistant' && {
+            provider: { id: agent.id, kind: 'agent' as const, name: agent.name ?? '' },
+          }),
+        },
+      })
+    )
     if (
       asked?.role !== 'user' ||
       !holdsOnly(asked, ASKED_PARTS) ||
@@ -58,19 +75,24 @@ export const saveAgentTurn = orpc
       return yield* Effect.fail(errors.BAD_REQUEST())
     }
     const owner = { chatId: input.chatId, userId: context.user.id }
-    yield* (yield* ChatSession).ensureChat({
+    const chatSession = yield* ChatSession
+    yield* chatSession.ensureChat({
       ...owner,
       connectionResourceId: input.connectionResourceId,
     })
     const persist = yield* ChatPersist
-    yield* persist.truncateFrom({ ...owner, messageId: asked.id })
-    yield* persist.persistMessage({ ...owner, message: asked })
-    if (answer) {
-      yield* persist.persistMessage({ ...owner, message: answer })
-      if (agent.status) {
-        yield* Effect.andThen(AiProviders, (aiProviders) =>
-          aiProviders.setStatus(context.user.id, agent.id, null)
-        )
-      }
+    const db = yield* Db
+    yield* db.transaction(
+      Effect.gen(function* saveTurn() {
+        yield* persist.truncateFrom({ ...owner, messageId: asked.id })
+        yield* persist.persistMessage({ ...owner, message: asked })
+        if (answer) {
+          yield* persist.persistMessage({ ...owner, message: answer })
+        }
+      })
+    )
+    if (answer && agent.status) {
+      const aiProviders = yield* AiProviders
+      yield* aiProviders.setStatus(context.user.id, agent.id, null)
     }
   })

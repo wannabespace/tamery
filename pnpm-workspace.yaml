@@ -197,6 +197,8 @@ catalog:
   mermaid: ^12.3.0
   yaml: ^2.9.1
   unpdf: ^2.2.2
+  cross-spawn: ^7.0.6
+  '@types/cross-spawn': ^6.0.6
 allowBuilds:
   '@firebase/util': false
   '@google/genai': false

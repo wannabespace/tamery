@@ -1,6 +1,7 @@
 import { ChatStream } from '@tamery/ai/features'
 import { CHAT_LIMITS } from '@tamery/ai/limits'
 import type { AppUIMessage } from '@tamery/ai/message'
+import { isRelayed } from '@tamery/ai/message'
 import {
   chatEffort,
   chatModelPick,
@@ -99,7 +100,8 @@ export const stream = orpc
             return yield* Effect.fail(errors.BAD_REQUEST())
           }
 
-          const chat = yield* (yield* ChatSession).ensureChat({
+          const chatSession = yield* ChatSession
+          const chat = yield* chatSession.ensureChat({
             chatId: input.chatId,
             connectionResourceId: input.connectionResourceId,
             subagent: input.subagent,
@@ -112,6 +114,7 @@ export const stream = orpc
           const background = yield* BackgroundWork
           const persist = yield* ChatPersist
           const attachments = yield* Attachments
+          const chatTurn = yield* ChatTurn
           const owner = { chatId: input.chatId, userId: context.user.id }
           const agent = context.aiProviders?.find(
             ({ id, kind }) => kind === 'agent' && id === input.fellBackFrom
@@ -122,7 +125,7 @@ export const stream = orpc
               aiProviders.setStatus(context.user.id, agent.id, 'unavailable')
             )
           }
-          return yield* (yield* ChatTurn).start({
+          const turnStream = yield* chatTurn.start({
             ...owner,
             fellBackFrom: agent?.name ?? undefined,
             chat: {
@@ -145,6 +148,11 @@ export const stream = orpc
             }),
             settings: input,
           })
+          // WARN: Another chat's message to a chat that is answering is refused, never joined: its sender would read someone else's answer as the reply.
+          if (!turnStream && turn.role === 'user' && isRelayed(turn)) {
+            return yield* Effect.fail(errors.CONFLICT())
+          }
+          return turnStream
         }),
         { ...options, kind: 'handler' }
       )

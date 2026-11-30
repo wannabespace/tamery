@@ -1,6 +1,7 @@
 import '@tamery/shared/arktype-config'
 import path from 'node:path'
 import process from 'node:process'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 
 import { MIN_WINDOW_HEIGHT, MIN_WINDOW_WIDTH } from '@tamery/shared/constants'
@@ -21,6 +22,7 @@ import { QueryProcess } from './lib/query-process'
 import { runtime } from './lib/runtime'
 import { autoUpdater } from './lib/todesktop'
 
+const QUIT_WAIT_MS = 3000
 const DEBUGGING_SWITCHES = ['remote-debugging-port', 'remote-debugging-pipe']
 if (
   app.isPackaged &&
@@ -294,6 +296,14 @@ app.on('ready', () => {
       ],
       { concurrency: 'unbounded' }
     )
+  )
+})
+
+// WARN: Disposing the runtime stops every agent process and takes back the MCP token it borrowed; bounded so a stuck release never keeps the app open.
+app.once('will-quit', (event) => {
+  event.preventDefault()
+  void Promise.race([runtime.dispose(), sleep(QUIT_WAIT_MS)]).finally(() =>
+    app.quit()
   )
 })
 

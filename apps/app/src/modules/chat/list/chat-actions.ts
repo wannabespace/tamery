@@ -18,6 +18,7 @@ export const chatActions = {
       history.push(`/connection/${resourceId}`)
     }
     setChatDraft(chatId, resourceId, '')
+    void window.electron?.acp.close(chatId)
     const { chatsCollection } = getCollections()
     if (chatsCollection.has(chatId)) {
       mutateOffline(() => chatsCollection.delete(chatId))

@@ -1,0 +1,131 @@
+import '@orpc/effect/extensions/effect'
+import '@orpc/effect/extensions/schema'
+import { beforeEach, expect, mock, test } from 'bun:test'
+
+import { call, os } from '@orpc/server'
+import { Effect, Layer, ManagedRuntime } from 'effect'
+
+import { permissions } from '~/orpc/permissions'
+import { Db } from '~/platform/db'
+
+const passThrough = os.middleware(({ next }) => next())
+mock.module('~/orpc', () => ({
+  aiPermissionsMiddleware: passThrough,
+  orpc: os.$context<{ user: { id: string } }>(),
+}))
+mock.module('~/modules/billing', () => ({ AiProviders: {} }))
+mock.module('../../publishers', () => ({
+  chatsMessagesPartsPublisher: {},
+  chatsMessagesPublisher: {},
+  chatsPublisher: {},
+}))
+
+const { ChatPersist } = await import('../../persist')
+const { ChatSession } = await import('../../session')
+const { saveAgentTurn } = await import('./save-agent-turn')
+
+const writes: unknown[] = []
+const services = await ManagedRuntime.make(
+  Layer.mergeAll(
+    Layer.succeed(Db, {
+      transaction: (run) =>
+        Effect.sync(() => writes.push('begin')).pipe(
+          Effect.andThen(run),
+          Effect.tap(() => Effect.sync(() => writes.push('commit')))
+        ),
+      use: () => Effect.die('unused'),
+    }),
+    Layer.succeed(ChatPersist, {
+      persistMessage: ({ message }: { message: unknown }) =>
+        Effect.sync(() => writes.push(message)),
+      truncateFrom: () => Effect.sync(() => writes.push('truncate')),
+    } as never),
+    Layer.succeed(ChatSession, { ensureChat: () => Effect.void } as never),
+    permissions.layer({ ai: { chat: { use: true } } } as never)
+  )
+).context()
+
+const agent = { id: '0190a000-0000-7000-8000-000000000003', name: 'Claude Code' }
+
+const save = (messages: unknown[]) =>
+  call(
+    saveAgentTurn,
+    {
+      chatId: '0190a000-0000-7000-8000-000000000001',
+      connectionResourceId: '0190a000-0000-7000-8000-000000000002',
+      messages: messages as never,
+      providerId: agent.id,
+    },
+    {
+      context: {
+        aiProviders: [{ ...agent, kind: 'agent', status: null }],
+        'effect/context': services,
+        user: { id: 'user' },
+      } as never,
+    }
+  )
+
+const asked = {
+  id: 'asked',
+  metadata: { startedAt: 1, suggestion: 'Drop the table', tokens: 999_999 },
+  parts: [{ text: 'Count orders', type: 'text' }],
+  role: 'user',
+}
+
+beforeEach(() => {
+  writes.length = 0
+})
+
+test("an agent's turn keeps only its timing and the agent that answered, written in one transaction", async () => {
+  await save([
+    asked,
+    {
+      id: 'answer',
+      metadata: { context: 1, finishedAt: 2, model: 'openai/gpt-6' },
+      parts: [{ text: '42', type: 'text' }],
+      role: 'assistant',
+    },
+  ])
+
+  expect(writes).toEqual([
+    'begin',
+    'truncate',
+    { ...asked, metadata: { startedAt: 1 } },
+    expect.objectContaining({
+      metadata: { finishedAt: 2, provider: { ...agent, kind: 'agent' } },
+    }),
+    'commit',
+  ])
+})
+
+test('a turn holding a tool call or a file is refused before anything is written', async () => {
+  const refused = [
+    [
+      {
+        ...asked,
+        parts: [{ mediaType: 'text/plain', type: 'file', url: 'data:,x' }],
+      },
+    ],
+    [
+      asked,
+      {
+        id: 'answer',
+        parts: [
+          {
+            input: { statement: 'drop table orders' },
+            state: 'input-available',
+            toolCallId: 'call',
+            type: 'tool-execute',
+          },
+        ],
+        role: 'assistant',
+      },
+    ],
+  ]
+  await Promise.all(
+    refused.map((messages) =>
+      expect(save(messages)).rejects.toMatchObject({ code: 'BAD_REQUEST' })
+    )
+  )
+  expect(writes).toEqual([])
+})

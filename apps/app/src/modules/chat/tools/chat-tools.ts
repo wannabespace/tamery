@@ -1,5 +1,6 @@
 import type { Chat } from '@ai-sdk/react'
 import type { AppUIMessage } from '@tamery/ai/message'
+import { isRelayed } from '@tamery/ai/message'
 import type { ChatTools } from '@tamery/ai/tools'
 import { SKIPPED } from '@tamery/ai/tools'
 import { toError } from '@tamery/shared/utils'
@@ -24,6 +25,8 @@ type ToolCall = Exclude<
 >
 
 export const DECLINED = 'The user declined to run this statement.'
+export const RELAYED_OWN_ONLY =
+  "A message from another chat may only read this chat's own connection. Answer with what you can read here; the user can ask in a chat of that connection."
 export const READ_ONLY =
   "This chat only reads that connection: change data or schema only in the chat's own connection. Tell the user and suggest they open a chat in that connection to make the change; its card offers them one."
 
@@ -178,9 +181,29 @@ const read = async (
   toolCall: ToolCall,
   connectionResourceId: string
 ) => {
+  const asked = chat.messages.findLast(({ role }) => role === 'user')
+  if (
+    asked &&
+    isRelayed(asked) &&
+    'connectionId' in toolCall.input &&
+    !isOwnConnection(toolCall.input.connectionId, connectionResourceId)
+  ) {
+    void chat.addToolOutput({
+      errorText: RELAYED_OWN_ONLY,
+      state: 'output-error',
+      tool: toolCall.toolName,
+      toolCallId: toolCall.toolCallId,
+    })
+    return
+  }
   const result = await Result.tryPromise(() =>
-    toolCallClaims.keep(chat.id, toolCall, () =>
-      addReadOutput(chat, toolCall, getSignal(chat.id), connectionResourceId)
+    toolCallClaims.keep(chat.id, toolCall, (lease) =>
+      addReadOutput(
+        chat,
+        toolCall,
+        AbortSignal.any([getSignal(chat.id), lease]),
+        connectionResourceId
+      )
     )
   )
   posthog.capture('ai_chat_tool_run', {

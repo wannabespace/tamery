@@ -35,7 +35,7 @@ mock.module('../agent/agent-transport', () => ({
 mock.module('../approval/auto-approval', () => ({ autoApprove: () => {} }))
 mock.module('../tools/chat-tools', () => ({ chatToolRuns: {} }))
 
-const { getChatInstance } = await import('./chat-instance')
+const { getChatInstance, onChatFinish } = await import('./chat-instance')
 
 const asked: AppUIMessage = {
   id: 'asked',
@@ -82,4 +82,17 @@ test('a chat without an agent runs on Tamery', async () => {
   })
 
   expect(streamed).toHaveLength(1)
+})
+
+test('every chat waiting on another chat hears it finish', async () => {
+  const heard: string[] = []
+  onChatFinish('relay-target', () => heard.push('first'))
+  onChatFinish('relay-target', () => heard.push('second'))
+
+  await getChatInstance({
+    chatId: 'relay-target',
+    connectionResourceId: 'resource',
+  }).sendMessage({ text: 'Count orders' })
+
+  expect(heard).toEqual(['first', 'second'])
 })

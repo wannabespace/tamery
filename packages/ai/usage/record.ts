@@ -24,7 +24,8 @@ export interface AiUsageRecord extends AiUsageScope {
 export type OnUsage = (
   modelId: string,
   usage: LanguageModelUsage,
-  providerCost?: number
+  providerCost?: number,
+  at?: Date
 ) => Effect.Effect<void>
 
 const decodeUsageCost = Schema.decodeUnknownOption(
@@ -49,10 +50,20 @@ const openRouterCost = (metadata?: ProviderMetadata) => {
 
 export const usageTelemetry = (onUsage: OnUsage): TelemetryOptions => ({
   integrations: {
-    onLanguageModelCallEnd: ({ modelId, providerMetadata, usage }) =>
+    onLanguageModelCallEnd: ({
+      modelId,
+      performance,
+      providerMetadata,
+      usage,
+    }) =>
       runInBackground(
         Effect.runPromise(
-          onUsage(modelId, usage, openRouterCost(providerMetadata))
+          onUsage(
+            modelId,
+            usage,
+            openRouterCost(providerMetadata),
+            new Date(Date.now() - performance.responseTimeMs)
+          )
         )
       ),
   },
@@ -74,11 +85,12 @@ export const createAiUsage = (
     scope: AiUsageScope,
     modelId: string,
     usage: LanguageModelUsage,
-    providerCost?: number
+    providerCost?: number,
+    at?: Date
   ) =>
     persist(
       (providerCost === undefined
-        ? getModelCost(modelId, usage)
+        ? getModelCost(modelId, usage, at)
         : Effect.succeed(providerCost)
       ).pipe(
         Effect.map((cost) => ({
@@ -111,8 +123,8 @@ export const createAiUsage = (
       ),
     /** WARN: `isOwnKey` is read per call: a chat turn that falls back between Tamery and an own key bills each call to whoever served it. */
     telemetry: (scope: AiUsageScope, isOwnKey = () => scope.ownKey) =>
-      usageTelemetry((modelId, usage, providerCost) =>
-        record({ ...scope, ownKey: isOwnKey() }, modelId, usage, providerCost)
+      usageTelemetry((modelId, usage, providerCost, at) =>
+        record({ ...scope, ownKey: isOwnKey() }, modelId, usage, providerCost, at)
       ),
   }
 }

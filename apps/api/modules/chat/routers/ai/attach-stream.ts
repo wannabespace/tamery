@@ -58,13 +58,15 @@ export const attachStream = orpc
             return active
           }
 
-          const payer = yield* (yield* AiProviders).payFor(context)
+          const aiProviders = yield* AiProviders
+          const payer = yield* aiProviders.payFor(context)
           if (!payer) {
             return null
           }
 
           const session = yield* ChatSession
-          const restarted = yield* (yield* ChatTurn).start({
+          const chatTurn = yield* ChatTurn
+          const restarted = yield* chatTurn.start({
             chat: {
               compactAt: owned.compactAt ?? context.user.chatCompactAt ?? null,
               connection: yield* session.connection({

@@ -79,7 +79,14 @@ const {
   spawn_agent: _spawn,
   ...subagentTools
 } = chatTools
-const { message_chat: _relay, ...relayedTools } = chatTools
+// WARN: Injected text in another chat's message must not reach other chats' data or send anything off Tamery with no click; the window also fails its reads of other connections.
+const {
+  message_chat: _relay,
+  read_chat: _read,
+  search_chats: _search,
+  web_search: _web,
+  ...relayedTools
+} = chatTools
 
 const CAPPED_INSTRUCTION =
   'You have used every step this message allows, so you cannot call tools now. Say in two or three sentences what you found and what is left, and that the user can continue.'

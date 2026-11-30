@@ -26,14 +26,15 @@ const modelPick = (model: ChatModelPick = chatModelValue.get()) => ({
 
 type FinishListener = Parameters<ChatOnFinishCallback<AppUIMessage>>[0]
 
-const finishListeners = new Map<string, (event: FinishListener) => void>()
+const finishListeners = new Map<string, Set<(event: FinishListener) => void>>()
 
 export const onChatFinish = (
   chatId: string,
   listener: (event: FinishListener) => void
 ) => {
-  finishListeners.set(chatId, listener)
-  return () => finishListeners.delete(chatId)
+  const listeners = finishListeners.get(chatId) ?? new Set()
+  finishListeners.set(chatId, listeners.add(listener))
+  return () => listeners.delete(listener)
 }
 
 export const getChatInstance = memoize(
@@ -60,7 +61,9 @@ export const getChatInstance = memoize(
         if (!data.subagent && !event.isAbort) {
           unreadChatsValue.set((ids) => [...new Set([...ids, data.chatId])])
         }
-        finishListeners.get(data.chatId)?.(event)
+        for (const listener of finishListeners.get(data.chatId) ?? []) {
+          listener(event)
+        }
         const turn = agentTurn()
         const asked = event.messages.at(-2)
         if (
