@@ -48,15 +48,14 @@ const PROVIDER_PATHS: Record<string, ReactNode> = {
 export const AiProviderIcon = ({
   provider,
   ...props
-}: { provider: string } & ComponentProps<'svg'>) =>
-  PROVIDER_PATHS[provider] ? (
-    <svg
-      viewBox="0 0 24 24"
-      fill="currentColor"
-      fillRule="evenodd"
-      xmlns="http://www.w3.org/2000/svg"
-      {...props}
-    >
-      {PROVIDER_PATHS[provider]}
-    </svg>
-  ) : null
+}: { provider: string } & ComponentProps<'svg'>) => (
+  <svg
+    viewBox="0 0 24 24"
+    fill="currentColor"
+    fillRule="evenodd"
+    xmlns="http://www.w3.org/2000/svg"
+    {...props}
+  >
+    {PROVIDER_PATHS[provider]}
+  </svg>
+)
