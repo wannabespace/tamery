@@ -176,6 +176,7 @@ If a dependency owns the concern (retry, fallback, queueing, ordering, ids, stre
 | `n === 1 ? '' : 's'` | `plural` |
 | Key sliced from another `queryOptions` | The subject's `*QueryKey` builder |
 | CSV / TSV | `d3-dsv` |
+| INI, JSON5, YAML | `effect/encoding` |
 | Identifier casing | `change-case` |
 | Dates | `date-fns`, `@date-fns/tz` |
 | SQL formatting | `formatSql` |
