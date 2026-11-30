@@ -79,8 +79,9 @@ const make = Effect.gen(function* makeDeviceEncryption() {
     (exit) => (Exit.isSuccess(exit) ? Duration.infinity : Duration.zero)
   )
 
+  // WARN: Uninterruptible: the cache abandons a load every caller left, yet the load still stores its key, so a second load would write another key.
   const run = <A>(operation: (deviceKey: Cipher) => Promise<A>) =>
-    Effect.andThen(deviceCipher, (deviceKey) =>
+    Effect.andThen(Effect.uninterruptible(deviceCipher), (deviceKey) =>
       Effect.tryPromise({
         catch: toDeviceKeyError,
         try: () => operation(deviceKey),
