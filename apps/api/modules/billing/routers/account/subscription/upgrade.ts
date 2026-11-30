@@ -1,5 +1,6 @@
 import { subscriptions, users } from '@tamery/db/schema'
 import { PRO_TRIAL_DAYS } from '@tamery/shared/credits'
+import { StripeNotConfigured } from '@tamery/shared/errors/billing'
 import { and, eq } from 'drizzle-orm'
 import { Effect, Schema } from 'effect'
 
@@ -8,7 +9,6 @@ import { Db } from '~/platform/db'
 import { Stripe } from '~/platform/stripe'
 
 import { getStripeCustomerId } from '../../../customer'
-import { StripeNotConfigured } from '../../../errors'
 import { STRIPE_UNDER_LOCK, underLock } from '../../../lock'
 import { stripePrices } from '../../../prices'
 import { Subscriptions, tamerySubscriptions } from '../../../subscription'
@@ -42,7 +42,7 @@ export const upgrade = orpc
     const client = yield* Stripe
 
     if (!client) {
-      return yield* new StripeNotConfigured()
+      return yield* Effect.fail(new StripeNotConfigured())
     }
 
     const { successUrl, cancelUrl, isYearly, plan } = input

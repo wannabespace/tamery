@@ -15,12 +15,3 @@ export const CREDIT_TOP_UP = {
 
 export const topUpChargeCents = (credits: number) =>
   Math.round(credits * (1 + CREDIT_TOP_UP.fee) * 100)
-
-export const aiBudgetStatus = { AI_BUDGET_SPENT: 429 }
-
-export const aiBudgetErrors = {
-  AI_BUDGET_SPENT: {
-    message:
-      "You've used this month's included AI budget and your credits. Add credits or turn on auto top-up to keep going.",
-  },
-} as const

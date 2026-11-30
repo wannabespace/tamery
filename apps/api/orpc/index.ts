@@ -7,7 +7,7 @@ import {
   CLIENT_IP_HEADER,
   SESSION_NOT_FOUND_MESSAGE,
 } from '@tamery/shared/constants'
-import { aiBudgetErrors } from '@tamery/shared/credits'
+import { AiBudgetSpent } from '@tamery/shared/errors/billing'
 import type { Permissions } from '@tamery/shared/permissions'
 import { getPermissions } from '@tamery/shared/permissions'
 import { isAPIError } from 'better-auth/api'
@@ -223,7 +223,7 @@ export const paidAiMiddleware = os
       user: { id: string }
     } & Pick<Context, 'effect/context'>
   >()
-  .errors(aiBudgetErrors)
+  .errors({ [AiBudgetSpent.code]: AiBudgetSpent })
   .middleware(
     middlewareGen(function* paidAi({ context, errors, next }) {
       const payer: AiPayer | null = yield* Effect.andThen(AiKeys, (service) =>
