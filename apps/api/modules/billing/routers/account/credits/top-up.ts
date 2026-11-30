@@ -22,9 +22,6 @@ export const topUp = orpc
     })
   )
   .errors({
-    GATEWAY_TIMEOUT: {
-      message: 'Checkout took too long to open. Try again in a moment.',
-    },
     INTERNAL_SERVER_ERROR: { message: 'Failed to create checkout session' },
   })
   .effect(function* topUpHandler({ context, errors, input }) {
@@ -43,10 +40,6 @@ export const topUp = orpc
       yield* Db,
       stripe,
       context.user.id
-    ).pipe(
-      Effect.catchTag('LockTimedOut', () =>
-        Effect.fail(errors.GATEWAY_TIMEOUT())
-      )
     )
     const session = yield* Effect.promise(() =>
       stripe.checkout.sessions.create({

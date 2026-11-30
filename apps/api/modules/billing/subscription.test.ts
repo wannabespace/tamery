@@ -496,7 +496,8 @@ test('a checkout waiting on another one for the account gives up with a retryabl
 
 test('a Stripe call that times out under the lock answers a retryable error', async () => {
   const buyer = await createUser('buyer@tamery.test')
-  createCustomer.mockRejectedValue(
+  createCustomer.mockResolvedValue({ id: 'cus_test' } as never)
+  createCheckout.mockRejectedValue(
     new stripe.errors.StripeConnectionError({
       message: 'Request aborted due to timeout being reached (15000ms)',
     })
