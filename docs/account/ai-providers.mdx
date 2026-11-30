@@ -39,7 +39,7 @@ Keys and endpoint addresses are stored encrypted with your account, so they work
 
 ## Order and fallback
 
-Drag a provider by its handle, or use **Move up** and **Move down** in its **⋯** menu, to change the order. The switch turns a provider off without removing it.
+Drag a provider by its handle, or use **Move up** and **Move down** in its **⋯** menu, to change the order. The switch turns a provider off without removing it. Coding agents always stay at the top: they run on your computer before anything Tamery's servers run, so no other provider can go above them.
 
 A model runs on every provider whose maker matches the model's maker (a coding agent counts as its maker's, such as Claude Code for Anthropic), OpenRouter and Tamery credits serve every model, and a custom endpoint serves only **Auto**. When the first provider can't serve your pick, the chat moves down the list.
 
@@ -47,7 +47,7 @@ A model runs on every provider whose maker matches the model's maker (a coding a
 
 A provider that fails shows why in Settings: **The key stopped working**, **Hit its limit** or **Didn't answer**, with the time. It stays in the list and is tried again on the next message. A coding agent hands a message to the next provider only when it fails before its first word; once it has started answering, its error shows in the chat. Under each answer, the chat names the provider that answered, marked **(fallback)** when an earlier one couldn't.
 
-Chat titles, suggestions, compaction and the check **Auto** approvals run before a change use the first provider that is on and isn't a coding agent. Web search skips a custom endpoint.
+Chat titles, suggestions, compaction, web search, dictation and the check **Auto** approvals run before a change follow the same order: the first provider that is on and can do it answers, and the next one when it fails. Coding agents do none of these, and web search and the **Auto** approval check skip a custom endpoint.
 
 ## No provider can answer
 
@@ -59,5 +59,5 @@ When none of your providers runs the model you picked, the chat says so and offe
 
 |  | With your key |
 | --- | --- |
-| Dictation | Works with a Google, OpenAI or OpenRouter key; Anthropic keys can't transcribe audio. **Dictation model** in **Settings → AI** picks the model on this device: GPT-4o Transcribe (the default), GPT-4o mini Transcribe or Whisper on OpenAI, Gemini 3.8 Flash (the default) or Gemini 4 Argon on Google and OpenRouter. Until you pick one, it's the default of the first provider that can transcribe. |
+| Dictation | Works with a Google, OpenAI or OpenRouter key; Anthropic keys can't transcribe audio. **Dictation model** in **Settings → AI** picks the model on this device: GPT-4o Transcribe (the default), GPT-4o mini Transcribe or Whisper on OpenAI, Gemini 3.8 Flash (the default) or Gemini 4 Argon on Google and OpenRouter. Dictation runs on the first provider in your list that can transcribe, Tamery credits included; when the model you picked belongs to another provider, that provider's default runs. |
 | Cost | [Usage](/account/ai-credits#usage) in **Settings → AI** lists chat calls made with your key or endpoint on their own row per month, marked **Your key**, with their tokens and a cost estimated from the model's list price. Your providers' bills are what you pay. |
