@@ -47,11 +47,20 @@ export const AI_PROVIDER_KINDS = [
   'endpoint',
   'agent',
   'tamery',
-] as const satisfies readonly (AiKeyProvider | 'agent' | 'endpoint' | 'tamery')[]
+] as const satisfies readonly (
+  | AiKeyProvider
+  | 'agent'
+  | 'endpoint'
+  | 'tamery'
+)[]
 
 export type AiProviderKind = (typeof AI_PROVIDER_KINDS)[number]
 
-export const AI_PROVIDER_STATUSES = ['invalid', 'limited', 'unavailable'] as const
+export const AI_PROVIDER_STATUSES = [
+  'invalid',
+  'limited',
+  'unavailable',
+] as const
 
 export type AiProviderStatus = (typeof AI_PROVIDER_STATUSES)[number]
 

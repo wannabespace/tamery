@@ -45,7 +45,10 @@ const services = await ManagedRuntime.make(
   )
 ).context()
 
-const agent = { id: '0190a000-0000-7000-8000-000000000003', name: 'Claude Code' }
+const agent = {
+  id: '0190a000-0000-7000-8000-000000000003',
+  name: 'Claude Code',
+}
 
 const save = (messages: unknown[]) =>
   call(

@@ -59,7 +59,11 @@ export const saveAgentTurn = orpc
         metadata: {
           ...pick(message.metadata ?? {}, ['finishedAt', 'startedAt']),
           ...(message.role === 'assistant' && {
-            provider: { id: agent.id, kind: 'agent' as const, name: agent.name ?? '' },
+            provider: {
+              id: agent.id,
+              kind: 'agent' as const,
+              name: agent.name ?? '',
+            },
           }),
         },
       })

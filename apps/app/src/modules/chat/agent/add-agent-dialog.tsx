@@ -1,3 +1,4 @@
+import { getAgentFamily } from '@tamery/shared/ai-provider'
 import { Alert, AlertDescription } from '@tamery/ui/components/alert'
 import { Button } from '@tamery/ui/components/button'
 import { LoadingContent } from '@tamery/ui/components/custom/loading-content'
@@ -14,6 +15,8 @@ import { Form, useAppForm } from '@tamery/ui/components/tanstack-form'
 import { useMutation } from '@tanstack/react-query'
 import { type } from 'arktype'
 
+import { refreshAi } from '~/core/settings/refresh-ai'
+import { orpc } from '~/lib/orpc'
 import { posthog } from '~/lib/posthog'
 import { queryClient } from '~/lib/query-client'
 
@@ -24,21 +27,34 @@ const FORM_ID = 'add-agent-form'
 const AddAgentForm = ({ onAdded }: { onAdded: () => void }) => {
   const { error, isPending, mutate } = useMutation({
     mutationFn: async (value: { command: string; name: string }) => {
-      const [command = '', ...args] = value.command.trim().split(/\s+/u)
-      return await window.electron?.acp.add({
-        args,
-        command,
-        name: value.name.trim(),
+      const words = value.command.trim().split(/\s+/u)
+      const [command = '', ...args] = words
+      const name = value.name.trim()
+      const agents = await window.electron?.acp.add({ args, command, name })
+      const added = agents?.at(-1)
+      if (!agents || !added) {
+        return agents
+      }
+      queryClient.setQueryData(agentsQuery.queryKey, agents)
+      await orpc.account.aiProviders.add.call({
+        agentId: added.id,
+        family: getAgentFamily(words),
+        kind: 'agent',
+        name,
       })
+      return agents
     },
     onSettled: (agents, failure) => {
       if (agents !== null) {
-        posthog.capture('acp_agent_added', { success: !failure })
+        posthog.capture('ai_provider_added', {
+          kind: 'agent',
+          success: !failure,
+        })
       }
     },
-    onSuccess: (agents) => {
+    onSuccess: async (agents) => {
       if (agents) {
-        queryClient.setQueryData(agentsQuery.queryKey, agents)
+        await refreshAi()
         onAdded()
       }
     },

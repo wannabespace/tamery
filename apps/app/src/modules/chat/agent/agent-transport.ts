@@ -1,4 +1,4 @@
-import type { AppUIMessage, ChatAgent } from '@tamery/ai/message'
+import type { AppUIMessage } from '@tamery/ai/message'
 import { textFromMessage } from '@tamery/ai/message'
 import type { UIMessageChunk } from 'ai'
 import { toast } from 'sonner'
@@ -8,40 +8,65 @@ import { posthog } from '~/lib/posthog'
 
 import { createAcpChunks } from './acp-chunks'
 
-interface AgentTurn {
-  agent: ChatAgent
-  chatId: string
-  connectionResourceId: string
+export interface AgentProvider {
+  agentId: string
+  id: string
+  name: string
 }
 
-export const saveAgentAnswer = (
-  turn: AgentTurn & { messages: AppUIMessage[] }
-): Promise<unknown> =>
-  orpc.chats.saveAgentTurn.call(turn, { context: { silent: true } }).catch(() =>
-    toast.error(`Tamery could not save ${turn.agent.name}’s answer.`, {
-      action: { label: 'Retry', onClick: () => saveAgentAnswer(turn) },
-      duration: Infinity,
-    })
-  )
+interface AgentTurn {
+  chatId: string
+  connectionResourceId: string
+  provider: AgentProvider
+}
 
+export const saveAgentAnswer = ({
+  provider,
+  ...turn
+}: Omit<AgentTurn, 'provider'> & {
+  messages: AppUIMessage[]
+  provider: Pick<AgentProvider, 'id' | 'name'>
+}): Promise<unknown> =>
+  orpc.chats.saveAgentTurn
+    .call({ ...turn, providerId: provider.id }, { context: { silent: true } })
+    .catch(() =>
+      toast.error(`Tamery could not save ${provider.name}’s answer.`, {
+        action: {
+          label: 'Retry',
+          onClick: () => saveAgentAnswer({ ...turn, provider }),
+        },
+        duration: Infinity,
+      })
+    )
+
+// WARN: A failure before the agent's first word hands the turn to `fallBack`; one after it shows as the error, so an answer never mixes two providers.
 export const sendToAgent = async ({
   abortSignal,
+  fallBack,
   fresh,
   message,
   ...turn
 }: AgentTurn & {
   abortSignal: AbortSignal | undefined
+  fallBack: () => Promise<ReadableStream<UIMessageChunk>>
   fresh: boolean
   message: AppUIMessage
 }) => {
   const acp = window.electron?.acp
   if (!acp) {
-    throw new Error(`${turn.agent.name} runs only in the desktop app.`)
+    return fallBack()
   }
-  await orpc.chats.saveAgentTurn.call({ ...turn, messages: [message] })
+  const { provider } = turn
+  await orpc.chats.saveAgentTurn.call({
+    chatId: turn.chatId,
+    connectionResourceId: turn.connectionResourceId,
+    messages: [message],
+    providerId: provider.id,
+  })
   posthog.capture('acp_chat_prompt_sent')
   const chunks = createAcpChunks()
   let live = true
+  let answered = false
   let stopListening: (() => void) | null = null
   const stop = () => {
     if (live) {
@@ -54,16 +79,24 @@ export const sendToAgent = async ({
     cancel: stop,
     start: async (controller) => {
       const push = (list: UIMessageChunk[]) => {
-        if (live) {
-          for (const chunk of list) {
-            controller.enqueue(chunk)
-          }
+        if (!live || list.length === 0) {
+          return
+        }
+        if (!answered) {
+          answered = true
+          controller.enqueue({
+            messageMetadata: {
+              provider: { id: provider.id, kind: 'agent', name: provider.name },
+              startedAt: Date.now(),
+            },
+            type: 'start',
+          })
+          controller.enqueue({ type: 'start-step' })
+        }
+        for (const chunk of list) {
+          controller.enqueue(chunk)
         }
       }
-      push([
-        { messageMetadata: { startedAt: Date.now() }, type: 'start' },
-        { type: 'start-step' },
-      ])
       stopListening = acp.onEvent((event) => {
         if (event.chatId === turn.chatId) {
           push(chunks.map(event.event))
@@ -72,7 +105,7 @@ export const sendToAgent = async ({
       abortSignal?.addEventListener('abort', stop, { once: true })
       try {
         await acp.prompt({
-          agentId: turn.agent.id,
+          agentId: provider.agentId,
           chatId: turn.chatId,
           fresh,
           text: textFromMessage(message),
@@ -86,8 +119,22 @@ export const sendToAgent = async ({
           controller.close()
         }
       } catch (error) {
-        if (live) {
+        if (!live) {
+          return
+        }
+        if (answered) {
           controller.error(error)
+          return
+        }
+        stopListening()
+        posthog.capture('ai_provider_fell_back', { from: 'agent' })
+        try {
+          for await (const chunk of await fallBack()) {
+            controller.enqueue(chunk)
+          }
+          controller.close()
+        } catch (fallbackError) {
+          controller.error(fallbackError)
         }
       } finally {
         live = false

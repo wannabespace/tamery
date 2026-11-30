@@ -124,7 +124,13 @@ export const createAiUsage = (
     /** WARN: `isOwnKey` is read per call: a chat turn that falls back between Tamery and an own key bills each call to whoever served it. */
     telemetry: (scope: AiUsageScope, isOwnKey = () => scope.ownKey) =>
       usageTelemetry((modelId, usage, providerCost, at) =>
-        record({ ...scope, ownKey: isOwnKey() }, modelId, usage, providerCost, at)
+        record(
+          { ...scope, ownKey: isOwnKey() },
+          modelId,
+          usage,
+          providerCost,
+          at
+        )
       ),
   }
 }

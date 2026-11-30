@@ -18,7 +18,7 @@ export interface AcpAgent {
   name: string
 }
 
-/** WARN: Code execution on this computer: the list never leaves this device and changes only through `addAgent`'s native confirmation. */
+/** WARN: Code execution on this computer: commands never leave this device (the app sends only an agent's id and name to Settings → Providers), and the list changes only through `addAgent`'s native confirmation. */
 const store = createPrivateStore<{ agents: AcpAgent[] }>({
   defaults: { agents: [] },
   name: 'acp-agents',

@@ -95,11 +95,7 @@ const ratedModel = Effect.fn(function* ratedModel(
     }
   }
   const floor = previous?.model ? AUTO_CHAT_MODELS.indexOf(previous.model) : -1
-  const level = yield* rate(
-    turn,
-    data.onJevUsage(rater),
-    ownApiKey(rater.key)
-  )
+  const level = yield* rate(turn, data.onJevUsage(rater), ownApiKey(rater.key))
   return {
     effort: AUTO_CHAT_EFFORTS[level] ?? DEFAULT_CHAT_EFFORT,
     model: AUTO_CHAT_MODELS[Math.max(floor, level)] ?? DEFAULT_CHAT_MODEL,
@@ -130,19 +126,19 @@ export const pickChatModel = Effect.fn(function* pickChatModel(data: {
     return Arr.isArrayNonEmpty(candidates) ? { auto: false, candidates } : null
   }
   let rated: ReturnType<typeof ratedModel> | null = null
-  const candidates = yield* Effect.forEach(
-    data.providers,
-    Effect.fn(function* autoCandidate(provider): Effect.gen.Return<ChatCandidate> {
-      if (provider.kind === 'endpoint') {
-        return { effort: DEFAULT_CHAT_EFFORT, model: null, provider }
-      }
-      if (provider.kind === 'tamery' || provider.kind === 'openrouter') {
-        rated ??= yield* Effect.cached(ratedModel(data, provider))
-        return { ...(yield* rated), provider }
-      }
-      const model = OWN_KEY_AUTO_MODELS[provider.kind]
-      return { effort: resolveChatEffort(model), model, provider }
-    })
-  )
+  const autoCandidate = Effect.fn(function* autoCandidate(
+    provider: ChatProvider
+  ): Effect.gen.Return<ChatCandidate> {
+    if (provider.kind === 'endpoint') {
+      return { effort: DEFAULT_CHAT_EFFORT, model: null, provider }
+    }
+    if (provider.kind === 'tamery' || provider.kind === 'openrouter') {
+      rated ??= yield* Effect.cached(ratedModel(data, provider))
+      return { ...(yield* rated), provider }
+    }
+    const model = OWN_KEY_AUTO_MODELS[provider.kind]
+    return { effort: resolveChatEffort(model), model, provider }
+  })
+  const candidates = yield* Effect.all(data.providers.map(autoCandidate))
   return Arr.isArrayNonEmpty(candidates) ? { auto: true, candidates } : null
 })

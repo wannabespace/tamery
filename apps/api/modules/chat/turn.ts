@@ -14,8 +14,8 @@ import type {
   PayingKey,
 } from '@tamery/ai/models'
 import { AUTO_MODEL, getCompactAt, TAMERY_ACCOUNT } from '@tamery/ai/models'
-import type { AiProviderStatus } from '@tamery/shared/ai-provider'
 import { AiFeature } from '@tamery/ai/usage'
+import type { AiProviderStatus } from '@tamery/shared/ai-provider'
 import type { TelemetryOptions } from 'ai'
 import { isToolUIPart } from 'ai'
 import { Context, Effect, Layer } from 'effect'
@@ -31,6 +31,8 @@ import { ChatPersist } from './persist'
 import type { ChatSession } from './session'
 import { ChatSuggestion } from './suggestion'
 import { ChatTitle } from './title'
+
+const isTamery = (provider: ChatProvider) => provider.key === TAMERY_ACCOUNT
 
 const make = Effect.gen(function* makeChatTurn() {
   const background = yield* BackgroundWork
@@ -81,8 +83,6 @@ const make = Effect.gen(function* makeChatTurn() {
         return null
       }
       const owner = { chatId: data.chatId, userId: data.userId }
-      const isTamery = (provider: ChatProvider) =>
-        provider.key === TAMERY_ACCOUNT
       const paysTamery = data.payer.providers.some(isTamery)
       let end: Effect.Effect<void> = Effect.void
       const { release, stopped: isStopped } = turn
@@ -98,10 +98,9 @@ const make = Effect.gen(function* makeChatTurn() {
         if (held) {
           end = Effect.asVoid(credits.release(data.userId, turn.id))
         }
-        const providers =
-          held || !paysTamery
-            ? data.payer.providers
-            : data.payer.providers.filter((provider) => !isTamery(provider))
+        const providers = data.payer.providers.filter(
+          (provider) => held || !isTamery(provider)
+        )
         if (providers.length === 0) {
           return yield* new PaidCallsBusy()
         }
@@ -153,13 +152,18 @@ const make = Effect.gen(function* makeChatTurn() {
           ),
           history: sent,
           key: first.provider.key,
-          telemetry: data.payer.telemetry(scope, () => !isTamery(first.provider)),
+          telemetry: data.payer.telemetry(
+            scope,
+            () => !isTamery(first.provider)
+          ),
         })
         const setStatus = (
           provider: ChatProvider,
           status: AiProviderStatus | null
         ) =>
-          background.fork(aiProviders.setStatus(data.userId, provider.id, status))
+          background.fork(
+            aiProviders.setStatus(data.userId, provider.id, status)
+          )
 
         const stream = yield* turn.start({
           ...pick,

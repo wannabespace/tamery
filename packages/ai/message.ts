@@ -1,7 +1,6 @@
+import type { AiProviderKind } from '@tamery/shared/ai-provider'
 import type { UIMessage } from 'ai'
 import { isTextUIPart } from 'ai'
-
-import type { AiProviderKind } from '@tamery/shared/ai-provider'
 
 import type { ChatEffort, ChatModelId } from './models/list'
 import type { ChatDataParts, ChatTools } from './tools'

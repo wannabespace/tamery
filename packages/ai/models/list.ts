@@ -1,10 +1,9 @@
 import { openrouter } from '@openrouter/ai-sdk-provider'
+import type { AiProviderKind } from '@tamery/shared/ai-provider'
+import { AI_KEY_PROVIDERS } from '@tamery/shared/ai-provider'
 import { createRetryableModel } from 'ai-retry/language-model'
 import { Schema } from 'effect'
 import { memoize } from 'memoza'
-
-import type { AiProviderKind } from '@tamery/shared/ai-provider'
-import { AI_KEY_PROVIDERS } from '@tamery/shared/ai-provider'
 
 interface ChatModel {
   cheap?: true

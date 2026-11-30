@@ -2,15 +2,19 @@ import { Chat } from '@ai-sdk/react'
 import { asyncIteratorToStream } from '@orpc/client'
 import type { AppUIMessage } from '@tamery/ai/message'
 import type { ChatModelId, ChatModelPick } from '@tamery/ai/models/list'
+import { AUTO_MODEL, chatModels, servesModel } from '@tamery/ai/models/list'
 import type { ChatOnFinishCallback } from 'ai'
 import { lastAssistantMessageIsCompleteWithToolCalls } from 'ai'
 import { memoize } from 'memoza'
 import { v7 } from 'uuid'
 
-import { getCollections } from '~/core/collections'
+import { aiProvidersQueryOptions } from '~/core/user/ai-providers'
 import { orpc } from '~/lib/orpc'
+import { queryClient } from '~/lib/query-client'
 
+import type { AgentProvider } from '../agent/agent-transport'
 import { saveAgentAnswer, sendToAgent } from '../agent/agent-transport'
+import { agentsQuery } from '../agent/agents'
 import { autoApprove } from '../approval/auto-approval'
 import {
   chatModelOptionsValue,
@@ -23,6 +27,31 @@ const modelPick = (model: ChatModelPick = chatModelValue.get()) => ({
   ...chatModelOptionsValue.get()[model],
   model,
 })
+
+// WARN: Mirrors the server's order: the first turned-on provider serving the pick answers, and only one leading as an agent on this computer runs here.
+const leadingAgent = async (
+  pick: ChatModelPick
+): Promise<AgentProvider | null> => {
+  if (!window.electron) {
+    return null
+  }
+  const [providers, agents] = await Promise.all([
+    queryClient.ensureQueryData(aiProvidersQueryOptions),
+    queryClient.ensureQueryData(agentsQuery),
+  ])
+  const model = chatModels.find(({ id }) => id === pick)
+  const lead = providers.find(
+    (provider) =>
+      provider.enabled &&
+      (pick === AUTO_MODEL || (model && servesModel(provider, model))) &&
+      !(provider.kind === 'tamery' && provider.status === 'limited') &&
+      (provider.kind !== 'agent' ||
+        agents.some(({ id }) => id === provider.agentId))
+  )
+  return lead?.kind === 'agent' && lead.agentId
+    ? { agentId: lead.agentId, id: lead.id, name: lead.name ?? '' }
+    : null
+}
 
 type FinishListener = Parameters<ChatOnFinishCallback<AppUIMessage>>[0]
 
@@ -44,16 +73,6 @@ export const getChatInstance = memoize(
     model?: ChatModelId
     subagent?: { parentChatId: string; title: string }
   }) => {
-    const agentTurn = () => {
-      const agent = getCollections().chatsCollection.get(data.chatId)?.agent
-      return (
-        agent && {
-          agent,
-          chatId: data.chatId,
-          connectionResourceId: data.connectionResourceId,
-        }
-      )
-    }
     const chat: Chat<AppUIMessage> = new Chat<AppUIMessage>({
       generateId: v7,
       id: data.chatId,
@@ -64,15 +83,20 @@ export const getChatInstance = memoize(
         for (const listener of finishListeners.get(data.chatId) ?? []) {
           listener(event)
         }
-        const turn = agentTurn()
+        const provider = event.message.metadata?.provider
         const asked = event.messages.at(-2)
         if (
-          turn &&
+          provider?.kind === 'agent' &&
           asked &&
           event.message.role === 'assistant' &&
           event.message.parts.length > 0
         ) {
-          void saveAgentAnswer({ ...turn, messages: [asked, event.message] })
+          void saveAgentAnswer({
+            chatId: data.chatId,
+            connectionResourceId: data.connectionResourceId,
+            messages: [asked, event.message],
+            provider,
+          })
         }
       },
       onToolCall: ({ toolCall }) => {
@@ -90,11 +114,12 @@ export const getChatInstance = memoize(
       sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithToolCalls,
       transport: {
         reconnectToStream: async ({ abortSignal }) => {
-          if (agentTurn()) {
+          const pick = modelPick(data.model)
+          if (!data.subagent && (await leadingAgent(pick.model))) {
             return null
           }
           const chunks = await orpc.ai.attachStream.call(
-            { chatId: data.chatId, ...modelPick(data.model) },
+            { chatId: data.chatId, ...pick },
             { context: { silent: true }, signal: abortSignal }
           )
           const first = await chunks.next()
@@ -109,29 +134,35 @@ export const getChatInstance = memoize(
           )
         },
         sendMessages: async ({ abortSignal, messageId, messages, trigger }) => {
-          const turn = agentTurn()
-          const message = messages.at(-1)
-          if (turn && message) {
-            return sendToAgent({
-              ...turn,
-              abortSignal,
-              fresh:
-                trigger === 'regenerate-message' || messageId !== undefined,
-              message,
-            })
-          }
-          return asyncIteratorToStream(
-            await orpc.ai.stream.call(
-              {
-                chatId: data.chatId,
-                connectionResourceId: data.connectionResourceId,
-                messages: messages.slice(-1),
-                subagent: data.subagent,
-                ...modelPick(data.model),
-              },
-              { context: { silent: true }, signal: abortSignal }
+          const pick = modelPick(data.model)
+          const stream = async (fellBackFrom?: string) =>
+            asyncIteratorToStream(
+              await orpc.ai.stream.call(
+                {
+                  chatId: data.chatId,
+                  connectionResourceId: data.connectionResourceId,
+                  fellBackFrom,
+                  messages: messages.slice(-1),
+                  subagent: data.subagent,
+                  ...pick,
+                },
+                { context: { silent: true }, signal: abortSignal }
+              )
             )
-          )
+          const message = messages.at(-1)
+          const provider = data.subagent ? null : await leadingAgent(pick.model)
+          if (!provider || !message) {
+            return stream()
+          }
+          return sendToAgent({
+            abortSignal,
+            chatId: data.chatId,
+            connectionResourceId: data.connectionResourceId,
+            fallBack: () => stream(provider.id),
+            fresh: trigger === 'regenerate-message' || messageId !== undefined,
+            message,
+            provider,
+          })
         },
       },
     })

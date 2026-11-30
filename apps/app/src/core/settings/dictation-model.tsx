@@ -17,7 +17,7 @@ import {
 } from '@tamery/ui/components/select'
 import { useSubscription } from 'seitu/react'
 
-import { dictationModelValue } from '~/core/user/ai-key'
+import { dictationModelValue } from '~/core/user/ai-providers'
 import { posthog } from '~/lib/posthog'
 
 export const DictationModel = ({

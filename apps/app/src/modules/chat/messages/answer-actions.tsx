@@ -30,6 +30,26 @@ const formatDuration = (ms: number) => {
     : `${Math.floor(seconds / 60)}m ${seconds % 60}s`
 }
 
+const AnsweredBy = ({
+  fellBackFrom,
+  name,
+}: {
+  fellBackFrom: string[] | undefined
+  name: string
+}) => (
+  <Tooltip>
+    <TooltipTrigger render={<span />}>
+      <span data-mask>{name}</span>
+      {!!fellBackFrom?.length && ' (fallback)'}
+    </TooltipTrigger>
+    <TooltipContent side="top">
+      {fellBackFrom?.length
+        ? `Answered by ${name} because ${fellBackFrom.join(', ')} couldn’t`
+        : `Answered by ${name}, the first provider in Settings → Providers`}
+    </TooltipContent>
+  </Tooltip>
+)
+
 export const AnswerActions = ({
   isLatest,
   message,
@@ -42,7 +62,8 @@ export const AnswerActions = ({
   const { data } = useQuery(
     orpc.ai.models.queryOptions({ staleTime: Infinity })
   )
-  const { finishedAt, model, startedAt } = message.metadata ?? {}
+  const { fellBackFrom, finishedAt, model, provider, startedAt } =
+    message.metadata ?? {}
   const [rating, setRating] = useState(message.metadata?.rating)
   const modelName = data?.models.find(({ id }) => id === model)?.name
   const rate = (pressed: 'down' | 'up') => {
@@ -101,7 +122,11 @@ export const AnswerActions = ({
       />
       <span className="text-muted-foreground ml-1.5 text-xs">
         {modelName}
-        {modelName && startedAt && finishedAt && ' · '}
+        {modelName && provider && ' · '}
+        {provider && (
+          <AnsweredBy name={provider.name} fellBackFrom={fellBackFrom} />
+        )}
+        {(modelName || provider) && startedAt && finishedAt && ' · '}
         {startedAt && finishedAt && (
           <Tooltip>
             <TooltipTrigger render={<span />}>

@@ -49,7 +49,20 @@ export const ChatError = ({
       <HugeiconsIcon icon={Alert02Icon} strokeWidth={2} />
       <ChatErrorText error={error} />
       <AlertAction>
-        {hasErrorCode(error, 'AI_BUDGET_SPENT') ? (
+        {hasErrorCode(error, 'NO_AI_PROVIDER') && (
+          <Button
+            size="xs"
+            variant="outline"
+            render={
+              <Link to="/settings/$section" params={{ section: 'providers' }} />
+            }
+            onClick={() => posthog.capture('ai_providers_link_opened')}
+          >
+            Open Providers
+          </Button>
+        )}
+        {hasErrorCode(error, 'AI_BUDGET_SPENT') ||
+        hasErrorCode(error, 'NO_AI_PROVIDER') ? (
           <Button
             size="xs"
             variant="outline"

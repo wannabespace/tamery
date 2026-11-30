@@ -1,5 +1,5 @@
 import type { AiKeyProvider } from '@tamery/shared/ai-provider'
-import { AI_KEY_PROVIDERS } from '@tamery/shared/ai-provider'
+import { AI_KEY_PROVIDERS, CUSTOM_ENDPOINT } from '@tamery/shared/ai-provider'
 import { Alert, AlertDescription } from '@tamery/ui/components/alert'
 import { Button } from '@tamery/ui/components/button'
 import { LoadingContent } from '@tamery/ui/components/custom/loading-content'
@@ -19,35 +19,43 @@ import { orpc } from '~/lib/orpc'
 
 import { refreshAi } from './refresh-ai'
 
+export type KeyKind = AiKeyProvider | 'endpoint'
+
 export const AiKeyForm = ({
+  kind,
   onSaved,
-  provider,
   replaces,
 }: {
+  kind: KeyKind
   onSaved: () => void
-  provider: AiKeyProvider
   replaces: boolean
 }) => {
   const [key, setKey] = useState('')
-  const name = AI_KEY_PROVIDERS[provider]
+  const [baseUrl, setBaseUrl] = useState('')
+  const [model, setModel] = useState('')
+  const isEndpoint = kind === 'endpoint'
+  const name = isEndpoint ? CUSTOM_ENDPOINT : AI_KEY_PROVIDERS[kind]
   const { error, isPending, mutate } = useMutation({
-    ...orpc.account.aiKey.set.mutationOptions(),
-    meta: { event: 'ai_key_saved' },
+    ...orpc.account.aiProviders.add.mutationOptions(),
+    meta: { event: 'ai_provider_added' },
     onSuccess: async () => {
       await refreshAi()
       onSaved()
     },
   })
+  const isReady = isEndpoint ? !!baseUrl.trim() && !!model.trim() : !!key.trim()
 
   return (
     <>
       <DialogHeader>
         <DialogTitle>
-          {replaces ? `Replace ${name} key` : `Connect ${name}`}
+          {replaces ? `Replace ${name}` : `Add ${name}`}
         </DialogTitle>
         <DialogDescription>
-          {name} gets one short request to check the key, billed to it. The key
-          is stored encrypted and never shown again.
+          {isEndpoint
+            ? 'Any OpenAI-compatible API at a public HTTPS address. It answers when Auto is picked, and gets one short request now to check it.'
+            : `${name} gets one short request to check the key, billed to it.`}{' '}
+          The key is stored encrypted and never shown again.
         </DialogDescription>
       </DialogHeader>
       <form
@@ -55,13 +63,50 @@ export const AiKeyForm = ({
         className="flex flex-col gap-4"
         onSubmit={(event) => {
           event.preventDefault()
-          mutate({ key, provider })
+          mutate(
+            isEndpoint
+              ? { baseUrl, key: key.trim() || null, kind, model }
+              : { key, kind }
+          )
         }}
       >
+        {isEndpoint && (
+          <>
+            <Field>
+              <FieldLabel htmlFor="ai-endpoint-url">Base URL</FieldLabel>
+              <Input
+                autoFocus
+                data-mask
+                id="ai-endpoint-url"
+                variant="code"
+                autoComplete="off"
+                spellCheck={false}
+                placeholder="https://api.example.com/v1"
+                value={baseUrl}
+                onChange={(event) => setBaseUrl(event.target.value)}
+              />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="ai-endpoint-model">Model</FieldLabel>
+              <Input
+                data-mask
+                id="ai-endpoint-model"
+                variant="code"
+                autoComplete="off"
+                spellCheck={false}
+                placeholder="llama-4-70b"
+                value={model}
+                onChange={(event) => setModel(event.target.value)}
+              />
+            </Field>
+          </>
+        )}
         <Field>
-          <FieldLabel htmlFor="ai-key">API key</FieldLabel>
+          <FieldLabel htmlFor="ai-key">
+            {isEndpoint ? 'API key (optional)' : 'API key'}
+          </FieldLabel>
           <Input
-            autoFocus
+            autoFocus={!isEndpoint}
             data-mask
             id="ai-key"
             type="password"
@@ -86,10 +131,10 @@ export const AiKeyForm = ({
         <Button
           type="submit"
           form="ai-key-form"
-          disabled={isPending || !key.trim()}
+          disabled={isPending || !isReady}
         >
           <LoadingContent loading={isPending}>
-            {replaces ? 'Replace' : 'Connect'}
+            {replaces ? 'Replace' : 'Add'}
           </LoadingContent>
         </Button>
       </DialogFooter>

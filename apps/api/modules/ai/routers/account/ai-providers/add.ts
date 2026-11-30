@@ -32,7 +32,9 @@ export const add = orpc
       }),
       Schema.Struct({
         agentId: Schema.String.check(Schema.isUUID(7)),
-        family: Schema.NullOr(Schema.Literals(['Anthropic', 'Google', 'OpenAI'])),
+        family: Schema.NullOr(
+          Schema.Literals(['Anthropic', 'Google', 'OpenAI'])
+        ),
         kind: Schema.Literal('agent'),
         name: text(200),
       }),
@@ -47,7 +49,7 @@ export const add = orpc
   .effect(function* addHandler({ context, errors, input }) {
     const aiProviders = yield* AiProviders
     if (input.kind === 'agent') {
-      return yield* aiProviders.add(context.user.id, {
+      yield* aiProviders.add(context.user.id, {
         agentId: input.agentId,
         baseUrl: null,
         family: input.family,
@@ -56,6 +58,7 @@ export const add = orpc
         model: null,
         name: input.name,
       })
+      return
     }
     const key =
       input.kind === 'endpoint'

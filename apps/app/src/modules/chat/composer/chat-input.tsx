@@ -31,7 +31,6 @@ import { posthog } from '~/lib/posthog'
 import { RunnerAlertDialog } from '~/modules/runner/components/runner-alert-dialog'
 import { useIsOnline } from '~/store'
 
-import { ModelPicker } from '../model/model-picker'
 import { ApprovalModePicker } from '../approval/approval-mode-picker'
 import {
   CHAT_COMPOSER_FIELD,
@@ -47,6 +46,7 @@ import { usePromptMentions } from '../mentions/prompt-mentions'
 import { PromptMenu } from '../mentions/prompt-menu'
 import type { ChatCommand } from '../mentions/slash-commands'
 import { getSlashCommand } from '../mentions/slash-commands'
+import { ModelPicker } from '../model/model-picker'
 import {
   chatDraftsValue,
   composerFocusRequestStore,

@@ -206,10 +206,7 @@ export const ModelPicker = () => {
           />
         }
       >
-        <ModelPickerLabel
-          isUnavailable={isUnavailable}
-          model={current}
-        />
+        <ModelPickerLabel isUnavailable={isUnavailable} model={current} />
         <HugeiconsIcon icon={ArrowDown01Icon} strokeWidth={2} />
       </PopoverTrigger>
       <PopoverContent side="top" align="start" padding="none" className="w-80">

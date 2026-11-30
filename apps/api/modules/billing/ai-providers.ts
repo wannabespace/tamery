@@ -19,7 +19,15 @@ import type { Subscription } from './subscription'
 
 export type EnabledAiProvider = Pick<
   typeof aiProviders.$inferSelect,
-  'agentId' | 'baseUrl' | 'family' | 'id' | 'key' | 'kind' | 'model' | 'name' | 'status'
+  | 'agentId'
+  | 'baseUrl'
+  | 'family'
+  | 'id'
+  | 'key'
+  | 'kind'
+  | 'model'
+  | 'name'
+  | 'status'
 >
 
 const TAMERY_ROW: EnabledAiProvider = {
@@ -40,7 +48,13 @@ const ownedBy = (userId: string, id: string) =>
 const getChatProvider = (row: EnabledAiProvider): ChatProvider | null => {
   const { id, status } = row
   if (row.kind === 'tamery') {
-    return { id, key: TAMERY_ACCOUNT, kind: 'tamery', name: TAMERY_CREDITS, status }
+    return {
+      id,
+      key: TAMERY_ACCOUNT,
+      kind: 'tamery',
+      name: TAMERY_CREDITS,
+      status,
+    }
   }
   if (row.kind === 'endpoint') {
     return row.baseUrl && row.model
@@ -70,12 +84,16 @@ const getChatProvider = (row: EnabledAiProvider): ChatProvider | null => {
   }
 }
 
+const isOwn = (provider: ChatProvider) => provider.key !== TAMERY_ACCOUNT
+
+const nextPosition = (userId: string) =>
+  sql`(select coalesce(max(${aiProviders.position}) + 1, 0) from ${aiProviders} where ${aiProviders.userId} = ${userId})`
+
 const getAiPayer = (
   aiUsage: AiUsage['Service'],
   providers: [ChatProvider, ...ChatProvider[]]
 ) => {
   const [first] = providers
-  const isOwn = (provider: ChatProvider) => provider.key !== TAMERY_ACCOUNT
   const scoped = (scope: Omit<AiUsageScope, 'ownKey'>, provider = first) => ({
     ...scope,
     ownKey: isOwn(provider),
@@ -113,14 +131,8 @@ const make = Effect.gen(function* makeAiProviders() {
         .orderBy(asc(aiProviders.position), asc(aiProviders.createdAt))
     )
 
-  const nextPosition = (userId: string) =>
-    sql`(select coalesce(max(${aiProviders.position}) + 1, 0) from ${aiProviders} where ${aiProviders.userId} = ${userId})`
-
   return {
-    add: (
-      userId: string,
-      provider: Omit<EnabledAiProvider, 'id' | 'status'>
-    ) =>
+    add: (userId: string, provider: Omit<EnabledAiProvider, 'id' | 'status'>) =>
       db.use((query) =>
         query
           .insert(aiProviders)

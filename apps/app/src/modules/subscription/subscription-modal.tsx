@@ -17,16 +17,14 @@ import { posthog } from '~/lib/posthog'
 import { appStore, setIsSubscriptionDialogOpen } from '~/store'
 
 export const SubscriptionModal = () => {
-  const { isSubscriptionDialogOpen, offerAiProvider, upgradeHint } = useSubscription(
-    appStore,
-    {
+  const { isSubscriptionDialogOpen, offerAiProvider, upgradeHint } =
+    useSubscription(appStore, {
       selector: (state) => ({
         isSubscriptionDialogOpen: state.isSubscriptionDialogOpen,
         offerAiProvider: state.offerAiProvider,
         upgradeHint: state.upgradeHint,
       }),
-    }
-  )
+    })
   const { subscription } = useUserSubscription()
 
   useEffect(() => {
@@ -63,7 +61,10 @@ export const SubscriptionModal = () => {
             <Button
               variant="outline"
               render={
-                <Link to="/settings/$section" params={{ section: 'providers' }} />
+                <Link
+                  to="/settings/$section"
+                  params={{ section: 'providers' }}
+                />
               }
               onClick={() => setIsSubscriptionDialogOpen(false)}
             >
