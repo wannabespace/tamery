@@ -16,7 +16,8 @@ mock.module('./dialects', () => ({
   dialects: new Proxy({}, { get: () => (options: object) => options }),
 }))
 
-const { connectionResourceToQueryParams, createQuery } = await import('./query')
+const { connectionResourceToQueryParams, createQuery, reconnecting } =
+  await import('./query')
 const { runtime } = await import('~/lib/runtime')
 
 const failOnce = () => {
@@ -70,6 +71,24 @@ test('an interrupted run returns only once its statement has stopped', async () 
   await Bun.sleep(1)
   await Effect.runPromise(Fiber.interrupt(fiber))
   expect(stopped).toBe(true)
+})
+
+test('a cancelled waiter leaves the reconnecting run its slot', async () => {
+  const { query } = failOnce()
+  const first = Effect.runPromise(
+    createQuery({ query, type: type('number') }).run(params)
+  )
+  while (!reconnecting.get()[params.connectionString]) {
+    // oxlint-disable-next-line no-await-in-loop -- polling the store
+    await Bun.sleep(1)
+  }
+  const waiter = Effect.runFork(
+    createQuery({ query, type: type('number') }).run(params)
+  )
+  await Bun.sleep(1)
+  await Effect.runPromise(Fiber.interrupt(waiter))
+  expect(reconnecting.get()[params.connectionString]).toBeDefined()
+  expect(await first).toBe(1)
 })
 
 test('a resource run fails with the same error when the connection is missing', async () => {

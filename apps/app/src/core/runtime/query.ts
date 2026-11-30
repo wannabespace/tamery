@@ -140,12 +140,16 @@ export const createQuery = <T extends Type = Type<unknown>>(options: {
           : false
       let attempt = 0
       const done = yield* Deferred.make<undefined, QueryError>()
-      // WARN: Concurrent reconnect waiters await `done`: an interrupted run lets them try on their own.
+      // WARN: Concurrent reconnect waiters await `done`: an interrupted run lets them try on their own. Only the run that registered the entry removes it.
       yield* Effect.addFinalizer(() =>
         Deferred.succeed(done, undefined).pipe(
           Effect.andThen(
             Effect.sync(() =>
-              reconnecting.set((state) => omit(state, [connectionString]))
+              reconnecting.set((state) =>
+                state[connectionString]?.done === done
+                  ? omit(state, [connectionString])
+                  : state
+              )
             )
           )
         )
@@ -185,15 +189,18 @@ export const createQuery = <T extends Type = Type<unknown>>(options: {
               return
             }
             attempt += 1
-            reconnecting.set((state) => {
-              const existing = state[connectionString]
-              return {
-                ...state,
-                [connectionString]: existing
-                  ? { ...existing, attempt }
-                  : { attempt, done, resourceId: queryParams.resourceId },
-              }
-            })
+            reconnecting.set((state) =>
+              state[connectionString] && state[connectionString].done !== done
+                ? state
+                : {
+                    ...state,
+                    [connectionString]: {
+                      attempt,
+                      done,
+                      resourceId: queryParams.resourceId,
+                    },
+                  }
+            )
           })
         ),
         Effect.retry({
