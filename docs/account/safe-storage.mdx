@@ -1,0 +1,27 @@
+---
+title: 'Safe storage'
+description: 'Keep sensitive values such as a card number where the AI chat can use them by name without ever seeing them.'
+keywords: ['secrets', 'card number', 'sensitive data', 'redaction']
+---
+
+Safe storage keeps values you never want the AI to see, such as a card number or a token. The [AI chat](/features/ai-assistant) sees only each entry's name. When it needs a value, it writes the name into a statement, and Tamery puts the value in when you run it.
+
+## Add an entry
+
+1. Pick **Settings** in the avatar menu, or press **Cmd+,** (**Ctrl+,**).
+2. Pick **Safe storage**.
+3. Click **Add** (the **+** once you have an entry).
+4. Type a **Name**: up to 64 letters, digits, `_` or `-`, with no spaces, such as `Card` or `work_token`.
+5. Type the **Value**, at least 4 characters, and click **Add**.
+
+You type the value in Settings, never in the chat, so it never reaches the AI. It is stored encrypted with your account, so every chat on every device you sign in on can use it, and Settings never shows it again. **Replace value** in an entry's **⋯** menu sets a new value under the same name, and **Remove** deletes the entry.
+
+## Use an entry in the chat
+
+Ask for what you need by the entry's name, for example "add a payment with my Card". The agent writes `{{safe:Card}}` where the value goes in the statement.
+
+- A statement that uses an entry always waits for your **Run**, also in **Auto** mode and also when it only reads. Its card says which entries it uses.
+- On **Run**, Tamery fetches the value and puts it into the statement as a quoted value just before the statement goes to the database. The statement on the card, in the chat and in the query log keeps `{{safe:Card}}`.
+- Wherever the value comes back, in the result, an error or the query log, it reads `[safe:Card]` instead. Results stored with the chat are cleaned the same way before the agent reads them.
+
+Only the Tamery chat uses safe storage. Agents connected through [MCP](/mcp/overview) cannot.

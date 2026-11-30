@@ -97,6 +97,13 @@ Types come from `MachineRouter`, never a copy.
 - **A wrapping key rotates as a keyring**: comma-separated, current first, each ≥ 32 characters with no comma. Rotate straight to `new,old`; a retired key's offline copy outlives every backup under it. Steps: `apps/api/SECRETS.md` → Rotation.
 - **Rotate through `bun run rotate:*`** as the `api-rotate` Cloud Run Job, so no secret passes through a shell; a half-done wrapping-key run is valid, rerun it.
 
+## Safe storage
+
+- Entries are the user's, never a workspace's: `safe_entries.value` is encrypted with `ENCRYPTION_SECRET` (`rotate:encryption-secret`). A value leaves the server only via `account.safeEntries.values`, called by the window on **Run**; never in a list, message, log or event.
+- The model sees names only and writes `{{safe:Name}}`; `core/agent/safe-entries.ts` fills it as a dialect literal only on the way to the driver. The stored, shown and logged statement keeps the placeholder.
+- A placeholder runs only through `execute` on the user's **Run**: `query` and MCP refuse it, Auto and the judge never pass it.
+- Backstop: window results, errors and the query log hide the value and its literal; `persistToolOutputs` hides every value of the user before storing.
+
 ## Shares
 
 - Only **Full**-synced connections can be shared. Online-only; the view is stored encrypted, the password only hashed.
