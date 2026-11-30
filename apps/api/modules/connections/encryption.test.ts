@@ -3,6 +3,10 @@ import process from 'node:process'
 
 import { ConnectionType } from '@tamery/shared/enums/connection-type'
 import { SyncType } from '@tamery/shared/enums/sync-type'
+import {
+  ConnectionNotFound,
+  NotWorkspaceEditor,
+} from '@tamery/shared/errors/connections'
 import { eq } from 'drizzle-orm'
 import { Effect, Layer, ManagedRuntime } from 'effect'
 import { Client } from 'pg'
@@ -204,10 +208,12 @@ test('a connection moves only between workspaces its user can edit', async () =>
 
   await expect(
     run(service.move(owner, { id: connection.id, workspaceId: viewerOf }))
-  ).rejects.toMatchObject({ _tag: 'NotWorkspaceEditor', action: 'move' })
+  ).rejects.toMatchObject({
+    message: new NotWorkspaceEditor('move').message,
+  })
   await expect(
     run(service.move(owner, { id: v7(), workspaceId: viewerOf }))
-  ).rejects.toMatchObject({ _tag: 'ConnectionNotFound' })
+  ).rejects.toBeInstanceOf(ConnectionNotFound)
   expect(await stored(connection.id)).toBe('postgres://user:secret@host/db')
 })
 
@@ -219,8 +225,7 @@ test('a viewer cannot add or remove a connection', async () => {
     .values({ role: 'viewer', userId: owner, workspaceId })
 
   await expect(create(workspaceId)).rejects.toMatchObject({
-    _tag: 'NotWorkspaceEditor',
-    action: 'add',
+    message: new NotWorkspaceEditor('add').message,
   })
   const [shared] = await db
     .insert(connections)
@@ -237,7 +242,6 @@ test('a viewer cannot add or remove a connection', async () => {
     throw new Error('connection not created')
   }
   await expect(run(service.remove(owner, shared.id))).rejects.toMatchObject({
-    _tag: 'NotWorkspaceEditor',
-    action: 'remove',
+    message: new NotWorkspaceEditor('remove').message,
   })
 })

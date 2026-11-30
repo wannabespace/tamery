@@ -9,6 +9,7 @@ import {
   PRO_INCLUDED_AI_USD,
   topUpChargeCents,
 } from '@tamery/shared/credits'
+import { PaidCallsBusy } from '@tamery/shared/errors/billing'
 import { and, desc, eq, gt, isNotNull, isNull, lt, sql, sum } from 'drizzle-orm'
 import { Cause, Context, Effect, Layer } from 'effect'
 import { v7 } from 'uuid'
@@ -17,7 +18,6 @@ import { Db } from '~/platform/db'
 import { Stripe } from '~/platform/stripe'
 
 import { getStripeCustomerId } from './customer'
-import { PaidCallsBusy } from './errors'
 import type { Subscription } from './subscription'
 import { Subscriptions } from './subscription'
 
@@ -278,7 +278,7 @@ const make = Effect.gen(function* makeCredits() {
         Effect.gen(function* takeSlot() {
           const callId = v7()
           if (!(yield* hold(userId, callId))) {
-            return yield* new PaidCallsBusy()
+            return yield* Effect.fail(new PaidCallsBusy())
           }
           return callId
         }),

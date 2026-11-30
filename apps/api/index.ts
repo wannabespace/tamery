@@ -7,6 +7,7 @@ import {
 } from '@orpc/server'
 import { RPCHandler } from '@orpc/server/fetch'
 import { isDevelopmentOrigin, ORIGINS } from '@tamery/shared/origins'
+import { ERROR_STATUS } from '@tamery/shared/orpc-error'
 import { sanitizeLogData } from '@tamery/shared/sanitize-log'
 import { Context, Effect } from 'effect'
 import { Hono } from 'hono'
@@ -17,7 +18,6 @@ import { Emails } from '~/lib/resend'
 import { shutdown } from '~/lib/shutdown'
 import { encryptChatTitles } from '~/modules/chat/encrypt-titles'
 import { createContext } from '~/orpc/context'
-import { ERROR_STATUS_MAP } from '~/orpc/errors'
 import { router } from '~/orpc/routers'
 import { BackgroundWork } from '~/platform/background'
 import { ApiConfig } from '~/platform/config'
@@ -38,7 +38,7 @@ const errorLogData = (error: unknown) => ({
 })
 
 const handler = new RPCHandler(router, {
-  errorStatusMap: ERROR_STATUS_MAP,
+  errorStatusMap: ERROR_STATUS,
   // WARN: `interceptors` never sees a stream's errors: they throw after the response is sent.
   clientInterceptors: [
     onAsyncIteratorObjectError((thrown, { path }) => {

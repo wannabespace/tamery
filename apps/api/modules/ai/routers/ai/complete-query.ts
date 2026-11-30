@@ -1,8 +1,8 @@
 import { completeQuery as runCompleteQuery } from '@tamery/ai/features'
 import { AI_QUERY_LIMITS } from '@tamery/ai/limits'
 import { AiFeature } from '@tamery/ai/usage'
-import { aiBudgetErrors } from '@tamery/shared/credits'
 import { ConnectionType } from '@tamery/shared/enums/connection-type'
+import { AiBudgetSpent } from '@tamery/shared/errors/billing'
 import { Effect, Schema } from 'effect'
 
 import { AiUsage, Usage } from '~/modules/billing'
@@ -11,7 +11,7 @@ import { BackgroundWork } from '~/platform/background'
 
 export const completeQuery = orpc
   .use(permissionsMiddleware)
-  .errors(aiBudgetErrors)
+  .errors({ [AiBudgetSpent.code]: AiBudgetSpent })
   .input(
     Schema.Struct({
       context: Schema.String.check(Schema.isMaxLength(AI_QUERY_LIMITS.context)),
