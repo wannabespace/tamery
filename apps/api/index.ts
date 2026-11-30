@@ -8,7 +8,7 @@ import {
 import { RPCHandler } from '@orpc/server/fetch'
 import { isDevelopmentOrigin, ORIGINS } from '@tamery/shared/origins'
 import { sanitizeLogData } from '@tamery/shared/sanitize-log'
-import { Context } from 'effect'
+import { Context, Effect } from 'effect'
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 
@@ -41,9 +41,9 @@ const handler = new RPCHandler(router, {
   clientInterceptors: [
     onAsyncIteratorObjectError((thrown, { path }) => {
       if (!(thrown instanceof ORPCError)) {
-        console.error(
-          JSON.stringify(
-            sanitizeLogData({
+        runtime.runSync(
+          Effect.logError('stream failed').pipe(
+            Effect.annotateLogs({
               error: errorLogData(thrown),
               path: path.join('/'),
             })
@@ -180,18 +180,11 @@ const app = new Hono<{
       )
     }
 
-    const log = JSON.stringify(
-      logInfo,
-      null,
-      config.NODE_ENV === 'production' ? undefined : 2
+    runtime.runSync(
+      (status >= 400 ? Effect.logError : Effect.logInfo)('request').pipe(
+        Effect.annotateLogs(logInfo)
+      )
     )
-
-    if (status >= 400) {
-      console.error(log)
-    } else {
-      // oxlint-disable-next-line no-console
-      console.info(log)
-    }
   })
   .on(['GET', 'POST'], '/auth/*', (c) => {
     const req = c.req.raw

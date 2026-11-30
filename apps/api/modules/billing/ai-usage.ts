@@ -18,16 +18,22 @@ const make = Effect.gen(function* makeAiUsage() {
 
   const alertNoCost = (record: AiUsageRecord) => {
     const text = JSON.stringify(record, null, 2)
-    console.error(`AI usage of ${record.model} has no cost`, text)
     const to = ALERTS_EMAIL
-    return to
-      ? emails.send({
-          props: { service: 'AI usage', text },
-          subject: `Alert from AI usage: ${record.model} has no cost`,
-          template: 'Alert',
-          to,
-        })
-      : Effect.void
+    return Effect.logError(
+      `AI usage of ${record.model} has no cost`,
+      text
+    ).pipe(
+      Effect.andThen(
+        to
+          ? emails.send({
+              props: { service: 'AI usage', text },
+              subject: `Alert from AI usage: ${record.model} has no cost`,
+              template: 'Alert',
+              to,
+            })
+          : Effect.void
+      )
+    )
   }
 
   const getWorkspaceIdFromChat = (chatId: string) =>

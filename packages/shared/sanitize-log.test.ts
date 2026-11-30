@@ -1,6 +1,8 @@
-import { describe, expect, it } from 'bun:test'
+import { describe, expect, it, spyOn } from 'bun:test'
 
-import { sanitizeLogData } from './sanitize-log'
+import { Effect, Logger, Redacted } from 'effect'
+
+import { jsonLogger, sanitizeLogData } from './sanitize-log'
 
 const logged = (data: unknown) => JSON.stringify(sanitizeLogData(data))
 
@@ -92,5 +94,37 @@ describe('sanitizeLogData', () => {
     })
     expect(text).not.toContain('pw@')
     expect(text).toContain('me@example.com')
+  })
+})
+
+describe('jsonLogger', () => {
+  it('logs one JSON line without a Redacted value or a connection string password', () => {
+    const lines: unknown[] = []
+    const stderr = spyOn(console, 'error').mockImplementation((line) => {
+      lines.push(line)
+    })
+    Effect.runSync(
+      Effect.logError(
+        'query failed',
+        new Error('connect postgres://admin:hunter2@db.test/app failed')
+      ).pipe(
+        Effect.annotateLogs({
+          dsn: 'postgres://admin:hunter2@db.test/app',
+          path: '/rpc/queries/run',
+          resolved: Redacted.make('t0k3n'),
+        }),
+        Effect.provide(Logger.layer([jsonLogger(false)]))
+      )
+    )
+    stderr.mockRestore()
+
+    expect(lines).toHaveLength(1)
+    expect(String(lines[0])).not.toContain('hunter2')
+    expect(String(lines[0])).not.toContain('t0k3n')
+    expect(JSON.parse(String(lines[0]))).toMatchObject({
+      dsn: 'postgres://admin:[REDACTED]@db.test/app',
+      level: 'ERROR',
+      path: '/rpc/queries/run',
+    })
   })
 })

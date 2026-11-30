@@ -1,11 +1,13 @@
 import { NodeRedis } from '@effect/platform-node'
 import { ChatStream } from '@tamery/ai/features'
 import { setupPortlessEnvs } from '@tamery/shared/portless-env'
+import { jsonLogger } from '@tamery/shared/sanitize-log'
 import {
   Config,
   ConfigProvider,
   Effect,
   Layer,
+  Logger,
   ManagedRuntime,
   Redacted,
 } from 'effect'
@@ -59,6 +61,14 @@ const redisLayer = Layer.unwrap(
   )
 )
 
+const loggerLayer = Layer.unwrap(
+  ApiConfig.pipe(
+    Effect.map(({ NODE_ENV }) =>
+      Logger.layer([jsonLogger(NODE_ENV !== 'production')])
+    )
+  )
+)
+
 export const runtime = ManagedRuntime.make(
   Layer.mergeAll(
     accountLayer,
@@ -88,6 +98,7 @@ export const runtime = ManagedRuntime.make(
         Layer.provideMerge(RateLimiter.layer),
         Layer.provideMerge(RateLimiter.layerStoreRedis()),
         Layer.provideMerge(redisLayer),
+        Layer.provideMerge(loggerLayer),
         Layer.provideMerge(ApiConfig.layer)
       )
     ),

@@ -134,15 +134,12 @@ const make = Effect.gen(function* makeCredits() {
           )
         )
       ),
-      Effect.catchCause((cause) =>
-        Effect.sync(() => {
-          const error = Cause.squash(cause)
-          console.error(`auto top-up for ${userId} failed`, {
-            type: error instanceof Error ? error.name : typeof error,
-          })
-          return null
-        })
-      )
+      Effect.catchCause((cause) => {
+        const error = Cause.squash(cause)
+        return Effect.logError(`auto top-up for ${userId} failed`, {
+          type: error instanceof Error ? error.name : typeof error,
+        }).pipe(Effect.as(null))
+      })
     )
     if (!(intent && ['processing', 'succeeded'].includes(intent.status))) {
       yield* failAutoTopUp(userId, attemptId)

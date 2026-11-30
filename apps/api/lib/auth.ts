@@ -151,7 +151,11 @@ export const sendNewSignInEmail = async ({
     .sAdd(knownDevicesKey, `${formatBrowserName(userAgent ?? '')}|${location}`)
     .then((added) => added > 0)
     .catch(() => true)
-  await redis.expire(knownDevicesKey, KNOWN_DEVICES_TTL).catch(console.error)
+  await redis
+    .expire(knownDevicesKey, KNOWN_DEVICES_TTL)
+    .catch((error) =>
+      runtime.runSync(Effect.logError('known devices TTL not set', error))
+    )
 
   if (newUser || !isNewDevice) {
     return
@@ -258,9 +262,11 @@ export const auth = betterAuth({
               )
             )
           } catch (error) {
-            console.error(
-              'Failed to ensure default workspace on session create',
-              sanitizeLogData(error)
+            runtime.runSync(
+              Effect.logError(
+                'Failed to ensure default workspace on session create',
+                error
+              )
             )
           }
 
@@ -391,7 +397,7 @@ export const auth = betterAuth({
           })
         )
       } else {
-        console.error('Alert from Better Auth', { text })
+        runtime.runSync(Effect.logError('Alert from Better Auth', { text }))
       }
     },
   },
