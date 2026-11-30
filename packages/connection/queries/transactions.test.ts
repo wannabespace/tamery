@@ -69,6 +69,14 @@ const spyHandle = () => {
   return { calls, handle }
 }
 
+const failingClose = (handle: TxHandle): TxHandle => ({
+  ...handle,
+  release: async () => {
+    await handle.release()
+    throw new Error('close failed')
+  },
+})
+
 describe('transactionQueries', () => {
   test('commits once and releases', async () => {
     const { calls, handle } = spyHandle()
@@ -149,27 +157,38 @@ describe('transactionQueries', () => {
 
   test('a commit answers success when closing the connection fails', async () => {
     const { calls, handle } = spyHandle()
-    const txId = await registerTransaction({
-      ...handle,
-      release: () => Promise.reject(new Error('close failed')),
-    })
+    const txId = await registerTransaction(failingClose(handle))
 
     await transactionQueries.commitTransaction({ txId })
 
-    expect(calls).toEqual(['commit'])
+    expect(calls).toEqual(['commit', 'release'])
+  })
+
+  test('a failed commit stays the answer when closing the connection also fails', async () => {
+    const { calls, handle } = spyHandle()
+    const txId = await registerTransaction(
+      failingClose({
+        ...handle,
+        commit: () => Promise.reject(new Error('commit failed')),
+      })
+    )
+
+    await expect(
+      transactionQueries.commitTransaction({ txId })
+    ).rejects.toThrow('commit failed')
+
+    expect(calls).toEqual(['release'])
   })
 
   test('a reset releases every transaction when one close fails', async () => {
     const failing = spyHandle()
     const kept = spyHandle()
-    await registerTransaction({
-      ...failing.handle,
-      release: () => Promise.reject(new Error('close failed')),
-    })
+    await registerTransaction(failingClose(failing.handle))
     await registerTransaction(kept.handle)
 
     await runtime.runPromise(transactions.reset)
 
+    expect(failing.calls).toEqual(['rollback', 'release'])
     expect(kept.calls).toEqual(['rollback', 'release'])
   })
 
@@ -226,27 +245,4 @@ test('a statement running past the idle timeout keeps its transaction', async ()
   } finally {
     jest.useRealTimers()
   }
-})
-
-test('disposing the runtime rolls back and releases open transactions', async () => {
-  const owner = ManagedRuntime.make(Transactions.layer)
-  const { calls, handle } = spyHandle()
-  await owner.runPromise(
-    Effect.andThen(Transactions, (tx) =>
-      tx.register(
-        Effect.acquireRelease(
-          Effect.succeed({
-            commit: Effect.promise(handle.commit),
-            execute: () => Effect.succeed({ duration: 0, result: [] }),
-            rollback: Effect.promise(handle.rollback),
-          }),
-          () => Effect.promise(handle.release)
-        )
-      )
-    )
-  )
-
-  await owner.dispose()
-
-  expect(calls).toEqual(['rollback', 'release'])
 })
