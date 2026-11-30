@@ -43,10 +43,10 @@ const make = Effect.gen(function* makeSignInChallenges() {
           expiration: { type: 'EX', value: TTL_S },
         })
       ).pipe(Effect.asVoid),
-    remove: (codeChallenge: string) =>
-      Effect.promise(() =>
-        redis.del([signInKey(codeChallenge), deviceKey(codeChallenge)])
-      ).pipe(Effect.asVoid),
+    removeDevice: (codeChallenge: string) =>
+      Effect.promise(() => redis.del(deviceKey(codeChallenge))).pipe(
+        Effect.asVoid
+      ),
     setSignIn: (codeChallenge: string, signIn: SignIn) =>
       Effect.promise(() =>
         redis.setEx(signInKey(codeChallenge), TTL_S, JSON.stringify(signIn))

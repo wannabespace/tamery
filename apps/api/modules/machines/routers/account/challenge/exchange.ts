@@ -5,6 +5,7 @@ import { Effect, Schema } from 'effect'
 
 import { auth, sendNewSignInEmail } from '~/lib/auth'
 import { orpc } from '~/orpc'
+import { BackgroundWork } from '~/platform/background'
 
 import { SignInChallenges } from '../../../sign-in-challenge'
 
@@ -28,6 +29,7 @@ export const exchange = orpc
       return yield* Effect.fail(errors.NOT_ACCEPTABLE())
     }
 
+    const background = yield* BackgroundWork
     const challenges = yield* SignInChallenges
     // WARN: Uninterruptible from the claim on: a claimed sign-in that never gets its session is lost.
     return yield* Effect.gen(function* claim() {
@@ -44,15 +46,12 @@ export const exchange = orpc
           userAgent: headers.get('User-Agent'),
         })
       )
-      yield* Effect.all(
-        [
-          challenges.remove(input.codeChallenge),
-          Effect.promise(() =>
-            sendNewSignInEmail({ ...session, newUser: signIn.newUser })
-          ),
-        ],
-        { concurrency: 'unbounded' }
+      yield* background.fork(
+        Effect.promise(() =>
+          sendNewSignInEmail({ ...session, newUser: signIn.newUser })
+        )
       )
+      yield* challenges.removeDevice(input.codeChallenge)
       const signature = yield* Effect.promise(() =>
         makeSignature(session.token, context.secret)
       )
