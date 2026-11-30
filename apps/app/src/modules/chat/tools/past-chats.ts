@@ -1,10 +1,14 @@
 import type { AppMessagePart } from '@tamery/ai/message'
+import { textFromMessage } from '@tamery/ai/message'
 import { MCP_RESULT_BYTES } from '@tamery/shared/mcp'
 import { matchesSearch } from '@tamery/shared/utils'
 
 import { getCollections } from '~/core/collections'
 
-import { readChatStatus } from '../chat-links/read-chat-status'
+import {
+  getStoredMessages,
+  readChatStatus,
+} from '../chat-links/read-chat-status'
 import type { Chat } from '../sync'
 
 const SEARCH_LIMIT = 10
@@ -53,33 +57,18 @@ const describe = (chat: Chat) => ({
 
 export const pastChats = {
   read: async (chatId: string) => {
-    const {
-      chatsCollection,
-      chatsMessagesCollection,
-      chatsMessagesPartsCollection,
-    } = getCollections()
-    const chat = chatsCollection.get(chatId)
+    const chat = getCollections().chatsCollection.get(chatId)
     if (!chat) {
       throw new Error(`No chat has the id "${chatId}".`)
     }
-    const parts = Object.groupBy(
-      chatsMessagesPartsCollection.toArray.toSorted(
-        (a, b) => a.order - b.order
-      ),
-      (row) => row.messageId
-    )
-    const messages = chatsMessagesCollection.toArray
-      .filter((message) => message.chatId === chatId)
-      .toSorted((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
-      .flatMap(({ id, role }) => {
-        const said = (parts[id] ?? []).map(({ part }) => part)
-        const text = said
-          .flatMap((part) => (part.type === 'text' ? [part.text] : []))
-          .join('\n')
-          .trim()
-        const statements = said.flatMap(getStatements)
-        return text || statements.length > 0 ? [{ role, statements, text }] : []
-      })
+    const stored = getStoredMessages(chatId)
+    const messages = stored.flatMap((message) => {
+      const text = textFromMessage(message)
+      const statements = message.parts.flatMap(getStatements)
+      return text || statements.length > 0
+        ? [{ role: message.role, statements, text }]
+        : []
+    })
     let budget = MCP_RESULT_BYTES
     const kept = messages.findLastIndex((message) => {
       budget -= JSON.stringify(message).length
@@ -88,7 +77,7 @@ export const pastChats = {
     return {
       ...describe(chat),
       messages: messages.slice(kept + 1),
-      status: await readChatStatus(chat),
+      status: await readChatStatus(chat, stored),
       truncated: kept !== -1,
     }
   },

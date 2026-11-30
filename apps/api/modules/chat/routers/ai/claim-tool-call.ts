@@ -10,8 +10,8 @@ export const claimToolCall = orpc
   .input(
     Schema.Struct({
       chatId: Schema.String.check(Schema.isUUID(7)),
-      kind: Schema.Literals(['change', 'read']),
       toolCallId: Schema.String.check(Schema.isMinLength(1)),
+      toolName: Schema.String.check(Schema.isMinLength(1)),
       windowId: Schema.String.check(Schema.isUUID(7)),
     })
   )

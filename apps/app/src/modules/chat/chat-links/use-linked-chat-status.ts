@@ -47,18 +47,20 @@ export const useLinkedChatStatus = (
   const isLive = live === 'submitted' || live === 'streaming'
   const last =
     mergeMessages(messagesFromPartRows(rows), instance.messages).at(-1) ?? null
-  const isUnanswered =
-    !isLive && last?.role === 'user' && !last.metadata?.stopped
+  const input = { chatId: chat.id }
   const { data: runsElsewhere } = useQuery(
     orpc.ai.chatRunning.queryOptions({
-      enabled: isUnanswered,
-      input: { chatId: chat.id },
+      enabled: !isLive,
+      input,
+      queryKey: [...orpc.ai.chatRunning.key({ input }), last?.id],
       refetchInterval: (query) => (query.state.data ? RUNNING_POLL_MS : false),
     })
   )
   return getChatStatus({
     errored: live === 'error',
     last,
-    running: isLive || (isUnanswered && runsElsewhere !== false),
+    running:
+      isLive ||
+      (runsElsewhere ?? (last?.role === 'user' && !last.metadata?.stopped)),
   })
 }

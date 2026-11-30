@@ -29,9 +29,14 @@ mock.module('~/core/agent/database', () => ({
 }))
 mock.module('~/lib/posthog', () => ({ posthog: { capture: () => {} } }))
 const claimedElsewhere = new Set<string>()
-mock.module('./tool-call-claim', () => ({
-  claimToolCall: (_chatId: string, toolCallId: string) =>
-    Promise.resolve(!claimedElsewhere.has(toolCallId)),
+const unanswered = new Set<string>()
+const claimToolCall = mock(({ toolCallId }: { toolCallId: string }) =>
+  unanswered.has(toolCallId)
+    ? Promise.reject(new Error('offline'))
+    : Promise.resolve(!claimedElsewhere.has(toolCallId))
+)
+mock.module('~/lib/orpc', () => ({
+  orpc: { ai: { claimToolCall: { call: claimToolCall } } },
 }))
 mock.module('~/core/collections', () => ({
   getCollections: () => ({
@@ -45,15 +50,12 @@ const LOCAL_ONLY = 'local-only'
 const NOT_IN_WEB = 'Open it in the desktop app.'
 mock.module('./reachability', () => ({
   getUnreachableReason: (input: { connectionId?: string }) =>
-    Promise.resolve(
-      input.connectionId === LOCAL_ONLY
-        ? { connectionId: LOCAL_ONLY, reason: NOT_IN_WEB }
-        : null
-    ),
+    Promise.resolve(input.connectionId === LOCAL_ONLY ? NOT_IN_WEB : null),
 }))
 
-const { chatToolRuns, decidedElsewhereStore, heldToolCallsStore } =
-  await import('./chat-tools')
+const { chatToolRuns } = await import('./chat-tools')
+const { decidedElsewhereStore, heldToolCallsStore, NOT_RESUMED } =
+  await import('./tool-call-claim')
 
 const target = { connectionId: 'connection', resource: null }
 
@@ -346,8 +348,68 @@ test('a read this app cannot reach waits with its reason instead of failing or h
 
   expect(read).not.toHaveBeenCalled()
   expect(sent).toHaveLength(0)
-  expect(heldToolCallsStore.get()['needs-desktop']).toEqual({
-    connectionId: LOCAL_ONLY,
-    reason: NOT_IN_WEB,
+  expect(heldToolCallsStore.get()['needs-desktop']).toBe(NOT_IN_WEB)
+})
+
+test('a subagent the desktop app left is held, never started again here', async () => {
+  claimToolCall.mockClear()
+  const part = {
+    input: { task: 'Count refunds', title: 'Count refunds' },
+    state: 'input-available',
+    toolCallId: 'left-subagent',
+    type: 'tool-spawn_agent',
+  } as const
+  const transcript: AppUIMessage[] = [
+    { id: 'spawned', parts: [part], role: 'assistant' },
+  ]
+  const { chat, sent } = createChat([])
+
+  await chatToolRuns.resume({
+    chat,
+    connectionResourceId: 'resource',
+    part,
+    transcript,
   })
+  await Bun.sleep(10)
+
+  expect(claimToolCall).not.toHaveBeenCalled()
+  expect(sent).toHaveLength(0)
+  expect(heldToolCallsStore.get()['left-subagent']).toBe(NOT_RESUMED)
+})
+
+test('a read whose claim request fails is never resumed here', async () => {
+  read.mockClear()
+  unanswered.add('offline-read')
+  const { part, transcript } = pendingRead('offline-read', 'connection')
+  const { chat, sent } = createChat([])
+
+  await chatToolRuns.resume({
+    chat,
+    connectionResourceId: 'resource',
+    part,
+    transcript,
+  })
+  await Bun.sleep(10)
+
+  expect(read).not.toHaveBeenCalled()
+  expect(sent).toHaveLength(0)
+})
+
+test('every claim names its tool, so the server sets how long it holds', async () => {
+  claimToolCall.mockClear()
+  const { part, transcript } = pendingRead('named-read', 'connection')
+  const { chat } = createChat([])
+
+  await chatToolRuns.resume({
+    chat,
+    connectionResourceId: 'resource',
+    part,
+    transcript,
+  })
+
+  expect(claimToolCall.mock.calls[0]?.[0]).toMatchObject({
+    toolCallId: 'named-read',
+    toolName: 'query',
+  })
+  expect(claimToolCall.mock.calls[0]?.[0]).not.toHaveProperty('kind')
 })

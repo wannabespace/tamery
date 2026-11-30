@@ -15,6 +15,7 @@ import { queryClient } from '~/lib/query-client'
 
 import { approvalModeValue } from '../stores'
 import { chatToolRuns } from '../tools/chat-tools'
+import { toolCallClaims } from '../tools/tool-call-claim'
 
 type AutoApproval = 'checking' | 'run'
 
@@ -56,13 +57,13 @@ export const autoApprove = async ({
   if (
     approvalModeValue.get() !== 'auto' ||
     toolCallId in autoApprovalsStore.get() ||
-    chatToolRuns.isDecided(toolCallId) ||
+    toolCallClaims.isDecided(toolCallId) ||
     safeStorage.names(input.statement).length > 0
   ) {
     return
   }
   setApproval(toolCallId, 'checking')
-  if (!(await chatToolRuns.claim(chat.id, toolCallId))) {
+  if (!(await toolCallClaims.claim(chat.id, toolCallId, 'execute'))) {
     forget(toolCallId)
     return
   }

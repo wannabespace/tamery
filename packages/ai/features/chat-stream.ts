@@ -9,6 +9,7 @@ import { env } from '../env'
 import { CHAT_LIMITS } from '../limits'
 import type { AppUIMessage } from '../message'
 import { logProviderError } from '../provider-error'
+import { RESUMABLE_TOOLS } from '../tools'
 import type { ChatStepInput } from './chat-step'
 import { streamChatStep } from './chat-step'
 
@@ -18,8 +19,9 @@ const SETUP_SECONDS = 300
 const STREAM_SECONDS = 3600
 const SETUP_WAIT_MS = 30_000
 const SETUP_POLL_MS = 250
-/** WARN: A read's claim is renewed while it runs (`TOOL_CALL_RENEW_MS` in the app), so a window that closes mid-read frees it this soon; a change's claim never frees early, or a committed change could run twice. */
-const TOOL_CALL_CLAIM_SECONDS = { change: 3600, read: 60 }
+/** WARN: A resumable read's claim is renewed while it runs (`RENEW_MS` in the app's `tool-call-claim.ts`), so a window that closes mid-read frees it this soon; any other call's claim never frees early, or it could run twice. */
+const RESUMABLE_CLAIM_SECONDS = 60
+const CLAIM_SECONDS = 3600
 
 const SWAP = `if redis.call('get', KEYS[1]) == ARGV[1] then redis.call('set', KEYS[1], ARGV[2], 'EX', ARGV[3]) return 1 end return 0`
 
@@ -96,11 +98,13 @@ const make = Effect.gen(function* makeChatStream() {
   return {
     claimToolCall: Effect.fn(function* claimToolCall(data: {
       chatId: string
-      kind: keyof typeof TOOL_CALL_CLAIM_SECONDS
       toolCallId: string
+      toolName: string
       windowId: string
     }) {
-      const seconds = TOOL_CALL_CLAIM_SECONDS[data.kind]
+      const seconds = RESUMABLE_TOOLS.has(data.toolName)
+        ? RESUMABLE_CLAIM_SECONDS
+        : CLAIM_SECONDS
       const callKey = `ai:tool-call:${data.chatId}:${data.toolCallId}`
       const claimed = yield* Effect.promise(() =>
         redis.set(callKey, data.windowId, {

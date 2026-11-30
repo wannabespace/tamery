@@ -6,7 +6,7 @@ import { useCollections } from '~/core/collections'
 
 import { WriteApproval } from '../approval/write-approval'
 import type { ChatToolPart, ToolPartActions } from '../tools/chat-tool-types'
-import { decidedElsewhereStore } from '../tools/chat-tools'
+import { decidedElsewhereStore } from '../tools/tool-call-claim'
 import { getStatus, isAnsweredByApp, isSkipped } from '../tools/tool-status'
 import type { StatementSource } from './statement-card'
 import { StatementCard, summarize } from './statement-card'

@@ -2,6 +2,7 @@ import { beforeEach, expect, mock, test } from 'bun:test'
 import { setTimeout as sleep } from 'node:timers/promises'
 
 const store = new Map<string, string>()
+const expiries = new Map<string, number>()
 const client = {
   connect: () => Promise.resolve(),
   del: (key: string) => Promise.resolve(Number(store.delete(key))),
@@ -20,11 +21,16 @@ const client = {
   },
   get: (key: string) => Promise.resolve(store.get(key) ?? null),
   on: () => client,
-  set: (key: string, value: string, options?: { condition?: 'NX' }) => {
+  set: (
+    key: string,
+    value: string,
+    options?: { condition?: 'NX'; expiration?: { value: number } }
+  ) => {
     if (options?.condition === 'NX' && store.has(key)) {
       return Promise.resolve(null)
     }
     store.set(key, value)
+    expiries.set(key, options?.expiration?.value ?? 0)
     return Promise.resolve('OK')
   },
 }
@@ -99,4 +105,30 @@ test('a stop during setup keeps the chat claimed until that setup lets it go', a
 
   await (first && runtime.runPromise(first.release))
   expect(await second).not.toBeNull()
+})
+
+test('only a call that only reads frees its claim soon; any other holds it an hour', async () => {
+  const calls = {
+    message: 'message_chat',
+    note: 'propose_note',
+    read: 'query',
+    subagent: 'spawn_agent',
+  }
+  await Promise.all(
+    Object.entries(calls).map(([toolCallId, toolName]) =>
+      runtime.runPromise(
+        chatStream.claimToolCall({
+          chatId: 'chat',
+          toolCallId,
+          toolName,
+          windowId: 'window',
+        })
+      )
+    )
+  )
+
+  expect(expiries.get('ai:tool-call:chat:read')).toBe(60)
+  expect(expiries.get('ai:tool-call:chat:subagent')).toBe(3600)
+  expect(expiries.get('ai:tool-call:chat:message')).toBe(3600)
+  expect(expiries.get('ai:tool-call:chat:note')).toBe(3600)
 })

@@ -20,7 +20,7 @@ export const ChatUnreachable = ({
       <Alert variant="error">
         <HugeiconsIcon icon={ComputerIcon} strokeWidth={2} />
         <AlertTitle>
-          The agent is waiting for a connection it cannot reach here
+          The agent is waiting for a step it cannot run here
         </AlertTitle>
         <AlertDescription>
           {calls.reasons.map((reason) => (

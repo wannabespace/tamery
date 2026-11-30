@@ -17,5 +17,5 @@ export const getUnreachableReason = async (input: unknown) => {
   }
   const { getFetchingConfig } = await import('~/core/connection/fetching')
   const { canSend, reason } = getFetchingConfig(connection)
-  return canSend || !reason ? null : { connectionId: connection.id, reason }
+  return canSend ? null : (reason ?? null)
 }

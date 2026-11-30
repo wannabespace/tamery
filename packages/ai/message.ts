@@ -40,6 +40,10 @@ export const textFromMessage = (message: Pick<AppUIMessage, 'parts'>) =>
 export const isSqlRun = (message: Pick<AppUIMessage, 'parts'>) =>
   message.parts.some((part) => part.type === 'data-sql')
 
+/** WARN: Another chat's agent wrote a relayed message: it is no request of the user's. */
+export const isRelayed = (message: Pick<AppUIMessage, 'parts'>) =>
+  message.parts.some((part) => part.type === 'data-sender')
+
 /** WARN: Sync with the chat's Continue button message. */
 export const isContinue = (message: Pick<AppUIMessage, 'parts'>) =>
   message.parts.length === 1 && textFromMessage(message) === 'Continue'

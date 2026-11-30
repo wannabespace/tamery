@@ -12,8 +12,9 @@ mock.module('~/lib/orpc', () => ({
 mock.module('~/lib/posthog', () => ({ posthog: { capture: mock() } }))
 mock.module('~/lib/query-client', () => ({ queryClient: {} }))
 mock.module('../stores', () => ({ approvalModeValue: { get: () => 'auto' } }))
-mock.module('../tools/chat-tools', () => ({
-  chatToolRuns: { claim, isDecided: () => false },
+mock.module('../tools/chat-tools', () => ({ chatToolRuns: {} }))
+mock.module('../tools/tool-call-claim', () => ({
+  toolCallClaims: { claim, isDecided: () => false },
 }))
 
 const { autoApprove, autoApprovalsStore } = await import('./auto-approval')
@@ -38,5 +39,5 @@ test('Auto never claims, judges or skips a statement using a safe storage entry'
 test('Auto still claims a statement without one', async () => {
   await approve('plain', 'INSERT INTO payments (card) VALUES (1)')
 
-  expect(claim).toHaveBeenCalledWith('chat', 'plain')
+  expect(claim).toHaveBeenCalledWith('chat', 'plain', 'execute')
 })

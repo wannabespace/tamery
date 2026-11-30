@@ -8,7 +8,8 @@ import { posthog } from '~/lib/posthog'
 
 import type { ChatToolPart } from '../tools/chat-tool-types'
 import { awaitsUser } from '../tools/chat-tool-types'
-import { chatToolRuns, heldToolCallsStore } from '../tools/chat-tools'
+import { chatToolRuns } from '../tools/chat-tools'
+import { heldToolCallsStore, toolCallClaims } from '../tools/tool-call-claim'
 
 const RESUME_RETRY_MS = 20_000
 
@@ -54,7 +55,7 @@ export const usePendingCalls = ({
   }
   const resumeOrphaned = useEffectEvent(() => resume(orphaned))
   const orphanedIds = orphaned.map((part) => part.toolCallId).join(',')
-  // WARN: Retries until the window holding a read's claim is gone; a live window renews its claim, so a read never runs twice.
+  // WARN: Retries until the window holding a read's claim is gone; a live window renews its claim, so a read never runs twice, and any other call is held at once.
   useEffect(() => {
     if (!orphanedIds) {
       return
@@ -67,15 +68,13 @@ export const usePendingCalls = ({
   return {
     held,
     reasons: [
-      ...new Set(
-        unreachable.flatMap((part) => held[part.toolCallId]?.reason ?? [])
-      ),
+      ...new Set(unreachable.flatMap((part) => held[part.toolCallId] ?? [])),
     ],
     retry: () => {
       posthog.capture('ai_chat_unreachable_retried', {
         calls: unreachable.length,
       })
-      chatToolRuns.release(unreachable.map((part) => part.toolCallId))
+      toolCallClaims.release(unreachable.map((part) => part.toolCallId))
       resume(unreachable)
     },
   }

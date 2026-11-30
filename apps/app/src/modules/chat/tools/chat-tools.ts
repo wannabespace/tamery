@@ -4,9 +4,7 @@ import type { ChatTools } from '@tamery/ai/tools'
 import { SKIPPED } from '@tamery/ai/tools'
 import { toError } from '@tamery/shared/utils'
 import type { ChatOnToolCallCallback } from 'ai'
-import { getToolName, isToolUIPart } from 'ai'
 import { Result } from 'better-result'
-import { createStore } from 'seitu'
 
 import { agentDatabase } from '~/core/agent/database'
 import { getCollections } from '~/core/collections'
@@ -14,8 +12,7 @@ import { posthog } from '~/lib/posthog'
 
 import { resumeSubagent } from '../subagents/subagents-store'
 import type { ChatToolPart } from './chat-tool-types'
-import { getUnreachableReason } from './reachability'
-import { claimToolCall } from './tool-call-claim'
+import { toolCallClaims } from './tool-call-claim'
 
 type AppChat = Chat<AppUIMessage>
 type AnyToolCall = Parameters<
@@ -30,73 +27,7 @@ export const DECLINED = 'The user declined to run this statement.'
 export const READ_ONLY =
   "This chat only reads that connection: change data or schema only in the chat's own connection. Tell the user and suggest they open a chat in that connection to make the change; its card offers them one."
 
-/** WARN: Under the server's claim TTL (`TOOL_CALL_CLAIM_SECONDS` in `@tamery/ai`), or a long run loses its claim to another window. */
-const TOOL_CALL_RENEW_MS = 20_000
-
 const runs = new Map<string, AbortController>()
-const decided = new Set<string>()
-export const decidedElsewhereStore = createStore<Record<string, true>>({})
-export const heldToolCallsStore = createStore<
-  Record<string, { connectionId: string; reason: string }>
->({})
-
-const keepClaim = async <T>(
-  chatId: string,
-  toolCallId: string,
-  run: () => Promise<T>
-) => {
-  const timer = setInterval(() => {
-    void claimToolCall(chatId, toolCallId, 'read')
-  }, TOOL_CALL_RENEW_MS)
-  try {
-    return await run()
-  } finally {
-    clearInterval(timer)
-  }
-}
-
-const isHeld = async (toolCall: AnyToolCall) => {
-  const held = await getUnreachableReason(toolCall.input)
-  if (held) {
-    heldToolCallsStore.set((calls) => ({
-      ...calls,
-      [toolCall.toolCallId]: held,
-    }))
-  }
-  return !!held
-}
-
-const claimOnServer = async (
-  chatId: string,
-  toolCallId: string,
-  kind: 'change' | 'read' = 'change'
-) => {
-  const claimed = await claimToolCall(chatId, toolCallId, kind)
-  if (!claimed) {
-    decided.add(toolCallId)
-    decidedElsewhereStore.set((calls) => ({ ...calls, [toolCallId]: true }))
-  }
-  return claimed
-}
-
-// WARN: `addToolOutput` finds a call only among live turns and a reopened chat holds none, so seed the transcript first.
-const claimDecision = (
-  chat: AppChat,
-  toolCallId: string,
-  transcript: AppUIMessage[]
-) => {
-  if (decided.has(toolCallId)) {
-    return false
-  }
-  decided.add(toolCallId)
-  const isLive = chat.messages.some(({ parts }) =>
-    parts.some((part) => isToolUIPart(part) && part.toolCallId === toolCallId)
-  )
-  if (!isLive) {
-    chat.messages = transcript
-  }
-  return true
-}
 
 const getSignal = (chatId: string) => {
   const running = runs.get(chatId)
@@ -247,9 +178,8 @@ const read = async (
   toolCall: ToolCall,
   connectionResourceId: string
 ) => {
-  decided.add(toolCall.toolCallId)
   const result = await Result.tryPromise(() =>
-    keepClaim(chat.id, toolCall.toolCallId, () =>
+    toolCallClaims.keep(chat.id, toolCall, () =>
       addReadOutput(chat, toolCall, getSignal(chat.id), connectionResourceId)
     )
   )
@@ -278,12 +208,13 @@ export const chatToolRuns = {
       return
     }
     if (toolCall.toolName === 'execute') {
-      if (isOwnConnection(toolCall.input.connectionId, connectionResourceId)) {
-        await isHeld(toolCall)
+      if (
+        isOwnConnection(toolCall.input.connectionId, connectionResourceId) ||
+        !toolCallClaims.decide(chat, toolCall.toolCallId, chat.messages)
+      ) {
         return
       }
-      decided.add(toolCall.toolCallId)
-      if (await claimOnServer(chat.id, toolCall.toolCallId)) {
+      if (await toolCallClaims.claim(chat.id, toolCall.toolCallId, 'execute')) {
         void chat.addToolOutput({
           errorText: READ_ONLY,
           state: 'output-error',
@@ -293,14 +224,10 @@ export const chatToolRuns = {
       }
       return
     }
-    if (
-      !(await isHeld(toolCall)) &&
-      (await claimOnServer(chat.id, toolCall.toolCallId, 'read'))
-    ) {
+    if (await toolCallClaims.claimRead(chat.id, toolCall)) {
       void read(chat, toolCall, connectionResourceId)
     }
   },
-  claim: claimOnServer,
   reply: async ({
     chat,
     output,
@@ -313,20 +240,12 @@ export const chatToolRuns = {
     transcript: AppUIMessage[]
   }) => {
     if (
-      claimDecision(chat, toolCallId, transcript) &&
-      (await claimOnServer(chat.id, toolCallId))
+      toolCallClaims.decide(chat, toolCallId, transcript) &&
+      (await toolCallClaims.claim(chat.id, toolCallId, 'ask_user'))
     ) {
       void chat.addToolOutput({ output, tool: 'ask_user', toolCallId })
     }
   },
-  isDecided: (toolCallId: string) => decided.has(toolCallId),
-  release: (toolCallIds: string[]) =>
-    heldToolCallsStore.set((calls) =>
-      Object.fromEntries(
-        Object.entries(calls).filter(([id]) => !toolCallIds.includes(id))
-      )
-    ),
-  // WARN: Answers a call whose window closed before answering it, such as a desktop app quit mid-turn; the server's claim keeps a live window's call from running twice.
   resume: async ({
     chat,
     connectionResourceId,
@@ -338,23 +257,11 @@ export const chatToolRuns = {
     part: ChatToolPart
     transcript: AppUIMessage[]
   }) => {
-    // WARN: A stored part carries the same name and input the call streamed with; TypeScript cannot pair a part's type with its input.
-    const toolCall = {
-      input: part.input,
-      toolCallId: part.toolCallId,
-      toolName: getToolName(part),
-    } as ToolCall
-    if (
-      decided.has(toolCall.toolCallId) ||
-      (await isHeld(toolCall)) ||
-      !(await claimToolCall(chat.id, toolCall.toolCallId, 'read'))
-    ) {
-      return
+    const call = await toolCallClaims.resume({ chat, part, transcript })
+    if (call) {
+      // WARN: A stored part carries the same name and input the call streamed with; TypeScript cannot pair a part's type with its input.
+      void read(chat, call as ToolCall, connectionResourceId)
     }
-    if (!claimDecision(chat, toolCall.toolCallId, transcript)) {
-      return
-    }
-    void read(chat, toolCall, connectionResourceId)
   },
   skip: async ({
     chat,
@@ -366,8 +273,8 @@ export const chatToolRuns = {
     transcript: AppUIMessage[]
   }) => {
     if (
-      !claimDecision(chat, toolCallId, transcript) ||
-      !(await claimOnServer(chat.id, toolCallId))
+      !toolCallClaims.decide(chat, toolCallId, transcript) ||
+      !(await toolCallClaims.claim(chat.id, toolCallId, 'execute'))
     ) {
       return
     }
@@ -397,8 +304,8 @@ export const chatToolRuns = {
     transcript: AppUIMessage[]
   }) => {
     if (
-      !claimDecision(chat, toolCallId, transcript) ||
-      !(await claimOnServer(chat.id, toolCallId))
+      !toolCallClaims.decide(chat, toolCallId, transcript) ||
+      !(await toolCallClaims.claim(chat.id, toolCallId, 'execute'))
     ) {
       return
     }

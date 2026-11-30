@@ -21,7 +21,7 @@
 ## Tools and approvals
 
 - **Tools run in the window, never on the server** (`chatTools` have no `execute`). **One window answers each tool call**, claimed through `ai.claimToolCall` before reading, running, skipping or answering it.
-- **A read outlives its window, a change never**: a read's claim is short and renewed while it runs, so another window answers a read the desktop app left; a change's claim lasts an hour (it may have committed). A call this app cannot reach waits with its reason (`heldToolCallsStore`), never failing or hanging silently.
+- **Only a pure read outlives its window** (`RESUMABLE_TOOLS` sets the server's claim TTL): its claim is short and renewed, so another window answers a read the desktop app left; any other's lasts an hour and is held, never rerun. A failed claim never wins a resume. An unreachable call waits with its reason (`heldToolCallsStore`).
 - A schema the AI SDK reads goes through `toAiSchema` (JSON Schema and validation both); numbers are `Schema.Finite` (`Number` admits `"NaN"` strings) and an empty input is `Schema.Record(Schema.String, Schema.Never)` (`Struct({})` is no object schema).
 - `ask_user` and `execute` are never answered automatically. Model context keeps `ignoreIncompleteToolCalls`, or an unanswered call fails every later turn.
 - An agent statement's `kind` comes from its text (`prepareRead`/`prepareWrite`), never the prompt; approvals read it, never re-derive. Every agent result goes through `toToolOutput`.

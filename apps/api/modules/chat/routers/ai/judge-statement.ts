@@ -2,7 +2,7 @@ import { ratelimit } from '@orpc/ratelimit'
 import { RedisRateLimiter } from '@orpc/ratelimit/redis'
 import { judgeStatement as judge } from '@tamery/ai/features'
 import type { AppUIMessage } from '@tamery/ai/message'
-import { isSqlRun, textFromMessage } from '@tamery/ai/message'
+import { isRelayed, isSqlRun, textFromMessage } from '@tamery/ai/message'
 import { AiFeature } from '@tamery/ai/usage'
 import { additiveOnly as mongoAdditiveOnly } from '@tamery/mongo/effects'
 import { getDialect, isSqlDialect } from '@tamery/shared/enums/connection-type'
@@ -110,8 +110,7 @@ export const judgeStatement = orpc
       .map(({ answer, question }) => `${question} ${answer.join(', ')}`)
     const asking = messages[asked] ?? { parts: [] }
     const asks = textFromMessage(asking)
-    // WARN: Another chat's agent wrote a relayed message, so it is no request of the user's to approve a change against.
-    if (!asks || asking.parts.some((part) => part.type === 'data-sender')) {
+    if (!asks || isRelayed(asking)) {
       return null
     }
     const request = [asks, ...answers].join('\n').slice(0, REQUEST_LIMIT)

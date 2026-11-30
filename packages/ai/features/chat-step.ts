@@ -12,6 +12,7 @@ import { v7 } from 'uuid'
 
 import type { AgentBudget } from '../limits'
 import type { AppUIMessage } from '../message'
+import { isRelayed } from '../message'
 import type { ChatEffort, ChatModelId } from '../models/list'
 import {
   chatModelVariations,
@@ -185,9 +186,7 @@ const getTools = (data: ChatStepInput) => {
     return subagentTools
   }
   const asked = data.messages.findLast(({ role }) => role === 'user')
-  return asked?.parts.some((part) => part.type === 'data-sender')
-    ? relayedTools
-    : chatTools
+  return asked && isRelayed(asked) ? relayedTools : chatTools
 }
 
 export const streamChatStep = async (data: ChatStepInput) => {
