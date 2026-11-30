@@ -1,19 +1,31 @@
-import { connections, connectionsResources } from '@tamery/db/schema'
+import { connections, connectionsResources, members } from '@tamery/db/schema'
 import {
   ConnectionNotFound,
   ConnectionResourceNotFound,
 } from '@tamery/shared/errors/connections'
-import { and, eq, getColumns } from 'drizzle-orm'
+import type { SQL } from 'drizzle-orm'
+import { and, eq, getColumns, inArray } from 'drizzle-orm'
 import type { SelectedFields } from 'drizzle-orm/pg-core'
+import { QueryBuilder } from 'drizzle-orm/pg-core'
 import { Context, Effect, Layer } from 'effect'
 
 import { inMemberWorkspace, Workspaces } from '~/modules/workspaces'
+import { hasEditorRole } from '~/modules/workspaces/scope'
 import { idIn, syncDiff } from '~/orpc/lib/sync-diff'
 import { Db } from '~/platform/db'
 
 import { resourcesPublisher } from './publishers'
 
 type Insert = typeof connectionsResources.$inferInsert
+
+const resourceConnection = (id: string) =>
+  inArray(
+    connections.id,
+    new QueryBuilder()
+      .select({ id: connectionsResources.connectionId })
+      .from(connectionsResources)
+      .where(eq(connectionsResources.id, id))
+  )
 
 const userResources = <TSelection extends SelectedFields>(
   db: Db['Service'],
@@ -32,29 +44,57 @@ const make = Effect.gen(function* makeConnectionResources() {
   const resourceEvents = yield* resourcesPublisher
   const workspaces = yield* Workspaces
 
+  const underConnectionLock = <A, E, R>(
+    userId: string,
+    connection: SQL,
+    role: SQL | undefined,
+    write: Effect.Effect<A, E, R>
+  ) =>
+    db.transaction(() =>
+      Effect.gen(function* checkAndWrite() {
+        // WARN: Locks the connection like Connections.move and checks the role in a later statement: a role filter in the locking query drops a row a move updated while it waited.
+        const [locked] = yield* db
+          .select({ workspaceId: connections.workspaceId })
+          .from(connections)
+          .where(connection)
+          .for('update')
+        if (
+          !locked ||
+          !(yield* db.$count(
+            members,
+            and(
+              eq(members.userId, userId),
+              eq(members.workspaceId, locked.workspaceId),
+              role
+            )
+          ))
+        ) {
+          return null
+        }
+        return { value: yield* write, workspaceId: locked.workspaceId }
+      })
+    )
+
   return {
     create: Effect.fn(function* create(
       userId: string,
       input: Omit<Insert, 'updatedAt'>
     ) {
-      const [connection] = yield* db
-        .select({ workspaceId: connections.workspaceId })
-        .from(connections)
-        .where(
-          and(
-            eq(connections.id, input.connectionId),
-            inMemberWorkspace(userId)(connections)
-          )
-        )
-        .limit(1)
-      if (!connection) {
+      // WARN: Any member, not only an editor: a viewer stores the databases it discovers on the connection.
+      const created = yield* underConnectionLock(
+        userId,
+        eq(connections.id, input.connectionId),
+        undefined,
+        db
+          .insert(connectionsResources)
+          .values(input)
+          .onConflictDoNothing()
+          .returning()
+      )
+      if (!created) {
         return yield* Effect.fail(new ConnectionNotFound())
       }
-      const [inserted] = yield* db
-        .insert(connectionsResources)
-        .values(input)
-        .onConflictDoNothing()
-        .returning()
+      const [inserted] = created.value
       if (!inserted) {
         return yield* db.query.connectionsResources.findFirst({
           where: {
@@ -65,7 +105,7 @@ const make = Effect.gen(function* makeConnectionResources() {
           },
         })
       }
-      yield* workspaces.publish(resourceEvents, connection.workspaceId, {
+      yield* workspaces.publish(resourceEvents, created.workspaceId, {
         type: 'insert',
         value: inserted,
       })
@@ -88,24 +128,16 @@ const make = Effect.gen(function* makeConnectionResources() {
         },
       }),
     remove: Effect.fn(function* remove(userId: string, id: string) {
-      const workspaceId = yield* db.transaction(() =>
-        Effect.gen(function* removeLocked() {
-          const locked = yield* workspaces.getEditableResourceWorkspaceId(
-            userId,
-            id
-          )
-          if (locked) {
-            yield* db
-              .delete(connectionsResources)
-              .where(eq(connectionsResources.id, id))
-          }
-          return locked
-        })
+      const removed = yield* underConnectionLock(
+        userId,
+        resourceConnection(id),
+        hasEditorRole,
+        db.delete(connectionsResources).where(eq(connectionsResources.id, id))
       )
-      if (!workspaceId) {
+      if (!removed) {
         return
       }
-      yield* workspaces.publish(resourceEvents, workspaceId, {
+      yield* workspaces.publish(resourceEvents, removed.workspaceId, {
         key: id,
         type: 'delete',
       })
@@ -156,31 +188,24 @@ const make = Effect.gen(function* makeConnectionResources() {
       > & { id: string }
     ) {
       const { id, ...changes } = input
-      const { resource, workspaceId } = yield* db.transaction(() =>
-        Effect.gen(function* updateLocked() {
-          const locked = yield* workspaces.getEditableResourceWorkspaceId(
-            userId,
-            id
-          )
-          if (!locked) {
-            return yield* Effect.fail(new ConnectionResourceNotFound())
-          }
-          const [updated] = yield* db
-            .update(connectionsResources)
-            .set(changes)
-            .where(eq(connectionsResources.id, id))
-            .returning()
-          return { resource: updated, workspaceId: locked }
-        })
+      const updated = yield* underConnectionLock(
+        userId,
+        resourceConnection(id),
+        hasEditorRole,
+        db
+          .update(connectionsResources)
+          .set(changes)
+          .where(eq(connectionsResources.id, id))
+          .returning()
       )
-      if (!resource) {
-        return false
+      const [resource] = updated?.value ?? []
+      if (!(updated && resource)) {
+        return yield* Effect.fail(new ConnectionResourceNotFound())
       }
-      yield* workspaces.publish(resourceEvents, workspaceId, {
+      yield* workspaces.publish(resourceEvents, updated.workspaceId, {
         type: 'update',
         value: resource,
       })
-      return true
     }),
   }
 })
