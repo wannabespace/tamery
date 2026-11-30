@@ -1,10 +1,10 @@
 import { schemaNotes } from '@tamery/db/schema/schema-notes'
+import { SchemaNoteNotFound } from '@tamery/shared/errors/connections'
 import { and, eq } from 'drizzle-orm'
 import { Context, Effect, Layer } from 'effect'
 
 import { Db } from '~/platform/db'
 
-import { SchemaNoteNotFound } from './errors'
 import { schemaNotesPublisher } from './publishers'
 import { ConnectionResources } from './resources'
 
@@ -59,7 +59,7 @@ const make = Effect.gen(function* makeSchemaNotes() {
           .returning()
       )
       if (!updated) {
-        return yield* new SchemaNoteNotFound()
+        return yield* Effect.fail(new SchemaNoteNotFound())
       }
       yield* Effect.sync(() => {
         schemaNotesPublisher.publish(userId, { type: 'update', value: updated })
