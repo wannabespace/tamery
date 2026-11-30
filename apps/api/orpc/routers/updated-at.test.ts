@@ -14,7 +14,6 @@ mock.module('~/modules/workspaces', () => ({
   EncryptionKeys: {},
   inEditableWorkspace: {},
   inMemberWorkspace: {},
-  publishToUsers: {},
   Workspaces: {},
 }))
 mock.module('~/runtime', () => ({ runtime: {} }))
