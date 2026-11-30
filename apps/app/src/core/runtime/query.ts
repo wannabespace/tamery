@@ -158,12 +158,23 @@ export const createQuery = <T extends Type = Type<unknown>>(options: {
         const waiting = attempt === 0 && reconnecting.get()[connectionString]
         return (waiting ? Deferred.await(waiting.done) : Effect.void).pipe(
           Effect.andThen(
-            Effect.tryPromise({
-              catch: (cause): QueryError =>
-                isDriverError(cause) ? cause : toError(cause),
-              try: (signal) =>
-                // oxlint-disable-next-line ts/no-explicit-any
-                queryFn((tx ?? getDatabase({ ...queryParams, signal })) as any),
+            // WARN: Interruption waits for the statement: aborting only asks the driver to cancel, and a transaction's status is read once this returns.
+            Effect.callback<
+              T extends Type ? T['inferIn'] : unknown,
+              QueryError
+            >((resume, signal) => {
+              // oxlint-disable-next-line ts/no-explicit-any
+              const database: any =
+                tx ?? getDatabase({ ...queryParams, signal })
+              const statement = Promise.try(() => queryFn(database))
+              statement
+                .then((value) => resume(Effect.succeed(value)))
+                .catch((error: unknown) =>
+                  resume(
+                    Effect.fail(isDriverError(error) ? error : toError(error))
+                  )
+                )
+              return Effect.promise(() => Promise.allSettled([statement]))
             })
           )
         )

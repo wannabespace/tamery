@@ -2,7 +2,7 @@ import { expect, mock, test } from 'bun:test'
 
 import { Dialect } from '@tamery/shared/enums/connection-type'
 import { type } from 'arktype'
-import { Effect, Layer, ManagedRuntime } from 'effect'
+import { Effect, Fiber, Layer, ManagedRuntime } from 'effect'
 
 import type { ConnectionResource } from '~/core/connection/sync'
 
@@ -13,7 +13,7 @@ mock.module('~/lib/runtime', () => ({
   runtime: ManagedRuntime.make(Layer.empty),
 }))
 mock.module('./dialects', () => ({
-  dialects: new Proxy({}, { get: () => () => ({}) }),
+  dialects: new Proxy({}, { get: () => (options: object) => options }),
 }))
 
 const { connectionResourceToQueryParams, createQuery } = await import('./query')
@@ -49,6 +49,27 @@ test('never retries a write that failed with a bare fetch failure', async () => 
     Effect.runPromise(createQuery({ query }).run(params))
   ).rejects.toThrow('fetch failed')
   expect(run).toHaveBeenCalledTimes(1)
+})
+
+test('an interrupted run returns only once its statement has stopped', async () => {
+  let stopped = false
+  const run = ({ signal }: { signal: AbortSignal }) => {
+    const { promise, resolve } = Promise.withResolvers()
+    signal.addEventListener('abort', async () => {
+      await Bun.sleep(10)
+      stopped = true
+      resolve(null)
+    })
+    return promise
+  }
+  const fiber = Effect.runFork(
+    createQuery({ query: new Proxy({}, { get: () => run }) as never }).run(
+      params
+    )
+  )
+  await Bun.sleep(1)
+  await Effect.runPromise(Fiber.interrupt(fiber))
+  expect(stopped).toBe(true)
 })
 
 test('a resource run fails with the same error when the connection is missing', async () => {
