@@ -2,19 +2,18 @@ import { homedir } from 'node:os'
 import path from 'node:path'
 
 import { ConnectionType } from '@tamery/shared/enums/connection-type'
-import { type } from 'arktype'
-import { Effect } from 'effect'
+import { Effect, Schema } from 'effect'
 import ini from 'ini'
 
 import type { Finder } from './local-database'
-import { parse, readText } from './local-database'
+import { decode, parse, readText } from './local-database'
 
-const clientSchema = type({
-  'database?': 'string',
-  'host?': 'string',
-  'password?': 'string',
-  'port?': 'string',
-  'user?': 'string',
+const clientSchema = Schema.Struct({
+  database: Schema.optional(Schema.String),
+  host: Schema.optional(Schema.String),
+  password: Schema.optional(Schema.String),
+  port: Schema.optional(Schema.String),
+  user: Schema.optional(Schema.String),
 })
 
 export const myCnf: Finder = {
@@ -25,9 +24,10 @@ export const myCnf: Finder = {
       return []
     }
     // WARN: [mysql] overrides [client], as in the mysql client.
-    const { host = 'localhost', ...rest } = yield* parse(() =>
-      clientSchema.assert({ ...client, ...mysql })
-    )
+    const { host = 'localhost', ...rest } = yield* decode(clientSchema)({
+      ...client,
+      ...mysql,
+    })
     return [{ name: '', parts: { ...rest, host, type: ConnectionType.MySQL } }]
   }),
   source: '.my.cnf',

@@ -9,8 +9,7 @@ import {
   getDialect,
   Dialect,
 } from '@tamery/shared/enums/connection-type'
-import { type } from 'arktype'
-import { Effect } from 'effect'
+import { Effect, Schema } from 'effect'
 
 import {
   getConnectionType,
@@ -20,7 +19,7 @@ import {
 import { partsOfVariables } from '../guess/env'
 import { mergeParts } from '../guess/parts'
 import type { Finder } from './local-database'
-import { findEach, finderFailed, parse } from './local-database'
+import { decode, findEach, finderFailed } from './local-database'
 
 const { DOCKER_HOST } = process.env
 
@@ -55,18 +54,24 @@ const ORACLE_IMAGE_SERVICES: Record<string, string> = {
   'gvenzl/oracle-xe': 'XEPDB1',
 }
 
-const containersSchema = type({
-  Id: 'string',
-  Image: 'string',
-  Names: 'string[]',
-  Ports: type({
-    'IP?': 'string',
-    PrivatePort: 'number',
-    'PublicPort?': 'number',
-  }).array(),
-}).array()
+const containersSchema = Schema.Array(
+  Schema.Struct({
+    Id: Schema.String,
+    Image: Schema.String,
+    Names: Schema.Array(Schema.String),
+    Ports: Schema.Array(
+      Schema.Struct({
+        IP: Schema.optional(Schema.String),
+        PrivatePort: Schema.Number,
+        PublicPort: Schema.optional(Schema.Number),
+      })
+    ),
+  })
+)
 
-const inspectSchema = type({ Config: { Env: 'string[]' } })
+const inspectSchema = Schema.Struct({
+  Config: Schema.Struct({ Env: Schema.Array(Schema.String) }),
+})
 
 const dockerGet = (socketPath: string, urlPath: string) =>
   Effect.tryPromise(async (signal) => {
@@ -78,7 +83,7 @@ const dockerGet = (socketPath: string, urlPath: string) =>
 export const docker: Finder = {
   read: Effect.fn(function* readDocker(socketPath: string) {
     const containers = yield* dockerGet(socketPath, '/containers/json').pipe(
-      Effect.andThen((answer) => parse(() => containersSchema.assert(answer)))
+      Effect.andThen(decode(containersSchema))
     )
     return yield* findEach(
       containers,
@@ -103,9 +108,7 @@ export const docker: Finder = {
         const { Config } = yield* dockerGet(
           socketPath,
           `/containers/${Id}/json`
-        ).pipe(
-          Effect.andThen((answer) => parse(() => inspectSchema.assert(answer)))
-        )
+        ).pipe(Effect.andThen(decode(inspectSchema)))
         // WARN: Not `variablesOfLines`: a container's value is exact, so quotes and ` #` belong to the password.
         const variables: Record<string, string> = Object.fromEntries(
           Config.Env.map((variable) => {

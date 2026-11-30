@@ -1,4 +1,3 @@
-import '@tamery/shared/arktype-config'
 import { afterAll, beforeAll, describe, expect, it, mock } from 'bun:test'
 import { createCipheriv, randomBytes } from 'node:crypto'
 import { once } from 'node:events'

@@ -1,5 +1,5 @@
 import { ConnectionType, Provider } from '@tamery/shared/enums/connection-type'
-import { type } from 'arktype'
+import { Schema } from 'effect'
 
 import { D1_HOST } from '../connection-parts'
 import { variablesOfLines } from './env'
@@ -9,9 +9,13 @@ import { guessUrl, parsedUrlsIn } from './url'
 const TURSO_DOMAIN = '.turso.io'
 const D1_DASHBOARD_HOST = 'dash.cloudflare.com'
 
-const accountId = type('string.hex == 32')
-const databaseId = type('string.uuid')
-const apiToken = type(/^[\w-]{40,}$/u)
+const isAccountId = Schema.is(
+  Schema.String.check(Schema.isPattern(/^[\dA-Fa-f]{32}$/u))
+)
+const isDatabaseId = Schema.is(Schema.String.check(Schema.isUUID()))
+const isApiToken = Schema.is(
+  Schema.String.check(Schema.isPattern(/^[\w-]{40,}$/u))
+)
 
 const ACCOUNT_ID_KEYS = ['CLOUDFLARE_ACCOUNT_ID', 'ACCOUNT_ID', 'ACCOUNTID']
 const DATABASE_ID_KEYS = [
@@ -44,8 +48,8 @@ const d1Link = (text: string) =>
     .map(({ pathname }) => {
       const segments = pathname.split('/')
       return {
-        account: segments.find((segment) => accountId.allows(segment)),
-        database: segments.find((segment) => databaseId.allows(segment)),
+        account: segments.find((segment) => isAccountId(segment)),
+        database: segments.find((segment) => isDatabaseId(segment)),
       }
     })
     .find(({ database }) => database)
@@ -61,13 +65,13 @@ const d1 = (text: string): DatabaseGuess | null => {
       WRANGLER_D1.test(text)
         ? [...DATABASE_ID_KEYS, 'DATABASE_ID']
         : DATABASE_ID_KEYS,
-      databaseId.allows
+      isDatabaseId
     )
   if (!database) {
     return null
   }
-  const account = link?.account ?? valueOf(ACCOUNT_ID_KEYS, accountId.allows)
-  const token = valueOf(API_TOKEN_KEYS, apiToken.allows)
+  const account = link?.account ?? valueOf(ACCOUNT_ID_KEYS, isAccountId)
+  const token = valueOf(API_TOKEN_KEYS, isApiToken)
   const parts: GuessedParts = {
     database,
     host: D1_HOST,

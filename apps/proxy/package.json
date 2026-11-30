@@ -21,7 +21,6 @@
     "@tamery/mongo": "workspace:*",
     "@tamery/query-proxy": "workspace:*",
     "@tamery/shared": "workspace:*",
-    "arktype": "catalog:",
     "cross-env": "catalog:",
     "effect": "catalog:",
     "hono": "catalog:",
@@ -34,7 +33,8 @@
     "socks": "catalog:",
     "ssh-config": "catalog:",
     "ssh2": "catalog:",
-    "ua-parser-js": "catalog:"
+    "ua-parser-js": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@tamery/configs": "workspace:*",

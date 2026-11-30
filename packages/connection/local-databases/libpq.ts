@@ -2,24 +2,25 @@ import { homedir } from 'node:os'
 import path from 'node:path'
 
 import { ConnectionType } from '@tamery/shared/enums/connection-type'
-import { type } from 'arktype'
-import { Effect } from 'effect'
+import { Effect, Schema } from 'effect'
 import ini from 'ini'
 
 import { guessPgpass } from '../guess/host'
 import type { Finder } from './local-database'
 import { parse, readText, validEntries } from './local-database'
 
-const serviceSchema = type([
-  'string',
-  {
-    '[string]': 'string',
-    'dbname?': 'string',
-    'host?': 'string',
-    'password?': 'string',
-    'port?': 'string',
-    'user?': 'string',
-  },
+const serviceSchema = Schema.Tuple([
+  Schema.String,
+  Schema.StructWithRest(
+    Schema.Struct({
+      dbname: Schema.optional(Schema.String),
+      host: Schema.optional(Schema.String),
+      password: Schema.optional(Schema.String),
+      port: Schema.optional(Schema.String),
+      user: Schema.optional(Schema.String),
+    }),
+    [Schema.Record(Schema.String, Schema.String)]
+  ),
 ])
 
 export const pgpass: Finder = {

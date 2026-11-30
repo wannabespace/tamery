@@ -13,7 +13,6 @@
     "@tamery/shared": "workspace:*",
     "@tamery/sql": "workspace:*",
     "acorn": "catalog:",
-    "arktype": "catalog:",
     "better-result": "catalog:",
     "bson": "catalog:",
     "effect": "catalog:",

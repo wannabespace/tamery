@@ -11,16 +11,16 @@ import {
   shareUnlockErrors,
 } from '@tamery/shared/share'
 import { toError, uppercaseFirst } from '@tamery/shared/utils'
-import { type } from 'arktype'
 import { Cause, Effect, Exit, Redacted, Result, Schema } from 'effect'
+import { z } from 'zod'
 
 import { ApiClient } from '~/api-client'
 import { orpc, originMiddleware, resolveConnection } from '~/orpc'
 import { ShareRows } from '~/share-rows'
 
-const shareAccess = type({
-  id: 'string.uuid',
-  token: shareToken.or('null'),
+const shareAccess = z.object({
+  id: z.uuid(),
+  token: shareToken.nullable(),
 })
 
 const isDriverError = Schema.is(DriverErrorSchema)
@@ -88,7 +88,7 @@ export const shares = {
       }
     }),
   rows: orpc
-    .input(shareAccess.merge({ page: sharePage }))
+    .input(shareAccess.extend({ page: sharePage }))
     .errors({
       ...shareAccessErrors,
       UNAVAILABLE: {

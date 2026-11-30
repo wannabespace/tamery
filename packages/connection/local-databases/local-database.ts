@@ -1,9 +1,7 @@
 import { readFile } from 'node:fs/promises'
 
 import type { ConnectionType } from '@tamery/shared/enums/connection-type'
-import type { ArkErrors } from 'arktype'
-import { type } from 'arktype'
-import { Effect, Redacted } from 'effect'
+import { Effect, Option, Redacted, Schema } from 'effect'
 
 import type { GuessedParts } from '../guess/types'
 import { FinderFailed } from './errors'
@@ -75,11 +73,17 @@ export const findEach = <T, A, R>(
     { concurrency: 'unbounded' }
   ).pipe(Effect.map((found) => found.flat()))
 
-export const validEntries = <T>(
-  schema: (entry: unknown) => T | ArkErrors,
-  entries: unknown[]
-) =>
-  entries.flatMap((entry) => {
-    const valid = schema(entry)
-    return valid instanceof type.errors ? [] : [valid]
-  })
+export const decode =
+  <S extends Schema.Constraint>(schema: S) =>
+  (input: unknown) =>
+    Schema.decodeUnknownEffect(schema)(input).pipe(
+      Effect.mapError(finderFailed)
+    )
+
+export const validEntries = <S extends Schema.ConstraintDecoder<unknown>>(
+  schema: S,
+  entries: readonly unknown[]
+) => {
+  const decodeEntry = Schema.decodeUnknownOption(schema)
+  return entries.flatMap((entry) => Option.toArray(decodeEntry(entry)))
+}
