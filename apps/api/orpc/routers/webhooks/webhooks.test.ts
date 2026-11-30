@@ -47,7 +47,7 @@ Object.assign(process.env, {
 })
 
 mock.module('~/modules/chat/encrypt-titles', () => ({
-  encryptChatTitles: () => Promise.resolve(),
+  encryptChatTitles: Effect.void,
 }))
 
 const sendEmail = mock(() => Promise.resolve({ error: null }))

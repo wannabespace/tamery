@@ -4,7 +4,7 @@ import { drizzleAdapter } from '@better-auth/drizzle-adapter/relations-v2'
 import { getAuthenticatorName, passkey } from '@better-auth/passkey'
 import { NodeRedis } from '@effect/platform-node'
 import { compactAt } from '@tamery/ai/models'
-import { db } from '@tamery/db'
+import { db as promiseDb } from '@tamery/db'
 import { users } from '@tamery/db/schema'
 import * as schema from '@tamery/db/schema'
 import {
@@ -56,6 +56,7 @@ import { safeEqual } from '~/lib/safe-equal'
 import { Subscriptions } from '~/modules/billing'
 import { Workspaces } from '~/modules/workspaces'
 import { ApiConfig } from '~/platform/config'
+import { Db } from '~/platform/db'
 import { PostHog } from '~/platform/posthog'
 import { Resend } from '~/platform/resend'
 import { runtime, services } from '~/runtime'
@@ -65,6 +66,7 @@ const emails = Context.get(services, Emails)
 const config = Context.get(services, ApiConfig)
 const posthog = Context.get(services, PostHog)
 const resend = Context.get(services, Resend)
+const db = Context.get(services, Db)
 
 const twoFactorPlugin = twoFactor({ allowPasswordless: true })
 
@@ -130,10 +132,12 @@ const DESKTOP_VERSION_TTL = 60 * 60 * 24
 const authRequest = new AsyncLocalStorage<{ signUp: boolean }>()
 
 const findUser = (userId: string) =>
-  db.query.users.findFirst({
-    columns: { email: true, twoFactorEnabled: true },
-    where: { id: { eq: userId } },
-  })
+  runtime.runPromise(
+    db.query.users.findFirst({
+      columns: { email: true, twoFactorEnabled: true },
+      where: { id: { eq: userId } },
+    })
+  )
 
 export const sendNewSignInEmail = async ({
   ipAddress,
@@ -220,7 +224,8 @@ export const auth = betterAuth({
     '/organization/update',
     '/organization/update-member-role',
   ],
-  database: drizzleAdapter(db, {
+  // WARN: Better Auth's adapter awaits drizzle's promise client, a pool of its own; everything else queries through `Db`.
+  database: drizzleAdapter(promiseDb, {
     provider: 'pg',
     schema,
     usePlural: true,
@@ -359,10 +364,12 @@ export const auth = betterAuth({
       if (desktopVersion) {
         const key = `desktop-version:${session.userId}`
         if (!(await redis.exists(key))) {
-          await db
-            .update(users)
-            .set({ desktopVersion })
-            .where(eq(users.id, session.userId))
+          await runtime.runPromise(
+            db
+              .update(users)
+              .set({ desktopVersion })
+              .where(eq(users.id, session.userId))
+          )
           await redis.set(key, '1', {
             expiration: { type: 'EX', value: DESKTOP_VERSION_TTL },
           })
@@ -538,10 +545,12 @@ export const auth = betterAuth({
       disableOrganizationDeletion: true,
       organizationHooks: {
         beforeCreateInvitation: async ({ organization: workspace }) => {
-          const row = await db.query.workspaces.findFirst({
-            columns: { metadata: true },
-            where: { id: { eq: workspace.id } },
-          })
+          const row = await runtime.runPromise(
+            db.query.workspaces.findFirst({
+              columns: { metadata: true },
+              where: { id: { eq: workspace.id } },
+            })
+          )
 
           if (row && isDefaultWorkspaceMetadata(row.metadata)) {
             throw APIError.from('FORBIDDEN', {
