@@ -105,7 +105,7 @@ const make = Effect.gen(function* makeShareRows() {
     Effect.Success<ReturnType<typeof readShareRows>>,
     { read: ShareRead; shareId: string }
   >({
-    // WARN: The read runs under the requesting viewer's signal: a viewer who leaves cancels it, and a viewer awaiting the same page then fails and reloads.
+    // WARN: The read is shared by every viewer of the page, so no viewer's signal reaches it: a viewer who leaves only stops waiting, and the read still fills the page for the others.
     fetchMethod: (_key, stale, { context: { read, shareId }, signal }) =>
       Effect.runPromiseWith(context)(
         limiter
@@ -140,7 +140,7 @@ const make = Effect.gen(function* makeShareRows() {
           cause instanceof TooManyDatabaseReads
             ? cause
             : new ShareUnreadable({ cause }),
-        try: (signal) =>
+        try: () =>
           pages.forceFetch(
             JSON.stringify([
               share.id,
@@ -150,7 +150,6 @@ const make = Effect.gen(function* makeShareRows() {
             ]),
             {
               context: { read, shareId: share.id },
-              signal,
               ttl: SHARE_REFRESH_MS[share.refresh],
             }
           ),
