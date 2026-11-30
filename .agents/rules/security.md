@@ -57,6 +57,7 @@ Types come from `MachineRouter`, never a copy.
 - Main refuses a start, **Turn on** or address save with a signed-out token; only the recorded account changes the address, and with none, nobody can. Approval defaults to Don't Allow.
 - Renderer calls to machines go through main's `machine.fetch` (`Origin: null`), only to a machine RPC URL.
 - Electron hardening stays: `fuses` off, exit on remote-debugging switches, no navigation off the app, IPC refuses outside frames (`isAppUrl`), sandboxed renderers, an `electron`-only preload, web permissions denied except clipboard and the app page's audio-only microphone (`restrictPermissions`).
+- **Your agent (ACP)** runs from main only: its command list stays on the device and changes only through `add`'s native confirmation. Permission asks answer once-only options, never an always one, and wait for the user even on Auto. Its env drops nothing but `ELECTRON_*`, so never add a Tamery secret to it; turns save through `chats.saveAgentTurn`, which never pays for AI.
 
 ## Device key
 

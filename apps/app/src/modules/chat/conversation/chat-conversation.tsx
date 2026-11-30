@@ -36,6 +36,7 @@ import { modelPickerOpenStore } from '../stores'
 import { ChatError } from './chat-error'
 import { ChatPaused } from './chat-paused'
 import { ChatStarters } from './chat-starters'
+import { ChatUnreachable } from './chat-unreachable'
 import { ContextMeter } from './context-meter'
 
 const COMPOSER_TRANSITION = { duration: 0.3, ease: [0.32, 0.72, 0, 1] } as const
@@ -125,6 +126,7 @@ export const ChatConversation = ({
             onContinue={() => session.resume()}
           />
         )}
+        <ChatUnreachable calls={session.pendingCalls} />
         {beforeInput}
         {session.queue.length > 0 && (
           <ItemGroup className="mx-3 mt-2 w-auto">

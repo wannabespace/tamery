@@ -111,7 +111,12 @@ export const ModelPicker = ({ offersAgents }: { offersAgents: boolean }) => {
   const active = highlighted || currentRow || pickedRow || AUTO_MODEL
   const activeModel =
     recentRows.get(active) ?? models.find((model) => model.id === active)
-  const providers = [...new Set(models.map((model) => model.provider))]
+  const cheap = models.filter((model) => model.cheap)
+  const providers = [
+    ...new Set(
+      models.filter((model) => !model.cheap).map((model) => model.provider)
+    ),
+  ]
 
   const optionsOf = (model: (typeof models)[number]) => {
     const stored = allOptions[model.id]
@@ -283,6 +288,23 @@ export const ModelPicker = ({ offersAgents }: { offersAgents: boolean }) => {
                 ))}
               </CommandGroup>
             )}
+            {cheap.length > 0 && (
+              <CommandGroup heading="Low cost">
+                {cheap.map((model) => (
+                  <CommandItem
+                    key={model.id}
+                    ref={rowRef(model.id)}
+                    value={model.id}
+                    keywords={[model.name, model.provider, 'cheap']}
+                    data-checked={model.id === current?.id}
+                    onSelect={() => select(model.id)}
+                  >
+                    <AiProviderIcon provider={model.provider} />
+                    {modelRow(model)}
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            )}
             {providers.map((provider) => (
               <CommandGroup
                 key={provider}
@@ -294,7 +316,9 @@ export const ModelPicker = ({ offersAgents }: { offersAgents: boolean }) => {
                 }
               >
                 {models
-                  .filter((model) => model.provider === provider)
+                  .filter(
+                    (model) => !model.cheap && model.provider === provider
+                  )
                   .map((model) => (
                     <CommandItem
                       key={model.id}

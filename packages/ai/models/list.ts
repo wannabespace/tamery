@@ -4,6 +4,7 @@ import { Schema } from 'effect'
 import { memoize } from 'memoza'
 
 interface ChatModel {
+  cheap?: true
   context: number
   defaultEffort?: ChatEffort
   efforts?: readonly ChatEffort[]
@@ -12,7 +13,7 @@ interface ChatModel {
   provider: string
 }
 
-/** WARN: Every id must be an OpenRouter id that takes tools and `reasoning.effort`; `context` and `efforts` come from OpenRouter's catalog. */
+/** WARN: Every id must be an OpenRouter id that takes tools and `reasoning`; `context` and `efforts` come from OpenRouter's catalog, and one without `reasoning_effort` lists a single effort. */
 export const chatModels = [
   {
     id: 'anthropic/claude-opus-5.5',
@@ -136,6 +137,48 @@ export const chatModels = [
     efforts: ['high'],
     name: 'Mistral Large 4',
     provider: 'Mistral',
+  },
+  {
+    id: 'z-ai/glm-5.3-flash',
+    cheap: true,
+    context: 1_048_576,
+    defaultEffort: 'high',
+    efforts: ['low', 'high', 'max'],
+    name: 'GLM 5.3 Flash',
+    provider: 'Z.ai',
+  },
+  {
+    id: 'deepseek/deepseek-v4.1-flash',
+    cheap: true,
+    context: 1_048_576,
+    defaultEffort: 'high',
+    efforts: ['low', 'high', 'max'],
+    name: 'DeepSeek V4.1 Flash',
+    provider: 'DeepSeek',
+  },
+  {
+    id: 'particle-ai/particle-1',
+    cheap: true,
+    context: 1_048_576,
+    efforts: ['low', 'medium', 'high'],
+    name: 'Particle-1',
+    provider: 'Particle',
+  },
+  {
+    id: 'minimax/minimax-m3.1-flash',
+    cheap: true,
+    context: 1_048_576,
+    efforts: ['medium'],
+    name: 'MiniMax M3.1 Flash',
+    provider: 'MiniMax',
+  },
+  {
+    id: 'qwen/qwen3.8-flash',
+    cheap: true,
+    context: 1_000_000,
+    efforts: ['medium'],
+    name: 'Qwen3.8 Flash',
+    provider: 'Qwen',
   },
 ] as const satisfies readonly ChatModel[]
 

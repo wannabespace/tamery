@@ -20,13 +20,16 @@ import { queryClient } from '~/lib/query-client'
 
 import { fetchingConfig, isReachableFromWeb } from './fetching-config'
 
-export const canQueryConnection = (connection: Connection) =>
+export const getFetchingConfig = (connection: Connection) =>
   fetchingConfig(connection, {
     runsOn: getConnectionRunsOn(connection.id),
     machine: getMachineRoute(connection.id),
     connectionString:
       getCollections().connectionStringsCollection.get(connection.id) ?? null,
-  }).canSend
+  })
+
+export const canQueryConnection = (connection: Connection) =>
+  getFetchingConfig(connection).canSend
 
 export const prefetchConnectionResourceCore = async (
   connectionResource: ConnectionResource

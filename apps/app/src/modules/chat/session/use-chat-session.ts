@@ -28,11 +28,13 @@ import { awaitsUser } from '../tools/chat-tool-types'
 import { chatToolRuns } from '../tools/chat-tools'
 import { getChatInstance } from './chat-instance'
 import { mentionPart, messageParts } from './message-parts'
+import { usePendingCalls } from './use-pending-calls'
 
 const isAnswering = (
   message: AppUIMessage | undefined,
   live: AppUIMessage[],
-  stoppedId: string | undefined
+  stoppedId: string | undefined,
+  held: Record<string, unknown>
 ) =>
   message?.role === 'assistant' &&
   message.id === live.at(-1)?.id &&
@@ -41,7 +43,9 @@ const isAnswering = (
     (part) =>
       isToolUIPart(part) &&
       (part.state === 'input-streaming' ||
-        (part.state === 'input-available' && !awaitsUser(part)))
+        (part.state === 'input-available' &&
+          !awaitsUser(part) &&
+          !held[part.toolCallId]))
   )
 
 const pausedBy = ({
@@ -152,11 +156,19 @@ export const useChatSession = ({
   const isContinuing =
     lastMessage?.id !== stoppedId &&
     lastAssistantMessageIsCompleteWithToolCalls({ messages })
+  const pendingCalls = usePendingCalls({
+    chat: instance,
+    connectionResourceId,
+    live: messages,
+    status,
+    stoppedId,
+    transcript: displayMessages,
+  })
   const isWorking =
     isStreaming ||
     isAwaitingAnswer ||
     isContinuing ||
-    isAnswering(lastMessage, messages, stoppedId)
+    isAnswering(lastMessage, messages, stoppedId, pendingCalls.held)
   const isWaitingOnUser =
     lastMessage?.role === 'assistant' &&
     lastMessage.id !== stoppedId &&
@@ -334,6 +346,7 @@ export const useChatSession = ({
     },
     error,
     pausedBy: pausedBy({ lastAsked, lastMessage, status, stoppedId }),
+    pendingCalls,
     isReady: status === 'ready',
     offersAgents,
     isStreaming,
