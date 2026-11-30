@@ -314,7 +314,7 @@ export const runStatements = Effect.fn(function* runStatements({
             const dialect = params?.dialect
             captureQueryRun({
               dialect,
-              failed: failedAt !== -1,
+              failed: failedAt !== -1 || !params,
               ran,
               results: run.results,
               statements: statements.length,
