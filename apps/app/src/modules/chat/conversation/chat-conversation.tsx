@@ -180,7 +180,6 @@ export const ChatConversation = ({
             <ChatInput
               key={session.chatId}
               agent={session.agent}
-              offersAgents={session.offersAgents}
               canInterrupt={canInterrupt}
               chatId={session.chatId}
               isActive={isActive}

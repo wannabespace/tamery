@@ -7,9 +7,10 @@ import { lastAssistantMessageIsCompleteWithToolCalls } from 'ai'
 import { memoize } from 'memoza'
 import { v7 } from 'uuid'
 
+import { getCollections } from '~/core/collections'
 import { orpc } from '~/lib/orpc'
 
-import { sendToAgent } from '../agent/agent-transport'
+import { saveAgentAnswer, sendToAgent } from '../agent/agent-transport'
 import { autoApprove } from '../approval/auto-approval'
 import {
   chatModelOptionsValue,
@@ -42,6 +43,16 @@ export const getChatInstance = memoize(
     model?: ChatModelId
     subagent?: { parentChatId: string; title: string }
   }) => {
+    const agentTurn = () => {
+      const agent = getCollections().chatsCollection.get(data.chatId)?.agent
+      return (
+        agent && {
+          agent,
+          chatId: data.chatId,
+          connectionResourceId: data.connectionResourceId,
+        }
+      )
+    }
     const chat: Chat<AppUIMessage> = new Chat<AppUIMessage>({
       generateId: v7,
       id: data.chatId,
@@ -50,17 +61,15 @@ export const getChatInstance = memoize(
           unreadChatsValue.set((ids) => [...new Set([...ids, data.chatId])])
         }
         finishListeners.get(data.chatId)?.(event)
-        const asked = chat.messages.findLast(({ role }) => role === 'user')
+        const turn = agentTurn()
+        const asked = event.messages.at(-2)
         if (
-          asked?.metadata?.agent &&
+          turn &&
+          asked &&
           event.message.role === 'assistant' &&
           event.message.parts.length > 0
         ) {
-          void orpc.chats.saveAgentTurn.call({
-            chatId: data.chatId,
-            connectionResourceId: data.connectionResourceId,
-            messages: [asked, event.message],
-          })
+          void saveAgentAnswer({ ...turn, messages: [asked, event.message] })
         }
       },
       onToolCall: ({ toolCall }) => {
@@ -78,6 +87,9 @@ export const getChatInstance = memoize(
       sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithToolCalls,
       transport: {
         reconnectToStream: async ({ abortSignal }) => {
+          if (agentTurn()) {
+            return null
+          }
           const chunks = await orpc.ai.attachStream.call(
             { chatId: data.chatId, ...modelPick(data.model) },
             { context: { silent: true }, signal: abortSignal }
@@ -93,15 +105,16 @@ export const getChatInstance = memoize(
             })()
           )
         },
-        sendMessages: async ({ abortSignal, messages }) => {
-          const turn = messages.at(-1)
-          const agent = turn?.metadata?.agent
-          if (turn && agent) {
+        sendMessages: async ({ abortSignal, messageId, messages, trigger }) => {
+          const turn = agentTurn()
+          const message = messages.at(-1)
+          if (turn && message) {
             return sendToAgent({
+              ...turn,
               abortSignal,
-              agent,
-              chatId: data.chatId,
-              message: turn,
+              fresh:
+                trigger === 'regenerate-message' || messageId !== undefined,
+              message,
             })
           }
           return asyncIteratorToStream(

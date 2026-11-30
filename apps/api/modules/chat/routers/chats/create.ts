@@ -1,4 +1,5 @@
 import { chats, chatsInsertSchema } from '@tamery/db/schema'
+import { type } from 'arktype'
 import { Effect } from 'effect'
 
 import { inMemberWorkspace } from '~/modules/workspaces'
@@ -8,9 +9,15 @@ import { Db } from '~/platform/db'
 
 import { chatsPublisher } from '../../publishers'
 
+export const chatAgent = type({ id: 'string.uuid', name: '0 < string <= 200' })
+
 export const create = orpc
   .use(aiPermissionsMiddleware)
-  .input(chatsInsertSchema.pick('connectionResourceId', 'id', 'pinnedAt'))
+  .input(
+    chatsInsertSchema
+      .pick('connectionResourceId', 'id', 'pinnedAt')
+      .merge(type({ 'agent?': chatAgent }))
+  )
   .errors({
     NOT_FOUND: { message: 'Chat not found' },
   })

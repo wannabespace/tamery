@@ -4,6 +4,7 @@ import {
   StopIcon,
 } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
+import type { ChatAgent } from '@tamery/ai/message'
 import { AttachmentGroup } from '@tamery/ui/components/attachment'
 import { Badge } from '@tamery/ui/components/badge'
 import { EnterIcon } from '@tamery/ui/components/custom/shortcuts'
@@ -31,7 +32,7 @@ import { posthog } from '~/lib/posthog'
 import { RunnerAlertDialog } from '~/modules/runner/components/runner-alert-dialog'
 import { useIsOnline } from '~/store'
 
-import { LockedAgent } from '../agent/locked-agent'
+import { AgentOrModel } from '../agent/agent-or-model'
 import { ApprovalModePicker } from '../approval/approval-mode-picker'
 import {
   CHAT_COMPOSER_FIELD,
@@ -47,7 +48,6 @@ import { usePromptMentions } from '../mentions/prompt-mentions'
 import { PromptMenu } from '../mentions/prompt-menu'
 import type { ChatCommand } from '../mentions/slash-commands'
 import { getSlashCommand } from '../mentions/slash-commands'
-import { ModelPicker } from '../model/model-picker'
 import {
   chatDraftsValue,
   composerFocusRequestStore,
@@ -108,11 +108,10 @@ export const ChatInput = ({
   meter,
   onCommand,
   onSend,
-  offersAgents,
   onStop,
   suggestion,
 }: {
-  agent: { id: string; name: string } | null
+  agent: ChatAgent | 'offered' | null
   canInterrupt?: boolean
   chatId: string
   isActive: boolean
@@ -126,7 +125,6 @@ export const ChatInput = ({
     files: FileUIPart[],
     now: boolean
   ) => void
-  offersAgents: boolean
   onStop: () => void
   suggestion?: string
 }) => {
@@ -376,11 +374,7 @@ export const ChatInput = ({
                     Attach images or PDFs
                   </TooltipContent>
                 </Tooltip>
-                {agent ? (
-                  <LockedAgent name={agent.name} />
-                ) : (
-                  <ModelPicker offersAgents={offersAgents} />
-                )}
+                <AgentOrModel agent={agent} />
                 <ApprovalModePicker />
               </>
             )}

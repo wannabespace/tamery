@@ -5,7 +5,6 @@ import type { ChatEffort, ChatModelId } from './models/list'
 import type { ChatDataParts, ChatTools } from './tools'
 
 export interface AppMessageMetadata {
-  agent?: { id: string; name: string }
   capped?: boolean
   context?: number
   effort?: ChatEffort
@@ -16,6 +15,11 @@ export interface AppMessageMetadata {
   stopped?: boolean
   suggestion?: string
   tokens?: number
+}
+
+export interface ChatAgent {
+  id: string
+  name: string
 }
 
 export interface ChatCompaction {

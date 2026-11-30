@@ -24,7 +24,7 @@ The list stays on this computer: it never syncs to your account or your other de
 
 ## Chat with it
 
-In a new chat, open the model menu under the message box and pick your agent under **Your agents**. Your first message starts it, and the chat stays with that agent: the menu shows its name and cannot switch the chat to a model. To use a Tamery model again, start a new chat. A chat that already has an answer from a Tamery model does not offer your agents.
+In a new chat, open the model menu under the message box and pick your agent under **Your agents**. Your first message starts it, and the chat stays with that agent: the menu shows its name and cannot switch the chat to a model. To use a Tamery model again, start a new chat. Only a new chat, before its first message, offers your agents. Tamery's agent cannot message a chat that runs on your agent.
 
 The answer streams in as the agent writes it. Its reasoning folds into **Thinking**, its plan shows as a checklist, and each tool it runs, such as reading a file or running a command, shows as a line you can open to see what it returned. The agent sees the text of your messages only, never attached files or mentions.
 
@@ -32,10 +32,10 @@ When the agent asks to do something, such as edit a file or run a command, the c
 
 ## Your databases
 
-When the [MCP server](/mcp/overview) is on and the agent supports it, Tamery gives the agent its MCP server, so it can list your connections and query them. Each connection's access setting applies, as for any other MCP client.
+When the [MCP server](/mcp/overview) is on and the agent supports it, Tamery gives the agent its MCP server, so it can list your connections and query them. Each connection's access setting applies, as for any other MCP client. The agent gets its own access token, not the one you give other MCP clients, and the token stops working when the agent's session ends.
 
 ## What Tamery keeps
 
-The agent runs in your home folder with your files and credentials. Tamery gives it no session token, device key, connection string or other secret of yours; it starts with your shell's environment.
+The agent runs in your home folder with your files and credentials, and starts with your shell's environment. Besides the MCP access token above, Tamery gives it no session token, device key, connection string or other secret of yours.
 
-Each finished answer is saved to the chat like any other, encrypted, so the chat shows under **Chats** on your devices. The agent keeps its own memory of the conversation while Tamery stays open; after 30 minutes without a message, or after you quit Tamery, your next message starts a new session of the agent, which does not see the earlier messages.
+Your message is saved to the chat when you send it, and the agent's answer when it finishes, encrypted like any other chat, so the chat shows under **Chats** on your devices. If Tamery cannot save an answer, it says so and offers **Retry**. The agent keeps its own memory of the conversation while Tamery stays open. After 30 minutes without a message, after you quit Tamery, or after you edit a message or retry an answer, your next message starts a new session of the agent, which does not see the earlier messages.
