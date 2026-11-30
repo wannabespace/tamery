@@ -3,7 +3,7 @@ import { homedir } from 'node:os'
 import path from 'node:path'
 
 import { Result } from 'better-result'
-import { parse } from 'yaml'
+import { Yaml } from 'effect/encoding'
 import { z } from 'zod'
 
 export interface LocalSkill {
@@ -42,7 +42,7 @@ const readSkill = async (
   const text = await readFile(file, 'utf-8')
   const match = FRONTMATTER.exec(text)
   const frontmatter = frontmatterSchema.safeParse(
-    Result.try(() => parse(match?.groups?.head ?? '')).unwrapOr(null)
+    Result.try(() => Yaml.parse(match?.groups?.head ?? '')).unwrapOr(null)
   )
   const { description, name } = frontmatter.success ? frontmatter.data : {}
   return {

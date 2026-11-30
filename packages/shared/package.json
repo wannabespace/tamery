@@ -22,7 +22,6 @@
     "permix": "catalog:",
     "sf-symbols-typescript": "catalog:",
     "ua-parser-js": "catalog:",
-    "yaml": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
