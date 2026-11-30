@@ -4,6 +4,7 @@ import { and, eq } from 'drizzle-orm'
 import { Effect, Schema } from 'effect'
 
 import { authMiddleware, orpc } from '~/orpc'
+import { ApiConfig } from '~/platform/config'
 import { Db } from '~/platform/db'
 import { Stripe } from '~/platform/stripe'
 
@@ -47,7 +48,10 @@ export const upgrade = orpc
 
     const { successUrl, cancelUrl, isYearly, plan } = input
 
-    const priceId = stripePrices.getId(plan, isYearly ? 'yearly' : 'monthly')
+    const priceId = stripePrices(yield* ApiConfig).getId(
+      plan,
+      isYearly ? 'yearly' : 'monthly'
+    )
 
     if (!priceId) {
       return yield* Effect.fail(

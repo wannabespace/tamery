@@ -80,9 +80,7 @@ const askJevToAutoRun = (
       judge: 'jev',
       probability,
     })),
-    Effect.tapError((failure) =>
-      Effect.sync(() => logProviderError('jev judge', failure))
-    ),
+    Effect.tapError((failure) => logProviderError('jev judge', failure)),
     Effect.orElseSucceed(() => null)
   )
 
@@ -101,9 +99,7 @@ export const judgeStatement = Effect.fn(function* judgeStatement(
   }
   return yield* askFallback(data, data.telemetry).pipe(
     Effect.map((autoRun): StatementVerdict => ({ autoRun, judge: 'fallback' })),
-    Effect.tapError((failure) =>
-      Effect.sync(() => logProviderError('fallback judge', failure))
-    ),
+    Effect.tapError((failure) => logProviderError('fallback judge', failure)),
     Effect.orElseSucceed(() => null)
   )
 })

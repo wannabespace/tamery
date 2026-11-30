@@ -1,10 +1,10 @@
+import { NodeRedis } from '@effect/platform-node'
 import type { MeteredFeature } from '@tamery/shared/usage'
 import { FREE_WEEKLY_LIMITS, usageResetsAt } from '@tamery/shared/usage'
 import { Context, Effect, Exit, Layer } from 'effect'
 
 import type { Permission } from '~/orpc/permissions'
-import { checkPermission } from '~/orpc/permissions'
-import { Redis } from '~/platform/redis'
+import { permissions } from '~/orpc/permissions'
 
 import { AiKeys } from './ai-key'
 import { Credits } from './credits'
@@ -26,7 +26,7 @@ const getQuota = (feature: MeteredFeature, used: number) => ({
 })
 
 const make = Effect.gen(function* makeUsage() {
-  const redis = yield* Redis
+  const { client: redis } = yield* NodeRedis.NodeRedis
   const credits = yield* Credits
   const aiKeys = yield* AiKeys
 
@@ -47,7 +47,7 @@ const make = Effect.gen(function* makeUsage() {
 
   return {
     get: Effect.fn(function* get(userId: string, feature: MeteredFeature) {
-      if (yield* checkPermission(unlimitedPermission[feature])) {
+      if (yield* permissions.checkOrDie(unlimitedPermission[feature])) {
         return null
       }
       const used = yield* Effect.promise(() =>
@@ -66,7 +66,7 @@ const make = Effect.gen(function* makeUsage() {
           counts = false
         })
       )
-      if (yield* checkPermission(unlimitedPermission[feature])) {
+      if (yield* permissions.checkOrDie(unlimitedPermission[feature])) {
         if (!(yield* aiKeys.payFor(context))) {
           return yield* new AiBudgetSpent()
         }
@@ -87,7 +87,7 @@ const make = Effect.gen(function* makeUsage() {
       userId: string,
       feature: MeteredFeature
     ) {
-      if (yield* checkPermission(unlimitedPermission[feature])) {
+      if (yield* permissions.checkOrDie(unlimitedPermission[feature])) {
         return null
       }
       const { used } = yield* increment(userId, feature)

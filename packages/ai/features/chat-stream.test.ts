@@ -28,8 +28,6 @@ const client = {
     return Promise.resolve('OK')
   },
 }
-mock.module('redis', () => ({ createClient: () => client }))
-mock.module('../env', () => ({ env: { REDIS_URL: 'redis://test' } }))
 
 const registered = new Set<string>()
 mock.module('ai-resumable-stream/adapters/redis', () => ({
@@ -62,9 +60,14 @@ mock.module('./chat-step', () => ({
   },
 }))
 
-const { ManagedRuntime } = await import('effect')
+const { NodeRedis } = await import('@effect/platform-node')
+const { Layer, ManagedRuntime } = await import('effect')
 const { ChatStream } = await import('./chat-stream')
-const runtime = ManagedRuntime.make(ChatStream.layer)
+const runtime = ManagedRuntime.make(
+  ChatStream.layer.pipe(
+    Layer.provide(Layer.succeed(NodeRedis.NodeRedis, { client } as never))
+  )
+)
 const chatStream = await runtime.runPromise(ChatStream)
 
 const input = { key: 'tamery', messages: [], onFinish: () => {} } as never

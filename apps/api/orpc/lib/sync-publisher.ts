@@ -1,7 +1,7 @@
-import { RedisPublisher } from '@orpc/publisher/redis'
+import { Effect } from 'effect'
 import { z } from 'zod'
 
-import { redis, redisSubscriber } from '~/lib/redis'
+import { Publisher } from '~/platform/publisher'
 
 export const createSyncOutputSchema = <T extends z.ZodType>(schema: T) =>
   z.discriminatedUnion('type', [
@@ -16,7 +16,6 @@ export const createSyncPublisher = <
   _output: T,
   prefix: string
 ) =>
-  new RedisPublisher<Record<string, z.input<T> & object>>(redis, {
-    prefix,
-    subscriber: redisSubscriber,
-  })
+  Publisher.pipe(
+    Effect.map((publisher) => publisher<z.input<T> & object>(prefix))
+  )

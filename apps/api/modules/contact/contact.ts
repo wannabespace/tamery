@@ -1,15 +1,15 @@
 import { CONTACT_EMAIL } from '@tamery/shared/constants'
 import { Context, Effect, Layer } from 'effect'
 
-import { resend } from '~/lib/resend'
 import { ContactReceived } from '~/lib/resend/templates'
+import { Resend } from '~/platform/resend'
 
 const FROM = `Tamery <${CONTACT_EMAIL}>`
 
 const toHtml = (text: string) => Bun.escapeHTML(text).replaceAll('\n', '<br>')
 
-const make = Effect.sync(() => {
-  const client = resend
+const make = Effect.gen(function* makeContact() {
+  const client = yield* Resend
 
   return {
     send: Effect.fn(function* send(

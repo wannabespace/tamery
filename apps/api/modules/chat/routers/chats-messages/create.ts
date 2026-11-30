@@ -51,7 +51,8 @@ export const create = orpc
       return yield* Effect.die(new Error('Failed to create chat message'))
     }
 
-    chatsMessagesPublisher.publish(context.user.id, {
+    const events = yield* chatsMessagesPublisher
+    events.publish(context.user.id, {
       type: 'insert',
       value: inserted,
     })

@@ -1,39 +1,20 @@
-import { RedisRateLimiter } from '@orpc/ratelimit/redis'
 import { subscriptions, subscriptionSeats } from '@tamery/db/schema'
 import { and, eq } from 'drizzle-orm'
 import { Effect, Schema } from 'effect'
+import { RateLimiter } from 'effect/persistence'
 import normalizeEmail from 'validator/lib/normalizeEmail.js'
 import { z } from 'zod'
 
-import { env } from '~/env'
-import { sendEmail } from '~/lib/resend'
+import { Emails } from '~/lib/resend'
 import { authMiddleware, orpc } from '~/orpc'
+import { ApiConfig } from '~/platform/config'
 import { Db } from '~/platform/db'
-import { Redis } from '~/platform/redis'
 
 import {
   getAssignableSeats,
   OWNER_SEATS,
   Subscriptions,
 } from '../../../subscription'
-
-const DAY_MS = 24 * 60 * 60 * 1000
-
-const seatEmailLimits = Effect.gen(function* makeSeatEmailLimits() {
-  const redis = yield* Redis
-  return {
-    byOwner: new RedisRateLimiter(redis, {
-      maxRequests: 20,
-      prefix: 'team-seat-email:owner:',
-      window: DAY_MS,
-    }),
-    byRecipient: new RedisRateLimiter(redis, {
-      maxRequests: 3,
-      prefix: 'team-seat-email:recipient:',
-      window: DAY_MS,
-    }),
-  }
-})
 
 const getOwnTeam = (userId: string) =>
   Effect.andThen(Subscriptions, (service) => service.get(userId)).pipe(
@@ -94,8 +75,9 @@ const add = orpc
       return yield* Effect.fail(errors.NOT_FOUND())
     }
 
-    const seatEmails = yield* seatEmailLimits
+    const limiter = yield* RateLimiter.RateLimiter
     const db = yield* Db
+    const config = yield* ApiConfig
     const inserted = yield* db.transaction(
       Effect.gen(function* assignSeat() {
         const [locked] = yield* db.use((query) =>
@@ -148,14 +130,25 @@ const add = orpc
           )
         }
 
-        const [byOwner, byRecipient] = yield* Effect.promise(() =>
-          Promise.all([
-            seatEmails.byOwner.limit(user.id),
-            seatEmails.byRecipient.limit(normalizedEmail),
-          ])
+        const allowed = yield* Effect.all(
+          [
+            { key: `team-seat-email:owner:${user.id}`, limit: 20 },
+            { key: `team-seat-email:recipient:${normalizedEmail}`, limit: 3 },
+          ].map((seatEmails) =>
+            limiter.consume({ ...seatEmails, window: '1 day' }).pipe(
+              Effect.as(true),
+              Effect.catchReason(
+                'RateLimiterError',
+                'RateLimitExceeded',
+                () => Effect.succeed(false),
+                (reason) => Effect.die(reason)
+              )
+            )
+          ),
+          { concurrency: 'unbounded' }
         )
 
-        if (!byOwner.success || !byRecipient.success) {
+        if (allowed.includes(false)) {
           return yield* Effect.fail(errors.TOO_MANY_REQUESTS())
         }
 
@@ -173,17 +166,16 @@ const add = orpc
       return { alreadyAssigned: true, emailed: false }
     }
 
-    const emailed = yield* Effect.promise(() =>
-      sendEmail({
-        props: {
-          ownerEmail: user.email,
-          url: `${env.MAIN_URL}/account/plan`,
-        },
-        subject: 'You have a seat on a Tamery Team plan',
-        template: 'TeamSeat',
-        to: email,
-      })
-    )
+    const emails = yield* Emails
+    const emailed = yield* emails.send({
+      props: {
+        ownerEmail: user.email,
+        url: `${config.MAIN_URL}/account/plan`,
+      },
+      subject: 'You have a seat on a Tamery Team plan',
+      template: 'TeamSeat',
+      to: email,
+    })
 
     return { alreadyAssigned: false, emailed }
   })

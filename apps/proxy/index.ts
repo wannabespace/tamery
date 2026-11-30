@@ -6,8 +6,8 @@ import { forwarding } from '@tamery/connection/forwarding'
 import { queryLayer } from '@tamery/connection/queries/executors'
 import { querySerializer } from '@tamery/query-proxy/serializer'
 import { ORIGINS } from '@tamery/shared/origins'
-import { redactSecrets, sanitizeLogData } from '@tamery/shared/sanitize-log'
-import { Layer, ManagedRuntime } from 'effect'
+import { jsonLogger, redactSecrets } from '@tamery/shared/sanitize-log'
+import { Effect, Layer, Logger, ManagedRuntime } from 'effect'
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 
@@ -25,7 +25,8 @@ forwarding.use(guardedForwarding)
 // WARN: One runtime for the query router and share reads: they find each other's transactions, queries and driver pools only here.
 const runtime = ManagedRuntime.make(
   Layer.mergeAll(ApiClient.layer, ShareRows.layer).pipe(
-    Layer.provideMerge(queryLayer)
+    Layer.provideMerge(queryLayer),
+    Layer.provideMerge(Logger.layer([jsonLogger(nodeEnv !== 'production')]))
   )
 )
 const services = await runtime.context()
@@ -103,23 +104,15 @@ const app = new Hono<{
       status,
       ...(version ? { version } : {}),
       ...(userAgent ? { userAgent } : {}),
-      ...sanitizeLogData({
-        ...logEvent,
-        ...(body === undefined ? {} : { body }),
-      }),
+      ...logEvent,
+      ...(body === undefined ? {} : { body }),
     }
 
-    const log = JSON.stringify(
-      logInfo,
-      null,
-      nodeEnv === 'production' ? undefined : 2
+    runtime.runSync(
+      (status >= 400 ? Effect.logError : Effect.logInfo)('request').pipe(
+        Effect.annotateLogs(logInfo)
+      )
     )
-
-    if (status >= 400) {
-      console.error(log)
-    } else {
-      console.info(log)
-    }
   })
   .use('/rpc/*', async (c, next) => {
     const { matched, response } = await handler.handle(c.req.raw.clone(), {

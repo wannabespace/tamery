@@ -6,6 +6,7 @@ minimumReleaseAge: 4320
 minimumReleaseAgeExclude:
   - kysely@0.29.8
   - motion-panels@0.7.0
+  - permix@4.5.0
 packages:
   - packages/*
   - apps/*
@@ -32,6 +33,7 @@ catalog:
   '@manypkg/get-packages': ^3.1.0
   '@dagrejs/dagre': 3.1.3
   '@date-fns/tz': ^1.5.0
+  '@effect/platform-node': ^4.1.7
   '@faker-js/faker': ^10.6.0
   '@hackylabs/deep-redact': ^4.1.0
   '@hugeicons/core-free-icons': ^4.4.0
@@ -51,7 +53,6 @@ catalog:
   '@orpc/contract': 2.0.0-beta.52
   '@orpc/effect': 2.0.0-beta.52
   '@orpc/publisher': 2.0.0-beta.52
-  '@orpc/ratelimit': 2.0.0-beta.52
   '@orpc/server': 2.0.0-beta.52
   '@orpc/tanstack-query': 2.0.0-beta.52
   '@playwright/test': ^1.65.1
@@ -133,7 +134,7 @@ catalog:
   nitro: 3.0.260903-beta
   npm-run-all2: ^9.1.0
   oracledb: ^26.0.0
-  permix: ^4.4.1
+  permix: ^4.5.0
   pg: ^8.23.1
   playwright: ^1.65.1
   portless: ^0.18.1

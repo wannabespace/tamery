@@ -1,4 +1,5 @@
 import { deepRedact } from '@hackylabs/deep-redact'
+import { Logger } from 'effect'
 
 import { decodeURIComponentOrRaw } from './utils'
 
@@ -70,6 +71,19 @@ const redactor = deepRedact({
 })
 
 export const sanitizeLogData = <T>(data: T): T => redactor(data) as T
+
+/** WARN: Every Effect log passes `sanitizeLogData`: an annotation or cause can hold a connection string or a token. */
+export const jsonLogger = (pretty: boolean) =>
+  Logger.formatStructured.pipe(
+    Logger.map(({ annotations, cause, level, message, timestamp }) =>
+      JSON.stringify(
+        sanitizeLogData({ ...annotations, cause, level, message, timestamp }),
+        null,
+        pretty ? 2 : undefined
+      )
+    ),
+    Logger.withLeveledConsole
+  )
 
 /** WARN: The message alone: a driver's `error` event also hands over its client, whose fields hold the password. */
 export const logDriverError = (error: Error) => {

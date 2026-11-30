@@ -2,8 +2,8 @@ import { users } from '@tamery/db/schema'
 import { eq } from 'drizzle-orm'
 import { Effect, Schema } from 'effect'
 
-import { env } from '~/env'
 import { authMiddleware, orpc } from '~/orpc'
+import { ApiConfig } from '~/platform/config'
 import { Db } from '~/platform/db'
 import { Stripe } from '~/platform/stripe'
 
@@ -24,6 +24,7 @@ export const billingPortal = orpc
   })
   .effect(function* billingPortalHandler({ context, errors, input }) {
     const stripe = yield* Stripe
+    const config = yield* ApiConfig
 
     if (!stripe) {
       return yield* new StripeNotConfigured()
@@ -46,8 +47,8 @@ export const billingPortal = orpc
 
     const portalSession = yield* Effect.promise(() =>
       stripe.billingPortal.sessions.create({
-        ...(env.STRIPE_PORTAL_CONFIGURATION_ID && {
-          configuration: env.STRIPE_PORTAL_CONFIGURATION_ID,
+        ...(config.STRIPE_PORTAL_CONFIGURATION_ID && {
+          configuration: config.STRIPE_PORTAL_CONFIGURATION_ID,
         }),
         customer,
         return_url: input.returnUrl,

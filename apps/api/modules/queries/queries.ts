@@ -12,6 +12,7 @@ type Insert = typeof queries.$inferInsert
 
 const make = Effect.gen(function* makeQueries() {
   const db = yield* Db
+  const queryEvents = yield* publisher
   const resources = yield* ConnectionResources
 
   return {
@@ -29,7 +30,7 @@ const make = Effect.gen(function* makeQueries() {
       )
       if (inserted) {
         yield* Effect.sync(() => {
-          publisher.publish(userId, { type: 'insert', value: inserted })
+          queryEvents.publish(userId, { type: 'insert', value: inserted })
         })
       }
       return inserted
@@ -49,7 +50,7 @@ const make = Effect.gen(function* makeQueries() {
           .where(and(eq(queries.userId, userId), eq(queries.id, id)))
       )
       yield* Effect.sync(() => {
-        publisher.publish(userId, { key: id, type: 'delete' })
+        queryEvents.publish(userId, { key: id, type: 'delete' })
       })
     }),
     update: Effect.fn(function* update(
@@ -67,7 +68,7 @@ const make = Effect.gen(function* makeQueries() {
         return yield* new SavedQueryNotFound()
       }
       yield* Effect.sync(() => {
-        publisher.publish(userId, { type: 'update', value: updated })
+        queryEvents.publish(userId, { type: 'update', value: updated })
       })
       return updated
     }),

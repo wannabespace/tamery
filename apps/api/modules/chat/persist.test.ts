@@ -5,6 +5,7 @@ import { drizzle } from 'drizzle-orm/node-postgres'
 import { Effect, Layer, ManagedRuntime } from 'effect'
 
 import { Db } from '~/platform/db'
+import { Publisher } from '~/platform/publisher'
 
 const call = {
   input: { statement: 'select 1' },
@@ -39,11 +40,6 @@ const query = {
     },
   }),
 }
-mock.module('./publishers', () => ({
-  chatsMessagesPartsPublisher: { publish: mock() },
-  chatsMessagesPublisher: { publish: mock() },
-  chatsPublisher: { publish: mock() },
-}))
 
 const { ChatCompaction } = await import('./compaction')
 const { ChatPersist } = await import('./persist')
@@ -56,7 +52,8 @@ const chatPersist = await ManagedRuntime.make(
           transaction: (run) => run,
           use: (use) => Effect.promise(() => use(query as never)),
         }),
-        Layer.succeed(ChatCompaction, {} as never)
+        Layer.succeed(ChatCompaction, {} as never),
+        Layer.succeed(Publisher, () => ({ publish: mock() }) as never)
       )
     )
   )

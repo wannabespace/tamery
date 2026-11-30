@@ -6,6 +6,7 @@ import { Context, Effect, Layer } from 'effect'
 import type { Stripe as StripeClient } from 'stripe'
 import { v7 } from 'uuid'
 
+import { ApiConfig } from '~/platform/config'
 import type { Query } from '~/platform/db'
 import { Db } from '~/platform/db'
 import { Stripe } from '~/platform/stripe'
@@ -79,6 +80,7 @@ const findSubscriptions = (query: Query, userId: string) =>
 
 const make = Effect.gen(function* makeSubscriptions() {
   const db = yield* Db
+  const prices = stripePrices(yield* ApiConfig)
   const stripe = yield* Stripe
 
   const getAll = (userId: string) =>
@@ -126,7 +128,7 @@ const make = Effect.gen(function* makeSubscriptions() {
         .limit(1)
     )
 
-    const plan = stripePrices.getPlan(item.price.id) ?? existing?.plan ?? 'pro'
+    const plan = prices.getPlan(item.price.id) ?? existing?.plan ?? 'pro'
     const values = {
       cancelAt: toDate(subscription.cancel_at),
       cancelAtPeriodEnd: subscription.cancel_at_period_end,

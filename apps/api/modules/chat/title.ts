@@ -14,6 +14,7 @@ import { chatsPublisher } from './publishers'
 
 const make = Effect.gen(function* makeChatTitle() {
   const db = yield* Db
+  const chatEvents = yield* chatsPublisher
 
   return {
     persist: (data: {
@@ -51,7 +52,7 @@ const make = Effect.gen(function* makeChatTitle() {
         )
 
         if (updated) {
-          chatsPublisher.publish(data.userId, {
+          chatEvents.publish(data.userId, {
             type: 'update',
             value: updated,
           })

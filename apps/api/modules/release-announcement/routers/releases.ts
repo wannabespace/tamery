@@ -1,11 +1,11 @@
 import { Effect } from 'effect'
 
-import { cacheMiddleware, orpc } from '~/orpc'
+import { logMiddleware, orpc } from '~/orpc'
 
 import { Releases } from '../releases'
 
 export const releases = orpc
-  .use(cacheMiddleware(60 * 60))
+  .use(logMiddleware)
   .effect(function* releasesHandler() {
-    return yield* Effect.andThen(Releases, (service) => service.list())
+    return yield* Effect.andThen(Releases, (service) => service.list)
   })

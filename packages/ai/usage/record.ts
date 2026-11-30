@@ -65,9 +65,7 @@ export const createAiUsage = (
     build.pipe(
       Effect.flatMap(onRecord),
       Effect.catchCause((cause) =>
-        Effect.sync(() =>
-          console.error('ai usage record failed', Cause.squash(cause))
-        )
+        Effect.logError('ai usage record failed', Cause.squash(cause))
       )
     )
   const record = (

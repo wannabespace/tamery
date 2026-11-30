@@ -11,6 +11,7 @@ import { chatsPublisher } from './publishers'
 
 const make = Effect.gen(function* makeChatSession() {
   const db = yield* Db
+  const chatEvents = yield* chatsPublisher
 
   const connection = Effect.fn(function* connection(data: {
     connectionResourceId: string
@@ -110,7 +111,7 @@ const make = Effect.gen(function* makeChatSession() {
       }
 
       if (inserted) {
-        chatsPublisher.publish(data.userId, { type: 'insert', value: inserted })
+        chatEvents.publish(data.userId, { type: 'insert', value: inserted })
       }
       return {
         compactAt: chat.compactAt,

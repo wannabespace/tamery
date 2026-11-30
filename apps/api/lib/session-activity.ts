@@ -1,8 +1,7 @@
+import type { NodeRedis } from '@effect/platform-node'
 import { silently } from '@tamery/shared/utils'
 import { Result } from 'effect'
 import { z } from 'zod'
-
-import { redis } from './redis'
 
 const TTL_SECONDS = 60 * 60 * 24 * 30
 
@@ -10,7 +9,9 @@ const activityKey = (sessionId: string) => `session-activity:${sessionId}`
 
 const activitySchema = z.object({ at: z.number(), ip: z.string().nullable() })
 
-export const sessionActivity = {
+export const sessionActivity = ({
+  client: redis,
+}: NodeRedis.NodeRedis['Service']) => ({
   read: async (sessionIds: string[]) => {
     if (sessionIds.length === 0) {
       return []
@@ -35,4 +36,4 @@ export const sessionActivity = {
         JSON.stringify({ at: Date.now(), ip })
       )
     ),
-}
+})

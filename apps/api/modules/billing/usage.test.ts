@@ -1,14 +1,11 @@
 import { beforeEach, expect, mock, test } from 'bun:test'
 import { setTimeout as nextTick } from 'node:timers/promises'
 
+import { NodeRedis } from '@effect/platform-node'
 import { FREE_WEEKLY_LIMITS } from '@tamery/shared/usage'
 import { Effect, Layer, ManagedRuntime } from 'effect'
 
 import type { permissions } from '~/orpc/permissions'
-import { Redis } from '~/platform/redis'
-
-mock.module('~/env', () => ({ env: {} }))
-mock.module('~/lib/resend', () => ({ sendEmail: () => Promise.resolve(true) }))
 
 const counters = new Map<string, number>()
 const add = async (key: string, by: number) => {
@@ -47,7 +44,7 @@ const usage = await ManagedRuntime.make(
   Usage.layer.pipe(
     Layer.provide(
       Layer.mergeAll(
-        Layer.succeed(Redis, redis as never),
+        Layer.succeed(NodeRedis.NodeRedis, { client: redis } as never),
         Layer.succeed(AiKeys, {
           payFor: () => Effect.succeed(aiBudgetLeft ? {} : null),
         } as never),

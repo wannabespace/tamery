@@ -1,3 +1,4 @@
+import { NodeRedis } from '@effect/platform-node'
 import { sessions } from '@tamery/db/schema'
 import { and, eq, gt } from 'drizzle-orm'
 import { Context, Effect, Layer } from 'effect'
@@ -7,6 +8,7 @@ import { Db } from '~/platform/db'
 
 const make = Effect.gen(function* makeSessions() {
   const db = yield* Db
+  const activity = sessionActivity(yield* NodeRedis.NodeRedis)
 
   return {
     getToken: (userId: string, id: string) =>
@@ -34,15 +36,15 @@ const make = Effect.gen(function* makeSessions() {
             and(eq(sessions.userId, userId), gt(sessions.expiresAt, new Date()))
           )
       )
-      const activity = yield* Effect.promise(() =>
-        sessionActivity.read(rows.map(({ id }) => id))
+      const lastActivity = yield* Effect.promise(() =>
+        activity.read(rows.map(({ id }) => id))
       )
 
       return rows
         .map(({ ipAddress, updatedAt, ...row }, index) => ({
           ...row,
-          ipAddress: activity[index]?.ip ?? ipAddress,
-          lastActiveAt: activity[index]?.at ?? updatedAt,
+          ipAddress: lastActivity[index]?.ip ?? ipAddress,
+          lastActiveAt: lastActivity[index]?.at ?? updatedAt,
         }))
         .toSorted((a, b) => b.lastActiveAt.getTime() - a.lastActiveAt.getTime())
     }),

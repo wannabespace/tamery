@@ -4,9 +4,9 @@ import { and, eq } from 'drizzle-orm'
 import { Cause, Effect } from 'effect'
 import type StripeClient from 'stripe'
 
-import { env } from '~/env'
-import { sendEmail } from '~/lib/resend'
+import { Emails } from '~/lib/resend'
 import { orpc } from '~/orpc'
+import { ApiConfig } from '~/platform/config'
 import { Db } from '~/platform/db'
 import type { Stripe } from '~/platform/stripe'
 
@@ -25,9 +25,8 @@ const SUBSCRIPTION_EVENTS = new Set<StripeClient.Event.Type>([
 const isTamerySubscription = Effect.fn(function* isTamerySubscription(
   subscription: StripeClient.Subscription
 ) {
-  if (
-    subscription.items.data.some((item) => stripePrices.getPlan(item.price.id))
-  ) {
+  const prices = stripePrices(yield* ApiConfig)
+  if (subscription.items.data.some((item) => prices.getPlan(item.price.id))) {
     return true
   }
 
@@ -48,20 +47,21 @@ const isTamerySubscription = Effect.fn(function* isTamerySubscription(
   return Boolean(existing)
 })
 
-const alert = (eventType: string, error: unknown) =>
-  Effect.promise(async () => {
-    if (env.ALERTS_EMAIL) {
-      await sendEmail({
-        props: {
-          service: 'Stripe',
-          text: JSON.stringify(sanitizeLogData(error), null, 2),
-        },
-        subject: `Alert from Stripe: ${eventType}`,
-        template: 'Alert',
-        to: env.ALERTS_EMAIL,
-      })
-    }
-  })
+const alert = Effect.fn(function* alert(eventType: string, error: unknown) {
+  const { ALERTS_EMAIL: to } = yield* ApiConfig
+  const emails = yield* Emails
+  if (to) {
+    yield* emails.send({
+      props: {
+        service: 'Stripe',
+        text: JSON.stringify(sanitizeLogData(error), null, 2),
+      },
+      subject: `Alert from Stripe: ${eventType}`,
+      template: 'Alert',
+      to,
+    })
+  }
+})
 
 export const stripe = orpc
   .errors({

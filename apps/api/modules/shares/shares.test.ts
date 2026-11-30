@@ -9,7 +9,8 @@ import { getPermissions } from '@tamery/shared/permissions'
 import { NEW_SHARE } from '@tamery/shared/share'
 import type { ShareSaveInput } from '@tamery/shared/share'
 import { eq } from 'drizzle-orm'
-import { Effect, Layer, ManagedRuntime } from 'effect'
+import { Duration, Effect, Layer, ManagedRuntime, Redacted } from 'effect'
+import { RateLimiter } from 'effect/persistence'
 import { createPermix } from 'permix'
 import { Client } from 'pg'
 import { v7 } from 'uuid'
@@ -25,13 +26,22 @@ Object.assign(process.env, {
   USER_KEY_SECRET: 'test-user-key-secret-of-32-chars',
 })
 
-mock.module('~/env', () => ({
-  env: { BETTER_AUTH_SECRET: 'test-better-auth-secret' },
-}))
-const limit = mock(() => Promise.resolve({ success: true }))
-mock.module('@orpc/ratelimit/redis', () => ({
-  RedisRateLimiter: mock(() => ({ limit })),
-}))
+const allow = () => Effect.succeed({} as RateLimiter.ConsumeResult)
+const refuse = () =>
+  Effect.fail(
+    new RateLimiter.RateLimiterError({
+      reason: new RateLimiter.RateLimitExceeded({
+        key: '',
+        limit: 0,
+        remaining: 0,
+        retryAfter: Duration.zero,
+      }),
+    })
+  )
+const consume =
+  mock<
+    () => Effect.Effect<RateLimiter.ConsumeResult, RateLimiter.RateLimiterError>
+  >(allow)
 
 const database = new URL(DATABASE_URL)
 const admin = new Client({
@@ -63,14 +73,22 @@ const { encrypt } = await import('@tamery/shared/crypto-node')
 const { migrate } = await import('drizzle-orm/node-postgres/migrator')
 const { workspacesLayer } = await import('~/modules/workspaces')
 const { permissions } = await import('~/orpc/permissions')
+const { ApiConfig } = await import('~/platform/config')
 const { Db } = await import('~/platform/db')
-const { Redis } = await import('~/platform/redis')
 const { ShareAccess, Shares } = await import('.')
 
 const runtime = ManagedRuntime.make(
   Layer.mergeAll(Shares.layer, ShareAccess.layer).pipe(
     Layer.provide(workspacesLayer),
-    Layer.provide(Layer.mergeAll(Db.layer, Layer.succeed(Redis, {} as never)))
+    Layer.provide(
+      Layer.mergeAll(
+        Db.layer,
+        Layer.succeed(ApiConfig, {
+          BETTER_AUTH_SECRET: Redacted.make('test-better-auth-secret'),
+        } as never),
+        Layer.succeed(RateLimiter.RateLimiter, { consume } as never)
+      )
+    )
   )
 )
 const [service, access] = await runtime.runPromise(
@@ -101,8 +119,8 @@ let connectionId = ''
 let resourceId = ''
 
 beforeEach(async () => {
-  limit.mockClear()
-  limit.mockImplementation(() => Promise.resolve({ success: true }))
+  consume.mockClear()
+  consume.mockImplementation(allow)
   await db.execute('TRUNCATE users, workspaces CASCADE')
   userId = v7()
   await db.insert(users).values({
@@ -236,7 +254,7 @@ test('a password share asks for the password, counts the attempt, then trusts it
   expect(
     await failure(resolve(id, { password: 'wrong guess' }))
   ).toHaveProperty('_tag', 'WrongSharePassword')
-  expect(limit).toHaveBeenCalledTimes(2)
+  expect(consume).toHaveBeenCalledTimes(2)
 
   const { token } = await Effect.runPromise(
     resolve(id, { password: 'correct horse' })
@@ -252,7 +270,7 @@ test('a rate-limited viewer is refused before the password is checked', async ()
   const { id } = (await Effect.runPromise(
     save(shareInput({ kind: 'set', password: 'correct horse' }))
   )) ?? { id: '' }
-  limit.mockImplementation(() => Promise.resolve({ success: false }))
+  consume.mockImplementation(refuse)
 
   expect(
     await failure(resolve(id, { password: 'correct horse' }))

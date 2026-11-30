@@ -55,7 +55,7 @@ Better Auth's `organization` plugin is remapped to `workspace`. Roles and access
 - A Seat matches the account's normalized email once verified, only while the Team is active. During a trial only one seat can be given besides the payer's own; the Stripe sync drops the newest seats when the count falls.
 - **`syncSubscription` is the only writer of subscription rows and seats**: it re-reads Stripe under a per-subscription lock, so a stale event cannot restore old state. An event for a deleted account stores nothing and cancels billing.
 - **Getting in stays easy**: getting a first connection working (form, parsing, test, diagnosis, Explain with AI on a failed test) is free on every plan, no quota.
-- Server: `permissionsMiddleware` then `requirePermission('<entity>.<action>')` in the handler, or `checkPermission` when the refusal needs its own error (`effect.md` → oRPC).
+- Server: `permissionsMiddleware` then `requirePermission('<entity>.<action>')` in the handler, or `permissions.checkOrDie` when the refusal needs its own error (`effect.md` → oRPC).
 - Client: render reads `usePermissions().check` (plain `permix.check`, only for route guards and lazy menus, never sees access arrive); a locked control's press goes through `checkOrUpgrade`.
 
 ## Auth
@@ -165,6 +165,7 @@ If a dependency owns the concern (retry, fallback, queueing, ordering, ids, stre
 | Effect copying data into `useState` | Derive inline; `select`; `useLiveQuery` |
 | Loading / error flags | `useQuery` / `useMutation` state |
 | Cached async function | `memoize` (memoza) |
+| Redis counter with a window | `RateLimiter` (`effect/persistence`); a procedure's: `rateLimitMiddleware` |
 | Shared or persisted UI state | seitu stores |
 | `keydown` / `onKeyDown` | `useShortcut(s)`, else `@tanstack/react-hotkeys`; typed characters: `useTypedCharacter` |
 | App-wide event | `globalHooks` |

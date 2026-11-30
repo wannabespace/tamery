@@ -39,7 +39,8 @@ export const update = orpc
       return
     }
 
-    chatsPublisher.publish(context.user.id, {
+    const events = yield* chatsPublisher
+    events.publish(context.user.id, {
       type: 'update',
       value: chat,
     })

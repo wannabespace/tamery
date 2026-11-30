@@ -22,6 +22,8 @@ const TOOL_OUTPUT_KEYS: ('errorText' | 'output' | 'state')[] = [
 
 const make = Effect.gen(function* makeChatPersist() {
   const db = yield* Db
+  const partEvents = yield* chatsMessagesPartsPublisher
+  const messageEvents = yield* chatsMessagesPublisher
   const compaction = yield* ChatCompaction
 
   return {
@@ -68,12 +70,12 @@ const make = Effect.gen(function* makeChatPersist() {
       )
       for (const id of deleted) {
         for (const part of parts.filter(({ messageId }) => messageId === id)) {
-          chatsMessagesPartsPublisher.publish(data.userId, {
+          partEvents.publish(data.userId, {
             key: part.id,
             type: 'delete',
           })
         }
-        chatsMessagesPublisher.publish(data.userId, { key: id, type: 'delete' })
+        messageEvents.publish(data.userId, { key: id, type: 'delete' })
       }
       const stored = yield* compaction.get(data)
       if (deleted.some((id) => id === stored?.throughMessageId)) {
@@ -144,7 +146,7 @@ const make = Effect.gen(function* makeChatPersist() {
       )
 
       if (updated) {
-        chatsMessagesPublisher.publish(data.userId, {
+        messageEvents.publish(data.userId, {
           type: 'update',
           value: updated,
         })
@@ -245,10 +247,10 @@ const make = Effect.gen(function* makeChatPersist() {
       )
 
       if (message) {
-        chatsMessagesPublisher.publish(data.userId, message)
+        messageEvents.publish(data.userId, message)
       }
       for (const part of parts) {
-        chatsMessagesPartsPublisher.publish(data.userId, part)
+        partEvents.publish(data.userId, part)
       }
     }),
     // WARN: A window may only fill in tool outputs: text, steps, usage and call inputs feed turn limits and the approval judge.
@@ -309,7 +311,7 @@ const make = Effect.gen(function* makeChatPersist() {
       )
       for (const value of updated) {
         if (value) {
-          chatsMessagesPartsPublisher.publish(data.userId, {
+          partEvents.publish(data.userId, {
             type: 'update',
             value,
           })

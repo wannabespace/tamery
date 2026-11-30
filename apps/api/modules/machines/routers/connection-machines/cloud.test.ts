@@ -39,25 +39,24 @@ const query = {
     },
   }),
 }
-mock.module('~/lib/redis', () => ({
-  redis: {},
-  redisSubscriber: { on: () => {} },
-}))
 mock.module('~/modules/workspaces', () => ({
   inMemberWorkspace: () => () => null,
 }))
 const passThrough = os.middleware(({ next }) => next())
 mock.module('~/orpc', () => ({ authMiddleware: passThrough, orpc: os }))
-mock.module('./events', () => ({ publisher: { publish: () => null } }))
 
 const { ConnectionMachines } = await import('../../connection-machines')
 const { Machines } = await import('../../machines')
 const { Db } = await import('~/platform/db')
+const { Publisher } = await import('~/platform/publisher')
 const { create } = await import('./create')
 const { update } = await import('./update')
 
 const services = await ManagedRuntime.make(
   ConnectionMachines.layer.pipe(
+    Layer.merge(
+      Layer.succeed(Publisher, (() => ({ publish: () => null })) as never)
+    ),
     Layer.provide(
       Layer.mergeAll(
         Layer.succeed(Db, {

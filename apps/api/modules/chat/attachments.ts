@@ -14,11 +14,11 @@ import { parseKeyring } from '@tamery/shared/crypto-node'
 import { UNTRUSTED_FILE_NOTE } from '@tamery/shared/mcp'
 import { isFileUIPart } from 'ai'
 import { S3Client } from 'bun'
-import { Context, Effect, Layer, Semaphore } from 'effect'
+import { Context, Effect, Layer, Redacted, Semaphore } from 'effect'
 import { v7 } from 'uuid'
 
-import { env, nodeEnv } from '~/env'
 import { safeEqual } from '~/lib/safe-equal'
+import { ApiConfig } from '~/platform/config'
 import { Db } from '~/platform/db'
 
 import type { PdfText } from './pdf-text'
@@ -69,14 +69,15 @@ const mapParts = (
 
 const make = Effect.gen(function* makeAttachments() {
   const db = yield* Db
+  const config = yield* ApiConfig
   const bucket = new S3Client({
-    accessKeyId: env.S3_ACCESS_KEY_ID,
-    bucket: env.S3_BUCKET,
-    endpoint: env.S3_ENDPOINT,
+    accessKeyId: config.S3_ACCESS_KEY_ID,
+    bucket: config.S3_BUCKET,
+    endpoint: config.S3_ENDPOINT,
     region: 'auto',
-    secretAccessKey: env.S3_SECRET_ACCESS_KEY,
+    secretAccessKey: Redacted.value(config.S3_SECRET_ACCESS_KEY),
   })
-  const keyring = parseKeyring(env.ENCRYPTION_SECRET)
+  const keyring = parseKeyring(Redacted.value(config.ENCRYPTION_SECRET))
   const signingKey = linkKey(keyring.current)
   const openingKeys = keyring.all.map(linkKey)
   // WARN: One copy at a time per instance, so concurrent turns never decode several large files at once.
@@ -106,7 +107,7 @@ const make = Effect.gen(function* makeAttachments() {
       (Math.floor(Date.now() / 1000 / LINK_WEEK_SECONDS) + 3) *
       LINK_WEEK_SECONDS
     // WARN: OpenRouter takes an image link only when its path ends in an image extension.
-    return `${env.API_URL}/attachments/${ref.chatId}/${ref.id}.${mediaType.split('/')[1]}?expires=${expires}&sig=${signature(signingKey, ref, expires)}`
+    return `${config.API_URL}/attachments/${ref.chatId}/${ref.id}.${mediaType.split('/')[1]}?expires=${expires}&sig=${signature(signingKey, ref, expires)}`
   }
 
   const statOrNull = (key: string) =>
@@ -250,7 +251,7 @@ const make = Effect.gen(function* makeAttachments() {
                   type: 'text' as const,
                 }
               }
-              if (nodeEnv === 'production') {
+              if (config.NODE_ENV === 'production') {
                 return { ...part, url: link(file.ref, part.mediaType) }
               }
               const bytes = yield* Effect.promise(() =>
