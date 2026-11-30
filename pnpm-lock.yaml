@@ -207,7 +207,7 @@ catalogs:
       specifier: 2.0.0-r.1
       version: 2.0.0-r.1
     '@effect/platform-node':
-      specifier: ^4.1.7
+      specifier: 4.1.7
       version: 4.1.7
     '@faker-js/faker':
       specifier: ^10.6.0
@@ -483,7 +483,7 @@ catalogs:
       specifier: ^1.0.0-rc.6
       version: 1.0.0-rc.5-ab785fc
     effect:
-      specifier: ^4.1.7
+      specifier: 4.1.7
       version: 4.1.7
     electron:
       specifier: 45.4.1

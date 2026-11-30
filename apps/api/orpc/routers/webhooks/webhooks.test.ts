@@ -45,36 +45,58 @@ Object.assign(process.env, {
   USER_KEY_SECRET: 'test-user-key-secret-of-32-chars',
 })
 
-const redisClient = {
-  connect: () => Promise.resolve(),
-  destroy: () => {},
-  duplicate: () => redisClient,
-  on: () => redisClient,
-  once: () => redisClient,
-  set: () => Promise.resolve('OK'),
-}
-mock.module('redis', () => ({
-  createClient: () => redisClient,
-  SocketTimeoutError: Error,
-}))
-const sendEmail = mock(() => Promise.resolve({ error: null }))
-mock.module('resend', () => ({
-  Resend: mock(() => ({ emails: { send: sendEmail } })),
-}))
 mock.module('~/modules/chat/encrypt-titles', () => ({
   encryptChatTitles: () => Promise.resolve(),
 }))
 
+const sendEmail = mock(() => Promise.resolve({ error: null }))
 const createRelease = mock(() =>
   Promise.resolve({
     data: { body: null, html_url: '', id: 1, tag_name: 'v1.2.3' },
   })
 )
-mock.module('@octokit/rest', () => ({
-  Octokit: class {
-    rest = { repos: { createRelease, updateRelease: mock() } }
-  },
-}))
+
+const { NodeRedis } = await import('@effect/platform-node')
+const { Layer, ManagedRuntime } = await import('effect')
+const { RateLimiter } = await import('effect/persistence')
+const { Emails } = await import('~/lib/resend')
+const { Releases } = await import('~/modules/release-announcement')
+const { BackgroundWork } = await import('~/platform/background')
+const { ApiConfig } = await import('~/platform/config')
+const { Db } = await import('~/platform/db')
+const { GitHub } = await import('~/platform/github')
+const { PostHog } = await import('~/platform/posthog')
+const { Resend } = await import('~/platform/resend')
+const { Stripe: StripeService } = await import('~/platform/stripe')
+
+const runtime = ManagedRuntime.make(
+  Releases.layer.pipe(
+    Layer.provideMerge(
+      Layer.mergeAll(
+        BackgroundWork.layer,
+        Db.layer,
+        Emails.layer,
+        StripeService.layer
+      )
+    ),
+    Layer.provideMerge(
+      Layer.mergeAll(
+        ApiConfig.layer,
+        Layer.succeed(GitHub, {
+          rest: { repos: { createRelease, updateRelease: mock() } },
+        } as never),
+        Layer.succeed(NodeRedis.NodeRedis, {
+          client: { set: () => Promise.resolve('OK') },
+        } as never),
+        Layer.succeed(PostHog, null),
+        Layer.succeed(Resend, { emails: { send: sendEmail } } as never),
+        RateLimiter.layer.pipe(Layer.provide(RateLimiter.layerStoreMemory))
+      )
+    )
+  )
+)
+const services = await runtime.context()
+mock.module('~/runtime', () => ({ runtime, services }))
 
 const { default: api } = await import('~/index')
 const { db } = await import('@tamery/db')

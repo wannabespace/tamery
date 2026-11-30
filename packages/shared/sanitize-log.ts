@@ -1,5 +1,5 @@
 import { deepRedact } from '@hackylabs/deep-redact'
-import { Logger } from 'effect'
+import { Cause, Logger } from 'effect'
 
 import { decodeURIComponentOrRaw } from './utils'
 
@@ -72,9 +72,30 @@ const redactor = deepRedact({
 
 export const sanitizeLogData = <T>(data: T): T => redactor(data) as T
 
-/** WARN: Every Effect log passes `sanitizeLogData`: an annotation or cause can hold a connection string or a token. */
+const sanitizeCause = (cause: Cause.Cause<unknown>) =>
+  Cause.annotate(
+    Cause.fromReasons(
+      cause.reasons.map((reason) => {
+        if (Cause.isFailReason(reason)) {
+          return Cause.makeFailReason(sanitizeLogData(reason.error))
+        }
+        if (Cause.isDieReason(reason)) {
+          return Cause.makeDieReason(sanitizeLogData(reason.defect))
+        }
+        return reason
+      })
+    ),
+    Cause.annotations(cause)
+  )
+
+/** WARN: Every Effect log passes `sanitizeLogData`, the cause before `formatStructured` renders it to text: an annotation or cause can hold a connection string or a token. */
 export const jsonLogger = (pretty: boolean) =>
-  Logger.formatStructured.pipe(
+  Logger.make((options) =>
+    Logger.formatStructured.log({
+      ...options,
+      cause: sanitizeCause(options.cause),
+    })
+  ).pipe(
     Logger.map(({ annotations, cause, level, message, timestamp }) =>
       JSON.stringify(
         sanitizeLogData({ ...annotations, cause, level, message, timestamp }),

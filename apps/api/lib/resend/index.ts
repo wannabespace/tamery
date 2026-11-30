@@ -4,13 +4,12 @@ import { sanitizeLogData } from '@tamery/shared/sanitize-log'
 import { Cause, Context, Effect, Layer, Redacted } from 'effect'
 import { RateLimiter } from 'effect/persistence'
 import type { ComponentProps } from 'react'
-import { createElement } from 'react'
 import type { CreateEmailOptions } from 'resend'
 
 import { ApiConfig } from '~/platform/config'
 import { Resend } from '~/platform/resend'
 
-import { MainUrl } from './components/base'
+import { withMainUrl } from './components/base'
 import * as templatesNamespace from './templates'
 
 const templates = { ...templatesNamespace }
@@ -46,10 +45,7 @@ const make = Effect.gen(function* makeEmails() {
       Effect.gen(function* sendEmail() {
         if (!resend) {
           yield* Effect.logError('Resend email service is not configured.', {
-            props,
-            subject,
             template,
-            to,
           })
           return false
         }
@@ -95,11 +91,7 @@ const make = Effect.gen(function* makeEmails() {
           yield* Effect.promise(() =>
             resend.emails.send({
               ...options,
-              react: createElement(
-                MainUrl,
-                { value: config.MAIN_URL },
-                options.react
-              ),
+              react: withMainUrl(config.MAIN_URL, options.react),
             })
           ).pipe(
             Effect.andThen(({ error }) =>

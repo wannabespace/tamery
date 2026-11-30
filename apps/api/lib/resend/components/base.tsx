@@ -15,7 +15,11 @@ import {
 import { SOCIAL_LINKS } from '@tamery/shared/constants'
 import { createContext, use } from 'react'
 
-export const MainUrl = createContext<string | null>(null)
+const MainUrl = createContext<string | null>(null)
+
+export const withMainUrl = (mainUrl: string, email: React.ReactNode) => (
+  <MainUrl value={mainUrl}>{email}</MainUrl>
+)
 
 export const Base = ({
   children,

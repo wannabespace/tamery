@@ -1,6 +1,5 @@
 import '@orpc/effect/extensions/effect'
 import '@orpc/effect/extensions/schema'
-import { NodeRedis } from '@effect/platform-node'
 import { middlewareGen } from '@orpc/effect'
 import { ORPCError, os } from '@orpc/server'
 import type { AiKey } from '@tamery/ai/models'
@@ -17,7 +16,7 @@ import { RateLimiter } from 'effect/persistence'
 import { createPermix } from 'permix'
 
 import { auth } from '~/lib/auth'
-import { sessionActivity } from '~/lib/session-activity'
+import { SessionActivity } from '~/lib/session-activity'
 import { AiKeys, Credits, Subscriptions } from '~/modules/billing'
 import type { AiPayer, Subscription } from '~/modules/billing'
 
@@ -119,9 +118,10 @@ export const authMiddleware = logMiddleware.use(
     }
 
     context.addLogData({ userId: session.user.id })
-    void sessionActivity(
-      EffectContext.get(context['effect/context'], NodeRedis.NodeRedis)
-    ).touch(session.session.id, context.headers.get(CLIENT_IP_HEADER))
+    void EffectContext.get(context['effect/context'], SessionActivity).touch(
+      session.session.id,
+      context.headers.get(CLIENT_IP_HEADER)
+    )
 
     try {
       return await next({ context: session })
