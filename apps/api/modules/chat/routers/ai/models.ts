@@ -5,10 +5,11 @@ import { aiPermissionsMiddleware, orpc } from '~/orpc'
 export const models = orpc
   .use(aiPermissionsMiddleware)
   .handler(({ context }) => ({
-    models: chatModelsFor(context.aiKeys).map(({ id, name, provider }) => ({
-      ...chatModelVariations(id),
-      id,
-      name,
-      provider,
+    models: chatModelsFor(context.aiKeys).map((model) => ({
+      ...chatModelVariations(model.id),
+      cheap: 'cheap' in model,
+      id: model.id,
+      name: model.name,
+      provider: model.provider,
     })),
   }))
