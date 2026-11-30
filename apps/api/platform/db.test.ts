@@ -3,7 +3,7 @@ import process from 'node:process'
 
 import { eq, sql } from 'drizzle-orm'
 import { EffectDrizzleQueryError } from 'drizzle-orm/effect-core'
-import { Cause, Effect, Exit, Fiber, ManagedRuntime } from 'effect'
+import { Cause, Effect, Exit, Fiber, ManagedRuntime, Schedule } from 'effect'
 import { Client } from 'pg'
 import { v7 } from 'uuid'
 
@@ -134,30 +134,45 @@ test('an inner failure left unhandled rolls the whole transaction back', async (
   expect(await stored(inner.id)).toBe(0)
 })
 
-test('an interrupted transaction rolls back and frees its connection', async () => {
+test('an interrupted transaction cancels its statement, rolls back and frees its connection', async () => {
   const user = newUser()
+  const sleep = 'select pg_sleep(9.876)'
+  const sleeping = Effect.promise(() =>
+    promiseDb.$count(
+      sql`pg_stat_activity`,
+      sql`state = 'active' and query = ${sleep}`
+    )
+  )
   const after = await runtime.runPromise(
     Effect.gen(function* interruptMidStatement() {
       const fiber = yield* db
         .transaction(() =>
           Effect.andThen(
             db.insert(users).values(user),
-            db.execute(sql`select pg_sleep(10)`)
+            db.execute(sql.raw(sleep))
           )
         )
         .pipe(Effect.forkChild)
-      yield* Effect.sleep('200 millis')
+      yield* sleeping.pipe(
+        Effect.repeat({
+          schedule: Schedule.spaced('20 millis'),
+          until: (count) => count === 1,
+        })
+      )
       yield* Fiber.interrupt(fiber)
-      return yield* Effect.forEach(
+      const counts = yield* Effect.forEach(
         Array.from({ length: 20 }),
         () => db.transaction(() => db.$count(users, eq(users.id, user.id))),
         { concurrency: 'unbounded' }
       )
+      return { counts, sleeping: yield* sleeping }
     })
   )
 
-  expect(after.every((count) => count === 0)).toBe(true)
+  expect(after.sleeping).toBe(0)
+  expect(after.counts.every((count) => count === 0)).toBe(true)
   expect(await stored(user.id)).toBe(0)
+  expect(promiseDb.$client.idleCount).toBe(promiseDb.$client.totalCount)
 })
 
 test('a lock held past the lock timeout fails underLock with LockTimedOut', async () => {
@@ -186,7 +201,7 @@ test('a lock held past the lock timeout fails underLock with LockTimedOut', asyn
   })
 })
 
-test('a unique violation dies with the SqlError reason and constraint', async () => {
+test('a unique violation dies with the database error code and constraint', async () => {
   const user = newUser()
   await promiseDb.insert(users).values(user)
   const exit = await runtime.runPromiseExit(
@@ -197,6 +212,7 @@ test('a unique violation dies with the SqlError reason and constraint', async ()
   expect(defect).toBeInstanceOf(EffectDrizzleQueryError)
   const { cause } = defect as EffectDrizzleQueryError
   expect(Cause.isCause(cause) && Cause.squash(cause)).toMatchObject({
-    reason: { _tag: 'UniqueViolation', constraint: 'users_email_unique' },
+    code: '23505',
+    constraint: 'users_email_unique',
   })
 })

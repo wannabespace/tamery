@@ -1,21 +1,16 @@
-import { PgClient } from '@effect/sql-pg'
-import { relations } from '@tamery/db'
-import type { QueryEffectHKTBase } from 'drizzle-orm/effect-core'
-import { EffectPgDatabase, effectPgCodecs } from 'drizzle-orm/effect-postgres'
-import type { EffectPgQueryResultHKT } from 'drizzle-orm/effect-postgres'
+import { db, relations } from '@tamery/db'
+import { nodePgCodecs } from 'drizzle-orm/node-postgres'
+import type { NodePgQueryResultHKT } from 'drizzle-orm/node-postgres'
 import { PgDialect } from 'drizzle-orm/pg-core'
-import type { PgEffectDatabase } from 'drizzle-orm/pg-core/effect'
-import { Config, Context, Effect, Layer } from 'effect'
+import { PgEffectDatabase } from 'drizzle-orm/pg-core/effect'
+import { Context, Layer } from 'effect'
+import type { Effect } from 'effect'
 
 import { DefectSession } from './db-session'
-
-export interface Defects extends QueryEffectHKTBase {
-  readonly context: never
-  readonly error: never
-}
+import type { Defects } from './db-session'
 
 type Database = Omit<
-  PgEffectDatabase<Defects, EffectPgQueryResultHKT, typeof relations>,
+  PgEffectDatabase<Defects, NodePgQueryResultHKT, typeof relations>,
   'transaction'
 > & {
   readonly transaction: <A, E, R>(
@@ -24,27 +19,13 @@ type Database = Omit<
 }
 
 export class Db extends Context.Service<Db, Database>()('platform/Db') {
-  static readonly layer = Layer.effect(
-    this,
-    PgClient.PgClient.pipe(
-      Effect.map((client) => {
-        const dialect = new PgDialect({ codecs: effectPgCodecs })
-        // WARN: Retyped, not converted: `DefectSession` turns every failure into a defect, which drizzle's own types cannot express.
-        return new EffectPgDatabase(
-          dialect,
-          new DefectSession(client, dialect, relations, {
-            logger: { logQuery: () => Effect.void },
-          }),
-          relations
-        ) as unknown as Database
-      })
-    )
-  ).pipe(
-    Layer.provide(
-      PgClient.layerConfig({
-        idleTimeout: Config.succeed('10 seconds'),
-        url: Config.Redacted('DATABASE_URL'),
-      })
-    )
-  )
+  static readonly layer = Layer.sync(this, () => {
+    const dialect = new PgDialect({ codecs: nodePgCodecs })
+    // WARN: Retyped, not converted: `DefectSession` turns every failure into a defect, which drizzle's own transaction type cannot express.
+    return new PgEffectDatabase(
+      dialect,
+      new DefectSession(db.$client, dialect),
+      relations
+    ) as unknown as Database
+  })
 }

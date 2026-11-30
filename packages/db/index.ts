@@ -16,7 +16,9 @@ export const relations = {
   ...sharesRelations,
 }
 
-export const db = drizzle(env.DATABASE_URL, {
+export const db = drizzle({
+  // WARN: The API's only pool: Better Auth and the Effect `Db` (apps/api/platform/db.ts) share it. max × api max instances (infra/run.tf) plus jobs and a rollout's old revision must stay under Cloud SQL's max_connections (100 on db-custom-1-3840, infra/data.tf).
+  connection: { connectionString: env.DATABASE_URL, max: 10 },
   relations,
 })
 
