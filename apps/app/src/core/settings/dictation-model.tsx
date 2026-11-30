@@ -1,9 +1,9 @@
-import type { AiKeyProvider } from '@tamery/shared/ai-key'
+import type { AiKeyProvider } from '@tamery/shared/ai-provider'
 import {
   AI_KEY_PROVIDERS,
   getDictationModel,
   getDictationModels,
-} from '@tamery/shared/ai-key'
+} from '@tamery/shared/ai-provider'
 import {
   SettingsGroup,
   SettingsRow,

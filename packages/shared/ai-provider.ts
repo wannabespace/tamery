@@ -38,3 +38,37 @@ export const getDictationModel = (
   const offered = getDictationModels(providers)
   return offered.find(({ id }) => id === picked) ?? offered[0] ?? null
 }
+
+export const AI_PROVIDER_KINDS = [
+  'anthropic',
+  'google',
+  'openai',
+  'openrouter',
+  'endpoint',
+  'agent',
+  'tamery',
+] as const satisfies readonly (AiKeyProvider | 'agent' | 'endpoint' | 'tamery')[]
+
+export type AiProviderKind = (typeof AI_PROVIDER_KINDS)[number]
+
+export const AI_PROVIDER_STATUSES = ['invalid', 'limited', 'unavailable'] as const
+
+export type AiProviderStatus = (typeof AI_PROVIDER_STATUSES)[number]
+
+export const TAMERY_CREDITS = 'Tamery credits'
+
+export const CUSTOM_ENDPOINT = 'Custom endpoint'
+
+/** WARN: The model maker a known ACP adapter runs, matched in its command; an unknown agent serves Auto only. Sync with `docs/features/ai-providers.mdx`. */
+const AGENT_FAMILIES = [
+  { command: 'claude', family: 'Anthropic' },
+  { command: 'gemini', family: 'Google' },
+  { command: 'codex', family: 'OpenAI' },
+] as const
+
+export type AgentFamily = (typeof AGENT_FAMILIES)[number]['family']
+
+export const getAgentFamily = (command: string[]): AgentFamily | null =>
+  AGENT_FAMILIES.find(({ command: name }) =>
+    command.some((part) => part.toLowerCase().includes(name))
+  )?.family ?? null

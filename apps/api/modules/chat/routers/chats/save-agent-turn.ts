@@ -3,12 +3,12 @@ import { validateUIMessages } from 'ai'
 import { type } from 'arktype'
 import { Effect } from 'effect'
 
+import { AiProviders } from '~/modules/billing'
 import { aiPermissionsMiddleware, orpc } from '~/orpc'
 import { requirePermission } from '~/orpc/permissions'
 
 import { ChatPersist } from '../../persist'
 import { ChatSession } from '../../session'
-import { chatAgent } from './create'
 
 const ASKED_PARTS = new Set(['text'])
 const ANSWER_PARTS = new Set([
@@ -26,7 +26,7 @@ export const saveAgentTurn = orpc
   .use(aiPermissionsMiddleware)
   .input(
     type({
-      agent: chatAgent,
+      agentId: 'string.uuid.v7',
       chatId: 'string.uuid.v7',
       connectionResourceId: 'string.uuid.v7',
       messages: '1 <= object[] <= 2',
@@ -34,9 +34,16 @@ export const saveAgentTurn = orpc
   )
   .errors({
     BAD_REQUEST: { message: 'Invalid messages' },
+    NOT_FOUND: { message: 'This agent is no longer in Settings → Providers.' },
   })
   .effect(function* saveAgentTurnHandler({ context, errors, input }) {
     yield* requirePermission('ai.chat.use')
+    const agent = context.aiProviders?.find(
+      ({ id, kind }) => kind === 'agent' && id === input.agentId
+    )
+    if (!agent) {
+      return yield* Effect.fail(errors.NOT_FOUND())
+    }
     const [asked, answer] = yield* Effect.tryPromise(() =>
       validateUIMessages<AppUIMessage>({ messages: input.messages })
     ).pipe(Effect.catch(() => Effect.fail(errors.BAD_REQUEST())))
@@ -53,7 +60,6 @@ export const saveAgentTurn = orpc
     const owner = { chatId: input.chatId, userId: context.user.id }
     yield* (yield* ChatSession).ensureChat({
       ...owner,
-      agent: input.agent,
       connectionResourceId: input.connectionResourceId,
     })
     const persist = yield* ChatPersist
@@ -61,5 +67,10 @@ export const saveAgentTurn = orpc
     yield* persist.persistMessage({ ...owner, message: asked })
     if (answer) {
       yield* persist.persistMessage({ ...owner, message: answer })
+      if (agent.status) {
+        yield* Effect.andThen(AiProviders, (aiProviders) =>
+          aiProviders.setStatus(context.user.id, agent.id, null)
+        )
+      }
     }
   })

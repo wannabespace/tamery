@@ -1,7 +1,7 @@
 import '@tamery/shared/arktype-config'
 import { env } from '@tamery/db/env'
 import {
-  aiKeys,
+  aiProviders,
   chats,
   chatsMessages,
   chatsMessagesParts,
@@ -19,7 +19,9 @@ await runColumnKeyRotation({
     { cipher: connections.connectionString, id: connections.id },
     { cipher: queries.query, id: queries.id },
     { cipher: schemaNotes.note, id: schemaNotes.id },
-    { cipher: aiKeys.key, id: aiKeys.id },
+    { cipher: aiProviders.key, id: aiProviders.id },
+    { cipher: aiProviders.baseUrl, id: aiProviders.id },
+    { cipher: aiProviders.name, id: aiProviders.id },
     { cipher: chats.title, id: chats.id },
     { cipher: chats.compaction, id: chats.id },
     { cipher: chatsMessages.metadata, id: chatsMessages.id },

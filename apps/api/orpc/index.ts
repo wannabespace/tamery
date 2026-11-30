@@ -2,7 +2,7 @@ import '@orpc/effect/extensions/effect'
 import '@orpc/effect/extensions/schema'
 import { middlewareGen } from '@orpc/effect'
 import { ORPCError, os } from '@orpc/server'
-import type { AiKey } from '@tamery/ai/models'
+import { TAMERY_ACCOUNT } from '@tamery/ai/models'
 import {
   CLIENT_IP_HEADER,
   SESSION_NOT_FOUND_MESSAGE,
@@ -17,8 +17,12 @@ import { createPermix } from 'permix'
 import { auth } from '~/lib/auth'
 import { redis } from '~/lib/redis'
 import { sessionActivity } from '~/lib/session-activity'
-import { AiKeys, Credits, Subscriptions } from '~/modules/billing'
-import type { AiPayer, Subscription } from '~/modules/billing'
+import { AiProviders, Credits, Subscriptions } from '~/modules/billing'
+import type {
+  AiPayer,
+  EnabledAiProvider,
+  Subscription,
+} from '~/modules/billing'
 
 import type { Context } from './context'
 import { permissions } from './permissions'
@@ -157,7 +161,11 @@ export const optionalAuthMiddleware = logMiddleware.use(
   })
 )
 
-const permissionsWith = ({ aiKeys: readsAiKeys }: { aiKeys: boolean }) =>
+const permissionsWith = ({
+  aiProviders: readsAiProviders,
+}: {
+  aiProviders: boolean
+}) =>
   logMiddleware.use(
     sessionOrpc.middleware(
       middlewareGen(function* permissionsHandler({ context, errors, next }) {
@@ -167,16 +175,16 @@ const permissionsWith = ({ aiKeys: readsAiKeys }: { aiKeys: boolean }) =>
           return yield* Effect.fail(errors.UNAUTHORIZED())
         }
 
-        const [subscription, aiKeys] = yield* Effect.all(
+        const [subscription, aiProviders] = yield* Effect.all(
           [
             Effect.andThen(Subscriptions, (service) =>
               service.get(session.user.id)
             ),
-            readsAiKeys
-              ? Effect.andThen(AiKeys, (service) =>
+            readsAiProviders
+              ? Effect.andThen(AiProviders, (service) =>
                   service.enabled(session.user.id)
                 )
-              : Effect.succeed<AiKey[]>([]),
+              : Effect.succeed(null),
           ],
           { concurrency: 'unbounded' }
         )
@@ -190,14 +198,14 @@ const permissionsWith = ({ aiKeys: readsAiKeys }: { aiKeys: boolean }) =>
         })
 
         const rules = getPermissions({
-          hasAiKey: aiKeys.length > 0,
+          hasAiProvider: !!aiProviders?.some(({ kind }) => kind !== 'tamery'),
           subscription,
         })
 
         return yield* next({
           context: {
             ...session,
-            aiKeys,
+            aiProviders,
             'effect/context': EffectContext.add(
               context['effect/context'],
               permissions.Tag,
@@ -210,15 +218,15 @@ const permissionsWith = ({ aiKeys: readsAiKeys }: { aiKeys: boolean }) =>
     )
   )
 
-export const permissionsMiddleware = permissionsWith({ aiKeys: false })
+export const permissionsMiddleware = permissionsWith({ aiProviders: false })
 
-export const aiPermissionsMiddleware = permissionsWith({ aiKeys: true })
+export const aiPermissionsMiddleware = permissionsWith({ aiProviders: true })
 
-// WARN: Use after `aiPermissionsMiddleware`: `permissionsMiddleware` reads no AI keys, so Tamery always pays.
+// WARN: Use after `aiPermissionsMiddleware`: `permissionsMiddleware` reads no AI providers, so Tamery always pays.
 export const paidAiMiddleware = os
   .$context<
     {
-      aiKeys: AiKey[]
+      aiProviders: EnabledAiProvider[] | null
       subscription: Subscription
       user: { id: string }
     } & Pick<Context, 'effect/context'>
@@ -226,17 +234,24 @@ export const paidAiMiddleware = os
   .errors(aiBudgetErrors)
   .middleware(
     middlewareGen(function* paidAi({ context, errors, next }) {
-      const payer: AiPayer | null = yield* Effect.andThen(AiKeys, (service) =>
-        service.payFor(context)
+      const payer: AiPayer | null = yield* Effect.andThen(
+        AiProviders,
+        (service) => service.payFor(context)
       )
       if (!payer) {
-        return yield* Effect.fail(errors.AI_BUDGET_SPENT())
+        const offersCredits =
+          !context.aiProviders ||
+          (!!context.subscription &&
+            context.aiProviders.some(({ kind }) => kind === 'tamery'))
+        return yield* Effect.fail(
+          offersCredits ? errors.AI_BUDGET_SPENT() : errors.NO_AI_PROVIDER()
+        )
       }
-      return payer.keys.length > 0
-        ? yield* next({ context: { payer } })
-        : yield* Effect.andThen(Credits, (service) =>
+      return payer.key === TAMERY_ACCOUNT
+        ? yield* Effect.andThen(Credits, (service) =>
             service.inPaidSlot(context.user.id, next({ context: { payer } }))
           )
+        : yield* next({ context: { payer } })
     })
   )
 

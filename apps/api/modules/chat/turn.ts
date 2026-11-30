@@ -1,18 +1,26 @@
 import {
   afterCompaction,
   ChatStream,
+  getCandidateContext,
+  getProviderStatus,
   needsCompaction,
   pickChatModel,
 } from '@tamery/ai/features'
 import type { AppUIMessage } from '@tamery/ai/message'
-import type { ChatEffort, ChatModelPick, PayingKey } from '@tamery/ai/models'
-import { AUTO_MODEL, resolveCompactAt } from '@tamery/ai/models'
+import type {
+  ChatEffort,
+  ChatModelPick,
+  ChatProvider,
+  PayingKey,
+} from '@tamery/ai/models'
+import { AUTO_MODEL, getCompactAt, TAMERY_ACCOUNT } from '@tamery/ai/models'
+import type { AiProviderStatus } from '@tamery/shared/ai-provider'
 import { AiFeature } from '@tamery/ai/usage'
 import type { TelemetryOptions } from 'ai'
 import { isToolUIPart } from 'ai'
 import { Context, Effect, Layer } from 'effect'
 
-import { Credits, PaidCallsBusy } from '~/modules/billing'
+import { AiProviders, Credits, PaidCallsBusy } from '~/modules/billing'
 import type { AiPayer } from '~/modules/billing'
 import { BackgroundWork } from '~/platform/background'
 
@@ -28,6 +36,7 @@ const make = Effect.gen(function* makeChatTurn() {
   const background = yield* BackgroundWork
   const chatStream = yield* ChatStream
   const credits = yield* Credits
+  const aiProviders = yield* AiProviders
   const persist = yield* ChatPersist
   const attachments = yield* Attachments
   const compaction = yield* ChatCompaction
@@ -57,6 +66,7 @@ const make = Effect.gen(function* makeChatTurn() {
     start: Effect.fn(function* start(data: {
       chat: Effect.Success<ReturnType<ChatSession['Service']['ensureChat']>>
       chatId: string
+      fellBackFrom?: string
       payer: AiPayer
       persistTurn?: Effect.Effect<void>
       settings: {
@@ -71,10 +81,10 @@ const make = Effect.gen(function* makeChatTurn() {
         return null
       }
       const owner = { chatId: data.chatId, userId: data.userId }
-      const paidByTamery = data.payer.keys.length === 0
-      const end = paidByTamery
-        ? credits.release(data.userId, turn.id)
-        : Effect.void
+      const isTamery = (provider: ChatProvider) =>
+        provider.key === TAMERY_ACCOUNT
+      const paysTamery = data.payer.providers.some(isTamery)
+      let end: Effect.Effect<void> = Effect.void
       const { release, stopped: isStopped } = turn
       let asked: string | undefined
       const endStopped = Effect.gen(function* endStopped() {
@@ -84,7 +94,15 @@ const make = Effect.gen(function* makeChatTurn() {
         return null
       })
       return yield* Effect.gen(function* setUpTurn() {
-        if (paidByTamery && !(yield* credits.hold(data.userId, turn.id))) {
+        const held = paysTamery && (yield* credits.hold(data.userId, turn.id))
+        if (held) {
+          end = Effect.asVoid(credits.release(data.userId, turn.id))
+        }
+        const providers =
+          held || !paysTamery
+            ? data.payer.providers
+            : data.payer.providers.filter((provider) => !isTamery(provider))
+        if (providers.length === 0) {
           return yield* new PaidCallsBusy()
         }
         if (data.persistTurn) {
@@ -114,10 +132,10 @@ const make = Effect.gen(function* makeChatTurn() {
         const scope = { ...owner, feature: AiFeature.Chat }
         const pick = yield* pickChatModel({
           effort: data.settings.effort,
-          keys: data.payer.keys,
           messages: history,
           model: data.settings.model ?? AUTO_MODEL,
-          onJevUsage: data.payer.recordJev(scope),
+          onJevUsage: (rater) => data.payer.recordJev(scope, rater),
+          providers,
         })
         if (!pick) {
           return yield* new ModelUnavailable()
@@ -125,19 +143,28 @@ const make = Effect.gen(function* makeChatTurn() {
         if (yield* isStopped) {
           return yield* endStopped
         }
-        const telemetry = data.payer.telemetry(scope)
+        const [first] = pick.candidates
         const sent = yield* attachments.forModel(history)
         const compacted = yield* compactFor({
           ...owner,
-          compactAt: resolveCompactAt(pick.model, data.chat.compactAt),
+          compactAt: getCompactAt(
+            getCandidateContext(first),
+            data.chat.compactAt
+          ),
           history: sent,
-          key: data.payer.key,
-          telemetry,
+          key: first.provider.key,
+          telemetry: data.payer.telemetry(scope, () => !isTamery(first.provider)),
         })
+        const setStatus = (
+          provider: ChatProvider,
+          status: AiProviderStatus | null
+        ) =>
+          background.fork(aiProviders.setStatus(data.userId, provider.id, status))
 
         const stream = yield* turn.start({
           ...pick,
           connection: data.chat.connection,
+          fellBackFrom: data.fellBackFrom ? [data.fellBackFrom] : [],
           fast: data.settings.fast,
           isSubagent: data.chat.isSubagent,
           messages: afterCompaction(sent, compacted),
@@ -145,6 +172,12 @@ const make = Effect.gen(function* makeChatTurn() {
             yield* persist
               .persistMessage({ ...owner, message })
               .pipe(Effect.ensuring(end))
+            const answered = providers.find(
+              ({ id }) => id === message.metadata?.provider?.id
+            )
+            if (answered?.status && !isTamery(answered)) {
+              yield* setStatus(answered, null)
+            }
             const lastPart = message.parts.at(-1)
             const isAnswered = !(lastPart && isToolUIPart(lastPart))
             if (
@@ -162,8 +195,14 @@ const make = Effect.gen(function* makeChatTurn() {
               )
             }
           }),
+          onProviderFailed: (provider, error) => {
+            if (!isTamery(provider)) {
+              Effect.runFork(setStatus(provider, getProviderStatus(error)))
+            }
+          },
           summary: compacted?.summary,
-          telemetry,
+          telemetry: (answering) =>
+            data.payer.telemetry(scope, () => !isTamery(answering())),
         })
         return stream ?? (yield* endStopped)
       }).pipe(Effect.onError(() => Effect.andThen(release, end)))

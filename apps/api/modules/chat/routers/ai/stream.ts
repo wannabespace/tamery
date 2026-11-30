@@ -10,6 +10,7 @@ import { parseAttachmentRef } from '@tamery/shared/attachments'
 import { validateUIMessages } from 'ai'
 import { Effect, Schema } from 'effect'
 
+import { AiProviders } from '~/modules/billing'
 import { aiPermissionsMiddleware, orpc, paidAiMiddleware } from '~/orpc'
 import { mapTaggedErrors } from '~/orpc/errors'
 import { requirePermissionMiddleware } from '~/orpc/permissions'
@@ -66,6 +67,7 @@ export const stream = orpc
       messages: Schema.Array(Schema.ObjectKeyword),
       effort: Schema.optionalKey(chatEffort),
       fast: Schema.optionalKey(Schema.Boolean),
+      fellBackFrom: Schema.optionalKey(Schema.String.check(Schema.isUUID(7))),
       model: Schema.optionalKey(chatModelPick),
       subagent: Schema.optionalKey(
         Schema.Struct({
@@ -111,8 +113,18 @@ export const stream = orpc
           const persist = yield* ChatPersist
           const attachments = yield* Attachments
           const owner = { chatId: input.chatId, userId: context.user.id }
+          const agent = context.aiProviders?.find(
+            ({ id, kind }) => kind === 'agent' && id === input.fellBackFrom
+          )
+          if (agent) {
+            const aiProviders = yield* AiProviders
+            yield* background.fork(
+              aiProviders.setStatus(context.user.id, agent.id, 'unavailable')
+            )
+          }
           return yield* (yield* ChatTurn).start({
             ...owner,
+            fellBackFrom: agent?.name ?? undefined,
             chat: {
               ...chat,
               compactAt: chat.compactAt ?? context.user.chatCompactAt ?? null,

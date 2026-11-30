@@ -26,7 +26,10 @@ const model = new MockLanguageModelV4({
   },
 })
 
-mock.module('../models/own-key', () => ({ chatModelFor: () => model }))
+mock.module('../models/own-key', () => ({
+  chatModelFor: () => model,
+  ENDPOINT_CONTEXT: 128_000,
+}))
 const { streamChatStep } = await import('./chat-step')
 
 const HI: AppUIMessage = {
@@ -46,8 +49,20 @@ const send = async (messages: AppUIMessage[] = [HI], isSubagent = false) => {
       safeEntries: [],
       type: ConnectionType.Postgres,
     },
+    candidates: [
+      {
+        effort: 'medium',
+        model: 'anthropic/claude-sonnet-5.5',
+        provider: {
+          id: 'tamery',
+          key: 'tamery',
+          kind: 'tamery',
+          name: 'Tamery credits',
+          status: null,
+        },
+      },
+    ],
     isSubagent,
-    key: 'tamery',
     limits: { steps: 10, tokens: 100_000 },
     messages,
     onEnd: () => Effect.void,

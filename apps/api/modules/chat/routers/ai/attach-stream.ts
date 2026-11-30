@@ -6,7 +6,7 @@ import {
 } from '@tamery/ai/models'
 import { Effect, Schema } from 'effect'
 
-import { AiKeys } from '~/modules/billing'
+import { AiProviders } from '~/modules/billing'
 import { aiPermissionsMiddleware, orpc } from '~/orpc'
 import { mapTaggedErrors } from '~/orpc/errors'
 import { requirePermissionMiddleware } from '~/orpc/permissions'
@@ -58,7 +58,7 @@ export const attachStream = orpc
             return active
           }
 
-          const payer = yield* (yield* AiKeys).payFor(context)
+          const payer = yield* (yield* AiProviders).payFor(context)
           if (!payer) {
             return null
           }

@@ -212,10 +212,13 @@ export const compactAt = Schema.toStandardSchemaV1(
   Schema.Int.check(Schema.isGreaterThanOrEqualTo(MIN_COMPACT_AT))
 )
 
-export const resolveCompactAt = (id: ChatModelId, picked: number | null) => {
-  const limit = Math.floor(chatModelVariations(id).context * COMPACT_SHARE)
+export const getCompactAt = (context: number, picked: number | null) => {
+  const limit = Math.floor(context * COMPACT_SHARE)
   return Math.min(picked ?? limit, limit)
 }
+
+export const resolveCompactAt = (id: ChatModelId, picked: number | null) =>
+  getCompactAt(chatModelVariations(id).context, picked)
 
 export const resolveChatEffort = (id: ChatModelId, effort?: ChatEffort) => {
   const { defaultEffort, efforts } = chatModelVariations(id)

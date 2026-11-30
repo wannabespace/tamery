@@ -1,4 +1,5 @@
 import { searchWeb } from '@tamery/ai/features'
+import { TAMERY_ACCOUNT } from '@tamery/ai/models'
 import { logProviderError } from '@tamery/ai/provider-error'
 import { AiFeature } from '@tamery/ai/usage'
 import { chats } from '@tamery/db/schema'
@@ -25,6 +26,10 @@ export const webSearch = orpc
   )
   .errors({
     INTERNAL_SERVER_ERROR: { message: 'The web search failed. Try again.' },
+    NOT_SUPPORTED: {
+      message:
+        'Web search needs an AI key or Tamery credits: a custom endpoint cannot search.',
+    },
     NOT_FOUND: { message: 'Chat not found.' },
   })
   .use(paidAiMiddleware)
@@ -41,15 +46,24 @@ export const webSearch = orpc
     if (!chat) {
       return yield* Effect.fail(errors.NOT_FOUND())
     }
+    const searcher = context.payer.providers.find(
+      ({ kind }) => kind !== 'endpoint'
+    )
+    if (!searcher) {
+      return yield* Effect.fail(errors.NOT_SUPPORTED())
+    }
     return yield* searchWeb({
-      key: context.payer.key,
+      key: searcher.key,
       query: input.query,
       signal,
-      telemetry: context.payer.telemetry({
-        chatId: input.chatId,
-        feature: AiFeature.WebSearch,
-        userId: context.user.id,
-      }),
+      telemetry: context.payer.telemetry(
+        {
+          chatId: input.chatId,
+          feature: AiFeature.WebSearch,
+          userId: context.user.id,
+        },
+        () => searcher.key !== TAMERY_ACCOUNT
+      ),
     }).pipe(
       Effect.catch((error) => {
         logProviderError('web search', error)

@@ -1,7 +1,6 @@
 import type {
   AppMessagePart,
   AppUIMessage,
-  ChatAgent,
   ChatCompaction,
 } from '@tamery/ai/message'
 import { persistedCollectionOptions } from '@tanstack/browser-db-sqlite-persistence'
@@ -14,7 +13,6 @@ import { PERSISTED_SCHEMA_VERSION, syncCollectionOptions } from '~/lib/sync'
 
 // WARN: Rows from desktop v0.99.6 lack compaction, parentChatId and pinnedAt: keep the three optional.
 export interface Chat extends BaseTable {
-  agent?: ChatAgent | null
   compactAt: number | null
   compaction?: ChatCompaction | null
   connectionResourceId: string
@@ -44,12 +42,8 @@ export const createChatsCollection = () =>
         id: 'chats',
         mutations: {
           delete: (id) => api.chats.remove({ id }),
-          insert: ({ agent, connectionResourceId, id }) =>
-            api.chats.create({
-              agent: agent ?? undefined,
-              connectionResourceId,
-              id,
-            }),
+          insert: ({ connectionResourceId, id }) =>
+            api.chats.create({ connectionResourceId, id }),
           update: (id, { compactAt, pinnedAt, title }) =>
             api.chats.update({ compactAt, id, pinnedAt, title }),
         },

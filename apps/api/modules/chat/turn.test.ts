@@ -20,6 +20,8 @@ mock.module('@tamery/ai/features', () => ({
   compactMessages: mock(),
   generateChatTitle: mock(),
   generateNextPrompt: mock(),
+  getCandidateContext: () => 200_000,
+  getProviderStatus: () => 'unavailable',
   needsCompaction: () => false,
   pickChatModel: () => Effect.succeed(null),
 }))
@@ -29,7 +31,7 @@ const releaseSlot = mock(() => Effect.void)
 const markStopped = mock(() => Effect.void)
 
 const { ChatStream } = await import('@tamery/ai/features')
-const { Credits } = await import('~/modules/billing')
+const { AiProviders, Credits } = await import('~/modules/billing')
 const { mapTaggedErrors } = await import('~/orpc/errors')
 const { BackgroundWork } = await import('~/platform/background')
 const { Attachments } = await import('./attachments')
@@ -57,6 +59,7 @@ const turns = await ManagedRuntime.make(
                 : null
             ),
         } as never),
+        Layer.succeed(AiProviders, {} as never),
         Layer.succeed(Credits, { hold, release: releaseSlot } as never),
         Layer.succeed(Attachments, {
           forModel: (messages: unknown) => Effect.succeed(messages),
@@ -75,15 +78,16 @@ const turns = await ManagedRuntime.make(
 ).runPromise(ChatTurn)
 
 const persistTurn = mock(() => Promise.resolve())
-const turn = (keys: unknown[] = []) =>
+const tamery = { key: 'tamery', kind: 'tamery' }
+const openRouter = { key: { provider: 'openrouter' }, kind: 'openrouter' }
+const turn = (providers: unknown[] = [tamery]) =>
   Effect.runPromise(
     mapTaggedErrors(
       turns.start({
         chat: { isSubagent: false, title: 'Title' } as never,
         chatId: 'chat',
         payer: {
-          key: {},
-          keys,
+          providers,
           recordJev: () => mock(),
           telemetry: () => ({}),
         } as never,
@@ -122,10 +126,21 @@ test('a Tamery-paid turn past the streams at once gives the claim back before wr
 })
 
 test('an own-key turn takes no Tamery stream', async () => {
-  await expect(turn([{ provider: 'openrouter' }])).rejects.toMatchObject({
+  await expect(turn([openRouter])).rejects.toMatchObject({
     code: 'MODEL_UNAVAILABLE',
   })
   expect(hold).not.toHaveBeenCalled()
+  expect(persistTurn).toHaveBeenCalledTimes(1)
+})
+
+test('a busy Tamery stream leaves the turn to the next provider', async () => {
+  streamFree = false
+
+  await expect(turn([tamery, openRouter])).rejects.toMatchObject({
+    code: 'MODEL_UNAVAILABLE',
+  })
+  expect(hold).toHaveBeenCalledTimes(1)
+  expect(releaseSlot).not.toHaveBeenCalled()
   expect(persistTurn).toHaveBeenCalledTimes(1)
 })
 

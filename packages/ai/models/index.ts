@@ -8,6 +8,7 @@ export {
   chatModels,
   chatModelVariations,
   DEFAULT_CHAT_MODEL,
+  getCompactAt,
   MODEL_UNAVAILABLE_MESSAGE,
   models,
   resolveChatEffort,
@@ -17,9 +18,12 @@ export type { ChatEffort, ChatModelId, ChatModelPick } from './list'
 export {
   dictationFor,
   chatModelsFor,
+  isPublicEndpoint,
   OWN_KEY_AUTO_MODELS,
+  PRIVATE_ENDPOINT_MESSAGE,
+  servesModel,
   TAMERY_ACCOUNT,
   verifyAiKey,
 } from './own-key'
-export type { AiKey, PayingKey } from './own-key'
+export type { AiKey, ChatProvider, PayingKey } from './own-key'
 export { getModelCost } from './price'

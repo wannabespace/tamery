@@ -1,6 +1,5 @@
 import type {
   AppMessagePart,
-  ChatAgent,
   AppMessageMetadata,
   AppUIMessage,
   ChatCompaction,
@@ -29,7 +28,6 @@ export const chats = d.snakeCase.table(
     parentChatId: d
       .uuid()
       .references((): d.AnyPgColumn => chats.id, { onDelete: 'cascade' }),
-    agent: encryptedJson().$type<ChatAgent>(),
     compactAt: d.integer(),
     compaction: encryptedJson().$type<ChatCompaction>(),
     pinnedAt: d.timestamp({ withTimezone: true }),

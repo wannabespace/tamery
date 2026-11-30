@@ -2,29 +2,27 @@ import type { ConnectionType } from '@tamery/shared/enums/connection-type'
 import { UNTRUSTED_DATA_NOTE } from '@tamery/shared/mcp'
 import type { DataUIPart, TelemetryOptions } from 'ai'
 import {
+  APICallError,
   convertToModelMessages,
   smoothStream,
   streamText,
   toUIMessageStream,
 } from 'ai'
+import { createRetryableModel } from 'ai-retry/language-model'
 import { Effect } from 'effect'
 import { v7 } from 'uuid'
 
 import type { AgentBudget } from '../limits'
 import type { AppUIMessage } from '../message'
 import { isRelayed } from '../message'
-import type { ChatEffort, ChatModelId } from '../models/list'
-import {
-  chatModelVariations,
-  DEFAULT_CHAT_MODEL,
-  resolveChatEffort,
-} from '../models/list'
-import type { PayingKey } from '../models/own-key'
-import { chatModelFor } from '../models/own-key'
+import { chatModelVariations, DEFAULT_CHAT_MODEL } from '../models/list'
+import type { ChatProvider } from '../models/own-key'
+import { chatModelFor, ENDPOINT_CONTEXT } from '../models/own-key'
 import type { SchemaNoteText } from '../schema-notes'
 import { formatSchemaNotes } from '../schema-notes'
 import type { ChatDataParts } from '../tools'
 import { chatTools } from '../tools'
+import type { ChatCandidate } from './auto-model'
 import { section } from './prompt'
 
 interface ChatConnection {
@@ -157,18 +155,29 @@ const PROMPT_CACHE = {
 export interface ChatStepInput {
   abortSignal?: AbortSignal
   auto?: boolean
-  effort?: ChatEffort
+  candidates: readonly [ChatCandidate, ...ChatCandidate[]]
   fast?: boolean
+  fellBackFrom?: string[]
   isSubagent?: boolean
-  key: PayingKey
   summary?: string
   connection: ChatConnection
   limits: AgentBudget
   messages: AppUIMessage[]
-  model?: ChatModelId
   onEnd: (message: AppUIMessage) => Effect.Effect<void>
   onError: (error: unknown) => string
-  telemetry?: TelemetryOptions
+  onProviderFailed?: (provider: ChatProvider, error: unknown) => void
+  telemetry?: (answering: () => ChatProvider) => TelemetryOptions
+}
+
+export const getCandidateContext = ({ model }: ChatCandidate) =>
+  model ? chatModelVariations(model).context : ENDPOINT_CONTEXT
+
+export const getProviderStatus = (error: unknown) => {
+  const status = APICallError.isInstance(error) ? error.statusCode : null
+  if (status === 401 || status === 403) {
+    return 'invalid'
+  }
+  return status === 402 || status === 429 ? 'limited' : 'unavailable'
 }
 
 const stepInstructions = (data: ChatStepInput, capped: boolean) =>
@@ -201,8 +210,25 @@ export const streamChatStep = async (data: ChatStepInput) => {
   const instructions = stepInstructions(data, capped)
   const startedAt = continued?.metadata?.startedAt ?? Date.now()
 
-  const model = data.model ?? DEFAULT_CHAT_MODEL
-  const effort = resolveChatEffort(model, data.effort)
+  const routing = { auto: data.auto ?? false, fast: data.fast ?? false }
+  const toAttempt = (candidate: ChatCandidate) => ({
+    candidate,
+    model: chatModelFor(
+      candidate.model ?? DEFAULT_CHAT_MODEL,
+      routing,
+      candidate.provider.key
+    ),
+  })
+  const [primary, ...rest] = data.candidates
+  const first = toAttempt(primary)
+  const fallbacks = rest.map(toAttempt)
+  const attempts = [first, ...fallbacks]
+  let answering = first.candidate
+  const fellBackFrom = new Set(data.fellBackFrom)
+  const candidateOf = (model: unknown) =>
+    attempts.find((attempt) => attempt.model === model)?.candidate ??
+    first.candidate
+  const { effort } = first.candidate
   const tools = getTools(data)
   const result = streamText({
     abortSignal: data.abortSignal,
@@ -213,13 +239,21 @@ export const streamChatStep = async (data: ChatStepInput) => {
       role: 'system',
     },
     messages: await toModelMessages(
-      fitContext(data.messages, chatModelVariations(model).context)
+      fitContext(data.messages, getCandidateContext(first.candidate))
     ),
-    model: chatModelFor(
-      model,
-      { auto: data.auto ?? false, fast: data.fast ?? false },
-      data.key
-    ),
+    model: createRetryableModel({
+      model: first.model,
+      onError: ({ current }) => {
+        const failed = candidateOf(current.model)
+        fellBackFrom.add(failed.provider.name)
+        data.onProviderFailed?.(failed.provider, current.error)
+      },
+      onRetry: ({ current }) => {
+        answering = candidateOf(current.model)
+      },
+      reset: 'never',
+      retries: fallbacks.map((attempt) => attempt.model),
+    }),
     providerOptions: {
       anthropic: PROMPT_CACHE.anthropic,
       openrouter: {
@@ -228,7 +262,7 @@ export const streamChatStep = async (data: ChatStepInput) => {
       },
     },
     reasoning: effort,
-    telemetry: data.telemetry,
+    telemetry: data.telemetry?.(() => answering.provider),
     toolChoice: capped ? 'none' : 'auto',
     tools,
   })
@@ -240,9 +274,17 @@ export const streamChatStep = async (data: ChatStepInput) => {
         ? {
             capped,
             context: part.totalUsage.inputTokens,
-            effort,
+            effort: answering.effort,
+            fellBackFrom: [...fellBackFrom].filter(
+              (name) => name !== answering.provider.name
+            ),
             finishedAt: Date.now(),
-            model,
+            model: answering.model ?? undefined,
+            provider: {
+              id: answering.provider.id,
+              kind: answering.provider.kind,
+              name: answering.provider.name,
+            },
             startedAt,
             tokens: tokens + (part.totalUsage.totalTokens ?? 0),
           }

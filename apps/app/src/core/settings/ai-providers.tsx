@@ -1,7 +1,7 @@
 import { PlusSignIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
-import type { AiKeyProvider } from '@tamery/shared/ai-key'
-import { AI_KEY_PROVIDERS } from '@tamery/shared/ai-key'
+import type { AiKeyProvider } from '@tamery/shared/ai-provider'
+import { AI_KEY_PROVIDERS } from '@tamery/shared/ai-provider'
 import { objectEntries } from '@tamery/shared/utils'
 import { Button } from '@tamery/ui/components/button'
 import {

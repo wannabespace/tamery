@@ -1,5 +1,5 @@
 import { Delete02Icon, PencilEdit01Icon } from '@hugeicons/core-free-icons'
-import { AI_KEY_PROVIDERS } from '@tamery/shared/ai-key'
+import { AI_KEY_PROVIDERS } from '@tamery/shared/ai-provider'
 import { SettingsRow } from '@tamery/ui/components/custom/settings-group'
 import { AiProviderIcon } from '@tamery/ui/components/icons/ai-provider-icon'
 import { Switch } from '@tamery/ui/components/switch'

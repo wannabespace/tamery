@@ -42,8 +42,12 @@ export const transcribe = orpc
     if (!(head.startsWith('RIFF') && head.endsWith('WAVE'))) {
       return yield* Effect.fail(errors.BAD_REQUEST())
     }
-    const { keys, telemetry } = context.payer
-    const dictation = dictationFor(keys, input.model ?? null)
+    const { keys, providers, telemetry } = context.payer
+    const paidByTamery = keys.length === 0
+    const dictation =
+      paidByTamery && !providers.some(({ kind }) => kind === 'tamery')
+        ? null
+        : dictationFor(keys, input.model ?? null)
     if (!dictation) {
       return yield* Effect.fail(errors.NOT_SUPPORTED())
     }
@@ -51,10 +55,10 @@ export const transcribe = orpc
       audio: input.audio,
       dictation,
       signal,
-      telemetry: telemetry({
-        feature: AiFeature.Dictation,
-        userId: context.user.id,
-      }),
+      telemetry: telemetry(
+        { feature: AiFeature.Dictation, userId: context.user.id },
+        () => !paidByTamery
+      ),
     }).pipe(
       Effect.catch((error) => {
         logProviderError('dictation', error)

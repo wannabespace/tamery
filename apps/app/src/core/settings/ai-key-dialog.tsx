@@ -1,4 +1,4 @@
-import type { AiKeyProvider } from '@tamery/shared/ai-key'
+import type { AiKeyProvider } from '@tamery/shared/ai-provider'
 import { Dialog, DialogContent } from '@tamery/ui/components/dialog'
 import { useState } from 'react'
 
