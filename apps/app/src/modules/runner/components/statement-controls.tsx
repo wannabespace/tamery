@@ -24,6 +24,7 @@ import type { CSSProperties, RefObject } from 'react'
 
 import { AppMenuButton } from '~/components/app-context-menu'
 import type { AppMenuNode } from '~/components/app-menu'
+import { isNativeAvailable } from '~/components/app-menu-native'
 import { getCapabilities } from '~/core/catalog/capabilities'
 import { useTabContext } from '~/core/connection/route'
 import { ShortcutKbd } from '~/core/keyboard/shortcut-kbd'
@@ -65,18 +66,18 @@ export const openMenuFromKeyboard = (trigger: HTMLButtonElement | null) => {
   if (!trigger) {
     return
   }
+  if (isNativeAvailable()) {
+    trigger.click()
+    return
+  }
   const observer = new MutationObserver(() => {
     const id = trigger.getAttribute('aria-controls')
     if (id) {
       observer.disconnect()
       document.querySelector<HTMLElement>(`#${CSS.escape(id)}`)?.focus()
-    } else if (trigger.getAttribute('aria-expanded') === 'false') {
-      observer.disconnect()
     }
   })
-  observer.observe(trigger, {
-    attributeFilter: ['aria-controls', 'aria-expanded'],
-  })
+  observer.observe(trigger, { attributeFilter: ['aria-controls'] })
   trigger.click()
 }
 
