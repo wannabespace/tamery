@@ -10,7 +10,13 @@ import { chatsPublisher } from '../../publishers'
 
 export const create = orpc
   .use(aiPermissionsMiddleware)
-  .input(chatsInsertSchema.pick('connectionResourceId', 'id', 'pinnedAt'))
+  .input(
+    chatsInsertSchema.pick({
+      connectionResourceId: true,
+      id: true,
+      pinnedAt: true,
+    })
+  )
   .errors({
     NOT_FOUND: { message: 'Chat not found' },
   })

@@ -1,6 +1,6 @@
 import { machineIdSchema, TAMERY_CLOUD } from '@tamery/shared/machine'
-import { type } from 'arktype'
 import { Effect } from 'effect'
+import { z } from 'zod'
 
 import { authMiddleware, orpc } from '~/orpc'
 
@@ -10,11 +10,12 @@ import { publisher } from './events'
 export const update = orpc
   .use(authMiddleware)
   .input(
-    type({
-      id: 'string.uuid.v7',
-      machineId: machineIdSchema
-        .and('string.uuid.v7')
-        .or(type.unit(TAMERY_CLOUD)),
+    z.object({
+      id: z.uuidv7(),
+      machineId: z.union([
+        z.literal(TAMERY_CLOUD),
+        z.uuidv7().pipe(machineIdSchema),
+      ]),
     })
   )
   .errors({

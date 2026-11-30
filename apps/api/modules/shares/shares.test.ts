@@ -7,7 +7,7 @@ import { SyncType } from '@tamery/shared/enums/sync-type'
 import type { Permissions } from '@tamery/shared/permissions'
 import { getPermissions } from '@tamery/shared/permissions'
 import { NEW_SHARE } from '@tamery/shared/share'
-import type { shareSaveInput } from '@tamery/shared/share'
+import type { ShareSaveInput } from '@tamery/shared/share'
 import { eq } from 'drizzle-orm'
 import { Effect, Layer, ManagedRuntime } from 'effect'
 import { createPermix } from 'permix'
@@ -161,8 +161,6 @@ const shareInput = (
   schema: 'public',
   table: 'orders',
 })
-
-type ShareSaveInput = typeof shareSaveInput.infer
 
 const save = (input = shareInput()) =>
   service.save(userId, input).pipe(onFreePlan)

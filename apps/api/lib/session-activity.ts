@@ -1,5 +1,6 @@
 import { silently } from '@tamery/shared/utils'
-import { type } from 'arktype'
+import { Result } from 'better-result'
+import { z } from 'zod'
 
 import { redis } from './redis'
 
@@ -7,10 +8,7 @@ const TTL_SECONDS = 60 * 60 * 24 * 30
 
 const activityKey = (sessionId: string) => `session-activity:${sessionId}`
 
-const activityType = type('string.json.parse').to({
-  at: 'number',
-  ip: 'string | null',
-})
+const activitySchema = z.object({ at: z.number(), ip: z.string().nullable() })
 
 export const sessionActivity = {
   read: async (sessionIds: string[]) => {
@@ -19,9 +17,13 @@ export const sessionActivity = {
     }
     const values = await redis.mGet(sessionIds.map(activityKey))
     return values.map((value) => {
-      const activity = value === null ? null : activityType(value)
-      return activity && !(activity instanceof type.errors)
-        ? { at: new Date(activity.at), ip: activity.ip }
+      const activity = activitySchema.safeParse(
+        value === null
+          ? null
+          : Result.try(() => JSON.parse(value)).unwrapOr(null)
+      )
+      return activity.success
+        ? { at: new Date(activity.data.at), ip: activity.data.ip }
         : null
     })
   },

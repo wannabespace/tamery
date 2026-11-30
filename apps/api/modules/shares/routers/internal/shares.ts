@@ -3,8 +3,8 @@ import {
   shareToken,
   shareUnlockErrors,
 } from '@tamery/shared/share'
-import { type } from 'arktype'
 import { Effect, Schema } from 'effect'
+import { z } from 'zod'
 
 import { orpc } from '~/orpc'
 
@@ -28,10 +28,12 @@ export const shares = {
   resolve: orpc
     .use(proxySecretMiddleware)
     .input(
-      type({
-        id: 'string.uuid',
-        token: shareToken.or('null'),
-        unlock: type({ client: 'string', password: 'string > 0' }).or('null'),
+      z.object({
+        id: z.uuid(),
+        token: shareToken.nullable(),
+        unlock: z
+          .object({ client: z.string(), password: z.string().min(1) })
+          .nullable(),
       })
     )
     .errors({ ...shareAccessErrors, ...shareUnlockErrors })

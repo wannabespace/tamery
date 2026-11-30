@@ -563,7 +563,7 @@ export const auth = betterAuth({
         await sendEmail({
           props: {
             inviterName: inviter.user.name,
-            role: invitableRole.assert(role),
+            role: invitableRole.parse(role),
             url: `${env.MAIN_URL}/invitation/${id}`,
             workspaceName: workspace.name,
           },

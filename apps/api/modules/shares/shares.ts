@@ -1,6 +1,6 @@
 import { shares, users } from '@tamery/db/schema'
 import { SyncType } from '@tamery/shared/enums/sync-type'
-import type { shareSaveInput } from '@tamery/shared/share'
+import type { ShareSaveInput } from '@tamery/shared/share'
 import { NEW_SHARE } from '@tamery/shared/share'
 import { omit, pick } from '@tamery/shared/utils'
 import { and, eq, gt, isNull, or, sql } from 'drizzle-orm'
@@ -61,10 +61,7 @@ const make = Effect.gen(function* makeShares() {
           .delete(shares)
           .where(and(eq(shares.id, id), eq(shares.userId, userId)))
       ),
-    save: Effect.fn(function* save(
-      userId: string,
-      input: typeof shareSaveInput.infer
-    ) {
+    save: Effect.fn(function* save(userId: string, input: ShareSaveInput) {
       const { id, password } = input
       const newPassword =
         password.kind === 'set' ? password.password : undefined

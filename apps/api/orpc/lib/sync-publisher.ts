@@ -1,31 +1,22 @@
 import { RedisPublisher } from '@orpc/publisher/redis'
-import type { Type } from 'arktype'
-import { type } from 'arktype'
+import { z } from 'zod'
 
 import { redis, redisSubscriber } from '~/lib/redis'
 
-export function createSyncOutputSchema<const T>(
-  schema: type.validate<T>
-): type.instantiate<
-  | { type: '"insert"'; value: T }
-  | { type: '"update"'; value: T }
-  | { type: '"delete"'; key: 'string.uuid.v7' }
->
-export function createSyncOutputSchema(schema: Type) {
-  return type.or(
-    type({ type: '"insert"', value: schema }),
-    type({ type: '"update"', value: schema }),
-    type({ key: 'string.uuid.v7', type: '"delete"' })
-  )
-}
+export const createSyncOutputSchema = <T extends z.ZodType>(schema: T) =>
+  z.discriminatedUnion('type', [
+    z.object({ type: z.literal('insert'), value: schema }),
+    z.object({ type: z.literal('update'), value: schema }),
+    z.object({ key: z.uuidv7(), type: z.literal('delete') }),
+  ])
 
 export const createSyncPublisher = <
-  T extends Type<{ type: 'insert' | 'update' | 'delete' }>,
+  T extends z.ZodType<{ type: 'insert' | 'update' | 'delete' }>,
 >(
   _output: T,
   prefix: string
 ) =>
-  new RedisPublisher<Record<string, T['inferIn']>>(redis, {
+  new RedisPublisher<Record<string, z.input<T> & object>>(redis, {
     prefix,
     subscriber: redisSubscriber,
   })

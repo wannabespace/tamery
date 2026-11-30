@@ -1,5 +1,4 @@
 import '@orpc/effect/extensions/effect'
-import '@tamery/shared/arktype-config'
 import { beforeEach, expect, mock, test } from 'bun:test'
 import process from 'node:process'
 
@@ -103,7 +102,7 @@ test('no machine is refused', async () => {
 })
 
 test('a machine is checked and stored as itself', async () => {
-  const machineId = machineIdSchema.assert(id(3))
+  const machineId = machineIdSchema.parse(id(3))
   await call(update, { id: id(1), machineId }, context)
 
   expect(stored).toEqual([id(3)])

@@ -1,6 +1,4 @@
 import { connectionMachinesInsertSchema } from '@tamery/db/schema'
-import { machineIdSchema, TAMERY_CLOUD } from '@tamery/shared/machine'
-import { type } from 'arktype'
 import { Effect } from 'effect'
 
 import { authMiddleware, orpc } from '~/orpc'
@@ -11,15 +9,11 @@ import { publisher } from './events'
 export const create = orpc
   .use(authMiddleware)
   .input(
-    connectionMachinesInsertSchema
-      .omit('userId', 'createdAt', 'updatedAt')
-      .merge(
-        type({
-          machineId: machineIdSchema
-            .and('string.uuid')
-            .or(type.unit(TAMERY_CLOUD)),
-        })
-      )
+    connectionMachinesInsertSchema.omit({
+      createdAt: true,
+      updatedAt: true,
+      userId: true,
+    })
   )
   .errors({
     NOT_FOUND: { message: 'Connection or machine not found' },

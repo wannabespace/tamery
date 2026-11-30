@@ -7,7 +7,7 @@ import { ConnectionResources } from '../../resources'
 
 export const create = orpc
   .use(authMiddleware)
-  .input(connectionsResourcesInsertSchema.omit('updatedAt'))
+  .input(connectionsResourcesInsertSchema.omit({ updatedAt: true }))
   .errors({ NOT_FOUND: {} })
   .effect(function* createHandler({ context, input }) {
     return yield* Effect.andThen(ConnectionResources, (resources) =>

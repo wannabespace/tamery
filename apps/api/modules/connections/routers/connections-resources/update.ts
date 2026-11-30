@@ -9,8 +9,8 @@ export const update = orpc
   .use(authMiddleware)
   .input(
     connectionsResourcesUpdateSchema
-      .omit('createdAt', 'updatedAt', 'id', 'connectionId')
-      .merge(connectionsResourcesUpdateSchema.pick('id').required())
+      .omit({ connectionId: true, createdAt: true, updatedAt: true })
+      .required({ id: true })
   )
   .errors({ NOT_FOUND: {} })
   .effect(function* updateHandler({ context, errors, input }) {

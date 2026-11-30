@@ -39,7 +39,7 @@ export const invitations = orpc
       id,
       inviterName:
         inviters.find((inviter) => inviter.id === inviterId)?.name ?? null,
-      role: invitableRole.assert(role),
+      role: invitableRole.parse(role),
       workspaceName: organizationName,
     }))
   })

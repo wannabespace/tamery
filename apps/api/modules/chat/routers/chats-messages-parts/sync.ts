@@ -6,6 +6,7 @@ import {
 } from '@tamery/db/schema'
 import { and, eq, getColumns } from 'drizzle-orm'
 import { Schema } from 'effect'
+import type { z } from 'zod'
 
 import { authMiddleware, orpc } from '~/orpc'
 import { createSyncOutputSchema, idIn, syncDiff } from '~/orpc/lib/sync'
@@ -59,7 +60,7 @@ export const sync = orpc
       },
     })
 
-    const result: typeof output.infer = []
+    const result: z.infer<typeof output> = []
 
     for (const item of newItems) {
       result.push({

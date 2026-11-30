@@ -26,7 +26,7 @@ export const members = orpc
     const canManage = rows.some(
       (row) =>
         row.userId === user.id &&
-        MEMBER_MANAGER_ROLES.includes(workspaceRole.assert(row.role))
+        MEMBER_MANAGER_ROLES.includes(workspaceRole.parse(row.role))
     )
     const invitations = canManage
       ? yield* Effect.promise(() =>
@@ -44,14 +44,14 @@ export const members = orpc
         .map(({ email, id, role }) => ({
           email,
           id,
-          role: invitableRole.assert(role),
+          role: invitableRole.parse(role),
         })),
       members: rows.map(({ id, role, user: member, userId }) => ({
         email: member.email,
         id,
         isYou: userId === user.id,
         name: member.name,
-        role: workspaceRole.assert(role),
+        role: workspaceRole.parse(role),
       })),
     }
   })

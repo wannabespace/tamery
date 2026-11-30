@@ -1,9 +1,9 @@
 import type { InferSchemaInput } from '@orpc/server'
 import { asyncIteratorObject } from '@orpc/server'
-import type { Type } from 'arktype'
 import { and, eq, getColumns } from 'drizzle-orm'
 import type { AnyPgColumn, PgTable } from 'drizzle-orm/pg-core'
 import { Schema } from 'effect'
+import type { z } from 'zod'
 
 import { authMiddleware, orpc } from '~/orpc'
 import { Db } from '~/platform/db'
@@ -15,7 +15,7 @@ export { idIn, syncDiff } from './sync-diff'
 export { createSyncOutputSchema, createSyncPublisher } from './sync-publisher'
 
 export const createUserScopedSync = <
-  O extends Type<{ type: 'insert' | 'update' | 'delete' }[]>,
+  O extends z.ZodType<{ type: 'insert' | 'update' | 'delete' }[]>,
 >(
   table: PgTable &
     Record<'id' | 'userId', AnyPgColumn<{ data: string; notNull: true }>> &
@@ -63,7 +63,7 @@ export const createUserScopedSync = <
     })
 
 export const createEventsEndpoint = <
-  O extends Type<{ type: 'insert' | 'update' | 'delete' }>,
+  O extends z.ZodType<{ type: 'insert' | 'update' | 'delete' }>,
 >(
   output: O,
   publisher: ReturnType<typeof createSyncPublisher<O>>
@@ -76,6 +76,6 @@ export const createEventsEndpoint = <
         lastEventId,
         signal,
       })) {
-        yield payload as O['inferIn'] extends infer TPayload ? TPayload : never
+        yield payload
       }
     })

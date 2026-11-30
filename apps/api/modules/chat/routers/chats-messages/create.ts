@@ -14,7 +14,7 @@ import { chatsMessagesPublisher } from '../../publishers'
 
 export const create = orpc
   .use(aiPermissionsMiddleware)
-  .input(chatsMessagesInsertSchema.omit('updatedAt'))
+  .input(chatsMessagesInsertSchema.omit({ updatedAt: true }))
   .errors({
     NOT_FOUND: { message: 'Chat not found' },
   })

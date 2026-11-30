@@ -8,7 +8,7 @@ import {
 } from '~/orpc/lib/sync'
 
 export const output = createSyncOutputSchema(
-  workspacesSelectSchema.merge({ role: workspaceRole })
+  workspacesSelectSchema.extend({ role: workspaceRole })
 )
 
 export const publisher = createSyncPublisher(

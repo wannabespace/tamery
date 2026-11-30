@@ -16,8 +16,8 @@ export const update = orpc
   .use(aiPermissionsMiddleware)
   .input(
     chatsMessagesUpdateSchema
-      .omit('createdAt', 'updatedAt', 'id', 'chatId')
-      .merge(chatsMessagesUpdateSchema.pick('id').required())
+      .omit({ chatId: true, createdAt: true, updatedAt: true })
+      .required({ id: true })
   )
   .errors({
     NOT_FOUND: { message: 'Chat message not found' },
