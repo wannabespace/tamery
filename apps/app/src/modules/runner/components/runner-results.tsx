@@ -76,7 +76,7 @@ const ResultError = ({ result }: { result: FailedRunnerResult }) => {
     <IconEmpty
       icon={Alert02Icon}
       title={ERROR_TITLES[result.error.kind]}
-      description={result.error.message}
+      description={<span data-mask>{result.error.message}</span>}
     >
       {result.error.kind !== 'connection' && (
         <Tooltip shortcut={<ShortcutKbd shortcut="fixWithAi" />}>
