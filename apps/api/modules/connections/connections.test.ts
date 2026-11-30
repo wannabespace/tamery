@@ -63,6 +63,7 @@ const connections = await ManagedRuntime.make(
         Layer.succeed(Workspaces, {
           isEditor: () => Effect.succeed(true),
           memberIds: () => Effect.succeed([]),
+          publishToUsers: () => Effect.void,
           revokeNonEditorShares,
         } as never),
         Layer.succeed(Publisher, (() => ({})) as never)

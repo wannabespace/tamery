@@ -60,8 +60,7 @@ const { Connections } = await import('./connections')
 const runtime = ManagedRuntime.make(
   Connections.layer.pipe(
     Layer.provideMerge(workspacesLayer),
-    Layer.provideMerge(Db.layer),
-    Layer.provide(BackgroundWork.layer),
+    Layer.provideMerge(Layer.mergeAll(BackgroundWork.layer, Db.layer)),
     Layer.provide(Layer.succeed(Publisher, (() => publisher) as never))
   )
 )
