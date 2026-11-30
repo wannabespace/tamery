@@ -20,7 +20,7 @@ import { Dialect } from '@tamery/shared/enums/connection-type'
 import { hasErrnoCode } from '@tamery/shared/errno'
 import { silently } from '@tamery/shared/utils'
 import { quoteIdentifier } from '@tamery/sql/identifier'
-import { Deferred, Effect, Exit, Redacted, Result } from 'effect'
+import { Deferred, Effect, Exit, Redacted } from 'effect'
 
 import { CopyFailed, copyFailed } from './errors'
 
@@ -286,7 +286,8 @@ export const copyDatabase = Effect.fn(function* copyDatabase(
       '',
     ].join('\n')
   )
-  const results = yield* Effect.all(
+  // WARN: Fails fast: leaving the scope kills the other tool, which could otherwise wait forever (a dump blocked on a lock after the restore failed).
+  yield* Effect.all(
     [
       Deferred.await(restore.done),
       Deferred.await(dump.done),
@@ -301,11 +302,6 @@ export const copyDatabase = Effect.fn(function* copyDatabase(
           ),
       }),
     ],
-    { concurrency: 'unbounded', mode: 'result' }
+    { concurrency: 'unbounded' }
   )
-  for (const result of results) {
-    if (Result.isFailure(result)) {
-      return yield* result.failure
-    }
-  }
 }, Effect.scoped)
