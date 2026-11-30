@@ -7,8 +7,6 @@ import { Effect, Layer, ManagedRuntime } from 'effect'
 
 import type { permissions } from '~/orpc/permissions'
 
-mock.module('~/env', () => ({ env: {} }))
-
 const counters = new Map<string, number>()
 const add = async (key: string, by: number) => {
   await nextTick()

@@ -6,8 +6,6 @@ import type StripeClient from 'stripe'
 
 import { Stripe } from '~/platform/stripe'
 
-mock.module('~/env', () => ({ env: {} }))
-
 const credit = mock(() => Effect.void)
 const failAutoTopUp = mock(() => Effect.void)
 let credited = true

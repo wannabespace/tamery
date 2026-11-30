@@ -1,19 +1,19 @@
 import { NodeRedis } from '@effect/platform-node'
 import { CONTACT_EMAIL } from '@tamery/shared/constants'
 import { sanitizeLogData } from '@tamery/shared/sanitize-log'
-import { Cause, Context, Effect, Layer } from 'effect'
+import { Cause, Context, Effect, Layer, Redacted } from 'effect'
 import { RateLimiter } from 'effect/persistence'
 import type { ComponentProps } from 'react'
+import { createElement } from 'react'
 import type { CreateEmailOptions } from 'resend'
-import { Resend } from 'resend'
 
-import { env } from '~/env'
+import { ApiConfig } from '~/platform/config'
+import { Resend } from '~/platform/resend'
 
+import { MainUrl } from './components/base'
 import * as templatesNamespace from './templates'
 
 const templates = { ...templatesNamespace }
-
-export const resend = env.RESEND_API_KEY ? new Resend(env.RESEND_API_KEY) : null
 
 const NO_REPLY_EMAIL = 'no-reply@tamery.app'
 
@@ -25,6 +25,9 @@ const DUPLICATE_WINDOW_SECONDS = 10 * 60
 const make = Effect.gen(function* makeEmails() {
   const { client: redis } = yield* NodeRedis.NodeRedis
   const limiter = yield* RateLimiter.RateLimiter
+  const resend = yield* Resend
+  const config = yield* ApiConfig
+  const keyedHash = Redacted.value(config.BETTER_AUTH_SECRET)
 
   return {
     send: <
@@ -80,7 +83,7 @@ const make = Effect.gen(function* makeEmails() {
           to,
         }
         // WARN: Keyed: the message holds a six-digit sign-in code, which a plain hash gives up to brute force.
-        const key = `resend:${new Bun.CryptoHasher('sha256', env.BETTER_AUTH_SECRET).update(JSON.stringify(options)).digest('hex')}`
+        const key = `resend:${new Bun.CryptoHasher('sha256', keyedHash).update(JSON.stringify(options)).digest('hex')}`
         const claimed = yield* Effect.promise(() =>
           redis.set(key, '1', {
             condition: 'NX',
@@ -89,7 +92,16 @@ const make = Effect.gen(function* makeEmails() {
         )
 
         if (claimed) {
-          yield* Effect.promise(() => resend.emails.send(options)).pipe(
+          yield* Effect.promise(() =>
+            resend.emails.send({
+              ...options,
+              react: createElement(
+                MainUrl,
+                { value: config.MAIN_URL },
+                options.react
+              ),
+            })
+          ).pipe(
             Effect.andThen(({ error }) =>
               error ? Effect.fail(error) : Effect.void
             ),

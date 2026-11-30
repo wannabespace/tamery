@@ -1,4 +1,4 @@
-import { beforeAll, beforeEach, expect, mock, test } from 'bun:test'
+import { beforeAll, beforeEach, expect, test } from 'bun:test'
 import process from 'node:process'
 
 import { eq } from 'drizzle-orm'
@@ -16,8 +16,6 @@ Object.assign(process.env, {
   NODE_ENV: 'test',
   USER_KEY_SECRET: 'test-user-key-secret-of-32-chars',
 })
-
-mock.module('~/env', () => ({ env: {} }))
 
 const database = new URL(DATABASE_URL)
 const admin = new Client({

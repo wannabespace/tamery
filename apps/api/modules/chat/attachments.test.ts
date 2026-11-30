@@ -15,8 +15,9 @@ import {
   parseAttachmentRef,
 } from '@tamery/shared/attachments'
 import { UNTRUSTED_FILE_NOTE } from '@tamery/shared/mcp'
-import { Effect, Layer, ManagedRuntime } from 'effect'
+import { Effect, Layer, ManagedRuntime, Redacted } from 'effect'
 
+import { ApiConfig } from '~/platform/config'
 import { Db } from '~/platform/db'
 
 const BROKEN_ID = '019a0000-0000-7000-8000-0000000000bb'
@@ -83,27 +84,26 @@ mock.module('./publishers', () => ({
   chatsMessagesPublisher: {},
   chatsPublisher: {},
 }))
-const mockEnv = (nodeEnv: 'production' | 'test') =>
-  mock.module('~/env', () => ({
-    env: {
-      API_URL: 'https://api.test',
-      ENCRYPTION_SECRET: 'test-encryption-secret-of-32-chars',
-      S3_ACCESS_KEY_ID: 'key',
-      S3_BUCKET: 'bucket',
-      S3_ENDPOINT: s3.url.origin,
-      S3_SECRET_ACCESS_KEY: 'secret',
-    },
-    nodeEnv,
-  }))
-mockEnv('test')
+const config = {
+  API_URL: 'https://api.test',
+  ENCRYPTION_SECRET: Redacted.make('test-encryption-secret-of-32-chars'),
+  NODE_ENV: 'test',
+  S3_ACCESS_KEY_ID: 'key',
+  S3_BUCKET: 'bucket',
+  S3_ENDPOINT: s3.url.origin,
+  S3_SECRET_ACCESS_KEY: Redacted.make('secret'),
+}
 const { Attachments, FRESH_ATTACHMENTS } = await import('./attachments')
 const runtime = ManagedRuntime.make(
   Attachments.layer.pipe(
     Layer.provide(
-      Layer.succeed(Db, {
-        transaction: (run) => run,
-        use: (use) => Effect.promise(() => use(query as never)),
-      })
+      Layer.mergeAll(
+        Layer.succeed(ApiConfig, config as never),
+        Layer.succeed(Db, {
+          transaction: (run) => run,
+          use: (use) => Effect.promise(() => use(query as never)),
+        })
+      )
     )
   )
 )
@@ -197,7 +197,7 @@ beforeEach(() => {
   inChat.clear()
 })
 afterEach(() => {
-  mockEnv('test')
+  config.NODE_ENV = 'test'
   setSystemTime()
 })
 
@@ -398,7 +398,7 @@ const statusOf = async (link: string) => {
 }
 
 test('in production a fresh file goes as a link that serves the model copy without letting anything cache it', async () => {
-  mockEnv('production')
+  config.NODE_ENV = 'production'
   const { id, url } = await storeOne('image/png', await png(3000, 2000))
   const key = keyOf({ chatId: CHAT_ID, id })
 

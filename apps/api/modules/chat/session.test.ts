@@ -24,7 +24,6 @@ const query = {
     from: () => ({ where: () => Promise.resolve([]) }),
   }),
 }
-mock.module('~/env', () => ({ env: {}, nodeEnv: 'test' }))
 
 const { ChatSession } = await import('./session')
 const { mapTaggedErrors } = await import('~/orpc/errors')

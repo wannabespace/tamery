@@ -4,8 +4,8 @@ import { chats, connections, connectionsResources } from '@tamery/db/schema'
 import { eq } from 'drizzle-orm'
 import { Context, Effect, Layer } from 'effect'
 
-import { env } from '~/env'
 import { Emails } from '~/lib/resend'
+import { ApiConfig } from '~/platform/config'
 import { Db } from '~/platform/db'
 
 import { Credits } from './credits'
@@ -14,11 +14,12 @@ const make = Effect.gen(function* makeAiUsage() {
   const db = yield* Db
   const credits = yield* Credits
   const emails = yield* Emails
+  const { ALERTS_EMAIL } = yield* ApiConfig
 
   const alertNoCost = (record: AiUsageRecord) => {
     const text = JSON.stringify(record, null, 2)
     console.error(`AI usage of ${record.model} has no cost`, text)
-    const to = env.ALERTS_EMAIL
+    const to = ALERTS_EMAIL
     return to
       ? emails.send({
           props: { service: 'AI usage', text },

@@ -2,12 +2,12 @@ import { normalizeIP } from '@better-auth/core/utils/ip'
 import { resourceConnectionString } from '@tamery/connection/utils'
 import { getDialect } from '@tamery/shared/enums/connection-type'
 import { SyncType } from '@tamery/shared/enums/sync-type'
-import { Context, Effect, Layer } from 'effect'
+import { Context, Effect, Layer, Redacted } from 'effect'
 import { RateLimiter } from 'effect/persistence'
 
-import { env } from '~/env'
 import { safeEqual } from '~/lib/safe-equal'
 import { EncryptionKeys, Workspaces } from '~/modules/workspaces'
+import { ApiConfig } from '~/platform/config'
 import { Db } from '~/platform/db'
 
 import {
@@ -19,6 +19,7 @@ import {
 
 const make = Effect.gen(function* makeShareAccess() {
   const db = yield* Db
+  const config = yield* ApiConfig
   const limiter = yield* RateLimiter.RateLimiter
   const workspaces = yield* Workspaces
   const keys = yield* EncryptionKeys
@@ -74,7 +75,10 @@ const make = Effect.gen(function* makeShareAccess() {
 
       // WARN: Signed over the hash, so a password change turns away viewers who unlocked with the old one.
       const token = share.passwordHash
-        ? new Bun.CryptoHasher('sha256', env.BETTER_AUTH_SECRET)
+        ? new Bun.CryptoHasher(
+            'sha256',
+            Redacted.value(config.BETTER_AUTH_SECRET)
+          )
             .update(`share-unlock:${share.id}:${share.passwordHash}`)
             .digest('hex')
         : null

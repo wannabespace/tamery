@@ -47,24 +47,28 @@ import {
   ownerAc,
 } from 'better-auth/plugins/organization/access'
 import { eq } from 'drizzle-orm'
-import { Context, Effect, Schema } from 'effect'
+import { Context, Effect, Redacted, Schema } from 'effect'
 import normalizeEmail from 'validator/lib/normalizeEmail.js'
 
-import { env, nodeEnv } from '~/env'
 import { locateIp } from '~/lib/geo-ip'
-import { posthog } from '~/lib/posthog'
-import { Emails, resend } from '~/lib/resend'
+import { Emails } from '~/lib/resend'
 import { safeEqual } from '~/lib/safe-equal'
 import { Subscriptions } from '~/modules/billing'
 import { Workspaces } from '~/modules/workspaces'
+import { ApiConfig } from '~/platform/config'
+import { PostHog } from '~/platform/posthog'
+import { Resend } from '~/platform/resend'
 import { runtime, services } from '~/runtime'
 
 const { client: redis } = Context.get(services, NodeRedis.NodeRedis)
 const emails = Context.get(services, Emails)
+const config = Context.get(services, ApiConfig)
+const posthog = Context.get(services, PostHog)
+const resend = Context.get(services, Resend)
 
 const twoFactorPlugin = twoFactor({ allowPasswordless: true })
 
-const mainUrl = new URL(env.MAIN_URL)
+const mainUrl = new URL(config.MAIN_URL)
 
 const PASSKEY_EXISTS_MESSAGE =
   'This device or password manager already has a passkey for your account.'
@@ -200,7 +204,7 @@ export const auth = betterAuth({
   },
   appName: 'Tamery',
   basePath: '/auth',
-  baseURL: env.API_URL,
+  baseURL: config.API_URL,
   // WARN: Membership changes go through the workspaces procedures, which sync devices and revoke shares.
   disabledPaths: [
     '/organization/accept-invitation',
@@ -316,7 +320,7 @@ export const auth = betterAuth({
             )
           }
 
-          if (nodeEnv !== 'production' || !resend) {
+          if (config.NODE_ENV !== 'production' || !resend) {
             return
           }
 
@@ -374,7 +378,7 @@ export const auth = betterAuth({
 
       const text = JSON.stringify(sanitizeLogData(error), null, 2)
 
-      if (env.ALERTS_EMAIL) {
+      if (config.ALERTS_EMAIL) {
         await runtime.runPromise(
           emails.send({
             props: {
@@ -383,7 +387,7 @@ export const auth = betterAuth({
             },
             subject: 'Alert from Better Auth',
             template: 'Alert',
-            to: env.ALERTS_EMAIL,
+            to: config.ALERTS_EMAIL,
           })
         )
       } else {
@@ -438,12 +442,12 @@ export const auth = betterAuth({
               }
 
               const { pathname, search } = new URL(
-                ctx.context.responseHeaders?.get('location') ?? env.MAIN_URL
+                ctx.context.responseHeaders?.get('location') ?? config.MAIN_URL
               )
 
               return Promise.reject(
                 ctx.redirect(
-                  `${env.MAIN_URL}/two-factor?redirectPath=${encodeURIComponent(pathname + search)}`
+                  `${config.MAIN_URL}/two-factor?redirectPath=${encodeURIComponent(pathname + search)}`
                 )
               )
             }),
@@ -584,7 +588,7 @@ export const auth = betterAuth({
             props: {
               inviterName: inviter.user.name,
               role: invitableRole.parse(role),
-              url: `${env.MAIN_URL}/invitation/${id}`,
+              url: `${config.MAIN_URL}/invitation/${id}`,
               workspaceName: workspace.name,
             },
             subject: `${inviter.user.name} invited you to ${workspace.name} on Tamery`,
@@ -700,25 +704,29 @@ export const auth = betterAuth({
       '/get-session': (request, rule) =>
         safeEqual(
           request.headers.get('x-proxy-token') ?? '',
-          env.PROXY_SHARED_SECRET
+          Redacted.value(config.PROXY_SHARED_SECRET)
         )
           ? false
           : rule,
     },
   },
-  secret: env.BETTER_AUTH_SECRET,
+  secret: Redacted.value(config.BETTER_AUTH_SECRET),
   socialProviders: {
     github: {
-      clientId: env.GITHUB_CLIENT_ID ?? '',
-      clientSecret: env.GITHUB_CLIENT_SECRET ?? '',
-      enabled: !!env.GITHUB_CLIENT_ID && !!env.GITHUB_CLIENT_SECRET,
+      clientId: config.GITHUB_CLIENT_ID ?? '',
+      clientSecret: config.GITHUB_CLIENT_SECRET
+        ? Redacted.value(config.GITHUB_CLIENT_SECRET)
+        : '',
+      enabled: !!config.GITHUB_CLIENT_ID && !!config.GITHUB_CLIENT_SECRET,
     },
     google: {
-      clientId: env.GOOGLE_CLIENT_ID ?? '',
-      clientSecret: env.GOOGLE_CLIENT_SECRET ?? '',
+      clientId: config.GOOGLE_CLIENT_ID ?? '',
+      clientSecret: config.GOOGLE_CLIENT_SECRET
+        ? Redacted.value(config.GOOGLE_CLIENT_SECRET)
+        : '',
       // WARN: An ID token signs in without the OAuth callback, where the TOTP challenge hooks in.
       disableIdTokenSignIn: true,
-      enabled: !!env.GOOGLE_CLIENT_ID && !!env.GOOGLE_CLIENT_SECRET,
+      enabled: !!config.GOOGLE_CLIENT_ID && !!config.GOOGLE_CLIENT_SECRET,
       prompt: 'select_account',
     },
   },
@@ -726,7 +734,7 @@ export const auth = betterAuth({
     ORIGINS.site,
     ORIGINS.web,
     'file://',
-    ...(nodeEnv === 'development'
+    ...(config.NODE_ENV === 'development'
       ? ['http://localhost:*', 'https://*.local.tamery.app']
       : []),
   ],

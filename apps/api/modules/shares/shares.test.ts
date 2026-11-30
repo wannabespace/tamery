@@ -9,7 +9,7 @@ import { getPermissions } from '@tamery/shared/permissions'
 import { NEW_SHARE } from '@tamery/shared/share'
 import type { ShareSaveInput } from '@tamery/shared/share'
 import { eq } from 'drizzle-orm'
-import { Duration, Effect, Layer, ManagedRuntime } from 'effect'
+import { Duration, Effect, Layer, ManagedRuntime, Redacted } from 'effect'
 import { RateLimiter } from 'effect/persistence'
 import { createPermix } from 'permix'
 import { Client } from 'pg'
@@ -26,9 +26,6 @@ Object.assign(process.env, {
   USER_KEY_SECRET: 'test-user-key-secret-of-32-chars',
 })
 
-mock.module('~/env', () => ({
-  env: { BETTER_AUTH_SECRET: 'test-better-auth-secret' },
-}))
 const allow = () => Effect.succeed({} as RateLimiter.ConsumeResult)
 const refuse = () =>
   Effect.fail(
@@ -76,6 +73,7 @@ const { encrypt } = await import('@tamery/shared/crypto-node')
 const { migrate } = await import('drizzle-orm/node-postgres/migrator')
 const { workspacesLayer } = await import('~/modules/workspaces')
 const { permissions } = await import('~/orpc/permissions')
+const { ApiConfig } = await import('~/platform/config')
 const { Db } = await import('~/platform/db')
 const { ShareAccess, Shares } = await import('.')
 
@@ -85,6 +83,9 @@ const runtime = ManagedRuntime.make(
     Layer.provide(
       Layer.mergeAll(
         Db.layer,
+        Layer.succeed(ApiConfig, {
+          BETTER_AUTH_SECRET: Redacted.make('test-better-auth-secret'),
+        } as never),
         Layer.succeed(RateLimiter.RateLimiter, { consume } as never)
       )
     )

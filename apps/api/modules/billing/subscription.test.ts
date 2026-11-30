@@ -5,9 +5,16 @@ import process from 'node:process'
 
 import { call, os } from '@orpc/server'
 import { eq } from 'drizzle-orm'
-import { Layer, ManagedRuntime, Effect } from 'effect'
+import {
+  Context as EffectContext,
+  Effect,
+  Layer,
+  ManagedRuntime,
+  Redacted,
+} from 'effect'
 import { RateLimiter } from 'effect/persistence'
 import { Client } from 'pg'
+import type { Stripe as StripeClient } from 'stripe'
 import { v7 } from 'uuid'
 
 import type { Context } from '~/orpc/context'
@@ -28,16 +35,6 @@ const PRICES = {
   team: 'price_team_month',
 }
 
-mock.module('~/env', () => ({
-  env: {
-    MAIN_URL: 'https://tamery.test',
-    STRIPE_PRO_ANNUAL_PRICE_ID: 'price_pro_annual',
-    STRIPE_PRO_MONTH_PRICE_ID: PRICES.pro,
-    STRIPE_SECRET_KEY: 'sk_test',
-    STRIPE_TEAM_ANNUAL_PRICE_ID: 'price_team_annual',
-    STRIPE_TEAM_MONTH_PRICE_ID: PRICES.team,
-  },
-}))
 const consume = mock(() => Effect.succeed({} as RateLimiter.ConsumeResult))
 const sendEmail = mock(() => Effect.succeed(true))
 
@@ -71,7 +68,18 @@ const { db } = await import('@tamery/db')
 const { subscriptions, subscriptionSeats, users } =
   await import('@tamery/db/schema')
 const { migrate } = await import('drizzle-orm/node-postgres/migrator')
-const { stripe } = await import('~/lib/stripe')
+const { ApiConfig } = await import('~/platform/config')
+const config = {
+  MAIN_URL: 'https://tamery.test',
+  STRIPE_PRO_ANNUAL_PRICE_ID: 'price_pro_annual',
+  STRIPE_PRO_MONTH_PRICE_ID: PRICES.pro,
+  STRIPE_SECRET_KEY: Redacted.make('sk_test'),
+  STRIPE_TEAM_ANNUAL_PRICE_ID: 'price_team_annual',
+  STRIPE_TEAM_MONTH_PRICE_ID: PRICES.team,
+} as never
+mock.module('~/runtime', () => ({
+  services: EffectContext.make(ApiConfig, config),
+}))
 const { Db } = await import('~/platform/db')
 const { NodeRedis } = await import('@effect/platform-node')
 const { Stripe } = await import('~/platform/stripe')
@@ -82,10 +90,6 @@ const { seats } = await import('./routers/account/subscription/seats')
 const { list } = await import('./routers/account/subscription/list')
 const { upgrade } = await import('./routers/account/subscription/upgrade')
 
-if (!stripe) {
-  throw new Error('Stripe is not configured')
-}
-
 const runtime = ManagedRuntime.make(
   Subscriptions.layer.pipe(
     Layer.provideMerge(
@@ -94,12 +98,13 @@ const runtime = ManagedRuntime.make(
         Layer.succeed(NodeRedis.NodeRedis, {} as never),
         Layer.succeed(Emails, { send: sendEmail } as never),
         Layer.succeed(RateLimiter.RateLimiter, { consume } as never),
-        Layer.succeed(Stripe, stripe)
-      )
+        Stripe.layer
+      ).pipe(Layer.provideMerge(Layer.succeed(ApiConfig, config)))
     )
   )
 )
 const services = await runtime.context()
+const stripe = EffectContext.get(services, Stripe) as StripeClient
 const syncSubscription = (id: string) =>
   runtime.runPromise(
     Effect.andThen(Subscriptions, (service) => service.sync(id))

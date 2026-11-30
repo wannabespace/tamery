@@ -2,9 +2,9 @@ import { generateReleaseNotes } from '@tamery/ai/features'
 import { GITHUB_REPO_NAME, GITHUB_REPO_OWNER } from '@tamery/shared/constants'
 import { Context, Effect, Exit, Layer } from 'effect'
 
-import { env } from '~/env'
-import { octokit } from '~/lib/octokit'
 import { Emails } from '~/lib/resend'
+import { ApiConfig } from '~/platform/config'
+import { GitHub } from '~/platform/github'
 
 import { releaseAnnouncement } from './release-announcement'
 
@@ -12,11 +12,13 @@ const repo = { owner: GITHUB_REPO_OWNER, repo: GITHUB_REPO_NAME }
 
 const make = Effect.gen(function* makeReleases() {
   const emails = yield* Emails
+  const config = yield* ApiConfig
+  const github = yield* GitHub
 
   return {
     draft: Effect.fn(function* draft(version: string, commitId?: string) {
       const { data: release } = yield* Effect.promise(() =>
-        octokit.rest.repos.createRelease({
+        github.rest.repos.createRelease({
           ...repo,
           draft: true,
           generate_release_notes: true,
@@ -34,7 +36,7 @@ const make = Effect.gen(function* makeReleases() {
         }).pipe(
           Effect.andThen((body) =>
             Effect.tryPromise(() =>
-              octokit.rest.repos.updateRelease({
+              github.rest.repos.updateRelease({
                 ...repo,
                 body,
                 release_id: release.id,
@@ -47,8 +49,8 @@ const make = Effect.gen(function* makeReleases() {
         )
       }
 
-      if (env.ALERTS_EMAIL) {
-        const to = env.ALERTS_EMAIL
+      if (config.ALERTS_EMAIL) {
+        const to = config.ALERTS_EMAIL
         yield* emails.send({
           props: { url: release.html_url, version },
           subject: `Release ${version} is drafted`,
@@ -60,7 +62,7 @@ const make = Effect.gen(function* makeReleases() {
       return release
     }),
     list: yield* Effect.promise(() =>
-      octokit.repos.listReleases({ ...repo, per_page: 100 })
+      github.rest.repos.listReleases({ ...repo, per_page: 100 })
     ).pipe(
       Effect.map(({ data }) =>
         data

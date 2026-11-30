@@ -1,9 +1,9 @@
-import { expect, mock, test } from 'bun:test'
+import { expect, test } from 'bun:test'
 
 import { SUBSCRIPTION_PAST_DUE_MESSAGE } from '@tamery/shared/constants'
 import { Effect, Layer, ManagedRuntime } from 'effect'
 
-mock.module('~/env', () => ({ env: { BANNER_TEXT: 'Maintenance tonight' } }))
+import { ApiConfig } from '~/platform/config'
 
 const { Subscriptions } = await import('~/modules/billing')
 const { Banner } = await import('./banner')
@@ -13,9 +13,14 @@ const pastDue = { status: 'past_due', userId: 'owner' }
 const banner = await ManagedRuntime.make(
   Banner.layer.pipe(
     Layer.provide(
-      Layer.succeed(Subscriptions, {
-        get: () => Effect.succeed(pastDue),
-      } as never)
+      Layer.mergeAll(
+        Layer.succeed(ApiConfig, {
+          BANNER_TEXT: 'Maintenance tonight',
+        } as never),
+        Layer.succeed(Subscriptions, {
+          get: () => Effect.succeed(pastDue),
+        } as never)
+      )
     )
   )
 ).runPromise(Banner)

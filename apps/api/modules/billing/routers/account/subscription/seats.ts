@@ -5,9 +5,9 @@ import { RateLimiter } from 'effect/persistence'
 import normalizeEmail from 'validator/lib/normalizeEmail.js'
 import { z } from 'zod'
 
-import { env } from '~/env'
 import { Emails } from '~/lib/resend'
 import { authMiddleware, orpc } from '~/orpc'
+import { ApiConfig } from '~/platform/config'
 import { Db } from '~/platform/db'
 
 import {
@@ -77,6 +77,7 @@ const add = orpc
 
     const limiter = yield* RateLimiter.RateLimiter
     const db = yield* Db
+    const config = yield* ApiConfig
     const inserted = yield* db.transaction(
       Effect.gen(function* assignSeat() {
         const [locked] = yield* db.use((query) =>
@@ -169,7 +170,7 @@ const add = orpc
     const emailed = yield* emails.send({
       props: {
         ownerEmail: user.email,
-        url: `${env.MAIN_URL}/account/plan`,
+        url: `${config.MAIN_URL}/account/plan`,
       },
       subject: 'You have a seat on a Tamery Team plan',
       template: 'TeamSeat',

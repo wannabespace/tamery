@@ -18,8 +18,6 @@ Object.assign(process.env, {
   USER_KEY_SECRET: 'test-user-key-secret-of-32-chars',
 })
 
-mock.module('~/env', () => ({ env: {} }))
-
 let subscription: { periodStart: Date | null } | null = null
 const createIntent = mock(() =>
   Promise.resolve({ status: 'succeeded' } as { status: string })

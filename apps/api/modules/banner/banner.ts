@@ -1,8 +1,8 @@
 import { SUBSCRIPTION_PAST_DUE_MESSAGE } from '@tamery/shared/constants'
 import { Context, Effect, Layer, Schema } from 'effect'
 
-import { env } from '~/env'
 import { Subscriptions } from '~/modules/billing'
+import { ApiConfig } from '~/platform/config'
 
 export const bannerItems = Schema.mutable(
   Schema.Array(
@@ -16,6 +16,7 @@ export const bannerItems = Schema.mutable(
 
 const make = Effect.gen(function* makeBanner() {
   const subscriptions = yield* Subscriptions
+  const { BANNER_TEXT } = yield* ApiConfig
 
   return {
     get: Effect.fn(function* get({
@@ -40,10 +41,10 @@ const make = Effect.gen(function* makeBanner() {
         })
       }
 
-      if (env.BANNER_TEXT) {
+      if (BANNER_TEXT) {
         items.push({
           dismissible: false,
-          text: env.BANNER_TEXT,
+          text: BANNER_TEXT,
           type: 'info',
         })
       }
