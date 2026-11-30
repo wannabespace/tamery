@@ -13,7 +13,6 @@ import {
   EncryptionKeys,
   inEditableWorkspace,
   inMemberWorkspace,
-  publishToUsers,
   Workspaces,
 } from '~/modules/workspaces'
 import { idIn, syncDiff } from '~/orpc/lib/sync-diff'
@@ -54,25 +53,21 @@ const make = Effect.gen(function* makeConnections() {
           rows.map((row) => row.id)
         )
       )
-    yield* Effect.promise(() =>
-      Promise.all([
-        publishToUsers(
-          connectionEvents,
-          userIds,
-          rows.map((row) =>
-            type === 'insert' ? { type, value: row } : { key: row.id, type }
-          )
-        ),
-        publishToUsers(
-          resourceEvents,
-          userIds,
-          resources.map((resource) =>
-            type === 'insert'
-              ? { type, value: resource }
-              : { key: resource.id, type }
-          )
-        ),
-      ])
+    yield* workspaces.publishToUsers(
+      connectionEvents,
+      userIds,
+      rows.map((row) =>
+        type === 'insert' ? { type, value: row } : { key: row.id, type }
+      )
+    )
+    yield* workspaces.publishToUsers(
+      resourceEvents,
+      userIds,
+      resources.map((resource) =>
+        type === 'insert'
+          ? { type, value: resource }
+          : { key: resource.id, type }
+      )
     )
   })
 
