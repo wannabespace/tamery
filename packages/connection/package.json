@@ -16,7 +16,6 @@
     "bson": "catalog:",
     "effect": "catalog:",
     "fast-xml-parser": "catalog:",
-    "json5": "catalog:",
     "kysely": "catalog:",
     "memoza": "catalog:",
     "shell-quote": "catalog:"

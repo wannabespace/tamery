@@ -512,9 +512,6 @@ catalogs:
     js-confetti:
       specifier: ^0.13.1
       version: 0.13.1
-    json5:
-      specifier: ^2.2.3
-      version: 2.2.3
     kysely:
       specifier: ^0.29.9
       version: 0.29.9
@@ -1882,9 +1879,6 @@ importers:
       fast-xml-parser:
         specifier: 'catalog:'
         version: 5.12.1
-      json5:
-        specifier: 'catalog:'
-        version: 2.2.3
       kysely:
         specifier: 'catalog:'
         version: 0.29.9
