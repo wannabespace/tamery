@@ -28,13 +28,10 @@
     "@mongodb-js/socksv5": "catalog:",
     "@napi-rs/keyring": "catalog:",
     "@todesktop/runtime": "catalog:",
-    "arktype": "catalog:",
-    "better-result": "catalog:",
     "cross-spawn": "catalog:",
     "effect": "catalog:",
     "electron-store": "catalog:",
     "fast-xml-parser": "catalog:",
-    "ini": "catalog:",
     "mongodb": "catalog:",
     "mssql": "catalog:",
     "mysql2": "catalog:",
@@ -44,7 +41,6 @@
     "ssh-config": "catalog:",
     "ssh2": "catalog:",
     "uuid": "catalog:",
-    "yaml": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

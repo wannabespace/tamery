@@ -1,5 +1,5 @@
 import { sameShape, uppercaseFirst } from '@tamery/shared/utils'
-import { type } from 'arktype'
+import { z } from 'zod'
 
 import type {
   BlockOperation,
@@ -32,10 +32,10 @@ export interface PredicatePolicyDraft {
 export const qualifiedKey = (schema: string, name: string) =>
   JSON.stringify([schema, name])
 
-const qualifiedName = type('string.json.parse').to(['string', 'string'])
+const qualifiedName = z.tuple([z.string(), z.string()])
 
 export const qualifiedLabel = (key: string) =>
-  qualifiedName.assert(key).join('.')
+  qualifiedName.parse(JSON.parse(key)).join('.')
 
 export const predicateKinds = ['FILTER', 'BLOCK'] as const
 export const blockOperations = ['ALL', ...BLOCK_OPERATIONS] as const
@@ -75,8 +75,10 @@ export const getPredicatePolicyDraft = (
 })
 
 export const getPredicate = (draft: PredicateDraft): PolicyPredicate => {
-  const [functionSchema, functionName] = qualifiedName.assert(draft.functionKey)
-  const [schema, table] = qualifiedName.assert(draft.tableKey)
+  const [functionSchema, functionName] = qualifiedName.parse(
+    JSON.parse(draft.functionKey)
+  )
+  const [schema, table] = qualifiedName.parse(JSON.parse(draft.tableKey))
 
   return {
     arguments: draft.arguments.trim(),
@@ -111,14 +113,18 @@ export const getPredicatePlan = (
   }
 }
 
-export const predicatePolicySchema = type({
-  name: type(/\S/u).configure({ message: 'Give the policy a name.' }),
-  predicates: type({
-    functionKey: type(/\S/u).configure({
-      message: 'Pick the predicate function.',
-    }),
-    tableKey: type(/\S/u).configure({
-      message: 'Pick the table to protect.',
-    }),
-  }).array(),
-})
+export const predicatePolicySchema = z.custom<PredicatePolicyDraft>().and(
+  z.object({
+    name: z.string().regex(/\S/u, { error: 'Give the policy a name.' }),
+    predicates: z
+      .object({
+        functionKey: z
+          .string()
+          .regex(/\S/u, { error: 'Pick the predicate function.' }),
+        tableKey: z
+          .string()
+          .regex(/\S/u, { error: 'Pick the table to protect.' }),
+      })
+      .array(),
+  })
+)

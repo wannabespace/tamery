@@ -1,4 +1,4 @@
-import { beforeEach, expect, mock, test } from 'bun:test'
+import { beforeEach, expect, test } from 'bun:test'
 import process from 'node:process'
 
 import { ConnectionType } from '@tamery/shared/enums/connection-type'
@@ -7,8 +7,7 @@ import {
   ConnectionNotFound,
   NotWorkspaceEditor,
 } from '@tamery/shared/errors/connections'
-import { omit } from '@tamery/shared/utils'
-import { eq, getColumns } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import { Effect, Layer, ManagedRuntime } from 'effect'
 import { Client } from 'pg'
 import { v7 } from 'uuid'
@@ -23,11 +22,6 @@ Object.assign(process.env, {
   NODE_ENV: 'test',
   USER_KEY_SECRET: 'test-user-key-secret-of-32-chars',
 })
-
-mock.module('~/lib/redis', () => ({
-  redis: {},
-  redisSubscriber: { on: () => {} },
-}))
 
 const database = new URL(DATABASE_URL)
 const admin = new Client({
@@ -57,19 +51,16 @@ const publisher = {
     return Promise.resolve()
   },
 }
-mock.module('./publishers', () => ({
-  connectionsPublisher: publisher,
-  resourcesPublisher: publisher,
-  syncedColumns: omit(getColumns(connections), ['connectionString']),
-}))
 
 const { EncryptionKeys, workspacesLayer } = await import('~/modules/workspaces')
 const { Db } = await import('~/platform/db')
+const { Publisher } = await import('~/platform/publisher')
 const { Connections } = await import('./connections')
 const runtime = ManagedRuntime.make(
   Connections.layer.pipe(
     Layer.provideMerge(workspacesLayer),
-    Layer.provideMerge(Db.layer)
+    Layer.provideMerge(Db.layer),
+    Layer.provide(Layer.succeed(Publisher, (() => publisher) as never))
   )
 )
 const service = await runtime.runPromise(Connections)

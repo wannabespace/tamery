@@ -10,7 +10,7 @@ const make = Effect.gen(function* makeBackgroundWork() {
       Effect.repeat({ while: (settled) => settled.length > 0 })
     )
   )
-  // WARN: Forks with this layer's context, never the caller's: work outliving a request must not join its transaction (`CurrentTransaction`) or scope.
+  // WARN: Forks with this layer's context, never the caller's: work outliving a request must not join its transaction (@effect/sql's ambient `TransactionConnection`) or scope.
   const run = yield* FiberSet.runtime(work)()
 
   return {
@@ -18,15 +18,13 @@ const make = Effect.gen(function* makeBackgroundWork() {
       Effect.sync(() => {
         run(
           effect.pipe(
-            Effect.catchCause((cause) =>
-              Effect.sync(() => {
-                const error = Cause.squash(cause)
-                // WARN: Never the error itself: a provider's error can carry chat text and database content.
-                console.error('background work failed', {
-                  type: error instanceof Error ? error.name : typeof error,
-                })
+            Effect.catchCause((cause) => {
+              const error = Cause.squash(cause)
+              // WARN: Never the error itself: a provider's error can carry chat text and database content.
+              return Effect.logError('background work failed', {
+                type: error instanceof Error ? error.name : typeof error,
               })
-            )
+            })
           )
         )
       }),

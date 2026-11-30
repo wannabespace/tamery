@@ -1,5 +1,4 @@
 import '@orpc/effect/extensions/effect'
-import '@tamery/shared/arktype-config'
 import { beforeEach, expect, mock, test } from 'bun:test'
 import process from 'node:process'
 
@@ -19,7 +18,7 @@ const canRunOn = mock((_userId: string, _machineId: MachineId) =>
   Promise.resolve(true)
 )
 const returning = (values: object) => () =>
-  Promise.resolve([{ createdAt: new Date(), updatedAt: new Date(), ...values }])
+  Effect.succeed([{ createdAt: new Date(), updatedAt: new Date(), ...values }])
 
 const query = {
   insert: () => ({
@@ -31,7 +30,7 @@ const query = {
     },
   }),
   select: () => ({
-    from: () => ({ where: () => Promise.resolve([{ id: 'connection' }]) }),
+    from: () => ({ where: () => Effect.succeed([{ id: 'connection' }]) }),
   }),
   update: () => ({
     set: (values: { machineId: unknown }) => {
@@ -40,31 +39,30 @@ const query = {
     },
   }),
 }
-mock.module('~/lib/redis', () => ({
-  redis: {},
-  redisSubscriber: { on: () => {} },
-}))
 mock.module('~/modules/workspaces', () => ({
   inMemberWorkspace: () => () => null,
 }))
 const passThrough = os.middleware(({ next }) => next())
 mock.module('~/orpc', () => ({ authMiddleware: passThrough, orpc: os }))
-mock.module('./events', () => ({ publisher: { publish: () => null } }))
 
 const { ConnectionMachines } = await import('../../connection-machines')
 const { Machines } = await import('../../machines')
 const { Db } = await import('~/platform/db')
+const { Publisher } = await import('~/platform/publisher')
 const { create } = await import('./create')
 const { update } = await import('./update')
 
 const services = await ManagedRuntime.make(
   ConnectionMachines.layer.pipe(
+    Layer.merge(
+      Layer.succeed(Publisher, (() => ({ publish: () => null })) as never)
+    ),
     Layer.provide(
       Layer.mergeAll(
         Layer.succeed(Db, {
-          transaction: (run) => run,
-          use: (run) => Effect.promise(() => run(query as never)),
-        }),
+          ...query,
+          transaction: (run: () => unknown) => run(),
+        } as never),
         Layer.succeed(Machines, {
           canRunOn: (userId: string, machineId: MachineId) =>
             Effect.promise(() => canRunOn(userId, machineId)),
@@ -103,7 +101,7 @@ test('no machine is refused', async () => {
 })
 
 test('a machine is checked and stored as itself', async () => {
-  const machineId = machineIdSchema.assert(id(3))
+  const machineId = machineIdSchema.parse(id(3))
   await call(update, { id: id(1), machineId }, context)
 
   expect(stored).toEqual([id(3)])

@@ -12,9 +12,7 @@ export const getStripeCustomerId = Effect.fn(function* getStripeCustomerId(
   userId: string,
   options?: StripeClient.RequestOptions
 ) {
-  const [user] = yield* db.use((query) =>
-    query.select().from(users).where(eq(users.id, userId))
-  )
+  const [user] = yield* db.select().from(users).where(eq(users.id, userId))
   if (!user) {
     return yield* Effect.die(new Error(`User ${userId} not found`))
   }
@@ -27,11 +25,9 @@ export const getStripeCustomerId = Effect.fn(function* getStripeCustomerId(
       options
     )
   )
-  yield* db.use((query) =>
-    query
-      .update(users)
-      .set({ stripeCustomerId: customer.id })
-      .where(eq(users.id, user.id))
-  )
+  yield* db
+    .update(users)
+    .set({ stripeCustomerId: customer.id })
+    .where(eq(users.id, user.id))
   return customer.id
 }, Effect.uninterruptible)

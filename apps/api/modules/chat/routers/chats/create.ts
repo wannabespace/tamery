@@ -1,6 +1,6 @@
 import { chats, chatsInsertSchema } from '@tamery/db/schema'
-import { type } from 'arktype'
-import { Effect } from 'effect'
+import { Effect, Schema } from 'effect'
+import { z } from 'zod'
 
 import { inMemberWorkspace } from '~/modules/workspaces'
 import { aiPermissionsMiddleware, orpc } from '~/orpc'
@@ -9,14 +9,23 @@ import { Db } from '~/platform/db'
 
 import { chatsPublisher } from '../../publishers'
 
-export const chatAgent = type({ id: 'string.uuid', name: '0 < string <= 200' })
+export const chatAgent = Schema.Struct({
+  id: Schema.String.check(Schema.isUUID()),
+  name: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(200)),
+})
 
 export const create = orpc
   .use(aiPermissionsMiddleware)
   .input(
     chatsInsertSchema
-      .pick('connectionResourceId', 'id', 'pinnedAt')
-      .merge(type({ 'agent?': chatAgent }))
+      .pick({
+        connectionResourceId: true,
+        id: true,
+        pinnedAt: true,
+      })
+      .extend({
+        agent: z.custom<typeof chatAgent.Type>(Schema.is(chatAgent)).optional(),
+      })
   )
   .errors({
     NOT_FOUND: { message: 'Chat not found' },
@@ -24,39 +33,33 @@ export const create = orpc
   .effect(function* createHandler({ context, errors, input }) {
     yield* requirePermission('ai.chat.use')
     const db = yield* Db
-    const resource = yield* db.use((query) =>
-      query.query.connectionsResources.findFirst({
-        columns: { id: true },
-        where: {
-          connection: { RAW: inMemberWorkspace(context.user.id) },
-          id: { eq: input.connectionResourceId },
-        },
-      })
-    )
+    const resource = yield* db.query.connectionsResources.findFirst({
+      columns: { id: true },
+      where: {
+        connection: { RAW: inMemberWorkspace(context.user.id) },
+        id: { eq: input.connectionResourceId },
+      },
+    })
     if (!resource) {
       return yield* Effect.fail(errors.NOT_FOUND())
     }
 
-    const [inserted] = yield* db.use((query) =>
-      query
-        .insert(chats)
-        .values({
-          ...input,
-          userId: context.user.id,
-        })
-        .onConflictDoNothing()
-        .returning()
-    )
+    const [inserted] = yield* db
+      .insert(chats)
+      .values({
+        ...input,
+        userId: context.user.id,
+      })
+      .onConflictDoNothing()
+      .returning()
 
     if (!inserted) {
       const { id } = input
       const existing = id
-        ? yield* db.use((query) =>
-            query.query.chats.findFirst({
-              columns: { id: true },
-              where: { id: { eq: id }, userId: { eq: context.user.id } },
-            })
-          )
+        ? yield* db.query.chats.findFirst({
+            columns: { id: true },
+            where: { id: { eq: id }, userId: { eq: context.user.id } },
+          })
         : undefined
       if (!existing) {
         return yield* Effect.fail(errors.NOT_FOUND())
@@ -64,7 +67,8 @@ export const create = orpc
       return
     }
 
-    chatsPublisher.publish(context.user.id, {
+    const events = yield* chatsPublisher
+    events.publish(context.user.id, {
       type: 'insert',
       value: inserted,
     })

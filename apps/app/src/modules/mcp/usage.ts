@@ -1,7 +1,7 @@
 import { FREE_WEEKLY_LIMITS } from '@tamery/shared/usage'
 import { silently } from '@tamery/shared/utils'
-import { Result } from 'better-result'
 import { format } from 'date-fns'
+import { Effect } from 'effect'
 import { createStore } from 'seitu'
 
 import { permix } from '~/core/user/permissions'
@@ -17,14 +17,15 @@ export const assertQuota = async () => {
     return
   }
   // WARN: Offline, an 'online' query pauses instead of failing, hanging the agent.
-  const read = await Result.tryPromise(() =>
-    queryClient.query({
-      ...usageQueryOptions,
-      networkMode: 'always',
-      staleTime: 0,
-    })
+  const usage = await Effect.runPromise(
+    Effect.tryPromise(() =>
+      queryClient.query({
+        ...usageQueryOptions,
+        networkMode: 'always',
+        staleTime: 0,
+      })
+    ).pipe(Effect.orElseSucceed(() => null))
   )
-  const usage = read.unwrapOr(null)
   if (!usage?.mcp || usage.mcp.used < usage.mcp.max) {
     return
   }

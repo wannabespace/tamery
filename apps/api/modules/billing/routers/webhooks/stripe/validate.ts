@@ -1,14 +1,14 @@
-import { Effect } from 'effect'
+import { Effect, Redacted } from 'effect'
 import type StripeClient from 'stripe'
 
-import { env } from '~/env'
+import { ApiConfig } from '~/platform/config'
 import { Stripe } from '~/platform/stripe'
 
 export const validateRequest = Effect.fn(function* validateRequest(
   request: Request
 ) {
   const stripe = yield* Stripe
-  const webhookSecret = env.STRIPE_WEBHOOK_SECRET
+  const { STRIPE_WEBHOOK_SECRET: webhookSecret } = yield* ApiConfig
 
   if (!stripe || !webhookSecret) {
     return yield* Effect.die(new Error('Stripe webhooks are not configured'))
@@ -22,7 +22,11 @@ export const validateRequest = Effect.fn(function* validateRequest(
 
   return yield* Effect.promise(async (): Promise<StripeClient.Event | null> =>
     stripe.webhooks
-      .constructEventAsync(await request.text(), signature, webhookSecret)
+      .constructEventAsync(
+        await request.text(),
+        signature,
+        Redacted.value(webhookSecret)
+      )
       .catch(() => null)
   )
 })

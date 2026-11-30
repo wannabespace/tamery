@@ -5,8 +5,8 @@ import {
   Link,
   redirect,
 } from '@tanstack/react-router'
-import { type } from 'arktype'
 import { useEffect } from 'react'
+import { z } from 'zod'
 
 import { authClient } from '~/lib/auth'
 
@@ -57,8 +57,8 @@ const OpenPage = () => {
 
 export const Route = createFileRoute('/open')({
   component: OpenPage,
-  validateSearch: type({
-    'type?': '"web" | "desktop" | "cli"',
+  validateSearch: z.object({
+    type: z.enum(['web', 'desktop', 'cli']).optional(),
   }),
   loaderDeps: ({ search }) => search,
   loader: async ({ deps }) => {

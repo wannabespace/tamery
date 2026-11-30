@@ -186,7 +186,7 @@ export const CHAT_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const
 
 export type ChatEffort = (typeof CHAT_EFFORTS)[number]
 
-/** WARN: Standard Schema too: arktype inputs, the app's stored settings and better-auth validate with these. */
+/** WARN: Standard Schema too: the app's stored settings and better-auth validate with these. */
 export const chatEffort = Schema.toStandardSchemaV1(
   Schema.Literals(CHAT_EFFORTS)
 )

@@ -12,9 +12,9 @@ import {
 } from '@tamery/ui/components/tanstack-form'
 import { useSelector } from '@tanstack/react-form'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { type } from 'arktype'
 import { AnimatePresence } from 'motion/react'
 import { toast } from 'sonner'
+import { z } from 'zod'
 
 import type { ConnectionResource } from '~/core/connection/sync'
 import { alterEnumQuery } from '~/core/queries/enums/alter'
@@ -25,6 +25,7 @@ import type { enumType } from '~/core/queries/enums/list'
 import { resourceEnumsQueryOptions } from '~/core/queries/enums/list'
 import { recreateEnumQuery } from '~/core/queries/enums/recreate'
 import { resourceColumnsQueryKey } from '~/core/queries/tables/columns'
+import { whenValid } from '~/lib/form'
 import { queryClient } from '~/lib/query-client'
 
 import { SchemaField, TextField } from '../components/fields'
@@ -39,7 +40,7 @@ import { useDefinitionsState } from '../hooks/use-definitions-state'
 import type { DefinitionsColumn } from '../lib/columns'
 import { nameColumn } from '../lib/columns'
 
-type EnumItem = typeof enumType.infer
+type EnumItem = z.infer<typeof enumType>
 
 const REMOVED_VALUE_IN_USE =
   /invalid input value for enum .+?: "(?<value>[^"]*)"/iu
@@ -71,26 +72,30 @@ const enumPlan = (item: EnumItem | null, drafts: EditableListItem[]) => {
   }
 }
 
-const enumSchema = type({
-  drafts: type({ id: 'string', value: 'string' })
+const enumSchema = z.object({
+  drafts: z
+    .object({ id: z.string(), value: z.string() })
     .array()
-    .narrow((drafts, ctx) => {
+    .superRefine((drafts, ctx) => {
       const values = drafts.map((draft) => draft.value.trim()).filter(Boolean)
 
       if (values.length === 0) {
-        return ctx.reject({ message: 'Add at least one value.' })
+        ctx.addIssue({ code: 'custom', message: 'Add at least one value.' })
+        return
       }
 
-      return (
-        new Set(values).size === values.length ||
-        ctx.reject({ message: 'Every value has to be different.' })
-      )
-    }),
-  name: type(/\S/u).configure({ message: 'Give the enum a name.' }),
-  schema: 'string',
+      if (new Set(values).size !== values.length) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'Every value has to be different.',
+        })
+      }
+    }, whenValid),
+  name: z.string().regex(/\S/u, { error: 'Give the enum a name.' }),
+  schema: z.string(),
 })
 
-type EnumDraft = typeof enumSchema.infer
+type EnumDraft = z.infer<typeof enumSchema>
 
 const refreshColumns = (connectionResource: ConnectionResource) =>
   queryClient.invalidateQueries({

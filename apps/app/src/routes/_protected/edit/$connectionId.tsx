@@ -5,8 +5,7 @@ import { EDITOR_ROLES } from '@tamery/shared/workspace'
 import { Spinner } from '@tamery/ui/components/spinner'
 import { useMutation } from '@tanstack/react-query'
 import { createFileRoute, getRouteApi, redirect } from '@tanstack/react-router'
-import { Result } from 'better-result'
-import { Effect, Redacted } from 'effect'
+import { Cause, Effect, Exit, Redacted } from 'effect'
 import { toast } from 'sonner'
 
 import type { ConnectionDetails } from '~/core/connection/save'
@@ -42,17 +41,19 @@ export const Route = createFileRoute('/_protected/edit/$connectionId')({
     if (!(connection && workspace && EDITOR_ROLES.includes(workspace.role))) {
       throw redirect({ to: '/' })
     }
-    const decrypted = await Result.tryPromise(() =>
-      runtime.runPromise(
-        collections.connectionStringsCollection.utils
-          .decrypt(connection.id)
-          .pipe(Effect.map(Redacted.value))
-      )
+    // WARN: An exit, not a catch inside the program: a failed runtime build (a lost transport chunk) must also open the form without its string.
+    const decrypted = await runtime.runPromiseExit(
+      collections.connectionStringsCollection.utils
+        .decrypt(connection.id)
+        .pipe(Effect.map(Redacted.value))
     )
-    if (decrypted.isErr() && isKeychainLocked(decrypted.error.cause)) {
-      throw decrypted.error.cause
+    if (
+      Exit.isFailure(decrypted) &&
+      isKeychainLocked(Cause.squash(decrypted.cause))
+    ) {
+      throw Cause.squash(decrypted.cause)
     }
-    const connectionString = decrypted.unwrapOr(null)
+    const connectionString = Exit.isSuccess(decrypted) ? decrypted.value : null
     if (
       connectionString === null &&
       connection.syncType !== SyncType.CloudWithoutConnectionString

@@ -1,13 +1,26 @@
-import { expect, spyOn, test } from 'bun:test'
+import { expect, test } from 'bun:test'
 
 import { runInBackground } from '@tamery/shared/background'
-import { Context, Deferred, Effect, ManagedRuntime } from 'effect'
+import {
+  Context,
+  Deferred,
+  Effect,
+  Layer,
+  Logger,
+  ManagedRuntime,
+} from 'effect'
 
 import { BackgroundWork } from './background'
 
 test('background work that fails is logged, never its error', async () => {
-  const log = spyOn(console, 'error').mockImplementation(() => {})
-  const runtime = ManagedRuntime.make(BackgroundWork.layer)
+  const logged: unknown[] = []
+  const runtime = ManagedRuntime.make(
+    BackgroundWork.layer.pipe(
+      Layer.provide(
+        Logger.layer([Logger.make(({ message }) => logged.push(message))])
+      )
+    )
+  )
 
   await runtime.runPromise(
     Effect.andThen(BackgroundWork, (background) =>
@@ -16,10 +29,7 @@ test('background work that fails is logged, never its error', async () => {
   )
   await runtime.dispose()
 
-  expect(log).toHaveBeenCalledWith('background work failed', {
-    type: 'TypeError',
-  })
-  log.mockRestore()
+  expect(logged).toEqual([['background work failed', { type: 'TypeError' }]])
 })
 
 test('disposing the runtime waits for work still running', async () => {

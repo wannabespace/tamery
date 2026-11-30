@@ -1,6 +1,5 @@
+import { NodeRedis } from '@effect/platform-node'
 import { Context, Effect, Layer } from 'effect'
-
-import { Redis } from '~/platform/redis'
 
 const TTL_S = 60 * 5
 
@@ -20,7 +19,7 @@ interface ChallengeDevice {
 }
 
 const make = Effect.gen(function* makeSignInChallenges() {
-  const redis = yield* Redis
+  const { client: redis } = yield* NodeRedis.NodeRedis
 
   const read = <A>(key: string) =>
     Effect.promise(() => redis.get(key)).pipe(

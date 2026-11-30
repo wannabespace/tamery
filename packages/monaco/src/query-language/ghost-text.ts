@@ -1,6 +1,5 @@
 import { AI_QUERY_LIMITS } from '@tamery/ai/limits'
 import { noop, sleep } from '@tamery/shared/utils'
-import { Result } from 'better-result'
 import type { CancellationToken, editor, Position } from 'monaco-editor'
 import { KeyCode, languages, Range } from 'monaco-editor'
 
@@ -274,11 +273,11 @@ export const registerGhostText = (id: string, lang: GhostTextLanguage) =>
       const cancellation = token.onCancellationRequested(() =>
         controller.abort()
       )
-      const completion = await Result.tryPromise(() =>
+      const reply = await Promise.try(() =>
         source.complete({ context: schema, prefix, suffix }, controller.signal)
       )
-      const reply = completion.unwrapOr(null)
-      cancellation.dispose()
+        .catch(() => null)
+        .finally(() => cancellation.dispose())
       if (
         !reply ||
         !requestCurrent(model, source, token) ||

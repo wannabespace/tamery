@@ -10,6 +10,7 @@
     "@ai-sdk/anthropic": "catalog:",
     "@ai-sdk/google": "catalog:",
     "@ai-sdk/openai": "catalog:",
+    "@effect/platform-node": "catalog:",
     "@mistralai/mistralai": "catalog:",
     "@openrouter/ai-sdk-provider": "catalog:",
     "@tamery/shared": "workspace:*",

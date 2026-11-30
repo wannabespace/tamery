@@ -1,4 +1,3 @@
-import '@tamery/shared/arktype-config'
 import process from 'node:process'
 
 import { ORPCError } from '@orpc/server'
@@ -7,13 +6,13 @@ import { forwarding } from '@tamery/connection/forwarding'
 import { queryLayer } from '@tamery/connection/queries/executors'
 import { querySerializer } from '@tamery/query-proxy/serializer'
 import { ORIGINS } from '@tamery/shared/origins'
-import { redactSecrets } from '@tamery/shared/sanitize-log'
-import { Layer, ManagedRuntime } from 'effect'
+import { jsonLogger, redactSecrets } from '@tamery/shared/sanitize-log'
+import { Effect, Layer, Logger, ManagedRuntime } from 'effect'
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 
 import { ApiClient } from './api-client'
-import { env } from './env'
+import { env, nodeEnv } from './env'
 import { isWebOrigin } from './orpc'
 import { createContext } from './orpc/context'
 import { router } from './orpc/routers'
@@ -27,7 +26,8 @@ forwarding.use(guardedForwarding)
 // WARN: One runtime for the query router and share reads: they find each other's transactions, queries and driver pools only here.
 const runtime = ManagedRuntime.make(
   Layer.mergeAll(ApiClient.layer, ShareRows.layer).pipe(
-    Layer.provideMerge(queryLayer)
+    Layer.provideMerge(queryLayer),
+    Layer.provideMerge(Logger.layer([jsonLogger(nodeEnv !== 'production')]))
   )
 )
 const services = await runtime.context()
@@ -78,7 +78,16 @@ const app = new Hono<{
     })
   )
   .get('/', (c) => c.redirect(env.MAIN_URL))
-  .use('*', logRequests)
+  .use(
+    '*',
+    logRequests((failed, info) =>
+      runtime.runSync(
+        (failed ? Effect.logError : Effect.logInfo)('request').pipe(
+          Effect.annotateLogs(info)
+        )
+      )
+    )
+  )
   .use('/rpc/*', async (c, next) => {
     const { matched, response } = await handler.handle(c.req.raw.clone(), {
       context: createContext(c, services),

@@ -6,8 +6,10 @@ import { RPCLink } from '@orpc/client/fetch'
 import { os } from '@orpc/server'
 import type { RouterClient } from '@orpc/server'
 import { RPCHandler } from '@orpc/server/fetch'
-import { declaredErrors, ERROR_STATUS } from '@tamery/shared/orpc-error'
+import { declaredErrors } from '@tamery/shared/orpc-error'
 import { Effect } from 'effect'
+
+import { ERROR_STATUS } from './errors'
 
 // WARN: Built with no arguments, so an error whose message takes one falls back to its code's default.
 const router = Object.fromEntries(

@@ -1,8 +1,8 @@
-import { type } from 'arktype'
 import { memoize } from 'memoza'
 import { createRef } from 'react'
 import { createStore } from 'seitu'
 import { createWebStorageValue } from 'seitu/web'
+import { z } from 'zod'
 
 import { resolveTab, schemaItems } from '~/core/tabs/kinds'
 import { posthog } from '~/lib/posthog'
@@ -11,7 +11,7 @@ import { chatTab } from '~/modules/chat/tab'
 export const navigatorOpenValue = createWebStorageValue({
   defaultValue: true,
   key: 'navigator-open',
-  schema: type('boolean'),
+  schema: z.boolean(),
   type: 'localStorage',
 })
 
@@ -24,9 +24,9 @@ export const toggleNavigator = () => {
   posthog.capture('navigator_toggled')
 }
 
-const tableRefType = type({
-  schema: 'string',
-  table: 'string',
+const tableRefType = z.object({
+  schema: z.string(),
+  table: z.string(),
 })
 
 export const navigatorStore = memoize((resourceId: string) =>
@@ -37,10 +37,10 @@ export const navigatorStore = memoize((resourceId: string) =>
       tablesTreeOpenedSchemas: null,
     },
     key: `navigator-${resourceId}`,
-    schema: type({
+    schema: z.object({
       pinnedTables: tableRefType.array(),
-      tablesSearch: 'string',
-      tablesTreeOpenedSchemas: 'string[] | null',
+      tablesSearch: z.string(),
+      tablesTreeOpenedSchemas: z.array(z.string()).nullable(),
     }),
     type: 'localStorage',
   })

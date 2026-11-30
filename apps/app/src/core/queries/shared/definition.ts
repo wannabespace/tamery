@@ -1,14 +1,14 @@
-import { type } from 'arktype'
 import type { Kysely, RawBuilder } from 'kysely'
 import { sql } from 'kysely'
+import { z } from 'zod'
 
 import type { Database as OracleDatabase } from '~/core/runtime/dialects/oracle/schema'
 
 import { mssqlQualified } from './sql-fragments'
 
-export const definitionType = type({ definition: 'string | null' }).pipe(
-  ({ definition }) => definition ?? ''
-)
+export const definitionType = z
+  .object({ definition: z.string().nullable() })
+  .transform(({ definition }) => definition ?? '')
 
 export const readDefinition =
   (expression: RawBuilder<string | null>) =>

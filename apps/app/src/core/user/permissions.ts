@@ -1,7 +1,7 @@
 import type { Permissions } from '@tamery/shared/permissions'
 import { getPermissions } from '@tamery/shared/permissions'
 import { FREE_SHARE_LIMIT_MESSAGE } from '@tamery/shared/usage'
-import { Result } from 'better-result'
+import { Effect } from 'effect'
 import { createPermix } from 'permix'
 import { usePermix } from 'permix/react'
 import { useEffect } from 'react'
@@ -42,21 +42,27 @@ export const checkOrUpgrade = (...args: Parameters<typeof permix.check>) => {
 }
 
 export const loadPermissions = async () => {
-  const [subscriptions, aiKeys] = await Promise.all([
-    Result.tryPromise(() =>
-      queryClient.query({
-        ...subscriptionsQueryOptions,
-        staleTime: 'static',
-      })
-    ),
-    Result.tryPromise(() => queryClient.query(aiKeysQueryOptions)),
-  ])
+  const [subscriptions, aiKeys] = await Effect.runPromise(
+    Effect.all(
+      [
+        Effect.tryPromise(() =>
+          queryClient.query({
+            ...subscriptionsQueryOptions,
+            staleTime: 'static',
+          })
+        ).pipe(Effect.orElseSucceed(() => null)),
+        Effect.tryPromise(() => queryClient.query(aiKeysQueryOptions)).pipe(
+          Effect.orElseSucceed(() => [])
+        ),
+      ],
+      { concurrency: 'unbounded' }
+    )
+  )
 
   permix.setup(
     getPermissions({
-      hasAiKey: aiKeys.unwrapOr([]).some(({ enabled }) => enabled),
-      subscription:
-        subscriptions.unwrapOr(null)?.find(isActiveSubscription) ?? null,
+      hasAiKey: aiKeys.some(({ enabled }) => enabled),
+      subscription: subscriptions?.find(isActiveSubscription) ?? null,
     })
   )
 }

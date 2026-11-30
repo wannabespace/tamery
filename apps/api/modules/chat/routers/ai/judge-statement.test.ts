@@ -17,7 +17,7 @@ mock.module('@tamery/ai/features', () => ({
 const query = {
   query: {
     chats: {
-      findFirst: () => Promise.resolve({ connectionResourceId: 'resource' }),
+      findFirst: () => Effect.succeed({ connectionResourceId: 'resource' }),
     },
   },
 }
@@ -27,15 +27,13 @@ mock.module('../../publishers', () => ({
   chatsMessagesPublisher: {},
   chatsPublisher: {},
 }))
-mock.module('~/lib/redis', () => ({ redis: {} }))
-mock.module('@orpc/ratelimit/redis', () => ({ RedisRateLimiter: mock() }))
 const passThrough = os.middleware(({ next }) => next())
-mock.module('@orpc/ratelimit', () => ({ ratelimit: () => passThrough }))
 const payer = { key: {}, recordJev: () => mock(), telemetry: () => ({}) }
 mock.module('~/orpc', () => ({
   aiPermissionsMiddleware: passThrough,
   orpc: os.$context<{ user: { id: string } }>(),
   paidAiMiddleware: os.middleware(({ next }) => next({ context: { payer } })),
+  rateLimitMiddleware: () => passThrough,
 }))
 
 const { ChatPersist } = await import('../../persist')
@@ -45,9 +43,9 @@ const { judgeStatement } = await import('./judge-statement')
 const services = await ManagedRuntime.make(
   Layer.mergeAll(
     Layer.succeed(Db, {
-      transaction: (run) => run,
-      use: (use) => Effect.promise(() => use(query as never)),
-    }),
+      ...query,
+      transaction: (run: () => unknown) => run(),
+    } as never),
     Layer.succeed(ChatPersist, {
       loadMessages: () => Effect.sync(() => messages),
     } as never),

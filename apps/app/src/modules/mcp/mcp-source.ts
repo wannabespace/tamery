@@ -1,7 +1,7 @@
 import type { ConnectionType } from '@tamery/shared/enums/connection-type'
 import type { McpAccess, McpSource, McpTarget } from '@tamery/shared/mcp'
 import { safeStorage } from '@tamery/shared/safe-storage'
-import { Result } from 'better-result'
+import { Effect, Result } from 'effect'
 
 import { agentDatabase } from '~/core/agent/database'
 import {
@@ -31,13 +31,18 @@ const runForAgent = async (
   run: Promise<ResultSet[]>,
   event: { access: McpAccess; connection_type: ConnectionType }
 ) => {
-  const result = await Result.tryPromise(() => run)
-  posthog.capture('mcp_query_run', { ...event, success: result.isOk() })
-  if (result.isErr()) {
-    throw result.error.cause
+  const result = await Effect.runPromise(
+    Effect.tryPromise(() => run).pipe(Effect.result)
+  )
+  posthog.capture('mcp_query_run', {
+    ...event,
+    success: Result.isSuccess(result),
+  })
+  if (Result.isFailure(result)) {
+    throw result.failure.cause
   }
   void recordQuery()
-  return result.value
+  return result.success
 }
 
 export const mcpSource: McpSource = {

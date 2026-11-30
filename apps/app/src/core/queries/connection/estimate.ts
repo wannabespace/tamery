@@ -2,27 +2,28 @@ import type { Dialect } from '@tamery/shared/enums/connection-type'
 import { isSqlDialect } from '@tamery/shared/enums/connection-type'
 import { unsupported } from '@tamery/shared/unsupported'
 import { dialects, splitStatements } from '@tamery/sql'
-import type { Type } from 'arktype'
-import { type } from 'arktype'
 import { CompiledQuery } from 'kysely'
+import { z } from 'zod'
 
 import { getCapabilities } from '~/core/catalog/capabilities'
 import { createQuery } from '~/core/runtime/query'
 
 import { runInTransaction } from './transaction'
 
-const postgresPlan = type([
-  {
-    Plan: {
-      'Node Type': 'string',
-      'Operation?': 'string',
-      'Plan Rows': 'number',
-      'Plans?': type({ 'Plan Rows': 'number' }).array(),
-      'Relation Name?': 'string',
-      'Schema?': 'string',
-    },
-  },
-]).pipe(([{ Plan }]) => Plan)
+const postgresPlan = z
+  .tuple([
+    z.object({
+      Plan: z.object({
+        'Node Type': z.string(),
+        Operation: z.string().optional(),
+        'Plan Rows': z.number(),
+        Plans: z.array(z.object({ 'Plan Rows': z.number() })).optional(),
+        'Relation Name': z.string().optional(),
+        Schema: z.string().optional(),
+      }),
+    }),
+  ])
+  .transform(([{ Plan }]) => Plan)
 
 // WARN: Data verbs only: EXPLAIN must not take `ANALYZE …` or a procedure call that runs it; planning can still call functions (security.md → MCP server).
 const ESTIMATED_COMMANDS = new Set([
@@ -49,7 +50,7 @@ export const estimateQuery = (text: string, dialect: Dialect) => {
   ) {
     return null
   }
-  return createQuery<Type<number | null>>({
+  return createQuery<z.ZodType<number | null>>({
     query: {
       clickhouse: unsupported('Row estimates'),
       duckdb: unsupported('Row estimates'),
@@ -82,7 +83,7 @@ export const estimateQuery = (text: string, dialect: Dialect) => {
           { accessMode: 'read only', commit: false },
           [CompiledQuery.raw(`EXPLAIN (FORMAT JSON, VERBOSE) ${text}`)]
         )
-        const plan = postgresPlan.assert(set?.rows[0]?.[0])
+        const plan = postgresPlan.parse(set?.rows[0]?.[0])
         const rows =
           (plan['Node Type'] === 'ModifyTable'
             ? plan.Plans?.[0]?.['Plan Rows']

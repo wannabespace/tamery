@@ -11,34 +11,30 @@ import {
 } from '@tamery/ui/components/dialog'
 import { Form, useAppForm } from '@tamery/ui/components/tanstack-form'
 import { useMutation } from '@tanstack/react-query'
-import { type } from 'arktype'
+import { z } from 'zod'
 
 import { orpc } from '~/lib/orpc'
 import { queryClient } from '~/lib/query-client'
 
 const FORM_ID = 'safe-entry-form'
 
+const valueLength = `Enter ${SAFE_VALUE_LENGTH.min} to ${SAFE_VALUE_LENGTH.max} characters.`
+
 const safeEntrySchema = (taken: string[]) =>
-  type({
-    name: type('string').narrow((name, ctx) => {
-      if (!SAFE_ENTRY_NAME.test(name)) {
-        return ctx.reject({
-          message: 'Use up to 64 letters, digits, _ or -, with no spaces.',
-        })
-      }
-      return (
-        !taken.includes(name) ||
-        ctx.reject({
-          message:
-            'An entry already has this name. To change its value, use Replace value in its menu.',
-        })
-      )
-    }),
-    value: type(
-      `${SAFE_VALUE_LENGTH.min} <= string <= ${SAFE_VALUE_LENGTH.max}`
-    ).configure({
-      message: `Enter ${SAFE_VALUE_LENGTH.min} to ${SAFE_VALUE_LENGTH.max} characters.`,
-    }),
+  z.object({
+    name: z
+      .string()
+      .regex(SAFE_ENTRY_NAME, {
+        error: 'Use up to 64 letters, digits, _ or -, with no spaces.',
+      })
+      .refine((name) => !taken.includes(name), {
+        error:
+          'An entry already has this name. To change its value, use Replace value in its menu.',
+      }),
+    value: z
+      .string()
+      .min(SAFE_VALUE_LENGTH.min, { error: valueLength })
+      .max(SAFE_VALUE_LENGTH.max, { error: valueLength }),
   })
 
 export const SafeEntryForm = ({

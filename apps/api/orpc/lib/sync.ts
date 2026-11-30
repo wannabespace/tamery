@@ -1,9 +1,9 @@
 import type { InferSchemaInput } from '@orpc/server'
 import { asyncIteratorObject } from '@orpc/server'
-import type { Type } from 'arktype'
 import { and, eq, getColumns } from 'drizzle-orm'
 import type { AnyPgColumn, PgTable } from 'drizzle-orm/pg-core'
-import { Schema } from 'effect'
+import { Effect, Schema } from 'effect'
+import type { z } from 'zod'
 
 import { authMiddleware, orpc } from '~/orpc'
 import { Db } from '~/platform/db'
@@ -15,7 +15,7 @@ export { idIn, syncDiff } from './sync-diff'
 export { createSyncOutputSchema, createSyncPublisher } from './sync-publisher'
 
 export const createUserScopedSync = <
-  O extends Type<{ type: 'insert' | 'update' | 'delete' }[]>,
+  O extends z.ZodType<{ type: 'insert' | 'update' | 'delete' }[]>,
 >(
   table: PgTable &
     Record<'id' | 'userId', AnyPgColumn<{ data: string; notNull: true }>> &
@@ -40,18 +40,14 @@ export const createUserScopedSync = <
         input,
         queries: {
           rows: (ids) =>
-            db.use((query) =>
-              query
-                .select({ ...getColumns(table), id: table.id })
-                .from(table)
-                .where(and(ownRows, idIn(table.id, ids)))
-            ),
-          versions: db.use((query) =>
-            query
-              .select({ id: table.id, updatedAt: table.updatedAt })
+            db
+              .select({ ...getColumns(table), id: table.id })
               .from(table)
-              .where(ownRows)
-          ),
+              .where(and(ownRows, idIn(table.id, ids))),
+          versions: db
+            .select({ id: table.id, updatedAt: table.updatedAt })
+            .from(table)
+            .where(ownRows),
         },
       })
 
@@ -63,7 +59,7 @@ export const createUserScopedSync = <
     })
 
 export const createEventsEndpoint = <
-  O extends Type<{ type: 'insert' | 'update' | 'delete' }>,
+  O extends z.ZodType<{ type: 'insert' | 'update' | 'delete' }>,
 >(
   output: O,
   publisher: ReturnType<typeof createSyncPublisher<O>>
@@ -72,10 +68,11 @@ export const createEventsEndpoint = <
     .use(authMiddleware)
     .output(asyncIteratorObject(output))
     .handler(async function* eventsHandler({ context, signal, lastEventId }) {
-      for await (const payload of publisher.subscribe(context.user.id, {
+      const events = Effect.runSyncWith(context['effect/context'])(publisher)
+      for await (const payload of events.subscribe(context.user.id, {
         lastEventId,
         signal,
       })) {
-        yield payload as O['inferIn'] extends infer TPayload ? TPayload : never
+        yield payload
       }
     })

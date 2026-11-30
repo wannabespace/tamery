@@ -1,3 +1,4 @@
+import { NodeRedis } from '@effect/platform-node'
 import type { WeeklyLimitedFeature } from '@tamery/shared/errors/billing'
 import {
   AiBudgetSpent,
@@ -9,7 +10,6 @@ import { Context, Effect, Exit, Layer } from 'effect'
 
 import type { Permission } from '~/orpc/permissions'
 import { permissions } from '~/orpc/permissions'
-import { Redis } from '~/platform/redis'
 
 import { AiKeys } from './ai-key'
 import { Credits } from './credits'
@@ -30,7 +30,7 @@ const getQuota = (feature: MeteredFeature, used: number) => ({
 })
 
 const make = Effect.gen(function* makeUsage() {
-  const redis = yield* Redis
+  const { client: redis } = yield* NodeRedis.NodeRedis
   const credits = yield* Credits
   const aiKeys = yield* AiKeys
 

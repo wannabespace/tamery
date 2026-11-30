@@ -2,8 +2,7 @@ import { createRequire } from 'node:module'
 
 import { Dialect } from '@tamery/shared/enums/connection-type'
 import { logDriverError } from '@tamery/shared/sanitize-log'
-import { Result } from 'better-result'
-import { Effect } from 'effect'
+import { Effect, Redacted } from 'effect'
 import type { ClientConfig, PoolConfig } from 'pg'
 import type * as PgModule from 'pg'
 
@@ -51,18 +50,15 @@ export class TimedClient extends pg.Client {
 }
 
 const connect = (options: PoolConfig) =>
-  Result.tryPromise({
-    catch: (error) => error,
-    try: async () => {
-      const pool = new pg.Pool(options)
-      pool.on('error', logDriverError)
-      // WARN: A pool whose probe failed is ended here: only the returned one is released, and a dropped one keeps its socket (and SSH channel).
-      await pool.query('SELECT 1').catch(async (error: unknown) => {
-        await Promise.allSettled([pool.end()])
-        throw error
-      })
-      return pool
-    },
+  driverCall(Dialect.Postgres, async () => {
+    const pool = new pg.Pool(options)
+    pool.on('error', logDriverError)
+    // WARN: A pool whose probe failed is ended here: only the returned one is released, and a dropped one keeps its socket (and SSH channel).
+    await pool.query('SELECT 1').catch(async (error: unknown) => {
+      await Promise.allSettled([pool.end()])
+      throw error
+    })
+    return pool
   })
 
 const refusesTls = (error: unknown) =>
@@ -90,20 +86,13 @@ const openPool = Effect.fn(function* openPool(connectionString: string) {
       typeof ssl === 'object' ? readSSLFiles(ssl) : (ssl ?? defaultSSLConfig),
   }
 
-  return yield* driverCall(Dialect.Postgres, async () => {
-    const secure = await connect(conf)
-    const result =
-      ssl === undefined &&
-      (tunnel?.encrypted ?? true) &&
-      secure.isErr() &&
-      refusesTls(secure.error)
-        ? await connect({ ...conf, ssl: false })
-        : secure
-    if (result.isErr()) {
-      throw result.error
-    }
-    return result.value
-  })
+  const retriesWithoutTls = ssl === undefined && (tunnel?.encrypted ?? true)
+  return yield* connect(conf).pipe(
+    Effect.catchIf(
+      (error) => retriesWithoutTls && refusesTls(Redacted.value(error.cause)),
+      () => connect({ ...conf, ssl: false })
+    )
+  )
 })
 
 export const acquirePool = (connectionString: string) =>

@@ -1,7 +1,7 @@
 import { hmac } from '@noble/hashes/hmac.js'
 import { sha256 } from '@noble/hashes/sha2.js'
 import { bytesToHex, randomBytes, utf8ToBytes } from '@noble/hashes/utils.js'
-import { type } from 'arktype'
+import { z } from 'zod'
 
 import { PORTS } from './ports'
 
@@ -24,32 +24,36 @@ export const MACHINE_INSTALL_COMMANDS = {
 
 export const MACHINE_PAIR_PATH = '/settings/machines'
 
-export const machineAttestationInput = type({
-  nonce: 'string.hex == 64',
-  origin: 'string.url',
+export const machineAttestationInput = z.object({
+  nonce: z.hex().length(64),
+  origin: z.url(),
 })
 
-export type MachineId = string & { readonly __brand: 'MachineId' }
+export const machineIdSchema = z.string().brand<'MachineId'>()
 
-export const machineIdSchema = type('string').as<MachineId>()
+export type MachineId = z.infer<typeof machineIdSchema>
 
 /** WARN: Stored rows hold it, so it never changes. */
 export const TAMERY_CLOUD = '00000000-0000-0000-0000-000000000000'
 
-export const machineUnconfirmed = type({ connectionId: 'string' })
+export const machineUnconfirmed = z.object({ connectionId: z.string() })
 
-export const machineHostKey = type({
-  fingerprint: 'string',
-  host: 'string',
-  keyType: 'string',
+export const machineHostKey = z.object({
+  fingerprint: z.string(),
+  host: z.string(),
+  keyType: z.string(),
 })
+
+export type MachineHostKey = z.infer<typeof machineHostKey>
 
 export const ALL_SECRET_FIELDS = 'all'
 
-export const machineNeedsSecrets = type({
-  connectionId: 'string',
-  fields: type('string[]').or(type.unit(ALL_SECRET_FIELDS)),
+export const machineNeedsSecrets = z.object({
+  connectionId: z.string(),
+  fields: z.union([z.array(z.string()), z.literal(ALL_SECRET_FIELDS)]),
 })
+
+export type MachineSecretFields = z.infer<typeof machineNeedsSecrets>['fields']
 
 export const machineKey = {
   hash: (secret: string) => bytesToHex(sha256(utf8ToBytes(secret))),

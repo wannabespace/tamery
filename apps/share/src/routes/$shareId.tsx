@@ -4,8 +4,8 @@ import { FilterChip } from '@tamery/ui/components/custom/filter-chip'
 import { Skeleton } from '@tamery/ui/components/skeleton'
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, notFound } from '@tanstack/react-router'
-import { type } from 'arktype'
 import { Suspense } from 'react'
+import { z } from 'zod'
 
 import { StatusPage } from '~/components/status-page'
 import { TopBar } from '~/components/top-bar'
@@ -16,7 +16,7 @@ import { PasswordForm } from './-components/password-form'
 import { ShareTable } from './-components/share-table'
 import { UpdatedAt } from './-components/updated-at'
 
-const uuid = type('string.uuid')
+const uuid = z.uuid()
 
 const SharePage = () => {
   const { shareId } = Route.useParams()
@@ -64,7 +64,7 @@ const SharePage = () => {
 
 export const Route = createFileRoute('/$shareId')({
   loader: ({ context, params }) => {
-    if (!uuid.allows(params.shareId)) {
+    if (!uuid.safeParse(params.shareId).success) {
       throw notFound()
     }
     void silently(() =>

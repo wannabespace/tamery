@@ -41,7 +41,6 @@
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "@xyflow/react": "catalog:",
-    "arktype": "catalog:",
     "blobatar": "catalog:",
     "class-variance-authority": "catalog:",
     "cmdk": "catalog:",
@@ -61,7 +60,8 @@
     "tailwind-scrollbar": "catalog:",
     "tailwindcss": "catalog:",
     "tw-animate-css": "catalog:",
-    "uuid": "catalog:"
+    "uuid": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "shadcn": "catalog:"

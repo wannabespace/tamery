@@ -47,9 +47,7 @@
     "@tanstack/router-plugin": "catalog:",
     "@xyflow/react": "catalog:",
     "ai": "catalog:",
-    "arktype": "catalog:",
     "better-auth": "catalog:",
-    "better-result": "catalog:",
     "change-case": "catalog:",
     "d3-dsv": "catalog:",
     "date-fns": "catalog:",
@@ -70,7 +68,8 @@
     "sonner": "catalog:",
     "sql-formatter": "catalog:",
     "use-stick-to-bottom": "catalog:",
-    "uuid": "catalog:"
+    "uuid": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@agentclientprotocol/sdk": "catalog:",

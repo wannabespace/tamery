@@ -13,43 +13,40 @@ import { chatsPublisher } from './publishers'
 
 const make = Effect.gen(function* makeChatSession() {
   const db = yield* Db
+  const chatEvents = yield* chatsPublisher
   const safeEntries = yield* SafeEntries
 
   const connection = Effect.fn(function* connection(data: {
     connectionResourceId: string
     userId: string
   }) {
-    const resource = yield* db.use((query) =>
-      query.query.connectionsResources.findFirst({
-        columns: { name: true },
-        where: {
-          connection: { RAW: inMemberWorkspace(data.userId) },
-          id: { eq: data.connectionResourceId },
-        },
-        with: {
-          connection: { columns: { id: true, name: true, type: true } },
-        },
-      })
-    )
+    const resource = yield* db.query.connectionsResources.findFirst({
+      columns: { name: true },
+      where: {
+        connection: { RAW: inMemberWorkspace(data.userId) },
+        id: { eq: data.connectionResourceId },
+      },
+      with: {
+        connection: { columns: { id: true, name: true, type: true } },
+      },
+    })
     if (!resource?.connection) {
       return yield* Effect.fail(new ConnectionResourceNotFound())
     }
-    const notes = yield* db.use((query) =>
-      query
-        .select({
-          column: schemaNotes.column,
-          note: schemaNotes.note,
-          schema: schemaNotes.schema,
-          table: schemaNotes.table,
-        })
-        .from(schemaNotes)
-        .where(
-          and(
-            eq(schemaNotes.connectionResourceId, data.connectionResourceId),
-            eq(schemaNotes.userId, data.userId)
-          )
+    const notes = yield* db
+      .select({
+        column: schemaNotes.column,
+        note: schemaNotes.note,
+        schema: schemaNotes.schema,
+        table: schemaNotes.table,
+      })
+      .from(schemaNotes)
+      .where(
+        and(
+          eq(schemaNotes.connectionResourceId, data.connectionResourceId),
+          eq(schemaNotes.userId, data.userId)
         )
-    )
+      )
     const saved = yield* safeEntries.list(data.userId)
     return {
       ...resource.connection,
@@ -70,31 +67,27 @@ const make = Effect.gen(function* makeChatSession() {
     }) {
       const chatConnection = yield* connection(data)
 
-      const findOwnedChat = db.use((query) =>
-        query.query.chats.findFirst({
-          columns: {
-            agent: true,
-            compactAt: true,
-            parentChatId: true,
-            title: true,
-          },
-          where: {
-            connectionResourceId: { eq: data.connectionResourceId },
-            id: { eq: data.chatId },
-            userId: { eq: data.userId },
-          },
-        })
-      )
+      const findOwnedChat = db.query.chats.findFirst({
+        columns: {
+          agent: true,
+          compactAt: true,
+          parentChatId: true,
+          title: true,
+        },
+        where: {
+          connectionResourceId: { eq: data.connectionResourceId },
+          id: { eq: data.chatId },
+          userId: { eq: data.userId },
+        },
+      })
       const existing = yield* findOwnedChat
 
       if (!existing && data.subagent) {
         const { parentChatId } = data.subagent
-        const parent = yield* db.use((query) =>
-          query.query.chats.findFirst({
-            columns: { connectionResourceId: true, parentChatId: true },
-            where: { id: { eq: parentChatId }, userId: { eq: data.userId } },
-          })
-        )
+        const parent = yield* db.query.chats.findFirst({
+          columns: { connectionResourceId: true, parentChatId: true },
+          where: { id: { eq: parentChatId }, userId: { eq: data.userId } },
+        })
         if (
           !parent ||
           parent.parentChatId ||
@@ -106,20 +99,18 @@ const make = Effect.gen(function* makeChatSession() {
 
       const [inserted] = existing
         ? []
-        : yield* db.use((query) =>
-            query
-              .insert(chats)
-              .values({
-                agent: data.agent,
-                connectionResourceId: data.connectionResourceId,
-                id: data.chatId,
-                parentChatId: data.subagent?.parentChatId,
-                title: data.subagent?.title,
-                userId: data.userId,
-              })
-              .onConflictDoNothing()
-              .returning()
-          )
+        : yield* db
+            .insert(chats)
+            .values({
+              agent: data.agent,
+              connectionResourceId: data.connectionResourceId,
+              id: data.chatId,
+              parentChatId: data.subagent?.parentChatId,
+              title: data.subagent?.title,
+              userId: data.userId,
+            })
+            .onConflictDoNothing()
+            .returning()
       const chat = existing ?? inserted ?? (yield* findOwnedChat)
       // WARN: A chat runs on Tamery or on the user's own agent for good; a Tamery turn in an agent's chat would bill it.
       if (!chat || Boolean(chat.agent) !== Boolean(data.agent)) {
@@ -127,7 +118,7 @@ const make = Effect.gen(function* makeChatSession() {
       }
 
       if (inserted) {
-        chatsPublisher.publish(data.userId, { type: 'insert', value: inserted })
+        chatEvents.publish(data.userId, { type: 'insert', value: inserted })
       }
       return {
         compactAt: chat.compactAt,

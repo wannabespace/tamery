@@ -1,11 +1,12 @@
-import type { ChatModelPick } from '@tamery/ai/models/list'
+import type { ChatEffort, ChatModelPick } from '@tamery/ai/models/list'
 import { AUTO_MODEL, chatEffort, chatModelPick } from '@tamery/ai/models/list'
 import type { ChatTools } from '@tamery/ai/tools'
 import type { FileUIPart } from 'ai'
-import { type } from 'arktype'
+import { Schema } from 'effect'
 import { memoize } from 'memoza'
 import { createStore } from 'seitu'
 import { createWebStorageValue } from 'seitu/web'
+import { z } from 'zod'
 
 import { CHAT_DRAFTS_KEY, CHAT_NEW_IDS_KEY } from '~/lib/constants'
 
@@ -21,7 +22,7 @@ export const chatModelValue = createWebStorageValue({
 export const chatAgentValue = createWebStorageValue({
   defaultValue: null as string | null,
   key: 'chat-agent',
-  schema: type('string | null'),
+  schema: z.string().nullable(),
   type: 'localStorage',
 })
 
@@ -30,42 +31,42 @@ export type ApprovalMode = 'ask' | 'auto'
 export const approvalModeValue = createWebStorageValue({
   defaultValue: 'ask' as ApprovalMode,
   key: 'chat-approval-mode',
-  schema: type("'ask' | 'auto'"),
+  schema: z.enum(['ask', 'auto']),
   type: 'localStorage',
 })
 
 export const hasDecidedChangeValue = createWebStorageValue({
   defaultValue: false,
   key: 'chat-has-decided-change',
-  schema: type('boolean'),
+  schema: z.boolean(),
   type: 'localStorage',
 })
 
 export const recentChatModelsValue = createWebStorageValue({
   defaultValue: [],
   key: 'chat-recent-models',
-  schema: type('string[]'),
+  schema: z.array(z.string()),
   type: 'localStorage',
 })
 
-const chatModelOptions = type({
-  'effort?': chatEffort,
-  'fast?': 'boolean',
+const chatModelOptions = z.object({
+  effort: z.custom<ChatEffort>(Schema.is(chatEffort)).optional(),
+  fast: z.boolean().optional(),
 })
 
-export type ChatModelOptions = typeof chatModelOptions.infer
+export type ChatModelOptions = z.infer<typeof chatModelOptions>
 
 export const chatModelOptionsValue = createWebStorageValue({
   defaultValue: {},
   key: 'chat-model-options',
-  schema: type({ '[string]': chatModelOptions }),
+  schema: z.record(z.string(), chatModelOptions),
   type: 'localStorage',
 })
 
 export const unreadChatsValue = createWebStorageValue({
   defaultValue: [] as string[],
   key: 'chat-unread',
-  schema: type('string[]'),
+  schema: z.array(z.string()),
   type: 'localStorage',
 })
 
@@ -78,9 +79,14 @@ interface ChatDraft {
 export const chatDraftsValue = createWebStorageValue({
   defaultValue: {} as Record<string, ChatDraft>,
   key: CHAT_DRAFTS_KEY,
-  schema: type({
-    '[string]': { resourceId: 'string', text: 'string', updatedAt: 'number' },
-  }),
+  schema: z.record(
+    z.string(),
+    z.object({
+      resourceId: z.string(),
+      text: z.string(),
+      updatedAt: z.number(),
+    })
+  ),
   type: 'localStorage',
 })
 
@@ -102,7 +108,7 @@ export const setChatDraft = (
 export const newChatIdsValue = createWebStorageValue({
   defaultValue: {} as Record<string, string>,
   key: CHAT_NEW_IDS_KEY,
-  schema: type({ '[string]': 'string' }),
+  schema: z.record(z.string(), z.string()),
   type: 'localStorage',
 })
 

@@ -1,14 +1,14 @@
+import { NodeRedis } from '@effect/platform-node'
 import { runInBackground } from '@tamery/shared/background'
 import { createRedisAdapter } from 'ai-resumable-stream/adapters/redis'
 import { createResumableUIMessageStream } from 'ai-resumable-stream/ai-sdk'
 import { Cause, Context, Effect, Layer, Schedule } from 'effect'
-import { createClient } from 'redis'
 import { v7 } from 'uuid'
 
-import { env } from '../env'
 import { CHAT_LIMITS } from '../limits'
 import type { AppUIMessage } from '../message'
 import { logProviderError } from '../provider-error'
+import { redisSubscriber } from '../redis-subscriber'
 import { RESUMABLE_TOOLS } from '../tools'
 import type { ChatStepInput } from './chat-step'
 import { streamChatStep } from './chat-step'
@@ -45,21 +45,9 @@ type ChatStreamInput = Omit<
 > & { onFinish: (message: AppUIMessage) => Effect.Effect<void> }
 
 const make = Effect.gen(function* makeChatStream() {
-  const redis = createClient({
-    socket: env.REDIS_CA ? { ca: env.REDIS_CA, tls: true } : undefined,
-    url: env.REDIS_URL,
-  }).on('error', console.error)
-  const subscriber = redis.duplicate().on('error', console.error)
-  yield* Effect.addFinalizer(() =>
-    Effect.promise(() =>
-      Promise.allSettled(
-        [redis, subscriber]
-          .filter((client) => client.isOpen)
-          .map((client) => client.close())
-      )
-    )
-  )
-  yield* Effect.promise(() => redis.connect())
+  const { client: redis } = yield* NodeRedis.NodeRedis
+  const runSync = Effect.runSyncWith(yield* Effect.context<never>())
+  const subscriber = yield* redisSubscriber
 
   const resumable = createResumableUIMessageStream({
     adapter: createRedisAdapter({ publisher: redis, subscriber }),
@@ -170,7 +158,7 @@ const make = Effect.gen(function* makeChatStream() {
               limits: CHAT_LIMITS.message,
               onEnd: data.onFinish,
               onError: (error) => {
-                logProviderError(`chat stream ${id}`, error)
+                runSync(logProviderError(`chat stream ${id}`, error))
                 return 'Something went wrong while generating the answer.'
               },
             })

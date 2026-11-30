@@ -1,13 +1,9 @@
 import { queryOptions } from '@tanstack/react-query'
-import { type } from 'arktype'
+import { z } from 'zod'
 
 import type { ConnectionResource } from '~/core/connection/sync'
 import { structureQueryKey } from '~/core/queries/indexes/list'
-import {
-  bitFlag,
-  nullableString,
-  oneOf,
-} from '~/core/queries/shared/catalog-fields'
+import { bitFlag, nullableString } from '~/core/queries/shared/catalog-fields'
 import { createQuery } from '~/core/runtime/query'
 import { runtime } from '~/lib/runtime'
 
@@ -21,13 +17,13 @@ import { oracleConstraints } from './oracle'
 import { postgresConstraints } from './postgres'
 import { sqliteConstraints } from './sqlite'
 
-const constraintType = oneOf(
+const constraintType = z.enum([
   'PRIMARY KEY',
   'UNIQUE',
   'FOREIGN KEY',
   'CHECK',
-  'EXCLUSION'
-)
+  'EXCLUSION',
+])
 
 const constraintTypeLabelMap = {
   CHECK: 'check',
@@ -35,43 +31,45 @@ const constraintTypeLabelMap = {
   'FOREIGN KEY': 'foreignKey',
   'PRIMARY KEY': 'primaryKey',
   UNIQUE: 'unique',
-} as const satisfies Record<typeof constraintType.infer, string>
+} as const satisfies Record<z.infer<typeof constraintType>, string>
 
-export const constraintsType = type({
-  column: nullableString,
-  'definition?': 'string',
-  'expression?': nullableString,
-  foreign_column: nullableString,
-  foreign_schema: nullableString,
-  foreign_table: nullableString,
-  'is_custom?': bitFlag,
-  name: 'string',
-  onDelete: nullableString,
-  onUpdate: nullableString,
-  schema: 'string',
-  table: 'string',
-  type: constraintType,
-}).pipe(
-  ({
-    type: constraintKind,
-    expression,
-    foreign_column,
-    foreign_table,
-    foreign_schema,
-    is_custom,
-    ...item
-  }) => ({
-    ...item,
-    custom: !!is_custom,
-    expression: expression?.trim() ?? null,
-    foreignColumn: foreign_column,
-    foreignSchema: foreign_schema,
-    foreignTable: foreign_table,
-    type: constraintTypeLabelMap[
-      constraintKind as (typeof LISTED_CONSTRAINT_TYPES)[number]
-    ],
+export const constraintsType = z
+  .object({
+    column: nullableString,
+    definition: z.string().optional(),
+    expression: nullableString.optional(),
+    foreign_column: nullableString,
+    foreign_schema: nullableString,
+    foreign_table: nullableString,
+    is_custom: bitFlag.optional(),
+    name: z.string(),
+    onDelete: nullableString,
+    onUpdate: nullableString,
+    schema: z.string(),
+    table: z.string(),
+    type: constraintType,
   })
-)
+  .transform(
+    ({
+      type: constraintKind,
+      expression,
+      foreign_column,
+      foreign_table,
+      foreign_schema,
+      is_custom,
+      ...item
+    }) => ({
+      ...item,
+      custom: !!is_custom,
+      expression: expression?.trim() ?? null,
+      foreignColumn: foreign_column,
+      foreignSchema: foreign_schema,
+      foreignTable: foreign_table,
+      type: constraintTypeLabelMap[
+        constraintKind as (typeof LISTED_CONSTRAINT_TYPES)[number]
+      ],
+    })
+  )
 
 const resourceConstraintsQuery = createQuery({
   query: {

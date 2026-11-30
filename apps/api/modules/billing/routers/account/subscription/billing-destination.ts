@@ -1,8 +1,9 @@
-import { Schema } from 'effect'
+import { Context, Schema } from 'effect'
 
-import { env } from '~/env'
+import { ApiConfig } from '~/platform/config'
+import { services } from '~/runtime'
 
-const accountOrigin = new URL(env.MAIN_URL).origin
+const accountOrigin = new URL(Context.get(services, ApiConfig).MAIN_URL).origin
 const DESTINATION_PATHS = new Set(['/account', '/account/billing'])
 
 const isBillingDestination = (value: string) => {

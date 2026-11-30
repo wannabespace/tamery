@@ -29,5 +29,6 @@ export const publish = orpc
         Date.now() - context.user.createdAt.getTime() < NEW_USER_WINDOW_MS,
       userId: context.user.id,
     })
-    codeChallengePublisher.publish(input.codeChallenge, { ready: true })
+    const events = yield* codeChallengePublisher
+    events.publish(input.codeChallenge, { ready: true })
   })

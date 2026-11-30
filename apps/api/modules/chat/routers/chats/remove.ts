@@ -33,20 +33,19 @@ export const remove = orpc
     }
 
     const db = yield* Db
-    yield* db.use((query) =>
-      query.delete(chats).where(
-        and(
-          inArray(
-            chats.id,
-            input.map((item) => item.id)
-          ),
-          eq(chats.userId, context.user.id)
-        )
+    yield* db.delete(chats).where(
+      and(
+        inArray(
+          chats.id,
+          input.map((item) => item.id)
+        ),
+        eq(chats.userId, context.user.id)
       )
     )
 
+    const events = yield* chatsPublisher
     for (const item of input) {
-      chatsPublisher.publish(context.user.id, {
+      events.publish(context.user.id, {
         key: item.id,
         type: 'delete',
       })

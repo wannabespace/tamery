@@ -69,16 +69,15 @@ export const usageTelemetry = (onUsage: OnUsage): TelemetryOptions => ({
   },
 })
 
-export const createAiUsage = (
+export const createAiUsage = Effect.fn(function* createAiUsage(
   onRecord: (record: AiUsageRecord) => Effect.Effect<void, unknown>
-) => {
+) {
+  const context = yield* Effect.context<never>()
   const persist = (build: Effect.Effect<AiUsageRecord>) =>
     build.pipe(
       Effect.flatMap(onRecord),
       Effect.catchCause((cause) =>
-        Effect.sync(() =>
-          console.error('ai usage record failed', Cause.squash(cause))
-        )
+        Effect.logError('ai usage record failed', Cause.squash(cause))
       )
     )
   const record = (
@@ -121,9 +120,12 @@ export const createAiUsage = (
           cacheWriteTokens: 0,
         })
       ),
+    // WARN: The SDK callback runs outside any runtime: without this context its logs skip the sanitizing logger.
     telemetry: (scope: AiUsageScope) =>
       usageTelemetry((modelId, usage, providerCost, at) =>
-        record(scope, modelId, usage, providerCost, at)
+        record(scope, modelId, usage, providerCost, at).pipe(
+          Effect.provideContext(context)
+        )
       ),
   }
-}
+})

@@ -1,11 +1,12 @@
 import { matchesSearch } from '@tamery/shared/utils'
+import type { z } from 'zod'
 
 import type { tablesAndSchemasType } from '~/core/queries/tables/list'
 
 interface TableInfo {
   name: string
   rowLevelSecurity?: boolean
-  type: (typeof tablesAndSchemasType.infer)['type']
+  type: z.infer<typeof tablesAndSchemasType>['type']
 }
 
 export type TreeRow =

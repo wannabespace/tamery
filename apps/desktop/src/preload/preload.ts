@@ -3,7 +3,6 @@ import type { McpReply, McpRequest, McpSource } from '@tamery/shared/mcp'
 import type { UpdatesStatus } from '@tamery/shared/updates'
 import type { AnyFunction } from '@tamery/shared/utils'
 import { toError } from '@tamery/shared/utils'
-import { Result } from 'better-result'
 import type { Effect } from 'effect'
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 
@@ -112,19 +111,15 @@ ipcRenderer.on('mcp.request', async (event, request: McpRequest) => {
     args: McpRequest['args'],
     onAbort: (listener: () => void) => void
   ) => unknown
-  const result = await Result.tryPromise(() =>
-    Promise.resolve(
-      method(request.args, (listener) => {
-        port.addEventListener('message', listener)
-        port.start()
-      })
-    )
-  )
   reply(
-    result.match<McpReply>({
-      err: ({ cause }) => ({ error: toError(cause).message }),
-      ok: (value) => ({ result: value }),
-    })
+    await Promise.resolve()
+      .then(async (): Promise<McpReply> => ({
+        result: await method(request.args, (listener) => {
+          port.addEventListener('message', listener)
+          port.start()
+        }),
+      }))
+      .catch((error: unknown) => ({ error: toError(error).message }))
   )
 })
 

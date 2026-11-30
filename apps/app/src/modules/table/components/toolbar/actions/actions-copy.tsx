@@ -10,7 +10,7 @@ import {
 } from '@tamery/ui/components/dialog'
 import { Tabs, TabsList, TabsTrigger } from '@tamery/ui/components/tabs'
 import { useQuery } from '@tanstack/react-query'
-import { Result } from 'better-result'
+import { Result } from 'effect'
 import { useState } from 'react'
 import { useSubscription } from 'seitu/react'
 
@@ -167,10 +167,7 @@ export const ActionsCopy = ({
         schema,
         table,
       }),
-  }).match({
-    err: (error) => `-- ${error.message}`,
-    ok: (generated) => generated,
-  })
+  }).pipe(Result.getOrElse(({ message }) => `-- ${message}`))
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange} variant="panel">

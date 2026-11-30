@@ -2,9 +2,9 @@ import { glob, readFile, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import path from 'node:path'
 
-import { type } from 'arktype'
-import { Result } from 'better-result'
-import { parse } from 'yaml'
+import { Effect, Result } from 'effect'
+import { Yaml } from 'effect/encoding'
+import { z } from 'zod'
 
 export interface LocalSkill {
   description: string | null
@@ -26,7 +26,15 @@ const MAX_SKILL_BYTES = 32 * 1024
 
 const FRONTMATTER = /^---\r?\n(?<head>[\s\S]*?)\r?\n---\r?\n?(?<body>[\s\S]*)$/u
 
-const frontmatterType = type({ 'description?': 'string', 'name?': 'string' })
+// WARN: Effect's Yaml keeps a tag in the value (`!!str x`) and applies an unquoted top-level `<<` merge key: tagged values are refused and `<<` is quoted into an ordinary key.
+const untagged = z.string().refine((value) => !value.startsWith('!'))
+
+const MERGE_KEY = /^<<(?=[ \t]*:)/gmu
+
+const frontmatterSchema = z.object({
+  description: untagged.optional(),
+  name: untagged.optional(),
+})
 
 const readSkill = async (
   file: string,
@@ -38,11 +46,12 @@ const readSkill = async (
   }
   const text = await readFile(file, 'utf-8')
   const match = FRONTMATTER.exec(text)
-  const frontmatter = frontmatterType(
-    Result.try(() => parse(match?.groups?.head ?? '')).unwrapOr(null)
+  const frontmatter = frontmatterSchema.safeParse(
+    Result.try(() =>
+      Yaml.parse((match?.groups?.head ?? '').replaceAll(MERGE_KEY, '"<<"'))
+    ).pipe(Result.getOrNull)
   )
-  const { description, name } =
-    frontmatter instanceof type.errors ? {} : frontmatter
+  const { description, name } = frontmatter.success ? frontmatter.data : {}
   return {
     description: description?.trim() || null,
     instructions: (match?.groups?.body ?? text).trim(),
@@ -65,10 +74,13 @@ export const localSkills = {
           glob(path.join(homedir(), source.pattern))
         )
         return Promise.all(
-          files.map(async (file) => {
-            const skill = await Result.tryPromise(() => readSkill(file, source))
-            return skill.unwrapOr(null)
-          })
+          files.map((file) =>
+            Effect.runPromise(
+              Effect.tryPromise(() => readSkill(file, source)).pipe(
+                Effect.orElseSucceed(() => null)
+              )
+            )
+          )
         )
       })
     )

@@ -1,6 +1,6 @@
 import { queryOptions } from '@tanstack/react-query'
-import { type } from 'arktype'
 import type { Kysely } from 'kysely'
+import { z } from 'zod'
 
 import type { ConnectionResource } from '~/core/connection/sync'
 import { createQuery } from '~/core/runtime/query'
@@ -10,7 +10,7 @@ import { resourceRowsQueryKey } from './list'
 import type { ContainsText } from './shape'
 import { fromMongodbDocument, mongodbTextContains, textContains } from './shape'
 
-const rowsType = type('Record<string, unknown>[]')
+const rowsType = z.array(z.record(z.string(), z.unknown()))
 
 interface SearchRowsParams {
   columns: string[]

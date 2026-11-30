@@ -1,6 +1,6 @@
 import { toError } from '@tamery/shared/utils'
 import { useMutation } from '@tanstack/react-query'
-import { Result } from 'better-result'
+import { Cause, Exit } from 'effect'
 import { useState } from 'react'
 import { toast } from 'sonner'
 
@@ -179,20 +179,18 @@ export const useSaveStaged = ({
       return
     }
     setIsCounting(true)
-    const matched = await Result.tryPromise(() =>
-      runtime.runPromise(
-        keyedRowsCountQuery({
-          columns,
-          primaryKeys: keys,
-          schema,
-          table,
-        }).runOn(connectionResource)
-      )
+    const matched = await runtime.runPromiseExit(
+      keyedRowsCountQuery({
+        columns,
+        primaryKeys: keys,
+        schema,
+        table,
+      }).runOn(connectionResource)
     )
     setIsCounting(false)
-    if (matched.isErr()) {
+    if (Exit.isFailure(matched)) {
       toast.error('Failed to save changes', {
-        description: toError(matched.error.cause).message,
+        description: toError(Cause.squash(matched.cause)).message,
       })
     } else if (matched.value < keys.length) {
       toast.error('Failed to save changes', {

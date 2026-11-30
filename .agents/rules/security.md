@@ -57,7 +57,7 @@ Types come from `MachineRouter`, never a copy.
 - Main refuses a start, **Turn on** or address save with a signed-out token; only the recorded account changes the address, and with none, nobody can. Approval defaults to Don't Allow.
 - Renderer calls to machines go through main's `machine.fetch` (`Origin: null`), only to a machine RPC URL.
 - Electron hardening stays: `fuses` off, exit on remote-debugging switches, no navigation off the app, IPC refuses outside frames (`isAppUrl`), sandboxed renderers, an `electron`-only preload, web permissions denied except clipboard and the app page's audio-only microphone (`restrictPermissions`).
-- **Your agent (ACP)** runs from main only: its command list stays on the device and changes only through `addAgent`'s native confirmation. Permission asks answer once-only options, never an always one, and wait for the user even on Auto. Its env drops nothing but `ELECTRON_*`, so never add a Tamery secret to it; its MCP header carries a token `lendToken` revokes with its session, never the saved one. The agent belongs to the chat row (`chats.agent`): `ensureChat` refuses a Tamery turn in its chat, and its turns save through `chats.saveAgentTurn`, which never pays for AI.
+- **Your agent (ACP)** runs from main only: its command list stays on the device and changes only through `addAgent`'s native confirmation. Permission asks offer once-only options and wait for the user even on Auto. Its env drops only `ELECTRON_*`, so never add a Tamery secret to it; its MCP header carries a token `lendToken` revokes with its session, never the saved one. `chats.agent` marks its chat: `ensureChat` refuses a Tamery turn there, and its turns save through `chats.saveAgentTurn`, which never pays for AI.
 
 ## Device key
 
@@ -91,21 +91,21 @@ Types come from `MachineRouter`, never a copy.
 ## Secrets and environment
 
 - Workspace keys live in `workspace_encryption_keys` wrapped by `USER_KEY_SECRET`, other encrypted columns by `ENCRYPTION_SECRET`, never plaintext; local strings use the Device key.
-- **Logs go through `sanitizeLogData`**, driver `error` events through `logDriverError`, never a bare `console.error` (pg-pool's client prints its `password`). Better Auth's `logger` and alert emails too: Drizzle and Postgres errors carry bound values.
+- **Logs go through `sanitizeLogData`**: on the API and proxy, `Effect.log*` with `Effect.annotateLogs` fields, which their runtime's `jsonLogger` sanitizes; driver `error` events through `logDriverError`, never a bare `console.error` (pg-pool's client prints its `password`). Better Auth's `logger` and alert emails too: Drizzle and Postgres errors carry bound values.
 - **Credentialed origins are listed, never suffix-matched** (`@tamery/shared/origins`): the session cookie covers every `*.tamery.app`. The API refuses the share site's origin; `/rpc/*` and the proxy refuse a cookie-carrying request from an unlisted origin (forms still post). A new browser-calling site joins the list.
-- Each app's `env.ts` validates with ArkType. Dev service URLs come from portless (`monorepo.md`); never add them to `.env`.
+- Each app's `env.ts` validates with zod; the API's is `ApiConfig` (`platform/config.ts`, Effect `Config`), secrets `Schema.Redacted` so a log or error prints `<redacted>`. Dev service URLs come from portless (`monorepo.md`); never add them to `.env`.
 - **Production wrapping keys live in Secret Manager** under Cloud KMS; no app code touches KMS. Revoking Secret Manager's service-agent KMS binding stops every new instance booting. Operator steps: `apps/api/SECRETS.md`.
 - **A wrapping key rotates as a keyring**: comma-separated, current first, each ≥ 32 characters with no comma. Rotate straight to `new,old`; a retired key's offline copy outlives every backup under it. Steps: `apps/api/SECRETS.md` → Rotation.
 - **Rotate through `bun run rotate:*`** as the `api-rotate` Cloud Run Job, so no secret passes through a shell; a half-done wrapping-key run is valid, rerun it.
 
 ## Safe storage
 
-- Entries are the user's, never a workspace's: `safe_entries.value` is encrypted with `ENCRYPTION_SECRET` (`rotate:encryption-secret`). A value leaves the server only via `account.safeEntries.values`, called by the window on **Run**; never in a list, message, log or event.
-- The model sees names only and writes `{{safe:Name}}` as a whole value; `core/agent/safe-entries.ts` fills it as a dialect literal only on the way to the driver. The stored, shown and logged statement keeps the placeholder; `prepareWrite` refuses one inside a string or comment, which the fill would cut.
-- The filled statement passes through the Cloud proxy on a Cloud-run connection, and driver errors quote it: the proxy logs a query procedure's status and code only, never its error or body.
+- Entries are per user: `safe_entries.value` is encrypted with `ENCRYPTION_SECRET` (`rotate:encryption-secret`). A value leaves the server only via `account.safeEntries.values`, called by the window on **Run**; never in a list, message, log or event.
+- The model sees names only and writes `{{safe:Name}}` as a whole value; `core/agent/safe-entries.ts` fills it as a dialect literal only on the way to the driver; the stored, shown and logged statement keeps it. `prepareWrite` refuses one inside a string or comment.
+- On a Cloud-run connection the filled statement passes the proxy, and driver errors quote it: the proxy logs a query's status and code only.
 - A placeholder runs only through `execute` on the user's **Run**: `query` and MCP refuse it, Auto and the judge never pass it.
-- **Its result reaches the chat as column names and counts only** (`withhold`): redaction matches the exact value, so a transformed one (base64, `reverse`) passes it. The rows stay in the window's memory for its card.
-- Backstop: window results, errors and the query log hide the value and its literal, keeping the error's class; `persistToolOutputs` hides every value of the user before storing.
+- **Its result reaches the chat as column names and counts only** (`withhold`): redaction matches the exact value, so a transformed one (base64) passes it. Rows stay in the window for its card.
+- Backstop: window results, errors and the query log hide the value and its literal; `persistToolOutputs` hides every value of the user before storing.
 
 ## Chat to chat
 

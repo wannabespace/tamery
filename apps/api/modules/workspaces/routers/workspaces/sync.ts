@@ -1,5 +1,6 @@
 import { workspaces as workspacesTable } from '@tamery/db/schema'
 import { Schema } from 'effect'
+import type { z } from 'zod'
 
 import { authMiddleware, orpc } from '~/orpc'
 import { idIn, syncDiff } from '~/orpc/lib/sync'
@@ -32,7 +33,7 @@ export const sync = orpc
         versions: workspaces.versions(userId),
       },
     })
-    const syncResult: typeof output.infer = []
+    const syncResult: z.infer<typeof output> = []
 
     for (const item of updatedItems) {
       syncResult.push({ type: 'update', value: item })

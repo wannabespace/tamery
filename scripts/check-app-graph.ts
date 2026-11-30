@@ -9,7 +9,10 @@ const root = path.join(import.meta.dirname, '..')
 const src = path.join(root, 'apps/app/src')
 const routes = path.join(src, 'routes')
 const DATABASE = path.join(src, 'lib/database.ts')
-const ARKTYPE_CONFIG = '@tamery/shared/arktype-config'
+const ZOD = 'zod'
+const EFFECT = /^(?:effect|@effect\/[^/]+)(?:\/|$)/u
+const APP_SRC = /^.*\/apps\/[^/]+\/src(?=\/)/u
+const EFFECT_FREE_APPS = ['main', 'share']
 const MONACO = /^(?:monaco-editor|@tamery\/monaco)(?:\/|$)/u
 const SCRIPT = /\.[cm]?[jt]sx?$/u
 const CANDIDATES = ['', '.ts', '.tsx', '/index.ts', '/index.tsx']
@@ -72,7 +75,8 @@ const resolve = (specifier: string, from: string) => {
     return findFile(path.resolve(path.dirname(from), specifier))
   }
   if (specifier.startsWith('~/')) {
-    return findFile(path.join(src, specifier.slice(2)))
+    const appSrc = APP_SRC.exec(from)?.[0]
+    return appSrc ? findFile(path.join(appSrc, specifier.slice(2))) : null
   }
   return specifier.startsWith('@tamery/') ? resolveWorkspace(specifier) : null
 }
@@ -183,12 +187,14 @@ const staticImports = (file: string, splitRoutes: boolean) => {
 }
 
 const findPath = (
-  start: string,
+  starts: string[],
   isTarget: (specifier: string, file: string | null) => boolean,
   splitRoutes: boolean
 ) => {
-  const parents = new Map<string, string | null>([[start, null]])
-  const queue = [start]
+  const parents = new Map<string, string | null>(
+    starts.map((start) => [start, null])
+  )
+  const queue = [...starts]
   for (const file of queue) {
     for (const specifier of staticImports(file, splitRoutes)) {
       const target = resolve(specifier, file)
@@ -216,7 +222,7 @@ const isMonaco = (specifier: string) => MONACO.test(specifier)
 
 const startupProblems = ['main.tsx', 'routeTree.gen.ts'].flatMap((entry) => {
   const chain = findPath(
-    path.join(src, entry),
+    [path.join(src, entry)],
     (specifier, file) => isMonaco(specifier) || file === DATABASE,
     true
   )
@@ -227,19 +233,36 @@ const startupProblems = ['main.tsx', 'routeTree.gen.ts'].flatMap((entry) => {
 
 const layoutProblems = [...new Bun.Glob('**/_*.tsx').scanSync(routes)].flatMap(
   (layout) => {
-    const chain = findPath(path.join(routes, layout), isMonaco, false)
+    const chain = findPath([path.join(routes, layout)], isMonaco, false)
     return chain ? [`a layout statically reaches Monaco: ${chain}`] : []
   }
 )
 
 const entryProblems = staticImports(path.join(src, 'entry.ts'), false)
-  .filter((specifier) => specifier !== ARKTYPE_CONFIG)
+  .filter((specifier) => specifier !== ZOD)
   .map(
     (specifier) =>
-      `apps/app/src/entry.ts statically imports ${specifier}; only ${ARKTYPE_CONFIG} may run before configure()`
+      `apps/app/src/entry.ts statically imports ${specifier}; only ${ZOD} may run before z.config()`
   )
 
-const problems = [...startupProblems, ...layoutProblems, ...entryProblems]
+const effectProblems = EFFECT_FREE_APPS.flatMap((app) => {
+  const appSrc = path.join(root, 'apps', app, 'src')
+  const chain = findPath(
+    [...new Bun.Glob('**/*.{ts,tsx}').scanSync(appSrc)].map((file) =>
+      path.join(appSrc, file)
+    ),
+    (specifier) => EFFECT.test(specifier),
+    false
+  )
+  return chain ? [`apps/${app} statically reaches effect: ${chain}`] : []
+})
+
+const problems = [
+  ...startupProblems,
+  ...layoutProblems,
+  ...entryProblems,
+  ...effectProblems,
+]
 
 if (problems.length > 0) {
   process.stderr.write(`${problems.join('\n')}\n`)

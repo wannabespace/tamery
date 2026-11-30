@@ -8,7 +8,7 @@ import { FieldSeparator, FieldSet } from '@tamery/ui/components/field'
 import { Form, useAppForm } from '@tamery/ui/components/tanstack-form'
 import { useIsMutating, useMutation } from '@tanstack/react-query'
 import { getRouteApi, useRouter } from '@tanstack/react-router'
-import { type } from 'arktype'
+import { z } from 'zod'
 
 import { authClient, getLastUsedLoginMethod } from '~/lib/auth'
 import { orpc } from '~/lib/orpc'
@@ -19,8 +19,8 @@ import { sendSignInCode } from '../-lib/sign-in'
 
 const { useSearch } = getRouteApi('/_auth')
 
-const emailSchema = type({
-  email: type('string.email').configure({ message: 'Invalid email address' }),
+const emailSchema = z.object({
+  email: z.email({ error: 'Invalid email address' }),
 })
 
 const SOCIAL_PROVIDERS = [

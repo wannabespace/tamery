@@ -4,7 +4,7 @@ import { guessConnection } from '@tamery/connection/guess'
 import { ConnectionType } from '@tamery/shared/enums/connection-type'
 import { isMac } from '@tamery/ui/lib/os'
 import { useLocation } from '@tanstack/react-router'
-import { Result } from 'better-result'
+import { Effect, Result } from 'effect'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
@@ -93,16 +93,18 @@ export const usePasteConnection = ({
   const onRead = useEffectEvent(read)
 
   const readClipboard = async () => {
-    const clipboard = await Result.tryPromise(() =>
-      navigator.clipboard.readText()
+    const clipboard = await Effect.runPromise(
+      Effect.tryPromise(() => navigator.clipboard.readText()).pipe(
+        Effect.result
+      )
     )
-    if (clipboard.isErr()) {
+    if (Result.isFailure(clipboard)) {
       toast(
         `Couldn't read the clipboard. Press ${isMac ? '⌘V' : 'Ctrl+V'} instead.`
       )
       return
     }
-    read(clipboard.value, 'clipboard')
+    read(clipboard.success, 'clipboard')
   }
 
   const onPasteEvent = useEffectEvent((event: ClipboardEvent) => {

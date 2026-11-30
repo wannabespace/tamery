@@ -5,8 +5,7 @@ import { sharePage, shareToken } from '@tamery/shared/share'
 import { valueToText } from '@tamery/shared/value-text'
 import { notFound } from '@tanstack/react-router'
 import { createServerFn } from '@tanstack/react-start'
-import { type } from 'arktype'
-import { Result } from 'better-result'
+import { z } from 'zod'
 
 import { proxy } from './proxy'
 import { unlockToken } from './share.server'
@@ -34,7 +33,7 @@ const cellText = (value: unknown, kind: ColumnKind | null) => {
 }
 
 export const getShare = createServerFn({ method: 'GET' })
-  .validator(type({ id: 'string', page: sharePage }))
+  .validator(z.object({ id: z.string(), page: sharePage }))
   .handler(async ({ data }) => {
     const { data: share, definedError } = await safe(
       proxy.shares.rows({ ...data, token: unlockToken.get(data.id) })
@@ -55,7 +54,7 @@ export const getShare = createServerFn({ method: 'GET' })
   })
 
 export const getShareInfo = createServerFn({ method: 'GET' })
-  .validator(type({ id: 'string' }))
+  .validator(z.object({ id: z.string() }))
   .handler(async ({ data }) => {
     const { data: info, definedError } = await safe(
       proxy.shares.info({ id: data.id, token: unlockToken.get(data.id) })
@@ -79,21 +78,24 @@ export const getShareInfo = createServerFn({ method: 'GET' })
   })
 
 const rememberUnlock = createServerFn({ method: 'POST' })
-  .validator(type({ id: 'string', token: shareToken }))
+  .validator(z.object({ id: z.string(), token: shareToken }))
   .handler(({ data }) => {
     unlockToken.set(data.id, data.token)
   })
 
 // WARN: Call from the browser, never a server function: the proxy locks out wrong guesses by the caller's address.
-export const unlockShare = async (data: { id: string; password: string }) => {
+export const unlockShare = async (data: {
+  id: string
+  password: string
+}): Promise<string | null> => {
   const { data: unlocked, definedError } = await safe(proxy.shares.unlock(data))
 
   if (!unlocked) {
-    return Result.err(definedError?.message ?? UNAVAILABLE)
+    return definedError?.message ?? UNAVAILABLE
   }
 
   if (unlocked.token) {
     await rememberUnlock({ data: { id: data.id, token: unlocked.token } })
   }
-  return Result.ok()
+  return null
 }

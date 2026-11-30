@@ -1,53 +1,20 @@
-import { RedisRateLimiter } from '@orpc/ratelimit/redis'
 import { subscriptions, subscriptionSeats } from '@tamery/db/schema'
 import { and, eq } from 'drizzle-orm'
-import { Effect, Schema, SchemaTransformation } from 'effect'
-import isEmail from 'validator/lib/isEmail.js'
+import { Effect, Schema } from 'effect'
+import { RateLimiter } from 'effect/persistence'
 import normalizeEmail from 'validator/lib/normalizeEmail.js'
+import { z } from 'zod'
 
-import { env } from '~/env'
-import { sendEmail } from '~/lib/resend'
+import { Emails } from '~/lib/resend'
 import { authMiddleware, orpc } from '~/orpc'
+import { ApiConfig } from '~/platform/config'
 import { Db } from '~/platform/db'
-import { Redis } from '~/platform/redis'
 
 import {
   getAssignableSeats,
   OWNER_SEATS,
   Subscriptions,
 } from '../../../subscription'
-
-const DAY_MS = 24 * 60 * 60 * 1000
-
-const seatEmail = Schema.String.pipe(
-  Schema.decodeTo(
-    Schema.String.check(
-      Schema.makeFilter((value: string) => isEmail(value), {
-        expected: 'an email address',
-      })
-    ),
-    SchemaTransformation.transform({
-      decode: (value) => value.trim().toLowerCase(),
-      encode: (value) => value,
-    })
-  )
-)
-
-const seatEmailLimits = Effect.gen(function* makeSeatEmailLimits() {
-  const redis = yield* Redis
-  return {
-    byOwner: new RedisRateLimiter(redis, {
-      maxRequests: 20,
-      prefix: 'team-seat-email:owner:',
-      window: DAY_MS,
-    }),
-    byRecipient: new RedisRateLimiter(redis, {
-      maxRequests: 3,
-      prefix: 'team-seat-email:recipient:',
-      window: DAY_MS,
-    }),
-  }
-})
 
 const getOwnTeam = (userId: string) =>
   Effect.andThen(Subscriptions, (service) => service.get(userId)).pipe(
@@ -68,19 +35,17 @@ const list = orpc.use(authMiddleware).effect(function* listHandler({
   }
 
   return yield* Effect.andThen(Db, (db) =>
-    db.use((query) =>
-      query
-        .select({ email: subscriptionSeats.email, id: subscriptionSeats.id })
-        .from(subscriptionSeats)
-        .where(eq(subscriptionSeats.subscriptionId, team.id))
-        .orderBy(subscriptionSeats.id)
-    )
+    db
+      .select({ email: subscriptionSeats.email, id: subscriptionSeats.id })
+      .from(subscriptionSeats)
+      .where(eq(subscriptionSeats.subscriptionId, team.id))
+      .orderBy(subscriptionSeats.id)
   )
 })
 
 const add = orpc
   .use(authMiddleware)
-  .input(Schema.Struct({ email: seatEmail }))
+  .input(z.object({ email: z.string().trim().toLowerCase().pipe(z.email()) }))
   .errors({
     BAD_REQUEST: { message: 'You already have a seat on your own plan.' },
     CONFLICT: {
@@ -108,28 +73,25 @@ const add = orpc
       return yield* Effect.fail(errors.NOT_FOUND())
     }
 
-    const seatEmails = yield* seatEmailLimits
+    const limiter = yield* RateLimiter.RateLimiter
     const db = yield* Db
-    const inserted = yield* db.transaction(
+    const config = yield* ApiConfig
+    const inserted = yield* db.transaction(() =>
       Effect.gen(function* assignSeat() {
-        const [locked] = yield* db.use((query) =>
-          query
-            .select({
-              plan: subscriptions.plan,
-              seats: subscriptions.seats,
-              status: subscriptions.status,
-            })
-            .from(subscriptions)
-            .where(eq(subscriptions.id, team.id))
-            .for('update')
-        )
+        const [locked] = yield* db
+          .select({
+            plan: subscriptions.plan,
+            seats: subscriptions.seats,
+            status: subscriptions.status,
+          })
+          .from(subscriptions)
+          .where(eq(subscriptions.id, team.id))
+          .for('update')
 
-        const assigned = yield* db.use((query) =>
-          query
-            .select({ normalizedEmail: subscriptionSeats.normalizedEmail })
-            .from(subscriptionSeats)
-            .where(eq(subscriptionSeats.subscriptionId, team.id))
-        )
+        const assigned = yield* db
+          .select({ normalizedEmail: subscriptionSeats.normalizedEmail })
+          .from(subscriptionSeats)
+          .where(eq(subscriptionSeats.subscriptionId, team.id))
 
         if (assigned.some((seat) => seat.normalizedEmail === normalizedEmail)) {
           return false
@@ -162,22 +124,31 @@ const add = orpc
           )
         }
 
-        const [byOwner, byRecipient] = yield* Effect.promise(() =>
-          Promise.all([
-            seatEmails.byOwner.limit(user.id),
-            seatEmails.byRecipient.limit(normalizedEmail),
-          ])
+        const allowed = yield* Effect.all(
+          [
+            { key: `team-seat-email:owner:${user.id}`, limit: 20 },
+            { key: `team-seat-email:recipient:${normalizedEmail}`, limit: 3 },
+          ].map((seatEmails) =>
+            limiter.consume({ ...seatEmails, window: '1 day' }).pipe(
+              Effect.as(true),
+              Effect.catchReason(
+                'RateLimiterError',
+                'RateLimitExceeded',
+                () => Effect.succeed(false),
+                (reason) => Effect.die(reason)
+              )
+            )
+          ),
+          { concurrency: 'unbounded' }
         )
 
-        if (!byOwner.success || !byRecipient.success) {
+        if (allowed.includes(false)) {
           return yield* Effect.fail(errors.TOO_MANY_REQUESTS())
         }
 
-        yield* db.use((query) =>
-          query
-            .insert(subscriptionSeats)
-            .values({ email, normalizedEmail, subscriptionId: team.id })
-        )
+        yield* db
+          .insert(subscriptionSeats)
+          .values({ email, normalizedEmail, subscriptionId: team.id })
 
         return true
       })
@@ -187,17 +158,16 @@ const add = orpc
       return { alreadyAssigned: true, emailed: false }
     }
 
-    const emailed = yield* Effect.promise(() =>
-      sendEmail({
-        props: {
-          ownerEmail: user.email,
-          url: `${env.MAIN_URL}/account/plan`,
-        },
-        subject: 'You have a seat on a Tamery Team plan',
-        template: 'TeamSeat',
-        to: email,
-      })
-    )
+    const emails = yield* Emails
+    const emailed = yield* emails.send({
+      props: {
+        ownerEmail: user.email,
+        url: `${config.MAIN_URL}/account/plan`,
+      },
+      subject: 'You have a seat on a Tamery Team plan',
+      template: 'TeamSeat',
+      to: email,
+    })
 
     return { alreadyAssigned: false, emailed }
   })
@@ -213,16 +183,14 @@ const remove = orpc
     }
 
     yield* Effect.andThen(Db, (db) =>
-      db.use((query) =>
-        query
-          .delete(subscriptionSeats)
-          .where(
-            and(
-              eq(subscriptionSeats.id, input.id),
-              eq(subscriptionSeats.subscriptionId, team.id)
-            )
+      db
+        .delete(subscriptionSeats)
+        .where(
+          and(
+            eq(subscriptionSeats.id, input.id),
+            eq(subscriptionSeats.subscriptionId, team.id)
           )
-      )
+        )
     )
   })
 

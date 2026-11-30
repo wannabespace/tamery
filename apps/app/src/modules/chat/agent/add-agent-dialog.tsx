@@ -12,7 +12,7 @@ import {
 } from '@tamery/ui/components/dialog'
 import { Form, useAppForm } from '@tamery/ui/components/tanstack-form'
 import { useMutation } from '@tanstack/react-query'
-import { type } from 'arktype'
+import { z } from 'zod'
 
 import { posthog } from '~/lib/posthog'
 import { queryClient } from '~/lib/query-client'
@@ -47,9 +47,9 @@ const AddAgentForm = ({ onAdded }: { onAdded: () => void }) => {
     defaultValues: { command: '', name: '' },
     onSubmit: ({ value }) => mutate(value),
     validators: {
-      onChange: type({
-        command: type(/\S/u).configure({ message: 'Enter the command.' }),
-        name: type(/\S/u).configure({ message: 'Name the agent.' }),
+      onChange: z.object({
+        command: z.string().regex(/\S/u, { error: 'Enter the command.' }),
+        name: z.string().regex(/\S/u, { error: 'Name the agent.' }),
       }),
     },
   })

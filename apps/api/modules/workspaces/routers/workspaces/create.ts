@@ -14,7 +14,8 @@ export const create = orpc
     const workspaces = yield* Workspaces
     const workspace = yield* workspaces.create(context.user.id, input.name)
 
-    publisher.publish(context.user.id, {
+    const events = yield* publisher
+    events.publish(context.user.id, {
       type: 'insert',
       value: workspace,
     })

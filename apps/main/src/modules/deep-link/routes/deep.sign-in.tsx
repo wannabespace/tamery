@@ -7,7 +7,7 @@ import {
   redirect,
   useNavigate,
 } from '@tanstack/react-router'
-import { type } from 'arktype'
+import { z } from 'zod'
 
 import { orpc } from '~/lib/orpc'
 
@@ -76,9 +76,9 @@ const ConfirmSignIn = () => {
 
 export const Route = createFileRoute('/deep/sign-in')({
   component: ConfirmSignIn,
-  validateSearch: type({
-    codeChallenge: 'string',
-    type: '"web" | "desktop" | "cli" = "desktop"',
+  validateSearch: z.object({
+    codeChallenge: z.string(),
+    type: z.enum(['web', 'desktop', 'cli']).default('desktop'),
   }),
   beforeLoad: ({ context, search }) => {
     if (!context.session) {

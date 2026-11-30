@@ -2,8 +2,6 @@ import { beforeEach, expect, mock, test } from 'bun:test'
 
 import { Context, Effect, Layer, ManagedRuntime } from 'effect'
 
-mock.module('~/env', () => ({ env: {}, nodeEnv: 'test' }))
-mock.module('~/lib/resend', () => ({ sendEmail: () => Promise.resolve(true) }))
 mock.module('./publishers', () => ({
   chatsMessagesPartsPublisher: { publish: mock() },
   chatsMessagesPublisher: { publish: mock() },

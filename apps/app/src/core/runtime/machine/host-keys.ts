@@ -1,7 +1,8 @@
 import type { MachineId, machineHostKey } from '@tamery/shared/machine'
 import { createStore } from 'seitu'
+import type { z } from 'zod'
 
-type MachineHostKey = typeof machineHostKey.infer
+type MachineHostKey = z.infer<typeof machineHostKey>
 
 interface HostKeyQuestion {
   answer: (trusted: boolean) => void

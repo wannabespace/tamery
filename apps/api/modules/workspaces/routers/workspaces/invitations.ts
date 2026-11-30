@@ -22,24 +22,22 @@ export const invitations = orpc
     const db = yield* Db
     const inviters =
       pending.length > 0
-        ? yield* db.use((query) =>
-            query
-              .select({ id: users.id, name: users.name })
-              .from(users)
-              .where(
-                inArray(
-                  users.id,
-                  pending.map((invitation) => invitation.inviterId)
-                )
+        ? yield* db
+            .select({ id: users.id, name: users.name })
+            .from(users)
+            .where(
+              inArray(
+                users.id,
+                pending.map((invitation) => invitation.inviterId)
               )
-          )
+            )
         : []
 
     return pending.map(({ id, inviterId, organizationName, role }) => ({
       id,
       inviterName:
         inviters.find((inviter) => inviter.id === inviterId)?.name ?? null,
-      role: invitableRole.assert(role),
+      role: invitableRole.parse(role),
       workspaceName: organizationName,
     }))
   })

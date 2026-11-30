@@ -1,8 +1,8 @@
 import { expect, mock, test } from 'bun:test'
 
 import { Dialect } from '@tamery/shared/enums/connection-type'
-import { type } from 'arktype'
 import { Effect, Fiber, Layer, ManagedRuntime } from 'effect'
+import { z } from 'zod'
 
 import type { ConnectionResource } from '~/core/connection/sync'
 
@@ -37,7 +37,7 @@ test('retries a read that failed with a bare fetch failure', async () => {
 
   expect(
     await Effect.runPromise(
-      createQuery({ query, type: type('number') }).run(params)
+      createQuery({ query, type: z.number() }).run(params)
     )
   ).toBe(1)
   expect(run).toHaveBeenCalledTimes(2)
@@ -76,14 +76,14 @@ test('an interrupted run returns only once its statement has stopped', async () 
 test('a cancelled waiter leaves the reconnecting run its slot', async () => {
   const { query } = failOnce()
   const first = Effect.runPromise(
-    createQuery({ query, type: type('number') }).run(params)
+    createQuery({ query, type: z.number() }).run(params)
   )
   while (!reconnecting.get()[params.connectionString]) {
     // oxlint-disable-next-line no-await-in-loop -- polling the store
     await Bun.sleep(1)
   }
   const waiter = Effect.runFork(
-    createQuery({ query, type: type('number') }).run(params)
+    createQuery({ query, type: z.number() }).run(params)
   )
   await Bun.sleep(1)
   await Effect.runPromise(Fiber.interrupt(waiter))

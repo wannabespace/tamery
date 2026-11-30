@@ -1,8 +1,7 @@
 import type { AppUIMessage } from '@tamery/ai/message'
 import { pick } from '@tamery/shared/utils'
 import { validateUIMessages } from 'ai'
-import { type } from 'arktype'
-import { Effect } from 'effect'
+import { Effect, Schema } from 'effect'
 
 import { aiPermissionsMiddleware, orpc } from '~/orpc'
 import { requirePermission } from '~/orpc/permissions'
@@ -20,7 +19,12 @@ const ANSWER_PARTS = new Set([
   'text',
 ])
 
-const agentMetadata = type({ 'finishedAt?': 'number', 'startedAt?': 'number' })
+const agentMetadata = Schema.toStandardSchemaV1(
+  Schema.Struct({
+    finishedAt: Schema.optional(Schema.Number),
+    startedAt: Schema.optional(Schema.Number),
+  })
+)
 
 const holdsOnly = (message: AppUIMessage, types: Set<string>) =>
   message.parts.every((part) => types.has(part.type))
@@ -29,11 +33,14 @@ const holdsOnly = (message: AppUIMessage, types: Set<string>) =>
 export const saveAgentTurn = orpc
   .use(aiPermissionsMiddleware)
   .input(
-    type({
+    Schema.Struct({
       agent: chatAgent,
-      chatId: 'string.uuid.v7',
-      connectionResourceId: 'string.uuid.v7',
-      messages: '1 <= object[] <= 2',
+      chatId: Schema.String.check(Schema.isUUID(7)),
+      connectionResourceId: Schema.String.check(Schema.isUUID(7)),
+      messages: Schema.Array(Schema.Unknown).check(
+        Schema.isMinLength(1),
+        Schema.isMaxLength(2)
+      ),
     })
   )
   .errors({
@@ -71,7 +78,7 @@ export const saveAgentTurn = orpc
     })
     const persist = yield* ChatPersist
     const db = yield* Db
-    yield* db.transaction(
+    yield* db.transaction(() =>
       Effect.gen(function* saveTurn() {
         yield* persist.truncateFrom({ ...owner, messageId: asked.id })
         yield* persist.persistMessage({ ...owner, message: asked })

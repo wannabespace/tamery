@@ -1,7 +1,7 @@
 import type { WorkspaceRole } from '@tamery/shared/workspace'
 import { defineRelationsPart } from 'drizzle-orm'
-import { createSelectSchema } from 'drizzle-orm/arktype'
 import * as d from 'drizzle-orm/pg-core'
+import { createSelectSchema } from 'drizzle-orm/zod'
 
 import { baseTable } from '../base-table'
 

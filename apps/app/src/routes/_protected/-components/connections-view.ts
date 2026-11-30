@@ -1,5 +1,5 @@
-import { type } from 'arktype'
 import { createWebStorageValue } from 'seitu/web'
+import { z } from 'zod'
 
 export const sortOptions = [
   { value: 'date-desc', label: 'Date (newest first)' },
@@ -11,7 +11,7 @@ export const sortOptions = [
 export const sortValue = createWebStorageValue({
   type: 'localStorage',
   key: 'connections-list-sort',
-  schema: type('string' as type.cast<(typeof sortOptions)[number]['value']>),
+  schema: z.string().pipe(z.custom<(typeof sortOptions)[number]['value']>()),
   defaultValue: 'date-desc',
 })
 
@@ -24,6 +24,6 @@ export const groupOptions = [
 export const groupValue = createWebStorageValue({
   type: 'localStorage',
   key: 'connections-list-group',
-  schema: type('string' as type.cast<(typeof groupOptions)[number]['value']>),
+  schema: z.string().pipe(z.custom<(typeof groupOptions)[number]['value']>()),
   defaultValue: 'label',
 })

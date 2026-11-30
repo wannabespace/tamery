@@ -1,6 +1,6 @@
-import { type } from 'arktype'
 import { memoize } from 'memoza'
 import { createWebStorageValue } from 'seitu/web'
+import { z } from 'zod'
 
 import { posthog } from '~/lib/posthog'
 
@@ -8,7 +8,7 @@ export const loggerOpen = memoize((resourceId: string) =>
   createWebStorageValue({
     defaultValue: false,
     key: `query-logger-open-${resourceId}`,
-    schema: type('boolean'),
+    schema: z.boolean(),
     type: 'localStorage',
   })
 )

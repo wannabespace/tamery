@@ -2,8 +2,8 @@ import {
   EDITOR_ROLES,
   isDefaultWorkspaceMetadata,
 } from '@tamery/shared/workspace'
-import { type } from 'arktype'
 import { createWebStorageValue } from 'seitu/web'
+import { z } from 'zod'
 
 import type { Workspace } from './sync'
 
@@ -19,7 +19,7 @@ export const workspaceSelection = {
   id: createWebStorageValue({
     defaultValue: null,
     key: 'tamery.active-workspace-id',
-    schema: type('string | null'),
+    schema: z.string().nullable(),
     type: 'localStorage',
   }),
   resolve: (workspaces: Workspace[], activeId: string | null) =>

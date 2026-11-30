@@ -2,14 +2,19 @@ import { glob } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import path from 'node:path'
 
-import { type } from 'arktype'
-import { Effect, Option } from 'effect'
+import { Effect, Option, Schema } from 'effect'
 import { XMLParser } from 'fast-xml-parser'
 
 import { guessConnection } from '../guess'
 import { appDataDir } from './app-data'
 import { Keychain, keychainUnlock } from './keychain'
-import { finderFailed, parse, readText, validEntries } from './local-database'
+import {
+  decode,
+  finderFailed,
+  parse,
+  readText,
+  validEntries,
+} from './local-database'
 import type { Finder } from './local-database'
 
 const DATA_SOURCE_FILES = [
@@ -25,29 +30,31 @@ const parser = new XMLParser({
   parseTagValue: false,
 })
 
-const fileSchema = type({
-  project: { component: type({ 'data-source?': 'unknown[]' }).array() },
+const fileSchema = Schema.Struct({
+  project: Schema.Struct({
+    component: Schema.Array(
+      Schema.Struct({
+        'data-source': Schema.optional(Schema.Array(Schema.Unknown)),
+      })
+    ),
+  }),
 })
 
-const dataSourceSchema = type({
-  'jdbc-url?': 'string',
-  name: 'string',
-  'user-name?': 'string',
-  'uuid?': 'string',
+const dataSourceSchema = Schema.Struct({
+  'jdbc-url': Schema.optional(Schema.String),
+  name: Schema.String,
+  'user-name': Schema.optional(Schema.String),
+  uuid: Schema.optional(Schema.String),
 })
 
 const dataSourcesIn = (file: string) =>
   readText(file).pipe(
-    Effect.andThen((contents) =>
-      parse(() =>
-        validEntries(
-          dataSourceSchema,
-          fileSchema
-            .assert(parser.parse(contents))
-            .project.component.flatMap(
-              (component) => component['data-source'] ?? []
-            )
-        )
+    Effect.andThen((contents) => parse(() => parser.parse(contents))),
+    Effect.andThen(decode(fileSchema)),
+    Effect.map(({ project }) =>
+      validEntries(
+        dataSourceSchema,
+        project.component.flatMap((component) => component['data-source'] ?? [])
       )
     )
   )

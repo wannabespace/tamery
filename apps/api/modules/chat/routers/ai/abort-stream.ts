@@ -13,12 +13,10 @@ export const abortStream = orpc
   .effect(function* abortStreamHandler({ context, input }) {
     yield* requirePermission('ai.chat.use')
     const db = yield* Db
-    const owned = yield* db.use((query) =>
-      query.query.chats.findFirst({
-        columns: { id: true },
-        where: { id: { eq: input.chatId }, userId: { eq: context.user.id } },
-      })
-    )
+    const owned = yield* db.query.chats.findFirst({
+      columns: { id: true },
+      where: { id: { eq: input.chatId }, userId: { eq: context.user.id } },
+    })
 
     if (!owned) {
       return

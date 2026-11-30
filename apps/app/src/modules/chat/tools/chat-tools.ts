@@ -5,7 +5,7 @@ import type { ChatTools } from '@tamery/ai/tools'
 import { SKIPPED } from '@tamery/ai/tools'
 import { toError } from '@tamery/shared/utils'
 import type { ChatOnToolCallCallback } from 'ai'
-import { Result } from 'better-result'
+import { Effect, Result } from 'effect'
 
 import { agentDatabase } from '~/core/agent/database'
 import { getCollections } from '~/core/collections'
@@ -196,23 +196,25 @@ const read = async (
     })
     return
   }
-  const result = await Result.tryPromise(() =>
-    toolCallClaims.keep(chat.id, toolCall, (lease) =>
-      addReadOutput(
-        chat,
-        toolCall,
-        AbortSignal.any([getSignal(chat.id), lease]),
-        connectionResourceId
+  const result = await Effect.runPromise(
+    Effect.tryPromise(() =>
+      toolCallClaims.keep(chat.id, toolCall, (lease) =>
+        addReadOutput(
+          chat,
+          toolCall,
+          AbortSignal.any([getSignal(chat.id), lease]),
+          connectionResourceId
+        )
       )
-    )
+    ).pipe(Effect.result)
   )
   posthog.capture('ai_chat_tool_run', {
-    success: result.isOk(),
+    success: Result.isSuccess(result),
     tool: toolCall.toolName,
   })
-  if (result.isErr()) {
+  if (Result.isFailure(result)) {
     void chat.addToolOutput({
-      errorText: toError(result.error.cause).message,
+      errorText: toError(result.failure.cause).message,
       state: 'output-error',
       tool: toolCall.toolName,
       toolCallId: toolCall.toolCallId,
@@ -345,12 +347,14 @@ export const chatToolRuns = {
       })
       return
     }
-    const result = await Result.tryPromise(async () => {
-      const { run } = await agentDatabase.prepareWrite(input)
-      return run(getSignal(chat.id))
-    })
-    if (result.isErr()) {
-      const error = toError(result.error.cause)
+    const result = await Effect.runPromise(
+      Effect.tryPromise(async () => {
+        const { run } = await agentDatabase.prepareWrite(input)
+        return run(getSignal(chat.id))
+      }).pipe(Effect.result)
+    )
+    if (Result.isFailure(result)) {
+      const error = toError(result.failure.cause)
       void chat.addToolOutput({
         errorText: error.message,
         state: 'output-error',
@@ -360,7 +364,7 @@ export const chatToolRuns = {
       throw error
     }
     void chat.addToolOutput({
-      output: result.value,
+      output: result.success,
       tool: 'execute',
       toolCallId,
     })
