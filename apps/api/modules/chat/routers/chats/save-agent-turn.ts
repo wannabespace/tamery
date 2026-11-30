@@ -63,13 +63,15 @@ export const saveAgentTurn = orpc
       return yield* Effect.fail(errors.BAD_REQUEST())
     }
     const owner = { chatId: input.chatId, userId: context.user.id }
-    yield* (yield* ChatSession).ensureChat({
+    const chatSession = yield* ChatSession
+    yield* chatSession.ensureChat({
       ...owner,
       agent: input.agent,
       connectionResourceId: input.connectionResourceId,
     })
     const persist = yield* ChatPersist
-    yield* (yield* Db).transaction(
+    const db = yield* Db
+    yield* db.transaction(
       Effect.gen(function* saveTurn() {
         yield* persist.truncateFrom({ ...owner, messageId: asked.id })
         yield* persist.persistMessage({ ...owner, message: asked })

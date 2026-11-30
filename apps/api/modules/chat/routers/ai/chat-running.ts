@@ -24,5 +24,9 @@ export const chatRunning = orpc
         },
       })
     )
-    return !!owned && (yield* (yield* ChatStream).isRunning(input.chatId))
+    if (!owned) {
+      return false
+    }
+    const chatStream = yield* ChatStream
+    return yield* chatStream.isRunning(input.chatId)
   })
