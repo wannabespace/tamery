@@ -84,6 +84,7 @@ const make = Effect.gen(function* makeCredits() {
         )
     )
 
+  // WARN: Uninterruptible: a disconnect between claiming the attempt and charging or releasing it would block every later auto top-up.
   const topUpAutomatically = Effect.fn(function* topUpAutomatically(
     userId: string
   ) {
@@ -146,7 +147,7 @@ const make = Effect.gen(function* makeCredits() {
     if (!(intent && ['processing', 'succeeded'].includes(intent.status))) {
       yield* failAutoTopUp(userId, attemptId)
     }
-  })
+  }, Effect.uninterruptible)
 
   const hold = Effect.fn(function* hold(userId: string, callId: string) {
     const key = paidCallsKey(userId)

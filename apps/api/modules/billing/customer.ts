@@ -5,6 +5,7 @@ import type { Stripe as StripeClient } from 'stripe'
 
 import type { Db } from '~/platform/db'
 
+// WARN: Uninterruptible: a disconnect after the customer is created would orphan it, and the next call would create another.
 export const getStripeCustomerId = Effect.fn(function* getStripeCustomerId(
   db: Db['Service'],
   client: StripeClient,
@@ -33,4 +34,4 @@ export const getStripeCustomerId = Effect.fn(function* getStripeCustomerId(
       .where(eq(users.id, user.id))
   )
   return customer.id
-})
+}, Effect.uninterruptible)
