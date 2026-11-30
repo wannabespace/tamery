@@ -1,5 +1,5 @@
 import { workspaces as workspacesTable } from '@tamery/db/schema'
-import { Effect, Schema } from 'effect'
+import { Schema } from 'effect'
 
 import { authMiddleware, orpc } from '~/orpc'
 import { idIn, syncDiff } from '~/orpc/lib/sync'
@@ -25,18 +25,13 @@ export const sync = orpc
   .effect(function* syncHandler({ context, input }) {
     const workspaces = yield* Workspaces
     const userId = context.user.id
-    const { updatedItems, newItems, missingIds } = yield* Effect.promise(() =>
-      syncDiff({
-        input,
-        queries: {
-          rows: (ids) =>
-            Effect.runPromise(
-              workspaces.rows(userId, idIn(workspacesTable.id, ids))
-            ),
-          versions: () => Effect.runPromise(workspaces.versions(userId)),
-        },
-      })
-    )
+    const { updatedItems, newItems, missingIds } = yield* syncDiff({
+      input,
+      queries: {
+        rows: (ids) => workspaces.rows(userId, idIn(workspacesTable.id, ids)),
+        versions: workspaces.versions(userId),
+      },
+    })
     const syncResult: typeof output.infer = []
 
     for (const item of updatedItems) {
