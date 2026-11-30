@@ -16,6 +16,7 @@ const TABLES_NOT_KEPT = [
   'early_access',
   'invitations',
   'passkeys',
+  'safe_entries',
   'sessions',
   'subscription_seats',
   'subscriptions',

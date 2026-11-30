@@ -8,5 +8,4 @@ CREATE TABLE "safe_entries" (
 	CONSTRAINT "safe_entries_user_id_name_unique" UNIQUE("user_id","name")
 );
 --> statement-breakpoint
-ALTER TABLE "safe_entries" ADD CONSTRAINT "safe_entries_user_id_users_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE;--> statement-breakpoint
-CREATE TRIGGER "keep_deleted_record" AFTER DELETE ON "safe_entries" FOR EACH ROW EXECUTE FUNCTION "keep_deleted_record"('id');
+ALTER TABLE "safe_entries" ADD CONSTRAINT "safe_entries_user_id_users_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE;
