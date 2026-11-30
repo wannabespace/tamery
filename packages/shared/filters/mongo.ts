@@ -1,4 +1,4 @@
-import { Result } from 'better-result'
+import { Result } from 'effect'
 
 import { unsupported } from '../unsupported'
 import type { FilterValueBinding } from './kysely'
@@ -53,7 +53,9 @@ const condition = (
       ? values
       : values.map((value) =>
           path
-            ? Result.try(() => JSON.parse(String(value))).unwrapOr(value)
+            ? Result.try(() => JSON.parse(String(value))).pipe(
+                Result.getOrElse(() => value)
+              )
             : bind(column, value)
         )
   )

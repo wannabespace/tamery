@@ -2,7 +2,7 @@ import { glob, readFile, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import path from 'node:path'
 
-import { Result } from 'better-result'
+import { Effect, Result } from 'effect'
 import { parse } from 'yaml'
 import { z } from 'zod'
 
@@ -42,7 +42,7 @@ const readSkill = async (
   const text = await readFile(file, 'utf-8')
   const match = FRONTMATTER.exec(text)
   const frontmatter = frontmatterSchema.safeParse(
-    Result.try(() => parse(match?.groups?.head ?? '')).unwrapOr(null)
+    Result.try(() => parse(match?.groups?.head ?? '')).pipe(Result.getOrNull)
   )
   const { description, name } = frontmatter.success ? frontmatter.data : {}
   return {
@@ -67,10 +67,13 @@ export const localSkills = {
           glob(path.join(homedir(), source.pattern))
         )
         return Promise.all(
-          files.map(async (file) => {
-            const skill = await Result.tryPromise(() => readSkill(file, source))
-            return skill.unwrapOr(null)
-          })
+          files.map((file) =>
+            Effect.runPromise(
+              Effect.tryPromise(() => readSkill(file, source)).pipe(
+                Effect.orElseSucceed(() => null)
+              )
+            )
+          )
         )
       })
     )

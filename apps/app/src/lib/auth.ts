@@ -5,7 +5,6 @@ import {
   twoFactorClient,
 } from 'better-auth/client/plugins'
 import { createAuthClient } from 'better-auth/react'
-import { Effect } from 'effect'
 import { useSubscription } from 'seitu/react'
 import { createWebStorageValue } from 'seitu/web'
 import { toast } from 'sonner'
@@ -118,12 +117,8 @@ export const getSessionUser = async () => {
     return user
   }
 
-  const session = await Effect.runPromise(
-    // oxlint-disable-next-line no-restricted-properties -- getSessionUser's network fallback when the cache is empty
-    Effect.tryPromise(() => authClient.getSession()).pipe(
-      Effect.orElseSucceed(() => null)
-    )
-  )
+  // oxlint-disable-next-line no-restricted-properties -- getSessionUser's network fallback when the cache is empty
+  const session = await authClient.getSession().catch(() => null)
 
   return session?.data?.user
 }

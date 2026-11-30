@@ -2118,9 +2118,6 @@ importers:
       '@tamery/configs':
         specifier: workspace:*
         version: link:../configs
-      better-result:
-        specifier: 'catalog:'
-        version: 3.0.1
       d3-dsv:
         specifier: 'catalog:'
         version: 3.0.2
