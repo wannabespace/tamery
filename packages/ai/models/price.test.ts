@@ -32,6 +32,25 @@ const openRouterCatalog = {
       },
     },
     {
+      id: 'deepseek/deepseek-v4.1-flash',
+      pricing: {
+        completion: '0.000001',
+        overrides: [
+          {
+            completion: '0.0000005',
+            prompt: '0.00000005',
+            utc_days: ['saturday', 'sunday'],
+          },
+          {
+            completion: '0.000002',
+            min_prompt_tokens: 1000,
+            prompt: '0.0000002',
+          },
+        ],
+        prompt: '0.0000001',
+      },
+    },
+    {
       id: 'particle-ai/particle-1',
       pricing: {
         completion: '0.0000005',
@@ -159,4 +178,19 @@ it("prices a time-of-day model at the rate of the call's UTC window", async () =
   expect(
     await Effect.runPromise(getModelCost('minimax/minimax-m3.1-flash', usage))
   ).toBeCloseTo(600 * 1.5e-7 + 400 * 1.5e-8 + 200 * 1.5e-7 + 100 * 6e-7, 15)
+})
+
+it('prices an override by UTC weekday or prompt size only when it applies', async () => {
+  const small = { ...usage, inputTokens: 600 }
+  setSystemTime(new Date('2026-11-28T09:00:00Z'))
+  expect(
+    await Effect.runPromise(getModelCost('deepseek/deepseek-v4.1-flash', small))
+  ).toBeCloseTo(800 * 5e-8 + 100 * 5e-7, 15)
+  setSystemTime(new Date('2026-11-30T09:00:00Z'))
+  expect(
+    await Effect.runPromise(getModelCost('deepseek/deepseek-v4.1-flash', small))
+  ).toBeCloseTo(600 * 1e-7 + 200 * 1e-7 + 100 * 1e-6, 15)
+  expect(
+    await Effect.runPromise(getModelCost('deepseek/deepseek-v4.1-flash', usage))
+  ).toBeCloseTo(800 * 2e-7 + 100 * 2e-6, 15)
 })

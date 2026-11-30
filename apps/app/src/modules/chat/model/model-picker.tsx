@@ -112,11 +112,26 @@ export const ModelPicker = ({ offersAgents }: { offersAgents: boolean }) => {
   const activeModel =
     recentRows.get(active) ?? models.find((model) => model.id === active)
   const cheap = models.filter((model) => model.cheap)
-  const providers = [
-    ...new Set(
-      models.filter((model) => !model.cheap).map((model) => model.provider)
-    ),
-  ]
+  const groups = [
+    { heading: 'Low cost', key: 'cheap', list: cheap, showIcon: true },
+    ...[
+      ...new Set(
+        models.filter((model) => !model.cheap).map((model) => model.provider)
+      ),
+    ].map((provider) => ({
+      heading: (
+        <span className="flex items-center gap-1.5">
+          <AiProviderIcon provider={provider} className="size-3.5" />
+          {provider}
+        </span>
+      ),
+      key: provider,
+      list: models.filter(
+        (model) => !model.cheap && model.provider === provider
+      ),
+      showIcon: false,
+    })),
+  ].filter(({ list }) => list.length > 0)
 
   const optionsOf = (model: (typeof models)[number]) => {
     const stored = allOptions[model.id]
@@ -288,49 +303,21 @@ export const ModelPicker = ({ offersAgents }: { offersAgents: boolean }) => {
                 ))}
               </CommandGroup>
             )}
-            {cheap.length > 0 && (
-              <CommandGroup heading="Low cost">
-                {cheap.map((model) => (
+            {groups.map(({ heading, key, list, showIcon }) => (
+              <CommandGroup key={key} heading={heading}>
+                {list.map((model) => (
                   <CommandItem
                     key={model.id}
                     ref={rowRef(model.id)}
                     value={model.id}
-                    keywords={[model.name, model.provider, 'cheap']}
+                    keywords={[model.name, model.provider]}
                     data-checked={model.id === current?.id}
                     onSelect={() => select(model.id)}
                   >
-                    <AiProviderIcon provider={model.provider} />
+                    {showIcon && <AiProviderIcon provider={model.provider} />}
                     {modelRow(model)}
                   </CommandItem>
                 ))}
-              </CommandGroup>
-            )}
-            {providers.map((provider) => (
-              <CommandGroup
-                key={provider}
-                heading={
-                  <span className="flex items-center gap-1.5">
-                    <AiProviderIcon provider={provider} className="size-3.5" />
-                    {provider}
-                  </span>
-                }
-              >
-                {models
-                  .filter(
-                    (model) => !model.cheap && model.provider === provider
-                  )
-                  .map((model) => (
-                    <CommandItem
-                      key={model.id}
-                      ref={rowRef(model.id)}
-                      value={model.id}
-                      keywords={[model.name, provider]}
-                      data-checked={model.id === current?.id}
-                      onSelect={() => select(model.id)}
-                    >
-                      {modelRow(model)}
-                    </CommandItem>
-                  ))}
               </CommandGroup>
             ))}
           </CommandList>
