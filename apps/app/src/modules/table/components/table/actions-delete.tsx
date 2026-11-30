@@ -1,7 +1,8 @@
-import { Delete02Icon } from '@hugeicons/core-free-icons'
+import { Alert02Icon, Delete02Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { enabledFilters } from '@tamery/shared/filters'
 import type { GridRow } from '@tamery/table'
+import { Alert, AlertDescription } from '@tamery/ui/components/alert'
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -86,8 +87,8 @@ export const DeleteRowsDialog = ({
   const { unique } = rowIdentity(columns, dialect)
   const {
     data: matched,
-    isError: countFailed,
-    isPending: isCounting,
+    error: countFailure,
+    isFetching,
   } = useQuery({
     enabled: open && !unique,
     // WARN: The global keepPreviousData would show the last delete's count for these rows.
@@ -103,8 +104,11 @@ export const DeleteRowsDialog = ({
         { signal }
       ),
     queryKey: ['keyed-rows-count', connectionResource.id, schema, table, rows],
+    staleTime: 0,
+    throwOnError: false,
   })
-  const counting = !unique && isCounting
+  const counting = !unique && isFetching
+  const countError = counting ? null : countFailure
   const nothingMatches = matched === 0
   const reached = Math.max(matched ?? 0, rows.length)
   const sameValueRows = reached - rows.length
@@ -163,29 +167,41 @@ export const DeleteRowsDialog = ({
         <AlertDialogHeader>
           <AlertDialogTitle>Delete {noun}?</AlertDialogTitle>
           <AlertDialogDescription>
-            {only ? (
-              <>
-                The {names.row} with{' '}
-                <span data-mask className="text-foreground font-medium">
-                  {rowLabel(only)}
-                </span>
-              </>
+            {countError ? (
+              `Tamery could not count the ${names.row}s with these values, so it cannot delete them. Close this dialog and open it again to retry.`
             ) : (
-              `These ${names.row}s`
-            )}{' '}
-            will be removed from{' '}
-            <span data-mask className="text-foreground font-medium">
-              {table}
-            </span>
-            . This cannot be undone.
-            {sameValueRows > 0 &&
-              ` ${plural(sameValueRows, `other ${names.row}`)} with the same values ${sameValueRows === 1 ? 'goes' : 'go'} too.`}
-            {nothingMatches &&
-              ` No ${names.row} in the table has these values anymore, so there is nothing to delete.`}
-            {countFailed &&
-              ` Tamery could not count the ${names.row}s with these values, so it cannot delete them. Try again later.`}
+              <>
+                {only ? (
+                  <>
+                    The {names.row} with{' '}
+                    <span data-mask className="text-foreground font-medium">
+                      {rowLabel(only)}
+                    </span>
+                  </>
+                ) : (
+                  `These ${names.row}s`
+                )}{' '}
+                will be removed from{' '}
+                <span data-mask className="text-foreground font-medium">
+                  {table}
+                </span>
+                . This cannot be undone.
+                {sameValueRows > 0 &&
+                  ` ${plural(sameValueRows, `other ${names.row}`)} with the same values ${sameValueRows === 1 ? 'goes' : 'go'} too.`}
+                {nothingMatches &&
+                  ` No ${names.row} in the table has these values anymore, so there is nothing to delete.`}
+              </>
+            )}
           </AlertDialogDescription>
         </AlertDialogHeader>
+        {countError && (
+          <Alert variant="error">
+            <HugeiconsIcon icon={Alert02Icon} strokeWidth={2} />
+            <AlertDescription data-mask className="wrap-break-word">
+              {countError.message}
+            </AlertDescription>
+          </Alert>
+        )}
         {!only && (
           <div className={cn(cardClass, 'overflow-hidden')}>
             <ScrollArea className="scroll-fade max-h-40">
@@ -207,7 +223,7 @@ export const DeleteRowsDialog = ({
           <AlertDialogCancel>Cancel</AlertDialogCancel>
           <AlertDialogCancel
             variant="destructive"
-            disabled={counting || countFailed || nothingMatches}
+            disabled={counting || !!countError || nothingMatches}
             onClick={() => deleteRows()}
           >
             <LoadingContent loading={isDeleting || counting}>
