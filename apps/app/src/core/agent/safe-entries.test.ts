@@ -20,7 +20,7 @@ mock.module('~/lib/orpc', () => ({
 }))
 mock.module('~/lib/posthog', () => ({ posthog: { capture } }))
 
-const { safeEntries } = await import('./safe-entries')
+const { SAFE_RUN_FAILED, safeEntries } = await import('./safe-entries')
 
 const statement = 'SELECT * FROM cards WHERE number = {{safe:Card}}'
 
@@ -180,4 +180,29 @@ test('the chat gets row counts and columns, the card keeps the rows', () => {
   ])
   expect(safeEntries.shown(target)).toEqual(sets)
   expect(safeEntries.shown({ ...target, resource: 'other' })).toBeUndefined()
+})
+
+test('a failed run tells the chat nothing of its error, the card keeps it', () => {
+  const target = { connectionId: 'c', resource: null, statement }
+  const reversed = [...card.value].toReversed().join('')
+  const failure = safeEntries.failed(
+    target,
+    new ConstraintViolation({
+      cause: Redacted.make(reversed),
+      clientCode: null,
+      code: null,
+      constraint: null,
+      dialect: Dialect.Postgres,
+      kind: 'unique',
+      message: `invalid input syntax for type integer: "${reversed}"`,
+      sqlState: '22P02',
+      table: null,
+    }),
+    safeEntries.hidden(Dialect.Postgres, [card])
+  )
+  expect(failure).toBeInstanceOf(ConstraintViolation)
+  expect(failure.message).toBe(SAFE_RUN_FAILED)
+  expect(JSON.stringify(failure)).not.toContain(reversed)
+  expect(safeEntries.shownError(target, SAFE_RUN_FAILED)).toContain(reversed)
+  expect(safeEntries.shown(target)).toBeUndefined()
 })

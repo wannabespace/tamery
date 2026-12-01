@@ -59,7 +59,7 @@ export const SqlRunCard = ({ data }: { data: ChatDataParts['sql'] }) => {
   const target = usePartTarget(data)
   return (
     <StatementCard
-      error={data.error ?? undefined}
+      error={data.error ? safeEntries.shownError(data, data.error) : undefined}
       source={source}
       statement={data.statement}
       sets={
@@ -154,7 +154,7 @@ export const StatementPart = ({
     <StatementCard
       error={
         part.state === 'output-error' && !isAnsweredByApp(part)
-          ? part.errorText
+          ? safeEntries.shownError(part.input, part.errorText)
           : undefined
       }
       sets={
