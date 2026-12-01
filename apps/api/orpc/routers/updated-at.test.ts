@@ -14,13 +14,11 @@ mock.module('~/modules/workspaces', () => ({
   EncryptionKeys: {},
   inEditableWorkspace: {},
   inMemberWorkspace: {},
-  publishToUsers: {},
   Workspaces: {},
 }))
 mock.module('~/runtime', () => ({ runtime: {} }))
 const passThrough = os.middleware(({ next }) => next())
 mock.module('~/orpc', () => ({
-  aiPermissionsMiddleware: passThrough,
   authMiddleware: passThrough,
   orpc: os,
   permissionsMiddleware: passThrough,
@@ -28,8 +26,6 @@ mock.module('~/orpc', () => ({
 
 const id = (n: number) => `0190a000-0000-7000-8000-00000000000${n}`
 const [
-  chats,
-  chatsMessages,
   connectionMachines,
   connectionsCreate,
   connectionsUpdate,
@@ -37,8 +33,6 @@ const [
   queries,
   schemaNotes,
 ] = await Promise.all([
-  import('~/modules/chat/routers/chats/create'),
-  import('~/modules/chat/routers/chats-messages/create'),
   import('~/modules/machines/routers/connection-machines/create'),
   import('~/modules/connections/routers/connections/create'),
   import('~/modules/connections/routers/connections/update'),
@@ -47,11 +41,6 @@ const [
   import('~/modules/connections/routers/schema-notes/create'),
 ])
 const procedures = {
-  'chats.create': [chats.create, { connectionResourceId: id(2), id: id(1) }],
-  'chatsMessages.create': [
-    chatsMessages.create,
-    { chatId: id(2), id: id(1), parts: [], role: 'user' },
-  ],
   'connectionMachines.create': [
     connectionMachines.create,
     { connectionId: id(2), id: id(1), machineId: id(3) },

@@ -1,4 +1,4 @@
-// WARN: Never a wildcard: the session cookie covers every `*.tamery.app` host, so any script there could read `connections.list`.
+// WARN: Never a wildcard: the session cookie covers every `*.tamery.app` host, so any script there could read `connections.resolve`.
 export const ORIGINS = {
   share: 'https://share.tamery.app',
   site: 'https://tamery.app',

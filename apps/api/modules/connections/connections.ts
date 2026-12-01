@@ -2,21 +2,20 @@ import { connections, connectionsResources } from '@tamery/db/schema'
 import { decrypt, encrypt } from '@tamery/shared/crypto-node'
 import {
   ConnectionNotFound,
-  ConnectionStringUndecryptable,
   NotWorkspaceEditor,
 } from '@tamery/shared/errors/connections'
 import type { SQL } from 'drizzle-orm'
-import { and, desc, eq, isNotNull, sql } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import { Context, Effect, Layer } from 'effect'
 
 import {
   EncryptionKeys,
   inEditableWorkspace,
   inMemberWorkspace,
-  publishToUsers,
   Workspaces,
 } from '~/modules/workspaces'
 import { idIn, syncDiff } from '~/orpc/lib/sync-diff'
+import { BackgroundWork } from '~/platform/background'
 import { Db } from '~/platform/db'
 
 import { encryptConnectionString } from './connection-string'
@@ -29,6 +28,7 @@ import {
 type Insert = typeof connections.$inferInsert
 
 const make = Effect.gen(function* makeConnections() {
+  const background = yield* BackgroundWork
   const db = yield* Db
   const connectionEvents = yield* connectionsPublisher
   const resourceEvents = yield* resourcesPublisher
@@ -54,25 +54,21 @@ const make = Effect.gen(function* makeConnections() {
           rows.map((row) => row.id)
         )
       )
-    yield* Effect.promise(() =>
-      Promise.all([
-        publishToUsers(
-          connectionEvents,
-          userIds,
-          rows.map((row) =>
-            type === 'insert' ? { type, value: row } : { key: row.id, type }
-          )
-        ),
-        publishToUsers(
-          resourceEvents,
-          userIds,
-          resources.map((resource) =>
-            type === 'insert'
-              ? { type, value: resource }
-              : { key: resource.id, type }
-          )
-        ),
-      ])
+    yield* workspaces.publishToUsers(
+      connectionEvents,
+      userIds,
+      rows.map((row) =>
+        type === 'insert' ? { type, value: row } : { key: row.id, type }
+      )
+    )
+    yield* workspaces.publishToUsers(
+      resourceEvents,
+      userIds,
+      resources.map((resource) =>
+        type === 'insert'
+          ? { type, value: resource }
+          : { key: resource.id, type }
+      )
     )
   })
 
@@ -116,42 +112,7 @@ const make = Effect.gen(function* makeConnections() {
       }
       return inserted
     }),
-    list: Effect.fn(function* list(userId: string) {
-      const rows = yield* db
-        .select({
-          connectionString: connections.connectionString,
-          createdAt: connections.createdAt,
-          id: connections.id,
-          isPasswordExists: connections.isPasswordExists,
-          name: connections.name,
-          type: connections.type,
-          updatedAt: connections.updatedAt,
-          workspaceId: connections.workspaceId,
-        })
-        .from(connections)
-        .where(
-          and(
-            inMemberWorkspace(userId)(connections),
-            isNotNull(connections.connectionString)
-          )
-        )
-        .orderBy(desc(connections.createdAt))
-      return yield* Effect.all(
-        rows.map(({ connectionString, workspaceId, ...connection }) =>
-          // oxlint-disable-next-line typescript/no-non-null-assertion -- isNotNull in where
-          keys.decrypt({ encryptedText: connectionString!, workspaceId }).pipe(
-            Effect.map((decrypted) => ({
-              ...connection,
-              connectionString: decrypted,
-            })),
-            Effect.catchDefect(() =>
-              Effect.fail(new ConnectionStringUndecryptable())
-            )
-          )
-        ),
-        { concurrency: 'unbounded' }
-      )
-    }),
+    // WARN: Uninterruptible past the commit: a disconnect there would skip revoking non-editor shares in the target workspace.
     move: Effect.fn(function* move(
       userId: string,
       input: { id: string; workspaceId: string }
@@ -195,37 +156,43 @@ const make = Effect.gen(function* makeConnections() {
             })
             .where(where)
           return found.workspaceId
-        })
+        }).pipe(Effect.interruptible)
       )
       if (!fromWorkspaceId) {
         return
       }
-      const [sourceMembers, targetMembers] = yield* Effect.all(
-        [
-          workspaces.memberIds(fromWorkspaceId),
-          workspaces.memberIds(input.workspaceId),
-          workspaces.revokeNonEditorShares(input.workspaceId),
-        ],
-        { concurrency: 'unbounded' }
+      yield* background.finish(
+        Effect.gen(function* announce() {
+          const [sourceMembers, targetMembers] = yield* Effect.all(
+            [
+              workspaces.memberIds(fromWorkspaceId),
+              workspaces.memberIds(input.workspaceId),
+              workspaces.revokeNonEditorShares(input.workspaceId),
+            ],
+            { concurrency: 'unbounded' }
+          )
+          // WARN: A member of both gets only the insert: a delete would wipe the secrets their device keeps.
+          yield* Effect.all(
+            [
+              publish({
+                type: 'delete',
+                userIds: sourceMembers.filter(
+                  (id) => !targetMembers.includes(id)
+                ),
+                where,
+              }),
+              // WARN: Scoped to the target: a later move may already have taken the row on.
+              publish({
+                type: 'insert',
+                userIds: targetMembers,
+                where: sql`${where} and ${eq(connections.workspaceId, input.workspaceId)}`,
+              }),
+            ],
+            { concurrency: 'unbounded' }
+          )
+        })
       )
-      // WARN: A member of both gets only the insert: a delete would wipe the secrets their device keeps.
-      yield* Effect.all(
-        [
-          publish({
-            type: 'delete',
-            userIds: sourceMembers.filter((id) => !targetMembers.includes(id)),
-            where,
-          }),
-          // WARN: Scoped to the target: a later move may already have taken the row on.
-          publish({
-            type: 'insert',
-            userIds: targetMembers,
-            where: sql`${where} and ${eq(connections.workspaceId, input.workspaceId)}`,
-          }),
-        ],
-        { concurrency: 'unbounded' }
-      )
-    }),
+    }, Effect.uninterruptible),
     publish,
     remove: Effect.fn(function* remove(userId: string, id: string) {
       const where = eq(connections.id, id)

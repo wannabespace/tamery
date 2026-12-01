@@ -1,6 +1,5 @@
-import { chats, chatsInsertSchema } from '@tamery/db/schema'
+import { chats } from '@tamery/db/schema'
 import { Effect, Schema } from 'effect'
-import { z } from 'zod'
 
 import { inMemberWorkspace } from '~/modules/workspaces'
 import { aiPermissionsMiddleware, orpc } from '~/orpc'
@@ -17,15 +16,11 @@ export const chatAgent = Schema.Struct({
 export const create = orpc
   .use(aiPermissionsMiddleware)
   .input(
-    chatsInsertSchema
-      .pick({
-        connectionResourceId: true,
-        id: true,
-        pinnedAt: true,
-      })
-      .extend({
-        agent: z.custom<typeof chatAgent.Type>(Schema.is(chatAgent)).optional(),
-      })
+    Schema.Struct({
+      agent: Schema.optional(chatAgent),
+      connectionResourceId: Schema.String.check(Schema.isUUID(7)),
+      id: Schema.String.check(Schema.isUUID(7)),
+    })
   )
   .errors({
     NOT_FOUND: { message: 'Chat not found' },
@@ -54,13 +49,10 @@ export const create = orpc
       .returning()
 
     if (!inserted) {
-      const { id } = input
-      const existing = id
-        ? yield* db.query.chats.findFirst({
-            columns: { id: true },
-            where: { id: { eq: id }, userId: { eq: context.user.id } },
-          })
-        : undefined
+      const existing = yield* db.query.chats.findFirst({
+        columns: { id: true },
+        where: { id: { eq: input.id }, userId: { eq: context.user.id } },
+      })
       if (!existing) {
         return yield* Effect.fail(errors.NOT_FOUND())
       }

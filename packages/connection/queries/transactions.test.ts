@@ -69,6 +69,14 @@ const spyHandle = () => {
   return { calls, handle }
 }
 
+const failingClose = (handle: TxHandle): TxHandle => ({
+  ...handle,
+  release: async () => {
+    await handle.release()
+    throw new Error('close failed')
+  },
+})
+
 describe('transactionQueries', () => {
   test('commits once and releases', async () => {
     const { calls, handle } = spyHandle()
@@ -145,6 +153,43 @@ describe('transactionQueries', () => {
     expect(calls).toEqual(['execute:SELECT 1'])
 
     await transactionQueries.rollbackTransaction({ ownerId: 'owner-a', txId })
+  })
+
+  test('a commit answers success when closing the connection fails', async () => {
+    const { calls, handle } = spyHandle()
+    const txId = await registerTransaction(failingClose(handle))
+
+    await transactionQueries.commitTransaction({ txId })
+
+    expect(calls).toEqual(['commit', 'release'])
+  })
+
+  test('a failed commit stays the answer when closing the connection also fails', async () => {
+    const { calls, handle } = spyHandle()
+    const txId = await registerTransaction(
+      failingClose({
+        ...handle,
+        commit: () => Promise.reject(new Error('commit failed')),
+      })
+    )
+
+    await expect(
+      transactionQueries.commitTransaction({ txId })
+    ).rejects.toThrow('commit failed')
+
+    expect(calls).toEqual(['release'])
+  })
+
+  test('a reset releases every transaction when one close fails', async () => {
+    const failing = spyHandle()
+    const kept = spyHandle()
+    await registerTransaction(failingClose(failing.handle))
+    await registerTransaction(kept.handle)
+
+    await runtime.runPromise(transactions.reset)
+
+    expect(failing.calls).toEqual(['rollback', 'release'])
+    expect(kept.calls).toEqual(['rollback', 'release'])
   })
 
   test('a session whose transaction ended is released without a rollback', async () => {

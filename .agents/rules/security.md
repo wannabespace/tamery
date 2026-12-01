@@ -42,7 +42,7 @@ Types come from `MachineRouter`, never a copy.
 - Pair only with a listed machine whose `hello` `id` matches. URLs: `https://` without userinfo or `http://127.0.0.1`, never `localhost` (may hit `::1`).
 - The registry is a list, never a pairing; removing a machine keeps its `connection_machines` rows.
 - **A pairing is stored only after Tamery vouches** (`OTHER_ACCOUNT` proves nothing): each side attests a nonce with its own sign-in, kept only if `account.machine.verify` confirms the same user for the same machine URL (a relay never matches). Before that only label (control characters stripped), user id and nonces reach the machine.
-- **The machine proves itself before any secret leaves**: every paired call needs a fresh `hello` proof, the only status gate. Requests omit credentials, refuse redirects, never carry the account bearer. A newer feature checks its own protocol constant, never raises `MIN_MACHINE_PROTOCOL`. The update command comes from `MACHINE_INSTALL_COMMANDS`, never the machine.
+- **The machine proves itself before any secret leaves**: every paired call needs a fresh `hello` proof, the only status gate. Requests omit credentials, refuse redirects, never carry the account bearer. A machine below `MACHINE_PROTOCOL` is outdated: `ensureConnected` refuses every call to it until it updates, and no feature keeps an older protocol working. Bump `MACHINE_PROTOCOL` with any machine router change an older machine cannot serve. The update command comes from `MACHINE_INSTALL_COMMANDS`, never the machine.
 - **Runs on is per user**, read only as `RunsOn`; `writeRunsOn` never drops the other app's choice. Desktop offers Cloud only where `isReachableFromWeb` holds.
 - Never fall back: an unreachable target fails the call; a run keeps its starting target.
 - **Runs on** writes its row in its own `mutateOffline` after the save (a refusal never undoes it) and offers only listed machines: a pairing is a credential, never a route.
@@ -117,7 +117,7 @@ Types come from `MachineRouter`, never a copy.
 - The proxy, never the API, builds every share query from the stored view; the client never sends SQL, and filter operators must be in `SQL_OPERATORS` (they reach `sql.raw`). Order indicators name only shown columns. The host passes the proxy's checks on every run; saving first runs the query through `shares.check`, so no link exists for a database the proxy cannot reach.
 - `internal.shares.resolve` decrypts without a session, so it refuses an expired share or one no longer synced with Full, and checks the password before decrypting. Password attempts are rate limited per share and viewer network (IPv6 by /64) under a higher share-wide cap, and counted **before** the slow argon2 verify, or parallel guesses all pass. A password change must turn earlier viewers away.
 - A public link must not grow proxy memory or hammer the database: bounded cache, `maxRows` cap, rate-limited misses. Only the first page may mark a share failing. `FREE_SHARE_LIMIT` is counted and saved under a lock on the user's row, or concurrent saves pass it.
-- A share never outlives its author's editor role.
+- A share never outlives its author's editor role. A client disconnect interrupts the handler, so the share revocation after a committed membership change or connection move runs through `BackgroundWork.finish`, which a disconnect cannot stop and shutdown drains.
 
 ## Workspaces and roles
 

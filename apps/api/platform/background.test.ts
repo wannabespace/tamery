@@ -99,3 +99,29 @@ test('disposing the runtime loses no work registered while it drains', async () 
 
   expect(Deferred.isDoneUnsafe(finished)).toBe(true)
 })
+
+test('finished work outlives its interrupted caller and is drained on dispose', async () => {
+  const runtime = ManagedRuntime.make(BackgroundWork.layer)
+  let finished = false
+  const controller = new AbortController()
+  const call = runtime.runPromise(
+    Effect.andThen(BackgroundWork, (background) =>
+      background.finish(
+        Effect.sleep(20).pipe(
+          Effect.andThen(
+            Effect.sync(() => {
+              finished = true
+            })
+          )
+        )
+      )
+    ),
+    { signal: controller.signal }
+  )
+  controller.abort()
+
+  await expect(call).rejects.toBeDefined()
+  expect(finished).toBe(false)
+  await runtime.dispose()
+  expect(finished).toBe(true)
+})

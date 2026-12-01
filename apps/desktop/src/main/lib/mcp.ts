@@ -17,7 +17,7 @@ import { DEFAULT_MCP_ACCESS } from '@tamery/shared/mcp'
 import { LOOPBACK_HOST, PORTS } from '@tamery/shared/ports'
 import { sanitizeLogData } from '@tamery/shared/sanitize-log'
 import { omit, silently, toError } from '@tamery/shared/utils'
-import { Context, Effect, Layer, Result, ScopedRef } from 'effect'
+import { Context, Effect, Layer, Result, ScopedRef, Semaphore } from 'effect'
 
 import { isAuthorized, newToken } from './mcp-token'
 import { createPrivateStore } from './private-store'
@@ -250,16 +250,22 @@ const clients = (): McpClient[] =>
 const make = Effect.gen(function* makeMcp() {
   const server = yield* ScopedRef.make<Server | Error | null>(() => null)
   const status = () => toStatus(ScopedRef.getUnsafe(server))
+  /** WARN: The `instanceof Server` check runs outside `ScopedRef.set`'s lock, so two starts at once both pass it; the second then listens before the first is released, finds the port taken and rotates the token. */
+  const turn = yield* Semaphore.make(1)
 
-  const start = Effect.suspend(() =>
-    ScopedRef.getUnsafe(server) instanceof Server
-      ? Effect.void
-      : ScopedRef.set(server, listen)
+  const start = turn.withPermit(
+    Effect.suspend(() =>
+      ScopedRef.getUnsafe(server) instanceof Server
+        ? Effect.void
+        : ScopedRef.set(server, listen)
+    )
   )
 
   const setEnabled = Effect.fn(function* setEnabled(enabled: boolean) {
     store.set('enabled', enabled)
-    yield* enabled ? start : ScopedRef.set(server, Effect.succeed(null))
+    yield* enabled
+      ? start
+      : turn.withPermit(ScopedRef.set(server, Effect.succeed(null)))
     return status()
   })
 

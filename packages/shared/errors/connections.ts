@@ -18,13 +18,6 @@ export class ConnectionResourceNotFound extends error('NOT_FOUND', {
   static readonly status = 404
 }
 
-export class ConnectionStringUndecryptable extends error(
-  'INTERNAL_SERVER_ERROR',
-  { message: 'Failed to decrypt connection string' }
-) {
-  static readonly status = 500
-}
-
 export class NotWorkspaceEditor extends error('FORBIDDEN') {
   static readonly status = 403
 

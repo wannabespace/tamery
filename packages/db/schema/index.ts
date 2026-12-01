@@ -15,9 +15,7 @@ export {
 } from './auth'
 export {
   chats,
-  chatsInsertSchema,
   chatsMessages,
-  chatsMessagesInsertSchema,
   chatsMessagesParts,
   chatsMessagesPartsInsertSchema,
   chatsMessagesPartsSelectSchema,
@@ -36,7 +34,6 @@ export {
   connectionsResources,
   connectionsResourcesInsertSchema,
   connectionsResourcesSelectSchema,
-  connectionsResourcesUpdateSchema,
   connectionsSelectSchema,
   connectionsUpdateSchema,
   provider,

@@ -6,7 +6,7 @@ import { resolveKeyring } from '@tamery/db/utils'
 import { getColumnTable, getTableName, sql } from 'drizzle-orm'
 import type { SQL } from 'drizzle-orm'
 import type { PgColumn } from 'drizzle-orm/pg-core'
-import { Result } from 'effect'
+import { Effect, Result } from 'effect'
 
 const BATCH_SIZE = 500
 
@@ -71,10 +71,15 @@ export const runColumnKeyRotation = async ({
           return rows.length + (await reencryptPage(source, last.id))
         }
 
-        // WARN: Compare-and-swap on the old ciphertext: overwriting a row rewritten since the read restores a stale value.
-        const updates = await Promise.all(
-          reencrypted.map((row) =>
-            db.execute<Record<string, never>>(source.update(row))
+        // WARN: Compare-and-swap on the old ciphertext: overwriting a row rewritten since the read restores a stale value. One update at a time per source: the pool's 10 s wait for a free client fails a queue of thousands.
+        const updates = await Effect.runPromise(
+          Effect.forEach(
+            reencrypted,
+            (row) =>
+              Effect.promise(() =>
+                db.execute<Record<string, never>>(source.update(row))
+              ),
+            { concurrency: 1 }
           )
         )
         const updated = updates.reduce(

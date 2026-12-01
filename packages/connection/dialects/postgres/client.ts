@@ -68,9 +68,18 @@ const refusesTls = (error: unknown) =>
 const openPool = Effect.fn(function* openPool(connectionString: string) {
   const { password, searchParams, ...config } =
     getDriverConfig(connectionString)
-  const ssl = yield* Effect.try({
+  const { ssl, tls } = yield* Effect.try({
     catch: (cause) => toDriverError(Dialect.Postgres, cause),
-    try: () => parseSSLConfig(searchParams),
+    try: () => {
+      const parsed = parseSSLConfig(searchParams)
+      return {
+        ssl: parsed,
+        tls:
+          typeof parsed === 'object'
+            ? readSSLFiles(parsed)
+            : (parsed ?? defaultSSLConfig),
+      }
+    },
   })
   const tunnel = yield* forwarding.open(Dialect.Postgres, connectionString)
   const conf: PoolConfig = {
@@ -82,8 +91,7 @@ const openPool = Effect.fn(function* openPool(connectionString: string) {
     password: () => password ?? '',
     // WARN: A database can default this off, making `\'` close a string: `readsOnly`, the tokenizer and Kysely's `sql.lit` assume it is on.
     options: '-c standard_conforming_strings=on',
-    ssl:
-      typeof ssl === 'object' ? readSSLFiles(ssl) : (ssl ?? defaultSSLConfig),
+    ssl: tls,
   }
 
   const retriesWithoutTls = ssl === undefined && (tunnel?.encrypted ?? true)

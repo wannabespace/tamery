@@ -1,7 +1,9 @@
+import { COMPOSER_RADIUS } from '@tamery/ui/components/input-group.utils'
 import { Skeleton } from '@tamery/ui/components/skeleton'
 import { cn } from '@tamery/ui/lib/utils'
 
 import { CHAT_COLUMN } from './chat-column'
+import { CHAT_COMPOSER_FORM } from './composer-stand-in'
 
 const skeletonTurns = [
   { bubble: 'w-40', lines: ['w-full', 'w-11/12', 'w-3/5'] },
@@ -31,8 +33,10 @@ export const ChatSkeleton = () => (
         </div>
       ))}
     </div>
-    <div className={cn(CHAT_COLUMN, 'shrink-0 px-3 py-2')}>
-      <Skeleton className="h-24 rounded-xl" />
+    <div className={cn(CHAT_COLUMN, CHAT_COMPOSER_FORM)}>
+      <div className={cn(COMPOSER_RADIUS, 'overflow-hidden')}>
+        <Skeleton className="h-24" />
+      </div>
     </div>
   </>
 )

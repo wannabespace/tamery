@@ -71,22 +71,6 @@ const make = Effect.gen(function* makeConnectionResources() {
       })
       return inserted
     }),
-    list: (userId: string) =>
-      db.query.connectionsResources.findMany({
-        columns: {
-          connectionId: true,
-          createdAt: true,
-          id: true,
-          name: true,
-          updatedAt: true,
-        },
-        orderBy: {
-          createdAt: 'desc',
-        },
-        where: {
-          connection: { RAW: inMemberWorkspace(userId) },
-        },
-      }),
     remove: Effect.fn(function* remove(userId: string, id: string) {
       const workspaceId = yield* workspaces.getEditableResourceWorkspaceId(
         userId,
@@ -141,34 +125,6 @@ const make = Effect.gen(function* makeConnectionResources() {
         ...newItems.map((value) => ({ type: 'insert' as const, value })),
         ...missingIds.map((key) => ({ key, type: 'delete' as const })),
       ]
-    }),
-    update: Effect.fn(function* update(
-      userId: string,
-      input: Partial<
-        Omit<Insert, 'connectionId' | 'createdAt' | 'id' | 'updatedAt'>
-      > & { id: string }
-    ) {
-      const { id, ...changes } = input
-      const workspaceId = yield* workspaces.getEditableResourceWorkspaceId(
-        userId,
-        id
-      )
-      if (!workspaceId) {
-        return yield* Effect.fail(new ConnectionResourceNotFound())
-      }
-      const [resource] = yield* db
-        .update(connectionsResources)
-        .set(changes)
-        .where(eq(connectionsResources.id, id))
-        .returning()
-      if (!resource) {
-        return false
-      }
-      yield* workspaces.publish(resourceEvents, workspaceId, {
-        type: 'update',
-        value: resource,
-      })
-      return true
     }),
   }
 })

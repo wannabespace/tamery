@@ -3,6 +3,7 @@ import { beforeEach, expect, mock, test } from 'bun:test'
 import { Dialect } from '@tamery/shared/enums/connection-type'
 import { SyncType } from '@tamery/shared/enums/sync-type'
 import { machineIdSchema } from '@tamery/shared/machine'
+import { Exit, Fiber } from 'effect'
 import { sql } from 'kysely'
 import { clearMemoizeCache, getCacheStore } from 'memoza'
 
@@ -12,10 +13,16 @@ const machineCall = () =>
   mock((_input: object) => Promise.resolve({ duration: 0, result: [] }))
 const machine = {
   beginTransaction: mock(() => Promise.resolve({ txId: 'tx' })),
+  cancel: mock((_input: object) => Promise.resolve()),
   execute: machineCall(),
   executeTransaction: machineCall(),
 }
-const cloud = { execute: machineCall(), executeTransaction: machineCall() }
+const unanswered = Promise.withResolvers<never>().promise
+const cloud = {
+  cancel: mock(() => unanswered),
+  execute: machineCall(),
+  executeTransaction: machineCall(),
+}
 const pairing = {
   browserId: 'browser',
   machineId: machineIdSchema.parse('machine'),
@@ -66,7 +73,8 @@ Object.assign(globalThis, { window: {} })
 
 const { fetchingConfig } = await import('~/core/connection/fetching-config')
 const { runtime } = await import('~/lib/runtime')
-const { createDialectProvider } = await import('./driver')
+const { createDialectProvider, createStatementRunner } =
+  await import('./driver')
 const { dialects } = await import('./index')
 
 const paired: MachineRoute = {
@@ -265,4 +273,58 @@ test('a run pinned to where it started keeps going there after Runs on changes',
   expect(machine.execute).toHaveBeenCalledTimes(1)
   expect(electron).toHaveBeenCalledTimes(1)
   expect(cloud.execute).not.toHaveBeenCalled()
+})
+
+test('Stop ends with the statement it cancelled, even while the cancel request hangs', async () => {
+  const statement = Promise.withResolvers<{ duration: number; result: [] }>()
+  const started = Promise.withResolvers<undefined>()
+  const cancelled = Promise.withResolvers<undefined>()
+  const finished = mock()
+  cloud.execute.mockImplementationOnce(() => {
+    started.resolve(undefined)
+    return statement.promise
+  })
+  cloud.cancel.mockImplementationOnce(() => {
+    cancelled.resolve(undefined)
+    return unanswered
+  })
+  const run = runtime.runFork(
+    createStatementRunner(Dialect.Postgres, {
+      connectionString: publicString,
+      log: () => finished,
+    }).run({ ...select, queryId: 'query' }, null)
+  )
+  await started.promise
+  const stopped = runtime.runPromise(Fiber.interrupt(run))
+  await cancelled.promise
+  statement.resolve({ duration: 0, result: [] })
+  await stopped
+  expect(finished.mock.calls).toEqual([
+    [Exit.succeed({ duration: 0, result: [] })],
+  ])
+})
+
+test('a stopped run retries a failed cancel', async () => {
+  state.route = paired
+  const statement = Promise.withResolvers<{ duration: number; result: [] }>()
+  machine.execute.mockImplementationOnce(() => statement.promise)
+  machine.cancel
+    .mockImplementationOnce(() => Promise.reject(new Error('cancel failed')))
+    .mockImplementationOnce(() => {
+      statement.reject(new Error('canceling statement due to user request'))
+      return Promise.resolve()
+    })
+  const controller = new AbortController()
+  const running = runtime.runPromise(
+    createStatementRunner(Dialect.Postgres, {
+      connectionString: publicString,
+      resourceId: 'resource',
+    }).run({ ...select, queryId: 'q' }, null),
+    { signal: controller.signal }
+  )
+  await Bun.sleep(0)
+  controller.abort()
+
+  await expect(running).rejects.toThrow()
+  expect(machine.cancel).toHaveBeenCalledTimes(2)
 })

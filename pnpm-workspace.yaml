@@ -4,6 +4,7 @@ shellEmulator: true
 # Keep in sync with the npm cooldown in .github/dependabot.yml: a fresher bump fails CI's lockfile verification.
 minimumReleaseAge: 4320
 minimumReleaseAgeExclude:
+  - cross-spawn@7.1.0
   - kysely@0.29.8
   - motion-panels@0.7.0
   - permix@4.5.0
@@ -36,7 +37,6 @@ catalog:
   '@date-fns/tz': ^1.5.0
   # WARN: Exact, like effect: NodeRedis and the RateLimiter Redis store are unstable modules a minor release may change.
   '@effect/platform-node': 4.1.7
-  '@effect/sql-pg': 4.1.7
   '@faker-js/faker': ^10.6.0
   '@hackylabs/deep-redact': ^4.1.0
   '@hugeicons/core-free-icons': ^4.4.0
@@ -198,6 +198,8 @@ catalog:
   unpdf: ^2.2.2
   cross-spawn: ^7.0.6
   '@types/cross-spawn': ^6.0.6
+  # WARN: Exact: 0.23.7 needs rolldown 1.3, which moves the vite plugins' rolldown peer off vite's own 1.2.
+  tsdown: 0.23.5
 allowBuilds:
   '@firebase/util': false
   '@google/genai': false
@@ -215,6 +217,7 @@ allowBuilds:
 # @types/ssh2 pins Node 18 types, which clash with Electron's in any workspace compiling the SSH tunnel.
 overrides:
   '@tailwindcss/typography>postcss-selector-parser': 6.1.5
+  cross-spawn: ^7.1.0
   dompurify: ^3.4.17
   '@types/ssh2>@types/node': ^24.13.3
   # Collapse esbuild to one version (drizzle-kit asks for ^0.25): it is an optional peer of better-auth, so a second copy splits better-auth/@better-auth/core into two peer variations whose types stop unifying in @tamery/api. It must stay in vite's required ^0.27.0 || ^0.28.0.
