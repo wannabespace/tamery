@@ -38,7 +38,7 @@ mock.module('../agent/agents', () => ({
 }))
 mock.module('~/lib/query-client', () => ({
   queryClient: {
-    ensureQueryData: ({ queryKey }: { queryKey: string[] }) =>
+    query: ({ queryKey }: { queryKey: string[] }) =>
       Promise.resolve(queryKey[0] === 'agents' ? agents : providers),
   },
 }))

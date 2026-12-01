@@ -1,4 +1,4 @@
-import { beforeAll, beforeEach, expect, mock, test } from 'bun:test'
+import { beforeAll, beforeEach, expect, test } from 'bun:test'
 import { cp, mkdtemp, readdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -18,10 +18,6 @@ Object.assign(process.env, {
   NODE_ENV: 'test',
   USER_KEY_SECRET: 'test-user-key-secret-of-32-chars',
 })
-
-mock.module('~/env', () => ({ env: {} }))
-mock.module('~/lib/redis', () => ({ redis: {} }))
-mock.module('~/lib/resend', () => ({ sendEmail: () => Promise.resolve(true) }))
 
 const database = new URL(DATABASE_URL)
 const admin = new Client({

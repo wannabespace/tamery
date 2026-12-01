@@ -108,7 +108,9 @@ test('a provider error in the stream is logged without its content', async () =>
   )
   releaseStep()
   await started
-  expect(shown).toBe('Something went wrong while generating the answer.')
+  expect(shown).toBe(
+    'None of your providers could answer. Their status is in Settings → Providers.'
+  )
   expect(logged).toContainEqual([
     `chat stream ${turn?.id} failed`,
     { status: 429, type: 'AI_APICallError' },

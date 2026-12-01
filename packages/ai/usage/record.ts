@@ -129,9 +129,7 @@ export const createAiUsage = Effect.fn(function* createAiUsage(
           usage,
           providerCost,
           at
-        ).pipe(
-          Effect.provideContext(context)
-        )
+        ).pipe(Effect.provideContext(context))
       ),
   }
 })

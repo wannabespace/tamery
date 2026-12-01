@@ -55,9 +55,9 @@ export const loadPermissions = async () => {
             staleTime: 'static',
           })
         ).pipe(Effect.orElseSucceed(() => null)),
-        Effect.tryPromise(() => queryClient.query(aiProvidersQueryOptions)).pipe(
-          Effect.orElseSucceed(() => [])
-        ),
+        Effect.tryPromise(() =>
+          queryClient.query(aiProvidersQueryOptions)
+        ).pipe(Effect.orElseSucceed(() => [])),
       ],
       { concurrency: 'unbounded' }
     )

@@ -71,10 +71,12 @@ export const add = orpc
       return yield* Effect.fail(errors.PRIVATE_ENDPOINT())
     }
     yield* verifyAiKey(key).pipe(
-      Effect.catch((error) => {
-        logProviderError('ai provider verification', error)
-        return Effect.fail(errors.BAD_REQUEST())
-      })
+      Effect.catch((error) =>
+        Effect.andThen(
+          logProviderError('ai provider verification', error),
+          Effect.fail(errors.BAD_REQUEST())
+        )
+      )
     )
     yield* aiProviders.add(context.user.id, {
       agentId: null,

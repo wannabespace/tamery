@@ -35,8 +35,8 @@ const leadingAgents = async (pick: ChatModelPick): Promise<AgentProvider[]> => {
     return []
   }
   const [providers, agents] = await Promise.all([
-    queryClient.ensureQueryData(aiProvidersQueryOptions),
-    queryClient.ensureQueryData(agentsQuery),
+    queryClient.query({ ...aiProvidersQueryOptions, staleTime: 'static' }),
+    queryClient.query({ ...agentsQuery, staleTime: 'static' }),
   ])
   const serving = providers.filter(
     (provider) =>

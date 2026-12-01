@@ -174,13 +174,10 @@ const make = Effect.gen(function* makeAiProviders() {
 
   const rows = (userId: string) =>
     db
-      .use((query) =>
-        query
-          .select(COLUMNS)
-          .from(aiProviders)
-          .where(eq(aiProviders.userId, userId))
-          .orderBy(asc(aiProviders.position), asc(aiProviders.createdAt))
-      )
+      .select(COLUMNS)
+      .from(aiProviders)
+      .where(eq(aiProviders.userId, userId))
+      .orderBy(asc(aiProviders.position), asc(aiProviders.createdAt))
       .pipe(
         Effect.map((stored) =>
           stored.some(({ kind }) => kind === 'tamery')
@@ -190,31 +187,26 @@ const make = Effect.gen(function* makeAiProviders() {
       )
 
   const lockUser = (userId: string) =>
-    db.use((query) =>
-      query
-        .select({ id: users.id })
-        .from(users)
-        .where(eq(users.id, userId))
-        .for('update')
-    )
+    db
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.id, userId))
+      .for('update')
 
   const storeTamery = (userId: string, enabled: boolean) =>
     db
-      .use((query) =>
-        query
-          .insert(aiProviders)
-          .values({
-            enabled,
-            kind: 'tamery',
-            position: nextPosition(userId),
-            userId,
-          })
-          .onConflictDoUpdate({
-            set: { enabled },
-            target: [aiProviders.userId, aiProviders.kind, aiProviders.agentId],
-          })
-          .returning({ enabled: aiProviders.enabled, id: aiProviders.id })
-      )
+      .insert(aiProviders)
+      .values({
+        enabled,
+        kind: 'tamery',
+        position: nextPosition(userId),
+        userId,
+      })
+      .onConflictDoUpdate({
+        set: { enabled },
+        target: [aiProviders.userId, aiProviders.kind, aiProviders.agentId],
+      })
+      .returning({ enabled: aiProviders.enabled, id: aiProviders.id })
       .pipe(Effect.map(([row]) => row?.id ?? TAMERY_ACCOUNT))
 
   /** WARN: The one answer to whether Tamery credits can pay now: the list, the chat's models, the window's agent choice and every payer read it. */
@@ -236,7 +228,7 @@ const make = Effect.gen(function* makeAiProviders() {
   return {
     /** WARN: An agent goes below the other agents and a key just above Tamery credits, so credits stay the last resort until the user moves them; replacing a stored provider keeps its place. */
     add: (userId: string, provider: Omit<EnabledAiProvider, 'id' | 'status'>) =>
-      db.transaction(
+      db.transaction(() =>
         Effect.gen(function* add() {
           yield* lockUser(userId)
           const current = yield* rows(userId)
@@ -245,20 +237,18 @@ const make = Effect.gen(function* makeAiProviders() {
               row.kind === provider.kind && row.agentId === provider.agentId
           )
           if (stored) {
-            yield* db.use((query) =>
-              query
-                .update(aiProviders)
-                .set({
-                  baseUrl: provider.baseUrl,
-                  enabled: true,
-                  key: provider.key,
-                  model: provider.model,
-                  name: provider.name,
-                  status: null,
-                  statusAt: new Date(),
-                })
-                .where(ownedBy(userId, stored.id))
-            )
+            yield* db
+              .update(aiProviders)
+              .set({
+                baseUrl: provider.baseUrl,
+                enabled: true,
+                key: provider.key,
+                model: provider.model,
+                name: provider.name,
+                status: null,
+                statusAt: new Date(),
+              })
+              .where(ownedBy(userId, stored.id))
             return
           }
           const below = current.find((row) =>
@@ -271,25 +261,21 @@ const make = Effect.gen(function* makeAiProviders() {
               ? sql`(select ${aiProviders.position} from ${aiProviders} where ${ownedBy(userId, below.id)})`
               : null
           if (position) {
-            yield* db.use((query) =>
-              query
-                .update(aiProviders)
-                .set({ position: sql`${aiProviders.position} + 1` })
-                .where(
-                  and(
-                    eq(aiProviders.userId, userId),
-                    gte(aiProviders.position, position)
-                  )
+            yield* db
+              .update(aiProviders)
+              .set({ position: sql`${aiProviders.position} + 1` })
+              .where(
+                and(
+                  eq(aiProviders.userId, userId),
+                  gte(aiProviders.position, position)
                 )
-            )
+              )
           }
-          yield* db.use((query) =>
-            query.insert(aiProviders).values({
-              ...provider,
-              position: position ? sql`${position} - 1` : nextPosition(userId),
-              userId,
-            })
-          )
+          yield* db.insert(aiProviders).values({
+            ...provider,
+            position: position ? sql`${position} - 1` : nextPosition(userId),
+            userId,
+          })
         })
       ),
     /** WARN: Enabled providers in the user's order; with no stored Tamery row, Tamery credits come last and on. */
@@ -325,27 +311,23 @@ const make = Effect.gen(function* makeAiProviders() {
       status: AiProviderStatus | null,
       since: Date
     ) =>
-      db.use((query) =>
-        query
-          .update(aiProviders)
-          .set({ status, statusAt: new Date() })
-          .where(
-            and(
-              ownedBy(userId, id),
-              or(isNull(aiProviders.statusAt), lt(aiProviders.statusAt, since)),
-              status ? undefined : isNotNull(aiProviders.status)
-            )
+      db
+        .update(aiProviders)
+        .set({ status, statusAt: new Date() })
+        .where(
+          and(
+            ownedBy(userId, id),
+            or(isNull(aiProviders.statusAt), lt(aiProviders.statusAt, since)),
+            status ? undefined : isNotNull(aiProviders.status)
           )
-      ),
+        ),
     remove: (userId: string, id: string) =>
-      db.use((query) =>
-        query
-          .delete(aiProviders)
-          .where(and(ownedBy(userId, id), ne(aiProviders.kind, 'tamery')))
-      ),
+      db
+        .delete(aiProviders)
+        .where(and(ownedBy(userId, id), ne(aiProviders.kind, 'tamery'))),
     /** WARN: Takes the whole list in its new order and refuses (false) a stale or partial one, or one with an agent below another provider. */
     reorder: (userId: string, ids: readonly string[]) =>
-      db.transaction(
+      db.transaction(() =>
         Effect.gen(function* reorder() {
           yield* lockUser(userId)
           const current = yield* rows(userId)
@@ -365,29 +347,22 @@ const make = Effect.gen(function* makeAiProviders() {
           const stored = ids.map((id) =>
             id === TAMERY_ACCOUNT ? tameryId : id
           )
-          yield* db.use((query) =>
-            query
-              .update(aiProviders)
-              .set({
-                position: sql`array_position(array[${sql.join(
-                  stored.map((id) => sql`${id}::uuid`),
-                  sql`, `
-                )}], ${aiProviders.id}) - 1`,
-              })
-              .where(eq(aiProviders.userId, userId))
-          )
+          yield* db
+            .update(aiProviders)
+            .set({
+              position: sql`array_position(array[${sql.join(
+                stored.map((id) => sql`${id}::uuid`),
+                sql`, `
+              )}], ${aiProviders.id}) - 1`,
+            })
+            .where(eq(aiProviders.userId, userId))
           return true
         })
       ),
     setEnabled: (userId: string, id: string, enabled: boolean) =>
       id === TAMERY_ACCOUNT
         ? Effect.asVoid(storeTamery(userId, enabled))
-        : db.use((query) =>
-            query
-              .update(aiProviders)
-              .set({ enabled })
-              .where(ownedBy(userId, id))
-          ),
+        : db.update(aiProviders).set({ enabled }).where(ownedBy(userId, id)),
     tameryPays,
   }
 })

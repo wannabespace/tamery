@@ -1,7 +1,7 @@
 import { isAiKeyProvider } from '@tamery/shared/ai-provider'
 import { useQuery } from '@tanstack/react-query'
-import { type } from 'arktype'
 import { createWebStorageValue } from 'seitu/web'
+import { z } from 'zod'
 
 import { useIsSignedIn } from '~/lib/auth'
 import type { ORPCOutputs } from '~/lib/orpc'
@@ -12,7 +12,7 @@ export type AiProvider = ORPCOutputs['account']['aiProviders']['list'][number]
 export const dictationModelValue = createWebStorageValue({
   defaultValue: null,
   key: 'dictation-model',
-  schema: type('string | null'),
+  schema: z.string().nullable(),
   type: 'localStorage',
 })
 
