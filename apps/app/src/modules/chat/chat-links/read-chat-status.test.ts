@@ -17,6 +17,20 @@ const messages = [
     metadata: null,
     role: 'user',
   },
+  {
+    chatId: 'agent',
+    createdAt: at(3),
+    id: '019ad1b2-0002',
+    metadata: null,
+    role: 'assistant',
+  },
+  {
+    chatId: 'agent',
+    createdAt: at(3),
+    id: '019ad1b2-0001',
+    metadata: null,
+    role: 'user',
+  },
 ]
 const parts = [
   { messageId: 'answer', order: 1, part: { text: 'second', type: 'text' } },
@@ -27,6 +41,12 @@ const parts = [
   },
   { messageId: 'answer', order: 0, part: { text: 'first', type: 'text' } },
   { messageId: 'ask', order: 0, part: { text: 'How many?', type: 'text' } },
+  { messageId: '019ad1b2-0002', order: 0, part: { text: '12', type: 'text' } },
+  {
+    messageId: '019ad1b2-0001',
+    order: 0,
+    part: { text: 'How many?', type: 'text' },
+  },
 ]
 let runsElsewhere = false
 
@@ -56,6 +76,13 @@ test("a chat's stored messages come oldest first with their parts in order", () 
   ).toEqual([
     { id: 'ask', said: ['How many?'] },
     { id: 'answer', said: ['first', 'second'] },
+  ])
+})
+
+test('an agent turn saved in one transaction keeps its question first', () => {
+  expect(getStoredMessages('agent').map(({ role }) => role)).toEqual([
+    'user',
+    'assistant',
   ])
 })
 

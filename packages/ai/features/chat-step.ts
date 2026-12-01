@@ -84,11 +84,12 @@ const {
   spawn_agent: _spawn,
   ...subagentTools
 } = chatTools
-// WARN: Injected text in another chat's message must not reach other chats' data or send anything off Tamery with no click; the window also fails its reads of other connections.
+// WARN: Injected text in another chat's message must not reach other chats' data or send anything off Tamery with no click, nor hand that reach to a subagent, whose task text loses the relay's marks; the window also fails its reads of other connections.
 const {
   message_chat: _relay,
   read_chat: _read,
   search_chats: _search,
+  spawn_agent: _spawnRelayed,
   web_search: _web,
   ...relayedTools
 } = chatTools

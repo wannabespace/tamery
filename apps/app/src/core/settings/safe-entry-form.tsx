@@ -48,7 +48,7 @@ export const SafeEntryForm = ({
 }) => {
   const { error, isPending, mutate } = useMutation({
     ...orpc.account.safeEntries.set.mutationOptions(),
-    meta: { event: 'safe_entry_added' },
+    meta: { event: name ? 'safe_entry_replaced' : 'safe_entry_added' },
     onSuccess: async () => {
       await queryClient.invalidateQueries({
         queryKey: orpc.account.safeEntries.list.key(),

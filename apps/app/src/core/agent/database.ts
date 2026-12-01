@@ -173,7 +173,11 @@ export const agentDatabase = {
             .pipe(
               Effect.mapError((error) =>
                 hidden.length > 0
-                  ? safeEntries.redactedError(error, hidden)
+                  ? safeEntries.failed(
+                      { ...target, statement: sql },
+                      error,
+                      hidden
+                    )
                   : error
               )
             ),

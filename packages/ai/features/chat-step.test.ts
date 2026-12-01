@@ -315,7 +315,12 @@ describe('chat step', () => {
     expect(own.tools).toContain('message_chat')
     expect(relayedTurn.tools).not.toContain('message_chat')
     expect(subagent.tools).not.toContain('message_chat')
-    for (const reach of ['read_chat', 'search_chats', 'web_search']) {
+    for (const reach of [
+      'read_chat',
+      'search_chats',
+      'spawn_agent',
+      'web_search',
+    ]) {
       expect(own.tools).toContain(reach)
       expect(relayedTurn.tools).not.toContain(reach)
     }

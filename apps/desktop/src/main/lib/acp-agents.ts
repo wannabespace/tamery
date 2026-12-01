@@ -1,6 +1,8 @@
 import type { ChildProcessWithoutNullStreams } from 'node:child_process'
+import { execFile } from 'node:child_process'
 import { homedir } from 'node:os'
 import process from 'node:process'
+import { promisify } from 'node:util'
 
 import spawn from 'cross-spawn'
 import { Effect, Schema } from 'effect'
@@ -26,13 +28,13 @@ const store = createPrivateStore<{ agents: AcpAgent[] }>({
 
 export const listAgents = () => store.get('agents')
 
-const NO_CONTROL_CHARACTERS = /^\P{Cc}*$/u
+const NO_CONTROL_CHARACTERS = /^\P{C}*$/u
 const Text = Schema.String.check(
   Schema.isMaxLength(1000),
   Schema.isPattern(NO_CONTROL_CHARACTERS)
 )
 
-// WARN: The renderer is not trusted with code execution: a line break in a name or an argument could push the real command out of the confirmation's view.
+// WARN: The renderer is not trusted with code execution: a line break or a bidirectional override in a name or an argument could hide or reorder the real command in the confirmation.
 const decodeAgent = Schema.decodeUnknownEffect(
   Schema.Struct({
     args: Schema.mutable(Schema.Array(Text)).check(Schema.isMaxLength(100)),
@@ -87,23 +89,46 @@ export const removeAgent = (agentId: string) =>
     listAgents().filter(({ id }) => id !== agentId)
   )
 
-export const spawnAgent = (agent: AcpAgent) => {
-  // WARN: An app opened from the Dock inherits no shell PATH, so `npx` and `node` resolve only through the user's login shell; on Windows cross-spawn runs a `.cmd` shim such as `npx`, which plain spawn refuses.
-  const [file, args] =
-    process.platform === 'win32'
-      ? [agent.command, agent.args]
-      : [
-          process.env.SHELL || '/bin/sh',
-          ['-lc', 'exec "$0" "$@"', agent.command, ...agent.args],
-        ]
+const SHELL_ENV_MS = 10_000
+const ENV_MARK = '_TAMERY_SHELL_ENV_'
+
+// WARN: An app opened from the Dock inherits no shell PATH, and version managers (nvm, fnm, mise) set theirs in `.zshrc`, which only an interactive shell reads; rc files may print anything, so only the text between the marks counts. `env` prints one variable per line: a value holding a line break is cut there.
+export const readShellEnv = async () => {
+  if (process.platform === 'win32') {
+    return process.env
+  }
+  const output = await promisify(execFile)(
+    process.env.SHELL || '/bin/sh',
+    [
+      '-ilc',
+      `command printf %s ${ENV_MARK}; command env; command printf %s ${ENV_MARK}`,
+    ],
+    {
+      env: { ...process.env, DISABLE_AUTO_UPDATE: 'true' },
+      timeout: SHELL_ENV_MS,
+    }
+  )
+    .then(({ stdout }) => stdout)
+    .catch(() => '')
+  const [, printed] = output.split(ENV_MARK)
+  if (!printed) {
+    return process.env
+  }
+  return Object.fromEntries(
+    printed.split('\n').flatMap((line) => {
+      const at = line.indexOf('=')
+      return at > 0 ? [[line.slice(0, at), line.slice(at + 1)]] : []
+    })
+  )
+}
+
+// WARN: cross-spawn finds the program on the PATH of `env` and, on Windows, runs a `.cmd` shim such as `npx`, which plain spawn refuses.
+export const spawnAgent = (agent: AcpAgent, env: NodeJS.ProcessEnv) =>
   // WARN: cross-spawn types every child as `ChildProcess`, though `stdio: 'pipe'` always opens all three streams.
-  return spawn(file, args, {
+  spawn(agent.command, agent.args, {
     cwd: homedir(),
     env: Object.fromEntries(
-      Object.entries(process.env).filter(
-        ([key]) => !key.startsWith('ELECTRON_')
-      )
+      Object.entries(env).filter(([key]) => !key.startsWith('ELECTRON_'))
     ),
     stdio: 'pipe',
   }) as ChildProcessWithoutNullStreams
-}

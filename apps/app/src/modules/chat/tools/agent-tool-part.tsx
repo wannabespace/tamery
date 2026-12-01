@@ -9,6 +9,7 @@ import {
   Wrench01Icon,
 } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
+import { CodeBlock } from '@tamery/ui/components/custom/code-block'
 import { Response } from '@tamery/ui/components/response'
 import type { DynamicToolUIPart } from 'ai'
 
@@ -40,6 +41,7 @@ const getInput = (part: DynamicToolUIPart): AgentToolInput => {
     return typeof value === 'string' ? value : null
   }
   return {
+    details: field('details'),
     kind: field('kind') ?? 'other',
     title: field('title') ?? 'Tool call',
   }
@@ -86,7 +88,7 @@ export const AgentToolPart = ({
   isLive: boolean
   part: DynamicToolUIPart
 }) => {
-  const { kind, title } = getInput(part)
+  const { details, kind, title } = getInput(part)
   const icon = ICONS[kind] ?? Wrench01Icon
   if (part.state === 'approval-requested' && isLive) {
     return (
@@ -97,6 +99,16 @@ export const AgentToolPart = ({
           status="Waiting for you"
           actions={<AgentApproval approvalId={part.approval.id} kind={kind} />}
         />
+        {details && (
+          <CodeBlock
+            className="max-h-60"
+            code={details}
+            language="text"
+            padding="popup"
+            size="xs"
+            wrap
+          />
+        )}
       </ToolCard>
     )
   }

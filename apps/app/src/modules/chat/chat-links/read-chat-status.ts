@@ -22,7 +22,11 @@ export const getStoredMessages = (chatId: string) => {
         const message = messages.get(messageId)
         return message ? [{ ...message, messageId, order, part }] : []
       })
-      .toSorted((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
+      .toSorted(
+        (a, b) =>
+          a.createdAt.getTime() - b.createdAt.getTime() ||
+          a.messageId.localeCompare(b.messageId)
+      )
   )
 }
 

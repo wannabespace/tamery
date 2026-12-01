@@ -20,11 +20,25 @@ type ResultSets = ChatTools['execute']['output']
 
 const WHOLE_PLACEHOLDER = /^(?<quote>['"]?)\{\{safe:[^{}]+\}\}\k<quote>$/u
 
-const SHOWN_SETS_KEPT = 50
-const shownSets = new Map<string, ResultSets>()
+export const SAFE_RUN_FAILED =
+  'The statement failed. Its error stays on its card for the user, since it can hold a safe storage value: ask them what it says.'
+
+const SHOWN_RUNS_KEPT = 50
+const shownRuns = new Map<string, { error: string } | { sets: ResultSets }>()
 
 const shownKey = ({ connectionId, resource, statement }: Target) =>
   JSON.stringify([connectionId, resource, statement])
+
+const show = (
+  target: Target,
+  run: { error: string } | { sets: ResultSets }
+) => {
+  shownRuns.set(shownKey(target), run)
+  const [oldest] = shownRuns.keys()
+  if (shownRuns.size > SHOWN_RUNS_KEPT && oldest) {
+    shownRuns.delete(oldest)
+  }
+}
 
 const toLiteral = (dialect: Dialect) => (value: string) =>
   isSqlDialect(dialect)
@@ -66,18 +80,27 @@ export const safeEntries = {
     tokenize(statement, dialects[dialect]).tokens.some(
       ({ text }) => text.includes('{{safe:') && !WHOLE_PLACEHOLDER.test(text)
     ),
+  // WARN: A driver error can quote a transformed value (`CAST(reverse(…) AS int)`), which exact redaction misses: the chat gets `SAFE_RUN_FAILED` and the card reads the error from this window's memory.
+  failed: (target: Target, error: unknown, hidden: SafeEntry[]) => {
+    const failure = redactedError(error, hidden)
+    show(target, { error: failure.message })
+    return Object.assign(failure, { message: SAFE_RUN_FAILED })
+  },
   redactedError,
-  shown: (target: Target) => shownSets.get(shownKey(target)),
+  shown: (target: Target) => {
+    const run = shownRuns.get(shownKey(target))
+    return run && 'sets' in run ? run.sets : undefined
+  },
+  shownError: (target: Target | undefined, errorText: string) => {
+    const run = target && shownRuns.get(shownKey(target))
+    return run && 'error' in run ? run.error : errorText
+  },
   // WARN: Redaction matches the value exactly, so a transformed one (base64, reverse, substr) passes it: the chat, and so the model, gets row counts and column names only. The rows stay in this window's memory for its card.
   withhold: <Set extends ResultSets[number]>(
     target: Target,
     sets: Set[]
   ): Set[] => {
-    shownSets.set(shownKey(target), sets)
-    const [oldest] = shownSets.keys()
-    if (shownSets.size > SHOWN_SETS_KEPT && oldest) {
-      shownSets.delete(oldest)
-    }
+    show(target, { sets })
     return sets.map((set) => ({ ...set, rows: set.rows.map(() => []) }))
   },
   withRedactedLog: (params: QueryParams, hidden: SafeEntry[]): QueryParams => {

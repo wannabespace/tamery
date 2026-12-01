@@ -41,8 +41,6 @@ export const createChatsCollection = () =>
         id: 'chats',
         mutations: {
           delete: (id) => api.chats.remove({ id }),
-          insert: ({ connectionResourceId, id }) =>
-            api.chats.create({ connectionResourceId, id }),
           update: (id, { compactAt, pinnedAt, title }) =>
             api.chats.update({ compactAt, id, pinnedAt, title }),
         },

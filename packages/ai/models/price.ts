@@ -9,7 +9,7 @@ const PRICES_TIMEOUT_MS = 10_000
 const pricesCache = (name: string) => ({
   maxAge: PRICES_MAX_AGE_MS,
   onError: (error: unknown) =>
-    console.error(`${name} prices refresh failed`, error),
+    Effect.runFork(Effect.logWarning(`${name} prices refresh failed`, error)),
   stale: PRICES_STALE_MS,
 })
 

@@ -56,8 +56,12 @@ mock.module('./reachability', () => ({
 const { chatToolRuns, RELAYED_OWN_ONLY } = await import('./chat-tools')
 const { getPendingCalls, isTurnStopped } =
   await import('../session/pending-calls')
-const { decidedElsewhereStore, heldToolCallsStore, NOT_RESUMED } =
-  await import('./tool-call-claim')
+const {
+  decidedElsewhereStore,
+  heldToolCallsStore,
+  NOT_RESUMED,
+  toolCallClaims,
+} = await import('./tool-call-claim')
 
 const target = { connectionId: 'connection', resource: null }
 
@@ -535,4 +539,39 @@ test("another chat's message reads only this chat's own connection", async () =>
       (part) => 'toolCallId' in part && part.toolCallId === 'relayed-own'
     )
   ).toMatchObject({ state: 'output-available' })
+})
+
+test('a step that never opens the connection is not held while it is unreachable', async () => {
+  claimToolCall.mockClear()
+  expect(
+    await toolCallClaims.claimRead('chat', {
+      input: { connectionId: LOCAL_ONLY, note: 'Amounts are in cents' },
+      toolCallId: 'note-on-local',
+      toolName: 'propose_note',
+    })
+  ).toBe(true)
+  expect(claimToolCall).toHaveBeenCalledTimes(1)
+  expect(heldToolCallsStore.get()['note-on-local']).toBeUndefined()
+})
+
+test('Try again runs a read this window held through its own claim', async () => {
+  read.mockClear()
+  const { part, transcript } = pendingRead('held-here', LOCAL_ONLY)
+  const { chat } = createChat([])
+  chat.messages = transcript
+  expect(
+    await toolCallClaims.claimRead(chat.id, {
+      input: part.input,
+      toolCallId: part.toolCallId,
+      toolName: 'query',
+    })
+  ).toBe(false)
+  expect(heldToolCallsStore.get()['held-here']).toBe(NOT_IN_WEB)
+
+  unanswered.add('held-here')
+  const { part: retried } = pendingRead('held-here', 'connection')
+  expect(
+    await toolCallClaims.retry({ chat, part: retried, transcript })
+  ).toMatchObject({ toolCallId: 'held-here' })
+  unanswered.delete('held-here')
 })
