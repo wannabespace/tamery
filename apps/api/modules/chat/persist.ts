@@ -29,6 +29,7 @@ const make = Effect.gen(function* makeChatPersist() {
   const compaction = yield* ChatCompaction
   const safeEntries = yield* SafeEntries
 
+  // WARN(race): truncateFrom and persistMessage return their events unpublished: run the result only after any outer transaction commits.
   return {
     truncateFrom: Effect.fn(function* truncateFrom(data: {
       chatId: string
@@ -40,7 +41,7 @@ const make = Effect.gen(function* makeChatPersist() {
         where: { chatId: { eq: data.chatId }, id: { eq: data.messageId } },
       })
       if (!target) {
-        return
+        return Effect.void
       }
       // WARN(race): Parts go first and on their own: the cascade drops them without an event, so a re-stored turn would show stale parts.
       const { deleted, parts } = yield* db.transaction(() =>
@@ -67,23 +68,27 @@ const make = Effect.gen(function* makeChatPersist() {
           return { deleted: ids, parts: deletedParts }
         })
       )
-      for (const id of deleted) {
-        for (const part of parts.filter(({ messageId }) => messageId === id)) {
-          partEvents.publish(data.userId, {
-            key: part.id,
-            type: 'delete',
-          })
-        }
-        messageEvents.publish(data.userId, { key: id, type: 'delete' })
-      }
       const stored = yield* compaction.get(data)
-      if (deleted.some((id) => id === stored?.throughMessageId)) {
-        yield* compaction.save({
-          chatId: data.chatId,
-          compaction: null,
-          userId: data.userId,
-        })
-      }
+      const cleared = deleted.some((id) => id === stored?.throughMessageId)
+        ? yield* compaction.save({
+            chatId: data.chatId,
+            compaction: null,
+            userId: data.userId,
+          })
+        : Effect.void
+      return Effect.sync(() => {
+        for (const id of deleted) {
+          for (const part of parts.filter(
+            ({ messageId }) => messageId === id
+          )) {
+            partEvents.publish(data.userId, {
+              key: part.id,
+              type: 'delete',
+            })
+          }
+          messageEvents.publish(data.userId, { key: id, type: 'delete' })
+        }
+      }).pipe(Effect.andThen(cleared))
     }),
     loadMessages: (data: { chatId: string; userId: string }) =>
       db
@@ -151,7 +156,7 @@ const make = Effect.gen(function* makeChatPersist() {
       userId: string
     }) {
       if (data.message.parts.length === 0) {
-        return
+        return Effect.void
       }
 
       const { message, parts } = yield* db.transaction(() =>
@@ -241,12 +246,14 @@ const make = Effect.gen(function* makeChatPersist() {
         })
       )
 
-      if (message) {
-        messageEvents.publish(data.userId, message)
-      }
-      for (const part of parts) {
-        partEvents.publish(data.userId, part)
-      }
+      return Effect.sync(() => {
+        if (message) {
+          messageEvents.publish(data.userId, message)
+        }
+        for (const part of parts) {
+          partEvents.publish(data.userId, part)
+        }
+      })
     }),
     // WARN(security): A window may only fill in tool outputs: text, steps, usage and call inputs feed turn limits and the judge. Stored calls drop safe storage values.
     persistToolOutputs: Effect.fn(function* persistToolOutputs(data: {

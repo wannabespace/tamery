@@ -27,9 +27,11 @@ const make = Effect.gen(function* makeChatCompaction() {
       .set({ compaction: data.compaction })
       .where(and(eq(chats.id, data.chatId), eq(chats.userId, data.userId)))
       .returning()
-    if (updated) {
-      chatEvents.publish(data.userId, { type: 'update', value: updated })
-    }
+    return Effect.sync(() => {
+      if (updated) {
+        chatEvents.publish(data.userId, { type: 'update', value: updated })
+      }
+    })
   })
 
   return {
@@ -65,7 +67,7 @@ const make = Effect.gen(function* makeChatCompaction() {
         chatId: data.chatId,
         compaction: next,
         userId: data.userId,
-      })
+      }).pipe(Effect.flatten)
       return next
     }),
     get: (data: { chatId: string; userId: string }) =>

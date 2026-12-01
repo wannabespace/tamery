@@ -229,7 +229,7 @@ const make = Effect.gen(function* makeChatTurn() {
           onFinish: Effect.fn(function* onFinish(message: AppUIMessage) {
             yield* persist
               .persistMessage({ ...owner, message })
-              .pipe(Effect.ensuring(end))
+              .pipe(Effect.flatten, Effect.ensuring(end))
             const answered = providers.find(
               ({ id }) => id === message.metadata?.provider?.id
             )

@@ -16,6 +16,8 @@ const call = {
 const stored = [{ id: 'part-1', order: 0, part: call }]
 const updates: unknown[] = []
 const lookups: { params: unknown[] }[] = []
+const publish = mock()
+const row = (id: string) => ({ id, messageId: 'asked' })
 const built = drizzle.mock({ relations })
 const query = {
   query: {
@@ -28,6 +30,14 @@ const query = {
       },
     },
   },
+  insert: () => ({
+    values: () => ({
+      onConflictDoNothing: () => ({
+        returning: () => Effect.succeed([row('asked')]),
+      }),
+      returning: () => Effect.succeed([row('part')]),
+    }),
+  }),
   select: () => ({
     from: () => ({
       innerJoin: () => ({ where: () => Effect.succeed(stored) }),
@@ -57,7 +67,7 @@ const chatPersist = await ManagedRuntime.make(
           transaction: (run: () => unknown) => run(),
         } as never),
         Layer.succeed(ChatCompaction, {} as never),
-        Layer.succeed(Publisher, () => ({ publish: mock() }) as never),
+        Layer.succeed(Publisher, () => ({ publish }) as never),
         Layer.succeed(SafeEntries, {
           values: () => Effect.succeed([card, protocol]),
         } as never)
@@ -148,5 +158,29 @@ test('a stop before the turn knows its question flags the latest one', async () 
   expect(lookups.map(({ params }) => params)).toEqual([
     ['chat', 'user', 1],
     ['chat', 'asked', 'user', 1],
+  ])
+})
+
+test('a rolled-back outer transaction publishes nothing, and a commit publishes the turn', async () => {
+  publish.mockClear()
+  const save = chatPersist.persistMessage({
+    chatId: 'chat',
+    message: {
+      id: 'asked',
+      parts: [{ text: 'Count orders', type: 'text' }],
+      role: 'user',
+    } as never,
+    userId: 'user',
+  })
+
+  await Effect.runPromise(
+    save.pipe(Effect.andThen(Effect.fail('rollback')), Effect.exit)
+  )
+  expect(publish).not.toHaveBeenCalled()
+
+  await Effect.runPromise(save.pipe(Effect.flatten))
+  expect(publish.mock.calls).toEqual([
+    ['user', { type: 'insert', value: row('asked') }],
+    ['user', { type: 'insert', value: row('part') }],
   ])
 })
