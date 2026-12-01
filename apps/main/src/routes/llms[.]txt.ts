@@ -37,6 +37,7 @@ export const Route = createFileRoute('/llms.txt')({
 - [Blog](${SITE_URL}/blog): Guides and how-tos from the people building Tamery
 - [Privacy Policy](${SITE_URL}/privacy-policy): How Tamery handles your data
 - [Terms of Service](${SITE_URL}/terms-of-service): Terms and conditions
+- [Security](${SITE_URL}/security): How Tamery protects your connections, data and account
 
 ## Blog
 

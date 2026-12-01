@@ -70,12 +70,6 @@ const analyticsScripts = [
     defer: true,
     src: 'https://assets.onedollarstats.com/stonks.js',
   },
-  {
-    defer: true,
-    src: 'https://datafa.st/js/script.js',
-    'data-website-id': 'dfid_vIscqqXu4BxAFu9ObaBYl',
-    'data-domain': 'tamery.app',
-  },
 ]
 
 const RootComponent = () => {

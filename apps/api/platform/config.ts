@@ -8,8 +8,6 @@ const fields = {
   API_URL: Schema.String,
   BANNER_TEXT: Schema.optionalKey(Schema.String),
   BETTER_AUTH_SECRET: longSecret,
-  CONTEXT7_API_KEY: secret,
-  EXA_API_KEY: secret,
   GITHUB_CLIENT_ID: Schema.String,
   GITHUB_CLIENT_SECRET: secret,
   GITHUB_TOKEN: secret,
@@ -41,8 +39,6 @@ const fields = {
 
 const DEV_OPTIONAL = [
   'ALERTS_EMAIL',
-  'CONTEXT7_API_KEY',
-  'EXA_API_KEY',
   'GITHUB_CLIENT_ID',
   'GITHUB_CLIENT_SECRET',
   'GITHUB_TOKEN',
