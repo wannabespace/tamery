@@ -32,7 +32,7 @@ import {
   utilityProcess,
 } from 'electron'
 
-import { MachineRefused } from '../errors'
+import { MachineRefused, storeWriteFailed } from '../errors'
 import type {
   MachineAccount,
   MachineProcessReply,
@@ -75,7 +75,10 @@ const getVaultKey = Effect.gen(function* getVaultKey() {
   const sealed = yield* Effect.tryPromise(() =>
     safeStorage.encryptStringAsync(Redacted.value(key))
   )
-  store.set('wrappedKey', sealed.toString('base64'))
+  yield* Effect.try({
+    catch: storeWriteFailed,
+    try: () => store.set('wrappedKey', sealed.toString('base64')),
+  })
   return key
 })
 
@@ -200,14 +203,19 @@ const make = Effect.gen(function* makeMachineHost() {
 
   const signIn = (account: VaultAccount) =>
     assertSignedIn(account).pipe(
-      Effect.map(() => {
-        const isNewOwner = store.get('accountId') !== account.id
-        if (isNewOwner) {
-          store.set({ accountId: account.id, publicUrl: null })
-          publish()
-        }
-        return isNewOwner
-      })
+      Effect.andThen(() =>
+        store.get('accountId') === account.id
+          ? Effect.succeed(false)
+          : Effect.try({
+              catch: storeWriteFailed,
+              try: () => store.set({ accountId: account.id, publicUrl: null }),
+            }).pipe(
+              Effect.map(() => {
+                publish()
+                return true
+              })
+            )
+      )
     )
 
   const serve = Effect.fn(function* serve(
