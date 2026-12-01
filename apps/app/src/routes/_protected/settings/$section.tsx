@@ -40,6 +40,7 @@ export const Route = createFileRoute('/_protected/settings/$section')({
   },
   component: SettingsSectionPage,
   validateSearch: z.object({
+    add: z.literal('provider').optional(),
     connect: z.enum(['github', 'google']).optional(),
     error: z.string().optional(),
   }),

@@ -111,6 +111,7 @@ export const useChatSession = ({
   const chat = chatHistory.find((row) => row.id === chatId)
   const instance = getChatInstance({ chatId, connectionResourceId })
   const {
+    clearError,
     error,
     messages,
     regenerate,
@@ -332,6 +333,7 @@ export const useChatSession = ({
         role: 'user',
       })
     },
+    clearError,
     error,
     pausedBy: pausedBy({ isStopped, lastMessage, status }),
     pendingCalls,

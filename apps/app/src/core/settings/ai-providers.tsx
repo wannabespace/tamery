@@ -8,6 +8,7 @@ import {
   SettingsRow,
 } from '@tamery/ui/components/custom/settings-group'
 import { useMutation, useQuery } from '@tanstack/react-query'
+import { useNavigate, useSearch } from '@tanstack/react-router'
 import { Reorder } from 'motion/react'
 import { useState } from 'react'
 
@@ -46,6 +47,11 @@ export const ProvidersSettings = () => {
   })
   const [dragged, setDragged] = useState<string[] | null>(null)
   const [isAdding, setIsAdding] = useState(false)
+  const isAddAsked = useSearch({
+    from: '/_protected/settings/$section',
+    select: ({ add }) => add === 'provider',
+  })
+  const navigate = useNavigate()
   const [replacing, setReplacing] = useState<AiKeyProvider | 'endpoint' | null>(
     null
   )
@@ -197,9 +203,18 @@ export const ProvidersSettings = () => {
       </SettingsGroup>
       <ReplaceKeyDialog kind={replacing} onClose={() => setReplacing(null)} />
       <AddProviderDialog
-        open={isAdding}
+        open={isAdding || isAddAsked}
         providers={aiProviders}
-        onClose={() => setIsAdding(false)}
+        onClose={() => {
+          setIsAdding(false)
+          if (isAddAsked) {
+            void navigate({
+              replace: true,
+              search: (search) => ({ ...search, add: undefined }),
+              to: '.',
+            })
+          }
+        }}
       />
     </>
   )

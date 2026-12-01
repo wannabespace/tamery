@@ -33,6 +33,7 @@ let providers: unknown[] = []
 let agents: unknown[] = []
 mock.module('~/core/user/ai-providers', () => ({
   aiProvidersQueryOptions: { queryKey: ['providers'] },
+  isChatBlockError: () => false,
 }))
 mock.module('../agent/agents', () => ({
   agentsQuery: { queryKey: ['agents'] },
