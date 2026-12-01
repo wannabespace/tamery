@@ -1,4 +1,4 @@
-// WARN: `command` runs whatever its document names, so it counts as every effect.
+// WARN(security): `command` runs whatever its document names, so it counts as every effect.
 export type MethodEffect =
   | 'command'
   | 'create'

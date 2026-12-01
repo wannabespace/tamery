@@ -41,7 +41,7 @@ const claimOnServer = async (chatId: string, toolCallId: string) => {
   return claimed
 }
 
-// WARN: `addToolOutput` finds a call only among live turns and a reopened chat holds none, so seed the transcript first.
+// WARN(engine): `addToolOutput` finds a call only among live turns and a reopened chat holds none, so seed the transcript first.
 const claimDecision = (
   chat: AppChat,
   toolCallId: string,
@@ -220,7 +220,7 @@ const read = async (
 }
 
 export const chatToolRuns = {
-  // WARN: `execute` and `ask_user` always wait for the user; a change aimed at another connection is failed and claimed so no card runs it, even in Auto.
+  // WARN(contract): Never answer `execute` on this connection or `ask_user` here, even in Auto: they wait for the user.
   answer: async (
     chat: AppChat,
     toolCall: AnyToolCall,

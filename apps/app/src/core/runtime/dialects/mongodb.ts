@@ -103,7 +103,7 @@ export interface MongoDatabase {
   ) => Promise<ResultSet[]>
   name: string
   run: Execute
-  /** WARN: A standalone server has no transactions, so the calls run one by one; `read only` still refuses writes. */
+  /** WARN(engine): A standalone server has no transactions, so the calls run one by one; `read only` still refuses writes. */
   transaction: (settings?: TransactionSettings & { commit?: boolean }) => {
     execute: <T>(scope: (tx: MongoDatabase) => Promise<T>) => Promise<T>
   }
@@ -117,7 +117,6 @@ const createMongoDatabase = (
 
   const execute: Execute = async (text) => {
     try {
-      // WARN: Builders call this with promises, so each statement runs on the app runtime; `signal` is the run's own (`createQuery`), and aborting it interrupts the statement.
       const { result } = await runtime.runPromise(
         run(
           { query: text, queryId: crypto.randomUUID(), values: [] },
@@ -139,7 +138,7 @@ const createMongoDatabase = (
     adminCommand: (name, fields) =>
       documents(`db.${call('adminCommand', { [name]: 1, ...fields })}`),
     collection: (name) => mongoCollection(execute, name),
-    // WARN: Filtered here, not by a `$not` regex, which strict servers (DocumentDB, FerretDB) refuse.
+    // WARN(engine): Filtered here, not by a `$not` regex, which strict servers (DocumentDB, FerretDB) refuse.
     collections: async () => {
       const infos = await documents<{ name: string; type: string }>(
         `db.${call('getCollectionInfos', {}, { authorizedCollections: true, nameOnly: true })}`

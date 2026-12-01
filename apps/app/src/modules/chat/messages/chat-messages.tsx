@@ -68,14 +68,14 @@ export const ChatMessages = ({
     run: runSkipped,
   }
   return (
-    // WARN: Without the zero peek, visibility ignores the top 64px where a jump lands, and the turn rail repeats the jump.
+    // WARN(engine): Without the zero peek, visibility ignores the top 64px where a jump lands, and the turn rail repeats the jump.
     <MessageScrollerProvider autoScroll scrollPreviousItemPeek={0}>
       <MessageScroller ref={transcriptRef}>
         <MessageScrollerViewport>
           <MessageScrollerContent
             role="log"
             aria-label="Chat messages"
-            // WARN: Keep in sync with CHAT_COLUMN: the kit lint wants a static string here.
+            // WARN(sync): Keep in sync with CHAT_COLUMN: the kit lint wants a static string here.
             className="mx-auto w-full max-w-2xl gap-6 p-3"
           >
             {messages.map((message) =>

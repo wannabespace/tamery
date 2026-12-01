@@ -95,7 +95,6 @@ export const createMcpServer = (
       askRenderer(request)
     )
 
-  // WARN: The SDK aborts `signal` on `notifications/cancelled`; it interrupts the run, which tells the window to stop.
   const runLogged = (
     tool: McpTool,
     call: Partial<McpTarget & Pick<McpCall, 'detail' | 'query'>>,

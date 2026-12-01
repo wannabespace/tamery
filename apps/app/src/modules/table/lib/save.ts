@@ -110,7 +110,7 @@ export const useSaveStaged = ({
             )
             .catch(failingAs({ kind: 'row', primaryKeys }))
         }
-        // WARN: Staged rows list the newest first; insert in the order they were added.
+        // WARN(contract): Staged rows list the newest first; insert in the order they were added.
         for (const { id, values } of newRows.toReversed()) {
           // oxlint-disable-next-line no-await-in-loop
           await runtime

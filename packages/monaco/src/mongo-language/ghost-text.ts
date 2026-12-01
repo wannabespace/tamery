@@ -6,7 +6,7 @@ import { neighbourhood } from '../query-language/ghost-text-language'
 
 const NOT_MONGO = /```|^\(empty response\b/iu
 
-// WARN: Sync with @tamery/mongo/parse: the runner runs only db.<collection>.<method>(…) chains.
+// WARN(sync): Sync with @tamery/mongo/parse: the runner runs only db.<collection>.<method>(…) chains.
 const UNRUNNABLE_JS = /\bfunction\b|=>|\.(?:forEach|map|filter|reduce)\s*\(/u
 
 export const mongoGhostLanguage = (): GhostTextLanguage => ({

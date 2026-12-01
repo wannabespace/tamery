@@ -35,7 +35,7 @@ import { Publisher } from '~/platform/publisher'
 import { Resend } from '~/platform/resend'
 import { Stripe } from '~/platform/stripe'
 
-// WARN: `fromEnv` reads the environment once, so portless fills dev URLs in before the provider exists.
+// WARN(race): `fromEnv` reads the environment once, so portless fills dev URLs in before the provider exists.
 const envProvider = ConfigProvider.layer(
   Effect.gen(function* makeEnvProvider() {
     if (

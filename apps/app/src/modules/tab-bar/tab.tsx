@@ -135,7 +135,7 @@ export const Tab = ({
 
   useEffect(() => {
     const reveal = async () => {
-      // WARN: The label font swaps in after mount and widens every tab, so revealing before it lands leaves this tab clipped.
+      // WARN(race): The label font swaps in after mount and widens every tab, so revealing before it lands leaves this tab clipped.
       await document.fonts.ready
       ref.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
     }

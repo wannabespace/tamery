@@ -12,7 +12,7 @@ import { env } from '../env'
 import { causedBy, ListenFailed } from '../errors'
 import type { createRouter, MachineServices } from './router'
 
-/** WARN: Bun's maximum; its 10 s default cuts off any query that runs longer. */
+/** WARN(engine): Bun's maximum, since its 10 s default cuts off any query that runs longer. */
 const IDLE_TIMEOUT_S = 255
 
 const PREFLIGHT_HEADERS = {
@@ -73,7 +73,7 @@ export const serveMachine = Effect.fn(function* serveMachine({
           `Refused a request for ${host}. To reach the machine there, start it with --public-url https://${host}.`
         )
       }
-      // WARN: A request with no Origin is not a browser's; the browser secret still gates it.
+      // WARN(security): A request with no Origin is not a browser's, and the browser secret still gates it.
       const origin = request.headers.get('origin')
       if (origin !== null && origin !== webOrigin) {
         return refuse(
@@ -94,7 +94,7 @@ export const serveMachine = Effect.fn(function* serveMachine({
         context: {
           authorization: request.headers.get('authorization'),
           'effect/context': services,
-          // WARN: Never built from the Host header, whose port a relay on another loopback port picks.
+          // WARN(security): Never built from the Host header, whose port a relay on another loopback port picks.
           origin: isPublic ? publicUrl.origin : `http://127.0.0.1:${getPort()}`,
         },
         prefix: MACHINE_RPC_PATH,

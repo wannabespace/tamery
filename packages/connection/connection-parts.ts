@@ -13,7 +13,7 @@ export interface ConnectionParts {
   host: string
   https: boolean | typeof HTTPS_FROM_PORT
   options: string
-  // WARN: Also holds libSQL, D1 and MotherDuck tokens; every secret path treats it as the password.
+  // WARN(contract): Also holds libSQL, D1 and MotherDuck tokens, which every secret path treats as the password.
   password: string
   port: string
   provider: Provider | null
@@ -61,7 +61,7 @@ const getPort = ({
   provider,
   type,
 }: Partial<Pick<ConnectionParts, 'https' | 'port' | 'provider' | 'type'>>) => {
-  // WARN: The driver refuses a port beside SRV.
+  // WARN(engine): The MongoDB driver refuses a port beside SRV.
   if (provider === Provider.MongoDBAtlas) {
     return ''
   }

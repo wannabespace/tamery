@@ -33,7 +33,7 @@ export const useColumnType = (dialect: Dialect, declared: string) => {
   const [element, setElement] = useState(
     initialValues && inlineEnum ? inlineEnum.keyword : initial.element
   )
-  // WARN: A loaded value's id is its catalog value, read back as its origin so a renamed value keeps its stored number (ClickHouse) and its rows (MySQL).
+  // WARN(contract): A loaded value's id is its catalog value, read back as its origin so a renamed value keeps its stored number (ClickHouse) and its rows (MySQL).
   const [values, setValues] = useState<EditableListItem[]>(
     (initialValues ?? []).map((value) => ({ id: value, value }))
   )

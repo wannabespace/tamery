@@ -40,7 +40,7 @@ export const ChatIntroHeading = () => (
   </h2>
 )
 
-// WARN: Hook-free: the boot shell renders it in Node.
+// WARN(contract): Hook-free: the boot shell renders it in Node.
 export const ComposerStandIn = (props: ComponentProps<'textarea'>) => (
   <div className={cn(CHAT_LAYOUT, CHAT_EMPTY_LAYOUT)}>
     <ChatIntroHeading />
@@ -70,7 +70,7 @@ const currentStandIn = () =>
         '.shell-chat [data-shell-composer]'
       )
 
-// WARN: Call before the boot shell goes: its textarea still holds what was typed.
+// WARN(race): Call before the boot shell goes: its textarea still holds what was typed.
 export const holdShellComposer = () => {
   typedInto = { resolved: true, textarea: currentStandIn() }
 }
@@ -86,7 +86,7 @@ export const adoptStandIn =
     textarea.setSelectionRange(textarea.value.length, textarea.value.length)
   }
 
-// WARN: `||`, not `??`: empty text must not beat a saved draft.
+// WARN(contract): `||`, not `??`: empty text must not beat a saved draft.
 export const standInText = () => currentStandIn()?.value || null
 
 export const releaseStandIn = () => {

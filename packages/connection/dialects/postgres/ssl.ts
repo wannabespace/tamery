@@ -89,7 +89,7 @@ export const parseSSLConfig = (
   return parseSslFlag(ssl)
 }
 
-// WARN: Sync with `parseSSLConfig`.
+// WARN(sync): Sync with `parseSSLConfig`.
 export const getLibpqSslMode = (
   ssl: PoolOptions['ssl'],
   sslMode: string | null

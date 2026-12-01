@@ -39,7 +39,7 @@ export const textFromMessage = (message: Pick<AppUIMessage, 'parts'>) =>
 export const isSqlRun = (message: Pick<AppUIMessage, 'parts'>) =>
   message.parts.some((part) => part.type === 'data-sql')
 
-/** WARN: Sync with the chat's Continue button message. */
+/** WARN(sync): Sync with the Continue message in apps/app/src/modules/chat/session/use-chat-session.ts. */
 export const isContinue = (message: Pick<AppUIMessage, 'parts'>) =>
   message.parts.length === 1 && textFromMessage(message) === 'Continue'
 

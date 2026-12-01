@@ -28,7 +28,7 @@ const make = Effect.gen(function* makeMssql() {
           Effect.gen(function* begin() {
             const pool = yield* getPool(connectionString)
             const transaction = pool.transaction()
-            // WARN: SQL Server rolls back a transaction a statement aborts, and mssql's rollback() then rejects with EABORT, replacing the statement's error.
+            // WARN(engine): SQL Server rolls back a transaction a statement aborts, and mssql's rollback() then rejects with EABORT, replacing the statement's error.
             let aborted = false
             transaction.on('rollback', (byServer: boolean) => {
               aborted = byServer
@@ -77,7 +77,7 @@ const make = Effect.gen(function* makeMssql() {
               driver(() =>
                 new mssql.ConnectionPool({
                   ...config,
-                  // WARN: `min: 1` keeps the idle reaper off the one connection, which would roll the transaction back.
+                  // WARN(engine): `min: 1` keeps the idle reaper off the one connection, which would roll the transaction back.
                   pool: { max: 1, min: 1 },
                 }).connect()
               ),
@@ -92,7 +92,7 @@ const make = Effect.gen(function* makeMssql() {
                 runRequest(
                   queries,
                   session.request(),
-                  // WARN: Not `query`: sp_executesql rejects a batch leaving a transaction open (error 266) and drops its #temp tables.
+                  // WARN(engine): Not `query`: sp_executesql rejects a batch leaving a transaction open (error 266) and drops its #temp tables.
                   { batch: true, connectionString, sql, values },
                   options
                 ),

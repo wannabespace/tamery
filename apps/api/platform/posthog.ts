@@ -17,7 +17,7 @@ export class PostHog extends Context.Service<PostHog, PostHogClient | null>()(
         Effect.sync(
           () =>
             new PostHogClient(POSTHOG_TOKEN, {
-              // WARN: A crash skips the SIGTERM flush, so a batched event dies with the instance.
+              // WARN(engine): A crash skips the SIGTERM flush, so a batched event dies with the instance.
               flushAt: 1,
               host: 'https://eu.i.posthog.com',
             })

@@ -53,7 +53,7 @@ const signInFromTerminal = Effect.suspend(() =>
   getAccount(!!process.stdin.isTTY)
 )
 
-/** WARN: Never from a flag, which would put the password in shell history. */
+/** WARN(security): Never from a flag, which would put the password in shell history. */
 export const readConnectionString = Effect.fn(function* readConnectionString(
   message = 'Connection string'
 ) {
@@ -80,7 +80,7 @@ export const readConnectionString = Effect.fn(function* readConnectionString(
   return answer.trim()
 })
 
-// WARN: The machine runs vault strings unasked, so only this terminal's yes allows local access, before the test uses it.
+// WARN(security): The machine runs vault strings unasked, so only this terminal's yes allows local access, before the test uses it.
 const confirmLocalAccess = Effect.fn(function* confirmLocalAccess(
   connectionString: string
 ) {
@@ -166,7 +166,7 @@ const saveLocally = Effect.fn(function* saveLocally(
   )
 })
 
-// WARN: Any workspace editor names shared connections; a control character would drive this terminal.
+// WARN(security): Any workspace editor names shared connections, and a control character would drive this terminal.
 const fetchConnections = Effect.gen(function* fetchConnections() {
   const api = yield* Api
   const messages = yield* api.rpc.connections.sync([])

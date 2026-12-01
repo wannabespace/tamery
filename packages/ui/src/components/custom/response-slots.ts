@@ -17,5 +17,5 @@ export interface ResponseSlots {
   }) => React.ReactNode
 }
 
-// WARN: A context, not per-render `components`: Streamdown remounts blocks whose component identity changes, losing collapsed states each chunk.
+// WARN(engine): A context, not per-render `components`: Streamdown remounts blocks whose component identity changes, losing collapsed states each chunk.
 export const ResponseSlotsContext = createContext<ResponseSlots>({})

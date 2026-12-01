@@ -60,7 +60,7 @@ export const toOutput = (value: unknown) => {
   return value
 }
 
-// WARN: A driver prepares only a text's first statement, so unbound text runs one statement at a time.
+// WARN(engine): A driver prepares only a text's first statement, so unbound text runs one statement at a time.
 export const statementTexts = (sql: string, values: unknown[]) =>
   values.length > 0
     ? [sql]

@@ -6,7 +6,7 @@ import { PLUGIN_NAME, replaceMarkers } from './utils.ts'
 
 interface InlineHtmlOptions {
   scripts: { marker: string; entry: string }[]
-  // WARN: Build-only: dev keeps 'unsafe-inline' because Vite injects the Fast Refresh preamble, whose bytes we never see.
+  // WARN(engine): Build-only: dev keeps 'unsafe-inline' because Vite injects the Fast Refresh preamble, whose bytes we never see.
   cspMarker?: string
 }
 
@@ -32,7 +32,7 @@ const bundleScript = async (root: string, entry: string) => {
   return chunk.code
 }
 
-// WARN: Hash the text exactly as it sits between the tags, or the CSP misses what the browser parses.
+// WARN(engine): Hash the text exactly as it sits between the tags, or the CSP misses what the browser parses.
 const scriptHash = (code: string) =>
   `'sha256-${createHash('sha256').update(code).digest('base64')}'`
 

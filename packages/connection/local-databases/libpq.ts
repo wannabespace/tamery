@@ -26,7 +26,7 @@ const serviceSchema = Schema.Tuple([
   ),
 ])
 
-// WARN: libpq's rules, not INI: only a line starting with # is a comment, a value runs verbatim to the end of its line, the first service or key of a name wins, and a line libpq rejects (no =, spaces around it) drops its service.
+// WARN(engine): libpq's rules, not INI: only a leading # comments, values run verbatim, the first name wins, and a line libpq rejects drops its service.
 const readServices = (contents: string) => {
   const services = new Map<string, string[]>()
   let lines: string[] = []

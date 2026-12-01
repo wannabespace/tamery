@@ -51,7 +51,7 @@ type ConnectionStringsUtils = {
     connectionId: string
   ) => ConnectionStringEffect<Redacted.Redacted<string>>
   dropQueries: (connectionId: string) => void
-  /** WARN: `write` must store synchronously: callers check the stored record right before it. */
+  /** WARN(contract): `write` must store synchronously: callers check the stored record right before it. */
   prepareWrite: (data: SecretInput) => ConnectionStringEffect<{
     record: ConnectionString
     write: () => void
@@ -119,7 +119,6 @@ const prepareWrite = Effect.fn(function* prepareWrite(
     } else {
       collection.insert(record)
     }
-    // WARN: Compare the strings, not `updatedAt`: a rename saves the same string under a new one.
     if (previous === null || Redacted.value(previous) !== connectionString) {
       collection.utils.dropQueries(data.connectionId)
     }
@@ -132,7 +131,7 @@ const resolveOnce = Effect.fn(function* resolveOnce(
   connection: ResolvedConnection
 ) {
   const local = collection.get(connection.id)
-  // WARN: An equal stamp is this device's unsent edit or the server's version: an answer would overwrite the edit with an older string.
+  // WARN(race): An equal stamp is this device's unsent edit or the server's version: an answer would overwrite the edit with an older string.
   if (local?.updatedAt.getTime() === connection.updatedAt.getTime()) {
     return true
   }
@@ -159,7 +158,7 @@ const resolveOnce = Effect.fn(function* resolveOnce(
     updatedAt: result.updatedAt,
   })
 
-  // WARN: A write landed while this waited and the answer may predate it: ask again.
+  // WARN(race): A write landed while this waited and the answer may predate it: ask again.
   if (collection.get(connection.id)?.encrypted !== local?.encrypted) {
     return false
   }

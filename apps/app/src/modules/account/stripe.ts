@@ -1,6 +1,6 @@
 const ACCOUNT_PAGES = { ai: 'credits', plan: 'billing' } as const
 
-// WARN: The API takes billing returns only on the site's /account pages; a Stripe page in the system browser returns to the app through /open.
+// WARN(contract): The API takes billing returns only on the site's /account pages; a Stripe page in the system browser returns to the app through /open.
 export const stripeReturnUrl = (section: keyof typeof ACCOUNT_PAGES) =>
   window.electron ||
   new URLSearchParams(location.search).get('type') === 'desktop'

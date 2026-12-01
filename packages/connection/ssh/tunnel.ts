@@ -24,7 +24,6 @@ const awaitClose = (client: Client) =>
   })
 
 const make = Effect.gen(function* makeSshTunnels() {
-  // WARN: A session lives while a channel holds it and for IDLE_TIMEOUT after the last one closes; one the host drops is forgotten so the next channel opens a new one.
   const sessions: RcMap.RcMap<
     SshTunnel,
     Effect.Success<ReturnType<typeof containerForwarder>>,
@@ -55,7 +54,7 @@ const make = Effect.gen(function* makeSshTunnels() {
     return yield* forwardOut(target.host, target.port)
   })
 
-  // WARN: The string keeps the database's real host, so TLS verifies against it.
+  // WARN(security): The string keeps the database's real host, so TLS verifies against it.
   const forward = Effect.fn(function* forward(connectionString: string) {
     const parts = connectionParts.parse(connectionString)
     const tunnel = parts.ssh

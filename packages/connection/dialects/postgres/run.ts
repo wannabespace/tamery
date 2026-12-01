@@ -17,13 +17,13 @@ export const TRANSACTION_STATUS = {
   T: 'open',
 } as const satisfies Record<string, TransactionStatus>
 
-// WARN: Called before the query runs: the busy connection answers nothing else.
+// WARN(contract): Called before the query runs: the busy connection answers nothing else.
 export type PrepareCancel = (
   client: ClientBase,
   pool: Pool
 ) => MaybePromise<(query: Query) => MaybePromise<void>>
 
-// WARN: Asked once per pooled client, not read from pg's `processID`: behind PgBouncer that is the pooler's key, not the server's pid.
+// WARN(engine): Asked once per pooled client, not read from pg's `processID`: behind PgBouncer that is the pooler's key, not the server's pid.
 const backendPids = new WeakMap<ClientBase, number>()
 
 const backendPid = async (client: ClientBase) => {
@@ -41,7 +41,7 @@ const backendPid = async (client: ClientBase) => {
   return pid
 }
 
-// WARN: The pool's one connection is busy, so `pg_cancel_backend` needs its own.
+// WARN(race): The pool's one connection is busy, so `pg_cancel_backend` needs its own.
 const cancelBackend: PrepareCancel = async (client, pool) => {
   const pid = await backendPid(client)
   return async () => {
@@ -76,7 +76,7 @@ export const runOn = Effect.fn(function* runOn(
   },
   { maxRows = Infinity, queryId }: RunOptions
 ) {
-  // WARN: Uninterruptible: nothing can cancel this lookup yet, and an abandoned one would hand the connection back while it still runs.
+  // WARN(race): Nothing can cancel this lookup yet, and an abandoned one would hand the connection back while it still runs.
   const cancelQuery = queryId
     ? yield* driverCall(Dialect.Postgres, () =>
         Promise.resolve(prepareCancel(client, pool))
@@ -98,7 +98,7 @@ export const runOn = Effect.fn(function* runOn(
       once(
         client
           .query(query)
-          // WARN: A `row` listener stops pg filling `rows` itself.
+          // WARN(engine): A `row` listener stops pg filling `rows` itself.
           .on('row', (row: unknown[], result) => {
             if (result && result.rows.length <= maxRows) {
               result.rows.push(row)

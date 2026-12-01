@@ -107,7 +107,7 @@ const make = Effect.gen(function* makeChatStream() {
         (yield* Effect.promise(() => redis.get(callKey))) === data.windowId
       )
     }),
-    /** WARN: Call before anything about the turn is written or paid for; `release` gives the claim up when setup ends without streaming. */
+    /** WARN(contract): Call before anything about the turn is written or paid for, and `release` the claim when setup ends without streaming. */
     begin: Effect.fn(function* begin(chatId: string) {
       const id = v7()
       if (!(yield* claimChat(chatId, SETUP + id))) {
@@ -122,7 +122,7 @@ const make = Effect.gen(function* makeChatStream() {
         start: Effect.fn(function* start(data: ChatStreamInput) {
           const abortController = new AbortController()
           const { readable, writable } = new TransformStream<StepChunk>()
-          // WARN: The stream registers before the pointer names it: an attach that reads the id must find it.
+          // WARN(race): The stream registers before the pointer names it, so an attach that reads the id finds it.
           const { stream } = yield* Effect.promise(() =>
             resumable.startStream(readable, {
               abortController,

@@ -31,7 +31,7 @@ export const exchange = orpc
 
     const background = yield* BackgroundWork
     const challenges = yield* SignInChallenges
-    // WARN: Uninterruptible from the claim on: a claimed sign-in that never gets its session is lost.
+    // WARN(race): Uninterruptible from the claim on: a claimed sign-in that never gets its session is lost.
     return yield* Effect.gen(function* claim() {
       const signIn = yield* challenges.claimSignIn(input.codeChallenge)
       if (!signIn) {
@@ -39,7 +39,7 @@ export const exchange = orpc
       }
 
       const context = yield* Effect.promise(() => auth.$context)
-      // WARN: Outside a better-auth endpoint createSession sees no request headers; the new-sign-in email reads these.
+      // WARN(engine): Outside a better-auth endpoint createSession sees no request headers, and the new-sign-in email reads these.
       const session = yield* Effect.promise(() =>
         context.internalAdapter.createSession(signIn.userId, false, {
           ipAddress: headers.get(CLIENT_IP_HEADER),

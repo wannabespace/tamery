@@ -1,4 +1,4 @@
-// WARN: The definitions tab parses these from the `open` search param: build every definition link's key here.
+// WARN(contract): The definitions tab parses these from the `open` search param, so every definition link builds its key here.
 export const definitionKey = {
   index: (item: { name: string; table: string }) =>
     JSON.stringify([item.table, item.name]),

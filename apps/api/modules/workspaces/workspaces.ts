@@ -121,7 +121,7 @@ const make = Effect.gen(function* makeWorkspaces() {
       }
       return yield* db.transaction(() =>
         Effect.gen(function* createDefault() {
-          // WARN: Re-checked under the lock: racing sign-in requests would each create a default workspace.
+          // WARN(race): Re-checked under the lock: racing sign-in requests would each create a default workspace.
           yield* db.execute(
             sql`SELECT pg_advisory_xact_lock(hashtext(${userId}))`
           )

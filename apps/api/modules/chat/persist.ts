@@ -39,7 +39,7 @@ const make = Effect.gen(function* makeChatPersist() {
       if (!target) {
         return
       }
-      // WARN: Parts go first and on their own: the cascade drops them without an event, so a re-stored turn would show stale parts.
+      // WARN(race): Parts go first and on their own: the cascade drops them without an event, so a re-stored turn would show stale parts.
       const { deleted, parts } = yield* db.transaction(() =>
         Effect.gen(function* deleteFromMessage() {
           const rows = yield* db
@@ -105,7 +105,7 @@ const make = Effect.gen(function* makeChatPersist() {
         )
         .orderBy(asc(chatsMessages.createdAt), asc(chatsMessagesParts.order))
         .pipe(Effect.map((rows) => messagesFromPartRows(rows))),
-    // WARN: Never flag the answer: its row is still being written, and its next persist would replace the flag.
+    // WARN(race): Never flag the answer: its row is still being written, and its next persist would replace the flag.
     markStopped: Effect.fn(function* markStopped(data: {
       chatId: string
       messageId?: string
@@ -241,7 +241,7 @@ const make = Effect.gen(function* makeChatPersist() {
         partEvents.publish(data.userId, part)
       }
     }),
-    // WARN: A window may only fill in tool outputs: text, steps, usage and call inputs feed turn limits and the approval judge.
+    // WARN(security): A window may only fill in tool outputs: text, steps, usage and call inputs feed turn limits and the approval judge.
     persistToolOutputs: Effect.fn(function* persistToolOutputs(data: {
       chatId: string
       message: AppUIMessage

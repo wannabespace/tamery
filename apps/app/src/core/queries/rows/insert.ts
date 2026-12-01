@@ -51,7 +51,7 @@ const insertRows = (
   ).execute()
 }
 
-// WARN: ClickHouse 21.12 rejects `DEFAULT` in VALUES, so each group lists only the columns its rows set.
+// WARN(engine): ClickHouse 21.12 rejects `DEFAULT` in VALUES.
 const insertClickhouseRows = async (
   // oxlint-disable-next-line ts/no-explicit-any
   db: Kysely<any>,

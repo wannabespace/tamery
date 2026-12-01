@@ -6,7 +6,7 @@ import { Stripe } from '~/platform/stripe'
 
 import { Credits, CREDITS_PAYMENT_KIND } from '../../../credits'
 
-// WARN: Keep in sync with the Stripe endpoint's events in `apps/api/SECRETS.md`.
+// WARN(sync): Keep in sync with the Stripe endpoint's events in `apps/api/SECRETS.md`.
 export const CREDIT_PAYMENT_EVENTS = new Set<StripeClient.Event.Type>([
   'charge.dispute.closed',
   'charge.dispute.created',
@@ -30,7 +30,7 @@ const creditsIntent = (intent: StripeClient.PaymentIntent) => {
   return { amount, attemptId: attemptId ?? null, userId }
 }
 
-// WARN: Stripe may send a refund or dispute before the payment's success; failing it here makes Stripe retry.
+// WARN(race): Stripe may send a refund or dispute before the payment's success, and failing it here makes Stripe retry.
 const reverse = Effect.fn(function* reverse(
   paymentIntentId: string | null,
   share: number,
@@ -103,7 +103,7 @@ export const creditPayments = Effect.fn(function* creditPayments(
     case 'charge.dispute.created': {
       const dispute = event.data.object
       const stripe = yield* Stripe
-      // WARN: Stripe may replay this after the dispute was won or closed: the live status decides.
+      // WARN(race): Stripe may replay this after the dispute was won or closed, so the live status decides.
       const current = stripe
         ? yield* Effect.promise(() => stripe.disputes.retrieve(dispute.id))
         : null

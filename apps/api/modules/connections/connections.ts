@@ -112,7 +112,7 @@ const make = Effect.gen(function* makeConnections() {
       }
       return inserted
     }),
-    // WARN: Uninterruptible past the commit: a disconnect there would skip revoking non-editor shares in the target workspace.
+    // WARN(race): Uninterruptible past the commit: a disconnect there would skip revoking non-editor shares in the target workspace.
     move: Effect.fn(function* move(
       userId: string,
       input: { id: string; workspaceId: string }
@@ -120,7 +120,7 @@ const make = Effect.gen(function* makeConnections() {
       const where = eq(connections.id, input.id)
       const fromWorkspaceId = yield* db.transaction(() =>
         Effect.gen(function* reencrypt() {
-          // WARN: Locked until the re-encrypted string lands, or a racing edit or move writes under the old key.
+          // WARN(race): Locked until the re-encrypted string lands, or a racing edit or move writes under the old key.
           const [found] = yield* db
             .select({
               connectionString: connections.connectionString,
@@ -171,7 +171,7 @@ const make = Effect.gen(function* makeConnections() {
             ],
             { concurrency: 'unbounded' }
           )
-          // WARN: A member of both gets only the insert: a delete would wipe the secrets their device keeps.
+          // WARN(contract): A member of both gets only the insert: a delete would wipe the secrets their device keeps.
           yield* Effect.all(
             [
               publish({
@@ -181,7 +181,7 @@ const make = Effect.gen(function* makeConnections() {
                 ),
                 where,
               }),
-              // WARN: Scoped to the target: a later move may already have taken the row on.
+              // WARN(race): Scoped to the target: a later move may already have taken the row on.
               publish({
                 type: 'insert',
                 userIds: targetMembers,
@@ -294,7 +294,7 @@ const make = Effect.gen(function* makeConnections() {
       const { id, ...changes } = input
       const [connection] = yield* db.transaction(() =>
         Effect.gen(function* write() {
-          // WARN: Locked until the write lands, or a racing move leaves this string under the old workspace's key.
+          // WARN(race): Locked until the write lands, or a racing move leaves this string under the old workspace's key.
           const [found] = yield* db
             .select()
             .from(connections)

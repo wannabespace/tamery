@@ -45,7 +45,7 @@ export const makeDeviceEncryption = (store: KeyStore, keychain: Keychain) => {
       )
     )
 
-  // WARN: A denied prompt must read as locked, never as a wrong key, which the renderer resets.
+  // WARN(contract): A denied prompt must read as locked, never as a wrong key, which the renderer resets.
   const unwrapKey = Effect.gen(function* unwrapKey() {
     const wrapped = store.get('wrappedKey')
     if (!wrapped) {
@@ -88,7 +88,7 @@ export const makeDeviceEncryption = (store: KeyStore, keychain: Keychain) => {
           'base64'
         )
       )
-      // WARN: Only a keychain refusal answers false: the renderer then encrypts with its IndexedDB key for good, so a failed write must fail.
+      // WARN(contract): Only a keychain refusal answers false, as the renderer then encrypts with its IndexedDB key for good, so a failed write must fail.
       return yield* saveKey(encoded).pipe(
         Effect.andThen(forgetKey),
         Effect.as(true),
@@ -96,7 +96,7 @@ export const makeDeviceEncryption = (store: KeyStore, keychain: Keychain) => {
       )
     })
 
-    // WARN: A reset waits out a creation in flight, or that creation would save a key the reset just deleted.
+    // WARN(race): A reset waits out a creation in flight, or that creation would save a key the reset just deleted.
     const creating = yield* Semaphore.make(1)
     const [createKey, forgetCreation] = yield* Effect.cachedInvalidateWithTTL(
       creating.withPermit(create),

@@ -6,7 +6,7 @@ import {
 } from 'kysely'
 
 export class MssqlQueryCompiler extends DefaultMssqlQueryCompiler {
-  // WARN: A NULL parameter is typed nvarchar, which SQL Server refuses to convert to varbinary.
+  // WARN(engine): A NULL parameter is typed nvarchar, which SQL Server refuses to convert to varbinary.
   protected override appendValue(value: unknown) {
     if (value === null) {
       this.append('null')

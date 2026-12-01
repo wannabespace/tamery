@@ -60,7 +60,7 @@ export class Executor extends Context.Service<
 
 export type QueryFailure = typeof DriverErrorSchema.Encoded
 
-// WARN: `message` is the text a promise caller of `runQuery` read (an aggregate's first error, prefix stripped): `DriverError.message` alone is empty for an aggregate.
+// WARN(contract): `message` is the text a promise caller of `runQuery` read (an aggregate's first error, prefix stripped), which `DriverError.message` lacks.
 export const toQueryFailure = (failure: DriverError): QueryFailure => {
   const cause = Redacted.value(failure.cause)
   const [first = cause] = cause instanceof AggregateError ? cause.errors : []

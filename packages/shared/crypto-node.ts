@@ -45,7 +45,7 @@ export const decrypt = ({
     const ciphertext = encrypted.subarray(0, -AUTH_TAG_LENGTH)
 
     const key = crypto.pbkdf2Sync(secret, salt, 1, KEY_LENGTH, 'sha256')
-    // WARN: Without the length, GCM accepts a truncated tag, which a forger can guess.
+    // WARN(security): Without the length, GCM accepts a truncated tag, which a forger can guess.
     const decipher = crypto.createDecipheriv(ALGORITHM, key, iv, {
       authTagLength: AUTH_TAG_LENGTH,
     })
@@ -60,7 +60,6 @@ export const decrypt = ({
   }
 }
 
-// WARN: A key must never contain a comma, or it splits into fragments that open nothing.
 export const parseKeyring = (secrets: string) => {
   const all = secrets
     .split(',')

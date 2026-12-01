@@ -32,7 +32,7 @@ export const FieldSelect = <Value extends string>({
     >
       <SelectTrigger
         id={field.name}
-        // WARN: The trigger is a div, which `<label for>` cannot name.
+        // WARN(engine): The trigger is a div, which `<label for>` cannot name.
         aria-labelledby={`${field.name}-label`}
         variant={variant}
         onBlur={field.handleBlur}

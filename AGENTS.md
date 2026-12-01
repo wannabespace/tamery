@@ -22,16 +22,17 @@ A new rule file gets an H1 and a row here; this table is the only when-to-read.
 
 ## Design decisions go in the skill
 
-Record every UI pattern, motion recipe, kit gotcha or design decision in its `tamery-ui` topic file, same task, even when no rule changes. Its `SKILL.md` stays hard rules + index.
+A UI pattern, motion recipe, kit gotcha or design decision goes in its `tamery-ui` topic file only when the code cannot show it and the next UI change would get it wrong. Its `SKILL.md` stays hard rules + index.
 
 ## Always applies
 
-- **Issues live in GitHub Issues via `gh`**: an improvement idea becomes an issue (`enhancement`, or `needs-triage` when unsure), never only chat or a PR; a rejected one closes as `wontfix` with the reason. Triage labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. `gh api` takes database ids (`--jq .id`), never `#number` or `node_id`; `#42` may be a PR.
+- **Issues live in GitHub Issues via `gh`**: an improvement idea becomes an issue, never only chat or a PR; a rejected one closes as `wontfix` with the reason. Labels: `enhancement`, `needs-triage` (unsure), `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. `gh api` takes database ids (`--jq .id`), never `#number` or `node_id`; `#42` may be a PR.
 - **Effect code is native Effect**, whoever writes it: an Effect primitive before hand-rolled machinery (`effect.md`).
 - **A comment is a warning or it does not exist** (`code-style.md` → Comments).
 - **Write as little code as possible**: reuse, extend a file before creating one, delete more than you add; nothing speculative, no branches for impossible states; solve the given task only.
 - **Simplest mechanism that works**: library options and built-ins over hand-rolled machinery; when a fix grows guards to defend itself, take the plainer mechanism and accept a documented edge.
 - **Rules are source of truth**: fix a stale claim in the same task; never duplicate a rule (cross-reference the owning file and heading) or inline one here. A rule file holds only rules a reviewer enforces and traps the code does not reveal, each with its reason; never history or descriptions of what the code does.
+- **Adding to a doc is the last resort**: let a name, type, lint or test carry it first; an entry is one short bullet, never repeated lint, an incident or what one file shows. `scripts/check-agent-docs.ts` budgets have no headroom: an addition cuts as much elsewhere; a budget rises only when the person asks.
 - **Any UI change re-checks its stand-ins**: the boot shell (`apps/app/src/shell.tsx`, one per layout) and every `*-skeleton.tsx` copy the chrome; mirror the change in the same task, shared classes from the exported consts, and confirm the shell still matches (`tamery-ui` patterns → Window chrome, Boot shell).
 - **Docs stay true to the app**: a change a user can see or do updates `docs/` in the same task, and a new feature gets its home there (`documentation.md`).
 - **Every new user action is tracked**: a new or changed mutation, command, toggle or AI request ships its PostHog event in the same task (`architecture.md` → Analytics).

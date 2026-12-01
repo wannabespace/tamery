@@ -77,7 +77,7 @@ const execute = ({
     ).pipe(Effect.provide(Executors.get(dialect)))
   )
 
-// WARN: A cancelled copy still answers, or its caller never settles.
+// WARN(contract): A cancelled copy still answers, or its caller never settles.
 const respond =
   (id: number) =>
   <A, E, R>(effect: Effect.Effect<A, E, R>) =>

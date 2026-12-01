@@ -21,10 +21,10 @@ const shared = {
 
 const LICENSE = path.join(ROOT, '..', '..', 'LICENSE')
 
-/** WARN: Sync with `npm/tamery.js`. */
+/** WARN(sync): Sync with `npm/tamery.js`. */
 const getPackageName = (target: Target) => `@tamery/cli-${target}`
 
-/** WARN: `copyFileSync` keeps the executable bit, which npm sets only for `bin` entries. */
+/** WARN(engine): `copyFileSync` keeps the executable bit, which npm sets only for `bin` entries. */
 const writePackage = (
   name: string,
   manifest: object,

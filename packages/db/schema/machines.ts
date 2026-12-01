@@ -25,7 +25,7 @@ export const machines = d.snakeCase.table(
 
 export const machinesSelectSchema = createSelectSchema(machines)
 
-// WARN: Per user, so a teammate's choice never routes through another member's machine; the desktop app must learn about `TAMERY_CLOUD` rows.
+// WARN(security): Per user, so a teammate's choice never routes through another member's machine; the desktop app must learn about `TAMERY_CLOUD` rows.
 export const connectionMachines = d.snakeCase.table(
   'connection_machines',
   {

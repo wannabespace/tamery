@@ -6,7 +6,7 @@ export interface QueryExecuteResult {
   duration: number
 }
 
-// WARN: Wire value: the proxy sends `null`.
+// WARN(contract): Wire value: the proxy sends `null`.
 export const NO_ROW_COUNT = null
 
 export interface ResultSet {
@@ -21,7 +21,7 @@ export interface RunOptions {
   maxRows?: number
 }
 
-// WARN: Callers fetch one row past `maxRows`; that extra row is how it tells the set was truncated.
+// WARN(contract): Callers fetch one row past `maxRows`.
 export const resultSet = (
   { affectedRows, columns, rows }: Omit<ResultSet, 'truncated'>,
   maxRows: number
@@ -39,7 +39,7 @@ export const rowObjects = ([first]: ResultSet[]) =>
       )
     : []
 
-// WARN: Interpolated into the opener's SQL; lowercase, as Kysely validates them.
+// WARN(security): Interpolated into the opener's SQL; lowercase, as Kysely validates them.
 export interface TransactionSettings {
   accessMode?: string
   isolationLevel?: string

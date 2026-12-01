@@ -152,7 +152,7 @@ const ResourcePage = () => {
   )
   useEscapeToNavigator(!locked)
 
-  // WARN: Route context keeps the row from entry, so a refetch under a removed connection would throw to the error page.
+  // WARN(engine): Route context keeps the row from entry, so a refetch under a removed connection would throw to the error page.
   if (isRemoved) {
     return null
   }

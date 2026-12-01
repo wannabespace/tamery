@@ -48,7 +48,7 @@ const decodeLockfile = Schema.decodeUnknownSync(
 )
 
 const getDuckdbPackages = async (target: Target) => {
-  // WARN: The lockfile holds pnpm's own document first and the workspace's last.
+  // WARN(engine): pnpm's lockfile holds its own document first and the workspace's last.
   const { catalogs, packages, snapshots } = decodeLockfile(
     [Bun.YAML.parse(await Bun.file(LOCKFILE).text())].flat().at(-1)
   )

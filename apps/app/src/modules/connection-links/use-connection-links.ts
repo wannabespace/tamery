@@ -15,7 +15,7 @@ import { runtime } from '~/lib/runtime'
 
 declare module '@tanstack/react-router' {
   interface HistoryState {
-    // WARN: History state, not the URL: the link can hold a password and the URL is saved as the last location.
+    // WARN(security): History state, not the URL: the link can hold a password and the URL is saved as the last location.
     connectionLink?: string
   }
 }
@@ -70,7 +70,7 @@ export const useConnectionLinks = () => {
         )
       )
       const connectionId = candidates[servers.indexOf(getServer(parts))]?.id
-      // WARN: Never insert: any page can open the link, so it may only reach a database the user already saved.
+      // WARN(security): Never insert: any page can open the link, so it may only reach a database the user already saved.
       const resourceId =
         connectionId &&
         findResource(

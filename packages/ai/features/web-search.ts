@@ -15,7 +15,7 @@ const SEARCH_INSTRUCTIONS = [
 
 const withoutProtocol = (url: string) => url.replace(/^https?:\/\//u, '')
 
-/** WARN: The API never opens the cited pages: it runs inside the private network. */
+/** WARN(security): The API never opens the cited pages: it runs inside the private network. */
 export const searchWeb = (data: {
   key: PayingKey
   query: string

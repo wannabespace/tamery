@@ -108,11 +108,11 @@ export const TableHeaderCell = ({
             gridColumn.pinned && 'bg-background z-10',
             isDragging && 'bg-background z-10 rounded-md shadow-md'
           )}
-          // WARN: Read on press: the press blurs an open cell edit, which commits and clears it before the click.
+          // WARN(race): Read on press: the press blurs an open cell edit, which commits and clears it before the click.
           onPointerDownCapture={() => {
             pressClosedEditor.current = !!cursor.store.get().edit
           }}
-          // WARN: Focusing the grid without a cursor places one on the first cell and scrolls away from the pressed column.
+          // WARN(engine): Focusing the grid without a cursor places one on the first cell and scrolls away from the pressed column.
           onMouseDown={(event) => {
             if (!cursor.store.get().cursor && isHeaderPress(event)) {
               event.preventDefault()

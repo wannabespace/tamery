@@ -21,7 +21,7 @@ const sessionResponse = z
   .nullable()
 
 export const getSessionUser = async () => {
-  // WARN: Every SSR call leaves from one egress address and shares the api's per-IP get-session bucket, so a request without a session cookie must never reach it (security.md → Auth).
+  // WARN(security): A request without a session cookie must never reach get-session (security.md → Auth).
   if (!getSessionCookie(getRequest(), { cookiePrefix: AUTH_COOKIE_PREFIX })) {
     return null
   }

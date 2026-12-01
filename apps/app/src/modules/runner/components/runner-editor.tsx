@@ -87,7 +87,7 @@ export const RunnerEditor = ({
     )
   )
 
-  // WARN: Unused on purpose: observing keeps the editor catalog's cached data alive and refetched on invalidation.
+  // WARN(contract): Unused on purpose: observing keeps the editor catalog's cached data alive and refetched on invalidation.
   useQuery({
     ...resourceTablesAndSchemasQueryOptions({ connectionResource }),
     throwOnError: false,

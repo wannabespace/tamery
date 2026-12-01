@@ -26,7 +26,7 @@ export const PromptMenu = ({
 }) => {
   const listRef = useRef<HTMLDivElement>(null)
 
-  // WARN: Arrows reach the menu through the textarea, never cmdk's own keys, so cmdk never scrolls the selection into view.
+  // WARN(engine): Arrows reach the menu through the textarea, never cmdk's own keys, so cmdk never scrolls the selection into view.
   useEffect(() => {
     listRef.current
       ?.querySelector(

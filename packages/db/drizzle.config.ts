@@ -3,7 +3,7 @@ import process from 'node:process'
 import { defineConfig } from 'drizzle-kit'
 import { z } from 'zod'
 
-// WARN: Not ./env: the migrate job gets DATABASE_URL alone, and ./env asserts the encryption secrets.
+// WARN(contract): Not ./env: the migrate job gets DATABASE_URL alone, and ./env asserts the encryption secrets.
 const { DATABASE_URL, NODE_ENV } = z
   .object({ DATABASE_URL: z.string(), NODE_ENV: z.string().optional() })
   .parse(process.env)

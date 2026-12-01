@@ -33,7 +33,7 @@ export const getModelCost = Effect.fn(function* getModelCost(
   const prices = yield* Effect.promise(() => fetchPrices().catch(() => null))
   const id = modelId.replace(/^~/u, '').replace(/:.*$/u, '')
   const name = id.split('/').at(-1) ?? id
-  // WARN: LiteLLM keys OpenRouter's `anthropic/claude-opus-5.5` as `claude-opus-5-5`, `x-ai/grok-4.7` as `xai/grok-4.7` and `google/gemini-4-argon` as `gemini/gemini-4-argon`.
+  // WARN(engine): LiteLLM keys `anthropic/claude-opus-5.5` as `claude-opus-5-5`, `x-ai/grok-4.7` as `xai/grok-4.7` and `google/gemini-4-argon` as `gemini/gemini-4-argon`.
   const price =
     [
       `openrouter/${id}`,

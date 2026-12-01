@@ -104,7 +104,7 @@ export const MongoIndexInspector = ({
     enabled: draft.table !== '',
   })
 
-  // WARN: MongoDB cannot alter an existing index, only drop it.
+  // WARN(engine): MongoDB cannot alter an existing index, only drop it.
   const readOnly = !!item
 
   return (

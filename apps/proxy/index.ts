@@ -22,7 +22,7 @@ import type { AppVariables } from './variables'
 
 forwarding.use(guardedForwarding)
 
-// WARN: One runtime for the query router and share reads: they find each other's transactions, queries and driver pools only here.
+// WARN(contract): One runtime for the query router and share reads, as they find each other's transactions, queries and driver pools only here.
 const runtime = ManagedRuntime.make(
   Layer.mergeAll(ApiClient.layer, ShareRows.layer).pipe(
     Layer.provideMerge(queryLayer),
@@ -80,7 +80,7 @@ const app = new Hono<{
     const startTime = Date.now()
     c.set('logEvent', {})
 
-    // oxlint-disable-next-line node/callback-return -- logging runs after the downstream handlers, so next() is awaited, not returned
+    // oxlint-disable-next-line node/callback-return -- logs after the downstream handlers
     await next()
 
     const { status } = c.res
@@ -129,7 +129,7 @@ const app = new Hono<{
 
 export default {
   fetch: app.fetch,
-  // WARN: Bun's 10s default cuts off any longer query; 255 is Bun's max.
+  // WARN(engine): Bun's 10s default cuts off any longer query, and 255 is Bun's max.
   idleTimeout: 255,
   port: Number(process.env.PORT || 3004),
 }

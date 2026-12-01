@@ -48,7 +48,7 @@ const NO_PARTS = {
   user: '',
 }
 
-// WARN: Security: the string never carries a secret; only `unlock` hands out the password.
+// WARN(security): The string never carries a secret; only `unlock` hands out the password.
 const localDatabase = (
   source: string,
   { name, parts, unlock = Effect.succeed(NOTHING_UNLOCKED) }: FoundEntry
@@ -88,7 +88,7 @@ const getDatabases = ({ read, source, targets }: Finder) =>
 
 const make = Effect.gen(function* makeLocalDatabases() {
   const keychain = yield* Keychain
-  // WARN: Security: keyed by what `find` returned, so the renderer can never name an arbitrary Keychain item.
+  // WARN(security): Keyed by what `find` returned, so the renderer can never name an arbitrary Keychain item.
   const found = yield* Ref.make<ReadonlyMap<string, LocalDatabase>>(new Map())
 
   return {
@@ -144,7 +144,7 @@ const databases = runtime.contextEffect.pipe(
   Effect.map((context) => Context.get(context, LocalDatabases))
 )
 
-// WARN: One runtime per process: `unlock` reads what `find` found, and the desktop's IPC handlers and the CLI's machine router load this module on demand.
+// WARN(contract): One runtime per process: `unlock` reads what `find` found, and the desktop's IPC handlers and the CLI's machine router load this module on demand.
 export const localDatabases = {
   find: Effect.andThen(databases, (service) => service.find),
   unlock: (connectionString: string) =>

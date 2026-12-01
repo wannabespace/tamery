@@ -28,7 +28,7 @@ const requestCurrent = (
   token: CancellationToken
 ) => !token.isCancellationRequested && boundSources.get(model) === source
 
-// WARN: Monaco's default range swallows the rest of the line, auto-closed quotes and `;` included.
+// WARN(engine): Monaco's default range swallows the rest of the line, auto-closed quotes and `;` included.
 const ghostItem = (
   model: editor.ITextModel,
   position: Position,
@@ -123,7 +123,7 @@ const cachedOffer = (
   if (!listOpen) {
     return
   }
-  // WARN: Monaco re-asks on every list-row move without a text change.
+  // WARN(engine): Monaco re-asks on every list-row move without a text change.
   const versionId = model.getVersionId()
   if (askedWithList.get(model) === versionId) {
     return { items: [] }
@@ -257,7 +257,7 @@ export const registerGhostText = (id: string, lang: GhostTextLanguage) =>
       const explicit =
         context.triggerKind === languages.InlineCompletionTriggerKind.Explicit
       const before = text.slice(window.start, offset)
-      // WARN: Sync with `needsLeadingSpace`'s explicit branch, which expects this space.
+      // WARN(sync): Sync with `needsLeadingSpace`'s explicit branch in ghost-text-offer.ts, which expects this space.
       const prefix = (
         explicit && /\w$/u.test(before) ? `${before} ` : before
       ).slice(-AI_QUERY_LIMITS.query)
@@ -289,7 +289,7 @@ export const registerGhostText = (id: string, lang: GhostTextLanguage) =>
         .getLineContent(position.lineNumber)
         .slice(0, position.column - 1)
         .trim()
-      // WARN: Judged after the cut: what follows the statement (echoed schema comments) is never shown.
+      // WARN(race): Judged after the cut, so what follows the statement (echoed schema comments) never makes a suggestion invalid.
       const suggestion = lang.trimToStatement(
         text.slice(0, offset),
         blankLine ? reply.replace(LEADING_BLANK_LINES, '') : reply

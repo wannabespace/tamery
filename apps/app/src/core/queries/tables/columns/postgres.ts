@@ -88,7 +88,7 @@ export const postgresColumns = async (
     .orderBy('ordinal_position')
     .execute()
 
-  // WARN: information_schema.columns skips materialized views; pg_attribute fills them in.
+  // WARN(engine): information_schema.columns skips materialized views; pg_attribute fills them in.
   let relkinds: string[] | null = null
   if (filter === null) {
     relkinds = ['m']

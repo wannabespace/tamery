@@ -82,13 +82,13 @@ export const judgeStatement = orpc
       return null
     }
     const chatSession = yield* ChatSession
-    // WARN: Judge only stored data: the client only names the call.
+    // WARN(security): Judge only stored data: the client only names the call.
     const connection = yield* chatSession.connection({
       connectionResourceId: chat.connectionResourceId,
       userId: context.user.id,
     })
     const { statement } = stored.call.input
-    // WARN: Auto runs the whole statement, so one longer than the judge reads must wait for Run.
+    // WARN(security): Auto runs the whole statement, so one longer than the judge reads must wait for Run.
     if (
       stored.call.input.connectionId !== connection.id ||
       statement.length > REQUEST_LIMIT

@@ -12,7 +12,6 @@ const DIALECTS = {
   sqlite: () => import('./sqlite'),
 } satisfies Record<Dialect, unknown>
 
-// WARN: Each dialect loads its driver on first use, so a process never pays for the engines it does not talk to; an infinite idle time keeps its pools for the runtime's life.
 export class Executors extends LayerMap.Service<Executors>()(
   'connection/Executors',
   {

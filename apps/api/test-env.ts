@@ -1,6 +1,6 @@
 import process from 'node:process'
 
-// WARN: `@tamery/db` and `@tamery/ai` validate their env on import, and CI has no `.env`: every test starts from these, never from a developer's database.
+// WARN(engine): `@tamery/db` and `@tamery/ai` validate their env on import and CI has no `.env`, so every test starts from these, never a developer's database.
 Object.assign(process.env, {
   DATABASE_URL:
     process.env.TEST_DATABASE_URL ??

@@ -12,7 +12,7 @@ export const chatActions = {
     const isShown =
       decodeURIComponent(history.location.pathname) ===
       `/connection/${resourceId}/${chatTabId(chatId)}`
-    // WARN: Before navigating, or the resource index redirects back to the still-listed tab.
+    // WARN(race): Before navigating, or the resource index redirects back to the still-listed tab.
     removeTabs(resourceId, [chatTabId(chatId)])
     if (isShown) {
       history.push(`/connection/${resourceId}`)

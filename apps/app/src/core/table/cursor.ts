@@ -19,7 +19,7 @@ export interface CellEdit {
 interface CursorState {
   anchor: CellPosition | null
   cursor: CellPosition | null
-  /** WARN: Its text lives here, not in the field, so an edit survives its row scrolling out and back. */
+  /** WARN(contract): Its text lives here, not in the field, so an edit survives its row scrolling out and back. */
   edit: CellEdit | null
   peek: boolean
 }

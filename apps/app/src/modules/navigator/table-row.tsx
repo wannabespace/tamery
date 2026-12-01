@@ -120,7 +120,7 @@ export const TableRow = ({
     >
       <SidebarMenuButton
         isActive={isActive}
-        // oxlint-disable-next-line shadcn/no-restyle -- page-specific: a pinned row reserves label space for the overlaid pin control
+        // oxlint-disable-next-line shadcn/no-restyle -- a pinned row leaves room for the overlaid pin
         className={cn(row.pinned && 'pr-12')}
         render={
           <Link

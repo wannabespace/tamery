@@ -204,7 +204,7 @@ const StatsBody = ({
             <CommandGroup>
               {values.map(({ count, value }, index) => (
                 <CommandItem
-                  // WARN: Long values truncate to the same label, and cmdk merges items sharing a `value`.
+                  // WARN(engine): Long values truncate to the same label, and cmdk merges items sharing a `value`.
                   key={index}
                   value={String(index)}
                   onSelect={() =>

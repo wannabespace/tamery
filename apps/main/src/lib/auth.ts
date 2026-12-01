@@ -25,7 +25,7 @@ const getAuthHeadersIsomorphic = createIsomorphicFn()
   })
   .client(() => ({}))
 
-// WARN: Every SSR call leaves from one egress address and shares the api's per-IP get-session bucket, so a request without a session cookie must never reach it (security.md → Auth).
+// WARN(security): A request without a session cookie must never reach get-session (security.md → Auth).
 const hasNoSessionCookie = createIsomorphicFn()
   .server(
     () => !getSessionCookie(getRequest(), { cookiePrefix: AUTH_COOKIE_PREFIX })
@@ -63,7 +63,7 @@ export const authClient = createAuthClient({
   ],
 })
 
-// WARN: Dropped only on Better Auth's session signal: a session change outside the auth client must remove it too.
+// WARN(contract): Dropped only on Better Auth's session signal, so a session change outside the auth client must remove it too.
 export const sessionQueryOptions = queryOptions({
   queryFn: () => authClient.getSession(),
   queryKey: ['session'],

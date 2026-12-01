@@ -79,7 +79,7 @@ const capabilities: Record<Dialect, ConnectionCapabilities> = {
     systemSchemas: [],
     triggers: noTriggers,
   },
-  // WARN: DuckDB adds no constraint to an existing table, nor alters a column an index or key covers.
+  // WARN(engine): DuckDB adds no constraint to an existing table, nor alters a column an index or key covers.
   [Dialect.DuckDB]: {
     columnTypes: COLUMN_TYPE_CAPABILITIES[Dialect.DuckDB],
     constraintKinds: CONSTRAINT_KINDS,
@@ -142,7 +142,7 @@ const capabilities: Record<Dialect, ConnectionCapabilities> = {
     constraintKinds: CONSTRAINT_KINDS,
     defaultSchema: 'dbo',
     fixedConstraintNames: {},
-    // WARN: No renameViews: sp_rename leaves the old name in the view's stored definition.
+    // WARN(engine): No renameViews: sp_rename leaves the old name in the view's stored definition.
     flags: [
       'alterColumns',
       'comments',
@@ -216,7 +216,7 @@ const capabilities: Record<Dialect, ConnectionCapabilities> = {
     indexes: { plainTypes: ['BTREE'], rename: true, skipTypes: [] },
     names: SQL_NAMES,
     policies: noPolicies,
-    // WARN: InnoDB parses SET DEFAULT but rejects the table.
+    // WARN(engine): InnoDB parses SET DEFAULT but rejects the table.
     referentialActions: REFERENTIAL_ACTIONS.filter(
       (action) => action !== 'SET DEFAULT'
     ),
@@ -245,7 +245,7 @@ const capabilities: Record<Dialect, ConnectionCapabilities> = {
     constraintKinds: CONSTRAINT_KINDS,
     defaultSchema: LOGIN_SCHEMA,
     fixedConstraintNames: {},
-    // WARN: No renameViews: RENAME reaches only the session's own schema, and ALTER VIEW cannot rename.
+    // WARN(engine): No renameViews: RENAME reaches only the session's own schema, and ALTER VIEW cannot rename.
     flags: [
       'alterColumns',
       'comments',

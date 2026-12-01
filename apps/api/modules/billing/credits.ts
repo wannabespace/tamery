@@ -76,7 +76,7 @@ const make = Effect.gen(function* makeCredits() {
         )
       )
 
-  // WARN: Uninterruptible: a disconnect between claiming the attempt and charging or releasing it would block every later auto top-up.
+  // WARN(race): Uninterruptible: a disconnect between claiming the attempt and charging or releasing it would block every later auto top-up.
   const topUpAutomatically = Effect.fn(function* topUpAutomatically(
     userId: string
   ) {

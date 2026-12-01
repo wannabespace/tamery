@@ -6,7 +6,7 @@ import { orpc, rateLimitMiddleware } from '~/orpc'
 
 import { Users } from '../users'
 
-// WARN: Unauthenticated: no passkey must answer the same as no account, or this reveals who signed up.
+// WARN(security): Unauthenticated: no passkey must answer the same as no account, or this reveals who signed up.
 export const hasPasskey = orpc
   .use(
     rateLimitMiddleware({

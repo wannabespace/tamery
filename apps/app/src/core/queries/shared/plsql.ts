@@ -11,7 +11,7 @@ interface PlsqlUnit {
   type: 'FUNCTION' | 'PROCEDURE' | 'TRIGGER'
 }
 
-// WARN: ALL_SOURCE keeps a unit from its kind keyword on; a routine's schema is blanked out, a trigger's kept.
+// WARN(engine): ALL_SOURCE keeps a unit from its kind keyword on; a routine's schema is blanked out, a trigger's kept.
 export const plsqlHeader = (source: string) => {
   const tokens = tokenize(source, dialects[Dialect.Oracle]).tokens.filter(
     (token) => token.kind !== 'comment'
@@ -36,7 +36,7 @@ const definition = async (
   const header = plsqlHeader(source)
   const nameToken = header.tokens[header.name]
 
-  // WARN: Replaying the bare text would land in the session's schema.
+  // WARN(engine): Replaying the bare text would land in the session's schema.
   return nameToken
     ? `CREATE OR REPLACE ${type} "${schema}"."${name}"${source.slice(nameToken.end)}`
     : null
@@ -49,7 +49,7 @@ const lineCount = (text: string) => text.split('\n').length
 
 export const plsqlUnit = {
   definition,
-  // WARN: Oracle commits each DDL and creates an uncompilable unit INVALID over the old one, so only the saved source restores it.
+  // WARN(engine): Oracle commits each DDL and creates an uncompilable unit INVALID over the old one, so only the saved source restores it.
   save: async (
     db: Kysely<OracleDatabase>,
     {
@@ -93,7 +93,7 @@ export const plsqlUnit = {
       }
       throw error
     }
-    // WARN: ALL_ERRORS counts a trigger's lines from its PL/SQL block, a routine's from its header.
+    // WARN(engine): ALL_ERRORS counts a trigger's lines from its PL/SQL block, a routine's from its header.
     const headerLines =
       unit.type === 'TRIGGER' ? 0 : lineCount(statement.sql) - lineCount(body)
     const errors = await db
@@ -107,7 +107,7 @@ export const plsqlUnit = {
       .execute()
 
     if (errors.length > 0) {
-      // WARN: Left in place, a broken unit makes the next save fail as a duplicate name, and an invalid trigger fails every write to its table.
+      // WARN(engine): Left in place, a broken unit makes the next save fail as a duplicate name, and an invalid trigger fails every write to its table.
       if (!inPlace) {
         await dropUnit(unit).execute(db)
       }

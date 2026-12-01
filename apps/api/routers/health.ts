@@ -21,7 +21,7 @@ const checkDatabase = Effect.andThen(Db, (db) =>
 
 export const healthRouter = new Hono().get('/', async (c) => {
   if (!(await runtime.runPromise(checkDatabase))) {
-    // WARN: Public route: the driver's message can name the database host.
+    // WARN(security): Public route: the driver's message can name the database host.
     return c.json({ status: 'error' }, 500)
   }
 

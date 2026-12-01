@@ -29,7 +29,7 @@ const CLIENT_CODES = new Set([
   'UND_ERR_SOCKET',
 ])
 
-// WARN: A driver that wraps a socket or TLS failure (tedious, oracledb, a forwarded message) keeps only its text, so these read the message.
+// WARN(engine): A driver that wraps a socket or TLS failure (tedious, oracledb, a forwarded message) keeps only its text, so these read the message.
 const CLIENT_CODE_IN_TEXT = new RegExp(
   `\\b(?<code>${[...CLIENT_CODES].join('|')})\\b`,
   'u'

@@ -5,7 +5,7 @@ import { createQuery } from '~/core/runtime/query'
 
 const DOCUMENT = 'Insert document'
 
-// WARN: The shell parser evaluates the text as BSON, so ObjectId("…") stays itself; binding through sampled columns would retype or drop unsampled fields.
+// WARN(engine): The shell parser evaluates the text as BSON, so ObjectId("…") stays itself; binding through sampled columns would retype or drop unsampled fields.
 export const insertDocumentQuery = ({
   document,
   table,
@@ -19,7 +19,7 @@ export const insertDocumentQuery = ({
       clickhouse: unsupported(DOCUMENT),
       duckdb: unsupported(DOCUMENT),
       mongodb: (db) => {
-        // WARN: Runs as a script: parseInsertOne must refuse anything but this one insertOne, or a crafted document chains calls.
+        // WARN(security): Runs as a script: parseInsertOne must refuse anything but this one insertOne, or a crafted document chains calls.
         parseInsertOne(statement, table)
         return db.run(statement)
       },

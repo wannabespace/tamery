@@ -52,7 +52,7 @@ const getScopedQueryId = (ownerId: string, queryId: string) =>
 
 const MAX_ROWS = 100_000
 
-// WARN: The code and message stay what clients read before the failure was typed; a client decodes the `DriverError` from `data`, which the server's error interceptor never redacts.
+// WARN(security): A client decodes the `DriverError` from `data`, which the server's error interceptor never redacts.
 export const toQueryError = (failure: DriverError) => {
   const encoded = toQueryFailure(failure)
   const data = { ...encoded, message: redactSecrets(encoded.message) }
@@ -73,7 +73,7 @@ const createQueryDialect = <
   orpc: BuilderWithMiddlewares<TInitial, TInjected, TErrors>,
   resolve: Resolvers<MergedContext<TInitial, TInjected>, TErrors, R>
 ) => {
-  // WARN: `.effect` cannot read the services of a generic builder's context (`InferEffectServices` stays deferred), so each yielded effect takes them from the request here; handlerGen still provides the same context at run time with the request's signal and `effect/wrap`.
+  // WARN(engine): `.effect` cannot read a generic builder's context services (`InferEffectServices` stays deferred), so each yielded effect takes them from the request.
   const withServices =
     (context: MergedContext<TInitial, TInjected>) =>
     <A, E>(effect: Effect.Effect<A, E, QueryServices | R>) =>

@@ -58,7 +58,7 @@ export const orpcProxy = createORPCClient(
     fetch: (url, init) =>
       globalThis.fetch(url, {
         ...init,
-        // WARN: The proxy refuses a cookie from any page but the web app's; the desktop's `file:` page signs in by bearer alone.
+        // WARN(security): The proxy refuses a cookie from any page but the web app's; the desktop's `file:` page signs in by bearer alone.
         credentials: window.electron ? 'omit' : 'include',
       }),
     headers: () => {

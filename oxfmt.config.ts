@@ -9,7 +9,7 @@ export default defineConfig({
     '.claude/**',
     '.github/**',
     '**/migrations/**',
-    // WARN: The presets skip every `codegen` dir as generated output; ours is source.
+    // WARN(engine): The presets ignore every `codegen` dir as generated output; ours is source.
     '!**/codegen',
   ],
   semi: false,

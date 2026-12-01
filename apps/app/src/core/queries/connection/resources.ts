@@ -152,7 +152,7 @@ export const connectionResourcesQueryOptions = (connection: Connection) =>
         params.connectionString
       )
 
-      // WARN: Before the list, which can be slow or fail: the connection row links only to a stored resource.
+      // WARN(race): Before the list, which can be slow or fail: the connection row links only to a stored resource.
       if (defaultResourceName) {
         await storeResources(connection, [defaultResourceName])
       }
@@ -162,7 +162,7 @@ export const connectionResourcesQueryOptions = (connection: Connection) =>
         { signal }
       )
 
-      // WARN: Keep the connection's own database: the list may hide it, and the connection row links to it.
+      // WARN(contract): The list may hide the connection's own database, which the connection row links to.
       await storeResources(connection, resources, {
         keep: defaultResourceName || null,
       })

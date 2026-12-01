@@ -217,7 +217,7 @@ export const useGridCursor = ({
         cursor: position,
         peek: false,
       }))
-      // WARN: The cursor cell renders after the store update; scrolling here, not on cell mount, keeps virtualized remounts from yanking the scroll back.
+      // WARN(race): The cursor cell renders after the store update; scrolling here, not on cell mount, keeps virtualized remounts from yanking the scroll back.
       requestAnimationFrame(() => {
         const scroller = scrollRef.current
         const element = cursor.element()

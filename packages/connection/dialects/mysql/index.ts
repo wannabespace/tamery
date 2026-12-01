@@ -41,7 +41,7 @@ const make = Effect.gen(function* makeMysql() {
         options
       ),
     rollback: driver(() => connection.rollback()),
-    // WARN: mysql2 exposes the OK packet's transaction flags only on a result header, hence the no-op `DO 0`.
+    // WARN(engine): mysql2 exposes the OK packet's transaction flags only on a result header, hence the no-op `DO 0`.
     status: driver(() =>
       connection.query<mysql2Promise.ResultSetHeader>('DO 0')
     ).pipe(
@@ -66,7 +66,7 @@ const make = Effect.gen(function* makeMysql() {
           Effect.gen(function* begin() {
             const { conf, pool } = yield* getPool(connectionString)
             const connection = yield* pooled(pool)
-            // WARN: MySQL's START TRANSACTION cannot carry an isolation level; SET TRANSACTION applies it to the next one.
+            // WARN(engine): MySQL's START TRANSACTION cannot carry an isolation level; SET TRANSACTION applies it to the next one.
             if (isolationLevel) {
               yield* driver(() =>
                 connection.query(

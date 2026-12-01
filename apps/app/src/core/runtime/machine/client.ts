@@ -9,7 +9,7 @@ import { memoize } from 'memoza'
 export const isLoopbackUrl = (url: string) =>
   LOOPBACK_HOST.test(URL.parse(url)?.host ?? '')
 
-/** WARN: Off this computer only `https://` without userinfo; on it only `127.0.0.1`, since `localhost` may resolve to `::1`, where any process can listen. */
+/** WARN(security): Never `localhost`, which may resolve to `::1`, where any process can listen. */
 export const parseMachineUrl = (raw: string) => {
   const url = URL.parse(raw.trim())
   if (!url || url.username || url.password) {
@@ -21,7 +21,7 @@ export const parseMachineUrl = (raw: string) => {
     : null
 }
 
-/** WARN: The packaged desktop page is a `file:` one, whose `Origin: null` the machine refuses, so desktop calls go through main. */
+/** WARN(engine): The packaged desktop page is a `file:` one, whose `Origin: null` the machine refuses, so desktop calls go through main. */
 const fetchThroughMain = async (
   machineFetch: NonNullable<Window['electron']>['machine']['fetch'],
   url: string,
@@ -41,12 +41,12 @@ const fetchThroughMain = async (
   })
 }
 
-/** WARN: Never the account bearer: the machine signs in on its own, and the browser proves itself only with its pairing secret. */
+/** WARN(security): Never the account bearer: the machine signs in on its own, and the browser proves itself only with its pairing secret. */
 export const createMachineLink = (url: string, secret: string | null) => {
   const loopback = isLoopbackUrl(url)
   return new RPCLink({
     fetch: async (requestUrl, init) => {
-      // WARN: Not yet in the DOM typings: Local Network Access asks for loopback permission only when the request says so.
+      // WARN(cast): Not yet in the DOM typings: Local Network Access asks for loopback permission only when the request says so.
       const options: RequestInit & { targetAddressSpace?: 'loopback' } = {
         ...init,
         credentials: 'omit',

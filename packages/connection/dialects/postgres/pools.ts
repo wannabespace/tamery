@@ -5,7 +5,7 @@ import type { Pool } from 'pg'
 import type { DriverError } from '../../errors/errors'
 import { perConnection } from '../../queries/per-connection'
 
-// WARN: `client.ts` loads pg, so it is imported by a pool's first open, never here: this layer sits in every query runtime.
+// WARN(contract): `client.ts` loads pg, so it is imported by a pool's first open, never here: this layer sits in every query runtime.
 export class PostgresPools extends Context.Service<
   PostgresPools,
   {

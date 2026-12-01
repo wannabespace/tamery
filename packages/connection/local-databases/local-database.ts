@@ -58,7 +58,6 @@ export const readBytes = (file: string) =>
 export const parse = <A>(run: () => A) =>
   Effect.try(run).pipe(Effect.mapError(finderFailed))
 
-// WARN: A source, or a target of one, that fails or throws only drops its own entries: the scan never fails with it.
 export const findEach = <T, A, R>(
   items: readonly T[],
   find: (item: T) => Effect.Effect<A[], FinderFailed, R>

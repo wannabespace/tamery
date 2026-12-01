@@ -8,7 +8,7 @@ import type { Diagram, DiagramTable } from './schema'
 import { tableNodeId } from './schema'
 import type { DiagramDraft } from './statements'
 
-// WARN: Keep in sync with the card's w-64, h-8 header and h-7 rows in table-node.tsx.
+// WARN(sync): Keep in sync with the card's w-64, h-8 header and h-7 rows in table-node.tsx.
 export const NODE_WIDTH = 256
 const NODE_HEADER_HEIGHT = 32
 const NODE_ROW_HEIGHT = 28

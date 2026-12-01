@@ -19,7 +19,7 @@ import { ChatTurn } from '../../turn'
 
 const isAttachmentId = Schema.is(Schema.String.check(Schema.isUUID(7)))
 
-// WARN: Never a remote URL: the model provider would fetch it on the user's behalf.
+// WARN(security): Never a remote URL: the model provider would fetch it on the user's behalf.
 const attachmentsFit = Effect.fn(function* attachmentsFit(
   chatId: string,
   message: AppUIMessage

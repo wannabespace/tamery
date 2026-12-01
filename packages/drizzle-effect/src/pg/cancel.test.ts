@@ -279,7 +279,7 @@ test.skipIf(serverUsesTls).each(['postgres', 'direct'] as const)(
     const { clientErrors, db, pool } = database
     const keys: Buffer[] = []
     pool.on('connect', (client) => {
-      // WARN: Cast: @types/pg omits what pg reads from BackendKeyData.
+      // WARN(cast): @types/pg omits what pg reads from BackendKeyData.
       const { processID, secretKey } = client as typeof client & {
         processID: number
         secretKey: number

@@ -3,26 +3,26 @@ import path from 'node:path'
 import process from 'node:process'
 
 const BUDGETS: Record<string, number> = {
-  '.agents/rules/api.md': 2100,
-  '.agents/rules/architecture.md': 18_100,
-  '.agents/rules/chat.md': 8100,
-  '.agents/rules/code-style.md': 5900,
-  '.agents/rules/dialects.md': 10_500,
-  '.agents/rules/documentation.md': 1100,
-  '.agents/rules/domain.md': 3500,
-  '.agents/rules/effect.md': 3200,
-  '.agents/rules/monorepo.md': 6000,
-  '.agents/rules/security.md': 17_500,
-  '.agents/skills/electron-drive/SKILL.md': 3700,
-  '.agents/skills/tamery-ui/SKILL.md': 3600,
-  '.agents/skills/tamery-ui/colors.md': 4100,
-  '.agents/skills/tamery-ui/gotchas.md': 14_900,
-  '.agents/skills/tamery-ui/motion.md': 6100,
-  '.agents/skills/tamery-ui/patterns.md': 23_000,
-  '.agents/skills/tamery-ui/typography.md': 1600,
-  '.agents/skills/thermo-nuclear-code-quality-review/SKILL.md': 4100,
+  '.agents/rules/api.md': 1600,
+  '.agents/rules/architecture.md': 13_500,
+  '.agents/rules/chat.md': 5800,
+  '.agents/rules/code-style.md': 4300,
+  '.agents/rules/dialects.md': 7800,
+  '.agents/rules/documentation.md': 700,
+  '.agents/rules/domain.md': 2300,
+  '.agents/rules/effect.md': 2400,
+  '.agents/rules/monorepo.md': 4000,
+  '.agents/rules/security.md': 12_600,
+  '.agents/skills/electron-drive/SKILL.md': 2400,
+  '.agents/skills/tamery-ui/SKILL.md': 2400,
+  '.agents/skills/tamery-ui/colors.md': 2700,
+  '.agents/skills/tamery-ui/gotchas.md': 9800,
+  '.agents/skills/tamery-ui/motion.md': 4000,
+  '.agents/skills/tamery-ui/patterns.md': 15_100,
+  '.agents/skills/tamery-ui/typography.md': 900,
+  '.agents/skills/thermo-nuclear-code-quality-review/SKILL.md': 2200,
   'AGENTS.md': 4600,
-  'docs/AGENTS.md': 1100,
+  'docs/AGENTS.md': 700,
 }
 
 const AGENTS_MD_HARD_CAP = 5000
@@ -92,12 +92,18 @@ const skillProblems = (text: string) =>
 const budgetProblems = (doc: string) => {
   const budget = BUDGETS[doc]
   if (budget === undefined) {
-    return ['no byte budget in scripts/check-agent-docs.ts']
+    return [
+      'no byte budget in scripts/check-agent-docs.ts: a new doc takes its budget from the ones it lets you cut',
+    ]
   }
   const limit =
     doc === 'AGENTS.md' ? Math.min(budget, AGENTS_MD_HARD_CAP) : budget
   const { size } = statSync(path.join(root, doc))
-  return size > limit ? [`${size} bytes, over its ${limit}-byte budget`] : []
+  return size > limit
+    ? [
+        `${size} bytes, over its ${limit}-byte budget: delete or shorten entries (AGENTS.md → Adding to a doc is the last resort), never raise the budget`,
+      ]
+    : []
 }
 
 const problems = docs.flatMap((doc) => {

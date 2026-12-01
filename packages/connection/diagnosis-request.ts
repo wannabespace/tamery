@@ -59,7 +59,7 @@ const SSH_CATEGORIES: [RegExp, string][] = [
 ]
 const SSH_FAILURE = tunnelFailure('SSH connection failed')
 const QUOTED_NAME = /"(?:[^"]|"")*"|(?<!\w)'(?:[^']|'')*'/gu
-// WARN: Most specific first: a TLS or permission failure also reads as an address or sign-in one.
+// WARN(race): Most specific first: a TLS or permission failure also reads as an address or sign-in one.
 const DATABASE_CATEGORIES: [RegExp, string][] = [
   [
     /access denied for user .+ to database|permission denied for database|does not have connect privilege|ora-01045/iu,
@@ -146,7 +146,7 @@ const toCategory = (message: string) => {
   )
 }
 
-// WARN: Allow-list: any other key's value can be a secret or a name (`sslpassword=123456`).
+// WARN(security): Allow-list: any other key's value can be a secret or a name (`sslpassword=123456`).
 const SETTING_KEYS = new Set([
   'connect_timeout',
   'connecttimeout',
@@ -185,7 +185,7 @@ export const getDiagnosisRequest = ({
     [parts.ssh?.user, '<ssh-user>'],
     [parts.database, '<database>'],
   ]
-  // WARN: A driver may echo the string's percent-encoded form too.
+  // WARN(security): A driver may echo the string's percent-encoded form too.
   const replacements = identifying
     .flatMap(([text, label]): [string, string][] =>
       text && text.length > 1
@@ -196,7 +196,7 @@ export const getDiagnosisRequest = ({
         : []
     )
     .toSorted(([a], [b]) => b.length - a.length)
-  // WARN: One pass, so a value never matches inside a placeholder written before it (a password named `user`).
+  // WARN(race): One pass, so a value never matches inside a placeholder written before it (a password named `user`).
   const error = message
     .replaceAll(
       new RegExp(
@@ -205,7 +205,7 @@ export const getDiagnosisRequest = ({
       ),
       (match) => replacements.find(([value]) => value === match)?.[1] ?? match
     )
-    // WARN: IPv4 first, or an IPv4-mapped IPv6 address keeps its IPv4 tail.
+    // WARN(race): IPv4 first, or an IPv4-mapped IPv6 address keeps its IPv4 tail.
     .replaceAll(ANY_IPV4, '<ip>')
     .replaceAll(ANY_IPV6, '<ip>')
   return {

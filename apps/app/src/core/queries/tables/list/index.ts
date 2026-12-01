@@ -101,7 +101,7 @@ export const resourceTablesAndSchemasQuery = memoize(
               's.schema_name as schema',
               't.table_name as table',
               't.TABLE_COMMENT as comment',
-              // WARN: Inlined: MotherDuck's endpoint prepares the statement and cannot type a parameter in the select list.
+              // WARN(engine): Inlined: MotherDuck's endpoint prepares the statement and cannot type a parameter in the select list.
               (eb) =>
                 eb
                   .case()
@@ -123,7 +123,7 @@ export const resourceTablesAndSchemasQuery = memoize(
             type: kind === 'view' ? ('view' as const) : ('base table' as const),
           }))
         },
-        // WARN: information_schema cannot tell the tables SQL Server ships in master (spt_*, MSreplication_options) from the user's.
+        // WARN(engine): information_schema cannot tell the tables SQL Server ships in master (spt_*, MSreplication_options) from the user's.
         mssql: (db) =>
           db
             .selectFrom('sys.schemas as s')
@@ -164,7 +164,7 @@ export const resourceTablesAndSchemasQuery = memoize(
             .leftJoin('information_schema.TABLES as t', (join) =>
               join
                 .onRef('t.TABLE_SCHEMA', '=', 's.SCHEMA_NAME')
-                // WARN: MariaDB types a system-versioned table SYSTEM VERSIONED, not BASE TABLE.
+                // WARN(engine): MariaDB types a system-versioned table SYSTEM VERSIONED, not BASE TABLE.
                 .on('t.TABLE_TYPE', 'in', [
                   'BASE TABLE',
                   'SYSTEM VERSIONED',
@@ -174,7 +174,7 @@ export const resourceTablesAndSchemasQuery = memoize(
             .select([
               's.SCHEMA_NAME as schema',
               't.TABLE_NAME as table',
-              // WARN: A view's TABLE_COMMENT is the word VIEW, not a comment.
+              // WARN(engine): A view's TABLE_COMMENT is the word VIEW, not a comment.
               (eb) =>
                 eb
                   .case()
@@ -266,7 +266,7 @@ export const resourceTablesAndSchemasQueryOptions = ({
   connectionResource: ConnectionResource
 }) =>
   queryOptions({
-    // WARN: The key changes only between resources, so the global keepPreviousData would show the previous connection's tables.
+    // WARN(engine): The key changes only between resources, so the global keepPreviousData would show the previous connection's tables.
     placeholderData: undefined,
     queryFn: async ({ signal }) => {
       const { params, results } = await runtime.runPromise(
