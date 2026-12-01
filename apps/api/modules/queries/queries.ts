@@ -1,6 +1,6 @@
 import { queries } from '@tamery/db/schema/queries'
 import { SavedQueryNotFound } from '@tamery/shared/errors/queries'
-import { and, desc, eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { Context, Effect, Layer } from 'effect'
 
 import { ConnectionResources } from '~/modules/connections'
@@ -33,12 +33,6 @@ const make = Effect.gen(function* makeQueries() {
       }
       return inserted
     }),
-    list: (userId: string) =>
-      db
-        .select()
-        .from(queries)
-        .where(eq(queries.userId, userId))
-        .orderBy(desc(queries.createdAt)),
     remove: Effect.fn(function* remove(userId: string, id: string) {
       yield* db
         .delete(queries)

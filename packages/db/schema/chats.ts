@@ -52,7 +52,6 @@ const chatsColumns = {
 }
 
 export const chatsSelectSchema = createSelectSchema(chats, chatsColumns)
-export const chatsInsertSchema = createInsertSchema(chats, chatsColumns)
 export const chatsUpdateSchema = createUpdateSchema(chats, chatsColumns)
 
 export const chatsMessages = d.snakeCase.table(
@@ -75,10 +74,6 @@ const chatsMessagesColumns = {
 }
 
 export const chatsMessagesSelectSchema = createSelectSchema(
-  chatsMessages,
-  chatsMessagesColumns
-)
-export const chatsMessagesInsertSchema = createInsertSchema(
   chatsMessages,
   chatsMessagesColumns
 )
