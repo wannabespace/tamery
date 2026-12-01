@@ -196,7 +196,7 @@ catalog:
   takumi-js: ^2.22.1
   mermaid: ^12.3.0
   unpdf: ^2.2.2
-  cross-spawn: ^7.0.6
+  cross-spawn: ^7.1.0
   '@types/cross-spawn': ^6.0.6
   # WARN: Exact: 0.23.7 needs rolldown 1.3, which moves the vite plugins' rolldown peer off vite's own 1.2.
   tsdown: 0.23.5
