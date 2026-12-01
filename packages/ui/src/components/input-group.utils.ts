@@ -2,6 +2,8 @@ import { cva } from 'class-variance-authority'
 
 const surfaceWithoutFocus = `bg-input ring-foreground/4 hover:ring-foreground/12 has-[[data-slot][aria-invalid=true]]:invalid-ring border border-transparent shadow-xs [--input-group-border:var(--default-border-width)] ring focus-within:in-data-[slot=combobox-content]:border-inherit in-data-[slot=combobox-content]:ring-0! data-[size=sm]:rounded-lg data-[size=xs]:rounded-md`
 
+export const COMPOSER_RADIUS = 'rounded-4xl'
+
 const inputGroupSurface = `${surfaceWithoutFocus} rounded-xl has-[[data-slot=input-group-control]:focus-visible]:focus-ring`
 
 export const inputGroupVariants = cva(
@@ -13,7 +15,7 @@ export const inputGroupVariants = cva(
     variants: {
       variant: {
         default: inputGroupSurface,
-        composer: `${surfaceWithoutFocus} rounded-4xl`,
+        composer: `${surfaceWithoutFocus} ${COMPOSER_RADIUS}`,
         flat: `has-[[data-slot=input-group-control]:focus-visible]:focus-ring has-[[data-slot][aria-invalid=true]]:invalid-ring bg-transparent first:rounded-t-xl last:rounded-b-xl`,
         floating: `${inputGroupSurface} shadow-md`,
         inset: `has-[[data-slot=input-group-control]:focus-visible]:focus-ring has-[[data-slot][aria-invalid=true]]:invalid-ring rounded-xl bg-transparent`,

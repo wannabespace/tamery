@@ -24,6 +24,7 @@ import type { CSSProperties, RefObject } from 'react'
 
 import { AppMenuButton } from '~/components/app-context-menu'
 import type { AppMenuNode } from '~/components/app-menu'
+import { isNativeAvailable } from '~/components/app-menu-native'
 import { getCapabilities } from '~/core/catalog/capabilities'
 import { useTabContext } from '~/core/connection/route'
 import { ShortcutKbd } from '~/core/keyboard/shortcut-kbd'
@@ -63,6 +64,10 @@ const statementMenuItems = (
 
 export const openMenuFromKeyboard = (trigger: HTMLButtonElement | null) => {
   if (!trigger) {
+    return
+  }
+  if (isNativeAvailable()) {
+    trigger.click()
     return
   }
   const observer = new MutationObserver(() => {
