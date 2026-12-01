@@ -93,15 +93,16 @@ export const saveAgentTurn = orpc
     })
     const persist = yield* ChatPersist
     const db = yield* Db
-    yield* db.transaction(() =>
-      Effect.gen(function* saveTurn() {
-        yield* persist.truncateFrom({ ...owner, messageId: asked.id })
-        yield* persist.persistMessage({ ...owner, message: asked })
-        if (answer) {
-          yield* persist.persistMessage({ ...owner, message: answer })
-        }
-      })
+    const publish = yield* db.transaction(() =>
+      Effect.all([
+        persist.truncateFrom({ ...owner, messageId: asked.id }),
+        persist.persistMessage({ ...owner, message: asked }),
+        ...(answer
+          ? [persist.persistMessage({ ...owner, message: answer })]
+          : []),
+      ])
     )
+    yield* Effect.all(publish, { discard: true })
     if (answer) {
       const aiProviders = yield* AiProviders
       yield* aiProviders.recordStatus(

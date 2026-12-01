@@ -146,12 +146,13 @@ export const stream = orpc
               yield* persist.persistToolOutputs({ ...owner, message: turn })
               return
             }
-            yield* persist.truncateFrom({ ...owner, messageId: turn.id })
+            yield* persist
+              .truncateFrom({ ...owner, messageId: turn.id })
+              .pipe(Effect.flatten)
             const stored = yield* attachments.store(input.chatId, turn)
-            yield* persist.persistMessage({
-              ...owner,
-              message: stored.message,
-            })
+            yield* persist
+              .persistMessage({ ...owner, message: stored.message })
+              .pipe(Effect.flatten)
             yield* background.fork(stored.copy)
           }),
           settings: input,

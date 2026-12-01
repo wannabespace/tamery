@@ -38,8 +38,15 @@ const services = await ManagedRuntime.make(
     } as never),
     Layer.succeed(ChatPersist, {
       persistMessage: ({ message }: { message: unknown }) =>
-        Effect.sync(() => writes.push(message)),
-      truncateFrom: () => Effect.sync(() => writes.push('truncate')),
+        Effect.sync(() => {
+          writes.push(message)
+          return Effect.sync(() => writes.push('publish'))
+        }),
+      truncateFrom: () =>
+        Effect.sync(() => {
+          writes.push('truncate')
+          return Effect.sync(() => writes.push('publish'))
+        }),
     } as never),
     Layer.succeed(ChatSession, { ensureChat: () => Effect.void } as never),
     Layer.succeed(AiProviders, { recordStatus } as never),
@@ -82,7 +89,7 @@ beforeEach(() => {
   recordStatus.mockClear()
 })
 
-test("an agent's turn keeps only its timing and the agent that answered, written in one transaction", async () => {
+test("an agent's turn keeps only its timing and the agent that answered, written in one transaction and published after it commits", async () => {
   await save([
     asked,
     {
@@ -104,6 +111,9 @@ test("an agent's turn keeps only its timing and the agent that answered, written
       metadata: { finishedAt: 2, provider: { ...agent, kind: 'agent' } },
     }),
     'commit',
+    'publish',
+    'publish',
+    'publish',
   ])
   expect(recordStatus).toHaveBeenCalledWith(
     'user',
