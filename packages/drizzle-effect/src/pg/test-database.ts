@@ -145,14 +145,11 @@ export const connect = (config: PoolConfig = {}) => {
   const pool = new Pool({ connectionString, ...config })
   const clientErrors: Error[] = []
   const firstClientError = Promise.withResolvers<Error>()
-  const db = drizzle({
-    client: pool,
-    onClientError: (error) => {
-      clientErrors.push(error)
-      firstClientError.resolve(error)
-    },
-    relations,
+  pool.on('error', (error) => {
+    clientErrors.push(error)
+    firstClientError.resolve(error)
   })
+  const db = drizzle({ client: pool, relations })
   return {
     [Symbol.asyncDispose]: async () => {
       if (!pool.ending) {

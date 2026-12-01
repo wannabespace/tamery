@@ -44,19 +44,13 @@ export class DefectSession<
   TRelations extends AnyRelations,
 > extends PgEffectSession<Defects, NodePgQueryResultHKT, TRelations> {
   private readonly pool: Pool
-  private readonly onClientError: (error: Error) => void
   private readonly settleTimeout: number
   // WARN: One per session: a query on another database must never join this one's transaction.
   private readonly level: Context.Reference<Level | null>
 
-  constructor(
-    pool: Pool,
-    dialect: PgDialect,
-    onClientError: (error: Error) => void
-  ) {
+  constructor(pool: Pool, dialect: PgDialect) {
     super(dialect)
     this.pool = pool
-    this.onClientError = onClientError
     this.settleTimeout =
       pool.options.connectionTimeoutMillis || DEFAULT_SETTLE_TIMEOUT_MS
     sessions += 1
@@ -64,6 +58,11 @@ export class DefectSession<
       `drizzle-effect/Level/${sessions}`,
       { defaultValue: () => null }
     )
+  }
+
+  // WARN: pg-pool listens to a client's 'error' only while it is idle: unhandled on a borrowed one, it kills the process. Re-emitted on the pool, where pg reports idle clients' errors.
+  private readonly report = (error: Error, client: Backend) => {
+    this.pool.emit('error', error, client)
   }
 
   private send(
@@ -137,7 +136,7 @@ export class DefectSession<
     const send = () => connection.cancel(processID, secretKey)
     const timer = setTimeout(fail, this.settleTimeout)
     connection.on('error', (error: Error) => {
-      this.onClientError(error)
+      this.report(error, client)
       fail()
     })
     connection.once('end', () => {
@@ -171,13 +170,14 @@ export class DefectSession<
         : Effect.acquireUseRelease(
             Effect.promise(async () => {
               const client = (await this.pool.connect()) as Backend
-              client.on('error', this.onClientError)
-              return client
+              const onError = (error: Error) => this.report(error, client)
+              client.on('error', onError)
+              return { client, onError }
             }),
-            use,
-            (client) =>
+            ({ client }) => use(client),
+            ({ client, onError }) =>
               Effect.sync(() => {
-                client.off('error', this.onClientError)
+                client.off('error', onError)
                 // WARN: A connection cut off or left inside a transaction is destroyed, never pooled.
                 client.release(
                   client.connection.stream.destroyed ||
@@ -234,7 +234,7 @@ export class DefectSession<
         Effect.andThen(Semaphore.make(1), (statements) => {
           const level = { client, open: true, statements }
           const report = (error: Error) =>
-            Effect.sync(() => this.onClientError(error))
+            Effect.sync(() => this.report(error, client))
           const rolledBack = this.finish(client, rollback).pipe(
             Effect.catch(report)
           )

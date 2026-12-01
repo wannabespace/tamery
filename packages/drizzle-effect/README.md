@@ -39,7 +39,7 @@ const relations = defineRelations({ posts, users }, (r) => ({
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL })
 pool.on('error', console.error)
-const db = drizzle({ client: pool, onClientError: console.error, relations })
+const db = drizzle({ client: pool, relations })
 
 const program = Effect.gen(function* () {
   const id = crypto.randomUUID()
@@ -66,13 +66,13 @@ Everything below comes from `drizzle-effect/pg`. The package has no root entry.
 
 | Export | What it is |
 | --- | --- |
-| `drizzle({ client, relations, onClientError })` | Returns a `Database` on `client`, a `pg.Pool` you create and end. |
+| `drizzle({ client, relations })` | Returns a `Database` on `client`, a `pg.Pool` you create, configure and end. It takes no other options: sizing and timeouts are the pool's. |
 | `Database<TRelations>` | drizzle's `PgEffectDatabase`. Every builder (`select`, `insert`, `update`, `delete`, `execute`, `query.*`) is an `Effect<A>`: no error channel, no requirements. `transaction` takes no `tx`. |
 | `Defects` | The effect kind `Database` uses. Exported so your declarations that name a `Database` type compile. |
 | `databaseError(defect)` | pg's `DatabaseError` (`code`, `constraint`, `detail`) inside a defect, or `null`. |
 | `isLockTimeout(defect)` | `true` for SQLSTATE `55P03` (`lock_timeout`, `NOWAIT`). |
 
-`onClientError` receives the errors no query reports: a borrowed connection's `error` event, a failed cancel, a failed `ROLLBACK`. Idle connections report to the pool, so keep your own `pool.on('error', ...)`.
+Errors no query reports (a borrowed connection's `error` event, a failed cancel, a failed `ROLLBACK`) are emitted on the pool's `error` event with their client, where `pg` reports idle connections' errors. Keep a `pool.on('error', ...)` listener: without one, `pg` and this package crash the process on such an error.
 
 ## Transactions
 
