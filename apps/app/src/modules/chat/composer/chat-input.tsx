@@ -1,8 +1,4 @@
-import {
-  ArrowUp02Icon,
-  PlusSignIcon,
-  StopIcon,
-} from '@hugeicons/core-free-icons'
+import { ArrowUp02Icon, StopIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import type { ChatAgent } from '@tamery/ai/message'
 import { AttachmentGroup } from '@tamery/ui/components/attachment'
@@ -32,8 +28,6 @@ import { posthog } from '~/lib/posthog'
 import { RunnerAlertDialog } from '~/modules/runner/components/runner-alert-dialog'
 import { useIsOnline } from '~/store'
 
-import { AgentOrModel } from '../agent/agent-or-model'
-import { ApprovalModePicker } from '../approval/approval-mode-picker'
 import {
   CHAT_COMPOSER_FIELD,
   CHAT_COMPOSER_FORM,
@@ -55,6 +49,7 @@ import {
 } from '../stores'
 import { AttachmentChip } from './attachment-chip'
 import { ATTACHMENT_ACCEPT, readAttachments } from './attachments'
+import { ComposerTools, isAgentChat } from './composer-tools'
 import { useDictation } from './dictation'
 import { DictationButton } from './dictation-button'
 import { SqlComposer } from './sql-composer'
@@ -129,6 +124,7 @@ export const ChatInput = ({
   suggestion?: string
 }) => {
   const isOnline = useIsOnline()
+  const toAgent = isAgentChat(agent)
   const { connectionResource } = useConnectionContext()
   const { dialect } = useTabContext()
   const [isSql, setIsSql] = useState(() => getDraft(chatId).isSql)
@@ -143,7 +139,7 @@ export const ChatInput = ({
   const menu = usePromptMentions({
     setValue,
     textareaRef,
-    value: isSql ? '' : value,
+    value: isSql || toAgent ? '' : value,
   })
   const dictation = useDictation((text) => {
     setValue((current) =>
@@ -192,6 +188,9 @@ export const ChatInput = ({
   }, [focusRequest, isActive, isSql])
 
   const attach = async (picked: File[]) => {
+    if (toAgent) {
+      return
+    }
     const parts = await readAttachments(picked, files.length)
     setFiles((current) => [...current, ...parts])
   }
@@ -289,7 +288,7 @@ export const ChatInput = ({
                 value={value}
                 onChange={(event) => {
                   const next = event.target.value
-                  if (!value && next.startsWith('!')) {
+                  if (!toAgent && !value && next.startsWith('!')) {
                     setIsSql(true)
                     setValue(next.slice(1))
                     return
@@ -356,27 +355,10 @@ export const ChatInput = ({
         <InputGroupAddon align="block-end">
           <div className="flex min-w-0 flex-1 items-center gap-1">
             {!isSql && (
-              <>
-                <Tooltip>
-                  <TooltipTrigger
-                    render={
-                      <InputGroupButton
-                        size="icon-round"
-                        variant="secondary"
-                        aria-label="Attach files"
-                        onClick={() => fileInputRef.current?.click()}
-                      />
-                    }
-                  >
-                    <HugeiconsIcon icon={PlusSignIcon} strokeWidth={2} />
-                  </TooltipTrigger>
-                  <TooltipContent side="top">
-                    Attach images or PDFs
-                  </TooltipContent>
-                </Tooltip>
-                <AgentOrModel agent={agent} />
-                <ApprovalModePicker />
-              </>
+              <ComposerTools
+                agent={agent}
+                onAttach={() => fileInputRef.current?.click()}
+              />
             )}
             <div className="ml-auto flex items-center gap-1">
               {meter}
