@@ -9,6 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@tamery/ui/components/dialog'
+import { FieldDescription } from '@tamery/ui/components/field'
 import { Form, useAppForm } from '@tamery/ui/components/tanstack-form'
 import { useMutation } from '@tanstack/react-query'
 import { z } from 'zod'
@@ -74,7 +75,7 @@ export const SafeEntryForm = ({
         <DialogDescription>
           The AI sees only the name and writes it into a statement, which waits
           for your Run. Tamery puts the value in as the statement runs and hides
-          it from the AI. The value is stored encrypted and never shown again.
+          it from the AI.
         </DialogDescription>
       </DialogHeader>
       <Form form={form} id={FORM_ID}>
@@ -102,6 +103,10 @@ export const SafeEntryForm = ({
                   autoComplete="off"
                   data-mask
                 />
+                <FieldDescription>
+                  Stored encrypted in the Tamery cloud and never shown again or
+                  sent to the AI. Tamery decrypts it only when you press Run.
+                </FieldDescription>
               </field.Field>
             )}
           </form.AppField>
