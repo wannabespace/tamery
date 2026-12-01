@@ -6,7 +6,7 @@ import { toError } from '@tamery/shared/utils'
 import type { Effect } from 'effect'
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 
-import type { AcpEvent } from '../main/lib/acp'
+import type { AcpEvent } from '../main/lib/acp-session'
 import type { ElectronApi } from '../main/lib/events'
 import type { sendToast } from '../main/main'
 
