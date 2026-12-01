@@ -4,7 +4,7 @@ description: 'Chat with Claude Code, Gemini CLI or another coding agent in the d
 keywords: ['acp', 'agent client protocol', 'claude code', 'gemini cli']
 ---
 
-The desktop app can run a coding agent you already use as a chat. It speaks the [Agent Client Protocol](https://agentclientprotocol.com) (ACP), so any agent with an ACP mode works. The agent runs on your computer under your own account and plan, so its chats spend no Tamery AI budget or [AI credits](/account/ai-credits). The web app does not offer it.
+The desktop app can run a coding agent you already use as a chat. It speaks the [Agent Client Protocol](https://agentclientprotocol.com) (ACP), so any agent with an ACP mode works. The agent runs on your computer under your own account and plan, so its chats spend no Tamery AI budget or [AI credits](/account/ai-credits). The chat itself still needs [Pro](/account/plans) or [your own AI key](/account/ai-key), as every Tamery chat does. The web app does not offer it.
 
 ## Add an agent
 
@@ -18,7 +18,7 @@ The desktop app can run a coding agent you already use as a chat. It speaks the 
 | Claude Code | `npx @agentclientprotocol/claude-agent-acp` |
 | Gemini CLI  | `gemini --acp`                              |
 
-Tamery runs the command through your login shell, so it finds `npx`, `node` and the keys your shell profile sets. On Windows, enter the full path of the program. Spaces separate the arguments, so an argument cannot contain a space.
+Tamery reads your shell's environment once, as a new terminal would set it up, so the agent finds `npx`, `node` and the keys your shell profile or `.zshrc` sets. On Windows, enter the full path of the program. Spaces separate the arguments, so an argument cannot contain a space.
 
 The list stays on this computer: it never syncs to your account or your other devices. To remove an agent, click its trash icon.
 
@@ -26,9 +26,9 @@ The list stays on this computer: it never syncs to your account or your other de
 
 In a new chat, open the model menu under the message box and pick your agent under **Your agents**. Your first message starts it, and the chat stays with that agent: the menu shows its name and cannot switch the chat to a model. To use a Tamery model again, start a new chat. Only a new chat, before its first message, offers your agents. Tamery's agent cannot message a chat that runs on your agent.
 
-The answer streams in as the agent writes it. Its reasoning folds into **Thinking**, its plan shows as a checklist, and each tool it runs, such as reading a file or running a command, shows as a line you can open to see what it returned. The agent sees the text of your messages only, never attached files or mentions.
+The answer streams in as the agent writes it. Its reasoning folds into **Thinking**, its plan shows as a checklist, and each tool it runs, such as reading a file or running a command, shows as a line you can open to see what it returned. The agent gets the text of your messages only, so a chat with your agent offers no attachments, mentions, `!` SQL or approval mode.
 
-When the agent asks to do something, such as edit a file or run a command, the chat shows the request with **Allow** and **Decline**. **Allow** lets it do that once; Tamery never picks an agent's "always allow" option. Stopping the chat, closing or reloading the window, or sending a new message declines it. **Auto** approval mode applies only to Tamery's own agent, so every request from your agent waits for you.
+When the agent asks to do something, such as edit a file or run a command, the chat shows the request with what it would do, such as the files, the new text and the command, and **Allow** and **Decline**. **Allow** lets it do that once; Tamery never picks an agent's "always allow" option. Stopping the chat, closing or reloading the window, or sending a new message declines it. **Auto** approval mode applies only to Tamery's own agent, so every request from your agent waits for you.
 
 ## Your databases
 
