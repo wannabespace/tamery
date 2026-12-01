@@ -63,6 +63,7 @@ export const upgrade = orpc
 
     const db = yield* Db
     const subscriptionService = yield* Subscriptions
+    const customerId = yield* getStripeCustomerId(db, client, context.user.id)
 
     // WARN: The row lock serializes a user's checkouts, so two tabs cannot pay for two plans.
     return yield* underLock(
@@ -87,13 +88,6 @@ export const upgrade = orpc
             and(eq(subscriptions.userId, context.user.id), tamerySubscriptions)
           )
           .limit(1)
-
-        const customerId = yield* getStripeCustomerId(
-          db,
-          client,
-          context.user.id,
-          STRIPE_UNDER_LOCK
-        )
 
         const session = yield* Effect.promise(async () => {
           const open = await client.checkout.sessions.list(

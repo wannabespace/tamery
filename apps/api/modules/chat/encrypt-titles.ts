@@ -25,13 +25,14 @@ const encryptBatch = Effect.fn(function* encryptBatch(
   if (rows.length === 0) {
     return
   }
+  // WARN: One update at a time: the pool's 10 s wait for a free client fails a queue of hundreds.
   yield* Effect.forEach(
     rows,
     (row) =>
       db.execute(
         source.update({ ...row, encrypted: keyring.encrypt(row.title) })
       ),
-    { concurrency: 'unbounded' }
+    { concurrency: 1 }
   )
   yield* encryptBatch(source)
 })
