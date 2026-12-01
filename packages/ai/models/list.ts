@@ -54,7 +54,7 @@ export const chatModels = [
     context: 1_050_000,
     name: 'GPT-6.2 Astra',
     provider: 'OpenAI',
-    tier: 'balanced',
+    tier: 'flagship',
   },
   {
     id: 'openai/gpt-6.2-sol',
@@ -75,6 +75,7 @@ export const chatModels = [
     context: 1_050_000,
     name: 'GPT-6 Luna',
     provider: 'OpenAI',
+    tier: 'fast',
   },
   {
     id: 'google/gemini-4-argon',
