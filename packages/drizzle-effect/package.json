@@ -1,22 +1,79 @@
 {
   "name": "@tamery/drizzle-effect",
-  "private": true,
+  "version": "0.1.0",
+  "private": false,
+  "description": "Drizzle's Effect query builders on a node-postgres pool, with transactions that need no tx handle and interruption that cancels the query.",
+  "keywords": [
+    "drizzle",
+    "drizzle-orm",
+    "effect",
+    "node-postgres",
+    "orm",
+    "pg",
+    "postgres",
+    "postgresql",
+    "typescript"
+  ],
+  "homepage": "https://github.com/wannabespace/tamery/tree/main/packages/drizzle-effect#readme",
+  "bugs": {
+    "url": "https://github.com/wannabespace/tamery/issues"
+  },
+  "license": "AGPL-3.0-only",
+  "author": {
+    "name": "Wannabe Space, LLC",
+    "email": "hello@wannabespace.com"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wannabespace/tamery.git",
+    "directory": "packages/drizzle-effect"
+  },
+  "files": [
+    "dist"
+  ],
   "type": "module",
+  "sideEffects": false,
   "exports": {
-    ".": "./index.ts",
-    "./errors": "./errors.ts"
+    ".": "./src/index.ts",
+    "./errors": "./src/errors.ts"
+  },
+  "publishConfig": {
+    "main": "./dist/index.mjs",
+    "types": "./dist/index.d.mts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.mts",
+        "import": "./dist/index.mjs"
+      },
+      "./errors": {
+        "types": "./dist/errors.d.mts",
+        "import": "./dist/errors.mjs"
+      }
+    },
+    "access": "public"
   },
   "scripts": {
+    "build": "tsdown",
     "check-types": "bun check",
+    "prepack": "pnpm run build",
     "test": "bun test"
   },
-  "dependencies": {
-    "drizzle-orm": "catalog:",
-    "effect": "catalog:",
-    "pg": "catalog:"
-  },
   "devDependencies": {
-    "@tamery/configs": "workspace:*",
-    "@types/pg": "catalog:"
+    "@types/pg": "catalog:",
+    "tsdown": "catalog:"
+  },
+  "peerDependencies": {
+    "@types/pg": "^8.23.1",
+    "drizzle-orm": "^1.0.0-rc.6",
+    "effect": "^4.1.7",
+    "pg": "^8.23.1"
+  },
+  "peerDependenciesMeta": {
+    "@types/pg": {
+      "optional": true
+    }
+  },
+  "engines": {
+    "node": ">=22"
   }
 }
