@@ -1,19 +1,23 @@
 import { Effect, Schema } from 'effect'
 
-import { orpc, permissionsMiddleware } from '~/orpc'
+import { aiPermissionsMiddleware, orpc, permissionsMiddleware } from '~/orpc'
 
 import { Usage } from '../usage'
 
-export const get = orpc.use(permissionsMiddleware).effect(function* getHandler({
-  context,
-}) {
-  const usage = yield* Usage
-  const [filters, mcp] = yield* Effect.all(
-    [usage.get(context.user.id, 'filters'), usage.get(context.user.id, 'mcp')],
-    { concurrency: 'unbounded' }
-  )
-  return { filters, mcp }
-})
+export const get = orpc
+  .use(aiPermissionsMiddleware)
+  .effect(function* getHandler({ context }) {
+    const usage = yield* Usage
+    const [filters, mcp, chat] = yield* Effect.all(
+      [
+        usage.get(context.user.id, 'filters'),
+        usage.get(context.user.id, 'mcp'),
+        usage.freeChat(context),
+      ],
+      { concurrency: 'unbounded' }
+    )
+    return { chat, filters, mcp }
+  })
 
 export const record = orpc
   .use(permissionsMiddleware)

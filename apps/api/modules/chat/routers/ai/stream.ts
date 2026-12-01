@@ -11,7 +11,6 @@ import { Effect, Schema } from 'effect'
 
 import { AiProviders } from '~/modules/billing'
 import { aiPermissionsMiddleware, orpc, paidAiMiddleware } from '~/orpc'
-import { requirePermissionMiddleware } from '~/orpc/permissions'
 import { BackgroundWork } from '~/platform/background'
 import { runtime } from '~/runtime'
 
@@ -57,7 +56,6 @@ const attachmentsFit = Effect.fn(function* attachmentsFit(
 
 export const stream = orpc
   .use(aiPermissionsMiddleware)
-  .use(requirePermissionMiddleware('ai.chat.use'))
   .input(
     Schema.Struct({
       chatId: Schema.String.check(Schema.isUUID(7)),

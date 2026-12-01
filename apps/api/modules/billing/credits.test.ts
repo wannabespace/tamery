@@ -26,6 +26,21 @@ mock.module('./customer', () => ({
   getStripeCustomerId: () => Effect.succeed('cus_test'),
 }))
 const stripe = { paymentIntents: { create: createIntent } }
+const freeSpent = new Map<string, number>()
+const redis = {
+  get: (key: string) => Promise.resolve(freeSpent.get(key) ?? null),
+  multi: () => {
+    const chain = {
+      exec: () => Promise.resolve([]),
+      expireAt: () => chain,
+      incrByFloat: (key: string, by: number) => {
+        freeSpent.set(key, (freeSpent.get(key) ?? 0) + by)
+        return chain
+      },
+    }
+    return chain
+  },
+}
 
 const database = new URL(DATABASE_URL)
 const admin = new Client({
@@ -56,7 +71,7 @@ const credits = await ManagedRuntime.make(
     Layer.provide(
       Layer.mergeAll(
         Db.layer,
-        Layer.succeed(NodeRedis.NodeRedis, {} as never),
+        Layer.succeed(NodeRedis.NodeRedis, { client: redis } as never),
         Layer.succeed(Stripe, stripe as never),
         Layer.succeed(Subscriptions, {
           get: () => Effect.sync(() => subscription),
@@ -89,11 +104,12 @@ beforeEach(async () => {
     .values({ email, id: userId, name: email, normalizedEmail: email })
 })
 
-const call = (cost: number, ownKey = false) =>
+const call = (cost: number, ownKey = false, free = false) =>
   run(
     credits.settle({
       cost,
       feature: AiFeature.Chat,
+      free,
       model: 'test',
       ownKey,
       userId,
@@ -167,6 +183,19 @@ test('Free usage and own-key calls spend no credits', async () => {
   expect(await account()).toBeUndefined()
   expect(await db.$count(aiUsage, eq(aiUsage.userId, userId))).toBe(2)
   expect(await run(credits.canUseAi(userId, null))).toBe(false)
+})
+
+test('a free reply spends no credits, even past the budget, and counts toward the daily free budget', async () => {
+  await call(6)
+  await topUp('pi_free', 10)
+  freeSpent.clear()
+
+  await call(0.02, false, true)
+  await call(0.03, false, true)
+
+  expect(await balance()).toBe(9)
+  expect(await run(credits.freeChatSpent)).toBeCloseTo(0.05)
+  expect(await db.$count(aiUsage, eq(aiUsage.free, true))).toBe(2)
 })
 
 test('a payment intent credits once and covers debt', async () => {

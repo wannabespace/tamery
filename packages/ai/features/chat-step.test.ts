@@ -77,13 +77,17 @@ const modelOf = (row: string) =>
     },
   })
 
+const routings: unknown[] = []
 mock.module('../models/own-key', () => ({
-  chatModelFor: (_id: string, _routing: unknown, key: unknown) =>
-    modelOf(typeof key === 'string' ? key : (key as { key: string }).key),
+  chatModelFor: (_id: string, routing: unknown, key: unknown) => {
+    routings.push(routing)
+    return modelOf(typeof key === 'string' ? key : (key as { key: string }).key)
+  },
 }))
 const { getCandidatesContext, getProviderStatus, streamChatStep } =
   await import('./chat-step')
-const { chatModelVariations, ENDPOINT_CONTEXT } = await import('../models/list')
+const { chatModelVariations, ENDPOINT_CONTEXT, FREE_CHAT_CONTEXT } =
+  await import('../models/list')
 
 const HI: AppUIMessage = {
   id: 'm1',
@@ -286,6 +290,35 @@ describe('fallback', () => {
       getCandidatesContext([candidate('anthropic', 'anthropic'), endpoint])
     ).toBe(chatModelVariations('anthropic/claude-sonnet-5.5').context)
     expect(getCandidatesContext([endpoint])).toBe(ENDPOINT_CONTEXT)
+  })
+
+  test('a free reply fits the free context and never routes to a paid fallback or :nitro', async () => {
+    behaviors.clear()
+    routings.length = 0
+    const free = candidate('tamery', 'tamery')
+    free.provider.free = true
+
+    expect(getCandidatesContext([free])).toBe(FREE_CHAT_CONTEXT)
+    const stream = await streamChatStep({
+      auto: true,
+      candidates: [free],
+      connection: {
+        id: 'c',
+        name: 'db',
+        notes: [],
+        resource: null,
+        safeEntries: [],
+        type: ConnectionType.Postgres,
+      },
+      fast: true,
+      limits: { steps: 10, tokens: 100_000 },
+      messages: [HI],
+      onEnd: () => Effect.void,
+      onError: () => 'error',
+    })
+    await Array.fromAsync(stream)
+
+    expect(routings).toEqual([{ auto: false, fast: false }])
   })
 
   test('an endpoint gets no effort and only the history its window holds', async () => {

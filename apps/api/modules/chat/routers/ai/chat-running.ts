@@ -3,14 +3,12 @@ import { Schema } from 'effect'
 
 import { inMemberWorkspace } from '~/modules/workspaces'
 import { aiPermissionsMiddleware, orpc } from '~/orpc'
-import { requirePermission } from '~/orpc/permissions'
 import { Db } from '~/platform/db'
 
 export const chatRunning = orpc
   .use(aiPermissionsMiddleware)
   .input(Schema.Struct({ chatId: Schema.String.check(Schema.isUUID(7)) }))
   .effect(function* chatRunningHandler({ context, input }) {
-    yield* requirePermission('ai.chat.use')
     const db = yield* Db
     const owned = yield* db.query.chats.findFirst({
       columns: { id: true },

@@ -18,13 +18,14 @@ import { AUTO_MODEL, getCompactAt } from '@tamery/ai/models'
 import { logProviderError } from '@tamery/ai/provider-error'
 import { AiFeature } from '@tamery/ai/usage'
 import type { AiProviderStatus } from '@tamery/shared/ai-provider'
+import type { FreeChatSpent } from '@tamery/shared/errors/billing'
 import { PaidCallsBusy } from '@tamery/shared/errors/billing'
 import { ModelUnavailable } from '@tamery/shared/errors/chat'
 import type { TelemetryOptions } from 'ai'
 import { isToolUIPart } from 'ai'
 import { Context, Effect, Layer } from 'effect'
 
-import { AiProviders, Credits, isTamery } from '~/modules/billing'
+import { AiProviders, Credits, isTamery, Usage } from '~/modules/billing'
 import type { AiPayer } from '~/modules/billing'
 import { BackgroundWork } from '~/platform/background'
 
@@ -56,6 +57,7 @@ const make = Effect.gen(function* makeChatTurn() {
   const chatStream = yield* ChatStream
   const credits = yield* Credits
   const aiProviders = yield* AiProviders
+  const usage = yield* Usage
   const persist = yield* ChatPersist
   const attachments = yield* Attachments
   const compaction = yield* ChatCompaction
@@ -107,9 +109,25 @@ const make = Effect.gen(function* makeChatTurn() {
       const owner = { chatId: data.chatId, userId: data.userId }
       const since = new Date()
       const services = yield* Effect.context<never>()
+      const free = data.payer.providers.some((provider) => provider.free)
       let held = false
+      let refused: FreeChatSpent | null = null
+      let giveBackFree: Effect.Effect<void> = Effect.void
       const holdTamery = Effect.suspend(() =>
-        credits.hold(data.userId, turn.id)
+        free
+          ? usage.takeFreeChat(data.userId).pipe(
+              Effect.match({
+                onFailure: (spent) => {
+                  refused = spent
+                  return false
+                },
+                onSuccess: (giveBack) => {
+                  giveBackFree = giveBack
+                  return true
+                },
+              })
+            )
+          : credits.hold(data.userId, turn.id)
       ).pipe(
         Effect.tap((ok) =>
           Effect.sync(() => {
@@ -118,10 +136,19 @@ const make = Effect.gen(function* makeChatTurn() {
         )
       )
       const end = Effect.suspend(() =>
-        held
+        held && !free
           ? Effect.asVoid(credits.release(data.userId, turn.id))
           : Effect.void
       )
+      const unanswered = Effect.suspend(() => {
+        if (!free) {
+          return end
+        }
+        const giveBack = giveBackFree
+        giveBackFree = Effect.void
+        return giveBack
+      })
+      const refusal = () => refused ?? new PaidCallsBusy()
       // WARN(race): Tamery answering first takes its paid slot here even when another provider leads the list; `admit` covers it only as a fallback.
       const holdOpening = Effect.fn(function* holdOpening(
         candidates: ChatCandidate[]
@@ -138,7 +165,7 @@ const make = Effect.gen(function* makeChatTurn() {
       let asked: string | undefined
       const endStopped = Effect.gen(function* endStopped() {
         yield* release
-        yield* end
+        yield* unanswered
         yield* persist.markStopped({ ...owner, messageId: asked })
         return null
       })
@@ -149,7 +176,7 @@ const make = Effect.gen(function* makeChatTurn() {
             ? data.payer.providers.slice(1)
             : data.payer.providers
         if (providers.length === 0) {
-          return yield* Effect.fail(new PaidCallsBusy())
+          return yield* Effect.fail(refusal())
         }
         if (data.persistTurn) {
           yield* data.persistTurn
@@ -161,7 +188,7 @@ const make = Effect.gen(function* makeChatTurn() {
           (last?.role !== 'user' || last.metadata?.stopped)
         ) {
           yield* release
-          yield* end
+          yield* unanswered
           return null
         }
         asked = history.findLast((message) => message.role === 'user')?.id
@@ -192,16 +219,19 @@ const make = Effect.gen(function* makeChatTurn() {
         const continued = continueWith(pick.candidates, last, data.fellBackFrom)
         const [first, ...rest] = yield* holdOpening(continued.candidates)
         if (!first) {
-          return yield* Effect.fail(new PaidCallsBusy())
+          return yield* Effect.fail(refusal())
         }
         const candidates = [first, ...rest] as const
         const sent = yield* attachments.forModel(history)
         const compacted = yield* compactFor({
           ...owner,
-          compactAt: getCompactAt(
-            getCandidatesContext(candidates),
-            data.chat.compactAt
-          ),
+          // WARN(contract): A free reply never compacts: the summary model is paid, and the free context cap already trims the history.
+          compactAt: first.provider.free
+            ? Infinity
+            : getCompactAt(
+                getCandidatesContext(candidates),
+                data.chat.compactAt
+              ),
           history: sent,
           key: first.provider.key,
           telemetry: data.payer.telemetry(scope, () => first.provider),
@@ -255,12 +285,14 @@ const make = Effect.gen(function* makeChatTurn() {
           }),
           onProviderFailed: (provider, error) => {
             const status = getProviderStatus(error)
+            const recorded =
+              status && !isTamery(provider)
+                ? recordStatus(provider, status)
+                : Effect.void
             Effect.runForkWith(services)(
               Effect.andThen(
                 logProviderError(`chat on ${provider.kind}`, error),
-                status && !isTamery(provider)
-                  ? recordStatus(provider, status)
-                  : Effect.void
+                provider.free ? unanswered : recorded
               )
             )
           },
@@ -268,7 +300,7 @@ const make = Effect.gen(function* makeChatTurn() {
           telemetry: (answering) => data.payer.telemetry(scope, answering),
         })
         return stream ?? (yield* endStopped)
-      }).pipe(Effect.onError(() => Effect.andThen(release, end)))
+      }).pipe(Effect.onError(() => Effect.andThen(release, unanswered)))
     }),
   }
 })

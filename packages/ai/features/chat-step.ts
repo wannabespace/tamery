@@ -24,6 +24,7 @@ import {
   chatModelVariations,
   DEFAULT_CHAT_MODEL,
   ENDPOINT_CONTEXT,
+  FREE_CHAT_CONTEXT,
 } from '../models/list'
 import type { ChatProvider } from '../models/own-key'
 import { chatModelFor } from '../models/own-key'
@@ -194,11 +195,16 @@ export interface ChatStepInput {
   telemetry?: (answering: () => ChatProvider) => TelemetryOptions
 }
 
-/** WARN(contract): The smallest context of the candidates naming a model, so history fits whichever answers; an endpoint fits `ENDPOINT_CONTEXT` on its own attempt only. */
+/** WARN(contract): The smallest context of the candidates naming a model, so history fits whichever answers; free Tamery's bounds its cost; an endpoint fits its own attempt. */
 export const getCandidatesContext = (candidates: readonly ChatCandidate[]) => {
-  const windows = candidates.flatMap(({ model }) =>
-    model ? [chatModelVariations(model).context] : []
-  )
+  const windows = candidates.flatMap(({ model, provider }) => {
+    if (!model) {
+      return []
+    }
+    return [
+      provider.free ? FREE_CHAT_CONTEXT : chatModelVariations(model).context,
+    ]
+  })
   return windows.length > 0 ? Math.min(...windows) : ENDPOINT_CONTEXT
 }
 
@@ -287,7 +293,8 @@ export const streamChatStep = async (data: ChatStepInput) => {
       },
       model: chatModelFor(
         candidate.model ?? DEFAULT_CHAT_MODEL,
-        routing,
+        // WARN(contract): A free reply never reaches a paid model: no Auto fallbacks, no `:nitro` routing.
+        candidate.provider.free ? { auto: false, fast: false } : routing,
         candidate.provider.key
       ),
     }),

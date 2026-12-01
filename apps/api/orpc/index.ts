@@ -192,10 +192,7 @@ const permissionsWith = ({
           }),
         })
 
-        const rules = getPermissions({
-          hasAiProvider: !!aiProviders?.some(({ kind }) => kind !== 'tamery'),
-          subscription,
-        })
+        const rules = getPermissions({ subscription })
 
         return yield* next({
           context: {

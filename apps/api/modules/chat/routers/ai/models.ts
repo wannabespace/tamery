@@ -36,6 +36,7 @@ export const models = orpc
           ...chatModelVariations(model.id),
           agent: lead?.kind === 'agent' ? lead.name : null,
           cheap: 'cheap' in model,
+          free: !!lead?.free,
           id: model.id,
           name: model.name,
           provider: model.provider,

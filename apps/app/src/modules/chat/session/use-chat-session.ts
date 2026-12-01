@@ -18,6 +18,7 @@ import { v7 } from 'uuid'
 import { useCollections } from '~/core/collections'
 import { orpc } from '~/lib/orpc'
 import { posthog } from '~/lib/posthog'
+import { queryClient } from '~/lib/query-client'
 import { runtime } from '~/lib/runtime'
 
 import { autoApprove } from '../approval/auto-approval'
@@ -370,8 +371,10 @@ export const useChatSession = ({
       files: FileUIPart[] = [],
       now = false
     ) => {
+      const freeChat = queryClient.getQueryData(orpc.usage.get.queryKey())?.chat
       posthog.capture('ai_chat_message_sent', {
         attachments: files.length,
+        free_replies_left: freeChat ? freeChat.max - freeChat.used : null,
         sql: !!getStatement(text),
         chat_mentions: mentions.filter(({ kind }) => kind === 'chat').length,
         interrupted: isWorking && now,

@@ -5,7 +5,6 @@ import { Schema } from 'effect'
 import { z } from 'zod'
 
 import { aiPermissionsMiddleware, orpc } from '~/orpc'
-import { requirePermission } from '~/orpc/permissions'
 import { Db } from '~/platform/db'
 
 import { chatsPublisher } from '../../publishers'
@@ -23,7 +22,6 @@ export const update = orpc
       })
   )
   .effect(function* updateHandler({ context, input }) {
-    yield* requirePermission('ai.chat.use')
     const { id, ...changes } = input
     const db = yield* Db
 

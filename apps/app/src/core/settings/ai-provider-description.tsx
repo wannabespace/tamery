@@ -3,6 +3,7 @@ import {
   CUSTOM_ENDPOINT,
   TAMERY_CREDITS,
 } from '@tamery/shared/ai-provider'
+import { FREE_CHAT_TURNS_PER_DAY } from '@tamery/shared/usage'
 import { format } from 'date-fns'
 
 import type { AiProvider } from '~/core/user/ai-providers'
@@ -32,11 +33,11 @@ const getStatusText = (provider: AiProvider) => {
     }
     case 'limited': {
       return provider.kind === 'tamery'
-        ? 'Out of Tamery credits for now.'
+        ? `Out of Tamery credits, so Low cost models answer ${FREE_CHAT_TURNS_PER_DAY} free replies a day.`
         : `Hit its limit${at ? ` on ${at}` : ''}. Tried again on each message.`
     }
     case 'needs-plan': {
-      return 'Needs a Pro plan, so it’s skipped for now.'
+      return `Low cost models, ${FREE_CHAT_TURNS_PER_DAY} free replies a day. Pro pays for every model.`
     }
     case 'unavailable': {
       return `Didn’t answer${at ? ` on ${at}` : ''}. Tried again on each message.`

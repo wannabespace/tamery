@@ -17,14 +17,12 @@ import { posthog } from '~/lib/posthog'
 import { appStore, setIsSubscriptionDialogOpen } from '~/store'
 
 export const SubscriptionModal = () => {
-  const { isSubscriptionDialogOpen, offerAiProvider, upgradeHint } =
-    useSubscription(appStore, {
-      selector: (state) => ({
-        isSubscriptionDialogOpen: state.isSubscriptionDialogOpen,
-        offerAiProvider: state.offerAiProvider,
-        upgradeHint: state.upgradeHint,
-      }),
-    })
+  const { isSubscriptionDialogOpen, upgradeHint } = useSubscription(appStore, {
+    selector: (state) => ({
+      isSubscriptionDialogOpen: state.isSubscriptionDialogOpen,
+      upgradeHint: state.upgradeHint,
+    }),
+  })
   const { subscription } = useUserSubscription()
 
   useEffect(() => {
@@ -51,33 +49,16 @@ export const SubscriptionModal = () => {
           </DialogTitle>
           <DialogDescription>
             {upgradeHint ??
-              (offerAiProvider
-                ? 'Upgrade to unlock this and everything else, or add your own AI provider, such as an API key or a coding agent, to use the AI chat on the Free plan.'
-                : 'Upgrade to unlock this and everything else. Tamery is independent, and your support is what keeps it going.')}
+              'Upgrade to unlock this and everything else. Tamery is independent, and your support is what keeps it going.'}
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
-          {offerAiProvider ? (
-            <Button
-              variant="outline"
-              render={
-                <Link
-                  to="/settings/$section"
-                  params={{ section: 'providers' }}
-                />
-              }
-              onClick={() => setIsSubscriptionDialogOpen(false)}
-            >
-              Add a Provider
-            </Button>
-          ) : (
-            <Button
-              variant="outline"
-              onClick={() => setIsSubscriptionDialogOpen(false)}
-            >
-              Maybe Later
-            </Button>
-          )}
+          <Button
+            variant="outline"
+            onClick={() => setIsSubscriptionDialogOpen(false)}
+          >
+            Maybe Later
+          </Button>
           <Button
             render={
               <Link to="/settings/$section" params={{ section: 'plan' }} />

@@ -243,13 +243,17 @@ test('Tamery credits answer only in a free paid slot, after keys that cannot do 
   await expect(ask()).rejects.toBeInstanceOf(PaidCallsBusy)
 })
 
-test('credits that cannot pay leave Tamery out of every payer', async () => {
+test('credits that cannot pay leave Tamery only as free, which answers nothing outside a chat turn', async () => {
   await add('openai')
   creditsOn = false
 
   const { providers } = await payer()
 
-  expect(providers.map(({ kind }) => kind)).toEqual(['openai'])
+  expect(providers.map(({ free, kind }) => [kind, !!free])).toEqual([
+    ['openai', false],
+    ['tamery', true],
+  ])
+  expect(await ask()).toBeNull()
 })
 
 test('the migration copies keys in order and keeps credits on only for users with no enabled key', async () => {

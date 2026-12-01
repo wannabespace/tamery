@@ -94,6 +94,17 @@ describe('servesModel', () => {
     expect(serves('endpoint')).toEqual([false, false])
   })
 
+  it('lets free Tamery run only the Low cost models', () => {
+    const cheap = chatModels.filter((model) => 'cheap' in model)
+
+    expect(
+      chatModels.filter((model) =>
+        servesModel({ free: true, kind: 'tamery' }, model)
+      )
+    ).toEqual(cheap)
+    expect(cheap).toHaveLength(5)
+  })
+
   it('gives Auto to every provider, a custom endpoint included', () => {
     expect(servesPick({ family: null, kind: 'endpoint' }, AUTO_MODEL)).toBe(
       true

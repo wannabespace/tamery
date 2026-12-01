@@ -5,7 +5,6 @@ import { Effect, Schema } from 'effect'
 
 import { AiProviders } from '~/modules/billing'
 import { aiPermissionsMiddleware, orpc } from '~/orpc'
-import { requirePermissionMiddleware } from '~/orpc/permissions'
 import { Db } from '~/platform/db'
 import { runtime } from '~/runtime'
 
@@ -14,7 +13,6 @@ import { ChatTurn } from '../../turn'
 
 export const attachStream = orpc
   .use(aiPermissionsMiddleware)
-  .use(requirePermissionMiddleware('ai.chat.use'))
   .input(
     Schema.Struct({
       chatId: Schema.String.check(Schema.isUUID(7)),

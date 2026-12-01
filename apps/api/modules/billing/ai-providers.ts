@@ -82,10 +82,12 @@ const TAMERY_PROVIDER: ChatProvider = {
 const ownedBy = (userId: string, id: string) =>
   and(eq(aiProviders.userId, userId), eq(aiProviders.id, id))
 
-const getChatProvider = (row: AiProviderRow): ChatProvider | null => {
-  const { id, status } = row
+const getChatProvider = (
+  row: AiProviderRow & { free: boolean }
+): ChatProvider | null => {
+  const { free, id, status } = row
   if (row.kind === 'tamery') {
-    return { ...TAMERY_PROVIDER, id, status }
+    return { ...TAMERY_PROVIDER, free, id, status }
   }
   if (row.kind === 'endpoint') {
     return row.baseUrl && row.model
@@ -163,16 +165,20 @@ const make = Effect.gen(function* makeAiProviders() {
   const tameryPays = (userId: string, subscription: Subscription) =>
     credits.canUseAi(userId, subscription)
 
+  /** WARN(contract): When credits cannot pay, Tamery stays on as free: only Low cost chat replies, within the daily free allowance. */
   const payable = Effect.fn(function* payable(context: {
     aiProviders: AiProviderRow[] | null
     subscription: Subscription
     user: { id: string }
   }) {
     const enabled = context.aiProviders ?? []
-    return enabled.some(({ kind }) => kind === 'tamery') &&
+    const free =
+      enabled.some(({ kind }) => kind === 'tamery') &&
       !(yield* tameryPays(context.user.id, context.subscription))
-      ? enabled.filter(({ kind }) => kind !== 'tamery')
-      : enabled
+    return enabled.map((row) => ({
+      ...row,
+      free: free && row.kind === 'tamery',
+    }))
   })
 
   return {

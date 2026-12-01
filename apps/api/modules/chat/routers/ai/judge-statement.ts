@@ -14,7 +14,6 @@ import {
   paidAiMiddleware,
   rateLimitMiddleware,
 } from '~/orpc'
-import { requirePermissionMiddleware } from '~/orpc/permissions'
 import { Db } from '~/platform/db'
 
 import { ChatPersist } from '../../persist'
@@ -39,7 +38,6 @@ const pendingExecute = (messages: AppUIMessage[], toolCallId: string) =>
 
 export const judgeStatement = orpc
   .use(aiPermissionsMiddleware)
-  .use(requirePermissionMiddleware('ai.chat.use'))
   .use(
     rateLimitMiddleware({
       key: (context) => context.user.id,

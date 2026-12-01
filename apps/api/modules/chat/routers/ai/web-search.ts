@@ -6,14 +6,12 @@ import { and, eq } from 'drizzle-orm'
 import { Effect, Option, Schema } from 'effect'
 
 import { aiPermissionsMiddleware, orpc, paidAiMiddleware } from '~/orpc'
-import { requirePermissionMiddleware } from '~/orpc/permissions'
 import { Db } from '~/platform/db'
 
 const QUERY_LIMIT = 500
 
 export const webSearch = orpc
   .use(aiPermissionsMiddleware)
-  .use(requirePermissionMiddleware('ai.chat.use'))
   .input(
     Schema.Struct({
       chatId: Schema.String.check(Schema.isUUID(7)),

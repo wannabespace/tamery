@@ -1,6 +1,7 @@
 import { error } from '@orpc/contract'
 
 import type { MeteredFeature } from '../usage'
+import { FREE_CHAT_TURNS_PER_DAY } from '../usage'
 
 const LIMIT_REACHED_MESSAGES = {
   complete:
@@ -16,6 +17,20 @@ export class AiBudgetSpent extends error('AI_BUDGET_SPENT', {
     "You've used this month's included AI budget and your credits. Add credits or turn on auto top-up to keep going.",
 }) {
   static readonly status = 429
+}
+
+const KEEP_GOING =
+  'To keep going now, subscribe to Pro to use its AI budget and credits, or add your own key in Settings → Providers.'
+
+const FREE_CHAT_SPENT_MESSAGES = {
+  paused: `Free AI replies are paused for everyone until 00:00 UTC. ${KEEP_GOING}`,
+  used: `You've used today's ${FREE_CHAT_TURNS_PER_DAY} free AI replies. They come back at 00:00 UTC. ${KEEP_GOING}`,
+}
+
+export class FreeChatSpent extends AiBudgetSpent {
+  constructor(reason: keyof typeof FREE_CHAT_SPENT_MESSAGES) {
+    super({ message: FREE_CHAT_SPENT_MESSAGES[reason] })
+  }
 }
 
 export class NoAiProvider extends error('NO_AI_PROVIDER', {

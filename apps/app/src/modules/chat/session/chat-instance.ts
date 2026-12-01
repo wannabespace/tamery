@@ -91,6 +91,9 @@ export const getChatInstance = memoize(
           listener(event)
         }
         const provider = event.message.metadata?.provider
+        if (provider?.kind === 'tamery' || event.isError) {
+          void queryClient.invalidateQueries({ queryKey: orpc.usage.key() })
+        }
         const asked = event.messages.at(-2)
         if (
           provider?.kind === 'agent' &&

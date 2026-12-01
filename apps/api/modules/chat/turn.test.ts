@@ -1,5 +1,6 @@
 import { beforeEach, expect, mock, test } from 'bun:test'
 
+import { FreeChatSpent } from '@tamery/shared/errors/billing'
 import { Context, Effect, Layer, ManagedRuntime } from 'effect'
 
 mock.module('./publishers', () => ({
@@ -29,9 +30,16 @@ let streamFree = true
 const hold = mock(() => Effect.sync(() => streamFree))
 const releaseSlot = mock(() => Effect.void)
 const markStopped = mock(() => Effect.void)
+let freeLeft = true
+const giveBack = mock(() => {})
+const takeFreeChat = mock(() =>
+  freeLeft
+    ? Effect.succeed(Effect.sync(giveBack))
+    : Effect.fail(new FreeChatSpent('used'))
+)
 
 const { ChatStream } = await import('@tamery/ai/features')
-const { AiProviders, Credits } = await import('~/modules/billing')
+const { AiProviders, Credits, Usage } = await import('~/modules/billing')
 const { BackgroundWork } = await import('~/platform/background')
 const { Attachments } = await import('./attachments')
 const { ChatCompaction } = await import('./compaction')
@@ -60,6 +68,7 @@ const turns = await ManagedRuntime.make(
         } as never),
         Layer.succeed(AiProviders, {} as never),
         Layer.succeed(Credits, { hold, release: releaseSlot } as never),
+        Layer.succeed(Usage, { takeFreeChat } as never),
         Layer.succeed(Attachments, {
           forModel: (messages: unknown) => Effect.succeed(messages),
         } as never),
@@ -79,6 +88,7 @@ const turns = await ManagedRuntime.make(
 
 const persistTurn = mock(() => Promise.resolve())
 const tamery = { id: 'tamery-row', key: 'tamery', kind: 'tamery' }
+const freeTamery = { ...tamery, free: true }
 const openRouter = {
   id: 'openrouter-row',
   key: { provider: 'openrouter' },
@@ -113,7 +123,16 @@ beforeEach(() => {
   stored = [{ id: 'm1', parts: [], role: 'user' }]
   markStopped.mockClear()
   streamFree = true
-  for (const fn of [release, start, hold, releaseSlot, persistTurn]) {
+  freeLeft = true
+  for (const fn of [
+    release,
+    start,
+    hold,
+    releaseSlot,
+    persistTurn,
+    giveBack,
+    takeFreeChat,
+  ]) {
     fn.mockClear()
   }
 })
@@ -215,4 +234,63 @@ test('a step after a tool call starts with the provider that answered the step b
       fellBackFrom: ['Tamery credits'],
     })
   )
+})
+
+test('a free turn takes a free reply, never a paid slot, and gives it back when setup fails', async () => {
+  await expect(turn([freeTamery])).rejects.toMatchObject({
+    code: 'MODEL_UNAVAILABLE',
+  })
+  expect(takeFreeChat).toHaveBeenCalledWith('user')
+  expect(hold).not.toHaveBeenCalled()
+  expect(releaseSlot).not.toHaveBeenCalled()
+  expect(giveBack).toHaveBeenCalledTimes(1)
+})
+
+test('a spent free allowance answers the spent budget before writing', async () => {
+  freeLeft = false
+
+  await expect(turn([freeTamery])).rejects.toMatchObject({
+    code: 'AI_BUDGET_SPENT',
+    message: expect.stringContaining('free AI replies'),
+  })
+  expect(release).toHaveBeenCalledTimes(1)
+  expect(persistTurn).not.toHaveBeenCalled()
+})
+
+test('a spent free allowance leaves the turn to the user own provider', async () => {
+  freeLeft = false
+  picked = { auto: false, candidates: [candidate(openRouter)] }
+  start.mockImplementationOnce(() => Effect.succeed('stream' as never))
+
+  expect(await turn([freeTamery, openRouter])).toBe('stream' as never)
+  expect(start).toHaveBeenCalledWith(
+    expect.objectContaining({ candidates: [candidate(openRouter)] })
+  )
+})
+
+test('an answered free reply keeps its count', async () => {
+  picked = { auto: false, candidates: [candidate(freeTamery)] }
+  start.mockImplementationOnce(() => Effect.succeed('stream' as never))
+
+  expect(await turn([freeTamery])).toBe('stream' as never)
+  expect(takeFreeChat).toHaveBeenCalledTimes(1)
+  expect(giveBack).not.toHaveBeenCalled()
+})
+
+test('a free reply the provider fails is given back once', async () => {
+  picked = { auto: false, candidates: [candidate(freeTamery)] }
+  start.mockImplementationOnce(((options: {
+    admit: (provider: unknown) => Effect.Effect<boolean>
+    onProviderFailed: (provider: unknown, error: Error) => void
+  }) =>
+    Effect.gen(function* failingProvider() {
+      yield* options.admit(freeTamery)
+      options.onProviderFailed(freeTamery, new Error('down'))
+      options.onProviderFailed(freeTamery, new Error('down'))
+      return 'stream' as never
+    })) as never)
+
+  expect(await turn([freeTamery])).toBe('stream' as never)
+  await Bun.sleep(10)
+  expect(giveBack).toHaveBeenCalledTimes(1)
 })

@@ -7,6 +7,7 @@ import { HugeiconsIcon } from '@hugeicons/react'
 import type { ChatModelPick } from '@tamery/ai/models/list'
 import { AUTO_MODEL } from '@tamery/ai/models/list'
 import { matchesSearch } from '@tamery/shared/utils'
+import { Badge } from '@tamery/ui/components/badge'
 import {
   Command,
   CommandGroup,
@@ -22,9 +23,11 @@ import {
   PopoverTrigger,
 } from '@tamery/ui/components/popover'
 import { useQuery } from '@tanstack/react-query'
+import { format } from 'date-fns'
 import { useRef, useState } from 'react'
 import { useSubscription } from 'seitu/react'
 
+import { usageQueryOptions } from '~/core/user/usage'
 import { orpc } from '~/lib/orpc'
 import { posthog } from '~/lib/posthog'
 import { ActionItem, ListEmpty } from '~/modules/runner/components/popover-list'
@@ -84,6 +87,8 @@ export const ModelPicker = () => {
       staleTime: Infinity,
     })
   )
+  const { data: usage } = useQuery(usageQueryOptions)
+  const freeChat = usage?.chat ?? null
   const picked = useSubscription(chatModelValue)
   const recentIds = useSubscription(recentChatModelsValue)
   const allOptions = useSubscription(chatModelOptionsValue)
@@ -158,7 +163,10 @@ export const ModelPicker = () => {
   const select = (id: ChatModelPick) => {
     choose(id)
     setOpen(false)
-    posthog.capture('ai_chat_model_changed', { model: id })
+    posthog.capture('ai_chat_model_changed', {
+      free: !!models.find((model) => model.id === id)?.free,
+      model: id,
+    })
   }
 
   // WARN(engine): cmdk scrolls before a controlled value reaches the DOM, revealing the previous row; the row scrolls itself once highlighted.
@@ -185,6 +193,11 @@ export const ModelPicker = () => {
         <span className="text-muted-foreground flex-1 truncate text-xs">
           {summary(model)}
         </span>
+      )}
+      {model.free && (
+        <Badge size="sm" variant="secondary" className="ml-auto">
+          Free
+        </Badge>
       )}
     </>
   )
@@ -309,6 +322,13 @@ export const ModelPicker = () => {
             ))}
           </CommandList>
         </Command>
+        {freeChat && (
+          <p className="text-muted-foreground border-t px-3 py-2 text-xs">
+            {freeChat.paused
+              ? `Free replies are paused until ${format(freeChat.resetAt, 'HH:mm')}`
+              : `${freeChat.max - freeChat.used} of ${freeChat.max} free replies left today, more at ${format(freeChat.resetAt, 'HH:mm')}`}
+          </p>
+        )}
         <Popover
           open={open && !!activeModel}
           onOpenChange={(next, details) => {

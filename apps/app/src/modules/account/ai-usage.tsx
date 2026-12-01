@@ -100,11 +100,14 @@ export const AiUsage = () => {
           </TableHeader>
           <TableBody>
             {usage.map((row) => (
-              <TableRow key={`${row.month}:${row.ownKey}`}>
+              <TableRow key={`${row.month}:${row.ownKey}:${row.free}`}>
                 <TableCell>
                   {format(parse(row.month, 'yyyy-MM', new Date()), 'MMMM yyyy')}
                   {row.ownKey && (
                     <span className="text-muted-foreground"> · Your key</span>
+                  )}
+                  {row.free && (
+                    <span className="text-muted-foreground"> · Free</span>
                   )}
                 </TableCell>
                 <TableCell variant="numeric">
@@ -120,12 +123,15 @@ export const AiUsage = () => {
                   {row.cost === null && (
                     <span className="text-muted-foreground">Unknown</span>
                   )}
-                  {row.cost !== null && row.ownKey && (
+                  {row.cost !== null && (row.ownKey || row.free) && (
                     <span className="text-muted-foreground">
                       ≈ {formatDollars(row.cost)}
                     </span>
                   )}
-                  {row.cost !== null && !row.ownKey && formatDollars(row.cost)}
+                  {row.cost !== null &&
+                    !row.ownKey &&
+                    !row.free &&
+                    formatDollars(row.cost)}
                 </TableCell>
               </TableRow>
             ))}

@@ -9,10 +9,15 @@ import { Cause, Effect, Exit, Option } from 'effect'
 import type { AiUsage } from './ai-usage'
 import type { Credits } from './credits'
 
-type Scope = Omit<AiUsageScope, 'ownKey'>
+type Scope = Omit<AiUsageScope, 'free' | 'ownKey'>
 
 export const isTamery = (provider: ChatProvider) =>
   provider.key === TAMERY_ACCOUNT
+
+const getPayer = (provider: ChatProvider) => ({
+  free: !!provider.free,
+  ownKey: !isTamery(provider),
+})
 
 export const getAiPayer = (
   aiUsage: AiUsage['Service'],
@@ -21,12 +26,11 @@ export const getAiPayer = (
   providers: readonly [ChatProvider, ...ChatProvider[]]
 ) => {
   const telemetry = (scope: Scope, answering: () => ChatProvider) =>
-    aiUsage.telemetry(
-      { ...scope, ownKey: !isTamery(answering()) },
-      () => !isTamery(answering())
+    aiUsage.telemetry({ ...scope, ...getPayer(answering()) }, () =>
+      getPayer(answering())
     )
   return {
-    /** WARN(contract): Tries providers in the user's order: `null` skips one that cannot do the feature, a failure moves on, first success wins; Tamery takes a slot outside a turn. */
+    /** WARN(contract): Tries providers in order: `null` skips one, a failure moves on, first success wins; Tamery takes a slot outside a turn, free Tamery answers only in one. */
     answer: <A, E, R>(
       scope: Scope,
       attempt: (
@@ -38,10 +42,12 @@ export const getAiPayer = (
       Effect.gen(function* answer() {
         let failure: Exit.Failure<A, E | PaidCallsBusy> | null = null
         for (const provider of providers) {
-          const run = attempt(
-            provider,
-            telemetry(scope, () => provider)
-          )
+          const run =
+            (!provider.free || options?.inTurn) &&
+            attempt(
+              provider,
+              telemetry(scope, () => provider)
+            )
           if (!run) {
             continue
           }
@@ -67,7 +73,7 @@ export const getAiPayer = (
     recordJev:
       (scope: Scope, provider: ChatProvider) =>
       (usage: Parameters<typeof aiUsage.recordPriced>[1]) =>
-        aiUsage.recordPriced({ ...scope, ownKey: !isTamery(provider) }, usage),
+        aiUsage.recordPriced({ ...scope, ...getPayer(provider) }, usage),
     telemetry,
   }
 }

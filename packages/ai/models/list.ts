@@ -239,11 +239,14 @@ export const chatModelPick = Schema.toStandardSchemaV1(
 
 export type ChatModelPick = typeof chatModelPick.Type
 
-/** WARN(contract): One model id runs on every provider serving its maker (`AI_KEY_PROVIDERS`, an agent's `family`); OpenRouter and Tamery serve all, an endpoint only Auto. */
+/** WARN(contract): A model runs on every provider of its maker (`AI_KEY_PROVIDERS`, an agent's `family`); OpenRouter, Tamery all, free Tamery Low cost, an endpoint Auto. */
 export const servesModel = (
-  provider: { family?: string | null; kind: AiProviderKind },
+  provider: { family?: string | null; free?: boolean; kind: AiProviderKind },
   model: (typeof chatModels)[number]
 ) => {
+  if (provider.free) {
+    return 'cheap' in model
+  }
   if (provider.kind === 'tamery' || provider.kind === 'openrouter') {
     return true
   }
@@ -257,7 +260,7 @@ export const servesModel = (
 }
 
 export const servesPick = (
-  provider: { family: string | null; kind: AiProviderKind },
+  provider: { family: string | null; free?: boolean; kind: AiProviderKind },
   pick: ChatModelPick
 ) => {
   if (pick === AUTO_MODEL) {
@@ -268,7 +271,7 @@ export const servesPick = (
 }
 
 export const chatModelsFor = (
-  providers: { family: string | null; kind: AiProviderKind }[]
+  providers: { family: string | null; free?: boolean; kind: AiProviderKind }[]
 ) =>
   chatModels.filter((model) =>
     providers.some((provider) => servesModel(provider, model))
@@ -278,6 +281,10 @@ export interface ChatRouting {
   auto: boolean
   fast: boolean
 }
+
+export const FREE_AUTO_MODEL: ChatModelId = 'deepseek/deepseek-v4.1-flash'
+
+export const FREE_CHAT_CONTEXT = 150_000
 
 export const AUTO_CHAT_MODELS: ChatModelId[] = [
   'anthropic/claude-haiku-5.5',

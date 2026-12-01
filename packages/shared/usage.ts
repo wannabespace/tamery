@@ -10,6 +10,11 @@ export const FREE_WEEKLY_LIMITS = {
 
 export type MeteredFeature = keyof typeof FREE_WEEKLY_LIMITS
 
+export const FREE_CHAT_TURNS_PER_DAY = 10
+
+export const freeChatResetsAt = (now = new Date()) =>
+  Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1)
+
 export const usageResetsAt = (now = new Date()) =>
   Date.UTC(
     now.getUTCFullYear(),

@@ -8,6 +8,7 @@ const fields = {
   API_URL: Schema.String,
   BANNER_TEXT: Schema.optionalKey(Schema.String),
   BETTER_AUTH_SECRET: longSecret,
+  FREE_CHAT_DAILY_BUDGET_USD: Schema.optionalKey(Schema.NumberFromString),
   GITHUB_CLIENT_ID: Schema.String,
   GITHUB_CLIENT_SECRET: secret,
   GITHUB_TOKEN: secret,

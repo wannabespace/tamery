@@ -10,6 +10,7 @@ import {
   topUpChargeCents,
 } from '@tamery/shared/credits'
 import { PaidCallsBusy } from '@tamery/shared/errors/billing'
+import { freeChatResetsAt } from '@tamery/shared/usage'
 import { and, desc, eq, gt, isNotNull, isNull, lt, sql, sum } from 'drizzle-orm'
 import { Cause, Context, Effect, Layer } from 'effect'
 import { v7 } from 'uuid'
@@ -27,6 +28,8 @@ const PAID_CALLS_AT_ONCE = 4
 const PAID_CALL_MS = 15 * 60 * 1000
 
 const paidCallsKey = (userId: string) => `credits:paid-calls:${userId}`
+
+const freeChatSpentKey = (resetsAt: number) => `free-chat:spent:${resetsAt}`
 
 export const CREDITS_PAYMENT_KIND = 'ai_credits'
 
@@ -220,6 +223,9 @@ const make = Effect.gen(function* makeCredits() {
         })
       ),
     failAutoTopUp,
+    freeChatSpent: Effect.promise(() =>
+      redis.get(freeChatSpentKey(freeChatResetsAt()))
+    ).pipe(Effect.map(Number)),
     get: Effect.fn(function* get(userId: string) {
       const since = periodStart(yield* subscriptions.get(userId))
       const [spent, account, topUps] = yield* Effect.all(
@@ -323,8 +329,21 @@ const make = Effect.gen(function* makeCredits() {
       usage: typeof aiUsageTable.$inferInsert
     ) {
       const { cost, userId } = usage
+      if (cost && usage.free) {
+        const resetsAt = freeChatResetsAt()
+        const key = freeChatSpentKey(resetsAt)
+        yield* Effect.promise(() =>
+          redis
+            .multi()
+            .incrByFloat(key, cost)
+            .expireAt(key, new Date(resetsAt))
+            .exec()
+        )
+      }
       const subscription =
-        cost && !usage.ownKey ? yield* subscriptions.get(userId) : null
+        cost && !usage.ownKey && !usage.free
+          ? yield* subscriptions.get(userId)
+          : null
       if (!(cost && subscription)) {
         yield* db.insert(aiUsageTable).values(usage)
         return

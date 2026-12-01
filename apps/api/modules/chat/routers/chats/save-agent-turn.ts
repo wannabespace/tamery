@@ -5,7 +5,6 @@ import { Effect, Schema } from 'effect'
 
 import { AiProviders } from '~/modules/billing'
 import { aiPermissionsMiddleware, orpc } from '~/orpc'
-import { requirePermission } from '~/orpc/permissions'
 import { Db } from '~/platform/db'
 
 import { ChatPersist } from '../../persist'
@@ -50,7 +49,6 @@ export const saveAgentTurn = orpc
     NOT_FOUND: { message: 'This agent is no longer in Settings → Providers.' },
   })
   .effect(function* saveAgentTurnHandler({ context, errors, input }) {
-    yield* requirePermission('ai.chat.use')
     const agent = context.aiProviders
       ?.flatMap((row) => (row.kind === 'agent' ? [row] : []))
       .find(({ id }) => id === input.providerId)

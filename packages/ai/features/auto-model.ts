@@ -10,6 +10,7 @@ import {
   chatModels,
   DEFAULT_CHAT_EFFORT,
   DEFAULT_CHAT_MODEL,
+  FREE_AUTO_MODEL,
   resolveChatEffort,
   servesModel,
 } from '../models/list'
@@ -128,12 +129,19 @@ export const pickChatModel = Effect.fn(function* pickChatModel(data: {
   // WARN(contract): Jev rates only for a leading Tamery or OpenRouter: rating for a fallback would send the request past a provider that may answer, and bill Tamery for it.
   const [lead] = data.providers
   const tier =
-    lead?.kind === 'tamery' || lead?.kind === 'openrouter'
+    (lead?.kind === 'tamery' && !lead.free) || lead?.kind === 'openrouter'
       ? yield* ratedModel(data, lead)
       : unratedModel(data.messages)
   const candidates = data.providers.map((provider): ChatCandidate => {
     if (provider.kind === 'endpoint') {
       return { effort: DEFAULT_CHAT_EFFORT, model: null, provider }
+    }
+    if (provider.free) {
+      return {
+        effort: resolveChatEffort(FREE_AUTO_MODEL),
+        model: FREE_AUTO_MODEL,
+        provider,
+      }
     }
     if (provider.kind === 'tamery' || provider.kind === 'openrouter') {
       return { ...tier, provider }

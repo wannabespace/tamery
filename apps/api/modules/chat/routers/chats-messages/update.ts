@@ -7,7 +7,6 @@ import { and, eq } from 'drizzle-orm'
 import { Effect } from 'effect'
 
 import { aiPermissionsMiddleware, orpc } from '~/orpc'
-import { requirePermission } from '~/orpc/permissions'
 import { Db } from '~/platform/db'
 
 import { chatsMessagesPublisher } from '../../publishers'
@@ -23,7 +22,6 @@ export const update = orpc
     NOT_FOUND: { message: 'Chat message not found' },
   })
   .effect(function* updateHandler({ context, errors, input }) {
-    yield* requirePermission('ai.chat.use')
     const db = yield* Db
     const [found] = yield* db
       .select({ chatId: chatsMessages.chatId, userId: chats.userId })

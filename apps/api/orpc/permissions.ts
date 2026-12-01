@@ -15,7 +15,7 @@ export const requirePermission = (path: Permission) =>
     .checkOrDie(path)
     .pipe(
       Effect.flatMap((allowed) =>
-        allowed ? Effect.void : Effect.fail(new Forbidden(path))
+        allowed ? Effect.void : Effect.fail(new Forbidden())
       )
     )
 

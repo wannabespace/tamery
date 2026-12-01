@@ -1,5 +1,6 @@
 import { Alert02Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
+import { ORPCError } from '@orpc/client'
 import { hasErrorCode } from '@tamery/shared/orpc-error'
 import {
   Alert,
@@ -23,7 +24,7 @@ const ChatErrorText = ({ error }: { error: Error }) => {
       </>
     )
   }
-  if (isServerError(error)) {
+  if (isServerError(error) && !(error instanceof ORPCError && error.defined)) {
     return (
       <>
         <AlertTitle>Tamery couldn’t answer</AlertTitle>
@@ -50,7 +51,8 @@ export const ChatError = ({
       {/* WARN(engine): Kit `AlertAction` leaves room for one `xs` button, so two sit here under the text. */}
       <div className="col-start-2 mt-1.5 flex gap-1.5">
         {(hasErrorCode(error, 'NO_AI_PROVIDER') ||
-          hasErrorCode(error, 'MODEL_UNAVAILABLE')) && (
+          hasErrorCode(error, 'MODEL_UNAVAILABLE') ||
+          hasErrorCode(error, 'AI_BUDGET_SPENT')) && (
           <Button
             size="xs"
             variant="outline"

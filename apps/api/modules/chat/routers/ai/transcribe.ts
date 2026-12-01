@@ -7,7 +7,6 @@ import { AiFeature } from '@tamery/ai/usage'
 import { Effect, Option, Schema } from 'effect'
 
 import { aiPermissionsMiddleware, orpc, paidAiMiddleware } from '~/orpc'
-import { requirePermissionMiddleware } from '~/orpc/permissions'
 
 const WAV_HEADER_BYTES = 44
 const MAX_AUDIO_BYTES =
@@ -15,7 +14,6 @@ const MAX_AUDIO_BYTES =
 
 export const transcribe = orpc
   .use(aiPermissionsMiddleware)
-  .use(requirePermissionMiddleware('ai.chat.use'))
   .input(
     Schema.Struct({
       // WARN(engine): The browser's File type does not survive the upload, so the handler checks the WAV header.

@@ -22,6 +22,7 @@ export const aiUsage = orpc
         calls: count(),
         cost: sum(aiUsageTable.cost).mapWith(Number),
         inputTokens: sum(aiUsageTable.inputTokens).mapWith(Number),
+        free: aiUsageTable.free,
         month,
         outputTokens: sum(aiUsageTable.outputTokens).mapWith(Number),
         ownKey: aiUsageTable.ownKey,
@@ -34,6 +35,6 @@ export const aiUsage = orpc
           input.to && lte(aiUsageTable.createdAt, input.to)
         )
       )
-      .groupBy(month, aiUsageTable.ownKey)
-      .orderBy(desc(month), aiUsageTable.ownKey)
+      .groupBy(month, aiUsageTable.ownKey, aiUsageTable.free)
+      .orderBy(desc(month), aiUsageTable.ownKey, aiUsageTable.free)
   })

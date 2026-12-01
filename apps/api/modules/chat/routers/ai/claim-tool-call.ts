@@ -2,7 +2,6 @@ import { ChatStream } from '@tamery/ai/features'
 import { Schema } from 'effect'
 
 import { aiPermissionsMiddleware, orpc } from '~/orpc'
-import { requirePermission } from '~/orpc/permissions'
 import { Db } from '~/platform/db'
 
 export const claimToolCall = orpc
@@ -16,7 +15,6 @@ export const claimToolCall = orpc
     })
   )
   .effect(function* claimToolCallHandler({ context, input }) {
-    yield* requirePermission('ai.chat.use')
     const db = yield* Db
     const owned = yield* db.query.chats.findFirst({
       columns: { id: true },

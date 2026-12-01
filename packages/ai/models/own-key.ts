@@ -26,6 +26,7 @@ export const TAMERY_ACCOUNT = 'tamery' as const
 export type PayingKey = AiKey | typeof TAMERY_ACCOUNT
 
 export interface ChatProvider {
+  free?: boolean
   id: string
   key: PayingKey
   kind: Exclude<AiProviderKind, 'agent'>

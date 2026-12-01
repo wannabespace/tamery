@@ -113,9 +113,7 @@ const failure = <A, E extends Error>(effect: Effect.Effect<A, E>) =>
 
 const onFreePlan = Effect.provideService(
   permissions.Tag,
-  createPermix<Permissions>(
-    getPermissions({ hasAiProvider: false, subscription: null })
-  )
+  createPermix<Permissions>(getPermissions({ subscription: null }))
 )
 
 beforeAll(async () => {

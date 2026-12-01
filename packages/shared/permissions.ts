@@ -7,7 +7,6 @@ export type SubscriptionPlan = 'pro' | 'team'
 // oxlint-disable-next-line typescript/consistent-type-definitions -- permix's Definition needs an index signature, which an interface lacks
 export type Permissions = {
   ai: {
-    chat: ['use']
     credits: ['buy']
     filter: ['unlimited']
     query: ['completeUnlimited', 'use']
@@ -19,17 +18,14 @@ export type Permissions = {
 }
 
 export const getPermissions = ({
-  hasAiProvider,
   subscription,
 }: {
-  hasAiProvider: boolean
   subscription: { plan: SubscriptionPlan } | null
 }): Rules<Permissions> => {
   const pro = !!subscription
 
   return {
     ai: {
-      chat: { use: pro || hasAiProvider },
       credits: { buy: pro },
       filter: { unlimited: pro },
       query: { completeUnlimited: pro, use: pro },

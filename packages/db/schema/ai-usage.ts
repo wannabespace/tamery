@@ -16,6 +16,7 @@ export const aiUsage = d.snakeCase.table(
     chatId: d.uuid().references(() => chats.id, { onDelete: 'set null' }),
     cost: d.numeric({ mode: 'number', precision: 12, scale: 8 }),
     feature: aiFeature().notNull(),
+    free: d.boolean().notNull().default(false),
     inputTokens: d.integer().notNull().default(0),
     model: d.text().notNull(),
     outputTokens: d.integer().notNull().default(0),

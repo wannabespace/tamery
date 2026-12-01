@@ -8,6 +8,7 @@ import type { AiFeature } from './feature'
 export interface AiUsageScope {
   chatId?: string
   feature: AiFeature
+  free?: boolean
   ownKey: boolean
   userId: string
 }
@@ -120,11 +121,14 @@ export const createAiUsage = Effect.fn(function* createAiUsage(
           cacheWriteTokens: 0,
         })
       ),
-    // WARN(security): The SDK callback runs outside any runtime, so its logs need this context to be sanitized; `isOwnKey` is read per call so each fallback bills its own payer.
-    telemetry: (scope: AiUsageScope, isOwnKey = () => scope.ownKey) =>
+    // WARN(security): The SDK callback runs outside any runtime, so its logs need this context to be sanitized; `getPayer` is read per call so each fallback bills its own payer.
+    telemetry: (
+      scope: AiUsageScope,
+      getPayer = (): Pick<AiUsageScope, 'free' | 'ownKey'> => scope
+    ) =>
       usageTelemetry((modelId, usage, providerCost, at) =>
         record(
-          { ...scope, ownKey: isOwnKey() },
+          { ...scope, ...getPayer() },
           modelId,
           usage,
           providerCost,
