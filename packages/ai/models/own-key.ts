@@ -9,7 +9,13 @@ import type {
 } from '@tamery/shared/ai-provider'
 import { getDictationModel } from '@tamery/shared/ai-provider'
 import type { LanguageModel, Tool, ToolSet, TranscriptionModel } from 'ai'
-import { generateText, jsonSchema, tool } from 'ai'
+import {
+  defaultSettingsMiddleware,
+  generateText,
+  jsonSchema,
+  tool,
+  wrapLanguageModel,
+} from 'ai'
 import type { createRetryableModel } from 'ai-retry/language-model'
 import { Effect } from 'effect'
 
@@ -90,7 +96,19 @@ const googleModels = (apiKey: string): ProviderModels => {
 const openaiModels = (apiKey: string): ProviderModels => {
   const openai = createOpenAI({ apiKey })
   return {
-    chat: (id) => openai(bareId(id)),
+    chat: (id) => {
+      const model = openai(bareId(id).replace(/-pro$/u, ''))
+      return id.endsWith('-pro')
+        ? wrapLanguageModel({
+            middleware: defaultSettingsMiddleware({
+              settings: {
+                providerOptions: { openai: { reasoningMode: 'pro' } },
+              },
+            }),
+            model,
+          })
+        : model
+    },
     dictation: (id) => ({
       kind: 'transcription',
       model: openai.transcription(id),
