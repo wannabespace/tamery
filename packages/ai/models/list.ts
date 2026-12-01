@@ -73,7 +73,6 @@ export const chatModels = [
   },
   {
     id: 'openai/gpt-6-luna',
-    cheap: true,
     context: 1_050_000,
     name: 'GPT-6 Luna',
     provider: 'OpenAI',
