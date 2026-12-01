@@ -4,6 +4,7 @@ shellEmulator: true
 # Keep in sync with the npm cooldown in .github/dependabot.yml: a fresher bump fails CI's lockfile verification.
 minimumReleaseAge: 4320
 minimumReleaseAgeExclude:
+  - cross-spawn@7.1.0
   - kysely@0.29.8
   - motion-panels@0.7.0
   - permix@4.5.0
@@ -211,6 +212,7 @@ allowBuilds:
 # @types/ssh2 pins Node 18 types, which clash with Electron's in any workspace compiling the SSH tunnel.
 overrides:
   '@tailwindcss/typography>postcss-selector-parser': 6.1.5
+  cross-spawn: ^7.1.0
   dompurify: ^3.4.17
   '@types/ssh2>@types/node': ^24.13.3
   # Collapse esbuild to one version (drizzle-kit asks for ^0.25): it is an optional peer of better-auth, so a second copy splits better-auth/@better-auth/core into two peer variations whose types stop unifying in @tamery/api. It must stay in vite's required ^0.27.0 || ^0.28.0.
