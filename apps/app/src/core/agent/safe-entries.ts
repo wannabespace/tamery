@@ -91,8 +91,8 @@ export const safeEntries = {
     const run = shownRuns.get(shownKey(target))
     return run && 'sets' in run ? run.sets : undefined
   },
-  shownError: (target: Target, errorText: string) => {
-    const run = shownRuns.get(shownKey(target))
+  shownError: (target: Target | undefined, errorText: string) => {
+    const run = target && shownRuns.get(shownKey(target))
     return run && 'error' in run ? run.error : errorText
   },
   // WARN: Redaction matches the value exactly, so a transformed one (base64, reverse, substr) passes it: the chat, and so the model, gets row counts and column names only. The rows stay in this window's memory for its card.

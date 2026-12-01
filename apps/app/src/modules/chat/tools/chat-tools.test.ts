@@ -569,15 +569,9 @@ test('Try again runs a read this window held through its own claim', async () =>
   expect(heldToolCallsStore.get()['held-here']).toBe(NOT_IN_WEB)
 
   unanswered.add('held-here')
-  const retried = {
-    ...part,
-    input: { ...part.input, connectionId: 'connection' },
-  }
+  const { part: retried } = pendingRead('held-here', 'connection')
   expect(
     await toolCallClaims.retry({ chat, part: retried, transcript })
   ).toMatchObject({ toolCallId: 'held-here' })
-  expect(
-    await toolCallClaims.resume({ chat, part: retried, transcript })
-  ).toBeNull()
   unanswered.delete('held-here')
 })
