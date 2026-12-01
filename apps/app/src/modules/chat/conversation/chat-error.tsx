@@ -54,9 +54,7 @@ export const ChatError = ({
           <Button
             size="xs"
             variant="outline"
-            render={
-              <Link to="/settings/$section" params={{ section: 'providers' }} />
-            }
+            render={<Link to="/settings/$section" params={{ section: 'ai' }} />}
             onClick={() => posthog.capture('ai_providers_link_opened')}
           >
             Open Providers

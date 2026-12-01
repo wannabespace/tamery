@@ -80,6 +80,7 @@ const AGENT_FAMILIES = {
   Anthropic: ['claude-agent-acp', 'claude-code-acp'],
   Google: ['gemini', 'gemini-cli'],
   OpenAI: ['codex-acp'],
+  xAI: ['grok'],
 } as const
 
 export type AgentFamily = keyof typeof AGENT_FAMILIES
@@ -97,6 +98,32 @@ const LAUNCHERS = new Set([
   'x',
   'yarn',
 ])
+
+/** WARN(contract): Launch commands from the ACP registry (cdn.agentclientprotocol.com/registry/v1/latest/registry.json); `family` must match `getAgentFamily`. */
+export const AGENT_PRESETS = [
+  {
+    command: 'npx @agentclientprotocol/claude-agent-acp',
+    family: 'Anthropic',
+    name: 'Claude Code',
+  },
+  {
+    command: 'npx @agentclientprotocol/codex-acp',
+    family: 'OpenAI',
+    name: 'Codex',
+  },
+  {
+    command: 'npx @google/gemini-cli --acp',
+    family: 'Google',
+    name: 'Gemini CLI',
+  },
+  {
+    command: 'npx @xai-official/grok agent stdio',
+    family: 'xAI',
+    name: 'Grok Build',
+  },
+] satisfies { command: string; family: AgentFamily; name: string }[]
+
+export type AgentPreset = (typeof AGENT_PRESETS)[number]
 
 export const AGENT_FAMILY_NAMES = objectEntries(AGENT_FAMILIES).map(
   ([family]) => family

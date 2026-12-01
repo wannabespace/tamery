@@ -47,7 +47,7 @@ export const saveAgentTurn = orpc
   )
   .errors({
     BAD_REQUEST: { message: 'Invalid messages' },
-    NOT_FOUND: { message: 'This agent is no longer in Settings → Providers.' },
+    NOT_FOUND: { message: 'This agent is no longer in Settings → AI.' },
   })
   .effect(function* saveAgentTurnHandler({ context, errors, input }) {
     yield* requirePermission('ai.chat.use')

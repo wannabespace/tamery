@@ -39,6 +39,9 @@ export const openContextMenuOn = (element: Element) => {
   )
 }
 
+const isEmptyMenu = (items: AppContextMenuProps['items']) =>
+  Array.isArray(items) && items.length === 0
+
 const WebMenuItems = ({
   items,
   parts,
@@ -56,6 +59,18 @@ export const AppContextMenu = ({
   contentProps,
 }: AppContextMenuProps) => {
   const [isNativeOpen, setIsNativeOpen] = useState(false)
+
+  if (isEmptyMenu(items)) {
+    if (render) {
+      // oxlint-disable-next-line react/no-clone-element
+      return cloneElement(render, undefined, children)
+    }
+    return (
+      <div className={cn('select-none', className)} style={style}>
+        {children}
+      </div>
+    )
+  }
 
   if (!isNativeAvailable()) {
     return (
@@ -136,6 +151,7 @@ export const AppMenuButton = ({
     'aria-label': 'More actions',
     className: cn(
       variant === 'muted' && 'text-muted-foreground',
+      isEmptyMenu(items) && 'invisible',
       render.props.className,
       className
     ),

@@ -87,11 +87,11 @@ export const Plan = () => {
   const upgrade = useMutation({
     mutationFn: (plan: SubscriptionPlan) =>
       orpc.account.subscription.upgrade.call({
-        cancelUrl: stripeReturnUrl('plan'),
+        cancelUrl: stripeReturnUrl('account'),
         isYearly,
         plan,
-        returnUrl: stripeReturnUrl('plan'),
-        successUrl: stripeReturnUrl('plan'),
+        returnUrl: stripeReturnUrl('account'),
+        successUrl: stripeReturnUrl('account'),
       }),
     onSettled: (_data, error, plan) => {
       posthog.capture('subscription_checkout_started', {
@@ -105,7 +105,7 @@ export const Plan = () => {
     mutationFn: (intent: 'change_seats' | 'manage' | 'switch_to_team') =>
       orpc.account.subscription.billingPortal.call({
         changePlan: intent !== 'manage',
-        returnUrl: stripeReturnUrl('plan'),
+        returnUrl: stripeReturnUrl('account'),
       }),
     onSettled: (_data, error, intent) => {
       posthog.capture('billing_portal_opened', { intent, success: !error })

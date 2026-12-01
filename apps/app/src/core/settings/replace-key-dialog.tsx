@@ -4,22 +4,16 @@ import { useState } from 'react'
 import type { KeyKind } from './ai-key-form'
 import { AiKeyForm } from './ai-key-form'
 
-export const AiKeyDialog = ({
+export const ReplaceKeyDialog = ({
   kind,
   onClose,
-  replaces,
 }: {
   kind: KeyKind | null
   onClose: () => void
-  replaces: boolean
 }) => {
-  const [shown, setShown] = useState<{
-    kind: KeyKind
-    replaces: boolean
-  } | null>(null)
-  // WARN(race): Saving a key turns it into a replacement while the dialog still fades, so the mode is copied with the kind.
-  if (kind && kind !== shown?.kind) {
-    setShown({ kind, replaces })
+  const [shown, setShown] = useState<KeyKind | null>(null)
+  if (kind && kind !== shown) {
+    setShown(kind)
   }
 
   return (
@@ -30,7 +24,7 @@ export const AiKeyDialog = ({
     >
       {shown && (
         <DialogContent>
-          <AiKeyForm onSaved={onClose} {...shown} />
+          <AiKeyForm kind={shown} replaces onSaved={onClose} />
         </DialogContent>
       )}
     </Dialog>

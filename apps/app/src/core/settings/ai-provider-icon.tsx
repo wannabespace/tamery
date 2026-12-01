@@ -6,6 +6,9 @@ import { AiProviderIcon } from '@tamery/ui/components/icons/ai-provider-icon'
 import type { AiProvider } from '~/core/user/ai-providers'
 
 export const ProviderIcon = ({ provider }: { provider: AiProvider }) => {
+  if (provider.kind === 'agent' && provider.family) {
+    return <AiProviderIcon provider={provider.family} className="size-5" />
+  }
   if (provider.kind === 'agent' || provider.kind === 'endpoint') {
     return (
       <HugeiconsIcon

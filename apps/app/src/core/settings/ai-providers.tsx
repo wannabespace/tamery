@@ -1,5 +1,4 @@
 import { Delete02Icon, PlusSignIcon } from '@hugeicons/core-free-icons'
-import { HugeiconsIcon } from '@hugeicons/react'
 import type { AiKeyProvider } from '@tamery/shared/ai-provider'
 import { getAgentFamily } from '@tamery/shared/ai-provider'
 import { Button } from '@tamery/ui/components/button'
@@ -19,14 +18,12 @@ import {
 } from '~/core/user/ai-providers'
 import { orpc } from '~/lib/orpc'
 import { queryClient } from '~/lib/query-client'
-import { AddAgentDialog } from '~/modules/chat/agent/add-agent-dialog'
 import { agentsQuery } from '~/modules/chat/agent/agents'
 
-import type { AddedKind } from './add-ai-provider'
-import { AddProvider } from './add-ai-provider'
-import { AiKeyDialog } from './ai-key-dialog'
+import { AddProviderDialog, providerChoices } from './add-ai-provider'
 import { ProviderRow } from './ai-provider-row'
 import { refreshAi } from './refresh-ai'
+import { ReplaceKeyDialog } from './replace-key-dialog'
 
 const NO_AGENTS: never[] = []
 
@@ -48,7 +45,7 @@ export const ProvidersSettings = () => {
     enabled: !!window.electron,
   })
   const [dragged, setDragged] = useState<string[] | null>(null)
-  const [adding, setAdding] = useState<AddedKind | null>(null)
+  const [isAdding, setIsAdding] = useState(false)
   const [replacing, setReplacing] = useState<AiKeyProvider | 'endpoint' | null>(
     null
   )
@@ -100,26 +97,22 @@ export const ProvidersSettings = () => {
   const unlisted = agents.filter(
     (agent) => !aiProviders.some(({ agentId }) => agentId === agent.id)
   )
-  const keyKind = adding === 'agent' ? null : adding
+  const canAdd = providerChoices(aiProviders).length > 0
 
   return (
     <>
       <SettingsGroup
         title="Your providers"
         action={
-          <AddProvider
-            providers={aiProviders}
-            onPick={setAdding}
-            trigger={
-              <Button
-                size="icon-xs"
-                variant="ghost-muted"
-                aria-label="Add provider"
-              />
-            }
-          >
-            <HugeiconsIcon icon={PlusSignIcon} strokeWidth={2} />
-          </AddProvider>
+          canAdd && (
+            <IconButton
+              icon={PlusSignIcon}
+              label="Add provider"
+              size="icon-xs"
+              variant="ghost-muted"
+              onClick={() => setIsAdding(true)}
+            />
+          )
         }
       >
         <Reorder.Group
@@ -187,32 +180,26 @@ export const ProvidersSettings = () => {
             />
           </SettingsRow>
         ))}
-        {!hasOwnAiProvider(aiProviders) && (
+        {canAdd && !hasOwnAiProvider(aiProviders) && (
           <SettingsRow
             title="Use your own AI"
             description="Add an API key, an OpenAI-compatible endpoint or a coding agent. The chat tries your providers from the top."
           >
-            <AddProvider
-              providers={aiProviders}
-              onPick={setAdding}
-              trigger={<Button size="sm" variant="outline" />}
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setIsAdding(true)}
             >
               Add provider
-            </AddProvider>
+            </Button>
           </SettingsRow>
         )}
       </SettingsGroup>
-      <AiKeyDialog
-        kind={keyKind ?? replacing}
-        replaces={!keyKind && !!replacing}
-        onClose={() => {
-          setAdding(null)
-          setReplacing(null)
-        }}
-      />
-      <AddAgentDialog
-        open={adding === 'agent'}
-        onClose={() => setAdding(null)}
+      <ReplaceKeyDialog kind={replacing} onClose={() => setReplacing(null)} />
+      <AddProviderDialog
+        open={isAdding}
+        providers={aiProviders}
+        onClose={() => setIsAdding(false)}
       />
     </>
   )

@@ -1,16 +1,16 @@
+import type { AgentPreset } from '@tamery/shared/ai-provider'
 import { getAgentFamily } from '@tamery/shared/ai-provider'
 import { Alert, AlertDescription } from '@tamery/ui/components/alert'
 import { Button } from '@tamery/ui/components/button'
 import { LoadingContent } from '@tamery/ui/components/custom/loading-content'
 import {
-  Dialog,
   DialogClose,
-  DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@tamery/ui/components/dialog'
+import { FieldDescription } from '@tamery/ui/components/field'
 import { Form, useAppForm } from '@tamery/ui/components/tanstack-form'
 import { useMutation } from '@tanstack/react-query'
 import { Effect } from 'effect'
@@ -58,7 +58,13 @@ const addAgent = Effect.fn(function* addAgent(value: {
   return agents
 })
 
-const AddAgentForm = ({ onAdded }: { onAdded: () => void }) => {
+export const AddAgentForm = ({
+  onAdded,
+  preset,
+}: {
+  onAdded: () => void
+  preset?: AgentPreset
+}) => {
   const { error, isPending, mutate } = useMutation({
     mutationFn: (value: { command: string; name: string }) =>
       Effect.runPromise(addAgent(value)),
@@ -66,6 +72,7 @@ const AddAgentForm = ({ onAdded }: { onAdded: () => void }) => {
       if (agents !== null) {
         posthog.capture('ai_provider_added', {
           kind: 'agent',
+          preset: preset?.name ?? null,
           success: !failure,
         })
       }
@@ -78,7 +85,7 @@ const AddAgentForm = ({ onAdded }: { onAdded: () => void }) => {
     },
   })
   const form = useAppForm({
-    defaultValues: { command: '', name: '' },
+    defaultValues: { command: preset?.command ?? '', name: preset?.name ?? '' },
     onSubmit: ({ value }) => mutate(value),
     validators: {
       onChange: z.object({
@@ -91,7 +98,9 @@ const AddAgentForm = ({ onAdded }: { onAdded: () => void }) => {
   return (
     <>
       <DialogHeader>
-        <DialogTitle>Add an agent</DialogTitle>
+        <DialogTitle>
+          {preset ? `Add ${preset.name}` : 'Add an agent'}
+        </DialogTitle>
         <DialogDescription>
           Tamery starts the command on this computer when you chat with the
           agent, and asks you to confirm it first. It stays on this computer.
@@ -122,6 +131,11 @@ const AddAgentForm = ({ onAdded }: { onAdded: () => void }) => {
                   placeholder="npx @agentclientprotocol/claude-agent-acp"
                   data-mask
                 />
+                {field.state.value.trim().startsWith('npx ') && (
+                  <FieldDescription>
+                    Needs Node.js on this computer, which brings npx.
+                  </FieldDescription>
+                )}
               </field.Field>
             )}
           </form.AppField>
@@ -145,17 +159,3 @@ const AddAgentForm = ({ onAdded }: { onAdded: () => void }) => {
     </>
   )
 }
-
-export const AddAgentDialog = ({
-  onClose,
-  open,
-}: {
-  onClose: () => void
-  open: boolean
-}) => (
-  <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-    <DialogContent>
-      <AddAgentForm onAdded={onClose} />
-    </DialogContent>
-  </Dialog>
-)
