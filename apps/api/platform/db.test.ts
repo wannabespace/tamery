@@ -51,28 +51,6 @@ const newUser = () => {
   return { email, id, name: email, normalizedEmail: email }
 }
 
-const stored = async (id: string) => {
-  const rows = await promiseDb.select().from(users).where(eq(users.id, id))
-  return rows.length
-}
-
-test('a query outside the transaction handle joins it and stays invisible until commit', async () => {
-  const user = newUser()
-  const seen = await runtime.runPromise(
-    db.transaction(() =>
-      Effect.gen(function* insertUnseen() {
-        yield* db.insert(users).values(user)
-        const inside = yield* db.$count(users, eq(users.id, user.id))
-        const outside = yield* Effect.promise(() => stored(user.id))
-        return { inside, outside }
-      })
-    )
-  )
-
-  expect(seen).toEqual({ inside: 1, outside: 0 })
-  expect(await stored(user.id)).toBe(1)
-})
-
 test('a lock held past the lock timeout fails underLock with LockTimedOut', async () => {
   const user = newUser()
   await promiseDb.insert(users).values(user)

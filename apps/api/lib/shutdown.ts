@@ -1,5 +1,6 @@
 import process from 'node:process'
 
+import { db } from '@tamery/db'
 import { sleep } from '@tamery/shared/utils'
 
 import { runtime } from '~/runtime'
@@ -8,6 +9,9 @@ import { runtime } from '~/runtime'
 const DRAIN_LIMIT_MS = 8000
 
 export const shutdown = async () => {
-  await Promise.race([runtime.dispose(), sleep(DRAIN_LIMIT_MS)])
+  await Promise.race([
+    runtime.dispose().then(() => db.$client.end()),
+    sleep(DRAIN_LIMIT_MS),
+  ])
   process.exit(0)
 }
