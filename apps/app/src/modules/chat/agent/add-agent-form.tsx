@@ -25,6 +25,11 @@ import { agentsQuery } from './agents'
 
 const FORM_ID = 'add-agent-form'
 
+const schema = z.object({
+  command: z.string().regex(/\S/u, { error: 'Enter the command.' }),
+  name: z.string().regex(/\S/u, { error: 'Name the agent.' }),
+})
+
 const addAgent = Effect.fn(function* addAgent(
   value: { command: string; name: string },
   preset?: AgentPreset
@@ -74,7 +79,7 @@ export const AddAgentForm = ({
       if (agents !== null) {
         posthog.capture('ai_provider_added', {
           kind: 'agent',
-          preset: preset?.name ?? null,
+          preset: preset?.id ?? null,
           success: !failure,
         })
       }
@@ -89,12 +94,7 @@ export const AddAgentForm = ({
   const form = useAppForm({
     defaultValues: { command: preset?.command ?? '', name: preset?.name ?? '' },
     onSubmit: ({ value }) => mutate(value),
-    validators: {
-      onChange: z.object({
-        command: z.string().regex(/\S/u, { error: 'Enter the command.' }),
-        name: z.string().regex(/\S/u, { error: 'Name the agent.' }),
-      }),
-    },
+    validators: { onChange: schema, onMount: schema },
   })
 
   return (

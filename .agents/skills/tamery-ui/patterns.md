@@ -36,7 +36,7 @@
 
 - Context menus are always `AppContextMenu`, destructive item last after a separator. Every action item has an `icon` with an `sfSymbols` entry, or the native menu shows none; a symbol newer than the running macOS typechecks but renders empty.
 - A row menu acts only on its row. **Open in New Window**'s target must exist before the window opens.
-- The ⋯ (`AppMenuButton`) is always visible (except Navigator rows), trailing, and its items also open on right-click. A row's fill follows the states that reveal its actions, never the button's hover.
+- The ⋯ (`AppMenuButton`) is always visible (except Navigator rows; an empty menu only holds its space), trailing, and its items also open on right-click. A row's fill follows the states that reveal its actions, never the button's hover.
 - Only `Select` and `Combobox` popups match the anchor width.
 - **A popup listing a database's objects never renders them all**: cap at the first matches (`Combobox` `limit`, `SearchSelectField`, or cmdk `shouldFilter={false}` plus slicing).
 - **Command popups**: state is rows in the one `CommandList`; a picker lives in the same popover; a hover-only ✕ is never the only way out. Name lists search by label substring, never cmdk's fuzzy score. A pick-many list is a flat `Command`, never checkboxes.

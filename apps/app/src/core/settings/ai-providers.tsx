@@ -9,7 +9,8 @@ import {
 } from '@tamery/ui/components/custom/settings-group'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Reorder } from 'motion/react'
-import { useState } from 'react'
+import type { MouseEvent } from 'react'
+import { useRef, useState } from 'react'
 
 import {
   aiProvidersQueryOptions,
@@ -46,6 +47,8 @@ export const ProvidersSettings = () => {
   })
   const [dragged, setDragged] = useState<string[] | null>(null)
   const [isAdding, setIsAdding] = useState(false)
+  const opener = useRef<HTMLElement | null>(null)
+  const list = useRef<HTMLDivElement>(null)
   const [replacing, setReplacing] = useState<AiKeyProvider | 'endpoint' | null>(
     null
   )
@@ -97,7 +100,12 @@ export const ProvidersSettings = () => {
   const unlisted = agents.filter(
     (agent) => !aiProviders.some(({ agentId }) => agentId === agent.id)
   )
-  const canAdd = providerChoices(aiProviders).length > 0
+  const choices = providerChoices(aiProviders)
+  const canAdd = choices.length > 0
+  const add = (event: MouseEvent<HTMLElement>) => {
+    opener.current = event.currentTarget
+    setIsAdding(true)
+  }
   const agentCount = aiProviders.filter(({ kind }) => kind === 'agent').length
   const canReorder = agentCount > 1 || aiProviders.length - agentCount > 1
 
@@ -112,12 +120,13 @@ export const ProvidersSettings = () => {
               label="Add provider"
               size="icon-xs"
               variant="ghost-muted"
-              onClick={() => setIsAdding(true)}
+              onClick={add}
             />
           )
         }
       >
         <Reorder.Group
+          ref={list}
           as="div"
           axis="y"
           values={order}
@@ -163,6 +172,9 @@ export const ProvidersSettings = () => {
         {unlisted.map((agent) => (
           <SettingsRow
             key={agent.id}
+            start={
+              canReorder && <span aria-hidden className="size-6 shrink-0" />
+            }
             title={<span data-mask>{agent.name}</span>}
             description="On this computer, not in your list"
           >
@@ -188,11 +200,7 @@ export const ProvidersSettings = () => {
             title="Use your own AI"
             description="Add an API key, an OpenAI-compatible endpoint or a coding agent. The chat tries your providers from the top."
           >
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => setIsAdding(true)}
-            >
+            <Button size="sm" variant="outline" onClick={add}>
               Add provider
             </Button>
           </SettingsRow>
@@ -201,7 +209,12 @@ export const ProvidersSettings = () => {
       <ReplaceKeyDialog kind={replacing} onClose={() => setReplacing(null)} />
       <AddProviderDialog
         open={isAdding}
-        providers={aiProviders}
+        choices={choices}
+        finalFocus={() =>
+          opener.current?.isConnected
+            ? opener.current
+            : list.current?.querySelector<HTMLElement>('[role="switch"]')
+        }
         onClose={() => setIsAdding(false)}
       />
     </>

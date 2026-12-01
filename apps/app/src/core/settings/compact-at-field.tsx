@@ -1,17 +1,23 @@
-import { MIN_COMPACT_AT } from '@tamery/ai/models/list'
+import { MAX_COMPACT_AT, MIN_COMPACT_AT } from '@tamery/ai/models/list'
 import { FieldError } from '@tamery/ui/components/field'
 import {
   NumberField,
   NumberFieldGroup,
   NumberFieldInput,
 } from '@tamery/ui/components/number-field'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 
-const rangeError = (value: number | null, max?: number) => {
-  if (value !== null && value < MIN_COMPACT_AT) {
+const rangeError = (value: number | null, max: number) => {
+  if (value === null) {
+    return null
+  }
+  if (!Number.isInteger(value)) {
+    return 'A whole number of tokens.'
+  }
+  if (value < MIN_COMPACT_AT) {
     return `At least ${MIN_COMPACT_AT.toLocaleString('en-US')} tokens.`
   }
-  if (value !== null && max !== undefined && value > max) {
+  if (value > max) {
     return `At most ${max.toLocaleString('en-US')} tokens.`
   }
   return null
@@ -20,7 +26,7 @@ const rangeError = (value: number | null, max?: number) => {
 export const CompactAtField = ({
   className,
   defaultValue,
-  max,
+  max = MAX_COMPACT_AT,
   onCommit,
   placeholder,
 }: {
@@ -32,10 +38,12 @@ export const CompactAtField = ({
 }) => {
   const [draft, setDraft] = useState(defaultValue)
   const [error, setError] = useState<string | null>(null)
+  const committed = useRef(defaultValue)
   const commit = (value: number | null) => {
     const next = rangeError(value, max)
     setError(next)
-    if (!next) {
+    if (!next && value !== committed.current) {
+      committed.current = value
       onCommit(value)
     }
   }
@@ -57,7 +65,11 @@ export const CompactAtField = ({
           aria-label="Compact at"
           aria-invalid={!!error || undefined}
           placeholder={placeholder}
-          onKeyDown={(event) => event.key === 'Enter' && commit(draft)}
+          onKeyDown={(event) =>
+            event.key === 'Enter' &&
+            !event.nativeEvent.isComposing &&
+            commit(draft)
+          }
         />
         {error && <FieldError className="mr-2" errors={[{ message: error }]} />}
       </NumberFieldGroup>

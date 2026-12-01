@@ -235,10 +235,16 @@ const COMPACT_SHARE = 0.8
 
 export const MIN_COMPACT_AT = 50_000
 
+export const MAX_COMPACT_AT = Math.floor(
+  Math.max(...chatModels.map(({ context }) => context)) * COMPACT_SHARE
+)
+
 export const ENDPOINT_CONTEXT = 128_000
 
 export const compactAt = Schema.toStandardSchemaV1(
-  Schema.Int.check(Schema.isGreaterThanOrEqualTo(MIN_COMPACT_AT))
+  Schema.Int.check(
+    Schema.isBetween({ maximum: MAX_COMPACT_AT, minimum: MIN_COMPACT_AT })
+  )
 )
 
 export const getCompactAt = (context: number, picked: number | null) => {

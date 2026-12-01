@@ -39,6 +39,9 @@ export const openContextMenuOn = (element: Element) => {
   )
 }
 
+const resolveItems = (items: AppContextMenuProps['items']) =>
+  typeof items === 'function' ? items() : items
+
 const isEmptyMenu = (items: AppContextMenuProps['items']) =>
   Array.isArray(items) && items.length === 0
 
@@ -46,7 +49,7 @@ const WebMenuItems = ({
   items,
   parts,
 }: Pick<AppContextMenuProps, 'items'> & { parts: typeof contextMenuParts }) =>
-  renderWebNodes(typeof items === 'function' ? items() : items, parts)
+  renderWebNodes(resolveItems(items), parts)
 
 export const AppContextMenu = ({
   items,
@@ -62,7 +65,7 @@ export const AppContextMenu = ({
 
   if (isEmptyMenu(items)) {
     if (render) {
-      // oxlint-disable-next-line react/no-clone-element
+      // oxlint-disable-next-line react/no-clone-element -- the row keeps its caller's element with no menu trigger props
       return cloneElement(render, undefined, children)
     }
     return (
@@ -74,7 +77,16 @@ export const AppContextMenu = ({
 
   if (!isNativeAvailable()) {
     return (
-      <ContextMenu open={open} onOpenChange={onOpenChange}>
+      <ContextMenu
+        open={open}
+        onOpenChange={(next, details) => {
+          if (next && resolveItems(items).length === 0) {
+            details.cancel()
+            return
+          }
+          onOpenChange?.(next)
+        }}
+      >
         <ContextMenuTrigger className={className} style={style} render={render}>
           {children}
         </ContextMenuTrigger>
@@ -93,7 +105,10 @@ export const AppContextMenu = ({
       return
     }
 
-    const resolved = typeof items === 'function' ? items() : items
+    const resolved = resolveItems(items)
+    if (resolved.length === 0) {
+      return
+    }
     const { nativeItems, handlers } = toNativeMenu(resolved)
 
     setIsNativeOpen(true)
@@ -146,12 +161,25 @@ export const AppMenuButton = ({
 }) => {
   const [isNativeOpen, setIsNativeOpen] = useState(false)
   const icon = <HugeiconsIcon icon={MoreHorizontalIcon} strokeWidth={2} />
+
+  if (isEmptyMenu(items)) {
+    // oxlint-disable-next-line react/no-clone-element -- an empty menu holds the trigger's space with no trigger
+    return cloneElement(
+      render,
+      {
+        'aria-hidden': true,
+        className: cn('invisible', render.props.className, className),
+        tabIndex: -1,
+      },
+      icon
+    )
+  }
+
   // oxlint-disable-next-line react/no-clone-element
   const trigger = cloneElement(render, {
     'aria-label': 'More actions',
     className: cn(
       variant === 'muted' && 'text-muted-foreground',
-      isEmptyMenu(items) && 'invisible',
       render.props.className,
       className
     ),
@@ -161,7 +189,13 @@ export const AppMenuButton = ({
 
   if (!isNativeAvailable()) {
     return (
-      <DropdownMenu>
+      <DropdownMenu
+        onOpenChange={(next, details) => {
+          if (next && resolveItems(items).length === 0) {
+            details.cancel()
+          }
+        }}
+      >
         <DropdownMenuTrigger render={trigger}>{icon}</DropdownMenuTrigger>
         <DropdownMenuContent
           align="end"
@@ -182,10 +216,12 @@ export const AppMenuButton = ({
       return
     }
 
+    const resolved = resolveItems(items)
+    if (resolved.length === 0) {
+      return
+    }
     const rect = e.currentTarget.getBoundingClientRect()
-    const { nativeItems, handlers } = toNativeMenu(
-      typeof items === 'function' ? items() : items
-    )
+    const { nativeItems, handlers } = toNativeMenu(resolved)
 
     setIsNativeOpen(true)
 
