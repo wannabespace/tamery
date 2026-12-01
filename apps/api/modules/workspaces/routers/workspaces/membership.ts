@@ -3,11 +3,12 @@ import { eq } from 'drizzle-orm'
 import { Effect } from 'effect'
 
 import { Connections } from '~/modules/connections'
+import { BackgroundWork } from '~/platform/background'
 
 import { Workspaces } from '../../workspaces'
 import { publisher } from './events'
 
-export const syncMembership = Effect.fn(function* syncMembership(
+const syncMembership = Effect.fn(function* syncMembership(
   userId: string,
   workspaceId: string
 ) {
@@ -48,3 +49,15 @@ export const syncMembership = Effect.fn(function* syncMembership(
     where: inWorkspace,
   })
 })
+
+export const changeMembership = <A>(
+  change: () => Promise<A>,
+  member: (changed: A) => [userId: string, workspaceId: string]
+) =>
+  Effect.andThen(BackgroundWork, (background) =>
+    background.finish(
+      Effect.promise(change).pipe(
+        Effect.tap((changed) => syncMembership(...member(changed)))
+      )
+    )
+  )
