@@ -30,6 +30,7 @@ import { ProviderIcon } from './ai-provider-icon'
 import { refreshAi } from './refresh-ai'
 
 export const ProviderRow = ({
+  canReorder,
   isFirst,
   isLast,
   isLocal,
@@ -38,6 +39,7 @@ export const ProviderRow = ({
   onReplace,
   provider,
 }: {
+  canReorder: boolean
   isFirst: boolean
   isLast: boolean
   isLocal: boolean
@@ -124,15 +126,17 @@ export const ProviderRow = ({
         render={
           <SettingsRow
             start={
-              <IconButton
-                icon={DragDropVerticalIcon}
-                label="Drag to reorder"
-                size="icon-xs"
-                variant="ghost-muted"
-                tabIndex={-1}
-                className={cn('touch-none', isFirst && isLast && 'invisible')}
-                onPointerDown={(pointer) => dragControls.start(pointer)}
-              />
+              canReorder && (
+                <IconButton
+                  icon={DragDropVerticalIcon}
+                  label="Drag to reorder"
+                  size="icon-xs"
+                  variant="ghost-muted"
+                  tabIndex={-1}
+                  className={cn('touch-none', isFirst && isLast && 'invisible')}
+                  onPointerDown={(pointer) => dragControls.start(pointer)}
+                />
+              )
             }
             icon={<ProviderIcon provider={provider} />}
             iconVariant="avatar"

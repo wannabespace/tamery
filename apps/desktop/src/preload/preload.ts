@@ -151,10 +151,12 @@ contextBridge.exposeInMainWorld('electron', {
   acp: {
     ...namespaceBridge('acp', [
       'add',
+      'addPreset',
       'agents',
       'answer',
       'cancel',
       'close',
+      'detect',
       'prompt',
       'remove',
     ]),

@@ -106,6 +106,8 @@ export const ProvidersSettings = () => {
     opener.current = event.currentTarget
     setIsAdding(true)
   }
+  const agentCount = aiProviders.filter(({ kind }) => kind === 'agent').length
+  const canReorder = agentCount > 1 || aiProviders.length - agentCount > 1
 
   return (
     <>
@@ -138,6 +140,7 @@ export const ProvidersSettings = () => {
                   <ProviderRow
                     key={id}
                     provider={provider}
+                    canReorder={canReorder}
                     isFirst={
                       index === 0 || isAgent(order[index - 1]) !== isAgent(id)
                     }
@@ -169,6 +172,9 @@ export const ProvidersSettings = () => {
         {unlisted.map((agent) => (
           <SettingsRow
             key={agent.id}
+            start={
+              canReorder && <span aria-hidden className="size-6 shrink-0" />
+            }
             title={<span data-mask>{agent.name}</span>}
             description="On this computer, not in your list"
           >
