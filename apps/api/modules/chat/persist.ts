@@ -106,7 +106,11 @@ const make = Effect.gen(function* makeChatPersist() {
             eq(chats.userId, data.userId)
           )
         )
-        .orderBy(asc(chatsMessages.createdAt), asc(chatsMessagesParts.order))
+        .orderBy(
+          asc(chatsMessages.createdAt),
+          asc(chatsMessages.id),
+          asc(chatsMessagesParts.order)
+        )
         .pipe(Effect.map((rows) => messagesFromPartRows(rows))),
     // WARN: Never flag the answer: its row is still being written, and its next persist would replace the flag.
     markStopped: Effect.fn(function* markStopped(data: {
