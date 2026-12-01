@@ -1,6 +1,5 @@
 import {
   AiIdeaIcon,
-  Alert02Icon,
   FileExportIcon,
   StopIcon,
   PlayIcon,
@@ -49,6 +48,7 @@ import type { ResultChart } from '~/core/table/result-chart'
 import { getResultChart } from '~/core/table/result-chart'
 import { resultGrid } from '~/core/table/result-grid'
 import { ResultsTable } from '~/core/table/results-table'
+import { TableError } from '~/core/table/table-error'
 import { plural } from '~/utils/plural'
 
 import { useRunnerActions } from '../lib/actions'
@@ -73,10 +73,9 @@ const ResultError = ({ result }: { result: FailedRunnerResult }) => {
   const { fixWithAi } = useRunnerActions()
 
   return (
-    <IconEmpty
-      icon={Alert02Icon}
+    <TableError
+      error={new Error(result.error.message)}
       title={ERROR_TITLES[result.error.kind]}
-      description={result.error.message}
     >
       {result.error.kind !== 'connection' && (
         <Tooltip shortcut={<ShortcutKbd shortcut="fixWithAi" />}>
@@ -95,7 +94,7 @@ const ResultError = ({ result }: { result: FailedRunnerResult }) => {
           <TooltipContent>Rewrite the failed statement</TooltipContent>
         </Tooltip>
       )}
-    </IconEmpty>
+    </TableError>
   )
 }
 

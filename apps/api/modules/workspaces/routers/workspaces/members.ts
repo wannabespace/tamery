@@ -9,7 +9,7 @@ import { z } from 'zod'
 import { auth } from '~/lib/auth'
 import { authMiddleware, orpc } from '~/orpc'
 
-import { syncMembership } from './membership'
+import { changeMembership } from './membership'
 
 const workspaceId = z.uuid({ version: 'v7' })
 
@@ -83,46 +83,47 @@ export const removeMember = orpc
   .use(authMiddleware)
   .input(z.object({ memberId: z.string(), workspaceId }))
   .effect(function* removeMemberHandler({ context: { headers }, input }) {
-    const removed = yield* Effect.promise(() =>
-      auth.api.removeMember({
-        body: {
-          memberIdOrEmail: input.memberId,
-          organizationId: input.workspaceId,
-        },
-        headers,
-      })
+    yield* changeMembership(
+      () =>
+        auth.api.removeMember({
+          body: {
+            memberIdOrEmail: input.memberId,
+            organizationId: input.workspaceId,
+          },
+          headers,
+        }),
+      (removed) => [removed.member.userId, input.workspaceId]
     )
-
-    yield* syncMembership(removed.member.userId, input.workspaceId)
   })
 
 export const updateMemberRole = orpc
   .use(authMiddleware)
   .input(z.object({ memberId: z.string(), role: workspaceRole, workspaceId }))
   .effect(function* updateMemberRoleHandler({ context: { headers }, input }) {
-    const member = yield* Effect.promise(() =>
-      auth.api.updateMemberRole({
-        body: {
-          memberId: input.memberId,
-          organizationId: input.workspaceId,
-          role: input.role,
-        },
-        headers,
-      })
+    yield* changeMembership(
+      () =>
+        auth.api.updateMemberRole({
+          body: {
+            memberId: input.memberId,
+            organizationId: input.workspaceId,
+            role: input.role,
+          },
+          headers,
+        }),
+      (member) => [member.userId, input.workspaceId]
     )
-
-    yield* syncMembership(member.userId, input.workspaceId)
   })
 
 export const leave = orpc
   .use(authMiddleware)
   .input(z.object({ workspaceId }))
   .effect(function* leaveHandler({ context: { headers, user }, input }) {
-    yield* Effect.promise(() =>
-      auth.api.leaveOrganization({
-        body: { organizationId: input.workspaceId },
-        headers,
-      })
+    yield* changeMembership(
+      () =>
+        auth.api.leaveOrganization({
+          body: { organizationId: input.workspaceId },
+          headers,
+        }),
+      () => [user.id, input.workspaceId]
     )
-    yield* syncMembership(user.id, input.workspaceId)
   })

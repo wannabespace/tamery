@@ -1,4 +1,4 @@
-import { expect, mock, test } from 'bun:test'
+import { beforeEach, expect, mock, test } from 'bun:test'
 
 import { QueryClient } from '@tanstack/react-query'
 import { Effect, ManagedRuntime } from 'effect'
@@ -10,7 +10,8 @@ let params: () => Effect.Effect<object, Error> = () =>
   Effect.succeed({ connectionString: 'postgres://x', dialect: 'postgres' })
 
 mock.module('~/lib/query-client', () => ({ queryClient }))
-mock.module('~/lib/posthog', () => ({ posthog: { capture: () => {} } }))
+const capture = mock()
+mock.module('~/lib/posthog', () => ({ posthog: { capture } }))
 mock.module('sonner', () => ({
   toast: {
     info: (message: string) => toasts.push(message),
@@ -58,6 +59,8 @@ const start = (statements: (typeof statement)[]) =>
   )
 const data = () => queryClient.getQueryData(runnerResultsOptions(tab).queryKey)
 
+beforeEach(() => capture.mockClear())
+
 test('a run whose connection is missing publishes its end', async () => {
   params = () => Effect.fail(new Error('Connection not found'))
   await start([statement])
@@ -67,6 +70,10 @@ test('a run whose connection is missing publishes its end', async () => {
     kind: 'connection',
     message: 'Connection not found',
   })
+  expect(capture).toHaveBeenLastCalledWith(
+    'query_run',
+    expect.objectContaining({ failed: true, success: false })
+  )
 })
 
 test('a statement that answers publishes its result', async () => {
@@ -104,6 +111,10 @@ test('Stop right after Start publishes the end', async () => {
   expect(data()?.running).toBe(false)
   expect(data()?.results[0]?.pending).toBe(false)
   expect(data()?.results[0]?.stopped).toBe(true)
+  expect(capture).toHaveBeenLastCalledWith(
+    'query_run',
+    expect.objectContaining({ failed: false, stopped: true, success: false })
+  )
 })
 
 test('a new run replaces a running one without the old one publishing', async () => {
