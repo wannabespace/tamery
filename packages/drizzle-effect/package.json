@@ -58,7 +58,7 @@
   },
   "peerDependencies": {
     "@types/pg": "^8.23.1",
-    "drizzle-orm": "^1.0.0-rc.6",
+    "drizzle-orm": "1.0.0-rc.6 || ^1.0.0",
     "effect": "^4.1.7",
     "pg": "^8.23.1"
   },

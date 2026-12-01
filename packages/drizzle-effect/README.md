@@ -134,15 +134,15 @@ const insertOnce = db
 
 ## Compatibility
 
-| Peer                   | Tested     | Range         |
-| ---------------------- | ---------- | ------------- |
-| `drizzle-orm`          | 1.0.0-rc.6 | `^1.0.0-rc.6` |
-| `effect`               | 4.1.7      | `^4.1.7`      |
-| `pg`                   | 8.23.1     | `^8.23.1`     |
-| `@types/pg` (optional) | 8.23.1     | `^8.23.1`     |
-| Node.js                | 24         | `>=22`        |
-| Bun                    | 1.4        |               |
-| PostgreSQL             | 18         |               |
+| Peer                   | Tested     | Range                    |
+| ---------------------- | ---------- | ------------------------ |
+| `drizzle-orm`          | 1.0.0-rc.6 | `1.0.0-rc.6 \|\| ^1.0.0` |
+| `effect`               | 4.1.7      | `^4.1.7`                 |
+| `pg`                   | 8.23.1     | `^8.23.1`                |
+| `@types/pg` (optional) | 8.23.1     | `^8.23.1`                |
+| Node.js                | 24         | `>=22`                   |
+| Bun                    | 1.4        |                          |
+| PostgreSQL             | 18         |                          |
 
 It extends drizzle's Effect session from the 1.0 RC and reads `pg` internals (the session key, `Connection`), so a new drizzle RC or `pg` minor can break it inside these ranges. ESM only.
 
