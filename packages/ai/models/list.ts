@@ -255,6 +255,26 @@ export const compactAt = Schema.toStandardSchemaV1(
   )
 )
 
+const COMPACT_AT_UNITS = { '': 1, k: 1000, m: 1_000_000 } as const
+
+export const parseCompactAt = (text: string, context?: number) => {
+  const match = /^(?<digits>\d+(?:\.\d+)?)(?<unit>[km%]?)$/u.exec(
+    text.toLowerCase().replaceAll(/[\s,_]/gu, '')
+  )
+  if (!match?.groups) {
+    return null
+  }
+  const { digits, unit } = match.groups
+  const amount = Number(digits)
+  if (unit === '%') {
+    return context ? Math.round((context * amount) / 100) : null
+  }
+  const scale = COMPACT_AT_UNITS[unit as keyof typeof COMPACT_AT_UNITS]
+  return Math.round(
+    unit === '' && amount < 1000 ? amount * 1000 : amount * scale
+  )
+}
+
 export const getCompactAt = (context: number, picked: number | null) => {
   const limit = Math.floor(context * COMPACT_SHARE)
   return Math.min(picked ?? limit, limit)
