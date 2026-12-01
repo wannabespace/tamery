@@ -5,13 +5,14 @@ import type { ChatTools } from '@tamery/ai/tools'
 import { getDialect } from '@tamery/shared/enums/connection-type'
 import { safeStorage } from '@tamery/shared/safe-storage'
 import { omit, silently } from '@tamery/shared/utils'
-import { Effect, Result } from 'effect'
+import { Exit } from 'effect'
 import { createStore } from 'seitu'
 
 import { agentDatabase } from '~/core/agent/database'
 import { orpc } from '~/lib/orpc'
 import { posthog } from '~/lib/posthog'
 import { queryClient } from '~/lib/query-client'
+import { runtime } from '~/lib/runtime'
 
 import { approvalModeValue } from '../stores'
 import { chatToolRuns } from '../tools/chat-tools'
@@ -82,16 +83,12 @@ export const autoApprove = async ({
       })
     )
   }
-  const write = await Effect.runPromise(
-    Effect.tryPromise(() => agentDatabase.prepareWrite(input)).pipe(
-      Effect.result
-    )
-  )
-  if (Result.isFailure(write)) {
+  const write = await runtime.runPromiseExit(agentDatabase.prepareWrite(input))
+  if (Exit.isFailure(write)) {
     await run()
     return
   }
-  const { additive, connection, kind } = write.success
+  const { additive, connection, kind } = write.value
   const verdict = await orpc.ai.judgeStatement
     .call(
       { chatId: chat.id, toolCallId },

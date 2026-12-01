@@ -1,9 +1,12 @@
+import type { Effect } from 'effect'
+import { Exit } from 'effect'
 import { createStore } from 'seitu'
 
 import type { OperationKind, RowEstimate } from '~/core/agent/database'
 import type { Connection } from '~/core/connection/sync'
 import { notifications } from '~/lib/notifications'
 import { posthog } from '~/lib/posthog'
+import { runtime } from '~/lib/runtime'
 
 interface Approval {
   connection: Connection
@@ -26,7 +29,7 @@ const request = async ({
   sql,
 }: {
   connection: Connection
-  estimate: (signal: AbortSignal) => Promise<RowEstimate>
+  estimate: Effect.Effect<RowEstimate>
   kind: OperationKind
   resourceName: string | null
   signal: AbortSignal
@@ -35,16 +38,21 @@ const request = async ({
   signal.throwIfAborted()
   const id = crypto.randomUUID()
   const decided = new AbortController()
-  const estimated = estimate(AbortSignal.any([signal, decided.signal])).then(
-    (result) => {
+  const estimated = runtime
+    .runPromiseExit(estimate, {
+      signal: AbortSignal.any([signal, decided.signal]),
+    })
+    .then((exit) => {
+      const result: RowEstimate = Exit.isSuccess(exit)
+        ? exit.value
+        : { kind: 'failed' }
       store.set(({ pending }) => ({
         pending: pending.map((item) =>
           item.id === id ? { ...item, estimate: result } : item
         ),
       }))
       return result
-    }
-  )
+    })
 
   const decision = Promise.withResolvers<boolean>()
   signal.addEventListener(

@@ -2,7 +2,7 @@ import type { ChatDataParts, ChatTools } from '@tamery/ai/tools'
 import { Button } from '@tamery/ui/components/button'
 import { useSubscription } from 'seitu/react'
 
-import { safeEntries } from '~/core/agent/safe-entries'
+import { safeRuns } from '~/core/agent/safe-runs'
 import { useCollections } from '~/core/collections'
 
 import { WriteApproval } from '../approval/write-approval'
@@ -59,12 +59,10 @@ export const SqlRunCard = ({ data }: { data: ChatDataParts['sql'] }) => {
   const target = usePartTarget(data)
   return (
     <StatementCard
-      error={data.error ? safeEntries.shownError(data, data.error) : undefined}
+      error={data.error ? safeRuns.shownError(data, data.error) : undefined}
       source={source}
       statement={data.statement}
-      sets={
-        (data.output && safeEntries.shown(data)) ?? data.output ?? undefined
-      }
+      sets={(data.output && safeRuns.shown(data)) ?? data.output ?? undefined}
       status={
         <span className={data.error ? 'text-destructive' : undefined}>
           {data.output ? `You ran · ${summarize(data.output)}` : 'Failed'}
@@ -154,12 +152,12 @@ export const StatementPart = ({
     <StatementCard
       error={
         part.state === 'output-error' && !isAnsweredByApp(part)
-          ? safeEntries.shownError(part.input, part.errorText)
+          ? safeRuns.shownError(part.input, part.errorText)
           : undefined
       }
       sets={
         part.state === 'output-available'
-          ? (safeEntries.shown(part.input) ?? part.output)
+          ? (safeRuns.shown(part.input) ?? part.output)
           : undefined
       }
       source={source}

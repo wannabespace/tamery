@@ -1,7 +1,9 @@
 import { expect, mock, test } from 'bun:test'
 
+import { Effect, Layer, ManagedRuntime } from 'effect'
+
 const prepareWrite = mock(() =>
-  Promise.resolve({ kind: 'write', run: () => Promise.resolve([]) })
+  Effect.succeed({ kind: 'write', run: Effect.succeed([]) })
 )
 mock.module('~/core/agent/database', () => ({
   agentDatabase: { prepareWrite },
@@ -12,6 +14,9 @@ mock.module('~/core/collections', () => ({
       get: () => ({ connectionId: 'connection', name: 'chat-db' }),
     },
   }),
+}))
+mock.module('~/lib/runtime', () => ({
+  runtime: ManagedRuntime.make(Layer.empty),
 }))
 mock.module('~/lib/posthog', () => ({ posthog: { capture: () => {} } }))
 mock.module('../approval/auto-approval', () => ({ getJudgedVerdict: () => {} }))

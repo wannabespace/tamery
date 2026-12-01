@@ -4,6 +4,7 @@ import { Chat } from '@ai-sdk/react'
 import type { AppUIMessage } from '@tamery/ai/message'
 import type { UIMessageChunk } from 'ai'
 import { lastAssistantMessageIsCompleteWithToolCalls } from 'ai'
+import { Effect, Layer, ManagedRuntime } from 'effect'
 
 const write = mock(() =>
   Promise.resolve([
@@ -23,9 +24,12 @@ const read = mock(() =>
 
 mock.module('~/core/agent/database', () => ({
   agentDatabase: {
-    prepareRead: () => Promise.resolve({ run: read }),
-    prepareWrite: () => Promise.resolve({ run: write }),
+    prepareRead: () => Effect.succeed({ run: Effect.promise(read) }),
+    prepareWrite: () => Effect.succeed({ run: Effect.promise(write) }),
   },
+}))
+mock.module('~/lib/runtime', () => ({
+  runtime: ManagedRuntime.make(Layer.empty),
 }))
 mock.module('~/lib/posthog', () => ({ posthog: { capture: () => {} } }))
 const claimedElsewhere = new Set<string>()

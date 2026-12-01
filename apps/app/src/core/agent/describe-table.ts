@@ -1,3 +1,5 @@
+import { Effect } from 'effect'
+
 import { getCollections } from '~/core/collections'
 import { resourceConstraintsQueryOptions } from '~/core/queries/constraints/list'
 import { findEnum, resourceEnumsQueryOptions } from '~/core/queries/enums/list'
@@ -8,30 +10,33 @@ import { resourceTablesAndSchemasQueryOptions } from '~/core/queries/tables/list
 import type { AgentTarget } from './target'
 import { fetchForAgent, resolveResource } from './target'
 
-export const describeTable = async ({
+export const describeTable = Effect.fn(function* describeTable({
   schema,
   table,
   ...target
-}: AgentTarget & { schema: string; table: string }) => {
+}: AgentTarget & { schema: string; table: string }) {
   const { resource: connectionResource } = resolveResource(target)
   const inTable = (row: { schema: string; table: string }) =>
     row.schema === schema && row.table === table
-  const [columns, constraints, indexes, enums, catalog] = await Promise.all([
-    fetchForAgent(
-      resourceTableColumnsQueryOptions({
-        connectionResource,
-        schema,
-        table,
-      })
-    ),
-    fetchForAgent(resourceConstraintsQueryOptions({ connectionResource })),
-    fetchForAgent(resourceIndexesQueryOptions({ connectionResource })),
-    fetchForAgent(resourceEnumsQueryOptions({ connectionResource })),
-    fetchForAgent(resourceTablesAndSchemasQueryOptions({ connectionResource })),
-  ])
+  const [columns, constraints, indexes, enums, catalog] = yield* Effect.all(
+    [
+      fetchForAgent(
+        resourceTableColumnsQueryOptions({ connectionResource, schema, table })
+      ),
+      fetchForAgent(resourceConstraintsQueryOptions({ connectionResource })),
+      fetchForAgent(resourceIndexesQueryOptions({ connectionResource })),
+      fetchForAgent(resourceEnumsQueryOptions({ connectionResource })),
+      fetchForAgent(
+        resourceTablesAndSchemasQueryOptions({ connectionResource })
+      ),
+    ],
+    { concurrency: 'unbounded' }
+  )
   if (columns.length === 0) {
-    throw new Error(
-      `No table "${schema}"."${table}". Call list_tables for its tables.`
+    return yield* Effect.fail(
+      new Error(
+        `No table "${schema}"."${table}". Call list_tables for its tables.`
+      )
     )
   }
 
@@ -91,4 +96,4 @@ export const describeTable = async ({
       }
     ),
   }
-}
+})

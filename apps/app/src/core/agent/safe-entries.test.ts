@@ -13,22 +13,28 @@ const valuesCall = mock((_input: { names: string[] }) =>
 )
 const capture = mock()
 
-mock.module('~/lib/orpc', () => ({
-  apiClient: {},
-  orpc: { account: { safeEntries: { values: { call: valuesCall } } } },
-  orpcProxy: {},
+mock.module('~/lib/api', () => ({
+  api: {
+    account: {
+      safeEntries: {
+        values: (input: { names: string[] }) =>
+          Effect.promise(() => valuesCall(input)),
+      },
+    },
+  },
 }))
 mock.module('~/lib/posthog', () => ({ posthog: { capture } }))
 
-const { SAFE_RUN_FAILED, safeEntries } = await import('./safe-entries')
+const { safeEntries } = await import('./safe-entries')
+const { SAFE_RUN_FAILED, safeRuns } = await import('./safe-runs')
 
 const statement = 'SELECT * FROM cards WHERE number = {{safe:Card}}'
 
 test('only a statement naming an entry fetches values, and the event counts them', async () => {
-  expect(await safeEntries.fetch('SELECT 1')).toEqual([])
+  expect(await Effect.runPromise(safeEntries.fetch('SELECT 1'))).toEqual([])
   expect(valuesCall).not.toHaveBeenCalled()
 
-  expect(await safeEntries.fetch(statement)).toEqual([card])
+  expect(await Effect.runPromise(safeEntries.fetch(statement))).toEqual([card])
   expect(valuesCall).toHaveBeenCalledWith({ names: ['Card'] })
   expect(capture).toHaveBeenCalledWith('safe_entry_used', { entries: 1 })
 })
@@ -175,17 +181,17 @@ test('the chat gets row counts and columns, the card keeps the rows', () => {
       truncated: false,
     },
   ]
-  expect(safeEntries.withhold(target, sets)).toEqual([
+  expect(safeRuns.withhold(target, sets)).toEqual([
     { affectedRows: null, columns: ['b64'], rows: [[], []], truncated: false },
   ])
-  expect(safeEntries.shown(target)).toEqual(sets)
-  expect(safeEntries.shown({ ...target, resource: 'other' })).toBeUndefined()
+  expect(safeRuns.shown(target)).toEqual(sets)
+  expect(safeRuns.shown({ ...target, resource: 'other' })).toBeUndefined()
 })
 
 test('a failed run tells the chat nothing of its error, the card keeps it', () => {
   const target = { connectionId: 'c', resource: null, statement }
   const reversed = [...card.value].toReversed().join('')
-  const failure = safeEntries.failed(
+  const failure = safeRuns.failed(
     target,
     new ConstraintViolation({
       cause: Redacted.make(reversed),
@@ -203,6 +209,6 @@ test('a failed run tells the chat nothing of its error, the card keeps it', () =
   expect(failure).toBeInstanceOf(ConstraintViolation)
   expect(failure.message).toBe(SAFE_RUN_FAILED)
   expect(JSON.stringify(failure)).not.toContain(reversed)
-  expect(safeEntries.shownError(target, SAFE_RUN_FAILED)).toContain(reversed)
-  expect(safeEntries.shown(target)).toBeUndefined()
+  expect(safeRuns.shownError(target, SAFE_RUN_FAILED)).toContain(reversed)
+  expect(safeRuns.shown(target)).toBeUndefined()
 })
