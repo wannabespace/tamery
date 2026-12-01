@@ -1,10 +1,11 @@
 import {
   AiBrain01Icon,
   ArrowDown01Icon,
+  ArrowUpDownIcon,
   Cancel01Icon,
 } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
-import type { ChatModelPick } from '@tamery/ai/models/list'
+import type { ChatModelPick, ChatModelTier } from '@tamery/ai/models/list'
 import { AUTO_MODEL } from '@tamery/ai/models/list'
 import { matchesSearch } from '@tamery/shared/utils'
 import {
@@ -14,6 +15,14 @@ import {
   CommandItem,
   CommandList,
 } from '@tamery/ui/components/command'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from '@tamery/ui/components/dropdown-menu'
 import { AiProviderIcon } from '@tamery/ui/components/icons/ai-provider-icon'
 import { InputGroupButton } from '@tamery/ui/components/input-group'
 import {
@@ -30,17 +39,36 @@ import { posthog } from '~/lib/posthog'
 import { ActionItem, ListEmpty } from '~/modules/runner/components/popover-list'
 
 import { agentsQuery } from '../agent/agents'
-import type { ChatModelOptions } from '../stores'
+import type { ChatModelOptions, ChatModelSort } from '../stores'
 import {
   chatModelOptionsValue,
+  chatModelSortValue,
   chatModelValue,
   modelPickerOpenStore,
   recentChatModelsValue,
 } from '../stores'
-import { CONTROLS, EFFORT_LABELS, ModelOptions } from './model-options'
+import {
+  CONTROLS,
+  EFFORT_LABELS,
+  formatRate,
+  ModelOptions,
+} from './model-options'
 import { ModelPickerLabel } from './model-picker-label'
 
 const RECENT_LIMIT = 4
+
+const SORTS = {
+  company: { description: 'Low cost first, then by company', label: 'Company' },
+  price: { description: 'Cheapest first', label: 'Price' },
+  flagship: { description: 'Strongest models first', label: 'Flagships' },
+  newest: { description: 'Latest releases first', label: 'Newest' },
+} satisfies Record<ChatModelSort, unknown>
+
+const TIERS: Record<ChatModelTier, string> = {
+  flagship: 'Flagships',
+  balanced: 'Balanced',
+  fast: 'Small and fast',
+}
 
 const matchesName = (value: string, search: string, keywords?: string[]) =>
   matchesSearch(search, [value, ...(keywords ?? [])].join(' ')) ? 1 : 0
@@ -88,6 +116,7 @@ export const ModelPicker = () => {
   const recentIds = useSubscription(recentChatModelsValue)
   const allOptions = useSubscription(chatModelOptionsValue)
   const open = useSubscription(modelPickerOpenStore)
+  const sort = useSubscription(chatModelSortValue)
   const [search, setSearch] = useState('')
   const [highlighted, setHighlighted] = useState('')
   const searchRef = useRef<HTMLInputElement>(null)
@@ -109,26 +138,53 @@ export const ModelPicker = () => {
   const activeModel =
     recentRows.get(active) ?? models.find((model) => model.id === active)
   const cheap = models.filter((model) => model.cheap)
-  const groups = [
-    { heading: 'Low cost', key: 'cheap', list: cheap, showIcon: true },
-    ...[
-      ...new Set(
-        models.filter((model) => !model.cheap).map((model) => model.provider)
-      ),
-    ].map((provider) => ({
-      heading: (
-        <span className="flex items-center gap-1.5">
-          <AiProviderIcon provider={provider} className="size-3.5" />
-          {provider}
-        </span>
-      ),
-      key: provider,
-      list: models.filter(
-        (model) => !model.cheap && model.provider === provider
-      ),
-      showIcon: false,
+  const total = (model: (typeof models)[number]) =>
+    model.price ? model.price.input + model.price.output : Infinity
+  const sorted = {
+    company: [
+      { heading: 'Low cost', key: 'cheap', list: cheap, showIcon: true },
+      ...[
+        ...new Set(
+          models.filter((model) => !model.cheap).map((model) => model.provider)
+        ),
+      ].map((provider) => ({
+        heading: (
+          <span className="flex items-center gap-1.5">
+            <AiProviderIcon provider={provider} className="size-3.5" />
+            {provider}
+          </span>
+        ),
+        key: provider,
+        list: models.filter(
+          (model) => !model.cheap && model.provider === provider
+        ),
+        showIcon: false,
+      })),
+    ],
+    flagship: Object.entries(TIERS).map(([tier, heading]) => ({
+      heading,
+      key: tier,
+      list: models.filter((model) => model.tier === tier),
+      showIcon: true,
     })),
-  ].filter(({ list }) => list.length > 0)
+    newest: [
+      {
+        heading: 'Newest first',
+        key: 'newest',
+        list: models.toSorted((a, b) => (b.created ?? 0) - (a.created ?? 0)),
+        showIcon: true,
+      },
+    ],
+    price: [
+      {
+        heading: 'Cheapest first',
+        key: 'price',
+        list: models.toSorted((a, b) => total(a) - total(b)),
+        showIcon: true,
+      },
+    ],
+  }
+  const groups = sorted[sort].filter(({ list }) => list.length > 0)
 
   const optionsOf = (model: (typeof models)[number]) => {
     const stored = allOptions[model.id]
@@ -186,6 +242,11 @@ export const ModelPicker = () => {
           {summary(model)}
         </span>
       )}
+      {model.price && (
+        <span className="text-muted-foreground ml-auto shrink-0 text-xs tabular-nums">
+          {formatRate(model.price.input)} / {formatRate(model.price.output)}
+        </span>
+      )}
     </>
   )
 
@@ -217,7 +278,7 @@ export const ModelPicker = () => {
         <ModelPickerLabel isUnavailable={isUnavailable} model={current} />
         <HugeiconsIcon icon={ArrowDown01Icon} strokeWidth={2} />
       </PopoverTrigger>
-      <PopoverContent side="top" align="start" padding="none" className="w-80">
+      <PopoverContent side="top" align="start" padding="none" className="w-96">
         <Command
           loop
           filter={matchesName}
@@ -250,6 +311,47 @@ export const ModelPicker = () => {
             autoFocus
             value={search}
             onValueChange={setSearch}
+            end={
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={<InputGroupButton variant="ghost-muted" />}
+                >
+                  <HugeiconsIcon icon={ArrowUpDownIcon} strokeWidth={2} />
+                  {SORTS[sort].label}
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  align="end"
+                  className="min-w-56"
+                  finalFocus={searchRef}
+                >
+                  <DropdownMenuRadioGroup
+                    value={sort}
+                    onValueChange={(next: ChatModelSort) => {
+                      chatModelSortValue.set(next)
+                      posthog.capture('ai_chat_model_sort_changed', {
+                        sort: next,
+                      })
+                    }}
+                  >
+                    <DropdownMenuLabel>Sort models</DropdownMenuLabel>
+                    {Object.entries(SORTS).map(([value, option]) => (
+                      <DropdownMenuRadioItem
+                        key={value}
+                        value={value}
+                        closeOnClick
+                      >
+                        <span className="flex flex-col">
+                          {option.label}
+                          <span className="text-muted-foreground text-xs">
+                            {option.description}
+                          </span>
+                        </span>
+                      </DropdownMenuRadioItem>
+                    ))}
+                  </DropdownMenuRadioGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            }
           />
           <CommandList className="h-72">
             <ListEmpty icon={AiBrain01Icon}>No matching models</ListEmpty>
@@ -340,6 +442,7 @@ export const ModelPicker = () => {
                 ref={optionsRef}
                 efforts={activeModel.efforts}
                 options={optionsOf(activeModel)}
+                price={activeModel.price}
                 onChange={(option) => setOption(activeModel.id, option)}
                 onLeave={() => searchRef.current?.focus()}
               />

@@ -99,28 +99,28 @@ const LAUNCHERS = new Set([
   'yarn',
 ])
 
-/** WARN(contract): Launch commands from the ACP registry (cdn.agentclientprotocol.com/registry/v1/latest/registry.json); `family` must match `getAgentFamily`. */
+/** WARN(security): Pinned npx packages from the ACP registry (cdn.agentclientprotocol.com/registry/v1/latest/registry.json); bump by hand, docs table too. */
 export const AGENT_PRESETS = [
   {
-    command: 'npx @agentclientprotocol/claude-agent-acp',
+    command: 'npx @agentclientprotocol/claude-agent-acp@0.113.0',
     family: 'Anthropic',
     id: 'claude-code',
     name: 'Claude Code',
   },
   {
-    command: 'npx @agentclientprotocol/codex-acp',
+    command: 'npx @agentclientprotocol/codex-acp@2.12.1',
     family: 'OpenAI',
     id: 'codex',
     name: 'Codex',
   },
   {
-    command: 'npx @google/gemini-cli --acp',
+    command: 'npx @google/gemini-cli@0.71.1 --acp',
     family: 'Google',
     id: 'gemini-cli',
     name: 'Gemini CLI',
   },
   {
-    command: 'npx @xai-official/grok agent stdio',
+    command: 'npx @xai-official/grok@1.0.98 agent stdio',
     family: 'xAI',
     id: 'grok-build',
     name: 'Grok Build',

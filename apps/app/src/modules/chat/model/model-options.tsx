@@ -1,13 +1,19 @@
 import { DashboardSpeed01Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import type { ChatEffort } from '@tamery/ai/models'
-import { Field, FieldLabel } from '@tamery/ui/components/field'
+import {
+  Field,
+  FieldDescription,
+  FieldLabel,
+} from '@tamery/ui/components/field'
 import { Separator } from '@tamery/ui/components/separator'
 import { Slider } from '@tamery/ui/components/slider'
 import { Switch } from '@tamery/ui/components/switch'
 import { useHotkeys } from '@tanstack/react-hotkeys'
 import type { RefObject } from 'react'
 import { useId } from 'react'
+
+import type { ORPCOutputs } from '~/lib/orpc'
 
 import type { ChatModelOptions } from '../stores'
 
@@ -21,15 +27,27 @@ export const EFFORT_LABELS: Record<ChatEffort, string> = {
 
 export const CONTROLS = 'input[type="range"], [role="switch"]'
 
+export const formatRate = new Intl.NumberFormat('en-US', {
+  currency: 'USD',
+  maximumFractionDigits: 3,
+  maximumSignificantDigits: 2,
+  minimumFractionDigits: 2,
+  roundingPriority: 'morePrecision',
+  style: 'currency',
+  trailingZeroDisplay: 'stripIfInteger',
+}).format
+
 export const ModelOptions = ({
   efforts,
   options,
+  price,
   onChange,
   onLeave,
   ref,
 }: {
   efforts: readonly ChatEffort[]
   options: Required<ChatModelOptions>
+  price: ORPCOutputs['ai']['models']['models'][number]['price']
   onChange: (option: ChatModelOptions) => void
   onLeave: () => void
   ref: RefObject<HTMLDivElement | null>
@@ -98,6 +116,24 @@ export const ModelOptions = ({
           onCheckedChange={(fast) => onChange({ fast })}
         />
       </Field>
+      {price && (
+        <>
+          <Separator />
+          <Field>
+            <FieldLabel>Price per 1M tokens</FieldLabel>
+            <FieldDescription>
+              {[
+                `Input ${formatRate(price.input)}`,
+                `Output ${formatRate(price.output)}`,
+                price.cacheRead !== null &&
+                  `Cache read ${formatRate(price.cacheRead)}`,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </FieldDescription>
+          </Field>
+        </>
+      )}
     </div>
   )
 }

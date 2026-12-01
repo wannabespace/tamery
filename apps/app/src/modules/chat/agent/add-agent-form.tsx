@@ -22,6 +22,11 @@ import { addAgent } from './agents'
 
 const FORM_ID = 'add-agent-form'
 
+const schema = z.object({
+  command: z.string().regex(/\S/u, { error: 'Enter the command.' }),
+  name: z.string().regex(/\S/u, { error: 'Name the agent.' }),
+})
+
 export const AddAgentForm = ({ onAdded }: { onAdded: () => void }) => {
   const { error, isPending, mutate } = useMutation({
     mutationFn: (value: { command: string; name: string }) => {
@@ -54,12 +59,7 @@ export const AddAgentForm = ({ onAdded }: { onAdded: () => void }) => {
   const form = useAppForm({
     defaultValues: { command: '', name: '' },
     onSubmit: ({ value }) => mutate(value),
-    validators: {
-      onChange: z.object({
-        command: z.string().regex(/\S/u, { error: 'Enter the command.' }),
-        name: z.string().regex(/\S/u, { error: 'Name the agent.' }),
-      }),
-    },
+    validators: { onChange: schema, onMount: schema },
   })
 
   return (

@@ -25,4 +25,4 @@ export {
 } from './own-key'
 export { isPublicEndpoint, PRIVATE_ENDPOINT_MESSAGE } from './public-fetch'
 export type { AiKey, ChatProvider, PayingKey } from './own-key'
-export { getModelCost } from './price'
+export { getModelCost, getModelListing } from './price'

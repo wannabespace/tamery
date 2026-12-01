@@ -93,9 +93,11 @@ const commandInputVariants = {
 
 export const CommandInput = ({
   className,
+  end,
   variant = 'pill',
   ...props
 }: React.ComponentProps<typeof CommandPrimitive.Input> & {
+  end?: React.ReactNode
   variant?: keyof typeof commandInputVariants
 }) => (
   <div
@@ -118,6 +120,7 @@ export const CommandInput = ({
           className="size-4 shrink-0 opacity-50"
         />
       </InputGroupAddon>
+      {end && <InputGroupAddon align="inline-end">{end}</InputGroupAddon>}
     </InputGroup>
   </div>
 )

@@ -57,11 +57,10 @@ export const ChatError = ({
             render={<Link to="/settings/$section" params={{ section: 'ai' }} />}
             onClick={() => posthog.capture('ai_providers_link_opened')}
           >
-            Open Providers
+            AI settings
           </Button>
         )}
-        {hasErrorCode(error, 'AI_BUDGET_SPENT') ||
-        hasErrorCode(error, 'NO_AI_PROVIDER') ? (
+        {hasErrorCode(error, 'AI_BUDGET_SPENT') && (
           <Button
             size="xs"
             variant="outline"
@@ -70,11 +69,13 @@ export const ChatError = ({
           >
             Add credits
           </Button>
-        ) : (
-          <Button size="xs" variant="outline" onClick={onRetry}>
-            Retry
-          </Button>
         )}
+        {!hasErrorCode(error, 'AI_BUDGET_SPENT') &&
+          !hasErrorCode(error, 'NO_AI_PROVIDER') && (
+            <Button size="xs" variant="outline" onClick={onRetry}>
+              Retry
+            </Button>
+          )}
       </div>
     </Alert>
   </div>
