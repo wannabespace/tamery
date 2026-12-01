@@ -1,7 +1,7 @@
 import { db, relations } from '@tamery/db'
-import { drizzle } from '@tamery/drizzle-effect'
-import type { Database } from '@tamery/drizzle-effect'
 import { logDriverError } from '@tamery/shared/sanitize-log'
+import { drizzle } from 'drizzle-effect/pg'
+import type { Database } from 'drizzle-effect/pg'
 import { Context, Effect, Layer } from 'effect'
 
 export class Db extends Context.Service<Db, Database<typeof relations>>()(

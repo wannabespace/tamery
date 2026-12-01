@@ -61,7 +61,7 @@ export class DefectSession<
       pool.options.connectionTimeoutMillis || DEFAULT_SETTLE_TIMEOUT_MS
     sessions += 1
     this.level = Context.Reference<Level | null>(
-      `@tamery/drizzle-effect/Level/${sessions}`,
+      `drizzle-effect/Level/${sessions}`,
       { defaultValue: () => null }
     )
   }

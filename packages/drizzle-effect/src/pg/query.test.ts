@@ -4,7 +4,7 @@ import { eq, sql } from 'drizzle-orm'
 import { EffectDrizzleQueryError } from 'drizzle-orm/effect-core'
 import { Cause, Effect, Exit, Fiber, Latch } from 'effect'
 
-import { databaseError, isLockTimeout } from './errors'
+import { databaseError, isLockTimeout } from './index'
 import { connect, newUser, posts, samples, users } from './test-database'
 
 const { db, promiseDb } = connect()

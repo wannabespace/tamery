@@ -9,6 +9,7 @@ import type { Pool } from 'pg'
 import { DefectSession } from './session'
 import type { Defects } from './session'
 
+export { databaseError, isLockTimeout } from './errors'
 export type { Defects } from './session'
 
 export type Database<TRelations extends AnyRelations> = Omit<

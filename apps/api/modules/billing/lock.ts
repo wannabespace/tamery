@@ -1,4 +1,4 @@
-import { isLockTimeout } from '@tamery/drizzle-effect/errors'
+import { isLockTimeout } from 'drizzle-effect/pg'
 import { sql } from 'drizzle-orm'
 import { Effect } from 'effect'
 import { Stripe as StripeClient } from 'stripe'
