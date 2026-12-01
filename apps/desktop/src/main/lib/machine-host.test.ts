@@ -37,6 +37,7 @@ const until = async (done: () => boolean): Promise<void> => {
 }
 
 let values: Record<string, unknown> = {}
+let unwritable: string | null = null
 let workers: FakeWorker[] = []
 let forked = Promise.withResolvers<FakeWorker>()
 const sent: { channel: string; window: number; status: unknown }[] = []
@@ -58,6 +59,9 @@ mock.module('./private-store', () => ({
     },
     get: (key: string) => (key in values ? values[key] : defaults[key]),
     set: (key: string | Record<string, unknown>, value?: unknown) => {
+      if (key === unwritable) {
+        throw new Error('ENOSPC: no space left on device')
+      }
       values =
         typeof key === 'string'
           ? { ...values, [key]: value }
@@ -134,6 +138,7 @@ const startWorker = async () => {
 beforeEach(async () => {
   await machineHost.turnOff()
   values = {}
+  unwritable = null
   workers = []
   forked = Promise.withResolvers<FakeWorker>()
   sent.length = 0
@@ -171,6 +176,13 @@ test('turn on settles once the worker listens, and turn off works while it regis
   expect(lastSentTo(1)).toMatchObject({
     status: { status: 'off', turnedOff: true },
   })
+})
+
+test('a machine key the store cannot save fails the start without a worker', async () => {
+  unwritable = 'wrappedKey'
+
+  expect(await machineHost.turnOn(account)).toMatchObject({ status: 'failed' })
+  expect(workers).toHaveLength(0)
 })
 
 test('the account that signed out is refused as soon as sign-out begins', async () => {
