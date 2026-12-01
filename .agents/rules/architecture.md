@@ -88,7 +88,7 @@ React Compiler covers `apps/app`, `apps/main`, `apps/share` and their packages.
 
 - Every public `apps/main` page sets its `head` via `seo()` with its `path`. Nothing page-specific in a layout or the root: TanStack concatenates links, and Google ignores duplicate canonicals.
 - List a new public page in `routes/sitemap[.]xml.ts` and `routes/llms[.]txt.ts`. Nothing to index: `noindex` meta, still crawlable.
-- Trailing slashes 308 from `src/start.ts` (`apps/main`, `apps/docs`); the router's own is a 307.
+- Trailing slashes 308 from `src/start.ts` (`apps/main`, `apps/docs`); the router's own is a 307. The `Location` starts with exactly one `/`: a leading `//` or `/\` is protocol-relative and leaves the site.
 
 ## Modules
 
