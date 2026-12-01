@@ -12,10 +12,10 @@ import {
   EncryptionKeys,
   inEditableWorkspace,
   inMemberWorkspace,
-  publishToUsers,
   Workspaces,
 } from '~/modules/workspaces'
 import { idIn, syncDiff } from '~/orpc/lib/sync-diff'
+import { BackgroundWork } from '~/platform/background'
 import { Db } from '~/platform/db'
 
 import { encryptConnectionString } from './connection-string'
@@ -28,6 +28,7 @@ import {
 type Insert = typeof connections.$inferInsert
 
 const make = Effect.gen(function* makeConnections() {
+  const background = yield* BackgroundWork
   const db = yield* Db
   const connectionEvents = yield* connectionsPublisher
   const resourceEvents = yield* resourcesPublisher
@@ -53,14 +54,14 @@ const make = Effect.gen(function* makeConnections() {
           rows.map((row) => row.id)
         )
       )
-    publishToUsers(
+    yield* workspaces.publishToUsers(
       connectionEvents,
       userIds,
       rows.map((row) =>
         type === 'insert' ? { type, value: row } : { key: row.id, type }
       )
     )
-    publishToUsers(
+    yield* workspaces.publishToUsers(
       resourceEvents,
       userIds,
       resources.map((resource) =>
@@ -111,6 +112,7 @@ const make = Effect.gen(function* makeConnections() {
       }
       return inserted
     }),
+    // WARN: Uninterruptible past the commit: a disconnect there would skip revoking non-editor shares in the target workspace.
     move: Effect.fn(function* move(
       userId: string,
       input: { id: string; workspaceId: string }
@@ -154,37 +156,43 @@ const make = Effect.gen(function* makeConnections() {
             })
             .where(where)
           return found.workspaceId
-        })
+        }).pipe(Effect.interruptible)
       )
       if (!fromWorkspaceId) {
         return
       }
-      const [sourceMembers, targetMembers] = yield* Effect.all(
-        [
-          workspaces.memberIds(fromWorkspaceId),
-          workspaces.memberIds(input.workspaceId),
-          workspaces.revokeNonEditorShares(input.workspaceId),
-        ],
-        { concurrency: 'unbounded' }
+      yield* background.finish(
+        Effect.gen(function* announce() {
+          const [sourceMembers, targetMembers] = yield* Effect.all(
+            [
+              workspaces.memberIds(fromWorkspaceId),
+              workspaces.memberIds(input.workspaceId),
+              workspaces.revokeNonEditorShares(input.workspaceId),
+            ],
+            { concurrency: 'unbounded' }
+          )
+          // WARN: A member of both gets only the insert: a delete would wipe the secrets their device keeps.
+          yield* Effect.all(
+            [
+              publish({
+                type: 'delete',
+                userIds: sourceMembers.filter(
+                  (id) => !targetMembers.includes(id)
+                ),
+                where,
+              }),
+              // WARN: Scoped to the target: a later move may already have taken the row on.
+              publish({
+                type: 'insert',
+                userIds: targetMembers,
+                where: sql`${where} and ${eq(connections.workspaceId, input.workspaceId)}`,
+              }),
+            ],
+            { concurrency: 'unbounded' }
+          )
+        })
       )
-      // WARN: A member of both gets only the insert: a delete would wipe the secrets their device keeps.
-      yield* Effect.all(
-        [
-          publish({
-            type: 'delete',
-            userIds: sourceMembers.filter((id) => !targetMembers.includes(id)),
-            where,
-          }),
-          // WARN: Scoped to the target: a later move may already have taken the row on.
-          publish({
-            type: 'insert',
-            userIds: targetMembers,
-            where: sql`${where} and ${eq(connections.workspaceId, input.workspaceId)}`,
-          }),
-        ],
-        { concurrency: 'unbounded' }
-      )
-    }),
+    }, Effect.uninterruptible),
     publish,
     remove: Effect.fn(function* remove(userId: string, id: string) {
       const where = eq(connections.id, id)

@@ -12,6 +12,7 @@ const machineCall = () =>
   mock((_input: object) => Promise.resolve({ duration: 0, result: [] }))
 const machine = {
   beginTransaction: mock(() => Promise.resolve({ txId: 'tx' })),
+  cancel: mock((_input: object) => Promise.resolve()),
   execute: machineCall(),
   executeTransaction: machineCall(),
 }
@@ -66,7 +67,8 @@ Object.assign(globalThis, { window: {} })
 
 const { fetchingConfig } = await import('~/core/connection/fetching-config')
 const { runtime } = await import('~/lib/runtime')
-const { createDialectProvider } = await import('./driver')
+const { createDialectProvider, createStatementRunner } =
+  await import('./driver')
 const { dialects } = await import('./index')
 
 const paired: MachineRoute = {
@@ -265,4 +267,29 @@ test('a run pinned to where it started keeps going there after Runs on changes',
   expect(machine.execute).toHaveBeenCalledTimes(1)
   expect(electron).toHaveBeenCalledTimes(1)
   expect(cloud.execute).not.toHaveBeenCalled()
+})
+
+test('a stopped run retries a failed cancel', async () => {
+  state.route = paired
+  const statement = Promise.withResolvers<{ duration: number; result: [] }>()
+  machine.execute.mockImplementationOnce(() => statement.promise)
+  machine.cancel
+    .mockImplementationOnce(() => Promise.reject(new Error('cancel failed')))
+    .mockImplementationOnce(() => {
+      statement.reject(new Error('canceling statement due to user request'))
+      return Promise.resolve()
+    })
+  const controller = new AbortController()
+  const running = runtime.runPromise(
+    createStatementRunner(Dialect.Postgres, {
+      connectionString: publicString,
+      resourceId: 'resource',
+    }).run({ ...select, queryId: 'q' }, null),
+    { signal: controller.signal }
+  )
+  await Bun.sleep(0)
+  controller.abort()
+
+  await expect(running).rejects.toThrow()
+  expect(machine.cancel).toHaveBeenCalledTimes(2)
 })

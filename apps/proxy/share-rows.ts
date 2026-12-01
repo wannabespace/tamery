@@ -9,7 +9,7 @@ import { Dialect, isSqlDialect } from '@tamery/shared/enums/connection-type'
 import type { ShareRefresh } from '@tamery/shared/enums/share-refresh'
 import { SHARE_REFRESH_MS } from '@tamery/shared/enums/share-refresh'
 import type { ShareView } from '@tamery/shared/share'
-import { Context, Duration, Effect, Layer } from 'effect'
+import { Context, Duration, Effect, Layer, RcMap } from 'effect'
 import { RateLimiter } from 'effect/persistence'
 import { LRUCache } from 'lru-cache'
 
@@ -99,13 +99,16 @@ const readShareRows = Effect.fn(function* readShareRows(read: ShareRead) {
 const make = Effect.gen(function* makeShareRows() {
   const context = yield* Effect.context<Executors>()
   const limiter = yield* RateLimiter.RateLimiter
+  // WARN: Viewers of one page join one read, so it runs under a signal only the last viewer to leave aborts; one viewer's own signal would fail the others when it leaves.
+  const viewers = yield* RcMap.make({
+    lookup: (_key: string) => Effect.abortSignal,
+  })
 
   const pages = new LRUCache<
     string,
     Effect.Success<ReturnType<typeof readShareRows>>,
     { read: ShareRead; shareId: string }
   >({
-    // WARN: The read runs under the requesting viewer's signal: a viewer who leaves cancels it, and a viewer awaiting the same page then fails and reloads.
     fetchMethod: (_key, stale, { context: { read, shareId }, signal }) =>
       Effect.runPromiseWith(context)(
         limiter
@@ -134,27 +137,31 @@ const make = Effect.gen(function* makeShareRows() {
     readCached: (
       share: { id: string; refresh: ShareRefresh; updatedAt: Date },
       read: ShareRead
-    ) =>
-      Effect.tryPromise({
-        catch: (cause) =>
-          cause instanceof TooManyDatabaseReads
-            ? cause
-            : new ShareUnreadable({ cause }),
-        try: (signal) =>
-          pages.forceFetch(
-            JSON.stringify([
-              share.id,
-              share.updatedAt,
-              read.limit,
-              read.offset,
-            ]),
-            {
-              context: { read, shareId: share.id },
-              signal,
-              ttl: SHARE_REFRESH_MS[share.refresh],
-            }
-          ),
-      }),
+    ) => {
+      const key = JSON.stringify([
+        share.id,
+        share.updatedAt,
+        read.limit,
+        read.offset,
+      ])
+      return RcMap.get(viewers, key).pipe(
+        Effect.andThen((signal) =>
+          Effect.tryPromise({
+            catch: (cause) =>
+              cause instanceof TooManyDatabaseReads
+                ? cause
+                : new ShareUnreadable({ cause }),
+            try: () =>
+              pages.forceFetch(key, {
+                context: { read, shareId: share.id },
+                signal,
+                ttl: SHARE_REFRESH_MS[share.refresh],
+              }),
+          })
+        ),
+        Effect.scoped
+      )
+    },
   }
 })
 

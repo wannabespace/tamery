@@ -29,7 +29,7 @@ export class ShareNotSynced extends error('NOT_SYNCED', {
 export class ShareReadOnly extends error('READ_ONLY', {
   message: 'Only editors can share this workspace’s tables.',
 }) {
-  static readonly status = 400
+  static readonly status = 403
 }
 
 export class ShareTargetGone extends error('NOT_FOUND', {

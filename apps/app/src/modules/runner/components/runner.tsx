@@ -46,6 +46,7 @@ import { ShortcutKbd } from '~/core/keyboard/shortcut-kbd'
 import { useShortcuts } from '~/core/keyboard/use-shortcuts'
 import { getQueryLanguage } from '~/core/runtime/language'
 import { checkOrUpgrade } from '~/core/user/permissions'
+import { posthog } from '~/lib/posthog'
 import { runtime } from '~/lib/runtime'
 import { formatSql } from '~/utils/formatter'
 
@@ -281,8 +282,14 @@ export const Runner = () => {
     },
     focus: () => editorRef.current?.focus(),
     format: () => {
-      setQuery(store, formatSql(store.get().query, dialect))
+      const { query } = store.get()
+      const next = formatSql(query, dialect)
+      setQuery(store, next)
       setFormatted(true)
+      posthog.capture('query_formatted', {
+        changed: next !== query,
+        type: dialect,
+      })
     },
     renameSaved: (query) =>
       saveDialogRef.current?.open({ kind: 'rename', query }),
