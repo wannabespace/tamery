@@ -6,16 +6,17 @@ import { MIN_WINDOW_HEIGHT, MIN_WINDOW_WIDTH } from '@tamery/shared/constants'
 import type { UpdatesStatus } from '@tamery/shared/updates'
 import { Effect, Result } from 'effect'
 import type { Rectangle } from 'electron'
-import { app, BrowserWindow, screen, session, shell } from 'electron'
+import { app, BrowserWindow, ipcMain, screen, session, shell } from 'electron'
 import Store from 'electron-store'
 
 import { restoreDockIcon, windowIcon } from './lib/app-icon'
 import { setupProtocolHandler } from './lib/deep-link'
-import { initElectronEvents, registerHandlers } from './lib/events'
+import { initElectronEvents } from './lib/events'
 import { MachineHost } from './lib/machine-host'
 import { Mcp } from './lib/mcp'
 import { buildMenu } from './lib/menu'
 import { QueryProcess } from './lib/query-process'
+import { registerHandlers } from './lib/register-handlers'
 import { runtime } from './lib/runtime'
 import { autoUpdater } from './lib/todesktop'
 
@@ -277,11 +278,11 @@ app.on('ready', () => {
   createWindow()
 
   registerHandlers(
+    { ipcMain, isAppUrl, runtime },
     'app.openWindow',
     (route: string) => {
       createWindow(route)
-    },
-    isAppUrl
+    }
   )
 
   setupProtocolHandler(createWindow)
