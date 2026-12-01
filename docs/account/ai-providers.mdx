@@ -43,7 +43,7 @@ Drag a provider by its handle, or use **Move up** and **Move down** in its **⋯
 
 A model runs on every provider whose maker matches the model's maker (a coding agent counts as its maker's, such as Claude Code for Anthropic), OpenRouter and Tamery credits serve every model, and a custom endpoint serves only **Auto**. When the first provider can't serve your pick, the chat moves down the list. Once an answer has started, each step after a tool call starts with the provider that answered the step before. A custom endpoint gets the latest part of a long chat that fits 128K tokens.
 
-**Auto** goes to the first provider that is on. With Tamery credits or OpenRouter it picks a model for each message; with an Anthropic, OpenAI or Google key it uses Claude Sonnet, GPT-6.1 Sol or Gemini 4 Argon.
+**Auto** goes to the first provider that is on. With Tamery credits or OpenRouter it picks a model for each message; with an Anthropic, OpenAI or Google key it uses Claude Sonnet, GPT-6.2 Sol or Gemini 4 Argon.
 
 A provider that fails shows why in Settings: **The key stopped working**, **Hit its limit** or **Didn't answer**, with the time. It stays in the list and is tried again on the next message. A coding agent hands a message to the next provider only when it fails before its first word; once it has started answering, its error shows in the chat. Under each answer, the chat names the provider that answered, marked **(fallback)** when an earlier one couldn't.
 

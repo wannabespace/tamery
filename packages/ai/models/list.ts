@@ -42,15 +42,15 @@ export const chatModels = [
     provider: 'Anthropic',
   },
   {
-    id: 'openai/gpt-6.1-sol-pro',
+    id: 'openai/gpt-6.2-sol-pro',
     context: 1_050_000,
-    name: 'GPT-6.1 Sol Pro',
+    name: 'GPT-6.2 Sol Pro',
     provider: 'OpenAI',
   },
   {
-    id: 'openai/gpt-6.1-sol',
+    id: 'openai/gpt-6.2-sol',
     context: 1_050_000,
-    name: 'GPT-6.1 Sol',
+    name: 'GPT-6.2 Sol',
     provider: 'OpenAI',
   },
   {
@@ -118,10 +118,11 @@ export const chatModels = [
     provider: 'Moonshot',
   },
   {
-    id: 'qwen/qwen3.8-max-0902',
+    id: 'qwen/qwen4-max',
     context: 1_000_000,
-    efforts: ['low', 'medium', 'high', 'xhigh'],
-    name: 'Qwen3.8 Max',
+    defaultEffort: 'high',
+    efforts: ['low', 'high', 'xhigh'],
+    name: 'Qwen4 Max',
     provider: 'Qwen',
   },
   {
@@ -150,7 +151,7 @@ export const chatModels = [
     provider: 'Z.ai',
   },
   {
-    id: 'deepseek/deepseek-v4.1-flash',
+    id: 'deepseek/deepseek-v4.1-flash-1017',
     cheap: true,
     context: 1_048_576,
     defaultEffort: 'high',
@@ -289,7 +290,7 @@ export const AUTO_CHAT_MODELS: ChatModelId[] = [
 export const AUTO_CHAT_EFFORTS: ChatEffort[] = ['low', 'medium', 'high']
 
 const CHAT_FALLBACKS: ChatModelId[] = [
-  'openai/gpt-6.1-sol',
+  'openai/gpt-6.2-sol',
   'x-ai/grok-4.7',
   'google/gemini-4-argon',
 ]

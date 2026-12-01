@@ -147,7 +147,7 @@ const providerModels = (key: AiKey) =>
 export const OWN_KEY_AUTO_MODELS = {
   anthropic: 'anthropic/claude-sonnet-5.5',
   google: 'google/gemini-4-argon',
-  openai: 'openai/gpt-6.1-sol',
+  openai: 'openai/gpt-6.2-sol',
 } as const satisfies Record<Exclude<AiKeyProvider, 'openrouter'>, ChatModelId>
 
 export const modelsFor = (key: PayingKey): FixedModels =>
