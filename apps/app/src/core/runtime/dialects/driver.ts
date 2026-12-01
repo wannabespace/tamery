@@ -161,13 +161,18 @@ export const createStatementRunner = (
           const fiber = yield* Effect.forkChild(restore(statement))
           return yield* restore(Fiber.join(fiber)).pipe(
             Effect.onInterrupt(() =>
-              provider.cancel(t, payload.queryId).pipe(
-                Effect.retry({
-                  schedule: Schedule.spaced('1 second'),
-                  times: 2,
-                }),
-                Effect.ignore,
-                Effect.andThen(Fiber.await(fiber))
+              Effect.andThen(
+                Effect.forkDetach(
+                  provider.cancel(t, payload.queryId).pipe(
+                    Effect.retry({
+                      schedule: Schedule.spaced('1 second'),
+                      times: 2,
+                    }),
+                    Effect.timeout('10 seconds'),
+                    Effect.ignoreCause({ log: true })
+                  )
+                ),
+                Fiber.await(fiber)
               )
             )
           )
