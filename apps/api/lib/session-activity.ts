@@ -1,6 +1,6 @@
 import { NodeRedis } from '@effect/platform-node'
-import { silently } from '@tamery/shared/utils'
-import { Context, Effect, Layer, Result } from 'effect'
+import { silently, tryParseJson } from '@tamery/shared/utils'
+import { Context, Effect, Layer } from 'effect'
 import { z } from 'zod'
 
 const TTL_SECONDS = 60 * 60 * 24 * 30
@@ -19,9 +19,7 @@ const make = Effect.gen(function* makeSessionActivity() {
       const values = await redis.mGet(sessionIds.map(activityKey))
       return values.map((value) => {
         const activity = activitySchema.safeParse(
-          value === null
-            ? null
-            : Result.try(() => JSON.parse(value)).pipe(Result.getOrNull)
+          value === null ? null : tryParseJson(value)
         )
         return activity.success
           ? { at: new Date(activity.data.at), ip: activity.data.ip }

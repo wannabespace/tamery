@@ -1,5 +1,7 @@
 import { NodeRedis } from '@effect/platform-node'
+import { tryParseJson } from '@tamery/shared/utils'
 import { Context, Effect, Layer } from 'effect'
+import { z } from 'zod'
 
 const TTL_S = 60 * 5
 
@@ -8,34 +10,37 @@ const signInKey = (codeChallenge: string) => `code-challenge:${codeChallenge}`
 const deviceKey = (codeChallenge: string) =>
   `code-challenge-device:${codeChallenge}`
 
-interface SignIn {
-  newUser: boolean
-  userId: string
-}
+const signInSchema = z.object({ newUser: z.boolean(), userId: z.string() })
 
-interface ChallengeDevice {
-  ipAddress: string | null
-  userAgent: string | null
-}
+type SignIn = z.infer<typeof signInSchema>
 
-const parse = <A>(value: string | null) =>
-  value ? (JSON.parse(value) as A) : null
+const deviceSchema = z.object({
+  ipAddress: z.string().nullable(),
+  userAgent: z.string().nullable(),
+})
+
+type ChallengeDevice = z.infer<typeof deviceSchema>
+
+const parse =
+  <A>(schema: z.ZodType<A>) =>
+  (value: string | null) =>
+    value === null ? null : (schema.safeParse(tryParseJson(value)).data ?? null)
 
 const make = Effect.gen(function* makeSignInChallenges() {
   const { client: redis } = yield* NodeRedis.NodeRedis
 
-  const read = <A>(key: string) =>
-    Effect.promise(() => redis.get(key)).pipe(Effect.map(parse<A>))
+  const read = <A>(key: string, schema: z.ZodType<A>) =>
+    Effect.promise(() => redis.get(key)).pipe(Effect.map(parse(schema)))
 
   return {
     claimSignIn: (codeChallenge: string) =>
       Effect.promise(() => redis.getDel(signInKey(codeChallenge))).pipe(
-        Effect.map(parse<SignIn>)
+        Effect.map(parse(signInSchema))
       ),
     getDevice: (codeChallenge: string) =>
-      read<ChallengeDevice>(deviceKey(codeChallenge)),
+      read(deviceKey(codeChallenge), deviceSchema),
     getSignIn: (codeChallenge: string) =>
-      read<SignIn>(signInKey(codeChallenge)),
+      read(signInKey(codeChallenge), signInSchema),
     registerDevice: (codeChallenge: string, device: ChallengeDevice) =>
       Effect.promise(() =>
         redis.set(deviceKey(codeChallenge), JSON.stringify(device), {
