@@ -163,6 +163,9 @@ export const ProvidersSettings = () => {
         {unlisted.map((agent) => (
           <SettingsRow
             key={agent.id}
+            start={
+              canReorder && <span aria-hidden className="size-6 shrink-0" />
+            }
             title={<span data-mask>{agent.name}</span>}
             description="On this computer, not in your list"
           >

@@ -104,24 +104,28 @@ export const AGENT_PRESETS = [
   {
     command: 'npx @agentclientprotocol/claude-agent-acp',
     family: 'Anthropic',
+    id: 'claude-code',
     name: 'Claude Code',
   },
   {
     command: 'npx @agentclientprotocol/codex-acp',
     family: 'OpenAI',
+    id: 'codex',
     name: 'Codex',
   },
   {
     command: 'npx @google/gemini-cli --acp',
     family: 'Google',
+    id: 'gemini-cli',
     name: 'Gemini CLI',
   },
   {
     command: 'npx @xai-official/grok agent stdio',
     family: 'xAI',
+    id: 'grok-build',
     name: 'Grok Build',
   },
-] satisfies { command: string; family: AgentFamily; name: string }[]
+] satisfies { command: string; family: AgentFamily; id: string; name: string }[]
 
 export type AgentPreset = (typeof AGENT_PRESETS)[number]
 
