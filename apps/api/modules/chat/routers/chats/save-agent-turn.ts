@@ -15,8 +15,10 @@ const chatAgent = Schema.Struct({
   name: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(200)),
 })
 
-const ASKED_PARTS = new Set(['text'])
-const ANSWER_PARTS = new Set([
+type PartType = AppUIMessage['parts'][number]['type']
+
+const ASKED_PARTS = new Set<PartType>(['text'])
+const ANSWER_PARTS = new Set<PartType>([
   'dynamic-tool',
   'reasoning',
   'step-start',
@@ -30,7 +32,7 @@ const agentMetadata = Schema.toStandardSchemaV1(
   })
 )
 
-const holdsOnly = (message: AppUIMessage, types: Set<string>) =>
+const holdsOnly = (message: AppUIMessage, types: ReadonlySet<PartType>) =>
   message.parts.every((part) => types.has(part.type))
 
 /** WARN: Stores what the user's own agent did, so it never reaches `paidAiMiddleware`, and holds only parts no Tamery tool or approval judge reads, and only the timing metadata: the rest is server-written and drives the context meter, model label and suggestions. */
