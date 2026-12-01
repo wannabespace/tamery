@@ -4,7 +4,10 @@ import {
   verifyAiKey,
 } from '@tamery/ai/models'
 import { logProviderError } from '@tamery/ai/provider-error'
-import { AI_KEY_PROVIDERS } from '@tamery/shared/ai-provider'
+import {
+  AGENT_FAMILY_NAMES,
+  AI_KEY_PROVIDERS,
+} from '@tamery/shared/ai-provider'
 import { objectEntries } from '@tamery/shared/utils'
 import { Effect, Schema } from 'effect'
 
@@ -32,9 +35,7 @@ export const add = orpc
       }),
       Schema.Struct({
         agentId: Schema.String.check(Schema.isUUID(7)),
-        family: Schema.NullOr(
-          Schema.Literals(['Anthropic', 'Google', 'OpenAI'])
-        ),
+        family: Schema.NullOr(Schema.Literals(AGENT_FAMILY_NAMES)),
         kind: Schema.Literal('agent'),
         name: text(200),
       }),
@@ -44,12 +45,15 @@ export const add = orpc
     BAD_REQUEST: {
       message: 'The provider refused this key. Check it and try again.',
     },
+    CONFLICT: {
+      message: 'Your list holds as many providers as it can. Remove one first.',
+    },
     PRIVATE_ENDPOINT: { message: PRIVATE_ENDPOINT_MESSAGE },
   })
   .effect(function* addHandler({ context, errors, input }) {
     const aiProviders = yield* AiProviders
     if (input.kind === 'agent') {
-      yield* aiProviders.add(context.user.id, {
+      const added = yield* aiProviders.add(context.user.id, {
         agentId: input.agentId,
         baseUrl: null,
         family: input.family,
@@ -58,6 +62,9 @@ export const add = orpc
         model: null,
         name: input.name,
       })
+      if (!added) {
+        return yield* Effect.fail(errors.CONFLICT())
+      }
       return
     }
     const key =
@@ -78,7 +85,7 @@ export const add = orpc
         )
       )
     )
-    yield* aiProviders.add(context.user.id, {
+    const added = yield* aiProviders.add(context.user.id, {
       agentId: null,
       baseUrl: key.provider === 'endpoint' ? key.baseUrl : null,
       family: null,
@@ -87,4 +94,7 @@ export const add = orpc
       model: key.provider === 'endpoint' ? key.model : null,
       name: null,
     })
+    if (!added) {
+      return yield* Effect.fail(errors.CONFLICT())
+    }
   })

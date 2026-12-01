@@ -3,12 +3,11 @@ import {
   chatModelVariations,
   servesModel,
 } from '@tamery/ai/models'
+import { MAX_AI_PROVIDERS } from '@tamery/shared/ai-provider'
 import { Effect, Schema } from 'effect'
 
 import { AiProviders } from '~/modules/billing'
 import { aiPermissionsMiddleware, orpc } from '~/orpc'
-
-const MAX_AGENTS = 100
 
 export const models = orpc
   .use(aiPermissionsMiddleware)
@@ -16,7 +15,7 @@ export const models = orpc
     Schema.optional(
       Schema.Struct({
         agentIds: Schema.Array(Schema.String.check(Schema.isUUID(7))).check(
-          Schema.isMaxLength(MAX_AGENTS)
+          Schema.isMaxLength(MAX_AI_PROVIDERS)
         ),
       })
     )
@@ -28,7 +27,7 @@ export const models = orpc
     // WARN: An agent answers only on the computer it was added on, named in `agentIds`.
     const answering = payable.filter(
       ({ agentId, kind }) =>
-        kind !== 'agent' || (!!agentId && !!input?.agentIds.includes(agentId))
+        kind !== 'agent' || !!input?.agentIds.includes(agentId)
     )
     return {
       models: chatModelsFor(answering).map((model) => {

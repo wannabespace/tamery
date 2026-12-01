@@ -6,6 +6,7 @@ import {
 } from '@hugeicons/core-free-icons'
 import type { AppUIMessage } from '@tamery/ai/message'
 import { textFromMessage } from '@tamery/ai/message'
+import { chatModels } from '@tamery/ai/models/list'
 import { IconButton } from '@tamery/ui/components/custom/icon-button'
 import {
   Tooltip,
@@ -14,13 +15,13 @@ import {
 } from '@tamery/ui/components/tooltip'
 import { copy } from '@tamery/ui/lib/copy'
 import { cn } from '@tamery/ui/lib/utils'
-import { useQuery } from '@tanstack/react-query'
 import { format } from 'date-fns'
 import { useState } from 'react'
 
 import { orpc } from '~/lib/orpc'
 import { posthog } from '~/lib/posthog'
 
+import { AnsweredBy } from './answered-by'
 import { MESSAGE_ACTIONS_CLASS } from './message-actions'
 
 const formatDuration = (ms: number) => {
@@ -29,26 +30,6 @@ const formatDuration = (ms: number) => {
     ? `${seconds}s`
     : `${Math.floor(seconds / 60)}m ${seconds % 60}s`
 }
-
-const AnsweredBy = ({
-  fellBackFrom,
-  name,
-}: {
-  fellBackFrom: string[] | undefined
-  name: string
-}) => (
-  <Tooltip>
-    <TooltipTrigger render={<span />}>
-      <span data-mask>{name}</span>
-      {!!fellBackFrom?.length && ' (fallback)'}
-    </TooltipTrigger>
-    <TooltipContent side="top">
-      {fellBackFrom?.length
-        ? `Answered by ${name} because ${fellBackFrom.join(', ')} couldn’t answer`
-        : `Answered by ${name}, the first provider in Settings → Providers that could answer`}
-    </TooltipContent>
-  </Tooltip>
-)
 
 export const AnswerActions = ({
   isLatest,
@@ -59,13 +40,10 @@ export const AnswerActions = ({
   message: AppUIMessage
   onRegenerate?: () => void
 }) => {
-  const { data } = useQuery(
-    orpc.ai.models.queryOptions({ staleTime: Infinity })
-  )
   const { fellBackFrom, finishedAt, model, provider, startedAt } =
     message.metadata ?? {}
   const [rating, setRating] = useState(message.metadata?.rating)
-  const modelName = data?.models.find(({ id }) => id === model)?.name
+  const modelName = chatModels.find(({ id }) => id === model)?.name
   const rate = (pressed: 'down' | 'up') => {
     const next = pressed === rating ? undefined : pressed
     const { rating: _, ...metadata } = message.metadata ?? {}

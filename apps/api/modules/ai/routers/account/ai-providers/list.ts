@@ -16,23 +16,16 @@ export const list = orpc
       ],
       { concurrency: 'unbounded' }
     )
+    const tameryStatus = context.subscription
+      ? ('limited' as const)
+      : ('needs-plan' as const)
     return rows.map(({ baseUrl, key, ...row }) => ({
-      agentId: row.agentId,
-      enabled: row.enabled,
+      ...row,
       end:
         row.kind !== 'endpoint' && key && key.length > VISIBLE_CHARS * 2
           ? key.slice(-VISIBLE_CHARS)
           : null,
-      family: row.family,
       host: (baseUrl && URL.parse(baseUrl)?.host) ?? null,
-      id: row.id,
-      kind: row.kind,
-      model: row.model,
-      name: row.name,
-      status:
-        row.kind === 'tamery' && !tameryPays
-          ? ('limited' as const)
-          : row.status,
-      statusAt: row.statusAt,
+      status: row.kind === 'tamery' && !tameryPays ? tameryStatus : row.status,
     }))
   })

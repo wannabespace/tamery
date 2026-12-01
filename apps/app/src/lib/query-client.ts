@@ -10,7 +10,7 @@ import { posthog } from './posthog'
 
 declare module '@tanstack/react-query' {
   interface Register {
-    mutationMeta: { event?: string }
+    mutationMeta: { event?: string; properties?: Record<string, string> }
   }
 }
 
@@ -37,7 +37,10 @@ export const queryClient = new QueryClient({
     onError: recordAttempt,
     onSettled: (_data, error, _variables, _context, mutation) => {
       if (mutation.meta?.event) {
-        posthog.capture(mutation.meta.event, { success: !error })
+        posthog.capture(mutation.meta.event, {
+          ...mutation.meta.properties,
+          success: !error,
+        })
       }
     },
   }),

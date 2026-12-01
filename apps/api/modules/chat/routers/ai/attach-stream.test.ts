@@ -10,12 +10,10 @@ import { Db } from '~/platform/db'
 const service = (key: string) => Context.Service<never, never>()(key)
 const ChatStream = service('ai/ChatStream')
 const AiProviders = service('billing/AiProviders')
-const ChatPersist = service('chat/ChatPersist')
 const ChatSession = service('chat/ChatSession')
 const ChatTurn = service('chat/ChatTurn')
 mock.module('@tamery/ai/features', () => ({ ChatStream }))
 mock.module('~/modules/billing', () => ({ AiProviders }))
-mock.module('../../persist', () => ({ ChatPersist }))
 mock.module('../../session', () => ({ ChatSession }))
 mock.module('../../turn', () => ({ ChatTurn }))
 const passThrough = os.middleware(({ next }) => next())
@@ -25,23 +23,23 @@ mock.module('~/orpc', () => ({
 }))
 
 const findFirst = mock()
-let history: unknown[] = []
+let last: unknown = null
 const payFor = mock(() => Effect.succeed({}))
 const start = mock(() => Effect.succeed(null))
 mock.module('~/runtime', () => ({
   runtime: ManagedRuntime.make(
     Layer.mergeAll(
       Layer.succeed(Db, {
-        query: { chats: { findFirst } },
+        query: {
+          chats: { findFirst },
+          chatsMessages: { findFirst: () => Effect.sync(() => last) },
+        },
         transaction: (run: () => unknown) => run(),
       } as never),
       Layer.succeed(ChatStream, {
         resume: () => Effect.succeed(null),
       } as never),
       Layer.succeed(AiProviders, { payFor } as never),
-      Layer.succeed(ChatPersist, {
-        loadMessages: () => Effect.sync(() => history),
-      } as never),
       Layer.succeed(ChatSession, {
         connection: () => Effect.succeed({ id: 'connection' }),
       } as never),
@@ -79,14 +77,9 @@ const attach = async () => {
 }
 
 test('a question a coding agent took never restarts on the server', async () => {
-  history = [
-    {
-      id: 'asked',
-      metadata: { provider: { id: 'agent', kind: 'agent', name: 'Codex' } },
-      parts: [],
-      role: 'user',
-    },
-  ]
+  last = {
+    metadata: { provider: { id: 'agent', kind: 'agent', name: 'Codex' } },
+  }
 
   expect(await attach()).toEqual([])
   expect(payFor).not.toHaveBeenCalled()
@@ -94,7 +87,7 @@ test('a question a coding agent took never restarts on the server', async () => 
 })
 
 test('a question no agent took restarts on the server', async () => {
-  history = [{ id: 'asked', parts: [], role: 'user' }]
+  last = { metadata: null }
 
   await attach()
   expect(start).toHaveBeenCalledTimes(1)

@@ -40,7 +40,7 @@ export const saveAgentAnswer = ({
     )
 
 // WARN: A failure before the agent's first word hands the turn to `fallBack`; one after it shows as the error, so an answer never mixes two providers.
-export const sendToAgent = async ({
+export const sendToAgent = ({
   abortSignal,
   fallBack,
   fresh,
@@ -57,13 +57,6 @@ export const sendToAgent = async ({
     return fallBack()
   }
   const { provider } = turn
-  await orpc.chats.saveAgentTurn.call({
-    chatId: turn.chatId,
-    connectionResourceId: turn.connectionResourceId,
-    messages: [message],
-    providerId: provider.id,
-  })
-  posthog.capture('acp_chat_prompt_sent')
   const chunks = createAcpChunks()
   let live = true
   let answered = false
@@ -75,72 +68,85 @@ export const sendToAgent = async ({
       void acp.cancel(turn.chatId)
     }
   }
-  return new ReadableStream<UIMessageChunk>({
-    cancel: stop,
-    start: async (controller) => {
-      const push = (list: UIMessageChunk[]) => {
-        if (!live || list.length === 0) {
-          return
-        }
-        if (!answered) {
-          answered = true
-          controller.enqueue({
-            messageMetadata: {
-              provider: { id: provider.id, kind: 'agent', name: provider.name },
-              startedAt: Date.now(),
-            },
-            type: 'start',
-          })
-          controller.enqueue({ type: 'start-step' })
-        }
-        for (const chunk of list) {
-          controller.enqueue(chunk)
-        }
-      }
-      stopListening = acp.onEvent((event) => {
-        if (event.chatId === turn.chatId) {
-          push(chunks.map(event.event))
-        }
-      })
-      abortSignal?.addEventListener('abort', stop, { once: true })
-      try {
-        await acp.prompt({
-          agentId: provider.agentId,
-          chatId: turn.chatId,
-          fresh,
-          text: textFromMessage(message),
-        })
-        push([
-          ...chunks.end(),
-          { type: 'finish-step' },
-          { messageMetadata: { finishedAt: Date.now() }, type: 'finish' },
-        ])
-        if (live) {
-          controller.close()
-        }
-      } catch (error) {
-        if (!live) {
-          return
-        }
-        if (answered) {
-          controller.error(error)
-          return
-        }
-        stopListening()
-        posthog.capture('ai_provider_fell_back', { from: 'agent' })
-        try {
-          for await (const chunk of await fallBack()) {
+  return Promise.resolve(
+    new ReadableStream<UIMessageChunk>({
+      cancel: stop,
+      start: async (controller) => {
+        const push = (list: UIMessageChunk[]) => {
+          if (!live || list.length === 0) {
+            return
+          }
+          if (!answered) {
+            answered = true
+            controller.enqueue({
+              messageMetadata: {
+                provider: {
+                  id: provider.id,
+                  kind: 'agent',
+                  name: provider.name,
+                },
+                startedAt: Date.now(),
+              },
+              type: 'start',
+            })
+            controller.enqueue({ type: 'start-step' })
+          }
+          for (const chunk of list) {
             controller.enqueue(chunk)
           }
-          controller.close()
-        } catch (fallbackError) {
-          controller.error(fallbackError)
         }
-      } finally {
-        live = false
-        stopListening()
-        abortSignal?.removeEventListener('abort', stop)
-      }
-    },
-  })
+        stopListening = acp.onEvent((event) => {
+          if (event.chatId === turn.chatId) {
+            push(chunks.map(event.event))
+          }
+        })
+        abortSignal?.addEventListener('abort', stop, { once: true })
+        try {
+          await orpc.chats.saveAgentTurn.call({
+            chatId: turn.chatId,
+            connectionResourceId: turn.connectionResourceId,
+            messages: [message],
+            providerId: provider.id,
+          })
+          posthog.capture('acp_chat_prompt_sent')
+          await acp.prompt({
+            agentId: provider.agentId,
+            chatId: turn.chatId,
+            fresh,
+            text: textFromMessage(message),
+          })
+          push([
+            ...chunks.end(),
+            { type: 'finish-step' },
+            { messageMetadata: { finishedAt: Date.now() }, type: 'finish' },
+          ])
+          if (live) {
+            controller.close()
+          }
+        } catch (error) {
+          if (!live) {
+            return
+          }
+          if (answered) {
+            controller.error(error)
+            return
+          }
+          stopListening()
+          posthog.capture('ai_provider_fell_back', { from: 'agent' })
+          try {
+            for await (const chunk of await fallBack()) {
+              controller.enqueue(chunk)
+            }
+            controller.close()
+          } catch (fallbackError) {
+            controller.error(fallbackError)
+          }
+        } finally {
+          live = false
+          stopListening()
+          abortSignal?.removeEventListener('abort', stop)
+        }
+      },
+    })
+  )
 }

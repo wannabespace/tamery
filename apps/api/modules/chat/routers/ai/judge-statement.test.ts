@@ -3,7 +3,7 @@ import '@orpc/effect/extensions/schema'
 import { beforeEach, expect, mock, test } from 'bun:test'
 
 import { call, os } from '@orpc/server'
-import { Effect, Layer, ManagedRuntime } from 'effect'
+import { Effect, Layer, ManagedRuntime, Option } from 'effect'
 
 import { permissions } from '~/orpc/permissions'
 import { Db } from '~/platform/db'
@@ -29,15 +29,24 @@ mock.module('../../publishers', () => ({
 }))
 const passThrough = os.middleware(({ next }) => next())
 mock.module('@orpc/ratelimit', () => ({ ratelimit: () => passThrough }))
-mock.module('~/modules/billing', () => ({
-  isTamery: ({ kind }: { kind: string }) => kind === 'tamery',
-}))
 let providers: { key: unknown; kind: string }[] = [
   { key: 'tamery', kind: 'tamery' },
 ]
 const payer = {
-  answer: (attempt: (provider: unknown) => Effect.Effect<unknown> | null) =>
-    providers.map(attempt).find((run) => run !== null) ?? Effect.succeed(null),
+  answer: (
+    _scope: unknown,
+    attempt: (
+      provider: unknown,
+      telemetry: unknown
+    ) => Effect.Effect<unknown> | null
+  ) => {
+    const run = providers
+      .map((provider) => attempt(provider, {}))
+      .find((attempted) => attempted !== null)
+    return run
+      ? run.pipe(Effect.map(Option.some))
+      : Effect.succeed(Option.none())
+  },
   recordJev: () => mock(),
   telemetry: () => ({}),
 }

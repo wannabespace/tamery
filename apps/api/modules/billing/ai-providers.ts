@@ -1,14 +1,16 @@
 import type { ChatProvider } from '@tamery/ai/models'
 import { TAMERY_ACCOUNT } from '@tamery/ai/models'
-import type { AiUsageScope } from '@tamery/ai/usage'
 import { aiProviders, users } from '@tamery/db/schema'
-import type { AiProviderStatus } from '@tamery/shared/ai-provider'
+import type {
+  AiProviderKind,
+  AiProviderStatus,
+} from '@tamery/shared/ai-provider'
 import {
   AI_KEY_PROVIDERS,
   CUSTOM_ENDPOINT,
+  MAX_AI_PROVIDERS,
   TAMERY_CREDITS,
 } from '@tamery/shared/ai-provider'
-import type { PaidCallsBusy } from '@tamery/shared/errors/billing'
 import {
   and,
   asc,
@@ -21,10 +23,11 @@ import {
   or,
   sql,
 } from 'drizzle-orm'
-import { Context, Effect, Exit, Layer } from 'effect'
+import { Context, Effect, Layer } from 'effect'
 
 import { Db } from '~/platform/db'
 
+import { getAiPayer } from './ai-payer'
 import { AiUsage } from './ai-usage'
 import { Credits } from './credits'
 import type { Subscription } from './subscription'
@@ -43,38 +46,46 @@ const COLUMNS = {
   statusAt: aiProviders.statusAt,
 }
 
-type AiProviderRow = Pick<typeof aiProviders.$inferSelect, keyof typeof COLUMNS>
+type StoredRow = Pick<typeof aiProviders.$inferSelect, keyof typeof COLUMNS>
 
-export type EnabledAiProvider = Omit<AiProviderRow, 'enabled' | 'statusAt'>
+type RowState = Omit<StoredRow, 'agentId' | 'kind' | 'name'>
 
-/** WARN: Stands in for a user with no stored Tamery row, last and on; its id is not a UUID, and the first mutation naming it stores the row. */
-const TAMERY_ROW: AiProviderRow = {
-  agentId: null,
-  baseUrl: null,
-  enabled: true,
-  family: null,
+export type AiProviderRow =
+  | (RowState & { agentId: string; kind: 'agent'; name: string })
+  | (RowState & {
+      agentId: null
+      kind: Exclude<AiProviderKind, 'agent'>
+      name: null
+    })
+
+export type NewAiProvider = Omit<
+  StoredRow,
+  'enabled' | 'id' | 'status' | 'statusAt'
+>
+
+const toRow = ({ agentId, kind, name, ...row }: StoredRow): AiProviderRow[] => {
+  if (kind !== 'agent') {
+    return [{ ...row, agentId: null, kind, name: null }]
+  }
+  return agentId && name ? [{ ...row, agentId, kind, name }] : []
+}
+
+/** WARN: Pays for a Tamery-only procedure, which reads no providers; never stored, so its id is no row's. */
+const TAMERY_PROVIDER: ChatProvider = {
   id: TAMERY_ACCOUNT,
-  key: null,
+  key: TAMERY_ACCOUNT,
   kind: 'tamery',
-  model: null,
-  name: null,
+  name: TAMERY_CREDITS,
   status: null,
-  statusAt: null,
 }
 
 const ownedBy = (userId: string, id: string) =>
   and(eq(aiProviders.userId, userId), eq(aiProviders.id, id))
 
-const getChatProvider = (row: EnabledAiProvider): ChatProvider | null => {
+const getChatProvider = (row: AiProviderRow): ChatProvider | null => {
   const { id, status } = row
   if (row.kind === 'tamery') {
-    return {
-      id,
-      key: TAMERY_ACCOUNT,
-      kind: 'tamery',
-      name: TAMERY_CREDITS,
-      status,
-    }
+    return { ...TAMERY_PROVIDER, id, status }
   }
   if (row.kind === 'endpoint') {
     return row.baseUrl && row.model
@@ -104,9 +115,6 @@ const getChatProvider = (row: EnabledAiProvider): ChatProvider | null => {
   }
 }
 
-export const isTamery = (provider: ChatProvider) =>
-  provider.key === TAMERY_ACCOUNT
-
 /** WARN: An agent runs in the window only, before anything the server runs, so agents always lead the list. */
 const agentsLead = (rows: { kind: string }[]) => {
   const firstOther = rows.findIndex(({ kind }) => kind !== 'agent')
@@ -119,72 +127,30 @@ const agentsLead = (rows: { kind: string }[]) => {
 const nextPosition = (userId: string) =>
   sql`(select coalesce(max(${aiProviders.position}) + 1, 0) from ${aiProviders} where ${aiProviders.userId} = ${userId})`
 
-const getAiPayer = (
-  aiUsage: AiUsage['Service'],
-  credits: Credits['Service'],
-  userId: string,
-  providers: [ChatProvider, ...ChatProvider[]]
-) => {
-  const [first] = providers
-  const scoped = (scope: Omit<AiUsageScope, 'ownKey'>, provider = first) => ({
-    ...scope,
-    ownKey: !isTamery(provider),
-  })
-  return {
-    /** WARN: Tries the providers in the user's order, skipping one `attempt` maps to `null` (it cannot do the feature): Tamery only in a free paid slot, and a failure or a `null` answer goes on to the next. */
-    answer: <A, E, R>(
-      attempt: (provider: ChatProvider) => Effect.Effect<A | null, E, R> | null
-    ) =>
-      Effect.gen(function* answer() {
-        let failure: Exit.Failure<A | null, E | PaidCallsBusy> | null = null
-        for (const provider of providers) {
-          const run = attempt(provider)
-          if (!run) {
-            continue
-          }
-          const exit = yield* Effect.exit(
-            isTamery(provider) ? credits.inPaidSlot(userId, run) : run
-          )
-          if (Exit.isFailure(exit)) {
-            failure = exit
-          } else if (exit.value !== null) {
-            return exit.value
-          }
-        }
-        return failure ? yield* failure : null
-      }),
-    providers,
-    recordJev:
-      (scope: Omit<AiUsageScope, 'ownKey'>, provider = first) =>
-      (usage: Parameters<typeof aiUsage.recordPriced>[1]) =>
-        aiUsage.recordPriced(scoped(scope, provider), usage),
-    telemetry: (
-      scope: Omit<AiUsageScope, 'ownKey'>,
-      isOwnKey?: () => boolean
-    ) => aiUsage.telemetry(scoped(scope), isOwnKey),
-  }
-}
-
-export type AiPayer = ReturnType<typeof getAiPayer>
-
 const make = Effect.gen(function* makeAiProviders() {
   const db = yield* Db
   const credits = yield* Credits
   const aiUsage = yield* AiUsage
 
-  const rows = (userId: string) =>
+  const select = (userId: string) =>
     db
       .select(COLUMNS)
       .from(aiProviders)
       .where(eq(aiProviders.userId, userId))
       .orderBy(asc(aiProviders.position), asc(aiProviders.createdAt))
-      .pipe(
-        Effect.map((stored) =>
-          stored.some(({ kind }) => kind === 'tamery')
-            ? stored
-            : [...stored, TAMERY_ROW]
-        )
-      )
+
+  /** WARN: Stores the Tamery credits row, last and on, the first time a user's list is read, so every row has a UUID. */
+  const rows = Effect.fn(function* rows(userId: string) {
+    const stored = yield* select(userId)
+    if (stored.some(({ kind }) => kind === 'tamery')) {
+      return stored.flatMap(toRow)
+    }
+    yield* db
+      .insert(aiProviders)
+      .values({ kind: 'tamery', position: nextPosition(userId), userId })
+      .onConflictDoNothing()
+    return (yield* select(userId)).flatMap(toRow)
+  })
 
   const lockUser = (userId: string) =>
     db
@@ -193,32 +159,16 @@ const make = Effect.gen(function* makeAiProviders() {
       .where(eq(users.id, userId))
       .for('update')
 
-  const storeTamery = (userId: string, enabled: boolean) =>
-    db
-      .insert(aiProviders)
-      .values({
-        enabled,
-        kind: 'tamery',
-        position: nextPosition(userId),
-        userId,
-      })
-      .onConflictDoUpdate({
-        set: { enabled },
-        target: [aiProviders.userId, aiProviders.kind, aiProviders.agentId],
-      })
-      .returning({ enabled: aiProviders.enabled, id: aiProviders.id })
-      .pipe(Effect.map(([row]) => row?.id ?? TAMERY_ACCOUNT))
-
   /** WARN: The one answer to whether Tamery credits can pay now: the list, the chat's models, the window's agent choice and every payer read it. */
   const tameryPays = (userId: string, subscription: Subscription) =>
     credits.canUseAi(userId, subscription)
 
   const payable = Effect.fn(function* payable(context: {
-    aiProviders: EnabledAiProvider[] | null
+    aiProviders: AiProviderRow[] | null
     subscription: Subscription
     user: { id: string }
   }) {
-    const enabled = context.aiProviders ?? [TAMERY_ROW]
+    const enabled = context.aiProviders ?? []
     return enabled.some(({ kind }) => kind === 'tamery') &&
       !(yield* tameryPays(context.user.id, context.subscription))
       ? enabled.filter(({ kind }) => kind !== 'tamery')
@@ -226,8 +176,8 @@ const make = Effect.gen(function* makeAiProviders() {
   })
 
   return {
-    /** WARN: An agent goes below the other agents and a key just above Tamery credits, so credits stay the last resort until the user moves them; replacing a stored provider keeps its place. */
-    add: (userId: string, provider: Omit<EnabledAiProvider, 'id' | 'status'>) =>
+    /** WARN: An agent goes below the other agents and a key just above Tamery credits, so credits stay the last resort until the user moves them; replacing a stored provider keeps its place. False when the list is full. */
+    add: (userId: string, provider: NewAiProvider) =>
       db.transaction(() =>
         Effect.gen(function* add() {
           yield* lockUser(userId)
@@ -249,17 +199,19 @@ const make = Effect.gen(function* makeAiProviders() {
                 statusAt: new Date(),
               })
               .where(ownedBy(userId, stored.id))
-            return
+            return true
+          }
+          if (current.length >= MAX_AI_PROVIDERS) {
+            return false
           }
           const below = current.find((row) =>
             provider.kind === 'agent'
               ? row.kind !== 'agent'
               : row.kind === 'tamery'
           )
-          const position =
-            below && below.id !== TAMERY_ACCOUNT
-              ? sql`(select ${aiProviders.position} from ${aiProviders} where ${ownedBy(userId, below.id)})`
-              : null
+          const position = below
+            ? sql`(select ${aiProviders.position} from ${aiProviders} where ${ownedBy(userId, below.id)})`
+            : null
           if (position) {
             yield* db
               .update(aiProviders)
@@ -276,30 +228,31 @@ const make = Effect.gen(function* makeAiProviders() {
             position: position ? sql`${position} - 1` : nextPosition(userId),
             userId,
           })
+          return true
         })
       ),
-    /** WARN: Enabled providers in the user's order; with no stored Tamery row, Tamery credits come last and on. */
     enabled: (userId: string) =>
       rows(userId).pipe(
-        Effect.map((all): EnabledAiProvider[] =>
-          all.flatMap(({ enabled, statusAt: _statusAt, ...row }) =>
-            enabled ? [row] : []
-          )
-        )
+        Effect.map((all) => all.filter(({ enabled }) => enabled))
       ),
     list: rows,
     payable,
-    // WARN: Pays with the providers permissions were checked against, so one turned off since never answers.
+    // WARN: Pays with the providers permissions were checked against, so one turned off since never answers. A Tamery-only procedure (`aiProviders` null) pays with credits alone.
     payFor: Effect.fn(function* payFor(context: {
-      aiProviders: EnabledAiProvider[] | null
+      aiProviders: AiProviderRow[] | null
       subscription: Subscription
       user: { id: string }
     }) {
-      const providers = (yield* payable(context)).flatMap((row) => {
-        const provider = getChatProvider(row)
-        return provider ? [provider] : []
-      })
-      const [first, ...rest] = providers
+      const tameryOnly = !context.aiProviders
+      if (
+        tameryOnly &&
+        !(yield* tameryPays(context.user.id, context.subscription))
+      ) {
+        return null
+      }
+      const [first, ...rest] = tameryOnly
+        ? [TAMERY_PROVIDER]
+        : (yield* payable(context)).flatMap((row) => getChatProvider(row) ?? [])
       return first
         ? getAiPayer(aiUsage, credits, context.user.id, [first, ...rest])
         : null
@@ -341,17 +294,11 @@ const make = Effect.gen(function* makeAiProviders() {
           ) {
             return false
           }
-          const tameryId = ids.includes(TAMERY_ACCOUNT)
-            ? yield* storeTamery(userId, true)
-            : TAMERY_ACCOUNT
-          const stored = ids.map((id) =>
-            id === TAMERY_ACCOUNT ? tameryId : id
-          )
           yield* db
             .update(aiProviders)
             .set({
               position: sql`array_position(array[${sql.join(
-                stored.map((id) => sql`${id}::uuid`),
+                ids.map((id) => sql`${id}::uuid`),
                 sql`, `
               )}], ${aiProviders.id}) - 1`,
             })
@@ -360,9 +307,7 @@ const make = Effect.gen(function* makeAiProviders() {
         })
       ),
     setEnabled: (userId: string, id: string, enabled: boolean) =>
-      id === TAMERY_ACCOUNT
-        ? Effect.asVoid(storeTamery(userId, enabled))
-        : db.update(aiProviders).set({ enabled }).where(ownedBy(userId, id)),
+      db.update(aiProviders).set({ enabled }).where(ownedBy(userId, id)),
     tameryPays,
   }
 })

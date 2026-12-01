@@ -17,11 +17,7 @@ import { createPermix } from 'permix'
 import { auth } from '~/lib/auth'
 import { SessionActivity } from '~/lib/session-activity'
 import { AiProviders, Credits, Subscriptions } from '~/modules/billing'
-import type {
-  AiPayer,
-  EnabledAiProvider,
-  Subscription,
-} from '~/modules/billing'
+import type { AiPayer, AiProviderRow, Subscription } from '~/modules/billing'
 
 import type { Context } from './context'
 import { permissions } from './permissions'
@@ -225,7 +221,7 @@ export const aiPermissionsMiddleware = permissionsWith({ aiProviders: true })
 export const paidAiMiddleware = os
   .$context<
     {
-      aiProviders: EnabledAiProvider[] | null
+      aiProviders: AiProviderRow[] | null
       subscription: Subscription
       user: { id: string }
     } & Pick<Context, 'effect/context'>

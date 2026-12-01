@@ -25,11 +25,7 @@ import { resolveTab } from '~/core/tabs/kinds'
 import type { ConnectionTab } from '~/core/tabs/types'
 import { renameTabTitle, tabViews } from '~/core/tabs/views'
 import { pressNavProps } from '~/utils/press-nav'
-
-const REORDER_TRANSITION = {
-  duration: 0.2,
-  ease: [0.32, 0.72, 0, 1],
-} as const
+import { REORDER_TRANSITION } from '~/utils/reorder'
 
 export const Tab = ({
   tab,

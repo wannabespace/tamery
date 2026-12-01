@@ -3,9 +3,8 @@ import { logProviderError } from '@tamery/ai/provider-error'
 import { AiFeature } from '@tamery/ai/usage'
 import { chats } from '@tamery/db/schema'
 import { and, eq } from 'drizzle-orm'
-import { Effect, Schema } from 'effect'
+import { Effect, Option, Schema } from 'effect'
 
-import { isTamery } from '~/modules/billing'
 import { aiPermissionsMiddleware, orpc, paidAiMiddleware } from '~/orpc'
 import { requirePermissionMiddleware } from '~/orpc/permissions'
 import { Db } from '~/platform/db'
@@ -43,22 +42,21 @@ export const webSearch = orpc
       return yield* Effect.fail(errors.NOT_FOUND())
     }
     const found = yield* context.payer
-      .answer((searcher) =>
-        searcher.kind === 'endpoint'
-          ? null
-          : searchWeb({
-              key: searcher.key,
-              query: input.query,
-              signal,
-              telemetry: context.payer.telemetry(
-                {
-                  chatId: input.chatId,
-                  feature: AiFeature.WebSearch,
-                  userId: context.user.id,
-                },
-                () => !isTamery(searcher)
-              ),
-            })
+      .answer(
+        {
+          chatId: input.chatId,
+          feature: AiFeature.WebSearch,
+          userId: context.user.id,
+        },
+        (searcher, telemetry) =>
+          searcher.kind === 'endpoint'
+            ? null
+            : searchWeb({
+                key: searcher.key,
+                query: input.query,
+                signal,
+                telemetry,
+              })
       )
       .pipe(
         Effect.catchTag(['ProviderFailure', 'ProviderRefused'], (error) =>
@@ -68,5 +66,8 @@ export const webSearch = orpc
           )
         )
       )
-    return found ?? (yield* Effect.fail(errors.NOT_SUPPORTED()))
+    if (Option.isNone(found)) {
+      return yield* Effect.fail(errors.NOT_SUPPORTED())
+    }
+    return found.value
   })

@@ -31,17 +31,17 @@ With a provider of your own on, the chat works on Free as well as Pro. The keys 
 
 1. Pick **Settings** in the avatar menu, or press **Cmd+,** (**Ctrl+,**).
 2. Pick **Providers**.
-3. Click **+** next to **Providers** and pick the provider.
+3. Click **+** next to **Your providers** and pick the provider.
 4. For an API key, paste the **API key** and click **Add**. Tamery sends the provider one short request to check the key, billed to it, and saves it if the provider accepts it.
-5. For a **Custom endpoint**, enter its **Base URL**, the **Model** to call and, if it needs one, the **API key**, then click **Add**. Tamery's servers call the endpoint, so it must be a public HTTPS address: an address on your own network or computer is refused.
+5. For a **Custom endpoint**, enter its **Base URL**, the **Model** to call and, if it needs one, the **API key**, then click **Add**. Tamery's servers call the endpoint, so it must be a public HTTPS address: an address on your own network or computer is refused. Tamery sends it one short request with a tool, as the chat does, and saves it if the endpoint accepts it, so an endpoint without tool support is refused.
 
-Keys and endpoint addresses are stored encrypted with your account, so they work on every device you sign in on. Settings shows only a key's last 4 characters. Each kind of provider holds one entry: **Replace key** in its **⋯** menu changes it and **Remove** deletes it. **Tamery credits** can't be removed, only turned off.
+Keys and endpoint addresses are stored encrypted with your account, so they work on every device you sign in on. Settings shows only a key's last 4 characters. Each kind of provider holds one entry: **Replace key** in its **⋯** menu changes it and **Remove** deletes it. **Tamery credits** can't be removed, only turned off. The list holds up to 100 providers.
 
 ## Order and fallback
 
 Drag a provider by its handle, or use **Move up** and **Move down** in its **⋯** menu, to change the order. The switch turns a provider off without removing it. Coding agents always stay at the top: they run on your computer before anything Tamery's servers run, so no other provider can go above them.
 
-A model runs on every provider whose maker matches the model's maker (a coding agent counts as its maker's, such as Claude Code for Anthropic), OpenRouter and Tamery credits serve every model, and a custom endpoint serves only **Auto**. When the first provider can't serve your pick, the chat moves down the list.
+A model runs on every provider whose maker matches the model's maker (a coding agent counts as its maker's, such as Claude Code for Anthropic), OpenRouter and Tamery credits serve every model, and a custom endpoint serves only **Auto**. When the first provider can't serve your pick, the chat moves down the list. Once an answer has started, each step after a tool call starts with the provider that answered the step before. A custom endpoint gets the latest part of a long chat that fits 128K tokens.
 
 **Auto** goes to the first provider that is on. With Tamery credits or OpenRouter it picks a model for each message; with an Anthropic, OpenAI or Google key it uses Claude Sonnet, GPT-6.1 Sol or Gemini 4 Argon.
 

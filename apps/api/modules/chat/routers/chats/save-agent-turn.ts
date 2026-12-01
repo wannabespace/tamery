@@ -49,9 +49,9 @@ export const saveAgentTurn = orpc
   })
   .effect(function* saveAgentTurnHandler({ context, errors, input }) {
     yield* requirePermission('ai.chat.use')
-    const agent = context.aiProviders?.find(
-      ({ id, kind }) => kind === 'agent' && id === input.providerId
-    )
+    const agent = context.aiProviders
+      ?.flatMap((row) => (row.kind === 'agent' ? [row] : []))
+      .find(({ id }) => id === input.providerId)
     if (!agent) {
       return yield* Effect.fail(errors.NOT_FOUND())
     }
@@ -68,7 +68,7 @@ export const saveAgentTurn = orpc
           provider: {
             id: agent.id,
             kind: 'agent' as const,
-            name: agent.name ?? '',
+            name: agent.name,
           },
         },
       })

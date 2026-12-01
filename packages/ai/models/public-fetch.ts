@@ -1,0 +1,35 @@
+import { getPublicAddress } from '@tamery/shared/public-host-node'
+
+export const PRIVATE_ENDPOINT_MESSAGE =
+  "Tamery's servers can't reach this address. Use a public HTTPS address."
+
+const publicAddress = (url: URL | null) =>
+  url?.protocol === 'https:' && !url.username && !url.password
+    ? getPublicAddress(url.hostname).catch(() => null)
+    : null
+
+export const isPublicEndpoint = async (baseUrl: string) =>
+  !!(await publicAddress(URL.parse(baseUrl)))
+
+/** WARN: SSRF guard for a user-supplied base URL, on every request with redirects refused. It dials the address it just checked, keeping the name for SNI and the certificate check, so DNS cannot rebind in between; Bun's `tls.serverName`, so it runs on Bun only. */
+export const publicFetch: typeof fetch = Object.assign(
+  async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(input instanceof Request ? input.url : input)
+    const address = await publicAddress(url)
+    if (!address) {
+      throw new Error(PRIVATE_ENDPOINT_MESSAGE)
+    }
+    const pinned = new URL(url)
+    pinned.hostname =
+      address.family === 6 ? `[${address.address}]` : address.address
+    const headers = new Headers(init?.headers)
+    headers.set('host', url.host)
+    return fetch(pinned, {
+      ...init,
+      headers,
+      redirect: 'error',
+      tls: { serverName: url.hostname },
+    })
+  },
+  { preconnect: fetch.preconnect }
+)

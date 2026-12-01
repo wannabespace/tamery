@@ -20,9 +20,13 @@ import { v7 } from 'uuid'
 import type { AgentBudget } from '../limits'
 import type { AppUIMessage } from '../message'
 import { isRelayed } from '../message'
-import { chatModelVariations, DEFAULT_CHAT_MODEL } from '../models/list'
+import {
+  chatModelVariations,
+  DEFAULT_CHAT_MODEL,
+  ENDPOINT_CONTEXT,
+} from '../models/list'
 import type { ChatProvider } from '../models/own-key'
-import { chatModelFor, ENDPOINT_CONTEXT } from '../models/own-key'
+import { chatModelFor } from '../models/own-key'
 import type { SchemaNoteText } from '../schema-notes'
 import { formatSchemaNotes } from '../schema-notes'
 import type { ChatDataParts } from '../tools'
@@ -124,23 +128,29 @@ const dataPartText = (part: DataUIPart<ChatDataParts>) => {
 const FILE_TOKENS = 1500
 
 // WARN: A file's data URL is base64, never read as text: counting it would drop the whole history to fit one screenshot.
+const estimatePartTokens = (part: { type: string }) =>
+  part.type === 'file' ? FILE_TOKENS : JSON.stringify(part).length / 4
+
 export const estimateTokens = (message: AppUIMessage) =>
-  message.parts.reduce(
-    (sum, part) =>
-      sum +
-      (part.type === 'file' ? FILE_TOKENS : JSON.stringify(part).length / 4),
-    0
-  )
+  message.parts.reduce((sum, part) => sum + estimatePartTokens(part), 0)
+
+const estimatePromptTokens = (message: {
+  content: string | readonly { type: string }[]
+}) =>
+  typeof message.content === 'string'
+    ? message.content.length / 4
+    : message.content.reduce((sum, part) => sum + estimatePartTokens(part), 0)
 
 /** WARN: Cut on a user turn: providers expect the transcript to open with one. */
-const fitContext = (messages: AppUIMessage[], budget: number) => {
-  let total = messages.reduce(
-    (sum, message) => sum + estimateTokens(message),
-    0
-  )
+const fitContext = <M extends { role: string }>(
+  messages: M[],
+  budget: number,
+  estimate: (message: M) => number
+) => {
+  let total = messages.reduce((sum, message) => sum + estimate(message), 0)
   let start = 0
   while (total > budget && start < messages.length - 1) {
-    total -= estimateTokens(messages[start] as AppUIMessage)
+    total -= estimate(messages[start] as M)
     start += 1
   }
   if (start === 0) {
@@ -184,13 +194,13 @@ export interface ChatStepInput {
   telemetry?: (answering: () => ChatProvider) => TelemetryOptions
 }
 
-/** WARN: The smallest context of the candidates: history fits whichever of them ends up answering. */
-export const getCandidatesContext = (candidates: readonly ChatCandidate[]) =>
-  Math.min(
-    ...candidates.map(({ model }) =>
-      model ? chatModelVariations(model).context : ENDPOINT_CONTEXT
-    )
+/** WARN: The smallest context of the candidates naming a model, so history fits whichever of them answers; an endpoint fits its own prompt (`ENDPOINT_CONTEXT`) on its attempt only. */
+export const getCandidatesContext = (candidates: readonly ChatCandidate[]) => {
+  const windows = candidates.flatMap(({ model }) =>
+    model ? [chatModelVariations(model).context] : []
   )
+  return windows.length > 0 ? Math.min(...windows) : ENDPOINT_CONTEXT
+}
 
 const REQUEST_ERRORS = new Set([400, 413, 422])
 
@@ -247,18 +257,33 @@ export const streamChatStep = async (data: ChatStepInput) => {
     model: wrapLanguageModel({
       middleware: {
         specificationVersion: 'v4',
+        // WARN: An endpoint gets no effort (a strict OpenAI-compatible server refuses `reasoning_effort`) and trims the prompt to its own window.
         transformParams: ({ params }) =>
-          Promise.resolve({
-            ...params,
-            providerOptions: {
-              ...params.providerOptions,
-              openrouter: {
-                ...params.providerOptions?.openrouter,
-                reasoning: { effort: candidate.effort },
-              },
-            },
-            reasoning: candidate.effort,
-          }),
+          Promise.resolve(
+            candidate.model
+              ? {
+                  ...params,
+                  providerOptions: {
+                    ...params.providerOptions,
+                    openrouter: {
+                      ...params.providerOptions?.openrouter,
+                      reasoning: { effort: candidate.effort },
+                    },
+                  },
+                  reasoning: candidate.effort,
+                }
+              : {
+                  ...params,
+                  prompt: [
+                    ...params.prompt.filter(({ role }) => role === 'system'),
+                    ...fitContext(
+                      params.prompt.filter(({ role }) => role !== 'system'),
+                      ENDPOINT_CONTEXT,
+                      estimatePromptTokens
+                    ),
+                  ],
+                }
+          ),
       },
       model: chatModelFor(
         candidate.model ?? DEFAULT_CHAT_MODEL,
@@ -299,7 +324,11 @@ export const streamChatStep = async (data: ChatStepInput) => {
       role: 'system',
     },
     messages: await toModelMessages(
-      fitContext(data.messages, getCandidatesContext(data.candidates))
+      fitContext(
+        data.messages,
+        getCandidatesContext(data.candidates),
+        estimateTokens
+      )
     ),
     model: createRetryableModel({
       model: first.model,

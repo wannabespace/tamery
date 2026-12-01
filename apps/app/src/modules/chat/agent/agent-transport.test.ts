@@ -118,11 +118,12 @@ test('the question is saved before the agent hears it, so a closed window keeps 
   ])
 })
 
-test('a question Tamery cannot save never reaches the agent', async () => {
+test('a question Tamery cannot save never reaches the agent and goes to the next provider', async () => {
   saveFails = true
 
-  await expect(send()).rejects.toThrow('offline')
+  expect(await Array.fromAsync(await send())).toEqual([...fallbackChunks])
   expect(prompts).toHaveLength(0)
+  expect(fallBack).toHaveBeenCalledTimes(1)
 })
 
 test('an agent that fails before its first word hands the turn to the next provider', async () => {

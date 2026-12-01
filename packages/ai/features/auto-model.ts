@@ -110,15 +110,13 @@ export const pickChatModel = Effect.fn(function* pickChatModel(data: {
   messages: AppUIMessage[]
   model: ChatModelPick
   onJevUsage: OnJevUsage
-  providers: ChatProvider[]
+  providers: readonly ChatProvider[]
 }): Effect.gen.Return<ChatPick | null> {
   if (data.model !== AUTO_MODEL) {
     const picked = chatModels.find((model) => model.id === data.model)
     const candidates = picked
       ? data.providers
-          .filter((provider) =>
-            servesModel({ ...provider, family: null }, picked)
-          )
+          .filter((provider) => servesModel(provider, picked))
           .map((provider) => ({
             effort: resolveChatEffort(picked.id, data.effort),
             model: picked.id,

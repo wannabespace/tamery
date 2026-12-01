@@ -210,6 +210,8 @@ const COMPACT_SHARE = 0.8
 
 export const MIN_COMPACT_AT = 50_000
 
+export const ENDPOINT_CONTEXT = 128_000
+
 export const compactAt = Schema.toStandardSchemaV1(
   Schema.Int.check(Schema.isGreaterThanOrEqualTo(MIN_COMPACT_AT))
 )
@@ -241,7 +243,7 @@ export type ChatModelPick = typeof chatModelPick.Type
 
 /** WARN: The equivalence map: one model id runs on every provider serving its maker (`AI_KEY_PROVIDERS`, an agent's `family`); OpenRouter and Tamery serve all, an endpoint only Auto. */
 export const servesModel = (
-  provider: { family: string | null; kind: AiProviderKind },
+  provider: { family?: string | null; kind: AiProviderKind },
   model: (typeof chatModels)[number]
 ) => {
   if (provider.kind === 'tamery' || provider.kind === 'openrouter') {

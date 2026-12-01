@@ -130,21 +130,70 @@ test("an agent that can't answer hands the same turn to the server, naming itsel
   ])
 })
 
-test('a provider ahead of the agent, or an agent from another computer, keeps the turn on the server', async () => {
-  providers = [tameryRow, agentRow]
-  await transportOf('tamery-first').sendMessages({
+test('an agent from another computer, or one turned off, keeps the turn on the server', async () => {
+  agents = []
+  await transportOf('agent-elsewhere').sendMessages({
     messages: [asked],
     trigger: 'submit-message',
   })
-  providers = [agentRow, tameryRow]
-  agents = []
-  await transportOf('agent-elsewhere').sendMessages({
+  agents = [{ id: 'claude' }]
+  providers = [{ ...agentRow, enabled: false }, tameryRow]
+  await transportOf('agent-off').sendMessages({
     messages: [asked],
     trigger: 'submit-message',
   })
 
   expect(sentToAgent).toHaveLength(0)
   expect(streamed).toHaveLength(2)
+})
+
+test('a step after a tool call, a run statement, and a mention or file go to the server, never the agent', async () => {
+  const toolStep = {
+    id: 'answer',
+    parts: [
+      { type: 'step-start' },
+      {
+        input: { connectionId: 'c' },
+        output: { schemas: [] },
+        state: 'output-available',
+        toolCallId: 't1',
+        type: 'tool-list_tables',
+      },
+    ],
+    role: 'assistant',
+  } as AppUIMessage
+  const ranSql = {
+    id: 'ran',
+    parts: [
+      {
+        data: { connectionId: 'c', statement: 'select 1' },
+        type: 'data-sql',
+      },
+    ],
+    role: 'user',
+  } as AppUIMessage
+  const mentioned = {
+    id: 'mentioned',
+    parts: [
+      { text: 'Look at', type: 'text' },
+      { data: { schema: 'public', table: 'users' }, type: 'data-table' },
+      { mediaType: 'image/png', type: 'file', url: 'data:image/png;base64,' },
+    ],
+    role: 'user',
+  } as AppUIMessage
+  const transport = transportOf('not-for-agents')
+
+  await Promise.all(
+    [toolStep, ranSql, mentioned].map((message) =>
+      transport.sendMessages({
+        messages: [asked, message],
+        trigger: 'submit-message',
+      })
+    )
+  )
+
+  expect(sentToAgent).toHaveLength(0)
+  expect(streamed).toHaveLength(3)
 })
 
 test('every chat waiting on another chat hears it finish', async () => {

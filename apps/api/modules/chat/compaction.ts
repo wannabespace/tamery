@@ -4,7 +4,6 @@ import type {
   ChatCompaction as Compaction,
 } from '@tamery/ai/message'
 import type { PayingKey } from '@tamery/ai/models'
-import { logProviderError } from '@tamery/ai/provider-error'
 import { chats } from '@tamery/db/schema'
 import type { TelemetryOptions } from 'ai'
 import { and, eq } from 'drizzle-orm'
@@ -58,11 +57,7 @@ const make = Effect.gen(function* makeChatCompaction() {
         messages: older,
         previous: previous?.summary,
         telemetry: data.telemetry,
-      }).pipe(
-        Effect.catch((error) =>
-          logProviderError('chat compaction', error).pipe(Effect.as(null))
-        )
-      )
+      })
       if (!next) {
         return previous
       }

@@ -8,15 +8,15 @@ import type {
   AiProviderStatus,
 } from '@tamery/shared/ai-provider'
 import { getDictationModel } from '@tamery/shared/ai-provider'
-import { getPublicAddress } from '@tamery/shared/public-host-node'
 import type { LanguageModel, Tool, ToolSet, TranscriptionModel } from 'ai'
-import { generateText } from 'ai'
+import { generateText, jsonSchema, tool } from 'ai'
 import type { createRetryableModel } from 'ai-retry/language-model'
 import { Effect } from 'effect'
 
 import { providerCall } from '../provider-error'
 import type { ChatModelId, ChatRouting } from './list'
 import { chatModel, models, openRouterModels } from './list'
+import { publicFetch } from './public-fetch'
 
 export type AiKey =
   | { key: string; provider: AiKeyProvider }
@@ -35,42 +35,6 @@ export interface ChatProvider {
 
 export const ownApiKey = (key: PayingKey) =>
   key === TAMERY_ACCOUNT ? undefined : (key.key ?? undefined)
-
-export const ENDPOINT_CONTEXT = 128_000
-
-export const PRIVATE_ENDPOINT_MESSAGE =
-  "Tamery's servers can't reach this address. Use a public HTTPS address."
-
-const publicAddress = (url: URL | null) =>
-  url?.protocol === 'https:' && !url.username && !url.password
-    ? getPublicAddress(url.hostname).catch(() => null)
-    : null
-
-export const isPublicEndpoint = async (baseUrl: string) =>
-  !!(await publicAddress(URL.parse(baseUrl)))
-
-/** WARN: SSRF guard for a user-supplied base URL, on every request with redirects refused. It dials the address it just checked, keeping the name for SNI and the certificate check, so DNS cannot rebind in between; Bun's `tls.serverName`, so it runs on Bun only. */
-const publicFetch: typeof fetch = Object.assign(
-  async (input: RequestInfo | URL, init?: RequestInit) => {
-    const url = new URL(input instanceof Request ? input.url : input)
-    const address = await publicAddress(url)
-    if (!address) {
-      throw new Error(PRIVATE_ENDPOINT_MESSAGE)
-    }
-    const pinned = new URL(url)
-    pinned.hostname =
-      address.family === 6 ? `[${address.address}]` : address.address
-    const headers = new Headers(init?.headers)
-    headers.set('host', url.host)
-    return fetch(pinned, {
-      ...init,
-      headers,
-      redirect: 'error',
-      tls: { serverName: url.hostname },
-    })
-  },
-  { preconnect: fetch.preconnect }
-)
 
 type FixedModels = Record<'fast' | 'search' | 'summary', LanguageModel>
 
@@ -221,11 +185,18 @@ export const ownKeyWebSearchTools = (key: PayingKey): ToolSet | undefined => {
   return webSearch.kind === 'tool' ? { web_search: webSearch.tool } : undefined
 }
 
+/** WARN: Sends a tool as the chat does, so an endpoint that refuses tools fails here rather than in every chat. */
 export const verifyAiKey = (key: AiKey) =>
   providerCall(() =>
     generateText({
       maxOutputTokens: 16,
       model: modelsFor(key).fast,
       prompt: 'Reply with OK.',
+      tools: {
+        check: tool({
+          description: 'Never call this tool.',
+          inputSchema: jsonSchema({ properties: {}, type: 'object' }),
+        }),
+      },
     })
   ).pipe(Effect.asVoid)

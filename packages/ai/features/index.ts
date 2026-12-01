@@ -1,4 +1,5 @@
 export { pickChatModel } from './auto-model'
+export type { ChatCandidate } from './auto-model'
 export { getCandidatesContext, getProviderStatus } from './chat-step'
 export { ChatStream } from './chat-stream'
 export { afterCompaction, compactMessages, needsCompaction } from './compact'

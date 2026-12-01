@@ -3,6 +3,7 @@ import { CHAT_LIMITS } from '@tamery/ai/limits'
 import type { AppUIMessage } from '@tamery/ai/message'
 import { isRelayed } from '@tamery/ai/message'
 import { chatEffort, chatModelPick } from '@tamery/ai/models'
+import { MAX_AI_PROVIDERS } from '@tamery/shared/ai-provider'
 import { parseAttachmentRef } from '@tamery/shared/attachments'
 import { ModelUnavailable } from '@tamery/shared/errors/chat'
 import { validateUIMessages } from 'ai'
@@ -18,8 +19,6 @@ import { Attachments } from '../../attachments'
 import { ChatPersist } from '../../persist'
 import { ChatSession } from '../../session'
 import { ChatTurn } from '../../turn'
-
-const MAX_AGENTS = 100
 
 const isAttachmentId = Schema.is(Schema.String.check(Schema.isUUID(7)))
 
@@ -68,7 +67,7 @@ export const stream = orpc
       fast: Schema.optionalKey(Schema.Boolean),
       fellBackFrom: Schema.optionalKey(
         Schema.Array(Schema.String.check(Schema.isUUID(7))).check(
-          Schema.isMaxLength(MAX_AGENTS)
+          Schema.isMaxLength(MAX_AI_PROVIDERS)
         )
       ),
       model: Schema.optionalKey(chatModelPick),
@@ -117,9 +116,10 @@ export const stream = orpc
         const chatTurn = yield* ChatTurn
         const owner = { chatId: input.chatId, userId: context.user.id }
         const failed =
-          context.aiProviders?.filter(
-            ({ id, kind }) =>
-              kind === 'agent' && !!input.fellBackFrom?.includes(id)
+          context.aiProviders?.flatMap((row) =>
+            row.kind === 'agent' && input.fellBackFrom?.includes(row.id)
+              ? [row]
+              : []
           ) ?? []
         const aiProviders = yield* AiProviders
         const since = new Date()
@@ -135,7 +135,7 @@ export const stream = orpc
         }
         const turnStream = yield* chatTurn.start({
           ...owner,
-          fellBackFrom: failed.map(({ name }) => name ?? ''),
+          fellBackFrom: failed.map(({ name }) => name),
           chat: {
             ...chat,
             compactAt: chat.compactAt ?? context.user.chatCompactAt ?? null,

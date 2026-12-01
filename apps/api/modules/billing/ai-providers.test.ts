@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
 
-import { Effect, Layer, ManagedRuntime } from 'effect'
+import { Effect, Layer, ManagedRuntime, Option } from 'effect'
 import { Client } from 'pg'
 import { v7 } from 'uuid'
 
@@ -39,7 +39,7 @@ await admin.query(`CREATE DATABASE "${migrationDatabase}"`)
 await admin.end()
 
 const { db } = await import('@tamery/db')
-const { TAMERY_ACCOUNT } = await import('@tamery/ai/models')
+const { AiFeature } = await import('@tamery/ai/usage')
 const { drizzle } = await import('drizzle-orm/node-postgres')
 const { users } = await import('@tamery/db/schema')
 const { migrate } = await import('drizzle-orm/node-postgres/migrator')
@@ -47,6 +47,7 @@ const { AiProviders } = await import('./ai-providers')
 const { AiUsage } = await import('./ai-usage')
 const { Credits } = await import('./credits')
 const { PaidCallsBusy } = await import('@tamery/shared/errors/billing')
+const { MAX_AI_PROVIDERS } = await import('@tamery/shared/ai-provider')
 const { Db } = await import('~/platform/db')
 let creditsOn = true
 let slotFree = true
@@ -62,7 +63,7 @@ const aiProviders = await ManagedRuntime.make(
             call: Effect.Effect<A, E, R>
           ) => (slotFree ? call : Effect.fail(new PaidCallsBusy())),
         } as never),
-        Layer.succeed(AiUsage, {} as never)
+        Layer.succeed(AiUsage, { telemetry: () => ({}) } as never)
       )
     )
   )
@@ -104,10 +105,12 @@ const add = (kind: 'anthropic' | 'openai') =>
     })
   )
 
-const addAgent = () =>
+const scope = { feature: AiFeature.ChatTitle, userId: 'user' }
+
+const addAgent = (agentId = 'claude') =>
   run(
     aiProviders.add(userId, {
-      agentId: 'claude',
+      agentId,
       baseUrl: null,
       family: 'Anthropic',
       key: null,
@@ -139,9 +142,9 @@ const payer = async () => {
 const ask = async () => {
   const { answer } = await payer()
   return run(
-    answer((provider) =>
+    answer(scope, (provider) =>
       provider.kind === 'openai' ? null : Effect.succeed(provider.kind)
-    )
+    ).pipe(Effect.map(Option.getOrNull))
   )
 }
 
@@ -181,16 +184,28 @@ test('a reorder of a stale list, or one with an agent below another provider, ch
   expect(await kinds()).toEqual(['agent', 'openai', 'tamery'])
 })
 
-test('a reorder naming Tamery credits before they are stored keeps them in place', async () => {
+test('Tamery credits are stored on the first read, last and on, and move like any row', async () => {
+  const [tamery] = await ids()
   await add('openai')
-  const [openai] = await ids()
 
-  expect(
-    await run(aiProviders.reorder(userId, [TAMERY_ACCOUNT, openai ?? '']))
-  ).toBe(true)
-
+  expect(tamery).toMatch(/^[\da-f]{8}-[\da-f]{4}-7/u)
+  expect(await ids()).toEqual([expect.any(String), tamery])
+  const listed = await ids()
+  expect(await run(aiProviders.reorder(userId, listed.toReversed()))).toBe(true)
   expect(await kinds()).toEqual(['tamery', 'openai'])
-  expect(await ids()).not.toContain(TAMERY_ACCOUNT)
+})
+
+test('a full list refuses another provider but still replaces a stored one', async () => {
+  await add('openai')
+  await Promise.all(
+    Array.from({ length: MAX_AI_PROVIDERS - 2 }, (_, index) =>
+      addAgent(`agent-${index}`)
+    )
+  )
+
+  expect(await add('anthropic')).toBe(false)
+  expect(await add('openai')).toBe(true)
+  expect(await ids()).toHaveLength(MAX_AI_PROVIDERS)
 })
 
 test('every feature tries the providers in the user order, skipping agents and moving on after a failure', async () => {
@@ -201,7 +216,7 @@ test('every feature tries the providers in the user order, skipping agents and m
   const { providers, answer } = await payer()
 
   const result = await run(
-    answer((provider) =>
+    answer(scope, (provider) =>
       Effect.suspend(() => {
         tried.push(provider.kind)
         return provider.kind === 'openai'
@@ -217,7 +232,7 @@ test('every feature tries the providers in the user order, skipping agents and m
     'tamery',
   ])
   expect(tried).toEqual(['openai', 'anthropic'])
-  expect(result).toBe('anthropic')
+  expect(result).toEqual(Option.some('anthropic'))
 })
 
 test('Tamery credits answer only in a free paid slot, after keys that cannot do the feature', async () => {

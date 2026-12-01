@@ -41,9 +41,9 @@ export const updateQuery = orpc
       prompt: input.prompt,
       signal,
       query: input.query,
-      telemetry: context.payer.telemetry({
-        feature: AiFeature.UpdateQuery,
-        userId: context.user.id,
-      }),
+      telemetry: context.payer.telemetry(
+        { feature: AiFeature.UpdateQuery, userId: context.user.id },
+        () => context.payer.providers[0]
+      ),
     }).pipe(Effect.orDie)
   })

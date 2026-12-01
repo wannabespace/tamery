@@ -89,11 +89,13 @@ export const ProvidersSettings = () => {
 
   const ids = aiProviders.map(({ id }) => id)
   const order = dragged ?? ids
+  const isAgent = (id?: string) =>
+    aiProviders.some((row) => row.id === id && row.kind === 'agent')
   const move = (id: string, delta: number) => {
     const from = ids.indexOf(id)
     const next = ids.filter((other) => other !== id)
     next.splice(from + delta, 0, id)
-    reorder.mutate({ ids: agentsFirst(next, aiProviders) })
+    reorder.mutate({ ids: next })
   }
   const unlisted = agents.filter(
     (agent) => !aiProviders.some(({ agentId }) => agentId === agent.id)
@@ -134,8 +136,13 @@ export const ProvidersSettings = () => {
                   <ProviderRow
                     key={id}
                     provider={provider}
-                    isFirst={index === 0}
-                    isLast={index === order.length - 1}
+                    isFirst={
+                      index === 0 || isAgent(order[index - 1]) !== isAgent(id)
+                    }
+                    isLast={
+                      index === order.length - 1 ||
+                      isAgent(order[index + 1]) !== isAgent(id)
+                    }
                     isLocal={agents.some(
                       (agent) => agent.id === provider.agentId
                     )}

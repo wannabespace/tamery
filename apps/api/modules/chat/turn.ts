@@ -6,6 +6,7 @@ import {
   needsCompaction,
   pickChatModel,
 } from '@tamery/ai/features'
+import type { ChatCandidate } from '@tamery/ai/features'
 import type { AppUIMessage } from '@tamery/ai/message'
 import type {
   ChatEffort,
@@ -14,6 +15,7 @@ import type {
   PayingKey,
 } from '@tamery/ai/models'
 import { AUTO_MODEL, getCompactAt } from '@tamery/ai/models'
+import { logProviderError } from '@tamery/ai/provider-error'
 import { AiFeature } from '@tamery/ai/usage'
 import type { AiProviderStatus } from '@tamery/shared/ai-provider'
 import { PaidCallsBusy } from '@tamery/shared/errors/billing'
@@ -32,6 +34,22 @@ import { ChatPersist } from './persist'
 import type { ChatSession } from './session'
 import { ChatSuggestion } from './suggestion'
 import { ChatTitle } from './title'
+
+/** WARN: A step after a tool call starts with the provider that answered the step before, so one answer mixes providers only when that one fails. */
+const continueWith = (
+  candidates: readonly ChatCandidate[],
+  last: AppUIMessage | undefined,
+  fellBackFrom: string[] = []
+) => {
+  const previous = last?.role === 'assistant' ? last.metadata : undefined
+  const id = previous?.provider?.id
+  return {
+    candidates: candidates.toSorted(
+      (a, b) => Number(b.provider.id === id) - Number(a.provider.id === id)
+    ),
+    fellBackFrom: [...fellBackFrom, ...(previous?.fellBackFrom ?? [])],
+  }
+}
 
 const make = Effect.gen(function* makeChatTurn() {
   const background = yield* BackgroundWork
@@ -58,7 +76,13 @@ const make = Effect.gen(function* makeChatTurn() {
     const stored = yield* compaction.get(data)
     return data.history.at(-1)?.role === 'user' &&
       needsCompaction(afterCompaction(data.history, stored), compactAt)
-      ? yield* compaction.compact({ ...data, previous: stored })
+      ? yield* compaction
+          .compact({ ...data, previous: stored })
+          .pipe(
+            Effect.catchTag(['ProviderFailure', 'ProviderRefused'], (error) =>
+              logProviderError('chat compaction', error).pipe(Effect.as(stored))
+            )
+          )
       : stored
   })
 
@@ -99,6 +123,18 @@ const make = Effect.gen(function* makeChatTurn() {
           ? Effect.asVoid(credits.release(data.userId, turn.id))
           : Effect.void
       )
+      // WARN: Tamery answering first takes its paid slot here even when another provider leads the list; `admit` covers it only as a fallback.
+      const holdOpening = Effect.fn(function* holdOpening(
+        candidates: ChatCandidate[]
+      ) {
+        const [opening] = candidates
+        return !opening ||
+          !isTamery(opening.provider) ||
+          held ||
+          (yield* holdTamery)
+          ? candidates
+          : candidates.filter(({ provider }) => !isTamery(provider))
+      })
       const { release, stopped: isStopped } = turn
       let asked: string | undefined
       const endStopped = Effect.gen(function* endStopped() {
@@ -154,20 +190,22 @@ const make = Effect.gen(function* makeChatTurn() {
         if (yield* isStopped) {
           return yield* endStopped
         }
-        const [first] = pick.candidates
+        const continued = continueWith(pick.candidates, last, data.fellBackFrom)
+        const [first, ...rest] = yield* holdOpening(continued.candidates)
+        if (!first) {
+          return yield* Effect.fail(new PaidCallsBusy())
+        }
+        const candidates = [first, ...rest] as const
         const sent = yield* attachments.forModel(history)
         const compacted = yield* compactFor({
           ...owner,
           compactAt: getCompactAt(
-            getCandidatesContext(pick.candidates),
+            getCandidatesContext(candidates),
             data.chat.compactAt
           ),
           history: sent,
           key: first.provider.key,
-          telemetry: data.payer.telemetry(
-            scope,
-            () => !isTamery(first.provider)
-          ),
+          telemetry: data.payer.telemetry(scope, () => first.provider),
         })
         const recordStatus = (
           provider: ChatProvider,
@@ -178,13 +216,14 @@ const make = Effect.gen(function* makeChatTurn() {
           )
 
         const stream = yield* turn.start({
-          ...pick,
           admit: (provider) =>
             isTamery(provider) && !held
               ? Effect.runPromiseWith(services)(holdTamery)
               : Promise.resolve(true),
+          auto: pick.auto,
+          candidates,
           connection: data.chat.connection,
-          fellBackFrom: data.fellBackFrom,
+          fellBackFrom: continued.fellBackFrom,
           fast: data.settings.fast,
           isSubagent: data.chat.isSubagent,
           messages: afterCompaction(sent, compacted),
@@ -217,13 +256,17 @@ const make = Effect.gen(function* makeChatTurn() {
           }),
           onProviderFailed: (provider, error) => {
             const status = getProviderStatus(error)
-            if (status && !isTamery(provider)) {
-              Effect.runForkWith(services)(recordStatus(provider, status))
-            }
+            Effect.runForkWith(services)(
+              Effect.andThen(
+                logProviderError(`chat on ${provider.kind}`, error),
+                status && !isTamery(provider)
+                  ? recordStatus(provider, status)
+                  : Effect.void
+              )
+            )
           },
           summary: compacted?.summary,
-          telemetry: (answering) =>
-            data.payer.telemetry(scope, () => !isTamery(answering())),
+          telemetry: (answering) => data.payer.telemetry(scope, answering),
         })
         return stream ?? (yield* endStopped)
       }).pipe(Effect.onError(() => Effect.andThen(release, end)))

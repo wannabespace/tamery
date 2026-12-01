@@ -80,10 +80,10 @@ const modelOf = (row: string) =>
 mock.module('../models/own-key', () => ({
   chatModelFor: (_id: string, _routing: unknown, key: unknown) =>
     modelOf(typeof key === 'string' ? key : (key as { key: string }).key),
-  ENDPOINT_CONTEXT: 128_000,
 }))
 const { getCandidatesContext, getProviderStatus, streamChatStep } =
   await import('./chat-step')
+const { chatModelVariations, ENDPOINT_CONTEXT } = await import('../models/list')
 
 const HI: AppUIMessage = {
   id: 'm1',
@@ -177,7 +177,8 @@ const candidate = (
 
 const answer = async (
   candidates: [ChatCandidate, ...ChatCandidate[]],
-  admit?: (provider: ChatProvider) => Promise<boolean>
+  admit?: (provider: ChatProvider) => Promise<boolean>,
+  messages: AppUIMessage[] = [HI]
 ) => {
   calls.length = 0
   called.length = 0
@@ -195,7 +196,7 @@ const answer = async (
       type: ConnectionType.Postgres,
     },
     limits: { steps: 10, tokens: 100_000 },
-    messages: [HI],
+    messages,
     onEnd: (ended) =>
       Effect.sync(() => {
         message = ended
@@ -278,13 +279,39 @@ describe('fallback', () => {
     expect(calls.map(({ reasoning }) => reasoning)).toEqual(['high', 'low'])
   })
 
-  test('history fits the smallest context among the candidates', () => {
+  test('history fits the smallest model among the candidates, never a fallback endpoint', () => {
+    const endpoint = { ...candidate('endpoint'), model: null }
+
     expect(
-      getCandidatesContext([
+      getCandidatesContext([candidate('anthropic', 'anthropic'), endpoint])
+    ).toBe(chatModelVariations('anthropic/claude-sonnet-5.5').context)
+    expect(getCandidatesContext([endpoint])).toBe(ENDPOINT_CONTEXT)
+  })
+
+  test('an endpoint gets no effort and only the history its window holds', async () => {
+    behaviors.clear()
+    behaviors.set('anthropic', 'fails-first')
+    const old: AppUIMessage = {
+      id: 'm0',
+      parts: [{ text: 'x'.repeat(ENDPOINT_CONTEXT * 5), type: 'text' }],
+      role: 'user',
+    }
+
+    await answer(
+      [
         candidate('anthropic', 'anthropic'),
         { ...candidate('endpoint'), model: null },
-      ])
-    ).toBe(128_000)
+      ],
+      undefined,
+      [old, answeredWithTools, HI]
+    )
+    const [toModel, toEndpoint] = calls
+
+    expect(toEndpoint?.reasoning).toBeUndefined()
+    expect(toModel?.prompt.length).toBeGreaterThan(
+      toEndpoint?.prompt.length ?? 0
+    )
+    expect(toEndpoint?.prompt.at(-1)).toMatchObject({ role: 'user' })
   })
 
   test('a request the provider refuses as malformed, or a stop, leaves its status alone', () => {

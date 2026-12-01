@@ -1,21 +1,16 @@
-import { TAMERY_ACCOUNT } from '@tamery/ai/models'
+import { MAX_AI_PROVIDERS } from '@tamery/shared/ai-provider'
 import { Effect, Schema } from 'effect'
 
 import { AiProviders } from '~/modules/billing'
 import { authMiddleware, orpc } from '~/orpc'
 
-const MAX_PROVIDERS = 100
-
 export const reorder = orpc
   .use(authMiddleware)
   .input(
     Schema.Struct({
-      ids: Schema.Array(
-        Schema.Union([
-          Schema.String.check(Schema.isUUID(7)),
-          Schema.Literal(TAMERY_ACCOUNT),
-        ])
-      ).check(Schema.isMaxLength(MAX_PROVIDERS)),
+      ids: Schema.Array(Schema.String.check(Schema.isUUID(7))).check(
+        Schema.isMaxLength(MAX_AI_PROVIDERS)
+      ),
     })
   )
   .errors({

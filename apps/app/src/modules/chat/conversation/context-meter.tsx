@@ -1,8 +1,9 @@
 import type { AppUIMessage } from '@tamery/ai/message'
 import {
   chatModelVariations,
+  ENDPOINT_CONTEXT,
+  getCompactAt,
   MIN_COMPACT_AT,
-  resolveCompactAt,
 } from '@tamery/ai/models/list'
 import { Button } from '@tamery/ui/components/button'
 import {
@@ -82,13 +83,13 @@ export const ContextMeter = ({
     (message) => message.role === 'assistant' && message.metadata?.context
   )
   const { context = 0, model } = answer?.metadata ?? {}
-  if (!(context && model)) {
+  if (!context) {
     return null
   }
-  const window = chatModelVariations(model).context
-  const limit = resolveCompactAt(model, null)
-  const threshold = resolveCompactAt(
-    model,
+  const window = model ? chatModelVariations(model).context : ENDPOINT_CONTEXT
+  const limit = getCompactAt(window, null)
+  const threshold = getCompactAt(
+    window,
     chat?.compactAt ?? userCompactAt ?? null
   )
   const share = Math.min(context / threshold, 1)
@@ -156,7 +157,7 @@ export const ContextMeter = ({
               <NumberFieldGroup>
                 <NumberFieldInput
                   placeholder={`Default, ${formatTokens(
-                    resolveCompactAt(model, userCompactAt ?? null)
+                    getCompactAt(window, userCompactAt ?? null)
                   )}`}
                 />
               </NumberFieldGroup>

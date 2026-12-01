@@ -9,7 +9,6 @@ import { requirePermissionMiddleware } from '~/orpc/permissions'
 import { Db } from '~/platform/db'
 import { runtime } from '~/runtime'
 
-import { ChatPersist } from '../../persist'
 import { ChatSession } from '../../session'
 import { ChatTurn } from '../../turn'
 
@@ -52,12 +51,12 @@ export const attachStream = orpc
         }
 
         // WARN: A question a coding agent took (`saveAgentTurn` names it on the question) runs on the user's computer: restarting it here would answer it twice and bill the user.
-        const persist = yield* ChatPersist
-        const history = yield* persist.loadMessages({
-          chatId: input.chatId,
-          userId: context.user.id,
+        const last = yield* db.query.chatsMessages.findFirst({
+          columns: { metadata: true },
+          orderBy: { createdAt: 'desc', id: 'desc' },
+          where: { chatId: { eq: input.chatId } },
         })
-        if (history.at(-1)?.metadata?.provider?.kind === 'agent') {
+        if (last?.metadata?.provider?.kind === 'agent') {
           return null
         }
 

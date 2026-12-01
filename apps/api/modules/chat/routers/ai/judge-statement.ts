@@ -6,9 +6,8 @@ import { additiveOnly as mongoAdditiveOnly } from '@tamery/mongo/effects'
 import { getDialect, isSqlDialect } from '@tamery/shared/enums/connection-type'
 import { safeStorage } from '@tamery/shared/safe-storage'
 import { additiveOnly, dialects } from '@tamery/sql'
-import { Effect, Schema } from 'effect'
+import { Effect, Option, Schema } from 'effect'
 
-import { isTamery } from '~/modules/billing'
 import {
   aiPermissionsMiddleware,
   orpc,
@@ -133,7 +132,7 @@ export const judgeStatement = orpc
       ? additiveOnly(statement, dialects[dialect])
       : mongoAdditiveOnly(statement)
     // WARN: Never an endpoint: whether a change runs unreviewed is not left to an arbitrary model.
-    return yield* context.payer.answer((provider) =>
+    const judged = yield* context.payer.answer(scope, (provider, telemetry) =>
       provider.kind === 'endpoint'
         ? null
         : judge({
@@ -145,10 +144,8 @@ export const judgeStatement = orpc
             request,
             signal,
             statement,
-            telemetry: context.payer.telemetry(
-              scope,
-              () => !isTamery(provider)
-            ),
+            telemetry,
           })
     )
+    return Option.getOrNull(judged)
   })

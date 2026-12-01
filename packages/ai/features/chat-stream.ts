@@ -7,7 +7,7 @@ import { v7 } from 'uuid'
 
 import { CHAT_LIMITS } from '../limits'
 import type { AppUIMessage } from '../message'
-import { logProviderError, toProviderError } from '../provider-error'
+import { logProviderError } from '../provider-error'
 import { redisSubscriber } from '../redis-subscriber'
 import { RESUMABLE_TOOLS } from '../tools'
 import type { ChatStepInput } from './chat-step'
@@ -159,7 +159,9 @@ const make = Effect.gen(function* makeChatStream() {
               onEnd: data.onFinish,
               onError: (error) => {
                 runSync(logProviderError(`chat stream ${id}`, error))
-                return toProviderError(error)._tag === 'ProviderRefused'
+                return data.candidates.some(
+                  ({ provider }) => provider.kind !== 'tamery'
+                )
                   ? 'None of your providers could answer. Their status is in Settings → Providers.'
                   : 'Something went wrong while generating the answer.'
               },

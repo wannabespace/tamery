@@ -19,11 +19,10 @@ export {
 export type { ChatEffort, ChatModelId, ChatModelPick } from './list'
 export {
   dictationFor,
-  isPublicEndpoint,
   OWN_KEY_AUTO_MODELS,
-  PRIVATE_ENDPOINT_MESSAGE,
   TAMERY_ACCOUNT,
   verifyAiKey,
 } from './own-key'
+export { isPublicEndpoint, PRIVATE_ENDPOINT_MESSAGE } from './public-fetch'
 export type { AiKey, ChatProvider, PayingKey } from './own-key'
 export { getModelCost } from './price'

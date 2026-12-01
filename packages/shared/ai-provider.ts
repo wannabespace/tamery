@@ -1,3 +1,5 @@
+import { objectEntries } from './utils'
+
 export const AI_KEY_PROVIDERS = {
   anthropic: 'Anthropic',
   google: 'Google',
@@ -71,6 +73,8 @@ export const TAMERY_CREDITS = 'Tamery credits'
 
 export const CUSTOM_ENDPOINT = 'Custom endpoint'
 
+export const MAX_AI_PROVIDERS = 100
+
 /** WARN: The model maker of a known ACP adapter, by its exact program or package name; an unknown agent serves Auto only. */
 const AGENT_FAMILIES = {
   Anthropic: ['claude-agent-acp', 'claude-code-acp'],
@@ -94,15 +98,18 @@ const LAUNCHERS = new Set([
   'yarn',
 ])
 
+export const AGENT_FAMILY_NAMES = objectEntries(AGENT_FAMILIES).map(
+  ([family]) => family
+)
+
+const PACKAGE_VERSION = /(?<=.)@[^/]*$/u
+const PATH_SEPARATOR = /[\\/]/u
+const WINDOWS_EXTENSION = /\.(?:cmd|exe)$/u
+
 const programName = (word: string) =>
-  (
-    word
-      .replace(/(?<=.)@[^/]*$/u, '')
-      .split(/[\\/]/u)
-      .at(-1) ?? ''
-  )
+  (word.replace(PACKAGE_VERSION, '').split(PATH_SEPARATOR).at(-1) ?? '')
     .toLowerCase()
-    .replace(/\.(?:cmd|exe)$/u, '')
+    .replace(WINDOWS_EXTENSION, '')
 
 export const getAgentFamily = (command: string[]): AgentFamily | null => {
   const program = command
@@ -110,8 +117,8 @@ export const getAgentFamily = (command: string[]): AgentFamily | null => {
     .map(programName)
     .find((name) => !LAUNCHERS.has(name))
   return (
-    (Object.keys(AGENT_FAMILIES) as AgentFamily[]).find((family) =>
-      (AGENT_FAMILIES[family] as readonly string[]).includes(program ?? '')
-    ) ?? null
+    objectEntries(AGENT_FAMILIES).find(([, names]) =>
+      names.some((name) => name === program)
+    )?.[0] ?? null
   )
 }

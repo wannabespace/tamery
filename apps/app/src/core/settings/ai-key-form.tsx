@@ -37,7 +37,7 @@ export const AiKeyForm = ({
   const name = isEndpoint ? CUSTOM_ENDPOINT : AI_KEY_PROVIDERS[kind]
   const { error, isPending, mutate } = useMutation({
     ...orpc.account.aiProviders.add.mutationOptions(),
-    meta: { event: 'ai_provider_added' },
+    meta: { event: 'ai_provider_added', properties: { kind } },
     onSuccess: async () => {
       await refreshAi()
       onSaved()
