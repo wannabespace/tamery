@@ -28,7 +28,7 @@
 - **The approval judge reads only the server's copy**: statement, connection and request come from the stored chat, never the client; `persistToolOutputs` never takes a tool input from the window. A refusal or failure leaves the change to the user.
 - The chat is Pro only (or own key) and acts as the signed-in user, ignoring MCP's per-connection access. A chat changes only its own connection: `chatToolRuns.answer` refuses others before **Run** renders, Auto included.
 - Subagents are one level deep, at most `MAX_RUNNING` at once per chat, and never get `ask_user` or `spawn_agent`; their changes are approved like any other.
-- `message_chat` is one hop: a `data-sender` turn or subagent never gets it, and the judge never approves a change it asked for.
+- `message_chat` is one hop: a `data-sender` turn (another chat's maybe-injected text) or subagent never gets it, and the judge never approves a change it asked for. A `data-sender` turn also lacks `web_search` and chat reads, reads only its own connection (`RELAYED_OWN_ONLY`), and `ai.stream` answers it `CONFLICT` while the chat is busy.
 
 ## Untrusted data
 

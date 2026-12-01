@@ -57,7 +57,7 @@ Types come from `MachineRouter`, never a copy.
 - Main refuses a start, **Turn on** or address save with a signed-out token; only the recorded account changes the address, and with none, nobody can. Approval defaults to Don't Allow.
 - Renderer calls to machines go through main's `machine.fetch` (`Origin: null`), only to a machine RPC URL.
 - Electron hardening stays: `fuses` off, exit on remote-debugging switches, no navigation off the app, IPC refuses outside frames (`isAppUrl`), sandboxed renderers, an `electron`-only preload, web permissions denied except clipboard and the app page's audio-only microphone (`restrictPermissions`).
-- **Your agent (ACP)** runs from main only: its command list stays on the device and changes only through `addAgent`'s native confirmation. Permission asks offer once-only options and wait for the user even on Auto. Its env drops only `ELECTRON_*`, so never add a Tamery secret to it; its MCP header carries a token `lendToken` revokes with its session, never the saved one. `chats.agent` marks its chat: `ensureChat` refuses a Tamery turn there, and its turns save through `chats.saveAgentTurn`, which never pays for AI.
+- **Your agent (ACP)** runs from main only: its command list stays on the device and changes only through `addAgent`'s native confirmation. Permission asks offer once-only options and wait for the user even on Auto. Its env drops only `ELECTRON_*`: never add a Tamery secret to it. Its MCP header carries a `lendToken` token revoked with its session, never the saved one. `chats.agent` marks its chat: `ensureChat` refuses a Tamery turn there; its turns save via `chats.saveAgentTurn`, which never pays for AI.
 
 ## Device key
 
@@ -100,16 +100,12 @@ Types come from `MachineRouter`, never a copy.
 
 ## Safe storage
 
-- Entries are per user: `safe_entries.value` is encrypted with `ENCRYPTION_SECRET` (`rotate:encryption-secret`). A value leaves the server only via `account.safeEntries.values`, called by the window on **Run**; never in a list, message, log or event.
-- The model sees names only and writes `{{safe:Name}}` as a whole value; `core/agent/safe-entries.ts` fills it as a dialect literal only on the way to the driver; the stored, shown and logged statement keeps it. `prepareWrite` refuses one inside a string or comment.
-- On a Cloud-run connection the filled statement passes the proxy, and driver errors quote it: the proxy logs a query's status and code only.
+- Entries are per user, `value` encrypted with `ENCRYPTION_SECRET`. A value leaves the server only via `account.safeEntries.values` on the window's **Run**; never in a list, message, log or event.
+- The model sees names only and writes `{{safe:Name}}` as a whole value; `core/agent/safe-entries.ts` fills it as a dialect literal only on the way to the driver; stored, shown and logged statements keep the placeholder. `prepareWrite` refuses one inside a string or comment.
+- Cloud-run: the filled statement passes the proxy and driver errors quote it, so the proxy logs only status and code.
 - A placeholder runs only through `execute` on the user's **Run**: `query` and MCP refuse it, Auto and the judge never pass it.
-- **Its result reaches the chat as column names and counts only** (`withhold`): redaction matches the exact value, so a transformed one (base64) passes it. Rows stay in the window for its card.
-- Backstop: window results, errors and the query log hide the value and its literal; `persistToolOutputs` hides every value of the user before storing.
-
-## Chat to chat
-
-- A `data-sender` turn carries another chat's possibly injected text: it lacks `message_chat`, `web_search` and chat reads, reads only its own connection (`RELAYED_OWN_ONLY`), and the judge never approves its changes. `ai.stream` answers it `CONFLICT` while the chat is busy.
+- **Its result reaches the chat as column names and counts only** (`withhold`): redaction matches the exact value, so a transformed one (base64) passes. Rows stay in the window.
+- Backstop: window results, errors and the query log hide the value and its literal; `persistToolOutputs` hides all the user's values before storing.
 
 ## Shares
 
