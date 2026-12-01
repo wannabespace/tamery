@@ -21,14 +21,9 @@ locals {
 
   services = {
     app   = local.web_service
-    # main and share call /auth/get-session from one egress address. SSR_SHARED_SECRET lets the api exempt those calls; app and docs do not.
-    main  = merge(local.web_service, {
-      secrets = ["SSR_SHARED_SECRET"]
-    })
+    main  = local.web_service
     docs  = local.web_service
-    share = merge(local.web_service, {
-      secrets = ["SSR_SHARED_SECRET"]
-    })
+    share = local.web_service
 
     # Holds transactions and the cancel map in memory, so it stays one instance and takes every user's queries.
     proxy = merge(local.web_service, {

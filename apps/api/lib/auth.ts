@@ -52,7 +52,7 @@ import normalizeEmail from 'validator/lib/normalizeEmail.js'
 
 import { locateIp } from '~/lib/geo-ip'
 import { Emails } from '~/lib/resend'
-import { trustedSessionCaller } from '~/lib/trusted-session'
+import { safeEqual } from '~/lib/safe-equal'
 import { Subscriptions } from '~/modules/billing'
 import { Workspaces } from '~/modules/workspaces'
 import { ApiConfig } from '~/platform/config'
@@ -714,12 +714,12 @@ export const auth = betterAuth({
   ],
   rateLimit: {
     customRules: {
-      // WARN: Proxy, main and share check sessions from one egress address, so they share one bucket. Exempt only a matching shared secret; the header's presence alone exempts nothing.
+      // WARN: The proxy checks every viewer's session from one NAT address, which would share one bucket.
       '/get-session': (request, rule) =>
-        trustedSessionCaller(request.headers, {
-          proxy: Redacted.value(config.PROXY_SHARED_SECRET),
-          ssr: Redacted.value(config.SSR_SHARED_SECRET),
-        })
+        safeEqual(
+          request.headers.get('x-proxy-token') ?? '',
+          Redacted.value(config.PROXY_SHARED_SECRET)
+        )
           ? false
           : rule,
     },

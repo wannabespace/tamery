@@ -28,7 +28,6 @@ Object.assign(process.env, {
   OPENROUTER_API_KEY: 'test',
   POSTHOG_TOKEN: '',
   PROXY_SHARED_SECRET: 'proxy-shared-secret-at-least-32-chars',
-  SSR_SHARED_SECRET: 'ssr-shared-secret-at-least-32-chars',
   REDIS_CA: '',
   REDIS_URL: 'redis://127.0.0.1:1',
   RESEND_API_KEY: 'test',
