@@ -45,6 +45,7 @@ export const SettingsRow = ({
   htmlFor,
   icon,
   iconVariant,
+  start,
   title,
   ...props
 }: Omit<ComponentProps<'div'>, 'title'> & {
@@ -54,6 +55,7 @@ export const SettingsRow = ({
   htmlFor?: string
   icon?: ReactNode
   iconVariant?: 'avatar'
+  start?: ReactNode
   title: ReactNode
 }) => (
   <Item
@@ -64,6 +66,7 @@ export const SettingsRow = ({
     // oxlint-disable-next-line jsx-a11y/label-has-associated-control -- Item renders the title and description into this label
     render={htmlFor ? <label htmlFor={htmlFor} /> : undefined}
   >
+    {start}
     {icon && <ItemMedia variant={iconVariant}>{icon}</ItemMedia>}
     <ItemContent>
       <ItemTitle>{title}</ItemTitle>

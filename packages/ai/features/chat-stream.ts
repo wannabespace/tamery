@@ -162,7 +162,7 @@ const make = Effect.gen(function* makeChatStream() {
                 return data.candidates.some(
                   ({ provider }) => provider.kind !== 'tamery'
                 )
-                  ? 'None of your providers could answer. Their status is in Settings → Providers.'
+                  ? 'None of your providers could answer. Their status is in Settings → AI.'
                   : 'Something went wrong while generating the answer.'
               },
             })

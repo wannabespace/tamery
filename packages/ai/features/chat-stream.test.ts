@@ -115,7 +115,7 @@ test('a provider error in the stream is logged without its content', async () =>
   releaseStep()
   await started
   expect(shown).toBe(
-    'None of your providers could answer. Their status is in Settings → Providers.'
+    'None of your providers could answer. Their status is in Settings → AI.'
   )
   expect(logged).toContainEqual([
     `chat stream ${turn?.id} failed`,

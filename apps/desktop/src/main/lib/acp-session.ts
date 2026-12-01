@@ -56,7 +56,7 @@ export const openAcpSession = ({
     const agent = listAgents().find(({ id }) => id === agentId)
     if (!agent) {
       return yield* new AcpFailed({
-        message: 'This agent is no longer in Settings → Agents.',
+        message: 'This agent is no longer in Settings → AI.',
       })
     }
     const acp = yield* Effect.promise(() => import('@agentclientprotocol/sdk'))
@@ -65,7 +65,7 @@ export const openAcpSession = ({
       new AcpFailed({
         message: stderr.trim()
           ? `${agent.name} did not start: ${stderr.trim()}`
-          : `${agent.name} did not start. Check its command in Settings → Agents.`,
+          : `${agent.name} did not start. Check its command in Settings → AI.`,
       })
     const env = yield* shellEnv
     // WARN(engine): A missing program emits 'error' on the next tick; listening in the same tick keeps it from crashing the main process.

@@ -3,7 +3,7 @@ import { z } from 'zod'
 
 const SECTIONS: Partial<Record<string, string>> = {
   authentication: 'security',
-  billing: 'plan',
+  billing: 'account',
   credits: 'ai',
   settings: 'account',
 }
@@ -19,7 +19,7 @@ export const Route = createFileRoute('/account/$')({
       throw redirect({ search: { type: 'desktop' }, to: '/open' })
     }
     throw redirect({
-      href: `${import.meta.env.VITE_PUBLIC_WEB_URL}/settings/${SECTIONS[params._splat ?? ''] ?? 'plan'}${fromDesktop ? '?type=desktop' : ''}`,
+      href: `${import.meta.env.VITE_PUBLIC_WEB_URL}/settings/${SECTIONS[params._splat ?? ''] ?? 'account'}${fromDesktop ? '?type=desktop' : ''}`,
     })
   },
 })

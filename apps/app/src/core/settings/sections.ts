@@ -1,8 +1,6 @@
 import {
   AiMagicIcon,
-  AiNetworkIcon,
   ComputerTerminal01Icon,
-  CrownIcon,
   KeyboardIcon,
   McpServerIcon,
   NoteIcon,
@@ -15,13 +13,11 @@ import {
 } from '@hugeicons/core-free-icons'
 
 import { AccountSettings } from '~/modules/account/account-settings'
-import { PlanSettings } from '~/modules/account/plan-settings'
 import { SecuritySettings } from '~/modules/account/security-settings'
 import { MachineSettings } from '~/modules/machine/machine-settings'
 import { McpSettings } from '~/modules/mcp/mcp-settings'
 
 import { AiSettings } from './ai'
-import { ProvidersSettings } from './ai-providers'
 import { AppearanceSettings } from './appearance'
 import { GeneralSettings } from './general'
 import { KeyboardSettings } from './keyboard'
@@ -37,19 +33,7 @@ export const settingsSections = [
     icon: UserCircleIcon,
     label: 'Account',
     keywords: [
-      'Sessions',
-      'Sign out other devices',
-      'Devices',
-      'Delete account',
-    ],
-    slug: 'account',
-  },
-  {
-    component: PlanSettings,
-    group: 'Account',
-    icon: CrownIcon,
-    label: 'Plan',
-    keywords: [
+      'Plan',
       'Pro',
       'Team',
       'Seats',
@@ -63,8 +47,12 @@ export const settingsSections = [
       'Invoices',
       'Free trial',
       'Cancel',
+      'Sessions',
+      'Sign out other devices',
+      'Devices',
+      'Delete account',
     ],
-    slug: 'plan',
+    slug: 'account',
   },
   {
     component: SecuritySettings,
@@ -85,11 +73,12 @@ export const settingsSections = [
     slug: 'security',
   },
   {
-    component: ProvidersSettings,
+    component: AiSettings,
     group: 'Account',
-    icon: AiNetworkIcon,
-    label: 'Providers',
+    icon: AiMagicIcon,
+    label: 'AI',
     keywords: [
+      'Providers',
       'AI providers',
       'Your own key',
       'API key',
@@ -103,19 +92,12 @@ export const settingsSections = [
       'Agent Client Protocol',
       'ACP',
       'Claude Code',
+      'Codex',
       'Gemini CLI',
+      'Grok Build',
       'Tamery credits',
       'Fallback',
       'Order',
-    ],
-    slug: 'providers',
-  },
-  {
-    component: AiSettings,
-    group: 'Account',
-    icon: AiMagicIcon,
-    label: 'AI',
-    keywords: [
       'Compact at',
       'Dictation model',
       'AI credits',

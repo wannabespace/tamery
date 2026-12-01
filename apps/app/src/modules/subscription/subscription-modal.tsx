@@ -61,10 +61,7 @@ export const SubscriptionModal = () => {
             <Button
               variant="outline"
               render={
-                <Link
-                  to="/settings/$section"
-                  params={{ section: 'providers' }}
-                />
+                <Link to="/settings/$section" params={{ section: 'ai' }} />
               }
               onClick={() => setIsSubscriptionDialogOpen(false)}
             >
@@ -80,7 +77,7 @@ export const SubscriptionModal = () => {
           )}
           <Button
             render={
-              <Link to="/settings/$section" params={{ section: 'plan' }} />
+              <Link to="/settings/$section" params={{ section: 'account' }} />
             }
             onClick={() => setIsSubscriptionDialogOpen(false)}
           >
