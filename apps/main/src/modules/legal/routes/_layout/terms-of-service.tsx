@@ -8,7 +8,7 @@ import { LegalDocument } from '../../legal-document'
 const TermsOfService = () => (
   <LegalDocument
     title="Terms of Service"
-    updatedAt="October 28, 2026"
+    updatedAt="December 1, 2026"
     content={termsOfServiceContent}
   />
 )

@@ -59,8 +59,11 @@ Tamery is a database management tool that provides:
 - AI generates SQL and provides database assistance — treat output as a suggestion, not authoritative advice
 - **Review and validate all AI-generated SQL before executing it**
 - We are not responsible for issues caused by AI-generated code
-- Your database schema is sent to AI providers (via OpenRouter to Anthropic, OpenAI, Google) to generate accurate results — see our Privacy Policy for details
-- AI may occasionally query a small number of rows from your database as part of an explicit AI action
+- Your database schema, your messages and the rows the AI chat reads are sent to AI providers to generate results — see our Privacy Policy for who receives them
+- The AI chat runs read-only queries on its own; it changes data or schema only after you click **Run**, or on its own in **Auto** approval mode when a check judges the change does only what you asked
+- You are responsible for the approval mode you choose and for the changes you approve
+- When you add your own AI provider or coding agent, your agreement with that provider governs what it does with your data and what it bills you
+- Report a harmful, wrong or unexpected AI answer through **Support** in the app's avatar menu
 - We reserve the right to modify or limit AI features
 
 ## 7. Privacy

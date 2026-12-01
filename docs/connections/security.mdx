@@ -58,11 +58,25 @@ Query history and the query logger stay in the app that sent the queries, also w
 
 ## AI and your data
 
-AI requests go through our servers to external model providers. The chat sends your messages. Editor and filter features also send the schema context they need.
+AI requests go through our servers to external model providers. The [AI chat](/features/ai-assistant) sends your messages, your schema and schema notes, and the rows of the read-only queries it runs on its own: at most 200 rows and about 60 KB per query. Those rows are also stored with the chat, encrypted. Editor and filter features send the schema context they need. Values in [safe storage](/account/safe-storage) never reach the AI. Tamery does not train AI models on your data.
+
+Who receives a request depends on who answers it:
+
+| Answered by | Where the request goes |
+| --- | --- |
+| **Tamery credits** | Through OpenRouter to the model's maker, or a cloud provider that hosts the model. Query editor completions go to Mistral, and web search runs on Exa. |
+| Your API key or custom endpoint | From Tamery's servers to that provider, under your agreement with it. See [AI providers](/account/ai-providers). |
+| A coding agent | Nowhere through Tamery: the agent runs on your computer and sends your messages to its own provider. See [Your own agent](/features/your-own-agent). |
+
+A model you picked only moves to another provider that runs the same model. **Auto** can move to another company's model.
 
 Files attached to a chat are stored in a private bucket. The model provider fetches them through a link only Tamery can sign. The link expires within three weeks, and it stops working sooner once you edit the message out of the chat or delete the chat. A copy the provider already fetched is subject to its own retention. Every file of your latest message is sent, and those of the two messages before it while they fit 10 MB. Older ones are named, not sent again. A large image goes to the model scaled down, and a PDF with a text layer goes as its text, marked as a file's content and never as your request, while you keep the file as you attached it.
 
-The built-in chat does not execute SQL. Coding agents connected through [MCP](/mcp/overview#connection-access) can read data and make changes according to the access you grant; their results become part of the agent's context.
+The chat changes data or schema only after you click **Run**. In **Auto** approval mode, a check reads the statement and your request and runs the statement only when it judges the statement does only what you asked; the check's request goes to an AI provider like any other. A statement that uses safe storage always waits for **Run**. Coding agents connected through [MCP](/mcp/overview#connection-access) can read data and make changes according to the access you grant; their results become part of the agent's context.
+
+### Report a problem with AI
+
+To report an answer that was harmful, wrong or did something you did not expect, mark it as bad under the answer and tell us what happened through **Support** in the avatar menu, or at [hello@tamery.app](mailto:hello@tamery.app). Report a security issue privately, as [SECURITY.md](https://github.com/wannabespace/tamery/blob/main/.github/SECURITY.md) describes.
 
 ### AI help with a failed test
 

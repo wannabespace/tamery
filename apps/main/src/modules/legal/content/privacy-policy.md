@@ -16,7 +16,7 @@ Database connection details (host, port, type, username) are **always encrypted 
 
 ### Chat History
 
-AI conversation history is stored both locally on your device and synced to our cloud servers to enable access across devices. Images and PDFs you attach to a message are kept apart from the conversation in our encrypted cloud storage, and are erased with the chat they belong to.
+AI conversation history is stored both locally on your device and synced to our cloud servers, encrypted, to enable access across devices. A chat includes the results of the queries the AI agent ran in it, so the rows it read are stored with the chat. Images and PDFs you attach to a message are kept apart from the conversation in our encrypted cloud storage, and are erased with the chat they belong to.
 
 ### Analytics
 
@@ -24,32 +24,39 @@ Usage events collected via PostHog (EU servers), linked to your account's ID, em
 
 ## 3. What We Never Store
 
-- **Your database contents** — rows, query results, table data. All queries run directly between your device and your database. This data never passes through our servers.
+- **Your database contents** — rows, query results, table data — except the query results the AI agent reads in a chat, which are stored with that chat (see Chat History). On desktop and on a machine, queries run directly between that computer and your database. In the web app without a machine, Tamery's cloud proxy runs the query and returns its results to your browser.
 - **Unencrypted credentials** — passwords are never stored in plain text, anywhere.
 
 ## 4. What We Send to AI Providers
 
-When you use AI features, we send:
+AI features send an AI provider only what the task needs:
 
-- Your database **schema** (table names, column names, types, enums) — never raw row data
-- Your chat messages and query context
+- **AI chat**: your messages and attached files, your database schema, your schema notes, and the results of the read-only queries the agent runs on its own to answer you (at most 200 rows and about 60 KB per query). A change to your data or schema runs only after you click **Run**, or, in **Auto** approval mode, after a check sends the statement and your request to an AI provider and judges that it does only what you asked.
+- **Query editor and table browser**: the editor's text, your request and your database schema for AI edits, fixes and completions, and the table's columns for AI filters.
+- **Explain with AI**: connection diagnostics with identifiers and secrets removed.
+- **Dictation**: your recording.
+- **Web search**: only the question the agent writes, never your data.
 
-In rare cases, an AI model may invoke a database query tool to fetch a limited number of rows to assist you — this only happens as part of an explicit AI action, not automatically. Sensitive columns are masked when possible.
+Values you keep in safe storage never reach an AI provider. Tamery does not train AI models on your data. Each provider handles what it receives under its own terms.
 
-AI requests are routed through **OpenRouter** to **Anthropic** (primary), **OpenAI**, and **Google** as fallback providers depending on the feature.
+Who receives it depends on who answers:
+
+- **Tamery credits** (your plan's included AI and AI credits): requests go through **OpenRouter** to the company that makes the model you picked, or the one Auto picks, such as Anthropic, OpenAI, Google, xAI, DeepSeek, Moonshot AI, Alibaba (Qwen), Z.ai, Mistral, MiniMax or Particle, or to a cloud provider that hosts that model. Web search runs through OpenRouter on **Exa**. Query editor completions go to **Mistral** directly.
+- **Your own AI providers** (**Settings → Providers**): chat requests go from our servers to the provider you added (Anthropic, OpenAI, Google, OpenRouter or your custom endpoint) under your own agreement with it. When it fails, the chat moves to the next provider in your list. A model you picked moves only to a provider that runs the same model; **Auto** can move to another company's model.
+- **Coding agents**: an agent you add in the desktop app runs on your computer under your own account. Tamery does not send its requests; the agent sends your messages to its own provider.
 
 ## 5. Third-Party Services
 
 | Service                    | Purpose                                     |
 | -------------------------- | ------------------------------------------- |
 | OpenRouter                 | Routing AI requests to the model providers  |
-| Anthropic, OpenAI, Google  | AI-powered SQL generation and assistance    |
+| AI model providers (see 4) | AI-powered SQL generation and assistance    |
+| Mistral                    | Query editor completions                    |
 | Stripe                     | Subscription billing and payment processing |
 | PostHog (EU)               | Usage analytics (inputs masked)             |
 | DataFast                   | Website traffic analytics (marketing site)  |
 | Resend                     | Transactional email delivery                |
 | Exa                        | Web search for AI features                  |
-| Upstash / Context7         | Documentation lookup for AI features        |
 | Google OAuth, GitHub OAuth | Social login                                |
 
 ## 6. Authentication Methods
@@ -81,5 +88,7 @@ We implement reasonable security measures, but no system is fully secure. **We d
 
 ## 10. Contact
 
+- **In the app**: **Support** in the avatar menu, also to report a harmful, wrong or unexpected AI answer
+- **Email**: [hello@tamery.app](mailto:hello@tamery.app)
 - **X**: [@tamery_app](https://x.com/tamery_app)
 - **Website**: [https://tamery.app](https://tamery.app)
