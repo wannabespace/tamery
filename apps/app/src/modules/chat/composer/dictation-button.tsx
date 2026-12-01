@@ -9,21 +9,28 @@ import {
 } from '@tamery/ui/components/tooltip'
 
 import { ShortcutKbd } from '~/core/keyboard/shortcut-kbd'
+import { useShortcut } from '~/core/keyboard/use-shortcuts'
 
 import type { useDictation } from './dictation'
 
 export const DictationButton = ({
   dictation,
+  hasShortcut,
 }: {
   dictation: ReturnType<typeof useDictation>
+  hasShortcut: boolean
 }) => {
+  useShortcut('chatDictate', () => dictation.toggle('keyboard'), {
+    enabled: hasShortcut && !dictation.isTranscribing,
+    requireReset: true,
+  })
   const label = dictation.isRecording ? 'Stop dictation' : 'Dictate'
   if (dictation.isTranscribing) {
     return <Spinner className="text-muted-foreground m-1.25 size-3.5" />
   }
 
   return (
-    <Tooltip shortcut={<ShortcutKbd shortcut="chatDictate" />}>
+    <Tooltip shortcut={hasShortcut && <ShortcutKbd shortcut="chatDictate" />}>
       <TooltipTrigger
         render={
           <InputGroupButton
@@ -31,7 +38,7 @@ export const DictationButton = ({
             variant={dictation.isRecording ? 'destructive' : 'ghost-muted'}
             aria-label={label}
             aria-pressed={dictation.isRecording}
-            onClick={() => dictation.toggle()}
+            onClick={() => dictation.toggle('button')}
           />
         }
       >
