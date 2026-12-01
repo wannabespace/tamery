@@ -4,6 +4,7 @@ import { homedir } from 'node:os'
 import process from 'node:process'
 import { promisify } from 'node:util'
 
+import { AGENT_PRESETS } from '@tamery/shared/ai-provider'
 import spawn from 'cross-spawn'
 import { Effect, Schema } from 'effect'
 import type { IpcMainInvokeEvent } from 'electron'
@@ -20,7 +21,7 @@ export interface AcpAgent {
   name: string
 }
 
-/** WARN(security): Code execution here: commands stay on this device (only an agent's id, name and family reach Settings → AI), changed only via `addAgent`'s confirmation. */
+/** WARN(security): Code execution here: commands stay on this device (Settings → AI gets only id, name and family), added via `addAgent`'s confirmation or `addPreset`. */
 const store = createPrivateStore<{ agents: AcpAgent[] }>({
   defaults: { agents: [] },
   name: 'acp-agents',
@@ -42,6 +43,11 @@ const decodeAgent = Schema.decodeUnknownEffect(
     name: Text.check(Schema.isNonEmpty(), Schema.isMaxLength(100)),
   })
 )
+
+const saveAgent = (agent: Omit<AcpAgent, 'id'>) => {
+  store.set('agents', [...listAgents(), { ...agent, id: v7() }])
+  return listAgents()
+}
 
 const confirmAgent = (
   agent: Omit<AcpAgent, 'id'>,
@@ -79,8 +85,17 @@ export const addAgent = Effect.fn(function* addAgent(
   if (!(yield* confirmAgent(agent, event))) {
     return null
   }
-  store.set('agents', [...listAgents(), { ...agent, id: v7() }])
-  return listAgents()
+  return saveAgent(agent)
+})
+
+// WARN(security): A preset's command is looked up here by name, never taken from the renderer, which is why it needs no confirmation.
+export const addPreset = Effect.fn(function* addPreset(name: string) {
+  const preset = AGENT_PRESETS.find((item) => item.name === name)
+  if (!preset) {
+    return yield* new AcpFailed({ message: 'Unknown agent.' })
+  }
+  const [command = '', ...args] = preset.command.split(' ')
+  return saveAgent({ args, command, name: preset.name })
 })
 
 export const removeAgent = (agentId: string) =>

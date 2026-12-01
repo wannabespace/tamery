@@ -98,6 +98,8 @@ export const ProvidersSettings = () => {
     (agent) => !aiProviders.some(({ agentId }) => agentId === agent.id)
   )
   const canAdd = providerChoices(aiProviders).length > 0
+  const agentCount = aiProviders.filter(({ kind }) => kind === 'agent').length
+  const canReorder = agentCount > 1 || aiProviders.length - agentCount > 1
 
   return (
     <>
@@ -129,6 +131,7 @@ export const ProvidersSettings = () => {
                   <ProviderRow
                     key={id}
                     provider={provider}
+                    canReorder={canReorder}
                     isFirst={
                       index === 0 || isAgent(order[index - 1]) !== isAgent(id)
                     }
