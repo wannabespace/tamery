@@ -1,21 +1,24 @@
 import { getPublicAddress } from '@tamery/shared/public-host-node'
+import { Effect } from 'effect'
 
 export const PRIVATE_ENDPOINT_MESSAGE =
   "Tamery's servers can't reach this address. Use a public HTTPS address."
 
 const publicAddress = (url: URL | null) =>
   url?.protocol === 'https:' && !url.username && !url.password
-    ? getPublicAddress(url.hostname).catch(() => null)
-    : null
+    ? Effect.tryPromise(() => getPublicAddress(url.hostname)).pipe(
+        Effect.orElseSucceed(() => null)
+      )
+    : Effect.succeed(null)
 
-export const isPublicEndpoint = async (baseUrl: string) =>
-  !!(await publicAddress(URL.parse(baseUrl)))
+export const isPublicEndpoint = (baseUrl: string) =>
+  publicAddress(URL.parse(baseUrl)).pipe(Effect.map(Boolean))
 
 /** WARN: SSRF guard for a user-supplied base URL, on every request with redirects refused. It dials the address it just checked, keeping the name for SNI and the certificate check, so DNS cannot rebind in between; Bun's `tls.serverName`, so it runs on Bun only. */
 export const publicFetch: typeof fetch = Object.assign(
   async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(input instanceof Request ? input.url : input)
-    const address = await publicAddress(url)
+    const address = await Effect.runPromise(publicAddress(url))
     if (!address) {
       throw new Error(PRIVATE_ENDPOINT_MESSAGE)
     }

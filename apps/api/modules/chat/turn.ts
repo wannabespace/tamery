@@ -218,8 +218,8 @@ const make = Effect.gen(function* makeChatTurn() {
         const stream = yield* turn.start({
           admit: (provider) =>
             isTamery(provider) && !held
-              ? Effect.runPromiseWith(services)(holdTamery)
-              : Promise.resolve(true),
+              ? holdTamery.pipe(Effect.provideContext(services))
+              : Effect.succeed(true),
           auto: pick.auto,
           candidates,
           connection: data.chat.connection,

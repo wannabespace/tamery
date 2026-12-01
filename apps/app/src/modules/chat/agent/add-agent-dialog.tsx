@@ -13,6 +13,7 @@ import {
 } from '@tamery/ui/components/dialog'
 import { Form, useAppForm } from '@tamery/ui/components/tanstack-form'
 import { useMutation } from '@tanstack/react-query'
+import { Effect } from 'effect'
 import { z } from 'zod'
 
 import { refreshAi } from '~/core/settings/refresh-ai'
@@ -24,29 +25,43 @@ import { agentsQuery } from './agents'
 
 const FORM_ID = 'add-agent-form'
 
+const addAgent = Effect.fn(function* addAgent(value: {
+  command: string
+  name: string
+}) {
+  const acp = window.electron?.acp
+  if (!acp) {
+    return
+  }
+  const words = value.command.trim().split(/\s+/u)
+  const [command = '', ...args] = words
+  const name = value.name.trim()
+  const agents = yield* Effect.promise(() => acp.add({ args, command, name }))
+  const added = agents?.at(-1)
+  if (!agents || !added) {
+    return agents
+  }
+  yield* Effect.promise(() =>
+    orpc.account.aiProviders.add.call({
+      agentId: added.id,
+      family: getAgentFamily(words),
+      kind: 'agent',
+      name,
+    })
+  ).pipe(
+    // WARN: A command the list never got would run code with no row to show or remove it.
+    Effect.onError(() =>
+      Effect.tryPromise(() => acp.remove(added.id)).pipe(Effect.ignore)
+    )
+  )
+  queryClient.setQueryData(agentsQuery.queryKey, agents)
+  return agents
+})
+
 const AddAgentForm = ({ onAdded }: { onAdded: () => void }) => {
   const { error, isPending, mutate } = useMutation({
-    mutationFn: async (value: { command: string; name: string }) => {
-      const words = value.command.trim().split(/\s+/u)
-      const [command = '', ...args] = words
-      const name = value.name.trim()
-      const agents = await window.electron?.acp.add({ args, command, name })
-      const added = agents?.at(-1)
-      if (!agents || !added) {
-        return agents
-      }
-      const linked = orpc.account.aiProviders.add.call({
-        agentId: added.id,
-        family: getAgentFamily(words),
-        kind: 'agent',
-        name,
-      })
-      // WARN: A command the list never got would run code with no row to show or remove it.
-      await linked.catch(() => window.electron?.acp.remove(added.id))
-      await linked
-      queryClient.setQueryData(agentsQuery.queryKey, agents)
-      return agents
-    },
+    mutationFn: (value: { command: string; name: string }) =>
+      Effect.runPromise(addAgent(value)),
     onSettled: (agents, failure) => {
       if (agents !== null) {
         posthog.capture('ai_provider_added', {

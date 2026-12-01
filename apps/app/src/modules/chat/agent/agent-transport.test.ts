@@ -1,6 +1,7 @@
 import { beforeEach, expect, mock, test } from 'bun:test'
 
 import type { AppUIMessage } from '@tamery/ai/message'
+import { Effect } from 'effect'
 
 const saved: unknown[] = []
 let saveFails = false
@@ -61,7 +62,7 @@ const asked: AppUIMessage = {
 }
 const fallbackChunks = [{ type: 'start' }, { type: 'finish' }] as const
 const fallBack = mock(() =>
-  Promise.resolve(
+  Effect.succeed(
     new ReadableStream({
       start: (controller) => {
         for (const chunk of fallbackChunks) {
@@ -73,14 +74,16 @@ const fallBack = mock(() =>
   )
 )
 const send = (fresh = false) =>
-  sendToAgent({
-    ...turn,
-    abortSignal: undefined,
-    fallBack,
-    fresh,
-    message: asked,
-    provider,
-  })
+  Effect.runPromise(
+    sendToAgent({
+      ...turn,
+      abortSignal: undefined,
+      fallBack,
+      fresh,
+      message: asked,
+      provider,
+    })
+  )
 const say = (text: string) =>
   listener?.({
     chatId: 'chat',
@@ -150,7 +153,9 @@ test('an answer that fails to save says so and saves again on Retry', async () =
     parts: [{ text: 'Done', type: 'text' }],
     role: 'assistant',
   }
-  await saveAgentAnswer({ ...turn, messages: [asked, reply], provider })
+  await Effect.runPromise(
+    saveAgentAnswer({ ...turn, messages: [asked, reply], provider })
+  )
   expect(toasts).toHaveLength(1)
 
   saveFails = false

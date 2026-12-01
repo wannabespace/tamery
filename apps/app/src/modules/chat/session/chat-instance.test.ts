@@ -2,6 +2,7 @@ import { beforeEach, expect, mock, test } from 'bun:test'
 
 import type { AppUIMessage } from '@tamery/ai/message'
 import { AUTO_MODEL } from '@tamery/ai/models/list'
+import { Effect } from 'effect'
 
 Object.assign(globalThis, { window: { electron: {} } })
 mock.module('../stores', () => ({
@@ -57,15 +58,15 @@ mock.module('~/lib/orpc', () => ({
   },
 }))
 const sentToAgent: {
-  fallBack: () => Promise<unknown>
+  fallBack: () => Effect.Effect<unknown, unknown>
   fresh: boolean
   provider: { id: string }
 }[] = []
 mock.module('../agent/agent-transport', () => ({
-  saveAgentAnswer: () => Promise.resolve(),
+  saveAgentAnswer: () => Effect.void,
   sendToAgent: (turn: (typeof sentToAgent)[number]) => {
     sentToAgent.push(turn)
-    return new ReadableStream()
+    return Effect.succeed(new ReadableStream())
   },
 }))
 mock.module('../approval/auto-approval', () => ({ autoApprove: () => {} }))
@@ -123,7 +124,7 @@ test("an agent that can't answer hands the same turn to the server, naming itsel
     messages: [asked],
     trigger: 'submit-message',
   })
-  await sentToAgent[0]?.fallBack()
+  await Effect.runPromise(sentToAgent[0]?.fallBack() ?? Effect.void)
 
   expect(streamed).toEqual([
     expect.objectContaining({ fellBackFrom: ['agent-row'] }),

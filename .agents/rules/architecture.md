@@ -3,7 +3,7 @@
 | Topic | Rule |
 | --- | --- |
 | API layer | oRPC, not REST or tRPC (`api.md`). |
-| Effect | API code, module by module, and the app's query transport, Machine, sync, saved connections, device key, SQL runner and agent database tools (`core/agent`) on one runtime, `src/lib/runtime.ts` (`effect.md`); everything else stays on promises. |
+| Effect | API code, module by module, and the app's query transport, Machine, sync, saved connections, device key, SQL runner, agent database tools (`core/agent`) and agent hand-off (`modules/chat`) on one runtime, `src/lib/runtime.ts` (`effect.md`); everything else stays on promises. |
 | Client state | TanStack DB collections, not Zustand or React Context for data. `useLiveQuery({ query })`; `queryKey` only for `.fn.where`/opaque queries or a measured hot path. |
 | Cloud DB ORM | Drizzle (`packages/db`), not raw SQL or Prisma. |
 | Drizzle in Effect | `packages/drizzle-effect` (`drizzle-effect/pg`, one subpath entry per engine, no root entry): drizzle's Effect builders on the stable `pg` pool (its own TLS and `sslmode`) that Better Auth shares, not `@effect/sql-pg`, a promise `db.use` or drizzle's `drizzle-orm/postgres/effect` (its own RC wire client and a second pool). Publishable: no `@tamery/*` import (the caller hands in pool and relations only, no tuning options: sizing and timeouts are the pool's, unreported client errors go to its `error` event), `drizzle-orm`, `effect` and `pg` only as peers, released with `pnpm publish` (its README). |

@@ -178,7 +178,7 @@ const PROMPT_CACHE = {
 export interface ChatStepInput {
   abortSignal?: AbortSignal
   /** WARN: Asked before a fallback runs; `false` skips it, as when Tamery has no free paid slot. */
-  admit?: (provider: ChatProvider) => Promise<boolean>
+  admit?: (provider: ChatProvider) => Effect.Effect<boolean>
   auto?: boolean
   candidates: readonly [ChatCandidate, ...ChatCandidate[]]
   fast?: boolean
@@ -309,7 +309,9 @@ export const streamChatStep = async (data: ChatStepInput) => {
         return
       }
       tried = true
-      return (await (data.admit?.(attempt.candidate.provider) ?? true))
+      return (await Effect.runPromise(
+        data.admit?.(attempt.candidate.provider) ?? Effect.succeed(true)
+      ))
         ? { maxAttempts: attempts.length, model: attempt.model }
         : undefined
     }

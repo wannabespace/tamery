@@ -73,7 +73,7 @@ export const add = orpc
         : { key: input.key, provider: input.kind }
     if (
       key.provider === 'endpoint' &&
-      !(yield* Effect.promise(() => isPublicEndpoint(key.baseUrl)))
+      !(yield* isPublicEndpoint(key.baseUrl))
     ) {
       return yield* Effect.fail(errors.PRIVATE_ENDPOINT())
     }

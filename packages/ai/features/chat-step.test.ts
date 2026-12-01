@@ -177,7 +177,7 @@ const candidate = (
 
 const answer = async (
   candidates: [ChatCandidate, ...ChatCandidate[]],
-  admit?: (provider: ChatProvider) => Promise<boolean>,
+  admit?: (provider: ChatProvider) => Effect.Effect<boolean>,
   messages: AppUIMessage[] = [HI]
 ) => {
   calls.length = 0
@@ -258,7 +258,7 @@ describe('fallback', () => {
       ],
       (asked) => {
         admitted.push(asked.id)
-        return Promise.resolve(asked.kind !== 'tamery')
+        return Effect.succeed(asked.kind !== 'tamery')
       }
     )
 
