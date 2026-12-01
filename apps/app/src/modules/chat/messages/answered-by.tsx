@@ -19,7 +19,7 @@ export const AnsweredBy = ({
     <TooltipContent side="top">
       {fellBackFrom?.length
         ? `Answered by ${name} because ${fellBackFrom.join(', ')} couldn’t answer`
-        : `Answered by ${name}, the first provider in Settings → Providers that could answer`}
+        : `Answered by ${name}, the first provider in Settings → AI that could answer`}
     </TooltipContent>
   </Tooltip>
 )

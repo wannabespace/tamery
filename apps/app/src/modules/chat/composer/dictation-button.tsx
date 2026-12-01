@@ -8,6 +8,8 @@ import {
   TooltipTrigger,
 } from '@tamery/ui/components/tooltip'
 
+import { ShortcutKbd } from '~/core/keyboard/shortcut-kbd'
+
 import type { useDictation } from './dictation'
 
 export const DictationButton = ({
@@ -21,7 +23,7 @@ export const DictationButton = ({
   }
 
   return (
-    <Tooltip>
+    <Tooltip shortcut={<ShortcutKbd shortcut="chatDictate" />}>
       <TooltipTrigger
         render={
           <InputGroupButton
@@ -29,7 +31,7 @@ export const DictationButton = ({
             variant={dictation.isRecording ? 'destructive' : 'ghost-muted'}
             aria-label={label}
             aria-pressed={dictation.isRecording}
-            onClick={dictation.isRecording ? dictation.stop : dictation.start}
+            onClick={() => dictation.toggle()}
           />
         }
       >

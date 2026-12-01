@@ -27,6 +27,7 @@ export const SHORTCUT_GROUPS: { shortcuts: ShortcutId[]; title: string }[] = [
       'queryLogger',
       'aiChat',
       'chatSendNow',
+      'chatDictate',
       'chatPreviousTurn',
       'chatNextTurn',
     ],

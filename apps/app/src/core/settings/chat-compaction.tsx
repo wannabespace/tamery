@@ -1,17 +1,13 @@
-import { MIN_COMPACT_AT } from '@tamery/ai/models/list'
 import {
   SettingsGroup,
   SettingsRow,
 } from '@tamery/ui/components/custom/settings-group'
-import {
-  NumberField,
-  NumberFieldGroup,
-  NumberFieldInput,
-} from '@tamery/ui/components/number-field'
 import { toast } from 'sonner'
 
 import { authClient } from '~/lib/auth'
 import { posthog } from '~/lib/posthog'
+
+import { CompactAtField } from './compact-at-field'
 
 export const ChatCompaction = () => {
   const { data: session } = authClient.useSession()
@@ -24,15 +20,13 @@ export const ChatCompaction = () => {
     <SettingsGroup title="Chats">
       <SettingsRow
         title="Compact at"
-        description="Tokens a chat reaches before its earlier messages are summarized, up to 80% of the model's window. Empty compacts at 80%. A chat can set its own."
+        description="Tokens a chat reaches before its earlier messages are summarized, from 50,000 up to 80% of the model's window. Empty uses 80%."
       >
-        <NumberField
-          size="sm"
+        <CompactAtField
           className="w-32"
-          defaultValue={current ?? undefined}
-          min={MIN_COMPACT_AT}
-          step={10_000}
-          onValueCommitted={async (next) => {
+          defaultValue={current}
+          placeholder="80%"
+          onCommit={async (next) => {
             if (next === current) {
               return
             }
@@ -46,11 +40,7 @@ export const ChatCompaction = () => {
               toast.error(error.message)
             }
           }}
-        >
-          <NumberFieldGroup>
-            <NumberFieldInput aria-label="Compact at" placeholder="80%" />
-          </NumberFieldGroup>
-        </NumberField>
+        />
       </SettingsRow>
     </SettingsGroup>
   )

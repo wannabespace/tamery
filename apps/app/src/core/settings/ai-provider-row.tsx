@@ -123,6 +123,16 @@ export const ProviderRow = ({
         items={items}
         render={
           <SettingsRow
+            start={
+              <IconButton
+                icon={DragDropVerticalIcon}
+                label="Drag to reorder"
+                size="icon-xs"
+                variant="ghost-muted"
+                className={cn(isFirst && isLast && 'invisible')}
+                onPointerDown={(pointer) => dragControls.start(pointer)}
+              />
+            }
             icon={<ProviderIcon provider={provider} />}
             iconVariant="avatar"
             title={
@@ -132,13 +142,6 @@ export const ProviderRow = ({
           />
         }
       >
-        <IconButton
-          icon={DragDropVerticalIcon}
-          label="Drag to reorder"
-          size="icon-xs"
-          variant="ghost-muted"
-          onPointerDown={(pointer) => dragControls.start(pointer)}
-        />
         <Switch
           size="sm"
           aria-label={`Use ${name}`}

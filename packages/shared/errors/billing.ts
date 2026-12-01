@@ -20,7 +20,7 @@ export class AiBudgetSpent extends error('AI_BUDGET_SPENT', {
 }
 
 const KEEP_GOING =
-  'To keep going now, subscribe to Pro to use its AI budget and credits, or add your own key in Settings → Providers.'
+  'To keep going now, subscribe to Pro to use its AI budget and credits, or add your own key under Your providers in Settings → AI.'
 
 const FREE_CHAT_SPENT_MESSAGES = {
   paused: `Free AI replies are paused for everyone until 00:00 UTC. ${KEEP_GOING}`,
@@ -35,7 +35,7 @@ export class FreeChatSpent extends AiBudgetSpent {
 
 export class NoAiProvider extends error('NO_AI_PROVIDER', {
   message:
-    'None of your AI providers can answer here. Turn one on or add one in Settings → Providers, or buy Tamery credits.',
+    'None of your AI providers can answer here. Turn one on or add one in Settings → AI, or buy Tamery credits.',
 }) {
   static readonly status = 403
 }

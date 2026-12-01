@@ -136,7 +136,7 @@ export const useDictation = (onText: (text: string) => void) => {
     },
     isRecording,
     isTranscribing: transcribe.isPending,
-    start,
-    stop: () => stopRecording(recorder.current),
+    toggle: () =>
+      recorder.current ? stopRecording(recorder.current) : start(),
   }
 }

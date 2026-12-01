@@ -26,6 +26,11 @@ export const SHORTCUTS = {
     hotkeys: ['Mod+L'],
     title: 'New chat',
   },
+  chatDictate: {
+    description: 'Start or stop dictating into the message box.',
+    hotkeys: ['Mod+Shift+D'],
+    title: 'Dictate',
+  },
   chatNextTurn: {
     description:
       'In a chat with the messages focused, scroll to the next question and its answer.',
