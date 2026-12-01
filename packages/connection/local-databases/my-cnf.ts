@@ -60,7 +60,7 @@ const unquote = (value: string) => {
   )
 }
 
-// WARN: MySQL's rules, not INI: # outside quotes ends a line, ; mid-line and the words true/false/null are part of a value, escapes follow MySQL, and a later option wins across [client] and [mysql], as in the mysql client.
+// WARN(engine): MySQL's rules, not INI: # outside quotes ends a line, ; and true/false/null belong to a value, and a later option wins across [client] and [mysql].
 const readOptions = (contents: string) => {
   const options = new Map<string, string | true>()
   let group: string | null = null

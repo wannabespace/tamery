@@ -38,7 +38,7 @@ type Tool = 'pg_dump' | 'psql'
 const BUNDLED_TOOLS = path.join(process.resourcesPath, 'postgres', 'bin')
 
 const POSTGRES_17 = 170_000
-// WARN: pg_dump 17+ writes this into every dump's header, and older servers refuse the whole transaction over it.
+// WARN(engine): pg_dump 17+ writes this into every dump's header, and older servers refuse the whole transaction over it.
 const TRANSACTION_TIMEOUT = Buffer.from('SET transaction_timeout = 0;')
 const HEADER_BYTES = 4096
 const COMMIT = Buffer.from('COMMIT;\n')
@@ -65,13 +65,13 @@ const listenLocally = Effect.fn(function* listenLocally(tunnel: Forwarding) {
   return (server.address() as AddressInfo).port
 })
 
-/** WARN: The app's pool connects first: it opens the tunnel, asks about unknown host keys and settles the TLS fallback the tools reuse. */
+/** WARN(race): The app's pool connects first, as it opens the tunnel, asks about unknown host keys and settles the TLS fallback the tools reuse. */
 const openEndpoint = Effect.fn(function* openEndpoint(
   connectionString: string
 ) {
   const { database, host, password, port, searchParams, user } =
     getDriverConfig(connectionString)
-  // WARN: libpq takes a key passphrase only from a connection string or service file, which would put it in argv or on disk.
+  // WARN(security): libpq takes a key passphrase only from a connection string or service file, which would put it in argv or on disk.
   if (searchParams.get('sslpassword')) {
     return yield* new CopyFailed({
       message:
@@ -87,7 +87,7 @@ const openEndpoint = Effect.fn(function* openEndpoint(
     try: () =>
       pool.query<{ server_version_num: string }>('SHOW server_version_num'),
   })
-  // WARN: pg_control_system() is 9.6+, and a provider may revoke it.
+  // WARN(engine): pg_control_system() is 9.6+, and a provider may revoke it.
   const identity = yield* Effect.tryPromise({
     catch: copyFailed,
     try: () =>
@@ -115,7 +115,7 @@ const openEndpoint = Effect.fn(function* openEndpoint(
       PGCONNECT_TIMEOUT: '30',
       PGDATABASE: database,
       PGHOST: host,
-      // WARN: libpq dials the address and still checks the certificate against the host.
+      // WARN(engine): libpq dials the address and still checks the certificate against the host.
       PGHOSTADDR: localPort ? '127.0.0.1' : undefined,
       PGPASSWORD: password,
       PGPORT: localPort ? String(localPort) : port?.toString(),
@@ -134,7 +134,7 @@ const openEndpoint = Effect.fn(function* openEndpoint(
 const toolPath = (tool: Tool) =>
   existsSync(BUNDLED_TOOLS) ? path.join(BUNDLED_TOOLS, tool) : tool
 
-// WARN: The listeners attach in the same tick as the spawn: a missing tool emits `error` on the next one, and an emitter without a listener throws.
+// WARN(race): The listeners attach in the same tick as the spawn, as a missing tool emits `error` on the next one and an emitter without a listener throws.
 const supervise = <Child extends ChildProcess & { stderr: Readable }>(
   tool: Tool,
   log: (line: string) => void,
@@ -195,7 +195,7 @@ const strip = (bytes: Buffer) => {
       ])
 }
 
-/** WARN: Holds the dump's end until pg_dump exits, so only a complete dump commits; any other end leaves psql's exit to roll it back. */
+/** WARN(race): Holds the dump's end until pg_dump exits, so only a complete dump commits and any other end leaves psql's exit to roll it back. */
 const commitAfter = (
   dumped: Deferred.Deferred<undefined, CopyFailed>,
   stripHeader: boolean
@@ -273,7 +273,8 @@ export const copyDatabase = Effect.fn(function* copyDatabase(
   )
   restore.child.stdin.write(
     [
-      // WARN: Not PGOPTIONS: PgBouncer refuses the startup `options` parameter. Before BEGIN, or a rollback resets them and the server keeps a dead client's locks for hours.
+      // WARN(engine): Not PGOPTIONS, as PgBouncer refuses the startup `options` parameter.
+      // WARN(race): Before BEGIN, or a rollback resets them and the server keeps a dead client's locks for hours.
       'SET tcp_keepalives_idle = 10;',
       'SET tcp_keepalives_interval = 5;',
       'SET tcp_keepalives_count = 3;',
@@ -286,7 +287,7 @@ export const copyDatabase = Effect.fn(function* copyDatabase(
       '',
     ].join('\n')
   )
-  // WARN: Fails fast: leaving the scope kills the other tool, which could otherwise wait forever (a dump blocked on a lock after the restore failed).
+  // WARN(race): Fails fast, as leaving the scope kills the other tool, which could otherwise wait forever on a lock after the restore failed.
   yield* Effect.all(
     [
       Deferred.await(restore.done),

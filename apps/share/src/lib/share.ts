@@ -14,7 +14,7 @@ export const SHARE_LOCKED = 'This table needs a password'
 
 const UNAVAILABLE = 'This table cannot be loaded right now.'
 
-// WARN: Throw, never return: as data it outlives invalidation under `staleTime: 'static'`; a fresh Error keeps proxy messages from the viewer.
+// WARN(contract): Throw, never return, as data outlives invalidation under `staleTime: 'static'`, and a fresh Error keeps proxy messages from the viewer.
 const failure = (
   error: { code: keyof typeof shareAccessErrors | 'UNAVAILABLE' } | null
 ) => {
@@ -24,7 +24,7 @@ const failure = (
   return new Error(error?.code === 'LOCKED' ? SHARE_LOCKED : UNAVAILABLE)
 }
 
-// WARN: Engines like SQLite return booleans as 1 and 0, which as text never check the box.
+// WARN(engine): Engines like SQLite return booleans as 1 and 0, which as text never check the box.
 const cellText = (value: unknown, kind: ColumnKind | null) => {
   if (value === null || value === undefined) {
     return null
@@ -83,7 +83,7 @@ const rememberUnlock = createServerFn({ method: 'POST' })
     unlockToken.set(data.id, data.token)
   })
 
-// WARN: Call from the browser, never a server function: the proxy locks out wrong guesses by the caller's address.
+// WARN(security): Call from the browser, never a server function, as the proxy locks out wrong guesses by the caller's address.
 export const unlockShare = async (data: {
   id: string
   password: string

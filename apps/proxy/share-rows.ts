@@ -39,7 +39,7 @@ const execute = (
     executor.execute({ ...args, queryId: crypto.randomUUID() })
   ).pipe(Effect.provide(Executors.get(dialect)))
 
-// WARN: The executor orders columns by each document's own keys, but a viewer reads rows positionally.
+// WARN(engine): The executor orders columns by each document's own keys, but a viewer reads rows positionally.
 const readMongoRows = Effect.fn(function* readMongoRows(read: ShareRead) {
   yield* assertReachable(read.connectionString)
   const pipeline = mongoPage({
@@ -70,7 +70,7 @@ const readShareRows = Effect.fn(function* readShareRows(read: ShareRead) {
   if (!isSqlDialect(dialect)) {
     return yield* readMongoRows(read)
   }
-  // WARN: A stored view is not re-validated here, and a SQL filter would run its author's text on the owner's database.
+  // WARN(security): A stored view is not re-validated here, and a SQL filter would run its author's text on the owner's database.
   if (view.filters.some((filter) => filter.ref.operator === 'sql')) {
     return yield* new SqlFilterInShare()
   }
@@ -99,7 +99,7 @@ const readShareRows = Effect.fn(function* readShareRows(read: ShareRead) {
 const make = Effect.gen(function* makeShareRows() {
   const context = yield* Effect.context<Executors>()
   const limiter = yield* RateLimiter.RateLimiter
-  // WARN: Viewers of one page join one read, so it runs under a signal only the last viewer to leave aborts; one viewer's own signal would fail the others when it leaves.
+  // WARN(race): Viewers of one page join one read, so only the last viewer to leave may abort it, or one viewer's signal would fail the others.
   const viewers = yield* RcMap.make({
     lookup: (_key: string) => Effect.abortSignal,
   })

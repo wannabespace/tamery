@@ -7,7 +7,7 @@ const withMessage = (message: string) => ({
   ),
 })
 
-/** WARN: Carries `KEYCHAIN_LOCKED_ERROR` as its message: `isKeychainLocked` matches it by message. */
+/** WARN(sync): Carries `KEYCHAIN_LOCKED_ERROR` as its message: `isKeychainLocked` matches it by message. */
 export class KeychainLocked extends Schema.TaggedError<KeychainLocked>()(
   'KeychainLocked',
   withMessage(KEYCHAIN_LOCKED_ERROR)

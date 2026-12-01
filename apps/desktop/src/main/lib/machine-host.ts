@@ -47,7 +47,7 @@ const store = createPrivateStore<{
   enabled: boolean
   publicUrl: string | null
   signedOutToken?: string
-  /** WARN: Kept across sign-out: sign-in starts the machine unless the user turned it off. */
+  /** WARN(contract): Kept across sign-out, as sign-in starts the machine unless the user turned it off. */
   turnedOff: boolean
   wrappedKey?: string
 }>({
@@ -60,7 +60,7 @@ export type MachineState =
   | { status: 'failed'; message: string }
   | { status: 'on'; registerError: string | null; url: string }
 
-/** WARN: Its own folder, never the CLI's: a `tamery logout` there must not sign this app's machine out. */
+/** WARN(contract): Its own folder, never the CLI's, so a `tamery logout` there never signs this app's machine out. */
 const getConfigDir = () => path.join(app.getPath('userData'), 'machine')
 
 const getVaultKey = Effect.gen(function* getVaultKey() {
@@ -86,7 +86,7 @@ const askApproval = ({ code, label }: { code: string; label: string }) =>
   Effect.suspend(() => {
     const parent =
       BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
-    // WARN: No window, no box: macOS runs a box without a parent synchronously, blocking main until answered and ignoring `signal`. Declined, the browser asks again once a window is open.
+    // WARN(engine): macOS runs a box without a parent synchronously, blocking main and ignoring `signal`, so with no window decline and let the browser ask again.
     if (!parent) {
       return Effect.succeed(false)
     }
@@ -142,7 +142,7 @@ const replies = (worker: UtilityProcess) =>
     )
   })
 
-/** WARN: Its finalizer resolves once the process exited, so a restart never finds the port still taken. */
+/** WARN(race): Its finalizer resolves once the process exited, so a restart never finds the port still taken. */
 const forkWorker = Effect.acquireRelease(
   Effect.sync(() => {
     const worker = utilityProcess.fork(
@@ -151,7 +151,7 @@ const forkWorker = Effect.acquireRelease(
       {
         env: {
           ...process.env,
-          // WARN: A utility process ignores `execArgv: ['--use-system-ca']`; without the keychain its `fetch` refuses portless's dev CA.
+          // WARN(engine): A utility process ignores `execArgv: ['--use-system-ca']`, and without the keychain its `fetch` refuses portless's dev CA.
           NODE_USE_SYSTEM_CA: '1',
           TAMERY_CONFIG_DIR: getConfigDir(),
         },
@@ -176,10 +176,10 @@ const make = Effect.gen(function* makeMachineHost() {
   let state: MachineState = { status: 'off' }
   let id: string | null = null
   const running = yield* FiberHandle.make()
-  /** WARN: `start` awaits the keychain before it holds the process, so a change running alongside would fork a second one. */
+  /** WARN(race): `start` awaits the keychain before it holds the process, so a change running alongside would fork a second one. */
   const turn = yield* Semaphore.make(1)
 
-  /** WARN: Synchronous, so the snapshots every window receives arrive in the order main changed them. */
+  /** WARN(race): Synchronous, so the snapshots every window receives arrive in the order main changed them. */
   const getStatus = () => ({
     enabled: store.get('enabled'),
     id,
@@ -325,7 +325,7 @@ const make = Effect.gen(function* makeMachineHost() {
           return getStatus()
         })
       ),
-    /** WARN: On sign-out, before anything else: the pairings, secrets, account and address it kept belong to the account leaving. */
+    /** WARN(security): On sign-out, before anything else, as the pairings, secrets, account and address it kept belong to the account leaving. */
     forget: (token: string | null) =>
       Effect.suspend(() => {
         if (token) {
@@ -405,7 +405,7 @@ const make = Effect.gen(function* makeMachineHost() {
         return Effect.andThen(stop, Effect.sync(getStatus))
       })
     ),
-    /** WARN: Resolves once the worker listens or failed: a turn waiting on startup would hold sign-out and Turn off behind it. */
+    /** WARN(race): Resolves once the worker listens or failed, as a turn waiting on startup would hold sign-out and Turn off behind it. */
     turnOn: Effect.fn(function* turnOn(account: VaultAccount) {
       const ready = yield* turn.withPermit(
         Effect.gen(function* switchOn() {

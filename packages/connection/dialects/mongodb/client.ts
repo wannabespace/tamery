@@ -16,7 +16,7 @@ const require = createRequire(import.meta.url)
 
 export const mongodb = require('mongodb') as typeof Mongo
 
-// WARN: Its ESM wrapper loses every export under Bun, so it loads through `require`.
+// WARN(engine): Its ESM wrapper loses every export under Bun, so it loads through `require`.
 export const { parse: parseShellValue } =
   require('@mongodb-js/shell-bson-parser') as typeof ShellParser
 
@@ -35,7 +35,7 @@ const openClient = Effect.fn(function* openClient(connectionString: string) {
       String(DEFAULT_SERVER_SELECTION_TIMEOUT_MS)
     )
   }
-  // WARN: The driver dials every member itself, so a tunnel or the proxy's guard must be a SOCKS proxy, not one forwarded socket.
+  // WARN(engine): The driver dials every member itself, so a tunnel or the proxy's guard must be a SOCKS proxy, not one forwarded socket.
   const proxy =
     tunnel && (yield* socksProxy((target) => tunnel.socketTo(target)))
   const client = yield* driverCall(Dialect.MongoDB, () =>

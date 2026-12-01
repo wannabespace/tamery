@@ -15,7 +15,7 @@ export const revokePrivilegeQuery = (target: PrivilegeTarget) =>
       duckdb: unsupported('Privileges'),
       mongodb: unsupported('Privileges'),
       mssql: unsupported('Privileges'),
-      // WARN: MySQL keeps GRANT OPTION per database or table, not per privilege: revoking the last privilege leaves it as a USAGE row.
+      // WARN(engine): MySQL keeps GRANT OPTION per database or table, not per privilege: revoking the last privilege leaves it as a USAGE row.
       mysql: async (db) => {
         const revoke = (privilege: string) =>
           sql`REVOKE ${privilegeOn({ ...target, privilege })} FROM ${getAccount(target.grantee)}`.execute(

@@ -91,7 +91,6 @@ const dataPartText = (part: DataUIPart<ChatDataParts>) => {
 
 const FILE_TOKENS = 1500
 
-// WARN: A file's data URL is base64, never read as text: counting it would drop the whole history to fit one screenshot.
 export const estimateTokens = (message: AppUIMessage) =>
   message.parts.reduce(
     (sum, part) =>
@@ -100,7 +99,7 @@ export const estimateTokens = (message: AppUIMessage) =>
     0
   )
 
-/** WARN: Cut on a user turn: providers expect the transcript to open with one. */
+/** WARN(engine): Providers expect the transcript to open with a user turn. */
 const fitContext = (messages: AppUIMessage[], budget: number) => {
   let total = messages.reduce(
     (sum, message) => sum + estimateTokens(message),
@@ -127,7 +126,7 @@ export const toModelMessages = (messages: AppUIMessage[]) =>
     tools: chatTools,
   })
 
-/** WARN: Needed on both the system message (caches tools and instructions) and the request (breakpoint at the last message). */
+/** WARN(engine): Needed on both the system message, which caches tools and instructions, and the request, which sets the breakpoint at the last message. */
 const PROMPT_CACHE = {
   anthropic: { cacheControl: { type: 'ephemeral' } },
   openrouter: { cacheControl: { type: 'ephemeral' } },

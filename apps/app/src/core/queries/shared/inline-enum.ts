@@ -38,7 +38,7 @@ const unescape = (text: string) =>
 const escape = (value: string, escaped: RegExp) =>
   value.replaceAll(escaped, (char) => `\\${escapeLetters.get(char) ?? char}`)
 
-// WARN: Each catalog escapes exactly these, so an unchanged type respells character for character.
+// WARN(engine): Each catalog escapes exactly these, so an unchanged type respells character for character.
 const mysqlEscapedRegex = /[\\\n\r\0]/gu
 const clickhouseEscapedRegex = /[\\'\b\f\n\r\t\0]/gu
 
@@ -93,7 +93,7 @@ export const clickhouseEnum: InlineEnum = {
     clickhouseEnumRegex.test(columnType)
       ? clickhouseEnumEntries(columnType).map((entry) => entry.value)
       : null,
-  // WARN: ClickHouse refuses renumbering a stored value, and the catalog lists values by number, so every save would read as a change.
+  // WARN(engine): ClickHouse refuses renumbering a stored value, and the catalog lists values by number, so every save would read as a change.
   spell: (values, previous) => {
     const kept = new Map(
       clickhouseEnumRegex.test(previous)

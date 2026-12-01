@@ -89,7 +89,7 @@ const readSet = async (
     }
     return { affectedRows: NO_ROW_COUNT, columns: result.columnNames(), rows }
   } finally {
-    // WARN: A result left unread blocks its connection's next statement.
+    // WARN(engine): A result left unread blocks its connection's next statement.
     result.closeSync()
   }
 }

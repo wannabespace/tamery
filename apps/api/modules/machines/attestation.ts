@@ -3,7 +3,6 @@ import { Context, Effect, Layer } from 'effect'
 
 const ATTESTATION_TTL_S = 2 * 60
 
-/** WARN: Keyed by origin too: a relay at another URL would get a nonce the real machine attested. */
 const key = (nonce: string, origin: string) =>
   `machine-attestation:${origin}:${nonce}`
 
@@ -11,7 +10,7 @@ const make = Effect.gen(function* makeMachineAttestations() {
   const { client: redis } = yield* NodeRedis.NodeRedis
 
   return {
-    /** WARN: `NX`: whoever learns a live nonce must not overwrite whom it vouches for. */
+    /** WARN(security): `NX`: whoever learns a live nonce must not overwrite whom it vouches for. */
     set: (nonce: string, origin: string, userId: string) =>
       Effect.promise(() =>
         redis.set(key(nonce, origin), userId, {

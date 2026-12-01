@@ -49,7 +49,7 @@ export const alterPolicyQuery = ({
         db.transaction().execute(async (tx) => {
           const policyName = sql.id(target.schema, target.name)
 
-          // WARN: One predicate per kind and operation: drop a changed one before adding its replacement.
+          // WARN(engine): One predicate per kind and operation: drop a changed one before adding its replacement.
           if (dropped.length > 0) {
             await sql`ALTER SECURITY POLICY ${policyName} ${sql.join(dropped.map(policyPredicate.drop))}`.execute(
               tx

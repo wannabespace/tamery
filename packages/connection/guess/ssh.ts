@@ -123,7 +123,7 @@ export const guessSsh = (
     command = match
     rest.push(
       ...match.assignments,
-      // WARN: Not a bare re-join (splits a quoted argument again) nor shell-quote's `quote` (escapes `:@?=`, which the URL and env readers then miss).
+      // WARN(engine): Not a bare re-join (splits a quoted argument again) nor shell-quote's `quote` (escapes `:@?=`, which the URL and env readers then miss).
       ...commands
         .toSpliced(commandAt, 1)
         .map((words) =>

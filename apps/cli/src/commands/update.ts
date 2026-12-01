@@ -18,7 +18,7 @@ import { Updates } from '../update-check'
 const UPDATE_TIMEOUT_MS = 30_000
 const isWindows = process.platform === 'win32'
 const fromScript = installer === 'shell' || installer === 'powershell'
-/** WARN: Sync with `INSTALL_DIR` in `apps/main/public/cli/install.sh` and `$dir` in `install.ps1`. */
+/** WARN(sync): Sync with `INSTALL_DIR` in `apps/main/public/cli/install.sh` and `$dir` in `install.ps1`. */
 const SCRIPT_BINARY = path.join(
   os.homedir(),
   '.tamery',
@@ -26,7 +26,7 @@ const SCRIPT_BINARY = path.join(
   isWindows ? 'tamery.exe' : 'tamery'
 )
 
-/** WARN: `curl … | sh` exits 0 when curl fails; npm's `.ps1` shims fail under PowerShell's default execution policy. */
+/** WARN(engine): `curl … | sh` exits 0 when curl fails, and npm's `.ps1` shims fail under PowerShell's default execution policy. */
 const install = Effect.fn(function* install(command: string, version: string) {
   const spawn = (args: string[], stdin: Response | 'inherit' = 'inherit') =>
     Effect.tryPromise({
@@ -64,7 +64,7 @@ const install = Effect.fn(function* install(command: string, version: string) {
   )
 })
 
-/** WARN: Windows can't delete a running .exe; renaming it beside the global `node_modules` keeps it on the same drive. */
+/** WARN(engine): Windows can't delete a running .exe, and renaming it beside the global `node_modules` keeps it on the same drive. */
 const moveRunningBinaryAside = () => {
   if (!isWindows || fromScript) {
     return Effect.succeed(null)

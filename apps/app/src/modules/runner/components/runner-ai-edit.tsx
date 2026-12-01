@@ -256,7 +256,7 @@ export const useAiEdit = ({
     }
     const { domNode, root } = renderWithRoot(element)
     domNode.style.zIndex = '10'
-    // WARN: Monaco marks every view zone aria-hidden, so the card lives in an overlay widget.
+    // WARN(engine): Monaco marks every view zone aria-hidden, so the card lives in an overlay widget.
     const widget = {
       getDomNode: () => domNode,
       getId: () => 'tamery.ai-edit',

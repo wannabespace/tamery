@@ -30,7 +30,7 @@ const openClient = Effect.fn(function* openClient(connectionString: string) {
     Promise.resolve(
       clickhouse.createClient({
         clickhouse_settings: { date_time_output_format: 'iso' },
-        // WARN: The agent's own host and port: a URL without a port means 80 or 443 to the client, never 8123.
+        // WARN(engine): The agent's own host and port: a URL without a port means 80 or 443 to the client, never 8123.
         ...(tunnel && {
           http_agent:
             url.protocol === 'https:'

@@ -31,7 +31,6 @@ export const generateNextPrompt = (data: {
   const answered = data.messages.at(-1)
   const question = asked ? textFromMessage(asked) : ''
   const answer = answered?.role === 'assistant' ? textFromMessage(answered) : ''
-  // WARN: The model suggests pressing a waiting change's or question's button however it is told not to.
   const leavesWaiting = answered?.parts.some(
     (part) =>
       ((part.type === 'tool-execute' || part.type === 'tool-ask_user') &&

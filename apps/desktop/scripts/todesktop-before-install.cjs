@@ -6,7 +6,8 @@ module.exports = async function toDesktopBeforeInstall({
   pkgJson,
   appDir,
 }) {
-  // WARN: The root isn't uploaded: keep allowBuilds in sync with it (pnpm fails on unlisted builds); cpu-features out (Electron Builder rebuilds it too early); hoisted (Node's ESM can't follow symlinks in app.asar); both CPUs for per-CPU prebuilds.
+  // WARN(sync): Keep allowBuilds in sync with the root `pnpm-workspace.yaml`, which isn't uploaded, as pnpm fails on unlisted builds.
+  // WARN(engine): cpu-features stays out because Electron Builder rebuilds it too early, and hoisted because Node's ESM can't follow symlinks in app.asar.
   await writeFile(
     path.join(appDir, 'pnpm-workspace.yaml'),
     `packages:

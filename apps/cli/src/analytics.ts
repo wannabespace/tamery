@@ -14,7 +14,7 @@ const make = Effect.gen(function* makeAnalytics() {
   const vault = yield* Vault
   let client: PostHog | null = null
   return {
-    /** WARN: Enums and counts only, never names, SQL, values or error messages (privacy policy). */
+    /** WARN(security): Enums and counts only, never names, SQL, values or error messages (privacy policy). */
     capture: (
       event: string,
       properties: Record<string, boolean | number | string | null>

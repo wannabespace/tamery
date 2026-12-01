@@ -19,7 +19,6 @@ export const requirePermission = (path: Permission) =>
       )
     )
 
-// WARN: Only where the check must run before a later middleware (`paidAiMiddleware` takes a paid slot) or the handler is a generator; elsewhere call `requirePermission` in the handler.
 export const requirePermissionMiddleware = (path: Permission) =>
   os
     .$context<WithEffectContext<typeof permissions.Tag.Identifier>>()

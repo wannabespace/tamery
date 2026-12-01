@@ -11,7 +11,7 @@ import { runnerTransaction } from './transaction'
 
 const RUN_SLOT = '\u00A0'.repeat(8)
 export const RUN_SLOT_GAP = 12
-// WARN: Keep in sync with the kit button's `icon-2xs` height.
+// WARN(sync): Keep in sync with the kit button's `icon-2xs` height.
 const RUN_BUTTON_HEIGHT = 20
 const RUN_SLOT_CLASS = 'sql-run-slot'
 
@@ -148,7 +148,7 @@ export const useStatementBand = (
     const cursorListener = codeEditor.onDidChangeCursorSelection(paint)
     const scrollListener = codeEditor.onDidScrollChange(paint)
     const layoutListener = codeEditor.onDidLayoutChange(paint)
-    // WARN: View zones shift lines without a cursor, scroll or layout event.
+    // WARN(engine): View zones shift lines without a cursor, scroll or layout event.
     const sizeListener = codeEditor.onDidContentSizeChange(paint)
     let hadGhost = false
     const ghostObserver = new MutationObserver(() => {
@@ -162,7 +162,7 @@ export const useStatementBand = (
     })
     const root = codeEditor.getDomNode()
     if (root) {
-      // WARN: No `attributes`: the caret blink rewrites a style attribute twice a second.
+      // WARN(engine): No `attributes`: the caret blink rewrites a style attribute twice a second.
       ghostObserver.observe(root, {
         characterData: true,
         childList: true,

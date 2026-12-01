@@ -19,7 +19,6 @@ import { useRetryOnRouteChange } from './use-retry-on-route-change'
 export const ConnectionError = (props: ErrorComponentProps) => {
   const queryErrors = useQueryErrorResetBoundary()
   const retry = () => {
-    // WARN: A failed query stays failed for an error boundary until its reset boundary lets it retry.
     queryErrors.reset()
     props.reset()
   }

@@ -14,7 +14,7 @@ interface FieldType {
   position: number
 }
 
-/** WARN: BSON's internal Timestamp would read as a date column; it edits as Extended JSON. */
+/** WARN(engine): BSON's internal Timestamp would read as a date column; it edits as Extended JSON. */
 const AS_JSON = new Set(['null', 'timestamp'])
 
 const fieldTypeOf = (types: FieldType[]) => {
@@ -75,7 +75,7 @@ const collectionColumns = async (
     }))
     .toSorted((a, b) => a.position - b.position || a.id.localeCompare(b.id))
     .map(({ position: _position, ...column }) => column)
-  // WARN: An empty collection samples no documents, so _id never surfaces; without it the first insert is unreachable.
+  // WARN(engine): An empty collection samples no documents, so _id never surfaces; without it the first insert is unreachable.
   return columns.some((column) => column.id === ID_FIELD)
     ? columns
     : [idColumn(schema, table), ...columns]

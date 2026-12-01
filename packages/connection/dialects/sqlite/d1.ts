@@ -48,12 +48,12 @@ const toStatements = (texts: string[], values: SqliteValue[]) => {
   return texts.map((sql): D1Statement => ({ params, sql }))
 }
 
-// WARN: `diagnose.ts` beside this file matches this text, with or without the code.
+// WARN(sync): `diagnose.ts` beside this file matches this text, with or without the code.
 const D1_TRANSPORT_ERROR = 'fetch failed'
 
 const SOCKET_CODE = /^(?:E[A-Z]+|EAI_[A-Z]+|UND_ERR_[A-Z_]+)$/u
 
-// WARN: Node puts the code in the cause (an AggregateError for dual-stack), Bun on the error itself, and the desktop worker forwards only the message.
+// WARN(engine): Node puts the code in the cause (an AggregateError for dual-stack), Bun on the error itself, and the desktop worker forwards only the message.
 const socketCode = (error: unknown) => {
   const cause = error instanceof Error ? error.cause : undefined
   return [error, ...(cause instanceof AggregateError ? cause.errors : [cause])]
@@ -98,7 +98,7 @@ const send = async (
         .replace(SQLITE_CODE_SUFFIX, '')
         .replace(BARE_OFFSET, ' (at offset $<offset>)')
     )
-    // WARN: The code leaves the text here, so it rides as fields for `toDriverError`.
+    // WARN(sync): The code leaves the text here, so it rides as fields for `toDriverError`.
     throw Object.assign(
       new Error(
         messages.join('\n') || `Cloudflare answered ${response.status}`

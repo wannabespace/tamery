@@ -14,7 +14,7 @@ export type ConfirmHostKey = (
   question: HostKeyQuestion
 ) => Effect.Effect<boolean, HostKeyPromptFailed>
 
-// WARN: The answer is a reference, not a service: it belongs to whoever opens the tunnel (a window, a terminal), and the default refuses.
+// WARN(contract): Whoever opens the tunnel (a window, a terminal) provides the answer; without it every unknown key is refused.
 export const HostKeyPrompt = Context.Reference<ConfirmHostKey>(
   'connection/HostKeyPrompt',
   {
@@ -22,7 +22,7 @@ export const HostKeyPrompt = Context.Reference<ConfirmHostKey>(
   }
 )
 
-// WARN: No host or user: ~/.ssh/config resolves them, and these reach the AI diagnosis, which redacts only what the form holds.
+// WARN(security): No host or user: ~/.ssh/config resolves them, and these reach the AI diagnosis, which redacts only what the form holds.
 export const HOST_KEY_REFUSALS: Record<
   Exclude<HostKeyStatus, 'known'>,
   string
@@ -37,9 +37,9 @@ const getId = (name: string, encoded: string) => `${name} ${encoded}`
 
 const make = Effect.gen(function* makeHostKeyTrust() {
   const file = yield* KnownHostsFile
-  // WARN: A read-only known_hosts keeps no trusted key, so without this a tunnel reopening mid-query would prompt again.
+  // WARN(engine): A read-only known_hosts keeps no trusted key, so without this a tunnel reopening mid-query would prompt again.
   const trustedThisRun = yield* Ref.make(HashSet.empty<string>())
-  // WARN: Only the answer in flight is shared, so racing connects to one host ask once; a declined key is asked again next time.
+  // WARN(race): Only the answer in flight is shared, so racing connects to one host ask once; a declined key is asked again next time.
   const asking = yield* Cache.make({
     capacity: 100,
     lookup: Effect.fn(function* ask({
@@ -67,7 +67,7 @@ const make = Effect.gen(function* makeHostKeyTrust() {
   })
 
   return {
-    // WARN: Security: a key trusted this run only stands in for a missing entry; a changed or revoked one still refuses it.
+    // WARN(security): A key trusted this run only stands in for a missing entry; a changed or revoked one still refuses it.
     check: Effect.fn(function* check(
       known: string,
       name: string,

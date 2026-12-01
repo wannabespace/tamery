@@ -31,7 +31,7 @@ const PRIMARY_CODE_BITS = 256
 
 const CODE_IN_TEXT = /\b(?<code>SQLITE_[A-Z_]+)\b/u
 
-// WARN: SQLite answers both with the bare SQLITE_ERROR, so only the text tells them apart.
+// WARN(engine): SQLite answers both with the bare SQLITE_ERROR, so only the text tells them apart.
 const SYNTAX_FAILURE = /syntax error|incomplete input/u
 const MISSING_OBJECT =
   /\bno such (?:column|function|index|module|table|view)\b/u

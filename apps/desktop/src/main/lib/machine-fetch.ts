@@ -1,6 +1,6 @@
 import { MACHINE_RPC_PATH } from '@tamery/shared/ports'
 
-/** WARN: The packaged `file:` page sends `Origin: null`, which the machine refuses; only machine RPC URLs, so no window can make main fetch anything else. */
+/** WARN(security): Only machine RPC URLs, so no window can make main fetch anything else. */
 export const machineFetch = async (request: {
   url: string
   method: string

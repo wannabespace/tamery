@@ -92,7 +92,7 @@ export const spawnSubagent = async ({
       } else if (message.parts.some(awaitsUser)) {
         setSubagentStatus(chatId, 'waiting')
       } else if (!lastStep(message).some(isToolUIPart)) {
-        // WARN: Send the subagent's queue before it reports, or its answer never reaches the parent; the chat view may be closed.
+        // WARN(race): Send the subagent's queue before it reports, or its answer never reaches the parent; the chat view may be closed.
         const [next, ...rest] = chatQueueStore(chatId).get()
         if (next) {
           chatQueueStore(chatId).set(rest)

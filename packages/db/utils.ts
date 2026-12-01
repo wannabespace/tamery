@@ -4,7 +4,6 @@ import { Result } from 'effect'
 
 import { env } from './env'
 
-// WARN: Never decrypt with the current key alone: rows written before a rotation would stop opening.
 export const resolveKeyring = (secrets: string) => {
   const { all, current } = parseKeyring(secrets)
 

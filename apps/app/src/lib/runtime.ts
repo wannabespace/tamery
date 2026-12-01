@@ -4,7 +4,7 @@ import { RunnerRuns } from '~/modules/runner/lib/runs'
 
 import { DeviceEncryption } from './device-encryption'
 
-// WARN: Built from a dynamic import: the transport reads the collections, and the collections' sync handlers run on this runtime, so a static import closes a cycle.
+// WARN(race): A dynamic import: the transport reads the collections, whose sync handlers run on this runtime, so a static import closes a cycle.
 const queryTransportLayer = Layer.unwrap(
   Effect.promise(() => import('~/core/runtime/dialects/transport')).pipe(
     Effect.map(({ QueryTransport }) => QueryTransport.layer)

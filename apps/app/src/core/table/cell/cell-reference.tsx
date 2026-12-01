@@ -24,11 +24,12 @@ import type { Column } from './utils'
 
 const PREVIEW_CHARS = 40
 const DATE_LIKE = /^\d{4}-\d{2}-\d{2}/u
-// WARN: Hex-only text is an id, not something a person named.
-const NAMED = /[g-z]/iu
+const NON_HEX_LETTER = /[g-z]/iu
 
 const isNamed = (value: unknown): value is string =>
-  typeof value === 'string' && NAMED.test(value) && !DATE_LIKE.test(value)
+  typeof value === 'string' &&
+  NON_HEX_LETTER.test(value) &&
+  !DATE_LIKE.test(value)
 
 const rowPreview = (row: Record<string, unknown>, key: string) =>
   Object.entries(row)
@@ -42,7 +43,6 @@ const LOADING_ROWS = 4
 
 type Row = Record<string, unknown>
 
-/** WARN: cmdk highlights the first item, so the current value leads an untouched edit and Enter keeps it. */
 const leadWithCurrent = ({
   fetched,
   key,
@@ -196,7 +196,7 @@ export const CellReference = ({
       variant="transparent"
       shouldFilter={false}
       loop
-      // WARN: cmdk drops its highlight when the highlighted item unmounts beside others (new results), leaving Enter dead.
+      // WARN(engine): cmdk drops its highlight when the highlighted item unmounts beside others (new results), leaving Enter dead.
       value={highlightedKey}
       onValueChange={setHighlighted}
       aria-label={`Value of ${column.id}`}

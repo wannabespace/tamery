@@ -5,7 +5,7 @@ const UNUSED_LANGUAGE =
   /^\.\/languages\/(?:features\/(?:css|html|typescript)|definitions\/(?!xml\/)[^/]+)\/register\.js$/u
 const NO_LANGUAGE = '\0tamery-monaco-no-language'
 
-// WARN: Drops every stock language but JSON and XML: allow a new one here and in optimizeDeps, or dev keeps what production drops.
+// WARN(sync): Drops every stock language but JSON and XML: allow a new one here and in optimizeDeps in apps/app/vite.config.ts, or dev keeps what production drops.
 export const dropUnusedMonacoLanguages = (): Plugin => ({
   enforce: 'pre',
   load: (id) => (id === NO_LANGUAGE ? 'export {}' : null),

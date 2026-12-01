@@ -39,7 +39,7 @@ const query = createQuery({
         .select([
           'database',
           'table',
-          // WARN: `name` is "<policy> ON <db>.<table>"; DROP takes the short name.
+          // WARN(engine): `name` is "<policy> ON <db>.<table>"; DROP takes the short name.
           'short_name as name',
           'is_restrictive',
           'select_filter',

@@ -7,7 +7,7 @@ const PAIR =
 const QUOTE_CLOSERS: Record<string, string> = { '"': '"', "'": "'", '{': '}' }
 const SERVER = /^(?:\w+:)?(?<host>[^,\\]*)(?:\\[^,]*)?(?:,(?<port>\d+))?/u
 
-// WARN: Not `SSL Mode`: Npgsql uses it too.
+// WARN(engine): Not `SSL Mode`: Npgsql uses it too.
 const MYSQL_KEYS = ['allowpublickeyretrieval', 'allowuservariables']
 const MSSQL_KEYS = [
   'datasource',
@@ -99,7 +99,7 @@ export const guessAdo = (text: string): DatabaseGuess | null => {
       driver.test(pairs.get('driver') ?? '')
     )?.[1] ??
     (has(MYSQL_KEYS) ? ConnectionType.MySQL : undefined) ??
-    // WARN: SQL Server has no `Host` key, and Npgsql shares `Trust Server Certificate`.
+    // WARN(engine): SQL Server has no `Host` key, and Npgsql shares `Trust Server Certificate`.
     (has(MSSQL_KEYS) && !pairs.has('host') ? ConnectionType.MSSQL : undefined)
   return { format: 'ado', parts: { ...parts, type } }
 }

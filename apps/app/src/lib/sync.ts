@@ -59,7 +59,7 @@ const createSyncTracker = () => {
   }
 }
 
-// WARN: Every persisted collection must pass this one version, or they reset each other's tables; bumping it wipes local data.
+// WARN(contract): Every persisted collection must pass this one version, or they reset each other's tables; bumping it wipes local data.
 export const PERSISTED_SCHEMA_VERSION = 2
 
 export type SyncMessage<T> =
@@ -112,7 +112,7 @@ export const syncCollectionOptions = <T extends { updatedAt: Date }>(
           write({ key: item.key, type: 'delete' })
           return
         }
-        // WARN: Always an upsert: `push` may already have written the row, and a differing `insert` throws DuplicateKeySyncError.
+        // WARN(race): Always an upsert: `push` may already have written the row, and a differing `insert` throws DuplicateKeySyncError.
         write({ type: 'update', value: item.value })
         tracker.markSynced(config.getKey(item.value), item.value.updatedAt)
       }
@@ -135,7 +135,7 @@ export const syncCollectionOptions = <T extends { updatedAt: Date }>(
           catch: (error) => error,
           try: () => collection.toArrayWhenReady(),
         }).pipe(
-          // WARN: Server versions, not visible rows: pending inserts, edits and deletes would otherwise race the outbox.
+          // WARN(race): Server versions, not visible rows: pending inserts, edits and deletes would otherwise race the outbox.
           Effect.andThen(() =>
             config.sync(
               [...collection._state.syncedData.values()].map((item) => ({
@@ -193,7 +193,7 @@ export const syncCollectionOptions = <T extends { updatedAt: Date }>(
       const fiber = runtime.runFork(
         whenOnline.pipe(
           Effect.andThen(subscribe),
-          // WARN: A throw from a TanStack DB write is a defect, which `retry` skips: fail it, or one bad batch ends sync for good.
+          // WARN(engine): A throw from a TanStack DB write is a defect, which `retry` skips: fail it, or one bad batch ends sync for good.
           Effect.catchDefect((defect) => Effect.fail(defect)),
           Effect.tapError((failure) =>
             Effect.sync(() => {
@@ -252,7 +252,7 @@ export const syncCollectionOptions = <T extends { updatedAt: Date }>(
           return
         }
 
-        // WARN: Keep the server's `updatedAt`: the optimistic one makes the next catch-up resend this row.
+        // WARN(contract): Keep the server's `updatedAt`: the optimistic one makes the next catch-up resend this row.
         if (mutation.type === 'update') {
           const update = yield* serverMutation('update')
           const stored = yield* update(
@@ -266,7 +266,7 @@ export const syncCollectionOptions = <T extends { updatedAt: Date }>(
           return
         }
 
-        // WARN: A conflicting insert keeps the server's row, which may have another id.
+        // WARN(contract): A conflicting insert keeps the server's row, which may have another id.
         const insert = yield* serverMutation('insert')
         const stored = yield* insert(mutation.modified)
         writeSynced?.([{ type: 'update', value: stored ?? mutation.modified }])

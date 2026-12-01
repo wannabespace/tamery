@@ -41,7 +41,7 @@ const useHotkeysUnlessComposing = (
     options
   )
 
-// WARN: Must stay on window: base-ui popups and scoped hotkeys stop a consumed Escape at the document.
+// WARN(engine): Must stay on window: base-ui popups and scoped hotkeys stop a consumed Escape at the document.
 export const useEscapeToNavigator = (enabled: boolean) =>
   useHotkey(
     'Escape',

@@ -16,7 +16,7 @@ export const UnlockForm = ({ scope }: { scope: 'credentials' | 'details' }) => {
   const { connectionStringsCollection } = useCollections()
   const router = useRouter()
   const { data: connectionString } = useQuery({
-    // WARN: The decrypted string holds this device's other secrets, so it leaves the cache with the form.
+    // WARN(security): The decrypted string holds this device's other secrets, so it leaves the cache with the form.
     gcTime: 0,
     queryFn: ({ signal }) =>
       scope === 'details'
@@ -32,7 +32,7 @@ export const UnlockForm = ({ scope }: { scope: 'credentials' | 'details' }) => {
   const { mutateAsync } = useMutation({
     meta: { event: `connection_${scope}_saved` },
     mutationFn: async (saved: { connectionString: string }) => {
-      // WARN: Keep the row's `updatedAt`: an unlock never touches the synced row.
+      // WARN(contract): Keep the row's `updatedAt`: an unlock never touches the synced row.
       const opened = await runtime.runPromise(
         saveConnectionString({
           connectionId: connection.id,

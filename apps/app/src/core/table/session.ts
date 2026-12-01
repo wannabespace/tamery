@@ -116,7 +116,7 @@ export const draftsActions = (store: TableSessionStore) => {
     )
   }
 
-  // WARN: A row saves as one statement, so its error stops applying once any of its changes goes.
+  // WARN(contract): A row saves as one statement, so its error stops applying once any of its changes goes.
   const remove = (primaryKeys: PrimaryKeys, columnId: string) => {
     updateRow(primaryKeys, (draft) =>
       draft.columnId === columnId ? null : { ...draft, error: undefined }

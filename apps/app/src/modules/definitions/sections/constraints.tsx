@@ -105,7 +105,7 @@ const nameSuffix: Record<ConstraintKind, string> = {
 
 const DEFAULT_ACTION: ReferentialAction = 'NO ACTION'
 
-// WARN: Sync with definitionKey.index: a constraint-owned index links straight to its row.
+// WARN(sync): Sync with definitionKey.index: a constraint-owned index links straight to its row.
 const constraintKey = (item: Pick<ConstraintItem, 'name' | 'table'>) =>
   JSON.stringify([item.table, item.name])
 

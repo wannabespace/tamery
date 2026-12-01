@@ -86,7 +86,7 @@ const open = Effect.fn(function* openTransaction(
   params: QueryParams
 ) {
   const provider = createDialectProvider(params.dialect, params)
-  // WARN: A run interrupted while the session connects never reaches the registration, so the release rolls the session back; a newer run may already hold the tab's.
+  // WARN(race): A run interrupted while the session connects never reaches the registration, so the release rolls the session back; a newer run may already hold the tab's.
   return yield* Effect.acquireUseRelease(
     provider.openSession().pipe(
       Effect.mapError(
@@ -184,7 +184,7 @@ const run = Effect.fn(function* run({
   }
   const sets: ResultSet[] = []
   let lastText = statement.text
-  // WARN: One statement at a time: MySQL rejects several in one string.
+  // WARN(engine): One statement at a time: MySQL rejects several in one string.
   yield* Effect.gen(function* inTransaction() {
     for (const part of language.split(statement.text, {
       groupTransactions: false,

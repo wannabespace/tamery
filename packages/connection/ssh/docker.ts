@@ -8,12 +8,12 @@ import type { SshTunnelError } from './errors'
 import { ChannelOpenFailed } from './errors'
 import { tunnelError } from './params'
 
-// WARN: Only a name the SSH host could not resolve falls back to Docker; covers glibc, musl and BSD getaddrinfo wording.
+// WARN(engine): Only a name the SSH host could not resolve falls back to Docker; covers glibc, musl and BSD getaddrinfo wording.
 const UNRESOLVED = /resol|not known|no address/iu
 
 const LOOKUP_TIMEOUT = '5 seconds'
 
-// WARN: Only single quotes and a pipe, so a fish or csh login shell runs it too; the host never enters the command.
+// WARN(engine): Only single quotes and a pipe, so a fish or csh login shell runs it too; the host never enters the command.
 const LIST_CONTAINERS = `docker ps -q | xargs docker inspect -f '{{.Name}} {{index .Config.Labels "com.docker.compose.service"}}{{range .NetworkSettings.Networks}} {{.IPAddress}}{{end}}'`
 
 const listContainers = (client: Client) =>
@@ -60,7 +60,7 @@ const lookUp = Effect.fn(function* lookUp(
   return (named ?? ofService[0])?.address ?? null
 })
 
-// WARN: Per session and only while a lookup runs: concurrent channels to one host share it, and a later channel asks the host again, so a restarted container's new address is found.
+// WARN(race): Per session and only while a lookup runs: concurrent channels to one host share it, and a later one asks again, so a restarted container's new address is found.
 export const containerForwarder = Effect.fn(function* containerForwarder(
   client: Client
 ) {

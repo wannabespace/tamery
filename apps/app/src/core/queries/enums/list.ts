@@ -50,7 +50,7 @@ const resourceEnumsQuery = createQuery({
   query: {
     clickhouse: async (db) => {
       const query = await db
-        // WARN: system.columns lists what the user may read without a grant; information_schema needs one.
+        // WARN(engine): system.columns lists what the user may read without a grant; information_schema needs one.
         .selectFrom('system.columns')
         .select(['database as schema', 'table', 'name', 'type'])
         .where(({ and, eb }) =>
@@ -121,7 +121,7 @@ const resourceEnumsQuery = createQuery({
     },
     oracle: () => Promise.resolve([]),
     postgres: async (db) => {
-      // WARN: A role without SELECT on pg_enum fails any statement that names it.
+      // WARN(engine): A role without SELECT on pg_enum fails any statement that names it.
       const { readable } = await db
         .selectNoFrom(
           sql<boolean>`has_table_privilege('pg_catalog.pg_enum', 'select')`.as(

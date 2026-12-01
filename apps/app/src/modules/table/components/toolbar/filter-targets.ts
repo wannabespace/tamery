@@ -15,7 +15,7 @@ import { isJsonColumn } from './filter-composer'
 const JSON_KEYS = 50
 const ARRAY_INDEX = /^\d+$/u
 
-// WARN: SQLite and SQL Server hand a JSON column over as its text.
+// WARN(engine): SQLite and SQL Server hand a JSON column over as its text.
 const valueAt = (value: unknown, path: JsonPath) => {
   let current = typeof value === 'string' ? tryParseJson(value) : value
   for (const step of path) {

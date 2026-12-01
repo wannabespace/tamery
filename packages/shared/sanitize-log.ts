@@ -3,20 +3,20 @@ import { Cause, Logger } from 'effect'
 
 import { decodeURIComponentOrRaw } from './utils'
 
-/** WARN: Up to the userinfo's last `@`: a password may hold a raw `@`, a host never does. */
+/** WARN(security): Up to the userinfo's last `@`: a password may hold a raw `@`, a host never does. */
 const URL_PASSWORD = /(?<user>\/\/[^\s/:@]*:)\S*?@(?=[^\s/?#@]*(?:[\s/?#]|$))/gu
 const SECRET_NAME =
   /password|passphrase|pwd|token|authorization|ssh_key|sslpfx|authmechanismproperties/iu
-/** WARN: A query value runs to the next `&` or `#`: a `;` or a quote is part of it. */
+/** WARN(security): A query value runs to the next `&` or `#`: a `;` or a quote is part of it. */
 const QUERY_PARAM = /(?<key>[?&](?<name>[^\s&#=]+)=)[^\s&#]*/gu
 const AUTHORIZATION =
   /(?<key>authorization\s*[:=]\s*(?:(?:basic|bearer|digest|negotiate)\s+)?)[^\s;&'"]+/giu
 const KEY_VALUE = /(?<key>(?<name>[\w%-]+)\s*=\s*)[^\s;&'"]+/gu
 const MAY_HOLD_SECRET = /[:=]/u
-// WARN: A failed Drizzle query ends with its bound values, session tokens included, possibly over lines up to the first stack frame.
+// WARN(security): A failed Drizzle query ends with its bound values, session tokens included, possibly over lines up to the first stack frame.
 const QUERY_PARAMS = /^(?<key>params: )[\s\S]*?(?=\n {4}at |$(?![\s\S]))/gmu
 
-/** WARN: Decode the name first: a driver reads `%73sh_key` as `ssh_key`. */
+/** WARN(security): Decode the name first: a driver reads `%73sh_key` as `ssh_key`. */
 const redactWhenSecret = (match: string, key: string, name: string) =>
   SECRET_NAME.test(decodeURIComponentOrRaw(name)) ? `${key}[REDACTED]` : match
 
@@ -25,7 +25,7 @@ export const redactSecrets = (text: string) =>
     .replaceAll(QUERY_PARAMS, '$<key>[REDACTED]')
     .replaceAll(URL_PASSWORD, '$<user>[REDACTED]@')
     .replaceAll(QUERY_PARAM, redactWhenSecret)
-    // WARN: Before `KEY_VALUE`, which would stop at the space in `Basic abc` and leave `abc`.
+    // WARN(race): Before `KEY_VALUE`, which would stop at the space in `Basic abc` and leave `abc`.
     .replaceAll(AUTHORIZATION, '$<key>[REDACTED]')
     .replaceAll(KEY_VALUE, redactWhenSecret)
 
@@ -49,17 +49,17 @@ const redactor = deepRedact({
     /connectionString?/iu,
     /invalidData/iu,
     /^params$/iu,
-    // WARN: Postgres puts the offending values here: `Key (token)=(…) already exists`, `Failing row contains (…)`.
+    // WARN(engine): Postgres puts the offending values here: `Key (token)=(…) already exists`, `Failing row contains (…)`.
     /^detail$/iu,
   ],
-  // WARN: Without it, a matched key holding an object or array is walked unredacted.
+  // WARN(engine): Without it, a matched key holding an object or array is walked unredacted.
   retainStructure: true,
   serialise: false,
-  // WARN: One test runs every pattern: deep-redact applies only the first test that matches a string.
+  // WARN(engine): One test runs every pattern: deep-redact applies only the first test that matches a string.
   stringTests: [{ pattern: MAY_HOLD_SECRET, replacer: redactSecrets }],
   transformers: {
     byConstructor: {
-      // WARN: Unconverted, an Error is logged as-is, and a validation error's `invalidData` holds the raw input.
+      // WARN(security): Unconverted, an Error is logged as-is, and a validation error's `invalidData` holds the raw input.
       Error: [
         (error) => {
           const { cause, message, name, stack } = error as Error
@@ -88,7 +88,7 @@ const sanitizeCause = (cause: Cause.Cause<unknown>) =>
     Cause.annotations(cause)
   )
 
-/** WARN: Every Effect log passes `sanitizeLogData`, the cause before `formatStructured` renders it to text: an annotation or cause can hold a connection string or a token. */
+/** WARN(security): Every Effect log, cause included, passes `sanitizeLogData` before `formatStructured` renders it: either can hold a connection string or a token. */
 export const jsonLogger = (pretty: boolean) =>
   Logger.make((options) =>
     Logger.formatStructured.log({
@@ -106,7 +106,7 @@ export const jsonLogger = (pretty: boolean) =>
     Logger.withLeveledConsole
   )
 
-/** WARN: The message alone: a driver's `error` event also hands over its client, whose fields hold the password. */
+/** WARN(security): The message alone: a driver's `error` event also hands over its client, whose fields hold the password. */
 export const logDriverError = (error: Error) => {
   console.error(sanitizeLogData({ error: error.message }))
 }

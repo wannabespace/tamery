@@ -54,13 +54,13 @@ export const getLocalAccess = (connectionString: string) => {
     describeConnectionString(connectionString).usesMachineCredentials
       ? `its ${searchParams.get('authmechanism')?.toUpperCase()} credentials for ${host}`
       : null,
-    // WARN: A missing `ssh_auth`, `ssh_port` or `ssh_user` falls to the agent or `~/.ssh/config`, so never show a fixed default.
+    // WARN(engine): A missing `ssh_auth`, `ssh_port` or `ssh_user` falls to the agent or `~/.ssh/config`, so never show a fixed default.
     tunnel &&
       `SSH (${[tunnel.auth, tunnel.keyPath].filter(Boolean).join(' ')}) as ${tunnel.user || 'the default user'} to ${tunnel.host}${tunnel.port ? `:${tunnel.port}` : ' on the default port'}, on to ${host}:${connectionParts.port(parts)}`,
   ].filter((access) => access !== null)
 }
 
-// WARN: Any change but the database or a secret re-asks for all access: a proxy, TLS or port change sends the same file, keys or login elsewhere.
+// WARN(security): Any change but the database or a secret re-asks for all access, since a proxy, TLS or port change sends the same file, keys or login elsewhere.
 const getUnconfirmedAccess = (before: string | null, after: string) => {
   const access = getLocalAccess(after)
   if (!before || !connectionSecrets.isSameServer(before, after)) {
@@ -139,7 +139,7 @@ const make = Effect.gen(function* makeConnections() {
           })
         )
       }
-      // WARN: Approval reads a string as its own connection type: SQLite under another dialect's name would open a file unasked.
+      // WARN(security): Approval reads a string as its own connection type, so SQLite under another dialect's name would open a file unasked.
       const { host, type } = connectionParts.parse(known)
       if (!type || getDialect(type) !== dialect) {
         return yield* Effect.fail(
@@ -148,7 +148,7 @@ const make = Effect.gen(function* makeConnections() {
           })
         )
       }
-      // WARN: Any workspace editor can change the server's copy, so a file or machine login it names runs only as saved here.
+      // WARN(security): Any workspace editor can change the server's copy, so a file or machine login it names runs only as saved here.
       if (
         server.connectionString &&
         getUnconfirmedAccess(local, server.connectionString).length > 0
@@ -194,7 +194,7 @@ const make = Effect.gen(function* makeConnections() {
       confirm: (access: string[]) => Effect.Effect<boolean>,
       errors: Pick<QueryErrors, 'NOT_FOUND'>
     ) {
-      // WARN: `resolve` trusts a local copy while the API is down, so only a connection the API confirms right now gets one.
+      // WARN(security): `resolve` trusts a local copy while the API is down, so only a connection the API confirms right now gets one.
       serverCopies.delete(connectionId)
       const { isPasswordExists } = yield* getServerCopy(
         connectionId,

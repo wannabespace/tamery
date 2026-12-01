@@ -61,7 +61,7 @@ const make = Effect.gen(function* makeVault() {
         keyInFile: true,
       }
     }
-    // WARN: Over SSH a keychain prompt opens on the remote screen, where nobody can answer it; an existing vault keeps its key where it was made.
+    // WARN(engine): Over SSH a keychain prompt opens on the remote screen where nobody can answer it, and an existing vault keeps its key where it was made.
     if (process.env.SSH_CONNECTION && !fs.existsSync(configFiles.vault)) {
       return { key: null, keyInFile: true }
     }
@@ -92,7 +92,7 @@ const make = Effect.gen(function* makeVault() {
     return key
   })
 
-  /** WARN: Never cached: `tamery login` and `tamery logout` replace key and file from another process while a machine runs. */
+  /** WARN(race): Never cached, as `tamery login` and `tamery logout` replace key and file from another process while a machine runs. */
   const read = Effect.gen(function* read() {
     if (!fs.existsSync(configFiles.vault)) {
       return EMPTY
@@ -104,7 +104,7 @@ const make = Effect.gen(function* makeVault() {
     })
   })
 
-  /** WARN: Nothing yields between reading and writing, so two changes in this process never drop each other. */
+  /** WARN(race): Nothing yields between reading and writing, so two changes in this process never drop each other. */
   const change = Effect.fn(function* change(
     apply: (data: VaultData) => VaultData
   ) {
@@ -139,7 +139,7 @@ const make = Effect.gen(function* makeVault() {
         ...data,
         connections: { ...data.connections, [id]: connectionString },
       })),
-    /** WARN: Before any other call: the vault then never touches the keychain itself. */
+    /** WARN(race): Before any other call, so the vault never touches the keychain itself. */
     useKey: (key: string) => Ref.set(providedKey, key),
   }
 })

@@ -185,7 +185,7 @@ export const ChatInput = ({
       textarea.focus()
       textarea.setSelectionRange(textarea.value.length, textarea.value.length)
     }
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- isSql swaps the textarea and the SQL editor, and the one that mounts takes focus; focusRequest is New chat landing on the chat that is already open
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- isSql and focusRequest only trigger the refocus
   }, [focusRequest, isActive, isSql])
 
   const attach = async (picked: File[]) => {

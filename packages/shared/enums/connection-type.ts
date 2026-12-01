@@ -28,7 +28,7 @@ export enum QueryLanguage {
   Mongosh = 'mongosh',
 }
 
-// WARN: `satisfies`, never `: Record<…>`: the annotation collapses `SqlDialect` to every dialect.
+// WARN(engine): `satisfies`, never `: Record<…>`: the annotation collapses `SqlDialect` to every dialect.
 export const dialectLanguage = {
   [Dialect.Postgres]: QueryLanguage.SQL,
   [Dialect.MySQL]: QueryLanguage.SQL,

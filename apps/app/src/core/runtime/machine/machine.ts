@@ -30,7 +30,7 @@ import {
 } from './pairing'
 import { ensureConnected, forget, statusQueryOptions, toStatus } from './status'
 
-/** WARN: Send a full string only when the user saved or allowed it here: the machine runs a file or machine login only as this user saved it. */
+/** WARN(security): Send a full string only when the user saved or allowed it here: the machine runs a file or machine login only as this user saved it. */
 const getCompleteString = Effect.fn(function* getCompleteString(
   connectionId: string,
   savedHere: boolean
@@ -210,7 +210,7 @@ export const machine = {
       })
     }
     const origin = yield* findMachineUrl(urls, machineId)
-    // WARN: Both nonces name the URL this browser calls: a machine reached through a relay at another one attests its own.
+    // WARN(security): Both nonces name the URL this browser calls: a machine reached through a relay at another one attests its own.
     yield* Effect.tryPromise({
       catch: toError,
       try: () =>
@@ -229,7 +229,7 @@ export const machine = {
       catch: toError,
       try: () => orpc.account.machine.verify.call({ nonce, origin }),
     })
-    // WARN: The machine's own account check proves nothing, since any server can pass it: only Tamery knows whom the machine signed in as.
+    // WARN(security): The machine's own account check proves nothing, since any server can pass it: only Tamery knows whom the machine signed in as.
     if (!verified) {
       return yield* new PairingFailed({
         message:
@@ -251,7 +251,7 @@ export const machine = {
       toStatus(info)
     )
     machinePairings.set((all) => ({ ...all, [info.id]: pairing }))
-    // WARN: Drop what failed for want of this pairing, or an error boundary keeps it failed.
+    // WARN(engine): Drop what failed for want of this pairing, or an error boundary keeps it failed.
     const { connectionMachinesCollection, connectionStringsCollection } =
       getCollections()
     for (const row of connectionMachinesCollection.toArray) {
@@ -276,7 +276,7 @@ export const machine = {
     posthog.capture('machine_secrets_saved')
     return true
   }),
-  /** WARN: Revokes the secret on the machine before forgetting it here, so a copy taken from this browser stops working too. */
+  /** WARN(security): Revokes the secret on the machine before forgetting it here, so a copy taken from this browser stops working too. */
   unpair,
   unpairAll: () =>
     Promise.all(Object.values(machinePairings.get()).map(unpair)),

@@ -198,7 +198,7 @@ const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   value !== null &&
   Object.getPrototypeOf(value) === Object.prototype
 
-// WARN: Only a JSON column keeps its parsed value: `bindValue` stringifies it, and no driver binds a plain object.
+// WARN(engine): Only a JSON column keeps its parsed value: `bindValue` stringifies it, and no driver binds a plain object.
 const finalizeValue = (value: unknown, column: Column, dialect: Dialect) => {
   if (getCapabilities(dialect).columnTypes.json.test(column.type ?? '')) {
     return value

@@ -25,7 +25,7 @@ const shareAccess = z.object({
 
 const isDriverError = Schema.is(DriverErrorSchema)
 
-// WARN: A driver failure reads as `runQuery` callers see it (`handleQueryError` over the driver's own error): `DriverError.message` is redacted.
+// WARN(sync): Mirrors `handleQueryError` over the driver's own error, as `DriverError.message` is redacted.
 const getReadMessage = (failure: unknown) => {
   if (!isDriverError(failure)) {
     return toError(failure).message
@@ -135,7 +135,7 @@ export const shares = {
 
       const failing = Result.isFailure(read)
 
-      // WARN: Only the first page reports, so no viewer's deeper page can mark the share failing.
+      // WARN(security): Only the first page reports, so no viewer's deeper page can mark the share failing.
       if (page === 1 && failing !== (share.failingSince !== null)) {
         yield* api.reportShare({ failing, id: access.id }).pipe(Effect.ignore)
       }

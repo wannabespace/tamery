@@ -23,7 +23,7 @@ import type { ComponentProps, ReactNode } from 'react'
 
 import { ShortcutKbd } from '~/core/keyboard/shortcut-kbd'
 
-/** WARN: `title` is not masked here; the caller must mask user values. */
+/** WARN(security): `title` is not masked here; the caller must mask user values. */
 export const ChangeGroup = ({
   action,
   children,

@@ -10,7 +10,7 @@ import { sharesQueryOptions } from './shares-query'
 
 type ComparedView = Pick<ShareView, 'columns' | 'filters' | 'orderBy'>
 
-// WARN: Built from named fields, so stored views compare equal whatever their JSON key order.
+// WARN(contract): Built from named fields, so stored views compare equal whatever their JSON key order.
 const viewKey = ({ columns, filters, orderBy }: ComparedView) =>
   JSON.stringify([
     columns.map(({ id }) => id),

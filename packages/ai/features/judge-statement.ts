@@ -10,7 +10,7 @@ import type { JevUsage } from './jev'
 import { askJev } from './jev'
 import { section } from './prompt'
 
-// WARN: Tuned for `JEV_MODEL`: a new one means re-checking these against the `probability` in `ai_chat_write_judged` and `ai_chat_sql_run`.
+// WARN(sync): Tuned for `JEV_MODEL`: a new one means re-checking these against the `probability` in `ai_chat_write_judged` and `ai_chat_sql_run`.
 const AUTO_RUN_THRESHOLD = { additive: 0.5, changing: 0.7 }
 
 const QUESTION =

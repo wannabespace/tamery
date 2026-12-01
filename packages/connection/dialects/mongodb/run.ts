@@ -24,7 +24,7 @@ import { document, runCall } from './runners'
 const evaluate = (text: string, node: Expression) => {
   const source = text.slice(node.start, node.end)
   const parsed: unknown = parseShellValue(source, { mode: 'loose' })
-  // WARN: The parser answers an expression it refuses with an empty string instead of throwing.
+  // WARN(engine): The parser answers an expression it refuses with an empty string instead of throwing.
   if (
     parsed === '' &&
     !(node.type === 'Literal' || node.type === 'TemplateLiteral')
@@ -155,7 +155,7 @@ const hasWriteStage = (node: unknown): boolean => {
   return false
 }
 
-// WARN: Security: getEffect reads syntax only, so a $out/$merge built from BSON constructors slips past it.
+// WARN(security): getEffect reads syntax only, so a $out/$merge built from BSON constructors slips past it.
 const writesWhenRun = (call: MongoCall, args: unknown[]) =>
   getEffect(call) !== 'read' ||
   (call.method === 'aggregate' && args.some(hasWriteStage))
@@ -198,11 +198,11 @@ export const runScript = Effect.fn(function* runScript(
     )
   }
 
-  // WARN: Cancel finds the operation by the `comment` each call carries.
+  // WARN(sync): Cancel finds the operation by the `comment` that `options` below gives each call.
   const cancel = driverCall(Dialect.MongoDB, async () => {
     const admin = client.db('admin')
     const ownOperation = { $ownOps: true, 'command.comment': queryId }
-    // WARN: A command's name must be its first key.
+    // WARN(engine): A command's name must be its first key.
     const { inprog } = await admin.command({ currentOp: 1, ...ownOperation })
     await Promise.all(
       (inprog as Document[]).map(({ opid }) =>
@@ -212,7 +212,7 @@ export const runScript = Effect.fn(function* runScript(
   })
   const options = {
     ...(queryId && { comment: queryId }),
-    // WARN: Promoted, Double, Int32 and Long all read as one JS number, so `rowsOf` could not keep an integral Double typed.
+    // WARN(engine): Promoted, Double, Int32 and Long all read as one JS number, so `rowsOf` could not keep an integral Double typed.
     promoteValues: false,
     ...(session && { session }),
   }

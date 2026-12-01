@@ -52,7 +52,6 @@ const runtime = ManagedRuntime.make(RunnerRuns.layer)
 const tab = { resourceId: 'r1', tabId: 't1' }
 const statement = { end: 8, source: 'select 1', start: 0, text: 'select 1' }
 const connectionResource = { connectionId: 'c1', id: 'r1', name: 'db' } as never
-// WARN: The query and device-key services runStatements needs are mocked out above.
 const start = (statements: (typeof statement)[]) =>
   runtime.runPromise(
     runStatements({ connectionResource, statements, tabId: 't1' }) as never

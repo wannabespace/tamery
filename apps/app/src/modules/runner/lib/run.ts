@@ -213,7 +213,7 @@ export const runStatements = Effect.fn(function* runStatements({
   queryClient.setQueryData(queryKey, { ...run, results: [...run.results] })
   yield* watchTab(tab)
 
-  // WARN: Read before the run forks: every statement runs where the run started, even when Runs on changes meanwhile.
+  // WARN(race): Read before the run forks: every statement runs where the run started, even when Runs on changes meanwhile.
   const runsOn = getConnectionRunsOn(connectionResource.connectionId)
   const ran: (Omit<HistoryEntry, 'error' | 'id'> & {
     error: RunnerError | null
@@ -221,7 +221,7 @@ export const runStatements = Effect.fn(function* runStatements({
   let params: QueryParams | null = null
   let connectionFailed = false
 
-  // WARN: Started at once, the body yields before anything else: the map then holds the fiber before the run can end, and Stop always lands inside onExit (a fiber interrupted before it starts never publishes its end).
+  // WARN(race): Keep the body's leading `yieldNow`: it puts the fiber in the map before the run can end, and a fiber interrupted before it starts never publishes its end.
   yield* FiberMap.run(
     runs,
     key
@@ -322,7 +322,7 @@ export const runStatements = Effect.fn(function* runStatements({
               statements: statements.length,
               stopped,
             })
-            // WARN: The pool sees none of an open transaction's writes and would wait on its locks; closing it refreshes instead.
+            // WARN(race): The pool sees none of an open transaction's writes and would wait on its locks; closing it refreshes instead.
             if (dialect && !runnerTransaction.state(tab).get()) {
               refreshAfterRun(
                 connectionResource,

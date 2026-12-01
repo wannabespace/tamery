@@ -18,7 +18,7 @@ export const createViewQuery = ({
 
   return createQuery({
     query: {
-      // WARN: No POPULATE: ClickHouse Cloud and Replicated databases refuse it.
+      // WARN(engine): No POPULATE: ClickHouse Cloud and Replicated databases refuse it.
       clickhouse: (db) =>
         materialized
           ? sql`create materialized view ${sql.id(schema, view)} engine = MergeTree order by tuple() as ${definition}`.execute(

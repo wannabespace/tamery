@@ -122,7 +122,7 @@ export const causedBy =
       message: toError(cause).message,
     })
 
-// WARN: Mirrors `handleQueryError` in `@tamery/connection/queries`: the user reads the driver's own text, as a promise caller of `runQuery` would.
+// WARN(sync): Mirrors `handleQueryError` in `@tamery/connection/queries`.
 export const queryFailed = (failure: DriverError) => {
   const cause = Redacted.value(failure.cause)
   const first =

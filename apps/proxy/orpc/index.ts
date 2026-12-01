@@ -31,7 +31,7 @@ export const resolveConnection = Effect.fn(function* resolveConnection(
   input: { connectionId: string } | { resourceId: string }
 ) {
   const api = yield* ApiClient
-  // WARN: No `authenticate`: the API refuses this call without a valid session and answers with the caller.
+  // WARN(security): No `authenticate`, as the API refuses this call without a valid session and answers with the caller.
   const resolved = yield* api.resolveConnectionString(
     {
       authorization: context.headers.get('authorization'),
@@ -51,7 +51,7 @@ export const originMiddleware = orpc
     UNAUTHORIZED: { message: SESSION_NOT_FOUND_MESSAGE },
   })
   .middleware(({ context, errors, next }) => {
-    // WARN: CORS only hides the answer: a form on any `*.tamery.app` page, the share site included, still posts with the cookie.
+    // WARN(security): CORS only hides the answer, so a form on any `*.tamery.app` page, the share site included, still posts with the cookie.
     const origin = context.headers.get('origin')
     if (origin && context.headers.has('cookie') && !isWebOrigin(origin)) {
       throw errors.UNAUTHORIZED()

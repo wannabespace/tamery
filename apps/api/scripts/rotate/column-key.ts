@@ -71,7 +71,7 @@ export const runColumnKeyRotation = async ({
           return rows.length + (await reencryptPage(source, last.id))
         }
 
-        // WARN: Compare-and-swap on the old ciphertext: overwriting a row rewritten since the read restores a stale value. One update at a time per source: the pool's 10 s wait for a free client fails a queue of thousands.
+        // WARN(race): Compare-and-swap updates, one at a time: a blind write restores stale values, and the pool's 10 s client wait fails a queue of thousands.
         const updates = await Effect.runPromise(
           Effect.forEach(
             reencrypted,

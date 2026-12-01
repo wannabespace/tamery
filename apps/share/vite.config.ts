@@ -36,7 +36,7 @@ export default defineConfig(({ command }) => ({
     tsconfigPaths: true,
   },
   ssr: {
-    // WARN: Build externals load a second React through base-ui's CJS require; dev's module runner cannot inline CJS React.
+    // WARN(engine): Build externals load a second React through base-ui's CJS require, and dev's module runner cannot inline CJS React.
     noExternal: command === 'build' ? true : [],
   },
 }))

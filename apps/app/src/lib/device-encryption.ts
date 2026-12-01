@@ -35,7 +35,7 @@ const cipher = (key: CryptoKey): Cipher => ({
   encrypt: (text) => encryptWithKey(key, text),
 })
 
-// WARN: IndexedDB key first: strings encrypted under one key never decrypt under the other. A load keeps running after its callers leave, so every load, in any tab, takes the lock and re-reads the key inside it, or two loads each store a key.
+// WARN(race): IndexedDB key first, re-read inside the lock: a key change orphans every encrypted string, and a load outlives its callers, so two loads would each store a key.
 const loadCipher = () =>
   navigator.locks.request('tamery:device-key', async (): Promise<Cipher> => {
     const { encryptionKey } = await storage.hydrate()

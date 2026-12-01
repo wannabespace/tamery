@@ -5,13 +5,13 @@ import { z } from 'zod'
 
 import { PORTS } from './ports'
 
-// WARN: Bump it with any change to the machine router an older machine cannot serve; every older machine shows outdated until it updates.
+// WARN(contract): Bump it with any change to the machine router an older machine cannot serve.
 export const MACHINE_PROTOCOL = 4
 
-/** WARN: Not `localhost`: it may resolve to `::1`, where any other process can listen. */
+/** WARN(security): Not `localhost`: it may resolve to `::1`, where any other process can listen. */
 export const MACHINE_URL = `http://127.0.0.1:${PORTS.MACHINE}`
 
-// WARN: The machine names its installer, never a command, so no machine picks what the app shows to run.
+// WARN(security): The machine names its installer, never a command, so no machine picks what the app shows to run.
 export const MACHINE_INSTALL_COMMANDS = {
   bun: 'bun add -g tamery',
   npm: 'npm i -g tamery',
@@ -32,7 +32,7 @@ export const machineIdSchema = z.string().brand<'MachineId'>()
 
 export type MachineId = z.infer<typeof machineIdSchema>
 
-/** WARN: Stored rows hold it, so it never changes. */
+/** WARN(contract): Stored rows hold it, so it never changes. */
 export const TAMERY_CLOUD = '00000000-0000-0000-0000-000000000000'
 
 export const machineUnconfirmed = z.object({ connectionId: z.string() })

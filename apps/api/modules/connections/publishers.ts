@@ -12,7 +12,7 @@ import {
   createSyncPublisher,
 } from '~/orpc/lib/sync-publisher'
 
-/** WARN: A device persists synced rows as-is, so the string reaches it only through `resolve`. */
+/** WARN(security): A device persists synced rows as-is, so the string reaches it only through `resolve`. */
 export const syncedColumns = omit(getColumns(connections), ['connectionString'])
 
 export const connectionsOutput = createSyncOutputSchema(

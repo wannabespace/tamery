@@ -1,6 +1,6 @@
 import { Schema } from 'effect'
 
-// WARN: `message` carries the user-facing text: errors cross IPC as bare messages, and diagnosis matches on them.
+// WARN(contract): `message` carries the user-facing text: errors cross IPC as bare messages, and diagnosis matches on them.
 export class SshTunnelError extends Schema.TaggedError<SshTunnelError>()(
   'SshTunnelError',
   { message: Schema.String }

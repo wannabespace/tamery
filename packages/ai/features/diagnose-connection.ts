@@ -11,7 +11,7 @@ import { section } from './prompt'
 const diagnosisOutput = toAiSchema(
   Schema.Struct({
     explanation: Schema.String,
-    /** WARN: Every key required and nullable: providers reject an optional key in a structured output. */
+    /** WARN(engine): Every key required and nullable: providers reject an optional key in a structured output. */
     fix: Schema.NullOr(
       Schema.Struct({
         database: Schema.NullOr(Schema.String),

@@ -132,7 +132,7 @@ export const ModelPicker = () => {
     posthog.capture('ai_chat_model_changed', { model: id })
   }
 
-  // WARN: cmdk scrolls before a controlled value reaches the DOM, revealing the previous row; the row scrolls itself once highlighted.
+  // WARN(engine): cmdk scrolls before a controlled value reaches the DOM, revealing the previous row; the row scrolls itself once highlighted.
   const showRow = (row: HTMLElement | null) => {
     setActiveRow(row)
     if (!row || row.matches(':hover')) {

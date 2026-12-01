@@ -4,7 +4,6 @@ import { sleep } from '@tamery/shared/utils'
 
 import { runtime } from '~/runtime'
 
-// WARN: Must stay under Cloud Run's fixed 10 seconds between SIGTERM and its kill.
 const DRAIN_LIMIT_MS = 8000
 
 export const shutdown = async () => {

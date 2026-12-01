@@ -26,7 +26,6 @@ export const useConnectionStringsSync = () => {
         connectionStringsCollection.utils.resolve(value),
         { signal }
       )
-      // WARN: A disposed effect interrupts its resolve: that settles quietly, as an aborted resolve always has.
       if (Exit.isFailure(exit) && !Cause.hasInterruptsOnly(exit.cause)) {
         throw Cause.squash(exit.cause)
       }

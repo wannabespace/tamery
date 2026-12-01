@@ -114,7 +114,7 @@ interface AllConstraints {
   CONSTRAINT_NAME: string
   CONSTRAINT_TYPE: 'C' | 'O' | 'P' | 'R' | 'U' | 'V'
   TABLE_NAME: string
-  /** WARN: 12c and up; SEARCH_CONDITION is a LONG, which no SQL function takes. */
+  /** WARN(engine): 12c and up; SEARCH_CONDITION is a LONG, which no SQL function takes. */
   SEARCH_CONDITION_VC: string | null
   R_OWNER: string | null
   R_CONSTRAINT_NAME: string | null
@@ -162,7 +162,7 @@ interface AllIndExpressions {
   INDEX_NAME: string
   TABLE_OWNER: string
   TABLE_NAME: string
-  /** WARN: A LONG, which no SQL function takes. */
+  /** WARN(engine): A LONG, which no SQL function takes. */
   COLUMN_EXPRESSION: string | null
   COLUMN_POSITION: number
 }
@@ -180,7 +180,7 @@ interface AllTriggers {
   WHEN_CLAUSE: string | null
   STATUS: 'DISABLED' | 'ENABLED'
   ACTION_TYPE: string
-  /** WARN: A LONG, which no SQL function takes. */
+  /** WARN(engine): A LONG, which no SQL function takes. */
   TRIGGER_BODY: string | null
 }
 

@@ -52,7 +52,7 @@ export interface ConnectionResource extends BaseTable {
 export const createConnectionsCollection = (
   strings: ConnectionStringsCollection
 ) => {
-  // WARN: Only for a server-confirmed delete: a refused optimistic one rolls the row back and still needs its string.
+  // WARN(contract): Only for a server-confirmed delete: a refused optimistic one rolls the row back and still needs its string.
   const forgetString = (id: string) => {
     if (strings.has(id)) {
       strings.delete(id)

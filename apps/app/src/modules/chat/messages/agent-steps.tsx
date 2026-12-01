@@ -97,7 +97,7 @@ export const AgentParts = ({
   parts: AppMessagePart[]
 }) => {
   const answer = toSegments(parts.filter((part) => !isSkippedChange(part)))
-  // WARN: Keep in sync with `chat-step.ts`, which tells the agent skipped changes sit under the answer.
+  // WARN(sync): Keep in sync with `chat-step.ts`, which tells the agent skipped changes sit under the answer.
   const segments: Segment[] = [
     ...answer,
     ...parts

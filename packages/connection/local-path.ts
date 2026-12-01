@@ -7,7 +7,7 @@ import { databaseFile } from './database-file'
 
 export const localPath = {
   expand: (file: string) => file.replace(/^~(?=$|\/)/u, os.homedir()),
-  // WARN: Security: the machine's confinement checks this resolved path and both drivers open it; resolving `..` by text would open another file.
+  // WARN(security): The machine's confinement checks this resolved path and both drivers open it; resolving `..` by text would open another file.
   getDatabaseFile: (connectionString: string) =>
     Result.try(() =>
       fs.realpathSync.native(

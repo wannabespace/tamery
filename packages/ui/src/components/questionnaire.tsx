@@ -50,7 +50,7 @@ const QuestionnaireItem = ({
   />
 )
 
-// WARN: A legend sits outside its fieldset's flex gap: the title spaces itself.
+// WARN(engine): A legend sits outside its fieldset's flex gap: the title spaces itself.
 const QuestionnaireTitle = ({
   className,
   ...props

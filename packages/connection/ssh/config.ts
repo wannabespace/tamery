@@ -88,7 +88,7 @@ const getAuth = Effect.fn(function* getAuth(
   tunnel: SshTunnel,
   sshConfig: (key: string) => string | undefined
 ): Effect.fn.Return<Credentials, SshTunnelError> {
-  // WARN: ssh2 tries an empty passphrase rather than report the key as encrypted.
+  // WARN(engine): ssh2 tries an empty passphrase rather than report the key as encrypted.
   const passphrase = tunnel.passphrase
     ? Redacted.make(tunnel.passphrase)
     : undefined
@@ -114,7 +114,7 @@ const getAuth = Effect.fn(function* getAuth(
     ).pipe(Effect.mapError(() => tunnelError(SSH_AUTH_ERRORS.keyFileMissing)))
     return { passphrase, privateKey: Redacted.make(privateKey) }
   }
-  // WARN: Windows' OpenSSH agent sets no SSH_AUTH_SOCK: it always listens on this pipe.
+  // WARN(engine): Windows' OpenSSH agent sets no SSH_AUTH_SOCK: it always listens on this pipe.
   const agent =
     sshConfig('IdentityAgent') ??
     process.env.SSH_AUTH_SOCK ??
@@ -134,7 +134,7 @@ export const getSshConfig = Effect.fn(function* getSshConfig(
   const userConfig = yield* readConfigFile(
     path.join(homedir(), '.ssh', 'config')
   )
-  // WARN: OpenSSH keywords are case-insensitive, and `Match exec` runs through spawnSync, which would freeze the desktop database process.
+  // WARN(engine): OpenSSH keywords are case-insensitive, and `Match exec` runs through spawnSync, which would freeze the desktop database process.
   const computed = parse(userConfig).compute(tunnel.host, {
     ignoreCase: true,
     matchExec: false,

@@ -120,7 +120,7 @@ ipcRenderer.on('mcp.request', async (event, request: McpRequest) => {
 const invokeChannel = (channel: string) =>
   handleElectronError((arg?: unknown) => ipcRenderer.invoke(channel, arg))
 
-// WARN: A method's channel is its key path; sync with `registerHandlers` in main.
+// WARN(sync): A method's channel is its key path, so sync with `registerHandlers` in main.
 const namespaceBridge = <K extends string>(
   prefix: string,
   methods: readonly K[]

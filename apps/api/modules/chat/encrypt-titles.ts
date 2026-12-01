@@ -25,7 +25,7 @@ const encryptBatch = Effect.fn(function* encryptBatch(
   if (rows.length === 0) {
     return
   }
-  // WARN: One update at a time: the pool's 10 s wait for a free client fails a queue of hundreds.
+  // WARN(engine): One update at a time: the pool's 10 s wait for a free client fails a queue of hundreds.
   yield* Effect.forEach(
     rows,
     (row) =>
@@ -37,7 +37,7 @@ const encryptBatch = Effect.fn(function* encryptBatch(
   yield* encryptBatch(source)
 })
 
-// WARN: Must run before the API serves: the ORM reads only `encrypted_title`.
+// WARN(race): Must run before the API serves, because the ORM reads only `encrypted_title`.
 export const encryptChatTitles = Effect.andThen(
   encryptBatch({
     select: () =>
