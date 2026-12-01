@@ -50,16 +50,16 @@ export const chatModels = [
     tier: 'fast',
   },
   {
-    id: 'openai/gpt-6.1-sol-pro',
+    id: 'openai/gpt-6.2-astra',
     context: 1_050_000,
-    name: 'GPT-6.1 Sol Pro',
+    name: 'GPT-6.2 Astra',
     provider: 'OpenAI',
     tier: 'balanced',
   },
   {
-    id: 'openai/gpt-6.1-sol',
+    id: 'openai/gpt-6.2-sol',
     context: 1_050_000,
-    name: 'GPT-6.1 Sol',
+    name: 'GPT-6.2 Sol',
     provider: 'OpenAI',
     tier: 'balanced',
   },
@@ -69,6 +69,12 @@ export const chatModels = [
     name: 'GPT-6.1 Terra',
     provider: 'OpenAI',
     tier: 'balanced',
+  },
+  {
+    id: 'openai/gpt-6-luna',
+    context: 1_050_000,
+    name: 'GPT-6 Luna',
+    provider: 'OpenAI',
   },
   {
     id: 'google/gemini-4-argon',
@@ -137,10 +143,11 @@ export const chatModels = [
     tier: 'flagship',
   },
   {
-    id: 'qwen/qwen3.8-max-0902',
+    id: 'qwen/qwen4-max',
     context: 1_000_000,
-    efforts: ['low', 'medium', 'high', 'xhigh'],
-    name: 'Qwen3.8 Max',
+    defaultEffort: 'high',
+    efforts: ['low', 'high', 'xhigh'],
+    name: 'Qwen4 Max',
     provider: 'Qwen',
     tier: 'flagship',
   },
@@ -173,7 +180,7 @@ export const chatModels = [
     tier: 'fast',
   },
   {
-    id: 'deepseek/deepseek-v4.1-flash',
+    id: 'deepseek/deepseek-v4.1-flash-1017',
     cheap: true,
     context: 1_048_576,
     defaultEffort: 'high',
@@ -322,7 +329,7 @@ export const AUTO_CHAT_MODELS: ChatModelId[] = [
 export const AUTO_CHAT_EFFORTS: ChatEffort[] = ['low', 'medium', 'high']
 
 const CHAT_FALLBACKS: ChatModelId[] = [
-  'openai/gpt-6.1-sol',
+  'openai/gpt-6.2-sol',
   'x-ai/grok-4.7',
   'google/gemini-4-argon',
 ]

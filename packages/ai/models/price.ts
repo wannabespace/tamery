@@ -204,6 +204,7 @@ export const getModelCost = Effect.fn(function* getModelCost(
 
   const { cacheReadTokens = 0, cacheWriteTokens = 0 } = usage.inputTokenDetails
 
+  // WARN(engine): A LiteLLM hit bills base per-token prices and skips `*_above_272k_tokens` (GPT-6.2 Sol, Astra, GPT-6 Luna), undercounting prompts past 272K.
   return (
     (usage.inputTokenDetails.noCacheTokens ?? 0) *
       (price.input_cost_per_token ?? 0) +
