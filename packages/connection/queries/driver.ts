@@ -3,7 +3,7 @@ import { Effect } from 'effect'
 
 import { toDriverError } from '../errors/to-driver-error'
 
-// WARN: The only way into a driver: every driver promise goes through here, so every driver failure is a typed `DriverError`.
+// WARN(contract): The only way into a driver, so every driver failure is a typed `DriverError`.
 export const driverCall = <A>(
   dialect: Dialect,
   call: (signal: AbortSignal) => PromiseLike<A>

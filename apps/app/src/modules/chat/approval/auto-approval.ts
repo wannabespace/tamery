@@ -21,7 +21,7 @@ type AutoApproval = 'checking' | 'run'
 
 export const autoApprovalsStore = createStore<Record<string, AutoApproval>>({})
 
-// WARN: Cancel the estimate before a run: the pool holds one connection.
+// WARN(race): Cancel the estimate before a run: the pool holds one connection.
 export const estimateKey = (toolCallId: string) => [
   'agent-estimate',
   toolCallId,
@@ -53,7 +53,7 @@ export const autoApprove = Effect.fn(function* autoApprove({
   toolCallId: string
   transcript: AppUIMessage[]
 }) {
-  // WARN: A statement using a safe storage entry waits for the user's Run even in Auto: never judged, skipped or run here.
+  // WARN(security): A statement using a safe storage entry waits for the user's Run even in Auto: never judged, skipped or run here.
   if (
     approvalModeValue.get() !== 'auto' ||
     toolCallId in autoApprovalsStore.get() ||

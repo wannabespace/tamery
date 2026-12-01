@@ -92,7 +92,7 @@ const request = Effect.fn(function* request({
           pending: pending.filter((item) => item.id !== id),
         }))
       ).pipe(
-        // WARN: The pool holds one connection: the approved statement must wait for the estimate's rollback.
+        // WARN(race): The pool holds one connection: the approved statement must wait for the estimate's rollback.
         Effect.andThen(Fiber.interrupt(estimated))
       )
     )

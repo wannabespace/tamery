@@ -34,7 +34,7 @@ export class Keychain extends Context.Service<
                 message: "The Keychain couldn't be read",
               }),
         try: async () => {
-          // WARN: Dynamic import: the machine's single-file binary ships without native modules.
+          // WARN(engine): Dynamic import: the machine's single-file binary ships without native modules.
           const { AsyncEntry, findCredentialsAsync } =
             await import('@napi-rs/keyring')
           if (account !== undefined) {
@@ -53,7 +53,7 @@ export class Keychain extends Context.Service<
   })
 }
 
-// WARN: Only macOS keeps these apps' passwords in a keychain @napi-rs/keyring reads; a refused read is `withheld`, any other failure finds nothing.
+// WARN(engine): Only macOS keeps these apps' passwords in a keychain @napi-rs/keyring reads.
 export const keychainUnlock = (
   keychain: Keychain['Service'],
   item: KeychainItem

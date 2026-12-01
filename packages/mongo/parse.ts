@@ -204,7 +204,7 @@ export const parseScript = (text: string) => {
   })
 }
 
-// WARN: Security: the insert text runs as one `insertOne(<text>)` script, so anything parsing into more than that call is rejected.
+// WARN(security): The insert text runs as one `insertOne(<text>)` script, so anything parsing into more than that call is rejected.
 export const parseInsertOne = (text: string, collection: string): MongoCall => {
   const [call, ...rest] = parseScript(text)
   if (

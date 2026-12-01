@@ -10,7 +10,7 @@ export interface Statement {
   tokens: Token[]
 }
 
-// WARN: Matched by text: most are not keywords in any dialect's list.
+// WARN(engine): Matched by text: most are not keywords in any dialect's list.
 const TRANSACTION_OPENERS = new Set([
   ';',
   'DEFERRABLE',

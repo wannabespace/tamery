@@ -46,7 +46,7 @@ const getTransport = (connectionString: string) => {
   return Effect.succeed(transport)
 }
 
-// WARN: Turso and D1 let a read-only transaction write, so every transport refuses a write before sending it.
+// WARN(engine): Turso and D1 let a read-only transaction write, so every transport refuses a write before sending it.
 const readingOnly =
   (run: RunStatements): RunStatements =>
   (texts, values, maxRows) =>
@@ -106,7 +106,7 @@ const make = Effect.gen(function* makeSqlite() {
         if (!transport.openSession) {
           const block = unwrapTransaction(sql, SQLITE)
           if (block) {
-            // WARN: Uninterruptible: SQLite cannot cancel, and releasing the transaction under its running statements would roll back a script the client already sent whole.
+            // WARN(race): Uninterruptible: SQLite cannot cancel, and releasing the transaction under its running statements would roll back a script the client already sent whole.
             return yield* Effect.scoped(
               Effect.gen(function* runBlock() {
                 const tx = yield* opened(() =>
@@ -122,7 +122,7 @@ const make = Effect.gen(function* makeSqlite() {
               })
             ).pipe(Effect.uninterruptible)
           }
-          // WARN: A lone BEGIN or COMMIT would act on a connection the next statement never sees.
+          // WARN(engine): A lone BEGIN or COMMIT would act on a connection the next statement never sees.
           if (
             texts.some(
               (text) =>

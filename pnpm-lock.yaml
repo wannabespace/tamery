@@ -1739,6 +1739,9 @@ importers:
       '@tanstack/react-start':
         specifier: 'catalog:'
         version: 1.169.7(esbuild@0.28.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rolldown@1.2.19)(rollup@4.65.0)(supports-color@7.2.0)(vite@8.3.8(@types/node@26.1.1)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+      better-auth:
+        specifier: 'catalog:'
+        version: 1.7.27(@opentelemetry/api@1.9.1)(@tanstack/react-start@1.169.7(esbuild@0.28.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rolldown@1.2.19)(rollup@4.65.0)(supports-color@7.2.0)(vite@8.3.8(@types/node@26.1.1)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)))(drizzle-kit@1.0.0-rc.5-ab785fc)(drizzle-orm@1.0.0-rc.6(@effect/sql-pg@4.1.7(effect@4.1.7))(@libsql/client@0.18.0)(@opentelemetry/api@1.9.1)(@types/mssql@12.3.0(supports-color@7.2.0))(@types/pg@8.23.1)(bun-types@1.4.5)(effect@4.1.7)(mssql@12.8.0(supports-color@7.2.0))(mysql2@3.24.6(@types/node@26.1.1))(pg@8.23.1)(valibot@1.5.0(typescript@7.0.2))(zod@4.6.7))(mongodb@7.9.1(@aws-sdk/credential-providers@3.993.0)(socks@2.8.11))(mysql2@3.24.6(@types/node@26.1.1))(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.20)
       date-fns:
         specifier: 'catalog:'
         version: 4.4.0
@@ -1861,7 +1864,11 @@ importers:
         specifier: 'catalog:'
         version: 14.0.3
 
-  packages/configs: {}
+  packages/configs:
+    devDependencies:
+      oxc-parser:
+        specifier: 'catalog:'
+        version: 0.148.0
 
   packages/connection:
     dependencies:

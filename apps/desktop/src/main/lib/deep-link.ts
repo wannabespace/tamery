@@ -87,7 +87,7 @@ export const connectionLinks = {
 export const setupProtocolHandler = (openWindow: () => BrowserWindow) => {
   createWindow = openWindow
 
-  // WARN: macOS ignores path and args, so a dev run would bind the schemes to the bare Electron.app and steal sign-in links from the installed Tamery.
+  // WARN(engine): macOS ignores path and args, so a dev run would bind the schemes to the bare Electron.app and steal sign-in links from the installed Tamery.
   if (app.isPackaged) {
     app.setAsDefaultProtocolClient(DEEPLINK_PROTOCOL)
     if (!store.get('declined')) {
@@ -108,7 +108,7 @@ export const setupProtocolHandler = (openWindow: () => BrowserWindow) => {
   }
 }
 
-// WARN: Fires before `ready` on a cold start, so the link waits in `pendingConnectionLink` until the renderer takes it.
+// WARN(race): Fires before `ready` on a cold start, so the link waits in `pendingConnectionLink` until the renderer takes it.
 app.on('open-url', (event, url) => {
   event.preventDefault()
   openUrl(url)

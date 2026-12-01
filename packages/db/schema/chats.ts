@@ -34,7 +34,7 @@ export const chats = d.snakeCase.table(
     compactAt: d.integer(),
     compaction: encryptedJson().$type<ChatCompaction>(),
     pinnedAt: d.timestamp({ withTimezone: true }),
-    // WARN: Drop the plaintext `title` column only after a deploy ran `encrypt-titles.ts`.
+    // WARN(race): Drop the plaintext `title` column only after a deploy ran `encrypt-titles.ts`.
     title: encryptedText('encrypted_title'),
     userId: d
       .uuid()

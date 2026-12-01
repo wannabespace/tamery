@@ -20,7 +20,7 @@ export interface AcpAgent {
   name: string
 }
 
-/** WARN: Code execution on this computer: the list never leaves this device and changes only through `addAgent`'s native confirmation. */
+/** WARN(security): Code execution on this computer: the list never leaves this device and changes only through `addAgent`'s native confirmation. */
 const store = createPrivateStore<{ agents: AcpAgent[] }>({
   defaults: { agents: [] },
   name: 'acp-agents',
@@ -34,7 +34,7 @@ const Text = Schema.String.check(
   Schema.isPattern(NO_CONTROL_CHARACTERS)
 )
 
-// WARN: The renderer is not trusted with code execution: a line break or a bidirectional override in a name or an argument could hide or reorder the real command in the confirmation.
+// WARN(security): The renderer is not trusted with code execution: a line break or bidi override in a name or argument could hide or reorder the real command shown.
 const decodeAgent = Schema.decodeUnknownEffect(
   Schema.Struct({
     args: Schema.mutable(Schema.Array(Text)).check(Schema.isMaxLength(100)),
@@ -92,7 +92,7 @@ export const removeAgent = (agentId: string) =>
 const SHELL_ENV_MS = 10_000
 const ENV_MARK = '_TAMERY_SHELL_ENV_'
 
-// WARN: An app opened from the Dock inherits no shell PATH, and version managers (nvm, fnm, mise) set theirs in `.zshrc`, which only an interactive shell reads; rc files may print anything, so only the text between the marks counts. `env` prints one variable per line: a value holding a line break is cut there.
+// WARN(engine): A Dock-opened app has no shell PATH and version managers set it in `.zshrc`; rc files print anything, so only text between the marks counts, one line per value.
 export const readShellEnv = Effect.fn(function* readShellEnv() {
   if (process.platform === 'win32') {
     return process.env
@@ -125,11 +125,12 @@ export const readShellEnv = Effect.fn(function* readShellEnv() {
   )
 })
 
-// WARN: cross-spawn finds the program on the PATH of `env` and, on Windows, runs a `.cmd` shim such as `npx`, which plain spawn refuses.
+// WARN(engine): cross-spawn finds the program on the PATH of `env` and, on Windows, runs a `.cmd` shim such as `npx`, which plain spawn refuses.
 export const spawnAgent = (agent: AcpAgent, env: NodeJS.ProcessEnv) =>
-  // WARN: cross-spawn types every child as `ChildProcess`, though `stdio: 'pipe'` always opens all three streams.
+  // WARN(cast): cross-spawn types every child as `ChildProcess`, though `stdio: 'pipe'` always opens all three streams.
   spawn(agent.command, agent.args, {
     cwd: homedir(),
+    // WARN(security): The agent gets the login shell's env minus `ELECTRON_*`: never add a Tamery secret to it.
     env: Object.fromEntries(
       Object.entries(env).filter(([key]) => !key.startsWith('ELECTRON_'))
     ),

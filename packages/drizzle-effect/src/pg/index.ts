@@ -29,7 +29,7 @@ export const drizzle = <TRelations extends AnyRelations>({
   relations: TRelations
 }) => {
   const dialect = new PgDialect({ codecs: nodePgCodecs })
-  // WARN: Retyped, not converted: `DefectSession` turns every failure into a defect, which drizzle's own transaction type cannot express.
+  // WARN(cast): `DefectSession` turns every failure into a defect, which drizzle's own transaction type cannot express.
   return new PgEffectDatabase(
     dialect,
     new DefectSession(client, dialect),

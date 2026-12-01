@@ -6,7 +6,7 @@ export const newToken = () => randomBytes(32).toString('base64url')
 
 const lent = new Set<string>()
 
-/** WARN: Lent to one ACP session and revoked when it closes, so an agent never keeps a token that outlives its chat. */
+/** WARN(security): Lent to one ACP session and revoked when it closes, so an agent never keeps a token that outlives its chat. */
 export const lendToken = Effect.acquireRelease(
   Effect.sync(() => {
     const token = newToken()

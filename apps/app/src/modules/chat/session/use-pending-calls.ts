@@ -49,7 +49,7 @@ export const usePendingCalls = ({
   }
   const resumeOrphaned = useEffectEvent(() => resume(orphaned))
   const orphanedIds = orphaned.map((part) => part.toolCallId).join(',')
-  // WARN: Retries until the window holding a read's claim is gone; a live window renews its claim, so a read never runs twice, and any other call is held at once.
+  // WARN(race): Retries until the window holding a read's claim is gone; a live window renews its claim, so a read never runs twice, and any other call is held at once.
   useEffect(() => {
     if (!orphanedIds) {
       return

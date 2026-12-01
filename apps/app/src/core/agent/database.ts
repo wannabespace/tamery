@@ -36,7 +36,7 @@ import {
 
 type Statement = AgentTarget & { statement: string }
 
-/** WARN: Classified from the statement text, never the agent's claim: approvals, policies and the audit log rely on it. */
+/** WARN(security): Classified from the statement text, never the agent's claim: approvals, policies and the audit log rely on it. */
 export type OperationKind = 'destructive' | 'read' | 'write'
 
 export type RowEstimate =
@@ -151,7 +151,7 @@ export const agentDatabase = {
     return {
       additive: language.additiveOnly(sql),
       connection,
-      /** WARN: The pool holds one connection: settle this before `run`. */
+      /** WARN(race): The pool holds one connection: settle this before `run`. */
       estimate: (estimator
         ? estimator.run(params).pipe(
             Effect.timeout(ESTIMATE_BUDGET_MS),

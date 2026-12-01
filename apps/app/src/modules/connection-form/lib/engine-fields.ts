@@ -75,7 +75,7 @@ const MYSQL_FIELDS = serverFields({
   user: 'e.g. root',
 })
 
-// WARN: Only fields an engine's rows show are saved, so nothing the form hides reaches the string.
+// WARN(security): Only fields an engine's rows show are saved, so nothing the form hides reaches the string.
 const ENGINE_FIELDS: Record<ConnectionType | Provider, EngineFields> = {
   [ConnectionType.ClickHouse]: serverFields({
     database: 'default',
@@ -107,7 +107,7 @@ const ENGINE_FIELDS: Record<ConnectionType | Provider, EngineFields> = {
       required: 'Enter the service name',
     },
     options: 'e.g. ssl=true',
-    // WARN: node-oracledb opens its own socket, so the executor refuses a tunnel.
+    // WARN(engine): node-oracledb opens its own socket, so the executor refuses a tunnel.
     sshTunnel: false,
     user: 'e.g. system',
   }),

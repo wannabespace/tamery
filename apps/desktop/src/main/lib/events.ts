@@ -22,17 +22,19 @@ import { MachineHost } from './machine-host'
 import { Mcp } from './mcp'
 import { notifyUnfocused } from './notify'
 import { QueryProcess } from './query-process'
+import { registerHandlers } from './register-handlers'
 import { runtime } from './runtime'
 import { pickSshKeyFile } from './ssh-key-file'
 import { autoUpdater } from './todesktop'
 
-const loadLocalDatabases = () =>
-  import('@tamery/connection/local-databases/find')
+const loadLocalDatabases = Effect.promise(
+  () => import('@tamery/connection/local-databases/find')
+)
 
 const openAtLogin = {
   get: () => {
     const settings = app.getLoginItemSettings()
-    // WARN: On Windows `openAtLogin` stays true after the user disables Tamery in Task Manager.
+    // WARN(engine): On Windows `openAtLogin` stays true after the user disables Tamery in Task Manager.
     return process.platform === 'win32'
       ? settings.executableWillLaunchAtLogin
       : settings.openAtLogin
@@ -43,7 +45,7 @@ const openAtLogin = {
   },
 }
 
-// WARN: `registerHandlers` passes the IPC event itself; the renderer's type must not offer to send one.
+// WARN(contract): `registerHandlers` passes the IPC event itself; the renderer's type must not offer to send one.
 const fromRenderer = <A, R>(
   handler: (arg: A, event?: IpcMainInvokeEvent) => R
 ): ((arg: A) => R) => handler
@@ -109,16 +111,14 @@ const makeElectron = Effect.gen(function* makeElectron() {
     },
     deviceEncryption: yield* DeviceEncryption,
     localDatabases: {
-      find: async () => {
-        const { localDatabases } = await loadLocalDatabases()
-
-        return Effect.runPromise(localDatabases.find)
-      },
-      unlock: async (connectionString: string) => {
-        const { localDatabases } = await loadLocalDatabases()
-
-        return Effect.runPromise(localDatabases.unlock(connectionString))
-      },
+      find: Effect.andThen(
+        loadLocalDatabases,
+        ({ localDatabases }) => localDatabases.find
+      ),
+      unlock: (connectionString: string) =>
+        Effect.andThen(loadLocalDatabases, ({ localDatabases }) =>
+          localDatabases.unlock(connectionString)
+        ),
     },
     localSkills,
     machine: { ...omit(yield* MachineHost, ['restore']), fetch: machineFetch },
@@ -154,42 +154,8 @@ const makeElectron = Effect.gen(function* makeElectron() {
 
 export type ElectronApi = Effect.Success<typeof makeElectron>
 
-const isHandlerEffect = (
-  value: unknown
-): value is Effect.Effect<unknown, { message: string }> =>
-  Effect.isEffect(value)
-
-export const registerHandlers = (
-  prefix: string,
-  value: unknown,
-  isAppUrl: (url: string) => boolean
-) => {
-  if (typeof value === 'function' || Effect.isEffect(value)) {
-    ipcMain.handle(prefix, (event, arg) => {
-      if (!isAppUrl(event.senderFrame?.url ?? '')) {
-        throw new Error(`Refused ${prefix} from outside the app`)
-      }
-      const result = Effect.isEffect(value) ? value : value(arg, event)
-      // WARN: A failure reaches the renderer as `String(error)`, whose prefix the preload strips only when it reads `Error: `.
-      return isHandlerEffect(result)
-        ? runtime.runPromise(
-            result.pipe(
-              Effect.mapError((failure) => new Error(failure.message))
-            )
-          )
-        : result
-    })
-    return
-  }
-  if (value && typeof value === 'object') {
-    for (const [key, nested] of Object.entries(value)) {
-      registerHandlers(`${prefix}.${key}`, nested, isAppUrl)
-    }
-  }
-}
-
 export const initElectronEvents = (isAppUrl: (url: string) => boolean) => {
   for (const [key, value] of Object.entries(runtime.runSync(makeElectron))) {
-    registerHandlers(key, value, isAppUrl)
+    registerHandlers({ ipcMain, isAppUrl, runtime }, key, value)
   }
 }

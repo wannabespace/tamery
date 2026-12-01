@@ -1,6 +1,6 @@
 import { Schema } from 'effect'
 
-/** WARN: Redacted: the provider's own error carries request and response bodies, so encoding, JSON and logs show only `<redacted>`. */
+/** WARN(security): The provider's error carries request and response bodies, so it stays Redacted in encoding, JSON and logs. */
 const cause = Schema.Redacted(Schema.Unknown)
 
 export class ProviderRefused extends Schema.TaggedError<ProviderRefused>()(

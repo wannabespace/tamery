@@ -112,7 +112,7 @@ const make = Effect.gen(function* makeChatSession() {
             .onConflictDoNothing()
             .returning()
       const chat = existing ?? inserted ?? (yield* findOwnedChat)
-      // WARN: A chat runs on Tamery or on the user's own agent for good; a Tamery turn in an agent's chat would bill it.
+      // WARN(contract): A chat runs on Tamery or on the user's own agent for good; a Tamery turn in an agent's chat would bill it.
       if (!chat || Boolean(chat.agent) !== Boolean(data.agent)) {
         return yield* Effect.fail(new ChatNotFound())
       }

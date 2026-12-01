@@ -3,7 +3,7 @@ import type {
   RequestPermissionOutcome,
 } from '@agentclientprotocol/sdk'
 
-/** WARN: Only the once options: a single Allow or Decline must never become the agent's standing rule. */
+/** WARN(security): Only the once options: a single Allow or Decline must never become the agent's standing rule. */
 export const permissionOutcome = (
   options: PermissionOption[],
   approved: boolean

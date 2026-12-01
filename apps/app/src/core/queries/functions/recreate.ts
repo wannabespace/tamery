@@ -63,7 +63,7 @@ export const recreateFunctionQuery = ({
             shape,
           }).mysql.execute(db)
         } catch (error) {
-          // WARN: MySQL commits the drop at once, so only its saved statement brings the routine back.
+          // WARN(engine): MySQL commits the drop at once, so only its saved statement brings the routine back.
           const statement = original?.[column]
 
           if (statement) {

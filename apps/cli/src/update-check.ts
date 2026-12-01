@@ -7,7 +7,7 @@ import { paint } from './paint'
 
 const STARTUP_TIMEOUT_MS = 3000
 
-/** WARN: The version lands in a shell command, so anything but a version is refused. */
+/** WARN(security): The version lands in a shell command, so anything but a version is refused. */
 const version = Schema.String.check(
   Schema.makeFilter((value: string) => Result.isSuccess(SemVer.parse(value)), {
     expected: 'a semantic version',

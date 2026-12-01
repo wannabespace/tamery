@@ -70,7 +70,7 @@ export const resourceTableTotalQuery = memoize(
       query: {
         clickhouse: async (db) => {
           if (!exact && !filters?.length) {
-            // WARN: system.parts needs a grant a read-only user often lacks; the exact count below does not.
+            // WARN(engine): system.parts needs a grant a read-only user often lacks; the exact count below does not.
             const estimate = await Effect.runPromise(
               Effect.tryPromise(() =>
                 db

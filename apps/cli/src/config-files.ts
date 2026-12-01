@@ -17,11 +17,11 @@ const writeTemporary = (file: string, data: string) => {
   return temporary
 }
 
-/** WARN: One file per entry, written once: the machine and the commands are separate processes, so a whole-file rewrite drops the other's writes. */
+/** WARN(race): One file per entry, written once: the machine and the commands are separate processes, so a whole-file rewrite drops the other's writes. */
 export const configFiles = {
   browsers: path.join(CONFIG_DIR, 'machine-browsers'),
   dir: CONFIG_DIR,
-  /** WARN: `linkSync` fails on an existing file, so the first writer wins across processes; a rename would overwrite. */
+  /** WARN(race): `linkSync` fails on an existing file, so the first writer wins across processes where a rename would overwrite. */
   create: (file: string, data: string) => {
     const temporary = writeTemporary(file, data)
     const linked = Result.try(() => fs.linkSync(temporary, file))

@@ -39,7 +39,7 @@ const decodeUsageCost = Schema.decodeUnknownOption(
   })
 )
 
-// WARN: With the provider's own key (BYOK) OpenRouter reports only its fee as `cost`, often 0; a total of 0 is a bill it left out, never a free call.
+// WARN(engine): With the provider's own key OpenRouter reports only its fee as `cost`, often 0, so a total of 0 is a bill it left out, never a free call.
 const openRouterCost = (metadata?: ProviderMetadata) => {
   const usage = Option.getOrNull(decodeUsageCost(metadata?.openrouter?.usage))
   const total = usage
@@ -120,7 +120,7 @@ export const createAiUsage = Effect.fn(function* createAiUsage(
           cacheWriteTokens: 0,
         })
       ),
-    // WARN: The SDK callback runs outside any runtime: without this context its logs skip the sanitizing logger.
+    // WARN(security): The SDK callback runs outside any runtime, so without this context its logs skip the sanitizing logger.
     telemetry: (scope: AiUsageScope) =>
       usageTelemetry((modelId, usage, providerCost, at) =>
         record(scope, modelId, usage, providerCost, at).pipe(

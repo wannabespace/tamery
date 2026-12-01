@@ -54,7 +54,6 @@ const make = Effect.gen(function* makeChatTurn() {
   })
 
   return {
-    // WARN: Claims the chat first, so a request that loses the race writes and pays for nothing.
     start: Effect.fn(function* start(data: {
       chat: Effect.Success<ReturnType<ChatSession['Service']['ensureChat']>>
       chatId: string

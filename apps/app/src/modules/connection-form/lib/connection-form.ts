@@ -202,7 +202,7 @@ export const getMissing = (values: ConnectionFormValues) =>
       : [name]
   )
 
-// WARN: Clears every field, so a password or token never reaches another engine's host.
+// WARN(security): Clears every field, so a password or token never reaches another engine's host.
 const clearFields = (form: ConnectionForm) => {
   for (const field of SERVER_FIELDS) {
     form.setFieldValue(field, '')

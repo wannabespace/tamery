@@ -38,10 +38,10 @@ export const safeEntries = {
     posthog.capture('safe_entry_used', { entries: names.length })
     return entries
   }),
-  /** WARN: The only place a value enters the statement, on its way to the driver: what is stored, shown and logged keeps the placeholder. */
+  /** WARN(security): The only place a value enters the statement, on its way to the driver: what is stored, shown and logged keeps the placeholder. */
   fill: (statement: string, dialect: Dialect, entries: SafeEntry[]) =>
     safeStorage.fill(statement, entries, toLiteral(dialect)),
-  /** WARN: The driver, its log and its errors see the quoted literal too, so both forms are hidden. */
+  /** WARN(security): The driver, its log and its errors see the quoted literal too, so both forms are hidden. */
   hidden: (dialect: Dialect, entries: SafeEntry[]) =>
     entries.flatMap((entry) => [
       entry,

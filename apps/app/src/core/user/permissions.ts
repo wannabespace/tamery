@@ -16,7 +16,7 @@ import {
   useSubscription,
 } from './use-subscription'
 
-// WARN: check() throws until setup() runs, so every route under _protected must stay behind loadPermissions.
+// WARN(contract): check() throws until setup() runs, so every route under _protected must stay behind loadPermissions.
 export const permix = createPermix<Permissions>()
 
 export const usePermissions = () => usePermix(permix)

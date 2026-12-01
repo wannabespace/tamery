@@ -86,7 +86,7 @@ export const proxy = {
       const resolved = resource
         ? resourceConnectionString(connectionString, resource.name)
         : connectionString
-      // WARN: The API and the proxy deploy separately: a proxy that omits `withUserId` reads the bare string.
+      // WARN(contract): The API and the proxy deploy separately, so a proxy that omits `withUserId` must still get the bare string.
       return input.withUserId
         ? { connectionString: resolved, userId: context.user.id }
         : resolved

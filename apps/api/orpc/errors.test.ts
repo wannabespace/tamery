@@ -11,7 +11,6 @@ import { Effect } from 'effect'
 
 import { ERROR_STATUS } from './errors'
 
-// WARN: Built with no arguments, so an error whose message takes one falls back to its code's default.
 const router = Object.fromEntries(
   declaredErrors.map((declared) => [
     declared.name,

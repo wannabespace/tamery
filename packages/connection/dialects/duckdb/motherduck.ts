@@ -21,7 +21,7 @@ import type { DuckdbTransport } from './run'
 const MOTHERDUCK_USER = 'postgres'
 const WORKSPACE_DATABASE = 'md:'
 
-// WARN: MotherDuck speaks the Postgres wire protocol through pg, so its driver failures are pg's.
+// WARN(engine): MotherDuck speaks the Postgres wire protocol through pg, so its driver failures are pg's.
 const driver = <A>(call: () => PromiseLike<A>) =>
   driverCall(Dialect.Postgres, call)
 
@@ -60,7 +60,7 @@ interface PgInternals {
   secretKey: number
 }
 
-// WARN: The endpoint has no `pg_cancel_backend`, and pg's `cancel` sends before TLS, which the endpoint requires.
+// WARN(engine): The endpoint has no `pg_cancel_backend`, and pg's `cancel` sends before TLS, which the endpoint requires.
 const cancelOnWire: PrepareCancel = (client, pool) => async () => {
   const busy = client as unknown as PgInternals
   const { connection } = new pg.Client(pool.options) as unknown as PgInternals

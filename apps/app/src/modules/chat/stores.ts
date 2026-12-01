@@ -27,7 +27,7 @@ export const chatAgentValue = createWebStorageValue({
   type: 'localStorage',
 })
 
-/** WARN: Routes a new agent chat's turns to its agent until its row, which only `chats.saveAgentTurn` creates, syncs in. */
+/** WARN(race): Routes a new agent chat's turns to its agent until its row, which only `chats.saveAgentTurn` creates, syncs in. */
 export const startedAgentChatsStore = createStore<Record<string, ChatAgent>>({})
 
 export type ApprovalMode = 'ask' | 'auto'

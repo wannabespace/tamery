@@ -1,7 +1,7 @@
 import { Duration, Effect, RcMap } from 'effect'
 import type { Scope } from 'effect'
 
-// WARN: `RcMap` keeps a failed lookup and its scope, so the lookup drops its own entry. `RcMap.invalidate` drops whatever entry holds the key and `onError` also fires on interruption: this is safe only while `idleTimeToLive` is infinite and the drop runs before any caller sees the failure. Detached: closing the entry interrupts the lookup fiber.
+// WARN(race): `RcMap` keeps a failed lookup, so it drops its own entry, detached and before any caller sees the failure; safe only while `idleTimeToLive` is infinite.
 export const perConnection = <A, E>(
   open: (connectionString: string) => Effect.Effect<A, E, Scope.Scope>
 ) =>

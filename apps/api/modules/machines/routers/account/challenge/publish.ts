@@ -19,7 +19,7 @@ export const publish = orpc
   .effect(function* publishHandler({ context, errors, input }) {
     const challenges = yield* SignInChallenges
 
-    // WARN: Only a device waiting on its own `listen` may get a session, never a challenge someone only linked to.
+    // WARN(security): Only a device waiting on its own `listen` may get a session, never a challenge someone only linked to.
     if (!(yield* challenges.getDevice(input.codeChallenge))) {
       return yield* Effect.fail(errors.NOT_FOUND())
     }

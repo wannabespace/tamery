@@ -35,7 +35,7 @@ const agentMetadata = Schema.toStandardSchemaV1(
 const holdsOnly = (message: AppUIMessage, types: ReadonlySet<PartType>) =>
   message.parts.every((part) => types.has(part.type))
 
-/** WARN: Stores what the user's own agent did, so it never reaches `paidAiMiddleware`, and holds only parts no Tamery tool or approval judge reads, and only the timing metadata: the rest is server-written and drives the context meter, model label and suggestions. */
+/** WARN(security): Stores the user's own agent's work unpaid: only parts no Tamery tool or judge reads, and only timing metadata; the rest is server-written and drives the UI. */
 export const saveAgentTurn = orpc
   .use(aiPermissionsMiddleware)
   .input(

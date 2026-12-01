@@ -28,13 +28,13 @@ export const EMPTY_SSH_TUNNEL: SshTunnel = {
 
 export const DEFAULT_SSH_PORT = 22
 
-// WARN: The only way `diagnose.ts` tells a tunnel failure from a driver's: errors cross IPC as bare messages.
+// WARN(contract): The only way `diagnose.ts` tells a tunnel failure from a driver's: errors cross IPC as bare messages.
 export const SSH_TUNNEL_ERROR = 'SSH tunnel: '
 
-// WARN: `diagnose.ts` reads these verbatim.
+// WARN(sync): `diagnose.ts` reads these verbatim.
 export const SSH_HOST_TIMEOUT = 'Timed out reaching the SSH host'
 export const SSH_HOST_UNREACHABLE = "Can't reach the SSH host: "
-// WARN: Followed by a host the renderer never knows, so `diagnosis-request.ts` sends the AI only the category.
+// WARN(security): Followed by a host the renderer never knows, so `diagnosis-request.ts` sends the AI only the category.
 export const SSH_HOST_TIMEOUT_AT = 'Timed out connecting to the SSH host at '
 export const SSH_HOST_UNREACHABLE_AT = "Can't reach the SSH host at "
 
@@ -106,7 +106,7 @@ export const getSshTunnel = (
 
 const SSH_PARAM_NAMES = new Set<string>(Object.values(SSH_PARAMS))
 
-// WARN: Case-insensitive: a raw `SSH_HOST` opens a tunnel too, and a driver rejects the leftover param.
+// WARN(engine): Case-insensitive: a raw `SSH_HOST` opens a tunnel too, and a driver rejects the leftover param.
 export const deleteSshParams = (searchParams: URLSearchParams) => {
   for (const key of new Set(searchParams.keys())) {
     if (SSH_PARAM_NAMES.has(key.toLowerCase())) {

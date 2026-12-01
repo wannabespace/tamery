@@ -39,7 +39,7 @@ const foreignActions: Record<ReferentialAction, OnModifyForeignAction> = {
   'SET NULL': 'set null',
 }
 
-// WARN: Oracle rejects NO ACTION spelled out, and every engine defaults to it: omit it.
+// WARN(engine): Oracle rejects NO ACTION spelled out, and every engine defaults to it: omit it.
 export const referentialActionClauses = ({
   onDelete,
   onUpdate,

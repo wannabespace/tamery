@@ -33,7 +33,7 @@ const reportOnce = (event: 'machine_outdated' | 'machine_unreachable') => {
   }
 }
 
-/** WARN: Never include the machine's name: the UI shows it masked beside this. */
+/** WARN(security): Never include the machine's name: the UI shows it masked beside this. */
 export const getMachineStatusMessage = (status: MachineStatus) => {
   if (status.state === 'connected') {
     return 'Connected.'
@@ -63,7 +63,7 @@ const toUnreachable = Effect.fn(function* toUnreachable(
     ? yield* Effect.firstSuccessOf(
         ['loopback-network', 'local-network'].map((name) =>
           Effect.tryPromise(() =>
-            // WARN: Neither name is a `PermissionName` in the DOM typings yet; a browser that does not know one rejects it.
+            // WARN(cast): Neither name is a `PermissionName` in the DOM typings yet; a browser that does not know one rejects it.
             navigator.permissions.query({ name: name as PermissionName })
           )
         )
@@ -78,7 +78,7 @@ const toUnreachable = Effect.fn(function* toUnreachable(
 
 export const forget = (pairing: MachinePairing) => {
   const message = `The machine on ${pairing.name} no longer knows this browser. Connect again from Settings → Machines.`
-  // WARN: A late answer for a pairing this browser already replaced must not clear the new one.
+  // WARN(race): A late answer for a pairing this browser already replaced must not clear the new one.
   if (machinePairings.get()[pairing.machineId]?.secret === pairing.secret) {
     clearMachinePairing(pairing)
     toast.error(message, { id: 'machine-forgotten' })
@@ -125,7 +125,7 @@ export const statusQueryOptions = (pairing: MachinePairing | null) =>
 export const useMachineStatus = (pairing: MachinePairing | null) =>
   useQuery(statusQueryOptions(pairing)).data ?? null
 
-/** WARN: Ask `hello` on every call, never a cached answer: another process may hold the port now and must not get the secret. */
+/** WARN(security): Ask `hello` on every call, never a cached answer: another process may hold the port now and must not get the secret. */
 export const ensureConnected = Effect.fn(function* ensureConnected(
   pairing: MachinePairing
 ) {

@@ -71,7 +71,7 @@ const getSqlCatalog = (
               comment: column.comment,
               name: column.id,
               nullable: column.isNullable,
-              // WARN: Postgres reports enum columns as `USER-DEFINED`; the label names the enum.
+              // WARN(engine): Postgres reports enum columns as `USER-DEFINED`; the label names the enum.
               type: column.typeLabel,
             })) ?? COLUMNS_NOT_LOADED,
         comment: table.comment,

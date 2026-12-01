@@ -22,7 +22,7 @@ import { oracleFunctions } from './oracle'
 
 const mssqlType = sql<string>`TYPE_NAME(pa.user_type_id)`
 
-// WARN: Without length or precision a parameter reads back as varchar(1) or decimal(18,0).
+// WARN(engine): Without length or precision a parameter reads back as varchar(1) or decimal(18,0).
 const mssqlParameterType = sql<string>`CONCAT(${mssqlType}, CASE
   WHEN ${mssqlType} IN ('varchar', 'varbinary', 'char', 'binary') THEN CONCAT('(', IIF(pa.max_length = -1, 'max', CAST(pa.max_length AS varchar(10))), ')')
   WHEN ${mssqlType} IN ('nvarchar', 'nchar') THEN CONCAT('(', IIF(pa.max_length = -1, 'max', CAST(pa.max_length / 2 AS varchar(10))), ')')
@@ -31,11 +31,11 @@ const mssqlParameterType = sql<string>`CONCAT(${mssqlType}, CASE
   ELSE ''
 END)`
 
-// WARN: A parameter default, READONLY and WITH options live only in the header text; a signature rebuilt from the catalog drops them.
+// WARN(engine): A parameter default, READONLY and WITH options live only in the header text; a signature rebuilt from the catalog drops them.
 const mssqlHeaderOptions = /[=]|\bREADONLY\b|\bWITH\b/iu
 const mssqlSchemaBindingOnly = /\bWITH\s+SCHEMABINDING(?=\s+AS\s*$)/iu
 
-// WARN: GROUP_CONCAT silently truncates at group_concat_max_len; a capped signature must read as unreadable.
+// WARN(engine): GROUP_CONCAT silently truncates at group_concat_max_len; a capped signature must read as unreadable.
 const mysqlArguments = sql<string | null>`(
   SELECT GROUP_CONCAT(
     CONCAT_WS(' ', NULLIF(pm.PARAMETER_MODE, 'IN'), pm.PARAMETER_NAME, pm.DTD_IDENTIFIER)
@@ -70,7 +70,7 @@ export const functionsType = z
     ...item,
     args: item.args ?? null,
     behavior: item.behavior || '',
-    // WARN: Trim only blank lines: PL/Python bodies break if the first line's indent goes.
+    // WARN(engine): PL/Python bodies break if the first line's indent goes.
     body: item.body?.replace(/^\s*\n/u, '').trimEnd() || '',
     custom: !!custom,
     extras: item.extras || '',

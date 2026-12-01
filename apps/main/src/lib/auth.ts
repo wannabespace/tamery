@@ -1,4 +1,5 @@
 import { passkeyClient } from '@better-auth/passkey/client'
+import { AUTH_COOKIE_PREFIX } from '@tamery/shared/constants'
 import { queryOptions } from '@tanstack/react-query'
 import { createIsomorphicFn } from '@tanstack/react-start'
 import { getRequest } from '@tanstack/react-start/server'
@@ -8,7 +9,10 @@ import {
   organizationClient,
   twoFactorClient,
 } from 'better-auth/client/plugins'
+import { getSessionCookie } from 'better-auth/cookies'
 import { createAuthClient } from 'better-auth/react'
+
+const AUTH_BASE_PATH = '/auth'
 
 const getAuthHeadersIsomorphic = createIsomorphicFn()
   .server(() => {
@@ -21,10 +25,25 @@ const getAuthHeadersIsomorphic = createIsomorphicFn()
   })
   .client(() => ({}))
 
+// WARN(security): A request without a session cookie must never reach get-session (security.md → Auth).
+const hasNoSessionCookie = createIsomorphicFn()
+  .server(
+    () => !getSessionCookie(getRequest(), { cookiePrefix: AUTH_COOKIE_PREFIX })
+  )
+  .client(() => false)
+
+const authFetch = (input: RequestInfo | URL, init?: RequestInit) =>
+  hasNoSessionCookie() &&
+  input instanceof URL &&
+  input.pathname === `${AUTH_BASE_PATH}/get-session`
+    ? Promise.resolve(Response.json(null))
+    : fetch(input, init)
+
 export const authClient = createAuthClient({
-  basePath: '/auth',
+  basePath: AUTH_BASE_PATH,
   baseURL: import.meta.env.VITE_PUBLIC_API_URL,
   fetchOptions: {
+    customFetchImpl: authFetch,
     onRequest: (request) => {
       const headers = getAuthHeadersIsomorphic()
 
@@ -44,7 +63,7 @@ export const authClient = createAuthClient({
   ],
 })
 
-// WARN: Dropped only on Better Auth's session signal: a session change outside the auth client must remove it too.
+// WARN(contract): Dropped only on Better Auth's session signal, so a session change outside the auth client must remove it too.
 export const sessionQueryOptions = queryOptions({
   queryFn: () => authClient.getSession(),
   queryKey: ['session'],

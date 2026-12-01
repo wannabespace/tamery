@@ -348,11 +348,11 @@ const unqualifiedColumnDiagnostics = (
 }
 
 const UUID_TYPE = /^(?:uuid|uniqueidentifier)$/iu
-// WARN: Keep as lenient as Postgres (braces, no hyphens, any version nibble): stricter warns on values that run.
+// WARN(engine): Keep as lenient as Postgres (braces, no hyphens, any version nibble): stricter warns on values that run.
 const UUID_VALUE = /^\{?[\da-f]{8}(?:-?[\da-f]{4}){3}-?[\da-f]{12}\}?$/iu
 const INTEGER_TYPE =
   /^(?:u?int\d*|integer|bigint|smallint|tinyint|mediumint)$/iu
-// WARN: Postgres 16 reads underscores and 0x/0o/0b prefixes in integer input.
+// WARN(engine): Postgres 16 reads underscores and 0x/0o/0b prefixes in integer input.
 const INTEGER_VALUE =
   /^\s*[+-]?(?:\d[\d_]*|0x[\da-f_]+|0o[0-7_]+|0b[01_]+)\s*$/iu
 const EQUALITY = new Set(['=', '<>', '!='])

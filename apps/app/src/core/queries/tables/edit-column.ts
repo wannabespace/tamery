@@ -38,7 +38,7 @@ const commented = (
   target.comment.kind === 'set' &&
   target.comment.text !== target.original.comment
 
-// WARN: Alters under the old name first, so a failing alter leaves the column as it was; the key names the new one.
+// WARN(race): Alters under the old name first, so a failing alter leaves the column as it was; the key names the new one.
 const editInSteps = async (
   dialect: Dialect,
   // oxlint-disable-next-line ts/no-explicit-any
@@ -57,14 +57,14 @@ const editInSteps = async (
   }
 }
 
-// WARN: MySQL converts enum rows by label, so a renamed label would truncate them: widen the type to hold both, then move the rows.
+// WARN(engine): MySQL converts enum rows by label, so a renamed label would truncate them: widen the type to hold both, then move the rows.
 const mysqlMoveRenamedValues = async (
   // oxlint-disable-next-line ts/no-explicit-any
   db: Kysely<any>,
   target: EditColumnTarget
 ) => {
   const { column, schema, table } = target
-  // WARN: The default collation matches labels case-insensitively: a case-only rename converts by itself, and widening would list it twice.
+  // WARN(engine): The default collation matches labels case-insensitively: a case-only rename converts by itself, and widening would list it twice.
   const renamed = target.renamedValues.filter(
     ({ from, to }) => from.toLowerCase() !== to.toLowerCase()
   )
@@ -179,7 +179,7 @@ export const editColumnQuery = (target: EditColumnTarget) =>
           )
         }
       },
-      // WARN: MySQL commits each DDL, so the rename, the alter and the key go in one ALTER: a failing part leaves the column untouched.
+      // WARN(engine): MySQL commits each DDL, so the rename, the alter and the key go in one ALTER: a failing part leaves the column untouched.
       mysql: async (db) => {
         const { column, comment, newName, nullable, reference, schema, table } =
           target

@@ -51,7 +51,6 @@ const disposables: IDisposable[] = [
   registerGhostText(MONGO_DOCUMENT_LANGUAGE, mongoGhost),
 ]
 
-// WARN: Monaco is page-wide: without this a hot reload re-registers every provider and each suggestion repeats.
 import.meta.hot?.dispose(() => {
   for (const disposable of disposables) {
     disposable.dispose()

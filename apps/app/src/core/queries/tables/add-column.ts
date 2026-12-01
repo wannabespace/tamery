@@ -36,7 +36,7 @@ export const addColumnQuery = ({
           await addConstraint(db, target, reference).execute()
         }
       },
-      // WARN: MySQL and Oracle commit each DDL, so the key goes in the same ALTER: a failing key leaves no column behind.
+      // WARN(engine): MySQL and Oracle commit each DDL, so the key goes in the same ALTER: a failing key leaves no column behind.
       mysql: (db) => {
         const { column, schema, table } = target
         return reference

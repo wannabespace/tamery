@@ -29,7 +29,7 @@ import { SafeStorageSettings } from './safe-storage'
 import { SchemaNotesSettings } from './schema-notes'
 import { WorkspaceSettings } from './workspace'
 
-// WARN: Group order matters: the sidebar labels a group above its first page. Keep `keywords` in step with the page's group and row titles.
+// WARN(sync): Keep `keywords` in step with each page's group and row titles, and groups in order, since the sidebar labels a group above its first page.
 export const settingsSections = [
   {
     component: AccountSettings,

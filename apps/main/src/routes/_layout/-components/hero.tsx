@@ -21,7 +21,7 @@ const riseClassName =
 
 const WORD_STAGGER_MS = 80
 
-// WARN: Blur stays on the inner span: Chrome never composites a blur, so on one element it freezes the word during hydration.
+// WARN(engine): Blur stays on the inner span, as Chrome never composites a blur, so on one element it freezes the word during hydration.
 const wordClassName =
   'animate-in fade-in slide-in-from-bottom-3 fill-mode-both inline-block duration-900 ease-house motion-reduce:animate-none'
 
@@ -96,7 +96,7 @@ export const Hero = () => (
             <Fragment key={word}>
               {index > 0 && ' '}
               <span
-                // oxlint-disable-next-line shadcn/no-inline-styles -- each word's stagger is its index times a step, which no class can describe
+                // oxlint-disable-next-line shadcn/no-inline-styles -- per-word stagger delay
                 style={{ animationDelay: `${index * WORD_STAGGER_MS}ms` }}
                 className={wordClassName}
               >

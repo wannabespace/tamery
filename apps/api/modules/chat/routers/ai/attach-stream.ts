@@ -41,7 +41,7 @@ export const attachStream = orpc
             userId: { eq: context.user.id },
           },
         })
-        // WARN: An own-agent chat never runs on Tamery: restarting its unanswered question would bill the user.
+        // WARN(contract): An own-agent chat never runs on Tamery: restarting its unanswered question would bill the user.
         if (!owned || owned.agent) {
           return null
         }

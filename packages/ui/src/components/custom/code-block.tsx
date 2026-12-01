@@ -28,7 +28,7 @@ const highlight = (
       ({ tokens }) => onTokens(tokens)
     )?.tokens
   }
-  // WARN: Never import statically or on the server: Shiki's wasm breaks the site's server bundle.
+  // WARN(engine): Never import statically or on the server: Shiki's wasm breaks the site's server bundle.
   if (!import.meta.env.SSR) {
     void (async () => {
       const { code: loaded } = await import('@streamdown/code')
@@ -59,7 +59,7 @@ const useTokens = (code: string, language: string) => {
           if (cache.current.key === key) {
             cache.current = { key, tokens: highlighted }
           }
-          // WARN: React can resubscribe while a highlight is pending (hydration does): notify whoever is subscribed now.
+          // WARN(race): React can resubscribe while a highlight is pending (hydration does): notify whoever is subscribed now.
           listener.current?.()
         })
         if (tokens) {

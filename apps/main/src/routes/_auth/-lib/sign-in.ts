@@ -17,7 +17,7 @@ export const useFinishSignIn = () => {
   const { redirectPath } = useSearch()
 
   return async ({ newUser = false } = {}) => {
-    // WARN: Every in-tab sign-in must pass here: account queries are cached `static` under user-less keys.
+    // WARN(contract): Every in-tab sign-in must pass here, as account queries are cached `static` under user-less keys.
     queryClient.clear()
 
     if (!redirectPath) {

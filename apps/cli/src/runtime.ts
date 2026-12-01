@@ -23,7 +23,7 @@ export const cliLayer = Layer.mergeAll(
   Layer.provide(Keychain.layer)
 )
 
-// WARN: The machine's query router and the CLI's commands share this one set of transactions and pools.
+// WARN(contract): The machine's query router and the CLI's commands must share this one set of transactions and pools.
 export const runtime = ManagedRuntime.make(
   Layer.mergeAll(cliLayer, sshTunnelsLayer).pipe(Layer.provideMerge(queryLayer))
 )

@@ -80,7 +80,7 @@ test('a lock held past the lock timeout fails underLock with LockTimedOut', asyn
   })
 })
 
-// WARN: Last in the file: it ends the pool every test above uses.
+// WARN(race): Last in the file: it ends the pool every test above uses.
 test('disposing the runtime ends the shared pool', async () => {
   await runtime.dispose()
 

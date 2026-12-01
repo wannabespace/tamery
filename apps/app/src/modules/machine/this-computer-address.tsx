@@ -11,7 +11,7 @@ import { bearerToken } from '~/lib/auth'
 
 import { MachineAddressDocs } from './machine-address-docs'
 
-// WARN: A draft saves only while the session that started it is still the signed-in one.
+// WARN(contract): A draft saves only while the session that started it is still the signed-in one.
 export const ThisComputerAddress = () => {
   const { data: status } = useQuery(thisMachineQuery)
   const [draft, setDraft] = useState<{

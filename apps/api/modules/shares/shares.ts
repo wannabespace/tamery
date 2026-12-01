@@ -119,7 +119,7 @@ const make = Effect.gen(function* makeShares() {
         return row
       }
 
-      // WARN: The row lock serializes a user's saves, or two at once both fit under the free limit.
+      // WARN(race): The row lock serializes a user's saves, or two at once both fit under the free limit.
       return yield* db.transaction(() =>
         Effect.gen(function* create() {
           yield* db

@@ -32,7 +32,7 @@ const PDF_TEXT = { max: 400_000, pages: 300, perPage: 100 } as const
 
 const MODEL_COPY_TIMEOUT_MS = 20_000
 
-// WARN: A link changes only weekly, so the cached transcript prefix stays the same.
+// WARN(engine): A link changes only weekly, so the provider's cached transcript prefix stays the same.
 const LINK_WEEK_SECONDS = 7 * 24 * 60 * 60
 
 interface Ref {
@@ -81,10 +81,9 @@ const make = Effect.gen(function* makeAttachments() {
   const keyring = parseKeyring(env.ENCRYPTION_SECRET)
   const signingKey = linkKey(keyring.current)
   const openingKeys = keyring.all.map(linkKey)
-  // WARN: One copy at a time per instance, so concurrent turns never decode several large files at once.
   const copying = yield* Semaphore.make(1)
 
-  // WARN: Model copies sit under the chat's prefix, so the purge job deletes them with the file.
+  // WARN(contract): Model copies sit under the chat's prefix, so the purge job deletes them with the file.
   const keysOf = (ref: Ref) =>
     db.query.chats
       .findFirst({
@@ -105,7 +104,7 @@ const make = Effect.gen(function* makeAttachments() {
     const expires =
       (Math.floor(Date.now() / 1000 / LINK_WEEK_SECONDS) + 3) *
       LINK_WEEK_SECONDS
-    // WARN: OpenRouter takes an image link only when its path ends in an image extension.
+    // WARN(engine): OpenRouter takes an image link only when its path ends in an image extension.
     return `${config.API_URL}/attachments/${ref.chatId}/${ref.id}.${mediaType.split('/')[1]}?expires=${expires}&sig=${signature(signingKey, ref, expires)}`
   }
 
@@ -140,7 +139,7 @@ const make = Effect.gen(function* makeAttachments() {
   ) {
     if (mediaType === 'application/pdf') {
       const data = yield* Effect.promise(async (signal) => {
-        // WARN: pdf.js parses without yielding, so only a worker can be stopped at the time limit.
+        // WARN(engine): pdf.js parses without yielding, so only a worker can be stopped at the time limit.
         const worker = new Worker(new URL('pdf-text.ts', import.meta.url))
         signal.addEventListener('abort', () => worker.terminate(), {
           once: true,
@@ -166,7 +165,7 @@ const make = Effect.gen(function* makeAttachments() {
       }
       return
     }
-    // WARN: A GIF may be animated, and Bun encodes no GIF.
+    // WARN(engine): A GIF may be animated, and Bun encodes no GIF.
     if (mediaType === 'image/gif') {
       return
     }
@@ -223,7 +222,7 @@ const make = Effect.gen(function* makeAttachments() {
         !!keys && (yield* Effect.promise(() => bucket.file(keys.file).exists()))
       )
     }),
-    // WARN: Only the chat stream and compaction: elsewhere a file must never read as the user's words.
+    // WARN(security): Only the chat stream and compaction: elsewhere a file must never read as the user's words.
     forModel: Effect.fn(function* forModel(messages: AppUIMessage[]) {
       const fresh = yield* freshFiles(messages)
       return yield* Effect.all(
@@ -266,7 +265,7 @@ const make = Effect.gen(function* makeAttachments() {
         { concurrency: 'unbounded' }
       )
     }),
-    // WARN: Checks the signature only; `linked` checks the file is still in the chat.
+    // WARN(contract): Checks the signature only; `linked` checks the file is still in the chat.
     isSigned: (ref: Ref, expires = '', signed = '') =>
       Number(expires) > Date.now() / 1000 &&
       openingKeys.some((key) =>
@@ -305,7 +304,7 @@ const make = Effect.gen(function* makeAttachments() {
       }
       return yield* Effect.promise(() => bucket.file(keys.file).bytes())
     }),
-    // WARN: Call `copy` only once the turn no longer waits on it.
+    // WARN(contract): Call `copy` only once the turn no longer waits on it.
     store: Effect.fn(function* store(chatId: string, message: AppUIMessage) {
       const files: { bytes: Buffer; keys: Keys; mediaType: string }[] = []
       const stored = yield* mapParts(message, (part) =>

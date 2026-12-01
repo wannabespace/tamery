@@ -37,7 +37,6 @@ const getTarget = (note: SchemaNoteText) => {
 
 export const SCHEMA_NOTE_LIMIT = 500
 
-/** WARN: The agent saves a note from what it read in the database without asking, so a note is never an instruction. */
 export const formatSchemaNotes = (notes: SchemaNoteText[]) =>
   notes.length === 0
     ? ''

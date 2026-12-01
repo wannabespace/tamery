@@ -53,7 +53,7 @@ export const reportConnectionFailure = (
   })
 }
 
-/** WARN: Cache only what the UI shows: a fix patch carries decrypted driver options, and the key never holds the error message. */
+/** WARN(security): Cache only what the UI shows: a fix patch carries decrypted driver options, and the key never holds the error message. */
 export const diagnosisQueryOptions = (connectionId: string, error: Error) => {
   const attempt = failedAttempt(error)
   return queryOptions({

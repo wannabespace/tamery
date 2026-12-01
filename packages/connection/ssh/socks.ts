@@ -35,7 +35,7 @@ const secret = () => randomBytes(24).toString('hex')
 
 export type OpenChannel = (target: { host: string; port: number }) => Duplex
 
-// WARN: Binds loopback only, with per-tunnel random credentials, so no other local process can use the proxy; it stops listening and drops its connections with the scope.
+// WARN(security): Loopback only, with per-tunnel random credentials, so no other local process can use the proxy.
 export const socksProxy = Effect.fn(function* socksProxy(open: OpenChannel) {
   const socks = createRequire(import.meta.url)('@mongodb-js/socksv5') as Socks
   const proxyUsername = secret()

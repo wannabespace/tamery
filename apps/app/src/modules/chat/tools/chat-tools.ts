@@ -244,7 +244,7 @@ const read = Effect.fn(function* read(
 })
 
 export const chatToolRuns = {
-  // WARN: `execute` and `ask_user` always wait for the user; a change aimed at another connection is failed and claimed so no card runs it, even in Auto.
+  // WARN(contract): `execute` and `ask_user` always wait for the user; a change aimed at another connection is failed and claimed so no card runs it, even in Auto.
   answer: Effect.fn(function* answer(
     chat: AppChat,
     toolCall: AnyToolCall,
@@ -315,7 +315,7 @@ export const chatToolRuns = {
       transcript,
     })
     if (call) {
-      // WARN: A stored part carries the same name and input the call streamed with; TypeScript cannot pair a part's type with its input.
+      // WARN(cast): A stored part carries the same name and input the call streamed with; TypeScript cannot pair a part's type with its input.
       yield* Effect.forkDetach(
         read(chat, call as ToolCall, connectionResourceId),
         {

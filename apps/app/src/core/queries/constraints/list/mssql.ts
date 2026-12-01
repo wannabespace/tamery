@@ -25,7 +25,7 @@ export const mssqlConstraints = (db: Kysely<MssqlDatabase>) =>
         .onRef('tc.CONSTRAINT_NAME', '=', 'cc.CONSTRAINT_NAME')
         .onRef('tc.CONSTRAINT_SCHEMA', '=', 'cc.CONSTRAINT_SCHEMA')
     )
-    // WARN: A key may reference a unique index, which KEY_COLUMN_USAGE never lists, so the referenced side comes from sys.
+    // WARN(engine): A key may reference a unique index, which KEY_COLUMN_USAGE never lists, so the referenced side comes from sys.
     .leftJoin('sys.schemas as fs', 'fs.name', 'tc.CONSTRAINT_SCHEMA')
     .leftJoin('sys.foreign_keys as fk', (join) =>
       join
@@ -64,7 +64,7 @@ export const mssqlConstraints = (db: Kysely<MssqlDatabase>) =>
       'rc.DELETE_RULE as onDelete',
       'rc.UPDATE_RULE as onUpdate',
       'cc.CHECK_CLAUSE as expression',
-      // WARN: A drop-and-add loses disabled, untrusted or not-for-replication, so the form only renames these.
+      // WARN(engine): A drop-and-add loses disabled, untrusted or not-for-replication, so the form only renames these.
       (eb) =>
         eb
           .case()

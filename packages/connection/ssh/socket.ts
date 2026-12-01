@@ -6,10 +6,10 @@ import { toError } from '@tamery/shared/utils'
 import type { Scope } from 'effect'
 import { Cause, Effect, Exit } from 'effect'
 
-// WARN: An ssh2 channel emits 'close' only once its readable side ends, so drain it or the session counts it open forever.
+// WARN(engine): An ssh2 channel emits 'close' only once its readable side ends, so drain it or the session counts it open forever.
 const close = (channel: Duplex) => channel.resume().destroy()
 
-// WARN: pg and mysql2 take their socket synchronously; pg, tedious and Node's HTTP agent call the no-op methods unguarded.
+// WARN(engine): pg and mysql2 take their socket synchronously; pg, tedious and Node's HTTP agent call the no-op methods unguarded.
 export const tunnelSocket = <E extends Error>(
   open: Effect.Effect<Duplex, E, Scope.Scope>
 ) => {
@@ -17,11 +17,10 @@ export const tunnelSocket = <E extends Error>(
   const self = () => socket
   const attach = Effect.scoped(
     Effect.gen(function* attach() {
-      // WARN: Not interruptible: a channel still opening when the socket is destroyed is closed once it arrives, never left open.
       const channel = yield* Effect.acquireRelease(open, (opened) =>
         Effect.sync(() => close(opened))
       )
-      // WARN: The caller attaches its listeners only after this returns, so an already-open channel must not connect the socket before then.
+      // WARN(race): The caller attaches its listeners only after this returns, so an already-open channel must not connect the socket before then.
       yield* Effect.yieldNow
       yield* Effect.sync(() => socket.emit('connect'))
       yield* Effect.tryPromise({
@@ -39,7 +38,7 @@ export const tunnelSocket = <E extends Error>(
       )
     )
   )
-  // WARN: A destroyed pair side doesn't destroy the other on Electron's Node, so the socket's own close stops the fiber.
+  // WARN(engine): A destroyed pair side doesn't destroy the other on Electron's Node, so the socket's own close stops the fiber.
   const fiber = Effect.runFork(attach)
   socket.once('close', () => fiber.interruptUnsafe())
   return Object.assign(socket, {

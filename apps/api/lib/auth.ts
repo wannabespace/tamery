@@ -77,7 +77,7 @@ const PASSKEY_EXISTS_MESSAGE =
 
 const passkeyPlugin = passkey({
   authentication: {
-    // WARN: A passkey sign-in skips the TOTP challenge, so it must be user-verified.
+    // WARN(security): A passkey sign-in skips the TOTP challenge, so it must be user-verified.
     afterVerification: ({ verification }) => {
       if (!verification.authenticationInfo.userVerified) {
         throw new APIError('UNAUTHORIZED', {
@@ -96,7 +96,7 @@ const passkeyPlugin = passkey({
       const { aaguid, credentialDeviceType } =
         verification.registrationInfo ?? {}
 
-      // WARN: Some password managers ignore excludeCredentials; device-bound passkeys stay allowed as backups.
+      // WARN(engine): Some password managers ignore excludeCredentials, and device-bound passkeys stay allowed as backups.
       if (credentialDeviceType === 'multiDevice' && aaguid) {
         const duplicate = await ctx.context.adapter.findOne({
           model: 'passkey',
@@ -205,7 +205,7 @@ export const auth = betterAuth({
     database: {
       generateId: 'uuid',
     },
-    // WARN: Not x-forwarded-for: Better Auth puts a multi-hop chain into one global rate-limit bucket.
+    // WARN(engine): Not x-forwarded-for: Better Auth puts a multi-hop chain into one global rate-limit bucket.
     ipAddress: {
       ipAddressHeaders: [CLIENT_IP_HEADER],
     },
@@ -213,7 +213,7 @@ export const auth = betterAuth({
   appName: 'Tamery',
   basePath: '/auth',
   baseURL: config.API_URL,
-  // WARN: Membership changes go through the workspaces procedures, which sync devices and revoke shares.
+  // WARN(security): Membership changes go through the workspaces procedures, which sync devices and revoke shares.
   disabledPaths: [
     '/organization/accept-invitation',
     '/organization/cancel-invitation',
@@ -224,7 +224,6 @@ export const auth = betterAuth({
     '/organization/update',
     '/organization/update-member-role',
   ],
-  // WARN: Better Auth's adapter awaits drizzle's promise client, a pool of its own; everything else queries through `Db`.
   database: drizzleAdapter(promiseDb, {
     provider: 'pg',
     schema,
@@ -424,7 +423,7 @@ export const auth = betterAuth({
               ctx.context.adapter.findOne({ model: 'twoFactor', where }),
             ])
 
-            // WARN: The twoFactor row holds the backup codes, the only way back in if the passkey is lost.
+            // WARN(security): The twoFactor row holds the backup codes, the only way back in if the passkey is lost.
             if (!(passkeyRow && twoFactorRow)) {
               throw new APIError('BAD_REQUEST', {
                 message: 'Add a passkey before turning this on.',
@@ -441,7 +440,7 @@ export const auth = betterAuth({
       },
       hooks: {
         after: [
-          // WARN: twoFactor() only challenges password sign-ins; without this an email code or OAuth skips TOTP.
+          // WARN(security): twoFactor() only challenges password sign-ins, so without this an email code or OAuth skips TOTP.
           ...twoFactorPlugin.hooks.after.map(({ handler }) => ({
             handler,
             matcher: (context: { path?: string }) =>
@@ -484,7 +483,7 @@ export const auth = betterAuth({
             matcher: (context: { path?: string }) =>
               context.path === '/two-factor/generate-backup-codes',
           },
-          // WARN: Must run after twoFactor's hook, which clears newSession while a challenge is pending.
+          // WARN(race): Must run after twoFactor's hook, which clears newSession while a challenge is pending.
           {
             handler: createAuthMiddleware(async (ctx) => {
               const { newSession, session } = ctx.context
@@ -502,7 +501,7 @@ export const auth = betterAuth({
             }),
             matcher: () => true,
           },
-          // WARN: Adding an app to active 2FA updates no user row, so databaseHooks never see it.
+          // WARN(engine): Adding an app to active 2FA updates no user row, so databaseHooks never see it.
           {
             handler: createAuthMiddleware(async (ctx) => {
               if (ctx.context.newSession || isAPIError(ctx.context.returned)) {
@@ -621,7 +620,7 @@ export const auth = betterAuth({
           { method: 'GET' },
           async (ctx) => {
             const session = await getSessionFromCtx(ctx)
-            // WARN: twoFactor()'s challenge cookie, whose name better-auth doesn't export.
+            // WARN(engine): Reads twoFactor()'s challenge cookie, whose name better-auth does not export.
             const challengeId = session
               ? null
               : await ctx.getSignedCookie(
@@ -686,7 +685,7 @@ export const auth = betterAuth({
           },
         ],
         after: [
-          // WARN: The plugin writes passkeys through the raw adapter, so databaseHooks never see them.
+          // WARN(engine): The plugin writes passkeys through the raw adapter, so databaseHooks never see them.
           {
             handler: createAuthMiddleware(async (ctx) => {
               const user = ctx.context.session?.user
@@ -714,7 +713,6 @@ export const auth = betterAuth({
   ],
   rateLimit: {
     customRules: {
-      // WARN: The proxy checks every viewer's session from one NAT address, which would share one bucket.
       '/get-session': (request, rule) =>
         safeEqual(
           request.headers.get('x-proxy-token') ?? '',
@@ -738,7 +736,7 @@ export const auth = betterAuth({
       clientSecret: config.GOOGLE_CLIENT_SECRET
         ? Redacted.value(config.GOOGLE_CLIENT_SECRET)
         : '',
-      // WARN: An ID token signs in without the OAuth callback, where the TOTP challenge hooks in.
+      // WARN(security): An ID token signs in without the OAuth callback, where the TOTP challenge hooks in.
       disableIdTokenSignIn: true,
       enabled: !!config.GOOGLE_CLIENT_ID && !!config.GOOGLE_CLIENT_SECRET,
       prompt: 'select_account',
@@ -786,7 +784,7 @@ export const auth = betterAuth({
           resend?.contacts.remove({ email: user.email }),
         ])
       },
-      // WARN: Not the database delete hook: Better Auth deletes sessions and accounts before it runs.
+      // WARN(engine): Not the database delete hook: Better Auth deletes sessions and accounts before it runs.
       beforeDelete: async (user) => {
         const subscription = await runtime.runPromise(
           Effect.andThen(Subscriptions, (service) => service.get(user.id))

@@ -25,7 +25,7 @@ const postgresPlan = z
   ])
   .transform(([{ Plan }]) => Plan)
 
-// WARN: Data verbs only: EXPLAIN must not take `ANALYZE …` or a procedure call that runs it; planning can still call functions (security.md → MCP server).
+// WARN(security): Data verbs only: EXPLAIN must not take `ANALYZE …` or a procedure call that runs it; planning can still call functions (security.md → MCP server).
 const ESTIMATED_COMMANDS = new Set([
   'DELETE',
   'INSERT',
@@ -57,7 +57,7 @@ export const estimateQuery = (text: string, dialect: Dialect) => {
       mongodb: unsupported('Row estimates'),
       mssql: unsupported('Row estimates'),
       mysql: async (db) => {
-        // WARN: Not read only: MySQL refuses even EXPLAIN of a write there. MySQL 9's JSON plan lacks the row estimate for a single-table UPDATE or DELETE; the tabular one has it.
+        // WARN(engine): Not read only, since MySQL refuses even EXPLAIN of a write there, and TRADITIONAL, since MySQL 9's JSON plan omits a single-table UPDATE or DELETE's rows.
         const [set] = await runInTransaction(db, { commit: false }, [
           CompiledQuery.raw(`EXPLAIN FORMAT=TRADITIONAL ${text}`),
         ])
@@ -106,7 +106,7 @@ export const estimateQuery = (text: string, dialect: Dialect) => {
           .where('pg_catalog.pg_namespace.nspname', '=', plan.Schema)
           .where('pg_catalog.pg_class.relname', '=', plan['Relation Name'])
           .executeTakeFirst()
-        // WARN: A never-analyzed table has no row count (-1, or 0 before Postgres 14), and the planner guesses a thousand rows.
+        // WARN(engine): A never-analyzed table has no row count (-1, or 0 before Postgres 14), and the planner guesses a thousand rows.
         return (target?.count ?? 0) > 0 ? rows : null
       },
       sqlite: unsupported('Row estimates'),

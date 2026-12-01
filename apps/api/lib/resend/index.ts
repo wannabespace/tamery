@@ -16,7 +16,7 @@ const templates = { ...templatesNamespace }
 
 const NO_REPLY_EMAIL = 'no-reply@tamery.app'
 
-// WARN: Anyone can make a request fail, and alerts share the Resend quota sign-in codes need.
+// WARN(security): Anyone can make a request fail, and alerts share the Resend quota sign-in codes need.
 const ALERTS_PER_MINUTE = 10
 
 const DUPLICATE_WINDOW_SECONDS = 10 * 60
@@ -44,8 +44,12 @@ const make = Effect.gen(function* makeEmails() {
     } & (keyof P extends never ? { props?: never } : { props: P })) =>
       Effect.gen(function* sendEmail() {
         if (!resend) {
+          // WARN(security): Logs the sign-in code on purpose: dev signs in from this log, and production requires RESEND_API_KEY.
           yield* Effect.logError('Resend email service is not configured.', {
+            props,
+            subject,
             template,
+            to,
           })
           return false
         }
@@ -78,7 +82,7 @@ const make = Effect.gen(function* makeEmails() {
           subject,
           to,
         }
-        // WARN: Keyed: the message holds a six-digit sign-in code, which a plain hash gives up to brute force.
+        // WARN(security): Keyed: the message holds a six-digit sign-in code, which a plain hash gives up to brute force.
         const key = `resend:${new Bun.CryptoHasher('sha256', keyedHash).update(JSON.stringify(options)).digest('hex')}`
         const claimed = yield* Effect.promise(() =>
           redis.set(key, '1', {
@@ -103,7 +107,7 @@ const make = Effect.gen(function* makeEmails() {
 
         return true
       }).pipe(
-        // WARN: Never fails: auth database hooks send mid-operation, so a failure would leave e.g. 2FA half-disabled.
+        // WARN(contract): Never fails: auth database hooks send mid-operation, so a failure would leave e.g. 2FA half-disabled.
         Effect.catchCause((cause) =>
           Effect.logError(
             'Resend email service error',

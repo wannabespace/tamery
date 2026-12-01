@@ -60,7 +60,7 @@ const make = Effect.gen(function* makeAiKeys() {
         .from(aiKeys)
         .where(eq(aiKeys.userId, userId))
         .orderBy(asc(aiKeys.createdAt)),
-    // WARN: Pays with the keys permissions were checked against, so a key turned off since never bills Tamery.
+    // WARN(contract): Pays with the keys permissions were checked against, so a key turned off since never bills Tamery.
     payFor: Effect.fn(function* payFor(context: {
       aiKeys: AiKey[]
       subscription: Subscription

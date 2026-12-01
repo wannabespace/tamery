@@ -19,11 +19,11 @@ export const relations = {
 export const db = drizzle({
   connection: {
     connectionString: env.DATABASE_URL,
-    // WARN: Without a bound pg waits forever for a free client: an exhausted pool would hang requests and /health instead of failing.
+    // WARN(engine): Without a bound pg waits forever for a free client, so an exhausted pool would hang requests and /health instead of failing.
     connectionTimeoutMillis: 10_000,
   },
   relations,
 })
 
-// WARN: An idle client's network error is emitted on the pool; unhandled, it kills the process.
+// WARN(engine): An idle client's network error is emitted on the pool, where unhandled it kills the process.
 db.$client.on('error', logDriverError)

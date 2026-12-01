@@ -51,7 +51,7 @@ const make = Effect.gen(function* makeTransactions() {
   const active = new Map<string, OwnedTx>()
   const idleTimers = yield* FiberMap.make<string>()
 
-  // WARN: A failed close is only logged: the transaction already ended, so its commit or rollback stays the answer, and `reset` still reaches every other entry.
+  // WARN(contract): A failed close is only logged: the transaction already ended, so its commit or rollback stays the answer and `reset` still reaches every other entry.
   const release = (entry: OwnedTx) =>
     FiberMap.remove(idleTimers, entry.txId).pipe(
       Effect.andThen(Scope.close(entry.scope, Exit.void)),
@@ -107,7 +107,7 @@ const make = Effect.gen(function* makeTransactions() {
     return entry
   }
 
-  // WARN: The handle's connection is acquired in the transaction's scope; closing that scope is the only release, so commit and rollback wait for the statements running on it (`idle`). Every call on a held connection is uninterruptible: a client disconnect interrupts its handler, and an abandoned BEGIN or COMMIT would release that connection mid-statement, or a cancelled statement abort the transaction. An explicit `cancel` still stops a statement: `RunningQueries` forks it interruptible.
+  // WARN(race): Uninterruptible: a client disconnect would release a held connection mid-statement or abort the transaction; an explicit `cancel` still stops a statement.
   const register = Effect.fn(function* register(
     acquire: Effect.Effect<TxHandle, DriverError, Scope.Scope>,
     ownerId?: string

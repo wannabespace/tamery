@@ -79,7 +79,7 @@ const mistral = new Mistral({ apiKey: env.MISTRAL_API_KEY })
 
 const TABLE_LINE = /^(?<name>[^\s(]+)(?:\((?<columns>.*)\))?$/u
 
-/** WARN: Codestral takes a bare word under comment-only context for the start of Lua or JS; DDL makes the file read as SQL. */
+/** WARN(engine): Codestral reads a bare word under comment-only context as the start of Lua or JS; DDL makes the file read as SQL. */
 const schemaAsDdl = (context: string) =>
   context.split('\n').map((line) => {
     const table = TABLE_LINE.exec(line)?.groups

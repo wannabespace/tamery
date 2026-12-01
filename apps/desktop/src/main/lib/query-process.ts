@@ -104,7 +104,7 @@ const make = Effect.gen(function* makeQueryProcess() {
               [],
               { serviceName: 'Tamery Databases' }
             )
-            // WARN: Without a listener the emitter throws the child's error fatally into main.
+            // WARN(engine): Without a listener the emitter throws the child's error fatally into main.
             worker.on('error', (type, location) => {
               console.error('[Database process]', type, location)
             })
@@ -121,7 +121,7 @@ const make = Effect.gen(function* makeQueryProcess() {
               )
             )
         )
-        // WARN: Replies stop only with the process: if the stream ends any other way, nothing would answer, so the process is replaced.
+        // WARN(contract): Replies stop only with the process, so if the stream ends any other way nothing would answer and the process is replaced.
         yield* answerReplies(running).pipe(
           Effect.exit,
           Effect.andThen(RcMap.invalidate(processes, key)),

@@ -21,7 +21,7 @@ const TabPage = () => {
     tab.kind.onActivate?.(connectionResource.id, tab.params)
   }, [connectionResource.id, tab])
 
-  // WARN: Router state commits through useSyncExternalStore, which never starts a view transition; the deferred re-render does.
+  // WARN(engine): Router state commits through useSyncExternalStore, which never starts a view transition; the deferred re-render does.
   const shownResourceId = useDeferredValue(connectionResource.id)
   const shownTab = useDeferredValue(tab)
   const view = tabViews[shownTab.kind.type]

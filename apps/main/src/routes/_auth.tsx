@@ -53,7 +53,7 @@ export const Route = createFileRoute('/_auth')({
     ],
   }),
   validateSearch: z.object({
-    // WARN: Without the leading slash, `@host` appended to `location.origin` names another host.
+    // WARN(security): Without the leading slash, `@host` appended to `location.origin` names another host.
     redirectPath: z.string().regex(/^\//u).optional(),
   }),
 })

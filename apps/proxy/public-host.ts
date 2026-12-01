@@ -55,7 +55,7 @@ const guardedConnect = async ({ host, port }: Destination) => {
   if (!address) {
     throw new PrivateHost()
   }
-  // WARN: Set here: the `tunnelSocket` facade makes the driver's own `setKeepAlive` and `setNoDelay` no-ops.
+  // WARN(engine): Set here, as the `tunnelSocket` facade makes the driver's own `setKeepAlive` and `setNoDelay` no-ops.
   return connect({
     family: address.family,
     host: address.address,
@@ -71,7 +71,7 @@ const connectGuarded = (destination: Destination) =>
     try: () => guardedConnect(destination),
   })
 
-// WARN: Every driver socket dials an address checked just before, against DNS rebinding; Oracle and libsql open their own sockets and skip it.
+// WARN(security): Every driver socket dials an address checked just before, against DNS rebinding, but Oracle and libsql open their own sockets and skip it.
 export const guardedForwarding = Effect.fn(function* guardedForwarding(
   connectionString: string
 ) {
@@ -87,7 +87,7 @@ export const guardedForwarding = Effect.fn(function* guardedForwarding(
   } satisfies Forwarding
 })
 
-// WARN: Not authoritative: `guardedConnect` re-checks every socket. An empty host is refused: drivers fall back to localhost.
+// WARN(security): Not authoritative, as `guardedConnect` re-checks every socket, and an empty host is refused because drivers fall back to localhost.
 export const assertReachable = Effect.fn(function* assertReachable(
   connectionString: string
 ) {
@@ -98,7 +98,7 @@ export const assertReachable = Effect.fn(function* assertReachable(
   if (describeConnectionString(connectionString).usesMachineCredentials) {
     return yield* new MachineCredentialsUnsupported()
   }
-  // WARN: An SRV name has no address: `guardedConnect` checks the servers it lists as the driver dials them.
+  // WARN(security): An SRV name has no address, so `guardedConnect` checks the servers it lists as the driver dials them.
   if (host && scheme === SRV_SCHEME) {
     return
   }

@@ -56,7 +56,7 @@ const sshErrorMessage = (
   return `SSH connection failed: ${error.message}`
 }
 
-// WARN: ssh2 names the passphrase in both its "no passphrase given" and "bad passphrase?" parse errors, and in nothing else.
+// WARN(engine): ssh2 names the passphrase in both its "no passphrase given" and "bad passphrase?" parse errors, and in nothing else.
 const unreadableKey = ({ auth, passphrase }: SshTunnel, error: Error) => {
   if (!/passphrase/iu.test(error.message)) {
     return auth === 'keyPath'
@@ -71,7 +71,6 @@ const unreadableKey = ({ auth, passphrase }: SshTunnel, error: Error) => {
 const clientFailed = (cause: Error) =>
   new SshClientFailed({ cause: Redacted.make(cause), message: cause.message })
 
-// WARN: The client lives as long as the scope it is opened in; a failed handshake closes it with that scope.
 export const connectSsh = Effect.fn(function* connectSsh(tunnel: SshTunnel) {
   const {
     auth: credentials,
@@ -99,7 +98,7 @@ export const connectSsh = Effect.fn(function* connectSsh(tunnel: SshTunnel) {
   const settle = (
     exit: Effect.Effect<undefined, SshClientFailed | SshTunnelError>
   ) => Deferred.doneUnsafe(handshake, exit)
-  // WARN: ssh2 emits only `close`, never `error`, when the host hangs up after its banner (LoginGraceTime during the host-key prompt).
+  // WARN(engine): ssh2 emits only `close`, never `error`, when the host hangs up after its banner (LoginGraceTime during the host-key prompt).
   client
     .once('ready', () => settle(Effect.succeed(undefined)))
     .once('error', (error: Error) => settle(Effect.fail(clientFailed(error))))
@@ -165,7 +164,7 @@ export const connectSsh = Effect.fn(function* connectSsh(tunnel: SshTunnel) {
     }
     verify(trusted)
   })
-  // WARN: A prompt open when the connection ends is interrupted with it, so a late answer neither trusts nor writes a key.
+  // WARN(security): A prompt open when the connection ends is interrupted with it, so a late answer neither trusts nor writes a key.
   const runVerifier = yield* FiberSet.runtime(yield* FiberSet.make())<never>()
 
   const explain = Effect.fn(function* explain(failed: SshClientFailed) {
@@ -180,7 +179,7 @@ export const connectSsh = Effect.fn(function* connectSsh(tunnel: SshTunnel) {
     )
   })
 
-  // WARN: `connect` throws synchronously for an unparsable key; arming the timer or waiting first leaves an unawaited rejection that crashes the process.
+  // WARN(engine): `connect` throws synchronously for an unparsable key; arming the timer or waiting first leaves an unawaited rejection that crashes the process.
   yield* Effect.try({
     catch: (cause) => clientFailed(toError(cause)),
     try: () =>
@@ -188,13 +187,13 @@ export const connectSsh = Effect.fn(function* connectSsh(tunnel: SshTunnel) {
         ...auth,
         algorithms: { serverHostKey: listedAlgorithms },
         host,
-        // WARN: Returns undefined on purpose: ssh2 takes any other return value, a promise included, as the verdict.
+        // WARN(engine): Returns undefined on purpose: ssh2 takes any other return value, a promise included, as the verdict.
         hostVerifier: (key: Buffer, verify: (valid: boolean) => void) => {
           runVerifier(verifyHostKey(key, verify))
         },
         keepaliveInterval: 10_000,
         port,
-        // WARN: Replaced by the ready timer, which stops while the host-key prompt is open.
+        // WARN(race): Replaced by the ready timer, which stops while the host-key prompt is open.
         readyTimeout: 0,
         username,
       }),

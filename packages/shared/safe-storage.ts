@@ -4,7 +4,7 @@ export interface SafeEntry {
 }
 
 export const SAFE_ENTRY_NAME = /^[\p{L}\p{N}_-]{1,64}$/u
-// WARN: Every stored tool output of the user loses each value, so a short one would rewrite unrelated results.
+// WARN(contract): Every stored tool output of the user loses each value, so a short one would rewrite unrelated results.
 export const SAFE_VALUE_LENGTH = { max: 1000, min: 8 }
 
 const PLACEHOLDER = /(?<quote>['"]?)\{\{safe:(?<name>[^{}]+)\}\}\k<quote>/gu
@@ -66,7 +66,7 @@ export const safeStorage = {
       )
     ),
   ],
-  // WARN: Same shape, except a number holding a value comes back as text; longest value first, so a value holding a shorter one goes whole.
+  // WARN(contract): Same shape, except a number holding a value comes back as text; longest value first, so a value holding a shorter one goes whole.
   redact: <T>(value: T, entries: SafeEntry[]): T =>
     entries.length === 0
       ? value

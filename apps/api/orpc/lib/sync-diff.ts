@@ -7,7 +7,6 @@ interface Version {
   updatedAt: Date
 }
 
-/** WARN: One bound array: Postgres refuses a statement with more than 65535 parameters. */
 export const idIn = (column: AnyPgColumn, ids: string[]) =>
   sql`${column} = any(${sql.param(ids)}::uuid[])`
 
@@ -29,7 +28,7 @@ export const syncDiff = Effect.fn(function* syncDiff<
   const changedIds = versions
     .filter(({ id, updatedAt }) => {
       const known = clientVersions.get(id)
-      // WARN: Devices report the server's own stamp, so any difference is a change; ordering or slack hides edits.
+      // WARN(contract): Devices report the server's own stamp, so any difference is a change; ordering or slack hides edits.
       return !known || updatedAt.getTime() !== known.getTime()
     })
     .map(({ id }) => id)

@@ -58,7 +58,7 @@ const make = Effect.gen(function* makeOracle() {
             const connection = yield* closing(
               driver(() => pool.getConnection())
             )
-            // WARN: READ ONLY and ISOLATION LEVEL are alternative clauses of one SET TRANSACTION.
+            // WARN(engine): READ ONLY and ISOLATION LEVEL are alternative clauses of one SET TRANSACTION.
             const setting =
               accessMode === 'read only'
                 ? 'READ ONLY'

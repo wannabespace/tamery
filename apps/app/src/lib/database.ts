@@ -13,7 +13,7 @@ const DATABASE_NAME = `${GITHUB_REPO_NAME}.sqlite`
 const OPEN_DATABASE_RETRIES = 2
 const OPEN_DATABASE_RETRY_DELAY = 500
 
-// WARN: OPFSCoopSyncVFS throws NoModificationAllowedError on a reloaded tab until the browser frees its handles.
+// WARN(engine): OPFSCoopSyncVFS throws NoModificationAllowedError on a reloaded tab until the browser frees its handles.
 export const database = await Effect.runPromise(
   Effect.tryPromise({
     catch: (error) => error,
@@ -30,7 +30,7 @@ export const database = await Effect.runPromise(
 )
 
 if (import.meta.env.DEV) {
-  // @ts-expect-error window is not typed
+  // @ts-expect-error -- window is not typed
   window.database = database
 }
 

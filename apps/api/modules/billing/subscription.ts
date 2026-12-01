@@ -13,7 +13,7 @@ import { Stripe } from '~/platform/stripe'
 import { STRIPE_UNDER_LOCK, underLock } from './lock'
 import { stripePrices } from './prices'
 
-// WARN: Conar's subscriptions share this table without a price id and must never grant Tamery's plan.
+// WARN(security): Conar's subscriptions share this table without a price id and must never grant Tamery's plan.
 export const tamerySubscriptions = isNotNull(subscriptions.stripePriceId)
 
 export const OWNER_SEATS = 1
@@ -59,7 +59,7 @@ const findSubscriptions = (db: Db['Service'], userId: string) =>
           and(
             eq(subscriptions.plan, 'team'),
             inArray(subscriptions.status, [...ACTIVE_SUBSCRIPTION_STATUSES]),
-            // WARN: ARRAY() runs the seat lookup once so both OR sides use an index; `IN (subquery)` scans every subscription.
+            // WARN(engine): ARRAY() runs the seat lookup once so both OR sides use an index; `IN (subquery)` scans every subscription.
             sql`${subscriptions.id} = ANY(ARRAY(${db
               .select({ id: subscriptionSeats.subscriptionId })
               .from(subscriptionSeats)
@@ -67,7 +67,6 @@ const findSubscriptions = (db: Db['Service'], userId: string) =>
                 users,
                 eq(users.normalizedEmail, subscriptionSeats.normalizedEmail)
               )
-              // WARN: An unverified email would let anyone claim a seat meant for its owner.
               .where(
                 and(eq(users.id, userId), eq(users.emailVerified, true))
               )}))`
@@ -100,7 +99,7 @@ const make = Effect.gen(function* makeSubscriptions() {
     client: StripeClient,
     stripeSubscriptionId: string
   ) {
-    // WARN: Held across the Stripe read, or two deliveries racing would store the older state.
+    // WARN(race): Held across the Stripe read, or two deliveries racing would store the older state.
     yield* db.execute(
       sql`SELECT pg_advisory_xact_lock(hashtext(${stripeSubscriptionId}))`
     )

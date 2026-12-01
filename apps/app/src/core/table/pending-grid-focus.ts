@@ -5,7 +5,7 @@ import { useSubscription } from 'seitu/react'
 
 const pendingFocus = createStore<{ key: string; from?: Element } | null>(null)
 
-// WARN: `from` is exempt: a press-nav Link fires its click on mousedown, before the browser focuses it.
+// WARN(race): `from` is exempt: a press-nav Link fires its click on mousedown, before the browser focuses it.
 document.addEventListener('focusin', (event) => {
   if (event.target !== pendingFocus.get()?.from) {
     pendingFocus.set(null)

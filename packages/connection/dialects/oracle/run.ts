@@ -35,7 +35,7 @@ export const runOn = Effect.fn(function* runOn(
       queryId,
     },
     async () => {
-      // WARN: Oracle runs one statement per call, so unbound text is split first; a PL/SQL unit keeps its own semicolons.
+      // WARN(engine): Oracle runs one statement per call, so unbound text is split first; a PL/SQL unit keeps its own semicolons.
       const texts =
         values.length > 0
           ? [sql]

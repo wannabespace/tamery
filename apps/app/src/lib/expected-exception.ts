@@ -15,7 +15,7 @@ const isExpectedError = (message: string) => {
   return EXPECTED_ERRORS.some((error) => lower.includes(error))
 }
 
-// WARN: Pass every entry of one `$exception_list`: PostHog lists each cause on its own.
+// WARN(contract): Pass every entry of one `$exception_list`: PostHog lists each cause on its own.
 export const isExpectedException = (messages: string[], online: boolean) =>
   !(online && messages.some(isProxyFailure)) &&
   messages.some(

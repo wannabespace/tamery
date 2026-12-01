@@ -24,7 +24,7 @@ const getFiles = (id: string) => ({
   request: path.join(configFiles.requests, `${id}.json`),
 })
 
-/** WARN: The first answer stands: the machine's terminal and `tamery machine approve` can both be asking. */
+/** WARN(race): The first answer stands, since the machine's terminal and `tamery machine approve` can both be asking. */
 const decide = (id: string, allowed: boolean) => {
   configFiles.create(getFiles(id).answer, allowed ? ALLOWED : 'declined')
 }

@@ -28,7 +28,7 @@ const DUCKDB_MAGIC = 'DUCK'
 const DUCKDB_MAGIC_OFFSET = 8
 
 const getDatabaseFileType = async (file: File) => {
-  // WARN: One character per byte: UTF-8 decodes a DuckDB file's binary checksum to fewer, moving its magic.
+  // WARN(engine): One character per byte: UTF-8 decodes a DuckDB file's binary checksum to fewer, moving its magic.
   const header = new TextDecoder('latin1').decode(
     await file.slice(0, SQLITE_HEADER.length).arrayBuffer()
   )
@@ -137,7 +137,7 @@ export const usePasteConnection = ({
 
   useEffect(() => {
     if (connectionLink) {
-      // oxlint-disable-next-line react/set-state-in-effect -- the link arrives in navigation state, so this effect is where it is read; its result shows like a paste's.
+      // oxlint-disable-next-line react/set-state-in-effect -- the link arrives in navigation state
       onRead(connectionLink, 'link')
     }
   }, [connectionLink])

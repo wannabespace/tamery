@@ -3,7 +3,7 @@ import { z } from 'zod'
 
 export const Route = createFileRoute('/deep/share')({
   validateSearch: z.object({
-    // WARN: Without the leading slash, `@host` appended to the share origin names another host.
+    // WARN(security): Without the leading slash, `@host` appended to the share origin names another host.
     path: z.string().regex(/^\//u),
   }),
   beforeLoad: ({ context, search: { path } }) => {

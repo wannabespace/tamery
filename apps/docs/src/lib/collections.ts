@@ -9,10 +9,10 @@ export const docs = defineDocs({
     async: true,
     files: ['**/*.mdx'],
     lastModified: true,
-    // WARN: Shiki output drops the fence language class the kit's CodeBlock highlights by.
+    // WARN(engine): Shiki output drops the fence language class the kit's CodeBlock highlights by.
     mdxOptions: applyMdxPreset({
       rehypeCodeOptions: false,
-      // WARN: No mdxJsxFlowElement: a textless `<Card href>` would match by its href as an empty result.
+      // WARN(engine): No mdxJsxFlowElement, or a textless `<Card href>` would match by its href as an empty result.
       remarkStructureOptions: {
         types: ['heading', 'paragraph', 'blockquote', 'table'],
       },

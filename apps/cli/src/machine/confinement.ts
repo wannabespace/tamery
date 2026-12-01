@@ -26,7 +26,7 @@ const isAppDataFolder = (folder: string) => {
   return name.startsWith('.') || APP_DATA_FOLDERS.has(name)
 }
 
-// WARN: Match home by identity, not spelling (symlinks, `/System/Volumes/Data`, case); any `Users/<name>` counts for WSL's `/mnt/c/Users`.
+// WARN(engine): Match home by identity, not spelling (symlinks, `/System/Volumes/Data`, case); any `Users/<name>` counts for WSL's `/mnt/c/Users`.
 const isInAppData = (file: string) => {
   const folders = file.split(path.sep)
   if (
@@ -52,13 +52,13 @@ const isInAppData = (file: string) => {
   return false
 }
 
-// WARN: A driver reads these with a blocking `readFileSync`, which a device or pipe (`/dev/zero`) never lets return.
+// WARN(engine): A driver reads these with a blocking `readFileSync`, which a device or pipe (`/dev/zero`) never lets return.
 const isSpecialFile = (file: string) => {
   const stats = fs.statSync(file, { throwIfNoEntry: false })
   return !!stats && !stats.isFile()
 }
 
-// WARN: Every seed must be Atlas, since the driver signs in to each. `mongodb+srv://` defaults TLS on, `mongodb://` off; `tlsCAFile` replaces the system authorities.
+// WARN(security): Every seed must be Atlas since the driver signs in to each; `mongodb+srv://` defaults TLS on, `mongodb://` off, and `tlsCAFile` replaces system CAs.
 const reachesAtlasOverVerifiedTls = (connectionString: string) => {
   const { host, scheme, searchParams } = readConnectionString(connectionString)
   const tls = [...searchParams.getAll('tls'), ...searchParams.getAll('ssl')]

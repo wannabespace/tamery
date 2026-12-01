@@ -49,7 +49,7 @@ export const TabBar = ({ className }: { className?: string }) => {
   const tabIds = tabs.map((tab) => tab.id)
 
   const closeTabs = (ids: string[]) => {
-    // WARN: Before navigating, or the resource index redirects back to the still-listed tab.
+    // WARN(race): Before navigating, or the resource index redirects back to the still-listed tab.
     removeTabs(connectionResource.id, ids)
     if (activeTabId && ids.includes(activeTabId)) {
       router.navigate({

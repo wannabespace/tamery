@@ -32,7 +32,7 @@ const rotateWorkspace = async (workspaceId: string, oldKey: string) => {
         )
       )
 
-  // WARN: Live rows load before the copies, so a connection deleted meanwhile aborts instead of leaving its copy under the old key.
+  // WARN(race): Live rows load before the copies, so a connection deleted meanwhile aborts instead of leaving its copy under the old key.
   const rows = await selectRows(db)
   const copyRows = await db
     .select({
@@ -94,7 +94,7 @@ const rotateWorkspace = async (workspaceId: string, oldKey: string) => {
 
   try {
     await db.transaction(async (tx) => {
-      // WARN: Rows, then the key, then the rows again: writers lock the row first, and only the re-read sees strings written meanwhile.
+      // WARN(race): Rows, then the key, then the rows again: writers lock the row first, and only the re-read sees strings written meanwhile.
       await selectRows(tx).for('update')
       await tx
         .select({ workspaceId: workspaceEncryptionKeys.workspaceId })
@@ -169,7 +169,7 @@ for (const { secret, workspaceId } of keyRows) {
     continue
   }
 
-  // oxlint-disable-next-line no-await-in-loop -- sequential by design: each workspace's transaction settles before the next
+  // oxlint-disable-next-line no-await-in-loop -- each workspace's transaction settles before the next
   const result = await rotateWorkspace(workspaceId, secret)
 
   if ('error' in result) {

@@ -166,7 +166,7 @@ const handle = async (req: IncomingMessage, res: ServerResponse) => {
     ...store.get('clients'),
     [client.name]: { lastSeenAt: now, version: client.version },
   })
-  // WARN: The SDK aborts a tool call only on `notifications/cancelled`, which a client that drops the HTTP request never sends.
+  // WARN(engine): The SDK aborts a tool call only on `notifications/cancelled`, which a client that drops the HTTP request never sends.
   const requestIds = [body]
     .flat()
     .flatMap((message) => (isJSONRPCRequest(message) ? [message.id] : []))
@@ -212,7 +212,7 @@ const listen = Effect.gen(function* listen() {
   ).pipe(
     Effect.catch((error) =>
       Effect.sync(() => {
-        // WARN: Whatever holds the port may have the token from an agent's config; one that took it and left would keep it valid.
+        // WARN(security): Whatever holds the port may have the token from an agent's config, and one that took it and left would keep it valid.
         if (hasErrnoCode(error, 'EADDRINUSE')) {
           store.set('token', newToken())
         }
@@ -250,7 +250,7 @@ const clients = (): McpClient[] =>
 const make = Effect.gen(function* makeMcp() {
   const server = yield* ScopedRef.make<Server | Error | null>(() => null)
   const status = () => toStatus(ScopedRef.getUnsafe(server))
-  /** WARN: The `instanceof Server` check runs outside `ScopedRef.set`'s lock, so two starts at once both pass it; the second then listens before the first is released, finds the port taken and rotates the token. */
+  /** WARN(race): The `instanceof Server` check runs outside `ScopedRef.set`'s lock, so two starts at once would both listen and rotate the token. */
   const turn = yield* Semaphore.make(1)
 
   const start = turn.withPermit(

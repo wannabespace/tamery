@@ -1,5 +1,11 @@
 {
   "name": "@tamery/configs",
   "private": true,
-  "type": "module"
+  "type": "module",
+  "scripts": {
+    "test": "bun test"
+  },
+  "devDependencies": {
+    "oxc-parser": "catalog:"
+  }
 }

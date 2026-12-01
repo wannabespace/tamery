@@ -1,7 +1,9 @@
 import { createORPCClient } from '@orpc/client'
 import { RPCLink } from '@orpc/client/fetch'
 import type { ORPCRouter } from '@tamery/api/orpc/routers'
+import { AUTH_COOKIE_PREFIX } from '@tamery/shared/constants'
 import { getRequest } from '@tanstack/react-start/server'
+import { getSessionCookie } from 'better-auth/cookies'
 import { z } from 'zod'
 
 const cookie = () => getRequest().headers.get('cookie') ?? ''
@@ -19,6 +21,11 @@ const sessionResponse = z
   .nullable()
 
 export const getSessionUser = async () => {
+  // WARN(security): A request without a session cookie must never reach get-session (security.md → Auth).
+  if (!getSessionCookie(getRequest(), { cookiePrefix: AUTH_COOKIE_PREFIX })) {
+    return null
+  }
+
   const answer = await fetch(
     `${import.meta.env.VITE_PUBLIC_API_URL}/auth/get-session`,
     { headers: { cookie: cookie() } }

@@ -71,7 +71,7 @@ const init = () => {
       mutationFns: {
         push: ({ transaction }) =>
           runtime.runPromise(
-            // WARN: One at a time: a connection must land before the resource referencing it.
+            // WARN(race): One at a time: a connection must land before the resource referencing it.
             Effect.forEach(
               transaction.mutations,
               (mutation) => {
@@ -88,7 +88,6 @@ const init = () => {
                   )
                 }
                 return push(mutation).pipe(
-                  // WARN: The executor retries every other error forever.
                   Effect.mapError((failure) =>
                     failure instanceof ORPCError && !isServerError(failure)
                       ? new NonRetriableError(failure.message)
@@ -130,7 +129,7 @@ export const cleanCollections = async () => {
   current = null
   await offline.clearOutbox()
   offline.dispose()
-  // WARN: Not collection.cleanup(): it wipes rows under still-mounted live queries.
+  // WARN(engine): Not collection.cleanup(): it wipes rows under still-mounted live queries.
   for (const collection of Object.values(collections)) {
     if ('abortSync' in collection.utils) {
       collection.utils.abortSync()

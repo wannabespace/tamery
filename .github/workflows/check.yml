@@ -65,6 +65,10 @@ jobs:
       - name: Check agent docs
         run: pnpm run check:agent-docs
 
+      - name: Check tamery/no-comments is never disabled
+        run: |
+          ! git grep -nE '(oxlint|eslint)-(disable|enable).*tamery/no-comments' -- ':!packages/configs/oxlint-plugin*'
+
       - name: Check CSS tokens
         run: pnpm run check:css-tokens
 

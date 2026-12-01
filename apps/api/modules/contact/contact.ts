@@ -49,7 +49,7 @@ const make = Effect.gen(function* makeContact() {
 
       return data.data
     }),
-    // WARN: Unauthenticated: only ever mail CONTACT_EMAIL, never the submitted address, or it becomes a relay.
+    // WARN(security): Unauthenticated: only ever mail CONTACT_EMAIL, never the submitted address, or it becomes a relay.
     sendSales: Effect.fn(function* sendSales(email: string, message: string) {
       if (!client) {
         return false

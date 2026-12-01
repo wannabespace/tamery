@@ -37,7 +37,7 @@ export const shareUnlockErrors = {
 }
 
 const shareView = z.object({
-  // WARN: Every column of the table, which ClickHouse and SQLite bind filter values by.
+  // WARN(engine): Every column of the table, which ClickHouse and SQLite bind filter values by.
   columnTypes: z.array(z.object({ id: z.string(), type: z.string() })),
   columns: z
     .array(

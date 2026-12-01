@@ -9,7 +9,7 @@ const ICONS = { blue, dark, light }
 
 type AppIcon = keyof typeof ICONS
 
-// WARN: Sync with the icon grid in the PNGs: a 412px body inset 50px into 512px.
+// WARN(sync): Sync with the icon grid in the PNGs: a 412px body inset 50px into 512px.
 const ICON_BODY = { height: 412, width: 412, x: 50, y: 50 }
 
 const isAppIcon = (icon: unknown): icon is AppIcon =>
@@ -27,7 +27,7 @@ const storedIcon = () => {
 
 const image = (icon: AppIcon) => nativeImage.createFromDataURL(ICONS[icon])
 
-// WARN: An empty image restores the bundled Icon Composer icon, which the light PNG only approximates.
+// WARN(engine): An empty image restores the bundled Icon Composer icon, which the light PNG only approximates.
 const setDockIcon = (icon: AppIcon) =>
   app.dock?.setIcon(icon === 'light' ? nativeImage.createEmpty() : image(icon))
 

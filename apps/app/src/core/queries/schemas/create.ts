@@ -20,7 +20,7 @@ export const createSchemaQuery = (schema: string) =>
       mongodb: unsupported('Schemas'),
       mssql: (db) => db.schema.createSchema(schema).execute(),
       mysql: (db) => db.schema.createSchema(schema).execute(),
-      // WARN: NO AUTHENTICATION needs 18c, so a schema-only user is locked with an unknown password; without a default-tablespace quota its tables refuse every row.
+      // WARN(engine): NO AUTHENTICATION needs 18c, so a schema-only user is locked with an unknown password; without a default-tablespace quota its tables refuse every row.
       oracle: async (db) => {
         const held = await db
           .selectFrom('SESSION_PRIVS')

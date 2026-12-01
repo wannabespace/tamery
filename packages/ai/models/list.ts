@@ -13,7 +13,7 @@ interface ChatModel {
   provider: string
 }
 
-/** WARN: Every id must be an OpenRouter id that takes tools and `reasoning`; `context` and `efforts` come from OpenRouter's catalog, and one without `reasoning_effort` lists a single effort. */
+/** WARN(contract): Every id must be an OpenRouter id that takes tools and `reasoning`, `context` and `efforts` from its catalog; no `reasoning_effort` means one effort. */
 export const chatModels = [
   {
     id: 'anthropic/claude-opus-5.5',
@@ -186,7 +186,6 @@ export const CHAT_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const
 
 export type ChatEffort = (typeof CHAT_EFFORTS)[number]
 
-/** WARN: Standard Schema too: the app's stored settings and better-auth validate with these. */
 export const chatEffort = Schema.toStandardSchemaV1(
   Schema.Literals(CHAT_EFFORTS)
 )
@@ -203,7 +202,6 @@ export const chatModelVariations = (id: ChatModelId) => {
   }
 }
 
-/** WARN: Toward 1, a turn compacting at the cap has no room for its answer and tool steps before the window overflows. */
 const COMPACT_SHARE = 0.8
 
 export const MIN_COMPACT_AT = 50_000
@@ -245,7 +243,7 @@ export const AUTO_CHAT_MODELS: ChatModelId[] = [
   'anthropic/claude-opus-5.5',
 ]
 
-/** WARN: In the same order as `AUTO_CHAT_MODELS`; each must be an effort its model supports. */
+/** WARN(sync): In the same order as `AUTO_CHAT_MODELS`; each must be an effort its model supports. */
 export const AUTO_CHAT_EFFORTS: ChatEffort[] = ['low', 'medium', 'high']
 
 const CHAT_FALLBACKS: ChatModelId[] = [
