@@ -33,9 +33,15 @@ export const usePendingCalls = ({
     transcript,
   })
 
-  const resume = (parts: ChatToolPart[]) => {
+  const resume = (parts: ChatToolPart[], retry = false) => {
     for (const part of parts) {
-      void chatToolRuns.resume({ chat, connectionResourceId, part, transcript })
+      void chatToolRuns.resume({
+        chat,
+        connectionResourceId,
+        part,
+        retry,
+        transcript,
+      })
     }
   }
   const resumeOrphaned = useEffectEvent(() => resume(orphaned))
@@ -60,7 +66,7 @@ export const usePendingCalls = ({
         calls: unreachable.length,
       })
       toolCallClaims.release(unreachable.map((part) => part.toolCallId))
-      resume(unreachable)
+      resume(unreachable, true)
     },
   }
 }

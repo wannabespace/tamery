@@ -50,27 +50,28 @@ const addReadOutput = async (
   chat: AppChat,
   { toolCallId, ...toolCall }: ToolCall,
   signal: AbortSignal,
-  connectionResourceId: string
+  connectionResourceId: string,
+  answer: AppChat['addToolOutput']
 ) => {
   switch (toolCall.toolName) {
     case 'column_values': {
       const output = await agentDatabase.columnValues(toolCall.input)
-      return chat.addToolOutput({ output, tool: toolCall.toolName, toolCallId })
+      return answer({ output, tool: toolCall.toolName, toolCallId })
     }
     case 'combine': {
       const { combineResults } = await import('../results/combine')
       const output = await combineResults(chat.messages, toolCall.input)
-      return chat.addToolOutput({ output, tool: toolCall.toolName, toolCallId })
+      return answer({ output, tool: toolCall.toolName, toolCallId })
     }
     case 'create_share': {
       const { appActions } = await import('./app-actions')
       const output = appActions.createShare(toolCall.input)
-      return chat.addToolOutput({ output, tool: toolCall.toolName, toolCallId })
+      return answer({ output, tool: toolCall.toolName, toolCallId })
     }
     case 'export_result': {
       const { appActions } = await import('./app-actions')
       const output = appActions.exportResult(chat.messages, toolCall.input)
-      return chat.addToolOutput({ output, tool: toolCall.toolName, toolCallId })
+      return answer({ output, tool: toolCall.toolName, toolCallId })
     }
     case 'message_chat': {
       const { messageChat } = await import('../chat-links/message-chat')
@@ -79,33 +80,33 @@ const addReadOutput = async (
         sender: chat,
         signal,
       })
-      return chat.addToolOutput({ output, tool: toolCall.toolName, toolCallId })
+      return answer({ output, tool: toolCall.toolName, toolCallId })
     }
     case 'open_query': {
       const { appActions } = await import('./app-actions')
       const output = appActions.openQuery(toolCall.input)
-      return chat.addToolOutput({ output, tool: toolCall.toolName, toolCallId })
+      return answer({ output, tool: toolCall.toolName, toolCallId })
     }
     case 'open_table': {
       const { appActions } = await import('./app-actions')
       const output = appActions.openTable(toolCall.input)
-      return chat.addToolOutput({ output, tool: toolCall.toolName, toolCallId })
+      return answer({ output, tool: toolCall.toolName, toolCallId })
     }
     case 'describe_table': {
       const output = await agentDatabase.describeTable(toolCall.input)
-      return chat.addToolOutput({ output, tool: toolCall.toolName, toolCallId })
+      return answer({ output, tool: toolCall.toolName, toolCallId })
     }
     case 'explain': {
       const output = await agentDatabase.explain(toolCall.input)
-      return chat.addToolOutput({ output, tool: toolCall.toolName, toolCallId })
+      return answer({ output, tool: toolCall.toolName, toolCallId })
     }
     case 'list_connections': {
       const output = agentDatabase.connections('active-workspace')
-      return chat.addToolOutput({ output, tool: toolCall.toolName, toolCallId })
+      return answer({ output, tool: toolCall.toolName, toolCallId })
     }
     case 'list_tables': {
       const { schemas } = await agentDatabase.tables(toolCall.input)
-      return chat.addToolOutput({
+      return answer({
         output: { schemas },
         tool: toolCall.toolName,
         toolCallId,
@@ -114,20 +115,20 @@ const addReadOutput = async (
     case 'read_chat': {
       const { pastChats } = await import('./past-chats')
       const output = await pastChats.read(toolCall.input.chatId)
-      return chat.addToolOutput({ output, tool: toolCall.toolName, toolCallId })
+      return answer({ output, tool: toolCall.toolName, toolCallId })
     }
     case 'search_chats': {
       const { pastChats } = await import('./past-chats')
       const output = pastChats.search(toolCall.input, chat.id)
-      return chat.addToolOutput({ output, tool: toolCall.toolName, toolCallId })
+      return answer({ output, tool: toolCall.toolName, toolCallId })
     }
     case 'search_saved_queries': {
       const output = agentDatabase.searchSavedQueries(toolCall.input)
-      return chat.addToolOutput({ output, tool: toolCall.toolName, toolCallId })
+      return answer({ output, tool: toolCall.toolName, toolCallId })
     }
     case 'search_schema': {
       const output = await agentDatabase.searchSchema(toolCall.input)
-      return chat.addToolOutput({ output, tool: toolCall.toolName, toolCallId })
+      return answer({ output, tool: toolCall.toolName, toolCallId })
     }
     case 'propose_note': {
       const [{ resolveResource }, { schemaNotes }] = await Promise.all([
@@ -140,7 +141,7 @@ const addReadOutput = async (
         { column, connectionResourceId: resource.id, note, schema, table },
         'agent'
       )
-      return chat.addToolOutput({
+      return answer({
         output: { note, saved: true },
         tool: toolCall.toolName,
         toolCallId,
@@ -155,12 +156,12 @@ const addReadOutput = async (
         signal,
         toolCallId,
       })
-      return chat.addToolOutput({ output, tool: toolCall.toolName, toolCallId })
+      return answer({ output, tool: toolCall.toolName, toolCallId })
     }
     case 'query': {
       const { run } = await agentDatabase.prepareRead(toolCall.input)
       const output = await run(signal)
-      return chat.addToolOutput({ output, tool: toolCall.toolName, toolCallId })
+      return answer({ output, tool: toolCall.toolName, toolCallId })
     }
     case 'web_search': {
       const { orpc } = await import('~/lib/orpc')
@@ -168,7 +169,7 @@ const addReadOutput = async (
         { chatId: chat.id, query: toolCall.input.query },
         { context: { silent: true }, signal }
       )
-      return chat.addToolOutput({ output, tool: toolCall.toolName, toolCallId })
+      return answer({ output, tool: toolCall.toolName, toolCallId })
     }
     default: {
       return toolCall satisfies never
@@ -203,7 +204,9 @@ const read = async (
           chat,
           toolCall,
           AbortSignal.any([getSignal(chat.id), lease]),
-          connectionResourceId
+          connectionResourceId,
+          (output) =>
+            lease.aborted ? Promise.resolve() : chat.addToolOutput(output)
         )
       )
     ).pipe(Effect.result)
@@ -275,14 +278,20 @@ export const chatToolRuns = {
     chat,
     connectionResourceId,
     part,
+    retry = false,
     transcript,
   }: {
     chat: AppChat
     connectionResourceId: string
     part: ChatToolPart
+    retry?: boolean
     transcript: AppUIMessage[]
   }) => {
-    const call = await toolCallClaims.resume({ chat, part, transcript })
+    const call = await (retry ? toolCallClaims.retry : toolCallClaims.resume)({
+      chat,
+      part,
+      transcript,
+    })
     if (call) {
       // WARN: A stored part carries the same name and input the call streamed with; TypeScript cannot pair a part's type with its input.
       void read(chat, call as ToolCall, connectionResourceId)
