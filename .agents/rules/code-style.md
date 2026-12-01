@@ -10,7 +10,7 @@ Ultracite (Oxlint + Oxfmt): `pnpm run check`, `pnpm run fix`, per file `pnpm oxl
 
 **A comment is a warning or it does not exist** (repo-wide, any file type). Write one only for a constraint the code hides that an innocent edit would break: a dialect or platform trap, a race or ordering, the reason for a lint or type escape, a pointer to a file that must change in sync, a security invariant, a non-obvious contract. Never when the code visibly enforces it. Rationale, what the code does, history and section headers go in names or nowhere.
 
-Default to no comment: rename or restructure until the code says it. A kept warning is one sentence of at most 160 characters, `WARN(<kind>): …` in any comment syntax; the kinds and their meaning live in `tamery/no-comments` (`packages/configs/oxlint-plugin.ts`), and a comment fitting none is deleted. The rule rejects every other comment and any directive disabling it; a lint escape's reason goes in its directive (`-- reason`).
+Default to no comment: rename or restructure until the code says it. A kept warning is one sentence of at most 160 characters, `WARN(<kind>): …` in any comment syntax; kinds are listed in `tamery/no-comments` (`packages/configs/oxlint-plugin.ts`), and a comment fitting none is deleted. The rule rejects every other comment and any directive disabling it; a lint escape's reason goes in its directive (`-- reason`).
 
 ## Design-system lint (`@shadcn/lint`)
 
