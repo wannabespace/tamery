@@ -210,7 +210,7 @@ export const AddProviderDialog = ({
     >
       <DialogContent
         finalFocus={finalFocus}
-        className="flex max-h-[calc(100svh-2rem)] flex-col"
+        className="top-[16svh] flex max-h-[calc(84svh-2rem)] translate-y-0 flex-col"
       >
         <AnimatePresence
           initial={false}
@@ -258,7 +258,7 @@ export const AddProviderDialog = ({
                   loop
                   label="Providers"
                   shouldFilter={false}
-                  variant="transparent"
+                  variant="dialog"
                   value={value}
                   onValueChange={setHighlighted}
                 >
@@ -268,7 +268,7 @@ export const AddProviderDialog = ({
                     value={search}
                     onValueChange={setSearch}
                   />
-                  <CommandList className="h-112 max-h-none">
+                  <CommandList className="max-h-112">
                     <CommandEmpty>No providers found</CommandEmpty>
                     {GROUPS.map((group) => {
                       const items = choices.filter(
