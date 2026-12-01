@@ -1,6 +1,7 @@
 import {
   chatModelsFor,
   chatModelVariations,
+  getModelListing,
   servesModel,
 } from '@tamery/ai/models'
 import { MAX_AI_PROVIDERS } from '@tamery/shared/ai-provider'
@@ -30,16 +31,21 @@ export const models = orpc
         kind !== 'agent' || !!input?.agentIds.includes(agentId)
     )
     return {
-      models: chatModelsFor(answering).map((model) => {
-        const lead = answering.find((row) => servesModel(row, model))
-        return {
-          ...chatModelVariations(model.id),
-          agent: lead?.kind === 'agent' ? lead.name : null,
-          cheap: 'cheap' in model,
-          id: model.id,
-          name: model.name,
-          provider: model.provider,
-        }
-      }),
+      models: yield* Effect.forEach(
+        chatModelsFor(answering),
+        Effect.fn(function* modelRow(model) {
+          const lead = answering.find((row) => servesModel(row, model))
+          return {
+            ...chatModelVariations(model.id),
+            ...(yield* getModelListing(model.id)),
+            agent: lead?.kind === 'agent' ? lead.name : null,
+            cheap: 'cheap' in model,
+            id: model.id,
+            name: model.name,
+            provider: model.provider,
+            tier: model.tier,
+          }
+        })
+      ),
     }
   })

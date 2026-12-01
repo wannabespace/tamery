@@ -49,6 +49,22 @@ const chatModelOptions = z.object({
 
 export type ChatModelOptions = z.infer<typeof chatModelOptions>
 
+export const CHAT_MODEL_SORTS = [
+  'company',
+  'price',
+  'flagship',
+  'newest',
+] as const
+
+export type ChatModelSort = (typeof CHAT_MODEL_SORTS)[number]
+
+export const chatModelSortValue = createWebStorageValue({
+  defaultValue: 'company' as ChatModelSort,
+  key: 'chat-model-sort',
+  schema: z.enum(CHAT_MODEL_SORTS),
+  type: 'localStorage',
+})
+
 export const chatModelOptionsValue = createWebStorageValue({
   defaultValue: {},
   key: 'chat-model-options',
