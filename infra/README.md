@@ -20,5 +20,5 @@ OpenTofu for the GCP project. `infra/` is the source of truth for everything exc
 - **proxy max one instance**: transactions and cancel handles live in its process.
 - **Cloud SQL stays `ZONAL`, Redis `BASIC`** (cost); both go down for Sunday 03:00 UTC maintenance, Redis losing its keys.
 - **api allows high concurrency** (up to seven sync streams per client) and an hour request timeout.
-- **Client IP is `cf-connecting-ip`**, trustworthy only while Cloudflare is the sole way in: load-balancer-only ingress, no default URL, mTLS with this zone's own CA only. A valid `x-proxy-token` skips better-auth's per-IP limit on `/auth/get-session`, or every proxy check would share one bucket.
+- **Client IP is `cf-connecting-ip`**, trustworthy only while Cloudflare is the sole way in: load-balancer-only ingress, no default URL, mTLS with this zone's own CA only. A valid `x-proxy-token` (`PROXY_SHARED_SECRET`) or `x-ssr-token` (`SSR_SHARED_SECRET`, main and share) skips better-auth's per-IP limit on `/auth/get-session`, or every check from one egress address would share one bucket.
 - **proxy has its own service account** holding only its secret; `guardedForwarding` keeps it off metadata and private ranges. Its Cloud NAT addresses are published in `docs/connections/security.mdx`; changing them updates that page.

@@ -81,6 +81,7 @@ Types come from `MachineRouter`, never a copy.
 - **Bearer tokens are signed**: store the `set-auth-token` header, never a sign-in body's raw `token`.
 - **A sign-in challenge (`account.challenge.*`) gets a session only for a device that registered it** (its own `listen`, before opening the browser); `publish` refuses an unregistered one. Against a mailed link only the confirm page's warning and the new-sign-in email protect. `newUser` is decided server-side (a client flag would silence the new-sign-in email). The web app signs in by cookie and never exchanges.
 - **The new-sign-in email goes only to an unseen device** (browser + OS + IP city); a Redis failure counts as new.
+- **`/auth/get-session` skips its per-IP limit only when a shared secret matches**: `x-proxy-token` is `PROXY_SHARED_SECRET` (the proxy), `x-ssr-token` is `SSR_SHARED_SECRET` (main and share). The header alone exempts nothing. The SSR secret is not the proxy secret: that one authorizes `internal.*`.
 
 ## Proxy API
 

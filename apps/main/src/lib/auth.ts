@@ -1,4 +1,6 @@
 import { passkeyClient } from '@better-auth/passkey/client'
+import { SSR_SESSION_HEADER } from '@tamery/shared/constants'
+import { hasSessionCookie } from '@tamery/shared/session-cookie'
 import { queryOptions } from '@tanstack/react-query'
 import { createIsomorphicFn } from '@tanstack/react-start'
 import { getRequest } from '@tanstack/react-start/server'
@@ -9,6 +11,8 @@ import {
   twoFactorClient,
 } from 'better-auth/client/plugins'
 import { createAuthClient } from 'better-auth/react'
+
+const GET_SESSION_PATH = '/auth/get-session'
 
 const getAuthHeadersIsomorphic = createIsomorphicFn()
   .server(() => {
@@ -21,10 +25,52 @@ const getAuthHeadersIsomorphic = createIsomorphicFn()
   })
   .client(() => ({}))
 
+const noServerSession = createIsomorphicFn()
+  .server(() => !hasSessionCookie(getRequest().headers.get('cookie')))
+  .client(() => false)
+
+const ssrSessionSecret = createIsomorphicFn()
+  .server(() => process.env.SSR_SHARED_SECRET ?? '')
+  .client(() => '')
+
+const isGetSessionUrl = (input: RequestInfo | URL) => {
+  const raw =
+    typeof input === 'string' || input instanceof URL ? input : input.url
+  const pathname =
+    typeof raw === 'string' ? (URL.parse(raw)?.pathname ?? '') : raw.pathname
+
+  return pathname === GET_SESSION_PATH
+}
+
+const authFetch = (
+  input: RequestInfo | URL,
+  init?: RequestInit
+): Promise<Response> => {
+  if (!isGetSessionUrl(input)) {
+    return fetch(input, init)
+  }
+
+  if (noServerSession()) {
+    return Promise.resolve(Response.json(null))
+  }
+
+  const secret = ssrSessionSecret()
+
+  if (!secret) {
+    return fetch(input, init)
+  }
+
+  const headers = new Headers(init?.headers)
+  headers.set(SSR_SESSION_HEADER, secret)
+
+  return fetch(input, { ...init, headers })
+}
+
 export const authClient = createAuthClient({
   basePath: '/auth',
   baseURL: import.meta.env.VITE_PUBLIC_API_URL,
   fetchOptions: {
+    customFetchImpl: authFetch,
     onRequest: (request) => {
       const headers = getAuthHeadersIsomorphic()
 

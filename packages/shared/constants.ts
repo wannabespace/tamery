@@ -91,3 +91,5 @@ export const RECONNECT_ERROR_PATTERNS = [
 
 // WARN: Only Cloudflare reaches the origins (load balancer mTLS); any other client-IP header can be spoofed.
 export const CLIENT_IP_HEADER = 'cf-connecting-ip'
+
+export const SSR_SESSION_HEADER = 'x-ssr-token'

@@ -29,6 +29,7 @@ const fields = {
   S3_BUCKET: Schema.String,
   S3_ENDPOINT: Schema.String,
   S3_SECRET_ACCESS_KEY: secret,
+  SSR_SHARED_SECRET: longSecret,
   STRIPE_PORTAL_CONFIGURATION_ID: Schema.String,
   STRIPE_PRO_ANNUAL_PRICE_ID: Schema.String,
   STRIPE_PRO_MONTH_PRICE_ID: Schema.String,

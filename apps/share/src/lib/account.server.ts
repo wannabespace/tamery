@@ -1,6 +1,8 @@
 import { createORPCClient } from '@orpc/client'
 import { RPCLink } from '@orpc/client/fetch'
 import type { ORPCRouter } from '@tamery/api/orpc/routers'
+import { SSR_SESSION_HEADER } from '@tamery/shared/constants'
+import { hasSessionCookie } from '@tamery/shared/session-cookie'
 import { getRequest } from '@tanstack/react-start/server'
 import { z } from 'zod'
 
@@ -19,9 +21,21 @@ const sessionResponse = z
   .nullable()
 
 export const getSessionUser = async () => {
+  const requestCookie = cookie()
+
+  if (!hasSessionCookie(requestCookie)) {
+    return null
+  }
+
+  const secret = process.env.SSR_SHARED_SECRET
   const answer = await fetch(
     `${import.meta.env.VITE_PUBLIC_API_URL}/auth/get-session`,
-    { headers: { cookie: cookie() } }
+    {
+      headers: {
+        cookie: requestCookie,
+        ...(secret ? { [SSR_SESSION_HEADER]: secret } : {}),
+      },
+    }
   ).catch(() => null)
   const session = sessionResponse.safeParse(
     answer?.ok ? await answer.json().catch(() => null) : null
