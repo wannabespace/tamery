@@ -35,7 +35,7 @@ const HI: AppUIMessage = {
   role: 'user',
 }
 
-const send = async (messages: AppUIMessage[] = [HI]) => {
+const send = async (messages: AppUIMessage[] = [HI], isSubagent = false) => {
   calls.length = 0
   const stream = await streamChatStep({
     connection: {
@@ -43,8 +43,10 @@ const send = async (messages: AppUIMessage[] = [HI]) => {
       name: 'db',
       notes: [],
       resource: null,
+      safeEntries: [],
       type: ConnectionType.Postgres,
     },
+    isSubagent,
     key: 'tamery',
     limits: { steps: 10, tokens: 100_000 },
     messages,
@@ -88,6 +90,31 @@ describe('chat step', () => {
   test('every step gets the tools the window answers', async () => {
     const { tools } = await send()
     expect(tools).toContain('execute')
+  })
+
+  test('only a chat the user started may message other chats', async () => {
+    const relayed: AppUIMessage = {
+      ...HI,
+      parts: [
+        { data: { chatId: 'c2', title: null }, type: 'data-sender' },
+        ...HI.parts,
+      ],
+    }
+    const own = await send()
+    const relayedTurn = await send([relayed])
+    const subagent = await send([HI], true)
+    expect(own.tools).toContain('message_chat')
+    expect(relayedTurn.tools).not.toContain('message_chat')
+    expect(subagent.tools).not.toContain('message_chat')
+    for (const reach of [
+      'read_chat',
+      'search_chats',
+      'spawn_agent',
+      'web_search',
+    ]) {
+      expect(own.tools).toContain(reach)
+      expect(relayedTurn.tools).not.toContain(reach)
+    }
   })
 
   test('finished tool calls stay in the transcript', async () => {

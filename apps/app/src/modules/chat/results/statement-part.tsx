@@ -2,11 +2,12 @@ import type { ChatDataParts, ChatTools } from '@tamery/ai/tools'
 import { Button } from '@tamery/ui/components/button'
 import { useSubscription } from 'seitu/react'
 
+import { safeRuns } from '~/core/agent/safe-runs'
 import { useCollections } from '~/core/collections'
 
 import { WriteApproval } from '../approval/write-approval'
 import type { ChatToolPart, ToolPartActions } from '../tools/chat-tool-types'
-import { decidedElsewhereStore } from '../tools/chat-tools'
+import { decidedElsewhereStore } from '../tools/tool-call-claim'
 import { getStatus, isAnsweredByApp, isSkipped } from '../tools/tool-status'
 import type { StatementSource } from './statement-card'
 import { StatementCard, summarize } from './statement-card'
@@ -58,10 +59,10 @@ export const SqlRunCard = ({ data }: { data: ChatDataParts['sql'] }) => {
   const target = usePartTarget(data)
   return (
     <StatementCard
-      error={data.error ?? undefined}
+      error={data.error ? safeRuns.shownError(data, data.error) : undefined}
       source={source}
       statement={data.statement}
-      sets={data.output ?? undefined}
+      sets={(data.output && safeRuns.shown(data)) ?? data.output ?? undefined}
       status={
         <span className={data.error ? 'text-destructive' : undefined}>
           {data.output ? `You ran · ${summarize(data.output)}` : 'Failed'}
@@ -86,7 +87,7 @@ const SkippedRun = ({
   ) : (
     <>
       <span className="text-muted-foreground truncate">
-        Skipped: Auto was not sure it is what you asked
+        Skipped: Auto runs only a change it is sure you asked for
       </span>
       <Button
         size="xs"
@@ -151,10 +152,14 @@ export const StatementPart = ({
     <StatementCard
       error={
         part.state === 'output-error' && !isAnsweredByApp(part)
-          ? part.errorText
+          ? safeRuns.shownError(part.input, part.errorText)
           : undefined
       }
-      sets={part.state === 'output-available' ? part.output : undefined}
+      sets={
+        part.state === 'output-available'
+          ? (safeRuns.shown(part.input) ?? part.output)
+          : undefined
+      }
       source={source}
       statement={input?.statement}
       status={status}

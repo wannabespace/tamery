@@ -10,6 +10,7 @@ import { omit } from '@tamery/shared/utils'
 import { eq, useLiveSuspenseQuery } from '@tanstack/react-db'
 import type { FileUIPart } from 'ai'
 import { isToolUIPart, lastAssistantMessageIsCompleteWithToolCalls } from 'ai'
+import { Effect } from 'effect'
 import { useEffect, useRef, useState } from 'react'
 import { useSubscription } from 'seitu/react'
 import { v7 } from 'uuid'
@@ -17,7 +18,9 @@ import { v7 } from 'uuid'
 import { useCollections } from '~/core/collections'
 import { orpc } from '~/lib/orpc'
 import { posthog } from '~/lib/posthog'
+import { runtime } from '~/lib/runtime'
 
+import { useChatAgent } from '../agent/use-chat-agent'
 import { autoApprove } from '../approval/auto-approval'
 import { runSql, getStatement } from '../composer/sql-run'
 import type { PromptMention } from '../mentions/prompt-mentions'
@@ -27,11 +30,14 @@ import { awaitsUser } from '../tools/chat-tool-types'
 import { chatToolRuns } from '../tools/chat-tools'
 import { getChatInstance } from './chat-instance'
 import { mentionPart, messageParts } from './message-parts'
+import { isTurnStopped } from './pending-calls'
+import { usePendingCalls } from './use-pending-calls'
 
 const isAnswering = (
   message: AppUIMessage | undefined,
   live: AppUIMessage[],
-  stoppedId: string | undefined
+  stoppedId: string | undefined,
+  held: Record<string, unknown>
 ) =>
   message?.role === 'assistant' &&
   message.id === live.at(-1)?.id &&
@@ -40,19 +46,19 @@ const isAnswering = (
     (part) =>
       isToolUIPart(part) &&
       (part.state === 'input-streaming' ||
-        (part.state === 'input-available' && !awaitsUser(part)))
+        (part.state === 'input-available' &&
+          !awaitsUser(part) &&
+          !held[part.toolCallId]))
   )
 
 const pausedBy = ({
-  lastAsked,
+  isStopped,
   lastMessage,
   status,
-  stoppedId,
 }: {
-  lastAsked: AppUIMessage | undefined
+  isStopped: boolean
   lastMessage: AppUIMessage | undefined
   status: string
-  stoppedId: string | undefined
 }): 'limit' | 'user' | null => {
   if (status !== 'ready' || !lastMessage) {
     return null
@@ -60,9 +66,7 @@ const pausedBy = ({
   if (lastMessage.role === 'assistant' && lastMessage.metadata?.capped) {
     return 'limit'
   }
-  return lastMessage.id === stoppedId || lastAsked?.metadata?.stopped
-    ? 'user'
-    : null
+  return isStopped ? 'user' : null
 }
 
 export const useChatSession = ({
@@ -132,6 +136,11 @@ export const useChatSession = ({
     ({ id }) => !replacedIds.includes(id)
   )
   const lastMessage = displayMessages.at(-1)
+  const { agent, composerAgent, startChat } = useChatAgent({
+    chat,
+    chatId,
+    isEmpty: transcript.length === 0,
+  })
   const isAwaitingAnswer =
     !!chat && status === 'ready' && lastMessage?.role === 'user'
   const firstMessage = displayMessages.at(0)
@@ -140,15 +149,23 @@ export const useChatSession = ({
   )
 
   const [stoppedId, setStoppedId] = useState<string>()
+  const isStopped = isTurnStopped(displayMessages, stoppedId)
   // WARN(race): Nothing streams between answering a step's tool calls and the SDK sending them back; the queue would send mid-turn.
   const isContinuing =
     lastMessage?.id !== stoppedId &&
     lastAssistantMessageIsCompleteWithToolCalls({ messages })
+  const pendingCalls = usePendingCalls({
+    chat: instance,
+    connectionResourceId,
+    isStopped,
+    status,
+    transcript: displayMessages,
+  })
   const isWorking =
     isStreaming ||
     isAwaitingAnswer ||
     isContinuing ||
-    isAnswering(lastMessage, messages, stoppedId)
+    isAnswering(lastMessage, messages, stoppedId, pendingCalls.held)
   const isWaitingOnUser =
     lastMessage?.role === 'assistant' &&
     lastMessage.id !== stoppedId &&
@@ -168,19 +185,30 @@ export const useChatSession = ({
     skipped,
     text,
   }: Omit<QueuedMessage, 'id'>) => {
+    if (agent) {
+      startChat()
+      await sendMessage({
+        id: v7(),
+        parts: [{ text, type: 'text' }],
+        role: 'user',
+      })
+      return
+    }
     const statement = getStatement(text)
     await sendMessage({
       id: v7(),
       parts: statement
         ? [
-            await runSql({
-              connectionResourceId,
-              signal: chatToolRuns.signal(chatId),
-              skipped,
-              statement,
-            }),
+            await runtime.runPromise(
+              runSql({
+                connectionResourceId,
+                signal: chatToolRuns.signal(chatId),
+                skipped,
+                statement,
+              })
+            ),
           ]
-        : await messageParts(text, mentions, files),
+        : await runtime.runPromise(messageParts(text, mentions, files)),
       role: 'user',
     })
   }
@@ -208,6 +236,7 @@ export const useChatSession = ({
   })
 
   return {
+    agent: composerAgent,
     chatHistory: chatHistory.filter((row) => !row.parentChatId),
     chatId,
     compaction: chat?.compaction ?? null,
@@ -216,21 +245,25 @@ export const useChatSession = ({
         output: ChatTools['ask_user']['output']
         toolCallId: string
       }) =>
-        chatToolRuns.reply({
-          ...data,
-          chat: instance,
-          transcript: displayMessages,
-        }),
+        runtime.runPromise(
+          chatToolRuns.reply({
+            ...data,
+            chat: instance,
+            transcript: displayMessages,
+          })
+        ),
       auto: (data: {
         input: ChatTools['execute']['input']
         toolCallId: string
       }) =>
-        autoApprove({
-          ...data,
-          chat: instance,
-          connectionResourceId,
-          transcript: displayMessages,
-        }),
+        runtime.runPromise(
+          autoApprove({
+            ...data,
+            chat: instance,
+            connectionResourceId,
+            transcript: displayMessages,
+          })
+        ),
       write: ({
         approved,
         input,
@@ -240,14 +273,16 @@ export const useChatSession = ({
         input: ChatTools['execute']['input']
         toolCallId: string
       }) =>
-        chatToolRuns.write({
-          approved,
-          chat: instance,
-          connectionResourceId,
-          input,
-          toolCallId,
-          transcript: displayMessages,
-        }),
+        runtime.runPromise(
+          chatToolRuns.write({
+            approved,
+            chat: instance,
+            connectionResourceId,
+            input,
+            toolCallId,
+            transcript: displayMessages,
+          })
+        ),
     },
     edit: async (
       messageId: string,
@@ -300,7 +335,11 @@ export const useChatSession = ({
             }
           })
       )
-      const added = await Promise.all(fresh.map(mentionPart))
+      const added = agent
+        ? []
+        : await runtime.runPromise(
+            Effect.forEach(fresh, mentionPart, { concurrency: 'unbounded' })
+          )
       // WARN(engine): `sendMessage` finds `messageId` only among live turns, and a chat reopened from the collections holds none.
       if (!instance.messages.some(({ id }) => id === messageId)) {
         instance.messages = displayMessages
@@ -312,7 +351,8 @@ export const useChatSession = ({
       })
     },
     error,
-    pausedBy: pausedBy({ lastAsked, lastMessage, status, stoppedId }),
+    pausedBy: pausedBy({ isStopped, lastMessage, status }),
+    pendingCalls,
     isReady: status === 'ready',
     isStreaming,
     isWorking,

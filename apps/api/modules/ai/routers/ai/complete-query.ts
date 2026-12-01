@@ -33,9 +33,9 @@ export const completeQuery = orpc
       runCompleteQuery({
         connectionType: input.type,
         context: input.context,
-        onUsage: (modelId, modelUsage, providerCost) =>
+        onUsage: (modelId, modelUsage, providerCost, at) =>
           background.fork(
-            aiUsage.record(scope, modelId, modelUsage, providerCost)
+            aiUsage.record(scope, modelId, modelUsage, providerCost, at)
           ),
         prefix: input.prefix,
         signal,

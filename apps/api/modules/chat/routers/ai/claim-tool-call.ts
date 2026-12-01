@@ -11,6 +11,7 @@ export const claimToolCall = orpc
     Schema.Struct({
       chatId: Schema.String.check(Schema.isUUID(7)),
       toolCallId: Schema.String.check(Schema.isMinLength(1)),
+      toolName: Schema.String.check(Schema.isMinLength(1)),
       windowId: Schema.String.check(Schema.isUUID(7)),
     })
   )

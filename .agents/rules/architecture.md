@@ -3,7 +3,7 @@
 | Topic | Rule |
 | --- | --- |
 | API layer | oRPC, not REST or tRPC (`api.md`). |
-| Effect | The API and the app's `src/lib/runtime.ts` services (`effect.md`); everything else stays on promises. |
+| Effect | The API and the app's `src/lib/runtime.ts` services and agent tools (`effect.md`); everything else stays on promises. |
 | Client state | TanStack DB collections, not Zustand or React Context for data. `useLiveQuery({ query })`; `queryKey` only for `.fn.where`/opaque queries or a measured hot path. |
 | Cloud DB | Drizzle (`packages/db`), not raw SQL or Prisma. In Effect: `packages/drizzle-effect` on the one `pg` pool Better Auth shares, never `@effect/sql-pg` or `drizzle-orm/postgres/effect` (a second pool). It is published: no `@tamery/*` import, `drizzle-orm`/`effect`/`pg` only as peers. |
 | Runtime | Bun, Node 22+ as fallback; Playwright for E2E. |

@@ -1,6 +1,7 @@
 import { ChatStream } from '@tamery/ai/features'
 import { CHAT_LIMITS } from '@tamery/ai/limits'
 import type { AppUIMessage } from '@tamery/ai/message'
+import { isRelayed } from '@tamery/ai/message'
 import { chatEffort, chatModelPick } from '@tamery/ai/models'
 import { parseAttachmentRef } from '@tamery/shared/attachments'
 import { ModelUnavailable } from '@tamery/shared/errors/chat'
@@ -107,7 +108,7 @@ export const stream = orpc
         const attachments = yield* Attachments
         const chatTurn = yield* ChatTurn
         const owner = { chatId: input.chatId, userId: context.user.id }
-        return yield* chatTurn.start({
+        const turnStream = yield* chatTurn.start({
           ...owner,
           chat: {
             ...chat,
@@ -129,6 +130,11 @@ export const stream = orpc
           }),
           settings: input,
         })
+        // WARN(race): Another chat's message to a chat that is answering is refused, never joined: its sender would read someone else's answer as the reply.
+        if (!turnStream && turn.role === 'user' && isRelayed(turn)) {
+          return yield* Effect.fail(errors.CONFLICT())
+        }
+        return turnStream
       })
     )
 

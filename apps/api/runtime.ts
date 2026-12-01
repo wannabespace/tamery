@@ -24,6 +24,7 @@ import { contactLayer } from '~/modules/contact'
 import { machinesLayer } from '~/modules/machines'
 import { queriesLayer } from '~/modules/queries'
 import { releaseAnnouncementLayer } from '~/modules/release-announcement'
+import { safeStorageLayer } from '~/modules/safe-storage'
 import { sharesLayer } from '~/modules/shares'
 import { workspacesLayer } from '~/modules/workspaces'
 import { BackgroundWork } from '~/platform/background'
@@ -82,6 +83,7 @@ export const runtime = ManagedRuntime.make(
     sharesLayer
   ).pipe(
     Layer.provideMerge(connectionsLayer),
+    Layer.provideMerge(safeStorageLayer),
     Layer.provideMerge(billingLayer),
     Layer.provideMerge(workspacesLayer),
     Layer.provideMerge(BackgroundWork.layer),

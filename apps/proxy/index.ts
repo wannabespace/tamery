@@ -17,6 +17,7 @@ import { isWebOrigin } from './orpc'
 import { createContext } from './orpc/context'
 import { router } from './orpc/routers'
 import { guardedForwarding } from './public-host'
+import { logRequests } from './request-log'
 import { ShareRows } from './share-rows'
 import type { AppVariables } from './variables'
 
@@ -38,6 +39,7 @@ const handler = new RPCHandler(router, {
         return await options.next()
       } catch (error) {
         options.context.addLogData({
+          code: error instanceof ORPCError ? error.code : undefined,
           error: {
             cause: error instanceof Error ? error.cause : undefined,
             message: error instanceof Error ? error.message : String(error),
@@ -76,44 +78,16 @@ const app = new Hono<{
     })
   )
   .get('/', (c) => c.redirect(env.MAIN_URL))
-  .use('*', async (c, next) => {
-    const startTime = Date.now()
-    c.set('logEvent', {})
-
-    // oxlint-disable-next-line node/callback-return -- logs after the downstream handlers
-    await next()
-
-    const { status } = c.res
-    const { method } = c.req
-    const path = new URL(c.req.url).pathname
-    const userAgent = c.req.header('User-Agent')
-    const version = c.req.header('x-desktop-version')
-    const logEvent = c.get('logEvent') || {}
-
-    if (!logEvent.userId && c.req.header('user-id')) {
-      logEvent.userId = c.req.header('user-id')
-    }
-
-    const body =
-      status >= 400 ? redactSecrets(await c.res.clone().text()) : undefined
-
-    const logInfo = {
-      duration: `${Date.now() - startTime}ms`,
-      method,
-      path,
-      status,
-      ...(version ? { version } : {}),
-      ...(userAgent ? { userAgent } : {}),
-      ...logEvent,
-      ...(body === undefined ? {} : { body }),
-    }
-
-    runtime.runSync(
-      (status >= 400 ? Effect.logError : Effect.logInfo)('request').pipe(
-        Effect.annotateLogs(logInfo)
+  .use(
+    '*',
+    logRequests((failed, info) =>
+      runtime.runSync(
+        (failed ? Effect.logError : Effect.logInfo)('request').pipe(
+          Effect.annotateLogs(info)
+        )
       )
     )
-  })
+  )
   .use('/rpc/*', async (c, next) => {
     const { matched, response } = await handler.handle(c.req.raw.clone(), {
       context: createContext(c, services),

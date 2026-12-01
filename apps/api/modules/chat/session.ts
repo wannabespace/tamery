@@ -1,9 +1,11 @@
+import type { ChatAgent } from '@tamery/ai/message'
 import { chats, schemaNotes } from '@tamery/db/schema'
 import { ChatNotFound } from '@tamery/shared/errors/chat'
 import { ConnectionResourceNotFound } from '@tamery/shared/errors/connections'
 import { and, eq } from 'drizzle-orm'
 import { Context, Effect, Layer } from 'effect'
 
+import { SafeEntries } from '~/modules/safe-storage'
 import { inMemberWorkspace } from '~/modules/workspaces'
 import { Db } from '~/platform/db'
 
@@ -12,6 +14,7 @@ import { chatsPublisher } from './publishers'
 const make = Effect.gen(function* makeChatSession() {
   const db = yield* Db
   const chatEvents = yield* chatsPublisher
+  const safeEntries = yield* SafeEntries
 
   const connection = Effect.fn(function* connection(data: {
     connectionResourceId: string
@@ -44,12 +47,19 @@ const make = Effect.gen(function* makeChatSession() {
           eq(schemaNotes.userId, data.userId)
         )
       )
-    return { ...resource.connection, notes, resource: resource.name }
+    const saved = yield* safeEntries.list(data.userId)
+    return {
+      ...resource.connection,
+      notes,
+      resource: resource.name,
+      safeEntries: saved.map(({ name }) => name),
+    }
   })
 
   return {
     connection,
     ensureChat: Effect.fn(function* ensureChat(data: {
+      agent?: ChatAgent
       chatId: string
       connectionResourceId: string
       subagent?: { parentChatId: string; title: string }
@@ -58,7 +68,12 @@ const make = Effect.gen(function* makeChatSession() {
       const chatConnection = yield* connection(data)
 
       const findOwnedChat = db.query.chats.findFirst({
-        columns: { compactAt: true, parentChatId: true, title: true },
+        columns: {
+          agent: true,
+          compactAt: true,
+          parentChatId: true,
+          title: true,
+        },
         where: {
           connectionResourceId: { eq: data.connectionResourceId },
           id: { eq: data.chatId },
@@ -87,6 +102,7 @@ const make = Effect.gen(function* makeChatSession() {
         : yield* db
             .insert(chats)
             .values({
+              agent: data.agent,
               connectionResourceId: data.connectionResourceId,
               id: data.chatId,
               parentChatId: data.subagent?.parentChatId,
@@ -96,7 +112,8 @@ const make = Effect.gen(function* makeChatSession() {
             .onConflictDoNothing()
             .returning()
       const chat = existing ?? inserted ?? (yield* findOwnedChat)
-      if (!chat) {
+      // WARN(contract): A chat runs on Tamery or on the user's own agent for good; a Tamery turn in an agent's chat would bill it.
+      if (!chat || Boolean(chat.agent) !== Boolean(data.agent)) {
         return yield* Effect.fail(new ChatNotFound())
       }
 

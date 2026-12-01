@@ -1,0 +1,220 @@
+import type { RequestPermissionRequest } from '@agentclientprotocol/sdk'
+import { silently, toError } from '@tamery/shared/utils'
+import {
+  Cause,
+  Context,
+  Deferred,
+  Effect,
+  Exit,
+  Fiber,
+  FiberMap,
+  Layer,
+  RcMap,
+} from 'effect'
+import type { IpcMainInvokeEvent } from 'electron'
+import { v7 } from 'uuid'
+
+import { AcpFailed } from '../errors'
+import { addAgent, listAgents, readShellEnv, removeAgent } from './acp-agents'
+import { permissionOutcome } from './acp-permission'
+import type { Send } from './acp-session'
+import { openAcpSession } from './acp-session'
+import { Mcp } from './mcp'
+
+export interface AcpPrompt {
+  agentId: string
+  chatId: string
+  fresh: boolean
+  text: string
+}
+
+const IDLE_TIME = '30 minutes'
+const CANCEL_TIME = '10 seconds'
+
+const make = Effect.gen(function* makeAcp() {
+  const mcp = yield* Mcp
+  const shellEnv = yield* Effect.cached(readShellEnv())
+  const running = yield* FiberMap.make<string>()
+  const asks = new Map<
+    string,
+    { answer: Deferred.Deferred<boolean>; chatId: string }
+  >()
+
+  const ask = (
+    send: Send | null,
+    chatId: string,
+    params: RequestPermissionRequest,
+    signal: AbortSignal
+  ) =>
+    Effect.gen(function* askPermission() {
+      if (!send) {
+        return { outcome: permissionOutcome(params.options, false) }
+      }
+      const id = v7()
+      const answer = yield* Deferred.make<boolean>()
+      const onAbort = () => Deferred.doneUnsafe(answer, Exit.succeed(false))
+      asks.set(id, { answer, chatId })
+      signal.addEventListener('abort', onAbort, { once: true })
+      send({ id, kind: 'permission', toolCall: params.toolCall })
+      const approved = yield* Deferred.await(answer).pipe(
+        Effect.ensuring(
+          Effect.sync(() => {
+            asks.delete(id)
+            signal.removeEventListener('abort', onAbort)
+          })
+        )
+      )
+      send({
+        approved,
+        id,
+        kind: 'decision',
+        toolCallId: params.toolCall.toolCallId,
+      })
+      return { outcome: permissionOutcome(params.options, approved) }
+    })
+
+  const sessions = yield* RcMap.make({
+    idleTimeToLive: IDLE_TIME,
+    lookup: openAcpSession({ ask, mcp, shellEnv }),
+  })
+
+  const decline = (chatId: string) =>
+    Effect.forEach(
+      [...asks.values()].filter((pending) => pending.chatId === chatId),
+      ({ answer }) => Deferred.succeed(answer, false),
+      { discard: true }
+    )
+
+  const cancel = (chatId: string) => FiberMap.remove(running, chatId)
+
+  const close = Effect.fn(function* close(
+    matches: (key: { agentId: string; chatId: string }) => boolean
+  ) {
+    const keys = yield* RcMap.keys(sessions)
+    yield* Effect.forEach(
+      [...keys].filter(matches),
+      (key) => RcMap.invalidate(sessions, key),
+      { discard: true }
+    )
+  })
+
+  return {
+    add: addAgent,
+    agents: listAgents,
+    answer: ({ approved, id }: { approved: boolean; id: string }) => {
+      const pending = asks.get(id)
+      return pending ? Deferred.succeed(pending.answer, approved) : Effect.void
+    },
+    cancel,
+    close: (chatId: string) =>
+      Effect.andThen(
+        cancel(chatId),
+        close((key) => key.chatId === chatId)
+      ),
+    prompt: Effect.fn(function* promptAgent(
+      prompt: AcpPrompt,
+      event?: IpcMainInvokeEvent
+    ) {
+      const key = { agentId: prompt.agentId, chatId: prompt.chatId }
+      const sender = event?.sender
+      const leave = () => Effect.runFork(cancel(prompt.chatId))
+      const leaveOnNavigation = (
+        details: Electron.Event<Electron.WebContentsDidStartNavigationEventParams>
+      ) => {
+        if (details.isMainFrame && !details.isSameDocument) {
+          leave()
+        }
+      }
+      const send: Send = (acpEvent) => {
+        if (sender && !sender.isDestroyed()) {
+          sender.send('acp.event', { chatId: prompt.chatId, event: acpEvent })
+        }
+      }
+      const run = Effect.gen(function* runPrompt() {
+        // WARN(race): Listen before the agent starts, which takes minutes while `npx` downloads it: a window closed meanwhile must still stop the turn.
+        yield* Effect.acquireRelease(
+          Effect.sync(() => {
+            sender?.once('destroyed', leave)
+            sender?.on('did-start-navigation', leaveOnNavigation)
+          }),
+          () =>
+            Effect.sync(() => {
+              sender?.off('destroyed', leave)
+              sender?.off('did-start-navigation', leaveOnNavigation)
+            })
+        )
+        if (sender?.isDestroyed()) {
+          return 'cancelled' as const
+        }
+        if (prompt.fresh) {
+          yield* RcMap.invalidate(sessions, key)
+        }
+        const {
+          cancel: notifyCancel,
+          session,
+          watch,
+        } = yield* RcMap.get(sessions, key)
+        yield* watch(send)
+        // WARN(race): A stopped turn still streams until the agent's stop; reading it here keeps those updates out of the chat's next turn.
+        const drain = Effect.tryPromise(() => session.nextUpdate()).pipe(
+          Effect.repeat({ until: (message) => message.kind === 'stop' }),
+          Effect.timeout(CANCEL_TIME),
+          Effect.catch(() => RcMap.invalidate(sessions, key))
+        )
+        yield* Effect.acquireRelease(
+          Effect.sync(() => {
+            void silently(() => session.prompt(prompt.text))
+          }),
+          (_, exit) =>
+            Exit.isSuccess(exit)
+              ? Effect.void
+              : decline(prompt.chatId).pipe(
+                  Effect.andThen(Effect.promise(notifyCancel)),
+                  Effect.andThen(drain)
+                )
+        )
+        for (;;) {
+          const message = yield* Effect.tryPromise({
+            catch: (cause) =>
+              new AcpFailed({ message: toError(cause).message }),
+            try: () => session.nextUpdate(),
+          })
+          if (message.kind === 'stop') {
+            return message.stopReason
+          }
+          send({ kind: 'update', update: message.update })
+        }
+      }).pipe(
+        Effect.scoped,
+        Effect.tapError(() => RcMap.invalidate(sessions, key))
+      )
+      // WARN(race): One turn per chat: a second one would split the session's updates and lose the first turn's permission asks.
+      if (yield* FiberMap.has(running, prompt.chatId)) {
+        return yield* new AcpFailed({
+          message: 'This chat is already answering in another window.',
+        })
+      }
+      const fiber = yield* FiberMap.run(running, prompt.chatId, run, {
+        onlyIfMissing: true,
+      })
+      return yield* Fiber.join(fiber).pipe(
+        Effect.catchCause((cause) =>
+          Cause.hasInterruptsOnly(cause)
+            ? Effect.succeed('cancelled' as const)
+            : Effect.failCause(cause)
+        )
+      )
+    }),
+    remove: Effect.fn(function* remove(agentId: string) {
+      removeAgent(agentId)
+      yield* close((key) => key.agentId === agentId)
+      return listAgents()
+    }),
+  }
+})
+
+export class Acp extends Context.Service<Acp, Effect.Success<typeof make>>()(
+  'desktop/Acp'
+) {
+  static readonly layer = Layer.effect(this, make)
+}

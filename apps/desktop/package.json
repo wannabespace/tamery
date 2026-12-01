@@ -19,6 +19,7 @@
     "todesktop:beforeInstall": "./scripts/todesktop-before-install.cjs"
   },
   "dependencies": {
+    "@agentclientprotocol/sdk": "catalog:",
     "@clickhouse/client": "catalog:",
     "@duckdb/node-api": "catalog:",
     "@libsql/client": "catalog:",
@@ -27,6 +28,7 @@
     "@mongodb-js/socksv5": "catalog:",
     "@napi-rs/keyring": "catalog:",
     "@todesktop/runtime": "catalog:",
+    "cross-spawn": "catalog:",
     "effect": "catalog:",
     "electron-store": "catalog:",
     "fast-xml-parser": "catalog:",
@@ -38,6 +40,7 @@
     "socks": "catalog:",
     "ssh-config": "catalog:",
     "ssh2": "catalog:",
+    "uuid": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
@@ -47,6 +50,7 @@
     "@tamery/shared": "workspace:*",
     "@tamery/sql": "workspace:*",
     "@todesktop/cli": "catalog:",
+    "@types/cross-spawn": "catalog:",
     "@types/mssql": "catalog:",
     "@types/oracledb": "catalog:",
     "@types/pg": "catalog:",

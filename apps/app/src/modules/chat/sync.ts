@@ -1,6 +1,7 @@
 import type {
   AppMessagePart,
   AppUIMessage,
+  ChatAgent,
   ChatCompaction,
 } from '@tamery/ai/message'
 import { persistedCollectionOptions } from '@tanstack/browser-db-sqlite-persistence'
@@ -11,13 +12,13 @@ import { persistence } from '~/lib/database'
 import type { BaseTable } from '~/lib/sync'
 import { PERSISTED_SCHEMA_VERSION, syncCollectionOptions } from '~/lib/sync'
 
-// WARN(contract): Rows from desktop v0.99.6 lack compaction, parentChatId and pinnedAt: keep the three optional.
 export interface Chat extends BaseTable {
+  agent: ChatAgent | null
   compactAt: number | null
-  compaction?: ChatCompaction | null
+  compaction: ChatCompaction | null
   connectionResourceId: string
-  parentChatId?: string | null
-  pinnedAt?: Date | null
+  parentChatId: string | null
+  pinnedAt: Date | null
   title: string | null
 }
 

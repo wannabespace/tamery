@@ -25,7 +25,7 @@
 - An agent statement's `kind` comes from its text (`prepareRead`/`prepareWrite`), never the prompt; approvals read it, never re-derive.
 - **The approval judge reads only the server's copy**: statement, connection and request come from the stored chat; `persistToolOutputs` never takes a tool input from the window.
 - The chat is Pro only (or own key) and acts as the signed-in user, ignoring MCP's per-connection access. A chat changes only its own connection: `chatToolRuns.answer` refuses others, Auto included.
-- Subagents are one level deep and never get `ask_user` or `spawn_agent`; their changes are approved like any other.
+- Subagents are one level deep and never get `ask_user`, `spawn_agent` or `message_chat` (one hop); their changes are approved like any other.
 
 ## Untrusted data
 

@@ -3,6 +3,7 @@ import type { AppMessagePart } from '@tamery/ai/message'
 import { Response } from '@tamery/ui/components/response'
 import { isStaticToolUIPart } from 'ai'
 
+import { AgentToolPart } from '../tools/agent-tool-part'
 import { ToolPart } from '../tools/chat-tool-part'
 import type { ToolPartActions } from '../tools/chat-tool-types'
 import { ChatDisclosure } from './chat-disclosure'
@@ -22,6 +23,9 @@ export const MessagePart = ({
   }
 
   switch (part.type) {
+    case 'dynamic-tool': {
+      return <AgentToolPart isLive={actions.isLive} part={part} />
+    }
     case 'text': {
       return part.text.trim() ? (
         <Response {...slots} disallowedElements={MODEL_DISALLOWED_ELEMENTS}>

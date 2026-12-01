@@ -1,6 +1,6 @@
 # Security invariants
 
-Each item is a review blocker. AI and chat: `chat.md`.
+Each item, and every `WARN(security)` comment, is a review blocker. AI and chat: `chat.md`.
 
 ## Connection strings
 

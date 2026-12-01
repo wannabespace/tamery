@@ -11,6 +11,7 @@ import type { IpcMainInvokeEvent } from 'electron'
 import { app, ipcMain, nativeTheme } from 'electron'
 
 import type { CopyDatabaseRequest } from '../copy-database'
+import { Acp } from './acp'
 import { appIcon } from './app-icon'
 import { popupNativeContextMenu } from './context-menu'
 import { pickDatabaseFile } from './database-file'
@@ -44,8 +45,14 @@ const openAtLogin = {
   },
 }
 
+// WARN(contract): `registerHandlers` passes the IPC event itself; the renderer's type must not offer to send one.
+const fromRenderer = <A, R>(
+  handler: (arg: A, event?: IpcMainInvokeEvent) => R
+): ((arg: A) => R) => handler
+
 const makeElectron = Effect.gen(function* makeElectron() {
   const queryProcess = yield* QueryProcess
+  const acp = yield* Acp
 
   const queryExecutor = (dialect: Dialect) => {
     const call =
@@ -73,6 +80,11 @@ const makeElectron = Effect.gen(function* makeElectron() {
     )
 
   return {
+    acp: {
+      ...acp,
+      add: fromRenderer(acp.add),
+      prompt: fromRenderer(acp.prompt),
+    },
     app: {
       checkForUpdates: () => autoUpdater?.checkForUpdates(),
       quitAndInstall: () => {

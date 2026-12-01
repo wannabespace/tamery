@@ -14,6 +14,8 @@ Try:
 
 Each database keeps its own chats, on all your devices. Every chat is a tab you can switch to, close and reopen; a new one takes its title from your first question. **New chat** goes back to an open chat you have not written in yet instead of opening another; text you typed but did not send stays in its chat as a draft, listed under **Chats** until you send or clear it. You can stop an answer halfway, and an answer still being written survives a window reload.
 
+The agent reads your databases from the window you chat in. If you close the desktop app while the agent is working, open the chat in the web app or on another computer and the reads it was doing carry on there, as long as that app can reach the connection: through Tamery Cloud, or a [machine](/cli/overview) set in **Runs on**. A connection only your computer can reach, such as one on `localhost` or a database file, cannot run in the web app: the chat then stops and says the desktop app is needed, and the agent goes on once you open the chat in the desktop app or set **Runs on** to a machine and click **Try again**. A step that does more than read, such as a subagent, a message to another chat or a note, never runs twice: the chat says it stopped with the window that started it, and you ask the agent to carry on. A step that does not open the database, such as a note or opening a table, never waits for it. A change that was waiting for **Run** still waits for it.
+
 To show the agent something, attach up to four images or PDFs of 5 MB each: click **+** under the message box, paste them, or drop them on it. Attached files are stored apart from the chat, so a chat with many of them still opens quickly, and each one loads when you scroll to it; they are deleted along with the chat. To speak instead of typing, click the microphone, talk for up to two minutes, and click its stop button; what you said lands in the message box for you to check before sending, and nothing can be sent while you record. **Esc** drops a recording. The desktop app asks for microphone access the first time.
 
 While the agent works you can keep typing: **Enter** queues your message, and it goes out as soon as the answer ends. When the answer ends on a question or a change waiting for **Run**, the queued message waits until you answer or decide. **⌘ Enter**, or the **Send now** button, stops the agent and sends your message at once. Queued messages show above the message box, where the arrow sends one at once and **×** takes one back. Typing anywhere in the chat goes to the message box. In an empty message box, **Up arrow** brings back your last message. After an answer, the empty box suggests a likely next question; press **Tab** to take it, then edit or send it.
@@ -40,6 +42,8 @@ When a query is slow, the agent reads its plan and recommends the index that wou
 
 To change rows or the schema, the agent writes a statement. In **Ask** mode, the default, a statement that changes data or schema never runs on its own. The chat shows it with **Run** and **Decline**, and the agent continues once you choose; until you choose on a first one, the card also says that changes wait for **Run** unless Auto is on. Statements that belong together come as one transaction, so you approve them once. The card waits for you when you reload or switch chats. With the chat open in several windows or on several devices, each statement runs only once: the first **Run** or **Decline** decides it, and the other windows show **Decided in another window**. On PostgreSQL and MySQL the card also says how many rows the database expects it to change, unless the table has no statistics yet to estimate from. **Run** turns red when the statement changes or removes existing data or schema.
 
+A statement that uses a value from [safe storage](/account/safe-storage) always waits for **Run**, also in **Auto** mode.
+
 In **Auto** mode, picked under the message box, every statement is checked against your last message, and against the agent's reply before it when you answered that reply, such as with "yes, do it". A statement runs on its own when the check is sure it does only what you asked, also while you work in another tab or a subagent's panel is closed. The check needs to be surer for a statement that changes or removes existing data than for one that only adds rows, tables or indexes. A statement the check is unsure of is skipped: the agent goes on without it and ends its answer by saying what it could not run, with each skipped card under the answer offering **Run**. The chat list marks the chat with a yellow dot until you run a skipped statement or send your next message. **Run** and **Decline** work while the check runs.
 
 ### Run SQL yourself
@@ -50,12 +54,14 @@ Type `!` in an empty message box to switch it to SQL: the `!` turns into an **SQ
 
 The menu under the message box picks the model that answers. It starts on **Auto model**: for each message, Tamery weighs how hard the question is and answers with Claude Haiku, Sonnet or Opus at **Low**, **Medium** or **High** effort, so a quick lookup costs less of your budget and a hard analysis still gets the strongest model thinking hardest. Within one chat, Auto never drops to a lighter model, so a long conversation stays consistent, but the effort follows each message: a quick follow-up in a long analysis gets a quick answer. Auto has no options of its own; pick a model to set them.
 
-Below **Auto**, every model is listed, grouped by company: Anthropic, OpenAI, Google, xAI, DeepSeek, Moonshot, Qwen, Z.ai and Mistral; type to search them. The models you picked lately sit under **Recent**; the cross next to one, or **Backspace** on it while the search is empty, removes it from there. Pointing at a model, or highlighting it with the arrow keys, opens its options next to it. **Right arrow** moves into them, **Up** and **Down arrow** move between them, **Left** and **Right arrow** change the effort, **Enter** turns Fast mode on and off, and **Esc** goes back to the list:
+Below **Auto**, **Low cost** lists the cheapest models, GLM 5.3 Flash, DeepSeek V4.1 Flash, Particle-1, MiniMax M3.1 Flash and Qwen3.8 Flash, which spend far less of your budget per message and suit lookups and simple questions. Every other model is listed below, grouped by company: Anthropic, OpenAI, Google, xAI, DeepSeek, Moonshot, Qwen, Z.ai and Mistral; type to search them. The models you picked lately sit under **Recent**; the cross next to one, or **Backspace** on it while the search is empty, removes it from there. Pointing at a model, or highlighting it with the arrow keys, opens its options next to it. **Right arrow** moves into them, **Up** and **Down arrow** move between them, **Left** and **Right arrow** change the effort, **Enter** turns Fast mode on and off, and **Esc** goes back to the list:
 
 - **Effort**, from **Low** through **Medium**, **High** and **Extra high** up to **Max**: how hard the model thinks before answering. More effort is slower and spends more of your budget. Each model offers only the levels it supports, so some stop at **High** or **Extra high**, some skip **Medium**, and a model with a single level shows no Effort.
 - **Fast mode**: sends the model to its fastest providers, which can cost more.
 
 Each model keeps its own options, an option a model does not offer falls back to its default, and both the pick and the options apply to every chat on this device. On **Auto**, when a model's provider fails, the agent answers with another company's model instead. A model you picked yourself always answers itself: if its provider fails, the chat shows the error and you can retry or pick another model. If none of your AI keys runs the model you picked, for example after you remove that provider's key, the menu reads **Model unavailable** and the chat says so instead of answering with Auto.
+
+In the desktop app, a new chat can also run on a coding agent you already use, such as Claude Code. See [Your own agent](/features/your-own-agent).
 
 ### Long chats
 
@@ -74,6 +80,14 @@ Each subagent shows as a line in the answer with whether it is working, needs yo
 While a subagent works, you can write to it in its panel: your message waits until it finishes its current step, and the agent that started it hears what you asked along with its report.
 
 Once a subagent is done its chat is read-only: it answers the agent, not you. Subagents do not appear in your list of chats.
+
+### Other chats
+
+The agent can hand a task to another of your chats, such as one in a different connection, and read how that chat stands and what it answered. It can message only your own chats in connections you can still open, never a subagent or the chat it writes from, and never a chat that is working or waiting for you. It sends at most three messages per answer, and either waits for the reply or goes on while the other chat works.
+
+The message shows in the answer as a line with the other chat's title and whether it is working, needs your approval, is done, stopped or failed; open the line to read the message, and the arrow button beside it opens that chat in its tab. In the other chat, the message shows as yours with **From** and the sending chat's title above it; click it to go back.
+
+The other chat answers with its own tools, and its changes wait for your **Run** in that chat. In **Auto** mode a change asked for by another chat is always skipped, so it waits for you too. A chat answering another chat's message cannot message chats itself, start subagents, search the web or read your other chats, and it reads only its own connection.
 
 ### In the app
 

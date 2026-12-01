@@ -1,11 +1,13 @@
 import {
   AiMagicIcon,
+  AiNetworkIcon,
   ComputerTerminal01Icon,
   CrownIcon,
   KeyboardIcon,
   McpServerIcon,
   NoteIcon,
   PaintBoardIcon,
+  SafeIcon,
   Settings02Icon,
   SquareLock02Icon,
   UserCircleIcon,
@@ -15,6 +17,7 @@ import {
 import { AccountSettings } from '~/modules/account/account-settings'
 import { PlanSettings } from '~/modules/account/plan-settings'
 import { SecuritySettings } from '~/modules/account/security-settings'
+import { AgentsSettings } from '~/modules/chat/agent/agents-settings'
 import { MachineSettings } from '~/modules/machine/machine-settings'
 import { McpSettings } from '~/modules/mcp/mcp-settings'
 
@@ -22,6 +25,7 @@ import { AiSettings } from './ai'
 import { AppearanceSettings } from './appearance'
 import { GeneralSettings } from './general'
 import { KeyboardSettings } from './keyboard'
+import { SafeStorageSettings } from './safe-storage'
 import { SchemaNotesSettings } from './schema-notes'
 import { WorkspaceSettings } from './workspace'
 
@@ -104,6 +108,20 @@ export const settingsSections = [
     slug: 'ai',
   },
   {
+    component: SafeStorageSettings,
+    group: 'Account',
+    icon: SafeIcon,
+    label: 'Safe storage',
+    keywords: [
+      'Entries',
+      'Secrets',
+      'Card number',
+      'Sensitive values',
+      'Replace value',
+    ],
+    slug: 'safe-storage',
+  },
+  {
     component: GeneralSettings,
     group: 'App',
     icon: Settings02Icon,
@@ -156,6 +174,21 @@ export const settingsSections = [
             'Access',
           ],
           slug: 'mcp',
+        },
+        {
+          component: AgentsSettings,
+          group: 'App',
+          icon: AiNetworkIcon,
+          label: 'Agents',
+          keywords: [
+            'Your agents',
+            'Add an agent',
+            'Agent Client Protocol',
+            'ACP',
+            'Claude Code',
+            'Gemini CLI',
+          ],
+          slug: 'agents',
         },
       ]
     : []),

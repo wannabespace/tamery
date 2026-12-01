@@ -1,3 +1,10 @@
+import type {
+  DefaultError,
+  QueryExecuteOptions,
+  QueryKey,
+} from '@tanstack/react-query'
+import { Effect } from 'effect'
+
 import { getCollections } from '~/core/collections'
 import { fetchingConfig } from '~/core/connection/fetching-config'
 import type { Connection } from '~/core/connection/sync'
@@ -16,8 +23,23 @@ export interface AgentTarget {
   resource: string | typeof OWN_DATABASE
 }
 
-export const fetchForAgent: typeof queryClient.query = (options) =>
-  queryClient.query({ ...options, staleTime: AGENT_STALE_TIME })
+export const fetchForAgent = <
+  TQueryFnData,
+  TError = DefaultError,
+  TData = TQueryFnData,
+  TQueryKey extends QueryKey = QueryKey,
+>(
+  options: QueryExecuteOptions<
+    TQueryFnData,
+    TError,
+    TData,
+    TQueryFnData,
+    TQueryKey
+  >
+) =>
+  Effect.promise(() =>
+    queryClient.query({ ...options, staleTime: AGENT_STALE_TIME })
+  )
 
 export const getResources = (connectionId: string) =>
   getCollections().connectionsResourcesCollection.toArray.flatMap((resource) =>

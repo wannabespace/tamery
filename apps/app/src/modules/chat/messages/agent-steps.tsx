@@ -23,6 +23,7 @@ const isLegwork = (part: AppMessagePart) => {
     case 'tool-ask_user':
     case 'tool-combine':
     case 'tool-execute':
+    case 'tool-message_chat':
     case 'tool-propose_note':
     case 'tool-query':
     case 'tool-spawn_agent': {
@@ -37,7 +38,8 @@ const isLegwork = (part: AppMessagePart) => {
 const isVisible = (part: AppMessagePart) =>
   part.type === 'text' || part.type === 'reasoning'
     ? !!part.text.trim()
-    : isStaticToolUIPart(part) && (!isLegwork(part) || hasLabel(part.type))
+    : part.type === 'dynamic-tool' ||
+      (isStaticToolUIPart(part) && (!isLegwork(part) || hasLabel(part.type)))
 
 export const hasContent = (parts: AppMessagePart[]) => parts.some(isVisible)
 

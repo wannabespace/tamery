@@ -1,5 +1,6 @@
 import type { ChatTools } from '@tamery/ai/tools'
 import { getDialect } from '@tamery/shared/enums/connection-type'
+import { safeStorage } from '@tamery/shared/safe-storage'
 import { Button } from '@tamery/ui/components/button'
 import { Spinner } from '@tamery/ui/components/spinner'
 import {
@@ -15,6 +16,7 @@ import { useSubscription } from 'seitu/react'
 import { agentDatabase } from '~/core/agent/database'
 import { posthog } from '~/lib/posthog'
 import { queryClient } from '~/lib/query-client'
+import { runtime } from '~/lib/runtime'
 import { plural } from '~/utils/plural'
 
 import type { StatementSource } from '../results/statement-card'
@@ -38,7 +40,7 @@ export const WriteApproval = ({
   toolCallId: string
 }) => {
   const { data: write } = useQuery({
-    queryFn: () => agentDatabase.prepareWrite(input),
+    queryFn: () => runtime.runPromise(agentDatabase.prepareWrite(input)),
     queryKey: ['agent-write-prepare', toolCallId],
     retry: false,
     staleTime: Infinity,
@@ -56,7 +58,8 @@ export const WriteApproval = ({
   }
   const estimate = useQuery({
     enabled: !!write,
-    queryFn: ({ signal }) => write?.estimate(signal) ?? null,
+    queryFn: ({ signal }) =>
+      write ? runtime.runPromise(write.estimate, { signal }) : null,
     queryKey: estimateKey(toolCallId),
     retry: false,
     staleTime: Infinity,
@@ -80,17 +83,27 @@ export const WriteApproval = ({
   }, [auto, input, isAuto, toolCallId])
 
   const note = approval && AUTO_NOTES[approval]
+  const safeNames = safeStorage.names(input.statement)
 
   const hint = [
     note,
     estimate.data?.kind === 'rows' && `~${plural(estimate.data.rows, 'row')}`,
-    !isAuto && !hasDecided && 'Changes wait for Run unless Auto is on',
+    !isAuto &&
+      !hasDecided &&
+      safeNames.length === 0 &&
+      'Changes wait for Run unless Auto is on',
   ]
     .filter(Boolean)
     .join(' · ')
 
   return (
     <>
+      {safeNames.length > 0 && (
+        <span className="truncate">
+          Waits for Run: uses <span data-mask>{safeNames.join(', ')}</span> from
+          safe storage, and the AI gets row counts only, never values
+        </span>
+      )}
       {hint && (
         <span className={cn('truncate', approval === 'checking' && 'shimmer')}>
           {hint}

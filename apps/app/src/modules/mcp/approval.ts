@@ -1,7 +1,9 @@
+import { Deferred, Effect, Exit, Fiber } from 'effect'
 import { createStore } from 'seitu'
 
 import type { OperationKind, RowEstimate } from '~/core/agent/database'
 import type { Connection } from '~/core/connection/sync'
+import { untilAborted } from '~/lib/abort'
 import { notifications } from '~/lib/notifications'
 import { posthog } from '~/lib/posthog'
 
@@ -17,7 +19,7 @@ interface Approval {
 
 const store = createStore<{ pending: Approval[] }>({ pending: [] })
 
-const request = async ({
+const request = Effect.fn(function* request({
   connection,
   estimate,
   kind,
@@ -26,30 +28,41 @@ const request = async ({
   sql,
 }: {
   connection: Connection
-  estimate: (signal: AbortSignal) => Promise<RowEstimate>
+  estimate: Effect.Effect<RowEstimate>
   kind: OperationKind
   resourceName: string | null
   signal: AbortSignal
   sql: string
-}) => {
-  signal.throwIfAborted()
+}) {
+  if (signal.aborted) {
+    return yield* Effect.fail(signal.reason)
+  }
   const id = crypto.randomUUID()
-  const decided = new AbortController()
-  const estimated = estimate(AbortSignal.any([signal, decided.signal])).then(
-    (result) => {
-      store.set(({ pending }) => ({
-        pending: pending.map((item) =>
-          item.id === id ? { ...item, estimate: result } : item
-        ),
-      }))
-      return result
-    }
+  const estimated = yield* estimate.pipe(
+    Effect.raceFirst(untilAborted(signal)),
+    Effect.onExit((exit) =>
+      Effect.sync(() => {
+        const result: RowEstimate = Exit.isSuccess(exit)
+          ? exit.value
+          : { kind: 'failed' }
+        store.set(({ pending }) => ({
+          pending: pending.map((item) =>
+            item.id === id ? { ...item, estimate: result } : item
+          ),
+        }))
+      })
+    ),
+    Effect.forkDetach({ startImmediately: true })
   )
 
-  const decision = Promise.withResolvers<boolean>()
+  const decision = yield* Deferred.make<boolean, Error>()
   signal.addEventListener(
     'abort',
-    () => decision.reject(new Error('The agent stopped waiting.')),
+    () =>
+      Deferred.doneUnsafe(
+        decision,
+        Effect.fail(new Error('The agent stopped waiting.'))
+      ),
     { once: true }
   )
   store.set(({ pending }) => ({
@@ -57,7 +70,8 @@ const request = async ({
       ...pending,
       {
         connection,
-        decide: decision.resolve,
+        decide: (approved) =>
+          Deferred.doneUnsafe(decision, Effect.succeed(approved)),
         estimate: { kind: 'pending' },
         id,
         kind,
@@ -71,24 +85,28 @@ const request = async ({
     title: `An agent wants to change ${connection.name}`,
   })
 
-  try {
-    const approved = await decision.promise
-    posthog.capture('mcp_write_reviewed', {
-      approved,
-      connection_type: connection.type,
-      kind,
-    })
-    if (!approved) {
-      throw new Error('The user declined to run this statement.')
-    }
-  } finally {
-    store.set(({ pending }) => ({
-      pending: pending.filter((item) => item.id !== id),
-    }))
-    decided.abort()
-    // WARN(race): The pool holds one connection: the approved statement must wait for the estimate's rollback.
-    await estimated
+  const approved = yield* Deferred.await(decision).pipe(
+    Effect.ensuring(
+      Effect.sync(() =>
+        store.set(({ pending }) => ({
+          pending: pending.filter((item) => item.id !== id),
+        }))
+      ).pipe(
+        // WARN(race): The pool holds one connection: the approved statement must wait for the estimate's rollback.
+        Effect.andThen(Fiber.interrupt(estimated))
+      )
+    )
+  )
+  posthog.capture('mcp_write_reviewed', {
+    approved,
+    connection_type: connection.type,
+    kind,
+  })
+  if (!approved) {
+    return yield* Effect.fail(
+      new Error('The user declined to run this statement.')
+    )
   }
-}
+})
 
 export const approval = { request, store }

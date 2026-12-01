@@ -6,6 +6,7 @@ import { toError } from '@tamery/shared/utils'
 import type { Effect } from 'effect'
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 
+import type { AcpEvent } from '../main/lib/acp-session'
 import type { ElectronApi } from '../main/lib/events'
 import type { sendToast } from '../main/main'
 
@@ -22,6 +23,11 @@ type Promisified<T> = {
 }
 
 export type ElectronPreload = Promisified<ElectronApi> & {
+  acp: {
+    onEvent: (
+      callback: (params: { chatId: string; event: AcpEvent }) => void
+    ) => () => void
+  }
   app: {
     onUpdatesStatus: (
       callback: (params: { status: UpdatesStatus; message?: string }) => void
@@ -142,6 +148,18 @@ const dialectQueryBridge = (dialect: string) =>
   ])
 
 contextBridge.exposeInMainWorld('electron', {
+  acp: {
+    ...namespaceBridge('acp', [
+      'add',
+      'agents',
+      'answer',
+      'cancel',
+      'close',
+      'prompt',
+      'remove',
+    ]),
+    onEvent: (onMessage) => onEvent('acp.event', onMessage),
+  },
   app: {
     ...namespaceBridge('app', [
       'checkForUpdates',

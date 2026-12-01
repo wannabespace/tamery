@@ -24,7 +24,8 @@ export interface AiUsageRecord extends AiUsageScope {
 export type OnUsage = (
   modelId: string,
   usage: LanguageModelUsage,
-  providerCost?: number
+  providerCost?: number,
+  at?: Date
 ) => Effect.Effect<void>
 
 const decodeUsageCost = Schema.decodeUnknownOption(
@@ -49,10 +50,20 @@ const openRouterCost = (metadata?: ProviderMetadata) => {
 
 export const usageTelemetry = (onUsage: OnUsage): TelemetryOptions => ({
   integrations: {
-    onLanguageModelCallEnd: ({ modelId, providerMetadata, usage }) =>
+    onLanguageModelCallEnd: ({
+      modelId,
+      performance,
+      providerMetadata,
+      usage,
+    }) =>
       runInBackground(
         Effect.runPromise(
-          onUsage(modelId, usage, openRouterCost(providerMetadata))
+          onUsage(
+            modelId,
+            usage,
+            openRouterCost(providerMetadata),
+            new Date(Date.now() - performance.responseTimeMs)
+          )
         )
       ),
   },
@@ -73,11 +84,12 @@ export const createAiUsage = Effect.fn(function* createAiUsage(
     scope: AiUsageScope,
     modelId: string,
     usage: LanguageModelUsage,
-    providerCost?: number
+    providerCost?: number,
+    at?: Date
   ) =>
     persist(
       (providerCost === undefined
-        ? getModelCost(modelId, usage)
+        ? getModelCost(modelId, usage, at)
         : Effect.succeed(providerCost)
       ).pipe(
         Effect.map((cost) => ({
@@ -110,8 +122,8 @@ export const createAiUsage = Effect.fn(function* createAiUsage(
       ),
     // WARN(security): The SDK callback runs outside any runtime, so without this context its logs skip the sanitizing logger.
     telemetry: (scope: AiUsageScope) =>
-      usageTelemetry((modelId, usage, providerCost) =>
-        record(scope, modelId, usage, providerCost).pipe(
+      usageTelemetry((modelId, usage, providerCost, at) =>
+        record(scope, modelId, usage, providerCost, at).pipe(
           Effect.provideContext(context)
         )
       ),

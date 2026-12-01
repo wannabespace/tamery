@@ -30,6 +30,7 @@ export const attachStream = orpc
         const db = yield* Db
         const owned = yield* db.query.chats.findFirst({
           columns: {
+            agent: true,
             compactAt: true,
             connectionResourceId: true,
             parentChatId: true,
@@ -40,7 +41,8 @@ export const attachStream = orpc
             userId: { eq: context.user.id },
           },
         })
-        if (!owned) {
+        // WARN(contract): An own-agent chat never runs on Tamery: restarting its unanswered question would bill the user.
+        if (!owned || owned.agent) {
           return null
         }
 

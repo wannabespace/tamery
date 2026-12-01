@@ -1,11 +1,13 @@
 import type { AppUIMessage } from '@tamery/ai/message'
 import { messagesFromPartRows } from '@tamery/ai/message'
 import { chats, chatsMessages, chatsMessagesParts } from '@tamery/db/schema'
+import { safeStorage } from '@tamery/shared/safe-storage'
 import { omit } from '@tamery/shared/utils'
 import { isDeepEqualData, isToolUIPart } from 'ai'
 import { and, asc, desc, eq, gte, inArray } from 'drizzle-orm'
 import { Context, Effect, Layer } from 'effect'
 
+import { SafeEntries } from '~/modules/safe-storage'
 import { Db } from '~/platform/db'
 
 import { ChatCompaction } from './compaction'
@@ -25,6 +27,7 @@ const make = Effect.gen(function* makeChatPersist() {
   const partEvents = yield* chatsMessagesPartsPublisher
   const messageEvents = yield* chatsMessagesPublisher
   const compaction = yield* ChatCompaction
+  const safeEntries = yield* SafeEntries
 
   return {
     truncateFrom: Effect.fn(function* truncateFrom(data: {
@@ -103,7 +106,11 @@ const make = Effect.gen(function* makeChatPersist() {
             eq(chats.userId, data.userId)
           )
         )
-        .orderBy(asc(chatsMessages.createdAt), asc(chatsMessagesParts.order))
+        .orderBy(
+          asc(chatsMessages.createdAt),
+          asc(chatsMessages.id),
+          asc(chatsMessagesParts.order)
+        )
         .pipe(Effect.map((rows) => messagesFromPartRows(rows))),
     // WARN(race): Never flag the answer: its row is still being written, and its next persist would replace the flag.
     markStopped: Effect.fn(function* markStopped(data: {
@@ -241,7 +248,7 @@ const make = Effect.gen(function* makeChatPersist() {
         partEvents.publish(data.userId, part)
       }
     }),
-    // WARN(security): A window may only fill in tool outputs: text, steps, usage and call inputs feed turn limits and the approval judge.
+    // WARN(security): A window may only fill in tool outputs: text, steps, usage and call inputs feed turn limits and the judge. Stored calls drop safe storage values.
     persistToolOutputs: Effect.fn(function* persistToolOutputs(data: {
       chatId: string
       message: AppUIMessage
@@ -266,6 +273,7 @@ const make = Effect.gen(function* makeChatPersist() {
           )
         )
 
+      const entries = yield* safeEntries.values(data.userId)
       const updates = existingParts.flatMap((existing) => {
         const part = data.message.parts[existing.order]
         return isToolUIPart(existing.part) &&
@@ -278,7 +286,15 @@ const make = Effect.gen(function* makeChatPersist() {
             omit(part, TOOL_OUTPUT_KEYS)
           ) &&
           !isDeepEqualData(existing.part, part)
-          ? [{ id: existing.id, part }]
+          ? [
+              {
+                id: existing.id,
+                part: Object.assign(
+                  safeStorage.redact(part, entries),
+                  omit(part, ['errorText', 'output'])
+                ),
+              },
+            ]
           : []
       })
       const updated = yield* db.transaction(() =>

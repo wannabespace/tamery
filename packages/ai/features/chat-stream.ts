@@ -9,6 +9,7 @@ import { CHAT_LIMITS } from '../limits'
 import type { AppUIMessage } from '../message'
 import { logProviderError } from '../provider-error'
 import { redisSubscriber } from '../redis-subscriber'
+import { RESUMABLE_TOOLS } from '../tools'
 import type { ChatStepInput } from './chat-step'
 import { streamChatStep } from './chat-step'
 
@@ -18,7 +19,9 @@ const SETUP_SECONDS = 300
 const STREAM_SECONDS = 3600
 const SETUP_WAIT_MS = 30_000
 const SETUP_POLL_MS = 250
-const TOOL_CALL_CLAIM_SECONDS = 3600
+/** WARN(sync): A resumable read's claim renews while it runs (`RENEW_MS` in the app's `tool-call-claim.ts`); any other call's claim never frees early, or it could run twice. */
+const RESUMABLE_CLAIM_SECONDS = 60
+const CLAIM_SECONDS = 3600
 
 const SWAP = `if redis.call('get', KEYS[1]) == ARGV[1] then redis.call('set', KEYS[1], ARGV[2], 'EX', ARGV[3]) return 1 end return 0`
 
@@ -93,18 +96,29 @@ const make = Effect.gen(function* makeChatStream() {
     claimToolCall: Effect.fn(function* claimToolCall(data: {
       chatId: string
       toolCallId: string
+      toolName: string
       windowId: string
     }) {
+      const seconds = RESUMABLE_TOOLS.has(data.toolName)
+        ? RESUMABLE_CLAIM_SECONDS
+        : CLAIM_SECONDS
       const callKey = `ai:tool-call:${data.chatId}:${data.toolCallId}`
+      // WARN(contract): The hold time is part of the owner, so a renewal naming another tool is refused instead of changing how long the call is held.
+      const owner = `${seconds}:${data.windowId}`
       const claimed = yield* Effect.promise(() =>
-        redis.set(callKey, data.windowId, {
+        redis.set(callKey, owner, {
           condition: 'NX',
-          expiration: { type: 'EX', value: TOOL_CALL_CLAIM_SECONDS },
+          expiration: { type: 'EX', value: seconds },
         })
       )
       return (
         !!claimed ||
-        (yield* Effect.promise(() => redis.get(callKey))) === data.windowId
+        (yield* Effect.promise(() =>
+          redis.eval(SWAP, {
+            arguments: [owner, owner, String(seconds)],
+            keys: [callKey],
+          })
+        )) === 1
       )
     }),
     /** WARN(contract): Call before anything about the turn is written or paid for, and `release` the claim when setup ends without streaming. */
@@ -164,6 +178,7 @@ const make = Effect.gen(function* makeChatStream() {
           .pipe(Effect.map((value) => value === STOPPED + id)),
       }
     }),
+    isRunning: (chatId: string) => get(chatId).pipe(Effect.map(Boolean)),
     resume: Effect.fn(function* resume(chatId: string) {
       const streamId = yield* get(chatId).pipe(
         Effect.repeat({

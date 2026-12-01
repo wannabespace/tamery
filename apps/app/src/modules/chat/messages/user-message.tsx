@@ -10,6 +10,7 @@ import { useState } from 'react'
 
 import { posthog } from '~/lib/posthog'
 
+import { ChatSender } from '../chat-links/chat-sender'
 import { MentionText } from '../mentions/mention-text'
 import type { PromptMention } from '../mentions/prompt-mentions'
 import { Clamped } from './clamped'
@@ -26,6 +27,7 @@ export const UserMessage = ({
 }) => {
   const [isEditing, setIsEditing] = useState(false)
   const text = textFromMessage(message)
+  const sender = message.parts.find((part) => part.type === 'data-sender')
   const [sentText, setSentText] = useState<string | null>(null)
   if (sentText !== null && sentText === text) {
     setSentText(null)
@@ -34,6 +36,7 @@ export const UserMessage = ({
   return (
     <Message align="end">
       <MessageContent className="relative items-end">
+        {sender && <ChatSender sender={sender.data} />}
         <MessageFiles message={message} />
         {isEditing && onEdit ? (
           <EditMessage

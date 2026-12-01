@@ -25,6 +25,7 @@ test('a failed usage record from the SDK callback logs through the runtime logge
 
   integrations.onLanguageModelCallEnd({
     modelId: 'model',
+    performance: { responseTimeMs: 0 },
     providerMetadata: { openrouter: { usage: { cost: 1 } } },
     usage: { inputTokenDetails: {}, inputTokens: 1, outputTokens: 1 },
   } as never)

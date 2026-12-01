@@ -1,41 +1,45 @@
 import type { AppUIMessage } from '@tamery/ai/message'
 import type { FileUIPart } from 'ai'
-import { Effect } from 'effect'
+import { Effect, Exit } from 'effect'
 
 import { agentDatabase } from '~/core/agent/database'
 
 import type { PromptMention } from '../mentions/prompt-mentions'
 
-export const mentionPart = async (
+export const mentionPart = Effect.fn(function* mentionPart(
   mention: PromptMention
-): Promise<AppUIMessage['parts'][number]> => {
+) {
   if (mention.kind === 'connection') {
-    return { data: mention.connection, type: 'data-connection' }
+    return { data: mention.connection, type: 'data-connection' } as const
   }
   if (mention.kind === 'chat') {
-    return { data: mention.chat, type: 'data-chat' }
+    return { data: mention.chat, type: 'data-chat' } as const
   }
   if (mention.kind === 'skill') {
     const { description: _, ...skill } = mention.skill
-    return { data: skill, type: 'data-skill' }
+    return { data: skill, type: 'data-skill' } as const
   }
-  const definition = await Effect.runPromise(
-    Effect.tryPromise(() => agentDatabase.describeTable(mention.table)).pipe(
-      Effect.orElseSucceed(() => null)
-    )
+  const described = yield* Effect.exit(
+    agentDatabase.describeTable(mention.table)
   )
+  const definition = Exit.isSuccess(described) ? described.value : null
   return {
     data: { ...mention.table, definition },
     type: 'data-table',
-  }
-}
+  } as const
+})
 
-export const messageParts = async (
+export const messageParts = Effect.fn(function* messageParts(
   text: string,
   mentions: PromptMention[],
   files: FileUIPart[]
-): Promise<AppUIMessage['parts']> => [
-  ...(text ? [{ text, type: 'text' as const }] : []),
-  ...files,
-  ...(await Promise.all(mentions.map(mentionPart))),
-]
+) {
+  const parts: AppUIMessage['parts'] = [
+    ...(text ? [{ text, type: 'text' as const }] : []),
+    ...files,
+    ...(yield* Effect.forEach(mentions, mentionPart, {
+      concurrency: 'unbounded',
+    })),
+  ]
+  return parts
+})

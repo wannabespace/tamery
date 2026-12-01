@@ -12,6 +12,7 @@ import { InlineCode } from '@tamery/ui/components/custom/inline-code'
 
 import { tableTypeIcon } from '~/core/catalog/table-type'
 
+import { LinkedChatPart } from '../chat-links/linked-chat-part'
 import { ChatDisclosure } from '../messages/chat-disclosure'
 import { StatementCard } from '../results/statement-card'
 import { ExplainPlan, StatementPart } from '../results/statement-part'
@@ -283,6 +284,9 @@ export const ToolPart = ({
   }
   if (part.type === 'tool-propose_note') {
     return <NotePart isLive={actions.isLive} part={part} />
+  }
+  if (part.type === 'tool-message_chat') {
+    return <LinkedChatPart isLive={actions.isLive} part={part} />
   }
   if (part.type === 'tool-spawn_agent') {
     return <SubagentPart isLive={actions.isLive} part={part} />

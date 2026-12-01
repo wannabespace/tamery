@@ -43,6 +43,10 @@ const query = {
 
 const { ChatCompaction } = await import('./compaction')
 const { ChatPersist } = await import('./persist')
+const { SafeEntries } = await import('~/modules/safe-storage')
+
+const card = { name: 'Card', value: '4111111111111111' }
+const protocol = { name: 'Protocol', value: 'tool-execute' }
 
 const chatPersist = await ManagedRuntime.make(
   ChatPersist.layer.pipe(
@@ -53,7 +57,10 @@ const chatPersist = await ManagedRuntime.make(
           transaction: (run: () => unknown) => run(),
         } as never),
         Layer.succeed(ChatCompaction, {} as never),
-        Layer.succeed(Publisher, () => ({ publish: mock() }) as never)
+        Layer.succeed(Publisher, () => ({ publish: mock() }) as never),
+        Layer.succeed(SafeEntries, {
+          values: () => Effect.succeed([card, protocol]),
+        } as never)
       )
     )
   )
@@ -77,6 +84,57 @@ test('a window fills in a tool call output and never its input', async () => {
 
   await answer(output)
   expect(updates).toEqual([{ part: output }])
+})
+
+test('a stored output never holds a safe storage value, so the model never reads it', async () => {
+  updates.length = 0
+  await answer({
+    ...call,
+    errorText: 'invalid input syntax: "4111111111111111"',
+    state: 'output-error',
+  })
+  await answer({
+    ...call,
+    output: [{ columns: ['number'], rows: [['4111111111111111']] }],
+    state: 'output-available',
+  })
+
+  expect(updates).toEqual([
+    {
+      part: {
+        ...call,
+        errorText: 'invalid input syntax: "[safe:Card]"',
+        state: 'output-error',
+      },
+    },
+    {
+      part: {
+        ...call,
+        output: [{ columns: ['number'], rows: [['[safe:Card]']] }],
+        state: 'output-available',
+      },
+    },
+  ])
+})
+
+test('redaction touches only the output, never the call it answers', async () => {
+  updates.length = 0
+  const output = {
+    ...call,
+    output: [{ columns: ['tool-execute'], rows: [['tool-execute']] }],
+    state: 'output-available',
+  }
+  await answer(output)
+
+  expect(updates).toEqual([
+    {
+      part: {
+        ...call,
+        output: [{ columns: ['[safe:Protocol]'], rows: [['[safe:Protocol]']] }],
+        state: 'output-available',
+      },
+    },
+  ])
 })
 
 const stop = (messageId?: string) =>

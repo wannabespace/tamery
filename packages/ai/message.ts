@@ -17,6 +17,11 @@ export interface AppMessageMetadata {
   tokens?: number
 }
 
+export interface ChatAgent {
+  id: string
+  name: string
+}
+
 export interface ChatCompaction {
   summary: string
   throughMessageId: string
@@ -38,6 +43,10 @@ export const textFromMessage = (message: Pick<AppUIMessage, 'parts'>) =>
 
 export const isSqlRun = (message: Pick<AppUIMessage, 'parts'>) =>
   message.parts.some((part) => part.type === 'data-sql')
+
+/** WARN(security): Another chat's agent wrote a relayed message: it is no request of the user's. */
+export const isRelayed = (message: Pick<AppUIMessage, 'parts'>) =>
+  message.parts.some((part) => part.type === 'data-sender')
 
 /** WARN(sync): Sync with the Continue message in apps/app/src/modules/chat/session/use-chat-session.ts. */
 export const isContinue = (message: Pick<AppUIMessage, 'parts'>) =>

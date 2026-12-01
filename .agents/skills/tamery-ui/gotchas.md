@@ -21,6 +21,7 @@ Upstream traps and the house answer to each.
 - Kit `Item` has a transparent hairline: full-bleed rows add `border-0`.
 - `Field`/`FieldGroup` spacing is variants; a call-site `gap-*` means the wrong variant.
 - `DialogFooter` is outside the `<form>`: the form gets an `id`, the button `form="<id>"`.
+- A header text slot beside buttons is `min-w-0`, never `shrink-0`.
 - Field errors show once `isBlurred`: custom controls forward `onBlur` to `field.handleBlur`.
 - TanStack Form marks a field touched on every set: cascade resets pass `{ dontUpdateMeta: true }`.
 - `Button`'s `active:translate-y-px` replaces layout transforms: never centre it with `-translate-y-1/2`.

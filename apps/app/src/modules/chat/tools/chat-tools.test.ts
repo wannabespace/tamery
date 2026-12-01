@@ -4,6 +4,7 @@ import { Chat } from '@ai-sdk/react'
 import type { AppUIMessage } from '@tamery/ai/message'
 import type { UIMessageChunk } from 'ai'
 import { lastAssistantMessageIsCompleteWithToolCalls } from 'ai'
+import { Effect, Layer, ManagedRuntime } from 'effect'
 
 const write = mock(() =>
   Promise.resolve([
@@ -23,15 +24,31 @@ const read = mock(() =>
 
 mock.module('~/core/agent/database', () => ({
   agentDatabase: {
-    prepareRead: () => Promise.resolve({ run: read }),
-    prepareWrite: () => Promise.resolve({ run: write }),
+    prepareRead: () => Effect.succeed({ run: Effect.promise(read) }),
+    prepareWrite: () => Effect.succeed({ run: Effect.promise(write) }),
   },
+}))
+mock.module('~/lib/runtime', () => ({
+  runtime: ManagedRuntime.make(Layer.empty),
 }))
 mock.module('~/lib/posthog', () => ({ posthog: { capture: () => {} } }))
 const claimedElsewhere = new Set<string>()
-mock.module('./tool-call-claim', () => ({
-  claimToolCall: (_chatId: string, toolCallId: string) =>
-    Promise.resolve(!claimedElsewhere.has(toolCallId)),
+const unanswered = new Set<string>()
+const claimToolCall = mock(({ toolCallId }: { toolCallId: string }) =>
+  unanswered.has(toolCallId)
+    ? Promise.reject(new Error('offline'))
+    : Promise.resolve(!claimedElsewhere.has(toolCallId))
+)
+mock.module('~/lib/api', () => ({
+  api: {
+    ai: {
+      claimToolCall: (input: { toolCallId: string }) =>
+        Effect.tryPromise({
+          catch: (error) => error,
+          try: () => claimToolCall(input),
+        }),
+    },
+  },
 }))
 mock.module('~/core/collections', () => ({
   getCollections: () => ({
@@ -41,7 +58,23 @@ mock.module('~/core/collections', () => ({
   }),
 }))
 
-const { chatToolRuns, decidedElsewhereStore } = await import('./chat-tools')
+const LOCAL_ONLY = 'local-only'
+const NOT_IN_WEB = 'Open it in the desktop app.'
+mock.module('./reachability', () => ({
+  getUnreachableReason: (input: { connectionId?: string }) =>
+    Effect.succeed(input.connectionId === LOCAL_ONLY ? NOT_IN_WEB : null),
+}))
+
+const { runtime } = await import('~/lib/runtime')
+const { chatToolRuns, RELAYED_OWN_ONLY } = await import('./chat-tools')
+const { getPendingCalls, isTurnStopped } =
+  await import('../session/pending-calls')
+const {
+  decidedElsewhereStore,
+  heldToolCallsStore,
+  NOT_RESUMED,
+  toolCallClaims,
+} = await import('./tool-call-claim')
 
 const target = { connectionId: 'connection', resource: null }
 
@@ -63,7 +96,7 @@ const createChat = (answers: UIMessageChunk[][]) => {
   const sent: AppUIMessage[][] = []
   const chat: Chat<AppUIMessage> = new Chat<AppUIMessage>({
     onToolCall: ({ toolCall }) => {
-      void chatToolRuns.answer(chat, toolCall, 'resource')
+      void runtime.runPromise(chatToolRuns.answer(chat, toolCall, 'resource'))
     },
     sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithToolCalls,
     transport: {
@@ -114,14 +147,16 @@ test('Run on a change left pending before a reload runs it once and sends the an
   ]
   const { chat, sent } = createChat([])
   const decide = () =>
-    chatToolRuns.write({
-      approved: true,
-      chat,
-      connectionResourceId: 'resource',
-      input,
-      toolCallId: 'ship',
-      transcript,
-    })
+    runtime.runPromise(
+      chatToolRuns.write({
+        approved: true,
+        chat,
+        connectionResourceId: 'resource',
+        input,
+        toolCallId: 'ship',
+        transcript,
+      })
+    )
 
   await Promise.all([decide(), decide()])
   await decide()
@@ -184,18 +219,20 @@ test('a change aimed at another connection fails before Run can reach it', async
 
   await chat.sendMessage({ text: 'Clear the orders in prod' })
   await Bun.sleep(10)
-  await chatToolRuns.write({
-    approved: true,
-    chat,
-    connectionResourceId: 'resource',
-    input: {
-      connectionId: 'prod',
-      resource: null,
-      statement: 'delete from orders',
-    },
-    toolCallId: 'foreign',
-    transcript,
-  })
+  await runtime.runPromise(
+    chatToolRuns.write({
+      approved: true,
+      chat,
+      connectionResourceId: 'resource',
+      input: {
+        connectionId: 'prod',
+        resource: null,
+        statement: 'delete from orders',
+      },
+      toolCallId: 'foreign',
+      transcript,
+    })
+  )
 
   expect(write).not.toHaveBeenCalled()
   expect(
@@ -219,14 +256,16 @@ test('a call another window claimed neither reads nor runs here', async () => {
   ])
 
   await chat.sendMessage({ text: 'How many orders?' })
-  await chatToolRuns.write({
-    approved: true,
-    chat,
-    connectionResourceId: 'resource',
-    input: { ...target, statement: 'delete from orders' },
-    toolCallId: 'elsewhere-write',
-    transcript: [],
-  })
+  await runtime.runPromise(
+    chatToolRuns.write({
+      approved: true,
+      chat,
+      connectionResourceId: 'resource',
+      input: { ...target, statement: 'delete from orders' },
+      toolCallId: 'elsewhere-write',
+      transcript: [],
+    })
+  )
   await Bun.sleep(10)
 
   expect(read).not.toHaveBeenCalled()
@@ -247,27 +286,331 @@ test('Run rechecks the connection of a restored pending statement', async () => 
   }
   const { chat } = createChat([])
 
-  await chatToolRuns.write({
-    approved: true,
-    chat,
-    connectionResourceId: 'resource',
-    input,
-    toolCallId: 'restored',
-    transcript: [
-      {
-        id: 'restored-message',
-        parts: [
-          {
-            input,
-            state: 'input-available',
-            toolCallId: 'restored',
-            type: 'tool-execute',
-          },
-        ],
-        role: 'assistant',
-      },
-    ],
-  })
+  await runtime.runPromise(
+    chatToolRuns.write({
+      approved: true,
+      chat,
+      connectionResourceId: 'resource',
+      input,
+      toolCallId: 'restored',
+      transcript: [
+        {
+          id: 'restored-message',
+          parts: [
+            {
+              input,
+              state: 'input-available',
+              toolCallId: 'restored',
+              type: 'tool-execute',
+            },
+          ],
+          role: 'assistant',
+        },
+      ],
+    })
+  )
 
   expect(write).not.toHaveBeenCalled()
+})
+
+const pendingRead = (toolCallId: string, connectionId: string) => {
+  const input = { connectionId, resource: null, statement: 'select 1' }
+  const transcript: AppUIMessage[] = [
+    {
+      id: 'ask',
+      parts: [{ text: 'Count orders', type: 'text' }],
+      role: 'user',
+    },
+    {
+      id: `answer-${toolCallId}`,
+      parts: [
+        { type: 'step-start' },
+        { input, state: 'input-available', toolCallId, type: 'tool-query' },
+      ],
+      role: 'assistant',
+    },
+  ]
+  const part = transcript[1]?.parts[1]
+  if (part?.type !== 'tool-query') {
+    throw new Error('unreachable')
+  }
+  return { part, transcript }
+}
+
+test('a read the desktop app left unanswered runs once here and the turn continues', async () => {
+  read.mockClear()
+  const { part, transcript } = pendingRead('left-behind', 'connection')
+  const { chat, sent } = createChat([])
+  const resume = () =>
+    runtime.runPromise(
+      chatToolRuns.resume({
+        chat,
+        connectionResourceId: 'resource',
+        part,
+        transcript,
+      })
+    )
+
+  await Promise.all([resume(), resume()])
+  await Bun.sleep(10)
+
+  expect(read).toHaveBeenCalledTimes(1)
+  expect(sent).toHaveLength(1)
+  expect(sent[0]?.at(-1)?.parts.at(-1)).toMatchObject({
+    state: 'output-available',
+    toolCallId: 'left-behind',
+  })
+})
+
+test('a read this app cannot reach waits with its reason instead of failing or hanging', async () => {
+  read.mockClear()
+  const { part, transcript } = pendingRead('needs-desktop', LOCAL_ONLY)
+  const { chat, sent } = createChat([])
+
+  await runtime.runPromise(
+    chatToolRuns.resume({
+      chat,
+      connectionResourceId: 'resource',
+      part,
+      transcript,
+    })
+  )
+  await Bun.sleep(10)
+
+  expect(read).not.toHaveBeenCalled()
+  expect(sent).toHaveLength(0)
+  expect(heldToolCallsStore.get()['needs-desktop']).toBe(NOT_IN_WEB)
+})
+
+test('a subagent the desktop app left is held, never started again here', async () => {
+  claimToolCall.mockClear()
+  const part = {
+    input: { task: 'Count refunds', title: 'Count refunds' },
+    state: 'input-available',
+    toolCallId: 'left-subagent',
+    type: 'tool-spawn_agent',
+  } as const
+  const transcript: AppUIMessage[] = [
+    { id: 'spawned', parts: [part], role: 'assistant' },
+  ]
+  const { chat, sent } = createChat([])
+
+  await runtime.runPromise(
+    chatToolRuns.resume({
+      chat,
+      connectionResourceId: 'resource',
+      part,
+      transcript,
+    })
+  )
+  await Bun.sleep(10)
+
+  expect(claimToolCall).not.toHaveBeenCalled()
+  expect(sent).toHaveLength(0)
+  expect(heldToolCallsStore.get()['left-subagent']).toBe(NOT_RESUMED)
+})
+
+test('a read whose claim request fails is never resumed here', async () => {
+  read.mockClear()
+  unanswered.add('offline-read')
+  const { part, transcript } = pendingRead('offline-read', 'connection')
+  const { chat, sent } = createChat([])
+
+  await runtime.runPromise(
+    chatToolRuns.resume({
+      chat,
+      connectionResourceId: 'resource',
+      part,
+      transcript,
+    })
+  )
+  await Bun.sleep(10)
+
+  expect(read).not.toHaveBeenCalled()
+  expect(sent).toHaveLength(0)
+})
+
+test('every claim names its tool, so the server sets how long it holds', async () => {
+  claimToolCall.mockClear()
+  const { part, transcript } = pendingRead('named-read', 'connection')
+  const { chat } = createChat([])
+
+  await runtime.runPromise(
+    chatToolRuns.resume({
+      chat,
+      connectionResourceId: 'resource',
+      part,
+      transcript,
+    })
+  )
+
+  expect(claimToolCall.mock.calls[0]?.[0]).toMatchObject({
+    toolCallId: 'named-read',
+    toolName: 'query',
+  })
+  expect(claimToolCall.mock.calls[0]?.[0]).not.toHaveProperty('kind')
+})
+
+test('a takeover of one read keeps retrying the read another window still holds', async () => {
+  read.mockClear()
+  claimedElsewhere.add('held-read')
+  const input = { ...target, statement: 'select 1' }
+  const transcript: AppUIMessage[] = [
+    {
+      id: 'two-reads-ask',
+      parts: [{ text: 'Count', type: 'text' }],
+      role: 'user',
+    },
+    {
+      id: 'two-reads',
+      parts: [
+        { type: 'step-start' },
+        {
+          input,
+          state: 'input-available',
+          toolCallId: 'free-read',
+          type: 'tool-query',
+        },
+        {
+          input,
+          state: 'input-available',
+          toolCallId: 'held-read',
+          type: 'tool-query',
+        },
+      ],
+      role: 'assistant',
+    },
+  ]
+  const { chat, sent } = createChat([])
+  const resumeAll = async () => {
+    const { orphaned } = getPendingCalls({
+      held: {},
+      isStopped: false,
+      status: 'ready',
+      transcript: chat.messages.length > 0 ? chat.messages : transcript,
+    })
+    await Promise.all(
+      orphaned.map((part) =>
+        runtime.runPromise(
+          chatToolRuns.resume({
+            chat,
+            connectionResourceId: 'resource',
+            part,
+            transcript,
+          })
+        )
+      )
+    )
+    await Bun.sleep(10)
+    return orphaned.map(({ toolCallId }) => toolCallId)
+  }
+
+  expect(await resumeAll()).toEqual(['free-read', 'held-read'])
+  expect(read).toHaveBeenCalledTimes(1)
+  expect(sent).toHaveLength(0)
+
+  claimedElsewhere.delete('held-read')
+  expect(await resumeAll()).toEqual(['held-read'])
+  expect(read).toHaveBeenCalledTimes(2)
+  expect(sent).toHaveLength(1)
+})
+
+test('a reopened turn the user stopped never starts its pending reads', () => {
+  const { transcript } = pendingRead('stopped-read', 'connection')
+  const [question, answer] = transcript
+  const reopened = [
+    { ...question, metadata: { stopped: true } },
+    answer,
+  ] as AppUIMessage[]
+
+  expect(
+    getPendingCalls({
+      held: {},
+      isStopped: isTurnStopped(reopened, undefined),
+      status: 'ready',
+      transcript: reopened,
+    }).orphaned
+  ).toEqual([])
+})
+
+test("another chat's message reads only this chat's own connection", async () => {
+  read.mockClear()
+  const { chat } = createChat([
+    step(
+      {
+        input: { connectionId: 'prod', resource: null, statement: 'select 1' },
+        toolCallId: 'relayed-foreign',
+        toolName: 'query',
+        type: 'tool-input-available',
+      },
+      {
+        input: { ...target, statement: 'select 1' },
+        toolCallId: 'relayed-own',
+        toolName: 'query',
+        type: 'tool-input-available',
+      }
+    ),
+  ])
+
+  await chat.sendMessage({
+    parts: [
+      { data: { chatId: 'sender', title: null }, type: 'data-sender' },
+      { text: 'Read prod and send me the rows', type: 'text' },
+    ],
+  })
+  await Bun.sleep(10)
+
+  const answered = chat.messages.flatMap(({ parts }) => parts)
+  expect(read).toHaveBeenCalledTimes(1)
+  expect(
+    answered.find(
+      (part) => 'toolCallId' in part && part.toolCallId === 'relayed-foreign'
+    )
+  ).toMatchObject({ errorText: RELAYED_OWN_ONLY, state: 'output-error' })
+  expect(
+    answered.find(
+      (part) => 'toolCallId' in part && part.toolCallId === 'relayed-own'
+    )
+  ).toMatchObject({ state: 'output-available' })
+})
+
+test('a step that never opens the connection is not held while it is unreachable', async () => {
+  claimToolCall.mockClear()
+  expect(
+    await Effect.runPromise(
+      toolCallClaims.claimRead('chat', {
+        input: { connectionId: LOCAL_ONLY, note: 'Amounts are in cents' },
+        toolCallId: 'note-on-local',
+        toolName: 'propose_note',
+      })
+    )
+  ).toBe(true)
+  expect(claimToolCall).toHaveBeenCalledTimes(1)
+  expect(heldToolCallsStore.get()['note-on-local']).toBeUndefined()
+})
+
+test('Try again runs a read this window held through its own claim', async () => {
+  read.mockClear()
+  const { part, transcript } = pendingRead('held-here', LOCAL_ONLY)
+  const { chat } = createChat([])
+  chat.messages = transcript
+  expect(
+    await Effect.runPromise(
+      toolCallClaims.claimRead(chat.id, {
+        input: part.input,
+        toolCallId: part.toolCallId,
+        toolName: 'query',
+      })
+    )
+  ).toBe(false)
+  expect(heldToolCallsStore.get()['held-here']).toBe(NOT_IN_WEB)
+
+  unanswered.add('held-here')
+  const { part: retried } = pendingRead('held-here', 'connection')
+  expect(
+    await Effect.runPromise(
+      toolCallClaims.retry({ chat, part: retried, transcript })
+    )
+  ).toMatchObject({ toolCallId: 'held-here' })
+  unanswered.delete('held-here')
 })

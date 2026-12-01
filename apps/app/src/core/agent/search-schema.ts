@@ -1,4 +1,5 @@
 import { matchesSearch } from '@tamery/shared/utils'
+import { Effect } from 'effect'
 
 import { resourceColumnsQueryOptions } from '~/core/queries/tables/columns'
 import { resourceTablesAndSchemasQueryOptions } from '~/core/queries/tables/list'
@@ -8,18 +9,23 @@ import { fetchForAgent, resolveResource } from './target'
 
 const SEARCH_LIMIT = 50
 
-export const searchSchema = async ({
+export const searchSchema = Effect.fn(function* searchSchema({
   query,
   ...target
-}: AgentTarget & { query: string }) => {
+}: AgentTarget & { query: string }) {
   const { resource: connectionResource } = resolveResource(target)
   const terms = query.split(/\s+/u).filter(Boolean)
   const matches = (...texts: (string | null)[]) =>
     terms.some((term) => matchesSearch(term, ...texts))
-  const [{ schemas }, columns] = await Promise.all([
-    fetchForAgent(resourceTablesAndSchemasQueryOptions({ connectionResource })),
-    fetchForAgent(resourceColumnsQueryOptions({ connectionResource })),
-  ])
+  const [{ schemas }, columns] = yield* Effect.all(
+    [
+      fetchForAgent(
+        resourceTablesAndSchemasQueryOptions({ connectionResource })
+      ),
+      fetchForAgent(resourceColumnsQueryOptions({ connectionResource })),
+    ],
+    { concurrency: 'unbounded' }
+  )
   const tables = schemas.flatMap((schema) =>
     schema.tables
       .filter((table) => matches(table.name, table.comment))
@@ -45,4 +51,4 @@ export const searchSchema = async ({
     truncated:
       matchedColumns.length > SEARCH_LIMIT || tables.length > SEARCH_LIMIT,
   }
-}
+})
