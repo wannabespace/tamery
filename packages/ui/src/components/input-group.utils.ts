@@ -31,11 +31,12 @@ export const inputGroupAddonVariants = cva(
       align: 'inline-start',
     },
     variants: {
+      // WARN(engine): Base UI puts focus guards beside an open popup's trigger, so a plain :first/last-child match would shift the button while its popup is open.
       align: {
         'block-end': `order-last w-full justify-start px-2.5 pb-2 group-has-[>input]/input-group:pb-2 [.border-t]:pt-2`,
         'block-start': `order-first w-full justify-start px-2.5 pt-2 group-has-[>input]/input-group:pt-2 [.border-b]:pb-2`,
-        'inline-end': `order-last pr-2.5 has-[>button:last-child]:pr-0 [&>button:last-child]:mr-[calc((var(--input-group-h)-var(--button-size))/2-var(--input-group-border,0px))]`,
-        'inline-start': `order-first pl-2.5 has-[>button:first-child]:pl-0 [&>button:first-child]:ml-[calc((var(--input-group-h)-var(--button-size))/2-var(--input-group-border,0px))]`,
+        'inline-end': `order-last pr-2.5 has-[>button:nth-last-child(1_of_:not([data-base-ui-focus-guard],[aria-owns]))]:pr-0 [&>button:nth-last-child(1_of_:not([data-base-ui-focus-guard],[aria-owns]))]:mr-[calc((var(--input-group-h)-var(--button-size))/2-var(--input-group-border,0px))]`,
+        'inline-start': `order-first pl-2.5 has-[>button:nth-child(1_of_:not([data-base-ui-focus-guard],[aria-owns]))]:pl-0 [&>button:nth-child(1_of_:not([data-base-ui-focus-guard],[aria-owns]))]:ml-[calc((var(--input-group-h)-var(--button-size))/2-var(--input-group-border,0px))]`,
       },
     },
   }

@@ -47,12 +47,7 @@ import {
   modelPickerOpenStore,
   recentChatModelsValue,
 } from '../stores'
-import {
-  CONTROLS,
-  EFFORT_LABELS,
-  formatRate,
-  ModelOptions,
-} from './model-options'
+import { CONTROLS, EFFORT_LABELS, ModelOptions } from './model-options'
 import { ModelPickerLabel } from './model-picker-label'
 
 const RECENT_LIMIT = 4
@@ -240,11 +235,6 @@ export const ModelPicker = () => {
       {model.id === current?.id && (
         <span className="text-muted-foreground flex-1 truncate text-xs">
           {summary(model)}
-        </span>
-      )}
-      {model.price && (
-        <span className="text-muted-foreground ml-auto shrink-0 text-xs tabular-nums">
-          {formatRate(model.price.input)} / {formatRate(model.price.output)}
         </span>
       )}
     </>

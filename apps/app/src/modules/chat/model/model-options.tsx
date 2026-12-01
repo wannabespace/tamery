@@ -27,7 +27,7 @@ export const EFFORT_LABELS: Record<ChatEffort, string> = {
 
 export const CONTROLS = 'input[type="range"], [role="switch"]'
 
-export const formatRate = new Intl.NumberFormat('en-US', {
+const formatRate = new Intl.NumberFormat('en-US', {
   currency: 'USD',
   maximumFractionDigits: 3,
   maximumSignificantDigits: 2,
@@ -120,17 +120,22 @@ export const ModelOptions = ({
         <>
           <Separator />
           <Field>
-            <FieldLabel>Price per 1M tokens</FieldLabel>
-            <FieldDescription>
-              {[
-                `Input ${formatRate(price.input)}`,
-                `Output ${formatRate(price.output)}`,
-                price.cacheRead !== null &&
-                  `Cache read ${formatRate(price.cacheRead)}`,
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-            </FieldDescription>
+            {Object.entries({
+              Input: price.input,
+              Output: price.output,
+              'Cache read': price.cacheRead,
+            }).map(
+              ([label, rate]) =>
+                rate !== null && (
+                  <Field key={label} orientation="horizontal">
+                    <FieldLabel>{label}</FieldLabel>
+                    <span className="text-muted-foreground text-sm tabular-nums">
+                      {formatRate(rate)}
+                    </span>
+                  </Field>
+                )
+            )}
+            <FieldDescription>Per 1M tokens</FieldDescription>
           </Field>
         </>
       )}

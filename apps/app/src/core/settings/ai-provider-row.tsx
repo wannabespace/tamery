@@ -30,7 +30,6 @@ import { ProviderIcon } from './ai-provider-icon'
 import { refreshAi } from './refresh-ai'
 
 export const ProviderRow = ({
-  canReorder,
   isFirst,
   isLast,
   isLocal,
@@ -39,7 +38,6 @@ export const ProviderRow = ({
   onReplace,
   provider,
 }: {
-  canReorder: boolean
   isFirst: boolean
   isLast: boolean
   isLocal: boolean
@@ -49,6 +47,7 @@ export const ProviderRow = ({
   provider: AiProvider
 }) => {
   const name = getProviderName(provider)
+  const isAlone = isFirst && isLast
   const dragControls = useDragControls()
   const [isDragging, setIsDragging] = useState(false)
   const event = { properties: { kind: provider.kind } }
@@ -126,17 +125,19 @@ export const ProviderRow = ({
         render={
           <SettingsRow
             start={
-              canReorder && (
-                <IconButton
-                  icon={DragDropVerticalIcon}
-                  label="Drag to reorder"
-                  size="icon-xs"
-                  variant="ghost-muted"
-                  tabIndex={-1}
-                  className={cn('touch-none', isFirst && isLast && 'invisible')}
-                  onPointerDown={(pointer) => dragControls.start(pointer)}
-                />
-              )
+              <IconButton
+                icon={DragDropVerticalIcon}
+                label={isAlone ? 'Nothing to reorder' : 'Drag to reorder'}
+                size="icon-xs"
+                variant="ghost-muted"
+                tabIndex={-1}
+                disabled={isAlone}
+                focusableWhenDisabled
+                className="-mr-3.5 -ml-2 touch-none"
+                onPointerDown={(pointer) =>
+                  !isAlone && dragControls.start(pointer)
+                }
+              />
             }
             icon={<ProviderIcon provider={provider} />}
             iconVariant="avatar"

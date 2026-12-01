@@ -87,7 +87,7 @@ export const CompactAtField = ({
       <InputGroupAddon align="inline-end">
         {error && <FieldError>{error}</FieldError>}
         <InputGroupText>
-          {value !== null && formatTokens(value) !== text.trim()
+          {!error && value !== null && formatTokens(value) !== text.trim()
             ? `= ${formatTokens(value)} tokens`
             : 'tokens'}
         </InputGroupText>
