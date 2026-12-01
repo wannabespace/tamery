@@ -23,8 +23,9 @@ import {
   DialogTitle,
 } from '@tamery/ui/components/dialog'
 import { AiProviderIcon } from '@tamery/ui/components/icons/ai-provider-icon'
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import type { ReactNode } from 'react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 
 import type { AiProvider } from '~/core/user/ai-providers'
 import { AddAgentForm } from '~/modules/chat/agent/add-agent-form'
@@ -96,24 +97,63 @@ export const providerChoices = (providers: AiProvider[]): ProviderChoice[] => {
   ]
 }
 
+const SLIDE_OFFSET = 12
+const slide = {
+  center: { opacity: 1, x: 0 },
+  enter: (direction: number) => ({ opacity: 0, x: direction * SLIDE_OFFSET }),
+  exit: { opacity: 0, transition: { duration: 0 } },
+}
+
+// WARN(engine): cmdk points aria-activedescendant and scrolls a step behind a controlled value, and rewrites it after commit, so the row re-points it next frame.
+const showRow = (row: HTMLElement | null) => {
+  if (!row) {
+    return
+  }
+  const point = () => {
+    for (const owner of row
+      .closest('[cmdk-root]')
+      ?.querySelectorAll('[cmdk-input], [cmdk-list]') ?? []) {
+      owner.setAttribute('aria-activedescendant', row.id)
+    }
+  }
+  point()
+  requestAnimationFrame(point)
+  if (!row.matches(':hover')) {
+    row.scrollIntoView({ block: 'nearest' })
+  }
+}
+
 export const AddProviderDialog = ({
+  choices: all,
+  finalFocus,
   onClose,
   open,
-  providers,
 }: {
+  choices: ProviderChoice[]
+  finalFocus: () => HTMLElement | null | undefined
   onClose: () => void
   open: boolean
-  providers: AiProvider[]
 }) => {
   const [choice, setChoice] = useState<Choice | null>(null)
+  const current = useRef<Choice | null>(null)
   const [search, setSearch] = useState('')
   const [highlighted, setHighlighted] = useState('')
-  const choices = providerChoices(providers).filter((item) =>
+  const reduceMotion = useReducedMotion()
+  const choices = all.filter((item) =>
     matchesSearch(search, item.name, item.description, item.group)
   )
   const value = choices.some(({ name }) => name === highlighted)
     ? highlighted
     : (choices[0]?.name ?? '')
+  const show = (next: Choice | null) => {
+    current.current = next
+    setChoice(next)
+  }
+  const closeFrom = (launched: Choice) => () => {
+    if (current.current === launched) {
+      onClose()
+    }
+  }
 
   return (
     <Dialog
@@ -125,7 +165,7 @@ export const AddProviderDialog = ({
         if (details.reason === 'escape-key' && (choice || search)) {
           details.cancel()
           if (choice) {
-            setChoice(null)
+            show(null)
           } else {
             setSearch('')
           }
@@ -135,69 +175,100 @@ export const AddProviderDialog = ({
       }}
       onOpenChangeComplete={(next) => {
         if (!next) {
-          setChoice(null)
+          show(null)
           setSearch('')
         }
       }}
     >
-      <DialogContent>
-        {choice?.kind === 'agent' && (
-          <AddAgentForm preset={choice.preset} onAdded={onClose} />
-        )}
-        {choice && choice.kind !== 'agent' && (
-          <AiKeyForm kind={choice.kind} replaces={false} onSaved={onClose} />
-        )}
-        {!choice && (
-          <>
-            <DialogHeader>
-              <DialogTitle>Add a provider</DialogTitle>
-              <DialogDescription>
-                The chat tries your providers from the top.
-              </DialogDescription>
-            </DialogHeader>
-            <Command
-              loop
-              shouldFilter={false}
-              variant="transparent"
-              value={value}
-              onValueChange={setHighlighted}
-            >
-              <CommandInput
-                autoFocus
-                placeholder="Search providers"
-                value={search}
-                onValueChange={setSearch}
+      <DialogContent finalFocus={finalFocus}>
+        <AnimatePresence
+          initial={false}
+          mode="popLayout"
+          custom={choice ? 1 : -1}
+        >
+          <motion.div
+            key={choice ? 'form' : 'list'}
+            custom={choice ? 1 : -1}
+            variants={slide}
+            initial="enter"
+            animate="center"
+            exit="exit"
+            transition={{
+              duration: reduceMotion ? 0 : 0.16,
+              ease: [0.32, 0.72, 0, 1],
+            }}
+            className="grid gap-4"
+          >
+            {choice?.kind === 'agent' && (
+              <AddAgentForm
+                preset={choice.preset}
+                onAdded={closeFrom(choice)}
               />
-              <CommandList className="h-80 max-h-none">
-                <CommandEmpty>No providers found</CommandEmpty>
-                {GROUPS.map((group) => {
-                  const items = choices.filter((item) => item.group === group)
-                  return (
-                    items.length > 0 && (
-                      <CommandGroup key={group} heading={group}>
-                        {items.map((item) => (
-                          <CommandItem
-                            key={item.name}
-                            value={item.name}
-                            onSelect={() => setChoice(item.choice)}
-                          >
-                            {item.icon}
-                            <span className="flex min-w-0 flex-col">
-                              {item.name}
-                              <span className="text-muted-foreground truncate text-xs">
-                                {item.description}
-                              </span>
-                            </span>
-                          </CommandItem>
-                        ))}
-                      </CommandGroup>
-                    )
-                  )
-                })}
-              </CommandList>
-            </Command>
-          </>
-        )}
+            )}
+            {choice && choice.kind !== 'agent' && (
+              <AiKeyForm
+                kind={choice.kind}
+                replaces={false}
+                onSaved={closeFrom(choice)}
+              />
+            )}
+            {!choice && (
+              <>
+                <DialogHeader>
+                  <DialogTitle>Add a provider</DialogTitle>
+                  <DialogDescription>
+                    The chat tries your providers from the top.
+                  </DialogDescription>
+                </DialogHeader>
+                <Command
+                  loop
+                  label="Providers"
+                  shouldFilter={false}
+                  variant="transparent"
+                  value={value}
+                  onValueChange={setHighlighted}
+                >
+                  <CommandInput
+                    autoFocus
+                    placeholder="Search providers"
+                    value={search}
+                    onValueChange={setSearch}
+                  />
+                  <CommandList className="h-80 max-h-none">
+                    <CommandEmpty>No providers found</CommandEmpty>
+                    {GROUPS.map((group) => {
+                      const items = choices.filter(
+                        (item) => item.group === group
+                      )
+                      return (
+                        items.length > 0 && (
+                          <CommandGroup key={group} heading={group}>
+                            {items.map((item) => (
+                              <CommandItem
+                                key={item.name}
+                                ref={item.name === value ? showRow : undefined}
+                                value={item.name}
+                                onSelect={() => show(item.choice)}
+                              >
+                                {item.icon}
+                                <span className="flex min-w-0 flex-col">
+                                  {item.name}
+                                  <span className="text-muted-foreground truncate text-xs">
+                                    {item.description}
+                                  </span>
+                                </span>
+                              </CommandItem>
+                            ))}
+                          </CommandGroup>
+                        )
+                      )
+                    })}
+                  </CommandList>
+                </Command>
+              </>
+            )}
+          </motion.div>
+        </AnimatePresence>
       </DialogContent>
     </Dialog>
   )

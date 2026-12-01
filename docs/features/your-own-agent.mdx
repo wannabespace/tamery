@@ -14,14 +14,14 @@ The desktop app can run a coding agent you already use as a chat. It speaks the 
 3. Check the name and the command that starts it in ACP mode, then click **Add**.
 4. Tamery shows the exact command it will run and asks you to confirm. Click **Add Agent**.
 
-| Agent       | Command                                     |
-| ----------- | ------------------------------------------- |
-| Claude Code | `npx @agentclientprotocol/claude-agent-acp` |
-| Codex       | `npx @agentclientprotocol/codex-acp`        |
-| Gemini CLI  | `npx @google/gemini-cli --acp`              |
-| Grok Build  | `npx @xai-official/grok agent stdio`        |
+| Agent       | Command                                             |
+| ----------- | --------------------------------------------------- |
+| Claude Code | `npx @agentclientprotocol/claude-agent-acp@0.113.0` |
+| Codex       | `npx @agentclientprotocol/codex-acp@2.12.1`         |
+| Gemini CLI  | `npx @google/gemini-cli@0.71.1 --acp`               |
+| Grok Build  | `npx @xai-official/grok@1.0.98 agent stdio`         |
 
-These commands come from the [ACP registry](https://agentclientprotocol.com) and need Node.js, which brings `npx`. Tamery doesn't sign the agent in: sign in once with the agent's own CLI in a terminal, or set its API key in your shell profile.
+These commands come from the [ACP registry](https://agentclientprotocol.com/get-started/registry), pinned to a version: an agent you added keeps that version until you add it again. They need Node.js, which brings `npx`. Tamery doesn't sign the agent in: sign in once with the agent's own CLI in a terminal, or set its API key in your shell profile.
 
 Tamery reads your shell's environment once, as a new terminal would set it up, so the agent finds `npx`, `node` and the keys your shell profile or `.zshrc` sets. On Windows, enter the full path of the program. Spaces separate the arguments, so an argument cannot contain a space.
 

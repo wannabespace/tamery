@@ -129,7 +129,8 @@ export const ProviderRow = ({
                 label="Drag to reorder"
                 size="icon-xs"
                 variant="ghost-muted"
-                className={cn(isFirst && isLast && 'invisible')}
+                tabIndex={-1}
+                className={cn('touch-none', isFirst && isLast && 'invisible')}
                 onPointerDown={(pointer) => dragControls.start(pointer)}
               />
             }

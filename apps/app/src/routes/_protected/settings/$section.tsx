@@ -11,10 +11,10 @@ import { settingsSections } from '~/core/settings/sections'
 const { useLoaderData } = getRouteApi('/_protected/settings/$section')
 
 // WARN(contract): Bookmarks and links outside the app still open the pages that moved into another one.
-const MOVED: Partial<Record<string, string>> = {
-  plan: 'account',
-  providers: 'ai',
-}
+const MOVED = new Map([
+  ['plan', 'account'],
+  ['providers', 'ai'],
+])
 
 const SettingsSectionPage = () => {
   const { component: Section } = useLoaderData()
@@ -24,7 +24,7 @@ const SettingsSectionPage = () => {
 
 export const Route = createFileRoute('/_protected/settings/$section')({
   loader: ({ params }) => {
-    const moved = MOVED[params.section]
+    const moved = MOVED.get(params.section)
     if (moved) {
       throw redirect({
         params: { section: moved },
