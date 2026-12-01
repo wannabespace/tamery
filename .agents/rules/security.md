@@ -57,7 +57,7 @@ Types come from `MachineRouter`, never a copy.
 - Main refuses a start, **Turn on** or address save with a signed-out token; only the recorded account changes the address, and with none, nobody can. Approval defaults to Don't Allow.
 - Renderer calls to machines go through main's `machine.fetch` (`Origin: null`), only to a machine RPC URL.
 - Electron hardening stays: `fuses` off, exit on remote-debugging switches, no navigation off the app, IPC refuses outside frames (`isAppUrl`), sandboxed renderers, an `electron`-only preload, web permissions denied except clipboard and the app page's audio-only microphone (`restrictPermissions`).
-- **Your agent (ACP)** runs from main only: its command list stays on the device, changed only via `addAgent`'s native confirmation. Permission asks offer once-only options and wait even on Auto. Its env drops only `ELECTRON_*`: never add a Tamery secret to it. Its MCP header holds a `lendToken` token revoked with its session, never the saved one. `ensureChat` refuses a Tamery turn in a `chats.agent` chat; `chats.saveAgentTurn` saves its turns, never paying for AI.
+- **Your agent (ACP)** runs from main only: its command list stays on the device, changed only via `addAgent`'s native confirmation. Permission asks offer once-only options and wait even on Auto. Its env drops only `ELECTRON_*`: never add a Tamery secret to it. Its MCP header holds a token `lendToken` revokes with its session, never the saved one. `ensureChat` refuses a Tamery turn in a `chats.agent` chat; `chats.saveAgentTurn` saves its turns, never paying for AI.
 
 ## Device key
 
@@ -101,9 +101,9 @@ Types come from `MachineRouter`, never a copy.
 ## Safe storage
 
 - Entries are per user, `value` encrypted with `ENCRYPTION_SECRET`. Values leave the server only via `account.safeEntries.values` on **Run**, never in a list, message, log or event.
-- The model sees names only, writing `{{safe:Name}}` as a whole value; `core/agent/safe-entries.ts` fills it as a literal only on the way to the driver; stored, shown and logged statements keep the placeholder. `prepareWrite` refuses one inside a string or comment.
+- The model sees names only, writing `{{safe:Name}}` as a whole value; `core/agent/safe-entries.ts` fills it as a literal only on the way to the driver; stored, shown and logged ones keep the placeholder. `prepareWrite` refuses one inside a string or comment.
 - The proxy logs only a query's status and code: Cloud-run filled statements and their driver errors pass it.
-- A placeholder runs only via `execute` on the user's **Run**: `query` and MCP refuse it; Auto and the judge never pass it.
+- A placeholder runs only via `execute` on the user's **Run**: `query` and MCP refuse it; Auto and the judge never do.
 - **Its result reaches the chat as column names and counts only** (`withhold`): redaction matches exact values, so base64 of one passes.
 - Backstop: window results, errors, the query log and `persistToolOutputs` hide the value and its literal.
 
