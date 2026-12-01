@@ -1,4 +1,6 @@
 import { expect, test } from 'bun:test'
+import { Socket } from 'node:net'
+import { setTimeout as sleep } from 'node:timers/promises'
 
 import { eq, sql } from 'drizzle-orm'
 import { Effect, Fiber, Latch } from 'effect'
@@ -8,8 +10,11 @@ import {
   holdLock,
   newUser,
   proxy,
+  serverUsesTls,
   stored,
   temporaryRole,
+  tlsTerminator,
+  unixSocket,
   users,
 } from './test-database'
 
@@ -123,6 +128,23 @@ test('a statement that finishes before its cancel lands is destroyed at once, ne
   expect(pool.totalCount).toBe(0)
 })
 
+test('a cancel that cannot reach the server destroys its connection at once', async () => {
+  await using network = await proxy()
+  await using database = connect({
+    connectionString: network.connectionString,
+    connectionTimeoutMillis: 60_000,
+  })
+  await using lock = await holdLock()
+  const { clientErrors, db, pool } = database
+  const fiber = Effect.runFork(waitForLock(db, lock))
+  await lock.untilWaited()
+  network.resetNew()
+  await Effect.runPromise(Fiber.interrupt(fiber))
+
+  expect(clientErrors[0]).toMatchObject({ code: 'ECONNRESET' })
+  expect(pool.totalCount).toBe(0)
+})
+
 test('a statement that outlives the timeout is cut off, its result unknown', async () => {
   await using network = await proxy()
   await using database = connect({
@@ -162,3 +184,120 @@ test('a COMMIT that never answers is cut off and dies', async () => {
   expect(exit._tag).toBe('Failure')
   expect(pool.totalCount).toBe(0)
 })
+
+test('a cancel reaches a server on a unix socket', async () => {
+  await using socket = await unixSocket()
+  await using database = connect(socket.config)
+  await using lock = await holdLock()
+  const { clientErrors, db, pool } = database
+  const fiber = Effect.runFork(waitForLock(db, lock))
+  await lock.untilWaited()
+  await Effect.runPromise(Fiber.interrupt(fiber))
+
+  expect(await lock.waiters()).toBe(0)
+  expect(clientErrors).toEqual([])
+  expect([pool.totalCount, pool.idleCount]).toEqual([1, 1])
+})
+
+test("a cancel opens its socket through the pool's stream", async () => {
+  let opened = 0
+  await using database = connect({
+    stream: () => {
+      opened += 1
+      return new Socket()
+    },
+  })
+  await using lock = await holdLock()
+  const { clientErrors, db } = database
+  const fiber = Effect.runFork(waitForLock(db, lock))
+  await lock.untilWaited()
+  await Effect.runPromise(Fiber.interrupt(fiber))
+
+  expect(await lock.waiters()).toBe(0)
+  expect(clientErrors).toEqual([])
+  expect(opened).toBe(2)
+})
+
+test('a cancel still in flight after statement_timeout ended the statement never stops the next one', async () => {
+  await using network = await proxy()
+  await using database = connect({
+    connectionString: network.connectionString,
+    max: 1,
+  })
+  await using lock = await holdLock()
+  const { clientErrors, db, pool } = database
+  const run = (query: ReturnType<typeof sql>) =>
+    Effect.runPromise(db.execute(query))
+  await run(sql`set statement_timeout = 200`)
+  const fiber = Effect.runFork(waitForLock(db, lock))
+  await lock.untilWaited()
+  network.holdNew()
+  const interrupted = Effect.runPromise(Fiber.interrupt(fiber))
+  await network.held
+  await lock.untilFree()
+  const landed = sleep(200).then(network.forwardHeld)
+  await interrupted
+  await run(sql`reset statement_timeout`)
+  await run(sql`select pg_sleep(1)`)
+  await landed
+
+  expect(clientErrors).toEqual([])
+  expect([pool.totalCount, pool.idleCount]).toEqual([1, 1])
+})
+
+test('a cancel that never answers after statement_timeout ended the statement is cut off, its connection destroyed', async () => {
+  await using network = await proxy()
+  await using database = connect({
+    connectionString: network.connectionString,
+    connectionTimeoutMillis: 300,
+  })
+  await using lock = await holdLock()
+  const { db, pool } = database
+  const fiber = Effect.runFork(
+    db.transaction(() =>
+      Effect.andThen(
+        db.execute(sql`set local statement_timeout = 100`),
+        waitForLock(db, lock)
+      )
+    )
+  )
+  await lock.untilWaited()
+  network.holdNew()
+  await Effect.runPromise(Fiber.interrupt(fiber))
+
+  expect(pool.totalCount).toBe(0)
+})
+
+test.skipIf(serverUsesTls).each(['postgres', 'direct'] as const)(
+  'a cancel on a TLS pool negotiates TLS as the pool does (%s), then sends the session key encrypted',
+  async (negotiation) => {
+    await using network = await tlsTerminator(negotiation)
+    await using database = connect({
+      connectionString: network.connectionString,
+    })
+    await using lock = await holdLock()
+    const { clientErrors, db, pool } = database
+    const keys: Buffer[] = []
+    pool.on('connect', (client) => {
+      // WARN: Cast: @types/pg omits what pg reads from BackendKeyData.
+      const { processID, secretKey } = client as typeof client & {
+        processID: number
+        secretKey: number
+      }
+      const packet = Buffer.alloc(16)
+      packet.writeInt32BE(16, 0)
+      packet.writeInt32BE(80_877_102, 4)
+      packet.writeInt32BE(processID, 8)
+      packet.writeInt32BE(secretKey, 12)
+      keys.push(packet)
+    })
+    const fiber = Effect.runFork(waitForLock(db, lock))
+    await lock.untilWaited()
+    await Effect.runPromise(Fiber.interrupt(fiber))
+
+    expect(await lock.waiters()).toBe(0)
+    expect(clientErrors).toEqual([])
+    expect([pool.totalCount, pool.idleCount]).toEqual([1, 1])
+    expect(network.firstPackets.slice(1)).toEqual(keys)
+  }
+)

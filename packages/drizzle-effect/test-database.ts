@@ -1,7 +1,12 @@
+import { execFileSync } from 'node:child_process'
 import { once } from 'node:events'
+import { mkdtemp, rm } from 'node:fs/promises'
 import { createServer, connect as connectSocket } from 'node:net'
 import type { AddressInfo, Socket } from 'node:net'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
 import process from 'node:process'
+import { TLSSocket } from 'node:tls'
 
 import { defineRelations } from 'drizzle-orm'
 import { drizzle as promiseDrizzle } from 'drizzle-orm/node-postgres'
@@ -30,6 +35,11 @@ const url = new URL(
     'postgres://postgres:postgres@localhost:5432/tamery_test'
 )
 const database = 'drizzle_effect_test'
+const upstreamPort = Number(url.port || 5432)
+const ssl = url.searchParams.has('sslmode')
+  ? { rejectUnauthorized: false }
+  : undefined
+export const serverUsesTls = Boolean(ssl)
 const server = new Pool({
   connectionString: Object.assign(new URL(url), { pathname: '/postgres' }).href,
   max: 1,
@@ -188,10 +198,8 @@ export const temporaryRole = async () => {
       database,
       host: url.hostname,
       password,
-      port: Number(url.port || 5432),
-      ssl: url.searchParams.has('sslmode')
-        ? { rejectUnauthorized: false }
-        : undefined,
+      port: upstreamPort,
+      ssl,
       user,
     },
     locksHeld: async () => {
@@ -218,6 +226,15 @@ export const holdLock = async () => {
       [key]
     )
   ).pipe(Effect.map(({ rows }) => rows[0]?.count))
+  const untilWaiters = (waiters: number) =>
+    Effect.runPromise(
+      waiting.pipe(
+        Effect.repeat({
+          schedule: Schedule.spaced('10 millis'),
+          until: (count) => count === waiters,
+        })
+      )
+    )
   let released = false
   const release = async () => {
     if (released) {
@@ -231,57 +248,170 @@ export const holdLock = async () => {
     [Symbol.asyncDispose]: release,
     key,
     release,
-    untilWaited: () =>
-      Effect.runPromise(
-        waiting.pipe(
-          Effect.repeat({
-            schedule: Schedule.spaced('10 millis'),
-            until: (count) => count === 1,
-          })
-        )
-      ),
+    untilFree: () => untilWaiters(0),
+    untilWaited: () => untilWaiters(1),
     waiters: () => Effect.runPromise(waiting),
   }
 }
 
-export const proxy = async () => {
+const listen = async (
+  accept: (socket: Socket, forward: (socket: Socket) => void) => void,
+  socketPath?: string
+) => {
   const sockets = new Set<Socket>()
-  const held = Promise.withResolvers<null>()
-  let forwarding: 'all' | 'open' | 'none' = 'all'
-  const listener = createServer((socket) => {
-    sockets.add(socket)
-    if (forwarding !== 'all') {
-      held.resolve(null)
-      return
-    }
-    const upstream = connectSocket(Number(url.port || 5432), url.hostname)
+  const forward = (socket: Socket) => {
+    const upstream = connectSocket(upstreamPort, url.hostname)
     sockets.add(upstream)
     socket.pipe(upstream).pipe(socket)
+  }
+  const listener = createServer((socket) => {
+    sockets.add(socket)
+    accept(socket, forward)
   })
-  listener.listen(0, '127.0.0.1')
+  if (socketPath) {
+    listener.listen(socketPath)
+  } else {
+    listener.listen(0, '127.0.0.1')
+  }
   await once(listener, 'listening')
   return {
-    [Symbol.asyncDispose]: async () => {
+    close: async () => {
       for (const socket of sockets) {
         socket.destroy()
       }
       listener.close()
       await once(listener, 'close')
     },
-    connectionString: Object.assign(new URL(connectionString), {
-      // WARN: Cast: a listening TCP server's address is an AddressInfo.
-      host: `127.0.0.1:${(listener.address() as AddressInfo).port}`,
-    }).href,
+    connectionString: (search = new URL(connectionString).search) =>
+      Object.assign(new URL(connectionString), {
+        // WARN: Cast: a listening TCP server's address is an AddressInfo.
+        host: `127.0.0.1:${(listener.address() as AddressInfo).port}`,
+        search,
+      }).href,
+    forward,
+    sockets,
+  }
+}
+
+export const proxy = async () => {
+  const heldSockets: Socket[] = []
+  const held = Promise.withResolvers<null>()
+  let forwarding: 'all' | 'hold' | 'reset' = 'all'
+  const relay = await listen((socket, forward) => {
+    if (forwarding === 'reset') {
+      socket.resetAndDestroy()
+    } else if (forwarding === 'hold') {
+      heldSockets.push(socket)
+      held.resolve(null)
+    } else {
+      forward(socket)
+    }
+  })
+  return {
+    [Symbol.asyncDispose]: relay.close,
+    connectionString: relay.connectionString(),
+    forwardHeld: () => {
+      forwarding = 'all'
+      for (const socket of heldSockets.splice(0)) {
+        relay.forward(socket)
+      }
+    },
     held: held.promise,
     holdNew: () => {
-      forwarding = 'open'
+      forwarding = 'hold'
     },
     pauseAll: () => {
-      forwarding = 'none'
-      for (const socket of sockets) {
+      forwarding = 'hold'
+      for (const socket of relay.sockets) {
         socket.unpipe()
         socket.pause()
       }
     },
+    resetNew: () => {
+      forwarding = 'reset'
+    },
+  }
+}
+
+export const unixSocket = async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'pg-'))
+  const relay = await listen(
+    (socket, forward) => forward(socket),
+    path.join(directory, `.s.PGSQL.${upstreamPort}`)
+  )
+  return {
+    [Symbol.asyncDispose]: async () => {
+      await relay.close()
+      await rm(directory, { force: true, recursive: true })
+    },
+    config: {
+      connectionString: undefined,
+      database,
+      host: directory,
+      password: url.password,
+      port: upstreamPort,
+      ssl,
+      user: url.username,
+    },
+  }
+}
+
+const SSL_REQUEST = Buffer.from([0, 0, 0, 8, 4, 210, 22, 47])
+
+export const tlsTerminator = async (negotiation: 'direct' | 'postgres') => {
+  const pem = execFileSync(
+    'openssl',
+    [
+      'req',
+      '-x509',
+      '-newkey',
+      'ec',
+      '-pkeyopt',
+      'ec_paramgen_curve:prime256v1',
+      '-nodes',
+      '-subj',
+      '/CN=localhost',
+      '-days',
+      '1',
+      '-keyout',
+      '-',
+      '-out',
+      '-',
+    ],
+    { encoding: 'utf-8', stdio: ['ignore', 'pipe', 'ignore'] }
+  )
+  const firstPackets: Buffer[] = []
+  const relay = await listen((socket, forward) => {
+    const terminate = () => {
+      const secure = new TLSSocket(socket, {
+        cert: pem,
+        isServer: true,
+        key: pem,
+      })
+      secure.once('data', (packet: Buffer) => {
+        firstPackets.push(packet)
+        secure.unshift(packet)
+        forward(secure)
+      })
+    }
+    if (negotiation === 'direct') {
+      terminate()
+      return
+    }
+    socket.once('data', (request: Buffer) => {
+      if (!request.equals(SSL_REQUEST)) {
+        socket.destroy()
+        return
+      }
+      socket.write('S')
+      terminate()
+    })
+  })
+  return {
+    [Symbol.asyncDispose]: relay.close,
+    connectionString: relay.connectionString(
+      `?sslmode=no-verify&sslnegotiation=${negotiation}`
+    ),
+    firstPackets,
   }
 }

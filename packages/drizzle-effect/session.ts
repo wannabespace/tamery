@@ -19,11 +19,15 @@ export interface Defects extends QueryEffectHKTBase {
 const QUERY_CANCELED = '57014'
 const DEFAULT_SETTLE_TIMEOUT_MS = 5000
 
-// WARN: Cast: @types/pg omits what pg reads from BackendKeyData and the Connection methods behind its startup and cancel.
-type Backend = PoolClient & { processID: number; secretKey: number }
+// WARN: Cast: @types/pg omits what pg reads from BackendKeyData and the startup settings, and the Connection methods behind its startup and cancel.
+type Backend = PoolClient & {
+  processID: number
+  secretKey: number
+  sslNegotiation: 'direct' | 'postgres'
+}
 type CancelConnection = Connection & {
   cancel: (processID: number, secretKey: number) => void
-  connect: (port: number, host: string) => void
+  connect: (portOrPath: number | string, host?: string) => void
   requestSsl: () => void
 }
 
@@ -101,31 +105,57 @@ export class DefectSession<
     return running.finally(() => clearTimeout(timer))
   }
 
-  // WARN: pg cannot abort a sent statement. A CancelRequest (the session's key: no login, no connection slot) stops it, and the connection is kept only when the statement then fails with query_canceled. A statement that finished first may still meet the cancel later, and one that outlives the timeout is cut off with its result unknown (its backend runs on until it notices): both connections are destroyed, never pooled.
+  // WARN: pg cannot abort a sent statement. A CancelRequest (the session's key: no login, no connection slot) stops it. The connection is kept only when the statement fails with query_canceled and the server then closes the cancel's socket, which it does only after signalling the backend (a pooler in between must also close it only after forwarding): a statement_timeout or another cancel may have ended the statement first, and a signal still in flight would stop the next borrower's statement, while one that reaches an idle backend is dropped. A cancel that fails destroys the connection at once; a statement that finished first, or outlives the timeout, is destroyed too (the latter cut off with its result unknown, its backend running on until it notices).
   private async cancel(client: Backend, running: Promise<unknown>) {
-    this.requestCancel(client)
+    const delivered = this.requestCancel(client).then((sent) => {
+      if (!sent) {
+        client.connection.stream.destroy()
+      }
+      return sent
+    })
     const outcome = await this.settle(client, running)
       .then(() => null)
       .catch((error: unknown) => error)
-    if (
-      !(outcome instanceof DatabaseError && outcome.code === QUERY_CANCELED)
-    ) {
+    const cancelled =
+      outcome instanceof DatabaseError && outcome.code === QUERY_CANCELED
+    if (!(cancelled && (await delivered))) {
       client.connection.stream.destroy()
     }
   }
 
-  private requestCancel({ host, port, processID, secretKey, ssl }: Backend) {
-    const connection = new Connection({ ssl }) as CancelConnection
+  // WARN: Opens the socket as pg's Client.connect does (unix socket path, the pool's `stream`, TLS negotiation); keep them in sync on a pg upgrade. pg's Connection reads `sslNegotiation`, not the `sslnegotiation` @types/pg names, hence the untyped config object.
+  private requestCancel(client: Backend) {
+    const { host, port, processID, secretKey, ssl, sslNegotiation } = client
+    const { promise, resolve } = Promise.withResolvers<boolean>()
+    const config = { ssl, sslNegotiation, stream: this.pool.options.stream }
+    const connection = new Connection(config) as CancelConnection
+    let failed = false
+    const fail = () => {
+      failed = true
+      connection.stream.destroy()
+    }
     const send = () => connection.cancel(processID, secretKey)
-    const timer = setTimeout(
-      () => connection.stream.destroy(),
-      this.settleTimeout
-    )
-    connection.on('error', this.onClientError)
-    connection.once('end', () => clearTimeout(timer))
-    connection.once('connect', ssl ? () => connection.requestSsl() : send)
+    const timer = setTimeout(fail, this.settleTimeout)
+    connection.on('error', (error: Error) => {
+      this.onClientError(error)
+      fail()
+    })
+    connection.once('end', () => {
+      clearTimeout(timer)
+      resolve(!failed)
+    })
+    if (!ssl) {
+      connection.once('connect', send)
+    } else if (sslNegotiation !== 'direct') {
+      connection.once('connect', () => connection.requestSsl())
+    }
     connection.once('sslconnect', send)
-    connection.connect(port, host)
+    if (host.startsWith('/')) {
+      connection.connect(`${host}/.s.PGSQL.${port}`)
+    } else {
+      connection.connect(port, host)
+    }
+    return promise
   }
 
   private withClient<A, E, R>(
