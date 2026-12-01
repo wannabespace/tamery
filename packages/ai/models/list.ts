@@ -42,21 +42,9 @@ export const chatModels = [
     provider: 'Anthropic',
   },
   {
-    id: 'openai/gpt-6.2-astra-pro',
-    context: 1_050_000,
-    name: 'GPT-6.2 Astra Pro',
-    provider: 'OpenAI',
-  },
-  {
     id: 'openai/gpt-6.2-astra',
     context: 1_050_000,
     name: 'GPT-6.2 Astra',
-    provider: 'OpenAI',
-  },
-  {
-    id: 'openai/gpt-6.2-sol-pro',
-    context: 1_050_000,
-    name: 'GPT-6.2 Sol Pro',
     provider: 'OpenAI',
   },
   {
