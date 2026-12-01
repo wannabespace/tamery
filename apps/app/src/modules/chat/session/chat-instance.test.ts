@@ -5,9 +5,10 @@ import { AUTO_MODEL } from '@tamery/ai/models/list'
 import { Effect, Layer, ManagedRuntime } from 'effect'
 
 Object.assign(globalThis, { window: { electron: {} } })
+let picked: string = AUTO_MODEL
 mock.module('../stores', () => ({
   chatModelOptionsValue: { get: () => ({}) },
-  chatModelValue: { get: () => AUTO_MODEL },
+  chatModelValue: { get: () => picked },
   unreadChatsValue: { set: () => {} },
 }))
 
@@ -31,16 +32,25 @@ const tameryRow = {
 }
 let providers: unknown[] = []
 let agents: unknown[] = []
+const models = [
+  { provider: 'Anthropic', series: 'anthropic/claude-sonnet' },
+  { provider: 'OpenAI', series: 'openai/gpt-sol' },
+]
 mock.module('~/core/user/ai-providers', () => ({
   aiProvidersQueryOptions: { queryKey: ['providers'] },
 }))
 mock.module('../agent/agents', () => ({
   agentsQuery: { queryKey: ['agents'] },
 }))
+mock.module('../model/chat-models', () => ({
+  chatModelsQuery: () => ({ queryKey: ['models'] }),
+}))
 mock.module('~/lib/query-client', () => ({
   queryClient: {
     query: ({ queryKey }: { queryKey: string[] }) =>
-      Promise.resolve(queryKey[0] === 'agents' ? agents : providers),
+      Promise.resolve(
+        { agents, models: { models } }[queryKey[0] ?? ''] ?? providers
+      ),
   },
 }))
 const noAnswer = async function* noAnswer() {}
@@ -99,6 +109,7 @@ const transportOf = (chatId: string) =>
   ).transport
 
 beforeEach(() => {
+  picked = AUTO_MODEL
   providers = [agentRow, tameryRow]
   agents = [{ id: 'claude' }]
   sentToAgent.length = 0
@@ -149,6 +160,28 @@ test('an agent from another computer, or one turned off, keeps the turn on the s
 
   expect(sentToAgent).toHaveLength(0)
   expect(streamed).toHaveLength(2)
+})
+
+test("an agent answers a pick from its maker's series and leaves another maker's, or one Tamery dropped, to the server", async () => {
+  await Promise.all(
+    [
+      'anthropic/claude-sonnet',
+      'openai/gpt-sol',
+      'anthropic/claude-retired',
+    ].map((series) => {
+      picked = series
+      return transportOf(`pick-${series}`).sendMessages({
+        messages: [asked],
+        trigger: 'submit-message',
+      })
+    })
+  )
+
+  expect(sentToAgent).toHaveLength(1)
+  expect(streamed).toEqual([
+    expect.objectContaining({ model: 'openai/gpt-sol' }),
+    expect.objectContaining({ model: 'anthropic/claude-retired' }),
+  ])
 })
 
 test('a step after a tool call, a run statement, and a mention or file go to the server, never the agent', async () => {

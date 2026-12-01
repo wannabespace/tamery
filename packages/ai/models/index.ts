@@ -4,9 +4,7 @@ export {
   compactAt,
   chatEffort,
   chatModel,
-  chatModelPick,
   chatModels,
-  chatModelsFor,
   chatModelVariations,
   DEFAULT_CHAT_MODEL,
   getCompactAt,
@@ -14,9 +12,8 @@ export {
   resolveChatEffort,
   resolveCompactAt,
   servesModel,
-  servesPick,
 } from './list'
-export type { ChatEffort, ChatModelId, ChatModelPick } from './list'
+export type { ChatEffort, ChatModelId } from './list'
 export {
   dictationFor,
   OWN_KEY_AUTO_MODELS,

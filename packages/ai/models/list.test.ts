@@ -8,9 +8,7 @@ import {
   DEFAULT_CHAT_MODEL,
   resolveChatEffort,
   resolveCompactAt,
-  AUTO_MODEL,
   servesModel,
-  servesPick,
 } from './list'
 
 describe('chatModelVariations', () => {
@@ -93,13 +91,13 @@ describe('servesModel', () => {
     expect(serves('agent')).toEqual([false, false])
     expect(serves('endpoint')).toEqual([false, false])
   })
+})
 
-  it('gives Auto to every provider, a custom endpoint included', () => {
-    expect(servesPick({ family: null, kind: 'endpoint' }, AUTO_MODEL)).toBe(
-      true
-    )
-    expect(
-      servesPick({ family: null, kind: 'endpoint' }, DEFAULT_CHAT_MODEL)
-    ).toBe(false)
-  })
+it('gives every model its own series, never an id or Auto', () => {
+  const series = chatModels.map((model) => model.series)
+  expect(new Set(series).size).toBe(chatModels.length)
+  for (const model of chatModels) {
+    expect(model.series).toMatch(/^[\w-]+\/[\w-]+$/u)
+    expect(chatModels.map(({ id }) => id)).not.toContain(model.series)
+  }
 })

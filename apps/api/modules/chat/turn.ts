@@ -8,12 +8,7 @@ import {
 } from '@tamery/ai/features'
 import type { ChatCandidate } from '@tamery/ai/features'
 import type { AppUIMessage } from '@tamery/ai/message'
-import type {
-  ChatEffort,
-  ChatModelPick,
-  ChatProvider,
-  PayingKey,
-} from '@tamery/ai/models'
+import type { ChatEffort, ChatProvider, PayingKey } from '@tamery/ai/models'
 import { AUTO_MODEL, getCompactAt } from '@tamery/ai/models'
 import { logProviderError } from '@tamery/ai/provider-error'
 import { AiFeature } from '@tamery/ai/usage'
@@ -96,7 +91,7 @@ const make = Effect.gen(function* makeChatTurn() {
       settings: {
         effort?: ChatEffort
         fast?: boolean
-        model?: ChatModelPick
+        model?: string
       }
       userId: string
     }) {

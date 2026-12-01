@@ -6,7 +6,6 @@ import {
 } from '@hugeicons/core-free-icons'
 import type { AppUIMessage } from '@tamery/ai/message'
 import { textFromMessage } from '@tamery/ai/message'
-import { chatModels } from '@tamery/ai/models/list'
 import { IconButton } from '@tamery/ui/components/custom/icon-button'
 import {
   Tooltip,
@@ -21,6 +20,7 @@ import { useState } from 'react'
 import { orpc } from '~/lib/orpc'
 import { posthog } from '~/lib/posthog'
 
+import { useChatModels } from '../model/chat-models'
 import { AnsweredBy } from './answered-by'
 import { MESSAGE_ACTIONS_CLASS } from './message-actions'
 
@@ -43,7 +43,8 @@ export const AnswerActions = ({
   const { fellBackFrom, finishedAt, model, provider, startedAt } =
     message.metadata ?? {}
   const [rating, setRating] = useState(message.metadata?.rating)
-  const modelName = chatModels.find(({ id }) => id === model)?.name ?? model
+  const { data } = useChatModels()
+  const modelName = data?.models.find(({ id }) => id === model)?.name ?? model
   const rate = (pressed: 'down' | 'up') => {
     const next = pressed === rating ? undefined : pressed
     const { rating: _, ...metadata } = message.metadata ?? {}

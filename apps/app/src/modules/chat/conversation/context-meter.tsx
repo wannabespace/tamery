@@ -1,6 +1,5 @@
 import type { AppUIMessage } from '@tamery/ai/message'
 import {
-  chatModels,
   ENDPOINT_CONTEXT,
   getCompactAt,
   MIN_COMPACT_AT,
@@ -30,6 +29,7 @@ import { authClient } from '~/lib/auth'
 import { orpc } from '~/lib/orpc'
 
 import { chatActions } from '../list/chat-actions'
+import { useChatModels } from '../model/chat-models'
 
 const RING_RADIUS = 6
 const RING_LENGTH = 2 * Math.PI * RING_RADIUS
@@ -75,14 +75,15 @@ export const ContextMeter = ({
       onSuccess: () => toast.success('Chat compacted'),
     })
   )
+  const { data: models } = useChatModels()
   const answer = messages.findLast(
     (message) => message.role === 'assistant' && message.metadata?.context
   )
   const { context = 0, model } = answer?.metadata ?? {}
   const window = model
-    ? chatModels.find(({ id }) => id === model)?.context
+    ? models?.models.find(({ id }) => id === model)?.context
     : ENDPOINT_CONTEXT
-  if (!context || !window) {
+  if (!(context && window)) {
     return null
   }
   const limit = getCompactAt(window, null)

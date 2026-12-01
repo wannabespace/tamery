@@ -45,9 +45,9 @@ export const chatLinkTools = {
     inputSchema: toAiSchema(
       Schema.Struct({
         model: Schema.optionalKey(
-          Schema.Literals(chatModels.map(({ id }) => id)).annotate({
+          Schema.Literals(chatModels.map(({ series }) => series)).annotate({
             description:
-              "The model the subagent runs on; unset runs it on the user's model. Pick a light one such as anthropic/claude-haiku-5.5 for a lookup or a count, a strong one for open-ended analysis",
+              "The model the subagent runs on; unset runs it on the user's model. Pick a light one such as anthropic/claude-haiku for a lookup or a count, a strong one for open-ended analysis",
           })
         ),
         task: Schema.String.annotate({

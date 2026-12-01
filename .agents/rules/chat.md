@@ -4,7 +4,7 @@
 
 - AI SDK + OpenRouter (Tamery's only provider) + `ai-retry` + `ai-resumable-stream`; not `@tanstack/ai`. `@ai-sdk/anthropic`/`openai`/`google` serve own keys only, pinned to the `@ai-sdk/provider-utils` `ai` resolves (a second copy splits tool types).
 - `@tamery/ai` never imports db, auth or oRPC; those stay in `apps/api`.
-- A picked model falls back only to providers running that model, never moving data to a company the user did not choose. Auto never steps a chat down a model tier (cache loss). Every listed model must take tools and `reasoning` on OpenRouter.
+- A picked model falls back only to providers running that model, never moving data to a company the user did not choose. Auto never steps a chat down a model tier (cache loss).
 - An output schema has no optional keys (`'key?'` fails JSON Schema at runtime); use a required `| null` key.
 
 ## Streams and turns
@@ -37,7 +37,6 @@
 ## Attachments
 
 - Attachments live under chat id and server-set `createdAt` (a client id may repeat a deleted chat's); the transcript stores references, never files.
-- `ai.stream` refuses a URL that is not a data URL or this chat's reference: the provider would fetch it.
 - Only the stream and compaction read files through `forModel`, so a file never passes for the user's words elsewhere.
 - A signed `/attachments` link is its only credential and answers only while the file is in a user message. Never log a request's query.
 
@@ -59,5 +58,6 @@
 
 ## Client
 
+- **The client never bundles the model list**: picks, recents and options are `series`, which the server resolves to the current id; the rest comes from `ai.models`.
 - One `Chat` per chat id outside React. Retry re-sends the last user message under its id (`regenerate()` throws on a reopened chat). Never use the SDK's `resume` option.
 - `todesktop.json` must keep `NSMicrophoneUsageDescription` (dictation) or macOS kills the app.

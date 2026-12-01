@@ -2,7 +2,7 @@ import { ChatStream } from '@tamery/ai/features'
 import { CHAT_LIMITS } from '@tamery/ai/limits'
 import type { AppUIMessage } from '@tamery/ai/message'
 import { isRelayed } from '@tamery/ai/message'
-import { chatEffort, chatModelPick } from '@tamery/ai/models'
+import { chatEffort } from '@tamery/ai/models'
 import { MAX_AI_PROVIDERS } from '@tamery/shared/ai-provider'
 import { parseAttachmentRef } from '@tamery/shared/attachments'
 import { ModelUnavailable } from '@tamery/shared/errors/chat'
@@ -70,7 +70,7 @@ export const stream = orpc
           Schema.isMaxLength(MAX_AI_PROVIDERS)
         )
       ),
-      model: Schema.optionalKey(chatModelPick),
+      model: Schema.optionalKey(Schema.String),
       subagent: Schema.optionalKey(
         Schema.Struct({
           parentChatId: Schema.String.check(Schema.isUUID(7)),

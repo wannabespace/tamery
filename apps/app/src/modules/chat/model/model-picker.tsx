@@ -5,7 +5,7 @@ import {
   Cancel01Icon,
 } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
-import type { ChatModelPick, ChatModelTier } from '@tamery/ai/models/list'
+import type { ChatModelTier } from '@tamery/ai/models/list'
 import { AUTO_MODEL } from '@tamery/ai/models/list'
 import { matchesSearch } from '@tamery/shared/utils'
 import {
@@ -30,15 +30,12 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@tamery/ui/components/popover'
-import { useQuery } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { useSubscription } from 'seitu/react'
 
-import { orpc } from '~/lib/orpc'
 import { posthog } from '~/lib/posthog'
 import { ActionItem, ListEmpty } from '~/modules/runner/components/popover-list'
 
-import { agentsQuery } from '../agent/agents'
 import type { ChatModelOptions, ChatModelSort } from '../stores'
 import {
   chatModelOptionsValue,
@@ -47,6 +44,7 @@ import {
   modelPickerOpenStore,
   recentChatModelsValue,
 } from '../stores'
+import { useChatModels } from './chat-models'
 import {
   CONTROLS,
   EFFORT_LABELS,
@@ -73,47 +71,37 @@ const TIERS: Record<ChatModelTier, string> = {
 const matchesName = (value: string, search: string, keywords?: string[]) =>
   matchesSearch(search, [value, ...(keywords ?? [])].join(' ')) ? 1 : 0
 
-const forget = (id: string) => {
-  recentChatModelsValue.set((recent) => recent.filter((other) => other !== id))
+const forget = (series: string) => {
+  recentChatModelsValue.set((recent) =>
+    recent.filter((other) => other !== series)
+  )
   posthog.capture('ai_chat_recent_model_removed')
 }
 
-const choose = (id: ChatModelPick) => {
-  chatModelValue.set(id)
-  if (id !== AUTO_MODEL) {
+const choose = (pick: string) => {
+  chatModelValue.set(pick)
+  if (pick !== AUTO_MODEL) {
     recentChatModelsValue.set((recent) =>
-      [id, ...recent.filter((other) => other !== id)].slice(0, RECENT_LIMIT)
+      [pick, ...recent.filter((other) => other !== pick)].slice(0, RECENT_LIMIT)
     )
   }
 }
 
-const setOption = (
-  id: Exclude<ChatModelPick, typeof AUTO_MODEL>,
-  option: ChatModelOptions
-) => {
+const setOption = (series: string, option: ChatModelOptions) => {
   chatModelOptionsValue.set((all) => ({
     ...all,
-    [id]: { ...all[id], ...option },
+    [series]: { ...all[series], ...option },
   }))
-  choose(id)
+  choose(series)
   posthog.capture('ai_chat_model_option_changed', {
     option: Object.keys(option)[0],
   })
 }
 
 export const ModelPicker = () => {
-  const { data: agents = [] } = useQuery({
-    ...agentsQuery,
-    enabled: !!window.electron,
-  })
-  const { data } = useQuery(
-    orpc.ai.models.queryOptions({
-      input: { agentIds: agents.map(({ id }) => id) },
-      staleTime: Infinity,
-    })
-  )
+  const { data } = useChatModels()
   const picked = useSubscription(chatModelValue)
-  const recentIds = useSubscription(recentChatModelsValue)
+  const recentSeries = useSubscription(recentChatModelsValue)
   const allOptions = useSubscription(chatModelOptionsValue)
   const open = useSubscription(modelPickerOpenStore)
   const sort = useSubscription(chatModelSortValue)
@@ -122,21 +110,25 @@ export const ModelPicker = () => {
   const searchRef = useRef<HTMLInputElement>(null)
   const optionsRef = useRef<HTMLDivElement>(null)
   const [activeRow, setActiveRow] = useState<HTMLElement | null>(null)
-  const models = data?.models ?? []
-  const current = models.find((model) => model.id === picked)
-  const recent = recentIds.flatMap(
-    (id) => models.find((model) => model.id === id) ?? []
+  const models = data?.models.filter(({ available }) => available) ?? []
+  const current = models.find(({ series }) => series === picked)
+  const recent = recentSeries.flatMap(
+    (series) => models.find((model) => model.series === series) ?? []
   )
   const recentRows = new Map(
-    recent.map((model) => [`recent:${model.id}`, model])
+    recent.map((model) => [`recent:${model.series}`, model])
   )
   const currentRow =
     current &&
-    (recentIds.includes(current.id) ? `recent:${current.id}` : current.id)
-  const isUnavailable = !!data && picked !== AUTO_MODEL && !current
+    (recentSeries.includes(current.series)
+      ? `recent:${current.series}`
+      : current.series)
+  const isUnavailable = !!data?.models.some(
+    ({ available, series }) => series === picked && !available
+  )
   const active = highlighted || currentRow || AUTO_MODEL
   const activeModel =
-    recentRows.get(active) ?? models.find((model) => model.id === active)
+    recentRows.get(active) ?? models.find((model) => model.series === active)
   const cheap = models.filter((model) => model.cheap)
   const total = (model: (typeof models)[number]) =>
     model.price ? model.price.input + model.price.output : Infinity
@@ -187,7 +179,7 @@ export const ModelPicker = () => {
   const groups = sorted[sort].filter(({ list }) => list.length > 0)
 
   const optionsOf = (model: (typeof models)[number]) => {
-    const stored = allOptions[model.id]
+    const stored = allOptions[model.series]
     return {
       effort:
         model.efforts.find((effort) => effort === stored?.effort) ??
@@ -211,10 +203,10 @@ export const ModelPicker = () => {
     }
   }
 
-  const select = (id: ChatModelPick) => {
-    choose(id)
+  const select = (pick: string) => {
+    choose(pick)
     setOpen(false)
-    posthog.capture('ai_chat_model_changed', { model: id })
+    posthog.capture('ai_chat_model_changed', { model: pick })
   }
 
   // WARN(engine): cmdk scrolls before a controlled value reaches the DOM, revealing the previous row; the row scrolls itself once highlighted.
@@ -237,7 +229,7 @@ export const ModelPicker = () => {
   const modelRow = (model: (typeof models)[number]) => (
     <>
       {model.name}
-      {model.id === current?.id && (
+      {model.series === current?.series && (
         <span className="text-muted-foreground flex-1 truncate text-xs">
           {summary(model)}
         </span>
@@ -300,8 +292,10 @@ export const ModelPicker = () => {
               event.preventDefault()
               const index = recent.indexOf(activeModel)
               const neighbour = recent[index + 1] ?? recent[index - 1]
-              setHighlighted(neighbour ? `recent:${neighbour.id}` : AUTO_MODEL)
-              forget(activeModel.id)
+              setHighlighted(
+                neighbour ? `recent:${neighbour.series}` : AUTO_MODEL
+              )
+              forget(activeModel.series)
             }
           }}
         >
@@ -360,7 +354,7 @@ export const ModelPicker = () => {
                 ref={rowRef(AUTO_MODEL)}
                 value={AUTO_MODEL}
                 keywords={['Auto']}
-                data-checked={picked === AUTO_MODEL}
+                data-checked={!(current || isUnavailable)}
                 onSelect={() => select(AUTO_MODEL)}
               >
                 Auto
@@ -373,16 +367,16 @@ export const ModelPicker = () => {
               <CommandGroup heading="Recent">
                 {recent.map((model) => (
                   <ActionItem
-                    key={model.id}
-                    ref={rowRef(`recent:${model.id}`)}
-                    value={`recent:${model.id}`}
-                    data-checked={model.id === current?.id}
-                    onSelect={() => select(model.id)}
+                    key={model.series}
+                    ref={rowRef(`recent:${model.series}`)}
+                    value={`recent:${model.series}`}
+                    data-checked={model.series === current?.series}
+                    onSelect={() => select(model.series)}
                     actions={[
                       {
                         icon: Cancel01Icon,
                         label: 'Remove from Recent',
-                        onSelect: () => forget(model.id),
+                        onSelect: () => forget(model.series),
                       },
                     ]}
                   >
@@ -396,12 +390,12 @@ export const ModelPicker = () => {
               <CommandGroup key={key} heading={heading}>
                 {list.map((model) => (
                   <CommandItem
-                    key={model.id}
-                    ref={rowRef(model.id)}
-                    value={model.id}
+                    key={model.series}
+                    ref={rowRef(model.series)}
+                    value={model.series}
                     keywords={[model.name, model.provider]}
-                    data-checked={model.id === current?.id}
-                    onSelect={() => select(model.id)}
+                    data-checked={model.series === current?.series}
+                    onSelect={() => select(model.series)}
                   >
                     {showIcon && <AiProviderIcon provider={model.provider} />}
                     {modelRow(model)}
@@ -443,7 +437,7 @@ export const ModelPicker = () => {
                 efforts={activeModel.efforts}
                 options={optionsOf(activeModel)}
                 price={activeModel.price}
-                onChange={(option) => setOption(activeModel.id, option)}
+                onChange={(option) => setOption(activeModel.series, option)}
                 onLeave={() => searchRef.current?.focus()}
               />
             )}
