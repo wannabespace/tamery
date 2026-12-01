@@ -49,7 +49,8 @@
     "build": "tsdown",
     "check-types": "bun check",
     "prepack": "pnpm run build",
-    "test": "bun test"
+    "test": "bun test",
+    "test:pack": "rm -rf smoke && pnpm pack --out smoke/drizzle-effect.tgz && cp scripts/smoke.ts smoke && cd smoke && npm init -y > /dev/null && npm pkg set type=module && npm install --no-audit --no-fund ./drizzle-effect.tgz drizzle-orm@rc effect pg && node smoke.ts"
   },
   "devDependencies": {
     "@types/pg": "catalog:",

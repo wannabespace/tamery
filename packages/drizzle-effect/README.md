@@ -153,11 +153,14 @@ Tests need Postgres at `TEST_DATABASE_URL` (default `postgres://postgres:postgre
 ```sh
 pnpm test
 pnpm build
+pnpm test:pack
 ```
+
+`test:pack` packs the tarball, installs it with `drizzle-orm@rc effect pg` into a throwaway npm project (`smoke/`), and runs [`scripts/smoke.ts`](./scripts/smoke.ts) there against the same Postgres: a query, a committed and a rolled-back transaction, and `databaseError` on a unique violation.
 
 Another engine gets its own folder and entry: `src/<engine>/index.ts`, listed in `tsdown.config.ts`, `exports` and `publishConfig.exports` as `./<engine>`.
 
-Publish with `pnpm publish`: it builds `dist` and swaps `exports` for the `publishConfig` paths. `npm publish` would ship the source paths. A release bumps `version` on `main`, then runs the **Build and publish drizzle-effect** workflow by hand (Actions → Run workflow); it type-checks, tests and builds first and publishes through npm trusted publishing with provenance.
+Publish with `pnpm publish`: it builds `dist` and swaps `exports` for the `publishConfig` paths. `npm publish` would ship the source paths. A release bumps `version` on `main`, then runs the **Build and publish drizzle-effect** workflow by hand (Actions → Run workflow); it type-checks, runs this package's and `apps/api`'s tests on Postgres 18 (failing on any skipped test), builds, runs `test:pack` and publishes through npm trusted publishing with provenance.
 
 ## License
 

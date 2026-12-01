@@ -26,8 +26,12 @@ jobs:
           --health-timeout 5s
           --health-retries 10
 
+    env:
+      TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/tamery_test
+
     defaults:
       run:
+        shell: bash
         working-directory: packages/drizzle-effect
 
     steps:
@@ -50,9 +54,15 @@ jobs:
 
       - run: pnpm run check-types
 
+      # WARN: bun test passes with skipped tests. The only skips are the TLS-terminator tests on a TLS test database, and this one has no TLS.
+      - run: pnpm run test 2>&1 | tee "$RUNNER_TEMP/test.log" && ! grep -E '^ [0-9]+ skip$' "$RUNNER_TEMP/test.log"
+
       - run: pnpm run test
+        working-directory: apps/api
 
       - run: pnpm run build
+
+      - run: pnpm run test:pack
 
       # Trusted publishing (OIDC through `id-token: write`), so no token: the npm package names this workflow as its
       # trusted publisher. `pnpm publish`, never `npm publish`: only pnpm swaps `exports` for `publishConfig.exports`.
