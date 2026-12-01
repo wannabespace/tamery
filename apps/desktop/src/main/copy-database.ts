@@ -274,10 +274,10 @@ export const copyDatabase = Effect.fn(function* copyDatabase(
   restore.child.stdin.write(
     [
       // WARN(engine): Not PGOPTIONS, as PgBouncer refuses the startup `options` parameter.
-      // WARN(race): Before BEGIN, or a rollback resets them and the server keeps a dead client's locks for hours.
       'SET tcp_keepalives_idle = 10;',
       'SET tcp_keepalives_interval = 5;',
       'SET tcp_keepalives_count = 3;',
+      // WARN(race): After the keepalives, or a rollback resets them and the server keeps a dead client's locks for hours.
       'BEGIN;',
       ...Array.from(
         new Set(tables.map(({ schema }) => schema)),

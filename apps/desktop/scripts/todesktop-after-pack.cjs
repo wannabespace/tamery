@@ -10,7 +10,6 @@ const { promisify } = require('node:util')
 
 const run = promisify(execFile)
 
-// WARN(engine): Must stay afterPack, before signing, as a notarized app refuses an unsigned tool.
 // WARN(sync): Sync with `<resources>/postgres/bin` in `src/main/copy-database.ts`.
 const VERSION = '18.6-1'
 
@@ -73,6 +72,7 @@ const sha256 = async (file) => {
   return hash.digest('hex')
 }
 
+// WARN(engine): Must stay afterPack, before signing, as a notarized app refuses an unsigned tool.
 module.exports = async function toDesktopAfterPack({
   appOutDir,
   arch,

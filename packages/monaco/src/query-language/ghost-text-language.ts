@@ -14,6 +14,7 @@ export const neighbourhood = <T extends { terminatorEnd: number }>(
   }
   return {
     end: statements[index + 1]?.terminatorEnd ?? length,
+    // WARN(contract): `index - 2`, so comments leading into the previous statement come along.
     start: statements[index - 2]?.terminatorEnd ?? 0,
   }
 }

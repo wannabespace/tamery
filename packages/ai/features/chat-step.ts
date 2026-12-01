@@ -91,6 +91,7 @@ const dataPartText = (part: DataUIPart<ChatDataParts>) => {
 
 const FILE_TOKENS = 1500
 
+// WARN(engine): A file's data URL is base64, so counting it as text would drop the whole history to fit one screenshot.
 export const estimateTokens = (message: AppUIMessage) =>
   message.parts.reduce(
     (sum, part) =>
