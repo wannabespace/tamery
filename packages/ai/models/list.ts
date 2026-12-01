@@ -73,6 +73,7 @@ export const chatModels = [
   },
   {
     id: 'openai/gpt-6-luna',
+    cheap: true,
     context: 1_050_000,
     name: 'GPT-6 Luna',
     provider: 'OpenAI',
@@ -257,6 +258,14 @@ export const chatModelPick = Schema.toStandardSchemaV1(
 )
 
 export type ChatModelPick = typeof chatModelPick.Type
+
+/** WARN(contract): Removed ids live on in localStorage (`chat-model`, its options, recents); a removed id missing here silently turns a saved pick into Auto. */
+export const RENAMED_CHAT_MODELS: Partial<Record<string, ChatModelId>> = {
+  'deepseek/deepseek-v4.1-flash': 'deepseek/deepseek-v4.1-flash-1017',
+  'openai/gpt-6.1-sol': 'openai/gpt-6.2-sol',
+  'openai/gpt-6.1-sol-pro': 'openai/gpt-6.2-sol-pro',
+  'qwen/qwen3.8-max-0902': 'qwen/qwen4-max',
+}
 
 /** WARN(contract): One model id runs on every provider serving its maker (`AI_KEY_PROVIDERS`, an agent's `family`); OpenRouter and Tamery serve all, an endpoint only Auto. */
 export const servesModel = (

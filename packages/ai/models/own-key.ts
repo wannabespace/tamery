@@ -97,6 +97,7 @@ const openaiModels = (apiKey: string): ProviderModels => {
   const openai = createOpenAI({ apiKey })
   return {
     chat: (id) => {
+      // WARN(contract): A `-pro` id runs its base model in pro reasoning mode; a real OpenAI id ending in `-pro` in `chatModels` would silently run as its base.
       const model = openai(bareId(id).replace(/-pro$/u, ''))
       return id.endsWith('-pro')
         ? wrapLanguageModel({

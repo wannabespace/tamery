@@ -6,6 +6,7 @@ import {
   chatModels,
   chatModelVariations,
   DEFAULT_CHAT_MODEL,
+  RENAMED_CHAT_MODELS,
   resolveChatEffort,
   resolveCompactAt,
   AUTO_MODEL,
@@ -102,4 +103,12 @@ describe('servesModel', () => {
       servesPick({ family: null, kind: 'endpoint' }, DEFAULT_CHAT_MODEL)
     ).toBe(false)
   })
+})
+
+it('renames only removed models, each to a current one', () => {
+  const ids: string[] = chatModels.map(({ id }) => id)
+  for (const [removed, current] of Object.entries(RENAMED_CHAT_MODELS)) {
+    expect(ids).not.toContain(removed)
+    expect(ids.some((id) => id === current)).toBe(true)
+  }
 })

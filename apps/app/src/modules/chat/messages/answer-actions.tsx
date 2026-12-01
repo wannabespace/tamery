@@ -43,7 +43,7 @@ export const AnswerActions = ({
   const { fellBackFrom, finishedAt, model, provider, startedAt } =
     message.metadata ?? {}
   const [rating, setRating] = useState(message.metadata?.rating)
-  const modelName = chatModels.find(({ id }) => id === model)?.name
+  const modelName = chatModels.find(({ id }) => id === model)?.name ?? model
   const rate = (pressed: 'down' | 'up') => {
     const next = pressed === rating ? undefined : pressed
     const { rating: _, ...metadata } = message.metadata ?? {}

@@ -1,6 +1,6 @@
 import type { AppUIMessage } from '@tamery/ai/message'
 import {
-  chatModelVariations,
+  chatModels,
   ENDPOINT_CONTEXT,
   getCompactAt,
   MIN_COMPACT_AT,
@@ -83,10 +83,12 @@ export const ContextMeter = ({
     (message) => message.role === 'assistant' && message.metadata?.context
   )
   const { context = 0, model } = answer?.metadata ?? {}
-  if (!context) {
+  const window = model
+    ? chatModels.find(({ id }) => id === model)?.context
+    : ENDPOINT_CONTEXT
+  if (!context || !window) {
     return null
   }
-  const window = model ? chatModelVariations(model).context : ENDPOINT_CONTEXT
   const limit = getCompactAt(window, null)
   const threshold = getCompactAt(
     window,
