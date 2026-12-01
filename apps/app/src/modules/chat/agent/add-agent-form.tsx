@@ -1,4 +1,3 @@
-import type { AgentPreset } from '@tamery/shared/ai-provider'
 import { getAgentFamily } from '@tamery/shared/ai-provider'
 import { Alert, AlertDescription } from '@tamery/ui/components/alert'
 import { Button } from '@tamery/ui/components/button'
@@ -17,11 +16,9 @@ import { Effect } from 'effect'
 import { z } from 'zod'
 
 import { refreshAi } from '~/core/settings/refresh-ai'
-import { orpc } from '~/lib/orpc'
 import { posthog } from '~/lib/posthog'
-import { queryClient } from '~/lib/query-client'
 
-import { agentsQuery } from './agents'
+import { addAgent } from './agents'
 
 const FORM_ID = 'add-agent-form'
 
@@ -30,56 +27,24 @@ const schema = z.object({
   name: z.string().regex(/\S/u, { error: 'Name the agent.' }),
 })
 
-const addAgent = Effect.fn(function* addAgent(
-  value: { command: string; name: string },
-  preset?: AgentPreset
-) {
-  const acp = window.electron?.acp
-  if (!acp) {
-    return
-  }
-  const words = value.command.trim().split(/\s+/u)
-  const [command = '', ...args] = words
-  const name = value.name.trim()
-  const agents = yield* Effect.promise(() =>
-    preset ? acp.addPreset(preset.name) : acp.add({ args, command, name })
-  )
-  const added = agents?.at(-1)
-  if (!agents || !added) {
-    return agents
-  }
-  yield* Effect.promise(() =>
-    orpc.account.aiProviders.add.call({
-      agentId: added.id,
-      family: preset?.family ?? getAgentFamily(words),
-      kind: 'agent',
-      name,
-    })
-  ).pipe(
-    // WARN(security): A command the list never got would run code with no row to show or remove it.
-    Effect.onError(() =>
-      Effect.tryPromise(() => acp.remove(added.id)).pipe(Effect.ignore)
-    )
-  )
-  queryClient.setQueryData(agentsQuery.queryKey, agents)
-  return agents
-})
-
-export const AddAgentForm = ({
-  onAdded,
-  preset,
-}: {
-  onAdded: () => void
-  preset?: AgentPreset
-}) => {
+export const AddAgentForm = ({ onAdded }: { onAdded: () => void }) => {
   const { error, isPending, mutate } = useMutation({
-    mutationFn: (value: { command: string; name: string }) =>
-      Effect.runPromise(addAgent(value, preset)),
+    mutationFn: (value: { command: string; name: string }) => {
+      const words = value.command.trim().split(/\s+/u)
+      const [command = '', ...args] = words
+      const name = value.name.trim()
+      return Effect.runPromise(
+        addAgent((acp) => acp.add({ args, command, name }), {
+          family: getAgentFamily(words),
+          name,
+        })
+      )
+    },
     onSettled: (agents, failure) => {
       if (agents !== null) {
         posthog.capture('ai_provider_added', {
           kind: 'agent',
-          preset: preset?.id ?? null,
+          preset: null,
           success: !failure,
         })
       }
@@ -92,7 +57,7 @@ export const AddAgentForm = ({
     },
   })
   const form = useAppForm({
-    defaultValues: { command: preset?.command ?? '', name: preset?.name ?? '' },
+    defaultValues: { command: '', name: '' },
     onSubmit: ({ value }) => mutate(value),
     validators: { onChange: schema, onMount: schema },
   })
@@ -100,52 +65,45 @@ export const AddAgentForm = ({
   return (
     <>
       <DialogHeader>
-        <DialogTitle>
-          {preset ? `Add ${preset.name}` : 'Add an agent'}
-        </DialogTitle>
+        <DialogTitle>Add an agent</DialogTitle>
         <DialogDescription>
-          {preset
-            ? `Tamery starts ${preset.name} on this computer when you chat with it, with access to your files and credentials. It stays on this computer.`
-            : 'Tamery starts the command on this computer when you chat with the agent, and asks you to confirm it first. It stays on this computer.'}
+          Tamery starts the command on this computer when you chat with the
+          agent, and asks you to confirm it first. It stays on this computer.
         </DialogDescription>
       </DialogHeader>
       <Form id={FORM_ID} form={form}>
         <div className="flex flex-col gap-3">
-          {!preset && (
-            <>
-              <form.AppField name="name">
-                {(field) => (
-                  <field.Field>
-                    <field.Label>Name</field.Label>
-                    <field.Input
-                      autoFocus
-                      autoComplete="off"
-                      placeholder="Claude Code"
-                      data-mask
-                    />
-                  </field.Field>
+          <form.AppField name="name">
+            {(field) => (
+              <field.Field>
+                <field.Label>Name</field.Label>
+                <field.Input
+                  autoFocus
+                  autoComplete="off"
+                  placeholder="Claude Code"
+                  data-mask
+                />
+              </field.Field>
+            )}
+          </form.AppField>
+          <form.AppField name="command">
+            {(field) => (
+              <field.Field>
+                <field.Label>Command</field.Label>
+                <field.Input
+                  autoComplete="off"
+                  spellCheck={false}
+                  placeholder="npx @agentclientprotocol/claude-agent-acp"
+                  data-mask
+                />
+                {field.state.value.trim().startsWith('npx ') && (
+                  <FieldDescription>
+                    Needs Node.js on this computer, which brings npx.
+                  </FieldDescription>
                 )}
-              </form.AppField>
-              <form.AppField name="command">
-                {(field) => (
-                  <field.Field>
-                    <field.Label>Command</field.Label>
-                    <field.Input
-                      autoComplete="off"
-                      spellCheck={false}
-                      placeholder="npx @agentclientprotocol/claude-agent-acp"
-                      data-mask
-                    />
-                    {field.state.value.trim().startsWith('npx ') && (
-                      <FieldDescription>
-                        Needs Node.js on this computer, which brings npx.
-                      </FieldDescription>
-                    )}
-                  </field.Field>
-                )}
-              </form.AppField>
-            </>
-          )}
+              </field.Field>
+            )}
+          </form.AppField>
           {error && (
             <Alert variant="destructive">
               <AlertDescription className="wrap-anywhere">

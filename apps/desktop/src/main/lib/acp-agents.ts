@@ -88,9 +88,9 @@ export const addAgent = Effect.fn(function* addAgent(
   return saveAgent(agent)
 })
 
-// WARN(security): A preset's command is looked up here by name, never taken from the renderer, which is why it needs no confirmation.
-export const addPreset = Effect.fn(function* addPreset(name: string) {
-  const preset = AGENT_PRESETS.find((item) => item.name === name)
+// WARN(security): A preset's command is looked up here by id, never taken from the renderer, which is why it needs no confirmation.
+export const addPreset = Effect.fn(function* addPreset(id: string) {
+  const preset = AGENT_PRESETS.find((item) => item.id === id)
   if (!preset) {
     return yield* new AcpFailed({ message: 'Unknown agent.' })
   }

@@ -4,7 +4,7 @@ import {
   Refresh01Icon,
 } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
-import type { AgentPreset } from '@tamery/shared/ai-provider'
+import type { AgentPreset, AiKeyProvider } from '@tamery/shared/ai-provider'
 import {
   AGENT_PRESETS,
   AI_KEY_PROVIDERS,
@@ -29,14 +29,15 @@ import {
 } from '@tamery/ui/components/dialog'
 import { AiProviderIcon } from '@tamery/ui/components/icons/ai-provider-icon'
 import { Spinner } from '@tamery/ui/components/spinner'
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import type { ReactNode } from 'react'
 import { useRef, useState } from 'react'
 
 import type { AiProvider } from '~/core/user/ai-providers'
-import { posthog } from '~/lib/posthog'
+import { queryClient } from '~/lib/query-client'
 import { AddAgentForm } from '~/modules/chat/agent/add-agent-form'
+import { AddPresetStep } from '~/modules/chat/agent/add-preset-step'
 import { unavailablePresetsQuery } from '~/modules/chat/agent/agents'
 
 import type { KeyKind } from './ai-key-form'
@@ -48,10 +49,18 @@ interface ProviderChoice {
   choice: Choice
   group: (typeof GROUPS)[number]
   icon: ReactNode
+  keywords: string
   name: string
 }
 
 const GROUPS = ['API key', 'Coding agent', 'Other'] as const
+
+const KEY_KEYWORDS: Record<AiKeyProvider, string> = {
+  anthropic: 'Claude',
+  google: 'Gemini',
+  openai: 'GPT',
+  openrouter: 'Claude GPT Gemini',
+}
 
 export const providerChoices = (providers: AiProvider[]): ProviderChoice[] => {
   const isAdded = (kind: string) =>
@@ -63,6 +72,7 @@ export const providerChoices = (providers: AiProvider[]): ProviderChoice[] => {
         choice: { kind },
         group: 'API key' as const,
         icon: <AiProviderIcon provider={name} />,
+        keywords: KEY_KEYWORDS[kind],
         name,
       })),
     ...(window.electron
@@ -71,12 +81,14 @@ export const providerChoices = (providers: AiProvider[]): ProviderChoice[] => {
             choice: { kind: 'agent' as const, preset },
             group: 'Coding agent' as const,
             icon: <AiProviderIcon provider={preset.family} />,
+            keywords: 'ACP',
             name: preset.name,
           })),
           {
             choice: { kind: 'agent' as const },
             group: 'Coding agent' as const,
             icon: <HugeiconsIcon icon={AiNetworkIcon} strokeWidth={2} />,
+            keywords: 'ACP',
             name: 'Custom agent',
           },
         ]
@@ -88,6 +100,7 @@ export const providerChoices = (providers: AiProvider[]): ProviderChoice[] => {
             choice: { kind: 'endpoint' as const },
             group: 'Other' as const,
             icon: <HugeiconsIcon icon={ApiIcon} strokeWidth={2} />,
+            keywords: 'OpenAI-compatible',
             name: CUSTOM_ENDPOINT,
           },
         ]),
@@ -138,16 +151,20 @@ export const AddProviderDialog = ({
   const [search, setSearch] = useState('')
   const [highlighted, setHighlighted] = useState('')
   const reduceMotion = useReducedMotion()
-  const {
-    data: unavailable = {},
-    isFetching,
-    refetch,
-  } = useQuery({
+  const { data: unavailable = {}, isPending } = useQuery({
     ...unavailablePresetsQuery,
     enabled: open && !!window.electron,
   })
+  const recheck = useMutation({
+    meta: { event: 'ai_agents_rechecked' },
+    mutationFn: async () =>
+      queryClient.setQueryData(
+        unavailablePresetsQuery.queryKey,
+        (await window.electron?.acp.detect(true)) ?? {}
+      ),
+  })
   const choices = all.filter((item) =>
-    matchesSearch(search, item.name, item.group)
+    matchesSearch(search, item.name, item.group, item.keywords)
   )
   const canRecheck = Object.keys(unavailable).length > 0
   const rows = [
@@ -191,7 +208,10 @@ export const AddProviderDialog = ({
         }
       }}
     >
-      <DialogContent finalFocus={finalFocus}>
+      <DialogContent
+        finalFocus={finalFocus}
+        className="flex max-h-[calc(100svh-2rem)] flex-col"
+      >
         <AnimatePresence
           initial={false}
           mode="popLayout"
@@ -208,14 +228,17 @@ export const AddProviderDialog = ({
               duration: reduceMotion ? 0 : 0.16,
               ease: [0.32, 0.72, 0, 1],
             }}
-            className="grid gap-4"
+            className="flex min-h-0 flex-col gap-4"
           >
-            {choice?.kind === 'agent' && (
-              <AddAgentForm
-                preset={choice.preset}
-                onAdded={closeFrom(choice)}
-              />
-            )}
+            {choice?.kind === 'agent' &&
+              (choice.preset ? (
+                <AddPresetStep
+                  preset={choice.preset}
+                  onAdded={closeFrom(choice)}
+                />
+              ) : (
+                <AddAgentForm onAdded={closeFrom(choice)} />
+              ))}
             {choice && choice.kind !== 'agent' && (
               <AiKeyForm
                 kind={choice.kind}
@@ -245,7 +268,7 @@ export const AddProviderDialog = ({
                     value={search}
                     onValueChange={setSearch}
                   />
-                  <CommandList className="h-[min(28rem,calc(100svh-16rem))] max-h-none">
+                  <CommandList className="h-112 max-h-none">
                     <CommandEmpty>No providers found</CommandEmpty>
                     {GROUPS.map((group) => {
                       const items = choices.filter(
@@ -255,30 +278,27 @@ export const AddProviderDialog = ({
                         items.length > 0 && (
                           <CommandGroup key={group} heading={group}>
                             {items.map((item) => {
-                              const isPreset =
-                                item.choice.kind === 'agent' &&
-                                !!item.choice.preset
-                              const reason = isPreset
-                                ? unavailable[item.name]
-                                : null
+                              const preset =
+                                item.choice.kind === 'agent'
+                                  ? item.choice.preset
+                                  : undefined
+                              const reason = preset && unavailable[preset.id]
                               return (
                                 <CommandItem
                                   key={item.name}
                                   ref={rowRef(item.name)}
                                   value={item.name}
-                                  disabled={
-                                    isPreset && (isFetching || !!reason)
-                                  }
+                                  disabled={!!preset && (isPending || !!reason)}
                                   onSelect={() => show(item.choice)}
                                 >
                                   {item.icon}
                                   <span className="min-w-0 truncate">
                                     {item.name}
                                   </span>
-                                  {isPreset && isFetching && (
+                                  {preset && isPending && (
                                     <Spinner className="ml-auto" />
                                   )}
-                                  {reason && !isFetching && (
+                                  {reason && (
                                     <CommandShortcut className="truncate">
                                       {reason}
                                     </CommandShortcut>
@@ -290,17 +310,17 @@ export const AddProviderDialog = ({
                               <CommandItem
                                 ref={rowRef(CHECK_AGAIN)}
                                 value={CHECK_AGAIN}
-                                disabled={isFetching}
-                                onSelect={() => {
-                                  posthog.capture('ai_agents_rechecked')
-                                  void refetch()
-                                }}
+                                disabled={recheck.isPending}
+                                onSelect={() => recheck.mutate()}
                               >
                                 <HugeiconsIcon
                                   icon={Refresh01Icon}
                                   strokeWidth={2}
                                 />
                                 {CHECK_AGAIN}
+                                {recheck.isPending && (
+                                  <Spinner className="ml-auto" />
+                                )}
                               </CommandItem>
                             )}
                           </CommandGroup>

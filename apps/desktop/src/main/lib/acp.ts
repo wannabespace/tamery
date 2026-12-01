@@ -4,6 +4,7 @@ import {
   Cause,
   Context,
   Deferred,
+  Duration,
   Effect,
   Exit,
   Fiber,
@@ -40,7 +41,10 @@ const CANCEL_TIME = '10 seconds'
 
 const make = Effect.gen(function* makeAcp() {
   const mcp = yield* Mcp
-  const shellEnv = yield* Effect.cached(readShellEnv())
+  const [shellEnv, forgetShellEnv] = yield* Effect.cachedInvalidateWithTTL(
+    readShellEnv(),
+    Duration.infinity
+  )
   const running = yield* FiberMap.make<string>()
   const asks = new Map<
     string,
@@ -119,12 +123,12 @@ const make = Effect.gen(function* makeAcp() {
         cancel(chatId),
         close((key) => key.chatId === chatId)
       ),
-    detect: () =>
-      shellEnv.pipe(
-        Effect.map((env) =>
-          unavailablePresets((program) => hasProgram(program, env))
-        )
-      ),
+    detect: Effect.fn(function* detect(reread: boolean) {
+      if (reread) {
+        yield* forgetShellEnv
+      }
+      return unavailablePresets(yield* hasProgram('npx', yield* shellEnv))
+    }),
     prompt: Effect.fn(function* promptAgent(
       prompt: AcpPrompt,
       event?: IpcMainInvokeEvent
