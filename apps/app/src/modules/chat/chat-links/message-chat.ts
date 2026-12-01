@@ -42,13 +42,6 @@ export const messageChat = Effect.fn(function* messageChat({
       new Error(`No chat has the id "${input.chatId}".`)
     )
   }
-  if (target.agent) {
-    return yield* Effect.fail(
-      new Error(
-        `That chat runs on the user's own agent (${target.agent.name}), so it cannot take a message from another chat.`
-      )
-    )
-  }
   if (target.id === sender.id) {
     return yield* Effect.fail(new Error('A chat cannot message itself.'))
   }

@@ -17,11 +17,11 @@ import {
 import { AccountSettings } from '~/modules/account/account-settings'
 import { PlanSettings } from '~/modules/account/plan-settings'
 import { SecuritySettings } from '~/modules/account/security-settings'
-import { AgentsSettings } from '~/modules/chat/agent/agents-settings'
 import { MachineSettings } from '~/modules/machine/machine-settings'
 import { McpSettings } from '~/modules/mcp/mcp-settings'
 
 import { AiSettings } from './ai'
+import { ProvidersSettings } from './ai-providers'
 import { AppearanceSettings } from './appearance'
 import { GeneralSettings } from './general'
 import { KeyboardSettings } from './keyboard'
@@ -85,18 +85,37 @@ export const settingsSections = [
     slug: 'security',
   },
   {
-    component: AiSettings,
+    component: ProvidersSettings,
     group: 'Account',
-    icon: AiMagicIcon,
-    label: 'AI',
+    icon: AiNetworkIcon,
+    label: 'Providers',
     keywords: [
-      'Providers',
+      'AI providers',
       'Your own key',
       'API key',
       'Anthropic',
       'OpenAI',
       'Google',
       'OpenRouter',
+      'Custom endpoint',
+      'OpenAI-compatible',
+      'Coding agent',
+      'Agent Client Protocol',
+      'ACP',
+      'Claude Code',
+      'Gemini CLI',
+      'Tamery credits',
+      'Fallback',
+      'Order',
+    ],
+    slug: 'providers',
+  },
+  {
+    component: AiSettings,
+    group: 'Account',
+    icon: AiMagicIcon,
+    label: 'AI',
+    keywords: [
       'Compact at',
       'Dictation model',
       'AI credits',
@@ -174,21 +193,6 @@ export const settingsSections = [
             'Access',
           ],
           slug: 'mcp',
-        },
-        {
-          component: AgentsSettings,
-          group: 'App',
-          icon: AiNetworkIcon,
-          label: 'Agents',
-          keywords: [
-            'Your agents',
-            'Add an agent',
-            'Agent Client Protocol',
-            'ACP',
-            'Claude Code',
-            'Gemini CLI',
-          ],
-          slug: 'agents',
         },
       ]
     : []),

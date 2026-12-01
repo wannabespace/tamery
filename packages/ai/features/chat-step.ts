@@ -1,30 +1,37 @@
+import type { AiProviderStatus } from '@tamery/shared/ai-provider'
 import type { ConnectionType } from '@tamery/shared/enums/connection-type'
 import { UNTRUSTED_DATA_NOTE } from '@tamery/shared/mcp'
+import { noop } from '@tamery/shared/utils'
 import type { DataUIPart, TelemetryOptions } from 'ai'
 import {
+  APICallError,
   convertToModelMessages,
   smoothStream,
   streamText,
   toUIMessageStream,
+  wrapLanguageModel,
 } from 'ai'
+import type { LanguageModel, ModelRetryContext } from 'ai-retry'
+import { isErrorAttempt } from 'ai-retry'
+import { createRetryableModel } from 'ai-retry/language-model'
 import { Effect } from 'effect'
 import { v7 } from 'uuid'
 
 import type { AgentBudget } from '../limits'
 import type { AppUIMessage } from '../message'
 import { isRelayed } from '../message'
-import type { ChatEffort, ChatModelId } from '../models/list'
 import {
   chatModelVariations,
   DEFAULT_CHAT_MODEL,
-  resolveChatEffort,
+  ENDPOINT_CONTEXT,
 } from '../models/list'
-import type { PayingKey } from '../models/own-key'
+import type { ChatProvider } from '../models/own-key'
 import { chatModelFor } from '../models/own-key'
 import type { SchemaNoteText } from '../schema-notes'
 import { formatSchemaNotes } from '../schema-notes'
 import type { ChatDataParts } from '../tools'
 import { chatTools } from '../tools'
+import type { ChatCandidate } from './auto-model'
 import { section } from './prompt'
 
 interface ChatConnection {
@@ -121,23 +128,29 @@ const dataPartText = (part: DataUIPart<ChatDataParts>) => {
 const FILE_TOKENS = 1500
 
 // WARN(engine): A file's data URL is base64, so counting it as text would drop the whole history to fit one screenshot.
+const estimatePartTokens = (part: { type: string }) =>
+  part.type === 'file' ? FILE_TOKENS : JSON.stringify(part).length / 4
+
 export const estimateTokens = (message: AppUIMessage) =>
-  message.parts.reduce(
-    (sum, part) =>
-      sum +
-      (part.type === 'file' ? FILE_TOKENS : JSON.stringify(part).length / 4),
-    0
-  )
+  message.parts.reduce((sum, part) => sum + estimatePartTokens(part), 0)
+
+const estimatePromptTokens = (message: {
+  content: string | readonly { type: string }[]
+}) =>
+  typeof message.content === 'string'
+    ? message.content.length / 4
+    : message.content.reduce((sum, part) => sum + estimatePartTokens(part), 0)
 
 /** WARN(engine): Providers expect the transcript to open with a user turn. */
-const fitContext = (messages: AppUIMessage[], budget: number) => {
-  let total = messages.reduce(
-    (sum, message) => sum + estimateTokens(message),
-    0
-  )
+const fitContext = <M extends { role: string }>(
+  messages: M[],
+  budget: number,
+  estimate: (message: M) => number
+) => {
+  let total = messages.reduce((sum, message) => sum + estimate(message), 0)
   let start = 0
   while (total > budget && start < messages.length - 1) {
-    total -= estimateTokens(messages[start] as AppUIMessage)
+    total -= estimate(messages[start] as M)
     start += 1
   }
   if (start === 0) {
@@ -164,19 +177,48 @@ const PROMPT_CACHE = {
 
 export interface ChatStepInput {
   abortSignal?: AbortSignal
+  /** WARN(contract): Asked before a fallback runs; `false` skips it, as when Tamery has no free paid slot. */
+  admit?: (provider: ChatProvider) => Effect.Effect<boolean>
   auto?: boolean
-  effort?: ChatEffort
+  candidates: readonly [ChatCandidate, ...ChatCandidate[]]
   fast?: boolean
+  fellBackFrom?: string[]
   isSubagent?: boolean
-  key: PayingKey
   summary?: string
   connection: ChatConnection
   limits: AgentBudget
   messages: AppUIMessage[]
-  model?: ChatModelId
   onEnd: (message: AppUIMessage) => Effect.Effect<void>
   onError: (error: unknown) => string
-  telemetry?: TelemetryOptions
+  onProviderFailed?: (provider: ChatProvider, error: unknown) => void
+  telemetry?: (answering: () => ChatProvider) => TelemetryOptions
+}
+
+/** WARN(contract): The smallest context of the candidates naming a model, so history fits whichever answers; an endpoint fits `ENDPOINT_CONTEXT` on its own attempt only. */
+export const getCandidatesContext = (candidates: readonly ChatCandidate[]) => {
+  const windows = candidates.flatMap(({ model }) =>
+    model ? [chatModelVariations(model).context] : []
+  )
+  return windows.length > 0 ? Math.min(...windows) : ENDPOINT_CONTEXT
+}
+
+const REQUEST_ERRORS = new Set([400, 413, 422])
+
+/** WARN(contract): `null` when the request, not the provider, failed (a malformed or oversized request, a stop): the provider stays as it was. */
+export const getProviderStatus = (error: unknown): AiProviderStatus | null => {
+  if (error instanceof Error && error.name === 'AbortError') {
+    return null
+  }
+  const status = APICallError.isInstance(error) ? error.statusCode : undefined
+  if (status === 401 || status === 403) {
+    return 'invalid'
+  }
+  if (status === 402 || status === 429) {
+    return 'limited'
+  }
+  return status !== undefined && REQUEST_ERRORS.has(status)
+    ? null
+    : 'unavailable'
 }
 
 const stepInstructions = (data: ChatStepInput, capped: boolean) =>
@@ -209,8 +251,71 @@ export const streamChatStep = async (data: ChatStepInput) => {
   const instructions = stepInstructions(data, capped)
   const startedAt = continued?.metadata?.startedAt ?? Date.now()
 
-  const model = data.model ?? DEFAULT_CHAT_MODEL
-  const effort = resolveChatEffort(model, data.effort)
+  const routing = { auto: data.auto ?? false, fast: data.fast ?? false }
+  const toAttempt = (candidate: ChatCandidate) => ({
+    candidate,
+    model: wrapLanguageModel({
+      middleware: {
+        specificationVersion: 'v4',
+        // WARN(engine): An endpoint gets no effort (a strict OpenAI-compatible server refuses `reasoning_effort`) and trims the prompt to its own window.
+        transformParams: ({ params }) =>
+          Promise.resolve(
+            candidate.model
+              ? {
+                  ...params,
+                  providerOptions: {
+                    ...params.providerOptions,
+                    openrouter: {
+                      ...params.providerOptions?.openrouter,
+                      reasoning: { effort: candidate.effort },
+                    },
+                  },
+                  reasoning: candidate.effort,
+                }
+              : {
+                  ...params,
+                  prompt: [
+                    ...params.prompt.filter(({ role }) => role === 'system'),
+                    ...fitContext(
+                      params.prompt.filter(({ role }) => role !== 'system'),
+                      ENDPOINT_CONTEXT,
+                      estimatePromptTokens
+                    ),
+                  ],
+                }
+          ),
+      },
+      model: chatModelFor(
+        candidate.model ?? DEFAULT_CHAT_MODEL,
+        routing,
+        candidate.provider.key
+      ),
+    }),
+  })
+  const [primary, ...rest] = data.candidates
+  const first = toAttempt(primary)
+  const fallbacks = rest.map(toAttempt)
+  const attempts = [first, ...fallbacks]
+  let answering = first.candidate
+  const fellBackFrom = new Set(data.fellBackFrom)
+  const candidateOf = (model: unknown) =>
+    attempts.find((attempt) => attempt.model === model)?.candidate ??
+    first.candidate
+  // WARN(engine): Each fallback runs once, by row: OpenRouter and Tamery serving one model share ai-retry's provider and model id, which would count as one already tried.
+  const retries = fallbacks.map((attempt) => {
+    let tried = false
+    return async ({ current }: ModelRetryContext<LanguageModel>) => {
+      if (tried || !isErrorAttempt(current)) {
+        return
+      }
+      tried = true
+      return (await Effect.runPromise(
+        data.admit?.(attempt.candidate.provider) ?? Effect.succeed(true)
+      ))
+        ? { maxAttempts: attempts.length, model: attempt.model }
+        : undefined
+    }
+  })
   const tools = getTools(data)
   const result = streamText({
     abortSignal: data.abortSignal,
@@ -221,22 +326,29 @@ export const streamChatStep = async (data: ChatStepInput) => {
       role: 'system',
     },
     messages: await toModelMessages(
-      fitContext(data.messages, chatModelVariations(model).context)
+      fitContext(
+        data.messages,
+        getCandidatesContext(data.candidates),
+        estimateTokens
+      )
     ),
-    model: chatModelFor(
-      model,
-      { auto: data.auto ?? false, fast: data.fast ?? false },
-      data.key
-    ),
-    providerOptions: {
-      anthropic: PROMPT_CACHE.anthropic,
-      openrouter: {
-        ...PROMPT_CACHE.openrouter,
-        reasoning: { effort },
+    model: createRetryableModel({
+      model: first.model,
+      onError: ({ current }) => {
+        const failed = candidateOf(current.model)
+        fellBackFrom.add(failed.provider.name)
+        data.onProviderFailed?.(failed.provider, current.error)
       },
-    },
-    reasoning: effort,
-    telemetry: data.telemetry,
+      onRetry: ({ current }) => {
+        answering = candidateOf(current.model)
+      },
+      reset: 'never',
+      retries,
+    }),
+    // WARN(security): By default streamText logs the whole provider error, a custom endpoint's address included; `onError` of the UI stream logs it redacted.
+    onError: noop,
+    providerOptions: PROMPT_CACHE,
+    telemetry: data.telemetry?.(() => answering.provider),
     toolChoice: capped ? 'none' : 'auto',
     tools,
   })
@@ -248,9 +360,17 @@ export const streamChatStep = async (data: ChatStepInput) => {
         ? {
             capped,
             context: part.totalUsage.inputTokens,
-            effort,
+            effort: answering.effort,
+            fellBackFrom: [...fellBackFrom].filter(
+              (name) => name !== answering.provider.name
+            ),
             finishedAt: Date.now(),
-            model,
+            model: answering.model ?? undefined,
+            provider: {
+              id: answering.provider.id,
+              kind: answering.provider.kind,
+              name: answering.provider.name,
+            },
             startedAt,
             tokens: tokens + (part.totalUsage.totalTokens ?? 0),
           }

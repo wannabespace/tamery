@@ -3,7 +3,7 @@ import '@orpc/effect/extensions/schema'
 import { beforeEach, expect, mock, test } from 'bun:test'
 
 import { call, os } from '@orpc/server'
-import { Effect, Layer, ManagedRuntime } from 'effect'
+import { Context, Effect, Layer, ManagedRuntime } from 'effect'
 
 import { permissions } from '~/orpc/permissions'
 import { Db } from '~/platform/db'
@@ -13,6 +13,8 @@ mock.module('~/orpc', () => ({
   aiPermissionsMiddleware: passThrough,
   orpc: os.$context<{ user: { id: string } }>(),
 }))
+const AiProviders = Context.Service<never, never>()('billing/AiProviders')
+mock.module('~/modules/billing', () => ({ AiProviders }))
 mock.module('../../publishers', () => ({
   chatsMessagesPartsPublisher: {},
   chatsMessagesPublisher: {},
@@ -24,6 +26,7 @@ const { ChatSession } = await import('../../session')
 const { saveAgentTurn } = await import('./save-agent-turn')
 
 const writes: unknown[] = []
+const recordStatus = mock(() => Effect.void)
 const services = await ManagedRuntime.make(
   Layer.mergeAll(
     Layer.succeed(Db, {
@@ -39,23 +42,32 @@ const services = await ManagedRuntime.make(
       truncateFrom: () => Effect.sync(() => writes.push('truncate')),
     } as never),
     Layer.succeed(ChatSession, { ensureChat: () => Effect.void } as never),
+    Layer.succeed(AiProviders, { recordStatus } as never),
     permissions.layer({ ai: { chat: { use: true } } } as never)
   )
 ).context()
+
+const agent = {
+  id: '0190a000-0000-7000-8000-000000000003',
+  name: 'Claude Code',
+}
 
 const save = (messages: unknown[]) =>
   call(
     saveAgentTurn,
     {
-      agent: {
-        id: '0190a000-0000-7000-8000-000000000003',
-        name: 'Claude Code',
-      },
       chatId: '0190a000-0000-7000-8000-000000000001',
       connectionResourceId: '0190a000-0000-7000-8000-000000000002',
       messages: messages as never,
+      providerId: agent.id,
     },
-    { context: { 'effect/context': services, user: { id: 'user' } } as never }
+    {
+      context: {
+        aiProviders: [{ ...agent, kind: 'agent', status: null }],
+        'effect/context': services,
+        user: { id: 'user' },
+      } as never,
+    }
   )
 
 const asked = {
@@ -67,9 +79,10 @@ const asked = {
 
 beforeEach(() => {
   writes.length = 0
+  recordStatus.mockClear()
 })
 
-test("an agent's turn keeps only its timing, written in one transaction", async () => {
+test("an agent's turn keeps only its timing and the agent that answered, written in one transaction", async () => {
   await save([
     asked,
     {
@@ -83,10 +96,21 @@ test("an agent's turn keeps only its timing, written in one transaction", async 
   expect(writes).toEqual([
     'begin',
     'truncate',
-    { ...asked, metadata: { startedAt: 1 } },
-    expect.objectContaining({ metadata: { finishedAt: 2 } }),
+    {
+      ...asked,
+      metadata: { provider: { ...agent, kind: 'agent' }, startedAt: 1 },
+    },
+    expect.objectContaining({
+      metadata: { finishedAt: 2, provider: { ...agent, kind: 'agent' } },
+    }),
     'commit',
   ])
+  expect(recordStatus).toHaveBeenCalledWith(
+    'user',
+    agent.id,
+    null,
+    expect.any(Date)
+  )
 })
 
 test('a turn holding a tool call or a file is refused before anything is written', async () => {
@@ -119,4 +143,5 @@ test('a turn holding a tool call or a file is refused before anything is written
     )
   )
   expect(writes).toEqual([])
+  expect(recordStatus).not.toHaveBeenCalled()
 })

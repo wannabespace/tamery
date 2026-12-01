@@ -4,11 +4,11 @@ description: 'Chat with Claude Code, Gemini CLI or another coding agent in the d
 keywords: ['acp', 'agent client protocol', 'claude code', 'gemini cli']
 ---
 
-The desktop app can run a coding agent you already use as a chat. It speaks the [Agent Client Protocol](https://agentclientprotocol.com) (ACP), so any agent with an ACP mode works. The agent runs on your computer under your own account and plan, so its chats spend no Tamery AI budget or [AI credits](/account/ai-credits). The chat itself still needs [Pro](/account/plans) or [your own AI key](/account/ai-key), as every Tamery chat does. The web app does not offer it.
+The desktop app can run a coding agent you already use as a chat. It speaks the [Agent Client Protocol](https://agentclientprotocol.com) (ACP), so any agent with an ACP mode works. The agent runs on your computer under your own account and plan, so its answers spend no Tamery AI budget or [AI credits](/account/ai-credits). It is one of your [AI providers](/account/ai-providers), and the web app skips it.
 
 ## Add an agent
 
-1. Open **Settings → Agents** and click **Add agent**.
+1. Open **Settings → Providers**, click **+** and pick **Coding agent**.
 2. Give the agent a name, such as Claude Code.
 3. Enter the command that starts it in ACP mode, then click **Add**.
 4. Tamery shows the exact command it will run and asks you to confirm. Click **Add Agent**.
@@ -20,13 +20,13 @@ The desktop app can run a coding agent you already use as a chat. It speaks the 
 
 Tamery reads your shell's environment once, as a new terminal would set it up, so the agent finds `npx`, `node` and the keys your shell profile or `.zshrc` sets. On Windows, enter the full path of the program. Spaces separate the arguments, so an argument cannot contain a space.
 
-The list stays on this computer: it never syncs to your account or your other devices. To remove an agent, click its trash icon.
+The command stays on this computer: only the agent's name joins your providers, so your other devices show it as **Added on another computer** and skip it. To remove an agent, pick **Remove** in its **⋯** menu. An agent on this computer that is missing from the list, for example one removed on another computer, shows under the list with **Add to list** and a button that removes it from this computer.
 
 ## Chat with it
 
-In a new chat, open the model menu under the message box and pick your agent under **Your agents**. Your first message starts it, and the chat stays with that agent: the menu shows its name and cannot switch the chat to a model. To use a Tamery model again, start a new chat. Only a new chat, before its first message, offers your agents. Tamery's agent cannot message a chat that runs on your agent.
+Agents stay at the top of **Settings → Providers**, and the first one on this computer that is on and serves the model you picked answers: Claude Code serves Anthropic's models, Gemini CLI Google's, Codex OpenAI's, and any other agent **Auto** only. It answers with the model it is set up to use, and the model picker shows the agent's name next to a model it answers. If it fails before its first word, for example because its plan hit a limit or it isn't signed in, the next agent, then the next provider that serves the model, answers the same message. Turn the agent off to have the chat answer elsewhere. A message another chat's agent sends to this chat always runs on Tamery's servers, never on your agent.
 
-The answer streams in as the agent writes it. Its reasoning folds into **Thinking**, its plan shows as a checklist, and each tool it runs, such as reading a file or running a command, shows as a line you can open to see what it returned. The agent gets the text of your messages only, so a chat with your agent offers no attachments, mentions, `!` SQL or approval mode.
+The answer streams in as the agent writes it. Its reasoning folds into **Thinking**, its plan shows as a checklist, and each tool it runs, such as reading a file or running a command, shows as a line you can open to see what it returned. Only a message of plain text goes to the agent: a message with an attached file, a mention, a skill or a statement you ran goes to the next provider in your list.
 
 When the agent asks to do something, such as edit a file or run a command, the chat shows the request with what it would do, such as the files, the new text and the command, and **Allow** and **Decline**. **Allow** lets it do that once; Tamery never picks an agent's "always allow" option. Stopping the chat, closing or reloading the window, or sending a new message declines it. **Auto** approval mode applies only to Tamery's own agent, so every request from your agent waits for you.
 
@@ -38,4 +38,4 @@ When the [MCP server](/mcp/overview) is on and the agent supports it, Tamery giv
 
 The agent runs in your home folder with your files and credentials, and starts with your shell's environment. Besides the MCP access token above, Tamery gives it no session token, device key, connection string or other secret of yours.
 
-Your message is saved to the chat when you send it, and the agent's answer when it finishes, encrypted like any other chat, so the chat shows under **Chats** on your devices. If Tamery cannot save an answer, it says so and offers **Retry**. The agent keeps its own memory of the conversation while Tamery stays open. After 30 minutes without a message, after you quit Tamery, or after you edit a message or retry an answer, your next message starts a new session of the agent, which does not see the earlier messages.
+Your message is saved to the chat when you send it, and the agent's answer when it finishes, encrypted like any other chat, so the chat shows under **Chats** on your devices. If Tamery cannot save an answer, it says so and offers **Retry**. The agent keeps its own memory of the conversation while Tamery stays open, so it doesn't see answers another provider gave. After 30 minutes without a message, after you quit Tamery, or after you edit a message or retry an answer, your next message starts a new session of the agent, which does not see the earlier messages.

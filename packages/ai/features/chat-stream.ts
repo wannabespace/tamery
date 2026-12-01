@@ -159,7 +159,11 @@ const make = Effect.gen(function* makeChatStream() {
               onEnd: data.onFinish,
               onError: (error) => {
                 runSync(logProviderError(`chat stream ${id}`, error))
-                return 'Something went wrong while generating the answer.'
+                return data.candidates.some(
+                  ({ provider }) => provider.kind !== 'tamery'
+                )
+                  ? 'None of your providers could answer. Their status is in Settings → Providers.'
+                  : 'Something went wrong while generating the answer.'
               },
             })
           ).pipe(

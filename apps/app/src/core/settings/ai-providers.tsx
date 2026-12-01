@@ -1,66 +1,200 @@
-import { PlusSignIcon } from '@hugeicons/core-free-icons'
+import { Delete02Icon, PlusSignIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
-import type { AiKeyProvider } from '@tamery/shared/ai-key'
-import { AI_KEY_PROVIDERS } from '@tamery/shared/ai-key'
-import { objectEntries } from '@tamery/shared/utils'
+import type { AiKeyProvider } from '@tamery/shared/ai-provider'
+import { getAgentFamily } from '@tamery/shared/ai-provider'
 import { Button } from '@tamery/ui/components/button'
+import { IconButton } from '@tamery/ui/components/custom/icon-button'
 import {
   SettingsGroup,
   SettingsRow,
 } from '@tamery/ui/components/custom/settings-group'
+import { useMutation, useQuery } from '@tanstack/react-query'
+import { Reorder } from 'motion/react'
 import { useState } from 'react'
 
+import {
+  aiProvidersQueryOptions,
+  hasOwnAiProvider,
+  useAiProviders,
+} from '~/core/user/ai-providers'
+import { orpc } from '~/lib/orpc'
+import { queryClient } from '~/lib/query-client'
+import { AddAgentDialog } from '~/modules/chat/agent/add-agent-dialog'
+import { agentsQuery } from '~/modules/chat/agent/agents'
+
+import type { AddedKind } from './add-ai-provider'
 import { AddProvider } from './add-ai-provider'
 import { AiKeyDialog } from './ai-key-dialog'
-import type { SavedAiKey } from './ai-provider-row'
 import { ProviderRow } from './ai-provider-row'
+import { refreshAi } from './refresh-ai'
 
-export const AiProviders = ({ aiKeys }: { aiKeys: SavedAiKey[] }) => {
-  const [editing, setEditing] = useState<AiKeyProvider | null>(null)
-  const isSaved = (provider: AiKeyProvider) =>
-    aiKeys.some((aiKey) => aiKey.provider === provider)
-  const available = objectEntries(AI_KEY_PROVIDERS).filter(
-    ([provider]) => !isSaved(provider)
+const NO_AGENTS: never[] = []
+
+// WARN(contract): Agents run in the window before anything the server runs, so they stay at the top (the server refuses another order).
+const agentsFirst = (
+  ids: string[],
+  providers: { id: string; kind: string }[]
+) =>
+  ids.toSorted(
+    (a, b) =>
+      Number(providers.find(({ id }) => id === a)?.kind !== 'agent') -
+      Number(providers.find(({ id }) => id === b)?.kind !== 'agent')
   )
+
+export const ProvidersSettings = () => {
+  const { aiProviders, isLoading } = useAiProviders()
+  const { data: agents = NO_AGENTS } = useQuery({
+    ...agentsQuery,
+    enabled: !!window.electron,
+  })
+  const [dragged, setDragged] = useState<string[] | null>(null)
+  const [adding, setAdding] = useState<AddedKind | null>(null)
+  const [replacing, setReplacing] = useState<AiKeyProvider | 'endpoint' | null>(
+    null
+  )
+  const reorder = useMutation({
+    ...orpc.account.aiProviders.reorder.mutationOptions(),
+    meta: { event: 'ai_providers_reordered' },
+    onMutate: ({ ids }) =>
+      queryClient.setQueryData(
+        aiProvidersQueryOptions.queryKey,
+        (rows) =>
+          rows && ids.flatMap((id) => rows.find((row) => row.id === id) ?? [])
+      ),
+    onSettled: refreshAi,
+  })
+  const link = useMutation({
+    meta: { event: 'acp_agent_linked' },
+    mutationFn: ({ args, command, id, name }: (typeof agents)[number]) =>
+      orpc.account.aiProviders.add.call({
+        agentId: id,
+        family: getAgentFamily([command, ...args]),
+        kind: 'agent',
+        name,
+      }),
+    onSuccess: refreshAi,
+  })
+  const removeLocal = useMutation({
+    meta: { event: 'acp_agent_removed' },
+    mutationFn: async (id: string) =>
+      queryClient.setQueryData(
+        agentsQuery.queryKey,
+        await window.electron?.acp.remove(id)
+      ),
+  })
+
+  if (isLoading) {
+    return null
+  }
+
+  const ids = aiProviders.map(({ id }) => id)
+  const order = dragged ?? ids
+  const isAgent = (id?: string) =>
+    aiProviders.some((row) => row.id === id && row.kind === 'agent')
+  const move = (id: string, delta: number) => {
+    const from = ids.indexOf(id)
+    const next = ids.filter((other) => other !== id)
+    next.splice(from + delta, 0, id)
+    reorder.mutate({ ids: next })
+  }
+  const unlisted = agents.filter(
+    (agent) => !aiProviders.some(({ agentId }) => agentId === agent.id)
+  )
+  const keyKind = adding === 'agent' ? null : adding
 
   return (
     <>
       <SettingsGroup
         title="Your providers"
         action={
-          aiKeys.length > 0 &&
-          available.length > 0 && (
-            <AddProvider
-              providers={available}
-              onPick={setEditing}
-              trigger={
-                <Button
-                  size="icon-xs"
-                  variant="ghost-muted"
-                  aria-label="Add provider"
-                />
-              }
-            >
-              <HugeiconsIcon icon={PlusSignIcon} strokeWidth={2} />
-            </AddProvider>
-          )
+          <AddProvider
+            providers={aiProviders}
+            onPick={setAdding}
+            trigger={
+              <Button
+                size="icon-xs"
+                variant="ghost-muted"
+                aria-label="Add provider"
+              />
+            }
+          >
+            <HugeiconsIcon icon={PlusSignIcon} strokeWidth={2} />
+          </AddProvider>
         }
       >
-        {aiKeys.map((aiKey) => (
-          <ProviderRow
-            key={aiKey.provider}
-            aiKey={aiKey}
-            onReplace={() => setEditing(aiKey.provider)}
-          />
-        ))}
-        {aiKeys.length === 0 && (
+        <Reorder.Group
+          as="div"
+          axis="y"
+          values={order}
+          className="border-foreground/6 border-b last:border-b-0"
+          onReorder={setDragged}
+        >
+          {order.flatMap((id, index) => {
+            const provider = aiProviders.find((row) => row.id === id)
+            return provider
+              ? [
+                  <ProviderRow
+                    key={id}
+                    provider={provider}
+                    isFirst={
+                      index === 0 || isAgent(order[index - 1]) !== isAgent(id)
+                    }
+                    isLast={
+                      index === order.length - 1 ||
+                      isAgent(order[index + 1]) !== isAgent(id)
+                    }
+                    isLocal={agents.some(
+                      (agent) => agent.id === provider.agentId
+                    )}
+                    onMove={(delta) => move(id, delta)}
+                    onReplace={() =>
+                      provider.kind !== 'agent' &&
+                      provider.kind !== 'tamery' &&
+                      setReplacing(provider.kind)
+                    }
+                    onDragEnd={() => {
+                      const next = dragged && agentsFirst(dragged, aiProviders)
+                      if (next && next.join(',') !== ids.join(',')) {
+                        reorder.mutate({ ids: next })
+                      }
+                      setDragged(null)
+                    }}
+                  />,
+                ]
+              : []
+          })}
+        </Reorder.Group>
+        {unlisted.map((agent) => (
           <SettingsRow
-            title="No providers yet"
-            description="Connect one with your API key, and the AI chat runs on its models, billed by the provider instead of Tamery, on any plan."
+            key={agent.id}
+            title={<span data-mask>{agent.name}</span>}
+            description="On this computer, not in your list"
+          >
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={link.isPending}
+              onClick={() => link.mutate(agent)}
+            >
+              Add to list
+            </Button>
+            <IconButton
+              icon={Delete02Icon}
+              label="Remove from this computer"
+              size="icon-xs"
+              variant="ghost-muted"
+              onClick={() => removeLocal.mutate(agent.id)}
+            />
+          </SettingsRow>
+        ))}
+        {!hasOwnAiProvider(aiProviders) && (
+          <SettingsRow
+            title="Use your own AI"
+            description="Add an API key, an OpenAI-compatible endpoint or a coding agent. The chat tries your providers from the top."
           >
             <AddProvider
-              providers={available}
-              onPick={setEditing}
+              providers={aiProviders}
+              onPick={setAdding}
               trigger={<Button size="sm" variant="outline" />}
             >
               Add provider
@@ -69,9 +203,16 @@ export const AiProviders = ({ aiKeys }: { aiKeys: SavedAiKey[] }) => {
         )}
       </SettingsGroup>
       <AiKeyDialog
-        provider={editing}
-        replaces={!!editing && isSaved(editing)}
-        onClose={() => setEditing(null)}
+        kind={keyKind ?? replacing}
+        replaces={!keyKind && !!replacing}
+        onClose={() => {
+          setAdding(null)
+          setReplacing(null)
+        }}
+      />
+      <AddAgentDialog
+        open={adding === 'agent'}
+        onClose={() => setAdding(null)}
       />
     </>
   )

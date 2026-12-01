@@ -1,6 +1,9 @@
-import { ArrowUp02Icon, StopIcon } from '@hugeicons/core-free-icons'
+import {
+  ArrowUp02Icon,
+  PlusSignIcon,
+  StopIcon,
+} from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
-import type { ChatAgent } from '@tamery/ai/message'
 import { AttachmentGroup } from '@tamery/ui/components/attachment'
 import { Badge } from '@tamery/ui/components/badge'
 import { EnterIcon } from '@tamery/ui/components/custom/shortcuts'
@@ -28,6 +31,7 @@ import { posthog } from '~/lib/posthog'
 import { RunnerAlertDialog } from '~/modules/runner/components/runner-alert-dialog'
 import { useIsOnline } from '~/store'
 
+import { ApprovalModePicker } from '../approval/approval-mode-picker'
 import {
   CHAT_COMPOSER_FIELD,
   CHAT_COMPOSER_FORM,
@@ -42,6 +46,7 @@ import { usePromptMentions } from '../mentions/prompt-mentions'
 import { PromptMenu } from '../mentions/prompt-menu'
 import type { ChatCommand } from '../mentions/slash-commands'
 import { getSlashCommand } from '../mentions/slash-commands'
+import { ModelPicker } from '../model/model-picker'
 import {
   chatDraftsValue,
   composerFocusRequestStore,
@@ -49,7 +54,6 @@ import {
 } from '../stores'
 import { AttachmentChip } from './attachment-chip'
 import { ATTACHMENT_ACCEPT, readAttachments } from './attachments'
-import { ComposerTools, isAgentChat } from './composer-tools'
 import { useDictation } from './dictation'
 import { DictationButton } from './dictation-button'
 import { SqlComposer } from './sql-composer'
@@ -94,7 +98,6 @@ const getPlaceholder = ({
 }) => (isRecording ? 'Listening…' : (suggestion ?? CHAT_PLACEHOLDER))
 
 export const ChatInput = ({
-  agent,
   canInterrupt = true,
   chatId,
   isActive,
@@ -106,7 +109,6 @@ export const ChatInput = ({
   onStop,
   suggestion,
 }: {
-  agent: ChatAgent | 'offered' | null
   canInterrupt?: boolean
   chatId: string
   isActive: boolean
@@ -124,7 +126,6 @@ export const ChatInput = ({
   suggestion?: string
 }) => {
   const isOnline = useIsOnline()
-  const toAgent = isAgentChat(agent)
   const { connectionResource } = useConnectionContext()
   const { dialect } = useTabContext()
   const [isSql, setIsSql] = useState(() => getDraft(chatId).isSql)
@@ -139,7 +140,7 @@ export const ChatInput = ({
   const menu = usePromptMentions({
     setValue,
     textareaRef,
-    value: isSql || toAgent ? '' : value,
+    value: isSql ? '' : value,
   })
   const dictation = useDictation((text) => {
     setValue((current) =>
@@ -188,9 +189,6 @@ export const ChatInput = ({
   }, [focusRequest, isActive, isSql])
 
   const attach = async (picked: File[]) => {
-    if (toAgent) {
-      return
-    }
     const parts = await readAttachments(picked, files.length)
     setFiles((current) => [...current, ...parts])
   }
@@ -288,7 +286,7 @@ export const ChatInput = ({
                 value={value}
                 onChange={(event) => {
                   const next = event.target.value
-                  if (!toAgent && !value && next.startsWith('!')) {
+                  if (!value && next.startsWith('!')) {
                     setIsSql(true)
                     setValue(next.slice(1))
                     return
@@ -355,10 +353,27 @@ export const ChatInput = ({
         <InputGroupAddon align="block-end">
           <div className="flex min-w-0 flex-1 items-center gap-1">
             {!isSql && (
-              <ComposerTools
-                agent={agent}
-                onAttach={() => fileInputRef.current?.click()}
-              />
+              <>
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <InputGroupButton
+                        size="icon-round"
+                        variant="secondary"
+                        aria-label="Attach files"
+                        onClick={() => fileInputRef.current?.click()}
+                      />
+                    }
+                  >
+                    <HugeiconsIcon icon={PlusSignIcon} strokeWidth={2} />
+                  </TooltipTrigger>
+                  <TooltipContent side="top">
+                    Attach images or PDFs
+                  </TooltipContent>
+                </Tooltip>
+                <ModelPicker />
+                <ApprovalModePicker />
+              </>
             )}
             <div className="ml-auto flex items-center gap-1">
               {meter}

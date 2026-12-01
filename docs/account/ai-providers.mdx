@@ -1,0 +1,63 @@
+---
+title: 'AI providers'
+description: 'Pick and order where the AI chat gets its answers: your API keys, an OpenAI-compatible endpoint, a coding agent or Tamery credits.'
+keywords:
+  [
+    'byok',
+    'bring your own key',
+    'api key',
+    'anthropic',
+    'openai',
+    'gemini',
+    'openrouter',
+    'fallback',
+    'endpoint',
+    'acp',
+  ]
+---
+
+**Settings → Providers** lists every way the [AI chat](/features/ai-assistant) can get an answer, in the order the chat tries them. The chat sends each message to the first provider that is on and serves the model you picked. When that provider can't answer, for example because it hit its limit or its key stopped working, the next one that serves the same model answers instead.
+
+| Provider | What it is |
+| --- | --- |
+| **Anthropic**, **OpenAI**, **Google**, **OpenRouter** | Your API key with that provider. The provider bills you directly, on any plan. |
+| **Custom endpoint** | Any OpenAI-compatible API at a public HTTPS address, with an optional API key. |
+| **Coding agent** | Claude Code, Gemini CLI or another [agent on this computer](/features/your-own-agent). Desktop app only. |
+| **Tamery credits** | Your plan's included AI and your [AI credits](/account/ai-credits). Always in the list, last unless you move it. |
+
+With a provider of your own on, the chat works on Free as well as Pro. The keys and agents are for the chat only. AI edits and fixes, completions in the Query editor, AI filters and connection diagnosis keep running on Tamery, with your plan's limits.
+
+## Add a provider
+
+1. Pick **Settings** in the avatar menu, or press **Cmd+,** (**Ctrl+,**).
+2. Pick **Providers**.
+3. Click **+** next to **Your providers** and pick the provider.
+4. For an API key, paste the **API key** and click **Add**. Tamery sends the provider one short request to check the key, billed to it, and saves it if the provider accepts it.
+5. For a **Custom endpoint**, enter its **Base URL**, the **Model** to call and, if it needs one, the **API key**, then click **Add**. Tamery's servers call the endpoint, so it must be a public HTTPS address: an address on your own network or computer is refused. Tamery sends it one short request with a tool, as the chat does, and saves it if the endpoint accepts it, so an endpoint without tool support is refused.
+
+Keys and endpoint addresses are stored encrypted with your account, so they work on every device you sign in on. Settings shows only a key's last 4 characters. Each kind of provider holds one entry: **Replace key** in its **⋯** menu changes it and **Remove** deletes it. **Tamery credits** can't be removed, only turned off. The list holds up to 100 providers.
+
+## Order and fallback
+
+Drag a provider by its handle, or use **Move up** and **Move down** in its **⋯** menu, to change the order. The switch turns a provider off without removing it. Coding agents always stay at the top: they run on your computer before anything Tamery's servers run, so no other provider can go above them.
+
+A model runs on every provider whose maker matches the model's maker (a coding agent counts as its maker's, such as Claude Code for Anthropic), OpenRouter and Tamery credits serve every model, and a custom endpoint serves only **Auto**. When the first provider can't serve your pick, the chat moves down the list. Once an answer has started, each step after a tool call starts with the provider that answered the step before. A custom endpoint gets the latest part of a long chat that fits 128K tokens.
+
+**Auto** goes to the first provider that is on. With Tamery credits or OpenRouter it picks a model for each message; with an Anthropic, OpenAI or Google key it uses Claude Sonnet, GPT-6.1 Sol or Gemini 4 Argon.
+
+A provider that fails shows why in Settings: **The key stopped working**, **Hit its limit** or **Didn't answer**, with the time. It stays in the list and is tried again on the next message. A coding agent hands a message to the next provider only when it fails before its first word; once it has started answering, its error shows in the chat. Under each answer, the chat names the provider that answered, marked **(fallback)** when an earlier one couldn't.
+
+Chat titles, suggestions, compaction, web search, dictation and the check **Auto** approvals run before a change follow the same order: the first provider that is on and can do it answers, and the next one when it fails. Coding agents do none of these, and web search and the **Auto** approval check skip a custom endpoint.
+
+## No provider can answer
+
+Tamery credits need a Pro plan: on Free their row reads **Needs a Pro plan** and the chat skips them. With no provider of your own on, Free offers Pro or adding a provider. On Pro, when every provider is off, the chat says so and offers **Open Providers** and **Add credits**.
+
+When none of your providers runs the model you picked, the chat says so and offers **Open Providers**: pick another model or **Auto**, or add a provider that runs it. When every provider that serves the model fails on a message, the chat says none of them could answer, and each one's status in Settings says why. Turning a provider on, adding one or buying [AI credits](/account/ai-credits) gets it going again.
+
+## Dictation and cost
+
+|  | With your key |
+| --- | --- |
+| Dictation | Works with a Google, OpenAI or OpenRouter key; Anthropic keys can't transcribe audio. **Dictation model** in **Settings → AI** picks the model on this device: GPT-4o Transcribe (the default), GPT-4o mini Transcribe or Whisper on OpenAI, Gemini 3.8 Flash (the default) or Gemini 4 Argon on Google and OpenRouter. Dictation runs on the first provider in your list that can transcribe, Tamery credits included; when the model you picked belongs to another provider, that provider's default runs. |
+| Cost | [Usage](/account/ai-credits#usage) in **Settings → AI** lists chat calls made with your key or endpoint on their own row per month, marked **Your key**, with their tokens and a cost estimated from the model's list price. Your providers' bills are what you pay. |

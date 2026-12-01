@@ -4,7 +4,7 @@ import { logProviderError } from '@tamery/ai/provider-error'
 import { AiFeature } from '@tamery/ai/usage'
 import { chatsMessages } from '@tamery/db/schema'
 import { and, eq } from 'drizzle-orm'
-import { Cause, Context, Effect, Layer } from 'effect'
+import { Cause, Context, Effect, Layer, Option } from 'effect'
 
 import type { AiPayer } from '~/modules/billing'
 import { Db } from '~/platform/db'
@@ -24,15 +24,21 @@ const make = Effect.gen(function* makeChatSuggestion() {
       userId: string
     }) =>
       Effect.gen(function* persistChatSuggestion() {
-        const suggestion = yield* generateNextPrompt({
-          key: data.payer.key,
-          messages: [...data.history, data.message],
-          telemetry: data.payer.telemetry({
+        const answer = yield* data.payer.answer(
+          {
             chatId: data.chatId,
             feature: AiFeature.ChatSuggestion,
             userId: data.userId,
-          }),
-        })
+          },
+          (provider, telemetry) =>
+            generateNextPrompt({
+              key: provider.key,
+              messages: [...data.history, data.message],
+              telemetry,
+            }),
+          { inTurn: true }
+        )
+        const suggestion = Option.getOrNull(answer)
         if (!suggestion) {
           return
         }

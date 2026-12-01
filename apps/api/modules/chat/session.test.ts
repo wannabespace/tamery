@@ -52,9 +52,7 @@ const session = {
   connectionResourceId: 'resource',
   userId: 'member',
 }
-const agent = { id: 'agent', name: 'Claude Code' }
-const ensureChat = (withAgent?: typeof agent) =>
-  Effect.runPromise(chatSession.ensureChat({ ...session, agent: withAgent }))
+const ensureChat = () => Effect.runPromise(chatSession.ensureChat(session))
 
 test('a concurrent chat insert requires a matching owner and resource', async () => {
   findFirst.mockReturnValue(Effect.succeed(undefined))
@@ -65,7 +63,6 @@ test('a concurrent chat insert requires a matching owner and resource', async ()
   expect(findFirst).toHaveBeenCalledTimes(2)
   expect(findFirst).toHaveBeenLastCalledWith({
     columns: {
-      agent: true,
       compactAt: true,
       parentChatId: true,
       title: true,
@@ -89,28 +86,4 @@ test('a concurrent insert for the same chat returns the stored metadata', async 
     isSubagent: true,
     title: 'Stored title',
   })
-})
-
-test("a Tamery turn never runs in an agent's chat", async () => {
-  findFirst.mockReturnValueOnce(
-    Effect.succeed({ agent, parentChatId: null, title: null })
-  )
-
-  await expect(ensureChat()).rejects.toMatchObject({ code: 'NOT_FOUND' })
-})
-
-test("an agent's turn never lands in a Tamery chat", async () => {
-  findFirst.mockReturnValueOnce(
-    Effect.succeed({ agent: null, parentChatId: null, title: null })
-  )
-
-  await expect(ensureChat(agent)).rejects.toMatchObject({ code: 'NOT_FOUND' })
-})
-
-test("an agent's turn continues its own chat", async () => {
-  findFirst.mockReturnValueOnce(
-    Effect.succeed({ agent, parentChatId: null, title: 'Fix' })
-  )
-
-  await expect(ensureChat(agent)).resolves.toMatchObject({ title: 'Fix' })
 })

@@ -19,17 +19,17 @@ export type Permissions = {
 }
 
 export const getPermissions = ({
-  hasAiKey,
+  hasAiProvider,
   subscription,
 }: {
-  hasAiKey: boolean
+  hasAiProvider: boolean
   subscription: { plan: SubscriptionPlan } | null
 }): Rules<Permissions> => {
   const pro = !!subscription
 
   return {
     ai: {
-      chat: { use: pro || hasAiKey },
+      chat: { use: pro || hasAiProvider },
       credits: { buy: pro },
       filter: { unlimited: pro },
       query: { completeUnlimited: pro, use: pro },

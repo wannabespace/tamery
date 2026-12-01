@@ -9,7 +9,11 @@ import { useEffect } from 'react'
 import { queryClient } from '~/lib/query-client'
 import { setIsSubscriptionDialogOpen } from '~/store'
 
-import { aiKeysQueryOptions, useAiKeys } from './ai-key'
+import {
+  aiProvidersQueryOptions,
+  hasOwnAiProvider,
+  useAiProviders,
+} from './ai-providers'
 import {
   isActiveSubscription,
   subscriptionsQueryOptions,
@@ -35,14 +39,14 @@ export const checkOrUpgrade = (...args: Parameters<typeof permix.check>) => {
   setIsSubscriptionDialogOpen(
     true,
     typeof path === 'string' ? (UPGRADE_HINTS[path] ?? null) : null,
-    { offerAiKey: path === 'ai.chat.use' }
+    { offerAiProvider: path === 'ai.chat.use' }
   )
 
   return false
 }
 
 export const loadPermissions = async () => {
-  const [subscriptions, aiKeys] = await Effect.runPromise(
+  const [subscriptions, aiProviders] = await Effect.runPromise(
     Effect.all(
       [
         Effect.tryPromise(() =>
@@ -51,9 +55,9 @@ export const loadPermissions = async () => {
             staleTime: 'static',
           })
         ).pipe(Effect.orElseSucceed(() => null)),
-        Effect.tryPromise(() => queryClient.query(aiKeysQueryOptions)).pipe(
-          Effect.orElseSucceed(() => [])
-        ),
+        Effect.tryPromise(() =>
+          queryClient.query(aiProvidersQueryOptions)
+        ).pipe(Effect.orElseSucceed(() => [])),
       ],
       { concurrency: 'unbounded' }
     )
@@ -61,7 +65,7 @@ export const loadPermissions = async () => {
 
   permix.setup(
     getPermissions({
-      hasAiKey: aiKeys.some(({ enabled }) => enabled),
+      hasAiProvider: hasOwnAiProvider(aiProviders),
       subscription: subscriptions?.find(isActiveSubscription) ?? null,
     })
   )
@@ -69,12 +73,12 @@ export const loadPermissions = async () => {
 
 export const usePermissionsSync = () => {
   const { isLoading, subscription } = useSubscription()
-  const { aiKeys, isLoading: isAiKeyLoading } = useAiKeys()
-  const hasAiKey = aiKeys.some(({ enabled }) => enabled)
+  const { aiProviders, isLoading: isAiProviderLoading } = useAiProviders()
+  const hasAiProvider = hasOwnAiProvider(aiProviders)
 
   useEffect(() => {
-    if (!isLoading && !isAiKeyLoading) {
-      permix.setup(getPermissions({ hasAiKey, subscription }))
+    if (!isLoading && !isAiProviderLoading) {
+      permix.setup(getPermissions({ hasAiProvider, subscription }))
     }
-  }, [isLoading, isAiKeyLoading, hasAiKey, subscription])
+  }, [isLoading, isAiProviderLoading, hasAiProvider, subscription])
 }

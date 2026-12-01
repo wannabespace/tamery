@@ -2,21 +2,25 @@ import { Chat } from '@ai-sdk/react'
 import { asyncIteratorToStream } from '@orpc/client'
 import type { AppUIMessage } from '@tamery/ai/message'
 import type { ChatModelId, ChatModelPick } from '@tamery/ai/models/list'
-import type { ChatOnFinishCallback } from 'ai'
+import { servesPick } from '@tamery/ai/models/list'
+import type { ChatOnFinishCallback, UIMessageChunk } from 'ai'
 import { lastAssistantMessageIsCompleteWithToolCalls } from 'ai'
+import { Effect } from 'effect'
 import { memoize } from 'memoza'
 import { v7 } from 'uuid'
 
-import { getCollections } from '~/core/collections'
+import { aiProvidersQueryOptions } from '~/core/user/ai-providers'
 import { orpc } from '~/lib/orpc'
+import { queryClient } from '~/lib/query-client'
 import { runtime } from '~/lib/runtime'
 
+import type { AgentProvider } from '../agent/agent-transport'
 import { saveAgentAnswer, sendToAgent } from '../agent/agent-transport'
+import { agentsQuery } from '../agent/agents'
 import { autoApprove } from '../approval/auto-approval'
 import {
   chatModelOptionsValue,
   chatModelValue,
-  startedAgentChatsStore,
   unreadChatsValue,
 } from '../stores'
 import { chatToolRuns } from '../tools/chat-tools'
@@ -25,6 +29,36 @@ const modelPick = (model: ChatModelPick = chatModelValue.get()) => ({
   ...chatModelOptionsValue.get()[model],
   model,
 })
+
+// WARN(contract): Agents lead the list, so those on this computer serving the pick run here in order before the server takes the turn; one added on another computer is skipped.
+const leadingAgents = Effect.fn(function* leadingAgents(pick: ChatModelPick) {
+  if (!window.electron) {
+    return []
+  }
+  const [providers, agents] = yield* Effect.all(
+    [
+      Effect.promise(() =>
+        queryClient.query({ ...aiProvidersQueryOptions, staleTime: 'static' })
+      ),
+      Effect.promise(() =>
+        queryClient.query({ ...agentsQuery, staleTime: 'static' })
+      ),
+    ],
+    { concurrency: 'unbounded' }
+  )
+  return providers.flatMap<AgentProvider>((provider) =>
+    provider.kind === 'agent' &&
+    provider.enabled &&
+    servesPick(provider, pick) &&
+    agents.some(({ id }) => id === provider.agentId)
+      ? [{ agentId: provider.agentId, id: provider.id, name: provider.name }]
+      : []
+  )
+})
+
+// WARN(security): An agent takes only the user's own words (`saveAgentTurn` refuses the rest); tool results, mentions, files or relayed messages go to the server and its limits.
+const isAgentQuestion = (message: AppUIMessage) =>
+  message.role === 'user' && message.parts.every(({ type }) => type === 'text')
 
 type FinishListener = Parameters<ChatOnFinishCallback<AppUIMessage>>[0]
 
@@ -46,18 +80,6 @@ export const getChatInstance = memoize(
     model?: ChatModelId
     subagent?: { parentChatId: string; title: string }
   }) => {
-    const agentTurn = () => {
-      const agent =
-        getCollections().chatsCollection.get(data.chatId)?.agent ??
-        startedAgentChatsStore.get()[data.chatId]
-      return (
-        agent && {
-          agent,
-          chatId: data.chatId,
-          connectionResourceId: data.connectionResourceId,
-        }
-      )
-    }
     const chat: Chat<AppUIMessage> = new Chat<AppUIMessage>({
       generateId: v7,
       id: data.chatId,
@@ -68,16 +90,21 @@ export const getChatInstance = memoize(
         for (const listener of finishListeners.get(data.chatId) ?? []) {
           listener(event)
         }
-        const turn = agentTurn()
+        const provider = event.message.metadata?.provider
         const asked = event.messages.at(-2)
         if (
-          turn &&
+          provider?.kind === 'agent' &&
           asked &&
           event.message.role === 'assistant' &&
           event.message.parts.length > 0
         ) {
           void runtime.runPromise(
-            saveAgentAnswer({ ...turn, messages: [asked, event.message] })
+            saveAgentAnswer({
+              chatId: data.chatId,
+              connectionResourceId: data.connectionResourceId,
+              messages: [asked, event.message],
+              provider,
+            })
           )
         }
       },
@@ -100,11 +127,9 @@ export const getChatInstance = memoize(
       sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithToolCalls,
       transport: {
         reconnectToStream: async ({ abortSignal }) => {
-          if (agentTurn()) {
-            return null
-          }
+          const pick = modelPick(data.model)
           const chunks = await orpc.ai.attachStream.call(
-            { chatId: data.chatId, ...modelPick(data.model) },
+            { chatId: data.chatId, ...pick },
             { context: { silent: true }, signal: abortSignal }
           )
           const first = await chunks.next()
@@ -118,31 +143,49 @@ export const getChatInstance = memoize(
             })()
           )
         },
-        sendMessages: async ({ abortSignal, messageId, messages, trigger }) => {
-          const turn = agentTurn()
+        sendMessages: ({ abortSignal, messageId, messages, trigger }) => {
+          const pick = modelPick(data.model)
+          const stream = (fellBackFrom?: string[]) =>
+            Effect.promise(() =>
+              orpc.ai.stream.call(
+                {
+                  chatId: data.chatId,
+                  connectionResourceId: data.connectionResourceId,
+                  fellBackFrom,
+                  messages: messages.slice(-1),
+                  subagent: data.subagent,
+                  ...pick,
+                },
+                { context: { silent: true }, signal: abortSignal }
+              )
+            ).pipe(Effect.map(asyncIteratorToStream))
           const message = messages.at(-1)
-          if (turn && message) {
-            return runtime.runPromise(
-              sendToAgent({
-                ...turn,
-                abortSignal,
-                fresh:
-                  trigger === 'regenerate-message' || messageId !== undefined,
-                message,
-              })
-            )
-          }
-          return asyncIteratorToStream(
-            await orpc.ai.stream.call(
-              {
-                chatId: data.chatId,
-                connectionResourceId: data.connectionResourceId,
-                messages: messages.slice(-1),
-                subagent: data.subagent,
-                ...modelPick(data.model),
-              },
-              { context: { silent: true }, signal: abortSignal }
-            )
+          return runtime.runPromise(
+            Effect.gen(function* sendMessages() {
+              if (!message || data.subagent || !isAgentQuestion(message)) {
+                return yield* stream()
+              }
+              const agents = yield* leadingAgents(pick.model)
+              const tryFrom = (
+                index: number
+              ): Effect.Effect<ReadableStream<UIMessageChunk>, unknown> => {
+                const provider = agents[index]
+                return provider
+                  ? sendToAgent({
+                      abortSignal,
+                      chatId: data.chatId,
+                      connectionResourceId: data.connectionResourceId,
+                      fallBack: () => tryFrom(index + 1),
+                      fresh:
+                        trigger === 'regenerate-message' ||
+                        messageId !== undefined,
+                      message,
+                      provider,
+                    })
+                  : stream(index === 0 ? undefined : agents.map(({ id }) => id))
+              }
+              return yield* tryFrom(0)
+            })
           )
         },
       },

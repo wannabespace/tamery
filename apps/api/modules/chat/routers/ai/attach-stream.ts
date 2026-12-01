@@ -3,7 +3,7 @@ import { chatEffort, chatModelPick } from '@tamery/ai/models'
 import { ModelUnavailable } from '@tamery/shared/errors/chat'
 import { Effect, Schema } from 'effect'
 
-import { AiKeys } from '~/modules/billing'
+import { AiProviders } from '~/modules/billing'
 import { aiPermissionsMiddleware, orpc } from '~/orpc'
 import { requirePermissionMiddleware } from '~/orpc/permissions'
 import { Db } from '~/platform/db'
@@ -30,7 +30,6 @@ export const attachStream = orpc
         const db = yield* Db
         const owned = yield* db.query.chats.findFirst({
           columns: {
-            agent: true,
             compactAt: true,
             connectionResourceId: true,
             parentChatId: true,
@@ -41,8 +40,7 @@ export const attachStream = orpc
             userId: { eq: context.user.id },
           },
         })
-        // WARN(contract): An own-agent chat never runs on Tamery: restarting its unanswered question would bill the user.
-        if (!owned || owned.agent) {
+        if (!owned) {
           return null
         }
 
@@ -52,8 +50,18 @@ export const attachStream = orpc
           return active
         }
 
-        const aiKeys = yield* AiKeys
-        const payer = yield* aiKeys.payFor(context)
+        // WARN(contract): A question a coding agent took (`saveAgentTurn` names it on the question) runs on the user's computer: restarting it here would answer twice and bill the user.
+        const last = yield* db.query.chatsMessages.findFirst({
+          columns: { metadata: true },
+          orderBy: { createdAt: 'desc', id: 'desc' },
+          where: { chatId: { eq: input.chatId } },
+        })
+        if (last?.metadata?.provider?.kind === 'agent') {
+          return null
+        }
+
+        const aiProviders = yield* AiProviders
+        const payer = yield* aiProviders.payFor(context)
         if (!payer) {
           return null
         }

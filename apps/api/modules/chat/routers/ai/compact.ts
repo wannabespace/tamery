@@ -1,5 +1,5 @@
 import { AiFeature } from '@tamery/ai/usage'
-import { Schema } from 'effect'
+import { Effect, Schema } from 'effect'
 
 import { aiPermissionsMiddleware, orpc, paidAiMiddleware } from '~/orpc'
 import { requirePermissionMiddleware } from '~/orpc/permissions'
@@ -14,7 +14,6 @@ export const compact = orpc
   .use(paidAiMiddleware)
   .input(Schema.Struct({ chatId: Schema.String.check(Schema.isUUID(7)) }))
   .effect(function* compactHandler({ context, input }) {
-    const { key, telemetry } = context.payer
     const owner = { chatId: input.chatId, userId: context.user.id }
     const chatPersist = yield* ChatPersist
     const history = yield* chatPersist.loadMessages(owner)
@@ -23,11 +22,22 @@ export const compact = orpc
     }
     const compaction = yield* ChatCompaction
     const attachments = yield* Attachments
-    yield* compaction.compact({
-      ...owner,
-      history: yield* attachments.forModel(history),
-      key,
-      previous: yield* compaction.get(owner),
-      telemetry: telemetry({ ...owner, feature: AiFeature.Chat }),
-    })
+    const sent = yield* attachments.forModel(history)
+    const previous = yield* compaction.get(owner)
+    yield* context.payer
+      .answer({ ...owner, feature: AiFeature.Chat }, (provider, telemetry) =>
+        compaction.compact({
+          ...owner,
+          history: sent,
+          key: provider.key,
+          previous,
+          telemetry,
+        })
+      )
+      .pipe(
+        Effect.catchTag(
+          ['ProviderFailure', 'ProviderRefused'],
+          () => Effect.void
+        )
+      )
   })

@@ -8,6 +8,9 @@ import {
   DEFAULT_CHAT_MODEL,
   resolveChatEffort,
   resolveCompactAt,
+  AUTO_MODEL,
+  servesModel,
+  servesPick,
 } from './list'
 
 describe('chatModelVariations', () => {
@@ -67,5 +70,36 @@ describe('resolveCompactAt', () => {
 
   it("caps a picked threshold at 80% of the model's window", () => {
     expect(resolveCompactAt('x-ai/grok-4.7', 1_000_000)).toBe(400_000)
+  })
+})
+
+describe('servesModel', () => {
+  const claude = chatModels.find(({ provider }) => provider === 'Anthropic')
+  const gpt = chatModels.find(({ provider }) => provider === 'OpenAI')
+
+  it('runs one model on every provider of its maker, and on OpenRouter and Tamery', () => {
+    if (!claude || !gpt) {
+      throw new Error('The model list lost Anthropic or OpenAI')
+    }
+    const serves = (
+      kind: Parameters<typeof servesModel>[0]['kind'],
+      family: string | null = null
+    ) => [claude, gpt].map((model) => servesModel({ family, kind }, model))
+
+    expect(serves('anthropic')).toEqual([true, false])
+    expect(serves('agent', 'Anthropic')).toEqual([true, false])
+    expect(serves('openrouter')).toEqual([true, true])
+    expect(serves('tamery')).toEqual([true, true])
+    expect(serves('agent')).toEqual([false, false])
+    expect(serves('endpoint')).toEqual([false, false])
+  })
+
+  it('gives Auto to every provider, a custom endpoint included', () => {
+    expect(servesPick({ family: null, kind: 'endpoint' }, AUTO_MODEL)).toBe(
+      true
+    )
+    expect(
+      servesPick({ family: null, kind: 'endpoint' }, DEFAULT_CHAT_MODEL)
+    ).toBe(false)
   })
 })

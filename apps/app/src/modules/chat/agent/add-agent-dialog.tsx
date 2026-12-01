@@ -1,3 +1,4 @@
+import { getAgentFamily } from '@tamery/shared/ai-provider'
 import { Alert, AlertDescription } from '@tamery/ui/components/alert'
 import { Button } from '@tamery/ui/components/button'
 import { LoadingContent } from '@tamery/ui/components/custom/loading-content'
@@ -12,8 +13,11 @@ import {
 } from '@tamery/ui/components/dialog'
 import { Form, useAppForm } from '@tamery/ui/components/tanstack-form'
 import { useMutation } from '@tanstack/react-query'
+import { Effect } from 'effect'
 import { z } from 'zod'
 
+import { refreshAi } from '~/core/settings/refresh-ai'
+import { orpc } from '~/lib/orpc'
 import { posthog } from '~/lib/posthog'
 import { queryClient } from '~/lib/query-client'
 
@@ -21,24 +25,54 @@ import { agentsQuery } from './agents'
 
 const FORM_ID = 'add-agent-form'
 
+const addAgent = Effect.fn(function* addAgent(value: {
+  command: string
+  name: string
+}) {
+  const acp = window.electron?.acp
+  if (!acp) {
+    return
+  }
+  const words = value.command.trim().split(/\s+/u)
+  const [command = '', ...args] = words
+  const name = value.name.trim()
+  const agents = yield* Effect.promise(() => acp.add({ args, command, name }))
+  const added = agents?.at(-1)
+  if (!agents || !added) {
+    return agents
+  }
+  yield* Effect.promise(() =>
+    orpc.account.aiProviders.add.call({
+      agentId: added.id,
+      family: getAgentFamily(words),
+      kind: 'agent',
+      name,
+    })
+  ).pipe(
+    // WARN(security): A command the list never got would run code with no row to show or remove it.
+    Effect.onError(() =>
+      Effect.tryPromise(() => acp.remove(added.id)).pipe(Effect.ignore)
+    )
+  )
+  queryClient.setQueryData(agentsQuery.queryKey, agents)
+  return agents
+})
+
 const AddAgentForm = ({ onAdded }: { onAdded: () => void }) => {
   const { error, isPending, mutate } = useMutation({
-    mutationFn: async (value: { command: string; name: string }) => {
-      const [command = '', ...args] = value.command.trim().split(/\s+/u)
-      return await window.electron?.acp.add({
-        args,
-        command,
-        name: value.name.trim(),
-      })
-    },
+    mutationFn: (value: { command: string; name: string }) =>
+      Effect.runPromise(addAgent(value)),
     onSettled: (agents, failure) => {
       if (agents !== null) {
-        posthog.capture('acp_agent_added', { success: !failure })
+        posthog.capture('ai_provider_added', {
+          kind: 'agent',
+          success: !failure,
+        })
       }
     },
-    onSuccess: (agents) => {
+    onSuccess: async (agents) => {
       if (agents) {
-        queryClient.setQueryData(agentsQuery.queryKey, agents)
+        await refreshAi()
         onAdded()
       }
     },

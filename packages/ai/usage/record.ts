@@ -120,12 +120,16 @@ export const createAiUsage = Effect.fn(function* createAiUsage(
           cacheWriteTokens: 0,
         })
       ),
-    // WARN(security): The SDK callback runs outside any runtime, so without this context its logs skip the sanitizing logger.
-    telemetry: (scope: AiUsageScope) =>
+    // WARN(security): The SDK callback runs outside any runtime, so its logs need this context to be sanitized; `isOwnKey` is read per call so each fallback bills its own payer.
+    telemetry: (scope: AiUsageScope, isOwnKey = () => scope.ownKey) =>
       usageTelemetry((modelId, usage, providerCost, at) =>
-        record(scope, modelId, usage, providerCost, at).pipe(
-          Effect.provideContext(context)
-        )
+        record(
+          { ...scope, ownKey: isOwnKey() },
+          modelId,
+          usage,
+          providerCost,
+          at
+        ).pipe(Effect.provideContext(context))
       ),
   }
 })

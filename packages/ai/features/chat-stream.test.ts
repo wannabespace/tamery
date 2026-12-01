@@ -85,7 +85,13 @@ const runtime = ManagedRuntime.make(
 )
 const chatStream = await runtime.runPromise(ChatStream)
 
-const input = { key: 'tamery', messages: [], onFinish: () => {} } as never
+const inputFor = (kind: string) =>
+  ({
+    candidates: [{ provider: { kind } }],
+    messages: [],
+    onFinish: () => {},
+  }) as never
+const input = inputFor('anthropic')
 
 beforeEach(() => {
   store.clear()
@@ -108,11 +114,24 @@ test('a provider error in the stream is logged without its content', async () =>
   )
   releaseStep()
   await started
-  expect(shown).toBe('Something went wrong while generating the answer.')
+  expect(shown).toBe(
+    'None of your providers could answer. Their status is in Settings → Providers.'
+  )
   expect(logged).toContainEqual([
     `chat stream ${turn?.id} failed`,
     { status: 429, type: 'AI_APICallError' },
   ])
+})
+
+test('a failed turn only Tamery could answer points nowhere near Settings', async () => {
+  const turn = await runtime.runPromise(chatStream.begin('chat'))
+  const started = turn && runtime.runPromise(turn.start(inputFor('tamery')))
+  await sleep(20)
+
+  const shown = stepOnError(new Error('offline'))
+  releaseStep()
+  await started
+  expect(shown).toBe('Something went wrong while generating the answer.')
 })
 
 test('an attach while a turn starts streaming never frees the chat for a second producer', async () => {

@@ -1,9 +1,10 @@
 import { transcribe as runTranscribe } from '@tamery/ai/features'
 import { DICTATION } from '@tamery/ai/limits'
-import { dictationFor } from '@tamery/ai/models'
+import type { ChatProvider } from '@tamery/ai/models'
+import { dictationFor, TAMERY_ACCOUNT } from '@tamery/ai/models'
 import { logProviderError } from '@tamery/ai/provider-error'
 import { AiFeature } from '@tamery/ai/usage'
-import { Effect, Schema } from 'effect'
+import { Effect, Option, Schema } from 'effect'
 
 import { aiPermissionsMiddleware, orpc, paidAiMiddleware } from '~/orpc'
 import { requirePermissionMiddleware } from '~/orpc/permissions'
@@ -42,25 +43,35 @@ export const transcribe = orpc
     if (!(head.startsWith('RIFF') && head.endsWith('WAVE'))) {
       return yield* Effect.fail(errors.BAD_REQUEST())
     }
-    const { keys, telemetry } = context.payer
-    const dictation = dictationFor(keys, input.model ?? null)
-    if (!dictation) {
-      return yield* Effect.fail(errors.NOT_SUPPORTED())
+    const dictationOf = ({ key }: ChatProvider) => {
+      if (key === TAMERY_ACCOUNT) {
+        return dictationFor([], null)
+      }
+      return key.provider === 'endpoint'
+        ? null
+        : dictationFor([key], input.model ?? null)
     }
-    return yield* runTranscribe({
-      audio: input.audio,
-      dictation,
-      signal,
-      telemetry: telemetry({
-        feature: AiFeature.Dictation,
-        userId: context.user.id,
-      }),
-    }).pipe(
-      Effect.catch((error) =>
-        Effect.andThen(
-          logProviderError('dictation', error),
-          Effect.fail(errors.INTERNAL_SERVER_ERROR())
+    const text = yield* context.payer
+      .answer(
+        { feature: AiFeature.Dictation, userId: context.user.id },
+        (provider, telemetry) => {
+          const dictation = dictationOf(provider)
+          return (
+            dictation &&
+            runTranscribe({ audio: input.audio, dictation, signal, telemetry })
+          )
+        }
+      )
+      .pipe(
+        Effect.catchTag(['ProviderFailure', 'ProviderRefused'], (error) =>
+          Effect.andThen(
+            logProviderError('dictation', error),
+            Effect.fail(errors.INTERNAL_SERVER_ERROR())
+          )
         )
       )
-    )
+    if (Option.isNone(text)) {
+      return yield* Effect.fail(errors.NOT_SUPPORTED())
+    }
+    return text.value
   })

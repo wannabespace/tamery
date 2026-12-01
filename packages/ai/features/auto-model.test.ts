@@ -16,12 +16,12 @@ mock.module('./jev', () => ({
 }))
 
 const { pickChatModel } = await import('./auto-model')
+const { TAMERY_ACCOUNT } = await import('../models')
 
 test('a failed difficulty rating logs the provider error and falls back to the standard tier', async () => {
   const messages: unknown[] = []
   const pick = await Effect.runPromise(
     pickChatModel({
-      keys: [],
       messages: [
         {
           id: 'm1',
@@ -30,7 +30,16 @@ test('a failed difficulty rating logs the provider error and falls back to the s
         },
       ] as never,
       model: 'auto',
-      onJevUsage: () => Effect.void,
+      onJevUsage: () => () => Effect.void,
+      providers: [
+        {
+          id: TAMERY_ACCOUNT,
+          key: TAMERY_ACCOUNT,
+          kind: 'tamery',
+          name: 'Tamery credits',
+          status: null,
+        },
+      ],
     }).pipe(
       Effect.provide(
         Logger.layer([Logger.make(({ message }) => messages.push(message))])

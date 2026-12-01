@@ -5,7 +5,7 @@ import process from 'node:process'
 const BUDGETS: Record<string, number> = {
   '.agents/rules/api.md': 1600,
   '.agents/rules/architecture.md': 13_500,
-  '.agents/rules/chat.md': 5800,
+  '.agents/rules/chat.md': 6800,
   '.agents/rules/code-style.md': 4300,
   '.agents/rules/dialects.md': 7800,
   '.agents/rules/documentation.md': 700,

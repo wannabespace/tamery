@@ -3,11 +3,13 @@ import { CHAT_LIMITS } from '@tamery/ai/limits'
 import type { AppUIMessage } from '@tamery/ai/message'
 import { isRelayed } from '@tamery/ai/message'
 import { chatEffort, chatModelPick } from '@tamery/ai/models'
+import { MAX_AI_PROVIDERS } from '@tamery/shared/ai-provider'
 import { parseAttachmentRef } from '@tamery/shared/attachments'
 import { ModelUnavailable } from '@tamery/shared/errors/chat'
 import { validateUIMessages } from 'ai'
 import { Effect, Schema } from 'effect'
 
+import { AiProviders } from '~/modules/billing'
 import { aiPermissionsMiddleware, orpc, paidAiMiddleware } from '~/orpc'
 import { requirePermissionMiddleware } from '~/orpc/permissions'
 import { BackgroundWork } from '~/platform/background'
@@ -63,6 +65,11 @@ export const stream = orpc
       messages: Schema.Array(Schema.ObjectKeyword),
       effort: Schema.optionalKey(chatEffort),
       fast: Schema.optionalKey(Schema.Boolean),
+      fellBackFrom: Schema.optionalKey(
+        Schema.Array(Schema.String.check(Schema.isUUID(7))).check(
+          Schema.isMaxLength(MAX_AI_PROVIDERS)
+        )
+      ),
       model: Schema.optionalKey(chatModelPick),
       subagent: Schema.optionalKey(
         Schema.Struct({
@@ -108,8 +115,27 @@ export const stream = orpc
         const attachments = yield* Attachments
         const chatTurn = yield* ChatTurn
         const owner = { chatId: input.chatId, userId: context.user.id }
+        const failed =
+          context.aiProviders?.flatMap((row) =>
+            row.kind === 'agent' && input.fellBackFrom?.includes(row.id)
+              ? [row]
+              : []
+          ) ?? []
+        const aiProviders = yield* AiProviders
+        const since = new Date()
+        for (const agent of failed) {
+          yield* background.fork(
+            aiProviders.recordStatus(
+              context.user.id,
+              agent.id,
+              'unavailable',
+              since
+            )
+          )
+        }
         const turnStream = yield* chatTurn.start({
           ...owner,
+          fellBackFrom: failed.map(({ name }) => name),
           chat: {
             ...chat,
             compactAt: chat.compactAt ?? context.user.chatCompactAt ?? null,

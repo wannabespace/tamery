@@ -1,7 +1,7 @@
-import type { AppUIMessage, ChatAgent } from '@tamery/ai/message'
+import type { AppUIMessage } from '@tamery/ai/message'
 import { textFromMessage } from '@tamery/ai/message'
 import type { UIMessageChunk } from 'ai'
-import { Cause, Effect } from 'effect'
+import { Effect, Result, Stream } from 'effect'
 import { toast } from 'sonner'
 
 import { api } from '~/lib/api'
@@ -9,50 +9,67 @@ import { posthog } from '~/lib/posthog'
 
 import { createAcpChunks } from './acp-chunks'
 
-interface AgentTurn {
-  agent: ChatAgent
-  chatId: string
-  connectionResourceId: string
+export interface AgentProvider {
+  agentId: string
+  id: string
+  name: string
 }
 
-export const saveAgentAnswer = (
-  turn: AgentTurn & { messages: AppUIMessage[] }
-): Effect.Effect<void> =>
-  api.chats.saveAgentTurn(turn, { context: { silent: true } }).pipe(
-    Effect.catchCause(() =>
-      Effect.sync(() =>
-        toast.error(`Tamery could not save ${turn.agent.name}’s answer.`, {
-          action: {
-            label: 'Retry',
-            onClick: () => Effect.runPromise(saveAgentAnswer(turn)),
-          },
-          duration: Infinity,
-        })
-      )
-    ),
-    Effect.asVoid
-  )
+interface AgentTurn {
+  chatId: string
+  connectionResourceId: string
+  provider: AgentProvider
+}
 
+export const saveAgentAnswer = ({
+  provider,
+  ...turn
+}: Omit<AgentTurn, 'provider'> & {
+  messages: AppUIMessage[]
+  provider: Pick<AgentProvider, 'id' | 'name'>
+}): Effect.Effect<void> =>
+  api.chats
+    .saveAgentTurn(
+      { ...turn, providerId: provider.id },
+      { context: { silent: true } }
+    )
+    .pipe(
+      Effect.catchCause(() =>
+        Effect.sync(() =>
+          toast.error(`Tamery could not save ${provider.name}’s answer.`, {
+            action: {
+              label: 'Retry',
+              onClick: () =>
+                Effect.runPromise(saveAgentAnswer({ ...turn, provider })),
+            },
+            duration: Infinity,
+          })
+        )
+      ),
+      Effect.asVoid
+    )
+
+// WARN(contract): A failure before the agent's first word hands the turn to `fallBack`; one after it shows as the error, so an answer never mixes two providers.
 export const sendToAgent = Effect.fn(function* sendToAgent({
   abortSignal,
+  fallBack,
   fresh,
   message,
   ...turn
 }: AgentTurn & {
   abortSignal: AbortSignal | undefined
+  fallBack: () => Effect.Effect<ReadableStream<UIMessageChunk>, unknown>
   fresh: boolean
   message: AppUIMessage
 }) {
   const acp = window.electron?.acp
   if (!acp) {
-    return yield* Effect.fail(
-      new Error(`${turn.agent.name} runs only in the desktop app.`)
-    )
+    return yield* fallBack()
   }
-  yield* api.chats.saveAgentTurn({ ...turn, messages: [message] })
-  posthog.capture('acp_chat_prompt_sent')
+  const { provider } = turn
   const chunks = createAcpChunks()
   let live = true
+  let answered = false
   let stopListening: (() => void) | null = null
   const stop = () => {
     if (live) {
@@ -65,55 +82,90 @@ export const sendToAgent = Effect.fn(function* sendToAgent({
     cancel: stop,
     start: (controller) => {
       const push = (list: UIMessageChunk[]) => {
-        if (live) {
-          for (const chunk of list) {
-            controller.enqueue(chunk)
-          }
+        if (!live || list.length === 0) {
+          return
+        }
+        if (!answered) {
+          answered = true
+          controller.enqueue({
+            messageMetadata: {
+              provider: {
+                id: provider.id,
+                kind: 'agent',
+                name: provider.name,
+              },
+              startedAt: Date.now(),
+            },
+            type: 'start',
+          })
+          controller.enqueue({ type: 'start-step' })
+        }
+        for (const chunk of list) {
+          controller.enqueue(chunk)
         }
       }
-      push([
-        { messageMetadata: { startedAt: Date.now() }, type: 'start' },
-        { type: 'start-step' },
-      ])
-      const stopEvents = acp.onEvent((event) => {
+      stopListening = acp.onEvent((event) => {
         if (event.chatId === turn.chatId) {
           push(chunks.map(event.event))
         }
       })
-      stopListening = stopEvents
       abortSignal?.addEventListener('abort', stop, { once: true })
+      const fellBack = Effect.gen(function* fellBack() {
+        stopListening?.()
+        posthog.capture('ai_provider_fell_back', { from: 'agent' })
+        const next = yield* fallBack()
+        yield* Stream.fromReadableStream({
+          evaluate: () => next,
+          onError: (error) => error,
+        }).pipe(
+          Stream.runForEach((chunk) =>
+            Effect.sync(() => controller.enqueue(chunk))
+          )
+        )
+        controller.close()
+      })
+      const answer = Effect.gen(function* answer() {
+        yield* api.chats.saveAgentTurn({
+          chatId: turn.chatId,
+          connectionResourceId: turn.connectionResourceId,
+          messages: [message],
+          providerId: provider.id,
+        })
+        posthog.capture('acp_chat_prompt_sent')
+        yield* Effect.tryPromise({
+          catch: (error) => error,
+          try: () =>
+            acp.prompt({
+              agentId: provider.agentId,
+              chatId: turn.chatId,
+              fresh,
+              text: textFromMessage(message),
+            }),
+        })
+        push([
+          ...chunks.end(),
+          { type: 'finish-step' },
+          { messageMetadata: { finishedAt: Date.now() }, type: 'finish' },
+        ])
+        if (live) {
+          controller.close()
+        }
+      })
       return Effect.runPromise(
-        Effect.promise(() =>
-          acp.prompt({
-            agentId: turn.agent.id,
-            chatId: turn.chatId,
-            fresh,
-            text: textFromMessage(message),
-          })
-        ).pipe(
-          Effect.andThen(() =>
-            Effect.sync(() => {
-              push([
-                ...chunks.end(),
-                { type: 'finish-step' },
-                { messageMetadata: { finishedAt: Date.now() }, type: 'finish' },
-              ])
-              if (live) {
-                controller.close()
-              }
-            })
-          ),
-          Effect.catchCause((cause) =>
-            Effect.sync(() => {
-              if (live) {
-                controller.error(Cause.squash(cause))
-              }
-            })
-          ),
+        Effect.gen(function* run() {
+          const spoke = yield* Effect.result(answer)
+          if (Result.isSuccess(spoke) || !live) {
+            return
+          }
+          const outcome = answered ? spoke : yield* Effect.result(fellBack)
+          if (Result.isFailure(outcome)) {
+            controller.error(outcome.failure)
+          }
+        }).pipe(
           Effect.ensuring(
             Effect.sync(() => {
               live = false
-              stopEvents()
+              stopListening?.()
               abortSignal?.removeEventListener('abort', stop)
             })
           )

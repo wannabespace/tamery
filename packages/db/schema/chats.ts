@@ -2,7 +2,6 @@ import type {
   AppMessageMetadata,
   AppMessagePart,
   AppUIMessage,
-  ChatAgent,
   ChatCompaction,
 } from '@tamery/ai/message'
 import { defineRelationsPart } from 'drizzle-orm'
@@ -30,7 +29,8 @@ export const chats = d.snakeCase.table(
     parentChatId: d
       .uuid()
       .references((): d.AnyPgColumn => chats.id, { onDelete: 'cascade' }),
-    agent: encryptedJson().$type<ChatAgent>(),
+    // WARN(contract): Read by the previous release only, so it keeps serving during rollout and rollback; never use it. Dropped in #985.
+    agent: encryptedJson(),
     compactAt: d.integer(),
     compaction: encryptedJson().$type<ChatCompaction>(),
     pinnedAt: d.timestamp({ withTimezone: true }),
@@ -49,7 +49,6 @@ export const chats = d.snakeCase.table(
 )
 
 const chatsColumns = {
-  agent: () => z.custom<ChatAgent>(),
   compaction: () => z.custom<ChatCompaction>(),
   title: () => z.string(),
 }

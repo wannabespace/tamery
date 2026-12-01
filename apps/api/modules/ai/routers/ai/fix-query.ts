@@ -28,9 +28,9 @@ export const fixQuery = orpc
       error: input.error,
       signal,
       query: input.query,
-      telemetry: context.payer.telemetry({
-        feature: AiFeature.FixQuery,
-        userId: context.user.id,
-      }),
+      telemetry: context.payer.telemetry(
+        { feature: AiFeature.FixQuery, userId: context.user.id },
+        () => context.payer.providers[0]
+      ),
     }).pipe(Effect.orDie)
   })

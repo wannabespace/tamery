@@ -6,7 +6,7 @@ import { additiveOnly as mongoAdditiveOnly } from '@tamery/mongo/effects'
 import { getDialect, isSqlDialect } from '@tamery/shared/enums/connection-type'
 import { safeStorage } from '@tamery/shared/safe-storage'
 import { additiveOnly, dialects } from '@tamery/sql'
-import { Effect, Schema } from 'effect'
+import { Effect, Option, Schema } from 'effect'
 
 import {
   aiPermissionsMiddleware,
@@ -128,17 +128,24 @@ export const judgeStatement = orpc
       feature: AiFeature.ApprovalJudge,
       userId: context.user.id,
     }
-    return yield* judge({
-      additive: isSqlDialect(dialect)
-        ? additiveOnly(statement, dialects[dialect])
-        : mongoAdditiveOnly(statement),
-      dialect,
-      key: context.payer.key,
-      onJevUsage: context.payer.recordJev(scope),
-      proposal,
-      request,
-      signal,
-      statement,
-      telemetry: context.payer.telemetry(scope),
-    })
+    const additive = isSqlDialect(dialect)
+      ? additiveOnly(statement, dialects[dialect])
+      : mongoAdditiveOnly(statement)
+    // WARN(security): Never an endpoint: whether a change runs unreviewed is not left to an arbitrary model.
+    const judged = yield* context.payer.answer(scope, (provider, telemetry) =>
+      provider.kind === 'endpoint'
+        ? null
+        : judge({
+            additive,
+            dialect,
+            key: provider.key,
+            onJevUsage: context.payer.recordJev(scope, provider),
+            proposal,
+            request,
+            signal,
+            statement,
+            telemetry,
+          })
+    )
+    return Option.getOrNull(judged)
   })

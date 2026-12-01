@@ -3,7 +3,7 @@ import { useMutation } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
-import { dictationModelValue } from '~/core/user/ai-key'
+import { dictationModelValue } from '~/core/user/ai-providers'
 import { orpc } from '~/lib/orpc'
 
 const writeAscii = (view: DataView, offset: number, text: string) => {

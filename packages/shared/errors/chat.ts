@@ -8,7 +8,7 @@ export class ChatNotFound extends error('NOT_FOUND', {
 
 export class ModelUnavailable extends error('MODEL_UNAVAILABLE', {
   message:
-    'None of your AI keys runs the picked model. Pick another model or Auto.',
+    'None of your providers runs this model. Pick another model or Auto.',
 }) {
-  static readonly status = 400
+  static readonly status = 422
 }

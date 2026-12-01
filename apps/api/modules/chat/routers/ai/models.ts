@@ -1,15 +1,45 @@
-import { chatModelsFor, chatModelVariations } from '@tamery/ai/models'
+import {
+  chatModelsFor,
+  chatModelVariations,
+  servesModel,
+} from '@tamery/ai/models'
+import { MAX_AI_PROVIDERS } from '@tamery/shared/ai-provider'
+import { Effect, Schema } from 'effect'
 
+import { AiProviders } from '~/modules/billing'
 import { aiPermissionsMiddleware, orpc } from '~/orpc'
 
 export const models = orpc
   .use(aiPermissionsMiddleware)
-  .handler(({ context }) => ({
-    models: chatModelsFor(context.aiKeys).map((model) => ({
-      ...chatModelVariations(model.id),
-      cheap: 'cheap' in model,
-      id: model.id,
-      name: model.name,
-      provider: model.provider,
-    })),
-  }))
+  .input(
+    Schema.optional(
+      Schema.Struct({
+        agentIds: Schema.Array(Schema.String.check(Schema.isUUID(7))).check(
+          Schema.isMaxLength(MAX_AI_PROVIDERS)
+        ),
+      })
+    )
+  )
+  .effect(function* modelsHandler({ context, input }) {
+    const payable = yield* Effect.andThen(AiProviders, (aiProviders) =>
+      aiProviders.payable(context)
+    )
+    // WARN(contract): An agent answers only on the computer it was added on, named in `agentIds`.
+    const answering = payable.filter(
+      ({ agentId, kind }) =>
+        kind !== 'agent' || !!input?.agentIds.includes(agentId)
+    )
+    return {
+      models: chatModelsFor(answering).map((model) => {
+        const lead = answering.find((row) => servesModel(row, model))
+        return {
+          ...chatModelVariations(model.id),
+          agent: lead?.kind === 'agent' ? lead.name : null,
+          cheap: 'cheap' in model,
+          id: model.id,
+          name: model.name,
+          provider: model.provider,
+        }
+      }),
+    }
+  })

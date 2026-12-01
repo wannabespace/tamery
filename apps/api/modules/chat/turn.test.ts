@@ -12,14 +12,18 @@ const release = mock(() => Promise.resolve())
 const start = mock(() => Effect.succeed(null))
 let claimed = true
 let stopped = false
+let picked: unknown = null
+let stored: unknown[] = []
 mock.module('@tamery/ai/features', () => ({
   afterCompaction: (history: unknown) => history,
   ChatStream: Context.Service<never, never>()('ai/ChatStream'),
   compactMessages: mock(),
   generateChatTitle: mock(),
   generateNextPrompt: mock(),
+  getCandidatesContext: () => 200_000,
+  getProviderStatus: () => 'unavailable',
   needsCompaction: () => false,
-  pickChatModel: () => Effect.succeed(null),
+  pickChatModel: () => Effect.sync(() => picked),
 }))
 let streamFree = true
 const hold = mock(() => Effect.sync(() => streamFree))
@@ -27,7 +31,7 @@ const releaseSlot = mock(() => Effect.void)
 const markStopped = mock(() => Effect.void)
 
 const { ChatStream } = await import('@tamery/ai/features')
-const { Credits } = await import('~/modules/billing')
+const { AiProviders, Credits } = await import('~/modules/billing')
 const { BackgroundWork } = await import('~/platform/background')
 const { Attachments } = await import('./attachments')
 const { ChatCompaction } = await import('./compaction')
@@ -54,14 +58,16 @@ const turns = await ManagedRuntime.make(
                 : null
             ),
         } as never),
+        Layer.succeed(AiProviders, {} as never),
         Layer.succeed(Credits, { hold, release: releaseSlot } as never),
         Layer.succeed(Attachments, {
           forModel: (messages: unknown) => Effect.succeed(messages),
         } as never),
-        Layer.succeed(ChatCompaction, {} as never),
+        Layer.succeed(ChatCompaction, {
+          get: () => Effect.succeed(null),
+        } as never),
         Layer.succeed(ChatPersist, {
-          loadMessages: () =>
-            Effect.succeed([{ id: 'm1', parts: [], role: 'user' }]),
+          loadMessages: () => Effect.sync(() => stored),
           markStopped,
         } as never),
         Layer.succeed(ChatSuggestion, { persist: mock() } as never),
@@ -72,14 +78,25 @@ const turns = await ManagedRuntime.make(
 ).runPromise(ChatTurn)
 
 const persistTurn = mock(() => Promise.resolve())
-const turn = (keys: unknown[] = []) =>
+const tamery = { id: 'tamery-row', key: 'tamery', kind: 'tamery' }
+const openRouter = {
+  id: 'openrouter-row',
+  key: { provider: 'openrouter' },
+  kind: 'openrouter',
+}
+const openAi = { id: 'openai-row', key: { provider: 'openai' }, kind: 'openai' }
+const candidate = (provider: unknown) => ({
+  effort: 'medium',
+  model: 'anthropic/claude-sonnet-5.5',
+  provider,
+})
+const turn = (providers: unknown[] = [tamery]) =>
   Effect.runPromise(
     turns.start({
       chat: { isSubagent: false, title: 'Title' } as never,
       chatId: 'chat',
       payer: {
-        key: {},
-        keys,
+        providers,
         recordJev: () => mock(),
         telemetry: () => ({}),
       } as never,
@@ -92,6 +109,8 @@ const turn = (keys: unknown[] = []) =>
 beforeEach(() => {
   claimed = true
   stopped = false
+  picked = null
+  stored = [{ id: 'm1', parts: [], role: 'user' }]
   markStopped.mockClear()
   streamFree = true
   for (const fn of [release, start, hold, releaseSlot, persistTurn]) {
@@ -116,10 +135,21 @@ test('a Tamery-paid turn past the streams at once gives the claim back before wr
 })
 
 test('an own-key turn takes no Tamery stream', async () => {
-  await expect(turn([{ provider: 'openrouter' }])).rejects.toMatchObject({
+  await expect(turn([openRouter])).rejects.toMatchObject({
     code: 'MODEL_UNAVAILABLE',
   })
   expect(hold).not.toHaveBeenCalled()
+  expect(persistTurn).toHaveBeenCalledTimes(1)
+})
+
+test('a busy Tamery stream leaves the turn to the next provider', async () => {
+  streamFree = false
+
+  await expect(turn([tamery, openRouter])).rejects.toMatchObject({
+    code: 'MODEL_UNAVAILABLE',
+  })
+  expect(hold).toHaveBeenCalledTimes(1)
+  expect(releaseSlot).not.toHaveBeenCalled()
   expect(persistTurn).toHaveBeenCalledTimes(1)
 })
 
@@ -143,4 +173,46 @@ test('a stop during setup pays for nothing more and flags only this turn', async
     userId: 'user',
   })
   expect(start).not.toHaveBeenCalled()
+})
+
+test('Tamery answering first takes its paid slot even when another provider leads the list', async () => {
+  picked = { auto: false, candidates: [candidate(tamery)] }
+  streamFree = false
+
+  await expect(turn([openAi, tamery])).rejects.toMatchObject({
+    code: 'TOO_MANY_REQUESTS',
+  })
+  expect(hold).toHaveBeenCalledTimes(1)
+  expect(start).not.toHaveBeenCalled()
+})
+
+test('a step after a tool call starts with the provider that answered the step before', async () => {
+  picked = {
+    auto: true,
+    candidates: [candidate(tamery), candidate(openRouter)],
+  }
+  stored = [
+    { id: 'm1', parts: [], role: 'user' },
+    {
+      id: 'm2',
+      metadata: {
+        fellBackFrom: ['Tamery credits'],
+        provider: {
+          id: 'openrouter-row',
+          kind: 'openrouter',
+          name: 'OpenRouter',
+        },
+      },
+      parts: [],
+      role: 'assistant',
+    },
+  ]
+
+  await turn([tamery, openRouter])
+  expect(start).toHaveBeenCalledWith(
+    expect.objectContaining({
+      candidates: [candidate(openRouter), candidate(tamery)],
+      fellBackFrom: ['Tamery credits'],
+    })
+  )
 })

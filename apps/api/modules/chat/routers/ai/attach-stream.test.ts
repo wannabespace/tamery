@@ -9,11 +9,11 @@ import { Db } from '~/platform/db'
 
 const service = (key: string) => Context.Service<never, never>()(key)
 const ChatStream = service('ai/ChatStream')
-const AiKeys = service('billing/AiKeys')
+const AiProviders = service('billing/AiProviders')
 const ChatSession = service('chat/ChatSession')
 const ChatTurn = service('chat/ChatTurn')
 mock.module('@tamery/ai/features', () => ({ ChatStream }))
-mock.module('~/modules/billing', () => ({ AiKeys }))
+mock.module('~/modules/billing', () => ({ AiProviders }))
 mock.module('../../session', () => ({ ChatSession }))
 mock.module('../../turn', () => ({ ChatTurn }))
 const passThrough = os.middleware(({ next }) => next())
@@ -23,19 +23,23 @@ mock.module('~/orpc', () => ({
 }))
 
 const findFirst = mock()
+let last: unknown = null
 const payFor = mock(() => Effect.succeed({}))
 const start = mock(() => Effect.succeed(null))
 mock.module('~/runtime', () => ({
   runtime: ManagedRuntime.make(
     Layer.mergeAll(
       Layer.succeed(Db, {
-        query: { chats: { findFirst } },
+        query: {
+          chats: { findFirst },
+          chatsMessages: { findFirst: () => Effect.sync(() => last) },
+        },
         transaction: (run: () => unknown) => run(),
       } as never),
       Layer.succeed(ChatStream, {
         resume: () => Effect.succeed(null),
       } as never),
-      Layer.succeed(AiKeys, { payFor } as never),
+      Layer.succeed(AiProviders, { payFor } as never),
       Layer.succeed(ChatSession, {
         connection: () => Effect.succeed({ id: 'connection' }),
       } as never),
@@ -46,17 +50,17 @@ mock.module('~/runtime', () => ({
 
 const { attachStream } = await import('./attach-stream')
 
-test('an own-agent chat never restarts its unanswered question on Tamery', async () => {
+const attach = async () => {
   findFirst.mockReturnValue(
     Effect.succeed({
-      agent: { id: 'agent', name: 'Claude Code' },
       compactAt: null,
       connectionResourceId: 'resource',
       parentChatId: null,
       title: null,
     })
   )
-
+  payFor.mockClear()
+  start.mockClear()
   const stream = await call(
     attachStream,
     { chatId: '0190a000-0000-7000-8000-000000000001' },
@@ -69,8 +73,22 @@ test('an own-agent chat never restarts its unanswered question on Tamery', async
       } as never,
     }
   )
+  return Array.fromAsync(stream)
+}
 
-  expect(await Array.fromAsync(stream)).toEqual([])
+test('a question a coding agent took never restarts on the server', async () => {
+  last = {
+    metadata: { provider: { id: 'agent', kind: 'agent', name: 'Codex' } },
+  }
+
+  expect(await attach()).toEqual([])
   expect(payFor).not.toHaveBeenCalled()
   expect(start).not.toHaveBeenCalled()
+})
+
+test('a question no agent took restarts on the server', async () => {
+  last = { metadata: null }
+
+  await attach()
+  expect(start).toHaveBeenCalledTimes(1)
 })

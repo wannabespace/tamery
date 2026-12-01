@@ -179,7 +179,6 @@ export const ChatConversation = ({
           <motion.div layout="position" transition={COMPOSER_TRANSITION}>
             <ChatInput
               key={session.chatId}
-              agent={session.agent}
               canInterrupt={canInterrupt}
               chatId={session.chatId}
               isActive={isActive}

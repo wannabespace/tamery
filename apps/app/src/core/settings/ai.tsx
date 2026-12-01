@@ -1,12 +1,11 @@
-import { useAiKeys } from '~/core/user/ai-key'
+import { enabledKeyKinds, useAiProviders } from '~/core/user/ai-providers'
 import { AiCredits } from '~/modules/account/ai-credits'
 
-import { AiProviders } from './ai-providers'
 import { ChatCompaction } from './chat-compaction'
 import { DictationModel } from './dictation-model'
 
 export const AiSettings = () => {
-  const { aiKeys, isLoading } = useAiKeys()
+  const { aiProviders, isLoading } = useAiProviders()
 
   if (isLoading) {
     return null
@@ -14,13 +13,8 @@ export const AiSettings = () => {
 
   return (
     <>
-      <AiProviders aiKeys={aiKeys} />
       <ChatCompaction />
-      <DictationModel
-        providers={aiKeys
-          .filter(({ enabled }) => enabled)
-          .map(({ provider }) => provider)}
-      />
+      <DictationModel providers={enabledKeyKinds(aiProviders)} />
       <AiCredits />
     </>
   )

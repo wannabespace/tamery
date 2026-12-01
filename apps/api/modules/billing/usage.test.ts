@@ -34,7 +34,7 @@ const redis = {
 let aiBudgetLeft = true
 let slotFree = true
 
-const { AiKeys } = await import('./ai-key')
+const { AiProviders } = await import('./ai-providers')
 const { Credits } = await import('./credits')
 const { Usage } = await import('./usage')
 const { permissions: permix } = await import('~/orpc/permissions')
@@ -44,7 +44,7 @@ const usage = await ManagedRuntime.make(
     Layer.provide(
       Layer.mergeAll(
         Layer.succeed(NodeRedis.NodeRedis, { client: redis } as never),
-        Layer.succeed(AiKeys, {
+        Layer.succeed(AiProviders, {
           payFor: () => Effect.succeed(aiBudgetLeft ? {} : null),
         } as never),
         Layer.succeed(Credits, {
@@ -67,7 +67,7 @@ const run = <A, E>(
   )
 
 const context = {
-  aiKeys: [],
+  aiProviders: null,
   subscription: null,
   user: { id: 'user-1' },
 }

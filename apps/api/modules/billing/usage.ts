@@ -11,7 +11,7 @@ import { Context, Effect, Exit, Layer } from 'effect'
 import type { Permission } from '~/orpc/permissions'
 import { permissions } from '~/orpc/permissions'
 
-import { AiKeys } from './ai-key'
+import { AiProviders } from './ai-providers'
 import { Credits } from './credits'
 
 const unlimitedPermission = {
@@ -32,7 +32,7 @@ const getQuota = (feature: MeteredFeature, used: number) => ({
 const make = Effect.gen(function* makeUsage() {
   const { client: redis } = yield* NodeRedis.NodeRedis
   const credits = yield* Credits
-  const aiKeys = yield* AiKeys
+  const aiProviders = yield* AiProviders
 
   const increment = Effect.fn(function* increment(
     userId: string,
@@ -60,7 +60,7 @@ const make = Effect.gen(function* makeUsage() {
       return getQuota(feature, Number(used))
     }),
     metered: Effect.fn(function* metered<A>(
-      context: Parameters<typeof aiKeys.payFor>[0],
+      context: Parameters<typeof aiProviders.payFor>[0],
       feature: WeeklyLimitedFeature,
       run: (skipCount: () => void) => Effect.Effect<A>
     ) {
@@ -71,7 +71,7 @@ const make = Effect.gen(function* makeUsage() {
         })
       )
       if (yield* permissions.checkOrDie(unlimitedPermission[feature])) {
-        if (!(yield* aiKeys.payFor(context))) {
+        if (!(yield* aiProviders.payFor(context))) {
           return yield* Effect.fail(new AiBudgetSpent())
         }
         return yield* credits.inPaidSlot(context.user.id, call)

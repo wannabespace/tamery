@@ -3,7 +3,6 @@ import { HugeiconsIcon } from '@hugeicons/react'
 import { hasErrorCode } from '@tamery/shared/orpc-error'
 import {
   Alert,
-  AlertAction,
   AlertDescription,
   AlertTitle,
 } from '@tamery/ui/components/alert'
@@ -48,8 +47,23 @@ export const ChatError = ({
     <Alert variant="error">
       <HugeiconsIcon icon={Alert02Icon} strokeWidth={2} />
       <ChatErrorText error={error} />
-      <AlertAction>
-        {hasErrorCode(error, 'AI_BUDGET_SPENT') ? (
+      {/* WARN(engine): Kit `AlertAction` leaves room for one `xs` button, so two sit here under the text. */}
+      <div className="col-start-2 mt-1.5 flex gap-1.5">
+        {(hasErrorCode(error, 'NO_AI_PROVIDER') ||
+          hasErrorCode(error, 'MODEL_UNAVAILABLE')) && (
+          <Button
+            size="xs"
+            variant="outline"
+            render={
+              <Link to="/settings/$section" params={{ section: 'providers' }} />
+            }
+            onClick={() => posthog.capture('ai_providers_link_opened')}
+          >
+            Open Providers
+          </Button>
+        )}
+        {hasErrorCode(error, 'AI_BUDGET_SPENT') ||
+        hasErrorCode(error, 'NO_AI_PROVIDER') ? (
           <Button
             size="xs"
             variant="outline"
@@ -63,7 +77,7 @@ export const ChatError = ({
             Retry
           </Button>
         )}
-      </AlertAction>
+      </div>
     </Alert>
   </div>
 )

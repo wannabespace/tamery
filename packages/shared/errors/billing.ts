@@ -18,6 +18,13 @@ export class AiBudgetSpent extends error('AI_BUDGET_SPENT', {
   static readonly status = 429
 }
 
+export class NoAiProvider extends error('NO_AI_PROVIDER', {
+  message:
+    'None of your AI providers can answer here. Turn one on or add one in Settings → Providers, or buy Tamery credits.',
+}) {
+  static readonly status = 403
+}
+
 export class PaidCallsBusy extends error('TOO_MANY_REQUESTS', {
   message:
     'Tamery AI is already answering several of your requests. Try again once one of them finishes.',

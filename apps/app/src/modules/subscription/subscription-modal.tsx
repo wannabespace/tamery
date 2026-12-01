@@ -17,16 +17,14 @@ import { posthog } from '~/lib/posthog'
 import { appStore, setIsSubscriptionDialogOpen } from '~/store'
 
 export const SubscriptionModal = () => {
-  const { isSubscriptionDialogOpen, offerAiKey, upgradeHint } = useSubscription(
-    appStore,
-    {
+  const { isSubscriptionDialogOpen, offerAiProvider, upgradeHint } =
+    useSubscription(appStore, {
       selector: (state) => ({
         isSubscriptionDialogOpen: state.isSubscriptionDialogOpen,
-        offerAiKey: state.offerAiKey,
+        offerAiProvider: state.offerAiProvider,
         upgradeHint: state.upgradeHint,
       }),
-    }
-  )
+    })
   const { subscription } = useUserSubscription()
 
   useEffect(() => {
@@ -53,21 +51,24 @@ export const SubscriptionModal = () => {
           </DialogTitle>
           <DialogDescription>
             {upgradeHint ??
-              (offerAiKey
-                ? 'Upgrade to unlock this and everything else, or add your own Anthropic, OpenAI, Google or OpenRouter key to use the AI chat on the Free plan, billed by your provider.'
+              (offerAiProvider
+                ? 'Upgrade to unlock this and everything else, or add your own AI provider, such as an API key or a coding agent, to use the AI chat on the Free plan.'
                 : 'Upgrade to unlock this and everything else. Tamery is independent, and your support is what keeps it going.')}
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
-          {offerAiKey ? (
+          {offerAiProvider ? (
             <Button
               variant="outline"
               render={
-                <Link to="/settings/$section" params={{ section: 'ai' }} />
+                <Link
+                  to="/settings/$section"
+                  params={{ section: 'providers' }}
+                />
               }
               onClick={() => setIsSubscriptionDialogOpen(false)}
             >
-              Add Your Key
+              Add a Provider
             </Button>
           ) : (
             <Button

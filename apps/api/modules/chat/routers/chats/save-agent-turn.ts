@@ -3,17 +3,13 @@ import { pick } from '@tamery/shared/utils'
 import { validateUIMessages } from 'ai'
 import { Effect, Schema } from 'effect'
 
+import { AiProviders } from '~/modules/billing'
 import { aiPermissionsMiddleware, orpc } from '~/orpc'
 import { requirePermission } from '~/orpc/permissions'
 import { Db } from '~/platform/db'
 
 import { ChatPersist } from '../../persist'
 import { ChatSession } from '../../session'
-
-const chatAgent = Schema.Struct({
-  id: Schema.String.check(Schema.isUUID()),
-  name: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(200)),
-})
 
 type PartType = AppUIMessage['parts'][number]['type']
 
@@ -40,20 +36,27 @@ export const saveAgentTurn = orpc
   .use(aiPermissionsMiddleware)
   .input(
     Schema.Struct({
-      agent: chatAgent,
       chatId: Schema.String.check(Schema.isUUID(7)),
       connectionResourceId: Schema.String.check(Schema.isUUID(7)),
       messages: Schema.Array(Schema.Unknown).check(
         Schema.isMinLength(1),
         Schema.isMaxLength(2)
       ),
+      providerId: Schema.String.check(Schema.isUUID(7)),
     })
   )
   .errors({
     BAD_REQUEST: { message: 'Invalid messages' },
+    NOT_FOUND: { message: 'This agent is no longer in Settings → Providers.' },
   })
   .effect(function* saveAgentTurnHandler({ context, errors, input }) {
     yield* requirePermission('ai.chat.use')
+    const agent = context.aiProviders
+      ?.flatMap((row) => (row.kind === 'agent' ? [row] : []))
+      .find(({ id }) => id === input.providerId)
+    if (!agent) {
+      return yield* Effect.fail(errors.NOT_FOUND())
+    }
     const [asked, answer] = (yield* Effect.tryPromise(() =>
       validateUIMessages<AppUIMessage>({
         messages: input.messages,
@@ -62,7 +65,14 @@ export const saveAgentTurn = orpc
     ).pipe(Effect.catch(() => Effect.fail(errors.BAD_REQUEST())))).map(
       (message) => ({
         ...message,
-        metadata: pick(message.metadata ?? {}, ['finishedAt', 'startedAt']),
+        metadata: {
+          ...pick(message.metadata ?? {}, ['finishedAt', 'startedAt']),
+          provider: {
+            id: agent.id,
+            kind: 'agent' as const,
+            name: agent.name,
+          },
+        },
       })
     )
     if (
@@ -79,7 +89,6 @@ export const saveAgentTurn = orpc
     const chatSession = yield* ChatSession
     yield* chatSession.ensureChat({
       ...owner,
-      agent: input.agent,
       connectionResourceId: input.connectionResourceId,
     })
     const persist = yield* ChatPersist
@@ -93,4 +102,13 @@ export const saveAgentTurn = orpc
         }
       })
     )
+    if (answer) {
+      const aiProviders = yield* AiProviders
+      yield* aiProviders.recordStatus(
+        context.user.id,
+        agent.id,
+        null,
+        new Date(answer.metadata?.startedAt ?? Date.now())
+      )
+    }
   })

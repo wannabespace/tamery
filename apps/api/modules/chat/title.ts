@@ -5,7 +5,7 @@ import { AiFeature } from '@tamery/ai/usage'
 import { chats } from '@tamery/db/schema'
 import { redactSecrets } from '@tamery/shared/sanitize-log'
 import { and, eq, isNull } from 'drizzle-orm'
-import { Cause, Context, Effect, Layer } from 'effect'
+import { Cause, Context, Effect, Layer, Option } from 'effect'
 
 import type { AiPayer } from '~/modules/billing'
 import { Db } from '~/platform/db'
@@ -24,15 +24,21 @@ const make = Effect.gen(function* makeChatTitle() {
       userId: string
     }) =>
       Effect.gen(function* persistChatTitle() {
-        const title = yield* generateChatTitle({
-          key: data.payer.key,
-          messages: data.messages,
-          telemetry: data.payer.telemetry({
+        const answer = yield* data.payer.answer(
+          {
             chatId: data.chatId,
             feature: AiFeature.ChatTitle,
             userId: data.userId,
-          }),
-        })
+          },
+          (provider, telemetry) =>
+            generateChatTitle({
+              key: provider.key,
+              messages: data.messages,
+              telemetry,
+            }),
+          { inTurn: true }
+        )
+        const title = Option.getOrNull(answer)
         if (!title) {
           return
         }

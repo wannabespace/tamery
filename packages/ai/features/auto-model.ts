@@ -1,4 +1,4 @@
-import { Effect, Schema } from 'effect'
+import { Array as Arr, Effect, Schema } from 'effect'
 
 import type { AppUIMessage } from '../message'
 import { textFromMessage } from '../message'
@@ -7,18 +7,14 @@ import {
   AUTO_CHAT_EFFORTS,
   AUTO_CHAT_MODELS,
   AUTO_MODEL,
+  chatModels,
   DEFAULT_CHAT_EFFORT,
   DEFAULT_CHAT_MODEL,
   resolveChatEffort,
+  servesModel,
 } from '../models/list'
-import type { AiKey, PayingKey } from '../models/own-key'
-import {
-  chatKeyFor,
-  chatModelsFor,
-  OWN_KEY_AUTO_MODELS,
-  ownApiKey,
-  TAMERY_ACCOUNT,
-} from '../models/own-key'
+import type { ChatProvider } from '../models/own-key'
+import { OWN_KEY_AUTO_MODELS, ownApiKey } from '../models/own-key'
 import { logProviderError } from '../provider-error'
 import type { JevUsage } from './jev'
 import { askJev } from './jev'
@@ -64,60 +60,86 @@ const rate = (
   )
 }
 
+export interface ChatCandidate {
+  effort: ChatEffort
+  model: ChatModelId | null
+  provider: ChatProvider
+}
+
 interface ChatPick {
   auto: boolean
-  effort: ChatEffort
-  key: PayingKey
-  model: ChatModelId
+  candidates: readonly [ChatCandidate, ...ChatCandidate[]]
 }
+
+type OnJevUsage = (
+  rater: ChatProvider
+) => (usage: JevUsage) => Effect.Effect<void>
+
+const previousMetadata = (messages: AppUIMessage[]) =>
+  messages.findLast((message) => message.role === 'assistant')?.metadata
+
+const unratedModel = (messages: AppUIMessage[]) => {
+  const previous = previousMetadata(messages)
+  return {
+    effort: previous?.effort ?? DEFAULT_CHAT_EFFORT,
+    model:
+      previous?.model ?? AUTO_CHAT_MODELS[STANDARD_TIER] ?? DEFAULT_CHAT_MODEL,
+  }
+}
+
+const ratedModel = Effect.fn(function* ratedModel(
+  data: { messages: AppUIMessage[]; onJevUsage: OnJevUsage },
+  rater: ChatProvider
+) {
+  const previous = previousMetadata(data.messages)
+  const turn = data.messages.at(-1)
+  if (turn?.role !== 'user') {
+    return unratedModel(data.messages)
+  }
+  const floor = previous?.model ? AUTO_CHAT_MODELS.indexOf(previous.model) : -1
+  const level = yield* rate(turn, data.onJevUsage(rater), ownApiKey(rater.key))
+  return {
+    effort: AUTO_CHAT_EFFORTS[level] ?? DEFAULT_CHAT_EFFORT,
+    model: AUTO_CHAT_MODELS[Math.max(floor, level)] ?? DEFAULT_CHAT_MODEL,
+  }
+})
 
 /** WARN(engine): Never step down a model tier: a lighter model rereads the whole history without the prompt cache. */
 export const pickChatModel = Effect.fn(function* pickChatModel(data: {
   effort?: ChatEffort
-  keys: AiKey[]
   messages: AppUIMessage[]
   model: ChatModelPick
-  onJevUsage: (usage: JevUsage) => Effect.Effect<void>
+  onJevUsage: OnJevUsage
+  providers: readonly ChatProvider[]
 }): Effect.gen.Return<ChatPick | null> {
   if (data.model !== AUTO_MODEL) {
-    const picked = chatModelsFor(data.keys).find(
-      (model) => model.id === data.model
-    )
-    return picked
-      ? {
-          auto: false,
-          effort: resolveChatEffort(picked.id, data.effort),
-          key: chatKeyFor(data.keys, picked) ?? TAMERY_ACCOUNT,
-          model: picked.id,
-        }
-      : null
+    const picked = chatModels.find((model) => model.id === data.model)
+    const candidates = picked
+      ? data.providers
+          .filter((provider) => servesModel(provider, picked))
+          .map((provider) => ({
+            effort: resolveChatEffort(picked.id, data.effort),
+            model: picked.id,
+            provider,
+          }))
+      : []
+    return Arr.isArrayNonEmpty(candidates) ? { auto: false, candidates } : null
   }
-  const [key = TAMERY_ACCOUNT] = data.keys
-  if (key !== TAMERY_ACCOUNT && key.provider !== 'openrouter') {
-    const model = OWN_KEY_AUTO_MODELS[key.provider]
-    return { auto: true, effort: resolveChatEffort(model), key, model }
-  }
-  const previous = data.messages.findLast(
-    (message) => message.role === 'assistant'
-  )?.metadata
-  const turn = data.messages.at(-1)
-  if (turn?.role !== 'user') {
-    return {
-      auto: true,
-      effort: previous?.effort ?? DEFAULT_CHAT_EFFORT,
-      key,
-      model:
-        previous?.model ??
-        AUTO_CHAT_MODELS[STANDARD_TIER] ??
-        DEFAULT_CHAT_MODEL,
+  // WARN(contract): Jev rates only for a leading Tamery or OpenRouter: rating for a fallback would send the request past a provider that may answer, and bill Tamery for it.
+  const [lead] = data.providers
+  const tier =
+    lead?.kind === 'tamery' || lead?.kind === 'openrouter'
+      ? yield* ratedModel(data, lead)
+      : unratedModel(data.messages)
+  const candidates = data.providers.map((provider): ChatCandidate => {
+    if (provider.kind === 'endpoint') {
+      return { effort: DEFAULT_CHAT_EFFORT, model: null, provider }
     }
-  }
-  const floor = previous?.model ? AUTO_CHAT_MODELS.indexOf(previous.model) : -1
-  const level = yield* rate(turn, data.onJevUsage, ownApiKey(key))
-  return {
-    auto: true,
-    effort: AUTO_CHAT_EFFORTS[level] ?? DEFAULT_CHAT_EFFORT,
-    key,
-    model: AUTO_CHAT_MODELS[Math.max(floor, level)] ?? DEFAULT_CHAT_MODEL,
-  }
+    if (provider.kind === 'tamery' || provider.kind === 'openrouter') {
+      return { ...tier, provider }
+    }
+    const model = OWN_KEY_AUTO_MODELS[provider.kind]
+    return { effort: resolveChatEffort(model), model, provider }
+  })
+  return Arr.isArrayNonEmpty(candidates) ? { auto: true, candidates } : null
 })

@@ -20,7 +20,6 @@ import { orpc } from '~/lib/orpc'
 import { posthog } from '~/lib/posthog'
 import { runtime } from '~/lib/runtime'
 
-import { useChatAgent } from '../agent/use-chat-agent'
 import { autoApprove } from '../approval/auto-approval'
 import { runSql, getStatement } from '../composer/sql-run'
 import type { PromptMention } from '../mentions/prompt-mentions'
@@ -136,11 +135,6 @@ export const useChatSession = ({
     ({ id }) => !replacedIds.includes(id)
   )
   const lastMessage = displayMessages.at(-1)
-  const { agent, composerAgent, startChat } = useChatAgent({
-    chat,
-    chatId,
-    isEmpty: transcript.length === 0,
-  })
   const isAwaitingAnswer =
     !!chat && status === 'ready' && lastMessage?.role === 'user'
   const firstMessage = displayMessages.at(0)
@@ -185,15 +179,6 @@ export const useChatSession = ({
     skipped,
     text,
   }: Omit<QueuedMessage, 'id'>) => {
-    if (agent) {
-      startChat()
-      await sendMessage({
-        id: v7(),
-        parts: [{ text, type: 'text' }],
-        role: 'user',
-      })
-      return
-    }
     const statement = getStatement(text)
     await sendMessage({
       id: v7(),
@@ -236,7 +221,6 @@ export const useChatSession = ({
   })
 
   return {
-    agent: composerAgent,
     chatHistory: chatHistory.filter((row) => !row.parentChatId),
     chatId,
     compaction: chat?.compaction ?? null,
@@ -335,11 +319,9 @@ export const useChatSession = ({
             }
           })
       )
-      const added = agent
-        ? []
-        : await runtime.runPromise(
-            Effect.forEach(fresh, mentionPart, { concurrency: 'unbounded' })
-          )
+      const added = await runtime.runPromise(
+        Effect.forEach(fresh, mentionPart, { concurrency: 'unbounded' })
+      )
       // WARN(engine): `sendMessage` finds `messageId` only among live turns, and a chat reopened from the collections holds none.
       if (!instance.messages.some(({ id }) => id === messageId)) {
         instance.messages = displayMessages

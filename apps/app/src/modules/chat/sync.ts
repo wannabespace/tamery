@@ -1,7 +1,6 @@
 import type {
   AppMessagePart,
   AppUIMessage,
-  ChatAgent,
   ChatCompaction,
 } from '@tamery/ai/message'
 import { persistedCollectionOptions } from '@tanstack/browser-db-sqlite-persistence'
@@ -13,7 +12,6 @@ import type { BaseTable } from '~/lib/sync'
 import { PERSISTED_SCHEMA_VERSION, syncCollectionOptions } from '~/lib/sync'
 
 export interface Chat extends BaseTable {
-  agent: ChatAgent | null
   compactAt: number | null
   compaction: ChatCompaction | null
   connectionResourceId: string

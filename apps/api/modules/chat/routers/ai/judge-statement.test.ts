@@ -3,7 +3,7 @@ import '@orpc/effect/extensions/schema'
 import { beforeEach, expect, mock, test } from 'bun:test'
 
 import { call, os } from '@orpc/server'
-import { Effect, Layer, ManagedRuntime } from 'effect'
+import { Effect, Layer, ManagedRuntime, Option } from 'effect'
 
 import { permissions } from '~/orpc/permissions'
 import { Db } from '~/platform/db'
@@ -28,7 +28,28 @@ mock.module('../../publishers', () => ({
   chatsPublisher: {},
 }))
 const passThrough = os.middleware(({ next }) => next())
-const payer = { key: {}, recordJev: () => mock(), telemetry: () => ({}) }
+mock.module('@orpc/ratelimit', () => ({ ratelimit: () => passThrough }))
+let providers: { key: unknown; kind: string }[] = [
+  { key: 'tamery', kind: 'tamery' },
+]
+const payer = {
+  answer: (
+    _scope: unknown,
+    attempt: (
+      provider: unknown,
+      telemetry: unknown
+    ) => Effect.Effect<unknown> | null
+  ) => {
+    const run = providers
+      .map((provider) => attempt(provider, {}))
+      .find((attempted) => attempted !== null)
+    return run
+      ? run.pipe(Effect.map(Option.some))
+      : Effect.succeed(Option.none())
+  },
+  recordJev: () => mock(),
+  telemetry: () => ({}),
+}
 mock.module('~/orpc', () => ({
   aiPermissionsMiddleware: passThrough,
   orpc: os.$context<{ user: { id: string } }>(),
@@ -85,6 +106,7 @@ const judged = () =>
 
 beforeEach(() => {
   judge.mockClear()
+  providers = [{ key: 'tamery', kind: 'tamery' }]
 })
 
 test('the judge reads the stored call and works out its risk on the server', async () => {
@@ -159,3 +181,11 @@ test('a user message shaped like the call is never judged', async () => {
   expect(await judged()).toBeNull()
   expect(judge).not.toHaveBeenCalled()
 }, 15_000)
+
+test('the judge never runs on a custom endpoint, so the change waits for Run', async () => {
+  messages = transcript('create index on users (email)', 'connection')
+  providers = [{ key: { provider: 'endpoint' }, kind: 'endpoint' }]
+
+  expect(await judged()).toBeNull()
+  expect(judge).not.toHaveBeenCalled()
+})

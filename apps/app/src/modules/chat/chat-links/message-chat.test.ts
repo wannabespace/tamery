@@ -8,7 +8,6 @@ import type { ChatStatus } from './chat-status'
 const chats = new Map<
   string,
   {
-    agent?: { id: string; name: string }
     connectionResourceId: string
     id: string
     parentChatId: string | null
@@ -40,16 +39,6 @@ const chats = new Map<
       id: 'child',
       parentChatId: 'sender',
       title: 'Sub',
-    },
-  ],
-  [
-    'own-agent',
-    {
-      agent: { id: 'claude', name: 'Claude Code' },
-      connectionResourceId: 'r1',
-      id: 'own-agent',
-      parentChatId: null,
-      title: 'Refactor',
     },
   ],
   [
@@ -143,11 +132,6 @@ test('a chat reaches neither itself, a subagent nor a chat out of reach', async 
   await expect(send('child')).rejects.toThrow('No chat')
   await expect(send('gone')).rejects.toThrow('No chat')
   await expect(send('missing')).rejects.toThrow('No chat')
-  expect(sent).toHaveLength(0)
-})
-
-test("a chat on the user's own agent takes no message, so it never runs a Tamery turn", async () => {
-  await expect(send('own-agent')).rejects.toThrow('own agent (Claude Code)')
   expect(sent).toHaveLength(0)
 })
 

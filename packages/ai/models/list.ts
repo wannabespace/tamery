@@ -1,4 +1,6 @@
 import { openrouter } from '@openrouter/ai-sdk-provider'
+import type { AiProviderKind } from '@tamery/shared/ai-provider'
+import { AI_KEY_PROVIDERS } from '@tamery/shared/ai-provider'
 import { createRetryableModel } from 'ai-retry/language-model'
 import { Schema } from 'effect'
 import { memoize } from 'memoza'
@@ -206,14 +208,19 @@ const COMPACT_SHARE = 0.8
 
 export const MIN_COMPACT_AT = 50_000
 
+export const ENDPOINT_CONTEXT = 128_000
+
 export const compactAt = Schema.toStandardSchemaV1(
   Schema.Int.check(Schema.isGreaterThanOrEqualTo(MIN_COMPACT_AT))
 )
 
-export const resolveCompactAt = (id: ChatModelId, picked: number | null) => {
-  const limit = Math.floor(chatModelVariations(id).context * COMPACT_SHARE)
+export const getCompactAt = (context: number, picked: number | null) => {
+  const limit = Math.floor(context * COMPACT_SHARE)
   return Math.min(picked ?? limit, limit)
 }
+
+export const resolveCompactAt = (id: ChatModelId, picked: number | null) =>
+  getCompactAt(chatModelVariations(id).context, picked)
 
 export const resolveChatEffort = (id: ChatModelId, effort?: ChatEffort) => {
   const { defaultEffort, efforts } = chatModelVariations(id)
@@ -231,6 +238,41 @@ export const chatModelPick = Schema.toStandardSchemaV1(
 )
 
 export type ChatModelPick = typeof chatModelPick.Type
+
+/** WARN(contract): One model id runs on every provider serving its maker (`AI_KEY_PROVIDERS`, an agent's `family`); OpenRouter and Tamery serve all, an endpoint only Auto. */
+export const servesModel = (
+  provider: { family?: string | null; kind: AiProviderKind },
+  model: (typeof chatModels)[number]
+) => {
+  if (provider.kind === 'tamery' || provider.kind === 'openrouter') {
+    return true
+  }
+  if (provider.kind === 'agent') {
+    return provider.family === model.provider
+  }
+  return (
+    provider.kind !== 'endpoint' &&
+    AI_KEY_PROVIDERS[provider.kind] === model.provider
+  )
+}
+
+export const servesPick = (
+  provider: { family: string | null; kind: AiProviderKind },
+  pick: ChatModelPick
+) => {
+  if (pick === AUTO_MODEL) {
+    return true
+  }
+  const model = chatModels.find(({ id }) => id === pick)
+  return !!model && servesModel(provider, model)
+}
+
+export const chatModelsFor = (
+  providers: { family: string | null; kind: AiProviderKind }[]
+) =>
+  chatModels.filter((model) =>
+    providers.some((provider) => servesModel(provider, model))
+  )
 
 export interface ChatRouting {
   auto: boolean

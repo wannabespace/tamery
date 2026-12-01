@@ -3,7 +3,7 @@ import { logProviderError } from '@tamery/ai/provider-error'
 import { AiFeature } from '@tamery/ai/usage'
 import { chats } from '@tamery/db/schema'
 import { and, eq } from 'drizzle-orm'
-import { Effect, Schema } from 'effect'
+import { Effect, Option, Schema } from 'effect'
 
 import { aiPermissionsMiddleware, orpc, paidAiMiddleware } from '~/orpc'
 import { requirePermissionMiddleware } from '~/orpc/permissions'
@@ -25,6 +25,10 @@ export const webSearch = orpc
   )
   .errors({
     INTERNAL_SERVER_ERROR: { message: 'The web search failed. Try again.' },
+    NOT_SUPPORTED: {
+      message:
+        'Web search needs an AI key or Tamery credits: a custom endpoint cannot search.',
+    },
     NOT_FOUND: { message: 'Chat not found.' },
   })
   .use(paidAiMiddleware)
@@ -37,21 +41,33 @@ export const webSearch = orpc
     if (!chat) {
       return yield* Effect.fail(errors.NOT_FOUND())
     }
-    return yield* searchWeb({
-      key: context.payer.key,
-      query: input.query,
-      signal,
-      telemetry: context.payer.telemetry({
-        chatId: input.chatId,
-        feature: AiFeature.WebSearch,
-        userId: context.user.id,
-      }),
-    }).pipe(
-      Effect.catch((error) =>
-        Effect.andThen(
-          logProviderError('web search', error),
-          Effect.fail(errors.INTERNAL_SERVER_ERROR())
+    const found = yield* context.payer
+      .answer(
+        {
+          chatId: input.chatId,
+          feature: AiFeature.WebSearch,
+          userId: context.user.id,
+        },
+        (searcher, telemetry) =>
+          searcher.kind === 'endpoint'
+            ? null
+            : searchWeb({
+                key: searcher.key,
+                query: input.query,
+                signal,
+                telemetry,
+              })
+      )
+      .pipe(
+        Effect.catchTag(['ProviderFailure', 'ProviderRefused'], (error) =>
+          Effect.andThen(
+            logProviderError('web search', error),
+            Effect.fail(errors.INTERNAL_SERVER_ERROR())
+          )
         )
       )
-    )
+    if (Option.isNone(found)) {
+      return yield* Effect.fail(errors.NOT_SUPPORTED())
+    }
+    return found.value
   })

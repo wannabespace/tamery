@@ -1,4 +1,3 @@
-import type { ChatAgent } from '@tamery/ai/message'
 import { chats, schemaNotes } from '@tamery/db/schema'
 import { ChatNotFound } from '@tamery/shared/errors/chat'
 import { ConnectionResourceNotFound } from '@tamery/shared/errors/connections'
@@ -59,7 +58,6 @@ const make = Effect.gen(function* makeChatSession() {
   return {
     connection,
     ensureChat: Effect.fn(function* ensureChat(data: {
-      agent?: ChatAgent
       chatId: string
       connectionResourceId: string
       subagent?: { parentChatId: string; title: string }
@@ -69,7 +67,6 @@ const make = Effect.gen(function* makeChatSession() {
 
       const findOwnedChat = db.query.chats.findFirst({
         columns: {
-          agent: true,
           compactAt: true,
           parentChatId: true,
           title: true,
@@ -102,7 +99,6 @@ const make = Effect.gen(function* makeChatSession() {
         : yield* db
             .insert(chats)
             .values({
-              agent: data.agent,
               connectionResourceId: data.connectionResourceId,
               id: data.chatId,
               parentChatId: data.subagent?.parentChatId,
@@ -112,8 +108,7 @@ const make = Effect.gen(function* makeChatSession() {
             .onConflictDoNothing()
             .returning()
       const chat = existing ?? inserted ?? (yield* findOwnedChat)
-      // WARN(contract): A chat runs on Tamery or on the user's own agent for good; a Tamery turn in an agent's chat would bill it.
-      if (!chat || Boolean(chat.agent) !== Boolean(data.agent)) {
+      if (!chat) {
         return yield* Effect.fail(new ChatNotFound())
       }
 

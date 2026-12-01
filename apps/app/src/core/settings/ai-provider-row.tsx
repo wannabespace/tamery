@@ -1,75 +1,156 @@
-import { Delete02Icon, PencilEdit01Icon } from '@hugeicons/core-free-icons'
-import { AI_KEY_PROVIDERS } from '@tamery/shared/ai-key'
+import {
+  ArrowDown02Icon,
+  ArrowUp02Icon,
+  Delete02Icon,
+  DragDropVerticalIcon,
+  PencilEdit01Icon,
+} from '@hugeicons/core-free-icons'
+import { isAiKeyProvider } from '@tamery/shared/ai-provider'
+import { IconButton } from '@tamery/ui/components/custom/icon-button'
 import { SettingsRow } from '@tamery/ui/components/custom/settings-group'
-import { AiProviderIcon } from '@tamery/ui/components/icons/ai-provider-icon'
 import { Switch } from '@tamery/ui/components/switch'
+import { cn } from '@tamery/ui/lib/utils'
 import { useMutation } from '@tanstack/react-query'
+import { Reorder, useDragControls } from 'motion/react'
+import { useState } from 'react'
 
 import { AppContextMenu, AppMenuButton } from '~/components/app-context-menu'
 import type { AppMenuNode } from '~/components/app-menu'
-import type { ORPCOutputs } from '~/lib/orpc'
+import type { AiProvider } from '~/core/user/ai-providers'
 import { orpc } from '~/lib/orpc'
+import { queryClient } from '~/lib/query-client'
+import { agentsQuery } from '~/modules/chat/agent/agents'
+import { REORDER_TRANSITION } from '~/utils/reorder'
 
+import {
+  getProviderDescription,
+  getProviderName,
+} from './ai-provider-description'
+import { ProviderIcon } from './ai-provider-icon'
 import { refreshAi } from './refresh-ai'
 
-export type SavedAiKey = ORPCOutputs['account']['aiKey']['list'][number]
-
 export const ProviderRow = ({
-  aiKey: { enabled, end, provider },
+  isFirst,
+  isLast,
+  isLocal,
+  onDragEnd,
+  onMove,
   onReplace,
+  provider,
 }: {
-  aiKey: SavedAiKey
+  isFirst: boolean
+  isLast: boolean
+  isLocal: boolean
+  onDragEnd: () => void
+  onMove: (delta: number) => void
   onReplace: () => void
+  provider: AiProvider
 }) => {
-  const name = AI_KEY_PROVIDERS[provider]
+  const name = getProviderName(provider)
+  const dragControls = useDragControls()
+  const [isDragging, setIsDragging] = useState(false)
+  const event = { properties: { kind: provider.kind } }
   const remove = useMutation({
-    ...orpc.account.aiKey.remove.mutationOptions(),
-    meta: { event: 'ai_key_removed' },
-    onSuccess: refreshAi,
+    ...orpc.account.aiProviders.remove.mutationOptions(),
+    meta: { event: 'ai_provider_removed', ...event },
+    onSuccess: async () => {
+      if (provider.agentId && isLocal) {
+        queryClient.setQueryData(
+          agentsQuery.queryKey,
+          await window.electron?.acp.remove(provider.agentId)
+        )
+      }
+      await refreshAi()
+    },
   })
   const toggle = useMutation({
-    ...orpc.account.aiKey.setEnabled.mutationOptions(),
-    meta: { event: 'ai_key_toggled' },
+    ...orpc.account.aiProviders.setEnabled.mutationOptions(),
+    meta: { event: 'ai_provider_toggled', ...event },
     onSuccess: refreshAi,
   })
   const items: AppMenuNode[] = [
-    { icon: PencilEdit01Icon, label: 'Replace key', onSelect: onReplace },
-    { type: 'separator' },
-    {
-      icon: Delete02Icon,
-      label: 'Remove',
-      onSelect: () => remove.mutate({ provider }),
-      variant: 'destructive',
-    },
+    ...(isFirst
+      ? []
+      : [
+          { icon: ArrowUp02Icon, label: 'Move up', onSelect: () => onMove(-1) },
+        ]),
+    ...(isLast
+      ? []
+      : [
+          {
+            icon: ArrowDown02Icon,
+            label: 'Move down',
+            onSelect: () => onMove(1),
+          },
+        ]),
+    ...(isAiKeyProvider(provider.kind) || provider.kind === 'endpoint'
+      ? [{ icon: PencilEdit01Icon, label: 'Replace key', onSelect: onReplace }]
+      : []),
+    ...(provider.kind === 'tamery'
+      ? []
+      : [
+          { type: 'separator' as const },
+          {
+            icon: Delete02Icon,
+            label: 'Remove',
+            onSelect: () => remove.mutate({ id: provider.id }),
+            variant: 'destructive' as const,
+          },
+        ]),
   ]
 
+  // WARN(engine): The wrapper makes every row its own last child, so `Reorder.Item` carries the grouped border (`border-b last:border-b-0`).
   return (
-    <AppContextMenu
-      items={items}
-      render={
-        <SettingsRow
-          icon={<AiProviderIcon provider={name} className="size-5" />}
-          iconVariant="avatar"
-          title={name}
-          description={
-            <>
-              Key ending in{' '}
-              <span data-mask className="font-mono">
-                {end}
-              </span>
-              {provider === 'openrouter' && ', serves every model'}
-            </>
+    <Reorder.Item
+      as="div"
+      value={provider.id}
+      drag="y"
+      dragControls={dragControls}
+      dragListener={false}
+      layout="position"
+      transition={{ layout: isDragging ? REORDER_TRANSITION : { duration: 0 } }}
+      className={cn(
+        'border-foreground/6 relative border-b last:border-b-0',
+        isDragging && 'bg-card z-10 shadow-lg'
+      )}
+      onDragStart={() => setIsDragging(true)}
+      onDragEnd={() => {
+        setIsDragging(false)
+        onDragEnd()
+      }}
+    >
+      <AppContextMenu
+        items={items}
+        render={
+          <SettingsRow
+            icon={<ProviderIcon provider={provider} />}
+            iconVariant="avatar"
+            title={
+              provider.kind === 'agent' ? <span data-mask>{name}</span> : name
+            }
+            description={getProviderDescription(provider, isLocal)}
+          />
+        }
+      >
+        <IconButton
+          icon={DragDropVerticalIcon}
+          label="Drag to reorder"
+          size="icon-xs"
+          variant="ghost-muted"
+          onPointerDown={(pointer) => dragControls.start(pointer)}
+        />
+        <Switch
+          size="sm"
+          aria-label={`Use ${name}`}
+          checked={
+            toggle.isPending ? toggle.variables.enabled : provider.enabled
+          }
+          onCheckedChange={(enabled) =>
+            toggle.mutate({ enabled, id: provider.id })
           }
         />
-      }
-    >
-      <Switch
-        size="sm"
-        aria-label={`Use ${name}`}
-        checked={toggle.isPending ? toggle.variables.enabled : enabled}
-        onCheckedChange={(next) => toggle.mutate({ enabled: next, provider })}
-      />
-      <AppMenuButton variant="muted" items={items} />
-    </AppContextMenu>
+        <AppMenuButton variant="muted" items={items} />
+      </AppContextMenu>
+    </Reorder.Item>
   )
 }

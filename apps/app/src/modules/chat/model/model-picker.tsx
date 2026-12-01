@@ -29,11 +29,9 @@ import { orpc } from '~/lib/orpc'
 import { posthog } from '~/lib/posthog'
 import { ActionItem, ListEmpty } from '~/modules/runner/components/popover-list'
 
-import { AgentsGroup } from '../agent/agents-group'
-import { usePickedAgent } from '../agent/use-picked-agent'
+import { agentsQuery } from '../agent/agents'
 import type { ChatModelOptions } from '../stores'
 import {
-  chatAgentValue,
   chatModelOptionsValue,
   chatModelValue,
   modelPickerOpenStore,
@@ -54,7 +52,6 @@ const forget = (id: string) => {
 
 const choose = (id: ChatModelPick) => {
   chatModelValue.set(id)
-  chatAgentValue.set(null)
   if (id !== AUTO_MODEL) {
     recentChatModelsValue.set((recent) =>
       [id, ...recent.filter((other) => other !== id)].slice(0, RECENT_LIMIT)
@@ -76,15 +73,17 @@ const setOption = (
   })
 }
 
-export const ModelPicker = ({ offersAgents }: { offersAgents: boolean }) => {
+export const ModelPicker = () => {
+  const { data: agents = [] } = useQuery({
+    ...agentsQuery,
+    enabled: !!window.electron,
+  })
   const { data } = useQuery(
-    orpc.ai.models.queryOptions({ staleTime: Infinity })
+    orpc.ai.models.queryOptions({
+      input: { agentIds: agents.map(({ id }) => id) },
+      staleTime: Infinity,
+    })
   )
-  const {
-    agents,
-    picked: pickedAgent,
-    pickedRow,
-  } = usePickedAgent(offersAgents)
   const picked = useSubscription(chatModelValue)
   const recentIds = useSubscription(recentChatModelsValue)
   const allOptions = useSubscription(chatModelOptionsValue)
@@ -95,9 +94,7 @@ export const ModelPicker = ({ offersAgents }: { offersAgents: boolean }) => {
   const optionsRef = useRef<HTMLDivElement>(null)
   const [activeRow, setActiveRow] = useState<HTMLElement | null>(null)
   const models = data?.models ?? []
-  const current = pickedAgent
-    ? undefined
-    : models.find((model) => model.id === picked)
+  const current = models.find((model) => model.id === picked)
   const recent = recentIds.flatMap(
     (id) => models.find((model) => model.id === id) ?? []
   )
@@ -108,7 +105,7 @@ export const ModelPicker = ({ offersAgents }: { offersAgents: boolean }) => {
     current &&
     (recentIds.includes(current.id) ? `recent:${current.id}` : current.id)
   const isUnavailable = !!data && picked !== AUTO_MODEL && !current
-  const active = highlighted || currentRow || pickedRow || AUTO_MODEL
+  const active = highlighted || currentRow || AUTO_MODEL
   const activeModel =
     recentRows.get(active) ?? models.find((model) => model.id === active)
   const cheap = models.filter((model) => model.cheap)
@@ -217,11 +214,7 @@ export const ModelPicker = ({ offersAgents }: { offersAgents: boolean }) => {
           />
         }
       >
-        <ModelPickerLabel
-          agent={pickedAgent}
-          isUnavailable={isUnavailable}
-          model={current}
-        />
+        <ModelPickerLabel isUnavailable={isUnavailable} model={current} />
         <HugeiconsIcon icon={ArrowDown01Icon} strokeWidth={2} />
       </PopoverTrigger>
       <PopoverContent side="top" align="start" padding="none" className="w-80">
@@ -265,7 +258,7 @@ export const ModelPicker = ({ offersAgents }: { offersAgents: boolean }) => {
                 ref={rowRef(AUTO_MODEL)}
                 value={AUTO_MODEL}
                 keywords={['Auto']}
-                data-checked={!pickedAgent && picked === AUTO_MODEL}
+                data-checked={picked === AUTO_MODEL}
                 onSelect={() => select(AUTO_MODEL)}
               >
                 Auto
@@ -274,12 +267,6 @@ export const ModelPicker = ({ offersAgents }: { offersAgents: boolean }) => {
                 </span>
               </CommandItem>
             </CommandGroup>
-            <AgentsGroup
-              agents={agents}
-              pickedId={pickedAgent?.id ?? null}
-              rowRef={rowRef}
-              onPick={() => setOpen(false)}
-            />
             {!search && recent.length > 0 && (
               <CommandGroup heading="Recent">
                 {recent.map((model) => (

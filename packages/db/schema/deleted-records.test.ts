@@ -9,6 +9,7 @@ const KEEP_DELETED_RECORD_TRIGGER =
 const TABLES_NOT_KEPT = [
   'accounts',
   'ai_keys',
+  'ai_providers',
   'ai_usage',
   'credit_accounts',
   'credit_top_ups',
