@@ -16,7 +16,7 @@ import { PlanCard, PlanFeatures } from './plan-card'
 import type { Period } from './price'
 import { Price } from './price'
 
-const PLAN_SETTINGS_URL = `${import.meta.env.VITE_PUBLIC_WEB_URL}/settings/plan`
+const PLAN_SETTINGS_URL = `${import.meta.env.VITE_PUBLIC_WEB_URL}/settings/account`
 
 const ENTERPRISE_FEATURES = [
   'Volume pricing and custom terms',

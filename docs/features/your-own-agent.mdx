@@ -1,22 +1,27 @@
 ---
 title: 'Your own agent'
-description: 'Chat with Claude Code, Gemini CLI or another coding agent in the desktop app, through the Agent Client Protocol.'
-keywords: ['acp', 'agent client protocol', 'claude code', 'gemini cli']
+description: 'Chat with Claude Code, Codex, Gemini CLI, Grok Build or another coding agent in the desktop app, through the Agent Client Protocol.'
+keywords:
+  ['acp', 'agent client protocol', 'claude code', 'codex', 'gemini cli', 'grok']
 ---
 
 The desktop app can run a coding agent you already use as a chat. It speaks the [Agent Client Protocol](https://agentclientprotocol.com) (ACP), so any agent with an ACP mode works. The agent runs on your computer under your own account and plan, so its answers spend no Tamery AI budget or [AI credits](/account/ai-credits). It is one of your [AI providers](/account/ai-providers), and the web app skips it.
 
 ## Add an agent
 
-1. Open **Settings → Providers**, click **+** and pick **Coding agent**.
-2. Give the agent a name, such as Claude Code.
-3. Enter the command that starts it in ACP mode, then click **Add**.
+1. Open **Settings → AI** and click **+** next to **Your providers**.
+2. Under **Coding agent**, pick **Claude Code**, **Codex**, **Gemini CLI** or **Grok Build** to fill in its name and command, or **Custom agent** for any other agent.
+3. Check the name and the command that starts it in ACP mode, then click **Add**.
 4. Tamery shows the exact command it will run and asks you to confirm. Click **Add Agent**.
 
 | Agent       | Command                                     |
 | ----------- | ------------------------------------------- |
 | Claude Code | `npx @agentclientprotocol/claude-agent-acp` |
-| Gemini CLI  | `gemini --acp`                              |
+| Codex       | `npx @agentclientprotocol/codex-acp`        |
+| Gemini CLI  | `npx @google/gemini-cli --acp`              |
+| Grok Build  | `npx @xai-official/grok agent stdio`        |
+
+These commands come from the [ACP registry](https://agentclientprotocol.com) and need Node.js, which brings `npx`. Tamery doesn't sign the agent in: sign in once with the agent's own CLI in a terminal, or set its API key in your shell profile.
 
 Tamery reads your shell's environment once, as a new terminal would set it up, so the agent finds `npx`, `node` and the keys your shell profile or `.zshrc` sets. On Windows, enter the full path of the program. Spaces separate the arguments, so an argument cannot contain a space.
 
@@ -24,7 +29,7 @@ The command stays on this computer: only the agent's name joins your providers, 
 
 ## Chat with it
 
-Agents stay at the top of **Settings → Providers**, and the first one on this computer that is on and serves the model you picked answers: Claude Code serves Anthropic's models, Gemini CLI Google's, Codex OpenAI's, and any other agent **Auto** only. It answers with the model it is set up to use, and the model picker shows the agent's name next to a model it answers. If it fails before its first word, for example because its plan hit a limit or it isn't signed in, the next agent, then the next provider that serves the model, answers the same message. Turn the agent off to have the chat answer elsewhere. A message another chat's agent sends to this chat always runs on Tamery's servers, never on your agent.
+Agents stay at the top of **Your providers** in **Settings → AI**, and the first one on this computer that is on and serves the model you picked answers: Claude Code serves Anthropic's models, Gemini CLI Google's, Codex OpenAI's, Grok Build xAI's, and any other agent **Auto** only. It answers with the model it is set up to use, and the model picker shows the agent's name next to a model it answers. If it fails before its first word, for example because its plan hit a limit or it isn't signed in, the next agent, then the next provider that serves the model, answers the same message. Turn the agent off to have the chat answer elsewhere. A message another chat's agent sends to this chat always runs on Tamery's servers, never on your agent.
 
 The answer streams in as the agent writes it. Its reasoning folds into **Thinking**, its plan shows as a checklist, and each tool it runs, such as reading a file or running a command, shows as a line you can open to see what it returned. Only a message of plain text goes to the agent: a message with an attached file, a mention, a skill or a statement you ran goes to the next provider in your list.
 

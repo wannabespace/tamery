@@ -13,11 +13,6 @@ import {
 } from '@tamery/ui/components/field'
 import { InputGroupButton } from '@tamery/ui/components/input-group'
 import {
-  NumberField,
-  NumberFieldGroup,
-  NumberFieldInput,
-} from '@tamery/ui/components/number-field'
-import {
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -30,6 +25,7 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 
 import { useCollections } from '~/core/collections'
+import { CompactAtField } from '~/core/settings/compact-at-field'
 import { authClient } from '~/lib/auth'
 import { orpc } from '~/lib/orpc'
 
@@ -143,27 +139,20 @@ export const ContextMeter = ({
           </div>
           <Field>
             <FieldLabel>Compact at</FieldLabel>
-            <NumberField
-              size="sm"
-              min={MIN_COMPACT_AT}
+            <CompactAtField
               max={limit}
-              step={10_000}
-              defaultValue={chat?.compactAt ?? undefined}
-              onValueCommitted={(value) =>
+              defaultValue={chat?.compactAt ?? null}
+              placeholder={`Default, ${formatTokens(
+                getCompactAt(window, userCompactAt ?? null)
+              )}`}
+              onCommit={(value) =>
                 value !== (chat?.compactAt ?? null) &&
                 chatActions.setCompactAt(chatId, value)
               }
-            >
-              <NumberFieldGroup>
-                <NumberFieldInput
-                  placeholder={`Default, ${formatTokens(
-                    getCompactAt(window, userCompactAt ?? null)
-                  )}`}
-                />
-              </NumberFieldGroup>
-            </NumberField>
+            />
             <FieldDescription>
-              Tokens, up to {formatTokens(limit)}. Empty follows your default.
+              Tokens, from {formatTokens(MIN_COMPACT_AT)} up to{' '}
+              {formatTokens(limit)}. Empty follows your default.
             </FieldDescription>
           </Field>
           <div className="flex items-baseline justify-between">

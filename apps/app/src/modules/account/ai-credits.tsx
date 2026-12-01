@@ -31,7 +31,7 @@ export const AiCredits = () => {
               variant="outline"
               size="sm"
               render={
-                <Link to="/settings/$section" params={{ section: 'plan' }} />
+                <Link to="/settings/$section" params={{ section: 'account' }} />
               }
             >
               See Pro

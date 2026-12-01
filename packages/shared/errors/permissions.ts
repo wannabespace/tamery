@@ -7,7 +7,7 @@ export class Forbidden extends error('FORBIDDEN') {
     super({
       message:
         path === 'ai.chat.use'
-          ? 'To use the AI chat, subscribe to a Pro plan or add an AI provider in Settings → Providers.'
+          ? 'To use the AI chat, subscribe to a Pro plan or add an AI provider in Settings → AI.'
           : 'To use this feature, a subscription is required. Please subscribe to a Pro plan to continue.',
     })
   }
