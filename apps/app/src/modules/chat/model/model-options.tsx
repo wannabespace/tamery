@@ -29,10 +29,8 @@ export const CONTROLS = 'input[type="range"], [role="switch"]'
 
 export const formatRate = new Intl.NumberFormat('en-US', {
   currency: 'USD',
-  maximumFractionDigits: 3,
-  maximumSignificantDigits: 2,
+  maximumFractionDigits: 4,
   minimumFractionDigits: 2,
-  roundingPriority: 'morePrecision',
   style: 'currency',
   trailingZeroDisplay: 'stripIfInteger',
 }).format
@@ -120,7 +118,7 @@ export const ModelOptions = ({
         <>
           <Separator />
           <Field>
-            <FieldLabel>Price per 1M tokens</FieldLabel>
+            <FieldLabel>OpenRouter list price per 1M tokens</FieldLabel>
             <FieldDescription>
               {[
                 `Input ${formatRate(price.input)}`,

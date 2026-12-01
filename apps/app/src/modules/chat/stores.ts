@@ -59,7 +59,7 @@ export const CHAT_MODEL_SORTS = [
 export type ChatModelSort = (typeof CHAT_MODEL_SORTS)[number]
 
 export const chatModelSortValue = createWebStorageValue({
-  defaultValue: 'company' as ChatModelSort,
+  defaultValue: CHAT_MODEL_SORTS[0],
   key: 'chat-model-sort',
   schema: z.enum(CHAT_MODEL_SORTS),
   type: 'localStorage',

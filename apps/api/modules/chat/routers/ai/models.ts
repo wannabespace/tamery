@@ -30,22 +30,20 @@ export const models = orpc
       ({ agentId, kind }) =>
         kind !== 'agent' || !!input?.agentIds.includes(agentId)
     )
+    const listing = yield* getModelListing()
     return {
-      models: yield* Effect.forEach(
-        chatModelsFor(answering),
-        Effect.fn(function* modelRow(model) {
-          const lead = answering.find((row) => servesModel(row, model))
-          return {
-            ...chatModelVariations(model.id),
-            ...(yield* getModelListing(model.id)),
-            agent: lead?.kind === 'agent' ? lead.name : null,
-            cheap: 'cheap' in model,
-            id: model.id,
-            name: model.name,
-            provider: model.provider,
-            tier: model.tier,
-          }
-        })
-      ),
+      models: chatModelsFor(answering).map((model) => {
+        const lead = answering.find((row) => servesModel(row, model))
+        return {
+          ...chatModelVariations(model.id),
+          ...listing(model.id),
+          agent: lead?.kind === 'agent' ? lead.name : null,
+          cheap: 'cheap' in model,
+          id: model.id,
+          name: model.name,
+          provider: model.provider,
+          tier: model.tier,
+        }
+      }),
     }
   })

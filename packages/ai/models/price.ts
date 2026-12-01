@@ -69,7 +69,7 @@ const decodeOpenRouterModels = Schema.decodeUnknownSync(
   Schema.Struct({
     data: Schema.Array(
       Schema.Struct({
-        created: Schema.optional(Schema.Number),
+        created: Schema.optional(Schema.Unknown),
         id: Schema.String,
         pricing: Schema.Unknown,
       })
@@ -78,6 +78,8 @@ const decodeOpenRouterModels = Schema.decodeUnknownSync(
 )
 
 const decodePricing = Schema.decodeUnknownOption(OpenRouterPricing)
+
+const decodeCreated = Schema.decodeUnknownOption(Schema.Number)
 
 export const fetchOpenRouterPrices = memoize(async () => {
   const response = await fetch(OPENROUTER_MODELS_URL, {
@@ -124,52 +126,69 @@ const activePricing = (
         (a, b) => (b.min_prompt_tokens ?? 0) - (a.min_prompt_tokens ?? 0)
       )
       .at(0) ?? pricing
-  return {
-    cache_creation_input_token_cost: active.input_cache_write ?? active.prompt,
-    cache_read_input_token_cost: active.input_cache_read ?? 0,
-    input_cost_per_token: active.prompt,
-    output_cost_per_token: active.completion,
-  }
+  return active
 }
 
-const openRouterModel = Effect.fn(function* openRouterModel(modelId: string) {
-  const catalog = yield* Effect.tryPromise(() => fetchOpenRouterPrices()).pipe(
-    Effect.orElseSucceed(() => null)
-  )
+const openRouterCatalog = Effect.tryPromise(() => fetchOpenRouterPrices()).pipe(
+  Effect.orElseSucceed(() => null)
+)
+
+const openRouterModel = (
+  catalog: Effect.Success<typeof openRouterCatalog>,
+  modelId: string
+) => {
   const model = catalog?.get(modelId.replace(/:.*$/u, ''))
   return {
-    created: model?.created ?? null,
+    created: Option.getOrNull(decodeCreated(model?.created)),
     pricing: Option.getOrUndefined(decodePricing(model?.pricing)),
   }
-})
+}
 
 const openRouterPrice = Effect.fn(function* openRouterPrice(
   modelId: string,
   promptTokens: number,
   at: Date
 ) {
-  const { pricing } = yield* openRouterModel(modelId)
-  return pricing ? activePricing(pricing, at, promptTokens) : null
+  const { pricing } = openRouterModel(yield* openRouterCatalog, modelId)
+  if (!pricing) {
+    return null
+  }
+  const active = activePricing(pricing, at, promptTokens)
+  return {
+    cache_creation_input_token_cost: active.input_cache_write ?? active.prompt,
+    cache_read_input_token_cost: active.input_cache_read ?? 0,
+    input_cost_per_token: active.prompt,
+    output_cost_per_token: active.completion,
+  }
 })
 
 const PER_MILLION = 1_000_000
+const LISTING_TIMEOUT_MS = 2000
 
+// WARN(contract): Never blocks the model list on OpenRouter: past the timeout every price is null while the fetch keeps filling the cache.
 export const getModelListing = Effect.fn(function* getModelListing(
-  modelId: string
+  at = new Date()
 ) {
-  const { created, pricing } = yield* openRouterModel(modelId)
-  return {
-    created,
-    price: pricing
-      ? {
-          cacheRead:
-            pricing.input_cache_read === undefined
-              ? null
-              : pricing.input_cache_read * PER_MILLION,
-          input: pricing.prompt * PER_MILLION,
-          output: pricing.completion * PER_MILLION,
-        }
-      : null,
+  const catalog = yield* openRouterCatalog.pipe(
+    Effect.timeoutOption(LISTING_TIMEOUT_MS),
+    Effect.map(Option.getOrNull)
+  )
+  return (modelId: string) => {
+    const { created, pricing } = openRouterModel(catalog, modelId)
+    const active = pricing && activePricing(pricing, at, 0)
+    return {
+      created,
+      price: active
+        ? {
+            cacheRead:
+              active.input_cache_read === undefined
+                ? null
+                : active.input_cache_read * PER_MILLION,
+            input: active.prompt * PER_MILLION,
+            output: active.completion * PER_MILLION,
+          }
+        : null,
+    }
   }
 })
 
