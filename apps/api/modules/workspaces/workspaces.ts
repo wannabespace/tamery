@@ -21,7 +21,7 @@ import { BackgroundWork } from '~/platform/background'
 import { Db } from '~/platform/db'
 
 import { EncryptionKeys } from './encryption-keys'
-import { hasEditorRole, memberWorkspaces } from './scope'
+import { hasEditorRole, inEditableWorkspace, memberWorkspaces } from './scope'
 
 const DEFAULT_WORKSPACE_NAME = 'Personal'
 
@@ -137,6 +137,22 @@ const make = Effect.gen(function* makeWorkspaces() {
         })
       )
     }),
+    getEditableResourceWorkspaceId: (userId: string, resourceId: string) =>
+      db
+        .select({ workspaceId: connections.workspaceId })
+        .from(connectionsResources)
+        .innerJoin(
+          connections,
+          eq(connections.id, connectionsResources.connectionId)
+        )
+        .where(
+          and(
+            eq(connectionsResources.id, resourceId),
+            inEditableWorkspace(userId)(connections)
+          )
+        )
+        .limit(1)
+        .pipe(Effect.map(([row]) => row?.workspaceId ?? null)),
     getLastOwnedSharedName: (userId: string) =>
       db
         .select({ name: workspaces.name })

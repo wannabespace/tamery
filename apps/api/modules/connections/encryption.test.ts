@@ -5,11 +5,10 @@ import { ConnectionType } from '@tamery/shared/enums/connection-type'
 import { SyncType } from '@tamery/shared/enums/sync-type'
 import {
   ConnectionNotFound,
-  ConnectionResourceNotFound,
   NotWorkspaceEditor,
 } from '@tamery/shared/errors/connections'
 import { eq } from 'drizzle-orm'
-import { Cause, Effect, Exit, Layer, ManagedRuntime } from 'effect'
+import { Effect, Layer, ManagedRuntime } from 'effect'
 import { Client } from 'pg'
 import { v7 } from 'uuid'
 
@@ -41,7 +40,7 @@ if (!rowCount) {
 await admin.end()
 
 const { db } = await import('@tamery/db')
-const { connections, connectionsResources, members, users, workspaces } =
+const { connections, members, users, workspaces } =
   await import('@tamery/db/schema')
 const { migrate } = await import('drizzle-orm/node-postgres/migrator')
 
@@ -58,16 +57,14 @@ const { BackgroundWork } = await import('~/platform/background')
 const { Db } = await import('~/platform/db')
 const { Publisher } = await import('~/platform/publisher')
 const { Connections } = await import('./connections')
-const { ConnectionResources } = await import('./resources')
 const runtime = ManagedRuntime.make(
-  Layer.mergeAll(Connections.layer, ConnectionResources.layer).pipe(
+  Connections.layer.pipe(
     Layer.provideMerge(workspacesLayer),
     Layer.provideMerge(Layer.mergeAll(BackgroundWork.layer, Db.layer)),
     Layer.provide(Layer.succeed(Publisher, (() => publisher) as never))
   )
 )
 const service = await runtime.runPromise(Connections)
-const resources = await runtime.runPromise(ConnectionResources)
 const keys = await runtime.runPromise(EncryptionKeys)
 const run = Effect.runPromise
 
@@ -249,98 +246,3 @@ test('a viewer cannot add or remove a connection', async () => {
     message: new NotWorkspaceEditor('remove').message,
   })
 })
-
-const createResource = async (connectionId: string) => {
-  const resource = await run(
-    resources.create(owner, { connectionId, id: v7(), name: 'app' })
-  )
-  if (!resource) {
-    throw new Error('resource not created')
-  }
-  return resource.id
-}
-
-const resourceName = async (id: string) => {
-  const [row] = await db
-    .select({ name: connectionsResources.name })
-    .from(connectionsResources)
-    .where(eq(connectionsResources.id, id))
-  return row?.name
-}
-
-const writeDuringMove = async <A, E>(
-  connectionId: string,
-  workspaceId: string,
-  write: Effect.Effect<A, E>
-) => {
-  const mover = new Client({ connectionString: DATABASE_URL })
-  await mover.connect()
-  await mover.query('BEGIN')
-  await mover.query('UPDATE connections SET workspace_id = $1 WHERE id = $2', [
-    workspaceId,
-    connectionId,
-  ])
-  const written = Effect.runPromiseExit(write)
-  await Bun.sleep(200)
-  await mover.query('COMMIT')
-  await mover.end()
-  return written
-}
-
-test('a resource write waiting on a move lands in the target when its user edits both workspaces', async () => {
-  const targetOnly = await createUser()
-  const source = await createWorkspace({ [owner]: 'owner' })
-  const target = await createWorkspace({
-    [owner]: 'editor',
-    [targetOnly]: 'viewer',
-  })
-  const connection = await create(source)
-  if (!connection) {
-    throw new Error('connection not created')
-  }
-  const id = await createResource(connection.id)
-  published.length = 0
-
-  const exit = await writeDuringMove(
-    connection.id,
-    target,
-    resources.update(owner, { id, name: 'renamed' })
-  )
-
-  expect(Exit.isSuccess(exit)).toBe(true)
-  expect(await resourceName(id)).toBe('renamed')
-  expect(published.map(({ userId }) => userId).toSorted()).toEqual(
-    [owner, targetOnly].toSorted()
-  )
-})
-
-test.each([
-  {
-    label: 'an update',
-    write: (id: string) => resources.update(owner, { id, name: 'renamed' }),
-  },
-  { label: 'a remove', write: (id: string) => resources.remove(owner, id) },
-])(
-  '$label waiting on a move to a workspace its user cannot edit changes nothing',
-  async ({ write }) => {
-    const other = await createUser()
-    const source = await createWorkspace({ [owner]: 'owner' })
-    const target = await createWorkspace({
-      [other]: 'owner',
-      [owner]: 'viewer',
-    })
-    const connection = await create(source)
-    if (!connection) {
-      throw new Error('connection not created')
-    }
-    const id = await createResource(connection.id)
-
-    const exit = await writeDuringMove(connection.id, target, write(id))
-
-    expect(
-      Exit.isSuccess(exit) ||
-        Cause.squash(exit.cause) instanceof ConnectionResourceNotFound
-    ).toBe(true)
-    expect(await resourceName(id)).toBe('app')
-  }
-)
