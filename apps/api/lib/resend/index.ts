@@ -44,8 +44,12 @@ const make = Effect.gen(function* makeEmails() {
     } & (keyof P extends never ? { props?: never } : { props: P })) =>
       Effect.gen(function* sendEmail() {
         if (!resend) {
+          // WARN: Logs the sign-in code on purpose: dev signs in from this log, and production requires RESEND_API_KEY.
           yield* Effect.logError('Resend email service is not configured.', {
+            props,
+            subject,
             template,
+            to,
           })
           return false
         }
