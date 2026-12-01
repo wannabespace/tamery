@@ -1,4 +1,4 @@
-const TRAILING_SLASHES = /\/+$/u
+const EDGE_SLASHES = /^\/+|\/+$/gu
 
 // WARN: The router's own trailing-slash redirect is a temporary 307, which search engines ignore.
 export const getTrailingSlashRedirect = (request: Request) => {
@@ -7,7 +7,7 @@ export const getTrailingSlashRedirect = (request: Request) => {
     return null
   }
   return new Response(null, {
-    headers: { Location: pathname.replace(TRAILING_SLASHES, '') + search },
+    headers: { Location: `/${pathname.replaceAll(EDGE_SLASHES, '')}${search}` },
     status: 308,
   })
 }

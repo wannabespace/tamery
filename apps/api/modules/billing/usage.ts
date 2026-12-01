@@ -76,15 +76,14 @@ const make = Effect.gen(function* makeUsage() {
         }
         return yield* credits.inPaidSlot(context.user.id, call)
       }
-      const { release, used } = yield* increment(context.user.id, feature)
-      if (used > FREE_WEEKLY_LIMITS[feature]) {
-        yield* release
-        return yield* Effect.fail(new WeeklyLimitReached(feature))
-      }
-      return yield* call.pipe(
-        Effect.onExit((exit) =>
+      return yield* Effect.acquireUseRelease(
+        increment(context.user.id, feature),
+        ({ used }) =>
+          used > FREE_WEEKLY_LIMITS[feature]
+            ? Effect.fail(new WeeklyLimitReached(feature))
+            : call,
+        ({ release }, exit) =>
           Exit.isFailure(exit) || !counts ? release : Effect.void
-        )
       )
     }),
     record: Effect.fn(function* record(

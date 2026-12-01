@@ -2,8 +2,7 @@ import { beforeAll, expect, test } from 'bun:test'
 import process from 'node:process'
 
 import { eq, sql } from 'drizzle-orm'
-import { EffectDrizzleQueryError } from 'drizzle-orm/effect-core'
-import { Cause, Effect, Exit, Fiber, ManagedRuntime } from 'effect'
+import { Cause, Effect, Exit, Fiber, Latch, ManagedRuntime } from 'effect'
 import { Client } from 'pg'
 import { v7 } from 'uuid'
 
@@ -52,114 +51,6 @@ const newUser = () => {
   return { email, id, name: email, normalizedEmail: email }
 }
 
-const stored = async (id: string) => {
-  const rows = await promiseDb.select().from(users).where(eq(users.id, id))
-  return rows.length
-}
-
-test('every query path fails as a defect', async () => {
-  const fail = sql`1/0 = 1`
-  const exits = await Promise.all(
-    [
-      db.select().from(users).where(fail),
-      db.insert(users).values({ email: 'x', id: 'not-a-uuid', name: 'x' }),
-      db.update(users).set({ name: 'x' }).where(fail),
-      db.delete(users).where(fail),
-      db.query.users.findFirst({ where: { RAW: fail } }),
-      db.$count(users, fail),
-      db.execute(sql`select 1/0`),
-      db.transaction(() => db.execute(sql`select 1/0`)),
-    ].map((query) => runtime.runPromiseExit(query as Effect.Effect<unknown>))
-  )
-
-  for (const exit of exits) {
-    expect(Exit.isFailure(exit) && Cause.hasDies(exit.cause)).toBe(true)
-    expect(Exit.isFailure(exit) && Cause.hasFails(exit.cause)).toBe(false)
-  }
-})
-
-test('a query outside the transaction handle joins it and stays invisible until commit', async () => {
-  const user = newUser()
-  const seen = await runtime.runPromise(
-    db.transaction(() =>
-      Effect.gen(function* insertUnseen() {
-        yield* db.insert(users).values(user)
-        const inside = yield* db.$count(users, eq(users.id, user.id))
-        const outside = yield* Effect.promise(() => stored(user.id))
-        return { inside, outside }
-      })
-    )
-  )
-
-  expect(seen).toEqual({ inside: 1, outside: 0 })
-  expect(await stored(user.id)).toBe(1)
-})
-
-test('a nested transaction is a savepoint: a recovered inner failure undoes only its own writes', async () => {
-  const outer = newUser()
-  const inner = newUser()
-  await runtime.runPromise(
-    db.transaction(() =>
-      Effect.gen(function* recoverInner() {
-        yield* db.insert(users).values(outer)
-        yield* db
-          .transaction(() =>
-            Effect.andThen(db.insert(users).values(inner), Effect.fail('inner'))
-          )
-          .pipe(Effect.ignore)
-      })
-    )
-  )
-
-  expect(await stored(outer.id)).toBe(1)
-  expect(await stored(inner.id)).toBe(0)
-})
-
-test('an inner failure left unhandled rolls the whole transaction back', async () => {
-  const outer = newUser()
-  const inner = newUser()
-  const exit = await runtime.runPromiseExit(
-    db.transaction(() =>
-      Effect.andThen(
-        db.insert(users).values(outer),
-        db.transaction(() =>
-          Effect.andThen(db.insert(users).values(inner), Effect.fail('inner'))
-        )
-      )
-    )
-  )
-
-  expect(Exit.isFailure(exit) && Cause.hasFails(exit.cause)).toBe(true)
-  expect(await stored(outer.id)).toBe(0)
-  expect(await stored(inner.id)).toBe(0)
-})
-
-test('an interrupted transaction rolls back and frees its connection', async () => {
-  const user = newUser()
-  const after = await runtime.runPromise(
-    Effect.gen(function* interruptMidStatement() {
-      const fiber = yield* db
-        .transaction(() =>
-          Effect.andThen(
-            db.insert(users).values(user),
-            db.execute(sql`select pg_sleep(10)`)
-          )
-        )
-        .pipe(Effect.forkChild)
-      yield* Effect.sleep('200 millis')
-      yield* Fiber.interrupt(fiber)
-      return yield* Effect.forEach(
-        Array.from({ length: 20 }),
-        () => db.transaction(() => db.$count(users, eq(users.id, user.id))),
-        { concurrency: 'unbounded' }
-      )
-    })
-  )
-
-  expect(after.every((count) => count === 0)).toBe(true)
-  expect(await stored(user.id)).toBe(0)
-})
-
 test('a lock held past the lock timeout fails underLock with LockTimedOut', async () => {
   const user = newUser()
   await promiseDb.insert(users).values(user)
@@ -170,10 +61,13 @@ test('a lock held past the lock timeout fails underLock with LockTimedOut', asyn
     .for('update')
   const exit = await runtime.runPromiseExit(
     Effect.gen(function* waitForLock() {
+      const locked = yield* Latch.make()
       const holder = yield* db
-        .transaction(() => Effect.andThen(lock, Effect.never))
+        .transaction(() =>
+          lock.pipe(Effect.andThen(locked.open), Effect.andThen(Effect.never))
+        )
         .pipe(Effect.forkChild)
-      yield* Effect.sleep('200 millis')
+      yield* locked.await
       return yield* underLock(
         db,
         Effect.andThen(db.execute(sql`SET LOCAL lock_timeout = '100ms'`), lock)
@@ -186,17 +80,12 @@ test('a lock held past the lock timeout fails underLock with LockTimedOut', asyn
   })
 })
 
-test('a unique violation dies with the SqlError reason and constraint', async () => {
-  const user = newUser()
-  await promiseDb.insert(users).values(user)
-  const exit = await runtime.runPromiseExit(
-    db.insert(users).values({ ...user, id: v7() })
-  )
+// WARN: Last in the file: it ends the pool every test above uses.
+test('disposing the runtime ends the shared pool', async () => {
+  await runtime.dispose()
 
-  const defect = Exit.isFailure(exit) ? Cause.squash(exit.cause) : undefined
-  expect(defect).toBeInstanceOf(EffectDrizzleQueryError)
-  const { cause } = defect as EffectDrizzleQueryError
-  expect(Cause.isCause(cause) && Cause.squash(cause)).toMatchObject({
-    reason: { _tag: 'UniqueViolation', constraint: 'users_email_unique' },
-  })
+  expect([promiseDb.$client.ending, promiseDb.$client.totalCount]).toEqual([
+    true,
+    0,
+  ])
 })

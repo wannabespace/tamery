@@ -35,19 +35,35 @@ const make = Effect.gen(function* makeRunningQueries() {
           toDriverError(dialect, new Error('This query is already running.'))
         )
       }
-      const pending = start()
+      const pending = Promise.try(start)
       const settled = Effect.promise(() => Promise.allSettled([pending]))
       const answer = restore(driverCall(dialect, () => pending))
       if (!id) {
         return answer.pipe(Effect.ensuring(settled))
       }
-      const query = watch(
-        id,
-        settled.pipe(Effect.onInterrupt(() => Effect.orDie(cancel)))
-      )
+      // WARN: A failed cancel registers the query again: it still runs, so a later cancel must reach it and no other run may take its id.
+      let watcher: Fiber.Fiber<void>
+      const register = () => {
+        watcher = watch(
+          id,
+          settled.pipe(
+            Effect.onInterrupt(() =>
+              cancel.pipe(
+                Effect.onError(() => Effect.sync(register)),
+                Effect.orDie
+              )
+            ),
+            Effect.asVoid
+          )
+        )
+      }
+      register()
+      // WARN: The interrupted caller stops its own watcher, never the id's: a run that reused the id after a cancel must keep running.
       return answer.pipe(
-        Effect.onInterrupt(() => FiberMap.remove(running, id)),
-        Effect.ensuring(Fiber.await(query)),
+        Effect.onInterrupt(() =>
+          Effect.suspend(() => Fiber.interrupt(watcher))
+        ),
+        Effect.ensuring(Effect.suspend(() => Fiber.await(watcher))),
         Effect.ensuring(settled)
       )
     })

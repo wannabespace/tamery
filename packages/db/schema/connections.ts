@@ -78,8 +78,6 @@ export const connectionsResources = d.snakeCase.table(
 
 export const connectionsResourcesSelectSchema =
   createSelectSchema(connectionsResources)
-export const connectionsResourcesUpdateSchema =
-  createUpdateSchema(connectionsResources)
 export const connectionsResourcesInsertSchema =
   createInsertSchema(connectionsResources)
 

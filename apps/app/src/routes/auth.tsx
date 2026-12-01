@@ -37,7 +37,24 @@ const AuthPage = () => {
   const [verifier, setVerifier] = useState<string | null>(null)
   const [codeChallenge, setCodeChallenge] = useState<string | null>(null)
 
+  const {
+    error: exchangeError,
+    mutate: exchange,
+    reset: resetExchange,
+  } = useMutation(
+    orpc.account.challenge.exchange.mutationOptions({
+      onSuccess: async (exchangeData) => {
+        bearerToken.set(exchangeData.token)
+        await refetch()
+        await router.navigate({ href: lastLocationStorageValue.get() ?? '/' })
+        posthog.capture('signed_in')
+        successAuthToast(!!exchangeData.newUser)
+      },
+    })
+  )
+
   const startSignIn = useMutation({
+    onMutate: () => resetExchange(),
     mutationFn: async () => {
       const signIn = signInUrl(window.electron ? 'desktop' : 'web')
 
@@ -66,7 +83,6 @@ const AuthPage = () => {
   )
 
   const isWaiting = !!codeChallenge && !data?.ready && !error
-  const failure = error ?? startSignIn.error
 
   const cancelSignIn = () => {
     setVerifier(null)
@@ -74,17 +90,7 @@ const AuthPage = () => {
     posthog.capture('sign_in_cancelled')
   }
 
-  const { mutate: exchange } = useMutation(
-    orpc.account.challenge.exchange.mutationOptions({
-      onSuccess: async (exchangeData) => {
-        bearerToken.set(exchangeData.token)
-        await refetch()
-        await router.navigate({ href: lastLocationStorageValue.get() ?? '/' })
-        posthog.capture('signed_in')
-        successAuthToast(!!exchangeData.newUser)
-      },
-    })
-  )
+  const failure = error ?? startSignIn.error ?? exchangeError
 
   useEffect(() => {
     if (!data?.ready || !codeChallenge || !verifier) {

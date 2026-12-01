@@ -1,7 +1,17 @@
 import { randomUUID } from 'node:crypto'
 
 import type { Dialect } from '@tamery/shared/enums/connection-type'
-import { Context, Effect, Exit, FiberMap, Latch, Layer, Scope } from 'effect'
+import { logDriverError } from '@tamery/shared/sanitize-log'
+import {
+  Cause,
+  Context,
+  Effect,
+  Exit,
+  FiberMap,
+  Latch,
+  Layer,
+  Scope,
+} from 'effect'
 
 import type { QueryExecuteResult, RunOptions, TransactionStatus } from '.'
 import type { DriverError } from '../errors/errors'
@@ -41,9 +51,17 @@ const make = Effect.gen(function* makeTransactions() {
   const active = new Map<string, OwnedTx>()
   const idleTimers = yield* FiberMap.make<string>()
 
+  // WARN: A failed close is only logged: the transaction already ended, so its commit or rollback stays the answer, and `reset` still reaches every other entry.
   const release = (entry: OwnedTx) =>
     FiberMap.remove(idleTimers, entry.txId).pipe(
-      Effect.andThen(Scope.close(entry.scope, Exit.void))
+      Effect.andThen(Scope.close(entry.scope, Exit.void)),
+      Effect.catchCause((cause) =>
+        Effect.sync(() => {
+          for (const error of Cause.prettyErrors(cause)) {
+            logDriverError(error)
+          }
+        })
+      )
     )
 
   const expire = (txId: string) =>

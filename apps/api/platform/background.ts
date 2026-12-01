@@ -1,5 +1,5 @@
 import { drainBackground } from '@tamery/shared/background'
-import { Cause, Context, Effect, FiberSet, Layer } from 'effect'
+import { Cause, Context, Effect, Fiber, FiberSet, Layer } from 'effect'
 
 const make = Effect.gen(function* makeBackgroundWork() {
   const work = yield* FiberSet.make()
@@ -10,7 +10,7 @@ const make = Effect.gen(function* makeBackgroundWork() {
       Effect.repeat({ while: (settled) => settled.length > 0 })
     )
   )
-  // WARN: Forks with this layer's context, never the caller's: work outliving a request must not join its transaction (@effect/sql's ambient `TransactionConnection`) or scope.
+  // WARN: Forks with this layer's context, never the caller's: work outliving a request must not join its transaction (the ambient `Connection` of `drizzle-effect`) or scope.
   const run = yield* FiberSet.runtime(work)()
 
   return {
@@ -28,6 +28,9 @@ const make = Effect.gen(function* makeBackgroundWork() {
           )
         )
       }),
+    // WARN: Runs in the caller's context: never call it inside a transaction, which a disconnect ends while the work goes on.
+    finish: <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+      FiberSet.run(work, effect).pipe(Effect.andThen(Fiber.join)),
   }
 })
 
