@@ -135,7 +135,10 @@ describe('createAcpChunks', () => {
         kind: 'permission',
         toolCall: { kind: 'shell' as 'other', title: 'ls', toolCallId: 'c1' },
       })[0]
-    ).toMatchObject({ input: { kind: 'other' }, toolName: 'other' })
+    ).toMatchObject({
+      input: { details: null, kind: 'other' },
+      toolName: 'other',
+    })
   })
 
   test('a tool call becomes a provider-executed dynamic tool part', () => {
@@ -153,7 +156,7 @@ describe('createAcpChunks', () => {
     ).toEqual([
       {
         dynamic: true,
-        input: { kind: 'read', title: 'Read README.md' },
+        input: { details: null, kind: 'read', title: 'Read README.md' },
         providerExecuted: true,
         toolCallId: 'call-1',
         toolName: 'read',
@@ -205,7 +208,7 @@ describe('createAcpChunks', () => {
     ).toEqual([
       {
         dynamic: true,
-        input: { kind: 'other', title: 'Tool call' },
+        input: { details: null, kind: 'other', title: 'Tool call' },
         providerExecuted: true,
         toolCallId: 'call-2',
         toolName: 'other',
@@ -230,7 +233,7 @@ describe('createAcpChunks', () => {
     expect(chunks.map(plan)).toEqual([
       {
         dynamic: true,
-        input: { kind: PLAN_TOOL, title: 'Plan' },
+        input: { details: null, kind: PLAN_TOOL, title: 'Plan' },
         providerExecuted: true,
         toolCallId: PLAN_TOOL,
         toolName: PLAN_TOOL,
@@ -262,7 +265,7 @@ describe('createAcpChunks', () => {
     ).toEqual([
       {
         dynamic: true,
-        input: { kind: 'execute', title: 'rm -rf build' },
+        input: { details: null, kind: 'execute', title: 'rm -rf build' },
         providerExecuted: true,
         toolCallId: 'call-3',
         toolName: 'execute',
@@ -274,6 +277,39 @@ describe('createAcpChunks', () => {
         type: 'tool-approval-request',
       },
     ])
+  })
+
+  test('a permission request shows what the call changes before Allow', () => {
+    const chunks = createAcpChunks()
+    chunks.map(
+      update({
+        kind: 'edit',
+        sessionUpdate: 'tool_call',
+        title: 'Edit config',
+        toolCallId: 'call-4',
+      })
+    )
+    const [announced] = chunks.map({
+      id: 'ask-2',
+      kind: 'permission',
+      toolCall: {
+        content: [
+          { newText: 'port = 5433', path: '/app/config.toml', type: 'diff' },
+        ],
+        kind: 'edit',
+        locations: [{ path: '/app/config.toml' }],
+        rawInput: { command: 'sed -i s/5432/5433/ config.toml' },
+        title: 'Edit config',
+        toolCallId: 'call-4',
+      },
+    })
+    expect(announced).toMatchObject({
+      input: {
+        details:
+          '/app/config.toml\nport = 5433\n{\n  "command": "sed -i s/5432/5433/ config.toml"\n}',
+      },
+      type: 'tool-input-available',
+    })
   })
 
   test('a declined permission denies the tool call', () => {

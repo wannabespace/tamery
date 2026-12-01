@@ -1,4 +1,5 @@
 import type {
+  RequestPermissionRequest,
   ToolCallContent,
   ToolCallUpdate,
   ToolKind,
@@ -30,6 +31,7 @@ const TOOL_KINDS = new Set<string>([
 ] satisfies ToolKind[])
 
 export interface AgentToolInput {
+  details: string | null
   kind: string
   title: string
 }
@@ -46,6 +48,31 @@ const outputText = (content: ToolCallContent[] | null | undefined) =>
     })
     .join('\n')
     .slice(0, OUTPUT_LIMIT)
+
+const permissionDetails = ({
+  content,
+  locations,
+  rawInput,
+}: RequestPermissionRequest['toolCall']) =>
+  [
+    ...new Set([
+      ...(locations ?? []).map(({ path }) => path),
+      ...(content ?? []).flatMap((item) =>
+        item.type === 'diff' ? item.path : []
+      ),
+    ]),
+    ...(content ?? []).flatMap((item) => {
+      if (item.type === 'diff') {
+        return item.newText
+      }
+      return item.type === 'content' && item.content.type === 'text'
+        ? item.content.text
+        : []
+    }),
+    ...(rawInput === undefined ? [] : [JSON.stringify(rawInput, null, 2)]),
+  ]
+    .join('\n')
+    .slice(0, OUTPUT_LIMIT) || null
 
 export const createAcpChunks = () => {
   let open: { id: string; kind: 'reasoning' | 'text' } | null = null
@@ -87,15 +114,16 @@ export const createAcpChunks = () => {
 
   const announce = (
     call: { title?: string | null; toolCallId: string },
-    kind: string
+    kind: string,
+    details: string | null = null
   ): UIMessageChunk[] => {
     const known = titles.get(call.toolCallId)
     const title = call.title || known || 'Tool call'
-    if (known === title || settled.has(call.toolCallId)) {
+    if ((known === title && !details) || settled.has(call.toolCallId)) {
       return []
     }
     titles.set(call.toolCallId, title)
-    const input: AgentToolInput = { kind, title }
+    const input: AgentToolInput = { details, kind, title }
     return [
       ...close(),
       {
@@ -146,7 +174,11 @@ export const createAcpChunks = () => {
     map: (event: AcpEvent): UIMessageChunk[] => {
       if (event.kind === 'permission') {
         return [
-          ...announce(event.toolCall, toolKind(event.toolCall.kind)),
+          ...announce(
+            event.toolCall,
+            toolKind(event.toolCall.kind),
+            permissionDetails(event.toolCall)
+          ),
           {
             approvalId: event.id,
             toolCallId: event.toolCall.toolCallId,
