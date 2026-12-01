@@ -46,7 +46,7 @@ const refused = (statusCode: number) =>
 const calls: Parameters<MockLanguageModelV4['doStream']>[0][] = []
 const called: string[] = []
 const behaviors = new Map<string, Behavior>()
-// WARN: Every mock shares one provider and model id, as OpenRouter and Tamery serving one model do.
+// WARN(engine): Every mock shares one provider and model id, as OpenRouter and Tamery serving one model do.
 const modelOf = (row: string) =>
   new MockLanguageModelV4({
     doStream: (options) => {

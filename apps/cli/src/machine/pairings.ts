@@ -18,12 +18,12 @@ const BEARER_PREFIX = 'Bearer '
 const getFile = (browserId: string) =>
   path.join(configFiles.browsers, `${browserId}.json`)
 
-/** WARN: Read on every call, so `tamery machine unpair-all` and `tamery logout` reach a machine already running. */
+/** WARN(race): Read on every call, so `tamery machine unpair-all` and `tamery logout` reach a machine already running. */
 const readBrowsers = () =>
   configFiles.readAll(configFiles.browsers, decodeBrowserFile)
 
 export const pairings = {
-  /** WARN: Only after an approval (`approvals`). */
+  /** WARN(security): Call only after an approval (`approvals`). */
   add: (label: string) => {
     const secret = randomBytes(32).toString('base64url')
     const browserId = randomUUID()

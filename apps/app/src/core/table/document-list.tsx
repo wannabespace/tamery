@@ -15,7 +15,7 @@ import { rowSelectId } from './cell/utils'
 import type { DataGridCell } from './cursor'
 
 const OVERSCAN = 4
-// WARN: Keep in step with DOCUMENT_ITEM_CLASS's `pt-5` plus DOCUMENT_HEADER_CLASS's `h-8`.
+// WARN(sync): Keep in step with DOCUMENT_ITEM_CLASS's `pt-5` plus DOCUMENT_HEADER_CLASS's `h-8`.
 const DOCUMENT_CHROME = 52
 
 export const DOCUMENT_ITEM_CLASS = 'pt-5 data-[index=0]:pt-0'

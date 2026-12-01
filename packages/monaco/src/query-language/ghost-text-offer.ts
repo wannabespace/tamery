@@ -15,7 +15,7 @@ export const needsLeadingSpace = (
   if (!typed) {
     return false
   }
-  // WARN: Sync with ghost-text.ts: an explicit ask sends a space after the word, so the reply, `*` included, follows one.
+  // WARN(sync): Sync with ghost-text.ts: an explicit ask sends a space after the word, so the reply, `*` included, follows one.
   if (explicit) {
     return !LEADING_SPACE.test(reply)
   }

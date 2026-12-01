@@ -155,7 +155,7 @@ export const createStatementRunner = (
           )
         )
       )
-      // WARN: The answer stays the driver's own (`canceling statement due to user request`): an interrupted run sends `cancel` and waits for the statement it stopped, whose connection is free only then.
+      // WARN(race): An interrupted run sends `cancel` and waits for the statement it stopped, whose connection is free only then.
       return yield* Effect.uninterruptibleMask((restore) =>
         Effect.gen(function* cancellable() {
           const fiber = yield* Effect.forkChild(restore(statement))
@@ -220,7 +220,6 @@ export const createKyselyDriver = (
 ) => {
   const { provider, run } = createStatementRunner(dialect, options)
   const execute = async (compiledQuery: CompiledQuery, txId: string | null) => {
-    // WARN: Kysely calls the driver with promises, so each statement runs on the app runtime; `signal` is the run's own (`createQuery`), and aborting it interrupts the statement.
     const { result } = await runtime.runPromise(
       run(
         {

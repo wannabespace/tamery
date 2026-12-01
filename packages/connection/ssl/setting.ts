@@ -7,7 +7,7 @@ import { TLS_PARAMS as PG_TLS_PARAMS } from '../dialects/postgres/ssl'
 
 export type SslSetting = 'off' | 'on' | 'unverified'
 
-// WARN: Sync with the options `dialects/<dialect>/ssl.ts` parses.
+// WARN(sync): Sync with the options `dialects/<dialect>/ssl.ts` parses.
 const SSL_OPTIONS: Partial<
   Record<Dialect, Partial<Record<SslSetting, string>>>
 > = {

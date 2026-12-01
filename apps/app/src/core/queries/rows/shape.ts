@@ -51,7 +51,7 @@ const bindJsonAsText = (dialect: Dialect): BindValue => {
     if (value === undefined) {
       return sql`default`
     }
-    // WARN: Drafts hold parsed json: bound as is, an array becomes a SQL array and a string invalid json.
+    // WARN(engine): Drafts hold parsed json: bound as is, an array becomes a SQL array and a string invalid json.
     return value !== null && json.test(columnType)
       ? JSON.stringify(value)
       : value
@@ -70,7 +70,7 @@ const clickhouseBind =
     if (value === null) {
       return value
     }
-    // WARN: No string casts to a ClickHouse Map or Tuple.
+    // WARN(engine): No string casts to a ClickHouse Map or Tuple.
     if (clickhouseJsonColumnType.test(columnType)) {
       return parseJson(columnType, `{"v":${JSON.stringify(value)}}`)
     }
@@ -79,7 +79,7 @@ const clickhouseBind =
 
 const bindOracleJson = bindJsonAsText(Dialect.Oracle)
 const oracleDateTimeType = /^(?:DATE|TIMESTAMP)\b/iu
-// WARN: The session's NLS formats put a space between date and time, so ISO's T fails with ORA-01861.
+// WARN(engine): The session's NLS formats put a space between date and time, so ISO's T fails with ORA-01861.
 const ISO_TIME_SEPARATOR = /(?<=^\d{4}-\d{2}-\d{2})T/u
 
 export const bindValue: Record<Dialect, BindValue> = {
@@ -91,7 +91,7 @@ export const bindValue: Record<Dialect, BindValue> = {
     if (value === undefined) {
       return sql`default`
     }
-    // WARN: Text casts to a list or struct but not to a map; through JSON it reaches all three.
+    // WARN(engine): Text casts to a list or struct but not to a map.
     return value !== null && duckdbJsonColumnType.test(columnType)
       ? sql`CAST(CAST(${JSON.stringify(value)} AS JSON) AS ${sql.raw(columnType)})`
       : value
@@ -113,7 +113,7 @@ const NO_FORMAT_FUNCTION = /Unknown table function format\b/u
 
 const CLICKHOUSE_MAP_TYPE = /^Map\([^,(]+(?:\([^)]*\))?,\s*(?<value>.+)\)$/u
 
-// WARN: ClickHouse 21.12 has no `format()`: `JSONExtract` writes a misfit as the type's default instead of rejecting it, and returns no Map, so a nested Map stays unwritable.
+// WARN(engine): Without `format()` (ClickHouse 21.12), `JSONExtract` writes a misfit as the type's default and returns no Map, so a nested Map stays unwritable.
 const bindClickhouseWithoutFormat = clickhouseBind((columnType, json) => {
   const map = CLICKHOUSE_MAP_TYPE.exec(columnType)?.groups
   return map
@@ -121,7 +121,7 @@ const bindClickhouseWithoutFormat = clickhouseBind((columnType, json) => {
     : sql`JSONExtract(${json}, 'v', ${columnType})`
 })
 
-/** WARN: Retries once with the `JSONExtract` binder, so `write` must be a single statement or fail before its first one runs. */
+/** WARN(contract): Retries once with the `JSONExtract` binder, so `write` must be a single statement or fail before its first one runs. */
 export const clickhouseWrite = async <T>(
   write: (bind: BindValue) => Promise<T>
 ) => {
@@ -176,7 +176,7 @@ export const fromMongodbDocument = (
   Object.fromEntries(
     Object.entries(document).map(([field, value]) => [
       field,
-      // WARN: A mixed-type column stays Extended JSON: an ObjectId collapsed to hex would share a same-hex string _id's grid key, and a write could hit the wrong document.
+      // WARN(contract): A mixed-type column stays Extended JSON: an ObjectId collapsed to hex shares a same-hex string _id's grid key, so a write could hit the wrong document.
       columns.find((column) => column.id === field)?.type === 'mixed'
         ? value
         : fromWire(value),
@@ -245,7 +245,7 @@ export const rowIdentity = (columns: IdentityColumn[], dialect: Dialect) => {
   }
 }
 
-// WARN: SQL Server caps a statement at 2100 bound parameters, Cloudflare D1 at 100.
+// WARN(engine): SQL Server caps a statement at 2100 bound parameters, Cloudflare D1 at 100.
 const PARAMETER_LIMITS: Partial<Record<Dialect, number>> = {
   mssql: 2000,
   sqlite: 100,

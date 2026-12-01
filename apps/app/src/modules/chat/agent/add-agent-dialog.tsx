@@ -49,7 +49,7 @@ const addAgent = Effect.fn(function* addAgent(value: {
       name,
     })
   ).pipe(
-    // WARN: A command the list never got would run code with no row to show or remove it.
+    // WARN(security): A command the list never got would run code with no row to show or remove it.
     Effect.onError(() =>
       Effect.tryPromise(() => acp.remove(added.id)).pipe(Effect.ignore)
     )

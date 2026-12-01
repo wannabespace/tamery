@@ -5,7 +5,7 @@ import { baseTable } from '../base-table'
 import { encryptedText } from '../utils'
 import { users } from './auth'
 
-// WARN: Read by the previous release only, so it keeps serving during rollout and rollback; never use it. Dropped in #985.
+// WARN(contract): Read by the previous release only, so it keeps serving during rollout and rollback; never use it. Dropped in #985.
 export const aiKeys = d.snakeCase.table(
   'ai_keys',
   {

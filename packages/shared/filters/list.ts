@@ -22,7 +22,7 @@ export const IS_NULL_FILTER = {
   symbol: 'IS NULL',
 } as const satisfies Filter
 
-// WARN: Never offered as an operator or to AI.
+// WARN(security): Never offered as an operator or to AI.
 export const SQL_FILTER = {
   label: 'SQL',
   operator: 'sql',
@@ -78,7 +78,7 @@ export const FILTERS_LIST = FILTERS_GROUPED.map((group) => group.filters).flat()
 
 export const FILTER_OPERATORS = FILTERS_LIST.map((filter) => filter.operator)
 
-// WARN: Only the operator is read: the rest of `ref` decides how values reach SQL, so it is always the canonical filter.
+// WARN(security): Only the operator is read: the rest of `ref` decides how values reach SQL, so it is always the canonical filter.
 export const activeFilter = z.object({
   column: z.string(),
   disabled: z.boolean().optional(),

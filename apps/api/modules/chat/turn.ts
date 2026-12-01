@@ -35,7 +35,7 @@ import type { ChatSession } from './session'
 import { ChatSuggestion } from './suggestion'
 import { ChatTitle } from './title'
 
-/** WARN: A step after a tool call starts with the provider that answered the step before, so one answer mixes providers only when that one fails. */
+/** WARN(contract): A step after a tool call starts with the provider that answered the step before, so one answer mixes providers only when that one fails. */
 const continueWith = (
   candidates: readonly ChatCandidate[],
   last: AppUIMessage | undefined,
@@ -87,7 +87,6 @@ const make = Effect.gen(function* makeChatTurn() {
   })
 
   return {
-    // WARN: Claims the chat first, so a request that loses the race writes and pays for nothing.
     start: Effect.fn(function* start(data: {
       chat: Effect.Success<ReturnType<ChatSession['Service']['ensureChat']>>
       chatId: string
@@ -123,7 +122,7 @@ const make = Effect.gen(function* makeChatTurn() {
           ? Effect.asVoid(credits.release(data.userId, turn.id))
           : Effect.void
       )
-      // WARN: Tamery answering first takes its paid slot here even when another provider leads the list; `admit` covers it only as a fallback.
+      // WARN(race): Tamery answering first takes its paid slot here even when another provider leads the list; `admit` covers it only as a fallback.
       const holdOpening = Effect.fn(function* holdOpening(
         candidates: ChatCandidate[]
       ) {

@@ -54,7 +54,7 @@ jobs:
 
       - run: pnpm run check-types
 
-      # WARN: bun test passes with skipped tests. The only skips are the TLS-terminator tests on a TLS test database, and this one has no TLS.
+      # WARN(engine): bun test exits 0 with skipped tests, and this TLS-less database must skip none.
       - run: pnpm run test 2>&1 | tee "$RUNNER_TEMP/test.log" && ! grep -E '^ [0-9]+ skip$' "$RUNNER_TEMP/test.log"
 
       - run: pnpm run test

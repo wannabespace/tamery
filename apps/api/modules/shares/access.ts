@@ -64,13 +64,13 @@ const make = Effect.gen(function* makeShareAccess() {
         !connection?.connectionString ||
         connection.syncType !== SyncType.Cloud ||
         (share.expiresAt && share.expiresAt <= new Date()) ||
-        // WARN: Revoking a demoted author's shares can race their creation, so every read re-checks the role.
+        // WARN(race): Revoking a demoted author's shares can race their creation, so every read re-checks the role.
         !(yield* workspaces.isEditor(share.userId, connection.workspaceId))
       ) {
         return yield* Effect.fail(new ShareNotFound())
       }
 
-      // WARN: Signed over the hash, so a password change turns away viewers who unlocked with the old one.
+      // WARN(security): Signed over the hash, so a password change turns away viewers who unlocked with the old one.
       const token = share.passwordHash
         ? new Bun.CryptoHasher(
             'sha256',

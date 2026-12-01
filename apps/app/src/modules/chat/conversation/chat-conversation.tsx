@@ -175,7 +175,7 @@ export const ChatConversation = ({
           </ItemGroup>
         )}
         {canReply ? (
-          // WARN: One element in both layouts, or the composer loses its draft and focus while it glides.
+          // WARN(engine): One element in both layouts, or the composer loses its draft and focus while it glides.
           <motion.div layout="position" transition={COMPOSER_TRANSITION}>
             <ChatInput
               key={session.chatId}

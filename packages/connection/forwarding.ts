@@ -13,7 +13,7 @@ export interface Destination {
 
 export interface Forwarding {
   encrypted: boolean
-  // WARN: No parameter: pg calls its `stream` option with its own config.
+  // WARN(engine): No parameter: pg calls its `stream` option with its own config.
   socket: () => ReturnType<typeof tunnelSocket>
   socketTo: (destination: Destination) => ReturnType<typeof tunnelSocket>
 }
@@ -31,7 +31,7 @@ let getForwarding: OpenForwarding = Effect.fn(function* noForwarding(
   return null
 })
 
-// WARN: Nothing else may import ssh2, so the proxies never load it.
+// WARN(contract): Nothing else may import ssh2, so the proxies never load it.
 export const forwarding = {
   of: (connectionString: string) => getForwarding(connectionString),
   open: (dialect: Dialect, connectionString: string) =>

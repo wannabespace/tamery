@@ -25,7 +25,7 @@ const keep = (target: Target, run: Run) => {
   }
 }
 
-/** WARN: Redaction matches a value exactly, so a transformed one (base64, reverse, a driver error quoting a cast) passes it: the chat, and so the model, gets no rows or error text, and the card reads them from this window's memory. */
+/** WARN(security): Redaction misses a transformed value (base64, a cast in a driver error), so the chat gets no rows or error text; the card reads them from this window's memory. */
 export const safeRuns = {
   failed: (target: Target, error: unknown, hidden: SafeEntry[]) => {
     const failure = safeEntries.redactedError(error, hidden)

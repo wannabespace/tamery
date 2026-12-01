@@ -30,7 +30,7 @@ const signIn = Effect.gen(function* signIn() {
     AbortSignal.timeout(SIGN_IN_TIMEOUT_MS),
   ])
 
-  // WARN: The confirm page refuses a challenge no device listens for, so the browser opens only once this one does.
+  // WARN(race): The confirm page refuses a challenge no device listens for, so the browser opens only once this one does.
   const events = yield* api.rpc.account.challenge.listen(
     { codeChallenge },
     { signal }
@@ -38,7 +38,7 @@ const signIn = Effect.gen(function* signIn() {
   yield* Effect.promise(() => events.next())
 
   yield* openBrowser(url)
-  // WARN: `note` hard-wraps into its box, splitting the URL so terminals open a truncated link.
+  // WARN(engine): `note` hard-wraps into its box, splitting the URL so terminals open a truncated link.
   log.step(
     `Sign in to Tamery\n${paint.link(url)}\n${paint.dim('The link expires in 5 minutes.')}`
   )

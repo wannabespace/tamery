@@ -1,7 +1,7 @@
 import { eq, getTableName, sql } from 'drizzle-orm'
 import * as d from 'drizzle-orm/pg-core'
 
-// WARN: No imports reaching `../env`: the purge cron runs without the encryption secrets.
+// WARN(contract): No imports reaching `../env`: the purge cron runs without the encryption secrets.
 export const deletedRecords = d.snakeCase.table(
   'deleted_records',
   {

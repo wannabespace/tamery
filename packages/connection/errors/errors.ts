@@ -35,7 +35,7 @@ export type DriverErrorCode = DialectErrorCodes[Dialect]
 const REDACTED = '<redacted>'
 
 const driverFields = {
-  // WARN: Redacted: the driver's own error can carry the connection string and row values, so JSON and logs show only `<redacted>`, and the encoded error carries that text alone, which survives a structured clone.
+  // WARN(security): The driver's own error can carry the connection string and row values; it encodes as the plain `<redacted>` text, which survives a structured clone.
   cause: Schema.Redacted(Schema.Unknown).pipe(
     Schema.encodeTo(Schema.Literal(REDACTED), {
       decode: SchemaGetter.transform(() => Redacted.make<unknown>(REDACTED)),

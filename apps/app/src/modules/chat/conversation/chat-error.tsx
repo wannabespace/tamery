@@ -47,6 +47,7 @@ export const ChatError = ({
     <Alert variant="error">
       <HugeiconsIcon icon={Alert02Icon} strokeWidth={2} />
       <ChatErrorText error={error} />
+      {/* WARN(engine): Kit `AlertAction` leaves room for one `xs` button, so two sit here under the text. */}
       <div className="col-start-2 mt-1.5 flex gap-1.5">
         {(hasErrorCode(error, 'NO_AI_PROVIDER') ||
           hasErrorCode(error, 'MODEL_UNAVAILABLE')) && (

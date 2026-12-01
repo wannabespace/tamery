@@ -8,7 +8,7 @@ interface DbipCity {
   country_code?: string
 }
 
-// WARN: mmap, not a Buffer: ~130 MB read into memory would stay pinned in the API.
+// WARN(engine): mmap, not a Buffer: ~130 MB read into memory would stay pinned in the API.
 const openDatabase = (file: string) => {
   const bytes = Bun.mmap(
     Bun.resolveSync(`@ip-location-db/dbip-city-mmdb/${file}`, import.meta.dir)

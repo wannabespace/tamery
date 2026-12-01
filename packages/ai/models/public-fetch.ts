@@ -14,7 +14,7 @@ const publicAddress = (url: URL | null) =>
 export const isPublicEndpoint = (baseUrl: string) =>
   publicAddress(URL.parse(baseUrl)).pipe(Effect.map(Boolean))
 
-/** WARN: SSRF guard for a user-supplied base URL, on every request with redirects refused. It dials the address it just checked, keeping the name for SNI and the certificate check, so DNS cannot rebind in between; Bun's `tls.serverName`, so it runs on Bun only. */
+/** WARN(security): SSRF guard for a user base URL, redirects refused: dials the address it checked, keeping the name for SNI and certs, so DNS cannot rebind. Bun only. */
 export const publicFetch: typeof fetch = Object.assign(
   async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(input instanceof Request ? input.url : input)

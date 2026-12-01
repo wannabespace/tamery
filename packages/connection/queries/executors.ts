@@ -19,10 +19,10 @@ export const queryLayer = Executors.layer.pipe(
 
 export type QueryServices = Layer.Success<typeof queryLayer>
 
-// WARN: One per process: a cancel and a transaction call find their query and transaction only in the runtime that started them.
+// WARN(contract): One per process: a cancel and a transaction call find their query and transaction only in the runtime that started them.
 export const queryRuntime = ManagedRuntime.make(queryLayer)
 
-// WARN: Promise callers reject with the driver's own error: `DriverError.message` is redacted, and the app's messages and diagnosis read the driver's text.
+// WARN(contract): Promise callers reject with the driver's own error: `DriverError.message` is redacted, and the app's messages and diagnosis read the driver's text.
 export const runQuery = <A, R>(
   runtime: ManagedRuntime.ManagedRuntime<R, never>,
   effect: Effect.Effect<A, DriverError, R>

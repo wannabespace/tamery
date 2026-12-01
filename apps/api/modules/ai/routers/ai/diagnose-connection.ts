@@ -7,7 +7,7 @@ import { Effect, Schema, SchemaTransformation } from 'effect'
 import { AiUsage } from '~/modules/billing'
 import { authMiddleware, orpc, rateLimitMiddleware } from '~/orpc'
 
-// WARN: The client redacts too, but no client may send a secret on to the model provider.
+// WARN(security): The client redacts too, but no client may send a secret on to the model provider.
 const redacted = (length: number) =>
   Schema.String.pipe(
     Schema.decodeTo(

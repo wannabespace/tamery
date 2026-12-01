@@ -41,7 +41,7 @@ export const Base = ({
         theme: {
           extend: {
             colors: {
-              // WARN: Keep in sync with --muted-foreground and --primary in packages/ui/src/styles/globals.css, as sRGB.
+              // WARN(sync): Keep in sync with --muted-foreground and --primary in packages/ui/src/styles/globals.css, as sRGB.
               'muted-foreground': '#717171',
               primary: '#006eff',
             },

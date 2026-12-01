@@ -10,7 +10,7 @@ export interface GridColumn {
   pinned?: boolean
 }
 
-// WARN: A plain ident: `setProperty` takes the name literally while `var()` unescapes it, so a `CSS.escape`d id never matches.
+// WARN(engine): A plain ident: `setProperty` takes the name literally while `var()` unescapes it, so a `CSS.escape`d id never matches.
 export const columnVars = (id: string) => {
   const key = id.replaceAll(
     /[^a-zA-Z0-9-]/gu,
@@ -30,7 +30,7 @@ export const pinnedCount = (columns: GridColumn[]) => {
   return index === -1 ? columns.length : index
 }
 
-// WARN: Live width variables, not `size`: pinned offsets follow a resize drag before it commits.
+// WARN(race): Live width variables, not `size`: pinned offsets follow a resize drag before it commits.
 const pinnedLeft = (columns: GridColumn[], index: number) =>
   `calc(${[`${GUTTER_WIDTH}px`, ...columns.slice(0, index).map(liveWidth)].join(' + ')})`
 

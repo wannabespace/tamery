@@ -69,7 +69,7 @@ export const renderWebNodes = (
         return <parts.Separator key={index} />
       }
       case 'label': {
-        // WARN: Base UI throws when a label sits outside a group.
+        // WARN(engine): Base UI throws when a label sits outside a group.
         return (
           <parts.Group key={index}>
             <parts.Label>{node.label}</parts.Label>

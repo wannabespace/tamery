@@ -26,7 +26,7 @@ export const getAiPayer = (
       () => !isTamery(answering())
     )
   return {
-    /** WARN: Tries the providers in the user's order: `attempt` returns `null` for one that cannot do the feature, a failure goes on to the next, and the first success is the answer (`None` when none could). Tamery takes a paid slot of its own unless the caller runs inside a turn that holds one. */
+    /** WARN(contract): Tries providers in the user's order: `null` skips one that cannot do the feature, a failure moves on, first success wins; Tamery takes a slot outside a turn. */
     answer: <A, E, R>(
       scope: Scope,
       attempt: (

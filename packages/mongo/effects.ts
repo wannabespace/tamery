@@ -36,7 +36,7 @@ export const additiveOnly = (text: string) => {
   )
 }
 
-// WARN: Text that does not parse is not read-only: nothing proves what it would run.
+// WARN(security): Text that does not parse is never read-only: nothing proves what it would run.
 export const readsOnly = (text: string) => {
   const effects = effectsIn(text)
   return effects.length > 0 && effects.every(({ effect }) => effect === 'read')

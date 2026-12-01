@@ -30,7 +30,7 @@ import { refreshAi } from './refresh-ai'
 
 const NO_AGENTS: never[] = []
 
-// WARN: Agents run in the window before anything the server runs, so they stay at the top (the server refuses another order).
+// WARN(contract): Agents run in the window before anything the server runs, so they stay at the top (the server refuses another order).
 const agentsFirst = (
   ids: string[],
   providers: { id: string; kind: string }[]

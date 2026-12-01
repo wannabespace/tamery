@@ -78,7 +78,7 @@ export const AttachmentChip = ({
     if (!file) {
       return
     }
-    // WARN: The desktop app refuses new windows, so a PDF downloads instead.
+    // WARN(engine): The desktop app refuses new windows, so a PDF downloads instead.
     const link = document.createElement('a')
     link.href = file.url
     link.download = part.filename ?? 'attachment.pdf'

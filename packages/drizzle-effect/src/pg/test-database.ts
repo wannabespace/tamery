@@ -281,7 +281,7 @@ const listen = async (
     },
     connectionString: (search = new URL(connectionString).search) =>
       Object.assign(new URL(connectionString), {
-        // WARN: Cast: a listening TCP server's address is an AddressInfo.
+        // WARN(cast): A listening TCP server's address is an AddressInfo.
         host: `127.0.0.1:${(listener.address() as AddressInfo).port}`,
         search,
       }).href,

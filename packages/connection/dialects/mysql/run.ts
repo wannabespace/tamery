@@ -11,7 +11,7 @@ import type { RunningQueries } from '../../queries/cancellation'
 import { driverCall } from '../../queries/driver'
 import { mysql2 } from './client'
 
-// WARN: mysql2 fills every `?`, so one inside a quoted literal or identifier would take a later placeholder's value.
+// WARN(engine): mysql2 fills every `?`, so one inside a quoted literal or identifier would take a later placeholder's value.
 const placeholderRegex =
   /'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|`(?:[^`]|``)*`|\?/gu
 
@@ -46,7 +46,7 @@ export const runOn = Effect.fn(function* runOn(
   },
   { maxRows = Infinity, queryId }: RunOptions
 ) {
-  // WARN: The pool's one connection is busy, so `KILL QUERY` needs its own.
+  // WARN(race): The pool's one connection is busy, so `KILL QUERY` needs its own.
   const cancel = driverCall(Dialect.MySQL, async () => {
     const killer = await mysql2.createConnection(conf)
     try {

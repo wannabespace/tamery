@@ -201,10 +201,10 @@ const isServiceName = (name: string) =>
 
 export const isLocalHost = (host: string) => isLocalName(normalizeHost(host))
 
-// WARN: Security: gates which host may receive a found password, so it reads the host as written, never normalized (`localhost.`, a mapped IPv6).
+// WARN(security): Gates which host may receive a found password, so it reads the host as written, never normalized (`localhost.`, a mapped IPv6).
 export const isLiteralLocalHost = (host: string) => isLocalName(unbracket(host))
 
-// WARN: Literal like `isLiteralLocalHost`: the transport and the stored `isInternal` must agree.
+// WARN(sync): Literal like `isLiteralLocalHost`: the transport and the stored `isInternal` must agree.
 export const isInternalHost = (host: string) => {
   const name = unbracket(host)
   return isLocalName(name) || isPrivateName(name) || isServiceName(name)

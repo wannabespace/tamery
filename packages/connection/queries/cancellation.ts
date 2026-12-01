@@ -13,7 +13,7 @@ const make = Effect.gen(function* makeRunningQueries() {
   const running = yield* FiberMap.make<string>()
   const watch = yield* FiberMap.runtime(running)()
 
-  // WARN: The caller reads the driver's promise, not the fiber: the driver's own cancel error ("canceling statement due to user request") is the answer, and the connection is free only once that promise settles, so an interrupted caller sends the cancel and still waits for it before its scope releases the connection.
+  // WARN(race): An interrupted caller sends the cancel and still waits on the driver's promise, whose cancel error is the answer and whose settling frees the connection.
   const run = <A>(
     dialect: Dialect,
     {
@@ -29,7 +29,7 @@ const make = Effect.gen(function* makeRunningQueries() {
   ) =>
     Effect.uninterruptibleMask((restore) => {
       const id = queryId && key(connectionString, queryId)
-      // WARN: Checked, started and registered in one synchronous step: a second run of an id that is still running would otherwise take over the first one's cancel.
+      // WARN(race): Checked, started and registered in one synchronous step: a second run of an id that is still running would otherwise take over the first one's cancel.
       if (id && FiberMap.hasUnsafe(running, id)) {
         return Effect.fail(
           toDriverError(dialect, new Error('This query is already running.'))
@@ -41,7 +41,7 @@ const make = Effect.gen(function* makeRunningQueries() {
       if (!id) {
         return answer.pipe(Effect.ensuring(settled))
       }
-      // WARN: A failed cancel registers the query again: it still runs, so a later cancel must reach it and no other run may take its id.
+      // WARN(race): A failed cancel registers the query again: it still runs, so a later cancel must reach it and no other run may take its id.
       let watcher: Fiber.Fiber<void>
       const register = () => {
         watcher = watch(
@@ -58,7 +58,7 @@ const make = Effect.gen(function* makeRunningQueries() {
         )
       }
       register()
-      // WARN: The interrupted caller stops its own watcher, never the id's: a run that reused the id after a cancel must keep running.
+      // WARN(race): The interrupted caller stops its own watcher, never the id's: a run that reused the id after a cancel must keep running.
       return answer.pipe(
         Effect.onInterrupt(() =>
           Effect.suspend(() => Fiber.interrupt(watcher))

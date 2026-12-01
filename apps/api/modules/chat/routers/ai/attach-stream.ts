@@ -50,7 +50,7 @@ export const attachStream = orpc
           return active
         }
 
-        // WARN: A question a coding agent took (`saveAgentTurn` names it on the question) runs on the user's computer: restarting it here would answer it twice and bill the user.
+        // WARN(contract): A question a coding agent took (`saveAgentTurn` names it on the question) runs on the user's computer: restarting it here would answer twice and bill the user.
         const last = yield* db.query.chatsMessages.findFirst({
           columns: { metadata: true },
           orderBy: { createdAt: 'desc', id: 'desc' },

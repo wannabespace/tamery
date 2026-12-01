@@ -2,7 +2,7 @@ import type { WithSchema } from '~/core/connection/types'
 
 export type Database = WithSchema<InformationSchema, 'information_schema'>
 
-/** WARN: Each lists every attached database, so a read keeps to `current_database()`. */
+/** WARN(engine): Each lists every attached database, so a read keeps to `current_database()`. */
 interface InformationSchema {
   schemata: {
     catalog_name: string
@@ -17,7 +17,7 @@ interface InformationSchema {
   }
 }
 
-/** WARN: Read through `duckdbCatalog`: some bare names leave out DuckDB's internal objects, its `main` schema among them. */
+/** WARN(engine): Read through `duckdbCatalog`: some bare names leave out DuckDB's internal objects, its `main` schema among them. */
 export interface CatalogFunctions {
   duckdb_columns: {
     database_name: string

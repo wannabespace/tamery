@@ -30,7 +30,7 @@ const ICONS: Record<string, typeof Wrench01Icon> = {
   search: Search01Icon,
 }
 
-/** WARN: Parts come from the agent the user ran, through the chunks `createAcpChunks` builds; read their fields defensively. */
+/** WARN(security): Parts come from the agent the user ran, through the chunks `createAcpChunks` builds; read their fields defensively. */
 const getInput = (part: DynamicToolUIPart): AgentToolInput => {
   const input: unknown = part.input
   const field = (key: string) => {

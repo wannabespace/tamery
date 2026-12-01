@@ -49,7 +49,7 @@ export const saveAgentAnswer = ({
       Effect.asVoid
     )
 
-// WARN: A failure before the agent's first word hands the turn to `fallBack`; one after it shows as the error, so an answer never mixes two providers.
+// WARN(contract): A failure before the agent's first word hands the turn to `fallBack`; one after it shows as the error, so an answer never mixes two providers.
 export const sendToAgent = Effect.fn(function* sendToAgent({
   abortSignal,
   fallBack,

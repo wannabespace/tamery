@@ -140,7 +140,7 @@ export default defineConfig({
   extends: [core, react, tanstack],
   ignorePatterns: [
     ...core.ignorePatterns,
-    // WARN: The presets skip every `codegen` dir as generated output; ours is source.
+    // WARN(engine): The presets ignore every `codegen` dir as generated output; ours is source.
     '!**/codegen',
   ],
   jsPlugins: [

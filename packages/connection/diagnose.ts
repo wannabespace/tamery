@@ -183,7 +183,7 @@ const RULES: DiagnosisRule[] = [
       [Dialect.MySQL]: ['ER_ACCOUNT_HAS_BEEN_LOCKED'],
       [Dialect.Oracle]: ['ORA-28000'],
     },
-    // WARN: Keep before the password rule: a lockout message also says "access denied"/"login failed".
+    // WARN(race): Keep before the password rule: a lockout message also says "access denied"/"login failed".
     match:
       /account is locked|account has been locked|account is currently locked|ora-28000/iu,
   },

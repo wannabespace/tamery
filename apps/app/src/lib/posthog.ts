@@ -52,7 +52,7 @@ const init = async () => {
   const getAppPath = () =>
     history.location.pathname.split('/').map(normalizeSegment).join('/')
 
-  // WARN: Electron's window URL is a file path, so replay URL triggers match this logical URL instead.
+  // WARN(engine): Electron's window URL is a file path, so replay URL triggers match this logical URL instead.
   const getAppUrl = () =>
     `${window.electron ? 'tamery://app' : location.origin}${getAppPath()}`
 
@@ -83,22 +83,22 @@ const init = async () => {
     capture_pageview: false,
     defaults: '2026-01-30',
     disable_session_recording: false,
-    // WARN: Overrides the project's toggle: database errors echo query text and row values.
+    // WARN(security): Overrides the project's toggle: database errors echo query text and row values.
     enable_recording_console_log: false,
     get_current_url: getAppUrl,
-    // WARN: Autocapture's `$el_text` would carry connection, table and column names.
+    // WARN(security): Autocapture's `$el_text` would carry connection, table and column names.
     mask_all_text: true,
     session_recording: {
       maskAllInputs: true,
       maskTextSelector: '[data-mask]',
-      // WARN: Pinned off: `connections.resolve` answers with decrypted connection strings.
+      // WARN(security): Pinned off: `connections.resolve` answers with decrypted connection strings.
       recordBody: false,
       recordHeaders: false,
     },
     ui_host: POSTHOG_UI_HOST,
   })
   client.register({ app: 'app', ...getAppProperties() })
-  // WARN: Reapply here: PostHog persists an opt-out across reloads, and the choice may have changed during the import.
+  // WARN(race): Reapply here: PostHog persists an opt-out across reloads, and the choice may have changed during the import.
   applyAnalyticsChoice(client)
   analyticsStore.subscribe(() => applyAnalyticsChoice(client))
   if (identity) {
@@ -110,7 +110,7 @@ const init = async () => {
   return client
 }
 
-// WARN: Keep sending identify/reset while opted out, or the next opt-in sends events under the previous user's id.
+// WARN(engine): Keep sending identify/reset while opted out, or the next opt-in sends events under the previous user's id.
 const withClient = async (run: (client: PostHog) => void) => {
   if (
     import.meta.env.VITE_PUBLIC_POSTHOG_TOKEN &&
@@ -133,7 +133,7 @@ export const posthog = {
     identity = null
     return withClient((client) => {
       client.reset(...args)
-      // WARN: `reset` also clears the stored opt-out, which would turn capturing back on at sign-out.
+      // WARN(engine): `reset` also clears the stored opt-out, which would turn capturing back on at sign-out.
       applyAnalyticsChoice(client)
     })
   },

@@ -19,7 +19,7 @@ import { logProviderError } from '../provider-error'
 import type { JevUsage } from './jev'
 import { askJev } from './jev'
 
-// WARN: One level per `AUTO_CHAT_MODELS` and `AUTO_CHAT_EFFORTS` entry, in the same order.
+// WARN(sync): One level per `AUTO_CHAT_MODELS` and `AUTO_CHAT_EFFORTS` entry, in the same order.
 const DIFFICULTY = {
   criteria: [
     'A lookup or one simple query: count rows, show a table, find a record, explain a column',
@@ -104,7 +104,7 @@ const ratedModel = Effect.fn(function* ratedModel(
   }
 })
 
-/** WARN: Never step down a model tier: a lighter model rereads the whole history without the prompt cache. */
+/** WARN(engine): Never step down a model tier: a lighter model rereads the whole history without the prompt cache. */
 export const pickChatModel = Effect.fn(function* pickChatModel(data: {
   effort?: ChatEffort
   messages: AppUIMessage[]
@@ -125,7 +125,7 @@ export const pickChatModel = Effect.fn(function* pickChatModel(data: {
       : []
     return Arr.isArrayNonEmpty(candidates) ? { auto: false, candidates } : null
   }
-  // WARN: Jev rates only for a leading Tamery or OpenRouter: rating for a fallback would send the request past a provider that may answer, and bill Tamery for it.
+  // WARN(contract): Jev rates only for a leading Tamery or OpenRouter: rating for a fallback would send the request past a provider that may answer, and bill Tamery for it.
   const [lead] = data.providers
   const tier =
     lead?.kind === 'tamery' || lead?.kind === 'openrouter'

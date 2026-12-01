@@ -16,7 +16,7 @@ const make = Effect.gen(function* makeSessions() {
         .from(sessions)
         .where(and(eq(sessions.id, id), eq(sessions.userId, userId)))
         .pipe(Effect.map(([session]) => session?.token ?? null)),
-    // WARN: Not better-auth's /list-sessions: it demands a session younger than freshAge.
+    // WARN(engine): Not better-auth's /list-sessions: it demands a session younger than freshAge.
     list: Effect.fn(function* list(userId: string, currentId: string) {
       const rows = yield* db
         .select({

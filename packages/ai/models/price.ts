@@ -38,7 +38,7 @@ export const fetchPrices = memoize(async () => {
 
 const OPENROUTER_MODELS_URL = 'https://openrouter.ai/api/v1/models'
 
-// WARN: OpenRouter marks a variable rate as "-1"; a rate that is not a finite non-negative decimal makes the price unknown, never 0 or negative.
+// WARN(engine): OpenRouter marks a variable rate as "-1"; a rate that is not a finite non-negative decimal makes the price unknown, never 0 or negative.
 const Rate = Schema.Trimmed.check(Schema.isNonEmpty())
   .pipe(Schema.decodeTo(Schema.FiniteFromString))
   .check(Schema.isGreaterThanOrEqualTo(0))
@@ -96,7 +96,7 @@ const WEEKDAYS = [
   'saturday',
 ]
 
-// WARN: An OpenRouter override applies by UTC weekday, by a UTC HHMM window that may wrap past midnight, or from a prompt size; any it names must all hold, and of several that hold the highest prompt size wins.
+// WARN(engine): OpenRouter overrides apply by UTC weekday, a UTC HHMM window that may wrap past midnight, or prompt size; all named must hold, highest prompt size wins.
 const activePricing = (
   pricing: typeof OpenRouterPricing.Type,
   at: Date,
@@ -152,7 +152,7 @@ export const getModelCost = Effect.fn(function* getModelCost(
   )
   const id = modelId.replace(/^~/u, '').replace(/:.*$/u, '')
   const name = id.split('/').at(-1) ?? id
-  // WARN: LiteLLM keys OpenRouter's `anthropic/claude-opus-5.5` as `claude-opus-5-5`, `x-ai/grok-4.7` as `xai/grok-4.7` and `google/gemini-4-argon` as `gemini/gemini-4-argon`.
+  // WARN(engine): LiteLLM keys `anthropic/claude-opus-5.5` as `claude-opus-5-5`, `x-ai/grok-4.7` as `xai/grok-4.7` and `google/gemini-4-argon` as `gemini/gemini-4-argon`.
   const price =
     [
       `openrouter/${id}`,

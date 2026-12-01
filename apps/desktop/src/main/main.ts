@@ -31,7 +31,7 @@ if (
 
 const RENDERER_INDEX = path.join(import.meta.dirname, './renderer/index.html')
 
-// WARN: The preload runs in whatever page a window navigates to, so anything that is not the app itself must never reach it or IPC.
+// WARN(security): The preload runs in whatever page a window navigates to, so anything that is not the app itself must never reach it or IPC.
 const isAppUrl = (url: string) => {
   const parsed = URL.parse(url)
   if (!parsed) {
@@ -58,7 +58,7 @@ const NEW_WINDOW_OFFSET = 28
 
 let mainWindow: BrowserWindow | null = null
 
-// WARN: Any other scheme could launch a local app; cursor: and vscode: only for Settings → MCP's install links, or a chat answer could drive those editors.
+// WARN(security): Any other scheme could launch a local app, and cursor: and vscode: allow only MCP install links, or a chat answer could drive those editors.
 const EXTERNAL_URL_PREFIXES = [
   'http://',
   'https://',
@@ -66,7 +66,7 @@ const EXTERNAL_URL_PREFIXES = [
   'vscode:mcp/install?',
 ]
 
-// WARN: Without a handler Electron grants every permission, so this allowlist is the only gate.
+// WARN(security): Without a handler Electron grants every permission, so this allowlist is the only gate.
 const ALLOWED_PERMISSIONS = new Set([
   'clipboard-read',
   'clipboard-sanitized-write',
@@ -299,7 +299,7 @@ app.on('ready', () => {
   )
 })
 
-// WARN: Disposing the runtime stops every agent process and takes back the MCP token it borrowed; bounded so a stuck release never keeps the app open.
+// WARN(race): Disposing the runtime stops every agent process and takes back the MCP token it borrowed; bounded so a stuck release never keeps the app open.
 app.once('will-quit', (event) => {
   event.preventDefault()
   Effect.runFork(

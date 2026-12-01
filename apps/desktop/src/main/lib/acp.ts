@@ -131,7 +131,7 @@ const make = Effect.gen(function* makeAcp() {
         }
       }
       const run = Effect.gen(function* runPrompt() {
-        // WARN: Listen before the agent starts, which takes minutes while `npx` downloads it: a window closed meanwhile must still stop the turn.
+        // WARN(race): Listen before the agent starts, which takes minutes while `npx` downloads it: a window closed meanwhile must still stop the turn.
         yield* Effect.acquireRelease(
           Effect.sync(() => {
             sender?.once('destroyed', leave)
@@ -155,7 +155,7 @@ const make = Effect.gen(function* makeAcp() {
           watch,
         } = yield* RcMap.get(sessions, key)
         yield* watch(send)
-        // WARN: A stopped turn still streams until the agent's stop; reading it here keeps those updates out of the chat's next turn.
+        // WARN(race): A stopped turn still streams until the agent's stop; reading it here keeps those updates out of the chat's next turn.
         const drain = Effect.tryPromise(() => session.nextUpdate()).pipe(
           Effect.repeat({ until: (message) => message.kind === 'stop' }),
           Effect.timeout(CANCEL_TIME),
@@ -188,7 +188,7 @@ const make = Effect.gen(function* makeAcp() {
         Effect.scoped,
         Effect.tapError(() => RcMap.invalidate(sessions, key))
       )
-      // WARN: One turn per chat: a second one would split the session's updates and lose the first turn's permission asks.
+      // WARN(race): One turn per chat: a second one would split the session's updates and lose the first turn's permission asks.
       if (yield* FiberMap.has(running, prompt.chatId)) {
         return yield* new AcpFailed({
           message: 'This chat is already answering in another window.',

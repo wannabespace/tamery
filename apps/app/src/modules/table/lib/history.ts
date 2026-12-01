@@ -85,7 +85,7 @@ export const stagedHistory = memoize(
   }
 )
 
-// WARN: App-wide, not on the grid: removing a filter chip unmounts the focused control, and only the active tab's table is mounted.
+// WARN(engine): App-wide, not on the grid: removing a filter chip unmounts the focused control, and only the active tab's table is mounted.
 export const useStagedHistoryHotkeys = (
   history: ReturnType<typeof stagedHistory>
 ) =>

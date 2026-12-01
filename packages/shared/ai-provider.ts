@@ -12,7 +12,7 @@ export type AiKeyProvider = keyof typeof AI_KEY_PROVIDERS
 export const isAiKeyProvider = (kind: string): kind is AiKeyProvider =>
   kind in AI_KEY_PROVIDERS
 
-// WARN: The first model is the default.
+// WARN(contract): The first model is the default.
 const DICTATION_MODELS: Record<AiKeyProvider, { id: string; name: string }[]> =
   {
     anthropic: [],
@@ -75,7 +75,7 @@ export const CUSTOM_ENDPOINT = 'Custom endpoint'
 
 export const MAX_AI_PROVIDERS = 100
 
-/** WARN: The model maker of a known ACP adapter, by its exact program or package name; an unknown agent serves Auto only. */
+/** WARN(contract): The model maker of a known ACP adapter, by its exact program or package name; an unknown agent serves Auto only. */
 const AGENT_FAMILIES = {
   Anthropic: ['claude-agent-acp', 'claude-code-acp'],
   Google: ['gemini', 'gemini-cli'],

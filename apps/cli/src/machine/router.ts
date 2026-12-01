@@ -112,7 +112,7 @@ export const createRouter = ({
             proof: hash ? machineKey.proof(hash, input.nonce) : null,
           }
         }),
-      /** WARN: Anything reaching the port can send `userId` and `label`; only Tamery's check of `browserNonce` proves the request is the user's. */
+      /** WARN(security): Anything reaching the port can send `userId` and `label`; only Tamery's check of `browserNonce` proves the request is the user's. */
       pair: base
         .errors({
           DECLINED: {
@@ -150,7 +150,7 @@ export const createRouter = ({
           if (input.userId !== userId) {
             return yield* Effect.fail(errors.OTHER_ACCOUNT())
           }
-          // WARN: Before any call to Tamery, so a flood of requests costs the API nothing once the terminal has enough to answer.
+          // WARN(race): Before any call to Tamery, so a flood of requests costs the API nothing once the terminal has enough to answer.
           if (approver.isFull()) {
             return yield* Effect.fail(errors.DECLINED())
           }
@@ -218,7 +218,7 @@ export const createRouter = ({
             confinement.allowsFoundPassword(database.connectionString),
         }))
       }),
-      // WARN: Never return the password: a found one is another app's secret the browser never had.
+      // WARN(security): Never return the password: a found one is another app's secret the browser never had.
       keepPassword: authed
         .errors({ NOT_FOUND: queryErrors.NOT_FOUND })
         .input(
@@ -263,7 +263,7 @@ export const createRouter = ({
           if (refusal) {
             return yield* Effect.fail(errors.BAD_REQUEST({ message: refusal }))
           }
-          // WARN: Opened here, before the driver, so an unknown host key reaches the browser as its own error.
+          // WARN(race): Opened here, before the driver, so an unknown host key reaches the browser as its own error.
           const opened = yield* Effect.result(forwarding.of(resolved))
           if (Result.isFailure(opened)) {
             const hostKey = hostKeys.getRefused(resolved, opened.failure)

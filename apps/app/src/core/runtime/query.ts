@@ -123,7 +123,7 @@ export const createQuery = <T extends z.ZodType = z.ZodType<unknown>>(options: {
     // oxlint-disable-next-line ts/no-explicit-any
     tx?: Transaction<any> | MongoDatabase
   ): Effect.Effect<Output<T>, QueryError | E, R> => {
-    // WARN: Captured when the run is built: once it runs, the stack no longer holds the caller.
+    // WARN(engine): Captured when the run is built: once it runs, the stack no longer holds the caller.
     const callSite = new Error('query failed')
 
     return Effect.gen(function* runQuery() {
@@ -140,7 +140,7 @@ export const createQuery = <T extends z.ZodType = z.ZodType<unknown>>(options: {
           : false
       let attempt = 0
       const done = yield* Deferred.make<undefined, QueryError>()
-      // WARN: Concurrent reconnect waiters await `done`: an interrupted run lets them try on their own. Only the run that registered the entry removes it.
+      // WARN(race): Concurrent reconnect waiters await `done`: an interrupted run lets them try on their own.
       yield* Effect.addFinalizer(() =>
         Deferred.succeed(done, undefined).pipe(
           Effect.andThen(
@@ -162,7 +162,7 @@ export const createQuery = <T extends z.ZodType = z.ZodType<unknown>>(options: {
         const waiting = attempt === 0 && reconnecting.get()[connectionString]
         return (waiting ? Deferred.await(waiting.done) : Effect.void).pipe(
           Effect.andThen(
-            // WARN: Interruption waits for the statement: aborting only asks the driver to cancel, and a transaction's status is read once this returns.
+            // WARN(race): Interruption waits for the statement: aborting only asks the driver to cancel, and a transaction's status is read once this returns.
             Effect.callback<
               T extends z.ZodType ? z.input<T> : unknown,
               QueryError
@@ -206,7 +206,7 @@ export const createQuery = <T extends z.ZodType = z.ZodType<unknown>>(options: {
         Effect.retry({
           schedule: Schedule.spaced(RECONNECTION_DELAY),
           times: MAX_RECONNECTION_ATTEMPTS,
-          // WARN: A write whose response was lost may still have committed: never retry one.
+          // WARN(contract): A write whose response was lost may still have committed: never retry one.
           while: (error) => Boolean(options.type) && isConnectionError(error),
         }),
         Effect.exit

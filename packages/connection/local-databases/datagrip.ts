@@ -77,7 +77,7 @@ export const dataGrip: Finder = {
     )
     return dataSources.map(({ 'jdbc-url': url = '', name, uuid }) => {
       const parts = guessConnection(url)?.parts ?? {}
-      // WARN: JetBrains' exact service name, em dash included: any other character finds nothing.
+      // WARN(engine): JetBrains' exact service name, em dash included: any other character finds nothing.
       const service = `IntelliJ Platform DB — ${uuid}`
       return {
         name,

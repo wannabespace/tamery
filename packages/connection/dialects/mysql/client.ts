@@ -20,7 +20,7 @@ export const mysql2 = createRequire(import.meta.url)(
 const connect = (conf: PoolOptions) =>
   driverCall(Dialect.MySQL, async () => {
     const pool = mysql2.createPool(conf)
-    // WARN: A pool whose probe failed is ended here: only the returned one is released, and a dropped one keeps its socket (and SSH channel).
+    // WARN(engine): A pool whose probe failed is ended here: only the returned one is released, and a dropped one keeps its socket (and SSH channel).
     await pool.query('SELECT 1').catch(async (error: unknown) => {
       await Promise.allSettled([pool.end()])
       throw error
@@ -51,7 +51,7 @@ const openPool = Effect.fn(function* openPool(connectionString: string) {
   const tunnel = yield* forwarding.open(Dialect.MySQL, connectionString)
   const conf: PoolOptions = {
     ...config,
-    // WARN: mysql2 keeps an idle connection forever by default, holding the tunnel's SSH session open.
+    // WARN(engine): mysql2 keeps an idle connection forever by default, holding the tunnel's SSH session open.
     ...(tunnel && { maxIdle: 0, stream: tunnel.socket }),
     connectionLimit: 1,
     dateStrings: true,

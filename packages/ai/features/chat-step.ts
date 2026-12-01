@@ -88,7 +88,7 @@ const {
   spawn_agent: _spawn,
   ...subagentTools
 } = chatTools
-// WARN: Injected text in another chat's message must not reach other chats' data or send anything off Tamery with no click, nor hand that reach to a subagent, whose task text loses the relay's marks; the window also fails its reads of other connections.
+// WARN(security): A relayed message's text must not reach other chats' data, send anything off Tamery unclicked or reach a subagent; the window fails other connections' reads.
 const {
   message_chat: _relay,
   read_chat: _read,
@@ -127,7 +127,7 @@ const dataPartText = (part: DataUIPart<ChatDataParts>) => {
 
 const FILE_TOKENS = 1500
 
-// WARN: A file's data URL is base64, never read as text: counting it would drop the whole history to fit one screenshot.
+// WARN(engine): A file's data URL is base64, so counting it as text would drop the whole history to fit one screenshot.
 const estimatePartTokens = (part: { type: string }) =>
   part.type === 'file' ? FILE_TOKENS : JSON.stringify(part).length / 4
 
@@ -141,7 +141,7 @@ const estimatePromptTokens = (message: {
     ? message.content.length / 4
     : message.content.reduce((sum, part) => sum + estimatePartTokens(part), 0)
 
-/** WARN: Cut on a user turn: providers expect the transcript to open with one. */
+/** WARN(engine): Providers expect the transcript to open with a user turn. */
 const fitContext = <M extends { role: string }>(
   messages: M[],
   budget: number,
@@ -169,7 +169,7 @@ export const toModelMessages = (messages: AppUIMessage[]) =>
     tools: chatTools,
   })
 
-/** WARN: Needed on both the system message (caches tools and instructions) and the request (breakpoint at the last message). */
+/** WARN(engine): Needed on both the system message, which caches tools and instructions, and the request, which sets the breakpoint at the last message. */
 const PROMPT_CACHE = {
   anthropic: { cacheControl: { type: 'ephemeral' } },
   openrouter: { cacheControl: { type: 'ephemeral' } },
@@ -177,7 +177,7 @@ const PROMPT_CACHE = {
 
 export interface ChatStepInput {
   abortSignal?: AbortSignal
-  /** WARN: Asked before a fallback runs; `false` skips it, as when Tamery has no free paid slot. */
+  /** WARN(contract): Asked before a fallback runs; `false` skips it, as when Tamery has no free paid slot. */
   admit?: (provider: ChatProvider) => Effect.Effect<boolean>
   auto?: boolean
   candidates: readonly [ChatCandidate, ...ChatCandidate[]]
@@ -194,7 +194,7 @@ export interface ChatStepInput {
   telemetry?: (answering: () => ChatProvider) => TelemetryOptions
 }
 
-/** WARN: The smallest context of the candidates naming a model, so history fits whichever of them answers; an endpoint fits its own prompt (`ENDPOINT_CONTEXT`) on its attempt only. */
+/** WARN(contract): The smallest context of the candidates naming a model, so history fits whichever answers; an endpoint fits `ENDPOINT_CONTEXT` on its own attempt only. */
 export const getCandidatesContext = (candidates: readonly ChatCandidate[]) => {
   const windows = candidates.flatMap(({ model }) =>
     model ? [chatModelVariations(model).context] : []
@@ -204,7 +204,7 @@ export const getCandidatesContext = (candidates: readonly ChatCandidate[]) => {
 
 const REQUEST_ERRORS = new Set([400, 413, 422])
 
-/** WARN: `null` when the request, not the provider, failed (a malformed or oversized request, a stop): the provider stays as it was. */
+/** WARN(contract): `null` when the request, not the provider, failed (a malformed or oversized request, a stop): the provider stays as it was. */
 export const getProviderStatus = (error: unknown): AiProviderStatus | null => {
   if (error instanceof Error && error.name === 'AbortError') {
     return null
@@ -257,7 +257,7 @@ export const streamChatStep = async (data: ChatStepInput) => {
     model: wrapLanguageModel({
       middleware: {
         specificationVersion: 'v4',
-        // WARN: An endpoint gets no effort (a strict OpenAI-compatible server refuses `reasoning_effort`) and trims the prompt to its own window.
+        // WARN(engine): An endpoint gets no effort (a strict OpenAI-compatible server refuses `reasoning_effort`) and trims the prompt to its own window.
         transformParams: ({ params }) =>
           Promise.resolve(
             candidate.model
@@ -301,7 +301,7 @@ export const streamChatStep = async (data: ChatStepInput) => {
   const candidateOf = (model: unknown) =>
     attempts.find((attempt) => attempt.model === model)?.candidate ??
     first.candidate
-  // WARN: Each fallback runs once, by row: OpenRouter and Tamery serving one model share ai-retry's provider and model id, which would count as one already tried.
+  // WARN(engine): Each fallback runs once, by row: OpenRouter and Tamery serving one model share ai-retry's provider and model id, which would count as one already tried.
   const retries = fallbacks.map((attempt) => {
     let tried = false
     return async ({ current }: ModelRetryContext<LanguageModel>) => {
@@ -345,7 +345,7 @@ export const streamChatStep = async (data: ChatStepInput) => {
       reset: 'never',
       retries,
     }),
-    // WARN: By default streamText logs the whole provider error, a custom endpoint's address included; `onError` of the UI stream logs it redacted.
+    // WARN(security): By default streamText logs the whole provider error, a custom endpoint's address included; `onError` of the UI stream logs it redacted.
     onError: noop,
     providerOptions: PROMPT_CACHE,
     telemetry: data.telemetry?.(() => answering.provider),

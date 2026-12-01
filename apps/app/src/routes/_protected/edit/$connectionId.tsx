@@ -41,7 +41,7 @@ export const Route = createFileRoute('/_protected/edit/$connectionId')({
     if (!(connection && workspace && EDITOR_ROLES.includes(workspace.role))) {
       throw redirect({ to: '/' })
     }
-    // WARN: An exit, not a catch inside the program: a failed runtime build (a lost transport chunk) must also open the form without its string.
+    // WARN(engine): An exit, not a catch inside the program: a failed runtime build (a lost transport chunk) must also open the form without its string.
     const decrypted = await runtime.runPromiseExit(
       collections.connectionStringsCollection.utils
         .decrypt(connection.id)
@@ -74,7 +74,7 @@ export const Route = createFileRoute('/_protected/edit/$connectionId')({
     }
   },
   component: EditConnectionPage,
-  // WARN: The form reads its values once, so a cached match would reopen it on pre-save values.
+  // WARN(engine): The form reads its values once, so a cached match would reopen it on pre-save values.
   gcTime: 0,
   pendingComponent: () => (
     <div className="text-muted-foreground flex h-full items-center justify-center">

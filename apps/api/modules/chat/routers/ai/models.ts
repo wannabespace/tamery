@@ -24,7 +24,7 @@ export const models = orpc
     const payable = yield* Effect.andThen(AiProviders, (aiProviders) =>
       aiProviders.payable(context)
     )
-    // WARN: An agent answers only on the computer it was added on, named in `agentIds`.
+    // WARN(contract): An agent answers only on the computer it was added on, named in `agentIds`.
     const answering = payable.filter(
       ({ agentId, kind }) =>
         kind !== 'agent' || !!input?.agentIds.includes(agentId)

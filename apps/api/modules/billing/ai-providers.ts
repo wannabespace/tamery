@@ -70,7 +70,7 @@ const toRow = ({ agentId, kind, name, ...row }: StoredRow): AiProviderRow[] => {
   return agentId && name ? [{ ...row, agentId, kind, name }] : []
 }
 
-/** WARN: Pays for a Tamery-only procedure, which reads no providers; never stored, so its id is no row's. */
+/** WARN(contract): Pays for a Tamery-only procedure, which reads no providers; never stored, so its id is no row's. */
 const TAMERY_PROVIDER: ChatProvider = {
   id: TAMERY_ACCOUNT,
   key: TAMERY_ACCOUNT,
@@ -115,7 +115,7 @@ const getChatProvider = (row: AiProviderRow): ChatProvider | null => {
   }
 }
 
-/** WARN: An agent runs in the window only, before anything the server runs, so agents always lead the list. */
+/** WARN(contract): An agent runs in the window only, before anything the server runs, so agents always lead the list. */
 const agentsLead = (rows: { kind: string }[]) => {
   const firstOther = rows.findIndex(({ kind }) => kind !== 'agent')
   return (
@@ -139,7 +139,7 @@ const make = Effect.gen(function* makeAiProviders() {
       .where(eq(aiProviders.userId, userId))
       .orderBy(asc(aiProviders.position), asc(aiProviders.createdAt))
 
-  /** WARN: Stores the Tamery credits row, last and on, the first time a user's list is read, so every row has a UUID. */
+  /** WARN(contract): Stores the Tamery credits row, last and on, the first time a user's list is read, so every row has a UUID. */
   const rows = Effect.fn(function* rows(userId: string) {
     const stored = yield* select(userId)
     if (stored.some(({ kind }) => kind === 'tamery')) {
@@ -159,7 +159,7 @@ const make = Effect.gen(function* makeAiProviders() {
       .where(eq(users.id, userId))
       .for('update')
 
-  /** WARN: The one answer to whether Tamery credits can pay now: the list, the chat's models, the window's agent choice and every payer read it. */
+  /** WARN(contract): The one answer to whether Tamery credits can pay now: the list, the chat's models, the window's agent choice and every payer read it. */
   const tameryPays = (userId: string, subscription: Subscription) =>
     credits.canUseAi(userId, subscription)
 
@@ -176,7 +176,7 @@ const make = Effect.gen(function* makeAiProviders() {
   })
 
   return {
-    /** WARN: An agent goes below the other agents and a key just above Tamery credits, so credits stay the last resort until the user moves them; replacing a stored provider keeps its place. False when the list is full. */
+    /** WARN(contract): An agent goes below other agents and a key just above Tamery credits, which stay last until moved; a replaced provider keeps its place. False on a full list. */
     add: (userId: string, provider: NewAiProvider) =>
       db.transaction(() =>
         Effect.gen(function* add() {
@@ -237,7 +237,7 @@ const make = Effect.gen(function* makeAiProviders() {
       ),
     list: rows,
     payable,
-    // WARN: Pays with the providers permissions were checked against, so one turned off since never answers. A Tamery-only procedure (`aiProviders` null) pays with credits alone.
+    // WARN(security): Pays with the providers permissions were checked against, so one turned off since never answers; a Tamery-only procedure (`aiProviders` null) pays with credits.
     payFor: Effect.fn(function* payFor(context: {
       aiProviders: AiProviderRow[] | null
       subscription: Subscription
@@ -257,7 +257,7 @@ const make = Effect.gen(function* makeAiProviders() {
         ? getAiPayer(aiUsage, credits, context.user.id, [first, ...rest])
         : null
     }),
-    /** WARN: The outcome of a call started at `since`: never overwrites a status recorded after it (a newer call, a replaced key), and success clears only a set one. */
+    /** WARN(race): The outcome of a call started at `since`: never overwrites a status recorded after it (a newer call, a replaced key), and success clears only a set one. */
     recordStatus: (
       userId: string,
       id: string,
@@ -278,7 +278,7 @@ const make = Effect.gen(function* makeAiProviders() {
       db
         .delete(aiProviders)
         .where(and(ownedBy(userId, id), ne(aiProviders.kind, 'tamery'))),
-    /** WARN: Takes the whole list in its new order and refuses (false) a stale or partial one, or one with an agent below another provider. */
+    /** WARN(race): Takes the whole list in its new order and refuses (false) a stale or partial one, or one with an agent below another provider. */
     reorder: (userId: string, ids: readonly string[]) =>
       db.transaction(() =>
         Effect.gen(function* reorder() {

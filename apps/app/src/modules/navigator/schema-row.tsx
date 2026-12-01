@@ -85,7 +85,7 @@ export const SchemaRow = ({
             onClick={onToggle}
           />
         }
-        // oxlint-disable-next-line shadcn/no-restyle -- page-specific: the Navigator renders the schema label as an interactive toggle row
+        // oxlint-disable-next-line shadcn/no-restyle -- the schema label is a toggle row
         className="group group-hover/menu-item:bg-foreground/5 group-has-focus-visible/menu-item:bg-foreground/5 group-has-data-popup-open/menu-item:bg-foreground/5 h-full w-full gap-1 px-1.5"
       >
         <HugeiconsIcon

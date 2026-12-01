@@ -99,6 +99,7 @@ export const ProviderRow = ({
         ]),
   ]
 
+  // WARN(engine): The wrapper makes every row its own last child, so `Reorder.Item` carries the grouped border (`border-b last:border-b-0`).
   return (
     <Reorder.Item
       as="div"

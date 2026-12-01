@@ -17,7 +17,7 @@ export const resultSetsType = z
   .object({ rows: resultSetType.array() })
   .transform(({ rows }) => rows)
 
-// WARN: No `type` on purpose: it would retry a write on reconnect.
+// WARN(contract): No `type` on purpose: it would retry a write on reconnect.
 export const customQuery = ({
   query,
   values,

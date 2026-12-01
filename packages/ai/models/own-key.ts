@@ -185,7 +185,7 @@ export const ownKeyWebSearchTools = (key: PayingKey): ToolSet | undefined => {
   return webSearch.kind === 'tool' ? { web_search: webSearch.tool } : undefined
 }
 
-/** WARN: Sends a tool as the chat does, so an endpoint that refuses tools fails here rather than in every chat. */
+/** WARN(contract): Sends a tool as the chat does, so an endpoint that refuses tools fails here rather than in every chat. */
 export const verifyAiKey = (key: AiKey) =>
   providerCall(() =>
     generateText({

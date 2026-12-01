@@ -44,7 +44,7 @@ const make = Effect.gen(function* makeEncryptionKeys() {
       const secret = yield* toSecret(rows, workspaceId)
       return decrypt({ encryptedText, secret })
     }),
-    // WARN: Lock the connection rows first: rotation locks rows, then the key, and the other order deadlocks.
+    // WARN(race): Lock the connection rows first: rotation locks rows, then the key, and the other order deadlocks.
     getLocked: Effect.fn(function* getLocked(workspaceId: string) {
       const rows = yield* selectSecret(db, workspaceId).for('share')
       return yield* toSecret(rows, workspaceId)

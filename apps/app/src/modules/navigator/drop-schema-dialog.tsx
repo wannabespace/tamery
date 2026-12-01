@@ -36,7 +36,7 @@ export const DropSchemaDialog = ({
       queryClient.invalidateQueries({
         queryKey: ['connection-resource', connectionResource.id],
       })
-      // WARN: Before navigating, or the resource index redirects back to the still-listed tab.
+      // WARN(race): Before navigating, or the resource index redirects back to the still-listed tab.
       removeTabs(
         connectionResource.id,
         getConnectionResourceStore(connectionResource.id)

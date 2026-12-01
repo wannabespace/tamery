@@ -68,7 +68,7 @@ export const openAcpSession = ({
           : `${agent.name} did not start. Check its command in Settings → Agents.`,
       })
     const env = yield* shellEnv
-    // WARN: A missing program emits 'error' on the next tick; listening in the same tick keeps it from crashing the main process.
+    // WARN(engine): A missing program emits 'error' on the next tick; listening in the same tick keeps it from crashing the main process.
     const { child, crashed } = yield* Effect.acquireRelease(
       Effect.try({
         catch: failed,
@@ -95,7 +95,7 @@ export const openAcpSession = ({
           .connect(
             acp.ndJsonStream(
               Writable.toWeb(child.stdin),
-              // WARN: Node types `toWeb` as a stream of `any`; a piped stdout only yields bytes.
+              // WARN(cast): Node types `toWeb` as a stream of `any`; a piped stdout only yields bytes.
               Readable.toWeb(child.stdout) as ReadableStream<Uint8Array>
             )
           )

@@ -83,13 +83,13 @@ export const judgeStatement = orpc
       return null
     }
     const chatSession = yield* ChatSession
-    // WARN: Judge only stored data: the client only names the call.
+    // WARN(security): Judge only stored data: the client only names the call.
     const connection = yield* chatSession.connection({
       connectionResourceId: chat.connectionResourceId,
       userId: context.user.id,
     })
     const { statement } = stored.call.input
-    // WARN: Auto runs the whole statement, so one longer than the judge reads must wait for Run; one using a safe storage entry always does.
+    // WARN(security): Auto runs the whole statement, so one longer than the judge reads must wait for Run; one using a safe storage entry always does.
     if (
       stored.call.input.connectionId !== connection.id ||
       statement.length > REQUEST_LIMIT ||
@@ -131,7 +131,7 @@ export const judgeStatement = orpc
     const additive = isSqlDialect(dialect)
       ? additiveOnly(statement, dialects[dialect])
       : mongoAdditiveOnly(statement)
-    // WARN: Never an endpoint: whether a change runs unreviewed is not left to an arbitrary model.
+    // WARN(security): Never an endpoint: whether a change runs unreviewed is not left to an arbitrary model.
     const judged = yield* context.payer.answer(scope, (provider, telemetry) =>
       provider.kind === 'endpoint'
         ? null

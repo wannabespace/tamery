@@ -31,7 +31,7 @@ const endings = {
   },
 } as const
 
-// WARN: `disabled` while the tab runs: a transaction ended mid-run sends the remaining statements to the pool, where they autocommit.
+// WARN(race): `disabled` while the tab runs: a transaction ended mid-run sends the remaining statements to the pool, where they autocommit.
 export const TransactionControls = ({ disabled }: { disabled: boolean }) => {
   const tab = useRunnerTab()
   const open = useSubscription(runnerTransaction.state(tab))

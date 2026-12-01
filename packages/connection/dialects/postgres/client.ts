@@ -20,7 +20,7 @@ const POINT_OID = 600
 const TEXT_ARRAY_OID: number = 1009
 const asTextArray = pg.types.getTypeParser(TEXT_ARRAY_OID)
 
-// WARN: Edited cells write this text back verbatim; the default parsers return values Postgres can't re-parse.
+// WARN(engine): Edited cells write this text back verbatim; the default parsers return values Postgres can't re-parse.
 const OIDS_KEPT_AS_POSTGRES_TEXT: [oid: number, arrayOid: number][] = [
   [pg.types.builtins.BYTEA, 1001],
   [pg.types.builtins.CIRCLE, 719],
@@ -38,7 +38,7 @@ for (const [oid, arrayOid] of OIDS_KEPT_AS_POSTGRES_TEXT) {
   pg.types.setTypeParser(arrayOid, asTextArray)
 }
 
-// WARN: pg-pool's `connectionTimeoutMillis` also times the wait for the pooled client, so it is set on the client; pg-pool makes `password` non-enumerable, so a spread drops it.
+// WARN(engine): pg-pool's `connectionTimeoutMillis` also times the pool wait, so it sits on the client, and pg-pool hides `password` from a spread.
 export class TimedClient extends pg.Client {
   constructor(config?: ClientConfig) {
     super({
@@ -53,7 +53,7 @@ const connect = (options: PoolConfig) =>
   driverCall(Dialect.Postgres, async () => {
     const pool = new pg.Pool(options)
     pool.on('error', logDriverError)
-    // WARN: A pool whose probe failed is ended here: only the returned one is released, and a dropped one keeps its socket (and SSH channel).
+    // WARN(engine): A pool whose probe failed is ended here: only the returned one is released, and a dropped one keeps its socket (and SSH channel).
     await pool.query('SELECT 1').catch(async (error: unknown) => {
       await Promise.allSettled([pool.end()])
       throw error
@@ -87,9 +87,9 @@ const openPool = Effect.fn(function* openPool(connectionString: string) {
     ...(tunnel && { stream: tunnel.socket }),
     Client: TimedClient,
     max: 1,
-    // WARN: Security: only a function keeps pg from falling back to `PGPASSWORD` and `~/.pgpass`, which would send the stored password to whatever host the string names.
+    // WARN(security): Only a function keeps pg from falling back to `PGPASSWORD` and `~/.pgpass`, which would send the stored password to whatever host the string names.
     password: () => password ?? '',
-    // WARN: A database can default this off, making `\'` close a string: `readsOnly`, the tokenizer and Kysely's `sql.lit` assume it is on.
+    // WARN(engine): A database can default this off, making `\'` close a string: `readsOnly`, the tokenizer and Kysely's `sql.lit` assume it is on.
     options: '-c standard_conforming_strings=on',
     ssl: tls,
   }

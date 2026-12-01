@@ -92,10 +92,10 @@ export const ConnectionPage = ({
     onSubmit: () => save(form, filled?.origin),
     unfilledSecrets: policy.unfilledSecrets,
   })
-  // WARN: Through the form element, not `form.handleSubmit()`: only then does the kit Form focus the first invalid field.
+  // WARN(engine): Through the form element, not `form.handleSubmit()`: only then does the kit Form focus the first invalid field.
   const submit = () => formRef.current?.requestSubmit()
 
-  // WARN: Before usePasteConnection, so a pasted link's focus on its first missing field runs after this.
+  // WARN(race): Before usePasteConnection, so a pasted link's focus on its first missing field runs after this.
   useEffect(() => {
     if (policy.firstField) {
       focusField(policy.firstField)

@@ -19,7 +19,7 @@ export interface Defects extends QueryEffectHKTBase {
 const QUERY_CANCELED = '57014'
 const DEFAULT_SETTLE_TIMEOUT_MS = 5000
 
-// WARN: Cast: @types/pg omits what pg reads from BackendKeyData and the startup settings, and the Connection methods behind its startup and cancel.
+// WARN(cast): @types/pg omits what pg reads from BackendKeyData and the startup settings, and the Connection methods behind its startup and cancel.
 type Backend = PoolClient & {
   processID: number
   secretKey: number
@@ -39,13 +39,12 @@ interface Level {
 
 let sessions = 0
 
-// WARN: The one place database failures become defects: every query and transaction statement runs through this session.
 export class DefectSession<
   TRelations extends AnyRelations,
 > extends PgEffectSession<Defects, NodePgQueryResultHKT, TRelations> {
   private readonly pool: Pool
   private readonly settleTimeout: number
-  // WARN: One per session: a query on another database must never join this one's transaction.
+  // WARN(contract): One per session: a query on another database must never join this one's transaction.
   private readonly level: Context.Reference<Level | null>
 
   constructor(pool: Pool, dialect: PgDialect) {
@@ -60,7 +59,7 @@ export class DefectSession<
     )
   }
 
-  // WARN: pg-pool listens to a client's 'error' only while it is idle: unhandled on a borrowed one, it kills the process. Re-emitted on the pool, where pg reports idle clients' errors.
+  // WARN(engine): pg-pool listens to a client's 'error' only while it is idle, so unhandled on a borrowed one it kills the process.
   private readonly report = (error: Error, client: Backend) => {
     this.pool.emit('error', error, client)
   }
@@ -75,7 +74,7 @@ export class DefectSession<
         const running = client.query(query, values)
         return restore(
           Effect.tryPromise({
-            // WARN: Cast: pg rejects only with an Error.
+            // WARN(cast): pg rejects only with an Error.
             catch: (error) => error as Error,
             try: () => running,
           })
@@ -88,7 +87,7 @@ export class DefectSession<
     )
   }
 
-  // WARN: A transaction's last statement runs in a finalizer no interruption reaches: past the timeout its connection is destroyed and the outcome is unknown.
+  // WARN(race): A transaction's last statement runs in a finalizer no interruption reaches, so past the timeout its connection is destroyed and the outcome is unknown.
   private finish(client: Backend, text: string) {
     return Effect.tryPromise({
       catch: (error) => error as Error,
@@ -104,7 +103,7 @@ export class DefectSession<
     return running.finally(() => clearTimeout(timer))
   }
 
-  // WARN: pg cannot abort a sent statement. A CancelRequest (the session's key: no login, no connection slot) stops it. The connection is kept only when the statement fails with query_canceled and the server then closes the cancel's socket, which it does only after signalling the backend (a pooler in between must also close it only after forwarding): a statement_timeout or another cancel may have ended the statement first, and a signal still in flight would stop the next borrower's statement, while one that reaches an idle backend is dropped. A cancel that fails destroys the connection at once; a statement that finished first, or outlives the timeout, is destroyed too (the latter cut off with its result unknown, its backend running on until it notices).
+  // WARN(race): Pool the connection only after query_canceled and the server closing the cancel's socket: a signal still in flight would stop the next borrower's statement.
   private async cancel(client: Backend, running: Promise<unknown>) {
     const delivered = this.requestCancel(client).then((sent) => {
       if (!sent) {
@@ -122,7 +121,7 @@ export class DefectSession<
     }
   }
 
-  // WARN: Opens the socket as pg's Client.connect does (unix socket path, the pool's `stream`, TLS negotiation); keep them in sync on a pg upgrade. pg's Connection reads `sslNegotiation`, not the `sslnegotiation` @types/pg names, hence the untyped config object.
+  // WARN(sync): Opens the socket as pg's Client.connect does (unix socket path, the pool's `stream`, TLS negotiation): keep them in sync on a pg upgrade.
   private requestCancel(client: Backend) {
     const { host, port, processID, secretKey, ssl, sslNegotiation } = client
     const { promise, resolve } = Promise.withResolvers<boolean>()
@@ -178,7 +177,6 @@ export class DefectSession<
             ({ client, onError }) =>
               Effect.sync(() => {
                 client.off('error', onError)
-                // WARN: A connection cut off or left inside a transaction is destroyed, never pooled.
                 client.release(
                   client.connection.stream.destroyed ||
                     client.getTransactionStatus() !== 'I'
@@ -218,7 +216,7 @@ export class DefectSession<
     return prepared
   }
 
-  // WARN: \`run\` gets no transaction handle: a query on the database joins the ambient level, a nested call is a savepoint. Statements on one connection run one at a time (\`statements\`): a nested transaction holds its parent's turn until it ends, so savepoints stay a stack and share one name. A level closes under its own turn: a fiber that outlives it dies instead of reaching a connection another borrower may hold.
+  // WARN(race): Statements on one connection take turns (`statements`), and a nested transaction holds its parent's turn, so savepoints stay a stack sharing one name.
   override transaction<A, E, R>(
     run: (...tx: never[]) => Effect.Effect<A, E, R>
   ) {
@@ -243,7 +241,7 @@ export class DefectSession<
             run()
           ).pipe(
             Effect.provideService(this.level, level),
-            // WARN: COMMIT of an aborted transaction answers ROLLBACK without an error, and a failed RELEASE leaves the outer transaction aborted: both roll back and die. A failed ROLLBACK is reported, and its connection, not idle, is destroyed on release.
+            // WARN(engine): COMMIT of an aborted transaction answers ROLLBACK without an error, and a failed RELEASE leaves the outer transaction aborted.
             Effect.onExit((exit) =>
               Effect.andThen(
                 statements.withPermit(

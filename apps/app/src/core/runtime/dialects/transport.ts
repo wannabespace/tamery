@@ -116,7 +116,7 @@ export const fromDesktop = <A>(call: () => Promise<QueryOutcome<A>>) =>
     )
   )
 
-// WARN: A driver failure arrives as `INTERNAL_SERVER_ERROR` carrying the encoded `DriverError` in `data` (`@tamery/query-proxy`); any other failure keeps its own error.
+// WARN(sync): Matches `@tamery/query-proxy`, which sends a driver failure as `INTERNAL_SERVER_ERROR` with the encoded `DriverError` in `data`.
 export const fromServer = <A, E>(call: Effect.Effect<A, E>) =>
   call.pipe(
     catchORPCErrorCode('INTERNAL_SERVER_ERROR', (failure) =>

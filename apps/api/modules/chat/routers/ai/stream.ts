@@ -22,7 +22,7 @@ import { ChatTurn } from '../../turn'
 
 const isAttachmentId = Schema.is(Schema.String.check(Schema.isUUID(7)))
 
-// WARN: Never a remote URL: the model provider would fetch it on the user's behalf.
+// WARN(security): Never a remote URL: the model provider would fetch it on the user's behalf.
 const attachmentsFit = Effect.fn(function* attachmentsFit(
   chatId: string,
   message: AppUIMessage
@@ -156,7 +156,7 @@ export const stream = orpc
           }),
           settings: input,
         })
-        // WARN: Another chat's message to a chat that is answering is refused, never joined: its sender would read someone else's answer as the reply.
+        // WARN(race): Another chat's message to a chat that is answering is refused, never joined: its sender would read someone else's answer as the reply.
         if (!turnStream && turn.role === 'user' && isRelayed(turn)) {
           return yield* Effect.fail(errors.CONFLICT())
         }

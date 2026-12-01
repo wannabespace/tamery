@@ -26,7 +26,7 @@ export const useTypeToFocus = ({
           ?.closest('[data-slot=chat-conversation]')
           ?.contains(focused))
     ) {
-      // WARN: Never preventDefault: the browser types the character into what is focused by now.
+      // WARN(engine): Never preventDefault: the browser types the character into what is focused by now.
       focus()
     }
   })

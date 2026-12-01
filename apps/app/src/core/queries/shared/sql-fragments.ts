@@ -9,7 +9,7 @@ export const literals = (values: string[]) =>
 export const mssqlQualified = (...parts: string[]) =>
   parts.map((part) => `[${part.replaceAll(']', ']]')}]`).join('.')
 
-// WARN: MySQL reports a definer as "user@host"; a host never holds "@", a user may.
+// WARN(engine): MySQL reports a definer as "user@host"; a host never holds "@", a user may.
 export const mysqlDefiner = (definer: string | undefined) => {
   if (!definer) {
     return sql``

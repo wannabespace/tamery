@@ -81,13 +81,13 @@ export const postgresConstraints = (db: Kysely<PostgresDatabase>) =>
       sql<string | null>`pg_get_expr(con.conbin, con.conrelid)`.as(
         'expression'
       ),
-      // WARN: The form has no DEFERRABLE, NOT VALID, NO INHERIT or MATCH FULL; a drop-and-add would lose them.
+      // WARN(engine): The form has no DEFERRABLE, NOT VALID, NO INHERIT or MATCH FULL; a drop-and-add would lose them.
       (eb) =>
         eb
           .or([
             eb('con.condeferrable', '=', true),
             eb('con.convalidated', '=', false),
-            // WARN: Key constraints report connoinherit too; only a check's is a choice.
+            // WARN(engine): Key constraints report connoinherit too; only a check's is a choice.
             eb.and([
               eb('con.contype', '=', 'c'),
               eb('con.connoinherit', '=', true),
@@ -101,7 +101,7 @@ export const postgresConstraints = (db: Kysely<PostgresDatabase>) =>
     ])
     .$narrowType<{ type: (typeof LISTED_CONSTRAINT_TYPES)[number] }>()
     .where('con.contype', 'in', ['p', 'u', 'f', 'c'])
-    // WARN: A partition's inherited copy neither drops nor renames alone; the parent's row stands for it.
+    // WARN(engine): A partition's inherited copy neither drops nor renames alone; the parent's row stands for it.
     .where('con.coninhcount', '=', 0)
     .where('n.nspname', 'not like', 'pg_%')
     .where('n.nspname', '!=', 'information_schema')

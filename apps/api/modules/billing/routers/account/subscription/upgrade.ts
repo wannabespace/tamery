@@ -65,7 +65,7 @@ export const upgrade = orpc
     const subscriptionService = yield* Subscriptions
     const customerId = yield* getStripeCustomerId(db, client, context.user.id)
 
-    // WARN: The row lock serializes a user's checkouts, so two tabs cannot pay for two plans.
+    // WARN(race): The row lock serializes a user's checkouts, so two tabs cannot pay for two plans.
     return yield* underLock(
       db,
       Effect.gen(function* checkout() {
@@ -95,7 +95,7 @@ export const upgrade = orpc
             STRIPE_UNDER_LOCK
           )
 
-          // WARN: Keep payment mode: an open AI credits checkout is the same customer's.
+          // WARN(contract): Expires subscription checkouts only: the same customer's open AI credits checkout must survive.
           await Promise.all(
             open.data
               .filter(({ mode }) => mode === 'subscription')

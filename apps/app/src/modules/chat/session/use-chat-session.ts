@@ -144,7 +144,7 @@ export const useChatSession = ({
 
   const [stoppedId, setStoppedId] = useState<string>()
   const isStopped = isTurnStopped(displayMessages, stoppedId)
-  // WARN: Nothing streams between answering a step's tool calls and the SDK sending them back; the queue would send mid-turn.
+  // WARN(race): Nothing streams between answering a step's tool calls and the SDK sending them back; the queue would send mid-turn.
   const isContinuing =
     lastMessage?.id !== stoppedId &&
     lastAssistantMessageIsCompleteWithToolCalls({ messages })
@@ -208,7 +208,7 @@ export const useChatSession = ({
   }, [isAwaitingAnswer, resumeStream])
 
   const [next] = queue
-  // WARN: Mentions are described before the status turns busy, so the next render would send a second queued message.
+  // WARN(race): Mentions are described before the status turns busy, so the next render would send a second queued message.
   const isFlushing = useRef(false)
   useEffect(() => {
     if (!(isWorking || isWaitingOnUser) && next && !isFlushing.current) {
@@ -322,7 +322,7 @@ export const useChatSession = ({
       const added = await runtime.runPromise(
         Effect.forEach(fresh, mentionPart, { concurrency: 'unbounded' })
       )
-      // WARN: `sendMessage` finds `messageId` only among live turns, and a chat reopened from the collections holds none.
+      // WARN(engine): `sendMessage` finds `messageId` only among live turns, and a chat reopened from the collections holds none.
       if (!instance.messages.some(({ id }) => id === messageId)) {
         instance.messages = displayMessages
       }
@@ -357,7 +357,7 @@ export const useChatSession = ({
         return
       }
       if (lastAsked) {
-        // WARN: The live copy wins over the synced one, so a kept stop would pause the new answer too.
+        // WARN(contract): The live copy wins over the synced one, so a kept stop would pause the new answer too.
         void sendMessage({
           ...lastAsked,
           metadata: omit(lastAsked.metadata ?? {}, ['stopped']),

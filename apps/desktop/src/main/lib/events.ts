@@ -34,7 +34,7 @@ const loadLocalDatabases = Effect.promise(
 const openAtLogin = {
   get: () => {
     const settings = app.getLoginItemSettings()
-    // WARN: On Windows `openAtLogin` stays true after the user disables Tamery in Task Manager.
+    // WARN(engine): On Windows `openAtLogin` stays true after the user disables Tamery in Task Manager.
     return process.platform === 'win32'
       ? settings.executableWillLaunchAtLogin
       : settings.openAtLogin
@@ -45,7 +45,7 @@ const openAtLogin = {
   },
 }
 
-// WARN: `registerHandlers` passes the IPC event itself; the renderer's type must not offer to send one.
+// WARN(contract): `registerHandlers` passes the IPC event itself; the renderer's type must not offer to send one.
 const fromRenderer = <A, R>(
   handler: (arg: A, event?: IpcMainInvokeEvent) => R
 ): ((arg: A) => R) => handler

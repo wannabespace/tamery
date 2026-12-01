@@ -30,7 +30,7 @@ const modelPick = (model: ChatModelPick = chatModelValue.get()) => ({
   model,
 })
 
-// WARN: Agents lead the list (the server keeps them first), so the ones on this computer serving the pick run here in order before the server takes the turn; one added on another computer is skipped.
+// WARN(contract): Agents lead the list, so those on this computer serving the pick run here in order before the server takes the turn; one added on another computer is skipped.
 const leadingAgents = Effect.fn(function* leadingAgents(pick: ChatModelPick) {
   if (!window.electron) {
     return []
@@ -56,7 +56,7 @@ const leadingAgents = Effect.fn(function* leadingAgents(pick: ChatModelPick) {
   )
 })
 
-// WARN: An agent takes only the user's own words (`saveAgentTurn` refuses the rest): a tool result, a run statement, a mention, a skill, a file or another chat's message goes to the server, with the tools it limits a relay to.
+// WARN(security): An agent takes only the user's own words (`saveAgentTurn` refuses the rest); tool results, mentions, files or relayed messages go to the server and its limits.
 const isAgentQuestion = (message: AppUIMessage) =>
   message.role === 'user' && message.parts.every(({ type }) => type === 'text')
 

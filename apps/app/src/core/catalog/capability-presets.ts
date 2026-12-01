@@ -59,7 +59,7 @@ export interface ArrayType {
 export interface ColumnTypeCapabilities {
   array: ArrayType | null
   boolean: RegExp | null
-  // WARN: Only types the driver returns as bytes; Postgres reads `bytea` as text.
+  // WARN(contract): Only types the driver returns as bytes; Postgres reads `bytea` as text.
   bytes: RegExp | null
   dateKeywords: RegExp | null
   datesWithTime: RegExp | null

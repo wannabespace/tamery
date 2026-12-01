@@ -14,7 +14,7 @@ const writeAscii = (view: DataView, offset: number, text: string) => {
 
 const SILENCE = 0.02
 
-// WARN: OpenRouter takes no WebM, the only audio Chromium records, so it is resampled into WAV.
+// WARN(engine): OpenRouter takes no WebM, the only audio Chromium records.
 const toWav = async (recording: Blob) => {
   const context = new AudioContext()
   const decoded = await context

@@ -17,7 +17,7 @@ export const AiKeyDialog = ({
     kind: KeyKind
     replaces: boolean
   } | null>(null)
-  // WARN: Saving a key turns it into a replacement while the dialog still fades, so the mode is copied with the kind.
+  // WARN(race): Saving a key turns it into a replacement while the dialog still fades, so the mode is copied with the kind.
   if (kind && kind !== shown?.kind) {
     setShown({ kind, replaces })
   }

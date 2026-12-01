@@ -63,7 +63,7 @@ const condition = (
 
 const viaField = (index: number) => `__via_${index}`
 
-// WARN: `$lookup` with `localField` and `pipeline` needs MongoDB 5.0+, and its `from` cannot leave the current database.
+// WARN(engine): `$lookup` with `localField` and `pipeline` needs MongoDB 5.0+, and its `from` cannot leave the current database.
 export const toMongoPipeline = (
   filters: ActiveFilter[],
   concatOperator: 'AND' | 'OR' = 'AND',

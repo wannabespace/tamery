@@ -6,7 +6,7 @@ import { users } from './auth'
 export const creditAccounts = d.snakeCase.table('credit_accounts', {
   ...baseTable,
   autoTopUpAmount: d.numeric({ mode: 'number' }).notNull().default(20),
-  // WARN: The charge's Stripe idempotency key: only that charge's outcome may clear it.
+  // WARN(contract): The charge's Stripe idempotency key: only that charge's outcome may clear it.
   autoTopUpAttemptId: d.uuid(),
   autoTopUpEnabled: d.boolean().notNull().default(false),
   autoTopUpFailedAt: d.timestamp({ withTimezone: true }),

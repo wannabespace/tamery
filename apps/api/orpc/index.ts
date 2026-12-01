@@ -27,7 +27,7 @@ export const orpc = os.$context<Context>()
 
 type AuthErrorCode = keyof typeof auth.$ERROR_CODES
 
-// WARN: Not BAD_REQUEST: the API alerts on every 400.
+// WARN(contract): Not BAD_REQUEST: the API alerts on every 400.
 const CONFLICT_CODES: ReadonlySet<string> = new Set([
   'USER_IS_ALREADY_A_MEMBER_OF_THIS_ORGANIZATION',
   'USER_IS_ALREADY_INVITED_TO_THIS_ORGANIZATION',
@@ -72,7 +72,7 @@ const sessionOrpc = orpc.errors({
   UNAUTHORIZED: { message: SESSION_NOT_FOUND_MESSAGE },
 })
 
-// WARN: Every other procedure carries user input or secrets: connection strings, SQL, chat text, share passwords.
+// WARN(security): Every other procedure carries user input or secrets: connection strings, SQL, chat text, share passwords.
 const LOGGED_PAYLOADS: ReadonlySet<string> = new Set([
   'banner',
   'connectionsResources',
@@ -217,7 +217,7 @@ export const permissionsMiddleware = permissionsWith({ aiProviders: false })
 
 export const aiPermissionsMiddleware = permissionsWith({ aiProviders: true })
 
-// WARN: Use after `aiPermissionsMiddleware`: `permissionsMiddleware` reads no AI providers, so Tamery always pays.
+// WARN(contract): Use after `aiPermissionsMiddleware`: `permissionsMiddleware` reads no AI providers, so Tamery always pays.
 export const paidAiMiddleware = os
   .$context<
     {
@@ -245,7 +245,7 @@ export const paidAiMiddleware = os
           offersCredits ? errors.AI_BUDGET_SPENT() : errors.NO_AI_PROVIDER()
         )
       }
-      // WARN: Only a Tamery-only procedure (`permissionsMiddleware`) takes its paid slot here; a chat procedure takes one per Tamery attempt (`AiPayer.answer`, `ChatTurn`), so a busy Tamery never blocks a provider after it.
+      // WARN(race): Only a Tamery-only procedure takes its paid slot here; a chat takes one per Tamery attempt (`AiPayer.answer`, `ChatTurn`), so busy Tamery never blocks others.
       return context.aiProviders
         ? yield* next({ context: { payer } })
         : yield* Effect.andThen(Credits, (service) =>
@@ -266,7 +266,7 @@ export const rateLimitMiddleware = <C extends object>({
 }) =>
   os.$context<C & Pick<Context, 'effect/context'>>().middleware(
     middlewareGen(function* rateLimit({ context, next }) {
-      // WARN: Read, not yielded: middlewareGen cannot resolve the services of a generic context.
+      // WARN(engine): Read, not yielded: middlewareGen cannot resolve the services of a generic context.
       const limiter = EffectContext.get(
         context['effect/context'],
         RateLimiter.RateLimiter

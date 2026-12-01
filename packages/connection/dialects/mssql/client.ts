@@ -29,7 +29,7 @@ export const poolConfig = Effect.fn(function* poolConfig(
     options: {
       ...parseSSLConfig(searchParams),
       ...(tunnel && {
-        // WARN: tedious types its connector without arguments but passes the address it dials: a named instance's port or an Azure SQL redirect.
+        // WARN(cast): tedious types its connector without arguments but passes the address it dials: a named instance's port or an Azure SQL redirect.
         connector: (async (destination: Destination) => {
           const socket = tunnel.socketTo(destination)
           await once(socket, 'connect')

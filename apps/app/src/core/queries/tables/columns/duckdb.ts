@@ -9,7 +9,7 @@ import type { Database as DuckdbDatabase } from '~/core/runtime/dialects/duckdb/
 
 import type { ColumnsFilter } from '../shape'
 
-/** WARN: Not `information_schema.columns`: MotherDuck's endpoint renames its types to Postgres's (`ARRAY`, `text`). */
+/** WARN(engine): Not `information_schema.columns`: MotherDuck's endpoint renames its types to Postgres's (`ARRAY`, `text`). */
 export const duckdbColumns = (
   db: Kysely<DuckdbDatabase>,
   filter: ColumnsFilter
@@ -27,7 +27,7 @@ export const duckdbColumns = (
       'c.numeric_scale as scale',
       'c.comment',
       'c.is_nullable as nullable',
-      // WARN: A union reads as tag and value, which casts back to no union. No `is_generated`: MotherDuck's DuckDB predates it.
+      // WARN(engine): A union reads as tag and value, which casts back to no union, and MotherDuck's DuckDB predates `is_generated`.
       sql<boolean>`c.data_type NOT LIKE 'UNION(%'`.as('editable'),
     ])
     .where('c.database_name', '=', currentDatabase)

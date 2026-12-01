@@ -24,7 +24,7 @@ export const logRequests =
       logEvent.userId = c.req.header('user-id')
     }
 
-    // WARN: A query's failure quotes the statement the window sent, safe storage values filled in, so its log keeps the status and code alone.
+    // WARN(security): A query's failure quotes the statement the window sent, safe storage values filled in, so its log keeps the status and code alone.
     const isQuery = path.startsWith('/rpc/query/')
     const body =
       status >= 400 && !isQuery

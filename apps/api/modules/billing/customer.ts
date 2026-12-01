@@ -17,7 +17,6 @@ export const getStripeCustomerId = Effect.fn(function* getStripeCustomerId(
   if (user.stripeCustomerId) {
     return user.stripeCustomerId
   }
-  // WARN: The idempotency key gives concurrent and retried first calls one customer for 24 hours, and the first stored id wins.
   const customer = yield* Effect.promise(() =>
     client.customers.create(
       { email: user.email, metadata: { userId: user.id }, name: user.name },

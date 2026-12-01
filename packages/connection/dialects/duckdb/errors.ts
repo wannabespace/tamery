@@ -21,7 +21,7 @@ const CODES_BY_PREFIX = new Map<string, DuckdbErrorCode>(
   objectEntries(DUCKDB_ERROR_CODES).map(([code, prefix]) => [prefix, code])
 )
 
-// WARN: DuckDB reports no code, only its exception type as a message prefix (`Catalog Error: …`), possibly after a wrapper's own text.
+// WARN(engine): DuckDB reports no code, only its exception type as a message prefix (`Catalog Error: …`), possibly after a wrapper's own text.
 const TYPE_PREFIX = new RegExp(
   `(?:^|: )(?<prefix>${[...CODES_BY_PREFIX.keys()].map((prefix) => RegExp.escape(prefix)).join('|')}) Error: `,
   'u'

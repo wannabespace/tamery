@@ -18,7 +18,7 @@ export const transcribe = orpc
   .use(requirePermissionMiddleware('ai.chat.use'))
   .input(
     Schema.Struct({
-      // WARN: The browser's File type does not survive the upload, so the handler checks the WAV header.
+      // WARN(engine): The browser's File type does not survive the upload, so the handler checks the WAV header.
       audio: Schema.instanceOf(File).check(
         Schema.makeFilter((audio) => audio.size <= MAX_AUDIO_BYTES, {
           expected: `a recording of at most ${MAX_AUDIO_BYTES} bytes`,

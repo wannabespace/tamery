@@ -22,10 +22,10 @@ export const NOT_RESUMED =
   'A step that does more than read, such as a subagent, a message to another chat or a note, runs only in the window that started it, never twice. If that window closed, ask the agent to carry on.'
 
 const WINDOW_ID = v7()
-/** WARN: Under the server's claim TTL for a resumable read (`RESUMABLE_CLAIM_SECONDS` in `@tamery/ai`), or a long read loses its claim to another window. */
+/** WARN(sync): Under the server's claim TTL for a resumable read (`RESUMABLE_CLAIM_SECONDS` in `@tamery/ai`), or a long read loses its claim to another window. */
 const RENEW_MS = 20_000
 
-/** WARN: Only these open the connection: a note, a share or a tab never waits until it is reachable. */
+/** WARN(contract): Only these open the connection: a note, a share or a tab never waits until it is reachable. */
 const DATABASE_TOOLS = new Set<string>([
   'column_values',
   'describe_table',
@@ -64,7 +64,7 @@ const isUnreachable = Effect.fn(function* isUnreachable({
   return !!reason
 })
 
-// WARN: `addToolOutput` finds a call only among live turns and a reopened chat holds none, so seed the transcript first.
+// WARN(engine): `addToolOutput` finds a call only among live turns and a reopened chat holds none, so seed the transcript first.
 const decide = (
   chat: Chat<AppUIMessage>,
   toolCallId: string,
@@ -83,7 +83,7 @@ const decide = (
   return true
 }
 
-// WARN: A request that fails counts as won only for a call this window streamed; `resume` never runs on one.
+// WARN(contract): A request that fails counts as won only for a call this window streamed; `resume` never runs on one.
 const claim = Effect.fn(function* claim(
   chatId: string,
   toolCallId: string,
@@ -99,7 +99,7 @@ const claim = Effect.fn(function* claim(
   return claimed
 })
 
-// WARN: Marks the call decided before awaiting, so the pending-call scan never resumes a read this window is claiming; a call held here, or a read lost to another window, stays open for a later takeover.
+// WARN(race): Marks the call decided before awaiting, so the pending-call scan never resumes a read being claimed; a held or lost call stays open for a later takeover.
 const claimRead = Effect.fn(function* claimRead(
   chatId: string,
   call: ClaimedCall
@@ -119,7 +119,7 @@ const claimRead = Effect.fn(function* claimRead(
   return false
 })
 
-// WARN: Takes over a read whose window closed before answering it, such as a desktop app quit mid-turn; the server's claim keeps a live window's read from running twice, and any other call is held, never run again.
+// WARN(race): Takes over a read whose window closed before answering it; the server's claim keeps a live window's read from running twice, and other calls are held.
 const resume = Effect.fn(function* resume({
   chat,
   part,
@@ -157,7 +157,7 @@ export const toolCallClaims = {
   claimRead,
   decide,
   isDecided: (toolCallId: string) => decided.has(toolCallId),
-  // WARN: A renewal another window won interrupts the run, dropping its failure and any late answer, since that window answers the call now.
+  // WARN(race): A renewal another window won interrupts the run, dropping its failure and any late answer, since that window answers the call now.
   keep: Effect.fn(function* keep<A, E, R>(
     chatId: string,
     { toolCallId, toolName }: ClaimedCall,
@@ -184,7 +184,7 @@ export const toolCallClaims = {
       )
     ),
   resume,
-  // WARN: A call this window streamed and held as unreachable runs through its own claim again; any other one goes through the takeover, which never reruns a call that is more than a read.
+  // WARN(race): A call this window streamed and held as unreachable runs through its own claim again; others go through the takeover, which never reruns more than a read.
   retry: Effect.fn(function* retry({
     chat,
     part,

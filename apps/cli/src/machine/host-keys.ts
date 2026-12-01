@@ -39,7 +39,7 @@ export const hostKeys = {
     toError(error).message === UNTRUSTED
       ? (refused.get(getTunnel(connectionString)) ?? null)
       : null,
-  /** WARN: Only a key a tunnel presented: a browser cannot plant trust in one ahead of its host. */
+  /** WARN(security): Only a key a tunnel presented, so a browser cannot plant trust in one ahead of its host. */
   trust: (hostKey: MachineHostKey) => {
     for (const [tunnel, asked] of refused) {
       if (getId(asked) === getId(hostKey)) {

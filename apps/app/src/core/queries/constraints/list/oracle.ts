@@ -43,7 +43,7 @@ export const oracleConstraints = (db: Kysely<OracleDatabase>) =>
       'c.DELETE_RULE as onDelete',
       eb.lit(null).as('onUpdate'),
       'c.SEARCH_CONDITION_VC as expression',
-      // WARN: The form has no DEFERRABLE, DISABLE or NOVALIDATE; a drop-and-add would lose them.
+      // WARN(engine): The form has no DEFERRABLE, DISABLE or NOVALIDATE; a drop-and-add would lose them.
       eb
         .case()
         .when(
@@ -64,7 +64,7 @@ export const oracleConstraints = (db: Kysely<OracleDatabase>) =>
       type: (typeof LISTED_CONSTRAINT_TYPES)[number]
     }>()
     .where('c.CONSTRAINT_TYPE', 'in', ['P', 'U', 'R', 'C'])
-    // WARN: A column's NOT NULL is a system-named check owned by the column, not this list.
+    // WARN(engine): A column's NOT NULL is a system-named check owned by the column, not this list.
     .where((eb) =>
       eb.or([
         eb('c.CONSTRAINT_TYPE', '!=', 'C'),

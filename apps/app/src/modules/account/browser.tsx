@@ -5,7 +5,7 @@ import { posthog } from '~/lib/posthog'
 
 type SocialProvider = 'github' | 'google'
 
-// WARN: Passkeys need a real browser origin and OAuth checks its state cookie in the finishing browser, so neither can start in the desktop app.
+// WARN(engine): Passkeys need a real browser origin and OAuth checks its state cookie in the finishing browser, so neither can start in the desktop app.
 export const inBrowser = window.electron
   ? (connect?: SocialProvider) => {
       posthog.capture('security_opened_in_browser')

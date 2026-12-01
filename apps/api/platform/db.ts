@@ -6,7 +6,7 @@ import { Context, Effect, Layer } from 'effect'
 export class Db extends Context.Service<Db, Database<typeof relations>>()(
   'platform/Db'
 ) {
-  // WARN: Releasing it ends @tamery/db's one pool, Better Auth's too: build it once per process, released only on the way out (runtime.dispose, a script's provide), never per request or test case.
+  // WARN(contract): Releasing it ends @tamery/db's one pool, Better Auth's too: build it once per process, never per request or test case.
   static readonly layer = Layer.effect(
     this,
     Effect.acquireRelease(

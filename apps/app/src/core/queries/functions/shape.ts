@@ -26,7 +26,7 @@ export interface FunctionShape {
   args: string
   behavior: string
   body: string
-  // WARN: Options the form does not show (STRICT, PARALLEL, COST, SET …); an edit drops them unless re-emitted.
+  // WARN(contract): Options the form does not show (STRICT, PARALLEL, COST, SET …); an edit drops them unless re-emitted.
   extras: string
   kind: RoutineKind
   language: string
@@ -73,13 +73,13 @@ export const getFunctionBodyTemplate = ({
     return 'BEGIN\n  RETURN 0;\nEND'
   }
 
-  // WARN: T-SQL rejects a block holding no statement; MySQL takes one.
+  // WARN(engine): T-SQL rejects a block holding no statement; MySQL takes one.
   return dialect === Dialect.MSSQL
     ? 'BEGIN\n  SET NOCOUNT ON;\nEND'
     : 'BEGIN\n\nEND'
 }
 
-// WARN: SQL Server's CREATE OR ALTER and Oracle's CREATE OR REPLACE also rewrite the arguments and the return type.
+// WARN(engine): SQL Server's CREATE OR ALTER and Oracle's CREATE OR REPLACE also rewrite the arguments and the return type.
 export const replacesRoutine = (
   saved: {
     args: string | null
@@ -98,7 +98,7 @@ export const replacesRoutine = (
       (saved.returnType ?? '') !== shape.returnType))
 
 export interface RoutineTarget {
-  // WARN: pg_get_function_identity_arguments output, the form DROP expects.
+  // WARN(contract): pg_get_function_identity_arguments output, the form DROP expects.
   identity?: string
   kind: RoutineKind
   name: string
@@ -137,7 +137,7 @@ export const createFunctionStatements = ({
       : sql``
 
   return {
-    // WARN: T-SQL takes procedure parameters bare; empty parentheses are a syntax error.
+    // WARN(engine): T-SQL takes procedure parameters bare; empty parentheses are a syntax error.
     mssql: sql`
       ${replace ? sql`CREATE OR ALTER` : sql`CREATE`} ${routine} ${shape.kind === 'function' ? sql`(${args})` : args} ${returns}
       ${shape.schemaBound ? sql`WITH SCHEMABINDING` : sql``} AS ${body}
@@ -146,7 +146,7 @@ export const createFunctionStatements = ({
       CREATE ${mysqlDefiner(definer)} ${routine}(${args}) ${returns} ${behavior} ${extras}
       ${body}
     `,
-    // WARN: PL/SQL rejects empty parentheses.
+    // WARN(engine): PL/SQL rejects empty parentheses.
     oracle: sql`${replace ? sql`CREATE OR REPLACE` : sql`CREATE`} ${routine}${shape.args ? sql`(${args})` : sql``} ${shape.kind === 'function' ? sql`RETURN ${sql.raw(shape.returnType)}` : sql``} ${extras} IS
 ${body}`,
     postgres: sql`

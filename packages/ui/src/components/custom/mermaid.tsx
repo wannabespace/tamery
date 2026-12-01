@@ -5,7 +5,7 @@ import { useEffect, useId, useState } from 'react'
 const ring = 'color-mix(in oklab, var(--foreground) 8%, transparent)'
 const rule = 'color-mix(in oklab, var(--foreground) 8%, var(--popover))'
 
-// WARN: ER entities are paths (no `rx`), rounded by a 1px-inset clip-path that cuts their stroke and filter: the border must stay the parent's drop-shadows.
+// WARN(engine): ER entities are paths (no `rx`), rounded by a 1px-inset clip-path that cuts their stroke and filter: the border must stay the parent's drop-shadows.
 const themeCSS = `
   .node rect, .node polygon, .node path {
     fill: var(--popover) !important;
@@ -65,7 +65,7 @@ export const Mermaid = ({
   className?: string
   fallback?: ReactNode
 }) => {
-  // WARN: Mermaid uses the id as a CSS selector, which React's `«r0»` ids break.
+  // WARN(engine): Mermaid uses the id as a CSS selector, which React's `«r0»` ids break.
   const id = `mermaid-${useId().replaceAll(/[^\w-]/gu, '')}`
   const [svg, setSvg] = useState<string | null>(null)
 
@@ -82,7 +82,7 @@ export const Mermaid = ({
   return (
     <figure
       className={cn('flex justify-center [&_svg]:max-w-full', className)}
-      // oxlint-disable-next-line react/no-danger -- Mermaid's own SVG, rendered at its default strict security level, which strips scripts and HTML labels from a chart the AI wrote.
+      // oxlint-disable-next-line react/no-danger -- Mermaid's default strict security level strips scripts and HTML labels from the SVG
       dangerouslySetInnerHTML={{ __html: svg }}
     />
   )

@@ -26,7 +26,7 @@ const MAX_SKILL_BYTES = 32 * 1024
 
 const FRONTMATTER = /^---\r?\n(?<head>[\s\S]*?)\r?\n---\r?\n?(?<body>[\s\S]*)$/u
 
-// WARN: Effect's Yaml keeps a tag in the value (`!!str x`) and applies an unquoted top-level `<<` merge key: tagged values are refused and `<<` is quoted into an ordinary key.
+// WARN(engine): Effect's Yaml keeps a tag in the value (`!!str x`) and applies an unquoted top-level `<<` merge key, so tags are refused and `<<` is quoted.
 const untagged = z.string().refine((value) => !value.startsWith('!'))
 
 const MERGE_KEY = /^<<(?=[ \t]*:)/gmu

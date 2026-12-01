@@ -58,7 +58,7 @@ const download = Effect.fn(function* download(
   const installed = path.join(folder, 'node_modules', driverPackage.name)
   yield* attempt(() => fs.mkdir(path.dirname(installed), { recursive: true }))
   yield* attempt(() => fs.rename(path.join(extracted, 'package'), installed))
-  // WARN: A compiled Bun binary reads no package.json on disk, so a package resolves by name only through its root index.js.
+  // WARN(engine): A compiled Bun binary reads no package.json on disk, so a package resolves by name only through its root index.js.
   const packageJson = yield* attempt(() =>
     fs.readFile(path.join(installed, 'package.json'), 'utf-8')
   )
@@ -84,7 +84,7 @@ const isInstalled = (folder: string) =>
     Effect.orElseSucceed(() => false)
   )
 
-/** WARN: Staged and renamed into place whole, so a cut-short download never looks installed and a racing machine's copy wins. */
+/** WARN(race): Staged and renamed into place whole, so a cut-short download never looks installed and a racing machine's copy wins. */
 const install = Effect.fn(function* install(
   packages: readonly DriverPackage[],
   folder: string

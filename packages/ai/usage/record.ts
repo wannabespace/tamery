@@ -39,7 +39,7 @@ const decodeUsageCost = Schema.decodeUnknownOption(
   })
 )
 
-// WARN: With the provider's own key (BYOK) OpenRouter reports only its fee as `cost`, often 0; a total of 0 is a bill it left out, never a free call.
+// WARN(engine): With the provider's own key OpenRouter reports only its fee as `cost`, often 0, so a total of 0 is a bill it left out, never a free call.
 const openRouterCost = (metadata?: ProviderMetadata) => {
   const usage = Option.getOrNull(decodeUsageCost(metadata?.openrouter?.usage))
   const total = usage
@@ -120,7 +120,7 @@ export const createAiUsage = Effect.fn(function* createAiUsage(
           cacheWriteTokens: 0,
         })
       ),
-    // WARN: The SDK callback runs outside any runtime: without this context its logs skip the sanitizing logger. `isOwnKey` is read per call: a chat turn that falls back between Tamery and an own key bills each call to whoever served it.
+    // WARN(security): The SDK callback runs outside any runtime, so its logs need this context to be sanitized; `isOwnKey` is read per call so each fallback bills its own payer.
     telemetry: (scope: AiUsageScope, isOwnKey = () => scope.ownKey) =>
       usageTelemetry((modelId, usage, providerCost, at) =>
         record(

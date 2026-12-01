@@ -5,7 +5,7 @@ import { authMiddleware, orpc } from '~/orpc'
 import { SafeEntries } from '../../../safe-entries'
 import { safeEntryName } from './name'
 
-/** WARN: The only way a value leaves the server: the window asks for it when the user runs a statement naming it, and it never goes back into a message. */
+/** WARN(security): The only way a value leaves the server: the window asks for it when the user runs a statement naming it, and it never goes back into a message. */
 export const values = orpc
   .use(authMiddleware)
   .input(Schema.Struct({ names: Schema.Array(safeEntryName) }))

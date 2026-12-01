@@ -77,7 +77,7 @@ export const mcpSource: McpSource = {
     runtime.runPromise(
       Effect.gen(function* execute() {
         const statement = toAgentTarget(mcpStatement)
-        // WARN: Access `write` runs without asking, and safe storage values need the user's Run each time, so only Tamery's chat uses them.
+        // WARN(security): Access `write` runs without asking, and safe storage values need the user's Run each time, so only Tamery's chat uses them.
         if (safeStorage.names(statement.statement).length > 0) {
           return yield* Effect.fail(
             new Error('Safe storage entries are used only by the Tamery chat.')

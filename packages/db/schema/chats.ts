@@ -29,12 +29,12 @@ export const chats = d.snakeCase.table(
     parentChatId: d
       .uuid()
       .references((): d.AnyPgColumn => chats.id, { onDelete: 'cascade' }),
-    // WARN: Read by the previous release only, so it keeps serving during rollout and rollback; never use it. Dropped in #985.
+    // WARN(contract): Read by the previous release only, so it keeps serving during rollout and rollback; never use it. Dropped in #985.
     agent: encryptedJson(),
     compactAt: d.integer(),
     compaction: encryptedJson().$type<ChatCompaction>(),
     pinnedAt: d.timestamp({ withTimezone: true }),
-    // WARN: Drop the plaintext `title` column only after a deploy ran `encrypt-titles.ts`.
+    // WARN(race): Drop the plaintext `title` column only after a deploy ran `encrypt-titles.ts`.
     title: encryptedText('encrypted_title'),
     userId: d
       .uuid()

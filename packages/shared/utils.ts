@@ -72,7 +72,7 @@ export const sameList = (left: string[], right: string[]) =>
   left.length === right.length &&
   left.every((item, index) => item === right[index])
 
-// WARN: Key order decides the result, so both sides must come from one builder.
+// WARN(contract): Key order decides the result, so both sides must come from one builder.
 export const sameShape = (left: object, right: object) =>
   JSON.stringify(left) === JSON.stringify(right)
 

@@ -294,7 +294,7 @@ export const chatTools = {
   }),
 }
 
-/** WARN: Another window runs a call left unanswered again only when it is named here, so list only tools that change nothing; every other call keeps its claim an hour and runs once. */
+/** WARN(race): Another window reruns an unanswered call only when it is named here, so list only tools that change nothing; every other call is held an hour and runs once. */
 export const RESUMABLE_TOOLS: ReadonlySet<string> = new Set<
   keyof typeof chatTools
 >([

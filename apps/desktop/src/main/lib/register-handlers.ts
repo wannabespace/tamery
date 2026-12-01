@@ -22,7 +22,7 @@ export const registerHandlers = (
         throw new Error(`Refused ${prefix} from outside the app`)
       }
       const result = Effect.isEffect(value) ? value : value(arg, event)
-      // WARN: A failure reaches the renderer as `String(error)`, whose prefix the preload strips only when it reads `Error: `.
+      // WARN(sync): A failure reaches the renderer as `String(error)`, whose prefix the preload strips only when it reads `Error: `.
       return isHandlerEffect(result)
         ? ipc.runtime.runPromise(
             result.pipe(

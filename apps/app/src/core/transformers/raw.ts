@@ -36,7 +36,7 @@ export const createBytesTransformer = (): ValueTransformer<unknown> => ({
   },
 })
 
-// WARN: Lenient on purpose: engines also read `1_000`, `1,000.50`, `$1.00` (money) and `0x1F`.
+// WARN(engine): Lenient on purpose: engines also read `1_000`, `1,000.50`, `$1.00` (money) and `0x1F`.
 const NUMBER_REGEX =
   /^[+-]?[$€£]?(?:[\d_,]*\.?\d[\d_]*(?:e[+-]?\d+)?|0x[\da-f_]+|inf(?:inity)?|nan)$/iu
 
@@ -98,7 +98,7 @@ export const createUuidTransformer = (): ValueTransformer<unknown> => ({
 })
 
 export const createJsonTransformer = (): ValueTransformer<unknown> => ({
-  // WARN: Drivers parse json, so a string scalar arrives bare and must get its quotes back.
+  // WARN(engine): Drivers parse json, so a string scalar arrives bare and must get its quotes back.
   ...createRawTransformer((value) =>
     value === null || value === undefined ? '' : JSON.stringify(value, null, 2)
   ),
