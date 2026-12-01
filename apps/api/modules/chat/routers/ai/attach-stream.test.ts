@@ -32,12 +32,9 @@ mock.module('~/runtime', () => ({
   runtime: ManagedRuntime.make(
     Layer.mergeAll(
       Layer.succeed(Db, {
-        transaction: (run) => run,
-        use: (use) =>
-          Effect.promise(() =>
-            use({ query: { chats: { findFirst } } } as never)
-          ),
-      }),
+        query: { chats: { findFirst } },
+        transaction: (run: () => unknown) => run(),
+      } as never),
       Layer.succeed(ChatStream, {
         resume: () => Effect.succeed(null),
       } as never),
@@ -56,12 +53,14 @@ mock.module('~/runtime', () => ({
 const { attachStream } = await import('./attach-stream')
 
 const attach = async () => {
-  findFirst.mockResolvedValue({
-    compactAt: null,
-    connectionResourceId: 'resource',
-    parentChatId: null,
-    title: null,
-  })
+  findFirst.mockReturnValue(
+    Effect.succeed({
+      compactAt: null,
+      connectionResourceId: 'resource',
+      parentChatId: null,
+      title: null,
+    })
+  )
   payFor.mockClear()
   start.mockClear()
   const stream = await call(

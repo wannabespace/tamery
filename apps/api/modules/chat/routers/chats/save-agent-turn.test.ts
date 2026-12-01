@@ -30,13 +30,12 @@ const recordStatus = mock(() => Effect.void)
 const services = await ManagedRuntime.make(
   Layer.mergeAll(
     Layer.succeed(Db, {
-      transaction: (run) =>
+      transaction: (run: () => Effect.Effect<unknown>) =>
         Effect.sync(() => writes.push('begin')).pipe(
           Effect.andThen(run),
           Effect.tap(() => Effect.sync(() => writes.push('commit')))
         ),
-      use: () => Effect.die('unused'),
-    }),
+    } as never),
     Layer.succeed(ChatPersist, {
       persistMessage: ({ message }: { message: unknown }) =>
         Effect.sync(() => writes.push(message)),

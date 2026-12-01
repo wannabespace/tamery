@@ -7,7 +7,7 @@ import { Queries } from '../../queries'
 
 export const create = orpc
   .use(authMiddleware)
-  .input(queriesInsertSchema.omit('userId', 'updatedAt'))
+  .input(queriesInsertSchema.omit({ updatedAt: true, userId: true }))
   .errors({ NOT_FOUND: {} })
   .effect(function* createHandler({ context, input }) {
     return yield* Effect.andThen(Queries, (queries) =>

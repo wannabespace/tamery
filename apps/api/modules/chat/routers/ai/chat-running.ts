@@ -12,18 +12,16 @@ export const chatRunning = orpc
   .effect(function* chatRunningHandler({ context, input }) {
     yield* requirePermission('ai.chat.use')
     const db = yield* Db
-    const owned = yield* db.use((query) =>
-      query.query.chats.findFirst({
-        columns: { id: true },
-        where: {
-          connectionResource: {
-            connection: { RAW: inMemberWorkspace(context.user.id) },
-          },
-          id: { eq: input.chatId },
-          userId: { eq: context.user.id },
+    const owned = yield* db.query.chats.findFirst({
+      columns: { id: true },
+      where: {
+        connectionResource: {
+          connection: { RAW: inMemberWorkspace(context.user.id) },
         },
-      })
-    )
+        id: { eq: input.chatId },
+        userId: { eq: context.user.id },
+      },
+    })
     if (!owned) {
       return false
     }

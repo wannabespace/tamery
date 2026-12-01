@@ -68,10 +68,12 @@ export const transcribe = orpc
         })
       )
     }).pipe(
-      Effect.catchTag(['ProviderFailure', 'ProviderRefused'], (error) => {
-        logProviderError('dictation', error)
-        return Effect.fail(errors.INTERNAL_SERVER_ERROR())
-      })
+      Effect.catchTag(['ProviderFailure', 'ProviderRefused'], (error) =>
+        Effect.andThen(
+          logProviderError('dictation', error),
+          Effect.fail(errors.INTERNAL_SERVER_ERROR())
+        )
+      )
     )
     return text ?? (yield* Effect.fail(errors.NOT_SUPPORTED()))
   })

@@ -1,8 +1,8 @@
 import { Dialect } from '@tamery/shared/enums/connection-type'
 import { unsupported } from '@tamery/shared/unsupported'
 import { queryOptions } from '@tanstack/react-query'
-import { type } from 'arktype'
 import { sql } from 'kysely'
+import { z } from 'zod'
 
 import { getCapabilities } from '~/core/catalog/capabilities'
 import type { ConnectionResource } from '~/core/connection/sync'
@@ -10,7 +10,6 @@ import {
   bitFlag,
   nullableBoolean,
   nullableString,
-  oneOf,
 } from '~/core/queries/shared/catalog-fields'
 import {
   mssqlModuleParts,
@@ -49,35 +48,37 @@ const mysqlArguments = sql<string | null>`(
     AND pm.ORDINAL_POSITION > 0
 )`
 
-export const functionsType = type({
-  'args?': nullableString,
-  'behavior?': nullableString,
-  'body?': nullableString,
-  'custom?': bitFlag,
-  'extras?': nullableString,
-  'identity?': 'string',
-  'inline?': bitFlag,
-  'language?': 'string',
-  name: 'string',
-  'oid?': 'number',
-  return_type: nullableString,
-  schema: 'string',
-  'schema_bound?': nullableBoolean,
-  'security_definer?': 'boolean',
-  type: oneOf('function', 'procedure'),
-}).pipe(({ custom, inline, schema_bound, security_definer, ...item }) => ({
-  ...item,
-  args: item.args ?? null,
-  behavior: item.behavior || '',
-  // WARN: Trim only blank lines: PL/Python bodies break if the first line's indent goes.
-  body: item.body?.replace(/^\s*\n/u, '').trimEnd() || '',
-  custom: !!custom,
-  extras: item.extras || '',
-  inline: !!inline,
-  language: item.language || null,
-  schemaBound: !!schema_bound,
-  securityDefiner: security_definer ?? false,
-}))
+export const functionsType = z
+  .object({
+    args: nullableString.optional(),
+    behavior: nullableString.optional(),
+    body: nullableString.optional(),
+    custom: bitFlag.optional(),
+    extras: nullableString.optional(),
+    identity: z.string().optional(),
+    inline: bitFlag.optional(),
+    language: z.string().optional(),
+    name: z.string(),
+    oid: z.number().optional(),
+    return_type: nullableString,
+    schema: z.string(),
+    schema_bound: nullableBoolean.optional(),
+    security_definer: z.boolean().optional(),
+    type: z.enum(['function', 'procedure']),
+  })
+  .transform(({ custom, inline, schema_bound, security_definer, ...item }) => ({
+    ...item,
+    args: item.args ?? null,
+    behavior: item.behavior || '',
+    // WARN: Trim only blank lines: PL/Python bodies break if the first line's indent goes.
+    body: item.body?.replace(/^\s*\n/u, '').trimEnd() || '',
+    custom: !!custom,
+    extras: item.extras || '',
+    inline: !!inline,
+    language: item.language || null,
+    schemaBound: !!schema_bound,
+    securityDefiner: security_definer ?? false,
+  }))
 
 const resourceFunctionsQuery = createQuery({
   query: {

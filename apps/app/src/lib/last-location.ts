@@ -1,6 +1,6 @@
 import { createBrowserHistory, createHashHistory } from '@tanstack/react-router'
-import { type } from 'arktype'
 import { createWebStorageValue } from 'seitu/web'
+import { z } from 'zod'
 
 import { LAST_LOCATION_KEY } from './constants'
 
@@ -15,6 +15,6 @@ export const isAuthLocation = () =>
 export const lastLocationStorageValue = createWebStorageValue({
   defaultValue: null,
   key: LAST_LOCATION_KEY,
-  schema: type('string | null'),
+  schema: z.string().nullable(),
   type: 'localStorage',
 })

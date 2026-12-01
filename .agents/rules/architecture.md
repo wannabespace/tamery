@@ -6,9 +6,10 @@
 | Effect | API code, module by module, and the app's query transport, Machine, sync, saved connections, device key and SQL runner on one runtime, `src/lib/runtime.ts` (`effect.md`); everything else stays on promises. |
 | Client state | TanStack DB collections, not Zustand or React Context for data. `useLiveQuery({ query })`; `queryKey` only for `.fn.where`/opaque queries or a measured hot path. |
 | Cloud DB ORM | Drizzle (`packages/db`), not raw SQL or Prisma. |
+| Drizzle in Effect | `packages/drizzle-effect` (`drizzle-effect/pg`, one subpath entry per engine, no root entry): drizzle's Effect builders on the stable `pg` pool (its own TLS and `sslmode`) that Better Auth shares, not `@effect/sql-pg`, a promise `db.use` or drizzle's `drizzle-orm/postgres/effect` (its own RC wire client and a second pool). Publishable: no `@tamery/*` import (the caller hands in pool and relations only, no tuning options: sizing and timeouts are the pool's, unreported client errors go to its `error` event), `drizzle-orm`, `effect` and `pg` only as peers, released with `pnpm publish` (its README). |
 | Runtime | Bun for servers; Node 22+ as fallback. |
 | Testing | Bun test for unit tests, Playwright for E2E. |
-| Schemas | ArkType everywhere except Effect code, which uses Effect Schema (`effect.md`); form validators included (a schema covering the checked fields is enough; `.configure({ message })` sets wording). |
+| Schemas | zod everywhere except Effect code, which uses Effect Schema (`effect.md`). Objects strip unknown keys, never loose: input never smuggles a column into `.set()`. |
 | UI components | shadcn registry first (`tamery-ui` hard rule 0). |
 | Ids | uuid v7. A library's own id format is mapped in the persistence layer, never by widening a column. |
 | Styles | Tailwind v4; no inline `style=` for layout or theme values unless a library's inline style beats every class. |
@@ -87,7 +88,7 @@ React Compiler covers `apps/app`, `apps/main`, `apps/share` and their packages.
 
 - Every public `apps/main` page sets its `head` via `seo()` with its `path`. Nothing page-specific in a layout or the root: TanStack concatenates links, and Google ignores duplicate canonicals.
 - List a new public page in `routes/sitemap[.]xml.ts` and `routes/llms[.]txt.ts`. Nothing to index: `noindex` meta, still crawlable.
-- Trailing slashes 308 from `src/start.ts` (`apps/main`, `apps/docs`); the router's own is a 307.
+- Trailing slashes 308 from `src/start.ts` (`apps/main`, `apps/docs`); the router's own is a 307. The `Location` starts with exactly one `/`: a leading `//` or `/\` is protocol-relative and leaves the site.
 
 ## Modules
 
@@ -113,14 +114,9 @@ React Compiler covers `apps/app`, `apps/main`, `apps/share` and their packages.
 - Shortcuts are bound and hinted by id (`core/keyboard/shortcuts.ts`), never literal keys; a `Tooltip` hint gates `desktopOnly` itself. Arrows, Escape ladder steps and widget-local keys stay literal.
 - Every Settings page is listed in `core/settings/sections.ts`.
 
-## ArkType config ordering
-
-- Every entry imports `@tamery/shared/arktype-config` first (`onUndeclaredKey: 'delete'`: input never smuggles a column into `.set()`). Combine objects with `.merge`, never `.and` (unsatisfiable, throws at load).
-- `configure()` must run before the `arktype` module body: `apps/app`'s entry `src/entry.ts` configures, then `import('./main')`. Never make `main.tsx` the entry. Only production builds show a break.
-- `apps/app` ArkType is jitless (CSP), so a union builds an error per missed branch: schemas over thousands of rows use `core/queries/shared/catalog-fields.ts`.
-
 ## App startup graph (`apps/app`)
 
+- The entry `src/entry.ts` runs `z.config({ jitless: true })`, then `import('./main')`: zod reads it as each object schema is built, and its eval probe breaks the CSP. Never make `main.tsx` the entry.
 - `beforeLoad` imports stay eager: reach collections via parent route context or `await import()`; import the owning leaf (`code-style.md`).
 - `core/queries` and `core/runtime` stay acyclic, or `createQuery` throws "before initialization".
 - `main.tsx` exports nothing; singletons live in leaves; library code uses the stored history, never the router instance.
@@ -154,7 +150,7 @@ React Compiler covers `apps/app`, `apps/main`, `apps/share` and their packages.
 Security: `security.md` → Desktop, MCP server.
 
 - **Database drivers never run in main**: synchronous driver work beachballs every window. Keep other blocking work (sync file, keychain, process calls) out of main too.
-- Main's static imports run before its first window: `import()` on-demand dependencies, and build no ArkType schema at load.
+- Main's static imports run before its first window: `import()` on-demand dependencies, and build no zod schema at load.
 - **The desktop machine is its own utility process**, never the database process (host-key handling differs; `forwarding.use` is one per process). Its config folder is never the CLI's.
 - Main's services share one runtime (`lib/runtime.ts`) and the IPC table is built from them (`makeElectron`): a method returning an Effect runs at the boundary and fails as a plain `Error(message)`, since the preload strips only an `Error: ` prefix.
 - A process main forks is a scoped resource whose finalizer kills it; the machine's also awaits its exit, or a restart finds the port taken. Stop one by closing its scope or interrupting its fiber.
@@ -170,16 +166,18 @@ If a dependency owns the concern (retry, fallback, queueing, ordering, ids, stre
 | Effect copying data into `useState` | Derive inline; `select`; `useLiveQuery` |
 | Loading / error flags | `useQuery` / `useMutation` state |
 | Cached async function | `memoize` (memoza) |
+| Redis counter with a window | `RateLimiter` (`effect/persistence`); a procedure's: `rateLimitMiddleware` |
 | Shared or persisted UI state | seitu stores |
 | `keydown` / `onKeyDown` | `useShortcut(s)`, else `@tanstack/react-hotkeys`; typed characters: `useTypedCharacter` |
 | App-wide event | `globalHooks` |
 | System notification | `notifications.notify` |
-| `try`/`catch` fallback | `Result.try` / `Result.tryPromise` |
+| `try`/`catch` fallback | `Result.try` (`effect`); async: `Effect.tryPromise` + `Effect.result` / `orElseSucceed` inside an Effect, `.catch` in a plain async function or the preload (sandboxed, no Effect runtime). `apps/main` and `apps/share` bundle no `effect`: `.catch`, `try`/`catch`, there and in every module they import (`check:app-graph`) |
 | Empty `catch` | `silently` |
 | `pick`, `omit`, typed entries, list equality, search, push-if-absent | `@tamery/shared/utils` |
 | `n === 1 ? '' : 's'` | `plural` |
 | Key sliced from another `queryOptions` | The subject's `*QueryKey` builder |
 | CSV / TSV | `d3-dsv` |
+| JSON5, YAML | `effect/encoding` |
 | Identifier casing | `change-case` |
 | Dates | `date-fns`, `@date-fns/tz` |
 | SQL formatting | `formatSql` |

@@ -7,7 +7,7 @@ import {
   redirect,
   useRouter,
 } from '@tanstack/react-router'
-import { type } from 'arktype'
+import { z } from 'zod'
 
 import { authClient } from '~/lib/auth'
 import { handleError } from '~/utils/error'
@@ -70,8 +70,8 @@ const PasskeyPage = () => {
 
 export const Route = createFileRoute('/_auth/passkey')({
   component: PasskeyPage,
-  validateSearch: type({
-    email: 'string.email',
+  validateSearch: z.object({
+    email: z.email(),
   }),
   loader: async () => {
     const { data } = await authClient.getSession()

@@ -1,13 +1,26 @@
-import { expect, spyOn, test } from 'bun:test'
+import { expect, test } from 'bun:test'
 
 import { runInBackground } from '@tamery/shared/background'
-import { Context, Deferred, Effect, ManagedRuntime } from 'effect'
+import {
+  Context,
+  Deferred,
+  Effect,
+  Layer,
+  Logger,
+  ManagedRuntime,
+} from 'effect'
 
 import { BackgroundWork } from './background'
 
 test('background work that fails is logged, never its error', async () => {
-  const log = spyOn(console, 'error').mockImplementation(() => {})
-  const runtime = ManagedRuntime.make(BackgroundWork.layer)
+  const logged: unknown[] = []
+  const runtime = ManagedRuntime.make(
+    BackgroundWork.layer.pipe(
+      Layer.provide(
+        Logger.layer([Logger.make(({ message }) => logged.push(message))])
+      )
+    )
+  )
 
   await runtime.runPromise(
     Effect.andThen(BackgroundWork, (background) =>
@@ -16,10 +29,7 @@ test('background work that fails is logged, never its error', async () => {
   )
   await runtime.dispose()
 
-  expect(log).toHaveBeenCalledWith('background work failed', {
-    type: 'TypeError',
-  })
-  log.mockRestore()
+  expect(logged).toEqual([['background work failed', { type: 'TypeError' }]])
 })
 
 test('disposing the runtime waits for work still running', async () => {
@@ -88,4 +98,30 @@ test('disposing the runtime loses no work registered while it drains', async () 
   await runtime.dispose()
 
   expect(Deferred.isDoneUnsafe(finished)).toBe(true)
+})
+
+test('finished work outlives its interrupted caller and is drained on dispose', async () => {
+  const runtime = ManagedRuntime.make(BackgroundWork.layer)
+  let finished = false
+  const controller = new AbortController()
+  const call = runtime.runPromise(
+    Effect.andThen(BackgroundWork, (background) =>
+      background.finish(
+        Effect.sleep(20).pipe(
+          Effect.andThen(
+            Effect.sync(() => {
+              finished = true
+            })
+          )
+        )
+      )
+    ),
+    { signal: controller.signal }
+  )
+  controller.abort()
+
+  await expect(call).rejects.toBeDefined()
+  expect(finished).toBe(false)
+  await runtime.dispose()
+  expect(finished).toBe(true)
 })

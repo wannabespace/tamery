@@ -1,16 +1,17 @@
 import type {
-  AppMessagePart,
   AppMessageMetadata,
+  AppMessagePart,
   AppUIMessage,
   ChatCompaction,
 } from '@tamery/ai/message'
 import { defineRelationsPart } from 'drizzle-orm'
+import * as d from 'drizzle-orm/pg-core'
 import {
   createInsertSchema,
   createSelectSchema,
   createUpdateSchema,
-} from 'drizzle-orm/arktype'
-import * as d from 'drizzle-orm/pg-core'
+} from 'drizzle-orm/zod'
+import { z } from 'zod'
 
 import { baseTable } from '../base-table'
 import { encryptedJson, encryptedText } from '../utils'
@@ -47,9 +48,13 @@ export const chats = d.snakeCase.table(
   ]
 )
 
-export const chatsSelectSchema = createSelectSchema(chats)
-export const chatsInsertSchema = createInsertSchema(chats)
-export const chatsUpdateSchema = createUpdateSchema(chats)
+const chatsColumns = {
+  compaction: () => z.custom<ChatCompaction>(),
+  title: () => z.string(),
+}
+
+export const chatsSelectSchema = createSelectSchema(chats, chatsColumns)
+export const chatsUpdateSchema = createUpdateSchema(chats, chatsColumns)
 
 export const chatsMessages = d.snakeCase.table(
   'chats_messages',
@@ -65,9 +70,19 @@ export const chatsMessages = d.snakeCase.table(
   (t) => [d.index().on(t.chatId), d.index().on(t.role)]
 )
 
-export const chatsMessagesSelectSchema = createSelectSchema(chatsMessages)
-export const chatsMessagesInsertSchema = createInsertSchema(chatsMessages)
-export const chatsMessagesUpdateSchema = createUpdateSchema(chatsMessages)
+const chatsMessagesColumns = {
+  metadata: () => z.custom<AppMessageMetadata>(),
+  role: () => z.enum(['assistant', 'system', 'user']),
+}
+
+export const chatsMessagesSelectSchema = createSelectSchema(
+  chatsMessages,
+  chatsMessagesColumns
+)
+export const chatsMessagesUpdateSchema = createUpdateSchema(
+  chatsMessages,
+  chatsMessagesColumns
+)
 
 export const chatsMessagesParts = d.snakeCase.table(
   'chats_messages_parts',
@@ -83,12 +98,20 @@ export const chatsMessagesParts = d.snakeCase.table(
   (t) => [d.index().on(t.messageId)]
 )
 
-export const chatsMessagesPartsSelectSchema =
-  createSelectSchema(chatsMessagesParts)
-export const chatsMessagesPartsInsertSchema =
-  createInsertSchema(chatsMessagesParts)
-export const chatsMessagesPartsUpdateSchema =
-  createUpdateSchema(chatsMessagesParts)
+const chatsMessagesPartsColumns = { part: () => z.custom<AppMessagePart>() }
+
+export const chatsMessagesPartsSelectSchema = createSelectSchema(
+  chatsMessagesParts,
+  chatsMessagesPartsColumns
+)
+export const chatsMessagesPartsInsertSchema = createInsertSchema(
+  chatsMessagesParts,
+  chatsMessagesPartsColumns
+)
+export const chatsMessagesPartsUpdateSchema = createUpdateSchema(
+  chatsMessagesParts,
+  chatsMessagesPartsColumns
+)
 
 export const chatsRelations = defineRelationsPart(
   { chats, chatsMessages, chatsMessagesParts, connectionsResources, users },

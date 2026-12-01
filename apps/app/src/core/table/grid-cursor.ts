@@ -1,6 +1,7 @@
 import type { Dialect } from '@tamery/shared/enums/connection-type'
 import type { GridRow } from '@tamery/table'
 import { glideIntoView } from '@tamery/table'
+import { Result } from 'effect'
 import type { RefObject } from 'react'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -72,10 +73,10 @@ export const useGridCursor = ({
         continue
       }
       const parsed = parseCellText(dialect, cell.column, text)
-      if (parsed.isErr()) {
+      if (Result.isFailure(parsed)) {
         rejected += 1
       } else {
-        onEdit?.(cell, parsed.value)
+        onEdit?.(cell, parsed.success)
       }
     }
     if (rejected > 0) {
@@ -108,14 +109,14 @@ export const useGridCursor = ({
       }
       if (isEditable(cell.column, cell.rowIndex)) {
         const parsed = parseCellText(dialect, cell.column, edit.text)
-        if (parsed.isErr()) {
+        if (Result.isFailure(parsed)) {
           store.set((state) => ({
             ...state,
-            edit: { ...edit, error: parsed.error.message },
+            edit: { ...edit, error: parsed.failure.message },
           }))
           return false
         }
-        onEdit?.(cell, parsed.value)
+        onEdit?.(cell, parsed.success)
       }
       store.set((state) => ({ ...state, edit: null }))
       return true

@@ -1,3 +1,4 @@
+import { NodeRedis } from '@effect/platform-node'
 import type { WeeklyLimitedFeature } from '@tamery/shared/errors/billing'
 import {
   AiBudgetSpent,
@@ -9,7 +10,6 @@ import { Context, Effect, Exit, Layer } from 'effect'
 
 import type { Permission } from '~/orpc/permissions'
 import { permissions } from '~/orpc/permissions'
-import { Redis } from '~/platform/redis'
 
 import { AiProviders } from './ai-providers'
 import { Credits } from './credits'
@@ -30,7 +30,7 @@ const getQuota = (feature: MeteredFeature, used: number) => ({
 })
 
 const make = Effect.gen(function* makeUsage() {
-  const redis = yield* Redis
+  const { client: redis } = yield* NodeRedis.NodeRedis
   const credits = yield* Credits
   const aiProviders = yield* AiProviders
 
@@ -76,15 +76,14 @@ const make = Effect.gen(function* makeUsage() {
         }
         return yield* credits.inPaidSlot(context.user.id, call)
       }
-      const { release, used } = yield* increment(context.user.id, feature)
-      if (used > FREE_WEEKLY_LIMITS[feature]) {
-        yield* release
-        return yield* Effect.fail(new WeeklyLimitReached(feature))
-      }
-      return yield* call.pipe(
-        Effect.onExit((exit) =>
+      return yield* Effect.acquireUseRelease(
+        increment(context.user.id, feature),
+        ({ used }) =>
+          used > FREE_WEEKLY_LIMITS[feature]
+            ? Effect.fail(new WeeklyLimitReached(feature))
+            : call,
+        ({ release }, exit) =>
           Exit.isFailure(exit) || !counts ? release : Effect.void
-        )
       )
     }),
     record: Effect.fn(function* record(

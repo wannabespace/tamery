@@ -1,21 +1,30 @@
 import { noop } from '@tamery/shared/utils'
-import { type } from 'arktype'
+import { Option, Schema } from 'effect'
 
 import { D1_HOST } from '../../connection-parts'
 import { readConnectionString } from '../../parse-connection-string'
 import type { RunStatements, SqliteTransport, SqliteValue } from './run'
 import { toOutput } from './run'
 
-const d1Answer = type({
-  errors: type({ message: 'string' }).array(),
-  'result?': type({
-    meta: { changes: 'number' },
-    results: { columns: 'string[]', rows: 'unknown[][]' },
+const decodeD1Answer = Schema.decodeUnknownOption(
+  Schema.Struct({
+    errors: Schema.Array(Schema.Struct({ message: Schema.String })),
+    result: Schema.optional(
+      Schema.NullOr(
+        Schema.Array(
+          Schema.Struct({
+            meta: Schema.Struct({ changes: Schema.Number }),
+            results: Schema.Struct({
+              columns: Schema.mutable(Schema.Array(Schema.String)),
+              rows: Schema.Array(Schema.Array(Schema.Unknown)),
+            }),
+          })
+        )
+      )
+    ),
+    success: Schema.Boolean,
   })
-    .array()
-    .or('null'),
-  success: 'boolean',
-})
+)
 
 const SQLITE_CODE_SUFFIX =
   /: (?<code>SQLITE_\w+)(?: \(extended: (?<extendedCode>\w+)\))?$/u
@@ -79,9 +88,11 @@ const send = async (
       { cause: error }
     )
   })
-  const answer = d1Answer(await response.json().catch(() => null))
-  if (answer instanceof type.errors || !answer.success || !answer.result) {
-    const errors = answer instanceof type.errors ? [] : answer.errors
+  const answer = Option.getOrNull(
+    decodeD1Answer(await response.json().catch(() => null))
+  )
+  if (!answer?.success || !answer.result) {
+    const errors = answer?.errors ?? []
     const messages = errors.map(({ message }) =>
       message
         .replace(SQLITE_CODE_SUFFIX, '')

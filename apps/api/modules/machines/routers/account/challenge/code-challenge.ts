@@ -1,10 +1,9 @@
-import { RedisPublisher } from '@orpc/publisher/redis'
+import { Effect } from 'effect'
 
-import { redis, redisSubscriber } from '~/lib/redis'
+import { Publisher } from '~/platform/publisher'
 
-export const codeChallengePublisher = new RedisPublisher<
-  Record<string, { ready: boolean }>
->(redis, {
-  prefix: 'orpc:publisher:code-challenge:',
-  subscriber: redisSubscriber,
-})
+export const codeChallengePublisher = Publisher.pipe(
+  Effect.map((publisher) =>
+    publisher<{ ready: boolean }>('orpc:publisher:code-challenge:')
+  )
+)

@@ -15,6 +15,7 @@ import { chatsPublisher } from './publishers'
 
 const make = Effect.gen(function* makeChatTitle() {
   const db = yield* Db
+  const chatEvents = yield* chatsPublisher
 
   return {
     persist: (data: {
@@ -42,31 +43,27 @@ const make = Effect.gen(function* makeChatTitle() {
           return
         }
 
-        const [updated] = yield* db.use((query) =>
-          query
-            .update(chats)
-            .set({ title: redactSecrets(title) })
-            .where(
-              and(
-                eq(chats.id, data.chatId),
-                eq(chats.userId, data.userId),
-                isNull(chats.title)
-              )
+        const [updated] = yield* db
+          .update(chats)
+          .set({ title: redactSecrets(title) })
+          .where(
+            and(
+              eq(chats.id, data.chatId),
+              eq(chats.userId, data.userId),
+              isNull(chats.title)
             )
-            .returning()
-        )
+          )
+          .returning()
 
         if (updated) {
-          chatsPublisher.publish(data.userId, {
+          chatEvents.publish(data.userId, {
             type: 'update',
             value: updated,
           })
         }
       }).pipe(
         Effect.catchCause((cause) =>
-          Effect.sync(() =>
-            logProviderError(`chat title ${data.chatId}`, Cause.squash(cause))
-          )
+          logProviderError(`chat title ${data.chatId}`, Cause.squash(cause))
         )
       ),
   }

@@ -1,17 +1,17 @@
 import type { IconSvgElement } from '@hugeicons/react'
 import type { Dialect } from '@tamery/shared/enums/connection-type'
-import { type } from 'arktype'
 import type { ReactNode } from 'react'
+import { z } from 'zod'
 
 import type { Connection, ConnectionResource } from '~/core/connection/sync'
 
-export const connectionTabType = type({
-  id: 'string',
-  'preview?': 'boolean',
-  'title?': 'string',
+export const connectionTabType = z.object({
+  id: z.string(),
+  preview: z.boolean().optional(),
+  title: z.string().optional(),
 })
 
-export type ConnectionTab = typeof connectionTabType.infer
+export type ConnectionTab = z.infer<typeof connectionTabType>
 
 /* oxlint-disable typescript/method-signature-style -- method parameters are bivariant, so a kind or view typed with its own params still fits TabKind[] / TabView */
 export interface TabKind<Params = unknown> {
@@ -41,13 +41,13 @@ export interface TabView<Params = unknown> {
 }
 /* oxlint-enable typescript/method-signature-style */
 
-export const tabSearchType = type({
-  'create?': 'string',
-  'open?': 'string',
-  'schema?': 'string',
+export const tabSearchType = z.object({
+  create: z.string().optional(),
+  open: z.string().optional(),
+  schema: z.string().optional(),
 })
 
-type TabSearch = typeof tabSearchType.infer
+type TabSearch = z.infer<typeof tabSearchType>
 
 export interface SchemaItem {
   available?: (dialect: Dialect) => boolean

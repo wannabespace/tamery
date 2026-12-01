@@ -1,23 +1,25 @@
 import process from 'node:process'
 
 import { chatAttachmentsPrefix } from '@tamery/shared/attachments'
-import { type } from 'arktype'
 import { S3Client } from 'bun'
 import { and, eq, lt, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/node-postgres'
+import { z } from 'zod'
 
 // WARN: Only this schema file: the chats schema reaches `../env`, which asserts secrets this job lacks.
 import { deletedRecords } from '../schema/deleted-records'
 
 const RETENTION_DAYS = 90
 
-const env = type({
-  DATABASE_URL: 'string',
-  S3_ACCESS_KEY_ID: 'string',
-  S3_BUCKET: 'string',
-  S3_ENDPOINT: 'string',
-  S3_SECRET_ACCESS_KEY: 'string',
-}).assert(process.env)
+const env = z
+  .object({
+    DATABASE_URL: z.string(),
+    S3_ACCESS_KEY_ID: z.string(),
+    S3_BUCKET: z.string(),
+    S3_ENDPOINT: z.string(),
+    S3_SECRET_ACCESS_KEY: z.string(),
+  })
+  .parse(process.env)
 
 const db = drizzle(env.DATABASE_URL)
 const bucket = new S3Client({

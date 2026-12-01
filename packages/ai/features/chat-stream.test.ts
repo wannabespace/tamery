@@ -34,8 +34,6 @@ const client = {
     return Promise.resolve('OK')
   },
 }
-mock.module('redis', () => ({ createClient: () => client }))
-mock.module('../env', () => ({ env: { REDIS_URL: 'redis://test' } }))
 
 const registered = new Set<string>()
 mock.module('ai-resumable-stream/adapters/redis', () => ({
@@ -59,8 +57,10 @@ mock.module('ai-resumable-stream/ai-sdk', () => ({
 }))
 
 let releaseStep = () => {}
+let stepOnError = (_error: unknown) => ''
 mock.module('./chat-step', () => ({
-  streamChatStep: async () => {
+  streamChatStep: async ({ onError }: { onError: typeof stepOnError }) => {
+    stepOnError = onError
     const step = Promise.withResolvers<undefined>()
     releaseStep = () => step.resolve(undefined)
     await step.promise
@@ -68,9 +68,21 @@ mock.module('./chat-step', () => ({
   },
 }))
 
-const { ManagedRuntime } = await import('effect')
+const logged: unknown[] = []
+const { NodeRedis } = await import('@effect/platform-node')
+const { APICallError } = await import('ai')
+const { Layer, Logger, ManagedRuntime } = await import('effect')
 const { ChatStream } = await import('./chat-stream')
-const runtime = ManagedRuntime.make(ChatStream.layer)
+const runtime = ManagedRuntime.make(
+  ChatStream.layer.pipe(
+    Layer.provide(
+      Layer.mergeAll(
+        Layer.succeed(NodeRedis.NodeRedis, { client } as never),
+        Logger.layer([Logger.make(({ message }) => logged.push(message))])
+      )
+    )
+  )
+)
 const chatStream = await runtime.runPromise(ChatStream)
 
 const input = { key: 'tamery', messages: [], onFinish: () => {} } as never
@@ -78,6 +90,29 @@ const input = { key: 'tamery', messages: [], onFinish: () => {} } as never
 beforeEach(() => {
   store.clear()
   registered.clear()
+  logged.length = 0
+})
+
+test('a provider error in the stream is logged without its content', async () => {
+  const turn = await runtime.runPromise(chatStream.begin('chat'))
+  const started = turn && runtime.runPromise(turn.start(input))
+  await sleep(20)
+
+  const shown = stepOnError(
+    new APICallError({
+      message: 'hunter2',
+      requestBodyValues: {},
+      statusCode: 429,
+      url: 'https://provider.test',
+    })
+  )
+  releaseStep()
+  await started
+  expect(shown).toBe('Something went wrong while generating the answer.')
+  expect(logged).toContainEqual([
+    `chat stream ${turn?.id} failed`,
+    { status: 429, type: 'AI_APICallError' },
+  ])
 })
 
 test('an attach while a turn starts streaming never frees the chat for a second producer', async () => {

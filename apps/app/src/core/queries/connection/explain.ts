@@ -1,6 +1,6 @@
 import { unsupported } from '@tamery/shared/unsupported'
-import type { Type } from 'arktype'
 import { CompiledQuery } from 'kysely'
+import type { z } from 'zod'
 
 import { createQuery } from '~/core/runtime/query'
 
@@ -15,7 +15,7 @@ export const explainQuery = ({
   analyze: boolean
   statement: string
 }) =>
-  createQuery<Type<ResultSet[]>>({
+  createQuery<z.ZodType<ResultSet[]>>({
     query: {
       clickhouse: (db) =>
         runInTransaction(db, { accessMode: 'read only', commit: false }, [

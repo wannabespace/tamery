@@ -109,6 +109,7 @@ Upstream traps and the house answer to each. Read before debugging a kit compone
 - Each grid header is a stacking context: nothing may hang past its edge.
 - `setProperty` names are literal but `var()` unescapes: never `CSS.escape` column ids.
 - Table skeletons pin the real column widths (`ch` bars, same width classes).
+- A skeleton copying a kit surface's radius takes the kit's exported const on an `overflow-hidden` wrapper: `require-static-classes` rejects a const on `Skeleton` itself.
 - A server-rendered virtual grid needs `initialRect`; column `var()`s carry size fallbacks.
 
 ## Code rendering

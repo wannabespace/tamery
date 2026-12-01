@@ -8,9 +8,7 @@ import { Queries } from '../../queries'
 export const update = orpc
   .use(authMiddleware)
   .input(
-    queriesUpdateSchema
-      .pick('name')
-      .merge(queriesUpdateSchema.pick('id').required())
+    queriesUpdateSchema.pick({ id: true, name: true }).required({ id: true })
   )
   .errors({ NOT_FOUND: {} })
   .effect(function* updateHandler({ context, input }) {

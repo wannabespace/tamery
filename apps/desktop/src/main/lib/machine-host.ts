@@ -7,7 +7,6 @@ import process from 'node:process'
 import { configFiles } from '@tamery/cli/src/config-files'
 import type { VaultAccount } from '@tamery/cli/src/vault'
 import { PORTS } from '@tamery/shared/ports'
-import { Result } from 'better-result'
 import {
   Context,
   Deferred,
@@ -20,6 +19,7 @@ import {
   Option,
   Queue,
   Redacted,
+  Result,
   Semaphore,
   Stream,
 } from 'effect'
@@ -112,7 +112,7 @@ const readMachineId = () => {
       'utf-8'
     )
   )
-  return (saved.isOk() && saved.value.trim()) || null
+  return (Result.isSuccess(saved) && saved.success.trim()) || null
 }
 
 const hashToken = (token: string) =>

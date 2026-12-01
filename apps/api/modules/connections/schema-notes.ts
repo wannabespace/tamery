@@ -12,6 +12,7 @@ type Insert = typeof schemaNotes.$inferInsert
 
 const make = Effect.gen(function* makeSchemaNotes() {
   const db = yield* Db
+  const noteEvents = yield* schemaNotesPublisher
   const resources = yield* ConnectionResources
 
   return {
@@ -20,16 +21,14 @@ const make = Effect.gen(function* makeSchemaNotes() {
       input: Omit<Insert, 'updatedAt' | 'userId'>
     ) {
       yield* resources.requireMember(userId, input.connectionResourceId)
-      const [inserted] = yield* db.use((query) =>
-        query
-          .insert(schemaNotes)
-          .values({ ...input, userId })
-          .onConflictDoNothing()
-          .returning()
-      )
+      const [inserted] = yield* db
+        .insert(schemaNotes)
+        .values({ ...input, userId })
+        .onConflictDoNothing()
+        .returning()
       if (inserted) {
         yield* Effect.sync(() => {
-          schemaNotesPublisher.publish(userId, {
+          noteEvents.publish(userId, {
             type: 'insert',
             value: inserted,
           })
@@ -38,31 +37,27 @@ const make = Effect.gen(function* makeSchemaNotes() {
       return inserted
     }),
     remove: Effect.fn(function* remove(userId: string, id: string) {
-      yield* db.use((query) =>
-        query
-          .delete(schemaNotes)
-          .where(and(eq(schemaNotes.userId, userId), eq(schemaNotes.id, id)))
-      )
+      yield* db
+        .delete(schemaNotes)
+        .where(and(eq(schemaNotes.userId, userId), eq(schemaNotes.id, id)))
       yield* Effect.sync(() => {
-        schemaNotesPublisher.publish(userId, { key: id, type: 'delete' })
+        noteEvents.publish(userId, { key: id, type: 'delete' })
       })
     }),
     update: Effect.fn(function* update(
       userId: string,
       { id, ...changes }: { id: string; note?: string }
     ) {
-      const [updated] = yield* db.use((query) =>
-        query
-          .update(schemaNotes)
-          .set({ ...changes, updatedAt: new Date() })
-          .where(and(eq(schemaNotes.id, id), eq(schemaNotes.userId, userId)))
-          .returning()
-      )
+      const [updated] = yield* db
+        .update(schemaNotes)
+        .set({ ...changes, updatedAt: new Date() })
+        .where(and(eq(schemaNotes.id, id), eq(schemaNotes.userId, userId)))
+        .returning()
       if (!updated) {
         return yield* Effect.fail(new SchemaNoteNotFound())
       }
       yield* Effect.sync(() => {
-        schemaNotesPublisher.publish(userId, { type: 'update', value: updated })
+        noteEvents.publish(userId, { type: 'update', value: updated })
       })
       return updated
     }),

@@ -11,11 +11,11 @@ import { cn } from '@tamery/ui/lib/utils'
 import { ThemeObserver } from '@tamery/ui/theme-observer'
 import type { ErrorComponentProps } from '@tanstack/react-router'
 import { useRouter } from '@tanstack/react-router'
-import { TraversalError } from 'arktype'
-import { Result } from 'better-result'
+import { Effect } from 'effect'
 import { motion } from 'motion/react'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
+import { z } from 'zod'
 
 import { authClient, fullSignOut } from '~/lib/auth'
 import { posthog } from '~/lib/posthog'
@@ -51,13 +51,12 @@ export const ErrorPage = ({ error: thrown }: ErrorComponentProps) => {
       posthog.captureException(thrown)
     }
   }, [thrown, isConnectionError, isLocked, isSessionLost])
-  const isValidationError = error instanceof TraversalError
+  const isValidationError = error instanceof z.ZodError
   const stack = getStack(error)
   const cause =
     error.cause && !String(error.cause).includes(error.message)
       ? String(error.cause)
       : null
-  const arkErrors = isValidationError ? error.arkErrors : null
 
   let description = 'An unexpected error occurred while showing this page.'
   if (isLocked) {
@@ -77,9 +76,12 @@ export const ErrorPage = ({ error: thrown }: ErrorComponentProps) => {
     <Button
       onClick={async () => {
         posthog.capture('session_sign_in_retried')
-        // oxlint-disable-next-line no-restricted-properties -- ask the server: the /auth guard trusts the cached session, which cannot tell revoked from transient
-        const response = await Result.tryPromise(() => authClient.getSession())
-        const session = response.unwrapOr(null)
+        const session = await Effect.runPromise(
+          // oxlint-disable-next-line no-restricted-properties -- ask the server: the /auth guard trusts the cached session, which cannot tell revoked from transient
+          Effect.tryPromise(() => authClient.getSession()).pipe(
+            Effect.orElseSucceed(() => null)
+          )
+        )
         if (!session || session.error) {
           toast.error(
             "Tamery couldn't reach the server. Try again in a moment."
@@ -104,8 +106,8 @@ export const ErrorPage = ({ error: thrown }: ErrorComponentProps) => {
       ? error.message.split('\n')[0]
       : null
 
-  const details = arkErrors?.length
-    ? arkErrors.map((err, index) => `${index + 1}. ${err.message}`).join('\n\n')
+  const details = isValidationError
+    ? z.prettifyError(error)
     : [error.message, cause, stack].filter(Boolean).join('\n\n')
 
   return (

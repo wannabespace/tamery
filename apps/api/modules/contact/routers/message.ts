@@ -1,6 +1,3 @@
-import { Schema } from 'effect'
+import { z } from 'zod'
 
-export const message = Schema.String.check(
-  Schema.isMinLength(1),
-  Schema.isMaxLength(4000)
-)
+export const message = z.string().min(1).max(4000)

@@ -1,4 +1,4 @@
-import { beforeAll, beforeEach, expect, mock, test } from 'bun:test'
+import { beforeAll, beforeEach, expect, test } from 'bun:test'
 import process from 'node:process'
 
 import { eq } from 'drizzle-orm'
@@ -16,8 +16,6 @@ Object.assign(process.env, {
   NODE_ENV: 'test',
   USER_KEY_SECRET: 'test-user-key-secret-of-32-chars',
 })
-
-mock.module('~/env', () => ({ env: {} }))
 
 const database = new URL(DATABASE_URL)
 const admin = new Client({
@@ -41,11 +39,12 @@ const { members, users, workspaceEncryptionKeys, workspaces } =
 const { migrate } = await import('drizzle-orm/node-postgres/migrator')
 const { EncryptionKeys } = await import('./encryption-keys')
 const { Workspaces } = await import('./workspaces')
+const { BackgroundWork } = await import('~/platform/background')
 const { Db } = await import('~/platform/db')
 const service = await ManagedRuntime.make(
   Workspaces.layer.pipe(
     Layer.provide(EncryptionKeys.layer),
-    Layer.provide(Db.layer)
+    Layer.provide(Layer.mergeAll(BackgroundWork.layer, Db.layer))
   )
 ).runPromise(Workspaces)
 const run = Effect.runPromise

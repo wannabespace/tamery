@@ -1,22 +1,24 @@
 import { CONNECTION_RESOURCE_ROOT_SYMBOL } from '@tamery/shared/constants'
-import { type } from 'arktype'
 import { memoize } from 'memoza'
 import { createWebStorageValue } from 'seitu/web'
+import { z } from 'zod'
 
 import { connectionTabType } from '~/core/tabs/types'
 import { connectionResourceStoreKey } from '~/lib/constants'
 
-const schema = type({
-  lastOpenedResourceName: 'string | null',
-}).pipe(({ lastOpenedResourceName }) => ({
-  lastOpenedResourceName: (lastOpenedResourceName ===
-  CONNECTION_RESOURCE_ROOT_SYMBOL.description
-    ? CONNECTION_RESOURCE_ROOT_SYMBOL
-    : lastOpenedResourceName) as
-    | string
-    | typeof CONNECTION_RESOURCE_ROOT_SYMBOL
-    | null,
-}))
+const schema = z
+  .object({
+    lastOpenedResourceName: z.string().nullable(),
+  })
+  .transform(({ lastOpenedResourceName }) => ({
+    lastOpenedResourceName: (lastOpenedResourceName ===
+    CONNECTION_RESOURCE_ROOT_SYMBOL.description
+      ? CONNECTION_RESOURCE_ROOT_SYMBOL
+      : lastOpenedResourceName) as
+      | string
+      | typeof CONNECTION_RESOURCE_ROOT_SYMBOL
+      | null,
+  }))
 
 export const getConnectionStore = memoize((id: string) =>
   createWebStorageValue({
@@ -36,13 +38,13 @@ export const rememberOpenedResource = (
     lastOpenedResourceName: name,
   }))
 
-const connectionResourceType = type({
-  activeTabId: 'string | null',
-  showSystem: 'boolean',
+const connectionResourceType = z.object({
+  activeTabId: z.string().nullable(),
+  showSystem: z.boolean(),
   tabs: connectionTabType.array(),
 })
 
-const connectionResourceDefaultState: typeof connectionResourceType.infer = {
+const connectionResourceDefaultState: z.infer<typeof connectionResourceType> = {
   activeTabId: null,
   showSystem: false,
   tabs: [],

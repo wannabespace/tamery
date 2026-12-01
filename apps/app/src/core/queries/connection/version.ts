@@ -1,15 +1,15 @@
 import { queryOptions } from '@tanstack/react-query'
-import { type } from 'arktype'
 import type { Kysely, RawBuilder } from 'kysely'
 import { sql } from 'kysely'
+import { z } from 'zod'
 
 import type { Connection } from '~/core/connection/sync'
 import { createQuery } from '~/core/runtime/query'
 import { runtime } from '~/lib/runtime'
 
-const connectionVersionType = type({
-  version: 'string',
-}).pipe((data) => data.version)
+const connectionVersionType = z
+  .object({ version: z.string() })
+  .transform((data) => data.version)
 
 const readVersion =
   (expression: RawBuilder<string>) =>

@@ -1,15 +1,16 @@
-import { expect, mock, spyOn, test } from 'bun:test'
+import { expect, test } from 'bun:test'
 
 import { Hono } from 'hono'
 
+import { logRequests } from './request-log'
 import type { AppVariables } from './variables'
 
-mock.module('~/env', () => ({ env: {}, nodeEnv: 'production' }))
-const { logRequests } = await import('./request-log')
-
-const failing = (path: string) =>
+const failing = (path: string, log: (info: Record<string, unknown>) => void) =>
   new Hono<{ Variables: AppVariables }>()
-    .use('*', logRequests)
+    .use(
+      '*',
+      logRequests((_, info) => log(info))
+    )
     .post(path, (c) => {
       c.set('logEvent', {
         ...c.get('logEvent'),
@@ -21,11 +22,11 @@ const failing = (path: string) =>
     })
 
 const logged = async (path: string) => {
-  const error = spyOn(console, 'error').mockImplementation(() => {})
-  await failing(path).request(path, { method: 'POST' })
-  const [line] = error.mock.calls.at(-1) ?? []
-  error.mockRestore()
-  return JSON.parse(String(line)) as Record<string, unknown>
+  let line: Record<string, unknown> = {}
+  await failing(path, (info) => {
+    line = info
+  }).request(path, { method: 'POST' })
+  return line
 }
 
 test('a failed query logs its status and code, never the driver message', async () => {

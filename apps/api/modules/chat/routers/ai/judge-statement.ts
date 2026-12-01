@@ -1,5 +1,3 @@
-import { ratelimit } from '@orpc/ratelimit'
-import { RedisRateLimiter } from '@orpc/ratelimit/redis'
 import { judgeStatement as judge } from '@tamery/ai/features'
 import type { AppUIMessage } from '@tamery/ai/message'
 import { isRelayed, isSqlRun, textFromMessage } from '@tamery/ai/message'
@@ -10,9 +8,13 @@ import { safeStorage } from '@tamery/shared/safe-storage'
 import { additiveOnly, dialects } from '@tamery/sql'
 import { Effect, Schema } from 'effect'
 
-import { redis } from '~/lib/redis'
 import { isTamery } from '~/modules/billing'
-import { aiPermissionsMiddleware, orpc, paidAiMiddleware } from '~/orpc'
+import {
+  aiPermissionsMiddleware,
+  orpc,
+  paidAiMiddleware,
+  rateLimitMiddleware,
+} from '~/orpc'
 import { requirePermissionMiddleware } from '~/orpc/permissions'
 import { Db } from '~/platform/db'
 
@@ -22,12 +24,6 @@ import { ChatSession } from '../../session'
 const REQUEST_LIMIT = 4000
 const STORED_CALL_WAIT_MS = 10_000
 const STORED_CALL_POLL_MS = 250
-
-const limiter = new RedisRateLimiter(redis, {
-  maxRequests: 120,
-  prefix: 'ai-judge-statement:',
-  window: 60 * 60 * 1000,
-})
 
 const pendingExecute = (messages: AppUIMessage[], toolCallId: string) =>
   messages
@@ -45,7 +41,14 @@ const pendingExecute = (messages: AppUIMessage[], toolCallId: string) =>
 export const judgeStatement = orpc
   .use(aiPermissionsMiddleware)
   .use(requirePermissionMiddleware('ai.chat.use'))
-  .use(ratelimit({ key: ({ context }) => context.user.id, limiter }))
+  .use(
+    rateLimitMiddleware({
+      key: (context) => context.user.id,
+      limit: 120,
+      prefix: 'ai-judge-statement:',
+      window: '1 hour',
+    })
+  )
   .use(paidAiMiddleware)
   .input(
     Schema.Struct({
@@ -55,12 +58,10 @@ export const judgeStatement = orpc
   )
   .effect(function* judgeStatementHandler({ context, input, signal }) {
     const db = yield* Db
-    const chat = yield* db.use((query) =>
-      query.query.chats.findFirst({
-        columns: { connectionResourceId: true },
-        where: { id: { eq: input.chatId }, userId: { eq: context.user.id } },
-      })
-    )
+    const chat = yield* db.query.chats.findFirst({
+      columns: { connectionResourceId: true },
+      where: { id: { eq: input.chatId }, userId: { eq: context.user.id } },
+    })
     if (!chat) {
       return null
     }

@@ -1,7 +1,7 @@
 import { ACTIVE_SUBSCRIPTION_STATUSES } from '@tamery/shared/constants'
 import { useQuery } from '@tanstack/react-query'
-import { type } from 'arktype'
 import { createWebStorageValue } from 'seitu/web'
+import { z } from 'zod'
 
 import { useIsSignedIn } from '~/lib/auth'
 import type { ORPCOutputs } from '~/lib/orpc'
@@ -12,9 +12,10 @@ const SUBSCRIPTIONS_CACHE_KEY = 'tamery.subscriptions'
 export const subscriptionsCache = createWebStorageValue({
   defaultValue: null,
   key: SUBSCRIPTIONS_CACHE_KEY,
-  schema: type('object[] | null').as<
-    ORPCOutputs['account']['subscription']['list'] | null
-  >(),
+  schema: z
+    .array(z.looseObject({}))
+    .nullable()
+    .pipe(z.custom<ORPCOutputs['account']['subscription']['list'] | null>()),
   type: 'localStorage',
 })
 

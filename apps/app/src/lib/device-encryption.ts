@@ -1,10 +1,10 @@
 import { decryptWithKey, encryptWithKey } from '@tamery/shared/crypto-web'
 import { isKeychainLocked } from '@tamery/shared/keychain'
 import { toError } from '@tamery/shared/utils'
-import { type } from 'arktype'
 import { Context, Duration, Effect, Exit, Layer, Redacted } from 'effect'
 import { createIndexedDb, createIndexedDbStorage } from 'seitu/web'
 import { toast } from 'sonner'
+import { z } from 'zod'
 
 import { DeviceKeyUnusable, KeychainLocked } from './errors'
 import { restartToUnlock } from './restart-to-unlock'
@@ -17,7 +17,7 @@ const db = createIndexedDb({
         encryptionKey: null,
       },
       schemas: {
-        encryptionKey: type.instanceOf(CryptoKey).or('null'),
+        encryptionKey: z.instanceof(CryptoKey).nullable(),
       },
     }),
   },
@@ -35,27 +35,27 @@ const cipher = (key: CryptoKey): Cipher => ({
   encrypt: (text) => encryptWithKey(key, text),
 })
 
-// WARN: IndexedDB key first: strings encrypted under one key never decrypt under the other.
-const loadCipher = async (): Promise<Cipher> => {
-  await db.ready
-  const saved = storage.get().encryptionKey
-  if (saved) {
-    return cipher(saved)
-  }
+// WARN: IndexedDB key first: strings encrypted under one key never decrypt under the other. A load keeps running after its callers leave, so every load, in any tab, takes the lock and re-reads the key inside it, or two loads each store a key.
+const loadCipher = () =>
+  navigator.locks.request('tamery:device-key', async (): Promise<Cipher> => {
+    const { encryptionKey } = await storage.hydrate()
+    if (encryptionKey) {
+      return cipher(encryptionKey)
+    }
 
-  const keychain = window.electron?.deviceEncryption
-  if (keychain && (await keychain.createKey())) {
-    return keychain
-  }
+    const keychain = window.electron?.deviceEncryption
+    if (keychain && (await keychain.createKey())) {
+      return keychain
+    }
 
-  const generated = await crypto.subtle.generateKey(
-    { length: 256, name: 'AES-GCM' },
-    false,
-    ['encrypt', 'decrypt']
-  )
-  await storage.set({ encryptionKey: generated })
-  return cipher(generated)
-}
+    const generated = await crypto.subtle.generateKey(
+      { length: 256, name: 'AES-GCM' },
+      false,
+      ['encrypt', 'decrypt']
+    )
+    await storage.set({ encryptionKey: generated })
+    return cipher(generated)
+  })
 
 const toDeviceKeyError = (cause: unknown) =>
   isKeychainLocked(cause)

@@ -1,8 +1,7 @@
 import { beforeEach, expect, test } from 'bun:test'
 
+import { NodeRedis } from '@effect/platform-node'
 import { Effect, Layer, ManagedRuntime } from 'effect'
-
-import { Redis } from '~/platform/redis'
 
 import { MachineAttestations } from './attestation'
 
@@ -23,7 +22,9 @@ const redis = {
 
 const attestations = await ManagedRuntime.make(
   MachineAttestations.layer.pipe(
-    Layer.provide(Layer.succeed(Redis, redis as never))
+    Layer.provide(
+      Layer.succeed(NodeRedis.NodeRedis, { client: redis } as never)
+    )
   )
 ).runPromise(MachineAttestations)
 const run = Effect.runPromise

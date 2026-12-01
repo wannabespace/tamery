@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 
-import { Result } from 'better-result'
+import { Result } from 'effect'
 
 import { databaseFile } from './database-file'
 
@@ -13,5 +13,5 @@ export const localPath = {
       fs.realpathSync.native(
         localPath.expand(databaseFile.path(connectionString))
       )
-    ).unwrapOr(null),
+    ).pipe(Result.getOrNull),
 }

@@ -3,12 +3,12 @@ import { isSqlDialect } from '@tamery/shared/enums/connection-type'
 import { toError } from '@tamery/shared/utils'
 import type { Statement } from '@tamery/sql'
 import { dialects, statementsFromTokens, unwrapTransaction } from '@tamery/sql'
-import { type } from 'arktype'
 import { Effect, Exit, Match, Option } from 'effect'
 import { memoize } from 'memoza'
 import { createStore } from 'seitu'
 import { createWebStorageValue } from 'seitu/web'
 import { toast } from 'sonner'
+import { z } from 'zod'
 
 import { refreshAfterRun } from '~/core/connection/refresh-after-run'
 import type { ConnectionResource } from '~/core/connection/sync'
@@ -43,7 +43,7 @@ const state = memoize((_tab: RunnerTab) =>
 const openTxIds = createWebStorageValue({
   defaultValue: [],
   key: 'runner-open-transactions',
-  schema: type('string[]'),
+  schema: z.array(z.string()),
   type: 'sessionStorage',
 })
 

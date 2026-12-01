@@ -3,10 +3,10 @@ import process from 'node:process'
 import { db } from '@tamery/db'
 import { copies, deletedRecords } from '@tamery/db/schema'
 import { resolveKeyring } from '@tamery/db/utils'
-import { Result } from 'better-result'
 import { getColumnTable, getTableName, sql } from 'drizzle-orm'
 import type { SQL } from 'drizzle-orm'
 import type { PgColumn } from 'drizzle-orm/pg-core'
+import { Effect, Result } from 'effect'
 
 const BATCH_SIZE = 500
 
@@ -55,24 +55,32 @@ export const runColumnKeyRotation = async ({
         }
 
         const reencrypted = rows.map((row) => {
-          const plaintext = Result.try(() => keyring.decrypt(row.cipher))
-
-          if (plaintext.isErr()) {
-            throw new Error(
-              `${source.label} ${row.id} does not decrypt with any key in the keyring`
+          const plaintext = Result.try(() => keyring.decrypt(row.cipher)).pipe(
+            Result.getOrThrowWith(
+              () =>
+                new Error(
+                  `${source.label} ${row.id} does not decrypt with any key in the keyring`
+                )
             )
-          }
+          )
 
-          return { ...row, newCipher: keyring.encrypt(plaintext.value) }
+          return { ...row, newCipher: keyring.encrypt(plaintext) }
         })
 
         if (!execute) {
           return rows.length + (await reencryptPage(source, last.id))
         }
 
-        // WARN: Compare-and-swap on the old ciphertext: overwriting a row rewritten since the read restores a stale value.
-        const updates = await Promise.all(
-          reencrypted.map((row) => db.execute(source.update(row)))
+        // WARN: Compare-and-swap on the old ciphertext: overwriting a row rewritten since the read restores a stale value. One update at a time per source: the pool's 10 s wait for a free client fails a queue of thousands.
+        const updates = await Effect.runPromise(
+          Effect.forEach(
+            reencrypted,
+            (row) =>
+              Effect.promise(() =>
+                db.execute<Record<string, never>>(source.update(row))
+              ),
+            { concurrency: 1 }
+          )
         )
         const updated = updates.reduce(
           (sum, { rowCount }) => sum + (rowCount ?? 0),

@@ -1,6 +1,6 @@
 import { decrypt, encrypt, parseKeyring } from '@tamery/shared/crypto-node'
-import { Result } from 'better-result'
 import { customType } from 'drizzle-orm/pg-core'
+import { Result } from 'effect'
 
 import { env } from './env'
 
@@ -12,8 +12,8 @@ export const resolveKeyring = (secrets: string) => {
     decrypt(encryptedText: string) {
       for (const secret of all) {
         const decrypted = Result.try(() => decrypt({ encryptedText, secret }))
-        if (!decrypted.isErr()) {
-          return decrypted.value
+        if (Result.isSuccess(decrypted)) {
+          return decrypted.success
         }
       }
 

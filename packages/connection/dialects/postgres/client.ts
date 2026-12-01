@@ -2,8 +2,7 @@ import { createRequire } from 'node:module'
 
 import { Dialect } from '@tamery/shared/enums/connection-type'
 import { logDriverError } from '@tamery/shared/sanitize-log'
-import { Result } from 'better-result'
-import { Effect } from 'effect'
+import { Effect, Redacted } from 'effect'
 import type { ClientConfig, PoolConfig } from 'pg'
 import type * as PgModule from 'pg'
 
@@ -51,18 +50,15 @@ export class TimedClient extends pg.Client {
 }
 
 const connect = (options: PoolConfig) =>
-  Result.tryPromise({
-    catch: (error) => error,
-    try: async () => {
-      const pool = new pg.Pool(options)
-      pool.on('error', logDriverError)
-      // WARN: A pool whose probe failed is ended here: only the returned one is released, and a dropped one keeps its socket (and SSH channel).
-      await pool.query('SELECT 1').catch(async (error: unknown) => {
-        await Promise.allSettled([pool.end()])
-        throw error
-      })
-      return pool
-    },
+  driverCall(Dialect.Postgres, async () => {
+    const pool = new pg.Pool(options)
+    pool.on('error', logDriverError)
+    // WARN: A pool whose probe failed is ended here: only the returned one is released, and a dropped one keeps its socket (and SSH channel).
+    await pool.query('SELECT 1').catch(async (error: unknown) => {
+      await Promise.allSettled([pool.end()])
+      throw error
+    })
+    return pool
   })
 
 const refusesTls = (error: unknown) =>
@@ -72,9 +68,18 @@ const refusesTls = (error: unknown) =>
 const openPool = Effect.fn(function* openPool(connectionString: string) {
   const { password, searchParams, ...config } =
     getDriverConfig(connectionString)
-  const ssl = yield* Effect.try({
+  const { ssl, tls } = yield* Effect.try({
     catch: (cause) => toDriverError(Dialect.Postgres, cause),
-    try: () => parseSSLConfig(searchParams),
+    try: () => {
+      const parsed = parseSSLConfig(searchParams)
+      return {
+        ssl: parsed,
+        tls:
+          typeof parsed === 'object'
+            ? readSSLFiles(parsed)
+            : (parsed ?? defaultSSLConfig),
+      }
+    },
   })
   const tunnel = yield* forwarding.open(Dialect.Postgres, connectionString)
   const conf: PoolConfig = {
@@ -86,24 +91,16 @@ const openPool = Effect.fn(function* openPool(connectionString: string) {
     password: () => password ?? '',
     // WARN: A database can default this off, making `\'` close a string: `readsOnly`, the tokenizer and Kysely's `sql.lit` assume it is on.
     options: '-c standard_conforming_strings=on',
-    ssl:
-      typeof ssl === 'object' ? readSSLFiles(ssl) : (ssl ?? defaultSSLConfig),
+    ssl: tls,
   }
 
-  return yield* driverCall(Dialect.Postgres, async () => {
-    const secure = await connect(conf)
-    const result =
-      ssl === undefined &&
-      (tunnel?.encrypted ?? true) &&
-      secure.isErr() &&
-      refusesTls(secure.error)
-        ? await connect({ ...conf, ssl: false })
-        : secure
-    if (result.isErr()) {
-      throw result.error
-    }
-    return result.value
-  })
+  const retriesWithoutTls = ssl === undefined && (tunnel?.encrypted ?? true)
+  return yield* connect(conf).pipe(
+    Effect.catchIf(
+      (error) => retriesWithoutTls && refusesTls(Redacted.value(error.cause)),
+      () => connect({ ...conf, ssl: false })
+    )
+  )
 })
 
 export const acquirePool = (connectionString: string) =>

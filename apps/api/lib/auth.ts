@@ -2,8 +2,9 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 
 import { drizzleAdapter } from '@better-auth/drizzle-adapter/relations-v2'
 import { getAuthenticatorName, passkey } from '@better-auth/passkey'
+import { NodeRedis } from '@effect/platform-node'
 import { compactAt } from '@tamery/ai/models'
-import { db } from '@tamery/db'
+import { db as promiseDb } from '@tamery/db'
 import { users } from '@tamery/db/schema'
 import * as schema from '@tamery/db/schema'
 import {
@@ -46,23 +47,30 @@ import {
   ownerAc,
 } from 'better-auth/plugins/organization/access'
 import { eq } from 'drizzle-orm'
-import { Effect, Schema } from 'effect'
+import { Context, Effect, Redacted, Schema } from 'effect'
 import normalizeEmail from 'validator/lib/normalizeEmail.js'
 
-import { env, nodeEnv } from '~/env'
 import { locateIp } from '~/lib/geo-ip'
-import { posthog } from '~/lib/posthog'
-import { resend, sendEmail } from '~/lib/resend'
+import { Emails } from '~/lib/resend'
 import { safeEqual } from '~/lib/safe-equal'
 import { Subscriptions } from '~/modules/billing'
 import { Workspaces } from '~/modules/workspaces'
-import { runtime } from '~/runtime'
+import { ApiConfig } from '~/platform/config'
+import { Db } from '~/platform/db'
+import { PostHog } from '~/platform/posthog'
+import { Resend } from '~/platform/resend'
+import { runtime, services } from '~/runtime'
 
-import { redis, redisMemoize } from './redis'
+const { client: redis } = Context.get(services, NodeRedis.NodeRedis)
+const emails = Context.get(services, Emails)
+const config = Context.get(services, ApiConfig)
+const posthog = Context.get(services, PostHog)
+const resend = Context.get(services, Resend)
+const db = Context.get(services, Db)
 
 const twoFactorPlugin = twoFactor({ allowPasswordless: true })
 
-const mainUrl = new URL(env.MAIN_URL)
+const mainUrl = new URL(config.MAIN_URL)
 
 const PASSKEY_EXISTS_MESSAGE =
   'This device or password manager already has a passkey for your account.'
@@ -119,14 +127,17 @@ const workspaceAccess = createAccessControl(defaultStatements)
 const providerLabels: Partial<Record<string, string>> = SOCIAL_PROVIDER_LABELS
 
 const KNOWN_DEVICES_TTL = 60 * 60 * 24 * 180
+const DESKTOP_VERSION_TTL = 60 * 60 * 24
 
 const authRequest = new AsyncLocalStorage<{ signUp: boolean }>()
 
 const findUser = (userId: string) =>
-  db.query.users.findFirst({
-    columns: { email: true, twoFactorEnabled: true },
-    where: { id: { eq: userId } },
-  })
+  runtime.runPromise(
+    db.query.users.findFirst({
+      columns: { email: true, twoFactorEnabled: true },
+      where: { id: { eq: userId } },
+    })
+  )
 
 export const sendNewSignInEmail = async ({
   ipAddress,
@@ -144,7 +155,11 @@ export const sendNewSignInEmail = async ({
     .sAdd(knownDevicesKey, `${formatBrowserName(userAgent ?? '')}|${location}`)
     .then((added) => added > 0)
     .catch(() => true)
-  await redis.expire(knownDevicesKey, KNOWN_DEVICES_TTL).catch(console.error)
+  await redis
+    .expire(knownDevicesKey, KNOWN_DEVICES_TTL)
+    .catch((error) =>
+      runtime.runSync(Effect.logError('known devices TTL not set', error))
+    )
 
   if (newUser || !isNewDevice) {
     return
@@ -156,18 +171,20 @@ export const sendNewSignInEmail = async ({
     return
   }
 
-  await sendEmail({
-    props: {
-      device: formatDeviceLabel(userAgent ?? ''),
-      ipAddress: ipAddress ?? '',
-      location,
-      signedInWithPasskey,
-      twoFactorEnabled: user.twoFactorEnabled === true,
-    },
-    subject: 'New sign-in to your Tamery account',
-    template: 'NewSignIn',
-    to: user.email,
-  })
+  await runtime.runPromise(
+    emails.send({
+      props: {
+        device: formatDeviceLabel(userAgent ?? ''),
+        ipAddress: ipAddress ?? '',
+        location,
+        signedInWithPasskey,
+        twoFactorEnabled: user.twoFactorEnabled === true,
+      },
+      subject: 'New sign-in to your Tamery account',
+      template: 'NewSignIn',
+      to: user.email,
+    })
+  )
 }
 
 const isOAuthCallback = ({ path }: { path?: string }) =>
@@ -195,7 +212,7 @@ export const auth = betterAuth({
   },
   appName: 'Tamery',
   basePath: '/auth',
-  baseURL: env.API_URL,
+  baseURL: config.API_URL,
   // WARN: Membership changes go through the workspaces procedures, which sync devices and revoke shares.
   disabledPaths: [
     '/organization/accept-invitation',
@@ -207,7 +224,8 @@ export const auth = betterAuth({
     '/organization/update',
     '/organization/update-member-role',
   ],
-  database: drizzleAdapter(db, {
+  // WARN: Better Auth's adapter awaits drizzle's promise client, a pool of its own; everything else queries through `Db`.
+  database: drizzleAdapter(promiseDb, {
     provider: 'pg',
     schema,
     usePlural: true,
@@ -228,12 +246,14 @@ export const auth = betterAuth({
 
           const provider =
             providerLabels[account.providerId] ?? account.providerId
-          await sendEmail({
-            props: { provider },
-            subject: `${provider} was connected to your Tamery account`,
-            template: 'SignInMethodLinked',
-            to: user.email,
-          })
+          await runtime.runPromise(
+            emails.send({
+              props: { provider },
+              subject: `${provider} was connected to your Tamery account`,
+              template: 'SignInMethodLinked',
+              to: user.email,
+            })
+          )
         },
       },
     },
@@ -247,9 +267,11 @@ export const auth = betterAuth({
               )
             )
           } catch (error) {
-            console.error(
-              'Failed to ensure default workspace on session create',
-              sanitizeLogData(error)
+            runtime.runSync(
+              Effect.logError(
+                'Failed to ensure default workspace on session create',
+                error
+              )
             )
           }
 
@@ -299,15 +321,17 @@ export const auth = betterAuth({
         after: async (user, context) => {
           if (context?.path.startsWith('/two-factor/')) {
             const enabled = user.twoFactorEnabled === true
-            await sendEmail({
-              props: { enabled },
-              subject: `Two-factor authentication turned ${enabled ? 'on' : 'off'}`,
-              template: 'TwoFactorChanged',
-              to: user.email,
-            })
+            await runtime.runPromise(
+              emails.send({
+                props: { enabled },
+                subject: `Two-factor authentication turned ${enabled ? 'on' : 'off'}`,
+                template: 'TwoFactorChanged',
+                to: user.email,
+              })
+            )
           }
 
-          if (nodeEnv !== 'production' || !resend) {
+          if (config.NODE_ENV !== 'production' || !resend) {
             return
           }
 
@@ -338,15 +362,18 @@ export const auth = betterAuth({
       const { session } = ctx.context.session
 
       if (desktopVersion) {
-        const { userId } = session
-        await redisMemoize(async () => {
-          await db
-            .update(users)
-            .set({
-              desktopVersion,
-            })
-            .where(eq(users.id, userId))
-        }, `desktop-version:${userId}`)
+        const key = `desktop-version:${session.userId}`
+        if (!(await redis.exists(key))) {
+          await runtime.runPromise(
+            db
+              .update(users)
+              .set({ desktopVersion })
+              .where(eq(users.id, session.userId))
+          )
+          await redis.set(key, '1', {
+            expiration: { type: 'EX', value: DESKTOP_VERSION_TTL },
+          })
+        }
       }
     }),
   },
@@ -363,18 +390,20 @@ export const auth = betterAuth({
 
       const text = JSON.stringify(sanitizeLogData(error), null, 2)
 
-      if (env.ALERTS_EMAIL) {
-        await sendEmail({
-          props: {
-            service: 'Better Auth',
-            text,
-          },
-          subject: 'Alert from Better Auth',
-          template: 'Alert',
-          to: env.ALERTS_EMAIL,
-        })
+      if (config.ALERTS_EMAIL) {
+        await runtime.runPromise(
+          emails.send({
+            props: {
+              service: 'Better Auth',
+              text,
+            },
+            subject: 'Alert from Better Auth',
+            template: 'Alert',
+            to: config.ALERTS_EMAIL,
+          })
+        )
       } else {
-        console.error('Alert from Better Auth', { text })
+        runtime.runSync(Effect.logError('Alert from Better Auth', { text }))
       }
     },
   },
@@ -425,12 +454,12 @@ export const auth = betterAuth({
               }
 
               const { pathname, search } = new URL(
-                ctx.context.responseHeaders?.get('location') ?? env.MAIN_URL
+                ctx.context.responseHeaders?.get('location') ?? config.MAIN_URL
               )
 
               return Promise.reject(
                 ctx.redirect(
-                  `${env.MAIN_URL}/two-factor?redirectPath=${encodeURIComponent(pathname + search)}`
+                  `${config.MAIN_URL}/two-factor?redirectPath=${encodeURIComponent(pathname + search)}`
                 )
               )
             }),
@@ -444,11 +473,13 @@ export const auth = betterAuth({
                 return
               }
 
-              await sendEmail({
-                subject: 'Your Tamery backup codes were regenerated',
-                template: 'BackupCodesRegenerated',
-                to: user.email,
-              })
+              await runtime.runPromise(
+                emails.send({
+                  subject: 'Your Tamery backup codes were regenerated',
+                  template: 'BackupCodesRegenerated',
+                  to: user.email,
+                })
+              )
             }),
             matcher: (context: { path?: string }) =>
               context.path === '/two-factor/generate-backup-codes',
@@ -481,12 +512,14 @@ export const auth = betterAuth({
               const session = await getSessionFromCtx(ctx)
 
               if (session) {
-                await sendEmail({
-                  subject:
-                    'An authenticator app was added to your Tamery account',
-                  template: 'AuthenticatorAdded',
-                  to: session.user.email,
-                })
+                await runtime.runPromise(
+                  emails.send({
+                    subject:
+                      'An authenticator app was added to your Tamery account',
+                    template: 'AuthenticatorAdded',
+                    to: session.user.email,
+                  })
+                )
               }
             }),
             matcher: (context: { path?: string }) =>
@@ -497,12 +530,14 @@ export const auth = betterAuth({
     },
     emailOTP({
       sendVerificationOTP: async ({ email, otp }) => {
-        await sendEmail({
-          props: { code: otp },
-          subject: `${otp} is your Tamery code`,
-          template: 'SignInCode',
-          to: email,
-        })
+        await runtime.runPromise(
+          emails.send({
+            props: { code: otp },
+            subject: `${otp} is your Tamery code`,
+            template: 'SignInCode',
+            to: email,
+          })
+        )
       },
     }),
     organization({
@@ -510,10 +545,12 @@ export const auth = betterAuth({
       disableOrganizationDeletion: true,
       organizationHooks: {
         beforeCreateInvitation: async ({ organization: workspace }) => {
-          const row = await db.query.workspaces.findFirst({
-            columns: { metadata: true },
-            where: { id: { eq: workspace.id } },
-          })
+          const row = await runtime.runPromise(
+            db.query.workspaces.findFirst({
+              columns: { metadata: true },
+              where: { id: { eq: workspace.id } },
+            })
+          )
 
           if (row && isDefaultWorkspaceMetadata(row.metadata)) {
             throw APIError.from('FORBIDDEN', {
@@ -560,17 +597,19 @@ export const auth = betterAuth({
         organization: workspace,
         role,
       }) => {
-        await sendEmail({
-          props: {
-            inviterName: inviter.user.name,
-            role: invitableRole.assert(role),
-            url: `${env.MAIN_URL}/invitation/${id}`,
-            workspaceName: workspace.name,
-          },
-          subject: `${inviter.user.name} invited you to ${workspace.name} on Tamery`,
-          template: 'WorkspaceInvitation',
-          to: email,
-        })
+        await runtime.runPromise(
+          emails.send({
+            props: {
+              inviterName: inviter.user.name,
+              role: invitableRole.parse(role),
+              url: `${config.MAIN_URL}/invitation/${id}`,
+              workspaceName: workspace.name,
+            },
+            subject: `${inviter.user.name} invited you to ${workspace.name} on Tamery`,
+            template: 'WorkspaceInvitation',
+            to: email,
+          })
+        )
       },
     }),
     {
@@ -656,11 +695,13 @@ export const auth = betterAuth({
                 return
               }
 
-              await sendEmail({
-                subject: 'A passkey was added to your Tamery account',
-                template: 'PasskeyAdded',
-                to: user.email,
-              })
+              await runtime.runPromise(
+                emails.send({
+                  subject: 'A passkey was added to your Tamery account',
+                  template: 'PasskeyAdded',
+                  to: user.email,
+                })
+              )
             }),
             matcher: (context: { path?: string }) =>
               context.path === '/passkey/verify-registration',
@@ -677,25 +718,29 @@ export const auth = betterAuth({
       '/get-session': (request, rule) =>
         safeEqual(
           request.headers.get('x-proxy-token') ?? '',
-          env.PROXY_SHARED_SECRET
+          Redacted.value(config.PROXY_SHARED_SECRET)
         )
           ? false
           : rule,
     },
   },
-  secret: env.BETTER_AUTH_SECRET,
+  secret: Redacted.value(config.BETTER_AUTH_SECRET),
   socialProviders: {
     github: {
-      clientId: env.GITHUB_CLIENT_ID ?? '',
-      clientSecret: env.GITHUB_CLIENT_SECRET ?? '',
-      enabled: !!env.GITHUB_CLIENT_ID && !!env.GITHUB_CLIENT_SECRET,
+      clientId: config.GITHUB_CLIENT_ID ?? '',
+      clientSecret: config.GITHUB_CLIENT_SECRET
+        ? Redacted.value(config.GITHUB_CLIENT_SECRET)
+        : '',
+      enabled: !!config.GITHUB_CLIENT_ID && !!config.GITHUB_CLIENT_SECRET,
     },
     google: {
-      clientId: env.GOOGLE_CLIENT_ID ?? '',
-      clientSecret: env.GOOGLE_CLIENT_SECRET ?? '',
+      clientId: config.GOOGLE_CLIENT_ID ?? '',
+      clientSecret: config.GOOGLE_CLIENT_SECRET
+        ? Redacted.value(config.GOOGLE_CLIENT_SECRET)
+        : '',
       // WARN: An ID token signs in without the OAuth callback, where the TOTP challenge hooks in.
       disableIdTokenSignIn: true,
-      enabled: !!env.GOOGLE_CLIENT_ID && !!env.GOOGLE_CLIENT_SECRET,
+      enabled: !!config.GOOGLE_CLIENT_ID && !!config.GOOGLE_CLIENT_SECRET,
       prompt: 'select_account',
     },
   },
@@ -703,7 +748,7 @@ export const auth = betterAuth({
     ORIGINS.site,
     ORIGINS.web,
     'file://',
-    ...(nodeEnv === 'development'
+    ...(config.NODE_ENV === 'development'
       ? ['http://localhost:*', 'https://*.local.tamery.app']
       : []),
   ],
@@ -731,11 +776,13 @@ export const auth = betterAuth({
     deleteUser: {
       afterDelete: async (user) => {
         await Promise.all([
-          sendEmail({
-            subject: 'Your Tamery account was deleted',
-            template: 'AccountDeleted',
-            to: user.email,
-          }),
+          runtime.runPromise(
+            emails.send({
+              subject: 'Your Tamery account was deleted',
+              template: 'AccountDeleted',
+              to: user.email,
+            })
+          ),
           resend?.contacts.remove({ email: user.email }),
         ])
       },

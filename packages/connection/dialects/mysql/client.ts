@@ -1,8 +1,7 @@
 import { createRequire } from 'node:module'
 
 import { Dialect } from '@tamery/shared/enums/connection-type'
-import { Result } from 'better-result'
-import { Effect } from 'effect'
+import { Effect, Redacted } from 'effect'
 import type { PoolOptions } from 'mysql2'
 import type * as mysql2Promise from 'mysql2/promise'
 
@@ -19,17 +18,14 @@ export const mysql2 = createRequire(import.meta.url)(
 ) as typeof mysql2Promise
 
 const connect = (conf: PoolOptions) =>
-  Result.tryPromise({
-    catch: (error) => error,
-    try: async () => {
-      const pool = mysql2.createPool(conf)
-      // WARN: A pool whose probe failed is ended here: only the returned one is released, and a dropped one keeps its socket (and SSH channel).
-      await pool.query('SELECT 1').catch(async (error: unknown) => {
-        await Promise.allSettled([pool.end()])
-        throw error
-      })
-      return { conf, pool }
-    },
+  driverCall(Dialect.MySQL, async () => {
+    const pool = mysql2.createPool(conf)
+    // WARN: A pool whose probe failed is ended here: only the returned one is released, and a dropped one keeps its socket (and SSH channel).
+    await pool.query('SELECT 1').catch(async (error: unknown) => {
+      await Promise.allSettled([pool.end()])
+      throw error
+    })
+    return { conf, pool }
   })
 
 const refusesTls = (error: unknown) =>
@@ -39,9 +35,18 @@ const refusesTls = (error: unknown) =>
 
 const openPool = Effect.fn(function* openPool(connectionString: string) {
   const { searchParams, ...config } = getDriverConfig(connectionString)
-  const ssl = yield* Effect.try({
+  const { ssl, tls } = yield* Effect.try({
     catch: (cause) => toDriverError(Dialect.MySQL, cause),
-    try: () => parseSSLConfig(searchParams),
+    try: () => {
+      const parsed = parseSSLConfig(searchParams)
+      return {
+        ssl: parsed,
+        tls:
+          parsed === false
+            ? undefined
+            : readSSLFiles(parsed ?? defaultSSLConfig),
+      }
+    },
   })
   const tunnel = yield* forwarding.open(Dialect.MySQL, connectionString)
   const conf: PoolOptions = {
@@ -51,23 +56,16 @@ const openPool = Effect.fn(function* openPool(connectionString: string) {
     connectionLimit: 1,
     dateStrings: true,
     supportBigNumbers: true,
-    ...(ssl !== false && { ssl: readSSLFiles(ssl ?? defaultSSLConfig) }),
+    ...(tls && { ssl: tls }),
   }
 
-  return yield* driverCall(Dialect.MySQL, async () => {
-    const secure = await connect(conf)
-    const result =
-      ssl === undefined &&
-      (tunnel?.encrypted ?? true) &&
-      secure.isErr() &&
-      refusesTls(secure.error)
-        ? await connect({ ...conf, ssl: undefined })
-        : secure
-    if (result.isErr()) {
-      throw result.error
-    }
-    return result.value
-  })
+  const retriesWithoutTls = ssl === undefined && (tunnel?.encrypted ?? true)
+  return yield* connect(conf).pipe(
+    Effect.catchIf(
+      (error) => retriesWithoutTls && refusesTls(Redacted.value(error.cause)),
+      () => connect({ ...conf, ssl: undefined })
+    )
+  )
 })
 
 export const makePools = perConnection((connectionString) =>

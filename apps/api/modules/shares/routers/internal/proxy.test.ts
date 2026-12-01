@@ -1,15 +1,17 @@
+import { beforeEach, expect, mock, test } from 'bun:test'
+
 import '@orpc/effect/extensions/effect'
 import '@orpc/effect/extensions/schema'
-import { beforeEach, expect, mock, test } from 'bun:test'
 import process from 'node:process'
 
+import { NodeRedis } from '@effect/platform-node'
 import { call, os } from '@orpc/server'
 import { SyncType } from '@tamery/shared/enums/sync-type'
-import { Context as EffectContext, Effect } from 'effect'
+import { Context as EffectContext, Effect, Redacted } from 'effect'
 
 import type { Context } from '~/orpc/context'
+import { ApiConfig } from '~/platform/config'
 import { Db } from '~/platform/db'
-import { Redis } from '~/platform/redis'
 import { Stripe } from '~/platform/stripe'
 
 const storedDefaults = () => ({
@@ -30,10 +32,10 @@ const connection = () => ({
 })
 const db = {
   query: {
-    connections: { findFirst: () => Promise.resolve(connection()) },
+    connections: { findFirst: () => Effect.succeed(connection()) },
     connectionsResources: {
       findFirst: () =>
-        Promise.resolve({ connection: connection(), name: 'other database' }),
+        Effect.succeed({ connection: connection(), name: 'other database' }),
     },
   },
 }
@@ -43,7 +45,6 @@ Object.assign(process.env, {
   ENCRYPTION_SECRET: 'test-encryption-secret-of-32-chars',
   USER_KEY_SECRET: 'test-user-key-secret-of-32-chars',
 })
-mock.module('~/env', () => ({ env: { PROXY_SHARED_SECRET: 'secret' } }))
 const orpc = os.$context<Context>()
 mock.module('~/orpc', () => ({
   authMiddleware: orpc.middleware(({ next }) =>
@@ -66,14 +67,17 @@ const resolve = (
       addLogData: mock(),
       clientId: undefined,
       'effect/context': EffectContext.make(Stripe, null).pipe(
-        EffectContext.add(Redis, {} as never),
+        EffectContext.add(NodeRedis.NodeRedis, {} as never),
+        EffectContext.add(ApiConfig, {
+          PROXY_SHARED_SECRET: Redacted.make('secret'),
+        } as never),
         EffectContext.add(EncryptionKeys, {
           decrypt: () => Effect.succeed(stored.connectionString),
         } as never),
         EffectContext.add(Db, {
-          transaction: (run) => run,
-          use: (query) => Effect.promise(() => query(db as never)),
-        })
+          ...db,
+          transaction: (run: () => unknown) => run(),
+        } as never)
       ) as Context['effect/context'],
       headers: new Headers({ 'x-proxy-token': 'secret' }),
       isAppOutdated: false,

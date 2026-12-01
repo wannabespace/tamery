@@ -1,5 +1,5 @@
 import { hexToBytes } from '@tamery/shared/value-text'
-import { Result } from 'better-result'
+import { Result } from 'effect'
 
 import { getValueForEditor } from '~/core/connection/utils'
 
@@ -103,13 +103,10 @@ export const createJsonTransformer = (): ValueTransformer<unknown> => ({
     value === null || value === undefined ? '' : JSON.stringify(value, null, 2)
   ),
   toConnection: {
-    fromRaw: (raw) => {
-      const parsed = Result.try(() => JSON.parse(raw))
-      if (parsed.isErr()) {
-        throw new Error('Invalid JSON')
-      }
-      return parsed.value
-    },
+    fromRaw: (raw) =>
+      Result.try(() => JSON.parse(raw)).pipe(
+        Result.getOrThrowWith(() => new Error('Invalid JSON'))
+      ),
     fromUI: (value) => value,
   },
 })

@@ -1,13 +1,14 @@
 import type { ColumnKind } from '@tamery/shared/column-kind'
 import type { Dialect } from '@tamery/shared/enums/connection-type'
 import { format, isValid, parseISO } from 'date-fns'
+import type { z } from 'zod'
 
 import { getCapabilities } from '~/core/catalog/capabilities'
 import type { columnType } from '~/core/queries/tables/columns'
 
 export interface Column extends Partial<
   Pick<
-    typeof columnType.infer,
+    z.infer<typeof columnType>,
     'attributes' | 'collation' | 'comment' | 'declaredType'
   >
 > {
@@ -105,7 +106,7 @@ export const rowSelectId = (rowIndex: number) => `row-select-${rowIndex}`
 
 export const getColumnUiType = (
   dialect: Dialect,
-  column: typeof columnType.infer
+  column: z.infer<typeof columnType>
 ): Column['uiType'] => {
   if (column.isArray) {
     return 'list'

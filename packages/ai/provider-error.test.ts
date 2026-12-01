@@ -1,13 +1,21 @@
-import { afterAll, beforeEach, expect, it, spyOn } from 'bun:test'
+import { expect, it } from 'bun:test'
 
 import { APICallError, RetryError } from 'ai'
+import { Effect, Logger } from 'effect'
 
 import { logProviderError } from './provider-error'
 
-const consoleError = spyOn(console, 'error').mockImplementation(() => {})
-
-beforeEach(() => consoleError.mockClear())
-afterAll(() => consoleError.mockRestore())
+const logged = (operation: string, error: unknown) => {
+  const messages: unknown[] = []
+  Effect.runSync(
+    logProviderError(operation, error).pipe(
+      Effect.provide(
+        Logger.layer([Logger.make(({ message }) => messages.push(message))])
+      )
+    )
+  )
+  return messages
+}
 
 const callError = new APICallError({
   message: 'hunter2 in the message',
@@ -28,17 +36,13 @@ it.each([
     }),
   ],
 ])('logs the status of %s and none of its content', (_, error) => {
-  logProviderError('chat stream', error)
-
-  expect(consoleError.mock.calls).toEqual([
+  expect(logged('chat stream', error)).toEqual([
     ['chat stream failed', { status: 429, type: 'AI_APICallError' }],
   ])
 })
 
 it("tells our own bug from a provider's refusal", () => {
-  logProviderError('chat stream', new TypeError('hunter2'))
-
-  expect(consoleError.mock.calls).toEqual([
+  expect(logged('chat stream', new TypeError('hunter2'))).toEqual([
     ['chat stream failed', { status: null, type: 'TypeError' }],
   ])
 })

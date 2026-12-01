@@ -3,18 +3,17 @@ import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 
 import { ConnectionType } from '@tamery/shared/enums/connection-type'
-import { type } from 'arktype'
-import { Effect } from 'effect'
+import { Effect, Schema } from 'effect'
 
 import type { Finder } from './local-database'
 import { parse, validEntries } from './local-database'
 
-const serverSchema = type({
-  host: 'string | null',
-  maintenance_db: 'string | null',
-  name: 'string',
-  port: 'number | null',
-  username: 'string | null',
+const serverSchema = Schema.Struct({
+  host: Schema.NullOr(Schema.String),
+  maintenance_db: Schema.NullOr(Schema.String),
+  name: Schema.String,
+  port: Schema.NullOr(Schema.Number),
+  username: Schema.NullOr(Schema.String),
 })
 
 export const pgAdmin: Finder = {

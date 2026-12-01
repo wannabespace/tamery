@@ -1,5 +1,5 @@
 import { createFileRoute, getRouteApi, notFound } from '@tanstack/react-router'
-import { type } from 'arktype'
+import { z } from 'zod'
 
 import { settingsSections } from '~/core/settings/sections'
 
@@ -20,8 +20,8 @@ export const Route = createFileRoute('/_protected/settings/$section')({
     return section
   },
   component: SettingsSectionPage,
-  validateSearch: type({
-    'connect?': '"github" | "google"',
-    'error?': 'string',
+  validateSearch: z.object({
+    connect: z.enum(['github', 'google']).optional(),
+    error: z.string().optional(),
   }),
 })

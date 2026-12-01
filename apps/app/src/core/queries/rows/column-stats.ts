@@ -2,19 +2,19 @@ import type { ColumnTypes } from '@tamery/connection/queries/value-binding'
 import { filterSpellings } from '@tamery/connection/queries/value-binding'
 import type { ActiveFilter, FilterSpelling } from '@tamery/shared/filters'
 import { toKyselyFilter } from '@tamery/shared/filters'
-import { type } from 'arktype'
 import type { Kysely } from 'kysely'
+import { z } from 'zod'
 
 import { createQuery } from '~/core/runtime/query'
 
 import { fromMongodbDocument, mongodbMatch } from './shape'
 
-const count = type('number | string | bigint').pipe(Number)
+const count = z.union([z.number(), z.string(), z.bigint()]).transform(Number)
 
-const statsType = type({
+const statsType = z.object({
   filled: count,
-  'max?': 'unknown',
-  'min?': 'unknown',
+  max: z.unknown().optional(),
+  min: z.unknown().optional(),
   total: count,
   unique: count,
 })

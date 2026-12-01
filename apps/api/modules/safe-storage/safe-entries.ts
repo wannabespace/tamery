@@ -10,38 +10,28 @@ const make = Effect.gen(function* makeSafeEntries() {
 
   return {
     list: (userId: string) =>
-      db.use((query) =>
-        query
-          .select({ createdAt: safeEntries.createdAt, name: safeEntries.name })
-          .from(safeEntries)
-          .where(eq(safeEntries.userId, userId))
-          .orderBy(asc(safeEntries.name))
-      ),
+      db
+        .select({ createdAt: safeEntries.createdAt, name: safeEntries.name })
+        .from(safeEntries)
+        .where(eq(safeEntries.userId, userId))
+        .orderBy(asc(safeEntries.name)),
     remove: (userId: string, name: string) =>
-      db.use((query) =>
-        query
-          .delete(safeEntries)
-          .where(
-            and(eq(safeEntries.userId, userId), eq(safeEntries.name, name))
-          )
-      ),
+      db
+        .delete(safeEntries)
+        .where(and(eq(safeEntries.userId, userId), eq(safeEntries.name, name))),
     set: (userId: string, { name, value }: SafeEntry) =>
-      db.use((query) =>
-        query
-          .insert(safeEntries)
-          .values({ name, userId, value })
-          .onConflictDoUpdate({
-            set: { value },
-            target: [safeEntries.userId, safeEntries.name],
-          })
-      ),
+      db
+        .insert(safeEntries)
+        .values({ name, userId, value })
+        .onConflictDoUpdate({
+          set: { value },
+          target: [safeEntries.userId, safeEntries.name],
+        }),
     values: (userId: string) =>
-      db.use((query): Promise<SafeEntry[]> =>
-        query
-          .select({ name: safeEntries.name, value: safeEntries.value })
-          .from(safeEntries)
-          .where(eq(safeEntries.userId, userId))
-      ),
+      db
+        .select({ name: safeEntries.name, value: safeEntries.value })
+        .from(safeEntries)
+        .where(eq(safeEntries.userId, userId)),
   }
 })
 

@@ -106,7 +106,7 @@ const referenceLabelsQueryOptions = ({
   label: string
   referenced: RowsQueryProps['columns']
 }) => ({
-  queryFn: async () => {
+  queryFn: async ({ signal }: { signal: AbortSignal }) => {
     const found = await runtime.runPromise(
       resourceRowsQuery({
         columns: referenced,
@@ -118,7 +118,8 @@ const referenceLabelsQueryOptions = ({
         schema: foreign.schema,
         select: [foreign.column, label],
         table: foreign.table,
-      }).runOn(connectionResource)
+      }).runOn(connectionResource),
+      { signal }
     )
     return [
       id,

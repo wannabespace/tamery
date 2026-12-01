@@ -1,5 +1,5 @@
-import { Result } from 'better-result'
-import JSON5 from 'json5'
+import { Result } from 'effect'
+import { Json5 } from 'effect/encoding'
 
 import { partsOfVariables } from './env'
 import { mergeParts } from './parts'
@@ -58,14 +58,12 @@ export const guessJson = (text: string): DatabaseGuess | null => {
   if (!/^[{[]/u.test(literal)) {
     return null
   }
-  const object = Result.try(() =>
-    JSON5.parse(
-      literal
-        .replace(/;\s*$/u, '')
-        .replaceAll(/process\.env\.\w+\s*(?:\|\||\?\?)\s*/gu, '')
-        .replaceAll(/process\.env\.\w+/gu, 'null')
-    )
-  ).unwrapOr(null)
+  const object = Json5.parse(
+    literal
+      .replace(/;\s*$/u, '')
+      .replaceAll(/process\.env\.\w+\s*(?:\|\||\?\?)\s*/gu, '')
+      .replaceAll(/process\.env\.\w+/gu, 'null')
+  ).pipe(Result.getOrNull)
   let fallback: GuessedParts | null = null
   const visit = (
     value: unknown,

@@ -19,17 +19,17 @@ export const PasswordForm = () => {
   const errorId = useId()
   const [error, submit, pending] = useActionState(
     async (_previous: string | null, form: FormData) => {
-      const unlocked = await unlockShare({
+      const failure = await unlockShare({
         id: shareId,
         password: String(form.get('password')),
       })
-      void posthog.capture('share_unlocked', { success: unlocked.isOk() })
-      if (unlocked.isOk()) {
+      void posthog.capture('share_unlocked', { success: failure === null })
+      if (failure === null) {
         await router.invalidate()
         return null
       }
       input.current?.focus()
-      return unlocked.error
+      return failure
     },
     null
   )

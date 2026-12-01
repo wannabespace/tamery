@@ -1,25 +1,25 @@
 import { POSTHOG_API_HOST, POSTHOG_UI_HOST } from '@tamery/shared/posthog'
-import { type } from 'arktype'
 import type { PostHog } from 'posthog-js'
 import { createWebStorageValue } from 'seitu/web'
+import { z } from 'zod'
 
 export const ANALYTICS_STORAGE_KEY = 'analytics-enabled'
 
 export const analyticsStore = createWebStorageValue({
   defaultValue: true,
   key: ANALYTICS_STORAGE_KEY,
-  schema: type('boolean'),
+  schema: z.boolean(),
   type: 'localStorage',
 })
 
 let instance: Promise<PostHog> | null = null
 let identity: Parameters<PostHog['identify']> | null = null
 
-const uuid = type('string.uuid')
+const uuid = z.uuid()
 
 const normalizeSegment = (segment: string) => {
   const [kind = segment] = segment.split(':')
-  return uuid.allows(segment) ? ':id' : kind
+  return uuid.safeParse(segment).success ? ':id' : kind
 }
 
 export const getAppProperties = () => ({

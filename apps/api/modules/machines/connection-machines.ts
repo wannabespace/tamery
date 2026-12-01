@@ -28,33 +28,26 @@ const make = Effect.gen(function* makeConnectionMachines() {
         'createdAt' | 'updatedAt' | 'userId'
       >
     ) {
-      const [connection] = yield* db.use((query) =>
-        query
-          .select({ id: connections.id })
-          .from(connections)
-          .where(
-            and(
-              eq(connections.id, input.connectionId),
-              inMemberWorkspace(userId)(connections)
-            )
+      const [connection] = yield* db
+        .select({ id: connections.id })
+        .from(connections)
+        .where(
+          and(
+            eq(connections.id, input.connectionId),
+            inMemberWorkspace(userId)(connections)
           )
-      )
+        )
       if (!(connection && (yield* canRunOn(userId, input.machineId)))) {
         return null
       }
-      const [row] = yield* db.use((query) =>
-        query
-          .insert(connectionMachines)
-          .values({ ...input, userId })
-          .onConflictDoUpdate({
-            set: { machineId: input.machineId, updatedAt: new Date() },
-            target: [
-              connectionMachines.userId,
-              connectionMachines.connectionId,
-            ],
-          })
-          .returning()
-      )
+      const [row] = yield* db
+        .insert(connectionMachines)
+        .values({ ...input, userId })
+        .onConflictDoUpdate({
+          set: { machineId: input.machineId, updatedAt: new Date() },
+          target: [connectionMachines.userId, connectionMachines.connectionId],
+        })
+        .returning()
       if (!row) {
         return yield* Effect.die(
           new Error('Failed to set the connection machine')
@@ -63,16 +56,14 @@ const make = Effect.gen(function* makeConnectionMachines() {
       return row
     }),
     remove: (userId: string, id: string) =>
-      db.use((query) =>
-        query
-          .delete(connectionMachines)
-          .where(
-            and(
-              eq(connectionMachines.userId, userId),
-              eq(connectionMachines.id, id)
-            )
+      db
+        .delete(connectionMachines)
+        .where(
+          and(
+            eq(connectionMachines.userId, userId),
+            eq(connectionMachines.id, id)
           )
-      ),
+        ),
     update: Effect.fn(function* update(
       userId: string,
       input: { id: string; machineId: ConnectionMachineId }
@@ -80,18 +71,16 @@ const make = Effect.gen(function* makeConnectionMachines() {
       if (!(yield* canRunOn(userId, input.machineId))) {
         return null
       }
-      const [updated] = yield* db.use((query) =>
-        query
-          .update(connectionMachines)
-          .set({ machineId: input.machineId, updatedAt: new Date() })
-          .where(
-            and(
-              eq(connectionMachines.id, input.id),
-              eq(connectionMachines.userId, userId)
-            )
+      const [updated] = yield* db
+        .update(connectionMachines)
+        .set({ machineId: input.machineId, updatedAt: new Date() })
+        .where(
+          and(
+            eq(connectionMachines.id, input.id),
+            eq(connectionMachines.userId, userId)
           )
-          .returning()
-      )
+        )
+        .returning()
       return updated ?? null
     }),
   }

@@ -1,6 +1,6 @@
 import { connectionsInsertSchema } from '@tamery/db/schema'
-import { type } from 'arktype'
 import { Effect } from 'effect'
+import { z } from 'zod'
 
 import { authMiddleware, orpc } from '~/orpc'
 
@@ -10,8 +10,8 @@ export const create = orpc
   .use(authMiddleware)
   .input(
     connectionsInsertSchema
-      .omit('userId', 'workspaceId', 'updatedAt')
-      .merge(type({ id: 'string.uuid.v7', 'workspaceId?': 'string | null' }))
+      .omit({ updatedAt: true, userId: true, workspaceId: true })
+      .extend({ id: z.uuidv7(), workspaceId: z.string().nullable().optional() })
   )
   .errors({ FORBIDDEN: {} })
   .effect(function* createHandler({ context, input }) {

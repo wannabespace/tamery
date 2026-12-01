@@ -1,11 +1,11 @@
-import { type } from 'arktype'
 import type { Kysely } from 'kysely'
+import { z } from 'zod'
 
 import { createQuery } from '~/core/runtime/query'
 
 import { fromMongodbDocument } from './shape'
 
-const distinctType = type('Record<string, unknown>[]')
+const distinctType = z.array(z.record(z.string(), z.unknown()))
 
 const DISTINCT_LIMIT = 1000
 

@@ -16,7 +16,7 @@ import {
 export const syncedColumns = omit(getColumns(connections), ['connectionString'])
 
 export const connectionsOutput = createSyncOutputSchema(
-  connectionsSelectSchema.omit('connectionString')
+  connectionsSelectSchema.omit({ connectionString: true })
 )
 
 export const connectionsPublisher = createSyncPublisher(

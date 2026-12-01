@@ -3,6 +3,7 @@ import { describe, expect, it } from 'bun:test'
 import { ConnectionType } from '@tamery/shared/enums/connection-type'
 
 import { guessConnection } from './index'
+import { guessJson } from './json'
 
 const PARTS = {
   database: 'app',
@@ -124,5 +125,49 @@ describe('guessConnection — JSON', () => {
       type: ConnectionType.Postgres,
       user: 'me',
     })
+  })
+
+  it('reads VS Code settings with comments and trailing commas', () => {
+    expect(
+      guessConnection(`{
+  // Workspace settings
+  "editor.tabSize": 2,
+  "sqltools.connections": [
+    {
+      "name": "prod",
+      "driver": "PostgreSQL",
+      "server": "db.acme.io",
+      "port": 5432,
+      "database": "app",
+      "username": "me",
+      "password": "pw", /* kept locally */
+    },
+  ],
+}`)?.parts
+    ).toStrictEqual(PARTS)
+  })
+
+  it('reads JSON5 numbers and escaped quotes of a knexfile', () => {
+    expect(
+      guessConnection(`export default {
+  client: 'pg',
+  pool: { min: +0, max: Infinity, idleTimeoutMillis: NaN },
+  connection: {
+    host: 'db.acme.io',
+    port: 0x1538,
+    user: 'me',
+    password: 'p"w\\'d',
+    database: 'app',
+  },
+};`)?.parts
+    ).toStrictEqual({ ...PARTS, password: `p"w'd` })
+  })
+
+  it.each([
+    ['a function call', "{ host: getHost(), port: 5432, user: 'me' }"],
+    ['a template literal', "{ host: `db.acme.io`, port: 5432, user: 'me' }"],
+    ['an unterminated object', "{ host: 'db.acme.io', port: 5432"],
+  ])('finds nothing in an object literal with %s', (_, text) => {
+    expect(guessJson(text)).toBeNull()
   })
 })

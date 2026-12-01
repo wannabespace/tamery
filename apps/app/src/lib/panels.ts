@@ -1,9 +1,9 @@
-import { type } from 'arktype'
 import { memoize } from 'memoza'
 import type { ComponentType } from 'react'
 import { useEffect } from 'react'
 import type { WebStorageValue } from 'seitu/web'
 import { createWebStorageValue } from 'seitu/web'
+import { z } from 'zod'
 
 import { SHELL_LAYOUT_KEY } from '~/lib/constants'
 import { navigatorPanel } from '~/modules/navigator/panel'
@@ -27,7 +27,7 @@ export const panelSize = memoize(
     createWebStorageValue({
       defaultValue: panel.defaultSize,
       key: `panel-size-${panel.id}`,
-      schema: type('number'),
+      schema: z.number(),
       type: 'localStorage',
     }),
   { cacheKey: (panel) => panel.id }

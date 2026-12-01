@@ -42,7 +42,7 @@ Types come from `MachineRouter`, never a copy.
 - Pair only with a listed machine whose `hello` `id` matches. URLs: `https://` without userinfo or `http://127.0.0.1`, never `localhost` (may hit `::1`).
 - The registry is a list, never a pairing; removing a machine keeps its `connection_machines` rows.
 - **A pairing is stored only after Tamery vouches** (`OTHER_ACCOUNT` proves nothing): each side attests a nonce with its own sign-in, kept only if `account.machine.verify` confirms the same user for the same machine URL (a relay never matches). Before that only label (control characters stripped), user id and nonces reach the machine.
-- **The machine proves itself before any secret leaves**: every paired call needs a fresh `hello` proof, the only status gate. Requests omit credentials, refuse redirects, never carry the account bearer. A newer feature checks its own protocol constant, never raises `MIN_MACHINE_PROTOCOL`. The update command comes from `MACHINE_INSTALL_COMMANDS`, never the machine.
+- **The machine proves itself before any secret leaves**: every paired call needs a fresh `hello` proof, the only status gate. Requests omit credentials, refuse redirects, never carry the account bearer. A machine below `MACHINE_PROTOCOL` is outdated: `ensureConnected` refuses every call to it until it updates, and no feature keeps an older protocol working. Bump `MACHINE_PROTOCOL` with any machine router change an older machine cannot serve. The update command comes from `MACHINE_INSTALL_COMMANDS`, never the machine.
 - **Runs on is per user**, read only as `RunsOn`; `writeRunsOn` never drops the other app's choice. Desktop offers Cloud only where `isReachableFromWeb` holds.
 - Never fall back: an unreachable target fails the call; a run keeps its starting target.
 - **Runs on** writes its row in its own `mutateOffline` after the save (a refusal never undoes it) and offers only listed machines: a pairing is a credential, never a route.
@@ -57,7 +57,7 @@ Types come from `MachineRouter`, never a copy.
 - Main refuses a start, **Turn on** or address save with a signed-out token; only the recorded account changes the address, and with none, nobody can. Approval defaults to Don't Allow.
 - Renderer calls to machines go through main's `machine.fetch` (`Origin: null`), only to a machine RPC URL.
 - Electron hardening stays: `fuses` off, exit on remote-debugging switches, no navigation off the app, IPC refuses outside frames (`isAppUrl`), sandboxed renderers, an `electron`-only preload, web permissions denied except clipboard and the app page's audio-only microphone (`restrictPermissions`).
-- **Your agent (ACP)** runs from main only: its command list stays on the device and changes only through `addAgent`'s native confirmation; only its id, name and model family reach the account, as an AI provider row. Permission asks answer once-only options, never an always one, and wait for the user even on Auto. Its env drops nothing but `ELECTRON_*`, so never add a Tamery secret to it; its MCP header carries a token `lendToken` revokes with its session, never the saved one. Its turns save through `chats.saveAgentTurn`, which takes only the user's own agent provider row and never pays for AI.
+- **Your agent (ACP)** runs from main only: its command list stays on the device, changed only via `addAgent`'s native confirmation; only its id, name and model family reach the account, as an AI provider row. Permission asks offer once-only options and wait even on Auto. Its env drops only `ELECTRON_*`: never add a Tamery secret to it. Its MCP header holds a token `lendToken` revokes with its session, never the saved one. `chats.saveAgentTurn` saves its turns, takes only the user's own agent provider row and never pays for AI.
 
 ## Device key
 
@@ -91,25 +91,25 @@ Types come from `MachineRouter`, never a copy.
 ## Secrets and environment
 
 - Workspace keys live in `workspace_encryption_keys` wrapped by `USER_KEY_SECRET`, other encrypted columns by `ENCRYPTION_SECRET`, never plaintext; local strings use the Device key.
-- **Logs go through `sanitizeLogData`**, driver `error` events through `logDriverError`, never a bare `console.error` (pg-pool's client prints its `password`). Better Auth's `logger` and alert emails too: Drizzle and Postgres errors carry bound values.
+- **Logs go through `sanitizeLogData`**: on the API and proxy, `Effect.log*` with `Effect.annotateLogs` fields, which their runtime's `jsonLogger` sanitizes; driver `error` events through `logDriverError`, never a bare `console.error` (pg-pool's client prints its `password`). Better Auth's `logger` and alert emails too: Drizzle and Postgres errors carry bound values.
 - **Credentialed origins are listed, never suffix-matched** (`@tamery/shared/origins`): the session cookie covers every `*.tamery.app`. The API refuses the share site's origin; `/rpc/*` and the proxy refuse a cookie-carrying request from an unlisted origin (forms still post). A new browser-calling site joins the list.
-- Each app's `env.ts` validates with ArkType. Dev service URLs come from portless (`monorepo.md`); never add them to `.env`.
+- Each app's `env.ts` validates with zod; the API's is `ApiConfig` (`platform/config.ts`, Effect `Config`), secrets `Schema.Redacted` so a log or error prints `<redacted>`. Dev service URLs come from portless (`monorepo.md`); never add them to `.env`.
 - **Production wrapping keys live in Secret Manager** under Cloud KMS; no app code touches KMS. Revoking Secret Manager's service-agent KMS binding stops every new instance booting. Operator steps: `apps/api/SECRETS.md`.
 - **A wrapping key rotates as a keyring**: comma-separated, current first, each ≥ 32 characters with no comma. Rotate straight to `new,old`; a retired key's offline copy outlives every backup under it. Steps: `apps/api/SECRETS.md` → Rotation.
 - **Rotate through `bun run rotate:*`** as the `api-rotate` Cloud Run Job, so no secret passes through a shell; a half-done wrapping-key run is valid, rerun it.
 
 ## Safe storage
 
-- Entries are the user's, never a workspace's: `safe_entries.value` is encrypted with `ENCRYPTION_SECRET` (`rotate:encryption-secret`). A value leaves the server only via `account.safeEntries.values`, called by the window on **Run**; never in a list, message, log or event.
-- The model sees names only and writes `{{safe:Name}}` as a whole value; `core/agent/safe-entries.ts` fills it as a dialect literal only on the way to the driver. The stored, shown and logged statement keeps the placeholder; `prepareWrite` refuses one inside a string or comment, which the fill would cut.
-- The filled statement passes through the Cloud proxy on a Cloud-run connection, and driver errors quote it: the proxy logs a query procedure's status and code only, never its error or body.
-- A placeholder runs only through `execute` on the user's **Run**: `query` and MCP refuse it, Auto and the judge never pass it.
-- **Its result reaches the chat as column names and counts only** (`withhold`): redaction matches the exact value, so a transformed one (base64, `reverse`) passes it. The rows stay in the window's memory for its card.
-- Backstop: window results, errors and the query log hide the value and its literal, keeping the error's class; `persistToolOutputs` hides every value of the user before storing.
+- Entries are per user, `value` encrypted with `ENCRYPTION_SECRET`. Values leave the server only via `account.safeEntries.values` on **Run**, never in a list, message, log or event.
+- The model sees names only, writing `{{safe:Name}}` as a whole value; `core/agent/safe-entries.ts` fills it as a literal only on the way to the driver; stored, shown and logged ones keep the placeholder. `prepareWrite` refuses one inside a string or comment.
+- The proxy logs only a query's status and code: Cloud-run filled statements and their driver errors pass it.
+- A placeholder runs only via `execute` on the user's **Run**: `query` and MCP refuse it; Auto and the judge never do.
+- **Its result reaches the chat as column names and counts only** (`withhold`): redaction matches exact values, so base64 of one passes.
+- Backstop: window results, errors, the query log and `persistToolOutputs` hide the value and its literal.
 
 ## Chat to chat
 
-- A `data-sender` turn carries another chat's possibly injected text: it lacks `message_chat`, `web_search` and chat reads, reads only its own connection (`RELAYED_OWN_ONLY`), and the judge never approves its changes. `ai.stream` answers it `CONFLICT` while the chat is busy.
+- Beyond `chat.md`, a `data-sender` turn lacks `web_search` and chat reads, reads only its own connection (`RELAYED_OWN_ONLY`), and gets `CONFLICT` from `ai.stream` while busy.
 
 ## Shares
 
@@ -117,7 +117,7 @@ Types come from `MachineRouter`, never a copy.
 - The proxy, never the API, builds every share query from the stored view; the client never sends SQL, and filter operators must be in `SQL_OPERATORS` (they reach `sql.raw`). Order indicators name only shown columns. The host passes the proxy's checks on every run; saving first runs the query through `shares.check`, so no link exists for a database the proxy cannot reach.
 - `internal.shares.resolve` decrypts without a session, so it refuses an expired share or one no longer synced with Full, and checks the password before decrypting. Password attempts are rate limited per share and viewer network (IPv6 by /64) under a higher share-wide cap, and counted **before** the slow argon2 verify, or parallel guesses all pass. A password change must turn earlier viewers away.
 - A public link must not grow proxy memory or hammer the database: bounded cache, `maxRows` cap, rate-limited misses. Only the first page may mark a share failing. `FREE_SHARE_LIMIT` is counted and saved under a lock on the user's row, or concurrent saves pass it.
-- A share never outlives its author's editor role.
+- A share never outlives its author's editor role. A client disconnect interrupts the handler, so the share revocation after a committed membership change or connection move runs through `BackgroundWork.finish`, which a disconnect cannot stop and shutdown drains.
 
 ## Workspaces and roles
 

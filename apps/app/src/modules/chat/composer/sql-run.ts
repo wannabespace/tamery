@@ -2,7 +2,7 @@ import type { AppUIMessage } from '@tamery/ai/message'
 import type { ChatDataParts } from '@tamery/ai/tools'
 import { toError } from '@tamery/shared/utils'
 import type { DataUIPart } from 'ai'
-import { Result } from 'better-result'
+import { Effect, Result } from 'effect'
 
 import { agentDatabase } from '~/core/agent/database'
 import { getCollections } from '~/core/collections'
@@ -39,24 +39,28 @@ export const runSql = async ({
   }
   const toolCallId = skipped?.toolCallId ?? null
   const verdict = toolCallId ? getJudgedVerdict(toolCallId) : undefined
-  const result = await Result.tryPromise(async () => {
-    if (target.connectionId !== resource.connectionId) {
-      throw new Error('This chat can only run changes on its own connection.')
-    }
-    const write = await agentDatabase.prepareWrite({ ...target, statement })
-    return { kind: write.kind, output: await write.run(signal) }
-  })
+  const result = await Effect.runPromise(
+    Effect.tryPromise(async () => {
+      if (target.connectionId !== resource.connectionId) {
+        throw new Error('This chat can only run changes on its own connection.')
+      }
+      const write = await agentDatabase.prepareWrite({ ...target, statement })
+      return { kind: write.kind, output: await write.run(signal) }
+    }).pipe(Effect.result)
+  )
   posthog.capture('ai_chat_sql_run', {
-    kind: result.isOk() ? result.value.kind : null,
+    kind: Result.isSuccess(result) ? result.success.kind : null,
     probability: verdict?.judge === 'jev' ? verdict.probability : null,
     skipped_change: !!toolCallId,
-    success: result.isOk(),
+    success: Result.isSuccess(result),
   })
   return {
     data: {
       ...target,
-      error: result.isErr() ? toError(result.error.cause).message : null,
-      output: result.isOk() ? result.value.output : null,
+      error: Result.isFailure(result)
+        ? toError(result.failure.cause).message
+        : null,
+      output: Result.isSuccess(result) ? result.success.output : null,
       statement,
       toolCallId,
     },

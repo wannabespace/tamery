@@ -1,6 +1,6 @@
-import { type } from 'arktype'
+import { z } from 'zod'
 
-export const columnKind = type.enumerated(
+export const columnKind = z.enum([
   'binary',
   'boolean',
   'date',
@@ -12,7 +12,7 @@ export const columnKind = type.enumerated(
   'select',
   'text',
   'time',
-  'uuid'
-)
+  'uuid',
+])
 
-export type ColumnKind = typeof columnKind.infer
+export type ColumnKind = z.infer<typeof columnKind>

@@ -16,12 +16,10 @@ export const attachment = orpc
   .errors({ NOT_FOUND: { message: 'Attachment not found' } })
   .effect(function* attachmentHandler({ context, errors, input }) {
     const db = yield* Db
-    const owned = yield* db.use((query) =>
-      query.query.chats.findFirst({
-        columns: { id: true },
-        where: { id: { eq: input.chatId }, userId: { eq: context.user.id } },
-      })
-    )
+    const owned = yield* db.query.chats.findFirst({
+      columns: { id: true },
+      where: { id: { eq: input.chatId }, userId: { eq: context.user.id } },
+    })
     const attachments = yield* Attachments
     const bytes =
       owned &&

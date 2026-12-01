@@ -1,7 +1,7 @@
 import { SQLITE_RESOURCE_NAME } from '@tamery/connection/utils'
 import { queryOptions } from '@tanstack/react-query'
-import { type } from 'arktype'
 import { sql } from 'kysely'
+import { z } from 'zod'
 
 import type { Connection } from '~/core/connection/sync'
 import { createQuery } from '~/core/runtime/query'
@@ -41,7 +41,7 @@ const connectionCurrentDatabaseQuery = createQuery({
         .executeTakeFirstOrThrow(),
     sqlite: () => Promise.resolve({ name: SQLITE_RESOURCE_NAME }),
   },
-  type: type({ name: 'string | null' }).pipe((row) => row.name),
+  type: z.object({ name: z.string().nullable() }).transform((row) => row.name),
 })
 
 export const connectionCurrentDatabaseQueryOptions = (connection: Connection) =>

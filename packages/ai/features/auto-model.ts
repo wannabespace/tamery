@@ -55,9 +55,7 @@ const rate = (
   }).pipe(
     Effect.flatMap((answers) => decodeDifficultyAnswer(answers.difficulty)),
     Effect.map(({ score }) => Math.round(score)),
-    Effect.tapError((failure) =>
-      Effect.sync(() => logProviderError('jev difficulty', failure))
-    ),
+    Effect.tapError((failure) => logProviderError('jev difficulty', failure)),
     Effect.orElseSucceed(() => STANDARD_TIER)
   )
 }

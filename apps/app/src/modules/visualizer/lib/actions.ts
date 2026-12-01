@@ -1,6 +1,7 @@
 import { useRouter } from '@tanstack/react-router'
 import { useReactFlow } from '@xyflow/react'
 import type { Dispatch, SetStateAction } from 'react'
+import type { z } from 'zod'
 
 import { getCapabilities } from '~/core/catalog/capabilities'
 import { engineName } from '~/core/catalog/engine-name'
@@ -34,7 +35,7 @@ export const useDiagramActions = ({
   setSelectedId,
   setTableRequest,
 }: {
-  constraints: (typeof constraintsType.infer)[]
+  constraints: z.infer<typeof constraintsType>[]
   diagram: Diagram
   drafts: DiagramDraft[]
   edit: ReturnType<typeof diagramDrafts>

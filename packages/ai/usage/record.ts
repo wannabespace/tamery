@@ -69,16 +69,15 @@ export const usageTelemetry = (onUsage: OnUsage): TelemetryOptions => ({
   },
 })
 
-export const createAiUsage = (
+export const createAiUsage = Effect.fn(function* createAiUsage(
   onRecord: (record: AiUsageRecord) => Effect.Effect<void, unknown>
-) => {
+) {
+  const context = yield* Effect.context<never>()
   const persist = (build: Effect.Effect<AiUsageRecord>) =>
     build.pipe(
       Effect.flatMap(onRecord),
       Effect.catchCause((cause) =>
-        Effect.sync(() =>
-          console.error('ai usage record failed', Cause.squash(cause))
-        )
+        Effect.logError('ai usage record failed', Cause.squash(cause))
       )
     )
   const record = (
@@ -121,7 +120,7 @@ export const createAiUsage = (
           cacheWriteTokens: 0,
         })
       ),
-    /** WARN: `isOwnKey` is read per call: a chat turn that falls back between Tamery and an own key bills each call to whoever served it. */
+    // WARN: The SDK callback runs outside any runtime: without this context its logs skip the sanitizing logger. `isOwnKey` is read per call: a chat turn that falls back between Tamery and an own key bills each call to whoever served it.
     telemetry: (scope: AiUsageScope, isOwnKey = () => scope.ownKey) =>
       usageTelemetry((modelId, usage, providerCost, at) =>
         record(
@@ -130,7 +129,9 @@ export const createAiUsage = (
           usage,
           providerCost,
           at
+        ).pipe(
+          Effect.provideContext(context)
         )
       ),
   }
-}
+})

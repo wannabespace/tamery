@@ -1,10 +1,14 @@
 import { expect, mock, test } from 'bun:test'
 
-import { Schema } from 'effect'
+import { Context, Schema } from 'effect'
+
+import { ApiConfig } from '~/platform/config'
 
 const mainUrl = 'https://billing.test'
 
-mock.module('~/env', () => ({ env: { MAIN_URL: mainUrl } }))
+mock.module('~/runtime', () => ({
+  services: Context.make(ApiConfig, { MAIN_URL: mainUrl } as never),
+}))
 
 const { billingDestination } = await import('./billing-destination')
 const { validate } = Schema.toStandardSchemaV1(billingDestination)['~standard']

@@ -1,5 +1,4 @@
-import type { ArkError } from 'arktype'
-import { type } from 'arktype'
+import { z } from 'zod'
 
 import type { Filter, FilterGroup } from './types'
 
@@ -80,21 +79,32 @@ export const FILTERS_LIST = FILTERS_GROUPED.map((group) => group.filters).flat()
 export const FILTER_OPERATORS = FILTERS_LIST.map((filter) => filter.operator)
 
 // WARN: Only the operator is read: the rest of `ref` decides how values reach SQL, so it is always the canonical filter.
-export const activeFilter = type({
-  column: 'string',
-  'disabled?': 'boolean',
-  ref: type({ operator: 'string' }).pipe(
-    ({ operator }, ctx): Filter | ArkError =>
-      [...FILTERS_LIST, SQL_FILTER].find(
-        (filter) => filter.operator === operator
-      ) ?? ctx.error('a known filter operator')
-  ),
-  'path?': '(string | number)[]',
-  values: 'unknown[]',
-  'via?': {
-    key: 'string',
-    schema: 'string',
-    table: 'string',
-    target: 'string',
-  },
+export const activeFilter = z.object({
+  column: z.string(),
+  disabled: z.boolean().optional(),
+  ref: z
+    .object({ operator: z.string() })
+    .transform(({ operator }, ctx): Filter => {
+      const filter = [...FILTERS_LIST, SQL_FILTER].find(
+        (known) => known.operator === operator
+      )
+      if (!filter) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'must be a known filter operator',
+        })
+        return z.NEVER
+      }
+      return filter
+    }),
+  path: z.array(z.union([z.string(), z.number()])).optional(),
+  values: z.array(z.unknown()),
+  via: z
+    .object({
+      key: z.string(),
+      schema: z.string(),
+      table: z.string(),
+      target: z.string(),
+    })
+    .optional(),
 })

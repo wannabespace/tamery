@@ -1,5 +1,4 @@
 import { normalizeIP } from '@better-auth/core/utils/ip'
-import { RedisRateLimiter } from '@orpc/ratelimit/redis'
 import { resourceConnectionString } from '@tamery/connection/utils'
 import { getDialect } from '@tamery/shared/enums/connection-type'
 import { SyncType } from '@tamery/shared/enums/sync-type'
@@ -9,33 +8,29 @@ import {
   TooManyPasswordAttempts,
   WrongSharePassword,
 } from '@tamery/shared/errors/shares'
-import { Context, Effect, Layer } from 'effect'
+import { Context, Effect, Layer, Redacted } from 'effect'
+import { RateLimiter } from 'effect/persistence'
 
-import { env } from '~/env'
 import { safeEqual } from '~/lib/safe-equal'
 import { EncryptionKeys, Workspaces } from '~/modules/workspaces'
+import { ApiConfig } from '~/platform/config'
 import { Db } from '~/platform/db'
-import { Redis } from '~/platform/redis'
-
-const PASSWORD_WINDOW_MS = 10 * 60 * 1000
 
 const make = Effect.gen(function* makeShareAccess() {
   const db = yield* Db
-  const redis = yield* Redis
+  const config = yield* ApiConfig
+  const limiter = yield* RateLimiter.RateLimiter
   const workspaces = yield* Workspaces
   const keys = yield* EncryptionKeys
-  const passwordAttempts = {
-    byClient: new RedisRateLimiter(redis, {
-      maxRequests: 10,
-      prefix: 'share-password:client:',
-      window: PASSWORD_WINDOW_MS,
-    }),
-    byShare: new RedisRateLimiter(redis, {
-      maxRequests: 1000,
-      prefix: 'share-password:share:',
-      window: PASSWORD_WINDOW_MS,
-    }),
-  }
+  const countPasswordAttempt = (key: string, limit: number) =>
+    limiter.consume({ key, limit, window: '10 minutes' }).pipe(
+      Effect.catchReason(
+        'RateLimiterError',
+        'RateLimitExceeded',
+        () => Effect.fail(new TooManyPasswordAttempts()),
+        (reason) => Effect.die(reason)
+      )
+    )
 
   return {
     resolve: Effect.fn(function* resolve(input: {
@@ -43,27 +38,25 @@ const make = Effect.gen(function* makeShareAccess() {
       token: string | null
       unlock: { client: string; password: string } | null
     }) {
-      const share = yield* db.use((query) =>
-        query.query.shares.findFirst({
-          columns: { connectionResourceId: false },
-          where: { id: { eq: input.id } },
-          with: {
-            connectionResource: {
-              columns: { name: true },
-              with: {
-                connection: {
-                  columns: {
-                    connectionString: true,
-                    syncType: true,
-                    type: true,
-                    workspaceId: true,
-                  },
+      const share = yield* db.query.shares.findFirst({
+        columns: { connectionResourceId: false },
+        where: { id: { eq: input.id } },
+        with: {
+          connectionResource: {
+            columns: { name: true },
+            with: {
+              connection: {
+                columns: {
+                  connectionString: true,
+                  syncType: true,
+                  type: true,
+                  workspaceId: true,
                 },
               },
             },
           },
-        })
-      )
+        },
+      })
       const connection = share?.connectionResource.connection
 
       if (
@@ -79,7 +72,10 @@ const make = Effect.gen(function* makeShareAccess() {
 
       // WARN: Signed over the hash, so a password change turns away viewers who unlocked with the old one.
       const token = share.passwordHash
-        ? new Bun.CryptoHasher('sha256', env.BETTER_AUTH_SECRET)
+        ? new Bun.CryptoHasher(
+            'sha256',
+            Redacted.value(config.BETTER_AUTH_SECRET)
+          )
             .update(`share-unlock:${share.id}:${share.passwordHash}`)
             .digest('hex')
         : null
@@ -93,20 +89,11 @@ const make = Effect.gen(function* makeShareAccess() {
         if (!unlock) {
           return yield* Effect.fail(new ShareLocked())
         }
-        const byClient = yield* Effect.promise(() =>
-          passwordAttempts.byClient.limit(
-            `${share.id}:${normalizeIP(unlock.client)}`
-          )
+        yield* countPasswordAttempt(
+          `share-password:client:${share.id}:${normalizeIP(unlock.client)}`,
+          10
         )
-        if (!byClient.success) {
-          return yield* Effect.fail(new TooManyPasswordAttempts())
-        }
-        const byShare = yield* Effect.promise(() =>
-          passwordAttempts.byShare.limit(share.id)
-        )
-        if (!byShare.success) {
-          return yield* Effect.fail(new TooManyPasswordAttempts())
-        }
+        yield* countPasswordAttempt(`share-password:share:${share.id}`, 1000)
         if (
           !(yield* Effect.promise(() =>
             Bun.password.verify(unlock.password, passwordHash)

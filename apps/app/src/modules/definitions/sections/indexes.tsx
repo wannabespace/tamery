@@ -18,9 +18,9 @@ import {
 } from '@tamery/ui/components/tooltip'
 import { useSelector } from '@tanstack/react-form'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { type } from 'arktype'
 import { AnimatePresence } from 'motion/react'
 import { toast } from 'sonner'
+import { z } from 'zod'
 
 import { Link } from '~/components/link'
 import type { SectionCapabilities } from '~/core/catalog/capabilities'
@@ -65,7 +65,7 @@ import type { DefinitionsColumn } from '../lib/columns'
 import { nameColumn, numberColumn } from '../lib/columns'
 import { MongoIndexInspector } from './mongo-index-inspector'
 
-type IndexItem = typeof indexesType.infer
+type IndexItem = z.infer<typeof indexesType>
 type IndexKind = 'primary' | 'unique' | 'regular'
 
 export interface GroupedIndex extends Omit<
@@ -215,15 +215,15 @@ const getLocks = ({
   return { readOnly, shape: readOnly || owned || !!item?.custom }
 }
 
-const indexSchema = type({
-  columns: type('string[] >= 1').configure({
-    message: 'Pick at least one column.',
-  }),
-  granularity: type(/^[1-9]\d*$/u).configure({
-    message: 'Use a whole number of granules, 1 or more.',
-  }),
-  table: type(/\S/u).configure({ message: 'Pick the table to index.' }),
-})
+const indexSchema = z.custom<IndexDraft>().and(
+  z.object({
+    columns: z.array(z.string()).min(1, { error: 'Pick at least one column.' }),
+    granularity: z.string().regex(/^[1-9]\d*$/u, {
+      error: 'Use a whole number of granules, 1 or more.',
+    }),
+    table: z.string().regex(/\S/u, { error: 'Pick the table to index.' }),
+  })
+)
 
 const rebuildWarning = (item: GroupedIndex | null) => ({
   action: 'Rebuild index',

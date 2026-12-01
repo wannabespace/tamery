@@ -5,6 +5,7 @@ import { Effect, Schema } from 'effect'
 
 import { auth, sendNewSignInEmail } from '~/lib/auth'
 import { orpc } from '~/orpc'
+import { BackgroundWork } from '~/platform/background'
 
 import { SignInChallenges } from '../../../sign-in-challenge'
 
@@ -28,35 +29,35 @@ export const exchange = orpc
       return yield* Effect.fail(errors.NOT_ACCEPTABLE())
     }
 
+    const background = yield* BackgroundWork
     const challenges = yield* SignInChallenges
-    const signIn = yield* challenges.getSignIn(input.codeChallenge)
+    // WARN: Uninterruptible from the claim on: a claimed sign-in that never gets its session is lost.
+    return yield* Effect.gen(function* claim() {
+      const signIn = yield* challenges.claimSignIn(input.codeChallenge)
+      if (!signIn) {
+        return yield* Effect.fail(errors.FORBIDDEN())
+      }
 
-    if (!signIn) {
-      return yield* Effect.fail(errors.FORBIDDEN())
-    }
-
-    const context = yield* Effect.promise(() => auth.$context)
-    // WARN: Outside a better-auth endpoint createSession sees no request headers; the new-sign-in email reads these.
-    const session = yield* Effect.promise(() =>
-      context.internalAdapter.createSession(signIn.userId, false, {
-        ipAddress: headers.get(CLIENT_IP_HEADER),
-        userAgent: headers.get('User-Agent'),
-      })
-    )
-    yield* Effect.all(
-      [
-        challenges.remove(input.codeChallenge),
+      const context = yield* Effect.promise(() => auth.$context)
+      // WARN: Outside a better-auth endpoint createSession sees no request headers; the new-sign-in email reads these.
+      const session = yield* Effect.promise(() =>
+        context.internalAdapter.createSession(signIn.userId, false, {
+          ipAddress: headers.get(CLIENT_IP_HEADER),
+          userAgent: headers.get('User-Agent'),
+        })
+      )
+      yield* background.fork(
         Effect.promise(() =>
           sendNewSignInEmail({ ...session, newUser: signIn.newUser })
-        ),
-      ],
-      { concurrency: 'unbounded' }
-    )
-    const signature = yield* Effect.promise(() =>
-      makeSignature(session.token, context.secret)
-    )
-    return {
-      newUser: signIn.newUser,
-      token: `${session.token}.${signature}`,
-    }
+        )
+      )
+      yield* challenges.removeDevice(input.codeChallenge)
+      const signature = yield* Effect.promise(() =>
+        makeSignature(session.token, context.secret)
+      )
+      return {
+        newUser: signIn.newUser,
+        token: `${session.token}.${signature}`,
+      }
+    }).pipe(Effect.uninterruptible)
   })

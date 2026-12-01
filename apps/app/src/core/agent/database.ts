@@ -3,8 +3,7 @@ import { MCP_MAX_ROWS } from '@tamery/shared/mcp'
 import { safeStorage } from '@tamery/shared/safe-storage'
 import { toToolOutput } from '@tamery/shared/tool-output'
 import { dialects, splitStatements } from '@tamery/sql'
-import { Result } from 'better-result'
-import { Effect } from 'effect'
+import { Effect, Exit } from 'effect'
 
 import { getCollections } from '~/core/collections'
 import { refreshAfterRun } from '~/core/connection/refresh-after-run'
@@ -150,15 +149,13 @@ export const agentDatabase = {
         if (!estimator) {
           return { kind: 'unavailable' }
         }
-        const rows = await Result.tryPromise(() =>
-          runtime.runPromise(estimator.run(params), {
-            signal: AbortSignal.any([
-              signal,
-              AbortSignal.timeout(ESTIMATE_BUDGET_MS),
-            ]),
-          })
-        )
-        if (rows.isErr()) {
+        const rows = await runtime.runPromiseExit(estimator.run(params), {
+          signal: AbortSignal.any([
+            signal,
+            AbortSignal.timeout(ESTIMATE_BUDGET_MS),
+          ]),
+        })
+        if (Exit.isFailure(rows)) {
           return { kind: 'failed' }
         }
         return rows.value === null

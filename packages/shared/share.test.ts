@@ -22,7 +22,7 @@ const wire = {
 
 describe('shareSaveInput', () => {
   it('reads a left-out id as a new share and a left-out password as kept', () => {
-    expect(shareSaveInput.assert(wire)).toMatchObject({
+    expect(shareSaveInput.parse(wire)).toMatchObject({
       id: NEW_SHARE,
       password: { kind: 'keep' },
     })
@@ -30,12 +30,12 @@ describe('shareSaveInput', () => {
 
   it('reads a sent id and password as given, and null as no password', () => {
     expect(
-      shareSaveInput.assert({ ...wire, id: SHARE_ID, password: 'secret123' })
+      shareSaveInput.parse({ ...wire, id: SHARE_ID, password: 'secret123' })
     ).toMatchObject({
       id: SHARE_ID,
       password: { kind: 'set', password: 'secret123' },
     })
-    expect(shareSaveInput.assert({ ...wire, password: null })).toMatchObject({
+    expect(shareSaveInput.parse({ ...wire, password: null })).toMatchObject({
       password: { kind: 'set', password: null },
     })
   })

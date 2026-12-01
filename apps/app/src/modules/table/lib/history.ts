@@ -1,4 +1,5 @@
 import { memoize } from 'memoza'
+import type { z } from 'zod'
 
 import { useShortcuts } from '~/core/keyboard/use-shortcuts'
 import type { TableSessionState } from '~/core/table/session'
@@ -15,7 +16,7 @@ const getStaged = ({ drafts, newRows }: TableSessionState): Staged => ({
   newRows,
 })
 
-const getQuery = ({ filters, orderBy }: typeof tablePageType.infer) =>
+const getQuery = ({ filters, orderBy }: z.infer<typeof tablePageType>) =>
   JSON.stringify([filters, orderBy])
 
 export const stagedHistory = memoize(

@@ -6,8 +6,8 @@ import { HighlightText } from '@tamery/ui/components/custom/highlight'
 import { useAppForm } from '@tamery/ui/components/tanstack-form'
 import { useSelector } from '@tanstack/react-form'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { type } from 'arktype'
 import { toast } from 'sonner'
+import { z } from 'zod'
 
 import { getCapabilities } from '~/core/catalog/capabilities'
 import { submittedName } from '~/core/catalog/engine-name'
@@ -22,6 +22,7 @@ import {
   getFunctionBodyTemplate,
   replacesRoutine,
 } from '~/core/queries/functions/shape'
+import { whenValid } from '~/lib/form'
 import { queryClient } from '~/lib/query-client'
 
 import {
@@ -45,7 +46,7 @@ import { useFilter } from '../hooks/use-filter'
 import type { DefinitionsColumn } from '../lib/columns'
 import { labelColumn, nameColumn, textColumn } from '../lib/columns'
 
-type FunctionItem = typeof functionsType.infer
+type FunctionItem = z.infer<typeof functionsType>
 type FunctionType = FunctionItem['type']
 
 const typeLabels: Record<FunctionType, string> = {
@@ -74,28 +75,31 @@ interface FunctionDraft {
   securityDefiner: boolean
 }
 
-const functionSchema = type({
-  body: type(/\S/u).configure({ message: 'Write the routine body.' }),
-  kind: 'string',
-  name: 'string',
-  returnType: 'string',
-}).narrow((draft, ctx) => {
-  const named =
-    /\S/u.test(draft.name) ||
-    ctx.reject({
-      message: `Give the ${draft.kind} a name.`,
-      relativePath: ['name'],
+const functionSchema = z.custom<FunctionDraft>().and(
+  z
+    .object({
+      body: z.string().regex(/\S/u, { error: 'Write the routine body.' }),
+      kind: z.string(),
+      name: z.string(),
+      returnType: z.string(),
     })
-  const returns =
-    draft.kind === 'procedure' ||
-    /\S/u.test(draft.returnType) ||
-    ctx.reject({
-      message: 'Say what the function returns.',
-      relativePath: ['returnType'],
-    })
-
-  return named && returns
-})
+    .superRefine((draft, ctx) => {
+      if (!/\S/u.test(draft.name)) {
+        ctx.addIssue({
+          code: 'custom',
+          message: `Give the ${draft.kind} a name.`,
+          path: ['name'],
+        })
+      }
+      if (draft.kind !== 'procedure' && !/\S/u.test(draft.returnType)) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'Say what the function returns.',
+          path: ['returnType'],
+        })
+      }
+    }, whenValid)
+)
 
 const TRIGGER_FUNCTION_BODY = 'BEGIN\n  RETURN NEW;\nEND;'
 

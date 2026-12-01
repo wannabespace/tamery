@@ -1,10 +1,10 @@
 import crypto from 'node:crypto'
 
-import { Cause, Effect, Schema } from 'effect'
+import { Cause, Effect, Redacted, Schema } from 'effect'
 
-import { env } from '~/env'
 import { safeEqual } from '~/lib/safe-equal'
 import { orpc } from '~/orpc'
+import { ApiConfig } from '~/platform/config'
 
 import { Releases } from '../../releases'
 
@@ -37,7 +37,8 @@ export const todesktop = orpc
     UNAUTHORIZED: {},
   })
   .effect(function* todesktopHandler({ context, errors }) {
-    const webhookSecret = env.TODESKTOP_WEBHOOK_SECRET
+    const config = yield* ApiConfig
+    const webhookSecret = config.TODESKTOP_WEBHOOK_SECRET
 
     if (!webhookSecret) {
       return yield* Effect.fail(
@@ -47,7 +48,7 @@ export const todesktop = orpc
       )
     }
 
-    if (!env.GITHUB_TOKEN) {
+    if (!config.GITHUB_TOKEN) {
       return yield* Effect.fail(
         errors.INTERNAL_SERVER_ERROR({ message: 'GITHUB_TOKEN is not set' })
       )
@@ -64,7 +65,9 @@ export const todesktop = orpc
       )
     }
 
-    if (!verifyWebhookSignature(rawBody, signature, webhookSecret)) {
+    if (
+      !verifyWebhookSignature(rawBody, signature, Redacted.value(webhookSecret))
+    ) {
       return yield* Effect.fail(
         errors.UNAUTHORIZED({ message: 'Invalid webhook signature' })
       )

@@ -11,42 +11,36 @@ const make = Effect.gen(function* makeMachines() {
   return {
     canRunOn: (userId: string, machineId: MachineId) =>
       db
-        .use((query) =>
-          query
-            .select({ id: machines.id })
-            .from(machines)
-            .where(and(eq(machines.id, machineId), eq(machines.userId, userId)))
-        )
+        .select({ id: machines.id })
+        .from(machines)
+        .where(and(eq(machines.id, machineId), eq(machines.userId, userId)))
         .pipe(Effect.map(([machine]) => !!machine)),
     register: (
       userId: string,
       machine: { id: string; name: string; urls: string[] }
     ) =>
-      db
-        .use((query) => {
-          const seenAt = new Date()
-          return query
-            .insert(machines)
-            .values({ ...machine, seenAt, userId })
-            .onConflictDoUpdate({
-              set: {
-                name: machine.name,
-                seenAt,
-                updatedAt: seenAt,
-                urls: machine.urls,
-              },
-              setWhere: eq(machines.userId, userId),
-              target: machines.id,
-            })
-            .returning()
-        })
-        .pipe(Effect.map(([row]) => row)),
+      Effect.gen(function* register() {
+        const seenAt = new Date()
+        const [row] = yield* db
+          .insert(machines)
+          .values({ ...machine, seenAt, userId })
+          .onConflictDoUpdate({
+            set: {
+              name: machine.name,
+              seenAt,
+              updatedAt: seenAt,
+              urls: machine.urls,
+            },
+            setWhere: eq(machines.userId, userId),
+            target: machines.id,
+          })
+          .returning()
+        return row
+      }),
     remove: (userId: string, id: string) =>
-      db.use((query) =>
-        query
-          .delete(machines)
-          .where(and(eq(machines.userId, userId), eq(machines.id, id)))
-      ),
+      db
+        .delete(machines)
+        .where(and(eq(machines.userId, userId), eq(machines.id, id))),
   }
 })
 

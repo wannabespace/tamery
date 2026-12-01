@@ -1,3 +1,5 @@
+import type { z } from 'zod'
+
 import { definitionKey } from '~/core/catalog/definition-keys'
 import type { TableType } from '~/core/catalog/table-type'
 import type { constraintsType } from '~/core/queries/constraints/list'
@@ -49,7 +51,7 @@ export interface DiagramRelation {
 }
 
 export interface Diagram {
-  indexes: (typeof indexesType.infer)[]
+  indexes: z.infer<typeof indexesType>[]
   relations: DiagramRelation[]
   tables: DiagramTable[]
 }
@@ -78,7 +80,7 @@ export const tableNodeId = (schema: string, table: string) =>
   `${schema}.${table}`
 
 const singleColumnKeys = (
-  constraints: (typeof constraintsType.infer)[],
+  constraints: z.infer<typeof constraintsType>[],
   kind: 'primaryKey' | 'unique'
 ) => {
   const byName = Map.groupBy(
@@ -102,14 +104,14 @@ export const buildDiagram = ({
   tables,
   triggers,
 }: {
-  columns: (typeof columnType.infer)[]
-  constraints: (typeof constraintsType.infer)[]
+  columns: z.infer<typeof columnType>[]
+  constraints: z.infer<typeof constraintsType>[]
   drafts: DiagramDraft[]
-  indexes: (typeof indexesType.infer)[]
-  policies: (typeof policyType.infer)[]
+  indexes: z.infer<typeof indexesType>[]
+  policies: z.infer<typeof policyType>[]
   schema: string
   tables: { schema: string; table: string; type: TableType }[]
-  triggers: (typeof triggersType.infer)[]
+  triggers: z.infer<typeof triggersType>[]
 }): Diagram => {
   const inSchema = <T extends { schema: string }>(items: T[]) =>
     items.filter((item) => item.schema === schema)

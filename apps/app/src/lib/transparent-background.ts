@@ -1,11 +1,11 @@
-import { type } from 'arktype'
 import { createWebStorageValue } from 'seitu/web'
+import { z } from 'zod'
 
 import { TRANSPARENT_BACKGROUND_KEY } from './constants'
 
 export const transparentBackgroundValue = createWebStorageValue({
   defaultValue: true,
   key: TRANSPARENT_BACKGROUND_KEY,
-  schema: type('boolean'),
+  schema: z.boolean(),
   type: 'localStorage',
 })

@@ -8,6 +8,7 @@ import { machineIdSchema, machineKey } from '@tamery/shared/machine'
 import { omit, silently, toError } from '@tamery/shared/utils'
 import { Effect, Redacted, Result } from 'effect'
 import { memoize } from 'memoza'
+import type { z } from 'zod'
 
 import { getCollections } from '~/core/collections'
 import { bearerToken, getSessionUser } from '~/lib/auth'
@@ -67,7 +68,7 @@ const sendStoredSecrets = async (
 const trustHostKey = async (
   client: MachineRouter,
   machineId: MachineId,
-  hostKey: typeof machineHostKey.infer
+  hostKey: z.infer<typeof machineHostKey>
 ) => {
   const trusted = await machineHostKeys.ask(machineId, hostKey)
   if (trusted) {
@@ -237,7 +238,7 @@ export const machine = {
     }
     const pairing = {
       ...paired,
-      machineId: machineIdSchema.assert(info.id),
+      machineId: machineIdSchema.parse(info.id),
       name: info.name,
       url: origin,
     }

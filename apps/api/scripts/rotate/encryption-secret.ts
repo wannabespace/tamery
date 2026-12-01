@@ -1,4 +1,3 @@
-import '@tamery/shared/arktype-config'
 import { env } from '@tamery/db/env'
 import {
   aiKeys,

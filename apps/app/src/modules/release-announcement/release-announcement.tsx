@@ -11,10 +11,10 @@ import {
   ItemTitle,
 } from '@tamery/ui/components/item'
 import { useQuery } from '@tanstack/react-query'
-import { type } from 'arktype'
 import { AnimatePresence } from 'motion/react'
 import { useSubscription } from 'seitu/react'
 import { createWebStorageValue } from 'seitu/web'
+import { z } from 'zod'
 
 import { orpc } from '~/lib/orpc'
 import { posthog } from '~/lib/posthog'
@@ -24,7 +24,7 @@ const version = import.meta.env.VITE_APP_VERSION
 const dismissedVersions = createWebStorageValue({
   defaultValue: [],
   key: 'release-announcement-dismissed',
-  schema: type('string[]'),
+  schema: z.array(z.string()),
   type: 'localStorage',
 })
 

@@ -1,6 +1,5 @@
+import { NodeRedis } from '@effect/platform-node'
 import { Context, Effect, Layer } from 'effect'
-
-import { Redis } from '~/platform/redis'
 
 const ATTESTATION_TTL_S = 2 * 60
 
@@ -9,7 +8,7 @@ const key = (nonce: string, origin: string) =>
   `machine-attestation:${origin}:${nonce}`
 
 const make = Effect.gen(function* makeMachineAttestations() {
-  const redis = yield* Redis
+  const { client: redis } = yield* NodeRedis.NodeRedis
 
   return {
     /** WARN: `NX`: whoever learns a live nonce must not overwrite whom it vouches for. */

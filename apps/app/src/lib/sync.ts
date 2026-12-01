@@ -1,9 +1,17 @@
 import { hasErrorCode } from '@tamery/shared/orpc-error'
+import { silently } from '@tamery/shared/utils'
 import { NonRetriableError } from '@tanstack/offline-transactions'
 import type { PendingMutation, SyncConfig } from '@tanstack/react-db'
 import { BasicIndex } from '@tanstack/react-db'
-import { Result } from 'better-result'
-import { Deferred, Effect, Exit, PubSub, Schedule, Stream } from 'effect'
+import {
+  Deferred,
+  Effect,
+  Exit,
+  PubSub,
+  Result,
+  Schedule,
+  Stream,
+} from 'effect'
 
 import { database } from './database'
 import { ChangeNotSynced } from './errors'
@@ -269,45 +277,47 @@ export const syncCollectionOptions = <T extends { updatedAt: Date }>(
 }
 
 export const clearDb = async () => {
-  const result = await Result.tryPromise({
-    catch: (error) => error,
-    try: async () => {
-      await database.execute('PRAGMA foreign_keys = OFF;')
+  const result = await Effect.runPromise(
+    Effect.tryPromise({
+      catch: (error) => error,
+      try: async () => {
+        await database.execute('PRAGMA foreign_keys = OFF;')
 
-      const tablesResult = await database.execute(`
+        const tablesResult = await database.execute(`
         SELECT name
         FROM sqlite_master
         WHERE type='table' AND name NOT LIKE 'sqlite_%';
       `)
 
-      const systemTables = new Set([
-        'collection_registry',
-        'persisted_index_registry',
-        'applied_tx',
-        'collection_version',
-        'collection_metadata',
-        'leader_term',
-        'schema_version',
-        'collection_reset_epoch',
-      ])
+        const systemTables = new Set([
+          'collection_registry',
+          'persisted_index_registry',
+          'applied_tx',
+          'collection_version',
+          'collection_metadata',
+          'leader_term',
+          'schema_version',
+          'collection_reset_epoch',
+        ])
 
-      for (const table of tablesResult as { name: string }[]) {
-        const tableName = table.name
+        for (const table of tablesResult as { name: string }[]) {
+          const tableName = table.name
 
-        if (tableName && !systemTables.has(tableName)) {
-          // oxlint-disable-next-line no-await-in-loop -- statements run on a single SQLite connection
-          await database.execute(`DELETE FROM "${tableName}";`)
+          if (tableName && !systemTables.has(tableName)) {
+            // oxlint-disable-next-line no-await-in-loop -- statements run on a single SQLite connection
+            await database.execute(`DELETE FROM "${tableName}";`)
+          }
         }
-      }
 
-      await database.execute('PRAGMA foreign_keys = ON;')
-      await database.execute('VACUUM;')
-    },
-  })
+        await database.execute('PRAGMA foreign_keys = ON;')
+        await database.execute('VACUUM;')
+      },
+    }).pipe(Effect.result)
+  )
 
-  if (result.isErr()) {
-    posthog.captureException(result.error)
-    await Result.tryPromise(() => database.execute('PRAGMA foreign_keys = ON;'))
+  if (Result.isFailure(result)) {
+    posthog.captureException(result.failure)
+    await silently(() => database.execute('PRAGMA foreign_keys = ON;'))
   }
 }
 

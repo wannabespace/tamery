@@ -1,4 +1,3 @@
-import '@tamery/shared/arktype-config'
 import process from 'node:process'
 
 import { Executors } from '@tamery/connection/dialects'

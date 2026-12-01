@@ -1,20 +1,11 @@
-import { ratelimit } from '@orpc/ratelimit'
-import { RedisRateLimiter } from '@orpc/ratelimit/redis'
 import { diagnoseConnection as diagnose } from '@tamery/ai/features'
 import { AiFeature } from '@tamery/ai/usage'
 import { ConnectionType } from '@tamery/shared/enums/connection-type'
 import { redactSecrets } from '@tamery/shared/sanitize-log'
 import { Effect, Schema, SchemaTransformation } from 'effect'
 
-import { redis } from '~/lib/redis'
 import { AiUsage } from '~/modules/billing'
-import { authMiddleware, orpc } from '~/orpc'
-
-const limiter = new RedisRateLimiter(redis, {
-  maxRequests: 30,
-  prefix: 'ai-diagnose-connection:',
-  window: 60 * 60 * 1000,
-})
+import { authMiddleware, orpc, rateLimitMiddleware } from '~/orpc'
 
 // WARN: The client redacts too, but no client may send a secret on to the model provider.
 const redacted = (length: number) =>
@@ -30,7 +21,14 @@ const redacted = (length: number) =>
 
 export const diagnoseConnection = orpc
   .use(authMiddleware)
-  .use(ratelimit({ key: ({ context }) => context.user.id, limiter }))
+  .use(
+    rateLimitMiddleware({
+      key: (context) => context.user.id,
+      limit: 30,
+      prefix: 'ai-diagnose-connection:',
+      window: '1 hour',
+    })
+  )
   .input(
     Schema.Struct({
       error: redacted(4000),

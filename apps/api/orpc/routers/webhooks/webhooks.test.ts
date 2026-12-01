@@ -1,7 +1,8 @@
-import { beforeEach, expect, mock, spyOn, test } from 'bun:test'
+import { beforeEach, expect, mock, test } from 'bun:test'
 import { createHmac } from 'node:crypto'
 import process from 'node:process'
 
+import { Effect } from 'effect'
 import { Stripe } from 'stripe'
 
 const STRIPE_WEBHOOK_SECRET = 'whsec_test'
@@ -45,31 +46,66 @@ Object.assign(process.env, {
   USER_KEY_SECRET: 'test-user-key-secret-of-32-chars',
 })
 
-const redisClient = {
-  connect: () => Promise.resolve(),
-  duplicate: () => redisClient,
-  on: () => redisClient,
-}
-mock.module('redis', () => ({ createClient: () => redisClient }))
-const sendEmail = mock(() => Promise.resolve(true))
-mock.module('~/lib/resend', () => ({ resend: null, sendEmail }))
 mock.module('~/modules/chat/encrypt-titles', () => ({
-  encryptChatTitles: () => Promise.resolve(),
+  encryptChatTitles: Effect.void,
 }))
 
+const sendEmail = mock(() => Promise.resolve({ error: null }))
 const createRelease = mock(() =>
   Promise.resolve({
     data: { body: null, html_url: '', id: 1, tag_name: 'v1.2.3' },
   })
 )
-mock.module('@octokit/rest', () => ({
-  Octokit: class {
-    rest = { repos: { createRelease, updateRelease: mock() } }
-  },
-}))
+
+const { NodeRedis } = await import('@effect/platform-node')
+const { Layer, ManagedRuntime } = await import('effect')
+const { RateLimiter } = await import('effect/persistence')
+const { Emails } = await import('~/lib/resend')
+const { Releases } = await import('~/modules/release-announcement')
+const { BackgroundWork } = await import('~/platform/background')
+const { ApiConfig } = await import('~/platform/config')
+const { Db } = await import('~/platform/db')
+const { GitHub } = await import('~/platform/github')
+const { PostHog } = await import('~/platform/posthog')
+const { Resend } = await import('~/platform/resend')
+const { Stripe: StripeService } = await import('~/platform/stripe')
+
+const runtime = ManagedRuntime.make(
+  Releases.layer.pipe(
+    Layer.provideMerge(
+      Layer.mergeAll(
+        BackgroundWork.layer,
+        Layer.succeed(Db, {
+          select: () => ({
+            from: () => ({
+              where: () => ({ limit: () => Effect.succeed([]) }),
+            }),
+          }),
+        } as never),
+        Emails.layer,
+        StripeService.layer
+      )
+    ),
+    Layer.provideMerge(
+      Layer.mergeAll(
+        ApiConfig.layer,
+        Layer.succeed(GitHub, {
+          rest: { repos: { createRelease, updateRelease: mock() } },
+        } as never),
+        Layer.succeed(NodeRedis.NodeRedis, {
+          client: { set: () => Promise.resolve('OK') },
+        } as never),
+        Layer.succeed(PostHog, null),
+        Layer.succeed(Resend, { emails: { send: sendEmail } } as never),
+        RateLimiter.layer.pipe(Layer.provide(RateLimiter.layerStoreMemory))
+      )
+    )
+  )
+)
+const services = await runtime.context()
+mock.module('~/runtime', () => ({ runtime, services }))
 
 const { default: api } = await import('~/index')
-const { db } = await import('@tamery/db')
 
 beforeEach(() => {
   createRelease.mockClear()
@@ -110,10 +146,6 @@ const postStripe = async (secret: string) =>
   })
 
 test('Stripe: a signed event reaches its handler through the HTTP API', async () => {
-  spyOn(db, 'select').mockReturnValue({
-    from: () => ({ where: () => ({ limit: () => Promise.resolve([]) }) }),
-  } as never)
-
   const response = await postStripe(STRIPE_WEBHOOK_SECRET)
 
   expect(response.status).toBe(200)
@@ -147,7 +179,7 @@ test('ToDesktop: a signed build drafts a GitHub release for its version', async 
   )
   expect(sendEmail).toHaveBeenCalledWith(
     expect.objectContaining({
-      template: 'ReleaseDrafted',
+      subject: 'Release 1.2.3 is drafted',
       to: 'alerts@tamery.test',
     })
   )

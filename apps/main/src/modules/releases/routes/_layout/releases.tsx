@@ -13,7 +13,6 @@ import {
 } from '@tamery/ui/components/empty'
 import { Response } from '@tamery/ui/components/response'
 import { createFileRoute, getRouteApi } from '@tanstack/react-router'
-import { Result } from 'better-result'
 import { format } from 'date-fns'
 
 import { orpc } from '~/lib/orpc'
@@ -102,8 +101,7 @@ export const Route = createFileRoute('/_layout/releases')({
         'View the latest Tamery releases, changelogs, and version history. Stay up to date with new features and improvements.',
       path: '/releases',
     }),
-  loader: async () => {
-    const releases = await Result.tryPromise(() => orpc.releases.call())
-    return { releases: releases.unwrapOr([]) }
-  },
+  loader: async () => ({
+    releases: await orpc.releases.call().catch(() => []),
+  }),
 })

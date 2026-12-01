@@ -35,14 +35,10 @@ export const webSearch = orpc
   .use(paidAiMiddleware)
   .effect(function* webSearchHandler({ context, errors, input, signal }) {
     const db = yield* Db
-    const [chat] = yield* db.use((query) =>
-      query
-        .select({ id: chats.id })
-        .from(chats)
-        .where(
-          and(eq(chats.id, input.chatId), eq(chats.userId, context.user.id))
-        )
-    )
+    const [chat] = yield* db
+      .select({ id: chats.id })
+      .from(chats)
+      .where(and(eq(chats.id, input.chatId), eq(chats.userId, context.user.id)))
     if (!chat) {
       return yield* Effect.fail(errors.NOT_FOUND())
     }
@@ -65,10 +61,12 @@ export const webSearch = orpc
             })
       )
       .pipe(
-        Effect.catchTag(['ProviderFailure', 'ProviderRefused'], (error) => {
-          logProviderError('web search', error)
-          return Effect.fail(errors.INTERNAL_SERVER_ERROR())
-        })
+        Effect.catchTag(['ProviderFailure', 'ProviderRefused'], (error) =>
+          Effect.andThen(
+            logProviderError('web search', error),
+            Effect.fail(errors.INTERNAL_SERVER_ERROR())
+          )
+        )
       )
     return found ?? (yield* Effect.fail(errors.NOT_SUPPORTED()))
   })

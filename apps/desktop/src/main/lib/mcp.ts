@@ -17,8 +17,7 @@ import { DEFAULT_MCP_ACCESS } from '@tamery/shared/mcp'
 import { LOOPBACK_HOST, PORTS } from '@tamery/shared/ports'
 import { sanitizeLogData } from '@tamery/shared/sanitize-log'
 import { omit, silently, toError } from '@tamery/shared/utils'
-import { Result } from 'better-result'
-import { Context, Effect, Layer, ScopedRef } from 'effect'
+import { Context, Effect, Layer, Result, ScopedRef, Semaphore } from 'effect'
 
 import { isAuthorized, newToken } from './mcp-token'
 import { createPrivateStore } from './private-store'
@@ -98,15 +97,17 @@ const handle = async (req: IncomingMessage, res: ServerResponse) => {
     res.writeHead(401).end()
     return
   }
-  const sdk = await Result.tryPromise(() =>
-    Promise.all([
-      import('@modelcontextprotocol/sdk/server/streamableHttp.js'),
-      import('@modelcontextprotocol/sdk/types.js'),
-      import('./mcp-tools'),
-    ])
+  const sdk = await Effect.runPromise(
+    Effect.tryPromise(() =>
+      Promise.all([
+        import('@modelcontextprotocol/sdk/server/streamableHttp.js'),
+        import('@modelcontextprotocol/sdk/types.js'),
+        import('./mcp-tools'),
+      ])
+    ).pipe(Effect.result)
   )
-  if (sdk.isErr()) {
-    console.error('[MCP]', sanitizeLogData(sdk.error.cause))
+  if (Result.isFailure(sdk)) {
+    console.error('[MCP]', sanitizeLogData(sdk.failure.cause))
     jsonRpcError(res, 500, 'Internal error')
     return
   }
@@ -114,15 +115,17 @@ const handle = async (req: IncomingMessage, res: ServerResponse) => {
     { StreamableHTTPServerTransport },
     { isInitializeRequest, isJSONRPCRequest },
     { createMcpServer },
-  ] = sdk.value
-  const parsed = await Result.tryPromise(() =>
-    req.method === 'POST' ? json(req) : Promise.resolve()
+  ] = sdk.success
+  const parsed = await Effect.runPromise(
+    Effect.tryPromise(() =>
+      req.method === 'POST' ? json(req) : Promise.resolve()
+    ).pipe(Effect.result)
   )
-  if (parsed.isErr()) {
+  if (Result.isFailure(parsed)) {
     jsonRpcError(res, 400, 'Parse error: Invalid JSON')
     return
   }
-  const body = parsed.value
+  const body = parsed.success
   const sessionId = req.headers['mcp-session-id']
   const now = Date.now()
   let session: Session | undefined
@@ -179,11 +182,13 @@ const handle = async (req: IncomingMessage, res: ServerResponse) => {
       })
     }
   })
-  const handled = await Result.tryPromise(() =>
-    transport.handleRequest(req, res, body)
+  const handled = await Effect.runPromise(
+    Effect.tryPromise(() => transport.handleRequest(req, res, body)).pipe(
+      Effect.result
+    )
   )
-  if (handled.isErr()) {
-    console.error('[MCP]', sanitizeLogData(handled.error.cause))
+  if (Result.isFailure(handled)) {
+    console.error('[MCP]', sanitizeLogData(handled.failure.cause))
     res.destroy()
   }
 }
@@ -245,16 +250,22 @@ const clients = (): McpClient[] =>
 const make = Effect.gen(function* makeMcp() {
   const server = yield* ScopedRef.make<Server | Error | null>(() => null)
   const status = () => toStatus(ScopedRef.getUnsafe(server))
+  /** WARN: The `instanceof Server` check runs outside `ScopedRef.set`'s lock, so two starts at once both pass it; the second then listens before the first is released, finds the port taken and rotates the token. */
+  const turn = yield* Semaphore.make(1)
 
-  const start = Effect.suspend(() =>
-    ScopedRef.getUnsafe(server) instanceof Server
-      ? Effect.void
-      : ScopedRef.set(server, listen)
+  const start = turn.withPermit(
+    Effect.suspend(() =>
+      ScopedRef.getUnsafe(server) instanceof Server
+        ? Effect.void
+        : ScopedRef.set(server, listen)
+    )
   )
 
   const setEnabled = Effect.fn(function* setEnabled(enabled: boolean) {
     store.set('enabled', enabled)
-    yield* enabled ? start : ScopedRef.set(server, Effect.succeed(null))
+    yield* enabled
+      ? start
+      : turn.withPermit(ScopedRef.set(server, Effect.succeed(null)))
     return status()
   })
 

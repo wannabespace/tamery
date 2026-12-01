@@ -1,43 +1,39 @@
-import { type } from 'arktype'
+import { z } from 'zod'
 
-const workspaceMetadataSchema = type({
-  'default?': 'boolean',
-}).narrow((value) => !Array.isArray(value))
+const workspaceMetadataSchema = z.object({ default: z.boolean().optional() })
 
-const workspaceMetadataParser = type('string.json.parse').to(
-  workspaceMetadataSchema
-)
+type WorkspaceMetadata = z.infer<typeof workspaceMetadataSchema>
 
-const parseWorkspaceMetadata = (
-  metadata: string | null
-): typeof workspaceMetadataSchema.infer => {
+const parseWorkspaceMetadata = (metadata: string | null): WorkspaceMetadata => {
   if (!metadata) {
     return {}
   }
 
-  const parsed = workspaceMetadataParser(metadata)
-
-  return parsed instanceof type.errors ? {} : parsed
+  try {
+    const parsed = workspaceMetadataSchema.safeParse(JSON.parse(metadata))
+    return parsed.success ? parsed.data : {}
+  } catch {
+    return {}
+  }
 }
 
-export const serializeWorkspaceMetadata = (
-  metadata: typeof workspaceMetadataSchema.infer
-) => JSON.stringify(metadata)
+export const serializeWorkspaceMetadata = (metadata: WorkspaceMetadata) =>
+  JSON.stringify(metadata)
 
 export const isDefaultWorkspaceMetadata = (metadata: string | null) =>
   parseWorkspaceMetadata(metadata).default === true
 
 export const INVITABLE_ROLES = ['admin', 'editor', 'viewer'] as const
 
-export const invitableRole = type.enumerated(...INVITABLE_ROLES)
+export const invitableRole = z.enum(INVITABLE_ROLES)
 
-export type InvitableRole = typeof invitableRole.infer
+export type InvitableRole = z.infer<typeof invitableRole>
 
 export const WORKSPACE_ROLES = ['owner', ...INVITABLE_ROLES] as const
 
-export const workspaceRole = type.enumerated(...WORKSPACE_ROLES)
+export const workspaceRole = z.enum(WORKSPACE_ROLES)
 
-export type WorkspaceRole = typeof workspaceRole.infer
+export type WorkspaceRole = z.infer<typeof workspaceRole>
 
 export const EDITOR_ROLES: readonly WorkspaceRole[] = [
   'owner',
