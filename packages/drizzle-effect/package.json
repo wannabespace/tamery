@@ -1,0 +1,73 @@
+{
+  "name": "drizzle-effect",
+  "version": "0.1.0",
+  "private": false,
+  "description": "Drizzle's Effect query builders on a node-postgres pool, with transactions that need no tx handle and interruption that cancels the query.",
+  "keywords": [
+    "drizzle",
+    "drizzle-orm",
+    "effect",
+    "node-postgres",
+    "orm",
+    "pg",
+    "postgres",
+    "postgresql",
+    "typescript"
+  ],
+  "homepage": "https://github.com/wannabespace/tamery/tree/main/packages/drizzle-effect#readme",
+  "bugs": {
+    "url": "https://github.com/wannabespace/tamery/issues"
+  },
+  "license": "MIT",
+  "author": {
+    "name": "Wannabe Space, LLC",
+    "email": "hello@wannabespace.com"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wannabespace/tamery.git",
+    "directory": "packages/drizzle-effect"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./pg": "./src/pg/index.ts"
+  },
+  "publishConfig": {
+    "exports": {
+      "./pg": {
+        "types": "./dist/pg/index.d.mts",
+        "import": "./dist/pg/index.mjs"
+      }
+    },
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "check-types": "bun check",
+    "prepack": "pnpm run build",
+    "test": "bun test",
+    "test:pack": "rm -rf smoke && pnpm pack --out smoke/drizzle-effect.tgz && cp scripts/smoke.ts smoke && cd smoke && npm init -y > /dev/null && npm pkg set type=module && npm install --no-audit --no-fund ./drizzle-effect.tgz drizzle-orm@rc effect pg && node smoke.ts"
+  },
+  "devDependencies": {
+    "@types/pg": "catalog:",
+    "tsdown": "catalog:"
+  },
+  "peerDependencies": {
+    "@types/pg": "^8.23.1",
+    "drizzle-orm": "1.0.0-rc.6 || ^1.0.0",
+    "effect": "^4.1.7",
+    "pg": "^8.23.1"
+  },
+  "peerDependenciesMeta": {
+    "@types/pg": {
+      "optional": true
+    }
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

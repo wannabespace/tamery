@@ -83,6 +83,7 @@ const { encrypt } = await import('@tamery/shared/crypto-node')
 const { migrate } = await import('drizzle-orm/node-postgres/migrator')
 const { workspacesLayer } = await import('~/modules/workspaces')
 const { permissions } = await import('~/orpc/permissions')
+const { BackgroundWork } = await import('~/platform/background')
 const { ApiConfig } = await import('~/platform/config')
 const { Db } = await import('~/platform/db')
 const { ShareAccess, Shares } = await import('.')
@@ -92,6 +93,7 @@ const runtime = ManagedRuntime.make(
     Layer.provide(workspacesLayer),
     Layer.provide(
       Layer.mergeAll(
+        BackgroundWork.layer,
         Db.layer,
         Layer.succeed(ApiConfig, {
           BETTER_AUTH_SECRET: Redacted.make('test-better-auth-secret'),
