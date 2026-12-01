@@ -1,7 +1,7 @@
 import { Duration, Effect, RcMap } from 'effect'
 import type { Scope } from 'effect'
 
-// WARN: A connection-keyed resource lives as long as its runtime; `RcMap` keeps a failed lookup and its scope, so a failed open drops its entry itself (no caller may be left to do it) and the next call retries it. Detached: closing the entry interrupts the lookup fiber.
+// WARN: `RcMap` keeps a failed lookup and its scope, so the lookup drops its own entry. `RcMap.invalidate` drops whatever entry holds the key and `onError` also fires on interruption: this is safe only while `idleTimeToLive` is infinite and the drop runs before any caller sees the failure. Detached: closing the entry interrupts the lookup fiber.
 export const perConnection = <A, E>(
   open: (connectionString: string) => Effect.Effect<A, E, Scope.Scope>
 ) =>

@@ -13,6 +13,7 @@ const machineCall = () =>
   mock((_input: object) => Promise.resolve({ duration: 0, result: [] }))
 const machine = {
   beginTransaction: mock(() => Promise.resolve({ txId: 'tx' })),
+  cancel: mock((_input: object) => Promise.resolve()),
   execute: machineCall(),
   executeTransaction: machineCall(),
 }
@@ -301,4 +302,29 @@ test('Stop ends with the statement it cancelled, even while the cancel request h
   expect(finished.mock.calls).toEqual([
     [Exit.succeed({ duration: 0, result: [] })],
   ])
+})
+
+test('a stopped run retries a failed cancel', async () => {
+  state.route = paired
+  const statement = Promise.withResolvers<{ duration: number; result: [] }>()
+  machine.execute.mockImplementationOnce(() => statement.promise)
+  machine.cancel
+    .mockImplementationOnce(() => Promise.reject(new Error('cancel failed')))
+    .mockImplementationOnce(() => {
+      statement.reject(new Error('canceling statement due to user request'))
+      return Promise.resolve()
+    })
+  const controller = new AbortController()
+  const running = runtime.runPromise(
+    createStatementRunner(Dialect.Postgres, {
+      connectionString: publicString,
+      resourceId: 'resource',
+    }).run({ ...select, queryId: 'q' }, null),
+    { signal: controller.signal }
+  )
+  await Bun.sleep(0)
+  controller.abort()
+
+  await expect(running).rejects.toThrow()
+  expect(machine.cancel).toHaveBeenCalledTimes(2)
 })

@@ -138,6 +138,35 @@ test('a call that fails or skips its count gives its unit back', async () => {
   expect(await used()).toBe(max)
 })
 
+test('a call cancelled while its unit is taken gives the unit back', async () => {
+  const answer = mock(() => Effect.succeed('done'))
+  const { multi } = redis
+  const taking = Promise.withResolvers<boolean>()
+  redis.multi = () => {
+    taking.resolve(true)
+    return multi()
+  }
+  const controller = new AbortController()
+  const call = Effect.runPromise(
+    usage
+      .metered(context, feature, answer)
+      .pipe(
+        Effect.provide(permix.layer({ ai: { filter: { unlimited } } } as never))
+      ),
+    { signal: controller.signal }
+  )
+  try {
+    await taking.promise
+    controller.abort()
+    await expect(call).rejects.toBeDefined()
+  } finally {
+    redis.multi = multi
+  }
+  await nextTick()
+  expect(answer).not.toHaveBeenCalled()
+  expect(await used()).toBe(0)
+})
+
 test('an unlimited call is held to the AI budget, never the weekly count', async () => {
   unlimited = true
   const answer = mock(() => Effect.succeed('done'))

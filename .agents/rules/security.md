@@ -103,7 +103,7 @@ Types come from `MachineRouter`, never a copy.
 - The proxy, never the API, builds every share query from the stored view; the client never sends SQL, and filter operators must be in `SQL_OPERATORS` (they reach `sql.raw`). Order indicators name only shown columns. The host passes the proxy's checks on every run; saving first runs the query through `shares.check`, so no link exists for a database the proxy cannot reach.
 - `internal.shares.resolve` decrypts without a session, so it refuses an expired share or one no longer synced with Full, and checks the password before decrypting. Password attempts are rate limited per share and viewer network (IPv6 by /64) under a higher share-wide cap, and counted **before** the slow argon2 verify, or parallel guesses all pass. A password change must turn earlier viewers away.
 - A public link must not grow proxy memory or hammer the database: bounded cache, `maxRows` cap, rate-limited misses. Only the first page may mark a share failing. `FREE_SHARE_LIMIT` is counted and saved under a lock on the user's row, or concurrent saves pass it.
-- A share never outlives its author's editor role.
+- A share never outlives its author's editor role. A client disconnect interrupts the handler, so the share revocation after a committed membership change or connection move runs through `BackgroundWork.finish`, which a disconnect cannot stop and shutdown drains.
 
 ## Workspaces and roles
 

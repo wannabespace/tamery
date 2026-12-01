@@ -148,7 +148,7 @@ export const AskUserPart = ({
         label="Couldn't ask you"
         status={<span className="text-destructive">Failed</span>}
       >
-        <p className="text-destructive text-xs whitespace-pre-wrap">
+        <p data-mask className="text-destructive text-xs whitespace-pre-wrap">
           {part.errorText}
         </p>
       </ChatDisclosure>
