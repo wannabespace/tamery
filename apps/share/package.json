@@ -4,7 +4,8 @@
   "scripts": {
     "dev": "portless run vite dev",
     "build": "vite build",
-    "check-types": "bun check"
+    "check-types": "bun check",
+    "test": "bun test"
   },
   "dependencies": {
     "@hugeicons/core-free-icons": "catalog:",
@@ -15,6 +16,7 @@
     "@tanstack/react-router": "catalog:",
     "@tanstack/react-router-ssr-query": "catalog:",
     "@tanstack/react-start": "catalog:",
+    "better-auth": "catalog:",
     "date-fns": "catalog:",
     "motion": "catalog:",
     "nitro": "catalog:",
