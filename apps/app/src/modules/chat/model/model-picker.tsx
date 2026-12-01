@@ -5,8 +5,8 @@ import {
   Cancel01Icon,
 } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
-import type { ChatModelTier } from '@tamery/ai/models/list'
-import { AUTO_MODEL } from '@tamery/ai/models/list'
+import type { ChatModelTier } from '@tamery/ai/models/settings'
+import { AUTO_MODEL } from '@tamery/ai/models/settings'
 import { matchesSearch } from '@tamery/shared/utils'
 import {
   Command,
@@ -30,7 +30,8 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@tamery/ui/components/popover'
-import { useRef, useState } from 'react'
+import { Effect } from 'effect'
+import { useEffect, useRef, useState } from 'react'
 import { useSubscription } from 'seitu/react'
 
 import { posthog } from '~/lib/posthog'
@@ -44,7 +45,7 @@ import {
   modelPickerOpenStore,
   recentChatModelsValue,
 } from '../stores'
-import { useChatModels } from './chat-models'
+import { migrateStoredPicks, useChatModels } from './chat-models'
 import {
   CONTROLS,
   EFFORT_LABELS,
@@ -100,6 +101,11 @@ const setOption = (series: string, option: ChatModelOptions) => {
 
 export const ModelPicker = () => {
   const { data } = useChatModels()
+  useEffect(() => {
+    if (data) {
+      Effect.runSync(migrateStoredPicks(data.models))
+    }
+  }, [data])
   const picked = useSubscription(chatModelValue)
   const recentSeries = useSubscription(recentChatModelsValue)
   const allOptions = useSubscription(chatModelOptionsValue)
@@ -123,9 +129,7 @@ export const ModelPicker = () => {
     (recentSeries.includes(current.series)
       ? `recent:${current.series}`
       : current.series)
-  const isUnavailable = !!data?.models.some(
-    ({ available, series }) => series === picked && !available
-  )
+  const isUnavailable = !!data && picked !== AUTO_MODEL && !current
   const active = highlighted || currentRow || AUTO_MODEL
   const activeModel =
     recentRows.get(active) ?? models.find((model) => model.series === active)
@@ -206,7 +210,7 @@ export const ModelPicker = () => {
   const select = (pick: string) => {
     choose(pick)
     setOpen(false)
-    posthog.capture('ai_chat_model_changed', { model: pick })
+    posthog.capture('ai_chat_model_changed', { series: pick })
   }
 
   // WARN(engine): cmdk scrolls before a controlled value reaches the DOM, revealing the previous row; the row scrolls itself once highlighted.
@@ -354,7 +358,7 @@ export const ModelPicker = () => {
                 ref={rowRef(AUTO_MODEL)}
                 value={AUTO_MODEL}
                 keywords={['Auto']}
-                data-checked={!(current || isUnavailable)}
+                data-checked={picked === AUTO_MODEL}
                 onSelect={() => select(AUTO_MODEL)}
               >
                 Auto

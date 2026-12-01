@@ -1,5 +1,5 @@
-import type { ChatEffort } from '@tamery/ai/models/list'
-import { AUTO_MODEL, chatEffort } from '@tamery/ai/models/list'
+import type { ChatEffort } from '@tamery/ai/models/settings'
+import { AUTO_MODEL, chatEffort } from '@tamery/ai/models/settings'
 import type { ChatTools } from '@tamery/ai/tools'
 import type { FileUIPart } from 'ai'
 import { Schema } from 'effect'

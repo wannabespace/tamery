@@ -3,7 +3,7 @@ import {
   ENDPOINT_CONTEXT,
   getCompactAt,
   MIN_COMPACT_AT,
-} from '@tamery/ai/models/list'
+} from '@tamery/ai/models/settings'
 import { Button } from '@tamery/ui/components/button'
 import {
   Field,
@@ -30,6 +30,12 @@ import { orpc } from '~/lib/orpc'
 
 import { chatActions } from '../list/chat-actions'
 import { useChatModels } from '../model/chat-models'
+
+const windowOf = (
+  model: string | undefined,
+  models: readonly { context: number; id: string }[] | undefined
+) =>
+  model ? models?.find(({ id }) => id === model)?.context : ENDPOINT_CONTEXT
 
 const RING_RADIUS = 6
 const RING_LENGTH = 2 * Math.PI * RING_RADIUS
@@ -79,10 +85,8 @@ export const ContextMeter = ({
   const answer = messages.findLast(
     (message) => message.role === 'assistant' && message.metadata?.context
   )
-  const { context = 0, model } = answer?.metadata ?? {}
-  const window = model
-    ? models?.models.find(({ id }) => id === model)?.context
-    : ENDPOINT_CONTEXT
+  const { context = 0, contextWindow, model } = answer?.metadata ?? {}
+  const window = contextWindow ?? windowOf(model, models?.models)
   if (!(context && window)) {
     return null
   }

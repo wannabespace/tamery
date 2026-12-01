@@ -40,11 +40,12 @@ export const AnswerActions = ({
   message: AppUIMessage
   onRegenerate?: () => void
 }) => {
-  const { fellBackFrom, finishedAt, model, provider, startedAt } =
+  const { fellBackFrom, finishedAt, model, modelName, provider, startedAt } =
     message.metadata ?? {}
   const [rating, setRating] = useState(message.metadata?.rating)
   const { data } = useChatModels()
-  const modelName = data?.models.find(({ id }) => id === model)?.name ?? model
+  const name =
+    modelName ?? data?.models.find(({ id }) => id === model)?.name ?? model
   const rate = (pressed: 'down' | 'up') => {
     const next = pressed === rating ? undefined : pressed
     const { rating: _, ...metadata } = message.metadata ?? {}
@@ -100,12 +101,12 @@ export const AnswerActions = ({
         onClick={() => rate('down')}
       />
       <span className="text-muted-foreground ml-1.5 text-xs">
-        {modelName}
-        {modelName && provider && ' · '}
+        {name}
+        {name && provider && ' · '}
         {provider && (
           <AnsweredBy name={provider.name} fellBackFrom={fellBackFrom} />
         )}
-        {(modelName || provider) && startedAt && finishedAt && ' · '}
+        {(name || provider) && startedAt && finishedAt && ' · '}
         {startedAt && finishedAt && (
           <Tooltip>
             <TooltipTrigger render={<span />}>

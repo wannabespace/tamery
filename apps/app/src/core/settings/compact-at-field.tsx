@@ -1,4 +1,4 @@
-import { MAX_COMPACT_AT, MIN_COMPACT_AT } from '@tamery/ai/models/list'
+import { MIN_COMPACT_AT } from '@tamery/ai/models/settings'
 import { FieldError } from '@tamery/ui/components/field'
 import {
   NumberField,
@@ -7,7 +7,7 @@ import {
 } from '@tamery/ui/components/number-field'
 import { useRef, useState } from 'react'
 
-const rangeError = (value: number | null, max: number) => {
+const rangeError = (value: number | null, max: number | undefined) => {
   if (value === null) {
     return null
   }
@@ -17,7 +17,7 @@ const rangeError = (value: number | null, max: number) => {
   if (value < MIN_COMPACT_AT) {
     return `At least ${MIN_COMPACT_AT.toLocaleString('en-US')} tokens.`
   }
-  if (value > max) {
+  if (max !== undefined && value > max) {
     return `At most ${max.toLocaleString('en-US')} tokens.`
   }
   return null
@@ -26,13 +26,13 @@ const rangeError = (value: number | null, max: number) => {
 export const CompactAtField = ({
   className,
   defaultValue,
-  max = MAX_COMPACT_AT,
+  max,
   onCommit,
   placeholder,
 }: {
   className?: string
   defaultValue: number | null
-  max?: number
+  max: number | undefined
   onCommit: (value: number | null) => void
   placeholder: string
 }) => {

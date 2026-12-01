@@ -2,18 +2,22 @@ import { Array as Arr, Effect, Schema } from 'effect'
 
 import type { AppUIMessage } from '../message'
 import { textFromMessage } from '../message'
-import type { ChatEffort, ChatModelId } from '../models/list'
+import type { ChatModelId } from '../models/list'
 import {
   AUTO_CHAT_EFFORTS,
   AUTO_CHAT_MODELS,
   chatModels,
-  DEFAULT_CHAT_EFFORT,
   DEFAULT_CHAT_MODEL,
   resolveChatEffort,
-  servesModel,
 } from '../models/list'
 import type { ChatProvider } from '../models/own-key'
 import { OWN_KEY_AUTO_MODELS, ownApiKey } from '../models/own-key'
+import type { ChatEffort } from '../models/settings'
+import {
+  AUTO_MODEL,
+  DEFAULT_CHAT_EFFORT,
+  servesModel,
+} from '../models/settings'
 import { logProviderError } from '../provider-error'
 import type { JevUsage } from './jev'
 import { askJev } from './jev'
@@ -111,8 +115,11 @@ export const pickChatModel = Effect.fn(function* pickChatModel(data: {
   onJevUsage: OnJevUsage
   providers: readonly ChatProvider[]
 }): Effect.gen.Return<ChatPick | null> {
-  const picked = chatModels.find(({ series }) => series === data.model)
-  if (picked) {
+  if (data.model !== AUTO_MODEL) {
+    const picked = chatModels.find(({ series }) => series === data.model)
+    if (!picked) {
+      return null
+    }
     const candidates = data.providers
       .filter((provider) => servesModel(provider, picked))
       .map((provider) => ({

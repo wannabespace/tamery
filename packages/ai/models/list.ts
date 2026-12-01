@@ -1,9 +1,16 @@
 import { openrouter } from '@openrouter/ai-sdk-provider'
-import type { AiProviderKind } from '@tamery/shared/ai-provider'
-import { AI_KEY_PROVIDERS } from '@tamery/shared/ai-provider'
 import { createRetryableModel } from 'ai-retry/language-model'
 import { Schema } from 'effect'
 import { memoize } from 'memoza'
+
+import type { ChatEffort, ChatModelTier } from './settings'
+import {
+  CHAT_EFFORTS,
+  COMPACT_SHARE,
+  DEFAULT_CHAT_EFFORT,
+  getCompactAt,
+  MIN_COMPACT_AT,
+} from './settings'
 
 interface ChatModel {
   cheap?: true
@@ -13,15 +20,12 @@ interface ChatModel {
   id: string
   name: string
   provider: string
-  /** WARN(contract): Clients store this, never `id`: a new version changes `id` within it; renaming one drops every saved pick to Auto. */
+  /** WARN(contract): Picks store this, never `id`, and follow each new version unasked; a pricier one, or a new `tier` or `cheap`, is a new series. */
   series: string
   tier: ChatModelTier
 }
 
-/** WARN(contract): Taken from what the maker calls the model: its top line is `flagship`, its mid line `balanced`, its small fast line `fast`. */
-export type ChatModelTier = 'flagship' | 'balanced' | 'fast'
-
-/** WARN(contract): Every id must be an OpenRouter id that takes tools and `reasoning`, `context` and `efforts` from its catalog; no `reasoning_effort` means one effort. */
+/** WARN(contract): Each id is an OpenRouter id taking tools and `reasoning` (`economics` checks); `context`, `efforts` from its catalog, one effort without `reasoning_effort`. */
 export const chatModels = [
   {
     id: 'anthropic/claude-opus-5.5',
@@ -245,16 +249,6 @@ export const chatModels = [
   },
 ] as const satisfies readonly ChatModel[]
 
-export const CHAT_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const
-
-export type ChatEffort = (typeof CHAT_EFFORTS)[number]
-
-export const chatEffort = Schema.toStandardSchemaV1(
-  Schema.Literals(CHAT_EFFORTS)
-)
-
-export const DEFAULT_CHAT_EFFORT: ChatEffort = 'medium'
-
 export const chatModelVariations = (id: ChatModelId) => {
   const model: ChatModel =
     chatModels.find((option) => option.id === id) ?? chatModels[0]
@@ -265,26 +259,15 @@ export const chatModelVariations = (id: ChatModelId) => {
   }
 }
 
-const COMPACT_SHARE = 0.8
-
-export const MIN_COMPACT_AT = 50_000
-
 export const MAX_COMPACT_AT = Math.floor(
   Math.max(...chatModels.map(({ context }) => context)) * COMPACT_SHARE
 )
-
-export const ENDPOINT_CONTEXT = 128_000
 
 export const compactAt = Schema.toStandardSchemaV1(
   Schema.Int.check(
     Schema.isBetween({ maximum: MAX_COMPACT_AT, minimum: MIN_COMPACT_AT })
   )
 )
-
-export const getCompactAt = (context: number, picked: number | null) => {
-  const limit = Math.floor(context * COMPACT_SHARE)
-  return Math.min(picked ?? limit, limit)
-}
 
 export const resolveCompactAt = (id: ChatModelId, picked: number | null) =>
   getCompactAt(chatModelVariations(id).context, picked)
@@ -297,25 +280,6 @@ export const resolveChatEffort = (id: ChatModelId, effort?: ChatEffort) => {
 export type ChatModelId = (typeof chatModels)[number]['id']
 
 export const DEFAULT_CHAT_MODEL: ChatModelId = chatModels[0].id
-
-export const AUTO_MODEL = 'auto'
-
-/** WARN(contract): One model id runs on every provider serving its maker (`AI_KEY_PROVIDERS`, an agent's `family`); OpenRouter and Tamery serve all, an endpoint only Auto. */
-export const servesModel = (
-  provider: { family?: string | null; kind: AiProviderKind },
-  model: { provider: string }
-) => {
-  if (provider.kind === 'tamery' || provider.kind === 'openrouter') {
-    return true
-  }
-  if (provider.kind === 'agent') {
-    return provider.family === model.provider
-  }
-  return (
-    provider.kind !== 'endpoint' &&
-    AI_KEY_PROVIDERS[provider.kind] === model.provider
-  )
-}
 
 export interface ChatRouting {
   auto: boolean

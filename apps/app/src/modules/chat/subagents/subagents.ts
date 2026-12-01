@@ -83,7 +83,7 @@ export const spawnSubagent = Effect.fn(function* spawnSubagent({
     },
   ])
   posthog.capture('ai_chat_subagent_spawned', {
-    model: input.model ?? 'user',
+    series: input.model ?? 'user',
     running: running.length + 1,
   })
 

@@ -1,19 +1,18 @@
 export {
   AUTO_CHAT_MODELS,
-  AUTO_MODEL,
   compactAt,
-  chatEffort,
   chatModel,
   chatModels,
   chatModelVariations,
   DEFAULT_CHAT_MODEL,
-  getCompactAt,
+  MAX_COMPACT_AT,
   models,
   resolveChatEffort,
   resolveCompactAt,
-  servesModel,
 } from './list'
-export type { ChatEffort, ChatModelId } from './list'
+export type { ChatModelId } from './list'
+export { AUTO_MODEL, chatEffort, getCompactAt, servesModel } from './settings'
+export type { ChatEffort } from './settings'
 export {
   dictationFor,
   OWN_KEY_AUTO_MODELS,

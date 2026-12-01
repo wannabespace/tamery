@@ -18,6 +18,21 @@ mock.module('./jev', () => ({
 const { pickChatModel } = await import('./auto-model')
 const { chatModels, TAMERY_ACCOUNT } = await import('../models')
 
+const tamery = {
+  id: TAMERY_ACCOUNT,
+  key: TAMERY_ACCOUNT,
+  kind: 'tamery',
+  name: 'Tamery credits',
+  status: null,
+} as const
+const openai = {
+  id: 'openai-key',
+  key: { key: 'sk-test' },
+  kind: 'openai',
+  name: 'OpenAI',
+  status: null,
+} as const
+
 const pickQuietly = (model: string) =>
   Effect.runPromise(
     pickChatModel({
@@ -30,15 +45,7 @@ const pickQuietly = (model: string) =>
       ] as never,
       model,
       onJevUsage: () => () => Effect.void,
-      providers: [
-        {
-          id: TAMERY_ACCOUNT,
-          key: TAMERY_ACCOUNT,
-          kind: 'tamery',
-          name: 'Tamery credits',
-          status: null,
-        },
-      ],
+      providers: [openai as never, tamery],
     }).pipe(Effect.provide(Logger.layer([])))
   )
 
@@ -76,15 +83,30 @@ test('a failed difficulty rating logs the provider error and falls back to the s
   ])
 })
 
-test("a series answers with its current version, and anything else Tamery doesn't list with Auto", async () => {
-  const [model] = chatModels
-  const picks = await Promise.all(
-    [model.series, model.id, 'openai/gpt-retired'].map(pickQuietly)
-  )
+test('a series answers with its current version on the providers running its maker only', async () => {
+  const claude = chatModels.find(({ provider }) => provider === 'Anthropic')
+  const gpt = chatModels.find(({ provider }) => provider === 'OpenAI')
 
-  expect(picks).toMatchObject([
-    { auto: false, candidates: [{ model: model.id }] },
-    { auto: true },
-    { auto: true },
+  expect(
+    await Promise.all(
+      [claude, gpt].map((model) => pickQuietly(model?.series ?? ''))
+    )
+  ).toMatchObject([
+    { auto: false, candidates: [{ model: claude?.id, provider: tamery }] },
+    {
+      auto: false,
+      candidates: [
+        { model: gpt?.id, provider: openai },
+        { model: gpt?.id, provider: tamery },
+      ],
+    },
   ])
+})
+
+test('an id or a series Tamery no longer lists is unavailable, never Auto', async () => {
+  const [model] = chatModels
+
+  expect(
+    await Promise.all([model.id, 'openai/gpt-retired'].map(pickQuietly))
+  ).toEqual([null, null])
 })

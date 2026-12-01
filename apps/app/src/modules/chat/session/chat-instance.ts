@@ -1,7 +1,7 @@
 import { Chat } from '@ai-sdk/react'
 import { asyncIteratorToStream } from '@orpc/client'
 import type { AppUIMessage } from '@tamery/ai/message'
-import { AUTO_MODEL, servesModel } from '@tamery/ai/models/list'
+import { AUTO_MODEL, servesModel } from '@tamery/ai/models/settings'
 import type { ChatOnFinishCallback, UIMessageChunk } from 'ai'
 import { lastAssistantMessageIsCompleteWithToolCalls } from 'ai'
 import { Effect } from 'effect'
@@ -46,18 +46,33 @@ const leadingAgents = Effect.fn(function* leadingAgents(pick: string) {
     ],
     { concurrency: 'unbounded' }
   )
-  const { models } = yield* Effect.promise(() =>
-    queryClient.query({
-      ...chatModelsQuery(agents.map(({ id }) => id)),
-      staleTime: 'static',
-    })
-  )
-  const picked = models.find(({ series }) => series === pick)
-  return providers.flatMap<AgentProvider>((provider) =>
+  const local = providers.flatMap((provider) =>
     provider.kind === 'agent' &&
     provider.enabled &&
-    (pick === AUTO_MODEL || (!!picked && servesModel(provider, picked))) &&
     agents.some(({ id }) => id === provider.agentId)
+      ? [provider]
+      : []
+  )
+  if (local.length === 0) {
+    return []
+  }
+  // WARN(contract): Only a picked series reads the catalog; one that cannot be read leaves the turn to the server, which answers or refuses the pick.
+  const picked =
+    pick === AUTO_MODEL
+      ? null
+      : yield* Effect.tryPromise(() =>
+          queryClient.query({
+            ...chatModelsQuery(agents.map(({ id }) => id)),
+            staleTime: 'static',
+          })
+        ).pipe(
+          Effect.map(
+            ({ models }) => models.find(({ series }) => series === pick) ?? null
+          ),
+          Effect.orElseSucceed(() => null)
+        )
+  return local.flatMap<AgentProvider>((provider) =>
+    pick === AUTO_MODEL || (picked && servesModel(provider, picked))
       ? [{ agentId: provider.agentId, id: provider.id, name: provider.name }]
       : []
   )
@@ -91,6 +106,7 @@ export const getChatInstance = memoize(
       generateId: v7,
       id: data.chatId,
       onFinish: (event) => {
+        void queryClient.invalidateQueries({ queryKey: orpc.ai.models.key() })
         if (!data.subagent && !event.isAbort) {
           unreadChatsValue.set((ids) => [...new Set([...ids, data.chatId])])
         }

@@ -2,6 +2,7 @@ import {
   chatModels,
   chatModelVariations,
   getModelListing,
+  MAX_COMPACT_AT,
   servesModel,
 } from '@tamery/ai/models'
 import { MAX_AI_PROVIDERS } from '@tamery/shared/ai-provider'
@@ -30,25 +31,25 @@ export const models = orpc
       ({ agentId, kind }) =>
         kind !== 'agent' || !!input?.agentIds.includes(agentId)
     )
+    const modelRow = Effect.fn(function* modelRow(
+      model: (typeof chatModels)[number]
+    ) {
+      const lead = answering.find((row) => servesModel(row, model))
+      return {
+        ...chatModelVariations(model.id),
+        ...(yield* getModelListing(model.id)),
+        agent: lead?.kind === 'agent' ? lead.name : null,
+        available: !!lead,
+        cheap: 'cheap' in model,
+        id: model.id,
+        name: model.name,
+        provider: model.provider,
+        series: model.series,
+        tier: model.tier,
+      }
+    })
     return {
-      models: yield* Effect.all(
-        chatModels.map(
-          Effect.fn(function* modelRow(model) {
-            const lead = answering.find((row) => servesModel(row, model))
-            return {
-              ...chatModelVariations(model.id),
-              ...(yield* getModelListing(model.id)),
-              agent: lead?.kind === 'agent' ? lead.name : null,
-              available: !!lead,
-              cheap: 'cheap' in model,
-              id: model.id,
-              name: model.name,
-              provider: model.provider,
-              series: model.series,
-              tier: model.tier,
-            }
-          })
-        )
-      ),
+      maxCompactAt: MAX_COMPACT_AT,
+      models: yield* Effect.all(chatModels.map(modelRow)),
     }
   })

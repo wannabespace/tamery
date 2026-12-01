@@ -1,7 +1,7 @@
 import { beforeEach, expect, mock, test } from 'bun:test'
 
 import type { AppUIMessage } from '@tamery/ai/message'
-import { AUTO_MODEL } from '@tamery/ai/models/list'
+import { AUTO_MODEL } from '@tamery/ai/models/settings'
 import { Effect, Layer, ManagedRuntime } from 'effect'
 
 Object.assign(globalThis, { window: { electron: {} } })
@@ -42,15 +42,29 @@ mock.module('~/core/user/ai-providers', () => ({
 mock.module('../agent/agents', () => ({
   agentsQuery: { queryKey: ['agents'] },
 }))
+let catalogFails = false
+const catalogReads: string[][] = []
 mock.module('../model/chat-models', () => ({
-  chatModelsQuery: () => ({ queryKey: ['models'] }),
+  chatModelsQuery: (agentIds: string[]) => ({
+    queryKey: ['models', agentIds],
+  }),
 }))
 mock.module('~/lib/query-client', () => ({
   queryClient: {
-    query: ({ queryKey }: { queryKey: string[] }) =>
-      Promise.resolve(
-        { agents, models: { models } }[queryKey[0] ?? ''] ?? providers
-      ),
+    invalidateQueries: () => Promise.resolve(),
+    query: ({
+      queryKey: [key, agentIds],
+    }: {
+      queryKey: [string, string[]]
+    }) => {
+      if (key !== 'models') {
+        return Promise.resolve(key === 'agents' ? agents : providers)
+      }
+      catalogReads.push(agentIds)
+      return catalogFails
+        ? Promise.reject(new Error('offline'))
+        : Promise.resolve({ models })
+    },
   },
 }))
 const noAnswer = async function* noAnswer() {}
@@ -58,6 +72,7 @@ const streamed: Record<string, unknown>[] = []
 mock.module('~/lib/orpc', () => ({
   orpc: {
     ai: {
+      models: { key: () => ['models'] },
       stream: {
         call: (input: Record<string, unknown>) => {
           streamed.push(input)
@@ -110,6 +125,8 @@ const transportOf = (chatId: string) =>
 
 beforeEach(() => {
   picked = AUTO_MODEL
+  catalogFails = false
+  catalogReads.length = 0
   providers = [agentRow, tameryRow]
   agents = [{ id: 'claude' }]
   sentToAgent.length = 0
@@ -131,6 +148,7 @@ test('an agent leading the providers answers, and an edit or retry starts its se
 
   expect(sentToAgent.map(({ fresh }) => fresh)).toEqual([false, true, true])
   expect(streamed).toHaveLength(0)
+  expect(catalogReads).toHaveLength(0)
 })
 
 test("an agent that can't answer hands the same turn to the server, naming itself", async () => {
@@ -182,6 +200,25 @@ test("an agent answers a pick from its maker's series and leaves another maker's
     expect.objectContaining({ model: 'openai/gpt-sol' }),
     expect.objectContaining({ model: 'anthropic/claude-retired' }),
   ])
+  expect(catalogReads).toEqual([['claude'], ['claude'], ['claude']])
+})
+
+test('a pick whose catalog cannot be read goes to the server, and with no agent here the catalog is never read', async () => {
+  picked = 'anthropic/claude-sonnet'
+  catalogFails = true
+  await transportOf('catalog-offline').sendMessages({
+    messages: [asked],
+    trigger: 'submit-message',
+  })
+  agents = []
+  await transportOf('no-local-agent').sendMessages({
+    messages: [asked],
+    trigger: 'submit-message',
+  })
+
+  expect(sentToAgent).toHaveLength(0)
+  expect(streamed).toHaveLength(2)
+  expect(catalogReads).toEqual([['claude']])
 })
 
 test('a step after a tool call, a run statement, and a mention or file go to the server, never the agent', async () => {
