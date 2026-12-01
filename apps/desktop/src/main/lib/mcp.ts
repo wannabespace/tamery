@@ -256,7 +256,7 @@ const clients = (): McpClient[] =>
 const make = Effect.gen(function* makeMcp() {
   const server = yield* ScopedRef.make<Server | Error | null>(() => null)
   const status = () => toStatus(ScopedRef.getUnsafe(server))
-  /** WARN: `ScopedRef.set` acquires before it releases, so a second start running alongside would find the port taken and rotate the token. */
+  /** WARN: The `instanceof Server` check runs outside `ScopedRef.set`'s lock, so two starts at once both pass it; the second then listens before the first is released, finds the port taken and rotates the token. */
   const turn = yield* Semaphore.make(1)
 
   const start = turn.withPermit(
