@@ -1,10 +1,5 @@
 import type { ChatEffort, ChatModelPick } from '@tamery/ai/models/list'
-import {
-  AUTO_MODEL,
-  chatEffort,
-  chatModelPick,
-  RENAMED_CHAT_MODELS,
-} from '@tamery/ai/models/list'
+import { AUTO_MODEL, chatEffort, chatModelPick } from '@tamery/ai/models/list'
 import type { ChatTools } from '@tamery/ai/tools'
 import type { FileUIPart } from 'ai'
 import { Schema } from 'effect'
@@ -20,7 +15,6 @@ import type { PromptMention } from './mentions/prompt-mentions'
 export const chatModelValue = createWebStorageValue({
   defaultValue: AUTO_MODEL as ChatModelPick,
   key: 'chat-model',
-  onValidationError: ({ value }) => RENAMED_CHAT_MODELS[String(value)],
   schema: chatModelPick,
   type: 'localStorage',
 })
@@ -44,11 +38,7 @@ export const hasDecidedChangeValue = createWebStorageValue({
 export const recentChatModelsValue = createWebStorageValue({
   defaultValue: [],
   key: 'chat-recent-models',
-  schema: z
-    .array(z.string())
-    .transform((ids) => [
-      ...new Set(ids.map((id) => RENAMED_CHAT_MODELS[id] ?? id)),
-    ]),
+  schema: z.array(z.string()),
   type: 'localStorage',
 })
 
@@ -62,15 +52,7 @@ export type ChatModelOptions = z.infer<typeof chatModelOptions>
 export const chatModelOptionsValue = createWebStorageValue({
   defaultValue: {},
   key: 'chat-model-options',
-  schema: z.record(z.string(), chatModelOptions).transform((all) => ({
-    ...Object.fromEntries(
-      Object.entries(all).flatMap(([id, options]) => {
-        const renamed = RENAMED_CHAT_MODELS[id]
-        return renamed ? [[renamed, options]] : []
-      })
-    ),
-    ...all,
-  })),
+  schema: z.record(z.string(), chatModelOptions),
   type: 'localStorage',
 })
 
