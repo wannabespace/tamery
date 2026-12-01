@@ -1,6 +1,6 @@
 import { queryOptions } from '@tanstack/react-query'
 
 export const agentsQuery = queryOptions({
-  queryFn: async () => (await window.electron?.acp.agents()) ?? [],
+  queryFn: () => window.electron?.acp.agents() ?? Promise.resolve([]),
   queryKey: ['acp', 'agents'],
 })

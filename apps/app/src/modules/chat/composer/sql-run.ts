@@ -6,8 +6,8 @@ import { Cause, Effect, Exit } from 'effect'
 
 import { agentDatabase } from '~/core/agent/database'
 import { getCollections } from '~/core/collections'
+import { untilAborted } from '~/lib/abort'
 import { posthog } from '~/lib/posthog'
-import { runtime } from '~/lib/runtime'
 
 import { getJudgedVerdict } from '../approval/auto-approval'
 import type { QueuedMessage } from '../stores'
@@ -18,7 +18,7 @@ export const sqlRuns = (message: AppUIMessage) =>
 export const getStatement = (text: string) =>
   text.startsWith('!') ? text.slice(1).trim() : null
 
-export const runSql = async ({
+export const runSql = Effect.fn(function* runSql({
   connectionResourceId,
   signal,
   skipped,
@@ -28,11 +28,13 @@ export const runSql = async ({
   signal: AbortSignal
   skipped?: QueuedMessage['skipped']
   statement: string
-}): Promise<DataUIPart<ChatDataParts>> => {
+}) {
   const resource =
     getCollections().connectionsResourcesCollection.get(connectionResourceId)
   if (!resource) {
-    throw new Error("This chat's database is no longer open.")
+    return yield* Effect.fail(
+      new Error("This chat's database is no longer open.")
+    )
   }
   const target = skipped?.target ?? {
     connectionId: resource.connectionId,
@@ -40,17 +42,22 @@ export const runSql = async ({
   }
   const toolCallId = skipped?.toolCallId ?? null
   const verdict = toolCallId ? getJudgedVerdict(toolCallId) : undefined
-  const result = await runtime.runPromiseExit(
-    Effect.gen(function* runStatement() {
-      if (target.connectionId !== resource.connectionId) {
-        return yield* Effect.fail(
-          new Error('This chat can only run changes on its own connection.')
-        )
-      }
-      const write = yield* agentDatabase.prepareWrite({ ...target, statement })
-      return { kind: write.kind, output: yield* write.run }
-    }),
-    { signal }
+  const result = yield* Effect.exit(
+    Effect.raceFirst(
+      Effect.gen(function* runStatement() {
+        if (target.connectionId !== resource.connectionId) {
+          return yield* Effect.fail(
+            new Error('This chat can only run changes on its own connection.')
+          )
+        }
+        const write = yield* agentDatabase.prepareWrite({
+          ...target,
+          statement,
+        })
+        return { kind: write.kind, output: yield* write.run }
+      }),
+      untilAborted(signal)
+    )
   )
   posthog.capture('ai_chat_sql_run', {
     kind: Exit.isSuccess(result) ? result.value.kind : null,
@@ -58,7 +65,7 @@ export const runSql = async ({
     skipped_change: !!toolCallId,
     success: Exit.isSuccess(result),
   })
-  return {
+  const part: DataUIPart<ChatDataParts> = {
     data: {
       ...target,
       error: Exit.isFailure(result)
@@ -70,4 +77,5 @@ export const runSql = async ({
     },
     type: 'data-sql',
   }
-}
+  return part
+})

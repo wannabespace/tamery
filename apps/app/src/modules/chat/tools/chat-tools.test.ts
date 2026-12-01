@@ -39,8 +39,16 @@ const claimToolCall = mock(({ toolCallId }: { toolCallId: string }) =>
     ? Promise.reject(new Error('offline'))
     : Promise.resolve(!claimedElsewhere.has(toolCallId))
 )
-mock.module('~/lib/orpc', () => ({
-  orpc: { ai: { claimToolCall: { call: claimToolCall } } },
+mock.module('~/lib/api', () => ({
+  api: {
+    ai: {
+      claimToolCall: (input: { toolCallId: string }) =>
+        Effect.tryPromise({
+          catch: (error) => error,
+          try: () => claimToolCall(input),
+        }),
+    },
+  },
 }))
 mock.module('~/core/collections', () => ({
   getCollections: () => ({
@@ -54,9 +62,10 @@ const LOCAL_ONLY = 'local-only'
 const NOT_IN_WEB = 'Open it in the desktop app.'
 mock.module('./reachability', () => ({
   getUnreachableReason: (input: { connectionId?: string }) =>
-    Promise.resolve(input.connectionId === LOCAL_ONLY ? NOT_IN_WEB : null),
+    Effect.succeed(input.connectionId === LOCAL_ONLY ? NOT_IN_WEB : null),
 }))
 
+const { runtime } = await import('~/lib/runtime')
 const { chatToolRuns, RELAYED_OWN_ONLY } = await import('./chat-tools')
 const { getPendingCalls, isTurnStopped } =
   await import('../session/pending-calls')
@@ -87,7 +96,7 @@ const createChat = (answers: UIMessageChunk[][]) => {
   const sent: AppUIMessage[][] = []
   const chat: Chat<AppUIMessage> = new Chat<AppUIMessage>({
     onToolCall: ({ toolCall }) => {
-      void chatToolRuns.answer(chat, toolCall, 'resource')
+      void runtime.runPromise(chatToolRuns.answer(chat, toolCall, 'resource'))
     },
     sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithToolCalls,
     transport: {
@@ -138,14 +147,16 @@ test('Run on a change left pending before a reload runs it once and sends the an
   ]
   const { chat, sent } = createChat([])
   const decide = () =>
-    chatToolRuns.write({
-      approved: true,
-      chat,
-      connectionResourceId: 'resource',
-      input,
-      toolCallId: 'ship',
-      transcript,
-    })
+    runtime.runPromise(
+      chatToolRuns.write({
+        approved: true,
+        chat,
+        connectionResourceId: 'resource',
+        input,
+        toolCallId: 'ship',
+        transcript,
+      })
+    )
 
   await Promise.all([decide(), decide()])
   await decide()
@@ -208,18 +219,20 @@ test('a change aimed at another connection fails before Run can reach it', async
 
   await chat.sendMessage({ text: 'Clear the orders in prod' })
   await Bun.sleep(10)
-  await chatToolRuns.write({
-    approved: true,
-    chat,
-    connectionResourceId: 'resource',
-    input: {
-      connectionId: 'prod',
-      resource: null,
-      statement: 'delete from orders',
-    },
-    toolCallId: 'foreign',
-    transcript,
-  })
+  await runtime.runPromise(
+    chatToolRuns.write({
+      approved: true,
+      chat,
+      connectionResourceId: 'resource',
+      input: {
+        connectionId: 'prod',
+        resource: null,
+        statement: 'delete from orders',
+      },
+      toolCallId: 'foreign',
+      transcript,
+    })
+  )
 
   expect(write).not.toHaveBeenCalled()
   expect(
@@ -243,14 +256,16 @@ test('a call another window claimed neither reads nor runs here', async () => {
   ])
 
   await chat.sendMessage({ text: 'How many orders?' })
-  await chatToolRuns.write({
-    approved: true,
-    chat,
-    connectionResourceId: 'resource',
-    input: { ...target, statement: 'delete from orders' },
-    toolCallId: 'elsewhere-write',
-    transcript: [],
-  })
+  await runtime.runPromise(
+    chatToolRuns.write({
+      approved: true,
+      chat,
+      connectionResourceId: 'resource',
+      input: { ...target, statement: 'delete from orders' },
+      toolCallId: 'elsewhere-write',
+      transcript: [],
+    })
+  )
   await Bun.sleep(10)
 
   expect(read).not.toHaveBeenCalled()
@@ -271,27 +286,29 @@ test('Run rechecks the connection of a restored pending statement', async () => 
   }
   const { chat } = createChat([])
 
-  await chatToolRuns.write({
-    approved: true,
-    chat,
-    connectionResourceId: 'resource',
-    input,
-    toolCallId: 'restored',
-    transcript: [
-      {
-        id: 'restored-message',
-        parts: [
-          {
-            input,
-            state: 'input-available',
-            toolCallId: 'restored',
-            type: 'tool-execute',
-          },
-        ],
-        role: 'assistant',
-      },
-    ],
-  })
+  await runtime.runPromise(
+    chatToolRuns.write({
+      approved: true,
+      chat,
+      connectionResourceId: 'resource',
+      input,
+      toolCallId: 'restored',
+      transcript: [
+        {
+          id: 'restored-message',
+          parts: [
+            {
+              input,
+              state: 'input-available',
+              toolCallId: 'restored',
+              type: 'tool-execute',
+            },
+          ],
+          role: 'assistant',
+        },
+      ],
+    })
+  )
 
   expect(write).not.toHaveBeenCalled()
 })
@@ -325,12 +342,14 @@ test('a read the desktop app left unanswered runs once here and the turn continu
   const { part, transcript } = pendingRead('left-behind', 'connection')
   const { chat, sent } = createChat([])
   const resume = () =>
-    chatToolRuns.resume({
-      chat,
-      connectionResourceId: 'resource',
-      part,
-      transcript,
-    })
+    runtime.runPromise(
+      chatToolRuns.resume({
+        chat,
+        connectionResourceId: 'resource',
+        part,
+        transcript,
+      })
+    )
 
   await Promise.all([resume(), resume()])
   await Bun.sleep(10)
@@ -348,12 +367,14 @@ test('a read this app cannot reach waits with its reason instead of failing or h
   const { part, transcript } = pendingRead('needs-desktop', LOCAL_ONLY)
   const { chat, sent } = createChat([])
 
-  await chatToolRuns.resume({
-    chat,
-    connectionResourceId: 'resource',
-    part,
-    transcript,
-  })
+  await runtime.runPromise(
+    chatToolRuns.resume({
+      chat,
+      connectionResourceId: 'resource',
+      part,
+      transcript,
+    })
+  )
   await Bun.sleep(10)
 
   expect(read).not.toHaveBeenCalled()
@@ -374,12 +395,14 @@ test('a subagent the desktop app left is held, never started again here', async 
   ]
   const { chat, sent } = createChat([])
 
-  await chatToolRuns.resume({
-    chat,
-    connectionResourceId: 'resource',
-    part,
-    transcript,
-  })
+  await runtime.runPromise(
+    chatToolRuns.resume({
+      chat,
+      connectionResourceId: 'resource',
+      part,
+      transcript,
+    })
+  )
   await Bun.sleep(10)
 
   expect(claimToolCall).not.toHaveBeenCalled()
@@ -393,12 +416,14 @@ test('a read whose claim request fails is never resumed here', async () => {
   const { part, transcript } = pendingRead('offline-read', 'connection')
   const { chat, sent } = createChat([])
 
-  await chatToolRuns.resume({
-    chat,
-    connectionResourceId: 'resource',
-    part,
-    transcript,
-  })
+  await runtime.runPromise(
+    chatToolRuns.resume({
+      chat,
+      connectionResourceId: 'resource',
+      part,
+      transcript,
+    })
+  )
   await Bun.sleep(10)
 
   expect(read).not.toHaveBeenCalled()
@@ -410,12 +435,14 @@ test('every claim names its tool, so the server sets how long it holds', async (
   const { part, transcript } = pendingRead('named-read', 'connection')
   const { chat } = createChat([])
 
-  await chatToolRuns.resume({
-    chat,
-    connectionResourceId: 'resource',
-    part,
-    transcript,
-  })
+  await runtime.runPromise(
+    chatToolRuns.resume({
+      chat,
+      connectionResourceId: 'resource',
+      part,
+      transcript,
+    })
+  )
 
   expect(claimToolCall.mock.calls[0]?.[0]).toMatchObject({
     toolCallId: 'named-read',
@@ -464,12 +491,14 @@ test('a takeover of one read keeps retrying the read another window still holds'
     })
     await Promise.all(
       orphaned.map((part) =>
-        chatToolRuns.resume({
-          chat,
-          connectionResourceId: 'resource',
-          part,
-          transcript,
-        })
+        runtime.runPromise(
+          chatToolRuns.resume({
+            chat,
+            connectionResourceId: 'resource',
+            part,
+            transcript,
+          })
+        )
       )
     )
     await Bun.sleep(10)
@@ -548,11 +577,13 @@ test("another chat's message reads only this chat's own connection", async () =>
 test('a step that never opens the connection is not held while it is unreachable', async () => {
   claimToolCall.mockClear()
   expect(
-    await toolCallClaims.claimRead('chat', {
-      input: { connectionId: LOCAL_ONLY, note: 'Amounts are in cents' },
-      toolCallId: 'note-on-local',
-      toolName: 'propose_note',
-    })
+    await Effect.runPromise(
+      toolCallClaims.claimRead('chat', {
+        input: { connectionId: LOCAL_ONLY, note: 'Amounts are in cents' },
+        toolCallId: 'note-on-local',
+        toolName: 'propose_note',
+      })
+    )
   ).toBe(true)
   expect(claimToolCall).toHaveBeenCalledTimes(1)
   expect(heldToolCallsStore.get()['note-on-local']).toBeUndefined()
@@ -564,18 +595,22 @@ test('Try again runs a read this window held through its own claim', async () =>
   const { chat } = createChat([])
   chat.messages = transcript
   expect(
-    await toolCallClaims.claimRead(chat.id, {
-      input: part.input,
-      toolCallId: part.toolCallId,
-      toolName: 'query',
-    })
+    await Effect.runPromise(
+      toolCallClaims.claimRead(chat.id, {
+        input: part.input,
+        toolCallId: part.toolCallId,
+        toolName: 'query',
+      })
+    )
   ).toBe(false)
   expect(heldToolCallsStore.get()['held-here']).toBe(NOT_IN_WEB)
 
   unanswered.add('held-here')
   const { part: retried } = pendingRead('held-here', 'connection')
   expect(
-    await toolCallClaims.retry({ chat, part: retried, transcript })
+    await Effect.runPromise(
+      toolCallClaims.retry({ chat, part: retried, transcript })
+    )
   ).toMatchObject({ toolCallId: 'held-here' })
   unanswered.delete('held-here')
 })

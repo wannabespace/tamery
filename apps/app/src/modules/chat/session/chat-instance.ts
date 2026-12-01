@@ -12,6 +12,7 @@ import { v7 } from 'uuid'
 import { aiProvidersQueryOptions } from '~/core/user/ai-providers'
 import { orpc } from '~/lib/orpc'
 import { queryClient } from '~/lib/query-client'
+import { runtime } from '~/lib/runtime'
 
 import type { AgentProvider } from '../agent/agent-transport'
 import { saveAgentAnswer, sendToAgent } from '../agent/agent-transport'
@@ -97,7 +98,7 @@ export const getChatInstance = memoize(
           event.message.role === 'assistant' &&
           event.message.parts.length > 0
         ) {
-          Effect.runFork(
+          void runtime.runPromise(
             saveAgentAnswer({
               chatId: data.chatId,
               connectionResourceId: data.connectionResourceId,
@@ -108,15 +109,19 @@ export const getChatInstance = memoize(
         }
       },
       onToolCall: ({ toolCall }) => {
-        void chatToolRuns.answer(chat, toolCall, data.connectionResourceId)
+        void runtime.runPromise(
+          chatToolRuns.answer(chat, toolCall, data.connectionResourceId)
+        )
         if (!toolCall.dynamic && toolCall.toolName === 'execute') {
-          void autoApprove({
-            chat,
-            connectionResourceId: data.connectionResourceId,
-            input: toolCall.input,
-            toolCallId: toolCall.toolCallId,
-            transcript: chat.messages,
-          })
+          void runtime.runPromise(
+            autoApprove({
+              chat,
+              connectionResourceId: data.connectionResourceId,
+              input: toolCall.input,
+              toolCallId: toolCall.toolCallId,
+              transcript: chat.messages,
+            })
+          )
         }
       },
       sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithToolCalls,
@@ -155,7 +160,7 @@ export const getChatInstance = memoize(
               )
             ).pipe(Effect.map(asyncIteratorToStream))
           const message = messages.at(-1)
-          return Effect.runPromise(
+          return runtime.runPromise(
             Effect.gen(function* sendMessages() {
               if (!message || data.subagent || !isAgentQuestion(message)) {
                 return yield* stream()

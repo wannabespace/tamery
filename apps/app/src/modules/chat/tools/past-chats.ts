@@ -2,6 +2,7 @@ import type { AppMessagePart } from '@tamery/ai/message'
 import { textFromMessage } from '@tamery/ai/message'
 import { MCP_RESULT_BYTES } from '@tamery/shared/mcp'
 import { matchesSearch } from '@tamery/shared/utils'
+import { Effect } from 'effect'
 
 import { getCollections } from '~/core/collections'
 
@@ -56,10 +57,10 @@ const describe = (chat: Chat) => ({
 })
 
 export const pastChats = {
-  read: async (chatId: string) => {
+  read: Effect.fn(function* read(chatId: string) {
     const chat = getCollections().chatsCollection.get(chatId)
     if (!chat) {
-      throw new Error(`No chat has the id "${chatId}".`)
+      return yield* Effect.fail(new Error(`No chat has the id "${chatId}".`))
     }
     const stored = getStoredMessages(chatId)
     const messages = stored.flatMap((message) => {
@@ -77,10 +78,10 @@ export const pastChats = {
     return {
       ...describe(chat),
       messages: messages.slice(kept + 1),
-      status: await readChatStatus(chat, stored),
+      status: yield* readChatStatus(chat, stored),
       truncated: kept !== -1,
     }
-  },
+  }),
   search: ({ query }: { query: string }, currentChatId: string) => {
     const {
       chatsCollection,

@@ -105,17 +105,20 @@ export const openAcpSession = ({
     const { agentCapabilities } = yield* Effect.tryPromise({
       catch: failed,
       try: () =>
-        Promise.race([
-          connection.agent.request(acp.methods.agent.initialize, {
-            clientCapabilities: {},
-            clientInfo: { name: 'Tamery', version: app.getVersion() },
-            protocolVersion: acp.PROTOCOL_VERSION,
-          }),
-          crashed.then(([error]) => {
-            throw error
-          }),
-        ]),
-    }).pipe(Effect.timeout(START_TIME), Effect.mapError(failed))
+        connection.agent.request(acp.methods.agent.initialize, {
+          clientCapabilities: {},
+          clientInfo: { name: 'Tamery', version: app.getVersion() },
+          protocolVersion: acp.PROTOCOL_VERSION,
+        }),
+    }).pipe(
+      Effect.raceFirst(
+        Effect.promise(() => crashed).pipe(
+          Effect.andThen(() => Effect.fail(failed()))
+        )
+      ),
+      Effect.timeout(START_TIME),
+      Effect.mapError(failed)
+    )
     const server = mcp.status()
     const mcpServers =
       server.state === 'running' && agentCapabilities?.mcpCapabilities?.http

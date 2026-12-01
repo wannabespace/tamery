@@ -10,6 +10,7 @@ import {
   resolveTarget,
 } from '~/core/agent/target'
 import type { ResultSet } from '~/core/queries/connection/custom'
+import { untilAborted } from '~/lib/abort'
 import { notifications } from '~/lib/notifications'
 import { posthog } from '~/lib/posthog'
 import { runtime } from '~/lib/runtime'
@@ -72,51 +73,56 @@ export const mcpSource: McpSource = {
     })
     return runtime.runPromise(agentDatabase.explain(args))
   },
-  execute: async ({ approve, ...mcpStatement }, onAbort) => {
-    const statement = toAgentTarget(mcpStatement)
-    // WARN: Access `write` runs without asking, and safe storage values need the user's Run each time, so only Tamery's chat uses them.
-    if (safeStorage.names(statement.statement).length > 0) {
-      throw new Error('Safe storage entries are used only by the Tamery chat.')
-    }
-    const { connection, estimate, kind, resource, run } =
-      await runtime.runPromise(agentDatabase.prepareWrite(statement))
-    await assertQuota()
-    const signal = getAbortSignal(onAbort)
-    if (approve) {
-      await approval.request({
-        connection,
-        estimate,
-        kind,
-        resourceName: resource?.name ?? null,
-        signal,
-        sql: statement.statement,
+  execute: ({ approve, ...mcpStatement }, onAbort) =>
+    runtime.runPromise(
+      Effect.gen(function* execute() {
+        const statement = toAgentTarget(mcpStatement)
+        // WARN: Access `write` runs without asking, and safe storage values need the user's Run each time, so only Tamery's chat uses them.
+        if (safeStorage.names(statement.statement).length > 0) {
+          return yield* Effect.fail(
+            new Error('Safe storage entries are used only by the Tamery chat.')
+          )
+        }
+        const { connection, estimate, kind, resource, run } =
+          yield* agentDatabase.prepareWrite(statement)
+        yield* Effect.promise(assertQuota)
+        const signal = getAbortSignal(onAbort)
+        if (approve) {
+          yield* approval.request({
+            connection,
+            estimate,
+            kind,
+            resourceName: resource?.name ?? null,
+            signal,
+            sql: statement.statement,
+          })
+        }
+        const sets = yield* runForAgent(run, {
+          access: approve ? 'ask' : 'write',
+          connection_type: connection.type,
+        }).pipe(Effect.raceFirst(untilAborted(signal)))
+        if (!approve) {
+          notifications.notify({
+            body: statement.statement,
+            title: `An agent changed ${connection.name}`,
+          })
+        }
+        return sets
       })
-    }
-    const sets = await runtime.runPromise(
-      runForAgent(run, {
-        access: approve ? 'ask' : 'write',
-        connection_type: connection.type,
-      }),
-      { signal }
-    )
-    if (!approve) {
-      notifications.notify({
-        body: statement.statement,
-        title: `An agent changed ${connection.name}`,
+    ),
+  query: (statement, onAbort) =>
+    runtime.runPromise(
+      Effect.gen(function* query() {
+        const { connection, run } = yield* agentDatabase.prepareRead(
+          toAgentTarget(statement)
+        )
+        yield* Effect.promise(assertQuota)
+        return yield* runForAgent(run, {
+          access: 'read',
+          connection_type: connection.type,
+        }).pipe(Effect.raceFirst(untilAborted(getAbortSignal(onAbort))))
       })
-    }
-    return sets
-  },
-  query: async (statement, onAbort) => {
-    const { connection, run } = await runtime.runPromise(
-      agentDatabase.prepareRead(toAgentTarget(statement))
-    )
-    await assertQuota()
-    return runtime.runPromise(
-      runForAgent(run, { access: 'read', connection_type: connection.type }),
-      { signal: getAbortSignal(onAbort) }
-    )
-  },
+    ),
   searchSavedQueries: (mcpArgs) => {
     const args = toAgentTarget(mcpArgs)
     posthog.capture('mcp_saved_queries_searched', {
@@ -131,14 +137,16 @@ export const mcpSource: McpSource = {
     })
     return runtime.runPromise(agentDatabase.searchSchema(args))
   },
-  tables: async (args) => {
-    const { connection, schemas } = await runtime.runPromise(
-      agentDatabase.tables(toAgentTarget(args))
-    )
-    posthog.capture('mcp_tables_listed', {
-      connection_type: connection.type,
-      filtered: !!args.schema,
-    })
-    return { schemas }
-  },
+  tables: (args) =>
+    runtime.runPromise(
+      agentDatabase.tables(toAgentTarget(args)).pipe(
+        Effect.map(({ connection, schemas }) => {
+          posthog.capture('mcp_tables_listed', {
+            connection_type: connection.type,
+            filtered: !!args.schema,
+          })
+          return { schemas }
+        })
+      )
+    ),
 }

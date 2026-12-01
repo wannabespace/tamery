@@ -10,6 +10,7 @@ import { omit } from '@tamery/shared/utils'
 import { eq, useLiveSuspenseQuery } from '@tanstack/react-db'
 import type { FileUIPart } from 'ai'
 import { isToolUIPart, lastAssistantMessageIsCompleteWithToolCalls } from 'ai'
+import { Effect } from 'effect'
 import { useEffect, useRef, useState } from 'react'
 import { useSubscription } from 'seitu/react'
 import { v7 } from 'uuid'
@@ -17,6 +18,7 @@ import { v7 } from 'uuid'
 import { useCollections } from '~/core/collections'
 import { orpc } from '~/lib/orpc'
 import { posthog } from '~/lib/posthog'
+import { runtime } from '~/lib/runtime'
 
 import { autoApprove } from '../approval/auto-approval'
 import { runSql, getStatement } from '../composer/sql-run'
@@ -182,14 +184,16 @@ export const useChatSession = ({
       id: v7(),
       parts: statement
         ? [
-            await runSql({
-              connectionResourceId,
-              signal: chatToolRuns.signal(chatId),
-              skipped,
-              statement,
-            }),
+            await runtime.runPromise(
+              runSql({
+                connectionResourceId,
+                signal: chatToolRuns.signal(chatId),
+                skipped,
+                statement,
+              })
+            ),
           ]
-        : await messageParts(text, mentions, files),
+        : await runtime.runPromise(messageParts(text, mentions, files)),
       role: 'user',
     })
   }
@@ -225,21 +229,25 @@ export const useChatSession = ({
         output: ChatTools['ask_user']['output']
         toolCallId: string
       }) =>
-        chatToolRuns.reply({
-          ...data,
-          chat: instance,
-          transcript: displayMessages,
-        }),
+        runtime.runPromise(
+          chatToolRuns.reply({
+            ...data,
+            chat: instance,
+            transcript: displayMessages,
+          })
+        ),
       auto: (data: {
         input: ChatTools['execute']['input']
         toolCallId: string
       }) =>
-        autoApprove({
-          ...data,
-          chat: instance,
-          connectionResourceId,
-          transcript: displayMessages,
-        }),
+        runtime.runPromise(
+          autoApprove({
+            ...data,
+            chat: instance,
+            connectionResourceId,
+            transcript: displayMessages,
+          })
+        ),
       write: ({
         approved,
         input,
@@ -249,14 +257,16 @@ export const useChatSession = ({
         input: ChatTools['execute']['input']
         toolCallId: string
       }) =>
-        chatToolRuns.write({
-          approved,
-          chat: instance,
-          connectionResourceId,
-          input,
-          toolCallId,
-          transcript: displayMessages,
-        }),
+        runtime.runPromise(
+          chatToolRuns.write({
+            approved,
+            chat: instance,
+            connectionResourceId,
+            input,
+            toolCallId,
+            transcript: displayMessages,
+          })
+        ),
     },
     edit: async (
       messageId: string,
@@ -309,7 +319,9 @@ export const useChatSession = ({
             }
           })
       )
-      const added = await Promise.all(fresh.map(mentionPart))
+      const added = await runtime.runPromise(
+        Effect.forEach(fresh, mentionPart, { concurrency: 'unbounded' })
+      )
       // WARN: `sendMessage` finds `messageId` only among live turns, and a chat reopened from the collections holds none.
       if (!instance.messages.some(({ id }) => id === messageId)) {
         instance.messages = displayMessages

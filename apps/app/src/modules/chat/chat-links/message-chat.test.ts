@@ -1,6 +1,7 @@
 import { beforeEach, expect, mock, test } from 'bun:test'
 
 import type { AppUIMessage } from '@tamery/ai/message'
+import { Effect } from 'effect'
 
 import type { ChatStatus } from './chat-status'
 
@@ -58,9 +59,10 @@ mock.module('~/core/collections', () => ({
 }))
 let targetStatus: ChatStatus = 'done'
 mock.module('./read-chat-status', () => ({
-  readChatStatus: () => Promise.resolve(targetStatus),
+  readChatStatus: () => Effect.succeed(targetStatus),
 }))
-mock.module('~/lib/orpc', () => ({ orpc: {} }))
+mock.module('~/lib/api', () => ({ api: {} }))
+mock.module('~/lib/runtime', () => ({ runtime: {} }))
 mock.module('~/lib/posthog', () => ({ posthog: { capture: () => {} } }))
 mock.module('../session/message-parts', () => ({ messageParts: mock() }))
 const sent: AppUIMessage[] = []
@@ -90,21 +92,23 @@ const call = (n: number): AppUIMessage['parts'][number] => ({
 })
 
 const send = (chatId: string, { calls = 1, wait = false } = {}) =>
-  messageChat({
-    input: { chatId, message: 'Count invoices', wait },
-    sender: {
-      id: 'sender',
-      messages: [
-        { id: 'u', parts: [{ text: 'hi', type: 'text' }], role: 'user' },
-        {
-          id: 'a',
-          parts: Array.from({ length: calls }, (_, n) => call(n)),
-          role: 'assistant',
-        },
-      ],
-    } as never,
-    signal: new AbortController().signal,
-  })
+  Effect.runPromise(
+    messageChat({
+      input: { chatId, message: 'Count invoices', wait },
+      sender: {
+        id: 'sender',
+        messages: [
+          { id: 'u', parts: [{ text: 'hi', type: 'text' }], role: 'user' },
+          {
+            id: 'a',
+            parts: Array.from({ length: calls }, (_, n) => call(n)),
+            role: 'assistant',
+          },
+        ],
+      } as never,
+      signal: new AbortController().signal,
+    })
+  )
 
 beforeEach(() => {
   sent.length = 0

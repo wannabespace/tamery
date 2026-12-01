@@ -2,7 +2,7 @@ import { beforeEach, expect, mock, test } from 'bun:test'
 
 import type { AppUIMessage } from '@tamery/ai/message'
 import { AUTO_MODEL } from '@tamery/ai/models/list'
-import { Effect } from 'effect'
+import { Effect, Layer, ManagedRuntime } from 'effect'
 
 Object.assign(globalThis, { window: { electron: {} } })
 mock.module('../stores', () => ({
@@ -71,6 +71,9 @@ mock.module('../agent/agent-transport', () => ({
 }))
 mock.module('../approval/auto-approval', () => ({ autoApprove: () => {} }))
 mock.module('../tools/chat-tools', () => ({ chatToolRuns: {} }))
+mock.module('~/lib/runtime', () => ({
+  runtime: ManagedRuntime.make(Layer.empty),
+}))
 
 const { getChatInstance, onChatFinish } = await import('./chat-instance')
 

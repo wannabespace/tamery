@@ -5,17 +5,14 @@ import { Effect } from 'effect'
 
 const saved: unknown[] = []
 let saveFails = false
-mock.module('~/lib/orpc', () => ({
-  orpc: {
+mock.module('~/lib/api', () => ({
+  api: {
     chats: {
-      saveAgentTurn: {
-        call: (input: unknown) => {
+      saveAgentTurn: (input: unknown) =>
+        Effect.suspend(() => {
           saved.push(input)
-          return saveFails
-            ? Promise.reject(new Error('offline'))
-            : Promise.resolve()
-        },
-      },
+          return saveFails ? Effect.fail(new Error('offline')) : Effect.void
+        }),
     },
   },
 }))
