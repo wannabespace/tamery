@@ -26,6 +26,7 @@ import { useSubscription } from 'seitu/react'
 
 import { useConnectionContext, useTabContext } from '~/core/connection/route'
 import { ShortcutKbd } from '~/core/keyboard/shortcut-kbd'
+import { useShortcut } from '~/core/keyboard/use-shortcuts'
 import { getQueryLanguage } from '~/core/runtime/language'
 import { posthog } from '~/lib/posthog'
 import { RunnerAlertDialog } from '~/modules/runner/components/runner-alert-dialog'
@@ -148,6 +149,15 @@ export const ChatInput = ({
     )
     textareaRef.current?.focus()
   })
+
+  useShortcut(
+    'chatDictate',
+    (event) => {
+      event.preventDefault()
+      dictation.toggle()
+    },
+    { enabled: isActive && !dictation.isTranscribing }
+  )
 
   useTypeToFocus({
     composerRef: formRef,
