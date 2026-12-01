@@ -1,7 +1,7 @@
 import { rowObjects } from '@tamery/connection/queries'
 import { toQueryPayload } from '@tamery/connection/queries/kysely'
 import type { Dialect, SqlDialect } from '@tamery/shared/enums/connection-type'
-import { Effect, Exit, Fiber } from 'effect'
+import { Effect, Exit, Fiber, Schedule } from 'effect'
 import type {
   CompiledQuery,
   DatabaseConnection,
@@ -161,9 +161,14 @@ export const createStatementRunner = (
           const fiber = yield* Effect.forkChild(restore(statement))
           return yield* restore(Fiber.join(fiber)).pipe(
             Effect.onInterrupt(() =>
-              provider
-                .cancel(t, payload.queryId)
-                .pipe(Effect.ignore, Effect.andThen(Fiber.await(fiber)))
+              provider.cancel(t, payload.queryId).pipe(
+                Effect.retry({
+                  schedule: Schedule.spaced('1 second'),
+                  times: 2,
+                }),
+                Effect.ignore,
+                Effect.andThen(Fiber.await(fiber))
+              )
             )
           )
         })
