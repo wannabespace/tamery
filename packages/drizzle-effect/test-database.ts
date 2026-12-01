@@ -28,7 +28,7 @@ import { Effect, Schedule } from 'effect'
 import { Pool } from 'pg'
 import type { PoolConfig, QueryConfig } from 'pg'
 
-import { drizzle } from './index'
+import { drizzle } from '.'
 
 const url = new URL(
   process.env.TEST_DATABASE_URL ??
