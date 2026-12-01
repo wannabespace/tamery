@@ -16,7 +16,12 @@ export const relations = {
   ...sharesRelations,
 }
 
-export const db = drizzle(env.DATABASE_URL, {
+export const db = drizzle({
+  connection: {
+    connectionString: env.DATABASE_URL,
+    // WARN: Without a bound pg waits forever for a free client: an exhausted pool would hang requests and /health instead of failing.
+    connectionTimeoutMillis: 10_000,
+  },
   relations,
 })
 

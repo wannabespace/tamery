@@ -10,7 +10,7 @@ const make = Effect.gen(function* makeBackgroundWork() {
       Effect.repeat({ while: (settled) => settled.length > 0 })
     )
   )
-  // WARN: Forks with this layer's context, never the caller's: work outliving a request must not join its transaction (@effect/sql's ambient `TransactionConnection`) or scope.
+  // WARN: Forks with this layer's context, never the caller's: work outliving a request must not join its transaction (the ambient `Connection` of `drizzle-effect`) or scope.
   const run = yield* FiberSet.runtime(work)()
 
   return {
