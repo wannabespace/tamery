@@ -1,6 +1,6 @@
 ## 1. Introduction
 
-Tamery ("we," "our," "us"), owned by Wannabe Space, LLC, is a database management application. This Privacy Policy describes what data we collect, why, how we store and protect it, who receives it, and what you can do about it. Wannabe Space, LLC is the controller of the personal data described here. For the contents of the databases you connect, you decide what Tamery reads, and we process that data only to provide the service to you.
+Tamery ("we," "our," "us"), owned by Wannabe Space, LLC, a Delaware limited liability company with its office at Mykhaila Maksymovycha 28D, Kyiv 03039, Ukraine, is a database management application. This Privacy Policy describes what data we collect, why, how we store and protect it, who receives it, and what you can do about it. Wannabe Space, LLC is the controller of the personal data described here. For the contents of the databases you connect, you decide what Tamery reads, and we process that data only to provide the service to you.
 
 ## 2. What We Store
 
@@ -29,7 +29,7 @@ Usage events collected via PostHog (EU servers), linked to your account's ID, em
 
 ### Our Website
 
-Our website sends page views and account actions (such as sign-in, downloads and plan changes) to PostHog without cookies or device storage and without session recording. It also uses DataFast and OneDollarStats for aggregated traffic analytics (page views, referrers, campaign sources), which may store an identifier in your browser to count returning visitors. Signing in sets a session cookie on `tamery.app` and its subdomains.
+Our website sends page views and account actions (such as sign-in, downloads and plan changes) to PostHog without cookies or device storage and without session recording. It also uses OneDollarStats for aggregated traffic analytics (page views, referrers, campaign sources). Signing in sets a session cookie on `tamery.app` and its subdomains.
 
 ## 3. What We Do Not Store
 
@@ -67,7 +67,7 @@ Who receives it depends on who answers:
 | Exa                        | Web search for AI features                  |
 | Stripe                     | Subscription billing and payment processing |
 | PostHog (EU)               | Usage analytics and session recording       |
-| DataFast, OneDollarStats   | Website traffic analytics (marketing site)  |
+| OneDollarStats             | Website traffic analytics (marketing site)  |
 | Resend                     | Transactional email and our contact list    |
 | ToDesktop                  | Desktop app downloads and updates           |
 | Google Cloud (Frankfurt)   | Hosting, database and file storage          |
@@ -84,7 +84,7 @@ We do not sell your personal information.
 
 ## 7. Transfers Outside the EU
 
-Our servers are in the EU, but several of the services above, including AI model providers, OpenRouter, Stripe and Resend, process data in other countries, such as the United States and, for some AI models, China. Sending your data to them is part of providing the service you use.
+Our servers are in the EU, but several of the services above, including AI model providers, OpenRouter, Stripe and Resend, process data in other countries, such as the United States and, for some AI models, China. Sending your data to them is part of providing the service you use. For these transfers we rely on the Standard Contractual Clauses in each service's data processing terms, or on the EU-U.S. Data Privacy Framework where the service is certified.
 
 ## 8. Your Responsibilities — Backups and Risk
 
@@ -125,5 +125,6 @@ We may update this policy. The date at the top shows the latest version, and we 
 
 - **In the app**: **Support** in the avatar menu, also to report a harmful, wrong or unexpected AI answer
 - **Email**: [hello@tamery.app](mailto:hello@tamery.app)
+- **Mail**: Wannabe Space, LLC, Mykhaila Maksymovycha 28D, Kyiv 03039, Ukraine
 - **X**: [@tamery_app](https://x.com/tamery_app)
 - **Website**: [https://tamery.app](https://tamery.app)

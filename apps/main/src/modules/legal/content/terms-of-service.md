@@ -1,6 +1,6 @@
 ## 1. Acceptance
 
-By using Tamery you agree to these terms. If you disagree, do not use the service.
+Tamery is provided by Wannabe Space, LLC, a Delaware limited liability company ("we," "us"). By using Tamery you agree to these terms. If you disagree, do not use the service.
 
 ## 2. What Tamery Is
 
@@ -122,7 +122,7 @@ You agree to indemnify Wannabe Space, LLC from claims arising from your use of t
 
 ## 15. Governing Law
 
-These terms are governed by the laws of Tamery's operating jurisdiction, without depriving you of the protection of the mandatory laws of the country where you live. We encourage direct communication to resolve disputes before pursuing legal action.
+These terms are governed by the laws of the State of Delaware, USA, and disputes go to the state or federal courts located in Delaware. If you use Tamery as a consumer, you also keep the protection of the mandatory laws of the country where you live and may bring a claim in its courts. We encourage direct communication to resolve disputes before pursuing legal action.
 
 ## 16. Changes
 
@@ -132,5 +132,6 @@ We may update these terms. We will notify you of material changes by email or in
 
 - **In the app**: **Support** in the avatar menu
 - **Email**: [hello@tamery.app](mailto:hello@tamery.app)
+- **Mail**: Wannabe Space, LLC, Mykhaila Maksymovycha 28D, Kyiv 03039, Ukraine
 - **X**: [@tamery_app](https://x.com/tamery_app)
 - **Website**: [https://tamery.app](https://tamery.app)
