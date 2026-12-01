@@ -9,7 +9,11 @@ import { Db } from '~/platform/db'
 
 import { ChatPersist } from '../../persist'
 import { ChatSession } from '../../session'
-import { chatAgent } from './create'
+
+const chatAgent = Schema.Struct({
+  id: Schema.String.check(Schema.isUUID()),
+  name: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(200)),
+})
 
 const ASKED_PARTS = new Set(['text'])
 const ANSWER_PARTS = new Set([

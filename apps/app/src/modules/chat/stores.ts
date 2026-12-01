@@ -1,3 +1,4 @@
+import type { ChatAgent } from '@tamery/ai/message'
 import type { ChatEffort, ChatModelPick } from '@tamery/ai/models/list'
 import { AUTO_MODEL, chatEffort, chatModelPick } from '@tamery/ai/models/list'
 import type { ChatTools } from '@tamery/ai/tools'
@@ -25,6 +26,9 @@ export const chatAgentValue = createWebStorageValue({
   schema: z.string().nullable(),
   type: 'localStorage',
 })
+
+/** WARN: Routes a new agent chat's turns to its agent until its row, which only `chats.saveAgentTurn` creates, syncs in. */
+export const startedAgentChatsStore = createStore<Record<string, ChatAgent>>({})
 
 export type ApprovalMode = 'ask' | 'auto'
 

@@ -137,7 +137,6 @@ export const useChatSession = ({
   const { agent, composerAgent, startChat } = useChatAgent({
     chat,
     chatId,
-    connectionResourceId,
     isEmpty: transcript.length === 0,
   })
   const isAwaitingAnswer =

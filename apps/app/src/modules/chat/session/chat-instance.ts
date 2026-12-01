@@ -15,6 +15,7 @@ import { autoApprove } from '../approval/auto-approval'
 import {
   chatModelOptionsValue,
   chatModelValue,
+  startedAgentChatsStore,
   unreadChatsValue,
 } from '../stores'
 import { chatToolRuns } from '../tools/chat-tools'
@@ -45,7 +46,9 @@ export const getChatInstance = memoize(
     subagent?: { parentChatId: string; title: string }
   }) => {
     const agentTurn = () => {
-      const agent = getCollections().chatsCollection.get(data.chatId)?.agent
+      const agent =
+        getCollections().chatsCollection.get(data.chatId)?.agent ??
+        startedAgentChatsStore.get()[data.chatId]
       return (
         agent && {
           agent,
