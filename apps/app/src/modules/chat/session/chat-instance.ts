@@ -9,7 +9,11 @@ import { Effect } from 'effect'
 import { memoize } from 'memoza'
 import { v7 } from 'uuid'
 
-import { aiProvidersQueryOptions } from '~/core/user/ai-providers'
+import { refreshAi } from '~/core/settings/refresh-ai'
+import {
+  aiProvidersQueryOptions,
+  isChatBlockError,
+} from '~/core/user/ai-providers'
 import { orpc } from '~/lib/orpc'
 import { queryClient } from '~/lib/query-client'
 import { runtime } from '~/lib/runtime'
@@ -83,6 +87,11 @@ export const getChatInstance = memoize(
     const chat: Chat<AppUIMessage> = new Chat<AppUIMessage>({
       generateId: v7,
       id: data.chatId,
+      onError: (error) => {
+        if (isChatBlockError(error)) {
+          void refreshAi()
+        }
+      },
       onFinish: (event) => {
         if (!data.subagent && !event.isAbort) {
           unreadChatsValue.set((ids) => [...new Set([...ids, data.chatId])])
