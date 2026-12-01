@@ -68,7 +68,11 @@ const OpenRouterPricing = Schema.Struct({
 const decodeOpenRouterModels = Schema.decodeUnknownSync(
   Schema.Struct({
     data: Schema.Array(
-      Schema.Struct({ id: Schema.String, pricing: Schema.Unknown })
+      Schema.Struct({
+        created: Schema.optional(Schema.Number),
+        id: Schema.String,
+        pricing: Schema.Unknown,
+      })
     ),
   })
 )
@@ -83,7 +87,7 @@ export const fetchOpenRouterPrices = memoize(async () => {
     throw new Error(`OpenRouter models fetch failed: ${response.status}`)
   }
   const { data } = decodeOpenRouterModels(await response.json())
-  return new Map(data.map(({ id, pricing }) => [id, pricing]))
+  return new Map(data.map((model) => [model.id, model]))
 }, pricesCache('OpenRouter'))
 
 const WEEKDAYS = [
@@ -128,18 +132,45 @@ const activePricing = (
   }
 }
 
+const openRouterModel = Effect.fn(function* openRouterModel(modelId: string) {
+  const catalog = yield* Effect.tryPromise(() => fetchOpenRouterPrices()).pipe(
+    Effect.orElseSucceed(() => null)
+  )
+  const model = catalog?.get(modelId.replace(/:.*$/u, ''))
+  return {
+    created: model?.created ?? null,
+    pricing: Option.getOrUndefined(decodePricing(model?.pricing)),
+  }
+})
+
 const openRouterPrice = Effect.fn(function* openRouterPrice(
   modelId: string,
   promptTokens: number,
   at: Date
 ) {
-  const catalog = yield* Effect.tryPromise(() => fetchOpenRouterPrices()).pipe(
-    Effect.orElseSucceed(() => null)
-  )
-  const pricing = Option.getOrUndefined(
-    decodePricing(catalog?.get(modelId.replace(/:.*$/u, '')))
-  )
+  const { pricing } = yield* openRouterModel(modelId)
   return pricing ? activePricing(pricing, at, promptTokens) : null
+})
+
+const PER_MILLION = 1_000_000
+
+export const getModelListing = Effect.fn(function* getModelListing(
+  modelId: string
+) {
+  const { created, pricing } = yield* openRouterModel(modelId)
+  return {
+    created,
+    price: pricing
+      ? {
+          cacheRead:
+            pricing.input_cache_read === undefined
+              ? null
+              : pricing.input_cache_read * PER_MILLION,
+          input: pricing.prompt * PER_MILLION,
+          output: pricing.completion * PER_MILLION,
+        }
+      : null,
+  }
 })
 
 export const getModelCost = Effect.fn(function* getModelCost(
