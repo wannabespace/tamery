@@ -93,23 +93,26 @@ const SHELL_ENV_MS = 10_000
 const ENV_MARK = '_TAMERY_SHELL_ENV_'
 
 // WARN: An app opened from the Dock inherits no shell PATH, and version managers (nvm, fnm, mise) set theirs in `.zshrc`, which only an interactive shell reads; rc files may print anything, so only the text between the marks counts. `env` prints one variable per line: a value holding a line break is cut there.
-export const readShellEnv = async () => {
+export const readShellEnv = Effect.fn(function* readShellEnv() {
   if (process.platform === 'win32') {
     return process.env
   }
-  const output = await promisify(execFile)(
-    process.env.SHELL || '/bin/sh',
-    [
-      '-ilc',
-      `command printf %s ${ENV_MARK}; command env; command printf %s ${ENV_MARK}`,
-    ],
-    {
-      env: { ...process.env, DISABLE_AUTO_UPDATE: 'true' },
-      timeout: SHELL_ENV_MS,
-    }
+  const output = yield* Effect.tryPromise(() =>
+    promisify(execFile)(
+      process.env.SHELL || '/bin/sh',
+      [
+        '-ilc',
+        `command printf %s ${ENV_MARK}; command env; command printf %s ${ENV_MARK}`,
+      ],
+      {
+        env: { ...process.env, DISABLE_AUTO_UPDATE: 'true' },
+        timeout: SHELL_ENV_MS,
+      }
+    )
+  ).pipe(
+    Effect.map(({ stdout }) => stdout),
+    Effect.orElseSucceed(() => '')
   )
-    .then(({ stdout }) => stdout)
-    .catch(() => '')
   const [, printed] = output.split(ENV_MARK)
   if (!printed) {
     return process.env
@@ -120,7 +123,7 @@ export const readShellEnv = async () => {
       return at > 0 ? [[line.slice(0, at), line.slice(at + 1)]] : []
     })
   )
-}
+})
 
 // WARN: cross-spawn finds the program on the PATH of `env` and, on Windows, runs a `.cmd` shim such as `npx`, which plain spawn refuses.
 export const spawnAgent = (agent: AcpAgent, env: NodeJS.ProcessEnv) =>

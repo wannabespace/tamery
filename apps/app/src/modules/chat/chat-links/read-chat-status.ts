@@ -1,8 +1,9 @@
 import type { AppUIMessage } from '@tamery/ai/message'
 import { mergeMessages, messagesFromPartRows } from '@tamery/ai/message'
+import { Effect } from 'effect'
 
 import { getCollections } from '~/core/collections'
-import { orpc } from '~/lib/orpc'
+import { api } from '~/lib/api'
 
 import { getChatInstance } from '../session/chat-instance'
 import type { Chat } from '../sync'
@@ -30,10 +31,10 @@ export const getStoredMessages = (chatId: string) => {
   )
 }
 
-export const readChatStatus = async (
+export const readChatStatus = Effect.fn(function* readChatStatus(
   chat: Pick<Chat, 'connectionResourceId' | 'id'>,
   stored: AppUIMessage[] = getStoredMessages(chat.id)
-) => {
+) {
   const instance = getChatInstance({
     chatId: chat.id,
     connectionResourceId: chat.connectionResourceId,
@@ -41,7 +42,7 @@ export const readChatStatus = async (
   const running =
     instance.status === 'submitted' ||
     instance.status === 'streaming' ||
-    (await orpc.ai.chatRunning.call(
+    (yield* api.ai.chatRunning(
       { chatId: chat.id },
       { context: { silent: true } }
     ))
@@ -50,4 +51,4 @@ export const readChatStatus = async (
     last: mergeMessages(stored, instance.messages).at(-1) ?? null,
     running,
   })
-}
+})

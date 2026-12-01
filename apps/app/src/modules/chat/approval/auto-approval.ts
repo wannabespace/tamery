@@ -4,15 +4,14 @@ import type { AppUIMessage } from '@tamery/ai/message'
 import type { ChatTools } from '@tamery/ai/tools'
 import { getDialect } from '@tamery/shared/enums/connection-type'
 import { safeStorage } from '@tamery/shared/safe-storage'
-import { omit, silently } from '@tamery/shared/utils'
-import { Exit } from 'effect'
+import { omit } from '@tamery/shared/utils'
+import { Effect, Exit } from 'effect'
 import { createStore } from 'seitu'
 
 import { agentDatabase } from '~/core/agent/database'
-import { orpc } from '~/lib/orpc'
+import { api } from '~/lib/api'
 import { posthog } from '~/lib/posthog'
 import { queryClient } from '~/lib/query-client'
-import { runtime } from '~/lib/runtime'
 
 import { approvalModeValue } from '../stores'
 import { chatToolRuns } from '../tools/chat-tools'
@@ -41,7 +40,7 @@ const setApproval = (toolCallId: string, approval: AutoApproval) =>
 const forget = (toolCallId: string) =>
   autoApprovalsStore.set((approvals) => omit(approvals, [toolCallId]))
 
-export const autoApprove = async ({
+export const autoApprove = Effect.fn(function* autoApprove({
   chat,
   connectionResourceId,
   input,
@@ -53,7 +52,7 @@ export const autoApprove = async ({
   input: ChatTools['execute']['input']
   toolCallId: string
   transcript: AppUIMessage[]
-}) => {
+}) {
   // WARN: A statement using a safe storage entry waits for the user's Run even in Auto: never judged, skipped or run here.
   if (
     approvalModeValue.get() !== 'auto' ||
@@ -64,37 +63,41 @@ export const autoApprove = async ({
     return
   }
   setApproval(toolCallId, 'checking')
-  if (!(await toolCallClaims.claim(chat.id, toolCallId, 'execute'))) {
+  if (!(yield* toolCallClaims.claim(chat.id, toolCallId, 'execute'))) {
     forget(toolCallId)
     return
   }
   const signal = chatToolRuns.signal(chat.id)
-  const run = async () => {
+  const run = Effect.suspend(() => {
     setApproval(toolCallId, 'run')
-    await queryClient.cancelQueries({ queryKey: estimateKey(toolCallId) })
-    await silently(() =>
-      chatToolRuns.write({
-        approved: true,
-        chat,
-        connectionResourceId,
-        input,
-        toolCallId,
-        transcript,
-      })
+    return Effect.promise(() =>
+      queryClient.cancelQueries({ queryKey: estimateKey(toolCallId) })
+    ).pipe(
+      Effect.andThen(
+        chatToolRuns
+          .write({
+            approved: true,
+            chat,
+            connectionResourceId,
+            input,
+            toolCallId,
+            transcript,
+          })
+          .pipe(Effect.catchCause(() => Effect.void))
+      )
     )
-  }
-  const write = await runtime.runPromiseExit(agentDatabase.prepareWrite(input))
+  })
+  const write = yield* Effect.exit(agentDatabase.prepareWrite(input))
   if (Exit.isFailure(write)) {
-    await run()
-    return
+    return yield* run
   }
   const { additive, connection, kind } = write.value
-  const verdict = await orpc.ai.judgeStatement
-    .call(
+  const verdict = yield* api.ai
+    .judgeStatement(
       { chatId: chat.id, toolCallId },
       { context: { silent: true }, signal }
     )
-    .catch(() => null)
+    .pipe(Effect.catchCause(() => Effect.succeed(null)))
   if (verdict) {
     verdicts.set(toolCallId, verdict)
   }
@@ -115,9 +118,13 @@ export const autoApprove = async ({
     return
   }
   if (verdict?.autoRun) {
-    await run()
-    return
+    return yield* run
   }
   forget(toolCallId)
-  void chatToolRuns.skip({ chat, toolCallId, transcript })
-}
+  yield* Effect.forkDetach(
+    chatToolRuns.skip({ chat, toolCallId, transcript }),
+    {
+      startImmediately: true,
+    }
+  )
+})

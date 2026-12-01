@@ -3,10 +3,11 @@ import type { AppUIMessage } from '@tamery/ai/message'
 import type { ChatTools } from '@tamery/ai/tools'
 import { RESUMABLE_TOOLS } from '@tamery/ai/tools'
 import { getToolName, isToolUIPart } from 'ai'
+import { Effect } from 'effect'
 import { createStore } from 'seitu'
 import { v7 } from 'uuid'
 
-import { orpc } from '~/lib/orpc'
+import { api } from '~/lib/api'
 
 import type { ChatToolPart } from './chat-tool-types'
 import { getUnreachableReason } from './reachability'
@@ -40,7 +41,7 @@ export const decidedElsewhereStore = createStore<Record<string, true>>({})
 export const heldToolCallsStore = createStore<Record<string, string>>({})
 
 const requestClaim = (chatId: string, toolCallId: string, toolName: string) =>
-  orpc.ai.claimToolCall.call(
+  api.ai.claimToolCall(
     { chatId, toolCallId, toolName, windowId: WINDOW_ID },
     { context: { silent: true } }
   )
@@ -48,16 +49,20 @@ const requestClaim = (chatId: string, toolCallId: string, toolName: string) =>
 const hold = (toolCallId: string, reason: string) =>
   heldToolCallsStore.set((calls) => ({ ...calls, [toolCallId]: reason }))
 
-const isUnreachable = async ({ input, toolCallId, toolName }: ClaimedCall) => {
+const isUnreachable = Effect.fn(function* isUnreachable({
+  input,
+  toolCallId,
+  toolName,
+}: ClaimedCall) {
   if (!DATABASE_TOOLS.has(toolName)) {
     return false
   }
-  const reason = await getUnreachableReason(input)
+  const reason = yield* getUnreachableReason(input)
   if (reason) {
     hold(toolCallId, reason)
   }
   return !!reason
-}
+})
 
 // WARN: `addToolOutput` finds a call only among live turns and a reopened chat holds none, so seed the transcript first.
 const decide = (
@@ -79,36 +84,43 @@ const decide = (
 }
 
 // WARN: A request that fails counts as won only for a call this window streamed; `resume` never runs on one.
-const claim = async (chatId: string, toolCallId: string, toolName: string) => {
-  const claimed = await requestClaim(chatId, toolCallId, toolName).catch(
-    () => true
+const claim = Effect.fn(function* claim(
+  chatId: string,
+  toolCallId: string,
+  toolName: string
+) {
+  const claimed = yield* requestClaim(chatId, toolCallId, toolName).pipe(
+    Effect.catchCause(() => Effect.succeed(true))
   )
   if (!claimed) {
     decided.add(toolCallId)
     decidedElsewhereStore.set((calls) => ({ ...calls, [toolCallId]: true }))
   }
   return claimed
-}
+})
 
 // WARN: Marks the call decided before awaiting, so the pending-call scan never resumes a read this window is claiming; a call held here, or a read lost to another window, stays open for a later takeover.
-const claimRead = async (chatId: string, call: ClaimedCall) => {
+const claimRead = Effect.fn(function* claimRead(
+  chatId: string,
+  call: ClaimedCall
+) {
   decided.add(call.toolCallId)
-  if (await isUnreachable(call)) {
+  if (yield* isUnreachable(call)) {
     decided.delete(call.toolCallId)
     heldHere.add(call.toolCallId)
     return false
   }
-  if (await claim(chatId, call.toolCallId, call.toolName)) {
+  if (yield* claim(chatId, call.toolCallId, call.toolName)) {
     return true
   }
   if (RESUMABLE_TOOLS.has(call.toolName)) {
     decided.delete(call.toolCallId)
   }
   return false
-}
+})
 
 // WARN: Takes over a read whose window closed before answering it, such as a desktop app quit mid-turn; the server's claim keeps a live window's read from running twice, and any other call is held, never run again.
-const resume = async ({
+const resume = Effect.fn(function* resume({
   chat,
   part,
   transcript,
@@ -116,7 +128,7 @@ const resume = async ({
   chat: Chat<AppUIMessage>
   part: ChatToolPart
   transcript: AppUIMessage[]
-}) => {
+}) {
   const call = {
     input: part.input,
     toolCallId: part.toolCallId,
@@ -129,44 +141,42 @@ const resume = async ({
     hold(call.toolCallId, NOT_RESUMED)
     return null
   }
-  return !(await isUnreachable(call)) &&
-    (await requestClaim(chat.id, call.toolCallId, call.toolName).catch(
-      () => false
-    )) &&
-    decide(chat, call.toolCallId, transcript)
-    ? call
-    : null
-}
+  if (yield* isUnreachable(call)) {
+    return null
+  }
+  const claimed = yield* requestClaim(
+    chat.id,
+    call.toolCallId,
+    call.toolName
+  ).pipe(Effect.catchCause(() => Effect.succeed(false)))
+  return claimed && decide(chat, call.toolCallId, transcript) ? call : null
+})
 
 export const toolCallClaims = {
   claim,
   claimRead,
   decide,
   isDecided: (toolCallId: string) => decided.has(toolCallId),
-  // WARN: A renewal another window won aborts the run and drops its failure, since that window answers the call now; `run` must drop a late answer too, as a tool may ignore the signal.
-  keep: async <T>(
+  // WARN: A renewal another window won interrupts the run, dropping its failure and any late answer, since that window answers the call now.
+  keep: Effect.fn(function* keep<A, E, R>(
     chatId: string,
     { toolCallId, toolName }: ClaimedCall,
-    run: (lease: AbortSignal) => Promise<T>
-  ) => {
+    run: Effect.Effect<A, E, R>
+  ) {
     decided.add(toolCallId)
-    const lease = new AbortController()
-    const timer = setInterval(() => {
-      void requestClaim(chatId, toolCallId, toolName)
-        .then((claimed) => claimed || lease.abort())
-        .catch(() => null)
-    }, RENEW_MS)
-    try {
-      return await run(lease.signal)
-    } catch (error) {
-      if (lease.signal.aborted) {
-        return null
-      }
-      throw error
-    } finally {
-      clearInterval(timer)
-    }
-  },
+    return yield* Effect.raceFirst(
+      run,
+      Effect.sleep(RENEW_MS).pipe(
+        Effect.andThen(
+          requestClaim(chatId, toolCallId, toolName).pipe(
+            Effect.catchCause(() => Effect.succeed(true))
+          )
+        ),
+        Effect.repeat({ until: (claimed) => !claimed }),
+        Effect.as(null)
+      )
+    )
+  }),
   release: (toolCallIds: string[]) =>
     heldToolCallsStore.set((calls) =>
       Object.fromEntries(
@@ -175,7 +185,7 @@ export const toolCallClaims = {
     ),
   resume,
   // WARN: A call this window streamed and held as unreachable runs through its own claim again; any other one goes through the takeover, which never reruns a call that is more than a read.
-  retry: async ({
+  retry: Effect.fn(function* retry({
     chat,
     part,
     transcript,
@@ -183,15 +193,15 @@ export const toolCallClaims = {
     chat: Chat<AppUIMessage>
     part: ChatToolPart
     transcript: AppUIMessage[]
-  }) => {
+  }) {
     if (!heldHere.delete(part.toolCallId)) {
-      return resume({ chat, part, transcript })
+      return yield* resume({ chat, part, transcript })
     }
     const call = {
       input: part.input,
       toolCallId: part.toolCallId,
       toolName: getToolName(part),
     }
-    return (await claimRead(chat.id, call)) ? call : null
-  },
+    return (yield* claimRead(chat.id, call)) ? call : null
+  }),
 }

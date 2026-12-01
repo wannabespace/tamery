@@ -4,6 +4,7 @@ import { useEffect, useEffectEvent } from 'react'
 import { useSubscription } from 'seitu/react'
 
 import { posthog } from '~/lib/posthog'
+import { runtime } from '~/lib/runtime'
 
 import type { ChatToolPart } from '../tools/chat-tool-types'
 import { chatToolRuns } from '../tools/chat-tools'
@@ -35,13 +36,15 @@ export const usePendingCalls = ({
 
   const resume = (parts: ChatToolPart[], retry = false) => {
     for (const part of parts) {
-      void chatToolRuns.resume({
-        chat,
-        connectionResourceId,
-        part,
-        retry,
-        transcript,
-      })
+      void runtime.runPromise(
+        chatToolRuns.resume({
+          chat,
+          connectionResourceId,
+          part,
+          retry,
+          transcript,
+        })
+      )
     }
   }
   const resumeOrphaned = useEffectEvent(() => resume(orphaned))

@@ -1,6 +1,10 @@
+import { Effect } from 'effect'
+
 import { getCollections } from '~/core/collections'
 
-export const getUnreachableReason = async (input: unknown) => {
+export const getUnreachableReason = Effect.fn(function* getUnreachableReason(
+  input: unknown
+) {
   if (
     !input ||
     typeof input !== 'object' ||
@@ -15,7 +19,9 @@ export const getUnreachableReason = async (input: unknown) => {
   if (!connection) {
     return null
   }
-  const { getFetchingConfig } = await import('~/core/connection/fetching')
+  const { getFetchingConfig } = yield* Effect.promise(
+    () => import('~/core/connection/fetching')
+  )
   const { canSend, reason } = getFetchingConfig(connection)
   return canSend ? null : (reason ?? null)
-}
+})

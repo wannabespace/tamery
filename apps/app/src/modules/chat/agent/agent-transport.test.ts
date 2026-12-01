@@ -1,20 +1,18 @@
 import { beforeEach, expect, mock, test } from 'bun:test'
 
 import type { AppUIMessage } from '@tamery/ai/message'
+import { Effect } from 'effect'
 
 const saved: unknown[] = []
 let saveFails = false
-mock.module('~/lib/orpc', () => ({
-  orpc: {
+mock.module('~/lib/api', () => ({
+  api: {
     chats: {
-      saveAgentTurn: {
-        call: (input: unknown) => {
+      saveAgentTurn: (input: unknown) =>
+        Effect.suspend(() => {
           saved.push(input)
-          return saveFails
-            ? Promise.reject(new Error('offline'))
-            : Promise.resolve()
-        },
-      },
+          return saveFails ? Effect.fail(new Error('offline')) : Effect.void
+        }),
     },
   },
 }))
@@ -64,12 +62,14 @@ beforeEach(() => {
 })
 
 test('the question is saved before the agent hears it, so a closed window keeps it', async () => {
-  const stream = await sendToAgent({
-    ...turn,
-    abortSignal: undefined,
-    fresh: true,
-    message: asked,
-  })
+  const stream = await Effect.runPromise(
+    sendToAgent({
+      ...turn,
+      abortSignal: undefined,
+      fresh: true,
+      message: asked,
+    })
+  )
   await Array.fromAsync(stream)
 
   expect(saved).toEqual([{ ...turn, messages: [asked] }])
@@ -87,12 +87,14 @@ test('a question Tamery cannot save never reaches the agent', async () => {
   saveFails = true
 
   await expect(
-    sendToAgent({
-      ...turn,
-      abortSignal: undefined,
-      fresh: false,
-      message: asked,
-    })
+    Effect.runPromise(
+      sendToAgent({
+        ...turn,
+        abortSignal: undefined,
+        fresh: false,
+        message: asked,
+      })
+    )
   ).rejects.toThrow('offline')
   expect(prompts).toHaveLength(0)
 })
@@ -104,7 +106,9 @@ test('an answer that fails to save says so and saves again on Retry', async () =
     parts: [{ text: 'Done', type: 'text' }],
     role: 'assistant',
   }
-  await saveAgentAnswer({ ...turn, messages: [asked, answer] })
+  await Effect.runPromise(
+    saveAgentAnswer({ ...turn, messages: [asked, answer] })
+  )
   expect(toasts).toHaveLength(1)
 
   saveFails = false

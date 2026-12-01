@@ -1,6 +1,7 @@
 import { expect, mock, test } from 'bun:test'
 
 import type { AppUIMessage } from '@tamery/ai/message'
+import { Effect, Layer, ManagedRuntime } from 'effect'
 
 const agent = { id: 'claude', name: 'Claude Code' }
 const noAnswer = async function* noAnswer() {}
@@ -26,14 +27,18 @@ mock.module('~/lib/orpc', () => ({
 }))
 const sentToAgent: { fresh: boolean; message: AppUIMessage }[] = []
 mock.module('../agent/agent-transport', () => ({
-  saveAgentAnswer: () => Promise.resolve(),
-  sendToAgent: (turn: (typeof sentToAgent)[number]) => {
-    sentToAgent.push(turn)
-    return new ReadableStream()
-  },
+  saveAgentAnswer: () => Effect.void,
+  sendToAgent: (turn: (typeof sentToAgent)[number]) =>
+    Effect.sync(() => {
+      sentToAgent.push(turn)
+      return new ReadableStream()
+    }),
 }))
 mock.module('../approval/auto-approval', () => ({ autoApprove: () => {} }))
 mock.module('../tools/chat-tools', () => ({ chatToolRuns: {} }))
+mock.module('~/lib/runtime', () => ({
+  runtime: ManagedRuntime.make(Layer.empty),
+}))
 
 const { getChatInstance, onChatFinish } = await import('./chat-instance')
 

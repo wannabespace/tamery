@@ -1,6 +1,5 @@
 import path from 'node:path'
 import process from 'node:process'
-import { setTimeout as sleep } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 
 import { MIN_WINDOW_HEIGHT, MIN_WINDOW_WIDTH } from '@tamery/shared/constants'
@@ -302,8 +301,11 @@ app.on('ready', () => {
 // WARN: Disposing the runtime stops every agent process and takes back the MCP token it borrowed; bounded so a stuck release never keeps the app open.
 app.once('will-quit', (event) => {
   event.preventDefault()
-  void Promise.race([runtime.dispose(), sleep(QUIT_WAIT_MS)]).finally(() =>
-    app.quit()
+  Effect.runFork(
+    Effect.promise(() => runtime.dispose()).pipe(
+      Effect.raceFirst(Effect.sleep(QUIT_WAIT_MS)),
+      Effect.ensuring(Effect.sync(() => app.quit()))
+    )
   )
 })
 

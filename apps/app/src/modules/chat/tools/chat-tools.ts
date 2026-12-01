@@ -5,12 +5,13 @@ import type { ChatTools } from '@tamery/ai/tools'
 import { SKIPPED } from '@tamery/ai/tools'
 import { toError } from '@tamery/shared/utils'
 import type { ChatOnToolCallCallback } from 'ai'
-import { Cause, Effect, Exit, Result } from 'effect'
+import { Cause, Effect, Exit } from 'effect'
 
 import { agentDatabase } from '~/core/agent/database'
 import { getCollections } from '~/core/collections'
+import { untilAborted } from '~/lib/abort'
+import { api } from '~/lib/api'
 import { posthog } from '~/lib/posthog'
-import { runtime } from '~/lib/runtime'
 
 import { resumeSubagent } from '../subagents/subagents-store'
 import type { ChatToolPart } from './chat-tool-types'
@@ -47,157 +48,165 @@ const isOwnConnection = (connectionId: string, connectionResourceId: string) =>
   getCollections().connectionsResourcesCollection.get(connectionResourceId)
     ?.connectionId === connectionId
 
-const addReadOutput = async (
+const addReadOutput = Effect.fn(function* addReadOutput(
   chat: AppChat,
   { toolCallId, ...toolCall }: ToolCall,
   signal: AbortSignal,
-  connectionResourceId: string,
-  answer: AppChat['addToolOutput']
-) => {
+  connectionResourceId: string
+) {
+  const answer = (output: Parameters<AppChat['addToolOutput']>[0]) =>
+    Effect.promise(() => Promise.resolve(chat.addToolOutput(output)))
   switch (toolCall.toolName) {
     case 'column_values': {
-      const output = await runtime.runPromise(
-        agentDatabase.columnValues(toolCall.input)
-      )
-      return answer({ output, tool: toolCall.toolName, toolCallId })
+      const output = yield* agentDatabase.columnValues(toolCall.input)
+      return yield* answer({ output, tool: toolCall.toolName, toolCallId })
     }
     case 'combine': {
-      const { combineResults } = await import('../results/combine')
-      const output = await combineResults(chat.messages, toolCall.input)
-      return answer({ output, tool: toolCall.toolName, toolCallId })
+      const { combineResults } = yield* Effect.promise(
+        () => import('../results/combine')
+      )
+      const output = yield* Effect.promise(() =>
+        combineResults(chat.messages, toolCall.input)
+      )
+      return yield* answer({ output, tool: toolCall.toolName, toolCallId })
     }
     case 'create_share': {
-      const { appActions } = await import('./app-actions')
+      const { appActions } = yield* Effect.promise(
+        () => import('./app-actions')
+      )
       const output = appActions.createShare(toolCall.input)
-      return answer({ output, tool: toolCall.toolName, toolCallId })
+      return yield* answer({ output, tool: toolCall.toolName, toolCallId })
     }
     case 'export_result': {
-      const { appActions } = await import('./app-actions')
+      const { appActions } = yield* Effect.promise(
+        () => import('./app-actions')
+      )
       const output = appActions.exportResult(chat.messages, toolCall.input)
-      return answer({ output, tool: toolCall.toolName, toolCallId })
+      return yield* answer({ output, tool: toolCall.toolName, toolCallId })
     }
     case 'message_chat': {
-      const { messageChat } = await import('../chat-links/message-chat')
-      const output = await messageChat({
+      const { messageChat } = yield* Effect.promise(
+        () => import('../chat-links/message-chat')
+      )
+      const output = yield* messageChat({
         input: toolCall.input,
         sender: chat,
         signal,
       })
-      return answer({ output, tool: toolCall.toolName, toolCallId })
+      return yield* answer({ output, tool: toolCall.toolName, toolCallId })
     }
     case 'open_query': {
-      const { appActions } = await import('./app-actions')
+      const { appActions } = yield* Effect.promise(
+        () => import('./app-actions')
+      )
       const output = appActions.openQuery(toolCall.input)
-      return answer({ output, tool: toolCall.toolName, toolCallId })
+      return yield* answer({ output, tool: toolCall.toolName, toolCallId })
     }
     case 'open_table': {
-      const { appActions } = await import('./app-actions')
+      const { appActions } = yield* Effect.promise(
+        () => import('./app-actions')
+      )
       const output = appActions.openTable(toolCall.input)
-      return answer({ output, tool: toolCall.toolName, toolCallId })
+      return yield* answer({ output, tool: toolCall.toolName, toolCallId })
     }
     case 'describe_table': {
-      const output = await runtime.runPromise(
-        agentDatabase.describeTable(toolCall.input)
-      )
-      return answer({ output, tool: toolCall.toolName, toolCallId })
+      const output = yield* agentDatabase.describeTable(toolCall.input)
+      return yield* answer({ output, tool: toolCall.toolName, toolCallId })
     }
     case 'explain': {
-      const output = await runtime.runPromise(
-        agentDatabase.explain(toolCall.input)
-      )
-      return answer({ output, tool: toolCall.toolName, toolCallId })
+      const output = yield* agentDatabase.explain(toolCall.input)
+      return yield* answer({ output, tool: toolCall.toolName, toolCallId })
     }
     case 'list_connections': {
       const output = agentDatabase.connections('active-workspace')
-      return answer({ output, tool: toolCall.toolName, toolCallId })
+      return yield* answer({ output, tool: toolCall.toolName, toolCallId })
     }
     case 'list_tables': {
-      const { schemas } = await runtime.runPromise(
-        agentDatabase.tables(toolCall.input)
-      )
-      return answer({
+      const { schemas } = yield* agentDatabase.tables(toolCall.input)
+      return yield* answer({
         output: { schemas },
         tool: toolCall.toolName,
         toolCallId,
       })
     }
     case 'read_chat': {
-      const { pastChats } = await import('./past-chats')
-      const output = await pastChats.read(toolCall.input.chatId)
-      return answer({ output, tool: toolCall.toolName, toolCallId })
+      const { pastChats } = yield* Effect.promise(() => import('./past-chats'))
+      const output = yield* pastChats.read(toolCall.input.chatId)
+      return yield* answer({ output, tool: toolCall.toolName, toolCallId })
     }
     case 'search_chats': {
-      const { pastChats } = await import('./past-chats')
+      const { pastChats } = yield* Effect.promise(() => import('./past-chats'))
       const output = pastChats.search(toolCall.input, chat.id)
-      return answer({ output, tool: toolCall.toolName, toolCallId })
+      return yield* answer({ output, tool: toolCall.toolName, toolCallId })
     }
     case 'search_saved_queries': {
       const output = agentDatabase.searchSavedQueries(toolCall.input)
-      return answer({ output, tool: toolCall.toolName, toolCallId })
+      return yield* answer({ output, tool: toolCall.toolName, toolCallId })
     }
     case 'search_schema': {
-      const output = await runtime.runPromise(
-        agentDatabase.searchSchema(toolCall.input)
-      )
-      return answer({ output, tool: toolCall.toolName, toolCallId })
+      const output = yield* agentDatabase.searchSchema(toolCall.input)
+      return yield* answer({ output, tool: toolCall.toolName, toolCallId })
     }
     case 'propose_note': {
-      const [{ resolveResource }, { schemaNotes }] = await Promise.all([
-        import('~/core/agent/target'),
-        import('~/core/schema-notes/notes'),
-      ])
+      const [{ resolveResource }, { schemaNotes }] = yield* Effect.promise(() =>
+        Promise.all([
+          import('~/core/agent/target'),
+          import('~/core/schema-notes/notes'),
+        ])
+      )
       const { column, note, schema, table } = toolCall.input
       const { resource } = resolveResource(toolCall.input)
       schemaNotes.add(
         { column, connectionResourceId: resource.id, note, schema, table },
         'agent'
       )
-      return answer({
+      return yield* answer({
         output: { note, saved: true },
         tool: toolCall.toolName,
         toolCallId,
       })
     }
     case 'spawn_agent': {
-      const { spawnSubagent } = await import('../subagents/subagents')
-      const output = await spawnSubagent({
+      const { spawnSubagent } = yield* Effect.promise(
+        () => import('../subagents/subagents')
+      )
+      const output = yield* spawnSubagent({
         connectionResourceId,
         input: toolCall.input,
         parent: chat,
         signal,
         toolCallId,
       })
-      return answer({ output, tool: toolCall.toolName, toolCallId })
+      return yield* answer({ output, tool: toolCall.toolName, toolCallId })
     }
     case 'query': {
-      const output = await runtime.runPromise(
+      const output = yield* Effect.raceFirst(
         Effect.andThen(
           agentDatabase.prepareRead(toolCall.input),
           ({ run }) => run
         ),
-        { signal }
+        untilAborted(signal)
       )
-      return answer({ output, tool: toolCall.toolName, toolCallId })
+      return yield* answer({ output, tool: toolCall.toolName, toolCallId })
     }
     case 'web_search': {
-      const { orpc } = await import('~/lib/orpc')
-      const output = await orpc.ai.webSearch.call(
+      const output = yield* api.ai.webSearch(
         { chatId: chat.id, query: toolCall.input.query },
         { context: { silent: true }, signal }
       )
-      return answer({ output, tool: toolCall.toolName, toolCallId })
+      return yield* answer({ output, tool: toolCall.toolName, toolCallId })
     }
     default: {
       return toolCall satisfies never
     }
   }
-}
+})
 
-const read = async (
+const read = Effect.fn(function* read(
   chat: AppChat,
   toolCall: ToolCall,
   connectionResourceId: string
-) => {
+) {
   const asked = chat.messages.findLast(({ role }) => role === 'user')
   if (
     asked &&
@@ -213,41 +222,34 @@ const read = async (
     })
     return
   }
-  const result = await Effect.runPromise(
-    Effect.tryPromise(() =>
-      toolCallClaims.keep(chat.id, toolCall, (lease) =>
-        addReadOutput(
-          chat,
-          toolCall,
-          AbortSignal.any([getSignal(chat.id), lease]),
-          connectionResourceId,
-          (output) =>
-            lease.aborted ? Promise.resolve() : chat.addToolOutput(output)
-        )
-      )
-    ).pipe(Effect.result)
+  const result = yield* Effect.exit(
+    toolCallClaims.keep(
+      chat.id,
+      toolCall,
+      addReadOutput(chat, toolCall, getSignal(chat.id), connectionResourceId)
+    )
   )
   posthog.capture('ai_chat_tool_run', {
-    success: Result.isSuccess(result),
+    success: Exit.isSuccess(result),
     tool: toolCall.toolName,
   })
-  if (Result.isFailure(result)) {
+  if (Exit.isFailure(result)) {
     void chat.addToolOutput({
-      errorText: toError(result.failure.cause).message,
+      errorText: toError(Cause.squash(result.cause)).message,
       state: 'output-error',
       tool: toolCall.toolName,
       toolCallId: toolCall.toolCallId,
     })
   }
-}
+})
 
 export const chatToolRuns = {
   // WARN: `execute` and `ask_user` always wait for the user; a change aimed at another connection is failed and claimed so no card runs it, even in Auto.
-  answer: async (
+  answer: Effect.fn(function* answer(
     chat: AppChat,
     toolCall: AnyToolCall,
     connectionResourceId: string
-  ) => {
+  ) {
     if (toolCall.dynamic || toolCall.toolName === 'ask_user') {
       return
     }
@@ -258,7 +260,9 @@ export const chatToolRuns = {
       ) {
         return
       }
-      if (await toolCallClaims.claim(chat.id, toolCall.toolCallId, 'execute')) {
+      if (
+        yield* toolCallClaims.claim(chat.id, toolCall.toolCallId, 'execute')
+      ) {
         void chat.addToolOutput({
           errorText: READ_ONLY,
           state: 'output-error',
@@ -268,11 +272,13 @@ export const chatToolRuns = {
       }
       return
     }
-    if (await toolCallClaims.claimRead(chat.id, toolCall)) {
-      void read(chat, toolCall, connectionResourceId)
+    if (yield* toolCallClaims.claimRead(chat.id, toolCall)) {
+      yield* Effect.forkDetach(read(chat, toolCall, connectionResourceId), {
+        startImmediately: true,
+      })
     }
-  },
-  reply: async ({
+  }),
+  reply: Effect.fn(function* reply({
     chat,
     output,
     toolCallId,
@@ -282,15 +288,15 @@ export const chatToolRuns = {
     output: ChatTools['ask_user']['output']
     toolCallId: string
     transcript: AppUIMessage[]
-  }) => {
+  }) {
     if (
       toolCallClaims.decide(chat, toolCallId, transcript) &&
-      (await toolCallClaims.claim(chat.id, toolCallId, 'ask_user'))
+      (yield* toolCallClaims.claim(chat.id, toolCallId, 'ask_user'))
     ) {
       void chat.addToolOutput({ output, tool: 'ask_user', toolCallId })
     }
-  },
-  resume: async ({
+  }),
+  resume: Effect.fn(function* resume({
     chat,
     connectionResourceId,
     part,
@@ -302,18 +308,23 @@ export const chatToolRuns = {
     part: ChatToolPart
     retry?: boolean
     transcript: AppUIMessage[]
-  }) => {
-    const call = await (retry ? toolCallClaims.retry : toolCallClaims.resume)({
+  }) {
+    const call = yield* (retry ? toolCallClaims.retry : toolCallClaims.resume)({
       chat,
       part,
       transcript,
     })
     if (call) {
       // WARN: A stored part carries the same name and input the call streamed with; TypeScript cannot pair a part's type with its input.
-      void read(chat, call as ToolCall, connectionResourceId)
+      yield* Effect.forkDetach(
+        read(chat, call as ToolCall, connectionResourceId),
+        {
+          startImmediately: true,
+        }
+      )
     }
-  },
-  skip: async ({
+  }),
+  skip: Effect.fn(function* skip({
     chat,
     toolCallId,
     transcript,
@@ -321,10 +332,10 @@ export const chatToolRuns = {
     chat: AppChat
     toolCallId: string
     transcript: AppUIMessage[]
-  }) => {
+  }) {
     if (
       !toolCallClaims.decide(chat, toolCallId, transcript) ||
-      !(await toolCallClaims.claim(chat.id, toolCallId, 'execute'))
+      !(yield* toolCallClaims.claim(chat.id, toolCallId, 'execute'))
     ) {
       return
     }
@@ -335,10 +346,10 @@ export const chatToolRuns = {
       tool: 'execute',
       toolCallId,
     })
-  },
+  }),
   signal: getSignal,
   stop: (chatId: string) => runs.get(chatId)?.abort(),
-  write: async ({
+  write: Effect.fn(function* write({
     approved,
     chat,
     connectionResourceId,
@@ -352,10 +363,10 @@ export const chatToolRuns = {
     input: ChatTools['execute']['input']
     toolCallId: string
     transcript: AppUIMessage[]
-  }) => {
+  }) {
     if (
       !toolCallClaims.decide(chat, toolCallId, transcript) ||
-      !(await toolCallClaims.claim(chat.id, toolCallId, 'execute'))
+      !(yield* toolCallClaims.claim(chat.id, toolCallId, 'execute'))
     ) {
       return
     }
@@ -372,9 +383,11 @@ export const chatToolRuns = {
       })
       return
     }
-    const result = await runtime.runPromiseExit(
-      Effect.andThen(agentDatabase.prepareWrite(input), ({ run }) => run),
-      { signal: getSignal(chat.id) }
+    const result = yield* Effect.exit(
+      Effect.raceFirst(
+        Effect.andThen(agentDatabase.prepareWrite(input), ({ run }) => run),
+        untilAborted(getSignal(chat.id))
+      )
     )
     if (Exit.isFailure(result)) {
       const error = toError(Cause.squash(result.cause))
@@ -384,12 +397,12 @@ export const chatToolRuns = {
         tool: 'execute',
         toolCallId,
       })
-      throw error
+      return yield* Effect.fail(error)
     }
     void chat.addToolOutput({
       output: result.value,
       tool: 'execute',
       toolCallId,
     })
-  },
+  }),
 }

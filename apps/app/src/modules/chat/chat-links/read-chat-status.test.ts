@@ -1,5 +1,7 @@
 import { expect, mock, test } from 'bun:test'
 
+import { Effect } from 'effect'
+
 const at = (minute: number) => new Date(Date.UTC(2026, 10, 30, 9, minute))
 const messages = [
   {
@@ -56,9 +58,9 @@ mock.module('~/core/collections', () => ({
     chatsMessagesPartsCollection: { toArray: parts },
   }),
 }))
-mock.module('~/lib/orpc', () => ({
-  orpc: {
-    ai: { chatRunning: { call: () => Promise.resolve(runsElsewhere) } },
+mock.module('~/lib/api', () => ({
+  api: {
+    ai: { chatRunning: () => Effect.sync(() => runsElsewhere) },
   },
 }))
 mock.module('../session/chat-instance', () => ({
@@ -88,8 +90,8 @@ test('an agent turn saved in one transaction keeps its question first', () => {
 
 test('a chat another window runs is running even after an answer is stored', async () => {
   const chat = { connectionResourceId: 'resource', id: 'chat' }
-  expect(await readChatStatus(chat)).toBe('done')
+  expect(await Effect.runPromise(readChatStatus(chat))).toBe('done')
 
   runsElsewhere = true
-  expect(await readChatStatus(chat)).toBe('running')
+  expect(await Effect.runPromise(readChatStatus(chat))).toBe('running')
 })

@@ -33,7 +33,7 @@ const CANCEL_TIME = '10 seconds'
 
 const make = Effect.gen(function* makeAcp() {
   const mcp = yield* Mcp
-  const shellEnv = yield* Effect.cached(Effect.promise(readShellEnv))
+  const shellEnv = yield* Effect.cached(readShellEnv())
   const running = yield* FiberMap.make<string>()
   const asks = new Map<
     string,
