@@ -1,47 +1,24 @@
-import { expect, mock, test } from 'bun:test'
+import { expect, test } from 'bun:test'
 
 import { Effect, Layer, ManagedRuntime } from 'effect'
+import type { IpcMain, IpcMainInvokeEvent } from 'electron'
 
-type Handler = (event: unknown, arg?: unknown) => unknown
+import { registerHandlers } from './register-handlers'
 
-const handlers = new Map<string, Handler>()
-
-mock.module('electron', () => ({
-  app: { on: () => null },
-  BrowserWindow: {},
-  dialog: {},
-  ipcMain: {
-    handle: (channel: string, handler: Handler) => {
-      handlers.set(channel, handler)
-    },
-  },
-  Menu: {},
-  MessageChannelMain: {},
-  nativeImage: {},
-  nativeTheme: {},
-  Notification: {},
-  safeStorage: {},
-  shell: {},
-  utilityProcess: {},
-}))
-
-mock.module('electron-store', () => ({ default: Object }))
-
-mock.module('./private-store', () => ({
-  createPrivateStore: () => ({ get: () => [] }),
-}))
-
-mock.module('./todesktop', () => ({ autoUpdater: undefined }))
-
-mock.module('./runtime', () => ({
-  runtime: ManagedRuntime.make(Layer.empty),
-}))
-
-const { registerHandlers } = await import('./events')
+const handlers = new Map<string, Parameters<IpcMain['handle']>[1]>()
 
 const appUrl = 'app://tamery'
 
 registerHandlers(
+  {
+    ipcMain: {
+      handle: (channel, handler) => {
+        handlers.set(channel, handler)
+      },
+    },
+    isAppUrl: (url) => url === appUrl,
+    runtime: ManagedRuntime.make(Layer.empty),
+  },
   'test',
   {
     defect: Effect.die(new Error('broken')),
@@ -49,12 +26,13 @@ registerHandlers(
     failure: Effect.fail({ message: 'locked' }),
     method: (arg: string) => Effect.succeed(`unlocked ${arg}`),
     promise: (arg: string) => Promise.resolve(`read ${arg}`),
-  },
-  (url) => url === appUrl
+  }
 )
 
 const invoke = (channel: string, arg?: unknown, url = appUrl) =>
-  Promise.try(() => handlers.get(channel)?.({ senderFrame: { url } }, arg))
+  Promise.try(() =>
+    handlers.get(channel)?.({ senderFrame: { url } } as IpcMainInvokeEvent, arg)
+  )
 
 test('an Effect value runs on the runtime', async () => {
   expect(await invoke('test.effect')).toBe('found')

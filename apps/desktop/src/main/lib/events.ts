@@ -21,6 +21,7 @@ import { MachineHost } from './machine-host'
 import { Mcp } from './mcp'
 import { notifyUnfocused } from './notify'
 import { QueryProcess } from './query-process'
+import { registerHandlers } from './register-handlers'
 import { runtime } from './runtime'
 import { pickSshKeyFile } from './ssh-key-file'
 import { autoUpdater } from './todesktop'
@@ -141,42 +142,8 @@ const makeElectron = Effect.gen(function* makeElectron() {
 
 export type ElectronApi = Effect.Success<typeof makeElectron>
 
-const isHandlerEffect = (
-  value: unknown
-): value is Effect.Effect<unknown, { message: string }> =>
-  Effect.isEffect(value)
-
-export const registerHandlers = (
-  prefix: string,
-  value: unknown,
-  isAppUrl: (url: string) => boolean
-) => {
-  if (typeof value === 'function' || Effect.isEffect(value)) {
-    ipcMain.handle(prefix, (event, arg) => {
-      if (!isAppUrl(event.senderFrame?.url ?? '')) {
-        throw new Error(`Refused ${prefix} from outside the app`)
-      }
-      const result = Effect.isEffect(value) ? value : value(arg, event)
-      // WARN: A failure reaches the renderer as `String(error)`, whose prefix the preload strips only when it reads `Error: `.
-      return isHandlerEffect(result)
-        ? runtime.runPromise(
-            result.pipe(
-              Effect.mapError((failure) => new Error(failure.message))
-            )
-          )
-        : result
-    })
-    return
-  }
-  if (value && typeof value === 'object') {
-    for (const [key, nested] of Object.entries(value)) {
-      registerHandlers(`${prefix}.${key}`, nested, isAppUrl)
-    }
-  }
-}
-
 export const initElectronEvents = (isAppUrl: (url: string) => boolean) => {
   for (const [key, value] of Object.entries(runtime.runSync(makeElectron))) {
-    registerHandlers(key, value, isAppUrl)
+    registerHandlers({ ipcMain, isAppUrl, runtime }, key, value)
   }
 }
