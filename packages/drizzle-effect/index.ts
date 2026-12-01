@@ -13,7 +13,7 @@ export type { Defects } from './session'
 
 export type Database<TRelations extends AnyRelations> = Omit<
   PgEffectDatabase<Defects, NodePgQueryResultHKT, TRelations>,
-  'transaction'
+  '_' | 'transaction'
 > & {
   readonly transaction: <A, E, R>(
     run: () => Effect.Effect<A, E, R>

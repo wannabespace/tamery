@@ -4,26 +4,52 @@ import { eq, sql } from 'drizzle-orm'
 import { Effect, Fiber, Latch } from 'effect'
 
 import {
-  admin,
   connect,
-  connectionString,
   holdLock,
   newUser,
-  stalledProxy,
+  proxy,
   stored,
+  temporaryRole,
   users,
 } from './test-database'
-
-const CANCEL_CONNECT_TIMEOUT_MS = 5000
 
 const waitForLock = (
   db: ReturnType<typeof connect>['db'],
   lock: Awaited<ReturnType<typeof holdLock>>
 ) => db.execute(sql`select pg_advisory_xact_lock(${lock.key})`)
 
-test('an interrupted statement is cancelled, its transaction rolled back and its connection freed', async () => {
-  const { db, pool } = connect()
-  const lock = await holdLock()
+test('a cancel needs no connection slot: an interrupted statement is gone before the interruption returns', async () => {
+  await using role = await temporaryRole()
+  await using database = connect({
+    ...role.config,
+    connectionString: undefined,
+  })
+  await using lock = await holdLock()
+  const { clientErrors, db, pool } = database
+  const user = newUser()
+  const fiber = Effect.runFork(
+    db.execute(
+      sql`insert into users select ${user.id}, ${user.email} from pg_advisory_xact_lock(${lock.key})`
+    )
+  )
+  await lock.untilWaited()
+  await Effect.runPromise(Fiber.interrupt(fiber))
+
+  expect(await lock.waiters()).toBe(0)
+  await lock.release()
+  expect(await stored(user.id)).toBe(0)
+  expect(clientErrors).toEqual([])
+  expect([pool.totalCount, pool.idleCount]).toEqual([1, 1])
+})
+
+test('an interrupted transaction holds no lock once the interruption returns', async () => {
+  await using role = await temporaryRole()
+  await using database = connect({
+    ...role.config,
+    connectionString: undefined,
+  })
+  await using lock = await holdLock()
+  const { db, pool } = database
   const user = newUser()
   const fiber = Effect.runFork(
     db.transaction(() =>
@@ -33,15 +59,15 @@ test('an interrupted statement is cancelled, its transaction rolled back and its
   await lock.untilWaited()
   await Effect.runPromise(Fiber.interrupt(fiber))
 
-  expect(await lock.waiters()).toBe(0)
-  expect(await stored(user.id)).toBe(0)
-  expect(pool.idleCount).toBe(pool.totalCount)
+  expect(await role.locksHeld()).toBe(0)
   await lock.release()
-  await pool.end()
+  expect(await stored(user.id)).toBe(0)
+  expect([pool.totalCount, pool.idleCount]).toEqual([1, 1])
 })
 
 test('an interrupted caller returns only after its transaction rolled back', async () => {
-  const { db, pool } = connect()
+  await using database = connect()
+  const { db, pool } = database
   const user = newUser()
   const outcome = await Effect.runPromise(
     Effect.gen(function* interruptBody() {
@@ -64,67 +90,75 @@ test('an interrupted caller returns only after its transaction rolled back', asy
   )
 
   expect(outcome).toEqual({ idle: true, visible: 0 })
-  await pool.end()
 })
 
 test('a cancel works while the pool is exhausted', async () => {
-  const { db, pool } = connect({ connectionTimeoutMillis: 1000, max: 1 })
-  const lock = await holdLock()
+  await using database = connect({ connectionTimeoutMillis: 1000, max: 1 })
+  await using lock = await holdLock()
+  const { db } = database
   const fiber = Effect.runFork(waitForLock(db, lock))
   await lock.untilWaited()
   await Effect.runPromise(Fiber.interrupt(fiber))
 
   expect(await lock.waiters()).toBe(0)
   expect(await Effect.runPromise(db.$count(users, sql`false`))).toBe(0)
-  await lock.release()
-  await pool.end()
 })
 
-test('a cancel that cannot connect closes the statement connection instead', async () => {
-  await admin.query(`
-    DO $$ BEGIN
-      IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'drizzle_effect_one') THEN
-        CREATE ROLE drizzle_effect_one LOGIN PASSWORD 'one' CONNECTION LIMIT 1;
-      END IF;
-    END $$
-  `)
-  const { clientErrors, db, pool } = connect({
-    connectionString: Object.assign(new URL(connectionString), {
-      password: 'one',
-      username: 'drizzle_effect_one',
-    }).href,
+test('a statement that finishes before its cancel lands is destroyed at once, never pooled', async () => {
+  await using network = await proxy()
+  await using database = connect({
+    connectionString: network.connectionString,
+    connectionTimeoutMillis: 60_000,
   })
-  const lock = await holdLock()
+  await using lock = await holdLock()
+  const { db, pool } = database
   const fiber = Effect.runFork(waitForLock(db, lock))
   await lock.untilWaited()
+  network.holdNew()
+  const interrupted = Effect.runPromise(Fiber.interrupt(fiber))
+  await network.held
+  await lock.release()
+  await interrupted
+
+  expect(pool.totalCount).toBe(0)
+})
+
+test('a statement that outlives the timeout is cut off, its result unknown', async () => {
+  await using network = await proxy()
+  await using database = connect({
+    connectionString: network.connectionString,
+    connectionTimeoutMillis: 200,
+  })
+  await using lock = await holdLock()
+  const { clientErrors, db, pool } = database
+  const fiber = Effect.runFork(waitForLock(db, lock))
+  await lock.untilWaited()
+  network.pauseAll()
   await Effect.runPromise(Fiber.interrupt(fiber))
 
   expect(clientErrors.map(({ message }) => message)).toEqual([
-    'too many connections for role "drizzle_effect_one"',
+    'Connection terminated unexpectedly',
   ])
   expect(pool.totalCount).toBe(0)
-  await lock.release()
-  await pool.end()
+  expect(await lock.waiters()).toBe(1)
 })
 
-test(
-  'a cancel connection that never answers times out and closes the statement connection',
-  async () => {
-    const proxy = await stalledProxy()
-    const { clientErrors, db, pool } = connect({
-      connectionString: proxy.connectionString,
-      max: 1,
-    })
-    const lock = await holdLock()
-    const fiber = Effect.runFork(waitForLock(db, lock))
-    await lock.untilWaited()
-    await Effect.runPromise(Fiber.interrupt(fiber))
+test('a COMMIT that never answers is cut off and dies', async () => {
+  await using network = await proxy()
+  await using database = connect({
+    connectionString: network.connectionString,
+    connectionTimeoutMillis: 200,
+  })
+  const { db, pool } = database
+  const exit = await Effect.runPromiseExit(
+    db.transaction(() =>
+      Effect.andThen(
+        db.insert(users).values(newUser()),
+        Effect.sync(network.pauseAll)
+      )
+    )
+  )
 
-    expect(clientErrors).toHaveLength(1)
-    expect(pool.totalCount).toBe(0)
-    await lock.release()
-    await pool.end()
-    proxy.close()
-  },
-  CANCEL_CONNECT_TIMEOUT_MS * 2
-)
+  expect(exit._tag).toBe('Failure')
+  expect(pool.totalCount).toBe(0)
+})

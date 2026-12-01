@@ -8,7 +8,7 @@ import {
   PgEffectSession,
 } from 'drizzle-orm/pg-core/effect'
 import { Context, Effect, Exit, Semaphore } from 'effect'
-import { Client } from 'pg'
+import { Connection, DatabaseError } from 'pg'
 import type { Pool, PoolClient, QueryConfig } from 'pg'
 
 export interface Defects extends QueryEffectHKTBase {
@@ -16,13 +16,24 @@ export interface Defects extends QueryEffectHKTBase {
   readonly error: never
 }
 
-const CANCEL_CONNECT_TIMEOUT_MS = 5000
+const QUERY_CANCELED = '57014'
+const DEFAULT_SETTLE_TIMEOUT_MS = 5000
 
-const Connection = Context.Reference<{
-  client: PoolClient
-  depth: number
+// WARN: Cast: @types/pg omits what pg reads from BackendKeyData and the Connection methods behind its startup and cancel.
+type Backend = PoolClient & { processID: number; secretKey: number }
+type CancelConnection = Connection & {
+  cancel: (processID: number, secretKey: number) => void
+  connect: (port: number, host: string) => void
+  requestSsl: () => void
+}
+
+interface Level {
+  client: Backend
+  open: boolean
   statements: Semaphore.Semaphore
-} | null>('@tamery/drizzle-effect/Connection', { defaultValue: () => null })
+}
+
+let sessions = 0
 
 // WARN: The one place database failures become defects: every query and transaction statement runs through this session.
 export class DefectSession<
@@ -30,6 +41,9 @@ export class DefectSession<
 > extends PgEffectSession<Defects, NodePgQueryResultHKT, TRelations> {
   private readonly pool: Pool
   private readonly onClientError: (error: Error) => void
+  private readonly settleTimeout: number
+  // WARN: One per session: a query on another database must never join this one's transaction.
+  private readonly level: Context.Reference<Level | null>
 
   constructor(
     pool: Pool,
@@ -39,60 +53,94 @@ export class DefectSession<
     super(dialect)
     this.pool = pool
     this.onClientError = onClientError
+    this.settleTimeout =
+      pool.options.connectionTimeoutMillis || DEFAULT_SETTLE_TIMEOUT_MS
+    sessions += 1
+    this.level = Context.Reference<Level | null>(
+      `@tamery/drizzle-effect/Level/${sessions}`,
+      { defaultValue: () => null }
+    )
   }
 
   private send(
-    client: PoolClient,
+    client: Backend,
     query: QueryConfig & { rowMode?: 'array' },
     values?: unknown[]
   ) {
-    return Effect.suspend(() => {
-      const running = client.query(query, values)
-      return Effect.tryPromise({
-        catch: (error) => error,
-        try: () => running,
-      }).pipe(
-        Effect.onInterrupt(() =>
-          Effect.promise(() => this.cancel(client, running))
+    return Effect.uninterruptibleMask((restore) =>
+      Effect.suspend(() => {
+        const running = client.query(query, values)
+        return restore(
+          Effect.tryPromise({
+            // WARN: Cast: pg rejects only with an Error.
+            catch: (error) => error as Error,
+            try: () => running,
+          })
+        ).pipe(
+          Effect.onInterrupt(() =>
+            Effect.promise(() => this.cancel(client, running))
+          )
         )
-      )
+      })
+    )
+  }
+
+  // WARN: A transaction's last statement runs in a finalizer no interruption reaches: past the timeout its connection is destroyed and the outcome is unknown.
+  private finish(client: Backend, text: string) {
+    return Effect.tryPromise({
+      catch: (error) => error as Error,
+      try: () => this.settle(client, client.query(text)),
     })
   }
 
-  // WARN: pg cannot abort a sent statement. A separate connection outside the pool cancels it, so an exhausted pool cannot deadlock the cancel; when that connection fails (max_connections reached, network) the statement's connection is closed instead. Either way the statement settles before the connection is reused.
-  private async cancel(client: PoolClient, running: Promise<unknown>) {
-    const canceller = new Client({
-      ...this.pool.options,
-      connectionTimeoutMillis: CANCEL_CONNECT_TIMEOUT_MS,
-    })
-    canceller.on('error', this.onClientError)
-    await canceller
-      .connect()
-      .then(() =>
-        canceller.query('SELECT pg_cancel_backend($1)', [
-          // WARN: Cast: @types/pg omits the pid pg reads from BackendKeyData. It is the server's pid only on a direct connection: behind a pooler (PgBouncer, Cloud SQL Managed Connection Pooling) it would cancel another session; read `pg_backend_pid()` then.
-          (client as PoolClient & { processID: number }).processID,
-        ])
-      )
-      .catch((error: Error) => {
-        this.onClientError(error)
-        return client.end()
-      })
-      .finally(() => canceller.end())
-    await Promise.allSettled([running])
+  private settle<T>(client: Backend, running: Promise<T>) {
+    const timer = setTimeout(
+      () => client.connection.stream.destroy(),
+      this.settleTimeout
+    )
+    return running.finally(() => clearTimeout(timer))
+  }
+
+  // WARN: pg cannot abort a sent statement. A CancelRequest (the session's key: no login, no connection slot) stops it, and the connection is kept only when the statement then fails with query_canceled. A statement that finished first may still meet the cancel later, and one that outlives the timeout is cut off with its result unknown (its backend runs on until it notices): both connections are destroyed, never pooled.
+  private async cancel(client: Backend, running: Promise<unknown>) {
+    this.requestCancel(client)
+    const outcome = await this.settle(client, running)
+      .then(() => null)
+      .catch((error: unknown) => error)
+    if (
+      !(outcome instanceof DatabaseError && outcome.code === QUERY_CANCELED)
+    ) {
+      client.connection.stream.destroy()
+    }
+  }
+
+  private requestCancel({ host, port, processID, secretKey, ssl }: Backend) {
+    const connection = new Connection({ ssl }) as CancelConnection
+    const send = () => connection.cancel(processID, secretKey)
+    const timer = setTimeout(
+      () => connection.stream.destroy(),
+      this.settleTimeout
+    )
+    connection.on('error', this.onClientError)
+    connection.once('end', () => clearTimeout(timer))
+    connection.once('connect', ssl ? () => connection.requestSsl() : send)
+    connection.once('sslconnect', send)
+    connection.connect(port, host)
   }
 
   private withClient<A, E, R>(
-    use: (client: PoolClient) => Effect.Effect<A, E, R>
+    use: (client: Backend) => Effect.Effect<A, E, R>
   ) {
-    return Effect.andThen(Connection, (connection) =>
-      connection
-        ? use(connection.client).pipe(
-            Semaphore.withPermit(connection.statements)
-          )
+    return Effect.andThen(this.level, (level) =>
+      level
+        ? Effect.suspend(() =>
+            level.open
+              ? use(level.client)
+              : Effect.die(new Error('The transaction already ended'))
+          ).pipe(Semaphore.withPermit(level.statements))
         : Effect.acquireUseRelease(
             Effect.promise(async () => {
-              const client = await this.pool.connect()
+              const client = (await this.pool.connect()) as Backend
               client.on('error', this.onClientError)
               return client
             }),
@@ -100,8 +148,11 @@ export class DefectSession<
             (client) =>
               Effect.sync(() => {
                 client.off('error', this.onClientError)
-                // WARN: A connection left inside a transaction (a failed ROLLBACK) is destroyed, never pooled.
-                client.release(client.getTransactionStatus() !== 'I')
+                // WARN: A connection cut off or left inside a transaction is destroyed, never pooled.
+                client.release(
+                  client.connection.stream.destroyed ||
+                    client.getTransactionStatus() !== 'I'
+                )
               })
           )
     )
@@ -137,44 +188,53 @@ export class DefectSession<
     return prepared
   }
 
-  // WARN: `run` gets no transaction handle: a query on the database joins the ambient `Connection`, a nested call is a savepoint. Statements on one connection run one at a time (`statements`): a nested transaction holds its parent's turn until it ends.
+  // WARN: \`run\` gets no transaction handle: a query on the database joins the ambient level, a nested call is a savepoint. Statements on one connection run one at a time (\`statements\`): a nested transaction holds its parent's turn until it ends, so savepoints stay a stack and share one name. A level closes under its own turn: a fiber that outlives it dies instead of reaching a connection another borrower may hold.
   override transaction<A, E, R>(
     run: (...tx: never[]) => Effect.Effect<A, E, R>
   ) {
-    return Effect.andThen(Connection, (connection) => {
-      const depth = connection?.depth ?? 0
-      const [begin, commit, rollback] = connection
+    return Effect.andThen(this.level, (parent) => {
+      const [begin, commit, rollback] = parent
         ? [
-            `SAVEPOINT sp${depth}`,
-            `RELEASE SAVEPOINT sp${depth}`,
-            `ROLLBACK TO SAVEPOINT sp${depth}`,
+            'SAVEPOINT sp',
+            'RELEASE SAVEPOINT sp',
+            'ROLLBACK TO SAVEPOINT sp; RELEASE SAVEPOINT sp',
           ]
         : ['BEGIN', 'COMMIT', 'ROLLBACK']
       return this.withClient((client) =>
-        Effect.andThen(Semaphore.make(1), (statements) =>
-          Effect.andThen(
+        Effect.andThen(Semaphore.make(1), (statements) => {
+          const level = { client, open: true, statements }
+          const report = (error: Error) =>
+            Effect.sync(() => this.onClientError(error))
+          const rolledBack = this.finish(client, rollback).pipe(
+            Effect.catch(report)
+          )
+          return Effect.andThen(
             Effect.orDie(this.send(client, { text: begin })),
             run()
           ).pipe(
-            Effect.provideService(Connection, {
-              client,
-              depth: depth + 1,
-              statements,
-            }),
-            // WARN: COMMIT of an aborted transaction answers ROLLBACK without an error. A failed ROLLBACK is dropped: the transaction stays aborted, so its COMMIT dies, and a connection not idle is destroyed on release.
+            Effect.provideService(this.level, level),
+            // WARN: COMMIT of an aborted transaction answers ROLLBACK without an error, and a failed RELEASE leaves the outer transaction aborted: both roll back and die. A failed ROLLBACK is reported, and its connection, not idle, is destroyed on release.
             Effect.onExit((exit) =>
-              Exit.isSuccess(exit)
-                ? this.send(client, { text: commit }).pipe(
-                    Effect.filterOrFail(
-                      (result) => result.command !== 'ROLLBACK',
-                      () => new Error('COMMIT rolled the transaction back')
-                    ),
-                    Effect.orDie
-                  )
-                : Effect.ignore(this.send(client, { text: rollback }))
+              Effect.andThen(
+                statements.withPermit(
+                  Effect.sync(() => {
+                    level.open = false
+                  })
+                ),
+                Exit.isSuccess(exit)
+                  ? this.finish(client, commit).pipe(
+                      Effect.filterOrFail(
+                        (result) => result.command !== 'ROLLBACK',
+                        () => new Error('COMMIT rolled the transaction back')
+                      ),
+                      Effect.tapError(() => rolledBack),
+                      Effect.orDie
+                    )
+                  : rolledBack
+              )
             )
           )
-        )
+        })
       )
     })
   }

@@ -1,6 +1,6 @@
 import { once } from 'node:events'
 import { createServer, connect as connectSocket } from 'node:net'
-import type { AddressInfo } from 'node:net'
+import type { AddressInfo, Socket } from 'node:net'
 import process from 'node:process'
 
 import { defineRelations } from 'drizzle-orm'
@@ -10,8 +10,10 @@ import {
   boolean,
   date,
   interval,
+  json,
   jsonb,
   numeric,
+  pgEnum,
   pgTable,
   text,
   timestamp,
@@ -49,11 +51,18 @@ export const admin = new Pool({ connectionString })
 
 await admin.query(`
   DROP TABLE IF EXISTS posts, users, samples;
+  DROP TYPE IF EXISTS post_kind;
+  CREATE TYPE post_kind AS ENUM ('note', 'draft');
   CREATE TABLE users (id uuid PRIMARY KEY, email text NOT NULL UNIQUE);
   CREATE TABLE posts (
     id uuid PRIMARY KEY,
     author_id uuid NOT NULL REFERENCES users (id),
-    title text NOT NULL
+    title text NOT NULL,
+    created_at timestamp(3),
+    kind post_kind,
+    meta json,
+    score numeric,
+    views bigint
   );
   CREATE TABLE samples (
     id uuid PRIMARY KEY,
@@ -74,12 +83,19 @@ export const users = pgTable('users', {
   id: uuid().primaryKey(),
 })
 
+export const postKind = pgEnum('post_kind', ['note', 'draft'])
+
 export const posts = pgTable('posts', {
   authorId: uuid('author_id')
     .notNull()
     .references(() => users.id),
+  createdAt: timestamp('created_at', { precision: 3 }),
   id: uuid().primaryKey(),
+  kind: postKind(),
+  meta: json().$type<{ tags: string[] }>(),
+  score: numeric({ mode: 'number' }),
   title: text().notNull(),
+  views: bigint({ mode: 'number' }),
 })
 
 export const samples = pgTable('samples', {
@@ -128,6 +144,11 @@ export const connect = (config: PoolConfig = {}) => {
     relations,
   })
   return {
+    [Symbol.asyncDispose]: async () => {
+      if (!pool.ending) {
+        await pool.end()
+      }
+    },
     clientErrors,
     db,
     firstClientError: firstClientError.promise,
@@ -153,6 +174,36 @@ export const countStatements = (pool: Pool) => {
   return statements
 }
 
+export const temporaryRole = async () => {
+  const user = `drizzle_effect_${crypto.randomUUID().replaceAll('-', '')}`
+  const password = crypto.randomUUID()
+  await admin.query(
+    `CREATE ROLE ${user} LOGIN PASSWORD '${password}' CONNECTION LIMIT 1; GRANT ALL ON users TO ${user}`
+  )
+  return {
+    [Symbol.asyncDispose]: async () => {
+      await admin.query(`DROP OWNED BY ${user}; DROP ROLE ${user}`)
+    },
+    config: {
+      database,
+      host: url.hostname,
+      password,
+      port: Number(url.port || 5432),
+      ssl: url.searchParams.has('sslmode')
+        ? { rejectUnauthorized: false }
+        : undefined,
+      user,
+    },
+    locksHeld: async () => {
+      const { rows } = await admin.query<{ count: number }>(
+        'SELECT count(*)::int FROM pg_locks JOIN pg_stat_activity USING (pid) WHERE usename = $1',
+        [user]
+      )
+      return rows[0]?.count
+    },
+  }
+}
+
 let lockKey = 0
 
 export const holdLock = async () => {
@@ -167,13 +218,19 @@ export const holdLock = async () => {
       [key]
     )
   ).pipe(Effect.map(({ rows }) => rows[0]?.count))
+  let released = false
+  const release = async () => {
+    if (released) {
+      return
+    }
+    released = true
+    await holder.query('ROLLBACK')
+    holder.release()
+  }
   return {
+    [Symbol.asyncDispose]: release,
     key,
-    release: async () => {
-      await holder.query('ROLLBACK')
-      holder.release()
-    },
-    waiters: () => Effect.runPromise(waiting),
+    release,
     untilWaited: () =>
       Effect.runPromise(
         waiting.pipe(
@@ -183,34 +240,48 @@ export const holdLock = async () => {
           })
         )
       ),
+    waiters: () => Effect.runPromise(waiting),
   }
 }
 
-export const stalledProxy = async () => {
-  const sockets = new Set<ReturnType<typeof connectSocket>>()
-  let forwarded = false
-  const proxy = createServer((socket) => {
+export const proxy = async () => {
+  const sockets = new Set<Socket>()
+  const held = Promise.withResolvers<null>()
+  let forwarding: 'all' | 'open' | 'none' = 'all'
+  const listener = createServer((socket) => {
     sockets.add(socket)
-    if (forwarded) {
+    if (forwarding !== 'all') {
+      held.resolve(null)
       return
     }
-    forwarded = true
     const upstream = connectSocket(Number(url.port || 5432), url.hostname)
     sockets.add(upstream)
     socket.pipe(upstream).pipe(socket)
   })
-  proxy.listen(0, '127.0.0.1')
-  await once(proxy, 'listening')
+  listener.listen(0, '127.0.0.1')
+  await once(listener, 'listening')
   return {
-    close: () => {
+    [Symbol.asyncDispose]: async () => {
       for (const socket of sockets) {
         socket.destroy()
       }
-      proxy.close()
+      listener.close()
+      await once(listener, 'close')
     },
     connectionString: Object.assign(new URL(connectionString), {
       // WARN: Cast: a listening TCP server's address is an AddressInfo.
-      host: `127.0.0.1:${(proxy.address() as AddressInfo).port}`,
+      host: `127.0.0.1:${(listener.address() as AddressInfo).port}`,
     }).href,
+    held: held.promise,
+    holdNew: () => {
+      forwarding = 'open'
+    },
+    pauseAll: () => {
+      forwarding = 'none'
+      for (const socket of sockets) {
+        socket.unpipe()
+        socket.pause()
+      }
+    },
   }
 }

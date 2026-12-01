@@ -43,7 +43,16 @@ test('builders run as Effects: insert, select, update, delete with returning', a
 
 test('relational queries and every codec decode like the node-postgres driver', async () => {
   const user = newUser()
-  const post = { authorId: user.id, id: crypto.randomUUID(), title: 'first' }
+  const post = {
+    authorId: user.id,
+    createdAt: new Date('2026-11-30T12:34:56.789Z'),
+    id: crypto.randomUUID(),
+    kind: 'draft' as const,
+    meta: { tags: ['x', 'y'] },
+    score: 12.5,
+    title: 'first',
+    views: 42,
+  }
   const sample = {
     amount: '12345678901234567890.0123',
     at: new Date('2026-11-30T12:34:56.789Z'),
