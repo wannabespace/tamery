@@ -26,7 +26,6 @@ import { useSubscription } from 'seitu/react'
 
 import { useConnectionContext, useTabContext } from '~/core/connection/route'
 import { ShortcutKbd } from '~/core/keyboard/shortcut-kbd'
-import { useShortcut } from '~/core/keyboard/use-shortcuts'
 import { getQueryLanguage } from '~/core/runtime/language'
 import { posthog } from '~/lib/posthog'
 import { RunnerAlertDialog } from '~/modules/runner/components/runner-alert-dialog'
@@ -149,15 +148,6 @@ export const ChatInput = ({
     )
     textareaRef.current?.focus()
   })
-
-  useShortcut(
-    'chatDictate',
-    (event) => {
-      event.preventDefault()
-      dictation.toggle()
-    },
-    { enabled: isActive && !dictation.isTranscribing }
-  )
 
   useTypeToFocus({
     composerRef: formRef,
@@ -297,6 +287,7 @@ export const ChatInput = ({
                 onChange={(event) => {
                   const next = event.target.value
                   if (!value && next.startsWith('!')) {
+                    dictation.cancel()
                     setIsSql(true)
                     setValue(next.slice(1))
                     return
@@ -387,7 +378,9 @@ export const ChatInput = ({
             )}
             <div className="ml-auto flex items-center gap-1">
               {meter}
-              <DictationButton dictation={dictation} />
+              {!isSql && (
+                <DictationButton dictation={dictation} hasShortcut={isActive} />
+              )}
               <Tooltip
                 shortcut={
                   canSend &&

@@ -1,10 +1,13 @@
 import { DICTATION } from '@tamery/ai/limits'
 import { useMutation } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
-import { toast } from 'sonner'
+import { Effect } from 'effect'
+import { useEffect, useState } from 'react'
 
 import { dictationModelValue } from '~/core/user/ai-providers'
 import { orpc } from '~/lib/orpc'
+import { posthog } from '~/lib/posthog'
+
+import { createRecorder } from './recorder'
 
 const writeAscii = (view: DataView, offset: number, text: string) => {
   for (const [index, char] of [...text].entries()) {
@@ -15,11 +18,15 @@ const writeAscii = (view: DataView, offset: number, text: string) => {
 const SILENCE = 0.02
 
 // WARN(engine): OpenRouter takes no WebM, the only audio Chromium records.
-const toWav = async (recording: Blob) => {
-  const context = new AudioContext()
-  const decoded = await context
-    .decodeAudioData(await recording.arrayBuffer())
-    .finally(() => context.close())
+const toWav = Effect.fn(function* toWav(recording: Blob) {
+  const decoded = yield* Effect.acquireUseRelease(
+    Effect.sync(() => new AudioContext()),
+    (context) =>
+      Effect.promise(async () =>
+        context.decodeAudioData(await recording.arrayBuffer())
+      ),
+    (context) => Effect.promise(() => context.close())
+  )
   const rate = DICTATION.sampleRate
   const offline = new OfflineAudioContext(
     1,
@@ -30,7 +37,7 @@ const toWav = async (recording: Blob) => {
   source.buffer = decoded
   source.connect(offline.destination)
   source.start()
-  const rendered = await offline.startRendering()
+  const rendered = yield* Effect.promise(() => offline.startRendering())
   const samples = rendered.getChannelData(0)
   if (!samples.some((sample) => Math.abs(sample) > SILENCE)) {
     return null
@@ -57,86 +64,53 @@ const toWav = async (recording: Blob) => {
     )
   }
   return new File([view], 'dictation.wav', { type: 'audio/wav' })
-}
+})
 
-const stopRecording = (media: MediaRecorder | null) => {
-  if (media?.state === 'recording') {
-    media.stop()
+const transcribeRecording = Effect.fn(function* transcribeRecording(
+  recording: Blob
+) {
+  const audio = yield* toWav(recording)
+  if (!audio) {
+    return ''
   }
-}
+  return yield* Effect.promise(() =>
+    orpc.ai.transcribe.call({
+      audio,
+      model: dictationModelValue.get() ?? undefined,
+    })
+  )
+})
 
 export const useDictation = (onText: (text: string) => void) => {
-  const recorder = useRef<MediaRecorder | null>(null)
-  const kept = useRef(true)
   const [isRecording, setIsRecording] = useState(false)
   const transcribe = useMutation({
     meta: { event: 'ai_chat_dictated' },
-    mutationFn: async (recording: Blob) => {
-      const audio = await toWav(recording)
-      return audio
-        ? orpc.ai.transcribe.call({
-            audio,
-            model: dictationModelValue.get() ?? undefined,
-          })
-        : ''
-    },
+    mutationFn: (recording: Blob) =>
+      Effect.runPromise(transcribeRecording(recording)),
     onSuccess: (text) => {
       if (text) {
         onText(text)
       }
     },
   })
-
-  useEffect(
-    () => () => {
-      kept.current = false
-      stopRecording(recorder.current)
-    },
-    []
+  // oxlint-disable-next-line react/hook-use-state -- created once, never set
+  const [recorder] = useState(() =>
+    createRecorder({
+      onRecorded: transcribe.mutate,
+      onRecording: setIsRecording,
+    })
   )
 
-  const start = async () => {
-    const stream = await navigator.mediaDevices
-      .getUserMedia({ audio: true })
-      .catch(() => null)
-    if (!stream) {
-      toast.error("Tamery can't use the microphone", {
-        description: 'Allow microphone access for Tamery, then try again.',
-      })
-      return
-    }
-    const media = new MediaRecorder(stream)
-    const chunks: Blob[] = []
-    const limit = setTimeout(
-      () => stopRecording(media),
-      DICTATION.seconds * 1000
-    )
-    media.addEventListener('dataavailable', (event) => chunks.push(event.data))
-    media.addEventListener('stop', () => {
-      clearTimeout(limit)
-      for (const track of stream.getTracks()) {
-        track.stop()
-      }
-      recorder.current = null
-      setIsRecording(false)
-      if (kept.current) {
-        transcribe.mutate(new Blob(chunks, { type: media.mimeType }))
-      }
-    })
-    kept.current = true
-    recorder.current = media
-    media.start()
-    setIsRecording(true)
-  }
+  useEffect(() => recorder.cancel, [recorder])
 
   return {
-    cancel: () => {
-      kept.current = false
-      stopRecording(recorder.current)
-    },
+    cancel: recorder.cancel,
     isRecording,
     isTranscribing: transcribe.isPending,
-    toggle: () =>
-      recorder.current ? stopRecording(recorder.current) : start(),
+    toggle: (via: 'button' | 'keyboard') => {
+      if (recorder.toggle()) {
+        posthog.capture('ai_chat_dictation_started', { via })
+      }
+    },
   }
 }
