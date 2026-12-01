@@ -22,6 +22,8 @@ import * as React from 'react'
 export { Command as CommandPrimitive, defaultFilter } from 'cmdk'
 
 const commandVariants = {
+  dialog:
+    'text-popover-foreground -mx-2 w-auto rounded-xl **:data-[slot=command-group]:px-0 **:data-[slot=command-group]:first:pt-0 **:data-[slot=command-input-wrapper]:px-2 **:data-[slot=command-input-wrapper]:pt-0',
   flat: 'text-foreground **:data-[slot=command-item]:font-normal',
   popup: 'bg-popover text-popover-foreground rounded-xl',
   transparent: 'text-popover-foreground rounded-xl',

@@ -235,7 +235,7 @@ export const AddProviderDialog = ({
                   loop
                   label="Providers"
                   shouldFilter={false}
-                  variant="transparent"
+                  variant="dialog"
                   value={value}
                   onValueChange={setHighlighted}
                 >
@@ -245,7 +245,7 @@ export const AddProviderDialog = ({
                     value={search}
                     onValueChange={setSearch}
                   />
-                  <CommandList className="h-[min(28rem,calc(100svh-16rem))] max-h-none">
+                  <CommandList className="max-h-[min(28rem,calc(100svh-16rem))]">
                     <CommandEmpty>No providers found</CommandEmpty>
                     {GROUPS.map((group) => {
                       const items = choices.filter(
