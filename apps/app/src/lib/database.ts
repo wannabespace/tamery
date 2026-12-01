@@ -30,7 +30,7 @@ export const database = await Effect.runPromise(
 )
 
 if (import.meta.env.DEV) {
-  // @ts-expect-error window is not typed
+  // @ts-expect-error -- window is not typed
   window.database = database
 }
 

@@ -1843,7 +1843,11 @@ importers:
         specifier: 'catalog:'
         version: 14.0.3
 
-  packages/configs: {}
+  packages/configs:
+    devDependencies:
+      oxc-parser:
+        specifier: 'catalog:'
+        version: 0.148.0
 
   packages/connection:
     dependencies:

@@ -361,6 +361,6 @@ if (import.meta.env.DEV) {
     console.log(collection.map((c) => JSON.parse(c.value)))
   }
 
-  // @ts-expect-error window is not typed
+  // @ts-expect-error -- window is not typed
   window.showCollection = showCollection
 }
