@@ -1,34 +1,34 @@
 ## 1. Overview
 
-Tamery connects to real databases with real credentials, so security decides how it is built. This page explains how we protect your connections, your data and your account, and how to tell us about a problem. Where a page in our documentation goes deeper, we link to it. Tamery is [open source](https://github.com/wannabespace/tamery) under AGPL-3.0, so you can check every claim here in the code.
+Tamery connects to real databases with real credentials, so security decides how it is built. This page explains how we protect your connections, your data and your account, and how to tell us about a problem. Our documentation goes deeper on [where your data goes](https://docs.tamery.app/connections/security), [coding agents and MCP](https://docs.tamery.app/mcp/overview) and [safe storage](https://docs.tamery.app/account/safe-storage). Tamery is [open source](https://github.com/wannabespace/tamery) under AGPL-3.0, so you can check every claim here in the code.
 
 ## 2. Your Connections
 
-- **Encrypted on your device.** Connection strings are encrypted with AES-256-GCM using a key that belongs to your device. On desktop, that key is protected by your system keychain and never leaves the app's main process.
-- **You choose what syncs.** For each connection you pick **Full**, **No password** or **Metadata only**. With **No password**, passwords, SSH secrets, SSL key secrets and access tokens stay on your device. With **Metadata only**, only the name, engine, label and color reach our cloud.
-- **Encrypted per workspace in the cloud.** A synced connection string is encrypted with a key that belongs to its workspace and is never stored in plain text. Our servers decrypt it only to hand it to a signed-in device of a workspace member, over HTTPS. This is not end-to-end encryption.
+- **Encrypted on your device.** Connection strings are encrypted with AES-256-GCM using a key that belongs to your device. On desktop, that key is protected by your system keychain where one is available and never leaves the app's main process.
+- **You choose what syncs.** For each connection you pick **Full**, **No password** or **Metadata only**. A new connection starts on **Full**, which syncs the encrypted string, password included. With **No password**, passwords, SSH secrets, SSL key secrets and access tokens stay on your device. With **Metadata only**, no connection string reaches our cloud, only details such as the name, engine, label and color.
+- **Encrypted per workspace in the cloud.** A synced connection string is encrypted with a key that belongs to its workspace and is never stored in plain text. Our servers decrypt it to hand it to a signed-in device of a workspace member over HTTPS, to run a query on our cloud proxy, and to serve a share of that connection. This is not end-to-end encryption.
 - **Hidden from the screen.** The app shows a connection's host, port and path, never its full string, because the string can contain a private key.
 
 ## 3. Where Your Queries Run
 
-- **Desktop**: your computer connects to your database directly. Rows and query results do not pass through our servers.
+- **Desktop**: your computer connects to your database directly, unless the connection's **Runs on** is **Tamery Cloud** or one of your machines. When it connects directly, rows and query results do not pass through our servers, except the rows the AI chat reads (see section 4) and the results of a share you publish.
 - **On a machine** (`tamery machine` or the desktop app): the computer you chose connects to your database. A machine pairs only with your own account, only after you approve it on that computer, and it proves itself before any secret is sent to it.
-- **Web app without a machine**: our cloud proxy runs the query and returns its results to your browser. It refuses private network addresses, files on disk and machine credentials, and it checks the address of every connection it opens, so it cannot be turned against your internal network. It connects from fixed IP addresses that you can allowlist.
-- **Encryption in transit is never weakened.** Tamery never falls back to an unencrypted PostgreSQL or MySQL connection after an error, and the cloud proxy never connects without encryption unless your connection string turns SSL off.
+- **Web app without a machine**: our cloud proxy runs the query and returns its results to your browser. It refuses private network addresses, files on disk and machine credentials. It checks the address before it connects and, for most engines, again on every socket the driver opens. It connects from fixed IP addresses that you can allowlist.
+- **Encryption in transit** depends on your connection's SSL settings. Without an SSL setting, PostgreSQL and MySQL connect without encryption only when the server itself reports that it has no TLS, never after another error and never through the cloud proxy, and they do not verify the server's certificate. Set SSL on a connection to require it. Other engines follow their connection string: for example, `mongodb://` without `tls=true` and ClickHouse over `http://` are not encrypted.
 - **SSH tunnels** run only on desktop and on machines. Tamery checks the server's host key, asks you before trusting a new one, and refuses a key that changed.
 
 ## 4. AI and Your Data
 
 - **You stay in control of changes.** The AI chat reads your schema and runs read-only queries on its own. It changes data or schema only after you click **Run**, or, in **Auto** approval mode, when a check judges the change does only what you asked. A statement that uses a value from safe storage always waits for **Run**.
 - **Secrets stay out of AI.** Values you keep in safe storage never reach an AI provider: the agent sees only their names.
-- **Data is never instructions.** What the agent reads from your database is treated as data. Text in a table cannot approve a change or tell the agent what to do.
+- **Data cannot approve a change.** Only **Run** or the **Auto** check can. The agent is instructed to treat what it reads from your database as data, not as instructions.
 - **One connection at a time.** A chat changes only the connection it belongs to. It can read your other connections, but never change them, even in **Auto** mode.
-- **No training on your data.** Tamery does not train AI models on your data. Each AI provider handles what it receives under its own terms. Our [Privacy Policy](/privacy-policy) lists what each AI feature sends and to whom.
-- **Coding agents and MCP.** A coding agent you connect gets its own short-lived access token, and each connection's access setting applies to it: nothing runs before you approve an **Ask** request, and read-only access refuses statements that change data.
+- **Tamery does not train on your data.** Tamery does not train AI models on your data. Each AI provider handles what it receives under its own terms, which may allow it to keep or use that data. Our [Privacy Policy](https://tamery.app/privacy-policy) lists what each AI feature sends and to whom.
+- **Coding agents and MCP.** A coding agent you start in the chat gets a short-lived access token; other MCP clients use the access token from **Settings → MCP**, which lasts until you regenerate it. Each connection's access setting applies to both: with **Ask before writing**, a write waits for your approval, and **Read only** rejects statements Tamery recognizes as writes. For a hard guarantee, connect with a database user that can only read.
 
 ## 5. Your Account
 
-- **Sign-in** uses one-time email codes, Google or GitHub, with optional two-factor authentication.
+- **Sign-in** uses one-time email codes, Google, GitHub or passkeys, with optional two-factor authentication. A passkey sign-in needs your fingerprint, face or PIN and skips the second factor.
 - **New sign-in alerts.** We email you when your account signs in from a device we have not seen before.
 - **Signed sessions.** Session tokens are signed, and the desktop app and the command-line tool get a session only for a sign-in they started themselves.
 
@@ -44,10 +44,10 @@ The desktop app runs every window in a sandbox, blocks remote debugging and navi
 
 ## 8. Our Infrastructure
 
-- **Hosting.** Our servers run on Google Cloud in Frankfurt, Germany (`europe-west3`).
-- **Encryption at rest.** Chat messages, saved SQL, schema notes, attached files and other sensitive data are encrypted on our servers with keys Tamery holds. Those keys are stored in Google Secret Manager under Cloud KMS, and no application code touches KMS.
-- **Logs without secrets.** Logs are cleaned of connection strings, passwords and other secrets before they are written.
-- **Deletion.** Deleted data is kept for 90 days in case it was removed by mistake, then erased permanently.
+- **Hosting.** Our servers run on Google Cloud in Frankfurt, Germany (`europe-west3`). Cloudflare sits in front of them and handles every request on its way in.
+- **Encryption at rest.** Chat messages, saved SQL, schema notes, attached files and other sensitive data are encrypted on our servers with keys Tamery holds. Those keys are stored in Google Secret Manager and Cloud KMS.
+- **Logs without secrets.** Application logs are cleaned of connection strings, passwords and other secrets before they are written. Our hosting's request log keeps the temporary links AI providers use to fetch chat attachments until they expire.
+- **Deletion.** Deleted data is kept for 90 days in case it was removed by mistake, then erased permanently. Our database backups hold it for up to two more weeks.
 
 ## 9. Reporting a Vulnerability
 

@@ -92,7 +92,6 @@ catalog:
   '@types/react': ^19.3.0
   '@types/react-dom': ^19.3.0
   'typescript': ^7.0.2
-  '@upstash/context7-tools-ai-sdk': ^1.0.4
   '@vitejs/plugin-react': ^6.3.0
   '@xyflow/react': ^13.0.2
   acorn: ^8.19.0

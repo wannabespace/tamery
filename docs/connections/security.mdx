@@ -52,13 +52,13 @@ You can use your SSH agent, a key file, a pasted private key, or a password. `~/
 
 Saved queries and AI chats are stored on our servers, so they follow you to every device. They are kept per database and go away when you delete them or remove the connection. We keep a copy of deleted data for 90 days, then erase it for good.
 
-A chat stores your messages and the answers, for every sync type, since the sync type decides only what happens to the connection string. Chat messages and saved SQL are encrypted on our servers with a key Tamery holds, so this is not end-to-end encryption. Chat titles are stored unencrypted.
+A chat stores your messages and the answers, for every sync type, since the sync type decides only what happens to the connection string. Chat messages and saved SQL are encrypted on our servers with a key Tamery holds, so this is not end-to-end encryption.
 
 Query history and the query logger stay in the app that sent the queries, also when Tamery Cloud or a machine runs them, and don't sync. So do your Navigator, tab, and table layout.
 
 ## AI and your data
 
-AI requests go through our servers to external model providers. The [AI chat](/features/ai-assistant) sends your messages, your schema and schema notes, and the rows of the read-only queries it runs on its own: at most 200 rows and about 60 KB per query. Those rows are also stored with the chat, encrypted. Editor and filter features send the schema context they need. Values in [safe storage](/account/safe-storage) never reach the AI. Tamery does not train AI models on your data.
+AI requests go through our servers to external model providers, except a coding agent's. The [AI chat](/features/ai-assistant) sends your messages, your schema and schema notes, and the rows of the read-only queries it runs on its own: at most 200 rows and about 60 KB per query. Those rows are also stored with the chat, encrypted. Depending on what you ask, it also sends the SQL of saved queries, your connections' names and engines, other chats, a column's most frequent values, query plans, results of changes you run, rows from your other connections and the instructions of a local skill you invoke. Editor and filter features send the schema context they need, and **Fix with AI** also sends the database's error message, which can contain row values. Values in [safe storage](/account/safe-storage) never reach the AI. Tamery does not train AI models on your data.
 
 Who receives a request depends on who answers it:
 
@@ -76,7 +76,7 @@ The chat changes data or schema only after you click **Run**. In **Auto** approv
 
 ### Report a problem with AI
 
-To report an answer that was harmful, wrong or did something you did not expect, mark it as bad under the answer and tell us what happened through **Support** in the avatar menu, or at [hello@tamery.app](mailto:hello@tamery.app). Report a security issue privately, as [SECURITY.md](https://github.com/wannabespace/tamery/blob/main/.github/SECURITY.md) describes.
+To report an answer that was harmful, wrong or did something you did not expect, click **Bad answer** under it and tell us what happened through **Support** in the avatar menu, or at [hello@tamery.app](mailto:hello@tamery.app). Report a security issue privately, as [SECURITY.md](https://github.com/wannabespace/tamery/blob/main/.github/SECURITY.md) describes.
 
 ### AI help with a failed test
 

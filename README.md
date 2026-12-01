@@ -34,11 +34,11 @@ It works with **PostgreSQL**, **TimescaleDB**, **MySQL**, **MariaDB**, **SQL Ser
 
 - Table browser. Sort, filter, edit right in the cell.
 - Query editor with autocomplete that knows your schema.
-- AI assistant that writes, explains and fixes SQL. It never changes data without asking.
+- AI assistant that writes, explains and fixes SQL. It changes data only after you approve, or in Auto mode after a check.
 - Schema visualizer.
 - Connections synced across devices, with or without passwords.
 - SSH tunnels and SSL.
-- MCP server. Claude Code, Cursor and other agents can query your databases. Every write waits for your click.
+- MCP server. Claude Code, Cursor and other agents can query your databases. Each connection decides: not shared, read only, ask before writing, or read and write.
 
 ## Small things we care about
 

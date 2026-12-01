@@ -40,9 +40,10 @@ Tamery is a database management tool that provides:
 ### What We Do
 
 - Provide tools to connect to and query your databases
-- Encrypt and optionally sync connection details when you enable cloud sync
-- Never store the contents of your databases — rows, query results, and table data never pass through our servers
-- Never access or modify your database data without your explicit action
+- Encrypt connection details and sync them as each connection's sync type allows (by default, in full and encrypted)
+- Do not store the contents of your databases, except the query results the AI chat reads, which are stored with that chat
+- Run queries through our servers only on the cloud proxy (in the web app without a machine, for a connection that runs on Tamery Cloud, and for shares you publish), and send rows the AI chat reads to AI providers (see AI Features)
+- Access or modify your database data only through actions you take or approve, including the **Auto** approval mode you choose
 
 ### Your Responsibilities
 
