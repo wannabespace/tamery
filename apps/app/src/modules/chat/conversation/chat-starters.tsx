@@ -96,7 +96,7 @@ export const ChatStarters = ({
         {starters.map(({ icon, label, prompt }) => (
           <ToolbarButton
             key={label}
-            render={<Button variant="secondary" size="xs" />}
+            render={<Button variant="outline-muted" size="xs" />}
             onClick={() => {
               posthog.capture('ai_chat_starter_used', { starter: label })
               onStart(prompt)
