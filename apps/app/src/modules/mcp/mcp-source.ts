@@ -1,7 +1,7 @@
 import type { ConnectionType } from '@tamery/shared/enums/connection-type'
 import type { McpAccess, McpSource, McpTarget } from '@tamery/shared/mcp'
 import { safeStorage } from '@tamery/shared/safe-storage'
-import { Effect, Result } from 'effect'
+import { Effect, Exit } from 'effect'
 
 import { agentDatabase } from '~/core/agent/database'
 import {
@@ -12,6 +12,7 @@ import {
 import type { ResultSet } from '~/core/queries/connection/custom'
 import { notifications } from '~/lib/notifications'
 import { posthog } from '~/lib/posthog'
+import { runtime } from '~/lib/runtime'
 
 import { approval } from './approval'
 import { assertQuota, recordQuery } from './usage'
@@ -27,23 +28,25 @@ const toAgentTarget = <T extends McpTarget>({ resource, ...args }: T) => ({
   resource: resource ?? OWN_DATABASE,
 })
 
-const runForAgent = async (
-  run: Promise<ResultSet[]>,
+const runForAgent = <E, R>(
+  run: Effect.Effect<ResultSet[], E, R>,
   event: { access: McpAccess; connection_type: ConnectionType }
-) => {
-  const result = await Effect.runPromise(
-    Effect.tryPromise(() => run).pipe(Effect.result)
+) =>
+  run.pipe(
+    Effect.onExit((exit) =>
+      Effect.sync(() =>
+        posthog.capture('mcp_query_run', {
+          ...event,
+          success: Exit.isSuccess(exit),
+        })
+      )
+    ),
+    Effect.tap(() =>
+      Effect.sync(() => {
+        void recordQuery()
+      })
+    )
   )
-  posthog.capture('mcp_query_run', {
-    ...event,
-    success: Result.isSuccess(result),
-  })
-  if (Result.isFailure(result)) {
-    throw result.failure.cause
-  }
-  void recordQuery()
-  return result.success
-}
 
 export const mcpSource: McpSource = {
   columnValues: (mcpArgs) => {
@@ -51,7 +54,7 @@ export const mcpSource: McpSource = {
     posthog.capture('mcp_column_values_read', {
       connection_type: resolveResource(args).connection.type,
     })
-    return agentDatabase.columnValues(args)
+    return runtime.runPromise(agentDatabase.columnValues(args))
   },
   connections: () => agentDatabase.connections('all'),
   describeTable: (mcpArgs) => {
@@ -59,7 +62,7 @@ export const mcpSource: McpSource = {
     posthog.capture('mcp_table_described', {
       connection_type: resolveResource(args).connection.type,
     })
-    return agentDatabase.describeTable(args)
+    return runtime.runPromise(agentDatabase.describeTable(args))
   },
   explain: (mcpArgs) => {
     const args = toAgentTarget(mcpArgs)
@@ -67,7 +70,7 @@ export const mcpSource: McpSource = {
       analyze: args.analyze,
       connection_type: resolveTarget(args).connection.type,
     })
-    return agentDatabase.explain(args)
+    return runtime.runPromise(agentDatabase.explain(args))
   },
   execute: async ({ approve, ...mcpStatement }, onAbort) => {
     const statement = toAgentTarget(mcpStatement)
@@ -76,7 +79,7 @@ export const mcpSource: McpSource = {
       throw new Error('Safe storage entries are used only by the Tamery chat.')
     }
     const { connection, estimate, kind, resource, run } =
-      await agentDatabase.prepareWrite(statement)
+      await runtime.runPromise(agentDatabase.prepareWrite(statement))
     await assertQuota()
     const signal = getAbortSignal(onAbort)
     if (approve) {
@@ -89,10 +92,13 @@ export const mcpSource: McpSource = {
         sql: statement.statement,
       })
     }
-    const sets = await runForAgent(run(signal), {
-      access: approve ? 'ask' : 'write',
-      connection_type: connection.type,
-    })
+    const sets = await runtime.runPromise(
+      runForAgent(run, {
+        access: approve ? 'ask' : 'write',
+        connection_type: connection.type,
+      }),
+      { signal }
+    )
     if (!approve) {
       notifications.notify({
         body: statement.statement,
@@ -102,14 +108,14 @@ export const mcpSource: McpSource = {
     return sets
   },
   query: async (statement, onAbort) => {
-    const { connection, run } = await agentDatabase.prepareRead(
-      toAgentTarget(statement)
+    const { connection, run } = await runtime.runPromise(
+      agentDatabase.prepareRead(toAgentTarget(statement))
     )
     await assertQuota()
-    return runForAgent(run(getAbortSignal(onAbort)), {
-      access: 'read',
-      connection_type: connection.type,
-    })
+    return runtime.runPromise(
+      runForAgent(run, { access: 'read', connection_type: connection.type }),
+      { signal: getAbortSignal(onAbort) }
+    )
   },
   searchSavedQueries: (mcpArgs) => {
     const args = toAgentTarget(mcpArgs)
@@ -123,11 +129,11 @@ export const mcpSource: McpSource = {
     posthog.capture('mcp_schema_searched', {
       connection_type: resolveResource(args).connection.type,
     })
-    return agentDatabase.searchSchema(args)
+    return runtime.runPromise(agentDatabase.searchSchema(args))
   },
   tables: async (args) => {
-    const { connection, schemas } = await agentDatabase.tables(
-      toAgentTarget(args)
+    const { connection, schemas } = await runtime.runPromise(
+      agentDatabase.tables(toAgentTarget(args))
     )
     posthog.capture('mcp_tables_listed', {
       connection_type: connection.type,

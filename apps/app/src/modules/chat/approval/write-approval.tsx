@@ -16,6 +16,7 @@ import { useSubscription } from 'seitu/react'
 import { agentDatabase } from '~/core/agent/database'
 import { posthog } from '~/lib/posthog'
 import { queryClient } from '~/lib/query-client'
+import { runtime } from '~/lib/runtime'
 import { plural } from '~/utils/plural'
 
 import type { StatementSource } from '../results/statement-card'
@@ -39,7 +40,7 @@ export const WriteApproval = ({
   toolCallId: string
 }) => {
   const { data: write } = useQuery({
-    queryFn: () => agentDatabase.prepareWrite(input),
+    queryFn: () => runtime.runPromise(agentDatabase.prepareWrite(input)),
     queryKey: ['agent-write-prepare', toolCallId],
     retry: false,
     staleTime: Infinity,
@@ -57,7 +58,8 @@ export const WriteApproval = ({
   }
   const estimate = useQuery({
     enabled: !!write,
-    queryFn: ({ signal }) => write?.estimate(signal) ?? null,
+    queryFn: ({ signal }) =>
+      write ? runtime.runPromise(write.estimate, { signal }) : null,
     queryKey: estimateKey(toolCallId),
     retry: false,
     staleTime: Infinity,

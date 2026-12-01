@@ -1,8 +1,9 @@
 import type { AppUIMessage } from '@tamery/ai/message'
 import type { FileUIPart } from 'ai'
-import { Effect } from 'effect'
+import { Exit } from 'effect'
 
 import { agentDatabase } from '~/core/agent/database'
+import { runtime } from '~/lib/runtime'
 
 import type { PromptMention } from '../mentions/prompt-mentions'
 
@@ -19,11 +20,10 @@ export const mentionPart = async (
     const { description: _, ...skill } = mention.skill
     return { data: skill, type: 'data-skill' }
   }
-  const definition = await Effect.runPromise(
-    Effect.tryPromise(() => agentDatabase.describeTable(mention.table)).pipe(
-      Effect.orElseSucceed(() => null)
-    )
+  const described = await runtime.runPromiseExit(
+    agentDatabase.describeTable(mention.table)
   )
+  const definition = Exit.isSuccess(described) ? described.value : null
   return {
     data: { ...mention.table, definition },
     type: 'data-table',

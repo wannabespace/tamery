@@ -7,7 +7,6 @@ import { valueCountsQuery } from '~/core/queries/rows/value-counts'
 import { resourceTableColumnsQueryOptions } from '~/core/queries/tables/columns'
 import { connectionResourceToQueryParams } from '~/core/runtime/query'
 import { getColumnUiType, isNumericColumn } from '~/core/table/cell/utils'
-import { runtime } from '~/lib/runtime'
 
 import type { AgentTarget } from './target'
 import { fetchForAgent, resolveResource } from './target'
@@ -15,40 +14,35 @@ import { fetchForAgent, resolveResource } from './target'
 const TOP_VALUES = 50
 const RANGED_UI_TYPES = new Set(['date', 'datetime', 'time'])
 
-export const columnValues = async ({
+export const columnValues = Effect.fn(function* columnValues({
   column,
   schema,
   table,
   ...target
-}: AgentTarget & { column: string; schema: string; table: string }) => {
+}: AgentTarget & { column: string; schema: string; table: string }) {
   const { connection, resource: connectionResource } = resolveResource(target)
-  const columns = await fetchForAgent(
+  const columns = yield* fetchForAgent(
     resourceTableColumnsQueryOptions({ connectionResource, schema, table })
   )
   const found = columns.find(({ id }) => id === column)
   if (!found) {
-    throw new Error(
-      `No column "${column}" in "${schema}"."${table}". Call describe_table for its columns.`
+    return yield* Effect.fail(
+      new Error(
+        `No column "${column}" in "${schema}"."${table}". Call describe_table for its columns.`
+      )
     )
   }
   const uiType = getColumnUiType(getDialect(connection.type), found)
   const ranged =
     isNumericColumn({ ...found, uiType }) || RANGED_UI_TYPES.has(uiType)
   const query = { column, columns, filters: [], schema, table }
-  const [stats, counts] = await runtime.runPromise(
-    Effect.andThen(
-      connectionResourceToQueryParams(connectionResource),
-      (params) =>
-        Effect.all(
-          [
-            columnStatsQuery({ ...query, ranged }).run(params),
-            valueCountsQuery({ ...query, limit: TOP_VALUES, term: '' }).run(
-              params
-            ),
-          ],
-          { concurrency: 'unbounded' }
-        )
-    )
+  const params = yield* connectionResourceToQueryParams(connectionResource)
+  const [stats, counts] = yield* Effect.all(
+    [
+      columnStatsQuery({ ...query, ranged }).run(params),
+      valueCountsQuery({ ...query, limit: TOP_VALUES, term: '' }).run(params),
+    ],
+    { concurrency: 'unbounded' }
   )
   const [values] = toToolOutput([
     {
@@ -68,4 +62,4 @@ export const columnValues = async ({
     values: (values?.rows ?? []).map(([value, count]) => ({ count, value })),
     valuesTruncated: values?.truncated ?? false,
   }
-}
+})

@@ -5,11 +5,12 @@ import type { ChatTools } from '@tamery/ai/tools'
 import { SKIPPED } from '@tamery/ai/tools'
 import { toError } from '@tamery/shared/utils'
 import type { ChatOnToolCallCallback } from 'ai'
-import { Effect, Result } from 'effect'
+import { Cause, Effect, Exit, Result } from 'effect'
 
 import { agentDatabase } from '~/core/agent/database'
 import { getCollections } from '~/core/collections'
 import { posthog } from '~/lib/posthog'
+import { runtime } from '~/lib/runtime'
 
 import { resumeSubagent } from '../subagents/subagents-store'
 import type { ChatToolPart } from './chat-tool-types'
@@ -55,7 +56,9 @@ const addReadOutput = async (
 ) => {
   switch (toolCall.toolName) {
     case 'column_values': {
-      const output = await agentDatabase.columnValues(toolCall.input)
+      const output = await runtime.runPromise(
+        agentDatabase.columnValues(toolCall.input)
+      )
       return answer({ output, tool: toolCall.toolName, toolCallId })
     }
     case 'combine': {
@@ -93,11 +96,15 @@ const addReadOutput = async (
       return answer({ output, tool: toolCall.toolName, toolCallId })
     }
     case 'describe_table': {
-      const output = await agentDatabase.describeTable(toolCall.input)
+      const output = await runtime.runPromise(
+        agentDatabase.describeTable(toolCall.input)
+      )
       return answer({ output, tool: toolCall.toolName, toolCallId })
     }
     case 'explain': {
-      const output = await agentDatabase.explain(toolCall.input)
+      const output = await runtime.runPromise(
+        agentDatabase.explain(toolCall.input)
+      )
       return answer({ output, tool: toolCall.toolName, toolCallId })
     }
     case 'list_connections': {
@@ -105,7 +112,9 @@ const addReadOutput = async (
       return answer({ output, tool: toolCall.toolName, toolCallId })
     }
     case 'list_tables': {
-      const { schemas } = await agentDatabase.tables(toolCall.input)
+      const { schemas } = await runtime.runPromise(
+        agentDatabase.tables(toolCall.input)
+      )
       return answer({
         output: { schemas },
         tool: toolCall.toolName,
@@ -127,7 +136,9 @@ const addReadOutput = async (
       return answer({ output, tool: toolCall.toolName, toolCallId })
     }
     case 'search_schema': {
-      const output = await agentDatabase.searchSchema(toolCall.input)
+      const output = await runtime.runPromise(
+        agentDatabase.searchSchema(toolCall.input)
+      )
       return answer({ output, tool: toolCall.toolName, toolCallId })
     }
     case 'propose_note': {
@@ -159,8 +170,13 @@ const addReadOutput = async (
       return answer({ output, tool: toolCall.toolName, toolCallId })
     }
     case 'query': {
-      const { run } = await agentDatabase.prepareRead(toolCall.input)
-      const output = await run(signal)
+      const output = await runtime.runPromise(
+        Effect.andThen(
+          agentDatabase.prepareRead(toolCall.input),
+          ({ run }) => run
+        ),
+        { signal }
+      )
       return answer({ output, tool: toolCall.toolName, toolCallId })
     }
     case 'web_search': {
@@ -356,14 +372,12 @@ export const chatToolRuns = {
       })
       return
     }
-    const result = await Effect.runPromise(
-      Effect.tryPromise(async () => {
-        const { run } = await agentDatabase.prepareWrite(input)
-        return run(getSignal(chat.id))
-      }).pipe(Effect.result)
+    const result = await runtime.runPromiseExit(
+      Effect.andThen(agentDatabase.prepareWrite(input), ({ run }) => run),
+      { signal: getSignal(chat.id) }
     )
-    if (Result.isFailure(result)) {
-      const error = toError(result.failure.cause)
+    if (Exit.isFailure(result)) {
+      const error = toError(Cause.squash(result.cause))
       void chat.addToolOutput({
         errorText: error.message,
         state: 'output-error',
@@ -373,7 +387,7 @@ export const chatToolRuns = {
       throw error
     }
     void chat.addToolOutput({
-      output: result.success,
+      output: result.value,
       tool: 'execute',
       toolCallId,
     })
