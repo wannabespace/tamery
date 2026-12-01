@@ -15,7 +15,14 @@ import type { IpcMainInvokeEvent } from 'electron'
 import { v7 } from 'uuid'
 
 import { AcpFailed } from '../errors'
-import { addAgent, listAgents, readShellEnv, removeAgent } from './acp-agents'
+import {
+  addAgent,
+  addPreset,
+  listAgents,
+  readShellEnv,
+  removeAgent,
+} from './acp-agents'
+import { hasProgram, unavailablePresets } from './acp-detect'
 import { permissionOutcome } from './acp-permission'
 import type { Send } from './acp-session'
 import { openAcpSession } from './acp-session'
@@ -100,6 +107,7 @@ const make = Effect.gen(function* makeAcp() {
 
   return {
     add: addAgent,
+    addPreset,
     agents: listAgents,
     answer: ({ approved, id }: { approved: boolean; id: string }) => {
       const pending = asks.get(id)
@@ -110,6 +118,12 @@ const make = Effect.gen(function* makeAcp() {
       Effect.andThen(
         cancel(chatId),
         close((key) => key.chatId === chatId)
+      ),
+    detect: () =>
+      shellEnv.pipe(
+        Effect.map((env) =>
+          unavailablePresets((program) => hasProgram(program, env))
+        )
       ),
     prompt: Effect.fn(function* promptAgent(
       prompt: AcpPrompt,

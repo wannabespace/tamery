@@ -10,22 +10,14 @@ The desktop app can run a coding agent you already use as a chat. It speaks the 
 ## Add an agent
 
 1. Open **Settings → AI** and click **+** next to **Your providers**.
-2. Under **Coding agent**, pick **Claude Code**, **Codex**, **Gemini CLI** or **Grok Build** to fill in its name and command, or **Custom agent** for any other agent.
-3. Check the name and the command that starts it in ACP mode, then click **Add**.
-4. Tamery shows the exact command it will run and asks you to confirm. Click **Add Agent**.
+2. Under **Coding agent**, pick **Claude Code**, **Codex**, **Gemini CLI** or **Grok Build**, then click **Add**. Tamery knows how to start these, so there is no command to type.
+3. For any other ACP agent, pick **Custom agent**, give it a name and the command that starts it in ACP mode, then click **Add**. Tamery shows the exact command and asks you to confirm. Click **Add Agent**.
 
-| Agent       | Command                                     |
-| ----------- | ------------------------------------------- |
-| Claude Code | `npx @agentclientprotocol/claude-agent-acp` |
-| Codex       | `npx @agentclientprotocol/codex-acp`        |
-| Gemini CLI  | `npx @google/gemini-cli --acp`              |
-| Grok Build  | `npx @xai-official/grok agent stdio`        |
+The four named agents need Node.js on this computer, which brings `npx`. When the dialog opens, Tamery looks for `npx` on your shell's `PATH`. If it isn't there, the agents show **Needs Node.js (npx not found)** and can't be picked: install Node.js, then pick **Check again**. Tamery only looks for the program and never runs it, so it doesn't check the Node.js version or whether you are signed in to the agent. Tamery doesn't sign the agent in: sign in once with the agent's own tool in a terminal, or set its API key in your shell profile.
 
-These commands come from the [ACP registry](https://agentclientprotocol.com) and need Node.js, which brings `npx`. Tamery doesn't sign the agent in: sign in once with the agent's own CLI in a terminal, or set its API key in your shell profile.
+Tamery reads your shell's environment once, as a new terminal would set it up, so the agent finds `npx`, `node` and the keys your shell profile or `.zshrc` sets. For a custom agent on Windows, enter the full path of the program. Spaces separate the arguments, so an argument cannot contain a space.
 
-Tamery reads your shell's environment once, as a new terminal would set it up, so the agent finds `npx`, `node` and the keys your shell profile or `.zshrc` sets. On Windows, enter the full path of the program. Spaces separate the arguments, so an argument cannot contain a space.
-
-The command stays on this computer: only the agent's name joins your providers, so your other devices show it as **Added on another computer** and skip it. To remove an agent, pick **Remove** in its **⋯** menu. An agent on this computer that is missing from the list, for example one removed on another computer, shows under the list with **Add to list** and a button that removes it from this computer.
+An agent's command stays on this computer: only its name joins your providers, so your other devices show it as **Added on another computer** and skip it. To remove an agent, pick **Remove** in its **⋯** menu. An agent on this computer that is missing from the list, for example one removed on another computer, shows under the list with **Add to list** and a button that removes it from this computer.
 
 ## Chat with it
 
