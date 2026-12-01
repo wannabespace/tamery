@@ -75,6 +75,9 @@ export const Footer = () => {
             <Link to="/privacy-policy" className={linkClassName}>
               Privacy Policy
             </Link>
+            <Link to="/security" className={linkClassName}>
+              Security
+            </Link>
           </FooterColumn>
         </div>
       </div>

@@ -23,6 +23,7 @@ import { Route as LayoutDownloadRouteImport } from './routes/_layout/download'
 import { Route as LayoutHomeRouteImport } from './routes/_layout/home'
 import { Route as LayoutPrivacyPolicyRouteImport } from './modules/legal/routes/_layout/privacy-policy'
 import { Route as LayoutReleasesRouteImport } from './modules/releases/routes/_layout/releases'
+import { Route as LayoutSecurityRouteImport } from './modules/legal/routes/_layout/security'
 import { Route as LayoutTermsOfServiceRouteImport } from './modules/legal/routes/_layout/terms-of-service'
 import { Route as AccountSplatRouteImport } from './routes/account/$'
 import { Route as DeepDotshareRouteImport } from './modules/deep-link/routes/deep.share'
@@ -101,6 +102,11 @@ const LayoutReleasesRoute = LayoutReleasesRouteImport.update({
   path: '/releases',
   getParentRoute: () => LayoutRoute,
 } as any)
+const LayoutSecurityRoute = LayoutSecurityRouteImport.update({
+  id: '/security',
+  path: '/security',
+  getParentRoute: () => LayoutRoute,
+} as any)
 const LayoutTermsOfServiceRoute = LayoutTermsOfServiceRouteImport.update({
   id: '/terms-of-service',
   path: '/terms-of-service',
@@ -157,6 +163,7 @@ export interface FileRoutesByFullPath {
   '/home': typeof LayoutHomeRoute
   '/privacy-policy': typeof LayoutPrivacyPolicyRoute
   '/releases': typeof LayoutReleasesRoute
+  '/security': typeof LayoutSecurityRoute
   '/terms-of-service': typeof LayoutTermsOfServiceRoute
   '/account/$': typeof AccountSplatRoute
   '/deep/share': typeof DeepDotshareRoute
@@ -179,6 +186,7 @@ export interface FileRoutesByTo {
   '/home': typeof LayoutHomeRoute
   '/privacy-policy': typeof LayoutPrivacyPolicyRoute
   '/releases': typeof LayoutReleasesRoute
+  '/security': typeof LayoutSecurityRoute
   '/terms-of-service': typeof LayoutTermsOfServiceRoute
   '/account/$': typeof AccountSplatRoute
   '/deep/share': typeof DeepDotshareRoute
@@ -203,6 +211,7 @@ export interface FileRoutesById {
   '/_layout/home': typeof LayoutHomeRoute
   '/_layout/privacy-policy': typeof LayoutPrivacyPolicyRoute
   '/_layout/releases': typeof LayoutReleasesRoute
+  '/_layout/security': typeof LayoutSecurityRoute
   '/_layout/terms-of-service': typeof LayoutTermsOfServiceRoute
   '/account/$': typeof AccountSplatRoute
   '/deep/share': typeof DeepDotshareRoute
@@ -228,6 +237,7 @@ export interface FileRouteTypes {
     | '/home'
     | '/privacy-policy'
     | '/releases'
+    | '/security'
     | '/terms-of-service'
     | '/account/$'
     | '/deep/share'
@@ -250,6 +260,7 @@ export interface FileRouteTypes {
     | '/home'
     | '/privacy-policy'
     | '/releases'
+    | '/security'
     | '/terms-of-service'
     | '/account/$'
     | '/deep/share'
@@ -273,6 +284,7 @@ export interface FileRouteTypes {
     | '/_layout/home'
     | '/_layout/privacy-policy'
     | '/_layout/releases'
+    | '/_layout/security'
     | '/_layout/terms-of-service'
     | '/account/$'
     | '/deep/share'
@@ -397,6 +409,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LayoutReleasesRouteImport
       parentRoute: typeof LayoutRoute
     }
+    '/_layout/security': {
+      id: '/_layout/security'
+      path: '/security'
+      fullPath: '/security'
+      preLoaderRoute: typeof LayoutSecurityRouteImport
+      parentRoute: typeof LayoutRoute
+    }
     '/_layout/terms-of-service': {
       id: '/_layout/terms-of-service'
       path: '/terms-of-service'
@@ -477,6 +496,7 @@ interface LayoutRouteChildren {
   LayoutHomeRoute: typeof LayoutHomeRoute
   LayoutPrivacyPolicyRoute: typeof LayoutPrivacyPolicyRoute
   LayoutReleasesRoute: typeof LayoutReleasesRoute
+  LayoutSecurityRoute: typeof LayoutSecurityRoute
   LayoutTermsOfServiceRoute: typeof LayoutTermsOfServiceRoute
   LayoutIndexRoute: typeof LayoutIndexRoute
   LayoutBlogDotslugRoute: typeof LayoutBlogDotslugRoute
@@ -488,6 +508,7 @@ const LayoutRouteChildren: LayoutRouteChildren = {
   LayoutHomeRoute: LayoutHomeRoute,
   LayoutPrivacyPolicyRoute: LayoutPrivacyPolicyRoute,
   LayoutReleasesRoute: LayoutReleasesRoute,
+  LayoutSecurityRoute: LayoutSecurityRoute,
   LayoutTermsOfServiceRoute: LayoutTermsOfServiceRoute,
   LayoutIndexRoute: LayoutIndexRoute,
   LayoutBlogDotslugRoute: LayoutBlogDotslugRoute,

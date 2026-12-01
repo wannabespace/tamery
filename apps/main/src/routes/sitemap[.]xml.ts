@@ -9,6 +9,7 @@ const PAGES = [
   '/releases',
   '/privacy-policy',
   '/terms-of-service',
+  '/security',
 ]
 
 export const Route = createFileRoute('/sitemap.xml')({
