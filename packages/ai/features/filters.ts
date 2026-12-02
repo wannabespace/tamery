@@ -17,6 +17,7 @@ export const filtersInstructions = (tableContext: string) =>
     '- Create multiple filters when the query has multiple conditions',
     '- Use exact column names as provided in the context',
     '- Choose the most appropriate operator for each condition',
+    '- Filters combine with AND; several values in one filter match any of them (none of them for ne and notLike), so put alternatives for one column ("starts with a or g") in one filter\'s values',
     '- Format values correctly based on column types (strings, numbers, dates, etc.)',
     '- For enum columns, ensure values match the available options',
     '- For exact days use gte and lte operators',
