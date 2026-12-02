@@ -177,7 +177,7 @@ test('a setup that fails gives up the claim and the paid stream', async () => {
 test('a stop during setup pays for nothing more and flags only this turn', async () => {
   stopped = true
 
-  expect(await turn()).toBeNull()
+  expect(await turn()).toBeInstanceOf(ReadableStream)
   expect(persistTurn).toHaveBeenCalledTimes(1)
   expect(release).toHaveBeenCalledTimes(1)
   expect(releaseSlot).toHaveBeenCalledWith('user', 'turn')
@@ -264,4 +264,16 @@ test('an answer the user stopped gets no paid suggestion', async () => {
   askedStopped = false
   await turn()
   expect(storeSuggestion).toHaveBeenCalledTimes(1)
+})
+
+test('a continuation after Stop starts no step and gives the claim back', async () => {
+  stored = [
+    { id: 'm1', metadata: { stopped: true }, parts: [], role: 'user' },
+    { id: 'm2', parts: [], role: 'assistant' },
+  ]
+
+  expect(await turn()).toBeInstanceOf(ReadableStream)
+  expect(start).not.toHaveBeenCalled()
+  expect(release).toHaveBeenCalledTimes(1)
+  expect(releaseSlot).toHaveBeenCalledWith('user', 'turn')
 })

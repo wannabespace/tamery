@@ -9,6 +9,7 @@ import {
   ModelUnavailable,
   PinnedProviderUnavailable,
 } from '@tamery/shared/errors/chat'
+import { omit } from '@tamery/shared/utils'
 import { validateUIMessages } from 'ai'
 import { Effect, Schema } from 'effect'
 
@@ -164,8 +165,12 @@ export const stream = orpc
               .truncateFrom({ ...owner, messageId: turn.id })
               .pipe(Effect.flatten)
             const stored = yield* attachments.store(input.chatId, turn)
+            // WARN(security): A user turn's metadata is the server's: `stopped` and `provider` steer later turns, so the window's copy is dropped.
             yield* persist
-              .persistMessage({ ...owner, message: stored.message })
+              .persistMessage({
+                ...owner,
+                message: omit(stored.message, ['metadata']),
+              })
               .pipe(Effect.flatten)
             yield* background.fork(stored.copy)
           }),
