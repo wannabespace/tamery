@@ -175,6 +175,7 @@ export default defineConfig({
         'apps/api/rpc/{context,middleware}.ts',
         'apps/app/**/errors.ts',
         'apps/cli/**/errors.ts',
+        'apps/cli/src/machine/middleware.ts',
         'apps/desktop/**/errors.ts',
         'apps/proxy/**/errors.ts',
         'packages/ai/**/errors.ts',

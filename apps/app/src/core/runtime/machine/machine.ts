@@ -1,14 +1,17 @@
-import { createORPCClient, ORPCError, safe } from '@orpc/client'
-import { createEffectClient } from '@orpc/effect'
-import type { MachineRouter } from '@tamery/cli/src/machine/router'
 import { formatBrowserName } from '@tamery/shared/device-label'
 import { SyncType } from '@tamery/shared/enums/sync-type'
-import type { MachineId, machineHostKey } from '@tamery/shared/machine'
+import { Unauthorized } from '@tamery/shared/errors/http'
+import {
+  NeedsSecrets,
+  Unconfirmed,
+  UnknownHostKey,
+} from '@tamery/shared/errors/machine'
+import type { MachineHostKey, MachineId } from '@tamery/shared/machine'
 import { machineIdSchema, machineKey } from '@tamery/shared/machine'
+import { runRpc } from '@tamery/shared/rpc-client'
 import { omit, silently, toError } from '@tamery/shared/utils'
 import { Effect, Redacted, Result } from 'effect'
 import { memoize } from 'memoza'
-import type { z } from 'zod'
 
 import { getCollections } from '~/core/collections'
 import { bearerToken, getSessionUser } from '~/lib/auth'
@@ -17,8 +20,19 @@ import { posthog } from '~/lib/posthog'
 import { queryClient } from '~/lib/query-client'
 import { runtime } from '~/lib/runtime'
 
-import { createMachineLink, getMachineClient, parseMachineUrl } from './client'
-import { PairingFailed, UnconfirmedConnectionError } from './errors'
+import type { MachineClient } from './client'
+import {
+  createMachineClient,
+  getMachineClient,
+  mapCalls,
+  parseMachineUrl,
+} from './client'
+import type { MachineError } from './errors'
+import {
+  MachineUnreachable,
+  PairingFailed,
+  UnconfirmedConnectionError,
+} from './errors'
 import { machineHostKeys } from './host-keys'
 import type { MachinePairing } from './pairing'
 import {
@@ -49,78 +63,87 @@ const getCompleteString = Effect.fn(function* getCompleteString(
     : null
 })
 
-const sendStoredSecrets = async (
-  client: MachineRouter,
+type PairedClient = MachineClient<
+  Error | MachineError | MachineUnreachable | UnconfirmedConnectionError
+>
+
+const sendStoredSecrets = Effect.fn(function* sendStoredSecrets(
+  client: PairedClient,
   connectionId: string
-) => {
-  const connectionString = await runtime.runPromise(
-    getCompleteString(connectionId, false)
-  )
+) {
+  const connectionString = yield* Effect.tryPromise({
+    catch: toError,
+    try: () => runtime.runPromise(getCompleteString(connectionId, false)),
+  })
   if (connectionString) {
-    await client.machine.saveSecrets({
+    yield* client.machine.saveSecrets({
       connectionId,
       connectionString: Redacted.value(connectionString),
     })
   }
   return !!connectionString
-}
+})
 
-const trustHostKey = async (
-  client: MachineRouter,
+const trustHostKey = Effect.fn(function* trustHostKey(
+  client: PairedClient,
   machineId: MachineId,
-  hostKey: z.infer<typeof machineHostKey>
-) => {
-  const trusted = await machineHostKeys.ask(machineId, hostKey)
+  hostKey: MachineHostKey
+) {
+  const trusted = yield* Effect.promise(() =>
+    machineHostKeys.ask(machineId, hostKey)
+  )
   if (trusted) {
-    await client.machine.trustHostKey(hostKey)
+    yield* client.machine.trustHostKey(hostKey)
   }
   return trusted
-}
+})
 
-const getPairedClient = memoize((pairing: MachinePairing): MachineRouter =>
-  createORPCClient<MachineRouter>(
-    createMachineLink(pairing.url, pairing.secret),
-    {
-      interceptors: [
-        async ({ next }) => {
-          await Effect.runPromise(ensureConnected(pairing))
-          const call = () => safe(next())
-          const first = await call()
-          const asked = first.definedError
-          const client = getPairedClient(pairing)
-          const answered =
-            (asked?.code === 'NEEDS_SECRETS' &&
-              (await sendStoredSecrets(client, asked.data.connectionId))) ||
-            (asked?.code === 'UNKNOWN_HOST_KEY' &&
-              (await trustHostKey(client, pairing.machineId, asked.data)))
-          const { data, definedError, error } = answered ? await call() : first
-          if (!error) {
-            return data
-          }
-          if (definedError?.code === 'UNAUTHORIZED') {
-            throw forget(pairing)
-          }
-          if (definedError?.code === 'UNCONFIRMED') {
-            throw new UnconfirmedConnectionError({
-              connectionId: definedError.data.connectionId,
-              message: definedError.message,
-            })
-          }
-          if (definedError?.code === 'NEEDS_SECRETS') {
-            const { connectionId, fields } = definedError.data
-            machineAsks.set((asks) => ({ ...asks, [connectionId]: fields }))
-          } else {
-            await queryClient.invalidateQueries({
-              queryKey: statusQueryOptions(pairing).queryKey,
-            })
-          }
-          if (!(error instanceof ORPCError)) {
-            await Effect.runPromise(ensureConnected(pairing))
-          }
-          throw error
-        },
-      ],
-    }
+const answerOrAsk = Effect.fn(function* answerOrAsk(
+  pairing: MachinePairing,
+  call: Effect.Effect<unknown, unknown>
+) {
+  yield* ensureConnected(pairing)
+  const first = yield* Effect.result(call)
+  const asked = Result.isFailure(first) ? first.failure : null
+  const client = getPairedClient(pairing)
+  const answered =
+    (asked instanceof NeedsSecrets &&
+      (yield* sendStoredSecrets(client, asked.connectionId))) ||
+    (asked instanceof UnknownHostKey &&
+      (yield* trustHostKey(client, pairing.machineId, asked.hostKey)))
+  const outcome = answered ? yield* Effect.result(call) : first
+  if (Result.isSuccess(outcome)) {
+    return outcome.success
+  }
+  const error = outcome.failure
+  if (error instanceof Unauthorized) {
+    return yield* Effect.fail(forget(pairing))
+  }
+  if (error instanceof Unconfirmed) {
+    return yield* new UnconfirmedConnectionError({
+      connectionId: error.connectionId,
+      message: error.message,
+    })
+  }
+  if (error instanceof NeedsSecrets) {
+    const { connectionId, fields } = error
+    machineAsks.set((asks) => ({ ...asks, [connectionId]: fields }))
+  } else {
+    yield* Effect.promise(() =>
+      queryClient.invalidateQueries({
+        queryKey: statusQueryOptions(pairing).queryKey,
+      })
+    )
+  }
+  if (error instanceof MachineUnreachable) {
+    yield* ensureConnected(pairing)
+  }
+  return yield* Effect.fail(error)
+})
+
+const getPairedClient = memoize((pairing: MachinePairing): PairedClient =>
+  mapCalls(createMachineClient(pairing.url, pairing.secret), (call) =>
+    answerOrAsk(pairing, call)
   )
 )
 
@@ -138,7 +161,7 @@ const findMachineUrl = Effect.fn(function* findMachineUrl(
   const answers = yield* Effect.forEach(
     origins,
     (origin) =>
-      createEffectClient(getMachineClient(origin))
+      getMachineClient(origin)
         .machine.hello({ browserId: null, nonce: machineKey.nonce() })
         .pipe(
           Effect.map((info) => ({ isOther: info.id !== machineId, origin })),
@@ -162,7 +185,7 @@ const findMachineUrl = Effect.fn(function* findMachineUrl(
 })
 
 const unpair = async (pairing: MachinePairing) => {
-  await silently(() => getPairedClient(pairing).machine.unpair())
+  await silently(() => runRpc(getPairedClient(pairing).machine.unpair()))
   clearMachinePairing(pairing)
   posthog.capture('machine_unpaired')
 }
@@ -182,9 +205,7 @@ export const machine = {
     const pairing = getMachineRoute(input.connectionId)?.pairing
     const kept =
       !!pairing &&
-      (yield* createEffectClient(
-        getPairedClient(pairing)
-      ).localDatabases.keepPassword(input))
+      (yield* getPairedClient(pairing).localDatabases.keepPassword(input))
     if (!kept) {
       return yield* Effect.fail(
         new Error(
@@ -217,9 +238,7 @@ export const machine = {
         orpc.account.machine.attest.call({ nonce: browserNonce, origin }),
     })
     const nonce = machineKey.nonce()
-    const { info, ...paired } = yield* createEffectClient(
-      getMachineClient(origin)
-    ).machine.pair({
+    const { info, ...paired } = yield* getMachineClient(origin).machine.pair({
       browserNonce,
       label: formatBrowserName(navigator.userAgent),
       nonce,
@@ -269,7 +288,7 @@ export const machine = {
       return false
     }
     machineAsks.set((asks) => omit(asks, [connectionId]))
-    yield* createEffectClient(getPairedClient(pairing)).machine.saveSecrets({
+    yield* getPairedClient(pairing).machine.saveSecrets({
       connectionId,
       connectionString: Redacted.value(connectionString),
     })
