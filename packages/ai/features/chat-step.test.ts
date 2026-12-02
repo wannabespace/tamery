@@ -81,12 +81,9 @@ mock.module('../models/own-key', () => ({
   chatModelFor: (_id: string, _routing: unknown, key: unknown) =>
     modelOf(typeof key === 'string' ? key : (key as { key: string }).key),
 }))
-const {
-  getCandidatesContext,
-  getProviderStatus,
-  streamChatStep,
-  toModelMessages,
-} = await import('./chat-step')
+const { getCandidatesContext, streamChatStep, toModelMessages } =
+  await import('./chat-step')
+const { getProviderStatus } = await import('../provider-error')
 const { chatModelVariations } = await import('../models/list')
 const { ENDPOINT_CONTEXT } = await import('../models/settings')
 

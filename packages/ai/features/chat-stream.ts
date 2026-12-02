@@ -1,12 +1,13 @@
 import { NodeRedis } from '@effect/platform-node'
 import { runInBackground } from '@tamery/shared/background'
+import type { InferUIMessageChunk } from 'ai'
 import { createRedisAdapter } from 'ai-resumable-stream/adapters/redis'
 import { createResumableUIMessageStream } from 'ai-resumable-stream/ai-sdk'
 import { Cause, Context, Effect, Layer, Schedule } from 'effect'
 import { v7 } from 'uuid'
 
 import type { AppUIMessage } from '../message'
-import { logProviderError } from '../provider-error'
+import { getProviderStatus, logProviderError } from '../provider-error'
 import { redisSubscriber } from '../redis-subscriber'
 import { RESUMABLE_TOOLS } from '../tools'
 import type { ChatStepInput } from './chat-step'
@@ -23,6 +24,7 @@ const RESUMABLE_CLAIM_SECONDS = 60
 const CLAIM_SECONDS = 3600
 
 const SWAP = `if redis.call('get', KEYS[1]) == ARGV[1] then redis.call('set', KEYS[1], ARGV[2], 'EX', ARGV[3]) return 1 end return 0`
+const RELEASE = `if redis.call('get', KEYS[1]) == ARGV[1] then redis.call('del', KEYS[1]) end return 0`
 
 const key = (chatId: string) => `ai:chat-stream:${chatId}`
 
@@ -32,11 +34,6 @@ const setupPoll = Schedule.spaced(SETUP_POLL_MS).pipe(
 
 const isPreparing = (value: string) =>
   value.startsWith(SETUP) || value.startsWith(STOPPED)
-
-type StepChunk =
-  Awaited<ReturnType<typeof streamChatStep>> extends ReadableStream<infer C>
-    ? C
-    : never
 
 type ChatStreamInput = Omit<
   ChatStepInput,
@@ -53,7 +50,6 @@ const make = Effect.gen(function* makeChatStream() {
     waitUntil: runInBackground,
   })
 
-  const get = (chatId: string) => Effect.promise(() => redis.get(key(chatId)))
   const activeStream = {
     claim: (chatId: string, value: string) =>
       Effect.promise(() =>
@@ -62,12 +58,11 @@ const make = Effect.gen(function* makeChatStream() {
           expiration: { type: 'EX', value: SETUP_SECONDS },
         })
       ).pipe(Effect.map(Boolean)),
-    get,
-    release: Effect.fn(function* release(chatId: string, value: string) {
-      if ((yield* get(chatId)) === value) {
-        yield* Effect.promise(() => redis.del(key(chatId)))
-      }
-    }),
+    get: (chatId: string) => Effect.promise(() => redis.get(key(chatId))),
+    release: (chatId: string, value: string) =>
+      Effect.promise(() =>
+        redis.eval(RELEASE, { arguments: [value], keys: [key(chatId)] })
+      ).pipe(Effect.asVoid),
     swap: (chatId: string, from: string, to: string, seconds: number) =>
       Effect.promise(() =>
         redis.eval(SWAP, {
@@ -82,7 +77,9 @@ const make = Effect.gen(function* makeChatStream() {
       if (yield* activeStream.claim(chatId, value)) {
         return 'claimed'
       }
-      return (yield* get(chatId))?.startsWith(STOPPED) ? 'stopping' : 'taken'
+      return (yield* activeStream.get(chatId))?.startsWith(STOPPED)
+        ? 'stopping'
+        : 'taken'
     }).pipe(
       Effect.repeat({
         schedule: setupPoll,
@@ -134,7 +131,9 @@ const make = Effect.gen(function* makeChatStream() {
         ),
         start: Effect.fn(function* start(data: ChatStreamInput) {
           const abortController = new AbortController()
-          const { readable, writable } = new TransformStream<StepChunk>()
+          const { readable, writable } = new TransformStream<
+            InferUIMessageChunk<AppUIMessage>
+          >()
           // WARN(race): The stream registers before the pointer names it, so an attach that reads the id finds it.
           const { stream } = yield* Effect.promise(() =>
             resumable.startStream(readable, {
@@ -157,11 +156,14 @@ const make = Effect.gen(function* makeChatStream() {
               onEnd: data.onFinish,
               onError: (error) => {
                 runSync(logProviderError(`chat stream ${id}`, error))
+                if (!getProviderStatus(error)) {
+                  return 'The model refused this message as it is, for example because the chat is too long. Compact the chat or start a new one.'
+                }
                 return data.candidates.some(
                   ({ provider }) => provider.kind !== 'tamery'
                 )
                   ? 'None of your providers could answer. Their status is in Settings → AI.'
-                  : 'Something went wrong while generating the answer.'
+                  : 'The model could not answer right now. Try again in a moment.'
               },
             })
           ).pipe(
@@ -172,7 +174,16 @@ const make = Effect.gen(function* makeChatStream() {
               )
             )
           )
-          runInBackground(uiStream.pipeTo(writable).catch(() => null))
+          const pipe = async () => {
+            try {
+              await uiStream.pipeTo(writable)
+            } catch (error) {
+              if (!abortController.signal.aborted) {
+                throw error
+              }
+            }
+          }
+          runInBackground(pipe())
           return stream
         }),
         stopped: activeStream
@@ -180,9 +191,10 @@ const make = Effect.gen(function* makeChatStream() {
           .pipe(Effect.map((value) => value === STOPPED + id)),
       }
     }),
-    isRunning: (chatId: string) => get(chatId).pipe(Effect.map(Boolean)),
+    isRunning: (chatId: string) =>
+      activeStream.get(chatId).pipe(Effect.map(Boolean)),
     resume: Effect.fn(function* resume(chatId: string) {
-      const streamId = yield* get(chatId).pipe(
+      const streamId = yield* activeStream.get(chatId).pipe(
         Effect.repeat({
           schedule: setupPoll,
           while: (value) => !!value && isPreparing(value),
@@ -192,7 +204,7 @@ const make = Effect.gen(function* makeChatStream() {
         return null
       }
       const active = yield* Effect.promise(() =>
-        resumable.resumeStream({ streamId }).catch(() => null)
+        resumable.resumeStream({ streamId })
       )
       if (!active) {
         yield* activeStream.release(chatId, streamId)
@@ -204,14 +216,22 @@ const make = Effect.gen(function* makeChatStream() {
       if (!value || value.startsWith(STOPPED)) {
         return
       }
-      yield* value.startsWith(SETUP)
-        ? activeStream.swap(
-            chatId,
-            value,
-            STOPPED + value.slice(SETUP.length),
-            SETUP_SECONDS
-          )
-        : Effect.promise(() => resumable.stopStream({ streamId: value }))
+      const streamId = value.startsWith(SETUP)
+        ? value.slice(SETUP.length)
+        : value
+      // WARN(race): `start` may turn the setup into its stream between the read and the swap; that stream is then stopped as one.
+      const doneInSetup =
+        value !== streamId &&
+        ((yield* activeStream.swap(
+          chatId,
+          value,
+          STOPPED + streamId,
+          SETUP_SECONDS
+        )) ||
+          (yield* activeStream.get(chatId)) !== streamId)
+      if (!doneInSetup) {
+        yield* Effect.promise(() => resumable.stopStream({ streamId }))
+      }
     }),
   }
 })

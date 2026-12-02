@@ -4,7 +4,6 @@ import { UNTRUSTED_DATA_NOTE } from '@tamery/shared/mcp'
 import { noop } from '@tamery/shared/utils'
 import type { DataUIPart, TelemetryOptions } from 'ai'
 import {
-  APICallError,
   convertToModelMessages,
   smoothStream,
   streamText,
@@ -29,6 +28,7 @@ import {
 import type { ChatProvider } from '../models/own-key'
 import { chatModelFor } from '../models/own-key'
 import { ENDPOINT_CONTEXT } from '../models/settings'
+import { getProviderStatus } from '../provider-error'
 import type { SchemaNoteText } from '../schema-notes'
 import { formatSchemaNotes } from '../schema-notes'
 import type { ChatDataParts } from '../tools'
@@ -218,25 +218,6 @@ export const getCandidatesContext = (candidates: readonly ChatCandidate[]) => {
     model ? [chatModelVariations(model).context] : []
   )
   return windows.length > 0 ? Math.min(...windows) : ENDPOINT_CONTEXT
-}
-
-const REQUEST_ERRORS = new Set([400, 413, 422])
-
-/** WARN(contract): `null` when the request, not the provider, failed (a malformed or oversized request, a stop): the provider stays as it was. */
-export const getProviderStatus = (error: unknown): AiProviderStatus | null => {
-  if (error instanceof Error && error.name === 'AbortError') {
-    return null
-  }
-  const status = APICallError.isInstance(error) ? error.statusCode : undefined
-  if (status === 401 || status === 403) {
-    return 'invalid'
-  }
-  if (status === 402 || status === 429) {
-    return 'limited'
-  }
-  return status !== undefined && REQUEST_ERRORS.has(status)
-    ? null
-    : 'unavailable'
 }
 
 const stepInstructions = (

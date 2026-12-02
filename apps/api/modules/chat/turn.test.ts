@@ -21,7 +21,6 @@ mock.module('@tamery/ai/features', () => ({
   generateChatTitle: mock(),
   generateNextPrompt: mock(),
   getCandidatesContext: () => 200_000,
-  getProviderStatus: () => 'unavailable',
   needsCompaction: () => false,
   pickChatModel: () => Effect.sync(() => picked),
 }))
