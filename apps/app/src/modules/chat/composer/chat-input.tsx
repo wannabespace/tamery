@@ -190,10 +190,12 @@ export const ChatInput = ({
 
   const attach = async (picked: File[]) => {
     const parts = await readAttachments(picked, files.length)
-    posthog.capture('ai_chat_attachment_added', {
-      count: parts.length,
-      rejected: picked.length - parts.length,
-    })
+    if (parts.length > 0) {
+      posthog.capture('ai_chat_attachment_added', {
+        count: parts.length,
+        rejected: picked.length - parts.length,
+      })
+    }
     setFiles((current) => [...current, ...parts])
   }
 

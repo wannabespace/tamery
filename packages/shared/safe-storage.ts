@@ -4,7 +4,7 @@ export interface SafeEntry {
 }
 
 export const SAFE_ENTRY_NAME = /^[\p{L}\p{N}_-]{1,64}$/u
-// WARN(contract): Every stored tool output of the user loses each value, so a short one would rewrite unrelated results.
+// WARN(contract): Everything the model reads from the user's chats loses each value, so a short one would rewrite unrelated text.
 export const SAFE_VALUE_LENGTH = { max: 1000, min: 8 }
 
 const PLACEHOLDER = /(?<quote>['"]?)\{\{safe:(?<name>[^{}]+)\}\}\k<quote>/gu
@@ -66,6 +66,18 @@ export const safeStorage = {
       )
     ),
   ],
+  // WARN(sync): The escapes `safeEntries.hidden` (apps/app) gives the driver: a stored error may quote a value in any of them.
+  literalForms: (entries: SafeEntry[]) =>
+    entries.flatMap((entry) => {
+      const doubled = entry.value.replaceAll("'", "''")
+      const forms = new Set([
+        entry.value,
+        doubled,
+        doubled.replaceAll('\\', '\\\\'),
+        JSON.stringify(entry.value).slice(1, -1),
+      ])
+      return [...forms].map((value) => ({ name: entry.name, value }))
+    }),
   // WARN(contract): Same shape, except a number holding a value comes back as text; longest value first, so a value holding a shorter one goes whole.
   redact: <T>(value: T, entries: SafeEntry[]): T =>
     entries.length === 0

@@ -57,6 +57,9 @@ const BLOCKS = {
   },
 } as const
 
+// WARN(contract): Module state: Add credits leaves for Settings, which may unmount this card before checkout returns.
+const buy = { clicked: false }
+
 const RECHECK_EVERY = 3000
 const RECHECK_FOR = 30_000
 
@@ -105,14 +108,19 @@ export const ChatBlocked = ({
     posthog.capture('ai_chat_blocked_shown', { block, where })
   }, [block, where])
 
-  const [checkedAt, setCheckedAt] = useState(() => Date.now())
+  const [checkedAt, setCheckedAt] = useState(() =>
+    buy.clicked ? Date.now() : null
+  )
   // WARN(race): Checkout pays by webhook, often after the return, so access is rechecked for a while; Electron focus never reaches `focusManager`.
   useEffect(() => {
     const refresh = (isFocused: boolean) => {
-      if (isFocused) {
-        setCheckedAt(Date.now())
-        void refreshAccess()
+      if (!isFocused) {
+        return
       }
+      if (buy.clicked) {
+        setCheckedAt(Date.now())
+      }
+      void refreshAccess()
     }
     const stopTab = focusManager.subscribe(refresh)
     const stopWindow = window.electron?.app.onFocusChange(refresh)
@@ -124,7 +132,9 @@ export const ChatBlocked = ({
   useQuery({
     ...aiProvidersQueryOptions,
     refetchInterval: () =>
-      Date.now() - checkedAt < RECHECK_FOR ? RECHECK_EVERY : false,
+      checkedAt !== null && Date.now() - checkedAt < RECHECK_FOR
+        ? RECHECK_EVERY
+        : false,
   })
 
   // WARN(contract): A send refused while blocked is stale once the chat can answer, so it clears as this state goes.
@@ -157,9 +167,10 @@ export const ChatBlocked = ({
                 params={{ section: copy.section }}
               />
             }
-            onClick={() =>
+            onClick={() => {
+              buy.clicked = true
               posthog.capture('ai_chat_blocked_buy_clicked', properties)
-            }
+            }}
           >
             {copy.buy}
           </Button>

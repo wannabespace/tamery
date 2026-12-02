@@ -24,18 +24,25 @@ import { ChatSession } from '../../session'
 const STORED_CALL_WAIT_MS = 10_000
 const STORED_CALL_POLL_MS = 250
 
-const pendingExecute = (messages: AppUIMessage[], toolCallId: string) =>
-  messages
-    .filter(({ role }) => role === 'assistant')
-    .flatMap(({ parts }) => parts)
-    .flatMap((part) =>
-      part.type === 'tool-execute' &&
-      part.toolCallId === toolCallId &&
-      part.state === 'input-available'
-        ? [part]
+// WARN(security): The request is read only up to the call's own answer: a later user message never approves an older pending call.
+const pendingExecute = (messages: AppUIMessage[], toolCallId: string) => {
+  for (const [index, message] of messages.entries()) {
+    const [call] =
+      message.role === 'assistant'
+        ? message.parts.flatMap((part) =>
+            part.type === 'tool-execute' &&
+            part.toolCallId === toolCallId &&
+            part.state === 'input-available'
+              ? [part]
+              : []
+          )
         : []
-    )
-    .at(0)
+    if (call) {
+      return { call, messages: messages.slice(0, index + 1) }
+    }
+  }
+  return null
+}
 
 export const judgeStatement = orpc
   .use(aiPermissionsMiddleware)
@@ -68,10 +75,7 @@ export const judgeStatement = orpc
     const findStored = persist
       .loadMessages({ chatId: input.chatId, userId: context.user.id })
       .pipe(
-        Effect.map((messages) => {
-          const call = pendingExecute(messages, input.toolCallId)
-          return call ? { call, messages } : null
-        })
+        Effect.map((messages) => pendingExecute(messages, input.toolCallId))
       )
     const deadline = Date.now() + STORED_CALL_WAIT_MS
     let stored = yield* findStored

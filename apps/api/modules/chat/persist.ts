@@ -1,6 +1,7 @@
-import type { AppUIMessage } from '@tamery/ai/message'
+import type { AppMessagePart, AppUIMessage } from '@tamery/ai/message'
 import { messagesFromPartRows } from '@tamery/ai/message'
 import { chats, chatsMessages, chatsMessagesParts } from '@tamery/db/schema'
+import type { SafeEntry } from '@tamery/shared/safe-storage'
 import { safeStorage } from '@tamery/shared/safe-storage'
 import { omit } from '@tamery/shared/utils'
 import { isDeepEqualData, isToolUIPart } from 'ai'
@@ -21,6 +22,17 @@ const TOOL_OUTPUT_KEYS: ('errorText' | 'output' | 'state')[] = [
   'output',
   'state',
 ]
+
+const SPOKEN_KEYS = new Set(['data', 'errorText', 'output', 'text'])
+
+// WARN(security): Only what a part says loses safe storage values: its type, ids and a call's input stay, so the judge reads the statement that runs.
+const redactPart = (part: AppMessagePart, entries: SafeEntry[]) =>
+  Object.assign(
+    safeStorage.redact(part, entries),
+    Object.fromEntries(
+      Object.entries(part).filter(([key]) => !SPOKEN_KEYS.has(key))
+    )
+  )
 
 const make = Effect.gen(function* makeChatPersist() {
   const db = yield* Db
@@ -90,8 +102,12 @@ const make = Effect.gen(function* makeChatPersist() {
         }
       }).pipe(Effect.andThen(cleared))
     }),
-    loadMessages: (data: { chatId: string; userId: string }) =>
-      db
+    // WARN(security): The model reads only this: rows stored before a value was added or changed, and agent answers, lose safe storage values here.
+    loadMessages: Effect.fn(function* loadMessages(data: {
+      chatId: string
+      userId: string
+    }) {
+      const rows = yield* db
         .select({
           messageId: chatsMessages.id,
           metadata: chatsMessages.metadata,
@@ -116,7 +132,13 @@ const make = Effect.gen(function* makeChatPersist() {
           asc(chatsMessages.id),
           asc(chatsMessagesParts.order)
         )
-        .pipe(Effect.map((rows) => messagesFromPartRows(rows))),
+      const entries = safeStorage.literalForms(
+        yield* safeEntries.values(data.userId)
+      )
+      return messagesFromPartRows(
+        rows.map((row) => ({ ...row, part: redactPart(row.part, entries) }))
+      )
+    }),
     // WARN(race): Never flag the answer: its row is still being written, and its next persist would replace the flag.
     markStopped: Effect.fn(function* markStopped(data: {
       chatId: string
@@ -160,7 +182,7 @@ const make = Effect.gen(function* makeChatPersist() {
       }
       // WARN(security): A statement the user ran shows its rows to the model, so they drop safe storage values like a tool output.
       const entries = data.message.parts.some(({ type }) => type === 'data-sql')
-        ? yield* safeEntries.values(data.userId)
+        ? safeStorage.literalForms(yield* safeEntries.values(data.userId))
         : []
       const messageParts = data.message.parts.map((part) =>
         part.type === 'data-sql' ? safeStorage.redact(part, entries) : part
@@ -287,7 +309,9 @@ const make = Effect.gen(function* makeChatPersist() {
           )
         )
 
-      const entries = yield* safeEntries.values(data.userId)
+      const entries = safeStorage.literalForms(
+        yield* safeEntries.values(data.userId)
+      )
       const updates = existingParts.flatMap((existing) => {
         const part = data.message.parts[existing.order]
         return isToolUIPart(existing.part) &&

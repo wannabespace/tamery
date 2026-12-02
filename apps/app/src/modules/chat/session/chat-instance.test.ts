@@ -111,6 +111,17 @@ mock.module('../agent/agent-transport', () => ({
     return Effect.succeed(new ReadableStream())
   },
 }))
+const failures: unknown[] = []
+mock.module('~/lib/api', () => ({
+  api: {
+    account: {
+      aiProviders: {
+        recordAgentFailure: (input: unknown) =>
+          Effect.sync(() => failures.push(input)),
+      },
+    },
+  },
+}))
 mock.module('../approval/auto-approval', () => ({ autoApprove: () => {} }))
 mock.module('../tools/chat-tools', () => ({ chatToolRuns: {} }))
 mock.module('~/lib/runtime', () => ({
@@ -151,6 +162,7 @@ beforeEach(() => {
   agents = [{ id: 'claude' }]
   pins = {}
   sentToAgent.length = 0
+  failures.length = 0
   streamed.length = 0
   attached.length = 0
 })
@@ -398,4 +410,36 @@ test('every chat waiting on another chat hears it finish', async () => {
   }).sendMessage({ text: 'Count orders' })
 
   expect(heard).toEqual(['first', 'second'])
+})
+
+test('a pinned agent that fails records why, so Settings shows it', async () => {
+  pins = { 'pinned-fails': 'agent-row' }
+  await transportOf('pinned-fails').sendMessages({
+    messages: [asked],
+    trigger: 'submit-message',
+  })
+  await Effect.runPromise(
+    Effect.flip(
+      sentToAgent[0]?.fallBack(
+        new Error('crashed'),
+        failedAs('agent-row', 'Claude Code', 'limited')
+      ) ?? Effect.void
+    )
+  )
+
+  expect(failures).toMatchObject([{ id: 'agent-row', status: 'limited' }])
+})
+
+test('a pinned agent that cannot take the turn says why here instead of asking the server', async () => {
+  pins = { 'pinned-elsewhere': 'agent-row' }
+  agents = []
+  const before = streamed.length
+
+  await expect(
+    transportOf('pinned-elsewhere').sendMessages({
+      messages: [asked],
+      trigger: 'submit-message',
+    })
+  ).rejects.toThrow('Claude Code is not set up on this computer')
+  expect(streamed).toHaveLength(before)
 })
