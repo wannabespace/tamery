@@ -1,7 +1,6 @@
 import '@orpc/effect/extensions/effect'
 import '@orpc/effect/extensions/schema'
-import { beforeAll, beforeEach, expect, mock, spyOn, test } from 'bun:test'
-import process from 'node:process'
+import { beforeEach, expect, mock, spyOn, test } from 'bun:test'
 
 import { call, os } from '@orpc/server'
 import { eq } from 'drizzle-orm'
@@ -13,22 +12,11 @@ import {
   Redacted,
 } from 'effect'
 import { RateLimiter } from 'effect/persistence'
-import { Client } from 'pg'
 import type { Stripe as StripeClient } from 'stripe'
 import { v7 } from 'uuid'
 
+import '~/test-database'
 import type { Context } from '~/orpc/context'
-
-const DATABASE_URL =
-  process.env.TEST_DATABASE_URL ??
-  'postgres://postgres:postgres@localhost:5432/tamery_test'
-
-Object.assign(process.env, {
-  DATABASE_URL,
-  ENCRYPTION_SECRET: 'test-encryption-secret-of-32-chars',
-  NODE_ENV: 'test',
-  USER_KEY_SECRET: 'test-user-key-secret-of-32-chars',
-})
 
 const PRICES = {
   pro: 'price_pro_month',
@@ -48,26 +36,9 @@ mock.module('~/orpc', () => ({
   orpc,
 }))
 
-const database = new URL(DATABASE_URL)
-const admin = new Client({
-  connectionString: Object.assign(new URL(DATABASE_URL), {
-    pathname: '/postgres',
-  }).href,
-})
-await admin.connect()
-const { rowCount } = await admin.query(
-  'SELECT 1 FROM pg_database WHERE datname = $1',
-  [database.pathname.slice(1)]
-)
-if (!rowCount) {
-  await admin.query(`CREATE DATABASE "${database.pathname.slice(1)}"`)
-}
-await admin.end()
-
 const { db } = await import('@tamery/db')
 const { subscriptions, subscriptionSeats, users } =
   await import('@tamery/db/schema')
-const { migrate } = await import('drizzle-orm/node-postgres/migrator')
 const { ApiConfig } = await import('~/platform/config')
 const config = {
   MAIN_URL: 'https://tamery.test',
@@ -118,15 +89,6 @@ const cancel = spyOn(stripe.subscriptions, 'cancel')
 const createCustomer = spyOn(stripe.customers, 'create')
 const createCheckout = spyOn(stripe.checkout.sessions, 'create')
 const listCheckouts = spyOn(stripe.checkout.sessions, 'list')
-
-beforeAll(async () => {
-  await migrate(db, {
-    migrationsFolder: new URL(
-      '../../../../packages/db/migrations',
-      import.meta.url
-    ).pathname,
-  })
-})
 
 beforeEach(async () => {
   createCustomer.mockReset()
