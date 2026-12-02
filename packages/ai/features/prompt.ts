@@ -13,7 +13,7 @@ export const EDITOR_CONTEXT =
 export const MATCH_USER_STYLE =
   "Match the user's formatting exactly: keyword and identifier casing, spacing around operators and commas, quoting, indentation and line breaks."
 
-export const MONGOSH_OUTPUT_RULES = [
+const MONGOSH_OUTPUT_RULES = [
   'The database is MongoDB: queries are mongosh calls such as db.orders.find({ status: "paid" }) or db.orders.aggregate([...]), never SQL. Collections are its tables, fields its columns.',
   MATCH_USER_STYLE,
   'Return only mongosh code, nothing else: no explanations, greetings, markdown, or ``` fences.',

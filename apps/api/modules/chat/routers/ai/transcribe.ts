@@ -1,8 +1,6 @@
 import { transcribe as runTranscribe } from '@tamery/ai/features'
 import { DICTATION } from '@tamery/ai/limits'
-import type { ChatProvider } from '@tamery/ai/models'
-import { dictationFor, TAMERY_ACCOUNT } from '@tamery/ai/models'
-import { logProviderError } from '@tamery/ai/provider-error'
+import { dictationFor } from '@tamery/ai/models'
 import { AiFeature } from '@tamery/ai/usage'
 import { Effect, Option, Schema } from 'effect'
 
@@ -43,19 +41,11 @@ export const transcribe = orpc
     if (!(head.startsWith('RIFF') && head.endsWith('WAVE'))) {
       return yield* Effect.fail(errors.BAD_REQUEST())
     }
-    const dictationOf = ({ key }: ChatProvider) => {
-      if (key === TAMERY_ACCOUNT) {
-        return dictationFor([], null)
-      }
-      return key.provider === 'endpoint'
-        ? null
-        : dictationFor([key], input.model ?? null)
-    }
     const text = yield* context.payer
       .answer(
         { feature: AiFeature.Dictation, userId: context.user.id },
         (provider, telemetry) => {
-          const dictation = dictationOf(provider)
+          const dictation = dictationFor(provider.key, input.model ?? null)
           return (
             dictation &&
             runTranscribe({ audio: input.audio, dictation, signal, telemetry })
@@ -63,11 +53,8 @@ export const transcribe = orpc
         }
       )
       .pipe(
-        Effect.catchTag(['ProviderFailure', 'ProviderRefused'], (error) =>
-          Effect.andThen(
-            logProviderError('dictation', error),
-            Effect.fail(errors.INTERNAL_SERVER_ERROR())
-          )
+        Effect.catchTag(['ProviderFailure', 'ProviderRefused'], () =>
+          Effect.fail(errors.INTERNAL_SERVER_ERROR())
         )
       )
     if (Option.isNone(text)) {

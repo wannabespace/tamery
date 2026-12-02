@@ -111,7 +111,7 @@ const activePricing = (
 ) => {
   const now = at.getUTCHours() * 100 + at.getUTCMinutes()
   const day = WEEKDAYS[at.getUTCDay()] ?? ''
-  const active =
+  return (
     pricing.overrides
       ?.filter(
         ({ min_prompt_tokens = 0, utc_days, utc_end, utc_start }) =>
@@ -127,7 +127,7 @@ const activePricing = (
         (a, b) => (b.min_prompt_tokens ?? 0) - (a.min_prompt_tokens ?? 0)
       )
       .at(0) ?? pricing
-  return active
+  )
 }
 
 const openRouterCatalog = Effect.tryPromise(() => fetchOpenRouterPrices()).pipe(

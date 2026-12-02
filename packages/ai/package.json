@@ -19,7 +19,6 @@
     "ai-retry": "catalog:",
     "effect": "catalog:",
     "memoza": "catalog:",
-    "redis": "catalog:",
     "uuid": "catalog:"
   }
 }

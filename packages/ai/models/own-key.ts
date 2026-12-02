@@ -46,10 +46,7 @@ interface ProviderModels {
   chat: (id: ChatModelId, fast: boolean) => ChatLanguageModel
   dictation: ((id: string) => Dictation) | null
   models: FixedModels
-  webSearch:
-    | { kind: 'none' }
-    | { kind: 'openrouter-server-tool' }
-    | { kind: 'tool'; tool: Tool }
+  webSearch: Tool | null
 }
 
 const bareId = (id: string) => id.replace(/^~?[^/]+\//u, '')
@@ -64,7 +61,7 @@ const anthropicModels = (apiKey: string): ProviderModels => {
       search: anthropic('claude-haiku-5-5'),
       summary: anthropic('claude-sonnet-5-5'),
     },
-    webSearch: { kind: 'tool', tool: anthropic.tools.webSearch_20260318() },
+    webSearch: anthropic.tools.webSearch_20260318(),
   }
 }
 
@@ -78,7 +75,7 @@ const googleModels = (apiKey: string): ProviderModels => {
       search: google('gemini-3.8-flash'),
       summary: google('gemini-3.8-flash'),
     },
-    webSearch: { kind: 'tool', tool: google.tools.googleSearch({}) },
+    webSearch: google.tools.googleSearch({}),
   }
 }
 
@@ -95,7 +92,7 @@ const openaiModels = (apiKey: string): ProviderModels => {
       search: openai('gpt-6.1-terra'),
       summary: openai('gpt-6.1-terra'),
     },
-    webSearch: { kind: 'tool', tool: openai.tools.webSearch() },
+    webSearch: openai.tools.webSearch(),
   }
 }
 
@@ -104,7 +101,7 @@ const userOpenRouterModels = (apiKey: string): ProviderModels => {
   return {
     ...openRouterModels(openrouter),
     dictation: (id) => ({ kind: 'prompt', model: openrouter(id) }),
-    webSearch: { kind: 'openrouter-server-tool' },
+    webSearch: null,
   }
 }
 
@@ -123,7 +120,7 @@ const endpointModels = ({
     chat: () => chat,
     dictation: null,
     models: { fast: chat, search: chat, summary: chat },
-    webSearch: { kind: 'none' },
+    webSearch: null,
   }
 }
 
@@ -154,18 +151,17 @@ export const chatModelFor = (id: ChatModelId, fast: boolean, key: PayingKey) =>
     : providerModels(key).chat(id, fast)
 
 export const dictationFor = (
-  keys: Extract<AiKey, { provider: AiKeyProvider }>[],
+  key: PayingKey,
   picked: string | null
 ): Dictation | null => {
-  if (keys.length === 0) {
+  if (key === TAMERY_ACCOUNT) {
     return { kind: 'prompt', model: models.transcribe }
   }
-  const model = getDictationModel(
-    keys.map(({ provider }) => provider),
-    picked
-  )
-  const key = keys.find(({ provider }) => provider === model?.provider)
-  return (model && key && providerModels(key).dictation?.(model.id)) ?? null
+  if (key.provider === 'endpoint') {
+    return null
+  }
+  const model = getDictationModel([key.provider], picked)
+  return (model && providerModels(key).dictation?.(model.id)) ?? null
 }
 
 export const ownKeyWebSearchTools = (key: PayingKey): ToolSet | undefined => {
@@ -173,7 +169,7 @@ export const ownKeyWebSearchTools = (key: PayingKey): ToolSet | undefined => {
     return undefined
   }
   const { webSearch } = providerModels(key)
-  return webSearch.kind === 'tool' ? { web_search: webSearch.tool } : undefined
+  return webSearch ? { web_search: webSearch } : undefined
 }
 
 /** WARN(contract): Sends a tool as the chat does, so an endpoint that refuses tools fails here rather than in every chat. */
