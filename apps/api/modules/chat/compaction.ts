@@ -58,7 +58,8 @@ const make = Effect.gen(function* makeChatCompaction() {
       history: AppUIMessage[]
       key: PayingKey
       previous: Compaction | null
-      telemetry?: TelemetryOptions
+      signal: AbortSignal | null
+      telemetry: TelemetryOptions
       userId: string
     }) {
       const { previous } = data
@@ -76,6 +77,7 @@ const make = Effect.gen(function* makeChatCompaction() {
         key: data.key,
         messages: older,
         previous: previous?.summary,
+        signal: data.signal,
         telemetry: data.telemetry,
       })
       if (!next) {

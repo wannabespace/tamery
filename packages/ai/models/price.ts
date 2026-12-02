@@ -110,7 +110,7 @@ const activePricing = (
 ) => {
   const now = at.getUTCHours() * 100 + at.getUTCMinutes()
   const day = WEEKDAYS[at.getUTCDay()] ?? ''
-  const active =
+  return (
     pricing.overrides
       ?.filter(
         ({ min_prompt_tokens = 0, utc_days, utc_end, utc_start }) =>
@@ -126,7 +126,7 @@ const activePricing = (
         (a, b) => (b.min_prompt_tokens ?? 0) - (a.min_prompt_tokens ?? 0)
       )
       .at(0) ?? pricing
-  return active
+  )
 }
 
 const openRouterCatalog = Effect.tryPromise(() => fetchOpenRouterPrices()).pipe(
@@ -225,7 +225,8 @@ export const getModelCost = Effect.fn(function* getModelCost(
 
   // WARN(engine): A LiteLLM hit bills base per-token prices and skips `*_above_272k_tokens` (GPT-6.2 Sol, Astra, GPT-6 Luna), undercounting prompts past 272K.
   return (
-    (usage.inputTokenDetails.noCacheTokens ?? 0) *
+    (usage.inputTokenDetails.noCacheTokens ??
+      (usage.inputTokens ?? 0) - cacheReadTokens - cacheWriteTokens) *
       (price.input_cost_per_token ?? 0) +
     cacheReadTokens * (price.cache_read_input_token_cost ?? 0) +
     cacheWriteTokens * (price.cache_creation_input_token_cost ?? 0) +

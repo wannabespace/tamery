@@ -1,7 +1,7 @@
 import type { ChatProvider } from '@tamery/ai/models'
 import { TAMERY_ACCOUNT } from '@tamery/ai/models'
 import { logProviderError } from '@tamery/ai/provider-error'
-import type { AiUsageScope } from '@tamery/ai/usage'
+import type { AiUsageScope, PricedUsage } from '@tamery/ai/usage'
 import type { PaidCallsBusy } from '@tamery/shared/errors/billing'
 import type { TelemetryOptions } from 'ai'
 import { Cause, Effect, Exit, Option } from 'effect'
@@ -64,10 +64,8 @@ export const getAiPayer = (
           : Option.none<A>()
       }),
     providers,
-    recordJev:
-      (scope: Scope, provider: ChatProvider) =>
-      (usage: Parameters<typeof aiUsage.recordPriced>[1]) =>
-        aiUsage.recordPriced({ ...scope, ownKey: !isTamery(provider) }, usage),
+    recordJev: (scope: Scope, provider: ChatProvider) => (usage: PricedUsage) =>
+      aiUsage.recordPriced({ ...scope, ownKey: !isTamery(provider) }, usage),
     telemetry,
   }
 }

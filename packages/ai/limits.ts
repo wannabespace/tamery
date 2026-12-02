@@ -7,11 +7,6 @@ export const AI_QUERY_LIMITS = {
   query: 30_000,
 } as const
 
-export interface AgentBudget {
-  steps: number
-  tokens: number
-}
-
 export const CHAT_LIMITS = {
   attachmentBytes: 5 * 1024 * 1024,
   attachmentTypes: new Set([

@@ -21,7 +21,6 @@ mock.module('@tamery/ai/features', () => ({
   generateChatTitle: mock(),
   generateNextPrompt: mock(),
   getCandidatesContext: () => 200_000,
-  getProviderStatus: () => 'unavailable',
   needsCompaction: () => false,
   pickChatModel: () => Effect.sync(() => picked),
 }))
@@ -176,7 +175,7 @@ test('a stop during setup pays for nothing more and flags only this turn', async
 })
 
 test('Tamery answering first takes its paid slot even when another provider leads the list', async () => {
-  picked = { auto: false, candidates: [candidate(tamery)] }
+  picked = [candidate(tamery)]
   streamFree = false
 
   await expect(turn([openAi, tamery])).rejects.toMatchObject({
@@ -187,10 +186,7 @@ test('Tamery answering first takes its paid slot even when another provider lead
 })
 
 test('a step after a tool call starts with the provider that answered the step before', async () => {
-  picked = {
-    auto: true,
-    candidates: [candidate(tamery), candidate(openRouter)],
-  }
+  picked = [candidate(tamery), candidate(openRouter)]
   stored = [
     { id: 'm1', parts: [], role: 'user' },
     {

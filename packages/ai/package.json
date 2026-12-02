@@ -20,7 +20,6 @@
     "d3-dsv": "catalog:",
     "effect": "catalog:",
     "memoza": "catalog:",
-    "redis": "catalog:",
     "uuid": "catalog:"
   },
   "devDependencies": {

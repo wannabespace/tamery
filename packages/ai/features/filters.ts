@@ -66,7 +66,7 @@ export const generateFilters = (data: {
   context: string
   prompt: string
   signal?: AbortSignal
-  telemetry?: TelemetryOptions
+  telemetry: TelemetryOptions
 }) =>
   providerCall(() =>
     generateText({

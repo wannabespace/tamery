@@ -20,7 +20,7 @@ export const searchWeb = (data: {
   key: PayingKey
   query: string
   signal?: AbortSignal
-  telemetry?: TelemetryOptions
+  telemetry: TelemetryOptions
 }) =>
   providerCall(() =>
     generateText({

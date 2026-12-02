@@ -1,3 +1,4 @@
+import type { AiProviderStatus } from '@tamery/shared/ai-provider'
 import { APICallError, RetryError } from 'ai'
 import { Effect, Redacted, Schema } from 'effect'
 
@@ -31,4 +32,23 @@ export const logProviderError = (operation: string, error: unknown) => {
     status: failure._tag === 'ProviderRefused' ? failure.status : null,
     type: failure.type,
   })
+}
+
+const REQUEST_ERRORS = new Set([400, 413, 422])
+
+/** WARN(contract): `null` when the request, not the provider, failed (a malformed or oversized request, a stop): the provider stays as it was. */
+export const getProviderStatus = (error: unknown): AiProviderStatus | null => {
+  if (error instanceof Error && error.name === 'AbortError') {
+    return null
+  }
+  const status = APICallError.isInstance(error) ? error.statusCode : undefined
+  if (status === 401 || status === 403) {
+    return 'invalid'
+  }
+  if (status === 402 || status === 429) {
+    return 'limited'
+  }
+  return status !== undefined && REQUEST_ERRORS.has(status)
+    ? null
+    : 'unavailable'
 }

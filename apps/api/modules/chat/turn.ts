@@ -2,7 +2,6 @@ import {
   afterCompaction,
   ChatStream,
   getCandidatesContext,
-  getProviderStatus,
   needsCompaction,
   pickChatModel,
 } from '@tamery/ai/features'
@@ -65,14 +64,14 @@ const make = Effect.gen(function* makeChatTurn() {
     compactAt: number
     history: AppUIMessage[]
     key: PayingKey
-    telemetry?: TelemetryOptions
+    telemetry: TelemetryOptions
     userId: string
   }) {
     const stored = yield* compaction.get(data)
     return data.history.at(-1)?.role === 'user' &&
       needsCompaction(afterCompaction(data.history, stored), compactAt)
       ? yield* compaction
-          .compact({ ...data, previous: stored })
+          .compact({ ...data, previous: stored, signal: null })
           .pipe(
             Effect.catchTag(['ProviderFailure', 'ProviderRefused'], (error) =>
               logProviderError('chat compaction', error).pipe(Effect.as(stored))
@@ -184,11 +183,7 @@ const make = Effect.gen(function* makeChatTurn() {
         if (yield* isStopped) {
           return yield* endStopped
         }
-        const continued = continueWith(
-          pick.candidates,
-          last,
-          data.failedProviders
-        )
+        const continued = continueWith(pick, last, data.failedProviders)
         const [first, ...rest] = yield* holdOpening(continued.candidates)
         if (!first) {
           return yield* Effect.fail(new PaidCallsBusy())
@@ -218,7 +213,6 @@ const make = Effect.gen(function* makeChatTurn() {
             isTamery(provider) && !held
               ? holdTamery.pipe(Effect.provideContext(services))
               : Effect.succeed(true),
-          auto: pick.auto,
           candidates,
           connection: data.chat.connection,
           failedProviders: continued.failedProviders,
@@ -252,8 +246,7 @@ const make = Effect.gen(function* makeChatTurn() {
               )
             }
           }),
-          onProviderFailed: (provider, error) => {
-            const status = getProviderStatus(error)
+          onProviderFailed: (provider, error, status) => {
             Effect.runForkWith(services)(
               Effect.andThen(
                 logProviderError(`chat on ${provider.kind}`, error),
