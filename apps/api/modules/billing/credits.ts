@@ -81,6 +81,14 @@ const make = Effect.gen(function* makeCredits() {
       .where(eq(creditAccounts.userId, userId))
       .pipe(Effect.map(([account]) => account ?? null))
 
+  const hasUser = (userId: string) =>
+    db
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.id, userId))
+      .for('key share')
+      .pipe(Effect.map(([user]) => !!user))
+
   const failAutoTopUp = (userId: string, attemptId: string, declined = true) =>
     db
       .update(creditAccounts)
@@ -226,12 +234,7 @@ const make = Effect.gen(function* makeCredits() {
     }) =>
       db.transaction(() =>
         Effect.gen(function* credit() {
-          const [owner] = yield* db
-            .select({ id: users.id })
-            .from(users)
-            .where(eq(users.id, topUp.userId))
-            .for('key share')
-          if (!owner) {
+          if (!(yield* hasUser(topUp.userId))) {
             return false
           }
           const [inserted] = yield* db
@@ -306,12 +309,7 @@ const make = Effect.gen(function* makeCredits() {
         topUps,
       }
     }),
-    hasUser: (userId: string) =>
-      db
-        .select({ id: users.id })
-        .from(users)
-        .where(eq(users.id, userId))
-        .pipe(Effect.map(([user]) => !!user)),
+    hasUser,
     hold,
     inPaidSlot: <A, E, R>(userId: string, run: Effect.Effect<A, E, R>) =>
       Effect.acquireUseRelease(
