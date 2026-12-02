@@ -58,7 +58,7 @@ test('a concurrent chat insert requires a matching owner and resource', async ()
   findFirst.mockReturnValue(Effect.succeed(undefined))
 
   await expect(ensureChat()).rejects.toMatchObject({
-    code: 'NOT_FOUND',
+    _tag: 'ChatNotFound',
   })
   expect(findFirst).toHaveBeenCalledTimes(2)
   expect(findFirst).toHaveBeenLastCalledWith({

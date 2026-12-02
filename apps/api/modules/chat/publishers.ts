@@ -4,10 +4,7 @@ import {
   chatsSelectSchema,
 } from '@tamery/db/schema'
 
-import {
-  createSyncOutputSchema,
-  createSyncPublisher,
-} from '~/orpc/lib/sync-publisher'
+import { createSyncOutputSchema, createSyncPublisher } from '~/rpc/sync'
 
 export const chatsOutput = createSyncOutputSchema(chatsSelectSchema)
 export const chatsPublisher = createSyncPublisher(

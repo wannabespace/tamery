@@ -1,31 +1,20 @@
 import { ChatStream } from '@tamery/ai/features'
 import { waitsForUser } from '@tamery/ai/message'
-import { Schema } from 'effect'
+import { Effect } from 'effect'
 
-import { aiPermissionsMiddleware, orpc } from '~/orpc'
-import { requirePermission } from '~/orpc/permissions'
+import { CurrentSession } from '~/rpc/context'
+import { requirePermission } from '~/rpc/permissions'
 
 import { ChatPersist } from '../../persist'
+import type { AiClaimToolCallPayload } from '../../rpcs'
 import { ChatSession } from '../../session'
 
-export const claimToolCall = orpc
-  .use(aiPermissionsMiddleware)
-  .input(
-    Schema.Struct({
-      byUser: Schema.Boolean,
-      chatId: Schema.String.check(Schema.isUUID(7)),
-      toolCallId: Schema.String.check(
-        Schema.isMinLength(1),
-        Schema.isMaxLength(200)
-      ),
-      toolName: Schema.String.check(Schema.isMinLength(1)),
-      windowId: Schema.String.check(Schema.isUUID(7)),
-    })
-  )
-  .effect(function* claimToolCallHandler({ context, input }) {
+export const claimToolCall = Effect.fn('ai.claimToolCall')(
+  function* claimToolCall(input: typeof AiClaimToolCallPayload.Type) {
+    const { user } = yield* CurrentSession
     yield* requirePermission('ai.chat.use')
     const chatSession = yield* ChatSession
-    if (!(yield* chatSession.owned(input.chatId, context.user.id))) {
+    if (!(yield* chatSession.owned(input.chatId, user.id))) {
       return false
     }
     const persist = yield* ChatPersist
@@ -37,4 +26,5 @@ export const claimToolCall = orpc
     }
     const chatStream = yield* ChatStream
     return yield* chatStream.claimToolCall({ ...input, resumes: stopped })
-  })
+  }
+)

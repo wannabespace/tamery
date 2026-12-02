@@ -4,6 +4,7 @@ import { accountHandlers } from '~/modules/account/handlers'
 import { aiHandlers } from '~/modules/ai/handlers'
 import { bannerHandlers } from '~/modules/banner/handlers'
 import { billingHandlers } from '~/modules/billing/handlers'
+import { chatHandlers } from '~/modules/chat/handlers'
 import { connectionsHandlers } from '~/modules/connections/handlers'
 import { contactHandlers } from '~/modules/contact/handlers'
 import { mcpServersHandlers } from '~/modules/mcp-servers/handlers'
@@ -16,6 +17,7 @@ export const handlersLayer = Layer.mergeAll(
   aiHandlers,
   bannerHandlers,
   billingHandlers,
+  chatHandlers,
   connectionsHandlers,
   contactHandlers,
   mcpServersHandlers,

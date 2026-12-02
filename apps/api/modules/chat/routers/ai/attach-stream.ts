@@ -1,41 +1,21 @@
 import { ChatStream } from '@tamery/ai/features'
-import { chatEffort } from '@tamery/ai/models'
-import { AiBudgetSpent, NoAiProvider } from '@tamery/shared/errors/billing'
-import { ModelUnavailable } from '@tamery/shared/errors/chat'
-import { Effect, Schema } from 'effect'
+import { Effect, Stream } from 'effect'
 
 import { AiProviders } from '~/modules/billing'
-import { aiPermissionsMiddleware, orpc } from '~/orpc'
-import { requirePermissionMiddleware } from '~/orpc/permissions'
 import { Db } from '~/platform/db'
+import { AiAccess, CurrentSession } from '~/rpc/context'
 
+import type { AiAttachStreamPayload } from '../../rpcs'
 import { ChatSession } from '../../session'
 import { ChatTurn } from '../../turn'
-import { localTools } from './local-tools'
 import { getUnpaidError } from './unpaid-error'
 
-export const attachStream = orpc
-  .use(aiPermissionsMiddleware)
-  .use(requirePermissionMiddleware('ai.chat.use'))
-  .input(
-    Schema.Struct({
-      chatId: Schema.String.check(Schema.isUUID(7)),
-      effort: Schema.optionalKey(chatEffort),
-      fast: Schema.optionalKey(Schema.Boolean),
-      localTools,
-      model: Schema.optionalKey(Schema.String),
-      providerId: Schema.optionalKey(Schema.String.check(Schema.isUUID(7))),
-    })
-  )
-  .errors({
-    [AiBudgetSpent.code]: AiBudgetSpent,
-    [ModelUnavailable.code]: ModelUnavailable,
-    [NoAiProvider.code]: NoAiProvider,
-  })
-  .effect(function* attachStream({ context, input }) {
-    const stream = yield* Effect.gen(function* attachTurn() {
+export const attachStream = (input: typeof AiAttachStreamPayload.Type) =>
+  Stream.unwrap(
+    Effect.gen(function* attachTurn() {
+      const { user } = yield* CurrentSession
       const chatSession = yield* ChatSession
-      const owned = yield* chatSession.owned(input.chatId, context.user.id)
+      const owned = yield* chatSession.owned(input.chatId, user.id)
       if (!owned) {
         return null
       }
@@ -61,33 +41,42 @@ export const attachStream = orpc
         return null
       }
 
+      const access = yield* AiAccess
       const aiProviders = yield* AiProviders
-      const payer = yield* aiProviders.payFor(context, input.providerId)
+      const payer = yield* aiProviders.payFor(
+        { ...access, user },
+        input.providerId
+      )
       if (!payer) {
-        return yield* Effect.fail(getUnpaidError(context, input.providerId))
+        return yield* Effect.fail(getUnpaidError(access, input.providerId))
       }
 
       const chat = yield* chatSession.ensureChat({
         chatId: input.chatId,
         connectionResourceId: owned.connectionResourceId,
-        userId: context.user.id,
+        userId: user.id,
       })
       const chatTurn = yield* ChatTurn
       const restarted = yield* chatTurn.start({
         chat: {
           ...chat,
-          compactAt: chat.compactAt ?? context.user.chatCompactAt ?? null,
+          compactAt: chat.compactAt ?? user.chatCompactAt ?? null,
         },
         chatId: input.chatId,
         localTools: input.localTools,
         payer,
         settings: input,
-        userId: context.user.id,
+        userId: user.id,
       })
       return restarted ?? (yield* chatStream.resume(input.chatId))
-    })
-    return (
-      stream ??
-      new ReadableStream({ start: (controller) => controller.close() })
-    ).values()
-  })
+    }).pipe(
+      Effect.map((answer) =>
+        answer
+          ? Stream.fromReadableStream({
+              evaluate: () => answer,
+              onError: (cause) => cause,
+            }).pipe(Stream.orDie)
+          : Stream.empty
+      )
+    )
+  )
