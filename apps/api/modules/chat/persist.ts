@@ -104,21 +104,17 @@ const make = Effect.gen(function* makeChatPersist() {
                 gte(chatsMessages.createdAt, target.createdAt)
               )
             )
-            .orderBy(desc(chatsMessages.createdAt))
           const ids = rows.map(({ id }) => id)
           const deletedParts = yield* db
             .delete(chatsMessagesParts)
             .where(inArray(chatsMessagesParts.messageId, ids))
-            .returning({
-              id: chatsMessagesParts.id,
-              messageId: chatsMessagesParts.messageId,
-            })
+            .returning({ id: chatsMessagesParts.id })
           yield* db.delete(chatsMessages).where(inArray(chatsMessages.id, ids))
           return { deleted: ids, parts: deletedParts }
         })
       )
       const stored = yield* compaction.get(data)
-      const cleared = deleted.some((id) => id === stored?.throughMessageId)
+      const cleared = deleted.includes(stored?.throughMessageId ?? '')
         ? yield* compaction.save({
             chatId: data.chatId,
             compaction: null,
@@ -126,15 +122,10 @@ const make = Effect.gen(function* makeChatPersist() {
           })
         : Effect.void
       return Effect.sync(() => {
+        for (const part of parts) {
+          partEvents.publish(data.userId, { key: part.id, type: 'delete' })
+        }
         for (const id of deleted) {
-          for (const part of parts.filter(
-            ({ messageId }) => messageId === id
-          )) {
-            partEvents.publish(data.userId, {
-              key: part.id,
-              type: 'delete',
-            })
-          }
           messageEvents.publish(data.userId, { key: id, type: 'delete' })
         }
       }).pipe(Effect.andThen(cleared))
@@ -344,38 +335,22 @@ const make = Effect.gen(function* makeChatPersist() {
             omit(part, TOOL_OUTPUT_KEYS)
           ) &&
           !isDeepEqualData(existing.part, part)
-          ? [
-              {
-                id: existing.id,
-                part: Object.assign(
-                  safeStorage.redact(part, entries),
-                  omit(part, ['errorText', 'output'])
-                ),
-              },
-            ]
+          ? [{ id: existing.id, part: redactPart(part, entries) }]
           : []
       })
       const updated = yield* db.transaction(() =>
         Effect.all(
           updates.map(({ id, part }) =>
-            Effect.gen(function* storeToolOutput() {
-              const [value] = yield* db
-                .update(chatsMessagesParts)
-                .set({ part })
-                .where(eq(chatsMessagesParts.id, id))
-                .returning()
-              return value
-            })
+            db
+              .update(chatsMessagesParts)
+              .set({ part })
+              .where(eq(chatsMessagesParts.id, id))
+              .returning()
           )
         )
       )
-      for (const value of updated) {
-        if (value) {
-          partEvents.publish(data.userId, {
-            type: 'update',
-            value,
-          })
-        }
+      for (const value of updated.flat()) {
+        partEvents.publish(data.userId, { type: 'update', value })
       }
     }),
   }
