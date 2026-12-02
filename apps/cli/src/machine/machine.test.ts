@@ -23,10 +23,12 @@ import { encrypt } from '@tamery/shared/crypto-node'
 import { ConnectionType } from '@tamery/shared/enums/connection-type'
 import { Unauthorized } from '@tamery/shared/errors/http'
 import { machineKey } from '@tamery/shared/machine'
+import { UPDATE_REQUIRED_STATUS } from '@tamery/shared/rpc'
 import { makeRpcClient, runRpc } from '@tamery/shared/rpc-client'
 import { SafeURL } from '@tamery/shared/safe-url'
 import { sleep } from '@tamery/shared/utils'
 import { Effect, Exit, Layer, ManagedRuntime, Scope } from 'effect'
+import { FetchHttpClient } from 'effect/http'
 
 import { MachineRpcs } from './rpcs'
 
@@ -362,6 +364,39 @@ describe('requests', () => {
     expect(response.headers.get('access-control-allow-headers')).toContain(
       'authorization'
     )
+  })
+
+  test('the preflight allows every header the app’s client sends', async () => {
+    const sent: string[] = []
+    const capture = (input: Request | URL | string, init?: RequestInit) => {
+      sent.push(...new Request(input, init).headers.keys())
+      return fetch(input, init)
+    }
+    await Effect.runPromise(
+      makeRpcClient(MachineRpcs, { url: `${machineUrl}/rpc` })
+        .machine.hello({ browserId: 'probe', nonce: machineKey.nonce() })
+        .pipe(
+          Effect.provideService(FetchHttpClient.Fetch, capture),
+          Effect.ignore
+        )
+    )
+    const preflight = await fetch(`${machineUrl}/rpc`, {
+      headers: { origin: WEB_URL },
+      method: 'OPTIONS',
+    })
+    const allowed = (
+      preflight.headers.get('access-control-allow-headers') ?? ''
+    ).split(/,\s*/u)
+    expect(sent.length).toBeGreaterThan(0)
+    expect(sent.filter((name) => !allowed.includes(name))).toEqual([])
+  })
+
+  test('a request from an app on the old protocol is told to update', async () => {
+    const response = await fetch(`${machineUrl}/rpc/machine/hello`, {
+      headers: { origin: WEB_URL },
+      method: 'POST',
+    })
+    expect(response.status).toBe(UPDATE_REQUIRED_STATUS)
   })
 })
 

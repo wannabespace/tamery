@@ -1,12 +1,20 @@
 import { CLIENT_IP_HEADER } from '@tamery/shared/constants'
 import { AiBudgetSpent, NoAiProvider } from '@tamery/shared/errors/billing'
+import type { TooManyRequests } from '@tamery/shared/errors/http'
 import { Unauthorized, errorStatus } from '@tamery/shared/errors/http'
 import type { MissingPermission } from '@tamery/shared/errors/permissions'
 import { getPermissions } from '@tamery/shared/permissions'
 import type { Permissions as PermissionRules } from '@tamery/shared/permissions'
+import {
+  httpRequestHeaders,
+  redactedNdjson,
+  UNEXPECTED_DEFECT,
+} from '@tamery/shared/rpc-server'
 import { sanitizeLogData } from '@tamery/shared/sanitize-log'
 import { Cause, Context, Effect, Exit, Layer } from 'effect'
+import { RateLimiter } from 'effect/persistence'
 import type { RpcMiddleware } from 'effect/rpc'
+import { RpcSerialization } from 'effect/rpc'
 import { createPermix } from 'permix'
 import { UAParser } from 'ua-parser-js'
 
@@ -30,10 +38,12 @@ import {
   OptionalAuth,
   PaidAi,
   Permissions,
+  RateLimit,
   RequestLog,
   RequiredPermission,
 } from './middleware'
 import { permissions, requirePermission } from './permissions'
+import { rateLimit } from './rate-limit'
 
 // WARN(security): Every other procedure carries user input or secrets: connection strings, SQL, chat text, share passwords.
 const LOGGED_PAYLOADS: ReadonlySet<string> = new Set([
@@ -65,17 +75,53 @@ const exitStatus = (exit: Exit.Exit<unknown, unknown>) => {
   return failure._tag === 'Some' ? errorStatus(failure.value) : 500
 }
 
+const rpcLog = Effect.gen(function* makeRpcLog() {
+  const emails = yield* Emails
+  const background = yield* BackgroundWork
+  return (status: number, logInfo: Record<string, unknown>) =>
+    Effect.andThen(
+      status >= 400 && !QUIET_STATUSES.has(status)
+        ? background.fork(
+            emails.alert({
+              service: 'API',
+              subject: `${status} ${String(logInfo.rpc)}`,
+              text: JSON.stringify(logInfo, null, 2),
+            })
+          )
+        : Effect.void,
+      (status >= 400 ? Effect.logError : Effect.logInfo)('rpc').pipe(
+        Effect.annotateLogs(logInfo)
+      )
+    )
+})
+
+export const rpcSerialization = Layer.effect(
+  RpcSerialization.RpcSerialization,
+  Effect.gen(function* makeRpcSerialization() {
+    const log = yield* rpcLog
+    const context = yield* Effect.context<never>()
+    return redactedNdjson(({ defect, status, tag }) => {
+      Effect.runForkWith(context)(
+        log(status, {
+          error: sanitizeLogData(errorLogData(defect)),
+          rpc: tag ?? 'unknown',
+          status,
+        })
+      )
+    })
+  })
+)
+
 const requestLog = Layer.effect(
   RequestLog,
   Effect.gen(function* makeRequestLog() {
-    const emails = yield* Emails
-    const background = yield* BackgroundWork
+    const log = yield* rpcLog
     const config = yield* ApiConfig
-    return (effect, { headers, payload, rpc }) =>
-      Effect.suspend(() => {
+    return (effect, { payload, rpc }) =>
+      Effect.gen(function* logRequest() {
         const startTime = Date.now()
         const data: Record<string, unknown> = {}
-        const requestHeaders = new Headers(headers as Record<string, string>)
+        const requestHeaders = yield* httpRequestHeaders
         const ua = requestHeaders.get('User-Agent')
         const version = (
           requestHeaders.get('x-app-version') ||
@@ -98,35 +144,22 @@ const requestLog = Layer.effect(
         if (LOGGED_PAYLOADS.has(rpc._tag.split('.')[0] ?? '')) {
           data.input = payload
         }
-        return effect.pipe(
+        return yield* effect.pipe(
           Effect.provideService(RequestInfo, info),
           Effect.onExit((exit) => {
             const status = exitStatus(exit)
             if (Exit.isFailure(exit) && status !== 499) {
               data.error = errorLogData(Cause.squash(exit.cause))
             }
-            const logInfo = {
+            return log(status, {
               duration: `${Date.now() - startTime}ms`,
               rpc: rpc._tag,
               status,
               ...(ua ? { userAgent: ua } : {}),
               ...sanitizeLogData(data),
-            }
-            return Effect.andThen(
-              status >= 400 && !QUIET_STATUSES.has(status)
-                ? background.fork(
-                    emails.alert({
-                      service: 'API',
-                      subject: `${status} ${rpc._tag}`,
-                      text: JSON.stringify(logInfo, null, 2),
-                    })
-                  )
-                : Effect.void,
-              (status >= 400 ? Effect.logError : Effect.logInfo)('rpc').pipe(
-                Effect.annotateLogs(logInfo)
-              )
-            )
-          })
+            })
+          }),
+          Effect.catchDefect(() => Effect.die(UNEXPECTED_DEFECT))
         )
       })
   })
@@ -175,9 +208,10 @@ const permissionsWith = (readsAiProviders: boolean) =>
   Effect.gen(function* makePermissions() {
     const subscriptions = yield* Subscriptions
     const aiProviders = yield* AiProviders
+    const limiter = yield* RateLimiter.RateLimiter
     const middleware: RpcMiddleware.RpcMiddleware<
       AiAccess | CurrentSession | typeof permissions.Tag.Identifier,
-      MissingPermission | Unauthorized,
+      MissingPermission | TooManyRequests | Unauthorized,
       RequestInfo
     > = (effect, { rpc }) =>
       Effect.gen(function* permissionsHandler() {
@@ -202,6 +236,13 @@ const permissionsWith = (readsAiProviders: boolean) =>
             subscriptionStatus: subscription.status,
           }),
         })
+        const limit = Context.getOption(rpc.annotations, RateLimit)
+        if (limit._tag === 'Some') {
+          yield* rateLimit({
+            ...limit.value,
+            key: `${limit.value.key}:${session.user.id}`,
+          }).pipe(Effect.provideService(RateLimiter.RateLimiter, limiter))
+        }
         const permix = createPermix<PermissionRules>(
           getPermissions({
             hasAiProvider: !!providers?.some(({ kind }) => kind !== 'tamery'),

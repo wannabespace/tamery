@@ -1,7 +1,9 @@
 import { expect, mock, test } from 'bun:test'
 
+import { CLIENT_IP_HEADER } from '@tamery/shared/constants'
 import { ORIGINS } from '@tamery/shared/origins'
 import { Cause, Data, Effect, Exit, Logger } from 'effect'
+import { HttpServerRequest } from 'effect/http'
 import { Rpc } from 'effect/rpc'
 
 mock.module('~/env', () => ({
@@ -21,12 +23,13 @@ class ConstraintViolation extends Data.TaggedError('ConstraintViolation')<{
 const call = (
   tag: string,
   handler: Effect.Effect<unknown, unknown, typeof RequestInfo.Identifier>,
-  headers: Record<string, string> = {}
+  headers: Record<string, string> = {},
+  envelope: Record<string, string> = {}
 ) => {
   const lines: Record<string, unknown>[] = []
   const options = {
     client: { id: 0 } as never,
-    headers: headers as never,
+    headers: envelope as never,
     payload: null,
     remoteParentSpan: undefined,
     requestId: 0n as never,
@@ -40,6 +43,12 @@ const call = (
     )
     return { exit, line: lines[0] ?? {} }
   }).pipe(
+    Effect.provideService(
+      HttpServerRequest.HttpServerRequest,
+      HttpServerRequest.fromWeb(
+        new Request('https://proxy.test/rpc', { headers })
+      )
+    ),
     Effect.scoped,
     Effect.provide(middlewareLayer),
     Effect.provide(
@@ -94,4 +103,18 @@ test('proxy auth refuses a session cookie sent from any origin but the web app',
     origin: ORIGINS.web,
   })
   expect(Exit.isSuccess(exit) && exit.value).toBe('owner')
+})
+
+test('headers in the RPC envelope never stand in for the HTTP request', async () => {
+  const ip = Effect.gen(function* clientIp() {
+    const info = yield* RequestInfo
+    return info.clientIp
+  })
+  const { exit } = await call(
+    'shares.unlock',
+    ip,
+    { [CLIENT_IP_HEADER]: '203.0.113.1' },
+    { [CLIENT_IP_HEADER]: '198.51.100.7', origin: 'https://evil.test' }
+  )
+  expect(Exit.isSuccess(exit) && exit.value).toBe('203.0.113.1')
 })

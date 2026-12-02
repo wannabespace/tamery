@@ -1,20 +1,22 @@
 import { Layer } from 'effect'
 import { HttpRouter } from 'effect/http'
-import { RpcSerialization, RpcServer } from 'effect/rpc'
+import { RpcServer } from 'effect/rpc'
 
 import { handlersLayer } from '~/rpc/handlers'
 import { services } from '~/runtime'
 
 import { ApiRpcs } from '../rpcs'
-import { middlewareLayer } from './middleware-live'
+import { middlewareLayer, rpcSerialization } from './middleware-live'
 
 export const rpc = HttpRouter.toWebHandler(
-  RpcServer.layerHttp({ group: ApiRpcs, path: '/rpc', protocol: 'http' }).pipe(
-    Layer.provide([
-      handlersLayer,
-      middlewareLayer,
-      RpcSerialization.layerNdjson,
-    ]),
+  RpcServer.layerHttp({
+    // WARN(contract): A fatal defect fails every call in the batch as `RpcClientError`, which clients read as the API being unreachable.
+    disableFatalDefects: true,
+    group: ApiRpcs,
+    path: '/rpc',
+    protocol: 'http',
+  }).pipe(
+    Layer.provide([handlersLayer, middlewareLayer, rpcSerialization]),
     Layer.provide(Layer.succeedContext(services))
   ),
   { disableLogger: true }

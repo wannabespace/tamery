@@ -1,9 +1,14 @@
 import { CLIENT_IP_HEADER } from '@tamery/shared/constants'
 import { errorStatus, Unauthorized } from '@tamery/shared/errors/http'
 import { isDevelopmentOrigin, ORIGINS } from '@tamery/shared/origins'
-import { redactSecrets, sanitizeLogData } from '@tamery/shared/sanitize-log'
-import { toError } from '@tamery/shared/utils'
+import {
+  httpRequestHeaders,
+  redactedNdjson,
+  UNEXPECTED_DEFECT,
+} from '@tamery/shared/rpc-server'
+import { sanitizeLogData } from '@tamery/shared/sanitize-log'
 import { Cause, Effect, Exit, Layer, Predicate } from 'effect'
+import { RpcSerialization } from 'effect/rpc'
 
 import { nodeEnv } from '~/env'
 
@@ -32,14 +37,31 @@ const errorLogData = (error: unknown) => ({
   type: error instanceof Error ? error.constructor.name : typeof error,
 })
 
-const requestLog = Layer.succeed(RequestLog, (effect, { headers, rpc }) =>
-  Effect.suspend(() => {
+export const rpcSerialization = Layer.effect(
+  RpcSerialization.RpcSerialization,
+  Effect.map(Effect.context<never>(), (context) =>
+    redactedNdjson(({ defect, status, tag }) => {
+      Effect.runForkWith(context)(
+        Effect.logError('rpc').pipe(
+          Effect.annotateLogs({
+            error: sanitizeLogData(errorLogData(defect)),
+            rpc: tag ?? 'unknown',
+            status,
+          })
+        )
+      )
+    })
+  )
+)
+
+const requestLog = Layer.succeed(RequestLog, (effect, { rpc }) =>
+  Effect.gen(function* logRequest() {
     const startTime = Date.now()
     const data: Record<string, unknown> = {}
-    const requestHeaders = new Headers(headers as Record<string, string>)
+    const requestHeaders = yield* httpRequestHeaders
     const userAgent = requestHeaders.get('User-Agent')
     const version = requestHeaders.get('x-desktop-version')
-    return effect.pipe(
+    return yield* effect.pipe(
       Effect.provideService(RequestInfo, {
         clientIp: requestHeaders.get(CLIENT_IP_HEADER),
         headers: requestHeaders,
@@ -69,10 +91,7 @@ const requestLog = Layer.succeed(RequestLog, (effect, { headers, rpc }) =>
           })
         )
       }),
-      // WARN(security): A defect crosses the wire as its message and cause, which can quote a connection string.
-      Effect.catchDefect((defect) =>
-        Effect.die(new Error(redactSecrets(toError(defect).message)))
-      )
+      Effect.catchDefect(() => Effect.die(UNEXPECTED_DEFECT))
     )
   })
 )

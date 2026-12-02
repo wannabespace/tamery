@@ -3,11 +3,11 @@ import type {
   TransactionStatus,
 } from '@tamery/connection/queries'
 import { Dialect } from '@tamery/shared/enums/connection-type'
+import { Output, OutputValues } from '@tamery/shared/rpc'
 import { Schema } from 'effect'
 import { Rpc, RpcGroup } from 'effect/rpc'
 
 import { DriverFailed } from './errors'
-import { QueryOutput, QueryValues } from './serializer'
 
 const withConnection = <Fields extends Schema.Struct.Fields>(fields: Fields) =>
   Schema.Union([
@@ -37,13 +37,13 @@ export const QueryPayloads = {
   execute: withConnection({
     ...runOptions,
     query: Schema.String,
-    values: Schema.optional(QueryValues),
+    values: Schema.optional(OutputValues),
   }),
   executeTransaction: Schema.Struct({
     ...runOptions,
     query: Schema.String,
     txId: Schema.String,
-    values: QueryValues,
+    values: OutputValues,
   }),
   openSession: withConnection({}),
   rollbackTransaction: inTransaction,
@@ -60,7 +60,7 @@ const dialectRpcs = <D extends Dialect, Error extends Schema.Top>(
     Rpc.make(`query.${dialect}.beginTransaction`, {
       error,
       payload: QueryPayloads.beginTransaction,
-      success: QueryOutput<{ txId: string }>(),
+      success: Output<{ txId: string }>(),
     }),
     Rpc.make(`query.${dialect}.cancel`, {
       error,
@@ -73,17 +73,17 @@ const dialectRpcs = <D extends Dialect, Error extends Schema.Top>(
     Rpc.make(`query.${dialect}.execute`, {
       error,
       payload: QueryPayloads.execute,
-      success: QueryOutput<QueryExecuteResult>(),
+      success: Output<QueryExecuteResult>(),
     }),
     Rpc.make(`query.${dialect}.executeTransaction`, {
       error,
       payload: QueryPayloads.executeTransaction,
-      success: QueryOutput<QueryExecuteResult>(),
+      success: Output<QueryExecuteResult>(),
     }),
     Rpc.make(`query.${dialect}.openSession`, {
       error,
       payload: QueryPayloads.openSession,
-      success: QueryOutput<{ txId: string }>(),
+      success: Output<{ txId: string }>(),
     }),
     Rpc.make(`query.${dialect}.rollbackTransaction`, {
       error,
@@ -92,7 +92,7 @@ const dialectRpcs = <D extends Dialect, Error extends Schema.Top>(
     Rpc.make(`query.${dialect}.transactionStatus`, {
       error,
       payload: QueryPayloads.transactionStatus,
-      success: QueryOutput<TransactionStatus>(),
+      success: Output<TransactionStatus>(),
     }),
   ] as const
 

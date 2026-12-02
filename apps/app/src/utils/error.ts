@@ -3,6 +3,7 @@ import {
   SESSION_EXPIRED_MESSAGE,
   UNKNOWN_ERROR_MESSAGE,
 } from '@tamery/shared/constants'
+import { UPDATE_REQUIRED_MESSAGE } from '@tamery/shared/rpc'
 import { Predicate } from 'effect'
 import { toast } from 'sonner'
 
@@ -72,4 +73,14 @@ export const handleError = async (error: unknown, silent = false) => {
       : message,
     { id: `error-${message}` }
   )
+}
+
+export const handleUpdateRequired = () => {
+  toast.error(UPDATE_REQUIRED_MESSAGE, {
+    duration: Number.POSITIVE_INFINITY,
+    id: 'update-required',
+    ...(!window.electron && {
+      action: { label: 'Reload', onClick: () => window.location.reload() },
+    }),
+  })
 }

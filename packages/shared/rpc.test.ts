@@ -1,11 +1,11 @@
 import { expect, test } from 'bun:test'
 
-import { makeRpcClient, runRpc } from '@tamery/shared/rpc-client'
 import { Effect, Layer, Schema } from 'effect'
 import { HttpRouter } from 'effect/http'
 import { Rpc, RpcGroup, RpcSerialization, RpcServer } from 'effect/rpc'
 
-import { QueryOutput, QueryValues } from './serializer'
+import { Output, OutputValues } from './rpc'
+import { makeRpcClient, runRpc } from './rpc-client'
 
 const sent = () => [
   new Date('2026-12-02T10:00:00.123Z'),
@@ -51,7 +51,7 @@ const result = () => ({
 })
 
 test('query data round-trips through its JSON codec', () => {
-  const codec = Schema.toCodecJson(QueryOutput<unknown[]>())
+  const codec = Schema.toCodecJson(Output<unknown[]>())
   const wire = overTheWire(Schema.encodeSync(codec)(sent()))
   expect(Schema.decodeUnknownSync(codec)(wire)).toStrictEqual(received())
   const [invalid] = Schema.decodeUnknownSync(codec)(
@@ -61,7 +61,7 @@ test('query data round-trips through its JSON codec', () => {
 })
 
 test('decoding leaves the parsed wire value as it was', () => {
-  const codec = Schema.toCodecJson(QueryOutput<ReturnType<typeof result>>())
+  const codec = Schema.toCodecJson(Output<ReturnType<typeof result>>())
   const wire = overTheWire(Schema.encodeSync(codec)(result()))
   const copy = structuredClone(wire)
   expect(Schema.decodeUnknownSync(codec)(wire)).toStrictEqual(result())
@@ -72,8 +72,8 @@ test('decoding leaves the parsed wire value as it was', () => {
 test('values and rows round-trip exactly through an RPC server and client', async () => {
   const EchoRpcs = RpcGroup.make(
     Rpc.make('query.echo', {
-      payload: { values: QueryValues },
-      success: QueryOutput<{
+      payload: { values: OutputValues },
+      success: Output<{
         result: ReturnType<typeof result>
         values: unknown[]
       }>(),

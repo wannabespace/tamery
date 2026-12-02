@@ -1,6 +1,6 @@
 import { ApiRpcs } from '@tamery/api/rpcs'
 import { Unauthorized } from '@tamery/shared/errors/http'
-import { makeRpcClient } from '@tamery/shared/rpc-client'
+import { CallHeaders, makeRpcClient } from '@tamery/shared/rpc-client'
 import { Context, Effect, Layer, Schema } from 'effect'
 
 import { env } from './env'
@@ -17,6 +17,8 @@ const sessionResponse = Schema.Struct({
 const make = Effect.sync(() => {
   const api = makeRpcClient(ApiRpcs, {
     headers: () => ({ 'x-proxy-token': env.PROXY_SHARED_SECRET }),
+    // WARN(security): A redirect would carry `x-proxy-token` to wherever it points.
+    requestInit: { redirect: 'error' },
     url: `${env.API_URL}/rpc`,
   })
 
@@ -29,6 +31,7 @@ const make = Effect.sync(() => {
             cookie: headers.get('cookie') ?? '',
             'x-proxy-token': env.PROXY_SHARED_SECRET,
           },
+          redirect: 'error',
         })
       )
       const data: unknown = response.ok
@@ -44,21 +47,19 @@ const make = Effect.sync(() => {
     }),
     reportShare: (input: Parameters<typeof api.internal.shares.report>[0]) =>
       api.internal.shares.report(input),
-    // WARN(security): The caller's own session travels as per-call RPC headers, which the API reads over the client's shared transport headers.
     resolveConnectionString: (
       credentials: ApiCredentials,
       input: Parameters<typeof api.internal.proxy.resolveConnectionString>[0]
     ) =>
-      api.internal.proxy
-        .resolveConnectionString(input, {
-          headers: {
-            ...(credentials.authorization
-              ? { authorization: credentials.authorization }
-              : {}),
-            ...(credentials.cookie ? { cookie: credentials.cookie } : {}),
-          },
+      api.internal.proxy.resolveConnectionString(input).pipe(
+        Effect.catchTag('RpcClientError', Effect.die),
+        Effect.provideService(CallHeaders, {
+          ...(credentials.authorization
+            ? { authorization: credentials.authorization }
+            : {}),
+          ...(credentials.cookie ? { cookie: credentials.cookie } : {}),
         })
-        .pipe(Effect.catchTag('RpcClientError', Effect.die)),
+      ),
     resolveShare: (input: Parameters<typeof api.internal.shares.resolve>[0]) =>
       api.internal.shares.resolve(input).pipe(
         Effect.catchTags({

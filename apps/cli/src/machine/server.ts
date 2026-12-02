@@ -2,6 +2,8 @@ import { log } from '@clack/prompts'
 import type { QueryServices } from '@tamery/connection/queries/executors'
 import { InternalError, Unauthorized } from '@tamery/shared/errors/http'
 import { LOOPBACK_HOST, MACHINE_RPC_PATH } from '@tamery/shared/ports'
+import { RPC_PROTOCOL_HEADER } from '@tamery/shared/rpc'
+import { httpRequestHeaders, updateRequired } from '@tamery/shared/rpc-server'
 import { redactSecrets } from '@tamery/shared/sanitize-log'
 import { toError } from '@tamery/shared/utils'
 import { Effect, Layer } from 'effect'
@@ -32,7 +34,7 @@ export type MachineServices =
 const IDLE_TIMEOUT_S = 255
 
 const PREFLIGHT_HEADERS = {
-  'access-control-allow-headers': 'authorization, content-type',
+  'access-control-allow-headers': `authorization, content-type, ${RPC_PROTOCOL_HEADER}`,
   'access-control-allow-methods': 'GET, POST',
   'access-control-allow-private-network': 'true',
   'access-control-max-age': '600',
@@ -48,16 +50,18 @@ const refuse = (status: number, reason: string) => {
   return new Response(reason, { status })
 }
 
-const pairedLayer = Layer.succeed(Paired, (effect, { headers }) => {
-  const browserId = pairings.authenticate(headers.authorization ?? null)
-  return browserId
-    ? Effect.provideService(effect, BrowserId, browserId)
-    : Effect.fail(
-        new Unauthorized({
-          message: 'This browser is not paired with the machine.',
-        })
-      )
-})
+const pairedLayer = Layer.succeed(Paired, (effect) =>
+  Effect.gen(function* checkPairing() {
+    const headers = yield* httpRequestHeaders
+    const browserId = pairings.authenticate(headers.get('authorization'))
+    if (!browserId) {
+      return yield* new Unauthorized({
+        message: 'This browser is not paired with the machine.',
+      })
+    }
+    return yield* Effect.provideService(effect, BrowserId, browserId)
+  })
+)
 
 const unexpectedLayer = Layer.succeed(Unexpected, (effect) =>
   Effect.catchDefect(effect, (defect) =>
@@ -139,7 +143,11 @@ export const serveMachine = Effect.fn(function* serveMachine({
           status: 204,
         })
       }
-      const answer = await handler(request)
+      const answer = new URL(request.url).pathname.startsWith(
+        `${MACHINE_RPC_PATH}/`
+      )
+        ? updateRequired()
+        : await handler(request)
       for (const [name, value] of Object.entries(cors)) {
         answer.headers.set(name, value)
       }

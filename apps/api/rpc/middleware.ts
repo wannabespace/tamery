@@ -3,8 +3,9 @@ import {
   NoAiProvider,
   PaidCallsBusy,
 } from '@tamery/shared/errors/billing'
-import { Unauthorized } from '@tamery/shared/errors/http'
+import { TooManyRequests, Unauthorized } from '@tamery/shared/errors/http'
 import { MissingPermission } from '@tamery/shared/errors/permissions'
+import type { Duration } from 'effect'
 import { Context, Schema } from 'effect'
 import { RpcMiddleware } from 'effect/rpc'
 
@@ -41,7 +42,7 @@ export class Permissions extends RpcMiddleware.Service<
     requires: RequestInfo
   }
 >()('rpc/Permissions', {
-  error: Schema.Union([Unauthorized, MissingPermission]),
+  error: Schema.Union([Unauthorized, MissingPermission, TooManyRequests]),
 }) {}
 
 /** WARN(contract): Use after `AiPermissions`, never `Permissions`: `Permissions` reads no AI providers, so Tamery always pays. */
@@ -52,7 +53,7 @@ export class AiPermissions extends RpcMiddleware.Service<
     requires: RequestInfo
   }
 >()('rpc/AiPermissions', {
-  error: Schema.Union([Unauthorized, MissingPermission]),
+  error: Schema.Union([Unauthorized, MissingPermission, TooManyRequests]),
 }) {}
 
 export class PaidAi extends RpcMiddleware.Service<
@@ -67,3 +68,13 @@ export class RequiredPermission extends Context.Service<
   RequiredPermission,
   Permission
 >()('rpc/RequiredPermission') {}
+
+/** WARN(race): Counted per user by `Permissions`/`AiPermissions` before `PaidAi` runs, so a limited call never takes a paid slot. */
+export class RateLimit extends Context.Service<
+  RateLimit,
+  {
+    readonly key: string
+    readonly limit: number
+    readonly window: Duration.Input
+  }
+>()('rpc/RateLimit') {}

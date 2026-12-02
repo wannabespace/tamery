@@ -2,9 +2,10 @@ import { MachineRpcs } from '@tamery/cli/src/machine/rpcs'
 import { LOOPBACK_HOST, MACHINE_RPC_PATH } from '@tamery/shared/ports'
 import type { RpcTree } from '@tamery/shared/rpc-client'
 import { makeRpcClient } from '@tamery/shared/rpc-client'
-import { Effect, Predicate } from 'effect'
+import { Effect } from 'effect'
 import { FetchHttpClient } from 'effect/http'
 import type { RpcGroup } from 'effect/rpc'
+import { RpcClientError } from 'effect/rpc'
 import { memoize } from 'memoza'
 
 import { MachineUnreachable } from './errors'
@@ -89,14 +90,20 @@ export const createMachineClient = (
       ? Effect.provideService(call, FetchHttpClient.Fetch, throughMain)
       : call
     ).pipe(
-      Effect.mapError((failure) =>
-        Predicate.isTagged(failure, 'RpcClientError')
-          ? new MachineUnreachable({
-              cause: failure,
-              message: `Tamery can’t reach the machine at ${url}. Check that \`tamery machine\` runs there${loopback ? ' and that this browser allows local network access for this site' : ''}.`,
-            })
-          : failure
-      )
+      Effect.mapError((failure) => {
+        if (!(failure instanceof RpcClientError.RpcClientError)) {
+          return failure
+        }
+        const answered =
+          failure.reason._tag === 'HttpError' &&
+          failure.reason.kind === 'StatusCodeError'
+        return new MachineUnreachable({
+          cause: failure,
+          message: answered
+            ? `The machine at ${url} runs another version of Tamery. Update Tamery there and here to the latest version.`
+            : `Tamery can’t reach the machine at ${url}. Check that \`tamery machine\` runs there${loopback ? ' and that this browser allows local network access for this site' : ''}.`,
+        })
+      })
     )
   )
 }

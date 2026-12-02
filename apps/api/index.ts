@@ -1,6 +1,7 @@
 import process from 'node:process'
 
 import { isDevelopmentOrigin, ORIGINS } from '@tamery/shared/origins'
+import { isCurrentProtocol, updateRequired } from '@tamery/shared/rpc-server'
 import { sanitizeLogData } from '@tamery/shared/sanitize-log'
 import { Context, Effect } from 'effect'
 import { Hono } from 'hono'
@@ -48,6 +49,9 @@ const app = new Hono<{
     const { status } = c.res
     const { method } = c.req
     const path = new URL(c.req.url).pathname
+    if (path === '/rpc' && status === 200) {
+      return
+    }
     const userAgent = c.req.header('User-Agent')
     const version = c.req.header('x-app-version')
     const logEvent = c.get('logEvent') || {}
@@ -115,8 +119,11 @@ const app = new Hono<{
       return c.text('Forbidden', 403)
     }
 
-    return await rpc.handler(c.req.raw)
+    return isCurrentProtocol(c.req.raw)
+      ? await rpc.handler(c.req.raw)
+      : updateRequired()
   })
+  .all('/rpc/*', updateRequired)
   .route('/attachments', attachmentsRouter)
   .route('/health', healthRouter)
   .route('/mcp-servers', mcpServersRouter)

@@ -17,7 +17,12 @@ import {
   RpcSerialization,
 } from 'effect/rpc'
 
-import { dropKeepAlive } from './rpc'
+import {
+  dropKeepAlive,
+  RPC_PROTOCOL,
+  RPC_PROTOCOL_HEADER,
+  UPDATE_REQUIRED_STATUS,
+} from './rpc'
 
 type Leaf<R extends Rpc.Any, E> = RpcClient.RpcClient<R, E>[R['_tag']]
 
@@ -63,7 +68,14 @@ export interface RpcClientOptions {
     | Record<string, string | undefined>
   readonly requestInit?: globalThis.RequestInit
   readonly onFailure?: (failure: unknown, silent: boolean) => unknown
+  readonly onUpdateRequired?: () => unknown
 }
+
+/** WARN(security): Sent as real HTTP headers, never in the RPC envelope: servers read request info from the HTTP request alone. */
+export const CallHeaders = Context.Reference<Record<string, string>>(
+  'rpc/CallHeaders',
+  { defaultValue: () => ({}) }
+)
 
 export const SilentFailures = Context.Reference<boolean>('rpc/SilentFailures', {
   defaultValue: () => false,
@@ -83,19 +95,42 @@ export const makeRpcClient = <R extends Rpc.Any>(
 ): RpcTree<R> => {
   // WARN(engine): `layerProtocolHttp` posts to `url + '/'`, which Hono's strict routes and desktop's machine path check refuse, so each request is reset to `url`.
   const protocol = RpcClient.layerProtocolHttp({
-    transformClient: HttpClient.mapRequestEffect((request) =>
-      Effect.promise(async () => {
-        const headers = (await options.headers?.()) ?? {}
-        return HttpClientRequest.setHeaders(
-          HttpClientRequest.setUrl(request, options.url),
-          Object.fromEntries(
-            Object.entries(headers).filter(
-              (entry): entry is [string, string] => entry[1] !== undefined
+    // WARN(cast): The fetch client already fails with `HttpClientError`, which `transformClient`'s generic signature cannot know.
+    transformClient: <Failure, Requirement>(
+      client: HttpClient.HttpClient.With<Failure, Requirement>
+    ) =>
+      client.pipe(
+        HttpClient.mapRequestEffect((request) =>
+          Effect.gen(function* withHeaders() {
+            const headers = yield* Effect.promise(
+              async () => (await options.headers?.()) ?? {}
             )
-          )
+            const callHeaders = yield* CallHeaders
+            return HttpClientRequest.setHeaders(
+              HttpClientRequest.setUrl(request, options.url),
+              {
+                ...Object.fromEntries(
+                  Object.entries(headers).filter(
+                    (entry): entry is [string, string] => entry[1] !== undefined
+                  )
+                ),
+                ...callHeaders,
+                [RPC_PROTOCOL_HEADER]: String(RPC_PROTOCOL),
+              }
+            )
+          })
+        ),
+        HttpClient.tap((response) =>
+          response.status === UPDATE_REQUIRED_STATUS
+            ? Effect.sync(() => options.onUpdateRequired?.())
+            : Effect.void
+        ),
+        HttpClient.filterStatusOk,
+        // WARN(security): `b3` and `traceparent` need every server's CORS preflight to allow them, and the Machine's does not.
+        HttpClient.transformResponse(
+          Effect.provideService(HttpClient.TracerPropagationEnabled, false)
         )
-      })
-    ),
+      ) as HttpClient.HttpClient.With<Failure, Requirement>,
     url: options.url,
   }).pipe(
     Layer.provide([
