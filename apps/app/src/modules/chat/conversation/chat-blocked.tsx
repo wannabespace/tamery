@@ -261,15 +261,13 @@ export const ChatAccessGate = ({
     }
     wasBlocked.current = !!block
   }, [block])
+  if (isBlocked) {
+    return <ChatBlocked block={block} isActive={isActive} />
+  }
   return (
     <>
-      {isBlocked ? (
-        <ChatBlocked block={block} isActive={isActive} />
-      ) : (
-        failing.length > 0 && <ChatProvidersFailing providers={failing} />
-      )}
-      {/* WARN(engine): Hidden, never unmounted, while blocked: the composer holds the draft's files. */}
-      <div className={isBlocked ? 'hidden' : 'contents'}>{children}</div>
+      {failing.length > 0 && <ChatProvidersFailing providers={failing} />}
+      {children}
     </>
   )
 }
