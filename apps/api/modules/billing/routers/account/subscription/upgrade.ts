@@ -1,146 +1,131 @@
 import { subscriptions, users } from '@tamery/db/schema'
 import { PRO_TRIAL_DAYS } from '@tamery/shared/credits'
-import { StripeNotConfigured } from '@tamery/shared/errors/billing'
+import {
+  CheckoutTimedOut,
+  StripeNotConfigured,
+} from '@tamery/shared/errors/billing'
+import { Conflict, InternalError } from '@tamery/shared/errors/http'
 import { and, eq } from 'drizzle-orm'
-import { Effect, Schema } from 'effect'
+import { Effect } from 'effect'
 
-import { authMiddleware, orpc } from '~/orpc'
 import { ApiConfig } from '~/platform/config'
 import { Db } from '~/platform/db'
 import { Stripe } from '~/platform/stripe'
+import { CurrentSession } from '~/rpc/context'
 
 import { getStripeCustomerId } from '../../../customer'
 import { STRIPE_UNDER_LOCK, underLock } from '../../../lock'
 import { stripePrices } from '../../../prices'
+import type { SubscriptionUpgradePayload } from '../../../rpcs'
 import { Subscriptions, tamerySubscriptions } from '../../../subscription'
-import { billingDestination } from './billing-destination'
+import { checkBillingDestinations } from './billing-destination'
 
 const DEFAULT_TEAM_SEATS = 2
 
-export const upgrade = orpc
-  .use(authMiddleware)
-  .input(
-    Schema.Struct({
-      cancelUrl: billingDestination,
-      isYearly: Schema.Boolean,
-      plan: Schema.Literals(['pro', 'team']),
-      successUrl: billingDestination,
-    })
+export const upgrade = Effect.fn(function* upgrade(
+  input: typeof SubscriptionUpgradePayload.Type
+) {
+  const { user } = yield* CurrentSession
+  const { successUrl, cancelUrl, isYearly, plan } = input
+  yield* checkBillingDestinations(cancelUrl, successUrl)
+  const client = yield* Stripe
+
+  if (!client) {
+    return yield* new StripeNotConfigured()
+  }
+
+  const priceId = stripePrices(yield* ApiConfig).getId(
+    plan,
+    isYearly ? 'yearly' : 'monthly'
   )
-  .errors({
-    CONFLICT: {
-      message: 'You already have a plan. Change it in the billing portal.',
-    },
-    GATEWAY_TIMEOUT: {
-      message: 'Checkout took too long to open. Try again in a moment.',
-    },
-    INTERNAL_SERVER_ERROR: { message: 'Failed to create checkout session' },
-  })
-  .effect(function* upgradeHandler({ context, errors, input }) {
-    const client = yield* Stripe
 
-    if (!client) {
-      return yield* Effect.fail(new StripeNotConfigured())
-    }
+  if (!priceId) {
+    return yield* new InternalError({
+      message: 'Stripe price is not configured',
+    })
+  }
 
-    const { successUrl, cancelUrl, isYearly, plan } = input
+  const db = yield* Db
+  const subscriptionService = yield* Subscriptions
+  const customerId = yield* getStripeCustomerId(db, client, user.id)
 
-    const priceId = stripePrices(yield* ApiConfig).getId(
-      plan,
-      isYearly ? 'yearly' : 'monthly'
-    )
+  // WARN(race): The row lock serializes a user's checkouts, so two tabs cannot pay for two plans.
+  return yield* underLock(
+    db,
+    Effect.gen(function* checkout() {
+      yield* db
+        .select({ id: users.id })
+        .from(users)
+        .where(eq(users.id, user.id))
+        .for('update')
 
-    if (!priceId) {
-      return yield* Effect.fail(
-        errors.INTERNAL_SERVER_ERROR({
-          message: 'Stripe price is not configured',
+      const subscription = yield* subscriptionService.get(user.id)
+
+      if (subscription?.userId === user.id) {
+        return yield* new Conflict({
+          message: 'You already have a plan. Change it in the billing portal.',
         })
-      )
-    }
+      }
 
-    const db = yield* Db
-    const subscriptionService = yield* Subscriptions
-    const customerId = yield* getStripeCustomerId(db, client, context.user.id)
+      const [previous] = yield* db
+        .select({ id: subscriptions.id })
+        .from(subscriptions)
+        .where(and(eq(subscriptions.userId, user.id), tamerySubscriptions))
+        .limit(1)
 
-    // WARN(race): The row lock serializes a user's checkouts, so two tabs cannot pay for two plans.
-    return yield* underLock(
-      db,
-      Effect.gen(function* checkout() {
-        yield* db
-          .select({ id: users.id })
-          .from(users)
-          .where(eq(users.id, context.user.id))
-          .for('update')
+      const session = yield* Effect.promise(async () => {
+        const open = await client.checkout.sessions.list(
+          { customer: customerId, status: 'open' },
+          STRIPE_UNDER_LOCK
+        )
 
-        const subscription = yield* subscriptionService.get(context.user.id)
+        // WARN(contract): Expires subscription checkouts only: the same customer's open AI credits checkout must survive.
+        await Promise.all(
+          open.data
+            .filter(({ mode }) => mode === 'subscription')
+            .map(({ id }) =>
+              client.checkout.sessions.expire(id, {}, STRIPE_UNDER_LOCK)
+            )
+        )
 
-        if (subscription?.userId === context.user.id) {
-          return yield* Effect.fail(errors.CONFLICT())
-        }
-
-        const [previous] = yield* db
-          .select({ id: subscriptions.id })
-          .from(subscriptions)
-          .where(
-            and(eq(subscriptions.userId, context.user.id), tamerySubscriptions)
-          )
-          .limit(1)
-
-        const session = yield* Effect.promise(async () => {
-          const open = await client.checkout.sessions.list(
-            { customer: customerId, status: 'open' },
-            STRIPE_UNDER_LOCK
-          )
-
-          // WARN(contract): Expires subscription checkouts only: the same customer's open AI credits checkout must survive.
-          await Promise.all(
-            open.data
-              .filter(({ mode }) => mode === 'subscription')
-              .map(({ id }) =>
-                client.checkout.sessions.expire(id, {}, STRIPE_UNDER_LOCK)
-              )
-          )
-
-          return client.checkout.sessions.create(
-            {
-              cancel_url: cancelUrl,
-              customer: customerId,
-              line_items: [
-                {
-                  price: priceId,
-                  ...(plan === 'team'
-                    ? {
-                        adjustable_quantity: { enabled: true, minimum: 1 },
-                        quantity: DEFAULT_TEAM_SEATS,
-                      }
-                    : { quantity: 1 }),
-                },
-              ],
-              metadata: {
-                userId: context.user.id,
+        return client.checkout.sessions.create(
+          {
+            cancel_url: cancelUrl,
+            customer: customerId,
+            line_items: [
+              {
+                price: priceId,
+                ...(plan === 'team'
+                  ? {
+                      adjustable_quantity: { enabled: true, minimum: 1 },
+                      quantity: DEFAULT_TEAM_SEATS,
+                    }
+                  : { quantity: 1 }),
               },
-              mode: 'subscription',
-              subscription_data: {
-                metadata: {
-                  userId: context.user.id,
-                },
-                ...(!previous && { trial_period_days: PRO_TRIAL_DAYS }),
-              },
-              success_url: successUrl,
+            ],
+            metadata: {
+              userId: user.id,
             },
-            STRIPE_UNDER_LOCK
-          )
-        })
-
-        if (!session.url) {
-          return yield* Effect.fail(errors.INTERNAL_SERVER_ERROR())
-        }
-
-        return { url: session.url }
+            mode: 'subscription',
+            subscription_data: {
+              metadata: {
+                userId: user.id,
+              },
+              ...(!previous && { trial_period_days: PRO_TRIAL_DAYS }),
+            },
+            success_url: successUrl,
+          },
+          STRIPE_UNDER_LOCK
+        )
       })
-    ).pipe(
-      Effect.catchTag('LockTimedOut', () =>
-        Effect.fail(errors.GATEWAY_TIMEOUT())
-      )
-    )
-  })
+
+      if (!session.url) {
+        return yield* new InternalError({
+          message: 'Failed to create checkout session',
+        })
+      }
+
+      return { url: session.url }
+    })
+  ).pipe(Effect.catchTag('LockTimedOut', () => new CheckoutTimedOut()))
+})

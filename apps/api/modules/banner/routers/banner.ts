@@ -1,17 +1,13 @@
 import { Effect } from 'effect'
 
-import { optionalAuthMiddleware, orpc } from '~/orpc'
+import { MaybeSession, RequestInfo } from '~/rpc/context'
 
-import { Banner, bannerItems } from '../banner'
+import { Banner } from '../banner'
 
-export const banner = orpc
-  .use(optionalAuthMiddleware)
-  .output(bannerItems)
-  .effect(function* bannerHandler({ context }) {
-    return yield* Effect.andThen(Banner, (service) =>
-      service.get({
-        isAppOutdated: context.isAppOutdated,
-        userId: context.user?.id ?? null,
-      })
-    )
-  })
+export const banner = Effect.fn(function* banner() {
+  const { user } = yield* MaybeSession
+  const { isAppOutdated } = yield* RequestInfo
+  return yield* Effect.andThen(Banner, (service) =>
+    service.get({ isAppOutdated, userId: user?.id ?? null })
+  )
+})

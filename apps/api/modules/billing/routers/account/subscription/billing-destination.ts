@@ -1,4 +1,5 @@
-import { Context, Schema } from 'effect'
+import { BadRequest } from '@tamery/shared/errors/http'
+import { Context, Effect, Schema } from 'effect'
 
 import { ApiConfig } from '~/platform/config'
 import { services } from '~/runtime'
@@ -26,3 +27,11 @@ export const billingDestination = Schema.String.check(
     expected: 'a Tamery account or billing URL',
   })
 )
+
+// WARN(contract): Checked here, not in the payload schema: the client-side contract cannot know the server's MAIN_URL.
+export const checkBillingDestinations = (...urls: string[]) =>
+  urls.every(Schema.is(billingDestination))
+    ? Effect.void
+    : Effect.fail(
+        new BadRequest({ message: 'Expected a Tamery account or billing URL' })
+      )

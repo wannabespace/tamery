@@ -1,53 +1,41 @@
 import { CREDIT_TOP_UP } from '@tamery/shared/credits'
-import { Effect, Schema } from 'effect'
+import { AutoTopUpNeedsCard } from '@tamery/shared/errors/billing'
+import { BadRequest, Forbidden } from '@tamery/shared/errors/http'
+import { Effect } from 'effect'
 
-import { orpc, permissionsMiddleware } from '~/orpc'
-import { permissions } from '~/orpc/permissions'
+import { CurrentSession } from '~/rpc/context'
+import { permissions } from '~/rpc/permissions'
 
 import { Credits } from '../../../credits'
-import { topUpAmount } from './amount'
+import type { CreditsSetAutoTopUpPayload } from '../../../rpcs'
 
-export const setAutoTopUp = orpc
-  .use(permissionsMiddleware)
-  .input(
-    Schema.Struct({
-      amount: Schema.optionalKey(topUpAmount),
-      enabled: Schema.optionalKey(Schema.Boolean),
-      threshold: Schema.optionalKey(
-        Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
-      ),
-    })
-  )
-  .errors({
-    BAD_REQUEST: { message: 'The threshold must be under the amount added.' },
-    FORBIDDEN: {
+export const setAutoTopUp = Effect.fn(function* setAutoTopUp(
+  input: typeof CreditsSetAutoTopUpPayload.Type
+) {
+  const { user } = yield* CurrentSession
+  if (input.enabled && !(yield* permissions.checkOrDie('ai.credits.buy'))) {
+    return yield* new Forbidden({
       message: 'Auto top-up needs a Pro plan; you can still turn it off.',
-    },
-    PRECONDITION_FAILED: {
-      message:
-        'Auto top-up charges the card of your last top-up: add credits once first.',
-    },
-  })
-  .effect(function* setAutoTopUpHandler({ context, errors, input }) {
-    if (input.enabled && !(yield* permissions.checkOrDie('ai.credits.buy'))) {
-      return yield* Effect.fail(errors.FORBIDDEN())
-    }
-    const credits = yield* Credits
-    const { autoTopUp } = yield* credits.get(context.user.id)
-    const settings = {
-      amount: input.amount ?? autoTopUp.amount ?? CREDIT_TOP_UP.autoTopUpAmount,
-      enabled: input.enabled ?? autoTopUp.enabled,
-      threshold:
-        input.threshold ??
-        autoTopUp.threshold ??
-        CREDIT_TOP_UP.autoTopUpThreshold,
-    }
-    if (settings.threshold >= settings.amount) {
-      return yield* Effect.fail(errors.BAD_REQUEST())
-    }
-    const saved = yield* credits.setAutoTopUp(context.user.id, settings)
-    if (!saved) {
-      return yield* Effect.fail(errors.PRECONDITION_FAILED())
-    }
-    return saved
-  })
+    })
+  }
+  const credits = yield* Credits
+  const { autoTopUp } = yield* credits.get(user.id)
+  const settings = {
+    amount: input.amount ?? autoTopUp.amount ?? CREDIT_TOP_UP.autoTopUpAmount,
+    enabled: input.enabled ?? autoTopUp.enabled,
+    threshold:
+      input.threshold ??
+      autoTopUp.threshold ??
+      CREDIT_TOP_UP.autoTopUpThreshold,
+  }
+  if (settings.threshold >= settings.amount) {
+    return yield* new BadRequest({
+      message: 'The threshold must be under the amount added.',
+    })
+  }
+  const saved = yield* credits.setAutoTopUp(user.id, settings)
+  if (!saved) {
+    return yield* new AutoTopUpNeedsCard()
+  }
+  return saved
+})

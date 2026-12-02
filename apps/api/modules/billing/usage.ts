@@ -8,8 +8,8 @@ import type { MeteredFeature } from '@tamery/shared/usage'
 import { FREE_WEEKLY_LIMITS, usageResetsAt } from '@tamery/shared/usage'
 import { Context, Effect, Exit, Layer } from 'effect'
 
-import type { Permission } from '~/orpc/permissions'
-import { permissions } from '~/orpc/permissions'
+import type { Permission } from '~/rpc/permissions'
+import { permissions } from '~/rpc/permissions'
 
 import { Credits } from './credits'
 import type { Subscription } from './subscription'
@@ -81,7 +81,7 @@ const make = Effect.gen(function* makeUsage() {
         increment(context.user.id, feature),
         ({ used }) =>
           used > FREE_WEEKLY_LIMITS[feature]
-            ? Effect.fail(new WeeklyLimitReached(feature))
+            ? Effect.fail(WeeklyLimitReached.of(feature))
             : call,
         ({ release }, exit) =>
           Exit.isFailure(exit) || !counts ? release : Effect.void
