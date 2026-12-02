@@ -2,7 +2,6 @@ import { Effect, Option, Schema, SchemaGetter, SchemaIssue } from 'effect'
 import { z } from 'zod'
 
 import { columnKind } from './column-kind'
-import { Dialect } from './enums/connection-type'
 import { ShareRefresh } from './enums/share-refresh'
 import {
   ShareLocked,
@@ -58,11 +57,6 @@ const shareView = z.object({
 
 export type ShareView = z.infer<typeof shareView>
 
-export const shareCheckInput = shareView.extend({
-  dialect: z.enum(Dialect),
-  resourceId: z.uuid(),
-})
-
 export const NEW_SHARE = null
 
 const Uuid = Schema.String.check(Schema.isUUID())
@@ -94,7 +88,8 @@ const ShareFilterRef = Schema.Struct({ operator: Schema.String }).pipe(
   )
 )
 
-export const ShareSavePayload = Schema.Struct({
+/** WARN(security): One schema for the proxy's check and `shares.save`, so a view that passes one passes the other. */
+export const ShareViewFields = {
   columnTypes: Schema.mutable(
     Schema.Array(Schema.Struct({ id: Schema.String, type: Schema.String }))
   ),
@@ -107,9 +102,6 @@ export const ShareSavePayload = Schema.Struct({
       })
     )
   ).check(Schema.isMinLength(1)),
-  connectionResourceId: Uuid,
-  description: Schema.NullOr(Schema.String),
-  expiresAt: Schema.NullOr(Schema.Date),
   filters: Schema.mutable(
     Schema.Array(
       Schema.Struct({
@@ -133,6 +125,16 @@ export const ShareSavePayload = Schema.Struct({
       })
     )
   ),
+  orderBy: Schema.Record(Schema.String, Schema.Literals(['ASC', 'DESC'])),
+  schema: Schema.String,
+  table: Schema.String,
+}
+
+export const ShareSavePayload = Schema.Struct({
+  ...ShareViewFields,
+  connectionResourceId: Uuid,
+  description: Schema.NullOr(Schema.String),
+  expiresAt: Schema.NullOr(Schema.Date),
   id: Schema.optionalKey(Uuid).pipe(
     Schema.decodeTo(Schema.NullOr(Schema.String), {
       decode: SchemaGetter.transformOptional((id) =>
@@ -149,7 +151,6 @@ export const ShareSavePayload = Schema.Struct({
     Schema.isLessThanOrEqualTo(SHARE_MAX_ROWS)
   ),
   name: Schema.NonEmptyString,
-  orderBy: Schema.Record(Schema.String, Schema.Literals(['ASC', 'DESC'])),
   password: Schema.optionalKey(
     Schema.NullOr(
       Schema.String.check(Schema.isMinLength(SHARE_PASSWORD_MIN_LENGTH))
@@ -185,8 +186,6 @@ export const ShareSavePayload = Schema.Struct({
     )
   ),
   refresh: Schema.Enum(ShareRefresh),
-  schema: Schema.String,
-  table: Schema.String,
 })
 
 export type ShareSaveInput = typeof ShareSavePayload.Type

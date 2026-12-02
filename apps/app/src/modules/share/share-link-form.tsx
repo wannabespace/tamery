@@ -104,7 +104,10 @@ export const ShareLinkForm = ({
     mutationFn: async (values: typeof form.state.values) => {
       const shared = {
         ...view,
-        filters: values.includeFilters ? filters : [],
+        // WARN(cast): `shares.check` below refuses an SQL filter before `shares.save` runs.
+        filters: (values.includeFilters
+          ? filters
+          : []) as ShareSaveInput['filters'],
       }
       await runRpc(
         catchProxyUnreachable(
@@ -119,8 +122,6 @@ export const ShareLinkForm = ({
       return rpc.shares.save.call({
         ...shared,
         connectionResourceId: connectionResource.id,
-        // WARN(cast): `shares.check` above already refused an SQL filter.
-        filters: shared.filters as ShareSaveInput['filters'],
         id: share?.id ?? NEW_SHARE,
         description: values.description.trim() || null,
         expiresAt: getExpiresAt(values.expires, share?.expiresAt ?? null),
