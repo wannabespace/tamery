@@ -2,7 +2,6 @@ import type { Chat } from '@ai-sdk/react'
 import type { AppUIMessage } from '@tamery/ai/message'
 import { textFromMessage } from '@tamery/ai/message'
 import type { ChatTools } from '@tamery/ai/tools'
-import { isToolUIPart } from 'ai'
 import { Deferred, Effect, Exit } from 'effect'
 import { v7 } from 'uuid'
 
@@ -10,20 +9,16 @@ import { api } from '~/lib/api'
 import { posthog } from '~/lib/posthog'
 import { runtime } from '~/lib/runtime'
 
+import { getTurnEnd } from '../chat-links/chat-status'
 import { getChatInstance, onChatFinish } from '../session/chat-instance'
 import { messageParts } from '../session/message-parts'
 import { chatQueueStore } from '../stores'
-import { awaitsUser } from '../tools/chat-tool-types'
 import { chatToolRuns } from '../tools/chat-tools'
+import { onHeldCall } from '../tools/tool-call-claim'
 import { setSubagentStatus, subagentsStore } from './subagents-store'
 
 const MAX_RUNNING = 4
 export const ANSWER_LIMIT = 8000
-
-export const lastStep = (message: AppUIMessage) =>
-  message.parts.slice(
-    message.parts.findLastIndex((part) => part.type === 'step-start') + 1
-  )
 
 const getReport = (messages: AppUIMessage[]) =>
   messages
@@ -95,14 +90,15 @@ export const spawnSubagent = Effect.fn(function* spawnSubagent({
   const stopListening = onChatFinish(
     chatId,
     ({ isAbort, isError, message }) => {
-      if (isAbort || isError) {
+      const ended = getTurnEnd({ isAbort, isError, message })
+      if (ended === 'stopped' || ended === 'failed') {
         Deferred.doneUnsafe(
           report,
           Effect.fail(new Error('The subagent stopped before it reported.'))
         )
-      } else if (message.parts.some(awaitsUser)) {
+      } else if (ended === 'waiting') {
         setSubagentStatus(chatId, 'waiting')
-      } else if (!lastStep(message).some(isToolUIPart)) {
+      } else if (ended === 'done') {
         // WARN(race): Send the subagent's queue before it reports, or its answer never reaches the parent; the chat view may be closed.
         const [next, ...rest] = chatQueueStore(chatId).get()
         if (next) {
@@ -126,6 +122,10 @@ export const spawnSubagent = Effect.fn(function* spawnSubagent({
       }
     }
   )
+  // WARN(contract): A read held until the connection is reachable ends no turn, so the strip shows the subagent waits on the user.
+  const stopHolding = onHeldCall(child, () =>
+    setSubagentStatus(chatId, 'waiting')
+  )
   const stopChild = () => {
     chatToolRuns.stop(chatId)
     void child.stop()
@@ -147,6 +147,7 @@ export const spawnSubagent = Effect.fn(function* spawnSubagent({
       Effect.sync(() => {
         setSubagentStatus(chatId, Exit.isSuccess(exit) ? 'done' : 'failed')
         stopListening()
+        stopHolding()
         signal.removeEventListener('abort', abort)
       })
     )

@@ -329,6 +329,7 @@ export const chatToolRuns = {
       transcript,
     })
     if (call) {
+      resumeSubagent(chat.id)
       // WARN(cast): A stored part carries the same name and input the call streamed with; TypeScript cannot pair a part's type with its input.
       yield* Effect.forkDetach(
         read(chat, call as ToolCall, connectionResourceId),
