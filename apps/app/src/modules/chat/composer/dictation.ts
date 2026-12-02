@@ -3,7 +3,6 @@ import { useMutation } from '@tanstack/react-query'
 import { Effect } from 'effect'
 import { useEffect, useState } from 'react'
 
-import { dictationModelValue } from '~/core/user/ai-providers'
 import { orpc } from '~/lib/orpc'
 import { posthog } from '~/lib/posthog'
 
@@ -73,12 +72,7 @@ const transcribeRecording = Effect.fn(function* transcribeRecording(
   if (!audio) {
     return ''
   }
-  return yield* Effect.promise(() =>
-    orpc.ai.transcribe.call({
-      audio,
-      model: dictationModelValue.get() ?? undefined,
-    })
-  )
+  return yield* Effect.promise(() => orpc.ai.transcribe.call({ audio }))
 })
 
 export const useDictation = (onText: (text: string) => void) => {

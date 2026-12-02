@@ -7,7 +7,6 @@ import type {
   AiProviderKind,
   AiProviderStatus,
 } from '@tamery/shared/ai-provider'
-import { getDictationModel } from '@tamery/shared/ai-provider'
 import type { LanguageModel, Tool, ToolSet, TranscriptionModel } from 'ai'
 import { generateText, jsonSchema, tool } from 'ai'
 import type { createRetryableModel } from 'ai-retry/language-model'
@@ -15,7 +14,13 @@ import { Effect } from 'effect'
 
 import { providerCall } from '../provider-error'
 import type { ChatModelId, ChatRouting } from './list'
-import { chatModel, models, openRouterModels } from './list'
+import {
+  chatModel,
+  DICTATION_MODEL,
+  models,
+  OPENAI_DICTATION_MODEL,
+  openRouterModels,
+} from './list'
 import { publicFetch } from './public-fetch'
 
 export type AiKey =
@@ -49,7 +54,7 @@ type ChatLanguageModel = Exclude<
 
 interface ProviderModels {
   chat: (id: ChatModelId, routing: ChatRouting) => ChatLanguageModel
-  dictation: ((id: string) => Dictation) | null
+  dictation: Dictation | null
   models: FixedModels
   webSearch:
     | { kind: 'none' }
@@ -77,7 +82,7 @@ const googleModels = (apiKey: string): ProviderModels => {
   const google = createGoogleGenerativeAI({ apiKey })
   return {
     chat: (id) => google(bareId(id)),
-    dictation: (id) => ({ kind: 'prompt', model: google(id) }),
+    dictation: { kind: 'prompt', model: google(bareId(DICTATION_MODEL)) },
     models: {
       fast: google('gemini-3.8-flash'),
       search: google('gemini-3.8-flash'),
@@ -91,10 +96,10 @@ const openaiModels = (apiKey: string): ProviderModels => {
   const openai = createOpenAI({ apiKey })
   return {
     chat: (id) => openai(bareId(id)),
-    dictation: (id) => ({
+    dictation: {
       kind: 'transcription',
-      model: openai.transcription(id),
-    }),
+      model: openai.transcription(OPENAI_DICTATION_MODEL),
+    },
     models: {
       fast: openai('gpt-6.1-terra'),
       search: openai('gpt-6.1-terra'),
@@ -108,7 +113,7 @@ const userOpenRouterModels = (apiKey: string): ProviderModels => {
   const openrouter = createOpenRouter({ apiKey })
   return {
     ...openRouterModels(openrouter),
-    dictation: (id) => ({ kind: 'prompt', model: openrouter(id) }),
+    dictation: { kind: 'prompt', model: openrouter(DICTATION_MODEL) },
     webSearch: { kind: 'openrouter-server-tool' },
   }
 }
@@ -162,20 +167,10 @@ export const chatModelFor = (
     ? chatModel(id, routing)
     : providerModels(key).chat(id, routing)
 
-export const dictationFor = (
-  keys: Extract<AiKey, { provider: AiKeyProvider }>[],
-  picked: string | null
-): Dictation | null => {
-  if (keys.length === 0) {
-    return { kind: 'prompt', model: models.transcribe }
-  }
-  const model = getDictationModel(
-    keys.map(({ provider }) => provider),
-    picked
-  )
-  const key = keys.find(({ provider }) => provider === model?.provider)
-  return (model && key && providerModels(key).dictation?.(model.id)) ?? null
-}
+export const dictationFor = (key: PayingKey): Dictation | null =>
+  key === TAMERY_ACCOUNT
+    ? { kind: 'prompt', model: models.transcribe }
+    : providerModels(key).dictation
 
 export const ownKeyWebSearchTools = (key: PayingKey): ToolSet | undefined => {
   if (key === TAMERY_ACCOUNT) {

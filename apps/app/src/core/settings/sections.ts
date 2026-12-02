@@ -99,7 +99,6 @@ export const settingsSections = [
       'Fallback',
       'Order',
       'Compact at',
-      'Dictation model',
       'AI credits',
       'Add credits',
       'Auto top-up',
