@@ -12,7 +12,7 @@ import { posthog } from '~/lib/posthog'
 
 import { createAcpChunks } from './acp-chunks'
 
-export interface AgentProvider {
+interface AgentProvider {
   agentId: string
   id: string
   name: string
