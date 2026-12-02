@@ -6,7 +6,6 @@ import { posthog } from '~/lib/posthog'
 export const appStore = createStore({
   isOnline: window.navigator.onLine,
   isSubscriptionDialogOpen: false,
-  offerAiProvider: false,
   upgradeHint: null as string | null,
 })
 
@@ -25,8 +24,7 @@ export const useIsOnline = () =>
 
 export const setIsSubscriptionDialogOpen = (
   isOpen: boolean,
-  hint: string | null = null,
-  { offerAiProvider = false } = {}
+  hint: string | null = null
 ) => {
   if (isOpen) {
     posthog.capture('subscription_dialog_opened', { hint })
@@ -37,7 +35,6 @@ export const setIsSubscriptionDialogOpen = (
         ...state,
         isSubscriptionDialogOpen: isOpen,
         upgradeHint: isOpen ? hint : state.upgradeHint,
-        offerAiProvider: isOpen ? offerAiProvider : state.offerAiProvider,
       }) satisfies typeof state
   )
 }

@@ -1,0 +1,85 @@
+import type { ChatModelTier } from '@tamery/ai/models/settings'
+
+import type { ChatModelSort } from '../stores'
+
+export const SORTS = {
+  company: { description: 'Low cost first, then by company', label: 'Company' },
+  price: { description: 'Cheapest first', label: 'Price' },
+  flagship: { description: "Each maker's top line first", label: 'Flagships' },
+  newest: { description: 'Latest releases first', label: 'Newest' },
+} satisfies Record<ChatModelSort, unknown>
+
+const TIERS: Record<ChatModelTier, string> = {
+  flagship: 'Flagships',
+  balanced: 'Balanced',
+  fast: 'Small and fast',
+}
+
+interface SortableModel {
+  cheap: boolean
+  created: number | null
+  price: { input: number; output: number } | null
+  provider: string
+  tier: ChatModelTier
+}
+
+const total = ({ price }: SortableModel) =>
+  price ? price.input + price.output : Number.POSITIVE_INFINITY
+
+interface ModelGroup<Model> {
+  heading: string
+  key: string
+  list: Model[]
+  provider: string | null
+}
+
+export const modelGroups = <Model extends SortableModel>(
+  models: readonly Model[],
+  sort: ChatModelSort
+) => {
+  const orders: Record<ChatModelSort, () => ModelGroup<Model>[]> = {
+    company: () => {
+      const priced = models.filter((model) => !model.cheap)
+      return [
+        {
+          heading: 'Low cost',
+          key: 'cheap',
+          list: models.filter((model) => model.cheap),
+          provider: null,
+        },
+        ...[...new Set(priced.map((model) => model.provider))].map(
+          (provider) => ({
+            heading: provider,
+            key: provider,
+            list: priced.filter((model) => model.provider === provider),
+            provider,
+          })
+        ),
+      ]
+    },
+    flagship: () =>
+      Object.entries(TIERS).map(([tier, heading]) => ({
+        heading,
+        key: tier,
+        list: models.filter((model) => model.tier === tier),
+        provider: null,
+      })),
+    newest: () => [
+      {
+        heading: SORTS.newest.description,
+        key: sort,
+        list: models.toSorted((a, b) => (b.created ?? 0) - (a.created ?? 0)),
+        provider: null,
+      },
+    ],
+    price: () => [
+      {
+        heading: SORTS.price.description,
+        key: sort,
+        list: models.toSorted((a, b) => total(a) - total(b)),
+        provider: null,
+      },
+    ],
+  }
+  return orders[sort]()
+}
