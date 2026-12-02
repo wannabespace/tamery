@@ -22,6 +22,7 @@ export const CHAT_LIMITS = {
     'image/webp',
   ]),
   attachments: 4,
+  excerpt: 4000,
   message: { steps: 25, tokens: 500_000 },
   subagentTitle: 200,
 } as const

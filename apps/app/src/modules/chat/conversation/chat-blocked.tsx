@@ -224,6 +224,14 @@ export const ChatAccessGate = ({
   onUnblock: () => void
 }) => {
   const { block, failing } = useChatAccess()
+  const wasBlocked = useRef(!!block)
+  // WARN(contract): The models no provider served while blocked are stale once the chat can answer; refetched only as the block lifts, never on unmount.
+  useEffect(() => {
+    if (wasBlocked.current && !block) {
+      void refreshAi()
+    }
+    wasBlocked.current = !!block
+  }, [block])
   if (block) {
     return (
       <ChatBlocked block={block} isActive={isActive} onUnblock={onUnblock} />
