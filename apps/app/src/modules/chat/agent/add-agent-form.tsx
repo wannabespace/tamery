@@ -13,6 +13,7 @@ import { FieldDescription } from '@tamery/ui/components/field'
 import { Form, useAppForm } from '@tamery/ui/components/tanstack-form'
 import { useMutation } from '@tanstack/react-query'
 import { Effect } from 'effect'
+import { parse } from 'shell-quote'
 import { z } from 'zod'
 
 import { refreshAi } from '~/core/settings/refresh-ai'
@@ -22,15 +23,27 @@ import { addAgent } from './agents'
 
 const FORM_ID = 'add-agent-form'
 
+const commandWords = (command: string) =>
+  parse(command.trim(), (name) => `$${name}`)
+
 const schema = z.object({
-  command: z.string().regex(/\S/u, { error: 'Enter the command.' }),
+  command: z
+    .string()
+    .regex(/\S/u, { error: 'Enter the command.' })
+    .refine(
+      (command) =>
+        commandWords(command).every((word) => typeof word === 'string'),
+      { error: 'Enter one command: pipes, redirects and globs cannot run.' }
+    ),
   name: z.string().regex(/\S/u, { error: 'Name the agent.' }),
 })
 
 export const AddAgentForm = ({ onAdded }: { onAdded: () => void }) => {
   const { error, isPending, mutate } = useMutation({
     mutationFn: (value: { command: string; name: string }) => {
-      const words = value.command.trim().split(/\s+/u)
+      const words = commandWords(value.command).filter(
+        (word) => typeof word === 'string'
+      )
       const [command = '', ...args] = words
       const name = value.name.trim()
       return Effect.runPromise(
