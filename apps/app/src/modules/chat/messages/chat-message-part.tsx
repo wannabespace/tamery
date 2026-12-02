@@ -1,11 +1,13 @@
 import { BrainIcon } from '@hugeicons/core-free-icons'
 import type { AppMessagePart } from '@tamery/ai/message'
+import { MCP_TOOL_PREFIX } from '@tamery/shared/mcp-servers'
 import { Response } from '@tamery/ui/components/response'
 import { isStaticToolUIPart } from 'ai'
 
 import { AgentToolPart } from '../tools/agent-tool-part'
 import { ToolPart } from '../tools/chat-tool-part'
 import type { ToolPartActions } from '../tools/chat-tool-types'
+import { McpToolPart } from '../tools/mcp-tool-part'
 import { ChatDisclosure } from './chat-disclosure'
 import { MODEL_DISALLOWED_ELEMENTS } from './model-elements'
 import { useResponseSlots } from './response-slots'
@@ -24,7 +26,12 @@ export const MessagePart = ({
 
   switch (part.type) {
     case 'dynamic-tool': {
-      return <AgentToolPart isLive={actions.isLive} part={part} />
+      return !part.providerExecuted &&
+        part.toolName.startsWith(MCP_TOOL_PREFIX) ? (
+        <McpToolPart actions={actions} part={part} />
+      ) : (
+        <AgentToolPart isLive={actions.isLive} part={part} />
+      )
     }
     case 'text': {
       return part.text.trim() ? (

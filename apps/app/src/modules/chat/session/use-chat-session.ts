@@ -28,6 +28,7 @@ import type { QueuedMessage } from '../stores'
 import { chatQueueStore } from '../stores'
 import { awaitsUser } from '../tools/chat-tool-types'
 import { chatToolRuns } from '../tools/chat-tools'
+import { mcpToolRuns } from '../tools/mcp-tool-runs'
 import { getChatInstance } from './chat-instance'
 import { mentionPart, messageParts } from './message-parts'
 import { isTurnStopped } from './pending-calls'
@@ -227,6 +228,17 @@ export const useChatSession = ({
     chatId,
     compaction: chat?.compaction ?? null,
     decide: {
+      app: (data: {
+        approved: boolean
+        call: { input: unknown; toolCallId: string; toolName: string }
+      }) =>
+        runtime.runPromise(
+          mcpToolRuns.decide({
+            ...data,
+            chat: instance,
+            transcript: displayMessages,
+          })
+        ),
       answer: (data: {
         output: ChatTools['ask_user']['output']
         toolCallId: string

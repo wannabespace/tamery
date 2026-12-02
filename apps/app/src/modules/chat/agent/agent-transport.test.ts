@@ -17,6 +17,9 @@ mock.module('~/lib/api', () => ({
   },
 }))
 mock.module('~/lib/posthog', () => ({ posthog: { capture: () => {} } }))
+mock.module('~/core/user/mcp-servers', () => ({
+  getAgentMcpServers: () => Promise.resolve([]),
+}))
 const toasts: { action: { onClick: () => unknown } }[] = []
 mock.module('sonner', () => ({
   toast: {
@@ -113,6 +116,7 @@ test('the question is saved before the agent hears it, so a closed window keeps 
       agentId: 'claude',
       chatId: 'chat',
       fresh: true,
+      mcpServers: [],
       text: 'Rename the column',
     },
   ])

@@ -4,6 +4,7 @@ import type { UIMessageChunk } from 'ai'
 import { Effect, Result, Stream } from 'effect'
 import { toast } from 'sonner'
 
+import { getAgentMcpServers } from '~/core/user/mcp-servers'
 import { api } from '~/lib/api'
 import { posthog } from '~/lib/posthog'
 
@@ -136,13 +137,16 @@ export const sendToAgent = Effect.fn(function* sendToAgent({
         posthog.capture('acp_chat_prompt_sent')
         yield* Effect.tryPromise({
           catch: (error) => error,
-          try: () =>
-            acp.prompt({
+          try: async () => {
+            const mcpServers = await getAgentMcpServers().catch(() => [])
+            return acp.prompt({
               agentId: provider.agentId,
               chatId: turn.chatId,
               fresh,
+              mcpServers,
               text: textFromMessage(message),
-            }),
+            })
+          },
         })
         push([
           ...chunks.end(),

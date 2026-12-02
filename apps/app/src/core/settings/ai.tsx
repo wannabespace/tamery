@@ -4,6 +4,7 @@ import { AiCredits } from '~/modules/account/ai-credits'
 import { ProvidersSettings } from './ai-providers'
 import { ChatCompaction } from './chat-compaction'
 import { DictationModel } from './dictation-model'
+import { McpServersSettings } from './mcp-servers'
 
 export const AiSettings = () => {
   const { aiProviders, isLoading } = useAiProviders()
@@ -15,6 +16,7 @@ export const AiSettings = () => {
   return (
     <>
       <ProvidersSettings />
+      <McpServersSettings />
       <ChatCompaction />
       <DictationModel providers={enabledKeyKinds(aiProviders)} />
       <AiCredits />
