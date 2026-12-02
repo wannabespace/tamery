@@ -338,45 +338,8 @@ export const useChatSession = ({
       posthog.capture('ai_chat_message_edited')
       setReplacedIds(displayMessages.slice(index + 1).map(({ id }) => id))
       const kept = getKeptParts(original.parts, text)
-      const fresh = mentions.filter(
-        (mention) =>
-          !kept.some((part) => {
-            switch (mention.kind) {
-              case 'chat': {
-                return (
-                  part.type === 'data-chat' &&
-                  part.data.chatId === mention.chat.chatId
-                )
-              }
-              case 'connection': {
-                return (
-                  part.type === 'data-connection' &&
-                  part.data.connectionId === mention.connection.connectionId &&
-                  part.data.resource === mention.connection.resource
-                )
-              }
-              case 'skill': {
-                return (
-                  part.type === 'data-skill' &&
-                  part.data.name === mention.skill.name
-                )
-              }
-              case 'table': {
-                return (
-                  part.type === 'data-table' &&
-                  part.data.connectionId === mention.table.connectionId &&
-                  part.data.schema === mention.table.schema &&
-                  part.data.table === mention.table.table
-                )
-              }
-              default: {
-                return mention satisfies never
-              }
-            }
-          })
-      )
       const added = await runtime.runPromise(
-        Effect.forEach(fresh, mentionPart, { concurrency: 'unbounded' })
+        Effect.forEach(mentions, mentionPart, { concurrency: 'unbounded' })
       )
       // WARN(engine): `sendMessage` finds `messageId` only among live turns, and a chat reopened from the collections holds none.
       if (!instance.messages.some(({ id }) => id === messageId)) {
