@@ -1,25 +1,27 @@
 import { afterEach, beforeEach, expect, mock, spyOn, test } from 'bun:test'
 
-import { call, ORPCError } from '@orpc/server'
 import { queryLayer } from '@tamery/connection/queries/executors'
-import { SESSION_NOT_FOUND_MESSAGE } from '@tamery/shared/constants'
-import { noop } from '@tamery/shared/utils'
+import { Unauthorized } from '@tamery/shared/errors/http'
+import { runRpc } from '@tamery/shared/rpc-client'
+import type { Context } from 'effect'
 import { Effect, Layer, ManagedRuntime } from 'effect'
 
 const PRIVATE_STRING = 'postgres://user:password@10.0.0.5/db'
 const resolve = mock(
   (
     _input: unknown
-  ): Promise<string | { connectionString: string; userId: string }> =>
-    Promise.resolve({ connectionString: PRIVATE_STRING, userId: 'user' })
+  ): Effect.Effect<
+    string | { connectionString: string; userId: string },
+    Unauthorized
+  > => Effect.succeed({ connectionString: PRIVATE_STRING, userId: 'user' })
 )
 mock.module('~/env', () => ({
   env: { API_URL: 'https://api.test' },
   nodeEnv: 'test',
 }))
 const { ApiClient } = await import('~/api-client')
+const { RequestInfo } = await import('~/rpc/context')
 const { ShareRows } = await import('~/share-rows')
-const { mapTaggedErrors } = await import('../errors')
 const { query } = await import('./query')
 
 const api = await ManagedRuntime.make(ApiClient.layer).runPromise(ApiClient)
@@ -27,22 +29,24 @@ const services = await ManagedRuntime.make(
   Layer.mergeAll(
     Layer.succeed(ApiClient, {
       ...api,
-      resolveConnectionString: (_credentials, input) =>
-        Effect.promise(() => resolve(input)),
+      resolveConnectionString: (_credentials, input) => resolve(input),
     }),
-    ShareRows.layer
+    ShareRows.layer,
+    Layer.succeed(RequestInfo, {
+      clientIp: null,
+      headers: new Headers(),
+      log: mock(),
+    })
   ).pipe(Layer.provideMerge(queryLayer))
 ).context()
 
-const context = {
-  addLogData: noop,
-  'effect/context': services,
-  'effect/wrap': mapTaggedErrors,
-  headers: new Headers(),
-  request: new Request('https://proxy.tamery.test'),
-  setHeader: noop,
-  userAgent: null,
-}
+const run = <A, E>(
+  effect: Effect.Effect<
+    A,
+    E,
+    typeof services extends Context.Context<infer R> ? R : never
+  >
+) => runRpc(effect.pipe(Effect.provideContext(services)))
 
 let getSession = spyOn(globalThis, 'fetch')
 beforeEach(() => {
@@ -55,12 +59,16 @@ afterEach(() => {
 
 test('a string resolved by id costs one API call and is held to public hosts too', async () => {
   await expect(
-    call(
-      query.postgres.execute,
-      { query: 'SELECT 1', resourceId: 'resource' },
-      { context }
+    run(
+      query['query.postgres.execute']({
+        query: 'SELECT 1',
+        resourceId: 'resource',
+      })
     )
-  ).rejects.toThrow('only public hosts')
+  ).rejects.toMatchObject({
+    _tag: 'PrivateHost',
+    message: expect.stringContaining('only public hosts'),
+  })
   expect(resolve).toHaveBeenCalledTimes(1)
   expect(resolve).toHaveBeenCalledWith({
     resourceId: 'resource',
@@ -70,28 +78,28 @@ test('a string resolved by id costs one API call and is held to public hosts too
 })
 
 test('an API that answers with the bare string still needs a session here', async () => {
-  resolve.mockResolvedValueOnce(PRIVATE_STRING)
+  resolve.mockReturnValueOnce(Effect.succeed(PRIVATE_STRING))
   await expect(
-    call(
-      query.postgres.execute,
-      { connectionId: 'connection', query: 'SELECT 1' },
-      { context }
+    run(
+      query['query.postgres.execute']({
+        connectionId: 'connection',
+        query: 'SELECT 1',
+      })
     )
-  ).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
+  ).rejects.toMatchObject({ _tag: 'Unauthorized' })
   expect(getSession).toHaveBeenCalledTimes(1)
 })
 
 test('a session the API refuses stops a query by id', async () => {
-  resolve.mockRejectedValueOnce(
-    new ORPCError('UNAUTHORIZED', { message: SESSION_NOT_FOUND_MESSAGE })
-  )
+  resolve.mockReturnValueOnce(Effect.fail(new Unauthorized()))
   await expect(
-    call(
-      query.postgres.execute,
-      { connectionId: 'connection', query: 'SELECT 1' },
-      { context }
+    run(
+      query['query.postgres.execute']({
+        connectionId: 'connection',
+        query: 'SELECT 1',
+      })
     )
-  ).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
+  ).rejects.toMatchObject({ _tag: 'Unauthorized' })
 })
 
 test.each([
@@ -102,18 +110,16 @@ test.each([
   async (_name, answer) => {
     getSession.mockResolvedValueOnce(answer()).mockResolvedValueOnce(answer())
     await expect(
-      call(
-        query.postgres.execute,
-        {
+      run(
+        query['query.postgres.execute']({
           connectionString: 'postgres://db.example.test/db',
           query: 'SELECT 1',
-        },
-        { context }
+        })
       )
-    ).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
+    ).rejects.toMatchObject({ _tag: 'Unauthorized' })
     await expect(
-      call(query.postgres.transactionStatus, { txId: 'tx' }, { context })
-    ).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
+      run(query['query.postgres.transactionStatus']({ txId: 'tx' }))
+    ).rejects.toMatchObject({ _tag: 'Unauthorized' })
     expect(resolve).not.toHaveBeenCalled()
   }
 )
