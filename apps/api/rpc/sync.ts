@@ -1,3 +1,4 @@
+import type { RedisPublisher } from '@orpc/publisher/redis'
 import { keepAlive } from '@tamery/shared/rpc'
 import { and, eq, getColumns } from 'drizzle-orm'
 import type { AnyPgColumn, PgTable } from 'drizzle-orm/pg-core'
@@ -5,11 +6,11 @@ import { Effect, Stream } from 'effect'
 import type { z } from 'zod'
 
 import { Db } from '~/platform/db'
+import type { Publisher } from '~/platform/publisher'
 
 import { CurrentSession } from './context'
 import type { SyncPayload } from './schemas'
 import { idIn, syncDiff } from './sync-diff'
-import type { createSyncPublisher } from './sync-publisher'
 
 export { idIn, syncDiff } from './sync-diff'
 export { createSyncOutputSchema, createSyncPublisher } from './sync-publisher'
@@ -62,8 +63,12 @@ export const createUserScopedSync = <
   })
 
 export const createEvents =
-  <O extends z.ZodType<{ type: 'insert' | 'update' | 'delete' }>>(
-    publisher: ReturnType<typeof createSyncPublisher<O>>
+  <T extends { type: 'insert' | 'update' | 'delete' }>(
+    publisher: Effect.Effect<
+      RedisPublisher<Record<string, T>>,
+      never,
+      Publisher
+    >
   ) =>
   () =>
     Stream.unwrap(
