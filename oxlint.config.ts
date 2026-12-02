@@ -179,6 +179,7 @@ export default defineConfig({
         'apps/proxy/**/errors.ts',
         'packages/ai/**/errors.ts',
         'packages/connection/**/errors.ts',
+        'packages/query-proxy/errors.ts',
         'packages/shared/errors/*.ts',
       ],
       rules: {

@@ -2087,28 +2087,19 @@ importers:
 
   packages/query-proxy:
     dependencies:
-      '@orpc/client':
-        specifier: 'catalog:'
-        version: 2.0.0-beta.52
-      '@orpc/effect':
-        specifier: 'catalog:'
-        version: 2.0.0-beta.52(crossws@0.4.15(srvx@1.0.8))(effect@4.1.7)
-      '@orpc/server':
-        specifier: 'catalog:'
-        version: 2.0.0-beta.52(crossws@0.4.15(srvx@1.0.8))
       '@tamery/connection':
         specifier: workspace:*
         version: link:../connection
       '@tamery/shared':
         specifier: workspace:*
         version: link:../shared
+      effect:
+        specifier: 'catalog:'
+        version: 4.1.7
     devDependencies:
       '@tamery/configs':
         specifier: workspace:*
         version: link:../configs
-      effect:
-        specifier: 'catalog:'
-        version: 4.1.7
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
