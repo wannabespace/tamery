@@ -30,6 +30,7 @@ import { and, asc, eq, isNull, lt, or } from 'drizzle-orm'
 import { Context, Duration, Effect, Layer, Result, Schema } from 'effect'
 
 import { safeEqual } from '~/lib/safe-equal'
+import { underLock } from '~/modules/billing'
 import { ApiConfig } from '~/platform/config'
 import { Db } from '~/platform/db'
 
@@ -110,7 +111,8 @@ const make = Effect.gen(function* makeMcpServers() {
     if (!getOAuth(row).isExpired()) {
       return row
     }
-    return yield* db.transaction(() =>
+    return yield* underLock(
+      db,
       Effect.gen(function* refreshTokens() {
         const locked = yield* lockRow(row.id)
         if (!locked) {
@@ -120,12 +122,16 @@ const make = Effect.gen(function* makeMcpServers() {
         if (!oauth.isExpired()) {
           return locked
         }
-        yield* Effect.tryPromise((signal) =>
+        // WARN(race): A signal, not Effect.timeout: `underLock` is uninterruptible, so only the signal ends a refresh that hangs.
+        yield* Effect.tryPromise(() =>
           auth(oauth.provider, {
-            fetchFn: withSignal(fetchPublic, signal),
+            fetchFn: withSignal(
+              fetchPublic,
+              AbortSignal.timeout(Duration.toMillis(REFRESH_TIMEOUT))
+            ),
             serverUrl: locked.url,
           })
-        ).pipe(Effect.timeout(REFRESH_TIMEOUT), Effect.ignore)
+        ).pipe(Effect.ignore)
         yield* db
           .update(mcpServers)
           .set({ oauth: oauth.state })
@@ -140,7 +146,18 @@ const make = Effect.gen(function* makeMcpServers() {
     timeout: Duration.Duration,
     work: (client: Client, signal: AbortSignal) => Promise<A>
   ) {
-    const row = yield* withFreshTokens(stored)
+    const row = yield* withFreshTokens(stored).pipe(
+      Effect.catchTag('LockTimedOut', () => Effect.succeed(null))
+    )
+    if (!row) {
+      return {
+        authorizationUrl: null,
+        error:
+          'Tamery is renewing its sign-in to this app. Try again in a moment.',
+        needsSignIn: false,
+        ok: false as const,
+      }
+    }
     const oauth = getOAuth(row)
     const before = JSON.stringify(oauth.state)
     const { origin } = new URL(row.url)

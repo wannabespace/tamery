@@ -404,6 +404,46 @@ test('calls that find an expired token refresh it once, so a rotating server kee
   expect(stored?.status).toBe('ready')
 })
 
+test('a call that waits too long for a refresh under way elsewhere answers try again, never hangs', async () => {
+  const row = await insertServer({
+    oauth: oauth({
+      tokens: {
+        access_token: 'access-0',
+        expires_in: 1,
+        refresh_token: 'refresh-0',
+        token_type: 'Bearer',
+      },
+      tokensAt: Date.now() - 60_000,
+    }),
+  })
+  const holder = new Client({ connectionString: DATABASE_URL })
+  await holder.connect()
+  await holder.query('BEGIN')
+  await holder.query('SELECT 1 FROM mcp_servers WHERE id = $1 FOR UPDATE', [
+    row.id,
+  ])
+
+  const called = await run(
+    service.call(userId, {
+      args: {},
+      chatId: v7(),
+      toolCallId: 'call',
+      toolName: getMcpToolName(row.id, 'create_issue'),
+    })
+  )
+  await holder.query('ROLLBACK')
+  await holder.end()
+
+  expect(called).toEqual({
+    kind: 'done',
+    result: {
+      isError: true,
+      text: 'Tamery is renewing its sign-in to this app. Try again in a moment.',
+    },
+  })
+  expect(fake.refreshToken).toBe('refresh-0')
+}, 15_000)
+
 test("the user's headers reach only the server's own origin, never its sign-in server", async () => {
   fake.requireToken = true
   fake.validTokens.add('access-x')

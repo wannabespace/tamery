@@ -1,7 +1,7 @@
 import { MCP_SERVER_NAME_CHARS } from '@tamery/shared/mcp-servers'
 import { Effect, Schema } from 'effect'
 
-import { authMiddleware, orpc } from '~/orpc'
+import { authMiddleware, orpc, rateLimitMiddleware } from '~/orpc'
 
 import { McpServers } from '../../../mcp-servers'
 
@@ -10,6 +10,14 @@ const text = (max: number) =>
 
 export const add = orpc
   .use(authMiddleware)
+  .use(
+    rateLimitMiddleware({
+      key: (context) => context.user.id,
+      limit: 30,
+      prefix: 'mcp-servers-add:',
+      window: '1 hour',
+    })
+  )
   .input(
     Schema.Struct({
       headers: Schema.Array(
