@@ -12,7 +12,7 @@ import { getCapabilities } from '~/core/catalog/capabilities'
 import { useConnectionContext } from '~/core/connection/route'
 import { resourceEnumsQueryOptions } from '~/core/queries/enums/list'
 import { schemaNotes } from '~/core/schema-notes/notes'
-import { usePermissions } from '~/core/user/permissions'
+import { checkOrUpgrade, usePermissions } from '~/core/user/permissions'
 import { usageQueryOptions } from '~/core/user/usage'
 import { orpc } from '~/lib/orpc'
 import { posthog } from '~/lib/posthog'
@@ -31,19 +31,18 @@ const summarize = (
   orderBy: Record<string, 'ASC' | 'DESC'>,
   ignored: string[]
 ) => {
-  const parts: string[] = []
-
-  if (filters.length > 0) {
-    const columns = [...new Set(filters.map((filter) => filter.column))]
-    parts.push(`${plural(filters.length, 'filter')} on ${columns.join(', ')}`)
-  }
-
-  for (const [column, direction] of Object.entries(orderBy)) {
-    parts.push(`sorted by ${column} ${direction.toLowerCase()}`)
-  }
-
-  const skipped = ignored.length > 0 ? ` · Skipped ${ignored.join(', ')}` : ''
-  return `Applied ${parts.join(' · ')}${skipped}`
+  const sorts = Object.entries(orderBy).map(
+    ([column, direction]) => `${column} ${direction.toLowerCase()}`
+  )
+  return [
+    filters.length > 0 &&
+      `Applied ${plural(filters.length, 'filter')} on ${[...new Set(filters.map((filter) => filter.column))].join(', ')}`,
+    sorts.length > 0 &&
+      `${filters.length > 0 ? 'sorted' : 'Sorted'} by ${sorts.join(', ')}`,
+    ignored.length > 0 && `Skipped ${ignored.join(', ')}`,
+  ]
+    .filter(Boolean)
+    .join(' · ')
 }
 
 export type FilterAi = ReturnType<typeof useFilterAi>
@@ -92,14 +91,32 @@ export const useFilterAi = ({
     reset,
   } = useMutation({
     meta: { event: 'ai_filter_generated' },
-    mutationFn: (input: { context: string; prompt: string }) => {
+    mutationFn: async ({
+      context,
+      prompt,
+    }: {
+      context: string
+      prompt: string
+      sent: Pick<ReturnType<typeof store.get>, 'filters' | 'orderBy'>
+    }) => {
       requestRef.current = new AbortController()
-      return orpc.ai.filters.call(input, {
-        signal: requestRef.current.signal,
-      })
+      return orpc.ai.filters.call(
+        {
+          context: await schemaNotes.inContext(context, connectionResource.id),
+          prompt,
+        },
+        { signal: requestRef.current.signal }
+      )
     },
     onSettled: () => queryClient.invalidateQueries(usageQueryOptions),
-    onSuccess: (data) => {
+    onSuccess: (data, { sent }) => {
+      const now = store.get()
+      if (now.filters !== sent.filters || now.orderBy !== sent.orderBy) {
+        toast.info('Your filters changed while the AI was working', {
+          id: 'filters-changed',
+        })
+        return
+      }
       const known = new Set(columns.map((column) => column.id))
       const offered = offeredFilters(dialect).flatMap((group) => group.filters)
       const filters = data.filters.flatMap(({ column, operator, values }) => {
@@ -143,10 +160,14 @@ export const useFilterAi = ({
     { target: inputRef }
   )
 
-  const canAsk = isOnline && !isPending && freeAiUsage?.remaining !== 0
+  const canAsk = isOnline && !isPending
 
   return {
     ask: (prompt: string) => {
+      if (freeAiUsage?.remaining === 0) {
+        checkOrUpgrade('ai.filter.unlimited')
+        return
+      }
       if (prompt && canAsk) {
         const current = store.get()
         const context = `
@@ -176,10 +197,9 @@ export const useFilterAi = ({
           Enums: ${JSON.stringify(enums, null, 2)}
         `.trim()
         generateFilter({
-          context: schemaNotes
-            .inContext(context, connectionResource.id)
-            .slice(0, AI_QUERY_LIMITS.context),
+          context,
           prompt: prompt.slice(0, AI_QUERY_LIMITS.prompt),
+          sent: current,
         })
       }
     },
@@ -210,7 +230,8 @@ export const FilterAskAiItem = ({
       className="text-primary/75 size-4"
     />
     <span className="min-w-0 flex-1 truncate">Ask AI: “{prompt}”</span>
-    {ai.freeAiUsage && (
+    {!ai.isOnline && <CommandShortcut>Offline</CommandShortcut>}
+    {ai.isOnline && ai.freeAiUsage && (
       <CommandShortcut>
         {ai.freeAiUsage.remaining}/{ai.freeAiUsage.max} left
       </CommandShortcut>
