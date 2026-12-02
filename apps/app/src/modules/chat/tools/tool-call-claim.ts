@@ -178,7 +178,6 @@ export const toolCallClaims = {
     { toolCallId, toolName }: ClaimedCall,
     run: Effect.Effect<A, E, R>
   ) {
-    decided.add(toolCallId)
     return yield* Effect.raceFirst(
       run,
       Effect.sleep(RENEW_MS).pipe(
