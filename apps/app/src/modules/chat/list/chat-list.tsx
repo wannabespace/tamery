@@ -175,7 +175,7 @@ export const ChatList = () => {
         isDraft: false,
         isPinned: !!chat.pinnedAt,
         status: getStatus(chat.id),
-        title: chat.title || 'New Chat',
+        title: chat.title || 'New chat',
       })),
   ]
     .filter((row) => matchesSearch(search, row.title) || mentioning.has(row.id))

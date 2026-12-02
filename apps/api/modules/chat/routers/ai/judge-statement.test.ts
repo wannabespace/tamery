@@ -14,10 +14,12 @@ mock.module('@tamery/ai/features', () => ({
   compactMessages: mock(),
   judgeStatement: judge,
 }))
+let parentChatId: string | null = null
 const query = {
   query: {
     chats: {
-      findFirst: () => Effect.succeed({ connectionResourceId: 'resource' }),
+      findFirst: () =>
+        Effect.sync(() => ({ connectionResourceId: 'resource', parentChatId })),
     },
   },
 }
@@ -105,6 +107,7 @@ const judged = () =>
   )
 
 beforeEach(() => {
+  parentChatId = null
   judge.mockClear()
   providers = [{ key: 'tamery', kind: 'tamery' }]
 })
@@ -188,4 +191,21 @@ test('the judge never runs on a custom endpoint, so the change waits for Run', a
 
   expect(await judged()).toBeNull()
   expect(judge).not.toHaveBeenCalled()
+})
+
+test("a subagent's task from its parent agent is no request of the user's, but the user's own message in it is", async () => {
+  parentChatId = '0190a000-0000-7000-8000-000000000002'
+  messages = transcript('delete from users', 'connection')
+
+  expect(await judged()).toBeNull()
+  expect(judge).not.toHaveBeenCalled()
+
+  messages = [
+    ...transcript('select 1', 'connection').slice(0, 1),
+    { id: 'm0', parts: [{ text: 'Done', type: 'text' }], role: 'assistant' },
+    ...transcript('create index on users (email)', 'connection'),
+  ]
+  await judged()
+
+  expect(judge).toHaveBeenCalledTimes(1)
 })

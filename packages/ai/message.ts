@@ -1,4 +1,7 @@
-import type { AiProviderKind } from '@tamery/shared/ai-provider'
+import type {
+  AiProviderKind,
+  AiProviderStatus,
+} from '@tamery/shared/ai-provider'
 import type { UIMessage } from 'ai'
 import { isTextUIPart } from 'ai'
 
@@ -11,7 +14,7 @@ export interface AppMessageMetadata {
   context?: number
   contextWindow?: number
   effort?: ChatEffort
-  fellBackFrom?: string[]
+  failedProviders?: FailedProvider[]
   finishedAt?: number
   model?: ChatModelId
   modelName?: string
@@ -21,6 +24,10 @@ export interface AppMessageMetadata {
   stopped?: boolean
   suggestion?: string
   tokens?: number
+}
+
+export interface FailedProvider extends AnsweringProvider {
+  status: AiProviderStatus | null
 }
 
 export interface AnsweringProvider {
@@ -90,14 +97,20 @@ export const mergeMessages = (
   live: AppUIMessage[]
 ): AppUIMessage[] => {
   const liveById = new Map(live.map((message) => [message.id, message]))
-  const persistedIds = new Set(persisted.map((message) => message.id))
-  return [
-    ...persisted.map((message) => {
-      const current = liveById.get(message.id)
-      return current && current.parts.length >= message.parts.length
-        ? { ...current, metadata: { ...message.metadata, ...current.metadata } }
-        : message
-    }),
-    ...live.filter((message) => !persistedIds.has(message.id)),
-  ]
+  const merged = persisted.map((message) => {
+    const current = liveById.get(message.id)
+    return current && current.parts.length >= message.parts.length
+      ? { ...current, metadata: { ...message.metadata, ...current.metadata } }
+      : message
+  })
+  let next = merged.length
+  for (const message of live.toReversed()) {
+    const index = merged.findIndex(({ id }) => id === message.id)
+    if (index === -1) {
+      merged.splice(next, 0, message)
+    } else {
+      next = index
+    }
+  }
+  return merged
 }

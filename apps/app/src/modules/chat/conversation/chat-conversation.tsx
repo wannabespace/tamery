@@ -21,6 +21,7 @@ import { toast } from 'sonner'
 
 import { orpc } from '~/lib/orpc'
 import { posthog } from '~/lib/posthog'
+import { plural } from '~/utils/plural'
 
 import { CHAT_COLUMN } from '../chat-column'
 import {
@@ -33,11 +34,12 @@ import type { ChatCommand } from '../mentions/slash-commands'
 import { ChatMessages } from '../messages/chat-messages'
 import type { ChatSession } from '../session/use-chat-session'
 import { modelPickerOpenStore } from '../stores'
+import { ChatAccessGate } from './chat-blocked'
 import { ChatError } from './chat-error'
 import { ChatPaused } from './chat-paused'
 import { ChatStarters } from './chat-starters'
 import { ChatUnreachable } from './chat-unreachable'
-import { ContextMeter } from './context-meter'
+import { ContextMeter, getCompactedMessage } from './context-meter'
 
 const COMPOSER_TRANSITION = { duration: 0.3, ease: [0.32, 0.72, 0, 1] } as const
 
@@ -62,13 +64,20 @@ export const ChatConversation = ({
   const lastAsked = session.messages.findLast(
     (message) => message.role === 'user'
   )
+  const whenIdle = (run: () => void) => () => {
+    if (session.isWorking) {
+      toast('Wait until the agent finishes')
+      return
+    }
+    run()
+  }
   const commands: Record<ChatCommand, () => void> = {
-    compact: () => {
+    compact: whenIdle(() => {
       toast.promise(orpc.ai.compact.call({ chatId: session.chatId }), {
         loading: 'Compacting the chat…',
-        success: 'Chat compacted',
+        success: getCompactedMessage,
       })
-    },
+    }),
     copy: () => {
       if (lastAnswer) {
         void copy(textFromMessage(lastAnswer), 'Copied')
@@ -76,15 +85,15 @@ export const ChatConversation = ({
         toast('There is no answer to copy yet')
       }
     },
-    model: () => modelPickerOpenStore.set(true),
+    model: () => modelPickerOpenStore(session.chatId).set(true),
     new: onNewChat,
-    retry: () => {
+    retry: whenIdle(() => {
       if (lastAsked) {
         session.retry()
       } else {
         toast('There is no message to ask again yet')
       }
-    },
+    }),
   }
 
   const isEmpty = session.messages.length === 0
@@ -116,9 +125,13 @@ export const ChatConversation = ({
           runSkipped={session.runSkipped}
         />
       )}
-      <div className={cn(CHAT_COLUMN, 'flex shrink-0 flex-col')}>
+      <div className={cn(CHAT_COLUMN, 'relative flex shrink-0 flex-col')}>
         {session.error && (
-          <ChatError error={session.error} onRetry={() => session.retry()} />
+          <ChatError
+            chatId={session.chatId}
+            error={session.error}
+            onRetry={() => session.retry()}
+          />
         )}
         {session.pausedBy && (
           <ChatPaused
@@ -141,7 +154,7 @@ export const ChatConversation = ({
                 </ItemMedia>
                 <ItemContent>
                   <span data-mask className="text-muted-foreground truncate">
-                    {queued.text || `${queued.files.length} files`}
+                    {queued.text || plural(queued.files.length, 'file')}
                   </span>
                 </ItemContent>
                 <ItemActions>
@@ -167,7 +180,10 @@ export const ChatConversation = ({
                     size="icon-xs"
                     icon={Cancel01Icon}
                     label="Remove from queue"
-                    onClick={() => session.removeQueued(queued.id)}
+                    onClick={() => {
+                      posthog.capture('ai_chat_queued_removed')
+                      session.removeQueued(queued.id)
+                    }}
                   />
                 </ItemActions>
               </Item>
@@ -175,48 +191,53 @@ export const ChatConversation = ({
           </ItemGroup>
         )}
         {canReply ? (
-          // WARN(engine): One element in both layouts, or the composer loses its draft and focus while it glides.
-          <motion.div layout="position" transition={COMPOSER_TRANSITION}>
-            <ChatInput
-              key={session.chatId}
-              canInterrupt={canInterrupt}
-              chatId={session.chatId}
-              isActive={isActive}
-              isWorking={session.isWorking}
-              lastPrompt={lastAsked ? textFromMessage(lastAsked) : undefined}
-              suggestion={
-                session.messages.at(-1) === lastAnswer
-                  ? lastAnswer?.metadata?.suggestion
-                  : undefined
-              }
-              meter={
-                <ContextMeter
-                  chatId={session.chatId}
-                  isWorking={session.isWorking}
-                  messages={session.messages}
-                />
-              }
-              onCommand={(command) => {
-                posthog.capture('ai_chat_command', { command })
-                commands[command]()
-              }}
-              onSend={(text, mentions, files, now) => {
-                void session.send(text, mentions, files, now)
-              }}
-              onStop={() => session.stop()}
-            />
-          </motion.div>
+          <ChatAccessGate
+            isActive={isActive}
+            onUnblock={() => session.clearError()}
+          >
+            {/* WARN(engine): One element in both layouts, or the composer loses its draft and focus while it glides. */}
+            <motion.div layout="position" transition={COMPOSER_TRANSITION}>
+              <ChatInput
+                key={session.chatId}
+                canInterrupt={canInterrupt}
+                chatId={session.chatId}
+                isActive={isActive}
+                isWorking={session.isWorking}
+                lastPrompt={lastAsked ? textFromMessage(lastAsked) : undefined}
+                suggestion={
+                  session.messages.at(-1) === lastAnswer
+                    ? lastAnswer?.metadata?.suggestion
+                    : undefined
+                }
+                meter={
+                  <ContextMeter
+                    chatId={session.chatId}
+                    isWorking={session.isWorking}
+                    messages={session.messages}
+                  />
+                }
+                onCommand={(command) => {
+                  posthog.capture('ai_chat_command', { command })
+                  commands[command]()
+                }}
+                onSend={(text, mentions, files, now) => {
+                  void session.send(text, mentions, files, now)
+                }}
+                onStop={() => session.stop()}
+              />
+            </motion.div>
+            {isEmpty && (
+              <ChatStarters
+                onStart={(prompt) => {
+                  void session.send(prompt, [])
+                }}
+              />
+            )}
+          </ChatAccessGate>
         ) : (
           <p className="text-muted-foreground shrink-0 px-3 py-2 text-xs">
             This subagent reports to the chat that started it.
           </p>
-        )}
-        {isEmpty && canReply && (
-          <ChatStarters
-            onStart={(prompt) => {
-              void session.send(prompt, [])
-            }}
-          />
         )}
       </div>
     </div>

@@ -244,7 +244,7 @@ const read = Effect.fn(function* read(
 })
 
 export const chatToolRuns = {
-  // WARN(contract): `execute` and `ask_user` always wait for the user; a change aimed at another connection is failed and claimed so no card runs it, even in Auto.
+  // WARN(contract): `execute` and `ask_user` always wait for the user; a change aimed at another connection or that cannot be prepared is failed and claimed, even in Auto.
   answer: Effect.fn(function* answer(
     chat: AppChat,
     toolCall: AnyToolCall,
@@ -254,8 +254,19 @@ export const chatToolRuns = {
       return
     }
     if (toolCall.toolName === 'execute') {
+      const errorText = isOwnConnection(
+        toolCall.input.connectionId,
+        connectionResourceId
+      )
+        ? yield* agentDatabase.prepareWrite(toolCall.input).pipe(
+            Effect.as(null),
+            Effect.catchCause((cause) =>
+              Effect.succeed(toError(Cause.squash(cause)).message)
+            )
+          )
+        : READ_ONLY
       if (
-        isOwnConnection(toolCall.input.connectionId, connectionResourceId) ||
+        !errorText ||
         !toolCallClaims.decide(chat, toolCall.toolCallId, chat.messages)
       ) {
         return
@@ -263,8 +274,9 @@ export const chatToolRuns = {
       if (
         yield* toolCallClaims.claim(chat.id, toolCall.toolCallId, 'execute')
       ) {
+        resumeSubagent(chat.id)
         void chat.addToolOutput({
-          errorText: READ_ONLY,
+          errorText,
           state: 'output-error',
           tool: toolCall.toolName,
           toolCallId: toolCall.toolCallId,

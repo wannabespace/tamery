@@ -65,6 +65,19 @@ export const chatModelSortValue = createWebStorageValue({
   type: 'localStorage',
 })
 
+export const chatProviderPinsValue = createWebStorageValue({
+  defaultValue: {} as Record<string, string>,
+  key: 'chat-provider-pins',
+  schema: z.record(z.string(), z.string()),
+  type: 'localStorage',
+})
+
+export const getPinnedProvider = <P extends { enabled: boolean; id: string }>(
+  providers: P[],
+  chatId: string,
+  pins = chatProviderPinsValue.get()
+) => providers.find(({ enabled, id }) => enabled && id === pins[chatId])
+
 export const chatModelOptionsValue = createWebStorageValue({
   defaultValue: {},
   key: 'chat-model-options',
@@ -124,7 +137,9 @@ export const newChatIdsValue = createWebStorageValue({
 export const setNewChatId = (resourceId: string, chatId: string) =>
   newChatIdsValue.set((ids) => ({ ...ids, [resourceId]: chatId }))
 
-export const modelPickerOpenStore = createStore(false)
+export const modelPickerOpenStore = memoize((_chatId: string) =>
+  createStore(false)
+)
 
 export const composerFocusRequestStore = createStore(0)
 

@@ -37,6 +37,9 @@ const windowOf = (
 ) =>
   model ? models?.find(({ id }) => id === model)?.context : ENDPOINT_CONTEXT
 
+export const getCompactedMessage = (compacted: boolean) =>
+  compacted ? 'Chat compacted' : 'Nothing to compact yet'
+
 const RING_RADIUS = 6
 const RING_LENGTH = 2 * Math.PI * RING_RADIUS
 
@@ -78,7 +81,7 @@ export const ContextMeter = ({
   const compact = useMutation(
     orpc.ai.compact.mutationOptions({
       meta: { event: 'ai_chat_compacted' },
-      onSuccess: () => toast.success('Chat compacted'),
+      onSuccess: (compacted) => toast.success(getCompactedMessage(compacted)),
     })
   )
   const { data: models } = useChatModels()
@@ -147,6 +150,7 @@ export const ContextMeter = ({
           <Field>
             <FieldLabel>Compact at</FieldLabel>
             <CompactAtField
+              context={window}
               max={limit}
               defaultValue={chat?.compactAt ?? null}
               placeholder={`Default, ${formatTokens(
@@ -159,7 +163,8 @@ export const ContextMeter = ({
             />
             <FieldDescription>
               Tokens, from {formatTokens(MIN_COMPACT_AT)} up to{' '}
-              {formatTokens(limit)}. Empty follows your default.
+              {formatTokens(limit)}. Type 60k or 60%. Empty follows your
+              default.
             </FieldDescription>
           </Field>
           <div className="flex items-baseline justify-between">

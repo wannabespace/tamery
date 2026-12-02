@@ -24,7 +24,8 @@ export const isSessionExpiredError = (error: unknown) =>
 
 export const isServerError = (error: unknown) =>
   error instanceof ORPCError
-    ? (error.cause instanceof ResponseError
+    ? !error.defined &&
+      (error.cause instanceof ResponseError
         ? error.cause.response.status
         : 500) >= 500
     : typeof error === 'object' &&

@@ -48,7 +48,7 @@ export const readChatStatus = Effect.fn(function* readChatStatus(
     ))
   return getChatStatus({
     errored: instance.status === 'error',
-    last: mergeMessages(stored, instance.messages).at(-1) ?? null,
+    messages: mergeMessages(stored, instance.messages),
     running,
   })
 })

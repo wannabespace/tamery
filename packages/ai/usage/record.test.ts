@@ -4,7 +4,7 @@ import { drainBackground } from '@tamery/shared/background'
 import { Effect, Logger } from 'effect'
 
 import { AiFeature } from './feature'
-import { createAiUsage } from './record'
+import { createAiUsage, usageTelemetry } from './record'
 
 test('a failed usage record from the SDK callback logs through the runtime logger', async () => {
   const logged: unknown[] = []
@@ -32,4 +32,39 @@ test('a failed usage record from the SDK callback logs through the runtime logge
   await drainBackground()
 
   expect(logged).toEqual([['ai usage record failed', expect.any(Error)]])
+})
+
+const reportedCost = async (usage: object) => {
+  const costs: (number | undefined)[] = []
+  const { integrations } = usageTelemetry((_model, _usage, providerCost) =>
+    Effect.sync(() => {
+      costs.push(providerCost)
+    })
+  ) as { integrations: { onLanguageModelCallEnd: (event: never) => unknown } }
+  integrations.onLanguageModelCallEnd({
+    modelId: 'model',
+    performance: { responseTimeMs: 0 },
+    providerMetadata: { openrouter: { usage } },
+    usage: { inputTokenDetails: {}, inputTokens: 1, outputTokens: 1 },
+  } as never)
+  await drainBackground()
+  return costs[0]
+}
+
+test('a call OpenRouter bills itself costs what it reports, its upstream share counted once', async () => {
+  expect(
+    await reportedCost({
+      cost: 0.00000758,
+      costDetails: { upstreamInferenceCost: 0.00000758 },
+    })
+  ).toBe(0.00000758)
+})
+
+test('a call on the provider own key (BYOK) costs the provider bill plus the OpenRouter fee', async () => {
+  expect(
+    await reportedCost({
+      cost: 0.0000004,
+      costDetails: { upstreamInferenceCost: 0.000008 },
+    })
+  ).toBeCloseTo(0.0000084, 12)
 })

@@ -8,9 +8,19 @@ import {
 } from '@tamery/ui/components/alert'
 import { Button } from '@tamery/ui/components/button'
 import { Link } from '@tanstack/react-router'
+import { useSubscription } from 'seitu/react'
 
+import {
+  getChatBlock,
+  isChatBlockError,
+  useAiProviders,
+} from '~/core/user/ai-providers'
 import { posthog } from '~/lib/posthog'
 import { isServerError } from '~/utils/error'
+
+import { chatActions } from '../list/chat-actions'
+import { chatProviderPinsValue, getPinnedProvider } from '../stores'
+import { ChatBlocked, useChatAccess } from './chat-blocked'
 
 const ChatErrorText = ({ error }: { error: Error }) => {
   if (error instanceof TypeError) {
@@ -37,46 +47,71 @@ const ChatErrorText = ({ error }: { error: Error }) => {
 }
 
 export const ChatError = ({
+  chatId,
   error,
   onRetry,
 }: {
+  chatId: string
   error: Error
   onRetry: () => void
-}) => (
-  <div className="shrink-0 px-3">
-    <Alert variant="error">
-      <HugeiconsIcon icon={Alert02Icon} strokeWidth={2} />
-      <ChatErrorText error={error} />
-      {/* WARN(engine): Kit `AlertAction` leaves room for one `xs` button, so two sit here under the text. */}
-      <div className="col-start-2 mt-1.5 flex gap-1.5">
-        {(hasErrorCode(error, 'NO_AI_PROVIDER') ||
-          hasErrorCode(error, 'MODEL_UNAVAILABLE')) && (
-          <Button
-            size="xs"
-            variant="outline"
-            render={<Link to="/settings/$section" params={{ section: 'ai' }} />}
-            onClick={() => posthog.capture('ai_providers_link_opened')}
-          >
-            AI settings
-          </Button>
-        )}
-        {hasErrorCode(error, 'AI_BUDGET_SPENT') && (
-          <Button
-            size="xs"
-            variant="outline"
-            render={<Link to="/settings/$section" params={{ section: 'ai' }} />}
-            onClick={() => posthog.capture('ai_credits_link_opened')}
-          >
-            Add credits
-          </Button>
-        )}
-        {!hasErrorCode(error, 'AI_BUDGET_SPENT') &&
-          !hasErrorCode(error, 'NO_AI_PROVIDER') && (
-            <Button size="xs" variant="outline" onClick={onRetry}>
-              Retry
+}) => {
+  const { aiProviders } = useAiProviders()
+  const pinned = getPinnedProvider(
+    aiProviders,
+    chatId,
+    useSubscription(chatProviderPinsValue)
+  )
+  const isBlocked = !!useChatAccess().block
+  const unpin =
+    pinned &&
+    (() => {
+      chatActions.pinProvider(chatId, pinned, false)
+      onRetry()
+    })
+  if (isChatBlockError(error)) {
+    return (
+      !isBlocked && (
+        <ChatBlocked
+          block={
+            hasErrorCode(error, 'AI_BUDGET_SPENT')
+              ? 'spent'
+              : getChatBlock(aiProviders)
+          }
+          message={error.message}
+          onUseAnyProvider={unpin}
+        />
+      )
+    )
+  }
+  return (
+    <div className="shrink-0 px-3">
+      <Alert variant="error">
+        <HugeiconsIcon icon={Alert02Icon} strokeWidth={2} />
+        <ChatErrorText error={error} />
+        {/* WARN(engine): Kit `AlertAction` leaves room for one `xs` button, so two sit here under the text. */}
+        <div className="col-start-2 mt-1.5 flex gap-1.5">
+          {hasErrorCode(error, 'MODEL_UNAVAILABLE') && (
+            <Button
+              size="xs"
+              variant="outline"
+              render={
+                <Link to="/settings/$section" params={{ section: 'ai' }} />
+              }
+              onClick={() => posthog.capture('ai_providers_link_opened')}
+            >
+              AI settings
             </Button>
           )}
-      </div>
-    </Alert>
-  </div>
-)
+          {unpin && (
+            <Button size="xs" variant="outline" onClick={unpin}>
+              Use any provider
+            </Button>
+          )}
+          <Button size="xs" variant="outline" onClick={onRetry}>
+            Retry
+          </Button>
+        </div>
+      </Alert>
+    </div>
+  )
+}

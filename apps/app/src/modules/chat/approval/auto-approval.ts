@@ -28,6 +28,12 @@ export const estimateKey = (toolCallId: string) => [
 ]
 
 const verdicts = new Map<string, StatementVerdict>()
+const unjudged = new Set<string>()
+
+const isSettled = (toolCallId: string) =>
+  toolCallId in autoApprovalsStore.get() ||
+  unjudged.has(toolCallId) ||
+  toolCallClaims.isDecided(toolCallId)
 
 export const getJudgedVerdict = (toolCallId: string) => verdicts.get(toolCallId)
 
@@ -56,8 +62,7 @@ export const autoApprove = Effect.fn(function* autoApprove({
   // WARN(security): A statement using a safe storage entry waits for the user's Run even in Auto: never judged, skipped or run here.
   if (
     approvalModeValue.get() !== 'auto' ||
-    toolCallId in autoApprovalsStore.get() ||
-    toolCallClaims.isDecided(toolCallId) ||
+    isSettled(toolCallId) ||
     safeStorage.names(input.statement).length > 0
   ) {
     return
@@ -113,7 +118,11 @@ export const autoApprove = Effect.fn(function* autoApprove({
     outcome,
     probability: verdict?.judge === 'jev' ? verdict.probability : null,
   })
-  if (signal.aborted) {
+  // WARN(contract): A statement the judge declines to rate (a subagent's task, another chat's request) waits for Run as in Ask: a done subagent has no Run.
+  if (!verdict) {
+    unjudged.add(toolCallId)
+  }
+  if (signal.aborted || !verdict) {
     forget(toolCallId)
     return
   }

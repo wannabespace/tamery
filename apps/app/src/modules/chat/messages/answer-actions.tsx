@@ -21,7 +21,6 @@ import { orpc } from '~/lib/orpc'
 import { posthog } from '~/lib/posthog'
 
 import { useChatModels } from '../model/chat-models'
-import { AnsweredBy } from './answered-by'
 import { MESSAGE_ACTIONS_CLASS } from './message-actions'
 
 const formatDuration = (ms: number) => {
@@ -40,7 +39,7 @@ export const AnswerActions = ({
   message: AppUIMessage
   onRegenerate?: () => void
 }) => {
-  const { fellBackFrom, finishedAt, model, modelName, provider, startedAt } =
+  const { finishedAt, model, modelName, provider, startedAt } =
     message.metadata ?? {}
   const [rating, setRating] = useState(message.metadata?.rating)
   const { data } = useChatModels()
@@ -103,9 +102,7 @@ export const AnswerActions = ({
       <span className="text-muted-foreground ml-1.5 text-xs">
         {name}
         {name && provider && ' · '}
-        {provider && (
-          <AnsweredBy name={provider.name} fellBackFrom={fellBackFrom} />
-        )}
+        {provider && <span data-mask>{provider.name}</span>}
         {(name || provider) && startedAt && finishedAt && ' · '}
         {startedAt && finishedAt && (
           <Tooltip>

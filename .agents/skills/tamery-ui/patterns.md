@@ -2,25 +2,25 @@
 
 ## Principles
 
-- **The target is the whole surface, not the glyph**: a control clickable only on its ink must be aimed at.
+- **The target is the whole surface, not the glyph.**
 - **Anticipate the pointer, not the click**: warm committed work when intent shows; hover only reveals, never navigates, selects, saves or opens a window.
 
 ## Window chrome
 
 - Window blur dims chrome with no transition (AppKit snaps). A control sits at the edge of what it acts on; a context menu opens at the pointer.
-- **Boot shell** (`apps/app/src/shell.tsx`, one per router layout): hook-free and Node-safe; classes shared with live chrome come from exported consts; repeated chrome is keyed by data attribute, never id. `boot.ts` reads raw localStorage, never imports seitu (render-blocking) or retypes a key or default. `[data-shell]` rules stay unlayered (inside `@layer base` a `display:none` loses to a utility). Dev cannot show the pre-JS paint; check on a build.
+- **Boot shell** (`apps/app/src/shell.tsx`, one per router layout): hook-free and Node-safe; classes shared with live chrome come from exported consts; repeated chrome is keyed by data attribute, never id. `boot.ts` reads raw localStorage, never imports seitu (render-blocking) or retypes a key or default. `[data-shell]` rules stay unlayered (inside `@layer base` a `display:none` loses to a utility). Check the pre-JS paint on a build, never dev.
 
 ## Controls
 
 - **Controls have no border** (a transparent slot, so focus never shifts layout); focus is `focus-ring`, invalid `invalid-ring`, never a call-site `ring-*` or `border-destructive`.
-- **Disabled = `opacity-50` + no pointer events on the whole visible control**; a composite reads it off its input (`has-[input:disabled]:`), or a locked picker looks live.
+- **Disabled = `opacity-50` + no pointer events on the whole control**; a composite reads it off its input (`has-[input:disabled]:`), or a locked picker looks live.
 - A menu trigger takes no tooltip. A button acts or opens a menu, never `+` plus caret.
 - **Icon-only buttons are `IconButton`/`CopyIconButton`**, never a hand-built `Tooltip` around a `Button`. Hugeicons only, `strokeWidth={2}`. A toggle's glyph names its state, never a latched fill.
 - **Shortcuts render through `ShortcutKbd` by id** as the `Tooltip`'s `shortcut` prop, never a hand-built `Kbd` or in a label (⌘-hold reads the prop), none while disabled.
 - **Nav fires on mousedown** (`~/components/link.tsx` or `pressNavProps`, never router `Link`); menu items activate on click.
 - Rich tooltip content is an `openOnHover` `Popover`. The first-tooltip delay lives only on `TooltipProvider`.
 - **Column facts read as SQL clauses** (`PRIMARY KEY`, `REFERENCES users(id)`), except `NULLABLE` (a bare `NULL` reads as a value).
-- A command, file or name in a sentence is `InlineCode`, never a bare `font-mono` span.
+- A command, file or name in prose is `InlineCode`, never a `font-mono` span.
 - **A secret is masked unless revealed or edited**; an idle multi-line one is a one-line password input (a masked textarea shows partial lines).
 - A one-of-few choice is a flat `Select`; `Tabs` only switch panels; a toggle is an `OptionField`; checkboxes select rows.
 - **A server-rendered page awaits only what its header needs**: the table is its own Suspense boundary, never a page-level skeleton.
@@ -34,12 +34,12 @@
 
 ## Popups and menus
 
-- Context menus are always `AppContextMenu`, destructive item last after a separator. Every action item has an `icon` with an `sfSymbols` entry, or the native menu shows none; a symbol newer than the running macOS typechecks but renders empty.
+- Context menus are always `AppContextMenu`, destructive item last after a separator. Each action item's `icon` needs an `sfSymbols` entry, or the native menu shows none; one newer than the running macOS renders empty.
 - A row menu acts only on its row. **Open in New Window**'s target must exist before the window opens.
 - The ⋯ (`AppMenuButton`) is always visible (except Navigator rows; an empty menu only holds its space), trailing, and its items also open on right-click. A row's fill follows the states that reveal its actions, never the button's hover.
 - Only `Select` and `Combobox` popups match the anchor width.
-- **A popup listing a database's objects never renders them all**: cap at the first matches (`Combobox` `limit`, `SearchSelectField`, or cmdk `shouldFilter={false}` plus slicing).
-- **Command popups**: state is rows in the one `CommandList`; a picker lives in the same popover; a hover-only ✕ is never the only way out. Name lists search by label substring, never cmdk's fuzzy score. A pick-many list is a flat `Command`, never checkboxes.
+- **A popup listing database objects never renders them all**: cap the matches (`Combobox` `limit`, `SearchSelectField`, or cmdk `shouldFilter={false}` plus slicing).
+- **Command popups**: state is rows in the one `CommandList`; a picker lives in the same popover; a hover-only ✕ is never the only way out. Name lists search by label substring, never cmdk's fuzzy score. A pick-many list is a flat `Command`, never checkboxes. In a padded `Dialog` a `Command` is `variant="dialog"`: the host pads, rows align with the title; in `PopoverContent padding="none"` the kit's `p-1` stays.
 - A hidden control still holds its space; a hover-revealed one never moves out from under the pointer.
 
 ## Messages, alerts, and status
@@ -61,8 +61,8 @@
 - `onSubmit` calls `mutate`, never `mutateAsync`: `onSuccess` owns invalidation, the toast and closing.
 - **A field error takes no vertical space and never names a user value** (its portalled tooltip escapes `data-mask`).
 - A file path is a typed input storing a `~`-relative path; a web file input gives no path and hides dotfolders.
-- **Leaving Edit with unsaved changes asks first** (router blocker + `AlertDialog`); never veto `beforeunload`, which in Electron silently cancels closing the window.
-- **A paste fills only what it names** and keeps typed values, unless it names another target, which replaces the old one; changing the Engine clears the same way, so a token never follows to another host. A value no row shows is never saved.
+- **Leaving Edit with unsaved changes asks first** (router blocker + `AlertDialog`); never veto `beforeunload` (in Electron it silently cancels closing).
+- **A paste fills only what it names** and keeps typed values, unless it names another target, replacing the old one; changing the Engine clears the same way, so a token never follows to another host. A value no row shows is never saved.
 - Agent setup shows secrets masked and copies them real; never claim "connected" from a client merely seen once.
 
 ## Panes
@@ -93,11 +93,11 @@
 - **Typing anywhere in a chat goes to its composer** unless a field, editor, grid or popup owns the key. The composer stays the same element when the first message moves it, keeping draft and focus.
 - A silent recording is never sent (the model invents words for silence).
 - **Mentions**: the composer highlight widens with `ring-2`, never padding (it shifts off the text); a sent chip has no vertical padding and hovers by fill (the clamped bubble clips ring and shadow).
-- **Model picker**: a fixed list height, never a cap (it opens upward, so a resizing list moves the search under the caret).
-- **Assistant turns render every part**. Statements, approvals, notes and subagents never fold (folded away, the model re-typed them as a Markdown table).
+- **Model picker**: a fixed list height, never a cap (it opens upward; resizing moves the search under the caret). Option facts are one-line rows; help is a tooltip.
+- **Assistant turns render every part**. Statements, approvals, notes and subagents never fold (folded, the model re-typed them as Markdown tables).
 - **Streaming has no text animation** ([gotchas.md](gotchas.md) → Code rendering).
 - A reasoning part with no text renders nothing (Anthropic sends signature-only parts).
-- The first-token wait tracks the request (`submitted || streaming`), never "the last turn is unanswered" (a turn failing before its first chunk persists nothing).
+- The first-token wait tracks the request (`submitted || streaming`), never "the last turn is unanswered" (a turn failing before its first chunk stores nothing).
 - The chat suspends on its collections (`useLiveSuspenseQuery`), never `useLiveQuery` plus a ready gate: zero rows is ambiguous until sync lands.
 - Messages to a working subagent always queue (stopping would fail its report).
 - **Every statement is one `StatementCard`** on the level-3 `ToolCard` (level 2 vanishes on the transcript), naming connection `/ database`. An error is a destructive icon plus full-ink text, never red mono (it melts into the SQL).
@@ -113,7 +113,7 @@
 
 - **Absent operations are hidden, never disabled** ([dialects.md](../../rules/dialects.md) → Never offer what the dialect cannot do); a disabled Add says why on the page (`createBlocked`), never only in a tooltip.
 - **A gate matches the statement that will run, item shape included**; never duplicate the database's "can it" check client-side.
-- **What the engine cannot `ALTER`, the section replaces**, and only the submit button says so (`Inspector`'s `warning` prop), on every path that is not a plain in-place `ALTER`; where two apply, the rarer and more destructive wins.
+- **What the engine cannot `ALTER`, the section replaces**, and only the submit button says so (`Inspector`'s `warning` prop), on every path but a plain in-place `ALTER`; where two apply, the rarer, more destructive wins.
 - `table-fixed` with fractional widths (auto layout shifts between sections and the skeleton; rem widths starve in narrow panes).
 - **Schema is a form field**, locked once the object exists; a foreign key's referenced schema is its own field (deriving it silently repoints the key).
 - Cross-section links (`?open=`, `?create=`) are consumed on open, so they never replay. A row key is a JSON tuple, never a joined string (identifiers hold dots).
@@ -125,8 +125,8 @@
 
 - **An agent's write approval** gives `Decline` initial focus, so a stray Enter never commits. Replacing the MCP token confirms (nothing undoes it).
 - **Schema visualizer**: views and generated columns are read-only (restating drops the expression); the Apply review is a queued drop's only confirmation.
-- **Auth**: email sign-in is a code, never a password. Passkeys get no entry on the form (with no account a prompt offers stale credentials). Backup codes show only on enabling 2FA, since they replace the old ones at once.
-- **`MeshBackground` is auth-only** (one WebGL context each); Paper shaders parse no oklch, so take no theme colour.
+- **Auth**: email sign-in is a code, never a password. Passkeys get no entry on the form (with no account a prompt offers stale credentials). Backup codes show only on enabling 2FA (they replace the old ones at once).
+- **`MeshBackground` is auth-only** (one WebGL context each); Paper shaders parse no oklch, so no theme colour.
 - **App icon**: one hand-drawn image, the rest generated (`monorepo.md` → Dev commands); Icon Composer effects stay off (baked in, they would double).
 - A pending invitation opens a plain `Dialog`, never an `AlertDialog` (closing means "decide later").
 

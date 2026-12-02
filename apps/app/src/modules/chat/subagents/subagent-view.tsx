@@ -15,10 +15,12 @@ import { ACTIVE, STATUS } from './subagent-status'
 import type { Subagent } from './subagents-store'
 
 const SubagentChat = ({
+  canReply,
   chatId,
   isActive,
   onClose,
 }: {
+  canReply: boolean
   chatId: string
   isActive: boolean
   onClose: () => void
@@ -31,8 +33,8 @@ const SubagentChat = ({
   return (
     <ChatConversation
       canInterrupt={false}
-      canReply={isActive}
-      isActive={false}
+      canReply={canReply}
+      isActive={isActive}
       onNewChat={onClose}
       session={session}
     />
@@ -85,8 +87,9 @@ export const SubagentDrawer = ({
           </DrawerHeader>
           <Suspense fallback={null}>
             <SubagentChat
+              canReply={ACTIVE.some(([status]) => status === current.status)}
               chatId={current.chatId}
-              isActive={ACTIVE.some(([status]) => status === current.status)}
+              isActive={!!agent}
               onClose={onClose}
             />
           </Suspense>

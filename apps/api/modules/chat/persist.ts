@@ -158,6 +158,13 @@ const make = Effect.gen(function* makeChatPersist() {
       if (data.message.parts.length === 0) {
         return Effect.void
       }
+      // WARN(security): A statement the user ran shows its rows to the model, so they drop safe storage values like a tool output.
+      const entries = data.message.parts.some(({ type }) => type === 'data-sql')
+        ? yield* safeEntries.values(data.userId)
+        : []
+      const messageParts = data.message.parts.map((part) =>
+        part.type === 'data-sql' ? safeStorage.redact(part, entries) : part
+      )
 
       const { message, parts } = yield* db.transaction(() =>
         Effect.gen(function* storeMessage() {
@@ -176,7 +183,7 @@ const make = Effect.gen(function* makeChatPersist() {
             const insertedParts = yield* db
               .insert(chatsMessagesParts)
               .values(
-                data.message.parts.map((part, order) => ({
+                messageParts.map((part, order) => ({
                   messageId: insertedMessage.id,
                   order,
                   part,
@@ -217,7 +224,7 @@ const make = Effect.gen(function* makeChatPersist() {
             .where(eq(chatsMessagesParts.messageId, updatedMessage.id))
           const byOrder = new Map(existingParts.map((row) => [row.order, row]))
           const changed = yield* Effect.all(
-            data.message.parts.map((part, order) =>
+            messageParts.map((part, order) =>
               Effect.gen(function* storePart() {
                 const existing = byOrder.get(order)
                 if (!existing) {

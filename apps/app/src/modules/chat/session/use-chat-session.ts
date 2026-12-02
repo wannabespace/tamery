@@ -22,6 +22,7 @@ import { runtime } from '~/lib/runtime'
 
 import { autoApprove } from '../approval/auto-approval'
 import { runSql, getStatement } from '../composer/sql-run'
+import { getKeptParts } from '../mentions/mention-label'
 import type { PromptMention } from '../mentions/prompt-mentions'
 import type { QueuedMessage } from '../stores'
 import { chatQueueStore } from '../stores'
@@ -111,6 +112,7 @@ export const useChatSession = ({
   const chat = chatHistory.find((row) => row.id === chatId)
   const instance = getChatInstance({ chatId, connectionResourceId })
   const {
+    clearError,
     error,
     messages,
     regenerate,
@@ -280,7 +282,7 @@ export const useChatSession = ({
       }
       posthog.capture('ai_chat_message_edited')
       setReplacedIds(displayMessages.slice(index + 1).map(({ id }) => id))
-      const kept = original.parts.filter((part) => part.type !== 'text')
+      const kept = getKeptParts(original.parts, text)
       const parts = [{ text, type: 'text' as const }, ...kept]
       const fresh = mentions.filter(
         (mention) =>
@@ -332,6 +334,7 @@ export const useChatSession = ({
         role: 'user',
       })
     },
+    clearError,
     error,
     pausedBy: pausedBy({ isStopped, lastMessage, status }),
     pendingCalls,

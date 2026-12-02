@@ -176,11 +176,11 @@ export const chatModels = [
     tier: 'flagship',
   },
   {
-    id: 'z-ai/glm-5.3',
+    id: 'z-ai/glm-5.4',
     context: 1_048_576,
     defaultEffort: 'high',
     efforts: ['low', 'high', 'max'],
-    name: 'GLM 5.3',
+    name: 'GLM 5.4',
     provider: 'Z.ai',
     series: 'z-ai/glm',
     tier: 'flagship',

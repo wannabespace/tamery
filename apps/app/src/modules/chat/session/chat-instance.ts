@@ -8,12 +8,16 @@ import { Effect } from 'effect'
 import { memoize } from 'memoza'
 import { v7 } from 'uuid'
 
-import { aiProvidersQueryOptions } from '~/core/user/ai-providers'
+import { refreshAi } from '~/core/settings/refresh-ai'
+import {
+  aiProvidersQueryOptions,
+  isChatBlockError,
+} from '~/core/user/ai-providers'
 import { orpc } from '~/lib/orpc'
 import { queryClient } from '~/lib/query-client'
 import { runtime } from '~/lib/runtime'
 
-import type { AgentProvider } from '../agent/agent-transport'
+import type { AgentProvider, FailedAgent } from '../agent/agent-transport'
 import { saveAgentAnswer, sendToAgent } from '../agent/agent-transport'
 import { agentsQuery } from '../agent/agents'
 import { autoApprove } from '../approval/auto-approval'
@@ -21,6 +25,8 @@ import { chatModelsQuery } from '../model/chat-models'
 import {
   chatModelOptionsValue,
   chatModelValue,
+  chatProviderPinsValue,
+  getPinnedProvider,
   unreadChatsValue,
 } from '../stores'
 import { chatToolRuns } from '../tools/chat-tools'
@@ -31,7 +37,10 @@ const modelPick = (model = chatModelValue.get()) => ({
 })
 
 // WARN(contract): Agents lead the list, so those on this computer serving the pick run here in order before the server takes the turn; one added on another computer is skipped.
-const leadingAgents = Effect.fn(function* leadingAgents(pick: string) {
+const leadingAgents = Effect.fn(function* leadingAgents(
+  pick: string,
+  chatId: string
+) {
   if (!window.electron) {
     return []
   }
@@ -46,9 +55,11 @@ const leadingAgents = Effect.fn(function* leadingAgents(pick: string) {
     ],
     { concurrency: 'unbounded' }
   )
+  const pinned = getPinnedProvider(providers, chatId)
   const local = providers.flatMap((provider) =>
     provider.kind === 'agent' &&
     provider.enabled &&
+    (!pinned || pinned === provider) &&
     agents.some(({ id }) => id === provider.agentId)
       ? [provider]
       : []
@@ -105,6 +116,11 @@ export const getChatInstance = memoize(
     const chat: Chat<AppUIMessage> = new Chat<AppUIMessage>({
       generateId: v7,
       id: data.chatId,
+      onError: (error) => {
+        if (isChatBlockError(error)) {
+          void refreshAi()
+        }
+      },
       onFinish: (event) => {
         void queryClient.invalidateQueries({ queryKey: orpc.ai.models.key() })
         if (!data.subagent && !event.isAbort) {
@@ -168,14 +184,18 @@ export const getChatInstance = memoize(
         },
         sendMessages: ({ abortSignal, messageId, messages, trigger }) => {
           const pick = modelPick(data.model)
-          const stream = (fellBackFrom?: string[]) =>
+          const stream = (failedProviders: FailedAgent[] = []) =>
             Effect.promise(() =>
               orpc.ai.stream.call(
                 {
                   chatId: data.chatId,
                   connectionResourceId: data.connectionResourceId,
-                  fellBackFrom,
+                  failedProviders: failedProviders.map(({ id, status }) => ({
+                    id,
+                    status,
+                  })),
                   messages: messages.slice(-1),
+                  providerId: chatProviderPinsValue.get()[data.chatId],
                   subagent: data.subagent,
                   ...pick,
                 },
@@ -188,9 +208,10 @@ export const getChatInstance = memoize(
               if (!message || data.subagent || !isAgentQuestion(message)) {
                 return yield* stream()
               }
-              const agents = yield* leadingAgents(pick.model)
+              const agents = yield* leadingAgents(pick.model, data.chatId)
               const tryFrom = (
-                index: number
+                index: number,
+                failedProviders: FailedAgent[]
               ): Effect.Effect<ReadableStream<UIMessageChunk>, unknown> => {
                 const provider = agents[index]
                 return provider
@@ -198,16 +219,20 @@ export const getChatInstance = memoize(
                       abortSignal,
                       chatId: data.chatId,
                       connectionResourceId: data.connectionResourceId,
-                      fallBack: () => tryFrom(index + 1),
+                      failedProviders,
+                      fallBack: (failure, failed) =>
+                        provider.id === chatProviderPinsValue.get()[data.chatId]
+                          ? Effect.fail(failure)
+                          : tryFrom(index + 1, [...failedProviders, failed]),
                       fresh:
                         trigger === 'regenerate-message' ||
                         messageId !== undefined,
                       message,
                       provider,
                     })
-                  : stream(index === 0 ? undefined : agents.map(({ id }) => id))
+                  : stream(failedProviders)
               }
-              return yield* tryFrom(0)
+              return yield* tryFrom(0, [])
             })
           )
         },

@@ -6,9 +6,15 @@ import { Effect, Layer, ManagedRuntime } from 'effect'
 
 Object.assign(globalThis, { window: { electron: {} } })
 let picked: string = AUTO_MODEL
+let pins: Record<string, string> = {}
 mock.module('../stores', () => ({
   chatModelOptionsValue: { get: () => ({}) },
   chatModelValue: { get: () => picked },
+  chatProviderPinsValue: { get: () => pins },
+  getPinnedProvider: (
+    list: { enabled: boolean; id: string }[],
+    chatId: string
+  ) => list.find(({ enabled, id }) => enabled && id === pins[chatId]),
   unreadChatsValue: { set: () => {} },
 }))
 
@@ -38,6 +44,7 @@ const models = [
 ]
 mock.module('~/core/user/ai-providers', () => ({
   aiProvidersQueryOptions: { queryKey: ['providers'] },
+  isChatBlockError: () => false,
 }))
 mock.module('../agent/agents', () => ({
   agentsQuery: { queryKey: ['agents'] },
@@ -83,7 +90,11 @@ mock.module('~/lib/orpc', () => ({
   },
 }))
 const sentToAgent: {
-  fallBack: () => Effect.Effect<unknown, unknown>
+  failedProviders: unknown[]
+  fallBack: (
+    failure: unknown,
+    failed: unknown
+  ) => Effect.Effect<unknown, unknown>
   fresh: boolean
   provider: { id: string }
 }[] = []
@@ -129,8 +140,22 @@ beforeEach(() => {
   catalogReads.length = 0
   providers = [agentRow, tameryRow]
   agents = [{ id: 'claude' }]
+  pins = {}
   sentToAgent.length = 0
   streamed.length = 0
+})
+
+test('a chat pinned to one provider skips the agents above it and sends the pin', async () => {
+  pins = { pinned: 'tamery-row' }
+  await transportOf('pinned').sendMessages({
+    messages: [asked],
+    trigger: 'submit-message',
+  })
+
+  expect(sentToAgent).toHaveLength(0)
+  expect(streamed).toEqual([
+    expect.objectContaining({ providerId: 'tamery-row' }),
+  ])
 })
 
 test('an agent leading the providers answers, and an edit or retry starts its session over', async () => {
@@ -151,16 +176,70 @@ test('an agent leading the providers answers, and an edit or retry starts its se
   expect(catalogReads).toHaveLength(0)
 })
 
-test("an agent that can't answer hands the same turn to the server, naming itself", async () => {
+const failedAs = (id: string, name: string, status: string) => ({
+  id,
+  kind: 'agent',
+  name,
+  status,
+})
+
+test("an agent that can't answer hands the same turn to the next agent, then the server, each told who failed and why", async () => {
+  providers = [
+    agentRow,
+    { ...agentRow, agentId: 'codex', id: 'codex-row', name: 'Codex' },
+    tameryRow,
+  ]
+  agents = [{ id: 'claude' }, { id: 'codex' }]
   await transportOf('agent-falls-back').sendMessages({
     messages: [asked],
     trigger: 'submit-message',
   })
-  await Effect.runPromise(sentToAgent[0]?.fallBack() ?? Effect.void)
+  const claudeFailed = failedAs('agent-row', 'Claude Code', 'invalid')
+  await Effect.runPromise(
+    sentToAgent[0]?.fallBack(null, claudeFailed) ?? Effect.void
+  )
+  await Effect.runPromise(
+    sentToAgent[1]?.fallBack(null, failedAs('codex-row', 'Codex', 'limited')) ??
+      Effect.void
+  )
 
-  expect(streamed).toEqual([
-    expect.objectContaining({ fellBackFrom: ['agent-row'] }),
+  expect(
+    sentToAgent.map(({ failedProviders, provider }) => [
+      provider.id,
+      failedProviders,
+    ])
+  ).toEqual([
+    ['agent-row', []],
+    ['codex-row', [claudeFailed]],
   ])
+  expect(streamed).toEqual([
+    expect.objectContaining({
+      failedProviders: [
+        { id: 'agent-row', status: 'invalid' },
+        { id: 'codex-row', status: 'limited' },
+      ],
+    }),
+  ])
+})
+
+test('an agent the chat is pinned to keeps its own error instead of falling back', async () => {
+  pins = { 'agent-pinned': 'agent-row' }
+  await transportOf('agent-pinned').sendMessages({
+    messages: [asked],
+    trigger: 'submit-message',
+  })
+  const failure = new Error('Not signed in')
+  const outcome = await Effect.runPromise(
+    Effect.flip(
+      sentToAgent[0]?.fallBack(
+        failure,
+        failedAs('agent-row', 'Claude Code', 'invalid')
+      ) ?? Effect.void
+    )
+  )
+
+  expect(outcome).toBe(failure)
+  expect(streamed).toHaveLength(0)
 })
 
 test('an agent from another computer, or one turned off, keeps the turn on the server', async () => {

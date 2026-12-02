@@ -5,7 +5,7 @@ import {
   Cancel01Icon,
 } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { AUTO_MODEL } from '@tamery/ai/models/settings'
+import { AUTO_MODEL, servesModel } from '@tamery/ai/models/settings'
 import { matchesSearch } from '@tamery/shared/utils'
 import {
   Command,
@@ -29,29 +29,29 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@tamery/ui/components/popover'
+import { useQuery } from '@tanstack/react-query'
 import { Effect } from 'effect'
 import { useEffect, useRef, useState } from 'react'
 import { useSubscription } from 'seitu/react'
 
+import { aiProvidersQueryOptions } from '~/core/user/ai-providers'
 import { posthog } from '~/lib/posthog'
 import { ActionItem, ListEmpty } from '~/modules/runner/components/popover-list'
 
+import { chatActions } from '../list/chat-actions'
 import type { ChatModelOptions } from '../stores'
 import {
   CHAT_MODEL_SORTS,
   chatModelOptionsValue,
   chatModelSortValue,
   chatModelValue,
+  chatProviderPinsValue,
+  getPinnedProvider,
   modelPickerOpenStore,
   recentChatModelsValue,
 } from '../stores'
 import { migrateStoredPicks, useChatModels } from './chat-models'
-import {
-  CONTROLS,
-  EFFORT_LABELS,
-  formatRate,
-  ModelOptions,
-} from './model-options'
+import { CONTROLS, EFFORT_LABELS, ModelOptions } from './model-options'
 import { ModelPickerLabel } from './model-picker-label'
 import { modelGroups, SORTS } from './model-sort'
 
@@ -87,25 +87,37 @@ const setOption = (series: string, option: ChatModelOptions) => {
   })
 }
 
-export const ModelPicker = () => {
+export const ModelPicker = ({ chatId }: { chatId: string }) => {
   const { data } = useChatModels()
   useEffect(() => {
     if (data) {
       Effect.runSync(migrateStoredPicks(data.models))
     }
   }, [data])
+  const { data: providers = [] } = useQuery(aiProvidersQueryOptions)
+  const pinned = getPinnedProvider(
+    providers,
+    chatId,
+    useSubscription(chatProviderPinsValue)
+  )
   const picked = useSubscription(chatModelValue)
   const recentSeries = useSubscription(recentChatModelsValue)
   const allOptions = useSubscription(chatModelOptionsValue)
-  const open = useSubscription(modelPickerOpenStore)
+  const openStore = modelPickerOpenStore(chatId)
+  const open = useSubscription(openStore)
   const sort = useSubscription(chatModelSortValue)
   const [search, setSearch] = useState('')
   const [highlighted, setHighlighted] = useState('')
   const searchRef = useRef<HTMLInputElement>(null)
   const optionsRef = useRef<HTMLDivElement>(null)
   const [activeRow, setActiveRow] = useState<HTMLElement | null>(null)
-  const models = data?.models.filter(({ available }) => available) ?? []
+  const models =
+    data?.models.filter(
+      (model) => model.available && (!pinned || servesModel(pinned, model))
+    ) ?? []
   const current = models.find(({ series }) => series === picked)
+  const viaOf = (model: (typeof models)[number] | undefined) =>
+    pinned ?? providers.find(({ id }) => id === model?.via)
   const recent = recentSeries.flatMap(
     (series) => models.find((model) => model.series === series) ?? []
   )
@@ -141,7 +153,7 @@ export const ModelPicker = () => {
   }
 
   const setOpen = (next: boolean) => {
-    modelPickerOpenStore.set(next)
+    openStore.set(next)
     if (!next) {
       setSearch('')
       setHighlighted('')
@@ -179,11 +191,6 @@ export const ModelPicker = () => {
           {summary(model)}
         </span>
       )}
-      {model.price && (
-        <span className="text-muted-foreground ml-auto shrink-0 text-xs tabular-nums">
-          {formatRate(model.price.input)} / {formatRate(model.price.output)}
-        </span>
-      )}
     </>
   )
 
@@ -212,7 +219,12 @@ export const ModelPicker = () => {
           />
         }
       >
-        <ModelPickerLabel isUnavailable={isUnavailable} model={current} />
+        <ModelPickerLabel
+          isUnavailable={isUnavailable}
+          model={current}
+          via={viaOf(current)}
+          isPinned={!!pinned}
+        />
         <HugeiconsIcon icon={ArrowDown01Icon} strokeWidth={2} />
       </PopoverTrigger>
       <PopoverContent
@@ -418,6 +430,11 @@ export const ModelPicker = () => {
                 efforts={activeModel.efforts}
                 options={optionsOf(activeModel)}
                 price={activeModel.price}
+                via={viaOf(activeModel)}
+                isPinned={!!pinned}
+                onPin={(provider, next) =>
+                  chatActions.pinProvider(chatId, provider, next)
+                }
                 onChange={(option) => setOption(activeModel.series, option)}
                 onLeave={() => searchRef.current?.focus()}
               />

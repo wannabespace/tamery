@@ -31,9 +31,22 @@ export const afterCompaction = (
   return index === -1 ? messages : messages.slice(index + 1)
 }
 
-export const needsCompaction = (messages: AppUIMessage[], compactAt: number) =>
-  messages.reduce((sum, message) => sum + estimateTokens(message), 0) >
-  compactAt
+// WARN(sync): Counts what the context meter shows: the provider's input tokens for the last answer, plus an estimate of what came after it.
+export const needsCompaction = (
+  messages: AppUIMessage[],
+  compactAt: number
+) => {
+  const answered = messages.findLastIndex(
+    ({ metadata, role }) => role === 'assistant' && !!metadata?.context
+  )
+  return (
+    (messages[answered]?.metadata?.context ?? 0) +
+      messages
+        .slice(answered + 1)
+        .reduce((sum, message) => sum + estimateTokens(message), 0) >
+    compactAt
+  )
+}
 
 export const compactMessages = (data: {
   messages: AppUIMessage[]

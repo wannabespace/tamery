@@ -59,6 +59,11 @@ const agent = {
   name: 'Claude Code',
 }
 
+const codex = {
+  id: '0190a000-0000-7000-8000-000000000004',
+  name: 'Codex',
+}
+
 const save = (messages: unknown[]) =>
   call(
     saveAgentTurn,
@@ -70,7 +75,16 @@ const save = (messages: unknown[]) =>
     },
     {
       context: {
-        aiProviders: [{ ...agent, kind: 'agent', status: null }],
+        aiProviders: [
+          { ...agent, kind: 'agent', status: null },
+          { ...codex, kind: 'agent', status: null },
+          {
+            id: '0190a000-0000-7000-8000-000000000005',
+            kind: 'tamery',
+            name: null,
+            status: null,
+          },
+        ],
         'effect/context': services,
         user: { id: 'user' },
       } as never,
@@ -123,6 +137,16 @@ test("an agent's turn keeps only its timing and the agent that answered, written
   )
 })
 
+test('a question sent with no metadata, as the chat sends it, is saved', async () => {
+  const { metadata: _, ...bare } = asked
+  await save([bare])
+
+  expect(writes).toContainEqual({
+    ...bare,
+    metadata: { provider: { ...agent, kind: 'agent' } },
+  })
+})
+
 test('a turn holding a tool call or a file is refused before anything is written', async () => {
   const refused = [
     [
@@ -154,4 +178,50 @@ test('a turn holding a tool call or a file is refused before anything is written
   )
   expect(writes).toEqual([])
   expect(recordStatus).not.toHaveBeenCalled()
+})
+
+test("the agents that failed before the answer keep their own names and record why, and an id that is none of the user's agents is dropped", async () => {
+  await save([
+    asked,
+    {
+      id: 'answer',
+      metadata: {
+        failedProviders: [
+          { id: codex.id, kind: 'agent', name: 'rm -rf ~', status: 'invalid' },
+          { id: '0190a000-0000-7000-8000-000000000005', status: 'limited' },
+        ],
+        startedAt: 5,
+      },
+      parts: [{ text: '42', type: 'text' }],
+      role: 'assistant',
+    },
+  ])
+
+  expect(writes).toContainEqual(
+    expect.objectContaining({
+      metadata: {
+        failedProviders: [{ ...codex, kind: 'agent', status: 'invalid' }],
+        provider: { ...agent, kind: 'agent' },
+        startedAt: 5,
+      },
+    })
+  )
+  expect(recordStatus.mock.calls).toEqual([
+    ['user', agent.id, null, new Date(5)],
+    ['user', codex.id, 'invalid', new Date(5)],
+  ] as never)
+})
+
+test('a failed agent with a status Tamery does not know is refused', async () => {
+  await expect(
+    save([
+      asked,
+      {
+        id: 'answer',
+        metadata: { failedProviders: [{ id: codex.id, status: 'hacked' }] },
+        parts: [{ text: '42', type: 'text' }],
+        role: 'assistant',
+      },
+    ])
+  ).rejects.toMatchObject({ code: 'BAD_REQUEST' })
 })
