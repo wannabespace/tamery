@@ -19,7 +19,7 @@ interface ClaimedCall {
 }
 
 export const NOT_RESUMED =
-  'A step that does more than read, such as a subagent, a message to another chat or a note, runs only in the window that started it, never twice. If that window closed, ask the agent to carry on.'
+  'A step that does more than read, such as a subagent, a message to another chat or a note, runs only in the window that started it, never twice. If that window closed, click Continue.'
 
 const WINDOW_ID = v7()
 /** WARN(sync): Under the server's claim TTL for a resumable read (`RESUMABLE_CLAIM_SECONDS` in `@tamery/ai`), or a long read loses its claim to another window. */
