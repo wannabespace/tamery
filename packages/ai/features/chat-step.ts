@@ -182,29 +182,21 @@ const fitContext = <M extends { role: string }>(
   return messages.slice(firstUser === -1 ? start : firstUser)
 }
 
-const frameAppOutput = (part: AppUIMessage['parts'][number]) => {
-  if (!isMcpToolPart(part)) {
-    return part
-  }
-  if (part.state === 'output-available') {
-    return {
-      ...part,
-      output: `${UNTRUSTED_APP_NOTE}\n${JSON.stringify(part.output)}`,
-    }
-  }
-  return part.state === 'output-error'
-    ? { ...part, errorText: `${UNTRUSTED_APP_NOTE}\n${part.errorText}` }
-    : part
-}
-
-// WARN(security): Framed here, not by the tool, so compaction reads another app's output and errors as data too.
-export const frameAppOutputs = (message: AppUIMessage): AppUIMessage => ({
+// WARN(security): Framed here, not by the tool, so compaction reads another app's output as data too; an `errorText` is Tamery's own and stays unframed.
+export const frameMcpOutputs = (message: AppUIMessage): AppUIMessage => ({
   ...message,
-  parts: message.parts.map(frameAppOutput),
+  parts: message.parts.map((part) =>
+    isMcpToolPart(part) && part.state === 'output-available'
+      ? {
+          ...part,
+          output: `${UNTRUSTED_APP_NOTE}\n${JSON.stringify(part.output)}`,
+        }
+      : part
+  ),
 })
 
 export const toModelMessages = (messages: AppUIMessage[]) =>
-  convertToModelMessages<AppUIMessage>(messages.map(frameAppOutputs), {
+  convertToModelMessages<AppUIMessage>(messages.map(frameMcpOutputs), {
     convertDataPart: (part) => ({ text: dataPartText(part), type: 'text' }),
     ignoreIncompleteToolCalls: true,
     tools: chatTools,
