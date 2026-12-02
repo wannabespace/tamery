@@ -56,11 +56,9 @@ const useFile = (url: string, chip: RefObject<HTMLDivElement | null>) => {
 
 export const AttachmentChip = ({
   onRemove,
-  orientation = 'horizontal',
   part,
 }: {
   onRemove?: () => void
-  orientation?: 'horizontal' | 'vertical'
   part: FileUIPart
 }) => {
   const [isViewing, setIsViewing] = useState(false)
@@ -89,8 +87,8 @@ export const AttachmentChip = ({
     <Attachment
       ref={chip}
       state={file ? 'done' : FETCH_STATE[status]}
-      orientation={orientation}
-      size={orientation === 'vertical' ? 'default' : 'xs'}
+      orientation={onRemove ? 'horizontal' : 'vertical'}
+      size={onRemove ? 'xs' : 'default'}
       className="max-w-52"
     >
       <AttachmentMedia variant={isImage ? 'image' : 'icon'}>
