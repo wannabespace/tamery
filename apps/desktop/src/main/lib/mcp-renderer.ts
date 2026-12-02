@@ -1,9 +1,10 @@
 import type { McpReply, McpRequest, McpSource } from '@tamery/shared/mcp'
 import { toError } from '@tamery/shared/utils'
-import { Effect } from 'effect'
+import { Effect, Schedule } from 'effect'
 import { BrowserWindow, MessageChannelMain } from 'electron'
 
-import { McpFailed } from '../errors'
+import { McpFailed, McpIdle, McpStarting } from '../errors'
+import { backgroundWindow } from './background-window'
 
 const ask = (window: BrowserWindow, request: McpRequest) =>
   Effect.callback<McpReply, McpFailed>((resume) => {
@@ -34,11 +35,14 @@ const ask = (window: BrowserWindow, request: McpRequest) =>
     })
   })
 
-export const askRenderer = <Method extends McpRequest['method']>(
+const askServing = <Method extends McpRequest['method']>(
   request: Extract<McpRequest, { method: Method }>
 ) =>
   Effect.gen(function* askWindows() {
-    for (const window of BrowserWindow.getAllWindows()) {
+    const windows = BrowserWindow.getAllWindows()
+    // WARN(engine): A page still loading has no preload listening yet, so a request posted to it is never answered.
+    const loaded = windows.filter((window) => !window.webContents.isLoading())
+    for (const window of loaded) {
       const reply = yield* ask(window, request)
       if ('error' in reply) {
         return yield* new McpFailed({ message: reply.error })
@@ -47,5 +51,22 @@ export const askRenderer = <Method extends McpRequest['method']>(
         return reply.result as Awaited<ReturnType<McpSource[Method]>>
       }
     }
-    return yield* new McpFailed({ message: 'Open Tamery and sign in first.' })
+    return yield* Effect.fail(
+      loaded.length < windows.length ? new McpStarting() : new McpIdle()
+    )
   })
+
+export const askRenderer = <Method extends McpRequest['method']>(
+  request: Extract<McpRequest, { method: Method }>
+) =>
+  backgroundWindow.open.pipe(
+    Effect.andThen(askServing(request)),
+    Effect.retry({
+      schedule: Schedule.spaced('250 millis').pipe(
+        Schedule.upTo({ duration: '30 seconds' })
+      ),
+      while: (error) =>
+        error._tag === 'McpStarting' ||
+        (error._tag === 'McpIdle' && backgroundWindow.isBooting),
+    })
+  )

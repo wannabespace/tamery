@@ -67,9 +67,9 @@ The machine accepts only browsers signed in to the same account as the machine.
 
 ## The desktop app as a machine
 
-The desktop app is a machine too, with no CLI. Once you sign in, it lists the computer in your account as `<hostname> (desktop app)`, listening at `http://127.0.0.1:26382`, and keeps serving while Tamery runs, even with every window closed. **Settings → Machines** shows it as **This computer** under **Your machines**. To stop it, click **Turn off** there. It stays off, also after you sign out and in again, until you click **Turn on**.
+The desktop app is a machine too, with no CLI. Once you sign in, it lists the computer in your account as `<hostname> (desktop app)`, listening at `http://127.0.0.1:26382`, and keeps serving while Tamery runs, even with every window closed. On Windows and Linux, Tamery keeps running after its last window closes only while the [MCP server](/mcp/overview) is on, from the system tray. **Settings → Machines** shows it as **This computer** under **Your machines**. To stop it, click **Turn off** there. It stays off, also after you sign out and in again, until you click **Turn on**.
 
-When a browser connects to it, the desktop app asks in a dialog whether to allow it, with the same code the browser shows. **Don't Allow** is the default. With no Tamery window open, the request is declined: open the desktop app and connect again.
+When a browser connects to it, the desktop app asks in a dialog whether to allow it, with the same code the browser shows. **Don't Allow** is the default. If Tamery has no window, not even one it opened in the background for an agent, the request is declined: open the desktop app and connect again.
 
 Browsers on the same computer connect directly. To reach it from another computer, [give it an address](/cli/remote).
 
