@@ -5,7 +5,6 @@ import { createResumableUIMessageStream } from 'ai-resumable-stream/ai-sdk'
 import { Cause, Context, Effect, Layer, Schedule } from 'effect'
 import { v7 } from 'uuid'
 
-import { CHAT_LIMITS } from '../limits'
 import type { AppUIMessage } from '../message'
 import { logProviderError } from '../provider-error'
 import { redisSubscriber } from '../redis-subscriber'
@@ -41,7 +40,7 @@ type StepChunk =
 
 type ChatStreamInput = Omit<
   ChatStepInput,
-  'abortSignal' | 'limits' | 'onEnd' | 'onError'
+  'abortSignal' | 'onEnd' | 'onError'
 > & { onFinish: (message: AppUIMessage) => Effect.Effect<void> }
 
 const make = Effect.gen(function* makeChatStream() {
@@ -155,7 +154,6 @@ const make = Effect.gen(function* makeChatStream() {
             streamChatStep({
               ...data,
               abortSignal: abortController.signal,
-              limits: CHAT_LIMITS.message,
               onEnd: data.onFinish,
               onError: (error) => {
                 runSync(logProviderError(`chat stream ${id}`, error))

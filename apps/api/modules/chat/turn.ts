@@ -2,7 +2,6 @@ import {
   afterCompaction,
   ChatStream,
   getCandidatesContext,
-  getProviderStatus,
   needsCompaction,
   pickChatModel,
 } from '@tamery/ai/features'
@@ -247,8 +246,7 @@ const make = Effect.gen(function* makeChatTurn() {
               )
             }
           }),
-          onProviderFailed: (provider, error) => {
-            const status = getProviderStatus(error)
+          onProviderFailed: (provider, error, status) => {
             Effect.runForkWith(services)(
               Effect.andThen(
                 logProviderError(`chat on ${provider.kind}`, error),

@@ -21,8 +21,8 @@ const FINISH = {
   finishReason: { raw: 'stop', unified: 'stop' },
   type: 'finish',
   usage: {
-    inputTokens: { cacheRead: 0, cacheWrite: 0, noCache: 1, total: 1 },
-    outputTokens: { reasoning: 0, text: 1, total: 1 },
+    inputTokens: { cacheRead: 90, cacheWrite: 0, noCache: 10, total: 100 },
+    outputTokens: { reasoning: 0, text: 5, total: 5 },
   },
 } as const
 
@@ -96,6 +96,14 @@ const HI: AppUIMessage = {
   role: 'user',
 }
 
+const STEP_DEFAULTS = {
+  abortSignal: new AbortController().signal,
+  admit: () => Effect.succeed(true),
+  failedProviders: [],
+  onProviderFailed: () => null,
+  telemetry: () => ({}),
+}
+
 const send = async (messages: AppUIMessage[] = [HI], isSubagent = false) => {
   calls.length = 0
   const stream = await streamChatStep({
@@ -121,10 +129,10 @@ const send = async (messages: AppUIMessage[] = [HI], isSubagent = false) => {
       },
     ],
     isSubagent,
-    limits: { steps: 10, tokens: 100_000 },
     messages,
     onEnd: () => Effect.void,
     onError: () => 'error',
+    ...STEP_DEFAULTS,
   })
   await Array.fromAsync(stream)
   const [call] = calls
@@ -182,7 +190,8 @@ const candidate = (
 
 const answer = async (
   candidates: [ChatCandidate, ...ChatCandidate[]],
-  admit?: (provider: ChatProvider) => Effect.Effect<boolean>,
+  admit: (provider: ChatProvider) => Effect.Effect<boolean> = () =>
+    Effect.succeed(true),
   messages: AppUIMessage[] = [HI]
 ) => {
   calls.length = 0
@@ -190,6 +199,7 @@ const answer = async (
   const failed: [string, unknown][] = []
   let message = null as AppUIMessage | null
   const stream = await streamChatStep({
+    ...STEP_DEFAULTS,
     admit,
     candidates,
     connection: {
@@ -200,7 +210,6 @@ const answer = async (
       safeEntries: [],
       type: ConnectionType.Postgres,
     },
-    limits: { steps: 10, tokens: 100_000 },
     messages,
     onEnd: (ended) =>
       Effect.sync(() => {
@@ -419,4 +428,17 @@ describe('chat step', () => {
     const { contentTypes } = await send([HI, answeredWithTools, NEXT])
     expect(contentTypes).toContain('assistant:tool-call')
   })
+})
+
+test("a step counts toward the message's tokens what it costs: its output and the input it did not read from the cache", async () => {
+  const { message } = await answer([candidate('a')], undefined, [
+    HI,
+    {
+      id: 'm2',
+      metadata: { tokens: 1000 },
+      parts: [{ type: 'step-start' }, { text: 'Half', type: 'text' }],
+      role: 'assistant',
+    },
+  ])
+  expect(message?.metadata?.tokens).toBe(1015)
 })
