@@ -1,21 +1,18 @@
+import '@orpc/effect/extensions/effect'
 import '@orpc/effect/extensions/schema'
 import { expect, mock, test } from 'bun:test'
 
 import { call, os } from '@orpc/server'
-import { Context, Effect, Layer, ManagedRuntime } from 'effect'
+import { ChatStream } from '@tamery/ai/features'
+import { Effect, Layer, ManagedRuntime } from 'effect'
 
+import { AiProviders } from '~/modules/billing'
 import { permissions } from '~/orpc/permissions'
 import { Db } from '~/platform/db'
 
-const service = (key: string) => Context.Service<never, never>()(key)
-const ChatStream = service('ai/ChatStream')
-const AiProviders = service('billing/AiProviders')
-const ChatSession = service('chat/ChatSession')
-const ChatTurn = service('chat/ChatTurn')
-mock.module('@tamery/ai/features', () => ({ ChatStream }))
-mock.module('~/modules/billing', () => ({ AiProviders }))
-mock.module('../../session', () => ({ ChatSession }))
-mock.module('../../turn', () => ({ ChatTurn }))
+import { ChatSession } from '../../session'
+import { ChatTurn } from '../../turn'
+
 const passThrough = os.middleware(({ next }) => next())
 mock.module('~/orpc', () => ({
   aiPermissionsMiddleware: passThrough,
@@ -26,27 +23,26 @@ let last: unknown = null
 let payer: unknown = {}
 const payFor = mock(() => Effect.sync(() => payer))
 const start = mock(() => Effect.succeed(null))
-mock.module('~/runtime', () => ({
-  runtime: ManagedRuntime.make(
-    Layer.mergeAll(
-      Layer.succeed(Db, {
-        query: {
-          chatsMessages: { findFirst: () => Effect.sync(() => last) },
-        },
-        transaction: (run: () => unknown) => run(),
-      } as never),
-      Layer.succeed(ChatStream, {
-        resume: () => Effect.succeed(null),
-      } as never),
-      Layer.succeed(AiProviders, { payFor } as never),
-      Layer.succeed(ChatSession, {
-        ensureChat: () => Effect.succeed({ compactAt: null }),
-        owned: () => Effect.succeed({ connectionResourceId: 'resource' }),
-      } as never),
-      Layer.succeed(ChatTurn, { start } as never)
-    )
-  ),
-}))
+const services = await ManagedRuntime.make(
+  Layer.mergeAll(
+    Layer.succeed(Db, {
+      query: {
+        chatsMessages: { findFirst: () => Effect.sync(() => last) },
+      },
+      transaction: (run: () => unknown) => run(),
+    } as never),
+    Layer.succeed(ChatStream, {
+      resume: () => Effect.succeed(null),
+    } as never),
+    Layer.succeed(AiProviders, { payFor } as never),
+    Layer.succeed(ChatSession, {
+      ensureChat: () => Effect.succeed({ compactAt: null }),
+      owned: () => Effect.succeed({ connectionResourceId: 'resource' }),
+    } as never),
+    Layer.succeed(ChatTurn, { start } as never),
+    permissions.layer({ ai: { chat: { use: true } } } as never)
+  )
+).context()
 
 const { attachStream } = await import('./attach-stream')
 
@@ -61,9 +57,7 @@ const attach = async (providerId?: string) => {
     },
     {
       context: {
-        'effect/context': await ManagedRuntime.make(
-          permissions.layer({ ai: { chat: { use: true } } } as never)
-        ).context(),
+        'effect/context': services,
         user: { id: 'member' },
       } as never,
     }

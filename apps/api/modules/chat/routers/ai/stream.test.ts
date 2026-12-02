@@ -1,28 +1,22 @@
+import '@orpc/effect/extensions/effect'
 import '@orpc/effect/extensions/schema'
 import { expect, mock, test } from 'bun:test'
 
 import { call, os } from '@orpc/server'
+import { ChatStream } from '@tamery/ai/features'
 import { PinnedProviderUnavailable } from '@tamery/shared/errors/chat'
-import { Context, Effect, Layer, ManagedRuntime } from 'effect'
+import { Effect, Layer, ManagedRuntime } from 'effect'
 
+import { AiProviders } from '~/modules/billing'
 import { permissions } from '~/orpc/permissions'
+import { BackgroundWork } from '~/platform/background'
 import { Db } from '~/platform/db'
 
-const service = (key: string) => Context.Service<never, never>()(key)
-const ChatStream = service('ai/ChatStream')
-const AiProviders = service('billing/AiProviders')
-const Attachments = service('chat/Attachments')
-const BackgroundWork = service('platform/BackgroundWork')
-const ChatPersist = service('chat/ChatPersist')
-const ChatSession = service('chat/ChatSession')
-const ChatTurn = service('chat/ChatTurn')
-mock.module('@tamery/ai/features', () => ({ ChatStream }))
-mock.module('~/modules/billing', () => ({ AiProviders }))
-mock.module('~/platform/background', () => ({ BackgroundWork }))
-mock.module('../../attachments', () => ({ Attachments }))
-mock.module('../../persist', () => ({ ChatPersist }))
-mock.module('../../session', () => ({ ChatSession }))
-mock.module('../../turn', () => ({ ChatTurn }))
+import { Attachments } from '../../attachments'
+import { ChatPersist } from '../../persist'
+import { ChatSession } from '../../session'
+import { ChatTurn } from '../../turn'
+
 const anyPayer = { name: 'any' }
 mock.module('~/orpc', () => ({
   aiPermissionsMiddleware: os.middleware(({ next }) => next()),
@@ -34,36 +28,36 @@ mock.module('~/orpc', () => ({
 
 let pinnedPayer: unknown = null
 const payFor = mock(() => Effect.sync(() => pinnedPayer))
-const noAnswer = async function* noAnswer() {}
-const start = mock(() => Effect.succeed(noAnswer()))
-mock.module('~/runtime', () => ({
-  runtime: ManagedRuntime.make(
-    Layer.mergeAll(
-      Layer.succeed(ChatStream, {
-        resume: () => Effect.succeed(null),
-      } as never),
-      Layer.succeed(AiProviders, { payFor } as never),
-      Layer.succeed(Attachments, {} as never),
-      Layer.succeed(BackgroundWork, {} as never),
-      Layer.succeed(ChatPersist, {} as never),
-      Layer.succeed(Db, {} as never),
-      Layer.succeed(ChatSession, {
-        ensureChat: () => Effect.succeed({}),
-      } as never),
-      Layer.succeed(ChatTurn, { start } as never)
-    )
-  ),
-}))
+const cancel = mock()
+const answer = () => new ReadableStream({ cancel })
+const start = mock(() => Effect.sync((): ReadableStream | null => answer()))
+const services = await ManagedRuntime.make(
+  Layer.mergeAll(
+    Layer.succeed(ChatStream, {
+      resume: () => Effect.succeed(null),
+    } as never),
+    Layer.succeed(AiProviders, { payFor } as never),
+    Layer.succeed(Attachments, {} as never),
+    Layer.succeed(BackgroundWork, {} as never),
+    Layer.succeed(ChatPersist, {} as never),
+    Layer.succeed(Db, {} as never),
+    Layer.succeed(ChatSession, {
+      ensureChat: () => Effect.succeed({}),
+    } as never),
+    Layer.succeed(ChatTurn, { start } as never),
+    permissions.layer({ ai: { chat: { use: true } } } as never)
+  )
+).context()
 
 const { stream } = await import('./stream')
 
-const send = async (
+const send = (
   providerId?: string,
   { aiProviders = [], subscription = null }: Record<string, unknown> = {}
 ) => {
   payFor.mockClear()
   start.mockClear()
-  const chunks = await call(
+  return call(
     stream,
     {
       chatId: '0190a000-0000-7000-8000-000000000001',
@@ -80,15 +74,12 @@ const send = async (
     {
       context: {
         aiProviders,
-        'effect/context': await ManagedRuntime.make(
-          permissions.layer({ ai: { chat: { use: true } } } as never)
-        ).context(),
+        'effect/context': services,
         subscription,
         user: { id: 'member' },
       } as never,
     }
   )
-  return Array.fromAsync(chunks)
 }
 
 const pinnedId = '0190a000-0000-7000-8000-000000000003'
@@ -139,4 +130,20 @@ test('a claim left by a dead instance gets the turn one more try, not a busy ans
   await send()
 
   expect(start).toHaveBeenCalledTimes(2)
+})
+
+test('a chat already answering refuses the send before any stream opens', async () => {
+  start
+    .mockImplementationOnce(() => Effect.succeed(null))
+    .mockImplementationOnce(() => Effect.succeed(null))
+
+  await expect(send()).rejects.toMatchObject({ code: 'CONFLICT' })
+})
+
+test('a client that leaves before the first chunk cancels the answer it was sent', async () => {
+  cancel.mockClear()
+  const answered = await send()
+
+  await answered.return?.()
+  expect(cancel).toHaveBeenCalledTimes(1)
 })

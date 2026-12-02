@@ -14,7 +14,6 @@ import { aiPermissionsMiddleware, orpc, paidAiMiddleware } from '~/orpc'
 import { requirePermissionMiddleware } from '~/orpc/permissions'
 import { BackgroundWork } from '~/platform/background'
 import { Db } from '~/platform/db'
-import { runtime } from '~/runtime'
 
 import { Attachments } from '../../attachments'
 import { FailedAgents, namedAgents } from '../../failed-agents'
@@ -101,110 +100,99 @@ export const stream = orpc
     [ModelUnavailable.code]: ModelUnavailable,
   })
   .use(paidAiMiddleware)
-  .handler(async function* streamHandler({ context, errors, input }) {
-    const answer = await runtime.runPromise(
-      Effect.gen(function* answerTurn() {
-        const messages = yield* Effect.tryPromise(() =>
-          validateUIMessages<AppUIMessage>({ messages: input.messages })
-        ).pipe(Effect.catch(() => Effect.fail(errors.BAD_REQUEST())))
+  .effect(function* streamHandler({ context, errors, input }) {
+    const messages = yield* Effect.tryPromise(() =>
+      validateUIMessages<AppUIMessage>({ messages: input.messages })
+    ).pipe(Effect.catch(() => Effect.fail(errors.BAD_REQUEST())))
 
-        const turn = messages.at(-1)
-        if (!turn || turn.role === 'system') {
-          return yield* Effect.fail(errors.BAD_REQUEST())
-        }
+    const turn = messages.at(-1)
+    if (!turn || turn.role === 'system') {
+      return yield* Effect.fail(errors.BAD_REQUEST())
+    }
 
-        const chatSession = yield* ChatSession
-        const chat = yield* chatSession.ensureChat({
-          chatId: input.chatId,
-          connectionResourceId: input.connectionResourceId,
-          subagent: input.subagent,
-          userId: context.user.id,
-        })
-        const attachmentsError = yield* getAttachmentsError(input.chatId, turn)
-        if (attachmentsError) {
-          return yield* Effect.fail(errors[attachmentsError]())
-        }
+    const chatSession = yield* ChatSession
+    const chat = yield* chatSession.ensureChat({
+      chatId: input.chatId,
+      connectionResourceId: input.connectionResourceId,
+      subagent: input.subagent,
+      userId: context.user.id,
+    })
+    const attachmentsError = yield* getAttachmentsError(input.chatId, turn)
+    if (attachmentsError) {
+      return yield* Effect.fail(errors[attachmentsError]())
+    }
 
-        const background = yield* BackgroundWork
-        const persist = yield* ChatPersist
-        const attachments = yield* Attachments
-        const chatTurn = yield* ChatTurn
-        const chatStream = yield* ChatStream
-        const db = yield* Db
-        const owner = { chatId: input.chatId, userId: context.user.id }
-        const failed = namedAgents(context.aiProviders, input.failedProviders)
-        const aiProviders = yield* AiProviders
-        const payer = input.providerId
-          ? yield* aiProviders.payFor(context, input.providerId)
-          : context.payer
-        if (!payer) {
-          return yield* Effect.fail(getUnpaidError(context, input.providerId))
-        }
-        const since = new Date()
-        for (const agent of failed) {
-          yield* background.fork(
-            aiProviders.recordStatus(
-              context.user.id,
-              agent.id,
-              agent.status,
-              since
-            )
+    const background = yield* BackgroundWork
+    const persist = yield* ChatPersist
+    const attachments = yield* Attachments
+    const chatTurn = yield* ChatTurn
+    const chatStream = yield* ChatStream
+    const db = yield* Db
+    const owner = { chatId: input.chatId, userId: context.user.id }
+    const failed = namedAgents(context.aiProviders, input.failedProviders)
+    const aiProviders = yield* AiProviders
+    const payer = input.providerId
+      ? yield* aiProviders.payFor(context, input.providerId)
+      : context.payer
+    if (!payer) {
+      return yield* Effect.fail(getUnpaidError(context, input.providerId))
+    }
+    const since = new Date()
+    for (const agent of failed) {
+      yield* background.fork(
+        aiProviders.recordStatus(context.user.id, agent.id, agent.status, since)
+      )
+    }
+    const startTurn = Effect.suspend(() =>
+      chatTurn.start({
+        ...owner,
+        failedProviders: failed,
+        localTools: input.localTools,
+        chat: {
+          ...chat,
+          compactAt: chat.compactAt ?? context.user.chatCompactAt ?? null,
+        },
+        payer,
+        persistTurn: Effect.gen(function* persistTurn() {
+          if (turn.role !== 'user') {
+            const accepted = yield* persist.persistToolOutputs({
+              ...owner,
+              message: turn,
+            })
+            return accepted
+              ? undefined
+              : yield* Effect.fail(errors.BAD_REQUEST())
+          }
+          const stored = yield* attachments.store(input.chatId, turn)
+          // WARN(race): Truncate and store commit together: a failure in between would delete the old turn on every device and store no new one.
+          const publish = yield* db.transaction(() =>
+            Effect.all([
+              persist.truncateFrom({ ...owner, messageId: turn.id }),
+              // WARN(security): A user turn's metadata is the server's: `stopped` and `provider` steer later turns, so the window's copy is dropped.
+              persist.persistMessage({
+                ...owner,
+                message: omit(stored.message, ['metadata']),
+              }),
+            ])
           )
-        }
-        const startTurn = Effect.suspend(() =>
-          chatTurn.start({
-            ...owner,
-            failedProviders: failed,
-            localTools: input.localTools,
-            chat: {
-              ...chat,
-              compactAt: chat.compactAt ?? context.user.chatCompactAt ?? null,
-            },
-            payer,
-            persistTurn: Effect.gen(function* persistTurn() {
-              if (turn.role !== 'user') {
-                const accepted = yield* persist.persistToolOutputs({
-                  ...owner,
-                  message: turn,
-                })
-                return accepted
-                  ? undefined
-                  : yield* Effect.fail(errors.BAD_REQUEST())
-              }
-              const stored = yield* attachments.store(input.chatId, turn)
-              // WARN(race): Truncate and store commit together: a failure in between would delete the old turn on every device and store no new one.
-              const publish = yield* db.transaction(() =>
-                Effect.all([
-                  persist.truncateFrom({ ...owner, messageId: turn.id }),
-                  // WARN(security): A user turn's metadata is the server's: `stopped` and `provider` steer later turns, so the window's copy is dropped.
-                  persist.persistMessage({
-                    ...owner,
-                    message: omit(stored.message, ['metadata']),
-                  }),
-                ])
-              )
-              yield* Effect.all(publish, { discard: true })
-              yield* background.fork(stored.copy)
-            }),
-            settings: input,
-          })
-        )
-        const started = yield* startTurn
-        if (started) {
-          return started
-        }
-        // WARN(race): Another chat's message to a chat that is answering is refused, never joined: its sender would read someone else's answer as the reply.
-        if (turn.role === 'user' && isRelayed(turn)) {
-          return yield* Effect.fail(errors.CONFLICT())
-        }
-        // WARN(race): A claim left by a dead instance is gone once `resume` finds no stream, so the turn gets one more try.
-        return (
-          (yield* chatStream.resume(input.chatId)) ??
-          (yield* startTurn) ??
-          (yield* Effect.fail(errors.CONFLICT()))
-        )
+          yield* Effect.all(publish, { discard: true })
+          yield* background.fork(stored.copy)
+        }),
+        settings: input,
       })
     )
-
-    yield* answer
+    const started = yield* startTurn
+    if (started) {
+      return started.values()
+    }
+    // WARN(race): Another chat's message to a chat that is answering is refused, never joined: its sender would read someone else's answer as the reply.
+    if (turn.role === 'user' && isRelayed(turn)) {
+      return yield* Effect.fail(errors.CONFLICT())
+    }
+    // WARN(race): A claim left by a dead instance is gone once `resume` finds no stream, so the turn gets one more try.
+    const answer =
+      (yield* chatStream.resume(input.chatId)) ??
+      (yield* startTurn) ??
+      (yield* Effect.fail(errors.CONFLICT()))
+    return answer.values()
   })
