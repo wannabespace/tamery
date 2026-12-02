@@ -1,10 +1,10 @@
-import { catchORPCErrorCode, createEffectClient } from '@orpc/effect'
 import { DriverErrorSchema } from '@tamery/connection/errors/errors'
 import type { QueryOutcome } from '@tamery/connection/queries/executor'
 import { describeConnectionString } from '@tamery/connection/utils'
+import type { DriverFailed } from '@tamery/query-proxy/errors'
 import type { Dialect } from '@tamery/shared/enums/connection-type'
 import { toError } from '@tamery/shared/utils'
-import { Context, Effect, Layer, Schema } from 'effect'
+import { Context, Effect, Layer, Predicate, Schema } from 'effect'
 
 import { getCollections } from '~/core/collections'
 import { fetchingConfig } from '~/core/connection/fetching-config'
@@ -18,7 +18,7 @@ import {
   getMachineRouteById,
   THIS_COMPUTER,
 } from '~/core/runtime/machine/pairing'
-import { orpcProxy } from '~/lib/orpc'
+import { catchProxyUnreachable, proxy } from '~/lib/proxy-client'
 
 import { QueryNotSent } from './errors'
 
@@ -32,8 +32,6 @@ export interface DialectOptions {
   txId?: string
   log?: (entry: QueryLogEntry) => QueryLogFinish
 }
-
-const cloudQuery = createEffectClient(orpcProxy).query
 
 const getCloudProxyInput = (options: DialectOptions) => {
   if (options.resourceId) {
@@ -85,9 +83,7 @@ const resolveTransport = (dialect: Dialect, options: DialectOptions) =>
       return {
         input: { connectionId, resourceName: resource?.name ?? null },
         kind: 'proxy' as const,
-        proxy: createEffectClient(machine.client(machineRoute.pairing)).query[
-          dialect
-        ],
+        proxy: machine.client(machineRoute.pairing).query[dialect],
       }
     }
 
@@ -99,7 +95,7 @@ const resolveTransport = (dialect: Dialect, options: DialectOptions) =>
     return {
       input: getCloudProxyInput(options),
       kind: 'proxy' as const,
-      proxy: cloudQuery[dialect],
+      proxy: proxy.query[dialect],
     }
   })
 
@@ -116,16 +112,12 @@ export const fromDesktop = <A>(call: () => Promise<QueryOutcome<A>>) =>
     )
   )
 
-// WARN(sync): Matches `@tamery/query-proxy`, which sends a driver failure as `INTERNAL_SERVER_ERROR` with the encoded `DriverError` in `data`.
 export const fromServer = <A, E>(call: Effect.Effect<A, E>) =>
-  call.pipe(
-    catchORPCErrorCode('INTERNAL_SERVER_ERROR', (failure) =>
-      decodeFailure(failure.data).pipe(
-        Effect.matchEffect({
-          onFailure: () => Effect.fail(failure),
-          onSuccess: Effect.fail,
-        })
-      )
+  catchProxyUnreachable(call).pipe(
+    Effect.catchIf(
+      (failed): failed is Extract<E, DriverFailed> =>
+        Predicate.isTagged(failed, 'DriverFailed'),
+      (failed) => Effect.fail(failed.failure)
     )
   )
 
