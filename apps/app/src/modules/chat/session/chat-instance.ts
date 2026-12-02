@@ -215,7 +215,10 @@ export const getChatInstance = memoize(
                       abortSignal,
                       chatId: data.chatId,
                       connectionResourceId: data.connectionResourceId,
-                      fallBack: () => tryFrom(index + 1),
+                      fallBack: (failure) =>
+                        provider.id === chatProviderPinsValue.get()[data.chatId]
+                          ? Effect.fail(failure)
+                          : tryFrom(index + 1),
                       fresh:
                         trigger === 'regenerate-message' ||
                         messageId !== undefined,

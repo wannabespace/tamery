@@ -1,0 +1,30 @@
+import { expect, it } from 'bun:test'
+
+import type { AppUIMessage } from './message'
+import { mergeMessages } from './message'
+
+const message = (id: string, role: AppUIMessage['role'] = 'user') => ({
+  id,
+  parts: [{ text: id, type: 'text' as const }],
+  role,
+})
+
+const ids = (messages: AppUIMessage[]) => messages.map(({ id }) => id)
+
+it('keeps a live message the server never stored where it was sent', () => {
+  const stored = [message('q1'), message('a1', 'assistant'), message('q2')]
+  expect(
+    ids(mergeMessages(stored, [message('refused'), ...stored.slice(2)]))
+  ).toEqual(['q1', 'a1', 'refused', 'q2'])
+})
+
+it('puts live messages newer than every stored one last', () => {
+  expect(
+    ids(
+      mergeMessages(
+        [message('q1')],
+        [message('q2'), message('a2', 'assistant')]
+      )
+    )
+  ).toEqual(['q1', 'q2', 'a2'])
+})

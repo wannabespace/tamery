@@ -11,7 +11,7 @@ import { cn } from '@tamery/ui/lib/utils'
 import { focusManager, useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
-import { useEffect, useEffectEvent, useRef } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 
 import {
   getProviderName,
@@ -20,6 +20,7 @@ import {
 import { refreshAi } from '~/core/settings/refresh-ai'
 import type { AiProvider, ChatBlock } from '~/core/user/ai-providers'
 import {
+  aiProvidersQueryOptions,
   getChatBlock,
   getChatWriters,
   useAiProviders,
@@ -53,6 +54,9 @@ const BLOCKS = {
     title: 'This month’s AI budget is used',
   },
 } as const
+
+const RECHECK_EVERY = 3000
+const RECHECK_FOR = 30_000
 
 export const useChatAccess = () => {
   const { aiProviders, isLoading } = useAiProviders()
@@ -89,11 +93,13 @@ export const ChatBlocked = ({
   isActive = false,
   message,
   onUnblock,
+  onUseAnyProvider,
 }: {
   block: ChatBlock
   isActive?: boolean
   message?: string
   onUnblock?: () => void
+  onUseAnyProvider?: () => void
 }) => {
   const copy = BLOCKS[block]
   const where = message ? 'error' : 'composer'
@@ -104,16 +110,23 @@ export const ChatBlocked = ({
     posthog.capture('ai_chat_blocked_shown', { block, where })
   }, [block, where])
 
-  // WARN(contract): Checkout and the add-provider flow can finish in another window; coming back refetches who can answer, so the state clears with no reload.
+  const [checkedAt, setCheckedAt] = useState(() => Date.now())
+  // WARN(race): Checkout finishes in another window and pays by webhook, often after the return; who can answer is rechecked for a while, so the state clears with no reload.
   useEffect(
     () =>
       focusManager.subscribe((isFocused) => {
         if (isFocused) {
+          setCheckedAt(Date.now())
           void refreshAccess()
         }
       }),
     []
   )
+  useQuery({
+    ...aiProvidersQueryOptions,
+    refetchInterval: () =>
+      Date.now() - checkedAt < RECHECK_FOR ? RECHECK_EVERY : false,
+  })
 
   // WARN(contract): A send refused while blocked is stale once the chat can answer, so it clears as this state goes.
   const unblock = useEffectEvent(() => onUnblock?.())
@@ -137,7 +150,10 @@ export const ChatBlocked = ({
         </AlertTitle>
         {!message && <AlertDescription>{copy.description}</AlertDescription>}
         {/* WARN(engine): Kit `AlertAction` leaves room for one `xs` button, so two sit here under the text. */}
-        <div ref={actions} className="col-start-2 mt-1.5 flex gap-1.5">
+        <div
+          ref={actions}
+          className="col-start-2 mt-1.5 flex flex-wrap gap-1.5"
+        >
           <Button
             size="xs"
             render={
@@ -168,6 +184,11 @@ export const ChatBlocked = ({
           >
             Add provider
           </Button>
+          {onUseAnyProvider && (
+            <Button size="xs" variant="outline" onClick={onUseAnyProvider}>
+              Use any provider
+            </Button>
+          )}
         </div>
       </Alert>
     </div>

@@ -58,13 +58,15 @@ export const sendToAgent = Effect.fn(function* sendToAgent({
   ...turn
 }: AgentTurn & {
   abortSignal: AbortSignal | undefined
-  fallBack: () => Effect.Effect<ReadableStream<UIMessageChunk>, unknown>
+  fallBack: (
+    failure: unknown
+  ) => Effect.Effect<ReadableStream<UIMessageChunk>, unknown>
   fresh: boolean
   message: AppUIMessage
 }) {
   const acp = window.electron?.acp
   if (!acp) {
-    return yield* fallBack()
+    return yield* fallBack(new Error('This window cannot start agents.'))
   }
   const { provider } = turn
   const chunks = createAcpChunks()
@@ -110,10 +112,10 @@ export const sendToAgent = Effect.fn(function* sendToAgent({
         }
       })
       abortSignal?.addEventListener('abort', stop, { once: true })
-      const fellBack = Effect.gen(function* fellBack() {
+      const fellBack = Effect.fn(function* fellBack(failure: unknown) {
         stopListening?.()
+        const next = yield* fallBack(failure)
         posthog.capture('ai_provider_fell_back', { from: 'agent' })
-        const next = yield* fallBack()
         yield* Stream.fromReadableStream({
           evaluate: () => next,
           onError: (error) => error,
@@ -157,7 +159,9 @@ export const sendToAgent = Effect.fn(function* sendToAgent({
           if (Result.isSuccess(spoke) || !live) {
             return
           }
-          const outcome = answered ? spoke : yield* Effect.result(fellBack)
+          const outcome = answered
+            ? spoke
+            : yield* Effect.result(fellBack(spoke.failure))
           if (Result.isFailure(outcome)) {
             controller.error(outcome.failure)
           }

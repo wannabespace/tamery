@@ -66,7 +66,7 @@ In the desktop app, a new chat can also run on a coding agent you already use, s
 
 ### Long chats
 
-The circle next to the model shows how close the chat is to being summarized. Click it to see the tokens, what the chat has cost so far, **Compact now** and **Compact at**. When a chat's context reaches its **Compact at** threshold, its earlier messages are summarized before your next one is answered, so the agent keeps the facts and SQL it found without rereading the whole chat. A line in the chat marks where the summary ends, and your newest exchange always stays whole. **/compact** summarizes on demand.
+The circle next to the model shows how close the chat is to being summarized. Click it to see the tokens, what the chat has cost so far, **Compact now** and **Compact at**. When a chat's context reaches its **Compact at** threshold, its earlier messages are summarized before your next one is answered, so the agent keeps the facts and SQL it found without rereading the whole chat. A line in the chat marks where the summary ends, and your newest exchange always stays whole. **/compact** summarizes on demand, and says so when there is nothing before your newest message to summarize yet.
 
 **Compact at** is a number of tokens, from 50K up to 80% of the model's window, so the answer and its tool steps still fit. Type it the way you'd say it: `60k`, `1m`, `60,000`, a plain `60` (read as 60K) or, in a chat, a percentage of the model's window like `60%`. While you type, the **tokens** label changes to what will be saved, like `= 60,000 tokens`. Leave it empty to follow your default, **Compact at** in **Settings → AI**, which compacts at 80% of the window until you set it and takes tokens only. A value outside the range shows why when you leave the field or press **Enter**, and isn't saved. A lower threshold keeps each answer cheaper and faster; a higher one lets the model read more of the chat before it is summarized. The threshold belongs to the chat, on every device, and a model with a smaller window compacts at its own limit.
 
@@ -139,6 +139,8 @@ Type **/** at the start of a message for commands. Picking one writes it in the 
 | **/retry**   | Asks your last message again      |
 | **/copy**    | Copies the last answer            |
 | **/compact** | Summarizes the chat so far        |
+
+**/retry** and **/compact** run only once the agent finishes its answer.
 
 On desktop, and in the web app on a connection that runs on a [machine](/cli/overview), the same menu lists your own agent skills and commands from that computer, read from `~/.claude/skills`, `~/.claude/commands`, `~/.agents/skills` and `~/.codex/skills`, each as **/skill:** and its name, so a skill never looks like one of the commands above. Picking one sends its instructions with your message; they never let a change skip **Run**. A file over 32 KB is left out.
 

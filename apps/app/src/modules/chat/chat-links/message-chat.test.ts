@@ -67,13 +67,29 @@ mock.module('~/lib/posthog', () => ({ posthog: { capture: () => {} } }))
 mock.module('../session/message-parts', () => ({ messageParts: mock() }))
 const sent: AppUIMessage[] = []
 let finish: ((event: unknown) => void) | null = null
+let refusesSend = false
+const instance = {
+  onStatus: null as (() => void) | null,
+  sendMessage: (message: AppUIMessage) => {
+    sent.push(message)
+    if (refusesSend) {
+      finish?.({ isAbort: false, isError: true, message: { parts: [] } })
+    } else {
+      instance.status = 'streaming'
+      instance.onStatus?.()
+    }
+    return Promise.resolve()
+  },
+  status: 'ready',
+  '~registerStatusCallback': (onChange: () => void) => {
+    instance.onStatus = onChange
+    return () => {
+      instance.onStatus = null
+    }
+  },
+}
 mock.module('../session/chat-instance', () => ({
-  getChatInstance: () => ({
-    sendMessage: (message: AppUIMessage) => {
-      sent.push(message)
-      return Promise.resolve()
-    },
-  }),
+  getChatInstance: () => instance,
   onChatFinish: (_chatId: string, listener: (event: unknown) => void) => {
     finish = listener
     return () => {
@@ -113,6 +129,8 @@ const send = (chatId: string, { calls = 1, wait = false } = {}) =>
 beforeEach(() => {
   sent.length = 0
   targetStatus = 'done'
+  refusesSend = false
+  instance.status = 'ready'
 })
 
 test('the message reaches the other chat marked as from this chat', async () => {
@@ -125,6 +143,15 @@ test('the message reaches the other chat marked as from this chat', async () => 
     { data: { chatId: 'sender', title: 'Orders' }, type: 'data-sender' },
     { text: 'Count invoices', type: 'text' },
   ])
+})
+
+test('a message the other chat refuses reads as failed, never as working', async () => {
+  refusesSend = true
+  expect(await send('target')).toEqual({
+    answer: null,
+    chatId: 'target',
+    status: 'failed',
+  })
 })
 
 test('a chat reaches neither itself, a subagent nor a chat out of reach', async () => {

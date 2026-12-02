@@ -90,7 +90,7 @@ mock.module('~/lib/orpc', () => ({
   },
 }))
 const sentToAgent: {
-  fallBack: () => Effect.Effect<unknown, unknown>
+  fallBack: (failure: unknown) => Effect.Effect<unknown, unknown>
   fresh: boolean
   provider: { id: string }
 }[] = []
@@ -177,11 +177,26 @@ test("an agent that can't answer hands the same turn to the server, naming itsel
     messages: [asked],
     trigger: 'submit-message',
   })
-  await Effect.runPromise(sentToAgent[0]?.fallBack() ?? Effect.void)
+  await Effect.runPromise(sentToAgent[0]?.fallBack(null) ?? Effect.void)
 
   expect(streamed).toEqual([
     expect.objectContaining({ fellBackFrom: ['agent-row'] }),
   ])
+})
+
+test('an agent the chat is pinned to keeps its own error instead of falling back', async () => {
+  pins = { 'agent-pinned': 'agent-row' }
+  await transportOf('agent-pinned').sendMessages({
+    messages: [asked],
+    trigger: 'submit-message',
+  })
+  const failure = new Error('Not signed in')
+  const outcome = await Effect.runPromise(
+    Effect.flip(sentToAgent[0]?.fallBack(failure) ?? Effect.void)
+  )
+
+  expect(outcome).toBe(failure)
+  expect(streamed).toHaveLength(0)
 })
 
 test('an agent from another computer, or one turned off, keeps the turn on the server', async () => {

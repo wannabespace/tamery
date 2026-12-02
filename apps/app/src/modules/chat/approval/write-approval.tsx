@@ -43,6 +43,7 @@ export const WriteApproval = ({
     queryFn: () => runtime.runPromise(agentDatabase.prepareWrite(input)),
     queryKey: ['agent-write-prepare', toolCallId],
     retry: false,
+    throwOnError: false,
     staleTime: Infinity,
   })
   const destructive = write?.kind === 'destructive'

@@ -54,6 +54,7 @@ test('the block names what is missing from the Tamery row', () => {
   expect(getChatBlock([tamery('needs-plan')])).toBe('needs-plan')
   expect(getChatBlock([tamery('limited')])).toBe('spent')
   expect(getChatBlock([{ ...tamery(null), enabled: false }])).toBe('off')
+  expect(getChatBlock([{ ...tamery('limited'), enabled: false }])).toBe('off')
 })
 
 test('a refused chat, a spent budget and no provider block the chat; other errors do not', () => {

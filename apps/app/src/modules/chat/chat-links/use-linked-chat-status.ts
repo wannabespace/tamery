@@ -45,8 +45,8 @@ export const useLinkedChatStatus = (
     [chat.id]
   )
   const isLive = live === 'submitted' || live === 'streaming'
-  const last =
-    mergeMessages(messagesFromPartRows(rows), instance.messages).at(-1) ?? null
+  const messages = mergeMessages(messagesFromPartRows(rows), instance.messages)
+  const last = messages.at(-1)
   const input = { chatId: chat.id }
   const { data: runsElsewhere } = useQuery(
     orpc.ai.chatRunning.queryOptions({
@@ -58,7 +58,7 @@ export const useLinkedChatStatus = (
   )
   return getChatStatus({
     errored: live === 'error',
-    last,
+    messages,
     running:
       isLive ||
       (runsElsewhere ?? (last?.role === 'user' && !last.metadata?.stopped)),

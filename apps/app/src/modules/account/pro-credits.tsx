@@ -33,10 +33,14 @@ export const ProCredits = () => {
         </SettingsRow>
         <SettingsRow
           title="Credits"
-          description="Spent once the included amount is used. They never expire."
+          description={
+            data.balance < 0
+              ? 'Below zero: a request ran past your credits. AI stays off until a top-up covers it.'
+              : 'Spent once the included amount is used. They never expire.'
+          }
         >
           <span className="text-sm font-medium tabular-nums">
-            {formatDollars(Math.max(0, data.balance))}
+            {formatDollars(data.balance)}
           </span>
         </SettingsRow>
       </SettingsGroup>

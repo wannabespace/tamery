@@ -90,14 +90,20 @@ export const mergeMessages = (
   live: AppUIMessage[]
 ): AppUIMessage[] => {
   const liveById = new Map(live.map((message) => [message.id, message]))
-  const persistedIds = new Set(persisted.map((message) => message.id))
-  return [
-    ...persisted.map((message) => {
-      const current = liveById.get(message.id)
-      return current && current.parts.length >= message.parts.length
-        ? { ...current, metadata: { ...message.metadata, ...current.metadata } }
-        : message
-    }),
-    ...live.filter((message) => !persistedIds.has(message.id)),
-  ]
+  const merged = persisted.map((message) => {
+    const current = liveById.get(message.id)
+    return current && current.parts.length >= message.parts.length
+      ? { ...current, metadata: { ...message.metadata, ...current.metadata } }
+      : message
+  })
+  let next = merged.length
+  for (const message of live.toReversed()) {
+    const index = merged.findIndex(({ id }) => id === message.id)
+    if (index === -1) {
+      merged.splice(next, 0, message)
+    } else {
+      next = index
+    }
+  }
+  return merged
 }

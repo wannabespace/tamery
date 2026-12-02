@@ -29,7 +29,7 @@ const pending: AppUIMessage = {
 const status = (
   last: AppUIMessage | null,
   { errored = false, running = false } = {}
-) => getChatStatus({ errored, last, running })
+) => getChatStatus({ errored, messages: last ? [last] : [], running })
 
 test('a live turn is running whatever the transcript says', () => {
   expect(status(asked, { running: true })).toBe('running')
@@ -49,4 +49,12 @@ test('a stopped turn is stopped, an answered one done', () => {
   expect(status({ ...asked, metadata: { stopped: true } })).toBe('stopped')
   expect(status(answer)).toBe('done')
   expect(status(null)).toBe('done')
+})
+
+test('a turn stopped after the answer began is stopped, not done or waiting', () => {
+  const stopped = { ...asked, metadata: { stopped: true } }
+  const of = (last: AppUIMessage) =>
+    getChatStatus({ errored: false, messages: [stopped, last], running: false })
+  expect(of(answer)).toBe('stopped')
+  expect(of(pending)).toBe('stopped')
 })

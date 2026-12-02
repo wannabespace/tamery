@@ -5,7 +5,7 @@ import { isRelayed } from '@tamery/ai/message'
 import { chatEffort } from '@tamery/ai/models'
 import { MAX_AI_PROVIDERS } from '@tamery/shared/ai-provider'
 import { parseAttachmentRef } from '@tamery/shared/attachments'
-import { AiBudgetSpent } from '@tamery/shared/errors/billing'
+import { AiBudgetSpent, NoAiProvider } from '@tamery/shared/errors/billing'
 import { ModelUnavailable } from '@tamery/shared/errors/chat'
 import { validateUIMessages } from 'ai'
 import { Effect, Schema } from 'effect'
@@ -131,12 +131,13 @@ export const stream = orpc
         const payer = pinned
           ? yield* aiProviders.payFor({ ...context, aiProviders: [pinned] })
           : context.payer
-        if (!payer) {
+        if (!payer && pinned?.kind === 'tamery') {
           return yield* Effect.fail(
-            pinned?.kind === 'tamery'
-              ? new AiBudgetSpent()
-              : new ModelUnavailable()
+            context.subscription ? new AiBudgetSpent() : new NoAiProvider()
           )
+        }
+        if (!payer) {
+          return yield* Effect.fail(new ModelUnavailable())
         }
         const since = new Date()
         for (const agent of failed) {

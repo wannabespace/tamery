@@ -44,11 +44,11 @@ export const getChatWriters = (
   })
 
 export const getChatBlock = (providers: AiProvider[]): ChatBlock => {
-  const status = providers.find(({ kind }) => kind === 'tamery')?.status
-  if (status === 'needs-plan') {
+  const tamery = providers.find(({ kind }) => kind === 'tamery')
+  if (tamery?.status === 'needs-plan') {
     return 'needs-plan'
   }
-  return status === 'limited' ? 'spent' : 'off'
+  return tamery?.enabled && tamery.status === 'limited' ? 'spent' : 'off'
 }
 
 // WARN(contract): Every chat procedure checks only `ai.chat.use`, so a chat's FORBIDDEN means no plan and no provider of the user's own.

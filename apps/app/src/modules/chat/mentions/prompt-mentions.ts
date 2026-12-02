@@ -14,7 +14,7 @@ import { posthog } from '~/lib/posthog'
 
 import { chatTab } from '../tab'
 import { useLocalSkills } from './local-skills'
-import { escapeRegExp } from './mention-text'
+import { mentionedIn } from './mention-label'
 import type { ChatCommand } from './slash-commands'
 import { COMMANDS } from './slash-commands'
 
@@ -118,11 +118,6 @@ const resourceSuggestion = (
         : `@${item.name}`,
   },
 })
-
-const mentionedIn = (text: string, label: string) =>
-  new RegExp(`(?:^|\\s)${escapeRegExp(label)}(?=$|[\\s.,;:!?)])`, 'u').test(
-    text
-  )
 
 const triggerAt = (text: string, caret: number): Trigger | null => {
   const before = text.slice(0, caret)

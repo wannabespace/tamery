@@ -4,7 +4,11 @@ import { ApiConfig } from '~/platform/config'
 import { services } from '~/runtime'
 
 const accountOrigin = new URL(Context.get(services, ApiConfig).MAIN_URL).origin
-const DESTINATION_PATHS = new Set(['/account', '/account/billing'])
+const DESTINATION_PATHS = new Set([
+  '/account',
+  '/account/billing',
+  '/account/credits',
+])
 
 const isBillingDestination = (value: string) => {
   const url = URL.parse(value)
