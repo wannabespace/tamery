@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test'
 
 import type { AppUIMessage } from '@tamery/ai/message'
 
-import { getKeptParts } from './mention-label'
+import { getKeptParts, splitMentions, withoutRepicked } from './mention-label'
 
 const parts: AppUIMessage['parts'] = [
   { text: 'compare @orders with @customers via /skill:audit', type: 'text' },
@@ -46,4 +46,28 @@ test('an edit naming every mention keeps them all', () => {
   expect(
     getKeptParts(parts, 'compare @orders, @customers with /skill:audit')
   ).toStrictEqual(parts.slice(1))
+})
+
+test('an edit that picks another @orders replaces the old one instead of sending both', () => {
+  const archived: AppUIMessage['parts'][number] = {
+    data: {
+      connectionId: 'connection',
+      definition: null,
+      resource: null,
+      schema: 'archive',
+      table: 'orders',
+    },
+    type: 'data-table',
+  }
+  const kept = getKeptParts(parts, 'count @orders')
+
+  expect(withoutRepicked(kept, [archived])).toStrictEqual(parts.slice(1, 2))
+})
+
+test('a label inside a longer word is no mention', () => {
+  expect(splitMentions('ops@prod.example.com and @prod.', ['@prod'])).toEqual([
+    { isMention: false, text: 'ops@prod.example.com and ' },
+    { isMention: true, text: '@prod' },
+    { isMention: false, text: '.' },
+  ])
 })

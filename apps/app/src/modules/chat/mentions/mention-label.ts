@@ -1,14 +1,29 @@
 import type { AppUIMessage } from '@tamery/ai/message'
 
-export const escapeRegExp = (text: string) =>
+const escapeRegExp = (text: string) =>
   text.replaceAll(/[$()*+.?[\\\]^{|}]/gu, '\\$&')
 
-export const mentionedIn = (text: string, label: string) =>
-  new RegExp(`(?:^|\\s)${escapeRegExp(label)}(?=$|[\\s.,;:!?)])`, 'u').test(
-    text
+const mentionPattern = (labels: string[]) =>
+  new RegExp(
+    `(?<=^|\\s)(${labels.map(escapeRegExp).join('|')})(?=$|[\\s.,;:!?)])`,
+    'u'
   )
 
-const getLabels = (part: AppUIMessage['parts'][number]) => {
+export const mentionedIn = (text: string, label: string) =>
+  text.includes(label) && mentionPattern([label]).test(text)
+
+export const splitMentions = (text: string, labels: string[]) => {
+  const sorted = [...new Set(labels)].toSorted((a, b) => b.length - a.length)
+  if (sorted.length === 0) {
+    return [{ isMention: false, text }]
+  }
+  return text
+    .split(mentionPattern(sorted))
+    .map((part, index) => ({ isMention: index % 2 === 1, text: part }))
+    .filter((part) => part.text)
+}
+
+export const getLabels = (part: AppUIMessage['parts'][number]) => {
   switch (part.type) {
     case 'data-chat': {
       return [`@${part.data.title}`]
@@ -35,3 +50,15 @@ export const getKeptParts = (parts: AppUIMessage['parts'], text: string) =>
       ? labels.some((label) => mentionedIn(text, label))
       : part.type !== 'text'
   })
+
+// WARN(contract): Two things can share a label (`@orders` in two schemas), so a fresh pick replaces the old part under its label.
+export const withoutRepicked = (
+  kept: AppUIMessage['parts'],
+  added: AppUIMessage['parts']
+) => {
+  const picked = new Set(added.flatMap((part) => getLabels(part) ?? []))
+  return kept.filter((part) => {
+    const [label] = getLabels(part) ?? []
+    return !label || !picked.has(label)
+  })
+}

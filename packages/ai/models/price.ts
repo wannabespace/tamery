@@ -2,15 +2,14 @@ import type { LanguageModelUsage } from 'ai'
 import { Effect, Option, Schema } from 'effect'
 import { memoize } from 'memoza'
 
-const PRICES_MAX_AGE_MS = 24 * 60 * 60 * 1000
-const PRICES_STALE_MS = 7 * PRICES_MAX_AGE_MS
-const PRICES_TIMEOUT_MS = 10_000
+const DAY_MS = 24 * 60 * 60 * 1000
+export const FETCH_TIMEOUT_MS = 10_000
 
-const pricesCache = (name: string) => ({
-  maxAge: PRICES_MAX_AGE_MS,
+export const dailyCache = (name: string) => ({
+  maxAge: DAY_MS,
   onError: (error: unknown) =>
-    Effect.runFork(Effect.logWarning(`${name} prices refresh failed`, error)),
-  stale: PRICES_STALE_MS,
+    Effect.runFork(Effect.logWarning(`${name} refresh failed`, error)),
+  stale: 7 * DAY_MS,
 })
 
 const LITELLM_PRICES_URL =
@@ -18,7 +17,7 @@ const LITELLM_PRICES_URL =
 
 export const fetchPrices = memoize(async () => {
   const response = await fetch(LITELLM_PRICES_URL, {
-    signal: AbortSignal.timeout(PRICES_TIMEOUT_MS),
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
   })
   if (!response.ok) {
     throw new Error(`LiteLLM prices fetch failed: ${response.status}`)
@@ -34,7 +33,7 @@ export const fetchPrices = memoize(async () => {
       }
     >
   >
-}, pricesCache('LiteLLM'))
+}, dailyCache('LiteLLM prices'))
 
 const OPENROUTER_MODELS_URL = 'https://openrouter.ai/api/v1/models'
 
@@ -84,14 +83,14 @@ const decodeCreated = Schema.decodeUnknownOption(Schema.Number)
 
 export const fetchOpenRouterPrices = memoize(async () => {
   const response = await fetch(OPENROUTER_MODELS_URL, {
-    signal: AbortSignal.timeout(PRICES_TIMEOUT_MS),
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
   })
   if (!response.ok) {
     throw new Error(`OpenRouter models fetch failed: ${response.status}`)
   }
   const { data } = decodeOpenRouterModels(await response.json())
   return new Map(data.map((model) => [model.id, model]))
-}, pricesCache('OpenRouter'))
+}, dailyCache('OpenRouter prices'))
 
 const WEEKDAYS = [
   'sunday',
@@ -111,7 +110,7 @@ const activePricing = (
 ) => {
   const now = at.getUTCHours() * 100 + at.getUTCMinutes()
   const day = WEEKDAYS[at.getUTCDay()] ?? ''
-  const active =
+  return (
     pricing.overrides
       ?.filter(
         ({ min_prompt_tokens = 0, utc_days, utc_end, utc_start }) =>
@@ -127,7 +126,7 @@ const activePricing = (
         (a, b) => (b.min_prompt_tokens ?? 0) - (a.min_prompt_tokens ?? 0)
       )
       .at(0) ?? pricing
-  return active
+  )
 }
 
 const openRouterCatalog = Effect.tryPromise(() => fetchOpenRouterPrices()).pipe(
@@ -164,7 +163,7 @@ const openRouterPrice = Effect.fn(function* openRouterPrice(
 })
 
 const PER_MILLION = 1_000_000
-const LISTING_TIMEOUT_MS = 2000
+export const LISTING_TIMEOUT_MS = 2000
 
 // WARN(contract): Never blocks the model list on OpenRouter: past the timeout every price is null while the fetch keeps filling the cache.
 export const getModelListing = Effect.fn(function* getModelListing(
@@ -226,7 +225,8 @@ export const getModelCost = Effect.fn(function* getModelCost(
 
   // WARN(engine): A LiteLLM hit bills base per-token prices and skips `*_above_272k_tokens` (GPT-6.2 Sol, Astra, GPT-6 Luna), undercounting prompts past 272K.
   return (
-    (usage.inputTokenDetails.noCacheTokens ?? 0) *
+    (usage.inputTokenDetails.noCacheTokens ??
+      (usage.inputTokens ?? 0) - cacheReadTokens - cacheWriteTokens) *
       (price.input_cost_per_token ?? 0) +
     cacheReadTokens * (price.cache_read_input_token_cost ?? 0) +
     cacheWriteTokens * (price.cache_creation_input_token_cost ?? 0) +

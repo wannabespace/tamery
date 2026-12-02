@@ -28,3 +28,10 @@ it('puts live messages newer than every stored one last', () => {
     )
   ).toEqual(['q1', 'q2', 'a2'])
 })
+
+it('keeps a refused live message after the turn it followed when another window stored a newer one', () => {
+  const stored = [message('q1'), message('a1', 'assistant'), message('other')]
+  expect(
+    ids(mergeMessages(stored, [...stored.slice(0, 2), message('refused')]))
+  ).toEqual(['q1', 'a1', 'refused', 'other'])
+})

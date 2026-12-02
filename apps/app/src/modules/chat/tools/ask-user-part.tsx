@@ -1,6 +1,7 @@
 import { HelpCircleIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import type { ChatTools } from '@tamery/ai/tools'
+import { LoadingContent } from '@tamery/ui/components/custom/loading-content'
 import {
   Questionnaire,
   QuestionnaireActions,
@@ -17,12 +18,15 @@ import {
   QuestionnaireSubmit,
   QuestionnaireTitle,
 } from '@tamery/ui/components/questionnaire'
+import { useMutation } from '@tanstack/react-query'
+import { useSubscription } from 'seitu/react'
 
 import { posthog } from '~/lib/posthog'
 import { plural } from '~/utils/plural'
 
 import { ChatDisclosure } from '../messages/chat-disclosure'
 import type { ChatToolPart, ToolPartActions } from './chat-tool-types'
+import { decidedElsewhereStore } from './tool-call-claim'
 import { ToolCard, ToolCardHeader } from './tool-card'
 
 type AskPart = Extract<ChatToolPart, { type: 'tool-ask_user' }>
@@ -49,78 +53,86 @@ const QuestionsForm = ({
   answer: NonNullable<ToolPartActions['decide']>['answer']
   questions: Questions
   toolCallId: string
-}) => (
-  <ToolCard>
-    <ToolCardHeader
-      icon={<HugeiconsIcon icon={HelpCircleIcon} strokeWidth={2} />}
-      title={
-        questions.length === 1
-          ? 'A question for you'
-          : `${questions.length} questions for you`
-      }
-    />
-    <div className="p-3">
-      <Questionnaire
-        onSubmit={(event) => {
-          event.preventDefault()
-          const answers = readAnswers(event.currentTarget, questions)
-          posthog.capture('ai_chat_questions_answered', {
-            own: answers.filter(({ answer: chosen }, index) =>
-              chosen.some(
-                (value) =>
-                  !questions[index]?.options.some(
-                    ({ label }) => label === value
-                  )
-              )
-            ).length,
-            questions: questions.length,
-          })
-          answer({ output: { answers }, toolCallId })
-        }}
-      >
-        {questions.length > 1 && <QuestionnaireProgress />}
-        {questions.map((question, index) => (
-          <QuestionnaireItem
-            key={index}
-            name={fieldName(index)}
-            multiple={question.multiple}
-            required
-          >
-            <QuestionnaireTitle>{question.question}</QuestionnaireTitle>
-            {question.description && (
-              <QuestionnaireDescription>
-                {question.description}
-              </QuestionnaireDescription>
-            )}
-            <QuestionnaireChoices>
-              {question.options.map((option) => (
-                <QuestionnaireChoice key={option.label} value={option.label}>
-                  {option.label}
-                  {option.description && (
-                    <QuestionnaireChoiceDescription>
-                      {option.description}
-                    </QuestionnaireChoiceDescription>
-                  )}
-                </QuestionnaireChoice>
-              ))}
-              <QuestionnaireInput
-                aria-label="Your own answer"
-                placeholder="Your own answer"
-                autoComplete="off"
-              />
-            </QuestionnaireChoices>
-            <QuestionnaireError />
-          </QuestionnaireItem>
-        ))}
-        <QuestionnaireActions>
-          <QuestionnairePrevious />
-          <QuestionnaireNext />
-          <QuestionnaireSubmit>Answer</QuestionnaireSubmit>
-        </QuestionnaireActions>
-      </Questionnaire>
-    </div>
-  </ToolCard>
-)
+}) => {
+  const { isPending, mutate } = useMutation({
+    mutationFn: (answers: ReturnType<typeof readAnswers>) =>
+      answer({ output: { answers }, toolCallId }),
+  })
+  return (
+    <ToolCard>
+      <ToolCardHeader
+        icon={<HugeiconsIcon icon={HelpCircleIcon} strokeWidth={2} />}
+        title={
+          questions.length === 1
+            ? 'A question for you'
+            : `${questions.length} questions for you`
+        }
+      />
+      <div className="p-3">
+        <Questionnaire
+          onSubmit={(event) => {
+            event.preventDefault()
+            const answers = readAnswers(event.currentTarget, questions)
+            posthog.capture('ai_chat_questions_answered', {
+              own: answers.filter(({ answer: chosen }, index) =>
+                chosen.some(
+                  (value) =>
+                    !questions[index]?.options.some(
+                      ({ label }) => label === value
+                    )
+                )
+              ).length,
+              questions: questions.length,
+            })
+            mutate(answers)
+          }}
+        >
+          {questions.length > 1 && <QuestionnaireProgress />}
+          {questions.map((question, index) => (
+            <QuestionnaireItem
+              key={index}
+              name={fieldName(index)}
+              multiple={question.multiple}
+              required
+            >
+              <QuestionnaireTitle>{question.question}</QuestionnaireTitle>
+              {question.description && (
+                <QuestionnaireDescription>
+                  {question.description}
+                </QuestionnaireDescription>
+              )}
+              <QuestionnaireChoices>
+                {question.options.map((option) => (
+                  <QuestionnaireChoice key={option.label} value={option.label}>
+                    {option.label}
+                    {option.description && (
+                      <QuestionnaireChoiceDescription>
+                        {option.description}
+                      </QuestionnaireChoiceDescription>
+                    )}
+                  </QuestionnaireChoice>
+                ))}
+                <QuestionnaireInput
+                  aria-label="Your own answer"
+                  placeholder="Your own answer"
+                  autoComplete="off"
+                />
+              </QuestionnaireChoices>
+              <QuestionnaireError />
+            </QuestionnaireItem>
+          ))}
+          <QuestionnaireActions>
+            <QuestionnairePrevious />
+            <QuestionnaireNext />
+            <QuestionnaireSubmit disabled={isPending}>
+              <LoadingContent loading={isPending}>Answer</LoadingContent>
+            </QuestionnaireSubmit>
+          </QuestionnaireActions>
+        </Questionnaire>
+      </div>
+    </ToolCard>
+  )
+}
 
 export const AskUserPart = ({
   actions,
@@ -129,6 +141,22 @@ export const AskUserPart = ({
   actions: ToolPartActions
   part: AskPart
 }) => {
+  const isDecidedElsewhere = useSubscription(decidedElsewhereStore, {
+    selector: (calls) => !!calls[part.toolCallId],
+  })
+  if (part.state === 'input-available' && isDecidedElsewhere) {
+    return (
+      <ChatDisclosure
+        icon={HelpCircleIcon}
+        label="Asked you"
+        status={
+          <span className="text-muted-foreground">
+            Decided in another window
+          </span>
+        }
+      />
+    )
+  }
   if (part.state === 'input-available' && actions.decide) {
     return (
       <QuestionsForm

@@ -54,7 +54,7 @@ AI features send an AI provider the data the task needs, including:
 
 **Other apps' MCP servers.** When you click **Run** on a call to another app's tool, Tamery sends what the agent wrote, which can include your messages and rows from your databases, to that app's server: from our servers for a public server, or from the desktop app for a server on your computer. What the tool returns is stored with the chat and sent to the AI provider like any other result. Each app handles what it receives under its own terms and your account with it.
 
-**Safe storage.** Tamery removes values you keep in safe storage from what the chat agent reads: the agent sees only their names, and a statement that uses one returns no rows to it. This does not cover a value you type or attach yourself, a value in the result of SQL you run from the chat, a value your database returns in another form, or the query editor's AI features.
+**Safe storage.** Tamery removes values you keep in safe storage from what the chat agent reads: the agent sees only their names, and a statement that uses one returns no rows to it. This does not cover a value you type or attach yourself, a value your database returns in another form, or the query editor's AI features.
 
 Tamery does not train AI models on your data. Each provider handles what it receives under its own terms, which may allow it to keep that data for a time.
 

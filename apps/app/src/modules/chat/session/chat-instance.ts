@@ -4,7 +4,7 @@ import type { AppUIMessage } from '@tamery/ai/message'
 import { AUTO_MODEL, servesModel } from '@tamery/ai/models/settings'
 import type { ChatOnFinishCallback, UIMessageChunk } from 'ai'
 import { lastAssistantMessageIsCompleteWithToolCalls } from 'ai'
-import { Effect } from 'effect'
+import { Effect, Option } from 'effect'
 import { memoize } from 'memoza'
 import { v7 } from 'uuid'
 
@@ -14,11 +14,12 @@ import {
   isChatBlockError,
 } from '~/core/user/ai-providers'
 import { getLocalMcpTools } from '~/core/user/mcp-servers'
+import { api } from '~/lib/api'
 import { orpc } from '~/lib/orpc'
 import { queryClient } from '~/lib/query-client'
 import { runtime } from '~/lib/runtime'
 
-import type { AgentProvider, FailedAgent } from '../agent/agent-transport'
+import type { FailedAgent } from '../agent/agent-transport'
 import { saveAgentAnswer, sendToAgent } from '../agent/agent-transport'
 import { agentsQuery } from '../agent/agents'
 import { autoApprove } from '../approval/auto-approval'
@@ -37,26 +38,44 @@ const modelPick = (model = chatModelValue.get()) => ({
   model,
 })
 
-// WARN(contract): Agents lead the list, so those on this computer serving the pick run here in order before the server takes the turn; one added on another computer is skipped.
+// WARN(security): An agent takes only the user's own words (`saveAgentTurn` refuses the rest); tool results, mentions, files or relayed messages go to the server and its limits.
+const isAgentQuestion = (message: AppUIMessage) =>
+  message.role === 'user' && message.parts.every(({ type }) => type === 'text')
+
+// WARN(contract): A pin whose provider is gone is dropped, but one turned off is sent, so the server refuses the turn instead of falling back.
+const pinnedProviderId = (chatId: string) =>
+  Effect.tryPromise(() =>
+    queryClient.query({ ...aiProvidersQueryOptions, staleTime: 'static' })
+  ).pipe(
+    Effect.map((providers) => getPinnedProvider(providers, chatId)?.id),
+    Effect.orElseSucceed(() => chatProviderPinsValue.get()[chatId])
+  )
+
+// WARN(contract): Agents on this computer serving the pick run first, in order, before the server; one added elsewhere is skipped, a pinned one never passes it on.
 const leadingAgents = Effect.fn(function* leadingAgents(
   pick: string,
-  chatId: string
+  chatId: string,
+  message: AppUIMessage
 ) {
-  if (!window.electron) {
-    return []
-  }
-  const [providers, agents] = yield* Effect.all(
-    [
-      Effect.promise(() =>
-        queryClient.query({ ...aiProvidersQueryOptions, staleTime: 'static' })
-      ),
-      Effect.promise(() =>
-        queryClient.query({ ...agentsQuery, staleTime: 'static' })
-      ),
-    ],
-    { concurrency: 'unbounded' }
+  const providers = yield* Effect.promise(() =>
+    queryClient.query({ ...aiProvidersQueryOptions, staleTime: 'static' })
   )
   const pinned = getPinnedProvider(providers, chatId)
+  const unreached = (reason: string) =>
+    pinned?.kind === 'agent'
+      ? Effect.fail(new Error(`${pinned.name} ${reason}`))
+      : Effect.succeed([])
+  if (!window.electron) {
+    return yield* unreached('runs only in the desktop app where you added it.')
+  }
+  if (!isAgentQuestion(message)) {
+    return yield* unreached(
+      'takes only typed messages. Use any provider for SQL you run, files, mentions or messages from other chats.'
+    )
+  }
+  const agents = yield* Effect.promise(() =>
+    queryClient.query({ ...agentsQuery, staleTime: 'static' })
+  )
   const local = providers.flatMap((provider) =>
     provider.kind === 'agent' &&
     provider.enabled &&
@@ -66,33 +85,31 @@ const leadingAgents = Effect.fn(function* leadingAgents(
       : []
   )
   if (local.length === 0) {
-    return []
+    return yield* unreached(
+      'is not set up on this computer. Open the chat where it runs, or use any provider.'
+    )
   }
-  // WARN(contract): Only a picked series reads the catalog; one that cannot be read leaves the turn to the server, which answers or refuses the pick.
-  const picked =
-    pick === AUTO_MODEL
-      ? null
-      : yield* Effect.tryPromise(() =>
-          queryClient.query({
-            ...chatModelsQuery(agents.map(({ id }) => id)),
-            staleTime: 'static',
-          })
-        ).pipe(
-          Effect.map(
-            ({ models }) => models.find(({ series }) => series === pick) ?? null
-          ),
-          Effect.orElseSucceed(() => null)
-        )
-  return local.flatMap<AgentProvider>((provider) =>
-    pick === AUTO_MODEL || (picked && servesModel(provider, picked))
-      ? [{ agentId: provider.agentId, id: provider.id, name: provider.name }]
-      : []
-  )
+  if (pick !== AUTO_MODEL) {
+    // WARN(contract): Only a picked series reads the catalog; one that cannot be read leaves the turn to the server, which answers or refuses the pick.
+    const catalog = yield* Effect.tryPromise(() =>
+      queryClient.query({
+        ...chatModelsQuery(agents.map(({ id }) => id)),
+        staleTime: 'static',
+      })
+    ).pipe(Effect.option)
+    if (Option.isNone(catalog)) {
+      return []
+    }
+    const picked = catalog.value.models.find(({ series }) => series === pick)
+    if (!picked || !local.some((provider) => servesModel(provider, picked))) {
+      return yield* unreached(
+        'does not run this model. Pick one it runs, or use any provider.'
+      )
+    }
+    return local.filter((provider) => servesModel(provider, picked))
+  }
+  return local
 })
-
-// WARN(security): An agent takes only the user's own words (`saveAgentTurn` refuses the rest); tool results, mentions, files or relayed messages go to the server and its limits.
-const isAgentQuestion = (message: AppUIMessage) =>
-  message.role === 'user' && message.parts.every(({ type }) => type === 'text')
 
 type FinishListener = Parameters<ChatOnFinishCallback<AppUIMessage>>[0]
 
@@ -164,14 +181,21 @@ export const getChatInstance = memoize(
           )
         }
       },
-      sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithToolCalls,
+      // WARN(race): A read that answers after Stop completes the step; without this gate the SDK sends the stopped turn on.
+      sendAutomaticallyWhen: (options) =>
+        !chatToolRuns.isStopped(data.chatId) &&
+        lastAssistantMessageIsCompleteWithToolCalls(options),
       transport: {
         reconnectToStream: async ({ abortSignal }) => {
           const pick = modelPick(data.model)
+          const providerId = await runtime.runPromise(
+            pinnedProviderId(data.chatId)
+          )
           const chunks = await orpc.ai.attachStream.call(
             {
               chatId: data.chatId,
               localTools: data.subagent ? undefined : await getLocalMcpTools(),
+              providerId,
               ...pick,
             },
             { context: { silent: true }, signal: abortSignal }
@@ -188,9 +212,22 @@ export const getChatInstance = memoize(
           )
         },
         sendMessages: ({ abortSignal, messageId, messages, trigger }) => {
+          // WARN(race): An automatic continuation gated before Stop arrives here after it, so only a user's message or regenerate lifts the stop.
+          if (
+            trigger === 'regenerate-message' ||
+            messages.at(-1)?.role === 'user'
+          ) {
+            chatToolRuns.proceed(data.chatId)
+          }
           const pick = modelPick(data.model)
-          const stream = (failedProviders: FailedAgent[] = []) =>
-            Effect.promise(async () =>
+          const stream = Effect.fn(function* stream(
+            failedProviders: FailedAgent[] = []
+          ) {
+            const providerId = yield* pinnedProviderId(data.chatId)
+            const localTools = data.subagent
+              ? undefined
+              : yield* Effect.promise(getLocalMcpTools)
+            const chunks = yield* Effect.promise(() =>
               orpc.ai.stream.call(
                 {
                   chatId: data.chatId,
@@ -199,24 +236,29 @@ export const getChatInstance = memoize(
                     id,
                     status,
                   })),
-                  localTools: data.subagent
-                    ? undefined
-                    : await getLocalMcpTools(),
+                  localTools,
                   messages: messages.slice(-1),
-                  providerId: chatProviderPinsValue.get()[data.chatId],
+                  providerId,
                   subagent: data.subagent,
                   ...pick,
                 },
                 { context: { silent: true }, signal: abortSignal }
               )
-            ).pipe(Effect.map(asyncIteratorToStream))
+            )
+            return asyncIteratorToStream(chunks)
+          })
           const message = messages.at(-1)
           return runtime.runPromise(
             Effect.gen(function* sendMessages() {
-              if (!message || data.subagent || !isAgentQuestion(message)) {
+              if (!message || data.subagent) {
                 return yield* stream()
               }
-              const agents = yield* leadingAgents(pick.model, data.chatId)
+              const startedAt = Date.now()
+              const agents = yield* leadingAgents(
+                pick.model,
+                data.chatId,
+                message
+              )
               const tryFrom = (
                 index: number,
                 failedProviders: FailedAgent[]
@@ -230,7 +272,19 @@ export const getChatInstance = memoize(
                       failedProviders,
                       fallBack: (failure, failed) =>
                         provider.id === chatProviderPinsValue.get()[data.chatId]
-                          ? Effect.fail(failure)
+                          ? api.account.aiProviders
+                              .recordAgentFailure(
+                                {
+                                  id: provider.id,
+                                  startedAt,
+                                  status: failed.status,
+                                },
+                                { context: { silent: true } }
+                              )
+                              .pipe(
+                                Effect.ignore,
+                                Effect.andThen(Effect.fail(failure))
+                              )
                           : tryFrom(index + 1, [...failedProviders, failed]),
                       fresh:
                         trigger === 'regenerate-message' ||

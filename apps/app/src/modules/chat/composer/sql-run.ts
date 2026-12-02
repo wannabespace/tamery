@@ -1,12 +1,11 @@
 import type { AppUIMessage } from '@tamery/ai/message'
 import type { ChatDataParts } from '@tamery/ai/tools'
-import { toError } from '@tamery/shared/utils'
 import type { DataUIPart } from 'ai'
-import { Cause, Effect, Exit } from 'effect'
+import { Effect, Exit } from 'effect'
 
 import { agentDatabase } from '~/core/agent/database'
 import { getCollections } from '~/core/collections'
-import { untilAborted } from '~/lib/abort'
+import { failureMessage, untilAborted } from '~/lib/abort'
 import { posthog } from '~/lib/posthog'
 
 import { getJudgedVerdict } from '../approval/auto-approval'
@@ -68,9 +67,7 @@ export const runSql = Effect.fn(function* runSql({
   const part: DataUIPart<ChatDataParts> = {
     data: {
       ...target,
-      error: Exit.isFailure(result)
-        ? toError(Cause.squash(result.cause)).message
-        : null,
+      error: Exit.isFailure(result) ? failureMessage(result.cause) : null,
       output: Exit.isSuccess(result) ? result.value.output : null,
       statement,
       toolCallId,

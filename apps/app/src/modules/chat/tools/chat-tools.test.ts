@@ -24,12 +24,17 @@ const read = mock(() =>
 
 const UNPREPARED = 'insert into a values (1); insert into b values (2)'
 const UNPREPARED_ERROR = 'Run one statement at a time.'
+const LOCKED = "update orders set status = 'paid' where id = 7"
 mock.module('~/core/agent/database', () => ({
   agentDatabase: {
-    prepareRead: () => Effect.succeed({ run: Effect.promise(read) }),
-    prepareWrite: ({ statement }: { statement: string }) =>
+    checkWrite: ({ statement }: { statement: string }) =>
       statement === UNPREPARED
         ? Effect.fail(new Error(UNPREPARED_ERROR))
+        : Effect.void,
+    prepareRead: () => Effect.succeed({ run: Effect.promise(read) }),
+    prepareWrite: ({ statement }: { statement: string }) =>
+      statement === UNPREPARED || statement === LOCKED
+        ? Effect.fail(new Error('The keychain is locked.'))
         : Effect.succeed({ run: Effect.promise(write) }),
   },
 }))
@@ -166,6 +171,7 @@ test('Run on a change left pending before a reload runs it once and sends the an
     runtime.runPromise(
       chatToolRuns.write({
         approved: true,
+        byUser: true,
         chat,
         connectionResourceId: 'resource',
         input,
@@ -262,6 +268,7 @@ test('a change aimed at another connection fails before Run can reach it', async
   await runtime.runPromise(
     chatToolRuns.write({
       approved: true,
+      byUser: true,
       chat,
       connectionResourceId: 'resource',
       input: {
@@ -305,6 +312,28 @@ test('a change that cannot be prepared fails at once, so the agent hears why wit
   })
 })
 
+test('a change whose connection cannot open here stays for Run in another window', async () => {
+  claimToolCall.mockClear()
+  const { chat, sent } = createChat([
+    step({
+      input: { ...target, statement: LOCKED },
+      toolCallId: 'locked',
+      toolName: 'execute',
+      type: 'tool-input-available',
+    }),
+  ])
+
+  await chat.sendMessage({ text: 'Mark order 7 paid' })
+  await Bun.sleep(10)
+
+  expect(claimToolCall).not.toHaveBeenCalled()
+  expect(sent).toHaveLength(1)
+  expect(chat.messages.at(-1)?.parts.at(-1)).toMatchObject({
+    state: 'input-available',
+    toolCallId: 'locked',
+  })
+})
+
 test('a call another window claimed neither reads nor runs here', async () => {
   read.mockClear()
   write.mockClear()
@@ -322,6 +351,7 @@ test('a call another window claimed neither reads nor runs here', async () => {
   await runtime.runPromise(
     chatToolRuns.write({
       approved: true,
+      byUser: true,
       chat,
       connectionResourceId: 'resource',
       input: { ...target, statement: 'delete from orders' },
@@ -352,6 +382,7 @@ test('Run rechecks the connection of a restored pending statement', async () => 
   await runtime.runPromise(
     chatToolRuns.write({
       approved: true,
+      byUser: true,
       chat,
       connectionResourceId: 'resource',
       input,
@@ -589,7 +620,7 @@ test('a reopened turn the user stopped never starts its pending reads', () => {
   expect(
     getPendingCalls({
       held: {},
-      isStopped: isTurnStopped(reopened, undefined),
+      isStopped: isTurnStopped(reopened, false),
       status: 'ready',
       transcript: reopened,
     }).orphaned

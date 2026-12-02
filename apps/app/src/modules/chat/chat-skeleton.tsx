@@ -15,7 +15,7 @@ export const ChatSkeleton = () => (
     <div
       className={cn(
         CHAT_COLUMN,
-        'flex min-h-0 flex-1 flex-col gap-4 overflow-hidden p-3'
+        'flex min-h-0 flex-1 flex-col gap-13 overflow-hidden p-3'
       )}
     >
       {skeletonTurns.map(({ bubble, lines }) => (

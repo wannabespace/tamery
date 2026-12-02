@@ -29,7 +29,12 @@ mock.module('../stores', () => ({ approvalModeValue: { get: () => 'auto' } }))
 const skip = mock(() => Effect.void)
 const write = mock(() => Effect.void)
 mock.module('../tools/chat-tools', () => ({
-  chatToolRuns: { signal: () => new AbortController().signal, skip, write },
+  chatToolRuns: {
+    isStopped: () => false,
+    signal: () => new AbortController().signal,
+    skip,
+    write,
+  },
 }))
 mock.module('../tools/tool-call-claim', () => ({
   toolCallClaims: { claim, isDecided: () => false },
@@ -91,4 +96,18 @@ test('a statement that cannot be prepared is neither judged nor run', async () =
   expect(judge).not.toHaveBeenCalled()
   expect(write).not.toHaveBeenCalled()
   expect(autoApprovalsStore.get()).not.toHaveProperty('unprepared')
+})
+
+test('Auto never runs a change it could not prepare, even when a later prepare succeeds', async () => {
+  claim.mockClear()
+  prepareWrite.mockImplementationOnce(
+    () => Effect.fail(new Error('The keychain is locked.')) as never
+  )
+
+  await approve('locked', 'UPDATE payments SET paid = true WHERE id = 7')
+
+  expect(claim).not.toHaveBeenCalled()
+  expect(judge).not.toHaveBeenCalled()
+  expect(write).not.toHaveBeenCalled()
+  expect(autoApprovalsStore.get()).not.toHaveProperty('locked')
 })

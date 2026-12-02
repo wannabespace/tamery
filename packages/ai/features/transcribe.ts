@@ -14,7 +14,7 @@ export const transcribe = (data: {
   audio: File
   dictation: Dictation
   signal?: AbortSignal
-  telemetry?: TelemetryOptions
+  telemetry: TelemetryOptions
 }) =>
   providerCall(async () => {
     const audio = new Uint8Array(await data.audio.arrayBuffer())

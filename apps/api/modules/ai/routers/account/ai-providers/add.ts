@@ -42,6 +42,7 @@ export const add = orpc
     ])
   )
   .errors({
+    BAD_GATEWAY: { message: 'Could not reach the provider. Try again.' },
     BAD_REQUEST: {
       message: 'The provider refused this key. Check it and try again.',
     },
@@ -49,50 +50,49 @@ export const add = orpc
       message: 'Your list holds as many providers as it can. Remove one first.',
     },
     PRIVATE_ENDPOINT: { message: PRIVATE_ENDPOINT_MESSAGE },
+    UNPROCESSABLE_CONTENT: {
+      message:
+        'The endpoint did not accept this address or model. Check them and try again.',
+    },
   })
   .effect(function* addHandler({ context, errors, input }) {
-    const aiProviders = yield* AiProviders
-    if (input.kind === 'agent') {
-      const added = yield* aiProviders.add(context.user.id, {
-        agentId: input.agentId,
-        baseUrl: null,
-        family: input.family,
-        key: null,
-        kind: 'agent',
-        model: null,
-        name: input.name,
-      })
-      if (!added) {
-        return yield* Effect.fail(errors.CONFLICT())
-      }
-      return
-    }
-    const key =
-      input.kind === 'endpoint'
-        ? { ...input, provider: input.kind }
-        : { key: input.key, provider: input.kind }
     if (
-      key.provider === 'endpoint' &&
-      !(yield* isPublicEndpoint(key.baseUrl))
+      input.kind === 'endpoint' &&
+      !(yield* isPublicEndpoint(input.baseUrl))
     ) {
       return yield* Effect.fail(errors.PRIVATE_ENDPOINT())
     }
-    yield* verifyAiKey(key).pipe(
-      Effect.catch((error) =>
-        Effect.andThen(
-          logProviderError('ai provider verification', error),
-          Effect.fail(errors.BAD_REQUEST())
-        )
+    if (input.kind !== 'agent') {
+      yield* verifyAiKey(
+        input.kind === 'endpoint'
+          ? { ...input, provider: input.kind }
+          : { key: input.key, provider: input.kind }
+      ).pipe(
+        Effect.catch((error) => {
+          const status = error._tag === 'ProviderRefused' ? error.status : null
+          let code: 'BAD_GATEWAY' | 'BAD_REQUEST' | 'UNPROCESSABLE_CONTENT' =
+            'BAD_GATEWAY'
+          if (status === 401 || status === 403) {
+            code = 'BAD_REQUEST'
+          } else if (status && input.kind === 'endpoint') {
+            code = 'UNPROCESSABLE_CONTENT'
+          }
+          return Effect.andThen(
+            logProviderError('ai provider verification', error),
+            Effect.fail(errors[code]())
+          )
+        })
       )
-    )
+    }
+    const aiProviders = yield* AiProviders
     const added = yield* aiProviders.add(context.user.id, {
       agentId: null,
-      baseUrl: key.provider === 'endpoint' ? key.baseUrl : null,
+      baseUrl: null,
       family: null,
-      key: key.key,
-      kind: input.kind,
-      model: key.provider === 'endpoint' ? key.model : null,
+      key: null,
+      model: null,
       name: null,
+      ...input,
     })
     if (!added) {
       return yield* Effect.fail(errors.CONFLICT())

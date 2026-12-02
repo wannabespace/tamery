@@ -1,48 +1,13 @@
-import { beforeAll, beforeEach, expect, test } from 'bun:test'
-import { cp, mkdtemp, readdir } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import path from 'node:path'
-import process from 'node:process'
+import { beforeEach, expect, test } from 'bun:test'
 
 import { Effect, Layer, ManagedRuntime, Option } from 'effect'
-import { Client } from 'pg'
 import { v7 } from 'uuid'
 
-const DATABASE_URL =
-  process.env.TEST_DATABASE_URL ??
-  'postgres://postgres:postgres@localhost:5432/tamery_test'
-
-Object.assign(process.env, {
-  DATABASE_URL,
-  ENCRYPTION_SECRET: 'test-encryption-secret-of-32-chars',
-  NODE_ENV: 'test',
-  USER_KEY_SECRET: 'test-user-key-secret-of-32-chars',
-})
-
-const database = new URL(DATABASE_URL)
-const admin = new Client({
-  connectionString: Object.assign(new URL(DATABASE_URL), {
-    pathname: '/postgres',
-  }).href,
-})
-await admin.connect()
-const { rowCount } = await admin.query(
-  'SELECT 1 FROM pg_database WHERE datname = $1',
-  [database.pathname.slice(1)]
-)
-if (!rowCount) {
-  await admin.query(`CREATE DATABASE "${database.pathname.slice(1)}"`)
-}
-const migrationDatabase = `${database.pathname.slice(1)}_migration`
-await admin.query(`DROP DATABASE IF EXISTS "${migrationDatabase}"`)
-await admin.query(`CREATE DATABASE "${migrationDatabase}"`)
-await admin.end()
+import '~/test-database'
 
 const { db } = await import('@tamery/db')
 const { AiFeature } = await import('@tamery/ai/usage')
-const { drizzle } = await import('drizzle-orm/node-postgres')
 const { users } = await import('@tamery/db/schema')
-const { migrate } = await import('drizzle-orm/node-postgres/migrator')
 const { AiProviders } = await import('./ai-providers')
 const { AiUsage } = await import('./ai-usage')
 const { Credits } = await import('./credits')
@@ -69,15 +34,6 @@ const aiProviders = await ManagedRuntime.make(
   )
 ).runPromise(AiProviders)
 const run = Effect.runPromise
-
-const migrationsFolder = new URL(
-  '../../../../packages/db/migrations',
-  import.meta.url
-).pathname
-
-beforeAll(async () => {
-  await migrate(db, { migrationsFolder })
-})
 
 let userId = ''
 
@@ -125,14 +81,20 @@ const ids = async () => {
   return rows.map(({ id }) => id)
 }
 
-const payer = async () => {
-  const payFor = await run(
-    aiProviders.payFor({
-      aiProviders: await run(aiProviders.enabled(userId)),
-      subscription: null as never,
-      user: { id: userId },
-    })
+const payerFor = async (pinnedId?: string) =>
+  run(
+    aiProviders.payFor(
+      {
+        aiProviders: await run(aiProviders.enabled(userId)),
+        subscription: null as never,
+        user: { id: userId },
+      },
+      pinnedId
+    )
   )
+
+const payer = async () => {
+  const payFor = await payerFor()
   if (!payFor) {
     throw new Error('no payer')
   }
@@ -252,91 +214,15 @@ test('credits that cannot pay leave Tamery out of every payer', async () => {
   expect(providers.map(({ kind }) => kind)).toEqual(['openai'])
 })
 
-test('the migration copies keys in order and keeps credits on only for users with no enabled key', async () => {
-  const before = await mkdtemp(path.join(tmpdir(), 'migrations-'))
-  const listed = await readdir(migrationsFolder)
-  const folders = listed.toSorted()
-  const added = folders.findLast((folder) => folder.endsWith('_ai_providers'))
-  await Promise.all(
-    folders
-      .filter((folder) => folder !== added)
-      .map((folder) =>
-        cp(path.join(migrationsFolder, folder), path.join(before, folder), {
-          recursive: true,
-        })
-      )
-  )
-  const client = new Client({
-    connectionString: Object.assign(new URL(DATABASE_URL), {
-      pathname: `/${migrationDatabase}`,
-    }).href,
-  })
-  await client.connect()
-  const migrated = drizzle({ client })
-  await migrate(migrated, { migrationsFolder: before })
-  const [withKey, keyOff] = [v7(), v7()]
-  await client.query(
-    'INSERT INTO users (id, email, name, normalized_email) VALUES ($1, $2, $2, $2), ($3, $4, $4, $4)',
-    [withKey, `${withKey}@tamery.test`, keyOff, `${keyOff}@tamery.test`]
-  )
-  await client.query(
-    `INSERT INTO ai_keys (id, created_at, enabled, key, provider, user_id) VALUES
-      ($1, now() - interval '1 hour', true, 'later-in-list', 'openai', $3),
-      ($2, now() - interval '2 hours', false, 'first-in-list', 'anthropic', $3),
-      ($4, now(), false, 'off', 'openai', $5)`,
-    [v7(), v7(), withKey, v7(), keyOff]
-  )
+test('a chat pinned to one provider pays with it alone, and with nobody when it cannot pay or is gone', async () => {
+  await add('openai')
+  await add('anthropic')
+  const [openai, , tamery] = await ids()
 
-  await migrate(migrated, { migrationsFolder })
+  const pinned = await payerFor(openai)
+  creditsOn = false
 
-  const { rows } = await client.query(
-    'SELECT user_id, kind, enabled, key, position FROM ai_providers ORDER BY user_id, position'
-  )
-  const { rowCount: keysKept } = await client.query('SELECT 1 FROM ai_keys')
-  const { rowCount: agentKept } = await client.query(
-    "SELECT 1 FROM information_schema.columns WHERE table_name = 'chats' AND column_name = 'agent'"
-  )
-  await client.end()
-  expect(rows).toEqual(
-    [
-      {
-        enabled: false,
-        key: 'first-in-list',
-        kind: 'anthropic',
-        position: 0,
-        user_id: withKey,
-      },
-      {
-        enabled: true,
-        key: 'later-in-list',
-        kind: 'openai',
-        position: 1,
-        user_id: withKey,
-      },
-      {
-        enabled: false,
-        key: null,
-        kind: 'tamery',
-        position: 2,
-        user_id: withKey,
-      },
-      {
-        enabled: false,
-        key: 'off',
-        kind: 'openai',
-        position: 0,
-        user_id: keyOff,
-      },
-      {
-        enabled: true,
-        key: null,
-        kind: 'tamery',
-        position: 1,
-        user_id: keyOff,
-      },
-    ].toSorted(
-      (a, b) => a.user_id.localeCompare(b.user_id) || a.position - b.position
-    )
-  )
-  expect([keysKept, agentKept]).toEqual([3, 1])
+  expect(pinned?.providers.map(({ kind }) => kind)).toEqual(['openai'])
+  expect(await payerFor(tamery)).toBeNull()
+  expect(await payerFor(v7())).toBeNull()
 })

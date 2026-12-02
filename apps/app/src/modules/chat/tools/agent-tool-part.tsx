@@ -19,6 +19,7 @@ import { AgentApproval } from '../approval/agent-approval'
 import { ChatDisclosure } from '../messages/chat-disclosure'
 import { MODEL_DISALLOWED_ELEMENTS } from '../messages/model-elements'
 import { ToolCard, ToolCardHeader } from './tool-card'
+import { getOwnField } from './utils'
 
 const ICONS: Record<string, typeof Wrench01Icon> = {
   delete: Delete02Icon,
@@ -32,12 +33,8 @@ const ICONS: Record<string, typeof Wrench01Icon> = {
 
 /** WARN(security): Parts come from the agent the user ran, through the chunks `createAcpChunks` builds; read their fields defensively. */
 const getInput = (part: DynamicToolUIPart): AgentToolInput => {
-  const input: unknown = part.input
   const field = (key: string) => {
-    const value: unknown =
-      input && typeof input === 'object'
-        ? Object.entries(input).find(([name]) => name === key)?.[1]
-        : null
+    const value = getOwnField(part.input, key)
     return typeof value === 'string' ? value : null
   }
   return {
@@ -90,6 +87,16 @@ export const AgentToolPart = ({
 }) => {
   const { details, kind, title } = getInput(part)
   const icon = ICONS[kind] ?? Wrench01Icon
+  const shownDetails = details && (
+    <CodeBlock
+      className="max-h-60"
+      code={details}
+      language="text"
+      padding="popup"
+      size="xs"
+      wrap
+    />
+  )
   if (part.state === 'approval-requested' && isLive) {
     return (
       <ToolCard>
@@ -99,16 +106,7 @@ export const AgentToolPart = ({
           status="Waiting for you"
           actions={<AgentApproval approvalId={part.approval.id} kind={kind} />}
         />
-        {details && (
-          <CodeBlock
-            className="max-h-60"
-            code={details}
-            language="text"
-            padding="popup"
-            size="xs"
-            wrap
-          />
-        )}
+        {shownDetails}
       </ToolCard>
     )
   }
@@ -119,6 +117,21 @@ export const AgentToolPart = ({
       part.state === 'approval-responded')
   const output = getOutput(part)
   const error = part.state === 'output-error' ? part.errorText : null
+  const result =
+    kind === PLAN_TOOL && output ? (
+      <Response disallowedElements={MODEL_DISALLOWED_ELEMENTS}>
+        {output}
+      </Response>
+    ) : (
+      (output ?? error) && (
+        <p
+          data-mask
+          className="text-muted-foreground text-xs whitespace-pre-wrap"
+        >
+          {output ?? error}
+        </p>
+      )
+    )
   return (
     <ChatDisclosure
       icon={icon}
@@ -126,19 +139,11 @@ export const AgentToolPart = ({
       live={running}
       status={getStatus(part, running)}
     >
-      {kind === PLAN_TOOL && output ? (
-        <Response disallowedElements={MODEL_DISALLOWED_ELEMENTS}>
-          {output}
-        </Response>
-      ) : (
-        (output ?? error) && (
-          <p
-            data-mask
-            className="text-muted-foreground text-xs whitespace-pre-wrap"
-          >
-            {output ?? error}
-          </p>
-        )
+      {(shownDetails || result) && (
+        <>
+          {shownDetails}
+          {result}
+        </>
       )}
     </ChatDisclosure>
   )

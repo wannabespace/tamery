@@ -154,6 +154,25 @@ it('prices uncached, cached and output tokens separately', async () => {
   ).toBeCloseTo(600 * 5e-6 + 400 * 0.5e-6 + 200 * 6.25e-6 + 100 * 25e-6, 10)
 })
 
+it('prices the input a provider reports only as a total, less its cached part', async () => {
+  expect(
+    await Effect.runPromise(
+      getModelCost('claude-opus-5', {
+        ...usage,
+        inputTokenDetails: {
+          ...usage.inputTokenDetails,
+          noCacheTokens: undefined,
+        },
+      })
+    )
+  ).toBeCloseTo(
+    await (Effect.runPromise(
+      getModelCost('claude-opus-5', usage)
+    ) as Promise<number>),
+    10
+  )
+})
+
 it('matches a dated model id against its base entry', async () => {
   expect(
     await Effect.runPromise(getModelCost('claude-opus-5-20260101', usage))

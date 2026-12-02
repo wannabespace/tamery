@@ -10,7 +10,7 @@ import type { ToolPartActions } from '../tools/chat-tool-types'
 import { McpToolPart } from '../tools/mcp-tool-part'
 import { ChatDisclosure } from './chat-disclosure'
 import { MODEL_DISALLOWED_ELEMENTS } from './model-elements'
-import { useResponseSlots } from './response-slots'
+import { ModelText } from './model-text'
 
 export const MessagePart = ({
   actions,
@@ -19,7 +19,6 @@ export const MessagePart = ({
   actions: ToolPartActions
   part: AppMessagePart
 }) => {
-  const slots = useResponseSlots()
   if (isStaticToolUIPart(part)) {
     return <ToolPart actions={actions} part={part} />
   }
@@ -34,11 +33,7 @@ export const MessagePart = ({
       )
     }
     case 'text': {
-      return part.text.trim() ? (
-        <Response {...slots} disallowedElements={MODEL_DISALLOWED_ELEMENTS}>
-          {part.text}
-        </Response>
-      ) : null
+      return part.text.trim() ? <ModelText text={part.text} /> : null
     }
     case 'reasoning': {
       return part.text.trim() ? (

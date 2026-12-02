@@ -1,11 +1,8 @@
 import type { AppUIMessage } from '@tamery/ai/message'
-import { textFromMessage } from '@tamery/ai/message'
-import { Message, MessageContent } from '@tamery/ui/components/message'
 import {
   MessageScroller,
   MessageScrollerButton,
   MessageScrollerContent,
-  MessageScrollerItem,
   MessageScrollerProvider,
   MessageScrollerViewport,
 } from '@tamery/ui/components/message-scroller'
@@ -13,29 +10,10 @@ import { useRef } from 'react'
 
 import { sqlRuns } from '../composer/sql-run'
 import type { PromptMention } from '../mentions/prompt-mentions'
-import { SqlRunCard } from '../results/statement-part'
 import type { ToolPartActions } from '../tools/chat-tool-types'
-import { AgentParts, hasContent, showsProgress } from './agent-steps'
-import { AnswerActions } from './answer-actions'
+import { ChatMessageRow } from './chat-message-row'
 import { getProviderSwitches } from './provider-switch'
-import { TranscriptNotice } from './transcript-notice'
 import { TurnRail } from './turn-rail'
-import { UserMessage } from './user-message'
-
-const UserTurn = ({
-  message,
-  onEdit,
-}: {
-  message: AppUIMessage
-  onEdit?: (text: string, mentions: PromptMention[]) => void
-}) => {
-  const [run] = sqlRuns(message)
-  return run ? (
-    <SqlRunCard data={run} />
-  ) : (
-    <UserMessage message={message} onEdit={onEdit} />
-  )
-}
 
 export const ChatMessages = ({
   compactedThroughId,
@@ -58,14 +36,8 @@ export const ChatMessages = ({
 }) => {
   const transcriptRef = useRef<HTMLDivElement>(null)
   const last = messages.at(-1)
-  const switches = new Map(
-    [...getProviderSwitches(messages)].map(([id, text]) => [
-      id,
-      <TranscriptNotice key={id}>
-        <span data-mask>{text}</span>
-      </TranscriptNotice>,
-    ])
-  )
+  const lastAsked = messages.findLast(({ role }) => role === 'user')
+  const switches = getProviderSwitches(messages)
   const skipped = onEdit && {
     ran: new Set(
       messages.flatMap((message) =>
@@ -85,75 +57,33 @@ export const ChatMessages = ({
             role="log"
             aria-label="Chat messages"
             // WARN(sync): Keep in sync with CHAT_COLUMN: the kit lint wants a static string here.
-            className="mx-auto w-full max-w-2xl gap-6 p-3"
+            className="mx-auto w-full max-w-2xl gap-4 p-3"
           >
-            {messages.map((message) =>
-              message.role === 'assistant' &&
-              !(isWorking && message === last) &&
-              !hasContent(message.parts) ? null : (
-                <MessageScrollerItem key={message.id} messageId={message.id}>
-                  {switches.get(message.id)}
-                  {message.role === 'user' ? (
-                    <UserTurn
-                      message={message}
-                      onEdit={
-                        onEdit && !isWorking
-                          ? (text, mentions) =>
-                              onEdit(message.id, text, mentions)
-                          : undefined
-                      }
-                    />
-                  ) : (
-                    <Message>
-                      <MessageContent data-mask>
-                        <AgentParts
-                          isWorking={isWorking && message === last}
-                          parts={message.parts}
-                          actions={
-                            message === last
-                              ? { decide, isLive: isWorking, skipped }
-                              : { isLive: false, skipped }
-                          }
-                        />
-                        {isWorking && message === last ? (
-                          <div className="flex h-6 items-center">
-                            {!showsProgress(message.parts) && (
-                              <span className="text-muted-foreground shimmer text-xs">
-                                Thinking
-                              </span>
-                            )}
-                          </div>
-                        ) : (
-                          textFromMessage(message) && (
-                            <AnswerActions
-                              isLatest={message === last}
-                              message={message}
-                              onRegenerate={
-                                message === last ? onRegenerate : undefined
-                              }
-                            />
-                          )
-                        )}
-                      </MessageContent>
-                    </Message>
-                  )}
-                  {isPending && message === last && message.role === 'user' && (
-                    <Message className="mt-2.5">
-                      <MessageContent>
-                        <span className="text-muted-foreground shimmer flex h-6 items-center text-xs">
-                          Thinking
-                        </span>
-                      </MessageContent>
-                    </Message>
-                  )}
-                  {message.id === compactedThroughId && message !== last && (
-                    <TranscriptNotice>
-                      Earlier messages summarized
-                    </TranscriptNotice>
-                  )}
-                </MessageScrollerItem>
+            {messages.map((message) => {
+              const isLast = message === last
+              return (
+                <ChatMessageRow
+                  key={message.id}
+                  actions={
+                    isLast
+                      ? { decide, isLive: isWorking, skipped }
+                      : { isLive: false, skipped }
+                  }
+                  isCompactedThrough={
+                    message.id === compactedThroughId && !isLast
+                  }
+                  isLast={isLast}
+                  isLive={isWorking && isLast}
+                  isPending={isPending && isLast && message.role === 'user'}
+                  isWorking={isWorking}
+                  message={message}
+                  onEdit={onEdit}
+                  onRegenerate={isLast ? onRegenerate : undefined}
+                  replacesLater={message !== lastAsked}
+                  switched={switches.get(message.id)}
+                />
               )
-            )}
+            })}
           </MessageScrollerContent>
         </MessageScrollerViewport>
         <MessageScrollerButton className="absolute inset-x-0 bottom-3 mx-auto" />

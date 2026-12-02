@@ -16,7 +16,7 @@ export const DeleteChatDialog = ({
   onClose,
   resourceId,
 }: {
-  chat: { id: string; title: string } | null
+  chat: { id: string; isDraft: boolean; title: string } | null
   onClose: () => void
   resourceId: string
 }) => {
@@ -32,7 +32,9 @@ export const DeleteChatDialog = ({
     >
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Delete Chat</AlertDialogTitle>
+          <AlertDialogTitle>
+            {shown?.isDraft ? 'Delete Draft' : 'Delete Chat'}
+          </AlertDialogTitle>
           <AlertDialogDescription>
             Delete{' '}
             <span data-mask className="font-semibold">

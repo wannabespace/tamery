@@ -29,15 +29,20 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@tamery/ui/components/popover'
+import { Skeleton } from '@tamery/ui/components/skeleton'
 import { useQuery } from '@tanstack/react-query'
 import { Effect } from 'effect'
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { useSubscription } from 'seitu/react'
 
-import { aiProvidersQueryOptions } from '~/core/user/ai-providers'
+import {
+  aiProvidersQueryOptions,
+  getProviderChoices,
+} from '~/core/user/ai-providers'
 import { posthog } from '~/lib/posthog'
 import { ActionItem, ListEmpty } from '~/modules/runner/components/popover-list'
 
+import { useLocalAgentIds } from '../agent/agents'
 import { chatActions } from '../list/chat-actions'
 import type { ChatModelOptions } from '../stores'
 import {
@@ -50,7 +55,7 @@ import {
   modelPickerOpenStore,
   recentChatModelsValue,
 } from '../stores'
-import { migrateStoredPicks, useChatModels } from './chat-models'
+import { useChatModels } from './chat-models'
 import { CONTROLS, EFFORT_LABELS, ModelOptions } from './model-options'
 import { ModelPickerLabel } from './model-picker-label'
 import { modelGroups, SORTS } from './model-sort'
@@ -68,6 +73,9 @@ const forget = (series: string) => {
 }
 
 const choose = (pick: string) => {
+  if (pick !== chatModelValue.get()) {
+    posthog.capture('ai_chat_model_changed', { series: pick })
+  }
   chatModelValue.set(pick)
   if (pick !== AUTO_MODEL) {
     recentChatModelsValue.set((recent) =>
@@ -88,13 +96,12 @@ const setOption = (series: string, option: ChatModelOptions) => {
 }
 
 export const ModelPicker = ({ chatId }: { chatId: string }) => {
-  const { data } = useChatModels()
-  useEffect(() => {
-    if (data) {
-      Effect.runSync(migrateStoredPicks(data.models))
-    }
-  }, [data])
-  const { data: providers = [] } = useQuery(aiProvidersQueryOptions)
+  const { data, isError } = useChatModels()
+  const { data: providers = [] } = useQuery({
+    ...aiProvidersQueryOptions,
+    throwOnError: false,
+  })
+  const localAgentIds = useLocalAgentIds(providers)
   const pinned = getPinnedProvider(
     providers,
     chatId,
@@ -116,8 +123,6 @@ export const ModelPicker = ({ chatId }: { chatId: string }) => {
       (model) => model.available && (!pinned || servesModel(pinned, model))
     ) ?? []
   const current = models.find(({ series }) => series === picked)
-  const viaOf = (model: (typeof models)[number] | undefined) =>
-    pinned ?? providers.find(({ id }) => id === model?.via)
   const recent = recentSeries.flatMap(
     (series) => models.find((model) => model.series === series) ?? []
   )
@@ -145,13 +150,6 @@ export const ModelPicker = ({ chatId }: { chatId: string }) => {
     }
   }
 
-  const summary = (model: (typeof models)[number]) => {
-    const options = optionsOf(model)
-    return [EFFORT_LABELS[options.effort], options.fast && 'Fast']
-      .filter(Boolean)
-      .join(' · ')
-  }
-
   const setOpen = (next: boolean) => {
     openStore.set(next)
     if (!next) {
@@ -163,7 +161,6 @@ export const ModelPicker = ({ chatId }: { chatId: string }) => {
   const select = (pick: string) => {
     choose(pick)
     setOpen(false)
-    posthog.capture('ai_chat_model_changed', { series: pick })
   }
 
   // WARN(engine): cmdk scrolls before a controlled value reaches the DOM, revealing the previous row; the row scrolls itself once highlighted.
@@ -188,7 +185,12 @@ export const ModelPicker = ({ chatId }: { chatId: string }) => {
       {model.name}
       {model.series === current?.series && (
         <span className="text-muted-foreground flex-1 truncate text-xs">
-          {summary(model)}
+          {[
+            EFFORT_LABELS[optionsOf(model).effort],
+            optionsOf(model).fast && 'Fast',
+          ]
+            .filter(Boolean)
+            .join(' · ')}
         </span>
       )}
     </>
@@ -219,12 +221,15 @@ export const ModelPicker = ({ chatId }: { chatId: string }) => {
           />
         }
       >
-        <ModelPickerLabel
-          isUnavailable={isUnavailable}
-          model={current}
-          via={viaOf(current)}
-          isPinned={!!pinned}
-        />
+        {data || isError ? (
+          <ModelPickerLabel
+            isUnavailable={isUnavailable || isError}
+            model={current}
+            pinned={pinned}
+          />
+        ) : (
+          <Skeleton className="h-3 w-20" />
+        )}
         <HugeiconsIcon icon={ArrowDown01Icon} strokeWidth={2} />
       </PopoverTrigger>
       <PopoverContent
@@ -250,19 +255,6 @@ export const ModelPicker = ({ chatId }: { chatId: string }) => {
             ) {
               event.preventDefault()
               optionsRef.current?.querySelector<HTMLElement>(CONTROLS)?.focus()
-            } else if (
-              (event.key === 'Backspace' || event.key === 'Delete') &&
-              !search &&
-              activeModel &&
-              recentRows.has(active)
-            ) {
-              event.preventDefault()
-              const index = recent.indexOf(activeModel)
-              const neighbour = recent[index + 1] ?? recent[index - 1]
-              setHighlighted(
-                neighbour ? `recent:${neighbour.series}` : AUTO_MODEL
-              )
-              forget(activeModel.series)
             }
           }}
         >
@@ -399,7 +391,7 @@ export const ModelPicker = ({ chatId }: { chatId: string }) => {
           </CommandList>
         </Command>
         <Popover
-          open={open && !!activeModel}
+          open={open && !!activeModel && !!activeRow}
           onOpenChange={(next, details) => {
             if (next || details.reason !== 'escape-key') {
               return
@@ -427,14 +419,27 @@ export const ModelPicker = ({ chatId }: { chatId: string }) => {
             {activeModel && (
               <ModelOptions
                 ref={optionsRef}
+                automatic={providers.find(({ id }) => id === activeModel.via)}
+                choices={
+                  localAgentIds === undefined
+                    ? []
+                    : getProviderChoices(
+                        providers,
+                        activeModel,
+                        localAgentIds,
+                        pinned
+                      )
+                }
                 efforts={activeModel.efforts}
                 options={optionsOf(activeModel)}
+                pinned={pinned}
                 price={activeModel.price}
-                via={viaOf(activeModel)}
-                isPinned={!!pinned}
-                onPin={(provider, next) =>
-                  chatActions.pinProvider(chatId, provider, next)
-                }
+                onPin={(provider) => {
+                  Effect.runSync(chatActions.pinProvider(chatId, provider))
+                  if (provider) {
+                    choose(activeModel.series)
+                  }
+                }}
                 onChange={(option) => setOption(activeModel.series, option)}
                 onLeave={() => searchRef.current?.focus()}
               />

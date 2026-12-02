@@ -1,6 +1,7 @@
 import {
   chatModels,
   chatModelVariations,
+  getModelCapabilities,
   getModelListing,
   MAX_COMPACT_AT,
   servesModel,
@@ -14,13 +15,11 @@ import { aiPermissionsMiddleware, orpc } from '~/orpc'
 export const models = orpc
   .use(aiPermissionsMiddleware)
   .input(
-    Schema.optional(
-      Schema.Struct({
-        agentIds: Schema.Array(Schema.String.check(Schema.isUUID(7))).check(
-          Schema.isMaxLength(MAX_AI_PROVIDERS)
-        ),
-      })
-    )
+    Schema.Struct({
+      agentIds: Schema.Array(Schema.String.check(Schema.isUUID(7))).check(
+        Schema.isMaxLength(MAX_AI_PROVIDERS)
+      ),
+    })
   )
   .effect(function* modelsHandler({ context, input }) {
     const payable = yield* Effect.andThen(AiProviders, (aiProviders) =>
@@ -29,9 +28,12 @@ export const models = orpc
     // WARN(contract): An agent answers only on the computer it was added on, named in `agentIds`.
     const answering = payable.filter(
       ({ agentId, kind }) =>
-        kind !== 'agent' || !!input?.agentIds.includes(agentId)
+        kind !== 'agent' || input.agentIds.includes(agentId)
     )
-    const listing = yield* getModelListing()
+    const [listing, capability] = yield* Effect.all(
+      [getModelListing(), getModelCapabilities()],
+      { concurrency: 'unbounded' }
+    )
     return {
       maxCompactAt: MAX_COMPACT_AT,
       models: chatModels.map((model) => {
@@ -40,6 +42,7 @@ export const models = orpc
           ...chatModelVariations(model.id),
           ...listing(model.id),
           available: !!lead,
+          capability: capability(model.id),
           cheap: 'cheap' in model,
           id: model.id,
           name: model.name,

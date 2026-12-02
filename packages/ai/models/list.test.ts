@@ -7,7 +7,6 @@ import {
   chatModelVariations,
   DEFAULT_CHAT_MODEL,
   resolveChatEffort,
-  resolveCompactAt,
 } from './list'
 import { parseCompactAt, servesModel } from './settings'
 
@@ -57,20 +56,6 @@ describe('resolveChatEffort', () => {
   })
 })
 
-describe('resolveCompactAt', () => {
-  it("compacts at 80% of the model's window when nothing is picked", () => {
-    expect(resolveCompactAt('x-ai/grok-4.7', null)).toBe(400_000)
-  })
-
-  it('keeps a picked threshold below that', () => {
-    expect(resolveCompactAt('x-ai/grok-4.7', 200_000)).toBe(200_000)
-  })
-
-  it("caps a picked threshold at 80% of the model's window", () => {
-    expect(resolveCompactAt('x-ai/grok-4.7', 1_000_000)).toBe(400_000)
-  })
-})
-
 describe('parseCompactAt', () => {
   it('reads a plain number below 1,000 as thousands', () => {
     expect(parseCompactAt('60')).toBe(60_000)
@@ -99,6 +84,23 @@ describe('parseCompactAt', () => {
     expect(parseCompactAt('-5')).toBeNull()
     expect(parseCompactAt('abc')).toBeNull()
     expect(parseCompactAt('60 tokens')).toBeNull()
+  })
+
+  it('reads a comma or space only as a thousands separator', () => {
+    expect(parseCompactAt('1,500,000')).toBe(1_500_000)
+    expect(parseCompactAt('60,5k')).toBeNull()
+    expect(parseCompactAt('1,5m')).toBeNull()
+    expect(parseCompactAt('1 2 3')).toBeNull()
+  })
+
+  it('refuses a number too large to hold', () => {
+    expect(parseCompactAt('9'.repeat(400))).toBeNull()
+    expect(parseCompactAt('9'.repeat(20))).toBeNull()
+  })
+
+  it('reads 999 as thousands and 1000 as tokens', () => {
+    expect(parseCompactAt('999')).toBe(999_000)
+    expect(parseCompactAt('1000')).toBe(1000)
   })
 
   it('leaves a value over the window for the range check', () => {

@@ -11,17 +11,3 @@ export enum AiFeature {
   UpdateQuery = 'update_query',
   WebSearch = 'web_search',
 }
-
-export const aiFeatureLabels: Record<AiFeature, string> = {
-  [AiFeature.ApprovalJudge]: 'Approval judge',
-  [AiFeature.Chat]: 'Chat',
-  [AiFeature.ChatSuggestion]: 'Chat suggestion',
-  [AiFeature.ChatTitle]: 'Chat title',
-  [AiFeature.CompleteQuery]: 'Complete query',
-  [AiFeature.Dictation]: 'Dictation',
-  [AiFeature.DiagnoseConnection]: 'Diagnose connection',
-  [AiFeature.Filters]: 'Filters',
-  [AiFeature.FixQuery]: 'Fix query',
-  [AiFeature.UpdateQuery]: 'Update query',
-  [AiFeature.WebSearch]: 'Web search',
-}

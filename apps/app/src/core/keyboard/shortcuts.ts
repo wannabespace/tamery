@@ -43,6 +43,12 @@ export const SHORTCUTS = {
     hotkeys: ['Alt+ArrowUp'],
     title: 'Previous message',
   },
+  chatSend: {
+    description:
+      'Send the message, or queue it while the agent works. Shift+Enter starts a new line.',
+    hotkeys: ['Enter'],
+    title: 'Send message',
+  },
   chatSendNow: {
     description:
       'While the agent works, stop it and send the message at once instead of queuing it.',

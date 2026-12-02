@@ -5,21 +5,24 @@ import { modelGroups } from './model-sort'
 const model = (
   id: string,
   {
+    capability = null,
     cheap = false,
     created = null,
     price = null,
     provider = 'Anthropic',
     tier = 'balanced',
   }: Partial<Omit<Parameters<typeof modelGroups>[0][number], 'id'>> = {}
-) => ({ cheap, created, id, price, provider, tier })
+) => ({ capability, cheap, created, id, price, provider, tier })
 
 const models = [
   model('opus', {
+    capability: 160,
     created: 300,
     price: { input: 5, output: 25 },
     tier: 'flagship',
   }),
   model('sol', {
+    capability: 165,
     created: 200,
     price: { input: 2, output: 10 },
     provider: 'OpenAI',
@@ -49,11 +52,9 @@ it('puts low cost first, then each company in list order', () => {
   ])
 })
 
-it("groups by each maker's tier, flagships first", () => {
-  expect(order('flagship')).toEqual([
-    ['flagship', ['opus']],
-    ['balanced', ['sol', 'terra']],
-    ['fast', ['flash', 'haiku']],
+it('ranks scored models highest first, then unscored ones by tier in list order', () => {
+  expect(order('strongest')).toEqual([
+    ['strongest', ['sol', 'opus', 'terra', 'flash', 'haiku']],
   ])
 })
 

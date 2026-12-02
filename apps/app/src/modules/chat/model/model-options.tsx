@@ -17,12 +17,12 @@ import { format, isToday } from 'date-fns'
 import type { ReactNode, RefObject } from 'react'
 import { useId } from 'react'
 
-import { getProviderName } from '~/core/settings/ai-provider-description'
 import type { AiProvider } from '~/core/user/ai-providers'
 import type { ORPCOutputs } from '~/lib/orpc'
 
 import { agentLimitsQuery } from '../agent/agents'
 import type { ChatModelOptions } from '../stores'
+import { ProviderSelect } from './provider-select'
 
 export const EFFORT_LABELS: Record<ChatEffort, string> = {
   high: 'High',
@@ -32,7 +32,8 @@ export const EFFORT_LABELS: Record<ChatEffort, string> = {
   xhigh: 'Extra high',
 }
 
-export const CONTROLS = 'input[type="range"], [role="switch"]'
+export const CONTROLS =
+  'input[type="range"], [role="switch"], [role="combobox"]'
 
 const LIMIT_LABELS: Record<string, string> = {
   five_hour: '5-hour limit',
@@ -40,6 +41,9 @@ const LIMIT_LABELS: Record<string, string> = {
   seven_day_opus: 'Weekly Opus limit',
   seven_day_sonnet: 'Weekly Sonnet limit',
 }
+
+const left = ({ utilization }: { utilization: number }) =>
+  Math.min(Math.max(1 - utilization, 0), 1)
 
 const InfoRow = ({
   children,
@@ -63,33 +67,35 @@ const formatRate = new Intl.NumberFormat('en-US', {
 }).format
 
 export const ModelOptions = ({
+  automatic,
+  choices,
   efforts,
-  isPinned,
   options,
+  pinned,
   price,
-  via,
   onChange,
   onLeave,
   onPin,
   ref,
 }: {
-  isPinned: boolean
+  automatic: AiProvider | undefined
+  choices: AiProvider[]
   efforts: readonly ChatEffort[]
   options: Required<ChatModelOptions>
+  pinned: AiProvider | undefined
   price: ORPCOutputs['ai']['models']['models'][number]['price']
-  via: AiProvider | undefined
   onChange: (option: ChatModelOptions) => void
   onLeave: () => void
-  onPin: (provider: AiProvider, pinned: boolean) => void
+  onPin: (provider: AiProvider | null) => void
   ref: RefObject<HTMLDivElement | null>
 }) => {
   const fastId = useId()
+  const via = pinned ?? automatic
   const effortIndex = efforts.indexOf(options.effort)
   const agent = via?.kind === 'agent' ? via : null
-  const { data: limits = {} } = useQuery({
-    ...agentLimitsQuery(agent?.agentId ?? ''),
-    enabled: !!agent,
-  })
+  const { data: limits = {} } = useQuery(
+    agentLimitsQuery(agent?.agentId ?? null)
+  )
   const shownLimits = Object.entries(limits).filter(
     ([key]) => key in LIMIT_LABELS
   )
@@ -102,7 +108,7 @@ export const ModelOptions = ({
     const controls = [
       ...(ref.current?.querySelectorAll<HTMLElement>(CONTROLS) ?? []),
     ]
-    const to = controls.indexOf(document.activeElement as HTMLElement) + step
+    const to = controls.findIndex((control) => control.matches(':focus')) + step
     controls[Math.min(Math.max(to, 0), controls.length - 1)]?.focus()
   }
 
@@ -133,7 +139,7 @@ export const ModelOptions = ({
               max={efforts.length - 1}
               value={effortIndex}
               onValueChange={(index) => {
-                const effort = efforts[index as number]
+                const effort = typeof index === 'number' && efforts[index]
                 if (effort) {
                   onChange({ effort })
                 }
@@ -159,44 +165,33 @@ export const ModelOptions = ({
           onCheckedChange={(fast) => onChange({ fast })}
         />
       </Field>
-      {via && (
+      {(choices.length > 0 || (agent && shownLimits.length > 0)) && (
         <>
           <Separator />
           <div className="flex flex-col gap-2 text-sm">
-            <InfoRow label="Provider">
-              <span className="truncate" data-mask>
-                {getProviderName(via)}
-              </span>
-            </InfoRow>
-            <InfoRow
-              label={
-                <Tooltip>
-                  <TooltipTrigger render={<span />}>
-                    Use only this provider
-                  </TooltipTrigger>
-                  <TooltipContent side="left">
-                    In this chat, never fall back to another provider
-                  </TooltipContent>
-                </Tooltip>
-              }
-            >
-              <Switch
-                aria-label="Use only this provider"
-                size="sm"
-                checked={isPinned}
-                onCheckedChange={(pinned) => onPin(via, pinned)}
-              />
-            </InfoRow>
+            {choices.length > 0 && (
+              <InfoRow label="Provider">
+                <ProviderSelect
+                  automatic={automatic}
+                  choices={choices}
+                  pinned={pinned}
+                  onPin={onPin}
+                />
+              </InfoRow>
+            )}
             {agent &&
               shownLimits.map(([key, limit]) => (
                 <InfoRow key={key} label={LIMIT_LABELS[key]}>
-                  <span className="flex items-center gap-2 tabular-nums">
+                  <span
+                    className="flex items-center gap-2 tabular-nums"
+                    data-mask
+                  >
                     <Progress
                       aria-label={LIMIT_LABELS[key]}
-                      value={(1 - limit.utilization) * 100}
+                      value={left(limit) * 100}
                       className="w-10"
                     />
-                    {Math.round((1 - limit.utilization) * 100)}% left
+                    {Math.round(left(limit) * 100)}% left
                   </span>
                 </InfoRow>
               ))}

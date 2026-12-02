@@ -1,9 +1,9 @@
 {
   "version": "8",
   "dialect": "postgres",
-  "id": "5f7534da-9370-41fa-bd81-a0c95dd803f8",
+  "id": "68e641e1-70f1-405b-bbbf-19a53ae09afd",
   "prevIds": [
-    "beb6a3b4-ca95-41f2-9f81-a22599b2663b"
+    "68651780-7a35-48f5-bf8c-3a20de8f3cb0"
   ],
   "ddl": [
     {
@@ -174,12 +174,6 @@
     {
       "isRlsEnabled": false,
       "name": "machines",
-      "entityType": "tables",
-      "schema": "public"
-    },
-    {
-      "isRlsEnabled": false,
-      "name": "mcp_servers",
       "entityType": "tables",
       "schema": "public"
     },
@@ -1581,6 +1575,19 @@
       "table": "credit_accounts"
     },
     {
+      "type": "numeric",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "auto_top_up_attempt_amount",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "credit_accounts"
+    },
+    {
       "type": "uuid",
       "typeSchema": null,
       "notNull": false,
@@ -1589,6 +1596,32 @@
       "generated": null,
       "identity": null,
       "name": "auto_top_up_attempt_id",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "credit_accounts"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "auto_top_up_attempt_payment_method_id",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "credit_accounts"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "auto_top_up_checked_at",
       "entityType": "columns",
       "schema": "public",
       "table": "credit_accounts"
@@ -1654,6 +1687,32 @@
       "generated": null,
       "identity": null,
       "name": "balance",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "credit_accounts"
+    },
+    {
+      "type": "numeric(14,8)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "'0'",
+      "generated": null,
+      "identity": null,
+      "name": "debt_covered",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "credit_accounts"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "debt_covered_since",
       "entityType": "columns",
       "schema": "public",
       "table": "credit_accounts"
@@ -2099,162 +2158,6 @@
       "entityType": "columns",
       "schema": "public",
       "table": "machines"
-    },
-    {
-      "type": "timestamp with time zone",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": "now()",
-      "generated": null,
-      "identity": null,
-      "name": "created_at",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "mcp_servers"
-    },
-    {
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "id",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "mcp_servers"
-    },
-    {
-      "type": "timestamp with time zone",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": "now()",
-      "generated": null,
-      "identity": null,
-      "name": "updated_at",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "mcp_servers"
-    },
-    {
-      "type": "boolean",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": "true",
-      "generated": null,
-      "identity": null,
-      "name": "enabled",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "mcp_servers"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "headers",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "mcp_servers"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "name",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "mcp_servers"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "oauth",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "mcp_servers"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "status",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "mcp_servers"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "tools",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "mcp_servers"
-    },
-    {
-      "type": "timestamp with time zone",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "tools_listed_at",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "mcp_servers"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "url",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "mcp_servers"
-    },
-    {
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "user_id",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "mcp_servers"
     },
     {
       "type": "timestamp with time zone",
@@ -4274,27 +4177,6 @@
       "table": "machines"
     },
     {
-      "nameExplicit": false,
-      "columns": [
-        {
-          "value": "user_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "concurrently": false,
-      "name": "mcp_servers_user_id_index",
-      "entityType": "indexes",
-      "schema": "public",
-      "table": "mcp_servers"
-    },
-    {
       "nameExplicit": true,
       "columns": [
         {
@@ -4978,23 +4860,6 @@
       ],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
-      "name": "mcp_servers_user_id_users_id_fkey",
-      "entityType": "fks",
-      "schema": "public",
-      "table": "mcp_servers"
-    },
-    {
-      "nameExplicit": false,
-      "columns": [
-        "user_id"
-      ],
-      "schemaTo": "public",
-      "tableTo": "users",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "CASCADE",
       "name": "members_user_id_users_id_fk",
       "entityType": "fks",
       "schema": "public",
@@ -5397,16 +5262,6 @@
       "name": "machines_pkey",
       "schema": "public",
       "table": "machines",
-      "entityType": "pks"
-    },
-    {
-      "columns": [
-        "id"
-      ],
-      "nameExplicit": false,
-      "name": "mcp_servers_pkey",
-      "schema": "public",
-      "table": "mcp_servers",
       "entityType": "pks"
     },
     {

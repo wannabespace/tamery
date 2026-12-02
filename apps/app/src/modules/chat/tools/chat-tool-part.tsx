@@ -11,6 +11,7 @@ import {
 import { InlineCode } from '@tamery/ui/components/custom/inline-code'
 
 import { tableTypeIcon } from '~/core/catalog/table-type'
+import { plural } from '~/utils/plural'
 
 import { LinkedChatPart } from '../chat-links/linked-chat-part'
 import { ChatDisclosure } from '../messages/chat-disclosure'
@@ -22,6 +23,7 @@ import type { ChatToolPart, ToolPartActions } from './chat-tool-types'
 import { getLookupDetail } from './lookup-detail'
 import { NotePart } from './note-part'
 import { getStatus, isAnsweredByApp, isRunning } from './tool-status'
+import { getOwnField } from './utils'
 import { WebSources } from './web-sources'
 
 const LABELS: Partial<
@@ -115,9 +117,7 @@ const LABELS: Partial<
 }
 
 const getDetailValue = (part: ChatToolPart, key: string | undefined) => {
-  const value: unknown = Object.entries(part.input ?? {}).find(
-    ([name]) => name === key
-  )?.[1]
+  const value = getOwnField(part.input, key)
   return typeof value === 'string' && value ? value : null
 }
 
@@ -149,10 +149,7 @@ export const getLiveLabel = (part: ChatToolPart) => {
 }
 
 const listAt = (value: unknown, key: string): unknown[] => {
-  const found: unknown =
-    value && typeof value === 'object'
-      ? Object.entries(value).find(([name]) => name === key)?.[1]
-      : undefined
+  const found = getOwnField(value, key)
   return Array.isArray(found) ? found : []
 }
 
@@ -166,17 +163,17 @@ const getSummary = (part: ChatToolPart) => {
   switch (part.type) {
     case 'tool-list_connections': {
       return Array.isArray(part.output)
-        ? counted(part.output.length, 'connection', 'connections')
+        ? plural(part.output.length, 'connection')
         : null
     }
     case 'tool-list_tables': {
       const tables = listAt(part.output, 'schemas').flatMap((schema) =>
         listAt(schema, 'tables')
       )
-      return counted(tables.length, 'table', 'tables')
+      return plural(tables.length, 'table')
     }
     case 'tool-describe_table': {
-      return counted(listAt(part.output, 'columns').length, 'column', 'columns')
+      return plural(listAt(part.output, 'columns').length, 'column')
     }
     case 'tool-search_schema': {
       return counted(
@@ -190,10 +187,10 @@ const getSummary = (part: ChatToolPart) => {
       return counted(listAt(part.output, 'queries').length, 'query', 'queries')
     }
     case 'tool-search_chats': {
-      return counted(listAt(part.output, 'chats').length, 'chat', 'chats')
+      return plural(listAt(part.output, 'chats').length, 'chat')
     }
     case 'tool-web_search': {
-      return counted(part.output.sources.length, 'source', 'sources')
+      return plural(part.output.sources.length, 'source')
     }
     default: {
       return null

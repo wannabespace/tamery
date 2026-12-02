@@ -33,10 +33,12 @@ export const invoices = orpc
     }
 
     const invoiceList = yield* Effect.promise(() =>
-      stripe.invoices.list({ customer })
+      stripe.invoices
+        .list({ customer, limit: 100 })
+        .autoPagingToArray({ limit: 1000 })
     )
 
-    return invoiceList.data.map((invoice) => ({
+    return invoiceList.map((invoice) => ({
       amount: invoice.amount_paid,
       createdAt: new Date(invoice.created * 1000),
       id: invoice.id,

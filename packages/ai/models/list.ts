@@ -1,14 +1,12 @@
 import { openrouter } from '@openrouter/ai-sdk-provider'
 import { createRetryableModel } from 'ai-retry/language-model'
 import { Schema } from 'effect'
-import { memoize } from 'memoza'
 
 import type { ChatEffort, ChatModelTier } from './settings'
 import {
   CHAT_EFFORTS,
   COMPACT_SHARE,
   DEFAULT_CHAT_EFFORT,
-  getCompactAt,
   MIN_COMPACT_AT,
 } from './settings'
 
@@ -16,6 +14,8 @@ interface ChatModel {
   cheap?: true
   context: number
   defaultEffort?: ChatEffort
+  /** WARN(contract): Epoch AI's exact `Model` name for this version in `ECI_URL`; a new version needs its own, or it ranks with the unscored. */
+  eci?: string
   efforts?: readonly ChatEffort[]
   id: string
   name: string
@@ -30,6 +30,7 @@ export const chatModels = [
   {
     id: 'anthropic/claude-opus-5.5',
     context: 1_000_000,
+    eci: 'Claude Opus 5.5',
     name: 'Claude Opus 5.5',
     provider: 'Anthropic',
     series: 'anthropic/claude-opus',
@@ -38,6 +39,7 @@ export const chatModels = [
   {
     id: 'anthropic/claude-fable-5.2',
     context: 1_000_000,
+    eci: 'Claude Fable 5.2',
     name: 'Claude Fable 5.2',
     provider: 'Anthropic',
     series: 'anthropic/claude-fable',
@@ -46,6 +48,7 @@ export const chatModels = [
   {
     id: 'anthropic/claude-sonnet-5.5',
     context: 1_000_000,
+    eci: 'Claude Sonnet 5.5',
     name: 'Claude Sonnet 5.5',
     provider: 'Anthropic',
     series: 'anthropic/claude-sonnet',
@@ -54,6 +57,7 @@ export const chatModels = [
   {
     id: 'anthropic/claude-haiku-5.5',
     context: 1_000_000,
+    eci: 'Claude Haiku 5.5',
     name: 'Claude Haiku 5.5',
     provider: 'Anthropic',
     series: 'anthropic/claude-haiku',
@@ -62,6 +66,7 @@ export const chatModels = [
   {
     id: 'openai/gpt-6.2-astra',
     context: 1_050_000,
+    eci: 'GPT-6.2 Astra',
     name: 'GPT-6.2 Astra',
     provider: 'OpenAI',
     series: 'openai/gpt-astra',
@@ -70,6 +75,7 @@ export const chatModels = [
   {
     id: 'openai/gpt-6.2-sol',
     context: 1_050_000,
+    eci: 'GPT-6.2 Sol',
     name: 'GPT-6.2 Sol',
     provider: 'OpenAI',
     series: 'openai/gpt-sol',
@@ -78,6 +84,7 @@ export const chatModels = [
   {
     id: 'openai/gpt-6.1-terra',
     context: 1_050_000,
+    eci: 'GPT-6.1 Terra',
     name: 'GPT-6.1 Terra',
     provider: 'OpenAI',
     series: 'openai/gpt-terra',
@@ -86,6 +93,7 @@ export const chatModels = [
   {
     id: 'openai/gpt-6-luna',
     context: 1_050_000,
+    eci: 'GPT-6 Luna',
     name: 'GPT-6 Luna',
     provider: 'OpenAI',
     series: 'openai/gpt-luna',
@@ -94,6 +102,7 @@ export const chatModels = [
   {
     id: 'google/gemini-4-argon',
     context: 1_048_576,
+    eci: 'Gemini 4 Argon',
     efforts: ['low', 'medium', 'high'],
     name: 'Gemini 4 Argon',
     provider: 'Google',
@@ -103,6 +112,7 @@ export const chatModels = [
   {
     id: 'google/gemini-4-carbon',
     context: 1_048_576,
+    eci: 'Gemini 4 Carbon',
     efforts: ['low', 'medium', 'high'],
     name: 'Gemini 4 Carbon',
     provider: 'Google',
@@ -112,6 +122,7 @@ export const chatModels = [
   {
     id: 'google/gemini-4-neon',
     context: 1_048_576,
+    eci: 'Gemini 4 Neon',
     efforts: ['low', 'medium', 'high', 'xhigh'],
     name: 'Gemini 4 Neon',
     provider: 'Google',
@@ -121,6 +132,7 @@ export const chatModels = [
   {
     id: 'google/gemini-4-hydrogen',
     context: 1_048_576,
+    eci: 'Gemini 4 Hydrogen',
     efforts: ['low', 'medium', 'high', 'xhigh'],
     name: 'Gemini 4 Hydrogen',
     provider: 'Google',
@@ -130,6 +142,7 @@ export const chatModels = [
   {
     id: 'google/gemini-3.8-flash',
     context: 1_048_576,
+    eci: 'Gemini 3.8 Flash',
     efforts: ['low', 'medium', 'high'],
     name: 'Gemini 3.8 Flash',
     provider: 'Google',
@@ -139,6 +152,7 @@ export const chatModels = [
   {
     id: 'x-ai/grok-4.7',
     context: 500_000,
+    eci: 'Grok 4.7',
     efforts: ['low', 'medium', 'high', 'xhigh'],
     name: 'Grok 4.7',
     provider: 'xAI',
@@ -149,6 +163,7 @@ export const chatModels = [
     id: '~deepseek/deepseek-pro-latest',
     context: 1_048_576,
     defaultEffort: 'high',
+    eci: 'DeepSeek V4 Pro 0813',
     efforts: ['low', 'high', 'max'],
     name: 'DeepSeek Pro',
     provider: 'DeepSeek',
@@ -159,6 +174,7 @@ export const chatModels = [
     id: 'moonshotai/kimi-k3.1-pro',
     context: 1_048_576,
     defaultEffort: 'high',
+    eci: 'Kimi K3.1 Pro',
     efforts: ['low', 'high', 'max'],
     name: 'Kimi K3.1 Pro',
     provider: 'Moonshot',
@@ -169,6 +185,7 @@ export const chatModels = [
     id: 'qwen/qwen4-max',
     context: 1_000_000,
     defaultEffort: 'high',
+    eci: 'Qwen4-Max',
     efforts: ['low', 'high', 'xhigh'],
     name: 'Qwen4 Max',
     provider: 'Qwen',
@@ -189,6 +206,7 @@ export const chatModels = [
     id: 'mistralai/mistral-large-4-0',
     context: 1_048_576,
     defaultEffort: 'high',
+    eci: 'Mistral Large 4',
     efforts: ['high'],
     name: 'Mistral Large 4',
     provider: 'Mistral',
@@ -200,6 +218,7 @@ export const chatModels = [
     cheap: true,
     context: 1_048_576,
     defaultEffort: 'high',
+    eci: 'GLM-5.3-Flash',
     efforts: ['low', 'high', 'max'],
     name: 'GLM 5.3 Flash',
     provider: 'Z.ai',
@@ -211,6 +230,7 @@ export const chatModels = [
     cheap: true,
     context: 1_048_576,
     defaultEffort: 'high',
+    eci: 'DeepSeek V4.1 Flash 1017',
     efforts: ['low', 'high', 'max'],
     name: 'DeepSeek V4.1 Flash',
     provider: 'DeepSeek',
@@ -269,9 +289,6 @@ export const compactAt = Schema.toStandardSchemaV1(
   )
 )
 
-export const resolveCompactAt = (id: ChatModelId, picked: number | null) =>
-  getCompactAt(chatModelVariations(id).context, picked)
-
 export const resolveChatEffort = (id: ChatModelId, effort?: ChatEffort) => {
   const { defaultEffort, efforts } = chatModelVariations(id)
   return efforts.find((option) => option === effort) ?? defaultEffort
@@ -280,11 +297,6 @@ export const resolveChatEffort = (id: ChatModelId, effort?: ChatEffort) => {
 export type ChatModelId = (typeof chatModels)[number]['id']
 
 export const DEFAULT_CHAT_MODEL: ChatModelId = chatModels[0].id
-
-export interface ChatRouting {
-  auto: boolean
-  fast: boolean
-}
 
 export const AUTO_CHAT_MODELS: ChatModelId[] = [
   'anthropic/claude-haiku-5.5',
@@ -295,9 +307,9 @@ export const AUTO_CHAT_MODELS: ChatModelId[] = [
 /** WARN(sync): In the same order as `AUTO_CHAT_MODELS`; each must be an effort its model supports. */
 export const AUTO_CHAT_EFFORTS: ChatEffort[] = ['low', 'medium', 'high']
 
-const CHAT_FALLBACKS: ChatModelId[] = [
+/** WARN(contract): Auto's fallbacks on Tamery and OpenRouter, each a candidate of its own; a window under Claude's would shrink every Auto chat's history and compaction point. */
+export const CHAT_FALLBACKS: ChatModelId[] = [
   'openai/gpt-6.2-sol',
-  'x-ai/grok-4.7',
   'google/gemini-4-argon',
 ]
 
@@ -305,13 +317,18 @@ export const FIM_MODEL = 'codestral-latest'
 
 export const FIM_PRICED_ID = `mistral/${FIM_MODEL}`
 
+/** WARN(contract): Dictation's one model on Tamery credits and Google and OpenRouter keys; OpenAI keys run `OPENAI_DICTATION_MODEL`, Anthropic's take no audio. */
+export const DICTATION_MODEL = 'google/gemini-3.8-flash'
+
+export const OPENAI_DICTATION_MODEL = 'gpt-transcribe'
+
 export const MODEL_IDS = {
   fast: ['anthropic/claude-haiku-5.5', 'google/gemini-3.8-flash'],
   query: ['anthropic/claude-opus-5.5', 'x-ai/grok-4.7'],
   search: ['google/gemini-3.8-flash', 'anthropic/claude-haiku-5.5'],
   structured: ['anthropic/claude-sonnet-5.5', 'x-ai/grok-4.7'],
   summary: ['google/gemini-3.8-flash', 'anthropic/claude-sonnet-5.5'],
-  transcribe: ['google/gemini-3.8-flash', 'google/gemini-4-argon'],
+  transcribe: [DICTATION_MODEL, 'google/gemini-4-argon'],
 } as const
 
 export const openRouterModels = (provider: typeof openrouter) => {
@@ -319,30 +336,29 @@ export const openRouterModels = (provider: typeof openrouter) => {
   const retryable = ([id, fallback]: readonly [string, string]) =>
     createRetryableModel({ model: model(id), retries: [model(fallback)] })
   return {
-    chat: (id: ChatModelId, { auto, fast }: ChatRouting) =>
-      createRetryableModel({
-        model: model(fast ? `${id}:nitro` : id),
-        retries: auto
-          ? CHAT_FALLBACKS.filter((fallback) => fallback !== id).map(
-              (fallback) => model(fallback)
-            )
-          : [],
-      }),
+    chat: (id: ChatModelId, fast: boolean) => model(fast ? `${id}:nitro` : id),
+    // WARN(race): ai-retry keeps the running attempt on its instance, so every read builds a new one; a shared instance crosses concurrent calls.
     models: {
-      fast: retryable(MODEL_IDS.fast),
-      query: retryable(MODEL_IDS.query),
-      search: retryable(MODEL_IDS.search),
-      structured: retryable(MODEL_IDS.structured),
-      summary: retryable(MODEL_IDS.summary),
-      transcribe: retryable(MODEL_IDS.transcribe),
+      get fast() {
+        return retryable(MODEL_IDS.fast)
+      },
+      get query() {
+        return retryable(MODEL_IDS.query)
+      },
+      get search() {
+        return retryable(MODEL_IDS.search)
+      },
+      get structured() {
+        return retryable(MODEL_IDS.structured)
+      },
+      get summary() {
+        return retryable(MODEL_IDS.summary)
+      },
+      get transcribe() {
+        return retryable(MODEL_IDS.transcribe)
+      },
     },
   }
 }
 
-const tamery = openRouterModels(openrouter)
-
-export const chatModel = memoize(tamery.chat, {
-  cacheKey: (id, { auto, fast }) => `${id}:${fast}:${auto}`,
-})
-
-export const { models } = tamery
+export const { chat: chatModel, models } = openRouterModels(openrouter)

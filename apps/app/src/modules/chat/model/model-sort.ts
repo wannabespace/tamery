@@ -5,17 +5,14 @@ import type { ChatModelSort } from '../stores'
 export const SORTS = {
   company: { description: 'Low cost first, then by company', label: 'Company' },
   price: { description: 'Cheapest first', label: 'Price' },
-  flagship: { description: "Each maker's top line first", label: 'Flagships' },
+  strongest: { description: 'Most capable first', label: 'Strongest' },
   newest: { description: 'Latest releases first', label: 'Newest' },
 } satisfies Record<ChatModelSort, unknown>
 
-const TIERS: Record<ChatModelTier, string> = {
-  flagship: 'Flagships',
-  balanced: 'Balanced',
-  fast: 'Small and fast',
-}
+const TIERS: ChatModelTier[] = ['flagship', 'balanced', 'fast']
 
 interface SortableModel {
+  capability: number | null
   cheap: boolean
   created: number | null
   price: { input: number; output: number } | null
@@ -57,13 +54,19 @@ export const modelGroups = <Model extends SortableModel>(
         ),
       ]
     },
-    flagship: () =>
-      Object.entries(TIERS).map(([tier, heading]) => ({
-        heading,
-        key: tier,
-        list: models.filter((model) => model.tier === tier),
+    strongest: () => [
+      {
+        heading: SORTS.strongest.description,
+        key: sort,
+        list: models.toSorted(
+          (a, b) =>
+            (b.capability ?? Number.NEGATIVE_INFINITY) -
+              (a.capability ?? Number.NEGATIVE_INFINITY) ||
+            TIERS.indexOf(a.tier) - TIERS.indexOf(b.tier)
+        ),
         provider: null,
-      })),
+      },
+    ],
     newest: () => [
       {
         heading: SORTS.newest.description,

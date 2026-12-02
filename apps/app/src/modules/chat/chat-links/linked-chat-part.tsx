@@ -1,12 +1,11 @@
 import { AiChat02Icon, ArrowUpRight01Icon } from '@hugeicons/core-free-icons'
 import { IconButton } from '@tamery/ui/components/custom/icon-button'
-import { eq, useLiveQuery } from '@tanstack/react-db'
 
-import { useCollections } from '~/core/collections'
 import { posthog } from '~/lib/posthog'
 
 import { ChatDisclosure } from '../messages/chat-disclosure'
 import { openChat } from '../open-chat'
+import { useStoredChat } from '../session/use-stored-chat'
 import type { ChatToolPart } from '../tools/chat-tool-types'
 import { getStatus, isRunning } from '../tools/tool-status'
 import { LinkedChatStatus } from './linked-chat-status'
@@ -20,18 +19,7 @@ export const LinkedChatPart = ({
   isLive: boolean
   part: MessageChatPart
 }) => {
-  const { chatsCollection } = useCollections()
-  const chatId = part.input?.chatId ?? null
-  const { data: chat } = useLiveQuery(
-    (q) =>
-      chatId === null
-        ? null
-        : q
-            .from({ row: chatsCollection })
-            .where(({ row }) => eq(row.id, chatId))
-            .findOne(),
-    [chatId]
-  )
+  const chat = useStoredChat(part.input?.chatId ?? null)
   const running = isRunning(part, isLive)
 
   return (

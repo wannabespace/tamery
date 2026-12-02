@@ -12,27 +12,47 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@tamery/ui/components/dialog'
-import { Field, FieldLabel } from '@tamery/ui/components/field'
 import {
   NumberField,
   NumberFieldGroup,
   NumberFieldInput,
 } from '@tamery/ui/components/number-field'
+import { Form, useAppForm } from '@tamery/ui/components/tanstack-form'
 import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
+import { z } from 'zod'
 
 import { orpc } from '~/lib/orpc'
 
 import { formatDollars } from './format-dollars'
 import { openStripe, stripeReturnUrl } from './stripe'
 
-export const AddCreditsDialog = () => {
-  const [amount, setAmount] = useState<number | null>(CREDIT_TOP_UP.amounts[1])
-  const valid =
-    amount !== null &&
-    Number.isInteger(amount) &&
-    amount >= CREDIT_TOP_UP.min &&
-    amount <= CREDIT_TOP_UP.max
+const FORM_ID = 'add-credits-form'
+
+const defaultValues: { amount: number | null } = {
+  amount: CREDIT_TOP_UP.amounts[1],
+}
+
+const schema = z.custom<{ amount: number | null }>().and(
+  z.object({
+    amount: z
+      .number({ error: 'Enter an amount.' })
+      .int({ error: 'Whole dollars only.' })
+      .min(CREDIT_TOP_UP.min, {
+        error: `At least ${formatDollars(CREDIT_TOP_UP.min)}.`,
+      })
+      .max(CREDIT_TOP_UP.max, {
+        error: `At most ${formatDollars(CREDIT_TOP_UP.max)}.`,
+      }),
+  })
+)
+
+export const AddCreditsDialog = ({
+  onCheckout,
+}: {
+  onCheckout: () => void
+}) => {
+  const [open, setOpen] = useState(false)
   const { isPending, mutate: checkout } = useMutation({
     meta: { event: 'ai_credits_checkout_started' },
     mutationFn: (dollars: number) =>
@@ -41,63 +61,84 @@ export const AddCreditsDialog = () => {
         cancelUrl: stripeReturnUrl('ai'),
         successUrl: stripeReturnUrl('ai'),
       }),
-    onSuccess: openStripe,
+    onSuccess: (checkoutSession) => {
+      setOpen(false)
+      onCheckout()
+      openStripe(checkoutSession)
+    },
+  })
+  const form = useAppForm({
+    defaultValues,
+    onSubmit: ({ value }) => value.amount !== null && checkout(value.amount),
+    validators: { onChange: schema, onMount: schema },
   })
 
   return (
-    <Dialog>
+    <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger render={<Button size="sm" variant="outline" />}>
         Add credits
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Add Credits</DialogTitle>
+          <DialogTitle>Add credits</DialogTitle>
           <DialogDescription>
             Credits pay for AI once the month&apos;s included amount is used, at
             what the model costs us. Each top-up adds a{' '}
             {CREDIT_TOP_UP.fee * 100}% fee. Credits never expire.
           </DialogDescription>
         </DialogHeader>
-        <ButtonGroup>
-          {CREDIT_TOP_UP.amounts.map((preset) => (
-            <Button
-              key={preset}
-              variant={amount === preset ? 'default' : 'outline'}
-              onClick={() => setAmount(preset)}
-            >
-              {formatDollars(preset)}
-            </Button>
-          ))}
-        </ButtonGroup>
-        <Field>
-          <FieldLabel htmlFor="credits-amount">Amount in US dollars</FieldLabel>
-          <NumberField
-            id="credits-amount"
-            value={amount}
-            min={CREDIT_TOP_UP.min}
-            max={CREDIT_TOP_UP.max}
-            step={1}
-            onValueChange={setAmount}
-          >
-            <NumberFieldGroup>
-              <NumberFieldInput />
-            </NumberFieldGroup>
-          </NumberField>
-        </Field>
+        <Form id={FORM_ID} form={form}>
+          <form.AppField name="amount">
+            {(field) => (
+              <div className="flex flex-col gap-4">
+                <ButtonGroup>
+                  {CREDIT_TOP_UP.amounts.map((preset) => (
+                    <Button
+                      key={preset}
+                      type="button"
+                      variant={
+                        field.state.value === preset ? 'default' : 'outline'
+                      }
+                      onClick={() => field.handleChange(preset)}
+                    >
+                      {formatDollars(preset)}
+                    </Button>
+                  ))}
+                </ButtonGroup>
+                <field.Field>
+                  <field.Label>Amount in US dollars</field.Label>
+                  <NumberField
+                    id={field.name}
+                    value={field.state.value}
+                    min={CREDIT_TOP_UP.min}
+                    max={CREDIT_TOP_UP.max}
+                    step={1}
+                    onValueChange={field.handleChange}
+                  >
+                    <NumberFieldGroup>
+                      <NumberFieldInput onBlur={field.handleBlur} />
+                    </NumberFieldGroup>
+                  </NumberField>
+                </field.Field>
+              </div>
+            )}
+          </form.AppField>
+        </Form>
         <DialogFooter>
-          <DialogClose render={<Button variant="outline" />}>
+          <DialogClose render={<Button type="button" variant="outline" />}>
             Cancel
           </DialogClose>
-          <Button
-            disabled={!valid || isPending}
-            onClick={() => amount !== null && checkout(amount)}
-          >
-            <LoadingContent loading={isPending}>
-              {valid
-                ? `Pay ${formatDollars(topUpChargeCents(amount) / 100)}`
-                : 'Pay'}
-            </LoadingContent>
-          </Button>
+          <form.Subscribe selector={(state) => state.values.amount}>
+            {(amount) => (
+              <Button type="submit" form={FORM_ID} disabled={isPending}>
+                <LoadingContent loading={isPending}>
+                  {schema.safeParse({ amount }).success && amount !== null
+                    ? `Pay ${formatDollars(topUpChargeCents(amount) / 100)}`
+                    : 'Pay'}
+                </LoadingContent>
+              </Button>
+            )}
+          </form.Subscribe>
         </DialogFooter>
       </DialogContent>
     </Dialog>

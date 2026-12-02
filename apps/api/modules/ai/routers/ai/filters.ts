@@ -7,6 +7,8 @@ import { Effect, Schema } from 'effect'
 import { AiUsage, Usage } from '~/modules/billing'
 import { orpc, permissionsMiddleware, rateLimitMiddleware } from '~/orpc'
 
+import { providerFailed } from '../../provider-failed'
+
 export const filters = orpc
   .use(permissionsMiddleware)
   .use(
@@ -17,37 +19,42 @@ export const filters = orpc
       window: '1 hour',
     })
   )
-  .errors({ [AiBudgetSpent.code]: AiBudgetSpent })
+  .errors({
+    [AiBudgetSpent.code]: AiBudgetSpent,
+    INTERNAL_SERVER_ERROR: { message: 'AI filters failed. Try again.' },
+  })
   .input(
     Schema.Struct({
       context: Schema.String.check(Schema.isMaxLength(AI_QUERY_LIMITS.context)),
       prompt: Schema.String.check(Schema.isMaxLength(AI_QUERY_LIMITS.prompt)),
     })
   )
-  .effect(function* filtersHandler({ input, signal, context }) {
+  .effect(function* filtersHandler({ context, errors, input, signal }) {
     const aiUsage = yield* AiUsage
     const usage = yield* Usage
-    return yield* usage.metered(context, 'filters', (skipCount) =>
-      generateFilters({
-        context: input.context,
-        prompt: input.prompt,
-        signal,
-        telemetry: aiUsage.telemetry({
-          feature: AiFeature.Filters,
-          ownKey: false,
-          userId: context.user.id,
-        }),
-      }).pipe(
-        Effect.orDie,
-        Effect.map((result) => {
-          if (
-            result.filters.length === 0 &&
-            Object.keys(result.orderBy).length === 0
-          ) {
-            skipCount()
-          }
-          return result
-        })
+    return yield* usage
+      .metered(context, 'filters', (skipCount) =>
+        generateFilters({
+          context: input.context,
+          prompt: input.prompt,
+          signal,
+          telemetry: aiUsage.telemetry({
+            feature: AiFeature.Filters,
+            ownKey: false,
+            userId: context.user.id,
+          }),
+        }).pipe(
+          Effect.orDie,
+          Effect.map((result) => {
+            if (
+              result.filters.length === 0 &&
+              Object.keys(result.orderBy).length === 0
+            ) {
+              skipCount()
+            }
+            return result
+          })
+        )
       )
-    )
+      .pipe(providerFailed('filters', errors.INTERNAL_SERVER_ERROR))
   })

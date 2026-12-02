@@ -4,22 +4,12 @@ import { expect, mock, test } from 'bun:test'
 
 import { call, os } from '@orpc/server'
 import { ProviderFailure } from '@tamery/ai/errors'
-import {
-  Context,
-  Effect,
-  Layer,
-  ManagedRuntime,
-  Option,
-  Redacted,
-} from 'effect'
+import { Effect, Layer, ManagedRuntime, Option, Redacted } from 'effect'
 
-const service = (key: string) => Context.Service<never, never>()(key)
-const Attachments = service('chat/Attachments')
-const ChatCompaction = service('chat/ChatCompaction')
-const ChatPersist = service('chat/ChatPersist')
-mock.module('../../attachments', () => ({ Attachments }))
-mock.module('../../compaction', () => ({ ChatCompaction }))
-mock.module('../../persist', () => ({ ChatPersist }))
+import { Attachments } from '../../attachments'
+import { ChatCompaction } from '../../compaction'
+import { ChatPersist } from '../../persist'
+
 const passThrough = os.middleware(({ next }) => next())
 mock.module('~/orpc', () => ({
   aiPermissionsMiddleware: passThrough,

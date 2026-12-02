@@ -12,13 +12,18 @@ import {
   SidebarMenuItem,
 } from '@tamery/ui/components/sidebar'
 import { Spinner } from '@tamery/ui/components/spinner'
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@tamery/ui/components/tooltip'
 import { cn } from '@tamery/ui/lib/utils'
-import { useSyncExternalStore } from 'react'
 
 import { AppContextMenu, AppMenuButton } from '~/components/app-context-menu'
 import type { AppMenuNode } from '~/components/app-menu'
 import { useConnectionContext } from '~/core/connection/route'
 
+import { useLiveStatus } from '../chat-links/use-live-status'
 import { openChat } from '../open-chat'
 import { getChatInstance } from '../session/chat-instance'
 import { chatActions } from './chat-actions'
@@ -34,7 +39,7 @@ const STATUS_DOT: Record<Exclude<ChatStatus, 'working'>, string> = {
 const STATUS_LABEL: Record<ChatStatus, string> = {
   failed: 'Failed',
   unread: 'New answer',
-  waiting: 'Needs approval',
+  waiting: 'Waiting for you',
   working: 'Working',
 }
 
@@ -47,11 +52,9 @@ export interface ChatRow {
   title: string
 }
 
-const useLiveStatus = (chatId: string, connectionResourceId: string) => {
-  const chat = getChatInstance({ chatId, connectionResourceId })
-  const status = useSyncExternalStore(
-    chat['~registerStatusCallback'],
-    () => chat.status
+const useRowStatus = (chatId: string, connectionResourceId: string) => {
+  const status = useLiveStatus(
+    getChatInstance({ chatId, connectionResourceId })
   )
   if (status === 'submitted' || status === 'streaming') {
     return 'working'
@@ -67,6 +70,7 @@ export const ChatListRow = ({
   onRename,
   row,
   search,
+  snippet,
 }: {
   controlId?: string
   isActive: boolean
@@ -75,9 +79,10 @@ export const ChatListRow = ({
   onRename: () => void
   row: ChatRow
   search: string
+  snippet: string | null
 }) => {
   const { connectionResource } = useConnectionContext()
-  const status = useLiveStatus(row.id, connectionResource.id) ?? row.status
+  const status = useRowStatus(row.id, connectionResource.id) ?? row.status
 
   const items: AppMenuNode[] = [
     ...(row.isDraft
@@ -119,22 +124,36 @@ export const ChatListRow = ({
           <span className="truncate">
             <HighlightText text={row.title} match={search} />
           </span>
+          {snippet && (
+            <span className="text-muted-foreground min-w-0 flex-1 truncate">
+              <HighlightText text={snippet} match={search} />
+            </span>
+          )}
           {row.isDraft && (
             <span className="text-muted-foreground ml-auto shrink-0 text-xs group-hover/menu-item:invisible">
               Draft
             </span>
           )}
           {status && (
-            <span className="ml-auto flex size-4 shrink-0 items-center justify-center group-hover/menu-item:invisible">
-              <span className="sr-only">{STATUS_LABEL[status]}</span>
-              {status === 'working' ? (
-                <Spinner className="text-muted-foreground size-3" />
-              ) : (
-                <span
-                  className={cn('size-1.5 rounded-full', STATUS_DOT[status])}
-                />
-              )}
-            </span>
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <span className="ml-auto flex size-4 shrink-0 items-center justify-center group-hover/menu-item:invisible" />
+                }
+              >
+                <span className="sr-only">{STATUS_LABEL[status]}</span>
+                {status === 'working' ? (
+                  <Spinner className="text-muted-foreground size-3" />
+                ) : (
+                  <span
+                    className={cn('size-1.5 rounded-full', STATUS_DOT[status])}
+                  />
+                )}
+              </TooltipTrigger>
+              <TooltipContent side="right">
+                {STATUS_LABEL[status]}
+              </TooltipContent>
+            </Tooltip>
           )}
         </SidebarMenuButton>
         {row.isDraft ? (
@@ -145,11 +164,7 @@ export const ChatListRow = ({
             className="top-1/2 -translate-y-1/2"
             onClick={onDelete}
           >
-            <HugeiconsIcon
-              icon={Delete02Icon}
-              strokeWidth={2}
-              className="size-3.5!"
-            />
+            <HugeiconsIcon icon={Delete02Icon} strokeWidth={2} />
           </SidebarMenuAction>
         ) : (
           <AppMenuButton

@@ -5,7 +5,7 @@ import { Effect } from 'effect'
 
 import { env } from '../env'
 import { FIM_MODEL, FIM_PRICED_ID, models } from '../models/list'
-import { providerCall } from '../provider-error'
+import { logProviderError, providerCall } from '../provider-error'
 import type { OnUsage } from '../usage/record'
 import { usageTelemetry } from '../usage/record'
 import { MATCH_USER_STYLE, section } from './prompt'
@@ -80,20 +80,16 @@ const mistral = new Mistral({ apiKey: env.MISTRAL_API_KEY })
 const TABLE_LINE = /^(?<name>[^\s(]+)(?:\((?<columns>.*)\))?$/u
 
 /** WARN(engine): Codestral reads a bare word under comment-only context as the start of Lua or JS; DDL makes the file read as SQL. */
-const schemaAsDdl = (context: string) =>
+const schemaLines = (
+  context: string,
+  comment: string,
+  asTable: (name: string, columns: string) => string
+) =>
   context.split('\n').map((line) => {
     const table = TABLE_LINE.exec(line)?.groups
     return table
-      ? `create table ${table.name} (${table.columns ?? ''});`
-      : `-- ${line}`
-  })
-
-const schemaAsMongo = (context: string) =>
-  context.split('\n').map((line) => {
-    const table = TABLE_LINE.exec(line)?.groups
-    return table
-      ? `// db.${table.name} fields: ${table.columns ?? ''}`
-      : `// ${line}`
+      ? asTable(table.name ?? '', table.columns ?? '')
+      : `${comment} ${line}`
   })
 
 const fimPrompt = (data: CompleteQueryInput) =>
@@ -101,9 +97,20 @@ const fimPrompt = (data: CompleteQueryInput) =>
     ...(data.connectionType === ConnectionType.MongoDB
       ? [
           '// MongoDB shell (mongosh): only db.<collection>.<method>(...) chains run; no functions, loops, variables or cursor iteration (forEach/map).',
-          ...schemaAsMongo(data.context),
+          ...schemaLines(
+            data.context,
+            '//',
+            (name, columns) => `// db.${name} fields: ${columns}`
+          ),
         ]
-      : [`-- Database: ${data.connectionType}`, ...schemaAsDdl(data.context)]),
+      : [
+          `-- Database: ${data.connectionType}`,
+          ...schemaLines(
+            data.context,
+            '--',
+            (name, columns) => `create table ${name} (${columns});`
+          ),
+        ]),
     '',
     data.prefix,
   ].join('\n')
@@ -146,6 +153,10 @@ export const completeQuery = (data: CompleteQueryInput) =>
   fimComplete(data).pipe(
     Effect.catchIf(
       () => !data.signal?.aborted,
-      () => chatComplete(data)
+      (failure) =>
+        Effect.andThen(
+          logProviderError('fim completion', failure),
+          chatComplete(data)
+        )
     )
   )

@@ -1,6 +1,7 @@
 import type { ChatEffort } from '@tamery/ai/models/settings'
 import { AUTO_MODEL, chatEffort } from '@tamery/ai/models/settings'
 import type { ChatTools } from '@tamery/ai/tools'
+import { omit } from '@tamery/shared/utils'
 import type { FileUIPart } from 'ai'
 import { Schema } from 'effect'
 import { memoize } from 'memoza'
@@ -52,7 +53,7 @@ export type ChatModelOptions = z.infer<typeof chatModelOptions>
 export const CHAT_MODEL_SORTS = [
   'company',
   'price',
-  'flagship',
+  'strongest',
   'newest',
 ] as const
 
@@ -72,11 +73,11 @@ export const chatProviderPinsValue = createWebStorageValue({
   type: 'localStorage',
 })
 
-export const getPinnedProvider = <P extends { enabled: boolean; id: string }>(
+export const getPinnedProvider = <P extends { id: string }>(
   providers: P[],
   chatId: string,
   pins = chatProviderPinsValue.get()
-) => providers.find(({ enabled, id }) => enabled && id === pins[chatId])
+) => providers.find(({ id }) => id === pins[chatId])
 
 export const chatModelOptionsValue = createWebStorageValue({
   defaultValue: {},
@@ -143,6 +144,18 @@ export const modelPickerOpenStore = memoize((_chatId: string) =>
 
 export const composerFocusRequestStore = createStore(0)
 
+export const skippedRunsStore = createStore<
+  Record<string, 'queued' | 'running'>
+>({})
+
+export const setSkippedRun = (
+  toolCallId: string,
+  state: 'queued' | 'running' | null
+) =>
+  skippedRunsStore.set((runs) =>
+    state ? { ...runs, [toolCallId]: state } : omit(runs, [toolCallId])
+  )
+
 export interface QueuedMessage {
   files: FileUIPart[]
   id: string
@@ -157,3 +170,31 @@ export interface QueuedMessage {
 export const chatQueueStore = memoize((_chatId: string) =>
   createStore<QueuedMessage[]>([])
 )
+
+export const chatFilesStore = memoize((_chatId: string) =>
+  createStore<FileUIPart[]>([])
+)
+
+const pendingDrafts = new Map<
+  string,
+  { timer: ReturnType<typeof setTimeout>; write: () => void }
+>()
+
+export const chatDraftWrites = {
+  cancel: (chatId: string) => {
+    clearTimeout(pendingDrafts.get(chatId)?.timer)
+    pendingDrafts.delete(chatId)
+  },
+  flush: (chatId: string) => {
+    const pending = pendingDrafts.get(chatId)
+    chatDraftWrites.cancel(chatId)
+    pending?.write()
+  },
+  schedule: (chatId: string, resourceId: string, text: string) => {
+    chatDraftWrites.cancel(chatId)
+    pendingDrafts.set(chatId, {
+      timer: setTimeout(() => chatDraftWrites.flush(chatId), 300),
+      write: () => setChatDraft(chatId, resourceId, text),
+    })
+  },
+}

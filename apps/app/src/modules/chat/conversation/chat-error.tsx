@@ -4,12 +4,15 @@ import { hasErrorCode } from '@tamery/shared/orpc-error'
 import {
   Alert,
   AlertDescription,
+  AlertFooter,
   AlertTitle,
 } from '@tamery/ui/components/alert'
 import { Button } from '@tamery/ui/components/button'
-import { Link } from '@tanstack/react-router'
+import { Effect } from 'effect'
+import { useEffect, useEffectEvent, useRef } from 'react'
 import { useSubscription } from 'seitu/react'
 
+import { Link } from '~/components/link'
 import {
   getChatBlock,
   isChatBlockError,
@@ -19,11 +22,21 @@ import { posthog } from '~/lib/posthog'
 import { isServerError } from '~/utils/error'
 
 import { chatActions } from '../list/chat-actions'
-import { chatProviderPinsValue, getPinnedProvider } from '../stores'
-import { ChatBlocked, useChatAccess } from './chat-blocked'
+import {
+  chatProviderPinsValue,
+  getPinnedProvider,
+  modelPickerOpenStore,
+} from '../stores'
+import { ChatBlocked, forgetCheckout, useChatAccess } from './chat-blocked'
+
+const FETCH_FAILURES = new Set([
+  'Failed to fetch',
+  'Load failed',
+  'NetworkError when attempting to fetch resource.',
+])
 
 const ChatErrorText = ({ error }: { error: Error }) => {
-  if (error instanceof TypeError) {
+  if (error instanceof TypeError && FETCH_FAILURES.has(error.message)) {
     return (
       <>
         <AlertTitle>Couldn’t reach Tamery</AlertTitle>
@@ -49,10 +62,12 @@ const ChatErrorText = ({ error }: { error: Error }) => {
 export const ChatError = ({
   chatId,
   error,
+  onClear,
   onRetry,
 }: {
   chatId: string
   error: Error
+  onClear: () => void
   onRetry: () => void
 }) => {
   const { aiProviders } = useAiProviders()
@@ -65,41 +80,72 @@ export const ChatError = ({
   const unpin =
     pinned &&
     (() => {
-      chatActions.pinProvider(chatId, pinned, false)
+      Effect.runSync(chatActions.pinProvider(chatId, null))
       onRetry()
     })
-  if (isChatBlockError(error)) {
+  const isSpent = hasErrorCode(error, 'AI_BUDGET_SPENT')
+  const isPaidFor =
+    isSpent &&
+    aiProviders.some(
+      ({ enabled, kind, status }) => kind === 'tamery' && enabled && !status
+    )
+  const wasPaidFor = useRef(isPaidFor)
+  const lift = useEffectEvent(() => {
+    forgetCheckout()
+    onClear()
+  })
+  // WARN(contract): A refusal is stale once credits pay, so it clears as they start to; one that credits already paid for at mount stays a plain error.
+  useEffect(() => {
+    if (!wasPaidFor.current && isPaidFor) {
+      lift()
+    }
+    wasPaidFor.current = isPaidFor
+  }, [isPaidFor])
+  if (isChatBlockError(error) && !isPaidFor) {
     return (
       !isBlocked && (
         <ChatBlocked
-          block={
-            hasErrorCode(error, 'AI_BUDGET_SPENT')
-              ? 'spent'
-              : getChatBlock(aiProviders)
-          }
+          block={isSpent ? 'spent' : getChatBlock(aiProviders)}
           message={error.message}
+          onRetry={onRetry}
           onUseAnyProvider={unpin}
         />
       )
     )
   }
+  const isUnavailable = hasErrorCode(error, 'MODEL_UNAVAILABLE')
   return (
     <div className="shrink-0 px-3">
       <Alert variant="error">
         <HugeiconsIcon icon={Alert02Icon} strokeWidth={2} />
         <ChatErrorText error={error} />
-        {/* WARN(engine): Kit `AlertAction` leaves room for one `xs` button, so two sit here under the text. */}
-        <div className="col-start-2 mt-1.5 flex gap-1.5">
-          {hasErrorCode(error, 'MODEL_UNAVAILABLE') && (
+        <AlertFooter>
+          {isUnavailable && (
             <Button
               size="xs"
               variant="outline"
               render={
                 <Link to="/settings/$section" params={{ section: 'ai' }} />
               }
-              onClick={() => posthog.capture('ai_providers_link_opened')}
+              onClick={() =>
+                posthog.capture('ai_providers_link_opened', { where: 'error' })
+              }
             >
               AI settings
+            </Button>
+          )}
+          {isUnavailable && (
+            <Button
+              size="xs"
+              variant="outline"
+              onClick={() => {
+                posthog.capture('ai_chat_model_picker_opened', {
+                  where: 'error',
+                })
+                modelPickerOpenStore(chatId).set(true)
+              }}
+            >
+              Change model
             </Button>
           )}
           {unpin && (
@@ -110,7 +156,7 @@ export const ChatError = ({
           <Button size="xs" variant="outline" onClick={onRetry}>
             Retry
           </Button>
-        </div>
+        </AlertFooter>
       </Alert>
     </div>
   )

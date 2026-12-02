@@ -4,6 +4,7 @@ import { toMongoPipeline } from './mongo'
 import type { FilterOperator } from './types'
 
 const ref = (operator: FilterOperator) => ({
+  isArray: operator === 'in' || operator === 'notIn',
   label: operator,
   operator,
   symbol: operator,
@@ -46,6 +47,29 @@ describe('toMongoPipeline', () => {
       {
         $match: {
           $and: [{ email: { $options: 'i', $regex: String.raw`^.*a\.b_c.$` } }],
+        },
+      },
+    ])
+  })
+
+  it('matches any of several values, or none of them for a negation', () => {
+    expect(
+      toMongoPipeline([
+        { column: 'email', ref: ref('like'), values: ['a%', 'g%'] },
+        { column: 'name', ref: ref('ne'), values: ['x', 'y'] },
+      ])
+    ).toEqual([
+      {
+        $match: {
+          $and: [
+            {
+              $or: [
+                { email: { $regex: '^a.*$' } },
+                { email: { $regex: '^g.*$' } },
+              ],
+            },
+            { $and: [{ name: { $ne: 'x' } }, { name: { $ne: 'y' } }] },
+          ],
         },
       },
     ])

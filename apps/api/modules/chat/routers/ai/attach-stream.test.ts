@@ -22,16 +22,15 @@ mock.module('~/orpc', () => ({
   orpc: os.$context<{ user: { id: string } }>(),
 }))
 
-const findFirst = mock()
 let last: unknown = null
-const payFor = mock(() => Effect.succeed({}))
+let payer: unknown = {}
+const payFor = mock(() => Effect.sync(() => payer))
 const start = mock(() => Effect.succeed(null))
 mock.module('~/runtime', () => ({
   runtime: ManagedRuntime.make(
     Layer.mergeAll(
       Layer.succeed(Db, {
         query: {
-          chats: { findFirst },
           chatsMessages: { findFirst: () => Effect.sync(() => last) },
         },
         transaction: (run: () => unknown) => run(),
@@ -41,7 +40,8 @@ mock.module('~/runtime', () => ({
       } as never),
       Layer.succeed(AiProviders, { payFor } as never),
       Layer.succeed(ChatSession, {
-        connection: () => Effect.succeed({ id: 'connection' }),
+        ensureChat: () => Effect.succeed({ compactAt: null }),
+        owned: () => Effect.succeed({ connectionResourceId: 'resource' }),
       } as never),
       Layer.succeed(ChatTurn, { start } as never)
     )
@@ -50,20 +50,15 @@ mock.module('~/runtime', () => ({
 
 const { attachStream } = await import('./attach-stream')
 
-const attach = async () => {
-  findFirst.mockReturnValue(
-    Effect.succeed({
-      compactAt: null,
-      connectionResourceId: 'resource',
-      parentChatId: null,
-      title: null,
-    })
-  )
+const attach = async (providerId?: string) => {
   payFor.mockClear()
   start.mockClear()
   const stream = await call(
     attachStream,
-    { chatId: '0190a000-0000-7000-8000-000000000001' },
+    {
+      chatId: '0190a000-0000-7000-8000-000000000001',
+      ...(providerId && { providerId }),
+    },
     {
       context: {
         'effect/context': await ManagedRuntime.make(
@@ -79,6 +74,7 @@ const attach = async () => {
 test('a question a coding agent took never restarts on the server', async () => {
   last = {
     metadata: { provider: { id: 'agent', kind: 'agent', name: 'Codex' } },
+    role: 'user',
   }
 
   expect(await attach()).toEqual([])
@@ -87,8 +83,32 @@ test('a question a coding agent took never restarts on the server', async () => 
 })
 
 test('a question no agent took restarts on the server', async () => {
-  last = { metadata: null }
+  last = { metadata: null, role: 'user' }
 
   await attach()
   expect(start).toHaveBeenCalledTimes(1)
+})
+
+test('a pinned chat restarts only through its provider', async () => {
+  last = { metadata: null, role: 'user' }
+  const pinnedId = '0190a000-0000-7000-8000-000000000003'
+
+  await attach(pinnedId)
+  expect(payFor).toHaveBeenCalledWith(expect.anything(), pinnedId)
+})
+
+test('an unanswered question nobody can pay for fails like a sent one', async () => {
+  last = { metadata: null, role: 'user' }
+  payer = null
+
+  await expect(attach()).rejects.toMatchObject({ code: 'AI_BUDGET_SPENT' })
+  expect(start).not.toHaveBeenCalled()
+  payer = {}
+})
+
+test('an answered chat restarts nothing and asks nobody to pay', async () => {
+  last = { metadata: null, role: 'assistant' }
+
+  expect(await attach()).toEqual([])
+  expect(payFor).not.toHaveBeenCalled()
 })

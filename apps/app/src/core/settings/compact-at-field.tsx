@@ -1,4 +1,5 @@
 import { MIN_COMPACT_AT, parseCompactAt } from '@tamery/ai/models/settings'
+import { toError } from '@tamery/shared/utils'
 import { FieldError } from '@tamery/ui/components/field'
 import {
   InputGroup,
@@ -22,7 +23,7 @@ export const CompactAtField = ({
   context?: number
   defaultValue: number | null
   max: number | undefined
-  onCommit: (value: number | null) => void
+  onCommit: (value: number | null) => unknown
   placeholder: string
 }) => {
   const [text, setText] = useState(
@@ -57,8 +58,12 @@ export const CompactAtField = ({
     setError(null)
     setText(value === null ? '' : formatTokens(value))
     if (value !== committed.current) {
+      const previous = committed.current
       committed.current = value
-      onCommit(value)
+      void Promise.try(() => onCommit(value)).catch((error_: unknown) => {
+        committed.current = previous
+        setError(toError(error_).message)
+      })
     }
   }
 
@@ -70,6 +75,7 @@ export const CompactAtField = ({
         placeholder={placeholder}
         spellCheck={false}
         autoComplete="off"
+        disabled={max === undefined}
         value={text}
         onChange={(event) => {
           setText(event.target.value)
@@ -83,9 +89,11 @@ export const CompactAtField = ({
       <InputGroupAddon align="inline-end">
         {error && <FieldError>{error}</FieldError>}
         <InputGroupText>
-          {!error && value !== null && formatTokens(value) !== text.trim()
-            ? `= ${formatTokens(value)} tokens`
-            : 'tokens'}
+          {!error && value !== null && formatTokens(value) !== text.trim() ? (
+            <span data-mask>= {formatTokens(value)} tokens</span>
+          ) : (
+            'tokens'
+          )}
         </InputGroupText>
       </InputGroupAddon>
     </InputGroup>

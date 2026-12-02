@@ -16,7 +16,7 @@ export const FailedAgents = Schema.Array(
 
 /** WARN(security): Only an agent's id and status come from the window; its name comes from the user's own row, and an id that is none of their agents is dropped. */
 export const namedAgents = (
-  rows: readonly AiProviderRow[] | null | undefined,
+  rows: readonly AiProviderRow[] | null,
   failed: readonly Pick<FailedProvider, 'id' | 'status'>[] = []
 ): FailedProvider[] =>
   failed.flatMap(({ id, status }) => {

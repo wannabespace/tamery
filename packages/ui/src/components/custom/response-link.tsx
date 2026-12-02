@@ -1,6 +1,5 @@
 import { ArrowUpRight01Icon, GlobeIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { Favicon } from '@tamery/ui/components/custom/favicon'
 import {
   Popover,
   PopoverContent,
@@ -43,9 +42,10 @@ export const ResponseLink = ({
           />
         }
       >
-        <Favicon
-          host={url.hostname}
-          className="mr-1 inline size-4 align-text-bottom"
+        <HugeiconsIcon
+          icon={GlobeIcon}
+          strokeWidth={2}
+          className="text-muted-foreground mr-1 inline size-4 align-text-bottom"
         />
         {typeof children === 'string' && URL.canParse(children)
           ? site

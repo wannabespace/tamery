@@ -1,4 +1,3 @@
-import { AI_QUERY_LIMITS } from '@tamery/ai/limits'
 import type { QuerySource, TableRef } from '@tamery/monaco/query-language'
 import {
   attachGhostTextEscape,
@@ -11,8 +10,8 @@ import type {
   ConnectionType,
   Dialect,
 } from '@tamery/shared/enums/connection-type'
-import { noop } from '@tamery/shared/utils'
-import type { SqlCatalog } from '@tamery/sql'
+import { hasErrorCode } from '@tamery/shared/orpc-error'
+import { noop, toError } from '@tamery/shared/utils'
 import {
   CASE_INSENSITIVE,
   COLUMNS_NOT_LOADED,
@@ -20,78 +19,75 @@ import {
   findTableWithSchema,
 } from '@tamery/sql'
 import { matchQuery } from '@tanstack/react-query'
+import { Effect } from 'effect'
 import type { editor } from 'monaco-editor'
+import { createStore } from 'seitu'
+import { toast } from 'sonner'
 
 import type { ConnectionResource } from '~/core/connection/sync'
 import { resourceEnumsQueryOptions } from '~/core/queries/enums/list'
 import { resourceTableColumnsQueryOptions } from '~/core/queries/tables/columns'
 import { resourceTablesAndSchemasQueryOptions } from '~/core/queries/tables/list'
 import { schemaNotes } from '~/core/schema-notes/notes'
-import { orpc } from '~/lib/orpc'
+import { api } from '~/lib/api'
 import { queryClient } from '~/lib/query-client'
+import { runtime } from '~/lib/runtime'
 import { appStore } from '~/store'
 
-const getSqlCatalog = (
-  connectionResource: ConnectionResource,
-  dialect: Dialect
-): SqlCatalog => {
-  const tables = queryClient.getQueryData(
-    resourceTablesAndSchemasQueryOptions({ connectionResource }).queryKey
-  )
-  const enums = queryClient.getQueryData(
-    resourceEnumsQueryOptions({ connectionResource }).queryKey
-  )
-  if (!tables) {
-    return EMPTY_CATALOG
-  }
-  return {
-    defaultSchema: tables.defaultSchema,
-    enums: (enums ?? []).map(({ metadata, name, values }) => ({
-      column: metadata?.column,
-      name,
-      table: metadata?.table,
-      values,
-    })),
-    nameCase: isSqlDialect(dialect)
-      ? dialects[dialect].nameCase
-      : CASE_INSENSITIVE,
-    schemas: tables.schemas.map((schema) => ({
-      name: schema.name,
-      tables: schema.tables.map((table) => ({
-        columns:
-          queryClient
-            .getQueryData(
-              resourceTableColumnsQueryOptions({
-                connectionResource,
-                schema: schema.name,
-                table: table.name,
-              }).queryKey
-            )
-            ?.map((column) => ({
-              comment: column.comment,
-              name: column.id,
-              nullable: column.isNullable,
-              // WARN(engine): Postgres reports enum columns as `USER-DEFINED`; the label names the enum.
-              type: column.typeLabel,
-            })) ?? COLUMNS_NOT_LOADED,
-        comment: table.comment,
-        kind: table.type,
-        name: table.name,
-      })),
-    })),
-  }
-}
+const completionRefusalStore = createStore({ paused: false, told: false })
 
 const querySourceFor = (
   connectionResource: ConnectionResource,
   connectionType: ConnectionType,
   dialect: Dialect
 ): QuerySource => {
-  const catalog = () => getSqlCatalog(connectionResource, dialect)
   const tablesOptions = resourceTablesAndSchemasQueryOptions({
     connectionResource,
   })
   const enumsOptions = resourceEnumsQueryOptions({ connectionResource })
+  const catalog = () => {
+    const tables = queryClient.getQueryData(tablesOptions.queryKey)
+    const enums = queryClient.getQueryData(enumsOptions.queryKey)
+    if (!tables) {
+      return EMPTY_CATALOG
+    }
+    return {
+      defaultSchema: tables.defaultSchema,
+      enums: (enums ?? []).map(({ metadata, name, values }) => ({
+        column: metadata?.column,
+        name,
+        table: metadata?.table,
+        values,
+      })),
+      nameCase: isSqlDialect(dialect)
+        ? dialects[dialect].nameCase
+        : CASE_INSENSITIVE,
+      schemas: tables.schemas.map((schema) => ({
+        name: schema.name,
+        tables: schema.tables.map((table) => ({
+          columns:
+            queryClient
+              .getQueryData(
+                resourceTableColumnsQueryOptions({
+                  connectionResource,
+                  schema: schema.name,
+                  table: table.name,
+                }).queryKey
+              )
+              ?.map((column) => ({
+                comment: column.comment,
+                name: column.id,
+                nullable: column.isNullable,
+                // WARN(engine): Postgres reports enum columns as `USER-DEFINED`; the label names the enum.
+                type: column.typeLabel,
+              })) ?? COLUMNS_NOT_LOADED,
+          comment: table.comment,
+          kind: table.type,
+          name: table.name,
+        })),
+      })),
+    }
+  }
   const uncachedColumns = (refs: TableRef[]) => {
     const current = catalog()
     return refs.flatMap((ref) => {
@@ -121,18 +117,37 @@ const querySourceFor = (
   return {
     catalog,
     complete: (input, signal) =>
-      orpc.ai.completeQuery.call(
-        {
-          ...input,
-          context: schemaNotes
-            .inContext(input.context, connectionResource.id)
-            .slice(0, AI_QUERY_LIMITS.context),
-          type: connectionType,
-        },
-        { context: { silent: true }, signal }
+      runtime.runPromise(
+        schemaNotes.inContext(input.context, connectionResource.id).pipe(
+          Effect.andThen((context) =>
+            api.ai.completeQuery(
+              { ...input, context, type: connectionType },
+              { context: { silent: true }, signal }
+            )
+          ),
+          Effect.tapError((failure) =>
+            Effect.sync(() => {
+              if (
+                !hasErrorCode(failure, 'AI_BUDGET_SPENT') &&
+                !hasErrorCode(failure, 'TOO_MANY_REQUESTS')
+              ) {
+                return
+              }
+              const { told } = completionRefusalStore.get()
+              completionRefusalStore.set({ paused: true, told: true })
+              if (!told) {
+                toast.info(toError(failure).message, {
+                  id: 'completion-refused',
+                })
+              }
+            })
+          )
+        ),
+        { signal }
       ),
     dialect,
-    ghostTextEnabled: () => appStore.get().isOnline,
+    ghostTextEnabled: () =>
+      appStore.get().isOnline && !completionRefusalStore.get().paused,
     load: (refs) =>
       [tablesOptions, enumsOptions].every(
         (options) => queryClient.getQueryData(options.queryKey) !== undefined
@@ -170,8 +185,12 @@ export const attachQuerySource = (
     ? attachSqlDiagnostics(codeEditor, source)
     : noop
   const detachEscape = attachGhostTextEscape(codeEditor)
+  const focusListener = codeEditor.onDidFocusEditorText(() => {
+    completionRefusalStore.set({ paused: false, told: false })
+  })
   return () => {
     detachDiagnostics()
     detachEscape()
+    focusListener.dispose()
   }
 }

@@ -13,8 +13,8 @@ import { CodeBlock } from '@tamery/ui/components/custom/code-block'
 import { useRef, useState } from 'react'
 import { useSubscription } from 'seitu/react'
 
-import { WriteEstimate } from '~/core/agent/write-estimate'
 import { getQueryLanguage } from '~/core/runtime/language'
+import { plural } from '~/utils/plural'
 
 import { approval } from './approval'
 
@@ -78,7 +78,10 @@ export const ApprovalDialog = () => {
             className="max-h-60"
           />
           {item.estimate.kind === 'rows' && (
-            <WriteEstimate rows={item.estimate.rows} />
+            <p className="text-muted-foreground text-xs">
+              The database estimates it changes about{' '}
+              {plural(item.estimate.rows, 'row')}.
+            </p>
           )}
           <AlertDialogFooter>
             <AlertDialogCancel ref={declineRef}>Decline</AlertDialogCancel>

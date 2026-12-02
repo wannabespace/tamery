@@ -1,18 +1,31 @@
 import { AI_QUERY_LIMITS } from '@tamery/ai/limits'
 import type { SqlCatalog } from '@tamery/sql'
 
-const noted = (text: string, comment?: string | null) =>
-  comment ? `${text} /* ${comment.replaceAll(/\s+/gu, ' ')} */` : text
+const asComment = (comment?: string | null) =>
+  comment ? `/* ${comment.replaceAll(/\s+/gu, ' ')} */` : ''
 
 export const catalogSummary = (catalog: SqlCatalog) => {
   const tables = catalog.schemas.flatMap((schema) =>
-    schema.tables.map((table) => ({
-      line: noted(
-        `${schema.name}.${table.name}${table.columns ? `(${table.columns.map((column) => noted(`${column.name} ${column.type}`, column.comment)).join(', ')})` : ''}`,
-        table.comment
-      ),
-      loaded: table.columns !== null,
-    }))
+    schema.tables.map((table) => {
+      // WARN(sync): A table line ends at its closing parenthesis; TABLE_LINE in packages/ai/features/complete-query.ts turns it into DDL.
+      const inside = [
+        asComment(table.comment),
+        table.columns
+          ?.map((column) =>
+            [`${column.name} ${column.type}`, asComment(column.comment)]
+              .filter(Boolean)
+              .join(' ')
+          )
+          .join(', '),
+      ]
+        .filter(Boolean)
+        .join(' ')
+      const name = `${schema.name}.${table.name}`
+      return {
+        line: table.columns || table.comment ? `${name}(${inside})` : name,
+        loaded: table.columns !== null,
+      }
+    })
   )
   const lines = [
     ...tables.filter((table) => table.loaded).map((table) => table.line),
