@@ -28,7 +28,9 @@ export const getStatusText = (provider: AiProvider) => {
   const at = provider.statusAt && format(provider.statusAt, 'MMM d, HH:mm')
   switch (provider.status) {
     case 'invalid': {
-      return 'The key stopped working. Replace it to use this provider again.'
+      return provider.kind === 'agent'
+        ? `Isn’t signed in${at ? ` on ${at}` : ''}. Sign in with its own tool in a terminal; tried again on each message.`
+        : 'The key stopped working. Replace it to use this provider again.'
     }
     case 'limited': {
       return provider.kind === 'tamery'
