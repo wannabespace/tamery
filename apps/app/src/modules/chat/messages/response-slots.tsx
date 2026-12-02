@@ -7,7 +7,7 @@ import { useConnectionContext } from '~/core/connection/route'
 import { resourceTablesAndSchemasQueryOptions } from '~/core/queries/tables/list'
 import { resultGrid } from '~/core/table/result-grid'
 
-import { ResultGrid } from '../results/statement-card'
+import { ResultGrid } from '../results/result-grid'
 import { TablePeek } from '../results/table-peek'
 import { ToolCard } from '../tools/tool-card'
 

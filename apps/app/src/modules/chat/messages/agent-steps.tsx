@@ -2,6 +2,8 @@ import { CheckListIcon } from '@hugeicons/core-free-icons'
 import type { AppMessagePart } from '@tamery/ai/message'
 import { isStaticToolUIPart, isToolUIPart } from 'ai'
 
+import { plural } from '~/utils/plural'
+
 import { getLiveLabel, hasLabel } from '../tools/chat-tool-part'
 import type { ToolPartActions } from '../tools/chat-tool-types'
 import { isSkipped } from '../tools/tool-status'
@@ -87,7 +89,23 @@ const toBlocks = (segments: Segment[]) => {
 const isSkippedChange = (part: AppMessagePart) =>
   isStaticToolUIPart(part) && part.type === 'tool-execute' && isSkipped(part)
 
-const plural = (count: number) => (count === 1 ? '1 step' : `${count} steps`)
+const getKey = (segment: Segment, index: number) => {
+  const part = segment.kind === 'part' ? segment.part : segment.parts[0]
+  return part && isToolUIPart(part) ? part.toolCallId : index
+}
+
+const showsProgress = (last: Segment | undefined) => {
+  if (!last || last.kind === 'steps') {
+    return !!last
+  }
+  const { part } = last
+  return (
+    part.type === 'text' ||
+    (isToolUIPart(part) &&
+      part.state !== 'output-available' &&
+      part.state !== 'output-error')
+  )
+}
 
 export const AgentParts = ({
   actions,
@@ -107,20 +125,23 @@ export const AgentParts = ({
       .map((part) => ({ kind: 'part' as const, part })),
   ]
   const render = (segment: Segment, index: number) => {
+    const key = getKey(segment, index)
     if (segment.kind === 'part') {
-      return <MessagePart key={index} actions={actions} part={segment.part} />
+      return <MessagePart key={key} actions={actions} part={segment.part} />
     }
     const isLive = isWorking && index === answer.length - 1
     const [only] = segment.parts
     if (segment.parts.length === 1 && only && !isLive) {
-      return <MessagePart key={index} actions={actions} part={only} />
+      return <MessagePart key={key} actions={actions} part={only} />
     }
     return (
       <ChatDisclosure
-        key={index}
+        key={key}
         icon={CheckListIcon}
         label={
-          isLive ? currentStep(segment.parts) : plural(segment.parts.length)
+          isLive
+            ? currentStep(segment.parts)
+            : plural(segment.parts.length, 'step')
         }
         live={isLive}
       >
@@ -132,30 +153,29 @@ export const AgentParts = ({
       </ChatDisclosure>
     )
   }
-  return toBlocks(segments).map(({ prose, start, segments: run }) =>
-    prose ? (
-      run.map((segment, offset) => render(segment, start + offset))
-    ) : (
-      <div
-        key={start}
-        className="flex flex-col gap-3 [&>[data-slot=chat-step]+[data-slot=chat-step]]:-mt-1.5"
-      >
-        {run.map((segment, offset) => render(segment, start + offset))}
-      </div>
-    )
-  )
-}
-
-export const showsProgress = (parts: AppMessagePart[]) => {
-  const last = toSegments(parts).at(-1)
-  if (!last || last.kind === 'steps') {
-    return !!last
-  }
-  const { part } = last
   return (
-    part.type === 'text' ||
-    (isToolUIPart(part) &&
-      part.state !== 'output-available' &&
-      part.state !== 'output-error')
+    <>
+      {toBlocks(segments).map(({ prose, start, segments: run }) =>
+        prose ? (
+          run.map((segment, offset) => render(segment, start + offset))
+        ) : (
+          <div
+            key={run[0] ? getKey(run[0], start) : start}
+            className="flex flex-col gap-3 [&>[data-slot=chat-step]+[data-slot=chat-step]]:-mt-1.5"
+          >
+            {run.map((segment, offset) => render(segment, start + offset))}
+          </div>
+        )
+      )}
+      {isWorking && (
+        <div className="flex h-6 items-center">
+          {!showsProgress(answer.at(-1)) && (
+            <span className="text-muted-foreground shimmer text-xs">
+              Thinking
+            </span>
+          )}
+        </div>
+      )}
+    </>
   )
 }

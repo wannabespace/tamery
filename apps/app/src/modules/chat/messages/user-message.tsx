@@ -19,11 +19,15 @@ import { MESSAGE_ACTIONS_CLASS } from './message-actions'
 import { MessageFiles } from './message-files'
 
 export const UserMessage = ({
+  isWorking,
   message,
   onEdit,
+  replacesLater,
 }: {
+  isWorking: boolean
   message: AppUIMessage
   onEdit?: (text: string, mentions: PromptMention[]) => void
+  replacesLater: boolean
 }) => {
   const [isEditing, setIsEditing] = useState(false)
   const text = textFromMessage(message)
@@ -41,6 +45,8 @@ export const UserMessage = ({
         {isEditing && onEdit ? (
           <EditMessage
             initial={text}
+            isWorking={isWorking}
+            replacesLater={replacesLater}
             onCancel={() => setIsEditing(false)}
             onSave={(next, mentions) => {
               setIsEditing(false)
@@ -78,7 +84,7 @@ export const UserMessage = ({
                     void copy(text, 'Copied')
                   }}
                 />
-                {onEdit && (
+                {onEdit && !isWorking && (
                   <IconButton
                     variant="ghost-muted"
                     size="icon-xs"
