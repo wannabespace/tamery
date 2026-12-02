@@ -41,6 +41,9 @@ const LIMIT_LABELS: Record<string, string> = {
   seven_day_sonnet: 'Weekly Sonnet limit',
 }
 
+const left = ({ utilization }: { utilization: number }) =>
+  Math.min(Math.max(1 - utilization, 0), 1)
+
 const InfoRow = ({
   children,
   label,
@@ -190,13 +193,16 @@ export const ModelOptions = ({
             {agent &&
               shownLimits.map(([key, limit]) => (
                 <InfoRow key={key} label={LIMIT_LABELS[key]}>
-                  <span className="flex items-center gap-2 tabular-nums">
+                  <span
+                    className="flex items-center gap-2 tabular-nums"
+                    data-mask
+                  >
                     <Progress
                       aria-label={LIMIT_LABELS[key]}
-                      value={(1 - limit.utilization) * 100}
+                      value={left(limit) * 100}
                       className="w-10"
                     />
-                    {Math.round((1 - limit.utilization) * 100)}% left
+                    {Math.round(left(limit) * 100)}% left
                   </span>
                 </InfoRow>
               ))}

@@ -19,8 +19,7 @@ export class AiBudgetSpent extends error('AI_BUDGET_SPENT', {
 }
 
 export class NoAiProvider extends error('NO_AI_PROVIDER', {
-  message:
-    'None of your AI providers can answer here. Subscribe to Pro, or turn on or add a provider in Settings → AI.',
+  message: 'None of your AI providers can answer here.',
 }) {
   static readonly status = 403
 }

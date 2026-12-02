@@ -72,11 +72,11 @@ export const chatProviderPinsValue = createWebStorageValue({
   type: 'localStorage',
 })
 
-export const getPinnedProvider = <P extends { enabled: boolean; id: string }>(
+export const getPinnedProvider = <P extends { id: string }>(
   providers: P[],
   chatId: string,
   pins = chatProviderPinsValue.get()
-) => providers.find(({ enabled, id }) => enabled && id === pins[chatId])
+) => providers.find(({ id }) => id === pins[chatId])
 
 export const chatModelOptionsValue = createWebStorageValue({
   defaultValue: {},

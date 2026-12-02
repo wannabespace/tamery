@@ -20,6 +20,7 @@ import type { AiProvider } from '~/core/user/ai-providers'
 import { orpc } from '~/lib/orpc'
 import { queryClient } from '~/lib/query-client'
 import { agentsQuery } from '~/modules/chat/agent/agents'
+import { chatProviderPinsValue } from '~/modules/chat/stores'
 import { REORDER_TRANSITION } from '~/utils/reorder'
 
 import {
@@ -55,6 +56,11 @@ export const ProviderRow = ({
     ...orpc.account.aiProviders.remove.mutationOptions(),
     meta: { event: 'ai_provider_removed', ...event },
     onSuccess: async () => {
+      chatProviderPinsValue.set((pins) =>
+        Object.fromEntries(
+          Object.entries(pins).filter(([, id]) => id !== provider.id)
+        )
+      )
       if (provider.agentId && isLocal) {
         queryClient.setQueryData(
           agentsQuery.queryKey,
@@ -132,7 +138,6 @@ export const ProviderRow = ({
                 variant="ghost-muted"
                 tabIndex={-1}
                 disabled={isAlone}
-                focusableWhenDisabled
                 className="-mr-3.5 -ml-2 touch-none"
                 onPointerDown={(pointer) =>
                   !isAlone && dragControls.start(pointer)

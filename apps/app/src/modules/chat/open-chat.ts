@@ -6,7 +6,6 @@ import { v7 } from 'uuid'
 import { getCollections, useCollections } from '~/core/collections'
 import { openTab } from '~/core/tabs/actions'
 import { tabPath } from '~/core/tabs/ids'
-import { checkOrUpgrade } from '~/core/user/permissions'
 import { history } from '~/lib/last-location'
 import { posthog } from '~/lib/posthog'
 
@@ -39,9 +38,6 @@ const isBlankChat = (resourceId: string, chatId: string) =>
     .length === 0
 
 export const startNewChat = (resourceId: string) => {
-  if (!checkOrUpgrade('ai.chat.use')) {
-    return
-  }
   let chatId = newChatIdsValue.get()[resourceId]
   if (!chatId || !isBlankChat(resourceId, chatId)) {
     posthog.capture('ai_chat_created')
@@ -80,9 +76,6 @@ const openDraftedChat = (
   event: 'ai_chat_error_asked' | 'ai_chat_row_asked',
   draft: string
 ) => {
-  if (!checkOrUpgrade('ai.chat.use')) {
-    return
-  }
   posthog.capture(event)
   const chatId = v7()
   setNewChatId(resourceId, chatId)

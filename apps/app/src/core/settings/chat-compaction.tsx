@@ -2,6 +2,7 @@ import {
   SettingsGroup,
   SettingsRow,
 } from '@tamery/ui/components/custom/settings-group'
+import { useState } from 'react'
 import { toast } from 'sonner'
 
 import { authClient } from '~/lib/auth'
@@ -13,6 +14,7 @@ import { CompactAtField } from './compact-at-field'
 export const ChatCompaction = () => {
   const { data: session } = authClient.useSession()
   const { data: models } = useChatModels()
+  const [failures, setFailures] = useState(0)
   if (!session) {
     return null
   }
@@ -22,9 +24,10 @@ export const ChatCompaction = () => {
     <SettingsGroup title="Chats">
       <SettingsRow
         title="Compact at"
-        description="Tokens a chat reaches before its earlier messages are summarized, from 50,000 up to 80% of the model's window. Type 60k or 1m. Empty uses 80% of the model's window."
+        description="Tokens a chat reaches before its earlier messages are summarized, from 50,000 up to 80% of the model's window. Type 60k or 1m; a number under 1,000 counts in thousands. Empty uses 80% of the model's window."
       >
         <CompactAtField
+          key={failures}
           className="w-56"
           max={models?.maxCompactAt}
           defaultValue={current}
@@ -41,6 +44,7 @@ export const ChatCompaction = () => {
             })
             if (error) {
               toast.error(error.message)
+              setFailures((count) => count + 1)
             }
           }}
         />

@@ -50,7 +50,7 @@ mock.module('~/runtime', () => ({
 
 const { attachStream } = await import('./attach-stream')
 
-const attach = async () => {
+const attach = async (providerId?: string) => {
   findFirst.mockReturnValue(
     Effect.succeed({
       compactAt: null,
@@ -63,7 +63,10 @@ const attach = async () => {
   start.mockClear()
   const stream = await call(
     attachStream,
-    { chatId: '0190a000-0000-7000-8000-000000000001' },
+    {
+      chatId: '0190a000-0000-7000-8000-000000000001',
+      ...(providerId && { providerId }),
+    },
     {
       context: {
         'effect/context': await ManagedRuntime.make(
@@ -91,4 +94,12 @@ test('a question no agent took restarts on the server', async () => {
 
   await attach()
   expect(start).toHaveBeenCalledTimes(1)
+})
+
+test('a pinned chat restarts only through its provider', async () => {
+  last = { metadata: null }
+  const pinnedId = '0190a000-0000-7000-8000-000000000003'
+
+  await attach(pinnedId)
+  expect(payFor).toHaveBeenCalledWith(expect.anything(), pinnedId)
 })

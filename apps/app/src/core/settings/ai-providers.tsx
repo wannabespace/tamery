@@ -209,7 +209,7 @@ export const ProvidersSettings = () => {
       </SettingsGroup>
       <ReplaceKeyDialog kind={replacing} onClose={() => setReplacing(null)} />
       <AddProviderDialog
-        open={isAdding || isAddAsked}
+        open={isAdding || (isAddAsked && canAdd)}
         choices={choices}
         finalFocus={() =>
           opener.current?.isConnected

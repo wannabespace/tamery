@@ -36,6 +36,15 @@ const modelPick = (model = chatModelValue.get()) => ({
   model,
 })
 
+// WARN(contract): A pin whose provider is gone is dropped, but one turned off is sent, so the server refuses the turn instead of falling back.
+const pinnedProviderId = (chatId: string) =>
+  Effect.tryPromise(() =>
+    queryClient.query({ ...aiProvidersQueryOptions, staleTime: 'static' })
+  ).pipe(
+    Effect.map((providers) => getPinnedProvider(providers, chatId)?.id),
+    Effect.orElseSucceed(() => chatProviderPinsValue.get()[chatId])
+  )
+
 // WARN(contract): Agents lead the list, so those on this computer serving the pick run here in order before the server takes the turn; one added on another computer is skipped.
 const leadingAgents = Effect.fn(function* leadingAgents(
   pick: string,
@@ -167,8 +176,11 @@ export const getChatInstance = memoize(
       transport: {
         reconnectToStream: async ({ abortSignal }) => {
           const pick = modelPick(data.model)
+          const providerId = await runtime.runPromise(
+            pinnedProviderId(data.chatId)
+          )
           const chunks = await orpc.ai.attachStream.call(
-            { chatId: data.chatId, ...pick },
+            { chatId: data.chatId, providerId, ...pick },
             { context: { silent: true }, signal: abortSignal }
           )
           const first = await chunks.next()
@@ -184,8 +196,11 @@ export const getChatInstance = memoize(
         },
         sendMessages: ({ abortSignal, messageId, messages, trigger }) => {
           const pick = modelPick(data.model)
-          const stream = (failedProviders: FailedAgent[] = []) =>
-            Effect.promise(() =>
+          const stream = Effect.fn(function* stream(
+            failedProviders: FailedAgent[] = []
+          ) {
+            const providerId = yield* pinnedProviderId(data.chatId)
+            const chunks = yield* Effect.promise(() =>
               orpc.ai.stream.call(
                 {
                   chatId: data.chatId,
@@ -195,13 +210,15 @@ export const getChatInstance = memoize(
                     status,
                   })),
                   messages: messages.slice(-1),
-                  providerId: chatProviderPinsValue.get()[data.chatId],
+                  providerId,
                   subagent: data.subagent,
                   ...pick,
                 },
                 { context: { silent: true }, signal: abortSignal }
               )
-            ).pipe(Effect.map(asyncIteratorToStream))
+            )
+            return asyncIteratorToStream(chunks)
+          })
           const message = messages.at(-1)
           return runtime.runPromise(
             Effect.gen(function* sendMessages() {
