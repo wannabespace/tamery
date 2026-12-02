@@ -1,22 +1,13 @@
-import { beforeAll, beforeEach, expect, mock, test } from 'bun:test'
-import process from 'node:process'
+import { beforeEach, expect, mock, test } from 'bun:test'
 
 import { AiFeature } from '@tamery/ai/usage'
+import { addMonths } from 'date-fns'
 import { eq } from 'drizzle-orm'
 import { Effect, Fiber, Layer, ManagedRuntime } from 'effect'
-import { Client } from 'pg'
+import { Stripe as StripeClient } from 'stripe'
 import { v7 } from 'uuid'
 
-const DATABASE_URL =
-  process.env.TEST_DATABASE_URL ??
-  'postgres://postgres:postgres@localhost:5432/tamery_test'
-
-Object.assign(process.env, {
-  DATABASE_URL,
-  ENCRYPTION_SECRET: 'test-encryption-secret-of-32-chars',
-  NODE_ENV: 'test',
-  USER_KEY_SECRET: 'test-user-key-secret-of-32-chars',
-})
+import '~/test-database'
 
 let subscription: { periodStart: Date | null } | null = null
 const createIntent = mock(() =>
@@ -27,25 +18,8 @@ mock.module('./customer', () => ({
 }))
 const stripe = { paymentIntents: { create: createIntent } }
 
-const database = new URL(DATABASE_URL)
-const admin = new Client({
-  connectionString: Object.assign(new URL(DATABASE_URL), {
-    pathname: '/postgres',
-  }).href,
-})
-await admin.connect()
-const { rowCount } = await admin.query(
-  'SELECT 1 FROM pg_database WHERE datname = $1',
-  [database.pathname.slice(1)]
-)
-if (!rowCount) {
-  await admin.query(`CREATE DATABASE "${database.pathname.slice(1)}"`)
-}
-await admin.end()
-
 const { db } = await import('@tamery/db')
 const { aiUsage, creditAccounts, users } = await import('@tamery/db/schema')
-const { migrate } = await import('drizzle-orm/node-postgres/migrator')
 const { Credits } = await import('./credits')
 const { Subscriptions } = await import('./subscription')
 const { Db } = await import('~/platform/db')
@@ -67,15 +41,6 @@ const credits = await ManagedRuntime.make(
 ).runPromise(Credits)
 const run = Effect.runPromise
 
-beforeAll(async () => {
-  await migrate(db, {
-    migrationsFolder: new URL(
-      '../../../../packages/db/migrations',
-      import.meta.url
-    ).pathname,
-  })
-})
-
 let userId = ''
 
 beforeEach(async () => {
@@ -89,11 +54,17 @@ beforeEach(async () => {
     .values({ email, id: userId, name: email, normalizedEmail: email })
 })
 
-const call = (cost: number, ownKey = false) =>
+const declined = () =>
+  new StripeClient.errors.StripeCardError({
+    message: 'card_declined',
+    type: 'card_error',
+  })
+
+const call = (cost: number, ownKey = false, feature = AiFeature.Chat) =>
   run(
     credits.settle({
       cost,
-      feature: AiFeature.Chat,
+      feature,
       model: 'test',
       ownKey,
       userId,
@@ -151,12 +122,45 @@ test('without credits the overage becomes debt that refuses AI', async () => {
   expect(await run(credits.canUseAi(userId, subscription as never))).toBe(false)
 })
 
-test('a new period does not reopen the budget while the balance is debt', async () => {
+test("a new period's included amount covers a debt until it is spent", async () => {
   await call(5.5)
   subscription = { periodStart: new Date() }
 
   expect(await balance()).toBeCloseTo(-0.5, 8)
+  expect(await run(credits.canUseAi(userId, subscription as never))).toBe(true)
+
+  await call(4.6)
   expect(await run(credits.canUseAi(userId, subscription as never))).toBe(false)
+})
+
+test('the included budget resets on the monthly anniversary of the period start', async () => {
+  const periodStart = new Date(Date.now() - 40 * 24 * 60 * 60 * 1000)
+  subscription = { periodStart }
+  await db.insert(aiUsage).values({
+    cost: 5,
+    createdAt: new Date(Date.now() - 39 * 24 * 60 * 60 * 1000),
+    feature: AiFeature.Chat,
+    model: 'test',
+    ownKey: false,
+    userId,
+  })
+
+  const { included } = await run(credits.get(userId))
+
+  expect(included).toEqual({
+    budget: 5,
+    since: addMonths(periodStart, 1),
+    spent: 0,
+  })
+})
+
+test('connection diagnosis is recorded but never spends the budget or credits', async () => {
+  await call(6, false, AiFeature.DiagnoseConnection)
+
+  expect(await account()).toBeUndefined()
+  expect(await db.$count(aiUsage, eq(aiUsage.userId, userId))).toBe(1)
+  const { included } = await run(credits.get(userId))
+  expect(included.spent).toBe(0)
 })
 
 test('Free usage and own-key calls spend no credits', async () => {
@@ -243,9 +247,7 @@ test('a declined auto top-up turns auto top-up off', async () => {
       threshold: 5,
     })
   )
-  createIntent.mockImplementationOnce(() =>
-    Promise.reject(new Error('card_declined'))
-  )
+  createIntent.mockImplementationOnce(() => Promise.reject(declined()))
 
   await call(7)
 
@@ -253,6 +255,48 @@ test('a declined auto top-up turns auto top-up off', async () => {
   const { autoTopUp } = await run(credits.get(userId))
   expect(autoTopUp.enabled).toBe(false)
   expect(autoTopUp.failedAt).not.toBeNull()
+})
+
+test('a Stripe outage ends the attempt but keeps auto top-up on, so the next debit retries', async () => {
+  await topUp('pi_first', 6)
+  await run(
+    credits.setAutoTopUp(userId, { amount: 20, enabled: true, threshold: 5 })
+  )
+  createIntent.mockImplementationOnce(() =>
+    Promise.reject(
+      new StripeClient.errors.StripeAPIError({
+        message: 'down',
+        type: 'api_error',
+      })
+    )
+  )
+
+  await call(7)
+  await call(0.1)
+
+  expect(createIntent).toHaveBeenCalledTimes(2)
+  const { autoTopUp } = await run(credits.get(userId))
+  expect(autoTopUp).toMatchObject({ enabled: true, failedAt: null })
+})
+
+test('turning auto top-up on says whether it charged, and replaces an attempt stuck for a day', async () => {
+  await topUp('pi_first', 6)
+  await call(9)
+  const stuck = v7({ msecs: Date.now() - 2 * 24 * 60 * 60 * 1000 })
+  await db
+    .update(creditAccounts)
+    .set({ autoTopUpAttemptId: stuck })
+    .where(eq(creditAccounts.userId, userId))
+
+  const settings = { amount: 20, enabled: true, threshold: 5 }
+  expect(await run(credits.setAutoTopUp(userId, settings))).toEqual({
+    charging: true,
+  })
+  expect(await attempt()).not.toBe(stuck)
+  expect(await run(credits.setAutoTopUp(userId, settings))).toEqual({
+    charging: false,
+  })
+  expect(createIntent).toHaveBeenCalledTimes(1)
 })
 
 test('a disconnect during an auto top-up charge still settles the attempt', async () => {
@@ -266,7 +310,7 @@ test('a disconnect during an auto top-up charge still settles the attempt', asyn
   )
   createIntent.mockImplementationOnce(async () => {
     await Bun.sleep(20)
-    throw new Error('card_declined')
+    throw declined()
   })
 
   const settling = Effect.runFork(
@@ -294,8 +338,8 @@ test('auto top-up turns on only with a card from a top-up, and off without one',
 
   expect(
     await run(credits.setAutoTopUp(userId, { ...settings, enabled: true }))
-  ).toBe(false)
+  ).toBeNull()
   expect(
     await run(credits.setAutoTopUp(userId, { ...settings, enabled: false }))
-  ).toBe(true)
+  ).toEqual({ charging: false })
 })
