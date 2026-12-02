@@ -1,3 +1,5 @@
+import { Schema } from 'effect'
+
 import type { ConnectionType } from './enums/connection-type'
 
 export const MCP_MAX_ROWS = 200
@@ -91,30 +93,85 @@ export type McpRequest = {
 
 export type McpReply = { result: unknown } | { error: string } | { idle: true }
 
-export type McpTool =
-  | 'list_connections'
-  | 'create_connection'
-  | 'list_tables'
-  | 'describe_table'
-  | 'search_schema'
-  | 'search_saved_queries'
-  | 'column_values'
-  | 'query'
-  | 'explain'
-  | 'execute'
+const MCP_TOOLS = [
+  'list_connections',
+  'list_tables',
+  'describe_table',
+  'search_schema',
+  'search_saved_queries',
+  'column_values',
+  'query',
+  'explain',
+  'execute',
+] as const
 
-export interface McpCall {
+export type McpTool = (typeof MCP_TOOLS)[number]
+
+export const isMcpTool = Schema.is(Schema.Literals(MCP_TOOLS))
+
+export const TAMERY_AI_AGENT = 'Tamery AI'
+
+export interface AgentCall {
+  agent: string
   at: number
-  client: string
   connectionId: string | null
   /** WARN(security): Never a connection string. */
   detail: string | null
+  durationMs: number
   error: string | null
   id: string
   query: string | null
   resource: string | null
+  /** WARN(security): A count only: rows an agent read are never stored. */
+  rows: number | null
   tool: McpTool
 }
+
+type AgentCallArgs = Record<string, unknown> &
+  Partial<
+    Record<
+      | 'column'
+      | 'connectionId'
+      | 'query'
+      | 'resource'
+      | 'schema'
+      | 'statement'
+      | 'table',
+      string | null
+    >
+  >
+
+export const describeAgentCall = ({
+  column,
+  connectionId,
+  query,
+  resource,
+  schema,
+  statement,
+  table,
+}: AgentCallArgs) => ({
+  connectionId: connectionId ?? null,
+  detail: [schema, table, column].filter(Boolean).join('.') || (query ?? null),
+  query: statement ?? null,
+  resource: resource ?? null,
+})
+
+const isResultSets = Schema.is(
+  Schema.Array(
+    Schema.Struct({
+      affectedRows: Schema.NullOr(Schema.Number),
+      rows: Schema.Array(Schema.Unknown),
+    })
+  )
+)
+
+export const countRows = (output: unknown) =>
+  isResultSets(output)
+    ? output.reduce(
+        (total, set) => total + (set.affectedRows ?? set.rows.length),
+        0
+      )
+    : null
 
 export interface McpClient {
   lastSeenAt: number

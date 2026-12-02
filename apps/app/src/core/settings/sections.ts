@@ -1,4 +1,5 @@
 import {
+  Activity01Icon,
   AiMagicIcon,
   ComputerTerminal01Icon,
   KeyboardIcon,
@@ -14,6 +15,7 @@ import {
 
 import { AccountSettings } from '~/modules/account/account-settings'
 import { SecuritySettings } from '~/modules/account/security-settings'
+import { AgentActivitySettings } from '~/modules/agent-activity/agent-activity-settings'
 import { MachineSettings } from '~/modules/machine/machine-settings'
 import { McpSettings } from '~/modules/mcp/mcp-settings'
 
@@ -170,10 +172,25 @@ export const settingsSections = [
             'Clients',
             'Claude Code',
             'Cursor',
-            'Activity',
             'Access',
           ],
           slug: 'mcp',
+        },
+        {
+          component: AgentActivitySettings,
+          group: 'App',
+          icon: Activity01Icon,
+          label: 'Agent activity',
+          keywords: [
+            'Activity',
+            'Log',
+            'Audit',
+            'Agents',
+            'Calls',
+            'Queries',
+            'Clear',
+          ],
+          slug: 'activity',
         },
       ]
     : []),

@@ -73,6 +73,12 @@ Free accounts get **100 queries or writes per week**, reset on Monday at 00:00 U
 
 **Connected clients** lists each agent with its version and when it was last active. **Remove** forgets one until it connects again.
 
-**Activity** keeps the last 100 calls on this device, with any errors and the SQL behind each one. Connection strings are never stored there, but your SQL is, so keep secrets out of queries.
-
 Treat the access token like a password. **Regenerate** replaces it and disconnects every client using the old one. Set up the clients you still want again.
+
+## Agent activity
+
+**Settings → Agent activity** in the desktop app logs every call agents make to your databases: from MCP clients and from the [AI chat](/features/ai-assistant). Each entry shows the agent, the connection with its label, the statement, the number of rows, how long it took, and its result or error. **Show query** opens the full statement.
+
+Filter the log by agent or by connection. **Clear activity** (the trash icon) empties it.
+
+The log stays on this device and keeps the last 500 calls. It never stores the rows an agent read or a connection string, but it does keep your SQL, so keep secrets out of queries.

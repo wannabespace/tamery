@@ -178,6 +178,7 @@ contextBridge.exposeInMainWorld('electron', {
     onUpdatesStatus: (onMessage) => onEvent('updates-status', onMessage),
     onUrlOpened: (onMessage) => onEvent('url-opened', onMessage),
   },
+  agentActivity: namespaceBridge('agentActivity', ['clear', 'list', 'record']),
   appIcon: namespaceBridge('appIcon', ['get', 'previews', 'set']),
   connectionLinks: namespaceBridge('connectionLinks', [
     'isDefault',
@@ -215,7 +216,6 @@ contextBridge.exposeInMainWorld('electron', {
   },
   mcp: {
     ...namespaceBridge('mcp', [
-      'calls',
       'clients',
       'connectionAccess',
       'forgetClient',

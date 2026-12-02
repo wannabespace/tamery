@@ -1,13 +1,11 @@
-import type { McpCall, McpTool } from '@tamery/shared/mcp'
+import type { AgentCall, McpTool } from '@tamery/shared/mcp'
 import { ConnectionIcon } from '@tamery/ui/components/icons/connection-icon'
 
 import type { Connection } from '~/core/connection/sync'
-
-import { clientLabel } from './clients'
+import { clientLabel } from '~/modules/mcp/clients'
 
 const TOOL_LABELS: Record<McpTool, string> = {
   column_values: 'read column values',
-  create_connection: 'created a connection',
   describe_table: 'described a table',
   execute: 'ran a change',
   explain: 'read a query plan',
@@ -19,13 +17,13 @@ const TOOL_LABELS: Record<McpTool, string> = {
 }
 
 export interface ActivityEntry {
-  call: McpCall
+  call: AgentCall
   connection: Connection | null
 }
 
 export const CallTitle = ({ call, connection }: ActivityEntry) => (
   <>
-    {clientLabel(call.client)}
+    {clientLabel(call.agent)}
     <span className="text-muted-foreground font-normal">
       {TOOL_LABELS[call.tool]}
     </span>
@@ -41,6 +39,11 @@ export const CallTitle = ({ call, connection }: ActivityEntry) => (
             ? `${connection.name} / ${call.resource}`
             : connection.name}
         </span>
+        {connection.label && (
+          <span data-mask className="text-muted-foreground font-normal">
+            {connection.label}
+          </span>
+        )}
       </>
     )}
   </>

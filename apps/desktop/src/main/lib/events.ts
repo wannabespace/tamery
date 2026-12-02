@@ -12,6 +12,7 @@ import { app, ipcMain, nativeTheme } from 'electron'
 
 import type { CopyDatabaseRequest } from '../copy-database'
 import { Acp } from './acp'
+import { agentActivity } from './agent-activity'
 import { appIcon } from './app-icon'
 import { popupNativeContextMenu } from './context-menu'
 import { pickDatabaseFile } from './database-file'
@@ -99,6 +100,7 @@ const makeElectron = Effect.gen(function* makeElectron() {
         nativeTheme.themeSource = theme
       },
     },
+    agentActivity,
     appIcon,
     connectionLinks,
     copyDatabase: {

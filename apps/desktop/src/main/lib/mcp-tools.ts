@@ -1,14 +1,15 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import type {
   McpAccess,
-  McpCall,
   McpRequest,
   McpTarget,
   McpTool,
 } from '@tamery/shared/mcp'
 import {
   COLUMN_VALUES_DESCRIPTION,
+  countRows,
   DEFAULT_MCP_ACCESS,
+  describeAgentCall,
   EXPLAIN_DESCRIPTION,
   MCP_RESULT_LIMITS,
   SEARCH_SAVED_QUERIES_DESCRIPTION,
@@ -20,6 +21,7 @@ import { app } from 'electron'
 import { z } from 'zod'
 
 import { causeMessage, McpFailed } from '../errors'
+import { agentActivity } from './agent-activity'
 import { askRenderer } from './mcp-renderer'
 
 const DATABASE_DATA_TOOLS = new Set<McpTool>([
@@ -69,7 +71,7 @@ const INSTRUCTIONS = `Tamery is the user's database client. Start with list_conn
 
 export const createMcpServer = (
   access: () => Record<string, McpAccess>,
-  logCall: (call: Omit<McpCall, 'client' | 'id'>) => void
+  agent: string
 ) => {
   const server = new McpServer(
     { name: 'tamery', version: app.getVersion() },
@@ -97,31 +99,27 @@ export const createMcpServer = (
 
   const runLogged = (
     tool: McpTool,
-    call: Partial<McpTarget & Pick<McpCall, 'detail' | 'query'>>,
+    args: Parameters<typeof describeAgentCall>[0],
     run: Effect.Effect<unknown, McpFailed>,
     signal: AbortSignal
   ) =>
     Effect.runPromise(
       Effect.gen(function* logged() {
         const at = yield* Clock.currentTimeMillis
-        const {
-          connectionId = null,
-          detail = null,
-          query = null,
-          resource = null,
-        } = call
         const value = yield* run.pipe(
           Effect.onExit((exit) =>
-            Effect.sync(() =>
-              logCall({
-                at,
-                connectionId,
-                detail,
-                error: Exit.isFailure(exit) ? causeMessage(exit.cause) : null,
-                query,
-                resource,
-                tool,
-              })
+            Clock.currentTimeMillis.pipe(
+              Effect.map((endedAt) =>
+                agentActivity.record({
+                  ...describeAgentCall(args),
+                  agent,
+                  at,
+                  durationMs: endedAt - at,
+                  error: Exit.isFailure(exit) ? causeMessage(exit.cause) : null,
+                  rows: Exit.isSuccess(exit) ? countRows(exit.value) : null,
+                  tool,
+                })
+              )
             )
           )
         )
@@ -163,12 +161,7 @@ export const createMcpServer = (
       inputSchema: statementInput,
     },
     (args, { signal }) =>
-      runLogged(
-        'query',
-        { ...args, query: args.statement },
-        askShared({ args, method: 'query' }),
-        signal
-      )
+      runLogged('query', args, askShared({ args, method: 'query' }), signal)
   )
 
   server.registerTool(
@@ -185,7 +178,7 @@ export const createMcpServer = (
     (args, { signal }) =>
       runLogged(
         'list_tables',
-        { ...args, detail: args.schema },
+        args,
         askShared({ args, method: 'tables' }),
         signal
       )
@@ -206,7 +199,7 @@ export const createMcpServer = (
     (args, { signal }) =>
       runLogged(
         'describe_table',
-        { ...args, detail: `${args.schema}.${args.table}` },
+        args,
         askShared({ args, method: 'describeTable' }),
         signal
       )
@@ -228,12 +221,7 @@ export const createMcpServer = (
         inputSchema: { ...targetInput, query: z.string() },
       },
       (args, { signal }) =>
-        runLogged(
-          tool,
-          { ...args, detail: args.query },
-          askShared({ args, method }),
-          signal
-        )
+        runLogged(tool, args, askShared({ args, method }), signal)
     )
   }
 
@@ -252,7 +240,7 @@ export const createMcpServer = (
     (args, { signal }) =>
       runLogged(
         'column_values',
-        { ...args, detail: `${args.schema}.${args.table}.${args.column}` },
+        args,
         askShared({ args, method: 'columnValues' }),
         signal
       )
@@ -266,12 +254,7 @@ export const createMcpServer = (
       inputSchema: { ...statementInput, analyze: z.boolean() },
     },
     (args, { signal }) =>
-      runLogged(
-        'explain',
-        { ...args, query: args.statement },
-        askShared({ args, method: 'explain' }),
-        signal
-      )
+      runLogged('explain', args, askShared({ args, method: 'explain' }), signal)
   )
 
   server.registerTool(
@@ -284,7 +267,7 @@ export const createMcpServer = (
     (args, { signal }) =>
       runLogged(
         'execute',
-        { ...args, query: args.statement },
+        args,
         Effect.gen(function* execute() {
           const connectionAccess = yield* getSharedAccess(args.connectionId)
           if (connectionAccess === 'read') {

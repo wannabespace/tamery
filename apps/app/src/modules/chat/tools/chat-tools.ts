@@ -13,6 +13,7 @@ import { getCollections } from '~/core/collections'
 import { failureMessage, untilAborted } from '~/lib/abort'
 import { api } from '~/lib/api'
 import { posthog } from '~/lib/posthog'
+import { withActivityLog } from '~/modules/agent-activity/with-activity-log'
 
 import { resumeSubagent } from '../subagents/subagents-store'
 import type { ChatToolPart } from './chat-tool-types'
@@ -201,11 +202,10 @@ const read = Effect.fn(function* read(
     toolCallClaims.keep(
       chat.id,
       toolCall,
-      getReadOutput(
-        chat,
-        toolCall,
-        getSignal(chat.id),
-        connectionResourceId
+      withActivityLog(
+        toolCall.toolName,
+        toolCall.input,
+        getReadOutput(chat, toolCall, getSignal(chat.id), connectionResourceId)
       ).pipe(
         Effect.andThen((output) =>
           Effect.promise(() =>
@@ -384,13 +384,23 @@ export const chatToolRuns = {
       !approved ||
       !isOwnConnection(input.connectionId, connectionResourceId)
     ) {
-      fail(chat, 'execute', toolCallId, approved ? READ_ONLY : DECLINED)
+      const errorText = approved ? READ_ONLY : DECLINED
+      yield* withActivityLog(
+        'execute',
+        input,
+        Effect.fail(new Error(errorText))
+      ).pipe(Effect.ignore)
+      fail(chat, 'execute', toolCallId, errorText)
       return
     }
     const result = yield* Effect.exit(
-      Effect.raceFirst(
-        Effect.andThen(agentDatabase.prepareWrite(input), ({ run }) => run),
-        untilAborted(getSignal(chat.id))
+      withActivityLog(
+        'execute',
+        input,
+        Effect.raceFirst(
+          Effect.andThen(agentDatabase.prepareWrite(input), ({ run }) => run),
+          untilAborted(getSignal(chat.id))
+        )
       )
     )
     if (Exit.isFailure(result)) {

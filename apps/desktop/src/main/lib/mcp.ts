@@ -7,16 +7,11 @@ import { json } from 'node:stream/consumers'
 import type { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
 import type { Implementation } from '@modelcontextprotocol/sdk/types.js'
 import { hasErrnoCode } from '@tamery/shared/errno'
-import type {
-  McpAccess,
-  McpCall,
-  McpClient,
-  McpStatus,
-} from '@tamery/shared/mcp'
+import type { McpAccess, McpClient, McpStatus } from '@tamery/shared/mcp'
 import { DEFAULT_MCP_ACCESS } from '@tamery/shared/mcp'
 import { LOOPBACK_HOST, PORTS } from '@tamery/shared/ports'
 import { sanitizeLogData } from '@tamery/shared/sanitize-log'
-import { omit, silently, toError } from '@tamery/shared/utils'
+import { omit, toError } from '@tamery/shared/utils'
 import { Context, Effect, Layer, Result, ScopedRef, Semaphore } from 'effect'
 
 import { isAuthorized, newToken } from './mcp-token'
@@ -38,22 +33,6 @@ const store = createPrivateStore<{
 })
 
 const connectionAccess = () => store.get('access')
-
-const MAX_LOGGED_CALLS = 100
-
-const log = createPrivateStore<{ calls: McpCall[] }>({
-  defaults: { calls: [] },
-  name: 'mcp-log',
-})
-
-let loggedCalls = log.get('calls')
-
-const logCall = (call: Omit<McpCall, 'id'>) => {
-  loggedCalls = [{ ...call, id: randomUUID() }, ...loggedCalls]
-    .toSorted((a, b) => b.at - a.at)
-    .slice(0, MAX_LOGGED_CALLS)
-  void silently(() => log.set('calls', loggedCalls))
-}
 
 const SESSION_IDLE_MS = 30 * 60 * 1000
 
@@ -149,9 +128,9 @@ const handle = async (req: IncomingMessage, res: ServerResponse) => {
         sessionIdGenerator: randomUUID,
       }),
     }
-    await createMcpServer(connectionAccess, (call) =>
-      logCall({ ...call, client: opened.client.name })
-    ).connect(opened.transport)
+    await createMcpServer(connectionAccess, opened.client.name).connect(
+      opened.transport
+    )
     session = opened
   } else {
     session = sessions.get(String(sessionId))
@@ -270,7 +249,6 @@ const make = Effect.gen(function* makeMcp() {
   })
 
   return {
-    calls: () => loggedCalls,
     clients,
     connectionAccess,
     forgetClient: (name: string) => {
