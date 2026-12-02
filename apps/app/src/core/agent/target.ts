@@ -78,7 +78,11 @@ export const resolveTarget = ({
     connectionString,
   })
   if (!canSend) {
-    throw new Error(reason ?? `Open "${connection.name}" in Tamery first.`)
+    throw new Error(
+      reason
+        ? `Open "${connection.name}" in Tamery. ${reason}`
+        : `Open "${connection.name}" in Tamery first.`
+    )
   }
 
   const name =

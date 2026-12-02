@@ -14,11 +14,13 @@ import { setupProtocolHandler } from './lib/deep-link'
 import { initElectronEvents } from './lib/events'
 import { MachineHost } from './lib/machine-host'
 import { Mcp } from './lib/mcp'
+import { backgroundWindow } from './lib/mcp-renderer'
 import { buildMenu } from './lib/menu'
 import { QueryProcess } from './lib/query-process'
 import { registerHandlers } from './lib/register-handlers'
 import { runtime } from './lib/runtime'
 import { autoUpdater } from './lib/todesktop'
+import { tray } from './lib/tray'
 
 const QUIT_WAIT_MS = 3000
 const DEBUGGING_SWITCHES = ['remote-debugging-port', 'remote-debugging-pipe']
@@ -119,11 +121,24 @@ const openExternal = async (win: BrowserWindow, url: string) => {
   }
 }
 
-export const createWindow = (route?: string) => {
+// WARN(contract): On Windows and Linux the app outlives its windows only while the MCP server runs, kept reachable from the tray.
+const keepServingOrQuit = () => {
+  if (process.platform === 'darwin' || !backgroundWindow.isOnly()) {
+    return
+  }
+  if (runtime.runSync(Mcp).status().state === 'running') {
+    tray.show()
+    return
+  }
+  app.quit()
+}
+
+export const createWindow = (route?: string, { hidden = false } = {}) => {
   const { width, height } = screen.getPrimaryDisplay().workAreaSize
 
   const isMac = process.platform === 'darwin'
-  const isFirstWindow = BrowserWindow.getAllWindows().length === 0
+  // WARN(contract): A hidden window must never save its bounds over the ones the user left.
+  const isFirstWindow = !hidden && BrowserWindow.getAllWindows().length === 0
 
   const win = new BrowserWindow({
     focusable: true,
@@ -131,6 +146,7 @@ export const createWindow = (route?: string) => {
     icon: windowIcon(),
     minHeight: MIN_WINDOW_HEIGHT,
     minWidth: MIN_WINDOW_WIDTH,
+    show: !hidden,
     titleBarStyle: 'hidden',
     trafficLightPosition: { x: 16, y: 13 },
     width,
@@ -253,8 +269,12 @@ export const createWindow = (route?: string) => {
     }
   })
 
+  win.on('closed', keepServingOrQuit)
+
   win.on('ready-to-show', () => {
-    win.show()
+    if (!hidden) {
+      win.show()
+    }
   })
 
   win.on('focus', () => {
@@ -266,7 +286,9 @@ export const createWindow = (route?: string) => {
   if (app.isPackaged) {
     win.loadFile(RENDERER_INDEX, route ? { hash: route } : undefined)
   } else {
-    win.webContents.openDevTools()
+    if (!hidden) {
+      win.webContents.openDevTools()
+    }
     win.loadURL(`${process.env.WEB_URL}${route ? `#${route}` : ''}`)
   }
 
@@ -287,6 +309,8 @@ app.on('ready', () => {
   )
 
   setupProtocolHandler(createWindow)
+  backgroundWindow.setup(() => createWindow(undefined, { hidden: true }))
+  app.on('browser-window-focus', tray.hide)
 
   runtime.runFork(
     Effect.all(
@@ -310,11 +334,7 @@ app.once('will-quit', (event) => {
   )
 })
 
-app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') {
-    app.quit()
-  }
-})
+app.on('window-all-closed', keepServingOrQuit)
 
 app.on('activate', () => {
   const windows = BrowserWindow.getAllWindows()
