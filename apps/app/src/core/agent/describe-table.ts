@@ -32,6 +32,9 @@ export const describeTable = Effect.fn(function* describeTable({
     ],
     { concurrency: 'unbounded' }
   )
+  const notes = yield* Effect.promise(() =>
+    getCollections().schemaNotesCollection.toArrayWhenReady()
+  )
   if (columns.length === 0) {
     return yield* Effect.fail(
       new Error(
@@ -75,7 +78,7 @@ export const describeTable = Effect.fn(function* describeTable({
         type: first?.type,
       }
     }),
-    notes: getCollections().schemaNotesCollection.toArray.flatMap((note) =>
+    notes: notes.flatMap((note) =>
       note.connectionResourceId === connectionResource.id &&
       note.schema === schema &&
       note.table === table
