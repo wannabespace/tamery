@@ -52,7 +52,7 @@ export type ChatModelOptions = z.infer<typeof chatModelOptions>
 export const CHAT_MODEL_SORTS = [
   'company',
   'price',
-  'flagship',
+  'strongest',
   'newest',
 ] as const
 

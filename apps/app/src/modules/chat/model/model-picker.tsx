@@ -5,7 +5,6 @@ import {
   Cancel01Icon,
 } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
-import type { ChatModelTier } from '@tamery/ai/models/settings'
 import { AUTO_MODEL, servesModel } from '@tamery/ai/models/settings'
 import { matchesSearch } from '@tamery/shared/utils'
 import {
@@ -50,7 +49,7 @@ import {
   modelPickerOpenStore,
   recentChatModelsValue,
 } from '../stores'
-import { migrateStoredPicks, useChatModels } from './chat-models'
+import { byCapability, migrateStoredPicks, useChatModels } from './chat-models'
 import { CONTROLS, EFFORT_LABELS, ModelOptions } from './model-options'
 import { ModelPickerLabel } from './model-picker-label'
 
@@ -59,15 +58,9 @@ const RECENT_LIMIT = 4
 const SORTS = {
   company: { description: 'Low cost first, then by company', label: 'Company' },
   price: { description: 'Cheapest first', label: 'Price' },
-  flagship: { description: 'Strongest models first', label: 'Flagships' },
+  strongest: { description: 'Most capable first', label: 'Strongest' },
   newest: { description: 'Latest releases first', label: 'Newest' },
 } satisfies Record<ChatModelSort, unknown>
-
-const TIERS: Record<ChatModelTier, string> = {
-  flagship: 'Flagships',
-  balanced: 'Balanced',
-  fast: 'Small and fast',
-}
 
 const matchesName = (value: string, search: string, keywords?: string[]) =>
   matchesSearch(search, [value, ...(keywords ?? [])].join(' ')) ? 1 : 0
@@ -169,12 +162,25 @@ export const ModelPicker = ({ chatId }: { chatId: string }) => {
         showIcon: false,
       })),
     ],
-    flagship: Object.entries(TIERS).map(([tier, heading]) => ({
-      heading,
-      key: tier,
-      list: models.filter((model) => model.tier === tier),
-      showIcon: true,
-    })),
+    strongest: [
+      {
+        heading: (
+          <span className="flex justify-between gap-2">
+            Most capable first
+            <a
+              href="https://epoch.ai/eci"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Ranking: Epoch AI
+            </a>
+          </span>
+        ),
+        key: 'strongest',
+        list: byCapability(models),
+        showIcon: true,
+      },
+    ],
     newest: [
       {
         heading: 'Newest first',

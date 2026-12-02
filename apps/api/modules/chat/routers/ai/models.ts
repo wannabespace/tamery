@@ -1,6 +1,7 @@
 import {
   chatModels,
   chatModelVariations,
+  getModelCapability,
   getModelListing,
   MAX_COMPACT_AT,
   servesModel,
@@ -39,6 +40,7 @@ export const models = orpc
         ...chatModelVariations(model.id),
         ...(yield* getModelListing(model.id)),
         available: !!lead,
+        capability: yield* getModelCapability(model.id),
         cheap: 'cheap' in model,
         id: model.id,
         name: model.name,

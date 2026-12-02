@@ -16,6 +16,8 @@ interface ChatModel {
   cheap?: true
   context: number
   defaultEffort?: ChatEffort
+  /** WARN(contract): Epoch AI's exact `Model` name for this version in `ECI_URL`; a new version needs its own, or it ranks with the unscored. */
+  eci?: string
   efforts?: readonly ChatEffort[]
   id: string
   name: string
@@ -30,6 +32,7 @@ export const chatModels = [
   {
     id: 'anthropic/claude-opus-5.5',
     context: 1_000_000,
+    eci: 'Claude Opus 5.5',
     name: 'Claude Opus 5.5',
     provider: 'Anthropic',
     series: 'anthropic/claude-opus',
@@ -38,6 +41,7 @@ export const chatModels = [
   {
     id: 'anthropic/claude-fable-5.2',
     context: 1_000_000,
+    eci: 'Claude Fable 5.2',
     name: 'Claude Fable 5.2',
     provider: 'Anthropic',
     series: 'anthropic/claude-fable',
@@ -46,6 +50,7 @@ export const chatModels = [
   {
     id: 'anthropic/claude-sonnet-5.5',
     context: 1_000_000,
+    eci: 'Claude Sonnet 5.5',
     name: 'Claude Sonnet 5.5',
     provider: 'Anthropic',
     series: 'anthropic/claude-sonnet',
@@ -54,6 +59,7 @@ export const chatModels = [
   {
     id: 'anthropic/claude-haiku-5.5',
     context: 1_000_000,
+    eci: 'Claude Haiku 5.5',
     name: 'Claude Haiku 5.5',
     provider: 'Anthropic',
     series: 'anthropic/claude-haiku',
@@ -62,6 +68,7 @@ export const chatModels = [
   {
     id: 'openai/gpt-6.2-astra',
     context: 1_050_000,
+    eci: 'GPT-6.2 Astra',
     name: 'GPT-6.2 Astra',
     provider: 'OpenAI',
     series: 'openai/gpt-astra',
@@ -70,6 +77,7 @@ export const chatModels = [
   {
     id: 'openai/gpt-6.2-sol',
     context: 1_050_000,
+    eci: 'GPT-6.2 Sol',
     name: 'GPT-6.2 Sol',
     provider: 'OpenAI',
     series: 'openai/gpt-sol',
@@ -78,6 +86,7 @@ export const chatModels = [
   {
     id: 'openai/gpt-6.1-terra',
     context: 1_050_000,
+    eci: 'GPT-6.1 Terra',
     name: 'GPT-6.1 Terra',
     provider: 'OpenAI',
     series: 'openai/gpt-terra',
@@ -86,6 +95,7 @@ export const chatModels = [
   {
     id: 'openai/gpt-6-luna',
     context: 1_050_000,
+    eci: 'GPT-6 Luna',
     name: 'GPT-6 Luna',
     provider: 'OpenAI',
     series: 'openai/gpt-luna',
@@ -94,6 +104,7 @@ export const chatModels = [
   {
     id: 'google/gemini-4-argon',
     context: 1_048_576,
+    eci: 'Gemini 4 Argon',
     efforts: ['low', 'medium', 'high'],
     name: 'Gemini 4 Argon',
     provider: 'Google',
@@ -103,6 +114,7 @@ export const chatModels = [
   {
     id: 'google/gemini-4-carbon',
     context: 1_048_576,
+    eci: 'Gemini 4 Carbon',
     efforts: ['low', 'medium', 'high'],
     name: 'Gemini 4 Carbon',
     provider: 'Google',
@@ -112,6 +124,7 @@ export const chatModels = [
   {
     id: 'google/gemini-4-neon',
     context: 1_048_576,
+    eci: 'Gemini 4 Neon',
     efforts: ['low', 'medium', 'high', 'xhigh'],
     name: 'Gemini 4 Neon',
     provider: 'Google',
@@ -121,6 +134,7 @@ export const chatModels = [
   {
     id: 'google/gemini-4-hydrogen',
     context: 1_048_576,
+    eci: 'Gemini 4 Hydrogen',
     efforts: ['low', 'medium', 'high', 'xhigh'],
     name: 'Gemini 4 Hydrogen',
     provider: 'Google',
@@ -130,6 +144,7 @@ export const chatModels = [
   {
     id: 'google/gemini-3.8-flash',
     context: 1_048_576,
+    eci: 'Gemini 3.8 Flash',
     efforts: ['low', 'medium', 'high'],
     name: 'Gemini 3.8 Flash',
     provider: 'Google',
@@ -139,6 +154,7 @@ export const chatModels = [
   {
     id: 'x-ai/grok-4.7',
     context: 500_000,
+    eci: 'Grok 4.7',
     efforts: ['low', 'medium', 'high', 'xhigh'],
     name: 'Grok 4.7',
     provider: 'xAI',
@@ -149,6 +165,7 @@ export const chatModels = [
     id: '~deepseek/deepseek-pro-latest',
     context: 1_048_576,
     defaultEffort: 'high',
+    eci: 'DeepSeek V4 Pro 0813',
     efforts: ['low', 'high', 'max'],
     name: 'DeepSeek Pro',
     provider: 'DeepSeek',
@@ -159,6 +176,7 @@ export const chatModels = [
     id: 'moonshotai/kimi-k3.1-pro',
     context: 1_048_576,
     defaultEffort: 'high',
+    eci: 'Kimi K3.1 Pro',
     efforts: ['low', 'high', 'max'],
     name: 'Kimi K3.1 Pro',
     provider: 'Moonshot',
@@ -169,6 +187,7 @@ export const chatModels = [
     id: 'qwen/qwen4-max',
     context: 1_000_000,
     defaultEffort: 'high',
+    eci: 'Qwen4-Max',
     efforts: ['low', 'high', 'xhigh'],
     name: 'Qwen4 Max',
     provider: 'Qwen',
@@ -189,6 +208,7 @@ export const chatModels = [
     id: 'mistralai/mistral-large-4-0',
     context: 1_048_576,
     defaultEffort: 'high',
+    eci: 'Mistral Large 4',
     efforts: ['high'],
     name: 'Mistral Large 4',
     provider: 'Mistral',
@@ -200,6 +220,7 @@ export const chatModels = [
     cheap: true,
     context: 1_048_576,
     defaultEffort: 'high',
+    eci: 'GLM-5.3-Flash',
     efforts: ['low', 'high', 'max'],
     name: 'GLM 5.3 Flash',
     provider: 'Z.ai',
@@ -211,6 +232,7 @@ export const chatModels = [
     cheap: true,
     context: 1_048_576,
     defaultEffort: 'high',
+    eci: 'DeepSeek V4.1 Flash 1017',
     efforts: ['low', 'high', 'max'],
     name: 'DeepSeek V4.1 Flash',
     provider: 'DeepSeek',

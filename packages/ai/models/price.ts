@@ -2,15 +2,14 @@ import type { LanguageModelUsage } from 'ai'
 import { Effect, Option, Schema } from 'effect'
 import { memoize } from 'memoza'
 
-const PRICES_MAX_AGE_MS = 24 * 60 * 60 * 1000
-const PRICES_STALE_MS = 7 * PRICES_MAX_AGE_MS
-const PRICES_TIMEOUT_MS = 10_000
+const DAY_MS = 24 * 60 * 60 * 1000
+export const FETCH_TIMEOUT_MS = 10_000
 
-const pricesCache = (name: string) => ({
-  maxAge: PRICES_MAX_AGE_MS,
+export const dailyCache = (name: string) => ({
+  maxAge: DAY_MS,
   onError: (error: unknown) =>
-    Effect.runFork(Effect.logWarning(`${name} prices refresh failed`, error)),
-  stale: PRICES_STALE_MS,
+    Effect.runFork(Effect.logWarning(`${name} refresh failed`, error)),
+  stale: 7 * DAY_MS,
 })
 
 const LITELLM_PRICES_URL =
@@ -18,7 +17,7 @@ const LITELLM_PRICES_URL =
 
 export const fetchPrices = memoize(async () => {
   const response = await fetch(LITELLM_PRICES_URL, {
-    signal: AbortSignal.timeout(PRICES_TIMEOUT_MS),
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
   })
   if (!response.ok) {
     throw new Error(`LiteLLM prices fetch failed: ${response.status}`)
@@ -34,7 +33,7 @@ export const fetchPrices = memoize(async () => {
       }
     >
   >
-}, pricesCache('LiteLLM'))
+}, dailyCache('LiteLLM prices'))
 
 const OPENROUTER_MODELS_URL = 'https://openrouter.ai/api/v1/models'
 
@@ -82,14 +81,14 @@ const decodePricing = Schema.decodeUnknownOption(OpenRouterPricing)
 
 export const fetchOpenRouterPrices = memoize(async () => {
   const response = await fetch(OPENROUTER_MODELS_URL, {
-    signal: AbortSignal.timeout(PRICES_TIMEOUT_MS),
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
   })
   if (!response.ok) {
     throw new Error(`OpenRouter models fetch failed: ${response.status}`)
   }
   const { data } = decodeOpenRouterModels(await response.json())
   return new Map(data.map((model) => [model.id, model]))
-}, pricesCache('OpenRouter'))
+}, dailyCache('OpenRouter prices'))
 
 const WEEKDAYS = [
   'sunday',

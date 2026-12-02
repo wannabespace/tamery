@@ -17,9 +17,13 @@
     "ai": "catalog:",
     "ai-resumable-stream": "catalog:",
     "ai-retry": "catalog:",
+    "d3-dsv": "catalog:",
     "effect": "catalog:",
     "memoza": "catalog:",
     "redis": "catalog:",
     "uuid": "catalog:"
+  },
+  "devDependencies": {
+    "@types/d3-dsv": "catalog:"
   }
 }

@@ -1845,6 +1845,9 @@ importers:
       ai-retry:
         specifier: 'catalog:'
         version: 2.8.0(@ai-sdk/provider-utils@5.0.83(zod@4.6.7))(@ai-sdk/provider@4.0.39)(@opentelemetry/api@1.9.1)(ai@7.0.179(zod@4.6.7))(zod@4.6.7)
+      d3-dsv:
+        specifier: 'catalog:'
+        version: 3.0.2
       effect:
         specifier: 'catalog:'
         version: 4.1.7
@@ -1857,6 +1860,10 @@ importers:
       uuid:
         specifier: 'catalog:'
         version: 14.0.3
+    devDependencies:
+      '@types/d3-dsv':
+        specifier: 'catalog:'
+        version: 3.0.7
 
   packages/configs:
     devDependencies:
