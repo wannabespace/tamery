@@ -1,6 +1,11 @@
-import { AiIdeaIcon, SparklesIcon } from '@hugeicons/core-free-icons'
+import {
+  AiIdeaIcon,
+  Alert02Icon,
+  SparklesIcon,
+} from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { AI_QUERY_LIMITS } from '@tamery/ai/limits'
+import { Alert, AlertDescription } from '@tamery/ui/components/alert'
 import { AttachmentGroup } from '@tamery/ui/components/attachment'
 import { Button } from '@tamery/ui/components/button'
 import { EnterIcon } from '@tamery/ui/components/custom/shortcuts'
@@ -21,14 +26,13 @@ import { useHotkeys } from '@tanstack/react-hotkeys'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useSubscription } from 'seitu/react'
 import { createElementSize } from 'seitu/web'
-import { toast } from 'sonner'
 
 import { ShortcutKbd } from '~/core/keyboard/shortcut-kbd'
 
 import { PastedImage } from './pasted-image'
 
 export type Phase =
-  | { kind: 'prompt'; busy: boolean }
+  | { kind: 'prompt'; busy: boolean; error: string | null }
   | { kind: 'fixing'; error: string }
   | { kind: 'review'; original: string; applied: string; fix: boolean }
 
@@ -63,6 +67,7 @@ export const AiEditZone = ({
   onSubmit: (prompt: string, images: File[]) => void
 }) => {
   const [images, setImages] = useState<{ file: File; id: string }[]>([])
+  const [pasteNotice, setPasteNotice] = useState<string | null>(null)
   const [form, setForm] = useState<HTMLFormElement | null>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const resize = useEffectEvent(onResize)
@@ -124,7 +129,11 @@ export const AiEditZone = ({
       onSubmit={(event) => {
         event.preventDefault()
         const prompt = inputRef.current?.value.trim() ?? ''
+        if (phase.kind === 'prompt' && phase.busy) {
+          return
+        }
         if (prompt || images.length > 0) {
+          setPasteNotice(null)
           onSubmit(
             prompt,
             images.map(({ file }) => file)
@@ -151,22 +160,23 @@ export const AiEditZone = ({
               const pasted = [...event.clipboardData.files].filter((file) =>
                 file.type.startsWith('image/')
               )
-              if (pasted.length === 0) {
+              if (pasted.length === 0 || phase.busy) {
                 return
               }
               event.preventDefault()
               const fitting = pasted.filter(
                 (file) => file.size <= AI_QUERY_LIMITS.imageBytes
               )
-              if (fitting.length < pasted.length) {
-                toast.error('Images over 5 MB are left out')
-              }
-              setImages((current) =>
-                [
-                  ...current,
-                  ...fitting.map((file) => ({ file, id: crypto.randomUUID() })),
-                ].slice(0, AI_QUERY_LIMITS.images)
+              const kept = [
+                ...images,
+                ...fitting.map((file) => ({ file, id: crypto.randomUUID() })),
+              ].slice(0, AI_QUERY_LIMITS.images)
+              setPasteNotice(
+                kept.length < images.length + pasted.length
+                  ? `Up to ${AI_QUERY_LIMITS.images} images of ${AI_QUERY_LIMITS.imageBytes / 1024 / 1024} MB each fit; the rest are left out`
+                  : null
               )
+              setImages(kept)
             }}
           />
           <div className="pointer-events-none absolute top-2.25 left-2.5 flex">
@@ -184,6 +194,7 @@ export const AiEditZone = ({
                     key={id}
                     image={file}
                     onRemove={() =>
+                      !phase.busy &&
                       setImages((current) =>
                         current.filter((item) => item.id !== id)
                       )
@@ -221,6 +232,14 @@ export const AiEditZone = ({
             </div>
           </div>
         </InputGroup>
+      )}
+      {phase.kind === 'prompt' && (phase.error ?? pasteNotice) && (
+        <Alert variant="error" className="mt-1.5">
+          <HugeiconsIcon icon={Alert02Icon} strokeWidth={2} />
+          <AlertDescription data-mask className="wrap-anywhere">
+            {phase.error ?? pasteNotice}
+          </AlertDescription>
+        </Alert>
       )}
       {phase.kind === 'fixing' && (
         <>
