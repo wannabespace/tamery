@@ -8,7 +8,7 @@ export const mentionedIn = (text: string, label: string) =>
     text
   )
 
-const getLabels = (part: AppUIMessage['parts'][number]) => {
+export const getLabels = (part: AppUIMessage['parts'][number]) => {
   switch (part.type) {
     case 'data-chat': {
       return [`@${part.data.title}`]
@@ -35,3 +35,15 @@ export const getKeptParts = (parts: AppUIMessage['parts'], text: string) =>
       ? labels.some((label) => mentionedIn(text, label))
       : part.type !== 'text'
   })
+
+// WARN(contract): Two things can share a label (`@orders` in two schemas), so a fresh pick replaces the old part under its label.
+export const withoutRepicked = (
+  kept: AppUIMessage['parts'],
+  added: AppUIMessage['parts']
+) => {
+  const picked = new Set(added.flatMap((part) => getLabels(part) ?? []))
+  return kept.filter((part) => {
+    const [label] = getLabels(part) ?? []
+    return !label || !picked.has(label)
+  })
+}

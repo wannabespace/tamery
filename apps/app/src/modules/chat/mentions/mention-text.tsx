@@ -16,7 +16,7 @@ import { posthog } from '~/lib/posthog'
 
 import { openChat } from '../open-chat'
 import { TablePeek } from '../results/table-peek'
-import { escapeRegExp } from './mention-label'
+import { escapeRegExp, getLabels } from './mention-label'
 
 const CHIP =
   'bg-background text-foreground rounded-md box-decoration-clone px-0.75 text-sm/4.5 transition-colors [&_svg]:mr-1 [&_svg]:inline [&_svg]:size-3 [&_svg]:align-[-2px]'
@@ -116,53 +116,50 @@ const ChatChip = ({
   )
 }
 
-const messageMentions = (message: AppUIMessage): Mention[] =>
-  message.parts.flatMap((part) => {
-    if (part.type === 'data-connection') {
-      const chip = (text: string) => (
+const getChip = (part: AppUIMessage['parts'][number]) => {
+  switch (part.type) {
+    case 'data-chat': {
+      return (text: string) => (
+        <ChatChip chatId={part.data.chatId}>
+          <HugeiconsIcon icon={AiChat02Icon} strokeWidth={2} />
+          {text}
+        </ChatChip>
+      )
+    }
+    case 'data-connection': {
+      return (text: string) => (
         <ConnectionChip connection={part.data}>
           <ConnectionIcon type={part.data.type} />
           {text}
         </ConnectionChip>
       )
-      return [
-        { chip, label: `@${part.data.name}/${part.data.resource}` },
-        { chip, label: `@${part.data.name}` },
-      ]
     }
-    if (part.type === 'data-chat') {
-      return [
-        {
-          chip: (text: string) => (
-            <ChatChip chatId={part.data.chatId}>
-              <HugeiconsIcon icon={AiChat02Icon} strokeWidth={2} />
-              {text}
-            </ChatChip>
-          ),
-          label: `@${part.data.title}`,
-        },
-      ]
-    }
-    if (part.type === 'data-table') {
+    case 'data-table': {
       const { schema, table } = part.data
-      return [
-        {
-          chip: (text: string) => (
-            <TablePeek
-              target={{ schema, table, type: 'table' }}
-              trigger={
-                <button type="button" className={CHIP_ACTION}>
-                  <HugeiconsIcon icon={tableTypeIcon.table} strokeWidth={2} />
-                  {text}
-                </button>
-              }
-            />
-          ),
-          label: `@${table}`,
-        },
-      ]
+      return (text: string) => (
+        <TablePeek
+          target={{ schema, table, type: 'table' }}
+          trigger={
+            <button type="button" className={CHIP_ACTION}>
+              <HugeiconsIcon icon={tableTypeIcon.table} strokeWidth={2} />
+              {text}
+            </button>
+          }
+        />
+      )
     }
-    return []
+    default: {
+      return null
+    }
+  }
+}
+
+const messageMentions = (message: AppUIMessage): Mention[] =>
+  message.parts.flatMap((part) => {
+    const chip = getChip(part)
+    return chip
+      ? (getLabels(part) ?? []).map((label) => ({ chip, label }))
+      : []
   })
 
 export const MentionText = ({
