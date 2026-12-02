@@ -20,7 +20,7 @@ const accessQueryOptions = orpc.account.mcpServers.access.queryOptions({
   staleTime: 30_000,
 })
 
-export const getMcpAccess = () => queryClient.fetchQuery(accessQueryOptions)
+export const getMcpAccess = () => queryClient.query(accessQueryOptions)
 
 export const getAgentMcpServers = async () => {
   const access = await getMcpAccess()
@@ -49,7 +49,7 @@ export const localMcpToolsQueryOptions = queryOptions({
 // WARN(contract): A server on this computer that fails to list leaves only its tools out; the turn still goes.
 export const getLocalMcpTools = async () => {
   const listed = window.electron
-    ? await queryClient.fetchQuery(localMcpToolsQueryOptions).catch(() => [])
+    ? await queryClient.query(localMcpToolsQueryOptions).catch(() => [])
     : []
   return listed.flatMap(({ serverId, tools }) =>
     tools ? [{ serverId, tools }] : []
@@ -82,10 +82,8 @@ const findTool = (
 
 export const getMcpTool = async (toolName: string) =>
   findTool(
-    await queryClient.fetchQuery(mcpServersQueryOptions),
-    window.electron
-      ? await queryClient.fetchQuery(localMcpToolsQueryOptions)
-      : [],
+    await queryClient.query(mcpServersQueryOptions),
+    window.electron ? await queryClient.query(localMcpToolsQueryOptions) : [],
     toolName
   )
 
