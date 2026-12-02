@@ -190,7 +190,7 @@ export const settingsSections = [
             'Queries',
             'Clear',
           ],
-          slug: 'activity',
+          slug: 'agent-activity',
         },
       ]
     : []),

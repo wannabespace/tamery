@@ -13,7 +13,10 @@ import { getCollections } from '~/core/collections'
 import { failureMessage, untilAborted } from '~/lib/abort'
 import { api } from '~/lib/api'
 import { posthog } from '~/lib/posthog'
-import { withActivityLog } from '~/modules/agent-activity/with-activity-log'
+import {
+  recordRefusal,
+  withActivityLog,
+} from '~/modules/agent-activity/with-activity-log'
 
 import { resumeSubagent } from '../subagents/subagents-store'
 import type { ChatToolPart } from './chat-tool-types'
@@ -195,6 +198,7 @@ const read = Effect.fn(function* read(
     'connectionId' in toolCall.input &&
     !isOwnConnection(toolCall.input.connectionId, connectionResourceId)
   ) {
+    yield* recordRefusal(toolCall.toolName, toolCall.input, RELAYED_OWN_ONLY)
     fail(chat, toolCall.toolName, toolCall.toolCallId, RELAYED_OWN_ONLY)
     return
   }
@@ -270,6 +274,7 @@ export const chatToolRuns = {
         yield* toolCallClaims.claim(chat.id, toolCall.toolCallId, 'execute')
       ) {
         resumeSubagent(chat.id)
+        yield* recordRefusal('execute', toolCall.input, errorText)
         fail(chat, toolCall.toolName, toolCall.toolCallId, errorText)
       }
       return
@@ -329,10 +334,12 @@ export const chatToolRuns = {
   }),
   skip: Effect.fn(function* skip({
     chat,
+    input,
     toolCallId,
     transcript,
   }: {
     chat: AppChat
+    input: ChatTools['execute']['input']
     toolCallId: string
     transcript: AppUIMessage[]
   }) {
@@ -343,6 +350,7 @@ export const chatToolRuns = {
       return
     }
     resumeSubagent(chat.id)
+    yield* recordRefusal('execute', input, SKIPPED)
     fail(chat, 'execute', toolCallId, SKIPPED)
   }),
   isStopped: (chatId: string) => !!stoppedChatsStore.get()[chatId],
@@ -385,11 +393,7 @@ export const chatToolRuns = {
       !isOwnConnection(input.connectionId, connectionResourceId)
     ) {
       const errorText = approved ? READ_ONLY : DECLINED
-      yield* withActivityLog(
-        'execute',
-        input,
-        Effect.fail(new Error(errorText))
-      ).pipe(Effect.ignore)
+      yield* recordRefusal('execute', input, errorText)
       fail(chat, 'execute', toolCallId, errorText)
       return
     }

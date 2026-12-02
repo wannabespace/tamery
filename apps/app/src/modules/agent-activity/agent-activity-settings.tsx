@@ -1,4 +1,15 @@
 import { Activity01Icon, Delete02Icon } from '@hugeicons/core-free-icons'
+import type { AgentCall } from '@tamery/shared/agent-activity'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@tamery/ui/components/alert-dialog'
 import { IconButton } from '@tamery/ui/components/custom/icon-button'
 import { IconEmpty } from '@tamery/ui/components/custom/icon-empty'
 import { ScrollArea } from '@tamery/ui/components/custom/scroll-area'
@@ -12,70 +23,75 @@ import {
   SelectValue,
 } from '@tamery/ui/components/select'
 import { cn } from '@tamery/ui/lib/utils'
-import { useLiveQuery } from '@tanstack/react-db'
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 import { toast } from 'sonner'
 
-import { useCollections } from '~/core/collections'
 import { posthog } from '~/lib/posthog'
 import { queryClient } from '~/lib/query-client'
-import { clientLabel } from '~/modules/mcp/clients'
 
 import { ActivityRow } from './activity-row'
-import { agentActivityQuery } from './agent-activity-query'
+import { agentActivityQuery, useAgentActivity } from './agent-activity-query'
 import { CallDialog } from './call-dialog'
-import type { ActivityEntry } from './call-title'
+import { agentLabel, connectionLabel } from './call-title'
+
+const agentKey = ({ agent, source }: AgentCall) => `${source}:${agent}`
+
+const newestBy = <T,>(items: readonly T[], key: (item: T) => string | null) => {
+  const newest = new Map<string, T>()
+  for (const item of items) {
+    const value = key(item)
+    if (value !== null && !newest.has(value)) {
+      newest.set(value, item)
+    }
+  }
+  return [...newest]
+}
 
 export const AgentActivitySettings = () => {
-  const { connectionsCollection } = useCollections()
-  const { data: connections } = useLiveQuery({
-    query: (q) => q.from({ connection: connectionsCollection }),
-  })
-  const { data: calls, dataUpdatedAt } = useQuery(agentActivityQuery)
+  const { data: calls, dataUpdatedAt } = useAgentActivity()
+  const [confirming, setConfirming] = useState(false)
   const { mutate: clear } = useMutation({
     meta: { event: 'agent_activity_cleared' },
     mutationFn: async () => await window.electron?.agentActivity.clear(),
     onError: (error) => toast.error(error.message),
-    onSuccess: (next) =>
-      queryClient.setQueryData(agentActivityQuery.queryKey, next),
+    onSuccess: () => {
+      setConfirming(false)
+      queryClient.setQueryData(agentActivityQuery.queryKey, [])
+    },
   })
   const [agent, setAgent] = useState<string | null>(null)
   const [connectionId, setConnectionId] = useState<string | null>(null)
   const [open, setOpen] = useState(false)
-  const [entry, setEntry] = useState<ActivityEntry | null>(null)
+  const [shownCall, setShownCall] = useState<AgentCall | null>(null)
 
   if (!calls) {
     return null
   }
 
-  const getConnection = (id: string | null) =>
-    connections.find((connection) => connection.id === id) ?? null
   const agents = [
     { label: 'All agents', value: null },
-    ...[...new Set(calls.map((call) => call.agent))].map((name) => ({
-      label: clientLabel(name),
-      value: name,
+    ...newestBy(calls, agentKey).map(([value, call]) => ({
+      label: agentLabel(call),
+      value,
     })),
   ]
-  const connectionItems = [
+  const connections = [
     { label: 'All connections', value: null },
-    ...[...new Set(calls.flatMap((call) => call.connectionId ?? []))].map(
-      (id) => {
-        const connection = getConnection(id)
-        return {
-          label: connection
-            ? [connection.name, connection.label].filter(Boolean).join(' · ')
-            : 'Unknown connection',
-          value: id,
-        }
-      }
+    ...newestBy(calls, (call) => call.connection?.id ?? null).map(
+      ([value, call]) => ({ label: connectionLabel(call.connection), value })
     ),
   ]
+  const shownAgent = agents.some(({ value }) => value === agent) ? agent : null
+  const shownConnectionId = connections.some(
+    ({ value }) => value === connectionId
+  )
+    ? connectionId
+    : null
   const shown = calls.filter(
     (call) =>
-      (agent === null || call.agent === agent) &&
-      (connectionId === null || call.connectionId === connectionId)
+      (shownAgent === null || agentKey(call) === shownAgent) &&
+      (shownConnectionId === null || call.connection?.id === shownConnectionId)
   )
 
   return (
@@ -99,7 +115,7 @@ export const AgentActivitySettings = () => {
             <div className="flex items-center gap-1">
               <Select
                 items={agents}
-                value={agent}
+                value={shownAgent}
                 onValueChange={(value) => {
                   posthog.capture('agent_activity_filtered', { by: 'agent' })
                   setAgent(value)
@@ -110,15 +126,15 @@ export const AgentActivitySettings = () => {
                 </SelectTrigger>
                 <SelectContent size="sm">
                   {agents.map(({ label, value }) => (
-                    <SelectItem key={label} value={value}>
+                    <SelectItem key={value ?? ''} value={value}>
                       {label}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
               <Select
-                items={connectionItems}
-                value={connectionId}
+                items={connections}
+                value={shownConnectionId}
                 onValueChange={(value) => {
                   posthog.capture('agent_activity_filtered', {
                     by: 'connection',
@@ -134,9 +150,13 @@ export const AgentActivitySettings = () => {
                 >
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent size="sm" data-mask>
-                  {connectionItems.map(({ label, value }) => (
-                    <SelectItem key={value ?? label} value={value}>
+                <SelectContent size="sm">
+                  {connections.map(({ label, value }) => (
+                    <SelectItem
+                      key={value ?? ''}
+                      value={value}
+                      data-mask={value === null ? undefined : true}
+                    >
                       {label}
                     </SelectItem>
                   ))}
@@ -147,40 +167,62 @@ export const AgentActivitySettings = () => {
                 label="Clear activity"
                 size="icon-xs"
                 variant="ghost-muted"
-                onClick={() => {
-                  setAgent(null)
-                  setConnectionId(null)
-                  clear()
-                }}
+                onClick={() => setConfirming(true)}
               />
             </div>
           }
         >
-          <ScrollArea className="max-h-120">
-            {shown.map((call) => {
-              const shownEntry = {
-                call,
-                connection: getConnection(call.connectionId),
-              }
-              return (
+          {shown.length === 0 ? (
+            <IconEmpty
+              icon={Activity01Icon}
+              title="No calls match"
+              description="No call in the log has this agent and connection."
+            />
+          ) : (
+            <ScrollArea className="max-h-120">
+              {shown.map((call) => (
                 <ActivityRow
                   key={call.id}
-                  entry={shownEntry}
+                  call={call}
                   now={dataUpdatedAt}
                   onOpen={() => {
                     posthog.capture('agent_activity_query_opened', {
                       tool: call.tool,
                     })
-                    setEntry(shownEntry)
+                    setShownCall(call)
                     setOpen(true)
                   }}
                 />
-              )
-            })}
-          </ScrollArea>
+              ))}
+            </ScrollArea>
+          )}
         </SettingsGroup>
       )}
-      <CallDialog entry={entry} open={open} onOpenChange={setOpen} />
+      <CallDialog call={shownCall} open={open} onOpenChange={setOpen} />
+      <AlertDialog open={confirming} onOpenChange={setConfirming}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Clear agent activity?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Every call in the log is deleted from this device. This cannot be
+              undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={() => {
+                setAgent(null)
+                setConnectionId(null)
+                clear()
+              }}
+            >
+              Clear
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   )
 }
