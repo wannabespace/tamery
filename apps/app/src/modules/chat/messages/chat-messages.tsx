@@ -85,7 +85,7 @@ export const ChatMessages = ({
             role="log"
             aria-label="Chat messages"
             // WARN(sync): Keep in sync with CHAT_COLUMN: the kit lint wants a static string here.
-            className="mx-auto w-full max-w-2xl gap-6 p-3"
+            className="mx-auto w-full max-w-2xl gap-4 p-3"
           >
             {messages.map((message) =>
               message.role === 'assistant' &&
