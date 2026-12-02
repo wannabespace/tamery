@@ -22,6 +22,7 @@ let locked: unknown[] = []
 let latest: { id: string } | null = null
 let lockedAnswer: unknown[] = []
 let isNewMessage = true
+let resumes = true
 const publish = mock()
 const row = (id: string) => ({ id, messageId: 'asked' })
 const built = drizzle.mock({ relations })
@@ -79,6 +80,7 @@ const query = {
   }),
 }
 
+const { ChatStream } = await import('@tamery/ai/features')
 const { ChatCompaction } = await import('./compaction')
 const { ChatPersist } = await import('./persist')
 const { SafeEntries } = await import('~/modules/safe-storage')
@@ -95,6 +97,10 @@ const chatPersist = await ManagedRuntime.make(
           transaction: (run: () => unknown) => run(),
         } as never),
         Layer.succeed(ChatCompaction, {} as never),
+        Layer.succeed(ChatStream, {
+          resumesStop: (_chatId: string, toolCallIds: string[]) =>
+            Effect.sync(() => resumes && toolCallIds.length > 0),
+        } as never),
         Layer.succeed(Publisher, () => ({ publish }) as never),
         Layer.succeed(SafeEntries, {
           values: () => Effect.succeed([card, protocol]),
@@ -297,6 +303,7 @@ const loadStored = (rows: object[], compaction: object | null) => {
             },
             select: () => chained,
           } as never),
+          Layer.succeed(ChatStream, {} as never),
           Layer.succeed(Publisher, () => ({ publish }) as never),
           Layer.succeed(SafeEntries, {
             values: () => Effect.succeed([card, quoted]),
@@ -394,6 +401,21 @@ test('Run or an answer on a stopped turn clears the stop on its question', async
 
   expect(updates).toContainEqual({ metadata: { stopped: undefined } })
   expect(lookups.at(-1)?.params).toEqual(['chat', 'user', 1])
+})
+
+test("an Auto window's change that finishes after Stop leaves the stop in place", async () => {
+  updates.length = 0
+  resumes = false
+  locked = [{ id: 'asked', metadata: { stopped: true } }]
+  latest = { id: 'message' }
+  await answer({ ...call, output: { rows: [] }, state: 'output-available' })
+  locked = []
+  latest = null
+  resumes = true
+
+  expect(updates).toEqual([
+    { part: { ...call, output: { rows: [] }, state: 'output-available' } },
+  ])
 })
 
 test('an answer on an older step leaves the stop on the newer question', async () => {

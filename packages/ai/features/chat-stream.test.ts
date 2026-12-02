@@ -24,6 +24,8 @@ const client = {
     return Promise.resolve(1)
   },
   get: (key: string) => Promise.resolve(store.get(key) ?? null),
+  mGet: (keys: string[]) =>
+    Promise.resolve(keys.map((key) => store.get(key) ?? null)),
   on: () => client,
   set: (
     key: string,
@@ -180,6 +182,7 @@ test('only a call that only reads frees its claim soon; any other holds it an ho
       runtime.runPromise(
         chatStream.claimToolCall({
           chatId: 'chat',
+          resumes: false,
           toolCallId,
           toolName,
           windowId: 'window',
@@ -198,6 +201,7 @@ const claimRenewed = (toolName: string, windowId: string) =>
   runtime.runPromise(
     chatStream.claimToolCall({
       chatId: 'chat',
+      resumes: false,
       toolCallId: 'renewed',
       toolName,
       windowId,
@@ -210,6 +214,30 @@ test('a renewal cannot change how long a call is held, and another window cannot
   expect(await claimRenewed('execute', 'window')).toBe(false)
   expect(await claimRenewed('query', 'other-window')).toBe(false)
   expect(expiries.get('ai:tool-call:chat:renewed')).toBe(60)
+})
+
+const take = (toolCallId: string, windowId: string, resumes: boolean) =>
+  runtime.runPromise(
+    chatStream.claimToolCall({
+      chatId: 'chat',
+      resumes,
+      toolCallId,
+      toolName: 'execute',
+      windowId,
+    })
+  )
+
+const resumesStop = (toolCallIds: string[]) =>
+  runtime.runPromise(chatStream.resumesStop('chat', toolCallIds))
+
+test('two windows: only the call the user took after Stop resumes the turn', async () => {
+  expect(await take('auto-change', 'auto-window', false)).toBe(true)
+  expect(await take('auto-change', 'user-window', true)).toBe(false)
+  expect(await take('user-run', 'user-window', true)).toBe(true)
+
+  expect(await resumesStop(['auto-change'])).toBe(false)
+  expect(await resumesStop(['user-run'])).toBe(true)
+  expect(await resumesStop([])).toBe(false)
 })
 
 test('a request the model refuses as it is points to compacting, never to Settings', async () => {

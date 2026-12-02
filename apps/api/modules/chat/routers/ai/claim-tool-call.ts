@@ -29,13 +29,14 @@ export const claimToolCall = orpc
     if (!(yield* chatSession.owned(input.chatId, context.user.id))) {
       return false
     }
-    // WARN(race): A window in Auto may not have heard of Stop yet, so after it only the user's own Run or answer takes a change or a question.
-    if (USER_ANSWERED_TOOLS.has(input.toolName) && !input.byUser) {
-      const persist = yield* ChatPersist
-      if (yield* persist.isStopped(input.chatId)) {
-        return false
-      }
+    const persist = yield* ChatPersist
+    const stopped =
+      USER_ANSWERED_TOOLS.has(input.toolName) &&
+      (yield* persist.isStopped(input.chatId))
+    // WARN(race): A window in Auto may not have heard of Stop yet, so after it only the user's Run or answer takes a change or a question, and resumes the turn.
+    if (stopped && !input.byUser) {
+      return false
     }
     const chatStream = yield* ChatStream
-    return yield* chatStream.claimToolCall(input)
+    return yield* chatStream.claimToolCall({ ...input, resumes: stopped })
   })

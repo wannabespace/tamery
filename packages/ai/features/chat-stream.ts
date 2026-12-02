@@ -26,7 +26,11 @@ const CLAIM_SECONDS = 3600
 const SWAP = `if redis.call('get', KEYS[1]) == ARGV[1] then redis.call('set', KEYS[1], ARGV[2], 'EX', ARGV[3]) return 1 end return 0`
 const RELEASE = `if redis.call('get', KEYS[1]) == ARGV[1] then redis.call('del', KEYS[1]) end return 0`
 
+const RESUMES = ':resumes'
+
 const key = (chatId: string) => `ai:chat-stream:${chatId}`
+const toolCallKey = (chatId: string, toolCallId: string) =>
+  `ai:tool-call:${chatId}:${toolCallId}`
 
 const setupPoll = Schedule.spaced(SETUP_POLL_MS).pipe(
   Schedule.upTo({ duration: SETUP_WAIT_MS })
@@ -91,6 +95,7 @@ const make = Effect.gen(function* makeChatStream() {
   return {
     claimToolCall: Effect.fn(function* claimToolCall(data: {
       chatId: string
+      resumes: boolean
       toolCallId: string
       toolName: string
       windowId: string
@@ -98,9 +103,9 @@ const make = Effect.gen(function* makeChatStream() {
       const seconds = RESUMABLE_TOOLS.has(data.toolName)
         ? RESUMABLE_CLAIM_SECONDS
         : CLAIM_SECONDS
-      const callKey = `ai:tool-call:${data.chatId}:${data.toolCallId}`
-      // WARN(contract): The hold time is part of the owner, so a renewal naming another tool is refused instead of changing how long the call is held.
-      const owner = `${seconds}:${data.windowId}`
+      const callKey = toolCallKey(data.chatId, data.toolCallId)
+      // WARN(contract): The hold time and whether the user took the call after Stop are part of the owner, so a renewal cannot change either.
+      const owner = `${seconds}:${data.windowId}${data.resumes ? RESUMES : ''}`
       const claimed = yield* Effect.promise(() =>
         redis.set(callKey, owner, {
           condition: 'NX',
@@ -117,6 +122,16 @@ const make = Effect.gen(function* makeChatStream() {
         )) === 1
       )
     }),
+    resumesStop: (chatId: string, toolCallIds: string[]) =>
+      toolCallIds.length === 0
+        ? Effect.succeed(false)
+        : Effect.promise(() =>
+            redis.mGet(toolCallIds.map((id) => toolCallKey(chatId, id)))
+          ).pipe(
+            Effect.map((owners) =>
+              owners.some((owner) => owner?.endsWith(RESUMES))
+            )
+          ),
     /** WARN(contract): Call before anything about the turn is written or paid for, and `release` the claim when setup ends without streaming. */
     begin: Effect.fn(function* begin(chatId: string) {
       const id = v7()

@@ -10,8 +10,11 @@ export const creditAccounts = d.snakeCase.table('credit_accounts', {
     .numeric({ mode: 'number' })
     .notNull()
     .default(CREDIT_TOP_UP.autoTopUpAmount),
-  // WARN(contract): The charge's Stripe idempotency key: only that charge's outcome may clear it.
+  autoTopUpAttemptAmount: d.numeric({ mode: 'number' }),
+  // WARN(contract): The charge's Stripe idempotency key: only that charge's outcome may clear it, and a repeat under it must send the attempt's own amount and card.
   autoTopUpAttemptId: d.uuid(),
+  autoTopUpAttemptPaymentMethodId: d.text(),
+  autoTopUpCheckedAt: d.timestamp({ withTimezone: true }),
   autoTopUpEnabled: d.boolean().notNull().default(false),
   autoTopUpFailedAt: d.timestamp({ withTimezone: true }),
   autoTopUpPaymentMethodId: d.text(),

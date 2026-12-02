@@ -1,3 +1,4 @@
+import { ChatStream } from '@tamery/ai/features'
 import type {
   AppMessageMetadata,
   AppMessagePart,
@@ -47,6 +48,7 @@ const make = Effect.gen(function* makeChatPersist() {
   const messageEvents = yield* chatsMessagesPublisher
   const compaction = yield* ChatCompaction
   const safeEntries = yield* SafeEntries
+  const chatStream = yield* ChatStream
 
   // WARN(race): Metadata is encrypted, so a patch merges in JS: the row lock keeps two patches from losing each other.
   const patchMetadata = Effect.fn(function* patchMetadata(data: {
@@ -373,9 +375,13 @@ const make = Effect.gen(function* makeChatPersist() {
       ) {
         return false
       }
-      const updates = answered
-        .filter(({ part, stored }) => !isDeepEqualData(stored, part))
-        .map(({ id, part }) => ({ id, part: redactPart(part, entries) }))
+      const changed = answered.filter(
+        ({ part, stored }) => !isDeepEqualData(stored, part)
+      )
+      const updates = changed.map(({ id, part }) => ({
+        id,
+        part: redactPart(part, entries),
+      }))
       const updated = yield* db.transaction(() =>
         Effect.all(
           updates.map(({ id, part }) =>
@@ -390,9 +396,14 @@ const make = Effect.gen(function* makeChatPersist() {
       for (const value of updated.flat()) {
         partEvents.publish(data.userId, { type: 'update', value })
       }
-      // WARN(contract): Only the user's own answer on the newest step resumes a stopped turn (`claimToolCall` refuses Auto); a read, or an older step, does not.
+      // WARN(race): Only a call the user took after Stop, on the newest step, resumes a stopped turn; an Auto window's call taken before Stop may finish after it.
       if (
-        updates.some(({ part }) => USER_ANSWERED_TOOLS.has(part.type)) &&
+        (yield* chatStream.resumesStop(
+          data.chatId,
+          changed.flatMap(({ part }) =>
+            USER_ANSWERED_TOOLS.has(part.type) ? [part.toolCallId] : []
+          )
+        )) &&
         (yield* db.query.chatsMessages.findFirst({
           columns: { id: true },
           orderBy: { createdAt: 'desc', id: 'desc' },

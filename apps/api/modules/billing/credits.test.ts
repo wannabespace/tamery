@@ -9,14 +9,24 @@ import { v7 } from 'uuid'
 
 import '~/test-database'
 
-let subscription: { periodStart: Date | null } | null = null
+let subscription: {
+  period?: string
+  periodEnd?: Date
+  periodStart: Date | null
+} | null = null
 const createIntent = mock(() =>
-  Promise.resolve({ status: 'succeeded' } as { status: string })
+  Promise.resolve({ status: 'succeeded' } as Intent)
 )
 mock.module('./customer', () => ({
   getStripeCustomerId: () => Effect.succeed('cus_test'),
 }))
-let found: { last_payment_error?: { type: string }; status: string }[] = []
+interface Intent {
+  id?: string
+  last_payment_error?: { type: string }
+  metadata?: Record<string, string>
+  status: string
+}
+let found: Intent[] = []
 const searchIntents = mock(() => Promise.resolve({ data: found }))
 const stripe = {
   paymentIntents: { create: createIntent, search: searchIntents },
@@ -109,10 +119,22 @@ const ageAttempt = async () => {
   const old = v7({ msecs: Date.now() - 2 * 24 * 60 * 60 * 1000 })
   await db
     .update(creditAccounts)
-    .set({ autoTopUpAttemptId: old })
+    .set({ autoTopUpAttemptId: old, autoTopUpCheckedAt: null })
     .where(eq(creditAccounts.userId, userId))
   return old
 }
+
+const checkLater = () =>
+  db
+    .update(creditAccounts)
+    .set({ autoTopUpCheckedAt: new Date(Date.now() - 11 * 60 * 1000) })
+    .where(eq(creditAccounts.userId, userId))
+
+const charged = (id: string, amount: number) => ({
+  id,
+  metadata: { amount: String(amount) },
+  status: 'succeeded',
+})
 
 const balance = async () => {
   const state = await run(credits.get(userId))
@@ -174,6 +196,43 @@ test('a monthly plan spends its included amount over the period Stripe bills', (
   )
 })
 
+test('a monthly plan past its period end, before the renewal webhook, starts its window where the renewed period will', () => {
+  const monthly = {
+    period: 'monthly',
+    periodEnd: new Date('2026-03-31T12:00:00Z'),
+    periodStart: new Date('2026-02-28T12:00:00Z'),
+  } as never
+
+  expect(getIncludedSince(monthly, new Date('2026-03-31T12:00:05Z'))).toEqual(
+    new Date('2026-03-31T12:00:00Z')
+  )
+})
+
+test('a debt the included amount paid before the renewal webhook stays paid after it', async () => {
+  const periodStart = new Date(Date.now() - 40 * 24 * 60 * 60 * 1000)
+  subscription = {
+    period: 'monthly',
+    periodEnd: new Date(Date.now() + 24 * 60 * 60 * 1000),
+    periodStart,
+  }
+  await call(8)
+  await Bun.sleep(5)
+  const periodEnd = new Date()
+  await Bun.sleep(5)
+  subscription = { period: 'monthly', periodEnd, periodStart }
+
+  await call(0.01)
+  expect(await balance()).toBeCloseTo(0, 8)
+
+  subscription = {
+    period: 'monthly',
+    periodEnd: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+    periodStart: periodEnd,
+  }
+  const { included } = await run(credits.get(userId))
+  expect(included.spent).toBeCloseTo(3.01, 8)
+})
+
 const yearly = (iso: string) =>
   ({
     period: 'yearly',
@@ -206,6 +265,15 @@ test('a yearly plan resets its included amount on monthly anniversaries in UTC, 
       new Date('2028-02-29T06:00:00Z')
     )
   ).toEqual(new Date('2028-02-29T00:00:00Z'))
+})
+
+test('a yearly plan anchored on the 31st resets at the anniversary hour on the 30th of a short month', () => {
+  expect(
+    getIncludedSince(
+      yearly('2026-01-31T12:00:00Z'),
+      new Date('2026-04-30T13:00:00Z')
+    )
+  ).toEqual(new Date('2026-04-30T12:00:00Z'))
 })
 
 test('the included budget resets on the monthly anniversary of the period start', async () => {
@@ -332,7 +400,7 @@ test('a declined auto top-up turns auto top-up off', async () => {
   expect(autoTopUp.failedAt).not.toBeNull()
 })
 
-test('a charge whose response was lost is never made again until Stripe shows it failed', async () => {
+test('a charge whose response was lost is repeated under its own key with its own amount, and credited when it went through', async () => {
   await topUp('pi_first', 6)
   await run(
     credits.setAutoTopUp(userId, { amount: 20, enabled: true, threshold: 5 })
@@ -349,19 +417,50 @@ test('a charge whose response was lost is never made again until Stripe shows it
   await call(7)
   await call(0.1)
   expect(createIntent).toHaveBeenCalledTimes(1)
-  expect(await attempt()).toBeTruthy()
+  const lost = await attempt()
+  expect(lost).toBeTruthy()
 
-  const lost = await ageAttempt()
-  found = [{ status: 'succeeded' }]
+  await run(
+    credits.setAutoTopUp(userId, { amount: 30, enabled: true, threshold: 5 })
+  )
+  await checkLater()
+  createIntent.mockImplementationOnce(() =>
+    Promise.resolve(charged('pi_lost', 20))
+  )
   await call(0.1)
-  expect(createIntent).toHaveBeenCalledTimes(1)
+
+  expect(createIntent).toHaveBeenCalledTimes(2)
+  expect(createIntent.mock.calls[1]).toEqual(createIntent.mock.calls[0])
+  expect(searchIntents).not.toHaveBeenCalled()
+  expect(await attempt()).toBeNull()
+  expect(await balance()).toBeCloseTo(23.8, 8)
+
+  await topUp('pi_lost', 20, lost ?? null)
+  expect(await balance()).toBeCloseTo(23.8, 8)
+})
+
+test('an old attempt whose webhook was lost is credited from Stripe once, and Stripe is asked at most once per check interval', async () => {
+  await topUp('pi_first', 6)
+  await run(
+    credits.setAutoTopUp(userId, { amount: 20, enabled: true, threshold: 5 })
+  )
+  await call(7)
+  const lost = await ageAttempt()
+  found = [{ status: 'processing' }]
+
+  await Promise.all([call(0.1), call(0.1), call(0.1)])
+  await call(0.1)
+  expect(searchIntents).toHaveBeenCalledTimes(1)
   expect(await attempt()).toBe(lost)
 
-  found = []
+  await checkLater()
+  found = [charged('pi_found', 20)]
   await call(0.1)
-  expect(createIntent).toHaveBeenCalledTimes(2)
-  const { autoTopUp } = await run(credits.get(userId))
-  expect(autoTopUp).toMatchObject({ enabled: true, failedAt: null })
+
+  expect(searchIntents).toHaveBeenCalledTimes(2)
+  expect(createIntent).toHaveBeenCalledTimes(1)
+  expect(await attempt()).toBeNull()
+  expect(await balance()).toBeCloseTo(23.5, 8)
 })
 
 test('an attempt Stripe declined turns auto top-up off when it is checked', async () => {
@@ -398,6 +497,7 @@ test('turning auto top-up on says whether it charged, and replaces a stuck attem
   })
   expect(await attempt()).toBe(stuck)
 
+  await checkLater()
   found = []
   expect(await run(credits.setAutoTopUp(userId, settings))).toEqual({
     charging: true,

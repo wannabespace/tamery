@@ -13,7 +13,7 @@ import {
   topUpChargeCents,
 } from '@tamery/shared/credits'
 import { PaidCallsBusy } from '@tamery/shared/errors/billing'
-import { addMonths, differenceInMonths } from 'date-fns'
+import { addMonths, differenceInCalendarMonths } from 'date-fns'
 import {
   and,
   desc,
@@ -23,6 +23,7 @@ import {
   isNull,
   lt,
   ne,
+  or,
   sql,
   sum,
 } from 'drizzle-orm'
@@ -39,6 +40,7 @@ import type { Subscription } from './subscription'
 import { Subscriptions } from './subscription'
 
 const RECONCILE_ATTEMPT_MS = 10 * 60 * 1000
+const REPLAY_ATTEMPT_MS = 23 * 60 * 60 * 1000
 
 const PAID_CALLS_AT_ONCE = 4
 const PAID_CALL_MS = 15 * 60 * 1000
@@ -60,8 +62,12 @@ export const getIncludedSince = (subscription: Subscription, now: Date) => {
   ) {
     return subscription.periodStart
   }
-  const anchor = subscription?.periodStart ?? new Date(0)
-  const months = differenceInMonths(now, anchor, inUtc)
+  // WARN(race): A monthly plan past its period end waits for the renewal webhook, so its window starts at that end, as the renewed period will.
+  const anchor =
+    (subscription?.period === 'monthly' && subscription.periodEnd) ||
+    subscription?.periodStart ||
+    new Date(0)
+  const months = differenceInCalendarMonths(now, anchor, inUtc)
   const since = addMonths(anchor, months, inUtc)
   return new Date(since > now ? addMonths(anchor, months - 1, inUtc) : since)
 }
@@ -121,6 +127,54 @@ const make = Effect.gen(function* makeCredits() {
       .for('key share')
       .pipe(Effect.map(([user]) => !!user))
 
+  const credit = (topUp: {
+    amount: number
+    attemptId: string | null
+    paymentIntentId: string
+    paymentMethodId: string | null
+    userId: string
+  }) =>
+    db.transaction(() =>
+      Effect.gen(function* creditTopUp() {
+        if (!(yield* hasUser(topUp.userId))) {
+          return false
+        }
+        const [inserted] = yield* db
+          .insert(creditTopUps)
+          .values({
+            amount: topUp.amount,
+            automatic: !!topUp.attemptId,
+            stripePaymentIntentId: topUp.paymentIntentId,
+            userId: topUp.userId,
+          })
+          .onConflictDoNothing()
+          .returning({ id: creditTopUps.id })
+        if (!inserted) {
+          return true
+        }
+        yield* db
+          .insert(creditAccounts)
+          .values({
+            autoTopUpPaymentMethodId: topUp.paymentMethodId,
+            balance: topUp.amount,
+            userId: topUp.userId,
+          })
+          .onConflictDoUpdate({
+            set: {
+              balance: sql`${creditAccounts.balance} + ${topUp.amount}`,
+              ...(topUp.attemptId
+                ? {
+                    autoTopUpAttemptId: sql`nullif(${creditAccounts.autoTopUpAttemptId}, ${topUp.attemptId}::uuid)`,
+                    autoTopUpFailedAt: null,
+                  }
+                : { autoTopUpPaymentMethodId: topUp.paymentMethodId }),
+            },
+            target: creditAccounts.userId,
+          })
+        return true
+      })
+    )
+
   const failAutoTopUp = (userId: string, attemptId: string, declined = true) =>
     db
       .update(creditAccounts)
@@ -138,7 +192,60 @@ const make = Effect.gen(function* makeCredits() {
         )
       )
 
-  const reconcileAttempt = Effect.fn(function* reconcileAttempt(
+  const charge = Effect.fn(function* charge(
+    client: StripeClient,
+    userId: string,
+    attempt: { amount: number; id: string; paymentMethod: string }
+  ) {
+    const exit = yield* getStripeCustomerId(db, client, userId).pipe(
+      Effect.flatMap((customer) =>
+        Effect.promise(() =>
+          client.paymentIntents.create(
+            {
+              amount: topUpChargeCents(attempt.amount),
+              automatic_payment_methods: {
+                allow_redirects: 'never',
+                enabled: true,
+              },
+              confirm: true,
+              currency: 'usd',
+              customer,
+              description: `Tamery AI credits (auto top-up), including a ${CREDIT_TOP_UP.fee * 100}% fee`,
+              metadata: {
+                amount: String(attempt.amount),
+                attemptId: attempt.id,
+                kind: CREDITS_PAYMENT_KIND,
+                userId,
+              },
+              off_session: true,
+              payment_method: attempt.paymentMethod,
+            },
+            { ...STRIPE_UNDER_LOCK, idempotencyKey: attempt.id }
+          )
+        )
+      ),
+      Effect.exit
+    )
+    if (Exit.isSuccess(exit) && CHARGED_STATUSES.has(exit.value.status)) {
+      return exit.value
+    }
+    const error = Exit.isFailure(exit) ? Cause.squash(exit.cause) : null
+    if (error) {
+      yield* Effect.logError(
+        `auto top-up for ${userId} failed`,
+        error instanceof StripeClient.errors.StripeError
+          ? { code: error.code, type: error.type }
+          : { type: error instanceof Error ? error.name : typeof error }
+      )
+    }
+    // WARN(race): A timeout or a 5xx may hide a charge that went through, so the attempt stays until `reconcileAttempt` reads Stripe.
+    if (!error || error instanceof StripeClient.errors.StripeCardError) {
+      yield* failAutoTopUp(userId, attempt.id)
+    }
+    return null
+  })
+
+  const findAttempt = Effect.fn(function* findAttempt(
     client: StripeClient,
     userId: string,
     attemptId: string
@@ -151,13 +258,64 @@ const make = Effect.gen(function* makeCredits() {
     )
     const [intent] = data
     if (intent && CHARGED_STATUSES.has(intent.status)) {
-      return
+      return intent
     }
     yield* failAutoTopUp(
       userId,
       attemptId,
       intent?.last_payment_error?.type === 'card_error'
     )
+    return null
+  })
+
+  // WARN(contract): Only Stripe ends an unknown attempt: within its key's 24 hours a repeat under the key returns the first outcome; later, search finds it.
+  const reconcileAttempt = Effect.fn(function* reconcileAttempt(
+    client: StripeClient,
+    userId: string,
+    attemptId: string
+  ) {
+    const [account] = yield* db
+      .update(creditAccounts)
+      .set({ autoTopUpCheckedAt: new Date() })
+      .where(
+        and(
+          eq(creditAccounts.userId, userId),
+          eq(creditAccounts.autoTopUpAttemptId, attemptId),
+          or(
+            isNull(creditAccounts.autoTopUpCheckedAt),
+            lt(
+              creditAccounts.autoTopUpCheckedAt,
+              new Date(Date.now() - RECONCILE_ATTEMPT_MS)
+            )
+          )
+        )
+      )
+      .returning()
+    if (!account) {
+      return
+    }
+    const amount = account.autoTopUpAttemptAmount
+    const paymentMethod = account.autoTopUpAttemptPaymentMethodId
+    const intent =
+      amount !== null &&
+      paymentMethod &&
+      Date.now() - getUuidV7Time(attemptId) < REPLAY_ATTEMPT_MS
+        ? yield* charge(client, userId, {
+            amount,
+            id: attemptId,
+            paymentMethod,
+          })
+        : yield* findAttempt(client, userId, attemptId)
+    // WARN(race): The webhook may never come, so a charge found here is credited now; the payment intent id keeps the webhook from crediting it again.
+    if (intent?.status === 'succeeded') {
+      yield* credit({
+        amount: Number(intent.metadata.amount),
+        attemptId,
+        paymentIntentId: intent.id,
+        paymentMethodId: null,
+        userId,
+      })
+    }
   })
 
   // WARN(race): Uninterruptible: a disconnect between claiming the attempt and charging or releasing it would block every later auto top-up.
@@ -168,11 +326,7 @@ const make = Effect.gen(function* makeCredits() {
       return false
     }
     const pending = (yield* getAccount(userId))?.autoTopUpAttemptId
-    // WARN(contract): Only Stripe's record ends an attempt whose outcome is unknown; Stripe search lags, so a young attempt waits for its webhook.
     if (pending) {
-      if (Date.now() - getUuidV7Time(pending) < RECONCILE_ATTEMPT_MS) {
-        return false
-      }
       const reconciled = yield* reconcileAttempt(stripe, userId, pending).pipe(
         Effect.exit
       )
@@ -184,7 +338,13 @@ const make = Effect.gen(function* makeCredits() {
     const attemptId = v7()
     const [account] = yield* db
       .update(creditAccounts)
-      .set({ autoTopUpAttemptId: attemptId })
+      .set({
+        autoTopUpAttemptAmount: creditAccounts.autoTopUpAmount,
+        autoTopUpAttemptId: attemptId,
+        autoTopUpAttemptPaymentMethodId:
+          creditAccounts.autoTopUpPaymentMethodId,
+        autoTopUpCheckedAt: new Date(),
+      })
       .where(
         and(
           eq(creditAccounts.userId, userId),
@@ -199,52 +359,11 @@ const make = Effect.gen(function* makeCredits() {
     if (!(account && paymentMethod)) {
       return false
     }
-    const exit = yield* getStripeCustomerId(db, stripe, userId).pipe(
-      Effect.flatMap((customer) =>
-        Effect.promise(() =>
-          stripe.paymentIntents.create(
-            {
-              amount: topUpChargeCents(account.autoTopUpAmount),
-              automatic_payment_methods: {
-                allow_redirects: 'never',
-                enabled: true,
-              },
-              confirm: true,
-              currency: 'usd',
-              customer,
-              description: `Tamery AI credits (auto top-up), including a ${CREDIT_TOP_UP.fee * 100}% fee`,
-              metadata: {
-                amount: String(account.autoTopUpAmount),
-                attemptId,
-                kind: CREDITS_PAYMENT_KIND,
-                userId,
-              },
-              off_session: true,
-              payment_method: paymentMethod,
-            },
-            { ...STRIPE_UNDER_LOCK, idempotencyKey: attemptId }
-          )
-        )
-      ),
-      Effect.exit
-    )
-    if (Exit.isSuccess(exit) && CHARGED_STATUSES.has(exit.value.status)) {
-      return true
-    }
-    const error = Exit.isFailure(exit) ? Cause.squash(exit.cause) : null
-    if (error) {
-      yield* Effect.logError(
-        `auto top-up for ${userId} failed`,
-        error instanceof StripeClient.errors.StripeError
-          ? { code: error.code, type: error.type }
-          : { type: error instanceof Error ? error.name : typeof error }
-      )
-    }
-    // WARN(race): A timeout or a 5xx may hide a charge that went through, so the attempt stays until `reconcileAttempt` reads Stripe.
-    if (!error || error instanceof StripeClient.errors.StripeCardError) {
-      yield* failAutoTopUp(userId, attemptId)
-    }
-    return false
+    return !!(yield* charge(stripe, userId, {
+      amount: account.autoTopUpAmount,
+      id: attemptId,
+      paymentMethod,
+    }))
   }, Effect.uninterruptible)
 
   const hold = Effect.fn(function* hold(userId: string, callId: string) {
@@ -288,53 +407,7 @@ const make = Effect.gen(function* makeCredits() {
         (account?.balance ?? 0) + Math.max(0, PRO_INCLUDED_AI_USD - spent) > 0
       )
     }),
-    credit: (topUp: {
-      amount: number
-      attemptId: string | null
-      paymentIntentId: string
-      paymentMethodId: string | null
-      userId: string
-    }) =>
-      db.transaction(() =>
-        Effect.gen(function* credit() {
-          if (!(yield* hasUser(topUp.userId))) {
-            return false
-          }
-          const [inserted] = yield* db
-            .insert(creditTopUps)
-            .values({
-              amount: topUp.amount,
-              automatic: !!topUp.attemptId,
-              stripePaymentIntentId: topUp.paymentIntentId,
-              userId: topUp.userId,
-            })
-            .onConflictDoNothing()
-            .returning({ id: creditTopUps.id })
-          if (!inserted) {
-            return true
-          }
-          yield* db
-            .insert(creditAccounts)
-            .values({
-              autoTopUpPaymentMethodId: topUp.paymentMethodId,
-              balance: topUp.amount,
-              userId: topUp.userId,
-            })
-            .onConflictDoUpdate({
-              set: {
-                balance: sql`${creditAccounts.balance} + ${topUp.amount}`,
-                ...(topUp.attemptId
-                  ? {
-                      autoTopUpAttemptId: sql`nullif(${creditAccounts.autoTopUpAttemptId}, ${topUp.attemptId}::uuid)`,
-                      autoTopUpFailedAt: null,
-                    }
-                  : { autoTopUpPaymentMethodId: topUp.paymentMethodId }),
-              },
-              target: creditAccounts.userId,
-            })
-          return true
-        })
-      ),
+    credit,
     failAutoTopUp,
     get: Effect.fn(function* get(userId: string) {
       const since = getIncludedSince(

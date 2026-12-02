@@ -19,6 +19,7 @@ mock.module('~/orpc', () => ({
 }))
 
 let stopped = false
+const claims: { resumes: boolean; windowId: string }[] = []
 const runtime = ManagedRuntime.make(
   Layer.mergeAll(
     permissions.layer({ ai: { chat: { use: true } } } as never),
@@ -29,7 +30,8 @@ const runtime = ManagedRuntime.make(
       owned: () => Effect.succeed({ connectionResourceId: 'resource' }),
     } as never),
     Layer.succeed(ChatStream, {
-      claimToolCall: () => Effect.succeed(true),
+      claimToolCall: (data: { resumes: boolean; windowId: string }) =>
+        Effect.sync(() => claims.push(data)).pipe(Effect.as(true)),
     } as never)
   )
 )
@@ -37,7 +39,11 @@ mock.module('~/runtime', () => ({ runtime }))
 
 const { claimToolCall } = await import('./claim-tool-call')
 
-const claim = async (toolName: string, byUser: boolean) =>
+const claim = async (
+  toolName: string,
+  byUser: boolean,
+  windowId = '0190a000-0000-7000-8000-000000000002'
+) =>
   call(
     claimToolCall,
     {
@@ -45,7 +51,7 @@ const claim = async (toolName: string, byUser: boolean) =>
       chatId: '0190a000-0000-7000-8000-000000000001',
       toolCallId: 'call-1',
       toolName,
-      windowId: '0190a000-0000-7000-8000-000000000002',
+      windowId,
     },
     {
       context: {
@@ -65,4 +71,24 @@ test('after Stop only the user takes a change or a question, while a read is sti
 
   stopped = false
   expect(await claim('execute', false)).toBe(true)
+})
+
+test("only the user's own claim taken after Stop resumes the turn, never an Auto window's claim from before it", async () => {
+  const auto = '0190a000-0000-7000-8000-00000000000b'
+  const user = '0190a000-0000-7000-8000-00000000000a'
+  claims.length = 0
+
+  stopped = false
+  await claim('execute', false, auto)
+  await claim('execute', true, user)
+  stopped = true
+  await claim('execute', true, user)
+  await claim('query', true, user)
+
+  expect(claims.map(({ resumes, windowId }) => [windowId, resumes])).toEqual([
+    [auto, false],
+    [user, false],
+    [user, true],
+    [user, false],
+  ])
 })
