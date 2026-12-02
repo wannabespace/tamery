@@ -39,6 +39,7 @@ const TabChat = ({
   const session = useChatSession({ chatId, connectionResourceId })
   const { connection, connectionResource } = useTabContext()
   const hasMessages = session.messages.length > 0
+  const chatTitle = session.title ?? 'New chat'
   useEffect(() => {
     if (isUnsentTab && hasMessages) {
       // WARN(race): Rename the tab before navigating, or the route adds its tab id as a new tab.
@@ -48,12 +49,8 @@ const TabChat = ({
   }, [isUnsentTab, hasMessages, connectionResourceId, chatId])
   // WARN(engine): The route's head never hears a synced-in title, so the open chat names the window itself.
   useEffect(() => {
-    document.title = title(
-      session.title ?? 'New chat',
-      connection.name,
-      connectionResource.name
-    )
-  }, [session.title, connection.name, connectionResource.name])
+    document.title = title(chatTitle, connection.name, connectionResource.name)
+  }, [chatTitle, connection.name, connectionResource.name])
   const isUnread = useSubscription(unreadChatsValue, {
     selector: (ids) => ids.includes(chatId),
   })
@@ -77,7 +74,7 @@ const TabChat = ({
       <SubagentDrawer
         agent={subagents.find((agent) => agent.chatId === openId)}
         onClose={() => openSubagent(connectionResourceId, PARENT_CHAT)}
-        parentTitle={session.title ?? 'New chat'}
+        parentTitle={chatTitle}
       />
     </>
   )

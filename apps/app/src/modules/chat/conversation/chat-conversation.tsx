@@ -4,6 +4,7 @@ import {
   Clock01Icon,
 } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
+import type { AppUIMessage } from '@tamery/ai/message'
 import { textFromMessage } from '@tamery/ai/message'
 import { IconButton } from '@tamery/ui/components/custom/icon-button'
 import {
@@ -15,7 +16,8 @@ import {
 } from '@tamery/ui/components/item'
 import { copy } from '@tamery/ui/lib/copy'
 import { cn } from '@tamery/ui/lib/utils'
-import { motion } from 'motion/react'
+import { useMutation } from '@tanstack/react-query'
+import { motion, useAnimate, useReducedMotion } from 'motion/react'
 import type { ReactNode } from 'react'
 import { toast } from 'sonner'
 
@@ -30,6 +32,7 @@ import {
   ChatIntroHeading,
 } from '../composer-stand-in'
 import { ChatInput } from '../composer/chat-input'
+import { sqlRuns } from '../composer/sql-run'
 import type { ChatCommand } from '../mentions/slash-commands'
 import { ChatMessages } from '../messages/chat-messages'
 import type { ChatSession } from '../session/use-chat-session'
@@ -42,6 +45,19 @@ import { ChatUnreachable } from './chat-unreachable'
 import { ContextMeter, reportCompacted } from './context-meter'
 
 const COMPOSER_TRANSITION = { duration: 0.3, ease: [0.32, 0.72, 0, 1] } as const
+
+const CONTINUE = 'Continue'
+
+const getRecalledPrompt = (messages: AppUIMessage[]) => {
+  const message = messages.findLast(
+    (candidate) =>
+      candidate.role === 'user' &&
+      !candidate.parts.some(({ type }) => type === 'data-sender') &&
+      textFromMessage(candidate) !== CONTINUE
+  )
+  const [run] = message ? sqlRuns(message) : []
+  return run ? `!${run.statement}` : message && textFromMessage(message)
+}
 
 export const ChatConversation = ({
   beforeInput,
@@ -61,46 +77,51 @@ export const ChatConversation = ({
   const lastAnswer = session.messages.findLast(
     (message) => message.role === 'assistant'
   )
-  const lastAsked = session.messages.findLast(
-    (message) => message.role === 'user'
-  )
-  const whenIdle = (run: () => void) => () => {
-    if (session.isWorking) {
-      toast('Wait until the agent finishes')
-      return
-    }
-    run()
-  }
-  const commands: Record<ChatCommand, () => void> = {
-    compact: whenIdle(() => {
-      toast.promise(
-        orpc.ai.compact.call(
-          { chatId: session.chatId },
-          { context: { silent: true } }
-        ),
-        {
-          error: (error: Error) => error.message,
-          loading: 'Compacting the chat…',
-          success: (compacted) => reportCompacted(compacted, 'command'),
-        }
+  const hasAsked = session.messages.some((message) => message.role === 'user')
+  const reduceMotion = useReducedMotion()
+  const [composerScope, animateComposer] = useAnimate<HTMLDivElement>()
+  const refuse = () => {
+    if (!reduceMotion) {
+      void animateComposer(
+        composerScope.current,
+        { x: [0, -6, 6, -3, 0] },
+        { duration: 0.3 }
       )
-    }),
+    }
+  }
+  const compact = useMutation({
+    mutationFn: (_from: 'command' | 'meter') =>
+      orpc.ai.compact.call(
+        { chatId: session.chatId },
+        { context: { silent: true } }
+      ),
+    onSuccess: (compacted, from) =>
+      toast.success(reportCompacted(compacted, from)),
+  })
+  const commands: Record<ChatCommand, () => void> = {
+    compact: () => {
+      if (session.isWorking || compact.isPending) {
+        refuse()
+      } else {
+        compact.mutate('command')
+      }
+    },
     copy: () => {
       if (lastAnswer) {
         void copy(textFromMessage(lastAnswer), 'Copied')
       } else {
-        toast('There is no answer to copy yet')
+        refuse()
       }
     },
     model: () => modelPickerOpenStore(session.chatId).set(true),
     new: onNewChat,
-    retry: whenIdle(() => {
-      if (lastAsked) {
-        session.retry()
+    retry: () => {
+      if (session.isWorking || !hasAsked) {
+        refuse()
       } else {
-        toast('There is no message to ask again yet')
+        session.retry()
       }
-    }),
+    },
   }
 
   const isEmpty = session.messages.length === 0
@@ -133,21 +154,36 @@ export const ChatConversation = ({
         />
       )}
       <div className={cn(CHAT_COLUMN, 'relative flex shrink-0 flex-col')}>
-        {session.error && (
-          <ChatError
-            chatId={session.chatId}
-            error={session.error}
-            onClear={() => session.clearError()}
-            onRetry={() => session.retry()}
-          />
+        {canReply && (
+          <>
+            {session.error && (
+              <ChatError
+                chatId={session.chatId}
+                error={session.error}
+                onClear={() => session.clearError()}
+                onRetry={() => session.retry()}
+              />
+            )}
+            {compact.error && (
+              <ChatError
+                chatId={session.chatId}
+                error={compact.error}
+                onClear={() => compact.reset()}
+                onRetry={() => compact.mutate(compact.variables ?? 'command')}
+              />
+            )}
+            {session.pausedBy && (
+              <ChatPaused
+                by={session.pausedBy}
+                onContinue={() => session.resume()}
+              />
+            )}
+          </>
         )}
-        {session.pausedBy && (
-          <ChatPaused
-            by={session.pausedBy}
-            onContinue={() => session.resume()}
-          />
-        )}
-        <ChatUnreachable calls={session.pendingCalls} />
+        <ChatUnreachable
+          calls={session.pendingCalls}
+          onContinue={() => session.resume()}
+        />
         {beforeInput}
         {session.queue.length > 0 && (
           <ItemGroup className="mx-3 mt-2 w-auto">
@@ -206,37 +242,42 @@ export const ChatConversation = ({
           >
             {/* WARN(engine): One element in both layouts, or the composer loses its draft and focus while it glides. */}
             <motion.div layout="position" transition={COMPOSER_TRANSITION}>
-              <ChatInput
-                key={session.chatId}
-                canInterrupt={canInterrupt}
-                chatId={session.chatId}
-                isActive={isActive}
-                isWorking={session.isWorking}
-                lastPrompt={lastAsked ? textFromMessage(lastAsked) : undefined}
-                suggestion={
-                  session.messages.at(-1) === lastAnswer
-                    ? lastAnswer?.metadata?.suggestion
-                    : undefined
-                }
-                meter={
-                  <ContextMeter
-                    chatId={session.chatId}
-                    isWorking={session.isWorking}
-                    messages={session.messages}
-                  />
-                }
-                onCommand={(command) => {
-                  posthog.capture('ai_chat_command', { command })
-                  commands[command]()
-                }}
-                onSend={(text, mentions, files, now) => {
-                  void session.send(text, mentions, files, now)
-                }}
-                onStop={() => session.stop()}
-              />
+              <div ref={composerScope}>
+                <ChatInput
+                  key={session.chatId}
+                  canInterrupt={canInterrupt}
+                  chatId={session.chatId}
+                  isActive={isActive}
+                  isWorking={session.isWorking}
+                  lastPrompt={getRecalledPrompt(session.messages)}
+                  suggestion={
+                    session.messages.at(-1) === lastAnswer
+                      ? lastAnswer?.metadata?.suggestion
+                      : undefined
+                  }
+                  meter={
+                    <ContextMeter
+                      chatId={session.chatId}
+                      isCompacting={compact.isPending}
+                      isWorking={session.isWorking}
+                      messages={session.messages}
+                      onCompact={() => compact.mutate('meter')}
+                    />
+                  }
+                  onCommand={(command) => {
+                    posthog.capture('ai_chat_command', { command })
+                    commands[command]()
+                  }}
+                  onSend={(text, mentions, files, now) => {
+                    void session.send(text, mentions, files, now)
+                  }}
+                  onStop={() => session.stop()}
+                />
+              </div>
             </motion.div>
             {isEmpty && (
               <ChatStarters
+                hasChats={session.chatHistory.length > 0}
                 onStart={(prompt) => {
                   void session.send(prompt, [])
                 }}
