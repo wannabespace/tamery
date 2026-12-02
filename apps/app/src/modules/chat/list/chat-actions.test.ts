@@ -5,14 +5,40 @@ import { Effect } from 'effect'
 import type { AiProvider } from '~/core/user/ai-providers'
 
 let pins: Record<string, string> = {}
+let unread: string[] = []
 const events: [string, unknown][] = []
+const stopped: string[] = []
 mock.module('../stores', () => ({
+  chatFilesStore: () => ({ set: () => {} }),
   chatProviderPinsValue: {
     set: (update: (current: typeof pins) => typeof pins) => {
       pins = update(pins)
     },
   },
   setChatDraft: () => {},
+  unreadChatsValue: {
+    set: (update: (current: string[]) => string[]) => {
+      unread = update(unread)
+    },
+  },
+}))
+mock.module('../tools/chat-tools', () => ({
+  chatToolRuns: { stop: (chatId: string) => stopped.push(`tools:${chatId}`) },
+}))
+mock.module('~/lib/orpc', () => ({
+  orpc: {
+    ai: {
+      abortStream: {
+        call: ({ chatId }: { chatId: string }) =>
+          stopped.push(`stream:${chatId}`),
+      },
+    },
+  },
+}))
+mock.module('../session/chat-instance', () => ({
+  getChatInstance: ({ chatId }: { chatId: string }) => ({
+    stop: () => stopped.push(`chat:${chatId}`),
+  }),
 }))
 mock.module('~/lib/posthog', () => ({
   posthog: {
@@ -21,12 +47,18 @@ mock.module('~/lib/posthog', () => ({
   },
 }))
 mock.module('~/core/collections', () => ({
-  getCollections: () => ({}),
+  getCollections: () => ({
+    chatsCollection: { delete: () => {}, has: (id: string) => id === 'chat' },
+  }),
   mutateOffline: () => {},
 }))
 mock.module('~/core/tabs/actions', () => ({ removeTabs: () => {} }))
-mock.module('~/lib/last-location', () => ({ history: {} }))
+mock.module('~/lib/last-location', () => ({
+  history: { location: { pathname: '/' } },
+}))
 mock.module('../tab', () => ({ chatTabId: (chatId: string) => chatId }))
+
+Object.assign(globalThis, { window: {} })
 
 const { chatActions } = await import('./chat-actions')
 
@@ -34,7 +66,20 @@ const agent = { id: 'agent-row', kind: 'agent' } as AiProvider
 
 beforeEach(() => {
   pins = { other: 'key-row' }
+  unread = ['chat', 'other']
   events.length = 0
+  stopped.length = 0
+})
+
+test('deleting a chat stops its turn and its unread mark', () => {
+  chatActions.remove('resource', 'chat')
+  expect(stopped).toEqual(['tools:chat', 'stream:chat', 'chat:chat'])
+  expect(unread).toEqual(['other'])
+})
+
+test('deleting a draft stops nothing on the server', () => {
+  chatActions.remove('resource', 'draft')
+  expect(stopped).toEqual([])
 })
 
 test('choosing a provider pins only this chat to it', () => {
