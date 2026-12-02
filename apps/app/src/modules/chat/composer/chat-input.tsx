@@ -4,6 +4,7 @@ import {
   StopIcon,
 } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
+import { CHAT_LIMITS } from '@tamery/ai/limits'
 import { AttachmentGroup } from '@tamery/ui/components/attachment'
 import { Badge } from '@tamery/ui/components/badge'
 import { EnterIcon } from '@tamery/ui/components/custom/shortcuts'
@@ -24,7 +25,7 @@ import type { ComponentRef, ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { useSubscription } from 'seitu/react'
 
-import { useConnectionContext, useTabContext } from '~/core/connection/route'
+import { useTabContext } from '~/core/connection/route'
 import { ShortcutKbd } from '~/core/keyboard/shortcut-kbd'
 import { getQueryLanguage } from '~/core/runtime/language'
 import { posthog } from '~/lib/posthog'
@@ -49,6 +50,7 @@ import { getSlashCommand } from '../mentions/slash-commands'
 import { ModelPicker } from '../model/model-picker'
 import {
   chatDraftsValue,
+  chatFilesStore,
   composerFocusRequestStore,
   setChatDraft,
 } from '../stores'
@@ -120,14 +122,14 @@ export const ChatInput = ({
   suggestion?: string
 }) => {
   const isOnline = useIsOnline()
-  const { connectionResource } = useConnectionContext()
-  const { dialect } = useTabContext()
+  const { connectionResource, dialect } = useTabContext()
   const [text, setText] = useState(
     () => standInText() ?? chatDraftsValue.get()[chatId]?.text ?? ''
   )
   const statement = getStatement(text)
   const isSql = statement !== null
-  const [files, setFiles] = useState<FileUIPart[]>([])
+  const filesStore = chatFilesStore(chatId)
+  const files = useSubscription(filesStore)
   const formRef = useRef<HTMLFormElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const sqlEditorRef = useRef<editor.IStandaloneCodeEditor>(null)
@@ -189,7 +191,9 @@ export const ChatInput = ({
         rejected: picked.length - parts.length,
       })
     }
-    setFiles((current) => [...current, ...parts])
+    filesStore.set((current) =>
+      [...current, ...parts].slice(0, CHAT_LIMITS.attachments)
+    )
   }
 
   const isDictating = dictation.isRecording || dictation.isTranscribing
@@ -216,7 +220,7 @@ export const ChatInput = ({
         onSend(`!${statement}`, [], [], now)
       } else {
         onSend(text.trim(), menu.sentMentions(), files, now)
-        setFiles([])
+        filesStore.set([])
       }
       menu.reset()
       setText('')
@@ -257,7 +261,7 @@ export const ChatInput = ({
                   part={file}
                   onRemove={() => {
                     posthog.capture('ai_chat_attachment_removed')
-                    setFiles((current) => current.toSpliced(index, 1))
+                    filesStore.set((current) => current.toSpliced(index, 1))
                   }}
                 />
               ))}

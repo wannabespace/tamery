@@ -157,3 +157,7 @@ export interface QueuedMessage {
 export const chatQueueStore = memoize((_chatId: string) =>
   createStore<QueuedMessage[]>([])
 )
+
+export const chatFilesStore = memoize((_chatId: string) =>
+  createStore<FileUIPart[]>([])
+)
