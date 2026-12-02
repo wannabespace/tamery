@@ -72,6 +72,7 @@ const decodeOpenRouterModels = Schema.decodeUnknownSync(
         created: Schema.optional(Schema.Number),
         id: Schema.String,
         pricing: Schema.Unknown,
+        supported_parameters: Schema.optional(Schema.Array(Schema.String)),
       })
     ),
   })

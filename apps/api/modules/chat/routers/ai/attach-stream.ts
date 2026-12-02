@@ -1,5 +1,5 @@
 import { ChatStream } from '@tamery/ai/features'
-import { chatEffort, chatModelPick } from '@tamery/ai/models'
+import { chatEffort } from '@tamery/ai/models'
 import { ModelUnavailable } from '@tamery/shared/errors/chat'
 import { Effect, Schema } from 'effect'
 
@@ -20,7 +20,7 @@ export const attachStream = orpc
       chatId: Schema.String.check(Schema.isUUID(7)),
       effort: Schema.optionalKey(chatEffort),
       fast: Schema.optionalKey(Schema.Boolean),
-      model: Schema.optionalKey(chatModelPick),
+      model: Schema.optionalKey(Schema.String),
     })
   )
   .errors({ [ModelUnavailable.code]: ModelUnavailable })

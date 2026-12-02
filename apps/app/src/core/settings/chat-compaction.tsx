@@ -6,11 +6,13 @@ import { toast } from 'sonner'
 
 import { authClient } from '~/lib/auth'
 import { posthog } from '~/lib/posthog'
+import { useChatModels } from '~/modules/chat/model/chat-models'
 
 import { CompactAtField } from './compact-at-field'
 
 export const ChatCompaction = () => {
   const { data: session } = authClient.useSession()
+  const { data: models } = useChatModels()
   if (!session) {
     return null
   }
@@ -24,6 +26,7 @@ export const ChatCompaction = () => {
       >
         <CompactAtField
           className="w-32"
+          max={models?.maxCompactAt}
           defaultValue={current}
           placeholder="80%"
           onCommit={async (next) => {

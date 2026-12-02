@@ -2,19 +2,22 @@ import { Array as Arr, Effect, Schema } from 'effect'
 
 import type { AppUIMessage } from '../message'
 import { textFromMessage } from '../message'
-import type { ChatEffort, ChatModelId, ChatModelPick } from '../models/list'
+import type { ChatModelId } from '../models/list'
 import {
   AUTO_CHAT_EFFORTS,
   AUTO_CHAT_MODELS,
-  AUTO_MODEL,
   chatModels,
-  DEFAULT_CHAT_EFFORT,
   DEFAULT_CHAT_MODEL,
   resolveChatEffort,
-  servesModel,
 } from '../models/list'
 import type { ChatProvider } from '../models/own-key'
 import { OWN_KEY_AUTO_MODELS, ownApiKey } from '../models/own-key'
+import type { ChatEffort } from '../models/settings'
+import {
+  AUTO_MODEL,
+  DEFAULT_CHAT_EFFORT,
+  servesModel,
+} from '../models/settings'
 import { logProviderError } from '../provider-error'
 import type { JevUsage } from './jev'
 import { askJev } from './jev'
@@ -108,21 +111,22 @@ const ratedModel = Effect.fn(function* ratedModel(
 export const pickChatModel = Effect.fn(function* pickChatModel(data: {
   effort?: ChatEffort
   messages: AppUIMessage[]
-  model: ChatModelPick
+  model: string
   onJevUsage: OnJevUsage
   providers: readonly ChatProvider[]
 }): Effect.gen.Return<ChatPick | null> {
   if (data.model !== AUTO_MODEL) {
-    const picked = chatModels.find((model) => model.id === data.model)
-    const candidates = picked
-      ? data.providers
-          .filter((provider) => servesModel(provider, picked))
-          .map((provider) => ({
-            effort: resolveChatEffort(picked.id, data.effort),
-            model: picked.id,
-            provider,
-          }))
-      : []
+    const picked = chatModels.find(({ series }) => series === data.model)
+    if (!picked) {
+      return null
+    }
+    const candidates = data.providers
+      .filter((provider) => servesModel(provider, picked))
+      .map((provider) => ({
+        effort: resolveChatEffort(picked.id, data.effort),
+        model: picked.id,
+        provider,
+      }))
     return Arr.isArrayNonEmpty(candidates) ? { auto: false, candidates } : null
   }
   // WARN(contract): Jev rates only for a leading Tamery or OpenRouter: rating for a fallback would send the request past a provider that may answer, and bill Tamery for it.

@@ -1,8 +1,7 @@
 import { Chat } from '@ai-sdk/react'
 import { asyncIteratorToStream } from '@orpc/client'
 import type { AppUIMessage } from '@tamery/ai/message'
-import type { ChatModelId, ChatModelPick } from '@tamery/ai/models/list'
-import { servesPick } from '@tamery/ai/models/list'
+import { AUTO_MODEL, servesModel } from '@tamery/ai/models/settings'
 import type { ChatOnFinishCallback, UIMessageChunk } from 'ai'
 import { lastAssistantMessageIsCompleteWithToolCalls } from 'ai'
 import { Effect } from 'effect'
@@ -18,6 +17,7 @@ import type { AgentProvider } from '../agent/agent-transport'
 import { saveAgentAnswer, sendToAgent } from '../agent/agent-transport'
 import { agentsQuery } from '../agent/agents'
 import { autoApprove } from '../approval/auto-approval'
+import { chatModelsQuery } from '../model/chat-models'
 import {
   chatModelOptionsValue,
   chatModelValue,
@@ -25,13 +25,13 @@ import {
 } from '../stores'
 import { chatToolRuns } from '../tools/chat-tools'
 
-const modelPick = (model: ChatModelPick = chatModelValue.get()) => ({
+const modelPick = (model = chatModelValue.get()) => ({
   ...chatModelOptionsValue.get()[model],
   model,
 })
 
 // WARN(contract): Agents lead the list, so those on this computer serving the pick run here in order before the server takes the turn; one added on another computer is skipped.
-const leadingAgents = Effect.fn(function* leadingAgents(pick: ChatModelPick) {
+const leadingAgents = Effect.fn(function* leadingAgents(pick: string) {
   if (!window.electron) {
     return []
   }
@@ -46,11 +46,33 @@ const leadingAgents = Effect.fn(function* leadingAgents(pick: ChatModelPick) {
     ],
     { concurrency: 'unbounded' }
   )
-  return providers.flatMap<AgentProvider>((provider) =>
+  const local = providers.flatMap((provider) =>
     provider.kind === 'agent' &&
     provider.enabled &&
-    servesPick(provider, pick) &&
     agents.some(({ id }) => id === provider.agentId)
+      ? [provider]
+      : []
+  )
+  if (local.length === 0) {
+    return []
+  }
+  // WARN(contract): Only a picked series reads the catalog; one that cannot be read leaves the turn to the server, which answers or refuses the pick.
+  const picked =
+    pick === AUTO_MODEL
+      ? null
+      : yield* Effect.tryPromise(() =>
+          queryClient.query({
+            ...chatModelsQuery(agents.map(({ id }) => id)),
+            staleTime: 'static',
+          })
+        ).pipe(
+          Effect.map(
+            ({ models }) => models.find(({ series }) => series === pick) ?? null
+          ),
+          Effect.orElseSucceed(() => null)
+        )
+  return local.flatMap<AgentProvider>((provider) =>
+    pick === AUTO_MODEL || (picked && servesModel(provider, picked))
       ? [{ agentId: provider.agentId, id: provider.id, name: provider.name }]
       : []
   )
@@ -77,13 +99,14 @@ export const getChatInstance = memoize(
   (data: {
     chatId: string
     connectionResourceId: string
-    model?: ChatModelId
+    model?: string
     subagent?: { parentChatId: string; title: string }
   }) => {
     const chat: Chat<AppUIMessage> = new Chat<AppUIMessage>({
       generateId: v7,
       id: data.chatId,
       onFinish: (event) => {
+        void queryClient.invalidateQueries({ queryKey: orpc.ai.models.key() })
         if (!data.subagent && !event.isAbort) {
           unreadChatsValue.set((ids) => [...new Set([...ids, data.chatId])])
         }
