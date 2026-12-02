@@ -3,26 +3,19 @@ import '@orpc/effect/extensions/schema'
 import { beforeEach, expect, mock, test } from 'bun:test'
 
 import { call, os } from '@orpc/server'
-import { Effect, Layer, ManagedRuntime, Option } from 'effect'
+import { Context, Effect, Layer, ManagedRuntime, Option } from 'effect'
 
 import { permissions } from '~/orpc/permissions'
-import { Db } from '~/platform/db'
 
 const judge = mock(() => Effect.succeed({ approve: true }))
+const ChatStream = Context.Service<never, never>()('ai/ChatStream')
 mock.module('@tamery/ai/features', () => ({
   afterCompaction: mock(),
+  ChatStream,
   compactMessages: mock(),
   judgeStatement: judge,
 }))
 let parentChatId: string | null = null
-const query = {
-  query: {
-    chats: {
-      findFirst: () =>
-        Effect.sync(() => ({ connectionResourceId: 'resource', parentChatId })),
-    },
-  },
-}
 let messages: unknown[] = []
 mock.module('../../publishers', () => ({
   chatsMessagesPartsPublisher: {},
@@ -65,15 +58,16 @@ const { judgeStatement } = await import('./judge-statement')
 
 const services = await ManagedRuntime.make(
   Layer.mergeAll(
-    Layer.succeed(Db, {
-      ...query,
-      transaction: (run: () => unknown) => run(),
+    Layer.succeed(ChatStream, {
+      isRunning: () => Effect.succeed(false),
     } as never),
     Layer.succeed(ChatPersist, {
       loadMessages: () => Effect.sync(() => messages),
     } as never),
     Layer.succeed(ChatSession, {
       connection: () => Effect.succeed({ id: 'connection', type: 'postgres' }),
+      owned: () =>
+        Effect.sync(() => ({ connectionResourceId: 'resource', parentChatId })),
     } as never),
     permissions.layer({ ai: { chat: { use: true } } } as never)
   )
@@ -224,5 +218,18 @@ test('a user message after a pending call never becomes the request it is judged
 
   expect(judge.mock.calls[0]).toMatchObject([
     { request: 'Add an index on users.email' },
+  ] as never)
+})
+
+test('a call id a provider reused is judged on its newest pending call, the one that runs', async () => {
+  messages = [
+    ...transcript('drop table users', 'connection'),
+    ...transcript('create index on users (email)', 'connection'),
+  ]
+
+  await judged()
+
+  expect(judge.mock.calls[0]).toMatchObject([
+    { statement: 'create index on users (email)' },
   ] as never)
 })
