@@ -13,6 +13,7 @@ import { useMcpTool } from '~/core/user/mcp-servers'
 import { ChatDisclosure } from '../messages/chat-disclosure'
 import type { ToolPartActions } from './chat-tool-types'
 import { runningAppCallsStore } from './mcp-tool-runs'
+import { decidedElsewhereStore } from './tool-call-claim'
 import { ToolCard, ToolCardHeader } from './tool-card'
 
 /** WARN(security): The output came from another app's server; read its fields defensively. */
@@ -29,7 +30,16 @@ const getOutput = (part: DynamicToolUIPart): McpToolResult | null => {
     : null
 }
 
-const getStatus = (part: DynamicToolUIPart, output: McpToolResult | null) => {
+const getStatus = (
+  part: DynamicToolUIPart,
+  output: McpToolResult | null,
+  isDecidedElsewhere: boolean
+) => {
+  if (part.state === 'input-available' && isDecidedElsewhere) {
+    return (
+      <span className="text-muted-foreground">Decided in another window</span>
+    )
+  }
   if (part.state === 'output-error' || output?.isError) {
     return <span className="text-destructive">Failed</span>
   }
@@ -49,6 +59,9 @@ export const McpToolPart = ({
   const isRunning = useSubscription(runningAppCallsStore, {
     selector: (calls) => !!calls[part.toolCallId],
   })
+  const isDecidedElsewhere = useSubscription(decidedElsewhereStore, {
+    selector: (calls) => !!calls[part.toolCallId],
+  })
   const decide = useMutation({
     mutationFn: (approved: boolean) =>
       actions.decide?.app({
@@ -66,13 +79,22 @@ export const McpToolPart = ({
   const input = JSON.stringify(part.input ?? {}, null, 2)
   const icon = <HugeiconsIcon icon={PlugSocketIcon} strokeWidth={2} />
 
-  if (part.state === 'input-available' && !isRunning && actions.decide) {
+  if (
+    part.state === 'input-available' &&
+    !isRunning &&
+    !isDecidedElsewhere &&
+    actions.decide
+  ) {
     return (
       <ToolCard>
         <ToolCardHeader
           icon={icon}
           title={<span data-mask>{title}</span>}
-          status="Waiting for you"
+          status={
+            found
+              ? 'Waiting for you'
+              : 'Only in the desktop app where it was added'
+          }
           actions={
             <>
               <Button
@@ -84,13 +106,15 @@ export const McpToolPart = ({
               >
                 Decline
               </Button>
-              <Button
-                size="xs"
-                disabled={decide.isPending}
-                onClick={() => decide.mutate(true)}
-              >
-                Run
-              </Button>
+              {found && (
+                <Button
+                  size="xs"
+                  disabled={decide.isPending}
+                  onClick={() => decide.mutate(true)}
+                >
+                  Run
+                </Button>
+              )}
             </>
           }
         />
@@ -110,6 +134,7 @@ export const McpToolPart = ({
   const running =
     isRunning ||
     (actions.isLive &&
+      !isDecidedElsewhere &&
       (part.state === 'input-streaming' || part.state === 'input-available'))
   const text =
     output?.text ?? (part.state === 'output-error' ? part.errorText : null)
@@ -118,7 +143,7 @@ export const McpToolPart = ({
       icon={PlugSocketIcon}
       label={<span data-mask>{title}</span>}
       live={running}
-      status={running ? null : getStatus(part, output)}
+      status={running ? null : getStatus(part, output, isDecidedElsewhere)}
     >
       <div data-mask className="flex flex-col gap-1.5">
         <CodeBlock

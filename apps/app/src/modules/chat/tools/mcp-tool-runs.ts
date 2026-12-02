@@ -37,37 +37,6 @@ const answer = (
   } as never)
 }
 
-const callTool = Effect.fn(function* callTool(chat: AppChat, call: AppCall) {
-  const { getMcpTool } = yield* Effect.promise(
-    () => import('~/core/user/mcp-servers')
-  )
-  const found = yield* Effect.promise(() => getMcpTool(call.toolName))
-  if (!found?.server.local) {
-    return yield* api.ai.callMcpTool(
-      { chatId: chat.id, toolCallId: call.toolCallId },
-      { context: { silent: true } }
-    )
-  }
-  const { electron } = window
-  if (!electron || !found.tool.original) {
-    return yield* Effect.fail(
-      new Error(
-        `${found.server.name} runs only in the desktop app where it was added.`
-      )
-    )
-  }
-  const { original } = found.tool
-  return yield* Effect.tryPromise({
-    catch: toError,
-    try: () =>
-      electron.mcpServers.call({
-        args: call.input,
-        serverId: found.server.id,
-        tool: original,
-      }),
-  })
-})
-
 /** WARN(security): Every MCP tool waits for Run, even in Auto: a server's `readOnlyHint` is its own claim, and a call can carry chat data out. */
 export const mcpToolRuns = {
   decide: Effect.fn(function* decide({
@@ -81,7 +50,13 @@ export const mcpToolRuns = {
     chat: AppChat
     transcript: AppUIMessage[]
   }) {
+    const { getMcpTool } = yield* Effect.promise(
+      () => import('~/core/user/mcp-servers')
+    )
+    const found = yield* Effect.promise(() => getMcpTool(call.toolName))
+    // WARN(contract): A tool this app does not list, such as one on another computer, stays pending for the app that lists it.
     if (
+      (approved && !found) ||
       !toolCallClaims.decide(chat, call.toolCallId, transcript) ||
       !(yield* toolCallClaims.claim(
         chat.id,
@@ -93,12 +68,29 @@ export const mcpToolRuns = {
       return
     }
     posthog.capture('ai_chat_app_tool_decided', { approved })
-    if (!approved) {
+    if (!approved || !found) {
       answer(chat, call.toolName, call.toolCallId, { errorText: DECLINED_APP })
       return
     }
     runningAppCallsStore.set((calls) => ({ ...calls, [call.toolCallId]: true }))
-    const result = yield* Effect.exit(callTool(chat, call)).pipe(
+    const { original } = found.tool
+    const electron = original === null ? null : (window.electron ?? null)
+    const run: Effect.Effect<McpToolResult, unknown> =
+      original === null || !electron
+        ? api.ai.callMcpTool(
+            { chatId: chat.id, toolCallId: call.toolCallId },
+            { context: { silent: true } }
+          )
+        : Effect.tryPromise({
+            catch: toError,
+            try: () =>
+              electron.mcpServers.call({
+                args: call.input,
+                serverId: found.server.id,
+                tool: original,
+              }),
+          })
+    const result = yield* Effect.exit(run).pipe(
       Effect.ensuring(
         Effect.sync(() =>
           runningAppCallsStore.set(

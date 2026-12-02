@@ -52,12 +52,17 @@ const claimToolCall = mock(({ toolCallId }: { toolCallId: string }) =>
 const callMcpTool = mock(() =>
   Effect.succeed({ isError: false, text: 'Issue PROJ-1: rows from orders' })
 )
+const DESKTOP_TOOL = 'mcp__9f8e7d6c__get_selection'
 mock.module('~/core/user/mcp-servers', () => ({
-  getMcpTool: () =>
-    Promise.resolve({
-      server: { id: 'server', local: false, name: 'Jira' },
-      tool: { original: null, readOnly: true, title: 'Search issues' },
-    }),
+  getMcpTool: (toolName: string) =>
+    Promise.resolve(
+      toolName === DESKTOP_TOOL
+        ? null
+        : {
+            server: { id: 'server', local: false, name: 'Jira' },
+            tool: { original: null, readOnly: true, title: 'Search issues' },
+          }
+    ),
 }))
 mock.module('~/lib/api', () => ({
   api: {
@@ -248,12 +253,11 @@ test('an app tool its server marks read-only still waits for Run', async () => {
   })
 })
 
-const pendingMcp = (toolCallId: string) => {
-  const call = {
-    input: { jql: 'text ~ "orders"' },
-    toolCallId,
-    toolName: 'mcp__0a1b2c3d__search_issues',
-  }
+const pendingMcp = (
+  toolCallId: string,
+  toolName = 'mcp__0a1b2c3d__search_issues'
+) => {
+  const call = { input: { jql: 'text ~ "orders"' }, toolCallId, toolName }
   const transcript: AppUIMessage[] = [
     {
       id: `ask-${toolCallId}`,
@@ -300,6 +304,21 @@ test('Decline on an MCP call after Stop claims it as the user and runs nothing',
     state: 'output-error',
   })
   expect(callMcpTool).not.toHaveBeenCalled()
+})
+
+test('Run on an MCP tool this app does not list leaves the call pending for the app that does', async () => {
+  callMcpTool.mockClear()
+  claimToolCall.mockClear()
+  const { call, transcript } = pendingMcp('mcp-desktop', DESKTOP_TOOL)
+  const { chat } = createChat([])
+
+  await runtime.runPromise(
+    mcpToolRuns.decide({ approved: true, call, chat, transcript })
+  )
+
+  expect(claimToolCall).not.toHaveBeenCalled()
+  expect(callMcpTool).not.toHaveBeenCalled()
+  expect(toolCallClaims.isDecided('mcp-desktop')).toBe(false)
 })
 
 test('a change aimed at another connection fails before Run can reach it', async () => {
