@@ -178,6 +178,7 @@ export default defineConfig({
         'apps/cli/src/machine/middleware.ts',
         'apps/desktop/**/errors.ts',
         'apps/proxy/**/errors.ts',
+        'apps/proxy/rpc/middleware.ts',
         'packages/ai/**/errors.ts',
         'packages/connection/**/errors.ts',
         'packages/query-proxy/errors.ts',

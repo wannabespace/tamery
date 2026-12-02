@@ -1633,18 +1633,6 @@ importers:
       '@mongodb-js/socksv5':
         specifier: 'catalog:'
         version: 0.0.11
-      '@orpc/client':
-        specifier: 'catalog:'
-        version: 2.0.0-beta.52
-      '@orpc/contract':
-        specifier: 'catalog:'
-        version: 2.0.0-beta.52
-      '@orpc/effect':
-        specifier: 'catalog:'
-        version: 2.0.0-beta.52(crossws@0.4.15(srvx@1.0.8))(effect@4.1.7)
-      '@orpc/server':
-        specifier: 'catalog:'
-        version: 2.0.0-beta.52(crossws@0.4.15(srvx@1.0.8))
       '@tamery/api':
         specifier: workspace:*
         version: link:../api
@@ -1696,12 +1684,6 @@ importers:
       ssh2:
         specifier: 'catalog:'
         version: 1.17.0
-      ua-parser-js:
-        specifier: 'catalog:'
-        version: 2.0.10
-      zod:
-        specifier: 'catalog:'
-        version: 4.6.7
     devDependencies:
       '@tamery/configs':
         specifier: workspace:*
@@ -1742,6 +1724,9 @@ importers:
       date-fns:
         specifier: 'catalog:'
         version: 4.4.0
+      effect:
+        specifier: 'catalog:'
+        version: 4.1.7
       motion:
         specifier: 'catalog:'
         version: 14.14.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)

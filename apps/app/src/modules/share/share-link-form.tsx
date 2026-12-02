@@ -4,6 +4,7 @@ import {
   ShareRefresh,
   shareRefreshLabels,
 } from '@tamery/shared/enums/share-refresh'
+import { runRpc } from '@tamery/shared/rpc-client'
 import type { ShareView } from '@tamery/shared/share'
 import {
   SHARE_MAX_ROWS,
@@ -38,7 +39,8 @@ import { OptionField } from '~/components/option-field'
 import { useConnectionContext } from '~/core/connection/route'
 import { checkOrUpgrade } from '~/core/user/permissions'
 import { whenValid } from '~/lib/form'
-import { orpc, orpcProxy } from '~/lib/orpc'
+import { orpc } from '~/lib/orpc'
+import { catchProxyUnreachable, proxy } from '~/lib/proxy-client'
 import { queryClient } from '~/lib/query-client'
 import { shareUrl } from '~/lib/urls'
 import { plural } from '~/utils/plural'
@@ -103,11 +105,15 @@ export const ShareLinkForm = ({
         ...view,
         filters: values.includeFilters ? filters : [],
       }
-      await orpcProxy.shares.check({
-        ...shared,
-        dialect,
-        resourceId: connectionResource.id,
-      })
+      await runRpc(
+        catchProxyUnreachable(
+          proxy.shares.check({
+            ...shared,
+            dialect,
+            resourceId: connectionResource.id,
+          })
+        )
+      )
       return orpc.shares.save.call({
         ...shared,
         connectionResourceId: connectionResource.id,

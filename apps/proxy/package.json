@@ -12,10 +12,6 @@
     "@duckdb/node-api": "catalog:",
     "@libsql/client": "catalog:",
     "@mongodb-js/socksv5": "catalog:",
-    "@orpc/client": "catalog:",
-    "@orpc/contract": "catalog:",
-    "@orpc/effect": "catalog:",
-    "@orpc/server": "catalog:",
     "@tamery/api": "workspace:*",
     "@tamery/connection": "workspace:*",
     "@tamery/mongo": "workspace:*",
@@ -32,9 +28,7 @@
     "pg": "catalog:",
     "socks": "catalog:",
     "ssh-config": "catalog:",
-    "ssh2": "catalog:",
-    "ua-parser-js": "catalog:",
-    "zod": "catalog:"
+    "ssh2": "catalog:"
   },
   "devDependencies": {
     "@tamery/configs": "workspace:*",

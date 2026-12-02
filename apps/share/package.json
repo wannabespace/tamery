@@ -18,6 +18,7 @@
     "@tanstack/react-start": "catalog:",
     "better-auth": "catalog:",
     "date-fns": "catalog:",
+    "effect": "catalog:",
     "motion": "catalog:",
     "nitro": "catalog:",
     "posthog-js": "catalog:",
