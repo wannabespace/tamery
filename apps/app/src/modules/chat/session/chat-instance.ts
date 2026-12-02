@@ -188,7 +188,10 @@ export const getChatInstance = memoize(
           )
         }
       },
-      sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithToolCalls,
+      // WARN(race): A read that answers after Stop completes the step; without this gate the SDK sends the stopped turn on.
+      sendAutomaticallyWhen: (options) =>
+        !chatToolRuns.isStopped(data.chatId) &&
+        lastAssistantMessageIsCompleteWithToolCalls(options),
       transport: {
         reconnectToStream: async ({ abortSignal }) => {
           const pick = modelPick(data.model)
@@ -211,6 +214,7 @@ export const getChatInstance = memoize(
           )
         },
         sendMessages: ({ abortSignal, messageId, messages, trigger }) => {
+          chatToolRuns.proceed(data.chatId)
           const pick = modelPick(data.model)
           const stream = Effect.fn(function* stream(
             failedProviders: FailedAgent[] = []

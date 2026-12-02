@@ -14,6 +14,7 @@ import { getChatInstance, onChatFinish } from '../session/chat-instance'
 import { messageParts } from '../session/message-parts'
 import { chatQueueStore } from '../stores'
 import { awaitsUser } from '../tools/chat-tool-types'
+import { chatToolRuns } from '../tools/chat-tools'
 import { setSubagentStatus, subagentsStore } from './subagents-store'
 
 const MAX_RUNNING = 4
@@ -126,6 +127,7 @@ export const spawnSubagent = Effect.fn(function* spawnSubagent({
     }
   )
   const stopChild = () => {
+    chatToolRuns.stop(chatId)
     void child.stop()
     void Effect.runPromise(api.ai.abortStream({ chatId }))
   }

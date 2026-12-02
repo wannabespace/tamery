@@ -3,9 +3,10 @@ import type { AppUIMessage } from '@tamery/ai/message'
 import { isRelayed } from '@tamery/ai/message'
 import type { ChatTools } from '@tamery/ai/tools'
 import { SKIPPED } from '@tamery/ai/tools'
-import { toError } from '@tamery/shared/utils'
+import { omit, toError } from '@tamery/shared/utils'
 import type { ChatOnToolCallCallback } from 'ai'
 import { Cause, Effect, Exit } from 'effect'
+import { createStore } from 'seitu'
 
 import { agentDatabase } from '~/core/agent/database'
 import { getCollections } from '~/core/collections'
@@ -33,6 +34,7 @@ export const READ_ONLY =
   "This chat only reads that connection: change data or schema only in the chat's own connection. Tell the user and suggest they open a chat in that connection to make the change; its card offers them one."
 
 const runs = new Map<string, AbortController>()
+export const stoppedChatsStore = createStore<Record<string, true>>({})
 
 const getSignal = (chatId: string) => {
   const running = runs.get(chatId)
@@ -359,8 +361,17 @@ export const chatToolRuns = {
       toolCallId,
     })
   }),
+  isStopped: (chatId: string) => !!stoppedChatsStore.get()[chatId],
+  proceed: (chatId: string) => {
+    if (stoppedChatsStore.get()[chatId]) {
+      stoppedChatsStore.set((chats) => omit(chats, [chatId]))
+    }
+  },
   signal: getSignal,
-  stop: (chatId: string) => runs.get(chatId)?.abort(),
+  stop: (chatId: string) => {
+    stoppedChatsStore.set((chats) => ({ ...chats, [chatId]: true }))
+    runs.get(chatId)?.abort()
+  },
   write: Effect.fn(function* write({
     approved,
     chat,

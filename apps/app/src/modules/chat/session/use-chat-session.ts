@@ -27,7 +27,7 @@ import type { PromptMention } from '../mentions/prompt-mentions'
 import type { QueuedMessage } from '../stores'
 import { chatQueueStore } from '../stores'
 import { awaitsUser } from '../tools/chat-tool-types'
-import { chatToolRuns } from '../tools/chat-tools'
+import { chatToolRuns, stoppedChatsStore } from '../tools/chat-tools'
 import { getChatInstance } from './chat-instance'
 import { mentionPart, messageParts } from './message-parts'
 import { isTurnStopped } from './pending-calls'
@@ -36,12 +36,12 @@ import { usePendingCalls } from './use-pending-calls'
 const isAnswering = (
   message: AppUIMessage | undefined,
   live: AppUIMessage[],
-  stoppedId: string | undefined,
+  isStopped: boolean,
   held: Record<string, unknown>
 ) =>
   message?.role === 'assistant' &&
   message.id === live.at(-1)?.id &&
-  message.id !== stoppedId &&
+  !isStopped &&
   message.parts.some(
     (part) =>
       isToolUIPart(part) &&
@@ -137,19 +137,28 @@ export const useChatSession = ({
     ({ id }) => !replacedIds.includes(id)
   )
   const lastMessage = displayMessages.at(-1)
-  const isAwaitingAnswer =
-    !!chat && status === 'ready' && lastMessage?.role === 'user'
   const firstMessage = displayMessages.at(0)
   const lastAsked = displayMessages.findLast(
     (message) => message.role === 'user'
   )
 
-  const [stoppedId, setStoppedId] = useState<string>()
-  const isStopped = isTurnStopped(displayMessages, stoppedId)
+  const isHalted = useSubscription(stoppedChatsStore, {
+    selector: (chats) => !!chats[chatId],
+  })
+  const isStopped = isTurnStopped(displayMessages, isHalted)
+  // WARN(contract): `attachStream` yields nothing for a turn it will not run (stopped, taken by an agent, no payer), so that question is no longer awaited.
+  const [unansweredId, setUnansweredId] = useState<string | null>(null)
+  const awaitedId =
+    !!chat &&
+    status === 'ready' &&
+    !isStopped &&
+    lastMessage?.role === 'user' &&
+    lastMessage.id !== unansweredId
+      ? lastMessage.id
+      : null
   // WARN(race): Nothing streams between answering a step's tool calls and the SDK sending them back; the queue would send mid-turn.
   const isContinuing =
-    lastMessage?.id !== stoppedId &&
-    lastAssistantMessageIsCompleteWithToolCalls({ messages })
+    !isStopped && lastAssistantMessageIsCompleteWithToolCalls({ messages })
   const pendingCalls = usePendingCalls({
     chat: instance,
     connectionResourceId,
@@ -159,20 +168,19 @@ export const useChatSession = ({
   })
   const isWorking =
     isStreaming ||
-    isAwaitingAnswer ||
+    awaitedId !== null ||
     isContinuing ||
-    isAnswering(lastMessage, messages, stoppedId, pendingCalls.held)
+    isAnswering(lastMessage, messages, isStopped, pendingCalls.held)
   const isWaitingOnUser =
     lastMessage?.role === 'assistant' &&
-    lastMessage.id !== stoppedId &&
+    !isStopped &&
     lastMessage.parts.some(awaitsUser)
   const queueStore = chatQueueStore(chatId)
   const queue = useSubscription(queueStore)
 
-  const halt = async () => {
+  const halt = () => {
     chatToolRuns.stop(chatId)
-    void orpc.ai.abortStream.call({ chatId })
-    await stop()
+    return Promise.allSettled([orpc.ai.abortStream.call({ chatId }), stop()])
   }
 
   const deliver = async ({
@@ -204,16 +212,25 @@ export const useChatSession = ({
     queueStore.set((current) => [...current, { ...message, id: v7() }])
 
   useEffect(() => {
-    if (isAwaitingAnswer) {
-      void resumeStream()
+    if (awaitedId === null) {
+      return
     }
-  }, [isAwaitingAnswer, resumeStream])
+    void resumeStream().then(() => {
+      if (instance.status === 'ready') {
+        setUnansweredId(awaitedId)
+      }
+    })
+  }, [awaitedId, instance, resumeStream])
 
   const [next] = queue
   // WARN(race): Mentions are described before the status turns busy, so the next render would send a second queued message.
   const isFlushing = useRef(false)
   useEffect(() => {
-    if (!(isWorking || isWaitingOnUser) && next && !isFlushing.current) {
+    if (
+      !(isWorking || isWaitingOnUser || isStopped) &&
+      next &&
+      !isFlushing.current
+    ) {
       isFlushing.current = true
       queueStore.set((current) => current.filter(({ id }) => id !== next.id))
       void deliver(next).finally(() => {
@@ -230,14 +247,16 @@ export const useChatSession = ({
       answer: (data: {
         output: ChatTools['ask_user']['output']
         toolCallId: string
-      }) =>
-        runtime.runPromise(
+      }) => {
+        chatToolRuns.proceed(chatId)
+        return runtime.runPromise(
           chatToolRuns.reply({
             ...data,
             chat: instance,
             transcript: displayMessages,
           })
-        ),
+        )
+      },
       auto: (data: {
         input: ChatTools['execute']['input']
         toolCallId: string
@@ -258,8 +277,9 @@ export const useChatSession = ({
         approved: boolean
         input: ChatTools['execute']['input']
         toolCallId: string
-      }) =>
-        runtime.runPromise(
+      }) => {
+        chatToolRuns.proceed(chatId)
+        return runtime.runPromise(
           chatToolRuns.write({
             approved,
             chat: instance,
@@ -268,7 +288,8 @@ export const useChatSession = ({
             toolCallId,
             transcript: displayMessages,
           })
-        ),
+        )
+      },
     },
     edit: async (
       messageId: string,
@@ -415,7 +436,6 @@ export const useChatSession = ({
     },
     stop: () => {
       posthog.capture('ai_chat_stopped')
-      setStoppedId(lastMessage?.id)
       void halt()
     },
     title: chat?.title || (firstMessage ? textFromMessage(firstMessage) : null),
