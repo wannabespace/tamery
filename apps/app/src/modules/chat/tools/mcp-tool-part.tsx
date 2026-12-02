@@ -12,7 +12,7 @@ import { useMcpTool } from '~/core/user/mcp-servers'
 
 import { ChatDisclosure } from '../messages/chat-disclosure'
 import type { ToolPartActions } from './chat-tool-types'
-import { runningAppCallsStore } from './mcp-tool-runs'
+import { runningMcpCallsStore } from './mcp-tool-runs'
 import { decidedElsewhereStore } from './tool-call-claim'
 import { ToolCard, ToolCardHeader } from './tool-card'
 
@@ -56,7 +56,7 @@ export const McpToolPart = ({
   part: DynamicToolUIPart
 }) => {
   const found = useMcpTool(part.toolName)
-  const isRunning = useSubscription(runningAppCallsStore, {
+  const isRunning = useSubscription(runningMcpCallsStore, {
     selector: (calls) => !!calls[part.toolCallId],
   })
   const isDecidedElsewhere = useSubscription(decidedElsewhereStore, {
@@ -64,7 +64,7 @@ export const McpToolPart = ({
   })
   const decide = useMutation({
     mutationFn: (approved: boolean) =>
-      actions.decide?.app({
+      actions.decide?.mcp({
         approved,
         call: {
           input: part.input,

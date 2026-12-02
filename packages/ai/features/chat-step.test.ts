@@ -1,7 +1,7 @@
 import { describe, expect, mock, test } from 'bun:test'
 
 import { ConnectionType } from '@tamery/shared/enums/connection-type'
-import { UNTRUSTED_APP_NOTE } from '@tamery/shared/mcp-servers'
+import { UNTRUSTED_MCP_NOTE } from '@tamery/shared/mcp-servers'
 import { APICallError } from 'ai'
 import { convertArrayToReadableStream, MockLanguageModelV4 } from 'ai/test'
 import { Effect } from 'effect'
@@ -457,7 +457,7 @@ test("another app's answer, failed or not, reaches the model framed as data, nev
   })
 
   expect(framed.parts[0]).toMatchObject({
-    output: expect.stringContaining(UNTRUSTED_APP_NOTE),
+    output: expect.stringContaining(UNTRUSTED_MCP_NOTE),
   })
   expect(framed.parts[1]).toMatchObject({ errorText: declined })
 })

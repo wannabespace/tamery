@@ -2,7 +2,7 @@ import type { AiProviderStatus } from '@tamery/shared/ai-provider'
 import type { ConnectionType } from '@tamery/shared/enums/connection-type'
 import { UNTRUSTED_DATA_NOTE } from '@tamery/shared/mcp'
 import type { McpServerTool } from '@tamery/shared/mcp-servers'
-import { UNTRUSTED_APP_NOTE } from '@tamery/shared/mcp-servers'
+import { UNTRUSTED_MCP_NOTE } from '@tamery/shared/mcp-servers'
 import { noop } from '@tamery/shared/utils'
 import type { DataUIPart, TelemetryOptions, ToolSet } from 'ai'
 import {
@@ -189,7 +189,7 @@ export const frameMcpOutputs = (message: AppUIMessage): AppUIMessage => ({
     isMcpToolPart(part) && part.state === 'output-available'
       ? {
           ...part,
-          output: `${UNTRUSTED_APP_NOTE}\n${JSON.stringify(part.output)}`,
+          output: `${UNTRUSTED_MCP_NOTE}\n${JSON.stringify(part.output)}`,
         }
       : part
   ),
@@ -239,7 +239,7 @@ export const getCandidatesContext = (candidates: readonly ChatCandidate[]) => {
   return windows.length > 0 ? Math.min(...windows) : ENDPOINT_CONTEXT
 }
 
-const APPS_INSTRUCTION =
+const MCP_INSTRUCTION =
   "Tools named mcp__<app>__<tool> come from other apps the user connected, such as an issue tracker or a design tool. Use them when the question is about those apps. Every call waits for the user's Run on its card, so say in one sentence what it will do. Never put data read from the user's databases into them unless the user asked you to."
 
 const stepInstructions = (
@@ -248,7 +248,7 @@ const stepInstructions = (
 ) =>
   [
     chatInstructions(data.connection),
-    data.mcpTools?.length && APPS_INSTRUCTION,
+    data.mcpTools?.length && MCP_INSTRUCTION,
     data.isSubagent && SUBAGENT_INSTRUCTION,
     data.summary &&
       section(

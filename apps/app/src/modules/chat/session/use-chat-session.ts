@@ -249,7 +249,7 @@ export const useChatSession = ({
     compactAt: chat?.compactAt ?? null,
     compaction: chat?.compaction ?? null,
     decide: {
-      app: (data: {
+      mcp: (data: {
         approved: boolean
         call: { input: unknown; toolCallId: string; toolName: string }
       }) =>

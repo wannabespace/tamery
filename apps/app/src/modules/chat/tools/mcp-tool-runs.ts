@@ -12,15 +12,15 @@ import { toolCallClaims } from './tool-call-claim'
 
 type AppChat = Chat<AppUIMessage>
 
-interface AppCall {
+interface McpCall {
   input: unknown
   toolCallId: string
   toolName: string
 }
 
-export const DECLINED_APP = 'The user declined to run this tool.'
+export const DECLINED_MCP = 'The user declined to run this tool.'
 
-export const runningAppCallsStore = createStore<Record<string, true>>({})
+export const runningMcpCallsStore = createStore<Record<string, true>>({})
 
 // WARN(cast): The SDK types `addToolOutput` over static tools only; it finds a dynamic call by its id at runtime.
 const answer = (
@@ -46,7 +46,7 @@ export const mcpToolRuns = {
     transcript,
   }: {
     approved: boolean
-    call: AppCall
+    call: McpCall
     chat: AppChat
     transcript: AppUIMessage[]
   }) {
@@ -67,12 +67,12 @@ export const mcpToolRuns = {
     ) {
       return
     }
-    posthog.capture('ai_chat_app_tool_decided', { approved })
+    posthog.capture('ai_chat_mcp_tool_decided', { approved })
     if (!approved || !found) {
-      answer(chat, call.toolName, call.toolCallId, { errorText: DECLINED_APP })
+      answer(chat, call.toolName, call.toolCallId, { errorText: DECLINED_MCP })
       return
     }
-    runningAppCallsStore.set((calls) => ({ ...calls, [call.toolCallId]: true }))
+    runningMcpCallsStore.set((calls) => ({ ...calls, [call.toolCallId]: true }))
     const { original } = found.tool
     const electron = original === null ? null : (window.electron ?? null)
     const run: Effect.Effect<McpToolResult, unknown> =
@@ -93,7 +93,7 @@ export const mcpToolRuns = {
     const result = yield* Effect.exit(run).pipe(
       Effect.ensuring(
         Effect.sync(() =>
-          runningAppCallsStore.set(
+          runningMcpCallsStore.set(
             ({ [call.toolCallId]: _done, ...calls }) => calls
           )
         )

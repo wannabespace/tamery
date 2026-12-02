@@ -17,9 +17,6 @@ const EMPTY: McpServerOAuth = {
 
 const EXPIRY_MARGIN_MS = 60_000
 
-export const isSecureAuthorizationUrl = (url: URL | null) =>
-  url?.protocol === 'https:' && !url.username && !url.password
-
 /** WARN(contract): The SDK writes through the provider mid-call; the caller stores `state` after every SDK call, whether it failed or not. */
 export const createOAuth = ({
   oauth,
@@ -89,7 +86,11 @@ export const createOAuth = ({
   }
   return {
     getAuthorizationUrl: () =>
-      isSecureAuthorizationUrl(authorizationUrl) ? authorizationUrl : null,
+      authorizationUrl?.protocol === 'https:' &&
+      !authorizationUrl.username &&
+      !authorizationUrl.password
+        ? authorizationUrl
+        : null,
     isExpired: () => {
       const tokens = OAuthTokensSchema.safeParse(state.tokens).data
       return (
