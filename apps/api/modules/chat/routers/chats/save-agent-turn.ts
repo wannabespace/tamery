@@ -22,10 +22,12 @@ const ANSWER_PARTS = new Set<PartType>([
 ])
 
 const agentMetadata = Schema.toStandardSchemaV1(
-  Schema.Struct({
-    finishedAt: Schema.optional(Schema.Number),
-    startedAt: Schema.optional(Schema.Number),
-  })
+  Schema.UndefinedOr(
+    Schema.Struct({
+      finishedAt: Schema.optional(Schema.Number),
+      startedAt: Schema.optional(Schema.Number),
+    })
+  )
 )
 
 const holdsOnly = (message: AppUIMessage, types: ReadonlySet<PartType>) =>
