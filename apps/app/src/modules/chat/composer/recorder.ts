@@ -1,11 +1,31 @@
 import { DICTATION } from '@tamery/ai/limits'
+import { Cause, Effect } from 'effect'
 import { toast } from 'sonner'
+
+interface Session {
+  kept: boolean
+  media: MediaRecorder | null
+}
 
 const stopRecording = (media: MediaRecorder) => {
   if (media.state === 'recording') {
     media.stop()
   }
 }
+
+const toastUnusable = (error: unknown) =>
+  Effect.sync(() => {
+    const isMissing =
+      error instanceof DOMException && error.name === 'NotFoundError'
+    toast.error(
+      isMissing ? 'No microphone found' : "Tamery can't use the microphone",
+      {
+        description: isMissing
+          ? 'Connect a microphone, then try again.'
+          : 'Allow microphone access for Tamery, then try again.',
+      }
+    )
+  })
 
 export const createRecorder = ({
   onRecorded,
@@ -14,7 +34,7 @@ export const createRecorder = ({
   onRecorded: (recording: Blob) => void
   onRecording: (isRecording: boolean) => void
 }) => {
-  let session: { kept: boolean; media?: MediaRecorder } | null = null
+  let session: Session | null = null
 
   const stop = () => {
     if (session?.media) {
@@ -24,58 +44,58 @@ export const createRecorder = ({
     }
   }
 
-  const start = async (onStart?: () => void) => {
-    const current: { kept: boolean; media?: MediaRecorder } = { kept: true }
-    session = current
-    let isMissing = false
-    const stream = await navigator.mediaDevices
-      .getUserMedia({ audio: true })
-      .catch((error: unknown) => {
-        isMissing =
-          error instanceof DOMException && error.name === 'NotFoundError'
-        return null
-      })
-    if (session !== current) {
-      for (const track of stream?.getTracks() ?? []) {
-        track.stop()
-      }
-      return
-    }
-    if (!stream) {
-      session = null
-      toast.error(
-        isMissing ? 'No microphone found' : "Tamery can't use the microphone",
-        {
-          description: isMissing
-            ? 'Connect a microphone, then try again.'
-            : 'Allow microphone access for Tamery, then try again.',
+  // WARN(race): A toggle or cancel while the microphone is pending replaces the session, so the late stream is released unused.
+  const start = Effect.fn(function* start(
+    current: Session,
+    onStart?: () => void
+  ) {
+    yield* Effect.acquireUseRelease(
+      Effect.tryPromise({
+        catch: (error) => error,
+        try: () => navigator.mediaDevices.getUserMedia({ audio: true }),
+      }),
+      (stream) =>
+        session === current
+          ? Effect.callback<void, unknown>((resume) => {
+              const media = new MediaRecorder(stream)
+              const chunks: Blob[] = []
+              const limit = setTimeout(
+                () => stopRecording(media),
+                DICTATION.seconds * 1000
+              )
+              media.addEventListener('dataavailable', (event) =>
+                chunks.push(event.data)
+              )
+              media.addEventListener('stop', () => {
+                clearTimeout(limit)
+                session = null
+                onRecording(false)
+                if (current.kept) {
+                  onRecorded(new Blob(chunks, { type: media.mimeType }))
+                }
+                resume(Effect.void)
+              })
+              media.start()
+              current.media = media
+              onRecording(true)
+              onStart?.()
+            })
+          : Effect.void,
+      (stream) =>
+        Effect.sync(() => {
+          for (const track of stream.getTracks()) {
+            track.stop()
+          }
+        })
+    ).pipe(
+      Effect.catchCause((cause) => {
+        if (session === current) {
+          session = null
         }
-      )
-      return
-    }
-    const media = new MediaRecorder(stream)
-    const chunks: Blob[] = []
-    const limit = setTimeout(
-      () => stopRecording(media),
-      DICTATION.seconds * 1000
+        return toastUnusable(Cause.squash(cause))
+      })
     )
-    media.addEventListener('dataavailable', (event) => chunks.push(event.data))
-    media.addEventListener('stop', () => {
-      clearTimeout(limit)
-      for (const track of stream.getTracks()) {
-        track.stop()
-      }
-      session = null
-      onRecording(false)
-      if (current.kept) {
-        onRecorded(new Blob(chunks, { type: media.mimeType }))
-      }
-    })
-    current.media = media
-    media.start()
-    onRecording(true)
-    onStart?.()
-  }
+  })
 
   return {
     cancel: () => {
@@ -89,7 +109,9 @@ export const createRecorder = ({
         stop()
         return false
       }
-      void start(onStart)
+      const current: Session = { kept: true, media: null }
+      session = current
+      void Effect.runPromise(start(current, onStart))
       return true
     },
   }
