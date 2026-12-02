@@ -1,3 +1,5 @@
+import { Effect } from 'effect'
+
 import { getCollections, mutateOffline } from '~/core/collections'
 import { removeTabs } from '~/core/tabs/actions'
 import type { AiProvider } from '~/core/user/ai-providers'
@@ -35,12 +37,16 @@ export const chatActions = {
       })
     )
   },
-  pinProvider: (chatId: string, provider: AiProvider, pinned: boolean) => {
-    posthog.capture('ai_chat_provider_pinned', { kind: provider.kind, pinned })
-    chatProviderPinsValue.set(({ [chatId]: _, ...pins }) =>
-      pinned ? { ...pins, [chatId]: provider.id } : pins
-    )
-  },
+  pinProvider: (chatId: string, provider: AiProvider | null) =>
+    Effect.sync(() => {
+      posthog.capture('ai_chat_provider_pinned', {
+        kind: provider?.kind ?? null,
+        pinned: !!provider,
+      })
+      chatProviderPinsValue.set(({ [chatId]: _, ...pins }) =>
+        provider ? { ...pins, [chatId]: provider.id } : pins
+      )
+    }),
   togglePin: (chatId: string, pinned: boolean) => {
     posthog.capture('ai_chat_pinned', { pinned })
     mutateOffline(() =>

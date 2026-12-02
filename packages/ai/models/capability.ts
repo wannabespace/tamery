@@ -3,7 +3,7 @@ import { Effect, Option, Schema } from 'effect'
 import { memoize } from 'memoza'
 
 import { chatModels } from './list'
-import { dailyCache, FETCH_TIMEOUT_MS } from './price'
+import { dailyCache, FETCH_TIMEOUT_MS, LISTING_TIMEOUT_MS } from './price'
 
 export const ECI_URL = 'https://epoch.ai/data/eci_scores.csv'
 
@@ -42,15 +42,17 @@ export const fetchCapabilities = memoize(async () => {
   return scores
 }, dailyCache('Epoch AI scores'))
 
-export const getModelCapability = Effect.fn(function* getModelCapability(
-  modelId: string
-) {
-  const model = chatModels.find(({ id }) => id === modelId)
-  if (!model || !('eci' in model)) {
-    return null
-  }
-  const scores = yield* Effect.tryPromise(() => fetchCapabilities()).pipe(
-    Effect.orElseSucceed(() => null)
+const capabilities = Effect.tryPromise(() => fetchCapabilities()).pipe(
+  Effect.orElseSucceed(() => null)
+)
+
+export const getModelCapabilities = Effect.fn(function* getModelCapabilities() {
+  const scores = yield* capabilities.pipe(
+    Effect.timeoutOption(LISTING_TIMEOUT_MS),
+    Effect.map(Option.getOrNull)
   )
-  return scores?.get(model.eci) ?? null
+  return (modelId: string) => {
+    const model = chatModels.find(({ id }) => id === modelId)
+    return (model && 'eci' in model ? scores?.get(model.eci) : null) ?? null
+  }
 })

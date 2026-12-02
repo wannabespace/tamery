@@ -3,7 +3,7 @@ import { afterAll, afterEach, expect, it, spyOn } from 'bun:test'
 import { Effect } from 'effect'
 import { clearMemoizeCache } from 'memoza'
 
-import { fetchCapabilities, getModelCapability } from './capability'
+import { fetchCapabilities, getModelCapabilities } from './capability'
 import { chatModels } from './list'
 
 const RECORDED = `Model,Display name,eci,eci_ci_low,eci_ci_high,date,Organization,Country (of organization),Model accessibility,Accessibility group,model_versions
@@ -51,7 +51,8 @@ afterAll(() => {
   fetchSpy.mockRestore()
 })
 
-const capabilityOf = (id: string) => Effect.runPromise(getModelCapability(id))
+const capabilityOf = async (id: string) =>
+  (await Effect.runPromise(getModelCapabilities()))(id)
 
 it('every mapped model names a row of the recorded Epoch AI sheet', async () => {
   const scores = await fetchCapabilities()

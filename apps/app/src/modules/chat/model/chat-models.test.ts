@@ -29,7 +29,7 @@ mock.module('../stores', () => ({
 mock.module('~/lib/orpc', () => ({ orpc: {} }))
 mock.module('../agent/agents', () => ({ agentsQuery: {} }))
 
-const { byCapability, migrateStoredPicks } = await import('./chat-models')
+const { migrateStoredPicks } = await import('./chat-models')
 
 const models = [
   { id: 'anthropic/claude-opus-5.5', series: 'anthropic/claude-opus' },
@@ -51,24 +51,4 @@ test('a pick no series matches stays, so the menu reads Model unavailable', () =
   Effect.runSync(migrateStoredPicks(models))
 
   expect(chatModelValue.get()).toBe('openai/gpt-6-retired')
-})
-
-test('the strongest order ranks scored models highest first, then unscored ones by tier in list order', () => {
-  expect(
-    byCapability([
-      { capability: null, name: 'fast', tier: 'fast' },
-      { capability: 160, name: 'weaker', tier: 'flagship' },
-      { capability: null, name: 'flagship', tier: 'flagship' },
-      { capability: 170, name: 'strongest', tier: 'balanced' },
-      { capability: null, name: 'balanced', tier: 'balanced' },
-      { capability: null, name: 'second flagship', tier: 'flagship' },
-    ]).map(({ name }) => name)
-  ).toEqual([
-    'strongest',
-    'weaker',
-    'flagship',
-    'second flagship',
-    'balanced',
-    'fast',
-  ])
 })

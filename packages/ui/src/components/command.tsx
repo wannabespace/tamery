@@ -22,8 +22,7 @@ import * as React from 'react'
 export { Command as CommandPrimitive, defaultFilter } from 'cmdk'
 
 const commandVariants = {
-  dialog:
-    'text-popover-foreground -mx-2 w-auto rounded-xl **:data-[slot=command-group]:px-0 **:data-[slot=command-group]:first:pt-0 **:data-[slot=command-input-wrapper]:px-2 **:data-[slot=command-input-wrapper]:pt-0',
+  block: 'bg-popover text-popover-foreground ring-foreground/4 rounded-xl ring',
   flat: 'text-foreground **:data-[slot=command-item]:font-normal',
   popup: 'bg-popover text-popover-foreground rounded-xl',
   transparent: 'text-popover-foreground rounded-xl',
@@ -122,7 +121,19 @@ export const CommandInput = ({
           className="size-4 shrink-0 opacity-50"
         />
       </InputGroupAddon>
-      {end && <InputGroupAddon align="inline-end">{end}</InputGroupAddon>}
+      {end && (
+        <InputGroupAddon
+          align="inline-end"
+          onKeyDown={(event) => {
+            // WARN(engine): Command's root takes bubbling keys as list keys (Enter selects a row), React bubbles them out of the addon's portals too; Escape still dismisses.
+            if (event.key !== 'Escape') {
+              event.stopPropagation()
+            }
+          }}
+        >
+          {end}
+        </InputGroupAddon>
+      )}
     </InputGroup>
   </div>
 )

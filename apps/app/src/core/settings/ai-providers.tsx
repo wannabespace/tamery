@@ -151,6 +151,7 @@ export const ProvidersSettings = () => {
                       index === order.length - 1 ||
                       isAgent(order[index + 1]) !== isAgent(id)
                     }
+                    isOnly={order.length === 1}
                     isLocal={agents.some(
                       (agent) => agent.id === provider.agentId
                     )}
@@ -209,7 +210,7 @@ export const ProvidersSettings = () => {
       </SettingsGroup>
       <ReplaceKeyDialog kind={replacing} onClose={() => setReplacing(null)} />
       <AddProviderDialog
-        open={isAdding || isAddAsked}
+        open={isAdding || (isAddAsked && canAdd)}
         choices={choices}
         finalFocus={() =>
           opener.current?.isConnected

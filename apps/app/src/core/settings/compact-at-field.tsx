@@ -70,6 +70,7 @@ export const CompactAtField = ({
         placeholder={placeholder}
         spellCheck={false}
         autoComplete="off"
+        disabled={max === undefined}
         value={text}
         onChange={(event) => {
           setText(event.target.value)
@@ -83,9 +84,11 @@ export const CompactAtField = ({
       <InputGroupAddon align="inline-end">
         {error && <FieldError>{error}</FieldError>}
         <InputGroupText>
-          {!error && value !== null && formatTokens(value) !== text.trim()
-            ? `= ${formatTokens(value)} tokens`
-            : 'tokens'}
+          {!error && value !== null && formatTokens(value) !== text.trim() ? (
+            <span data-mask>= {formatTokens(value)} tokens</span>
+          ) : (
+            'tokens'
+          )}
         </InputGroupText>
       </InputGroupAddon>
     </InputGroup>

@@ -24,12 +24,17 @@ const read = mock(() =>
 
 const UNPREPARED = 'insert into a values (1); insert into b values (2)'
 const UNPREPARED_ERROR = 'Run one statement at a time.'
+const LOCKED = "update orders set status = 'paid' where id = 7"
 mock.module('~/core/agent/database', () => ({
   agentDatabase: {
-    prepareRead: () => Effect.succeed({ run: Effect.promise(read) }),
-    prepareWrite: ({ statement }: { statement: string }) =>
+    checkWrite: ({ statement }: { statement: string }) =>
       statement === UNPREPARED
         ? Effect.fail(new Error(UNPREPARED_ERROR))
+        : Effect.void,
+    prepareRead: () => Effect.succeed({ run: Effect.promise(read) }),
+    prepareWrite: ({ statement }: { statement: string }) =>
+      statement === UNPREPARED || statement === LOCKED
+        ? Effect.fail(new Error('The keychain is locked.'))
         : Effect.succeed({ run: Effect.promise(write) }),
   },
 }))
@@ -267,6 +272,28 @@ test('a change that cannot be prepared fails at once, so the agent hears why wit
     errorText: UNPREPARED_ERROR,
     state: 'output-error',
     toolCallId: 'unprepared',
+  })
+})
+
+test('a change whose connection cannot open here stays for Run in another window', async () => {
+  claimToolCall.mockClear()
+  const { chat, sent } = createChat([
+    step({
+      input: { ...target, statement: LOCKED },
+      toolCallId: 'locked',
+      toolName: 'execute',
+      type: 'tool-input-available',
+    }),
+  ])
+
+  await chat.sendMessage({ text: 'Mark order 7 paid' })
+  await Bun.sleep(10)
+
+  expect(claimToolCall).not.toHaveBeenCalled()
+  expect(sent).toHaveLength(1)
+  expect(chat.messages.at(-1)?.parts.at(-1)).toMatchObject({
+    state: 'input-available',
+    toolCallId: 'locked',
   })
 })
 

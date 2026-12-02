@@ -1,4 +1,3 @@
-import type { ChatModelTier } from '@tamery/ai/models/settings'
 import { useQuery } from '@tanstack/react-query'
 import { Effect } from 'effect'
 
@@ -47,16 +46,3 @@ export const migrateStoredPicks = (models: readonly CatalogRow[]) =>
       )
     )
   })
-
-const TIERS: ChatModelTier[] = ['flagship', 'balanced', 'fast']
-
-export const byCapability = <
-  T extends { capability: number | null; tier: ChatModelTier },
->(
-  models: readonly T[]
-) =>
-  models.toSorted(
-    (a, b) =>
-      (b.capability ?? -Infinity) - (a.capability ?? -Infinity) ||
-      TIERS.indexOf(a.tier) - TIERS.indexOf(b.tier)
-  )

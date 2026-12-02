@@ -38,8 +38,7 @@ export const checkOrUpgrade = (...args: Parameters<typeof permix.check>) => {
 
   setIsSubscriptionDialogOpen(
     true,
-    typeof path === 'string' ? (UPGRADE_HINTS[path] ?? null) : null,
-    { offerAiProvider: path === 'ai.chat.use' }
+    typeof path === 'string' ? (UPGRADE_HINTS[path] ?? null) : null
   )
 
   return false

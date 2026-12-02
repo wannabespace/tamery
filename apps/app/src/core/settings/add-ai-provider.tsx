@@ -258,12 +258,13 @@ export const AddProviderDialog = ({
                   loop
                   label="Providers"
                   shouldFilter={false}
-                  variant="dialog"
+                  variant="block"
                   value={value}
                   onValueChange={setHighlighted}
                 >
                   <CommandInput
                     autoFocus
+                    variant="flat"
                     placeholder="Search providers"
                     value={search}
                     onValueChange={setSearch}

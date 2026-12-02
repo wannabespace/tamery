@@ -50,4 +50,15 @@ const AlertAction = ({ className, ...props }: React.ComponentProps<'div'>) => (
   />
 )
 
-export { Alert, AlertAction, AlertDescription, AlertTitle }
+const AlertFooter = ({ className, ...props }: React.ComponentProps<'div'>) => (
+  <div
+    data-slot="alert-footer"
+    className={cn(
+      'mt-1.5 flex flex-wrap gap-1.5 group-has-[>svg]/alert:col-start-2',
+      className
+    )}
+    {...props}
+  />
+)
+
+export { Alert, AlertAction, AlertDescription, AlertFooter, AlertTitle }

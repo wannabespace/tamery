@@ -22,7 +22,7 @@ import { runtime } from '~/lib/runtime'
 
 import { autoApprove } from '../approval/auto-approval'
 import { runSql, getStatement } from '../composer/sql-run'
-import { getKeptParts } from '../mentions/mention-label'
+import { getKeptParts, withoutRepicked } from '../mentions/mention-label'
 import type { PromptMention } from '../mentions/prompt-mentions'
 import type { QueuedMessage } from '../stores'
 import { chatQueueStore } from '../stores'
@@ -283,7 +283,6 @@ export const useChatSession = ({
       posthog.capture('ai_chat_message_edited')
       setReplacedIds(displayMessages.slice(index + 1).map(({ id }) => id))
       const kept = getKeptParts(original.parts, text)
-      const parts = [{ text, type: 'text' as const }, ...kept]
       const fresh = mentions.filter(
         (mention) =>
           !kept.some((part) => {
@@ -330,7 +329,11 @@ export const useChatSession = ({
       }
       await sendMessage({
         messageId,
-        parts: [...parts, ...added],
+        parts: [
+          { text, type: 'text' },
+          ...withoutRepicked(kept, added),
+          ...added,
+        ],
         role: 'user',
       })
     },

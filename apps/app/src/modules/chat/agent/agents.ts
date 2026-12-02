@@ -1,5 +1,5 @@
 import type { AgentFamily } from '@tamery/shared/ai-provider'
-import { queryOptions } from '@tanstack/react-query'
+import { queryOptions, useQuery } from '@tanstack/react-query'
 import { Effect } from 'effect'
 
 import { orpc } from '~/lib/orpc'
@@ -19,6 +19,25 @@ export const agentsQuery = queryOptions({
   queryFn: () => window.electron?.acp.agents() ?? Promise.resolve([]),
   queryKey: ['acp', 'agents'],
 })
+
+export const useLocalAgentIds = (
+  aiProviders: readonly { enabled: boolean; kind: string }[]
+) => {
+  const needsAgents = aiProviders.some(
+    ({ enabled, kind }) => enabled && kind === 'agent'
+  )
+  const { data, isError } = useQuery({
+    ...agentsQuery,
+    enabled: !!window.electron && needsAgents,
+  })
+  if (!window.electron) {
+    return null
+  }
+  if (!needsAgents) {
+    return []
+  }
+  return data?.map(({ id }) => id) ?? (isError ? [] : undefined)
+}
 
 export const agentLimitsQuery = (agentId: string) =>
   queryOptions({

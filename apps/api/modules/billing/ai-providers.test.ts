@@ -125,14 +125,20 @@ const ids = async () => {
   return rows.map(({ id }) => id)
 }
 
-const payer = async () => {
-  const payFor = await run(
-    aiProviders.payFor({
-      aiProviders: await run(aiProviders.enabled(userId)),
-      subscription: null as never,
-      user: { id: userId },
-    })
+const payerFor = async (pinnedId?: string) =>
+  run(
+    aiProviders.payFor(
+      {
+        aiProviders: await run(aiProviders.enabled(userId)),
+        subscription: null as never,
+        user: { id: userId },
+      },
+      pinnedId
+    )
   )
+
+const payer = async () => {
+  const payFor = await payerFor()
   if (!payFor) {
     throw new Error('no payer')
   }
@@ -250,6 +256,19 @@ test('credits that cannot pay leave Tamery out of every payer', async () => {
   const { providers } = await payer()
 
   expect(providers.map(({ kind }) => kind)).toEqual(['openai'])
+})
+
+test('a chat pinned to one provider pays with it alone, and with nobody when it cannot pay or is gone', async () => {
+  await add('openai')
+  await add('anthropic')
+  const [openai, , tamery] = await ids()
+
+  const pinned = await payerFor(openai)
+  creditsOn = false
+
+  expect(pinned?.providers.map(({ kind }) => kind)).toEqual(['openai'])
+  expect(await payerFor(tamery)).toBeNull()
+  expect(await payerFor(v7())).toBeNull()
 })
 
 test('the migration copies keys in order and keeps credits on only for users with no enabled key', async () => {

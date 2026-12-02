@@ -34,13 +34,18 @@ import { Effect } from 'effect'
 import { useEffect, useRef, useState } from 'react'
 import { useSubscription } from 'seitu/react'
 
-import { aiProvidersQueryOptions } from '~/core/user/ai-providers'
+import {
+  aiProvidersQueryOptions,
+  getProviderChoices,
+} from '~/core/user/ai-providers'
 import { posthog } from '~/lib/posthog'
 import { ActionItem, ListEmpty } from '~/modules/runner/components/popover-list'
 
+import { useLocalAgentIds } from '../agent/agents'
 import { chatActions } from '../list/chat-actions'
-import type { ChatModelOptions, ChatModelSort } from '../stores'
+import type { ChatModelOptions } from '../stores'
 import {
+  CHAT_MODEL_SORTS,
   chatModelOptionsValue,
   chatModelSortValue,
   chatModelValue,
@@ -49,18 +54,12 @@ import {
   modelPickerOpenStore,
   recentChatModelsValue,
 } from '../stores'
-import { byCapability, migrateStoredPicks, useChatModels } from './chat-models'
+import { migrateStoredPicks, useChatModels } from './chat-models'
 import { CONTROLS, EFFORT_LABELS, ModelOptions } from './model-options'
 import { ModelPickerLabel } from './model-picker-label'
+import { modelGroups, SORTS } from './model-sort'
 
 const RECENT_LIMIT = 4
-
-const SORTS = {
-  company: { description: 'Low cost first, then by company', label: 'Company' },
-  price: { description: 'Cheapest first', label: 'Price' },
-  strongest: { description: 'Most capable first', label: 'Strongest' },
-  newest: { description: 'Latest releases first', label: 'Newest' },
-} satisfies Record<ChatModelSort, unknown>
 
 const matchesName = (value: string, search: string, keywords?: string[]) =>
   matchesSearch(search, [value, ...(keywords ?? [])].join(' ')) ? 1 : 0
@@ -100,6 +99,7 @@ export const ModelPicker = ({ chatId }: { chatId: string }) => {
     }
   }, [data])
   const { data: providers = [] } = useQuery(aiProvidersQueryOptions)
+  const localAgentIds = useLocalAgentIds(providers)
   const pinned = getPinnedProvider(
     providers,
     chatId,
@@ -121,8 +121,6 @@ export const ModelPicker = ({ chatId }: { chatId: string }) => {
       (model) => model.available && (!pinned || servesModel(pinned, model))
     ) ?? []
   const current = models.find(({ series }) => series === picked)
-  const viaOf = (model: (typeof models)[number] | undefined) =>
-    pinned ?? providers.find(({ id }) => id === model?.via)
   const recent = recentSeries.flatMap(
     (series) => models.find((model) => model.series === series) ?? []
   )
@@ -138,67 +136,7 @@ export const ModelPicker = ({ chatId }: { chatId: string }) => {
   const active = highlighted || currentRow || AUTO_MODEL
   const activeModel =
     recentRows.get(active) ?? models.find((model) => model.series === active)
-  const cheap = models.filter((model) => model.cheap)
-  const total = (model: (typeof models)[number]) =>
-    model.price ? model.price.input + model.price.output : Infinity
-  const sorted = {
-    company: [
-      { heading: 'Low cost', key: 'cheap', list: cheap, showIcon: true },
-      ...[
-        ...new Set(
-          models.filter((model) => !model.cheap).map((model) => model.provider)
-        ),
-      ].map((provider) => ({
-        heading: (
-          <span className="flex items-center gap-1.5">
-            <AiProviderIcon provider={provider} className="size-3.5" />
-            {provider}
-          </span>
-        ),
-        key: provider,
-        list: models.filter(
-          (model) => !model.cheap && model.provider === provider
-        ),
-        showIcon: false,
-      })),
-    ],
-    strongest: [
-      {
-        heading: (
-          <span className="flex justify-between gap-2">
-            Most capable first
-            <a
-              href="https://epoch.ai/eci"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Ranking: Epoch AI
-            </a>
-          </span>
-        ),
-        key: 'strongest',
-        list: byCapability(models),
-        showIcon: true,
-      },
-    ],
-    newest: [
-      {
-        heading: 'Newest first',
-        key: 'newest',
-        list: models.toSorted((a, b) => (b.created ?? 0) - (a.created ?? 0)),
-        showIcon: true,
-      },
-    ],
-    price: [
-      {
-        heading: 'Cheapest first',
-        key: 'price',
-        list: models.toSorted((a, b) => total(a) - total(b)),
-        showIcon: true,
-      },
-    ],
-  }
-  const groups = sorted[sort].filter(({ list }) => list.length > 0)
+  const groups = modelGroups(models, sort).filter(({ list }) => list.length > 0)
 
   const optionsOf = (model: (typeof models)[number]) => {
     const stored = allOptions[model.series]
@@ -287,22 +225,31 @@ export const ModelPicker = ({ chatId }: { chatId: string }) => {
         <ModelPickerLabel
           isUnavailable={isUnavailable}
           model={current}
-          via={viaOf(current)}
-          isPinned={!!pinned}
+          pinned={pinned}
         />
         <HugeiconsIcon icon={ArrowDown01Icon} strokeWidth={2} />
       </PopoverTrigger>
-      <PopoverContent side="top" align="start" padding="none" className="w-96">
+      <PopoverContent
+        side="top"
+        align="start"
+        padding="none"
+        className="w-80 md:w-96"
+      >
         <Command
           loop
           filter={matchesName}
           value={active}
           onValueChange={setHighlighted}
           onKeyDown={(event) => {
-            const caretAtEnd =
-              !(event.target instanceof HTMLInputElement) ||
-              event.target.selectionStart === event.target.value.length
-            if (event.key === 'ArrowRight' && activeModel && caretAtEnd) {
+            const input = searchRef.current
+            if (event.target !== input) {
+              return
+            }
+            if (
+              event.key === 'ArrowRight' &&
+              activeModel &&
+              input.selectionStart === input.value.length
+            ) {
               event.preventDefault()
               optionsRef.current?.querySelector<HTMLElement>(CONTROLS)?.focus()
             } else if (
@@ -330,7 +277,12 @@ export const ModelPicker = ({ chatId }: { chatId: string }) => {
             end={
               <DropdownMenu>
                 <DropdownMenuTrigger
-                  render={<InputGroupButton variant="ghost-muted" />}
+                  render={
+                    <InputGroupButton
+                      variant="ghost-muted"
+                      aria-label={`Sort models: ${SORTS[sort].label}`}
+                    />
+                  }
                 >
                   <HugeiconsIcon icon={ArrowUpDownIcon} strokeWidth={2} />
                   {SORTS[sort].label}
@@ -342,7 +294,13 @@ export const ModelPicker = ({ chatId }: { chatId: string }) => {
                 >
                   <DropdownMenuRadioGroup
                     value={sort}
-                    onValueChange={(next: ChatModelSort) => {
+                    onValueChange={(value) => {
+                      const next = CHAT_MODEL_SORTS.find(
+                        (option) => option === value
+                      )
+                      if (!next || next === sort) {
+                        return
+                      }
                       chatModelSortValue.set(next)
                       posthog.capture('ai_chat_model_sort_changed', {
                         sort: next,
@@ -408,8 +366,34 @@ export const ModelPicker = ({ chatId }: { chatId: string }) => {
                 ))}
               </CommandGroup>
             )}
-            {groups.map(({ heading, key, list, showIcon }) => (
-              <CommandGroup key={key} heading={heading}>
+            {groups.map(({ heading, key, list, provider }) => (
+              <CommandGroup
+                key={key}
+                heading={
+                  provider ? (
+                    <span className="flex items-center gap-1.5">
+                      <AiProviderIcon
+                        provider={provider}
+                        className="size-3.5"
+                      />
+                      {heading}
+                    </span>
+                  ) : (
+                    <span className="flex justify-between gap-2">
+                      {heading}
+                      {key === 'strongest' && (
+                        <a
+                          href="https://epoch.ai/eci"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          Ranking: Epoch AI
+                        </a>
+                      )}
+                    </span>
+                  )
+                }
+              >
                 {list.map((model) => (
                   <CommandItem
                     key={model.series}
@@ -419,7 +403,7 @@ export const ModelPicker = ({ chatId }: { chatId: string }) => {
                     data-checked={model.series === current?.series}
                     onSelect={() => select(model.series)}
                   >
-                    {showIcon && <AiProviderIcon provider={model.provider} />}
+                    {!provider && <AiProviderIcon provider={model.provider} />}
                     {modelRow(model)}
                   </CommandItem>
                 ))}
@@ -456,14 +440,30 @@ export const ModelPicker = ({ chatId }: { chatId: string }) => {
             {activeModel && (
               <ModelOptions
                 ref={optionsRef}
+                automatic={providers.find(({ id }) => id === activeModel.via)}
+                choices={
+                  localAgentIds === undefined
+                    ? []
+                    : getProviderChoices(
+                        providers,
+                        activeModel,
+                        localAgentIds,
+                        pinned
+                      )
+                }
                 efforts={activeModel.efforts}
                 options={optionsOf(activeModel)}
+                pinned={pinned}
                 price={activeModel.price}
-                via={viaOf(activeModel)}
-                isPinned={!!pinned}
-                onPin={(provider, next) =>
-                  chatActions.pinProvider(chatId, provider, next)
-                }
+                onPin={(provider) => {
+                  Effect.runSync(chatActions.pinProvider(chatId, provider))
+                  if (provider && activeModel.series !== picked) {
+                    choose(activeModel.series)
+                    posthog.capture('ai_chat_model_changed', {
+                      series: activeModel.series,
+                    })
+                  }
+                }}
                 onChange={(option) => setOption(activeModel.series, option)}
                 onLeave={() => searchRef.current?.focus()}
               />

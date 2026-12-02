@@ -24,6 +24,7 @@ Ask for what you need by the entry's name, for example "add a payment with my Ca
 - On **Run**, Tamery fetches the value and puts it into the statement as a quoted value just before the statement goes to the database. The statement on the card, in the chat and in the query log keeps `{{safe:Card}}`.
 - The agent gets back only the result's column names, row count and affected rows, never its rows, so it cannot read the value even in a changed form, such as base64. When the statement fails, the agent learns only that it failed: the error, which could quote a changed value, shows on the card for you. You see the rows on the card in the window where you ran it; elsewhere, and after a reload, the card shows the row count.
 - Wherever the value comes back to you, in the result, an error or the query log, it reads `[safe:Card]` instead.
+- A statement you run yourself with `!` in the chat shows its rows to the agent, but each value reads `[safe:Card]` there, also in its error and on its card after a reload. The agent reads every earlier message, result and summary of the chat the same way, including those from before you added or replaced the entry.
 - On a connection that runs in the Cloud, the statement with the value passes through Tamery's query proxy on its way to the database. The proxy never logs a statement or its error.
 
 Only the Tamery chat uses safe storage. Agents connected through [MCP](/mcp/overview) cannot.

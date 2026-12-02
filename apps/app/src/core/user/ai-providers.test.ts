@@ -7,7 +7,7 @@ mock.module('~/lib/orpc', () => ({
   orpc: { account: { aiProviders: { list: { queryOptions: () => ({}) } } } },
 }))
 
-const { getChatBlock, getChatWriters, isChatBlockError } =
+const { getChatBlock, getChatWriters, getProviderChoices, isChatBlockError } =
   await import('./ai-providers')
 
 type Row = Parameters<typeof getChatWriters>[0][number]
@@ -48,6 +48,86 @@ test('an agent answers only in the desktop app on its own computer', () => {
   expect(getChatWriters([agent], null)).toEqual([])
   expect(getChatWriters([agent], ['codex'])).toEqual([])
   expect(getChatWriters([agent], ['claude'])).toEqual([agent])
+})
+
+const claude = { provider: 'Anthropic' }
+const claudeCode = row({
+  agentId: 'claude',
+  family: 'Anthropic',
+  id: 'claude-code',
+  kind: 'agent',
+  name: 'Claude Code',
+})
+
+test('a model with fewer than two providers offers no choice', () => {
+  expect(getProviderChoices([], claude, null, undefined)).toEqual([])
+  expect(
+    getProviderChoices([row({ kind: 'endpoint' })], claude, null, undefined)
+  ).toEqual([])
+  expect(getProviderChoices([tamery(null)], claude, null, undefined)).toEqual(
+    []
+  )
+  expect(
+    getProviderChoices(
+      [tamery(null), row({ kind: 'openai' })],
+      claude,
+      null,
+      undefined
+    )
+  ).toEqual([])
+})
+
+test('every provider that can answer the model is a choice, in the user order, failed keys included', () => {
+  const key = row({ id: 'key', kind: 'anthropic', status: 'limited' })
+  const credits = { ...tamery(null), id: 'credits' }
+  expect(getProviderChoices([key, credits], claude, null, undefined)).toEqual([
+    key,
+    credits,
+  ])
+  expect(
+    getProviderChoices(
+      [key, row({ enabled: false, kind: 'openrouter' }), tamery('needs-plan')],
+      claude,
+      null,
+      undefined
+    )
+  ).toEqual([])
+  expect(
+    getProviderChoices([key, tamery('limited')], claude, null, undefined)
+  ).toEqual([])
+})
+
+test('a pin stays a choice while it is the only provider, off or out of credits', () => {
+  const key = row({ id: 'key', kind: 'anthropic' })
+  expect(getProviderChoices([key], claude, null, key)).toEqual([key])
+  const off = row({ enabled: false, id: 'off', kind: 'openrouter' })
+  expect(getProviderChoices([key, off], claude, null, off)).toEqual([key, off])
+  const spent = { ...tamery('limited'), id: 'spent' }
+  expect(getProviderChoices([spent, key], claude, null, spent)).toEqual([
+    spent,
+    key,
+  ])
+})
+
+test('a chat on its agent offers a choice only when another provider runs the model', () => {
+  expect(
+    getProviderChoices([claudeCode], claude, ['claude'], undefined)
+  ).toEqual([])
+  expect(
+    getProviderChoices(
+      [claudeCode, row({ kind: 'openai' })],
+      claude,
+      ['claude'],
+      undefined
+    )
+  ).toEqual([])
+  const openrouter = row({ kind: 'openrouter' })
+  expect(
+    getProviderChoices([claudeCode, openrouter], claude, ['claude'], undefined)
+  ).toEqual([claudeCode, openrouter])
+  expect(
+    getProviderChoices([claudeCode, openrouter], claude, ['codex'], undefined)
+  ).toEqual([])
 })
 
 test('the block names what is missing from the Tamery row', () => {
