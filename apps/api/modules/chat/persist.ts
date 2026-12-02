@@ -30,6 +30,8 @@ const TOOL_OUTPUT_KEYS: ('errorText' | 'output' | 'state')[] = [
 
 const SPOKEN_KEYS = new Set(['data', 'errorText', 'output', 'text'])
 
+const USER_ANSWERED_TOOLS = new Set(['tool-ask_user', 'tool-execute'])
+
 // WARN(security): Only what a part says loses safe storage values: its type, ids and a call's input stay, so the judge reads the statement that runs.
 const redactPart = (part: AppMessagePart, entries: SafeEntry[]) =>
   Object.assign(
@@ -366,6 +368,17 @@ const make = Effect.gen(function* makeChatPersist() {
       )
       for (const value of updated.flat()) {
         partEvents.publish(data.userId, { type: 'update', value })
+      }
+      // WARN(contract): Only the user answers ask_user and execute (Auto skips a stopped turn), so their answer resumes it; a read finishing after Stop does not.
+      if (updates.some(({ part }) => USER_ANSWERED_TOOLS.has(part.type))) {
+        yield* patchMetadata({
+          patch: { stopped: undefined },
+          userId: data.userId,
+          where: and(
+            eq(chatsMessages.chatId, data.chatId),
+            eq(chatsMessages.role, 'user')
+          ),
+        })
       }
       return true
     }),

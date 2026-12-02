@@ -177,6 +177,7 @@ const stop = (messageId?: string) =>
   )
 
 test('a stop before the turn knows its question flags the latest one', async () => {
+  lookups.length = 0
   await stop()
   await stop('asked')
   expect(lookups.map(({ params }) => params)).toEqual([
@@ -376,4 +377,31 @@ test('a window that changes a stored call is refused, so no step runs without it
   expect(await answer({ ...output, toolCallId: 'call-2' })).toBe(true)
   expect(updates).toEqual([])
   expect(await answer(output)).toBe(true)
+})
+
+test('Run or an answer on a stopped turn clears the stop on its question', async () => {
+  updates.length = 0
+  lookups.length = 0
+  locked = [{ id: 'asked', metadata: { stopped: true } }]
+  await answer({ ...call, output: { rows: [] }, state: 'output-available' })
+  locked = []
+
+  expect(updates).toContainEqual({ metadata: { stopped: undefined } })
+  expect(lookups.map(({ params }) => params)).toEqual([['chat', 'user', 1]])
+})
+
+test('a read finishing after Stop leaves the stop in place', async () => {
+  const read = { ...call, toolCallId: 'read-1', type: 'tool-query' }
+  stored.push({ id: 'part-2', order: 1, part: read })
+  updates.length = 0
+  lookups.length = 0
+  locked = [{ id: 'asked', metadata: { stopped: true } }]
+  await answer({ ...read, output: { rows: [] }, state: 'output-available' })
+  locked = []
+  stored.pop()
+
+  expect(updates).toEqual([
+    { part: { ...read, output: { rows: [] }, state: 'output-available' } },
+  ])
+  expect(lookups).toEqual([])
 })

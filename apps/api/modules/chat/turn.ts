@@ -151,7 +151,7 @@ const make = Effect.gen(function* makeChatTurn() {
         const history = yield* persist.loadMessages(owner)
         const last = history.at(-1)
         const question = history.findLast(({ role }) => role === 'user')
-        // WARN(race): A continuation after Stop is refused here too: the window running a tool may send it before the flag reaches it.
+        // WARN(race): A continuation after Stop is refused, as a read may finish late, unless its Run or answer cleared the flag (`persistToolOutputs`).
         if (
           question?.metadata?.stopped ||
           (!data.persistTurn && last?.role !== 'user')
