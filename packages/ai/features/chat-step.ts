@@ -19,7 +19,7 @@ import { v7 } from 'uuid'
 
 import { spawnAgentInput } from '../chat-link-tools'
 import type { AgentBudget } from '../limits'
-import type { AppUIMessage } from '../message'
+import type { AppUIMessage, FailedProvider } from '../message'
 import { isRelayed } from '../message'
 import {
   chatModels,
@@ -194,7 +194,7 @@ export interface ChatStepInput {
   auto?: boolean
   candidates: readonly [ChatCandidate, ...ChatCandidate[]]
   fast?: boolean
-  fellBackFrom?: string[]
+  failedProviders?: FailedProvider[]
   isSubagent?: boolean
   summary?: string
   connection: ChatConnection
@@ -309,7 +309,9 @@ export const streamChatStep = async (data: ChatStepInput) => {
   const fallbacks = rest.map(toAttempt)
   const attempts = [first, ...fallbacks]
   let answering = first.candidate
-  const fellBackFrom = new Set(data.fellBackFrom)
+  const failedProviders = new Map(
+    data.failedProviders?.map((failed) => [failed.name, failed])
+  )
   const candidateOf = (model: unknown) =>
     attempts.find((attempt) => attempt.model === model)?.candidate ??
     first.candidate
@@ -348,7 +350,10 @@ export const streamChatStep = async (data: ChatStepInput) => {
       model: first.model,
       onError: ({ current }) => {
         const failed = candidateOf(current.model)
-        fellBackFrom.add(failed.provider.name)
+        failedProviders.set(failed.provider.name, {
+          name: failed.provider.name,
+          status: getProviderStatus(current.error),
+        })
         data.onProviderFailed?.(failed.provider, current.error)
       },
       onRetry: ({ current }) => {
@@ -376,8 +381,8 @@ export const streamChatStep = async (data: ChatStepInput) => {
               ? chatModelVariations(answering.model).context
               : ENDPOINT_CONTEXT,
             effort: answering.effort,
-            fellBackFrom: [...fellBackFrom].filter(
-              (name) => name !== answering.provider.name
+            failedProviders: [...failedProviders.values()].filter(
+              ({ name }) => name !== answering.provider.name
             ),
             finishedAt: Date.now(),
             model: answering.model ?? undefined,

@@ -1,4 +1,7 @@
-import type { AiProviderKind } from '@tamery/shared/ai-provider'
+import type {
+  AiProviderKind,
+  AiProviderStatus,
+} from '@tamery/shared/ai-provider'
 import type { UIMessage } from 'ai'
 import { isTextUIPart } from 'ai'
 
@@ -11,7 +14,7 @@ export interface AppMessageMetadata {
   context?: number
   contextWindow?: number
   effort?: ChatEffort
-  fellBackFrom?: string[]
+  failedProviders?: FailedProvider[]
   finishedAt?: number
   model?: ChatModelId
   modelName?: string
@@ -21,6 +24,11 @@ export interface AppMessageMetadata {
   stopped?: boolean
   suggestion?: string
   tokens?: number
+}
+
+export interface FailedProvider {
+  name: string
+  status: AiProviderStatus | null
 }
 
 export interface AnsweringProvider {

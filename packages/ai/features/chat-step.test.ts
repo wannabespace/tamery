@@ -81,8 +81,12 @@ mock.module('../models/own-key', () => ({
   chatModelFor: (_id: string, _routing: unknown, key: unknown) =>
     modelOf(typeof key === 'string' ? key : (key as { key: string }).key),
 }))
-const { getCandidatesContext, getProviderStatus, streamChatStep } =
-  await import('./chat-step')
+const {
+  getCandidatesContext,
+  getProviderStatus,
+  streamChatStep,
+  toModelMessages,
+} = await import('./chat-step')
 const { chatModelVariations } = await import('../models/list')
 const { ENDPOINT_CONTEXT } = await import('../models/settings')
 
@@ -223,7 +227,7 @@ describe('fallback', () => {
     expect(result.called).toEqual(['own-openrouter', 'tamery'])
     expect(result.failed).toEqual([['own-openrouter', 'limited']])
     expect(result.message?.metadata).toMatchObject({
-      fellBackFrom: ['own-openrouter'],
+      failedProviders: [{ name: 'own-openrouter', status: 'limited' }],
       provider: { id: 'tamery', kind: 'tamery' },
     })
   })
@@ -321,6 +325,29 @@ describe('fallback', () => {
     expect(getProviderStatus(refused(401))).toBe('invalid')
     expect(getProviderStatus(refused(503))).toBe('unavailable')
   })
+})
+
+test('the providers that failed before an answer never reach the model', async () => {
+  const done: AppUIMessage = {
+    id: 'a1',
+    parts: [{ text: 'Done', type: 'text' }],
+    role: 'assistant',
+  }
+  expect(
+    await toModelMessages([
+      {
+        ...done,
+        metadata: {
+          failedProviders: [{ name: 'Claude Code', status: 'limited' }],
+          provider: {
+            id: 'openrouter',
+            kind: 'openrouter',
+            name: 'OpenRouter',
+          },
+        },
+      },
+    ])
+  ).toEqual(await toModelMessages([done]))
 })
 
 describe('chat step', () => {

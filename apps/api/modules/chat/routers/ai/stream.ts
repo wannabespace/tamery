@@ -152,7 +152,10 @@ export const stream = orpc
         }
         const turnStream = yield* chatTurn.start({
           ...owner,
-          fellBackFrom: failed.map(({ name }) => name),
+          failedProviders: failed.map(({ name }) => ({
+            name,
+            status: 'unavailable' as const,
+          })),
           chat: {
             ...chat,
             compactAt: chat.compactAt ?? context.user.chatCompactAt ?? null,

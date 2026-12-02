@@ -196,7 +196,7 @@ test('a step after a tool call starts with the provider that answered the step b
     {
       id: 'm2',
       metadata: {
-        fellBackFrom: ['Tamery credits'],
+        failedProviders: [{ name: 'Tamery credits', status: 'limited' }],
         provider: {
           id: 'openrouter-row',
           kind: 'openrouter',
@@ -212,7 +212,7 @@ test('a step after a tool call starts with the provider that answered the step b
   expect(start).toHaveBeenCalledWith(
     expect.objectContaining({
       candidates: [candidate(openRouter), candidate(tamery)],
-      fellBackFrom: ['Tamery credits'],
+      failedProviders: [{ name: 'Tamery credits', status: 'limited' }],
     })
   )
 })

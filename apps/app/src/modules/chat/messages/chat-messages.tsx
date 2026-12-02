@@ -9,7 +9,6 @@ import {
   MessageScrollerProvider,
   MessageScrollerViewport,
 } from '@tamery/ui/components/message-scroller'
-import { Separator } from '@tamery/ui/components/separator'
 import { useRef } from 'react'
 
 import { sqlRuns } from '../composer/sql-run'
@@ -18,6 +17,9 @@ import { SqlRunCard } from '../results/statement-part'
 import type { ToolPartActions } from '../tools/chat-tool-types'
 import { AgentParts, hasContent, showsProgress } from './agent-steps'
 import { AnswerActions } from './answer-actions'
+import { getProviderSwitches } from './provider-switch'
+import { ProviderSwitchNotice } from './provider-switch-notice'
+import { TranscriptNotice } from './transcript-notice'
 import { TurnRail } from './turn-rail'
 import { UserMessage } from './user-message'
 
@@ -57,6 +59,7 @@ export const ChatMessages = ({
 }) => {
   const transcriptRef = useRef<HTMLDivElement>(null)
   const last = messages.at(-1)
+  const switches = getProviderSwitches(messages)
   const skipped = onEdit && {
     ran: new Set(
       messages.flatMap((message) =>
@@ -83,6 +86,7 @@ export const ChatMessages = ({
               !(isWorking && message === last) &&
               !hasContent(message.parts) ? null : (
                 <MessageScrollerItem key={message.id} messageId={message.id}>
+                  <ProviderSwitchNotice text={switches.get(message.id)} />
                   {message.role === 'user' ? (
                     <UserTurn
                       message={message}
@@ -137,11 +141,9 @@ export const ChatMessages = ({
                     </Message>
                   )}
                   {message.id === compactedThroughId && message !== last && (
-                    <div className="text-muted-foreground flex items-center gap-3 text-xs">
-                      <Separator className="flex-1" />
+                    <TranscriptNotice>
                       Earlier messages summarized
-                      <Separator className="flex-1" />
-                    </div>
+                    </TranscriptNotice>
                   )}
                 </MessageScrollerItem>
               )
