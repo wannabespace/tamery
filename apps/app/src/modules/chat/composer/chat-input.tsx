@@ -136,7 +136,12 @@ export const ChatInput = ({
   const highlightRef = useRef<HTMLDivElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const confirmRef = useRef<ComponentRef<typeof RunnerAlertDialog>>(null)
+  const runCommand = (command: ChatCommand) => {
+    onCommand(command)
+    setText('')
+  }
   const menu = usePromptMentions({
+    onCommand: runCommand,
     setValue: setText,
     textareaRef,
     value: isSql ? '' : text,
@@ -207,9 +212,8 @@ export const ChatInput = ({
   const submit = (now = false) => {
     const command = isSql ? null : getSlashCommand(text)
     if (command) {
-      onCommand(command)
+      runCommand(command)
       menu.reset()
-      setText('')
       return
     }
     if (!canSend) {
@@ -286,6 +290,11 @@ export const ChatInput = ({
               />
               <ComposerTextarea
                 ref={textareaRef}
+                // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a multi-line message box whose popup is the mention menu
+                role="combobox"
+                aria-autocomplete="list"
+                aria-controls={menu.listId}
+                aria-expanded={menu.isOpen}
                 placeholder={getPlaceholder({
                   isRecording: dictation.isRecording,
                   suggestion,
