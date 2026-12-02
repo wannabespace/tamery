@@ -8,6 +8,7 @@ import {
   machineUnconfirmed,
 } from '@tamery/shared/machine'
 import { redactSecrets } from '@tamery/shared/sanitize-log'
+import { toError } from '@tamery/shared/utils'
 import { Effect, Schema } from 'effect'
 
 import { KeychainRefused, MachineKeyLost, VaultUnreadable } from '../errors'
@@ -38,20 +39,19 @@ const VaultFailureSchema = Schema.Union([
   VaultUnreadable,
 ])
 
-export type VaultFailure = typeof VaultFailureSchema.Type
-
 const isVaultFailure = Schema.is(VaultFailureSchema)
 
+export const toInternalError = (error: unknown) =>
+  new ORPCError('INTERNAL_SERVER_ERROR', {
+    cause: error,
+    message: redactSecrets(toError(error).message),
+  })
+
 export const answerVaultFailures = <A, R>(
-  effect: Effect.Effect<A, VaultFailure | AnyORPCError, R>
+  effect: Effect.Effect<A, typeof VaultFailureSchema.Type | AnyORPCError, R>
 ) =>
   effect.pipe(
     Effect.mapError((failure) =>
-      isVaultFailure(failure)
-        ? new ORPCError('INTERNAL_SERVER_ERROR', {
-            cause: failure,
-            message: redactSecrets(failure.message),
-          })
-        : failure
+      isVaultFailure(failure) ? toInternalError(failure) : failure
     )
   )

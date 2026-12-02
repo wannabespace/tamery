@@ -3,14 +3,12 @@ import { ORPCError } from '@orpc/server'
 import { RPCHandler } from '@orpc/server/fetch'
 import { querySerializer } from '@tamery/query-proxy/serializer'
 import { LOOPBACK_HOST, MACHINE_RPC_PATH } from '@tamery/shared/ports'
-import { redactSecrets } from '@tamery/shared/sanitize-log'
-import { toError } from '@tamery/shared/utils'
 import { Effect } from 'effect'
 import { serve } from 'srvx'
 
 import { env } from '../env'
 import { causedBy, ListenFailed } from '../errors'
-import { answerVaultFailures } from './errors'
+import { answerVaultFailures, toInternalError } from './errors'
 import type { createRouter, MachineServices } from './router'
 
 /** WARN(engine): Bun's maximum, since its 10 s default cuts off any query that runs longer. */
@@ -50,13 +48,7 @@ export const serveMachine = Effect.fn(function* serveMachine({
         try {
           return await next()
         } catch (error) {
-          if (error instanceof ORPCError) {
-            throw error
-          }
-          throw new ORPCError('INTERNAL_SERVER_ERROR', {
-            cause: error,
-            message: redactSecrets(toError(error).message),
-          })
+          throw error instanceof ORPCError ? error : toInternalError(error)
         }
       },
     ],

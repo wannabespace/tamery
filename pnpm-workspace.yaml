@@ -222,4 +222,4 @@ overrides:
   # Collapse esbuild to one version (drizzle-kit asks for ^0.25): it is an optional peer of better-auth, so a second copy splits better-auth/@better-auth/core into two peer variations whose types stop unifying in @tamery/api. It must stay in vite's required ^0.27.0 || ^0.28.0.
   esbuild: ^0.28.2
 patchedDependencies:
-  '@orpc/effect@2.0.0-beta.52': patches/@orpc__effect@2.0.0-beta.52.patch
+  '@orpc/effect': patches/@orpc__effect.patch

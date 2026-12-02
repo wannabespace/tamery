@@ -787,6 +787,22 @@ describe('connections', () => {
     })
   })
 
+  test('an unreadable vault reaches the app as an internal error', async () => {
+    await vault.setConnection(ids.full, sqliteString)
+    fs.writeFileSync(path.join(home, 'machine.key'), 'another-key')
+    try {
+      const error = await createClient(paired.secret)
+        .query.sqlite.execute({ connectionId: ids.full, query: 'select 1' })
+        .catch((error_: unknown) => error_)
+      expect(error).toMatchObject({
+        code: 'INTERNAL_SERVER_ERROR',
+        message: 'Failed to decrypt text',
+      })
+    } finally {
+      fs.writeFileSync(path.join(home, 'machine.key'), 'test-key')
+    }
+  })
+
   test('a connection gone from the account is not found and its saved copy is deleted', async () => {
     await vault.setConnection(ids.gone, sqliteString)
     await expectError(

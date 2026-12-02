@@ -1,5 +1,5 @@
 diff --git a/dist/context.d.ts b/dist/context.d.ts
-index 06a9039e3c40edfd60817ae339c549a31a1cbd04..98fc1fb28295762e8360fdc1e43984eb454e7e44 100644
+index 06a9039e3c40edfd60817ae339c549a31a1cbd04..b341b2d1945caae840d0f1fd7796d2f5fa1646ee 100644
 --- a/dist/context.d.ts
 +++ b/dist/context.d.ts
 @@ -1,5 +1,7 @@
@@ -10,21 +10,12 @@ index 06a9039e3c40edfd60817ae339c549a31a1cbd04..98fc1fb28295762e8360fdc1e43984eb
  /**
   * The options `effect/wrap` receives when wrapping the effect of a `middlewareGen`.
   *
-@@ -32,7 +34,7 @@ export type EffectWrapOptions = EffectWrapMiddlewareOptions | EffectWrapHandlerO
-  *
-  * @see {@link https://orpc.dev/docs/integrations/effect#effect-services | Effect Integration - Effect Services}
-  */
--export interface WithEffectContext<Services> {
-+export interface WithEffectContext<Services, WrapError = never> {
-   /**
-    * A pre-built Effect context providing the services available within this oRPC context.
-    * Automatically provided to any effect that runs under this context.
 @@ -88,8 +90,20 @@ export interface WithEffectContext<Services> {
     * }
     * ```
     */
 -  ["effect/wrap"]?: (<A>(effect: Effect.Effect<A, unknown>, opts: EffectWrapOptions) => Effect.Effect<A, unknown>) | undefined;
-+  ["effect/wrap"]?: (<A>(effect: Effect.Effect<A, WrapError | AnyORPCError>, opts: EffectWrapOptions) => Effect.Effect<A, unknown>) | undefined;
++  ["effect/wrap"]?: (<A>(effect: Effect.Effect<A, AnyORPCError>, opts: EffectWrapOptions) => Effect.Effect<A, unknown>) | undefined;
  }
 +/**
 + * The non-ORPCError failures the context's effect/wrap takes, read from the error type of its effect parameter.
@@ -97,23 +88,25 @@ index 2005f52aa456c06b7f38202967c9a0cb2d303702..975ec822d8afac944b178df5a8c6b9ab
 +export { AnyHandlerGen, AnyMiddlewareGen, EffectClient, EffectClientInternal, EffectHandlerError, EffectSchemaToJsonSchemaConverter, EffectSchemaToJsonSchemaConverterOptions, EffectWrapHandlerOptions, EffectWrapMiddlewareOptions, EffectWrapOptions, HandlerGen, InferEffectServices, InferEffectWrapError, type JsonSchema, MiddlewareGen, MiddlewareGenNext, MiddlewareGenOptions, WithEffectContext, catchORPCError, catchORPCErrorCode, catchORPCErrorCodes, createEffectClient, handlerGen, middlewareGen };
 \ No newline at end of file
 diff --git a/dist/middleware.d.ts b/dist/middleware.d.ts
-index 7d04a03bb03e23a210ae51f74bc349d19b3ba41c..28947cd96b964845aa68739d91311f07fadbb29d 100644
+index 7d04a03bb03e23a210ae51f74bc349d19b3ba41c..874cc0214a2bdba10e99a32509bc7758b5785fd7 100644
 --- a/dist/middleware.d.ts
 +++ b/dist/middleware.d.ts
-@@ -1,10 +1,10 @@
+@@ -1,10 +1,12 @@
 -import { InferEffectServices } from "./context.js";
 +import { EffectHandlerError, InferEffectServices } from "./context.js";
  import { MaybeOptionalOptions } from "@orpc/shared";
++import { AnyORPCError } from "@orpc/client";
  import { Effect } from "effect";
  import { Context as Context$1, Middleware, MiddlewareDone, MiddlewareNextOptions, MiddlewareOptions, MiddlewareResult, ORPCErrorConstructorMap } from "@orpc/server";
  import { ErrorMap } from "@orpc/contract";
  export interface MiddlewareGenNext<TOutput> {
 -  <U extends Context$1 = object>(...rest: MaybeOptionalOptions<MiddlewareNextOptions<U>>): Effect.Effect<MiddlewareResult<U, TOutput>, unknown>;
-+  <U extends Context$1 = object>(...rest: MaybeOptionalOptions<MiddlewareNextOptions<U>>): Effect.Effect<MiddlewareResult<U, TOutput>, never>;
++  /** WARN(contract): Fails with whatever the rest of the chain throws, a squashed defect too; typed as an ORPCError so a middleware that rethrows it compiles. */
++  <U extends Context$1 = object>(...rest: MaybeOptionalOptions<MiddlewareNextOptions<U>>): Effect.Effect<MiddlewareResult<U, TOutput>, AnyORPCError>;
  }
  export interface MiddlewareGenOptions<TInContext extends Context$1, TOutput, TErrorConstructorMap extends ORPCErrorConstructorMap<any>> extends Omit<MiddlewareOptions<TInContext, TOutput, TErrorConstructorMap>, "next"> {
    next: MiddlewareGenNext<TOutput>;
-@@ -21,4 +21,4 @@ export type AnyMiddlewareGen = MiddlewareGen<any, any, any, any, any, any>;
+@@ -21,4 +23,4 @@ export type AnyMiddlewareGen = MiddlewareGen<any, any, any, any, any, any>;
   *
   * @see {@link https://orpc.dev/docs/integrations/effect#effectful-middleware | Effect Integration - Effectful Middleware}
   */

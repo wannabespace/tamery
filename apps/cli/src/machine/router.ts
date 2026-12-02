@@ -1,7 +1,6 @@
 import '@orpc/effect/extensions/effect'
 import '@orpc/effect/extensions/schema'
 import { log } from '@clack/prompts'
-import type { WithEffectContext } from '@orpc/effect'
 import { os } from '@orpc/server'
 import type { RouterClient } from '@orpc/server'
 import { toDriverError } from '@tamery/connection/errors/to-driver-error'
@@ -17,6 +16,7 @@ import {
   machineKey,
 } from '@tamery/shared/machine'
 import { SafeURL } from '@tamery/shared/safe-url'
+import type { Context } from 'effect'
 import { Effect, Result, Schema, SchemaTransformation } from 'effect'
 
 import { Analytics } from '../analytics'
@@ -27,7 +27,7 @@ import { paint } from '../paint'
 import { Updates } from '../update-check'
 import { confinement } from './confinement'
 import { Connections } from './connections'
-import type { VaultFailure } from './errors'
+import type { answerVaultFailures } from './errors'
 import { queryErrors } from './errors'
 import { hostKeys } from './host-keys'
 import { pairings } from './pairings'
@@ -40,12 +40,12 @@ export type MachineServices =
   | QueryServices
   | Updates
 
-const base = os.$context<
-  {
-    authorization: string | null
-    origin: string
-  } & WithEffectContext<MachineServices, VaultFailure>
->()
+const base = os.$context<{
+  authorization: string | null
+  'effect/context': Context.Context<MachineServices>
+  'effect/wrap': typeof answerVaultFailures
+  origin: string
+}>()
 
 const UNNAMED_BROWSER = 'A browser'
 const HEX_64 = /^[\dA-Fa-f]{64}$/u
