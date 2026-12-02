@@ -379,18 +379,7 @@ export const ModelPicker = ({ chatId }: { chatId: string }) => {
                       {heading}
                     </span>
                   ) : (
-                    <span className="flex justify-between gap-2">
-                      {heading}
-                      {key === 'strongest' && (
-                        <a
-                          href="https://epoch.ai/eci"
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          Ranking: Epoch AI
-                        </a>
-                      )}
-                    </span>
+                    heading
                   )
                 }
               >
