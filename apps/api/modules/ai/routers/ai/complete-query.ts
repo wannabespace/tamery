@@ -9,9 +9,14 @@ import { AiUsage, Usage } from '~/modules/billing'
 import { orpc, permissionsMiddleware } from '~/orpc'
 import { BackgroundWork } from '~/platform/background'
 
+import { providerFailed } from '../../provider-failed'
+
 export const completeQuery = orpc
   .use(permissionsMiddleware)
-  .errors({ [AiBudgetSpent.code]: AiBudgetSpent })
+  .errors({
+    [AiBudgetSpent.code]: AiBudgetSpent,
+    INTERNAL_SERVER_ERROR: { message: 'The completion failed. Try again.' },
+  })
   .input(
     Schema.Struct({
       context: Schema.String.check(Schema.isMaxLength(AI_QUERY_LIMITS.context)),
@@ -20,7 +25,7 @@ export const completeQuery = orpc
       type: Schema.Enum(ConnectionType),
     })
   )
-  .effect(function* completeQueryHandler({ context, input, signal }) {
+  .effect(function* completeQueryHandler({ context, errors, input, signal }) {
     const scope = {
       feature: AiFeature.CompleteQuery,
       ownKey: false,
@@ -29,17 +34,19 @@ export const completeQuery = orpc
     const aiUsage = yield* AiUsage
     const background = yield* BackgroundWork
     const usage = yield* Usage
-    return yield* usage.metered(context, 'complete', () =>
-      runCompleteQuery({
-        connectionType: input.type,
-        context: input.context,
-        onUsage: (modelId, modelUsage, providerCost, at) =>
-          background.fork(
-            aiUsage.record(scope, modelId, modelUsage, providerCost, at)
-          ),
-        prefix: input.prefix,
-        signal,
-        suffix: input.suffix,
-      }).pipe(Effect.orDie)
-    )
+    return yield* usage
+      .metered(context, 'complete', () =>
+        runCompleteQuery({
+          connectionType: input.type,
+          context: input.context,
+          onUsage: (modelId, modelUsage, providerCost, at) =>
+            background.fork(
+              aiUsage.record(scope, modelId, modelUsage, providerCost, at)
+            ),
+          prefix: input.prefix,
+          signal,
+          suffix: input.suffix,
+        }).pipe(Effect.orDie)
+      )
+      .pipe(providerFailed('query completion', errors.INTERNAL_SERVER_ERROR))
   })

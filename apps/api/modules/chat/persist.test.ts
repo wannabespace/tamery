@@ -1,6 +1,7 @@
 import { expect, mock, test } from 'bun:test'
 
 import { relations } from '@tamery/db'
+import type { SQL } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/node-postgres'
 import { Effect, Layer, ManagedRuntime } from 'effect'
 
@@ -17,6 +18,7 @@ const stored = [{ id: 'part-1', order: 0, part: call }]
 const updates: unknown[] = []
 const inserted: unknown[] = []
 const lookups: { params: unknown[] }[] = []
+let locked: unknown[] = []
 const publish = mock()
 const row = (id: string) => ({ id, messageId: 'asked' })
 const built = drizzle.mock({ relations })
@@ -42,9 +44,27 @@ const query = {
       },
     }),
   }),
-  select: () => ({
-    from: () => ({
+  select: (columns: Parameters<typeof built.select>[0]) => ({
+    from: (table: Parameters<ReturnType<typeof built.select>['from']>[0]) => ({
       innerJoin: () => ({ where: () => Effect.succeed(stored) }),
+      where: (where: SQL) => ({
+        orderBy: (order: SQL) => ({
+          limit: (limit: number) => ({
+            for: () => {
+              lookups.push(
+                built
+                  .select(columns)
+                  .from(table)
+                  .where(where)
+                  .orderBy(order)
+                  .limit(limit)
+                  .toSQL()
+              )
+              return Effect.succeed(locked)
+            },
+          }),
+        }),
+      }),
     }),
   }),
   update: () => ({
@@ -162,6 +182,22 @@ test('a stop before the turn knows its question flags the latest one', async () 
   expect(lookups.map(({ params }) => params)).toEqual([
     ['chat', 'user', 1],
     ['chat', 'asked', 'user', 1],
+  ])
+})
+
+test('a metadata patch merges into the locked row, keeping what the server wrote', async () => {
+  updates.length = 0
+  locked = [{ id: 'answer', metadata: { rating: 'down', suggestion: 'Next' } }]
+  await Effect.runPromise(
+    chatPersist.patchMetadata({
+      patch: { rating: undefined },
+      userId: 'user',
+      where: undefined,
+    })
+  )
+  locked = []
+  expect(updates).toEqual([
+    { metadata: { rating: undefined, suggestion: 'Next' } },
   ])
 })
 
@@ -328,4 +364,16 @@ test('a summary written before a value was saved reaches the model without it', 
     summary: 'The user paid with [safe:Card].',
     throughMessageId: 'old',
   })
+})
+
+test('a window that changes a stored call is refused, so no step runs without its output', async () => {
+  updates.length = 0
+  const output = { ...call, output: { rows: [] }, state: 'output-available' }
+
+  expect(
+    await answer({ ...output, input: { statement: 'drop table users' } })
+  ).toBe(false)
+  expect(await answer({ ...output, toolCallId: 'call-2' })).toBe(true)
+  expect(updates).toEqual([])
+  expect(await answer(output)).toBe(true)
 })

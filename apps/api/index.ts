@@ -15,7 +15,6 @@ import { cors } from 'hono/cors'
 import { handleAuth } from '~/lib/auth'
 import { Emails } from '~/lib/resend'
 import { shutdown } from '~/lib/shutdown'
-import { encryptChatTitles } from '~/modules/chat/encrypt-titles'
 import { createContext } from '~/orpc/context'
 import { ERROR_STATUS } from '~/orpc/errors'
 import { router } from '~/orpc/routers'
@@ -227,8 +226,6 @@ const app = new Hono<{
   })
   .route('/attachments', attachmentsRouter)
   .route('/health', healthRouter)
-
-await runtime.runPromise(encryptChatTitles)
 
 process.once('SIGTERM', shutdown)
 

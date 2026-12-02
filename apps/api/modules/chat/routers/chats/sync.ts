@@ -1,8 +1,7 @@
-import { chats, chatsSelectSchema } from '@tamery/db/schema'
+import { chats } from '@tamery/db/schema'
 
-import { createSyncOutputSchema, createUserScopedSync } from '~/orpc/lib/sync'
+import { createUserScopedSync } from '~/orpc/lib/sync'
 
-export const sync = createUserScopedSync(
-  chats,
-  createSyncOutputSchema(chatsSelectSchema).array()
-)
+import { chatsOutput } from '../../publishers'
+
+export const sync = createUserScopedSync(chats, chatsOutput.array())

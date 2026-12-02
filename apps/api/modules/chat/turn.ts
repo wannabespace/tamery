@@ -7,27 +7,27 @@ import {
 } from '@tamery/ai/features'
 import type { ChatCandidate } from '@tamery/ai/features'
 import type { AppUIMessage, FailedProvider } from '@tamery/ai/message'
-import type { ChatEffort, ChatProvider, PayingKey } from '@tamery/ai/models'
+import type { ChatEffort, ChatProvider } from '@tamery/ai/models'
 import { AUTO_MODEL, getCompactAt } from '@tamery/ai/models'
 import { logProviderError } from '@tamery/ai/provider-error'
 import { AiFeature } from '@tamery/ai/usage'
 import type { AiProviderStatus } from '@tamery/shared/ai-provider'
 import { PaidCallsBusy } from '@tamery/shared/errors/billing'
 import { ModelUnavailable } from '@tamery/shared/errors/chat'
-import type { TelemetryOptions } from 'ai'
 import { isToolUIPart } from 'ai'
-import { Context, Effect, Layer } from 'effect'
+import { Context, Effect, Exit, Layer } from 'effect'
 
 import { AiProviders, Credits, isTamery } from '~/modules/billing'
 import type { AiPayer } from '~/modules/billing'
 import { BackgroundWork } from '~/platform/background'
+import { Db } from '~/platform/db'
 
 import { Attachments } from './attachments'
 import { ChatCompaction } from './compaction'
 import { ChatPersist } from './persist'
+import { chatsPublisher } from './publishers'
 import type { ChatSession } from './session'
-import { ChatSuggestion } from './suggestion'
-import { ChatTitle } from './title'
+import { storeSuggestion, storeTitle } from './turn-extras'
 
 /** WARN(contract): A step after a tool call starts with the provider that answered the step before, so one answer mixes providers only when that one fails. */
 const continueWith = (
@@ -45,6 +45,9 @@ const continueWith = (
   }
 }
 
+// WARN(race): Under the 300 s setup claim: a setup that outlives it loses the chat to the next request.
+const COMPACTION_TIMEOUT_MS = 120_000
+
 const make = Effect.gen(function* makeChatTurn() {
   const background = yield* BackgroundWork
   const chatStream = yield* ChatStream
@@ -53,25 +56,24 @@ const make = Effect.gen(function* makeChatTurn() {
   const persist = yield* ChatPersist
   const attachments = yield* Attachments
   const compaction = yield* ChatCompaction
-  const titles = yield* ChatTitle
-  const suggestions = yield* ChatSuggestion
+  const db = yield* Db
+  const chatEvents = yield* chatsPublisher
 
   const compactFor = Effect.fn(function* compactFor({
     compactAt,
     ...data
-  }: {
-    chatId: string
+  }: Omit<Parameters<typeof compaction.compact>[0], 'previous' | 'signal'> & {
     compactAt: number
-    history: AppUIMessage[]
-    key: PayingKey
-    telemetry: TelemetryOptions
-    userId: string
   }) {
     const stored = yield* compaction.get(data)
     return data.history.at(-1)?.role === 'user' &&
       needsCompaction(afterCompaction(data.history, stored), compactAt)
       ? yield* compaction
-          .compact({ ...data, previous: stored, signal: null })
+          .compact({
+            ...data,
+            previous: stored,
+            signal: AbortSignal.timeout(COMPACTION_TIMEOUT_MS),
+          })
           .pipe(
             Effect.catchTag(['ProviderFailure', 'ProviderRefused'], (error) =>
               logProviderError('chat compaction', error).pipe(Effect.as(stored))
@@ -81,12 +83,12 @@ const make = Effect.gen(function* makeChatTurn() {
   })
 
   return {
-    start: Effect.fn(function* start(data: {
+    start: Effect.fn(function* start<E = never>(data: {
       chat: Effect.Success<ReturnType<ChatSession['Service']['ensureChat']>>
       chatId: string
       failedProviders?: FailedProvider[]
       payer: AiPayer
-      persistTurn?: Effect.Effect<void>
+      persistTurn?: Effect.Effect<void, E>
       settings: {
         effort?: ChatEffort
         fast?: boolean
@@ -130,13 +132,11 @@ const make = Effect.gen(function* makeChatTurn() {
       })
       const { release, stopped: isStopped } = turn
       let asked: string | undefined
-      const endStopped = Effect.gen(function* endStopped() {
-        yield* release
-        yield* end
-        yield* persist.markStopped({ ...owner, messageId: asked })
-        return null
-      })
-      return yield* Effect.gen(function* setUpTurn() {
+      const markStopped = Effect.suspend(() =>
+        persist.markStopped({ ...owner, messageId: asked })
+      ).pipe(Effect.as(null))
+      // WARN(contract): Null means nothing to stream and is answered with an empty stream; only a lost claim answers null to join the running turn.
+      const stream = yield* Effect.gen(function* setUpTurn() {
         const [lead] = data.payer.providers
         const providers =
           isTamery(lead) && !(yield* holdTamery)
@@ -150,22 +150,25 @@ const make = Effect.gen(function* makeChatTurn() {
         }
         const history = yield* persist.loadMessages(owner)
         const last = history.at(-1)
+        const question = history.findLast(({ role }) => role === 'user')
+        // WARN(race): A continuation after Stop is refused here too: the window running a tool may send it before the flag reaches it.
         if (
-          !data.persistTurn &&
-          (last?.role !== 'user' || last.metadata?.stopped)
+          question?.metadata?.stopped ||
+          (!data.persistTurn && last?.role !== 'user')
         ) {
-          yield* release
-          yield* end
           return null
         }
-        asked = history.findLast((message) => message.role === 'user')?.id
+        asked = question?.id
         if (yield* isStopped) {
-          return yield* endStopped
+          return yield* markStopped
         }
 
         if (!data.chat.title) {
           yield* background.fork(
-            titles.persist({ ...owner, messages: history, payer: data.payer })
+            storeTitle(
+              { chatEvents, db },
+              { ...owner, messages: history, payer: data.payer }
+            )
           )
         }
 
@@ -181,7 +184,7 @@ const make = Effect.gen(function* makeChatTurn() {
           return yield* Effect.fail(new ModelUnavailable())
         }
         if (yield* isStopped) {
-          return yield* endStopped
+          return yield* markStopped
         }
         const continued = continueWith(pick, last, data.failedProviders)
         const [first, ...rest] = yield* holdOpening(continued.candidates)
@@ -208,11 +211,9 @@ const make = Effect.gen(function* makeChatTurn() {
             aiProviders.recordStatus(data.userId, provider.id, status, since)
           )
 
-        const stream = yield* turn.start({
+        const started = yield* turn.start({
           admit: (provider) =>
-            isTamery(provider) && !held
-              ? holdTamery.pipe(Effect.provideContext(services))
-              : Effect.succeed(true),
+            isTamery(provider) && !held ? holdTamery : Effect.succeed(true),
           candidates,
           connection: data.chat.connection,
           failedProviders: continued.failedProviders,
@@ -230,14 +231,16 @@ const make = Effect.gen(function* makeChatTurn() {
               yield* recordStatus(answered, null)
             }
             const lastPart = message.parts.at(-1)
-            const isAnswered = !(lastPart && isToolUIPart(lastPart))
-            if (
-              !data.chat.isSubagent &&
-              !message.metadata?.stopped &&
-              isAnswered
-            ) {
+            if (data.chat.isSubagent || (lastPart && isToolUIPart(lastPart))) {
+              return
+            }
+            const stopped = yield* db.query.chatsMessages.findFirst({
+              columns: { metadata: true },
+              where: { chatId: { eq: data.chatId }, id: { eq: asked } },
+            })
+            if (!stopped?.metadata?.stopped) {
               yield* background.fork(
-                suggestions.persist({
+                storeSuggestion(persist, {
                   ...owner,
                   history,
                   message,
@@ -259,8 +262,15 @@ const make = Effect.gen(function* makeChatTurn() {
           summary: compacted?.summary,
           telemetry: (answering) => data.payer.telemetry(scope, answering),
         })
-        return stream ?? (yield* endStopped)
-      }).pipe(Effect.onError(() => Effect.andThen(release, end)))
+        return started ?? (yield* markStopped)
+      }).pipe(
+        Effect.onExit((exit) =>
+          Exit.isSuccess(exit) && exit.value
+            ? Effect.void
+            : Effect.andThen(release, end)
+        )
+      )
+      return stream ?? new ReadableStream<never>({ start: (c) => c.close() })
     }),
   }
 })
