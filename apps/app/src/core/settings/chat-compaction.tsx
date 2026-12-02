@@ -20,7 +20,7 @@ export const ChatCompaction = () => {
     <SettingsGroup title="Chats">
       <SettingsRow
         title="Compact at"
-        description="Tokens a chat reaches before its earlier messages are summarized, like 60k. Empty uses 80% of the model's window."
+        description="Tokens at which a chat summarizes its earlier messages. Empty uses 80% of the model's window."
       >
         <CompactAtField
           className="w-56"
