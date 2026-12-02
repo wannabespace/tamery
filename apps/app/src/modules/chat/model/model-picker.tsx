@@ -35,7 +35,6 @@ import { Effect } from 'effect'
 import { useEffect, useRef, useState } from 'react'
 import { useSubscription } from 'seitu/react'
 
-import type { AiProvider } from '~/core/user/ai-providers'
 import { aiProvidersQueryOptions } from '~/core/user/ai-providers'
 import { posthog } from '~/lib/posthog'
 import { ActionItem, ListEmpty } from '~/modules/runner/components/popover-list'
@@ -217,14 +216,6 @@ export const ModelPicker = ({ chatId }: { chatId: string }) => {
       setSearch('')
       setHighlighted('')
     }
-  }
-
-  const pin = (provider: AiProvider, next: boolean) => {
-    chatActions.pinProvider(chatId, next ? provider.id : null)
-    posthog.capture('ai_chat_provider_pinned', {
-      kind: provider.kind,
-      pinned: next,
-    })
   }
 
   const select = (pick: string) => {
@@ -463,7 +454,9 @@ export const ModelPicker = ({ chatId }: { chatId: string }) => {
                 price={activeModel.price}
                 via={viaOf(activeModel)}
                 isPinned={!!pinned}
-                onPin={pin}
+                onPin={(provider, next) =>
+                  chatActions.pinProvider(chatId, provider, next)
+                }
                 onChange={(option) => setOption(activeModel.series, option)}
                 onLeave={() => searchRef.current?.focus()}
               />

@@ -125,15 +125,15 @@ export const stream = orpc
           ) ?? []
         const aiProviders = yield* AiProviders
         // WARN(contract): A chat pinned to one provider never falls back to another; a pin on a provider that is off or gone is ignored, as in the window.
-        const pinned = context.aiProviders?.filter(
+        const pinned = context.aiProviders?.find(
           ({ id }) => id === input.providerId
         )
-        const payer = pinned?.length
-          ? yield* aiProviders.payFor({ ...context, aiProviders: pinned })
+        const payer = pinned
+          ? yield* aiProviders.payFor({ ...context, aiProviders: [pinned] })
           : context.payer
         if (!payer) {
           return yield* Effect.fail(
-            pinned?.[0]?.kind === 'tamery'
+            pinned?.kind === 'tamery'
               ? new AiBudgetSpent()
               : new ModelUnavailable()
           )

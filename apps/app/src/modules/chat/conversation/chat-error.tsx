@@ -19,7 +19,7 @@ import { posthog } from '~/lib/posthog'
 import { isServerError } from '~/utils/error'
 
 import { chatActions } from '../list/chat-actions'
-import { chatProviderPinsValue } from '../stores'
+import { chatProviderPinsValue, getPinnedProvider } from '../stores'
 import { ChatBlocked, useChatAccess } from './chat-blocked'
 
 const ChatErrorText = ({ error }: { error: Error }) => {
@@ -56,7 +56,11 @@ export const ChatError = ({
   onRetry: () => void
 }) => {
   const { aiProviders } = useAiProviders()
-  const isPinned = !!useSubscription(chatProviderPinsValue)[chatId]
+  const pinned = getPinnedProvider(
+    aiProviders,
+    chatId,
+    useSubscription(chatProviderPinsValue)
+  )
   const isBlocked = !!useChatAccess().block
   if (isChatBlockError(error)) {
     return (
@@ -91,13 +95,12 @@ export const ChatError = ({
               AI settings
             </Button>
           )}
-          {hasErrorCode(error, 'MODEL_UNAVAILABLE') && isPinned && (
+          {hasErrorCode(error, 'MODEL_UNAVAILABLE') && pinned && (
             <Button
               size="xs"
               variant="outline"
               onClick={() => {
-                chatActions.pinProvider(chatId, null)
-                posthog.capture('ai_chat_provider_pinned', { pinned: false })
+                chatActions.pinProvider(chatId, pinned, false)
                 onRetry()
               }}
             >

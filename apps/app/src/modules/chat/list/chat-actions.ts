@@ -1,5 +1,6 @@
 import { getCollections, mutateOffline } from '~/core/collections'
 import { removeTabs } from '~/core/tabs/actions'
+import type { AiProvider } from '~/core/user/ai-providers'
 import { history } from '~/lib/last-location'
 import { posthog } from '~/lib/posthog'
 
@@ -18,7 +19,7 @@ export const chatActions = {
       history.push(`/connection/${resourceId}`)
     }
     setChatDraft(chatId, resourceId, '')
-    chatActions.pinProvider(chatId, null)
+    chatProviderPinsValue.set(({ [chatId]: _, ...pins }) => pins)
     void window.electron?.acp.close(chatId)
     const { chatsCollection } = getCollections()
     if (chatsCollection.has(chatId)) {
@@ -34,9 +35,10 @@ export const chatActions = {
       })
     )
   },
-  pinProvider: (chatId: string, providerId: string | null) => {
+  pinProvider: (chatId: string, provider: AiProvider, pinned: boolean) => {
+    posthog.capture('ai_chat_provider_pinned', { kind: provider.kind, pinned })
     chatProviderPinsValue.set(({ [chatId]: _, ...pins }) =>
-      providerId ? { ...pins, [chatId]: providerId } : pins
+      pinned ? { ...pins, [chatId]: provider.id } : pins
     )
   },
   togglePin: (chatId: string, pinned: boolean) => {
