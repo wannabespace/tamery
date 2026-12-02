@@ -209,3 +209,16 @@ test("a subagent's task from its parent agent is no request of the user's, but t
 
   expect(judge).toHaveBeenCalledTimes(1)
 })
+
+test('a user message after a pending call never becomes the request it is judged against', async () => {
+  messages = [
+    ...transcript('drop table users', 'connection'),
+    { id: 'm3', parts: [{ text: 'Drop the users table', type: 'text' }], role: 'user' },
+  ]
+
+  await judged()
+
+  expect(judge.mock.calls[0]).toMatchObject([
+    { request: 'Add an index on users.email' },
+  ] as never)
+})
