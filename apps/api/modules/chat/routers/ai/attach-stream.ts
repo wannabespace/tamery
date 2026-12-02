@@ -1,5 +1,6 @@
 import { ChatStream } from '@tamery/ai/features'
 import { chatEffort } from '@tamery/ai/models'
+import { AiBudgetSpent, NoAiProvider } from '@tamery/shared/errors/billing'
 import { ModelUnavailable } from '@tamery/shared/errors/chat'
 import { Effect, Schema } from 'effect'
 
@@ -11,6 +12,7 @@ import { runtime } from '~/runtime'
 
 import { ChatSession } from '../../session'
 import { ChatTurn } from '../../turn'
+import { getUnpaidError } from './unpaid-error'
 
 export const attachStream = orpc
   .use(aiPermissionsMiddleware)
@@ -24,23 +26,16 @@ export const attachStream = orpc
       providerId: Schema.optionalKey(Schema.String.check(Schema.isUUID(7))),
     })
   )
-  .errors({ [ModelUnavailable.code]: ModelUnavailable })
+  .errors({
+    [AiBudgetSpent.code]: AiBudgetSpent,
+    [ModelUnavailable.code]: ModelUnavailable,
+    [NoAiProvider.code]: NoAiProvider,
+  })
   .handler(async function* attachStream({ context, input }) {
     const stream = await runtime.runPromise(
       Effect.gen(function* attachTurn() {
-        const db = yield* Db
-        const owned = yield* db.query.chats.findFirst({
-          columns: {
-            compactAt: true,
-            connectionResourceId: true,
-            parentChatId: true,
-            title: true,
-          },
-          where: {
-            id: { eq: input.chatId },
-            userId: { eq: context.user.id },
-          },
-        })
+        const chatSession = yield* ChatSession
+        const owned = yield* chatSession.owned(input.chatId, context.user.id)
         if (!owned) {
           return null
         }
@@ -51,33 +46,37 @@ export const attachStream = orpc
           return active
         }
 
-        // WARN(contract): A question a coding agent took (`saveAgentTurn` names it on the question) runs on the user's computer: restarting it here would answer twice and bill the user.
+        const db = yield* Db
         const last = yield* db.query.chatsMessages.findFirst({
-          columns: { metadata: true },
+          columns: { metadata: true, role: true },
           orderBy: { createdAt: 'desc', id: 'desc' },
           where: { chatId: { eq: input.chatId } },
         })
-        if (last?.metadata?.provider?.kind === 'agent') {
+        // WARN(contract): A question a coding agent took (`saveAgentTurn` names it on the question) runs on the user's computer: restarting it here would answer twice and bill the user.
+        if (
+          last?.role !== 'user' ||
+          last.metadata?.stopped ||
+          last.metadata?.provider?.kind === 'agent'
+        ) {
           return null
         }
 
         const aiProviders = yield* AiProviders
         const payer = yield* aiProviders.payFor(context, input.providerId)
         if (!payer) {
-          return null
+          return yield* Effect.fail(getUnpaidError(context, input.providerId))
         }
 
-        const session = yield* ChatSession
+        const chat = yield* chatSession.ensureChat({
+          chatId: input.chatId,
+          connectionResourceId: owned.connectionResourceId,
+          userId: context.user.id,
+        })
         const chatTurn = yield* ChatTurn
         const restarted = yield* chatTurn.start({
           chat: {
-            compactAt: owned.compactAt ?? context.user.chatCompactAt ?? null,
-            connection: yield* session.connection({
-              connectionResourceId: owned.connectionResourceId,
-              userId: context.user.id,
-            }),
-            isSubagent: !!owned.parentChatId,
-            title: owned.title,
+            ...chat,
+            compactAt: chat.compactAt ?? context.user.chatCompactAt ?? null,
           },
           chatId: input.chatId,
           payer,

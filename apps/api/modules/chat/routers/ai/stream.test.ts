@@ -6,6 +6,7 @@ import { PinnedProviderUnavailable } from '@tamery/shared/errors/chat'
 import { Context, Effect, Layer, ManagedRuntime } from 'effect'
 
 import { permissions } from '~/orpc/permissions'
+import { Db } from '~/platform/db'
 
 const service = (key: string) => Context.Service<never, never>()(key)
 const ChatStream = service('ai/ChatStream')
@@ -45,6 +46,7 @@ mock.module('~/runtime', () => ({
       Layer.succeed(Attachments, {} as never),
       Layer.succeed(BackgroundWork, {} as never),
       Layer.succeed(ChatPersist, {} as never),
+      Layer.succeed(Db, {} as never),
       Layer.succeed(ChatSession, {
         ensureChat: () => Effect.succeed({}),
       } as never),
@@ -130,4 +132,11 @@ test('an unpinned chat answers with every provider it has', async () => {
   expect(start).toHaveBeenCalledWith(
     expect.objectContaining({ payer: anyPayer })
   )
+})
+
+test('a claim left by a dead instance gets the turn one more try, not a busy answer', async () => {
+  start.mockImplementationOnce(() => Effect.succeed(null) as never)
+  await send()
+
+  expect(start).toHaveBeenCalledTimes(2)
 })

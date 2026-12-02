@@ -57,6 +57,20 @@ const make = Effect.gen(function* makeChatSession() {
 
   return {
     connection,
+    // WARN(security): Every chat procedure finds its chat here, so a member who left the workspace reaches none of its chats.
+    owned: (chatId: string, userId: string) =>
+      db.query.chats
+        .findFirst({
+          columns: { connectionResourceId: true, parentChatId: true },
+          where: {
+            connectionResource: {
+              connection: { RAW: inMemberWorkspace(userId) },
+            },
+            id: { eq: chatId },
+            userId: { eq: userId },
+          },
+        })
+        .pipe(Effect.map((chat) => chat ?? null)),
     ensureChat: Effect.fn(function* ensureChat(data: {
       chatId: string
       connectionResourceId: string
