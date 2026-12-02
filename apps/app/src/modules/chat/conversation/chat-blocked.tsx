@@ -29,7 +29,7 @@ import { subscriptionsQueryOptions } from '~/core/user/use-subscription'
 import { posthog } from '~/lib/posthog'
 import { queryClient } from '~/lib/query-client'
 
-import { agentsQuery } from '../agent/agents'
+import { useLocalAgentIds } from '../agent/agents'
 
 const BLOCKS = {
   'needs-plan': {
@@ -60,20 +60,11 @@ const RECHECK_FOR = 30_000
 
 export const useChatAccess = () => {
   const { aiProviders, isLoading } = useAiProviders()
-  const needsAgents = aiProviders.some(
-    ({ enabled, kind }) => enabled && kind === 'agent'
-  )
-  const { data: agents } = useQuery({
-    ...agentsQuery,
-    enabled: !!window.electron && needsAgents,
-  })
-  if (isLoading || (window.electron && needsAgents && !agents)) {
+  const localAgentIds = useLocalAgentIds(aiProviders)
+  if (isLoading || localAgentIds === undefined) {
     return { block: null, failing: [] }
   }
-  const writers = getChatWriters(
-    aiProviders,
-    window.electron ? (agents ?? []).map(({ id }) => id) : null
-  )
+  const writers = getChatWriters(aiProviders, localAgentIds)
   return {
     block: writers.length === 0 ? getChatBlock(aiProviders) : null,
     failing: writers.every(({ status }) => status) ? writers : [],

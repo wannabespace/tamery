@@ -9,7 +9,7 @@ import {
 
 import {
   getProviderName,
-  PROVIDER_STATUS_LABELS,
+  getStatusLabel,
 } from '~/core/settings/ai-provider-description'
 import { ProviderIcon } from '~/core/settings/ai-provider-icon'
 import type { AiProvider } from '~/core/user/ai-providers'
@@ -55,18 +55,18 @@ export const ProviderSelect = ({
           )}
         </SelectValue>
       </SelectTrigger>
-      <SelectContent size="sm" align="end" alignItemWithTrigger={false}>
+      <SelectContent size="xs" align="end" alignItemWithTrigger={false}>
         <SelectItem value={AUTOMATIC}>{automaticLabel}</SelectItem>
         <SelectSeparator />
         {choices.map((provider) => (
           <SelectItem key={provider.id} value={provider.id}>
-            <ProviderIcon provider={provider} className="size-4" />
+            <ProviderIcon provider={provider} className="size-3" />
             <span className="truncate" data-mask>
               {getProviderName(provider)}
             </span>
-            {provider.status && (
+            {getStatusLabel(provider) && (
               <span className="text-muted-foreground shrink-0">
-                {PROVIDER_STATUS_LABELS[provider.status]}
+                {getStatusLabel(provider)}
               </span>
             )}
           </SelectItem>

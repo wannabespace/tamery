@@ -42,7 +42,7 @@ import {
 import { posthog } from '~/lib/posthog'
 import { ActionItem, ListEmpty } from '~/modules/runner/components/popover-list'
 
-import { agentsQuery } from '../agent/agents'
+import { useLocalAgentIds } from '../agent/agents'
 import { chatActions } from '../list/chat-actions'
 import type { ChatModelOptions, ChatModelSort } from '../stores'
 import {
@@ -111,10 +111,7 @@ export const ModelPicker = ({ chatId }: { chatId: string }) => {
     }
   }, [data])
   const { data: providers = [] } = useQuery(aiProvidersQueryOptions)
-  const { data: agents = [] } = useQuery({
-    ...agentsQuery,
-    enabled: !!window.electron,
-  })
+  const localAgentIds = useLocalAgentIds(providers)
   const pinned = getPinnedProvider(
     providers,
     chatId,
@@ -284,7 +281,11 @@ export const ModelPicker = ({ chatId }: { chatId: string }) => {
           />
         }
       >
-        <ModelPickerLabel isUnavailable={isUnavailable} model={current} />
+        <ModelPickerLabel
+          isUnavailable={isUnavailable}
+          model={current}
+          pinned={pinned}
+        />
         <HugeiconsIcon icon={ArrowDown01Icon} strokeWidth={2} />
       </PopoverTrigger>
       <PopoverContent side="top" align="start" padding="none" className="w-96">
@@ -452,18 +453,28 @@ export const ModelPicker = ({ chatId }: { chatId: string }) => {
               <ModelOptions
                 ref={optionsRef}
                 automatic={providers.find(({ id }) => id === activeModel.via)}
-                choices={getProviderChoices(
-                  providers,
-                  activeModel,
-                  window.electron ? agents.map(({ id }) => id) : null
-                )}
+                choices={
+                  localAgentIds === undefined
+                    ? []
+                    : getProviderChoices(
+                        providers,
+                        activeModel,
+                        localAgentIds,
+                        pinned
+                      )
+                }
                 efforts={activeModel.efforts}
                 options={optionsOf(activeModel)}
                 pinned={pinned}
                 price={activeModel.price}
                 onPin={(provider) => {
-                  chatActions.pinProvider(chatId, provider)
-                  choose(activeModel.series)
+                  Effect.runSync(chatActions.pinProvider(chatId, provider))
+                  if (provider && activeModel.series !== picked) {
+                    choose(activeModel.series)
+                    posthog.capture('ai_chat_model_changed', {
+                      series: activeModel.series,
+                    })
+                  }
                 }}
                 onChange={(option) => setOption(activeModel.series, option)}
                 onLeave={() => searchRef.current?.focus()}

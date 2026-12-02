@@ -24,14 +24,27 @@ export const getProviderName = (provider: AiProvider) => {
   }
 }
 
-export const PROVIDER_STATUS_LABELS: Record<
-  NonNullable<AiProvider['status']>,
-  string
-> = {
-  invalid: 'Key stopped working',
-  limited: 'Limited',
-  'needs-plan': 'Needs Pro',
-  unavailable: 'Didn’t answer',
+export const getStatusLabel = (provider: AiProvider) => {
+  if (!provider.enabled) {
+    return 'Off'
+  }
+  switch (provider.status) {
+    case 'invalid': {
+      return 'The key stopped working'
+    }
+    case 'limited': {
+      return provider.kind === 'tamery' ? 'Out of credits' : 'Hit its limit'
+    }
+    case 'needs-plan': {
+      return 'Needs a Pro plan'
+    }
+    case 'unavailable': {
+      return 'Didn’t answer'
+    }
+    default: {
+      return null
+    }
+  }
 }
 
 export const getStatusText = (provider: AiProvider) => {

@@ -26,12 +26,6 @@ export const hasOwnAiProvider = (providers: AiProvider[]) =>
 
 export type ChatBlock = 'needs-plan' | 'off' | 'spent'
 
-const runsHere = (
-  provider: AiProvider,
-  localAgentIds: readonly string[] | null
-) =>
-  provider.kind !== 'agent' || !!localAgentIds?.includes(provider.agentId ?? '')
-
 /** WARN(contract): The list's Tamery status is the server's answer to whether credits pay now, so a null one on Tamery means it can answer. */
 export const getChatWriters = (
   providers: AiProvider[],
@@ -44,22 +38,26 @@ export const getChatWriters = (
     if (provider.kind === 'tamery') {
       return !provider.status
     }
-    return runsHere(provider, localAgentIds)
+    return (
+      provider.kind !== 'agent' ||
+      !!localAgentIds?.includes(provider.agentId ?? '')
+    )
   })
 
+/** WARN(contract): A pin stays a choice while it is off, out of credits or alone, so the chat always shows it and a way back to Automatic. */
 export const getProviderChoices = (
   providers: AiProvider[],
   model: { provider: string },
-  localAgentIds: readonly string[] | null
+  localAgentIds: readonly string[] | null,
+  pinned: AiProvider | undefined
 ) => {
-  const serving = providers.filter(
+  const writers = getChatWriters(providers, localAgentIds)
+  const choices = providers.filter(
     (provider) =>
-      provider.enabled &&
-      provider.status !== 'needs-plan' &&
-      servesModel(provider, model) &&
-      runsHere(provider, localAgentIds)
+      provider === pinned ||
+      (writers.includes(provider) && servesModel(provider, model))
   )
-  return serving.length > 1 ? serving : []
+  return pinned || choices.length > 1 ? choices : []
 }
 
 export const getChatBlock = (providers: AiProvider[]): ChatBlock => {
