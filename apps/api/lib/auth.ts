@@ -389,19 +389,10 @@ export const auth = betterAuth({
 
       const text = JSON.stringify(sanitizeLogData(error), null, 2)
 
-      if (config.ALERTS_EMAIL) {
-        await runtime.runPromise(
-          emails.send({
-            props: {
-              service: 'Better Auth',
-              text,
-            },
-            subject: 'Alert from Better Auth',
-            template: 'Alert',
-            to: config.ALERTS_EMAIL,
-          })
-        )
-      } else {
+      const sent = await runtime.runPromise(
+        emails.alert({ service: 'Better Auth', subject: 'API error', text })
+      )
+      if (!sent) {
         runtime.runSync(Effect.logError('Alert from Better Auth', { text }))
       }
     },
