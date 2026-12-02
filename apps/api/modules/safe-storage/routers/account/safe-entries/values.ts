@@ -1,17 +1,16 @@
-import { Effect, Schema } from 'effect'
+import { Effect } from 'effect'
 
-import { authMiddleware, orpc } from '~/orpc'
+import { CurrentSession } from '~/rpc/context'
 
+import type { SafeEntriesValuesPayload } from '../../../rpcs'
 import { SafeEntries } from '../../../safe-entries'
-import { safeEntryName } from './name'
 
 /** WARN(security): The only way a value leaves the server: the window asks for it when the user runs a statement naming it, and it never goes back into a message. */
-export const values = orpc
-  .use(authMiddleware)
-  .input(Schema.Struct({ names: Schema.Array(safeEntryName) }))
-  .effect(function* valuesHandler({ context, input }) {
-    const saved = yield* Effect.andThen(SafeEntries, (entries) =>
-      entries.values(context.user.id)
-    )
-    return saved.filter(({ name }) => input.names.includes(name))
-  })
+export const values = Effect.fn('account.safeEntries.values')(function* values(
+  input: typeof SafeEntriesValuesPayload.Type
+) {
+  const { user } = yield* CurrentSession
+  const entries = yield* SafeEntries
+  const saved = yield* entries.values(user.id)
+  return saved.filter(({ name }) => input.names.includes(name))
+})

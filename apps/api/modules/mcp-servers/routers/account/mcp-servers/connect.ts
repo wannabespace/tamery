@@ -1,22 +1,20 @@
-import { Effect, Schema } from 'effect'
+import { Effect } from 'effect'
 
-import { authMiddleware, orpc, rateLimitMiddleware } from '~/orpc'
+import { CurrentSession } from '~/rpc/context'
+import { rateLimit } from '~/rpc/rate-limit'
 
 import { McpServers } from '../../../mcp-servers'
+import type { McpServersIdPayload } from '../../../rpcs'
 
-export const connect = orpc
-  .use(authMiddleware)
-  .use(
-    rateLimitMiddleware({
-      key: (context) => context.user.id,
+export const connect = Effect.fn('account.mcpServers.connect')(
+  function* connect(input: typeof McpServersIdPayload.Type) {
+    const { user } = yield* CurrentSession
+    yield* rateLimit({
+      key: `mcp-servers-connect:${user.id}`,
       limit: 60,
-      prefix: 'mcp-servers-connect:',
       window: '1 hour',
     })
-  )
-  .input(Schema.Struct({ id: Schema.String.check(Schema.isUUID(7)) }))
-  .effect(function* connectHandler({ context, input }) {
-    return yield* Effect.andThen(McpServers, (mcpServers) =>
-      mcpServers.connect(context.user.id, input.id)
-    )
-  })
+    const mcpServers = yield* McpServers
+    return yield* mcpServers.connect(user.id, input.id)
+  }
+)

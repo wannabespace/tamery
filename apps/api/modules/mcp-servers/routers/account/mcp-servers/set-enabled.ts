@@ -1,19 +1,14 @@
-import { Effect, Schema } from 'effect'
+import { Effect } from 'effect'
 
-import { authMiddleware, orpc } from '~/orpc'
+import { CurrentSession } from '~/rpc/context'
 
 import { McpServers } from '../../../mcp-servers'
+import type { McpServersSetEnabledPayload } from '../../../rpcs'
 
-export const setEnabled = orpc
-  .use(authMiddleware)
-  .input(
-    Schema.Struct({
-      enabled: Schema.Boolean,
-      id: Schema.String.check(Schema.isUUID(7)),
-    })
-  )
-  .effect(function* setEnabledHandler({ context, input }) {
-    yield* Effect.andThen(McpServers, (mcpServers) =>
-      mcpServers.setEnabled(context.user.id, input.id, input.enabled)
-    )
-  })
+export const setEnabled = Effect.fn('account.mcpServers.setEnabled')(
+  function* setEnabled(input: typeof McpServersSetEnabledPayload.Type) {
+    const { user } = yield* CurrentSession
+    const mcpServers = yield* McpServers
+    yield* mcpServers.setEnabled(user.id, input.id, input.enabled)
+  }
+)
