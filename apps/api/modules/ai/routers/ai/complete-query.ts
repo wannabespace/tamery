@@ -6,13 +6,21 @@ import { AiBudgetSpent } from '@tamery/shared/errors/billing'
 import { Effect, Schema } from 'effect'
 
 import { AiUsage, Usage } from '~/modules/billing'
-import { orpc, permissionsMiddleware } from '~/orpc'
+import { orpc, permissionsMiddleware, rateLimitMiddleware } from '~/orpc'
 import { BackgroundWork } from '~/platform/background'
 
 import { providerFailed } from '../../provider-failed'
 
 export const completeQuery = orpc
   .use(permissionsMiddleware)
+  .use(
+    rateLimitMiddleware({
+      key: (context) => context.user.id,
+      limit: 1200,
+      prefix: 'ai-complete-query:',
+      window: '1 hour',
+    })
+  )
   .errors({
     [AiBudgetSpent.code]: AiBudgetSpent,
     INTERNAL_SERVER_ERROR: { message: 'The completion failed. Try again.' },
