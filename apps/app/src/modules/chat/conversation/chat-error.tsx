@@ -4,6 +4,7 @@ import { hasErrorCode } from '@tamery/shared/orpc-error'
 import {
   Alert,
   AlertDescription,
+  AlertFooter,
   AlertTitle,
 } from '@tamery/ui/components/alert'
 import { Button } from '@tamery/ui/components/button'
@@ -19,7 +20,11 @@ import { posthog } from '~/lib/posthog'
 import { isServerError } from '~/utils/error'
 
 import { chatActions } from '../list/chat-actions'
-import { chatProviderPinsValue, getPinnedProvider } from '../stores'
+import {
+  chatProviderPinsValue,
+  getPinnedProvider,
+  modelPickerOpenStore,
+} from '../stores'
 import { ChatBlocked, useChatAccess } from './chat-blocked'
 
 const ChatErrorText = ({ error }: { error: Error }) => {
@@ -72,45 +77,62 @@ export const ChatError = ({
               : getChatBlock(aiProviders)
           }
           message={error.message}
+          onRetry={onRetry}
         />
       )
     )
   }
+  const isUnavailable = hasErrorCode(error, 'MODEL_UNAVAILABLE')
   return (
     <div className="shrink-0 px-3">
       <Alert variant="error">
         <HugeiconsIcon icon={Alert02Icon} strokeWidth={2} />
         <ChatErrorText error={error} />
-        {/* WARN(engine): Kit `AlertAction` leaves room for one `xs` button, so two sit here under the text. */}
-        <div className="col-start-2 mt-1.5 flex gap-1.5">
-          {hasErrorCode(error, 'MODEL_UNAVAILABLE') && (
+        <AlertFooter>
+          {isUnavailable && (
             <Button
               size="xs"
               variant="outline"
               render={
                 <Link to="/settings/$section" params={{ section: 'ai' }} />
               }
-              onClick={() => posthog.capture('ai_providers_link_opened')}
+              onClick={() =>
+                posthog.capture('ai_providers_link_opened', { where: 'error' })
+              }
             >
               AI settings
             </Button>
           )}
-          {hasErrorCode(error, 'MODEL_UNAVAILABLE') && pinned && (
-            <Button
-              size="xs"
-              variant="outline"
-              onClick={() => {
-                chatActions.pinProvider(chatId, pinned, false)
-                onRetry()
-              }}
-            >
-              Use any provider
-            </Button>
+          {isUnavailable && pinned && (
+            <>
+              <Button
+                size="xs"
+                variant="outline"
+                onClick={() => {
+                  posthog.capture('ai_chat_model_picker_opened', {
+                    where: 'error',
+                  })
+                  modelPickerOpenStore.set(true)
+                }}
+              >
+                Change model
+              </Button>
+              <Button
+                size="xs"
+                variant="outline"
+                onClick={() => {
+                  chatActions.pinProvider(chatId, pinned, false)
+                  onRetry()
+                }}
+              >
+                Use any provider
+              </Button>
+            </>
           )}
           <Button size="xs" variant="outline" onClick={onRetry}>
             Retry
           </Button>
-        </div>
+        </AlertFooter>
       </Alert>
     </div>
   )

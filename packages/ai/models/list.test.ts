@@ -101,6 +101,23 @@ describe('parseCompactAt', () => {
     expect(parseCompactAt('60 tokens')).toBeNull()
   })
 
+  it('reads a comma or space only as a thousands separator', () => {
+    expect(parseCompactAt('1,500,000')).toBe(1_500_000)
+    expect(parseCompactAt('60,5k')).toBeNull()
+    expect(parseCompactAt('1,5m')).toBeNull()
+    expect(parseCompactAt('1 2 3')).toBeNull()
+  })
+
+  it('refuses a number too large to hold', () => {
+    expect(parseCompactAt('9'.repeat(400))).toBeNull()
+    expect(parseCompactAt('9'.repeat(20))).toBeNull()
+  })
+
+  it('reads 999 as thousands and 1000 as tokens', () => {
+    expect(parseCompactAt('999')).toBe(999_000)
+    expect(parseCompactAt('1000')).toBe(1000)
+  })
+
   it('leaves a value over the window for the range check', () => {
     expect(parseCompactAt('2m')).toBe(2_000_000)
     expect(parseCompactAt('150%', 200_000)).toBe(300_000)

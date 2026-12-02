@@ -182,6 +182,7 @@ export const ChatConversation = ({
         {canReply ? (
           <ChatAccessGate
             isActive={isActive}
+            isWorking={session.isWorking}
             onUnblock={() => session.clearError()}
           >
             {/* WARN(engine): One element in both layouts, or the composer loses its draft and focus while it glides. */}

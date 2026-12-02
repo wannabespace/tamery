@@ -2,6 +2,7 @@ import type { RequestPermissionRequest } from '@agentclientprotocol/sdk'
 import { silently, toError } from '@tamery/shared/utils'
 import {
   Cause,
+  Clock,
   Context,
   Deferred,
   Duration,
@@ -41,10 +42,20 @@ export interface AcpPrompt {
 const IDLE_TIME = '30 minutes'
 const CANCEL_TIME = '10 seconds'
 
-const AcpLimits = Schema.Record(
-  Schema.String,
-  Schema.Struct({ resetsAt: Schema.Number, utilization: Schema.Number })
-)
+const AcpLimit = Schema.Struct({
+  // WARN(engine): Seconds a `Date` can hold, or formatting the reset throws a RangeError in the picker.
+  resetsAt: Schema.Finite.check(
+    Schema.isBetween({ maximum: 8.64e12, minimum: 0 })
+  ),
+  utilization: Schema.Finite,
+})
+
+const AcpLimits = Schema.Struct({
+  five_hour: Schema.optionalKey(AcpLimit),
+  seven_day: Schema.optionalKey(AcpLimit),
+  seven_day_opus: Schema.optionalKey(AcpLimit),
+  seven_day_sonnet: Schema.optionalKey(AcpLimit),
+})
 
 // WARN(contract): ACP has no plan limits: only Claude Code's adapter sends them, in a usage update's `_meta` during a turn, so they are as of its last answer.
 const readLimits = Schema.decodeUnknownOption(
@@ -138,12 +149,15 @@ const make = Effect.gen(function* makeAcp() {
         cancel(chatId),
         close((key) => key.chatId === chatId)
       ),
-    limits: (agentId: string) =>
-      Object.fromEntries(
+    forgetLimits: () => Effect.sync(() => limits.clear()),
+    limits: Effect.fn(function* agentLimits(agentId: string) {
+      const now = yield* Clock.currentTimeMillis
+      return Object.fromEntries(
         Object.entries(limits.get(agentId) ?? {}).filter(
-          ([, limit]) => limit.resetsAt * 1000 > Date.now()
+          ([, limit]) => limit.resetsAt * 1000 > now
         )
-      ),
+      )
+    }),
     detect: Effect.fn(function* detect(reread: boolean) {
       if (reread) {
         yield* forgetShellEnv
@@ -255,6 +269,7 @@ const make = Effect.gen(function* makeAcp() {
     }),
     remove: Effect.fn(function* remove(agentId: string) {
       removeAgent(agentId)
+      limits.delete(agentId)
       yield* close((key) => key.agentId === agentId)
       return listAgents()
     }),

@@ -149,6 +149,7 @@ export const fullSignOut = async () => {
   await Promise.all([
     machine.unpairAll(),
     machine.forgetThisComputer(bearerToken.get()),
+    window.electron?.acp.forgetLimits(),
   ])
 
   // WARN(race): Before signOut: a still-running sync loop reconnects into a 401.

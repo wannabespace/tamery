@@ -4,6 +4,7 @@ import {
   Alert,
   AlertAction,
   AlertDescription,
+  AlertFooter,
   AlertTitle,
 } from '@tamery/ui/components/alert'
 import { Button } from '@tamery/ui/components/button'
@@ -33,8 +34,9 @@ import { agentsQuery } from '../agent/agents'
 const BLOCKS = {
   'needs-plan': {
     buy: 'Upgrade to Pro',
-    description:
-      'Subscribe to Pro to chat with Tamery’s AI, or add your own AI provider: an API key, an OpenAI-compatible endpoint or a coding agent.',
+    description: window.electron
+      ? 'Subscribe to Pro to chat with Tamery’s AI, or add your own AI provider: an API key, an OpenAI-compatible endpoint or a coding agent.'
+      : 'Subscribe to Pro to chat with Tamery’s AI, or add your own AI provider: an API key or an OpenAI-compatible endpoint.',
     section: 'account',
     title: 'Choose how the chat answers',
   },
@@ -59,11 +61,11 @@ export const useChatAccess = () => {
   const needsAgents = aiProviders.some(
     ({ enabled, kind }) => enabled && kind === 'agent'
   )
-  const { data: agents } = useQuery({
+  const { data: agents, isError } = useQuery({
     ...agentsQuery,
     enabled: !!window.electron && needsAgents,
   })
-  if (isLoading || (window.electron && needsAgents && !agents)) {
+  if (isLoading || (window.electron && needsAgents && !agents && !isError)) {
     return { block: null, failing: [] }
   }
   const writers = getChatWriters(
@@ -88,11 +90,13 @@ export const ChatBlocked = ({
   block,
   isActive = false,
   message,
+  onRetry,
   onUnblock,
 }: {
   block: ChatBlock
   isActive?: boolean
   message?: string
+  onRetry?: () => void
   onUnblock?: () => void
 }) => {
   const copy = BLOCKS[block]
@@ -104,16 +108,20 @@ export const ChatBlocked = ({
     posthog.capture('ai_chat_blocked_shown', { block, where })
   }, [block, where])
 
-  // WARN(contract): Checkout and the add-provider flow can finish in another window; coming back refetches who can answer, so the state clears with no reload.
-  useEffect(
-    () =>
-      focusManager.subscribe((isFocused) => {
-        if (isFocused) {
-          void refreshAccess()
-        }
-      }),
-    []
-  )
+  // WARN(contract): Checkout and the add-provider flow can finish in another window; coming back refetches who can answer. Electron focus never reaches `focusManager`.
+  useEffect(() => {
+    const refresh = (isFocused: boolean) => {
+      if (isFocused) {
+        void refreshAccess()
+      }
+    }
+    const stopTab = focusManager.subscribe(refresh)
+    const stopWindow = window.electron?.app.onFocusChange(refresh)
+    return () => {
+      stopTab()
+      stopWindow?.()
+    }
+  }, [])
 
   // WARN(contract): A send refused while blocked is stale once the chat can answer, so it clears as this state goes.
   const unblock = useEffectEvent(() => onUnblock?.())
@@ -136,8 +144,7 @@ export const ChatBlocked = ({
           {message ?? copy.title}
         </AlertTitle>
         {!message && <AlertDescription>{copy.description}</AlertDescription>}
-        {/* WARN(engine): Kit `AlertAction` leaves room for one `xs` button, so two sit here under the text. */}
-        <div ref={actions} className="col-start-2 mt-1.5 flex gap-1.5">
+        <AlertFooter ref={actions}>
           <Button
             size="xs"
             render={
@@ -168,7 +175,12 @@ export const ChatBlocked = ({
           >
             Add provider
           </Button>
-        </div>
+          {onRetry && (
+            <Button size="xs" variant="outline" onClick={onRetry}>
+              Retry
+            </Button>
+          )}
+        </AlertFooter>
       </Alert>
     </div>
   )
@@ -194,6 +206,9 @@ const ChatProvidersFailing = ({ providers }: { providers: AiProvider[] }) => (
           size="xs"
           variant="outline"
           render={<Link to="/settings/$section" params={{ section: 'ai' }} />}
+          onClick={() =>
+            posthog.capture('ai_providers_link_opened', { where: 'failing' })
+          }
         >
           AI settings
         </Button>
@@ -205,22 +220,25 @@ const ChatProvidersFailing = ({ providers }: { providers: AiProvider[] }) => (
 export const ChatAccessGate = ({
   children,
   isActive,
+  isWorking,
   onUnblock,
 }: {
   children: ReactNode
   isActive: boolean
+  isWorking: boolean
   onUnblock: () => void
 }) => {
   const { block, failing } = useChatAccess()
-  if (block) {
-    return (
-      <ChatBlocked block={block} isActive={isActive} onUnblock={onUnblock} />
-    )
-  }
+  const isBlocked = !!block && !isWorking
   return (
     <>
-      {failing.length > 0 && <ChatProvidersFailing providers={failing} />}
-      {children}
+      {isBlocked ? (
+        <ChatBlocked block={block} isActive={isActive} onUnblock={onUnblock} />
+      ) : (
+        failing.length > 0 && <ChatProvidersFailing providers={failing} />
+      )}
+      {/* WARN(engine): Hidden, never unmounted, while blocked: the composer holds the draft's files. */}
+      <div className={isBlocked ? 'hidden' : 'contents'}>{children}</div>
     </>
   )
 }

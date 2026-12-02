@@ -5,8 +5,10 @@ import { isRelayed } from '@tamery/ai/message'
 import { chatEffort } from '@tamery/ai/models'
 import { MAX_AI_PROVIDERS } from '@tamery/shared/ai-provider'
 import { parseAttachmentRef } from '@tamery/shared/attachments'
-import { AiBudgetSpent } from '@tamery/shared/errors/billing'
-import { ModelUnavailable } from '@tamery/shared/errors/chat'
+import {
+  ModelUnavailable,
+  PinnedProviderUnavailable,
+} from '@tamery/shared/errors/chat'
 import { validateUIMessages } from 'ai'
 import { Effect, Schema } from 'effect'
 
@@ -124,19 +126,11 @@ export const stream = orpc
               : []
           ) ?? []
         const aiProviders = yield* AiProviders
-        // WARN(contract): A chat pinned to one provider never falls back to another; a pin on a provider that is off or gone is ignored, as in the window.
-        const pinned = context.aiProviders?.find(
-          ({ id }) => id === input.providerId
-        )
-        const payer = pinned
-          ? yield* aiProviders.payFor({ ...context, aiProviders: [pinned] })
+        const payer = input.providerId
+          ? yield* aiProviders.payFor(context, input.providerId)
           : context.payer
         if (!payer) {
-          return yield* Effect.fail(
-            pinned?.kind === 'tamery'
-              ? new AiBudgetSpent()
-              : new ModelUnavailable()
-          )
+          return yield* Effect.fail(new PinnedProviderUnavailable())
         }
         const since = new Date()
         for (const agent of failed) {

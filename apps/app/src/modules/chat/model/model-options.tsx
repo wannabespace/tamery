@@ -178,8 +178,14 @@ export const ModelOptions = ({
             {shownLimits.map(([key, limit]) => (
               <Field key={key} orientation="horizontal">
                 <FieldLabel>{LIMIT_LABELS[key]}</FieldLabel>
-                <span className="text-muted-foreground text-sm tabular-nums">
-                  {Math.round((1 - limit.utilization) * 100)}% left
+                <span
+                  className="text-muted-foreground text-sm tabular-nums"
+                  data-mask
+                >
+                  {Math.round(
+                    Math.min(Math.max(1 - limit.utilization, 0), 1) * 100
+                  )}
+                  % left
                 </span>
               </Field>
             ))}

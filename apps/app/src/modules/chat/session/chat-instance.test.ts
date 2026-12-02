@@ -5,16 +5,15 @@ import { AUTO_MODEL } from '@tamery/ai/models/settings'
 import { Effect, Layer, ManagedRuntime } from 'effect'
 
 Object.assign(globalThis, { window: { electron: {} } })
+const { getPinnedProvider } = await import('../stores')
 let picked: string = AUTO_MODEL
 let pins: Record<string, string> = {}
 mock.module('../stores', () => ({
   chatModelOptionsValue: { get: () => ({}) },
   chatModelValue: { get: () => picked },
   chatProviderPinsValue: { get: () => pins },
-  getPinnedProvider: (
-    list: { enabled: boolean; id: string }[],
-    chatId: string
-  ) => list.find(({ enabled, id }) => enabled && id === pins[chatId]),
+  getPinnedProvider: (list: { id: string }[], chatId: string) =>
+    getPinnedProvider(list, chatId, pins),
   unreadChatsValue: { set: () => {} },
 }))
 
@@ -76,9 +75,16 @@ mock.module('~/lib/query-client', () => ({
 }))
 const noAnswer = async function* noAnswer() {}
 const streamed: Record<string, unknown>[] = []
+const attached: Record<string, unknown>[] = []
 mock.module('~/lib/orpc', () => ({
   orpc: {
     ai: {
+      attachStream: {
+        call: (input: Record<string, unknown>) => {
+          attached.push(input)
+          return Promise.resolve(noAnswer())
+        },
+      },
       models: { key: () => ['models'] },
       stream: {
         call: (input: Record<string, unknown>) => {
@@ -121,6 +127,9 @@ const transportOf = (chatId: string) =>
       connectionResourceId: 'resource',
     }) as unknown as {
       transport: {
+        reconnectToStream: (options: {
+          abortSignal?: AbortSignal
+        }) => Promise<unknown>
         sendMessages: (options: {
           messageId?: string
           messages: AppUIMessage[]
@@ -139,6 +148,7 @@ beforeEach(() => {
   pins = {}
   sentToAgent.length = 0
   streamed.length = 0
+  attached.length = 0
 })
 
 test('a chat pinned to one provider skips the agents above it and sends the pin', async () => {
@@ -150,6 +160,33 @@ test('a chat pinned to one provider skips the agents above it and sends the pin'
 
   expect(sentToAgent).toHaveLength(0)
   expect(streamed).toEqual([
+    expect.objectContaining({ providerId: 'tamery-row' }),
+  ])
+})
+
+test('a pin on a provider turned off is still sent, so the server refuses instead of falling back; one on a removed provider is dropped', async () => {
+  providers = [agentRow, { ...tameryRow, enabled: false }]
+  pins = { gone: 'removed-row', off: 'tamery-row' }
+  await transportOf('off').sendMessages({
+    messages: [asked],
+    trigger: 'submit-message',
+  })
+  await transportOf('gone').sendMessages({
+    messages: [asked],
+    trigger: 'submit-message',
+  })
+
+  expect(sentToAgent.map(({ provider }) => provider.id)).toEqual(['agent-row'])
+  expect(streamed).toEqual([
+    expect.objectContaining({ providerId: 'tamery-row' }),
+  ])
+})
+
+test('reconnecting to a pinned chat asks for the same provider', async () => {
+  pins = { reconnect: 'tamery-row' }
+  await transportOf('reconnect').reconnectToStream({})
+
+  expect(attached).toEqual([
     expect.objectContaining({ providerId: 'tamery-row' }),
   ])
 })
