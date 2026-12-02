@@ -244,7 +244,7 @@ const read = Effect.fn(function* read(
 })
 
 export const chatToolRuns = {
-  // WARN(contract): `execute` and `ask_user` always wait for the user; a change aimed at another connection or that cannot be prepared is failed and claimed, even in Auto.
+  // WARN(contract): `execute` and `ask_user` always wait for the user; a change aimed at another connection or whose statement is invalid is failed and claimed, even in Auto.
   answer: Effect.fn(function* answer(
     chat: AppChat,
     toolCall: AnyToolCall,
@@ -258,7 +258,7 @@ export const chatToolRuns = {
         toolCall.input.connectionId,
         connectionResourceId
       )
-        ? yield* agentDatabase.prepareWrite(toolCall.input).pipe(
+        ? yield* agentDatabase.checkWrite(toolCall.input).pipe(
             Effect.as(null),
             Effect.catchCause((cause) =>
               Effect.succeed(toError(Cause.squash(cause)).message)

@@ -68,6 +68,29 @@ const getQueryParams = Effect.fn(function* getQueryParams(
   return { ...params, resultSets: { maxRows: MCP_MAX_ROWS } }
 })
 
+const checkWrite = Effect.fn(function* checkWrite(
+  sql: string,
+  connection: Connection
+) {
+  const dialect = getDialect(connection.type)
+  const language = getQueryLanguage(dialect)
+  if (language.split(sql).length !== 1) {
+    return yield* Effect.fail(
+      new Error(
+        'Run one statement at a time, or wrap several in BEGIN … COMMIT to run them together (on Oracle, in one BEGIN … END; block; not on ClickHouse, which has no transactions).'
+      )
+    )
+  }
+  if (safeEntries.inText(sql, dialect)) {
+    return yield* Effect.fail(
+      new Error(
+        "Write {{safe:Name}} as a whole value, never inside a quoted string or a comment. To put it into text, concatenate, such as 'Bearer ' || {{safe:Token}} or CONCAT('Bearer ', {{safe:Token}})."
+      )
+    )
+  }
+  return { dialect, language }
+})
+
 export const agentDatabase = {
   columnValues,
   connections: (scope: 'active-workspace' | 'all') => {
@@ -86,6 +109,16 @@ export const agentDatabase = {
         type,
       }))
   },
+  /** WARN(contract): Fails only on the statement's own faults: a connection that cannot open here keeps the change for Run in another window. */
+  checkWrite: Effect.fn(function* checkWriteStatement({
+    connectionId,
+    statement,
+  }: Statement) {
+    const connection = getCollections().connectionsCollection.get(connectionId)
+    if (connection) {
+      yield* checkWrite(statement, connection)
+    }
+  }),
   describeTable,
   prepareRead: Effect.fn(function* prepareRead({
     statement: sql,
@@ -124,22 +157,7 @@ export const agentDatabase = {
     ...target
   }: Statement) {
     const { connection, resource } = resolveTarget(target)
-    const dialect = getDialect(connection.type)
-    const language = getQueryLanguage(dialect)
-    if (language.split(sql).length !== 1) {
-      return yield* Effect.fail(
-        new Error(
-          'Run one statement at a time, or wrap several in BEGIN … COMMIT to run them together (on Oracle, in one BEGIN … END; block; not on ClickHouse, which has no transactions).'
-        )
-      )
-    }
-    if (safeEntries.inText(sql, dialect)) {
-      return yield* Effect.fail(
-        new Error(
-          "Write {{safe:Name}} as a whole value, never inside a quoted string or a comment. To put it into text, concatenate, such as 'Bearer ' || {{safe:Token}} or CONCAT('Bearer ', {{safe:Token}})."
-        )
-      )
-    }
+    const { dialect, language } = yield* checkWrite(sql, connection)
     const params = yield* getQueryParams(connection, resource)
     const usesSafeEntries = safeStorage.names(sql).length > 0
     const estimator = usesSafeEntries ? null : estimateQuery(sql, dialect)

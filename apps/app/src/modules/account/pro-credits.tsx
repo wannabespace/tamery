@@ -35,7 +35,7 @@ export const ProCredits = () => {
           title="Credits"
           description={
             data.balance < 0
-              ? 'Below zero: a request ran past your credits. AI stays off until a top-up covers it.'
+              ? 'Below zero: Tamery-paid AI stays off until a top-up covers it.'
               : 'Spent once the included amount is used. They never expire.'
           }
         >

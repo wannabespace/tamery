@@ -92,3 +92,17 @@ test('a statement that cannot be prepared is neither judged nor run', async () =
   expect(write).not.toHaveBeenCalled()
   expect(autoApprovalsStore.get()).not.toHaveProperty('unprepared')
 })
+
+test('Auto never runs a change it could not prepare, even when a later prepare succeeds', async () => {
+  claim.mockClear()
+  prepareWrite.mockImplementationOnce(
+    () => Effect.fail(new Error('The keychain is locked.')) as never
+  )
+
+  await approve('locked', 'UPDATE payments SET paid = true WHERE id = 7')
+
+  expect(claim).not.toHaveBeenCalled()
+  expect(judge).not.toHaveBeenCalled()
+  expect(write).not.toHaveBeenCalled()
+  expect(autoApprovalsStore.get()).not.toHaveProperty('locked')
+})

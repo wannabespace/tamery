@@ -5,6 +5,7 @@ import type { ChatTools } from '@tamery/ai/tools'
 import { noop } from '@tamery/shared/utils'
 import { isToolUIPart } from 'ai'
 import { Deferred, Effect } from 'effect'
+import { v7 } from 'uuid'
 
 import { getCollections } from '~/core/collections'
 
@@ -68,11 +69,15 @@ export const messageChat = Effect.fn(function* messageChat({
     connectionResourceId: target.connectionResourceId,
   })
   const answered = yield* Deferred.make<Output, Error>()
+  const messageId = v7()
+  // WARN(race): Another sender may message this chat at once, so only the turn that asked our message answers us.
+  const isOurs = (messages: AppUIMessage[]) =>
+    messages.findLast(({ role }) => role === 'user')?.id === messageId
   // WARN(contract): Without wait, report running only once the other chat streams: a refused send (busy elsewhere, spent budget) must read as failed.
   const stopWatching = input.wait
     ? noop
     : instance['~registerStatusCallback'](() => {
-        if (instance.status === 'streaming') {
+        if (instance.status === 'streaming' && isOurs(instance.messages)) {
           Deferred.doneUnsafe(
             answered,
             Effect.succeed({ answer: null, chatId, status: 'running' })
@@ -81,7 +86,10 @@ export const messageChat = Effect.fn(function* messageChat({
       })
   const stopListening = onChatFinish(
     chatId,
-    ({ isAbort, isError, message }) => {
+    ({ isAbort, isError, message, messages }) => {
+      if (!isOurs(messages)) {
+        return
+      }
       const answer = textFromMessage(message).slice(0, ANSWER_LIMIT) || null
       if (isAbort || isError) {
         Deferred.doneUnsafe(
@@ -106,6 +114,7 @@ export const messageChat = Effect.fn(function* messageChat({
     }
   )
   void instance.sendMessage({
+    id: messageId,
     parts: [
       {
         data: {
