@@ -20,7 +20,6 @@ import { useState } from 'react'
 import { orpc } from '~/lib/orpc'
 import { posthog } from '~/lib/posthog'
 
-import { useChatModels } from '../model/chat-models'
 import { MESSAGE_ACTIONS_CLASS } from './message-actions'
 
 const formatDuration = (ms: number) => {
@@ -41,19 +40,21 @@ export const AnswerActions = ({
 }) => {
   const { finishedAt, model, modelName, provider, startedAt } =
     message.metadata ?? {}
-  const [rating, setRating] = useState(message.metadata?.rating)
-  const { data } = useChatModels()
-  const name =
-    modelName ?? data?.models.find(({ id }) => id === model)?.name ?? model
+  const stored = message.metadata?.rating ?? null
+  const [rating, setRating] = useState(stored)
+  const [synced, setSynced] = useState(stored)
+  if (synced !== stored) {
+    setSynced(stored)
+    setRating(stored)
+  }
+  const name = modelName ?? model
   const rate = (pressed: 'down' | 'up') => {
-    const next = pressed === rating ? undefined : pressed
-    const { rating: _, ...metadata } = message.metadata ?? {}
+    const next = pressed === rating ? null : pressed
     setRating(next)
     posthog.capture('ai_chat_answer_rated', { model, rating: next ?? 'none' })
-    void orpc.chatsMessages.update.call({
-      id: message.id,
-      metadata: next ? { ...metadata, rating: next } : metadata,
-    })
+    orpc.chatsMessages.update
+      .call({ id: message.id, rating: next }, { context: { silent: true } })
+      .catch(() => setRating(rating))
   }
 
   return (
@@ -106,7 +107,10 @@ export const AnswerActions = ({
         {(name || provider) && startedAt && finishedAt && ' · '}
         {startedAt && finishedAt && (
           <Tooltip>
-            <TooltipTrigger render={<span />}>
+            <TooltipTrigger
+              // oxlint-disable-next-line jsx-a11y/control-has-associated-label -- the trigger renders the duration inside this button
+              render={<button type="button" />}
+            >
               {formatDuration(finishedAt - startedAt)}
             </TooltipTrigger>
             <TooltipContent side="top">
