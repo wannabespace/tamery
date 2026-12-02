@@ -273,15 +273,14 @@ export const useChatSession = ({
       answer: (data: {
         output: ChatTools['ask_user']['output']
         toolCallId: string
-      }) => {
-        return runtime.runPromise(
+      }) =>
+        runtime.runPromise(
           chatToolRuns.reply({
             ...data,
             chat: instance,
             transcript: resume(),
           })
-        )
-      },
+        ),
       auto: (data: {
         input: ChatTools['execute']['input']
         toolCallId: string
@@ -302,8 +301,8 @@ export const useChatSession = ({
         approved: boolean
         input: ChatTools['execute']['input']
         toolCallId: string
-      }) => {
-        return runtime.runPromise(
+      }) =>
+        runtime.runPromise(
           chatToolRuns.write({
             approved,
             chat: instance,
@@ -312,8 +311,7 @@ export const useChatSession = ({
             toolCallId,
             transcript: resume(),
           })
-        )
-      },
+        ),
     },
     edit: async (
       messageId: string,
