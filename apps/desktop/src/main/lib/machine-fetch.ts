@@ -16,7 +16,7 @@ export const machineFetch = async (request: {
       url.protocol === 'https:' ||
       (url.protocol === 'http:' && url.hostname === '127.0.0.1')
     ) ||
-    !url.pathname.startsWith(`${MACHINE_RPC_PATH}/`)
+    url.pathname !== MACHINE_RPC_PATH
   ) {
     throw new Error(`Refused ${request.url}: not a machine’s URL.`)
   }
