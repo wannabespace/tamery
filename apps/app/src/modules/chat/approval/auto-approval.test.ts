@@ -5,7 +5,16 @@ import { Effect, Layer, ManagedRuntime } from 'effect'
 const claim = mock(() => Effect.succeed(false))
 const judge = mock()
 
-mock.module('~/core/agent/database', () => ({ agentDatabase: {} }))
+mock.module('~/core/agent/database', () => ({
+  agentDatabase: {
+    prepareWrite: () =>
+      Effect.succeed({
+        additive: true,
+        connection: { type: 'postgres' },
+        kind: 'additive',
+      }),
+  },
+}))
 mock.module('~/lib/api', () => ({
   api: { ai: { judgeStatement: () => Effect.sync(judge) } },
 }))
@@ -15,7 +24,10 @@ mock.module('~/lib/runtime', () => ({
   runtime: ManagedRuntime.make(Layer.empty),
 }))
 mock.module('../stores', () => ({ approvalModeValue: { get: () => 'auto' } }))
-mock.module('../tools/chat-tools', () => ({ chatToolRuns: {} }))
+const skip = mock(() => Effect.void)
+mock.module('../tools/chat-tools', () => ({
+  chatToolRuns: { signal: () => new AbortController().signal, skip },
+}))
 mock.module('../tools/tool-call-claim', () => ({
   toolCallClaims: { claim, isDecided: () => false },
 }))
@@ -46,4 +58,16 @@ test('Auto still claims a statement without one', async () => {
   await approve('plain', 'INSERT INTO payments (card) VALUES (1)')
 
   expect(claim).toHaveBeenCalledWith('chat', 'plain', 'execute')
+})
+
+test('a statement the judge declines to rate waits for Run and is never judged again', async () => {
+  claim.mockImplementation(() => Effect.succeed(true))
+  judge.mockImplementation(() => null)
+
+  await approve('unrated', 'INSERT INTO payments (card) VALUES (2)')
+  await approve('unrated', 'INSERT INTO payments (card) VALUES (2)')
+
+  expect(judge).toHaveBeenCalledTimes(1)
+  expect(skip).not.toHaveBeenCalled()
+  expect(autoApprovalsStore.get()).toEqual({})
 })

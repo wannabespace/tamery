@@ -39,12 +39,11 @@ const decodeUsageCost = Schema.decodeUnknownOption(
   })
 )
 
-// WARN(engine): With the provider's own key OpenRouter reports only its fee as `cost`, often 0, so a total of 0 is a bill it left out, never a free call.
+// WARN(engine): `cost` includes the upstream cost except on BYOK, where it is only OpenRouter's fee, often 0; a total of 0 is a bill it left out.
 const openRouterCost = (metadata?: ProviderMetadata) => {
   const usage = Option.getOrNull(decodeUsageCost(metadata?.openrouter?.usage))
-  const total = usage
-    ? usage.cost + (usage.costDetails?.upstreamInferenceCost ?? 0)
-    : 0
+  const upstream = usage?.costDetails?.upstreamInferenceCost ?? 0
+  const total = usage ? usage.cost + (usage.cost < upstream ? upstream : 0) : 0
   return total > 0 ? total : undefined
 }
 

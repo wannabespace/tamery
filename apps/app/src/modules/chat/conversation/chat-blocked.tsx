@@ -128,8 +128,11 @@ export const ChatBlocked = ({
       Date.now() - checkedAt < RECHECK_FOR ? RECHECK_EVERY : false,
   })
 
-  // WARN(contract): A send refused while blocked is stale once the chat can answer, so it clears as this state goes.
-  const unblock = useEffectEvent(() => onUnblock?.())
+  // WARN(contract): A send refused while blocked is stale once the chat can answer, so it clears as this state goes, and so do the models no provider served then.
+  const unblock = useEffectEvent(() => {
+    onUnblock?.()
+    void refreshAi()
+  })
   useEffect(() => () => unblock(), [])
 
   useEffect(() => {
