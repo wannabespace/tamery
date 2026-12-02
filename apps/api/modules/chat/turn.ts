@@ -22,13 +22,14 @@ import { Context, Effect, Layer } from 'effect'
 import { AiProviders, Credits, isTamery } from '~/modules/billing'
 import type { AiPayer } from '~/modules/billing'
 import { BackgroundWork } from '~/platform/background'
+import { Db } from '~/platform/db'
 
 import { Attachments } from './attachments'
 import { ChatCompaction } from './compaction'
 import { ChatPersist } from './persist'
+import { chatsPublisher } from './publishers'
 import type { ChatSession } from './session'
-import { ChatSuggestion } from './suggestion'
-import { ChatTitle } from './title'
+import { storeSuggestion, storeTitle } from './turn-extras'
 
 /** WARN(contract): A step after a tool call starts with the provider that answered the step before, so one answer mixes providers only when that one fails. */
 const continueWith = (
@@ -54,8 +55,8 @@ const make = Effect.gen(function* makeChatTurn() {
   const persist = yield* ChatPersist
   const attachments = yield* Attachments
   const compaction = yield* ChatCompaction
-  const titles = yield* ChatTitle
-  const suggestions = yield* ChatSuggestion
+  const db = yield* Db
+  const chatEvents = yield* chatsPublisher
 
   const compactFor = Effect.fn(function* compactFor({
     compactAt,
@@ -166,7 +167,10 @@ const make = Effect.gen(function* makeChatTurn() {
 
         if (!data.chat.title) {
           yield* background.fork(
-            titles.persist({ ...owner, messages: history, payer: data.payer })
+            storeTitle(
+              { chatEvents, db },
+              { ...owner, messages: history, payer: data.payer }
+            )
           )
         }
 
@@ -236,14 +240,16 @@ const make = Effect.gen(function* makeChatTurn() {
               yield* recordStatus(answered, null)
             }
             const lastPart = message.parts.at(-1)
-            const isAnswered = !(lastPart && isToolUIPart(lastPart))
-            if (
-              !data.chat.isSubagent &&
-              !message.metadata?.stopped &&
-              isAnswered
-            ) {
+            if (data.chat.isSubagent || (lastPart && isToolUIPart(lastPart))) {
+              return
+            }
+            const question = yield* db.query.chatsMessages.findFirst({
+              columns: { metadata: true },
+              where: { chatId: { eq: data.chatId }, id: { eq: asked } },
+            })
+            if (!question?.metadata?.stopped) {
               yield* background.fork(
-                suggestions.persist({
+                storeSuggestion(persist, {
                   ...owner,
                   history,
                   message,
