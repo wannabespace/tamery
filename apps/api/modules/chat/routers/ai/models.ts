@@ -38,12 +38,12 @@ export const models = orpc
           return {
             ...chatModelVariations(model.id),
             ...(yield* getModelListing(model.id)),
-            agent: lead?.kind === 'agent' ? lead.name : null,
             cheap: 'cheap' in model,
             id: model.id,
             name: model.name,
             provider: model.provider,
             tier: model.tier,
+            via: lead?.id ?? null,
           }
         })
       ),

@@ -8,6 +8,7 @@ import {
 } from '@tamery/ui/components/alert'
 import { Button } from '@tamery/ui/components/button'
 import { Link } from '@tanstack/react-router'
+import { useSubscription } from 'seitu/react'
 
 import {
   getChatBlock,
@@ -17,6 +18,8 @@ import {
 import { posthog } from '~/lib/posthog'
 import { isServerError } from '~/utils/error'
 
+import { chatActions } from '../list/chat-actions'
+import { chatProviderPinsValue } from '../stores'
 import { ChatBlocked, useChatAccess } from './chat-blocked'
 
 const ChatErrorText = ({ error }: { error: Error }) => {
@@ -44,13 +47,16 @@ const ChatErrorText = ({ error }: { error: Error }) => {
 }
 
 export const ChatError = ({
+  chatId,
   error,
   onRetry,
 }: {
+  chatId: string
   error: Error
   onRetry: () => void
 }) => {
   const { aiProviders } = useAiProviders()
+  const isPinned = !!useSubscription(chatProviderPinsValue)[chatId]
   const isBlocked = !!useChatAccess().block
   if (isChatBlockError(error)) {
     return (
@@ -83,6 +89,19 @@ export const ChatError = ({
               onClick={() => posthog.capture('ai_providers_link_opened')}
             >
               AI settings
+            </Button>
+          )}
+          {hasErrorCode(error, 'MODEL_UNAVAILABLE') && isPinned && (
+            <Button
+              size="xs"
+              variant="outline"
+              onClick={() => {
+                chatActions.pinProvider(chatId, null)
+                posthog.capture('ai_chat_provider_pinned', { pinned: false })
+                onRetry()
+              }}
+            >
+              Use any provider
             </Button>
           )}
           <Button size="xs" variant="outline" onClick={onRetry}>

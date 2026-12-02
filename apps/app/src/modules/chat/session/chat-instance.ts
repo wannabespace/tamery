@@ -25,6 +25,8 @@ import { autoApprove } from '../approval/auto-approval'
 import {
   chatModelOptionsValue,
   chatModelValue,
+  chatProviderPinsValue,
+  getPinnedProvider,
   unreadChatsValue,
 } from '../stores'
 import { chatToolRuns } from '../tools/chat-tools'
@@ -35,7 +37,10 @@ const modelPick = (model: ChatModelPick = chatModelValue.get()) => ({
 })
 
 // WARN(contract): Agents lead the list, so those on this computer serving the pick run here in order before the server takes the turn; one added on another computer is skipped.
-const leadingAgents = Effect.fn(function* leadingAgents(pick: ChatModelPick) {
+const leadingAgents = Effect.fn(function* leadingAgents(
+  pick: ChatModelPick,
+  chatId: string
+) {
   if (!window.electron) {
     return []
   }
@@ -50,9 +55,11 @@ const leadingAgents = Effect.fn(function* leadingAgents(pick: ChatModelPick) {
     ],
     { concurrency: 'unbounded' }
   )
+  const pinned = getPinnedProvider(providers, chatId)
   return providers.flatMap<AgentProvider>((provider) =>
     provider.kind === 'agent' &&
     provider.enabled &&
+    (!pinned || pinned === provider) &&
     servesPick(provider, pick) &&
     agents.some(({ id }) => id === provider.agentId)
       ? [{ agentId: provider.agentId, id: provider.id, name: provider.name }]
@@ -162,6 +169,7 @@ export const getChatInstance = memoize(
                   connectionResourceId: data.connectionResourceId,
                   fellBackFrom,
                   messages: messages.slice(-1),
+                  providerId: chatProviderPinsValue.get()[data.chatId],
                   subagent: data.subagent,
                   ...pick,
                 },
@@ -174,7 +182,7 @@ export const getChatInstance = memoize(
               if (!message || data.subagent || !isAgentQuestion(message)) {
                 return yield* stream()
               }
-              const agents = yield* leadingAgents(pick.model)
+              const agents = yield* leadingAgents(pick.model, data.chatId)
               const tryFrom = (
                 index: number
               ): Effect.Effect<ReadableStream<UIMessageChunk>, unknown> => {

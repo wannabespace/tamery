@@ -3,7 +3,7 @@ import { removeTabs } from '~/core/tabs/actions'
 import { history } from '~/lib/last-location'
 import { posthog } from '~/lib/posthog'
 
-import { setChatDraft } from '../stores'
+import { chatProviderPinsValue, setChatDraft } from '../stores'
 import { chatTabId } from '../tab'
 
 export const chatActions = {
@@ -18,6 +18,7 @@ export const chatActions = {
       history.push(`/connection/${resourceId}`)
     }
     setChatDraft(chatId, resourceId, '')
+    chatActions.pinProvider(chatId, null)
     void window.electron?.acp.close(chatId)
     const { chatsCollection } = getCollections()
     if (chatsCollection.has(chatId)) {
@@ -31,6 +32,11 @@ export const chatActions = {
         draft.compactAt = compactAt
         draft.updatedAt = new Date()
       })
+    )
+  },
+  pinProvider: (chatId: string, providerId: string | null) => {
+    chatProviderPinsValue.set(({ [chatId]: _, ...pins }) =>
+      providerId ? { ...pins, [chatId]: providerId } : pins
     )
   },
   togglePin: (chatId: string, pinned: boolean) => {

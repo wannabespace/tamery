@@ -5,9 +5,15 @@ import { AUTO_MODEL } from '@tamery/ai/models/list'
 import { Effect, Layer, ManagedRuntime } from 'effect'
 
 Object.assign(globalThis, { window: { electron: {} } })
+let pins: Record<string, string> = {}
 mock.module('../stores', () => ({
   chatModelOptionsValue: { get: () => ({}) },
   chatModelValue: { get: () => AUTO_MODEL },
+  chatProviderPinsValue: { get: () => pins },
+  getPinnedProvider: (
+    list: { enabled: boolean; id: string }[],
+    chatId: string
+  ) => list.find(({ enabled, id }) => enabled && id === pins[chatId]),
   unreadChatsValue: { set: () => {} },
 }))
 
@@ -102,8 +108,22 @@ const transportOf = (chatId: string) =>
 beforeEach(() => {
   providers = [agentRow, tameryRow]
   agents = [{ id: 'claude' }]
+  pins = {}
   sentToAgent.length = 0
   streamed.length = 0
+})
+
+test('a chat pinned to one provider skips the agents above it and sends the pin', async () => {
+  pins = { pinned: 'tamery-row' }
+  await transportOf('pinned').sendMessages({
+    messages: [asked],
+    trigger: 'submit-message',
+  })
+
+  expect(sentToAgent).toHaveLength(0)
+  expect(streamed).toEqual([
+    expect.objectContaining({ providerId: 'tamery-row' }),
+  ])
 })
 
 test('an agent leading the providers answers, and an edit or retry starts its session over', async () => {

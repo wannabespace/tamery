@@ -372,7 +372,7 @@ export const ChatInput = ({
                     Attach images or PDFs
                   </TooltipContent>
                 </Tooltip>
-                <ModelPicker />
+                <ModelPicker chatId={chatId} />
                 <ApprovalModePicker />
               </>
             )}

@@ -10,7 +10,9 @@ import {
   Fiber,
   FiberMap,
   Layer,
+  Option,
   RcMap,
+  Schema,
 } from 'effect'
 import type { IpcMainInvokeEvent } from 'electron'
 import { v7 } from 'uuid'
@@ -39,6 +41,18 @@ export interface AcpPrompt {
 const IDLE_TIME = '30 minutes'
 const CANCEL_TIME = '10 seconds'
 
+const AcpLimits = Schema.Record(
+  Schema.String,
+  Schema.Struct({ resetsAt: Schema.Number, utilization: Schema.Number })
+)
+
+// WARN(contract): ACP has no plan limits: only Claude Code's adapter sends them, in a usage update's `_meta` during a turn, so they are as of its last answer.
+const readLimits = Schema.decodeUnknownOption(
+  Schema.Struct({
+    '_claude/rateLimit': Schema.Struct({ unifiedWindows: AcpLimits }),
+  })
+)
+
 const make = Effect.gen(function* makeAcp() {
   const mcp = yield* Mcp
   const [shellEnv, forgetShellEnv] = yield* Effect.cachedInvalidateWithTTL(
@@ -46,6 +60,7 @@ const make = Effect.gen(function* makeAcp() {
     Duration.infinity
   )
   const running = yield* FiberMap.make<string>()
+  const limits = new Map<string, typeof AcpLimits.Type>()
   const asks = new Map<
     string,
     { answer: Deferred.Deferred<boolean>; chatId: string }
@@ -123,6 +138,12 @@ const make = Effect.gen(function* makeAcp() {
         cancel(chatId),
         close((key) => key.chatId === chatId)
       ),
+    limits: (agentId: string) =>
+      Object.fromEntries(
+        Object.entries(limits.get(agentId) ?? {}).filter(
+          ([, limit]) => limit.resetsAt * 1000 > Date.now()
+        )
+      ),
     detect: Effect.fn(function* detect(reread: boolean) {
       if (reread) {
         yield* forgetShellEnv
@@ -199,6 +220,15 @@ const make = Effect.gen(function* makeAcp() {
           })
           if (message.kind === 'stop') {
             return message.stopReason
+          }
+          if (message.update.sessionUpdate === 'usage_update') {
+            const read = readLimits(message.update._meta)
+            if (Option.isSome(read)) {
+              limits.set(
+                prompt.agentId,
+                read.value['_claude/rateLimit'].unifiedWindows
+              )
+            }
           }
           send({ kind: 'update', update: message.update })
         }

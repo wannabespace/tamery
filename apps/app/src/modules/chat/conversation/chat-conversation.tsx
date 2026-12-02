@@ -119,7 +119,11 @@ export const ChatConversation = ({
       )}
       <div className={cn(CHAT_COLUMN, 'flex shrink-0 flex-col')}>
         {session.error && (
-          <ChatError error={session.error} onRetry={() => session.retry()} />
+          <ChatError
+            chatId={session.chatId}
+            error={session.error}
+            onRetry={() => session.retry()}
+          />
         )}
         {session.pausedBy && (
           <ChatPaused

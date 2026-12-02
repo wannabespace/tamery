@@ -6,7 +6,7 @@ import {
 } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import type { ChatModelPick, ChatModelTier } from '@tamery/ai/models/list'
-import { AUTO_MODEL } from '@tamery/ai/models/list'
+import { AUTO_MODEL, servesPick } from '@tamery/ai/models/list'
 import { matchesSearch } from '@tamery/shared/utils'
 import {
   Command,
@@ -34,16 +34,21 @@ import { useQuery } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { useSubscription } from 'seitu/react'
 
+import type { AiProvider } from '~/core/user/ai-providers'
+import { aiProvidersQueryOptions } from '~/core/user/ai-providers'
 import { orpc } from '~/lib/orpc'
 import { posthog } from '~/lib/posthog'
 import { ActionItem, ListEmpty } from '~/modules/runner/components/popover-list'
 
 import { agentsQuery } from '../agent/agents'
+import { chatActions } from '../list/chat-actions'
 import type { ChatModelOptions, ChatModelSort } from '../stores'
 import {
   chatModelOptionsValue,
   chatModelSortValue,
   chatModelValue,
+  chatProviderPinsValue,
+  getPinnedProvider,
   modelPickerOpenStore,
   recentChatModelsValue,
 } from '../stores'
@@ -96,7 +101,7 @@ const setOption = (
   })
 }
 
-export const ModelPicker = () => {
+export const ModelPicker = ({ chatId }: { chatId: string }) => {
   const { data: agents = [] } = useQuery({
     ...agentsQuery,
     enabled: !!window.electron,
@@ -106,6 +111,12 @@ export const ModelPicker = () => {
       input: { agentIds: agents.map(({ id }) => id) },
       staleTime: Infinity,
     })
+  )
+  const { data: providers = [] } = useQuery(aiProvidersQueryOptions)
+  const pinned = getPinnedProvider(
+    providers,
+    chatId,
+    useSubscription(chatProviderPinsValue)
   )
   const picked = useSubscription(chatModelValue)
   const recentIds = useSubscription(recentChatModelsValue)
@@ -117,8 +128,12 @@ export const ModelPicker = () => {
   const searchRef = useRef<HTMLInputElement>(null)
   const optionsRef = useRef<HTMLDivElement>(null)
   const [activeRow, setActiveRow] = useState<HTMLElement | null>(null)
-  const models = data?.models ?? []
+  const models = (data?.models ?? []).filter(
+    (model) => !pinned || servesPick(pinned, model.id)
+  )
   const current = models.find((model) => model.id === picked)
+  const viaOf = (model: (typeof models)[number] | undefined) =>
+    pinned ?? providers.find(({ id }) => id === model?.via)
   const recent = recentIds.flatMap(
     (id) => models.find((model) => model.id === id) ?? []
   )
@@ -206,6 +221,14 @@ export const ModelPicker = () => {
     }
   }
 
+  const pin = (provider: AiProvider, next: boolean) => {
+    chatActions.pinProvider(chatId, next ? provider.id : null)
+    posthog.capture('ai_chat_provider_pinned', {
+      kind: provider.kind,
+      pinned: next,
+    })
+  }
+
   const select = (id: ChatModelPick) => {
     choose(id)
     setOpen(false)
@@ -265,7 +288,12 @@ export const ModelPicker = () => {
           />
         }
       >
-        <ModelPickerLabel isUnavailable={isUnavailable} model={current} />
+        <ModelPickerLabel
+          isUnavailable={isUnavailable}
+          model={current}
+          via={viaOf(current)}
+          isPinned={!!pinned}
+        />
         <HugeiconsIcon icon={ArrowDown01Icon} strokeWidth={2} />
       </PopoverTrigger>
       <PopoverContent side="top" align="start" padding="none" className="w-96">
@@ -433,6 +461,9 @@ export const ModelPicker = () => {
                 efforts={activeModel.efforts}
                 options={optionsOf(activeModel)}
                 price={activeModel.price}
+                via={viaOf(activeModel)}
+                isPinned={!!pinned}
+                onPin={pin}
                 onChange={(option) => setOption(activeModel.id, option)}
                 onLeave={() => searchRef.current?.focus()}
               />
