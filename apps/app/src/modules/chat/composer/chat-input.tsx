@@ -60,12 +60,6 @@ import { SqlComposer } from './sql-composer'
 import { getStatement } from './sql-run'
 import { useTypeToFocus } from './use-type-to-focus'
 
-const getDraft = (chatId: string) => {
-  const text = standInText() ?? chatDraftsValue.get()[chatId]?.text ?? ''
-  const statement = getStatement(text)
-  return { isSql: statement !== null, value: statement ?? text }
-}
-
 const getSendLabel = ({
   isSql,
   isWorking,
@@ -128,8 +122,11 @@ export const ChatInput = ({
   const isOnline = useIsOnline()
   const { connectionResource } = useConnectionContext()
   const { dialect } = useTabContext()
-  const [isSql, setIsSql] = useState(() => getDraft(chatId).isSql)
-  const [value, setValue] = useState(() => getDraft(chatId).value)
+  const [text, setText] = useState(
+    () => standInText() ?? chatDraftsValue.get()[chatId]?.text ?? ''
+  )
+  const statement = getStatement(text)
+  const isSql = statement !== null
   const [files, setFiles] = useState<FileUIPart[]>([])
   const formRef = useRef<HTMLFormElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
@@ -138,13 +135,13 @@ export const ChatInput = ({
   const fileInputRef = useRef<HTMLInputElement>(null)
   const confirmRef = useRef<ComponentRef<typeof RunnerAlertDialog>>(null)
   const menu = usePromptMentions({
-    setValue,
+    setValue: setText,
     textareaRef,
-    value: isSql ? '' : value,
+    value: isSql ? '' : text,
   })
-  const dictation = useDictation((text) => {
-    setValue((current) =>
-      current.trim() ? `${current.trimEnd()} ${text}` : text
+  const dictation = useDictation((words) => {
+    setText((current) =>
+      current.trim() ? `${current.trimEnd()} ${words}` : words
     )
     textareaRef.current?.focus()
   })
@@ -160,12 +157,8 @@ export const ChatInput = ({
   useEffect(releaseStandIn, [])
 
   useEffect(() => {
-    setChatDraft(
-      chatId,
-      connectionResource.id,
-      isSql && value.trim() ? `!${value}` : value
-    )
-  }, [chatId, connectionResource.id, isSql, value])
+    setChatDraft(chatId, connectionResource.id, text)
+  }, [chatId, connectionResource.id, text])
 
   useEffect(() => {
     const textarea = textareaRef.current
@@ -201,16 +194,18 @@ export const ChatInput = ({
 
   const isDictating = dictation.isRecording || dictation.isTranscribing
   const canSend =
-    (!!value.trim() || (!isSql && files.length > 0)) && isOnline && !isDictating
+    (isSql ? !!statement : !!text.trim() || files.length > 0) &&
+    isOnline &&
+    !isDictating
   const showStop = isWorking && !canSend
   const sendsNow = isWorking && canInterrupt
   const sendLabel = getSendLabel({ isSql, isWorking, sendsNow, showStop })
   const submit = (now = false) => {
-    const command = isSql ? null : getSlashCommand(value)
+    const command = isSql ? null : getSlashCommand(text)
     if (command) {
       onCommand(command)
       menu.reset()
-      setValue('')
+      setText('')
       return
     }
     if (!canSend) {
@@ -218,16 +213,17 @@ export const ChatInput = ({
     }
     const send = () => {
       if (isSql) {
-        onSend(`!${value.trim()}`, [], [], now)
-        setIsSql(false)
+        onSend(`!${statement}`, [], [], now)
       } else {
-        onSend(value.trim(), menu.sentMentions(), files, now)
+        onSend(text.trim(), menu.sentMentions(), files, now)
         setFiles([])
       }
       menu.reset()
-      setValue('')
+      setText('')
     }
-    const keywords = isSql ? getQueryLanguage(dialect).destructive(value) : []
+    const keywords = isSql
+      ? getQueryLanguage(dialect).destructive(statement)
+      : []
     if (keywords.length > 0) {
       confirmRef.current?.confirm(keywords, send)
       return
@@ -272,9 +268,9 @@ export const ChatInput = ({
           {isSql ? (
             <SqlComposer
               editorRef={sqlEditorRef}
-              value={value}
-              onChange={setValue}
-              onLeave={() => setIsSql(false)}
+              value={text.slice(1)}
+              onChange={(sql) => setText(`!${sql}`)}
+              onLeave={() => setText(text.slice(1))}
               onSubmit={(now) => submit(canInterrupt && now)}
             />
           ) : (
@@ -282,7 +278,7 @@ export const ChatInput = ({
               <MentionHighlight
                 ref={highlightRef}
                 labels={menu.sentMentions().map(({ label }) => label)}
-                value={value}
+                value={text}
               />
               <ComposerTextarea
                 ref={textareaRef}
@@ -290,16 +286,12 @@ export const ChatInput = ({
                   isRecording: dictation.isRecording,
                   suggestion,
                 })}
-                value={value}
+                value={text}
                 onChange={(event) => {
-                  const next = event.target.value
-                  if (!value && next.startsWith('!')) {
+                  if (event.target.value.startsWith('!')) {
                     dictation.cancel()
-                    setIsSql(true)
-                    setValue(next.slice(1))
-                    return
                   }
-                  setValue(next)
+                  setText(event.target.value)
                 }}
                 onScroll={(event) => {
                   if (highlightRef.current) {
@@ -335,16 +327,16 @@ export const ChatInput = ({
                   } else if (
                     event.key === 'Tab' &&
                     !event.shiftKey &&
-                    !value &&
+                    !text &&
                     suggestion
                   ) {
                     event.preventDefault()
                     posthog.capture('ai_chat_suggestion_taken')
-                    setValue(suggestion)
-                  } else if (event.key === 'ArrowUp' && !value && lastPrompt) {
+                    setText(suggestion)
+                  } else if (event.key === 'ArrowUp' && !text && lastPrompt) {
                     event.preventDefault()
                     posthog.capture('ai_chat_prompt_recalled')
-                    setValue(lastPrompt)
+                    setText(lastPrompt)
                   } else if (
                     event.key === 'Enter' &&
                     !event.shiftKey &&
