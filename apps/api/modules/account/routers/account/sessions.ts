@@ -1,13 +1,12 @@
 import { Effect } from 'effect'
 
-import { authMiddleware, orpc } from '~/orpc'
+import { CurrentSession } from '~/rpc/context'
 
 import { Sessions } from '../../sessions'
 
-export const sessions = orpc
-  .use(authMiddleware)
-  .effect(function* sessionsHandler({ context }) {
-    return yield* Effect.andThen(Sessions, (service) =>
-      service.list(context.user.id, context.session.id)
-    )
-  })
+export const sessions = Effect.fn(function* sessions() {
+  const { session, user } = yield* CurrentSession
+  return yield* Effect.andThen(Sessions, (service) =>
+    service.list(user.id, session.id)
+  )
+})

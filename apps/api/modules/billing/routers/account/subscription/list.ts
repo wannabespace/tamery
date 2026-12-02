@@ -1,19 +1,18 @@
 import { pick } from '@tamery/shared/utils'
 import { Effect } from 'effect'
 
-import { authMiddleware, orpc } from '~/orpc'
+import { CurrentSession } from '~/rpc/context'
 
 import { getAssignableSeats, Subscriptions } from '../../../subscription'
 
-export const list = orpc.use(authMiddleware).effect(function* listHandler({
-  context,
-}) {
+export const list = Effect.fn(function* list() {
+  const { user } = yield* CurrentSession
   const subscriptions = yield* Effect.andThen(Subscriptions, (service) =>
-    service.getAll(context.user.id)
+    service.getAll(user.id)
   )
 
   return subscriptions.map((subscription) =>
-    subscription.userId === context.user.id
+    subscription.userId === user.id
       ? {
           ...pick(subscription, [
             'cancelAt',

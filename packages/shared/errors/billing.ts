@@ -21,6 +21,22 @@ export class AiBudgetSpent extends Schema.TaggedError<AiBudgetSpent>()(
   static readonly status = 429
 }
 
+export class AutoTopUpNeedsCard extends Schema.TaggedError<AutoTopUpNeedsCard>()(
+  'AutoTopUpNeedsCard',
+  withMessage(
+    'Auto top-up charges the card of your last top-up: add credits once first.'
+  )
+) {
+  static readonly status = 412
+}
+
+export class CheckoutTimedOut extends Schema.TaggedError<CheckoutTimedOut>()(
+  'CheckoutTimedOut',
+  withMessage('Checkout took too long to open. Try again in a moment.')
+) {
+  static readonly status = 504
+}
+
 export class NoAiProvider extends Schema.TaggedError<NoAiProvider>()(
   'NoAiProvider',
   withMessage('None of your AI providers can answer here.')
