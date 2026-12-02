@@ -96,14 +96,28 @@ export const mergeMessages = (
       ? { ...current, metadata: { ...message.metadata, ...current.metadata } }
       : message
   })
-  let next = merged.length
-  for (const message of live.toReversed()) {
-    const index = merged.findIndex(({ id }) => id === message.id)
-    if (index === -1) {
-      merged.splice(next, 0, message)
+  const indexById = new Map(merged.map(({ id }, index) => [id, index]))
+  const leading: AppUIMessage[] = []
+  const following = new Map<number, AppUIMessage[]>()
+  let firstAnchor: number | null = null
+  let anchor: number | null = null
+  for (const message of live) {
+    const index = indexById.get(message.id)
+    if (index !== undefined) {
+      firstAnchor ??= index
+      anchor = index
+    } else if (anchor === null) {
+      leading.push(message)
     } else {
-      next = index
+      following.set(anchor, [...(following.get(anchor) ?? []), message])
     }
   }
-  return merged
+  return [
+    ...merged.flatMap((message, index) => [
+      ...(index === firstAnchor ? leading : []),
+      message,
+      ...(following.get(index) ?? []),
+    ]),
+    ...(firstAnchor === null ? leading : []),
+  ]
 }
