@@ -1,5 +1,6 @@
 import {
   isLoopbackUrl,
+  MCP_HEADER_NAME,
   MCP_SERVER_NAME_CHARS,
 } from '@tamery/shared/mcp-servers'
 import { Alert, AlertDescription } from '@tamery/ui/components/alert'
@@ -22,7 +23,6 @@ import { whenValid } from '~/lib/form'
 import { orpc } from '~/lib/orpc'
 
 const FORM_ID = 'mcp-server-form'
-const HEADER_NAME = /^[!#$%&'*+.^`|~\w-]+$/u
 
 interface Draft {
   headers: string
@@ -59,7 +59,7 @@ const draftSchema = z.custom<Draft>().and(
         .refine(
           (text) =>
             parseHeaders(text).every(
-              ({ name, value }) => HEADER_NAME.test(name) && value
+              ({ name, value }) => MCP_HEADER_NAME.test(name) && value
             ),
           { error: 'Write each header as Name: value, one per line.' }
         ),

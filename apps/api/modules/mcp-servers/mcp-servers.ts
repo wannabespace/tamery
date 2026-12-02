@@ -7,25 +7,24 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import { mcpServers, users } from '@tamery/db/schema'
 import type {
-  McpFetch,
   McpServerHeader,
   McpServerOAuth,
   McpServerStatus,
   McpServerTool,
 } from '@tamery/shared/mcp-servers'
 import {
+  callMcpServerTool,
   describeMcpFailure,
   describeMcpTool,
   findMcpTool,
   fitMcpTools,
-  getMcpCallArguments,
   getMcpToolName,
   limitMcpResponses,
   listMcpServerTools,
   MAX_MCP_SERVERS,
-  MCP_ARGS_CHARS,
+  MCP_CALL_MS,
   MCP_SIGN_IN_MS,
-  toMcpToolResult,
+  withSignal,
 } from '@tamery/shared/mcp-servers'
 import { and, asc, eq, isNull, lt, or } from 'drizzle-orm'
 import { Context, Duration, Effect, Layer, Result, Schema } from 'effect'
@@ -40,21 +39,12 @@ import { createOAuth } from './oauth'
 
 type McpServerRow = typeof mcpServers.$inferSelect
 
-const CALL_TIMEOUT = Duration.minutes(2)
 const LIST_TIMEOUT = Duration.seconds(20)
 const REFRESH_TIMEOUT = Duration.seconds(15)
 const STALE_TOOLS_MS = 60 * 60 * 1000
 const RUN_CLAIM_SECONDS = 7 * 24 * 60 * 60
 
 const isServerId = Schema.is(Schema.String.check(Schema.isUUID(7)))
-
-const withSignal =
-  (fetchFn: McpFetch, signal: AbortSignal): McpFetch =>
-  (input, init) =>
-    fetchFn(input, {
-      ...init,
-      signal: init?.signal ? AbortSignal.any([init.signal, signal]) : signal,
-    })
 
 const make = Effect.gen(function* makeMcpServers() {
   const db = yield* Db
@@ -306,16 +296,6 @@ const make = Effect.gen(function* makeMcpServers() {
       if (!found) {
         return { kind: 'missing' as const }
       }
-      const args = getMcpCallArguments(input.args)
-      if (JSON.stringify(args).length > MCP_ARGS_CHARS) {
-        return {
-          kind: 'done' as const,
-          result: {
-            isError: true,
-            text: 'The tool call is too large to send.',
-          },
-        }
-      }
       // WARN(race): The claim is the run: a retried request or another window never runs the same call twice, even after a lost answer.
       const claimed = yield* Effect.promise(() =>
         redis.set(`mcp-servers:run:${input.chatId}:${input.toolCallId}`, '1', {
@@ -328,20 +308,12 @@ const make = Effect.gen(function* makeMcpServers() {
       }
       const outcome = yield* withClient(
         found.server,
-        CALL_TIMEOUT,
-        async (client, signal) => {
-          const result = await client.callTool(
-            { arguments: args, name: found.tool.name },
-            undefined,
-            { signal, timeout: Duration.toMillis(CALL_TIMEOUT) }
-          )
-          return 'toolResult' in result
-            ? { structuredContent: { toolResult: result.toolResult } }
-            : result
-        }
+        Duration.millis(MCP_CALL_MS),
+        (client, signal) =>
+          callMcpServerTool(client, found.tool.name, input.args, signal)
       )
       if (outcome.ok) {
-        return { kind: 'done' as const, result: toMcpToolResult(outcome.value) }
+        return { kind: 'done' as const, result: outcome.value }
       }
       if (outcome.needsSignIn) {
         yield* db

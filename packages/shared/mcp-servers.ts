@@ -1,7 +1,9 @@
 export const MAX_MCP_SERVERS = 20
 export const MCP_TOOL_PREFIX = 'mcp__'
 export const MCP_RESULT_CHARS = 60_000
-export const MCP_ARGS_CHARS = 100_000
+const MCP_ARGS_CHARS = 100_000
+export const MCP_CALL_MS = 2 * 60 * 1000
+export const MCP_HEADER_NAME = /^[!#$%&'*+.^`|~\w-]+$/u
 export const MCP_SERVER_NAME_CHARS = 60
 export const MCP_TOOL_DESCRIPTION_CHARS = 2000
 export const MCP_TOOL_SCHEMA_CHARS = 10_000
@@ -178,6 +180,7 @@ interface CalledTool {
   )[]
   isError?: boolean
   structuredContent?: Record<string, unknown>
+  toolResult?: unknown
 }
 
 const getContentText = (item: NonNullable<CalledTool['content']>[number]) => {
@@ -201,7 +204,10 @@ export const toMcpToolResult = (result: CalledTool): McpToolResult => {
   const text =
     result.content && result.content.length > 0
       ? result.content.map(getContentText).join('\n')
-      : JSON.stringify(result.structuredContent ?? null)
+      : JSON.stringify(
+          result.structuredContent ??
+            ('toolResult' in result ? { toolResult: result.toolResult } : null)
+        )
   return {
     isError: result.isError === true,
     text:
@@ -211,10 +217,42 @@ export const toMcpToolResult = (result: CalledTool): McpToolResult => {
   }
 }
 
-export const getMcpCallArguments = (input: unknown) =>
-  input && typeof input === 'object' && !Array.isArray(input)
-    ? Object.fromEntries(Object.entries(input))
-    : {}
+interface ToolCaller {
+  callTool: (
+    params: { arguments: Record<string, unknown>; name: string },
+    resultSchema: undefined,
+    options: { signal: AbortSignal; timeout: number }
+  ) => Promise<CalledTool>
+}
+
+export const callMcpServerTool = async (
+  client: ToolCaller,
+  name: string,
+  input: unknown,
+  signal: AbortSignal
+): Promise<McpToolResult> => {
+  const args =
+    input && typeof input === 'object' && !Array.isArray(input)
+      ? Object.fromEntries(Object.entries(input))
+      : {}
+  if (JSON.stringify(args).length > MCP_ARGS_CHARS) {
+    return { isError: true, text: 'The tool call is too large to send.' }
+  }
+  return toMcpToolResult(
+    await client.callTool({ arguments: args, name }, undefined, {
+      signal,
+      timeout: MCP_CALL_MS,
+    })
+  )
+}
+
+export const withSignal =
+  (fetchFn: McpFetch, signal: AbortSignal): McpFetch =>
+  (input, init) =>
+    fetchFn(input, {
+      ...init,
+      signal: init?.signal ? AbortSignal.any([init.signal, signal]) : signal,
+    })
 
 class McpResponseTooLargeError extends Error {
   override name = 'McpResponseTooLargeError'

@@ -1,4 +1,7 @@
-import { MCP_SERVER_NAME_CHARS } from '@tamery/shared/mcp-servers'
+import {
+  MCP_HEADER_NAME,
+  MCP_SERVER_NAME_CHARS,
+} from '@tamery/shared/mcp-servers'
 import { Effect, Schema } from 'effect'
 
 import { authMiddleware, orpc, rateLimitMiddleware } from '~/orpc'
@@ -23,7 +26,7 @@ export const add = orpc
       headers: Schema.Array(
         Schema.Struct({
           name: Schema.Trim.check(
-            Schema.isPattern(/^[!#$%&'*+.^`|~\w-]+$/u),
+            Schema.isPattern(MCP_HEADER_NAME),
             Schema.isMaxLength(100)
           ),
           value: text(4000),

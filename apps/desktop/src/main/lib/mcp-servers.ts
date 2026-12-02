@@ -1,15 +1,15 @@
 import type { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import type { McpServerTool } from '@tamery/shared/mcp-servers'
 import {
+  callMcpServerTool,
   describeMcpFailure,
-  getMcpCallArguments,
   isLoopbackUrl,
   limitMcpResponses,
   listMcpServerTools,
   MAX_MCP_SERVERS,
-  MCP_ARGS_CHARS,
+  MCP_CALL_MS,
   MCP_SERVER_NAME_CHARS,
-  toMcpToolResult,
+  withSignal,
 } from '@tamery/shared/mcp-servers'
 import { Duration, Effect, Schema } from 'effect'
 import { app } from 'electron'
@@ -30,7 +30,6 @@ const store = createPrivateStore<{ servers: LocalServer[] }>({
   name: 'mcp-servers',
 })
 
-const CALL_TIMEOUT = Duration.minutes(2)
 const LIST_TIMEOUT = Duration.seconds(10)
 
 const ServerId = Schema.String.check(Schema.isUUID(7))
@@ -79,14 +78,11 @@ const withClient = <A>(
     const client = new McpClient({ name: 'Tamery', version: app.getVersion() })
     await client.connect(
       new StreamableHTTPClientTransport(new URL(server.url), {
-        fetch: limitMcpResponses((input, init) =>
-          fetch(input, {
-            ...init,
-            redirect: 'error',
-            signal: init?.signal
-              ? AbortSignal.any([init.signal, signal])
-              : signal,
-          })
+        fetch: limitMcpResponses(
+          withSignal(
+            (input, init) => fetch(input, { ...init, redirect: 'error' }),
+            signal
+          )
         ),
       }),
       { signal }
@@ -130,24 +126,11 @@ export const mcpServers = {
           message: 'This MCP server is off or no longer on this computer.',
         })
       }
-      const callArgs = getMcpCallArguments(args)
-      if (JSON.stringify(callArgs).length > MCP_ARGS_CHARS) {
-        return yield* new McpServerFailed({
-          message: 'The tool call is too large to send.',
-        })
-      }
-      return yield* withClient(server, CALL_TIMEOUT, async (client, signal) => {
-        const result = await client.callTool(
-          { arguments: callArgs, name: tool },
-          undefined,
-          { signal, timeout: Duration.toMillis(CALL_TIMEOUT) }
-        )
-        return toMcpToolResult(
-          'toolResult' in result
-            ? { structuredContent: { toolResult: result.toolResult } }
-            : result
-        )
-      })
+      return yield* withClient(
+        server,
+        Duration.millis(MCP_CALL_MS),
+        (client, signal) => callMcpServerTool(client, tool, args, signal)
+      )
     }),
   list: () =>
     getServers().map(({ enabled, id, name, url }) => ({
