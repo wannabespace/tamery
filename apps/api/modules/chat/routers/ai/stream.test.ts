@@ -2,25 +2,17 @@ import '@orpc/effect/extensions/schema'
 import { expect, mock, test } from 'bun:test'
 
 import { call, os } from '@orpc/server'
-import { Context, Effect, Layer, ManagedRuntime } from 'effect'
+import { Effect, Layer, ManagedRuntime } from 'effect'
 
+import { AiProviders } from '~/modules/billing'
 import { permissions } from '~/orpc/permissions'
+import { BackgroundWork } from '~/platform/background'
 
-const service = (key: string) => Context.Service<never, never>()(key)
-const AiProviders = service('billing/AiProviders')
-const Attachments = service('chat/Attachments')
-const BackgroundWork = service('platform/BackgroundWork')
-const ChatPersist = service('chat/ChatPersist')
-const ChatSession = service('chat/ChatSession')
-const ChatStream = service('ai/ChatStream')
-const ChatTurn = service('chat/ChatTurn')
-mock.module('@tamery/ai/features', () => ({ ChatStream }))
-mock.module('~/modules/billing', () => ({ AiProviders }))
-mock.module('~/platform/background', () => ({ BackgroundWork }))
-mock.module('../../attachments', () => ({ Attachments }))
-mock.module('../../persist', () => ({ ChatPersist }))
-mock.module('../../session', () => ({ ChatSession }))
-mock.module('../../turn', () => ({ ChatTurn }))
+import { Attachments } from '../../attachments'
+import { ChatPersist } from '../../persist'
+import { ChatSession } from '../../session'
+import { ChatTurn } from '../../turn'
+
 const passThrough = os.middleware(({ next }) => next())
 mock.module('~/orpc', () => ({
   aiPermissionsMiddleware: passThrough,

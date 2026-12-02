@@ -63,7 +63,12 @@ export const autoApprove = Effect.fn(function* autoApprove({
     return
   }
   setApproval(toolCallId, 'checking')
-  if (!(yield* toolCallClaims.claim(chat.id, toolCallId, 'execute'))) {
+  // WARN(security): A change that cannot be prepared here waits for Run: `write` prepares again and would run it unjudged.
+  const write = yield* Effect.exit(agentDatabase.prepareWrite(input))
+  if (
+    Exit.isFailure(write) ||
+    !(yield* toolCallClaims.claim(chat.id, toolCallId, 'execute'))
+  ) {
     forget(toolCallId)
     return
   }
@@ -87,10 +92,6 @@ export const autoApprove = Effect.fn(function* autoApprove({
       )
     )
   })
-  const write = yield* Effect.exit(agentDatabase.prepareWrite(input))
-  if (Exit.isFailure(write)) {
-    return yield* run
-  }
   const { additive, connection, kind } = write.value
   const verdict = yield* api.ai
     .judgeStatement(

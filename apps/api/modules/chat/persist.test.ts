@@ -228,3 +228,94 @@ test('a statement the user ran is stored without the safe storage values in its 
     ],
   ])
 })
+
+const quoted = { name: 'Name', value: "O'Brien-Smith" }
+const storedRow = (part: object, order = 0) => ({
+  messageId: 'old',
+  metadata: null,
+  order,
+  part,
+  role: 'assistant',
+})
+
+const loadStored = (rows: object[], compaction: object | null) => {
+  const chained = {
+    from: () => chained,
+    innerJoin: () => chained,
+    orderBy: () => Effect.succeed(rows),
+    where: () => chained,
+  }
+  return ManagedRuntime.make(
+    ChatPersist.layer.pipe(
+      Layer.provideMerge(ChatCompaction.layer),
+      Layer.provide(
+        Layer.mergeAll(
+          Layer.succeed(Db, {
+            query: {
+              chats: { findFirst: () => Effect.succeed({ compaction }) },
+            },
+            select: () => chained,
+          } as never),
+          Layer.succeed(Publisher, () => ({ publish }) as never),
+          Layer.succeed(SafeEntries, {
+            values: () => Effect.succeed([card, quoted]),
+          } as never)
+        )
+      )
+    )
+  )
+}
+
+test('rows stored before a value was saved reach the model without it, and calls keep their input', async () => {
+  const input = { statement: "select * from cards where number = '4111111111111111'" }
+  const runtime = loadStored(
+    [
+      storedRow({
+        data: {
+          error: "invalid input: 'O''Brien-Smith'",
+          output: [{ columns: ['number'], rows: [['4111111111111111']] }],
+        },
+        type: 'data-sql',
+      }),
+      storedRow(
+        { ...call, input, output: [['4111111111111111']], state: 'output-available' },
+        1
+      ),
+      storedRow({ text: 'The card is 4111111111111111.', type: 'text' }, 2),
+    ],
+    null
+  )
+
+  const [message] = await runtime.runPromise(
+    Effect.andThen(ChatPersist, (persist) =>
+      persist.loadMessages({ chatId: 'chat', userId: 'user' })
+    )
+  )
+
+  expect(message?.parts).toEqual([
+    {
+      data: {
+        error: "invalid input: '[safe:Name]'",
+        output: [{ columns: ['number'], rows: [['[safe:Card]']] }],
+      },
+      type: 'data-sql',
+    },
+    { ...call, input, output: [['[safe:Card]']], state: 'output-available' },
+    { text: 'The card is [safe:Card].', type: 'text' },
+  ] as never)
+})
+
+test('a summary written before a value was saved reaches the model without it', async () => {
+  const runtime = loadStored([], {
+    summary: 'The user paid with 4111111111111111.',
+    throughMessageId: 'old',
+  })
+
+  expect(
+    await runtime.runPromise(
+      Effect.andThen(ChatCompaction, (compaction) =>
+        compaction.get({ chatId: 'chat', userId: 'user' })
+      )
+    )
+  ).toEqual({ summary: 'The user paid with [safe:Card].', throughMessageId: 'old' })
+})

@@ -42,5 +42,10 @@ export const compact = orpc
           Effect.fail(errors.INTERNAL_SERVER_ERROR())
         )
       )
-    return Option.exists(next, (compacted) => compacted !== previous)
+    return Option.exists(
+      next,
+      (compacted) =>
+        !!compacted &&
+        compacted.throughMessageId !== previous?.throughMessageId
+    )
   })

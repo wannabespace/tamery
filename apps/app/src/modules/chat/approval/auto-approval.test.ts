@@ -4,8 +4,10 @@ import { Effect, Layer, ManagedRuntime } from 'effect'
 
 const claim = mock(() => Effect.succeed(false))
 const judge = mock()
+const prepareWrite = mock(() => Effect.succeed({}))
+const write = mock(() => Effect.void)
 
-mock.module('~/core/agent/database', () => ({ agentDatabase: {} }))
+mock.module('~/core/agent/database', () => ({ agentDatabase: { prepareWrite } }))
 mock.module('~/lib/api', () => ({
   api: { ai: { judgeStatement: () => Effect.sync(judge) } },
 }))
@@ -15,7 +17,9 @@ mock.module('~/lib/runtime', () => ({
   runtime: ManagedRuntime.make(Layer.empty),
 }))
 mock.module('../stores', () => ({ approvalModeValue: { get: () => 'auto' } }))
-mock.module('../tools/chat-tools', () => ({ chatToolRuns: {} }))
+mock.module('../tools/chat-tools', () => ({
+  chatToolRuns: { signal: () => new AbortController().signal, write },
+}))
 mock.module('../tools/tool-call-claim', () => ({
   toolCallClaims: { claim, isDecided: () => false },
 }))
@@ -46,4 +50,18 @@ test('Auto still claims a statement without one', async () => {
   await approve('plain', 'INSERT INTO payments (card) VALUES (1)')
 
   expect(claim).toHaveBeenCalledWith('chat', 'plain', 'execute')
+})
+
+test('Auto never runs a change it could not prepare, even when a later prepare succeeds', async () => {
+  claim.mockClear()
+  prepareWrite.mockImplementationOnce(() =>
+    Effect.fail(new Error('The keychain is locked.')) as never
+  )
+
+  await approve('locked', 'UPDATE payments SET paid = true WHERE id = 7')
+
+  expect(claim).not.toHaveBeenCalled()
+  expect(judge).not.toHaveBeenCalled()
+  expect(write).not.toHaveBeenCalled()
+  expect(autoApprovalsStore.get()).toEqual({})
 })

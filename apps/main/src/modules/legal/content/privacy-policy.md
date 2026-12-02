@@ -47,7 +47,7 @@ AI features send an AI provider the data the task needs, including:
 - **Dictation**: your recording.
 - **Web search**: the question the agent writes. The agent is instructed never to put your data in it.
 
-**Safe storage.** Tamery removes values you keep in safe storage from what the chat agent reads: the agent sees only their names, and a statement that uses one returns no rows to it. This does not cover a value you type or attach yourself, a value in the result of SQL you run from the chat, a value your database returns in another form, or the query editor's AI features.
+**Safe storage.** Tamery removes values you keep in safe storage from what the chat agent reads: the agent sees only their names, and a statement that uses one returns no rows to it. This does not cover a value you type or attach yourself, a value your database returns in another form, or the query editor's AI features.
 
 Tamery does not train AI models on your data. Each provider handles what it receives under its own terms, which may allow it to keep that data for a time.
 
