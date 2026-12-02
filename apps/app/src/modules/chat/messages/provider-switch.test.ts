@@ -15,6 +15,13 @@ const openRouter = {
   name: 'OpenRouter',
 } as const
 
+const switchedFrom = (to: string, from: string) => [
+  'Switched to ',
+  { name: to },
+  ' from ',
+  { name: from },
+]
+
 const asked = (id: string): AppUIMessage => ({ id, parts: [], role: 'user' })
 const answered = (
   id: string,
@@ -40,7 +47,7 @@ test('an answer by another provider than the one before names both, as after a p
       answered('a2', { provider: openRouter }),
       answered('a3', { provider: openRouter }),
     ])
-  ).toEqual(new Map([['a2', 'Switched to OpenRouter from Claude Code']]))
+  ).toEqual(new Map([['a2', switchedFrom('OpenRouter', 'Claude Code')]]))
 })
 
 test('a fallback names the provider that took over and why each before it failed, even on the first answer', () => {
@@ -71,7 +78,22 @@ test('a fallback names the provider that took over and why each before it failed
     new Map([
       [
         'a1',
-        'Switched to OpenRouter: Claude Code hit its limit, Codex isn’t signed in, Anthropic key stopped working, Custom endpoint couldn’t answer',
+        [
+          'Switched to ',
+          { name: 'OpenRouter' },
+          ': ',
+          { name: 'Claude Code' },
+          ' hit its limit',
+          ', ',
+          { name: 'Codex' },
+          ' isn’t signed in',
+          ', ',
+          { name: 'Anthropic' },
+          ' key stopped working',
+          ', ',
+          { name: 'Custom endpoint' },
+          ' couldn’t answer',
+        ],
       ],
     ])
   )
@@ -84,5 +106,5 @@ test('an answer with no provider, such as a stopped one, neither switches nor re
       answered('a2', {}),
       answered('a3', { provider: openRouter }),
     ])
-  ).toEqual(new Map([['a3', 'Switched to OpenRouter from Claude Code']]))
+  ).toEqual(new Map([['a3', switchedFrom('OpenRouter', 'Claude Code')]]))
 })

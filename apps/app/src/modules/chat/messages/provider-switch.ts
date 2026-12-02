@@ -21,8 +21,10 @@ const failure = ({ kind, status }: FailedProvider) => {
   }
 }
 
+export type SwitchText = (string | { name: string })[]
+
 export const getProviderSwitches = (messages: AppUIMessage[]) => {
-  const switches = new Map<string, string>()
+  const switches = new Map<string, SwitchText>()
   let previous: AppMessageMetadata['provider']
   for (const { id, metadata, role } of messages) {
     const provider = metadata?.provider
@@ -31,14 +33,23 @@ export const getProviderSwitches = (messages: AppUIMessage[]) => {
     }
     const failed = metadata.failedProviders ?? []
     if (failed.length > 0) {
-      switches.set(
-        id,
-        `Switched to ${provider.name}: ${failed
-          .map((entry) => `${entry.name} ${failure(entry)}`)
-          .join(', ')}`
-      )
+      switches.set(id, [
+        'Switched to ',
+        { name: provider.name },
+        ': ',
+        ...failed.flatMap((entry, index) => [
+          ...(index > 0 ? [', '] : []),
+          { name: entry.name },
+          ` ${failure(entry)}`,
+        ]),
+      ])
     } else if (previous && previous.id !== provider.id) {
-      switches.set(id, `Switched to ${provider.name} from ${previous.name}`)
+      switches.set(id, [
+        'Switched to ',
+        { name: provider.name },
+        ' from ',
+        { name: previous.name },
+      ])
     }
     previous = provider
   }

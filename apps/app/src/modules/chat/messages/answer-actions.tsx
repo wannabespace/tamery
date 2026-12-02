@@ -48,6 +48,7 @@ export const AnswerActions = ({
     setRating(stored)
   }
   const name = modelName ?? model
+  const text = textFromMessage(message)
   const rate = (pressed: 'down' | 'up') => {
     const next = pressed === rating ? null : pressed
     setRating(next)
@@ -65,16 +66,18 @@ export const AnswerActions = ({
         !isLatest && 'opacity-0'
       )}
     >
-      <IconButton
-        variant="ghost-muted"
-        size="icon-xs"
-        icon={Copy01Icon}
-        label="Copy answer"
-        onClick={() => {
-          posthog.capture('ai_chat_message_copied', { role: 'assistant' })
-          void copy(textFromMessage(message), 'Copied')
-        }}
-      />
+      {text && (
+        <IconButton
+          variant="ghost-muted"
+          size="icon-xs"
+          icon={Copy01Icon}
+          label="Copy answer"
+          onClick={() => {
+            posthog.capture('ai_chat_message_copied', { role: 'assistant' })
+            void copy(text, 'Copied')
+          }}
+        />
+      )}
       {onRegenerate && (
         <IconButton
           variant="ghost-muted"
