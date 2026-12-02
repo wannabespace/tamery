@@ -26,7 +26,7 @@ export const getAiPayer = (
       () => !isTamery(answering())
     )
   return {
-    /** WARN(contract): Tries providers in the user's order: `null` skips one that cannot do the feature, a failure moves on, first success wins; Tamery takes a slot outside a turn. */
+    /** WARN(contract): User order: `null` skips a provider, a failure moves on, first success wins; Tamery takes a slot unless `inTurn`, which may hold none. */
     answer: <A, E, R>(
       scope: Scope,
       attempt: (

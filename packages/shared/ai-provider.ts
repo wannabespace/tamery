@@ -44,22 +44,7 @@ export const getDictationModel = (
   return offered.find(({ id }) => id === picked) ?? offered[0] ?? null
 }
 
-export const AI_PROVIDER_KINDS = [
-  'anthropic',
-  'google',
-  'openai',
-  'openrouter',
-  'endpoint',
-  'agent',
-  'tamery',
-] as const satisfies readonly (
-  | AiKeyProvider
-  | 'agent'
-  | 'endpoint'
-  | 'tamery'
-)[]
-
-export type AiProviderKind = (typeof AI_PROVIDER_KINDS)[number]
+export type AiProviderKind = AiKeyProvider | 'agent' | 'endpoint' | 'tamery'
 
 export const AI_PROVIDER_STATUSES = [
   'invalid',

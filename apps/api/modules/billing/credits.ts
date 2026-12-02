@@ -198,6 +198,7 @@ const make = Effect.gen(function* makeCredits() {
     Effect.promise(() => redis.zRem(paidCallsKey(userId), callId))
 
   return {
+    /** WARN(contract): The one answer to whether Tamery credits can pay now: the list, the chat's models, the window's agent choice and every payer read it. */
     canUseAi: Effect.fn(function* canUseAi(
       userId: string,
       subscription: Subscription

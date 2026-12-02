@@ -1,6 +1,6 @@
 import { Effect } from 'effect'
 
-import { AiProviders } from '~/modules/billing'
+import { AiProviders, Credits } from '~/modules/billing'
 import { orpc, permissionsMiddleware } from '~/orpc'
 
 const VISIBLE_CHARS = 4
@@ -9,10 +9,11 @@ export const list = orpc
   .use(permissionsMiddleware)
   .effect(function* listHandler({ context }) {
     const aiProviders = yield* AiProviders
+    const credits = yield* Credits
     const [rows, tameryPays] = yield* Effect.all(
       [
         aiProviders.list(context.user.id),
-        aiProviders.tameryPays(context.user.id, context.subscription),
+        credits.canUseAi(context.user.id, context.subscription),
       ],
       { concurrency: 'unbounded' }
     )

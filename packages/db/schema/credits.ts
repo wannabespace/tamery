@@ -1,3 +1,4 @@
+import { CREDIT_TOP_UP } from '@tamery/shared/credits'
 import * as d from 'drizzle-orm/pg-core'
 
 import { baseTable } from '../base-table'
@@ -5,13 +6,19 @@ import { users } from './auth'
 
 export const creditAccounts = d.snakeCase.table('credit_accounts', {
   ...baseTable,
-  autoTopUpAmount: d.numeric({ mode: 'number' }).notNull().default(20),
+  autoTopUpAmount: d
+    .numeric({ mode: 'number' })
+    .notNull()
+    .default(CREDIT_TOP_UP.autoTopUpAmount),
   // WARN(contract): The charge's Stripe idempotency key: only that charge's outcome may clear it.
   autoTopUpAttemptId: d.uuid(),
   autoTopUpEnabled: d.boolean().notNull().default(false),
   autoTopUpFailedAt: d.timestamp({ withTimezone: true }),
   autoTopUpPaymentMethodId: d.text(),
-  autoTopUpThreshold: d.numeric({ mode: 'number' }).notNull().default(5),
+  autoTopUpThreshold: d
+    .numeric({ mode: 'number' })
+    .notNull()
+    .default(CREDIT_TOP_UP.autoTopUpThreshold),
   balance: d
     .numeric({ mode: 'number', precision: 14, scale: 8 })
     .notNull()

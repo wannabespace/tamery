@@ -5,7 +5,6 @@ import { eq } from 'drizzle-orm'
 import { Context, Effect, Layer } from 'effect'
 
 import { Emails } from '~/lib/resend'
-import { ApiConfig } from '~/platform/config'
 import { Db } from '~/platform/db'
 
 import { Credits } from './credits'
@@ -14,27 +13,6 @@ const make = Effect.gen(function* makeAiUsage() {
   const db = yield* Db
   const credits = yield* Credits
   const emails = yield* Emails
-  const { ALERTS_EMAIL } = yield* ApiConfig
-
-  const alertNoCost = (record: AiUsageRecord) => {
-    const text = JSON.stringify(record, null, 2)
-    const to = ALERTS_EMAIL
-    return Effect.logError(
-      `AI usage of ${record.model} has no cost`,
-      text
-    ).pipe(
-      Effect.andThen(
-        to
-          ? emails.send({
-              props: { service: 'AI usage', text },
-              subject: `Alert from AI usage: ${record.model} has no cost`,
-              template: 'Alert',
-              to,
-            })
-          : Effect.void
-      )
-    )
-  }
 
   const getWorkspaceIdFromChat = (chatId: string) =>
     db
@@ -52,18 +30,24 @@ const make = Effect.gen(function* makeAiUsage() {
       .pipe(Effect.map(([row]) => row?.workspaceId ?? null))
 
   const recordUsage = Effect.fn(function* recordUsage(record: AiUsageRecord) {
-    if (
-      !(record.ownKey || record.cost) &&
-      record.inputTokens + record.outputTokens > 0
-    ) {
-      yield* alertNoCost(record)
-    }
     yield* credits.settle({
       ...record,
       workspaceId: record.chatId
         ? yield* getWorkspaceIdFromChat(record.chatId)
         : null,
     })
+    if (
+      !(record.ownKey || record.cost) &&
+      record.inputTokens + record.outputTokens > 0
+    ) {
+      const text = JSON.stringify(record, null, 2)
+      yield* Effect.logError(`AI usage of ${record.model} has no cost`, text)
+      yield* emails.alert({
+        service: 'AI usage',
+        subject: `${record.model} has no cost`,
+        text,
+      })
+    }
   })
 
   return yield* createAiUsage(recordUsage)

@@ -58,10 +58,7 @@ export type AiProviderRow =
       name: null
     })
 
-export type NewAiProvider = Omit<
-  StoredRow,
-  'enabled' | 'id' | 'status' | 'statusAt'
->
+type NewAiProvider = Omit<StoredRow, 'enabled' | 'id' | 'status' | 'statusAt'>
 
 const toRow = ({ agentId, kind, name, ...row }: StoredRow): AiProviderRow[] => {
   if (kind !== 'agent') {
@@ -159,10 +156,6 @@ const make = Effect.gen(function* makeAiProviders() {
       .where(eq(users.id, userId))
       .for('update')
 
-  /** WARN(contract): The one answer to whether Tamery credits can pay now: the list, the chat's models, the window's agent choice and every payer read it. */
-  const tameryPays = (userId: string, subscription: Subscription) =>
-    credits.canUseAi(userId, subscription)
-
   const payable = Effect.fn(function* payable(context: {
     aiProviders: AiProviderRow[] | null
     subscription: Subscription
@@ -170,7 +163,7 @@ const make = Effect.gen(function* makeAiProviders() {
   }) {
     const enabled = context.aiProviders ?? []
     return enabled.some(({ kind }) => kind === 'tamery') &&
-      !(yield* tameryPays(context.user.id, context.subscription))
+      !(yield* credits.canUseAi(context.user.id, context.subscription))
       ? enabled.filter(({ kind }) => kind !== 'tamery')
       : enabled
   })
@@ -190,11 +183,8 @@ const make = Effect.gen(function* makeAiProviders() {
             yield* db
               .update(aiProviders)
               .set({
-                baseUrl: provider.baseUrl,
+                ...provider,
                 enabled: true,
-                key: provider.key,
-                model: provider.model,
-                name: provider.name,
                 status: null,
                 statusAt: new Date(),
               })
@@ -204,30 +194,22 @@ const make = Effect.gen(function* makeAiProviders() {
           if (current.length >= MAX_AI_PROVIDERS) {
             return false
           }
-          const below = current.find((row) =>
+          const below =
             provider.kind === 'agent'
-              ? row.kind !== 'agent'
-              : row.kind === 'tamery'
-          )
-          const position = below
-            ? sql`(select ${aiProviders.position} from ${aiProviders} where ${ownedBy(userId, below.id)})`
-            : null
-          if (position) {
-            yield* db
-              .update(aiProviders)
-              .set({ position: sql`${aiProviders.position} + 1` })
-              .where(
-                and(
-                  eq(aiProviders.userId, userId),
-                  gte(aiProviders.position, position)
-                )
+              ? sql`(select min(${aiProviders.position}) from ${aiProviders} where ${and(eq(aiProviders.userId, userId), ne(aiProviders.kind, 'agent'))})`
+              : sql`(select ${aiProviders.position} from ${aiProviders} where ${and(eq(aiProviders.userId, userId), eq(aiProviders.kind, 'tamery'))})`
+          yield* db
+            .update(aiProviders)
+            .set({ position: sql`${aiProviders.position} + 1` })
+            .where(
+              and(
+                eq(aiProviders.userId, userId),
+                gte(aiProviders.position, below)
               )
-          }
-          yield* db.insert(aiProviders).values({
-            ...provider,
-            position: position ? sql`${position} - 1` : nextPosition(userId),
-            userId,
-          })
+            )
+          yield* db
+            .insert(aiProviders)
+            .values({ ...provider, position: sql`${below} - 1`, userId })
           return true
         })
       ),
@@ -258,7 +240,7 @@ const make = Effect.gen(function* makeAiProviders() {
       const tameryOnly = !context.aiProviders
       if (
         tameryOnly &&
-        !(yield* tameryPays(context.user.id, context.subscription))
+        !(yield* credits.canUseAi(context.user.id, context.subscription))
       ) {
         return null
       }
@@ -269,7 +251,7 @@ const make = Effect.gen(function* makeAiProviders() {
         ? getAiPayer(aiUsage, credits, context.user.id, [first, ...rest])
         : null
     }),
-    /** WARN(race): The outcome of a call started at `since`: never overwrites a status recorded after it (a newer call, a replaced key), and success clears only a set one. */
+    /** WARN(race): The outcome of a call started at `since`; a success writes only to clear a set status, so an older call's failure may land after it. */
     recordStatus: (
       userId: string,
       id: string,
@@ -320,7 +302,6 @@ const make = Effect.gen(function* makeAiProviders() {
       ),
     setEnabled: (userId: string, id: string, enabled: boolean) =>
       db.update(aiProviders).set({ enabled }).where(ownedBy(userId, id)),
-    tameryPays,
   }
 })
 

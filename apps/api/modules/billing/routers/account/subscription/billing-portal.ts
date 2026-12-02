@@ -15,7 +15,7 @@ export const billingPortal = orpc
   .use(authMiddleware)
   .input(
     Schema.Struct({
-      changePlan: Schema.optionalKey(Schema.Boolean),
+      changePlan: Schema.Boolean,
       returnUrl: billingDestination,
     })
   )
