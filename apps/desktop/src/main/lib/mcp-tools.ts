@@ -19,7 +19,7 @@ import { Clock, Effect, Exit } from 'effect'
 import { app } from 'electron'
 import { z } from 'zod'
 
-import type { McpIdle } from '../errors'
+import type { McpIdle, McpStarting } from '../errors'
 import { causeMessage, McpFailed } from '../errors'
 import { askRenderer } from './mcp-renderer'
 
@@ -99,7 +99,7 @@ export const createMcpServer = (
   const runLogged = (
     tool: McpTool,
     call: Partial<McpTarget & Pick<McpCall, 'detail' | 'query'>>,
-    run: Effect.Effect<unknown, McpFailed | McpIdle>,
+    run: Effect.Effect<unknown, McpFailed | McpIdle | McpStarting>,
     signal: AbortSignal
   ) =>
     Effect.runPromise(

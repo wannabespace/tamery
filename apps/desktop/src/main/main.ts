@@ -10,11 +10,12 @@ import { app, BrowserWindow, ipcMain, screen, session, shell } from 'electron'
 import Store from 'electron-store'
 
 import { restoreDockIcon, windowIcon } from './lib/app-icon'
+import { backgroundWindow } from './lib/background-window'
+import { capture } from './lib/capture'
 import { setupProtocolHandler } from './lib/deep-link'
 import { initElectronEvents } from './lib/events'
 import { MachineHost } from './lib/machine-host'
 import { Mcp } from './lib/mcp'
-import { backgroundWindow } from './lib/mcp-renderer'
 import { buildMenu } from './lib/menu'
 import { QueryProcess } from './lib/query-process'
 import { registerHandlers } from './lib/register-handlers'
@@ -121,24 +122,11 @@ const openExternal = async (win: BrowserWindow, url: string) => {
   }
 }
 
-// WARN(contract): On Windows and Linux the app outlives its windows only while the MCP server runs, kept reachable from the tray.
-const keepServingOrQuit = () => {
-  if (process.platform === 'darwin' || !backgroundWindow.isOnly()) {
-    return
-  }
-  if (runtime.runSync(Mcp).status().state === 'running') {
-    tray.show()
-    return
-  }
-  app.quit()
-}
-
-export const createWindow = (route?: string, { hidden = false } = {}) => {
+export const createWindow = (route?: string, { show = true } = {}) => {
   const { width, height } = screen.getPrimaryDisplay().workAreaSize
 
   const isMac = process.platform === 'darwin'
-  // WARN(contract): A hidden window must never save its bounds over the ones the user left.
-  const isFirstWindow = !hidden && BrowserWindow.getAllWindows().length === 0
+  const isFirstWindow = BrowserWindow.getAllWindows().length === 0
 
   const win = new BrowserWindow({
     focusable: true,
@@ -146,7 +134,7 @@ export const createWindow = (route?: string, { hidden = false } = {}) => {
     icon: windowIcon(),
     minHeight: MIN_WINDOW_HEIGHT,
     minWidth: MIN_WINDOW_WIDTH,
-    show: !hidden,
+    show,
     titleBarStyle: 'hidden',
     trafficLightPosition: { x: 16, y: 13 },
     width,
@@ -184,16 +172,6 @@ export const createWindow = (route?: string, { hidden = false } = {}) => {
     )
   }
 
-  if (isFirstWindow) {
-    if (store.get('maximized', false)) {
-      win.maximize()
-    }
-
-    if (store.get('fullscreen', false)) {
-      win.setFullScreen(true)
-    }
-  }
-
   win.webContents.on('will-navigate', stayInApp)
   win.webContents.on('will-redirect', stayInApp)
 
@@ -223,11 +201,26 @@ export const createWindow = (route?: string, { hidden = false } = {}) => {
     }, 300)
   }
 
-  if (isFirstWindow) {
+  let tracksBounds = false
+  const restoreAndTrackBounds = () => {
+    tracksBounds = true
+    if (store.get('maximized', false)) {
+      win.maximize()
+    }
+    if (store.get('fullscreen', false)) {
+      win.setFullScreen(true)
+    }
     win.on('move', saveBounds)
     win.on('resize', saveBounds)
     win.on('enter-full-screen', saveBounds)
     win.on('leave-full-screen', saveBounds)
+  }
+
+  if (isFirstWindow && show) {
+    restoreAndTrackBounds()
+  } else if (isFirstWindow) {
+    // WARN(engine): maximize() and setFullScreen() show a hidden window, and a never-shown one must not save its bounds over the user's.
+    win.once('show', restoreAndTrackBounds)
   }
 
   const sendFullscreen = () =>
@@ -256,7 +249,7 @@ export const createWindow = (route?: string, { hidden = false } = {}) => {
       clearTimeout(saveBoundsTimeout)
     }
 
-    if (isFirstWindow) {
+    if (tracksBounds) {
       if (!win.isFullScreen() && !win.isMinimized()) {
         store.set('bounds', win.getNormalBounds())
         store.set('maximized', win.isMaximized())
@@ -269,13 +262,21 @@ export const createWindow = (route?: string, { hidden = false } = {}) => {
     }
   })
 
-  win.on('closed', keepServingOrQuit)
+  win.on('closed', () =>
+    Effect.runFork(
+      tray.keepServingOrQuit(
+        () => runtime.runSync(Mcp).status().state === 'running'
+      )
+    )
+  )
 
   win.on('ready-to-show', () => {
-    if (!hidden) {
+    if (show) {
       win.show()
     }
   })
+
+  win.webContents.on('did-finish-load', () => capture.sendPending(win))
 
   win.on('focus', () => {
     mainWindow = win
@@ -286,7 +287,7 @@ export const createWindow = (route?: string, { hidden = false } = {}) => {
   if (app.isPackaged) {
     win.loadFile(RENDERER_INDEX, route ? { hash: route } : undefined)
   } else {
-    if (!hidden) {
+    if (show) {
       win.webContents.openDevTools()
     }
     win.loadURL(`${process.env.WEB_URL}${route ? `#${route}` : ''}`)
@@ -309,8 +310,9 @@ app.on('ready', () => {
   )
 
   setupProtocolHandler(createWindow)
-  backgroundWindow.setup(() => createWindow(undefined, { hidden: true }))
+  backgroundWindow.setup(() => createWindow(undefined, { show: false }))
   app.on('browser-window-focus', tray.hide)
+  app.once('before-quit', tray.hide)
 
   runtime.runFork(
     Effect.all(
@@ -334,7 +336,8 @@ app.once('will-quit', (event) => {
   )
 })
 
-app.on('window-all-closed', keepServingOrQuit)
+// WARN(engine): Without a listener Electron quits on its own once every window closes; each window's `closed` decides instead.
+app.on('window-all-closed', () => null)
 
 app.on('activate', () => {
   const windows = BrowserWindow.getAllWindows()

@@ -3,37 +3,8 @@ import { toError } from '@tamery/shared/utils'
 import { Effect, Schedule } from 'effect'
 import { BrowserWindow, MessageChannelMain } from 'electron'
 
-import { McpFailed, McpIdle } from '../errors'
-
-const BACKGROUND_BOOT_MS = 30_000
-
-let openHidden: (() => BrowserWindow) | null = null
-let background: { openedAt: number; window: BrowserWindow } | null = null
-
-export const backgroundWindow = {
-  isOnly: () =>
-    BrowserWindow.getAllWindows().every(
-      (window) => window === background?.window
-    ),
-  setup: (open: () => BrowserWindow) => {
-    openHidden = open
-  },
-}
-
-const openBackground = () => {
-  if (!openHidden || BrowserWindow.getAllWindows().length > 0) {
-    return
-  }
-  const window = openHidden()
-  const forget = () => {
-    if (background?.window === window) {
-      background = null
-    }
-  }
-  background = { openedAt: Date.now(), window }
-  window.once('show', forget)
-  window.once('closed', forget)
-}
+import { McpFailed, McpIdle, McpStarting } from '../errors'
+import { backgroundWindow } from './background-window'
 
 const ask = (window: BrowserWindow, request: McpRequest) =>
   Effect.callback<McpReply, McpFailed>((resume) => {
@@ -68,11 +39,10 @@ const askServing = <Method extends McpRequest['method']>(
   request: Extract<McpRequest, { method: Method }>
 ) =>
   Effect.gen(function* askWindows() {
-    for (const window of BrowserWindow.getAllWindows()) {
-      // WARN(engine): A page still loading has no preload listening yet, so a request posted to it is never answered.
-      if (window.webContents.isLoading()) {
-        continue
-      }
+    const windows = BrowserWindow.getAllWindows()
+    // WARN(engine): A page still loading has no preload listening yet, so a request posted to it is never answered.
+    const loaded = windows.filter((window) => !window.webContents.isLoading())
+    for (const window of loaded) {
       const reply = yield* ask(window, request)
       if ('error' in reply) {
         return yield* new McpFailed({ message: reply.error })
@@ -81,19 +51,22 @@ const askServing = <Method extends McpRequest['method']>(
         return reply.result as Awaited<ReturnType<McpSource[Method]>>
       }
     }
-    return yield* new McpIdle()
+    return yield* Effect.fail(
+      loaded.length < windows.length ? new McpStarting() : new McpIdle()
+    )
   })
 
 export const askRenderer = <Method extends McpRequest['method']>(
   request: Extract<McpRequest, { method: Method }>
 ) =>
-  Effect.sync(openBackground).pipe(
+  backgroundWindow.open.pipe(
     Effect.andThen(askServing(request)),
     Effect.retry({
-      schedule: Schedule.spaced('250 millis'),
+      schedule: Schedule.spaced('250 millis').pipe(
+        Schedule.upTo({ duration: '30 seconds' })
+      ),
       while: (error) =>
-        error._tag === 'McpIdle' &&
-        background !== null &&
-        Date.now() - background.openedAt < BACKGROUND_BOOT_MS,
+        error._tag === 'McpStarting' ||
+        (error._tag === 'McpIdle' && backgroundWindow.isBooting),
     })
   )

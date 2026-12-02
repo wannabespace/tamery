@@ -60,6 +60,14 @@ export class McpIdle extends Schema.TaggedError<McpIdle>()('McpIdle', {}) {
   override readonly message = 'Open Tamery and sign in first.'
 }
 
+export class McpStarting extends Schema.TaggedError<McpStarting>()(
+  'McpStarting',
+  {}
+) {
+  override readonly message =
+    'Tamery is still starting. Try again in a few seconds.'
+}
+
 /** WARN(sync): `isKeychainLocked` matches it by message. */
 export class KeychainLocked extends Schema.TaggedError<KeychainLocked>()(
   'KeychainLocked',

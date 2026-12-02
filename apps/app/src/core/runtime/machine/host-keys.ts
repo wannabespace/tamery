@@ -2,6 +2,8 @@ import type { MachineId, machineHostKey } from '@tamery/shared/machine'
 import { createStore } from 'seitu'
 import type { z } from 'zod'
 
+import { notifications } from '~/lib/notifications'
+
 type MachineHostKey = z.infer<typeof machineHostKey>
 
 interface HostKeyQuestion {
@@ -31,6 +33,10 @@ export const machineHostKeys = {
       ...questions,
       { answer: resolve, answered, hostKey, id },
     ])
+    notifications.notify({
+      body: 'Check its key fingerprint in Tamery to connect or cancel.',
+      title: 'Trust a new SSH host?',
+    })
     return answered
   },
   store,
