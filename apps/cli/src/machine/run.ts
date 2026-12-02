@@ -9,7 +9,6 @@ import { Api } from '../api'
 import { hostKeys } from './host-keys'
 import { machineIdentity } from './identity'
 import type { Approver } from './router'
-import { createRouter } from './router'
 import { serveMachine } from './server'
 
 const REGISTER_INTERVAL_MS = 5 * 60 * 1000
@@ -41,9 +40,9 @@ export const startMachine = Effect.fn(function* startMachine({
     Effect.andThen(Transactions, (transactions) => transactions.reset)
   )
   const server = yield* serveMachine({
+    machine: { approver, id, name, userId },
     port,
     publicUrl,
-    router: createRouter({ approver, id, name, userId }),
   })
   const url = `http://127.0.0.1:${server.port}`
   onListening?.(url)

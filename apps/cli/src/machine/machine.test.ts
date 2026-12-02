@@ -13,24 +13,22 @@ import os from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
 
-import { createORPCClient, ORPCError } from '@orpc/client'
-import { RPCLink } from '@orpc/client/fetch'
-import { createEffectClient } from '@orpc/effect'
 import { confineSqliteFiles } from '@tamery/connection/dialects/sqlite/client'
 import { forwarding } from '@tamery/connection/forwarding'
 import { queryLayer } from '@tamery/connection/queries/executors'
 import { HOST_KEY_REFUSALS } from '@tamery/connection/ssh/host-key'
 import { tunnelError } from '@tamery/connection/ssh/params'
-import { querySerializer } from '@tamery/query-proxy/serializer'
 import { challenge } from '@tamery/shared/challenge'
 import { encrypt } from '@tamery/shared/crypto-node'
 import { ConnectionType } from '@tamery/shared/enums/connection-type'
+import { Unauthorized } from '@tamery/shared/errors/http'
 import { machineKey } from '@tamery/shared/machine'
+import { makeRpcClient, runRpc } from '@tamery/shared/rpc-client'
 import { SafeURL } from '@tamery/shared/safe-url'
 import { sleep } from '@tamery/shared/utils'
 import { Effect, Exit, Layer, ManagedRuntime, Scope } from 'effect'
 
-import type { MachineRouter } from './router'
+import { MachineRpcs } from './rpcs'
 
 const WEB_URL = 'https://app.tamery.test'
 const USER_ID = 'user-1'
@@ -126,7 +124,7 @@ const api = {
   connections: {
     resolve: ({ id }: { id: string }) => {
       if (signedOut) {
-        return Promise.reject(new ORPCError('UNAUTHORIZED'))
+        return Promise.reject(new Unauthorized())
       }
       return apiDown
         ? Promise.reject(new Error('fetch failed'))
@@ -134,6 +132,20 @@ const api = {
     },
   },
 }
+
+const effectify = (node: object): unknown =>
+  Object.fromEntries(
+    Object.entries(node).map(([key, value]) => [
+      key,
+      typeof value === 'function'
+        ? (input: unknown) =>
+            Effect.tryPromise({
+              catch: (error) => error,
+              try: () => (value as (input: unknown) => Promise<unknown>)(input),
+            })
+        : effectify(value as object),
+    ])
+  )
 
 const FOUND = {
   connectionString: 'postgresql://me@localhost:5433/app',
@@ -168,7 +180,6 @@ void mock.module('@tamery/connection/local-databases/find', () => ({
   },
 }))
 
-const { createRouter } = await import('./router')
 const { serveMachine } = await import('./server')
 const { pairings } = await import('./pairings')
 const { approvals } = await import('./approvals')
@@ -195,7 +206,7 @@ const runtime = ManagedRuntime.make(
     Layer.provideMerge(
       Layer.succeed(Api, {
         getUser: () => Effect.succeed(null),
-        rpc: createEffectClient(api as never),
+        rpc: effectify(api) as never,
         signOut: () => Effect.void,
       })
     ),
@@ -222,28 +233,44 @@ confineSqliteFiles()
 const scope = Scope.makeUnsafe()
 const server = await runtime.runPromise(
   serveMachine({
-    port: 0,
-    publicUrl: new URL('https://db-box.tail1234.ts.net'),
-    router: createRouter({
+    machine: {
       approver: approvals,
       id: '0190a1b2-0000-7000-8000-0000000000ff',
       name: 'test-box',
       userId: USER_ID,
-    }),
+    },
+    port: 0,
+    publicUrl: new URL('https://db-box.tail1234.ts.net'),
   }).pipe(Scope.provide(scope))
 )
 const machineUrl = `http://127.0.0.1:${server.port}`
 
-const createClient = (secret: string | null): MachineRouter =>
-  createORPCClient(
-    new RPCLink({
-      headers: {
+type Promised<T> = T extends (
+  ...args: infer Args
+) => Effect.Effect<infer A, infer _E, infer _R>
+  ? (...args: Args) => Promise<A>
+  : { readonly [K in keyof T]: Promised<T[K]> }
+
+const promised = <T>(node: T): Promised<T> =>
+  new Proxy(Function.prototype, {
+    apply: (_target, _this, args: unknown[]) =>
+      runRpc(
+        (node as (...args: unknown[]) => Effect.Effect<unknown, unknown>)(
+          ...args
+        )
+      ),
+    get: (_target, key) =>
+      promised((node as Record<string | symbol, unknown>)[key]),
+  }) as Promised<T>
+
+const createClient = (secret: string | null) =>
+  promised(
+    makeRpcClient(MachineRpcs, {
+      headers: () => ({
         ...(secret && { authorization: `Bearer ${secret}` }),
         origin: WEB_URL,
-      },
-      origin: machineUrl,
-      serializer: querySerializer,
-      url: '/rpc',
+      }),
+      url: `${machineUrl}/rpc`,
     })
   )
 
@@ -286,9 +313,9 @@ const pair = async () => {
   return pairing
 }
 
-const expectError = async (call: Promise<unknown>, code: string) => {
+const expectError = async (call: Promise<unknown>, tag: string) => {
   const error = await call.then(() => null).catch((error_: unknown) => error_)
-  expect(error).toMatchObject({ code, defined: true })
+  expect(error).toMatchObject({ _tag: tag })
   return error
 }
 
@@ -354,11 +381,11 @@ describe('pairing', () => {
   test('a request relayed from another URL is refused before anyone is asked', async () => {
     await expectError(
       requestAccess({ attestedFor: 'https://relay.example' }),
-      'OTHER_ACCOUNT'
+      'OtherAccount'
     )
     await expectError(
       requestAccess({ attestedFor: 'http://127.0.0.1:9999' }),
-      'OTHER_ACCOUNT'
+      'OtherAccount'
     )
     expect(approvals.waiting()).toHaveLength(0)
   })
@@ -367,12 +394,15 @@ describe('pairing', () => {
     const asked = requestAccess()
     const request = await answer(false)
     approvals.decide(request?.id ?? '', true)
-    await expectError(asked, 'DECLINED')
+    await expectError(asked, 'PairingDeclined')
   })
 
   test('a declined browser gets nothing', async () => {
     const before = pairings.labels().length
-    await Promise.all([expectError(requestAccess(), 'DECLINED'), answer(false)])
+    await Promise.all([
+      expectError(requestAccess(), 'PairingDeclined'),
+      answer(false),
+    ])
     expect(pairings.labels().length).toBe(before)
   })
 
@@ -395,14 +425,14 @@ describe('pairing', () => {
   })
 
   test('a browser signed in to another account is refused before anyone is asked', async () => {
-    await expectError(requestAccess({ userId: 'someone' }), 'OTHER_ACCOUNT')
+    await expectError(requestAccess({ userId: 'someone' }), 'OtherAccount')
     expect(approvals.waiting()).toHaveLength(0)
   })
 
   test('a request Tamery cannot attest is refused before anyone is asked', async () => {
     attestDown = true
     try {
-      await expectError(requestAccess(), 'NOT_ATTESTED')
+      await expectError(requestAccess(), 'NotAttested')
     } finally {
       attestDown = false
     }
@@ -431,21 +461,21 @@ describe('pairing', () => {
         connectionId: ids.full,
         query: 'select 1',
       }),
-      'UNAUTHORIZED'
+      'Unauthorized'
     )
   })
 
   test('unpairing from another process reaches the running machine', async () => {
     const { browserId, secret } = await pair()
     configFiles.remove(path.join(configFiles.browsers, `${browserId}.json`))
-    await expectError(createClient(secret).machine.unpair(), 'UNAUTHORIZED')
+    await expectError(createClient(secret).machine.unpair(), 'Unauthorized')
     const saved = path.join(home, 'browsers-before-reset')
     fs.cpSync(configFiles.browsers, saved, { recursive: true })
     pairings.reset()
     try {
       await expectError(
         createClient(paired.secret).machine.unpair(),
-        'UNAUTHORIZED'
+        'Unauthorized'
       )
     } finally {
       fs.cpSync(saved, configFiles.browsers, { recursive: true })
@@ -460,7 +490,7 @@ describe('pairing', () => {
         connectionId: ids.full,
         connectionString: sqliteString,
       }),
-      'UNAUTHORIZED'
+      'Unauthorized'
     )
   })
 })
@@ -473,12 +503,12 @@ describe('connections', () => {
         connectionId: ids.full,
         query: 'select 1 as one',
       })
-    await expectError(run(), 'UNCONFIRMED')
+    await expectError(run(), 'Unconfirmed')
     await client.machine.saveSecrets({
       connectionId: ids.full,
       connectionString: `sqlite://${path.join(home, 'other.db')}`,
     })
-    await expectError(run(), 'UNCONFIRMED')
+    await expectError(run(), 'Unconfirmed')
     await client.machine.saveSecrets({
       connectionId: ids.full,
       connectionString: sqliteString,
@@ -494,14 +524,14 @@ describe('connections', () => {
         connectionId: ids.certificate,
         query: 'select 1',
       }),
-      'UNCONFIRMED'
+      'Unconfirmed'
     )
     await expectError(
       client.query.mongodb.execute({
         connectionId: ids.machineLogin,
         query: 'db.users.find()',
       }),
-      'UNCONFIRMED'
+      'Unconfirmed'
     )
     await client.machine.saveSecrets({
       connectionId: ids.machineLogin,
@@ -513,7 +543,7 @@ describe('connections', () => {
         connectionId: ids.machineLogin,
         query: 'db.users.find()',
       }),
-      'UNCONFIRMED'
+      'Unconfirmed'
     )
   })
 
@@ -528,7 +558,7 @@ describe('connections', () => {
         connectionId: ids.proxied,
         query: 'db.users.find()',
       }),
-      'UNCONFIRMED'
+      'Unconfirmed'
     )
   })
 
@@ -538,7 +568,7 @@ describe('connections', () => {
         connectionId: ids.tunnel,
         query: 'select 1',
       }),
-      'UNCONFIRMED'
+      'Unconfirmed'
     )
   })
 
@@ -564,7 +594,7 @@ describe('connections', () => {
           connectionId: ids.tunnel,
           query: 'select 1',
         }),
-        'UNCONFIRMED'
+        'Unconfirmed'
       )
     }
   )
@@ -598,8 +628,8 @@ describe('connections', () => {
         query: 'select 1 as one',
       })
     await client.machine.trustHostKey(hostKey)
-    const error = await expectError(run(), 'UNKNOWN_HOST_KEY')
-    expect(error).toMatchObject({ data: hostKey })
+    const error = await expectError(run(), 'UnknownHostKey')
+    expect(error).toMatchObject({ hostKey })
     await client.machine.trustHostKey(hostKey)
     const { result } = await run()
     expect(JSON.stringify(result)).toContain('one')
@@ -625,7 +655,7 @@ describe('connections', () => {
             connectionId: ids.socketless,
             query: 'db.users.find()',
           }),
-      'BAD_REQUEST'
+      'BadRequest'
     )
     expect(error).toMatchObject({
       message: expect.stringContaining('desktop app'),
@@ -639,14 +669,26 @@ describe('connections', () => {
         connectionId: ids.gone,
         connectionString: sqliteString,
       }),
-      'NOT_FOUND'
+      'NotFound'
     )
-    await expect(
-      client.machine.saveSecrets({
-        connectionId: '6f1c2b3a-0000-4000-8000-000000000001',
-        connectionString: sqliteString,
-      })
-    ).rejects.toMatchObject({ code: 'BAD_REQUEST' })
+    const notV7 = '6f1c2b3a-0000-4000-8000-000000000001'
+    const response = await fetch(`${machineUrl}/rpc`, {
+      body: `${JSON.stringify({
+        _tag: 'Request',
+        headers: [],
+        id: '1',
+        payload: { connectionId: notV7, connectionString: sqliteString },
+        tag: 'machine.saveSecrets',
+      })}\n`,
+      headers: {
+        authorization: `Bearer ${paired.secret}`,
+        'content-type': 'application/ndjson',
+        origin: WEB_URL,
+      },
+      method: 'POST',
+    })
+    expect(await response.text()).toContain('UUID')
+    expect(await vault.connection(notV7)).toBeNull()
     apiDown = true
     try {
       await expect(
@@ -669,10 +711,11 @@ describe('connections', () => {
         connectionId: ids.metadataOnly,
         query: 'select 1',
       }),
-      'NEEDS_SECRETS'
+      'NeedsSecrets'
     )
     expect(error).toMatchObject({
-      data: { connectionId: ids.metadataOnly, fields: 'all' },
+      connectionId: ids.metadataOnly,
+      fields: 'all',
     })
     await client.machine.saveSecrets({
       connectionId: ids.metadataOnly,
@@ -690,9 +733,9 @@ describe('connections', () => {
         connectionId: ids.noPassword,
         query: 'select 1',
       }),
-      'NEEDS_SECRETS'
+      'NeedsSecrets'
     )
-    expect(error).toMatchObject({ data: { fields: ['password'] } })
+    expect(error).toMatchObject({ fields: ['password'] })
   })
 
   test('saving one missing field keeps the secrets saved before', async () => {
@@ -759,7 +802,7 @@ describe('connections', () => {
         connectionId: ids.socketless,
         query: 'select 1',
       })
-    ).rejects.toMatchObject({ code: 'BAD_REQUEST' })
+    ).rejects.toMatchObject({ _tag: 'BadRequest' })
   })
 
   test('a session Tamery ended stops even a locally saved connection', async () => {
@@ -782,7 +825,7 @@ describe('connections', () => {
       .query.sqlite.execute({ connectionId: ids.full, query: 'select from' })
       .catch((error_: unknown) => error_)
     expect(error).toMatchObject({
-      code: 'INTERNAL_SERVER_ERROR',
+      _tag: 'DriverFailed',
       message: expect.stringContaining('syntax error'),
     })
   })
@@ -794,7 +837,7 @@ describe('connections', () => {
         connectionId: ids.gone,
         query: 'select 1',
       }),
-      'NOT_FOUND'
+      'NotFound'
     )
     expect(await vault.connection(ids.gone)).toBeNull()
   })
@@ -806,21 +849,21 @@ describe('connections', () => {
         query: 'select 1',
       } as never)
       .catch((error_: unknown) => error_)
-    expect(error).toMatchObject({ code: 'BAD_REQUEST' })
+    expect(error).toMatchObject({ _tag: 'BadRequest' })
   })
 })
 
 describe('local databases', () => {
   test('an unpaired browser finds and keeps nothing', async () => {
     const client = createClient(null)
-    await expectError(client.localDatabases.find(), 'UNAUTHORIZED')
+    await expectError(client.localDatabases.find(), 'Unauthorized')
     await expectError(
       client.localDatabases.keepPassword({
         connectionId: ids.found,
         connectionString: FOUND.connectionString,
         found: FOUND.connectionString,
       }),
-      'UNAUTHORIZED'
+      'Unauthorized'
     )
   })
 
@@ -873,7 +916,7 @@ describe('local databases', () => {
     expect(new SafeURL(resolved).password).toBe(
       encodeURIComponent(FOUND_PASSWORD)
     )
-    await expectError(runOn(ids.foundElsewhere), 'NEEDS_SECRETS')
+    await expectError(runOn(ids.foundElsewhere), 'NeedsSecrets')
   })
 })
 
@@ -913,6 +956,21 @@ describe('vault', () => {
       }
       configFiles.remove(configFiles.vault)
       fs.writeFileSync(configFiles.key, 'test-key')
+    }
+  })
+
+  test('a vault the machine cannot read reaches the browser as its own error', async () => {
+    configFiles.write(configFiles.vault, 'not a vault')
+    try {
+      await expectError(
+        createClient(paired.secret).machine.saveSecrets({
+          connectionId: ids.full,
+          connectionString: sqliteString,
+        }),
+        'VaultUnreadable'
+      )
+    } finally {
+      configFiles.remove(configFiles.vault)
     }
   })
 
