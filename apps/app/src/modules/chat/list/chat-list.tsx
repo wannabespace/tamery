@@ -26,7 +26,6 @@ import { chatDraftsValue, newChatIdsValue, unreadChatsValue } from '../stores'
 import { chatTab } from '../tab'
 import { awaitsUser } from '../tools/chat-tool-types'
 import { isSkipped } from '../tools/tool-status'
-import { chatActions } from './chat-actions'
 import type { ChatRow, ChatStatus } from './chat-list-row'
 import { ChatListRow } from './chat-list-row'
 import { DeleteChatDialog } from './delete-chat-dialog'
@@ -45,9 +44,6 @@ const GROUPS = [
 
 type ChatGroup = (typeof GROUPS)[number]
 
-const waitsOnUser = (part: AppMessagePart) =>
-  awaitsUser(part) || (isStaticToolUIPart(part) && isSkipped(part))
-
 const waitingChatIds = (
   rows: { chatId: string; messageId: string; part: AppMessagePart }[]
 ) => {
@@ -56,7 +52,8 @@ const waitingChatIds = (
     rows
       .filter(
         (row) =>
-          waitsOnUser(row.part) &&
+          (awaitsUser(row.part) ||
+            (isStaticToolUIPart(row.part) && isSkipped(row.part))) &&
           lastMessageId.get(row.chatId) === row.messageId
       )
       .map((row) => row.chatId)
@@ -81,16 +78,24 @@ const getGroup = (row: ChatRow): ChatGroup => {
 }
 
 const chatsMentioning = (search: string) => {
-  if (!search.trim()) {
-    return new Set<string>()
+  const needle = search.trim().toLowerCase()
+  if (!needle) {
+    return new Map<string, string>()
   }
   const { chatsMessagesCollection, chatsMessagesPartsCollection } =
     getCollections()
-  return new Set(
+  return new Map(
     chatsMessagesPartsCollection.toArray.flatMap(({ messageId, part }) => {
       const chatId = chatsMessagesCollection.get(messageId)?.chatId
       return part.type === 'text' && chatId && matchesSearch(search, part.text)
-        ? [chatId]
+        ? [
+            [
+              chatId,
+              part.text.slice(
+                Math.max(0, part.text.toLowerCase().indexOf(needle) - 20)
+              ),
+            ] as const,
+          ]
         : []
     })
   )
@@ -109,8 +114,7 @@ export const ChatList = () => {
         .from({ chats: chatsCollection })
         .where(({ chats: chat }) =>
           eq(chat.connectionResourceId, connectionResource.id)
-        )
-        .orderBy(({ chats: chat }) => chat.createdAt, 'desc'),
+        ),
   })
   const { data: transcriptParts } = useLiveQuery({
     query: (q) =>
@@ -129,11 +133,15 @@ export const ChatList = () => {
         .orderBy(({ messages }) => messages.createdAt, 'asc')
         .select(({ messages, parts }) => ({
           chatId: messages.chatId,
+          createdAt: messages.createdAt,
           messageId: messages.id,
           part: parts.part,
         })),
   })
   const waiting = waitingChatIds(transcriptParts)
+  const lastActive = new Map(
+    transcriptParts.map(({ chatId, createdAt }) => [chatId, createdAt])
+  )
   const unread = useSubscription(unreadChatsValue)
   const getStatus = (chatId: string): ChatStatus | undefined => {
     if (waiting.has(chatId)) {
@@ -149,7 +157,6 @@ export const ChatList = () => {
   const [search, setSearch] = useState('')
   const [deleting, setDeleting] = useState<ChatRow | null>(null)
   const [renaming, setRenaming] = useState<ChatRow | null>(null)
-  const [isRenameOpen, setIsRenameOpen] = useState(false)
   const drafts = useSubscription(chatDraftsValue)
   const mentioning = chatsMentioning(search)
 
@@ -170,7 +177,7 @@ export const ChatList = () => {
     ...chats
       .filter((chat) => !chat.parentChatId)
       .map((chat) => ({
-        date: chat.createdAt,
+        date: lastActive.get(chat.id) ?? chat.createdAt,
         id: chat.id,
         isDraft: false,
         isPinned: !!chat.pinnedAt,
@@ -189,7 +196,7 @@ export const ChatList = () => {
     listId,
     searchProps,
   } = useNavigatorSearch({
-    activeId: activeId || undefined,
+    activeId,
     nodes: shown,
     onBack: () => getNavigatorStore(connectionResource.id).set('tables'),
     onClear: () => setSearch(''),
@@ -248,6 +255,11 @@ export const ChatList = () => {
                     key={row.id}
                     row={row}
                     search={search}
+                    snippet={
+                      matchesSearch(search, row.title)
+                        ? null
+                        : (mentioning.get(row.id) ?? null)
+                    }
                     isActive={row.id === activeId}
                     isHighlighted={row.id === highlightedId}
                     controlId={
@@ -255,15 +267,8 @@ export const ChatList = () => {
                         ? highlightedControlId
                         : undefined
                     }
-                    onRename={() => {
-                      setRenaming(row)
-                      setIsRenameOpen(true)
-                    }}
-                    onDelete={() =>
-                      row.isDraft
-                        ? chatActions.remove(connectionResource.id, row.id)
-                        : setDeleting(row)
-                    }
+                    onRename={() => setRenaming(row)}
+                    onDelete={() => setDeleting(row)}
                   />
                 ))}
               </Fragment>
@@ -271,11 +276,7 @@ export const ChatList = () => {
           )}
         </SidebarMenu>
       </SidebarContent>
-      <RenameChatDialog
-        chat={renaming}
-        open={isRenameOpen}
-        onOpenChange={setIsRenameOpen}
-      />
+      <RenameChatDialog chat={renaming} onClose={() => setRenaming(null)} />
       <DeleteChatDialog
         chat={deleting}
         resourceId={connectionResource.id}

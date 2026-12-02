@@ -60,7 +60,30 @@ describe('catalogSummary', () => {
           },
         ],
       })
-    ).toBe('public.orders(amount int /* in cents */) /* Paid orders */')
+    ).toBe('public.orders(/* Paid orders */ amount int /* in cents */)')
+  })
+
+  it('keeps a commented table without loaded columns a table line', () => {
+    expect(
+      catalogSummary({
+        defaultSchema: 'public',
+        enums: [],
+        nameCase: null,
+        schemas: [
+          {
+            name: 'public',
+            tables: [
+              {
+                columns: null,
+                comment: 'Paid orders',
+                kind: 'table',
+                name: 'orders',
+              },
+            ],
+          },
+        ],
+      })
+    ).toBe('public.orders(/* Paid orders */)')
   })
 
   it('stays within what the AI routes accept', () => {

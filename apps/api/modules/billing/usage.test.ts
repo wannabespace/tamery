@@ -16,15 +16,18 @@ const add = async (key: string, by: number) => {
 }
 
 const redis = {
-  decr: (key: string) => add(key, -1),
   get: (key: string) => Promise.resolve(counters.get(key) ?? null),
   multi: () => {
-    let incremented = ''
+    let change: [string, number] = ['', 0]
     const chain = {
-      exec: async () => [await add(incremented, 1)],
+      decr: (key: string) => {
+        change = [key, -1]
+        return chain
+      },
+      exec: async () => [await add(...change)],
       expireAt: () => chain,
       incr: (key: string) => {
-        incremented = key
+        change = [key, 1]
         return chain
       },
     }
@@ -34,7 +37,6 @@ const redis = {
 let aiBudgetLeft = true
 let slotFree = true
 
-const { AiProviders } = await import('./ai-providers')
 const { Credits } = await import('./credits')
 const { Usage } = await import('./usage')
 const { permissions: permix } = await import('~/orpc/permissions')
@@ -44,10 +46,8 @@ const usage = await ManagedRuntime.make(
     Layer.provide(
       Layer.mergeAll(
         Layer.succeed(NodeRedis.NodeRedis, { client: redis } as never),
-        Layer.succeed(AiProviders, {
-          payFor: () => Effect.succeed(aiBudgetLeft ? {} : null),
-        } as never),
         Layer.succeed(Credits, {
+          canUseAi: () => Effect.sync(() => aiBudgetLeft),
           inPaidSlot: (_userId: string, call: Effect.Effect<unknown>) =>
             slotFree ? call : Effect.fail(new Error('busy')),
         } as never)
@@ -67,7 +67,6 @@ const run = <A, E>(
   )
 
 const context = {
-  aiProviders: null,
   subscription: null,
   user: { id: 'user-1' },
 }

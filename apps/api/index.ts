@@ -18,7 +18,6 @@ import { cors } from 'hono/cors'
 import { handleAuth } from '~/lib/auth'
 import { Emails } from '~/lib/resend'
 import { isProxyRequest } from '~/lib/safe-equal'
-import { encryptChatTitles } from '~/modules/chat/encrypt-titles'
 import { createContext } from '~/orpc/context'
 import { router } from '~/orpc/routers'
 import { BackgroundWork } from '~/platform/background'
@@ -169,20 +168,15 @@ const app = new Hono<{
     if (
       status >= 400 &&
       ![401, 403, 404, 409, 499].includes(status) &&
-      (status >= 500 || !path.startsWith('/auth/')) &&
-      config.ALERTS_EMAIL
+      (status >= 500 || !path.startsWith('/auth/'))
     ) {
       runtime.runSync(
         background.fork(
-          emails.send({
-            props: {
-              service: 'API',
-              text: JSON.stringify(logInfo, null, 2),
-            },
+          emails.alert({
+            service: 'API',
             // WARN(security): Path only: a query can carry a credential, such as an attachment link's signature.
-            subject: `Alert from API: ${status} ${method} ${path}`,
-            template: 'Alert',
-            to: config.ALERTS_EMAIL,
+            subject: `${status} ${method} ${path}`,
+            text: JSON.stringify(logInfo, null, 2),
           })
         )
       )
@@ -232,8 +226,6 @@ const app = new Hono<{
   })
   .route('/attachments', attachmentsRouter)
   .route('/health', healthRouter)
-
-await runtime.runPromise(encryptChatTitles)
 
 disposeOnSigterm(runtime)
 

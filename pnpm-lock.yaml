@@ -791,6 +791,9 @@ importers:
       '@better-auth/passkey':
         specifier: 'catalog:'
         version: 1.7.27(cea6700a30e6782aa2a348b4a368a497)
+      '@date-fns/tz':
+        specifier: 'catalog:'
+        version: 1.5.0
       '@effect/platform-node':
         specifier: 'catalog:'
         version: 4.1.7(effect@4.1.7)(redis@6.3.1(@opentelemetry/api@1.9.1))
@@ -1095,6 +1098,9 @@ importers:
       seitu:
         specifier: 'catalog:'
         version: 1.4.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.20)
+      shell-quote:
+        specifier: 'catalog:'
+        version: 1.12.0
       sonner:
         specifier: 'catalog:'
         version: 2.0.8(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -1854,9 +1860,6 @@ importers:
       memoza:
         specifier: 'catalog:'
         version: 1.4.0
-      redis:
-        specifier: 'catalog:'
-        version: 6.3.1(@opentelemetry/api@1.9.1)
       uuid:
         specifier: 'catalog:'
         version: 14.0.3

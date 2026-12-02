@@ -26,7 +26,7 @@ const SUGGESTION_INSTRUCTIONS = [
 export const generateNextPrompt = (data: {
   messages: AppUIMessage[]
   key: PayingKey
-  telemetry?: TelemetryOptions
+  telemetry: TelemetryOptions
 }) => {
   const asked = data.messages.findLast((message) => message.role === 'user')
   const answered = data.messages.at(-1)
@@ -58,7 +58,10 @@ export const generateNextPrompt = (data: {
   ).pipe(
     Effect.map(({ text }) => {
       const suggestion = text.trim()
-      return suggestion && suggestion.length <= SUGGESTION_MAX_LENGTH
+      // WARN(security): A leading `!` would run the suggestion as SQL on Tab and Enter.
+      return suggestion &&
+        !suggestion.startsWith('!') &&
+        suggestion.length <= SUGGESTION_MAX_LENGTH
         ? suggestion
         : null
     })

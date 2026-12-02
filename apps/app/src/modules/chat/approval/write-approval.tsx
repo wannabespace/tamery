@@ -9,7 +9,12 @@ import {
   TooltipTrigger,
 } from '@tamery/ui/components/tooltip'
 import { cn } from '@tamery/ui/lib/utils'
-import { useIsMutating, useMutation, useQuery } from '@tanstack/react-query'
+import {
+  queryOptions,
+  useIsMutating,
+  useMutation,
+  useQuery,
+} from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { useSubscription } from 'seitu/react'
 
@@ -26,6 +31,18 @@ import { autoApprovalsStore, estimateKey } from './auto-approval'
 
 const AUTO_NOTES = { checking: 'Auto is checking', run: 'Auto is running it' }
 
+export const preparedWriteQuery = (
+  input: ChatTools['execute']['input'],
+  toolCallId: string
+) =>
+  queryOptions({
+    queryFn: () => runtime.runPromise(agentDatabase.prepareWrite(input)),
+    queryKey: ['agent-write-prepare', toolCallId],
+    retry: false,
+    staleTime: Infinity,
+    throwOnError: false,
+  })
+
 export const WriteApproval = ({
   auto,
   decideWrite,
@@ -39,13 +56,7 @@ export const WriteApproval = ({
   source: StatementSource
   toolCallId: string
 }) => {
-  const { data: write } = useQuery({
-    queryFn: () => runtime.runPromise(agentDatabase.prepareWrite(input)),
-    queryKey: ['agent-write-prepare', toolCallId],
-    retry: false,
-    throwOnError: false,
-    staleTime: Infinity,
-  })
+  const { data: write } = useQuery(preparedWriteQuery(input, toolCallId))
   const destructive = write?.kind === 'destructive'
   const isAuto = useSubscription(approvalModeValue) === 'auto'
   const hasDecided = useSubscription(hasDecidedChangeValue)

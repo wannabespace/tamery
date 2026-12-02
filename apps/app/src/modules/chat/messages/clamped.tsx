@@ -17,9 +17,15 @@ export const Clamped = ({
   const [isLong, setIsLong] = useState(false)
 
   useLayoutEffect(() => {
-    if (ref.current && !isOpen && children) {
-      setIsLong(ref.current.scrollHeight > ref.current.clientHeight)
+    const box = ref.current
+    if (!box || isOpen || !children) {
+      return
     }
+    const measure = () => setIsLong(box.scrollHeight > box.clientHeight)
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(box)
+    return () => observer.disconnect()
   }, [isOpen, children])
 
   return (

@@ -11,7 +11,7 @@ export const MessageFiles = ({ message }: { message: AppUIMessage }) => {
   return (
     <AttachmentGroup className="max-w-full">
       {files.map((file) => (
-        <AttachmentChip key={file.url} orientation="vertical" part={file} />
+        <AttachmentChip key={file.url} part={file} />
       ))}
     </AttachmentGroup>
   )

@@ -17,9 +17,9 @@ const modelIdOf = (key: Parameters<typeof dictationFor>[0]) => {
 }
 
 test('dictation runs one fixed model per way of paying', () => {
-  expect(dictationFor(TAMERY_ACCOUNT)).toEqual({
+  expect(modelIdOf(TAMERY_ACCOUNT)).toEqual({
     kind: 'prompt',
-    model: models.transcribe,
+    modelId: models.transcribe.modelId,
   })
   expect(modelIdOf({ key: 'k', provider: 'google' })).toEqual({
     kind: 'prompt',

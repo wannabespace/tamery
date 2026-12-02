@@ -24,9 +24,12 @@ import { useState } from 'react'
 import { ShortcutKbd } from '~/core/keyboard/shortcut-kbd'
 import { useShortcuts } from '~/core/keyboard/use-shortcuts'
 import { posthog } from '~/lib/posthog'
+import { plural } from '~/utils/plural'
 
 import { sqlRuns } from '../composer/sql-run'
 import { MODEL_DISALLOWED_ELEMENTS } from './model-elements'
+
+const PREVIEW_LENGTH = 300
 
 interface Turn {
   answer: string
@@ -45,11 +48,16 @@ const toTurns = (messages: AppUIMessage[]) => {
         id: message.id,
         messageIds: [message.id],
         question:
-          textFromMessage(message) || (sqlRuns(message)[0]?.statement ?? ''),
+          textFromMessage(message) ||
+          sqlRuns(message)[0]?.statement ||
+          plural(
+            message.parts.filter(({ type }) => type === 'file').length,
+            'file'
+          ),
       })
     } else if (turn) {
       turn.messageIds.push(message.id)
-      turn.answer ||= textFromMessage(message)
+      turn.answer ||= textFromMessage(message).slice(0, PREVIEW_LENGTH)
     }
   }
   return turns
@@ -109,7 +117,7 @@ export const TurnRail = ({
           render={
             <nav
               aria-label="Jump to message"
-              className="pointer-events-auto absolute top-1/2 right-3 hidden max-h-[calc(100%-6rem)] -translate-y-1/2 flex-col @3xl:flex"
+              className="no-scrollbar pointer-events-auto absolute top-1/2 right-3 hidden max-h-[calc(100%-6rem)] -translate-y-1/2 flex-col overflow-y-auto @3xl:flex"
             />
           }
         >

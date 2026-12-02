@@ -4,27 +4,39 @@ import { useState } from 'react'
 import type { KeyKind } from './ai-key-form'
 import { AiKeyForm } from './ai-key-form'
 
+interface Replacing {
+  baseUrl: string | null
+  kind: KeyKind
+  model: string | null
+}
+
 export const ReplaceKeyDialog = ({
-  kind,
   onClose,
+  replacing,
 }: {
-  kind: KeyKind | null
   onClose: () => void
+  replacing: Replacing | null
 }) => {
-  const [shown, setShown] = useState<KeyKind | null>(null)
-  if (kind && kind !== shown) {
-    setShown(kind)
+  const [shown, setShown] = useState<Replacing | null>(null)
+  if (replacing && replacing !== shown) {
+    setShown(replacing)
   }
 
   return (
     <Dialog
-      open={!!kind}
+      open={!!replacing}
       onOpenChange={(open) => !open && onClose()}
       onOpenChangeComplete={(open) => !open && setShown(null)}
     >
       {shown && (
         <DialogContent>
-          <AiKeyForm kind={shown} replaces onSaved={onClose} />
+          <AiKeyForm
+            baseUrl={shown.baseUrl}
+            kind={shown.kind}
+            model={shown.model}
+            replaces
+            onSaved={onClose}
+          />
         </DialogContent>
       )}
     </Dialog>

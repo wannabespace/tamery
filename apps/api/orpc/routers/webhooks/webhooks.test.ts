@@ -44,10 +44,6 @@ Object.assign(process.env, {
   USER_KEY_SECRET: 'test-user-key-secret-of-32-chars',
 })
 
-mock.module('~/modules/chat/encrypt-titles', () => ({
-  encryptChatTitles: Effect.void,
-}))
-
 const sendEmail = mock(() => Promise.resolve({ error: null }))
 const createRelease = mock(() =>
   Promise.resolve({

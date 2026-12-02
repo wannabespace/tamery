@@ -5,7 +5,7 @@ import { Effect, Redacted } from 'effect'
 import { models } from '../models/list'
 import { generateReleaseNotes } from './release-notes'
 
-const generate = spyOn(models.structured, 'doGenerate')
+const generate = spyOn(Object.getPrototypeOf(models.structured), 'doGenerate')
 
 afterEach(() => generate.mockReset())
 afterAll(() => generate.mockRestore())

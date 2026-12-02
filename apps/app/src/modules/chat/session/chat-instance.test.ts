@@ -2,6 +2,7 @@ import { beforeEach, expect, mock, test } from 'bun:test'
 
 import type { AppUIMessage } from '@tamery/ai/message'
 import { AUTO_MODEL } from '@tamery/ai/models/settings'
+import { noop } from '@tamery/shared/utils'
 import { Effect, Layer, ManagedRuntime } from 'effect'
 
 Object.assign(globalThis, { window: { electron: {} } })
@@ -123,7 +124,9 @@ mock.module('~/lib/api', () => ({
   },
 }))
 mock.module('../approval/auto-approval', () => ({ autoApprove: () => {} }))
-mock.module('../tools/chat-tools', () => ({ chatToolRuns: {} }))
+mock.module('../tools/chat-tools', () => ({
+  chatToolRuns: { isStopped: () => false, proceed: noop },
+}))
 mock.module('~/lib/runtime', () => ({
   runtime: ManagedRuntime.make(Layer.empty),
 }))

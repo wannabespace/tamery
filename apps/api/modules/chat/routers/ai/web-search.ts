@@ -1,13 +1,11 @@
 import { searchWeb } from '@tamery/ai/features'
-import { logProviderError } from '@tamery/ai/provider-error'
 import { AiFeature } from '@tamery/ai/usage'
-import { chats } from '@tamery/db/schema'
-import { and, eq } from 'drizzle-orm'
 import { Effect, Option, Schema } from 'effect'
 
 import { aiPermissionsMiddleware, orpc, paidAiMiddleware } from '~/orpc'
 import { requirePermissionMiddleware } from '~/orpc/permissions'
-import { Db } from '~/platform/db'
+
+import { ChatSession } from '../../session'
 
 const QUERY_LIMIT = 500
 
@@ -33,12 +31,8 @@ export const webSearch = orpc
   })
   .use(paidAiMiddleware)
   .effect(function* webSearchHandler({ context, errors, input, signal }) {
-    const db = yield* Db
-    const [chat] = yield* db
-      .select({ id: chats.id })
-      .from(chats)
-      .where(and(eq(chats.id, input.chatId), eq(chats.userId, context.user.id)))
-    if (!chat) {
+    const chatSession = yield* ChatSession
+    if (!(yield* chatSession.owned(input.chatId, context.user.id))) {
       return yield* Effect.fail(errors.NOT_FOUND())
     }
     const found = yield* context.payer
@@ -59,11 +53,8 @@ export const webSearch = orpc
               })
       )
       .pipe(
-        Effect.catchTag(['ProviderFailure', 'ProviderRefused'], (error) =>
-          Effect.andThen(
-            logProviderError('web search', error),
-            Effect.fail(errors.INTERNAL_SERVER_ERROR())
-          )
+        Effect.catchTag(['ProviderFailure', 'ProviderRefused'], () =>
+          Effect.fail(errors.INTERNAL_SERVER_ERROR())
         )
       )
     if (Option.isNone(found)) {

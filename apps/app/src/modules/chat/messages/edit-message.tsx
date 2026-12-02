@@ -1,11 +1,8 @@
 import { Button } from '@tamery/ui/components/button'
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupTextarea,
-} from '@tamery/ui/components/input-group'
+import { InputGroup, InputGroupAddon } from '@tamery/ui/components/input-group'
 import { useRef, useState } from 'react'
 
+import { CHAT_COMPOSER_FIELD, ComposerTextarea } from '../composer-stand-in'
 import { MentionHighlight } from '../mentions/mention-highlight'
 import type { PromptMention } from '../mentions/prompt-mentions'
 import { usePromptMentions } from '../mentions/prompt-mentions'
@@ -13,12 +10,16 @@ import { PromptMenu } from '../mentions/prompt-menu'
 
 export const EditMessage = ({
   initial,
+  isWorking,
   onCancel,
   onSave,
+  replacesLater,
 }: {
   initial: string
+  isWorking: boolean
   onCancel: () => void
   onSave: (text: string, mentions: PromptMention[]) => void
+  replacesLater: boolean
 }) => {
   const [value, setValue] = useState(initial)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
@@ -29,33 +30,29 @@ export const EditMessage = ({
     textareaRef,
     value,
   })
+  const text = value.trim()
+  const canSave = !!text && !isWorking
   const save = () => {
-    if (value.trim()) {
-      onSave(value.trim(), menu.sentMentions())
+    if (text === initial.trim()) {
+      onCancel()
+    } else if (canSave) {
+      onSave(text, menu.sentMentions())
     }
   }
   return (
-    <form
-      className="relative w-full"
-      onSubmit={(event) => {
-        event.preventDefault()
-        save()
-      }}
-    >
+    <div className="relative w-full">
       <PromptMenu menu={menu} />
       <InputGroup variant="composer">
-        <div className="relative flex w-full">
+        <div className={CHAT_COMPOSER_FIELD}>
           <MentionHighlight
             ref={highlightRef}
             labels={menu.sentMentions().map(({ label }) => label)}
             value={value}
           />
-          <InputGroupTextarea
+          <ComposerTextarea
             ref={textareaRef}
             autoFocus
-            data-mask
             aria-label="Edit message"
-            className="relative field-sizing-content max-h-64 min-h-14 px-3 pt-2.5"
             value={value}
             onChange={(event) => setValue(event.target.value)}
             onScroll={(event) => {
@@ -91,15 +88,20 @@ export const EditMessage = ({
         </div>
         <InputGroupAddon align="block-end">
           <div className="ml-auto flex items-center gap-1">
+            {replacesLater && (
+              <span className="text-muted-foreground mr-1 text-xs">
+                Replaces the messages after it
+              </span>
+            )}
             <Button variant="ghost" size="xs" onClick={onCancel}>
               Cancel
             </Button>
-            <Button size="xs" type="submit" disabled={!value.trim()}>
+            <Button size="xs" disabled={!canSave} onClick={save}>
               Send
             </Button>
           </div>
         </InputGroupAddon>
       </InputGroup>
-    </form>
+    </div>
   )
 }

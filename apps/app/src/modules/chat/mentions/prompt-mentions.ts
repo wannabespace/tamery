@@ -3,7 +3,7 @@ import { matchesSearch } from '@tamery/shared/utils'
 import { eq, useLiveQuery } from '@tanstack/react-db'
 import { useQuery } from '@tanstack/react-query'
 import { useParams } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { useSubscription } from 'seitu/react'
 
 import { useCollections } from '~/core/collections'
@@ -40,16 +40,23 @@ export type PromptMention =
       table: Omit<ChatDataParts['table'], 'definition'>
     }
 
-export type PromptSuggestion =
-  | { command: ChatCommand; id: string; kind: 'command'; label: string }
+type MentionOf<K extends PromptMention['kind']> = Extract<
+  PromptMention,
+  { kind: K }
+>
+
+export type PromptSuggestion = { id: string } & (
+  | { command: ChatCommand; kind: 'command'; label: string }
+  | { kind: 'chat'; mention: MentionOf<'chat'> }
   | {
-      expandable?: boolean
-      id: string
-      isResource?: boolean
-      showsSchema?: boolean
-      kind: PromptMention['kind']
-      mention: PromptMention
+      expandable: boolean
+      isResource: boolean
+      kind: 'connection'
+      mention: MentionOf<'connection'>
     }
+  | { kind: 'skill'; mention: MentionOf<'skill'> }
+  | { kind: 'table'; mention: MentionOf<'table'>; showsSchema: boolean }
+)
 
 interface ResourceRow {
   connectionId: string
@@ -71,38 +78,57 @@ const MAX_CHAT_SUGGESTIONS = 3
 const skillCommand = (name: string) => `skill:${name}`
 
 const suggestionName = (suggestion: PromptSuggestion) => {
-  if (suggestion.kind === 'command') {
-    return suggestion.command
+  switch (suggestion.kind) {
+    case 'command': {
+      return suggestion.command
+    }
+    case 'skill': {
+      return skillCommand(suggestion.mention.skill.name)
+    }
+    case 'chat': {
+      return suggestion.mention.chat.title
+    }
+    case 'table': {
+      return suggestion.mention.table.table
+    }
+    default: {
+      return suggestion.mention.connection.name
+    }
   }
-  const { mention } = suggestion
-  if (mention.kind === 'skill') {
-    return skillCommand(mention.skill.name)
-  }
-  if (mention.kind === 'chat') {
-    return mention.chat.title
-  }
-  return mention.kind === 'table'
-    ? mention.table.table
-    : mention.connection.name
 }
 
-const matchRank = (query: string, suggestion: PromptSuggestion) => {
-  const name = suggestionName(suggestion).toLowerCase()
+const byMatch = (query: string, suggestions: PromptSuggestion[]) => {
   const needle = query.trim().toLowerCase()
-  if (name.startsWith(needle)) {
-    return 0
+  const rank = (suggestion: PromptSuggestion) => {
+    const name = suggestionName(suggestion).toLowerCase()
+    if (name.startsWith(needle)) {
+      return 0
+    }
+    return name.includes(needle) ? 1 : 2
   }
-  return name.includes(needle) ? 1 : 2
+  return suggestions.toSorted((a, b) => rank(a) - rank(b))
 }
 
-const byMatch = (query: string, suggestions: PromptSuggestion[]) =>
-  suggestions.toSorted((a, b) => matchRank(query, a) - matchRank(query, b))
+const skillMention = (
+  skill: ReturnType<typeof useLocalSkills>[number]
+): MentionOf<'skill'> => ({
+  kind: 'skill',
+  label: `/${skillCommand(skill.name)}`,
+  skill: {
+    description: skill.description,
+    instructions: skill.instructions,
+    name: skill.name,
+    source: skill.source,
+  },
+})
 
 const resourceSuggestion = (
   item: ResourceRow,
   siblings: number
-): Extract<PromptSuggestion, { mention: PromptMention }> => ({
+): Extract<PromptSuggestion, { kind: 'connection' }> => ({
+  expandable: false,
   id: `connection:${item.id}`,
+  isResource: false,
   kind: 'connection',
   mention: {
     connection: {
@@ -136,11 +162,13 @@ const triggerAt = (text: string, caret: number): Trigger | null => {
 const chatTriggerAt = (
   text: string,
   caret: number,
-  titles: string[]
+  titles: string[],
+  picked: string[]
 ): Trigger | null => {
   const query = /(?:^|\s)@(?<query>[^@\n]*)$/u.exec(text.slice(0, caret))
     ?.groups?.query
   return query &&
+    !picked.some((label) => `@${query}`.startsWith(`${label} `)) &&
     titles.some((title) => title.toLowerCase().includes(query.toLowerCase()))
     ? { char: '@', query, start: caret - query.length - 1 }
     : null
@@ -148,11 +176,13 @@ const chatTriggerAt = (
 
 export const usePromptMentions = ({
   commands = true,
+  onCommand,
   setValue,
   textareaRef,
   value,
 }: {
   commands?: boolean
+  onCommand?: (command: ChatCommand) => void
   setValue: (value: string) => void
   textareaRef: React.RefObject<HTMLTextAreaElement | null>
   value: string
@@ -205,8 +235,9 @@ export const usePromptMentions = ({
   const [mentions, setMentions] = useState<PromptMention[]>([])
   const [expandedId, setExpandedId] = useState<string | null>(null)
   const lastOpened = useSubscription(lastOpenedResourcesStorageValue)
+  const listId = useId()
 
-  const tableMention = (schema: string, table: string): PromptMention => ({
+  const tableMention = (schema: string, table: string): MentionOf<'table'> => ({
     kind: 'table',
     label: `@${table}`,
     table: {
@@ -234,8 +265,12 @@ export const usePromptMentions = ({
       : (chatTriggerAt(
           value,
           caret,
-          chatMentions.map(({ chat }) => chat.title)
+          chatMentions.map(({ chat }) => chat.title),
+          mentions.map(({ label }) => label)
         ) ?? triggerAt(value, caret))
+  if (expandedId && trigger?.char !== '@') {
+    setExpandedId(null)
+  }
   const query = trigger?.query ?? ''
   const recency = (item: ResourceRow) => {
     const index = lastOpened.indexOf(item.id)
@@ -257,6 +292,7 @@ export const usePromptMentions = ({
       schema.tables.map((table) => tableMention(schema.name, table.name))
     ),
     ...chatMentions,
+    ...skills.map(skillMention),
   ]
   const expanded =
     trigger?.char === '@'
@@ -264,13 +300,16 @@ export const usePromptMentions = ({
       : undefined
 
   const listed = (): PromptSuggestion[] => {
+    if (!trigger) {
+      return []
+    }
     if (expanded) {
       return expanded.map((item) => ({
         ...resourceSuggestion(item, expanded.length),
         isResource: true,
       }))
     }
-    if (trigger?.char === '/') {
+    if (trigger.char === '/') {
       return byMatch(query, [
         ...COMMANDS.filter(
           ([command, label]) => commands && matchesSearch(query, command, label)
@@ -291,16 +330,7 @@ export const usePromptMentions = ({
           .map((skill): PromptSuggestion => ({
             id: `skill:${skill.path}`,
             kind: 'skill',
-            mention: {
-              kind: 'skill',
-              label: `/${skillCommand(skill.name)}`,
-              skill: {
-                description: skill.description,
-                instructions: skill.instructions,
-                name: skill.name,
-                source: skill.source,
-              },
-            },
+            mention: skillMention(skill),
           })),
       ])
     }
@@ -356,15 +386,17 @@ export const usePromptMentions = ({
     if (!trigger) {
       return
     }
-    const label =
-      suggestion.kind === 'command'
-        ? `/${suggestion.command}`
-        : suggestion.mention.label
-    if (suggestion.kind !== 'command') {
-      setExpandedId(null)
-      posthog.capture('ai_chat_mention', { kind: suggestion.mention.kind })
-      setMentions((current) => [...current, suggestion.mention])
+    if (suggestion.kind === 'command') {
+      onCommand?.(suggestion.command)
+      return
     }
+    const { label } = suggestion.mention
+    setExpandedId(null)
+    posthog.capture('ai_chat_mention', { kind: suggestion.kind })
+    setMentions((current) => [
+      ...current.filter((mention) => mention.label !== label),
+      suggestion.mention,
+    ])
     const next = `${value.slice(0, trigger.start)}${label} ${value.slice(caret)}`
     const nextCaret = trigger.start + label.length + 1
     setValue(next)
@@ -384,10 +416,7 @@ export const usePromptMentions = ({
   }
 
   const expand = (suggestion: PromptSuggestion) => {
-    if (
-      suggestion.kind === 'connection' &&
-      suggestion.mention.kind === 'connection'
-    ) {
+    if (suggestion.kind === 'connection') {
       setExpandedId(suggestion.mention.connection.connectionId)
       setHighlighted(suggestion.id)
     }
@@ -402,10 +431,12 @@ export const usePromptMentions = ({
   }
 
   return {
+    collapse,
     expand,
     expanded: expanded?.[0]?.name ?? null,
     highlighted: active?.id ?? '',
     isOpen,
+    listId,
     onKeyDown: (event: React.KeyboardEvent) => {
       if (!isOpen || event.nativeEvent.isComposing) {
         return false
@@ -414,8 +445,8 @@ export const usePromptMentions = ({
         move(event.key === 'ArrowDown' ? 1 : -1)
       } else if (
         event.key === 'ArrowRight' &&
-        active?.kind !== 'command' &&
-        active?.expandable
+        active?.kind === 'connection' &&
+        active.expandable
       ) {
         expand(active)
       } else if (
@@ -434,8 +465,10 @@ export const usePromptMentions = ({
       event.stopPropagation()
       return true
     },
-    onSelect: (event: React.SyntheticEvent<HTMLTextAreaElement>) =>
-      setCaret(event.currentTarget.selectionStart),
+    onSelect: (event: React.SyntheticEvent<HTMLTextAreaElement>) => {
+      setCaret(event.currentTarget.selectionStart)
+      setDismissed(null)
+    },
     pick,
     reset: () => setMentions([]),
     sentMentions: () => {
@@ -448,5 +481,6 @@ export const usePromptMentions = ({
     },
     setHighlighted,
     suggestions,
+    textareaRef,
   }
 }

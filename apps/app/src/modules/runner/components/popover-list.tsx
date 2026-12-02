@@ -45,6 +45,39 @@ export const ListEmpty = ({
   </CommandEmpty>
 )
 
+export const RowActionButton = ({
+  icon,
+  label,
+  onSelect,
+  variant,
+}: AppMenuItem & { icon: IconSvgElement }) => (
+  <Tooltip>
+    <TooltipTrigger
+      render={
+        <Button
+          variant={
+            variant === 'destructive' ? 'ghost-destructive' : 'ghost-muted'
+          }
+          size="icon-2xs"
+          aria-label={label}
+          tabIndex={-1}
+          onPointerDown={(event) => {
+            event.preventDefault()
+            event.stopPropagation()
+          }}
+          onClick={(event) => {
+            event.stopPropagation()
+            onSelect()
+          }}
+        />
+      }
+    >
+      <HugeiconsIcon icon={icon} strokeWidth={2} className="size-3" />
+    </TooltipTrigger>
+    <TooltipContent side="top">{label}</TooltipContent>
+  </Tooltip>
+)
+
 export const ActionItem = ({
   actions,
   children,
@@ -62,34 +95,8 @@ export const ActionItem = ({
   >
     {children}
     <div className="-my-0.5 ml-auto flex shrink-0 items-center">
-      {actions.map(({ icon, label, onSelect, variant }) => (
-        <Tooltip key={label}>
-          <TooltipTrigger
-            render={
-              <Button
-                variant={
-                  variant === 'destructive'
-                    ? 'ghost-destructive'
-                    : 'ghost-muted'
-                }
-                size="icon-2xs"
-                aria-label={label}
-                tabIndex={-1}
-                onPointerDown={(event) => {
-                  event.preventDefault()
-                  event.stopPropagation()
-                }}
-                onClick={(event) => {
-                  event.stopPropagation()
-                  onSelect()
-                }}
-              />
-            }
-          >
-            <HugeiconsIcon icon={icon} strokeWidth={2} className="size-3" />
-          </TooltipTrigger>
-          <TooltipContent side="top">{label}</TooltipContent>
-        </Tooltip>
+      {actions.map((action) => (
+        <RowActionButton key={action.label} {...action} />
       ))}
     </div>
   </AppContextMenu>

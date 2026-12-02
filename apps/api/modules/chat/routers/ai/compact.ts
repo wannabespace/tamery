@@ -34,6 +34,7 @@ export const compact = orpc
           history: sent,
           key: provider.key,
           previous,
+          signal: null,
           telemetry,
         })
       )

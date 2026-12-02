@@ -1,3 +1,4 @@
+import { ChatStream } from '@tamery/ai/features'
 import type { AppUIMessage } from '@tamery/ai/message'
 import { pick } from '@tamery/shared/utils'
 import { validateUIMessages } from 'ai'
@@ -51,6 +52,7 @@ export const saveAgentTurn = orpc
   )
   .errors({
     BAD_REQUEST: { message: 'Invalid messages' },
+    CONFLICT: { message: 'This chat is already generating an answer.' },
     NOT_FOUND: { message: 'This agent is no longer in Settings → AI.' },
   })
   .effect(function* saveAgentTurnHandler({ context, errors, input }) {
@@ -103,19 +105,28 @@ export const saveAgentTurn = orpc
     })
     const persist = yield* ChatPersist
     const db = yield* Db
-    const publish = yield* db.transaction(() =>
-      Effect.all([
-        persist.truncateFrom({ ...owner, messageId: asked.id }),
-        persist.persistMessage({ ...owner, message: asked }),
-        ...(answer
-          ? [persist.persistMessage({ ...owner, message: answer })]
-          : []),
-      ])
-    )
+    const chatStream = yield* ChatStream
+    const turn = yield* chatStream.begin(input.chatId)
+    if (!turn) {
+      return yield* Effect.fail(errors.CONFLICT())
+    }
+    const publish = yield* db
+      .transaction(() =>
+        Effect.all([
+          persist.truncateFrom({ ...owner, messageId: asked.id }),
+          persist.persistMessage({ ...owner, message: asked }),
+          ...(answer
+            ? [persist.persistMessage({ ...owner, message: answer })]
+            : []),
+        ])
+      )
+      .pipe(Effect.ensuring(turn.release))
     yield* Effect.all(publish, { discard: true })
     if (answer) {
       const aiProviders = yield* AiProviders
-      const since = new Date(answer.metadata?.startedAt ?? Date.now())
+      const since = new Date(
+        Math.min(answer.metadata?.startedAt ?? Date.now(), Date.now())
+      )
       yield* Effect.all(
         [
           aiProviders.recordStatus(context.user.id, agent.id, null, since),

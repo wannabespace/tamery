@@ -1,11 +1,11 @@
 import { DICTATION } from '@tamery/ai/limits'
 import { useMutation } from '@tanstack/react-query'
-import { Effect } from 'effect'
 import { useEffect, useState } from 'react'
 
 import { orpc } from '~/lib/orpc'
 import { posthog } from '~/lib/posthog'
 
+import type { ComposerNotice } from './recorder'
 import { createRecorder } from './recorder'
 
 const writeAscii = (view: DataView, offset: number, text: string) => {
@@ -17,15 +17,11 @@ const writeAscii = (view: DataView, offset: number, text: string) => {
 const SILENCE = 0.02
 
 // WARN(engine): OpenRouter takes no WebM, the only audio Chromium records.
-const toWav = Effect.fn(function* toWav(recording: Blob) {
-  const decoded = yield* Effect.acquireUseRelease(
-    Effect.sync(() => new AudioContext()),
-    (context) =>
-      Effect.promise(async () =>
-        context.decodeAudioData(await recording.arrayBuffer())
-      ),
-    (context) => Effect.promise(() => context.close())
-  )
+const toWav = async (recording: Blob) => {
+  const context = new AudioContext()
+  const decoded = await context
+    .decodeAudioData(await recording.arrayBuffer())
+    .finally(() => context.close())
   const rate = DICTATION.sampleRate
   const offline = new OfflineAudioContext(
     1,
@@ -36,7 +32,7 @@ const toWav = Effect.fn(function* toWav(recording: Blob) {
   source.buffer = decoded
   source.connect(offline.destination)
   source.start()
-  const rendered = yield* Effect.promise(() => offline.startRendering())
+  const rendered = await offline.startRendering()
   const samples = rendered.getChannelData(0)
   if (!samples.some((sample) => Math.abs(sample) > SILENCE)) {
     return null
@@ -63,34 +59,45 @@ const toWav = Effect.fn(function* toWav(recording: Blob) {
     )
   }
   return new File([view], 'dictation.wav', { type: 'audio/wav' })
-})
+}
 
-const transcribeRecording = Effect.fn(function* transcribeRecording(
-  recording: Blob
-) {
-  const audio = yield* toWav(recording)
-  if (!audio) {
-    return ''
-  }
-  return yield* Effect.promise(() => orpc.ai.transcribe.call({ audio }))
-})
+const transcribeRecording = async (recording: Blob) => {
+  const audio = await toWav(recording)
+  return audio ? orpc.ai.transcribe.call({ audio }) : ''
+}
 
-export const useDictation = (onText: (text: string) => void) => {
+// WARN(contract): The recorder keeps the first render's callbacks, so they may only call state setters and refs.
+export const useDictation = ({
+  onFailed,
+  onText,
+}: {
+  onFailed: (notice: ComposerNotice) => void
+  onText: (text: string) => void
+}) => {
   const [isRecording, setIsRecording] = useState(false)
   const transcribe = useMutation({
     meta: { event: 'ai_chat_dictated' },
-    mutationFn: (recording: Blob) =>
-      Effect.runPromise(transcribeRecording(recording)),
-    onSuccess: (text) => {
-      if (text) {
-        onText(text)
-      }
-    },
+    mutationFn: transcribeRecording,
   })
   // oxlint-disable-next-line react/hook-use-state -- created once, never set
   const [recorder] = useState(() =>
     createRecorder({
-      onRecorded: transcribe.mutate,
+      onFailed,
+      onRecorded: (recording) =>
+        transcribe.mutate(recording, {
+          onError: () =>
+            onFailed({
+              description: 'Try again, or type your message.',
+              title: "Couldn't turn the recording into text",
+            }),
+          onSuccess: (text) =>
+            text
+              ? onText(text)
+              : onFailed({
+                  description: 'Speak a little louder, then try again.',
+                  title: 'Heard nothing in the recording',
+                }),
+        }),
       onRecording: setIsRecording,
     })
   )
@@ -99,10 +106,13 @@ export const useDictation = (onText: (text: string) => void) => {
 
   return {
     cancel: () => {
-      if (isRecording) {
-        posthog.capture('ai_chat_dictation_cancelled')
+      if (isRecording || transcribe.isPending) {
+        posthog.capture('ai_chat_dictation_cancelled', {
+          stage: isRecording ? 'recording' : 'transcribing',
+        })
       }
       recorder.cancel()
+      transcribe.reset()
     },
     isRecording,
     isTranscribing: transcribe.isPending,

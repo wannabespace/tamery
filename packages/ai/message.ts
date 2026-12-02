@@ -30,7 +30,7 @@ export interface FailedProvider extends AnsweringProvider {
   status: AiProviderStatus | null
 }
 
-export interface AnsweringProvider {
+interface AnsweringProvider {
   id: string
   kind: AiProviderKind
   name: string

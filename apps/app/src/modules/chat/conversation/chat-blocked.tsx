@@ -10,10 +10,10 @@ import {
 import { Button } from '@tamery/ui/components/button'
 import { cn } from '@tamery/ui/lib/utils'
 import { focusManager, useQuery } from '@tanstack/react-query'
-import { Link } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 
+import { Link } from '~/components/link'
 import {
   getProviderName,
   getStatusText,
@@ -60,6 +60,10 @@ const BLOCKS = {
 // WARN(contract): Module state: Add credits leaves for Settings, which may unmount this card before checkout returns.
 const buy = { clicked: false }
 
+export const forgetCheckout = () => {
+  buy.clicked = false
+}
+
 const RECHECK_EVERY = 3000
 const RECHECK_FOR = 30_000
 
@@ -89,14 +93,12 @@ export const ChatBlocked = ({
   isActive = false,
   message,
   onRetry,
-  onUnblock,
   onUseAnyProvider,
 }: {
   block: ChatBlock
   isActive?: boolean
   message?: string
   onRetry?: () => void
-  onUnblock?: () => void
   onUseAnyProvider?: () => void
 }) => {
   const copy = BLOCKS[block]
@@ -136,10 +138,6 @@ export const ChatBlocked = ({
         ? RECHECK_EVERY
         : false,
   })
-
-  // WARN(contract): A send refused while blocked is stale once the chat can answer, so it clears as this state goes.
-  const unblock = useEffectEvent(() => onUnblock?.())
-  useEffect(() => () => unblock(), [])
 
   useEffect(() => {
     if (isActive && !message) {
@@ -251,22 +249,25 @@ export const ChatAccessGate = ({
   const { block, failing } = useChatAccess()
   const isBlocked = !!block && !isWorking
   const wasBlocked = useRef(!!block)
-  // WARN(contract): The models no provider served while blocked are stale once the chat can answer; refetched only as the block lifts, never on unmount.
+  const lift = useEffectEvent(() => {
+    forgetCheckout()
+    void refreshAi()
+    onUnblock()
+  })
+  // WARN(contract): A refused send and the models no provider served are stale once the chat can answer; cleared as the block lifts, never on unmount.
   useEffect(() => {
     if (wasBlocked.current && !block) {
-      void refreshAi()
+      lift()
     }
     wasBlocked.current = !!block
   }, [block])
+  if (isBlocked) {
+    return <ChatBlocked block={block} isActive={isActive} />
+  }
   return (
     <>
-      {isBlocked ? (
-        <ChatBlocked block={block} isActive={isActive} onUnblock={onUnblock} />
-      ) : (
-        failing.length > 0 && <ChatProvidersFailing providers={failing} />
-      )}
-      {/* WARN(engine): Hidden, never unmounted, while blocked: the composer holds the draft's files. */}
-      <div className={isBlocked ? 'hidden' : 'contents'}>{children}</div>
+      {failing.length > 0 && <ChatProvidersFailing providers={failing} />}
+      {children}
     </>
   )
 }

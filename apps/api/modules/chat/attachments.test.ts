@@ -63,17 +63,22 @@ const s3 = Bun.serve({
 })
 afterAll(() => s3.stop(true))
 const inChat = new Set<string>()
+let newerTurns = 0
 const query = {
   query: {
     chats: { findFirst: () => Effect.succeed(CHAT) },
     chatsMessages: {
       findMany: () =>
         Effect.succeed([
+          ...Array.from({ length: newerTurns }, () => ({
+            parts: [{ part: { text: 'Count orders', type: 'text' } }],
+            role: 'user',
+          })),
           {
-            id: 'message',
             parts: [...inChat].map((url) => ({
               part: { type: 'file', url },
             })),
+            role: 'user',
           },
         ]),
     },
@@ -465,4 +470,14 @@ test('a link answers 404 once its file leaves the chat or the bucket', async () 
   inChat.add(url)
   objects.delete(keyOf({ chatId: CHAT_ID, id }))
   expect(await statusOf(link)).toBe(404)
+})
+
+test('a link answers 404 once its file is older than the turns the model is sent', async () => {
+  const { id } = await storeOne('image/png', await png(3000, 2000))
+  const link = attachmentLink({ chatId: CHAT_ID, id }, 'image/png')
+  expect(await statusOf(link)).toBe(200)
+
+  newerTurns = FRESH_ATTACHMENTS.turns
+  expect(await statusOf(link)).toBe(404)
+  newerTurns = 0
 })

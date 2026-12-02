@@ -12,6 +12,13 @@ import { unsupported } from '../unsupported'
 import { toKyselyFilter } from './kysely'
 import { EQUAL_FILTER } from './list'
 
+const ILIKE = { label: 'Ilike', operator: 'ilike', symbol: 'ILIKE' } as const
+const NOT_LIKE = {
+  label: 'Not like',
+  operator: 'notLike',
+  symbol: 'NOT LIKE',
+} as const
+
 const db = new Kysely<Record<string, Record<string, unknown>>>({
   dialect: {
     createAdapter: () => new PostgresAdapter(),
@@ -51,4 +58,27 @@ test('a filter through a foreign key matches keys of the referenced rows', () =>
     'select * from "connections" where "user_id" in (select "id" from "public"."users" where "email" = $1)'
   )
   expect(parameters).toEqual(['ada@example.com'])
+})
+
+test('several values match any of them, or none of them for a negation', () => {
+  const { parameters, sql } = db
+    .selectFrom('customers')
+    .selectAll()
+    .where((eb) =>
+      toKyselyFilter(
+        eb,
+        [
+          { column: 'email', ref: ILIKE, values: ['a%', 'g%'] },
+          { column: 'name', ref: NOT_LIKE, values: ['x%', 'y%'] },
+        ],
+        'AND',
+        { jsonText: unsupported('JSON paths'), placeholder: /\$\d+/u }
+      )
+    )
+    .compile()
+
+  expect(sql).toBe(
+    'select * from "customers" where (("email" ilike $1 or "email" ilike $2) and ("name" not like $3 and "name" not like $4))'
+  )
+  expect(parameters).toEqual(['a%', 'g%', 'x%', 'y%'])
 })

@@ -8,10 +8,11 @@ import {
   AlertTitle,
 } from '@tamery/ui/components/alert'
 import { Button } from '@tamery/ui/components/button'
-import { Link } from '@tanstack/react-router'
 import { Effect } from 'effect'
+import { useEffect, useEffectEvent, useRef } from 'react'
 import { useSubscription } from 'seitu/react'
 
+import { Link } from '~/components/link'
 import {
   getChatBlock,
   isChatBlockError,
@@ -26,10 +27,16 @@ import {
   getPinnedProvider,
   modelPickerOpenStore,
 } from '../stores'
-import { ChatBlocked, useChatAccess } from './chat-blocked'
+import { ChatBlocked, forgetCheckout, useChatAccess } from './chat-blocked'
+
+const FETCH_FAILURES = new Set([
+  'Failed to fetch',
+  'Load failed',
+  'NetworkError when attempting to fetch resource.',
+])
 
 const ChatErrorText = ({ error }: { error: Error }) => {
-  if (error instanceof TypeError) {
+  if (error instanceof TypeError && FETCH_FAILURES.has(error.message)) {
     return (
       <>
         <AlertTitle>Couldn’t reach Tamery</AlertTitle>
@@ -76,18 +83,30 @@ export const ChatError = ({
       Effect.runSync(chatActions.pinProvider(chatId, null))
       onRetry()
     })
-  if (isChatBlockError(error)) {
-    const isSpent = hasErrorCode(error, 'AI_BUDGET_SPENT')
-    const creditsPay = aiProviders.some(
+  const isSpent = hasErrorCode(error, 'AI_BUDGET_SPENT')
+  const isPaidFor =
+    isSpent &&
+    aiProviders.some(
       ({ enabled, kind, status }) => kind === 'tamery' && enabled && !status
     )
+  const wasPaidFor = useRef(isPaidFor)
+  const lift = useEffectEvent(() => {
+    forgetCheckout()
+    onClear()
+  })
+  // WARN(contract): A refusal is stale once credits pay, so it clears as they start to; one that credits already paid for at mount stays a plain error.
+  useEffect(() => {
+    if (!wasPaidFor.current && isPaidFor) {
+      lift()
+    }
+    wasPaidFor.current = isPaidFor
+  }, [isPaidFor])
+  if (isChatBlockError(error) && !isPaidFor) {
     return (
-      !isBlocked &&
-      !(isSpent && creditsPay) && (
+      !isBlocked && (
         <ChatBlocked
           block={isSpent ? 'spent' : getChatBlock(aiProviders)}
           message={error.message}
-          onUnblock={onClear}
           onRetry={onRetry}
           onUseAnyProvider={unpin}
         />
@@ -115,7 +134,7 @@ export const ChatError = ({
               AI settings
             </Button>
           )}
-          {isUnavailable && pinned && (
+          {isUnavailable && (
             <Button
               size="xs"
               variant="outline"

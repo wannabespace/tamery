@@ -1,9 +1,9 @@
 import { Effect, Schema } from 'effect'
 
 import { authMiddleware, orpc } from '~/orpc'
-import { Db } from '~/platform/db'
 
 import { Attachments } from '../../attachments'
+import { ChatSession } from '../../session'
 
 export const attachment = orpc
   .use(authMiddleware)
@@ -15,11 +15,8 @@ export const attachment = orpc
   )
   .errors({ NOT_FOUND: { message: 'Attachment not found' } })
   .effect(function* attachmentHandler({ context, errors, input }) {
-    const db = yield* Db
-    const owned = yield* db.query.chats.findFirst({
-      columns: { id: true },
-      where: { id: { eq: input.chatId }, userId: { eq: context.user.id } },
-    })
+    const chatSession = yield* ChatSession
+    const owned = yield* chatSession.owned(input.chatId, context.user.id)
     const attachments = yield* Attachments
     const bytes =
       owned &&

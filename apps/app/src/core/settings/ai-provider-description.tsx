@@ -30,7 +30,9 @@ export const getStatusLabel = (provider: AiProvider) => {
   }
   switch (provider.status) {
     case 'invalid': {
-      return 'The key stopped working'
+      return provider.kind === 'endpoint'
+        ? 'Refused the request'
+        : 'The key stopped working'
     }
     case 'limited': {
       return provider.kind === 'tamery' ? 'Out of credits' : 'Hit its limit'
@@ -51,8 +53,11 @@ export const getStatusText = (provider: AiProvider) => {
   const at = provider.statusAt && format(provider.statusAt, 'MMM d, HH:mm')
   switch (provider.status) {
     case 'invalid': {
-      return provider.kind === 'agent'
-        ? `Isn’t signed in${at ? ` on ${at}` : ''}. Sign in with its own tool in a terminal; tried again on each message.`
+      if (provider.kind === 'agent') {
+        return `Isn’t signed in${at ? ` on ${at}` : ''}. Sign in with its own tool in a terminal; tried again on each message.`
+      }
+      return provider.kind === 'endpoint'
+        ? 'Refused the request. Check the address and model, or Replace key to enter them again.'
         : 'The key stopped working. Replace it to use this provider again.'
     }
     case 'limited': {
@@ -81,7 +86,8 @@ const getDetails = (provider: AiProvider, isLocal: boolean) => {
       return (
         <>
           <span data-mask>
-            {provider.host} · {provider.model}
+            {provider.baseUrl && URL.parse(provider.baseUrl)?.host} ·{' '}
+            {provider.model}
           </span>
           , answers Auto
         </>

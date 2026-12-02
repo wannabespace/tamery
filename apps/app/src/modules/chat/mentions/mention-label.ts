@@ -1,12 +1,27 @@
 import type { AppUIMessage } from '@tamery/ai/message'
 
-export const escapeRegExp = (text: string) =>
+const escapeRegExp = (text: string) =>
   text.replaceAll(/[$()*+.?[\\\]^{|}]/gu, '\\$&')
 
-export const mentionedIn = (text: string, label: string) =>
-  new RegExp(`(?:^|\\s)${escapeRegExp(label)}(?=$|[\\s.,;:!?)])`, 'u').test(
-    text
+const mentionPattern = (labels: string[]) =>
+  new RegExp(
+    `(?<=^|\\s)(${labels.map(escapeRegExp).join('|')})(?=$|[\\s.,;:!?)])`,
+    'u'
   )
+
+export const mentionedIn = (text: string, label: string) =>
+  text.includes(label) && mentionPattern([label]).test(text)
+
+export const splitMentions = (text: string, labels: string[]) => {
+  const sorted = [...new Set(labels)].toSorted((a, b) => b.length - a.length)
+  if (sorted.length === 0) {
+    return [{ isMention: false, text }]
+  }
+  return text
+    .split(mentionPattern(sorted))
+    .map((part, index) => ({ isMention: index % 2 === 1, text: part }))
+    .filter((part) => part.text)
+}
 
 export const getLabels = (part: AppUIMessage['parts'][number]) => {
   switch (part.type) {

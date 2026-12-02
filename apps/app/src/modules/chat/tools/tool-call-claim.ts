@@ -19,7 +19,7 @@ interface ClaimedCall {
 }
 
 export const NOT_RESUMED =
-  'A step that does more than read, such as a subagent, a message to another chat or a note, runs only in the window that started it, never twice. If that window closed, ask the agent to carry on.'
+  'A step that does more than read, such as a subagent, a message to another chat or a note, runs only in the window that started it, never twice. If that window closed, click Continue.'
 
 const WINDOW_ID = v7()
 /** WARN(sync): Under the server's claim TTL for a resumable read (`RESUMABLE_CLAIM_SECONDS` in `@tamery/ai`), or a long read loses its claim to another window. */
@@ -40,11 +40,31 @@ const heldHere = new Set<string>()
 export const decidedElsewhereStore = createStore<Record<string, true>>({})
 export const heldToolCallsStore = createStore<Record<string, string>>({})
 
-const requestClaim = (chatId: string, toolCallId: string, toolName: string) =>
+const requestClaim = (
+  chatId: string,
+  toolCallId: string,
+  toolName: string,
+  byUser = false
+) =>
   api.ai.claimToolCall(
-    { chatId, toolCallId, toolName, windowId: WINDOW_ID },
+    { byUser, chatId, toolCallId, toolName, windowId: WINDOW_ID },
     { context: { silent: true } }
   )
+
+export const onHeldCall = (
+  chat: Chat<AppUIMessage>,
+  listener: (message: AppUIMessage) => void
+) =>
+  heldToolCallsStore.subscribe((held) => {
+    const message = chat.lastMessage
+    if (
+      message?.parts.some(
+        (part) => isToolUIPart(part) && !!held[part.toolCallId]
+      )
+    ) {
+      listener(message)
+    }
+  })
 
 const hold = (toolCallId: string, reason: string) =>
   heldToolCallsStore.set((calls) => ({ ...calls, [toolCallId]: reason }))
@@ -87,11 +107,15 @@ const decide = (
 const claim = Effect.fn(function* claim(
   chatId: string,
   toolCallId: string,
-  toolName: string
+  toolName: string,
+  byUser = false
 ) {
-  const claimed = yield* requestClaim(chatId, toolCallId, toolName).pipe(
-    Effect.catchCause(() => Effect.succeed(true))
-  )
+  const claimed = yield* requestClaim(
+    chatId,
+    toolCallId,
+    toolName,
+    byUser
+  ).pipe(Effect.catchCause(() => Effect.succeed(true)))
   if (!claimed) {
     decided.add(toolCallId)
     decidedElsewhereStore.set((calls) => ({ ...calls, [toolCallId]: true }))
@@ -163,7 +187,6 @@ export const toolCallClaims = {
     { toolCallId, toolName }: ClaimedCall,
     run: Effect.Effect<A, E, R>
   ) {
-    decided.add(toolCallId)
     return yield* Effect.raceFirst(
       run,
       Effect.sleep(RENEW_MS).pipe(

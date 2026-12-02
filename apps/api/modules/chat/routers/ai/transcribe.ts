@@ -1,7 +1,6 @@
 import { transcribe as runTranscribe } from '@tamery/ai/features'
 import { DICTATION } from '@tamery/ai/limits'
 import { dictationFor } from '@tamery/ai/models'
-import { logProviderError } from '@tamery/ai/provider-error'
 import { AiFeature } from '@tamery/ai/usage'
 import { Effect, Option, Schema } from 'effect'
 
@@ -53,11 +52,8 @@ export const transcribe = orpc
         }
       )
       .pipe(
-        Effect.catchTag(['ProviderFailure', 'ProviderRefused'], (error) =>
-          Effect.andThen(
-            logProviderError('dictation', error),
-            Effect.fail(errors.INTERNAL_SERVER_ERROR())
-          )
+        Effect.catchTag(['ProviderFailure', 'ProviderRefused'], () =>
+          Effect.fail(errors.INTERNAL_SERVER_ERROR())
         )
       )
     if (Option.isNone(text)) {

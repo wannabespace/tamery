@@ -2,23 +2,14 @@ import { AiChat02Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import type { ChatDataParts } from '@tamery/ai/tools'
 import { Button } from '@tamery/ui/components/button'
-import { eq, useLiveQuery } from '@tanstack/react-db'
 
-import { useCollections } from '~/core/collections'
 import { posthog } from '~/lib/posthog'
 
 import { openChat } from '../open-chat'
+import { useStoredChat } from '../session/use-stored-chat'
 
 export const ChatSender = ({ sender }: { sender: ChatDataParts['sender'] }) => {
-  const { chatsCollection } = useCollections()
-  const { data: chat } = useLiveQuery(
-    (q) =>
-      q
-        .from({ row: chatsCollection })
-        .where(({ row }) => eq(row.id, sender.chatId))
-        .findOne(),
-    [sender.chatId]
-  )
+  const chat = useStoredChat(sender.chatId)
   return (
     <Button
       size="xs"

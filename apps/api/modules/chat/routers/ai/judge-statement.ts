@@ -1,4 +1,4 @@
-import { judgeStatement as judge } from '@tamery/ai/features'
+import { ChatStream, judgeStatement as judge } from '@tamery/ai/features'
 import { CHAT_LIMITS } from '@tamery/ai/limits'
 import type { AppUIMessage } from '@tamery/ai/message'
 import { isRelayed, isSqlRun, textFromMessage } from '@tamery/ai/message'
@@ -7,7 +7,7 @@ import { additiveOnly as mongoAdditiveOnly } from '@tamery/mongo/effects'
 import { getDialect, isSqlDialect } from '@tamery/shared/enums/connection-type'
 import { safeStorage } from '@tamery/shared/safe-storage'
 import { additiveOnly, dialects } from '@tamery/sql'
-import { Effect, Option, Schema } from 'effect'
+import { Effect, Option, Schedule, Schema } from 'effect'
 
 import {
   aiPermissionsMiddleware,
@@ -16,32 +16,27 @@ import {
   rateLimitMiddleware,
 } from '~/orpc'
 import { requirePermissionMiddleware } from '~/orpc/permissions'
-import { Db } from '~/platform/db'
 
 import { ChatPersist } from '../../persist'
 import { ChatSession } from '../../session'
 
-const STORED_CALL_WAIT_MS = 10_000
-const STORED_CALL_POLL_MS = 250
+const storedCallPoll = Schedule.spaced(250).pipe(
+  Schedule.upTo({ duration: 10_000 })
+)
 
 // WARN(security): The request is read only up to the call's own answer: a later user message never approves an older pending call.
 const pendingExecute = (messages: AppUIMessage[], toolCallId: string) => {
-  for (const [index, message] of messages.entries()) {
-    const [call] =
-      message.role === 'assistant'
-        ? message.parts.flatMap((part) =>
-            part.type === 'tool-execute' &&
-            part.toolCallId === toolCallId &&
-            part.state === 'input-available'
-              ? [part]
-              : []
-          )
-        : []
-    if (call) {
-      return { call, messages: messages.slice(0, index + 1) }
-    }
-  }
-  return null
+  const isCall = (part: AppUIMessage['parts'][number]) =>
+    part.type === 'tool-execute' &&
+    part.toolCallId === toolCallId &&
+    part.state === 'input-available'
+  const index = messages.findLastIndex(
+    (message) => message.role === 'assistant' && message.parts.some(isCall)
+  )
+  const call = messages[index]?.parts.findLast(isCall)
+  return call?.type === 'tool-execute' && call.state === 'input-available'
+    ? { call, messages: messages.slice(0, index + 1) }
+    : null
 }
 
 export const judgeStatement = orpc
@@ -63,30 +58,27 @@ export const judgeStatement = orpc
     })
   )
   .effect(function* judgeStatementHandler({ context, input, signal }) {
-    const db = yield* Db
-    const chat = yield* db.query.chats.findFirst({
-      columns: { connectionResourceId: true, parentChatId: true },
-      where: { id: { eq: input.chatId }, userId: { eq: context.user.id } },
-    })
+    const chatSession = yield* ChatSession
+    const chat = yield* chatSession.owned(input.chatId, context.user.id)
     if (!chat) {
       return null
     }
+    const chatStream = yield* ChatStream
+    // WARN(race): The window asks while the step still streams: `onEnd` stores the call before the stream gives the chat back.
+    yield* chatStream
+      .isRunning(input.chatId)
+      .pipe(Effect.repeat({ schedule: storedCallPoll, while: Boolean }))
     const persist = yield* ChatPersist
-    const findStored = persist
-      .loadMessages({ chatId: input.chatId, userId: context.user.id })
-      .pipe(
-        Effect.map((messages) => pendingExecute(messages, input.toolCallId))
-      )
-    const deadline = Date.now() + STORED_CALL_WAIT_MS
-    let stored = yield* findStored
-    while (!stored && Date.now() <= deadline) {
-      yield* Effect.sleep(STORED_CALL_POLL_MS)
-      stored = yield* findStored
-    }
+    const stored = pendingExecute(
+      yield* persist.loadMessages({
+        chatId: input.chatId,
+        userId: context.user.id,
+      }),
+      input.toolCallId
+    )
     if (!stored) {
       return null
     }
-    const chatSession = yield* ChatSession
     // WARN(security): Judge only stored data: the client only names the call.
     const connection = yield* chatSession.connection({
       connectionResourceId: chat.connectionResourceId,

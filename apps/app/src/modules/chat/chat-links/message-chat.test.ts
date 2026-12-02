@@ -64,11 +64,15 @@ mock.module('./read-chat-status', () => ({
 mock.module('~/lib/api', () => ({ api: {} }))
 mock.module('~/lib/runtime', () => ({ runtime: {} }))
 mock.module('~/lib/posthog', () => ({ posthog: { capture: () => {} } }))
-mock.module('../session/message-parts', () => ({ messageParts: mock() }))
+mock.module('../session/deliver', () => ({ deliverMessage: mock() }))
+mock.module('../tools/chat-tools', () => ({ chatToolRuns: {} }))
 const sent: AppUIMessage[] = []
 let finish: ((event: unknown) => void) | null = null
 let refusesSend = false
 const instance = {
+  get lastMessage(): AppUIMessage | undefined {
+    return this.messages.at(-1)
+  },
   messages: [] as AppUIMessage[],
   onStatus: null as (() => void) | null,
   sendMessage: (message: AppUIMessage) => {
@@ -106,6 +110,7 @@ mock.module('../session/chat-instance', () => ({
 }))
 
 const { MAX_MESSAGES_PER_TURN, messageChat } = await import('./message-chat')
+const { heldToolCallsStore } = await import('../tools/tool-call-claim')
 
 const call = (n: number): AppUIMessage['parts'][number] => ({
   input: { chatId: 'target', message: 'Count invoices', wait: false },
@@ -236,4 +241,34 @@ test("another sender's turn in the same chat never answers this one", async () =
     messages: [...mine, answerOf('42 invoices')],
   })
   expect(await reply).toMatchObject({ answer: '42 invoices', status: 'done' })
+})
+
+test('a read the other chat holds as unreachable reports waiting instead of hanging', async () => {
+  const reply = send('target', { wait: true })
+  await Promise.resolve()
+  await Promise.resolve()
+  instance.messages = [
+    ...instance.messages,
+    {
+      id: 'b',
+      parts: [
+        { type: 'step-start' },
+        { text: 'Reading invoices', type: 'text' },
+        {
+          input: { connectionId: 'c', resource: null, statement: 'select 1' },
+          state: 'input-available',
+          toolCallId: 'held-read',
+          type: 'tool-query',
+        },
+      ],
+      role: 'assistant',
+    },
+  ]
+  heldToolCallsStore.set({ 'held-read': 'Open the desktop app.' })
+  expect(await reply).toEqual({
+    answer: 'Reading invoices',
+    chatId: 'target',
+    status: 'waiting',
+  })
+  heldToolCallsStore.set({})
 })

@@ -22,11 +22,8 @@ export const upgrade = orpc
   .input(
     Schema.Struct({
       cancelUrl: billingDestination,
-      isYearly: Schema.optionalKey(Schema.Boolean),
-      plan: Schema.Literals(['pro', 'team']).pipe(
-        Schema.withDecodingDefaultKey(Effect.succeed('pro' as const))
-      ),
-      returnUrl: Schema.String,
+      isYearly: Schema.Boolean,
+      plan: Schema.Literals(['pro', 'team']),
       successUrl: billingDestination,
     })
   )
