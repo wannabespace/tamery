@@ -7,6 +7,7 @@ import type {
   RequestPermissionResponse,
   SessionUpdate,
 } from '@agentclientprotocol/sdk'
+import type { McpServerHeader } from '@tamery/shared/mcp-servers'
 import { silently } from '@tamery/shared/utils'
 import { Effect } from 'effect'
 import { app } from 'electron'
@@ -26,6 +27,12 @@ export type AcpEvent =
   | { approved: boolean; id: string; kind: 'decision'; toolCallId: string }
 
 export type Send = (event: AcpEvent) => void
+
+export interface AcpMcpServer {
+  headers: McpServerHeader[]
+  name: string
+  url: string
+}
 
 type Ask = (
   send: Send | null,
@@ -49,9 +56,11 @@ export const openAcpSession = ({
   Effect.fn(function* openSession({
     agentId,
     chatId,
+    mcpServers: apps,
   }: {
     agentId: string
     chatId: string
+    mcpServers: readonly AcpMcpServer[]
   }) {
     const agent = listAgents().find(({ id }) => id === agentId)
     if (!agent) {
@@ -120,22 +129,29 @@ export const openAcpSession = ({
       Effect.mapError(failed)
     )
     const server = mcp.status()
-    const mcpServers =
-      server.state === 'running' && agentCapabilities?.mcpCapabilities?.http
-        ? [
-            {
-              headers: [
+    const mcpServers = agentCapabilities?.mcpCapabilities?.http
+      ? [
+          ...(server.state === 'running'
+            ? [
                 {
-                  name: 'Authorization',
-                  value: `Bearer ${yield* lendToken}`,
+                  headers: [
+                    {
+                      name: 'Authorization',
+                      value: `Bearer ${yield* lendToken}`,
+                    },
+                  ],
+                  name: 'tamery',
+                  url: server.url,
                 },
-              ],
-              name: 'tamery',
-              type: 'http' as const,
-              url: server.url,
-            },
-          ]
-        : []
+              ]
+            : []),
+          ...apps.map(({ headers, name, url }) => ({
+            headers: [...headers],
+            name,
+            url,
+          })),
+        ].map((entry) => ({ ...entry, type: 'http' as const }))
+      : []
     const session = yield* Effect.acquireRelease(
       Effect.tryPromise({
         catch: failed,

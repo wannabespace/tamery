@@ -6,6 +6,7 @@ import {
   Deferred,
   Duration,
   Effect,
+  Equal,
   Exit,
   Fiber,
   FiberMap,
@@ -27,7 +28,7 @@ import {
 } from './acp-agents'
 import { hasProgram, unavailablePresets } from './acp-detect'
 import { permissionOutcome } from './acp-permission'
-import type { Send } from './acp-session'
+import type { AcpMcpServer, Send } from './acp-session'
 import { openAcpSession } from './acp-session'
 import { Mcp } from './mcp'
 
@@ -35,6 +36,7 @@ export interface AcpPrompt {
   agentId: string
   chatId: string
   fresh: boolean
+  mcpServers: AcpMcpServer[]
   text: string
 }
 
@@ -154,7 +156,11 @@ const make = Effect.gen(function* makeAcp() {
       prompt: AcpPrompt,
       event?: IpcMainInvokeEvent
     ) {
-      const key = { agentId: prompt.agentId, chatId: prompt.chatId }
+      const key = {
+        agentId: prompt.agentId,
+        chatId: prompt.chatId,
+        mcpServers: prompt.mcpServers,
+      }
       const sender = event?.sender
       const leave = () => Effect.runFork(cancel(prompt.chatId))
       const leaveOnNavigation = (
@@ -185,6 +191,10 @@ const make = Effect.gen(function* makeAcp() {
         if (sender?.isDestroyed()) {
           return 'cancelled' as const
         }
+        // WARN(contract): A session keeps the MCP servers and tokens it opened with, so changed ones replace the chat's session.
+        yield* close(
+          (other) => other.chatId === key.chatId && !Equal.equals(other, key)
+        )
         if (prompt.fresh) {
           yield* RcMap.invalidate(sessions, key)
         }

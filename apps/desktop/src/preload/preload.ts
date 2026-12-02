@@ -230,6 +230,7 @@ contextBridge.exposeInMainWorld('electron', {
       }
     },
   },
+  mcpServers: namespaceBridge('mcpServers', ['call', 'tools']),
   menu: namespaceBridge('menu', ['popup']),
   notifications: namespaceBridge('notifications', ['notify']),
   openAtLogin: namespaceBridge('openAtLogin', ['get', 'set']),
