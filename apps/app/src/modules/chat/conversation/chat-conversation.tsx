@@ -39,7 +39,7 @@ import { ChatError } from './chat-error'
 import { ChatPaused } from './chat-paused'
 import { ChatStarters } from './chat-starters'
 import { ChatUnreachable } from './chat-unreachable'
-import { ContextMeter, getCompactedMessage } from './context-meter'
+import { ContextMeter, reportCompacted } from './context-meter'
 
 const COMPOSER_TRANSITION = { duration: 0.3, ease: [0.32, 0.72, 0, 1] } as const
 
@@ -73,10 +73,17 @@ export const ChatConversation = ({
   }
   const commands: Record<ChatCommand, () => void> = {
     compact: whenIdle(() => {
-      toast.promise(orpc.ai.compact.call({ chatId: session.chatId }), {
-        loading: 'Compacting the chat…',
-        success: getCompactedMessage,
-      })
+      toast.promise(
+        orpc.ai.compact.call(
+          { chatId: session.chatId },
+          { context: { silent: true } }
+        ),
+        {
+          error: (error: Error) => error.message,
+          loading: 'Compacting the chat…',
+          success: (compacted) => reportCompacted(compacted, 'command'),
+        }
+      )
     }),
     copy: () => {
       if (lastAnswer) {
