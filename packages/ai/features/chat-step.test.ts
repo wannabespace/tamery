@@ -83,7 +83,8 @@ mock.module('../models/own-key', () => ({
 }))
 const { getCandidatesContext, getProviderStatus, streamChatStep } =
   await import('./chat-step')
-const { chatModelVariations, ENDPOINT_CONTEXT } = await import('../models/list')
+const { chatModelVariations } = await import('../models/list')
+const { ENDPOINT_CONTEXT } = await import('../models/settings')
 
 const HI: AppUIMessage = {
   id: 'm1',

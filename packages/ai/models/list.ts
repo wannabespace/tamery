@@ -1,9 +1,16 @@
 import { openrouter } from '@openrouter/ai-sdk-provider'
-import type { AiProviderKind } from '@tamery/shared/ai-provider'
-import { AI_KEY_PROVIDERS } from '@tamery/shared/ai-provider'
 import { createRetryableModel } from 'ai-retry/language-model'
 import { Schema } from 'effect'
 import { memoize } from 'memoza'
+
+import type { ChatEffort, ChatModelTier } from './settings'
+import {
+  CHAT_EFFORTS,
+  COMPACT_SHARE,
+  DEFAULT_CHAT_EFFORT,
+  getCompactAt,
+  MIN_COMPACT_AT,
+} from './settings'
 
 interface ChatModel {
   cheap?: true
@@ -13,19 +20,19 @@ interface ChatModel {
   id: string
   name: string
   provider: string
+  /** WARN(contract): Picks store this, never `id`, and follow each new version unasked; a pricier one, or a new `tier` or `cheap`, is a new series. */
+  series: string
   tier: ChatModelTier
 }
 
-/** WARN(contract): Taken from what the maker calls the model: its top line is `flagship`, its mid line `balanced`, its small fast line `fast`. */
-export type ChatModelTier = 'flagship' | 'balanced' | 'fast'
-
-/** WARN(contract): Every id must be an OpenRouter id that takes tools and `reasoning`, `context` and `efforts` from its catalog; no `reasoning_effort` means one effort. */
+/** WARN(contract): Each id is an OpenRouter id taking tools and `reasoning` (`economics` checks); `context`, `efforts` from its catalog, one effort without `reasoning_effort`. */
 export const chatModels = [
   {
     id: 'anthropic/claude-opus-5.5',
     context: 1_000_000,
     name: 'Claude Opus 5.5',
     provider: 'Anthropic',
+    series: 'anthropic/claude-opus',
     tier: 'flagship',
   },
   {
@@ -33,6 +40,7 @@ export const chatModels = [
     context: 1_000_000,
     name: 'Claude Fable 5.2',
     provider: 'Anthropic',
+    series: 'anthropic/claude-fable',
     tier: 'flagship',
   },
   {
@@ -40,6 +48,7 @@ export const chatModels = [
     context: 1_000_000,
     name: 'Claude Sonnet 5.5',
     provider: 'Anthropic',
+    series: 'anthropic/claude-sonnet',
     tier: 'balanced',
   },
   {
@@ -47,6 +56,7 @@ export const chatModels = [
     context: 1_000_000,
     name: 'Claude Haiku 5.5',
     provider: 'Anthropic',
+    series: 'anthropic/claude-haiku',
     tier: 'fast',
   },
   {
@@ -54,6 +64,7 @@ export const chatModels = [
     context: 1_050_000,
     name: 'GPT-6.2 Astra',
     provider: 'OpenAI',
+    series: 'openai/gpt-astra',
     tier: 'balanced',
   },
   {
@@ -61,6 +72,7 @@ export const chatModels = [
     context: 1_050_000,
     name: 'GPT-6.2 Sol',
     provider: 'OpenAI',
+    series: 'openai/gpt-sol',
     tier: 'balanced',
   },
   {
@@ -68,6 +80,7 @@ export const chatModels = [
     context: 1_050_000,
     name: 'GPT-6.1 Terra',
     provider: 'OpenAI',
+    series: 'openai/gpt-terra',
     tier: 'balanced',
   },
   {
@@ -75,6 +88,7 @@ export const chatModels = [
     context: 1_050_000,
     name: 'GPT-6 Luna',
     provider: 'OpenAI',
+    series: 'openai/gpt-luna',
     tier: 'fast',
   },
   {
@@ -83,6 +97,7 @@ export const chatModels = [
     efforts: ['low', 'medium', 'high'],
     name: 'Gemini 4 Argon',
     provider: 'Google',
+    series: 'google/gemini-argon',
     tier: 'flagship',
   },
   {
@@ -91,6 +106,7 @@ export const chatModels = [
     efforts: ['low', 'medium', 'high'],
     name: 'Gemini 4 Carbon',
     provider: 'Google',
+    series: 'google/gemini-carbon',
     tier: 'flagship',
   },
   {
@@ -99,6 +115,7 @@ export const chatModels = [
     efforts: ['low', 'medium', 'high', 'xhigh'],
     name: 'Gemini 4 Neon',
     provider: 'Google',
+    series: 'google/gemini-neon',
     tier: 'balanced',
   },
   {
@@ -107,6 +124,7 @@ export const chatModels = [
     efforts: ['low', 'medium', 'high', 'xhigh'],
     name: 'Gemini 4 Hydrogen',
     provider: 'Google',
+    series: 'google/gemini-hydrogen',
     tier: 'balanced',
   },
   {
@@ -115,6 +133,7 @@ export const chatModels = [
     efforts: ['low', 'medium', 'high'],
     name: 'Gemini 3.8 Flash',
     provider: 'Google',
+    series: 'google/gemini-flash',
     tier: 'fast',
   },
   {
@@ -123,6 +142,7 @@ export const chatModels = [
     efforts: ['low', 'medium', 'high', 'xhigh'],
     name: 'Grok 4.7',
     provider: 'xAI',
+    series: 'x-ai/grok',
     tier: 'flagship',
   },
   {
@@ -132,6 +152,7 @@ export const chatModels = [
     efforts: ['low', 'high', 'max'],
     name: 'DeepSeek Pro',
     provider: 'DeepSeek',
+    series: 'deepseek/deepseek-pro',
     tier: 'flagship',
   },
   {
@@ -141,6 +162,7 @@ export const chatModels = [
     efforts: ['low', 'high', 'max'],
     name: 'Kimi K3.1 Pro',
     provider: 'Moonshot',
+    series: 'moonshotai/kimi-pro',
     tier: 'flagship',
   },
   {
@@ -150,6 +172,7 @@ export const chatModels = [
     efforts: ['low', 'high', 'xhigh'],
     name: 'Qwen4 Max',
     provider: 'Qwen',
+    series: 'qwen/qwen-max',
     tier: 'flagship',
   },
   {
@@ -159,6 +182,7 @@ export const chatModels = [
     efforts: ['low', 'high', 'max'],
     name: 'GLM 5.3',
     provider: 'Z.ai',
+    series: 'z-ai/glm',
     tier: 'flagship',
   },
   {
@@ -168,6 +192,7 @@ export const chatModels = [
     efforts: ['high'],
     name: 'Mistral Large 4',
     provider: 'Mistral',
+    series: 'mistralai/mistral-large',
     tier: 'flagship',
   },
   {
@@ -178,6 +203,7 @@ export const chatModels = [
     efforts: ['low', 'high', 'max'],
     name: 'GLM 5.3 Flash',
     provider: 'Z.ai',
+    series: 'z-ai/glm-flash',
     tier: 'fast',
   },
   {
@@ -188,6 +214,7 @@ export const chatModels = [
     efforts: ['low', 'high', 'max'],
     name: 'DeepSeek V4.1 Flash',
     provider: 'DeepSeek',
+    series: 'deepseek/deepseek-flash',
     tier: 'fast',
   },
   {
@@ -197,6 +224,7 @@ export const chatModels = [
     efforts: ['low', 'medium', 'high'],
     name: 'Particle-1',
     provider: 'Particle',
+    series: 'particle-ai/particle',
     tier: 'fast',
   },
   {
@@ -206,6 +234,7 @@ export const chatModels = [
     efforts: ['medium'],
     name: 'MiniMax M3.1 Flash',
     provider: 'MiniMax',
+    series: 'minimax/minimax-flash',
     tier: 'fast',
   },
   {
@@ -215,19 +244,10 @@ export const chatModels = [
     efforts: ['medium'],
     name: 'Qwen3.8 Flash',
     provider: 'Qwen',
+    series: 'qwen/qwen-flash',
     tier: 'fast',
   },
 ] as const satisfies readonly ChatModel[]
-
-export const CHAT_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const
-
-export type ChatEffort = (typeof CHAT_EFFORTS)[number]
-
-export const chatEffort = Schema.toStandardSchemaV1(
-  Schema.Literals(CHAT_EFFORTS)
-)
-
-export const DEFAULT_CHAT_EFFORT: ChatEffort = 'medium'
 
 export const chatModelVariations = (id: ChatModelId) => {
   const model: ChatModel =
@@ -239,46 +259,15 @@ export const chatModelVariations = (id: ChatModelId) => {
   }
 }
 
-const COMPACT_SHARE = 0.8
-
-export const MIN_COMPACT_AT = 50_000
-
 export const MAX_COMPACT_AT = Math.floor(
   Math.max(...chatModels.map(({ context }) => context)) * COMPACT_SHARE
 )
-
-export const ENDPOINT_CONTEXT = 128_000
 
 export const compactAt = Schema.toStandardSchemaV1(
   Schema.Int.check(
     Schema.isBetween({ maximum: MAX_COMPACT_AT, minimum: MIN_COMPACT_AT })
   )
 )
-
-const COMPACT_AT_UNITS = { '': 1, k: 1000, m: 1_000_000 } as const
-
-export const parseCompactAt = (text: string, context?: number) => {
-  const match = /^(?<digits>\d+(?:\.\d+)?)(?<unit>[km%]?)$/u.exec(
-    text.toLowerCase().replaceAll(/[\s,_]/gu, '')
-  )
-  if (!match?.groups) {
-    return null
-  }
-  const { digits, unit } = match.groups
-  const amount = Number(digits)
-  if (unit === '%') {
-    return context ? Math.round((context * amount) / 100) : null
-  }
-  const scale = COMPACT_AT_UNITS[unit as keyof typeof COMPACT_AT_UNITS]
-  return Math.round(
-    unit === '' && amount < 1000 ? amount * 1000 : amount * scale
-  )
-}
-
-export const getCompactAt = (context: number, picked: number | null) => {
-  const limit = Math.floor(context * COMPACT_SHARE)
-  return Math.min(picked ?? limit, limit)
-}
 
 export const resolveCompactAt = (id: ChatModelId, picked: number | null) =>
   getCompactAt(chatModelVariations(id).context, picked)
@@ -291,49 +280,6 @@ export const resolveChatEffort = (id: ChatModelId, effort?: ChatEffort) => {
 export type ChatModelId = (typeof chatModels)[number]['id']
 
 export const DEFAULT_CHAT_MODEL: ChatModelId = chatModels[0].id
-
-export const AUTO_MODEL = 'auto'
-
-export const chatModelPick = Schema.toStandardSchemaV1(
-  Schema.Literals([AUTO_MODEL, ...chatModels.map(({ id }) => id)])
-)
-
-export type ChatModelPick = typeof chatModelPick.Type
-
-/** WARN(contract): One model id runs on every provider serving its maker (`AI_KEY_PROVIDERS`, an agent's `family`); OpenRouter and Tamery serve all, an endpoint only Auto. */
-export const servesModel = (
-  provider: { family?: string | null; kind: AiProviderKind },
-  model: (typeof chatModels)[number]
-) => {
-  if (provider.kind === 'tamery' || provider.kind === 'openrouter') {
-    return true
-  }
-  if (provider.kind === 'agent') {
-    return provider.family === model.provider
-  }
-  return (
-    provider.kind !== 'endpoint' &&
-    AI_KEY_PROVIDERS[provider.kind] === model.provider
-  )
-}
-
-export const servesPick = (
-  provider: { family: string | null; kind: AiProviderKind },
-  pick: ChatModelPick
-) => {
-  if (pick === AUTO_MODEL) {
-    return true
-  }
-  const model = chatModels.find(({ id }) => id === pick)
-  return !!model && servesModel(provider, model)
-}
-
-export const chatModelsFor = (
-  providers: { family: string | null; kind: AiProviderKind }[]
-) =>
-  chatModels.filter((model) =>
-    providers.some((provider) => servesModel(provider, model))
-  )
 
 export interface ChatRouting {
   auto: boolean

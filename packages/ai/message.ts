@@ -2,16 +2,19 @@ import type { AiProviderKind } from '@tamery/shared/ai-provider'
 import type { UIMessage } from 'ai'
 import { isTextUIPart } from 'ai'
 
-import type { ChatEffort, ChatModelId } from './models/list'
+import type { ChatModelId } from './models/list'
+import type { ChatEffort } from './models/settings'
 import type { ChatDataParts, ChatTools } from './tools'
 
 export interface AppMessageMetadata {
   capped?: boolean
   context?: number
+  contextWindow?: number
   effort?: ChatEffort
   fellBackFrom?: string[]
   finishedAt?: number
   model?: ChatModelId
+  modelName?: string
   provider?: AnsweringProvider
   rating?: 'down' | 'up'
   startedAt?: number

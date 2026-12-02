@@ -1,8 +1,4 @@
-import {
-  MAX_COMPACT_AT,
-  MIN_COMPACT_AT,
-  parseCompactAt,
-} from '@tamery/ai/models/list'
+import { MIN_COMPACT_AT, parseCompactAt } from '@tamery/ai/models/settings'
 import { FieldError } from '@tamery/ui/components/field'
 import {
   InputGroup,
@@ -18,14 +14,14 @@ export const CompactAtField = ({
   className,
   context,
   defaultValue,
-  max = MAX_COMPACT_AT,
+  max,
   onCommit,
   placeholder,
 }: {
   className?: string
   context?: number
   defaultValue: number | null
-  max?: number
+  max: number | undefined
   onCommit: (value: number | null) => void
   placeholder: string
 }) => {
@@ -52,7 +48,7 @@ export const CompactAtField = ({
       )
       return
     }
-    if (value !== null && value > max) {
+    if (value !== null && max !== undefined && value > max) {
       setError(
         `Use at most ${formatTokens(max)} tokens, for example ${Math.floor(max / 1000)}k.`
       )

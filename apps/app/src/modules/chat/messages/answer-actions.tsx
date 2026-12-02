@@ -6,7 +6,6 @@ import {
 } from '@hugeicons/core-free-icons'
 import type { AppUIMessage } from '@tamery/ai/message'
 import { textFromMessage } from '@tamery/ai/message'
-import { chatModels } from '@tamery/ai/models/list'
 import { IconButton } from '@tamery/ui/components/custom/icon-button'
 import {
   Tooltip,
@@ -21,6 +20,7 @@ import { useState } from 'react'
 import { orpc } from '~/lib/orpc'
 import { posthog } from '~/lib/posthog'
 
+import { useChatModels } from '../model/chat-models'
 import { AnsweredBy } from './answered-by'
 import { MESSAGE_ACTIONS_CLASS } from './message-actions'
 
@@ -40,10 +40,12 @@ export const AnswerActions = ({
   message: AppUIMessage
   onRegenerate?: () => void
 }) => {
-  const { fellBackFrom, finishedAt, model, provider, startedAt } =
+  const { fellBackFrom, finishedAt, model, modelName, provider, startedAt } =
     message.metadata ?? {}
   const [rating, setRating] = useState(message.metadata?.rating)
-  const modelName = chatModels.find(({ id }) => id === model)?.name ?? model
+  const { data } = useChatModels()
+  const name =
+    modelName ?? data?.models.find(({ id }) => id === model)?.name ?? model
   const rate = (pressed: 'down' | 'up') => {
     const next = pressed === rating ? undefined : pressed
     const { rating: _, ...metadata } = message.metadata ?? {}
@@ -99,12 +101,12 @@ export const AnswerActions = ({
         onClick={() => rate('down')}
       />
       <span className="text-muted-foreground ml-1.5 text-xs">
-        {modelName}
-        {modelName && provider && ' · '}
+        {name}
+        {name && provider && ' · '}
         {provider && (
           <AnsweredBy name={provider.name} fellBackFrom={fellBackFrom} />
         )}
-        {(modelName || provider) && startedAt && finishedAt && ' · '}
+        {(name || provider) && startedAt && finishedAt && ' · '}
         {startedAt && finishedAt && (
           <Tooltip>
             <TooltipTrigger render={<span />}>

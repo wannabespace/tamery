@@ -7,12 +7,9 @@ import {
   chatModelVariations,
   DEFAULT_CHAT_MODEL,
   resolveChatEffort,
-  parseCompactAt,
   resolveCompactAt,
-  AUTO_MODEL,
-  servesModel,
-  servesPick,
 } from './list'
+import { parseCompactAt, servesModel } from './settings'
 
 describe('chatModelVariations', () => {
   it('offers every model its default effort', () => {
@@ -130,13 +127,46 @@ describe('servesModel', () => {
     expect(serves('agent')).toEqual([false, false])
     expect(serves('endpoint')).toEqual([false, false])
   })
+})
 
-  it('gives Auto to every provider, a custom endpoint included', () => {
-    expect(servesPick({ family: null, kind: 'endpoint' }, AUTO_MODEL)).toBe(
-      true
+it('gives every model its own series, never an id or Auto', () => {
+  const series = chatModels.map((model) => model.series)
+  expect(new Set(series).size).toBe(chatModels.length)
+  for (const model of chatModels) {
+    expect(model.series).toMatch(/^[\w-]+\/[\w-]+$/u)
+    expect(chatModels.map(({ id }) => id)).not.toContain(model.series)
+  }
+})
+
+it('keeps every series in its price class, so a bump never moves a pick up', () => {
+  expect(
+    Object.fromEntries(
+      chatModels.map((model) => [model.series, [model.tier, 'cheap' in model]])
     )
-    expect(
-      servesPick({ family: null, kind: 'endpoint' }, DEFAULT_CHAT_MODEL)
-    ).toBe(false)
+  ).toEqual({
+    'anthropic/claude-opus': ['flagship', false],
+    'anthropic/claude-fable': ['flagship', false],
+    'anthropic/claude-sonnet': ['balanced', false],
+    'anthropic/claude-haiku': ['fast', false],
+    'openai/gpt-astra': ['balanced', false],
+    'openai/gpt-sol': ['balanced', false],
+    'openai/gpt-terra': ['balanced', false],
+    'openai/gpt-luna': ['fast', false],
+    'google/gemini-argon': ['flagship', false],
+    'google/gemini-carbon': ['flagship', false],
+    'google/gemini-neon': ['balanced', false],
+    'google/gemini-hydrogen': ['balanced', false],
+    'google/gemini-flash': ['fast', false],
+    'x-ai/grok': ['flagship', false],
+    'deepseek/deepseek-pro': ['flagship', false],
+    'moonshotai/kimi-pro': ['flagship', false],
+    'qwen/qwen-max': ['flagship', false],
+    'z-ai/glm': ['flagship', false],
+    'mistralai/mistral-large': ['flagship', false],
+    'z-ai/glm-flash': ['fast', true],
+    'deepseek/deepseek-flash': ['fast', true],
+    'particle-ai/particle': ['fast', true],
+    'minimax/minimax-flash': ['fast', true],
+    'qwen/qwen-flash': ['fast', true],
   })
 })

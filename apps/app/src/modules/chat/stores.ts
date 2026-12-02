@@ -1,5 +1,5 @@
-import type { ChatEffort, ChatModelPick } from '@tamery/ai/models/list'
-import { AUTO_MODEL, chatEffort, chatModelPick } from '@tamery/ai/models/list'
+import type { ChatEffort } from '@tamery/ai/models/settings'
+import { AUTO_MODEL, chatEffort } from '@tamery/ai/models/settings'
 import type { ChatTools } from '@tamery/ai/tools'
 import type { FileUIPart } from 'ai'
 import { Schema } from 'effect'
@@ -13,9 +13,9 @@ import { CHAT_DRAFTS_KEY, CHAT_NEW_IDS_KEY } from '~/lib/constants'
 import type { PromptMention } from './mentions/prompt-mentions'
 
 export const chatModelValue = createWebStorageValue({
-  defaultValue: AUTO_MODEL as ChatModelPick,
+  defaultValue: AUTO_MODEL,
   key: 'chat-model',
-  schema: chatModelPick,
+  schema: z.string(),
   type: 'localStorage',
 })
 
