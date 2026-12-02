@@ -1,6 +1,3 @@
-import { Effect } from 'effect'
-import type { Cause } from 'effect'
-
 export const MAX_MCP_SERVERS = 20
 export const MCP_TOOL_PREFIX = 'mcp__'
 export const MCP_RESULT_CHARS = 60_000
@@ -143,38 +140,34 @@ const fitsModel = (tool: ListedTool, index: number, tools: ListedTool[]) =>
     ({ name }) => toModelToolName(name) === toModelToolName(tool.name)
   ).length === 1
 
-const listPages = (
+const listPages = async (
   client: ToolLister,
   signal: AbortSignal,
-  page: number,
+  page = 0,
   cursor?: string
-): Effect.Effect<ListedTool[], Cause.UnknownError> =>
-  Effect.tryPromise(() =>
-    client.listTools(cursor ? { cursor } : {}, { signal })
-  ).pipe(
-    Effect.flatMap(({ nextCursor, tools }) =>
-      nextCursor && page < MAX_TOOL_PAGES - 1
-        ? Effect.map(
-            listPages(client, signal, page + 1, nextCursor),
-            (rest) => [...tools, ...rest]
-          )
-        : Effect.succeed(tools)
-    )
+): Promise<ListedTool[]> => {
+  const { nextCursor, tools } = await client.listTools(
+    cursor ? { cursor } : {},
+    { signal }
   )
+  return nextCursor && page < MAX_TOOL_PAGES - 1
+    ? [...tools, ...(await listPages(client, signal, page + 1, nextCursor))]
+    : tools
+}
 
 /** WARN(security): Drops a tool whose model name could collide or whose schema is too large, so each model tool name maps back to exactly one tool. */
-export const listMcpServerTools = (client: ToolLister, signal: AbortSignal) =>
-  Effect.map(listPages(client, signal, 0), (listed) =>
-    listed.filter(fitsModel).map((tool): McpServerTool => ({
-      description: (tool.description ?? '').slice(
-        0,
-        MCP_TOOL_DESCRIPTION_CHARS
-      ),
-      inputSchema: tool.inputSchema,
-      name: tool.name,
-      title: (tool.title ?? tool.annotations?.title)?.slice(0, 200) ?? null,
-    }))
-  )
+export const listMcpServerTools = async (
+  client: ToolLister,
+  signal: AbortSignal
+) => {
+  const listed = await listPages(client, signal)
+  return listed.filter(fitsModel).map((tool): McpServerTool => ({
+    description: (tool.description ?? '').slice(0, MCP_TOOL_DESCRIPTION_CHARS),
+    inputSchema: tool.inputSchema,
+    name: tool.name,
+    title: (tool.title ?? tool.annotations?.title)?.slice(0, 200) ?? null,
+  }))
+}
 
 interface CalledTool {
   content?: readonly (

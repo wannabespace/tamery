@@ -1,7 +1,5 @@
 import { expect, test } from 'bun:test'
 
-import { Effect } from 'effect'
-
 import {
   describeMcpFailure,
   findMcpTool,
@@ -14,22 +12,20 @@ import {
 const schema = { type: 'object' }
 
 test('tools whose names collide once made model-safe are left out, never merged', async () => {
-  const tools = await Effect.runPromise(
-    listMcpServerTools(
-      {
-        listTools: () =>
-          Promise.resolve({
-            tools: [
-              { inputSchema: schema, name: 'issues.search' },
-              { inputSchema: schema, name: 'issues-search' },
-              { inputSchema: schema, name: 'create_issue' },
-              { inputSchema: schema, name: 'has space' },
-              { inputSchema: { big: 'x'.repeat(20_000) }, name: 'huge' },
-            ],
-          }),
-      },
-      new AbortController().signal
-    )
+  const tools = await listMcpServerTools(
+    {
+      listTools: () =>
+        Promise.resolve({
+          tools: [
+            { inputSchema: schema, name: 'issues.search' },
+            { inputSchema: schema, name: 'issues-search' },
+            { inputSchema: schema, name: 'create_issue' },
+            { inputSchema: schema, name: 'has space' },
+            { inputSchema: { big: 'x'.repeat(20_000) }, name: 'huge' },
+          ],
+        }),
+    },
+    new AbortController().signal
   )
 
   expect(tools.map(({ name }) => name)).toEqual(['create_issue'])

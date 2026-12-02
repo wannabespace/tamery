@@ -177,9 +177,7 @@ export const mcpServers = {
     Effect.forEach(
       getServers().filter(({ enabled, url }) => enabled && isLoopbackUrl(url)),
       (server) =>
-        withClient(server, LIST_TIMEOUT, (client, signal) =>
-          Effect.runPromise(listMcpServerTools(client, signal))
-        ).pipe(
+        withClient(server, LIST_TIMEOUT, listMcpServerTools).pipe(
           Effect.orElseSucceed((): McpServerTool[] | null => null),
           Effect.map((tools) => ({
             name: server.name,
