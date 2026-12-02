@@ -40,11 +40,13 @@ const schemas = {
 }
 
 export const AiKeyForm = ({
+  baseUrl = null,
   kind,
   model = null,
   onSaved,
   replaces,
 }: {
+  baseUrl?: string | null
   kind: KeyKind
   model?: string | null
   onSaved: () => void
@@ -61,7 +63,7 @@ export const AiKeyForm = ({
   })
   const schema = isEndpoint ? schemas.endpoint : schemas.key
   const form = useAppForm({
-    defaultValues: { baseUrl: '', key: '', model: model ?? '' },
+    defaultValues: { baseUrl: baseUrl ?? '', key: '', model: model ?? '' },
     onSubmit: ({ value }) =>
       mutate(
         isEndpoint

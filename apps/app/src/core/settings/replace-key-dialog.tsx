@@ -5,6 +5,7 @@ import type { KeyKind } from './ai-key-form'
 import { AiKeyForm } from './ai-key-form'
 
 interface Replacing {
+  baseUrl: string | null
   kind: KeyKind
   model: string | null
 }
@@ -30,6 +31,7 @@ export const ReplaceKeyDialog = ({
       {shown && (
         <DialogContent>
           <AiKeyForm
+            baseUrl={shown.baseUrl}
             kind={shown.kind}
             model={shown.model}
             replaces

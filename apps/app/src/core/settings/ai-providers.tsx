@@ -63,6 +63,7 @@ export const ProvidersSettings = () => {
   })
   const navigate = useNavigate()
   const [replacing, setReplacing] = useState<{
+    baseUrl: string | null
     kind: KeyKind
     model: string | null
   } | null>(null)
@@ -185,7 +186,11 @@ export const ProvidersSettings = () => {
                     )}
                     onMove={(delta) => move(id, delta)}
                     onReplace={(kind) =>
-                      setReplacing({ kind, model: provider.model })
+                      setReplacing({
+                        baseUrl: provider.baseUrl,
+                        kind,
+                        model: provider.model,
+                      })
                     }
                     onDragEnd={() => {
                       const next = dragged && agentsFirst(dragged, aiProviders)

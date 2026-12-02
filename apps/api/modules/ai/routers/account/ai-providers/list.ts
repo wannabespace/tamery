@@ -20,13 +20,12 @@ export const list = orpc
     const tameryStatus = context.subscription
       ? ('limited' as const)
       : ('needs-plan' as const)
-    return rows.map(({ baseUrl, key, ...row }) => ({
+    return rows.map(({ key, ...row }) => ({
       ...row,
       end:
         row.kind !== 'endpoint' && key && key.length > VISIBLE_CHARS * 2
           ? key.slice(-VISIBLE_CHARS)
           : null,
-      host: (baseUrl && URL.parse(baseUrl)?.host) ?? null,
       status: row.kind === 'tamery' && !tameryPays ? tameryStatus : row.status,
     }))
   })

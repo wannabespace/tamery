@@ -86,7 +86,8 @@ const getDetails = (provider: AiProvider, isLocal: boolean) => {
       return (
         <>
           <span data-mask>
-            {provider.host} · {provider.model}
+            {provider.baseUrl && URL.parse(provider.baseUrl)?.host} ·{' '}
+            {provider.model}
           </span>
           , answers Auto
         </>
