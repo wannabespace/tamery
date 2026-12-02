@@ -20,10 +20,16 @@ import {
 import { openSubagentStore, PARENT_CHAT } from './subagents/subagents-store'
 import { chatTabId, newChatTabId } from './tab'
 
+const isUnsent = (resourceId: string, chatId: string) =>
+  !getCollections().chatsCollection.has(chatId) &&
+  getChatInstance({ chatId, connectionResourceId: resourceId }).messages
+    .length === 0
+
+// WARN(contract): The chat tab renames itself to its chat id once it has a message, so only an unsent chat opens as the new-chat tab.
 export const openChat = (resourceId: string, chatId: string) => {
   const tabId = openTab(
     resourceId,
-    chatId === newChatIdsValue.get()[resourceId]
+    chatId === newChatIdsValue.get()[resourceId] && isUnsent(resourceId, chatId)
       ? newChatTabId
       : chatTabId(chatId)
   )
@@ -32,10 +38,7 @@ export const openChat = (resourceId: string, chatId: string) => {
 }
 
 const isBlankChat = (resourceId: string, chatId: string) =>
-  !getCollections().chatsCollection.has(chatId) &&
-  !chatDraftsValue.get()[chatId] &&
-  getChatInstance({ chatId, connectionResourceId: resourceId }).messages
-    .length === 0
+  isUnsent(resourceId, chatId) && !chatDraftsValue.get()[chatId]
 
 export const startNewChat = (resourceId: string) => {
   let chatId = newChatIdsValue.get()[resourceId]
