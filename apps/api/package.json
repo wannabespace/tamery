@@ -18,6 +18,7 @@
     "@better-auth/passkey": "catalog:",
     "@effect/platform-node": "catalog:",
     "@ip-location-db/dbip-city-mmdb": "catalog:",
+    "@modelcontextprotocol/sdk": "catalog:",
     "@octokit/rest": "catalog:",
     "@openrouter/ai-sdk-provider": "catalog:",
     "@orpc/contract": "catalog:",

@@ -8,6 +8,7 @@ import {
 } from '@tamery/ai/features'
 import type { ChatCandidate } from '@tamery/ai/features'
 import type { AppUIMessage } from '@tamery/ai/message'
+import { isRelayed } from '@tamery/ai/message'
 import type { ChatEffort, ChatProvider, PayingKey } from '@tamery/ai/models'
 import { AUTO_MODEL, getCompactAt } from '@tamery/ai/models'
 import { logProviderError } from '@tamery/ai/provider-error'
@@ -21,6 +22,7 @@ import { Context, Effect, Layer } from 'effect'
 
 import { AiProviders, Credits, isTamery } from '~/modules/billing'
 import type { AiPayer } from '~/modules/billing'
+import { McpServers } from '~/modules/mcp-servers'
 import { BackgroundWork } from '~/platform/background'
 
 import { Attachments } from './attachments'
@@ -56,6 +58,7 @@ const make = Effect.gen(function* makeChatTurn() {
   const compaction = yield* ChatCompaction
   const titles = yield* ChatTitle
   const suggestions = yield* ChatSuggestion
+  const mcpServers = yield* McpServers
 
   const compactFor = Effect.fn(function* compactFor({
     compactAt,
@@ -81,11 +84,28 @@ const make = Effect.gen(function* makeChatTurn() {
       : stored
   })
 
+  // WARN(security): Another app's tools reach only a lead chat's own turn, never a subagent or a message relayed from another chat.
+  const getAppTools = Effect.fn(function* getAppTools(data: {
+    history: AppUIMessage[]
+    isSubagent: boolean
+    localTools?: Parameters<McpServers['Service']['chatTools']>[1]
+    userId: string
+  }) {
+    const question = data.history.findLast(({ role }) => role === 'user')
+    if (data.isSubagent || (question && isRelayed(question))) {
+      return []
+    }
+    const apps = yield* mcpServers.chatTools(data.userId, data.localTools ?? [])
+    yield* background.fork(apps.refreshStale)
+    return apps.tools
+  })
+
   return {
     start: Effect.fn(function* start(data: {
       chat: Effect.Success<ReturnType<ChatSession['Service']['ensureChat']>>
       chatId: string
       fellBackFrom?: string[]
+      localTools?: Parameters<McpServers['Service']['chatTools']>[1]
       payer: AiPayer
       persistTurn?: Effect.Effect<void>
       settings: {
@@ -201,6 +221,12 @@ const make = Effect.gen(function* makeChatTurn() {
           key: first.provider.key,
           telemetry: data.payer.telemetry(scope, () => first.provider),
         })
+        const mcpTools = yield* getAppTools({
+          history,
+          isSubagent: data.chat.isSubagent,
+          localTools: data.localTools,
+          userId: data.userId,
+        })
         const recordStatus = (
           provider: ChatProvider,
           status: AiProviderStatus | null
@@ -220,6 +246,7 @@ const make = Effect.gen(function* makeChatTurn() {
           fellBackFrom: continued.fellBackFrom,
           fast: data.settings.fast,
           isSubagent: data.chat.isSubagent,
+          mcpTools,
           messages: afterCompaction(sent, compacted),
           onFinish: Effect.fn(function* onFinish(message: AppUIMessage) {
             yield* persist

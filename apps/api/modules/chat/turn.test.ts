@@ -32,6 +32,7 @@ const markStopped = mock(() => Effect.void)
 
 const { ChatStream } = await import('@tamery/ai/features')
 const { AiProviders, Credits } = await import('~/modules/billing')
+const { McpServers } = await import('~/modules/mcp-servers')
 const { BackgroundWork } = await import('~/platform/background')
 const { Attachments } = await import('./attachments')
 const { ChatCompaction } = await import('./compaction')
@@ -71,7 +72,11 @@ const turns = await ManagedRuntime.make(
           markStopped,
         } as never),
         Layer.succeed(ChatSuggestion, { persist: mock() } as never),
-        Layer.succeed(ChatTitle, { persist: mock() } as never)
+        Layer.succeed(ChatTitle, { persist: mock() } as never),
+        Layer.succeed(McpServers, {
+          chatTools: () =>
+            Effect.succeed({ refreshStale: Effect.void, tools: [] }),
+        } as never)
       )
     )
   )

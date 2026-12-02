@@ -797,6 +797,9 @@ importers:
       '@ip-location-db/dbip-city-mmdb':
         specifier: 'catalog:'
         version: 2.3.2026060513
+      '@modelcontextprotocol/sdk':
+        specifier: 'catalog:'
+        version: 1.32.2(supports-color@7.2.0)(zod@4.6.7)
       '@octokit/rest':
         specifier: 'catalog:'
         version: 22.0.1
@@ -21414,7 +21417,7 @@ snapshots:
 
   type-is@2.1.0:
     dependencies:
-      content-type: 2.0.0
+      content-type: 2.1.0
       media-typer: 1.1.1
       mime-types: 3.0.2
 

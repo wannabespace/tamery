@@ -20,6 +20,7 @@ import { Attachments } from '../../attachments'
 import { ChatPersist } from '../../persist'
 import { ChatSession } from '../../session'
 import { ChatTurn } from '../../turn'
+import { localTools } from './local-tools'
 
 const isAttachmentId = Schema.is(Schema.String.check(Schema.isUUID(7)))
 
@@ -66,6 +67,7 @@ export const stream = orpc
       messages: Schema.Array(Schema.ObjectKeyword),
       effort: Schema.optionalKey(chatEffort),
       fast: Schema.optionalKey(Schema.Boolean),
+      localTools,
       fellBackFrom: Schema.optionalKey(
         Schema.Array(Schema.String.check(Schema.isUUID(7))).check(
           Schema.isMaxLength(MAX_AI_PROVIDERS)
@@ -153,6 +155,7 @@ export const stream = orpc
         const turnStream = yield* chatTurn.start({
           ...owner,
           fellBackFrom: failed.map(({ name }) => name),
+          localTools: input.localTools,
           chat: {
             ...chat,
             compactAt: chat.compactAt ?? context.user.chatCompactAt ?? null,
