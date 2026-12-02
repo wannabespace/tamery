@@ -37,7 +37,7 @@ export const LinkedChatPart = ({
   return (
     <ChatDisclosure
       icon={AiChat02Icon}
-      label={`${running ? 'Messaging' : 'Messaged'} ${chat ? chat.title || 'New Chat' : 'a chat'}`}
+      label={`${running ? 'Messaging' : 'Messaged'} ${chat ? chat.title || 'New chat' : 'a chat'}`}
       live={running}
       status={
         !running &&

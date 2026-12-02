@@ -104,13 +104,17 @@ export const useDictation = (onText: (text: string) => void) => {
   useEffect(() => recorder.cancel, [recorder])
 
   return {
-    cancel: recorder.cancel,
+    cancel: () => {
+      if (isRecording) {
+        posthog.capture('ai_chat_dictation_cancelled')
+      }
+      recorder.cancel()
+    },
     isRecording,
     isTranscribing: transcribe.isPending,
-    toggle: (via: 'button' | 'keyboard') => {
-      if (recorder.toggle()) {
+    toggle: (via: 'button' | 'keyboard') =>
+      recorder.toggle(() =>
         posthog.capture('ai_chat_dictation_started', { via })
-      }
-    },
+      ),
   }
 }

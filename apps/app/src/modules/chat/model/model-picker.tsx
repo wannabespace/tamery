@@ -115,7 +115,8 @@ export const ModelPicker = ({ chatId }: { chatId: string }) => {
   const picked = useSubscription(chatModelValue)
   const recentSeries = useSubscription(recentChatModelsValue)
   const allOptions = useSubscription(chatModelOptionsValue)
-  const open = useSubscription(modelPickerOpenStore)
+  const openStore = modelPickerOpenStore(chatId)
+  const open = useSubscription(openStore)
   const sort = useSubscription(chatModelSortValue)
   const [search, setSearch] = useState('')
   const [highlighted, setHighlighted] = useState('')
@@ -211,7 +212,7 @@ export const ModelPicker = ({ chatId }: { chatId: string }) => {
   }
 
   const setOpen = (next: boolean) => {
-    modelPickerOpenStore.set(next)
+    openStore.set(next)
     if (!next) {
       setSearch('')
       setHighlighted('')

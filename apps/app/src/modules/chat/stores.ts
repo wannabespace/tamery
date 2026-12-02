@@ -137,7 +137,9 @@ export const newChatIdsValue = createWebStorageValue({
 export const setNewChatId = (resourceId: string, chatId: string) =>
   newChatIdsValue.set((ids) => ({ ...ids, [resourceId]: chatId }))
 
-export const modelPickerOpenStore = createStore(false)
+export const modelPickerOpenStore = memoize((_chatId: string) =>
+  createStore(false)
+)
 
 export const composerFocusRequestStore = createStore(0)
 

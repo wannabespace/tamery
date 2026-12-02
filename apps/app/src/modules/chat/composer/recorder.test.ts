@@ -1,6 +1,9 @@
 import { beforeEach, expect, mock, test } from 'bun:test'
 
-import { createRecorder } from './recorder'
+const toastError = mock()
+mock.module('sonner', () => ({ toast: { error: toastError } }))
+
+const { createRecorder } = await import('./recorder')
 
 let recorders: FakeRecorder[] = []
 let pending: ((stream: MediaStream) => void)[] = []
@@ -120,4 +123,33 @@ test('cancelling a recording drops its audio', async () => {
   expect(onRecording).toHaveBeenLastCalledWith(false)
   expect(onRecorded).not.toHaveBeenCalled()
   expect(stoppedTracks).toBe(1)
+})
+
+test('no microphone says so instead of asking for access', async () => {
+  const { onRecording, recorder } = setup()
+  Object.defineProperty(globalThis.navigator, 'mediaDevices', {
+    configurable: true,
+    value: {
+      getUserMedia: () => Promise.reject(new DOMException('', 'NotFoundError')),
+    },
+  })
+  const onStart = mock()
+  recorder.toggle(onStart)
+  await flush()
+  expect(onRecording).not.toHaveBeenCalled()
+  expect(onStart).not.toHaveBeenCalled()
+  expect(toastError).toHaveBeenLastCalledWith('No microphone found', {
+    description: 'Connect a microphone, then try again.',
+  })
+  expect(recorder.toggle()).toBe(true)
+})
+
+test('a start counts only once the recording runs', async () => {
+  const { recorder } = setup()
+  const onStart = mock()
+  recorder.toggle(onStart)
+  expect(onStart).not.toHaveBeenCalled()
+  resolveStream()
+  await flush()
+  expect(onStart).toHaveBeenCalledTimes(1)
 })

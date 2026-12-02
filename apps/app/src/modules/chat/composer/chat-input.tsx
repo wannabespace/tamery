@@ -190,6 +190,10 @@ export const ChatInput = ({
 
   const attach = async (picked: File[]) => {
     const parts = await readAttachments(picked, files.length)
+    posthog.capture('ai_chat_attachment_added', {
+      count: parts.length,
+      rejected: picked.length - parts.length,
+    })
     setFiles((current) => [...current, ...parts])
   }
 
@@ -253,9 +257,10 @@ export const ChatInput = ({
                 <AttachmentChip
                   key={file.url}
                   part={file}
-                  onRemove={() =>
+                  onRemove={() => {
+                    posthog.capture('ai_chat_attachment_removed')
                     setFiles((current) => current.toSpliced(index, 1))
-                  }
+                  }}
                 />
               ))}
             </AttachmentGroup>

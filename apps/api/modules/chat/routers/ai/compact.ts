@@ -1,5 +1,5 @@
 import { AiFeature } from '@tamery/ai/usage'
-import { Effect, Schema } from 'effect'
+import { Effect, Option, Schema } from 'effect'
 
 import { aiPermissionsMiddleware, orpc, paidAiMiddleware } from '~/orpc'
 import { requirePermissionMiddleware } from '~/orpc/permissions'
@@ -13,18 +13,21 @@ export const compact = orpc
   .use(requirePermissionMiddleware('ai.chat.use'))
   .use(paidAiMiddleware)
   .input(Schema.Struct({ chatId: Schema.String.check(Schema.isUUID(7)) }))
-  .effect(function* compactHandler({ context, input }) {
+  .errors({
+    INTERNAL_SERVER_ERROR: { message: 'Compacting failed. Try again.' },
+  })
+  .effect(function* compactHandler({ context, errors, input }) {
     const owner = { chatId: input.chatId, userId: context.user.id }
     const chatPersist = yield* ChatPersist
     const history = yield* chatPersist.loadMessages(owner)
     if (history.length === 0) {
-      return
+      return false
     }
     const compaction = yield* ChatCompaction
     const attachments = yield* Attachments
     const sent = yield* attachments.forModel(history)
     const previous = yield* compaction.get(owner)
-    yield* context.payer
+    const next = yield* context.payer
       .answer({ ...owner, feature: AiFeature.Chat }, (provider, telemetry) =>
         compaction.compact({
           ...owner,
@@ -35,9 +38,9 @@ export const compact = orpc
         })
       )
       .pipe(
-        Effect.catchTag(
-          ['ProviderFailure', 'ProviderRefused'],
-          () => Effect.void
+        Effect.catchTag(['ProviderFailure', 'ProviderRefused'], () =>
+          Effect.fail(errors.INTERNAL_SERVER_ERROR())
         )
       )
+    return Option.exists(next, (compacted) => compacted !== previous)
   })
