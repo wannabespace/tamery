@@ -39,7 +39,7 @@
 - The ⋯ (`AppMenuButton`) is always visible (except Navigator rows; an empty menu only holds its space), trailing, and its items also open on right-click. A row's fill follows the states that reveal its actions, never the button's hover.
 - Only `Select` and `Combobox` popups match the anchor width.
 - **A popup listing database objects never renders them all**: cap the matches (`Combobox` `limit`, `SearchSelectField`, or cmdk `shouldFilter={false}` plus slicing).
-- **Command popups**: state is rows in the one `CommandList`; a picker lives in the same popover; a hover-only ✕ is never the only way out. Name lists search by label substring, never cmdk's fuzzy score. A pick-many list is a flat `Command`, never checkboxes. In a padded `Dialog` a `Command` is `variant="dialog"`: the host pads, rows align with the title; in `PopoverContent padding="none"` the kit's `p-1` stays.
+- **Command popups**: state is rows in the one `CommandList`; a picker lives in the same popover; a hover-only ✕ is never the only way out. Name lists search by label substring, never cmdk's fuzzy score. A pick-many list is a flat `Command`, never checkboxes. In a padded `Dialog` a `Command` is `variant="block"` with a `flat` `CommandInput`, rows inset, no bleed. Drag grips: no fill, `cursor-grab`/`grabbing`.
 - A hidden control still holds its space; a hover-revealed one never moves out from under the pointer.
 
 ## Messages, alerts, and status

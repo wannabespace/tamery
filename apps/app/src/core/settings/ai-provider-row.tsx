@@ -5,10 +5,15 @@ import {
   DragDropVerticalIcon,
   PencilEdit01Icon,
 } from '@hugeicons/core-free-icons'
+import { HugeiconsIcon } from '@hugeicons/react'
 import { isAiKeyProvider } from '@tamery/shared/ai-provider'
-import { IconButton } from '@tamery/ui/components/custom/icon-button'
 import { SettingsRow } from '@tamery/ui/components/custom/settings-group'
 import { Switch } from '@tamery/ui/components/switch'
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@tamery/ui/components/tooltip'
 import { cn } from '@tamery/ui/lib/utils'
 import { useMutation } from '@tanstack/react-query'
 import { Reorder, useDragControls } from 'motion/react'
@@ -34,6 +39,7 @@ export const ProviderRow = ({
   isFirst,
   isLast,
   isLocal,
+  isOnly,
   onDragEnd,
   onMove,
   onReplace,
@@ -42,6 +48,7 @@ export const ProviderRow = ({
   isFirst: boolean
   isLast: boolean
   isLocal: boolean
+  isOnly: boolean
   onDragEnd: () => void
   onMove: (delta: number) => void
   onReplace: () => void
@@ -49,6 +56,12 @@ export const ProviderRow = ({
 }) => {
   const name = getProviderName(provider)
   const isAlone = isFirst && isLast
+  let label = 'Drag or press ↑ ↓ to reorder'
+  if (isAlone) {
+    label = isOnly
+      ? 'Nothing to reorder'
+      : 'Coding agents stay above other providers'
+  }
   const dragControls = useDragControls()
   const [isDragging, setIsDragging] = useState(false)
   const event = { properties: { kind: provider.kind } }
@@ -118,7 +131,8 @@ export const ProviderRow = ({
       transition={{ layout: isDragging ? REORDER_TRANSITION : { duration: 0 } }}
       className={cn(
         'border-foreground/6 relative border-b last:border-b-0',
-        isDragging && 'bg-card z-10 shadow-lg'
+        isDragging &&
+          'bg-card z-10 cursor-grabbing shadow-lg **:cursor-grabbing'
       )}
       onDragStart={() => setIsDragging(true)}
       onDragEnd={() => {
@@ -131,18 +145,35 @@ export const ProviderRow = ({
         render={
           <SettingsRow
             start={
-              <IconButton
-                icon={DragDropVerticalIcon}
-                label={isAlone ? 'Nothing to reorder' : 'Drag to reorder'}
-                size="icon-xs"
-                variant="ghost-muted"
-                tabIndex={-1}
-                disabled={isAlone}
-                className="-mr-3.5 -ml-2 touch-none"
-                onPointerDown={(pointer) =>
-                  !isAlone && dragControls.start(pointer)
-                }
-              />
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <button
+                      type="button"
+                      aria-disabled={isAlone}
+                      aria-label={label}
+                      className="text-muted-foreground aria-[disabled=false]:hover:text-foreground focus-visible:focus-ring -mr-2.5 -ml-2.5 flex h-6 w-4 shrink-0 cursor-grab touch-none items-center justify-center rounded-md outline-none aria-disabled:cursor-default aria-disabled:opacity-50"
+                      onPointerDown={(pointer) =>
+                        !isAlone && dragControls.start(pointer)
+                      }
+                      onKeyDown={(key) => {
+                        const delta = { ArrowDown: 1, ArrowUp: -1 }[key.key]
+                        if (
+                          delta &&
+                          !(delta < 0 ? isFirst : isLast) &&
+                          !key.altKey
+                        ) {
+                          key.preventDefault()
+                          onMove(delta)
+                        }
+                      }}
+                    />
+                  }
+                >
+                  <HugeiconsIcon icon={DragDropVerticalIcon} strokeWidth={2} />
+                </TooltipTrigger>
+                <TooltipContent>{label}</TooltipContent>
+              </Tooltip>
             }
             icon={<ProviderIcon provider={provider} />}
             iconVariant="avatar"
