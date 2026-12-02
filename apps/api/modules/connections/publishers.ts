@@ -21,7 +21,7 @@ export const connectionsOutput = createSyncOutputSchema(
 
 export const connectionsPublisher = createSyncPublisher(
   connectionsOutput,
-  'orpc:publisher:connections:'
+  'publisher:connections:'
 )
 
 export const resourcesOutput = createSyncOutputSchema(
@@ -30,12 +30,12 @@ export const resourcesOutput = createSyncOutputSchema(
 
 export const resourcesPublisher = createSyncPublisher(
   resourcesOutput,
-  'orpc:publisher:connections-resources:'
+  'publisher:connections-resources:'
 )
 
 export const schemaNotesOutput = createSyncOutputSchema(schemaNotesSelectSchema)
 
 export const schemaNotesPublisher = createSyncPublisher(
   schemaNotesOutput,
-  'orpc:publisher:schema-notes:'
+  'publisher:schema-notes:'
 )

@@ -8,5 +8,5 @@ import {
 
 const output = createSyncOutputSchema(machinesSelectSchema)
 
-export const publisher = createSyncPublisher(output, 'orpc:publisher:machines:')
+export const publisher = createSyncPublisher(output, 'publisher:machines:')
 export const events = createEvents(publisher)

@@ -9,7 +9,7 @@ import { createSyncOutputSchema, createSyncPublisher } from '~/rpc/sync'
 export const chatsOutput = createSyncOutputSchema(chatsSelectSchema)
 export const chatsPublisher = createSyncPublisher(
   chatsOutput,
-  'orpc:publisher:chats:'
+  'publisher:chats:'
 )
 
 export const chatsMessagesOutput = createSyncOutputSchema(
@@ -17,7 +17,7 @@ export const chatsMessagesOutput = createSyncOutputSchema(
 )
 export const chatsMessagesPublisher = createSyncPublisher(
   chatsMessagesOutput,
-  'orpc:publisher:chats-messages:'
+  'publisher:chats-messages:'
 )
 
 export const chatsMessagesPartsOutput = createSyncOutputSchema(
@@ -25,5 +25,5 @@ export const chatsMessagesPartsOutput = createSyncOutputSchema(
 )
 export const chatsMessagesPartsPublisher = createSyncPublisher(
   chatsMessagesPartsOutput,
-  'orpc:publisher:chats-messages-parts:'
+  'publisher:chats-messages-parts:'
 )

@@ -13,6 +13,6 @@ export const output = createSyncOutputSchema(
 
 export const publisher = createSyncPublisher(
   output,
-  'orpc:publisher:workspaces:'
+  'publisher:workspaces:'
 )
 export const events = createEvents(publisher)

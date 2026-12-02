@@ -7,4 +7,4 @@ import {
 
 export const output = createSyncOutputSchema(queriesSelectSchema)
 
-export const publisher = createSyncPublisher(output, 'orpc:publisher:queries:')
+export const publisher = createSyncPublisher(output, 'publisher:queries:')
