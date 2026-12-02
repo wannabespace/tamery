@@ -2,7 +2,7 @@ import type { AiProviderStatus } from '@tamery/shared/ai-provider'
 import type { ConnectionType } from '@tamery/shared/enums/connection-type'
 import { UNTRUSTED_DATA_NOTE } from '@tamery/shared/mcp'
 import type { McpServerTool } from '@tamery/shared/mcp-servers'
-import { MCP_TOOL_PREFIX, UNTRUSTED_APP_NOTE } from '@tamery/shared/mcp-servers'
+import { UNTRUSTED_APP_NOTE } from '@tamery/shared/mcp-servers'
 import { noop } from '@tamery/shared/utils'
 import type { DataUIPart, TelemetryOptions, ToolSet } from 'ai'
 import {
@@ -23,7 +23,7 @@ import { v7 } from 'uuid'
 import { spawnAgentInput } from '../chat-link-tools'
 import { CHAT_LIMITS } from '../limits'
 import type { AppUIMessage, FailedProvider } from '../message'
-import { isRelayed } from '../message'
+import { isLeadTurn, isMcpToolPart } from '../message'
 import {
   chatModels,
   chatModelVariations,
@@ -183,10 +183,7 @@ const fitContext = <M extends { role: string }>(
 }
 
 const frameAppOutput = (part: AppUIMessage['parts'][number]) => {
-  if (
-    part.type !== 'dynamic-tool' ||
-    !part.toolName.startsWith(MCP_TOOL_PREFIX)
-  ) {
+  if (!isMcpToolPart(part)) {
     return part
   }
   if (part.state === 'output-available') {
@@ -272,12 +269,8 @@ const stepInstructions = (
     .join('\n')
 
 const getTools = (data: ChatStepInput): ToolSet => {
-  if (data.isSubagent) {
-    return subagentTools
-  }
-  const asked = data.messages.findLast(({ role }) => role === 'user')
-  if (asked && isRelayed(asked)) {
-    return relayedTools
+  if (!isLeadTurn(data)) {
+    return data.isSubagent ? subagentTools : relayedTools
   }
   return {
     ...leadTools,

@@ -7,7 +7,7 @@ import {
 } from '@tamery/ai/features'
 import type { ChatCandidate } from '@tamery/ai/features'
 import type { AppUIMessage, FailedProvider } from '@tamery/ai/message'
-import { isRelayed } from '@tamery/ai/message'
+import { isLeadTurn } from '@tamery/ai/message'
 import type { ChatEffort, ChatProvider } from '@tamery/ai/models'
 import { AUTO_MODEL, getCompactAt } from '@tamery/ai/models'
 import { logProviderError } from '@tamery/ai/provider-error'
@@ -85,20 +85,21 @@ const make = Effect.gen(function* makeChatTurn() {
       : stored
   })
 
-  // WARN(security): Another app's tools reach only a lead chat's own turn, never a subagent or a message relayed from another chat.
-  const getAppTools = Effect.fn(function* getAppTools(data: {
-    history: AppUIMessage[]
+  const getMcpTools = Effect.fn(function* getMcpTools(data: {
     isSubagent: boolean
     localTools?: Parameters<McpServers['Service']['chatTools']>[1]
+    messages: AppUIMessage[]
     userId: string
   }) {
-    const question = data.history.findLast(({ role }) => role === 'user')
-    if (data.isSubagent || (question && isRelayed(question))) {
+    if (!isLeadTurn(data)) {
       return []
     }
-    const apps = yield* mcpServers.chatTools(data.userId, data.localTools ?? [])
-    yield* background.fork(apps.refreshStale)
-    return apps.tools
+    const servers = yield* mcpServers.chatTools(
+      data.userId,
+      data.localTools ?? []
+    )
+    yield* background.fork(servers.refreshStale)
+    return servers.tools
   })
 
   return {
@@ -223,10 +224,10 @@ const make = Effect.gen(function* makeChatTurn() {
           key: first.provider.key,
           telemetry: data.payer.telemetry(scope, () => first.provider),
         })
-        const mcpTools = yield* getAppTools({
-          history,
+        const mcpTools = yield* getMcpTools({
           isSubagent: data.chat.isSubagent,
           localTools: data.localTools,
+          messages: history,
           userId: data.userId,
         })
         const recordStatus = (

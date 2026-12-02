@@ -3,7 +3,7 @@ import type {
   AiProviderStatus,
 } from '@tamery/shared/ai-provider'
 import { MCP_TOOL_PREFIX } from '@tamery/shared/mcp-servers'
-import type { UIMessage } from 'ai'
+import type { DynamicToolUIPart, UIMessage } from 'ai'
 import { isTextUIPart } from 'ai'
 
 import type { ChatModelId } from './models/list'
@@ -62,6 +62,24 @@ export const isSqlRun = (message: Pick<AppUIMessage, 'parts'>) =>
 /** WARN(security): Another chat's agent wrote a relayed message: it is no request of the user's. */
 export const isRelayed = (message: Pick<AppUIMessage, 'parts'>) =>
   message.parts.some((part) => part.type === 'data-sender')
+
+/** WARN(security): Only a lead chat's own turn reaches another app: a subagent's or another chat's words must not leave Tamery unclicked. */
+export const isLeadTurn = (data: {
+  isSubagent?: boolean
+  messages: Pick<AppUIMessage, 'parts' | 'role'>[]
+}) => {
+  const asked = data.messages.findLast(({ role }) => role === 'user')
+  return !data.isSubagent && !(asked && isRelayed(asked))
+}
+
+export const isMcpToolPart = (
+  part: AppMessagePart
+): part is Extract<AppMessagePart, DynamicToolUIPart> & {
+  toolName: `${typeof MCP_TOOL_PREFIX}${string}`
+} =>
+  part.type === 'dynamic-tool' &&
+  !part.providerExecuted &&
+  part.toolName.startsWith(MCP_TOOL_PREFIX)
 
 /** WARN(contract): By name, so the caller rules out an agent's own call (`providerExecuted`), whose ACP kind may be `execute`. */
 export const waitsForUser = (toolName: string) =>

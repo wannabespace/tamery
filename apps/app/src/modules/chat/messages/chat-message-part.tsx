@@ -1,6 +1,6 @@
 import { BrainIcon } from '@hugeicons/core-free-icons'
 import type { AppMessagePart } from '@tamery/ai/message'
-import { MCP_TOOL_PREFIX } from '@tamery/shared/mcp-servers'
+import { isMcpToolPart } from '@tamery/ai/message'
 import { Response } from '@tamery/ui/components/response'
 import { isStaticToolUIPart } from 'ai'
 
@@ -22,15 +22,13 @@ export const MessagePart = ({
   if (isStaticToolUIPart(part)) {
     return <ToolPart actions={actions} part={part} />
   }
+  if (isMcpToolPart(part)) {
+    return <McpToolPart actions={actions} part={part} />
+  }
 
   switch (part.type) {
     case 'dynamic-tool': {
-      return !part.providerExecuted &&
-        part.toolName.startsWith(MCP_TOOL_PREFIX) ? (
-        <McpToolPart actions={actions} part={part} />
-      ) : (
-        <AgentToolPart isLive={actions.isLive} part={part} />
-      )
+      return <AgentToolPart isLive={actions.isLive} part={part} />
     }
     case 'text': {
       return part.text.trim() ? <ModelText text={part.text} /> : null
