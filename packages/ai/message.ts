@@ -26,8 +26,7 @@ export interface AppMessageMetadata {
   tokens?: number
 }
 
-export interface FailedProvider {
-  name: string
+export interface FailedProvider extends AnsweringProvider {
   status: AiProviderStatus | null
 }
 

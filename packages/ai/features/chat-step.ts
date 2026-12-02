@@ -310,7 +310,7 @@ export const streamChatStep = async (data: ChatStepInput) => {
   const attempts = [first, ...fallbacks]
   let answering = first.candidate
   const failedProviders = new Map(
-    data.failedProviders?.map((failed) => [failed.name, failed])
+    data.failedProviders?.map((failed) => [failed.id, failed])
   )
   const candidateOf = (model: unknown) =>
     attempts.find((attempt) => attempt.model === model)?.candidate ??
@@ -350,7 +350,9 @@ export const streamChatStep = async (data: ChatStepInput) => {
       model: first.model,
       onError: ({ current }) => {
         const failed = candidateOf(current.model)
-        failedProviders.set(failed.provider.name, {
+        failedProviders.set(failed.provider.id, {
+          id: failed.provider.id,
+          kind: failed.provider.kind,
           name: failed.provider.name,
           status: getProviderStatus(current.error),
         })
@@ -370,33 +372,42 @@ export const streamChatStep = async (data: ChatStepInput) => {
     tools,
   })
 
+  const answeredBy = () => ({
+    failedProviders: [...failedProviders.values()].filter(
+      ({ id }) => id !== answering.provider.id
+    ),
+    provider: {
+      id: answering.provider.id,
+      kind: answering.provider.kind,
+      name: answering.provider.name,
+    },
+  })
+
   return toUIMessageStream({
     generateMessageId: () => v7(),
-    messageMetadata: ({ part }) =>
-      part.type === 'finish'
+    // WARN(contract): The answering provider goes out on `start-step`, once ai-retry picked it, so the switch notice never lands above an answer already read.
+    messageMetadata: ({ part }) => {
+      if (part.type === 'start-step') {
+        return answeredBy()
+      }
+      return part.type === 'finish'
         ? {
+            ...answeredBy(),
             capped,
             context: part.totalUsage.inputTokens,
             contextWindow: answering.model
               ? chatModelVariations(answering.model).context
               : ENDPOINT_CONTEXT,
             effort: answering.effort,
-            failedProviders: [...failedProviders.values()].filter(
-              ({ name }) => name !== answering.provider.name
-            ),
             finishedAt: Date.now(),
             model: answering.model ?? undefined,
             modelName: chatModels.find(({ id }) => id === answering.model)
               ?.name,
-            provider: {
-              id: answering.provider.id,
-              kind: answering.provider.kind,
-              name: answering.provider.name,
-            },
             startedAt,
             tokens: tokens + (part.totalUsage.totalTokens ?? 0),
           }
-        : undefined,
+        : undefined
+    },
     onEnd: ({ responseMessage }) =>
       Effect.runPromise(data.onEnd(responseMessage)),
     onError: data.onError,

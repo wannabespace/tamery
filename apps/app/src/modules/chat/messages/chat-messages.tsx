@@ -18,7 +18,6 @@ import type { ToolPartActions } from '../tools/chat-tool-types'
 import { AgentParts, hasContent, showsProgress } from './agent-steps'
 import { AnswerActions } from './answer-actions'
 import { getProviderSwitches } from './provider-switch'
-import { ProviderSwitchNotice } from './provider-switch-notice'
 import { TranscriptNotice } from './transcript-notice'
 import { TurnRail } from './turn-rail'
 import { UserMessage } from './user-message'
@@ -59,7 +58,14 @@ export const ChatMessages = ({
 }) => {
   const transcriptRef = useRef<HTMLDivElement>(null)
   const last = messages.at(-1)
-  const switches = getProviderSwitches(messages)
+  const switches = new Map(
+    [...getProviderSwitches(messages)].map(([id, text]) => [
+      id,
+      <TranscriptNotice key={id}>
+        <span data-mask>{text}</span>
+      </TranscriptNotice>,
+    ])
+  )
   const skipped = onEdit && {
     ran: new Set(
       messages.flatMap((message) =>
@@ -86,7 +92,7 @@ export const ChatMessages = ({
               !(isWorking && message === last) &&
               !hasContent(message.parts) ? null : (
                 <MessageScrollerItem key={message.id} messageId={message.id}>
-                  <ProviderSwitchNotice text={switches.get(message.id)} />
+                  {switches.get(message.id)}
                   {message.role === 'user' ? (
                     <UserTurn
                       message={message}

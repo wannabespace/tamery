@@ -8,6 +8,7 @@ import { aiPermissionsMiddleware, orpc } from '~/orpc'
 import { requirePermission } from '~/orpc/permissions'
 import { Db } from '~/platform/db'
 
+import { FailedAgents, namedAgents } from '../../failed-agents'
 import { ChatPersist } from '../../persist'
 import { ChatSession } from '../../session'
 
@@ -24,6 +25,7 @@ const ANSWER_PARTS = new Set<PartType>([
 const agentMetadata = Schema.toStandardSchemaV1(
   Schema.UndefinedOr(
     Schema.Struct({
+      failedProviders: Schema.optional(FailedAgents),
       finishedAt: Schema.optional(Schema.Number),
       startedAt: Schema.optional(Schema.Number),
     })
@@ -33,7 +35,7 @@ const agentMetadata = Schema.toStandardSchemaV1(
 const holdsOnly = (message: AppUIMessage, types: ReadonlySet<PartType>) =>
   message.parts.every((part) => types.has(part.type))
 
-/** WARN(security): Stores the user's own agent's work unpaid: only parts no Tamery tool or judge reads, and only timing metadata; the rest is server-written and drives the UI. */
+/** WARN(security): Stores the user's own agent's work unpaid: only parts no Tamery tool or judge reads, timing and failed agents by id; the server writes the rest. */
 export const saveAgentTurn = orpc
   .use(aiPermissionsMiddleware)
   .input(
@@ -65,10 +67,16 @@ export const saveAgentTurn = orpc
         metadataSchema: agentMetadata,
       })
     ).pipe(Effect.catch(() => Effect.fail(errors.BAD_REQUEST())))).map(
-      (message) => ({
+      ({ metadata, ...message }) => ({
         ...message,
         metadata: {
-          ...pick(message.metadata ?? {}, ['finishedAt', 'startedAt']),
+          ...pick(metadata ?? {}, ['finishedAt', 'startedAt']),
+          ...(metadata?.failedProviders && {
+            failedProviders: namedAgents(
+              context.aiProviders,
+              metadata.failedProviders
+            ),
+          }),
           provider: {
             id: agent.id,
             kind: 'agent' as const,
@@ -107,11 +115,15 @@ export const saveAgentTurn = orpc
     yield* Effect.all(publish, { discard: true })
     if (answer) {
       const aiProviders = yield* AiProviders
-      yield* aiProviders.recordStatus(
-        context.user.id,
-        agent.id,
-        null,
-        new Date(answer.metadata?.startedAt ?? Date.now())
+      const since = new Date(answer.metadata?.startedAt ?? Date.now())
+      yield* Effect.all(
+        [
+          aiProviders.recordStatus(context.user.id, agent.id, null, since),
+          ...(answer.metadata?.failedProviders ?? []).map(({ id, status }) =>
+            aiProviders.recordStatus(context.user.id, id, status, since)
+          ),
+        ],
+        { discard: true }
       )
     }
   })

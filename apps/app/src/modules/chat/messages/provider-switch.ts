@@ -1,10 +1,24 @@
-import type { AppMessageMetadata, AppUIMessage } from '@tamery/ai/message'
-import type { AiProviderStatus } from '@tamery/shared/ai-provider'
+import type {
+  AppMessageMetadata,
+  AppUIMessage,
+  FailedProvider,
+} from '@tamery/ai/message'
 
-const FAILURES: Record<AiProviderStatus, string> = {
-  invalid: 'key stopped working',
-  limited: 'hit its limit',
-  unavailable: 'didn’t answer',
+const failure = ({ kind, status }: FailedProvider) => {
+  switch (status) {
+    case 'invalid': {
+      return kind === 'agent' ? 'isn’t signed in' : 'key stopped working'
+    }
+    case 'limited': {
+      return 'hit its limit'
+    }
+    case 'unavailable': {
+      return 'didn’t answer'
+    }
+    default: {
+      return 'couldn’t answer'
+    }
+  }
 }
 
 export const getProviderSwitches = (messages: AppUIMessage[]) => {
@@ -20,10 +34,7 @@ export const getProviderSwitches = (messages: AppUIMessage[]) => {
       switches.set(
         id,
         `Switched to ${provider.name}: ${failed
-          .map(
-            ({ name, status }) =>
-              `${name} ${status ? FAILURES[status] : 'couldn’t answer'}`
-          )
+          .map((entry) => `${entry.name} ${failure(entry)}`)
           .join(', ')}`
       )
     } else if (previous && previous.id !== provider.id) {

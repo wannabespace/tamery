@@ -232,6 +232,33 @@ describe('fallback', () => {
     })
   })
 
+  test('the answering provider and the ones that failed before it reach the window before its first word', async () => {
+    behaviors.clear()
+    behaviors.set('own-openrouter', 'fails-first')
+
+    const { chunks } = await answer([
+      candidate('own-openrouter'),
+      candidate('tamery', 'tamery'),
+    ])
+    const firstWord = chunks.findIndex(({ type }) => type === 'text-delta')
+
+    expect(firstWord).toBeGreaterThan(0)
+    expect(chunks.slice(0, firstWord)).toContainEqual({
+      messageMetadata: {
+        failedProviders: [
+          {
+            id: 'own-openrouter',
+            kind: 'openrouter',
+            name: 'own-openrouter',
+            status: 'limited',
+          },
+        ],
+        provider: { id: 'tamery', kind: 'tamery', name: 'tamery' },
+      },
+      type: 'message-metadata',
+    })
+  })
+
   test('a provider failing after its first word keeps its partial answer and error, never another provider', async () => {
     behaviors.clear()
     behaviors.set('anthropic', 'fails-after-text')
@@ -338,7 +365,14 @@ test('the providers that failed before an answer never reach the model', async (
       {
         ...done,
         metadata: {
-          failedProviders: [{ name: 'Claude Code', status: 'limited' }],
+          failedProviders: [
+            {
+              id: 'claude-code',
+              kind: 'agent',
+              name: 'Claude Code',
+              status: 'limited',
+            },
+          ],
           provider: {
             id: 'openrouter',
             kind: 'openrouter',

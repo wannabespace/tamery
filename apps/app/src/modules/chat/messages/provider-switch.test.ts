@@ -49,8 +49,20 @@ test('a fallback names the provider that took over and why each before it failed
       asked('q1'),
       answered('a1', {
         failedProviders: [
-          { name: 'Claude Code', status: 'limited' },
-          { name: 'Codex', status: null },
+          { ...claudeCode, status: 'limited' },
+          { id: 'codex', kind: 'agent', name: 'Codex', status: 'invalid' },
+          {
+            id: 'anthropic',
+            kind: 'anthropic',
+            name: 'Anthropic',
+            status: 'invalid',
+          },
+          {
+            id: 'endpoint',
+            kind: 'endpoint',
+            name: 'Custom endpoint',
+            status: null,
+          },
         ],
         provider: openRouter,
       }),
@@ -59,7 +71,7 @@ test('a fallback names the provider that took over and why each before it failed
     new Map([
       [
         'a1',
-        'Switched to OpenRouter: Claude Code hit its limit, Codex couldn’t answer',
+        'Switched to OpenRouter: Claude Code hit its limit, Codex isn’t signed in, Anthropic key stopped working, Custom endpoint couldn’t answer',
       ],
     ])
   )
@@ -70,7 +82,7 @@ test('an answer with no provider, such as a stopped one, neither switches nor re
     getProviderSwitches([
       answered('a1', { provider: claudeCode }),
       answered('a2', {}),
-      answered('a3', { provider: claudeCode }),
+      answered('a3', { provider: openRouter }),
     ])
-  ).toEqual(new Map())
+  ).toEqual(new Map([['a3', 'Switched to OpenRouter from Claude Code']]))
 })
