@@ -1,7 +1,6 @@
 import { transcribe as runTranscribe } from '@tamery/ai/features'
 import { DICTATION } from '@tamery/ai/limits'
-import type { ChatProvider } from '@tamery/ai/models'
-import { dictationFor, TAMERY_ACCOUNT } from '@tamery/ai/models'
+import { dictationFor } from '@tamery/ai/models'
 import { logProviderError } from '@tamery/ai/provider-error'
 import { AiFeature } from '@tamery/ai/usage'
 import { Effect, Option, Schema } from 'effect'
@@ -24,7 +23,6 @@ export const transcribe = orpc
           expected: `a recording of at most ${MAX_AUDIO_BYTES} bytes`,
         })
       ),
-      model: Schema.optional(Schema.String),
     })
   )
   .use(paidAiMiddleware)
@@ -43,19 +41,11 @@ export const transcribe = orpc
     if (!(head.startsWith('RIFF') && head.endsWith('WAVE'))) {
       return yield* Effect.fail(errors.BAD_REQUEST())
     }
-    const dictationOf = ({ key }: ChatProvider) => {
-      if (key === TAMERY_ACCOUNT) {
-        return dictationFor([], null)
-      }
-      return key.provider === 'endpoint'
-        ? null
-        : dictationFor([key], input.model ?? null)
-    }
     const text = yield* context.payer
       .answer(
         { feature: AiFeature.Dictation, userId: context.user.id },
-        (provider, telemetry) => {
-          const dictation = dictationOf(provider)
+        ({ key }, telemetry) => {
+          const dictation = dictationFor(key)
           return (
             dictation &&
             runTranscribe({ audio: input.audio, dictation, signal, telemetry })

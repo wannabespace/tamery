@@ -305,13 +305,18 @@ export const FIM_MODEL = 'codestral-latest'
 
 export const FIM_PRICED_ID = `mistral/${FIM_MODEL}`
 
+/** WARN(contract): Dictation's one model on Tamery credits and Google and OpenRouter keys; OpenAI keys run `OPENAI_DICTATION_MODEL`, Anthropic's take no audio. */
+export const DICTATION_MODEL = 'google/gemini-3.8-flash'
+
+export const OPENAI_DICTATION_MODEL = 'gpt-transcribe'
+
 export const MODEL_IDS = {
   fast: ['anthropic/claude-haiku-5.5', 'google/gemini-3.8-flash'],
   query: ['anthropic/claude-opus-5.5', 'x-ai/grok-4.7'],
   search: ['google/gemini-3.8-flash', 'anthropic/claude-haiku-5.5'],
   structured: ['anthropic/claude-sonnet-5.5', 'x-ai/grok-4.7'],
   summary: ['google/gemini-3.8-flash', 'anthropic/claude-sonnet-5.5'],
-  transcribe: ['google/gemini-3.8-flash', 'google/gemini-4-argon'],
+  transcribe: [DICTATION_MODEL, 'google/gemini-4-argon'],
 } as const
 
 export const openRouterModels = (provider: typeof openrouter) => {

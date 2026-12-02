@@ -1,22 +1,12 @@
 import { servesModel } from '@tamery/ai/models/settings'
-import { isAiKeyProvider } from '@tamery/shared/ai-provider'
 import { hasErrorCode } from '@tamery/shared/orpc-error'
 import { useQuery } from '@tanstack/react-query'
-import { createWebStorageValue } from 'seitu/web'
-import { z } from 'zod'
 
 import { useIsSignedIn } from '~/lib/auth'
 import type { ORPCOutputs } from '~/lib/orpc'
 import { orpc } from '~/lib/orpc'
 
 export type AiProvider = ORPCOutputs['account']['aiProviders']['list'][number]
-
-export const dictationModelValue = createWebStorageValue({
-  defaultValue: null,
-  key: 'dictation-model',
-  schema: z.string().nullable(),
-  type: 'localStorage',
-})
 
 export const aiProvidersQueryOptions =
   orpc.account.aiProviders.list.queryOptions()
@@ -73,11 +63,6 @@ export const isChatBlockError = (error: unknown) =>
   hasErrorCode(error, 'AI_BUDGET_SPENT') ||
   hasErrorCode(error, 'NO_AI_PROVIDER') ||
   hasErrorCode(error, 'FORBIDDEN')
-
-export const enabledKeyKinds = (providers: AiProvider[]) =>
-  providers.flatMap(({ enabled, kind }) =>
-    enabled && isAiKeyProvider(kind) ? [kind] : []
-  )
 
 export const useAiProviders = () => {
   const isSignedIn = useIsSignedIn()
