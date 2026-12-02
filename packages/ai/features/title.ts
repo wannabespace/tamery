@@ -2,6 +2,7 @@ import type { TelemetryOptions } from 'ai'
 import { generateText } from 'ai'
 import { Effect } from 'effect'
 
+import { CHAT_LIMITS } from '../limits'
 import type { AppUIMessage } from '../message'
 import { textFromMessage } from '../message'
 import type { PayingKey } from '../models/own-key'
@@ -39,7 +40,7 @@ export const generateChatTitle = (data: {
       instructions: TITLE_INSTRUCTIONS,
       maxOutputTokens: 32,
       model: modelsFor(data.key).fast,
-      prompt: section('MESSAGE', prompt),
+      prompt: section('MESSAGE', prompt.slice(0, CHAT_LIMITS.excerpt)),
       telemetry: data.telemetry,
     })
   ).pipe(Effect.map(({ text }) => text.trim() || null))

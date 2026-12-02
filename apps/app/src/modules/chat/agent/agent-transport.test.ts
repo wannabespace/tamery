@@ -1,6 +1,7 @@
 import { beforeEach, expect, mock, test } from 'bun:test'
 
 import type { AppUIMessage } from '@tamery/ai/message'
+import { AGENT_SIGNED_OUT_ERROR } from '@tamery/shared/ai-provider'
 import { Effect } from 'effect'
 
 const saved: unknown[] = []
@@ -28,11 +29,13 @@ mock.module('sonner', () => ({
 const prompts: unknown[] = []
 let listener: ((event: unknown) => void) | null = null
 let answer: () => Promise<string> = () => Promise.resolve('end_turn')
+let limits: Record<string, { resetsAt: number; utilization: number }> = {}
 Object.assign(globalThis, {
   window: {
     electron: {
       acp: {
         cancel: () => Promise.resolve(),
+        limits: () => Promise.resolve(limits),
         onEvent: (next: (event: unknown) => void) => {
           listener = next
           return () => {
@@ -70,11 +73,18 @@ const fallBack = mock(() =>
     })
   )
 )
+const codexFailed = {
+  id: 'codex-row',
+  kind: 'agent',
+  name: 'Codex',
+  status: 'invalid',
+} as const
 const send = (fresh = false) =>
   Effect.runPromise(
     sendToAgent({
       ...turn,
       abortSignal: undefined,
+      failedProviders: [codexFailed],
       fallBack,
       fresh,
       message: asked,
@@ -99,6 +109,7 @@ beforeEach(() => {
   toasts.length = 0
   saveFails = false
   answer = () => Promise.resolve('end_turn')
+  limits = {}
   fallBack.mockClear()
 })
 
@@ -131,6 +142,46 @@ test('an agent that fails before its first word hands the turn to the next provi
 
   expect(await Array.fromAsync(await send())).toEqual([...fallbackChunks])
   expect(fallBack).toHaveBeenCalledTimes(1)
+})
+
+test('the agents that failed before this one reach the window with its first word', async () => {
+  answer = () => {
+    say('Renaming')
+    return Promise.resolve('end_turn')
+  }
+
+  const [start] = await Array.fromAsync(await send())
+
+  expect(start).toMatchObject({
+    messageMetadata: {
+      failedProviders: [codexFailed],
+      provider: { id: 'agent-row', kind: 'agent', name: 'Claude Code' },
+    },
+    type: 'start',
+  })
+})
+
+const failedWith = async () => {
+  fallBack.mockClear()
+  await Array.fromAsync(await send())
+  return (fallBack.mock.calls[0] as unknown[] | undefined)?.[1]
+}
+
+test('an agent that fails before its first word says why: not signed in, a plan limit it reported, or no answer', async () => {
+  answer = () => Promise.reject(new Error(AGENT_SIGNED_OUT_ERROR))
+  const signedOut = await failedWith()
+  answer = () => Promise.reject(new Error('Usage limit reached'))
+  limits = { five_hour: { resetsAt: 2e9, utilization: 1 } }
+  const limited = await failedWith()
+  limits = { five_hour: { resetsAt: 2e9, utilization: 0.5 } }
+  const unanswered = await failedWith()
+
+  const agent = { id: 'agent-row', kind: 'agent', name: 'Claude Code' }
+  expect([signedOut, limited, unanswered]).toEqual([
+    { ...agent, status: 'invalid' },
+    { ...agent, status: 'limited' },
+    { ...agent, status: 'unavailable' },
+  ])
 })
 
 test('an agent that fails mid-answer shows the error instead of mixing in another provider', async () => {

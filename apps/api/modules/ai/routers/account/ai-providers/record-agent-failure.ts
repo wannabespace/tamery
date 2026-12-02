@@ -1,3 +1,4 @@
+import { AI_PROVIDER_STATUSES } from '@tamery/shared/ai-provider'
 import { Effect, Schema } from 'effect'
 
 import { AiProviders } from '~/modules/billing'
@@ -9,6 +10,7 @@ export const recordAgentFailure = orpc
     Schema.Struct({
       id: Schema.String.check(Schema.isUUID(7)),
       startedAt: Schema.Finite,
+      status: Schema.Literals(AI_PROVIDER_STATUSES),
     })
   )
   .effect(function* recordAgentFailureHandler({ context, input }) {
@@ -16,7 +18,7 @@ export const recordAgentFailure = orpc
       aiProviders.recordStatus(
         context.user.id,
         input.id,
-        'unavailable',
+        input.status,
         new Date(Math.min(input.startedAt, Date.now()))
       )
     )

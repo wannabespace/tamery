@@ -69,6 +69,13 @@ export const AI_PROVIDER_STATUSES = [
 
 export type AiProviderStatus = (typeof AI_PROVIDER_STATUSES)[number]
 
+// WARN(engine): Matched by message in the window: IPC errors arrive as bare messages.
+export const AGENT_SIGNED_OUT_ERROR =
+  'This agent isn’t signed in. Sign in once with its own tool in a terminal, then send the message again.'
+
+export const isAgentSignedOut = (error: unknown) =>
+  error instanceof Error && error.message === AGENT_SIGNED_OUT_ERROR
+
 export const TAMERY_CREDITS = 'Tamery credits'
 
 export const CUSTOM_ENDPOINT = 'Custom endpoint'

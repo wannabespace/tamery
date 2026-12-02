@@ -18,7 +18,7 @@ import { orpc } from '~/lib/orpc'
 import { queryClient } from '~/lib/query-client'
 import { runtime } from '~/lib/runtime'
 
-import type { AgentProvider } from '../agent/agent-transport'
+import type { AgentProvider, FailedAgent } from '../agent/agent-transport'
 import { saveAgentAnswer, sendToAgent } from '../agent/agent-transport'
 import { agentsQuery } from '../agent/agents'
 import { autoApprove } from '../approval/auto-approval'
@@ -200,13 +200,16 @@ export const getChatInstance = memoize(
         },
         sendMessages: ({ abortSignal, messageId, messages, trigger }) => {
           const pick = modelPick(data.model)
-          const stream = (fellBackFrom?: string[]) =>
+          const stream = (failedProviders: FailedAgent[] = []) =>
             Effect.promise(() =>
               orpc.ai.stream.call(
                 {
                   chatId: data.chatId,
                   connectionResourceId: data.connectionResourceId,
-                  fellBackFrom,
+                  failedProviders: failedProviders.map(({ id, status }) => ({
+                    id,
+                    status,
+                  })),
                   messages: messages.slice(-1),
                   providerId: chatProviderPinsValue.get()[data.chatId],
                   subagent: data.subagent,
@@ -228,7 +231,8 @@ export const getChatInstance = memoize(
                 message
               )
               const tryFrom = (
-                index: number
+                index: number,
+                failedProviders: FailedAgent[]
               ): Effect.Effect<ReadableStream<UIMessageChunk>, unknown> => {
                 const provider = agents[index]
                 return provider
@@ -236,27 +240,32 @@ export const getChatInstance = memoize(
                       abortSignal,
                       chatId: data.chatId,
                       connectionResourceId: data.connectionResourceId,
-                      fallBack: (failure) =>
+                      failedProviders,
+                      fallBack: (failure, failed) =>
                         provider.id === chatProviderPinsValue.get()[data.chatId]
                           ? api.account.aiProviders
                               .recordAgentFailure(
-                                { id: provider.id, startedAt },
+                                {
+                                  id: provider.id,
+                                  startedAt,
+                                  status: failed.status,
+                                },
                                 { context: { silent: true } }
                               )
                               .pipe(
                                 Effect.ignore,
                                 Effect.andThen(Effect.fail(failure))
                               )
-                          : tryFrom(index + 1),
+                          : tryFrom(index + 1, [...failedProviders, failed]),
                       fresh:
                         trigger === 'regenerate-message' ||
                         messageId !== undefined,
                       message,
                       provider,
                     })
-                  : stream(index === 0 ? undefined : agents.map(({ id }) => id))
+                  : stream(failedProviders)
               }
-              return yield* tryFrom(0)
+              return yield* tryFrom(0, [])
             })
           )
         },
