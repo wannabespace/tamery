@@ -1,6 +1,7 @@
 import { AI_QUERY_LIMITS } from '@tamery/ai/limits'
 import { catalogSummaryFor } from '@tamery/monaco/query-language'
 import type { ConnectionType } from '@tamery/shared/enums/connection-type'
+import { SilentFailures } from '@tamery/shared/rpc-client'
 import { toError } from '@tamery/shared/utils'
 import { renderWithRoot } from '@tamery/ui/lib/render'
 import { Effect, Fiber } from 'effect'
@@ -212,10 +213,9 @@ export const useAiEdit = ({
     close()
     editorRef.current?.focus()
     return request(range, { error, kind: 'fixing' }, (input) =>
-      api.ai.fixQuery(
-        { ...input, error: error.slice(0, AI_QUERY_LIMITS.error) },
-        { context: { silent: true } }
-      )
+      api.ai
+        .fixQuery({ ...input, error: error.slice(0, AI_QUERY_LIMITS.error) })
+        .pipe(Effect.provideService(SilentFailures, true))
     )
   }
 
@@ -231,13 +231,22 @@ export const useAiEdit = ({
     const range = target()
     if (range) {
       request(range, { busy: true, error: null, kind: 'prompt' }, (input) =>
-        api.ai.updateQuery(
-          {
-            ...input,
-            images,
-            prompt: prompt.slice(0, AI_QUERY_LIMITS.prompt),
-          },
-          { context: { silent: true } }
+        Effect.promise(() =>
+          Promise.all(
+            images.map(async (file) => ({
+              data: new Uint8Array(await file.arrayBuffer()),
+              type: file.type,
+            }))
+          )
+        ).pipe(
+          Effect.andThen((data) =>
+            api.ai.updateQuery({
+              ...input,
+              images: data,
+              prompt: prompt.slice(0, AI_QUERY_LIMITS.prompt),
+            })
+          ),
+          Effect.provideService(SilentFailures, true)
         )
       )
     }

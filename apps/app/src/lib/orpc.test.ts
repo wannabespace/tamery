@@ -3,7 +3,6 @@ import { expect, mock, test } from 'bun:test'
 import { PROXY_ERROR_MESSAGE } from '@tamery/shared/constants'
 
 Object.assign(globalThis, { window: {} })
-mock.module('~/utils/error', () => ({ handleError: () => null }))
 mock.module('~/lib/auth', () => ({ bearerToken: { get: () => null } }))
 mock.module('~/lib/urls', () => ({
   apiUrl: 'https://api.test',

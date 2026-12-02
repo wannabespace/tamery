@@ -1,57 +1,16 @@
 import {
   createORPCClient,
   MalformedResponseError,
-  onError,
   ORPCError,
 } from '@orpc/client'
 import { RPCLink } from '@orpc/client/fetch'
-import type { InferRouterInputs, InferRouterOutputs } from '@orpc/server'
-import { createTanstackQueryUtils } from '@orpc/tanstack-query'
-import type * as apiOrpc from '@tamery/api/orpc/routers'
 import type * as proxyOrpc from '@tamery/proxy/orpc/routers'
 import { querySerializer } from '@tamery/query-proxy/serializer'
 import { isConnectionError } from '@tamery/shared/connections'
 import { PROXY_ERROR_MESSAGE } from '@tamery/shared/constants'
 
-import { handleError } from '~/utils/error'
-
 import { bearerToken } from './auth'
-import { API_QUERY_KEY } from './query-client'
-import { apiUrl, proxyUrl } from './urls'
-
-export interface AppClientContext {
-  silent?: boolean
-}
-
-export const apiClient = createORPCClient(
-  new RPCLink<AppClientContext>({
-    fetch: (url, init) =>
-      globalThis.fetch(url, {
-        ...init,
-        credentials: 'include',
-      }),
-    headers: async () => {
-      const token = bearerToken.get()
-
-      return {
-        Authorization: token ? `Bearer ${token}` : undefined,
-        ...(window.electron
-          ? {
-              'x-desktop': 'true',
-              'x-desktop-version': await window.electron.versions.app(),
-            }
-          : { 'x-app-version': import.meta.env.VITE_APP_VERSION }),
-      }
-    },
-    interceptors: [onError(handleError)],
-    origin: apiUrl,
-    url: '/rpc',
-  })
-) satisfies apiOrpc.ORPCRouter
-
-export const orpc = createTanstackQueryUtils(apiClient, {
-  prefix: API_QUERY_KEY,
-})
+import { proxyUrl } from './urls'
 
 export const orpcProxy = createORPCClient(
   new RPCLink({
@@ -93,6 +52,3 @@ export const orpcProxy = createORPCClient(
     url: '/rpc',
   })
 ) satisfies proxyOrpc.ORPCRouter
-
-export type ORPCInputs = InferRouterInputs<typeof apiOrpc.router>
-export type ORPCOutputs = InferRouterOutputs<typeof apiOrpc.router>

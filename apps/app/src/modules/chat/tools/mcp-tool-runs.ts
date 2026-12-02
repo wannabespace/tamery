@@ -1,6 +1,7 @@
 import type { Chat } from '@ai-sdk/react'
 import type { AppUIMessage } from '@tamery/ai/message'
 import type { McpToolResult } from '@tamery/shared/mcp-servers'
+import { SilentFailures } from '@tamery/shared/rpc-client'
 import { toError } from '@tamery/shared/utils'
 import { Cause, Effect, Exit } from 'effect'
 import { createStore } from 'seitu'
@@ -77,10 +78,9 @@ export const mcpToolRuns = {
     const electron = original === null ? null : (window.electron ?? null)
     const run: Effect.Effect<McpToolResult, unknown> =
       original === null || !electron
-        ? api.ai.callMcpTool(
-            { chatId: chat.id, toolCallId: call.toolCallId },
-            { context: { silent: true } }
-          )
+        ? api.ai
+            .callMcpTool({ chatId: chat.id, toolCallId: call.toolCallId })
+            .pipe(Effect.provideService(SilentFailures, true))
         : Effect.tryPromise({
             catch: toError,
             try: () =>

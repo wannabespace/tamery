@@ -32,8 +32,8 @@ import { toast } from 'sonner'
 
 import { NameGlyph } from '~/components/name-glyph'
 import type { Workspace } from '~/core/workspace/sync'
-import { orpc } from '~/lib/orpc'
 import { queryClient } from '~/lib/query-client'
+import { rpc } from '~/lib/rpc'
 import { useIsOnline } from '~/store'
 import { plural } from '~/utils/plural'
 
@@ -50,33 +50,33 @@ export const WorkspaceMembers = ({ workspace }: { workspace: Workspace }) => {
   const [confirmation, setConfirmation] = useState<MemberConfirmation | null>(
     null
   )
-  const { data } = useQuery(orpc.workspaces.members.queryOptions({ input }))
+  const { data } = useQuery(rpc.workspaces.members.queryOptions({ input }))
   const refresh = () =>
     queryClient.invalidateQueries({
-      queryKey: orpc.workspaces.members.key({ input }),
+      queryKey: rpc.workspaces.members.key({ input }),
     })
 
   const updateRole = useMutation({
     meta: { event: 'workspace_member_role_changed' },
     mutationFn: (change: { memberId: string; role: WorkspaceRole }) =>
-      orpc.workspaces.updateMemberRole.call({ ...change, ...input }),
+      rpc.workspaces.updateMemberRole.call({ ...change, ...input }),
     onSettled: refresh,
   })
   const remove = useMutation({
     meta: { event: 'workspace_member_removed' },
     mutationFn: (memberId: string) =>
-      orpc.workspaces.removeMember.call({ memberId, ...input }),
+      rpc.workspaces.removeMember.call({ memberId, ...input }),
     onSettled: refresh,
   })
   const cancel = useMutation({
     meta: { event: 'workspace_invitation_canceled' },
     mutationFn: (invitationId: string) =>
-      orpc.workspaces.cancelInvitation.call({ invitationId }),
+      rpc.workspaces.cancelInvitation.call({ invitationId }),
     onSettled: refresh,
   })
   const leave = useMutation({
     meta: { event: 'workspace_left' },
-    mutationFn: () => orpc.workspaces.leave.call(input),
+    mutationFn: () => rpc.workspaces.leave.call(input),
     onSuccess: async () => {
       toast.success(`You left ${workspace.name}`)
       await navigate({ to: '/' })

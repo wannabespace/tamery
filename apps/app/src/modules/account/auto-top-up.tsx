@@ -1,7 +1,6 @@
 import { Alert02Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { CREDIT_TOP_UP } from '@tamery/shared/credits'
-import { hasErrorCode } from '@tamery/shared/orpc-error'
 import {
   Alert,
   AlertDescription,
@@ -13,17 +12,18 @@ import {
 } from '@tamery/ui/components/custom/settings-group'
 import { Switch } from '@tamery/ui/components/switch'
 import { useMutation } from '@tanstack/react-query'
+import { Predicate } from 'effect'
 
-import type { ORPCOutputs } from '~/lib/orpc'
-import { orpc } from '~/lib/orpc'
 import { queryClient } from '~/lib/query-client'
+import type { RpcOutputs } from '~/lib/rpc'
+import { rpc } from '~/lib/rpc'
 
 import { AddCreditsDialog } from './add-credits-dialog'
 import { DollarsField } from './dollars-field'
 
-type Settings = ORPCOutputs['account']['credits']['get']['autoTopUp']
+type Settings = RpcOutputs['account']['credits']['get']['autoTopUp']
 
-const creditsKey = orpc.account.credits.get.queryKey()
+const { queryKey: creditsKey } = rpc.account.credits.get.queryOptions()
 const saveKey = ['auto-top-up']
 
 const toDraft = (settings: Settings) => ({
@@ -43,7 +43,7 @@ export const AutoTopUp = ({
   const { error, mutate } = useMutation({
     meta: { event: 'ai_credits_auto_top_up_changed' },
     mutationFn: (change: Partial<typeof saved>) =>
-      orpc.account.credits.setAutoTopUp.call(change, {
+      rpc.account.credits.setAutoTopUp.call(change, {
         context: { silent: true },
       }),
     mutationKey: saveKey,
@@ -93,7 +93,7 @@ export const AutoTopUp = ({
         <Alert variant="error">
           <HugeiconsIcon icon={Alert02Icon} strokeWidth={2} />
           <AlertDescription>{error.message}</AlertDescription>
-          {hasErrorCode(error, 'PRECONDITION_FAILED') && (
+          {Predicate.isTagged(error, 'AutoTopUpNeedsCard') && (
             <AlertFooter>
               <AddCreditsDialog onCheckout={onCheckout} />
             </AlertFooter>

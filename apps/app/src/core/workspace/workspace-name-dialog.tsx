@@ -18,7 +18,7 @@ import { toast } from 'sonner'
 
 import { createWorkspace } from '~/core/workspace/create'
 import type { Workspace } from '~/core/workspace/sync'
-import { orpc } from '~/lib/orpc'
+import { rpc } from '~/lib/rpc'
 import { runtime } from '~/lib/runtime'
 
 const WorkspaceNameForm = ({
@@ -36,7 +36,7 @@ const WorkspaceNameForm = ({
     meta: { event: workspace ? 'workspace_renamed' : 'workspace_created' },
     mutationFn: async () => {
       await (workspace
-        ? orpc.workspaces.rename.call({
+        ? rpc.workspaces.rename.call({
             name: trimmedName,
             workspaceId: workspace.id,
           })

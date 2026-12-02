@@ -20,13 +20,13 @@ import {
   useInvitations,
 } from '~/core/workspace/invitations'
 import { workspaceSelection } from '~/core/workspace/utils'
-import { orpc } from '~/lib/orpc'
 import { queryClient } from '~/lib/query-client'
+import { rpc } from '~/lib/rpc'
 
 const settle = () => {
   openedInvitationId.set(null)
   return queryClient.invalidateQueries({
-    queryKey: orpc.workspaces.invitations.key(),
+    queryKey: rpc.workspaces.invitations.key(),
   })
 }
 
@@ -42,7 +42,7 @@ export const WorkspaceInvitationDialog = () => {
   const accept = useMutation({
     meta: { event: 'workspace_invitation_accepted' },
     mutationFn: (invitationId: string) =>
-      orpc.workspaces.acceptInvitation.call({ invitationId }),
+      rpc.workspaces.acceptInvitation.call({ invitationId }),
     onSettled: settle,
     onSuccess: async ({ workspaceId }) => {
       workspaceSelection.set(workspaceId)
@@ -53,7 +53,7 @@ export const WorkspaceInvitationDialog = () => {
   const decline = useMutation({
     meta: { event: 'workspace_invitation_declined' },
     mutationFn: (invitationId: string) =>
-      orpc.workspaces.rejectInvitation.call({ invitationId }),
+      rpc.workspaces.rejectInvitation.call({ invitationId }),
     onSettled: settle,
   })
   const pending = accept.isPending || decline.isPending

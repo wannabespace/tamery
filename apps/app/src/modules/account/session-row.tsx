@@ -5,7 +5,7 @@ import { useMutation } from '@tanstack/react-query'
 import { formatDistanceToNow } from 'date-fns'
 import { toast } from 'sonner'
 
-import { orpc } from '~/lib/orpc'
+import { rpc } from '~/lib/rpc'
 
 import { ConfirmAction } from './confirm-action'
 
@@ -25,7 +25,7 @@ export const SessionRow = ({
   userAgent: string | null
 }) => {
   const { mutate: revoke, isPending } = useMutation(
-    orpc.account.revokeSession.mutationOptions({
+    rpc.account.revokeSession.mutationOptions({
       meta: { event: 'session_revoked' },
       onSuccess: () => {
         onRevoked()

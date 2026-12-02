@@ -1,4 +1,4 @@
-import { ORPCError } from '@orpc/client'
+import { Predicate } from 'effect'
 
 const attempts = new WeakMap<Error, { id: string; online: boolean }>()
 
@@ -10,7 +10,8 @@ export const failedAttempt = (error: Error) => {
   }
   const attempt = {
     id: crypto.randomUUID(),
-    online: navigator.onLine || error instanceof ORPCError,
+    online:
+      navigator.onLine || Predicate.hasProperty(error.constructor, 'status'),
   }
   attempts.set(error, attempt)
   return attempt

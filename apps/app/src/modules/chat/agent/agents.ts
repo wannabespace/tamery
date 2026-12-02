@@ -2,8 +2,8 @@ import type { AgentFamily } from '@tamery/shared/ai-provider'
 import { queryOptions, skipToken, useQuery } from '@tanstack/react-query'
 import { Effect } from 'effect'
 
-import { orpc } from '~/lib/orpc'
 import { queryClient } from '~/lib/query-client'
+import { rpc } from '~/lib/rpc'
 
 type Acp = NonNullable<typeof window.electron>['acp']
 
@@ -63,7 +63,7 @@ export const addAgent = Effect.fn(function* addAgent(
     return agents
   }
   yield* Effect.promise(() =>
-    orpc.account.aiProviders.add.call({
+    rpc.account.aiProviders.add.call({
       agentId: added.id,
       family,
       kind: 'agent',

@@ -3,12 +3,14 @@ import type { StatementVerdict } from '@tamery/ai/features'
 import type { AppUIMessage } from '@tamery/ai/message'
 import type { ChatTools } from '@tamery/ai/tools'
 import { getDialect } from '@tamery/shared/enums/connection-type'
+import { SilentFailures } from '@tamery/shared/rpc-client'
 import { safeStorage } from '@tamery/shared/safe-storage'
 import { omit } from '@tamery/shared/utils'
 import { Effect, Exit } from 'effect'
 import { createStore } from 'seitu'
 
 import { agentDatabase } from '~/core/agent/database'
+import { untilAborted } from '~/lib/abort'
 import { api } from '~/lib/api'
 import { posthog } from '~/lib/posthog'
 import { queryClient } from '~/lib/query-client'
@@ -99,11 +101,12 @@ export const autoApprove = Effect.fn(function* autoApprove({
   }
   const { additive, connection, kind } = write.value
   const verdict = yield* api.ai
-    .judgeStatement(
-      { chatId: chat.id, toolCallId },
-      { context: { silent: true }, signal }
+    .judgeStatement({ chatId: chat.id, toolCallId })
+    .pipe(
+      Effect.provideService(SilentFailures, true),
+      Effect.raceFirst(untilAborted(signal)),
+      Effect.catchCause(() => Effect.succeed(null))
     )
-    .pipe(Effect.catchCause(() => Effect.succeed(null)))
   verdicts.set(toolCallId, verdict)
   let outcome = verdict ? 'skip' : 'none'
   if (verdict?.autoRun) {

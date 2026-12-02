@@ -1,55 +1,43 @@
-import { ORPCError, ResponseError } from '@orpc/client'
 import {
   PROXY_ERROR_MESSAGE,
   SESSION_EXPIRED_MESSAGE,
   UNKNOWN_ERROR_MESSAGE,
 } from '@tamery/shared/constants'
-import { hasErrorCode } from '@tamery/shared/orpc-error'
+import { errorStatus } from '@tamery/shared/errors/http'
+import { Predicate } from 'effect'
 import { toast } from 'sonner'
 
 import { fullSignOut } from '~/lib/auth'
 import { isAuthLocation } from '~/lib/last-location'
 
 const getErrorMessage = (error: unknown) =>
-  (error instanceof ORPCError && error.message) ||
-  (error as Error)?.message ||
-  UNKNOWN_ERROR_MESSAGE
+  (error as Error)?.message || UNKNOWN_ERROR_MESSAGE
 
 export const isSessionExpiredError = (error: unknown) =>
-  (typeof error === 'object' &&
-    error !== null &&
-    'status' in error &&
-    error.status === 401) ||
-  hasErrorCode(error, 'UNAUTHORIZED')
+  (Predicate.hasProperty(error, 'status') && error.status === 401) ||
+  Predicate.isTagged(error, 'Unauthorized')
 
 export const isServerError = (error: unknown) =>
-  error instanceof ORPCError
-    ? !error.defined &&
-      (error.cause instanceof ResponseError
-        ? error.cause.response.status
-        : 500) >= 500
-    : typeof error === 'object' &&
-      error !== null &&
-      'status' in error &&
+  Predicate.hasProperty(error, '_tag')
+    ? errorStatus(error) >= 500
+    : Predicate.hasProperty(error, 'status') &&
       typeof error.status === 'number' &&
       error.status >= 500
 
-export const handleError = async (
-  error: unknown,
-  { context }: { context?: { silent?: boolean } } = {}
-) => {
+export const handleError = async (error: unknown) => {
   if (!error) {
     return
   }
 
   const shouldIgnoreError =
-    error instanceof Error
+    Predicate.isTagged(error, 'RpcClientError') ||
+    (error instanceof Error
       ? error.name === 'AbortError' ||
         error.message.includes('net::') ||
         error.message.toLowerCase().includes('failed to fetch') ||
         error.message.toLowerCase().includes('cannot parse response body') ||
         error.message.includes(PROXY_ERROR_MESSAGE)
-      : false
+      : false)
 
   if (shouldIgnoreError || (!navigator.onLine && isServerError(error))) {
     return
@@ -64,10 +52,6 @@ export const handleError = async (
       id: 'session-expired',
     })
     await fullSignOut()
-    return
-  }
-
-  if (context?.silent) {
     return
   }
 

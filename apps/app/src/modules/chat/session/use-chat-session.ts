@@ -16,8 +16,8 @@ import { useSubscription } from 'seitu/react'
 import { v7 } from 'uuid'
 
 import { useCollections } from '~/core/collections'
-import { orpc } from '~/lib/orpc'
 import { posthog } from '~/lib/posthog'
+import { rpc } from '~/lib/rpc'
 import { runtime } from '~/lib/runtime'
 
 import { autoApprove } from '../approval/auto-approval'
@@ -187,7 +187,7 @@ export const useChatSession = ({
 
   const halt = () => {
     chatToolRuns.stop(chatId)
-    return Promise.allSettled([orpc.ai.abortStream.call({ chatId }), stop()])
+    return Promise.allSettled([rpc.ai.abortStream.call({ chatId }), stop()])
   }
 
   const deliver = (message: Omit<QueuedMessage, 'id'>) =>

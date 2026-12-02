@@ -8,7 +8,7 @@ import { persistedCollectionOptions } from '@tanstack/browser-db-sqlite-persiste
 import { createCollection } from '@tanstack/react-db'
 import { Effect, Redacted, Stream } from 'effect'
 
-import { api, eventStream } from '~/lib/api'
+import { api } from '~/lib/api'
 import { persistence } from '~/lib/database'
 import type { BaseTable } from '~/lib/sync'
 import { PERSISTED_SCHEMA_VERSION, syncCollectionOptions } from '~/lib/sync'
@@ -62,7 +62,7 @@ export const createConnectionsCollection = (
   return createCollection(
     persistedCollectionOptions({
       ...syncCollectionOptions<Connection>({
-        events: eventStream(api.connections.events()).pipe(
+        events: api.connections.events().pipe(
           Stream.tap((message) =>
             Effect.sync(() => {
               if (message.type === 'delete') {
@@ -110,7 +110,7 @@ export const createConnectionsResourcesCollection = () =>
   createCollection(
     persistedCollectionOptions({
       ...syncCollectionOptions<ConnectionResource>({
-        events: eventStream(api.connectionsResources.events()),
+        events: api.connectionsResources.events(),
         getKey: (item) => item.id,
         id: 'connections-resources',
         mutations: {

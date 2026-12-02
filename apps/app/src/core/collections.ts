@@ -1,4 +1,3 @@
-import { ORPCError } from '@orpc/client'
 import { silently } from '@tamery/shared/utils'
 import type { OfflineExecutor } from '@tanstack/offline-transactions'
 import {
@@ -6,7 +5,7 @@ import {
   startOfflineExecutor,
 } from '@tanstack/offline-transactions'
 import { getRouteApi } from '@tanstack/react-router'
-import { Effect } from 'effect'
+import { Effect, Predicate } from 'effect'
 
 import { createConnectionStringsCollection } from '~/core/connection/connection-strings'
 import {
@@ -89,7 +88,9 @@ const init = () => {
                 }
                 return push(mutation).pipe(
                   Effect.mapError((failure) =>
-                    failure instanceof ORPCError && !isServerError(failure)
+                    Predicate.isError(failure) &&
+                    Predicate.hasProperty(failure, '_tag') &&
+                    !isServerError(failure)
                       ? new NonRetriableError(failure.message)
                       : failure
                   )

@@ -1,7 +1,7 @@
 import { persistedCollectionOptions } from '@tanstack/browser-db-sqlite-persistence'
 import { createCollection } from '@tanstack/react-db'
 
-import { api, eventStream } from '~/lib/api'
+import { api } from '~/lib/api'
 import { persistence } from '~/lib/database'
 import type { BaseTable } from '~/lib/sync'
 import { PERSISTED_SCHEMA_VERSION, syncCollectionOptions } from '~/lib/sync'
@@ -18,7 +18,7 @@ export const createSchemaNotesCollection = () =>
   createCollection(
     persistedCollectionOptions({
       ...syncCollectionOptions<SchemaNote>({
-        events: eventStream(api.schemaNotes.events()),
+        events: api.schemaNotes.events(),
         getKey: (item) => item.id,
         id: 'schema-notes',
         mutations: {

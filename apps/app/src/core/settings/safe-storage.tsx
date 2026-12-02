@@ -9,7 +9,7 @@ import { Dialog, DialogContent } from '@tamery/ui/components/dialog'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 
-import { orpc } from '~/lib/orpc'
+import { rpc } from '~/lib/rpc'
 
 import { SafeEntryForm } from './safe-entry-form'
 import { SafeEntryRow } from './safe-entry-row'
@@ -18,7 +18,7 @@ type Editing = { name: string | null } | null
 
 export const SafeStorageSettings = () => {
   const { data: entries } = useQuery(
-    orpc.account.safeEntries.list.queryOptions()
+    rpc.account.safeEntries.list.queryOptions()
   )
   const [editing, setEditing] = useState<Editing>(null)
   const [shown, setShown] = useState<Editing>(null)
