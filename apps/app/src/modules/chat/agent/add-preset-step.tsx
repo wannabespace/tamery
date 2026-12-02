@@ -30,10 +30,7 @@ export const AddPresetStep = ({
     },
     mutationFn: () =>
       Effect.runPromise(addAgent((acp) => acp.addPreset(preset.id), preset)),
-    onSuccess: async () => {
-      await refreshAi()
-      onAdded()
-    },
+    onSuccess: refreshAi,
   })
 
   return (
@@ -56,7 +53,11 @@ export const AddPresetStep = ({
         <DialogClose render={<Button type="button" variant="outline" />}>
           Cancel
         </DialogClose>
-        <Button autoFocus disabled={isPending} onClick={() => mutate()}>
+        <Button
+          autoFocus
+          disabled={isPending}
+          onClick={() => mutate(undefined, { onSuccess: onAdded })}
+        >
           <LoadingContent loading={isPending}>Add</LoadingContent>
         </Button>
       </DialogFooter>

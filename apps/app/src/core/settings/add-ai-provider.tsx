@@ -32,7 +32,7 @@ import { Spinner } from '@tamery/ui/components/spinner'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import type { ReactNode } from 'react'
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 
 import type { AiProvider } from '~/core/user/ai-providers'
 import { queryClient } from '~/lib/query-client'
@@ -147,7 +147,6 @@ export const AddProviderDialog = ({
   open: boolean
 }) => {
   const [choice, setChoice] = useState<Choice | null>(null)
-  const current = useRef<Choice | null>(null)
   const [search, setSearch] = useState('')
   const [highlighted, setHighlighted] = useState('')
   const reduceMotion = useReducedMotion()
@@ -172,15 +171,6 @@ export const AddProviderDialog = ({
     ...(canRecheck ? [CHECK_AGAIN] : []),
   ]
   const value = rows.includes(highlighted) ? highlighted : (rows[0] ?? '')
-  const show = (next: Choice | null) => {
-    current.current = next
-    setChoice(next)
-  }
-  const closeFrom = (launched: Choice) => () => {
-    if (current.current === launched) {
-      onClose()
-    }
-  }
   const rowRef = (name: string) => (name === value ? showRow : undefined)
 
   return (
@@ -193,7 +183,7 @@ export const AddProviderDialog = ({
         if (details.reason === 'escape-key' && (choice || search)) {
           details.cancel()
           if (choice) {
-            show(null)
+            setChoice(null)
           } else {
             setSearch('')
           }
@@ -203,7 +193,7 @@ export const AddProviderDialog = ({
       }}
       onOpenChangeComplete={(next) => {
         if (!next) {
-          show(null)
+          setChoice(null)
           setSearch('')
         }
       }}
@@ -232,18 +222,15 @@ export const AddProviderDialog = ({
           >
             {choice?.kind === 'agent' &&
               (choice.preset ? (
-                <AddPresetStep
-                  preset={choice.preset}
-                  onAdded={closeFrom(choice)}
-                />
+                <AddPresetStep preset={choice.preset} onAdded={onClose} />
               ) : (
-                <AddAgentForm onAdded={closeFrom(choice)} />
+                <AddAgentForm onAdded={onClose} />
               ))}
             {choice && choice.kind !== 'agent' && (
               <AiKeyForm
                 kind={choice.kind}
                 replaces={false}
-                onSaved={closeFrom(choice)}
+                onSaved={onClose}
               />
             )}
             {!choice && (
@@ -290,7 +277,7 @@ export const AddProviderDialog = ({
                                   ref={rowRef(item.name)}
                                   value={item.name}
                                   disabled={!!preset && (isPending || !!reason)}
-                                  onSelect={() => show(item.choice)}
+                                  onSelect={() => setChoice(item.choice)}
                                 >
                                   {item.icon}
                                   <span className="min-w-0 truncate">

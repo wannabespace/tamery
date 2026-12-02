@@ -65,13 +65,13 @@ export const AddAgentForm = ({ onAdded }: { onAdded: () => void }) => {
     onSuccess: async (agents) => {
       if (agents) {
         await refreshAi()
-        onAdded()
       }
     },
   })
   const form = useAppForm({
     defaultValues: { command: '', name: '' },
-    onSubmit: ({ value }) => mutate(value),
+    onSubmit: ({ value }) =>
+      mutate(value, { onSuccess: (agents) => agents && onAdded() }),
     validators: { onChange: schema, onMount: schema },
   })
 
