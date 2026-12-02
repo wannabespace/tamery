@@ -1,5 +1,4 @@
-import { beforeAll, beforeEach, expect, mock, test } from 'bun:test'
-import process from 'node:process'
+import { beforeEach, expect, mock, test } from 'bun:test'
 
 import { ConnectionType } from '@tamery/shared/enums/connection-type'
 import { ShareRefresh } from '@tamery/shared/enums/share-refresh'
@@ -22,19 +21,9 @@ import { eq } from 'drizzle-orm'
 import { Duration, Effect, Layer, ManagedRuntime, Redacted } from 'effect'
 import { RateLimiter } from 'effect/persistence'
 import { createPermix } from 'permix'
-import { Client } from 'pg'
 import { v7 } from 'uuid'
 
-const DATABASE_URL =
-  process.env.TEST_DATABASE_URL ??
-  'postgres://postgres:postgres@localhost:5432/tamery_test'
-
-Object.assign(process.env, {
-  DATABASE_URL,
-  ENCRYPTION_SECRET: 'test-encryption-secret-of-32-chars',
-  NODE_ENV: 'test',
-  USER_KEY_SECRET: 'test-user-key-secret-of-32-chars',
-})
+import '~/test-database'
 
 const allow = () => Effect.succeed({} as RateLimiter.ConsumeResult)
 const refuse = () =>
@@ -53,22 +42,6 @@ const consume =
     () => Effect.Effect<RateLimiter.ConsumeResult, RateLimiter.RateLimiterError>
   >(allow)
 
-const database = new URL(DATABASE_URL)
-const admin = new Client({
-  connectionString: Object.assign(new URL(DATABASE_URL), {
-    pathname: '/postgres',
-  }).href,
-})
-await admin.connect()
-const { rowCount } = await admin.query(
-  'SELECT 1 FROM pg_database WHERE datname = $1',
-  [database.pathname.slice(1)]
-)
-if (!rowCount) {
-  await admin.query(`CREATE DATABASE "${database.pathname.slice(1)}"`)
-}
-await admin.end()
-
 const { db } = await import('@tamery/db')
 const {
   connections,
@@ -80,7 +53,6 @@ const {
   workspaces,
 } = await import('@tamery/db/schema')
 const { encrypt } = await import('@tamery/shared/crypto-node')
-const { migrate } = await import('drizzle-orm/node-postgres/migrator')
 const { workspacesLayer } = await import('~/modules/workspaces')
 const { permissions } = await import('~/orpc/permissions')
 const { BackgroundWork } = await import('~/platform/background')
@@ -117,15 +89,6 @@ const onFreePlan = Effect.provideService(
     getPermissions({ hasAiProvider: false, subscription: null })
   )
 )
-
-beforeAll(async () => {
-  await migrate(db, {
-    migrationsFolder: new URL(
-      '../../../../packages/db/migrations',
-      import.meta.url
-    ).pathname,
-  })
-})
 
 let userId = ''
 let workspaceId = ''
