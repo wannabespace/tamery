@@ -2,11 +2,14 @@ import { NodeRedis } from '@effect/platform-node'
 import { redisSubscriber } from '@tamery/ai/redis-subscriber'
 import { runInBackground } from '@tamery/shared/background'
 import { Output } from '@tamery/shared/rpc'
-import { Context, Effect, Layer, Queue, Schema, Stream } from 'effect'
+import { Context, Effect, Layer, Option, Queue, Schema, Stream } from 'effect'
 
 const codec = Schema.toCodecJson(Output<object>())
 const encode = Schema.encodeSync(codec)
-const decode = Schema.decodeUnknownSync(codec)
+const decode = Schema.decodeUnknownOption(Schema.fromJsonString(codec))
+
+// WARN(race): A subscriber that stops reading keeps only the newest events, so a stalled stream cannot grow memory until it closes.
+const SUBSCRIBER_BUFFER = 1024
 
 const connected = async (client: {
   isOpen: boolean
@@ -32,9 +35,20 @@ const make = Effect.gen(function* makePublisher() {
       event: string
     ) {
       const channel = `${prefix}${event}`
-      const queue = yield* Queue.unbounded<T>()
+      const queue = yield* Queue.sliding<T>(SUBSCRIBER_BUFFER)
+      const context = yield* Effect.context<never>()
+      // WARN(engine): Runs inside the shared Redis subscriber, where a throw would break every other channel's delivery.
       const listener = (message: string) => {
-        Queue.offerUnsafe(queue, decode(JSON.parse(message)) as T)
+        const payload = decode(message)
+        if (Option.isSome(payload)) {
+          Queue.offerUnsafe(queue, payload.value as T)
+          return
+        }
+        Effect.runForkWith(context)(
+          Effect.logError('Unreadable publisher message').pipe(
+            Effect.annotateLogs({ channel })
+          )
+        )
       }
       yield* Effect.acquireRelease(
         Effect.promise(async () => {

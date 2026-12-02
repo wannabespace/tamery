@@ -17,7 +17,7 @@ export { createSyncOutputSchema, createSyncPublisher } from './sync-publisher'
 export const createSync = <
   O extends z.ZodType<{ type: 'insert' | 'update' | 'delete' }[]>,
 >(
-  _output: O,
+  output: O,
   queries: (
     db: Db['Service'],
     userId: string
@@ -31,11 +31,14 @@ export const createSync = <
       queries: queries(db, user.id),
     })
 
-    return [
-      ...updatedItems.map((value) => ({ type: 'update', value })),
-      ...newItems.map((value) => ({ type: 'insert', value })),
-      ...missingIds.map((key) => ({ key, type: 'delete' })),
-    ] as z.output<O>
+    // WARN(security): Parsing strips every column the schema does not list, a second guard after the query's own columns.
+    return yield* Effect.sync(() =>
+      output.parse([
+        ...updatedItems.map((value) => ({ type: 'update', value })),
+        ...newItems.map((value) => ({ type: 'insert', value })),
+        ...missingIds.map((key) => ({ key, type: 'delete' })),
+      ])
+    )
   })
 
 export const createUserScopedSync = <

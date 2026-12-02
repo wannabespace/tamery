@@ -5,10 +5,10 @@ import { DictationNotSupported } from '@tamery/shared/errors/chat'
 import { BadRequest, InternalError } from '@tamery/shared/errors/http'
 import { Effect, Option } from 'effect'
 
+import { withAbortSignal } from '~/lib/abort-signal'
 import { CurrentSession, Payer } from '~/rpc/context'
 
 import type { AiTranscribePayload } from '../../rpcs'
-import { withAbortSignal } from './abort-signal'
 
 export const transcribe = Effect.fn('ai.transcribe')(function* transcribe(
   input: typeof AiTranscribePayload.Type

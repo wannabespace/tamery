@@ -3,11 +3,11 @@ import { AiFeature } from '@tamery/ai/usage'
 import { AiRequestFailed } from '@tamery/shared/errors/ai'
 import { Effect } from 'effect'
 
+import { withAbortSignal } from '~/lib/abort-signal'
 import { AiUsage } from '~/modules/billing'
 import { CurrentSession, RequestInfo } from '~/rpc/context'
 import { rateLimit } from '~/rpc/rate-limit'
 
-import { withAbortSignal } from '../../abort-signal'
 import { providerFailed } from '../../provider-failed'
 import type { DiagnoseConnectionPayload } from '../../rpcs'
 

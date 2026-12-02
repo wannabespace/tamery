@@ -41,6 +41,7 @@ import {
   Auth,
   PaidAi,
   RequestLog,
+  RateLimit,
   RequiredPermission,
 } from '../../rpc/middleware'
 import { SyncPayload } from '../../rpc/schemas'
@@ -288,7 +289,12 @@ export const ChatRpcs = RpcGroup.make(
   })
     .middleware(PaidAi)
     .middleware(AiPermissions)
-    .annotate(RequiredPermission, 'ai.chat.use'),
+    .annotate(RequiredPermission, 'ai.chat.use')
+    .annotate(RateLimit, {
+      key: 'ai-judge-statement',
+      limit: 120,
+      window: '1 hour',
+    }),
   Rpc.make('ai.models', {
     payload: AiModelsPayload,
     success: Output<Handled<typeof ai.models>>(),

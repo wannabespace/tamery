@@ -17,9 +17,8 @@ const toDesktopBuild = Schema.fromJsonString(
   })
 )
 
-// WARN(contract): oRPC's error body, which ToDesktop's delivery log shows.
-const errorResponse = (status: number, code: string, message: string) =>
-  Response.json({ json: { code, defined: true, message, status } }, { status })
+const errorResponse = (status: number, message: string) =>
+  new Response(message, { status })
 
 const verifyWebhookSignature = (
   requestBody: string,
@@ -41,36 +40,24 @@ export const todesktopWebhook = Effect.fn(function* todesktopWebhook(
   const webhookSecret = config.TODESKTOP_WEBHOOK_SECRET
 
   if (!webhookSecret) {
-    return errorResponse(
-      500,
-      'INTERNAL_SERVER_ERROR',
-      'TODESKTOP_WEBHOOK_SECRET is not set'
-    )
+    return errorResponse(500, 'TODESKTOP_WEBHOOK_SECRET is not set')
   }
 
   if (!config.GITHUB_TOKEN) {
-    return errorResponse(
-      500,
-      'INTERNAL_SERVER_ERROR',
-      'GITHUB_TOKEN is not set'
-    )
+    return errorResponse(500, 'GITHUB_TOKEN is not set')
   }
 
   const rawBody = yield* Effect.promise(() => request.text())
   const signature = request.headers.get('X-ToDesktop-HMAC-SHA256')
 
   if (!signature) {
-    return errorResponse(
-      401,
-      'UNAUTHORIZED',
-      'Missing X-ToDesktop-HMAC-SHA256 header'
-    )
+    return errorResponse(401, 'Missing X-ToDesktop-HMAC-SHA256 header')
   }
 
   if (
     !verifyWebhookSignature(rawBody, signature, Redacted.value(webhookSecret))
   ) {
-    return errorResponse(401, 'UNAUTHORIZED', 'Invalid webhook signature')
+    return errorResponse(401, 'Invalid webhook signature')
   }
 
   return yield* Effect.gen(function* draftRelease() {
@@ -97,7 +84,6 @@ export const todesktopWebhook = Effect.fn(function* todesktopWebhook(
       return Effect.succeed(
         errorResponse(
           500,
-          'INTERNAL_SERVER_ERROR',
           error instanceof Error ? error.message : String(error)
         )
       )

@@ -3,9 +3,9 @@ import { AiFeature } from '@tamery/ai/usage'
 import { AiRequestFailed } from '@tamery/shared/errors/ai'
 import { Effect } from 'effect'
 
+import { withAbortSignal } from '~/lib/abort-signal'
 import { CurrentSession, Payer } from '~/rpc/context'
 
-import { withAbortSignal } from '../../abort-signal'
 import { providerFailed } from '../../provider-failed'
 import type { FixQueryPayload } from '../../rpcs'
 

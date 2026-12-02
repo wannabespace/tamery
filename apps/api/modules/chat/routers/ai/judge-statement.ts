@@ -9,13 +9,12 @@ import { safeStorage } from '@tamery/shared/safe-storage'
 import { additiveOnly, dialects } from '@tamery/sql'
 import { Effect, Option, Schedule } from 'effect'
 
+import { withAbortSignal } from '~/lib/abort-signal'
 import { CurrentSession, Payer } from '~/rpc/context'
-import { rateLimit } from '~/rpc/rate-limit'
 
 import { ChatPersist } from '../../persist'
 import type { ToolCallPayload } from '../../rpcs'
 import { ChatSession } from '../../session'
-import { withAbortSignal } from './abort-signal'
 
 const storedCallPoll = Schedule.spaced(250).pipe(
   Schedule.upTo({ duration: 10_000 })
@@ -39,11 +38,6 @@ const pendingExecute = (messages: AppUIMessage[], toolCallId: string) => {
 export const judgeStatement = Effect.fn('ai.judgeStatement')(
   function* judgeStatement(input: typeof ToolCallPayload.Type) {
     const { user } = yield* CurrentSession
-    yield* rateLimit({
-      key: `ai-judge-statement:${user.id}`,
-      limit: 120,
-      window: '1 hour',
-    })
     const payer = yield* Payer
     const chatSession = yield* ChatSession
     const chat = yield* chatSession.owned(input.chatId, user.id)

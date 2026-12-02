@@ -18,13 +18,8 @@ const SUBSCRIPTION_EVENTS = new Set<StripeClient.Event.Type>([
   'customer.subscription.updated',
 ])
 
-// WARN(contract): oRPC's error body, which Stripe's delivery log shows.
-const errorResponse = (
-  status: number,
-  code: string,
-  message: string,
-  defined = true
-) => Response.json({ json: { code, defined, message, status } }, { status })
+const errorResponse = (status: number, message: string) =>
+  new Response(message, { status })
 
 const isTamerySubscription = Effect.fn(function* isTamerySubscription(
   subscription: StripeClient.Subscription
@@ -60,7 +55,7 @@ const handleEvent = Effect.fn(function* handleEvent(
       : null
 
   if (!(subscription || CREDIT_PAYMENT_EVENTS.has(event.type))) {
-    return errorResponse(400, 'BAD_REQUEST', 'Stripe event not found')
+    return errorResponse(400, 'Stripe event not found')
   }
 
   return yield* Effect.gen(function* handle() {
@@ -77,7 +72,7 @@ const handleEvent = Effect.fn(function* handleEvent(
 
     yield* sync
   }).pipe(
-    Effect.as(Response.json({ json: true })),
+    Effect.as(new Response()),
     Effect.catchCause((cause) => {
       const error = Cause.squash(cause)
       return Effect.logError('Stripe event failed').pipe(
@@ -87,7 +82,6 @@ const handleEvent = Effect.fn(function* handleEvent(
         Effect.as(
           errorResponse(
             500,
-            'INTERNAL_SERVER_ERROR',
             error instanceof Error ? error.message : 'Unknown error'
           )
         )
@@ -101,7 +95,7 @@ export const stripeWebhook = Effect.fn(
     const verified = yield* validateRequest(request)
 
     if (!verified) {
-      return errorResponse(401, 'UNAUTHORIZED', 'Invalid Stripe signature')
+      return errorResponse(401, 'Invalid Stripe signature')
     }
 
     const { client, event } = verified
@@ -115,13 +109,6 @@ export const stripeWebhook = Effect.fn(
     )
   },
   Effect.catchCause(() =>
-    Effect.succeed(
-      errorResponse(
-        500,
-        'INTERNAL_SERVER_ERROR',
-        'An unexpected error occurred',
-        false
-      )
-    )
+    Effect.succeed(errorResponse(500, 'An unexpected error occurred'))
   )
 )

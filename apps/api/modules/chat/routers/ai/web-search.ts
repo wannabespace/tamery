@@ -4,11 +4,11 @@ import { WebSearchNotSupported } from '@tamery/shared/errors/chat'
 import { InternalError, NotFound } from '@tamery/shared/errors/http'
 import { Effect, Option } from 'effect'
 
+import { withAbortSignal } from '~/lib/abort-signal'
 import { CurrentSession, Payer } from '~/rpc/context'
 
 import type { AiWebSearchPayload } from '../../rpcs'
 import { ChatSession } from '../../session'
-import { withAbortSignal } from './abort-signal'
 
 export const webSearch = Effect.fn('ai.webSearch')(function* webSearch(
   input: typeof AiWebSearchPayload.Type
