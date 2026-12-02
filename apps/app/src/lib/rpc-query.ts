@@ -59,7 +59,7 @@ export type RpcQueryTree<T> = {
       : R extends Stream.Stream<infer A, unknown, never>
         ? StreamUtils<I, A>
         : never
-    : RpcQueryTree<T[K]>
+    : RpcQueryTree<T[K]> & { key: () => QueryKey }
 }
 
 const quiet = (options?: CallOptions) =>
@@ -93,7 +93,12 @@ const nest = <T>(target: unknown, prefix: string, path: readonly string[]): T =>
             return (input: unknown, options?: CallOptions) => {
               const result = (leaf as (input: unknown) => unknown)(input)
               return Effect.isEffect(result)
-                ? runRpc(result.pipe(quiet(options)), options)
+                ? runRpc(
+                    (result as Effect.Effect<unknown, unknown>).pipe(
+                      quiet(options)
+                    ),
+                    options
+                  )
                 : Promise.resolve(
                     Stream.toAsyncIterable(
                       (result as Stream.Stream<unknown, unknown>).pipe(

@@ -26,14 +26,14 @@ import {
   subscriptionsQueryOptions,
   useSubscription,
 } from '~/core/user/use-subscription'
-import type { ORPCOutputs } from '~/lib/orpc'
-import { orpc } from '~/lib/orpc'
 import { posthog } from '~/lib/posthog'
+import type { RpcOutputs } from '~/lib/rpc'
+import { rpc } from '~/lib/rpc'
 
 import { openStripe, stripeReturnUrl } from './stripe'
 import { TeamSeats } from './team-seats'
 
-type Subscription = ORPCOutputs['account']['subscription']['list'][number]
+type Subscription = RpcOutputs['account']['subscription']['list'][number]
 type OwnSubscription = Extract<Subscription, { isOwner: true }>
 
 const formatCurrency = (amount: number) =>
@@ -86,7 +86,7 @@ export const Plan = () => {
   const [isYearly, setIsYearly] = useState(false)
   const upgrade = useMutation({
     mutationFn: (plan: SubscriptionPlan) =>
-      orpc.account.subscription.upgrade.call({
+      rpc.account.subscription.upgrade.call({
         cancelUrl: stripeReturnUrl('account'),
         isYearly,
         plan,
@@ -102,7 +102,7 @@ export const Plan = () => {
   })
   const portal = useMutation({
     mutationFn: (intent: 'change_seats' | 'manage' | 'switch_to_team') =>
-      orpc.account.subscription.billingPortal.call({
+      rpc.account.subscription.billingPortal.call({
         changePlan: intent !== 'manage',
         returnUrl: stripeReturnUrl('account'),
       }),

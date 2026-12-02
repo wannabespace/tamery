@@ -14,9 +14,9 @@ import { resourceEnumsQueryOptions } from '~/core/queries/enums/list'
 import { schemaNotes } from '~/core/schema-notes/notes'
 import { checkOrUpgrade, usePermissions } from '~/core/user/permissions'
 import { usageQueryOptions } from '~/core/user/usage'
-import { orpc } from '~/lib/orpc'
 import { posthog } from '~/lib/posthog'
 import { queryClient } from '~/lib/query-client'
+import { rpc } from '~/lib/rpc'
 import { runtime } from '~/lib/runtime'
 import { useIsOnline } from '~/store'
 import { plural } from '~/utils/plural'
@@ -101,7 +101,7 @@ export const useFilterAi = ({
       sent: Pick<ReturnType<typeof store.get>, 'filters' | 'orderBy'>
     }) => {
       requestRef.current = new AbortController()
-      return orpc.ai.filters.call(
+      return rpc.ai.filters.call(
         {
           context: await runtime.runPromise(
             schemaNotes.inContext(context, connectionResource.id)

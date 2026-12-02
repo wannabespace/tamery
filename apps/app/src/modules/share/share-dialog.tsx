@@ -18,7 +18,7 @@ import {
 import { useIsMutating } from '@tanstack/react-query'
 import { useState } from 'react'
 
-import { orpc } from '~/lib/orpc'
+import { rpc } from '~/lib/rpc'
 import { sharesUrl } from '~/lib/urls'
 
 import { ShareLinkField } from './share-link'
@@ -38,8 +38,7 @@ const ShareDialogBody = ({
   const [linkId, setLinkId] = useState<string | null>(
     () => shares.find((entry) => sameShareView(entry.view, view))?.id ?? null
   )
-  const saving =
-    useIsMutating({ mutationKey: orpc.shares.save.mutationKey() }) > 0
+  const saving = useIsMutating({ mutationKey: rpc.shares.save.key() }) > 0
   const share = shares.find(({ id }) => id === linkId) ?? null
   const linkItems = [
     ...shares.map(({ id, name }) => ({ label: name, value: id })),

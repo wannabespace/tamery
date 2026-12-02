@@ -1,3 +1,3 @@
-import { orpc } from '~/lib/orpc'
+import { rpc } from '~/lib/rpc'
 
-export const usageQueryOptions = orpc.usage.get.queryOptions()
+export const usageQueryOptions = rpc.usage.get.queryOptions()

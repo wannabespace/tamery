@@ -22,7 +22,7 @@ import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 import { z } from 'zod'
 
-import { orpc } from '~/lib/orpc'
+import { rpc } from '~/lib/rpc'
 
 import { formatDollars } from './format-dollars'
 import { openStripe, stripeReturnUrl } from './stripe'
@@ -56,7 +56,7 @@ export const AddCreditsDialog = ({
   const { isPending, mutate: checkout } = useMutation({
     meta: { event: 'ai_credits_checkout_started' },
     mutationFn: (dollars: number) =>
-      orpc.account.credits.topUp.call({
+      rpc.account.credits.topUp.call({
         amount: dollars,
         cancelUrl: stripeReturnUrl('ai'),
         successUrl: stripeReturnUrl('ai'),

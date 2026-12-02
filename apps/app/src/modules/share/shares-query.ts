@@ -1,9 +1,9 @@
-import type { ORPCOutputs } from '~/lib/orpc'
-import { orpc } from '~/lib/orpc'
+import type { RpcOutputs } from '~/lib/rpc'
+import { rpc } from '~/lib/rpc'
 
-export type Share = ORPCOutputs['shares']['list'][number]
+export type Share = RpcOutputs['shares']['list'][number]
 
-export const sharesQueryOptions = orpc.shares.list.queryOptions({
+export const sharesQueryOptions = rpc.shares.list.queryOptions({
   networkMode: 'online',
   staleTime: 0,
   throwOnError: false,

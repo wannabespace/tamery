@@ -6,7 +6,7 @@ import type {
 import { persistedCollectionOptions } from '@tanstack/browser-db-sqlite-persistence'
 import { createCollection } from '@tanstack/react-db'
 
-import { api, eventStream } from '~/lib/api'
+import { api } from '~/lib/api'
 import { persistence } from '~/lib/database'
 import type { BaseTable } from '~/lib/sync'
 import { PERSISTED_SCHEMA_VERSION, syncCollectionOptions } from '~/lib/sync'
@@ -36,7 +36,7 @@ export const createChatsCollection = () =>
   createCollection(
     persistedCollectionOptions({
       ...syncCollectionOptions<Chat>({
-        events: eventStream(api.chats.events()),
+        events: api.chats.events(),
         getKey: (item) => item.id,
         id: 'chats',
         mutations: {
@@ -55,7 +55,7 @@ export const createChatsMessagesCollection = () =>
   createCollection(
     persistedCollectionOptions({
       ...syncCollectionOptions<ChatMessage>({
-        events: eventStream(api.chatsMessages.events()),
+        events: api.chatsMessages.events(),
         getKey: (item) => item.id,
         id: 'chatsMessages',
         sync: (rows) => api.chatsMessages.sync(rows),
@@ -69,7 +69,7 @@ export const createChatsMessagesPartsCollection = () =>
   createCollection(
     persistedCollectionOptions({
       ...syncCollectionOptions<ChatMessagePart>({
-        events: eventStream(api.chatsMessagesParts.events()),
+        events: api.chatsMessagesParts.events(),
         getKey: (item) => item.id,
         id: 'chatsMessagesParts',
         sync: (rows) => api.chatsMessagesParts.sync(rows),

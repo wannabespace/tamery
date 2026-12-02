@@ -18,8 +18,8 @@ import {
   aiProvidersQueryOptions,
   hasOwnAiProvider,
 } from '~/core/user/ai-providers'
-import { orpc } from '~/lib/orpc'
 import { queryClient } from '~/lib/query-client'
+import { rpc } from '~/lib/rpc'
 import { agentsQuery } from '~/modules/chat/agent/agents'
 
 import { AddProviderDialog, providerChoices } from './add-ai-provider'
@@ -68,7 +68,7 @@ export const ProvidersSettings = () => {
     model: string | null
   } | null>(null)
   const reorder = useMutation({
-    ...orpc.account.aiProviders.reorder.mutationOptions(),
+    ...rpc.account.aiProviders.reorder.mutationOptions(),
     meta: { event: 'ai_providers_reordered' },
     onMutate: async ({ ids }) => {
       await queryClient.cancelQueries({
@@ -86,7 +86,7 @@ export const ProvidersSettings = () => {
   const link = useMutation({
     meta: { event: 'acp_agent_linked' },
     mutationFn: ({ args, command, id, name }: (typeof agents)[number]) =>
-      orpc.account.aiProviders.add.call({
+      rpc.account.aiProviders.add.call({
         agentId: id,
         family: getAgentFamily([command, ...args]),
         kind: 'agent',

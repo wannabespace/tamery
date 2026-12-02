@@ -5,8 +5,8 @@ import { removeTabs } from '~/core/tabs/actions'
 import { tabPath } from '~/core/tabs/ids'
 import type { AiProvider } from '~/core/user/ai-providers'
 import { history } from '~/lib/last-location'
-import { orpc } from '~/lib/orpc'
 import { posthog } from '~/lib/posthog'
+import { rpc } from '~/lib/rpc'
 
 import { getChatInstance } from '../session/chat-instance'
 import {
@@ -39,7 +39,7 @@ export const chatActions = {
     const { chatsCollection } = getCollections()
     if (chatsCollection.has(chatId)) {
       chatToolRuns.stop(chatId)
-      void orpc.ai.abortStream.call({ chatId })
+      void rpc.ai.abortStream.call({ chatId })
       void getChatInstance({ chatId, connectionResourceId: resourceId }).stop()
       mutateOffline(() => chatsCollection.delete(chatId))
     }

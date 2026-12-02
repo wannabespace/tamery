@@ -2,8 +2,8 @@ import { DICTATION } from '@tamery/ai/limits'
 import { useMutation } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 
-import { orpc } from '~/lib/orpc'
 import { posthog } from '~/lib/posthog'
+import { rpc } from '~/lib/rpc'
 
 import type { ComposerNotice } from './recorder'
 import { createRecorder } from './recorder'
@@ -58,12 +58,12 @@ const toWav = async (recording: Blob) => {
       true
     )
   }
-  return new File([view], 'dictation.wav', { type: 'audio/wav' })
+  return new Uint8Array(view.buffer)
 }
 
 const transcribeRecording = async (recording: Blob) => {
   const audio = await toWav(recording)
-  return audio ? orpc.ai.transcribe.call({ audio }) : ''
+  return audio ? rpc.ai.transcribe.call({ audio }) : ''
 }
 
 // WARN(contract): The recorder keeps the first render's callbacks, so they may only call state setters and refs.

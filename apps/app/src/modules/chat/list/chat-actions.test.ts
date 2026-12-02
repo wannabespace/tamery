@@ -26,8 +26,8 @@ mock.module('../stores', () => ({
 mock.module('../tools/chat-tools', () => ({
   chatToolRuns: { stop: (chatId: string) => stopped.push(`tools:${chatId}`) },
 }))
-mock.module('~/lib/orpc', () => ({
-  orpc: {
+mock.module('~/lib/rpc', () => ({
+  rpc: {
     ai: {
       abortStream: {
         call: ({ chatId }: { chatId: string }) =>

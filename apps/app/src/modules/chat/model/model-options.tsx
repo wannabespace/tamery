@@ -18,7 +18,7 @@ import type { ReactNode, RefObject } from 'react'
 import { useId } from 'react'
 
 import type { AiProvider } from '~/core/user/ai-providers'
-import type { ORPCOutputs } from '~/lib/orpc'
+import type { RpcOutputs } from '~/lib/rpc'
 
 import { agentLimitsQuery } from '../agent/agents'
 import type { ChatModelOptions } from '../stores'
@@ -83,7 +83,7 @@ export const ModelOptions = ({
   efforts: readonly ChatEffort[]
   options: Required<ChatModelOptions>
   pinned: AiProvider | undefined
-  price: ORPCOutputs['ai']['models']['models'][number]['price']
+  price: RpcOutputs['ai']['models']['models'][number]['price']
   onChange: (option: ChatModelOptions) => void
   onLeave: () => void
   onPin: (provider: AiProvider | null) => void

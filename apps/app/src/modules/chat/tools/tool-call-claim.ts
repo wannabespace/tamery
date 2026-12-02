@@ -2,6 +2,7 @@ import type { Chat } from '@ai-sdk/react'
 import type { AppUIMessage } from '@tamery/ai/message'
 import type { ChatTools } from '@tamery/ai/tools'
 import { RESUMABLE_TOOLS } from '@tamery/ai/tools'
+import { SilentFailures } from '@tamery/shared/rpc-client'
 import { getToolName, isToolUIPart } from 'ai'
 import { Effect } from 'effect'
 import { createStore } from 'seitu'
@@ -46,10 +47,15 @@ const requestClaim = (
   toolName: string,
   byUser = false
 ) =>
-  api.ai.claimToolCall(
-    { byUser, chatId, toolCallId, toolName, windowId: WINDOW_ID },
-    { context: { silent: true } }
-  )
+  api.ai
+    .claimToolCall({
+      byUser,
+      chatId,
+      toolCallId,
+      toolName,
+      windowId: WINDOW_ID,
+    })
+    .pipe(Effect.provideService(SilentFailures, true))
 
 export const onHeldCall = (
   chat: Chat<AppUIMessage>,

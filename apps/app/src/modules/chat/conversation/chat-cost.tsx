@@ -1,14 +1,14 @@
 import { Spinner } from '@tamery/ui/components/spinner'
 import { useQuery } from '@tanstack/react-query'
 
-import { orpc } from '~/lib/orpc'
+import { rpc } from '~/lib/rpc'
 
 const formatCost = (usd: number) =>
   usd < 0.01 && usd > 0 ? '< $0.01' : `$${usd.toFixed(2)}`
 
 export const ChatCost = ({ chatId }: { chatId: string }) => {
   const { data: cost, isError } = useQuery(
-    orpc.ai.chatCost.queryOptions({ input: { chatId }, staleTime: 0 })
+    rpc.ai.chatCost.queryOptions({ input: { chatId }, staleTime: 0 })
   )
   return (
     <div className="flex items-baseline justify-between">

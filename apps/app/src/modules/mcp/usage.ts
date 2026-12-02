@@ -6,9 +6,9 @@ import { createStore } from 'seitu'
 
 import { permix } from '~/core/user/permissions'
 import { usageQueryOptions } from '~/core/user/usage'
-import { orpc } from '~/lib/orpc'
 import { posthog } from '~/lib/posthog'
 import { queryClient } from '~/lib/query-client'
+import { rpc } from '~/lib/rpc'
 
 export const limitDialog = createStore({ open: false })
 
@@ -41,7 +41,7 @@ export const recordQuery = () =>
     if (permix.check('mcp.unlimited')) {
       return
     }
-    const mcp = await orpc.usage.record.call(
+    const mcp = await rpc.usage.record.call(
       { feature: 'mcp' },
       { context: { silent: true } }
     )

@@ -1,6 +1,5 @@
 import { Alert02Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { hasErrorCode } from '@tamery/shared/orpc-error'
 import {
   Alert,
   AlertDescription,
@@ -8,7 +7,7 @@ import {
   AlertTitle,
 } from '@tamery/ui/components/alert'
 import { Button } from '@tamery/ui/components/button'
-import { Effect } from 'effect'
+import { Effect, Predicate } from 'effect'
 import { useEffect, useEffectEvent, useRef } from 'react'
 import { useSubscription } from 'seitu/react'
 
@@ -83,7 +82,7 @@ export const ChatError = ({
       Effect.runSync(chatActions.pinProvider(chatId, null))
       onRetry()
     })
-  const isSpent = hasErrorCode(error, 'AI_BUDGET_SPENT')
+  const isSpent = Predicate.isTagged(error, 'AiBudgetSpent')
   const isPaidFor =
     isSpent &&
     aiProviders.some(
@@ -113,7 +112,9 @@ export const ChatError = ({
       )
     )
   }
-  const isUnavailable = hasErrorCode(error, 'MODEL_UNAVAILABLE')
+  const isUnavailable =
+    Predicate.isTagged(error, 'ModelUnavailable') ||
+    Predicate.isTagged(error, 'PinnedProviderUnavailable')
   return (
     <div className="shrink-0 px-3">
       <Alert variant="error">

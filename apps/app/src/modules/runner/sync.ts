@@ -1,7 +1,7 @@
 import { persistedCollectionOptions } from '@tanstack/browser-db-sqlite-persistence'
 import { createCollection } from '@tanstack/react-db'
 
-import { api, eventStream } from '~/lib/api'
+import { api } from '~/lib/api'
 import { persistence } from '~/lib/database'
 import type { BaseTable } from '~/lib/sync'
 import { PERSISTED_SCHEMA_VERSION, syncCollectionOptions } from '~/lib/sync'
@@ -16,7 +16,7 @@ export const createQueriesCollection = () =>
   createCollection(
     persistedCollectionOptions({
       ...syncCollectionOptions<Query>({
-        events: eventStream(api.queries.events()),
+        events: api.queries.events(),
         getKey: (item) => item.id,
         id: 'queries',
         mutations: {

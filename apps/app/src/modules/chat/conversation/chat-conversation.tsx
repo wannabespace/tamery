@@ -21,8 +21,8 @@ import { motion, useAnimate, useReducedMotion } from 'motion/react'
 import type { ReactNode } from 'react'
 import { toast } from 'sonner'
 
-import { orpc } from '~/lib/orpc'
 import { posthog } from '~/lib/posthog'
+import { rpc } from '~/lib/rpc'
 import { plural } from '~/utils/plural'
 
 import { CHAT_COLUMN } from '../chat-column'
@@ -91,7 +91,7 @@ export const ChatConversation = ({
   }
   const compact = useMutation({
     mutationFn: (_from: 'command' | 'meter') =>
-      orpc.ai.compact.call(
+      rpc.ai.compact.call(
         { chatId: session.chatId },
         { context: { silent: true } }
       ),

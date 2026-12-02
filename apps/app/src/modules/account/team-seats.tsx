@@ -10,7 +10,7 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 
 import { authClient } from '~/lib/auth'
-import { orpc } from '~/lib/orpc'
+import { rpc } from '~/lib/rpc'
 
 import { ConfirmAction } from './confirm-action'
 
@@ -35,7 +35,7 @@ export const TeamSeats = ({
     isError,
     refetch,
   } = useQuery(
-    orpc.account.subscription.seats.list.queryOptions({
+    rpc.account.subscription.seats.list.queryOptions({
       refetchOnWindowFocus: 'always',
       staleTime: 0,
       throwOnError: false,
@@ -44,7 +44,7 @@ export const TeamSeats = ({
   const [email, setEmail] = useState('')
 
   const { mutate: assign, isPending: isAssigning } = useMutation(
-    orpc.account.subscription.seats.add.mutationOptions({
+    rpc.account.subscription.seats.add.mutationOptions({
       meta: { event: 'team_seat_assigned' },
       onSettled: () => refetch(),
       onSuccess: ({ alreadyAssigned, emailed }) => {
@@ -66,7 +66,7 @@ export const TeamSeats = ({
     isPending: isRemoving,
     variables: removing,
   } = useMutation(
-    orpc.account.subscription.seats.remove.mutationOptions({
+    rpc.account.subscription.seats.remove.mutationOptions({
       meta: { event: 'team_seat_removed' },
       onSettled: () => refetch(),
     })

@@ -1,15 +1,15 @@
 import { servesModel } from '@tamery/ai/models/settings'
-import { hasErrorCode } from '@tamery/shared/orpc-error'
 import { useQuery } from '@tanstack/react-query'
+import { Predicate } from 'effect'
 
 import { useIsSignedIn } from '~/lib/auth'
-import type { ORPCOutputs } from '~/lib/orpc'
-import { orpc } from '~/lib/orpc'
+import type { RpcOutputs } from '~/lib/rpc'
+import { rpc } from '~/lib/rpc'
 
-export type AiProvider = ORPCOutputs['account']['aiProviders']['list'][number]
+export type AiProvider = RpcOutputs['account']['aiProviders']['list'][number]
 
 export const aiProvidersQueryOptions =
-  orpc.account.aiProviders.list.queryOptions()
+  rpc.account.aiProviders.list.queryOptions()
 
 export const hasOwnAiProvider = (providers: AiProvider[]) =>
   providers.some(({ enabled, kind }) => enabled && kind !== 'tamery')
@@ -58,11 +58,11 @@ export const getChatBlock = (providers: AiProvider[]): ChatBlock => {
   return tamery?.enabled && tamery.status === 'limited' ? 'spent' : 'off'
 }
 
-// WARN(contract): Every chat procedure checks only `ai.chat.use`, so a chat's FORBIDDEN means no plan and no provider of the user's own.
+// WARN(contract): Every chat procedure checks only `ai.chat.use`, so a chat's MissingPermission means no plan and no provider of the user's own.
 export const isChatBlockError = (error: unknown) =>
-  hasErrorCode(error, 'AI_BUDGET_SPENT') ||
-  hasErrorCode(error, 'NO_AI_PROVIDER') ||
-  hasErrorCode(error, 'FORBIDDEN')
+  Predicate.isTagged(error, 'AiBudgetSpent') ||
+  Predicate.isTagged(error, 'NoAiProvider') ||
+  Predicate.isTagged(error, 'MissingPermission')
 
 export const useAiProviders = () => {
   const isSignedIn = useIsSignedIn()

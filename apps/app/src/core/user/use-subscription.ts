@@ -1,11 +1,12 @@
 import { ACTIVE_SUBSCRIPTION_STATUSES } from '@tamery/shared/constants'
+import type { QueryFunctionContext } from '@tanstack/react-query'
 import { useQuery } from '@tanstack/react-query'
 import { createWebStorageValue } from 'seitu/web'
 import { z } from 'zod'
 
 import { useIsSignedIn } from '~/lib/auth'
-import type { ORPCOutputs } from '~/lib/orpc'
-import { orpc } from '~/lib/orpc'
+import type { RpcOutputs } from '~/lib/rpc'
+import { rpc } from '~/lib/rpc'
 
 const SUBSCRIPTIONS_CACHE_KEY = 'tamery.subscriptions'
 
@@ -15,18 +16,18 @@ export const subscriptionsCache = createWebStorageValue({
   schema: z
     .array(z.looseObject({}))
     .nullable()
-    .pipe(z.custom<ORPCOutputs['account']['subscription']['list'] | null>()),
+    .pipe(z.custom<RpcOutputs['account']['subscription']['list'] | null>()),
   type: 'localStorage',
 })
 
-const listQueryOptions = orpc.account.subscription.list.queryOptions({
+const listQueryOptions = rpc.account.subscription.list.queryOptions({
   initialData: () => subscriptionsCache.get() ?? undefined,
 })
 
 export const subscriptionsQueryOptions = {
   ...listQueryOptions,
-  queryFn: async (context: Parameters<typeof listQueryOptions.queryFn>[0]) => {
-    const list = await listQueryOptions.queryFn(context)
+  queryFn: async ({ signal }: QueryFunctionContext) => {
+    const list = await rpc.account.subscription.list.call(undefined, { signal })
     subscriptionsCache.set(list)
     return list
   },
