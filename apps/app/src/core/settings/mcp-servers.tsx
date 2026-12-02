@@ -1,4 +1,5 @@
 import { PlusSignIcon } from '@hugeicons/core-free-icons'
+import { MCP_SIGN_IN_MS } from '@tamery/shared/mcp-servers'
 import { IconButton } from '@tamery/ui/components/custom/icon-button'
 import {
   SettingsGroup,
@@ -14,7 +15,6 @@ import {
   mcpServersQueryOptions,
 } from '~/core/user/mcp-servers'
 import { useIsSignedIn } from '~/lib/auth'
-import { posthog } from '~/lib/posthog'
 
 import { AddMcpServerDialog } from './add-mcp-server-dialog'
 import { McpServerRemoveDialog } from './mcp-server-remove-dialog'
@@ -26,13 +26,19 @@ export const McpServersSettings = () => {
   const isSignedIn = useIsSignedIn()
   const [isAdding, setIsAdding] = useState(false)
   const [removing, setRemoving] = useState<McpServer | null>(null)
-  const [signingIn, setSigningIn] = useState<string | null>(null)
+  const [signIn, setSignIn] = useState<{
+    id: string
+    openedAt: number | null
+    url: string
+  } | null>(null)
   const { data: remote = [], isLoading } = useQuery({
     ...mcpServersQueryOptions,
     enabled: isSignedIn,
     refetchInterval: (query) =>
+      signIn?.openedAt &&
+      Date.now() - signIn.openedAt < MCP_SIGN_IN_MS &&
       query.state.data?.some(
-        ({ id, status }) => id === signingIn && status === 'sign-in'
+        ({ id, status }) => id === signIn.id && status === 'sign-in'
       )
         ? SIGN_IN_POLL_MS
         : false,
@@ -55,14 +61,11 @@ export const McpServersSettings = () => {
     ...local.map((server) => ({ ...server, local: true as const })),
   ]
 
-  // WARN(security): The server's metadata picks this URL: open only HTTPS, and never give the page a handle back to Tamery.
-  const signIn = (id: string, authorizationUrl: string) => {
-    if (URL.parse(authorizationUrl)?.protocol !== 'https:') {
-      return
+  // WARN(security): The server's metadata picks this URL: link only HTTPS, and the link gives the page no handle back to Tamery.
+  const offerSignIn = (id: string, url: string | null) => {
+    if (url && URL.parse(url)?.protocol === 'https:') {
+      setSignIn({ id, openedAt: null, url })
     }
-    posthog.capture('mcp_server_sign_in_opened')
-    setSigningIn(id)
-    window.open(authorizationUrl, '_blank', 'noopener,noreferrer')
   }
 
   return (
@@ -93,8 +96,14 @@ export const McpServersSettings = () => {
               key={server.id}
               server={server}
               localToolCount={listed && (listed.tools?.length ?? null)}
+              signInUrl={signIn?.id === server.id ? signIn.url : null}
               onRemove={() => setRemoving(server)}
-              onSignIn={(url) => signIn(server.id, url)}
+              onSignInOffered={(url) => offerSignIn(server.id, url)}
+              onSignInOpened={() =>
+                setSignIn(
+                  (current) => current && { ...current, openedAt: Date.now() }
+                )
+              }
             />
           )
         })
@@ -104,9 +113,7 @@ export const McpServersSettings = () => {
         onOpenChange={setIsAdding}
         onAdded={(id, authorizationUrl) => {
           setIsAdding(false)
-          if (authorizationUrl) {
-            signIn(id, authorizationUrl)
-          }
+          offerSignIn(id, authorizationUrl)
         }}
       />
       <McpServerRemoveDialog

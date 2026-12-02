@@ -24,6 +24,7 @@ import {
   listMcpServerTools,
   MAX_MCP_SERVERS,
   MCP_ARGS_CHARS,
+  MCP_SIGN_IN_MS,
   toMcpToolResult,
 } from '@tamery/shared/mcp-servers'
 import { and, asc, eq, isNull, lt, or } from 'drizzle-orm'
@@ -43,7 +44,6 @@ const CALL_TIMEOUT = Duration.minutes(2)
 const LIST_TIMEOUT = Duration.seconds(20)
 const REFRESH_TIMEOUT = Duration.seconds(15)
 const STALE_TOOLS_MS = 60 * 60 * 1000
-const SIGN_IN_MS = 10 * 60 * 1000
 const RUN_CLAIM_SECONDS = 7 * 24 * 60 * 60
 
 const isServerId = Schema.is(Schema.String.check(Schema.isUUID(7)))
@@ -416,7 +416,7 @@ const make = Effect.gen(function* makeMcpServers() {
       const row = yield* getOwned(userId, id)
       if (
         !row?.oauth?.state ||
-        (row.oauth.startedAt ?? 0) < Date.now() - SIGN_IN_MS ||
+        (row.oauth.startedAt ?? 0) < Date.now() - MCP_SIGN_IN_MS ||
         !safeEqual(state, row.oauth.state)
       ) {
         return null

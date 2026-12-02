@@ -8,6 +8,7 @@ import { useMutation } from '@tanstack/react-query'
 import type { McpServer } from '~/core/user/mcp-servers'
 import { refreshMcpServers } from '~/core/user/mcp-servers'
 import { orpc } from '~/lib/orpc'
+import { posthog } from '~/lib/posthog'
 import { plural } from '~/utils/plural'
 
 const getDescription = (
@@ -38,13 +39,17 @@ const getDescription = (
 export const McpServerRow = ({
   localToolCount,
   onRemove,
-  onSignIn,
+  onSignInOffered,
+  onSignInOpened,
   server,
+  signInUrl,
 }: {
   localToolCount: number | null | undefined
   onRemove: () => void
-  onSignIn: (authorizationUrl: string) => void
+  onSignInOffered: (authorizationUrl: string | null) => void
+  onSignInOpened: () => void
   server: McpServer
+  signInUrl: string | null
 }) => {
   const toggle = useMutation({
     meta: { event: 'mcp_server_toggled' },
@@ -60,9 +65,7 @@ export const McpServerRow = ({
     meta: { event: 'mcp_server_reconnected' },
     onSuccess: async (result) => {
       await refreshMcpServers()
-      if (result?.authorizationUrl) {
-        onSignIn(result.authorizationUrl)
-      }
+      onSignInOffered(result?.authorizationUrl ?? null)
     },
   })
 
@@ -73,7 +76,27 @@ export const McpServerRow = ({
         <span data-mask>{getDescription(server, localToolCount)}</span>
       }
     >
-      {!server.local && server.status !== 'ready' && (
+      {!server.local && server.status === 'sign-in' && signInUrl && (
+        <Button
+          size="sm"
+          variant="outline"
+          render={
+            <a
+              href={signInUrl}
+              aria-label={`Open the sign-in page of ${server.name}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => {
+                posthog.capture('mcp_server_sign_in_opened')
+                onSignInOpened()
+              }}
+            />
+          }
+        >
+          Open sign-in page
+        </Button>
+      )}
+      {!server.local && server.status !== 'ready' && !signInUrl && (
         <Button
           size="sm"
           variant="outline"

@@ -18,7 +18,7 @@ An app's MCP server gives the [AI chat](/features/ai-assistant) its tools, such 
 1. Open **Settings → AI** and click **+** next to **MCP servers**.
 2. Enter a **Name**, such as `Jira`, and the server's **URL**.
 3. If a public server takes a token instead of a sign-in, enter it under **Headers**, one `Name: value` per line, such as `Authorization: Bearer …`. Headers are stored encrypted and never shown again.
-4. Click **Add**. A server that asks you to sign in opens its sign-in page in your browser. Sign in, then go back to Tamery: the row shows how many tools the server has.
+4. Click **Add**. A server that asks you to sign in shows **Open sign-in page** on its row. Click it, sign in in your browser, then go back to Tamery: the row shows how many tools the server has.
 
 | App | URL | Sign-in |
 | --- | --- | --- |
@@ -28,7 +28,7 @@ An app's MCP server gives the [AI chat](/features/ai-assistant) its tools, such 
 
 ## Where a server runs
 
-A server at a public HTTPS address runs through Tamery's servers, so it works in the web app and the desktop app, and the list follows your account to your other devices. Tamery keeps its sign-in and refreshes it. When the sign-in expires or is revoked, the row says **Sign in to use it** and offers **Sign in**. A row that says **Tamery can't reach it** offers **Try again**. Tamery refuses any other address, such as a plain `http://` one or one on a private network.
+A server at a public HTTPS address runs through Tamery's servers, so it works in the web app and the desktop app, and the list follows your account to your other devices. Tamery keeps its sign-in and refreshes it. When the sign-in expires or is revoked, the row says **Sign in to use it** and offers **Sign in**, then **Open sign-in page**. A row that says **Tamery can't reach it** offers **Try again**. Tamery refuses any other address, such as a plain `http://` one or one on a private network.
 
 Finish the sign-in in a browser where you are signed in to Tamery with the same account. A sign-in page opened from another account's link fails, so nobody can attach your Jira or Paper account to their Tamery.
 
