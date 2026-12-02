@@ -13,6 +13,7 @@ import { api } from '~/lib/api'
 import { posthog } from '~/lib/posthog'
 import { queryClient } from '~/lib/query-client'
 
+import { isTurnStopped } from '../session/pending-calls'
 import { approvalModeValue } from '../stores'
 import { chatToolRuns } from '../tools/chat-tools'
 import { toolCallClaims } from '../tools/tool-call-claim'
@@ -63,6 +64,7 @@ export const autoApprove = Effect.fn(function* autoApprove({
   if (
     approvalModeValue.get() !== 'auto' ||
     isSettled(toolCallId) ||
+    isTurnStopped(transcript, chatToolRuns.isStopped(chat.id)) ||
     safeStorage.names(input.statement).length > 0
   ) {
     return
