@@ -5,7 +5,6 @@ import {
   Cancel01Icon,
 } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
-import type { ChatModelTier } from '@tamery/ai/models/settings'
 import { AUTO_MODEL, servesModel } from '@tamery/ai/models/settings'
 import { matchesSearch } from '@tamery/shared/utils'
 import {
@@ -44,8 +43,9 @@ import { ActionItem, ListEmpty } from '~/modules/runner/components/popover-list'
 
 import { useLocalAgentIds } from '../agent/agents'
 import { chatActions } from '../list/chat-actions'
-import type { ChatModelOptions, ChatModelSort } from '../stores'
+import type { ChatModelOptions } from '../stores'
 import {
+  CHAT_MODEL_SORTS,
   chatModelOptionsValue,
   chatModelSortValue,
   chatModelValue,
@@ -57,21 +57,9 @@ import {
 import { migrateStoredPicks, useChatModels } from './chat-models'
 import { CONTROLS, EFFORT_LABELS, ModelOptions } from './model-options'
 import { ModelPickerLabel } from './model-picker-label'
+import { modelGroups, SORTS } from './model-sort'
 
 const RECENT_LIMIT = 4
-
-const SORTS = {
-  company: { description: 'Low cost first, then by company', label: 'Company' },
-  price: { description: 'Cheapest first', label: 'Price' },
-  flagship: { description: 'Strongest models first', label: 'Flagships' },
-  newest: { description: 'Latest releases first', label: 'Newest' },
-} satisfies Record<ChatModelSort, unknown>
-
-const TIERS: Record<ChatModelTier, string> = {
-  flagship: 'Flagships',
-  balanced: 'Balanced',
-  fast: 'Small and fast',
-}
 
 const matchesName = (value: string, search: string, keywords?: string[]) =>
   matchesSearch(search, [value, ...(keywords ?? [])].join(' ')) ? 1 : 0
@@ -148,54 +136,7 @@ export const ModelPicker = ({ chatId }: { chatId: string }) => {
   const active = highlighted || currentRow || AUTO_MODEL
   const activeModel =
     recentRows.get(active) ?? models.find((model) => model.series === active)
-  const cheap = models.filter((model) => model.cheap)
-  const total = (model: (typeof models)[number]) =>
-    model.price ? model.price.input + model.price.output : Infinity
-  const sorted = {
-    company: [
-      { heading: 'Low cost', key: 'cheap', list: cheap, showIcon: true },
-      ...[
-        ...new Set(
-          models.filter((model) => !model.cheap).map((model) => model.provider)
-        ),
-      ].map((provider) => ({
-        heading: (
-          <span className="flex items-center gap-1.5">
-            <AiProviderIcon provider={provider} className="size-3.5" />
-            {provider}
-          </span>
-        ),
-        key: provider,
-        list: models.filter(
-          (model) => !model.cheap && model.provider === provider
-        ),
-        showIcon: false,
-      })),
-    ],
-    flagship: Object.entries(TIERS).map(([tier, heading]) => ({
-      heading,
-      key: tier,
-      list: models.filter((model) => model.tier === tier),
-      showIcon: true,
-    })),
-    newest: [
-      {
-        heading: 'Newest first',
-        key: 'newest',
-        list: models.toSorted((a, b) => (b.created ?? 0) - (a.created ?? 0)),
-        showIcon: true,
-      },
-    ],
-    price: [
-      {
-        heading: 'Cheapest first',
-        key: 'price',
-        list: models.toSorted((a, b) => total(a) - total(b)),
-        showIcon: true,
-      },
-    ],
-  }
-  const groups = sorted[sort].filter(({ list }) => list.length > 0)
+  const groups = modelGroups(models, sort).filter(({ list }) => list.length > 0)
 
   const optionsOf = (model: (typeof models)[number]) => {
     const stored = allOptions[model.series]
@@ -288,17 +229,27 @@ export const ModelPicker = ({ chatId }: { chatId: string }) => {
         />
         <HugeiconsIcon icon={ArrowDown01Icon} strokeWidth={2} />
       </PopoverTrigger>
-      <PopoverContent side="top" align="start" padding="none" className="w-96">
+      <PopoverContent
+        side="top"
+        align="start"
+        padding="none"
+        className="w-80 md:w-96"
+      >
         <Command
           loop
           filter={matchesName}
           value={active}
           onValueChange={setHighlighted}
           onKeyDown={(event) => {
-            const caretAtEnd =
-              !(event.target instanceof HTMLInputElement) ||
-              event.target.selectionStart === event.target.value.length
-            if (event.key === 'ArrowRight' && activeModel && caretAtEnd) {
+            const input = searchRef.current
+            if (event.target !== input) {
+              return
+            }
+            if (
+              event.key === 'ArrowRight' &&
+              activeModel &&
+              input.selectionStart === input.value.length
+            ) {
               event.preventDefault()
               optionsRef.current?.querySelector<HTMLElement>(CONTROLS)?.focus()
             } else if (
@@ -326,7 +277,12 @@ export const ModelPicker = ({ chatId }: { chatId: string }) => {
             end={
               <DropdownMenu>
                 <DropdownMenuTrigger
-                  render={<InputGroupButton variant="ghost-muted" />}
+                  render={
+                    <InputGroupButton
+                      variant="ghost-muted"
+                      aria-label={`Sort models: ${SORTS[sort].label}`}
+                    />
+                  }
                 >
                   <HugeiconsIcon icon={ArrowUpDownIcon} strokeWidth={2} />
                   {SORTS[sort].label}
@@ -338,7 +294,13 @@ export const ModelPicker = ({ chatId }: { chatId: string }) => {
                 >
                   <DropdownMenuRadioGroup
                     value={sort}
-                    onValueChange={(next: ChatModelSort) => {
+                    onValueChange={(value) => {
+                      const next = CHAT_MODEL_SORTS.find(
+                        (option) => option === value
+                      )
+                      if (!next || next === sort) {
+                        return
+                      }
                       chatModelSortValue.set(next)
                       posthog.capture('ai_chat_model_sort_changed', {
                         sort: next,
@@ -404,8 +366,23 @@ export const ModelPicker = ({ chatId }: { chatId: string }) => {
                 ))}
               </CommandGroup>
             )}
-            {groups.map(({ heading, key, list, showIcon }) => (
-              <CommandGroup key={key} heading={heading}>
+            {groups.map(({ heading, key, list, provider }) => (
+              <CommandGroup
+                key={key}
+                heading={
+                  provider ? (
+                    <span className="flex items-center gap-1.5">
+                      <AiProviderIcon
+                        provider={provider}
+                        className="size-3.5"
+                      />
+                      {heading}
+                    </span>
+                  ) : (
+                    heading
+                  )
+                }
+              >
                 {list.map((model) => (
                   <CommandItem
                     key={model.series}
@@ -415,7 +392,7 @@ export const ModelPicker = ({ chatId }: { chatId: string }) => {
                     data-checked={model.series === current?.series}
                     onSelect={() => select(model.series)}
                   >
-                    {showIcon && <AiProviderIcon provider={model.provider} />}
+                    {!provider && <AiProviderIcon provider={model.provider} />}
                     {modelRow(model)}
                   </CommandItem>
                 ))}

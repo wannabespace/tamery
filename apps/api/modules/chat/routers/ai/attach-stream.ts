@@ -21,6 +21,7 @@ export const attachStream = orpc
       effort: Schema.optionalKey(chatEffort),
       fast: Schema.optionalKey(Schema.Boolean),
       model: Schema.optionalKey(Schema.String),
+      providerId: Schema.optionalKey(Schema.String.check(Schema.isUUID(7))),
     })
   )
   .errors({ [ModelUnavailable.code]: ModelUnavailable })
@@ -61,7 +62,7 @@ export const attachStream = orpc
         }
 
         const aiProviders = yield* AiProviders
-        const payer = yield* aiProviders.payFor(context)
+        const payer = yield* aiProviders.payFor(context, input.providerId)
         if (!payer) {
           return null
         }

@@ -26,14 +26,17 @@ export const useLocalAgentIds = (
   const needsAgents = aiProviders.some(
     ({ enabled, kind }) => enabled && kind === 'agent'
   )
-  const { data } = useQuery({
+  const { data, isError } = useQuery({
     ...agentsQuery,
     enabled: !!window.electron && needsAgents,
   })
   if (!window.electron) {
     return null
   }
-  return needsAgents ? data?.map(({ id }) => id) : []
+  if (!needsAgents) {
+    return []
+  }
+  return data?.map(({ id }) => id) ?? (isError ? [] : undefined)
 }
 
 export const agentLimitsQuery = (agentId: string) =>

@@ -4,6 +4,7 @@ import {
   Alert,
   AlertAction,
   AlertDescription,
+  AlertFooter,
   AlertTitle,
 } from '@tamery/ui/components/alert'
 import { Button } from '@tamery/ui/components/button'
@@ -34,8 +35,9 @@ import { useLocalAgentIds } from '../agent/agents'
 const BLOCKS = {
   'needs-plan': {
     buy: 'Upgrade to Pro',
-    description:
-      'Subscribe to Pro to chat with Tamery’s AI, or add your own AI provider: an API key, an OpenAI-compatible endpoint or a coding agent.',
+    description: window.electron
+      ? 'Subscribe to Pro to chat with Tamery’s AI, or add your own AI provider: an API key, an OpenAI-compatible endpoint or a coding agent.'
+      : 'Subscribe to Pro to chat with Tamery’s AI, or add your own AI provider: an API key or an OpenAI-compatible endpoint.',
     section: 'account',
     title: 'Choose how the chat answers',
   },
@@ -83,12 +85,14 @@ export const ChatBlocked = ({
   block,
   isActive = false,
   message,
+  onRetry,
   onUnblock,
   onUseAnyProvider,
 }: {
   block: ChatBlock
   isActive?: boolean
   message?: string
+  onRetry?: () => void
   onUnblock?: () => void
   onUseAnyProvider?: () => void
 }) => {
@@ -102,17 +106,21 @@ export const ChatBlocked = ({
   }, [block, where])
 
   const [checkedAt, setCheckedAt] = useState(() => Date.now())
-  // WARN(race): Checkout finishes in another window and pays by webhook, often after the return; who can answer is rechecked for a while, so the state clears with no reload.
-  useEffect(
-    () =>
-      focusManager.subscribe((isFocused) => {
-        if (isFocused) {
-          setCheckedAt(Date.now())
-          void refreshAccess()
-        }
-      }),
-    []
-  )
+  // WARN(race): Checkout pays by webhook, often after the return, so access is rechecked for a while; Electron focus never reaches `focusManager`.
+  useEffect(() => {
+    const refresh = (isFocused: boolean) => {
+      if (isFocused) {
+        setCheckedAt(Date.now())
+        void refreshAccess()
+      }
+    }
+    const stopTab = focusManager.subscribe(refresh)
+    const stopWindow = window.electron?.app.onFocusChange(refresh)
+    return () => {
+      stopTab()
+      stopWindow?.()
+    }
+  }, [])
   useQuery({
     ...aiProvidersQueryOptions,
     refetchInterval: () =>
@@ -140,11 +148,7 @@ export const ChatBlocked = ({
           {message ?? copy.title}
         </AlertTitle>
         {!message && <AlertDescription>{copy.description}</AlertDescription>}
-        {/* WARN(engine): Kit `AlertAction` leaves room for one `xs` button, so two sit here under the text. */}
-        <div
-          ref={actions}
-          className="col-start-2 mt-1.5 flex flex-wrap gap-1.5"
-        >
+        <AlertFooter ref={actions}>
           <Button
             size="xs"
             render={
@@ -175,12 +179,17 @@ export const ChatBlocked = ({
           >
             Add provider
           </Button>
+          {onRetry && (
+            <Button size="xs" variant="outline" onClick={onRetry}>
+              Retry
+            </Button>
+          )}
           {onUseAnyProvider && (
             <Button size="xs" variant="outline" onClick={onUseAnyProvider}>
               Use any provider
             </Button>
           )}
-        </div>
+        </AlertFooter>
       </Alert>
     </div>
   )
@@ -206,6 +215,9 @@ const ChatProvidersFailing = ({ providers }: { providers: AiProvider[] }) => (
           size="xs"
           variant="outline"
           render={<Link to="/settings/$section" params={{ section: 'ai' }} />}
+          onClick={() =>
+            posthog.capture('ai_providers_link_opened', { where: 'failing' })
+          }
         >
           AI settings
         </Button>
@@ -217,13 +229,16 @@ const ChatProvidersFailing = ({ providers }: { providers: AiProvider[] }) => (
 export const ChatAccessGate = ({
   children,
   isActive,
+  isWorking,
   onUnblock,
 }: {
   children: ReactNode
   isActive: boolean
+  isWorking: boolean
   onUnblock: () => void
 }) => {
   const { block, failing } = useChatAccess()
+  const isBlocked = !!block && !isWorking
   const wasBlocked = useRef(!!block)
   // WARN(contract): The models no provider served while blocked are stale once the chat can answer; refetched only as the block lifts, never on unmount.
   useEffect(() => {
@@ -232,15 +247,15 @@ export const ChatAccessGate = ({
     }
     wasBlocked.current = !!block
   }, [block])
-  if (block) {
-    return (
-      <ChatBlocked block={block} isActive={isActive} onUnblock={onUnblock} />
-    )
-  }
   return (
     <>
-      {failing.length > 0 && <ChatProvidersFailing providers={failing} />}
-      {children}
+      {isBlocked ? (
+        <ChatBlocked block={block} isActive={isActive} onUnblock={onUnblock} />
+      ) : (
+        failing.length > 0 && <ChatProvidersFailing providers={failing} />
+      )}
+      {/* WARN(engine): Hidden, never unmounted, while blocked: the composer holds the draft's files. */}
+      <div className={isBlocked ? 'hidden' : 'contents'}>{children}</div>
     </>
   )
 }

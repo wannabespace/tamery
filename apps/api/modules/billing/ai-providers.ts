@@ -238,11 +238,23 @@ const make = Effect.gen(function* makeAiProviders() {
     list: rows,
     payable,
     // WARN(security): Pays with the providers permissions were checked against, so one turned off since never answers; a Tamery-only procedure (`aiProviders` null) pays with credits.
-    payFor: Effect.fn(function* payFor(context: {
-      aiProviders: AiProviderRow[] | null
-      subscription: Subscription
-      user: { id: string }
-    }) {
+    payFor: Effect.fn(function* payFor(
+      checked: {
+        aiProviders: AiProviderRow[] | null
+        subscription: Subscription
+        user: { id: string }
+      },
+      pinnedId?: string
+    ) {
+      // WARN(contract): A chat pinned to one provider never falls back to another, and a pin on one that is off or gone pays with nobody.
+      const context =
+        pinnedId === undefined
+          ? checked
+          : {
+              ...checked,
+              aiProviders:
+                checked.aiProviders?.filter(({ id }) => id === pinnedId) ?? [],
+            }
       const tameryOnly = !context.aiProviders
       if (
         tameryOnly &&
