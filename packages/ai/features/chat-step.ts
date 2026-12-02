@@ -14,19 +14,21 @@ import {
 import type { LanguageModel, ModelRetryContext } from 'ai-retry'
 import { isErrorAttempt } from 'ai-retry'
 import { createRetryableModel } from 'ai-retry/language-model'
-import { Effect } from 'effect'
+import { Effect, Schema } from 'effect'
 import { v7 } from 'uuid'
 
+import { spawnAgentInput } from '../chat-link-tools'
 import type { AgentBudget } from '../limits'
 import type { AppUIMessage } from '../message'
 import { isRelayed } from '../message'
 import {
+  chatModels,
   chatModelVariations,
   DEFAULT_CHAT_MODEL,
-  ENDPOINT_CONTEXT,
 } from '../models/list'
 import type { ChatProvider } from '../models/own-key'
 import { chatModelFor } from '../models/own-key'
+import { ENDPOINT_CONTEXT } from '../models/settings'
 import type { SchemaNoteText } from '../schema-notes'
 import { formatSchemaNotes } from '../schema-notes'
 import type { ChatDataParts } from '../tools'
@@ -97,6 +99,16 @@ const {
   web_search: _web,
   ...relayedTools
 } = chatTools
+
+const leadTools = {
+  ...chatTools,
+  spawn_agent: {
+    ...chatTools.spawn_agent,
+    inputSchema: spawnAgentInput(
+      Schema.Literals(chatModels.map(({ series }) => series))
+    ),
+  },
+}
 
 const CAPPED_INSTRUCTION =
   'You have used every step this message allows, so you cannot call tools now. Say in two or three sentences what you found and what is left, and that the user can continue.'
@@ -236,7 +248,7 @@ const getTools = (data: ChatStepInput) => {
     return subagentTools
   }
   const asked = data.messages.findLast(({ role }) => role === 'user')
-  return asked && isRelayed(asked) ? relayedTools : chatTools
+  return asked && isRelayed(asked) ? relayedTools : leadTools
 }
 
 export const streamChatStep = async (data: ChatStepInput) => {
@@ -360,12 +372,17 @@ export const streamChatStep = async (data: ChatStepInput) => {
         ? {
             capped,
             context: part.totalUsage.inputTokens,
+            contextWindow: answering.model
+              ? chatModelVariations(answering.model).context
+              : ENDPOINT_CONTEXT,
             effort: answering.effort,
             fellBackFrom: [...fellBackFrom].filter(
               (name) => name !== answering.provider.name
             ),
             finishedAt: Date.now(),
             model: answering.model ?? undefined,
+            modelName: chatModels.find(({ id }) => id === answering.model)
+              ?.name,
             provider: {
               id: answering.provider.id,
               kind: answering.provider.kind,

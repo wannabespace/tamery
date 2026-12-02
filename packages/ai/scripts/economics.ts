@@ -16,8 +16,8 @@ import { filtersInstructions } from '../features/filters'
 import { fixQueryInstructions } from '../features/fix-query'
 import { updateQueryInstructions } from '../features/update-query'
 import { AI_QUERY_LIMITS, DICTATION } from '../limits'
-import { FIM_PRICED_ID, MODEL_IDS } from '../models/list'
-import { getModelCost } from '../models/price'
+import { chatModels, FIM_PRICED_ID, MODEL_IDS } from '../models/list'
+import { fetchOpenRouterPrices, getModelCost } from '../models/price'
 
 const CHARS_PER_TOKEN = 3.5
 const IMAGE_TOKENS = 1600
@@ -248,7 +248,22 @@ const unitLines = Effect.fn(function* unitLines(name: string, use: Use) {
   ]
 })
 
+const CHAT_PARAMETERS = ['tools', 'reasoning']
+
 const printReport = Effect.gen(function* printReport() {
+  const catalog = yield* Effect.tryPromise(() => fetchOpenRouterPrices())
+  const unfit = chatModels.filter(({ id }) =>
+    CHAT_PARAMETERS.some(
+      (parameter) => !catalog.get(id)?.supported_parameters?.includes(parameter)
+    )
+  )
+  if (unfit.length > 0) {
+    return yield* Effect.fail(
+      new Error(
+        `${unfit.map(({ id }) => id).join(', ')} take no tools or reasoning on OpenRouter`
+      )
+    )
+  }
   const lines = [
     `Models: ${MODELS.join(', ')}`,
     '',

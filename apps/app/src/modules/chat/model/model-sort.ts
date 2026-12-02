@@ -1,4 +1,4 @@
-import type { ChatModelTier } from '@tamery/ai/models/list'
+import type { ChatModelTier } from '@tamery/ai/models/settings'
 
 import type { ChatModelSort } from '../stores'
 

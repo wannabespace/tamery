@@ -1,7 +1,8 @@
 import {
-  chatModelsFor,
+  chatModels,
   chatModelVariations,
   getModelListing,
+  MAX_COMPACT_AT,
   servesModel,
 } from '@tamery/ai/models'
 import { MAX_AI_PROVIDERS } from '@tamery/shared/ai-provider'
@@ -32,16 +33,19 @@ export const models = orpc
     )
     const listing = yield* getModelListing()
     return {
-      models: chatModelsFor(answering).map((model) => {
+      maxCompactAt: MAX_COMPACT_AT,
+      models: chatModels.map((model) => {
         const lead = answering.find((row) => servesModel(row, model))
         return {
           ...chatModelVariations(model.id),
           ...listing(model.id),
           agent: lead?.kind === 'agent' ? lead.name : null,
+          available: !!lead,
           cheap: 'cheap' in model,
           id: model.id,
           name: model.name,
           provider: model.provider,
+          series: model.series,
           tier: model.tier,
         }
       }),

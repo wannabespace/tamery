@@ -118,7 +118,7 @@ export const ModelOptions = ({
         <>
           <Separator />
           <Field>
-            <FieldLabel>OpenRouter list price per 1M tokens</FieldLabel>
+            <FieldLabel>Price per 1M tokens</FieldLabel>
             <FieldDescription>
               {[
                 `Input ${formatRate(price.input)}`,
