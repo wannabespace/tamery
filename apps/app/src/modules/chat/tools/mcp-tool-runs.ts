@@ -83,7 +83,12 @@ export const mcpToolRuns = {
   }) {
     if (
       !toolCallClaims.decide(chat, call.toolCallId, transcript) ||
-      !(yield* toolCallClaims.claim(chat.id, call.toolCallId, call.toolName))
+      !(yield* toolCallClaims.claim(
+        chat.id,
+        call.toolCallId,
+        call.toolName,
+        true
+      ))
     ) {
       return
     }

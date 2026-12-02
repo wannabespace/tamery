@@ -257,7 +257,7 @@ export const useChatSession = ({
           mcpToolRuns.decide({
             ...data,
             chat: instance,
-            transcript: displayMessages,
+            transcript: resume(),
           })
         ),
       answer: (data: {

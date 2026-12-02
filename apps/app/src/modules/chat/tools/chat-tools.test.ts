@@ -88,6 +88,7 @@ mock.module('./reachability', () => ({
 
 const { runtime } = await import('~/lib/runtime')
 const { chatToolRuns, RELAYED_OWN_ONLY } = await import('./chat-tools')
+const { DECLINED_APP, mcpToolRuns } = await import('./mcp-tool-runs')
 const { getPendingCalls, isTurnStopped } =
   await import('../session/pending-calls')
 const {
@@ -245,6 +246,60 @@ test('an app tool its server marks read-only still waits for Run', async () => {
     toolCallId: 'app',
     type: 'dynamic-tool',
   })
+})
+
+const pendingMcp = (toolCallId: string) => {
+  const call = {
+    input: { jql: 'text ~ "orders"' },
+    toolCallId,
+    toolName: 'mcp__0a1b2c3d__search_issues',
+  }
+  const transcript: AppUIMessage[] = [
+    {
+      id: `ask-${toolCallId}`,
+      parts: [{ text: 'Find it', type: 'text' }],
+      role: 'user',
+    },
+    {
+      id: `answer-${toolCallId}`,
+      parts: [{ ...call, state: 'input-available', type: 'dynamic-tool' }],
+      role: 'assistant',
+    },
+  ]
+  return { call, transcript }
+}
+
+const decideAfterStop = async (toolCallId: string, approved: boolean) => {
+  callMcpTool.mockClear()
+  claimToolCall.mockClear()
+  const { call, transcript } = pendingMcp(toolCallId)
+  const { chat } = createChat([])
+  chatToolRuns.stop(chat.id)
+  await runtime.runPromise(
+    mcpToolRuns.decide({ approved, call, chat, transcript })
+  )
+  chatToolRuns.proceed(chat.id)
+  expect(claimToolCall.mock.calls[0]?.[0]).toMatchObject({
+    byUser: true,
+    toolCallId,
+  })
+  return chat.messages.at(-1)?.parts.at(-1)
+}
+
+test('Run on an MCP call after Stop claims it as the user and runs it', async () => {
+  expect(await decideAfterStop('mcp-run', true)).toMatchObject({
+    output: { text: 'Issue PROJ-1: rows from orders' },
+    state: 'output-available',
+  })
+  expect(callMcpTool).toHaveBeenCalledTimes(1)
+})
+
+test('Decline on an MCP call after Stop claims it as the user and runs nothing', async () => {
+  expect(await decideAfterStop('mcp-decline', false)).toMatchObject({
+    errorText: DECLINED_APP,
+    state: 'output-error',
+  })
+  expect(callMcpTool).not.toHaveBeenCalled()
 })
 
 test('a change aimed at another connection fails before Run can reach it', async () => {

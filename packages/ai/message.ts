@@ -2,6 +2,7 @@ import type {
   AiProviderKind,
   AiProviderStatus,
 } from '@tamery/shared/ai-provider'
+import { MCP_TOOL_PREFIX } from '@tamery/shared/mcp-servers'
 import type { UIMessage } from 'ai'
 import { isTextUIPart } from 'ai'
 
@@ -61,6 +62,12 @@ export const isSqlRun = (message: Pick<AppUIMessage, 'parts'>) =>
 /** WARN(security): Another chat's agent wrote a relayed message: it is no request of the user's. */
 export const isRelayed = (message: Pick<AppUIMessage, 'parts'>) =>
   message.parts.some((part) => part.type === 'data-sender')
+
+/** WARN(contract): By name, so the caller rules out an agent's own call (`providerExecuted`), whose ACP kind may be `execute`. */
+export const waitsForUser = (toolName: string) =>
+  toolName === 'ask_user' ||
+  toolName === 'execute' ||
+  toolName.startsWith(MCP_TOOL_PREFIX)
 
 /** WARN(sync): Sync with the Continue message in apps/app/src/modules/chat/session/use-chat-session.ts. */
 export const isContinue = (message: Pick<AppUIMessage, 'parts'>) =>
