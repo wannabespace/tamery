@@ -1,8 +1,8 @@
 import type { ChatDataParts, ChatTools } from '@tamery/ai/tools'
 import { Button } from '@tamery/ui/components/button'
 import { Spinner } from '@tamery/ui/components/spinner'
-import { useQuery } from '@tanstack/react-query'
 import { eq, useLiveQuery } from '@tanstack/react-db'
+import { useQuery } from '@tanstack/react-query'
 import { useSubscription } from 'seitu/react'
 
 import { safeRuns } from '~/core/agent/safe-runs'
