@@ -43,6 +43,7 @@ const decodeUsageCost = Schema.decodeUnknownOption(
 const openRouterCost = (metadata?: ProviderMetadata) => {
   const usage = Option.getOrNull(decodeUsageCost(metadata?.openrouter?.usage))
   const upstream = usage?.costDetails?.upstreamInferenceCost ?? 0
+  // WARN(engine): No `is_byok` reaches us, so `cost < upstream` guesses it: BYOK without upstream records the fee alone, a discounted non-BYOK call ~2x.
   const total = usage ? usage.cost + (usage.cost < upstream ? upstream : 0) : 0
   return total > 0 ? total : undefined
 }
