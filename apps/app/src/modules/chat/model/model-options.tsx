@@ -93,10 +93,9 @@ export const ModelOptions = ({
   const via = pinned ?? automatic
   const effortIndex = efforts.indexOf(options.effort)
   const agent = via?.kind === 'agent' ? via : null
-  const { data: limits = {} } = useQuery({
-    ...agentLimitsQuery(agent?.agentId ?? ''),
-    enabled: !!agent,
-  })
+  const { data: limits = {} } = useQuery(
+    agentLimitsQuery(agent?.agentId ?? null)
+  )
   const shownLimits = Object.entries(limits).filter(
     ([key]) => key in LIMIT_LABELS
   )
