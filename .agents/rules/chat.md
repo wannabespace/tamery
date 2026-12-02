@@ -43,17 +43,17 @@
 ## Usage, cost and credits
 
 - Pass `createAiUsage`'s per-call `telemetry(scope)` to every model call; never a global registration or ambient context.
-- A metered model call runs inside `usage.metered`, which takes its unit before the call so parallel calls cannot pass the limit.
+- Metered calls run in `usage.metered`, which takes the unit first so parallel calls cannot pass the limit.
 - A change to a model, prompt, input cap, limit or price runs `bun run economics` (`packages/ai`) before and after and reports cost per call and Pro's margin.
-- **Who pays**: every procedure Tamery may pay for runs `paidAiMiddleware` or `aiProviders.payFor`. A spent budget answers `AI_BUDGET_SPENT`, never `TOO_MANY_REQUESTS` (weekly limit or busy paid slots). `credits.settle` takes overage in one transaction locked on the account row; debt refuses Tamery-paid AI until covered.
-- **Credits**: a payment credits once per intent, for the exact charge; refunds and disputes take back once, even below zero. Auto top-up runs one attempt at a time and turns off on failure.
+- **Who pays**: a procedure Tamery may pay for runs `paidAiMiddleware`, `aiProviders.payFor` or `usage.metered`. A spent budget answers `AI_BUDGET_SPENT`, never `TOO_MANY_REQUESTS` (weekly limit, busy paid slots). `credits.settle` takes overage in one transaction locked on the account row; debt refuses Tamery-paid AI until credits or next period's included amount cover it.
+- **Credits**: a payment credits once per intent, for the exact charge; refunds and disputes take back once, even below zero. Auto top-up runs one attempt at a time and turns off on a decline.
 
 ## AI providers
 
 - One ordered `ai_providers` list per user decides who pays the chat and its features. Tamery credits are a row, stored last and on at the first read. `reorder` keeps agents first. A turned-on provider other than Tamery opens the chat (Permix).
-- The chat falls back through `createRetryableModel` once per row (OpenRouter and Tamery share ai-retry's model key), each at its own effort; every other feature goes through `AiPayer.answer`. Tamery takes a paid slot when its attempt comes, first or fallback, never waits. An endpoint gets no effort (strict servers refuse it). `recordStatus` never overwrites a newer outcome; a request error or a stop records nothing.
+- The chat falls back through `createRetryableModel` once per row (OpenRouter and Tamery share ai-retry's model key), each at its own effort; every other feature goes through `AiPayer.answer`. Tamery takes a paid slot when its attempt comes, first or fallback, never waits. An endpoint gets no effort (strict servers refuse it). `recordStatus` never overwrites a newer status; a request error or a stop records nothing.
 - Agents run in the window only. A failure before the first chunk passes the turn on (`fellBackFrom`) unless pinned; after it the error stands, so one answer never mixes providers. `attachStream` never restarts a question an agent took.
-- A key runs the chat and its features only (`ai.chat.use`); query edits and fixes, completions, filters and connection diagnosis always run on Tamery under the plan. Only `aiPermissionsMiddleware` reads keys. Keyed calls (`ownKey`) never count toward Pro's budget or credits. Buying credits stays Pro.
+- A key runs the chat and its features only (`ai.chat.use`); query edits and fixes, completions, filters and connection diagnosis (free) always run on Tamery under the plan. Only `aiPermissionsMiddleware` reads keys. Keyed calls (`ownKey`) never count toward Pro's budget or credits. Buying credits stays Pro.
 - Auto on a provider key is its `OWN_KEY_AUTO_MODELS` entry. Dictation runs on the first provider that takes audio, refused with none.
 
 ## Client

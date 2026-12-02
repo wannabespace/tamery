@@ -49,7 +49,7 @@ export const AutoTopUp = ({
       <SettingsRow
         htmlFor="auto-top-up"
         title="Top up automatically"
-        description="Charges the card you paid with, so the chat never stops mid-answer."
+        description="Charges the card you paid with, so the chat never stops mid-answer. Turning it on, or raising the threshold above your balance, charges at once."
       >
         <Switch
           id="auto-top-up"
