@@ -6,6 +6,10 @@ import { focusMainWindow } from './deep-link'
 const shown = new Set<Notification>()
 
 export const notifyUnfocused = (options: { body: string; title: string }) => {
+  const windows = BrowserWindow.getAllWindows()
+  if (!windows.some((window) => window.isVisible())) {
+    windows[0]?.showInactive()
+  }
   // WARN(engine): Not getFocusedWindow(), which also counts a focused DevTools panel that stays focused while another app is in front.
   if (
     BrowserWindow.getAllWindows().some((window) => window.isFocused()) ||

@@ -38,6 +38,9 @@ export const windowIcon = () => {
   return icon === 'light' ? undefined : image(icon)
 }
 
+export const trayIcon = () =>
+  image(storedIcon()).resize({ height: 32, width: 32 })
+
 export const appIcon = {
   get: storedIcon,
   previews: () =>

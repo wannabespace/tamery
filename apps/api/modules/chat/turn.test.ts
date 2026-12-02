@@ -108,7 +108,7 @@ const candidate = (provider: unknown) => ({
   model: 'anthropic/claude-sonnet-5.5',
   provider,
 })
-const turn = (providers: unknown[] = [tamery]) =>
+const turn = (providers: unknown[] = [tamery], signal?: AbortSignal) =>
   Effect.runPromise(
     turns.start({
       chat: { isSubagent: false, title: 'Title' } as never,
@@ -121,7 +121,8 @@ const turn = (providers: unknown[] = [tamery]) =>
       persistTurn: Effect.promise(persistTurn),
       settings: {},
       userId: 'user',
-    })
+    }),
+    { signal }
   )
 
 beforeEach(() => {
@@ -277,4 +278,16 @@ test('a continuation after Stop starts no step and gives the claim back', async 
   expect(start).not.toHaveBeenCalled()
   expect(release).toHaveBeenCalledTimes(1)
   expect(releaseSlot).toHaveBeenCalledWith('user', 'turn')
+})
+
+test('a request aborted during setup still writes the turn and starts its answer', async () => {
+  picked = [candidate(openRouter)]
+  const request = new AbortController()
+  persistTurn.mockImplementationOnce(() => {
+    request.abort()
+    return Bun.sleep(10)
+  })
+
+  await expect(turn([openRouter], request.signal)).rejects.toThrow()
+  expect(start).toHaveBeenCalledTimes(1)
 })

@@ -2,7 +2,7 @@ import type { InferSchemaInput } from '@orpc/server'
 import { asyncIteratorObject } from '@orpc/server'
 import { and, eq, getColumns } from 'drizzle-orm'
 import type { AnyPgColumn, PgTable } from 'drizzle-orm/pg-core'
-import { Effect, Schema } from 'effect'
+import { Schema } from 'effect'
 import type { z } from 'zod'
 
 import { authMiddleware, orpc } from '~/orpc'
@@ -80,12 +80,7 @@ export const createEventsEndpoint = <
   orpc
     .use(authMiddleware)
     .output(asyncIteratorObject(output))
-    .handler(async function* eventsHandler({ context, signal, lastEventId }) {
-      const events = Effect.runSyncWith(context['effect/context'])(publisher)
-      for await (const payload of events.subscribe(context.user.id, {
-        lastEventId,
-        signal,
-      })) {
-        yield payload
-      }
+    .effect(function* eventsHandler({ context, signal, lastEventId }) {
+      const events = yield* publisher
+      return events.subscribe(context.user.id, { lastEventId, signal })
     })

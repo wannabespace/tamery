@@ -7,6 +7,7 @@ import type { Effect } from 'effect'
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 
 import type { AcpEvent } from '../main/lib/acp-session'
+import type { DesktopCapture } from '../main/lib/capture'
 import type { ElectronApi } from '../main/lib/events'
 import type { sendToast } from '../main/main'
 
@@ -32,6 +33,7 @@ export type ElectronPreload = Promisified<ElectronApi> & {
     ) => () => void
   }
   app: {
+    onCapture: (callback: (payload: DesktopCapture) => void) => () => void
     onUpdatesStatus: (
       callback: (params: { status: UpdatesStatus; message?: string }) => void
     ) => () => void
@@ -175,6 +177,7 @@ contextBridge.exposeInMainWorld('electron', {
       'relaunch',
       'setNativeTheme',
     ]),
+    onCapture: (onMessage) => onEvent('capture', onMessage),
     onFocusChange: (onMessage) => onEvent('focus-changed', onMessage),
     onFullscreenChange: (onMessage) => onEvent('fullscreen-changed', onMessage),
     onSendToast: (onMessage) => onEvent('toast', onMessage),

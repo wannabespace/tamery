@@ -103,6 +103,7 @@ const make = Effect.gen(function* makeChatTurn() {
   })
 
   return {
+    // WARN(contract): Uninterruptible: an aborted request cut here strands the claim, the paid slot, a half-written turn or a started answer.
     start: Effect.fn(function* start<E = never>(data: {
       chat: Effect.Success<ReturnType<ChatSession['Service']['ensureChat']>>
       chatId: string
@@ -299,7 +300,7 @@ const make = Effect.gen(function* makeChatTurn() {
         )
       )
       return stream ?? new ReadableStream<never>({ start: (c) => c.close() })
-    }),
+    }, Effect.uninterruptible),
   }
 })
 
