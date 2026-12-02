@@ -14,13 +14,14 @@ import type { createSyncPublisher } from './sync-publisher'
 export { idIn, syncDiff } from './sync-diff'
 export { createSyncOutputSchema, createSyncPublisher } from './sync-publisher'
 
-export const createUserScopedSync = <
+export const createSync = <
   O extends z.ZodType<{ type: 'insert' | 'update' | 'delete' }[]>,
 >(
-  table: PgTable &
-    Record<'id' | 'userId', AnyPgColumn<{ data: string; notNull: true }>> &
-    Record<'updatedAt', AnyPgColumn<{ data: Date; notNull: true }>>,
-  output: O
+  output: O,
+  queries: (
+    db: Db['Service'],
+    userId: string
+  ) => Parameters<typeof syncDiff<{ id: string }, never, never>>[0]['queries']
 ) =>
   orpc
     .use(authMiddleware)
@@ -35,20 +36,9 @@ export const createUserScopedSync = <
     .output(output)
     .effect(function* syncHandler({ input, context }) {
       const db = yield* Db
-      const ownRows = eq(table.userId, context.user.id)
       const { updatedItems, newItems, missingIds } = yield* syncDiff({
         input,
-        queries: {
-          rows: (ids) =>
-            db
-              .select({ ...getColumns(table), id: table.id })
-              .from(table)
-              .where(and(ownRows, idIn(table.id, ids))),
-          versions: db
-            .select({ id: table.id, updatedAt: table.updatedAt })
-            .from(table)
-            .where(ownRows),
-        },
+        queries: queries(db, context.user.id),
       })
 
       return [
@@ -57,6 +47,29 @@ export const createUserScopedSync = <
         ...missingIds.map((key) => ({ key, type: 'delete' })),
       ] as InferSchemaInput<O>
     })
+
+export const createUserScopedSync = <
+  O extends z.ZodType<{ type: 'insert' | 'update' | 'delete' }[]>,
+>(
+  table: PgTable &
+    Record<'id' | 'userId', AnyPgColumn<{ data: string; notNull: true }>> &
+    Record<'updatedAt', AnyPgColumn<{ data: Date; notNull: true }>>,
+  output: O
+) =>
+  createSync(output, (db, userId) => {
+    const ownRows = eq(table.userId, userId)
+    return {
+      rows: (ids) =>
+        db
+          .select({ ...getColumns(table), id: table.id })
+          .from(table)
+          .where(and(ownRows, idIn(table.id, ids))),
+      versions: db
+        .select({ id: table.id, updatedAt: table.updatedAt })
+        .from(table)
+        .where(ownRows),
+    }
+  })
 
 export const createEventsEndpoint = <
   O extends z.ZodType<{ type: 'insert' | 'update' | 'delete' }>,

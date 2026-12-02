@@ -1,76 +1,33 @@
-import {
-  chats,
-  chatsMessages,
-  chatsMessagesParts,
-  chatsMessagesPartsSelectSchema,
-} from '@tamery/db/schema'
+import { chats, chatsMessages, chatsMessagesParts } from '@tamery/db/schema'
 import { and, eq, getColumns } from 'drizzle-orm'
-import { Schema } from 'effect'
-import type { z } from 'zod'
 
-import { authMiddleware, orpc } from '~/orpc'
-import { createSyncOutputSchema, idIn, syncDiff } from '~/orpc/lib/sync'
-import { Db } from '~/platform/db'
+import { createSync, idIn } from '~/orpc/lib/sync'
 
-const output = createSyncOutputSchema(chatsMessagesPartsSelectSchema).array()
+import { chatsMessagesPartsOutput } from '../../publishers'
 
-export const sync = orpc
-  .use(authMiddleware)
-  .input(
-    Schema.Array(
-      Schema.Struct({
-        id: Schema.String.check(Schema.isUUID(7)),
-        updatedAt: Schema.Date,
-      })
-    )
-  )
-  .output(output)
-  .effect(function* syncHandler({ input, context }) {
-    const owned = eq(chats.userId, context.user.id)
-    const db = yield* Db
-    const { newItems, missingIds } = yield* syncDiff({
-      input,
-      queries: {
-        rows: (ids) =>
-          db
-            .select(getColumns(chatsMessagesParts))
-            .from(chatsMessagesParts)
-            .innerJoin(
-              chatsMessages,
-              eq(chatsMessagesParts.messageId, chatsMessages.id)
-            )
-            .innerJoin(chats, eq(chatsMessages.chatId, chats.id))
-            .where(and(owned, idIn(chatsMessagesParts.id, ids))),
-        versions: db
-          .select({
-            id: chatsMessagesParts.id,
-            updatedAt: chatsMessagesParts.updatedAt,
-          })
+export const sync = createSync(
+  chatsMessagesPartsOutput.array(),
+  (db, userId) => {
+    const owned = eq(chats.userId, userId)
+    const ofMessage = eq(chatsMessagesParts.messageId, chatsMessages.id)
+    const ofChat = eq(chatsMessages.chatId, chats.id)
+    return {
+      rows: (ids) =>
+        db
+          .select(getColumns(chatsMessagesParts))
           .from(chatsMessagesParts)
-          .innerJoin(
-            chatsMessages,
-            eq(chatsMessagesParts.messageId, chatsMessages.id)
-          )
-          .innerJoin(chats, eq(chatsMessages.chatId, chats.id))
-          .where(owned),
-      },
-    })
-
-    const result: z.infer<typeof output> = []
-
-    for (const item of newItems) {
-      result.push({
-        type: 'insert',
-        value: item,
-      })
+          .innerJoin(chatsMessages, ofMessage)
+          .innerJoin(chats, ofChat)
+          .where(and(owned, idIn(chatsMessagesParts.id, ids))),
+      versions: db
+        .select({
+          id: chatsMessagesParts.id,
+          updatedAt: chatsMessagesParts.updatedAt,
+        })
+        .from(chatsMessagesParts)
+        .innerJoin(chatsMessages, ofMessage)
+        .innerJoin(chats, ofChat)
+        .where(owned),
     }
-
-    for (const item of missingIds) {
-      result.push({
-        key: item,
-        type: 'delete',
-      })
-    }
-
-    return result
-  })
+  }
+)
