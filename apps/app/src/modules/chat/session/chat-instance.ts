@@ -13,6 +13,7 @@ import {
   aiProvidersQueryOptions,
   isChatBlockError,
 } from '~/core/user/ai-providers'
+import { getLocalMcpTools } from '~/core/user/mcp-servers'
 import { api } from '~/lib/api'
 import { orpc } from '~/lib/orpc'
 import { queryClient } from '~/lib/query-client'
@@ -191,7 +192,12 @@ export const getChatInstance = memoize(
             pinnedProviderId(data.chatId)
           )
           const chunks = await orpc.ai.attachStream.call(
-            { chatId: data.chatId, providerId, ...pick },
+            {
+              chatId: data.chatId,
+              localTools: data.subagent ? undefined : await getLocalMcpTools(),
+              providerId,
+              ...pick,
+            },
             { context: { silent: true }, signal: abortSignal }
           )
           const first = await chunks.next()
@@ -218,6 +224,9 @@ export const getChatInstance = memoize(
             failedProviders: FailedAgent[] = []
           ) {
             const providerId = yield* pinnedProviderId(data.chatId)
+            const localTools = data.subagent
+              ? undefined
+              : yield* Effect.promise(getLocalMcpTools)
             const chunks = yield* Effect.promise(() =>
               orpc.ai.stream.call(
                 {
@@ -227,6 +236,7 @@ export const getChatInstance = memoize(
                     id,
                     status,
                   })),
+                  localTools,
                   messages: messages.slice(-1),
                   providerId,
                   subagent: data.subagent,

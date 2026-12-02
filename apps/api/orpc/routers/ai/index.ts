@@ -1,6 +1,7 @@
 export { abortStream } from '~/modules/chat/routers/ai/abort-stream'
 export { attachment } from '~/modules/chat/routers/ai/attachment'
 export { attachStream } from '~/modules/chat/routers/ai/attach-stream'
+export { callMcpTool } from '~/modules/chat/routers/ai/call-mcp-tool'
 export { chatCost } from '~/modules/chat/routers/ai/chat-cost'
 export { chatRunning } from '~/modules/chat/routers/ai/chat-running'
 export { claimToolCall } from '~/modules/chat/routers/ai/claim-tool-call'

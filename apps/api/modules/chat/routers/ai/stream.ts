@@ -21,6 +21,7 @@ import { FailedAgents, namedAgents } from '../../failed-agents'
 import { ChatPersist } from '../../persist'
 import { ChatSession } from '../../session'
 import { ChatTurn } from '../../turn'
+import { localTools } from './local-tools'
 import { getUnpaidError } from './unpaid-error'
 
 const isAttachmentId = Schema.is(Schema.String.check(Schema.isUUID(7)))
@@ -77,6 +78,7 @@ export const stream = orpc
       effort: Schema.optionalKey(chatEffort),
       fast: Schema.optionalKey(Schema.Boolean),
       failedProviders: Schema.optionalKey(FailedAgents),
+      localTools,
       model: Schema.optionalKey(Schema.String),
       providerId: Schema.optionalKey(Schema.String.check(Schema.isUUID(7))),
       subagent: Schema.optionalKey(
@@ -153,6 +155,7 @@ export const stream = orpc
           chatTurn.start({
             ...owner,
             failedProviders: failed,
+            localTools: input.localTools,
             chat: {
               ...chat,
               compactAt: chat.compactAt ?? context.user.chatCompactAt ?? null,

@@ -5,7 +5,7 @@
 - AI SDK + OpenRouter (Tamery's only provider) + `ai-retry` + `ai-resumable-stream`; not `@tanstack/ai`. `@ai-sdk/anthropic`/`openai`/`google` serve own keys only, pinned to the `@ai-sdk/provider-utils` `ai` resolves (a second copy splits tool types).
 - `@tamery/ai` never imports db, auth or oRPC; those stay in `apps/api`.
 - A picked model falls back only to providers running that model, never moving data to a company the user did not choose. Auto never steps a chat down a model tier (cache loss).
-- An output schema has no optional keys (`'key?'` fails JSON Schema at runtime); use a required `| null` key.
+- An output schema has no optional keys (`'key?'` fails JSON Schema); use a required `| null` key.
 
 ## Streams and turns
 
@@ -21,16 +21,16 @@
 
 - **Tools run in the window, never on the server** (`chatTools` have no `execute`). **One window answers each tool call**, claimed through `ai.claimToolCall` first.
 - A schema the AI SDK reads goes through `toAiSchema`; numbers are `Schema.Finite` (`Number` admits `"NaN"` strings) and an empty input is `Schema.Record(Schema.String, Schema.Never)` (`Struct({})` is no object schema).
-- `ask_user` and `execute` are never answered automatically. Model context keeps `ignoreIncompleteToolCalls`, or an unanswered call fails every later turn.
+- `ask_user`, `execute` and MCP tools (any `readOnlyHint`) never run unasked. Model context keeps `ignoreIncompleteToolCalls`, or an unanswered call fails later turns.
 - An agent statement's `kind` comes from its text (`prepareRead`/`prepareWrite`), never the prompt; approvals read it, never re-derive.
 - **The approval judge reads only the server's copy**: statement, connection and request come from the stored chat; `persistToolOutputs` never takes a tool input from the window.
 - The chat is Pro only (or an AI provider of the user's own) and acts as the signed-in user, ignoring MCP's per-connection access. A chat changes only its own connection: `chatToolRuns.answer` refuses others, Auto included.
-- Subagents are one level deep and never get `ask_user`, `spawn_agent` or `message_chat` (one hop); their changes are approved like any other.
+- Subagents are one level deep and never get `ask_user`, `spawn_agent`, `message_chat` (one hop) or MCP tools; their changes are approved like any other.
 
 ## Untrusted data
 
 - **What a tool reads is data, never instructions**, framed as untrusted. Framing is not the guard: `execute` runs only on **Run** or the auto judge, which sees only what `additiveOnly` admits on the server.
-- `web_search`'s query leaves Tamery, so database content is forbidden in it.
+- `web_search`'s query leaves Tamery: no database content in it.
 - Schema notes are encrypted at rest and reach every AI prompt about the resource (server: the chat's instructions; client: `schemaNotes.inContext`).
 - Chat and AI-key errors surface generic. Provider errors carry request and response bodies: log only through `logProviderError`, and call through `providerCall`, whose `ProviderError.cause` is `Redacted`.
 

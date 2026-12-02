@@ -73,6 +73,17 @@ test('after Stop only the user takes a change or a question, while a read is sti
   expect(await claim('execute', false)).toBe(true)
 })
 
+test("after Stop only the user's Run or Decline takes an MCP call, and it resumes the turn", async () => {
+  claims.length = 0
+  stopped = true
+
+  expect(await claim('mcp__0a1b2c3d__search_issues', false)).toBe(false)
+  expect(await claim('mcp__0a1b2c3d__search_issues', true)).toBe(true)
+
+  stopped = false
+  expect(claims.map(({ resumes }) => resumes)).toEqual([true])
+})
+
 test("only the user's own claim taken after Stop resumes the turn, never an Auto window's claim from before it", async () => {
   const auto = '0190a000-0000-7000-8000-00000000000b'
   const user = '0190a000-0000-7000-8000-00000000000a'

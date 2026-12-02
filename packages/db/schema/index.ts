@@ -64,6 +64,7 @@ export {
   schemaNotesSelectSchema,
   schemaNotesUpdateSchema,
 } from './schema-notes'
+export { mcpServers } from './mcp-servers'
 export { safeEntries } from './safe-entries'
 export { shareRefresh, shares, sharesRelations } from './shares'
 export {

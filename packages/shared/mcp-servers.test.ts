@@ -1,0 +1,81 @@
+import { expect, test } from 'bun:test'
+
+import {
+  describeMcpFailure,
+  findMcpTool,
+  getMcpToolName,
+  isLoopbackUrl,
+  limitMcpResponses,
+  listMcpServerTools,
+} from './mcp-servers'
+
+const schema = { type: 'object' }
+
+test('tools whose names collide once made model-safe are left out, never merged', async () => {
+  const tools = await listMcpServerTools(
+    {
+      listTools: () =>
+        Promise.resolve({
+          tools: [
+            { inputSchema: schema, name: 'issues.search' },
+            { inputSchema: schema, name: 'issues-search' },
+            { inputSchema: schema, name: 'create_issue' },
+            { inputSchema: schema, name: 'has space' },
+            { inputSchema: { big: 'x'.repeat(20_000) }, name: 'huge' },
+          ],
+        }),
+    },
+    new AbortController().signal
+  )
+
+  expect(tools.map(({ name }) => name)).toEqual(['create_issue'])
+})
+
+test('a model tool name names exactly one tool or none', () => {
+  const tool = { name: 'search' }
+  const first = { id: '019adf00-0000-7000-8000-0000aaaaaaaa', tools: [tool] }
+  const second = { id: '019adf00-0000-7000-8000-0000bbbbbbbb', tools: [tool] }
+  const sameKey = { id: '019adf11-0000-7000-8000-1111aaaaaaaa', tools: [tool] }
+
+  expect(
+    findMcpTool([first, second], getMcpToolName(second.id, 'search'))?.server
+  ).toBe(second)
+  expect(
+    findMcpTool([first, sameKey], getMcpToolName(first.id, 'search'))
+  ).toBeNull()
+})
+
+test('only this computer counts as a server on this computer', () => {
+  expect(isLoopbackUrl('http://127.0.0.1:29979/mcp')).toBe(true)
+  expect(isLoopbackUrl('http://localhost:3000/mcp')).toBe(true)
+  expect(isLoopbackUrl('http://[::1]/mcp')).toBe(true)
+  expect(isLoopbackUrl('http://169.254.169.254/latest')).toBe(false)
+  expect(isLoopbackUrl('http://192.168.1.10/mcp')).toBe(false)
+  expect(isLoopbackUrl('http://user:pass@127.0.0.1/mcp')).toBe(false)
+  expect(isLoopbackUrl('file:///etc/passwd')).toBe(false)
+})
+
+test('an answer past the size cap fails instead of filling memory', async () => {
+  const limited = limitMcpResponses(() =>
+    Promise.resolve(new Response('x'.repeat(5 * 1024 * 1024)))
+  )
+  const response = await limited('https://mcp.test')
+  const failure = await response.text().catch((error: unknown) => error)
+
+  expect(describeMcpFailure(failure)).toBe(
+    "The app's server sent more than 4 MB."
+  )
+})
+
+test("a failure never repeats the server's words", () => {
+  const echoed = Object.assign(new Error('Bearer secret-token'), {
+    code: 401,
+  })
+
+  expect(describeMcpFailure(echoed)).toBe(
+    "The app's server answered with HTTP 401."
+  )
+  expect(describeMcpFailure(new Error('secret-token'))).toBe(
+    "Tamery couldn't reach the app's server."
+  )
+})

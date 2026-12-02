@@ -12,6 +12,7 @@ import { runtime } from '~/runtime'
 
 import { ChatSession } from '../../session'
 import { ChatTurn } from '../../turn'
+import { localTools } from './local-tools'
 import { getUnpaidError } from './unpaid-error'
 
 export const attachStream = orpc
@@ -22,6 +23,7 @@ export const attachStream = orpc
       chatId: Schema.String.check(Schema.isUUID(7)),
       effort: Schema.optionalKey(chatEffort),
       fast: Schema.optionalKey(Schema.Boolean),
+      localTools,
       model: Schema.optionalKey(Schema.String),
       providerId: Schema.optionalKey(Schema.String.check(Schema.isUUID(7))),
     })
@@ -79,6 +81,7 @@ export const attachStream = orpc
             compactAt: chat.compactAt ?? context.user.chatCompactAt ?? null,
           },
           chatId: input.chatId,
+          localTools: input.localTools,
           payer,
           settings: input,
           userId: context.user.id,

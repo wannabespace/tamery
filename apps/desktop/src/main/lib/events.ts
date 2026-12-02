@@ -20,6 +20,7 @@ import { DeviceEncryption } from './device-encryption'
 import { machineFetch } from './machine-fetch'
 import { MachineHost } from './machine-host'
 import { Mcp } from './mcp'
+import { mcpServers } from './mcp-servers'
 import { notifyUnfocused } from './notify'
 import { QueryProcess } from './query-process'
 import { registerHandlers } from './register-handlers'
@@ -123,6 +124,7 @@ const makeElectron = Effect.gen(function* makeElectron() {
     localSkills,
     machine: { ...omit(yield* MachineHost, ['restore']), fetch: machineFetch },
     mcp: omit(yield* Mcp, ['restore']),
+    mcpServers,
     menu: {
       popup: ((arg: MenuPopupRequest, event?: IpcMainInvokeEvent) =>
         popupNativeContextMenu(arg, event)) as (

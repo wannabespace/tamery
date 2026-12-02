@@ -31,6 +31,8 @@ When the agent asks to do something, such as edit a file or run a command, the c
 
 When the [MCP server](/mcp/overview) is on and the agent supports it, Tamery gives the agent its MCP server, so it can list your connections and query them. Each connection's access setting applies, as for any other MCP client. The agent gets its own access token, not the one you give other MCP clients, and the token stops working when the agent's session ends.
 
+The agent doesn't get the [MCP servers](/features/mcp-servers) you add for the chat in **Settings → AI**. To let it use Jira, Paper or another app, add that app's server in the agent's own settings.
+
 ## What Tamery keeps
 
 The agent runs in your home folder with your files and credentials, and starts with your shell's environment. Besides the MCP access token above, Tamery gives it no session token, device key, connection string or other secret of yours.

@@ -1,6 +1,7 @@
 import type { AppMessagePart, AppUIMessage } from '@tamery/ai/message'
+import { waitsForUser } from '@tamery/ai/message'
 import type { ToolUIPart } from 'ai'
-import { isToolUIPart } from 'ai'
+import { getToolName, isToolUIPart } from 'ai'
 
 import type { ChatSession } from '../session/use-chat-session'
 
@@ -15,9 +16,8 @@ export interface ToolPartActions {
   }
 }
 
-const USER_ANSWERED = new Set(['tool-ask_user', 'tool-execute'])
-
 export const awaitsUser = (part: AppMessagePart) =>
   isToolUIPart(part) &&
-  USER_ANSWERED.has(part.type) &&
-  part.state === 'input-available'
+  !part.providerExecuted &&
+  part.state === 'input-available' &&
+  waitsForUser(getToolName(part))

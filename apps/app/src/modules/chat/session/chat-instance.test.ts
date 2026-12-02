@@ -46,6 +46,9 @@ mock.module('~/core/user/ai-providers', () => ({
   aiProvidersQueryOptions: { queryKey: ['providers'] },
   isChatBlockError: () => false,
 }))
+mock.module('~/core/user/mcp-servers', () => ({
+  getLocalMcpTools: () => Promise.resolve([]),
+}))
 mock.module('../agent/agents', () => ({
   agentsQuery: { queryKey: ['agents'] },
 }))

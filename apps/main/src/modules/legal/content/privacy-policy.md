@@ -15,6 +15,10 @@ Tamery ("we," "our," "us"), owned by Wannabe Space, LLC, a Delaware limited liab
 
 Your workspaces, their members and the emails you invite, saved queries, schema notes, the names of your safe storage entries and their encrypted values, shares, paired machines, and your AI provider keys and endpoint addresses. Saved SQL, schema notes, safe storage values and AI provider keys are encrypted on our servers.
 
+### MCP Servers
+
+The MCP servers of other apps you add to the AI chat: their names and addresses, the headers you enter, the sign-in tokens and app registration Tamery keeps to use them, and the list of their tools, all encrypted on our servers. A server on your computer is kept only by the desktop app on that computer.
+
 ### Connection Information
 
 Database connection strings (host, port, type, username, password) are **always encrypted locally** using AES-256-GCM with a key that belongs to your device. By default a connection syncs in full: an encrypted copy of its string, password included, is stored in our cloud infrastructure. That copy is encrypted with a key Tamery holds for your workspace, so our servers can decrypt it to give it to a signed-in member's device. This is not end-to-end encryption. Pick **No password** to keep passwords and other secrets on your device, or **Metadata only** to store no connection string in our cloud. You can change a connection's sync type at any time.
@@ -46,6 +50,9 @@ AI features send an AI provider the data the task needs, including:
 - **Explain with AI**: connection diagnostics with identifiers and secrets removed.
 - **Dictation**: your recording.
 - **Web search**: the question the agent writes. The agent is instructed never to put your data in it.
+- **MCP servers**: the names, descriptions and input formats of the tools of every MCP server you turned on go with each chat message.
+
+**Other apps' MCP servers.** When you click **Run** on a call to another app's tool, Tamery sends what the agent wrote, which can include your messages and rows from your databases, to that app's server: from our servers for a public server, or from the desktop app for a server on your computer. What the tool returns is stored with the chat and sent to the AI provider like any other result. Each app handles what it receives under its own terms and your account with it.
 
 **Safe storage.** Tamery removes values you keep in safe storage from what the chat agent reads: the agent sees only their names, and a statement that uses one returns no rows to it. This does not cover a value you type or attach yourself, a value your database returns in another form, or the query editor's AI features.
 
@@ -59,20 +66,21 @@ Who receives it depends on who answers:
 
 ## 5. Third-Party Services
 
-| Service                    | Purpose                                     |
-| -------------------------- | ------------------------------------------- |
-| OpenRouter                 | Routing AI requests to the model providers  |
-| AI model providers (see 4) | AI-powered SQL generation and assistance    |
-| Mistral                    | Query editor completions                    |
-| Exa                        | Web search for AI features                  |
-| Stripe                     | Subscription billing and payment processing |
-| PostHog (EU)               | Usage analytics and session recording       |
-| OneDollarStats             | Website traffic analytics (marketing site)  |
-| Resend                     | Transactional email and our contact list    |
-| ToDesktop                  | Desktop app downloads and updates           |
-| Google Cloud (Frankfurt)   | Hosting, database and file storage          |
-| Cloudflare                 | Network and TLS in front of our servers     |
-| Google OAuth, GitHub OAuth | Social login                                |
+| Service                        | Purpose                                     |
+| ------------------------------ | ------------------------------------------- |
+| OpenRouter                     | Routing AI requests to the model providers  |
+| AI model providers (see 4)     | AI-powered SQL generation and assistance    |
+| Mistral                        | Query editor completions                    |
+| Exa                            | Web search for AI features                  |
+| Apps whose MCP servers you add | Tool calls you run from the AI chat         |
+| Stripe                         | Subscription billing and payment processing |
+| PostHog (EU)                   | Usage analytics and session recording       |
+| OneDollarStats                 | Website traffic analytics (marketing site)  |
+| Resend                         | Transactional email and our contact list    |
+| ToDesktop                      | Desktop app downloads and updates           |
+| Google Cloud (Frankfurt)       | Hosting, database and file storage          |
+| Cloudflare                     | Network and TLS in front of our servers     |
+| Google OAuth, GitHub OAuth     | Social login                                |
 
 ## 6. Why We Use Your Data
 

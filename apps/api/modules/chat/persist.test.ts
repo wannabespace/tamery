@@ -446,6 +446,30 @@ test('a read finishing after Stop leaves the stop in place', async () => {
   expect(lookups).toEqual([])
 })
 
+test('Run or Decline on an MCP call after Stop clears the stop on its question', async () => {
+  const mcp = {
+    input: { jql: 'text ~ "orders"' },
+    state: 'input-available',
+    toolCallId: 'mcp-1',
+    toolName: 'mcp__0a1b2c3d__search_issues',
+    type: 'dynamic-tool',
+  }
+  stored.push({ id: 'part-3', order: 1, part: mcp as never })
+  updates.length = 0
+  locked = [{ id: 'asked', metadata: { stopped: true } }]
+  latest = { id: 'message' }
+  await answer({
+    ...mcp,
+    errorText: 'The user declined to run this tool.',
+    state: 'output-error',
+  })
+  locked = []
+  latest = null
+  stored.pop()
+
+  expect(updates).toContainEqual({ metadata: { stopped: undefined } })
+})
+
 test('continuing an answer keeps the rating the user gave it meanwhile', async () => {
   updates.length = 0
   isNewMessage = false

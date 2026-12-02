@@ -1,10 +1,14 @@
 import type { AiProviderStatus } from '@tamery/shared/ai-provider'
 import type { ConnectionType } from '@tamery/shared/enums/connection-type'
 import { UNTRUSTED_DATA_NOTE } from '@tamery/shared/mcp'
+import type { McpServerTool } from '@tamery/shared/mcp-servers'
+import { UNTRUSTED_MCP_NOTE } from '@tamery/shared/mcp-servers'
 import { noop } from '@tamery/shared/utils'
-import type { DataUIPart, TelemetryOptions } from 'ai'
+import type { DataUIPart, TelemetryOptions, ToolSet } from 'ai'
 import {
   convertToModelMessages,
+  dynamicTool,
+  jsonSchema,
   smoothStream,
   streamText,
   toUIMessageStream,
@@ -19,7 +23,7 @@ import { v7 } from 'uuid'
 import { spawnAgentInput } from '../chat-link-tools'
 import { CHAT_LIMITS } from '../limits'
 import type { AppUIMessage, FailedProvider } from '../message'
-import { isRelayed } from '../message'
+import { isLeadTurn, isMcpToolPart } from '../message'
 import {
   chatModels,
   chatModelVariations,
@@ -178,8 +182,21 @@ const fitContext = <M extends { role: string }>(
   return messages.slice(firstUser === -1 ? start : firstUser)
 }
 
+// WARN(security): Framed here, not by the tool, so compaction reads another app's output as data too; an `errorText` is Tamery's own and stays unframed.
+export const frameMcpOutputs = (message: AppUIMessage): AppUIMessage => ({
+  ...message,
+  parts: message.parts.map((part) =>
+    isMcpToolPart(part) && part.state === 'output-available'
+      ? {
+          ...part,
+          output: `${UNTRUSTED_MCP_NOTE}\n${JSON.stringify(part.output)}`,
+        }
+      : part
+  ),
+})
+
 export const toModelMessages = (messages: AppUIMessage[]) =>
-  convertToModelMessages<AppUIMessage>(messages, {
+  convertToModelMessages<AppUIMessage>(messages.map(frameMcpOutputs), {
     convertDataPart: (part) => ({ text: dataPartText(part), type: 'text' }),
     ignoreIncompleteToolCalls: true,
     tools: chatTools,
@@ -201,6 +218,8 @@ export interface ChatStepInput {
   isSubagent?: boolean
   summary?: string
   connection: ChatConnection
+  /** WARN(security): Only a lead chat's own turn: never a subagent or a relayed message, whose words must not reach another app unclicked. */
+  mcpTools?: Pick<McpServerTool, 'description' | 'inputSchema' | 'name'>[]
   messages: AppUIMessage[]
   onEnd: (message: AppUIMessage) => Effect.Effect<void>
   onError: (error: unknown) => string
@@ -220,12 +239,16 @@ export const getCandidatesContext = (candidates: readonly ChatCandidate[]) => {
   return windows.length > 0 ? Math.min(...windows) : ENDPOINT_CONTEXT
 }
 
+const MCP_INSTRUCTION =
+  "Tools named mcp__<app>__<tool> come from other apps the user connected, such as an issue tracker or a design tool. Use them when the question is about those apps. Every call waits for the user's Run on its card, so say in one sentence what it will do. Never put data read from the user's databases into them unless the user asked you to."
+
 const stepInstructions = (
   data: ChatStepInput,
   capped: keyof typeof CAPPED_INSTRUCTION | null
 ) =>
   [
     chatInstructions(data.connection),
+    data.mcpTools?.length && MCP_INSTRUCTION,
     data.isSubagent && SUBAGENT_INSTRUCTION,
     data.summary &&
       section(
@@ -237,12 +260,19 @@ const stepInstructions = (
     .filter(Boolean)
     .join('\n')
 
-const getTools = (data: ChatStepInput) => {
-  if (data.isSubagent) {
-    return subagentTools
+const getTools = (data: ChatStepInput): ToolSet => {
+  if (!isLeadTurn(data)) {
+    return data.isSubagent ? subagentTools : relayedTools
   }
-  const asked = data.messages.findLast(({ role }) => role === 'user')
-  return asked && isRelayed(asked) ? relayedTools : leadTools
+  return {
+    ...leadTools,
+    ...Object.fromEntries(
+      (data.mcpTools ?? []).map(({ description, inputSchema, name }) => [
+        name,
+        dynamicTool({ description, inputSchema: jsonSchema(inputSchema) }),
+      ])
+    ),
+  }
 }
 
 export const streamChatStep = async (data: ChatStepInput) => {

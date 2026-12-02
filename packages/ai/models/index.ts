@@ -7,7 +7,11 @@ export {
 export { AUTO_MODEL, chatEffort, getCompactAt, servesModel } from './settings'
 export type { ChatEffort } from './settings'
 export { dictationFor, TAMERY_ACCOUNT, verifyAiKey } from './own-key'
-export { isPublicEndpoint, PRIVATE_ENDPOINT_MESSAGE } from './public-fetch'
+export {
+  isPublicEndpoint,
+  PRIVATE_ENDPOINT_MESSAGE,
+  publicFetch,
+} from './public-fetch'
 export type { ChatProvider, PayingKey } from './own-key'
 export { getModelCapabilities } from './capability'
 export { getModelListing } from './price'

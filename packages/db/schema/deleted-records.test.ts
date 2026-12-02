@@ -16,6 +16,7 @@ const TABLES_NOT_KEPT = [
   'deleted_records',
   'early_access',
   'invitations',
+  'mcp_servers',
   'passkeys',
   'safe_entries',
   'sessions',

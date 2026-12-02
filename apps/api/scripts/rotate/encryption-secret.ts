@@ -6,6 +6,7 @@ import {
   chatsMessages,
   chatsMessagesParts,
   connections,
+  mcpServers,
   queries,
   safeEntries,
   schemaNotes,
@@ -30,6 +31,11 @@ export const ENCRYPTION_SECRET_COLUMNS: EncryptedColumn[] = [
   { cipher: chatsMessagesParts.part, id: chatsMessagesParts.id },
   { cipher: shares.view, id: shares.id },
   { cipher: safeEntries.value, id: safeEntries.id },
+  { cipher: mcpServers.headers, id: mcpServers.id },
+  { cipher: mcpServers.name, id: mcpServers.id },
+  { cipher: mcpServers.oauth, id: mcpServers.id },
+  { cipher: mcpServers.tools, id: mcpServers.id },
+  { cipher: mcpServers.url, id: mcpServers.id },
 ]
 
 if (import.meta.main) {

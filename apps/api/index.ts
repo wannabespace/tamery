@@ -22,6 +22,7 @@ import { BackgroundWork } from '~/platform/background'
 import { ApiConfig } from '~/platform/config'
 import { attachmentsRouter } from '~/routers/attachments'
 import { healthRouter } from '~/routers/health'
+import { mcpServersRouter } from '~/routers/mcp-servers'
 import { runtime, services } from '~/runtime'
 import type { AppVariables } from '~/variables'
 
@@ -221,6 +222,7 @@ const app = new Hono<{
   })
   .route('/attachments', attachmentsRouter)
   .route('/health', healthRouter)
+  .route('/mcp-servers', mcpServersRouter)
 
 process.once('SIGTERM', shutdown)
 

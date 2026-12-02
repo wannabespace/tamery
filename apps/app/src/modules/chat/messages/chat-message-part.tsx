@@ -1,11 +1,13 @@
 import { BrainIcon } from '@hugeicons/core-free-icons'
 import type { AppMessagePart } from '@tamery/ai/message'
+import { isMcpToolPart } from '@tamery/ai/message'
 import { Response } from '@tamery/ui/components/response'
 import { isStaticToolUIPart } from 'ai'
 
 import { AgentToolPart } from '../tools/agent-tool-part'
 import { ToolPart } from '../tools/chat-tool-part'
 import type { ToolPartActions } from '../tools/chat-tool-types'
+import { McpToolPart } from '../tools/mcp-tool-part'
 import { ChatDisclosure } from './chat-disclosure'
 import { MODEL_DISALLOWED_ELEMENTS } from './model-elements'
 import { ModelText } from './model-text'
@@ -19,6 +21,9 @@ export const MessagePart = ({
 }) => {
   if (isStaticToolUIPart(part)) {
     return <ToolPart actions={actions} part={part} />
+  }
+  if (isMcpToolPart(part)) {
+    return <McpToolPart actions={actions} part={part} />
   }
 
   switch (part.type) {

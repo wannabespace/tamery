@@ -4,12 +4,12 @@ import type {
   AppMessagePart,
   AppUIMessage,
 } from '@tamery/ai/message'
-import { messagesFromPartRows } from '@tamery/ai/message'
+import { messagesFromPartRows, waitsForUser } from '@tamery/ai/message'
 import { chats, chatsMessages, chatsMessagesParts } from '@tamery/db/schema'
 import type { SafeEntry } from '@tamery/shared/safe-storage'
 import { safeStorage } from '@tamery/shared/safe-storage'
 import { omit } from '@tamery/shared/utils'
-import { isDeepEqualData, isToolUIPart } from 'ai'
+import { getToolName, isDeepEqualData, isToolUIPart } from 'ai'
 import { and, asc, desc, eq, gte, inArray } from 'drizzle-orm'
 import type { SQL } from 'drizzle-orm'
 import { Context, Effect, Layer } from 'effect'
@@ -30,8 +30,6 @@ const TOOL_OUTPUT_KEYS: ('errorText' | 'output' | 'state')[] = [
 ]
 
 const SPOKEN_KEYS = new Set(['data', 'errorText', 'output', 'text'])
-
-const USER_ANSWERED_TOOLS = new Set(['tool-ask_user', 'tool-execute'])
 
 // WARN(security): Only what a part says loses safe storage values: its type, ids and a call's input stay, so the judge reads the statement that runs.
 const redactPart = (part: AppMessagePart, entries: SafeEntry[]) =>
@@ -401,7 +399,7 @@ const make = Effect.gen(function* makeChatPersist() {
         (yield* chatStream.resumesStop(
           data.chatId,
           changed.flatMap(({ part }) =>
-            USER_ANSWERED_TOOLS.has(part.type) ? [part.toolCallId] : []
+            waitsForUser(getToolName(part)) ? [part.toolCallId] : []
           )
         )) &&
         (yield* db.query.chatsMessages.findFirst({

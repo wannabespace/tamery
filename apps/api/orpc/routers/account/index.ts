@@ -1,5 +1,6 @@
 export { aiProviders } from '~/modules/ai/routers/account/ai-providers'
 export { aiUsage } from '~/modules/ai/routers/account/ai-usage'
+export { mcpServers } from '~/modules/mcp-servers/routers/account/mcp-servers'
 export { machine } from '~/modules/machines/routers/account/machine'
 export { challenge } from '~/modules/machines/routers/account/challenge'
 export { credits } from '~/modules/billing/routers/account/credits'

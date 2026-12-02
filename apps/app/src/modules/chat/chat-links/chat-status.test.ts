@@ -40,6 +40,27 @@ test('a change or question left for the user is waiting', () => {
   expect(status(pending)).toBe('waiting')
 })
 
+test('an MCP call left for Run is waiting, an agent step never', () => {
+  const call = {
+    input: {},
+    state: 'input-available',
+    toolCallId: 'm',
+    type: 'dynamic-tool',
+  } as const
+  expect(
+    status({
+      ...answer,
+      parts: [{ ...call, toolName: 'mcp__0a1b2c3d__search_issues' }],
+    })
+  ).toBe('waiting')
+  expect(
+    status({
+      ...answer,
+      parts: [{ ...call, providerExecuted: true, toolName: 'execute' }],
+    })
+  ).toBe('done')
+})
+
 test('a question with no answer and no live turn failed', () => {
   expect(status(asked)).toBe('failed')
   expect(status(answer, { errored: true })).toBe('failed')

@@ -22,6 +22,7 @@ import { chatLayer } from '~/modules/chat'
 import { connectionsLayer } from '~/modules/connections'
 import { contactLayer } from '~/modules/contact'
 import { machinesLayer } from '~/modules/machines'
+import { mcpServersLayer } from '~/modules/mcp-servers'
 import { queriesLayer } from '~/modules/queries'
 import { releaseAnnouncementLayer } from '~/modules/release-announcement'
 import { safeStorageLayer } from '~/modules/safe-storage'
@@ -83,6 +84,7 @@ export const runtime = ManagedRuntime.make(
     sharesLayer
   ).pipe(
     Layer.provideMerge(connectionsLayer),
+    Layer.provideMerge(mcpServersLayer),
     Layer.provideMerge(safeStorageLayer),
     Layer.provideMerge(billingLayer),
     Layer.provideMerge(workspacesLayer),

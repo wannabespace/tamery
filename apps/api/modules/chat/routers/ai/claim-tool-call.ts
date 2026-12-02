@@ -1,4 +1,5 @@
 import { ChatStream } from '@tamery/ai/features'
+import { waitsForUser } from '@tamery/ai/message'
 import { Schema } from 'effect'
 
 import { aiPermissionsMiddleware, orpc } from '~/orpc'
@@ -6,8 +7,6 @@ import { requirePermission } from '~/orpc/permissions'
 
 import { ChatPersist } from '../../persist'
 import { ChatSession } from '../../session'
-
-const USER_ANSWERED_TOOLS = new Set(['ask_user', 'execute'])
 
 export const claimToolCall = orpc
   .use(aiPermissionsMiddleware)
@@ -31,8 +30,7 @@ export const claimToolCall = orpc
     }
     const persist = yield* ChatPersist
     const stopped =
-      USER_ANSWERED_TOOLS.has(input.toolName) &&
-      (yield* persist.isStopped(input.chatId))
+      waitsForUser(input.toolName) && (yield* persist.isStopped(input.chatId))
     // WARN(race): A window in Auto may not have heard of Stop yet, so after it only the user's Run or answer takes a change or a question, and resumes the turn.
     if (stopped && !input.byUser) {
       return false

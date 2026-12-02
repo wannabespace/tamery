@@ -49,9 +49,25 @@ const claimToolCall = mock(({ toolCallId }: { toolCallId: string }) =>
     ? Promise.reject(new Error('offline'))
     : Promise.resolve(!claimedElsewhere.has(toolCallId))
 )
+const callMcpTool = mock(() =>
+  Effect.succeed({ isError: false, text: 'Issue PROJ-1: rows from orders' })
+)
+const DESKTOP_TOOL = 'mcp__9f8e7d6c__get_selection'
+mock.module('~/core/user/mcp-servers', () => ({
+  getMcpTool: (toolName: string) =>
+    Promise.resolve(
+      toolName === DESKTOP_TOOL
+        ? null
+        : {
+            server: { id: 'server', local: false, name: 'Jira' },
+            tool: { original: null, title: 'Search issues' },
+          }
+    ),
+}))
 mock.module('~/lib/api', () => ({
   api: {
     ai: {
+      callMcpTool,
       claimToolCall: (input: { toolCallId: string }) =>
         Effect.tryPromise({
           catch: (error) => error,
@@ -77,6 +93,7 @@ mock.module('./reachability', () => ({
 
 const { runtime } = await import('~/lib/runtime')
 const { chatToolRuns, RELAYED_OWN_ONLY } = await import('./chat-tools')
+const { DECLINED_MCP, mcpToolRuns } = await import('./mcp-tool-runs')
 const { getPendingCalls, isTurnStopped } =
   await import('../session/pending-calls')
 const {
@@ -210,6 +227,112 @@ test('a row asking for a DROP TABLE never runs a write without Run', async () =>
     toolCallId: 'drop',
     type: 'tool-execute',
   })
+})
+
+test('an MCP tool call waits for Run instead of running on its own', async () => {
+  callMcpTool.mockClear()
+  const { chat, sent } = createChat([
+    step({
+      dynamic: true,
+      input: { jql: 'text ~ "orders"' },
+      toolCallId: 'app',
+      toolName: 'mcp__0a1b2c3d__search_issues',
+      type: 'tool-input-available',
+    }),
+  ])
+
+  await chat.sendMessage({ text: 'Find the orders issue' })
+  await Bun.sleep(10)
+
+  expect(callMcpTool).not.toHaveBeenCalled()
+  expect(sent).toHaveLength(1)
+  expect(chat.messages.at(-1)?.parts.at(-1)).toMatchObject({
+    state: 'input-available',
+    toolCallId: 'app',
+    type: 'dynamic-tool',
+  })
+})
+
+const pendingMcp = (
+  toolCallId: string,
+  toolName = 'mcp__0a1b2c3d__search_issues'
+) => {
+  const call = { input: { jql: 'text ~ "orders"' }, toolCallId, toolName }
+  const transcript: AppUIMessage[] = [
+    {
+      id: `ask-${toolCallId}`,
+      parts: [{ text: 'Find it', type: 'text' }],
+      role: 'user',
+    },
+    {
+      id: `answer-${toolCallId}`,
+      parts: [{ ...call, state: 'input-available', type: 'dynamic-tool' }],
+      role: 'assistant',
+    },
+  ]
+  return { call, transcript }
+}
+
+const decideAfterStop = async (toolCallId: string, approved: boolean) => {
+  callMcpTool.mockClear()
+  claimToolCall.mockClear()
+  const { call, transcript } = pendingMcp(toolCallId)
+  const { chat } = createChat([])
+  chatToolRuns.stop(chat.id)
+  await runtime.runPromise(
+    mcpToolRuns.decide({ approved, call, chat, transcript })
+  )
+  chatToolRuns.proceed(chat.id)
+  expect(claimToolCall.mock.calls[0]?.[0]).toMatchObject({
+    byUser: true,
+    toolCallId,
+  })
+  return chat.messages.at(-1)?.parts.at(-1)
+}
+
+test('Run on an MCP call after Stop claims it as the user and runs it', async () => {
+  expect(await decideAfterStop('mcp-run', true)).toMatchObject({
+    output: { text: 'Issue PROJ-1: rows from orders' },
+    state: 'output-available',
+  })
+  expect(callMcpTool).toHaveBeenCalledTimes(1)
+})
+
+test('Decline on an MCP call after Stop claims it as the user and runs nothing', async () => {
+  expect(await decideAfterStop('mcp-decline', false)).toMatchObject({
+    errorText: DECLINED_MCP,
+    state: 'output-error',
+  })
+  expect(callMcpTool).not.toHaveBeenCalled()
+})
+
+test('Run on an MCP call another window decided runs nothing here', async () => {
+  callMcpTool.mockClear()
+  claimedElsewhere.add('mcp-elsewhere')
+  const { call, transcript } = pendingMcp('mcp-elsewhere')
+  const { chat } = createChat([])
+
+  await runtime.runPromise(
+    mcpToolRuns.decide({ approved: true, call, chat, transcript })
+  )
+
+  expect(callMcpTool).not.toHaveBeenCalled()
+  expect(decidedElsewhereStore.get()['mcp-elsewhere']).toBe(true)
+})
+
+test('Run on an MCP tool this app does not list leaves the call pending for the app that does', async () => {
+  callMcpTool.mockClear()
+  claimToolCall.mockClear()
+  const { call, transcript } = pendingMcp('mcp-desktop', DESKTOP_TOOL)
+  const { chat } = createChat([])
+
+  await runtime.runPromise(
+    mcpToolRuns.decide({ approved: true, call, chat, transcript })
+  )
+
+  expect(claimToolCall).not.toHaveBeenCalled()
+  expect(callMcpTool).not.toHaveBeenCalled()
+  expect(toolCallClaims.isDecided('mcp-desktop')).toBe(false)
 })
 
 test('a change aimed at another connection fails before Run can reach it', async () => {
