@@ -52,7 +52,8 @@ export const compactMessages = (data: {
   messages: AppUIMessage[]
   previous?: string
   key: PayingKey
-  telemetry?: TelemetryOptions
+  signal: AbortSignal | null
+  telemetry: TelemetryOptions
 }): Effect.Effect<ChatCompaction | null, ProviderError> => {
   const last = data.messages.at(-1)
   if (!last) {
@@ -60,6 +61,7 @@ export const compactMessages = (data: {
   }
   return providerCall(async () => {
     const { text } = await generateText({
+      abortSignal: data.signal ?? undefined,
       maxOutputTokens: SUMMARY_TOKENS,
       messages: [
         ...(await toModelMessages(data.messages)),

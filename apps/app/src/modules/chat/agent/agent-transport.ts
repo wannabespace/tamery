@@ -2,6 +2,7 @@ import type { AppUIMessage, FailedProvider } from '@tamery/ai/message'
 import { textFromMessage } from '@tamery/ai/message'
 import type { AiProviderStatus } from '@tamery/shared/ai-provider'
 import { isAgentSignedOut } from '@tamery/shared/ai-provider'
+import { noop } from '@tamery/shared/utils'
 import type { UIMessageChunk } from 'ai'
 import { Effect, Result, Stream } from 'effect'
 import { toast } from 'sonner'
@@ -11,7 +12,7 @@ import { posthog } from '~/lib/posthog'
 
 import { createAcpChunks } from './acp-chunks'
 
-export interface AgentProvider {
+interface AgentProvider {
   agentId: string
   id: string
   name: string
@@ -69,6 +70,9 @@ const failureStatus = Effect.fn(function* failureStatus(
     : ('unavailable' as const)
 })
 
+// WARN(race): The desktop app holds a cancelled chat until its agent acknowledges; a prompt sent sooner fails as "another window".
+const cancels = new Map<string, Promise<unknown>>()
+
 // WARN(contract): A failure before the agent's first word hands the turn to `fallBack`; one after it shows as the error, so an answer never mixes two providers.
 export const sendToAgent = Effect.fn(function* sendToAgent({
   abortSignal,
@@ -108,7 +112,7 @@ export const sendToAgent = Effect.fn(function* sendToAgent({
     if (live) {
       live = false
       stopListening?.()
-      void acp.cancel(turn.chatId)
+      cancels.set(turn.chatId, acp.cancel(turn.chatId).catch(noop))
     }
   }
   return new ReadableStream<UIMessageChunk>({
@@ -158,6 +162,9 @@ export const sendToAgent = Effect.fn(function* sendToAgent({
         controller.close()
       })
       const answer = Effect.gen(function* answer() {
+        yield* Effect.promise(
+          () => cancels.get(turn.chatId) ?? Promise.resolve()
+        )
         yield* api.chats.saveAgentTurn({
           chatId: turn.chatId,
           connectionResourceId: turn.connectionResourceId,

@@ -72,6 +72,7 @@ export const TestAlert = ({
   const diagnosis = adviseRetry(diagnoseConnectionError(context), isOnline)
   const ask = useMutation(
     orpc.ai.diagnoseConnection.mutationOptions({
+      context: { silent: true },
       meta: { event: 'connection_diagnosed' },
     })
   )
@@ -160,31 +161,32 @@ export const TestAlert = ({
                   {aiFix.label}
                 </Button>
               )}
-              {isOnline && !answer && (
-                <Tooltip>
-                  <TooltipTrigger
-                    render={
-                      <Button
-                        variant="ghost"
-                        size="xs"
-                        disabled={ask.isPending}
-                        onClick={() => {
-                          onAsk()
-                          ask.mutate(getDiagnosisRequest(context))
-                        }}
-                      >
-                        <LoadingContent loading={ask.isPending}>
-                          <HugeiconsIcon icon={SparklesIcon} strokeWidth={2} />
-                          Explain with AI
-                        </LoadingContent>
-                      </Button>
-                    }
-                  />
-                  <TooltipContent>
-                    Your password, host and user are never sent, only the error
-                  </TooltipContent>
-                </Tooltip>
-              )}
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <Button
+                      variant="ghost"
+                      size="xs"
+                      focusableWhenDisabled
+                      disabled={ask.isPending || !isOnline}
+                      onClick={() => {
+                        onAsk()
+                        ask.mutate(getDiagnosisRequest(context))
+                      }}
+                    >
+                      <LoadingContent loading={ask.isPending}>
+                        <HugeiconsIcon icon={SparklesIcon} strokeWidth={2} />
+                        Explain with AI
+                      </LoadingContent>
+                    </Button>
+                  }
+                />
+                <TooltipContent>
+                  {isOnline
+                    ? 'Your password, host and user are never sent, only the error'
+                    : 'Explain with AI needs an internet connection'}
+                </TooltipContent>
+              </Tooltip>
               {diagnosis && (
                 <Button
                   variant="ghost-muted"

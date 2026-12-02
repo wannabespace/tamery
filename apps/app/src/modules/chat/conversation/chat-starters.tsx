@@ -9,10 +9,8 @@ import {
 import { HugeiconsIcon } from '@hugeicons/react'
 import { Button } from '@tamery/ui/components/button'
 import { Toolbar, ToolbarButton } from '@tamery/ui/components/toolbar'
-import { eq, useLiveQuery } from '@tanstack/react-db'
 import { useQuery } from '@tanstack/react-query'
 
-import { useCollections } from '~/core/collections'
 import { useConnectionContext } from '~/core/connection/route'
 import { resourceTablesAndSchemasQueryOptions } from '~/core/queries/tables/list'
 import { posthog } from '~/lib/posthog'
@@ -59,33 +57,28 @@ const FIRST_CHAT_STARTERS = [
   },
 ] as const
 
-const useStarters = () => {
+const useStarters = (hasChats: boolean) => {
   const { connectionResource } = useConnectionContext()
-  const { chatsCollection } = useCollections()
-  const { data: tablesAndSchemas } = useQuery(
+  const { data: tablesAndSchemas, isPending } = useQuery(
     resourceTablesAndSchemasQueryOptions({ connectionResource })
   )
-  const { data: chats, isLoading } = useLiveQuery({
-    query: (q) =>
-      q
-        .from({ chats: chatsCollection })
-        .where(({ chats: chat }) =>
-          eq(chat.connectionResourceId, connectionResource.id)
-        )
-        .select(({ chats: chat }) => ({ id: chat.id })),
-  })
+  if (isPending) {
+    return []
+  }
   if (tablesAndSchemas?.schemas.every((schema) => !schema.tables.length)) {
     return EMPTY_DATABASE_STARTERS
   }
-  return isLoading || chats.length ? [] : FIRST_CHAT_STARTERS
+  return hasChats ? [] : FIRST_CHAT_STARTERS
 }
 
 export const ChatStarters = ({
+  hasChats,
   onStart,
 }: {
+  hasChats: boolean
   onStart: (prompt: string) => void
 }) => {
-  const starters = useStarters()
+  const starters = useStarters(hasChats)
 
   return (
     starters.length > 0 && (

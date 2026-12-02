@@ -195,6 +195,37 @@ describe('createAcpChunks', () => {
     ).toEqual([])
   })
 
+  test('a renamed call keeps the kind it was announced with', () => {
+    const chunks = createAcpChunks()
+    chunks.map(
+      update({
+        kind: 'read',
+        sessionUpdate: 'tool_call',
+        status: 'pending',
+        title: 'Read',
+        toolCallId: 'call-3',
+      })
+    )
+    expect(
+      chunks.map(
+        update({
+          sessionUpdate: 'tool_call_update',
+          title: 'Read README.md',
+          toolCallId: 'call-3',
+        })
+      )
+    ).toEqual([
+      {
+        dynamic: true,
+        input: { details: null, kind: 'read', title: 'Read README.md' },
+        providerExecuted: true,
+        toolCallId: 'call-3',
+        toolName: 'read',
+        type: 'tool-input-available',
+      },
+    ])
+  })
+
   test('a failed tool call reports its error', () => {
     const chunks = createAcpChunks()
     expect(

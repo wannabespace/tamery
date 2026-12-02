@@ -47,7 +47,7 @@ const useFile = (url: string, chip: RefObject<HTMLDivElement | null>) => {
             return { size: blob.size, url: URL.createObjectURL(blob) }
           }
         : skipToken,
-    queryKey: ['chat-attachment', url],
+    queryKey: ['chat-attachment', ref],
     staleTime: Infinity,
     throwOnError: false,
   })
@@ -56,11 +56,9 @@ const useFile = (url: string, chip: RefObject<HTMLDivElement | null>) => {
 
 export const AttachmentChip = ({
   onRemove,
-  orientation = 'horizontal',
   part,
 }: {
   onRemove?: () => void
-  orientation?: 'horizontal' | 'vertical'
   part: FileUIPart
 }) => {
   const [isViewing, setIsViewing] = useState(false)
@@ -68,14 +66,14 @@ export const AttachmentChip = ({
   const { file, status } = useFile(part.url, chip)
   const isImage = part.mediaType.startsWith('image/')
   const open = () => {
+    if (!file) {
+      return
+    }
     posthog.capture('ai_chat_attachment_opened', {
       kind: isImage ? 'image' : 'pdf',
     })
     if (isImage) {
       setIsViewing(true)
-      return
-    }
-    if (!file) {
       return
     }
     // WARN(engine): The desktop app refuses new windows, so a PDF downloads instead.
@@ -89,8 +87,8 @@ export const AttachmentChip = ({
     <Attachment
       ref={chip}
       state={file ? 'done' : FETCH_STATE[status]}
-      orientation={orientation}
-      size={orientation === 'vertical' ? 'default' : 'xs'}
+      orientation={onRemove ? 'horizontal' : 'vertical'}
+      size={onRemove ? 'xs' : 'default'}
       className="max-w-52"
     >
       <AttachmentMedia variant={isImage ? 'image' : 'icon'}>

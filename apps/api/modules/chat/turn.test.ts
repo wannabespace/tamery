@@ -5,7 +5,12 @@ import { Context, Effect, Layer, ManagedRuntime } from 'effect'
 mock.module('./publishers', () => ({
   chatsMessagesPartsPublisher: { publish: mock() },
   chatsMessagesPublisher: { publish: mock() },
-  chatsPublisher: { publish: mock() },
+  chatsPublisher: Effect.succeed({ publish: mock() }),
+}))
+const storeSuggestion = mock(() => Effect.void)
+mock.module('./turn-extras', () => ({
+  storeSuggestion,
+  storeTitle: () => Effect.void,
 }))
 
 const release = mock(() => Promise.resolve())
@@ -14,6 +19,7 @@ let claimed = true
 let stopped = false
 let picked: unknown = null
 let stored: unknown[] = []
+let askedStopped = false
 mock.module('@tamery/ai/features', () => ({
   afterCompaction: (history: unknown) => history,
   ChatStream: Context.Service<never, never>()('ai/ChatStream'),
@@ -21,7 +27,6 @@ mock.module('@tamery/ai/features', () => ({
   generateChatTitle: mock(),
   generateNextPrompt: mock(),
   getCandidatesContext: () => 200_000,
-  getProviderStatus: () => 'unavailable',
   needsCompaction: () => false,
   pickChatModel: () => Effect.sync(() => picked),
 }))
@@ -36,8 +41,8 @@ const { BackgroundWork } = await import('~/platform/background')
 const { Attachments } = await import('./attachments')
 const { ChatCompaction } = await import('./compaction')
 const { ChatPersist } = await import('./persist')
-const { ChatSuggestion } = await import('./suggestion')
-const { ChatTitle } = await import('./title')
+const { Db } = await import('~/platform/db')
+const { Publisher } = await import('~/platform/publisher')
 const { ChatTurn } = await import('./turn')
 
 const turns = await ManagedRuntime.make(
@@ -69,9 +74,17 @@ const turns = await ManagedRuntime.make(
         Layer.succeed(ChatPersist, {
           loadMessages: () => Effect.sync(() => stored),
           markStopped,
+          persistMessage: () => Effect.succeed(Effect.void),
         } as never),
-        Layer.succeed(ChatSuggestion, { persist: mock() } as never),
-        Layer.succeed(ChatTitle, { persist: mock() } as never)
+        Layer.succeed(Publisher, (() => ({})) as never),
+        Layer.succeed(Db, {
+          query: {
+            chatsMessages: {
+              findFirst: () =>
+                Effect.sync(() => ({ metadata: { stopped: askedStopped } })),
+            },
+          },
+        } as never)
       )
     )
   )
@@ -163,7 +176,7 @@ test('a setup that fails gives up the claim and the paid stream', async () => {
 test('a stop during setup pays for nothing more and flags only this turn', async () => {
   stopped = true
 
-  expect(await turn()).toBeNull()
+  expect(await turn()).toBeInstanceOf(ReadableStream)
   expect(persistTurn).toHaveBeenCalledTimes(1)
   expect(release).toHaveBeenCalledTimes(1)
   expect(releaseSlot).toHaveBeenCalledWith('user', 'turn')
@@ -176,7 +189,7 @@ test('a stop during setup pays for nothing more and flags only this turn', async
 })
 
 test('Tamery answering first takes its paid slot even when another provider leads the list', async () => {
-  picked = { auto: false, candidates: [candidate(tamery)] }
+  picked = [candidate(tamery)]
   streamFree = false
 
   await expect(turn([openAi, tamery])).rejects.toMatchObject({
@@ -187,10 +200,7 @@ test('Tamery answering first takes its paid slot even when another provider lead
 })
 
 test('a step after a tool call starts with the provider that answered the step before', async () => {
-  picked = {
-    auto: true,
-    candidates: [candidate(tamery), candidate(openRouter)],
-  }
+  picked = [candidate(tamery), candidate(openRouter)]
   stored = [
     { id: 'm1', parts: [], role: 'user' },
     {
@@ -229,4 +239,37 @@ test('a step after a tool call starts with the provider that answered the step b
       ],
     })
   )
+})
+
+test('an answer the user stopped gets no paid suggestion', async () => {
+  picked = [candidate(tamery)]
+  const answer = {
+    id: 'm2',
+    parts: [{ text: 'Partial', type: 'text' }],
+    role: 'assistant',
+  }
+  const finish = (input: {
+    onFinish: (message: unknown) => Effect.Effect<void>
+  }) => Effect.as(input.onFinish(answer), null)
+  start.mockImplementationOnce(finish as never)
+  askedStopped = true
+  await turn()
+  expect(storeSuggestion).not.toHaveBeenCalled()
+
+  start.mockImplementationOnce(finish as never)
+  askedStopped = false
+  await turn()
+  expect(storeSuggestion).toHaveBeenCalledTimes(1)
+})
+
+test('a continuation after Stop starts no step and gives the claim back', async () => {
+  stored = [
+    { id: 'm1', metadata: { stopped: true }, parts: [], role: 'user' },
+    { id: 'm2', parts: [], role: 'assistant' },
+  ]
+
+  expect(await turn()).toBeInstanceOf(ReadableStream)
+  expect(start).not.toHaveBeenCalled()
+  expect(release).toHaveBeenCalledTimes(1)
+  expect(releaseSlot).toHaveBeenCalledWith('user', 'turn')
 })

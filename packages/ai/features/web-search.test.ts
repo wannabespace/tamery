@@ -27,7 +27,7 @@ test('sources come from the provider and no page is opened', async () => {
   const fetchSpy = spyOn(globalThis, 'fetch')
 
   const result = await Effect.runPromise(
-    searchWeb({ key: {} as never, query: 'latest version' })
+    searchWeb({ key: {} as never, query: 'latest version', telemetry: {} })
   )
 
   expect(fetchSpy).not.toHaveBeenCalled()

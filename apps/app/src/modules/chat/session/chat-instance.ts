@@ -18,7 +18,7 @@ import { orpc } from '~/lib/orpc'
 import { queryClient } from '~/lib/query-client'
 import { runtime } from '~/lib/runtime'
 
-import type { AgentProvider, FailedAgent } from '../agent/agent-transport'
+import type { FailedAgent } from '../agent/agent-transport'
 import { saveAgentAnswer, sendToAgent } from '../agent/agent-transport'
 import { agentsQuery } from '../agent/agents'
 import { autoApprove } from '../approval/auto-approval'
@@ -105,17 +105,9 @@ const leadingAgents = Effect.fn(function* leadingAgents(
         'does not run this model. Pick one it runs, or use any provider.'
       )
     }
-    return local.flatMap<AgentProvider>((provider) =>
-      servesModel(provider, picked)
-        ? [{ agentId: provider.agentId, id: provider.id, name: provider.name }]
-        : []
-    )
+    return local.filter((provider) => servesModel(provider, picked))
   }
-  return local.map<AgentProvider>(({ agentId, id, name }) => ({
-    agentId,
-    id,
-    name,
-  }))
+  return local
 })
 
 type FinishListener = Parameters<ChatOnFinishCallback<AppUIMessage>>[0]
@@ -188,7 +180,10 @@ export const getChatInstance = memoize(
           )
         }
       },
-      sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithToolCalls,
+      // WARN(race): A read that answers after Stop completes the step; without this gate the SDK sends the stopped turn on.
+      sendAutomaticallyWhen: (options) =>
+        !chatToolRuns.isStopped(data.chatId) &&
+        lastAssistantMessageIsCompleteWithToolCalls(options),
       transport: {
         reconnectToStream: async ({ abortSignal }) => {
           const pick = modelPick(data.model)
@@ -211,6 +206,13 @@ export const getChatInstance = memoize(
           )
         },
         sendMessages: ({ abortSignal, messageId, messages, trigger }) => {
+          // WARN(race): An automatic continuation gated before Stop arrives here after it, so only a user's message or regenerate lifts the stop.
+          if (
+            trigger === 'regenerate-message' ||
+            messages.at(-1)?.role === 'user'
+          ) {
+            chatToolRuns.proceed(data.chatId)
+          }
           const pick = modelPick(data.model)
           const stream = Effect.fn(function* stream(
             failedProviders: FailedAgent[] = []

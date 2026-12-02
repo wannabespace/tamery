@@ -16,10 +16,16 @@ const client = {
     if (store.get(key) !== expected) {
       return Promise.resolve(0)
     }
-    store.set(key, next ?? '')
+    if (next === undefined) {
+      store.delete(key)
+      return Promise.resolve(0)
+    }
+    store.set(key, next)
     return Promise.resolve(1)
   },
   get: (key: string) => Promise.resolve(store.get(key) ?? null),
+  mGet: (keys: string[]) =>
+    Promise.resolve(keys.map((key) => store.get(key) ?? null)),
   on: () => client,
   set: (
     key: string,
@@ -36,6 +42,7 @@ const client = {
 }
 
 const registered = new Set<string>()
+let stopStream = (_options: { streamId: string }) => Promise.resolve()
 mock.module('ai-resumable-stream/adapters/redis', () => ({
   createRedisAdapter: () => ({}),
 }))
@@ -52,7 +59,7 @@ mock.module('ai-resumable-stream/ai-sdk', () => ({
       void source.pipeTo(new WritableStream()).catch(() => null)
       return { stream: source }
     },
-    stopStream: () => Promise.resolve(),
+    stopStream: (options: { streamId: string }) => stopStream(options),
   }),
 }))
 
@@ -131,7 +138,9 @@ test('a failed turn only Tamery could answer points nowhere near Settings', asyn
   const shown = stepOnError(new Error('offline'))
   releaseStep()
   await started
-  expect(shown).toBe('Something went wrong while generating the answer.')
+  expect(shown).toBe(
+    'The model could not answer right now. Try again in a moment.'
+  )
 })
 
 test('an attach while a turn starts streaming never frees the chat for a second producer', async () => {
@@ -173,6 +182,7 @@ test('only a call that only reads frees its claim soon; any other holds it an ho
       runtime.runPromise(
         chatStream.claimToolCall({
           chatId: 'chat',
+          resumes: false,
           toolCallId,
           toolName,
           windowId: 'window',
@@ -191,6 +201,7 @@ const claimRenewed = (toolName: string, windowId: string) =>
   runtime.runPromise(
     chatStream.claimToolCall({
       chatId: 'chat',
+      resumes: false,
       toolCallId: 'renewed',
       toolName,
       windowId,
@@ -203,4 +214,74 @@ test('a renewal cannot change how long a call is held, and another window cannot
   expect(await claimRenewed('execute', 'window')).toBe(false)
   expect(await claimRenewed('query', 'other-window')).toBe(false)
   expect(expiries.get('ai:tool-call:chat:renewed')).toBe(60)
+})
+
+const take = (toolCallId: string, windowId: string, resumes: boolean) =>
+  runtime.runPromise(
+    chatStream.claimToolCall({
+      chatId: 'chat',
+      resumes,
+      toolCallId,
+      toolName: 'execute',
+      windowId,
+    })
+  )
+
+const resumesStop = (toolCallIds: string[]) =>
+  runtime.runPromise(chatStream.resumesStop('chat', toolCallIds))
+
+test('two windows: only the call the user took after Stop resumes the turn', async () => {
+  expect(await take('auto-change', 'auto-window', false)).toBe(true)
+  expect(await take('auto-change', 'user-window', true)).toBe(false)
+  expect(await take('user-run', 'user-window', true)).toBe(true)
+
+  expect(await resumesStop(['auto-change'])).toBe(false)
+  expect(await resumesStop(['user-run'])).toBe(true)
+  expect(await resumesStop([])).toBe(false)
+})
+
+test('a request the model refuses as it is points to compacting, never to Settings', async () => {
+  const turn = await runtime.runPromise(chatStream.begin('chat'))
+  const started = turn && runtime.runPromise(turn.start(input))
+  await sleep(20)
+
+  const shown = stepOnError(
+    new APICallError({
+      message: 'too long',
+      requestBodyValues: {},
+      statusCode: 413,
+      url: 'https://provider.test',
+    })
+  )
+  releaseStep()
+  await started
+  expect(shown).toStartWith('The model refused this message as it is')
+})
+
+test('a stop that loses the race to the stream starting stops that stream', async () => {
+  const stopped: string[] = []
+  const turn = await runtime.runPromise(chatStream.begin('chat'))
+  store.set('ai:chat-stream:chat', turn?.id ?? '')
+  const { get } = client
+  let reads = 0
+  client.get = (key: string) => {
+    reads += 1
+    return Promise.resolve(
+      reads === 1 ? `setup:${turn?.id}` : (store.get(key) ?? null)
+    )
+  }
+  stopStream = ({ streamId }) => {
+    stopped.push(streamId)
+    return Promise.resolve()
+  }
+  await runtime.runPromise(chatStream.stop('chat'))
+  client.get = get
+  expect(stopped).toEqual([turn?.id ?? ''])
+})
+
+test('a release never frees a claim that is no longer its own', async () => {
+  const first = await runtime.runPromise(chatStream.begin('chat'))
+  store.set('ai:chat-stream:chat', 'setup:other')
+  await (first && runtime.runPromise(first.release))
+  expect(store.get('ai:chat-stream:chat')).toBe('setup:other')
 })

@@ -40,13 +40,11 @@ export const AgentPanel = () => {
   const navigate = useNavigate()
 
   useEffect(() => {
-    const openedAt = Date.now()
+    const known = new Set(connectionsResourcesCollection.keys())
     const subscription = connectionsResourcesCollection.subscribeChanges(
       (changes) => {
         const added = changes.find(
-          (change) =>
-            change.type === 'insert' &&
-            new Date(change.value.createdAt).getTime() >= openedAt
+          (change) => change.type === 'insert' && !known.has(change.key)
         )
         if (added) {
           void navigate({

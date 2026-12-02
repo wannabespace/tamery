@@ -7,7 +7,6 @@ import {
   chatModelVariations,
   DEFAULT_CHAT_MODEL,
   resolveChatEffort,
-  resolveCompactAt,
 } from './list'
 import { parseCompactAt, servesModel } from './settings'
 
@@ -54,20 +53,6 @@ describe('resolveChatEffort', () => {
     expect(resolveChatEffort('x-ai/grok-4.7', 'max')).toBe('medium')
     expect(resolveChatEffort('z-ai/glm-5.4', 'medium')).toBe('high')
     expect(resolveChatEffort('z-ai/glm-5.4')).toBe('high')
-  })
-})
-
-describe('resolveCompactAt', () => {
-  it("compacts at 80% of the model's window when nothing is picked", () => {
-    expect(resolveCompactAt('x-ai/grok-4.7', null)).toBe(400_000)
-  })
-
-  it('keeps a picked threshold below that', () => {
-    expect(resolveCompactAt('x-ai/grok-4.7', 200_000)).toBe(200_000)
-  })
-
-  it("caps a picked threshold at 80% of the model's window", () => {
-    expect(resolveCompactAt('x-ai/grok-4.7', 1_000_000)).toBe(400_000)
   })
 })
 

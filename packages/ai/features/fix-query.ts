@@ -29,7 +29,7 @@ export const fixQuery = (data: {
   error: string
   signal?: AbortSignal
   query: string
-  telemetry?: TelemetryOptions
+  telemetry: TelemetryOptions
 }) =>
   providerCall(() =>
     generateText({

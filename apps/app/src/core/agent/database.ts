@@ -159,8 +159,8 @@ export const agentDatabase = {
     const { connection, resource } = resolveTarget(target)
     const { dialect, language } = yield* checkWrite(sql, connection)
     const params = yield* getQueryParams(connection, resource)
-    const usesSafeEntries = safeStorage.names(sql).length > 0
-    const estimator = usesSafeEntries ? null : estimateQuery(sql, dialect)
+    const estimator =
+      safeStorage.names(sql).length > 0 ? null : estimateQuery(sql, dialect)
     let kind: OperationKind = language.readsOnly(sql) ? 'read' : 'write'
     if (language.destructive(sql).length > 0) {
       kind = 'destructive'
@@ -207,7 +207,6 @@ export const agentDatabase = {
         const output = safeStorage.redact(toToolOutput(sets), hidden)
         return hidden.length > 0 ? safeRuns.withhold(ran, output) : output
       }),
-      usesSafeEntries,
     }
   }),
   searchSavedQueries,

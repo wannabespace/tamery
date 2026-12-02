@@ -16,7 +16,7 @@ import { posthog } from '~/lib/posthog'
 
 import { openChat } from '../open-chat'
 import { TablePeek } from '../results/table-peek'
-import { escapeRegExp, getLabels } from './mention-label'
+import { getLabels, splitMentions } from './mention-label'
 
 const CHIP =
   'bg-background text-foreground rounded-md box-decoration-clone px-0.75 text-sm/4.5 transition-colors [&_svg]:mr-1 [&_svg]:inline [&_svg]:size-3 [&_svg]:align-[-2px]'
@@ -29,18 +29,6 @@ const CHIP_ACTION = cn(
 interface Mention {
   chip: (text: string) => ReactNode
   label: string
-}
-
-export const splitMentions = (text: string, labels: string[]) => {
-  const sorted = [...new Set(labels)].toSorted((a, b) => b.length - a.length)
-  if (sorted.length === 0) {
-    return [{ isMention: false, text }]
-  }
-  const pattern = new RegExp(`(${sorted.map(escapeRegExp).join('|')})`, 'u')
-  return text
-    .split(pattern)
-    .filter(Boolean)
-    .map((part) => ({ isMention: sorted.includes(part), text: part }))
 }
 
 const ConnectionChip = ({

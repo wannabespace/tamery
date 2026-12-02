@@ -80,7 +80,9 @@ export const renameTab = (id: string, tabId: string, title: string | null) => {
 
 export const replaceTabId = (id: string, from: string, to: string) => {
   setTabs(id, (tabs) =>
-    tabs.map((tab) => (tab.id === from ? { ...tab, id: to } : tab))
+    tabs.some((tab) => tab.id === to)
+      ? tabs.filter((tab) => tab.id !== from)
+      : tabs.map((tab) => (tab.id === from ? { ...tab, id: to } : tab))
   )
   const renamed = resolveTab(from, id)
   const target = resolveTab(to, id)

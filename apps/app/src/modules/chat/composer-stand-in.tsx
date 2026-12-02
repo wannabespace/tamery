@@ -57,38 +57,41 @@ export const ComposerStandIn = (props: ComponentProps<'textarea'>) => (
   </div>
 )
 
-let typedInto:
-  | { resolved: false }
-  | { resolved: true; textarea: HTMLTextAreaElement | null } = {
-  resolved: false,
-}
+const shellComposer = () =>
+  document.querySelector<HTMLTextAreaElement>(
+    '.shell-chat [data-shell-composer]'
+  )
 
-const currentStandIn = () =>
-  typedInto.resolved
-    ? typedInto.textarea
-    : document.querySelector<HTMLTextAreaElement>(
-        '.shell-chat [data-shell-composer]'
-      )
+let typedInto: {
+  chatId: string | null
+  textarea: HTMLTextAreaElement | null
+} | null = null
+
+const currentStandIn = (chatId: string) => {
+  const held = typedInto ?? { chatId: null, textarea: shellComposer() }
+  return held.chatId === null || held.chatId === chatId ? held.textarea : null
+}
 
 // WARN(race): Call before the boot shell goes: its textarea still holds what was typed.
 export const holdShellComposer = () => {
-  typedInto = { resolved: true, textarea: currentStandIn() }
+  typedInto = { chatId: null, textarea: shellComposer() }
 }
 
 export const adoptStandIn =
-  (draft: string) => (textarea: HTMLTextAreaElement | null) => {
+  (chatId: string, draft: string) => (textarea: HTMLTextAreaElement | null) => {
     if (!textarea) {
       return
     }
-    textarea.value = currentStandIn()?.value || draft
-    typedInto = { resolved: true, textarea }
+    textarea.value = currentStandIn(chatId)?.value || draft
+    typedInto = { chatId, textarea }
     textarea.focus()
     textarea.setSelectionRange(textarea.value.length, textarea.value.length)
   }
 
 // WARN(contract): `||`, not `??`: empty text must not beat a saved draft.
-export const standInText = () => currentStandIn()?.value || null
+export const standInText = (chatId: string) =>
+  currentStandIn(chatId)?.value || null
 
 export const releaseStandIn = () => {
-  typedInto = { resolved: true, textarea: null }
+  typedInto = { chatId: null, textarea: null }
 }

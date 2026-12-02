@@ -2,37 +2,31 @@ import { Alert02Icon, DatabaseIcon, PlayIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import type { ChatTools } from '@tamery/ai/tools'
 import { Dialect, getDialect } from '@tamery/shared/enums/connection-type'
-import { DEFAULT_ROW_HEIGHT } from '@tamery/table/constants'
 import { CodeBlock } from '@tamery/ui/components/custom/code-block'
 import { CopyIconButton } from '@tamery/ui/components/custom/copy-button'
 import { IconButton } from '@tamery/ui/components/custom/icon-button'
 import { ConnectionIcon } from '@tamery/ui/components/icons/connection-icon'
-import type { ColumnAlign } from '@tamery/ui/components/response'
-import { cn } from '@tamery/ui/lib/utils'
-import type { CSSProperties, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { useState } from 'react'
 
 import type { Connection } from '~/core/connection/sync'
 import { getQueryLanguage } from '~/core/runtime/language'
 import { ChartToggle } from '~/core/table/chart-toggle'
-import { LazyResultsChart } from '~/core/table/lazy-results-chart'
 import { getResultChart } from '~/core/table/result-chart'
-import type { ResultChart } from '~/core/table/result-chart'
 import { resultGrid } from '~/core/table/result-grid'
-import { ResultsTable } from '~/core/table/results-table'
 import { posthog } from '~/lib/posthog'
 import { plural } from '~/utils/plural'
 
 import { Clamped } from '../messages/clamped'
 import { openStatement } from '../tools/app-actions'
 import { ToolCard, ToolCardHeader } from '../tools/tool-card'
-
-const MAX_VISIBLE_ROWS = 8
+import { getShownSet } from './chat-results'
+import { ResultGrid } from './result-grid'
 
 type ResultSets = ChatTools['query']['output']
 
 export const summarize = (sets: ResultSets) => {
-  const set = sets.findLast(({ columns }) => columns.length > 0)
+  const set = getShownSet(sets)
   if (set) {
     return set.truncated
       ? `${set.rows.length}+ rows`
@@ -49,42 +43,6 @@ export const summarize = (sets: ResultSets) => {
     'row'
   )} affected`
 }
-
-export const ResultGrid = ({
-  aligns,
-  chart,
-  dialect,
-  grid,
-}: {
-  aligns?: ColumnAlign[]
-  chart: ResultChart | null
-  dialect: Dialect
-  grid: ReturnType<typeof resultGrid>
-}) => (
-  <div
-    className={cn(
-      'relative flex flex-col',
-      chart ? 'h-56' : 'h-(--grid-height)'
-    )}
-    style={
-      {
-        '--grid-height': `${(Math.min(grid.rows.length, MAX_VISIBLE_ROWS) + 1) * DEFAULT_ROW_HEIGHT}px`,
-      } as CSSProperties
-    }
-  >
-    {chart ? (
-      <LazyResultsChart chart={chart} />
-    ) : (
-      <ResultsTable
-        aligns={aligns}
-        columns={grid.columns}
-        rows={grid.rows}
-        dialect={dialect}
-        resizable
-      />
-    )}
-  </div>
-)
 
 export type StatementSource =
   | { kind: 'combined' }
@@ -106,13 +64,6 @@ const SourceIcon = ({ source }: { source: StatementSource }) =>
     <HugeiconsIcon icon={DatabaseIcon} strokeWidth={2} />
   )
 
-const connectionTitle = (connection: Connection, resource?: string | null) => (
-  <span data-mask>
-    {connection.name}
-    {resource && <span className="text-muted-foreground"> / {resource}</span>}
-  </span>
-)
-
 export const StatementCard = ({
   error,
   sets,
@@ -125,25 +76,34 @@ export const StatementCard = ({
   sets?: ResultSets
   source: StatementSource
   statement: string | undefined
-  status: ReactNode
+  status?: ReactNode
   target?: Omit<ChatTools['query']['input'], 'statement'>
 }) => {
   const [asChart, setAsChart] = useState(false)
   const connection = source.kind === 'connection' ? source.connection : null
   const dialect = connection ? getDialect(connection.type) : Dialect.SQLite
-  const set = sets?.findLast(({ columns }) => columns.length > 0)
-  const grid =
-    set && set.rows.some((row) => row.length > 0) ? resultGrid(set, '') : null
-  const chart = grid && getResultChart(grid.columns, grid.rows)
+  const set = sets && getShownSet(sets)
+  const grid = set && resultGrid(set, '')
+  const chart = grid ? getResultChart(grid.columns, grid.rows) : null
 
   return (
     <ToolCard>
       <ToolCardHeader
         icon={<SourceIcon source={source} />}
         title={
-          source.kind === 'connection'
-            ? connectionTitle(source.connection, target?.resource)
-            : SOURCE_TITLES[source.kind]
+          source.kind === 'connection' ? (
+            <span data-mask>
+              {source.connection.name}
+              {target?.resource && (
+                <span className="text-muted-foreground">
+                  {' '}
+                  / {target.resource}
+                </span>
+              )}
+            </span>
+          ) : (
+            SOURCE_TITLES[source.kind]
+          )
         }
         status={status ?? (sets && summarize(sets))}
         actions={

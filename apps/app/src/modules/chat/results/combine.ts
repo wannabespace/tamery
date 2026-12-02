@@ -5,7 +5,9 @@ import type { ChatTools } from '@tamery/ai/tools'
 import { Dialect } from '@tamery/shared/enums/connection-type'
 import { MCP_MAX_ROWS } from '@tamery/shared/mcp'
 import { toToolOutput } from '@tamery/shared/tool-output'
+import { toError } from '@tamery/shared/utils'
 import { quoteIdentifier } from '@tamery/sql/identifier'
+import { Effect } from 'effect'
 
 import { uniqueColumns } from '~/core/table/result-grid'
 
@@ -13,7 +15,23 @@ import { findChatResult } from './chat-results'
 
 let loading: Promise<SQLiteAPI> | null = null
 
+const TIME_LIMIT = 5000
+
 type SQLiteAPI = ReturnType<typeof SQLite.Factory>
+
+const loadSqlite = Effect.tryPromise({
+  catch: toError,
+  try: () => {
+    loading ??= SQLiteESMFactory().then((module) => SQLite.Factory(module))
+    return loading
+  },
+}).pipe(
+  Effect.onError(() =>
+    Effect.sync(() => {
+      loading = null
+    })
+  )
+)
 
 const toSqliteValue = (value: unknown) => {
   if (typeof value === 'boolean') {
@@ -29,51 +47,97 @@ const toSqliteValue = (value: unknown) => {
   return JSON.stringify(value)
 }
 
-export const combineResults = async (
+const fill = async (
+  sqlite3: SQLiteAPI,
+  db: number,
   messages: AppUIMessage[],
-  { inputs, statement }: ChatTools['combine']['input']
+  inputs: ChatTools['combine']['input']['inputs']
 ) => {
-  loading ??= SQLiteESMFactory().then((module) => SQLite.Factory(module))
-  const sqlite3 = await loading
-  const db = await sqlite3.open_v2(':memory:')
-  try {
-    for (const { name, toolCallId } of inputs) {
-      const set = findChatResult(messages, toolCallId)
-      const columns = uniqueColumns(set.columns)
-      // oxlint-disable-next-line no-await-in-loop
-      await sqlite3.exec(
-        db,
-        `CREATE TABLE ${quoteIdentifier(name, Dialect.SQLite)} (${columns.map((column) => quoteIdentifier(column, Dialect.SQLite)).join(', ')})`
-      )
-      // oxlint-disable-next-line no-await-in-loop
-      for await (const insert of sqlite3.statements(
-        db,
-        `INSERT INTO ${quoteIdentifier(name, Dialect.SQLite)} VALUES (${columns.map(() => '?').join(', ')})`
-      )) {
-        for (const row of set.rows) {
-          sqlite3.bind_collection(insert, row.map(toSqliteValue))
-          // oxlint-disable-next-line no-await-in-loop
-          await sqlite3.step(insert)
-          // oxlint-disable-next-line no-await-in-loop
-          await sqlite3.reset(insert)
-        }
+  for (const { name, toolCallId } of inputs) {
+    const set = findChatResult(messages, toolCallId)
+    const columns = uniqueColumns(set.columns)
+    // oxlint-disable-next-line no-await-in-loop -- one table after another on one connection
+    await sqlite3.exec(
+      db,
+      `CREATE TABLE ${quoteIdentifier(name, Dialect.SQLite)} (${columns.map((column) => quoteIdentifier(column, Dialect.SQLite)).join(', ')})`
+    )
+    // oxlint-disable-next-line no-await-in-loop -- one table after another on one connection
+    for await (const insert of sqlite3.statements(
+      db,
+      `INSERT INTO ${quoteIdentifier(name, Dialect.SQLite)} VALUES (${columns.map(() => '?').join(', ')})`
+    )) {
+      for (const row of set.rows) {
+        sqlite3.bind_collection(insert, row.map(toSqliteValue))
+        // oxlint-disable-next-line no-await-in-loop -- one row at a time on one statement
+        await sqlite3.step(insert)
+        // oxlint-disable-next-line no-await-in-loop -- one row at a time on one statement
+        await sqlite3.reset(insert)
       }
     }
-    const rows: unknown[][] = []
-    let columns: string[] = []
-    await sqlite3.exec(db, statement, (row, names) => {
-      columns = names
-      rows.push(row)
-    })
-    return toToolOutput([
-      {
-        affectedRows: null,
-        columns,
-        rows: rows.slice(0, MCP_MAX_ROWS),
-        truncated: rows.length > MCP_MAX_ROWS,
-      },
-    ])
-  } finally {
-    await sqlite3.close(db)
   }
 }
+
+const read = async (sqlite3: SQLiteAPI, db: number, statement: string) => {
+  let rows: unknown[][] = []
+  let columns: string[] = []
+  for await (const prepared of sqlite3.statements(db, statement)) {
+    const found: unknown[][] = []
+    while (
+      found.length <= MCP_MAX_ROWS &&
+      // oxlint-disable-next-line no-await-in-loop -- one row at a time, so a huge result stops at the cap
+      (await sqlite3.step(prepared)) === SQLite.SQLITE_ROW
+    ) {
+      found.push(sqlite3.row(prepared))
+    }
+    if (sqlite3.column_count(prepared) > 0) {
+      columns = sqlite3.column_names(prepared)
+      rows = found
+    }
+  }
+  return toToolOutput([
+    {
+      affectedRows: null,
+      columns,
+      rows: rows.slice(0, MCP_MAX_ROWS),
+      truncated: rows.length > MCP_MAX_ROWS,
+    },
+  ])
+}
+
+export const combineResults = Effect.fn(function* combineResults(
+  messages: AppUIMessage[],
+  { inputs, statement }: ChatTools['combine']['input']
+) {
+  const sqlite3 = yield* loadSqlite
+  return yield* Effect.acquireUseRelease(
+    Effect.promise(() => sqlite3.open_v2(':memory:')),
+    (db) => {
+      const deadline = Date.now() + TIME_LIMIT
+      let timedOut = false
+      // WARN(engine): The synchronous build never yields, so only SQLite's own progress check can stop a runaway statement.
+      sqlite3.progress_handler(
+        db,
+        1000,
+        () => {
+          timedOut = Date.now() > deadline
+          return Number(timedOut)
+        },
+        null
+      )
+      return Effect.tryPromise({
+        catch: (error) =>
+          timedOut
+            ? new Error(
+                `Combining ran longer than ${TIME_LIMIT / 1000} seconds. Combine fewer rows or simplify the statement.`,
+                { cause: error }
+              )
+            : toError(error),
+        try: async () => {
+          await fill(sqlite3, db, messages, inputs)
+          return read(sqlite3, db, statement)
+        },
+      })
+    },
+    (db) => Effect.promise(() => sqlite3.close(db))
+  )
+})

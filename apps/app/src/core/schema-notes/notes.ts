@@ -1,5 +1,7 @@
+import { AI_QUERY_LIMITS } from '@tamery/ai/limits'
 import type { SchemaNoteText } from '@tamery/ai/schema-notes'
 import { formatSchemaNotes, getNoteScope } from '@tamery/ai/schema-notes'
+import { Effect } from 'effect'
 import { v7 } from 'uuid'
 
 import { getCollections, mutateOffline } from '~/core/collections'
@@ -46,17 +48,26 @@ export const schemaNotes = {
       })
     )
   },
-  inContext: (context: string, connectionResourceId: string) =>
-    [
-      context,
+  inContext: Effect.fn(function* inContext(
+    context: string,
+    connectionResourceId: string
+  ) {
+    const notes = yield* Effect.promise(() =>
+      getCollections().schemaNotesCollection.toArrayWhenReady()
+    )
+    // WARN(contract): Notes go first, so the cut to the AI routes' limit trims the schema, never the notes.
+    return [
       formatSchemaNotes(
-        getCollections().schemaNotesCollection.toArray.filter(
+        notes.filter(
           (note) => note.connectionResourceId === connectionResourceId
         )
       ),
+      context,
     ]
       .filter(Boolean)
-      .join('\n\n'),
+      .join('\n\n')
+      .slice(0, AI_QUERY_LIMITS.context)
+  }),
   remove: (note: SchemaNote) => {
     posthog.capture('schema_note_removed', { kind: getNoteScope(note).kind })
     return mutateOffline(() =>

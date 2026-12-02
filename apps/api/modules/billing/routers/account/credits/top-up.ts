@@ -30,12 +30,6 @@ export const topUp = orpc
     if (!stripe) {
       return yield* Effect.fail(new StripeNotConfigured())
     }
-    const metadata = {
-      amount: String(input.amount),
-      automatic: 'false',
-      kind: CREDITS_PAYMENT_KIND,
-      userId: context.user.id,
-    }
     const customer = yield* getStripeCustomerId(
       yield* Db,
       stripe,
@@ -57,9 +51,16 @@ export const topUp = orpc
             quantity: 1,
           },
         ],
-        metadata,
+        invoice_creation: { enabled: true },
         mode: 'payment',
-        payment_intent_data: { metadata, setup_future_usage: 'off_session' },
+        payment_intent_data: {
+          metadata: {
+            amount: String(input.amount),
+            kind: CREDITS_PAYMENT_KIND,
+            userId: context.user.id,
+          },
+          setup_future_usage: 'off_session',
+        },
         success_url: input.successUrl,
       })
     )

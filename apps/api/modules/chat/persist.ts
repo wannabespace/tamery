@@ -1,4 +1,9 @@
-import type { AppMessagePart, AppUIMessage } from '@tamery/ai/message'
+import { ChatStream } from '@tamery/ai/features'
+import type {
+  AppMessageMetadata,
+  AppMessagePart,
+  AppUIMessage,
+} from '@tamery/ai/message'
 import { messagesFromPartRows } from '@tamery/ai/message'
 import { chats, chatsMessages, chatsMessagesParts } from '@tamery/db/schema'
 import type { SafeEntry } from '@tamery/shared/safe-storage'
@@ -6,6 +11,7 @@ import { safeStorage } from '@tamery/shared/safe-storage'
 import { omit } from '@tamery/shared/utils'
 import { isDeepEqualData, isToolUIPart } from 'ai'
 import { and, asc, desc, eq, gte, inArray } from 'drizzle-orm'
+import type { SQL } from 'drizzle-orm'
 import { Context, Effect, Layer } from 'effect'
 
 import { SafeEntries } from '~/modules/safe-storage'
@@ -25,6 +31,8 @@ const TOOL_OUTPUT_KEYS: ('errorText' | 'output' | 'state')[] = [
 
 const SPOKEN_KEYS = new Set(['data', 'errorText', 'output', 'text'])
 
+const USER_ANSWERED_TOOLS = new Set(['tool-ask_user', 'tool-execute'])
+
 // WARN(security): Only what a part says loses safe storage values: its type, ids and a call's input stay, so the judge reads the statement that runs.
 const redactPart = (part: AppMessagePart, entries: SafeEntry[]) =>
   Object.assign(
@@ -40,6 +48,39 @@ const make = Effect.gen(function* makeChatPersist() {
   const messageEvents = yield* chatsMessagesPublisher
   const compaction = yield* ChatCompaction
   const safeEntries = yield* SafeEntries
+  const chatStream = yield* ChatStream
+
+  // WARN(race): Metadata is encrypted, so a patch merges in JS: the row lock keeps two patches from losing each other.
+  const patchMetadata = Effect.fn(function* patchMetadata(data: {
+    patch: Partial<AppMessageMetadata>
+    userId: string
+    where: SQL | undefined
+  }) {
+    const updated = yield* db.transaction(() =>
+      Effect.gen(function* lockAndMerge() {
+        const [current] = yield* db
+          .select({ id: chatsMessages.id, metadata: chatsMessages.metadata })
+          .from(chatsMessages)
+          .where(data.where)
+          .orderBy(desc(chatsMessages.createdAt))
+          .limit(1)
+          .for('update')
+        if (!current) {
+          return null
+        }
+        const [value] = yield* db
+          .update(chatsMessages)
+          .set({ metadata: { ...current.metadata, ...data.patch } })
+          .where(eq(chatsMessages.id, current.id))
+          .returning()
+        return value ?? null
+      })
+    )
+    if (updated) {
+      messageEvents.publish(data.userId, { type: 'update', value: updated })
+    }
+    return updated
+  })
 
   // WARN(race): truncateFrom and persistMessage return their events unpublished: run the result only after any outer transaction commits.
   return {
@@ -67,21 +108,17 @@ const make = Effect.gen(function* makeChatPersist() {
                 gte(chatsMessages.createdAt, target.createdAt)
               )
             )
-            .orderBy(desc(chatsMessages.createdAt))
           const ids = rows.map(({ id }) => id)
           const deletedParts = yield* db
             .delete(chatsMessagesParts)
             .where(inArray(chatsMessagesParts.messageId, ids))
-            .returning({
-              id: chatsMessagesParts.id,
-              messageId: chatsMessagesParts.messageId,
-            })
+            .returning({ id: chatsMessagesParts.id })
           yield* db.delete(chatsMessages).where(inArray(chatsMessages.id, ids))
           return { deleted: ids, parts: deletedParts }
         })
       )
       const stored = yield* compaction.get(data)
-      const cleared = deleted.some((id) => id === stored?.throughMessageId)
+      const cleared = deleted.includes(stored?.throughMessageId ?? '')
         ? yield* compaction.save({
             chatId: data.chatId,
             compaction: null,
@@ -89,15 +126,10 @@ const make = Effect.gen(function* makeChatPersist() {
           })
         : Effect.void
       return Effect.sync(() => {
+        for (const part of parts) {
+          partEvents.publish(data.userId, { key: part.id, type: 'delete' })
+        }
         for (const id of deleted) {
-          for (const part of parts.filter(
-            ({ messageId }) => messageId === id
-          )) {
-            partEvents.publish(data.userId, {
-              key: part.id,
-              type: 'delete',
-            })
-          }
           messageEvents.publish(data.userId, { key: id, type: 'delete' })
         }
       }).pipe(Effect.andThen(cleared))
@@ -140,38 +172,21 @@ const make = Effect.gen(function* makeChatPersist() {
       )
     }),
     // WARN(race): Never flag the answer: its row is still being written, and its next persist would replace the flag.
-    markStopped: Effect.fn(function* markStopped(data: {
+    markStopped: (data: {
       chatId: string
       messageId?: string
       userId: string
-    }) {
-      const lastAsked = yield* db.query.chatsMessages.findFirst({
-        columns: { id: true, metadata: true },
-        orderBy: { createdAt: 'desc' },
-        where: {
-          chatId: { eq: data.chatId },
-          ...(data.messageId ? { id: { eq: data.messageId } } : {}),
-          role: { eq: 'user' },
-        },
-      })
-
-      if (!lastAsked) {
-        return
-      }
-
-      const [updated] = yield* db
-        .update(chatsMessages)
-        .set({ metadata: { ...lastAsked.metadata, stopped: true } })
-        .where(eq(chatsMessages.id, lastAsked.id))
-        .returning()
-
-      if (updated) {
-        messageEvents.publish(data.userId, {
-          type: 'update',
-          value: updated,
-        })
-      }
-    }),
+    }) =>
+      patchMetadata({
+        patch: { stopped: true },
+        userId: data.userId,
+        where: and(
+          eq(chatsMessages.chatId, data.chatId),
+          data.messageId ? eq(chatsMessages.id, data.messageId) : undefined,
+          eq(chatsMessages.role, 'user')
+        ),
+      }),
+    patchMetadata,
     persistMessage: Effect.fn(function* persistMessage(data: {
       chatId: string
       message: AppUIMessage
@@ -225,16 +240,29 @@ const make = Effect.gen(function* makeChatPersist() {
             return { message: null, parts: [] }
           }
 
+          const ownAnswer = and(
+            eq(chatsMessages.id, data.message.id),
+            eq(chatsMessages.chatId, data.chatId),
+            eq(chatsMessages.role, 'assistant')
+          )
+          // WARN(race): The window's metadata is a copy from the step's start; the rating is the user's and may have changed since.
+          const [stored] = yield* db
+            .select({ metadata: chatsMessages.metadata })
+            .from(chatsMessages)
+            .where(ownAnswer)
+            .for('update')
+          if (!stored) {
+            return { message: null, parts: [] }
+          }
           const [updatedMessage] = yield* db
             .update(chatsMessages)
-            .set({ metadata: data.message.metadata ?? null })
-            .where(
-              and(
-                eq(chatsMessages.id, data.message.id),
-                eq(chatsMessages.chatId, data.chatId),
-                eq(chatsMessages.role, 'assistant')
-              )
-            )
+            .set({
+              metadata: {
+                ...data.message.metadata,
+                rating: stored.metadata?.rating,
+              },
+            })
+            .where(ownAnswer)
             .returning()
           if (!updatedMessage) {
             return { message: null, parts: [] }
@@ -284,7 +312,15 @@ const make = Effect.gen(function* makeChatPersist() {
         }
       })
     }),
-    // WARN(security): A window may only fill in tool outputs: text, steps, usage and call inputs feed turn limits and the judge. Stored calls drop safe storage values.
+    // WARN(security): A window may only fill in tool outputs: text, steps, usage and call inputs feed turn limits and the judge. False when it changed a stored call.
+    isStopped: (chatId: string) =>
+      db.query.chatsMessages
+        .findFirst({
+          columns: { metadata: true },
+          orderBy: { createdAt: 'desc', id: 'desc' },
+          where: { chatId: { eq: chatId }, role: { eq: 'user' } },
+        })
+        .pipe(Effect.map((question) => !!question?.metadata?.stopped)),
     persistToolOutputs: Effect.fn(function* persistToolOutputs(data: {
       chatId: string
       message: AppUIMessage
@@ -312,51 +348,78 @@ const make = Effect.gen(function* makeChatPersist() {
       const entries = safeStorage.literalForms(
         yield* safeEntries.values(data.userId)
       )
-      const updates = existingParts.flatMap((existing) => {
-        const part = data.message.parts[existing.order]
-        return isToolUIPart(existing.part) &&
-          part &&
-          isToolUIPart(part) &&
-          (part.state === 'output-available' ||
-            part.state === 'output-error') &&
-          isDeepEqualData(
-            omit(existing.part, TOOL_OUTPUT_KEYS),
-            omit(part, TOOL_OUTPUT_KEYS)
-          ) &&
-          !isDeepEqualData(existing.part, part)
-          ? [
-              {
-                id: existing.id,
-                part: Object.assign(
-                  safeStorage.redact(part, entries),
-                  omit(part, ['errorText', 'output'])
-                ),
-              },
-            ]
-          : []
+      const answers = new Map(
+        data.message.parts
+          .filter(isToolUIPart)
+          .filter(
+            ({ state }) =>
+              state === 'output-available' || state === 'output-error'
+          )
+          .map((part) => [part.toolCallId, part])
+      )
+      const answered = existingParts.flatMap(({ id, part: stored }) => {
+        if (!isToolUIPart(stored)) {
+          return []
+        }
+        const part = answers.get(stored.toolCallId)
+        return part ? [{ id, part, stored }] : []
       })
+      if (
+        answered.some(
+          ({ part, stored }) =>
+            !isDeepEqualData(
+              omit(stored, TOOL_OUTPUT_KEYS),
+              omit(part, TOOL_OUTPUT_KEYS)
+            )
+        )
+      ) {
+        return false
+      }
+      const changed = answered.filter(
+        ({ part, stored }) => !isDeepEqualData(stored, part)
+      )
+      const updates = changed.map(({ id, part }) => ({
+        id,
+        part: redactPart(part, entries),
+      }))
       const updated = yield* db.transaction(() =>
         Effect.all(
           updates.map(({ id, part }) =>
-            Effect.gen(function* storeToolOutput() {
-              const [value] = yield* db
-                .update(chatsMessagesParts)
-                .set({ part })
-                .where(eq(chatsMessagesParts.id, id))
-                .returning()
-              return value
-            })
+            db
+              .update(chatsMessagesParts)
+              .set({ part })
+              .where(eq(chatsMessagesParts.id, id))
+              .returning()
           )
         )
       )
-      for (const value of updated) {
-        if (value) {
-          partEvents.publish(data.userId, {
-            type: 'update',
-            value,
-          })
-        }
+      for (const value of updated.flat()) {
+        partEvents.publish(data.userId, { type: 'update', value })
       }
+      // WARN(race): Only a call the user took after Stop, on the newest step, resumes a stopped turn; an Auto window's call taken before Stop may finish after it.
+      if (
+        (yield* chatStream.resumesStop(
+          data.chatId,
+          changed.flatMap(({ part }) =>
+            USER_ANSWERED_TOOLS.has(part.type) ? [part.toolCallId] : []
+          )
+        )) &&
+        (yield* db.query.chatsMessages.findFirst({
+          columns: { id: true },
+          orderBy: { createdAt: 'desc', id: 'desc' },
+          where: { chatId: { eq: data.chatId } },
+        }))?.id === data.message.id
+      ) {
+        yield* patchMetadata({
+          patch: { stopped: undefined },
+          userId: data.userId,
+          where: and(
+            eq(chatsMessages.chatId, data.chatId),
+            eq(chatsMessages.role, 'user')
+          ),
+        })
+      }
+      return true
     }),
   }
 })

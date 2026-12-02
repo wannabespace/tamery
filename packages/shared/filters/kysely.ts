@@ -19,6 +19,8 @@ export const SQL_OPERATORS: Record<Exclude<FilterOperator, 'sql'>, string> = {
   notLike: 'not like',
 }
 
+export const NONE_OF_OPERATORS = new Set<FilterOperator>(['ne', 'notLike'])
+
 export type FilterValueBinding = (column: string, value: unknown) => unknown
 
 export interface FilterSpelling {
@@ -53,10 +55,14 @@ const predicate = (
     const bound = path ? value : bind(column, value)
     return isExpression(bound) ? bound : sql.val(bound)
   }
-  const value = ref.isArray
-    ? sql`(${sql.join(values.map((item) => valueOf(String(item).trim())))})`
-    : valueOf(values[0])
-  return sql`${comparison} ${value}`
+  if (ref.isArray) {
+    return sql`${comparison} (${sql.join(values.map((item) => valueOf(String(item).trim())))})`
+  }
+  const compared = sql.join(
+    values.map((value) => sql`${comparison} ${valueOf(value)}`),
+    sql.raw(NONE_OF_OPERATORS.has(ref.operator) ? ' and ' : ' or ')
+  )
+  return values.length > 1 ? sql`(${compared})` : compared
 }
 
 // oxlint-disable-next-line ts/no-explicit-any

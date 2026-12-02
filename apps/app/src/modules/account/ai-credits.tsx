@@ -3,6 +3,7 @@ import {
   SettingsGroup,
   SettingsRow,
 } from '@tamery/ui/components/custom/settings-group'
+import { Skeleton } from '@tamery/ui/components/skeleton'
 import { Link } from '@tanstack/react-router'
 
 import { useSubscription } from '~/core/user/use-subscription'
@@ -13,15 +14,18 @@ import { ProCredits } from './pro-credits'
 export const AiCredits = () => {
   const { subscription, isLoading } = useSubscription()
 
-  if (isLoading) {
-    return null
-  }
-
   return (
     <>
-      {subscription ? (
-        <ProCredits />
-      ) : (
+      {isLoading && (
+        <SettingsGroup title="AI credits">
+          <SettingsRow
+            title={<Skeleton className="h-3.5 w-32" />}
+            description={<Skeleton className="h-3 w-56" />}
+          />
+        </SettingsGroup>
+      )}
+      {!isLoading && subscription && <ProCredits />}
+      {!isLoading && !subscription && (
         <SettingsGroup title="AI credits">
           <SettingsRow
             title="AI credits come with Pro"

@@ -1,36 +1,13 @@
-import { beforeAll, beforeEach, expect, mock, test } from 'bun:test'
-import process from 'node:process'
+import { beforeEach, expect, mock, test } from 'bun:test'
 
 import { eq } from 'drizzle-orm'
 import { Effect, ManagedRuntime } from 'effect'
-import { Client } from 'pg'
 import { v7 } from 'uuid'
 
-const DATABASE_URL =
-  process.env.TEST_DATABASE_URL ??
-  'postgres://postgres:postgres@localhost:5432/tamery_test'
-
-Object.assign(process.env, { DATABASE_URL })
-
-const database = new URL(DATABASE_URL)
-const admin = new Client({
-  connectionString: Object.assign(new URL(DATABASE_URL), {
-    pathname: '/postgres',
-  }).href,
-})
-await admin.connect()
-const { rowCount } = await admin.query(
-  'SELECT 1 FROM pg_database WHERE datname = $1',
-  [database.pathname.slice(1)]
-)
-if (!rowCount) {
-  await admin.query(`CREATE DATABASE "${database.pathname.slice(1)}"`)
-}
-await admin.end()
+import '~/test-database'
 
 const { db: promiseDb } = await import('@tamery/db')
 const { users } = await import('@tamery/db/schema')
-const { migrate } = await import('drizzle-orm/node-postgres/migrator')
 const { getStripeCustomerId } = await import('./customer')
 const { Db } = await import('~/platform/db')
 const runtime = ManagedRuntime.make(Db.layer)
@@ -44,15 +21,6 @@ const create = mock(async (_params: unknown, _options: unknown) => {
   return { id }
 })
 const client = { customers: { create } } as never
-
-beforeAll(async () => {
-  await migrate(promiseDb, {
-    migrationsFolder: new URL(
-      '../../../../packages/db/migrations',
-      import.meta.url
-    ).pathname,
-  })
-})
 
 let userId = ''
 

@@ -1,7 +1,7 @@
 import type { ChatProvider } from '@tamery/ai/models'
 import { TAMERY_ACCOUNT } from '@tamery/ai/models'
 import { logProviderError } from '@tamery/ai/provider-error'
-import type { AiUsageScope } from '@tamery/ai/usage'
+import type { AiUsageScope, PricedUsage } from '@tamery/ai/usage'
 import type { PaidCallsBusy } from '@tamery/shared/errors/billing'
 import type { TelemetryOptions } from 'ai'
 import { Cause, Effect, Exit, Option } from 'effect'
@@ -26,14 +26,13 @@ export const getAiPayer = (
       () => !isTamery(answering())
     )
   return {
-    /** WARN(contract): Tries providers in the user's order: `null` skips one that cannot do the feature, a failure moves on, first success wins; Tamery takes a slot outside a turn. */
+    /** WARN(contract): User order: `null` skips a provider, a failure moves on, first success wins; Tamery takes a paid slot of its own, skipped when none is free. */
     answer: <A, E, R>(
       scope: Scope,
       attempt: (
         provider: ChatProvider,
         telemetry: TelemetryOptions
-      ) => Effect.Effect<A, E, R> | null,
-      options?: { inTurn: true }
+      ) => Effect.Effect<A, E, R> | null
     ) =>
       Effect.gen(function* answer() {
         let failure: Exit.Failure<A, E | PaidCallsBusy> | null = null
@@ -46,9 +45,7 @@ export const getAiPayer = (
             continue
           }
           const exit = yield* Effect.exit(
-            isTamery(provider) && !options?.inTurn
-              ? credits.inPaidSlot(userId, run)
-              : run
+            isTamery(provider) ? credits.inPaidSlot(userId, run) : run
           )
           if (Exit.isSuccess(exit)) {
             return Option.some(exit.value)
@@ -64,10 +61,8 @@ export const getAiPayer = (
           : Option.none<A>()
       }),
     providers,
-    recordJev:
-      (scope: Scope, provider: ChatProvider) =>
-      (usage: Parameters<typeof aiUsage.recordPriced>[1]) =>
-        aiUsage.recordPriced({ ...scope, ownKey: !isTamery(provider) }, usage),
+    recordJev: (scope: Scope, provider: ChatProvider) => (usage: PricedUsage) =>
+      aiUsage.recordPriced({ ...scope, ownKey: !isTamery(provider) }, usage),
     telemetry,
   }
 }

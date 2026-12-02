@@ -47,41 +47,39 @@ export const getAssignableSeats = (subscription: SeatPlan) =>
 const toDate = (seconds: number | null) =>
   seconds ? new Date(seconds * 1000) : null
 
-const findSubscriptions = (db: Db['Service'], userId: string) =>
-  db
-    .select()
-    .from(subscriptions)
-    .where(
-      and(
-        tamerySubscriptions,
-        or(
-          eq(subscriptions.userId, userId),
-          and(
-            eq(subscriptions.plan, 'team'),
-            inArray(subscriptions.status, [...ACTIVE_SUBSCRIPTION_STATUSES]),
-            // WARN(engine): ARRAY() runs the seat lookup once so both OR sides use an index; `IN (subquery)` scans every subscription.
-            sql`${subscriptions.id} = ANY(ARRAY(${db
-              .select({ id: subscriptionSeats.subscriptionId })
-              .from(subscriptionSeats)
-              .innerJoin(
-                users,
-                eq(users.normalizedEmail, subscriptionSeats.normalizedEmail)
-              )
-              .where(
-                and(eq(users.id, userId), eq(users.emailVerified, true))
-              )}))`
-          )
-        )
-      )
-    )
-    .orderBy(desc(eq(subscriptions.userId, userId)), desc(subscriptions.id))
-
 const make = Effect.gen(function* makeSubscriptions() {
   const db = yield* Db
   const prices = stripePrices(yield* ApiConfig)
   const stripe = yield* Stripe
 
-  const getAll = (userId: string) => findSubscriptions(db, userId)
+  const getAll = (userId: string) =>
+    db
+      .select()
+      .from(subscriptions)
+      .where(
+        and(
+          tamerySubscriptions,
+          or(
+            eq(subscriptions.userId, userId),
+            and(
+              eq(subscriptions.plan, 'team'),
+              inArray(subscriptions.status, [...ACTIVE_SUBSCRIPTION_STATUSES]),
+              // WARN(engine): ARRAY() runs the seat lookup once so both OR sides use an index; `IN (subquery)` scans every subscription.
+              sql`${subscriptions.id} = ANY(ARRAY(${db
+                .select({ id: subscriptionSeats.subscriptionId })
+                .from(subscriptionSeats)
+                .innerJoin(
+                  users,
+                  eq(users.normalizedEmail, subscriptionSeats.normalizedEmail)
+                )
+                .where(
+                  and(eq(users.id, userId), eq(users.emailVerified, true))
+                )}))`
+            )
+          )
+        )
+      )
+      .orderBy(desc(eq(subscriptions.userId, userId)), desc(subscriptions.id))
 
   const get = (userId: string) =>
     getAll(userId).pipe(

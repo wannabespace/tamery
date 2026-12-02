@@ -32,6 +32,8 @@ const PDF_TEXT = { max: 400_000, pages: 300, perPage: 100 } as const
 
 const MODEL_COPY_TIMEOUT_MS = 20_000
 
+const LINKED_PAGE = 10
+
 // WARN(engine): A link changes only weekly, so the provider's cached transcript prefix stays the same.
 const LINK_WEEK_SECONDS = 7 * 24 * 60 * 60
 
@@ -57,7 +59,7 @@ const signature = (key: Buffer, ref: Ref, expires: number) =>
 const isMissing = (error: unknown) =>
   Error.isError(error) && 'code' in error && error.code === 'NoSuchKey'
 
-const isOwnTurn = (message: AppUIMessage) =>
+const isOwnTurn = (message: Pick<AppUIMessage, 'parts' | 'role'>) =>
   message.role === 'user' && !isSqlRun(message) && !isContinue(message)
 
 const mapParts = (
@@ -81,6 +83,7 @@ const make = Effect.gen(function* makeAttachments() {
   const keyring = parseKeyring(env.ENCRYPTION_SECRET)
   const signingKey = linkKey(keyring.current)
   const openingKeys = keyring.all.map(linkKey)
+  // WARN(engine): One copy at a time: an instance has one CPU and little memory, so parallel decodes only slow every turn and risk running out of memory.
   const copying = yield* Semaphore.make(1)
 
   // WARN(contract): Model copies sit under the chat's prefix, so the purge job deletes them with the file.
@@ -272,16 +275,39 @@ const make = Effect.gen(function* makeAttachments() {
         safeEqual(signed, signature(key, ref, Number(expires)))
       ),
     link,
+    // WARN(security): Answers only for a file of the last own turns, the only ones `forModel` links; parts are encrypted, so turns are read a page at a time.
     linked: Effect.fn(function* linked(ref: Ref) {
-      const asked = yield* db.query.chatsMessages.findMany({
-        columns: { id: true },
-        where: { chatId: { eq: ref.chatId }, role: { eq: 'user' } },
-        with: { parts: { columns: { part: true } } },
-      })
       const url = attachmentRef(ref)
-      const isInChat = asked.some(({ parts }) =>
-        parts.some(({ part }) => part.type === 'file' && part.url === url)
-      )
+      let own = 0
+      let isInChat = false
+      for (
+        let offset = 0;
+        own < FRESH_ATTACHMENTS.turns;
+        offset += LINKED_PAGE
+      ) {
+        const page = yield* db.query.chatsMessages.findMany({
+          columns: { role: true },
+          limit: LINKED_PAGE,
+          offset,
+          orderBy: { createdAt: 'desc', id: 'desc' },
+          where: { chatId: { eq: ref.chatId }, role: { eq: 'user' } },
+          with: { parts: { columns: { part: true } } },
+        })
+        const turns = page
+          .map(({ parts, role }) => ({
+            parts: parts.map(({ part }) => part),
+            role,
+          }))
+          .filter(isOwnTurn)
+          .slice(0, FRESH_ATTACHMENTS.turns - own)
+        own += turns.length
+        isInChat ||= turns.some(({ parts }) =>
+          parts.some((part) => part.type === 'file' && part.url === url)
+        )
+        if (isInChat || page.length < LINKED_PAGE) {
+          break
+        }
+      }
       const keys = isInChat ? yield* keysOf(ref) : null
       if (!keys) {
         return null

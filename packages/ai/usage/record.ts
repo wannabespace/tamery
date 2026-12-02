@@ -21,6 +21,11 @@ export interface AiUsageRecord extends AiUsageScope {
   outputTokens: number
 }
 
+export type PricedUsage = Pick<
+  AiUsageRecord,
+  'cost' | 'inputTokens' | 'model' | 'outputTokens'
+>
+
 export type OnUsage = (
   modelId: string,
   usage: LanguageModelUsage,
@@ -105,13 +110,7 @@ export const createAiUsage = Effect.fn(function* createAiUsage(
     )
   return {
     record,
-    recordPriced: (
-      scope: AiUsageScope,
-      priced: Pick<
-        AiUsageRecord,
-        'cost' | 'inputTokens' | 'model' | 'outputTokens'
-      >
-    ) =>
+    recordPriced: (scope: AiUsageScope, priced: PricedUsage) =>
       persist(
         Effect.succeed({
           ...scope,
