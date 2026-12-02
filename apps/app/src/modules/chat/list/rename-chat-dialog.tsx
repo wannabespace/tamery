@@ -8,13 +8,21 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@tamery/ui/components/dialog'
-import { Field, FieldLabel } from '@tamery/ui/components/field'
-import { Input } from '@tamery/ui/components/input'
+import { Form, useAppForm } from '@tamery/ui/components/tanstack-form'
 import { useState } from 'react'
+import { z } from 'zod'
 
 import { renameChat } from './rename-chat'
 
 const FORM_ID = 'rename-chat-form'
+
+const schema = z
+  .custom<{ title: string }>()
+  .and(
+    z.object({
+      title: z.string().regex(/\S/u, { error: 'Give the chat a name.' }),
+    })
+  )
 
 const RenameChatForm = ({
   chat,
@@ -23,8 +31,14 @@ const RenameChatForm = ({
   chat: { id: string; title: string }
   onDone: VoidFunction
 }) => {
-  const [title, setTitle] = useState(chat.title)
-  const next = title.trim()
+  const form = useAppForm({
+    defaultValues: { title: chat.title },
+    onSubmit: ({ value }) => {
+      renameChat(chat.id, value.title.trim())
+      onDone()
+    },
+    validators: { onChange: schema, onMount: schema },
+  })
 
   return (
     <>
@@ -32,37 +46,29 @@ const RenameChatForm = ({
         <DialogTitle>Rename chat</DialogTitle>
         <DialogDescription data-mask>{chat.title}</DialogDescription>
       </DialogHeader>
-      <form
-        id={FORM_ID}
-        onSubmit={(event) => {
-          event.preventDefault()
-          renameChat(chat.id, next)
-          onDone()
-        }}
-      >
-        <Field>
-          <FieldLabel htmlFor="rename-chat-name">Name</FieldLabel>
-          <Input
-            id="rename-chat-name"
-            value={title}
-            onChange={(event) => setTitle(event.target.value)}
-            autoFocus
-            autoComplete="off"
-            data-mask
-          />
-        </Field>
-      </form>
+      <Form form={form} id={FORM_ID}>
+        <form.AppField name="title">
+          {(field) => (
+            <field.Field>
+              <field.Label>Name</field.Label>
+              <field.Input autoFocus autoComplete="off" data-mask />
+            </field.Field>
+          )}
+        </form.AppField>
+      </Form>
       <DialogFooter>
         <DialogClose render={<Button type="button" variant="outline" />}>
           Cancel
         </DialogClose>
-        <Button
-          type="submit"
-          form={FORM_ID}
-          disabled={!next || next === chat.title}
+        <form.Subscribe
+          selector={(state) => state.values.title.trim() !== chat.title}
         >
-          Rename
-        </Button>
+          {(changed) => (
+            <Button type="submit" form={FORM_ID} disabled={!changed}>
+              Rename
+            </Button>
+          )}
+        </form.Subscribe>
       </DialogFooter>
     </>
   )
@@ -70,22 +76,26 @@ const RenameChatForm = ({
 
 export const RenameChatDialog = ({
   chat,
-  onOpenChange,
-  open,
+  onClose,
 }: {
   chat: { id: string; title: string } | null
-  onOpenChange: (open: boolean) => void
-  open: boolean
-}) => (
-  <Dialog open={open} onOpenChange={onOpenChange}>
-    <DialogContent>
-      {chat && (
-        <RenameChatForm
-          key={chat.id}
-          chat={chat}
-          onDone={() => onOpenChange(false)}
-        />
-      )}
-    </DialogContent>
-  </Dialog>
-)
+  onClose: () => void
+}) => {
+  const [shown, setShown] = useState(chat)
+  if (chat && chat !== shown) {
+    setShown(chat)
+  }
+  return (
+    <Dialog
+      open={!!chat}
+      onOpenChange={(open) => !open && onClose()}
+      onOpenChangeComplete={(open) => !open && setShown(null)}
+    >
+      <DialogContent>
+        {shown && (
+          <RenameChatForm key={shown.id} chat={shown} onDone={onClose} />
+        )}
+      </DialogContent>
+    </Dialog>
+  )
+}
