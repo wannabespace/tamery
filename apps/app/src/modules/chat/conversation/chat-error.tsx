@@ -9,6 +9,7 @@ import {
 } from '@tamery/ui/components/alert'
 import { Button } from '@tamery/ui/components/button'
 import { Link } from '@tanstack/react-router'
+import { Effect } from 'effect'
 import { useSubscription } from 'seitu/react'
 
 import {
@@ -72,7 +73,7 @@ export const ChatError = ({
   const unpin =
     pinned &&
     (() => {
-      chatActions.pinProvider(chatId, pinned, false)
+      Effect.runSync(chatActions.pinProvider(chatId, null))
       onRetry()
     })
   if (isChatBlockError(error)) {

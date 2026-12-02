@@ -34,10 +34,14 @@ import { Effect } from 'effect'
 import { useEffect, useRef, useState } from 'react'
 import { useSubscription } from 'seitu/react'
 
-import { aiProvidersQueryOptions } from '~/core/user/ai-providers'
+import {
+  aiProvidersQueryOptions,
+  getProviderChoices,
+} from '~/core/user/ai-providers'
 import { posthog } from '~/lib/posthog'
 import { ActionItem, ListEmpty } from '~/modules/runner/components/popover-list'
 
+import { useLocalAgentIds } from '../agent/agents'
 import { chatActions } from '../list/chat-actions'
 import type { ChatModelOptions } from '../stores'
 import {
@@ -95,6 +99,7 @@ export const ModelPicker = ({ chatId }: { chatId: string }) => {
     }
   }, [data])
   const { data: providers = [] } = useQuery(aiProvidersQueryOptions)
+  const localAgentIds = useLocalAgentIds(providers)
   const pinned = getPinnedProvider(
     providers,
     chatId,
@@ -116,8 +121,6 @@ export const ModelPicker = ({ chatId }: { chatId: string }) => {
       (model) => model.available && (!pinned || servesModel(pinned, model))
     ) ?? []
   const current = models.find(({ series }) => series === picked)
-  const viaOf = (model: (typeof models)[number] | undefined) =>
-    pinned ?? providers.find(({ id }) => id === model?.via)
   const recent = recentSeries.flatMap(
     (series) => models.find((model) => model.series === series) ?? []
   )
@@ -222,8 +225,7 @@ export const ModelPicker = ({ chatId }: { chatId: string }) => {
         <ModelPickerLabel
           isUnavailable={isUnavailable}
           model={current}
-          via={viaOf(current)}
-          isPinned={!!pinned}
+          pinned={pinned}
         />
         <HugeiconsIcon icon={ArrowDown01Icon} strokeWidth={2} />
       </PopoverTrigger>
@@ -427,14 +429,30 @@ export const ModelPicker = ({ chatId }: { chatId: string }) => {
             {activeModel && (
               <ModelOptions
                 ref={optionsRef}
+                automatic={providers.find(({ id }) => id === activeModel.via)}
+                choices={
+                  localAgentIds === undefined
+                    ? []
+                    : getProviderChoices(
+                        providers,
+                        activeModel,
+                        localAgentIds,
+                        pinned
+                      )
+                }
                 efforts={activeModel.efforts}
                 options={optionsOf(activeModel)}
+                pinned={pinned}
                 price={activeModel.price}
-                via={viaOf(activeModel)}
-                isPinned={!!pinned}
-                onPin={(provider, next) =>
-                  chatActions.pinProvider(chatId, provider, next)
-                }
+                onPin={(provider) => {
+                  Effect.runSync(chatActions.pinProvider(chatId, provider))
+                  if (provider && activeModel.series !== picked) {
+                    choose(activeModel.series)
+                    posthog.capture('ai_chat_model_changed', {
+                      series: activeModel.series,
+                    })
+                  }
+                }}
                 onChange={(option) => setOption(activeModel.series, option)}
                 onLeave={() => searchRef.current?.focus()}
               />

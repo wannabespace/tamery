@@ -1,3 +1,4 @@
+import { servesModel } from '@tamery/ai/models/settings'
 import { isAiKeyProvider } from '@tamery/shared/ai-provider'
 import { hasErrorCode } from '@tamery/shared/orpc-error'
 import { useQuery } from '@tanstack/react-query'
@@ -42,6 +43,22 @@ export const getChatWriters = (
       !!localAgentIds?.includes(provider.agentId ?? '')
     )
   })
+
+/** WARN(contract): A pin stays a choice while it is off, out of credits or alone, so the chat always shows it and a way back to Automatic. */
+export const getProviderChoices = (
+  providers: AiProvider[],
+  model: { provider: string },
+  localAgentIds: readonly string[] | null,
+  pinned: AiProvider | undefined
+) => {
+  const writers = getChatWriters(providers, localAgentIds)
+  const choices = providers.filter(
+    (provider) =>
+      provider === pinned ||
+      (writers.includes(provider) && servesModel(provider, model))
+  )
+  return pinned || choices.length > 1 ? choices : []
+}
 
 export const getChatBlock = (providers: AiProvider[]): ChatBlock => {
   const tamery = providers.find(({ kind }) => kind === 'tamery')

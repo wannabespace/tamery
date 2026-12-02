@@ -17,12 +17,12 @@ import { format, isToday } from 'date-fns'
 import type { ReactNode, RefObject } from 'react'
 import { useId } from 'react'
 
-import { getProviderName } from '~/core/settings/ai-provider-description'
 import type { AiProvider } from '~/core/user/ai-providers'
 import type { ORPCOutputs } from '~/lib/orpc'
 
 import { agentLimitsQuery } from '../agent/agents'
 import type { ChatModelOptions } from '../stores'
+import { ProviderSelect } from './provider-select'
 
 export const EFFORT_LABELS: Record<ChatEffort, string> = {
   high: 'High',
@@ -32,7 +32,8 @@ export const EFFORT_LABELS: Record<ChatEffort, string> = {
   xhigh: 'Extra high',
 }
 
-export const CONTROLS = 'input[type="range"], [role="switch"]'
+export const CONTROLS =
+  'input[type="range"], [role="switch"], [role="combobox"]'
 
 const LIMIT_LABELS: Record<string, string> = {
   five_hour: '5-hour limit',
@@ -66,27 +67,30 @@ const formatRate = new Intl.NumberFormat('en-US', {
 }).format
 
 export const ModelOptions = ({
+  automatic,
+  choices,
   efforts,
-  isPinned,
   options,
+  pinned,
   price,
-  via,
   onChange,
   onLeave,
   onPin,
   ref,
 }: {
-  isPinned: boolean
+  automatic: AiProvider | undefined
+  choices: AiProvider[]
   efforts: readonly ChatEffort[]
   options: Required<ChatModelOptions>
+  pinned: AiProvider | undefined
   price: ORPCOutputs['ai']['models']['models'][number]['price']
-  via: AiProvider | undefined
   onChange: (option: ChatModelOptions) => void
   onLeave: () => void
-  onPin: (provider: AiProvider, pinned: boolean) => void
+  onPin: (provider: AiProvider | null) => void
   ref: RefObject<HTMLDivElement | null>
 }) => {
   const fastId = useId()
+  const via = pinned ?? automatic
   const effortIndex = efforts.indexOf(options.effort)
   const agent = via?.kind === 'agent' ? via : null
   const { data: limits = {} } = useQuery({
@@ -162,34 +166,20 @@ export const ModelOptions = ({
           onCheckedChange={(fast) => onChange({ fast })}
         />
       </Field>
-      {via && (
+      {(choices.length > 0 || (agent && shownLimits.length > 0)) && (
         <>
           <Separator />
           <div className="flex flex-col gap-2 text-sm">
-            <InfoRow label="Provider">
-              <span className="truncate" data-mask>
-                {getProviderName(via)}
-              </span>
-            </InfoRow>
-            <InfoRow
-              label={
-                <Tooltip>
-                  <TooltipTrigger render={<span />}>
-                    Use only this provider
-                  </TooltipTrigger>
-                  <TooltipContent side="left">
-                    In this chat, never fall back to another provider
-                  </TooltipContent>
-                </Tooltip>
-              }
-            >
-              <Switch
-                aria-label="Use only this provider"
-                size="sm"
-                checked={isPinned}
-                onCheckedChange={(pinned) => onPin(via, pinned)}
-              />
-            </InfoRow>
+            {choices.length > 0 && (
+              <InfoRow label="Provider">
+                <ProviderSelect
+                  automatic={automatic}
+                  choices={choices}
+                  pinned={pinned}
+                  onPin={onPin}
+                />
+              </InfoRow>
+            )}
             {agent &&
               shownLimits.map(([key, limit]) => (
                 <InfoRow key={key} label={LIMIT_LABELS[key]}>
