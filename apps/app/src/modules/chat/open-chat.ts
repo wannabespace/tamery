@@ -76,7 +76,10 @@ const DRAFT_TEXT_LIMIT = 4000
 
 const openDraftedChat = (
   resourceId: string,
-  event: 'ai_chat_error_asked' | 'ai_chat_row_asked',
+  event:
+    | 'ai_chat_error_asked'
+    | 'ai_chat_read_only_opened'
+    | 'ai_chat_row_asked',
   draft: string
 ) => {
   posthog.capture(event)
@@ -108,4 +111,11 @@ export const askAboutError = (data: {
     data.resourceId,
     'ai_chat_error_asked',
     `Why does ${data.schema}.${data.table} fail to load? ${data.message.slice(0, DRAFT_TEXT_LIMIT)}\n`
+  )
+
+export const askToRun = (data: { resourceId: string; statement: string }) =>
+  openDraftedChat(
+    data.resourceId,
+    'ai_chat_read_only_opened',
+    `Run this statement:\n${data.statement.slice(0, DRAFT_TEXT_LIMIT)}\n`
   )
