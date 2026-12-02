@@ -10,9 +10,7 @@ const src = path.join(root, 'apps/app/src')
 const routes = path.join(src, 'routes')
 const DATABASE = path.join(src, 'lib/database.ts')
 const ZOD = 'zod'
-const EFFECT = /^(?:effect|@effect\/[^/]+)(?:\/|$)/u
 const APP_SRC = /^.*\/apps\/[^/]+\/src(?=\/)/u
-const EFFECT_FREE_APPS = ['main', 'share']
 const MONACO = /^(?:monaco-editor|@tamery\/monaco)(?:\/|$)/u
 const SCRIPT = /\.[cm]?[jt]sx?$/u
 const CANDIDATES = ['', '.ts', '.tsx', '/index.ts', '/index.tsx']
@@ -245,24 +243,7 @@ const entryProblems = staticImports(path.join(src, 'entry.ts'), false)
       `apps/app/src/entry.ts statically imports ${specifier}; only ${ZOD} may run before z.config()`
   )
 
-const effectProblems = EFFECT_FREE_APPS.flatMap((app) => {
-  const appSrc = path.join(root, 'apps', app, 'src')
-  const chain = findPath(
-    [...new Bun.Glob('**/*.{ts,tsx}').scanSync(appSrc)].map((file) =>
-      path.join(appSrc, file)
-    ),
-    (specifier) => EFFECT.test(specifier),
-    false
-  )
-  return chain ? [`apps/${app} statically reaches effect: ${chain}`] : []
-})
-
-const problems = [
-  ...startupProblems,
-  ...layoutProblems,
-  ...entryProblems,
-  ...effectProblems,
-]
+const problems = [...startupProblems, ...layoutProblems, ...entryProblems]
 
 if (problems.length > 0) {
   process.stderr.write(`${problems.join('\n')}\n`)

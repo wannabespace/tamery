@@ -147,7 +147,7 @@ If a dependency owns the concern (retry, queueing, ordering, ids, streaming stat
 | `keydown` / `onKeyDown` | `useShortcut(s)`, else `@tanstack/react-hotkeys`; typed characters: `useTypedCharacter` |
 | App-wide event | `globalHooks` |
 | System notification | `notifications.notify` |
-| `try`/`catch` fallback | `Result.try` (`effect`); async: `Effect.tryPromise` + `Effect.result` / `orElseSucceed` inside an Effect, `.catch` in a plain async function, the preload, `apps/main` and `apps/share` (no `effect` there) |
+| `try`/`catch` fallback | `Result.try` (`effect`); async: `Effect.tryPromise` + `Effect.result` / `orElseSucceed` inside an Effect, `.catch` in a plain async function or the preload |
 | Empty `catch` | `silently` |
 | `pick`, `omit`, typed entries, list equality, search, push-if-absent | `@tamery/shared/utils` |
 | `n === 1 ? '' : 's'` | `plural` |
