@@ -242,7 +242,7 @@ test('a step after a tool call starts with the provider that answered the step b
 })
 
 test('an answer the user stopped gets no paid suggestion', async () => {
-  picked = { auto: false, candidates: [candidate(tamery)] }
+  picked = [candidate(tamery)]
   const answer = {
     id: 'm2',
     parts: [{ text: 'Partial', type: 'text' }],
