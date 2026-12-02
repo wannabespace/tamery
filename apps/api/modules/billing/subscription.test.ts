@@ -430,7 +430,6 @@ const startCheckout = (user: { email: string; id: string }) => {
       cancelUrl: 'https://tamery.test/account',
       isYearly: false,
       plan: 'pro',
-      returnUrl: 'https://tamery.test/account',
       successUrl: 'https://tamery.test/account',
     },
     { context }

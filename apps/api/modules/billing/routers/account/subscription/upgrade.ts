@@ -24,7 +24,6 @@ export const upgrade = orpc
       cancelUrl: billingDestination,
       isYearly: Schema.Boolean,
       plan: Schema.Literals(['pro', 'team']),
-      returnUrl: Schema.String,
       successUrl: billingDestination,
     })
   )

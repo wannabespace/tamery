@@ -90,7 +90,6 @@ export const Plan = () => {
         cancelUrl: stripeReturnUrl('account'),
         isYearly,
         plan,
-        returnUrl: stripeReturnUrl('account'),
         successUrl: stripeReturnUrl('account'),
       }),
     onSettled: (_data, error, plan) => {
