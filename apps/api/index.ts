@@ -30,7 +30,7 @@ const isTrustedOrigin = (origin: string) =>
 
 const app = new Hono<{
   Variables: AppVariables
-}>({ strict: false })
+}>()
   .use(
     cors({
       credentials: true,

@@ -27,7 +27,7 @@ const runtime = ManagedRuntime.make(
 const rpc = makeRpcHandler(await runtime.context())
 
 // WARN(contract): `RpcClient` posts to `/rpc/`, with a trailing slash.
-const app = new Hono({ strict: false })
+const app = new Hono()
   .use(
     cors({
       credentials: true,

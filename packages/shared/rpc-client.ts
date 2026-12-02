@@ -67,12 +67,13 @@ export const makeRpcClient = <R extends Rpc.Any>(
   group: RpcGroup.RpcGroup<R>,
   options: RpcClientOptions
 ): RpcTree<R> => {
+  // WARN(engine): `layerProtocolHttp` posts to `url + '/'`, which Hono's strict routes and desktop's machine path check refuse, so each request is reset to `url`.
   const protocol = RpcClient.layerProtocolHttp({
     transformClient: HttpClient.mapRequestEffect((request) =>
       Effect.promise(async () => {
         const headers = (await options.headers?.()) ?? {}
         return HttpClientRequest.setHeaders(
-          request,
+          HttpClientRequest.setUrl(request, options.url),
           Object.fromEntries(
             Object.entries(headers).filter(
               (entry): entry is [string, string] => entry[1] !== undefined
