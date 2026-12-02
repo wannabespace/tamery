@@ -23,6 +23,11 @@ export const creditAccounts = d.snakeCase.table('credit_accounts', {
     .numeric({ mode: 'number', precision: 14, scale: 8 })
     .notNull()
     .default(0),
+  debtCovered: d
+    .numeric({ mode: 'number', precision: 14, scale: 8 })
+    .notNull()
+    .default(0),
+  debtCoveredSince: d.timestamp({ withTimezone: true }),
   userId: d
     .uuid()
     .references(() => users.id, { onDelete: 'cascade' })

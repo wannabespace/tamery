@@ -16,11 +16,15 @@ const createIntent = mock(() =>
 mock.module('./customer', () => ({
   getStripeCustomerId: () => Effect.succeed('cus_test'),
 }))
-const stripe = { paymentIntents: { create: createIntent } }
+let found: { last_payment_error?: { type: string }; status: string }[] = []
+const searchIntents = mock(() => Promise.resolve({ data: found }))
+const stripe = {
+  paymentIntents: { create: createIntent, search: searchIntents },
+}
 
 const { db } = await import('@tamery/db')
 const { aiUsage, creditAccounts, users } = await import('@tamery/db/schema')
-const { Credits } = await import('./credits')
+const { Credits, getIncludedSince } = await import('./credits')
 const { Subscriptions } = await import('./subscription')
 const { Db } = await import('~/platform/db')
 const { NodeRedis } = await import('@effect/platform-node')
@@ -45,6 +49,8 @@ let userId = ''
 
 beforeEach(async () => {
   createIntent.mockClear()
+  searchIntents.mockClear()
+  found = []
   subscription = { periodStart: new Date(Date.now() - 60_000) }
   await db.execute('TRUNCATE users CASCADE')
   userId = v7()
@@ -99,6 +105,15 @@ const attempt = async () => {
   return row?.autoTopUpAttemptId
 }
 
+const ageAttempt = async () => {
+  const old = v7({ msecs: Date.now() - 2 * 24 * 60 * 60 * 1000 })
+  await db
+    .update(creditAccounts)
+    .set({ autoTopUpAttemptId: old })
+    .where(eq(creditAccounts.userId, userId))
+  return old
+}
+
 const balance = async () => {
   const state = await run(credits.get(userId))
   return state.balance
@@ -131,6 +146,66 @@ test("a new period's included amount covers a debt until it is spent", async () 
 
   await call(4.6)
   expect(await run(credits.canUseAi(userId, subscription as never))).toBe(false)
+})
+
+test("a debt is paid once from the next period's included amount, never again from a top-up", async () => {
+  await call(5.5)
+  subscription = { periodStart: new Date() }
+
+  await call(1)
+  expect(await balance()).toBeCloseTo(0, 8)
+  const { included } = await run(credits.get(userId))
+  expect(included.spent).toBeCloseTo(1.5, 8)
+
+  await topUp('pi_after_debt', 10)
+  expect(await balance()).toBeCloseTo(10, 8)
+})
+
+test('a monthly plan spends its included amount over the period Stripe bills', () => {
+  const periodStart = new Date('2026-02-28T12:00:00Z')
+  const monthly = {
+    period: 'monthly',
+    periodEnd: new Date('2026-03-31T12:00:00Z'),
+    periodStart,
+  } as never
+
+  expect(getIncludedSince(monthly, new Date('2026-03-28T13:00:00Z'))).toEqual(
+    periodStart
+  )
+})
+
+const yearly = (iso: string) =>
+  ({
+    period: 'yearly',
+    periodEnd: null,
+    periodStart: new Date(iso),
+  }) as never
+
+test('a yearly plan resets its included amount on monthly anniversaries in UTC, never in the future', () => {
+  expect(
+    getIncludedSince(
+      yearly('2026-01-31T12:00:00Z'),
+      new Date('2026-02-28T11:59:59Z')
+    )
+  ).toEqual(new Date('2026-01-31T12:00:00Z'))
+  expect(
+    getIncludedSince(
+      yearly('2026-01-31T12:00:00Z'),
+      new Date('2026-03-30T00:00:00Z')
+    )
+  ).toEqual(new Date('2026-02-28T12:00:00Z'))
+  expect(
+    getIncludedSince(
+      yearly('2026-01-31T12:00:00Z'),
+      new Date('2026-03-31T12:00:00Z')
+    )
+  ).toEqual(new Date('2026-03-31T12:00:00Z'))
+  expect(
+    getIncludedSince(
+      yearly('2027-01-29T00:00:00Z'),
+      new Date('2028-02-29T06:00:00Z')
+    )
+  ).toEqual(new Date('2028-02-29T00:00:00Z'))
 })
 
 test('the included budget resets on the monthly anniversary of the period start', async () => {
@@ -257,15 +332,15 @@ test('a declined auto top-up turns auto top-up off', async () => {
   expect(autoTopUp.failedAt).not.toBeNull()
 })
 
-test('a Stripe outage ends the attempt but keeps auto top-up on, so the next debit retries', async () => {
+test('a charge whose response was lost is never made again until Stripe shows it failed', async () => {
   await topUp('pi_first', 6)
   await run(
     credits.setAutoTopUp(userId, { amount: 20, enabled: true, threshold: 5 })
   )
   createIntent.mockImplementationOnce(() =>
     Promise.reject(
-      new StripeClient.errors.StripeAPIError({
-        message: 'down',
+      new StripeClient.errors.StripeConnectionError({
+        message: 'timed out',
         type: 'api_error',
       })
     )
@@ -273,30 +348,69 @@ test('a Stripe outage ends the attempt but keeps auto top-up on, so the next deb
 
   await call(7)
   await call(0.1)
+  expect(createIntent).toHaveBeenCalledTimes(1)
+  expect(await attempt()).toBeTruthy()
 
+  const lost = await ageAttempt()
+  found = [{ status: 'succeeded' }]
+  await call(0.1)
+  expect(createIntent).toHaveBeenCalledTimes(1)
+  expect(await attempt()).toBe(lost)
+
+  found = []
+  await call(0.1)
   expect(createIntent).toHaveBeenCalledTimes(2)
   const { autoTopUp } = await run(credits.get(userId))
   expect(autoTopUp).toMatchObject({ enabled: true, failedAt: null })
 })
 
-test('turning auto top-up on says whether it charged, and replaces an attempt stuck for a day', async () => {
+test('an attempt Stripe declined turns auto top-up off when it is checked', async () => {
+  await topUp('pi_first', 6)
+  await run(
+    credits.setAutoTopUp(userId, { amount: 20, enabled: true, threshold: 5 })
+  )
+  await call(7)
+  await ageAttempt()
+  found = [
+    {
+      last_payment_error: { type: 'card_error' },
+      status: 'requires_payment_method',
+    },
+  ]
+
+  await call(0.1)
+
+  expect(createIntent).toHaveBeenCalledTimes(1)
+  expect(await attempt()).toBeNull()
+  const { autoTopUp } = await run(credits.get(userId))
+  expect(autoTopUp.enabled).toBe(false)
+})
+
+test('turning auto top-up on says whether it charged, and replaces a stuck attempt only once Stripe shows no charge', async () => {
   await topUp('pi_first', 6)
   await call(9)
-  const stuck = v7({ msecs: Date.now() - 2 * 24 * 60 * 60 * 1000 })
-  await db
-    .update(creditAccounts)
-    .set({ autoTopUpAttemptId: stuck })
-    .where(eq(creditAccounts.userId, userId))
-
+  const stuck = await ageAttempt()
   const settings = { amount: 20, enabled: true, threshold: 5 }
+
+  found = [{ status: 'processing' }]
+  expect(await run(credits.setAutoTopUp(userId, settings))).toEqual({
+    charging: false,
+  })
+  expect(await attempt()).toBe(stuck)
+
+  found = []
   expect(await run(credits.setAutoTopUp(userId, settings))).toEqual({
     charging: true,
   })
-  expect(await attempt()).not.toBe(stuck)
+  const replaced = await attempt()
+  expect(replaced).not.toBe(stuck)
   expect(await run(credits.setAutoTopUp(userId, settings))).toEqual({
     charging: false,
   })
   expect(createIntent).toHaveBeenCalledTimes(1)
+
+  await topUp('pi_late', 20, stuck)
+  expect(await attempt()).toBe(replaced)
 })
 
 test('a disconnect during an auto top-up charge still settles the attempt', async () => {

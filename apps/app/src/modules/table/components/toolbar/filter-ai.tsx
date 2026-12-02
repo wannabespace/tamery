@@ -17,6 +17,7 @@ import { usageQueryOptions } from '~/core/user/usage'
 import { orpc } from '~/lib/orpc'
 import { posthog } from '~/lib/posthog'
 import { queryClient } from '~/lib/query-client'
+import { runtime } from '~/lib/runtime'
 import { useIsOnline } from '~/store'
 import { plural } from '~/utils/plural'
 
@@ -102,7 +103,9 @@ export const useFilterAi = ({
       requestRef.current = new AbortController()
       return orpc.ai.filters.call(
         {
-          context: await schemaNotes.inContext(context, connectionResource.id),
+          context: await runtime.runPromise(
+            schemaNotes.inContext(context, connectionResource.id)
+          ),
           prompt,
         },
         { signal: requestRef.current.signal }

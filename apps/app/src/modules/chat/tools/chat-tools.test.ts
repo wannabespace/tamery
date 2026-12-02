@@ -160,6 +160,7 @@ test('Run on a change left pending before a reload runs it once and sends the an
     runtime.runPromise(
       chatToolRuns.write({
         approved: true,
+        byUser: true,
         chat,
         connectionResourceId: 'resource',
         input,
@@ -232,6 +233,7 @@ test('a change aimed at another connection fails before Run can reach it', async
   await runtime.runPromise(
     chatToolRuns.write({
       approved: true,
+      byUser: true,
       chat,
       connectionResourceId: 'resource',
       input: {
@@ -314,6 +316,7 @@ test('a call another window claimed neither reads nor runs here', async () => {
   await runtime.runPromise(
     chatToolRuns.write({
       approved: true,
+      byUser: true,
       chat,
       connectionResourceId: 'resource',
       input: { ...target, statement: 'delete from orders' },
@@ -344,6 +347,7 @@ test('Run rechecks the connection of a restored pending statement', async () => 
   await runtime.runPromise(
     chatToolRuns.write({
       approved: true,
+      byUser: true,
       chat,
       connectionResourceId: 'resource',
       input,

@@ -21,7 +21,7 @@ import { posthog } from '~/lib/posthog'
 import { runtime } from '~/lib/runtime'
 
 import { autoApprove } from '../approval/auto-approval'
-import { runSql, getStatement } from '../composer/sql-run'
+import { getStatement } from '../composer/sql-run'
 import { getKeptParts, withoutRepicked } from '../mentions/mention-label'
 import type { PromptMention } from '../mentions/prompt-mentions'
 import type { QueuedMessage } from '../stores'
@@ -29,7 +29,8 @@ import { chatQueueStore, setSkippedRun, skippedRunsStore } from '../stores'
 import { awaitsUser } from '../tools/chat-tool-types'
 import { chatToolRuns, stoppedChatsStore } from '../tools/chat-tools'
 import { getChatInstance } from './chat-instance'
-import { mentionPart, messageParts } from './message-parts'
+import { deliverMessage } from './deliver'
+import { mentionPart } from './message-parts'
 import { isTurnStopped } from './pending-calls'
 import { transcriptQuery } from './transcript-query'
 import { usePendingCalls } from './use-pending-calls'
@@ -188,37 +189,13 @@ export const useChatSession = ({
     return Promise.allSettled([orpc.ai.abortStream.call({ chatId }), stop()])
   }
 
-  const deliver = async ({
-    files,
-    mentions,
-    skipped,
-    text,
-  }: Omit<QueuedMessage, 'id'>) => {
-    const statement = getStatement(text)
-    if (skipped) {
-      setSkippedRun(skipped.toolCallId, 'running')
-    }
-    await sendMessage({
-      id: v7(),
-      parts: statement
-        ? [
-            await runtime
-              .runPromise(
-                runSql({
-                  connectionResourceId,
-                  signal: chatToolRuns.signal(chatId),
-                  skipped,
-                  statement,
-                })
-              )
-              .finally(
-                () => skipped && setSkippedRun(skipped.toolCallId, null)
-              ),
-          ]
-        : await runtime.runPromise(messageParts(text, mentions, files)),
-      role: 'user',
-    })
-  }
+  const deliver = (message: Omit<QueuedMessage, 'id'>) =>
+    runtime.runPromise(
+      deliverMessage(
+        { chatId, connectionResourceId, send: sendMessage },
+        message
+      )
+    )
 
   const enqueue = (message: Omit<QueuedMessage, 'id'>) =>
     queueStore.set((current) => [...current, { ...message, id: v7() }])
@@ -306,6 +283,7 @@ export const useChatSession = ({
         runtime.runPromise(
           chatToolRuns.write({
             approved,
+            byUser: true,
             chat: instance,
             connectionResourceId,
             input,
@@ -369,6 +347,7 @@ export const useChatSession = ({
       posthog.capture('ai_chat_retried', { continuation: isContinuation })
       // WARN(contract): Regenerating a turn whose steps already ran (an `execute` included) would run them again.
       if (isContinuation) {
+        chatToolRuns.proceed(chatId)
         void sendMessage()
         return
       }
@@ -422,6 +401,9 @@ export const useChatSession = ({
       if (skippedRunsStore.get()[toolCallId]) {
         return
       }
+      posthog.capture('ai_chat_skipped_change_run', {
+        queued: isWorking || isWaitingOnUser,
+      })
       const message = {
         files: [],
         mentions: [],

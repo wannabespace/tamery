@@ -19,7 +19,9 @@ import {
   findTableWithSchema,
 } from '@tamery/sql'
 import { matchQuery } from '@tanstack/react-query'
+import { Effect } from 'effect'
 import type { editor } from 'monaco-editor'
+import { createStore } from 'seitu'
 import { toast } from 'sonner'
 
 import type { ConnectionResource } from '~/core/connection/sync'
@@ -27,11 +29,12 @@ import { resourceEnumsQueryOptions } from '~/core/queries/enums/list'
 import { resourceTableColumnsQueryOptions } from '~/core/queries/tables/columns'
 import { resourceTablesAndSchemasQueryOptions } from '~/core/queries/tables/list'
 import { schemaNotes } from '~/core/schema-notes/notes'
-import { orpc } from '~/lib/orpc'
+import { api } from '~/lib/api'
 import { queryClient } from '~/lib/query-client'
+import { runtime } from '~/lib/runtime'
 import { appStore } from '~/store'
 
-const completionRefusal = { paused: false, told: false }
+const completionRefusalStore = createStore({ paused: false, told: false })
 
 const querySourceFor = (
   connectionResource: ConnectionResource,
@@ -113,33 +116,38 @@ const querySourceFor = (
   }
   return {
     catalog,
-    complete: async (input, signal) => {
-      const context = await schemaNotes.inContext(
-        input.context,
-        connectionResource.id
-      )
-      try {
-        return await orpc.ai.completeQuery.call(
-          { ...input, context, type: connectionType },
-          { context: { silent: true }, signal }
-        )
-      } catch (error) {
-        if (
-          hasErrorCode(error, 'AI_BUDGET_SPENT') ||
-          hasErrorCode(error, 'TOO_MANY_REQUESTS')
-        ) {
-          completionRefusal.paused = true
-          if (!completionRefusal.told) {
-            completionRefusal.told = true
-            toast.info(toError(error).message, { id: 'completion-refused' })
-          }
-        }
-        throw error
-      }
-    },
+    complete: (input, signal) =>
+      runtime.runPromise(
+        schemaNotes.inContext(input.context, connectionResource.id).pipe(
+          Effect.andThen((context) =>
+            api.ai.completeQuery(
+              { ...input, context, type: connectionType },
+              { context: { silent: true }, signal }
+            )
+          ),
+          Effect.tapError((failure) =>
+            Effect.sync(() => {
+              if (
+                !hasErrorCode(failure, 'AI_BUDGET_SPENT') &&
+                !hasErrorCode(failure, 'TOO_MANY_REQUESTS')
+              ) {
+                return
+              }
+              const { told } = completionRefusalStore.get()
+              completionRefusalStore.set({ paused: true, told: true })
+              if (!told) {
+                toast.info(toError(failure).message, {
+                  id: 'completion-refused',
+                })
+              }
+            })
+          )
+        ),
+        { signal }
+      ),
     dialect,
     ghostTextEnabled: () =>
-      appStore.get().isOnline && !completionRefusal.paused,
+      appStore.get().isOnline && !completionRefusalStore.get().paused,
     load: (refs) =>
       [tablesOptions, enumsOptions].every(
         (options) => queryClient.getQueryData(options.queryKey) !== undefined
@@ -178,7 +186,7 @@ export const attachQuerySource = (
     : noop
   const detachEscape = attachGhostTextEscape(codeEditor)
   const focusListener = codeEditor.onDidFocusEditorText(() => {
-    completionRefusal.paused = false
+    completionRefusalStore.set({ paused: false, told: false })
   })
   return () => {
     detachDiagnostics()

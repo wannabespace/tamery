@@ -1,3 +1,4 @@
+import { tz } from '@date-fns/tz'
 import { NodeRedis } from '@effect/platform-node'
 import { AiFeature } from '@tamery/ai/usage'
 import {
@@ -37,7 +38,7 @@ import { STRIPE_UNDER_LOCK } from './lock'
 import type { Subscription } from './subscription'
 import { Subscriptions } from './subscription'
 
-const STALE_ATTEMPT_MS = 24 * 60 * 60 * 1000
+const RECONCILE_ATTEMPT_MS = 10 * 60 * 1000
 
 const PAID_CALLS_AT_ONCE = 4
 const PAID_CALL_MS = 15 * 60 * 1000
@@ -46,10 +47,32 @@ const paidCallsKey = (userId: string) => `credits:paid-calls:${userId}`
 
 export const CREDITS_PAYMENT_KIND = 'ai_credits'
 
-const periodStart = (subscription: Subscription) => {
-  const start = subscription?.periodStart ?? new Date(0)
-  return addMonths(start, differenceInMonths(new Date(), start))
+const CHARGED_STATUSES = new Set(['processing', 'succeeded'])
+
+const inUtc = { in: tz('UTC') }
+
+export const getIncludedSince = (subscription: Subscription, now: Date) => {
+  if (
+    subscription?.period === 'monthly' &&
+    subscription.periodStart &&
+    subscription.periodEnd &&
+    now < subscription.periodEnd
+  ) {
+    return subscription.periodStart
+  }
+  const anchor = subscription?.periodStart ?? new Date(0)
+  const months = differenceInMonths(now, anchor, inUtc)
+  const since = addMonths(anchor, months, inUtc)
+  return new Date(since > now ? addMonths(anchor, months - 1, inUtc) : since)
 }
+
+const getDebtCovered = (
+  account: typeof creditAccounts.$inferSelect | null,
+  since: Date
+) =>
+  account?.debtCoveredSince && account.debtCoveredSince >= since
+    ? account.debtCovered
+    : 0
 
 const getUuidV7Time = (id: string) =>
   Number.parseInt(id.slice(0, 8) + id.slice(9, 13), 16)
@@ -60,7 +83,7 @@ const make = Effect.gen(function* makeCredits() {
   const stripe = yield* Stripe
   const subscriptions = yield* Subscriptions
 
-  const getIncludedSpent = (userId: string, since: Date) =>
+  const getUsageSpent = (userId: string, since: Date) =>
     db
       .select({ cost: sum(aiUsageTable.cost).mapWith(Number) })
       .from(aiUsageTable)
@@ -80,6 +103,15 @@ const make = Effect.gen(function* makeCredits() {
       .from(creditAccounts)
       .where(eq(creditAccounts.userId, userId))
       .pipe(Effect.map(([account]) => account ?? null))
+
+  const getIncludedSpent = (
+    userId: string,
+    account: typeof creditAccounts.$inferSelect | null,
+    since: Date
+  ) =>
+    getUsageSpent(userId, since).pipe(
+      Effect.map((spent) => spent + getDebtCovered(account, since))
+    )
 
   const hasUser = (userId: string) =>
     db
@@ -106,12 +138,48 @@ const make = Effect.gen(function* makeCredits() {
         )
       )
 
+  const reconcileAttempt = Effect.fn(function* reconcileAttempt(
+    client: StripeClient,
+    userId: string,
+    attemptId: string
+  ) {
+    const { data } = yield* Effect.promise(() =>
+      client.paymentIntents.search(
+        { query: `metadata['attemptId']:'${attemptId}'` },
+        STRIPE_UNDER_LOCK
+      )
+    )
+    const [intent] = data
+    if (intent && CHARGED_STATUSES.has(intent.status)) {
+      return
+    }
+    yield* failAutoTopUp(
+      userId,
+      attemptId,
+      intent?.last_payment_error?.type === 'card_error'
+    )
+  })
+
   // WARN(race): Uninterruptible: a disconnect between claiming the attempt and charging or releasing it would block every later auto top-up.
   const topUpAutomatically = Effect.fn(function* topUpAutomatically(
     userId: string
   ) {
     if (!stripe) {
       return false
+    }
+    const pending = (yield* getAccount(userId))?.autoTopUpAttemptId
+    // WARN(contract): Only Stripe's record ends an attempt whose outcome is unknown; Stripe search lags, so a young attempt waits for its webhook.
+    if (pending) {
+      if (Date.now() - getUuidV7Time(pending) < RECONCILE_ATTEMPT_MS) {
+        return false
+      }
+      const reconciled = yield* reconcileAttempt(stripe, userId, pending).pipe(
+        Effect.exit
+      )
+      if (Exit.isFailure(reconciled)) {
+        yield* Effect.logError(`auto top-up check for ${userId} failed`)
+        return false
+      }
     }
     const attemptId = v7()
     const [account] = yield* db
@@ -160,10 +228,7 @@ const make = Effect.gen(function* makeCredits() {
       ),
       Effect.exit
     )
-    if (
-      Exit.isSuccess(exit) &&
-      ['processing', 'succeeded'].includes(exit.value.status)
-    ) {
+    if (Exit.isSuccess(exit) && CHARGED_STATUSES.has(exit.value.status)) {
       return true
     }
     const error = Exit.isFailure(exit) ? Cause.squash(exit.cause) : null
@@ -175,11 +240,10 @@ const make = Effect.gen(function* makeCredits() {
           : { type: error instanceof Error ? error.name : typeof error }
       )
     }
-    yield* failAutoTopUp(
-      userId,
-      attemptId,
-      !error || error instanceof StripeClient.errors.StripeCardError
-    )
+    // WARN(race): A timeout or a 5xx may hide a charge that went through, so the attempt stays until `reconcileAttempt` reads Stripe.
+    if (!error || error instanceof StripeClient.errors.StripeCardError) {
+      yield* failAutoTopUp(userId, attemptId)
+    }
     return false
   }, Effect.uninterruptible)
 
@@ -214,12 +278,11 @@ const make = Effect.gen(function* makeCredits() {
       if (!subscription) {
         return false
       }
-      const [spent, account] = yield* Effect.all(
-        [
-          getIncludedSpent(userId, periodStart(subscription)),
-          getAccount(userId),
-        ],
-        { concurrency: 'unbounded' }
+      const account = yield* getAccount(userId)
+      const spent = yield* getIncludedSpent(
+        userId,
+        account,
+        getIncludedSince(subscription, new Date())
       )
       return (
         (account?.balance ?? 0) + Math.max(0, PRO_INCLUDED_AI_USD - spent) > 0
@@ -274,11 +337,14 @@ const make = Effect.gen(function* makeCredits() {
       ),
     failAutoTopUp,
     get: Effect.fn(function* get(userId: string) {
-      const since = periodStart(yield* subscriptions.get(userId))
-      const [spent, account, topUps] = yield* Effect.all(
+      const since = getIncludedSince(
+        yield* subscriptions.get(userId),
+        new Date()
+      )
+      const account = yield* getAccount(userId)
+      const [spent, topUps] = yield* Effect.all(
         [
-          getIncludedSpent(userId, since),
-          getAccount(userId),
+          getIncludedSpent(userId, account, since),
           db
             .select({
               amount: creditTopUps.amount,
@@ -360,7 +426,6 @@ const make = Effect.gen(function* makeCredits() {
       if (settings.enabled && !account?.autoTopUpPaymentMethodId) {
         return null
       }
-      const attemptId = account?.autoTopUpAttemptId
       const values = {
         autoTopUpAmount: settings.amount,
         autoTopUpEnabled: settings.enabled,
@@ -370,17 +435,7 @@ const make = Effect.gen(function* makeCredits() {
       yield* db
         .insert(creditAccounts)
         .values({ ...values, userId })
-        .onConflictDoUpdate({
-          set: {
-            ...values,
-            ...(settings.enabled &&
-              attemptId &&
-              Date.now() - getUuidV7Time(attemptId) > STALE_ATTEMPT_MS && {
-                autoTopUpAttemptId: sql`nullif(${creditAccounts.autoTopUpAttemptId}, ${attemptId}::uuid)`,
-              }),
-          },
-          target: creditAccounts.userId,
-        })
+        .onConflictDoUpdate({ set: values, target: creditAccounts.userId })
       return {
         charging: settings.enabled && (yield* topUpAutomatically(userId)),
       }
@@ -403,27 +458,36 @@ const make = Effect.gen(function* makeCredits() {
             .insert(creditAccounts)
             .values({ userId })
             .onConflictDoNothing()
-          yield* db
-            .select({ id: creditAccounts.id })
+          const [account = null] = yield* db
+            .select()
             .from(creditAccounts)
             .where(eq(creditAccounts.userId, userId))
             .for('update')
-          const before = yield* getIncludedSpent(
-            userId,
-            periodStart(subscription)
-          )
+          const since = getIncludedSince(subscription, new Date())
+          const before = yield* getIncludedSpent(userId, account, since)
           yield* db.insert(aiUsageTable).values(usage)
+          const covered = Math.min(
+            Math.max(0, -(account?.balance ?? 0)),
+            Math.max(0, PRO_INCLUDED_AI_USD - before)
+          )
+          const spent = before + covered
           const overage =
-            Math.max(0, before + cost - PRO_INCLUDED_AI_USD) -
-            Math.max(0, before - PRO_INCLUDED_AI_USD)
-          if (overage <= 0) {
+            Math.max(0, spent + cost - PRO_INCLUDED_AI_USD) -
+            Math.max(0, spent - PRO_INCLUDED_AI_USD)
+          if (covered <= 0 && overage <= 0) {
             return false
           }
           yield* db
             .update(creditAccounts)
-            .set({ balance: sql`${creditAccounts.balance} - ${overage}` })
+            .set({
+              balance: sql`${creditAccounts.balance} + ${covered - overage}`,
+              ...(covered > 0 && {
+                debtCovered: getDebtCovered(account, since) + covered,
+                debtCoveredSince: since,
+              }),
+            })
             .where(eq(creditAccounts.userId, userId))
-          return true
+          return overage > 0
         })
       )
       if (debited) {

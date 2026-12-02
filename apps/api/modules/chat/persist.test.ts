@@ -19,6 +19,9 @@ const updates: unknown[] = []
 const inserted: unknown[] = []
 const lookups: { params: unknown[] }[] = []
 let locked: unknown[] = []
+let latest: { id: string } | null = null
+let lockedAnswer: unknown[] = []
+let isNewMessage = true
 const publish = mock()
 const row = (id: string) => ({ id, messageId: 'asked' })
 const built = drizzle.mock({ relations })
@@ -29,14 +32,14 @@ const query = {
         config: Parameters<typeof built.query.chatsMessages.findFirst>[0]
       ) => {
         lookups.push(built.query.chatsMessages.findFirst(config).toSQL())
-        return Effect.void
+        return Effect.succeed(latest)
       },
     },
   },
   insert: () => ({
     values: (value: unknown) => ({
       onConflictDoNothing: () => ({
-        returning: () => Effect.succeed([row('asked')]),
+        returning: () => Effect.succeed(isNewMessage ? [row('asked')] : []),
       }),
       returning: () => {
         inserted.push(value)
@@ -48,6 +51,7 @@ const query = {
     from: (table: Parameters<ReturnType<typeof built.select>['from']>[0]) => ({
       innerJoin: () => ({ where: () => Effect.succeed(stored) }),
       where: (where: SQL) => ({
+        for: () => Effect.succeed(lockedAnswer),
         orderBy: (order: SQL) => ({
           limit: (limit: number) => ({
             for: () => {
@@ -383,11 +387,25 @@ test('Run or an answer on a stopped turn clears the stop on its question', async
   updates.length = 0
   lookups.length = 0
   locked = [{ id: 'asked', metadata: { stopped: true } }]
+  latest = { id: 'message' }
   await answer({ ...call, output: { rows: [] }, state: 'output-available' })
   locked = []
+  latest = null
 
   expect(updates).toContainEqual({ metadata: { stopped: undefined } })
-  expect(lookups.map(({ params }) => params)).toEqual([['chat', 'user', 1]])
+  expect(lookups.at(-1)?.params).toEqual(['chat', 'user', 1])
+})
+
+test('an answer on an older step leaves the stop on the newer question', async () => {
+  updates.length = 0
+  lookups.length = 0
+  locked = [{ id: 'asked', metadata: { stopped: true } }]
+  latest = { id: 'newer' }
+  await answer({ ...call, output: { rows: [] }, state: 'output-available' })
+  locked = []
+  latest = null
+
+  expect(updates).not.toContainEqual({ metadata: { stopped: undefined } })
 })
 
 test('a read finishing after Stop leaves the stop in place', async () => {
@@ -404,4 +422,28 @@ test('a read finishing after Stop leaves the stop in place', async () => {
     { part: { ...read, output: { rows: [] }, state: 'output-available' } },
   ])
   expect(lookups).toEqual([])
+})
+
+test('continuing an answer keeps the rating the user gave it meanwhile', async () => {
+  updates.length = 0
+  isNewMessage = false
+  lockedAnswer = [{ metadata: { rating: 'up' } }]
+  await Effect.runPromise(
+    chatPersist
+      .persistMessage({
+        chatId: 'chat',
+        message: {
+          id: 'message',
+          metadata: { stopped: undefined },
+          parts: [{ text: 'more', type: 'text' }],
+          role: 'assistant',
+        } as never,
+        userId: 'user',
+      })
+      .pipe(Effect.flatten)
+  )
+  isNewMessage = true
+  lockedAnswer = []
+
+  expect(updates).toEqual([{ metadata: { rating: 'up', stopped: undefined } }])
 })

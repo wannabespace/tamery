@@ -40,9 +40,14 @@ const heldHere = new Set<string>()
 export const decidedElsewhereStore = createStore<Record<string, true>>({})
 export const heldToolCallsStore = createStore<Record<string, string>>({})
 
-const requestClaim = (chatId: string, toolCallId: string, toolName: string) =>
+const requestClaim = (
+  chatId: string,
+  toolCallId: string,
+  toolName: string,
+  byUser = false
+) =>
   api.ai.claimToolCall(
-    { chatId, toolCallId, toolName, windowId: WINDOW_ID },
+    { byUser, chatId, toolCallId, toolName, windowId: WINDOW_ID },
     { context: { silent: true } }
   )
 
@@ -102,11 +107,15 @@ const decide = (
 const claim = Effect.fn(function* claim(
   chatId: string,
   toolCallId: string,
-  toolName: string
+  toolName: string,
+  byUser = false
 ) {
-  const claimed = yield* requestClaim(chatId, toolCallId, toolName).pipe(
-    Effect.catchCause(() => Effect.succeed(true))
-  )
+  const claimed = yield* requestClaim(
+    chatId,
+    toolCallId,
+    toolName,
+    byUser
+  ).pipe(Effect.catchCause(() => Effect.succeed(true)))
   if (!claimed) {
     decided.add(toolCallId)
     decidedElsewhereStore.set((calls) => ({ ...calls, [toolCallId]: true }))

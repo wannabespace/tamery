@@ -206,7 +206,13 @@ export const getChatInstance = memoize(
           )
         },
         sendMessages: ({ abortSignal, messageId, messages, trigger }) => {
-          chatToolRuns.proceed(data.chatId)
+          // WARN(race): An automatic continuation gated before Stop arrives here after it, so only a user's message or regenerate lifts the stop.
+          if (
+            trigger === 'regenerate-message' ||
+            messages.at(-1)?.role === 'user'
+          ) {
+            chatToolRuns.proceed(data.chatId)
+          }
           const pick = modelPick(data.model)
           const stream = Effect.fn(function* stream(
             failedProviders: FailedAgent[] = []

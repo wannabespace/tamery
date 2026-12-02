@@ -80,6 +80,7 @@ export const autoApprove = Effect.fn(function* autoApprove({
         chatToolRuns
           .write({
             approved: true,
+            byUser: false,
             chat,
             connectionResourceId,
             input,

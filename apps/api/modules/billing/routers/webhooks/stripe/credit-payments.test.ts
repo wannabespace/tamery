@@ -19,11 +19,10 @@ const retrieveCharge = mock(() =>
 )
 const createRefund = mock(() => Promise.resolve({}))
 let disputeStatus = 'needs_response'
+const retrieveDispute = mock(() => Promise.resolve({ status: disputeStatus }))
 const stripe = {
   charges: { retrieve: retrieveCharge },
-  disputes: {
-    retrieve: () => Promise.resolve({ status: disputeStatus }),
-  },
+  disputes: { retrieve: retrieveDispute },
   paymentIntents: { retrieve: retrieveIntent },
   refunds: { create: createRefund },
 }
@@ -111,11 +110,12 @@ test('a payment that is not for credits is ignored', async () => {
   expect(credit).not.toHaveBeenCalled()
 })
 
-test('a failed automatic top-up ends its attempt', async () => {
-  await creditPayments(
+const failed = (lastPaymentError: object | null) =>
+  creditPayments(
     event(
       'payment_intent.payment_failed',
       intent({
+        last_payment_error: lastPaymentError,
         metadata: {
           amount: '10',
           attemptId: 'attempt-1',
@@ -126,7 +126,14 @@ test('a failed automatic top-up ends its attempt', async () => {
     )
   )
 
-  expect(failAutoTopUp).toHaveBeenCalledWith('user-1', 'attempt-1')
+test('a failed automatic top-up ends its attempt, and only a decline turns auto top-up off', async () => {
+  await failed({ type: 'card_error' })
+  await failed({ type: 'api_error' })
+
+  expect(failAutoTopUp.mock.calls).toEqual([
+    ['user-1', 'attempt-1', true],
+    ['user-1', 'attempt-1', false],
+  ] as never)
 })
 
 test('a refund takes back its share and a dispute the whole top-up', async () => {
@@ -197,4 +204,23 @@ test('a dispute created again after it was won or the inquiry closed takes nothi
   disputeStatus = 'needs_response'
 
   expect(reverse).not.toHaveBeenCalled()
+})
+
+test('a dispute closed while its creation was handled gives back what the creation took', async () => {
+  retrieveDispute
+    .mockResolvedValueOnce({ status: 'needs_response' })
+    .mockResolvedValueOnce({ status: 'won' })
+
+  await creditPayments(
+    event('charge.dispute.created', {
+      charge: 'ch_1',
+      id: 'dp_1',
+      payment_intent: 'pi_1',
+    })
+  )
+
+  expect(reverse.mock.calls).toEqual([
+    ['pi_1', 1, false],
+    ['pi_1', 0.5, true],
+  ] as never)
 })

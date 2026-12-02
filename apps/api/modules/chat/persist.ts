@@ -238,16 +238,29 @@ const make = Effect.gen(function* makeChatPersist() {
             return { message: null, parts: [] }
           }
 
+          const ownAnswer = and(
+            eq(chatsMessages.id, data.message.id),
+            eq(chatsMessages.chatId, data.chatId),
+            eq(chatsMessages.role, 'assistant')
+          )
+          // WARN(race): The window's metadata is a copy from the step's start; the rating is the user's and may have changed since.
+          const [stored] = yield* db
+            .select({ metadata: chatsMessages.metadata })
+            .from(chatsMessages)
+            .where(ownAnswer)
+            .for('update')
+          if (!stored) {
+            return { message: null, parts: [] }
+          }
           const [updatedMessage] = yield* db
             .update(chatsMessages)
-            .set({ metadata: data.message.metadata ?? null })
-            .where(
-              and(
-                eq(chatsMessages.id, data.message.id),
-                eq(chatsMessages.chatId, data.chatId),
-                eq(chatsMessages.role, 'assistant')
-              )
-            )
+            .set({
+              metadata: {
+                ...data.message.metadata,
+                rating: stored.metadata?.rating,
+              },
+            })
+            .where(ownAnswer)
             .returning()
           if (!updatedMessage) {
             return { message: null, parts: [] }
@@ -298,6 +311,14 @@ const make = Effect.gen(function* makeChatPersist() {
       })
     }),
     // WARN(security): A window may only fill in tool outputs: text, steps, usage and call inputs feed turn limits and the judge. False when it changed a stored call.
+    isStopped: (chatId: string) =>
+      db.query.chatsMessages
+        .findFirst({
+          columns: { metadata: true },
+          orderBy: { createdAt: 'desc', id: 'desc' },
+          where: { chatId: { eq: chatId }, role: { eq: 'user' } },
+        })
+        .pipe(Effect.map((question) => !!question?.metadata?.stopped)),
     persistToolOutputs: Effect.fn(function* persistToolOutputs(data: {
       chatId: string
       message: AppUIMessage
@@ -369,8 +390,15 @@ const make = Effect.gen(function* makeChatPersist() {
       for (const value of updated.flat()) {
         partEvents.publish(data.userId, { type: 'update', value })
       }
-      // WARN(contract): Only the user answers ask_user and execute (Auto skips a stopped turn), so their answer resumes it; a read finishing after Stop does not.
-      if (updates.some(({ part }) => USER_ANSWERED_TOOLS.has(part.type))) {
+      // WARN(contract): Only the user's own answer on the newest step resumes a stopped turn (`claimToolCall` refuses Auto); a read, or an older step, does not.
+      if (
+        updates.some(({ part }) => USER_ANSWERED_TOOLS.has(part.type)) &&
+        (yield* db.query.chatsMessages.findFirst({
+          columns: { id: true },
+          orderBy: { createdAt: 'desc', id: 'desc' },
+          where: { chatId: { eq: data.chatId } },
+        }))?.id === data.message.id
+      ) {
         yield* patchMetadata({
           patch: { stopped: undefined },
           userId: data.userId,

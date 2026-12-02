@@ -173,10 +173,7 @@ export const useAiEdit = ({
         try: () => catalogSummaryFor(model, original),
       }).pipe(
         Effect.andThen((summary) =>
-          Effect.tryPromise({
-            catch: toError,
-            try: () => schemaNotes.inContext(summary, connectionResourceId),
-          })
+          schemaNotes.inContext(summary, connectionResourceId)
         ),
         Effect.andThen((context) =>
           call({

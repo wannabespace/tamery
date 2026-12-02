@@ -11,7 +11,7 @@ import { runtime } from '~/lib/runtime'
 
 import { getTurnEnd } from '../chat-links/chat-status'
 import { getChatInstance, onChatFinish } from '../session/chat-instance'
-import { messageParts } from '../session/message-parts'
+import { deliverMessage } from '../session/deliver'
 import { chatQueueStore } from '../stores'
 import { chatToolRuns } from '../tools/chat-tools'
 import { onHeldCall } from '../tools/tool-call-claim'
@@ -101,13 +101,16 @@ export const spawnSubagent = Effect.fn(function* spawnSubagent({
       } else if (ended === 'done') {
         // WARN(race): Send the subagent's queue before it reports, or its answer never reaches the parent; the chat view may be closed.
         const [next, ...rest] = chatQueueStore(chatId).get()
-        if (next) {
+        if (next && !chatToolRuns.isStopped(chatId)) {
           chatQueueStore(chatId).set(rest)
           void runtime.runPromise(
-            messageParts(next.text, next.mentions, next.files).pipe(
-              Effect.andThen((parts) =>
-                Effect.promise(() => child.sendMessage({ parts, role: 'user' }))
-              )
+            deliverMessage(
+              {
+                chatId,
+                connectionResourceId,
+                send: (sent) => child.sendMessage(sent),
+              },
+              next
             )
           )
         } else {

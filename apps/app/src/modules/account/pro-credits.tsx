@@ -22,7 +22,7 @@ const RECHECK_FOR = 10 * 60 * 1000
 export const ProCredits = () => {
   const [checkout, setCheckout] = useState<{
     at: number
-    topUps: number
+    lastTopUpId: string | null
   } | null>(null)
   const { data, isError, refetch } = useQuery({
     ...orpc.account.credits.get.queryOptions(),
@@ -51,8 +51,10 @@ export const ProCredits = () => {
     )
   }
 
+  const getLastTopUpId = () =>
+    data.topUps.find(({ automatic }) => !automatic)?.id ?? null
   const startCheckout = () =>
-    setCheckout({ at: Date.now(), topUps: data.topUps.length })
+    setCheckout({ at: Date.now(), lastTopUpId: getLastTopUpId() })
 
   return (
     <>
@@ -60,7 +62,7 @@ export const ProCredits = () => {
         title="This month"
         action={<AddCreditsDialog onCheckout={startCheckout} />}
       >
-        {checkout && data.topUps.length <= checkout.topUps && (
+        {checkout && getLastTopUpId() === checkout.lastTopUpId && (
           <SettingsRow
             title="Waiting for payment…"
             description="Finish paying in your browser. Credits show here once the payment lands."
@@ -81,7 +83,7 @@ export const ProCredits = () => {
           title="Credits"
           description={
             data.balance < 0
-              ? 'Below zero: Tamery-paid AI stays off until a top-up covers it.'
+              ? 'Below zero: the included amount or your next top-up pays this back first.'
               : 'Spent once the included amount is used. They never expire.'
           }
         >

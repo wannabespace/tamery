@@ -66,6 +66,17 @@ export const creditPayments = Effect.fn(function* creditPayments(
     }
   })
 
+  const giveBack = Effect.fn(function* giveBack(dispute: StripeClient.Dispute) {
+    const charge = yield* Effect.promise(() =>
+      stripe.charges.retrieve(getId(dispute.charge))
+    )
+    yield* reverse(
+      getId(dispute.payment_intent),
+      charge.amount_refunded / charge.amount,
+      true
+    )
+  })
+
   switch (event.type) {
     case 'payment_intent.succeeded': {
       const intent = event.data.object
@@ -99,9 +110,14 @@ export const creditPayments = Effect.fn(function* creditPayments(
       break
     }
     case 'payment_intent.payment_failed': {
-      const topUp = creditsIntent(event.data.object)
+      const intent = event.data.object
+      const topUp = creditsIntent(intent)
       if (topUp?.attemptId) {
-        yield* credits.failAutoTopUp(topUp.userId, topUp.attemptId)
+        yield* credits.failAutoTopUp(
+          topUp.userId,
+          topUp.attemptId,
+          intent.last_payment_error?.type === 'card_error'
+        )
       }
       break
     }
@@ -115,28 +131,24 @@ export const creditPayments = Effect.fn(function* creditPayments(
     }
     case 'charge.dispute.created': {
       const dispute = event.data.object
-      // WARN(race): Stripe may replay this after the dispute was closed, so the live status decides.
-      const current = yield* Effect.promise(() =>
+      const isGivenBack = Effect.promise(() =>
         stripe.disputes.retrieve(dispute.id)
-      )
-      if (!GIVEN_BACK_DISPUTES.has(current.status)) {
-        yield* reverse(getId(dispute.payment_intent), 1)
+      ).pipe(Effect.map(({ status }) => GIVEN_BACK_DISPUTES.has(status)))
+      // WARN(race): Stripe may replay this after the dispute was closed, so the live status decides, read again after taking back in case the close won.
+      if (yield* isGivenBack) {
+        break
+      }
+      yield* reverse(getId(dispute.payment_intent), 1)
+      if (yield* isGivenBack) {
+        yield* giveBack(dispute)
       }
       break
     }
     case 'charge.dispute.closed': {
       const dispute = event.data.object
-      if (!GIVEN_BACK_DISPUTES.has(dispute.status)) {
-        break
+      if (GIVEN_BACK_DISPUTES.has(dispute.status)) {
+        yield* giveBack(dispute)
       }
-      const charge = yield* Effect.promise(() =>
-        stripe.charges.retrieve(getId(dispute.charge))
-      )
-      yield* reverse(
-        getId(dispute.payment_intent),
-        charge.amount_refunded / charge.amount,
-        true
-      )
       break
     }
     default: {

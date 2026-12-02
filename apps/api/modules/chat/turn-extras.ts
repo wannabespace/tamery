@@ -38,8 +38,7 @@ export const storeTitle = (
           key: provider.key,
           messages: data.messages,
           telemetry,
-        }),
-      { inTurn: true }
+        })
     )
     const title = Option.getOrNull(answer)
     if (!title) {
@@ -81,8 +80,7 @@ export const storeSuggestion = (
           key: provider.key,
           messages: [...data.history, data.message],
           telemetry,
-        }),
-      { inTurn: true }
+        })
     )
     const suggestion = Option.getOrNull(answer)
     if (!suggestion) {

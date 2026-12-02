@@ -83,9 +83,7 @@ const getReadOutput = Effect.fn(function* getReadOutput(
       const { combineResults } = yield* Effect.promise(
         () => import('../results/combine')
       )
-      return yield* Effect.promise(() =>
-        combineResults(chat.messages, toolCall.input)
-      )
+      return yield* combineResults(chat.messages, toolCall.input)
     }
     case 'create_share': {
       const { appActions } = yield* loadAppActions
@@ -295,7 +293,7 @@ export const chatToolRuns = {
   }) {
     if (
       toolCallClaims.decide(chat, toolCallId, transcript) &&
-      (yield* toolCallClaims.claim(chat.id, toolCallId, 'ask_user'))
+      (yield* toolCallClaims.claim(chat.id, toolCallId, 'ask_user', true))
     ) {
       void chat.addToolOutput({ output, tool: 'ask_user', toolCallId })
     }
@@ -360,6 +358,7 @@ export const chatToolRuns = {
   },
   write: Effect.fn(function* write({
     approved,
+    byUser,
     chat,
     connectionResourceId,
     input,
@@ -367,6 +366,7 @@ export const chatToolRuns = {
     transcript,
   }: {
     approved: boolean
+    byUser: boolean
     chat: AppChat
     connectionResourceId: string
     input: ChatTools['execute']['input']
@@ -375,7 +375,7 @@ export const chatToolRuns = {
   }) {
     if (
       !toolCallClaims.decide(chat, toolCallId, transcript) ||
-      !(yield* toolCallClaims.claim(chat.id, toolCallId, 'execute'))
+      !(yield* toolCallClaims.claim(chat.id, toolCallId, 'execute', byUser))
     ) {
       return
     }

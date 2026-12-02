@@ -1,0 +1,2 @@
+ALTER TABLE "credit_accounts" ADD COLUMN "debt_covered" numeric(14,8) DEFAULT '0' NOT NULL;--> statement-breakpoint
+ALTER TABLE "credit_accounts" ADD COLUMN "debt_covered_since" timestamp with time zone;

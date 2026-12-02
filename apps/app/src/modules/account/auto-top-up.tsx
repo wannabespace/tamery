@@ -24,6 +24,7 @@ import { DollarsField } from './dollars-field'
 type Settings = ORPCOutputs['account']['credits']['get']['autoTopUp']
 
 const creditsKey = orpc.account.credits.get.queryKey()
+const saveKey = ['auto-top-up']
 
 const toDraft = (settings: Settings) => ({
   amount: settings.amount ?? CREDIT_TOP_UP.autoTopUpAmount,
@@ -41,11 +42,15 @@ export const AutoTopUp = ({
   const saved = toDraft(settings)
   const { error, mutate } = useMutation({
     meta: { event: 'ai_credits_auto_top_up_changed' },
-    mutationFn: (draft: typeof saved) =>
-      orpc.account.credits.setAutoTopUp.call(draft, {
+    mutationFn: (change: Partial<typeof saved>) =>
+      orpc.account.credits.setAutoTopUp.call(change, {
         context: { silent: true },
       }),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: creditsKey }),
+    mutationKey: saveKey,
+    // WARN(race): A refetch while a later save waits in the queue would bring back the old value the next save then builds on.
+    onSettled: () =>
+      queryClient.isMutating({ mutationKey: saveKey }) <= 1 &&
+      queryClient.invalidateQueries({ queryKey: creditsKey }),
     scope: { id: 'auto-top-up' },
   })
   // WARN(race): Two commits land in one tick (a field's blur, then the switch), so each reads the draft the previous one wrote, never this render's.
@@ -57,7 +62,7 @@ export const AutoTopUp = ({
       creditsKey,
       (data) => data && { ...data, autoTopUp: { ...data.autoTopUp, ...draft } }
     )
-    mutate(draft)
+    mutate(change)
   }
 
   return (
@@ -88,7 +93,7 @@ export const AutoTopUp = ({
         <Alert variant="error">
           <HugeiconsIcon icon={Alert02Icon} strokeWidth={2} />
           <AlertDescription>{error.message}</AlertDescription>
-          {hasErrorCode(error, 'BAD_REQUEST') && (
+          {hasErrorCode(error, 'PRECONDITION_FAILED') && (
             <AlertFooter>
               <AddCreditsDialog onCheckout={onCheckout} />
             </AlertFooter>
