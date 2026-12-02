@@ -31,6 +31,7 @@ import { chatToolRuns, stoppedChatsStore } from '../tools/chat-tools'
 import { getChatInstance } from './chat-instance'
 import { mentionPart, messageParts } from './message-parts'
 import { isTurnStopped } from './pending-calls'
+import { transcriptQuery } from './transcript-query'
 import { usePendingCalls } from './use-pending-calls'
 
 const isAnswering = (
@@ -94,37 +95,18 @@ export const useChatSession = ({
   chatId: string
   connectionResourceId: string
 }) => {
-  const {
-    chatsCollection,
-    chatsMessagesCollection,
-    chatsMessagesPartsCollection,
-  } = useCollections()
+  const collections = useCollections()
   const { data: chatHistory } = useLiveSuspenseQuery({
     query: (q) =>
       q
-        .from({ chats: chatsCollection })
+        .from({ chats: collections.chatsCollection })
         .where(({ chats }) =>
           eq(chats.connectionResourceId, connectionResourceId)
         )
         .orderBy(({ chats }) => chats.createdAt, 'desc'),
   })
   const { data: transcriptRows } = useLiveSuspenseQuery({
-    query: (q) =>
-      q
-        .from({ messages: chatsMessagesCollection })
-        .innerJoin(
-          { parts: chatsMessagesPartsCollection },
-          ({ messages, parts }) => eq(parts.messageId, messages.id)
-        )
-        .where(({ messages }) => eq(messages.chatId, chatId))
-        .orderBy(({ messages }) => messages.createdAt, 'asc')
-        .select(({ messages, parts }) => ({
-          messageId: messages.id,
-          metadata: messages.metadata,
-          order: parts.order,
-          part: parts.part,
-          role: messages.role,
-        })),
+    query: transcriptQuery(collections, chatId),
   })
 
   const chat = chatHistory.find((row) => row.id === chatId)
