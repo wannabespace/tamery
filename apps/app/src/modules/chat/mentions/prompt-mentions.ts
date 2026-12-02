@@ -465,8 +465,10 @@ export const usePromptMentions = ({
       event.stopPropagation()
       return true
     },
-    onSelect: (event: React.SyntheticEvent<HTMLTextAreaElement>) =>
-      setCaret(event.currentTarget.selectionStart),
+    onSelect: (event: React.SyntheticEvent<HTMLTextAreaElement>) => {
+      setCaret(event.currentTarget.selectionStart)
+      setDismissed(null)
+    },
     pick,
     reset: () => setMentions([]),
     sentMentions: () => {
