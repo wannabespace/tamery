@@ -1,4 +1,5 @@
 import { HugeiconsIcon } from '@hugeicons/react'
+import { DEFAULT_ROW_HEIGHT } from '@tamery/table/constants'
 import { Button } from '@tamery/ui/components/button'
 import {
   Popover,
@@ -6,18 +7,20 @@ import {
   PopoverTrigger,
 } from '@tamery/ui/components/popover'
 import { Skeleton } from '@tamery/ui/components/skeleton'
-import { useInfiniteQuery } from '@tanstack/react-query'
-import type { ReactElement } from 'react'
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
+import type { CSSProperties, ReactElement } from 'react'
 
 import type { TableType } from '~/core/catalog/table-type'
 import { tableTypeIcon } from '~/core/catalog/table-type'
 import { useConnectionContext } from '~/core/connection/route'
 import { resourceRowsQueryInfiniteOptions } from '~/core/queries/rows/list'
+import { resourceTableColumnIdsQueryOptions } from '~/core/queries/tables/columns'
 import { openTab } from '~/core/tabs/actions'
 import { tabPath, tableTabId } from '~/core/tabs/ids'
 import { history } from '~/lib/last-location'
 import { posthog } from '~/lib/posthog'
 
+import { askAboutError } from '../open-chat'
 import { ToolCardHeader } from '../tools/tool-card'
 import { ResultGrid } from './result-grid'
 
@@ -33,7 +36,7 @@ const PeekRows = ({ schema, table }: Omit<PeekTarget, 'type'>) => {
   const { connectionResource, dialect } = useConnectionContext()
   const {
     data: rows,
-    isError,
+    error,
     isPending,
   } = useInfiniteQuery(
     resourceRowsQueryInfiniteOptions({
@@ -44,27 +47,60 @@ const PeekRows = ({ schema, table }: Omit<PeekTarget, 'type'>) => {
       table,
     })
   )
+  const { data: columns } = useQuery({
+    ...resourceTableColumnIdsQueryOptions({
+      connectionResource,
+      schema,
+      table,
+    }),
+    enabled: rows?.length === 0,
+    throwOnError: false,
+  })
   if (isPending) {
     return (
-      <div className="flex flex-col gap-2 p-3">
+      <div
+        className="flex h-(--peek-height) flex-col gap-2 p-3"
+        style={
+          {
+            '--peek-height': `${(PEEK_ROWS + 1) * DEFAULT_ROW_HEIGHT}px`,
+          } as CSSProperties
+        }
+      >
         <Skeleton className="h-3 w-3/4" />
         <Skeleton className="h-3 w-1/2" />
         <Skeleton className="h-3 w-2/3" />
       </div>
     )
   }
-  if (isError || rows.length === 0) {
+  if (error) {
     return (
-      <p className="text-muted-foreground px-3 py-2.5 text-xs">
-        {isError ? 'Could not read this table' : 'No rows'}
-      </p>
+      <div className="flex flex-col items-start gap-2 px-3 py-2.5 text-xs">
+        <p>Couldn’t read this table</p>
+        <p data-mask className="text-muted-foreground whitespace-pre-wrap">
+          {error.message}
+        </p>
+        <Button
+          size="xs"
+          variant="outline"
+          onClick={() =>
+            askAboutError({
+              message: error.message,
+              resourceId: connectionResource.id,
+              schema,
+              table,
+            })
+          }
+        >
+          Ask AI
+        </Button>
+      </div>
     )
   }
   return (
     <ResultGrid
       chart={null}
       dialect={dialect}
-      grid={{ columns: Object.keys(rows[0] ?? {}), rows }}
+      grid={{ columns: rows[0] ? Object.keys(rows[0]) : (columns ?? []), rows }}
     />
   )
 }
@@ -101,7 +137,12 @@ export const TablePeek = ({
                 strokeWidth={2}
               />
             }
-            title={<span data-mask>{target.table}</span>}
+            title={
+              <span data-mask>
+                <span className="text-muted-foreground">{target.schema}.</span>
+                {target.table}
+              </span>
+            }
             actions={
               <Button size="xs" variant="ghost-muted" onClick={open}>
                 Open table
