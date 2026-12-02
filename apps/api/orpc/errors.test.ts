@@ -6,10 +6,8 @@ import { RPCLink } from '@orpc/client/fetch'
 import { os } from '@orpc/server'
 import type { RouterClient } from '@orpc/server'
 import { RPCHandler } from '@orpc/server/fetch'
-import { declaredErrors } from '@tamery/shared/orpc-error'
+import { declaredErrors, ERROR_STATUS } from '@tamery/shared/orpc-error'
 import { Effect } from 'effect'
-
-import { ERROR_STATUS } from './errors'
 
 const router = Object.fromEntries(
   declaredErrors.map((declared) => [

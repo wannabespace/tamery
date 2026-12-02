@@ -1,6 +1,6 @@
-import { Context, Redacted } from 'effect'
+import { Context } from 'effect'
 
-import { safeEqual } from '~/lib/safe-equal'
+import { isProxyRequest } from '~/lib/safe-equal'
 import { orpc } from '~/orpc'
 import { ApiConfig } from '~/platform/config'
 
@@ -13,12 +13,7 @@ export const proxySecretMiddleware = orpc
       context['effect/context'],
       ApiConfig
     )
-    if (
-      !safeEqual(
-        context.headers.get('x-proxy-token') ?? '',
-        Redacted.value(PROXY_SHARED_SECRET)
-      )
-    ) {
+    if (!isProxyRequest(context.headers, PROXY_SHARED_SECRET)) {
       throw errors.FORBIDDEN()
     }
 

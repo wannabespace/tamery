@@ -91,6 +91,16 @@ The Stripe endpoint signs with `STRIPE_WEBHOOK_SECRET` and must send these event
 - `charge.refunded`, `charge.dispute.created`: take back the credits of a refunded or disputed top-up.
 - `charge.dispute.closed`: gives them back when the dispute is won.
 
+## Tracing
+
+The api and proxy export `rpc <procedure>` spans over OTLP only when `OTEL_TRACES_EXPORTER` includes `otlp` and an OTLP endpoint is set. Nothing is set today. To turn it on for the api:
+
+1. In `infra/run.tf`, add plain `env` to the `api` service: `OTEL_TRACES_EXPORTER = "otlp"` and `OTEL_EXPORTER_OTLP_ENDPOINT = "<collector base URL>"`. The exporter appends `/v1/traces`.
+2. Add `OTEL_EXPORTER_OTLP_HEADERS` to `api_secrets` in `infra/secrets.tf` (**Adding, renaming or retiring a secret**). Its value is `<header>=<key>` pairs joined by commas, such as `authorization=Bearer <key>`. It is a credential, so it never goes in `env`.
+3. Apply from Cloud Shell, set the value (**Setting a value**), and apply again.
+
+The proxy gets no OTLP settings. Its account may read only `PROXY_SHARED_SECRET` (`infra/network.tf`), so it cannot hold the collector key. Its spans are not exported. The api continues the proxy's trace, so a proxied call's api span names a parent that the collector never receives.
+
 ## Incidents
 
 - **Secret read by someone else** (the alert names who and from where):

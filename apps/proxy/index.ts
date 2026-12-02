@@ -7,8 +7,9 @@ import { queryLayer } from '@tamery/connection/queries/executors'
 import { querySerializer } from '@tamery/query-proxy/serializer'
 import { ORIGINS } from '@tamery/shared/origins'
 import { jsonLogger, redactSecrets } from '@tamery/shared/sanitize-log'
+import { disposeOnSigterm } from '@tamery/shared/shutdown'
 import { procedureSpan, tracerLayer } from '@tamery/shared/tracing'
-import { Context, Effect, Layer, Logger, ManagedRuntime, Tracer } from 'effect'
+import { Effect, Layer, Logger, ManagedRuntime } from 'effect'
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 
@@ -28,31 +29,17 @@ forwarding.use(guardedForwarding)
 const runtime = ManagedRuntime.make(
   Layer.mergeAll(ApiClient.layer, ShareRows.layer).pipe(
     Layer.provideMerge(queryLayer),
+    // WARN(security): Replaces Effect's default loggers, whose tracerLogger copies every log, unsanitized, into the span: never merge them back.
     Layer.provideMerge(Logger.layer([jsonLogger(nodeEnv !== 'production')])),
     Layer.provideMerge(tracerLayer('proxy'))
   )
 )
 const services = await runtime.context()
 
+disposeOnSigterm(runtime)
+
 const handler = new RPCHandler(router, {
-  clientInterceptors: [
-    ({ next, ...options }) =>
-      runtime.runPromise(
-        procedureSpan(options.path, options.context.headers, (span) =>
-          next({
-            ...options,
-            context: {
-              ...options.context,
-              'effect/context': Context.add(
-                options.context['effect/context'],
-                Tracer.ParentSpan,
-                span
-              ),
-            },
-          })
-        )
-      ),
-  ],
+  clientInterceptors: [procedureSpan(runtime, () => false)],
   interceptors: [
     async (options) => {
       try {

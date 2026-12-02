@@ -2,7 +2,8 @@ import { createORPCClient, ORPCError } from '@orpc/client'
 import { RPCLink } from '@orpc/client/fetch'
 import type { EffectClient } from '@orpc/effect'
 import { createEffectClient } from '@orpc/effect'
-import type { ORPCRouter } from '@tamery/api/orpc/routers'
+import type { RouterClient } from '@orpc/server'
+import type { router } from '@tamery/api/orpc/routers'
 import { traceHeaders } from '@tamery/shared/tracing'
 import { Context, Effect, Layer, Result, Schema } from 'effect'
 import type { Headers } from 'effect/http'
@@ -21,29 +22,33 @@ interface ApiCredentials {
   cookie?: string | null
 }
 
-const createApiClient = (
-  credentials: ApiCredentials,
+interface ApiCallContext extends ApiCredentials {
   trace: Headers.Headers
-): EffectClient<ORPCRouter> =>
-  createEffectClient(
-    createORPCClient<ORPCRouter>(
-      new RPCLink({
-        headers: () => ({
-          ...trace,
-          ...(credentials.authorization
-            ? { authorization: credentials.authorization }
-            : {}),
-          ...(credentials.cookie ? { cookie: credentials.cookie } : {}),
-          'x-proxy-token': env.PROXY_SHARED_SECRET,
-        }),
-        origin: env.API_URL,
-        url: '/rpc',
-      })
-    )
-  )
+}
 
-const apiClient = (credentials: ApiCredentials = {}) =>
-  traceHeaders.pipe(Effect.map((trace) => createApiClient(credentials, trace)))
+type ApiRouter = RouterClient<typeof router, ApiCallContext>
+
+const api: EffectClient<ApiRouter> = createEffectClient(
+  createORPCClient<ApiRouter>(
+    new RPCLink<ApiCallContext>({
+      headers: ({ context }) => ({
+        ...context.trace,
+        ...(context.authorization
+          ? { authorization: context.authorization }
+          : {}),
+        ...(context.cookie ? { cookie: context.cookie } : {}),
+        'x-proxy-token': env.PROXY_SHARED_SECRET,
+      }),
+      origin: env.API_URL,
+      url: '/rpc',
+    })
+  )
+)
+
+const callOptions = (credentials: ApiCredentials = {}) =>
+  traceHeaders.pipe(
+    Effect.map((trace) => ({ context: { ...credentials, trace } }))
+  )
 
 const sessionResponse = Schema.Struct({
   session: Schema.Struct({ userId: Schema.String }),
@@ -64,7 +69,7 @@ const SHARE_ERRORS: Partial<
   WRONG_PASSWORD: WrongSharePassword,
 }
 
-const make = Effect.sync(() => ({
+const make = Effect.succeed({
   getSessionUserId: Effect.fn(function* getSessionUserId(headers: Headers) {
     const response = yield* Effect.promise(() =>
       fetch(`${env.API_URL}/auth/get-session`, {
@@ -86,27 +91,23 @@ const make = Effect.sync(() => ({
     ).pipe(Effect.orDie)
     return session.userId
   }),
-  reportShare: (
-    input: Parameters<
-      EffectClient<ORPCRouter>['internal']['shares']['report']
-    >[0]
-  ) => Effect.andThen(apiClient(), (api) => api.internal.shares.report(input)),
+  reportShare: (input: Parameters<typeof api.internal.shares.report>[0]) =>
+    Effect.andThen(callOptions(), (options) =>
+      api.internal.shares.report(input, options)
+    ),
   resolveConnectionString: (
     credentials: ApiCredentials,
-    input: Parameters<
-      EffectClient<ORPCRouter>['internal']['proxy']['resolveConnectionString']
-    >[0]
+    input: Parameters<typeof api.internal.proxy.resolveConnectionString>[0]
   ) =>
-    Effect.andThen(apiClient(credentials), (api) =>
-      api.internal.proxy.resolveConnectionString(input)
+    Effect.andThen(callOptions(credentials), (options) =>
+      api.internal.proxy.resolveConnectionString(input, options)
     ).pipe(Effect.orDie),
   resolveShare: Effect.fn(function* resolveShare(
-    input: Parameters<
-      EffectClient<ORPCRouter>['internal']['shares']['resolve']
-    >[0]
+    input: Parameters<typeof api.internal.shares.resolve>[0]
   ) {
-    const api = yield* apiClient()
-    const resolved = yield* Effect.result(api.internal.shares.resolve(input))
+    const resolved = yield* Effect.result(
+      api.internal.shares.resolve(input, yield* callOptions())
+    )
     if (Result.isSuccess(resolved)) {
       return resolved.success
     }
@@ -118,7 +119,7 @@ const make = Effect.sync(() => ({
       ? Effect.fail(new ShareError())
       : Effect.die(resolved.failure)
   }),
-}))
+})
 
 export class ApiClient extends Context.Service<
   ApiClient,

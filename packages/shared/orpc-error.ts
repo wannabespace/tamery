@@ -1,5 +1,4 @@
-import { ORPCError } from '@orpc/client'
-import type { COMMON_ERROR_STATUS_MAP } from '@orpc/client'
+import { COMMON_ERROR_STATUS_MAP, ORPCError } from '@orpc/client'
 
 import * as billingErrors from './errors/billing'
 import * as chatErrors from './errors/chat'
@@ -16,6 +15,14 @@ export const declaredErrors = [
   ...Object.values(queriesErrors),
   ...Object.values(sharesErrors),
 ]
+
+// WARN(engine): oRPC's wire format carries no status, so an undeclared code answers 400.
+export const ERROR_STATUS: Record<string, number> = {
+  ...COMMON_ERROR_STATUS_MAP,
+  ...Object.fromEntries(
+    declaredErrors.map(({ code, status }) => [code, status])
+  ),
+}
 
 export const hasErrorCode = <
   TCode extends

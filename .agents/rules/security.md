@@ -76,13 +76,13 @@ Each item, and every `WARN(security)` comment, is a review blocker. AI and chat:
 
 ## Proxy API
 
-- **`internal.*` is the proxy's API** (`proxySecretMiddleware`).
+- **`internal.*` is the proxy's API** (`proxySecretMiddleware`); only its `traceparent` parents a span.
 - **A proxied query checks its session once**, in `internal.proxy.resolveConnectionString` (`withUserId`); a raw string or transaction step checks through `/auth/get-session`. No session cache in the proxy: it would keep revoked sessions working.
 
 ## Secrets and environment
 
 - Workspace keys live in `workspace_encryption_keys` wrapped by `USER_KEY_SECRET`, other encrypted columns by `ENCRYPTION_SECRET`, never plaintext.
-- **Logs go through `sanitizeLogData`**: on the API and proxy, `Effect.log*` with `Effect.annotateLogs` fields; driver `error` events through `logDriverError`, never `console.error` (pg-pool's client prints its `password`). Better Auth's `logger` and alert emails too: Drizzle and Postgres errors carry bound values.
+- **Logs go through `sanitizeLogData`**: `Effect.log*` and `annotateLogs` fields, Better Auth's `logger`, alert emails (Drizzle and Postgres errors carry bound values); driver `error` events by `logDriverError`, never `console.error` (pg-pool prints the `password`). Spans get an error's code (`procedureSpan`).
 - **Credentialed origins are listed, never suffix-matched** (`@tamery/shared/origins`): the session cookie covers every `*.tamery.app`. The API refuses the share site's origin; `/rpc/*` and the proxy refuse a cookie-carrying request from an unlisted origin.
 - Config secrets are `Schema.Redacted`, so a log or error prints `<redacted>`.
 - **Production wrapping keys live in Secret Manager** under Cloud KMS; no app code touches KMS. Rotate only through `bun run rotate:*` as the `api-rotate` job, so no secret passes through a shell; a half-done run is valid, rerun it. Keyring and steps: `apps/api/SECRETS.md`.

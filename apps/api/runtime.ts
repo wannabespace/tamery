@@ -67,6 +67,7 @@ const redisLayer = Layer.unwrap(
 const loggerLayer = Layer.unwrap(
   ApiConfig.pipe(
     Effect.map(({ NODE_ENV }) =>
+      // WARN(security): Replaces Effect's default loggers, whose tracerLogger copies every log, unsanitized, into the span: never merge them back.
       Logger.layer([jsonLogger(NODE_ENV !== 'production')])
     )
   )
