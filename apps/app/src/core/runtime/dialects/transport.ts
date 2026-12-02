@@ -9,6 +9,7 @@ import { Context, Effect, Layer, Predicate, Schema } from 'effect'
 import { getCollections } from '~/core/collections'
 import { fetchingConfig } from '~/core/connection/fetching-config'
 import type { QueryLogEntry, QueryLogFinish } from '~/core/runtime/log'
+import type { MachineClient } from '~/core/runtime/machine/client'
 import { MachineNotPairedError } from '~/core/runtime/machine/errors'
 import { machine } from '~/core/runtime/machine/machine'
 import type { RunsOn } from '~/core/runtime/machine/pairing'
@@ -32,6 +33,11 @@ export interface DialectOptions {
   txId?: string
   log?: (entry: QueryLogEntry) => QueryLogFinish
 }
+
+// WARN(cast): Every dialect shares one payload and success shape, and TypeScript cannot call the union of all dialects' clients.
+type DialectQuery =
+  | typeof proxy.query.postgres
+  | MachineClient['query']['postgres']
 
 const getCloudProxyInput = (options: DialectOptions) => {
   if (options.resourceId) {
@@ -83,7 +89,9 @@ const resolveTransport = (dialect: Dialect, options: DialectOptions) =>
       return {
         input: { connectionId, resourceName: resource?.name ?? null },
         kind: 'proxy' as const,
-        proxy: machine.client(machineRoute.pairing).query[dialect],
+        proxy: machine.client(machineRoute.pairing).query[
+          dialect
+        ] as DialectQuery,
       }
     }
 
@@ -95,7 +103,7 @@ const resolveTransport = (dialect: Dialect, options: DialectOptions) =>
     return {
       input: getCloudProxyInput(options),
       kind: 'proxy' as const,
-      proxy: proxy.query[dialect],
+      proxy: proxy.query[dialect] as DialectQuery,
     }
   })
 
@@ -112,10 +120,15 @@ export const fromDesktop = <A>(call: () => Promise<QueryOutcome<A>>) =>
     )
   )
 
-export const fromServer = <A, E>(call: Effect.Effect<A, E>) =>
-  catchProxyUnreachable(call).pipe(
+// WARN(cast): `call` is a union of the cloud's and the machine's effects, which TypeScript cannot infer one error type from.
+export const fromServer = <T extends Effect.Effect<unknown, unknown>>(
+  call: T
+) =>
+  catchProxyUnreachable(
+    call as Effect.Effect<Effect.Success<T>, Effect.Error<T>>
+  ).pipe(
     Effect.catchIf(
-      (failed): failed is Extract<E, DriverFailed> =>
+      (failed): failed is Extract<Effect.Error<T>, DriverFailed> =>
         Predicate.isTagged(failed, 'DriverFailed'),
       (failed) => Effect.fail(failed.failure)
     )

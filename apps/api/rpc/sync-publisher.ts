@@ -17,5 +17,5 @@ export const createSyncPublisher = <
   prefix: string
 ) =>
   Publisher.pipe(
-    Effect.map((publisher) => publisher<z.input<T> & object>(prefix))
+    Effect.map((publisher) => publisher<z.output<T> & object>(prefix))
   )

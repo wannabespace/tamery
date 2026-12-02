@@ -15,9 +15,9 @@ import { memoize } from 'memoza'
 
 import { getCollections } from '~/core/collections'
 import { bearerToken, getSessionUser } from '~/lib/auth'
-import { orpc } from '~/lib/orpc'
 import { posthog } from '~/lib/posthog'
 import { queryClient } from '~/lib/query-client'
+import { rpc } from '~/lib/rpc'
 import { runtime } from '~/lib/runtime'
 
 import type { MachineClient } from './client'
@@ -235,7 +235,7 @@ export const machine = {
     yield* Effect.tryPromise({
       catch: toError,
       try: () =>
-        orpc.account.machine.attest.call({ nonce: browserNonce, origin }),
+        rpc.account.machine.attest.call({ nonce: browserNonce, origin }),
     })
     const nonce = machineKey.nonce()
     const { info, ...paired } = yield* getMachineClient(origin).machine.pair({
@@ -246,7 +246,7 @@ export const machine = {
     })
     const verified = yield* Effect.tryPromise({
       catch: toError,
-      try: () => orpc.account.machine.verify.call({ nonce, origin }),
+      try: () => rpc.account.machine.verify.call({ nonce, origin }),
     })
     // WARN(security): The machine's own account check proves nothing, since any server can pass it: only Tamery knows whom the machine signed in as.
     if (!verified) {
@@ -346,7 +346,7 @@ export const machine = {
     const id = getThisMachineId()
     await window.electron?.machine.forget(signedOutToken)
     if (id !== null) {
-      await silently(() => orpc.machines.remove.call({ id }))
+      await silently(() => rpc.machines.remove.call({ id }))
     }
   },
 }

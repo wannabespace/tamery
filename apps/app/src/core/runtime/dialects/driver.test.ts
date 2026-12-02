@@ -3,7 +3,7 @@ import { beforeEach, expect, mock, test } from 'bun:test'
 import { Dialect } from '@tamery/shared/enums/connection-type'
 import { SyncType } from '@tamery/shared/enums/sync-type'
 import { machineIdSchema } from '@tamery/shared/machine'
-import { Exit, Fiber } from 'effect'
+import { Effect, Exit, Fiber } from 'effect'
 import { sql } from 'kysely'
 import { clearMemoizeCache, getCacheStore } from 'memoza'
 
@@ -23,6 +23,17 @@ const cloud = {
   execute: machineCall(),
   executeTransaction: machineCall(),
 }
+const effects = (calls: Record<string, (input: object) => Promise<unknown>>) =>
+  Object.fromEntries(
+    Object.entries(calls).map(([name, call]) => [
+      name,
+      (input: object) =>
+        Effect.tryPromise({
+          catch: (failure) => failure,
+          try: () => call(input),
+        }),
+    ])
+  )
 const pairing = {
   browserId: 'browser',
   machineId: machineIdSchema.parse('machine'),
@@ -48,14 +59,15 @@ mock.module('~/core/collections', () => ({
     ]),
   }),
 }))
-mock.module('~/lib/orpc', () => ({
-  orpcProxy: { query: { postgres: cloud } },
+mock.module('~/lib/proxy-client', () => ({
+  catchProxyUnreachable: <T>(call: T) => call,
+  proxy: { query: { postgres: effects(cloud) } },
 }))
 mock.module('~/core/connection/diagnosis', () => ({
   reportConnectionFailure: () => {},
 }))
 mock.module('~/core/runtime/machine/machine', () => ({
-  machine: { client: () => ({ query: { postgres: machine } }) },
+  machine: { client: () => ({ query: { postgres: effects(machine) } }) },
 }))
 mock.module('~/core/runtime/machine/pairing', () => ({
   CLOUD: 'cloud',

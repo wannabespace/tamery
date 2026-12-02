@@ -12,7 +12,7 @@ mock.module('~/lib/auth', () => ({
   bearerToken: { get: () => account.token },
   getSessionUser: () => Promise.resolve(account),
 }))
-mock.module('~/lib/orpc', () => ({ orpc: {} }))
+mock.module('~/lib/rpc', () => ({ rpc: {} }))
 mock.module('~/lib/posthog', () => ({ posthog: { capture: () => null } }))
 mock.module('~/lib/query-client', () => ({ queryClient: {} }))
 mock.module('~/lib/runtime', () => ({ runtime: {} }))

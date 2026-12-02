@@ -5,8 +5,9 @@ import {
   shareRefreshLabels,
 } from '@tamery/shared/enums/share-refresh'
 import { runRpc } from '@tamery/shared/rpc-client'
-import type { ShareView } from '@tamery/shared/share'
+import type { ShareSaveInput, ShareView } from '@tamery/shared/share'
 import {
+  NEW_SHARE,
   SHARE_MAX_ROWS,
   SHARE_PASSWORD_MIN_LENGTH,
   SHARE_ROW_LIMITS,
@@ -39,9 +40,9 @@ import { OptionField } from '~/components/option-field'
 import { useConnectionContext } from '~/core/connection/route'
 import { checkOrUpgrade } from '~/core/user/permissions'
 import { whenValid } from '~/lib/form'
-import { orpc } from '~/lib/orpc'
 import { catchProxyUnreachable, proxy } from '~/lib/proxy-client'
 import { queryClient } from '~/lib/query-client'
+import { rpc } from '~/lib/rpc'
 import { shareUrl } from '~/lib/urls'
 import { plural } from '~/utils/plural'
 
@@ -114,20 +115,23 @@ export const ShareLinkForm = ({
           })
         )
       )
-      return orpc.shares.save.call({
+      const password = values.protect ? values.password : null
+      return rpc.shares.save.call({
         ...shared,
         connectionResourceId: connectionResource.id,
-        id: share?.id,
+        // WARN(cast): `shares.check` above already refused an SQL filter.
+        filters: shared.filters as ShareSaveInput['filters'],
+        id: share?.id ?? NEW_SHARE,
         description: values.description.trim() || null,
         expiresAt: getExpiresAt(values.expires, share?.expiresAt ?? null),
         maxRows: Number(values.maxRows),
         name: values.name.trim(),
         refresh: values.refresh,
-        ...(!values.protect && { password: null }),
-        ...(values.protect && values.password && { password: values.password }),
+        password:
+          password === '' ? { kind: 'keep' } : { kind: 'set', password },
       })
     },
-    mutationKey: orpc.shares.save.mutationKey(),
+    mutationKey: rpc.shares.save.key(),
     onSuccess: async (saved) => {
       await queryClient.invalidateQueries({
         queryKey: sharesQueryOptions.queryKey,

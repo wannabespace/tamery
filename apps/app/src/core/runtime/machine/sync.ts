@@ -2,7 +2,7 @@ import type { MachineId, TAMERY_CLOUD } from '@tamery/shared/machine'
 import { persistedCollectionOptions } from '@tanstack/browser-db-sqlite-persistence'
 import { createCollection } from '@tanstack/react-db'
 
-import { api, eventStream } from '~/lib/api'
+import { api } from '~/lib/api'
 import { persistence } from '~/lib/database'
 import type { BaseTable } from '~/lib/sync'
 import { PERSISTED_SCHEMA_VERSION, syncCollectionOptions } from '~/lib/sync'
@@ -23,7 +23,7 @@ export const createMachinesCollection = () =>
   createCollection(
     persistedCollectionOptions({
       ...syncCollectionOptions<Machine>({
-        events: eventStream(api.machines.events()),
+        events: api.machines.events(),
         getKey: (item) => item.id,
         id: 'machines',
         mutations: {
@@ -40,7 +40,7 @@ export const createConnectionMachinesCollection = () =>
   createCollection(
     persistedCollectionOptions({
       ...syncCollectionOptions<ConnectionMachine>({
-        events: eventStream(api.connectionMachines.events()),
+        events: api.connectionMachines.events(),
         getKey: (item) => item.id,
         id: 'connection-machines',
         mutations: {

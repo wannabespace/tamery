@@ -35,7 +35,7 @@ export const createSync = <
       ...updatedItems.map((value) => ({ type: 'update', value })),
       ...newItems.map((value) => ({ type: 'insert', value })),
       ...missingIds.map((key) => ({ key, type: 'delete' })),
-    ] as z.input<O>
+    ] as z.output<O>
   })
 
 export const createUserScopedSync = <
