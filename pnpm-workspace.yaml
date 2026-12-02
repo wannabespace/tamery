@@ -52,12 +52,6 @@ catalog:
   '@number-flow/react': ^0.6.2
   '@octokit/rest': ^22.0.1
   '@openrouter/ai-sdk-provider': ^3.1.0
-  '@orpc/client': 2.0.0-beta.52
-  '@orpc/contract': 2.0.0-beta.52
-  '@orpc/effect': 2.0.0-beta.52
-  '@orpc/publisher': 2.0.0-beta.52
-  '@orpc/server': 2.0.0-beta.52
-  '@orpc/tanstack-query': 2.0.0-beta.52
   '@playwright/test': ^1.65.1
   '@posthog/rollup-plugin': ^1.6.4
   '@react-email/components': ^1.0.10

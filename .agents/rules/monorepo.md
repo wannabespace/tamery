@@ -5,7 +5,7 @@
 - Clients run queries through `apps/proxy`, never `apps/api`.
 - `packages/sql` and `packages/mongo` stay Monaco-free; `packages/monaco` binds them and gets app data only as a `QuerySource`.
 - `packages/connection` has **no Drizzle** (`packages/db` is cloud PostgreSQL only).
-- New AI prompts and models go in `packages/ai` (no db/auth/oRPC), not `apps/api`.
+- New AI prompts and models go in `packages/ai` (no db/auth/RPC), not `apps/api`.
 - A build's CSP never takes `'unsafe-inline'`: `@tamery/vite-inline-html` hashes inlined scripts.
 - `apps/share` holds no data or secrets. A share password goes from the browser to the proxy's `shares.unlock`, never through the site's server; `/deep/share?path=` never redirects to another origin.
 - `apps/main` is marketing and auth only.

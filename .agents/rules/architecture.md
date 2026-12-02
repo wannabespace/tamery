@@ -2,7 +2,7 @@
 
 | Topic | Rule |
 | --- | --- |
-| API layer | oRPC, not REST or tRPC (`api.md`). |
+| API layer | Effect RPC, not REST or tRPC (`api.md`). |
 | Effect | All non-UI logic, app included (`effect.md`); `runPromise` only at a boundary: React, event handlers, library callbacks. |
 | Client state | TanStack DB collections, not Zustand or React Context for data. `useLiveQuery({ query })`; `queryKey` only for `.fn.where`/opaque queries or a measured hot path. |
 | Cloud DB | Drizzle (`packages/db`), not raw SQL or Prisma. In Effect: `packages/drizzle-effect` on the one `pg` pool Better Auth shares, never `@effect/sql-pg` or `drizzle-orm/postgres/effect` (a second pool). It is published: no `@tamery/*` import, `drizzle-orm`/`effect`/`pg` only as peers. |
@@ -15,7 +15,7 @@
 ## Collections and sync
 
 - Online-only: auth, workspace creation, AI; all other data syncs.
-- Synced writes go through `mutateOffline`. A collection's `mutations` lists only operations the app issues: a missing one rolls back, where a retry would block the FIFO outbox. Every error retries except a non-5xx `ORPCError`, which rolls back.
+- Synced writes go through `mutateOffline`. A collection's `mutations` lists only operations the app issues: a missing one rolls back, where a retry would block the FIFO outbox. Every error retries except a tagged one whose `static status` is under 500, which rolls back.
 - Server `create`/`remove` are idempotent through ids, never `updatedAt` (`remove` succeeds on a missing row, plan-limit counts exclude the incoming id), or a lost response is retried forever or rolled back. A `create` whose unique key holds another row returns that row.
 - **The server owns `updatedAt`**. A catch-up sends `{ id, updatedAt }` of the synced layer, never whole or visible rows, and gets every row whose version differs, older included.
 - `connections.resolve` answers `unchanged` only for the exact `version`; the app skips it while string and row share a stamp (else an unsent edit is overwritten).
@@ -45,7 +45,7 @@ Hard deletes only: no `deleted_at`, no read filters; `deleted_records` copies ar
 - **Plans belong to users, never workspaces.** A Team grants nothing beyond Pro, and a seat holder never sees the payer's billing. A Seat matches the verified, normalized email, only while the Team is active.
 - **`syncSubscription` is the only writer of subscription rows and seats**: it re-reads Stripe under a per-subscription lock, so a stale event cannot restore old state.
 - **Getting in stays easy**: getting a first connection working (form, parsing, test, diagnosis, Explain with AI on a failed test) is free on every plan, no quota.
-- Server: `permissionsMiddleware` then `requirePermission('<entity>.<action>')`, or `permissions.checkOrDie` for its own error (`effect.md` → oRPC).
+- Server: `Permissions` middleware then `requirePermission('<entity>.<action>')`, or `permissions.checkOrDie` for its own error (`effect.md` → RPC).
 - Client: render reads `usePermissions().check` (plain `permix.check` never sees access arrive: route guards and lazy menus only); a locked control's press goes through `checkOrUpgrade`.
 
 ## Auth
@@ -85,7 +85,7 @@ Better Auth, never custom JWT or NextAuth (`security.md` → Auth). The site cac
 
 ### API modules
 
-- `apps/api/modules/<name>/` per domain term; feature-less infrastructure in `lib/`, unowned procedures in `orpc/routers/`.
+- `apps/api/modules/<name>/` per domain term; feature-less infrastructure in `lib/`, RPC server plumbing in `rpc/`.
 - **Modules depend one way**: import another by `~/modules/<name>/...`, never back; own files (mocks too) by relative path.
 
 ## Core layout (`apps/app/src/core`)
@@ -101,7 +101,7 @@ Better Auth, never custom JWT or NextAuth (`security.md` → Auth). The site cac
 - `core/queries` and `core/runtime` stay acyclic, or `createQuery` throws "before initialization".
 - `main.tsx` exports nothing; singletons live in leaves; library code uses the stored history, never the router instance.
 - Only `src/lib/warmup.ts` starts heavy chunks early; reach an editor dialog through a ref outside its module.
-- One browser runtime (`lib/runtime.ts`), run only at a TanStack boundary (`queryFn`, `mutationFn`, a DB callback) as `runtime.runPromise(effect, { signal })`, so a cancel interrupts it. The Effect API client is `lib/api.ts`, never `lib/orpc.ts` (on first paint).
+- One browser runtime (`lib/runtime.ts`), run only at a TanStack boundary (`queryFn`, `mutationFn`, a DB callback) as `runtime.runPromise(effect, { signal })`, so a cancel interrupts it. The Effect API client is `lib/api.ts`.
 
 ## Connection routes
 
@@ -119,7 +119,7 @@ Better Auth, never custom JWT or NextAuth (`security.md` → Auth). The site cac
 - **A catalog query returning one row per column must ORDER BY key position** (definitions rebuild indexes and constraints from row order); SQL Server's excludes `INCLUDE` columns.
 - User-authored SQL expressions via `sql.raw`; form identifiers and values via `sql.id`/`sql.lit`.
 - A `memoize`d query factory takes what its SQL reads, never the whole `ConnectionResource` (memoza keys structurally).
-- Build API queries from `orpc`, never hand-written keys, to get the `API_QUERY_KEY` defaults.
+- Build API queries from `rpc` (`lib/rpc.ts`), never hand-written keys, to get the `API_QUERY_KEY` defaults.
 - Diagnose errors with `failedAttempt(error).online`, never `useIsOnline()`.
 - Where `keepPreviousData` would show the previous connection's data, keep it only for the same resource id.
 
@@ -142,7 +142,7 @@ If a dependency owns the concern (retry, queueing, ordering, ids, streaming stat
 | Hand-rolled | Owner |
 | --- | --- |
 | Cached async function | `memoize` (memoza) |
-| Redis counter with a window | `RateLimiter` (`effect/persistence`); a procedure's: `rateLimitMiddleware` |
+| Redis counter with a window | `RateLimiter` (`effect/persistence`); an rpc's: `rateLimit` first in its handler |
 | Shared or persisted UI state | seitu stores |
 | `keydown` / `onKeyDown` | `useShortcut(s)`, else `@tanstack/react-hotkeys`; typed characters: `useTypedCharacter` |
 | App-wide event | `globalHooks` |

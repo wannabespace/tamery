@@ -22,10 +22,6 @@
     "@modelcontextprotocol/sdk": "catalog:",
     "@octokit/rest": "catalog:",
     "@openrouter/ai-sdk-provider": "catalog:",
-    "@orpc/contract": "catalog:",
-    "@orpc/effect": "catalog:",
-    "@orpc/publisher": "catalog:",
-    "@orpc/server": "catalog:",
     "@react-email/components": "catalog:",
     "@tamery/ai": "workspace:*",
     "@tamery/connection": "workspace:*",
@@ -58,7 +54,6 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@orpc/client": "catalog:",
     "@playwright/test": "catalog:",
     "@simplewebauthn/server": "catalog:",
     "@tamery/configs": "workspace:*",

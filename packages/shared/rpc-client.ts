@@ -1,7 +1,21 @@
-import { Cause, Context, Effect, Exit, Layer, Scope, Stream } from 'effect'
+import {
+  Cause,
+  Context,
+  Effect,
+  Exit,
+  Layer,
+  Option,
+  Scope,
+  Stream,
+} from 'effect'
 import { FetchHttpClient, HttpClient, HttpClientRequest } from 'effect/http'
-import type { Rpc, RpcClientError, RpcGroup } from 'effect/rpc'
-import { RpcClient, RpcSchema, RpcSerialization } from 'effect/rpc'
+import type { Rpc, RpcGroup } from 'effect/rpc'
+import {
+  RpcClient,
+  RpcClientError,
+  RpcSchema,
+  RpcSerialization,
+} from 'effect/rpc'
 
 import { dropKeepAlive } from './rpc'
 
@@ -48,7 +62,7 @@ export interface RpcClientOptions {
     | Promise<Record<string, string | undefined>>
     | Record<string, string | undefined>
   readonly requestInit?: globalThis.RequestInit
-  readonly onFailure?: (failure: unknown, tag: string) => unknown
+  readonly onFailure?: (failure: unknown, silent: boolean) => unknown
 }
 
 export const SilentFailures = Context.Reference<boolean>('rpc/SilentFailures', {
@@ -115,14 +129,27 @@ export const makeRpcClient = <R extends Rpc.Any>(
     )
   return nest([], (tag) => {
     const rpc = group.requests.get(tag) as Rpc.AnyWithProps | undefined
-    const report = (failure: unknown) =>
-      SilentFailures.pipe(
-        Effect.flatMap((silent) =>
-          silent
-            ? Effect.void
-            : Effect.sync(() => options.onFailure?.(failure, tag))
-        )
-      )
+    const report = (cause: Cause.Cause<unknown>) =>
+      Cause.hasInterruptsOnly(cause)
+        ? Effect.void
+        : Effect.andThen(SilentFailures, (silent) =>
+            Effect.sync(() =>
+              options.onFailure?.(
+                Cause.findErrorOption(cause).pipe(
+                  Option.getOrElse(
+                    () =>
+                      new RpcClientError.RpcClientError({
+                        reason: new RpcClientError.RpcClientDefect({
+                          cause: Cause.squash(cause),
+                          message: `${tag} failed unexpectedly`,
+                        }),
+                      })
+                  )
+                ),
+                silent
+              )
+            )
+          )
     if (rpc && RpcSchema.isStreamSchema(rpc.successSchema)) {
       return (payload: unknown, callOptions?: object) =>
         dropKeepAlive(
@@ -131,12 +158,12 @@ export const makeRpcClient = <R extends Rpc.Any>(
               Stream.Stream<unknown, unknown>
             >
           )
-        ).pipe(Stream.tapError(report))
+        ).pipe(Stream.tapCause(report))
     }
     return (payload: unknown, callOptions?: object) =>
       invoke(tag, payload, callOptions).pipe(
         Effect.flatMap((call) => call as Effect.Effect<unknown, unknown>),
-        Effect.tapError(report)
+        Effect.tapCause(report)
       )
   })
 }

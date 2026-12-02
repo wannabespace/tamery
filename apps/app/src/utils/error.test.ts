@@ -16,8 +16,25 @@ test('a declared error answered with 429 is not a server error', () => {
   expect(isServerError(new AiBudgetSpent())).toBe(false)
 })
 
-test('an error answered with 500 is a server error', () => {
-  expect(isServerError(new InternalError())).toBe(true)
+test('a declared error answered with 500 is not a server error', () => {
+  expect(
+    isServerError(
+      new InternalError({ message: 'Fix with AI failed. Try again.' })
+    )
+  ).toBe(false)
+})
+
+test('an undeclared failure on the server is a server error', () => {
+  expect(
+    isServerError(
+      new RpcClientError.RpcClientError({
+        reason: new RpcClientError.RpcClientDefect({
+          cause: new Error('boom'),
+          message: 'ai.fixQuery failed unexpectedly',
+        }),
+      })
+    )
+  ).toBe(true)
 })
 
 test('a declared error streamed with no response is not a server error', () => {

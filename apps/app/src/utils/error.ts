@@ -3,7 +3,6 @@ import {
   SESSION_EXPIRED_MESSAGE,
   UNKNOWN_ERROR_MESSAGE,
 } from '@tamery/shared/constants'
-import { errorStatus } from '@tamery/shared/errors/http'
 import { Predicate } from 'effect'
 import { toast } from 'sonner'
 
@@ -17,20 +16,26 @@ export const isSessionExpiredError = (error: unknown) =>
   (Predicate.hasProperty(error, 'status') && error.status === 401) ||
   Predicate.isTagged(error, 'Unauthorized')
 
-export const isServerError = (error: unknown) =>
-  Predicate.hasProperty(error, '_tag')
-    ? errorStatus(error) >= 500
-    : Predicate.hasProperty(error, 'status') &&
-      typeof error.status === 'number' &&
-      error.status >= 500
+const isTransportFailure = (error: unknown) =>
+  Predicate.isTagged(error, 'RpcClientError') &&
+  Predicate.hasProperty(error, 'reason') &&
+  !Predicate.isTagged(error.reason, 'RpcClientDefect')
 
-export const handleError = async (error: unknown) => {
+/** WARN(contract): A failure the rpc declares is answered with its own message, whatever its status; only an undeclared one is the server's fault. */
+export const isServerError = (error: unknown) =>
+  Predicate.isTagged(error, 'RpcClientError') ||
+  (!Predicate.hasProperty(error, '_tag') &&
+    Predicate.hasProperty(error, 'status') &&
+    typeof error.status === 'number' &&
+    error.status >= 500)
+
+export const handleError = async (error: unknown, silent = false) => {
   if (!error) {
     return
   }
 
   const shouldIgnoreError =
-    Predicate.isTagged(error, 'RpcClientError') ||
+    isTransportFailure(error) ||
     (error instanceof Error
       ? error.name === 'AbortError' ||
         error.message.includes('net::') ||
@@ -52,6 +57,10 @@ export const handleError = async (error: unknown) => {
       id: 'session-expired',
     })
     await fullSignOut()
+    return
+  }
+
+  if (silent) {
     return
   }
 
