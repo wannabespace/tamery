@@ -1,7 +1,7 @@
 import { chats, chatsMessages, chatsMessagesParts } from '@tamery/db/schema'
 import { and, eq, getColumns } from 'drizzle-orm'
 
-import { createSync, idIn } from '~/orpc/lib/sync'
+import { createSync, idIn } from '~/rpc/sync'
 
 import { chatsMessagesPartsOutput } from '../../publishers'
 

@@ -1,5 +1,5 @@
-import { createEventsEndpoint } from '~/orpc/lib/sync'
+import { createEvents } from '~/rpc/sync'
 
-import { chatsOutput, chatsPublisher } from '../../publishers'
+import { chatsPublisher } from '../../publishers'
 
-export const events = createEventsEndpoint(chatsOutput, chatsPublisher)
+export const events = createEvents(chatsPublisher)

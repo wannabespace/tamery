@@ -1,64 +1,46 @@
 import { searchWeb } from '@tamery/ai/features'
 import { AiFeature } from '@tamery/ai/usage'
-import { Effect, Option, Schema } from 'effect'
+import { WebSearchNotSupported } from '@tamery/shared/errors/chat'
+import { InternalError, NotFound } from '@tamery/shared/errors/http'
+import { Effect, Option } from 'effect'
 
-import { aiPermissionsMiddleware, orpc, paidAiMiddleware } from '~/orpc'
-import { requirePermissionMiddleware } from '~/orpc/permissions'
+import { CurrentSession, Payer } from '~/rpc/context'
 
+import type { AiWebSearchPayload } from '../../rpcs'
 import { ChatSession } from '../../session'
+import { withAbortSignal } from './abort-signal'
 
-const QUERY_LIMIT = 500
-
-export const webSearch = orpc
-  .use(aiPermissionsMiddleware)
-  .use(requirePermissionMiddleware('ai.chat.use'))
-  .input(
-    Schema.Struct({
-      chatId: Schema.String.check(Schema.isUUID(7)),
-      query: Schema.String.check(
-        Schema.isMinLength(1),
-        Schema.isMaxLength(QUERY_LIMIT)
-      ),
-    })
+export const webSearch = Effect.fn('ai.webSearch')(function* webSearch(
+  input: typeof AiWebSearchPayload.Type
+) {
+  const { user } = yield* CurrentSession
+  const payer = yield* Payer
+  const chatSession = yield* ChatSession
+  if (!(yield* chatSession.owned(input.chatId, user.id))) {
+    return yield* new NotFound({ message: 'Chat not found.' })
+  }
+  const found = yield* withAbortSignal((signal) =>
+    payer.answer(
+      { chatId: input.chatId, feature: AiFeature.WebSearch, userId: user.id },
+      (searcher, telemetry) =>
+        searcher.kind === 'endpoint'
+          ? null
+          : searchWeb({
+              key: searcher.key,
+              query: input.query,
+              signal,
+              telemetry,
+            })
+    )
+  ).pipe(
+    Effect.catchTag(['ProviderFailure', 'ProviderRefused'], () =>
+      Effect.fail(
+        new InternalError({ message: 'The web search failed. Try again.' })
+      )
+    )
   )
-  .errors({
-    INTERNAL_SERVER_ERROR: { message: 'The web search failed. Try again.' },
-    NOT_SUPPORTED: {
-      message:
-        'Web search needs an AI key or Tamery credits: a custom endpoint cannot search.',
-    },
-    NOT_FOUND: { message: 'Chat not found.' },
-  })
-  .use(paidAiMiddleware)
-  .effect(function* webSearchHandler({ context, errors, input, signal }) {
-    const chatSession = yield* ChatSession
-    if (!(yield* chatSession.owned(input.chatId, context.user.id))) {
-      return yield* Effect.fail(errors.NOT_FOUND())
-    }
-    const found = yield* context.payer
-      .answer(
-        {
-          chatId: input.chatId,
-          feature: AiFeature.WebSearch,
-          userId: context.user.id,
-        },
-        (searcher, telemetry) =>
-          searcher.kind === 'endpoint'
-            ? null
-            : searchWeb({
-                key: searcher.key,
-                query: input.query,
-                signal,
-                telemetry,
-              })
-      )
-      .pipe(
-        Effect.catchTag(['ProviderFailure', 'ProviderRefused'], () =>
-          Effect.fail(errors.INTERNAL_SERVER_ERROR())
-        )
-      )
-    if (Option.isNone(found)) {
-      return yield* Effect.fail(errors.NOT_SUPPORTED())
-    }
-    return found.value
-  })
+  if (Option.isNone(found)) {
+    return yield* new WebSearchNotSupported()
+  }
+  return found.value
+})

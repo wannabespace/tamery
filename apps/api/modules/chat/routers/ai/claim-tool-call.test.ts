@@ -1,22 +1,26 @@
-import '@orpc/effect/extensions/effect'
-import '@orpc/effect/extensions/schema'
 import { expect, mock, test } from 'bun:test'
 
-import { call, os } from '@orpc/server'
+import type { ChatStream as ChatStreamTag } from '@tamery/ai/features'
 import { Context, Effect, Layer, ManagedRuntime } from 'effect'
 
-import { permissions } from '~/orpc/permissions'
+import { CurrentSession } from '~/rpc/context'
+import { permissions } from '~/rpc/permissions'
 
-const ChatStream = Context.Service<never, never>()('ai/ChatStream')
-const ChatPersist = Context.Service<never, never>()('chat/ChatPersist')
-const ChatSession = Context.Service<never, never>()('chat/ChatSession')
+import type { ChatPersist as ChatPersistTag } from '../../persist'
+import type { ChatSession as ChatSessionTag } from '../../session'
+
+const ChatStream = Context.Service<never, never>()(
+  'ai/ChatStream'
+) as unknown as typeof ChatStreamTag
+const ChatPersist = Context.Service<never, never>()(
+  'chat/ChatPersist'
+) as unknown as typeof ChatPersistTag
+const ChatSession = Context.Service<never, never>()(
+  'chat/ChatSession'
+) as unknown as typeof ChatSessionTag
 mock.module('@tamery/ai/features', () => ({ ChatStream }))
 mock.module('../../persist', () => ({ ChatPersist }))
 mock.module('../../session', () => ({ ChatSession }))
-mock.module('~/orpc', () => ({
-  aiPermissionsMiddleware: os.middleware(({ next }) => next()),
-  orpc: os.$context<{ user: { id: string } }>(),
-}))
 
 let stopped = false
 const claims: { resumes: boolean; windowId: string }[] = []
@@ -32,33 +36,26 @@ const runtime = ManagedRuntime.make(
     Layer.succeed(ChatStream, {
       claimToolCall: (data: { resumes: boolean; windowId: string }) =>
         Effect.sync(() => claims.push(data)).pipe(Effect.as(true)),
-    } as never)
+    } as never),
+    Layer.succeed(CurrentSession, { user: { id: 'user' } } as never)
   )
 )
-mock.module('~/runtime', () => ({ runtime }))
 
 const { claimToolCall } = await import('./claim-tool-call')
 
-const claim = async (
+const claim = (
   toolName: string,
   byUser: boolean,
   windowId = '0190a000-0000-7000-8000-000000000002'
 ) =>
-  call(
-    claimToolCall,
-    {
+  runtime.runPromise(
+    claimToolCall({
       byUser,
       chatId: '0190a000-0000-7000-8000-000000000001',
       toolCallId: 'call-1',
       toolName,
       windowId,
-    },
-    {
-      context: {
-        'effect/context': await runtime.context(),
-        user: { id: 'user' },
-      } as never,
-    }
+    })
   )
 
 test('after Stop only the user takes a change or a question, while a read is still claimed', async () => {

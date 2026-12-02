@@ -1,14 +1,15 @@
-import '@orpc/effect/extensions/effect'
-import '@orpc/effect/extensions/schema'
 import { beforeEach, expect, mock, test } from 'bun:test'
 
-import { call, os } from '@orpc/server'
+import type { ChatStream as ChatStreamTag } from '@tamery/ai/features'
 import { Context, Effect, Layer, ManagedRuntime, Option } from 'effect'
+import { RateLimiter } from 'effect/persistence'
 
-import { permissions } from '~/orpc/permissions'
+import { CurrentSession, Payer } from '~/rpc/context'
 
 const judge = mock(() => Effect.succeed({ approve: true }))
-const ChatStream = Context.Service<never, never>()('ai/ChatStream')
+const ChatStream = Context.Service<never, never>()(
+  'ai/ChatStream'
+) as unknown as typeof ChatStreamTag
 mock.module('@tamery/ai/features', () => ({
   afterCompaction: mock(),
   ChatStream,
@@ -22,8 +23,6 @@ mock.module('../../publishers', () => ({
   chatsMessagesPublisher: {},
   chatsPublisher: {},
 }))
-const passThrough = os.middleware(({ next }) => next())
-mock.module('@orpc/ratelimit', () => ({ ratelimit: () => passThrough }))
 let providers: { key: unknown; kind: string }[] = [
   { key: 'tamery', kind: 'tamery' },
 ]
@@ -45,18 +44,12 @@ const payer = {
   recordJev: () => mock(),
   telemetry: () => ({}),
 }
-mock.module('~/orpc', () => ({
-  aiPermissionsMiddleware: passThrough,
-  orpc: os.$context<{ user: { id: string } }>(),
-  paidAiMiddleware: os.middleware(({ next }) => next({ context: { payer } })),
-  rateLimitMiddleware: () => passThrough,
-}))
 
 const { ChatPersist } = await import('../../persist')
 const { ChatSession } = await import('../../session')
 const { judgeStatement } = await import('./judge-statement')
 
-const services = await ManagedRuntime.make(
+const runtime = ManagedRuntime.make(
   Layer.mergeAll(
     Layer.succeed(ChatStream, {
       isRunning: () => Effect.succeed(false),
@@ -69,9 +62,13 @@ const services = await ManagedRuntime.make(
       owned: () =>
         Effect.sync(() => ({ connectionResourceId: 'resource', parentChatId })),
     } as never),
-    permissions.layer({ ai: { chat: { use: true } } } as never)
+    Layer.succeed(Payer, payer as never),
+    Layer.succeed(CurrentSession, { user: { id: 'user' } } as never),
+    Layer.succeed(RateLimiter.RateLimiter, {
+      consume: () => Effect.void,
+    } as never)
   )
-).context()
+)
 
 const chatId = '0190a000-0000-7000-8000-000000000001'
 const transcript = (statement: string, connectionId: string) => [
@@ -94,11 +91,7 @@ const transcript = (statement: string, connectionId: string) => [
   },
 ]
 const judged = () =>
-  call(
-    judgeStatement,
-    { chatId, toolCallId: 'call-1' },
-    { context: { 'effect/context': services, user: { id: 'user' } } as never }
-  )
+  runtime.runPromise(judgeStatement({ chatId, toolCallId: 'call-1' }))
 
 beforeEach(() => {
   parentChatId = null

@@ -26,3 +26,21 @@ export class ModelUnavailable extends Schema.TaggedError<ModelUnavailable>()(
 ) {
   static readonly status = 422
 }
+
+export class DictationNotSupported extends Schema.TaggedError<DictationNotSupported>()(
+  'DictationNotSupported',
+  withMessage(
+    "Dictation needs a Google, OpenAI or OpenRouter key: Anthropic's models take no audio."
+  )
+) {
+  static readonly status = 400
+}
+
+export class WebSearchNotSupported extends Schema.TaggedError<WebSearchNotSupported>()(
+  'WebSearchNotSupported',
+  withMessage(
+    'Web search needs an AI key or Tamery credits: a custom endpoint cannot search.'
+  )
+) {
+  static readonly status = 400
+}

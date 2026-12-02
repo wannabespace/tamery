@@ -3,7 +3,6 @@ import { and, eq } from 'drizzle-orm'
 import { Cause, Effect } from 'effect'
 import type StripeClient from 'stripe'
 
-import { orpc } from '~/orpc'
 import { ApiConfig } from '~/platform/config'
 import { Db } from '~/platform/db'
 
@@ -18,6 +17,14 @@ const SUBSCRIPTION_EVENTS = new Set<StripeClient.Event.Type>([
   'customer.subscription.deleted',
   'customer.subscription.updated',
 ])
+
+// WARN(contract): oRPC's error body, which Stripe's delivery log shows.
+const errorResponse = (
+  status: number,
+  code: string,
+  message: string,
+  defined = true
+) => Response.json({ json: { code, defined, message, status } }, { status })
 
 const isTamerySubscription = Effect.fn(function* isTamerySubscription(
   subscription: StripeClient.Subscription
@@ -42,58 +49,79 @@ const isTamerySubscription = Effect.fn(function* isTamerySubscription(
   return Boolean(existing)
 })
 
-export const stripe = orpc
-  .errors({
-    BAD_REQUEST: { message: 'Stripe event not found' },
-    INTERNAL_SERVER_ERROR: {},
-    UNAUTHORIZED: { message: 'Invalid Stripe signature' },
-  })
-  .effect(function* stripeHandler({ context, errors }) {
-    const verified = yield* validateRequest(context.request)
+const handleEvent = Effect.fn(function* handleEvent(
+  event: StripeClient.Event,
+  client: StripeClient
+) {
+  const { object } = event.data
+  const subscription =
+    SUBSCRIPTION_EVENTS.has(event.type) && object.object === 'subscription'
+      ? object
+      : null
+
+  if (!(subscription || CREDIT_PAYMENT_EVENTS.has(event.type))) {
+    return errorResponse(400, 'BAD_REQUEST', 'Stripe event not found')
+  }
+
+  return yield* Effect.gen(function* handle() {
+    if (subscription && !(yield* isTamerySubscription(subscription))) {
+      return
+    }
+
+    const sync: Effect.Effect<void, Error, Credits | Subscriptions> =
+      subscription
+        ? Effect.andThen(Subscriptions, (service) =>
+            service.sync(subscription.id)
+          )
+        : creditPayments(event, client)
+
+    yield* sync
+  }).pipe(
+    Effect.as(Response.json({ json: true })),
+    Effect.catchCause((cause) => {
+      const error = Cause.squash(cause)
+      return Effect.logError('Stripe event failed').pipe(
+        Effect.annotateLogs({
+          stripeError: error instanceof Error ? error.name : typeof error,
+        }),
+        Effect.as(
+          errorResponse(
+            500,
+            'INTERNAL_SERVER_ERROR',
+            error instanceof Error ? error.message : 'Unknown error'
+          )
+        )
+      )
+    })
+  )
+})
+
+export const stripeWebhook = Effect.fn(
+  function* stripeWebhook(request: Request) {
+    const verified = yield* validateRequest(request)
 
     if (!verified) {
-      return yield* Effect.fail(errors.UNAUTHORIZED())
+      return errorResponse(401, 'UNAUTHORIZED', 'Invalid Stripe signature')
     }
 
     const { client, event } = verified
-    context.addLogData({ stripeEvent: { id: event.id, type: event.type } })
-
-    const { object } = event.data
-    const subscription =
-      SUBSCRIPTION_EVENTS.has(event.type) && object.object === 'subscription'
-        ? object
-        : null
-
-    if (!(subscription || CREDIT_PAYMENT_EVENTS.has(event.type))) {
-      return yield* Effect.fail(errors.BAD_REQUEST())
-    }
-
-    return yield* Effect.gen(function* handleEvent() {
-      if (subscription && !(yield* isTamerySubscription(subscription))) {
-        return true
-      }
-
-      const handle: Effect.Effect<void, Error, Credits | Subscriptions> =
-        subscription
-          ? Effect.andThen(Subscriptions, (service) =>
-              service.sync(subscription.id)
-            )
-          : creditPayments(event, client)
-
-      yield* handle
-
-      return true
-    }).pipe(
-      Effect.catchCause((cause) => {
-        const error = Cause.squash(cause)
-        context.addLogData({
-          stripeError: error instanceof Error ? error.name : typeof error,
-        })
-        return Effect.fail(
-          errors.INTERNAL_SERVER_ERROR({
-            message: error instanceof Error ? error.message : 'Unknown error',
-          })
+    return yield* handleEvent(event, client).pipe(
+      Effect.tap((response) =>
+        Effect.log('Stripe event').pipe(
+          Effect.annotateLogs({ status: response.status })
         )
-      })
+      ),
+      Effect.annotateLogs({ stripeEvent: { id: event.id, type: event.type } })
     )
-  })
+  },
+  Effect.catchCause(() =>
+    Effect.succeed(
+      errorResponse(
+        500,
+        'INTERNAL_SERVER_ERROR',
+        'An unexpected error occurred',
+        false
+      )
+    )
+  )
+)

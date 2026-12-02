@@ -1,45 +1,39 @@
 import { compactAt } from '@tamery/ai/models'
-import { chats, chatsUpdateSchema } from '@tamery/db/schema'
+import { chats } from '@tamery/db/schema'
+import { BadRequest } from '@tamery/shared/errors/http'
 import { and, eq } from 'drizzle-orm/sql'
-import { Schema } from 'effect'
-import { z } from 'zod'
+import { Effect, Schema } from 'effect'
 
-import { aiPermissionsMiddleware, orpc } from '~/orpc'
-import { requirePermission } from '~/orpc/permissions'
 import { Db } from '~/platform/db'
+import { CurrentSession } from '~/rpc/context'
+import { requirePermission } from '~/rpc/permissions'
 
 import { chatsPublisher } from '../../publishers'
+import type { ChatsUpdatePayload } from '../../rpcs'
 
-export const update = orpc
-  .use(aiPermissionsMiddleware)
-  .input(
-    chatsUpdateSchema
-      .pick({ id: true, pinnedAt: true, title: true })
-      .required({ id: true })
-      .extend({
-        compactAt: z
-          .custom<number | null>(Schema.is(Schema.NullOr(compactAt)))
-          .optional(),
-      })
-  )
-  .effect(function* updateHandler({ context, input }) {
-    yield* requirePermission('ai.chat.use')
-    const { id, ...changes } = input
-    const db = yield* Db
+const isCompactAt = Schema.is(Schema.NullOr(compactAt))
 
-    const [chat] = yield* db
-      .update(chats)
-      .set(changes)
-      .where(and(eq(chats.id, id), eq(chats.userId, context.user.id)))
-      .returning()
+export const update = Effect.fn('chats.update')(function* update(
+  input: typeof ChatsUpdatePayload.Type
+) {
+  const { user } = yield* CurrentSession
+  yield* requirePermission('ai.chat.use')
+  if (input.compactAt !== undefined && !isCompactAt(input.compactAt)) {
+    return yield* new BadRequest()
+  }
+  const { id, ...changes } = input
+  const db = yield* Db
 
-    if (!chat) {
-      return
-    }
+  const [chat] = yield* db
+    .update(chats)
+    .set(changes)
+    .where(and(eq(chats.id, id), eq(chats.userId, user.id)))
+    .returning()
 
-    const events = yield* chatsPublisher
-    events.publish(context.user.id, {
-      type: 'update',
-      value: chat,
-    })
-  })
+  if (!chat) {
+    return
+  }
+
+  const events = yield* chatsPublisher
+  events.publish(user.id, { type: 'update', value: chat })
+})

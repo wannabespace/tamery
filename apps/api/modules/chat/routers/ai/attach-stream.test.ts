@@ -1,29 +1,29 @@
-import '@orpc/effect/extensions/effect'
-import '@orpc/effect/extensions/schema'
 import { expect, mock, test } from 'bun:test'
 
-import { call, os } from '@orpc/server'
 import { ChatStream } from '@tamery/ai/features'
-import { Effect, Layer, ManagedRuntime } from 'effect'
+import { Context, Effect, Layer, ManagedRuntime, Stream } from 'effect'
 
-import { AiProviders } from '~/modules/billing'
-import { permissions } from '~/orpc/permissions'
+import type { AiProviders as AiProvidersTag } from '~/modules/billing'
 import { Db } from '~/platform/db'
+import { AiAccess, CurrentSession } from '~/rpc/context'
 
 import { ChatSession } from '../../session'
-import { ChatTurn } from '../../turn'
+import type { ChatTurn as ChatTurnTag } from '../../turn'
 
-const passThrough = os.middleware(({ next }) => next())
-mock.module('~/orpc', () => ({
-  aiPermissionsMiddleware: passThrough,
-  orpc: os.$context<{ user: { id: string } }>(),
-}))
+const AiProviders = Context.Service<never, never>()(
+  'billing/AiProviders'
+) as unknown as typeof AiProvidersTag
+const ChatTurn = Context.Service<never, never>()(
+  'chat/ChatTurn'
+) as unknown as typeof ChatTurnTag
+mock.module('~/modules/billing', () => ({ AiProviders }))
+mock.module('../../turn', () => ({ ChatTurn }))
 
 let last: unknown = null
 let payer: unknown = {}
 const payFor = mock(() => Effect.sync(() => payer))
 const start = mock(() => Effect.succeed(null))
-const services = await ManagedRuntime.make(
+const runtime = ManagedRuntime.make(
   Layer.mergeAll(
     Layer.succeed(Db, {
       query: {
@@ -39,30 +39,31 @@ const services = await ManagedRuntime.make(
       ensureChat: () => Effect.succeed({ compactAt: null }),
       owned: () => Effect.succeed({ connectionResourceId: 'resource' }),
     } as never),
-    Layer.succeed(ChatTurn, { start } as never),
-    permissions.layer({ ai: { chat: { use: true } } } as never)
+    Layer.succeed(ChatTurn, { start } as never)
   )
-).context()
+)
 
 const { attachStream } = await import('./attach-stream')
 
-const attach = async (providerId?: string) => {
+const attach = (providerId?: string) => {
   payFor.mockClear()
   start.mockClear()
-  const stream = await call(
-    attachStream,
-    {
-      chatId: '0190a000-0000-7000-8000-000000000001',
-      ...(providerId && { providerId }),
-    },
-    {
-      context: {
-        'effect/context': services,
-        user: { id: 'member' },
-      } as never,
-    }
+  return runtime.runPromise(
+    Stream.runCollect(
+      attachStream({
+        chatId: '0190a000-0000-7000-8000-000000000001',
+        ...(providerId && { providerId }),
+      }).pipe(
+        Stream.provideService(AiAccess, {
+          aiProviders: null,
+          subscription: null,
+        } as never),
+        Stream.provideService(CurrentSession, {
+          user: { id: 'member' },
+        } as never)
+      )
+    )
   )
-  return Array.fromAsync(stream)
 }
 
 test('a question a coding agent took never restarts on the server', async () => {
@@ -95,7 +96,7 @@ test('an unanswered question nobody can pay for fails like a sent one', async ()
   last = { metadata: null, role: 'user' }
   payer = null
 
-  await expect(attach()).rejects.toMatchObject({ code: 'AI_BUDGET_SPENT' })
+  await expect(attach()).rejects.toMatchObject({ _tag: 'AiBudgetSpent' })
   expect(start).not.toHaveBeenCalled()
   payer = {}
 })

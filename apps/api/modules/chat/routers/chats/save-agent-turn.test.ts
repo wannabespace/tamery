@@ -1,19 +1,15 @@
-import '@orpc/effect/extensions/effect'
-import '@orpc/effect/extensions/schema'
 import { beforeEach, expect, mock, test } from 'bun:test'
 
-import { call, os } from '@orpc/server'
 import { Context, Effect, Layer, ManagedRuntime } from 'effect'
 
-import { permissions } from '~/orpc/permissions'
+import type { AiProviders as AiProvidersTag } from '~/modules/billing'
 import { Db } from '~/platform/db'
+import { AiAccess, CurrentSession } from '~/rpc/context'
+import { permissions } from '~/rpc/permissions'
 
-const passThrough = os.middleware(({ next }) => next())
-mock.module('~/orpc', () => ({
-  aiPermissionsMiddleware: passThrough,
-  orpc: os.$context<{ user: { id: string } }>(),
-}))
-const AiProviders = Context.Service<never, never>()('billing/AiProviders')
+const AiProviders = Context.Service<never, never>()(
+  'billing/AiProviders'
+) as unknown as typeof AiProvidersTag
 mock.module('~/modules/billing', () => ({ AiProviders }))
 mock.module('../../publishers', () => ({
   chatsMessagesPartsPublisher: {},
@@ -29,7 +25,7 @@ const { saveAgentTurn } = await import('./save-agent-turn')
 const writes: unknown[] = []
 let claimed = true
 const recordStatus = mock(() => Effect.void)
-const services = await ManagedRuntime.make(
+const runtime = ManagedRuntime.make(
   Layer.mergeAll(
     Layer.succeed(Db, {
       transaction: (run: () => Effect.Effect<unknown>) =>
@@ -56,9 +52,10 @@ const services = await ManagedRuntime.make(
       begin: () =>
         Effect.sync(() => (claimed ? { release: Effect.void } : null)),
     } as never),
-    permissions.layer({ ai: { chat: { use: true } } } as never)
+    permissions.layer({ ai: { chat: { use: true } } } as never),
+    Layer.succeed(CurrentSession, { user: { id: 'user' } } as never)
   )
-).context()
+)
 
 const agent = {
   id: '0190a000-0000-7000-8000-000000000003',
@@ -71,16 +68,14 @@ const codex = {
 }
 
 const save = (messages: unknown[]) =>
-  call(
-    saveAgentTurn,
-    {
+  runtime.runPromise(
+    saveAgentTurn({
       chatId: '0190a000-0000-7000-8000-000000000001',
       connectionResourceId: '0190a000-0000-7000-8000-000000000002',
-      messages: messages as never,
+      messages,
       providerId: agent.id,
-    },
-    {
-      context: {
+    }).pipe(
+      Effect.provideService(AiAccess, {
         aiProviders: [
           { ...agent, kind: 'agent', status: null },
           { ...codex, kind: 'agent', status: null },
@@ -91,10 +86,8 @@ const save = (messages: unknown[]) =>
             status: null,
           },
         ],
-        'effect/context': services,
-        user: { id: 'user' },
-      } as never,
-    }
+      } as never)
+    )
   )
 
 const asked = {
@@ -179,7 +172,7 @@ test('a turn holding a tool call or a file is refused before anything is written
   ]
   await Promise.all(
     refused.map((messages) =>
-      expect(save(messages)).rejects.toMatchObject({ code: 'BAD_REQUEST' })
+      expect(save(messages)).rejects.toMatchObject({ _tag: 'BadRequest' })
     )
   )
   expect(writes).toEqual([])
@@ -229,14 +222,14 @@ test('a failed agent with a status Tamery does not know is refused', async () =>
         role: 'assistant',
       },
     ])
-  ).rejects.toMatchObject({ code: 'BAD_REQUEST' })
+  ).rejects.toMatchObject({ _tag: 'BadRequest' })
 })
 
 test('an agent turn saved while the server answers the chat is refused and writes nothing', async () => {
   writes.length = 0
   claimed = false
 
-  await expect(save([asked])).rejects.toMatchObject({ code: 'CONFLICT' })
+  await expect(save([asked])).rejects.toMatchObject({ _tag: 'Conflict' })
   expect(writes).toEqual([])
   claimed = true
 })

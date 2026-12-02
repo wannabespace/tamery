@@ -1,16 +1,19 @@
 import { ChatStream } from '@tamery/ai/features'
 import type { AppUIMessage } from '@tamery/ai/message'
+import { BadRequest, Conflict, NotFound } from '@tamery/shared/errors/http'
 import { pick } from '@tamery/shared/utils'
 import { validateUIMessages } from 'ai'
 import { Effect, Schema } from 'effect'
 
 import { AiProviders } from '~/modules/billing'
-import { aiPermissionsMiddleware, orpc } from '~/orpc'
-import { requirePermission } from '~/orpc/permissions'
 import { Db } from '~/platform/db'
+import { AiAccess, CurrentSession } from '~/rpc/context'
+import { requirePermission } from '~/rpc/permissions'
 
-import { FailedAgents, namedAgents } from '../../failed-agents'
+import { namedAgents } from '../../failed-agents'
 import { ChatPersist } from '../../persist'
+import { FailedAgents } from '../../rpcs'
+import type { ChatsSaveAgentTurnPayload } from '../../rpcs'
 import { ChatSession } from '../../session'
 
 type PartType = AppUIMessage['parts'][number]['type']
@@ -37,47 +40,33 @@ const holdsOnly = (message: AppUIMessage, types: ReadonlySet<PartType>) =>
   message.parts.every((part) => types.has(part.type))
 
 /** WARN(security): Stores the user's own agent's work unpaid: only parts no Tamery tool or judge reads, timing and failed agents by id; the server writes the rest. */
-export const saveAgentTurn = orpc
-  .use(aiPermissionsMiddleware)
-  .input(
-    Schema.Struct({
-      chatId: Schema.String.check(Schema.isUUID(7)),
-      connectionResourceId: Schema.String.check(Schema.isUUID(7)),
-      messages: Schema.Array(Schema.Unknown).check(
-        Schema.isMinLength(1),
-        Schema.isMaxLength(2)
-      ),
-      providerId: Schema.String.check(Schema.isUUID(7)),
-    })
-  )
-  .errors({
-    BAD_REQUEST: { message: 'Invalid messages' },
-    CONFLICT: { message: 'This chat is already generating an answer.' },
-    NOT_FOUND: { message: 'This agent is no longer in Settings → AI.' },
-  })
-  .effect(function* saveAgentTurnHandler({ context, errors, input }) {
+const invalidMessages = () => new BadRequest({ message: 'Invalid messages' })
+
+export const saveAgentTurn = Effect.fn('chats.saveAgentTurn')(
+  function* saveAgentTurn(input: typeof ChatsSaveAgentTurnPayload.Type) {
+    const { user } = yield* CurrentSession
+    const { aiProviders } = yield* AiAccess
     yield* requirePermission('ai.chat.use')
-    const agent = context.aiProviders
+    const agent = aiProviders
       ?.flatMap((row) => (row.kind === 'agent' ? [row] : []))
       .find(({ id }) => id === input.providerId)
     if (!agent) {
-      return yield* Effect.fail(errors.NOT_FOUND())
+      return yield* new NotFound({
+        message: 'This agent is no longer in Settings → AI.',
+      })
     }
     const [asked, answer] = (yield* Effect.tryPromise(() =>
       validateUIMessages<AppUIMessage>({
         messages: input.messages,
         metadataSchema: agentMetadata,
       })
-    ).pipe(Effect.catch(() => Effect.fail(errors.BAD_REQUEST())))).map(
+    ).pipe(Effect.catch(() => Effect.fail(invalidMessages())))).map(
       ({ metadata, ...message }) => ({
         ...message,
         metadata: {
           ...pick(metadata ?? {}, ['finishedAt', 'startedAt']),
           ...(metadata?.failedProviders && {
-            failedProviders: namedAgents(
-              context.aiProviders,
-              metadata.failedProviders
-            ),
+            failedProviders: namedAgents(aiProviders, metadata.failedProviders),
           }),
           provider: {
             id: agent.id,
@@ -95,9 +84,9 @@ export const saveAgentTurn = orpc
           answer.parts.length === 0 ||
           !holdsOnly(answer, ANSWER_PARTS)))
     ) {
-      return yield* Effect.fail(errors.BAD_REQUEST())
+      return yield* invalidMessages()
     }
-    const owner = { chatId: input.chatId, userId: context.user.id }
+    const owner = { chatId: input.chatId, userId: user.id }
     const chatSession = yield* ChatSession
     yield* chatSession.ensureChat({
       ...owner,
@@ -108,7 +97,9 @@ export const saveAgentTurn = orpc
     const chatStream = yield* ChatStream
     const turn = yield* chatStream.begin(input.chatId)
     if (!turn) {
-      return yield* Effect.fail(errors.CONFLICT())
+      return yield* new Conflict({
+        message: 'This chat is already generating an answer.',
+      })
     }
     const publish = yield* db
       .transaction(() =>
@@ -123,18 +114,19 @@ export const saveAgentTurn = orpc
       .pipe(Effect.ensuring(turn.release))
     yield* Effect.all(publish, { discard: true })
     if (answer) {
-      const aiProviders = yield* AiProviders
+      const providers = yield* AiProviders
       const since = new Date(
         Math.min(answer.metadata?.startedAt ?? Date.now(), Date.now())
       )
       yield* Effect.all(
         [
-          aiProviders.recordStatus(context.user.id, agent.id, null, since),
+          providers.recordStatus(user.id, agent.id, null, since),
           ...(answer.metadata?.failedProviders ?? []).map(({ id, status }) =>
-            aiProviders.recordStatus(context.user.id, id, status, since)
+            providers.recordStatus(user.id, id, status, since)
           ),
         ],
         { discard: true }
       )
     }
-  })
+  }
+)
