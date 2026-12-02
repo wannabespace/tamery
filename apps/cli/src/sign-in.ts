@@ -2,7 +2,7 @@ import process from 'node:process'
 
 import { log, spinner } from '@clack/prompts'
 import { challenge } from '@tamery/shared/challenge'
-import { Effect, Result, Stream } from 'effect'
+import { Effect, Result, Sink, Stream } from 'effect'
 
 import { Analytics } from './analytics'
 import { Api } from './api'
@@ -14,6 +14,14 @@ import { paint } from './paint'
 import { Vault } from './vault'
 
 const SIGN_IN_TIMEOUT_MS = 5 * 60 * 1000
+
+const abortedBy = (signal: AbortSignal) =>
+  Effect.callback<never, unknown>((resume, interrupted) =>
+    signal.addEventListener('abort', () => resume(Effect.fail(signal.reason)), {
+      once: true,
+      signal: interrupted,
+    })
+  )
 
 const signIn = Effect.gen(function* signIn() {
   const api = yield* Api
@@ -31,11 +39,11 @@ const signIn = Effect.gen(function* signIn() {
   ])
 
   // WARN(race): The confirm page refuses a challenge no device listens for, so the browser opens only once this one does.
-  const events = yield* api.rpc.account.challenge.listen(
-    { codeChallenge },
-    { signal }
-  )
-  yield* Effect.promise(() => events.next())
+  const listen = api.rpc.account.challenge.listen({ codeChallenge })
+  const [, events] = yield* Stream.peel(
+    listen,
+    Sink.head<Stream.Success<typeof listen>>()
+  ).pipe(Effect.raceFirst(abortedBy(signal)))
 
   yield* openBrowser(url)
   // WARN(engine): `note` hard-wraps into its box, splitting the URL so terminals open a truncated link.
@@ -46,14 +54,14 @@ const signIn = Effect.gen(function* signIn() {
   const waiting = spinner({ signal })
   waiting.start('Waiting for you to sign in')
   return yield* Effect.gen(function* waitForSignIn() {
-    yield* Stream.fromAsyncIterable(events, (cause) => cause).pipe(
+    yield* events.pipe(
       Stream.takeUntil((event) => event.ready),
       Stream.runDrain
     )
-    const { token } = yield* api.rpc.account.challenge.exchange(
-      { codeChallenge, verifier },
-      { signal }
-    )
+    const { token } = yield* api.rpc.account.challenge.exchange({
+      codeChallenge,
+      verifier,
+    })
     const user = yield* api.getUser(token)
     if (!user) {
       return yield* new SignInRejected()
@@ -67,6 +75,7 @@ const signIn = Effect.gen(function* signIn() {
     waiting.stop(`Signed in as ${paint.bold(user.email)}`)
     return signedIn
   }).pipe(
+    Effect.raceFirst(abortedBy(signal)),
     Effect.onError(() =>
       Effect.sync(() =>
         waiting.error(
@@ -75,7 +84,7 @@ const signIn = Effect.gen(function* signIn() {
       )
     )
   )
-})
+}).pipe(Effect.scoped)
 
 export const getAccount = Effect.fn(function* getAccount(canSignIn = true) {
   const api = yield* Api

@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
 
-import { orpc } from '~/lib/orpc'
+import { releasesQueryOptions } from '~/lib/api'
 
 export const useLatestVersion = () => {
-  const { data: releases } = useQuery(orpc.releases.queryOptions())
+  const { data: releases } = useQuery(releasesQueryOptions)
   const latest = releases?.[0]
   return latest ? latest.name || latest.tagName : null
 }

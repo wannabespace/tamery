@@ -11,7 +11,7 @@ import { useQuery } from '@tanstack/react-query'
 import { motion, useReducedMotion, useScroll, useTransform } from 'motion/react'
 import { Fragment } from 'react'
 
-import { orpc } from '~/lib/orpc'
+import { userCountQueryOptions } from '~/lib/api'
 
 import { GetStartedButtons } from './get-started-buttons'
 import { Showcase } from './showcase/showcase'
@@ -31,7 +31,7 @@ const TILT_DEGREES = 14
 const TILT_SCROLL_DISTANCE = 480
 
 const UsageLine = () => {
-  const { data: userCount, isPending } = useQuery(orpc.userCount.queryOptions())
+  const { data: userCount, isPending } = useQuery(userCountQueryOptions)
 
   return (
     <p
