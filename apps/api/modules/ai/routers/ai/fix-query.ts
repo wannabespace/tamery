@@ -1,44 +1,31 @@
 import { fixQuery as runFixQuery } from '@tamery/ai/features'
-import { AI_QUERY_LIMITS } from '@tamery/ai/limits'
 import { AiFeature } from '@tamery/ai/usage'
-import { ConnectionType } from '@tamery/shared/enums/connection-type'
-import { Effect, Schema } from 'effect'
+import { AiRequestFailed } from '@tamery/shared/errors/ai'
+import { Effect } from 'effect'
 
-import { orpc, paidAiMiddleware, permissionsMiddleware } from '~/orpc'
-import { requirePermissionMiddleware } from '~/orpc/permissions'
+import { CurrentSession, Payer } from '~/rpc/context'
 
+import { withAbortSignal } from '../../abort-signal'
 import { providerFailed } from '../../provider-failed'
+import type { FixQueryPayload } from '../../rpcs'
 
-export const fixQuery = orpc
-  .use(permissionsMiddleware)
-  .use(requirePermissionMiddleware('ai.query.use'))
-  .input(
-    Schema.Struct({
-      context: Schema.String.check(Schema.isMaxLength(AI_QUERY_LIMITS.context)),
-      editor: Schema.String.check(Schema.isMaxLength(AI_QUERY_LIMITS.query)),
-      error: Schema.String.check(Schema.isMaxLength(AI_QUERY_LIMITS.error)),
-      query: Schema.String.check(Schema.isMaxLength(AI_QUERY_LIMITS.query)),
-      type: Schema.Enum(ConnectionType),
-    })
-  )
-  .use(paidAiMiddleware)
-  .errors({
-    INTERNAL_SERVER_ERROR: { message: 'Fix with AI failed. Try again.' },
-  })
-  .effect(function* fixQueryHandler({ context, errors, input, signal }) {
-    return yield* runFixQuery({
+export const fixQuery = Effect.fn('ai.fixQuery')(function* fixQuery(
+  input: typeof FixQueryPayload.Type
+) {
+  const { user } = yield* CurrentSession
+  const payer = yield* Payer
+  return yield* withAbortSignal((signal) =>
+    runFixQuery({
       connectionType: input.type,
       context: input.context,
       editor: input.editor,
       error: input.error,
       signal,
       query: input.query,
-      telemetry: context.payer.telemetry(
-        { feature: AiFeature.FixQuery, userId: context.user.id },
-        () => context.payer.providers[0]
+      telemetry: payer.telemetry(
+        { feature: AiFeature.FixQuery, userId: user.id },
+        () => payer.providers[0]
       ),
-    }).pipe(
-      Effect.orDie,
-      providerFailed('query fix', errors.INTERNAL_SERVER_ERROR)
-    )
-  })
+    }).pipe(Effect.orDie)
+  ).pipe(providerFailed('query fix', () => AiRequestFailed.of('fix')))
+})

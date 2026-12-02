@@ -1,13 +1,14 @@
-import { Effect, Schema } from 'effect'
+import { Effect } from 'effect'
 
 import { AiProviders } from '~/modules/billing'
-import { authMiddleware, orpc } from '~/orpc'
+import { CurrentSession } from '~/rpc/context'
 
-export const remove = orpc
-  .use(authMiddleware)
-  .input(Schema.Struct({ id: Schema.String.check(Schema.isUUID(7)) }))
-  .effect(function* removeHandler({ context, input }) {
-    yield* Effect.andThen(AiProviders, (aiProviders) =>
-      aiProviders.remove(context.user.id, input.id)
-    )
-  })
+import type { AiProvidersIdPayload } from '../../../rpcs'
+
+export const remove = Effect.fn('account.aiProviders.remove')(function* remove(
+  input: typeof AiProvidersIdPayload.Type
+) {
+  const { user } = yield* CurrentSession
+  const aiProviders = yield* AiProviders
+  yield* aiProviders.remove(user.id, input.id)
+})

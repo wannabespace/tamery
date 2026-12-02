@@ -1,14 +1,14 @@
-import { Effect, Schema } from 'effect'
+import { Effect } from 'effect'
 
-import { authMiddleware, orpc } from '~/orpc'
+import { CurrentSession } from '~/rpc/context'
 
 import { McpServers } from '../../../mcp-servers'
+import type { McpServersIdPayload } from '../../../rpcs'
 
-export const remove = orpc
-  .use(authMiddleware)
-  .input(Schema.Struct({ id: Schema.String.check(Schema.isUUID(7)) }))
-  .effect(function* removeHandler({ context, input }) {
-    yield* Effect.andThen(McpServers, (mcpServers) =>
-      mcpServers.remove(context.user.id, input.id)
-    )
-  })
+export const remove = Effect.fn('account.mcpServers.remove')(function* remove(
+  input: typeof McpServersIdPayload.Type
+) {
+  const { user } = yield* CurrentSession
+  const mcpServers = yield* McpServers
+  yield* mcpServers.remove(user.id, input.id)
+})
