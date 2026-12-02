@@ -46,14 +46,14 @@ it("runs each of Auto's levels at an effort its model supports", () => {
 describe('resolveChatEffort', () => {
   it('keeps an effort the model supports', () => {
     expect(resolveChatEffort('google/gemini-4-argon', 'high')).toBe('high')
-    expect(resolveChatEffort('z-ai/glm-5.3', 'max')).toBe('max')
+    expect(resolveChatEffort('z-ai/glm-5.4', 'max')).toBe('max')
   })
 
   it("falls back to the model's default for one it does not", () => {
     expect(resolveChatEffort('google/gemini-4-argon', 'xhigh')).toBe('medium')
     expect(resolveChatEffort('x-ai/grok-4.7', 'max')).toBe('medium')
-    expect(resolveChatEffort('z-ai/glm-5.3', 'medium')).toBe('high')
-    expect(resolveChatEffort('z-ai/glm-5.3')).toBe('high')
+    expect(resolveChatEffort('z-ai/glm-5.4', 'medium')).toBe('high')
+    expect(resolveChatEffort('z-ai/glm-5.4')).toBe('high')
   })
 })
 

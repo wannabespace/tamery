@@ -12,7 +12,7 @@ import { cn } from '@tamery/ui/lib/utils'
 import { focusManager, useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
-import { useEffect, useEffectEvent, useRef } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 
 import {
   getProviderName,
@@ -21,6 +21,7 @@ import {
 import { refreshAi } from '~/core/settings/refresh-ai'
 import type { AiProvider, ChatBlock } from '~/core/user/ai-providers'
 import {
+  aiProvidersQueryOptions,
   getChatBlock,
   getChatWriters,
   useAiProviders,
@@ -55,6 +56,9 @@ const BLOCKS = {
     title: 'This month’s AI budget is used',
   },
 } as const
+
+const RECHECK_EVERY = 3000
+const RECHECK_FOR = 30_000
 
 export const useChatAccess = () => {
   const { aiProviders, isLoading } = useAiProviders()
@@ -92,12 +96,14 @@ export const ChatBlocked = ({
   message,
   onRetry,
   onUnblock,
+  onUseAnyProvider,
 }: {
   block: ChatBlock
   isActive?: boolean
   message?: string
   onRetry?: () => void
   onUnblock?: () => void
+  onUseAnyProvider?: () => void
 }) => {
   const copy = BLOCKS[block]
   const where = message ? 'error' : 'composer'
@@ -108,10 +114,12 @@ export const ChatBlocked = ({
     posthog.capture('ai_chat_blocked_shown', { block, where })
   }, [block, where])
 
-  // WARN(contract): Checkout and the add-provider flow can finish in another window; coming back refetches who can answer. Electron focus never reaches `focusManager`.
+  const [checkedAt, setCheckedAt] = useState(() => Date.now())
+  // WARN(race): Checkout pays by webhook, often after the return, so access is rechecked for a while; Electron focus never reaches `focusManager`.
   useEffect(() => {
     const refresh = (isFocused: boolean) => {
       if (isFocused) {
+        setCheckedAt(Date.now())
         void refreshAccess()
       }
     }
@@ -122,6 +130,11 @@ export const ChatBlocked = ({
       stopWindow?.()
     }
   }, [])
+  useQuery({
+    ...aiProvidersQueryOptions,
+    refetchInterval: () =>
+      Date.now() - checkedAt < RECHECK_FOR ? RECHECK_EVERY : false,
+  })
 
   // WARN(contract): A send refused while blocked is stale once the chat can answer, so it clears as this state goes.
   const unblock = useEffectEvent(() => onUnblock?.())
@@ -180,6 +193,11 @@ export const ChatBlocked = ({
               Retry
             </Button>
           )}
+          {onUseAnyProvider && (
+            <Button size="xs" variant="outline" onClick={onUseAnyProvider}>
+              Use any provider
+            </Button>
+          )}
         </AlertFooter>
       </Alert>
     </div>
@@ -230,6 +248,14 @@ export const ChatAccessGate = ({
 }) => {
   const { block, failing } = useChatAccess()
   const isBlocked = !!block && !isWorking
+  const wasBlocked = useRef(!!block)
+  // WARN(contract): The models no provider served while blocked are stale once the chat can answer; refetched only as the block lifts, never on unmount.
+  useEffect(() => {
+    if (wasBlocked.current && !block) {
+      void refreshAi()
+    }
+    wasBlocked.current = !!block
+  }, [block])
   return (
     <>
       {isBlocked ? (

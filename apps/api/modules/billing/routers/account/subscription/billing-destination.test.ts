@@ -17,6 +17,7 @@ test.each([
   '/account?type=desktop&plan=team&subscription=success',
   '/account?type=cli&subscription=cancel',
   '/account/billing',
+  '/account/credits',
 ])('preserves the supported billing destination %s', (path) => {
   expect(validate(mainUrl + path)).toEqual({
     value: mainUrl + path,

@@ -91,7 +91,7 @@ export const ChatStarters = ({
     starters.length > 0 && (
       <Toolbar
         aria-label="Ways to start"
-        className="mx-3 mt-3 flex-wrap justify-center"
+        className="absolute inset-x-0 top-full mx-3 mt-3 flex-wrap justify-center"
       >
         {starters.map(({ icon, label, prompt }) => (
           <ToolbarButton

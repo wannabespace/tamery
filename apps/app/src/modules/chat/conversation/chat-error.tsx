@@ -67,6 +67,12 @@ export const ChatError = ({
     useSubscription(chatProviderPinsValue)
   )
   const isBlocked = !!useChatAccess().block
+  const unpin =
+    pinned &&
+    (() => {
+      chatActions.pinProvider(chatId, pinned, false)
+      onRetry()
+    })
   if (isChatBlockError(error)) {
     return (
       !isBlocked && (
@@ -78,6 +84,7 @@ export const ChatError = ({
           }
           message={error.message}
           onRetry={onRetry}
+          onUseAnyProvider={unpin}
         />
       )
     )
@@ -104,30 +111,23 @@ export const ChatError = ({
             </Button>
           )}
           {isUnavailable && pinned && (
-            <>
-              <Button
-                size="xs"
-                variant="outline"
-                onClick={() => {
-                  posthog.capture('ai_chat_model_picker_opened', {
-                    where: 'error',
-                  })
-                  modelPickerOpenStore.set(true)
-                }}
-              >
-                Change model
-              </Button>
-              <Button
-                size="xs"
-                variant="outline"
-                onClick={() => {
-                  chatActions.pinProvider(chatId, pinned, false)
-                  onRetry()
-                }}
-              >
-                Use any provider
-              </Button>
-            </>
+            <Button
+              size="xs"
+              variant="outline"
+              onClick={() => {
+                posthog.capture('ai_chat_model_picker_opened', {
+                  where: 'error',
+                })
+                modelPickerOpenStore(chatId).set(true)
+              }}
+            >
+              Change model
+            </Button>
+          )}
+          {unpin && (
+            <Button size="xs" variant="outline" onClick={unpin}>
+              Use any provider
+            </Button>
           )}
           <Button size="xs" variant="outline" onClick={onRetry}>
             Retry

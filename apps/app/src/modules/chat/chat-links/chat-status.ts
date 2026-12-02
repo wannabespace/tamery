@@ -7,11 +7,11 @@ export type ChatStatus = ChatTools['message_chat']['output']['status']
 
 export const getChatStatus = ({
   errored,
-  last,
+  messages,
   running,
 }: {
   errored: boolean
-  last: Pick<AppUIMessage, 'metadata' | 'parts' | 'role'> | null
+  messages: Pick<AppUIMessage, 'metadata' | 'parts' | 'role'>[]
   running: boolean
 }): ChatStatus => {
   if (running) {
@@ -20,9 +20,11 @@ export const getChatStatus = ({
   if (errored) {
     return 'failed'
   }
-  if (last?.metadata?.stopped) {
+  // WARN(contract): A stop is stored on the user message, so the partial answer after it is still a stopped turn.
+  if (messages.findLast(({ role }) => role === 'user')?.metadata?.stopped) {
     return 'stopped'
   }
+  const last = messages.at(-1)
   if (last?.role === 'user') {
     return 'failed'
   }

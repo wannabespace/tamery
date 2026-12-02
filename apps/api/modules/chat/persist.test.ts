@@ -15,6 +15,7 @@ const call = {
 }
 const stored = [{ id: 'part-1', order: 0, part: call }]
 const updates: unknown[] = []
+const inserted: unknown[] = []
 const lookups: { params: unknown[] }[] = []
 const publish = mock()
 const row = (id: string) => ({ id, messageId: 'asked' })
@@ -31,11 +32,14 @@ const query = {
     },
   },
   insert: () => ({
-    values: () => ({
+    values: (value: unknown) => ({
       onConflictDoNothing: () => ({
         returning: () => Effect.succeed([row('asked')]),
       }),
-      returning: () => Effect.succeed([row('part')]),
+      returning: () => {
+        inserted.push(value)
+        return Effect.succeed([row('part')])
+      },
     }),
   }),
   select: () => ({
@@ -182,5 +186,45 @@ test('a rolled-back outer transaction publishes nothing, and a commit publishes 
   expect(publish.mock.calls).toEqual([
     ['user', { type: 'insert', value: row('asked') }],
     ['user', { type: 'insert', value: row('part') }],
+  ])
+})
+
+test('a statement the user ran is stored without the safe storage values in its rows', async () => {
+  inserted.length = 0
+  const ran = {
+    data: {
+      connectionId: 'connection',
+      error: null,
+      output: [{ columns: ['number'], rows: [['4111111111111111']] }],
+      resource: 'db',
+      statement: 'select number from cards',
+      toolCallId: null,
+    },
+    type: 'data-sql',
+  }
+  await Effect.runPromise(
+    chatPersist
+      .persistMessage({
+        chatId: 'chat',
+        message: { id: 'ran', parts: [ran], role: 'user' } as never,
+        userId: 'user',
+      })
+      .pipe(Effect.flatten)
+  )
+
+  expect(inserted).toEqual([
+    [
+      {
+        messageId: 'asked',
+        order: 0,
+        part: {
+          ...ran,
+          data: {
+            ...ran.data,
+            output: [{ columns: ['number'], rows: [['[safe:Card]']] }],
+          },
+        },
+      },
+    ],
   ])
 })

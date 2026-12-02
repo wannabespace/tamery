@@ -1,4 +1,5 @@
 import { judgeStatement as judge } from '@tamery/ai/features'
+import { CHAT_LIMITS } from '@tamery/ai/limits'
 import type { AppUIMessage } from '@tamery/ai/message'
 import { isRelayed, isSqlRun, textFromMessage } from '@tamery/ai/message'
 import { AiFeature } from '@tamery/ai/usage'
@@ -20,7 +21,6 @@ import { Db } from '~/platform/db'
 import { ChatPersist } from '../../persist'
 import { ChatSession } from '../../session'
 
-const REQUEST_LIMIT = 4000
 const STORED_CALL_WAIT_MS = 10_000
 const STORED_CALL_POLL_MS = 250
 
@@ -58,7 +58,7 @@ export const judgeStatement = orpc
   .effect(function* judgeStatementHandler({ context, input, signal }) {
     const db = yield* Db
     const chat = yield* db.query.chats.findFirst({
-      columns: { connectionResourceId: true },
+      columns: { connectionResourceId: true, parentChatId: true },
       where: { id: { eq: input.chatId }, userId: { eq: context.user.id } },
     })
     if (!chat) {
@@ -92,7 +92,7 @@ export const judgeStatement = orpc
     // WARN(security): Auto runs the whole statement, so one longer than the judge reads must wait for Run; one using a safe storage entry always does.
     if (
       stored.call.input.connectionId !== connection.id ||
-      statement.length > REQUEST_LIMIT ||
+      statement.length > CHAT_LIMITS.excerpt ||
       safeStorage.names(statement).length > 0
     ) {
       return null
@@ -112,15 +112,19 @@ export const judgeStatement = orpc
       .map(({ answer, question }) => `${question} ${answer.join(', ')}`)
     const asking = messages[asked] ?? { parts: [] }
     const asks = textFromMessage(asking)
-    if (!asks || isRelayed(asking)) {
+    // WARN(security): A subagent's first message is the task its parent agent wrote, no request of the user's.
+    const isTask =
+      !!chat.parentChatId &&
+      asked === messages.findIndex(({ role }) => role === 'user')
+    if (!asks || isRelayed(asking) || isTask) {
       return null
     }
-    const request = [asks, ...answers].join('\n').slice(0, REQUEST_LIMIT)
+    const request = [asks, ...answers].join('\n').slice(0, CHAT_LIMITS.excerpt)
     const proposal = textFromMessage(
       messages.findLast(
         (message, index) => index < asked && message.role === 'assistant'
       ) ?? { parts: [] }
-    ).slice(-REQUEST_LIMIT)
+    ).slice(-CHAT_LIMITS.excerpt)
     const dialect = getDialect(connection.type)
 
     const scope = {

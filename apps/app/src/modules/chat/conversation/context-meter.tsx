@@ -37,6 +37,9 @@ const windowOf = (
 ) =>
   model ? models?.find(({ id }) => id === model)?.context : ENDPOINT_CONTEXT
 
+export const getCompactedMessage = (compacted: boolean) =>
+  compacted ? 'Chat compacted' : 'Nothing to compact yet'
+
 const RING_RADIUS = 6
 const RING_LENGTH = 2 * Math.PI * RING_RADIUS
 
@@ -78,7 +81,7 @@ export const ContextMeter = ({
   const compact = useMutation(
     orpc.ai.compact.mutationOptions({
       meta: { event: 'ai_chat_compacted' },
-      onSuccess: () => toast.success('Chat compacted'),
+      onSuccess: (compacted) => toast.success(getCompactedMessage(compacted)),
     })
   )
   const { data: models } = useChatModels()

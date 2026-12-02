@@ -18,7 +18,7 @@ import {
 import type { IpcMainInvokeEvent } from 'electron'
 import { v7 } from 'uuid'
 
-import { AcpFailed } from '../errors'
+import { AcpFailed, AgentSignedOut, isAuthRequired } from '../errors'
 import {
   addAgent,
   addPreset,
@@ -229,7 +229,9 @@ const make = Effect.gen(function* makeAcp() {
         for (;;) {
           const message = yield* Effect.tryPromise({
             catch: (cause) =>
-              new AcpFailed({ message: toError(cause).message }),
+              isAuthRequired(cause)
+                ? new AgentSignedOut()
+                : new AcpFailed({ message: toError(cause).message }),
             try: () => session.nextUpdate(),
           })
           if (message.kind === 'stop') {

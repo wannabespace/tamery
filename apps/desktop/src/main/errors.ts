@@ -1,3 +1,5 @@
+import { RequestError } from '@agentclientprotocol/sdk'
+import { AGENT_SIGNED_OUT_ERROR } from '@tamery/shared/ai-provider'
 import { KEYCHAIN_LOCKED_ERROR } from '@tamery/shared/keychain'
 import { toError } from '@tamery/shared/utils'
 import { Cause, Schema } from 'effect'
@@ -31,6 +33,18 @@ export class AcpFailed extends Schema.TaggedError<AcpFailed>()(
   'AcpFailed',
   reported
 ) {}
+
+/** WARN(sync): `isAgentSignedOut` matches it by message. */
+export class AgentSignedOut extends Schema.TaggedError<AgentSignedOut>()(
+  'AgentSignedOut',
+  {}
+) {
+  override readonly message = AGENT_SIGNED_OUT_ERROR
+}
+
+/** WARN(contract): ACP's `authRequired` error, code -32000, is the only sign an agent is not signed in. */
+export const isAuthRequired = (cause: unknown) =>
+  cause instanceof RequestError && cause.code === -32_000
 
 export class McpFailed extends Schema.TaggedError<McpFailed>()(
   'McpFailed',

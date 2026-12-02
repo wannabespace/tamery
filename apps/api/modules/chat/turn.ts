@@ -7,7 +7,7 @@ import {
   pickChatModel,
 } from '@tamery/ai/features'
 import type { ChatCandidate } from '@tamery/ai/features'
-import type { AppUIMessage } from '@tamery/ai/message'
+import type { AppUIMessage, FailedProvider } from '@tamery/ai/message'
 import type { ChatEffort, ChatProvider, PayingKey } from '@tamery/ai/models'
 import { AUTO_MODEL, getCompactAt } from '@tamery/ai/models'
 import { logProviderError } from '@tamery/ai/provider-error'
@@ -34,7 +34,7 @@ import { ChatTitle } from './title'
 const continueWith = (
   candidates: readonly ChatCandidate[],
   last: AppUIMessage | undefined,
-  fellBackFrom: string[] = []
+  failedProviders: FailedProvider[] = []
 ) => {
   const previous = last?.role === 'assistant' ? last.metadata : undefined
   const id = previous?.provider?.id
@@ -42,7 +42,7 @@ const continueWith = (
     candidates: candidates.toSorted(
       (a, b) => Number(b.provider.id === id) - Number(a.provider.id === id)
     ),
-    fellBackFrom: [...fellBackFrom, ...(previous?.fellBackFrom ?? [])],
+    failedProviders: [...failedProviders, ...(previous?.failedProviders ?? [])],
   }
 }
 
@@ -85,7 +85,7 @@ const make = Effect.gen(function* makeChatTurn() {
     start: Effect.fn(function* start(data: {
       chat: Effect.Success<ReturnType<ChatSession['Service']['ensureChat']>>
       chatId: string
-      fellBackFrom?: string[]
+      failedProviders?: FailedProvider[]
       payer: AiPayer
       persistTurn?: Effect.Effect<void>
       settings: {
@@ -184,7 +184,11 @@ const make = Effect.gen(function* makeChatTurn() {
         if (yield* isStopped) {
           return yield* endStopped
         }
-        const continued = continueWith(pick.candidates, last, data.fellBackFrom)
+        const continued = continueWith(
+          pick.candidates,
+          last,
+          data.failedProviders
+        )
         const [first, ...rest] = yield* holdOpening(continued.candidates)
         if (!first) {
           return yield* Effect.fail(new PaidCallsBusy())
@@ -217,7 +221,7 @@ const make = Effect.gen(function* makeChatTurn() {
           auto: pick.auto,
           candidates,
           connection: data.chat.connection,
-          fellBackFrom: continued.fellBackFrom,
+          failedProviders: continued.failedProviders,
           fast: data.settings.fast,
           isSubagent: data.chat.isSubagent,
           messages: afterCompaction(sent, compacted),

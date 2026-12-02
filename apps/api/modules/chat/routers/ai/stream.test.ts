@@ -55,7 +55,10 @@ mock.module('~/runtime', () => ({
 
 const { stream } = await import('./stream')
 
-const send = async (providerId?: string) => {
+const send = async (
+  providerId?: string,
+  { aiProviders = [], subscription = null }: Record<string, unknown> = {}
+) => {
   payFor.mockClear()
   start.mockClear()
   const chunks = await call(
@@ -74,10 +77,11 @@ const send = async (providerId?: string) => {
     },
     {
       context: {
-        aiProviders: [],
+        aiProviders,
         'effect/context': await ManagedRuntime.make(
           permissions.layer({ ai: { chat: { use: true } } } as never)
         ).context(),
+        subscription,
         user: { id: 'member' },
       } as never,
     }
@@ -97,7 +101,7 @@ test('a pinned chat pays only through its provider', async () => {
   )
 })
 
-test('a pinned provider that cannot pay refuses the turn as unavailable, never as a spent budget', async () => {
+test('a pinned provider other than Tamery credits that cannot pay refuses the turn as unavailable, never as a spent budget', async () => {
   pinnedPayer = null
 
   await expect(send(pinnedId)).rejects.toMatchObject({
@@ -105,6 +109,18 @@ test('a pinned provider that cannot pay refuses the turn as unavailable, never a
     message: new PinnedProviderUnavailable().message,
   })
   expect(start).not.toHaveBeenCalled()
+})
+
+test('a chat pinned to Tamery credits that cannot pay asks for credits on Pro and for a plan on Free', async () => {
+  pinnedPayer = null
+  const aiProviders = [{ id: pinnedId, kind: 'tamery' }]
+
+  await expect(
+    send(pinnedId, { aiProviders, subscription: { id: 'pro' } })
+  ).rejects.toMatchObject({ code: 'AI_BUDGET_SPENT' })
+  await expect(send(pinnedId, { aiProviders })).rejects.toMatchObject({
+    code: 'NO_AI_PROVIDER',
+  })
 })
 
 test('an unpinned chat answers with every provider it has', async () => {

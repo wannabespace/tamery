@@ -1,18 +1,20 @@
 import { DashboardSpeed01Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import type { ChatEffort } from '@tamery/ai/models'
-import {
-  Field,
-  FieldDescription,
-  FieldLabel,
-} from '@tamery/ui/components/field'
+import { Field, FieldLabel } from '@tamery/ui/components/field'
+import { Progress } from '@tamery/ui/components/progress'
 import { Separator } from '@tamery/ui/components/separator'
 import { Slider } from '@tamery/ui/components/slider'
 import { Switch } from '@tamery/ui/components/switch'
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@tamery/ui/components/tooltip'
 import { useHotkeys } from '@tanstack/react-hotkeys'
 import { useQuery } from '@tanstack/react-query'
-import { format } from 'date-fns'
-import type { RefObject } from 'react'
+import { format, isToday } from 'date-fns'
+import type { ReactNode, RefObject } from 'react'
 import { useId } from 'react'
 
 import { getProviderName } from '~/core/settings/ai-provider-description'
@@ -38,6 +40,22 @@ const LIMIT_LABELS: Record<string, string> = {
   seven_day_opus: 'Weekly Opus limit',
   seven_day_sonnet: 'Weekly Sonnet limit',
 }
+
+const left = ({ utilization }: { utilization: number }) =>
+  Math.min(Math.max(1 - utilization, 0), 1)
+
+const InfoRow = ({
+  children,
+  label,
+}: {
+  children: ReactNode
+  label: ReactNode
+}) => (
+  <div className="flex h-5 items-center justify-between gap-3">
+    <span className="text-muted-foreground shrink-0">{label}</span>
+    {children}
+  </div>
+)
 
 const formatRate = new Intl.NumberFormat('en-US', {
   currency: 'USD',
@@ -71,7 +89,6 @@ export const ModelOptions = ({
   ref: RefObject<HTMLDivElement | null>
 }) => {
   const fastId = useId()
-  const pinId = useId()
   const effortIndex = efforts.indexOf(options.effort)
   const agent = via?.kind === 'agent' ? via : null
   const { data: limits = {} } = useQuery({
@@ -81,6 +98,10 @@ export const ModelOptions = ({
   const shownLimits = Object.entries(limits).filter(
     ([key]) => key in LIMIT_LABELS
   )
+  const tightest = shownLimits.toSorted(
+    ([, a], [, b]) => b.utilization - a.utilization
+  )[0]?.[1]
+  const nextReset = tightest && new Date(tightest.resetsAt * 1000)
 
   const move = (step: 1 | -1) => {
     const controls = [
@@ -146,65 +167,66 @@ export const ModelOptions = ({
       {via && (
         <>
           <Separator />
-          <Field>
-            <Field orientation="horizontal">
-              <FieldLabel>Provider</FieldLabel>
-              <span
-                className="text-muted-foreground truncate text-sm"
-                data-mask
-              >
+          <div className="flex flex-col gap-2 text-sm">
+            <InfoRow label="Provider">
+              <span className="truncate" data-mask>
                 {getProviderName(via)}
               </span>
-            </Field>
-            <Field orientation="horizontal">
-              <FieldLabel htmlFor={pinId}>Use only this provider</FieldLabel>
+            </InfoRow>
+            <InfoRow
+              label={
+                <Tooltip>
+                  <TooltipTrigger render={<span />}>
+                    Use only this provider
+                  </TooltipTrigger>
+                  <TooltipContent side="left">
+                    In this chat, never fall back to another provider
+                  </TooltipContent>
+                </Tooltip>
+              }
+            >
               <Switch
-                id={pinId}
+                aria-label="Use only this provider"
                 size="sm"
                 checked={isPinned}
                 onCheckedChange={(pinned) => onPin(via, pinned)}
               />
-            </Field>
-            <FieldDescription>
-              In this chat, never fall back to another provider.
-            </FieldDescription>
-          </Field>
-        </>
-      )}
-      {agent && shownLimits.length > 0 && (
-        <>
-          <Separator />
-          <Field>
-            {shownLimits.map(([key, limit]) => (
-              <Field key={key} orientation="horizontal">
-                <FieldLabel>{LIMIT_LABELS[key]}</FieldLabel>
-                <span
-                  className="text-muted-foreground text-sm tabular-nums"
-                  data-mask
-                >
-                  {Math.round(
-                    Math.min(Math.max(1 - limit.utilization, 0), 1) * 100
-                  )}
-                  % left
-                </span>
-              </Field>
-            ))}
-            <FieldDescription data-mask>
-              {agent.name}’s plan, as of its last answer.{' '}
-              {shownLimits
-                .map(
-                  ([key, limit]) =>
-                    `${LIMIT_LABELS[key]} resets ${format(limit.resetsAt * 1000, 'MMM d, HH:mm')}.`
-                )
-                .join(' ')}
-            </FieldDescription>
-          </Field>
+            </InfoRow>
+            {agent &&
+              shownLimits.map(([key, limit]) => (
+                <InfoRow key={key} label={LIMIT_LABELS[key]}>
+                  <span
+                    className="flex items-center gap-2 tabular-nums"
+                    data-mask
+                  >
+                    <Progress
+                      aria-label={LIMIT_LABELS[key]}
+                      value={left(limit) * 100}
+                      className="w-10"
+                    />
+                    {Math.round(left(limit) * 100)}% left
+                  </span>
+                </InfoRow>
+              ))}
+            {agent && nextReset && (
+              <InfoRow label="Resets">
+                <Tooltip>
+                  <TooltipTrigger render={<span className="tabular-nums" />}>
+                    {format(nextReset, isToday(nextReset) ? 'HH:mm' : 'MMM d')}
+                  </TooltipTrigger>
+                  <TooltipContent side="left" data-mask>
+                    {`${format(nextReset, 'MMM d, HH:mm')}, as of ${agent.name}’s last answer`}
+                  </TooltipContent>
+                </Tooltip>
+              </InfoRow>
+            )}
+          </div>
         </>
       )}
       {!agent && price && (
         <>
           <Separator />
-          <Field>
+          <div className="flex flex-col gap-2 text-sm">
             {Object.entries({
               Input: price.input,
               Output: price.output,
@@ -212,16 +234,12 @@ export const ModelOptions = ({
             }).map(
               ([label, rate]) =>
                 rate !== null && (
-                  <Field key={label} orientation="horizontal">
-                    <FieldLabel>{label}</FieldLabel>
-                    <span className="text-muted-foreground text-sm tabular-nums">
-                      {formatRate(rate)}
-                    </span>
-                  </Field>
+                  <InfoRow key={label} label={`${label} per 1M`}>
+                    <span className="tabular-nums">{formatRate(rate)}</span>
+                  </InfoRow>
                 )
             )}
-            <FieldDescription>Per 1M tokens</FieldDescription>
-          </Field>
+          </div>
         </>
       )}
     </div>

@@ -22,10 +22,15 @@ const read = mock(() =>
   ])
 )
 
+const UNPREPARED = 'insert into a values (1); insert into b values (2)'
+const UNPREPARED_ERROR = 'Run one statement at a time.'
 mock.module('~/core/agent/database', () => ({
   agentDatabase: {
     prepareRead: () => Effect.succeed({ run: Effect.promise(read) }),
-    prepareWrite: () => Effect.succeed({ run: Effect.promise(write) }),
+    prepareWrite: ({ statement }: { statement: string }) =>
+      statement === UNPREPARED
+        ? Effect.fail(new Error(UNPREPARED_ERROR))
+        : Effect.succeed({ run: Effect.promise(write) }),
   },
 }))
 mock.module('~/lib/runtime', () => ({
@@ -240,6 +245,29 @@ test('a change aimed at another connection fails before Run can reach it', async
       .flatMap(({ parts }) => parts)
       .find((part) => 'toolCallId' in part && part.toolCallId === 'foreign')
   ).toMatchObject({ state: 'output-error' })
+})
+
+test('a change that cannot be prepared fails at once, so the agent hears why without Run', async () => {
+  write.mockClear()
+  const { chat, sent } = createChat([
+    step({
+      input: { ...target, statement: UNPREPARED },
+      toolCallId: 'unprepared',
+      toolName: 'execute',
+      type: 'tool-input-available',
+    }),
+  ])
+
+  await chat.sendMessage({ text: 'Add both rows' })
+  await Bun.sleep(10)
+
+  expect(write).not.toHaveBeenCalled()
+  expect(sent).toHaveLength(2)
+  expect(sent[1]?.at(-1)?.parts.at(-1)).toMatchObject({
+    errorText: UNPREPARED_ERROR,
+    state: 'output-error',
+    toolCallId: 'unprepared',
+  })
 })
 
 test('a call another window claimed neither reads nor runs here', async () => {

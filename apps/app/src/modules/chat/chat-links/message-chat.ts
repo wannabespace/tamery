@@ -2,6 +2,7 @@ import type { Chat } from '@ai-sdk/react'
 import type { AppUIMessage } from '@tamery/ai/message'
 import { textFromMessage } from '@tamery/ai/message'
 import type { ChatTools } from '@tamery/ai/tools'
+import { noop } from '@tamery/shared/utils'
 import { isToolUIPart } from 'ai'
 import { Deferred, Effect } from 'effect'
 
@@ -62,30 +63,22 @@ export const messageChat = Effect.fn(function* messageChat({
   }
 
   const chatId = target.id
-  const send = () => {
-    void getChatInstance({
-      chatId,
-      connectionResourceId: target.connectionResourceId,
-    }).sendMessage({
-      parts: [
-        {
-          data: {
-            chatId: sender.id,
-            title: chatsCollection.get(sender.id)?.title ?? null,
-          },
-          type: 'data-sender',
-        },
-        { text: input.message, type: 'text' },
-      ],
-      role: 'user',
-    })
-  }
-  if (!input.wait) {
-    send()
-    return { answer: null, chatId, status: 'running' } satisfies Output
-  }
-
+  const instance = getChatInstance({
+    chatId,
+    connectionResourceId: target.connectionResourceId,
+  })
   const answered = yield* Deferred.make<Output, Error>()
+  // WARN(contract): Without wait, report running only once the other chat streams: a refused send (busy elsewhere, spent budget) must read as failed.
+  const stopWatching = input.wait
+    ? noop
+    : instance['~registerStatusCallback'](() => {
+        if (instance.status === 'streaming') {
+          Deferred.doneUnsafe(
+            answered,
+            Effect.succeed({ answer: null, chatId, status: 'running' })
+          )
+        }
+      })
   const stopListening = onChatFinish(
     chatId,
     ({ isAbort, isError, message }) => {
@@ -112,7 +105,19 @@ export const messageChat = Effect.fn(function* messageChat({
       }
     }
   )
-  send()
+  void instance.sendMessage({
+    parts: [
+      {
+        data: {
+          chatId: sender.id,
+          title: chatsCollection.get(sender.id)?.title ?? null,
+        },
+        type: 'data-sender',
+      },
+      { text: input.message, type: 'text' },
+    ],
+    role: 'user',
+  })
   const abort = () =>
     Deferred.doneUnsafe(
       answered,
@@ -122,6 +127,7 @@ export const messageChat = Effect.fn(function* messageChat({
   return yield* Deferred.await(answered).pipe(
     Effect.ensuring(
       Effect.sync(() => {
+        stopWatching()
         stopListening()
         signal.removeEventListener('abort', abort)
       })
