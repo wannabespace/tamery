@@ -68,3 +68,13 @@ test('a call on the provider own key (BYOK) costs the provider bill plus the Ope
     })
   ).toBeCloseTo(0.0000084, 12)
 })
+
+test('a call with no upstream cost (null or missing) costs what OpenRouter reports', async () => {
+  expect(await reportedCost({ cost: 0.0004 })).toBe(0.0004)
+  expect(
+    await reportedCost({
+      cost: 0.0004,
+      costDetails: { upstreamInferenceCost: null },
+    })
+  ).toBe(0.0004)
+})

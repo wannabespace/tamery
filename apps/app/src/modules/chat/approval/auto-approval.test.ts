@@ -4,29 +4,32 @@ import { Effect, Layer, ManagedRuntime } from 'effect'
 
 const claim = mock(() => Effect.succeed(false))
 const judge = mock()
+const prepareWrite = mock(() =>
+  Effect.succeed({
+    additive: true,
+    connection: { type: 'postgres' },
+    kind: 'additive',
+  })
+)
 
 mock.module('~/core/agent/database', () => ({
-  agentDatabase: {
-    prepareWrite: () =>
-      Effect.succeed({
-        additive: true,
-        connection: { type: 'postgres' },
-        kind: 'additive',
-      }),
-  },
+  agentDatabase: { prepareWrite },
 }))
 mock.module('~/lib/api', () => ({
   api: { ai: { judgeStatement: () => Effect.sync(judge) } },
 }))
 mock.module('~/lib/posthog', () => ({ posthog: { capture: mock() } }))
-mock.module('~/lib/query-client', () => ({ queryClient: {} }))
+mock.module('~/lib/query-client', () => ({
+  queryClient: { cancelQueries: () => Promise.resolve() },
+}))
 mock.module('~/lib/runtime', () => ({
   runtime: ManagedRuntime.make(Layer.empty),
 }))
 mock.module('../stores', () => ({ approvalModeValue: { get: () => 'auto' } }))
 const skip = mock(() => Effect.void)
+const write = mock(() => Effect.void)
 mock.module('../tools/chat-tools', () => ({
-  chatToolRuns: { signal: () => new AbortController().signal, skip },
+  chatToolRuns: { signal: () => new AbortController().signal, skip, write },
 }))
 mock.module('../tools/tool-call-claim', () => ({
   toolCallClaims: { claim, isDecided: () => false },
@@ -54,20 +57,38 @@ test('Auto never claims, judges or skips a statement using a safe storage entry'
   expect(autoApprovalsStore.get()).toEqual({})
 })
 
-test('Auto still claims a statement without one', async () => {
+test('Auto runs a statement without one that the judge clears', async () => {
+  judge.mockImplementation(() => ({ autoRun: true, judge: 'anthropic' }))
+
   await approve('plain', 'INSERT INTO payments (card) VALUES (1)')
 
-  expect(claim).toHaveBeenCalledWith('chat', 'plain', 'execute')
+  expect(judge).toHaveBeenCalledTimes(1)
+  expect(write).toHaveBeenCalledTimes(1)
 })
 
-test('a statement the judge declines to rate waits for Run and is never judged again', async () => {
-  claim.mockImplementation(() => Effect.succeed(true))
+test('a statement the judge declines to rate waits for Run unclaimed and is never judged again', async () => {
+  judge.mockClear()
   judge.mockImplementation(() => null)
 
   await approve('unrated', 'INSERT INTO payments (card) VALUES (2)')
   await approve('unrated', 'INSERT INTO payments (card) VALUES (2)')
 
   expect(judge).toHaveBeenCalledTimes(1)
+  expect(claim).not.toHaveBeenCalled()
   expect(skip).not.toHaveBeenCalled()
-  expect(autoApprovalsStore.get()).toEqual({})
+  expect(autoApprovalsStore.get()).not.toHaveProperty('unrated')
+})
+
+test('a statement that cannot be prepared is neither judged nor run', async () => {
+  judge.mockClear()
+  write.mockClear()
+  prepareWrite.mockImplementationOnce(
+    () => Effect.fail(new Error('collections not loaded')) as never
+  )
+
+  await approve('unprepared', 'INSERT INTO payments (card) VALUES (3)')
+
+  expect(judge).not.toHaveBeenCalled()
+  expect(write).not.toHaveBeenCalled()
+  expect(autoApprovalsStore.get()).not.toHaveProperty('unprepared')
 })

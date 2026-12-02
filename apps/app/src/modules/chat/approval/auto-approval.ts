@@ -27,15 +27,15 @@ export const estimateKey = (toolCallId: string) => [
   toolCallId,
 ]
 
-const verdicts = new Map<string, StatementVerdict>()
-const unjudged = new Set<string>()
+const verdicts = new Map<string, StatementVerdict | null>()
 
 const isSettled = (toolCallId: string) =>
   toolCallId in autoApprovalsStore.get() ||
-  unjudged.has(toolCallId) ||
+  verdicts.has(toolCallId) ||
   toolCallClaims.isDecided(toolCallId)
 
-export const getJudgedVerdict = (toolCallId: string) => verdicts.get(toolCallId)
+export const getJudgedVerdict = (toolCallId: string) =>
+  verdicts.get(toolCallId) ?? undefined
 
 const setApproval = (toolCallId: string, approval: AutoApproval) =>
   autoApprovalsStore.set((approvals) => ({
@@ -68,10 +68,6 @@ export const autoApprove = Effect.fn(function* autoApprove({
     return
   }
   setApproval(toolCallId, 'checking')
-  if (!(yield* toolCallClaims.claim(chat.id, toolCallId, 'execute'))) {
-    forget(toolCallId)
-    return
-  }
   const signal = chatToolRuns.signal(chat.id)
   const run = Effect.suspend(() => {
     setApproval(toolCallId, 'run')
@@ -93,8 +89,10 @@ export const autoApprove = Effect.fn(function* autoApprove({
     )
   })
   const write = yield* Effect.exit(agentDatabase.prepareWrite(input))
+  // WARN(security): A statement that cannot be prepared is never run unjudged; `chatToolRuns.answer` fails it, and a passing failure is retried on the next render.
   if (Exit.isFailure(write)) {
-    return yield* run
+    forget(toolCallId)
+    return
   }
   const { additive, connection, kind } = write.value
   const verdict = yield* api.ai
@@ -103,9 +101,7 @@ export const autoApprove = Effect.fn(function* autoApprove({
       { context: { silent: true }, signal }
     )
     .pipe(Effect.catchCause(() => Effect.succeed(null)))
-  if (verdict) {
-    verdicts.set(toolCallId, verdict)
-  }
+  verdicts.set(toolCallId, verdict)
   let outcome = verdict ? 'skip' : 'none'
   if (verdict?.autoRun) {
     outcome = 'run'
@@ -118,15 +114,12 @@ export const autoApprove = Effect.fn(function* autoApprove({
     outcome,
     probability: verdict?.judge === 'jev' ? verdict.probability : null,
   })
-  // WARN(contract): A statement the judge declines to rate (a subagent's task, another chat's request) waits for Run as in Ask: a done subagent has no Run.
-  if (!verdict) {
-    unjudged.add(toolCallId)
-  }
+  // WARN(race): Judged unclaimed (`write` and `skip` claim): a statement the judge cannot rate waits for Run that any window or a reload can give.
   if (signal.aborted || !verdict) {
     forget(toolCallId)
     return
   }
-  if (verdict?.autoRun) {
+  if (verdict.autoRun) {
     return yield* run
   }
   forget(toolCallId)
