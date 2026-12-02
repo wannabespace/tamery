@@ -19,15 +19,9 @@ import { useState } from 'react'
 
 import { orpc } from '~/lib/orpc'
 import { posthog } from '~/lib/posthog'
+import { formatDuration } from '~/utils/duration'
 
 import { MESSAGE_ACTIONS_CLASS } from './message-actions'
-
-const formatDuration = (ms: number) => {
-  const seconds = Math.max(1, Math.round(ms / 1000))
-  return seconds < 60
-    ? `${seconds}s`
-    : `${Math.floor(seconds / 60)}m ${seconds % 60}s`
-}
 
 export const AnswerActions = ({
   isLatest,

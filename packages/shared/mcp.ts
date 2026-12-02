@@ -66,7 +66,7 @@ export interface McpSource {
   execute: (
     args: McpTarget & { statement: string; approve: boolean },
     onAbort: OnAbort
-  ) => Promise<unknown>
+  ) => Promise<{ durationMs: number; output: unknown }>
   query: (
     args: McpTarget & { statement: string },
     onAbort: OnAbort
@@ -91,30 +91,19 @@ export type McpRequest = {
 
 export type McpReply = { result: unknown } | { error: string } | { idle: true }
 
-export type McpTool =
-  | 'list_connections'
-  | 'create_connection'
-  | 'list_tables'
-  | 'describe_table'
-  | 'search_schema'
-  | 'search_saved_queries'
-  | 'column_values'
-  | 'query'
-  | 'explain'
-  | 'execute'
+export const MCP_TOOLS = [
+  'list_connections',
+  'list_tables',
+  'describe_table',
+  'search_schema',
+  'search_saved_queries',
+  'column_values',
+  'query',
+  'explain',
+  'execute',
+] as const
 
-export interface McpCall {
-  at: number
-  client: string
-  connectionId: string | null
-  /** WARN(security): Never a connection string. */
-  detail: string | null
-  error: string | null
-  id: string
-  query: string | null
-  resource: string | null
-  tool: McpTool
-}
+export type McpTool = (typeof MCP_TOOLS)[number]
 
 export interface McpClient {
   lastSeenAt: number

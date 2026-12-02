@@ -16,7 +16,9 @@ The desktop app has an MCP server built in. Your coding agent can look at tables
 
 Setup is ready for Claude Code, Codex, Cursor, VS Code, Gemini CLI, and Windsurf. Pick **Other** for anything else that speaks Streamable HTTP: the server is at `http://127.0.0.1:26381/mcp` and wants an `Authorization: Bearer <token>` header. The token is under **Server → Access token**.
 
-Keep a signed-in Tamery window open while the agent works. Tables and schema are read from the databases you have open in Tamery, so if the agent says a database isn't open, open it.
+The server keeps answering after you close every Tamery window, as long as Tamery runs and you are signed in. With no window open, Tamery starts one in the background for the agent's first request, which can take up to 30 seconds. On macOS Tamery stays in the Dock. On Windows, and on Linux desktops with a system tray (KDE, or GNOME with the AppIndicator extension), closing the last window with the server on keeps Tamery running in the tray, with **This computer**, agents and database connections still open: pick **Open Tamery** or **Quit Tamery** in the tray icon's menu. On Windows, clicking the icon opens Tamery too. On a Linux desktop without a tray, closing the last window quits Tamery. The server stops only when you quit Tamery or turn off **Run MCP server**.
+
+Tables and schema are read from the databases you have open in Tamery, so if the agent says a database isn't open, open it. A connection whose password or SSH and SSL credentials aren't saved on this device fails for agents until you open it in Tamery and enter them, whether a window is open or not: the agent's error names the connection and what to enter.
 
 If another copy of Tamery already holds the port, Settings says so. Quit the other copy, then switch the server off and on. The access token changes when this happens, so whatever held the port can't reuse a token your agents sent it: add Tamery to your agents again.
 
@@ -43,7 +45,7 @@ With **Ask before writing**, Tamery shows the statement and asks **Run this stat
 
 On PostgreSQL and MySQL, the dialog also shows how many rows the database expects to change. It is an estimate, so read the `WHERE` clause anyway.
 
-When Tamery is in the background, a notification tells you an agent is waiting. On macOS the Dock icon bounces too. If the agent gives up waiting, the request goes away.
+When Tamery is in the background, a notification tells you an agent is waiting, and clicking it opens Tamery with the request. If no Tamery window is visible, the window with the request opens behind your other apps as well. On macOS the Dock icon bounces too. If the agent gives up waiting, the request goes away.
 
 With **Read and write**, you get a notification after each change instead.
 
@@ -73,6 +75,14 @@ Free accounts get **100 queries or writes per week**, reset on Monday at 00:00 U
 
 **Connected clients** lists each agent with its version and when it was last active. **Remove** forgets one until it connects again.
 
-**Activity** keeps the last 100 calls on this device, with any errors and the SQL behind each one. Connection strings are never stored there, but your SQL is, so keep secrets out of queries.
-
 Treat the access token like a password. **Regenerate** replaces it and disconnects every client using the old one. Set up the clients you still want again.
+
+## Agent activity
+
+**Settings → Agent activity** in the desktop app logs every call agents make to your databases: from MCP clients and from the [AI chat](/features/ai-assistant). Each entry shows the agent, the connection with its label as they were at the time of the call, the statement, the number of rows, how long the statement ran (not the time it waited for your approval), and its error. Calls Tamery refused are logged too: a change you declined, a change Auto skipped, and a change or read aimed at a connection the chat may only read. **Show query** opens the full statement.
+
+A chat whose agent is a coding agent on this computer, such as Claude Code, reaches your databases through this MCP server, so its calls show under that agent's name rather than **Tamery AI**.
+
+Filter the log by agent or by connection. **Clear activity** (the trash icon) empties it after you confirm.
+
+The log keeps the last 500 calls on this device, one log for the device rather than for your account, and signing out clears it. It never stores the rows an agent read or a connection string. It does keep your SQL and the database's error messages, which can quote a value (such as a duplicate email), so keep secrets out of queries.

@@ -7,6 +7,7 @@ import type { Effect } from 'effect'
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 
 import type { AcpEvent } from '../main/lib/acp-session'
+import type { DesktopCapture } from '../main/lib/capture'
 import type { ElectronApi } from '../main/lib/events'
 import type { sendToast } from '../main/main'
 
@@ -23,12 +24,16 @@ type Promisified<T> = {
 }
 
 export type ElectronPreload = Promisified<ElectronApi> & {
+  agentActivity: {
+    onChanged: (callback: () => void) => () => void
+  }
   acp: {
     onEvent: (
       callback: (params: { chatId: string; event: AcpEvent }) => void
     ) => () => void
   }
   app: {
+    onCapture: (callback: (payload: DesktopCapture) => void) => () => void
     onUpdatesStatus: (
       callback: (params: { status: UpdatesStatus; message?: string }) => void
     ) => () => void
@@ -172,11 +177,16 @@ contextBridge.exposeInMainWorld('electron', {
       'relaunch',
       'setNativeTheme',
     ]),
+    onCapture: (onMessage) => onEvent('capture', onMessage),
     onFocusChange: (onMessage) => onEvent('focus-changed', onMessage),
     onFullscreenChange: (onMessage) => onEvent('fullscreen-changed', onMessage),
     onSendToast: (onMessage) => onEvent('toast', onMessage),
     onUpdatesStatus: (onMessage) => onEvent('updates-status', onMessage),
     onUrlOpened: (onMessage) => onEvent('url-opened', onMessage),
+  },
+  agentActivity: {
+    ...namespaceBridge('agentActivity', ['clear', 'list', 'record']),
+    onChanged: (onMessage) => onEvent('agentActivity.changed', onMessage),
   },
   appIcon: namespaceBridge('appIcon', ['get', 'previews', 'set']),
   connectionLinks: namespaceBridge('connectionLinks', [
@@ -215,7 +225,6 @@ contextBridge.exposeInMainWorld('electron', {
   },
   mcp: {
     ...namespaceBridge('mcp', [
-      'calls',
       'clients',
       'connectionAccess',
       'forgetClient',

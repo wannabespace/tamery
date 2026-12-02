@@ -127,7 +127,7 @@ export const autoApprove = Effect.fn(function* autoApprove({
   }
   forget(toolCallId)
   yield* Effect.forkDetach(
-    chatToolRuns.skip({ chat, toolCallId, transcript }),
+    chatToolRuns.skip({ chat, input, toolCallId, transcript }),
     {
       startImmediately: true,
     }

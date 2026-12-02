@@ -20,6 +20,13 @@ transparentBackgroundValue.subscribe((isTransparent) =>
   document.documentElement.classList.toggle('opaque', !isTransparent)
 )
 
+window.electron?.app.onCapture((payload) =>
+  posthog.capture(
+    payload.event,
+    'properties' in payload ? payload.properties : undefined
+  )
+)
+
 window.electron?.app.onSendToast(({ message, type, description, duration }) => {
   toast[type](message, {
     description,
