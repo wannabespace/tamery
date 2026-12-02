@@ -10,7 +10,7 @@ import { createStore } from 'seitu'
 
 import { agentDatabase } from '~/core/agent/database'
 import { getCollections } from '~/core/collections'
-import { untilAborted } from '~/lib/abort'
+import { failureMessage, untilAborted } from '~/lib/abort'
 import { api } from '~/lib/api'
 import { posthog } from '~/lib/posthog'
 
@@ -233,7 +233,7 @@ const read = Effect.fn(function* read(
       chat,
       toolCall.toolName,
       toolCall.toolCallId,
-      toError(Cause.squash(result.cause)).message
+      failureMessage(result.cause)
     )
   }
 })
@@ -394,7 +394,7 @@ export const chatToolRuns = {
       )
     )
     if (Exit.isFailure(result)) {
-      const error = toError(Cause.squash(result.cause))
+      const error = new Error(failureMessage(result.cause))
       fail(chat, 'execute', toolCallId, error.message)
       return yield* Effect.fail(error)
     }
