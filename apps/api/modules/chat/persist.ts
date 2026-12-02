@@ -1,4 +1,8 @@
-import type { AppMessagePart, AppUIMessage } from '@tamery/ai/message'
+import type {
+  AppMessageMetadata,
+  AppMessagePart,
+  AppUIMessage,
+} from '@tamery/ai/message'
 import { messagesFromPartRows } from '@tamery/ai/message'
 import { chats, chatsMessages, chatsMessagesParts } from '@tamery/db/schema'
 import type { SafeEntry } from '@tamery/shared/safe-storage'
@@ -6,6 +10,7 @@ import { safeStorage } from '@tamery/shared/safe-storage'
 import { omit } from '@tamery/shared/utils'
 import { isDeepEqualData, isToolUIPart } from 'ai'
 import { and, asc, desc, eq, gte, inArray } from 'drizzle-orm'
+import type { SQL } from 'drizzle-orm'
 import { Context, Effect, Layer } from 'effect'
 
 import { SafeEntries } from '~/modules/safe-storage'
@@ -40,6 +45,38 @@ const make = Effect.gen(function* makeChatPersist() {
   const messageEvents = yield* chatsMessagesPublisher
   const compaction = yield* ChatCompaction
   const safeEntries = yield* SafeEntries
+
+  // WARN(race): Metadata is encrypted, so a patch merges in JS: the row lock keeps two patches from losing each other.
+  const patchMetadata = Effect.fn(function* patchMetadata(data: {
+    patch: Partial<AppMessageMetadata>
+    userId: string
+    where: SQL | undefined
+  }) {
+    const updated = yield* db.transaction(() =>
+      Effect.gen(function* lockAndMerge() {
+        const [current] = yield* db
+          .select({ id: chatsMessages.id, metadata: chatsMessages.metadata })
+          .from(chatsMessages)
+          .where(data.where)
+          .orderBy(desc(chatsMessages.createdAt))
+          .limit(1)
+          .for('update')
+        if (!current) {
+          return null
+        }
+        const [value] = yield* db
+          .update(chatsMessages)
+          .set({ metadata: { ...current.metadata, ...data.patch } })
+          .where(eq(chatsMessages.id, current.id))
+          .returning()
+        return value ?? null
+      })
+    )
+    if (updated) {
+      messageEvents.publish(data.userId, { type: 'update', value: updated })
+    }
+    return updated
+  })
 
   // WARN(race): truncateFrom and persistMessage return their events unpublished: run the result only after any outer transaction commits.
   return {
@@ -140,38 +177,21 @@ const make = Effect.gen(function* makeChatPersist() {
       )
     }),
     // WARN(race): Never flag the answer: its row is still being written, and its next persist would replace the flag.
-    markStopped: Effect.fn(function* markStopped(data: {
+    markStopped: (data: {
       chatId: string
       messageId?: string
       userId: string
-    }) {
-      const lastAsked = yield* db.query.chatsMessages.findFirst({
-        columns: { id: true, metadata: true },
-        orderBy: { createdAt: 'desc' },
-        where: {
-          chatId: { eq: data.chatId },
-          ...(data.messageId ? { id: { eq: data.messageId } } : {}),
-          role: { eq: 'user' },
-        },
-      })
-
-      if (!lastAsked) {
-        return
-      }
-
-      const [updated] = yield* db
-        .update(chatsMessages)
-        .set({ metadata: { ...lastAsked.metadata, stopped: true } })
-        .where(eq(chatsMessages.id, lastAsked.id))
-        .returning()
-
-      if (updated) {
-        messageEvents.publish(data.userId, {
-          type: 'update',
-          value: updated,
-        })
-      }
-    }),
+    }) =>
+      patchMetadata({
+        patch: { stopped: true },
+        userId: data.userId,
+        where: and(
+          eq(chatsMessages.chatId, data.chatId),
+          data.messageId ? eq(chatsMessages.id, data.messageId) : undefined,
+          eq(chatsMessages.role, 'user')
+        ),
+      }),
+    patchMetadata,
     persistMessage: Effect.fn(function* persistMessage(data: {
       chatId: string
       message: AppUIMessage

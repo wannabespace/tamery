@@ -7,13 +7,11 @@ import { and, eq } from 'drizzle-orm'
 import { Cause, Context, Effect, Layer, Option } from 'effect'
 
 import type { AiPayer } from '~/modules/billing'
-import { Db } from '~/platform/db'
 
-import { chatsMessagesPublisher } from './publishers'
+import { ChatPersist } from './persist'
 
 const make = Effect.gen(function* makeChatSuggestion() {
-  const db = yield* Db
-  const messageEvents = yield* chatsMessagesPublisher
+  const persist = yield* ChatPersist
 
   return {
     persist: (data: {
@@ -43,35 +41,15 @@ const make = Effect.gen(function* makeChatSuggestion() {
           return
         }
 
-        const where = and(
-          eq(chatsMessages.id, data.message.id),
-          eq(chatsMessages.chatId, data.chatId),
-          eq(chatsMessages.role, 'assistant')
-        )
-        const updated = yield* db.transaction(() =>
-          Effect.gen(function* storeSuggestion() {
-            const [current] = yield* db
-              .select({ metadata: chatsMessages.metadata })
-              .from(chatsMessages)
-              .where(where)
-            if (!current) {
-              return null
-            }
-            const [value] = yield* db
-              .update(chatsMessages)
-              .set({ metadata: { ...current.metadata, suggestion } })
-              .where(where)
-              .returning()
-            return value
-          })
-        )
-
-        if (updated) {
-          messageEvents.publish(data.userId, {
-            type: 'update',
-            value: updated,
-          })
-        }
+        yield* persist.patchMetadata({
+          patch: { suggestion },
+          userId: data.userId,
+          where: and(
+            eq(chatsMessages.id, data.message.id),
+            eq(chatsMessages.chatId, data.chatId),
+            eq(chatsMessages.role, 'assistant')
+          ),
+        })
       }).pipe(
         Effect.catchCause((cause) =>
           logProviderError(
