@@ -25,7 +25,7 @@ import { runSql, getStatement } from '../composer/sql-run'
 import { getKeptParts, withoutRepicked } from '../mentions/mention-label'
 import type { PromptMention } from '../mentions/prompt-mentions'
 import type { QueuedMessage } from '../stores'
-import { chatQueueStore } from '../stores'
+import { chatQueueStore, setSkippedRun, skippedRunsStore } from '../stores'
 import { awaitsUser } from '../tools/chat-tool-types'
 import { chatToolRuns, stoppedChatsStore } from '../tools/chat-tools'
 import { getChatInstance } from './chat-instance'
@@ -50,6 +50,24 @@ const isAnswering = (
           !awaitsUser(part) &&
           !held[part.toolCallId]))
   )
+
+const getAwaitedId = ({
+  isStopped,
+  lastMessage,
+  status,
+  unansweredId,
+}: {
+  isStopped: boolean
+  lastMessage: AppUIMessage | undefined
+  status: string
+  unansweredId: string | null
+}) =>
+  status === 'ready' &&
+  !isStopped &&
+  lastMessage?.role === 'user' &&
+  lastMessage.id !== unansweredId
+    ? lastMessage.id
+    : null
 
 const pausedBy = ({
   isStopped,
@@ -148,14 +166,9 @@ export const useChatSession = ({
   const isStopped = isTurnStopped(displayMessages, isHalted)
   // WARN(contract): `attachStream` yields nothing for a turn it will not run (stopped, taken by an agent, no payer), so that question is no longer awaited.
   const [unansweredId, setUnansweredId] = useState<string | null>(null)
-  const awaitedId =
-    !!chat &&
-    status === 'ready' &&
-    !isStopped &&
-    lastMessage?.role === 'user' &&
-    lastMessage.id !== unansweredId
-      ? lastMessage.id
-      : null
+  const awaitedId = chat
+    ? getAwaitedId({ isStopped, lastMessage, status, unansweredId })
+    : null
   // WARN(race): Nothing streams between answering a step's tool calls and the SDK sending them back; the queue would send mid-turn.
   const isContinuing =
     !isStopped && lastAssistantMessageIsCompleteWithToolCalls({ messages })
@@ -190,18 +203,25 @@ export const useChatSession = ({
     text,
   }: Omit<QueuedMessage, 'id'>) => {
     const statement = getStatement(text)
+    if (skipped) {
+      setSkippedRun(skipped.toolCallId, 'running')
+    }
     await sendMessage({
       id: v7(),
       parts: statement
         ? [
-            await runtime.runPromise(
-              runSql({
-                connectionResourceId,
-                signal: chatToolRuns.signal(chatId),
-                skipped,
-                statement,
-              })
-            ),
+            await runtime
+              .runPromise(
+                runSql({
+                  connectionResourceId,
+                  signal: chatToolRuns.signal(chatId),
+                  skipped,
+                  statement,
+                })
+              )
+              .finally(
+                () => skipped && setSkippedRun(skipped.toolCallId, null)
+              ),
           ]
         : await runtime.runPromise(messageParts(text, mentions, files)),
       role: 'user',
@@ -211,15 +231,29 @@ export const useChatSession = ({
   const enqueue = (message: Omit<QueuedMessage, 'id'>) =>
     queueStore.set((current) => [...current, { ...message, id: v7() }])
 
+  const sendNow = async (message: Omit<QueuedMessage, 'id'>) => {
+    if (isWorking) {
+      await halt()
+    }
+    await deliver(message)
+  }
+
+  const removeQueued = (id: string) => {
+    const removed = queueStore.get().find((item) => item.id === id)
+    queueStore.set((current) => current.filter((item) => item !== removed))
+    if (removed?.skipped) {
+      setSkippedRun(removed.skipped.toolCallId, null)
+    }
+    return removed ?? null
+  }
+
   useEffect(() => {
     if (awaitedId === null) {
       return
     }
-    void resumeStream().then(() => {
-      if (instance.status === 'ready') {
-        setUnansweredId(awaitedId)
-      }
-    })
+    void resumeStream().then(
+      () => instance.status === 'ready' && setUnansweredId(awaitedId)
+    )
   }, [awaitedId, instance, resumeStream])
 
   const [next] = queue
@@ -367,8 +401,7 @@ export const useChatSession = ({
     isWorking,
     messages: displayMessages,
     queue,
-    removeQueued: (id: string) =>
-      queueStore.set((current) => current.filter((item) => item.id !== id)),
+    removeQueued,
     resume: () => {
       posthog.capture('ai_chat_continued')
       void sendMessage({
@@ -378,7 +411,15 @@ export const useChatSession = ({
       })
     },
     retry: () => {
-      posthog.capture('ai_chat_retried')
+      const isContinuation = lastAssistantMessageIsCompleteWithToolCalls({
+        messages,
+      })
+      posthog.capture('ai_chat_retried', { continuation: isContinuation })
+      // WARN(contract): Regenerating a turn whose steps already ran (an `execute` included) would run them again.
+      if (isContinuation) {
+        void sendMessage()
+        return
+      }
       if (messages.length > 0) {
         void regenerate()
         return
@@ -413,15 +454,23 @@ export const useChatSession = ({
         enqueue({ files, mentions, text })
         return
       }
-      if (isWorking) {
-        await halt()
+      await sendNow({ files, mentions, text })
+    },
+    sendQueued: async (id: string) => {
+      const queued = removeQueued(id)
+      if (!queued) {
+        return
       }
-      await deliver({ files, mentions, text })
+      posthog.capture('ai_chat_queued_sent_now', { interrupted: isWorking })
+      await sendNow(queued)
     },
     runSkipped: (
       { statement, ...target }: ChatTools['execute']['input'],
       toolCallId: string
     ) => {
+      if (skippedRunsStore.get()[toolCallId]) {
+        return
+      }
       const message = {
         files: [],
         mentions: [],
@@ -429,6 +478,7 @@ export const useChatSession = ({
         text: `!${statement}`,
       }
       if (isWorking || isWaitingOnUser) {
+        setSkippedRun(toolCallId, 'queued')
         enqueue(message)
         return
       }

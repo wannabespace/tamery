@@ -65,6 +65,7 @@ mock.module('~/lib/api', () => ({ api: {} }))
 mock.module('~/lib/runtime', () => ({ runtime: {} }))
 mock.module('~/lib/posthog', () => ({ posthog: { capture: () => {} } }))
 mock.module('../session/message-parts', () => ({ messageParts: mock() }))
+mock.module('../tools/chat-tools', () => ({ chatToolRuns: {} }))
 const sent: AppUIMessage[] = []
 let finish: ((event: unknown) => void) | null = null
 let refusesSend = false
