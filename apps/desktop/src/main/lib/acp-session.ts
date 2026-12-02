@@ -11,7 +11,7 @@ import { silently } from '@tamery/shared/utils'
 import { Effect } from 'effect'
 import { app } from 'electron'
 
-import { AcpFailed } from '../errors'
+import { AcpFailed, AgentSignedOut, isAuthRequired } from '../errors'
 import { listAgents, spawnAgent } from './acp-agents'
 import type { Mcp } from './mcp'
 import { lendToken } from './mcp-token'
@@ -138,7 +138,8 @@ export const openAcpSession = ({
         : []
     const session = yield* Effect.acquireRelease(
       Effect.tryPromise({
-        catch: failed,
+        catch: (cause) =>
+          isAuthRequired(cause) ? new AgentSignedOut() : failed(),
         try: () =>
           connection.agent.buildSession({ cwd: homedir(), mcpServers }).start(),
       }),

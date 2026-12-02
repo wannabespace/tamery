@@ -1,5 +1,7 @@
-import type { AppUIMessage } from '@tamery/ai/message'
+import type { AppUIMessage, FailedProvider } from '@tamery/ai/message'
 import { textFromMessage } from '@tamery/ai/message'
+import type { AiProviderStatus } from '@tamery/shared/ai-provider'
+import { isAgentSignedOut } from '@tamery/shared/ai-provider'
 import type { UIMessageChunk } from 'ai'
 import { Effect, Result, Stream } from 'effect'
 import { toast } from 'sonner'
@@ -14,6 +16,8 @@ export interface AgentProvider {
   id: string
   name: string
 }
+
+export type FailedAgent = FailedProvider & { status: AiProviderStatus }
 
 interface AgentTurn {
   chatId: string
@@ -49,26 +53,53 @@ export const saveAgentAnswer = ({
       Effect.asVoid
     )
 
+// WARN(contract): Only Claude Code's adapter reports plan limits, as of its last answer, so a limit an agent hits first reads as not answering.
+const failureStatus = Effect.fn(function* failureStatus(
+  agentId: string,
+  failure: unknown
+) {
+  if (isAgentSignedOut(failure)) {
+    return 'invalid' as const
+  }
+  const limits = yield* Effect.tryPromise(
+    async () => (await window.electron?.acp.limits(agentId)) ?? {}
+  ).pipe(Effect.orElseSucceed(() => ({})))
+  return Object.values(limits).some(({ utilization }) => utilization >= 1)
+    ? ('limited' as const)
+    : ('unavailable' as const)
+})
+
 // WARN(contract): A failure before the agent's first word hands the turn to `fallBack`; one after it shows as the error, so an answer never mixes two providers.
 export const sendToAgent = Effect.fn(function* sendToAgent({
   abortSignal,
+  failedProviders,
   fallBack,
   fresh,
   message,
   ...turn
 }: AgentTurn & {
   abortSignal: AbortSignal | undefined
+  failedProviders: FailedAgent[]
   fallBack: (
-    failure: unknown
+    failure: unknown,
+    failed: FailedAgent
   ) => Effect.Effect<ReadableStream<UIMessageChunk>, unknown>
   fresh: boolean
   message: AppUIMessage
 }) {
+  const { provider } = turn
+  const answering = {
+    id: provider.id,
+    kind: 'agent' as const,
+    name: provider.name,
+  }
   const acp = window.electron?.acp
   if (!acp) {
-    return yield* fallBack(new Error('This window cannot start agents.'))
+    return yield* fallBack(new Error('This window cannot start agents.'), {
+      ...answering,
+      status: 'unavailable',
+    })
   }
-  const { provider } = turn
   const chunks = createAcpChunks()
   let live = true
   let answered = false
@@ -91,11 +122,8 @@ export const sendToAgent = Effect.fn(function* sendToAgent({
           answered = true
           controller.enqueue({
             messageMetadata: {
-              provider: {
-                id: provider.id,
-                kind: 'agent',
-                name: provider.name,
-              },
+              failedProviders,
+              provider: answering,
               startedAt: Date.now(),
             },
             type: 'start',
@@ -114,7 +142,10 @@ export const sendToAgent = Effect.fn(function* sendToAgent({
       abortSignal?.addEventListener('abort', stop, { once: true })
       const fellBack = Effect.fn(function* fellBack(failure: unknown) {
         stopListening?.()
-        const next = yield* fallBack(failure)
+        const next = yield* fallBack(failure, {
+          ...answering,
+          status: yield* failureStatus(provider.agentId, failure),
+        })
         posthog.capture('ai_provider_fell_back', { from: 'agent' })
         yield* Stream.fromReadableStream({
           evaluate: () => next,
