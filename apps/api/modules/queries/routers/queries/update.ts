@@ -1,18 +1,14 @@
-import { queriesUpdateSchema } from '@tamery/db/schema'
 import { Effect } from 'effect'
 
-import { authMiddleware, orpc } from '~/orpc'
+import { CurrentSession } from '~/rpc/context'
 
 import { Queries } from '../../queries'
+import type { QueriesUpdatePayload } from '../../rpcs'
 
-export const update = orpc
-  .use(authMiddleware)
-  .input(
-    queriesUpdateSchema.pick({ id: true, name: true }).required({ id: true })
-  )
-  .errors({ NOT_FOUND: {} })
-  .effect(function* updateHandler({ context, input }) {
-    return yield* Effect.andThen(Queries, (queries) =>
-      queries.update(context.user.id, input)
-    )
-  })
+export const update = Effect.fn('queries.update')(function* update(
+  input: typeof QueriesUpdatePayload.Type
+) {
+  const { user } = yield* CurrentSession
+  const queries = yield* Queries
+  return yield* queries.update(user.id, input)
+})

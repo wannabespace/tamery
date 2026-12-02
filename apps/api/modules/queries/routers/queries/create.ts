@@ -1,16 +1,14 @@
-import { queriesInsertSchema } from '@tamery/db/schema'
 import { Effect } from 'effect'
 
-import { authMiddleware, orpc } from '~/orpc'
+import { CurrentSession } from '~/rpc/context'
 
 import { Queries } from '../../queries'
+import type { QueriesCreatePayload } from '../../rpcs'
 
-export const create = orpc
-  .use(authMiddleware)
-  .input(queriesInsertSchema.omit({ updatedAt: true, userId: true }))
-  .errors({ NOT_FOUND: {} })
-  .effect(function* createHandler({ context, input }) {
-    return yield* Effect.andThen(Queries, (queries) =>
-      queries.create(context.user.id, input)
-    )
-  })
+export const create = Effect.fn('queries.create')(function* create(
+  input: typeof QueriesCreatePayload.Type
+) {
+  const { user } = yield* CurrentSession
+  const queries = yield* Queries
+  return yield* queries.create(user.id, input)
+})

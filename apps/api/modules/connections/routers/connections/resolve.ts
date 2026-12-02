@@ -1,19 +1,14 @@
-import { Effect, Schema } from 'effect'
+import { Effect } from 'effect'
 
-import { authMiddleware, orpc } from '~/orpc'
+import { CurrentSession } from '~/rpc/context'
 
 import { Connections } from '../../connections'
+import type { ConnectionsResolvePayload } from '../../rpcs'
 
-export const resolve = orpc
-  .use(authMiddleware)
-  .input(
-    Schema.Struct({
-      id: Schema.String.check(Schema.isUUID(7)),
-      version: Schema.optionalKey(Schema.Date),
-    })
-  )
-  .effect(function* resolveHandler({ context, input }) {
-    return yield* Effect.andThen(Connections, (connections) =>
-      connections.resolve(context.user.id, input)
-    )
-  })
+export const resolve = Effect.fn('connections.resolve')(function* resolve(
+  input: typeof ConnectionsResolvePayload.Type
+) {
+  const { user } = yield* CurrentSession
+  const connections = yield* Connections
+  return yield* connections.resolve(user.id, input)
+})

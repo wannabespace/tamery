@@ -1,15 +1,14 @@
-import { Effect, Schema } from 'effect'
+import { Effect } from 'effect'
 
-import { authMiddleware, orpc } from '~/orpc'
+import { CurrentSession } from '~/rpc/context'
 
 import { Connections } from '../../connections'
+import type { IdPayload } from '../../rpcs'
 
-export const remove = orpc
-  .use(authMiddleware)
-  .input(Schema.Struct({ id: Schema.String.check(Schema.isUUID(7)) }))
-  .errors({ FORBIDDEN: {} })
-  .effect(function* removeHandler({ context, input }) {
-    yield* Effect.andThen(Connections, (connections) =>
-      connections.remove(context.user.id, input.id)
-    )
-  })
+export const remove = Effect.fn('connections.remove')(function* remove(
+  input: typeof IdPayload.Type
+) {
+  const { user } = yield* CurrentSession
+  const connections = yield* Connections
+  yield* connections.remove(user.id, input.id)
+})

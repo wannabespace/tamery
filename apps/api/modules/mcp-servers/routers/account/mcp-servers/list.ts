@@ -1,13 +1,11 @@
 import { Effect } from 'effect'
 
-import { authMiddleware, orpc } from '~/orpc'
+import { CurrentSession } from '~/rpc/context'
 
 import { McpServers } from '../../../mcp-servers'
 
-export const list = orpc.use(authMiddleware).effect(function* listHandler({
-  context,
-}) {
-  return yield* Effect.andThen(McpServers, (mcpServers) =>
-    mcpServers.list(context.user.id)
-  )
+export const list = Effect.fn('account.mcpServers.list')(function* list() {
+  const { user } = yield* CurrentSession
+  const mcpServers = yield* McpServers
+  return yield* mcpServers.list(user.id)
 })

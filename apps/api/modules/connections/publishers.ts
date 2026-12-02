@@ -10,7 +10,7 @@ import { getColumns } from 'drizzle-orm'
 import {
   createSyncOutputSchema,
   createSyncPublisher,
-} from '~/orpc/lib/sync-publisher'
+} from '~/rpc/sync-publisher'
 
 /** WARN(security): A device persists synced rows as-is, so the string reaches it only through `resolve`. */
 export const syncedColumns = omit(getColumns(connections), ['connectionString'])

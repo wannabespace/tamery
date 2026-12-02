@@ -8,8 +8,8 @@ import type { SelectedFields } from 'drizzle-orm/pg-core'
 import { Context, Effect, Layer } from 'effect'
 
 import { inMemberWorkspace, Workspaces } from '~/modules/workspaces'
-import { idIn, syncDiff } from '~/orpc/lib/sync-diff'
 import { Db } from '~/platform/db'
+import { idIn, syncDiff } from '~/rpc/sync-diff'
 
 import { resourcesPublisher } from './publishers'
 

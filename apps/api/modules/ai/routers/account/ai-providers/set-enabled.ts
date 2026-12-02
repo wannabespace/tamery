@@ -1,18 +1,14 @@
-import { Effect, Schema } from 'effect'
+import { Effect } from 'effect'
 
 import { AiProviders } from '~/modules/billing'
-import { authMiddleware, orpc } from '~/orpc'
+import { CurrentSession } from '~/rpc/context'
 
-export const setEnabled = orpc
-  .use(authMiddleware)
-  .input(
-    Schema.Struct({
-      enabled: Schema.Boolean,
-      id: Schema.String.check(Schema.isUUID(7)),
-    })
-  )
-  .effect(function* setEnabledHandler({ context, input }) {
-    yield* Effect.andThen(AiProviders, (aiProviders) =>
-      aiProviders.setEnabled(context.user.id, input.id, input.enabled)
-    )
-  })
+import type { AiProvidersSetEnabledPayload } from '../../../rpcs'
+
+export const setEnabled = Effect.fn('account.aiProviders.setEnabled')(
+  function* setEnabled(input: typeof AiProvidersSetEnabledPayload.Type) {
+    const { user } = yield* CurrentSession
+    const aiProviders = yield* AiProviders
+    yield* aiProviders.setEnabled(user.id, input.id, input.enabled)
+  }
+)

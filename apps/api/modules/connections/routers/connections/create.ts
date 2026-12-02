@@ -1,21 +1,14 @@
-import { connectionsInsertSchema } from '@tamery/db/schema'
 import { Effect } from 'effect'
-import { z } from 'zod'
 
-import { authMiddleware, orpc } from '~/orpc'
+import { CurrentSession } from '~/rpc/context'
 
 import { Connections } from '../../connections'
+import type { ConnectionsCreatePayload } from '../../rpcs'
 
-export const create = orpc
-  .use(authMiddleware)
-  .input(
-    connectionsInsertSchema
-      .omit({ updatedAt: true, userId: true, workspaceId: true })
-      .extend({ id: z.uuidv7(), workspaceId: z.string().nullable().optional() })
-  )
-  .errors({ FORBIDDEN: {} })
-  .effect(function* createHandler({ context, input }) {
-    return yield* Effect.andThen(Connections, (connections) =>
-      connections.create(context.user.id, input)
-    )
-  })
+export const create = Effect.fn('connections.create')(function* create(
+  input: typeof ConnectionsCreatePayload.Type
+) {
+  const { user } = yield* CurrentSession
+  const connections = yield* Connections
+  return yield* connections.create(user.id, input)
+})

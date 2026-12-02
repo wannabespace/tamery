@@ -1,13 +1,11 @@
 import { Effect } from 'effect'
 
-import { authMiddleware, orpc } from '~/orpc'
+import { CurrentSession } from '~/rpc/context'
 
 import { SafeEntries } from '../../../safe-entries'
 
-export const list = orpc.use(authMiddleware).effect(function* listHandler({
-  context,
-}) {
-  return yield* Effect.andThen(SafeEntries, (entries) =>
-    entries.list(context.user.id)
-  )
+export const list = Effect.fn('account.safeEntries.list')(function* list() {
+  const { user } = yield* CurrentSession
+  const entries = yield* SafeEntries
+  return yield* entries.list(user.id)
 })

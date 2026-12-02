@@ -1,6 +1,6 @@
 import { schemaNotes } from '@tamery/db/schema'
 
-import { createUserScopedSync } from '~/orpc/lib/sync'
+import { createUserScopedSync } from '~/rpc/sync'
 
 import { schemaNotesOutput } from '../../publishers'
 

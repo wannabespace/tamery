@@ -175,7 +175,7 @@ test('a connection moves only between workspaces its user can edit', async () =>
   await expect(
     run(service.move(owner, { id: connection.id, workspaceId: viewerOf }))
   ).rejects.toMatchObject({
-    message: new NotWorkspaceEditor('move').message,
+    message: NotWorkspaceEditor.of('move').message,
   })
   await expect(
     run(service.move(owner, { id: v7(), workspaceId: viewerOf }))
@@ -191,7 +191,7 @@ test('a viewer cannot add or remove a connection', async () => {
     .values({ role: 'viewer', userId: owner, workspaceId })
 
   await expect(create(workspaceId)).rejects.toMatchObject({
-    message: new NotWorkspaceEditor('add').message,
+    message: NotWorkspaceEditor.of('add').message,
   })
   const [shared] = await db
     .insert(connections)
@@ -208,6 +208,6 @@ test('a viewer cannot add or remove a connection', async () => {
     throw new Error('connection not created')
   }
   await expect(run(service.remove(owner, shared.id))).rejects.toMatchObject({
-    message: new NotWorkspaceEditor('remove').message,
+    message: NotWorkspaceEditor.of('remove').message,
   })
 })

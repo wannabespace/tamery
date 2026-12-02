@@ -1,24 +1,14 @@
-import { SAFE_VALUE_LENGTH } from '@tamery/shared/safe-storage'
-import { Effect, Schema } from 'effect'
+import { Effect } from 'effect'
 
-import { authMiddleware, orpc } from '~/orpc'
+import { CurrentSession } from '~/rpc/context'
 
+import type { SafeEntriesSetPayload } from '../../../rpcs'
 import { SafeEntries } from '../../../safe-entries'
-import { safeEntryName } from './name'
 
-export const set = orpc
-  .use(authMiddleware)
-  .input(
-    Schema.Struct({
-      name: safeEntryName,
-      value: Schema.String.check(
-        Schema.isMinLength(SAFE_VALUE_LENGTH.min),
-        Schema.isMaxLength(SAFE_VALUE_LENGTH.max)
-      ),
-    })
-  )
-  .effect(function* setHandler({ context, input }) {
-    yield* Effect.andThen(SafeEntries, (entries) =>
-      entries.set(context.user.id, input)
-    )
-  })
+export const set = Effect.fn('account.safeEntries.set')(function* set(
+  input: typeof SafeEntriesSetPayload.Type
+) {
+  const { user } = yield* CurrentSession
+  const entries = yield* SafeEntries
+  yield* entries.set(user.id, input)
+})

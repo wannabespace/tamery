@@ -1,23 +1,14 @@
-import { Effect, Schema } from 'effect'
+import { Effect } from 'effect'
 
-import { authMiddleware, orpc } from '~/orpc'
+import { CurrentSession } from '~/rpc/context'
+import type { SyncPayload } from '~/rpc/schemas'
 
 import { Connections } from '../../connections'
-import { connectionsOutput } from '../../publishers'
 
-export const sync = orpc
-  .use(authMiddleware)
-  .input(
-    Schema.Array(
-      Schema.Struct({
-        id: Schema.String.check(Schema.isUUID(7)),
-        updatedAt: Schema.Date,
-      })
-    )
-  )
-  .output(connectionsOutput.array())
-  .effect(function* syncHandler({ context, input }) {
-    return yield* Effect.andThen(Connections, (connections) =>
-      connections.sync(context.user.id, input)
-    )
-  })
+export const sync = Effect.fn('connections.sync')(function* sync(
+  input: typeof SyncPayload.Type
+) {
+  const { user } = yield* CurrentSession
+  const connections = yield* Connections
+  return yield* connections.sync(user.id, input)
+})

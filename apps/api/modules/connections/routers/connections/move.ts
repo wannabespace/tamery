@@ -1,20 +1,14 @@
-import { Effect, Schema } from 'effect'
+import { Effect } from 'effect'
 
-import { authMiddleware, orpc } from '~/orpc'
+import { CurrentSession } from '~/rpc/context'
 
 import { Connections } from '../../connections'
+import type { ConnectionsMovePayload } from '../../rpcs'
 
-export const move = orpc
-  .use(authMiddleware)
-  .input(
-    Schema.Struct({
-      id: Schema.String.check(Schema.isUUID(7)),
-      workspaceId: Schema.String.check(Schema.isUUID(7)),
-    })
-  )
-  .errors({ FORBIDDEN: {}, NOT_FOUND: {} })
-  .effect(function* moveHandler({ context, input }) {
-    yield* Effect.andThen(Connections, (connections) =>
-      connections.move(context.user.id, input)
-    )
-  })
+export const move = Effect.fn('connections.move')(function* move(
+  input: typeof ConnectionsMovePayload.Type
+) {
+  const { user } = yield* CurrentSession
+  const connections = yield* Connections
+  yield* connections.move(user.id, input)
+})

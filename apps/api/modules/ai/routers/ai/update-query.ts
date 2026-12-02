@@ -1,57 +1,34 @@
 import { updateQuery as runUpdateQuery } from '@tamery/ai/features'
-import { AI_QUERY_LIMITS } from '@tamery/ai/limits'
 import { AiFeature } from '@tamery/ai/usage'
-import { ConnectionType } from '@tamery/shared/enums/connection-type'
-import { Effect, Schema } from 'effect'
+import { AiRequestFailed } from '@tamery/shared/errors/ai'
+import { Effect } from 'effect'
 
-import { orpc, paidAiMiddleware, permissionsMiddleware } from '~/orpc'
-import { requirePermissionMiddleware } from '~/orpc/permissions'
+import { CurrentSession, Payer } from '~/rpc/context'
 
+import { withAbortSignal } from '../../abort-signal'
 import { providerFailed } from '../../provider-failed'
+import type { UpdateQueryPayload } from '../../rpcs'
 
-export const updateQuery = orpc
-  .use(permissionsMiddleware)
-  .use(requirePermissionMiddleware('ai.query.use'))
-  .input(
-    Schema.Struct({
-      context: Schema.String.check(Schema.isMaxLength(AI_QUERY_LIMITS.context)),
-      editor: Schema.String.check(Schema.isMaxLength(AI_QUERY_LIMITS.query)),
-      images: Schema.Array(
-        Schema.instanceOf(File).check(
-          Schema.makeFilter(
-            (image) =>
-              image.type.startsWith('image/') &&
-              image.size <= AI_QUERY_LIMITS.imageBytes,
-            {
-              expected: `an image of at most ${AI_QUERY_LIMITS.imageBytes} bytes`,
-            }
-          )
-        )
-      ).check(Schema.isMaxLength(AI_QUERY_LIMITS.images)),
-      prompt: Schema.String.check(Schema.isMaxLength(AI_QUERY_LIMITS.prompt)),
-      query: Schema.String.check(Schema.isMaxLength(AI_QUERY_LIMITS.query)),
-      type: Schema.Enum(ConnectionType),
-    })
-  )
-  .use(paidAiMiddleware)
-  .errors({
-    INTERNAL_SERVER_ERROR: { message: 'Edit with AI failed. Try again.' },
-  })
-  .effect(function* updateQueryHandler({ context, errors, input, signal }) {
-    return yield* runUpdateQuery({
+export const updateQuery = Effect.fn('ai.updateQuery')(function* updateQuery(
+  input: typeof UpdateQueryPayload.Type
+) {
+  const { user } = yield* CurrentSession
+  const payer = yield* Payer
+  return yield* withAbortSignal((signal) =>
+    runUpdateQuery({
       connectionType: input.type,
       context: input.context,
       editor: input.editor,
-      images: [...input.images],
+      images: input.images.map(
+        ({ data, type }) => new File([Uint8Array.from(data)], 'image', { type })
+      ),
       prompt: input.prompt,
       signal,
       query: input.query,
-      telemetry: context.payer.telemetry(
-        { feature: AiFeature.UpdateQuery, userId: context.user.id },
-        () => context.payer.providers[0]
+      telemetry: payer.telemetry(
+        { feature: AiFeature.UpdateQuery, userId: user.id },
+        () => payer.providers[0]
       ),
-    }).pipe(
-      Effect.orDie,
-      providerFailed('query edit', errors.INTERNAL_SERVER_ERROR)
-    )
-  })
+    }).pipe(Effect.orDie)
+  ).pipe(providerFailed('query edit', () => AiRequestFailed.of('update')))
+})

@@ -14,9 +14,9 @@ import {
   inMemberWorkspace,
   Workspaces,
 } from '~/modules/workspaces'
-import { idIn, syncDiff } from '~/orpc/lib/sync-diff'
 import { BackgroundWork } from '~/platform/background'
 import { Db } from '~/platform/db'
+import { idIn, syncDiff } from '~/rpc/sync-diff'
 
 import { encryptConnectionString } from './connection-string'
 import {
@@ -82,7 +82,7 @@ const make = Effect.gen(function* makeConnections() {
     ) {
       const requested = input.workspaceId
       if (requested && !(yield* workspaces.isEditor(userId, requested))) {
-        return yield* Effect.fail(new NotWorkspaceEditor('add'))
+        return yield* Effect.fail(NotWorkspaceEditor.of('add'))
       }
       const workspaceId = requested ?? (yield* workspaces.ensureDefault(userId))
       const [inserted] = yield* db.transaction(() =>
@@ -136,7 +136,7 @@ const make = Effect.gen(function* makeConnections() {
             return null
           }
           if (!(yield* workspaces.isEditor(userId, input.workspaceId))) {
-            return yield* Effect.fail(new NotWorkspaceEditor('move'))
+            return yield* Effect.fail(NotWorkspaceEditor.of('move'))
           }
           const from = yield* keys.getLocked(found.workspaceId)
           const to = yield* keys.getLocked(input.workspaceId)
@@ -213,7 +213,7 @@ const make = Effect.gen(function* makeConnections() {
           and(where, inMemberWorkspace(userId)(connections))
         )
       ) {
-        return yield* Effect.fail(new NotWorkspaceEditor('remove'))
+        return yield* Effect.fail(NotWorkspaceEditor.of('remove'))
       }
       yield* Effect.sync(() => {
         connectionEvents.publish(userId, { key: id, type: 'delete' })
