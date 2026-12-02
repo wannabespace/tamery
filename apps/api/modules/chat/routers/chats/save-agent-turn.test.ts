@@ -21,11 +21,13 @@ mock.module('../../publishers', () => ({
   chatsPublisher: {},
 }))
 
+const { ChatStream } = await import('@tamery/ai/features')
 const { ChatPersist } = await import('../../persist')
 const { ChatSession } = await import('../../session')
 const { saveAgentTurn } = await import('./save-agent-turn')
 
 const writes: unknown[] = []
+let claimed = true
 const recordStatus = mock(() => Effect.void)
 const services = await ManagedRuntime.make(
   Layer.mergeAll(
@@ -50,6 +52,10 @@ const services = await ManagedRuntime.make(
     } as never),
     Layer.succeed(ChatSession, { ensureChat: () => Effect.void } as never),
     Layer.succeed(AiProviders, { recordStatus } as never),
+    Layer.succeed(ChatStream, {
+      begin: () =>
+        Effect.sync(() => (claimed ? { release: Effect.void } : null)),
+    } as never),
     permissions.layer({ ai: { chat: { use: true } } } as never)
   )
 ).context()
@@ -224,4 +230,13 @@ test('a failed agent with a status Tamery does not know is refused', async () =>
       },
     ])
   ).rejects.toMatchObject({ code: 'BAD_REQUEST' })
+})
+
+test('an agent turn saved while the server answers the chat is refused and writes nothing', async () => {
+  writes.length = 0
+  claimed = false
+
+  await expect(save([asked])).rejects.toMatchObject({ code: 'CONFLICT' })
+  expect(writes).toEqual([])
+  claimed = true
 })
