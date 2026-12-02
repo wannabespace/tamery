@@ -207,6 +207,12 @@ test('waiting returns the answer once the other chat finishes', async () => {
   })
 })
 
+const answerOf = (text: string) => ({
+  id: text,
+  parts: [{ type: 'step-start' }, { text, type: 'text' }],
+  role: 'assistant',
+})
+
 test("another sender's turn in the same chat never answers this one", async () => {
   const reply = send('target', { wait: true })
   await Promise.resolve()
@@ -217,22 +223,17 @@ test("another sender's turn in the same chat never answers this one", async () =
     parts: [{ text: 'Count refunds', type: 'text' }],
     role: 'user',
   }
-  const answer = (text: string) => ({
-    id: text,
-    parts: [{ type: 'step-start' }, { text, type: 'text' }],
-    role: 'assistant',
+  finish?.({
+    isAbort: false,
+    isError: false,
+    message: answerOf('3 refunds'),
+    messages: [...mine, theirs, answerOf('3 refunds')],
   })
   finish?.({
     isAbort: false,
     isError: false,
-    message: answer('3 refunds'),
-    messages: [...mine, theirs, answer('3 refunds')],
-  })
-  finish?.({
-    isAbort: false,
-    isError: false,
-    message: answer('42 invoices'),
-    messages: [...mine, answer('42 invoices')],
+    message: answerOf('42 invoices'),
+    messages: [...mine, answerOf('42 invoices')],
   })
   expect(await reply).toMatchObject({ answer: '42 invoices', status: 'done' })
 })

@@ -45,7 +45,6 @@ export const compact = orpc
     return Option.exists(
       next,
       (compacted) =>
-        !!compacted &&
-        compacted.throughMessageId !== previous?.throughMessageId
+        !!compacted && compacted.throughMessageId !== previous?.throughMessageId
     )
   })

@@ -7,7 +7,9 @@ const judge = mock()
 const prepareWrite = mock(() => Effect.succeed({}))
 const write = mock(() => Effect.void)
 
-mock.module('~/core/agent/database', () => ({ agentDatabase: { prepareWrite } }))
+mock.module('~/core/agent/database', () => ({
+  agentDatabase: { prepareWrite },
+}))
 mock.module('~/lib/api', () => ({
   api: { ai: { judgeStatement: () => Effect.sync(judge) } },
 }))
@@ -54,8 +56,8 @@ test('Auto still claims a statement without one', async () => {
 
 test('Auto never runs a change it could not prepare, even when a later prepare succeeds', async () => {
   claim.mockClear()
-  prepareWrite.mockImplementationOnce(() =>
-    Effect.fail(new Error('The keychain is locked.')) as never
+  prepareWrite.mockImplementationOnce(
+    () => Effect.fail(new Error('The keychain is locked.')) as never
   )
 
   await approve('locked', 'UPDATE payments SET paid = true WHERE id = 7')

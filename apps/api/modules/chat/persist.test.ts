@@ -267,7 +267,9 @@ const loadStored = (rows: object[], compaction: object | null) => {
 }
 
 test('rows stored before a value was saved reach the model without it, and calls keep their input', async () => {
-  const input = { statement: "select * from cards where number = '4111111111111111'" }
+  const input = {
+    statement: "select * from cards where number = '4111111111111111'",
+  }
   const runtime = loadStored(
     [
       storedRow({
@@ -278,7 +280,12 @@ test('rows stored before a value was saved reach the model without it, and calls
         type: 'data-sql',
       }),
       storedRow(
-        { ...call, input, output: [['4111111111111111']], state: 'output-available' },
+        {
+          ...call,
+          input,
+          output: [['4111111111111111']],
+          state: 'output-available',
+        },
         1
       ),
       storedRow({ text: 'The card is 4111111111111111.', type: 'text' }, 2),
@@ -317,5 +324,8 @@ test('a summary written before a value was saved reaches the model without it', 
         compaction.get({ chatId: 'chat', userId: 'user' })
       )
     )
-  ).toEqual({ summary: 'The user paid with [safe:Card].', throughMessageId: 'old' })
+  ).toEqual({
+    summary: 'The user paid with [safe:Card].',
+    throughMessageId: 'old',
+  })
 })

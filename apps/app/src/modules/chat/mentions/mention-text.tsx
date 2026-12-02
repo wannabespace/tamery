@@ -157,9 +157,7 @@ const getChip = (part: AppUIMessage['parts'][number]) => {
 const messageMentions = (message: AppUIMessage): Mention[] =>
   message.parts.flatMap((part) => {
     const chip = getChip(part)
-    return chip
-      ? (getLabels(part) ?? []).map((label) => ({ chip, label }))
-      : []
+    return chip ? (getLabels(part) ?? []).map((label) => ({ chip, label })) : []
   })
 
 export const MentionText = ({

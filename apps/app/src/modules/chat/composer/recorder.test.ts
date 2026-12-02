@@ -156,11 +156,9 @@ test('a start counts only once the recording runs', async () => {
 
 test('a recorder that fails to start releases the microphone and allows a new start', async () => {
   const { onRecording, recorder } = setup()
-  globalThis.MediaRecorder = class {
-    constructor() {
-      throw new DOMException('', 'NotSupportedError')
-    }
-  } as unknown as typeof MediaRecorder
+  globalThis.MediaRecorder = mock(() => {
+    throw new DOMException('', 'NotSupportedError')
+  }) as unknown as typeof MediaRecorder
   recorder.toggle()
   resolveStream()
   await flush()

@@ -56,7 +56,7 @@ export const createRecorder = ({
       }),
       (stream) =>
         session === current
-          ? Effect.callback<void, unknown>((resume) => {
+          ? Effect.callback<null>((resume) => {
               const media = new MediaRecorder(stream)
               const chunks: Blob[] = []
               const limit = setTimeout(
@@ -73,14 +73,14 @@ export const createRecorder = ({
                 if (current.kept) {
                   onRecorded(new Blob(chunks, { type: media.mimeType }))
                 }
-                resume(Effect.void)
+                resume(Effect.succeed(null))
               })
               media.start()
               current.media = media
               onRecording(true)
               onStart?.()
             })
-          : Effect.void,
+          : Effect.succeed(null),
       (stream) =>
         Effect.sync(() => {
           for (const track of stream.getTracks()) {
