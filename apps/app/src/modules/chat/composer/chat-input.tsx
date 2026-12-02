@@ -1,24 +1,19 @@
-import {
-  ArrowUp02Icon,
-  PlusSignIcon,
-  StopIcon,
-} from '@hugeicons/core-free-icons'
+import { PlusSignIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { CHAT_LIMITS } from '@tamery/ai/limits'
 import { AttachmentGroup } from '@tamery/ui/components/attachment'
 import { Badge } from '@tamery/ui/components/badge'
-import { EnterIcon } from '@tamery/ui/components/custom/shortcuts'
 import {
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
 } from '@tamery/ui/components/input-group'
-import { Kbd } from '@tamery/ui/components/kbd'
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from '@tamery/ui/components/tooltip'
+import { cn } from '@tamery/ui/lib/utils'
 import type { FileUIPart } from 'ai'
 import type { editor } from 'monaco-editor'
 import type { ComponentRef, ReactNode } from 'react'
@@ -26,7 +21,6 @@ import { useEffect, useRef, useState } from 'react'
 import { useSubscription } from 'seitu/react'
 
 import { useTabContext } from '~/core/connection/route'
-import { ShortcutKbd } from '~/core/keyboard/shortcut-kbd'
 import { getQueryLanguage } from '~/core/runtime/language'
 import { posthog } from '~/lib/posthog'
 import { RunnerAlertDialog } from '~/modules/runner/components/runner-alert-dialog'
@@ -50,48 +44,20 @@ import { getSlashCommand } from '../mentions/slash-commands'
 import { ModelPicker } from '../model/model-picker'
 import {
   chatDraftsValue,
+  chatDraftWrites,
   chatFilesStore,
   composerFocusRequestStore,
-  setChatDraft,
 } from '../stores'
 import { AttachmentChip } from './attachment-chip'
 import { ATTACHMENT_ACCEPT, readAttachments } from './attachments'
+import { ComposerNoticeAlert } from './composer-notice'
 import { useDictation } from './dictation'
 import { DictationButton } from './dictation-button'
+import type { ComposerNotice } from './recorder'
+import { SendButton } from './send-button'
 import { SqlComposer } from './sql-composer'
 import { getStatement } from './sql-run'
 import { useTypeToFocus } from './use-type-to-focus'
-
-const getSendLabel = ({
-  isSql,
-  isWorking,
-  sendsNow,
-  showStop,
-}: {
-  isSql: boolean
-  isWorking: boolean
-  sendsNow: boolean
-  showStop: boolean
-}) => {
-  if (showStop) {
-    return 'Stop generating'
-  }
-  if (sendsNow) {
-    return 'Send now'
-  }
-  if (isWorking) {
-    return 'Queue message'
-  }
-  return isSql ? 'Run SQL' : 'Send message'
-}
-
-const getPlaceholder = ({
-  isRecording,
-  suggestion,
-}: {
-  isRecording: boolean
-  suggestion: string | undefined
-}) => (isRecording ? 'Listening…' : (suggestion ?? CHAT_PLACEHOLDER))
 
 export const ChatInput = ({
   canInterrupt = true,
@@ -130,6 +96,8 @@ export const ChatInput = ({
   const isSql = statement !== null
   const filesStore = chatFilesStore(chatId)
   const files = useSubscription(filesStore)
+  const [notice, setNotice] = useState<ComposerNotice | null>(null)
+  const [isDropping, setIsDropping] = useState(false)
   const formRef = useRef<HTMLFormElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const sqlEditorRef = useRef<editor.IStandaloneCodeEditor>(null)
@@ -146,11 +114,17 @@ export const ChatInput = ({
     textareaRef,
     value: isSql ? '' : text,
   })
-  const dictation = useDictation((words) => {
-    setText((current) =>
-      current.trim() ? `${current.trimEnd()} ${words}` : words
-    )
-    textareaRef.current?.focus()
+  const dictation = useDictation({
+    onFailed: setNotice,
+    onText: (words) => {
+      setText((current) => {
+        if (current.startsWith('!')) {
+          return current
+        }
+        return current.trim() ? `${current.trimEnd()} ${words}` : words
+      })
+      textareaRef.current?.focus()
+    },
   })
 
   useTypeToFocus({
@@ -164,8 +138,10 @@ export const ChatInput = ({
   useEffect(releaseStandIn, [])
 
   useEffect(() => {
-    setChatDraft(chatId, connectionResource.id, text)
+    chatDraftWrites.schedule(chatId, connectionResource.id, text)
   }, [chatId, connectionResource.id, text])
+
+  useEffect(() => () => chatDraftWrites.flush(chatId), [chatId])
 
   useEffect(() => {
     const textarea = textareaRef.current
@@ -189,7 +165,8 @@ export const ChatInput = ({
   }, [focusRequest, isActive, isSql])
 
   const attach = async (picked: File[]) => {
-    const parts = await readAttachments(picked, files.length)
+    const { parts, problem } = await readAttachments(picked, files.length)
+    setNotice(problem ? { title: problem } : null)
     if (parts.length > 0) {
       posthog.capture('ai_chat_attachment_added', {
         count: parts.length,
@@ -206,9 +183,7 @@ export const ChatInput = ({
     (isSql ? !!statement : !!text.trim() || files.length > 0) &&
     isOnline &&
     !isDictating
-  const showStop = isWorking && !canSend
   const sendsNow = isWorking && canInterrupt
-  const sendLabel = getSendLabel({ isSql, isWorking, sendsNow, showStop })
   const submit = (now = false) => {
     const command = isSql ? null : getSlashCommand(text)
     if (command) {
@@ -228,6 +203,7 @@ export const ChatInput = ({
       }
       menu.reset()
       setText('')
+      setNotice(null)
     }
     const keywords = isSql
       ? getQueryLanguage(dialect).destructive(statement)
@@ -240,15 +216,49 @@ export const ChatInput = ({
   }
 
   return (
+    // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- a file drop target; + and paste attach by keyboard
     <form
       ref={formRef}
-      className={CHAT_COMPOSER_FORM}
+      data-dropping={isDropping || undefined}
+      className={cn(
+        CHAT_COMPOSER_FORM,
+        'data-dropping:[&_[data-slot=input-group]]:focus-ring'
+      )}
       onSubmit={(event) => {
         event.preventDefault()
         submit()
       }}
+      onDragOver={(event) => {
+        if (!isSql && event.dataTransfer.types.includes('Files')) {
+          event.preventDefault()
+          setIsDropping(true)
+        }
+      }}
+      onDragLeave={(event) => {
+        if (
+          !(
+            event.relatedTarget instanceof Node &&
+            event.currentTarget.contains(event.relatedTarget)
+          )
+        ) {
+          setIsDropping(false)
+        }
+      }}
+      onDrop={(event) => {
+        setIsDropping(false)
+        if (!isSql && event.dataTransfer.files.length > 0) {
+          event.preventDefault()
+          void attach([...event.dataTransfer.files])
+        }
+      }}
     >
       <PromptMenu menu={menu} />
+      {notice && (
+        <ComposerNoticeAlert
+          notice={notice}
+          onDismiss={() => setNotice(null)}
+        />
+      )}
       <InputGroup variant="composer">
         {isSql && (
           <InputGroupAddon align="block-start">
@@ -295,10 +305,11 @@ export const ChatInput = ({
                 aria-autocomplete="list"
                 aria-controls={menu.listId}
                 aria-expanded={menu.isOpen}
-                placeholder={getPlaceholder({
-                  isRecording: dictation.isRecording,
-                  suggestion,
-                })}
+                placeholder={
+                  dictation.isRecording
+                    ? 'Listening…'
+                    : (suggestion ?? CHAT_PLACEHOLDER)
+                }
                 value={text}
                 onChange={(event) => {
                   if (event.target.value.startsWith('!')) {
@@ -313,17 +324,6 @@ export const ChatInput = ({
                   }
                 }}
                 onSelect={(event) => menu.onSelect(event)}
-                onDragOver={(event) => {
-                  if (event.dataTransfer.types.includes('Files')) {
-                    event.preventDefault()
-                  }
-                }}
-                onDrop={(event) => {
-                  if (event.dataTransfer.files.length > 0) {
-                    event.preventDefault()
-                    void attach([...event.dataTransfer.files])
-                  }
-                }}
                 onPaste={(event) => {
                   if (event.clipboardData.files.length > 0) {
                     event.preventDefault()
@@ -334,7 +334,7 @@ export const ChatInput = ({
                   if (menu.onKeyDown(event)) {
                     return
                   }
-                  if (event.key === 'Escape' && dictation.isRecording) {
+                  if (event.key === 'Escape' && isDictating) {
                     event.preventDefault()
                     dictation.cancel()
                   } else if (
@@ -393,43 +393,14 @@ export const ChatInput = ({
               {!isSql && (
                 <DictationButton dictation={dictation} hasShortcut={isActive} />
               )}
-              <Tooltip
-                shortcut={
-                  canSend &&
-                  (sendsNow ? (
-                    <ShortcutKbd shortcut="chatSendNow" />
-                  ) : (
-                    <Kbd>
-                      <EnterIcon />
-                    </Kbd>
-                  ))
-                }
-              >
-                <TooltipTrigger
-                  render={
-                    <InputGroupButton
-                      size="icon-round"
-                      variant="default"
-                      aria-label={sendLabel}
-                      {...(showStop
-                        ? { onClick: onStop }
-                        : {
-                            disabled: !canSend,
-                            onClick: (event) => {
-                              event.preventDefault()
-                              submit(sendsNow)
-                            },
-                          })}
-                    />
-                  }
-                >
-                  <HugeiconsIcon
-                    icon={showStop ? StopIcon : ArrowUp02Icon}
-                    strokeWidth={2}
-                  />
-                </TooltipTrigger>
-                <TooltipContent side="top">{sendLabel}</TooltipContent>
-              </Tooltip>
+              <SendButton
+                canSend={canSend}
+                isSql={isSql}
+                isWorking={isWorking}
+                sendsNow={sendsNow}
+                onSend={() => submit(sendsNow)}
+                onStop={onStop}
+              />
             </div>
           </div>
         </InputGroupAddon>

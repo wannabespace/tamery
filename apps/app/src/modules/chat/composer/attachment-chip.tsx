@@ -47,7 +47,7 @@ const useFile = (url: string, chip: RefObject<HTMLDivElement | null>) => {
             return { size: blob.size, url: URL.createObjectURL(blob) }
           }
         : skipToken,
-    queryKey: ['chat-attachment', url],
+    queryKey: ['chat-attachment', ref],
     staleTime: Infinity,
     throwOnError: false,
   })
@@ -68,14 +68,14 @@ export const AttachmentChip = ({
   const { file, status } = useFile(part.url, chip)
   const isImage = part.mediaType.startsWith('image/')
   const open = () => {
+    if (!file) {
+      return
+    }
     posthog.capture('ai_chat_attachment_opened', {
       kind: isImage ? 'image' : 'pdf',
     })
     if (isImage) {
       setIsViewing(true)
-      return
-    }
-    if (!file) {
       return
     }
     // WARN(engine): The desktop app refuses new windows, so a PDF downloads instead.

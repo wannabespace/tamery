@@ -1,6 +1,10 @@
 import { DICTATION } from '@tamery/ai/limits'
 import { Cause, Effect } from 'effect'
-import { toast } from 'sonner'
+
+export interface ComposerNotice {
+  description?: string
+  title: string
+}
 
 interface Session {
   kept: boolean
@@ -13,24 +17,23 @@ const stopRecording = (media: MediaRecorder) => {
   }
 }
 
-const toastUnusable = (error: unknown) =>
-  Effect.sync(() => {
-    const isMissing =
-      error instanceof DOMException && error.name === 'NotFoundError'
-    toast.error(
-      isMissing ? 'No microphone found' : "Tamery can't use the microphone",
-      {
-        description: isMissing
-          ? 'Connect a microphone, then try again.'
-          : 'Allow microphone access for Tamery, then try again.',
+const getUnusable = (error: unknown): ComposerNotice =>
+  error instanceof DOMException && error.name === 'NotFoundError'
+    ? {
+        description: 'Connect a microphone, then try again.',
+        title: 'No microphone found',
       }
-    )
-  })
+    : {
+        description: 'Allow microphone access for Tamery, then try again.',
+        title: "Tamery can't use the microphone",
+      }
 
 export const createRecorder = ({
+  onFailed,
   onRecorded,
   onRecording,
 }: {
+  onFailed: (notice: ComposerNotice) => void
   onRecorded: (recording: Blob) => void
   onRecording: (isRecording: boolean) => void
 }) => {
@@ -39,8 +42,9 @@ export const createRecorder = ({
   const stop = () => {
     if (session?.media) {
       stopRecording(session.media)
-    } else {
+    } else if (session) {
       session = null
+      onRecording(false)
     }
   }
 
@@ -77,7 +81,6 @@ export const createRecorder = ({
               })
               media.start()
               current.media = media
-              onRecording(true)
               onStart?.()
             })
           : Effect.succeed(null),
@@ -88,12 +91,15 @@ export const createRecorder = ({
           }
         })
     ).pipe(
-      Effect.catchCause((cause) => {
-        if (session === current) {
-          session = null
-        }
-        return toastUnusable(Cause.squash(cause))
-      })
+      Effect.catchCause((cause) =>
+        Effect.sync(() => {
+          if (session === current) {
+            session = null
+            onRecording(false)
+            onFailed(getUnusable(Cause.squash(cause)))
+          }
+        })
+      )
     )
   })
 
@@ -107,12 +113,12 @@ export const createRecorder = ({
     toggle: (onStart?: () => void) => {
       if (session) {
         stop()
-        return false
+        return
       }
       const current: Session = { kept: true, media: null }
       session = current
+      onRecording(true)
       void Effect.runPromise(start(current, onStart))
-      return true
     },
   }
 }

@@ -16,13 +16,11 @@ import { renameChat } from './rename-chat'
 
 const FORM_ID = 'rename-chat-form'
 
-const schema = z
-  .custom<{ title: string }>()
-  .and(
-    z.object({
-      title: z.string().regex(/\S/u, { error: 'Give the chat a name.' }),
-    })
-  )
+const schema = z.custom<{ title: string }>().and(
+  z.object({
+    title: z.string().regex(/\S/u, { error: 'Give the chat a name.' }),
+  })
+)
 
 const RenameChatForm = ({
   chat,
