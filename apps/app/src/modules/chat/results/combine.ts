@@ -13,6 +13,18 @@ import { findChatResult } from './chat-results'
 
 let loading: Promise<SQLiteAPI> | null = null
 
+const TIME_LIMIT = 5000
+
+const loadSqlite = async () => {
+  loading ??= SQLiteESMFactory().then((module) => SQLite.Factory(module))
+  try {
+    return await loading
+  } catch (error) {
+    loading = null
+    throw error
+  }
+}
+
 type SQLiteAPI = ReturnType<typeof SQLite.Factory>
 
 const toSqliteValue = (value: unknown) => {
@@ -33,8 +45,7 @@ export const combineResults = async (
   messages: AppUIMessage[],
   { inputs, statement }: ChatTools['combine']['input']
 ) => {
-  loading ??= SQLiteESMFactory().then((module) => SQLite.Factory(module))
-  const sqlite3 = await loading
+  const sqlite3 = await loadSqlite()
   const db = await sqlite3.open_v2(':memory:')
   try {
     for (const { name, toolCallId } of inputs) {
@@ -59,12 +70,40 @@ export const combineResults = async (
         }
       }
     }
-    const rows: unknown[][] = []
+    const deadline = Date.now() + TIME_LIMIT
+    // WARN(engine): The synchronous build never yields, so only SQLite's own progress check can stop a runaway statement.
+    sqlite3.progress_handler(
+      db,
+      1000,
+      () => Number(Date.now() > deadline),
+      null
+    )
+    let rows: unknown[][] = []
     let columns: string[] = []
-    await sqlite3.exec(db, statement, (row, names) => {
-      columns = names
-      rows.push(row)
-    })
+    try {
+      for await (const prepared of sqlite3.statements(db, statement)) {
+        const read: unknown[][] = []
+        while (
+          read.length <= MCP_MAX_ROWS &&
+          // oxlint-disable-next-line no-await-in-loop -- one row at a time, so a huge result stops at the cap
+          (await sqlite3.step(prepared)) === SQLite.SQLITE_ROW
+        ) {
+          read.push(sqlite3.row(prepared))
+        }
+        if (sqlite3.column_count(prepared) > 0) {
+          columns = sqlite3.column_names(prepared)
+          rows = read
+        }
+      }
+    } catch (error) {
+      if (Date.now() > deadline) {
+        throw new Error(
+          `The statement ran longer than ${TIME_LIMIT / 1000} seconds. Combine fewer rows or simplify it.`,
+          { cause: error }
+        )
+      }
+      throw error
+    }
     return toToolOutput([
       {
         affectedRows: null,

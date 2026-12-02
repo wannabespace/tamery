@@ -19,7 +19,7 @@ import { history } from '~/lib/last-location'
 import { posthog } from '~/lib/posthog'
 
 import { ToolCardHeader } from '../tools/tool-card'
-import { ResultGrid } from './statement-card'
+import { ResultGrid } from './result-grid'
 
 const PEEK_ROWS = 8
 

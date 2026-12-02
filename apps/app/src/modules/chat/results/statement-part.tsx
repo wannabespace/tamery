@@ -1,5 +1,6 @@
 import type { ChatDataParts, ChatTools } from '@tamery/ai/tools'
 import { Button } from '@tamery/ui/components/button'
+import { eq, useLiveQuery } from '@tanstack/react-db'
 import { useSubscription } from 'seitu/react'
 
 import { safeRuns } from '~/core/agent/safe-runs'
@@ -14,7 +15,14 @@ import { StatementCard, summarize } from './statement-card'
 
 const usePartSource = (connectionId: string | undefined): StatementSource => {
   const { connectionsCollection } = useCollections()
-  const connection = connectionId && connectionsCollection.get(connectionId)
+  const { data: connection } = useLiveQuery(
+    (q) =>
+      q
+        .from({ row: connectionsCollection })
+        .where(({ row }) => eq(row.id, connectionId))
+        .findOne(),
+    [connectionId]
+  )
   return connection ? { connection, kind: 'connection' } : { kind: 'missing' }
 }
 
@@ -22,14 +30,18 @@ const usePartTarget = <T extends ChatTools['query']['input']>(
   input: T | undefined
 ) => {
   const { connectionStringsCollection } = useCollections()
+  const { data: connectionString } = useLiveQuery(
+    (q) =>
+      q
+        .from({ row: connectionStringsCollection })
+        .where(({ row }) => eq(row.connectionId, input?.connectionId))
+        .findOne(),
+    [input?.connectionId]
+  )
   return (
     input && {
       ...input,
-      resource:
-        input.resource ??
-        connectionStringsCollection.get(input.connectionId)
-          ?.defaultResourceName ??
-        null,
+      resource: input.resource ?? connectionString?.defaultResourceName ?? null,
     }
   )
 }
@@ -48,7 +60,6 @@ export const ExplainPlan = ({
       sets={sets}
       source={source}
       statement={input.statement}
-      status={null}
       target={target}
     />
   )
@@ -62,7 +73,7 @@ export const SqlRunCard = ({ data }: { data: ChatDataParts['sql'] }) => {
       error={data.error ? safeRuns.shownError(data, data.error) : undefined}
       source={source}
       statement={data.statement}
-      sets={(data.output && safeRuns.shown(data)) ?? data.output ?? undefined}
+      sets={data.output ? (safeRuns.shown(data) ?? data.output) : undefined}
       status={
         <span className={data.error ? 'text-destructive' : undefined}>
           {data.output ? `You ran · ${summarize(data.output)}` : 'Failed'}
