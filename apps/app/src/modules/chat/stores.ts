@@ -1,6 +1,7 @@
 import type { ChatEffort } from '@tamery/ai/models/settings'
 import { AUTO_MODEL, chatEffort } from '@tamery/ai/models/settings'
 import type { ChatTools } from '@tamery/ai/tools'
+import { omit } from '@tamery/shared/utils'
 import type { FileUIPart } from 'ai'
 import { Schema } from 'effect'
 import { memoize } from 'memoza'
@@ -142,6 +143,18 @@ export const modelPickerOpenStore = memoize((_chatId: string) =>
 )
 
 export const composerFocusRequestStore = createStore(0)
+
+export const skippedRunsStore = createStore<
+  Record<string, 'queued' | 'running'>
+>({})
+
+export const setSkippedRun = (
+  toolCallId: string,
+  state: 'queued' | 'running' | null
+) =>
+  skippedRunsStore.set((runs) =>
+    state ? { ...runs, [toolCallId]: state } : omit(runs, [toolCallId])
+  )
 
 export interface QueuedMessage {
   files: FileUIPart[]

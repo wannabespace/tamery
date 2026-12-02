@@ -29,7 +29,12 @@ mock.module('../stores', () => ({ approvalModeValue: { get: () => 'auto' } }))
 const skip = mock(() => Effect.void)
 const write = mock(() => Effect.void)
 mock.module('../tools/chat-tools', () => ({
-  chatToolRuns: { signal: () => new AbortController().signal, skip, write },
+  chatToolRuns: {
+    isStopped: () => false,
+    signal: () => new AbortController().signal,
+    skip,
+    write,
+  },
 }))
 mock.module('../tools/tool-call-claim', () => ({
   toolCallClaims: { claim, isDecided: () => false },

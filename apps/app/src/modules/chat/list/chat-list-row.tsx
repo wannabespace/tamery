@@ -13,12 +13,12 @@ import {
 } from '@tamery/ui/components/sidebar'
 import { Spinner } from '@tamery/ui/components/spinner'
 import { cn } from '@tamery/ui/lib/utils'
-import { useSyncExternalStore } from 'react'
 
 import { AppContextMenu, AppMenuButton } from '~/components/app-context-menu'
 import type { AppMenuNode } from '~/components/app-menu'
 import { useConnectionContext } from '~/core/connection/route'
 
+import { useLiveStatus } from '../chat-links/use-live-status'
 import { openChat } from '../open-chat'
 import { getChatInstance } from '../session/chat-instance'
 import { chatActions } from './chat-actions'
@@ -47,11 +47,9 @@ export interface ChatRow {
   title: string
 }
 
-const useLiveStatus = (chatId: string, connectionResourceId: string) => {
-  const chat = getChatInstance({ chatId, connectionResourceId })
-  const status = useSyncExternalStore(
-    chat['~registerStatusCallback'],
-    () => chat.status
+const useRowStatus = (chatId: string, connectionResourceId: string) => {
+  const status = useLiveStatus(
+    getChatInstance({ chatId, connectionResourceId })
   )
   if (status === 'submitted' || status === 'streaming') {
     return 'working'
@@ -77,7 +75,7 @@ export const ChatListRow = ({
   search: string
 }) => {
   const { connectionResource } = useConnectionContext()
-  const status = useLiveStatus(row.id, connectionResource.id) ?? row.status
+  const status = useRowStatus(row.id, connectionResource.id) ?? row.status
 
   const items: AppMenuNode[] = [
     ...(row.isDraft

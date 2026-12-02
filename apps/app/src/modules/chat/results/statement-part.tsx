@@ -1,11 +1,14 @@
 import type { ChatDataParts, ChatTools } from '@tamery/ai/tools'
 import { Button } from '@tamery/ui/components/button'
+import { Spinner } from '@tamery/ui/components/spinner'
+import { useQuery } from '@tanstack/react-query'
 import { useSubscription } from 'seitu/react'
 
 import { safeRuns } from '~/core/agent/safe-runs'
 import { useCollections } from '~/core/collections'
 
-import { WriteApproval } from '../approval/write-approval'
+import { preparedWriteQuery, WriteApproval } from '../approval/write-approval'
+import { skippedRunsStore } from '../stores'
 import type { ChatToolPart, ToolPartActions } from '../tools/chat-tool-types'
 import { decidedElsewhereStore } from '../tools/tool-call-claim'
 import { getStatus, isAnsweredByApp, isSkipped } from '../tools/tool-status'
@@ -81,23 +84,31 @@ const SkippedRun = ({
   input: ChatTools['execute']['input']
   skipped: NonNullable<ToolPartActions['skipped']>
   toolCallId: string
-}) =>
-  skipped.ran.has(toolCallId) ? (
-    <span className="text-muted-foreground">You ran it</span>
-  ) : (
+}) => {
+  const { data: write } = useQuery(preparedWriteQuery(input, toolCallId))
+  const run = useSubscription(skippedRunsStore, {
+    selector: (runs) => runs[toolCallId] ?? null,
+  })
+  if (skipped.ran.has(toolCallId)) {
+    return <span className="text-muted-foreground">You ran it</span>
+  }
+  return (
     <>
       <span className="text-muted-foreground truncate">
         Skipped: Auto runs only a change it is sure you asked for
       </span>
       <Button
         size="xs"
-        variant="default"
+        variant={write?.kind === 'destructive' ? 'destructive' : 'default'}
+        disabled={run !== null}
         onClick={() => skipped.run(input, toolCallId)}
       >
-        Run
+        {run === 'running' && <Spinner />}
+        {run === 'queued' ? 'Queued' : 'Run'}
       </Button>
     </>
   )
+}
 
 export const StatementPart = ({
   actions,

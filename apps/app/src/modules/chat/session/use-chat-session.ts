@@ -25,23 +25,24 @@ import { runSql, getStatement } from '../composer/sql-run'
 import { getKeptParts, withoutRepicked } from '../mentions/mention-label'
 import type { PromptMention } from '../mentions/prompt-mentions'
 import type { QueuedMessage } from '../stores'
-import { chatQueueStore } from '../stores'
+import { chatQueueStore, setSkippedRun, skippedRunsStore } from '../stores'
 import { awaitsUser } from '../tools/chat-tool-types'
-import { chatToolRuns } from '../tools/chat-tools'
+import { chatToolRuns, stoppedChatsStore } from '../tools/chat-tools'
 import { getChatInstance } from './chat-instance'
 import { mentionPart, messageParts } from './message-parts'
 import { isTurnStopped } from './pending-calls'
+import { transcriptQuery } from './transcript-query'
 import { usePendingCalls } from './use-pending-calls'
 
 const isAnswering = (
   message: AppUIMessage | undefined,
   live: AppUIMessage[],
-  stoppedId: string | undefined,
+  isStopped: boolean,
   held: Record<string, unknown>
 ) =>
   message?.role === 'assistant' &&
   message.id === live.at(-1)?.id &&
-  message.id !== stoppedId &&
+  !isStopped &&
   message.parts.some(
     (part) =>
       isToolUIPart(part) &&
@@ -50,6 +51,24 @@ const isAnswering = (
           !awaitsUser(part) &&
           !held[part.toolCallId]))
   )
+
+const getAwaitedId = ({
+  isStopped,
+  lastMessage,
+  status,
+  unansweredId,
+}: {
+  isStopped: boolean
+  lastMessage: AppUIMessage | undefined
+  status: string
+  unansweredId: string | null
+}) =>
+  status === 'ready' &&
+  !isStopped &&
+  lastMessage?.role === 'user' &&
+  lastMessage.id !== unansweredId
+    ? lastMessage.id
+    : null
 
 const pausedBy = ({
   isStopped,
@@ -76,37 +95,18 @@ export const useChatSession = ({
   chatId: string
   connectionResourceId: string
 }) => {
-  const {
-    chatsCollection,
-    chatsMessagesCollection,
-    chatsMessagesPartsCollection,
-  } = useCollections()
+  const collections = useCollections()
   const { data: chatHistory } = useLiveSuspenseQuery({
     query: (q) =>
       q
-        .from({ chats: chatsCollection })
+        .from({ chats: collections.chatsCollection })
         .where(({ chats }) =>
           eq(chats.connectionResourceId, connectionResourceId)
         )
         .orderBy(({ chats }) => chats.createdAt, 'desc'),
   })
   const { data: transcriptRows } = useLiveSuspenseQuery({
-    query: (q) =>
-      q
-        .from({ messages: chatsMessagesCollection })
-        .innerJoin(
-          { parts: chatsMessagesPartsCollection },
-          ({ messages, parts }) => eq(parts.messageId, messages.id)
-        )
-        .where(({ messages }) => eq(messages.chatId, chatId))
-        .orderBy(({ messages }) => messages.createdAt, 'asc')
-        .select(({ messages, parts }) => ({
-          messageId: messages.id,
-          metadata: messages.metadata,
-          order: parts.order,
-          part: parts.part,
-          role: messages.role,
-        })),
+    query: transcriptQuery(collections, chatId),
   })
 
   const chat = chatHistory.find((row) => row.id === chatId)
@@ -137,19 +137,23 @@ export const useChatSession = ({
     ({ id }) => !replacedIds.includes(id)
   )
   const lastMessage = displayMessages.at(-1)
-  const isAwaitingAnswer =
-    !!chat && status === 'ready' && lastMessage?.role === 'user'
   const firstMessage = displayMessages.at(0)
   const lastAsked = displayMessages.findLast(
     (message) => message.role === 'user'
   )
 
-  const [stoppedId, setStoppedId] = useState<string>()
-  const isStopped = isTurnStopped(displayMessages, stoppedId)
+  const isHalted = useSubscription(stoppedChatsStore, {
+    selector: (chats) => !!chats[chatId],
+  })
+  const isStopped = isTurnStopped(displayMessages, isHalted)
+  // WARN(contract): `attachStream` yields nothing for a turn it will not run (stopped, taken by an agent, no payer), so that question is no longer awaited.
+  const [unansweredId, setUnansweredId] = useState<string | null>(null)
+  const awaitedId = chat
+    ? getAwaitedId({ isStopped, lastMessage, status, unansweredId })
+    : null
   // WARN(race): Nothing streams between answering a step's tool calls and the SDK sending them back; the queue would send mid-turn.
   const isContinuing =
-    lastMessage?.id !== stoppedId &&
-    lastAssistantMessageIsCompleteWithToolCalls({ messages })
+    !isStopped && lastAssistantMessageIsCompleteWithToolCalls({ messages })
   const pendingCalls = usePendingCalls({
     chat: instance,
     connectionResourceId,
@@ -159,20 +163,29 @@ export const useChatSession = ({
   })
   const isWorking =
     isStreaming ||
-    isAwaitingAnswer ||
+    awaitedId !== null ||
     isContinuing ||
-    isAnswering(lastMessage, messages, stoppedId, pendingCalls.held)
+    isAnswering(lastMessage, messages, isStopped, pendingCalls.held)
   const isWaitingOnUser =
     lastMessage?.role === 'assistant' &&
-    lastMessage.id !== stoppedId &&
+    !isStopped &&
     lastMessage.parts.some(awaitsUser)
   const queueStore = chatQueueStore(chatId)
   const queue = useSubscription(queueStore)
 
-  const halt = async () => {
+  // WARN(contract): The live copy wins over the synced one, so a resumed turn drops the stop its user message still carries.
+  const resume = () => {
+    chatToolRuns.proceed(chatId)
+    return displayMessages.map((message) =>
+      message === lastAsked
+        ? { ...message, metadata: omit(message.metadata ?? {}, ['stopped']) }
+        : message
+    )
+  }
+
+  const halt = () => {
     chatToolRuns.stop(chatId)
-    void orpc.ai.abortStream.call({ chatId })
-    await stop()
+    return Promise.allSettled([orpc.ai.abortStream.call({ chatId }), stop()])
   }
 
   const deliver = async ({
@@ -182,18 +195,25 @@ export const useChatSession = ({
     text,
   }: Omit<QueuedMessage, 'id'>) => {
     const statement = getStatement(text)
+    if (skipped) {
+      setSkippedRun(skipped.toolCallId, 'running')
+    }
     await sendMessage({
       id: v7(),
       parts: statement
         ? [
-            await runtime.runPromise(
-              runSql({
-                connectionResourceId,
-                signal: chatToolRuns.signal(chatId),
-                skipped,
-                statement,
-              })
-            ),
+            await runtime
+              .runPromise(
+                runSql({
+                  connectionResourceId,
+                  signal: chatToolRuns.signal(chatId),
+                  skipped,
+                  statement,
+                })
+              )
+              .finally(
+                () => skipped && setSkippedRun(skipped.toolCallId, null)
+              ),
           ]
         : await runtime.runPromise(messageParts(text, mentions, files)),
       role: 'user',
@@ -203,17 +223,40 @@ export const useChatSession = ({
   const enqueue = (message: Omit<QueuedMessage, 'id'>) =>
     queueStore.set((current) => [...current, { ...message, id: v7() }])
 
-  useEffect(() => {
-    if (isAwaitingAnswer) {
-      void resumeStream()
+  const sendNow = async (message: Omit<QueuedMessage, 'id'>) => {
+    if (isWorking) {
+      await halt()
     }
-  }, [isAwaitingAnswer, resumeStream])
+    await deliver(message)
+  }
+
+  const removeQueued = (id: string) => {
+    const removed = queueStore.get().find((item) => item.id === id)
+    queueStore.set((current) => current.filter((item) => item !== removed))
+    if (removed?.skipped) {
+      setSkippedRun(removed.skipped.toolCallId, null)
+    }
+    return removed ?? null
+  }
+
+  useEffect(() => {
+    if (awaitedId === null) {
+      return
+    }
+    void resumeStream().then(
+      () => instance.status === 'ready' && setUnansweredId(awaitedId)
+    )
+  }, [awaitedId, instance, resumeStream])
 
   const [next] = queue
   // WARN(race): Mentions are described before the status turns busy, so the next render would send a second queued message.
   const isFlushing = useRef(false)
   useEffect(() => {
-    if (!(isWorking || isWaitingOnUser) && next && !isFlushing.current) {
+    if (
+      !(isWorking || isWaitingOnUser || isStopped) &&
+      next &&
+      !isFlushing.current
+    ) {
       isFlushing.current = true
       queueStore.set((current) => current.filter(({ id }) => id !== next.id))
       void deliver(next).finally(() => {
@@ -235,7 +278,7 @@ export const useChatSession = ({
           chatToolRuns.reply({
             ...data,
             chat: instance,
-            transcript: displayMessages,
+            transcript: resume(),
           })
         ),
       auto: (data: {
@@ -266,7 +309,7 @@ export const useChatSession = ({
             connectionResourceId,
             input,
             toolCallId,
-            transcript: displayMessages,
+            transcript: resume(),
           })
         ),
     },
@@ -283,45 +326,8 @@ export const useChatSession = ({
       posthog.capture('ai_chat_message_edited')
       setReplacedIds(displayMessages.slice(index + 1).map(({ id }) => id))
       const kept = getKeptParts(original.parts, text)
-      const fresh = mentions.filter(
-        (mention) =>
-          !kept.some((part) => {
-            switch (mention.kind) {
-              case 'chat': {
-                return (
-                  part.type === 'data-chat' &&
-                  part.data.chatId === mention.chat.chatId
-                )
-              }
-              case 'connection': {
-                return (
-                  part.type === 'data-connection' &&
-                  part.data.connectionId === mention.connection.connectionId &&
-                  part.data.resource === mention.connection.resource
-                )
-              }
-              case 'skill': {
-                return (
-                  part.type === 'data-skill' &&
-                  part.data.name === mention.skill.name
-                )
-              }
-              case 'table': {
-                return (
-                  part.type === 'data-table' &&
-                  part.data.connectionId === mention.table.connectionId &&
-                  part.data.schema === mention.table.schema &&
-                  part.data.table === mention.table.table
-                )
-              }
-              default: {
-                return mention satisfies never
-              }
-            }
-          })
-      )
       const added = await runtime.runPromise(
-        Effect.forEach(fresh, mentionPart, { concurrency: 'unbounded' })
+        Effect.forEach(mentions, mentionPart, { concurrency: 'unbounded' })
       )
       // WARN(engine): `sendMessage` finds `messageId` only among live turns, and a chat reopened from the collections holds none.
       if (!instance.messages.some(({ id }) => id === messageId)) {
@@ -346,8 +352,7 @@ export const useChatSession = ({
     isWorking,
     messages: displayMessages,
     queue,
-    removeQueued: (id: string) =>
-      queueStore.set((current) => current.filter((item) => item.id !== id)),
+    removeQueued,
     resume: () => {
       posthog.capture('ai_chat_continued')
       void sendMessage({
@@ -357,13 +362,20 @@ export const useChatSession = ({
       })
     },
     retry: () => {
-      posthog.capture('ai_chat_retried')
+      const isContinuation = lastAssistantMessageIsCompleteWithToolCalls({
+        messages,
+      })
+      posthog.capture('ai_chat_retried', { continuation: isContinuation })
+      // WARN(contract): Regenerating a turn whose steps already ran (an `execute` included) would run them again.
+      if (isContinuation) {
+        void sendMessage()
+        return
+      }
       if (messages.length > 0) {
         void regenerate()
         return
       }
       if (lastAsked) {
-        // WARN(contract): The live copy wins over the synced one, so a kept stop would pause the new answer too.
         void sendMessage({
           ...lastAsked,
           metadata: omit(lastAsked.metadata ?? {}, ['stopped']),
@@ -392,15 +404,23 @@ export const useChatSession = ({
         enqueue({ files, mentions, text })
         return
       }
-      if (isWorking) {
-        await halt()
+      await sendNow({ files, mentions, text })
+    },
+    sendQueued: async (id: string) => {
+      const queued = removeQueued(id)
+      if (!queued) {
+        return
       }
-      await deliver({ files, mentions, text })
+      posthog.capture('ai_chat_queued_sent_now', { interrupted: isWorking })
+      await sendNow(queued)
     },
     runSkipped: (
       { statement, ...target }: ChatTools['execute']['input'],
       toolCallId: string
     ) => {
+      if (skippedRunsStore.get()[toolCallId]) {
+        return
+      }
       const message = {
         files: [],
         mentions: [],
@@ -408,6 +428,7 @@ export const useChatSession = ({
         text: `!${statement}`,
       }
       if (isWorking || isWaitingOnUser) {
+        setSkippedRun(toolCallId, 'queued')
         enqueue(message)
         return
       }
@@ -415,7 +436,6 @@ export const useChatSession = ({
     },
     stop: () => {
       posthog.capture('ai_chat_stopped')
-      setStoppedId(lastMessage?.id)
       void halt()
     },
     title: chat?.title || (firstMessage ? textFromMessage(firstMessage) : null),

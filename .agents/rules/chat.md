@@ -59,5 +59,5 @@
 ## Client
 
 - **The client never bundles the model list**: picks, recents and options are `series`, which the server resolves to the current id; the rest comes from `ai.models`.
-- One `Chat` per chat id outside React. Retry re-sends the last user message under its id (`regenerate()` throws on a reopened chat). Never use the SDK's `resume` option.
+- One `Chat` per chat id outside React. Retry re-sends the last user message under its id (`regenerate()` throws when reopened), or the continuation after tool outputs. Never use the SDK's `resume` option.
 - `todesktop.json` must keep `NSMicrophoneUsageDescription` (dictation) or macOS kills the app.

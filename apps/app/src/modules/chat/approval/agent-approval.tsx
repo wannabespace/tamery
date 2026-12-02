@@ -20,7 +20,6 @@ export const AgentApproval = ({
   return (
     <>
       <Button
-        autoFocus
         size="xs"
         variant="ghost-muted"
         disabled={isPending}

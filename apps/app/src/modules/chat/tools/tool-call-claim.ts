@@ -46,6 +46,21 @@ const requestClaim = (chatId: string, toolCallId: string, toolName: string) =>
     { context: { silent: true } }
   )
 
+export const onHeldCall = (
+  chat: Chat<AppUIMessage>,
+  listener: (message: AppUIMessage) => void
+) =>
+  heldToolCallsStore.subscribe((held) => {
+    const message = chat.lastMessage
+    if (
+      message?.parts.some(
+        (part) => isToolUIPart(part) && !!held[part.toolCallId]
+      )
+    ) {
+      listener(message)
+    }
+  })
+
 const hold = (toolCallId: string, reason: string) =>
   heldToolCallsStore.set((calls) => ({ ...calls, [toolCallId]: reason }))
 
@@ -163,7 +178,6 @@ export const toolCallClaims = {
     { toolCallId, toolName }: ClaimedCall,
     run: Effect.Effect<A, E, R>
   ) {
-    decided.add(toolCallId)
     return yield* Effect.raceFirst(
       run,
       Effect.sleep(RENEW_MS).pipe(

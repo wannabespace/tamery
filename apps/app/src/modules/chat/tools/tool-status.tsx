@@ -2,9 +2,8 @@ import { SKIPPED } from '@tamery/ai/tools'
 import { Button } from '@tamery/ui/components/button'
 
 import { useCollections } from '~/core/collections'
-import { posthog } from '~/lib/posthog'
 
-import { startNewChat } from '../open-chat'
+import { askToRun } from '../open-chat'
 import type { ChatToolPart } from './chat-tool-types'
 import { DECLINED, READ_ONLY } from './chat-tools'
 
@@ -28,9 +27,11 @@ export const isRunning = (part: ChatToolPart, isLive: boolean) =>
 const ReadOnly = ({
   connectionId,
   resource,
+  statement,
 }: {
   connectionId: string
   resource: string | null
+  statement: string
 }) => {
   const { connectionStringsCollection, connectionsResourcesCollection } =
     useCollections()
@@ -48,10 +49,7 @@ const ReadOnly = ({
         <Button
           size="xs"
           variant="ghost-muted"
-          onClick={() => {
-            posthog.capture('ai_chat_read_only_opened')
-            startNewChat(target.id)
-          }}
+          onClick={() => askToRun({ resourceId: target.id, statement })}
         >
           Open chat
         </Button>
@@ -66,6 +64,7 @@ export const getStatus = (part: ChatToolPart, isLive: boolean) => {
       <ReadOnly
         connectionId={part.input.connectionId}
         resource={part.input.resource}
+        statement={part.input.statement}
       />
     )
   }

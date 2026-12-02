@@ -173,13 +173,7 @@ export const ChatConversation = ({
                       icon={ArrowUp02Icon}
                       label="Send now"
                       onClick={() => {
-                        session.removeQueued(queued.id)
-                        void session.send(
-                          queued.text,
-                          queued.mentions,
-                          queued.files,
-                          true
-                        )
+                        void session.sendQueued(queued.id)
                       }}
                     />
                   )}

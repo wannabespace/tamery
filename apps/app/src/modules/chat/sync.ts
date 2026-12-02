@@ -20,13 +20,13 @@ export interface Chat extends BaseTable {
   title: string | null
 }
 
-export interface ChatMessage extends BaseTable {
+interface ChatMessage extends BaseTable {
   chatId: string
   role: AppUIMessage['role']
   metadata: NonNullable<AppUIMessage['metadata']> | null
 }
 
-export interface ChatMessagePart extends BaseTable {
+interface ChatMessagePart extends BaseTable {
   messageId: string
   order: number
   part: AppMessagePart

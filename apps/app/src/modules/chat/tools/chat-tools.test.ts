@@ -581,7 +581,7 @@ test('a reopened turn the user stopped never starts its pending reads', () => {
   expect(
     getPendingCalls({
       held: {},
-      isStopped: isTurnStopped(reopened, undefined),
+      isStopped: isTurnStopped(reopened, false),
       status: 'ready',
       transcript: reopened,
     }).orphaned
