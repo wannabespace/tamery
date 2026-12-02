@@ -1,24 +1,14 @@
-import '@orpc/effect/extensions/effect'
-import '@orpc/effect/extensions/schema'
 import { expect, mock, test } from 'bun:test'
 
-import { call, os } from '@orpc/server'
 import { ProviderFailure } from '@tamery/ai/errors'
 import { Effect, Layer, ManagedRuntime, Option, Redacted } from 'effect'
+
+import { CurrentSession, Payer } from '~/rpc/context'
 
 import { Attachments } from '../../attachments'
 import { ChatCompaction } from '../../compaction'
 import { ChatPersist } from '../../persist'
-
-const passThrough = os.middleware(({ next }) => next())
-mock.module('~/orpc', () => ({
-  aiPermissionsMiddleware: passThrough,
-  orpc: os.$context<{ user: { id: string } }>(),
-  paidAiMiddleware: passThrough,
-}))
-mock.module('~/orpc/permissions', () => ({
-  requirePermissionMiddleware: () => passThrough,
-}))
+import { compact } from './compact'
 
 const previous = { summary: 'earlier', throughMessageId: 'old' }
 const compactChat = mock()
@@ -33,31 +23,23 @@ const runtime = ManagedRuntime.make(
     } as never),
     Layer.succeed(ChatPersist, {
       loadMessages: () => Effect.succeed([{ id: 'message' }]),
-    } as never)
+    } as never),
+    Layer.succeed(Payer, {
+      answer: (
+        _scope: unknown,
+        attempt: (provider: unknown, telemetry: unknown) => unknown
+      ) =>
+        (attempt({ key: 'key' }, {}) as Effect.Effect<unknown>).pipe(
+          Effect.map(Option.some)
+        ),
+    } as never),
+    Layer.succeed(CurrentSession, { user: { id: 'member' } } as never)
   )
 )
 
-const { compact } = await import('./compact')
-
-const run = async () =>
-  call(
-    compact,
-    { chatId: '0190a000-0000-7000-8000-000000000001' },
-    {
-      context: {
-        'effect/context': await runtime.context(),
-        payer: {
-          answer: (
-            _scope: unknown,
-            attempt: (provider: unknown, telemetry: unknown) => unknown
-          ) =>
-            (attempt({ key: 'key' }, {}) as Effect.Effect<unknown>).pipe(
-              Effect.map(Option.some)
-            ),
-        },
-        user: { id: 'member' },
-      } as never,
-    }
+const run = () =>
+  runtime.runPromise(
+    compact({ chatId: '0190a000-0000-7000-8000-000000000001' })
   )
 
 test('answers true when it wrote a new summary', async () => {

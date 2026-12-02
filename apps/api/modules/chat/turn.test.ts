@@ -148,14 +148,14 @@ test('a turn that loses the claim writes and pays for nothing', async () => {
 test('a Tamery-paid turn past the streams at once gives the claim back before writing', async () => {
   streamFree = false
 
-  await expect(turn()).rejects.toMatchObject({ code: 'TOO_MANY_REQUESTS' })
+  await expect(turn()).rejects.toMatchObject({ _tag: 'PaidCallsBusy' })
   expect(release).toHaveBeenCalledTimes(1)
   expect(persistTurn).not.toHaveBeenCalled()
 })
 
 test('an own-key turn takes no Tamery stream', async () => {
   await expect(turn([openRouter])).rejects.toMatchObject({
-    code: 'MODEL_UNAVAILABLE',
+    _tag: 'ModelUnavailable',
   })
   expect(hold).not.toHaveBeenCalled()
   expect(persistTurn).toHaveBeenCalledTimes(1)
@@ -165,7 +165,7 @@ test('a busy Tamery stream leaves the turn to the next provider', async () => {
   streamFree = false
 
   await expect(turn([tamery, openRouter])).rejects.toMatchObject({
-    code: 'MODEL_UNAVAILABLE',
+    _tag: 'ModelUnavailable',
   })
   expect(hold).toHaveBeenCalledTimes(1)
   expect(releaseSlot).not.toHaveBeenCalled()
@@ -173,7 +173,7 @@ test('a busy Tamery stream leaves the turn to the next provider', async () => {
 })
 
 test('a setup that fails gives up the claim and the paid stream', async () => {
-  await expect(turn()).rejects.toMatchObject({ code: 'MODEL_UNAVAILABLE' })
+  await expect(turn()).rejects.toMatchObject({ _tag: 'ModelUnavailable' })
   expect(release).toHaveBeenCalledTimes(1)
   expect(releaseSlot).toHaveBeenCalledWith('user', 'turn')
   expect(start).not.toHaveBeenCalled()
@@ -199,7 +199,7 @@ test('Tamery answering first takes its paid slot even when another provider lead
   streamFree = false
 
   await expect(turn([openAi, tamery])).rejects.toMatchObject({
-    code: 'TOO_MANY_REQUESTS',
+    _tag: 'PaidCallsBusy',
   })
   expect(hold).toHaveBeenCalledTimes(1)
   expect(start).not.toHaveBeenCalled()

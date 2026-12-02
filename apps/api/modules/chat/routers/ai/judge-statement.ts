@@ -7,18 +7,15 @@ import { additiveOnly as mongoAdditiveOnly } from '@tamery/mongo/effects'
 import { getDialect, isSqlDialect } from '@tamery/shared/enums/connection-type'
 import { safeStorage } from '@tamery/shared/safe-storage'
 import { additiveOnly, dialects } from '@tamery/sql'
-import { Effect, Option, Schedule, Schema } from 'effect'
+import { Effect, Option, Schedule } from 'effect'
 
-import {
-  aiPermissionsMiddleware,
-  orpc,
-  paidAiMiddleware,
-  rateLimitMiddleware,
-} from '~/orpc'
-import { requirePermissionMiddleware } from '~/orpc/permissions'
+import { CurrentSession, Payer } from '~/rpc/context'
+import { rateLimit } from '~/rpc/rate-limit'
 
 import { ChatPersist } from '../../persist'
+import type { ToolCallPayload } from '../../rpcs'
 import { ChatSession } from '../../session'
+import { withAbortSignal } from './abort-signal'
 
 const storedCallPoll = Schedule.spaced(250).pipe(
   Schedule.upTo({ duration: 10_000 })
@@ -39,27 +36,17 @@ const pendingExecute = (messages: AppUIMessage[], toolCallId: string) => {
     : null
 }
 
-export const judgeStatement = orpc
-  .use(aiPermissionsMiddleware)
-  .use(requirePermissionMiddleware('ai.chat.use'))
-  .use(
-    rateLimitMiddleware({
-      key: (context) => context.user.id,
+export const judgeStatement = Effect.fn('ai.judgeStatement')(
+  function* judgeStatement(input: typeof ToolCallPayload.Type) {
+    const { user } = yield* CurrentSession
+    yield* rateLimit({
+      key: `ai-judge-statement:${user.id}`,
       limit: 120,
-      prefix: 'ai-judge-statement:',
       window: '1 hour',
     })
-  )
-  .use(paidAiMiddleware)
-  .input(
-    Schema.Struct({
-      chatId: Schema.String.check(Schema.isUUID(7)),
-      toolCallId: Schema.String.check(Schema.isMaxLength(200)),
-    })
-  )
-  .effect(function* judgeStatementHandler({ context, input, signal }) {
+    const payer = yield* Payer
     const chatSession = yield* ChatSession
-    const chat = yield* chatSession.owned(input.chatId, context.user.id)
+    const chat = yield* chatSession.owned(input.chatId, user.id)
     if (!chat) {
       return null
     }
@@ -72,7 +59,7 @@ export const judgeStatement = orpc
     const stored = pendingExecute(
       yield* persist.loadMessages({
         chatId: input.chatId,
-        userId: context.user.id,
+        userId: user.id,
       }),
       input.toolCallId
     )
@@ -82,7 +69,7 @@ export const judgeStatement = orpc
     // WARN(security): Judge only stored data: the client only names the call.
     const connection = yield* chatSession.connection({
       connectionResourceId: chat.connectionResourceId,
-      userId: context.user.id,
+      userId: user.id,
     })
     const { statement } = stored.call.input
     // WARN(security): Auto runs the whole statement, so one longer than the judge reads must wait for Run; one using a safe storage entry always does.
@@ -126,26 +113,29 @@ export const judgeStatement = orpc
     const scope = {
       chatId: input.chatId,
       feature: AiFeature.ApprovalJudge,
-      userId: context.user.id,
+      userId: user.id,
     }
     const additive = isSqlDialect(dialect)
       ? additiveOnly(statement, dialects[dialect])
       : mongoAdditiveOnly(statement)
     // WARN(security): Never an endpoint: whether a change runs unreviewed is not left to an arbitrary model.
-    const judged = yield* context.payer.answer(scope, (provider, telemetry) =>
-      provider.kind === 'endpoint'
-        ? null
-        : judge({
-            additive,
-            dialect,
-            key: provider.key,
-            onJevUsage: context.payer.recordJev(scope, provider),
-            proposal,
-            request,
-            signal,
-            statement,
-            telemetry,
-          })
+    const judged = yield* withAbortSignal((signal) =>
+      payer.answer(scope, (provider, telemetry) =>
+        provider.kind === 'endpoint'
+          ? null
+          : judge({
+              additive,
+              dialect,
+              key: provider.key,
+              onJevUsage: payer.recordJev(scope, provider),
+              proposal,
+              request,
+              signal,
+              statement,
+              telemetry,
+            })
+      )
     )
     return Option.getOrNull(judged)
-  })
+  }
+)

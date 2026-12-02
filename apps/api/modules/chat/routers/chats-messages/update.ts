@@ -1,43 +1,34 @@
 import { chats, chatsMessages } from '@tamery/db/schema'
+import { NotFound } from '@tamery/shared/errors/http'
 import { and, eq, inArray } from 'drizzle-orm'
-import { Effect, Schema } from 'effect'
+import { Effect } from 'effect'
 
-import { aiPermissionsMiddleware, orpc } from '~/orpc'
-import { requirePermission } from '~/orpc/permissions'
 import { Db } from '~/platform/db'
+import { CurrentSession } from '~/rpc/context'
+import { requirePermission } from '~/rpc/permissions'
 
 import { ChatPersist } from '../../persist'
+import type { ChatsMessagesUpdatePayload } from '../../rpcs'
 
-export const update = orpc
-  .use(aiPermissionsMiddleware)
-  .input(
-    Schema.Struct({
-      id: Schema.String.check(Schema.isUUID(7)),
-      rating: Schema.NullOr(Schema.Literals(['down', 'up'])),
-    })
-  )
-  .errors({
-    NOT_FOUND: { message: 'Chat message not found' },
+export const update = Effect.fn('chatsMessages.update')(function* update(
+  input: typeof ChatsMessagesUpdatePayload.Type
+) {
+  const { user } = yield* CurrentSession
+  yield* requirePermission('ai.chat.use')
+  const db = yield* Db
+  const persist = yield* ChatPersist
+  const updated = yield* persist.patchMetadata({
+    patch: { rating: input.rating ?? undefined },
+    userId: user.id,
+    where: and(
+      eq(chatsMessages.id, input.id),
+      inArray(
+        chatsMessages.chatId,
+        db.select({ id: chats.id }).from(chats).where(eq(chats.userId, user.id))
+      )
+    ),
   })
-  .effect(function* updateHandler({ context, errors, input }) {
-    yield* requirePermission('ai.chat.use')
-    const db = yield* Db
-    const persist = yield* ChatPersist
-    const updated = yield* persist.patchMetadata({
-      patch: { rating: input.rating ?? undefined },
-      userId: context.user.id,
-      where: and(
-        eq(chatsMessages.id, input.id),
-        inArray(
-          chatsMessages.chatId,
-          db
-            .select({ id: chats.id })
-            .from(chats)
-            .where(eq(chats.userId, context.user.id))
-        )
-      ),
-    })
-    if (!updated) {
-      return yield* Effect.fail(errors.NOT_FOUND())
-    }
-  })
+  if (!updated) {
+    return yield* new NotFound({ message: 'Chat message not found' })
+  }
+})

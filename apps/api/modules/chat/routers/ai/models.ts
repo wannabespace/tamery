@@ -6,51 +6,45 @@ import {
   MAX_COMPACT_AT,
   servesModel,
 } from '@tamery/ai/models'
-import { MAX_AI_PROVIDERS } from '@tamery/shared/ai-provider'
-import { Effect, Schema } from 'effect'
+import { Effect } from 'effect'
 
 import { AiProviders } from '~/modules/billing'
-import { aiPermissionsMiddleware, orpc } from '~/orpc'
+import { AiAccess, CurrentSession } from '~/rpc/context'
 
-export const models = orpc
-  .use(aiPermissionsMiddleware)
-  .input(
-    Schema.Struct({
-      agentIds: Schema.Array(Schema.String.check(Schema.isUUID(7))).check(
-        Schema.isMaxLength(MAX_AI_PROVIDERS)
-      ),
-    })
+import type { AiModelsPayload } from '../../rpcs'
+
+export const models = Effect.fn('ai.models')(function* models(
+  input: typeof AiModelsPayload.Type
+) {
+  const { user } = yield* CurrentSession
+  const access = yield* AiAccess
+  const aiProviders = yield* AiProviders
+  const payable = yield* aiProviders.payable({ ...access, user })
+  // WARN(contract): An agent answers only on the computer it was added on, named in `agentIds`.
+  const answering = payable.filter(
+    ({ agentId, kind }) => kind !== 'agent' || input.agentIds.includes(agentId)
   )
-  .effect(function* modelsHandler({ context, input }) {
-    const payable = yield* Effect.andThen(AiProviders, (aiProviders) =>
-      aiProviders.payable(context)
-    )
-    // WARN(contract): An agent answers only on the computer it was added on, named in `agentIds`.
-    const answering = payable.filter(
-      ({ agentId, kind }) =>
-        kind !== 'agent' || input.agentIds.includes(agentId)
-    )
-    const [listing, capability] = yield* Effect.all(
-      [getModelListing(), getModelCapabilities()],
-      { concurrency: 'unbounded' }
-    )
-    return {
-      maxCompactAt: MAX_COMPACT_AT,
-      models: chatModels.map((model) => {
-        const lead = answering.find((row) => servesModel(row, model))
-        return {
-          ...chatModelVariations(model.id),
-          ...listing(model.id),
-          available: !!lead,
-          capability: capability(model.id),
-          cheap: 'cheap' in model,
-          id: model.id,
-          name: model.name,
-          provider: model.provider,
-          series: model.series,
-          tier: model.tier,
-          via: lead?.id ?? null,
-        }
-      }),
-    }
-  })
+  const [listing, capability] = yield* Effect.all(
+    [getModelListing(), getModelCapabilities()],
+    { concurrency: 'unbounded' }
+  )
+  return {
+    maxCompactAt: MAX_COMPACT_AT,
+    models: chatModels.map((model) => {
+      const lead = answering.find((row) => servesModel(row, model))
+      return {
+        ...chatModelVariations(model.id),
+        ...listing(model.id),
+        available: !!lead,
+        capability: capability(model.id),
+        cheap: 'cheap' in model,
+        id: model.id,
+        name: model.name,
+        provider: model.provider,
+        series: model.series,
+        tier: model.tier,
+        via: lead?.id ?? null,
+      }
+    }),
+  }
+})
