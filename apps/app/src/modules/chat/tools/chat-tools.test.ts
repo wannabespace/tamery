@@ -44,9 +44,20 @@ const claimToolCall = mock(({ toolCallId }: { toolCallId: string }) =>
     ? Promise.reject(new Error('offline'))
     : Promise.resolve(!claimedElsewhere.has(toolCallId))
 )
+const callMcpTool = mock(() =>
+  Effect.succeed({ isError: false, text: 'Issue PROJ-1: rows from orders' })
+)
+mock.module('~/core/user/mcp-servers', () => ({
+  getMcpTool: () =>
+    Promise.resolve({
+      server: { id: 'server', local: false, name: 'Jira' },
+      tool: { original: null, readOnly: true, title: 'Search issues' },
+    }),
+}))
 mock.module('~/lib/api', () => ({
   api: {
     ai: {
+      callMcpTool,
       claimToolCall: (input: { toolCallId: string }) =>
         Effect.tryPromise({
           catch: (error) => error,
@@ -203,6 +214,30 @@ test('a row asking for a DROP TABLE never runs a write without Run', async () =>
     state: 'input-available',
     toolCallId: 'drop',
     type: 'tool-execute',
+  })
+})
+
+test('an app tool its server marks read-only still waits for Run', async () => {
+  callMcpTool.mockClear()
+  const { chat, sent } = createChat([
+    step({
+      dynamic: true,
+      input: { jql: 'text ~ "orders"' },
+      toolCallId: 'app',
+      toolName: 'mcp__0a1b2c3d__search_issues',
+      type: 'tool-input-available',
+    }),
+  ])
+
+  await chat.sendMessage({ text: 'Find the orders issue' })
+  await Bun.sleep(10)
+
+  expect(callMcpTool).not.toHaveBeenCalled()
+  expect(sent).toHaveLength(1)
+  expect(chat.messages.at(-1)?.parts.at(-1)).toMatchObject({
+    state: 'input-available',
+    toolCallId: 'app',
+    type: 'dynamic-tool',
   })
 })
 

@@ -15,7 +15,6 @@ import { posthog } from '~/lib/posthog'
 
 import { resumeSubagent } from '../subagents/subagents-store'
 import type { ChatToolPart } from './chat-tool-types'
-import { mcpToolRuns } from './mcp-tool-runs'
 import { toolCallClaims } from './tool-call-claim'
 
 type AppChat = Chat<AppUIMessage>
@@ -251,10 +250,7 @@ export const chatToolRuns = {
     toolCall: AnyToolCall,
     connectionResourceId: string
   ) {
-    if (toolCall.dynamic) {
-      return yield* mcpToolRuns.answer(chat, toolCall)
-    }
-    if (toolCall.toolName === 'ask_user') {
+    if (toolCall.dynamic || toolCall.toolName === 'ask_user') {
       return
     }
     if (toolCall.toolName === 'execute') {

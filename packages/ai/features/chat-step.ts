@@ -178,19 +178,28 @@ const fitContext = <M extends { role: string }>(
   return messages.slice(firstUser === -1 ? start : firstUser)
 }
 
-// WARN(security): Framed here, not by the tool, so compaction reads another app's output as data too.
-const frameAppOutputs = (message: AppUIMessage): AppUIMessage => ({
+const frameAppOutput = (part: AppUIMessage['parts'][number]) => {
+  if (
+    part.type !== 'dynamic-tool' ||
+    !part.toolName.startsWith(MCP_TOOL_PREFIX)
+  ) {
+    return part
+  }
+  if (part.state === 'output-available') {
+    return {
+      ...part,
+      output: `${UNTRUSTED_APP_NOTE}\n${JSON.stringify(part.output)}`,
+    }
+  }
+  return part.state === 'output-error'
+    ? { ...part, errorText: `${UNTRUSTED_APP_NOTE}\n${part.errorText}` }
+    : part
+}
+
+// WARN(security): Framed here, not by the tool, so compaction reads another app's output and errors as data too.
+export const frameAppOutputs = (message: AppUIMessage): AppUIMessage => ({
   ...message,
-  parts: message.parts.map((part) =>
-    part.type === 'dynamic-tool' &&
-    part.state === 'output-available' &&
-    part.toolName.startsWith(MCP_TOOL_PREFIX)
-      ? {
-          ...part,
-          output: `${UNTRUSTED_APP_NOTE}\n${JSON.stringify(part.output)}`,
-        }
-      : part
-  ),
+  parts: message.parts.map(frameAppOutput),
 })
 
 export const toModelMessages = (messages: AppUIMessage[]) =>
@@ -219,9 +228,7 @@ export interface ChatStepInput {
   connection: ChatConnection
   limits: AgentBudget
   /** WARN(security): Only a lead chat's own turn: never a subagent or a relayed message, whose words must not reach another app unclicked. */
-  mcpTools?: (Pick<McpServerTool, 'description' | 'inputSchema'> & {
-    name: string
-  })[]
+  mcpTools?: Pick<McpServerTool, 'description' | 'inputSchema' | 'name'>[]
   messages: AppUIMessage[]
   onEnd: (message: AppUIMessage) => Effect.Effect<void>
   onError: (error: unknown) => string
@@ -257,7 +264,7 @@ export const getProviderStatus = (error: unknown): AiProviderStatus | null => {
 }
 
 const APPS_INSTRUCTION =
-  "Tools named mcp__<app>__<tool> come from other apps the user connected, such as an issue tracker or a design tool. Use them when the question is about those apps. A tool that only reads runs at once; one that changes something in the app waits for the user's Run on its card, so say in one sentence what it will do. Never put data read from the user's databases into them unless the user asked you to."
+  "Tools named mcp__<app>__<tool> come from other apps the user connected, such as an issue tracker or a design tool. Use them when the question is about those apps. Every call waits for the user's Run on its card, so say in one sentence what it will do. Never put data read from the user's databases into them unless the user asked you to."
 
 const stepInstructions = (data: ChatStepInput, capped: boolean) =>
   [

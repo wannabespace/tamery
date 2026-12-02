@@ -4,11 +4,11 @@ CREATE TABLE "mcp_servers" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"enabled" boolean DEFAULT true NOT NULL,
 	"headers" text NOT NULL,
-	"local" boolean NOT NULL,
 	"name" text NOT NULL,
 	"oauth" text,
 	"status" text,
 	"tools" text,
+	"tools_listed_at" timestamp with time zone,
 	"url" text NOT NULL,
 	"user_id" uuid NOT NULL
 );

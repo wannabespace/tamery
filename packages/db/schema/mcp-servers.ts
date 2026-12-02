@@ -16,11 +16,11 @@ export const mcpServers = d.snakeCase.table(
     ...baseTable,
     enabled: d.boolean().default(true).notNull(),
     headers: encryptedJson().$type<McpServerHeader[]>().notNull(),
-    local: d.boolean().notNull(),
     name: encryptedText().notNull(),
     oauth: encryptedJson().$type<McpServerOAuth>(),
     status: d.text().$type<McpServerStatus>(),
     tools: encryptedJson().$type<McpServerTool[]>(),
+    toolsListedAt: d.timestamp({ withTimezone: true }),
     url: encryptedText().notNull(),
     userId: d
       .uuid()

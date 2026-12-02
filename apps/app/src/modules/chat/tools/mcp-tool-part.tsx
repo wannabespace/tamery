@@ -66,12 +66,7 @@ export const McpToolPart = ({
   const input = JSON.stringify(part.input ?? {}, null, 2)
   const icon = <HugeiconsIcon icon={PlugSocketIcon} strokeWidth={2} />
 
-  if (
-    part.state === 'input-available' &&
-    !isRunning &&
-    !found?.tool.readOnly &&
-    actions.decide
-  ) {
+  if (part.state === 'input-available' && !isRunning && actions.decide) {
     return (
       <ToolCard>
         <ToolCardHeader
@@ -81,6 +76,7 @@ export const McpToolPart = ({
           actions={
             <>
               <Button
+                autoFocus
                 size="xs"
                 variant="ghost-muted"
                 disabled={decide.isPending}
@@ -89,7 +85,6 @@ export const McpToolPart = ({
                 Decline
               </Button>
               <Button
-                autoFocus
                 size="xs"
                 disabled={decide.isPending}
                 onClick={() => decide.mutate(true)}

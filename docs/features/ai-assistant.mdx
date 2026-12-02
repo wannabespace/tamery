@@ -40,7 +40,7 @@ For what your database can't tell it, such as how a feature of your database eng
 
 When a query is slow, the agent reads its plan and recommends the index that would help, and creates it if you ask.
 
-With [MCP servers](/features/mcp-servers) added in **Settings → AI**, the agent also uses the tools of other apps, such as Jira or Paper. A tool that changes something in the app waits for **Run**.
+With [MCP servers](/features/mcp-servers) added in **Settings → AI**, the agent also uses the tools of other apps, such as Jira or Paper. Every call to another app waits for **Run**, also in **Auto** mode, since it can carry your data to that app.
 
 To change rows or the schema, the agent writes a statement. In **Ask** mode, the default, a statement that changes data or schema never runs on its own. The chat shows it with **Run** and **Decline**, and the agent continues once you choose; until you choose on a first one, the card also says that changes wait for **Run** unless Auto is on. Statements that belong together come as one transaction, so you approve them once. The card waits for you when you reload or switch chats. With the chat open in several windows or on several devices, each statement runs only once: the first **Run** or **Decline** decides it, and the other windows show **Decided in another window**. On PostgreSQL and MySQL the card also says how many rows the database expects it to change, unless the table has no statistics yet to estimate from. **Run** turns red when the statement changes or removes existing data or schema.
 

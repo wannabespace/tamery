@@ -54,6 +54,8 @@ Saved queries and AI chats are stored on our servers, so they follow you to ever
 
 A chat stores your messages and the answers, for every sync type, since the sync type decides only what happens to the connection string. Chat messages and saved SQL are encrypted on our servers with a key Tamery holds, so this is not end-to-end encryption.
 
+The [MCP servers](/features/mcp-servers) you add for the chat are stored on our servers too, encrypted: their addresses, headers, sign-in tokens and tool lists. No Tamery app receives those headers or tokens back. A server on your computer stays in the desktop app on that computer.
+
 Query history and the query logger stay in the app that sent the queries, also when Tamery Cloud or a machine runs them, and don't sync. So do your Navigator, tab, and table layout.
 
 ## AI and your data
@@ -73,6 +75,8 @@ A model you picked only moves to another provider that runs the same model. **Au
 Files attached to a chat are stored in a private bucket. The model provider fetches them through a link only Tamery can sign. The link expires within three weeks, and it stops working sooner once you edit the message out of the chat or delete the chat. A copy the provider already fetched is subject to its own retention. Every file of your latest message is sent, and those of the two messages before it while they fit 10 MB. Older ones are named, not sent again. A large image goes to the model scaled down, and a PDF with a text layer goes as its text, marked as a file's content and never as your request, while you keep the file as you attached it.
 
 The chat changes data or schema only after you click **Run**. In **Auto** approval mode, a check reads the statement, your request and the agent's previous message, and runs the statement only when it judges the statement does only what you asked. The check is an AI model on your providers, never a custom endpoint, and it can be wrong. A statement that uses safe storage, or one longer than 4,000 characters, always waits for **Run**. Coding agents connected through [MCP](/mcp/overview#connection-access) can read data and make changes according to the access you grant; their results become part of the agent's context.
+
+A call to another app's [MCP server](/features/mcp-servers) runs only after you click **Run**, also in **Auto** mode, and sends what the agent wrote, which can include rows, to that app. The tools' names and descriptions go to the model with each message, and what a tool returns goes to the model as data.
 
 ### Report a problem with AI
 

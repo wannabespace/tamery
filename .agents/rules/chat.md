@@ -21,7 +21,7 @@
 
 - **Tools run in the window, never on the server** (`chatTools` have no `execute`). **One window answers each tool call**, claimed through `ai.claimToolCall` first.
 - A schema the AI SDK reads goes through `toAiSchema`; numbers are `Schema.Finite` (`Number` admits `"NaN"` strings) and an empty input is `Schema.Record(Schema.String, Schema.Never)` (`Struct({})` is no object schema).
-- `ask_user`, `execute` and an MCP server tool without `readOnlyHint` are never answered automatically. Model context keeps `ignoreIncompleteToolCalls`, or an unanswered call fails every later turn.
+- `ask_user`, `execute` and MCP tools (any `readOnlyHint`) never run unasked. Model context keeps `ignoreIncompleteToolCalls`, or an unanswered call fails every later turn.
 - An agent statement's `kind` comes from its text (`prepareRead`/`prepareWrite`), never the prompt; approvals read it, never re-derive.
 - **The approval judge reads only the server's copy**: statement, connection and request come from the stored chat; `persistToolOutputs` never takes a tool input from the window.
 - The chat is Pro only (or an AI provider of the user's own) and acts as the signed-in user, ignoring MCP's per-connection access. A chat changes only its own connection: `chatToolRuns.answer` refuses others, Auto included.

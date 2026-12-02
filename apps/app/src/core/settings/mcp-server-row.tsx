@@ -6,22 +6,15 @@ import { Switch } from '@tamery/ui/components/switch'
 import { useMutation } from '@tanstack/react-query'
 
 import type { McpServer } from '~/core/user/mcp-servers'
-import { mcpServersQueryOptions } from '~/core/user/mcp-servers'
+import { refreshMcpServers } from '~/core/user/mcp-servers'
 import { orpc } from '~/lib/orpc'
-import { queryClient } from '~/lib/query-client'
 import { plural } from '~/utils/plural'
-
-const refresh = () =>
-  queryClient.invalidateQueries({ queryKey: mcpServersQueryOptions.queryKey })
 
 const getDescription = (
   server: McpServer,
   localToolCount: number | null | undefined
 ) => {
   if (server.local) {
-    if (!window.electron) {
-      return 'On a computer: runs in the desktop app'
-    }
     if (localToolCount === undefined) {
       return 'On this computer'
     }
@@ -45,28 +38,29 @@ const getDescription = (
 
 export const McpServerRow = ({
   localToolCount,
+  onRemove,
   onSignIn,
   server,
 }: {
   localToolCount: number | null | undefined
+  onRemove: () => void
   onSignIn: (authorizationUrl: string) => void
   server: McpServer
 }) => {
   const toggle = useMutation({
-    ...orpc.account.mcpServers.setEnabled.mutationOptions(),
     meta: { event: 'mcp_server_toggled' },
-    onSuccess: refresh,
-  })
-  const remove = useMutation({
-    ...orpc.account.mcpServers.remove.mutationOptions(),
-    meta: { event: 'mcp_server_removed' },
-    onSuccess: refresh,
+    mutationFn: async (enabled: boolean) => {
+      await (server.local
+        ? window.electron?.mcpServers.setEnabled({ enabled, id: server.id })
+        : orpc.account.mcpServers.setEnabled.call({ enabled, id: server.id }))
+    },
+    onSuccess: refreshMcpServers,
   })
   const connect = useMutation({
     ...orpc.account.mcpServers.connect.mutationOptions(),
     meta: { event: 'mcp_server_reconnected' },
     onSuccess: async (result) => {
-      await refresh()
+      await refreshMcpServers()
       if (result?.authorizationUrl) {
         onSignIn(result.authorizationUrl)
       }
@@ -93,16 +87,15 @@ export const McpServerRow = ({
       <Switch
         size="sm"
         aria-label={`Use ${server.name}`}
-        checked={toggle.isPending ? toggle.variables.enabled : server.enabled}
-        onCheckedChange={(enabled) => toggle.mutate({ enabled, id: server.id })}
+        checked={toggle.isPending ? toggle.variables : server.enabled}
+        onCheckedChange={(enabled) => toggle.mutate(enabled)}
       />
       <IconButton
         icon={Delete02Icon}
         label="Remove"
         size="icon-xs"
         variant="ghost-muted"
-        disabled={remove.isPending}
-        onClick={() => remove.mutate({ id: server.id })}
+        onClick={onRemove}
       />
     </SettingsRow>
   )

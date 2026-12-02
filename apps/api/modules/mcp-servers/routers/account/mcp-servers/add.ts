@@ -1,3 +1,4 @@
+import { MCP_SERVER_NAME_CHARS } from '@tamery/shared/mcp-servers'
 import { Effect, Schema } from 'effect'
 
 import { authMiddleware, orpc } from '~/orpc'
@@ -6,15 +7,6 @@ import { McpServers } from '../../../mcp-servers'
 
 const text = (max: number) =>
   Schema.Trim.check(Schema.isNonEmpty(), Schema.isMaxLength(max))
-
-const isHttpUrl = (value: string) => {
-  const url = URL.parse(value)
-  return (
-    (url?.protocol === 'https:' || url?.protocol === 'http:') &&
-    !url.username &&
-    !url.password
-  )
-}
 
 export const add = orpc
   .use(authMiddleware)
@@ -29,11 +21,15 @@ export const add = orpc
           value: text(4000),
         })
       ).check(Schema.isMaxLength(10)),
-      name: text(60),
-      url: text(500).check(Schema.makeFilter(isHttpUrl)),
+      name: text(MCP_SERVER_NAME_CHARS),
+      url: text(500),
     })
   )
   .errors({
+    BAD_REQUEST: {
+      message:
+        "Tamery's servers reach only a public HTTPS address. Add a server on your computer in the desktop app.",
+    },
     CONFLICT: {
       message:
         'Your list holds as many MCP servers as it can. Remove one first.',
@@ -47,7 +43,10 @@ export const add = orpc
         url: input.url,
       })
     )
-    if (!added) {
+    if (added.kind === 'private') {
+      return yield* Effect.fail(errors.BAD_REQUEST())
+    }
+    if (added.kind === 'full') {
       return yield* Effect.fail(errors.CONFLICT())
     }
     return added

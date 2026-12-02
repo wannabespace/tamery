@@ -7,6 +7,8 @@ import type { McpServerOAuth } from '@tamery/shared/mcp-servers'
 
 const EMPTY: McpServerOAuth = {
   client: null,
+  discovery: null,
+  startedAt: null,
   state: null,
   tokens: null,
   tokensAt: null,
@@ -14,6 +16,9 @@ const EMPTY: McpServerOAuth = {
 }
 
 const EXPIRY_MARGIN_MS = 60_000
+
+export const isSecureAuthorizationUrl = (url: URL | null) =>
+  url?.protocol === 'https:' && !url.username && !url.password
 
 /** WARN(contract): The SDK writes through the provider mid-call; the caller stores `state` after every SDK call, whether it failed or not. */
 export const createOAuth = ({
@@ -38,6 +43,11 @@ export const createOAuth = ({
       token_endpoint_auth_method: 'none',
     },
     codeVerifier: () => state.verifier ?? '',
+    // WARN(cast): Stored as the SDK saved it, from the metadata it fetched for this server.
+    discoveryState: () =>
+      (state.discovery ?? undefined) as ReturnType<
+        NonNullable<OAuthClientProvider['discoveryState']>
+      >,
     invalidateCredentials: (scope) => {
       if (scope === 'all' || scope === 'client') {
         state.client = null
@@ -48,6 +58,9 @@ export const createOAuth = ({
       }
       if (scope === 'all' || scope === 'verifier') {
         state.verifier = null
+      }
+      if (scope === 'all' || scope === 'discovery') {
+        state.discovery = null
       }
     },
     redirectToAuthorization: (url) => {
@@ -60,18 +73,23 @@ export const createOAuth = ({
     saveCodeVerifier: (verifier) => {
       state.verifier = verifier
     },
+    saveDiscoveryState: (discovery) => {
+      state.discovery = discovery
+    },
     saveTokens: (tokens) => {
       state.tokens = tokens
       state.tokensAt = Date.now()
     },
     state: () => {
       state.state = `${serverId}.${crypto.randomUUID()}`
+      state.startedAt = Date.now()
       return state.state
     },
     tokens: () => OAuthTokensSchema.safeParse(state.tokens).data,
   }
   return {
-    getAuthorizationUrl: () => authorizationUrl,
+    getAuthorizationUrl: () =>
+      isSecureAuthorizationUrl(authorizationUrl) ? authorizationUrl : null,
     isExpired: () => {
       const tokens = OAuthTokensSchema.safeParse(state.tokens).data
       return (

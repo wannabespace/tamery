@@ -2166,19 +2166,6 @@
       "table": "mcp_servers"
     },
     {
-      "type": "boolean",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "local",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "mcp_servers"
-    },
-    {
       "type": "text",
       "typeSchema": null,
       "notNull": true,
@@ -2226,6 +2213,19 @@
       "generated": null,
       "identity": null,
       "name": "tools",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "mcp_servers"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "tools_listed_at",
       "entityType": "columns",
       "schema": "public",
       "table": "mcp_servers"

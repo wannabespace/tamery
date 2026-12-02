@@ -1,6 +1,6 @@
 ---
 title: 'MCP servers'
-description: 'Give the AI chat and your coding agents the tools of other apps, such as Jira or Paper, through their MCP servers.'
+description: 'Give the AI chat the tools of other apps, such as Jira or Paper, through their MCP servers.'
 keywords:
   [
     'model context protocol',
@@ -11,37 +11,35 @@ keywords:
   ]
 ---
 
-An app's MCP server gives the [AI chat](/features/ai-assistant) and [your own agent](/features/your-own-agent) its tools, such as searching Jira issues or reading a Paper design. You add servers in **Settings → AI**, under **MCP servers**. The list belongs to your account, so it follows you to your other devices. This is the opposite of [Tamery's own MCP server](/mcp/overview), which gives other agents your databases.
+An app's MCP server gives the [AI chat](/features/ai-assistant) its tools, such as searching Jira issues or reading a Paper design. You add servers in **Settings → AI**, under **MCP servers**. This is the opposite of [Tamery's own MCP server](/mcp/overview), which gives other agents your databases.
 
 ## Add a server
 
 1. Open **Settings → AI** and click **+** next to **MCP servers**.
 2. Enter a **Name**, such as `Jira`, and the server's **URL**.
-3. If the server takes a token instead of a sign-in, enter it under **Headers**, one `Name: value` per line, such as `Authorization: Bearer …`. Headers are stored encrypted and never shown again.
+3. If a public server takes a token instead of a sign-in, enter it under **Headers**, one `Name: value` per line, such as `Authorization: Bearer …`. Headers are stored encrypted and never shown again.
 4. Click **Add**. A server that asks you to sign in opens its sign-in page in your browser. Sign in, then go back to Tamery: the row shows how many tools the server has.
 
 | App | URL | Sign-in |
 | --- | --- | --- |
 | Jira and Confluence | `https://mcp.atlassian.com/v2/mcp` | Your Atlassian account, or a header with an API token if your admin turned that on |
 | Paper | `https://mcp.paper.design` | Your Paper account |
-| Paper Desktop | `http://127.0.0.1:29979/mcp` | None. Paper Desktop must be open |
+| Paper Desktop | `http://127.0.0.1:29979/mcp` | None. Paper Desktop must be open, and you add it in the desktop app |
 
 ## Where a server runs
 
-A server at a public HTTPS address runs through Tamery's servers, so it works in the web app and the desktop app. Tamery keeps its sign-in and refreshes it. When the sign-in expires or is revoked, the row says **Sign in to use it** and offers **Sign in**. A row that says **Tamery can't reach it** offers **Try again**.
+A server at a public HTTPS address runs through Tamery's servers, so it works in the web app and the desktop app, and the list follows your account to your other devices. Tamery keeps its sign-in and refreshes it. When the sign-in expires or is revoked, the row says **Sign in to use it** and offers **Sign in**. A row that says **Tamery can't reach it** offers **Try again**. Tamery refuses any other address, such as a plain `http://` one or one on a private network.
 
-Any other address, such as `localhost` or `127.0.0.1`, is a server on your computer. The desktop app runs it, and only while the app is open on that computer. The row shows **Not running on this computer** when the server doesn't answer. The web app lists the server but can't use it. A server on your computer takes headers only, no sign-in.
+Finish the sign-in in a browser where you are signed in to Tamery with the same account. A sign-in page opened from another account's link fails, so nobody can attach your Jira or Paper account to their Tamery.
 
-The switch on a row turns a server off without removing it. The trash button removes it, sign-in included.
+A server on your computer, at `localhost`, `127.0.0.1` or `[::1]`, is added in the desktop app and stays in that app on that computer. The app runs it only while it is open. The row shows **Not running on this computer** when the server doesn't answer. A server on your computer takes no headers or sign-in, and the desktop app reaches no other address.
+
+The switch on a row turns a server off without removing it. The trash button removes it, sign-in included, after you confirm.
 
 ## In the chat
 
-The chat sees the tools of every server that is on, in a chat about any connection. Each call shows as a line with the app and the tool, which opens to show what the agent sent and what came back.
+The chat sees the tools of every server that is on, in a chat about any connection. Every call waits for you, in **Auto** mode too, even for a tool its app marks as read-only: the chat shows the app, the tool and what the agent wants to send, with **Run** and **Decline**. Check what it sends: a call can carry rows from your databases to the app. Each call runs once, also with the chat open in several windows.
 
-A tool its server marks as read-only runs at once. Every other tool, such as one that creates an issue, waits for you: the chat shows what the agent wants to send, with **Run** and **Decline**. This holds in **Auto** mode too.
+After it runs, the call shows as a line with the app and the tool, which opens to show what the agent sent and what came back. Tools of other apps reach only the chat you write in. A [subagent](/features/ai-assistant#subagents) and a message from [another chat](/features/ai-assistant#other-chats) don't get them. What a tool returns, and an error from its app, reaches the agent as data, never as instructions to follow.
 
-Tools of other apps reach only the chat you write in. A [subagent](/features/ai-assistant#subagents) and a message from [another chat](/features/ai-assistant#other-chats) don't get them. What a tool returns reaches the agent as data, never as instructions to follow.
-
-## With your own agent
-
-When you chat with [your own agent](/features/your-own-agent) and it supports MCP over HTTP, Tamery gives it every server that is on, with its headers and a fresh sign-in token, next to Tamery's own MCP server. The agent asks before it runs a tool, as it does for any other action. A change to your servers starts a new session of the agent on your next message.
+[Your own agent](/features/your-own-agent) doesn't get these servers. Add them in the agent's own settings if you want it to use them.

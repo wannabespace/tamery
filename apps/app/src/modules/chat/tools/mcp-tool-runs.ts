@@ -1,7 +1,6 @@
 import type { Chat } from '@ai-sdk/react'
 import type { AppUIMessage } from '@tamery/ai/message'
 import type { McpToolResult } from '@tamery/shared/mcp-servers'
-import { MCP_TOOL_PREFIX } from '@tamery/shared/mcp-servers'
 import { toError } from '@tamery/shared/utils'
 import { Cause, Effect, Exit } from 'effect'
 import { createStore } from 'seitu'
@@ -38,92 +37,39 @@ const answer = (
   } as never)
 }
 
-const loadServers = Effect.promise(() => import('~/core/user/mcp-servers'))
-
-const callTool = Effect.fn(function* callTool(
-  chat: AppChat,
-  call: AppCall,
-  approved: boolean
-) {
-  const { getMcpAccess, getMcpTool } = yield* loadServers
+const callTool = Effect.fn(function* callTool(chat: AppChat, call: AppCall) {
+  const { getMcpTool } = yield* Effect.promise(
+    () => import('~/core/user/mcp-servers')
+  )
   const found = yield* Effect.promise(() => getMcpTool(call.toolName))
   if (!found?.server.local) {
     return yield* api.ai.callMcpTool(
-      { approved, chatId: chat.id, toolCallId: call.toolCallId },
+      { chatId: chat.id, toolCallId: call.toolCallId },
       { context: { silent: true } }
     )
   }
-  const server = (yield* Effect.promise(getMcpAccess)).find(
-    ({ id }) => id === found.server.id
-  )
   const { electron } = window
-  if (!server || !electron || !found.tool.original) {
+  if (!electron || !found.tool.original) {
     return yield* Effect.fail(
       new Error(
         `${found.server.name} runs only in the desktop app where it was added.`
       )
     )
   }
+  const { original } = found.tool
   return yield* Effect.tryPromise({
     catch: toError,
     try: () =>
       electron.mcpServers.call({
-        args:
-          call.input && typeof call.input === 'object'
-            ? Object.fromEntries(Object.entries(call.input))
-            : {},
-        name: found.tool.original ?? '',
-        server,
+        args: call.input,
+        serverId: found.server.id,
+        tool: original,
       }),
   })
 })
 
-const run = Effect.fn(function* run(
-  chat: AppChat,
-  call: AppCall,
-  approved: boolean
-) {
-  runningAppCallsStore.set((calls) => ({ ...calls, [call.toolCallId]: true }))
-  const result = yield* Effect.exit(callTool(chat, call, approved)).pipe(
-    Effect.ensuring(
-      Effect.sync(() =>
-        runningAppCallsStore.set(
-          ({ [call.toolCallId]: _done, ...calls }) => calls
-        )
-      )
-    )
-  )
-  posthog.capture('ai_chat_tool_run', {
-    success: Exit.isSuccess(result),
-    tool: 'mcp',
-  })
-  answer(
-    chat,
-    call.toolName,
-    call.toolCallId,
-    Exit.isSuccess(result)
-      ? { output: result.value }
-      : { errorText: toError(Cause.squash(result.cause)).message }
-  )
-})
-
+/** WARN(security): Every MCP tool waits for Run, even in Auto: a server's `readOnlyHint` is its own claim, and a call can carry chat data out. */
 export const mcpToolRuns = {
-  // WARN(contract): Only a tool its server marks read-only runs unasked; every other one waits for Run, even in Auto.
-  answer: Effect.fn(function* answerCall(chat: AppChat, call: AppCall) {
-    if (!call.toolName.startsWith(MCP_TOOL_PREFIX)) {
-      return
-    }
-    const { getMcpTool } = yield* loadServers
-    const found = yield* Effect.promise(() => getMcpTool(call.toolName))
-    if (
-      found?.tool.readOnly &&
-      (yield* toolCallClaims.claimRead(chat.id, call))
-    ) {
-      yield* Effect.forkDetach(run(chat, call, false), {
-        startImmediately: true,
-      })
-    }
-  }),
   decide: Effect.fn(function* decide({
     approved,
     call,
@@ -146,6 +92,27 @@ export const mcpToolRuns = {
       answer(chat, call.toolName, call.toolCallId, { errorText: DECLINED_APP })
       return
     }
-    yield* run(chat, call, true)
+    runningAppCallsStore.set((calls) => ({ ...calls, [call.toolCallId]: true }))
+    const result = yield* Effect.exit(callTool(chat, call)).pipe(
+      Effect.ensuring(
+        Effect.sync(() =>
+          runningAppCallsStore.set(
+            ({ [call.toolCallId]: _done, ...calls }) => calls
+          )
+        )
+      )
+    )
+    posthog.capture('ai_chat_tool_run', {
+      success: Exit.isSuccess(result),
+      tool: 'mcp',
+    })
+    answer(
+      chat,
+      call.toolName,
+      call.toolCallId,
+      Exit.isSuccess(result)
+        ? { output: result.value }
+        : { errorText: toError(Cause.squash(result.cause)).message }
+    )
   }),
 }
