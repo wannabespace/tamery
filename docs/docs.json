@@ -30,6 +30,7 @@
           "features/copy-database",
           "features/ai-assistant",
           "features/your-own-agent",
+          "features/mcp-servers",
           "features/schema-visualizer",
           "features/definitions",
           "features/sharing",
