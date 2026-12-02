@@ -3,7 +3,12 @@ import { afterAll, beforeAll, expect, it, setSystemTime, spyOn } from 'bun:test'
 import { Effect } from 'effect'
 import { clearMemoizeCache } from 'memoza'
 
-import { fetchOpenRouterPrices, fetchPrices, getModelCost } from './price'
+import {
+  fetchOpenRouterPrices,
+  fetchPrices,
+  getModelCost,
+  getModelListing,
+} from './price'
 
 const openRouterCatalog = {
   data: [
@@ -72,10 +77,12 @@ const openRouterCatalog = {
     { id: 'vendor/variable', pricing: { completion: '-1', prompt: '-1' } },
     { id: 'vendor/blank', pricing: { completion: '', prompt: '0.0000001' } },
     {
+      created: 'soon',
       id: 'vendor/garbage',
       pricing: { completion: 'n/a', prompt: '0.0000001' },
     },
     {
+      created: 1_790_000_000,
       id: 'particle-ai/particle-1',
       pricing: {
         completion: '0.0000005',
@@ -248,4 +255,59 @@ it('treats a variable, blank or unreadable OpenRouter rate as an unknown price',
       )
     )
   ).toEqual([null, null, null])
+})
+
+it('lists a price per 1M tokens with its release date, cache read when listed', async () => {
+  const listing = await Effect.runPromise(getModelListing())
+  expect(listing('particle-ai/particle-1:nitro')).toEqual({
+    created: 1_790_000_000,
+    price: { cacheRead: 0.03, input: 0.07, output: 0.5 },
+  })
+  expect(listing('deepseek/deepseek-v4.1-flash')).toMatchObject({
+    created: null,
+    price: { cacheRead: null },
+  })
+})
+
+const listedAt = async (iso: string, modelId: string) =>
+  (await Effect.runPromise(getModelListing(new Date(iso))))(modelId).price
+
+it('lists the rate of the current UTC window, ignoring prompt-size overrides', async () => {
+  expect(
+    await listedAt('2026-11-30T09:00:00Z', 'minimax/minimax-m3.1-flash')
+  ).toEqual({ cacheRead: 0.015, input: 0.15, output: 0.6 })
+  expect(
+    await listedAt('2026-11-30T16:00:00Z', 'minimax/minimax-m3.1-flash')
+  ).toEqual({ cacheRead: 0.0075, input: 0.075, output: 0.3 })
+  expect(await listedAt('2026-11-30T09:00:00Z', 'qwen/qwen3.7-flash')).toEqual({
+    cacheRead: null,
+    input: expect.closeTo(0.1, 10),
+    output: expect.closeTo(0.4, 10),
+  })
+})
+
+it('lists no price, never $0, for an unknown or unreadable rate and an unreadable date', async () => {
+  const listing = await Effect.runPromise(getModelListing())
+  expect(
+    ['vendor/variable', 'vendor/blank', 'vendor/garbage', 'vendor/missing'].map(
+      listing
+    )
+  ).toEqual(Array.from({ length: 4 }, () => ({ created: null, price: null })))
+})
+
+it('lists no prices instead of waiting on a slow catalog', async () => {
+  clearMemoizeCache(fetchOpenRouterPrices)
+  fetchSpy.mockImplementationOnce(
+    Object.assign(() => Promise.withResolvers<Response>().promise, {
+      preconnect: fetch.preconnect,
+    })
+  )
+  const started = performance.now()
+  const listing = await Effect.runPromise(getModelListing())
+  expect(performance.now() - started).toBeLessThan(3000)
+  expect(listing('particle-ai/particle-1')).toEqual({
+    created: null,
+    price: null,
+  })
+  clearMemoizeCache(fetchOpenRouterPrices)
 })

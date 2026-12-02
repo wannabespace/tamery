@@ -2,6 +2,7 @@ import type { TelemetryOptions } from 'ai'
 import { generateText } from 'ai'
 import { Effect } from 'effect'
 
+import { CHAT_LIMITS } from '../limits'
 import type { AppUIMessage } from '../message'
 import { textFromMessage } from '../message'
 import type { PayingKey } from '../models/own-key'
@@ -48,9 +49,10 @@ export const generateNextPrompt = (data: {
       instructions: SUGGESTION_INSTRUCTIONS,
       maxOutputTokens: 48,
       model: modelsFor(data.key).fast,
-      prompt: [section('MESSAGE', question), section('ANSWER', answer)].join(
-        '\n\n'
-      ),
+      prompt: [
+        section('MESSAGE', question.slice(0, CHAT_LIMITS.excerpt)),
+        section('ANSWER', answer.slice(-CHAT_LIMITS.excerpt)),
+      ].join('\n\n'),
       telemetry: data.telemetry,
     })
   ).pipe(

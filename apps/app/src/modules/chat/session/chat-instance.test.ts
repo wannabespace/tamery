@@ -93,7 +93,11 @@ mock.module('~/lib/orpc', () => ({
   },
 }))
 const sentToAgent: {
-  fallBack: (failure: unknown) => Effect.Effect<unknown, unknown>
+  failedProviders: unknown[]
+  fallBack: (
+    failure: unknown,
+    failed: unknown
+  ) => Effect.Effect<unknown, unknown>
   fresh: boolean
   provider: { id: string }
 }[] = []
@@ -175,15 +179,49 @@ test('an agent leading the providers answers, and an edit or retry starts its se
   expect(catalogReads).toHaveLength(0)
 })
 
-test("an agent that can't answer hands the same turn to the server, naming itself", async () => {
+const failedAs = (id: string, name: string, status: string) => ({
+  id,
+  kind: 'agent',
+  name,
+  status,
+})
+
+test("an agent that can't answer hands the same turn to the next agent, then the server, each told who failed and why", async () => {
+  providers = [
+    agentRow,
+    { ...agentRow, agentId: 'codex', id: 'codex-row', name: 'Codex' },
+    tameryRow,
+  ]
+  agents = [{ id: 'claude' }, { id: 'codex' }]
   await transportOf('agent-falls-back').sendMessages({
     messages: [asked],
     trigger: 'submit-message',
   })
-  await Effect.runPromise(sentToAgent[0]?.fallBack(null) ?? Effect.void)
+  const claudeFailed = failedAs('agent-row', 'Claude Code', 'invalid')
+  await Effect.runPromise(
+    sentToAgent[0]?.fallBack(null, claudeFailed) ?? Effect.void
+  )
+  await Effect.runPromise(
+    sentToAgent[1]?.fallBack(null, failedAs('codex-row', 'Codex', 'limited')) ??
+      Effect.void
+  )
 
+  expect(
+    sentToAgent.map(({ failedProviders, provider }) => [
+      provider.id,
+      failedProviders,
+    ])
+  ).toEqual([
+    ['agent-row', []],
+    ['codex-row', [claudeFailed]],
+  ])
   expect(streamed).toEqual([
-    expect.objectContaining({ fellBackFrom: ['agent-row'] }),
+    expect.objectContaining({
+      failedProviders: [
+        { id: 'agent-row', status: 'invalid' },
+        { id: 'codex-row', status: 'limited' },
+      ],
+    }),
   ])
 })
 
@@ -195,7 +233,12 @@ test('an agent the chat is pinned to keeps its own error instead of falling back
   })
   const failure = new Error('Not signed in')
   const outcome = await Effect.runPromise(
-    Effect.flip(sentToAgent[0]?.fallBack(failure) ?? Effect.void)
+    Effect.flip(
+      sentToAgent[0]?.fallBack(
+        failure,
+        failedAs('agent-row', 'Claude Code', 'invalid')
+      ) ?? Effect.void
+    )
   )
 
   expect(outcome).toBe(failure)

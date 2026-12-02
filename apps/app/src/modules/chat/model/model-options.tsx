@@ -56,10 +56,8 @@ const InfoRow = ({
 
 const formatRate = new Intl.NumberFormat('en-US', {
   currency: 'USD',
-  maximumFractionDigits: 3,
-  maximumSignificantDigits: 2,
+  maximumFractionDigits: 4,
   minimumFractionDigits: 2,
-  roundingPriority: 'morePrecision',
   style: 'currency',
   trailingZeroDisplay: 'stripIfInteger',
 }).format

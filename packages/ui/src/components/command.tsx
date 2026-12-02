@@ -122,7 +122,19 @@ export const CommandInput = ({
           className="size-4 shrink-0 opacity-50"
         />
       </InputGroupAddon>
-      {end && <InputGroupAddon align="inline-end">{end}</InputGroupAddon>}
+      {end && (
+        <InputGroupAddon
+          align="inline-end"
+          onKeyDown={(event) => {
+            // WARN(engine): Command's root takes bubbling keys as list keys (Enter selects a row), React bubbles them out of the addon's portals too; Escape still dismisses.
+            if (event.key !== 'Escape') {
+              event.stopPropagation()
+            }
+          }}
+        >
+          {end}
+        </InputGroupAddon>
+      )}
     </InputGroup>
   </div>
 )

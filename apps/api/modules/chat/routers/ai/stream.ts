@@ -3,7 +3,6 @@ import { CHAT_LIMITS } from '@tamery/ai/limits'
 import type { AppUIMessage } from '@tamery/ai/message'
 import { isRelayed } from '@tamery/ai/message'
 import { chatEffort } from '@tamery/ai/models'
-import { MAX_AI_PROVIDERS } from '@tamery/shared/ai-provider'
 import { parseAttachmentRef } from '@tamery/shared/attachments'
 import { AiBudgetSpent, NoAiProvider } from '@tamery/shared/errors/billing'
 import { ModelUnavailable } from '@tamery/shared/errors/chat'
@@ -17,6 +16,7 @@ import { BackgroundWork } from '~/platform/background'
 import { runtime } from '~/runtime'
 
 import { Attachments } from '../../attachments'
+import { FailedAgents, namedAgents } from '../../failed-agents'
 import { ChatPersist } from '../../persist'
 import { ChatSession } from '../../session'
 import { ChatTurn } from '../../turn'
@@ -67,12 +67,8 @@ export const stream = orpc
       messages: Schema.Array(Schema.ObjectKeyword),
       effort: Schema.optionalKey(chatEffort),
       fast: Schema.optionalKey(Schema.Boolean),
+      failedProviders: Schema.optionalKey(FailedAgents),
       localTools,
-      fellBackFrom: Schema.optionalKey(
-        Schema.Array(Schema.String.check(Schema.isUUID(7))).check(
-          Schema.isMaxLength(MAX_AI_PROVIDERS)
-        )
-      ),
       model: Schema.optionalKey(Schema.String),
       providerId: Schema.optionalKey(Schema.String.check(Schema.isUUID(7))),
       subagent: Schema.optionalKey(
@@ -119,12 +115,7 @@ export const stream = orpc
         const attachments = yield* Attachments
         const chatTurn = yield* ChatTurn
         const owner = { chatId: input.chatId, userId: context.user.id }
-        const failed =
-          context.aiProviders?.flatMap((row) =>
-            row.kind === 'agent' && input.fellBackFrom?.includes(row.id)
-              ? [row]
-              : []
-          ) ?? []
+        const failed = namedAgents(context.aiProviders, input.failedProviders)
         const aiProviders = yield* AiProviders
         // WARN(contract): A chat pinned to one provider never falls back to another; a pin on a provider that is off or gone is ignored, as in the window.
         const pinned = context.aiProviders?.find(
@@ -147,14 +138,14 @@ export const stream = orpc
             aiProviders.recordStatus(
               context.user.id,
               agent.id,
-              'unavailable',
+              agent.status,
               since
             )
           )
         }
         const turnStream = yield* chatTurn.start({
           ...owner,
-          fellBackFrom: failed.map(({ name }) => name),
+          failedProviders: failed,
           localTools: input.localTools,
           chat: {
             ...chat,
