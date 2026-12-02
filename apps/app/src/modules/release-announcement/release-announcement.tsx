@@ -63,7 +63,7 @@ export const ReleaseAnnouncement = () => {
                   className="bg-muted aspect-video w-full rounded-md object-cover"
                 />
               </ItemHeader>
-              <ItemContent className="min-w-0">
+              <ItemContent>
                 <ItemTitle>
                   <ItemLink
                     href={`${import.meta.env.VITE_PUBLIC_MAIN_URL}/releases#v${version}`}

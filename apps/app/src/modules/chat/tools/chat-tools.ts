@@ -13,6 +13,10 @@ import { getCollections } from '~/core/collections'
 import { failureMessage, untilAborted } from '~/lib/abort'
 import { api } from '~/lib/api'
 import { posthog } from '~/lib/posthog'
+import {
+  recordRefusal,
+  withActivityLog,
+} from '~/modules/agent-activity/with-activity-log'
 
 import { resumeSubagent } from '../subagents/subagents-store'
 import type { ChatToolPart } from './chat-tool-types'
@@ -194,6 +198,7 @@ const read = Effect.fn(function* read(
     'connectionId' in toolCall.input &&
     !isOwnConnection(toolCall.input.connectionId, connectionResourceId)
   ) {
+    yield* recordRefusal(toolCall.toolName, toolCall.input, RELAYED_OWN_ONLY)
     fail(chat, toolCall.toolName, toolCall.toolCallId, RELAYED_OWN_ONLY)
     return
   }
@@ -201,11 +206,10 @@ const read = Effect.fn(function* read(
     toolCallClaims.keep(
       chat.id,
       toolCall,
-      getReadOutput(
-        chat,
-        toolCall,
-        getSignal(chat.id),
-        connectionResourceId
+      withActivityLog(
+        toolCall.toolName,
+        toolCall.input,
+        getReadOutput(chat, toolCall, getSignal(chat.id), connectionResourceId)
       ).pipe(
         Effect.andThen((output) =>
           Effect.promise(() =>
@@ -270,6 +274,7 @@ export const chatToolRuns = {
         yield* toolCallClaims.claim(chat.id, toolCall.toolCallId, 'execute')
       ) {
         resumeSubagent(chat.id)
+        yield* recordRefusal('execute', toolCall.input, errorText)
         fail(chat, toolCall.toolName, toolCall.toolCallId, errorText)
       }
       return
@@ -329,10 +334,12 @@ export const chatToolRuns = {
   }),
   skip: Effect.fn(function* skip({
     chat,
+    input,
     toolCallId,
     transcript,
   }: {
     chat: AppChat
+    input: ChatTools['execute']['input']
     toolCallId: string
     transcript: AppUIMessage[]
   }) {
@@ -343,6 +350,7 @@ export const chatToolRuns = {
       return
     }
     resumeSubagent(chat.id)
+    yield* recordRefusal('execute', input, SKIPPED)
     fail(chat, 'execute', toolCallId, SKIPPED)
   }),
   isStopped: (chatId: string) => !!stoppedChatsStore.get()[chatId],
@@ -384,13 +392,19 @@ export const chatToolRuns = {
       !approved ||
       !isOwnConnection(input.connectionId, connectionResourceId)
     ) {
-      fail(chat, 'execute', toolCallId, approved ? READ_ONLY : DECLINED)
+      const errorText = approved ? READ_ONLY : DECLINED
+      yield* recordRefusal('execute', input, errorText)
+      fail(chat, 'execute', toolCallId, errorText)
       return
     }
     const result = yield* Effect.exit(
-      Effect.raceFirst(
-        Effect.andThen(agentDatabase.prepareWrite(input), ({ run }) => run),
-        untilAborted(getSignal(chat.id))
+      withActivityLog(
+        'execute',
+        input,
+        Effect.raceFirst(
+          Effect.andThen(agentDatabase.prepareWrite(input), ({ run }) => run),
+          untilAborted(getSignal(chat.id))
+        )
       )
     )
     if (Exit.isFailure(result)) {

@@ -6,7 +6,6 @@ import {
 import { Switch } from '@tamery/ui/components/switch'
 import { isMac } from '@tamery/ui/lib/os'
 
-import { Activity } from './activity'
 import { ClientSetup } from './client-setup'
 import { ConnectedClients } from './connected-clients'
 import { ConnectionAccess } from './connection-access'
@@ -53,7 +52,6 @@ export const McpSettings = () => {
           <ClientSetup server={status} />
         </>
       )}
-      <Activity />
     </>
   )
 }

@@ -7,18 +7,14 @@ import { json } from 'node:stream/consumers'
 import type { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
 import type { Implementation } from '@modelcontextprotocol/sdk/types.js'
 import { hasErrnoCode } from '@tamery/shared/errno'
-import type {
-  McpAccess,
-  McpCall,
-  McpClient,
-  McpStatus,
-} from '@tamery/shared/mcp'
+import type { McpAccess, McpClient, McpStatus } from '@tamery/shared/mcp'
 import { DEFAULT_MCP_ACCESS } from '@tamery/shared/mcp'
 import { LOOPBACK_HOST, PORTS } from '@tamery/shared/ports'
 import { sanitizeLogData } from '@tamery/shared/sanitize-log'
-import { omit, silently, toError } from '@tamery/shared/utils'
+import { omit, toError } from '@tamery/shared/utils'
 import { Context, Effect, Layer, Result, ScopedRef, Semaphore } from 'effect'
 
+import { AgentActivity } from './agent-activity'
 import { isAuthorized, newToken } from './mcp-token'
 import { createPrivateStore } from './private-store'
 
@@ -38,22 +34,6 @@ const store = createPrivateStore<{
 })
 
 const connectionAccess = () => store.get('access')
-
-const MAX_LOGGED_CALLS = 100
-
-const log = createPrivateStore<{ calls: McpCall[] }>({
-  defaults: { calls: [] },
-  name: 'mcp-log',
-})
-
-let loggedCalls = log.get('calls')
-
-const logCall = (call: Omit<McpCall, 'id'>) => {
-  loggedCalls = [{ ...call, id: randomUUID() }, ...loggedCalls]
-    .toSorted((a, b) => b.at - a.at)
-    .slice(0, MAX_LOGGED_CALLS)
-  void silently(() => log.set('calls', loggedCalls))
-}
 
 const SESSION_IDLE_MS = 30 * 60 * 1000
 
@@ -84,7 +64,13 @@ const jsonRpcError = (res: ServerResponse, status: number, message: string) => {
   )
 }
 
-const handle = async (req: IncomingMessage, res: ServerResponse) => {
+type RecordCall = AgentActivity['Service']['recordMcp']
+
+const handle = async (
+  req: IncomingMessage,
+  res: ServerResponse,
+  recordCall: RecordCall
+) => {
   if (req.url !== '/mcp') {
     res.writeHead(404).end()
     return
@@ -149,9 +135,10 @@ const handle = async (req: IncomingMessage, res: ServerResponse) => {
         sessionIdGenerator: randomUUID,
       }),
     }
-    await createMcpServer(connectionAccess, (call) =>
-      logCall({ ...call, client: opened.client.name })
-    ).connect(opened.transport)
+    await createMcpServer({
+      access: connectionAccess,
+      record: (call) => recordCall(call, opened.client.name),
+    }).connect(opened.transport)
     session = opened
   } else {
     session = sessions.get(String(sessionId))
@@ -193,12 +180,14 @@ const handle = async (req: IncomingMessage, res: ServerResponse) => {
   }
 }
 
-const listen = Effect.gen(function* listen() {
+const listen = Effect.fn(function* listen(recordCall: RecordCall) {
   return yield* Effect.acquireRelease(
     Effect.tryPromise({
       catch: toError,
       try: async () => {
-        const listening = createServer(handle).listen(PORTS.MCP, '127.0.0.1')
+        const listening = createServer((req, res) =>
+          handle(req, res, recordCall)
+        ).listen(PORTS.MCP, '127.0.0.1')
         await once(listening, 'listening')
         return listening
       },
@@ -248,6 +237,7 @@ const clients = (): McpClient[] =>
     .toSorted((a, b) => b.lastSeenAt - a.lastSeenAt)
 
 const make = Effect.gen(function* makeMcp() {
+  const agentActivity = yield* AgentActivity
   const server = yield* ScopedRef.make<Server | Error | null>(() => null)
   const status = () => toStatus(ScopedRef.getUnsafe(server))
   /** WARN(race): The `instanceof Server` check runs outside `ScopedRef.set`'s lock, so two starts at once would both listen and rotate the token. */
@@ -257,7 +247,7 @@ const make = Effect.gen(function* makeMcp() {
     Effect.suspend(() =>
       ScopedRef.getUnsafe(server) instanceof Server
         ? Effect.void
-        : ScopedRef.set(server, listen)
+        : ScopedRef.set(server, listen(agentActivity.recordMcp))
     )
   )
 
@@ -270,7 +260,6 @@ const make = Effect.gen(function* makeMcp() {
   })
 
   return {
-    calls: () => loggedCalls,
     clients,
     connectionAccess,
     forgetClient: (name: string) => {

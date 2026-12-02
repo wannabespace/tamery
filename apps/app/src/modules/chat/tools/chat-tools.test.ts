@@ -2,6 +2,9 @@ import { expect, mock, test } from 'bun:test'
 
 import { Chat } from '@ai-sdk/react'
 import type { AppUIMessage } from '@tamery/ai/message'
+import { SKIPPED } from '@tamery/ai/tools'
+import type { AgentCallInput } from '@tamery/shared/agent-activity'
+import { ConnectionType } from '@tamery/shared/enums/connection-type'
 import type { UIMessageChunk } from 'ai'
 import { lastAssistantMessageIsCompleteWithToolCalls } from 'ai'
 import { Effect, Layer, ManagedRuntime } from 'effect'
@@ -78,11 +81,25 @@ mock.module('~/lib/api', () => ({
 }))
 mock.module('~/core/collections', () => ({
   getCollections: () => ({
+    connectionsCollection: {
+      get: (id: string) =>
+        id === 'connection'
+          ? { label: 'prod', name: 'Shop', type: 'postgres' }
+          : undefined,
+    },
     connectionsResourcesCollection: {
       get: () => ({ connectionId: 'connection' }),
     },
   }),
 }))
+const recorded = mock((_call: AgentCallInput) => Promise.resolve())
+Object.assign(globalThis, {
+  window: { electron: { agentActivity: { record: recorded } } },
+})
+const recordedFor = (statement: string) =>
+  recorded.mock.calls
+    .map(([call]) => call)
+    .filter((call) => call.statement === statement)
 
 const LOCAL_ONLY = 'local-only'
 const NOT_IN_WEB = 'Open it in the desktop app.'
@@ -92,7 +109,8 @@ mock.module('./reachability', () => ({
 }))
 
 const { runtime } = await import('~/lib/runtime')
-const { chatToolRuns, RELAYED_OWN_ONLY } = await import('./chat-tools')
+const { chatToolRuns, DECLINED, READ_ONLY, RELAYED_OWN_ONLY } =
+  await import('./chat-tools')
 const { DECLINED_MCP, mcpToolRuns } = await import('./mcp-tool-runs')
 const { getPendingCalls, isTurnStopped } =
   await import('../session/pending-calls')
@@ -222,6 +240,23 @@ test('a row asking for a DROP TABLE never runs a write without Run', async () =>
   expect(read).toHaveBeenCalledTimes(1)
   expect(sent).toHaveLength(2)
   expect(write).not.toHaveBeenCalled()
+  expect(recordedFor('select note from orders')).toEqual([
+    {
+      connection: {
+        id: 'connection',
+        label: 'prod',
+        name: 'Shop',
+        type: ConnectionType.Postgres,
+      },
+      detail: null,
+      durationMs: expect.any(Number),
+      error: null,
+      resource: null,
+      rows: { count: 1, more: false },
+      statement: 'select note from orders',
+      tool: 'query',
+    },
+  ])
   expect(chat.messages.at(-1)?.parts.at(-1)).toMatchObject({
     state: 'input-available',
     toolCallId: 'drop',
@@ -375,6 +410,13 @@ test('a change aimed at another connection fails before Run can reach it', async
       .flatMap(({ parts }) => parts)
       .find((part) => 'toolCallId' in part && part.toolCallId === 'foreign')
   ).toMatchObject({ state: 'output-error' })
+  expect(recordedFor('delete from orders')).toMatchObject([
+    {
+      connection: { id: 'prod', name: null },
+      error: READ_ONLY,
+      tool: 'execute',
+    },
+  ])
 })
 
 test('a change that cannot be prepared fails at once, so the agent hears why without Run', async () => {
@@ -398,6 +440,9 @@ test('a change that cannot be prepared fails at once, so the agent hears why wit
     state: 'output-error',
     toolCallId: 'unprepared',
   })
+  expect(recordedFor(UNPREPARED)).toMatchObject([
+    { error: UNPREPARED_ERROR, tool: 'execute' },
+  ])
 })
 
 test('a change whose connection cannot open here stays for Run in another window', async () => {
@@ -749,6 +794,13 @@ test("another chat's message reads only this chat's own connection", async () =>
       (part) => 'toolCallId' in part && part.toolCallId === 'relayed-foreign'
     )
   ).toMatchObject({ errorText: RELAYED_OWN_ONLY, state: 'output-error' })
+  expect(recorded.mock.calls.map(([call]) => call)).toContainEqual(
+    expect.objectContaining({
+      connection: expect.objectContaining({ id: 'prod' }),
+      error: RELAYED_OWN_ONLY,
+      tool: 'query',
+    })
+  )
   expect(
     answered.find(
       (part) => 'toolCallId' in part && part.toolCallId === 'relayed-own'
@@ -795,4 +847,55 @@ test('Try again runs a read this window held through its own claim', async () =>
     )
   ).toMatchObject({ toolCallId: 'held-here' })
   unanswered.delete('held-here')
+})
+
+test('a change the user declined or Auto skipped is in the agent activity log', async () => {
+  const { chat } = createChat([])
+  const declined = { ...target, statement: 'truncate orders' }
+  const skipped = { ...target, statement: 'drop table orders' }
+  const pending = (
+    toolCallId: string,
+    input: typeof declined
+  ): AppUIMessage[] => [
+    {
+      id: `ask-${toolCallId}`,
+      parts: [{ text: 'Clean up', type: 'text' }],
+      role: 'user',
+    },
+    {
+      id: `answer-${toolCallId}`,
+      parts: [
+        { type: 'step-start' },
+        { input, state: 'input-available', toolCallId, type: 'tool-execute' },
+      ],
+      role: 'assistant',
+    },
+  ]
+
+  await runtime.runPromise(
+    chatToolRuns.write({
+      approved: false,
+      byUser: true,
+      chat,
+      connectionResourceId: 'resource',
+      input: declined,
+      toolCallId: 'declined',
+      transcript: pending('declined', declined),
+    })
+  )
+  await runtime.runPromise(
+    chatToolRuns.skip({
+      chat,
+      input: skipped,
+      toolCallId: 'skipped',
+      transcript: pending('skipped', skipped),
+    })
+  )
+
+  expect(recordedFor('truncate orders')).toMatchObject([
+    { durationMs: null, error: DECLINED, rows: null, tool: 'execute' },
+  ])
+  expect(recordedFor('drop table orders')).toMatchObject([
+    { error: SKIPPED, tool: 'execute' },
+  ])
 })

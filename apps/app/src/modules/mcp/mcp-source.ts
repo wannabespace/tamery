@@ -1,7 +1,7 @@
 import type { ConnectionType } from '@tamery/shared/enums/connection-type'
 import type { McpAccess, McpSource, McpTarget } from '@tamery/shared/mcp'
 import { safeStorage } from '@tamery/shared/safe-storage'
-import { Effect, Exit } from 'effect'
+import { Clock, Effect, Exit } from 'effect'
 
 import { agentDatabase } from '~/core/agent/database'
 import {
@@ -97,17 +97,19 @@ export const mcpSource: McpSource = {
             sql: statement.statement,
           })
         }
+        const startedAt = yield* Clock.currentTimeMillis
         const sets = yield* runForAgent(run, {
           access: approve ? 'ask' : 'write',
           connection_type: connection.type,
         }).pipe(Effect.raceFirst(untilAborted(signal)))
+        const endedAt = yield* Clock.currentTimeMillis
         if (!approve) {
           notifications.notify({
             body: statement.statement,
             title: `An agent changed ${connection.name}`,
           })
         }
-        return sets
+        return { durationMs: endedAt - startedAt, output: sets }
       })
     ),
   query: (statement, onAbort) =>

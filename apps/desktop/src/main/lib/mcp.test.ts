@@ -3,7 +3,7 @@ import { once } from 'node:events'
 import { createServer } from 'node:net'
 
 import * as ports from '@tamery/shared/ports'
-import { ManagedRuntime } from 'effect'
+import { Effect, Layer, ManagedRuntime } from 'effect'
 
 let values: Record<string, unknown> = {}
 
@@ -20,6 +20,10 @@ mock.module('./private-store', () => ({
   }),
 }))
 
+mock.module('electron', () => ({
+  BrowserWindow: { getAllWindows: () => [] },
+}))
+
 const probe = createServer().listen(0, '127.0.0.1')
 await once(probe, 'listening')
 const { port } = probe.address() as { port: number }
@@ -30,9 +34,21 @@ mock.module('@tamery/shared/ports', () => ({
   PORTS: { ...ports.PORTS, MCP: port },
 }))
 
+const { AgentActivity } = await import('./agent-activity')
 const { Mcp } = await import('./mcp')
 
-const runtime = ManagedRuntime.make(Mcp.layer)
+const runtime = ManagedRuntime.make(
+  Mcp.layer.pipe(
+    Layer.provide(
+      Layer.succeed(AgentActivity, {
+        clear: Effect.void,
+        list: Effect.succeed([]),
+        record: () => Effect.void,
+        recordMcp: () => Effect.void,
+      })
+    )
+  )
+)
 const mcp = await runtime.runPromise(Mcp)
 
 test('two turn-ons at once start one server and keep the token', async () => {

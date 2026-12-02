@@ -75,6 +75,14 @@ Free accounts get **100 queries or writes per week**, reset on Monday at 00:00 U
 
 **Connected clients** lists each agent with its version and when it was last active. **Remove** forgets one until it connects again.
 
-**Activity** keeps the last 100 calls on this device, with any errors and the SQL behind each one. Connection strings are never stored there, but your SQL is, so keep secrets out of queries.
-
 Treat the access token like a password. **Regenerate** replaces it and disconnects every client using the old one. Set up the clients you still want again.
+
+## Agent activity
+
+**Settings → Agent activity** in the desktop app logs every call agents make to your databases: from MCP clients and from the [AI chat](/features/ai-assistant). Each entry shows the agent, the connection with its label as they were at the time of the call, the statement, the number of rows, how long the statement ran (not the time it waited for your approval), and its error. Calls Tamery refused are logged too: a change you declined, a change Auto skipped, and a change or read aimed at a connection the chat may only read. **Show query** opens the full statement.
+
+A chat whose agent is a coding agent on this computer, such as Claude Code, reaches your databases through this MCP server, so its calls show under that agent's name rather than **Tamery AI**.
+
+Filter the log by agent or by connection. **Clear activity** (the trash icon) empties it after you confirm.
+
+The log keeps the last 500 calls on this device, one log for the device rather than for your account, and signing out clears it. It never stores the rows an agent read or a connection string. It does keep your SQL and the database's error messages, which can quote a value (such as a duplicate email), so keep secrets out of queries.

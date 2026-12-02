@@ -24,6 +24,9 @@ type Promisified<T> = {
 }
 
 export type ElectronPreload = Promisified<ElectronApi> & {
+  agentActivity: {
+    onChanged: (callback: () => void) => () => void
+  }
   acp: {
     onEvent: (
       callback: (params: { chatId: string; event: AcpEvent }) => void
@@ -181,6 +184,10 @@ contextBridge.exposeInMainWorld('electron', {
     onUpdatesStatus: (onMessage) => onEvent('updates-status', onMessage),
     onUrlOpened: (onMessage) => onEvent('url-opened', onMessage),
   },
+  agentActivity: {
+    ...namespaceBridge('agentActivity', ['clear', 'list', 'record']),
+    onChanged: (onMessage) => onEvent('agentActivity.changed', onMessage),
+  },
   appIcon: namespaceBridge('appIcon', ['get', 'previews', 'set']),
   connectionLinks: namespaceBridge('connectionLinks', [
     'isDefault',
@@ -218,7 +225,6 @@ contextBridge.exposeInMainWorld('electron', {
   },
   mcp: {
     ...namespaceBridge('mcp', [
-      'calls',
       'clients',
       'connectionAccess',
       'forgetClient',
