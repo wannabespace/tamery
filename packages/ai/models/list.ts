@@ -1,14 +1,12 @@
 import { openrouter } from '@openrouter/ai-sdk-provider'
 import { createRetryableModel } from 'ai-retry/language-model'
 import { Schema } from 'effect'
-import { memoize } from 'memoza'
 
 import type { ChatEffort, ChatModelTier } from './settings'
 import {
   CHAT_EFFORTS,
   COMPACT_SHARE,
   DEFAULT_CHAT_EFFORT,
-  getCompactAt,
   MIN_COMPACT_AT,
 } from './settings'
 
@@ -269,9 +267,6 @@ export const compactAt = Schema.toStandardSchemaV1(
   )
 )
 
-export const resolveCompactAt = (id: ChatModelId, picked: number | null) =>
-  getCompactAt(chatModelVariations(id).context, picked)
-
 export const resolveChatEffort = (id: ChatModelId, effort?: ChatEffort) => {
   const { defaultEffort, efforts } = chatModelVariations(id)
   return efforts.find((option) => option === effort) ?? defaultEffort
@@ -280,11 +275,6 @@ export const resolveChatEffort = (id: ChatModelId, effort?: ChatEffort) => {
 export type ChatModelId = (typeof chatModels)[number]['id']
 
 export const DEFAULT_CHAT_MODEL: ChatModelId = chatModels[0].id
-
-export interface ChatRouting {
-  auto: boolean
-  fast: boolean
-}
 
 export const AUTO_CHAT_MODELS: ChatModelId[] = [
   'anthropic/claude-haiku-5.5',
@@ -295,9 +285,9 @@ export const AUTO_CHAT_MODELS: ChatModelId[] = [
 /** WARN(sync): In the same order as `AUTO_CHAT_MODELS`; each must be an effort its model supports. */
 export const AUTO_CHAT_EFFORTS: ChatEffort[] = ['low', 'medium', 'high']
 
-const CHAT_FALLBACKS: ChatModelId[] = [
+/** WARN(contract): Auto's fallbacks on Tamery and OpenRouter, each a candidate of its own; a window under Claude's would shrink every Auto chat's history and compaction point. */
+export const CHAT_FALLBACKS: ChatModelId[] = [
   'openai/gpt-6.2-sol',
-  'x-ai/grok-4.7',
   'google/gemini-4-argon',
 ]
 
@@ -319,30 +309,29 @@ export const openRouterModels = (provider: typeof openrouter) => {
   const retryable = ([id, fallback]: readonly [string, string]) =>
     createRetryableModel({ model: model(id), retries: [model(fallback)] })
   return {
-    chat: (id: ChatModelId, { auto, fast }: ChatRouting) =>
-      createRetryableModel({
-        model: model(fast ? `${id}:nitro` : id),
-        retries: auto
-          ? CHAT_FALLBACKS.filter((fallback) => fallback !== id).map(
-              (fallback) => model(fallback)
-            )
-          : [],
-      }),
+    chat: (id: ChatModelId, fast: boolean) => model(fast ? `${id}:nitro` : id),
+    // WARN(race): ai-retry keeps the running attempt on its instance, so every read builds a new one; a shared instance crosses concurrent calls.
     models: {
-      fast: retryable(MODEL_IDS.fast),
-      query: retryable(MODEL_IDS.query),
-      search: retryable(MODEL_IDS.search),
-      structured: retryable(MODEL_IDS.structured),
-      summary: retryable(MODEL_IDS.summary),
-      transcribe: retryable(MODEL_IDS.transcribe),
+      get fast() {
+        return retryable(MODEL_IDS.fast)
+      },
+      get query() {
+        return retryable(MODEL_IDS.query)
+      },
+      get search() {
+        return retryable(MODEL_IDS.search)
+      },
+      get structured() {
+        return retryable(MODEL_IDS.structured)
+      },
+      get summary() {
+        return retryable(MODEL_IDS.summary)
+      },
+      get transcribe() {
+        return retryable(MODEL_IDS.transcribe)
+      },
     },
   }
 }
 
-const tamery = openRouterModels(openrouter)
-
-export const chatModel = memoize(tamery.chat, {
-  cacheKey: (id, { auto, fast }) => `${id}:${fast}:${auto}`,
-})
-
-export const { models } = tamery
+export const { chat: chatModel, models } = openRouterModels(openrouter)

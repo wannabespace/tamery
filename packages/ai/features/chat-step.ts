@@ -191,7 +191,6 @@ export interface ChatStepInput {
   abortSignal?: AbortSignal
   /** WARN(contract): Asked before a fallback runs; `false` skips it, as when Tamery has no free paid slot. */
   admit?: (provider: ChatProvider) => Effect.Effect<boolean>
-  auto?: boolean
   candidates: readonly [ChatCandidate, ...ChatCandidate[]]
   fast?: boolean
   failedProviders?: FailedProvider[]
@@ -263,7 +262,6 @@ export const streamChatStep = async (data: ChatStepInput) => {
   const instructions = stepInstructions(data, capped)
   const startedAt = continued?.metadata?.startedAt ?? Date.now()
 
-  const routing = { auto: data.auto ?? false, fast: data.fast ?? false }
   const toAttempt = (candidate: ChatCandidate) => ({
     candidate,
     model: wrapLanguageModel({
@@ -299,7 +297,7 @@ export const streamChatStep = async (data: ChatStepInput) => {
       },
       model: chatModelFor(
         candidate.model ?? DEFAULT_CHAT_MODEL,
-        routing,
+        data.fast ?? false,
         candidate.provider.key
       ),
     }),
@@ -315,7 +313,7 @@ export const streamChatStep = async (data: ChatStepInput) => {
   const candidateOf = (model: unknown) =>
     attempts.find((attempt) => attempt.model === model)?.candidate ??
     first.candidate
-  // WARN(engine): Each fallback runs once, by row: OpenRouter and Tamery serving one model share ai-retry's provider and model id, which would count as one already tried.
+  // WARN(engine): Each fallback runs once, by candidate: OpenRouter and Tamery serving one model share ai-retry's provider and model id, which would count as one already tried.
   const retries = fallbacks.map((attempt) => {
     let tried = false
     return async ({ current }: ModelRetryContext<LanguageModel>) => {

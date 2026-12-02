@@ -1,11 +1,12 @@
-import { Array as Arr, Effect, Schema } from 'effect'
+import { Array as Arr, Effect, Number as Num, Schema } from 'effect'
 
 import type { AppUIMessage } from '../message'
-import { textFromMessage } from '../message'
+import { isContinue, textFromMessage } from '../message'
 import type { ChatModelId } from '../models/list'
 import {
   AUTO_CHAT_EFFORTS,
   AUTO_CHAT_MODELS,
+  CHAT_FALLBACKS,
   chatModels,
   DEFAULT_CHAT_MODEL,
   resolveChatEffort,
@@ -57,7 +58,12 @@ const rate = (
     state: { request },
   }).pipe(
     Effect.flatMap((answers) => decodeDifficultyAnswer(answers.difficulty)),
-    Effect.map(({ score }) => Math.round(score)),
+    Effect.map(({ score }) =>
+      Num.clamp(Math.round(score), {
+        maximum: AUTO_CHAT_MODELS.length - 1,
+        minimum: 0,
+      })
+    ),
     Effect.tapError((failure) => logProviderError('jev difficulty', failure)),
     Effect.orElseSucceed(() => STANDARD_TIER)
   )
@@ -69,20 +75,26 @@ export interface ChatCandidate {
   provider: ChatProvider
 }
 
-interface ChatPick {
-  auto: boolean
-  candidates: readonly [ChatCandidate, ...ChatCandidate[]]
-}
-
 type OnJevUsage = (
   rater: ChatProvider
 ) => (usage: JevUsage) => Effect.Effect<void>
 
-const previousMetadata = (messages: AppUIMessage[]) =>
-  messages.findLast((message) => message.role === 'assistant')?.metadata
+const lastAnswerOn = (
+  messages: AppUIMessage[],
+  models: readonly ChatModelId[]
+) =>
+  messages.findLast(
+    ({ metadata, role }) =>
+      role === 'assistant' &&
+      !!metadata?.model &&
+      models.includes(metadata.model)
+  )?.metadata
 
 const unratedModel = (messages: AppUIMessage[]) => {
-  const previous = previousMetadata(messages)
+  const previous = lastAnswerOn(
+    messages,
+    chatModels.map(({ id }) => id)
+  )
   return {
     effort: previous?.effort ?? DEFAULT_CHAT_EFFORT,
     model:
@@ -94,12 +106,12 @@ const ratedModel = Effect.fn(function* ratedModel(
   data: { messages: AppUIMessage[]; onJevUsage: OnJevUsage },
   rater: ChatProvider
 ) {
-  const previous = previousMetadata(data.messages)
   const turn = data.messages.at(-1)
-  if (turn?.role !== 'user') {
+  if (turn?.role !== 'user' || isContinue(turn)) {
     return unratedModel(data.messages)
   }
-  const floor = previous?.model ? AUTO_CHAT_MODELS.indexOf(previous.model) : -1
+  const previous = lastAnswerOn(data.messages, AUTO_CHAT_MODELS)?.model
+  const floor = previous ? AUTO_CHAT_MODELS.indexOf(previous) : -1
   const level = yield* rate(turn, data.onJevUsage(rater), ownApiKey(rater.key))
   return {
     effort: AUTO_CHAT_EFFORTS[level] ?? DEFAULT_CHAT_EFFORT,
@@ -114,7 +126,7 @@ export const pickChatModel = Effect.fn(function* pickChatModel(data: {
   model: string
   onJevUsage: OnJevUsage
   providers: readonly ChatProvider[]
-}): Effect.gen.Return<ChatPick | null> {
+}): Effect.gen.Return<readonly [ChatCandidate, ...ChatCandidate[]] | null> {
   if (data.model !== AUTO_MODEL) {
     const picked = chatModels.find(({ series }) => series === data.model)
     if (!picked) {
@@ -127,7 +139,7 @@ export const pickChatModel = Effect.fn(function* pickChatModel(data: {
         model: picked.id,
         provider,
       }))
-    return Arr.isArrayNonEmpty(candidates) ? { auto: false, candidates } : null
+    return Arr.isArrayNonEmpty(candidates) ? candidates : null
   }
   // WARN(contract): Jev rates only for a leading Tamery or OpenRouter: rating for a fallback would send the request past a provider that may answer, and bill Tamery for it.
   const [lead] = data.providers
@@ -135,15 +147,22 @@ export const pickChatModel = Effect.fn(function* pickChatModel(data: {
     lead?.kind === 'tamery' || lead?.kind === 'openrouter'
       ? yield* ratedModel(data, lead)
       : unratedModel(data.messages)
-  const candidates = data.providers.map((provider): ChatCandidate => {
+  const tiers = [
+    tier,
+    ...CHAT_FALLBACKS.filter((model) => model !== tier.model).map((model) => ({
+      effort: resolveChatEffort(model, tier.effort),
+      model,
+    })),
+  ]
+  const candidates = data.providers.flatMap((provider): ChatCandidate[] => {
     if (provider.kind === 'endpoint') {
-      return { effort: DEFAULT_CHAT_EFFORT, model: null, provider }
+      return [{ effort: DEFAULT_CHAT_EFFORT, model: null, provider }]
     }
     if (provider.kind === 'tamery' || provider.kind === 'openrouter') {
-      return { ...tier, provider }
+      return tiers.map((pick) => ({ ...pick, provider }))
     }
     const model = OWN_KEY_AUTO_MODELS[provider.kind]
-    return { effort: resolveChatEffort(model), model, provider }
+    return [{ effort: resolveChatEffort(model), model, provider }]
   })
-  return Arr.isArrayNonEmpty(candidates) ? { auto: true, candidates } : null
+  return Arr.isArrayNonEmpty(candidates) ? candidates : null
 })

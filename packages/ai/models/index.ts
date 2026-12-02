@@ -8,7 +8,6 @@ export {
   MAX_COMPACT_AT,
   models,
   resolveChatEffort,
-  resolveCompactAt,
 } from './list'
 export type { ChatModelId } from './list'
 export { AUTO_MODEL, chatEffort, getCompactAt, servesModel } from './settings'

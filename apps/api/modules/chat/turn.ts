@@ -184,11 +184,7 @@ const make = Effect.gen(function* makeChatTurn() {
         if (yield* isStopped) {
           return yield* endStopped
         }
-        const continued = continueWith(
-          pick.candidates,
-          last,
-          data.failedProviders
-        )
+        const continued = continueWith(pick, last, data.failedProviders)
         const [first, ...rest] = yield* holdOpening(continued.candidates)
         if (!first) {
           return yield* Effect.fail(new PaidCallsBusy())
@@ -218,7 +214,6 @@ const make = Effect.gen(function* makeChatTurn() {
             isTamery(provider) && !held
               ? holdTamery.pipe(Effect.provideContext(services))
               : Effect.succeed(true),
-          auto: pick.auto,
           candidates,
           connection: data.chat.connection,
           failedProviders: continued.failedProviders,

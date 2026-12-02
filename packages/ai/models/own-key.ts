@@ -10,11 +10,11 @@ import type {
 import { getDictationModel } from '@tamery/shared/ai-provider'
 import type { LanguageModel, Tool, ToolSet, TranscriptionModel } from 'ai'
 import { generateText, jsonSchema, tool } from 'ai'
-import type { createRetryableModel } from 'ai-retry/language-model'
+import type { LanguageModel as ChatLanguageModel } from 'ai-retry'
 import { Effect } from 'effect'
 
 import { providerCall } from '../provider-error'
-import type { ChatModelId, ChatRouting } from './list'
+import type { ChatModelId } from './list'
 import { chatModel, models, openRouterModels } from './list'
 import { publicFetch } from './public-fetch'
 
@@ -42,13 +42,8 @@ export type Dictation =
   | { kind: 'prompt'; model: LanguageModel }
   | { kind: 'transcription'; model: TranscriptionModel }
 
-type ChatLanguageModel = Exclude<
-  Parameters<typeof createRetryableModel>[0]['model'],
-  string
->
-
 interface ProviderModels {
-  chat: (id: ChatModelId, routing: ChatRouting) => ChatLanguageModel
+  chat: (id: ChatModelId, fast: boolean) => ChatLanguageModel
   dictation: ((id: string) => Dictation) | null
   models: FixedModels
   webSearch:
@@ -153,14 +148,10 @@ export const OWN_KEY_AUTO_MODELS = {
 export const modelsFor = (key: PayingKey): FixedModels =>
   key === TAMERY_ACCOUNT ? models : providerModels(key).models
 
-export const chatModelFor = (
-  id: ChatModelId,
-  routing: ChatRouting,
-  key: PayingKey
-) =>
+export const chatModelFor = (id: ChatModelId, fast: boolean, key: PayingKey) =>
   key === TAMERY_ACCOUNT
-    ? chatModel(id, routing)
-    : providerModels(key).chat(id, routing)
+    ? chatModel(id, fast)
+    : providerModels(key).chat(id, fast)
 
 export const dictationFor = (
   keys: Extract<AiKey, { provider: AiKeyProvider }>[],
