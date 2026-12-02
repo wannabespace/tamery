@@ -14,9 +14,7 @@ import {
 } from '@tamery/ui/components/popover'
 import { Progress } from '@tamery/ui/components/progress'
 import { Spinner } from '@tamery/ui/components/spinner'
-import { eq, useLiveQuery } from '@tanstack/react-db'
 
-import { useCollections } from '~/core/collections'
 import { CompactAtField } from '~/core/settings/compact-at-field'
 import { authClient } from '~/lib/auth'
 import { posthog } from '~/lib/posthog'
@@ -42,28 +40,20 @@ const formatTokens = (tokens: number) =>
 
 export const ContextMeter = ({
   chatId,
+  compactAt,
   isCompacting,
   isWorking,
   messages,
   onCompact,
 }: {
   chatId: string
+  compactAt: number | null
   isCompacting: boolean
   isWorking: boolean
   messages: AppUIMessage[]
   onCompact: () => void
 }) => {
-  const { chatsCollection } = useCollections()
-  const { data: chat } = useLiveQuery(
-    (q) =>
-      q
-        .from({ row: chatsCollection })
-        .where(({ row }) => eq(row.id, chatId))
-        .findOne(),
-    [chatId]
-  )
   const userCompactAt = authClient.useSession().data?.user.chatCompactAt ?? null
-  const compactAt = chat?.compactAt ?? null
   const answer = messages.findLast(
     (message) => message.role === 'assistant' && message.metadata?.contextWindow
   )
@@ -112,9 +102,7 @@ export const ContextMeter = ({
               placeholder={
                 fallback ? `Default, ${formatTokens(fallback)}` : 'Default'
               }
-              onCommit={(value) =>
-                value !== compactAt && chatActions.setCompactAt(chatId, value)
-              }
+              onCommit={(value) => chatActions.setCompactAt(chatId, value)}
             />
             <FieldDescription>
               Tokens, from {formatTokens(MIN_COMPACT_AT)} up to{' '}
