@@ -1,5 +1,4 @@
 import { Delete02Icon, PlusSignIcon } from '@hugeicons/core-free-icons'
-import type { AiKeyProvider } from '@tamery/shared/ai-provider'
 import { getAgentFamily } from '@tamery/shared/ai-provider'
 import { Button } from '@tamery/ui/components/button'
 import { IconButton } from '@tamery/ui/components/custom/icon-button'
@@ -7,27 +6,30 @@ import {
   SettingsGroup,
   SettingsRow,
 } from '@tamery/ui/components/custom/settings-group'
+import { Skeleton } from '@tamery/ui/components/skeleton'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useNavigate, useSearch } from '@tanstack/react-router'
 import { Reorder } from 'motion/react'
 import type { MouseEvent } from 'react'
 import { useRef, useState } from 'react'
 
+import type { AiProvider } from '~/core/user/ai-providers'
 import {
   aiProvidersQueryOptions,
   hasOwnAiProvider,
-  useAiProviders,
 } from '~/core/user/ai-providers'
 import { orpc } from '~/lib/orpc'
 import { queryClient } from '~/lib/query-client'
 import { agentsQuery } from '~/modules/chat/agent/agents'
 
 import { AddProviderDialog, providerChoices } from './add-ai-provider'
+import type { KeyKind } from './ai-key-form'
 import { ProviderRow } from './ai-provider-row'
-import { refreshAi } from './refresh-ai'
+import { AI_PROVIDERS_SCOPE, refreshAi } from './refresh-ai'
 import { ReplaceKeyDialog } from './replace-key-dialog'
 
 const NO_AGENTS: never[] = []
+const NO_PROVIDERS: AiProvider[] = []
 
 // WARN(contract): Agents run in the window before anything the server runs, so they stay at the top (the server refuses another order).
 const agentsFirst = (
@@ -41,7 +43,12 @@ const agentsFirst = (
   )
 
 export const ProvidersSettings = () => {
-  const { aiProviders, isLoading } = useAiProviders()
+  const {
+    data: aiProviders = NO_PROVIDERS,
+    isError,
+    isLoading,
+    refetch,
+  } = useQuery(aiProvidersQueryOptions)
   const { data: agents = NO_AGENTS } = useQuery({
     ...agentsQuery,
     enabled: !!window.electron,
@@ -55,19 +62,25 @@ export const ProvidersSettings = () => {
     select: ({ add }) => add === 'provider',
   })
   const navigate = useNavigate()
-  const [replacing, setReplacing] = useState<AiKeyProvider | 'endpoint' | null>(
-    null
-  )
+  const [replacing, setReplacing] = useState<{
+    kind: KeyKind
+    model: string | null
+  } | null>(null)
   const reorder = useMutation({
     ...orpc.account.aiProviders.reorder.mutationOptions(),
     meta: { event: 'ai_providers_reordered' },
-    onMutate: ({ ids }) =>
+    onMutate: async ({ ids }) => {
+      await queryClient.cancelQueries({
+        queryKey: aiProvidersQueryOptions.queryKey,
+      })
       queryClient.setQueryData(
         aiProvidersQueryOptions.queryKey,
         (rows) =>
           rows && ids.flatMap((id) => rows.find((row) => row.id === id) ?? [])
-      ),
+      )
+    },
     onSettled: refreshAi,
+    scope: AI_PROVIDERS_SCOPE,
   })
   const link = useMutation({
     meta: { event: 'acp_agent_linked' },
@@ -89,8 +102,23 @@ export const ProvidersSettings = () => {
       ),
   })
 
-  if (isLoading) {
-    return null
+  if (isLoading || (isError && aiProviders.length === 0)) {
+    return (
+      <SettingsGroup title="Your providers">
+        {isError ? (
+          <SettingsRow title="Providers didn't load">
+            <Button variant="outline" size="sm" onClick={() => refetch()}>
+              Retry
+            </Button>
+          </SettingsRow>
+        ) : (
+          <SettingsRow
+            title={<Skeleton className="h-3.5 w-32" />}
+            description={<Skeleton className="h-3 w-56" />}
+          />
+        )}
+      </SettingsGroup>
+    )
   }
 
   const ids = aiProviders.map(({ id }) => id)
@@ -155,10 +183,8 @@ export const ProvidersSettings = () => {
                       (agent) => agent.id === provider.agentId
                     )}
                     onMove={(delta) => move(id, delta)}
-                    onReplace={() =>
-                      provider.kind !== 'agent' &&
-                      provider.kind !== 'tamery' &&
-                      setReplacing(provider.kind)
+                    onReplace={(kind) =>
+                      setReplacing({ kind, model: provider.model })
                     }
                     onDragEnd={() => {
                       const next = dragged && agentsFirst(dragged, aiProviders)
@@ -207,7 +233,10 @@ export const ProvidersSettings = () => {
           </SettingsRow>
         )}
       </SettingsGroup>
-      <ReplaceKeyDialog kind={replacing} onClose={() => setReplacing(null)} />
+      <ReplaceKeyDialog
+        replacing={replacing}
+        onClose={() => setReplacing(null)}
+      />
       <AddProviderDialog
         open={isAdding || (isAddAsked && canAdd)}
         choices={choices}

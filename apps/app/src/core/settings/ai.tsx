@@ -6,11 +6,7 @@ import { ChatCompaction } from './chat-compaction'
 import { DictationModel } from './dictation-model'
 
 export const AiSettings = () => {
-  const { aiProviders, isLoading } = useAiProviders()
-
-  if (isLoading) {
-    return null
-  }
+  const { aiProviders } = useAiProviders()
 
   return (
     <>

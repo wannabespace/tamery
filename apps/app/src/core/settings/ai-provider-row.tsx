@@ -6,6 +6,15 @@ import {
   PencilEdit01Icon,
 } from '@hugeicons/core-free-icons'
 import { isAiKeyProvider } from '@tamery/shared/ai-provider'
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@tamery/ui/components/alert-dialog'
 import { IconButton } from '@tamery/ui/components/custom/icon-button'
 import { SettingsRow } from '@tamery/ui/components/custom/settings-group'
 import { Switch } from '@tamery/ui/components/switch'
@@ -23,12 +32,13 @@ import { agentsQuery } from '~/modules/chat/agent/agents'
 import { chatProviderPinsValue } from '~/modules/chat/stores'
 import { REORDER_TRANSITION } from '~/utils/reorder'
 
+import type { KeyKind } from './ai-key-form'
 import {
   getProviderDescription,
   getProviderName,
 } from './ai-provider-description'
 import { ProviderIcon } from './ai-provider-icon'
-import { refreshAi } from './refresh-ai'
+import { AI_PROVIDERS_SCOPE, refreshAi } from './refresh-ai'
 
 export const ProviderRow = ({
   isFirst,
@@ -44,17 +54,19 @@ export const ProviderRow = ({
   isLocal: boolean
   onDragEnd: () => void
   onMove: (delta: number) => void
-  onReplace: () => void
+  onReplace: (kind: KeyKind) => void
   provider: AiProvider
 }) => {
   const name = getProviderName(provider)
   const isAlone = isFirst && isLast
   const dragControls = useDragControls()
   const [isDragging, setIsDragging] = useState(false)
+  const [isConfirming, setIsConfirming] = useState(false)
   const event = { properties: { kind: provider.kind } }
   const remove = useMutation({
     ...orpc.account.aiProviders.remove.mutationOptions(),
     meta: { event: 'ai_provider_removed', ...event },
+    scope: AI_PROVIDERS_SCOPE,
     onSuccess: async () => {
       chatProviderPinsValue.set((pins) =>
         Object.fromEntries(
@@ -73,8 +85,10 @@ export const ProviderRow = ({
   const toggle = useMutation({
     ...orpc.account.aiProviders.setEnabled.mutationOptions(),
     meta: { event: 'ai_provider_toggled', ...event },
+    scope: AI_PROVIDERS_SCOPE,
     onSuccess: refreshAi,
   })
+  const { kind } = provider
   const items: AppMenuNode[] = [
     ...(isFirst
       ? []
@@ -90,8 +104,14 @@ export const ProviderRow = ({
             onSelect: () => onMove(1),
           },
         ]),
-    ...(isAiKeyProvider(provider.kind) || provider.kind === 'endpoint'
-      ? [{ icon: PencilEdit01Icon, label: 'Replace key', onSelect: onReplace }]
+    ...(isAiKeyProvider(kind) || kind === 'endpoint'
+      ? [
+          {
+            icon: PencilEdit01Icon,
+            label: 'Replace key',
+            onSelect: () => onReplace(kind),
+          },
+        ]
       : []),
     ...(provider.kind === 'tamery'
       ? []
@@ -99,8 +119,8 @@ export const ProviderRow = ({
           { type: 'separator' as const },
           {
             icon: Delete02Icon,
-            label: 'Remove',
-            onSelect: () => remove.mutate({ id: provider.id }),
+            label: 'Remove…',
+            onSelect: () => setIsConfirming(true),
             variant: 'destructive' as const,
           },
         ]),
@@ -118,7 +138,8 @@ export const ProviderRow = ({
       transition={{ layout: isDragging ? REORDER_TRANSITION : { duration: 0 } }}
       className={cn(
         'border-foreground/6 relative border-b last:border-b-0',
-        isDragging && 'bg-card z-10 shadow-lg'
+        isDragging && 'bg-card z-10 shadow-lg',
+        remove.isPending && 'pointer-events-none opacity-50'
       )}
       onDragStart={() => setIsDragging(true)}
       onDragEnd={() => {
@@ -165,6 +186,29 @@ export const ProviderRow = ({
         />
         <AppMenuButton variant="muted" items={items} />
       </AppContextMenu>
+      <AlertDialog open={isConfirming} onOpenChange={setIsConfirming}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Remove {kind === 'agent' ? <span data-mask>{name}</span> : name}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {kind === 'agent'
+                ? `The chat stops using it${isLocal ? ', and it leaves this computer' : ''}.`
+                : 'The chat stops using it, and the key you saved for it is deleted.'}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel variant="outline">Cancel</AlertDialogCancel>
+            <AlertDialogCancel
+              variant="destructive"
+              onClick={() => remove.mutate({ id: provider.id })}
+            >
+              Remove
+            </AlertDialogCancel>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Reorder.Item>
   )
 }

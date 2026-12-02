@@ -42,7 +42,7 @@ export const DictationModel = ({
     <SettingsGroup title="Dictation">
       <SettingsRow
         title="Dictation model"
-        description="Turns what you say into a chat message, on this device."
+        description="Turns what you say into a chat message. Saved for this device."
       >
         <Select
           items={items}

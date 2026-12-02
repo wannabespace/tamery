@@ -1,3 +1,5 @@
+import { Alert02Icon } from '@hugeicons/core-free-icons'
+import { HugeiconsIcon } from '@hugeicons/react'
 import type { AiKeyProvider } from '@tamery/shared/ai-provider'
 import { AI_KEY_PROVIDERS, CUSTOM_ENDPOINT } from '@tamery/shared/ai-provider'
 import { Alert, AlertDescription } from '@tamery/ui/components/alert'
@@ -10,10 +12,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@tamery/ui/components/dialog'
-import { Field, FieldLabel } from '@tamery/ui/components/field'
-import { Input } from '@tamery/ui/components/input'
+import { Form, useAppForm } from '@tamery/ui/components/tanstack-form'
 import { useMutation } from '@tanstack/react-query'
-import { useState } from 'react'
+import { z } from 'zod'
 
 import { orpc } from '~/lib/orpc'
 
@@ -21,35 +22,66 @@ import { refreshAi } from './refresh-ai'
 
 export type KeyKind = AiKeyProvider | 'endpoint'
 
+const FORM_ID = 'ai-key-form'
+
+const filled = (error: string) => z.string().regex(/\S/u, { error })
+
+const schemas = {
+  endpoint: z.object({
+    baseUrl: filled('Enter the base URL.'),
+    key: z.string(),
+    model: filled('Enter the model.'),
+  }),
+  key: z.object({
+    baseUrl: z.string(),
+    key: filled('Paste the key.'),
+    model: z.string(),
+  }),
+}
+
 export const AiKeyForm = ({
   kind,
+  model = null,
   onSaved,
   replaces,
 }: {
   kind: KeyKind
+  model?: string | null
   onSaved: () => void
   replaces: boolean
 }) => {
-  const [key, setKey] = useState('')
-  const [baseUrl, setBaseUrl] = useState('')
-  const [model, setModel] = useState('')
   const isEndpoint = kind === 'endpoint'
   const name = isEndpoint ? CUSTOM_ENDPOINT : AI_KEY_PROVIDERS[kind]
   const { error, isPending, mutate } = useMutation({
-    ...orpc.account.aiProviders.add.mutationOptions(),
+    ...orpc.account.aiProviders.add.mutationOptions({
+      context: { silent: true },
+    }),
     meta: { event: 'ai_provider_added', properties: { kind } },
-    onSuccess: async () => {
-      await refreshAi()
-      onSaved()
-    },
+    onSuccess: refreshAi,
   })
-  const isReady = isEndpoint ? !!baseUrl.trim() && !!model.trim() : !!key.trim()
+  const schema = isEndpoint ? schemas.endpoint : schemas.key
+  const form = useAppForm({
+    defaultValues: { baseUrl: '', key: '', model: model ?? '' },
+    onSubmit: ({ value }) =>
+      mutate(
+        isEndpoint
+          ? {
+              baseUrl: value.baseUrl,
+              key: value.key.trim() || null,
+              kind,
+              model: value.model,
+            }
+          : { key: value.key, kind },
+        { onSuccess: onSaved }
+      ),
+    validators: { onChange: schema, onMount: schema },
+  })
 
   return (
     <>
       <DialogHeader>
         <DialogTitle>
-          {replaces ? `Replace ${name}` : `Add ${name}`}
+          {replaces ? `Replace ${name} key` : `Add ${name}`}
         </DialogTitle>
         <DialogDescription>
           {isEndpoint
@@ -58,81 +90,68 @@ export const AiKeyForm = ({
           The key is stored encrypted and never shown again.
         </DialogDescription>
       </DialogHeader>
-      <form
-        id="ai-key-form"
-        className="flex flex-col gap-4"
-        onSubmit={(event) => {
-          event.preventDefault()
-          mutate(
-            isEndpoint
-              ? { baseUrl, key: key.trim() || null, kind, model }
-              : { key, kind }
-          )
-        }}
-      >
-        {isEndpoint && (
-          <>
-            <Field>
-              <FieldLabel htmlFor="ai-endpoint-url">Base URL</FieldLabel>
-              <Input
-                autoFocus
-                data-mask
-                id="ai-endpoint-url"
-                variant="code"
-                autoComplete="off"
-                spellCheck={false}
-                placeholder="https://api.example.com/v1"
-                value={baseUrl}
-                onChange={(event) => setBaseUrl(event.target.value)}
-              />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="ai-endpoint-model">Model</FieldLabel>
-              <Input
-                data-mask
-                id="ai-endpoint-model"
-                variant="code"
-                autoComplete="off"
-                spellCheck={false}
-                placeholder="llama-4-70b"
-                value={model}
-                onChange={(event) => setModel(event.target.value)}
-              />
-            </Field>
-          </>
-        )}
-        <Field>
-          <FieldLabel htmlFor="ai-key">
-            {isEndpoint ? 'API key (optional)' : 'API key'}
-          </FieldLabel>
-          <Input
-            autoFocus={!isEndpoint}
-            data-mask
-            id="ai-key"
-            type="password"
-            variant="code"
-            autoComplete="off"
-            value={key}
-            onChange={(event) => setKey(event.target.value)}
-          />
-        </Field>
-        {error && (
-          <Alert variant="destructive">
-            <AlertDescription className="wrap-anywhere">
-              {error.message}
-            </AlertDescription>
-          </Alert>
-        )}
-      </form>
+      <Form id={FORM_ID} form={form}>
+        <div className="flex flex-col gap-4">
+          {isEndpoint && (
+            <>
+              <form.AppField name="baseUrl">
+                {(field) => (
+                  <field.Field>
+                    <field.Label>Base URL</field.Label>
+                    <field.Input
+                      autoFocus
+                      data-mask
+                      autoComplete="off"
+                      spellCheck={false}
+                      placeholder="https://api.example.com/v1"
+                    />
+                  </field.Field>
+                )}
+              </form.AppField>
+              <form.AppField name="model">
+                {(field) => (
+                  <field.Field>
+                    <field.Label>Model</field.Label>
+                    <field.Input
+                      data-mask
+                      autoComplete="off"
+                      spellCheck={false}
+                      placeholder="llama-4-70b"
+                    />
+                  </field.Field>
+                )}
+              </form.AppField>
+            </>
+          )}
+          <form.AppField name="key">
+            {(field) => (
+              <field.Field>
+                <field.Label>
+                  {isEndpoint ? 'API key (optional)' : 'API key'}
+                </field.Label>
+                <field.PasswordInput
+                  autoFocus={!isEndpoint}
+                  autoComplete="off"
+                  data-mask
+                />
+              </field.Field>
+            )}
+          </form.AppField>
+          {error && (
+            <Alert variant="error">
+              <HugeiconsIcon icon={Alert02Icon} strokeWidth={2} />
+              <AlertDescription className="wrap-anywhere">
+                {error.message}
+              </AlertDescription>
+            </Alert>
+          )}
+        </div>
+      </Form>
       <DialogFooter>
         <DialogClose render={<Button type="button" variant="outline" />}>
           Cancel
         </DialogClose>
-        <Button
-          type="submit"
-          form="ai-key-form"
-          disabled={isPending || !isReady}
-        >
+        <Button type="submit" form={FORM_ID} disabled={isPending}>
           <LoadingContent loading={isPending}>
             {replaces ? 'Replace' : 'Add'}
           </LoadingContent>
