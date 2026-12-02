@@ -7,6 +7,8 @@ import { Effect, Schema, SchemaTransformation } from 'effect'
 import { AiUsage } from '~/modules/billing'
 import { authMiddleware, orpc, rateLimitMiddleware } from '~/orpc'
 
+import { providerFailed } from '../../provider-failed'
+
 // WARN(security): The client redacts too, but no client may send a secret on to the model provider.
 const redacted = (length: number) =>
   Schema.String.pipe(
@@ -41,8 +43,12 @@ export const diagnoseConnection = orpc
       userSet: Schema.Boolean,
     })
   )
+  .errors({
+    INTERNAL_SERVER_ERROR: { message: 'Explain with AI failed. Try again.' },
+  })
   .effect(function* diagnoseConnectionHandler({
     context,
+    errors,
     input: { error, ...settings },
     signal,
   }) {
@@ -59,5 +65,8 @@ export const diagnoseConnection = orpc
         ownKey: false,
         userId: context.user.id,
       }),
-    }).pipe(Effect.orDie)
+    }).pipe(
+      Effect.orDie,
+      providerFailed('connection diagnosis', errors.INTERNAL_SERVER_ERROR)
+    )
   })

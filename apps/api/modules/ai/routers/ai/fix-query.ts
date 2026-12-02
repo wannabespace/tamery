@@ -7,6 +7,8 @@ import { Effect, Schema } from 'effect'
 import { orpc, paidAiMiddleware, permissionsMiddleware } from '~/orpc'
 import { requirePermissionMiddleware } from '~/orpc/permissions'
 
+import { providerFailed } from '../../provider-failed'
+
 export const fixQuery = orpc
   .use(permissionsMiddleware)
   .use(requirePermissionMiddleware('ai.query.use'))
@@ -20,7 +22,10 @@ export const fixQuery = orpc
     })
   )
   .use(paidAiMiddleware)
-  .effect(function* fixQueryHandler({ context, input, signal }) {
+  .errors({
+    INTERNAL_SERVER_ERROR: { message: 'Fix with AI failed. Try again.' },
+  })
+  .effect(function* fixQueryHandler({ context, errors, input, signal }) {
     return yield* runFixQuery({
       connectionType: input.type,
       context: input.context,
@@ -32,5 +37,8 @@ export const fixQuery = orpc
         { feature: AiFeature.FixQuery, userId: context.user.id },
         () => context.payer.providers[0]
       ),
-    }).pipe(Effect.orDie)
+    }).pipe(
+      Effect.orDie,
+      providerFailed('query fix', errors.INTERNAL_SERVER_ERROR)
+    )
   })
