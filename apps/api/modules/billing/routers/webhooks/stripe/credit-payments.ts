@@ -2,8 +2,6 @@ import { topUpChargeCents } from '@tamery/shared/credits'
 import { Effect } from 'effect'
 import type StripeClient from 'stripe'
 
-import { Stripe } from '~/platform/stripe'
-
 import { Credits, CREDITS_PAYMENT_KIND } from '../../../credits'
 
 // WARN(sync): Keep in sync with the Stripe endpoint's events in `apps/api/SECRETS.md`.
@@ -15,8 +13,16 @@ export const CREDIT_PAYMENT_EVENTS = new Set<StripeClient.Event.Type>([
   'payment_intent.succeeded',
 ])
 
-const idOf = (value: string | { id: string } | null) =>
-  typeof value === 'string' ? value : (value?.id ?? null)
+const GIVEN_BACK_DISPUTES = new Set<StripeClient.Dispute.Status>([
+  'warning_closed',
+  'won',
+])
+
+function getId(value: string | { id: string }): string
+function getId(value: string | { id: string } | null): string | null
+function getId(value: string | { id: string } | null) {
+  return typeof value === 'string' ? value : (value?.id ?? null)
+}
 
 const creditsIntent = (intent: StripeClient.PaymentIntent) => {
   const { attemptId, kind, userId } = intent.metadata
@@ -30,37 +36,36 @@ const creditsIntent = (intent: StripeClient.PaymentIntent) => {
   return { amount, attemptId: attemptId ?? null, userId }
 }
 
-// WARN(race): Stripe may send a refund or dispute before the payment's success, and failing it here makes Stripe retry.
-const reverse = Effect.fn(function* reverse(
-  paymentIntentId: string | null,
-  share: number,
-  won = false
-) {
-  if (
-    !paymentIntentId ||
-    (yield* Effect.andThen(Credits, (credits) =>
-      credits.reverse(paymentIntentId, share, won)
-    ))
-  ) {
-    return
-  }
-  const stripe = yield* Stripe
-  const intent = stripe
-    ? yield* Effect.promise(() =>
-        stripe.paymentIntents.retrieve(paymentIntentId)
-      )
-    : null
-  if (intent?.metadata.kind === CREDITS_PAYMENT_KIND) {
-    return yield* Effect.fail(
-      new Error(`AI credits payment ${paymentIntentId} is not credited yet`)
-    )
-  }
-})
-
 export const creditPayments = Effect.fn(function* creditPayments(
-  event: StripeClient.Event
+  event: StripeClient.Event,
+  stripe: StripeClient
 ) {
   const credits = yield* Credits
+
+  // WARN(race): Stripe may send a refund or dispute before the payment's success, and failing it here makes Stripe retry.
+  const reverse = Effect.fn(function* reverse(
+    paymentIntentId: string | null,
+    share: number,
+    won = false
+  ) {
+    if (
+      !paymentIntentId ||
+      (yield* credits.reverse(paymentIntentId, share, won))
+    ) {
+      return
+    }
+    const topUp = creditsIntent(
+      yield* Effect.promise(() =>
+        stripe.paymentIntents.retrieve(paymentIntentId)
+      )
+    )
+    if (topUp && (yield* credits.hasUser(topUp.userId))) {
+      return yield* Effect.fail(
+        new Error(`AI credits payment ${paymentIntentId} is not credited yet`)
+      )
+    }
+  })
+
   switch (event.type) {
     case 'payment_intent.succeeded': {
       const intent = event.data.object
@@ -78,11 +83,19 @@ export const creditPayments = Effect.fn(function* creditPayments(
           )
         )
       }
-      yield* credits.credit({
+      const credited = yield* credits.credit({
         ...topUp,
         paymentIntentId: intent.id,
-        paymentMethodId: idOf(intent.payment_method),
+        paymentMethodId: getId(intent.payment_method),
       })
+      if (!credited) {
+        yield* Effect.promise(() =>
+          stripe.refunds.create(
+            { payment_intent: intent.id },
+            { idempotencyKey: `refund-${intent.id}` }
+          )
+        )
+      }
       break
     }
     case 'payment_intent.payment_failed': {
@@ -95,34 +108,32 @@ export const creditPayments = Effect.fn(function* creditPayments(
     case 'charge.refunded': {
       const charge = event.data.object
       yield* reverse(
-        idOf(charge.payment_intent),
+        getId(charge.payment_intent),
         charge.amount_refunded / charge.amount
       )
       break
     }
     case 'charge.dispute.created': {
       const dispute = event.data.object
-      const stripe = yield* Stripe
-      // WARN(race): Stripe may replay this after the dispute was won or closed, so the live status decides.
-      const current = stripe
-        ? yield* Effect.promise(() => stripe.disputes.retrieve(dispute.id))
-        : null
-      if (current?.status !== 'won') {
-        yield* reverse(idOf(dispute.payment_intent), 1)
+      // WARN(race): Stripe may replay this after the dispute was closed, so the live status decides.
+      const current = yield* Effect.promise(() =>
+        stripe.disputes.retrieve(dispute.id)
+      )
+      if (!GIVEN_BACK_DISPUTES.has(current.status)) {
+        yield* reverse(getId(dispute.payment_intent), 1)
       }
       break
     }
     case 'charge.dispute.closed': {
       const dispute = event.data.object
-      const stripe = yield* Stripe
-      if (dispute.status !== 'won' || !stripe) {
+      if (!GIVEN_BACK_DISPUTES.has(dispute.status)) {
         break
       }
       const charge = yield* Effect.promise(() =>
-        stripe.charges.retrieve(idOf(dispute.charge) ?? '')
+        stripe.charges.retrieve(getId(dispute.charge))
       )
       yield* reverse(
-        idOf(dispute.payment_intent),
+        getId(dispute.payment_intent),
         charge.amount_refunded / charge.amount,
         true
       )

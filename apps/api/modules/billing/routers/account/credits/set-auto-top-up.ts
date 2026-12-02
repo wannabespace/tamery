@@ -33,7 +33,9 @@ export const setAutoTopUp = orpc
       return yield* Effect.fail(errors.FORBIDDEN())
     }
     const credits = yield* Credits
-    if (!(yield* credits.setAutoTopUp(context.user.id, input))) {
+    const saved = yield* credits.setAutoTopUp(context.user.id, input)
+    if (!saved) {
       return yield* Effect.fail(errors.BAD_REQUEST())
     }
+    return saved
   })

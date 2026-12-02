@@ -1,14 +1,11 @@
 import { subscriptions } from '@tamery/db/schema'
-import { sanitizeLogData } from '@tamery/shared/sanitize-log'
 import { and, eq } from 'drizzle-orm'
 import { Cause, Effect } from 'effect'
 import type StripeClient from 'stripe'
 
-import { Emails } from '~/lib/resend'
 import { orpc } from '~/orpc'
 import { ApiConfig } from '~/platform/config'
 import { Db } from '~/platform/db'
-import type { Stripe } from '~/platform/stripe'
 
 import type { Credits } from '../../../credits'
 import { stripePrices } from '../../../prices'
@@ -45,22 +42,6 @@ const isTamerySubscription = Effect.fn(function* isTamerySubscription(
   return Boolean(existing)
 })
 
-const alert = Effect.fn(function* alert(eventType: string, error: unknown) {
-  const { ALERTS_EMAIL: to } = yield* ApiConfig
-  const emails = yield* Emails
-  if (to) {
-    yield* emails.send({
-      props: {
-        service: 'Stripe',
-        text: JSON.stringify(sanitizeLogData(error), null, 2),
-      },
-      subject: `Alert from Stripe: ${eventType}`,
-      template: 'Alert',
-      to,
-    })
-  }
-})
-
 export const stripe = orpc
   .errors({
     BAD_REQUEST: { message: 'Stripe event not found' },
@@ -68,11 +49,14 @@ export const stripe = orpc
     UNAUTHORIZED: { message: 'Invalid Stripe signature' },
   })
   .effect(function* stripeHandler({ context, errors }) {
-    const event = yield* validateRequest(context.request)
+    const verified = yield* validateRequest(context.request)
 
-    if (!event) {
+    if (!verified) {
       return yield* Effect.fail(errors.UNAUTHORIZED())
     }
+
+    const { client, event } = verified
+    context.addLogData({ stripeEvent: { id: event.id, type: event.type } })
 
     const { object } = event.data
     const subscription =
@@ -89,28 +73,22 @@ export const stripe = orpc
         return true
       }
 
-      const handle: Effect.Effect<
-        void,
-        Error,
-        Credits | Stripe | Subscriptions
-      > = subscription
-        ? Effect.andThen(Subscriptions, (service) =>
-            service.sync(subscription.id)
-          )
-        : creditPayments(event)
+      const handle: Effect.Effect<void, Error, Credits | Subscriptions> =
+        subscription
+          ? Effect.andThen(Subscriptions, (service) =>
+              service.sync(subscription.id)
+            )
+          : creditPayments(event, client)
 
-      yield* handle.pipe(
-        Effect.tapCause((cause) => alert(event.type, Cause.squash(cause)))
-      )
-
-      context.addLogData({
-        stripeEvent: { id: event.id, type: event.type },
-      })
+      yield* handle
 
       return true
     }).pipe(
       Effect.catchCause((cause) => {
         const error = Cause.squash(cause)
+        context.addLogData({
+          stripeError: error instanceof Error ? error.name : typeof error,
+        })
         return Effect.fail(
           errors.INTERNAL_SERVER_ERROR({
             message: error instanceof Error ? error.message : 'Unknown error',

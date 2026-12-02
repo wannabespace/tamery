@@ -20,13 +20,15 @@ export const validateRequest = Effect.fn(function* validateRequest(
     return null
   }
 
-  return yield* Effect.promise(async (): Promise<StripeClient.Event | null> =>
-    stripe.webhooks
-      .constructEventAsync(
-        await request.text(),
-        signature,
-        Redacted.value(webhookSecret)
-      )
-      .catch(() => null)
+  const event = yield* Effect.promise(
+    async (): Promise<StripeClient.Event | null> =>
+      stripe.webhooks
+        .constructEventAsync(
+          await request.text(),
+          signature,
+          Redacted.value(webhookSecret)
+        )
+        .catch(() => null)
   )
+  return event && { client: stripe, event }
 })

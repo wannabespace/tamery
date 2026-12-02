@@ -4,9 +4,9 @@ import { topUpChargeCents } from '@tamery/shared/credits'
 import { Context, Effect } from 'effect'
 import type StripeClient from 'stripe'
 
-import { Stripe } from '~/platform/stripe'
-
-const credit = mock(() => Effect.void)
+let userExists = true
+const credit = mock(() => Effect.sync(() => userExists))
+const hasUser = mock(() => Effect.sync(() => userExists))
 const failAutoTopUp = mock(() => Effect.void)
 let credited = true
 const reverse = mock(() => Effect.sync(() => credited))
@@ -17,6 +17,7 @@ const retrieveIntent = mock(() =>
 const retrieveCharge = mock(() =>
   Promise.resolve({ amount: 1050, amount_refunded: 525 })
 )
+const createRefund = mock(() => Promise.resolve({}))
 let disputeStatus = 'needs_response'
 const stripe = {
   charges: { retrieve: retrieveCharge },
@@ -24,16 +25,15 @@ const stripe = {
     retrieve: () => Promise.resolve({ status: disputeStatus }),
   },
   paymentIntents: { retrieve: retrieveIntent },
+  refunds: { create: createRefund },
 }
 
 const { Credits } = await import('../../../credits')
 const { creditPayments: handle } = await import('./credit-payments')
 const creditPayments = (event: StripeClient.Event) =>
   Effect.runPromiseWith(
-    Context.make(Stripe, stripe as never).pipe(
-      Context.add(Credits, { credit, failAutoTopUp, reverse } as never)
-    )
-  )(handle(event))
+    Context.make(Credits, { credit, failAutoTopUp, hasUser, reverse } as never)
+  )(handle(event, stripe as never))
 
 const event = (type: StripeClient.Event.Type, object: object) =>
   ({ data: { object }, type }) as unknown as StripeClient.Event
@@ -49,9 +49,11 @@ const intent = (overrides: object = {}) => ({
 
 beforeEach(() => {
   credit.mockClear()
+  createRefund.mockClear()
   failAutoTopUp.mockClear()
   reverse.mockClear()
   credited = true
+  userExists = true
 })
 
 test('a paid top-up credits what was bought, with its card', async () => {
@@ -64,6 +66,27 @@ test('a paid top-up credits what was bought, with its card', async () => {
     paymentMethodId: 'pm_card',
     userId: 'user-1',
   })
+  expect(createRefund).not.toHaveBeenCalled()
+})
+
+test('a top-up for a deleted account is refunded, and its refund needs no credit', async () => {
+  userExists = false
+  credited = false
+  retrieveIntent.mockResolvedValueOnce(intent() as never)
+
+  await creditPayments(event('payment_intent.succeeded', intent()))
+  await creditPayments(
+    event('charge.refunded', {
+      amount: 1050,
+      amount_refunded: 1050,
+      payment_intent: 'pi_1',
+    })
+  )
+
+  expect(createRefund).toHaveBeenCalledWith(
+    { payment_intent: 'pi_1' },
+    { idempotencyKey: 'refund-pi_1' }
+  )
 })
 
 test('a payment that received less than the charge credits nothing', async () => {
@@ -135,39 +158,42 @@ test('a refund before the payment is credited fails so Stripe sends it again', a
     payment_intent: 'pi_1',
   })
 
+  retrieveIntent.mockResolvedValueOnce(intent() as never)
   await expect(creditPayments(refund)).rejects.toThrow('not credited yet')
   retrieveIntent.mockResolvedValueOnce({ metadata: { kind: 'other' } })
   await creditPayments(refund)
 })
 
-test('a won dispute gives back what was not refunded', async () => {
-  await creditPayments(
-    event('charge.dispute.closed', {
-      charge: 'ch_1',
-      payment_intent: 'pi_1',
-      status: 'lost',
-    })
-  )
-  await creditPayments(
-    event('charge.dispute.closed', {
-      charge: 'ch_1',
-      payment_intent: 'pi_1',
-      status: 'won',
-    })
-  )
+test('a won dispute or a closed inquiry gives back what was not refunded', async () => {
+  for (const status of ['lost', 'won', 'warning_closed']) {
+    // oxlint-disable-next-line no-await-in-loop -- events arrive in order
+    await creditPayments(
+      event('charge.dispute.closed', {
+        charge: 'ch_1',
+        payment_intent: 'pi_1',
+        status,
+      })
+    )
+  }
 
   expect(retrieveCharge).toHaveBeenCalledWith('ch_1')
-  expect(reverse.mock.calls).toEqual([['pi_1', 0.5, true]] as never)
+  expect(reverse.mock.calls).toEqual([
+    ['pi_1', 0.5, true],
+    ['pi_1', 0.5, true],
+  ] as never)
 })
 
-test('a dispute created again after it was won takes nothing back', async () => {
-  disputeStatus = 'won'
-  await creditPayments(
-    event('charge.dispute.created', {
-      id: 'dp_1',
-      payment_intent: { id: 'pi_1' },
-    })
-  )
+test('a dispute created again after it was won or the inquiry closed takes nothing back', async () => {
+  for (const status of ['won', 'warning_closed']) {
+    disputeStatus = status
+    // oxlint-disable-next-line no-await-in-loop -- events arrive in order
+    await creditPayments(
+      event('charge.dispute.created', {
+        id: 'dp_1',
+        payment_intent: { id: 'pi_1' },
+      })
+    )
+  }
   disputeStatus = 'needs_response'
 
   expect(reverse).not.toHaveBeenCalled()
