@@ -89,21 +89,17 @@ export const useAiEdit = ({
     editorRef.current?.focus()
   }
 
-  const revert = () => {
+  const reject = () => {
     const editor = editorRef.current
     const range = target()
     if (editor && range && phase?.kind === 'review') {
+      posthog.capture('ai_query_edit_rejected')
       if (editor.getModel()?.getValueInRange(range) === phase.applied) {
         editor.executeEdits('ai-reject', [{ range, text: phase.original }])
       } else {
         toast.info('Kept your edits to the rewrite')
       }
     }
-  }
-
-  const reject = () => {
-    posthog.capture('ai_query_edit_rejected')
-    revert()
     closeAndFocus()
   }
 
@@ -154,6 +150,14 @@ export const useAiEdit = ({
     const original = model.getValueInRange(range)
     cancelRequest()
     track(range, false)
+    if (original.length > AI_QUERY_LIMITS.query) {
+      setPhase({
+        busy: false,
+        error: `AI takes statements up to ${AI_QUERY_LIMITS.query.toLocaleString('en-US')} characters. Select a shorter one.`,
+        kind: 'prompt',
+      })
+      return
+    }
     setPhase(pending)
     const startedAt = performance.now()
     const captureGenerated = (success: boolean) =>
@@ -169,10 +173,14 @@ export const useAiEdit = ({
         try: () => catalogSummaryFor(model, original),
       }).pipe(
         Effect.andThen((summary) =>
+          Effect.tryPromise({
+            catch: toError,
+            try: () => schemaNotes.inContext(summary, connectionResourceId),
+          })
+        ),
+        Effect.andThen((context) =>
           call({
-            context: schemaNotes
-              .inContext(summary, connectionResourceId)
-              .slice(0, AI_QUERY_LIMITS.context),
+            context,
             editor: model.getValue().slice(0, AI_QUERY_LIMITS.query),
             query: original,
             type: connectionType,
@@ -181,8 +189,11 @@ export const useAiEdit = ({
         Effect.match({
           onFailure: (error) => {
             captureGenerated(false)
-            toast.error(toError(error).message)
-            closeAndFocus()
+            setPhase({
+              busy: false,
+              error: toError(error).message,
+              kind: 'prompt',
+            })
           },
           onSuccess: (text) => {
             captureGenerated(true)
@@ -196,7 +207,7 @@ export const useAiEdit = ({
   const open = (range: Range) => {
     close()
     track(range, false)
-    setPhase({ busy: false, kind: 'prompt' })
+    setPhase({ busy: false, error: null, kind: 'prompt' })
   }
 
   const fix = (range: Range, error: string) => {
@@ -204,13 +215,16 @@ export const useAiEdit = ({
     close()
     editorRef.current?.focus()
     return request(range, { error, kind: 'fixing' }, (input) =>
-      api.ai.fixQuery({ ...input, error })
+      api.ai.fixQuery(
+        { ...input, error: error.slice(0, AI_QUERY_LIMITS.error) },
+        { context: { silent: true } }
+      )
     )
   }
 
   const accept = () => {
-    posthog.capture('ai_query_edit_accepted')
     if (phase?.kind === 'review') {
+      posthog.capture('ai_query_edit_accepted')
       closeAndFocus()
     }
   }
@@ -219,8 +233,15 @@ export const useAiEdit = ({
     posthog.capture('ai_query_edit_requested', { images: images.length })
     const range = target()
     if (range) {
-      request(range, { busy: true, kind: 'prompt' }, (input) =>
-        api.ai.updateQuery({ ...input, images, prompt })
+      request(range, { busy: true, error: null, kind: 'prompt' }, (input) =>
+        api.ai.updateQuery(
+          {
+            ...input,
+            images,
+            prompt: prompt.slice(0, AI_QUERY_LIMITS.prompt),
+          },
+          { context: { silent: true } }
+        )
       )
     }
   }
@@ -289,28 +310,25 @@ export const useAiEdit = ({
     }
   })
 
-  const active = phase !== null
+  const editing = phase !== null
 
   useEffect(() => {
-    if (!active) {
+    if (!editing) {
       return
     }
     const listener = editorRef.current?.onDidChangeModelContent(() =>
       queueMicrotask(closeIfDeleted)
     )
     return () => listener?.dispose()
-  }, [active, editorRef])
+  }, [editing, editorRef])
 
-  const discardOnUnmount = useEffectEvent(() => {
-    revert()
-    close()
-  })
+  const closeOnUnmount = useEffectEvent(close)
 
-  useEffect(() => () => discardOnUnmount(), [])
+  useEffect(() => () => closeOnUnmount(), [])
 
   return {
     accept,
-    editing: phase !== null,
+    editing,
     fix,
     open,
     reject,

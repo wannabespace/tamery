@@ -1,7 +1,12 @@
 import { Alert02Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { CREDIT_TOP_UP } from '@tamery/shared/credits'
-import { Alert, AlertDescription } from '@tamery/ui/components/alert'
+import { hasErrorCode } from '@tamery/shared/orpc-error'
+import {
+  Alert,
+  AlertDescription,
+  AlertFooter,
+} from '@tamery/ui/components/alert'
 import {
   SettingsGroup,
   SettingsRow,
@@ -13,36 +18,57 @@ import type { ORPCOutputs } from '~/lib/orpc'
 import { orpc } from '~/lib/orpc'
 import { queryClient } from '~/lib/query-client'
 
+import { AddCreditsDialog } from './add-credits-dialog'
 import { DollarsField } from './dollars-field'
 
+type Settings = ORPCOutputs['account']['credits']['get']['autoTopUp']
+
+const creditsKey = orpc.account.credits.get.queryKey()
+
+const toDraft = (settings: Settings) => ({
+  amount: settings.amount ?? CREDIT_TOP_UP.autoTopUpAmount,
+  enabled: settings.enabled,
+  threshold: settings.threshold ?? CREDIT_TOP_UP.autoTopUpThreshold,
+})
+
 export const AutoTopUp = ({
+  onCheckout,
   settings,
 }: {
-  settings: ORPCOutputs['account']['credits']['get']['autoTopUp']
+  onCheckout: () => void
+  settings: Settings
 }) => {
-  const saved = {
-    amount: settings.amount ?? CREDIT_TOP_UP.autoTopUpAmount,
-    enabled: settings.enabled,
-    threshold: settings.threshold ?? CREDIT_TOP_UP.autoTopUpThreshold,
-  }
-  const { mutate: save } = useMutation({
+  const saved = toDraft(settings)
+  const { error, mutate } = useMutation({
     meta: { event: 'ai_credits_auto_top_up_changed' },
-    mutationFn: (change: Partial<typeof saved>) =>
-      orpc.account.credits.setAutoTopUp.call({ ...saved, ...change }),
-    onSettled: () =>
-      queryClient.invalidateQueries({
-        queryKey: orpc.account.credits.get.key(),
+    mutationFn: (draft: typeof saved) =>
+      orpc.account.credits.setAutoTopUp.call(draft, {
+        context: { silent: true },
       }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: creditsKey }),
+    scope: { id: 'auto-top-up' },
   })
+  // WARN(race): Two commits land in one tick (a field's blur, then the switch), so each reads the draft the previous one wrote, never this render's.
+  const save = (change: Partial<typeof saved>) => {
+    const latest = queryClient.getQueryData(creditsKey)
+    const draft = { ...(latest ? toDraft(latest.autoTopUp) : saved), ...change }
+    void queryClient.cancelQueries({ queryKey: creditsKey })
+    queryClient.setQueryData(
+      creditsKey,
+      (data) => data && { ...data, autoTopUp: { ...data.autoTopUp, ...draft } }
+    )
+    mutate(draft)
+  }
 
   return (
     <SettingsGroup title="Auto top-up">
       {settings.failedAt && !settings.enabled && (
-        <Alert variant="destructive">
+        <Alert variant="error">
           <HugeiconsIcon icon={Alert02Icon} strokeWidth={2} />
           <AlertDescription>
             Auto top-up turned off because the last payment didn&apos;t go
-            through. Check your card under Plan → Manage, then turn it back on.
+            through. Check your card under Billing → Manage, then turn it back
+            on.
           </AlertDescription>
         </Alert>
       )}
@@ -58,6 +84,17 @@ export const AutoTopUp = ({
           onCheckedChange={(enabled) => save({ enabled })}
         />
       </SettingsRow>
+      {error && (
+        <Alert variant="error">
+          <HugeiconsIcon icon={Alert02Icon} strokeWidth={2} />
+          <AlertDescription>{error.message}</AlertDescription>
+          {hasErrorCode(error, 'BAD_REQUEST') && (
+            <AlertFooter>
+              <AddCreditsDialog onCheckout={onCheckout} />
+            </AlertFooter>
+          )}
+        </Alert>
+      )}
       <SettingsRow
         htmlFor="auto-top-up-threshold"
         title="When credits fall below"
@@ -65,6 +102,7 @@ export const AutoTopUp = ({
         <DollarsField
           id="auto-top-up-threshold"
           min={0}
+          max={saved.amount - 1}
           value={saved.threshold}
           onCommit={(threshold) => save({ threshold })}
         />
@@ -72,7 +110,7 @@ export const AutoTopUp = ({
       <SettingsRow htmlFor="auto-top-up-amount" title="Add">
         <DollarsField
           id="auto-top-up-amount"
-          min={CREDIT_TOP_UP.min}
+          min={Math.max(CREDIT_TOP_UP.min, saved.threshold + 1)}
           value={saved.amount}
           onCommit={(amount) => save({ amount })}
         />
