@@ -30,7 +30,7 @@ const prompts: unknown[] = []
 let listener: ((event: unknown) => void) | null = null
 let answer: () => Promise<string> = () => Promise.resolve('end_turn')
 let limits: Record<string, { resetsAt: number; utilization: number }> = {}
-let cancelled = Promise.resolve()
+let cancelled: Promise<unknown> = Promise.resolve()
 Object.assign(globalThis, {
   window: {
     electron: {
@@ -214,7 +214,7 @@ test('an answer that fails to save says so and saves again on Retry', async () =
 })
 
 test('a message sent right after Stop waits until the agent takes the cancel', async () => {
-  const cancel = Promise.withResolvers<void>()
+  const cancel = Promise.withResolvers()
   cancelled = cancel.promise
   answer = () => Promise.withResolvers<string>().promise
   const stopped = await send()
@@ -226,7 +226,7 @@ test('a message sent right after Stop waits until the agent takes the cancel', a
   await Bun.sleep(1)
   expect(prompts).toHaveLength(1)
 
-  cancel.resolve()
+  cancel.resolve(null)
   await next
   expect(prompts).toHaveLength(2)
   cancelled = Promise.resolve()
