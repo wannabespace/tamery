@@ -1,9 +1,6 @@
 import { beforeEach, expect, mock, test } from 'bun:test'
 
-const toastError = mock()
-mock.module('sonner', () => ({ toast: { error: toastError } }))
-
-const { createRecorder } = await import('./recorder')
+import { createRecorder } from './recorder'
 
 let recorders: FakeRecorder[] = []
 let pending: ((stream: MediaStream) => void)[] = []
@@ -56,37 +53,46 @@ beforeEach(() => {
 })
 
 const setup = () => {
+  const onFailed = mock()
   const onRecorded = mock()
   const onRecording = mock()
   return {
+    onFailed,
     onRecorded,
     onRecording,
-    recorder: createRecorder({ onRecorded, onRecording }),
+    recorder: createRecorder({ onFailed, onRecorded, onRecording }),
   }
 }
 
 test('records and hands over the audio on the second toggle', async () => {
   const { onRecorded, onRecording, recorder } = setup()
-  expect(recorder.toggle()).toBe(true)
+  recorder.toggle()
   resolveStream()
   await flush()
   expect(onRecording).toHaveBeenLastCalledWith(true)
-  expect(recorder.toggle()).toBe(false)
+  recorder.toggle()
   expect(onRecording).toHaveBeenLastCalledWith(false)
   expect(onRecorded).toHaveBeenCalledTimes(1)
   expect(stoppedTracks).toBe(1)
 })
 
+test('the button shows recording while the microphone is pending', () => {
+  const { onRecording, recorder } = setup()
+  recorder.toggle()
+  expect(onRecording).toHaveBeenLastCalledWith(true)
+})
+
 test('a second toggle while the microphone is pending starts nothing', async () => {
   const { onRecorded, onRecording, recorder } = setup()
   recorder.toggle()
-  expect(recorder.toggle()).toBe(false)
+  recorder.toggle()
+  expect(onRecording).toHaveBeenLastCalledWith(false)
   expect(pending).toHaveLength(1)
   resolveStream()
   await flush()
   expect(recorders).toHaveLength(0)
   expect(stoppedTracks).toBe(1)
-  expect(onRecording).not.toHaveBeenCalled()
+  expect(onRecording).toHaveBeenCalledTimes(2)
   expect(onRecorded).not.toHaveBeenCalled()
 })
 
@@ -98,7 +104,7 @@ test('cancelling while the microphone is pending releases it on arrival', async 
   await flush()
   expect(recorders).toHaveLength(0)
   expect(stoppedTracks).toBe(1)
-  expect(onRecording).not.toHaveBeenCalled()
+  expect(onRecording).toHaveBeenLastCalledWith(false)
   expect(onRecorded).not.toHaveBeenCalled()
 })
 
@@ -106,12 +112,12 @@ test('a toggle after a dropped start begins a new recording', async () => {
   const { onRecording, recorder } = setup()
   recorder.toggle()
   recorder.toggle()
-  expect(recorder.toggle()).toBe(true)
+  recorder.toggle()
   resolveStream()
   resolveStream()
   await flush()
   expect(recorders).toHaveLength(1)
-  expect(onRecording).toHaveBeenCalledTimes(1)
+  expect(onRecording).toHaveBeenLastCalledWith(true)
 })
 
 test('cancelling a recording drops its audio', async () => {
@@ -126,7 +132,7 @@ test('cancelling a recording drops its audio', async () => {
 })
 
 test('no microphone says so instead of asking for access', async () => {
-  const { onRecording, recorder } = setup()
+  const { onFailed, onRecording, recorder } = setup()
   Object.defineProperty(globalThis.navigator, 'mediaDevices', {
     configurable: true,
     value: {
@@ -136,12 +142,14 @@ test('no microphone says so instead of asking for access', async () => {
   const onStart = mock()
   recorder.toggle(onStart)
   await flush()
-  expect(onRecording).not.toHaveBeenCalled()
+  expect(onRecording).toHaveBeenLastCalledWith(false)
   expect(onStart).not.toHaveBeenCalled()
-  expect(toastError).toHaveBeenLastCalledWith('No microphone found', {
+  expect(onFailed).toHaveBeenLastCalledWith({
     description: 'Connect a microphone, then try again.',
+    title: 'No microphone found',
   })
-  expect(recorder.toggle()).toBe(true)
+  recorder.toggle()
+  expect(onRecording).toHaveBeenLastCalledWith(true)
 })
 
 test('a start counts only once the recording runs', async () => {
@@ -163,6 +171,7 @@ test('a recorder that fails to start releases the microphone and allows a new st
   resolveStream()
   await flush()
   expect(stoppedTracks).toBe(1)
-  expect(onRecording).not.toHaveBeenCalled()
-  expect(recorder.toggle()).toBe(true)
+  expect(onRecording).toHaveBeenLastCalledWith(false)
+  recorder.toggle()
+  expect(onRecording).toHaveBeenLastCalledWith(true)
 })

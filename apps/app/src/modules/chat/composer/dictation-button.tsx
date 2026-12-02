@@ -24,10 +24,26 @@ export const DictationButton = ({
     enabled: hasShortcut && !dictation.isTranscribing,
     requireReset: true,
   })
-  const label = dictation.isRecording ? 'Stop dictation' : 'Dictate'
   if (dictation.isTranscribing) {
-    return <Spinner className="text-muted-foreground m-1.25 size-3.5" />
+    return (
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <InputGroupButton
+              size="icon-round"
+              variant="ghost-muted"
+              aria-label="Stop transcribing"
+              onClick={() => dictation.cancel()}
+            />
+          }
+        >
+          <Spinner />
+        </TooltipTrigger>
+        <TooltipContent side="top">Stop transcribing</TooltipContent>
+      </Tooltip>
+    )
   }
+  const label = dictation.isRecording ? 'Stop dictation' : 'Dictate'
 
   return (
     <Tooltip shortcut={hasShortcut && <ShortcutKbd shortcut="chatDictate" />}>

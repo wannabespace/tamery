@@ -109,7 +109,7 @@ export const ModelOptions = ({
     const controls = [
       ...(ref.current?.querySelectorAll<HTMLElement>(CONTROLS) ?? []),
     ]
-    const to = controls.indexOf(document.activeElement as HTMLElement) + step
+    const to = controls.findIndex((control) => control.matches(':focus')) + step
     controls[Math.min(Math.max(to, 0), controls.length - 1)]?.focus()
   }
 
@@ -140,7 +140,7 @@ export const ModelOptions = ({
               max={efforts.length - 1}
               value={effortIndex}
               onValueChange={(index) => {
-                const effort = efforts[index as number]
+                const effort = typeof index === 'number' && efforts[index]
                 if (effort) {
                   onChange({ effort })
                 }

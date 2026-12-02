@@ -1,6 +1,7 @@
 import {
   AiBrain01Icon,
   AiChat02Icon,
+  ArrowRight01Icon,
   BookOpen01Icon,
   ChatAdd01Icon,
   Copy01Icon,
@@ -11,8 +12,8 @@ import { HugeiconsIcon } from '@hugeicons/react'
 import { ConnectionIcon } from '@tamery/ui/components/icons/connection-icon'
 
 import { tableTypeIcon } from '~/core/catalog/table-type'
+import { RowActionButton } from '~/modules/runner/components/popover-list'
 
-import { DrillInButton } from './drill-in-button'
 import type { PromptSuggestion } from './prompt-mentions'
 import type { ChatCommand } from './slash-commands'
 
@@ -45,8 +46,8 @@ export const SuggestionContent = ({
       </>
     )
   }
-  const { mention } = suggestion
-  if (mention.kind === 'skill') {
+  if (suggestion.kind === 'skill') {
+    const { mention } = suggestion
     return (
       <>
         <HugeiconsIcon icon={BookOpen01Icon} strokeWidth={2} />
@@ -60,53 +61,62 @@ export const SuggestionContent = ({
       </>
     )
   }
-  if (mention.kind === 'chat') {
+  if (suggestion.kind === 'chat') {
     return (
       <>
         <HugeiconsIcon icon={AiChat02Icon} strokeWidth={2} />
         <span data-mask className="truncate">
-          {mention.chat.title}
+          {suggestion.mention.chat.title}
         </span>
       </>
     )
   }
-  if (mention.kind === 'connection' && suggestion.isResource) {
+  if (suggestion.kind === 'connection' && suggestion.isResource) {
+    const { connection } = suggestion.mention
     return (
       <>
-        <ConnectionIcon type={mention.connection.type} />
+        <ConnectionIcon type={connection.type} />
         <span data-mask className="truncate">
-          {mention.connection.resource}
+          {connection.resource}
         </span>
       </>
     )
   }
-  if (mention.kind === 'connection') {
+  if (suggestion.kind === 'connection') {
+    const { connection } = suggestion.mention
     return (
       <>
-        <ConnectionIcon type={mention.connection.type} />
+        <ConnectionIcon type={connection.type} />
         <span data-mask className="truncate">
-          {mention.connection.name}
+          {connection.name}
         </span>
-        {mention.connection.resource && (
+        {connection.resource && (
           <span data-mask className="text-muted-foreground truncate">
-            {mention.connection.resource}
+            {connection.resource}
           </span>
         )}
         {suggestion.expandable && (
-          <DrillInButton label="Other resources" onOpen={onExpand} />
+          <span className="-my-0.5 ml-auto flex shrink-0">
+            <RowActionButton
+              icon={ArrowRight01Icon}
+              label="Other resources"
+              onSelect={onExpand}
+            />
+          </span>
         )}
       </>
     )
   }
+  const { table } = suggestion.mention
   return (
     <>
       <HugeiconsIcon icon={tableTypeIcon.table} strokeWidth={2} />
       <span data-mask className="truncate">
-        {mention.table.table}
+        {table.table}
       </span>
       {suggestion.showsSchema && (
         <span data-mask className="text-muted-foreground truncate">
-          {mention.table.schema}
+          {table.schema}
         </span>
       )}
     </>
