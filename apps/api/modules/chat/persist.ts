@@ -295,7 +295,7 @@ const make = Effect.gen(function* makeChatPersist() {
         }
       })
     }),
-    // WARN(security): A window may only fill in tool outputs: text, steps, usage and call inputs feed turn limits and the judge. Stored calls drop safe storage values.
+    // WARN(security): A window may only fill in tool outputs: text, steps, usage and call inputs feed turn limits and the judge. False when it changed a stored call.
     persistToolOutputs: Effect.fn(function* persistToolOutputs(data: {
       chatId: string
       message: AppUIMessage
@@ -323,21 +323,36 @@ const make = Effect.gen(function* makeChatPersist() {
       const entries = safeStorage.literalForms(
         yield* safeEntries.values(data.userId)
       )
-      const updates = existingParts.flatMap((existing) => {
-        const part = data.message.parts[existing.order]
-        return isToolUIPart(existing.part) &&
-          part &&
-          isToolUIPart(part) &&
-          (part.state === 'output-available' ||
-            part.state === 'output-error') &&
-          isDeepEqualData(
-            omit(existing.part, TOOL_OUTPUT_KEYS),
-            omit(part, TOOL_OUTPUT_KEYS)
-          ) &&
-          !isDeepEqualData(existing.part, part)
-          ? [{ id: existing.id, part: redactPart(part, entries) }]
-          : []
+      const answers = new Map(
+        data.message.parts
+          .filter(isToolUIPart)
+          .filter(
+            ({ state }) =>
+              state === 'output-available' || state === 'output-error'
+          )
+          .map((part) => [part.toolCallId, part])
+      )
+      const answered = existingParts.flatMap(({ id, part: stored }) => {
+        if (!isToolUIPart(stored)) {
+          return []
+        }
+        const part = answers.get(stored.toolCallId)
+        return part ? [{ id, part, stored }] : []
       })
+      if (
+        answered.some(
+          ({ part, stored }) =>
+            !isDeepEqualData(
+              omit(stored, TOOL_OUTPUT_KEYS),
+              omit(part, TOOL_OUTPUT_KEYS)
+            )
+        )
+      ) {
+        return false
+      }
+      const updates = answered
+        .filter(({ part, stored }) => !isDeepEqualData(stored, part))
+        .map(({ id, part }) => ({ id, part: redactPart(part, entries) }))
       const updated = yield* db.transaction(() =>
         Effect.all(
           updates.map(({ id, part }) =>
@@ -352,6 +367,7 @@ const make = Effect.gen(function* makeChatPersist() {
       for (const value of updated.flat()) {
         partEvents.publish(data.userId, { type: 'update', value })
       }
+      return true
     }),
   }
 })

@@ -160,8 +160,13 @@ export const stream = orpc
             payer,
             persistTurn: Effect.gen(function* persistTurn() {
               if (turn.role !== 'user') {
-                yield* persist.persistToolOutputs({ ...owner, message: turn })
-                return
+                const accepted = yield* persist.persistToolOutputs({
+                  ...owner,
+                  message: turn,
+                })
+                return accepted
+                  ? undefined
+                  : yield* Effect.fail(errors.BAD_REQUEST())
               }
               const stored = yield* attachments.store(input.chatId, turn)
               // WARN(race): Truncate and store commit together: a failure in between would delete the old turn on every device and store no new one.

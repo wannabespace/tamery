@@ -81,12 +81,12 @@ const make = Effect.gen(function* makeChatTurn() {
   })
 
   return {
-    start: Effect.fn(function* start(data: {
+    start: Effect.fn(function* start<E = never>(data: {
       chat: Effect.Success<ReturnType<ChatSession['Service']['ensureChat']>>
       chatId: string
       failedProviders?: FailedProvider[]
       payer: AiPayer
-      persistTurn?: Effect.Effect<void>
+      persistTurn?: Effect.Effect<void, E>
       settings: {
         effort?: ChatEffort
         fast?: boolean

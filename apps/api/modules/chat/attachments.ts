@@ -83,6 +83,7 @@ const make = Effect.gen(function* makeAttachments() {
   const keyring = parseKeyring(env.ENCRYPTION_SECRET)
   const signingKey = linkKey(keyring.current)
   const openingKeys = keyring.all.map(linkKey)
+  // WARN(engine): One copy at a time: an instance has one CPU and little memory, so parallel decodes only slow every turn and risk running out of memory.
   const copying = yield* Semaphore.make(1)
 
   // WARN(contract): Model copies sit under the chat's prefix, so the purge job deletes them with the file.

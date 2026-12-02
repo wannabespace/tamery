@@ -365,3 +365,15 @@ test('a summary written before a value was saved reaches the model without it', 
     throughMessageId: 'old',
   })
 })
+
+test('a window that changes a stored call is refused, so no step runs without its output', async () => {
+  updates.length = 0
+  const output = { ...call, output: { rows: [] }, state: 'output-available' }
+
+  expect(
+    await answer({ ...output, input: { statement: 'drop table users' } })
+  ).toBe(false)
+  expect(await answer({ ...output, toolCallId: 'call-2' })).toBe(true)
+  expect(updates).toEqual([])
+  expect(await answer(output)).toBe(true)
+})
