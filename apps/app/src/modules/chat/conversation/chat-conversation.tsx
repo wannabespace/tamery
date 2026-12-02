@@ -130,6 +130,7 @@ export const ChatConversation = ({
           <ChatError
             chatId={session.chatId}
             error={session.error}
+            onClear={() => session.clearError()}
             onRetry={() => session.retry()}
           />
         )}

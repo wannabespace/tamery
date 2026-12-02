@@ -49,10 +49,12 @@ const ChatErrorText = ({ error }: { error: Error }) => {
 export const ChatError = ({
   chatId,
   error,
+  onClear,
   onRetry,
 }: {
   chatId: string
   error: Error
+  onClear: () => void
   onRetry: () => void
 }) => {
   const { aiProviders } = useAiProviders()
@@ -69,15 +71,17 @@ export const ChatError = ({
       onRetry()
     })
   if (isChatBlockError(error)) {
+    const isSpent = hasErrorCode(error, 'AI_BUDGET_SPENT')
+    const creditsPay = aiProviders.some(
+      ({ enabled, kind, status }) => kind === 'tamery' && enabled && !status
+    )
     return (
-      !isBlocked && (
+      !isBlocked &&
+      !(isSpent && creditsPay) && (
         <ChatBlocked
-          block={
-            hasErrorCode(error, 'AI_BUDGET_SPENT')
-              ? 'spent'
-              : getChatBlock(aiProviders)
-          }
+          block={isSpent ? 'spent' : getChatBlock(aiProviders)}
           message={error.message}
+          onUnblock={onClear}
           onUseAnyProvider={unpin}
         />
       )
