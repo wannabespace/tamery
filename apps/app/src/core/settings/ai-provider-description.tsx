@@ -24,6 +24,16 @@ export const getProviderName = (provider: AiProvider) => {
   }
 }
 
+export const PROVIDER_STATUS_LABELS: Record<
+  NonNullable<AiProvider['status']>,
+  string
+> = {
+  invalid: 'Key stopped working',
+  limited: 'Limited',
+  'needs-plan': 'Needs Pro',
+  unavailable: 'Didn’t answer',
+}
+
 export const getStatusText = (provider: AiProvider) => {
   const at = provider.statusAt && format(provider.statusAt, 'MMM d, HH:mm')
   switch (provider.status) {

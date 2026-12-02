@@ -35,10 +35,13 @@ export const chatActions = {
       })
     )
   },
-  pinProvider: (chatId: string, provider: AiProvider, pinned: boolean) => {
-    posthog.capture('ai_chat_provider_pinned', { kind: provider.kind, pinned })
+  pinProvider: (chatId: string, provider: AiProvider | null) => {
+    posthog.capture('ai_chat_provider_pinned', {
+      kind: provider?.kind ?? null,
+      pinned: !!provider,
+    })
     chatProviderPinsValue.set(({ [chatId]: _, ...pins }) =>
-      pinned ? { ...pins, [chatId]: provider.id } : pins
+      provider ? { ...pins, [chatId]: provider.id } : pins
     )
   },
   togglePin: (chatId: string, pinned: boolean) => {

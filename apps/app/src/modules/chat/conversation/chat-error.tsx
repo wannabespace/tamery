@@ -65,7 +65,7 @@ export const ChatError = ({
   const unpin =
     pinned &&
     (() => {
-      chatActions.pinProvider(chatId, pinned, false)
+      chatActions.pinProvider(chatId, null)
       onRetry()
     })
   if (isChatBlockError(error)) {

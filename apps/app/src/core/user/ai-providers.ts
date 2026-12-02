@@ -1,3 +1,4 @@
+import { servesModel } from '@tamery/ai/models/settings'
 import { isAiKeyProvider } from '@tamery/shared/ai-provider'
 import { hasErrorCode } from '@tamery/shared/orpc-error'
 import { useQuery } from '@tanstack/react-query'
@@ -25,6 +26,12 @@ export const hasOwnAiProvider = (providers: AiProvider[]) =>
 
 export type ChatBlock = 'needs-plan' | 'off' | 'spent'
 
+const runsHere = (
+  provider: AiProvider,
+  localAgentIds: readonly string[] | null
+) =>
+  provider.kind !== 'agent' || !!localAgentIds?.includes(provider.agentId ?? '')
+
 /** WARN(contract): The list's Tamery status is the server's answer to whether credits pay now, so a null one on Tamery means it can answer. */
 export const getChatWriters = (
   providers: AiProvider[],
@@ -37,11 +44,23 @@ export const getChatWriters = (
     if (provider.kind === 'tamery') {
       return !provider.status
     }
-    return (
-      provider.kind !== 'agent' ||
-      !!localAgentIds?.includes(provider.agentId ?? '')
-    )
+    return runsHere(provider, localAgentIds)
   })
+
+export const getProviderChoices = (
+  providers: AiProvider[],
+  model: { provider: string },
+  localAgentIds: readonly string[] | null
+) => {
+  const serving = providers.filter(
+    (provider) =>
+      provider.enabled &&
+      provider.status !== 'needs-plan' &&
+      servesModel(provider, model) &&
+      runsHere(provider, localAgentIds)
+  )
+  return serving.length > 1 ? serving : []
+}
 
 export const getChatBlock = (providers: AiProvider[]): ChatBlock => {
   const tamery = providers.find(({ kind }) => kind === 'tamery')

@@ -7,7 +7,7 @@ mock.module('~/lib/orpc', () => ({
   orpc: { account: { aiProviders: { list: { queryOptions: () => ({}) } } } },
 }))
 
-const { getChatBlock, getChatWriters, isChatBlockError } =
+const { getChatBlock, getChatWriters, getProviderChoices, isChatBlockError } =
   await import('./ai-providers')
 
 type Row = Parameters<typeof getChatWriters>[0][number]
@@ -48,6 +48,58 @@ test('an agent answers only in the desktop app on its own computer', () => {
   expect(getChatWriters([agent], null)).toEqual([])
   expect(getChatWriters([agent], ['codex'])).toEqual([])
   expect(getChatWriters([agent], ['claude'])).toEqual([agent])
+})
+
+const claude = { provider: 'Anthropic' }
+const claudeCode = row({
+  agentId: 'claude',
+  family: 'Anthropic',
+  id: 'claude-code',
+  kind: 'agent',
+  name: 'Claude Code',
+})
+
+test('a model with fewer than two providers offers no choice', () => {
+  expect(getProviderChoices([], claude, null)).toEqual([])
+  expect(getProviderChoices([row({ kind: 'endpoint' })], claude, null)).toEqual(
+    []
+  )
+  expect(getProviderChoices([tamery(null)], claude, null)).toEqual([])
+  expect(
+    getProviderChoices([tamery(null), row({ kind: 'openai' })], claude, null)
+  ).toEqual([])
+})
+
+test('every provider running the model is a choice, in the user order, failed ones included', () => {
+  const key = row({ id: 'key', kind: 'anthropic', status: 'limited' })
+  const credits = { ...tamery(null), id: 'credits' }
+  expect(getProviderChoices([key, credits], claude, null)).toEqual([
+    key,
+    credits,
+  ])
+  expect(
+    getProviderChoices(
+      [key, row({ enabled: false, kind: 'openrouter' }), tamery('needs-plan')],
+      claude,
+      null
+    )
+  ).toEqual([])
+})
+
+test('a chat on its agent offers a choice only when another provider runs the model', () => {
+  expect(getProviderChoices([claudeCode], claude, ['claude'])).toEqual([])
+  expect(
+    getProviderChoices([claudeCode, row({ kind: 'openai' })], claude, [
+      'claude',
+    ])
+  ).toEqual([])
+  const openrouter = row({ kind: 'openrouter' })
+  expect(
+    getProviderChoices([claudeCode, openrouter], claude, ['claude'])
+  ).toEqual([claudeCode, openrouter])
+  expect(
+    getProviderChoices([claudeCode, openrouter], claude, ['codex'])
+  ).toEqual([])
 })
 
 test('the block names what is missing from the Tamery row', () => {
