@@ -1,11 +1,4 @@
-import { device } from './device'
-import { exchange } from './exchange'
-import { listen } from './listen'
-import { publish } from './publish'
-
-export const challenge = {
-  device,
-  exchange,
-  listen,
-  publish,
-}
+export { device } from './device'
+export { exchange } from './exchange'
+export { listen } from './listen'
+export { publish } from './publish'

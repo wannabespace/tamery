@@ -1,51 +1,39 @@
 import { workspaces as workspacesTable } from '@tamery/db/schema'
-import { Schema } from 'effect'
+import { Effect } from 'effect'
 import type { z } from 'zod'
 
-import { authMiddleware, orpc } from '~/orpc'
-import { idIn, syncDiff } from '~/orpc/lib/sync'
+import { CurrentSession } from '~/rpc/context'
+import type { SyncPayload } from '~/rpc/schemas'
+import { idIn, syncDiff } from '~/rpc/sync'
 
 import { Workspaces } from '../../workspaces'
-import { output as eventOutput } from './events'
+import type { output } from './events'
 
-const output = eventOutput.array()
-
-export const sync = orpc
-  .use(authMiddleware)
-  .input(
-    Schema.mutable(
-      Schema.Array(
-        Schema.Struct({
-          id: Schema.String.check(Schema.isUUID(7)),
-          updatedAt: Schema.Date,
-        })
-      )
-    )
-  )
-  .output(output)
-  .effect(function* syncHandler({ context, input }) {
-    const workspaces = yield* Workspaces
-    const userId = context.user.id
-    const { updatedItems, newItems, missingIds } = yield* syncDiff({
-      input,
-      queries: {
-        rows: (ids) => workspaces.rows(userId, idIn(workspacesTable.id, ids)),
-        versions: workspaces.versions(userId),
-      },
-    })
-    const syncResult: z.infer<typeof output> = []
-
-    for (const item of updatedItems) {
-      syncResult.push({ type: 'update', value: item })
-    }
-
-    for (const item of newItems) {
-      syncResult.push({ type: 'insert', value: item })
-    }
-
-    for (const item of missingIds) {
-      syncResult.push({ key: item, type: 'delete' })
-    }
-
-    return syncResult
+export const sync = Effect.fn('workspaces.sync')(function* sync(
+  input: typeof SyncPayload.Type
+) {
+  const { user } = yield* CurrentSession
+  const workspaces = yield* Workspaces
+  const { updatedItems, newItems, missingIds } = yield* syncDiff({
+    input,
+    queries: {
+      rows: (ids) => workspaces.rows(user.id, idIn(workspacesTable.id, ids)),
+      versions: workspaces.versions(user.id),
+    },
   })
+  const syncResult: z.infer<typeof output>[] = []
+
+  for (const item of updatedItems) {
+    syncResult.push({ type: 'update', value: item })
+  }
+
+  for (const item of newItems) {
+    syncResult.push({ type: 'insert', value: item })
+  }
+
+  for (const item of missingIds) {
+    syncResult.push({ key: item, type: 'delete' })
+  }
+
+  return syncResult
+})

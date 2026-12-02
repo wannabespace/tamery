@@ -1,23 +1,21 @@
 import { users } from '@tamery/db/schema'
 import { invitableRole } from '@tamery/shared/workspace'
 import { inArray } from 'drizzle-orm'
-import { Effect, Schema } from 'effect'
+import { Effect } from 'effect'
 
 import { auth } from '~/lib/auth'
-import { authMiddleware, orpc } from '~/orpc'
 import { Db } from '~/platform/db'
+import { authApi } from '~/rpc/auth-api'
+import { CurrentSession, RequestInfo } from '~/rpc/context'
 
+import type { InvitationPayload } from '../../rpcs'
 import { changeMembership } from './membership'
 
-const invitationInput = Schema.Struct({ invitationId: Schema.String })
-
-export const invitations = orpc
-  .use(authMiddleware)
-  .effect(function* invitationsHandler({ context: { headers } }) {
+export const invitations = Effect.fn('workspaces.invitations')(
+  function* invitations() {
+    const { headers } = yield* RequestInfo
     const now = new Date()
-    const all = yield* Effect.promise(() =>
-      auth.api.listUserInvitations({ headers })
-    )
+    const all = yield* authApi(() => auth.api.listUserInvitations({ headers }))
     const pending = all.filter((invitation) => invitation.expiresAt > now)
     const db = yield* Db
     const inviters =
@@ -40,28 +38,25 @@ export const invitations = orpc
       role: invitableRole.parse(role),
       workspaceName: organizationName,
     }))
-  })
+  }
+)
 
-export const acceptInvitation = orpc
-  .use(authMiddleware)
-  .input(invitationInput)
-  .effect(function* acceptInvitationHandler({
-    context: { headers, user },
-    input,
-  }) {
+export const acceptInvitation = Effect.fn('workspaces.acceptInvitation')(
+  function* acceptInvitation(input: typeof InvitationPayload.Type) {
+    const { headers } = yield* RequestInfo
+    const { user } = yield* CurrentSession
     const accepted = yield* changeMembership(
       () => auth.api.acceptInvitation({ body: input, headers }),
       (joined) => [user.id, joined.member.organizationId]
     )
 
     return { workspaceId: accepted.member.organizationId }
-  })
+  }
+)
 
-export const rejectInvitation = orpc
-  .use(authMiddleware)
-  .input(invitationInput)
-  .effect(function* rejectInvitationHandler({ context: { headers }, input }) {
-    yield* Effect.promise(() =>
-      auth.api.rejectInvitation({ body: input, headers })
-    )
-  })
+export const rejectInvitation = Effect.fn('workspaces.rejectInvitation')(
+  function* rejectInvitation(input: typeof InvitationPayload.Type) {
+    const { headers } = yield* RequestInfo
+    yield* authApi(() => auth.api.rejectInvitation({ body: input, headers }))
+  }
+)

@@ -1,39 +1,36 @@
-import { connectionMachinesInsertSchema } from '@tamery/db/schema'
+import { NotFound } from '@tamery/shared/errors/http'
+import { machineIdSchema, TAMERY_CLOUD } from '@tamery/shared/machine'
 import { Effect } from 'effect'
 
-import { authMiddleware, orpc } from '~/orpc'
+import { CurrentSession } from '~/rpc/context'
 
 import { ConnectionMachines } from '../../connection-machines'
+import type { ConnectionMachinesCreatePayload } from '../../rpcs'
 import { publisher } from './events'
 
-export const create = orpc
-  .use(authMiddleware)
-  .input(
-    connectionMachinesInsertSchema.omit({
-      createdAt: true,
-      updatedAt: true,
-      userId: true,
-    })
-  )
-  .errors({
-    NOT_FOUND: { message: 'Connection or machine not found' },
+export const create = Effect.fn('connectionMachines.create')(function* create(
+  input: typeof ConnectionMachinesCreatePayload.Type
+) {
+  const { user } = yield* CurrentSession
+  const connectionMachines = yield* ConnectionMachines
+  const row = yield* connectionMachines.create(user.id, {
+    ...input,
+    machineId:
+      input.machineId === TAMERY_CLOUD
+        ? TAMERY_CLOUD
+        : machineIdSchema.parse(input.machineId),
   })
-  .effect(function* createHandler({ context, errors, input }) {
-    const connectionMachines = yield* ConnectionMachines
-    const row = yield* connectionMachines.create(context.user.id, input)
 
-    if (!row) {
-      return yield* Effect.fail(errors.NOT_FOUND())
-    }
+  if (!row) {
+    return yield* new NotFound({ message: 'Connection or machine not found' })
+  }
 
-    const events = yield* publisher
-    events.publish(context.user.id, {
-      type:
-        row.createdAt.getTime() === row.updatedAt.getTime()
-          ? 'insert'
-          : 'update',
-      value: row,
-    })
-
-    return row
+  const events = yield* publisher
+  events.publish(user.id, {
+    type:
+      row.createdAt.getTime() === row.updatedAt.getTime() ? 'insert' : 'update',
+    value: row,
   })
+
+  return row
+})

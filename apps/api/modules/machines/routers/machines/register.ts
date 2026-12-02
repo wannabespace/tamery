@@ -1,42 +1,29 @@
-import { Effect, Schema } from 'effect'
+import { Conflict } from '@tamery/shared/errors/http'
+import { Effect } from 'effect'
 
-import { authMiddleware, orpc } from '~/orpc'
+import { CurrentSession } from '~/rpc/context'
 
 import { Machines } from '../../machines'
+import type { MachinesRegisterPayload } from '../../rpcs'
 import { publisher } from './events'
 
-const url = Schema.String.check(
-  Schema.makeFilter((value: string) => URL.canParse(value), {
-    expected: 'a URL',
-  })
-)
+export const register = Effect.fn('machines.register')(function* register(
+  input: typeof MachinesRegisterPayload.Type
+) {
+  const { user } = yield* CurrentSession
+  const machines = yield* Machines
+  const row = yield* machines.register(user.id, input)
 
-export const register = orpc
-  .use(authMiddleware)
-  .input(
-    Schema.Struct({
-      id: Schema.String.check(Schema.isUUID(7)),
-      name: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(100)),
-      urls: Schema.mutable(Schema.Array(url)).check(Schema.isMaxLength(4)),
+  if (!row) {
+    return yield* new Conflict({
+      message: 'This machine is registered to another account.',
     })
-  )
-  .errors({
-    CONFLICT: { message: 'This machine is registered to another account.' },
-  })
-  .effect(function* registerHandler({ context, errors, input }) {
-    const machines = yield* Machines
-    const row = yield* machines.register(context.user.id, input)
+  }
 
-    if (!row) {
-      return yield* Effect.fail(errors.CONFLICT())
-    }
-
-    const events = yield* publisher
-    events.publish(context.user.id, {
-      type:
-        row.createdAt.getTime() === row.updatedAt.getTime()
-          ? 'insert'
-          : 'update',
-      value: row,
-    })
+  const events = yield* publisher
+  events.publish(user.id, {
+    type:
+      row.createdAt.getTime() === row.updatedAt.getTime() ? 'insert' : 'update',
+    value: row,
   })
+})

@@ -4,6 +4,7 @@ import { Effect } from 'effect'
 
 import { Connections } from '~/modules/connections'
 import { BackgroundWork } from '~/platform/background'
+import { authApi } from '~/rpc/auth-api'
 
 import { Workspaces } from '../../workspaces'
 import { publisher } from './events'
@@ -56,7 +57,7 @@ export const changeMembership = <A>(
 ) =>
   Effect.andThen(BackgroundWork, (background) =>
     background.finish(
-      Effect.promise(change).pipe(
+      authApi(change).pipe(
         Effect.tap((changed) => syncMembership(...member(changed)))
       )
     )

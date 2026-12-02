@@ -1,7 +1,2 @@
-import { attest } from './attest'
-import { verify } from './verify'
-
-export const machine = {
-  attest,
-  verify,
-}
+export { attest } from './attest'
+export { verify } from './verify'

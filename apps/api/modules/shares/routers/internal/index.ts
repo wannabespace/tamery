@@ -1,2 +1,2 @@
-export { proxy } from './proxy'
-export { shares } from './shares'
+export { resolveConnectionString } from './proxy'
+export { report, resolve } from './shares'

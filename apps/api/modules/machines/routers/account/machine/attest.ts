@@ -1,21 +1,20 @@
-import { machineAttestationInput } from '@tamery/shared/machine'
+import { Effect } from 'effect'
 
-import { authMiddleware, orpc, rateLimitMiddleware } from '~/orpc'
+import { CurrentSession } from '~/rpc/context'
+import { rateLimit } from '~/rpc/rate-limit'
 
 import { MachineAttestations } from '../../../attestation'
+import type { MachineAttestationPayload } from '../../../rpcs'
 
-export const attest = orpc
-  .use(authMiddleware)
-  .use(
-    rateLimitMiddleware({
-      key: (context) => context.user.id,
-      limit: 30,
-      prefix: 'machine-attest:',
-      window: '1 minute',
-    })
-  )
-  .input(machineAttestationInput)
-  .effect(function* attestHandler({ context, input }) {
-    const attestations = yield* MachineAttestations
-    yield* attestations.set(input.nonce, input.origin, context.user.id)
+export const attest = Effect.fn('account.machine.attest')(function* attest(
+  input: typeof MachineAttestationPayload.Type
+) {
+  const { user } = yield* CurrentSession
+  yield* rateLimit({
+    key: `machine-attest:${user.id}`,
+    limit: 30,
+    window: '1 minute',
   })
+  const attestations = yield* MachineAttestations
+  yield* attestations.set(input.nonce, input.origin, user.id)
+})

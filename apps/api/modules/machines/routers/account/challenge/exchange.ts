@@ -1,41 +1,33 @@
 import { challenge } from '@tamery/shared/challenge'
 import { CLIENT_IP_HEADER } from '@tamery/shared/constants'
+import { Forbidden } from '@tamery/shared/errors/http'
+import { ChallengeMismatch } from '@tamery/shared/errors/machines'
 import { makeSignature } from 'better-auth/crypto'
-import { Effect, Schema } from 'effect'
+import { Effect } from 'effect'
 
 import { auth, sendNewSignInEmail } from '~/lib/auth'
-import { orpc } from '~/orpc'
 import { BackgroundWork } from '~/platform/background'
+import { RequestInfo } from '~/rpc/context'
 
+import type { ChallengeExchangePayload } from '../../../rpcs'
 import { SignInChallenges } from '../../../sign-in-challenge'
 
-export const exchange = orpc
-  .input(
-    Schema.Struct({
-      codeChallenge: Schema.String,
-      verifier: Schema.String,
-    })
-  )
-  .errors({
-    FORBIDDEN: {
-      message: "We couldn't authenticate you. Please try signing in again.",
-    },
-    NOT_ACCEPTABLE: {
-      message: "We couldn't authenticate you. Please try signing in again.",
-    },
-  })
-  .effect(function* exchangeHandler({ errors, input, context: { headers } }) {
+export const exchange = Effect.fn('account.challenge.exchange')(
+  function* exchange(input: typeof ChallengeExchangePayload.Type) {
     if (challenge.generateCode(input.verifier) !== input.codeChallenge) {
-      return yield* Effect.fail(errors.NOT_ACCEPTABLE())
+      return yield* new ChallengeMismatch()
     }
 
+    const { headers } = yield* RequestInfo
     const background = yield* BackgroundWork
     const challenges = yield* SignInChallenges
     // WARN(race): Uninterruptible from the claim on: a claimed sign-in that never gets its session is lost.
     return yield* Effect.gen(function* claim() {
       const signIn = yield* challenges.claimSignIn(input.codeChallenge)
       if (!signIn) {
-        return yield* Effect.fail(errors.FORBIDDEN())
+        return yield* new Forbidden({
+          message: "We couldn't authenticate you. Please try signing in again.",
+        })
       }
 
       const context = yield* Effect.promise(() => auth.$context)
@@ -60,4 +52,5 @@ export const exchange = orpc
         token: `${session.token}.${signature}`,
       }
     }).pipe(Effect.uninterruptible)
-  })
+  }
+)

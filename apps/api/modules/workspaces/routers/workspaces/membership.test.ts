@@ -1,13 +1,6 @@
-import '@orpc/effect/extensions/effect'
 import { expect, mock, test } from 'bun:test'
 
-import { os } from '@orpc/server'
 import { Effect, Layer, ManagedRuntime } from 'effect'
-
-mock.module('~/orpc', () => ({
-  authMiddleware: os.middleware(({ next }) => next()),
-  orpc: os,
-}))
 
 const { Connections } = await import('~/modules/connections')
 const { BackgroundWork } = await import('~/platform/background')

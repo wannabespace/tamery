@@ -1,12 +1,12 @@
 import { machinesSelectSchema } from '@tamery/db/schema'
 
 import {
-  createEventsEndpoint,
+  createEvents,
   createSyncOutputSchema,
   createSyncPublisher,
-} from '~/orpc/lib/sync'
+} from '~/rpc/sync'
 
 const output = createSyncOutputSchema(machinesSelectSchema)
 
 export const publisher = createSyncPublisher(output, 'orpc:publisher:machines:')
-export const events = createEventsEndpoint(output, publisher)
+export const events = createEvents(publisher)

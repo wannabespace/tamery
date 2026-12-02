@@ -1,24 +1,25 @@
-import { Schema } from 'effect'
+import { Effect } from 'effect'
 
-import { orpc, permissionsMiddleware } from '~/orpc'
-import { requirePermission } from '~/orpc/permissions'
+import { CurrentSession } from '~/rpc/context'
+import { requirePermission } from '~/rpc/permissions'
 
+import type { WorkspacesCreatePayload } from '../../rpcs'
 import { Workspaces } from '../../workspaces'
 import { publisher } from './events'
 
-export const create = orpc
-  .use(permissionsMiddleware)
-  .input(Schema.Struct({ name: Schema.NonEmptyString }))
-  .effect(function* createHandler({ context, input }) {
-    yield* requirePermission('workspace.create')
-    const workspaces = yield* Workspaces
-    const workspace = yield* workspaces.create(context.user.id, input.name)
+export const create = Effect.fn('workspaces.create')(function* create(
+  input: typeof WorkspacesCreatePayload.Type
+) {
+  yield* requirePermission('workspace.create')
+  const { user } = yield* CurrentSession
+  const workspaces = yield* Workspaces
+  const workspace = yield* workspaces.create(user.id, input.name)
 
-    const events = yield* publisher
-    events.publish(context.user.id, {
-      type: 'insert',
-      value: workspace,
-    })
-
-    return workspace
+  const events = yield* publisher
+  events.publish(user.id, {
+    type: 'insert',
+    value: workspace,
   })
+
+  return workspace
+})
