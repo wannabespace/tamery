@@ -120,7 +120,7 @@ export const useChatSession = ({
     sendMessage,
     status,
     stop,
-  } = useChat({ chat: instance })
+  } = useChat({ chat: instance, throttle: 50 })
   const isStreaming = status === 'submitted' || status === 'streaming'
   const transcript = mergeMessages(
     messagesFromPartRows(transcriptRows),
