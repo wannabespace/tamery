@@ -1,0 +1,122 @@
+diff --git a/dist/context.d.ts b/dist/context.d.ts
+index 06a9039e3c40edfd60817ae339c549a31a1cbd04..98fc1fb28295762e8360fdc1e43984eb454e7e44 100644
+--- a/dist/context.d.ts
++++ b/dist/context.d.ts
+@@ -1,5 +1,7 @@
+ import { Context, Effect } from "effect";
+ import { Context as Context$1, MiddlewareOptions, ORPCErrorConstructorMap, ProcedureHandlerOptions } from "@orpc/server";
++import { AnyORPCError, COMMON_ERROR_STATUS_MAP, ORPCError } from "@orpc/client";
++import { ErrorMap, ORPCErrorFromErrorMap } from "@orpc/contract";
+ /**
+  * The options `effect/wrap` receives when wrapping the effect of a `middlewareGen`.
+  *
+@@ -32,7 +34,7 @@ export type EffectWrapOptions = EffectWrapMiddlewareOptions | EffectWrapHandlerO
+  *
+  * @see {@link https://orpc.dev/docs/integrations/effect#effect-services | Effect Integration - Effect Services}
+  */
+-export interface WithEffectContext<Services> {
++export interface WithEffectContext<Services, WrapError = never> {
+   /**
+    * A pre-built Effect context providing the services available within this oRPC context.
+    * Automatically provided to any effect that runs under this context.
+@@ -88,8 +90,20 @@ export interface WithEffectContext<Services> {
+    * }
+    * ```
+    */
+-  ["effect/wrap"]?: (<A>(effect: Effect.Effect<A, unknown>, opts: EffectWrapOptions) => Effect.Effect<A, unknown>) | undefined;
++  ["effect/wrap"]?: (<A>(effect: Effect.Effect<A, WrapError | AnyORPCError>, opts: EffectWrapOptions) => Effect.Effect<A, unknown>) | undefined;
+ }
++/**
++ * The non-ORPCError failures the context's effect/wrap takes, read from the error type of its effect parameter.
++ */
++export type InferEffectWrapError<T extends Context$1> = T extends {
++  "effect/wrap"?: infer W;
++} ? W extends (effect: Effect.Effect<any, infer E, never>, ...rest: any[]) => any ? Exclude<E, AnyORPCError> : never : never;
++/**
++ * The failures an effectful handler or middleware may fail with: the errors its
++ * error map declares, an ORPCError with a common code, or a failure the
++ * context's effect/wrap maps.
++ */
++export type EffectHandlerError<TErrorMap extends ErrorMap, TContext extends Context$1 = {}> = ORPCErrorFromErrorMap<TErrorMap> | ORPCError<keyof typeof COMMON_ERROR_STATUS_MAP, any> | InferEffectWrapError<TContext>;
+ /**
+  * Infers the Effect services available in an oRPC context that extends `WithEffectContext`.
+  * For a union context, only the services every member provides are inferred.
+diff --git a/dist/extensions/effect.d.ts b/dist/extensions/effect.d.ts
+index 7c3e724abb18aaa6240cd59542b03e34892f471b..6a66ca3c51d0f02158c09129b15bcab7a5f2ac68 100644
+--- a/dist/extensions/effect.d.ts
++++ b/dist/extensions/effect.d.ts
+@@ -1,25 +1,25 @@
+-import { InferEffectServices } from "../context.js";
++import { EffectHandlerError, InferEffectServices } from "../context.js";
+ import { HandlerGen } from "../handler.js";
+ import { Effect } from "effect";
+ import { Context as Context$1, DecoratedProcedure, ImplementedProcedure, MergedContext, ORPCErrorConstructorMap } from "@orpc/server";
+ import { AnySchema, ErrorMap, InferSchemaInput, InferSchemaOutput, InitialInputSchema, Schema as Schema$1 } from "@orpc/contract";
+ declare module "@orpc/server" {
+   interface Builder<TInitialContext extends Context$1, TErrorMap extends ErrorMap> {
+-    effect<TYield extends Effect.Effect<any, any, InferEffectServices<TInitialContext>>, TReturn>(handler: HandlerGen<TInitialContext, InferSchemaOutput<InitialInputSchema>, TReturn, ORPCErrorConstructorMap<TErrorMap>, TYield>): DecoratedProcedure<TInitialContext, object, InitialInputSchema, Schema$1<TReturn>, TErrorMap>;
++    effect<TYield extends Effect.Effect<any, EffectHandlerError<TErrorMap, TInitialContext>, InferEffectServices<TInitialContext>>, TReturn>(handler: HandlerGen<TInitialContext, InferSchemaOutput<InitialInputSchema>, TReturn, ORPCErrorConstructorMap<TErrorMap>, TYield>): DecoratedProcedure<TInitialContext, object, InitialInputSchema, Schema$1<TReturn>, TErrorMap>;
+   }
+   interface BuilderWithMiddlewares<TInitialContext extends Context$1, TInjectedContext extends Context$1, TErrorMap extends ErrorMap> {
+-    effect<TYield extends Effect.Effect<any, any, InferEffectServices<MergedContext<TInitialContext, TInjectedContext>>>, TReturn>(handler: HandlerGen<MergedContext<TInitialContext, TInjectedContext>, InferSchemaOutput<InitialInputSchema>, TReturn, ORPCErrorConstructorMap<TErrorMap>, TYield>): DecoratedProcedure<TInitialContext, TInjectedContext, InitialInputSchema, Schema$1<TReturn>, TErrorMap>;
++    effect<TYield extends Effect.Effect<any, EffectHandlerError<TErrorMap, MergedContext<TInitialContext, TInjectedContext>>, InferEffectServices<MergedContext<TInitialContext, TInjectedContext>>>, TReturn>(handler: HandlerGen<MergedContext<TInitialContext, TInjectedContext>, InferSchemaOutput<InitialInputSchema>, TReturn, ORPCErrorConstructorMap<TErrorMap>, TYield>): DecoratedProcedure<TInitialContext, TInjectedContext, InitialInputSchema, Schema$1<TReturn>, TErrorMap>;
+   }
+   interface BuilderWithInput<TInitialContext extends Context$1, TInjectedContext extends Context$1, TInputSchema extends AnySchema, TErrorMap extends ErrorMap> {
+-    effect<TYield extends Effect.Effect<any, any, InferEffectServices<MergedContext<TInitialContext, TInjectedContext>>>, TReturn>(handler: HandlerGen<MergedContext<TInitialContext, TInjectedContext>, InferSchemaOutput<TInputSchema>, TReturn, ORPCErrorConstructorMap<TErrorMap>, TYield>): DecoratedProcedure<TInitialContext, TInjectedContext, TInputSchema, Schema$1<TReturn>, TErrorMap>;
++    effect<TYield extends Effect.Effect<any, EffectHandlerError<TErrorMap, MergedContext<TInitialContext, TInjectedContext>>, InferEffectServices<MergedContext<TInitialContext, TInjectedContext>>>, TReturn>(handler: HandlerGen<MergedContext<TInitialContext, TInjectedContext>, InferSchemaOutput<TInputSchema>, TReturn, ORPCErrorConstructorMap<TErrorMap>, TYield>): DecoratedProcedure<TInitialContext, TInjectedContext, TInputSchema, Schema$1<TReturn>, TErrorMap>;
+   }
+   interface BuilderWithOutput<TInitialContext extends Context$1, TInjectedContext extends Context$1, TOutputSchema extends AnySchema, TErrorMap extends ErrorMap> {
+-    effect<TYield extends Effect.Effect<any, any, InferEffectServices<MergedContext<TInitialContext, TInjectedContext>>>, TReturn extends InferSchemaInput<TOutputSchema>>(handler: HandlerGen<MergedContext<TInitialContext, TInjectedContext>, InferSchemaOutput<InitialInputSchema>, TReturn, ORPCErrorConstructorMap<TErrorMap>, TYield>): DecoratedProcedure<TInitialContext, TInjectedContext, InitialInputSchema, TOutputSchema, TErrorMap>;
++    effect<TYield extends Effect.Effect<any, EffectHandlerError<TErrorMap, MergedContext<TInitialContext, TInjectedContext>>, InferEffectServices<MergedContext<TInitialContext, TInjectedContext>>>, TReturn extends InferSchemaInput<TOutputSchema>>(handler: HandlerGen<MergedContext<TInitialContext, TInjectedContext>, InferSchemaOutput<InitialInputSchema>, TReturn, ORPCErrorConstructorMap<TErrorMap>, TYield>): DecoratedProcedure<TInitialContext, TInjectedContext, InitialInputSchema, TOutputSchema, TErrorMap>;
+   }
+   interface BuilderWithInputOutput<TInitialContext extends Context$1, TInjectedContext extends Context$1, TInputSchema extends AnySchema, TOutputSchema extends AnySchema, TErrorMap extends ErrorMap> {
+-    effect<TYield extends Effect.Effect<any, any, InferEffectServices<MergedContext<TInitialContext, TInjectedContext>>>, TReturn extends InferSchemaInput<TOutputSchema>>(handler: HandlerGen<MergedContext<TInitialContext, TInjectedContext>, InferSchemaOutput<TInputSchema>, TReturn, ORPCErrorConstructorMap<TErrorMap>, TYield>): DecoratedProcedure<TInitialContext, TInjectedContext, TInputSchema, TOutputSchema, TErrorMap>;
++    effect<TYield extends Effect.Effect<any, EffectHandlerError<TErrorMap, MergedContext<TInitialContext, TInjectedContext>>, InferEffectServices<MergedContext<TInitialContext, TInjectedContext>>>, TReturn extends InferSchemaInput<TOutputSchema>>(handler: HandlerGen<MergedContext<TInitialContext, TInjectedContext>, InferSchemaOutput<TInputSchema>, TReturn, ORPCErrorConstructorMap<TErrorMap>, TYield>): DecoratedProcedure<TInitialContext, TInjectedContext, TInputSchema, TOutputSchema, TErrorMap>;
+   }
+   interface ProcedureImplementer<TInitialContext extends Context$1, TInjectedContext extends Context$1, TInputSchema extends AnySchema, TOutputSchema extends AnySchema, TErrorMap extends ErrorMap> {
+-    effect(handler: HandlerGen<MergedContext<TInitialContext, TInjectedContext>, InferSchemaOutput<TInputSchema>, InferSchemaInput<TOutputSchema>, ORPCErrorConstructorMap<TErrorMap>, Effect.Effect<any, any, InferEffectServices<MergedContext<TInitialContext, TInjectedContext>>>>): ImplementedProcedure<TInitialContext, TInjectedContext, TInputSchema, TOutputSchema, TErrorMap>;
++    effect(handler: HandlerGen<MergedContext<TInitialContext, TInjectedContext>, InferSchemaOutput<TInputSchema>, InferSchemaInput<TOutputSchema>, ORPCErrorConstructorMap<TErrorMap>, Effect.Effect<any, EffectHandlerError<TErrorMap, MergedContext<TInitialContext, TInjectedContext>>, InferEffectServices<MergedContext<TInitialContext, TInjectedContext>>>>): ImplementedProcedure<TInitialContext, TInjectedContext, TInputSchema, TOutputSchema, TErrorMap>;
+   }
+ }
+\ No newline at end of file
+diff --git a/dist/index.d.ts b/dist/index.d.ts
+index 2005f52aa456c06b7f38202967c9a0cb2d303702..975ec822d8afac944b178df5a8c6b9abbf102796 100644
+--- a/dist/index.d.ts
++++ b/dist/index.d.ts
+@@ -1,8 +1,8 @@
+ import { EffectClient, EffectClientInternal, createEffectClient } from "./client.js";
+-import { EffectWrapHandlerOptions, EffectWrapMiddlewareOptions, EffectWrapOptions, InferEffectServices, WithEffectContext } from "./context.js";
++import { EffectHandlerError, EffectWrapHandlerOptions, EffectWrapMiddlewareOptions, EffectWrapOptions, InferEffectServices, InferEffectWrapError, WithEffectContext } from "./context.js";
+ import { EffectSchemaToJsonSchemaConverter, EffectSchemaToJsonSchemaConverterOptions } from "./converter.js";
+ import { catchORPCError, catchORPCErrorCode, catchORPCErrorCodes } from "./error.js";
+ import { AnyHandlerGen, HandlerGen, handlerGen } from "./handler.js";
+ import { AnyMiddlewareGen, MiddlewareGen, MiddlewareGenNext, MiddlewareGenOptions, middlewareGen } from "./middleware.js";
+ import { JsonSchema } from "@orpc/json-schema";
+-export { AnyHandlerGen, AnyMiddlewareGen, EffectClient, EffectClientInternal, EffectSchemaToJsonSchemaConverter, EffectSchemaToJsonSchemaConverterOptions, EffectWrapHandlerOptions, EffectWrapMiddlewareOptions, EffectWrapOptions, HandlerGen, InferEffectServices, type JsonSchema, MiddlewareGen, MiddlewareGenNext, MiddlewareGenOptions, WithEffectContext, catchORPCError, catchORPCErrorCode, catchORPCErrorCodes, createEffectClient, handlerGen, middlewareGen };
+\ No newline at end of file
++export { AnyHandlerGen, AnyMiddlewareGen, EffectClient, EffectClientInternal, EffectHandlerError, EffectSchemaToJsonSchemaConverter, EffectSchemaToJsonSchemaConverterOptions, EffectWrapHandlerOptions, EffectWrapMiddlewareOptions, EffectWrapOptions, HandlerGen, InferEffectServices, InferEffectWrapError, type JsonSchema, MiddlewareGen, MiddlewareGenNext, MiddlewareGenOptions, WithEffectContext, catchORPCError, catchORPCErrorCode, catchORPCErrorCodes, createEffectClient, handlerGen, middlewareGen };
+\ No newline at end of file
+diff --git a/dist/middleware.d.ts b/dist/middleware.d.ts
+index 7d04a03bb03e23a210ae51f74bc349d19b3ba41c..28947cd96b964845aa68739d91311f07fadbb29d 100644
+--- a/dist/middleware.d.ts
++++ b/dist/middleware.d.ts
+@@ -1,10 +1,10 @@
+-import { InferEffectServices } from "./context.js";
++import { EffectHandlerError, InferEffectServices } from "./context.js";
+ import { MaybeOptionalOptions } from "@orpc/shared";
+ import { Effect } from "effect";
+ import { Context as Context$1, Middleware, MiddlewareDone, MiddlewareNextOptions, MiddlewareOptions, MiddlewareResult, ORPCErrorConstructorMap } from "@orpc/server";
+ import { ErrorMap } from "@orpc/contract";
+ export interface MiddlewareGenNext<TOutput> {
+-  <U extends Context$1 = object>(...rest: MaybeOptionalOptions<MiddlewareNextOptions<U>>): Effect.Effect<MiddlewareResult<U, TOutput>, unknown>;
++  <U extends Context$1 = object>(...rest: MaybeOptionalOptions<MiddlewareNextOptions<U>>): Effect.Effect<MiddlewareResult<U, TOutput>, never>;
+ }
+ export interface MiddlewareGenOptions<TInContext extends Context$1, TOutput, TErrorConstructorMap extends ORPCErrorConstructorMap<any>> extends Omit<MiddlewareOptions<TInContext, TOutput, TErrorConstructorMap>, "next"> {
+   next: MiddlewareGenNext<TOutput>;
+@@ -21,4 +21,4 @@ export type AnyMiddlewareGen = MiddlewareGen<any, any, any, any, any, any>;
+  *
+  * @see {@link https://orpc.dev/docs/integrations/effect#effectful-middleware | Effect Integration - Effectful Middleware}
+  */
+-export declare function middlewareGen<TInContext extends Context$1, TOutContext extends Context$1 = object, TInput = unknown, TOutput = any, TErrorMap extends ErrorMap = {}, TYield extends Effect.Effect<any, any, InferEffectServices<TInContext>> = Effect.Effect<any, any, InferEffectServices<TInContext>>>(middleware: MiddlewareGen<TInContext, TOutContext, TInput, TOutput, ORPCErrorConstructorMap<TErrorMap>, TYield>): Middleware<TInContext, TOutContext, TInput, TOutput, TErrorMap>;
+\ No newline at end of file
++export declare function middlewareGen<TInContext extends Context$1, TOutContext extends Context$1 = object, TInput = unknown, TOutput = any, TErrorMap extends ErrorMap = {}, TYield extends Effect.Effect<any, EffectHandlerError<TErrorMap, TInContext>, InferEffectServices<TInContext>> = Effect.Effect<any, EffectHandlerError<TErrorMap, TInContext>, InferEffectServices<TInContext>>>(middleware: MiddlewareGen<TInContext, TOutContext, TInput, TOutput, ORPCErrorConstructorMap<TErrorMap>, TYield>): Middleware<TInContext, TOutContext, TInput, TOutput, TErrorMap>;

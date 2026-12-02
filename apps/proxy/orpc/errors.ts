@@ -1,13 +1,15 @@
+import type { AnyORPCError } from '@orpc/client'
 import type { EffectWrapOptions } from '@orpc/effect'
 import { ORPCError } from '@orpc/server'
 import { Effect, Schema } from 'effect'
 
+import type { ProxyError } from '~/errors'
 import { getORPCErrorShape, ProxyErrorSchema } from '~/errors'
 
 const isProxyError = Schema.is(ProxyErrorSchema)
 
 export const mapTaggedErrors = <A, R>(
-  effect: Effect.Effect<A, unknown, R>,
+  effect: Effect.Effect<A, ProxyError | AnyORPCError, R>,
   { errors }: Pick<EffectWrapOptions, 'errors'>
 ) =>
   effect.pipe(

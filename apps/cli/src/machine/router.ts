@@ -27,6 +27,7 @@ import { paint } from '../paint'
 import { Updates } from '../update-check'
 import { confinement } from './confinement'
 import { Connections } from './connections'
+import type { VaultFailure } from './errors'
 import { queryErrors } from './errors'
 import { hostKeys } from './host-keys'
 import { pairings } from './pairings'
@@ -43,7 +44,7 @@ const base = os.$context<
   {
     authorization: string | null
     origin: string
-  } & WithEffectContext<MachineServices>
+  } & WithEffectContext<MachineServices, VaultFailure>
 >()
 
 const UNNAMED_BROWSER = 'A browser'

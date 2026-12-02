@@ -15,12 +15,13 @@ Native Effect only: an Effect primitive before hand-rolled machinery (`LayerMap`
 
 ## Failures
 
-- A failure a caller answers is an oRPC `error(code, { message })` class with `static status` in `@tamery/shared/errors/<module>.ts`, failed as is, never mapped. A new file joins `declaredErrors` (`orpc-error.ts`), else its code answers 400. The app reads a status from the response, never a code map.
+- A failure a caller answers is an oRPC `error(code, { message })` class with `static status` in `@tamery/shared/errors/<module>.ts`. A new file joins `declaredErrors`, else its code answers 400. The app reads a status from the response, never a code map.
 - A failure the module recovers itself is a `Schema.TaggedError` in its `errors.ts`.
 - Database, SDK, network failures are defects; recover via `Effect.tryPromise` or `catchDefect` (pg errors: `databaseError`).
 
 ## oRPC
 
+- `patches/` types `.effect` failures against `.errors()`; keep it across bumps.
 - Handlers are `.effect(function* name(…))`; middleware needing services is `middlewareGen`. Inputs are Effect Schema, except one built from a `@tamery/db` or shared schema (a copy drifts) or checking an email (`z.email()`).
 - Every package whose emitted `.types` carry a router depends on `@orpc/contract`, else clients see `any` outputs.
 - A permission check that must precede `paidAiMiddleware` (else a refused call takes a paid slot) or guards a generator handler is `requirePermissionMiddleware`.

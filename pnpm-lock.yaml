@@ -712,6 +712,9 @@ overrides:
   '@types/ssh2>@types/node': ^24.13.3
   esbuild: ^0.28.2
 
+patchedDependencies:
+  '@orpc/effect@2.0.0-beta.52': 4b38ba81b8bf1118eb93b7ef89d73b5b75ccb5d4b1f280a62199ffa97333e0d0
+
 importers:
 
   .:
@@ -808,7 +811,7 @@ importers:
         version: 2.0.0-beta.52
       '@orpc/effect':
         specifier: 'catalog:'
-        version: 2.0.0-beta.52(crossws@0.4.15(srvx@1.0.8))(effect@4.1.7)
+        version: 2.0.0-beta.52(patch_hash=4b38ba81b8bf1118eb93b7ef89d73b5b75ccb5d4b1f280a62199ffa97333e0d0)(crossws@0.4.15(srvx@1.0.8))(effect@4.1.7)
       '@orpc/publisher':
         specifier: 'catalog:'
         version: 2.0.0-beta.52(redis@6.3.1(@opentelemetry/api@1.9.1))
@@ -965,7 +968,7 @@ importers:
         version: 2.0.0-beta.52
       '@orpc/effect':
         specifier: 'catalog:'
-        version: 2.0.0-beta.52(crossws@0.4.15(srvx@1.0.8))(effect@4.1.7)
+        version: 2.0.0-beta.52(patch_hash=4b38ba81b8bf1118eb93b7ef89d73b5b75ccb5d4b1f280a62199ffa97333e0d0)(crossws@0.4.15(srvx@1.0.8))(effect@4.1.7)
       '@orpc/server':
         specifier: 'catalog:'
         version: 2.0.0-beta.52(crossws@0.4.15(srvx@1.0.8))
@@ -1209,7 +1212,7 @@ importers:
         version: 2.0.0-beta.52
       '@orpc/effect':
         specifier: 'catalog:'
-        version: 2.0.0-beta.52(crossws@0.4.15(srvx@1.0.8))(effect@4.1.7)
+        version: 2.0.0-beta.52(patch_hash=4b38ba81b8bf1118eb93b7ef89d73b5b75ccb5d4b1f280a62199ffa97333e0d0)(crossws@0.4.15(srvx@1.0.8))(effect@4.1.7)
       '@orpc/server':
         specifier: 'catalog:'
         version: 2.0.0-beta.52(crossws@0.4.15(srvx@1.0.8))
@@ -1638,7 +1641,7 @@ importers:
         version: 2.0.0-beta.52
       '@orpc/effect':
         specifier: 'catalog:'
-        version: 2.0.0-beta.52(crossws@0.4.15(srvx@1.0.8))(effect@4.1.7)
+        version: 2.0.0-beta.52(patch_hash=4b38ba81b8bf1118eb93b7ef89d73b5b75ccb5d4b1f280a62199ffa97333e0d0)(crossws@0.4.15(srvx@1.0.8))(effect@4.1.7)
       '@orpc/server':
         specifier: 'catalog:'
         version: 2.0.0-beta.52(crossws@0.4.15(srvx@1.0.8))
@@ -2086,7 +2089,7 @@ importers:
         version: 2.0.0-beta.52
       '@orpc/effect':
         specifier: 'catalog:'
-        version: 2.0.0-beta.52(crossws@0.4.15(srvx@1.0.8))(effect@4.1.7)
+        version: 2.0.0-beta.52(patch_hash=4b38ba81b8bf1118eb93b7ef89d73b5b75ccb5d4b1f280a62199ffa97333e0d0)(crossws@0.4.15(srvx@1.0.8))(effect@4.1.7)
       '@orpc/server':
         specifier: 'catalog:'
         version: 2.0.0-beta.52(crossws@0.4.15(srvx@1.0.8))
@@ -14005,7 +14008,7 @@ snapshots:
       '@orpc/shared': 2.0.0-beta.52
       '@standard-schema/spec': 1.1.0
 
-  '@orpc/effect@2.0.0-beta.52(crossws@0.4.15(srvx@1.0.8))(effect@4.1.7)':
+  '@orpc/effect@2.0.0-beta.52(patch_hash=4b38ba81b8bf1118eb93b7ef89d73b5b75ccb5d4b1f280a62199ffa97333e0d0)(crossws@0.4.15(srvx@1.0.8))(effect@4.1.7)':
     dependencies:
       '@orpc/client': 2.0.0-beta.52
       '@orpc/contract': 2.0.0-beta.52

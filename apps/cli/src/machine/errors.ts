@@ -1,10 +1,16 @@
+import type { AnyORPCError } from '@orpc/client'
 import type { ORPCErrorConstructorMap } from '@orpc/server'
+import { ORPCError } from '@orpc/server'
 import { SSH_TUNNEL_ERROR } from '@tamery/connection/ssh/params'
 import {
   machineHostKey,
   machineNeedsSecrets,
   machineUnconfirmed,
 } from '@tamery/shared/machine'
+import { redactSecrets } from '@tamery/shared/sanitize-log'
+import { Effect, Schema } from 'effect'
+
+import { KeychainRefused, MachineKeyLost, VaultUnreadable } from '../errors'
 
 export const queryErrors = {
   BAD_REQUEST: {},
@@ -25,3 +31,27 @@ export const queryErrors = {
 }
 
 export type QueryErrors = ORPCErrorConstructorMap<typeof queryErrors>
+
+const VaultFailureSchema = Schema.Union([
+  KeychainRefused,
+  MachineKeyLost,
+  VaultUnreadable,
+])
+
+export type VaultFailure = typeof VaultFailureSchema.Type
+
+const isVaultFailure = Schema.is(VaultFailureSchema)
+
+export const answerVaultFailures = <A, R>(
+  effect: Effect.Effect<A, VaultFailure | AnyORPCError, R>
+) =>
+  effect.pipe(
+    Effect.mapError((failure) =>
+      isVaultFailure(failure)
+        ? new ORPCError('INTERNAL_SERVER_ERROR', {
+            cause: failure,
+            message: redactSecrets(failure.message),
+          })
+        : failure
+    )
+  )

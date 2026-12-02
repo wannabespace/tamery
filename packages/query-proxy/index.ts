@@ -1,7 +1,7 @@
 import '@orpc/effect/extensions/effect'
 import { createHash } from 'node:crypto'
 
-import type { WithEffectContext } from '@orpc/effect'
+import type { EffectHandlerError, WithEffectContext } from '@orpc/effect'
 import type {
   BuilderWithMiddlewares,
   Context,
@@ -35,14 +35,20 @@ export type ConnectionInput =
   | { connectionId: string; resourceName?: string | null }
   | { resourceId: string }
 
-interface Resolvers<TContext, TErrors extends ErrorMap, R> {
+interface Resolvers<TContext extends Context, TErrors extends ErrorMap, R> {
   connection: (
     input: ConnectionInput,
     context: TContext,
     dialect: Dialect,
     errors: ORPCErrorConstructorMap<TErrors>
-  ) => Effect.Effect<{ connectionString: string; ownerId: string }, unknown, R>
-  owner: (context: TContext) => Effect.Effect<string, unknown, R>
+  ) => Effect.Effect<
+    { connectionString: string; ownerId: string },
+    EffectHandlerError<TErrors, TContext>,
+    R
+  >
+  owner: (
+    context: TContext
+  ) => Effect.Effect<string, EffectHandlerError<TErrors, TContext>, R>
 }
 
 const getScopedQueryId = (ownerId: string, queryId: string) =>

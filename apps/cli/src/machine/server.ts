@@ -10,6 +10,7 @@ import { serve } from 'srvx'
 
 import { env } from '../env'
 import { causedBy, ListenFailed } from '../errors'
+import { answerVaultFailures } from './errors'
 import type { createRouter, MachineServices } from './router'
 
 /** WARN(engine): Bun's maximum, since its 10 s default cuts off any query that runs longer. */
@@ -94,6 +95,7 @@ export const serveMachine = Effect.fn(function* serveMachine({
         context: {
           authorization: request.headers.get('authorization'),
           'effect/context': services,
+          'effect/wrap': answerVaultFailures,
           // WARN(security): Never built from the Host header, whose port a relay on another loopback port picks.
           origin: isPublic ? publicUrl.origin : `http://127.0.0.1:${getPort()}`,
         },
