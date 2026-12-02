@@ -46,7 +46,7 @@ export const refreshMcpServers = () =>
 // WARN(contract): A server on this computer that fails to list leaves only its tools out; the turn still goes.
 export const getLocalMcpTools = async () => {
   const listed = window.electron
-    ? await queryClient.fetchQuery(localMcpToolsQueryOptions).catch(() => [])
+    ? await queryClient.query(localMcpToolsQueryOptions).catch(() => [])
     : []
   return listed.flatMap(({ name, serverId, tools }) =>
     tools ? [{ name, serverId, tools }] : []
@@ -85,7 +85,7 @@ const findTool = (
 
 export const getMcpTool = async (toolName: string) =>
   findTool(
-    await queryClient.fetchQuery(mcpServersQueryOptions),
+    await queryClient.query(mcpServersQueryOptions),
     await getLocalMcpTools(),
     toolName
   )
