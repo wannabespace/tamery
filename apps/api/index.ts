@@ -1,11 +1,5 @@
 import process from 'node:process'
 
-import {
-  onAsyncIteratorObjectError,
-  ORPCError,
-  ValidationError,
-} from '@orpc/server'
-import { RPCHandler } from '@orpc/server/fetch'
 import { isDevelopmentOrigin, ORIGINS } from '@tamery/shared/origins'
 import { sanitizeLogData } from '@tamery/shared/sanitize-log'
 import { Context, Effect } from 'effect'
@@ -15,91 +9,19 @@ import { cors } from 'hono/cors'
 import { handleAuth } from '~/lib/auth'
 import { Emails } from '~/lib/resend'
 import { shutdown } from '~/lib/shutdown'
-import { createContext } from '~/orpc/context'
-import { ERROR_STATUS } from '~/orpc/errors'
-import { router } from '~/orpc/routers'
 import { BackgroundWork } from '~/platform/background'
 import { ApiConfig } from '~/platform/config'
 import { attachmentsRouter } from '~/routers/attachments'
 import { healthRouter } from '~/routers/health'
 import { mcpServersRouter } from '~/routers/mcp-servers'
+import { webhooksRouter } from '~/routers/webhooks'
+import { rpc } from '~/rpc/server'
 import { runtime, services } from '~/runtime'
 import type { AppVariables } from '~/variables'
 
 const emails = Context.get(services, Emails)
 const config = Context.get(services, ApiConfig)
 const background = Context.get(services, BackgroundWork)
-
-const errorLogData = (error: unknown) => ({
-  cause: error instanceof Error ? error.cause : undefined,
-  message: error instanceof Error ? error.message : String(error),
-  stack: error instanceof Error ? error.stack : undefined,
-  type: error instanceof Error ? error.constructor.name : typeof error,
-})
-
-const handler = new RPCHandler(router, {
-  errorStatusMap: ERROR_STATUS,
-  // WARN(engine): `interceptors` never sees a stream's errors: they throw after the response is sent.
-  clientInterceptors: [
-    onAsyncIteratorObjectError((thrown, { path }) => {
-      if (!(thrown instanceof ORPCError)) {
-        runtime.runSync(
-          Effect.logError('stream failed').pipe(
-            Effect.annotateLogs({
-              error: errorLogData(thrown),
-              path: path.join('/'),
-            })
-          )
-        )
-      }
-    }),
-  ],
-  interceptors: [
-    async ({ next, context, request }) => {
-      try {
-        return await next()
-      } catch (error) {
-        if (request.signal?.aborted) {
-          throw new ORPCError('CLIENT_CLOSED_REQUEST')
-        }
-
-        context.addLogData({ error: errorLogData(error) })
-
-        if (error instanceof ORPCError) {
-          if (error.cause instanceof ValidationError) {
-            const message = error.cause.issues
-              .map((issue) =>
-                issue.path
-                  ? `${issue.path.join('.')}: ${issue.message.toLowerCase()}`
-                  : issue.message
-              )
-              .join(', ')
-
-            throw new ORPCError('BAD_REQUEST', { message })
-          }
-
-          throw error
-        }
-
-        throw new ORPCError('INTERNAL_SERVER_ERROR', {
-          message: 'An unexpected error occurred',
-        })
-      }
-    },
-    // WARN(engine): oRPC's decoder rejects webhook senders' JSON, so webhook procedures verify the raw `context.request` body.
-    ({ next, ...options }) =>
-      options.path[0] === 'webhooks'
-        ? next({ ...options, decodeInput: () => Promise.resolve() })
-        : next(),
-  ],
-})
-
-const isDesktopVersionOutdated = (
-  parsedAppVersion: AppVariables['parsedAppVersion']
-) =>
-  !!config.MIN_DESKTOP_VERSION &&
-  !!parsedAppVersion?.minor &&
-  parsedAppVersion.minor < config.MIN_DESKTOP_VERSION
 
 const isTrustedOrigin = (origin: string) =>
   origin === ORIGINS.site ||
@@ -118,24 +40,7 @@ const app = new Hono<{
   .get('/', (c) => c.redirect(config.MAIN_URL))
   .use('*', async (c, next) => {
     const startTime = Date.now()
-    const xAppVersion =
-      (
-        c.req.header('x-app-version') || c.req.header('x-desktop-version')
-      )?.split('.') || null
     c.set('logEvent', {})
-    const parsedAppVersion = xAppVersion
-      ? {
-          major: Number(xAppVersion[0]),
-          minor: Number(xAppVersion[1]),
-          patch: Number(xAppVersion[2]),
-        }
-      : null
-    c.set('parsedAppVersion', parsedAppVersion)
-    c.set(
-      'isAppOutdated',
-      c.req.header('x-desktop') === 'true' &&
-        isDesktopVersionOutdated(parsedAppVersion)
-    )
 
     // oxlint-disable-next-line node/callback-return -- logging runs after the downstream handlers
     await next()
@@ -198,7 +103,8 @@ const app = new Hono<{
 
     return handleAuth(req)
   })
-  .use('/rpc/*', async (c, next) => {
+  .route('/rpc/webhooks', webhooksRouter)
+  .post('/rpc', async (c) => {
     const origin = c.req.header('origin')
     if (
       origin &&
@@ -209,16 +115,7 @@ const app = new Hono<{
       return c.text('Forbidden', 403)
     }
 
-    const { matched, response } = await handler.handle(c.req.raw.clone(), {
-      context: createContext(c),
-      prefix: '/rpc',
-    })
-
-    if (matched) {
-      return c.newResponse(response.body, response)
-    }
-
-    return next()
+    return await rpc.handler(c.req.raw)
   })
   .route('/attachments', attachmentsRouter)
   .route('/health', healthRouter)
@@ -228,7 +125,7 @@ process.once('SIGTERM', shutdown)
 
 export default {
   fetch: app.fetch,
-  // WARN(engine): Bun's 10s default closes event streams between oRPC's 15s keepalive pings.
+  // WARN(engine): Bun's 10s default closes streams between their 15s keep-alive chunks (`keepAlive`).
   idleTimeout: 60,
   port: Number(process.env.PORT || 3000),
 }

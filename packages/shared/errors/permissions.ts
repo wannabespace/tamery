@@ -1,10 +1,13 @@
-import { error } from '@orpc/contract'
+import { Schema } from 'effect'
 
-export class Forbidden extends error('FORBIDDEN') {
+export class MissingPermission extends Schema.TaggedError<MissingPermission>()(
+  'MissingPermission',
+  { message: Schema.String }
+) {
   static readonly status = 403
 
-  constructor(path: string) {
-    super({
+  static of(path: string) {
+    return new MissingPermission({
       message:
         path === 'ai.chat.use'
           ? 'To use the AI chat, subscribe to a Pro plan or add an AI provider in Settings → AI.'

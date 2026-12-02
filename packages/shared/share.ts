@@ -1,3 +1,4 @@
+import { Schema } from 'effect'
 import { z } from 'zod'
 
 import { columnKind } from './column-kind'
@@ -25,16 +26,13 @@ const orderDirection = z.enum(['ASC', 'DESC'])
 
 export const shareToken = z.hex().length(64)
 
-export const shareAccessErrors = {
-  [ShareLocked.code]: ShareLocked,
-  [ShareNotFound.code]: ShareNotFound,
-}
+export const ShareAccessError = Schema.Union([ShareLocked, ShareNotFound])
 
-export const shareUnlockErrors = {
-  [ShareNotFound.code]: ShareNotFound,
-  [TooManyPasswordAttempts.code]: TooManyPasswordAttempts,
-  [WrongSharePassword.code]: WrongSharePassword,
-}
+export const ShareUnlockError = Schema.Union([
+  ShareNotFound,
+  TooManyPasswordAttempts,
+  WrongSharePassword,
+])
 
 const shareView = z.object({
   // WARN(engine): Every column of the table, which ClickHouse and SQLite bind filter values by.

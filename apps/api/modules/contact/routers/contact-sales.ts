@@ -1,29 +1,24 @@
-import { CLIENT_IP_HEADER } from '@tamery/shared/constants'
 import { Effect } from 'effect'
-import { z } from 'zod'
 
-import { optionalAuthMiddleware, orpc, rateLimitMiddleware } from '~/orpc'
+import { RequestInfo } from '~/rpc/context'
+import { rateLimit } from '~/rpc/rate-limit'
 
 import { Contact } from '../contact'
-import { message } from './message'
+import type { ContactSalesPayload } from '../rpcs'
 
-export const contactSales = orpc
-  .use(optionalAuthMiddleware)
-  .use(
-    rateLimitMiddleware({
-      key: (context) => context.headers.get(CLIENT_IP_HEADER) ?? 'unknown',
-      limit: 5,
-      prefix: 'contact-sales:',
-      window: '1 hour',
-    })
-  )
-  .input(z.object({ email: z.email().max(254), message }))
-  .effect(function* contactSalesHandler({ context, input }) {
-    const sent = yield* Effect.andThen(Contact, (service) =>
-      service.sendSales(input.email, input.message)
-    )
-
-    if (!sent) {
-      context.addLogData({ warning: 'Resend is not configured' })
-    }
+export const contactSales = Effect.fn('contactSales')(function* contactSales(
+  input: typeof ContactSalesPayload.Type
+) {
+  const info = yield* RequestInfo
+  yield* rateLimit({
+    key: `contact-sales:${info.clientIp ?? 'unknown'}`,
+    limit: 5,
+    window: '1 hour',
   })
+  const service = yield* Contact
+  const sent = yield* service.sendSales(input.email, input.message)
+
+  if (!sent) {
+    info.log({ warning: 'Resend is not configured' })
+  }
+})

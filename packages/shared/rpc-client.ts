@@ -1,0 +1,153 @@
+import { Cause, Context, Effect, Exit, Layer, Scope, Stream } from 'effect'
+import { FetchHttpClient, HttpClient, HttpClientRequest } from 'effect/http'
+import type { Rpc, RpcClientError, RpcGroup } from 'effect/rpc'
+import { RpcClient, RpcSchema, RpcSerialization } from 'effect/rpc'
+
+import { dropKeepAlive } from './rpc'
+
+type Leaf<R extends Rpc.Any, E> = RpcClient.RpcClient<R, E>[R['_tag']]
+
+type Child<
+  Tag extends string,
+  Prefix extends string,
+> = Tag extends `${Prefix}${infer Rest}`
+  ? Rest extends `${infer Head}.${string}`
+    ? Head
+    : Rest
+  : never
+
+export type RpcTree<
+  R extends Rpc.Any,
+  E = RpcClientError.RpcClientError,
+  Prefix extends string = '',
+> = {
+  readonly [K in Child<R['_tag'], Prefix>]: `${Prefix}${K}` extends R['_tag']
+    ? Leaf<Extract<R, { readonly _tag: `${Prefix}${K}` }>, E>
+    : RpcTree<R, E, `${Prefix}${K}.`>
+}
+
+export type RpcOutputs<R extends Rpc.Any, Prefix extends string = ''> = {
+  readonly [K in Child<R['_tag'], Prefix>]: `${Prefix}${K}` extends R['_tag']
+    ? Rpc.SuccessChunk<
+        Extract<R, { readonly _tag: `${Prefix}${K}` }>
+      > extends never
+      ? Rpc.Success<Extract<R, { readonly _tag: `${Prefix}${K}` }>>
+      : Rpc.SuccessChunk<Extract<R, { readonly _tag: `${Prefix}${K}` }>>
+    : RpcOutputs<R, `${Prefix}${K}.`>
+}
+
+export type RpcInputs<R extends Rpc.Any, Prefix extends string = ''> = {
+  readonly [K in Child<R['_tag'], Prefix>]: `${Prefix}${K}` extends R['_tag']
+    ? Rpc.Payload<Extract<R, { readonly _tag: `${Prefix}${K}` }>>
+    : RpcInputs<R, `${Prefix}${K}.`>
+}
+
+export interface RpcClientOptions {
+  readonly url: string
+  readonly headers?: () =>
+    | Promise<Record<string, string | undefined>>
+    | Record<string, string | undefined>
+  readonly requestInit?: globalThis.RequestInit
+  readonly onFailure?: (failure: unknown, tag: string) => unknown
+}
+
+export const SilentFailures = Context.Reference<boolean>('rpc/SilentFailures', {
+  defaultValue: () => false,
+})
+
+const nest = <T>(path: readonly string[], leaf: (tag: string) => unknown): T =>
+  new Proxy(Function.prototype, {
+    apply: (_target, _this, args) =>
+      (leaf(path.join('.')) as (...args: unknown[]) => unknown)(...args),
+    get: (_target, key) =>
+      typeof key === 'string' ? nest([...path, key], leaf) : undefined,
+  }) as T
+
+export const makeRpcClient = <R extends Rpc.Any>(
+  group: RpcGroup.RpcGroup<R>,
+  options: RpcClientOptions
+): RpcTree<R> => {
+  const protocol = RpcClient.layerProtocolHttp({
+    transformClient: HttpClient.mapRequestEffect((request) =>
+      Effect.promise(async () => {
+        const headers = (await options.headers?.()) ?? {}
+        return HttpClientRequest.setHeaders(
+          request,
+          Object.fromEntries(
+            Object.entries(headers).filter(
+              (entry): entry is [string, string] => entry[1] !== undefined
+            )
+          )
+        )
+      })
+    ),
+    url: options.url,
+  }).pipe(
+    Layer.provide([
+      FetchHttpClient.layer.pipe(
+        Layer.provide(
+          Layer.succeed(FetchHttpClient.RequestInit, options.requestInit ?? {})
+        )
+      ),
+      RpcSerialization.layerNdjson,
+    ])
+  )
+  const client = Effect.runSync(
+    Effect.cached(
+      Scope.make().pipe(
+        Effect.flatMap((scope) =>
+          RpcClient.make(group).pipe(
+            Scope.provide(scope),
+            Effect.provide(protocol)
+          )
+        )
+      )
+    )
+  )
+  const invoke = (tag: string, payload: unknown, callOptions?: object) =>
+    client.pipe(
+      Effect.map((rpcs) =>
+        (rpcs as unknown as Record<string, (...args: unknown[]) => unknown>)[
+          tag
+        ]?.(payload, callOptions)
+      )
+    )
+  return nest([], (tag) => {
+    const rpc = group.requests.get(tag) as Rpc.AnyWithProps | undefined
+    const report = (failure: unknown) =>
+      SilentFailures.pipe(
+        Effect.flatMap((silent) =>
+          silent
+            ? Effect.void
+            : Effect.sync(() => options.onFailure?.(failure, tag))
+        )
+      )
+    if (rpc && RpcSchema.isStreamSchema(rpc.successSchema)) {
+      return (payload: unknown, callOptions?: object) =>
+        dropKeepAlive(
+          Stream.unwrap(
+            invoke(tag, payload, callOptions) as Effect.Effect<
+              Stream.Stream<unknown, unknown>
+            >
+          )
+        ).pipe(Stream.tapError(report))
+    }
+    return (payload: unknown, callOptions?: object) =>
+      invoke(tag, payload, callOptions).pipe(
+        Effect.flatMap((call) => call as Effect.Effect<unknown, unknown>),
+        Effect.tapError(report)
+      )
+  })
+}
+
+/** WARN(contract): Rejects with the failure itself, never a wrapper, so callers match it by `_tag`. */
+export const runRpc = async <A, E>(
+  effect: Effect.Effect<A, E>,
+  options?: { readonly signal?: AbortSignal }
+) => {
+  const exit = await Effect.runPromiseExit(effect, options)
+  if (Exit.isSuccess(exit)) {
+    return exit.value
+  }
+  throw Cause.squash(exit.cause)
+}
