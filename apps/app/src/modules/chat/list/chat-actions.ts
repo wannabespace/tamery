@@ -44,6 +44,15 @@ export const chatActions = {
       mutateOffline(() => chatsCollection.delete(chatId))
     }
   },
+  rename: (chatId: string, title: string) => {
+    posthog.capture('ai_chat_renamed')
+    mutateOffline(() =>
+      getCollections().chatsCollection.update(chatId, (draft) => {
+        draft.title = title
+        draft.updatedAt = new Date()
+      })
+    )
+  },
   setCompactAt: (chatId: string, compactAt: number | null) => {
     posthog.capture('ai_chat_compact_at_set', { custom: compactAt !== null })
     mutateOffline(() =>

@@ -12,7 +12,7 @@ import { Form, useAppForm } from '@tamery/ui/components/tanstack-form'
 import { useState } from 'react'
 import { z } from 'zod'
 
-import { renameChat } from './rename-chat'
+import { chatActions } from './chat-actions'
 
 const FORM_ID = 'rename-chat-form'
 
@@ -32,7 +32,7 @@ const RenameChatForm = ({
   const form = useAppForm({
     defaultValues: { title: chat.title },
     onSubmit: ({ value }) => {
-      renameChat(chat.id, value.title.trim())
+      chatActions.rename(chat.id, value.title.trim())
       onDone()
     },
     validators: { onChange: schema, onMount: schema },

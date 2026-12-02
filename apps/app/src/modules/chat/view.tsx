@@ -12,7 +12,7 @@ import { history } from '~/lib/last-location'
 import { ChatSkeleton } from './chat-skeleton'
 import { adoptStandIn, ComposerStandIn } from './composer-stand-in'
 import { ChatConversation } from './conversation/chat-conversation'
-import { renameChat } from './list/rename-chat'
+import { chatActions } from './list/chat-actions'
 import { startNewChat } from './open-chat'
 import { useChatSession } from './session/use-chat-session'
 import { chatDraftsValue, newChatIdsValue, unreadChatsValue } from './stores'
@@ -121,7 +121,7 @@ export const chatView: TabView<ChatParams> = {
     if (!getCollections().chatsCollection.has(chatId)) {
       return false
     }
-    renameChat(chatId, name)
+    chatActions.rename(chatId, name)
     return true
   },
 }
