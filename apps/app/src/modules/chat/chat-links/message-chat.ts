@@ -13,6 +13,7 @@ import { ANSWER_LIMIT } from '../subagents/subagents'
 import { onHeldCall } from '../tools/tool-call-claim'
 import { getTurnEnd } from './chat-status'
 import { readChatStatus } from './read-chat-status'
+import { onStatusChange } from './use-live-status'
 
 type Output = ChatTools['message_chat']['output']
 
@@ -74,7 +75,7 @@ export const messageChat = Effect.fn(function* messageChat({
   // WARN(contract): Without wait, report running only once the other chat streams: a refused send (busy elsewhere, spent budget) must read as failed.
   const stopWatching = input.wait
     ? noop
-    : instance['~registerStatusCallback'](() => {
+    : onStatusChange(instance, () => {
         if (instance.status === 'streaming' && isOurs(instance.messages)) {
           Deferred.doneUnsafe(
             answered,

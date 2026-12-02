@@ -1,7 +1,6 @@
 import { mergeMessages, messagesFromPartRows } from '@tamery/ai/message'
 import { useLiveQuery } from '@tanstack/react-db'
 import { useQuery } from '@tanstack/react-query'
-import { useSyncExternalStore } from 'react'
 
 import { useCollections } from '~/core/collections'
 import { orpc } from '~/lib/orpc'
@@ -10,6 +9,7 @@ import { getChatInstance } from '../session/chat-instance'
 import { transcriptQuery } from '../session/transcript-query'
 import type { Chat } from '../sync'
 import { getChatStatus } from './chat-status'
+import { useLiveStatus } from './use-live-status'
 
 const RUNNING_POLL_MS = 5000
 
@@ -21,10 +21,7 @@ export const useLinkedChatStatus = (
     chatId: chat.id,
     connectionResourceId: chat.connectionResourceId,
   })
-  const live = useSyncExternalStore(
-    instance['~registerStatusCallback'],
-    () => instance.status
-  )
+  const live = useLiveStatus(instance)
   const { data: rows } = useLiveQuery(transcriptQuery(collections, chat.id), [
     chat.id,
   ])
