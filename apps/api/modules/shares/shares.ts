@@ -13,8 +13,8 @@ import { and, eq, gt, isNull, or, sql } from 'drizzle-orm'
 import { Context, Effect, Layer } from 'effect'
 
 import { inMemberWorkspace, Workspaces } from '~/modules/workspaces'
-import { permissions } from '~/orpc/permissions'
 import { Db } from '~/platform/db'
+import { permissions } from '~/rpc/permissions'
 
 const make = Effect.gen(function* makeShares() {
   const db = yield* Db

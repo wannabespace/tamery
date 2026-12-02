@@ -1,15 +1,14 @@
-import { machineAttestationInput } from '@tamery/shared/machine'
+import { Effect } from 'effect'
 
-import { authMiddleware, orpc } from '~/orpc'
+import { CurrentSession } from '~/rpc/context'
 
 import { MachineAttestations } from '../../../attestation'
+import type { MachineAttestationPayload } from '../../../rpcs'
 
-export const verify = orpc
-  .use(authMiddleware)
-  .input(machineAttestationInput)
-  .effect(function* verifyHandler({ context, input }) {
-    const attestations = yield* MachineAttestations
-    return (
-      (yield* attestations.take(input.nonce, input.origin)) === context.user.id
-    )
-  })
+export const verify = Effect.fn('account.machine.verify')(function* verify(
+  input: typeof MachineAttestationPayload.Type
+) {
+  const { user } = yield* CurrentSession
+  const attestations = yield* MachineAttestations
+  return (yield* attestations.take(input.nonce, input.origin)) === user.id
+})

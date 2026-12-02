@@ -1,11 +1,8 @@
-import '@orpc/effect/extensions/effect'
-import '@orpc/effect/extensions/schema'
 import { beforeEach, expect, mock, test } from 'bun:test'
 
 import { NodeRedis } from '@effect/platform-node'
-import { call, os } from '@orpc/server'
 import { challenge } from '@tamery/shared/challenge'
-import { Layer, ManagedRuntime } from 'effect'
+import { Effect, Layer, ManagedRuntime } from 'effect'
 
 const store = new Map<string, string>()
 const redis = {
@@ -34,9 +31,9 @@ mock.module('~/lib/auth', () => ({
   },
   sendNewSignInEmail,
 }))
-mock.module('~/orpc', () => ({ orpc: os }))
 
 const { BackgroundWork } = await import('~/platform/background')
+const { RequestInfo } = await import('~/rpc/context')
 const { SignInChallenges } = await import('../../../sign-in-challenge')
 const { exchange } = await import('./exchange')
 
@@ -50,21 +47,17 @@ const runtime = ManagedRuntime.make(
     )
   )
 )
-const services = await runtime.context()
 const challenges = await runtime.runPromise(SignInChallenges)
 
 const verifier = challenge.generateVerifier()
 const codeChallenge = challenge.generateCode(verifier)
 const exchangeSignIn = () =>
-  call(
-    exchange,
-    { codeChallenge, verifier },
-    {
-      context: {
-        'effect/context': services,
+  runtime.runPromise(
+    exchange({ codeChallenge, verifier }).pipe(
+      Effect.provideService(RequestInfo, {
         headers: new Headers(),
-      } as never,
-    }
+      } as never)
+    )
   )
 
 beforeEach(async () => {

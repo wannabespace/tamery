@@ -1,4 +1,3 @@
-import type { Publisher } from '@orpc/publisher'
 import {
   connections,
   connectionsResources,
@@ -24,6 +23,10 @@ import { EncryptionKeys } from './encryption-keys'
 import { hasEditorRole, inEditableWorkspace, memberWorkspaces } from './scope'
 
 const DEFAULT_WORKSPACE_NAME = 'Personal'
+
+interface UserEvents<TPayload> {
+  publish: (userId: string, payload: TPayload) => Promise<unknown>
+}
 
 const workspaceSlug = (name: string) =>
   `${slugify(name) || 'workspace'}-${nanoid(8)}`
@@ -79,7 +82,7 @@ const make = Effect.gen(function* makeWorkspaces() {
       .pipe(Effect.map((rows) => rows.map((row) => row.userId)))
 
   const publishToUsers = <TPayload extends object>(
-    publisher: Publisher<Record<string, TPayload>>,
+    publisher: UserEvents<TPayload>,
     userIds: string[],
     payloads: TPayload[]
   ) =>
@@ -186,7 +189,7 @@ const make = Effect.gen(function* makeWorkspaces() {
         .pipe(Effect.map((count) => count > 0)),
     memberIds,
     publish: <TPayload extends object>(
-      publisher: Publisher<Record<string, TPayload>>,
+      publisher: UserEvents<TPayload>,
       workspaceId: string,
       payload: TPayload
     ) =>

@@ -1,35 +1,31 @@
+import { NotFound } from '@tamery/shared/errors/http'
 import { machineIdSchema, TAMERY_CLOUD } from '@tamery/shared/machine'
 import { Effect } from 'effect'
-import { z } from 'zod'
 
-import { authMiddleware, orpc } from '~/orpc'
+import { CurrentSession } from '~/rpc/context'
 
 import { ConnectionMachines } from '../../connection-machines'
+import type { ConnectionMachinesUpdatePayload } from '../../rpcs'
 import { publisher } from './events'
 
-export const update = orpc
-  .use(authMiddleware)
-  .input(
-    z.object({
-      id: z.uuidv7(),
-      machineId: z.union([
-        z.literal(TAMERY_CLOUD),
-        z.uuidv7().pipe(machineIdSchema),
-      ]),
-    })
-  )
-  .errors({
-    NOT_FOUND: { message: 'Machine not found' },
+export const update = Effect.fn('connectionMachines.update')(function* update(
+  input: typeof ConnectionMachinesUpdatePayload.Type
+) {
+  const { user } = yield* CurrentSession
+  const connectionMachines = yield* ConnectionMachines
+  const updated = yield* connectionMachines.update(user.id, {
+    id: input.id,
+    machineId:
+      input.machineId === TAMERY_CLOUD
+        ? TAMERY_CLOUD
+        : machineIdSchema.parse(input.machineId),
   })
-  .effect(function* updateHandler({ context, errors, input }) {
-    const connectionMachines = yield* ConnectionMachines
-    const updated = yield* connectionMachines.update(context.user.id, input)
 
-    if (!updated) {
-      return yield* Effect.fail(errors.NOT_FOUND())
-    }
+  if (!updated) {
+    return yield* new NotFound({ message: 'Machine not found' })
+  }
 
-    const events = yield* publisher
-    events.publish(context.user.id, { type: 'update', value: updated })
-    return updated
-  })
+  const events = yield* publisher
+  events.publish(user.id, { type: 'update', value: updated })
+  return updated
+})
