@@ -94,7 +94,10 @@ const ChatTabContent = ({ id, params }: { id: string; params: ChatParams }) => {
         fallback={
           isUnsentTab ? (
             <ComposerStandIn
-              ref={adoptStandIn(chatDraftsValue.get()[chatId]?.text ?? '')}
+              ref={adoptStandIn(
+                chatId,
+                chatDraftsValue.get()[chatId]?.text ?? ''
+              )}
             />
           ) : (
             <ChatSkeleton />

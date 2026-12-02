@@ -90,7 +90,7 @@ export const ChatInput = ({
   const isOnline = useIsOnline()
   const { connectionResource, dialect } = useTabContext()
   const [text, setText] = useState(
-    () => standInText() ?? chatDraftsValue.get()[chatId]?.text ?? ''
+    () => standInText(chatId) ?? chatDraftsValue.get()[chatId]?.text ?? ''
   )
   const statement = getStatement(text)
   const isSql = statement !== null
