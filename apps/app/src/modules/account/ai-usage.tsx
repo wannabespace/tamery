@@ -3,7 +3,10 @@ import { HugeiconsIcon } from '@hugeicons/react'
 import { Button } from '@tamery/ui/components/button'
 import type { DateRange } from '@tamery/ui/components/calendar'
 import { Calendar } from '@tamery/ui/components/calendar'
-import { SettingsGroup } from '@tamery/ui/components/custom/settings-group'
+import {
+  SettingsGroup,
+  SettingsRow,
+} from '@tamery/ui/components/custom/settings-group'
 import {
   Empty,
   EmptyDescription,
@@ -16,6 +19,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@tamery/ui/components/popover'
+import { Skeleton } from '@tamery/ui/components/skeleton'
 import {
   Table,
   TableBody,
@@ -24,8 +28,9 @@ import {
   TableHeader,
   TableRow,
 } from '@tamery/ui/components/table'
+import { cn } from '@tamery/ui/lib/utils'
 import { useQuery } from '@tanstack/react-query'
-import { format, parse } from 'date-fns'
+import { endOfDay, format, parse } from 'date-fns'
 import { useState } from 'react'
 
 import { orpc } from '~/lib/orpc'
@@ -44,9 +49,14 @@ const formatRange = (range: DateRange | undefined) => {
 
 export const AiUsage = () => {
   const [range, setRange] = useState<DateRange>()
-  const { data: usage = [] } = useQuery(
+  const {
+    data: usage,
+    isError,
+    isPlaceholderData,
+    refetch,
+  } = useQuery(
     orpc.account.aiUsage.queryOptions({
-      input: { from: range?.from, to: range?.to },
+      input: { from: range?.from, to: range?.to && endOfDay(range.to) },
     })
   )
 
@@ -64,6 +74,13 @@ export const AiUsage = () => {
             }
           />
           <PopoverContent align="end" className="w-auto">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setRange(undefined)}
+            >
+              All time
+            </Button>
             <Calendar
               autoFocus
               mode="range"
@@ -75,7 +92,20 @@ export const AiUsage = () => {
         </Popover>
       }
     >
-      {usage.length === 0 ? (
+      {isError && !usage && (
+        <SettingsRow title="Usage didn't load">
+          <Button variant="outline" size="sm" onClick={() => refetch()}>
+            Retry
+          </Button>
+        </SettingsRow>
+      )}
+      {!isError && !usage && (
+        <SettingsRow
+          title={<Skeleton className="h-3.5 w-32" />}
+          description={<Skeleton className="h-3 w-56" />}
+        />
+      )}
+      {usage?.length === 0 && (
         <Empty size="sm">
           <EmptyHeader>
             <EmptyMedia variant="muted">
@@ -87,8 +117,9 @@ export const AiUsage = () => {
             </EmptyDescription>
           </EmptyHeader>
         </Empty>
-      ) : (
-        <Table className="table-fixed">
+      )}
+      {usage && usage.length > 0 && (
+        <Table className={cn('table-fixed', isPlaceholderData && 'opacity-50')}>
           <TableHeader>
             <TableRow>
               <TableHead>Month</TableHead>
@@ -117,15 +148,15 @@ export const AiUsage = () => {
                   {(row.outputTokens ?? 0).toLocaleString('en-US')}
                 </TableCell>
                 <TableCell variant="numeric">
-                  {row.cost === null && (
-                    <span className="text-muted-foreground">Unknown</span>
-                  )}
-                  {row.cost !== null && row.ownKey && (
+                  {row.cost !== null && !row.ownKey ? (
+                    formatDollars(row.cost)
+                  ) : (
                     <span className="text-muted-foreground">
-                      ≈ {formatDollars(row.cost)}
+                      {row.cost === null
+                        ? 'Unknown'
+                        : `≈ ${formatDollars(row.cost)}`}
                     </span>
                   )}
-                  {row.cost !== null && !row.ownKey && formatDollars(row.cost)}
                 </TableCell>
               </TableRow>
             ))}
