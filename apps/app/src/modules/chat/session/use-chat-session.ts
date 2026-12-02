@@ -173,6 +173,16 @@ export const useChatSession = ({
   const queueStore = chatQueueStore(chatId)
   const queue = useSubscription(queueStore)
 
+  // WARN(contract): The live copy wins over the synced one, so a resumed turn drops the stop its user message still carries.
+  const resume = () => {
+    chatToolRuns.proceed(chatId)
+    return displayMessages.map((message) =>
+      message === lastAsked
+        ? { ...message, metadata: omit(message.metadata ?? {}, ['stopped']) }
+        : message
+    )
+  }
+
   const halt = () => {
     chatToolRuns.stop(chatId)
     return Promise.allSettled([orpc.ai.abortStream.call({ chatId }), stop()])
@@ -264,12 +274,11 @@ export const useChatSession = ({
         output: ChatTools['ask_user']['output']
         toolCallId: string
       }) => {
-        chatToolRuns.proceed(chatId)
         return runtime.runPromise(
           chatToolRuns.reply({
             ...data,
             chat: instance,
-            transcript: displayMessages,
+            transcript: resume(),
           })
         )
       },
@@ -294,7 +303,6 @@ export const useChatSession = ({
         input: ChatTools['execute']['input']
         toolCallId: string
       }) => {
-        chatToolRuns.proceed(chatId)
         return runtime.runPromise(
           chatToolRuns.write({
             approved,
@@ -302,7 +310,7 @@ export const useChatSession = ({
             connectionResourceId,
             input,
             toolCallId,
-            transcript: displayMessages,
+            transcript: resume(),
           })
         )
       },
@@ -370,7 +378,6 @@ export const useChatSession = ({
         return
       }
       if (lastAsked) {
-        // WARN(contract): The live copy wins over the synced one, so a kept stop would pause the new answer too.
         void sendMessage({
           ...lastAsked,
           metadata: omit(lastAsked.metadata ?? {}, ['stopped']),
