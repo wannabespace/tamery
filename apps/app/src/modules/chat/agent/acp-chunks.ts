@@ -14,8 +14,12 @@ export const PLAN_TOOL = 'plan'
 
 const OUTPUT_LIMIT = 4000
 
-const toolKind = (kind: string | null | undefined) =>
-  kind && TOOL_KINDS.has(kind) ? kind : 'other'
+const toolKind = (kind: string | null | undefined) => {
+  if (!kind) {
+    return null
+  }
+  return TOOL_KINDS.has(kind) ? kind : 'other'
+}
 
 const TOOL_KINDS = new Set<string>([
   'delete',
@@ -77,7 +81,7 @@ const permissionDetails = ({
 export const createAcpChunks = () => {
   let open: { id: string; kind: 'reasoning' | 'text' } | null = null
   let parts = 0
-  const titles = new Map<string, string>()
+  const calls = new Map<string, Omit<AgentToolInput, 'details'>>()
   const settled = new Set<string>()
 
   const close = (): UIMessageChunk[] => {
@@ -114,16 +118,20 @@ export const createAcpChunks = () => {
 
   const announce = (
     call: { title?: string | null; toolCallId: string },
-    kind: string,
+    kind: string | null,
     details: string | null = null
   ): UIMessageChunk[] => {
-    const known = titles.get(call.toolCallId)
-    const title = call.title || known || 'Tool call'
-    if ((known === title && !details) || settled.has(call.toolCallId)) {
+    const known = calls.get(call.toolCallId)
+    const title = call.title || known?.title || 'Tool call'
+    if ((known?.title === title && !details) || settled.has(call.toolCallId)) {
       return []
     }
-    titles.set(call.toolCallId, title)
-    const input: AgentToolInput = { details, kind, title }
+    const input: AgentToolInput = {
+      details,
+      kind: kind ?? known?.kind ?? 'other',
+      title,
+    }
+    calls.set(call.toolCallId, input)
     return [
       ...close(),
       {

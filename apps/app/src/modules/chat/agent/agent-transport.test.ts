@@ -214,11 +214,9 @@ test('an answer that fails to save says so and saves again on Retry', async () =
 })
 
 test('a message sent right after Stop waits until the agent takes the cancel', async () => {
-  let acknowledge = () => {}
-  cancelled = new Promise((resolve) => {
-    acknowledge = resolve
-  })
-  answer = () => new Promise(() => {})
+  const cancel = Promise.withResolvers<void>()
+  cancelled = cancel.promise
+  answer = () => Promise.withResolvers<string>().promise
   const stopped = await send()
   await Bun.sleep(1)
   await stopped.cancel()
@@ -228,7 +226,7 @@ test('a message sent right after Stop waits until the agent takes the cancel', a
   await Bun.sleep(1)
   expect(prompts).toHaveLength(1)
 
-  acknowledge()
+  cancel.resolve()
   await next
   expect(prompts).toHaveLength(2)
   cancelled = Promise.resolve()

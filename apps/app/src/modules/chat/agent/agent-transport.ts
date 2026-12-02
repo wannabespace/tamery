@@ -71,7 +71,7 @@ const failureStatus = Effect.fn(function* failureStatus(
 })
 
 // WARN(race): The desktop app holds a cancelled chat until its agent acknowledges; a prompt sent sooner fails as "another window".
-const cancels = new Map<string, Promise<void>>()
+const cancels = new Map<string, Promise<unknown>>()
 
 // WARN(contract): A failure before the agent's first word hands the turn to `fallBack`; one after it shows as the error, so an answer never mixes two providers.
 export const sendToAgent = Effect.fn(function* sendToAgent({
@@ -112,7 +112,7 @@ export const sendToAgent = Effect.fn(function* sendToAgent({
     if (live) {
       live = false
       stopListening?.()
-      cancels.set(turn.chatId, acp.cancel(turn.chatId).then(noop, noop))
+      cancels.set(turn.chatId, acp.cancel(turn.chatId).catch(noop))
     }
   }
   return new ReadableStream<UIMessageChunk>({
