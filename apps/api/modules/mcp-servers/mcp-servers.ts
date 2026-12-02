@@ -426,6 +426,7 @@ const make = Effect.gen(function* makeMcpServers() {
         createdAt: row.createdAt,
         enabled: row.enabled,
         headers: row.headers.map(({ name }) => name),
+        host: new URL(row.url).host,
         id: row.id,
         name: row.name,
         status: row.status,
@@ -433,7 +434,6 @@ const make = Effect.gen(function* makeMcpServers() {
           name: getMcpToolName(row.id, tool.name),
           title: tool.title ?? tool.name,
         })),
-        url: row.url,
       }))
     }),
     remove: (userId: string, id: string) =>

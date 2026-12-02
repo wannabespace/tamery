@@ -54,7 +54,7 @@ Saved queries and AI chats are stored on our servers, so they follow you to ever
 
 A chat stores your messages and the answers, for every sync type, since the sync type decides only what happens to the connection string. Chat messages and saved SQL are encrypted on our servers with a key Tamery holds, so this is not end-to-end encryption.
 
-The [MCP servers](/features/mcp-servers) you add for the chat are stored on our servers too, encrypted: their addresses, headers, sign-in tokens and tool lists. No Tamery app receives those headers or tokens back. A server on your computer stays in the desktop app on that computer.
+The [MCP servers](/features/mcp-servers) you add for the chat are stored on our servers too, encrypted: their addresses, headers, sign-in tokens and tool lists. No Tamery app receives those headers or tokens back, and an address comes back only as its host, so a key in its path or query stays on our servers. A server on your computer stays in the desktop app on that computer.
 
 Query history and the query logger stay in the app that sent the queries, also when Tamery Cloud or a machine runs them, and don't sync. So do your Navigator, tab, and table layout.
 

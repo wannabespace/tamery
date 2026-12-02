@@ -22,16 +22,15 @@ const getDescription = (
       ? 'Not running on this computer'
       : `On this computer · ${plural(localToolCount, 'tool')}`
   }
-  const host = URL.parse(server.url)?.host ?? server.url
   switch (server.status) {
     case 'ready': {
-      return `${host} · ${plural(server.tools.length, 'tool')}`
+      return `${server.host} · ${plural(server.tools.length, 'tool')}`
     }
     case 'sign-in': {
-      return `${host} · Sign in to use it`
+      return `${server.host} · Sign in to use it`
     }
     default: {
-      return `${host} · Tamery can't reach it`
+      return `${server.host} · Tamery can't reach it`
     }
   }
 }

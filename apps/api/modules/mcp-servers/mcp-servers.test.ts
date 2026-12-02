@@ -509,7 +509,8 @@ test('a tool keeps its name when another server goes, so a pending call never re
   expect(before[0]?.tools[0]?.name).not.toBe(before[1]?.tools[0]?.name)
 })
 
-test('no service call hands out a stored header or token', async () => {
+test('no service call hands out a stored header, token or keyed URL', async () => {
+  await insertServer({ url: `${SERVER_URL}?key=url-secret` })
   await insertServer({
     oauth: oauth({
       tokens: { access_token: 'access-secret', token_type: 'Bearer' },
@@ -521,5 +522,6 @@ test('no service call hands out a stored header or token', async () => {
 
   expect(listed).not.toContain(SECRET_HEADER.value)
   expect(listed).not.toContain('access-secret')
+  expect(listed).not.toContain('url-secret')
   expect(Object.keys(service)).not.toContain('access')
 })
