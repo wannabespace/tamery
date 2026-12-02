@@ -205,8 +205,9 @@ const make = Effect.gen(function* makeMcpServers() {
     const outcome = yield* withClient(row, LIST_TIMEOUT, (client, signal) =>
       Effect.runPromise(listMcpServerTools(client, signal))
     )
+    // WARN(contract): A failure without a sign-in keeps a ready server, so one timeout in the hourly refresh never drops its tools from the chat.
     const getStatus = (): McpServerStatus => {
-      if (outcome.ok) {
+      if (outcome.ok || (!outcome.needsSignIn && row.status === 'ready')) {
         return 'ready'
       }
       return outcome.needsSignIn ? 'sign-in' : 'unreachable'

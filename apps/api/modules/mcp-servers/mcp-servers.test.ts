@@ -507,6 +507,21 @@ test("a failing or oversized answer reaches the chat as a short error, never the
   })
 })
 
+test('a ready server that fails its hourly refresh keeps its tools in the chat', async () => {
+  const row = await insertServer({
+    toolsListedAt: new Date(0),
+    url: 'https://down.test/mcp',
+  })
+
+  const before = await run(service.chatTools(userId, []))
+  await run(before.refreshStale)
+  const stored = await getRow(row.id)
+  const after = await run(service.chatTools(userId, []))
+
+  expect(stored?.status).toBe('ready')
+  expect(after.tools).toHaveLength(1)
+})
+
 test('adds at once never pass the cap', async () => {
   const results = await Promise.all(
     Array.from({ length: 25 }, (_, index) =>
