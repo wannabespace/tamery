@@ -61,7 +61,11 @@ export const SubscriptionModal = () => {
             <Button
               variant="outline"
               render={
-                <Link to="/settings/$section" params={{ section: 'ai' }} />
+                <Link
+                  to="/settings/$section"
+                  params={{ section: 'ai' }}
+                  search={{ add: 'provider' }}
+                />
               }
               onClick={() => setIsSubscriptionDialogOpen(false)}
             >

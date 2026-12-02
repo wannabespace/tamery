@@ -258,7 +258,7 @@ export const AddProviderDialog = ({
                   loop
                   label="Providers"
                   shouldFilter={false}
-                  variant="transparent"
+                  variant="dialog"
                   value={value}
                   onValueChange={setHighlighted}
                 >

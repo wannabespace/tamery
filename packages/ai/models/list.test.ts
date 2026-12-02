@@ -9,7 +9,7 @@ import {
   resolveChatEffort,
   resolveCompactAt,
 } from './list'
-import { servesModel } from './settings'
+import { parseCompactAt, servesModel } from './settings'
 
 describe('chatModelVariations', () => {
   it('offers every model its default effort', () => {
@@ -68,6 +68,42 @@ describe('resolveCompactAt', () => {
 
   it("caps a picked threshold at 80% of the model's window", () => {
     expect(resolveCompactAt('x-ai/grok-4.7', 1_000_000)).toBe(400_000)
+  })
+})
+
+describe('parseCompactAt', () => {
+  it('reads a plain number below 1,000 as thousands', () => {
+    expect(parseCompactAt('60')).toBe(60_000)
+    expect(parseCompactAt('0')).toBe(0)
+  })
+
+  it('reads k and m suffixes in any case', () => {
+    expect(parseCompactAt('60k')).toBe(60_000)
+    expect(parseCompactAt('60K')).toBe(60_000)
+    expect(parseCompactAt('1m')).toBe(1_000_000)
+    expect(parseCompactAt('1.5k')).toBe(1500)
+  })
+
+  it('reads a full number with separators', () => {
+    expect(parseCompactAt('60,000')).toBe(60_000)
+    expect(parseCompactAt('60 000')).toBe(60_000)
+    expect(parseCompactAt('120000')).toBe(120_000)
+  })
+
+  it("reads a percentage of the model's window, never without one", () => {
+    expect(parseCompactAt('60%', 200_000)).toBe(120_000)
+    expect(parseCompactAt('60%')).toBeNull()
+  })
+
+  it('refuses negatives and text', () => {
+    expect(parseCompactAt('-5')).toBeNull()
+    expect(parseCompactAt('abc')).toBeNull()
+    expect(parseCompactAt('60 tokens')).toBeNull()
+  })
+
+  it('leaves a value over the window for the range check', () => {
+    expect(parseCompactAt('2m')).toBe(2_000_000)
+    expect(parseCompactAt('150%', 200_000)).toBe(300_000)
   })
 })
 

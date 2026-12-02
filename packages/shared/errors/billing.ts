@@ -20,7 +20,7 @@ export class AiBudgetSpent extends error('AI_BUDGET_SPENT', {
 
 export class NoAiProvider extends error('NO_AI_PROVIDER', {
   message:
-    'None of your AI providers can answer here. Turn one on or add one in Settings → AI, or buy Tamery credits.',
+    'None of your AI providers can answer here. Subscribe to Pro, or turn on or add a provider in Settings → AI.',
 }) {
   static readonly status = 403
 }

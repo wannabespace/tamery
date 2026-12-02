@@ -147,6 +147,7 @@ export const ContextMeter = ({
           <Field>
             <FieldLabel>Compact at</FieldLabel>
             <CompactAtField
+              context={window}
               max={limit}
               defaultValue={chat?.compactAt ?? null}
               placeholder={`Default, ${formatTokens(
@@ -159,7 +160,8 @@ export const ContextMeter = ({
             />
             <FieldDescription>
               Tokens, from {formatTokens(MIN_COMPACT_AT)} up to{' '}
-              {formatTokens(limit)}. Empty follows your default.
+              {formatTokens(limit)}. Type 60k or 60%. Empty follows your
+              default.
             </FieldDescription>
           </Field>
           <div className="flex items-baseline justify-between">

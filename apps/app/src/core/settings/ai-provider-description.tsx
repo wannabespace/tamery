@@ -24,7 +24,7 @@ export const getProviderName = (provider: AiProvider) => {
   }
 }
 
-const getStatusText = (provider: AiProvider) => {
+export const getStatusText = (provider: AiProvider) => {
   const at = provider.statusAt && format(provider.statusAt, 'MMM d, HH:mm')
   switch (provider.status) {
     case 'invalid': {

@@ -20,6 +20,13 @@ export const agentsQuery = queryOptions({
   queryKey: ['acp', 'agents'],
 })
 
+export const agentLimitsQuery = (agentId: string) =>
+  queryOptions({
+    queryFn: async () => (await window.electron?.acp.limits(agentId)) ?? {},
+    queryKey: ['acp', 'limits', agentId],
+    staleTime: 0,
+  })
+
 export const addAgent = Effect.fn(function* addAgent(
   save: (acp: Acp) => ReturnType<Acp['add']>,
   { family, name }: { family: AgentFamily | null; name: string }

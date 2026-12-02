@@ -157,6 +157,7 @@ contextBridge.exposeInMainWorld('electron', {
       'cancel',
       'close',
       'detect',
+      'limits',
       'prompt',
       'remove',
     ]),

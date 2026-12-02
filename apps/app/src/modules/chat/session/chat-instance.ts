@@ -8,7 +8,11 @@ import { Effect } from 'effect'
 import { memoize } from 'memoza'
 import { v7 } from 'uuid'
 
-import { aiProvidersQueryOptions } from '~/core/user/ai-providers'
+import { refreshAi } from '~/core/settings/refresh-ai'
+import {
+  aiProvidersQueryOptions,
+  isChatBlockError,
+} from '~/core/user/ai-providers'
 import { orpc } from '~/lib/orpc'
 import { queryClient } from '~/lib/query-client'
 import { runtime } from '~/lib/runtime'
@@ -21,6 +25,8 @@ import { chatModelsQuery } from '../model/chat-models'
 import {
   chatModelOptionsValue,
   chatModelValue,
+  chatProviderPinsValue,
+  getPinnedProvider,
   unreadChatsValue,
 } from '../stores'
 import { chatToolRuns } from '../tools/chat-tools'
@@ -31,7 +37,10 @@ const modelPick = (model = chatModelValue.get()) => ({
 })
 
 // WARN(contract): Agents lead the list, so those on this computer serving the pick run here in order before the server takes the turn; one added on another computer is skipped.
-const leadingAgents = Effect.fn(function* leadingAgents(pick: string) {
+const leadingAgents = Effect.fn(function* leadingAgents(
+  pick: string,
+  chatId: string
+) {
   if (!window.electron) {
     return []
   }
@@ -46,9 +55,11 @@ const leadingAgents = Effect.fn(function* leadingAgents(pick: string) {
     ],
     { concurrency: 'unbounded' }
   )
+  const pinned = getPinnedProvider(providers, chatId)
   const local = providers.flatMap((provider) =>
     provider.kind === 'agent' &&
     provider.enabled &&
+    (!pinned || pinned === provider) &&
     agents.some(({ id }) => id === provider.agentId)
       ? [provider]
       : []
@@ -105,6 +116,11 @@ export const getChatInstance = memoize(
     const chat: Chat<AppUIMessage> = new Chat<AppUIMessage>({
       generateId: v7,
       id: data.chatId,
+      onError: (error) => {
+        if (isChatBlockError(error)) {
+          void refreshAi()
+        }
+      },
       onFinish: (event) => {
         void queryClient.invalidateQueries({ queryKey: orpc.ai.models.key() })
         if (!data.subagent && !event.isAbort) {
@@ -176,6 +192,7 @@ export const getChatInstance = memoize(
                   connectionResourceId: data.connectionResourceId,
                   fellBackFrom,
                   messages: messages.slice(-1),
+                  providerId: chatProviderPinsValue.get()[data.chatId],
                   subagent: data.subagent,
                   ...pick,
                 },
@@ -188,7 +205,7 @@ export const getChatInstance = memoize(
               if (!message || data.subagent || !isAgentQuestion(message)) {
                 return yield* stream()
               }
-              const agents = yield* leadingAgents(pick.model)
+              const agents = yield* leadingAgents(pick.model, data.chatId)
               const tryFrom = (
                 index: number
               ): Effect.Effect<ReadableStream<UIMessageChunk>, unknown> => {

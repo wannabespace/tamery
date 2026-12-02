@@ -123,6 +123,16 @@ test("an agent's turn keeps only its timing and the agent that answered, written
   )
 })
 
+test('a question sent with no metadata, as the chat sends it, is saved', async () => {
+  const { metadata: _, ...bare } = asked
+  await save([bare])
+
+  expect(writes).toContainEqual({
+    ...bare,
+    metadata: { provider: { ...agent, kind: 'agent' } },
+  })
+})
+
 test('a turn holding a tool call or a file is refused before anything is written', async () => {
   const refused = [
     [

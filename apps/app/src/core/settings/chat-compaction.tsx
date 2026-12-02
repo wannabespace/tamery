@@ -22,13 +22,13 @@ export const ChatCompaction = () => {
     <SettingsGroup title="Chats">
       <SettingsRow
         title="Compact at"
-        description="Tokens a chat reaches before its earlier messages are summarized, from 50,000 up to 80% of the model's window. Empty uses 80%."
+        description="Tokens a chat reaches before its earlier messages are summarized, from 50,000 up to 80% of the model's window. Type 60k or 1m. Empty uses 80% of the model's window."
       >
         <CompactAtField
-          className="w-32"
+          className="w-56"
           max={models?.maxCompactAt}
           defaultValue={current}
-          placeholder="80%"
+          placeholder="Default"
           onCommit={async (next) => {
             if (next === current) {
               return

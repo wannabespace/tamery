@@ -10,11 +10,16 @@ import { Separator } from '@tamery/ui/components/separator'
 import { Slider } from '@tamery/ui/components/slider'
 import { Switch } from '@tamery/ui/components/switch'
 import { useHotkeys } from '@tanstack/react-hotkeys'
+import { useQuery } from '@tanstack/react-query'
+import { format } from 'date-fns'
 import type { RefObject } from 'react'
 import { useId } from 'react'
 
+import { getProviderName } from '~/core/settings/ai-provider-description'
+import type { AiProvider } from '~/core/user/ai-providers'
 import type { ORPCOutputs } from '~/lib/orpc'
 
+import { agentLimitsQuery } from '../agent/agents'
 import type { ChatModelOptions } from '../stores'
 
 export const EFFORT_LABELS: Record<ChatEffort, string> = {
@@ -27,7 +32,14 @@ export const EFFORT_LABELS: Record<ChatEffort, string> = {
 
 export const CONTROLS = 'input[type="range"], [role="switch"]'
 
-export const formatRate = new Intl.NumberFormat('en-US', {
+const LIMIT_LABELS: Record<string, string> = {
+  five_hour: '5-hour limit',
+  seven_day: 'Weekly limit',
+  seven_day_opus: 'Weekly Opus limit',
+  seven_day_sonnet: 'Weekly Sonnet limit',
+}
+
+const formatRate = new Intl.NumberFormat('en-US', {
   currency: 'USD',
   maximumFractionDigits: 3,
   maximumSignificantDigits: 2,
@@ -39,21 +51,36 @@ export const formatRate = new Intl.NumberFormat('en-US', {
 
 export const ModelOptions = ({
   efforts,
+  isPinned,
   options,
   price,
+  via,
   onChange,
   onLeave,
+  onPin,
   ref,
 }: {
+  isPinned: boolean
   efforts: readonly ChatEffort[]
   options: Required<ChatModelOptions>
   price: ORPCOutputs['ai']['models']['models'][number]['price']
+  via: AiProvider | undefined
   onChange: (option: ChatModelOptions) => void
   onLeave: () => void
+  onPin: (provider: AiProvider, pinned: boolean) => void
   ref: RefObject<HTMLDivElement | null>
 }) => {
   const fastId = useId()
+  const pinId = useId()
   const effortIndex = efforts.indexOf(options.effort)
+  const agent = via?.kind === 'agent' ? via : null
+  const { data: limits = {} } = useQuery({
+    ...agentLimitsQuery(agent?.agentId ?? ''),
+    enabled: !!agent,
+  })
+  const shownLimits = Object.entries(limits).filter(
+    ([key]) => key in LIMIT_LABELS
+  )
 
   const move = (step: 1 | -1) => {
     const controls = [
@@ -116,21 +143,78 @@ export const ModelOptions = ({
           onCheckedChange={(fast) => onChange({ fast })}
         />
       </Field>
-      {price && (
+      {via && (
         <>
           <Separator />
           <Field>
-            <FieldLabel>Price per 1M tokens</FieldLabel>
+            <Field orientation="horizontal">
+              <FieldLabel>Provider</FieldLabel>
+              <span
+                className="text-muted-foreground truncate text-sm"
+                data-mask
+              >
+                {getProviderName(via)}
+              </span>
+            </Field>
+            <Field orientation="horizontal">
+              <FieldLabel htmlFor={pinId}>Use only this provider</FieldLabel>
+              <Switch
+                id={pinId}
+                size="sm"
+                checked={isPinned}
+                onCheckedChange={(pinned) => onPin(via, pinned)}
+              />
+            </Field>
             <FieldDescription>
-              {[
-                `Input ${formatRate(price.input)}`,
-                `Output ${formatRate(price.output)}`,
-                price.cacheRead !== null &&
-                  `Cache read ${formatRate(price.cacheRead)}`,
-              ]
-                .filter(Boolean)
-                .join(' · ')}
+              In this chat, never fall back to another provider.
             </FieldDescription>
+          </Field>
+        </>
+      )}
+      {agent && shownLimits.length > 0 && (
+        <>
+          <Separator />
+          <Field>
+            {shownLimits.map(([key, limit]) => (
+              <Field key={key} orientation="horizontal">
+                <FieldLabel>{LIMIT_LABELS[key]}</FieldLabel>
+                <span className="text-muted-foreground text-sm tabular-nums">
+                  {Math.round((1 - limit.utilization) * 100)}% left
+                </span>
+              </Field>
+            ))}
+            <FieldDescription data-mask>
+              {agent.name}’s plan, as of its last answer.{' '}
+              {shownLimits
+                .map(
+                  ([key, limit]) =>
+                    `${LIMIT_LABELS[key]} resets ${format(limit.resetsAt * 1000, 'MMM d, HH:mm')}.`
+                )
+                .join(' ')}
+            </FieldDescription>
+          </Field>
+        </>
+      )}
+      {!agent && price && (
+        <>
+          <Separator />
+          <Field>
+            {Object.entries({
+              Input: price.input,
+              Output: price.output,
+              'Cache read': price.cacheRead,
+            }).map(
+              ([label, rate]) =>
+                rate !== null && (
+                  <Field key={label} orientation="horizontal">
+                    <FieldLabel>{label}</FieldLabel>
+                    <span className="text-muted-foreground text-sm tabular-nums">
+                      {formatRate(rate)}
+                    </span>
+                  </Field>
+                )
+            )}
+            <FieldDescription>Per 1M tokens</FieldDescription>
           </Field>
         </>
       )}

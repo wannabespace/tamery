@@ -33,6 +33,7 @@ import type { ChatCommand } from '../mentions/slash-commands'
 import { ChatMessages } from '../messages/chat-messages'
 import type { ChatSession } from '../session/use-chat-session'
 import { modelPickerOpenStore } from '../stores'
+import { ChatAccessGate } from './chat-blocked'
 import { ChatError } from './chat-error'
 import { ChatPaused } from './chat-paused'
 import { ChatStarters } from './chat-starters'
@@ -118,7 +119,11 @@ export const ChatConversation = ({
       )}
       <div className={cn(CHAT_COLUMN, 'flex shrink-0 flex-col')}>
         {session.error && (
-          <ChatError error={session.error} onRetry={() => session.retry()} />
+          <ChatError
+            chatId={session.chatId}
+            error={session.error}
+            onRetry={() => session.retry()}
+          />
         )}
         {session.pausedBy && (
           <ChatPaused
@@ -175,48 +180,53 @@ export const ChatConversation = ({
           </ItemGroup>
         )}
         {canReply ? (
-          // WARN(engine): One element in both layouts, or the composer loses its draft and focus while it glides.
-          <motion.div layout="position" transition={COMPOSER_TRANSITION}>
-            <ChatInput
-              key={session.chatId}
-              canInterrupt={canInterrupt}
-              chatId={session.chatId}
-              isActive={isActive}
-              isWorking={session.isWorking}
-              lastPrompt={lastAsked ? textFromMessage(lastAsked) : undefined}
-              suggestion={
-                session.messages.at(-1) === lastAnswer
-                  ? lastAnswer?.metadata?.suggestion
-                  : undefined
-              }
-              meter={
-                <ContextMeter
-                  chatId={session.chatId}
-                  isWorking={session.isWorking}
-                  messages={session.messages}
-                />
-              }
-              onCommand={(command) => {
-                posthog.capture('ai_chat_command', { command })
-                commands[command]()
-              }}
-              onSend={(text, mentions, files, now) => {
-                void session.send(text, mentions, files, now)
-              }}
-              onStop={() => session.stop()}
-            />
-          </motion.div>
+          <ChatAccessGate
+            isActive={isActive}
+            onUnblock={() => session.clearError()}
+          >
+            {/* WARN(engine): One element in both layouts, or the composer loses its draft and focus while it glides. */}
+            <motion.div layout="position" transition={COMPOSER_TRANSITION}>
+              <ChatInput
+                key={session.chatId}
+                canInterrupt={canInterrupt}
+                chatId={session.chatId}
+                isActive={isActive}
+                isWorking={session.isWorking}
+                lastPrompt={lastAsked ? textFromMessage(lastAsked) : undefined}
+                suggestion={
+                  session.messages.at(-1) === lastAnswer
+                    ? lastAnswer?.metadata?.suggestion
+                    : undefined
+                }
+                meter={
+                  <ContextMeter
+                    chatId={session.chatId}
+                    isWorking={session.isWorking}
+                    messages={session.messages}
+                  />
+                }
+                onCommand={(command) => {
+                  posthog.capture('ai_chat_command', { command })
+                  commands[command]()
+                }}
+                onSend={(text, mentions, files, now) => {
+                  void session.send(text, mentions, files, now)
+                }}
+                onStop={() => session.stop()}
+              />
+            </motion.div>
+            {isEmpty && (
+              <ChatStarters
+                onStart={(prompt) => {
+                  void session.send(prompt, [])
+                }}
+              />
+            )}
+          </ChatAccessGate>
         ) : (
           <p className="text-muted-foreground shrink-0 px-3 py-2 text-xs">
             This subagent reports to the chat that started it.
           </p>
-        )}
-        {isEmpty && canReply && (
-          <ChatStarters
-            onStart={(prompt) => {
-              void session.send(prompt, [])
-            }}
-          />
         )}
       </div>
     </div>

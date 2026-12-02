@@ -8,6 +8,7 @@ import {
   SettingsRow,
 } from '@tamery/ui/components/custom/settings-group'
 import { useMutation, useQuery } from '@tanstack/react-query'
+import { useNavigate, useSearch } from '@tanstack/react-router'
 import { Reorder } from 'motion/react'
 import type { MouseEvent } from 'react'
 import { useRef, useState } from 'react'
@@ -49,6 +50,11 @@ export const ProvidersSettings = () => {
   const [isAdding, setIsAdding] = useState(false)
   const opener = useRef<HTMLElement | null>(null)
   const list = useRef<HTMLDivElement>(null)
+  const isAddAsked = useSearch({
+    from: '/_protected/settings/$section',
+    select: ({ add }) => add === 'provider',
+  })
+  const navigate = useNavigate()
   const [replacing, setReplacing] = useState<AiKeyProvider | 'endpoint' | null>(
     null
   )
@@ -106,8 +112,6 @@ export const ProvidersSettings = () => {
     opener.current = event.currentTarget
     setIsAdding(true)
   }
-  const agentCount = aiProviders.filter(({ kind }) => kind === 'agent').length
-  const canReorder = agentCount > 1 || aiProviders.length - agentCount > 1
 
   return (
     <>
@@ -140,7 +144,6 @@ export const ProvidersSettings = () => {
                   <ProviderRow
                     key={id}
                     provider={provider}
-                    canReorder={canReorder}
                     isFirst={
                       index === 0 || isAgent(order[index - 1]) !== isAgent(id)
                     }
@@ -172,9 +175,7 @@ export const ProvidersSettings = () => {
         {unlisted.map((agent) => (
           <SettingsRow
             key={agent.id}
-            start={
-              canReorder && <span aria-hidden className="size-6 shrink-0" />
-            }
+            start={<span aria-hidden className="w-0.5 shrink-0" />}
             title={<span data-mask>{agent.name}</span>}
             description="On this computer, not in your list"
           >
@@ -208,14 +209,23 @@ export const ProvidersSettings = () => {
       </SettingsGroup>
       <ReplaceKeyDialog kind={replacing} onClose={() => setReplacing(null)} />
       <AddProviderDialog
-        open={isAdding}
+        open={isAdding || isAddAsked}
         choices={choices}
         finalFocus={() =>
           opener.current?.isConnected
             ? opener.current
             : list.current?.querySelector<HTMLElement>('[role="switch"]')
         }
-        onClose={() => setIsAdding(false)}
+        onClose={() => {
+          setIsAdding(false)
+          if (isAddAsked) {
+            void navigate({
+              replace: true,
+              search: (search) => ({ ...search, add: undefined }),
+              to: '.',
+            })
+          }
+        }}
       />
     </>
   )
