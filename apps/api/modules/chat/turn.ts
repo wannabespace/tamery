@@ -64,14 +64,14 @@ const make = Effect.gen(function* makeChatTurn() {
     compactAt: number
     history: AppUIMessage[]
     key: PayingKey
-    telemetry?: TelemetryOptions
+    telemetry: TelemetryOptions
     userId: string
   }) {
     const stored = yield* compaction.get(data)
     return data.history.at(-1)?.role === 'user' &&
       needsCompaction(afterCompaction(data.history, stored), compactAt)
       ? yield* compaction
-          .compact({ ...data, previous: stored })
+          .compact({ ...data, previous: stored, signal: null })
           .pipe(
             Effect.catchTag(['ProviderFailure', 'ProviderRefused'], (error) =>
               logProviderError('chat compaction', error).pipe(Effect.as(stored))

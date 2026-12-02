@@ -20,7 +20,7 @@ import {
   servesModel,
 } from '../models/settings'
 import { logProviderError } from '../provider-error'
-import type { JevUsage } from './jev'
+import type { PricedUsage } from '../usage/record'
 import { askJev } from './jev'
 
 // WARN(sync): One level per `AUTO_CHAT_MODELS` and `AUTO_CHAT_EFFORTS` entry, in the same order.
@@ -44,7 +44,7 @@ const STANDARD_TIER = 1
 
 const rate = (
   message: AppUIMessage,
-  onJevUsage: (usage: JevUsage) => Effect.Effect<void>,
+  onJevUsage: (usage: PricedUsage) => Effect.Effect<void>,
   apiKey?: string
 ) => {
   const request = textFromMessage(message).slice(0, REQUEST_LIMIT)
@@ -77,7 +77,7 @@ export interface ChatCandidate {
 
 type OnJevUsage = (
   rater: ChatProvider
-) => (usage: JevUsage) => Effect.Effect<void>
+) => (usage: PricedUsage) => Effect.Effect<void>
 
 const lastAnswerOn = (
   messages: AppUIMessage[],

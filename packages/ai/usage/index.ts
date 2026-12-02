@@ -1,3 +1,3 @@
-export { AiFeature, aiFeatureLabels } from './feature'
+export { AiFeature } from './feature'
 export { createAiUsage } from './record'
-export type { AiUsageRecord, AiUsageScope } from './record'
+export type { AiUsageRecord, AiUsageScope, PricedUsage } from './record'

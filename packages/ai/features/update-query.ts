@@ -30,7 +30,7 @@ export const updateQuery = (data: {
   prompt: string
   signal?: AbortSignal
   query: string
-  telemetry?: TelemetryOptions
+  telemetry: TelemetryOptions
 }) =>
   providerCall(async () => {
     const { text } = await generateText({

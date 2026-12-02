@@ -6,7 +6,7 @@ import { toAiSchema } from '../ai-schema'
 import type { PayingKey } from '../models/own-key'
 import { modelsFor, ownApiKey, TAMERY_ACCOUNT } from '../models/own-key'
 import { logProviderError, providerCall } from '../provider-error'
-import type { JevUsage } from './jev'
+import type { PricedUsage } from '../usage/record'
 import { askJev } from './jev'
 import { section } from './prompt'
 
@@ -34,9 +34,10 @@ interface JudgeInput {
   request: string
   signal?: AbortSignal
   statement: string
+  telemetry: TelemetryOptions
 }
 
-const askFallback = (data: JudgeInput, telemetry?: TelemetryOptions) =>
+const askFallback = (data: JudgeInput) =>
   providerCall(() =>
     generateText({
       abortSignal: data.signal,
@@ -53,12 +54,12 @@ const askFallback = (data: JudgeInput, telemetry?: TelemetryOptions) =>
         section('USER REQUEST', data.request),
         section('STATEMENT', data.statement),
       ].join('\n'),
-      telemetry,
+      telemetry: data.telemetry,
     })
   ).pipe(Effect.map(({ output }) => output.autoRun))
 
 const askJevToAutoRun = (
-  data: JudgeInput & { onJevUsage: (usage: JevUsage) => Effect.Effect<void> }
+  data: JudgeInput & { onJevUsage: (usage: PricedUsage) => Effect.Effect<void> }
 ) =>
   askJev({
     apiKey: ownApiKey(data.key),
@@ -86,8 +87,7 @@ const askJevToAutoRun = (
 
 export const judgeStatement = Effect.fn(function* judgeStatement(
   data: JudgeInput & {
-    onJevUsage: (usage: JevUsage) => Effect.Effect<void>
-    telemetry?: TelemetryOptions
+    onJevUsage: (usage: PricedUsage) => Effect.Effect<void>
   }
 ) {
   const verdict =
@@ -97,7 +97,7 @@ export const judgeStatement = Effect.fn(function* judgeStatement(
   if (verdict) {
     return verdict
   }
-  return yield* askFallback(data, data.telemetry).pipe(
+  return yield* askFallback(data).pipe(
     Effect.map((autoRun): StatementVerdict => ({ autoRun, judge: 'fallback' })),
     Effect.tapError((failure) => logProviderError('fallback judge', failure)),
     Effect.orElseSucceed(() => null)

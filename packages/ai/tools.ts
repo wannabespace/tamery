@@ -183,6 +183,7 @@ export const chatTools = {
       "List the user's database connections: id, name, engine and the resources (databases) opened in each.",
     inputSchema: toAiSchema(Schema.Record(Schema.String, Schema.Never)),
     outputSchema: toAiSchema(Schema.Unknown),
+    toModelOutput: asDatabaseData,
   }),
   list_tables: tool({
     description:
@@ -257,6 +258,7 @@ export const chatTools = {
       Schema.Struct({ ...target.fields, query: Schema.String })
     ),
     outputSchema: toAiSchema(Schema.Unknown),
+    toModelOutput: asDatabaseData,
   }),
   search_schema: tool({
     description: SEARCH_SCHEMA_DESCRIPTION,

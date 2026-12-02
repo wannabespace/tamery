@@ -43,7 +43,7 @@ export const diagnoseConnection = (data: {
   error: string
   settings: Record<string, unknown>
   signal?: AbortSignal
-  telemetry?: TelemetryOptions
+  telemetry: TelemetryOptions
 }) =>
   providerCall(() =>
     generateText({

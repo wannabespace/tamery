@@ -1,9 +1,9 @@
-import { APICallError } from 'ai'
-import { Effect, Schema } from 'effect'
+import { Effect, Redacted, Schema } from 'effect'
 
 import { env } from '../env'
+import { ProviderRefused } from '../errors'
 import { providerCall, toProviderError } from '../provider-error'
-import type { AiUsageRecord } from '../usage/record'
+import type { PricedUsage } from '../usage/record'
 
 const DECISIONS_URL = 'https://openrouter.ai/api/alpha/decisions'
 export const JEV_MODEL = 'typesafe/jev-1.14'
@@ -21,14 +21,9 @@ const decodeJevResponse = Schema.decodeUnknownEffect(
   })
 )
 
-export type JevUsage = Pick<
-  AiUsageRecord,
-  'cost' | 'inputTokens' | 'model' | 'outputTokens'
->
-
 export const askJev = Effect.fn(function* askJev(data: {
   apiKey?: string
-  onUsage: (usage: JevUsage) => Effect.Effect<void>
+  onUsage: (usage: PricedUsage) => Effect.Effect<void>
   questions: Record<string, object>
   signal?: AbortSignal
   state: Record<string, string>
@@ -53,14 +48,11 @@ export const askJev = Effect.fn(function* askJev(data: {
   )
   if (!response.ok) {
     return yield* Effect.fail(
-      toProviderError(
-        new APICallError({
-          message: `Jev answered ${response.status}`,
-          requestBodyValues: {},
-          statusCode: response.status,
-          url: DECISIONS_URL,
-        })
-      )
+      new ProviderRefused({
+        cause: Redacted.make(response.statusText),
+        status: response.status,
+        type: 'JevRefused',
+      })
     )
   }
   const jev = yield* decodeJevResponse(

@@ -1,7 +1,11 @@
 import { ConnectionType } from '@tamery/shared/enums/connection-type'
 
 export const section = (label: string, body: string) =>
-  [`=======${label}=======`, body, `=======END OF ${label}=======`].join('\n')
+  [
+    `=======${label}=======`,
+    body.replaceAll(/[=]{7,}/gu, '======'),
+    `=======END OF ${label}=======`,
+  ].join('\n')
 
 export const EDITOR_CONTEXT =
   'You also get the whole editor the SQL comes from, as context only: its other statements may be unrelated to this one. Use them for style and names when they help, and never copy or return them.'
