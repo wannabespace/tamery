@@ -1,8 +1,5 @@
-import { createEventsEndpoint } from '~/orpc/lib/sync'
+import { createEvents } from '~/rpc/sync'
 
-import { schemaNotesOutput, schemaNotesPublisher } from '../../publishers'
+import { schemaNotesPublisher } from '../../publishers'
 
-export const events = createEventsEndpoint(
-  schemaNotesOutput,
-  schemaNotesPublisher
-)
+export const events = createEvents(schemaNotesPublisher)

@@ -1,23 +1,14 @@
-import { SCHEMA_NOTE_LIMIT } from '@tamery/ai/schema-notes'
-import { schemaNotesUpdateSchema } from '@tamery/db/schema'
 import { Effect } from 'effect'
-import { z } from 'zod'
 
-import { authMiddleware, orpc } from '~/orpc'
+import { CurrentSession } from '~/rpc/context'
 
+import type { SchemaNotesUpdatePayload } from '../../rpcs'
 import { SchemaNotes } from '../../schema-notes'
 
-export const update = orpc
-  .use(authMiddleware)
-  .input(
-    schemaNotesUpdateSchema
-      .pick({ id: true })
-      .required()
-      .extend({ note: z.string().max(SCHEMA_NOTE_LIMIT).optional() })
-  )
-  .errors({ NOT_FOUND: {} })
-  .effect(function* updateHandler({ context, input }) {
-    return yield* Effect.andThen(SchemaNotes, (notes) =>
-      notes.update(context.user.id, input)
-    )
-  })
+export const update = Effect.fn('schemaNotes.update')(function* update(
+  input: typeof SchemaNotesUpdatePayload.Type
+) {
+  const { user } = yield* CurrentSession
+  const schemaNotes = yield* SchemaNotes
+  return yield* schemaNotes.update(user.id, input)
+})

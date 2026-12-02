@@ -1,14 +1,14 @@
-import { Effect, Schema } from 'effect'
+import { Effect } from 'effect'
 
-import { authMiddleware, orpc } from '~/orpc'
+import { CurrentSession } from '~/rpc/context'
 
+import type { IdPayload } from '../../rpcs'
 import { SchemaNotes } from '../../schema-notes'
 
-export const remove = orpc
-  .use(authMiddleware)
-  .input(Schema.Struct({ id: Schema.String.check(Schema.isUUID(7)) }))
-  .effect(function* removeHandler({ context, input }) {
-    yield* Effect.andThen(SchemaNotes, (notes) =>
-      notes.remove(context.user.id, input.id)
-    )
-  })
+export const remove = Effect.fn('schemaNotes.remove')(function* remove(
+  input: typeof IdPayload.Type
+) {
+  const { user } = yield* CurrentSession
+  const schemaNotes = yield* SchemaNotes
+  yield* schemaNotes.remove(user.id, input.id)
+})

@@ -3,7 +3,7 @@ import { queriesSelectSchema } from '@tamery/db/schema'
 import {
   createSyncOutputSchema,
   createSyncPublisher,
-} from '~/orpc/lib/sync-publisher'
+} from '~/rpc/sync-publisher'
 
 export const output = createSyncOutputSchema(queriesSelectSchema)
 
