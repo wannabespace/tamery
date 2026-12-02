@@ -8,7 +8,8 @@ import {
 import { RPCHandler } from '@orpc/server/fetch'
 import { isDevelopmentOrigin, ORIGINS } from '@tamery/shared/origins'
 import { sanitizeLogData } from '@tamery/shared/sanitize-log'
-import { Context, Effect } from 'effect'
+import { procedureSpan } from '@tamery/shared/tracing'
+import { Context, Effect, Tracer } from 'effect'
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 
@@ -41,6 +42,22 @@ const handler = new RPCHandler(router, {
   errorStatusMap: ERROR_STATUS,
   // WARN(engine): `interceptors` never sees a stream's errors: they throw after the response is sent.
   clientInterceptors: [
+    ({ next, ...options }) =>
+      runtime.runPromise(
+        procedureSpan(options.path, options.context.headers, (span) =>
+          next({
+            ...options,
+            context: {
+              ...options.context,
+              'effect/context': Context.add(
+                options.context['effect/context'],
+                Tracer.ParentSpan,
+                span
+              ),
+            },
+          })
+        )
+      ),
     onAsyncIteratorObjectError((thrown, { path }) => {
       if (!(thrown instanceof ORPCError)) {
         runtime.runSync(

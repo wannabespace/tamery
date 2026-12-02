@@ -2,6 +2,7 @@ import { NodeRedis } from '@effect/platform-node'
 import { ChatStream } from '@tamery/ai/features'
 import { setupPortlessEnvs } from '@tamery/shared/portless-env'
 import { jsonLogger } from '@tamery/shared/sanitize-log'
+import { tracerLayer } from '@tamery/shared/tracing'
 import {
   Config,
   ConfigProvider,
@@ -106,6 +107,7 @@ export const runtime = ManagedRuntime.make(
         Layer.provideMerge(ApiConfig.layer)
       )
     ),
+    Layer.provideMerge(tracerLayer('api')),
     Layer.provide(envProvider)
   )
 )

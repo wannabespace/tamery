@@ -3,7 +3,9 @@ import { RPCLink } from '@orpc/client/fetch'
 import type { EffectClient } from '@orpc/effect'
 import { createEffectClient } from '@orpc/effect'
 import type { ORPCRouter } from '@tamery/api/orpc/routers'
+import { traceHeaders } from '@tamery/shared/tracing'
 import { Context, Effect, Layer, Result, Schema } from 'effect'
+import type { Headers } from 'effect/http'
 
 import { env } from './env'
 import {
@@ -20,12 +22,14 @@ interface ApiCredentials {
 }
 
 const createApiClient = (
-  credentials: ApiCredentials
+  credentials: ApiCredentials,
+  trace: Headers.Headers
 ): EffectClient<ORPCRouter> =>
   createEffectClient(
     createORPCClient<ORPCRouter>(
       new RPCLink({
         headers: () => ({
+          ...trace,
           ...(credentials.authorization
             ? { authorization: credentials.authorization }
             : {}),
@@ -37,6 +41,9 @@ const createApiClient = (
       })
     )
   )
+
+const apiClient = (credentials: ApiCredentials = {}) =>
+  traceHeaders.pipe(Effect.map((trace) => createApiClient(credentials, trace)))
 
 const sessionResponse = Schema.Struct({
   session: Schema.Struct({ userId: Schema.String }),
@@ -57,66 +64,61 @@ const SHARE_ERRORS: Partial<
   WRONG_PASSWORD: WrongSharePassword,
 }
 
-const make = Effect.sync(() => {
-  const proxyApi = createApiClient({})
-
-  return {
-    getSessionUserId: Effect.fn(function* getSessionUserId(headers: Headers) {
-      const response = yield* Effect.promise(() =>
-        fetch(`${env.API_URL}/auth/get-session`, {
-          headers: {
-            authorization: headers.get('authorization') ?? '',
-            cookie: headers.get('cookie') ?? '',
-            'x-proxy-token': env.PROXY_SHARED_SECRET,
-          },
-        })
-      )
-      const data: unknown = response.ok
-        ? yield* Effect.promise(() => response.json())
-        : null
-      if (!data) {
-        return yield* new SessionNotFound()
-      }
-      const { session } = yield* Schema.decodeUnknownEffect(sessionResponse)(
-        data
-      ).pipe(Effect.orDie)
-      return session.userId
-    }),
-    reportShare: (
-      input: Parameters<
-        EffectClient<ORPCRouter>['internal']['shares']['report']
-      >[0]
-    ) => proxyApi.internal.shares.report(input),
-    resolveConnectionString: (
-      credentials: ApiCredentials,
-      input: Parameters<
-        EffectClient<ORPCRouter>['internal']['proxy']['resolveConnectionString']
-      >[0]
-    ) =>
-      createApiClient(credentials)
-        .internal.proxy.resolveConnectionString(input)
-        .pipe(Effect.orDie),
-    resolveShare: Effect.fn(function* resolveShare(
-      input: Parameters<
-        EffectClient<ORPCRouter>['internal']['shares']['resolve']
-      >[0]
-    ) {
-      const resolved = yield* Effect.result(
-        proxyApi.internal.shares.resolve(input)
-      )
-      if (Result.isSuccess(resolved)) {
-        return resolved.success
-      }
-      const ShareError =
-        resolved.failure instanceof ORPCError
-          ? SHARE_ERRORS[resolved.failure.code]
-          : undefined
-      return yield* ShareError
-        ? Effect.fail(new ShareError())
-        : Effect.die(resolved.failure)
-    }),
-  }
-})
+const make = Effect.sync(() => ({
+  getSessionUserId: Effect.fn(function* getSessionUserId(headers: Headers) {
+    const response = yield* Effect.promise(() =>
+      fetch(`${env.API_URL}/auth/get-session`, {
+        headers: {
+          authorization: headers.get('authorization') ?? '',
+          cookie: headers.get('cookie') ?? '',
+          'x-proxy-token': env.PROXY_SHARED_SECRET,
+        },
+      })
+    )
+    const data: unknown = response.ok
+      ? yield* Effect.promise(() => response.json())
+      : null
+    if (!data) {
+      return yield* new SessionNotFound()
+    }
+    const { session } = yield* Schema.decodeUnknownEffect(sessionResponse)(
+      data
+    ).pipe(Effect.orDie)
+    return session.userId
+  }),
+  reportShare: (
+    input: Parameters<
+      EffectClient<ORPCRouter>['internal']['shares']['report']
+    >[0]
+  ) => Effect.andThen(apiClient(), (api) => api.internal.shares.report(input)),
+  resolveConnectionString: (
+    credentials: ApiCredentials,
+    input: Parameters<
+      EffectClient<ORPCRouter>['internal']['proxy']['resolveConnectionString']
+    >[0]
+  ) =>
+    Effect.andThen(apiClient(credentials), (api) =>
+      api.internal.proxy.resolveConnectionString(input)
+    ).pipe(Effect.orDie),
+  resolveShare: Effect.fn(function* resolveShare(
+    input: Parameters<
+      EffectClient<ORPCRouter>['internal']['shares']['resolve']
+    >[0]
+  ) {
+    const api = yield* apiClient()
+    const resolved = yield* Effect.result(api.internal.shares.resolve(input))
+    if (Result.isSuccess(resolved)) {
+      return resolved.success
+    }
+    const ShareError =
+      resolved.failure instanceof ORPCError
+        ? SHARE_ERRORS[resolved.failure.code]
+        : undefined
+    return yield* ShareError
+      ? Effect.fail(new ShareError())
+      : Effect.die(resolved.failure)
+  }),
+}))
 
 export class ApiClient extends Context.Service<
   ApiClient,
