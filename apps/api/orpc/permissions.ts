@@ -1,23 +1,9 @@
 import { middlewareGen } from '@orpc/effect'
 import type { WithEffectContext } from '@orpc/effect'
 import { os } from '@orpc/server'
-import { MissingPermission } from '@tamery/shared/errors/permissions'
-import type { Permissions } from '@tamery/shared/permissions'
-import { Effect } from 'effect'
-import { createPermix } from 'permix/effect'
 
-export const permissions = createPermix<Permissions>({ id: 'permissions' })
-
-export type Permission = typeof permissions.$inferPath
-
-export const requirePermission = (path: Permission) =>
-  permissions
-    .checkOrDie(path)
-    .pipe(
-      Effect.flatMap((allowed) =>
-        allowed ? Effect.void : Effect.fail(MissingPermission.of(path))
-      )
-    )
+import type { Permission, permissions } from '~/rpc/permissions'
+import { requirePermission } from '~/rpc/permissions'
 
 export const requirePermissionMiddleware = (path: Permission) =>
   os
@@ -28,3 +14,7 @@ export const requirePermissionMiddleware = (path: Permission) =>
         return yield* next()
       })
     )
+
+/** WARN(contract): Temporary: modules still on oRPC import these from here until they move. */
+export { permissions, requirePermission } from '~/rpc/permissions'
+export type { Permission } from '~/rpc/permissions'

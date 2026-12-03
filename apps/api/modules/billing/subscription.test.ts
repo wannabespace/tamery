@@ -104,14 +104,11 @@ beforeEach(async () => {
 
 const context: Context = {
   addLogData: mock(),
-  clientId: undefined,
   'effect/context': services as Context['effect/context'],
   headers: new Headers(),
   isAppOutdated: false,
   isDesktop: false,
-  parsedAppVersion: null,
   request: new Request('https://api.tamery.test/rpc'),
-  setHeader: mock(),
   userAgent: null,
 }
 

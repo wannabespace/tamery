@@ -11,19 +11,28 @@ import type { Permissions } from '@tamery/shared/permissions'
 import { getPermissions } from '@tamery/shared/permissions'
 import { isAPIError } from 'better-auth/api'
 import { Duration, Context as EffectContext, Effect } from 'effect'
+import { Headers } from 'effect/http'
 import { RateLimiter } from 'effect/persistence'
+import { Rpc, RpcMessage } from 'effect/rpc'
 import { createPermix } from 'permix'
 
 import { auth } from '~/lib/auth'
 import { SessionActivity } from '~/lib/session-activity'
 import { AiProviders, Credits, Subscriptions } from '~/modules/billing'
 import type { AiPayer, AiProviderRow, Subscription } from '~/modules/billing'
-
-import type { Context } from './context'
-import { permissions } from './permissions'
-import type { router } from './routers'
+import type { Context } from '~/orpc/context'
+import type { router } from '~/orpc/routers'
+import { AiAccess, CurrentSession, MaybeSession } from '~/rpc/context'
+import { permissions } from '~/rpc/permissions'
 
 export const orpc = os.$context<Context>()
+
+export const legacyCall = {
+  client: new Rpc.ServerClient(0),
+  headers: Headers.empty,
+  remoteParentSpan: undefined,
+  requestId: RpcMessage.RequestId(0),
+}
 
 type AuthErrorCode = keyof typeof auth.$ERROR_CODES
 
@@ -123,7 +132,16 @@ export const authMiddleware = logMiddleware.use(
     )
 
     try {
-      return await next({ context: session })
+      return await next({
+        context: {
+          ...session,
+          'effect/context': EffectContext.add(
+            context['effect/context'],
+            CurrentSession,
+            session
+          ),
+        },
+      })
     } catch (error) {
       if (!isAPIError(error)) {
         throw error
@@ -147,10 +165,19 @@ export const optionalAuthMiddleware = logMiddleware.use(
       context.addLogData({ userId: session.user.id })
     }
 
+    const maybe = {
+      session: session?.session ?? null,
+      user: session?.user ?? null,
+    }
+
     return next({
       context: {
-        session: session?.session ?? null,
-        user: session?.user ?? null,
+        ...maybe,
+        'effect/context': EffectContext.add(
+          context['effect/context'],
+          MaybeSession,
+          maybe
+        ),
       },
     })
   })
@@ -192,19 +219,21 @@ const permissionsWith = ({
           }),
         })
 
-        const rules = getPermissions({
-          hasAiProvider: !!aiProviders?.some(({ kind }) => kind !== 'tamery'),
-          subscription,
-        })
+        const permix = createPermix<Permissions>(
+          getPermissions({
+            hasAiProvider: !!aiProviders?.some(({ kind }) => kind !== 'tamery'),
+            subscription,
+          })
+        )
 
         return yield* next({
           context: {
             ...session,
             aiProviders,
-            'effect/context': EffectContext.add(
-              context['effect/context'],
-              permissions.Tag,
-              createPermix<Permissions>(rules)
+            'effect/context': context['effect/context'].pipe(
+              EffectContext.add(permissions.Tag, permix),
+              EffectContext.add(CurrentSession, session),
+              EffectContext.add(AiAccess, { aiProviders, permix, subscription })
             ),
             subscription,
           },
