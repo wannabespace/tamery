@@ -1,64 +1,76 @@
-import '@orpc/effect/extensions/effect'
-import '@orpc/effect/extensions/schema'
 import { beforeEach, expect, mock, test } from 'bun:test'
 
-import { call, os } from '@orpc/server'
-import { Context, Effect, Layer, ManagedRuntime } from 'effect'
+import { ChatStream } from '@tamery/ai/features'
+import { Effect, Layer, ManagedRuntime } from 'effect'
+import { Headers } from 'effect/http'
+import { Rpc, RpcMessage } from 'effect/rpc'
 
+import { AiProviders } from '~/modules/billing'
+import { McpServers } from '~/modules/mcp-servers'
+import { BackgroundWork } from '~/platform/background'
 import { Db } from '~/platform/db'
+import { Publisher } from '~/platform/publisher'
+import { AiAccess, CurrentSession } from '~/rpc/context'
 import { permissions } from '~/rpc/permissions'
 
-const passThrough = os.middleware(({ next }) => next())
-mock.module('~/orpc', () => ({
-  aiPermissionsMiddleware: passThrough,
-  orpc: os.$context<{ user: { id: string } }>(),
-}))
-const AiProviders = Context.Service<never, never>()('billing/AiProviders')
-mock.module('~/modules/billing', () => ({ AiProviders }))
-mock.module('~/modules/chat/publishers', () => ({
-  chatsMessagesPartsPublisher: {},
-  chatsMessagesPublisher: {},
-  chatsPublisher: {},
-}))
-
-const { ChatStream } = await import('@tamery/ai/features')
-const { ChatPersist } = await import('~/modules/chat/persist')
-const { ChatSession } = await import('~/modules/chat/session')
-const { saveAgentTurn } = await import('./save-agent-turn')
+import { Attachments } from './attachments'
+import { ChatCompaction } from './compaction'
+import { chatHandlers } from './handlers'
+import { ChatPersist } from './persist'
+import { ChatRpcs } from './rpcs'
+import { ChatSession } from './session'
+import { ChatTurn } from './turn'
 
 const writes: unknown[] = []
 let claimed = true
 const recordStatus = mock(() => Effect.void)
-const services = await ManagedRuntime.make(
-  Layer.mergeAll(
-    Layer.succeed(Db, {
-      transaction: (run: () => Effect.Effect<unknown>) =>
-        Effect.sync(() => writes.push('begin')).pipe(
-          Effect.andThen(run),
-          Effect.tap(() => Effect.sync(() => writes.push('commit')))
-        ),
-    } as never),
-    Layer.succeed(ChatPersist, {
-      persistMessage: ({ message }: { message: unknown }) =>
-        Effect.sync(() => {
-          writes.push(message)
-          return Effect.sync(() => writes.push('publish'))
-        }),
-      truncateFrom: () =>
-        Effect.sync(() => {
-          writes.push('truncate')
-          return Effect.sync(() => writes.push('publish'))
-        }),
-    } as never),
-    Layer.succeed(ChatSession, { ensureChat: () => Effect.void } as never),
-    Layer.succeed(AiProviders, { recordStatus } as never),
-    Layer.succeed(ChatStream, {
-      begin: () =>
-        Effect.sync(() => (claimed ? { release: Effect.void } : null)),
-    } as never),
-    permissions.layer({ ai: { chat: { use: true } } } as never)
+const call = {
+  client: new Rpc.ServerClient(0),
+  headers: Headers.empty,
+  remoteParentSpan: undefined,
+  requestId: RpcMessage.RequestId(0),
+}
+const runtime = ManagedRuntime.make(
+  chatHandlers.pipe(
+    Layer.provideMerge(
+      Layer.mergeAll(
+        Layer.succeed(AiProviders, { recordStatus } as never),
+        Layer.succeed(Attachments, {} as never),
+        Layer.succeed(BackgroundWork, {} as never),
+        Layer.succeed(ChatCompaction, {} as never),
+        Layer.succeed(ChatPersist, {
+          persistMessage: ({ message }: { message: unknown }) =>
+            Effect.sync(() => {
+              writes.push(message)
+              return Effect.sync(() => writes.push('publish'))
+            }),
+          truncateFrom: () =>
+            Effect.sync(() => {
+              writes.push('truncate')
+              return Effect.sync(() => writes.push('publish'))
+            }),
+        } as never),
+        Layer.succeed(ChatSession, { ensureChat: () => Effect.void } as never),
+        Layer.succeed(ChatStream, {
+          begin: () =>
+            Effect.sync(() => (claimed ? { release: Effect.void } : null)),
+        } as never),
+        Layer.succeed(ChatTurn, {} as never),
+        Layer.succeed(Db, {
+          transaction: (run: () => Effect.Effect<unknown>) =>
+            Effect.sync(() => writes.push('begin')).pipe(
+              Effect.andThen(run),
+              Effect.tap(() => Effect.sync(() => writes.push('commit')))
+            ),
+        } as never),
+        Layer.succeed(McpServers, {} as never),
+        Layer.succeed(Publisher, (() => ({})) as never),
+        permissions.layer({ ai: { chat: { use: true } } } as never),
+        Layer.succeed(CurrentSession, { user: { id: 'user' } } as never)
+      )
+    )
   )
-).context()
+)
 
 const agent = {
   id: '0190a000-0000-7000-8000-000000000003',
@@ -71,16 +83,19 @@ const codex = {
 }
 
 const save = (messages: unknown[]) =>
-  call(
-    saveAgentTurn,
-    {
-      chatId: '0190a000-0000-7000-8000-000000000001',
-      connectionResourceId: '0190a000-0000-7000-8000-000000000002',
-      messages: messages as never,
-      providerId: agent.id,
-    },
-    {
-      context: {
+  runtime.runPromise(
+    Effect.flatMap(ChatRpcs.accessHandler('SaveAgentTurn'), (handler) =>
+      handler(
+        {
+          chatId: '0190a000-0000-7000-8000-000000000001',
+          connectionResourceId: '0190a000-0000-7000-8000-000000000002',
+          messages,
+          providerId: agent.id,
+        } as never,
+        call
+      )
+    ).pipe(
+      Effect.provideService(AiAccess, {
         aiProviders: [
           { ...agent, kind: 'agent', status: null },
           { ...codex, kind: 'agent', status: null },
@@ -91,10 +106,8 @@ const save = (messages: unknown[]) =>
             status: null,
           },
         ],
-        'effect/context': services,
-        user: { id: 'user' },
-      } as never,
-    }
+      } as never)
+    )
   )
 
 const asked = {
@@ -179,7 +192,7 @@ test('a turn holding a tool call or a file is refused before anything is written
   ]
   await Promise.all(
     refused.map((messages) =>
-      expect(save(messages)).rejects.toMatchObject({ code: 'BAD_REQUEST' })
+      expect(save(messages)).rejects.toMatchObject({ _tag: 'BadRequest' })
     )
   )
   expect(writes).toEqual([])
@@ -229,14 +242,14 @@ test('a failed agent with a status Tamery does not know is refused', async () =>
         role: 'assistant',
       },
     ])
-  ).rejects.toMatchObject({ code: 'BAD_REQUEST' })
+  ).rejects.toMatchObject({ _tag: 'BadRequest' })
 })
 
 test('an agent turn saved while the server answers the chat is refused and writes nothing', async () => {
   writes.length = 0
   claimed = false
 
-  await expect(save([asked])).rejects.toMatchObject({ code: 'CONFLICT' })
+  await expect(save([asked])).rejects.toMatchObject({ _tag: 'Conflict' })
   expect(writes).toEqual([])
   claimed = true
 })

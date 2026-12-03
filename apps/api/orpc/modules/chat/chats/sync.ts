@@ -1,4 +1,4 @@
-import { sync as handler } from '~/modules/chat/routers/chats/sync'
+import { ChatRpcs } from '~/modules/chat/rpcs'
 import { createSync } from '~/orpc/lib/sync'
 
-export const sync = createSync(handler)
+export const sync = createSync(ChatRpcs.accessHandler('SyncChats'))

@@ -32,7 +32,7 @@ import {
   MCP_TOOL_SCHEMA_CHARS,
   MCP_TOOLS_PER_SERVER,
 } from '@tamery/shared/mcp-servers'
-import { Output } from '@tamery/shared/rpc'
+import { KeepAlive, Output } from '@tamery/shared/rpc'
 import type { UIMessageChunk } from 'ai'
 import { Schema } from 'effect'
 import { Rpc, RpcGroup } from 'effect/rpc'
@@ -186,8 +186,7 @@ const RowFields = {
   updatedAt: Schema.Date,
 }
 
-const Chat = SyncChange(
-  Schema.Struct({
+export const ChatRow = Schema.Struct({
     ...RowFields,
     compactAt: Schema.NullOr(Schema.Number),
     compaction: Schema.NullOr(
@@ -197,27 +196,22 @@ const Chat = SyncChange(
     parentChatId: Schema.NullOr(Schema.String),
     pinnedAt: Schema.NullOr(Schema.Date),
     title: Schema.NullOr(Schema.String),
-  })
-)
+})
 
 // WARN(contract): Metadata, parts and chunks are typed, never checked: the AI SDK leaves `undefined` keys, which the JSON codec refuses.
-const ChatMessage = SyncChange(
-  Schema.Struct({
+export const ChatMessageRow = Schema.Struct({
     ...RowFields,
     chatId: Schema.String,
     metadata: Schema.NullOr(Output<AppMessageMetadata>()),
     role: Schema.Literals(['assistant', 'system', 'user']),
-  })
-)
+})
 
-const ChatMessagePart = SyncChange(
-  Schema.Struct({
+export const ChatMessagePartRow = Schema.Struct({
     ...RowFields,
     messageId: Schema.String,
     order: Schema.Number,
     part: Output<AppMessagePart>(),
-  })
-)
+})
 
 const ChatChunk = Output<UIMessageChunk>()
 
@@ -284,49 +278,49 @@ const StartTurnError = [
 ]
 
 export const ChatRpcs = RpcGroup.make(
-  Rpc.make('chats.events', {
+  Rpc.make('ChatEvents', {
     stream: true,
-    success: Chat,
+    success: Schema.Union([SyncChange(ChatRow), KeepAlive]),
   }).middleware(Auth),
-  Rpc.make('chats.remove', {
+  Rpc.make('RemoveChat', {
     payload: ChatsRemovePayload,
   }).middleware(Auth),
-  Rpc.make('chats.saveAgentTurn', {
+  Rpc.make('SaveAgentTurn', {
     error: Schema.Union([BadRequest, Conflict, NotFound, ...NoChat]),
     payload: ChatsSaveAgentTurnPayload,
   }).middleware(AiPermissions),
-  Rpc.make('chats.sync', {
+  Rpc.make('SyncChats', {
     payload: SyncPayload,
-    success: Schema.mutable(Schema.Array(Chat)),
+    success: Schema.Array(SyncChange(ChatRow)),
   }).middleware(Auth),
-  Rpc.make('chats.update', {
+  Rpc.make('UpdateChat', {
     error: BadRequest,
     payload: ChatsUpdatePayload,
   }).middleware(AiPermissions),
-  Rpc.make('chatsMessages.events', {
+  Rpc.make('ChatMessageEvents', {
     stream: true,
-    success: ChatMessage,
+    success: Schema.Union([SyncChange(ChatMessageRow), KeepAlive]),
   }).middleware(Auth),
-  Rpc.make('chatsMessages.sync', {
+  Rpc.make('SyncChatMessages', {
     payload: SyncPayload,
-    success: Schema.mutable(Schema.Array(ChatMessage)),
+    success: Schema.Array(SyncChange(ChatMessageRow)),
   }).middleware(Auth),
-  Rpc.make('chatsMessages.update', {
+  Rpc.make('RateChatMessage', {
     error: NotFound,
     payload: ChatsMessagesUpdatePayload,
   }).middleware(AiPermissions),
-  Rpc.make('chatsMessagesParts.events', {
+  Rpc.make('ChatMessagePartEvents', {
     stream: true,
-    success: ChatMessagePart,
+    success: Schema.Union([SyncChange(ChatMessagePartRow), KeepAlive]),
   }).middleware(Auth),
-  Rpc.make('chatsMessagesParts.sync', {
+  Rpc.make('SyncChatMessageParts', {
     payload: SyncPayload,
-    success: Schema.mutable(Schema.Array(ChatMessagePart)),
+    success: Schema.Array(SyncChange(ChatMessagePartRow)),
   }).middleware(Auth),
-  Rpc.make('ai.abortStream', {
+  Rpc.make('AbortChatStream', {
     payload: ChatPayload,
   }).middleware(AiPermissions),
-  Rpc.make('ai.attachStream', {
+  Rpc.make('AttachChatStream', {
     error: Schema.Union(StartTurnError),
     payload: AiAttachStreamPayload,
     stream: true,
@@ -334,31 +328,31 @@ export const ChatRpcs = RpcGroup.make(
   })
     .middleware(AiPermissions)
     .annotate(RequiredPermission, 'ai.chat.use'),
-  Rpc.make('ai.attachment', {
+  Rpc.make('GetChatAttachment', {
     error: NotFound,
     payload: AiAttachmentPayload,
     success: Schema.String,
   }).middleware(Auth),
-  Rpc.make('ai.callMcpTool', {
+  Rpc.make('CallMcpTool', {
     error: Schema.Union([Conflict, NotFound]),
     payload: ToolCallPayload,
     success: Schema.Struct({ isError: Schema.Boolean, text: Schema.String }),
   })
     .middleware(AiPermissions)
     .annotate(RequiredPermission, 'ai.chat.use'),
-  Rpc.make('ai.chatCost', {
+  Rpc.make('GetChatCost', {
     payload: ChatPayload,
     success: Schema.Number,
   }).middleware(AiPermissions),
-  Rpc.make('ai.chatRunning', {
+  Rpc.make('IsChatRunning', {
     payload: ChatPayload,
     success: Schema.Boolean,
   }).middleware(AiPermissions),
-  Rpc.make('ai.claimToolCall', {
+  Rpc.make('ClaimToolCall', {
     payload: AiClaimToolCallPayload,
     success: Schema.Boolean,
   }).middleware(AiPermissions),
-  Rpc.make('ai.compact', {
+  Rpc.make('CompactChat', {
     error: InternalError,
     payload: ChatPayload,
     success: Schema.Boolean,
@@ -366,7 +360,7 @@ export const ChatRpcs = RpcGroup.make(
     .middleware(PaidAi)
     .middleware(AiPermissions)
     .annotate(RequiredPermission, 'ai.chat.use'),
-  Rpc.make('ai.judgeStatement', {
+  Rpc.make('JudgeStatement', {
     error: Schema.Union([ConnectionResourceNotFound, TooManyRequests]),
     payload: ToolCallPayload,
     success: StatementVerdict,
@@ -379,11 +373,11 @@ export const ChatRpcs = RpcGroup.make(
       limit: 120,
       window: '1 hour',
     }),
-  Rpc.make('ai.models', {
+  Rpc.make('ListChatModels', {
     payload: AiModelsPayload,
     success: AiModels,
   }).middleware(AiPermissions),
-  Rpc.make('ai.stream', {
+  Rpc.make('StreamChat', {
     error: Schema.Union([BadRequest, Conflict, NotFound, ...StartTurnError]),
     payload: AiStreamPayload,
     stream: true,
@@ -392,7 +386,7 @@ export const ChatRpcs = RpcGroup.make(
     .middleware(PaidAi)
     .middleware(AiPermissions)
     .annotate(RequiredPermission, 'ai.chat.use'),
-  Rpc.make('ai.transcribe', {
+  Rpc.make('TranscribeDictation', {
     error: Schema.Union([BadRequest, DictationNotSupported, InternalError]),
     payload: AiTranscribePayload,
     success: Schema.String,
@@ -400,7 +394,7 @@ export const ChatRpcs = RpcGroup.make(
     .middleware(PaidAi)
     .middleware(AiPermissions)
     .annotate(RequiredPermission, 'ai.chat.use'),
-  Rpc.make('ai.webSearch', {
+  Rpc.make('SearchWeb', {
     error: Schema.Union([InternalError, NotFound, WebSearchNotSupported]),
     payload: AiWebSearchPayload,
     success: WebSearchResult,

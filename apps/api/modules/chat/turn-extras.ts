@@ -11,7 +11,7 @@ import type { AiPayer } from '~/modules/billing'
 import type { Db } from '~/platform/db'
 
 import type { ChatPersist } from './persist'
-import type { chatsPublisher } from './publishers'
+import type { chatsChannel } from './publishers'
 
 interface Owner {
   chatId: string
@@ -21,7 +21,7 @@ interface Owner {
 
 export const storeTitle = (
   deps: {
-    chatEvents: Effect.Success<typeof chatsPublisher>
+    chatEvents: Effect.Success<typeof chatsChannel>
     db: Db['Service']
   },
   data: Owner & { messages: AppUIMessage[] }
@@ -56,7 +56,10 @@ export const storeTitle = (
       )
       .returning()
     if (updated) {
-      deps.chatEvents.publish(data.userId, { type: 'update', value: updated })
+      yield* deps.chatEvents.publish(data.userId, {
+        type: 'update',
+        value: updated,
+      })
     }
   }).pipe(
     Effect.catchCause((cause) =>

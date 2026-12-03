@@ -4,6 +4,7 @@ import { Effect, Stream } from 'effect'
 
 import { authMiddleware, legacyCall, orpc } from '~/orpc'
 import type { Context } from '~/orpc/context'
+import { toORPCError } from '~/orpc/errors'
 import { SyncPayload } from '~/rpc/schemas'
 
 type Services =
@@ -14,6 +15,19 @@ type Handler<P, A> = Effect.Effect<
   never,
   Services
 >
+
+export const toLegacyStream = <A, E, R>(
+  result:
+    | Stream.Stream<A, E, R>
+    | Effect.Effect<Queue.Dequeue<A, E | Cause.Done>, E, R>
+) =>
+  Stream.toAsyncIterableEffect(
+    dropKeepAlive(
+      Stream.isStream(result)
+        ? result
+        : Stream.unwrap(result.pipe(Effect.map(Stream.fromQueue)))
+    ).pipe(Stream.mapError((error) => toORPCError(error) ?? error))
+  )
 
 export const createSync = <A, E>(
   handler: Handler<typeof SyncPayload.Type, Effect.Effect<A, E>>
@@ -32,12 +46,5 @@ export const createEventsEndpoint = <A, E>(
   >
 ) =>
   orpc.use(authMiddleware).effect(function* eventsHandler() {
-    const events = (yield* handler)(undefined, legacyCall)
-    return yield* Stream.toAsyncIterableEffect(
-      dropKeepAlive(
-        Stream.isStream(events)
-          ? events
-          : Stream.unwrap(events.pipe(Effect.map(Stream.fromQueue)))
-      )
-    )
+    return yield* toLegacyStream((yield* handler)(undefined, legacyCall))
   })

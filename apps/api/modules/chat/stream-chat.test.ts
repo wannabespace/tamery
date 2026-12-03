@@ -2,28 +2,24 @@ import { expect, mock, test } from 'bun:test'
 
 import { ChatStream } from '@tamery/ai/features'
 import { PinnedProviderUnavailable } from '@tamery/shared/errors/chat'
-import { Context, Effect, Fiber, Layer, ManagedRuntime, Stream } from 'effect'
+import { Effect, Fiber, Layer, ManagedRuntime, Stream } from 'effect'
+import { Headers } from 'effect/http'
+import { Rpc, RpcMessage } from 'effect/rpc'
 
-import type { AiProviders as AiProvidersTag } from '~/modules/billing'
+import { AiProviders } from '~/modules/billing'
+import { McpServers } from '~/modules/mcp-servers'
 import { BackgroundWork } from '~/platform/background'
 import { Db } from '~/platform/db'
+import { Publisher } from '~/platform/publisher'
 import { AiAccess, CurrentSession, Payer } from '~/rpc/context'
 
-import { Attachments } from '../../attachments'
-import { ChatPersist } from '../../persist'
-import { ChatSession } from '../../session'
-import type { ChatTurn as ChatTurnTag } from '../../turn'
-
-const AiProviders = Context.Service<never, never>()(
-  'billing/AiProviders'
-) as unknown as typeof AiProvidersTag
-const ChatTurn = Context.Service<never, never>()(
-  'chat/ChatTurn'
-) as unknown as typeof ChatTurnTag
-mock.module('~/modules/billing', () => ({ AiProviders }))
-mock.module('../../turn', () => ({ ChatTurn }))
-
-const { stream } = await import('./stream')
+import { Attachments } from './attachments'
+import { ChatCompaction } from './compaction'
+import { ChatPersist } from './persist'
+import { ChatRpcs } from './rpcs'
+import { ChatSession } from './session'
+import { ChatTurn } from './turn'
+import { chatHandlers } from './handlers'
 
 const anyPayer = { name: 'any' }
 let pinnedPayer: unknown = null
@@ -32,20 +28,34 @@ const cancel = mock()
 const answer = () =>
   new ReadableStream({ cancel, start: (chunks) => chunks.enqueue('chunk') })
 const start = mock(() => Effect.sync((): ReadableStream | null => answer()))
+const call = {
+  client: new Rpc.ServerClient(0),
+  headers: Headers.empty,
+  remoteParentSpan: undefined,
+  requestId: RpcMessage.RequestId(0),
+}
+
 const runtime = ManagedRuntime.make(
-  Layer.mergeAll(
-    Layer.succeed(ChatStream, {
-      resume: () => Effect.succeed(null),
-    } as never),
-    Layer.succeed(AiProviders, { payFor } as never),
-    Layer.succeed(Attachments, {} as never),
-    Layer.succeed(BackgroundWork, {} as never),
-    Layer.succeed(ChatPersist, {} as never),
-    Layer.succeed(Db, {} as never),
-    Layer.succeed(ChatSession, {
-      ensureChat: () => Effect.succeed({}),
-    } as never),
-    Layer.succeed(ChatTurn, { start } as never)
+  chatHandlers.pipe(
+    Layer.provideMerge(
+      Layer.mergeAll(
+        Layer.succeed(AiProviders, { payFor } as never),
+        Layer.succeed(Attachments, {} as never),
+        Layer.succeed(BackgroundWork, {} as never),
+        Layer.succeed(ChatCompaction, {} as never),
+        Layer.succeed(ChatPersist, {} as never),
+        Layer.succeed(ChatSession, {
+          ensureChat: () => Effect.succeed({}),
+        } as never),
+        Layer.succeed(ChatStream, {
+          resume: () => Effect.succeed(null),
+        } as never),
+        Layer.succeed(ChatTurn, { start } as never),
+        Layer.succeed(Db, {} as never),
+        Layer.succeed(McpServers, {} as never),
+        Layer.succeed(Publisher, (() => ({})) as never)
+      )
+    )
   )
 )
 
@@ -55,18 +65,26 @@ const answerStream = (
 ) => {
   payFor.mockClear()
   start.mockClear()
-  return stream({
-    chatId: '0190a000-0000-7000-8000-000000000001',
-    connectionResourceId: '0190a000-0000-7000-8000-000000000002',
-    messages: [
-      {
-        id: 'asked',
-        parts: [{ text: 'Count orders', type: 'text' }],
-        role: 'user',
-      },
-    ],
-    ...(providerId && { providerId }),
-  }).pipe(
+  return Stream.unwrap(
+    Effect.map(ChatRpcs.accessHandler('StreamChat'), (handler) => {
+      const result = handler(
+        {
+          chatId: '0190a000-0000-7000-8000-000000000001',
+          connectionResourceId: '0190a000-0000-7000-8000-000000000002',
+          messages: [
+            {
+              id: 'asked',
+              parts: [{ text: 'Count orders', type: 'text' }],
+              role: 'user',
+            },
+          ],
+          ...(providerId && { providerId }),
+        },
+        call
+      )
+      return Stream.isStream(result) ? result : Stream.die('queue')
+    })
+  ).pipe(
     Stream.provideService(AiAccess, { aiProviders, subscription } as never),
     Stream.provideService(CurrentSession, { user: { id: 'member' } } as never),
     Stream.provideService(Payer, anyPayer as never)

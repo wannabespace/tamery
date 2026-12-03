@@ -1,44 +1,19 @@
-import { compactAt } from '@tamery/ai/models'
-import { chats, chatsUpdateSchema } from '@tamery/db/schema'
-import { and, eq } from 'drizzle-orm/sql'
 import { Schema } from 'effect'
-import { z } from 'zod'
 
-import { chatsPublisher } from '~/modules/chat/publishers'
-import { aiPermissionsMiddleware, orpc } from '~/orpc'
-import { Db } from '~/platform/db'
-import { requirePermission } from '~/rpc/permissions'
+import { ChatRpcs, ChatsUpdatePayload } from '~/modules/chat/rpcs'
+import { aiPermissionsMiddleware, legacyCall, orpc } from '~/orpc'
 
 export const update = orpc
   .use(aiPermissionsMiddleware)
   .input(
-    chatsUpdateSchema
-      .pick({ id: true, pinnedAt: true, title: true })
-      .required({ id: true })
-      .extend({
-        compactAt: z
-          .custom<number | null>(Schema.is(Schema.NullOr(compactAt)))
-          .optional(),
-      })
-  )
-  .effect(function* updateHandler({ context, input }) {
-    yield* requirePermission('ai.chat.use')
-    const { id, ...changes } = input
-    const db = yield* Db
-
-    const [chat] = yield* db
-      .update(chats)
-      .set(changes)
-      .where(and(eq(chats.id, id), eq(chats.userId, context.user.id)))
-      .returning()
-
-    if (!chat) {
-      return
-    }
-
-    const events = yield* chatsPublisher
-    events.publish(context.user.id, {
-      type: 'update',
-      value: chat,
+    Schema.Struct({
+      ...ChatsUpdatePayload.fields,
+      compactAt: Schema.optional(Schema.NullOr(Schema.Int)),
+      pinnedAt: Schema.optional(Schema.NullOr(Schema.Date)),
+      title: Schema.optional(Schema.NullOr(Schema.String)),
     })
+  )
+  .effect(function* updateHandler({ input }) {
+    const handler = yield* ChatRpcs.accessHandler('UpdateChat')
+    return yield* handler(input, legacyCall)
   })

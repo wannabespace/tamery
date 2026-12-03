@@ -1,42 +1,10 @@
-import { chats, chatsMessages } from '@tamery/db/schema'
-import { and, eq, inArray } from 'drizzle-orm'
-import { Effect, Schema } from 'effect'
-
-import { ChatPersist } from '~/modules/chat/persist'
-import { aiPermissionsMiddleware, orpc } from '~/orpc'
-import { Db } from '~/platform/db'
-import { requirePermission } from '~/rpc/permissions'
+import { ChatRpcs, ChatsMessagesUpdatePayload } from '~/modules/chat/rpcs'
+import { aiPermissionsMiddleware, legacyCall, orpc } from '~/orpc'
 
 export const update = orpc
   .use(aiPermissionsMiddleware)
-  .input(
-    Schema.Struct({
-      id: Schema.String.check(Schema.isUUID(7)),
-      rating: Schema.NullOr(Schema.Literals(['down', 'up'])),
-    })
-  )
-  .errors({
-    NOT_FOUND: { message: 'Chat message not found' },
-  })
-  .effect(function* updateHandler({ context, errors, input }) {
-    yield* requirePermission('ai.chat.use')
-    const db = yield* Db
-    const persist = yield* ChatPersist
-    const updated = yield* persist.patchMetadata({
-      patch: { rating: input.rating ?? undefined },
-      userId: context.user.id,
-      where: and(
-        eq(chatsMessages.id, input.id),
-        inArray(
-          chatsMessages.chatId,
-          db
-            .select({ id: chats.id })
-            .from(chats)
-            .where(eq(chats.userId, context.user.id))
-        )
-      ),
-    })
-    if (!updated) {
-      return yield* Effect.fail(errors.NOT_FOUND())
-    }
+  .input(ChatsMessagesUpdatePayload)
+  .effect(function* updateHandler({ input }) {
+    const handler = yield* ChatRpcs.accessHandler('RateChatMessage')
+    return yield* handler(input, legacyCall)
   })

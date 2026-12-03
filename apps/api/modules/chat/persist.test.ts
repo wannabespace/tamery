@@ -1,4 +1,4 @@
-import { expect, mock, test } from 'bun:test'
+import { expect, test } from 'bun:test'
 
 import { relations } from '@tamery/db'
 import type { SQL } from 'drizzle-orm'
@@ -23,7 +23,9 @@ let latest: { id: string } | null = null
 let lockedAnswer: unknown[] = []
 let isNewMessage = true
 let resumes = true
-const publish = mock()
+const published: unknown[] = []
+const publish = (...args: unknown[]) =>
+  Effect.sync(() => published.push(args))
 const row = (id: string) => ({ id, messageId: 'asked' })
 const built = drizzle.mock({ relations })
 const query = {
@@ -213,7 +215,7 @@ test('a metadata patch merges into the locked row, keeping what the server wrote
 })
 
 test('a rolled-back outer transaction publishes nothing, and a commit publishes the turn', async () => {
-  publish.mockClear()
+  published.length = 0
   const save = chatPersist.persistMessage({
     chatId: 'chat',
     message: {
@@ -227,10 +229,10 @@ test('a rolled-back outer transaction publishes nothing, and a commit publishes 
   await Effect.runPromise(
     save.pipe(Effect.andThen(Effect.fail('rollback')), Effect.exit)
   )
-  expect(publish).not.toHaveBeenCalled()
+  expect(published).toEqual([])
 
   await Effect.runPromise(save.pipe(Effect.flatten))
-  expect(publish.mock.calls).toEqual([
+  expect(published).toEqual([
     ['user', { type: 'insert', value: row('asked') }],
     ['user', { type: 'insert', value: row('part') }],
   ])

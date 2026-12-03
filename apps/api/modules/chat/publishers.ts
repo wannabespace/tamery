@@ -1,29 +1,19 @@
-import {
-  chatsMessagesPartsSelectSchema,
-  chatsMessagesSelectSchema,
-  chatsSelectSchema,
-} from '@tamery/db/schema'
+import { Publisher } from '~/platform/publisher'
+import { SyncChange } from '~/rpc/schemas'
 
-import { createSyncOutputSchema, createSyncPublisher } from '~/rpc/sync'
+import { ChatMessagePartRow, ChatMessageRow, ChatRow } from './rpcs'
 
-export const chatsOutput = createSyncOutputSchema(chatsSelectSchema)
-export const chatsPublisher = createSyncPublisher(
-  chatsOutput,
-  'publisher:chats:'
+export const chatsChannel = Publisher.channel(
+  'publisher:chats',
+  SyncChange(ChatRow)
 )
 
-export const chatsMessagesOutput = createSyncOutputSchema(
-  chatsMessagesSelectSchema
-)
-export const chatsMessagesPublisher = createSyncPublisher(
-  chatsMessagesOutput,
-  'publisher:chats-messages:'
+export const chatsMessagesChannel = Publisher.channel(
+  'publisher:chats-messages',
+  SyncChange(ChatMessageRow)
 )
 
-export const chatsMessagesPartsOutput = createSyncOutputSchema(
-  chatsMessagesPartsSelectSchema
-)
-export const chatsMessagesPartsPublisher = createSyncPublisher(
-  chatsMessagesPartsOutput,
-  'publisher:chats-messages-parts:'
+export const chatsMessagesPartsChannel = Publisher.channel(
+  'publisher:chats-messages-parts',
+  SyncChange(ChatMessagePartRow)
 )

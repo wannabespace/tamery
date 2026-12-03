@@ -2,11 +2,6 @@ import { beforeEach, expect, mock, test } from 'bun:test'
 
 import { Context, Effect, Layer, ManagedRuntime } from 'effect'
 
-mock.module('./publishers', () => ({
-  chatsMessagesPartsPublisher: { publish: mock() },
-  chatsMessagesPublisher: { publish: mock() },
-  chatsPublisher: Effect.succeed({ publish: mock() }),
-}))
 const storeSuggestion = mock(() => Effect.void)
 mock.module('./turn-extras', () => ({
   storeSuggestion,

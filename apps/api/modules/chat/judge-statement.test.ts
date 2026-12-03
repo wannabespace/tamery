@@ -1,29 +1,31 @@
-import '@orpc/effect/extensions/effect'
-import '@orpc/effect/extensions/schema'
 import { beforeEach, expect, mock, test } from 'bun:test'
 
-import { call, os } from '@orpc/server'
-import { Context, Effect, Layer, ManagedRuntime, Option } from 'effect'
+import * as features from '@tamery/ai/features'
+import { Effect, Layer, ManagedRuntime, Option } from 'effect'
+import { Headers } from 'effect/http'
+import { Rpc, RpcMessage } from 'effect/rpc'
 
-import { permissions } from '~/rpc/permissions'
+import { AiProviders } from '~/modules/billing'
+import { McpServers } from '~/modules/mcp-servers'
+import { BackgroundWork } from '~/platform/background'
+import { Db } from '~/platform/db'
+import { Publisher } from '~/platform/publisher'
+import { CurrentSession, Payer } from '~/rpc/context'
+
+import { Attachments } from './attachments'
+import { ChatCompaction } from './compaction'
+import { ChatPersist } from './persist'
+import { ChatRpcs } from './rpcs'
+import { ChatSession } from './session'
+import { ChatTurn } from './turn'
 
 const judge = mock(() => Effect.succeed({ approve: true }))
-const ChatStream = Context.Service<never, never>()('ai/ChatStream')
 mock.module('@tamery/ai/features', () => ({
-  afterCompaction: mock(),
-  ChatStream,
-  compactMessages: mock(),
+  ...features,
   judgeStatement: judge,
 }))
 let parentChatId: string | null = null
 let messages: unknown[] = []
-mock.module('~/modules/chat/publishers', () => ({
-  chatsMessagesPartsPublisher: {},
-  chatsMessagesPublisher: {},
-  chatsPublisher: {},
-}))
-const passThrough = os.middleware(({ next }) => next())
-mock.module('@orpc/ratelimit', () => ({ ratelimit: () => passThrough }))
 let providers: { key: unknown; kind: string }[] = [
   { key: 'tamery', kind: 'tamery' },
 ]
@@ -45,33 +47,43 @@ const payer = {
   recordJev: () => mock(),
   telemetry: () => ({}),
 }
-mock.module('~/orpc', () => ({
-  aiPermissionsMiddleware: passThrough,
-  orpc: os.$context<{ user: { id: string } }>(),
-  paidAiMiddleware: os.middleware(({ next }) => next({ context: { payer } })),
-  rateLimitMiddleware: () => passThrough,
-}))
+const call = {
+  client: new Rpc.ServerClient(0),
+  headers: Headers.empty,
+  remoteParentSpan: undefined,
+  requestId: RpcMessage.RequestId(0),
+}
 
-const { ChatPersist } = await import('~/modules/chat/persist')
-const { ChatSession } = await import('~/modules/chat/session')
-const { judgeStatement } = await import('./judge-statement')
+const { chatHandlers } = await import('./handlers')
 
-const services = await ManagedRuntime.make(
-  Layer.mergeAll(
-    Layer.succeed(ChatStream, {
-      isRunning: () => Effect.succeed(false),
-    } as never),
-    Layer.succeed(ChatPersist, {
-      loadMessages: () => Effect.sync(() => messages),
-    } as never),
-    Layer.succeed(ChatSession, {
-      connection: () => Effect.succeed({ id: 'connection', type: 'postgres' }),
-      owned: () =>
-        Effect.sync(() => ({ connectionResourceId: 'resource', parentChatId })),
-    } as never),
-    permissions.layer({ ai: { chat: { use: true } } } as never)
+const runtime = ManagedRuntime.make(
+  chatHandlers.pipe(
+    Layer.provideMerge(
+      Layer.mergeAll(
+        Layer.succeed(AiProviders, {} as never),
+        Layer.succeed(Attachments, {} as never),
+        Layer.succeed(BackgroundWork, {} as never),
+        Layer.succeed(ChatCompaction, {} as never),
+        Layer.succeed(ChatPersist, {
+          loadMessages: () => Effect.sync(() => messages),
+        } as never),
+        Layer.succeed(ChatSession, {
+          connection: () => Effect.succeed({ id: 'connection', type: 'postgres' }),
+          owned: () =>
+            Effect.sync(() => ({ connectionResourceId: 'resource', parentChatId })),
+        } as never),
+        Layer.succeed(features.ChatStream, {
+          isRunning: () => Effect.succeed(false),
+        } as never),
+        Layer.succeed(ChatTurn, {} as never),
+        Layer.succeed(Db, {} as never),
+        Layer.succeed(McpServers, {} as never),
+        Layer.succeed(Publisher, (() => ({})) as never),
+        Layer.succeed(CurrentSession, { user: { id: 'user' } } as never)
+      )
+    )
   )
-).context()
+)
 
 const chatId = '0190a000-0000-7000-8000-000000000001'
 const transcript = (statement: string, connectionId: string) => [
@@ -94,10 +106,10 @@ const transcript = (statement: string, connectionId: string) => [
   },
 ]
 const judged = () =>
-  call(
-    judgeStatement,
-    { chatId, toolCallId: 'call-1' },
-    { context: { 'effect/context': services, user: { id: 'user' } } as never }
+  runtime.runPromise(
+    Effect.flatMap(ChatRpcs.accessHandler('JudgeStatement'), (handler) =>
+      handler({ chatId, toolCallId: 'call-1' }, call)
+    ).pipe(Effect.provideService(Payer, payer as never))
   )
 
 beforeEach(() => {
