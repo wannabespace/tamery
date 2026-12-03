@@ -1,0 +1,137 @@
+import { Dialect } from '@tamery/shared/enums/connection-type'
+import { OutputValues } from '@tamery/shared/rpc'
+import { Effect, Schema, Struct, Tuple } from 'effect'
+import { Rpc, RpcGroup } from 'effect/rpc'
+
+import { DriverFailed } from './errors'
+
+const withConnection = <Fields extends Schema.Struct.Fields>(fields: Fields) =>
+  Schema.Union([
+    Schema.Struct({
+      ...fields,
+      connectionString: Schema.String,
+      dialect: Schema.Enum(Dialect),
+    }),
+    Schema.Struct({
+      ...fields,
+      connectionId: Schema.String,
+      dialect: Schema.Enum(Dialect),
+      resourceName: Schema.optional(Schema.NullOr(Schema.String)),
+    }),
+    Schema.Struct({
+      ...fields,
+      dialect: Schema.Enum(Dialect),
+      resourceId: Schema.String,
+    }),
+  ])
+
+const runOptions = {
+  maxRows: Schema.optional(Schema.Number),
+  queryId: Schema.optional(Schema.String),
+}
+
+const inTransaction = { dialect: Schema.Enum(Dialect), txId: Schema.String }
+
+const Transaction = Schema.Struct({ txId: Schema.String })
+
+const QueryExecuteResult = Schema.Struct({
+  duration: Schema.Number,
+  result: Schema.mutable(
+    Schema.Array(
+      Schema.Struct({
+        affectedRows: Schema.NullOr(Schema.Number),
+        columns: Schema.mutable(Schema.Array(Schema.String)),
+        rows: Schema.mutable(Schema.Array(OutputValues)),
+        truncated: Schema.Boolean,
+      })
+    )
+  ),
+})
+
+export const BeginTransaction = Rpc.make('BeginTransaction', {
+  payload: withConnection({
+    accessMode: Schema.optional(Schema.String),
+    isolationLevel: Schema.optional(Schema.String),
+  }),
+  success: Transaction,
+})
+
+export const CancelQuery = Rpc.make('CancelQuery', {
+  payload: withConnection({ queryId: Schema.String }),
+})
+
+export const CommitTransaction = Rpc.make('CommitTransaction', {
+  payload: inTransaction,
+})
+
+export const ExecuteQuery = Rpc.make('ExecuteQuery', {
+  payload: withConnection({
+    ...runOptions,
+    query: Schema.String,
+    values: Schema.optional(OutputValues),
+  }),
+  success: QueryExecuteResult,
+})
+
+export const ExecuteTransactionQuery = Rpc.make('ExecuteTransactionQuery', {
+  payload: {
+    ...runOptions,
+    ...inTransaction,
+    query: Schema.String,
+    values: OutputValues,
+  },
+  success: QueryExecuteResult,
+})
+
+export const GetTransactionStatus = Rpc.make('GetTransactionStatus', {
+  payload: inTransaction,
+  success: Schema.Literals(['ended', 'failed', 'open']),
+})
+
+export const OpenSession = Rpc.make('OpenSession', {
+  payload: withConnection({}),
+  success: Transaction,
+})
+
+export const RollbackTransaction = Rpc.make('RollbackTransaction', {
+  payload: inTransaction,
+})
+
+export type ConnectionInput = Rpc.Payload<typeof OpenSession>
+
+/** WARN(contract): Both ends build it with the same `error`, which lists every failure the server's resolvers can produce beside `DriverFailed`. */
+export const makeQueryRpcs = <Error extends Schema.Top>(error: Error) => {
+  const errors = Schema.Union([DriverFailed, error])
+  return RpcGroup.make(
+    BeginTransaction.setError(errors),
+    CancelQuery.setError(errors),
+    CommitTransaction.setError(errors),
+    ExecuteQuery.setError(errors),
+    ExecuteTransactionQuery.setError(errors),
+    GetTransactionStatus.setError(errors),
+    OpenSession.setError(errors),
+    RollbackTransaction.setError(errors)
+  )
+}
+
+/** WARN(contract): Old clients name the dialect in the path, never the payload, and call each rpc by its old method name. */
+export const legacyQueryPayloads = (dialect: Dialect) => {
+  const fromPath = {
+    dialect: Schema.Enum(Dialect).pipe(
+      Schema.withDecodingDefaultKey(Effect.succeed(dialect))
+    ),
+  }
+  const onMembers = Tuple.map(Schema.fieldsAssign(fromPath))
+  const onFields = Struct.assign(fromPath)
+  return {
+    beginTransaction: BeginTransaction.payloadSchema.mapMembers(onMembers),
+    cancel: CancelQuery.payloadSchema.mapMembers(onMembers),
+    commitTransaction: CommitTransaction.payloadSchema.mapFields(onFields),
+    execute: ExecuteQuery.payloadSchema.mapMembers(onMembers),
+    executeTransaction:
+      ExecuteTransactionQuery.payloadSchema.mapFields(onFields),
+    openSession: OpenSession.payloadSchema.mapMembers(onMembers),
+    rollbackTransaction: RollbackTransaction.payloadSchema.mapFields(onFields),
+    transactionStatus: GetTransactionStatus.payloadSchema.mapFields(onFields),
+  }
+}

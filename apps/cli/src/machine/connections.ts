@@ -13,15 +13,16 @@ import {
   ConnectionType,
   getDialect,
 } from '@tamery/shared/enums/connection-type'
+import { BadRequest, NotFound } from '@tamery/shared/errors/http'
+import { NeedsSecrets, Unconfirmed } from '@tamery/shared/errors/machine'
 import { ALL_SECRET_FIELDS } from '@tamery/shared/machine'
-import { hasErrorCode } from '@tamery/shared/orpc-error'
 import { SafeURL } from '@tamery/shared/safe-url'
-import { Context, Effect, Layer, Result } from 'effect'
+import { Context, Effect, Layer, Predicate, Result } from 'effect'
 
 import { Api } from '../api'
 import { Vault } from '../vault'
 import { Duckdb } from './duckdb'
-import type { QueryErrors } from './errors'
+import { fromVault } from './errors'
 
 const FRESH_MS = 60 * 1000
 
@@ -78,22 +79,21 @@ const make = Effect.gen(function* makeConnections() {
 
   const getServerCopy = Effect.fn(function* getServerCopy(
     connectionId: string,
-    hasLocal: boolean,
-    errors: Pick<QueryErrors, 'NOT_FOUND'>
+    hasLocal: boolean
   ) {
     const cached = serverCopies.get(connectionId) ?? null
     if (cached && Date.now() - cached.checkedAt < FRESH_MS) {
       return cached
     }
     const result = yield* Effect.result(
-      api.rpc.connections.resolve({
+      api.rpc.ResolveConnection({
         id: connectionId,
         ...(cached?.updatedAt && { version: cached.updatedAt }),
       })
     )
     if (Result.isFailure(result)) {
       const cause = result.failure
-      const signedOut = hasErrorCode(cause, 'UNAUTHORIZED')
+      const signedOut = Predicate.isTagged(cause, 'Unauthorized')
       const fallback = cached ?? (hasLocal ? LOCAL_ONLY : null)
       if (signedOut || !fallback) {
         return yield* Effect.die(cause)
@@ -103,8 +103,10 @@ const make = Effect.gen(function* makeConnections() {
     const resolved = result.success
     if (resolved.status === 'not-found') {
       serverCopies.delete(connectionId)
-      yield* vault.removeConnection(connectionId)
-      return yield* Effect.fail(errors.NOT_FOUND())
+      yield* fromVault(vault.removeConnection(connectionId))
+      return yield* new NotFound({
+        message: 'This connection is not in your account.',
+      })
     }
     const kept = resolved.status === 'unchanged' ? cached : null
     const copy: ServerCopy = {
@@ -118,44 +120,36 @@ const make = Effect.gen(function* makeConnections() {
   return {
     resolve: Effect.fn(function* resolve(
       input: ConnectionInput,
-      dialect: Dialect,
-      errors: QueryErrors
+      dialect: Dialect
     ) {
       if (!('connectionId' in input)) {
-        return yield* Effect.fail(
-          errors.BAD_REQUEST({
-            message: 'The machine runs saved connections only.',
-          })
-        )
+        return yield* new BadRequest({
+          message: 'The machine runs saved connections only.',
+        })
       }
       const { connectionId } = input
-      const local = yield* vault.connection(connectionId)
-      const server = yield* getServerCopy(connectionId, !!local, errors)
+      const local = yield* fromVault(vault.connection(connectionId))
+      const server = yield* getServerCopy(connectionId, !!local)
       const known = server.connectionString ?? local
       if (!known) {
-        return yield* Effect.fail(
-          errors.NEEDS_SECRETS({
-            data: { connectionId, fields: ALL_SECRET_FIELDS },
-          })
-        )
+        return yield* new NeedsSecrets({
+          connectionId,
+          fields: ALL_SECRET_FIELDS,
+        })
       }
       // WARN(security): Approval reads a string as its own connection type, so SQLite under another dialect's name would open a file unasked.
       const { host, type } = connectionParts.parse(known)
       if (!type || getDialect(type) !== dialect) {
-        return yield* Effect.fail(
-          errors.BAD_REQUEST({
-            message: `This connection does not run as ${dialect}.`,
-          })
-        )
+        return yield* new BadRequest({
+          message: `This connection does not run as ${dialect}.`,
+        })
       }
       // WARN(security): Any workspace editor can change the server's copy, so a file or machine login it names runs only as saved here.
       if (
         server.connectionString &&
         getUnconfirmedAccess(local, server.connectionString).length > 0
       ) {
-        return yield* Effect.fail(
-          errors.UNCONFIRMED({ data: { connectionId } })
-        )
+        return yield* new Unconfirmed({ connectionId })
       }
       const connectionString =
         server.connectionString && local
@@ -170,13 +164,11 @@ const make = Effect.gen(function* makeConnections() {
         ...connectionSecrets.missing(url.searchParams),
       ]
       if (missing.length > 0) {
-        return yield* Effect.fail(
-          errors.NEEDS_SECRETS({ data: { connectionId, fields: missing } })
-        )
+        return yield* new NeedsSecrets({ connectionId, fields: missing })
       }
       if (type === ConnectionType.DuckDB && !host) {
         yield* duckdb.install.pipe(
-          Effect.mapError(({ message }) => errors.BAD_REQUEST({ message }))
+          Effect.mapError(({ message }) => new BadRequest({ message }))
         )
       }
       return input.resourceName
@@ -191,17 +183,12 @@ const make = Effect.gen(function* makeConnections() {
         connectionId: string
         connectionString: string
       },
-      confirm: (access: string[]) => Effect.Effect<boolean>,
-      errors: Pick<QueryErrors, 'NOT_FOUND'>
+      confirm: (access: string[]) => Effect.Effect<boolean>
     ) {
       // WARN(security): `resolve` trusts a local copy while the API is down, so only a connection the API confirms right now gets one.
       serverCopies.delete(connectionId)
-      const { isPasswordExists } = yield* getServerCopy(
-        connectionId,
-        false,
-        errors
-      )
-      const previous = yield* vault.connection(connectionId)
+      const { isPasswordExists } = yield* getServerCopy(connectionId, false)
+      const previous = yield* fromVault(vault.connection(connectionId))
       const next = previous
         ? connectionSecrets.restore(connectionString, {
             isPasswordExists,
@@ -212,7 +199,7 @@ const make = Effect.gen(function* makeConnections() {
       if (added.length > 0 && !(yield* confirm(added))) {
         return false
       }
-      yield* vault.setConnection(connectionId, next)
+      yield* fromVault(vault.setConnection(connectionId, next))
       return true
     }),
   }

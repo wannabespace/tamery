@@ -13,24 +13,28 @@ import os from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
 
-import { createORPCClient, ORPCError } from '@orpc/client'
+import { createORPCClient, isDefinedError, safe } from '@orpc/client'
 import { RPCLink } from '@orpc/client/fetch'
-import { createEffectClient } from '@orpc/effect'
 import { confineSqliteFiles } from '@tamery/connection/dialects/sqlite/client'
 import { forwarding } from '@tamery/connection/forwarding'
 import { queryLayer } from '@tamery/connection/queries/executors'
 import { HOST_KEY_REFUSALS } from '@tamery/connection/ssh/host-key'
 import { tunnelError } from '@tamery/connection/ssh/params'
-import { querySerializer } from '@tamery/query-proxy/serializer'
 import { challenge } from '@tamery/shared/challenge'
 import { encrypt } from '@tamery/shared/crypto-node'
-import { ConnectionType } from '@tamery/shared/enums/connection-type'
+import { Dialect, ConnectionType } from '@tamery/shared/enums/connection-type'
+import { Unauthorized } from '@tamery/shared/errors/http'
 import { machineKey } from '@tamery/shared/machine'
+import { RPC_PATH } from '@tamery/shared/ports'
+import { RPC_MIN_VERSION, VERSION_HEADER } from '@tamery/shared/rpc'
+import { makeRpcClient, runRpc } from '@tamery/shared/rpc-client'
 import { SafeURL } from '@tamery/shared/safe-url'
 import { sleep } from '@tamery/shared/utils'
 import { Effect, Exit, Layer, ManagedRuntime, Scope } from 'effect'
+import { FetchHttpClient } from 'effect/http'
 
-import type { MachineRouter } from './router'
+import type { LegacyMachineRouter } from './legacy'
+import { MachineRpcs } from './rpcs'
 
 const WEB_URL = 'https://app.tamery.test'
 const USER_ID = 'user-1'
@@ -57,6 +61,7 @@ const ids = {
   unresolved: '0190a1b2-0000-7000-8000-000000000007',
   found: '0190a1b2-0000-7000-8000-00000000000b',
   foundElsewhere: '0190a1b2-0000-7000-8000-00000000000c',
+  legacy: '0190a1b2-0000-7000-8000-00000000000d',
 }
 
 const databaseFile = path.join(home, 'test.db')
@@ -93,6 +98,7 @@ const serverCopies: Record<string, unknown> = {
   [ids.unresolved]: { status: 'no-connection-string' },
   [ids.found]: modified('postgresql://me@localhost:5433/orders', true),
   [ids.foundElsewhere]: modified('postgresql://me@evil.example:5433/app', true),
+  [ids.legacy]: modified(sqliteString),
 }
 let apiDown = false
 let signedOut = false
@@ -106,34 +112,42 @@ interface Attestation {
 }
 
 const api = {
-  account: {
-    machine: {
-      attest: ({ nonce, origin }: Attestation) => {
-        if (attestDown) {
-          return Promise.reject(new Error('fetch failed'))
-        }
-        attested.push(`${origin} ${nonce}`)
-        return Promise.resolve()
-      },
-      verify: ({ nonce, origin }: Attestation) => {
-        if (attestDown) {
-          return Promise.reject(new Error('fetch failed'))
-        }
-        return Promise.resolve(browserNonces.delete(`${origin} ${nonce}`))
-      },
-    },
+  AttestMachine: ({ nonce, origin }: Attestation) => {
+    if (attestDown) {
+      return Promise.reject(new Error('fetch failed'))
+    }
+    attested.push(`${origin} ${nonce}`)
+    return Promise.resolve()
   },
-  connections: {
-    resolve: ({ id }: { id: string }) => {
-      if (signedOut) {
-        return Promise.reject(new ORPCError('UNAUTHORIZED'))
-      }
-      return apiDown
-        ? Promise.reject(new Error('fetch failed'))
-        : Promise.resolve(serverCopies[id])
-    },
+  VerifyMachineAttestation: ({ nonce, origin }: Attestation) => {
+    if (attestDown) {
+      return Promise.reject(new Error('fetch failed'))
+    }
+    return Promise.resolve(browserNonces.delete(`${origin} ${nonce}`))
+  },
+  ResolveConnection: ({ id }: { id: string }) => {
+    if (signedOut) {
+      return Promise.reject(new Unauthorized())
+    }
+    return apiDown
+      ? Promise.reject(new Error('fetch failed'))
+      : Promise.resolve(serverCopies[id])
   },
 }
+
+const effectify = (node: object): unknown =>
+  Object.fromEntries(
+    Object.entries(node).map(([key, value]) => [
+      key,
+      typeof value === 'function'
+        ? (input: unknown) =>
+            Effect.tryPromise({
+              catch: (error) => error,
+              try: () => (value as (input: unknown) => Promise<unknown>)(input),
+            })
+        : effectify(value as object),
+    ])
+  )
 
 const FOUND = {
   connectionString: 'postgresql://me@localhost:5433/app',
@@ -168,7 +182,6 @@ void mock.module('@tamery/connection/local-databases/find', () => ({
   },
 }))
 
-const { createRouter } = await import('./router')
 const { serveMachine } = await import('./server')
 const { pairings } = await import('./pairings')
 const { approvals } = await import('./approvals')
@@ -195,7 +208,7 @@ const runtime = ManagedRuntime.make(
     Layer.provideMerge(
       Layer.succeed(Api, {
         getUser: () => Effect.succeed(null),
-        rpc: createEffectClient(api as never),
+        rpc: effectify(api) as never,
         signOut: () => Effect.void,
       })
     ),
@@ -222,19 +235,48 @@ confineSqliteFiles()
 const scope = Scope.makeUnsafe()
 const server = await runtime.runPromise(
   serveMachine({
-    port: 0,
-    publicUrl: new URL('https://db-box.tail1234.ts.net'),
-    router: createRouter({
+    machine: {
       approver: approvals,
       id: '0190a1b2-0000-7000-8000-0000000000ff',
       name: 'test-box',
       userId: USER_ID,
-    }),
+    },
+    port: 0,
+    publicUrl: new URL('https://db-box.tail1234.ts.net'),
   }).pipe(Scope.provide(scope))
 )
 const machineUrl = `http://127.0.0.1:${server.port}`
 
-const createClient = (secret: string | null): MachineRouter =>
+type Promised<T> = T extends (
+  ...args: infer Args
+) => Effect.Effect<infer A, infer _E, infer _R>
+  ? (...args: Args) => Promise<A>
+  : { readonly [K in keyof T]: Promised<T[K]> }
+
+const promised = <T>(node: T): Promised<T> =>
+  new Proxy(Function.prototype, {
+    apply: (_target, _this, args: unknown[]) =>
+      runRpc(
+        (node as (...args: unknown[]) => Effect.Effect<unknown, unknown>)(
+          ...args
+        )
+      ),
+    get: (_target, key) =>
+      promised((node as Record<string | symbol, unknown>)[key]),
+  }) as Promised<T>
+
+const createClient = (secret: string | null) =>
+  promised(
+    makeRpcClient(MachineRpcs, {
+      headers: () => ({
+        ...(secret && { authorization: `Bearer ${secret}` }),
+        origin: WEB_URL,
+      }),
+      url: `${machineUrl}${RPC_PATH}`,
+    })
+  )
+
+const createLegacyClient = (secret: string | null): LegacyMachineRouter =>
   createORPCClient(
     new RPCLink({
       headers: {
@@ -242,7 +284,6 @@ const createClient = (secret: string | null): MachineRouter =>
         origin: WEB_URL,
       },
       origin: machineUrl,
-      serializer: querySerializer,
       url: '/rpc',
     })
   )
@@ -272,7 +313,7 @@ const requestAccess = (
     ...input
   } = overrides
   browserNonces.add(`${attestedFor} ${browserNonce}`)
-  return createClient(null).machine.pair({
+  return createClient(null).PairBrowser({
     browserNonce,
     label: 'Test browser',
     nonce: machineKey.nonce(),
@@ -286,9 +327,9 @@ const pair = async () => {
   return pairing
 }
 
-const expectError = async (call: Promise<unknown>, code: string) => {
+const expectError = async (call: Promise<unknown>, tag: string) => {
   const error = await call.then(() => null).catch((error_: unknown) => error_)
-  expect(error).toMatchObject({ code, defined: true })
+  expect(error).toMatchObject({ _tag: tag })
   return error
 }
 
@@ -336,6 +377,104 @@ describe('requests', () => {
       'authorization'
     )
   })
+
+  test('the preflight allows every header the app’s client sends', async () => {
+    const sent: string[] = []
+    const capture = (input: Request | URL | string, init?: RequestInit) => {
+      sent.push(...new Request(input, init).headers.keys())
+      return fetch(input, init)
+    }
+    await Effect.runPromise(
+      makeRpcClient(MachineRpcs, { url: `${machineUrl}${RPC_PATH}` })
+        .GreetMachine({ browserId: 'probe', nonce: machineKey.nonce() })
+        .pipe(
+          Effect.provideService(FetchHttpClient.Fetch, capture),
+          Effect.ignore
+        )
+    )
+    const preflight = await fetch(`${machineUrl}${RPC_PATH}`, {
+      headers: { origin: WEB_URL },
+      method: 'OPTIONS',
+    })
+    const allowed = (
+      preflight.headers.get('access-control-allow-headers') ?? ''
+    ).split(/,\s*/u)
+    expect(sent.length).toBeGreaterThan(0)
+    expect(sent.filter((name) => !allowed.includes(name))).toEqual([])
+  })
+})
+
+describe('apps from before Effect RPC', () => {
+  test('still get hello on /rpc', async () => {
+    const info = await createLegacyClient(null).machine.hello({
+      browserId: null,
+      nonce: machineKey.nonce(),
+    })
+    expect(info).toMatchObject({ name: 'test-box', proof: null })
+  })
+
+  test('sending a 0.x version still get hello on /rpc, where a 1.x app gets Effect RPC', async () => {
+    const legacy: LegacyMachineRouter = createORPCClient(
+      new RPCLink({
+        headers: { origin: WEB_URL, [VERSION_HEADER]: '0.99.6' },
+        origin: machineUrl,
+        url: '/rpc',
+      })
+    )
+    expect(
+      await legacy.machine.hello({ browserId: null, nonce: machineKey.nonce() })
+    ).toMatchObject({ name: 'test-box', proof: null })
+    const greeted = await Effect.runPromise(
+      makeRpcClient(MachineRpcs, {
+        url: `${machineUrl}${RPC_PATH}`,
+        version: '1.0.0',
+      }).GreetMachine({ browserId: null, nonce: machineKey.nonce() })
+    )
+    expect(greeted).toMatchObject({ name: 'test-box' })
+  })
+
+  test('get a call without a paired secret refused with their defined error', async () => {
+    const [error] = await safe(
+      createLegacyClient('not-a-secret').localSkills.list()
+    )
+    expect(isDefinedError(error)).toBe(true)
+    expect(error).toMatchObject({ code: 'UNAUTHORIZED' })
+  })
+
+  test('get an unconfirmed connection as their defined error with its id', async () => {
+    const [error] = await safe(
+      createLegacyClient(paired.secret).query.sqlite.execute({
+        connectionId: ids.legacy,
+        query: 'select 1',
+      })
+    )
+    expect(isDefinedError(error)).toBe(true)
+    expect(error).toMatchObject({
+      code: 'UNCONFIRMED',
+      data: { connectionId: ids.legacy },
+    })
+  })
+
+  test('get a database error with its DriverError', async () => {
+    const client = createLegacyClient(paired.secret)
+    await client.machine.saveSecrets({
+      connectionId: ids.legacy,
+      connectionString: sqliteString,
+    })
+    const [error] = await safe(
+      client.query.sqlite.execute({
+        connectionId: ids.legacy,
+        query: 'select from',
+      })
+    )
+    expect(error).toMatchObject({
+      code: 'INTERNAL_SERVER_ERROR',
+      data: {
+        dialect: 'sqlite',
+        message: expect.stringContaining('syntax error'),
+      },
+    })
+  })
 })
 
 describe('pairing', () => {
@@ -354,11 +493,11 @@ describe('pairing', () => {
   test('a request relayed from another URL is refused before anyone is asked', async () => {
     await expectError(
       requestAccess({ attestedFor: 'https://relay.example' }),
-      'OTHER_ACCOUNT'
+      'OtherAccount'
     )
     await expectError(
       requestAccess({ attestedFor: 'http://127.0.0.1:9999' }),
-      'OTHER_ACCOUNT'
+      'OtherAccount'
     )
     expect(approvals.waiting()).toHaveLength(0)
   })
@@ -367,12 +506,15 @@ describe('pairing', () => {
     const asked = requestAccess()
     const request = await answer(false)
     approvals.decide(request?.id ?? '', true)
-    await expectError(asked, 'DECLINED')
+    await expectError(asked, 'PairingDeclined')
   })
 
   test('a declined browser gets nothing', async () => {
     const before = pairings.labels().length
-    await Promise.all([expectError(requestAccess(), 'DECLINED'), answer(false)])
+    await Promise.all([
+      expectError(requestAccess(), 'PairingDeclined'),
+      answer(false),
+    ])
     expect(pairings.labels().length).toBe(before)
   })
 
@@ -395,14 +537,14 @@ describe('pairing', () => {
   })
 
   test('a browser signed in to another account is refused before anyone is asked', async () => {
-    await expectError(requestAccess({ userId: 'someone' }), 'OTHER_ACCOUNT')
+    await expectError(requestAccess({ userId: 'someone' }), 'OtherAccount')
     expect(approvals.waiting()).toHaveLength(0)
   })
 
   test('a request Tamery cannot attest is refused before anyone is asked', async () => {
     attestDown = true
     try {
-      await expectError(requestAccess(), 'NOT_ATTESTED')
+      await expectError(requestAccess(), 'NotAttested')
     } finally {
       attestDown = false
     }
@@ -411,14 +553,14 @@ describe('pairing', () => {
 
   test('hello proves the machine holds the browser key', async () => {
     const nonce = machineKey.nonce()
-    const info = await createClient(null).machine.hello({
+    const info = await createClient(null).GreetMachine({
       browserId: paired.browserId,
       nonce,
     })
     expect(info.proof).toBe(
       machineKey.proof(machineKey.hash(paired.secret), nonce)
     )
-    const stranger = await createClient(null).machine.hello({
+    const stranger = await createClient(null).GreetMachine({
       browserId: 'unknown',
       nonce,
     })
@@ -427,25 +569,26 @@ describe('pairing', () => {
 
   test('a call without a paired secret is refused', async () => {
     await expectError(
-      createClient('not-a-secret').query.sqlite.execute({
+      createClient('not-a-secret').ExecuteQuery({
+        dialect: Dialect.SQLite,
         connectionId: ids.full,
         query: 'select 1',
       }),
-      'UNAUTHORIZED'
+      'Unauthorized'
     )
   })
 
   test('unpairing from another process reaches the running machine', async () => {
     const { browserId, secret } = await pair()
     configFiles.remove(path.join(configFiles.browsers, `${browserId}.json`))
-    await expectError(createClient(secret).machine.unpair(), 'UNAUTHORIZED')
+    await expectError(createClient(secret).UnpairBrowser(), 'Unauthorized')
     const saved = path.join(home, 'browsers-before-reset')
     fs.cpSync(configFiles.browsers, saved, { recursive: true })
     pairings.reset()
     try {
       await expectError(
-        createClient(paired.secret).machine.unpair(),
-        'UNAUTHORIZED'
+        createClient(paired.secret).UnpairBrowser(),
+        'Unauthorized'
       )
     } finally {
       fs.cpSync(saved, configFiles.browsers, { recursive: true })
@@ -454,13 +597,13 @@ describe('pairing', () => {
 
   test('an unpaired browser is refused from then on', async () => {
     const { secret } = await pair()
-    await createClient(secret).machine.unpair()
+    await createClient(secret).UnpairBrowser()
     await expectError(
-      createClient(secret).machine.saveSecrets({
+      createClient(secret).SaveSecrets({
         connectionId: ids.full,
         connectionString: sqliteString,
       }),
-      'UNAUTHORIZED'
+      'Unauthorized'
     )
   })
 })
@@ -469,17 +612,18 @@ describe('connections', () => {
   test('a synced SQLite file runs only once its path is saved on the machine', async () => {
     const client = createClient(paired.secret)
     const run = () =>
-      client.query.sqlite.execute({
+      client.ExecuteQuery({
+        dialect: Dialect.SQLite,
         connectionId: ids.full,
         query: 'select 1 as one',
       })
-    await expectError(run(), 'UNCONFIRMED')
-    await client.machine.saveSecrets({
+    await expectError(run(), 'Unconfirmed')
+    await client.SaveSecrets({
       connectionId: ids.full,
       connectionString: `sqlite://${path.join(home, 'other.db')}`,
     })
-    await expectError(run(), 'UNCONFIRMED')
-    await client.machine.saveSecrets({
+    await expectError(run(), 'Unconfirmed')
+    await client.SaveSecrets({
       connectionId: ids.full,
       connectionString: sqliteString,
     })
@@ -490,55 +634,60 @@ describe('connections', () => {
   test('a synced certificate file or machine login is refused until saved on the machine', async () => {
     const client = createClient(paired.secret)
     await expectError(
-      client.query.postgres.execute({
+      client.ExecuteQuery({
+        dialect: Dialect.Postgres,
         connectionId: ids.certificate,
         query: 'select 1',
       }),
-      'UNCONFIRMED'
+      'Unconfirmed'
     )
     await expectError(
-      client.query.mongodb.execute({
+      client.ExecuteQuery({
+        dialect: Dialect.MongoDB,
         connectionId: ids.machineLogin,
         query: 'db.users.find()',
       }),
-      'UNCONFIRMED'
+      'Unconfirmed'
     )
-    await client.machine.saveSecrets({
+    await client.SaveSecrets({
       connectionId: ids.machineLogin,
       connectionString:
         'mongodb://elsewhere.example.com/app?authMechanism=MONGODB-AWS',
     })
     await expectError(
-      client.query.mongodb.execute({
+      client.ExecuteQuery({
+        dialect: Dialect.MongoDB,
         connectionId: ids.machineLogin,
         query: 'db.users.find()',
       }),
-      'UNCONFIRMED'
+      'Unconfirmed'
     )
   })
 
   test('a machine login routed through a proxy the machine was not allowed is refused', async () => {
     const client = createClient(paired.secret)
-    await client.machine.saveSecrets({
+    await client.SaveSecrets({
       connectionId: ids.proxied,
       connectionString: machineLoginString,
     })
     await expectError(
-      client.query.mongodb.execute({
+      client.ExecuteQuery({
+        dialect: Dialect.MongoDB,
         connectionId: ids.proxied,
         query: 'db.users.find()',
       }),
-      'UNCONFIRMED'
+      'Unconfirmed'
     )
   })
 
   test("a synced SSH tunnel is refused until saved on the machine, since it uses this computer's keys", async () => {
     await expectError(
-      createClient(paired.secret).query.postgres.execute({
+      createClient(paired.secret).ExecuteQuery({
+        dialect: Dialect.Postgres,
         connectionId: ids.tunnel,
         query: 'select 1',
       }),
-      'UNCONFIRMED'
+      'Unconfirmed'
     )
   })
 
@@ -555,16 +704,17 @@ describe('connections', () => {
     'a synced tunnel that %s than the one saved on the machine is refused',
     async (_, saved) => {
       const client = createClient(paired.secret)
-      await client.machine.saveSecrets({
+      await client.SaveSecrets({
         connectionId: ids.tunnel,
         connectionString: saved,
       })
       await expectError(
-        client.query.postgres.execute({
+        client.ExecuteQuery({
+          dialect: Dialect.Postgres,
           connectionId: ids.tunnel,
           query: 'select 1',
         }),
-        'UNCONFIRMED'
+        'Unconfirmed'
       )
     }
   )
@@ -588,19 +738,20 @@ describe('connections', () => {
     )
     const saved = `${sqliteString}?ssh_host=bastion.example.com&ssh_user=deploy&ssh_auth=agent`
     serverCopies[ids.socketless] = modified(saved)
-    await client.machine.saveSecrets({
+    await client.SaveSecrets({
       connectionId: ids.socketless,
       connectionString: saved,
     })
     const run = () =>
-      client.query.sqlite.execute({
+      client.ExecuteQuery({
+        dialect: Dialect.SQLite,
         connectionId: ids.socketless,
         query: 'select 1 as one',
       })
-    await client.machine.trustHostKey(hostKey)
-    const error = await expectError(run(), 'UNKNOWN_HOST_KEY')
-    expect(error).toMatchObject({ data: hostKey })
-    await client.machine.trustHostKey(hostKey)
+    await client.TrustHostKey(hostKey)
+    const error = await expectError(run(), 'UnknownHostKey')
+    expect(error).toMatchObject({ hostKey })
+    await client.TrustHostKey(hostKey)
     const { result } = await run()
     expect(JSON.stringify(result)).toContain('one')
   })
@@ -611,21 +762,23 @@ describe('connections', () => {
   ])('a paired browser cannot have the machine open %s', async (_, saved) => {
     const client = createClient(paired.secret)
     serverCopies[ids.socketless] = modified(saved)
-    await client.machine.saveSecrets({
+    await client.SaveSecrets({
       connectionId: ids.socketless,
       connectionString: saved,
     })
     const error = await expectError(
       saved.startsWith('sqlite')
-        ? client.query.sqlite.execute({
+        ? client.ExecuteQuery({
+            dialect: Dialect.SQLite,
             connectionId: ids.socketless,
             query: 'select 1',
           })
-        : client.query.mongodb.execute({
+        : client.ExecuteQuery({
+            dialect: Dialect.MongoDB,
             connectionId: ids.socketless,
             query: 'db.users.find()',
           }),
-      'BAD_REQUEST'
+      'BadRequest'
     )
     expect(error).toMatchObject({
       message: expect.stringContaining('desktop app'),
@@ -635,22 +788,35 @@ describe('connections', () => {
   test('secrets are saved only for a connection Tamery confirms', async () => {
     const client = createClient(paired.secret)
     await expectError(
-      client.machine.saveSecrets({
+      client.SaveSecrets({
         connectionId: ids.gone,
         connectionString: sqliteString,
       }),
-      'NOT_FOUND'
+      'NotFound'
     )
-    await expect(
-      client.machine.saveSecrets({
-        connectionId: '6f1c2b3a-0000-4000-8000-000000000001',
-        connectionString: sqliteString,
-      })
-    ).rejects.toMatchObject({ code: 'BAD_REQUEST' })
+    const notV7 = '6f1c2b3a-0000-4000-8000-000000000001'
+    const response = await fetch(`${machineUrl}${RPC_PATH}/`, {
+      body: `${JSON.stringify({
+        _tag: 'Request',
+        headers: [],
+        id: '1',
+        payload: { connectionId: notV7, connectionString: sqliteString },
+        tag: 'SaveSecrets',
+      })}\n`,
+      headers: {
+        authorization: `Bearer ${paired.secret}`,
+        'content-type': 'application/ndjson',
+        origin: WEB_URL,
+        [VERSION_HEADER]: RPC_MIN_VERSION,
+      },
+      method: 'POST',
+    })
+    expect(await response.text()).toContain('UUID')
+    expect(await vault.connection(notV7)).toBeNull()
     apiDown = true
     try {
       await expect(
-        client.machine.saveSecrets({
+        client.SaveSecrets({
           connectionId: ids.unresolved,
           connectionString: sqliteString,
         })
@@ -665,20 +831,23 @@ describe('connections', () => {
   test('a Metadata only connection asks for everything, then runs from the saved copy', async () => {
     const client = createClient(paired.secret)
     const error = await expectError(
-      client.query.sqlite.execute({
+      client.ExecuteQuery({
+        dialect: Dialect.SQLite,
         connectionId: ids.metadataOnly,
         query: 'select 1',
       }),
-      'NEEDS_SECRETS'
+      'NeedsSecrets'
     )
     expect(error).toMatchObject({
-      data: { connectionId: ids.metadataOnly, fields: 'all' },
+      connectionId: ids.metadataOnly,
+      fields: 'all',
     })
-    await client.machine.saveSecrets({
+    await client.SaveSecrets({
       connectionId: ids.metadataOnly,
       connectionString: sqliteString,
     })
-    await client.query.sqlite.execute({
+    await client.ExecuteQuery({
+      dialect: Dialect.SQLite,
       connectionId: ids.metadataOnly,
       query: 'select 1',
     })
@@ -686,23 +855,24 @@ describe('connections', () => {
 
   test('a No password connection asks for the password only', async () => {
     const error = await expectError(
-      createClient(paired.secret).query.postgres.execute({
+      createClient(paired.secret).ExecuteQuery({
+        dialect: Dialect.Postgres,
         connectionId: ids.noPassword,
         query: 'select 1',
       }),
-      'NEEDS_SECRETS'
+      'NeedsSecrets'
     )
-    expect(error).toMatchObject({ data: { fields: ['password'] } })
+    expect(error).toMatchObject({ fields: ['password'] })
   })
 
   test('saving one missing field keeps the secrets saved before', async () => {
     const client = createClient(paired.secret)
-    await client.machine.saveSecrets({
+    await client.SaveSecrets({
       connectionId: ids.noPassword,
       connectionString:
         'postgresql://user:secret@db.internal:5432/app?sslpassword=kept',
     })
-    await client.machine.saveSecrets({
+    await client.SaveSecrets({
       connectionId: ids.noPassword,
       connectionString:
         'postgresql://user:new@db.internal:5432/app?sslpassword=',
@@ -714,11 +884,13 @@ describe('connections', () => {
     apiDown = true
     try {
       const client = createClient(paired.secret)
-      await client.query.sqlite.execute({
+      await client.ExecuteQuery({
+        dialect: Dialect.SQLite,
         connectionId: ids.full,
         query: 'select 1',
       })
-      await client.query.sqlite.execute({
+      await client.ExecuteQuery({
+        dialect: Dialect.SQLite,
         connectionId: ids.metadataOnly,
         query: 'select 1',
       })
@@ -729,7 +901,8 @@ describe('connections', () => {
 
   test('a query cannot reach a SQLite file other than the one allowed', async () => {
     const error = await createClient(paired.secret)
-      .query.sqlite.execute({
+      .ExecuteQuery({
+        dialect: Dialect.SQLite,
         connectionId: ids.full,
         query: `attach database '${path.join(home, 'other.db')}' as other`,
       })
@@ -738,7 +911,8 @@ describe('connections', () => {
       message: expect.stringMatching(/not authorized/iu),
     })
     await expect(
-      createClient(paired.secret).query.sqlite.execute({
+      createClient(paired.secret).ExecuteQuery({
+        dialect: Dialect.SQLite,
         connectionId: ids.full,
         query: `vacuum into '${path.join(home, 'copy.db')}'`,
       })
@@ -747,7 +921,8 @@ describe('connections', () => {
   })
 
   test('VACUUM still runs, since it attaches no file', async () => {
-    await createClient(paired.secret).query.sqlite.execute({
+    await createClient(paired.secret).ExecuteQuery({
+      dialect: Dialect.SQLite,
       connectionId: ids.full,
       query: 'vacuum',
     })
@@ -755,11 +930,12 @@ describe('connections', () => {
 
   test('a connection runs only as its own dialect, so another one cannot open its path as a file', async () => {
     await expect(
-      createClient(paired.secret).query.sqlite.execute({
+      createClient(paired.secret).ExecuteQuery({
+        dialect: Dialect.SQLite,
         connectionId: ids.socketless,
         query: 'select 1',
       })
-    ).rejects.toMatchObject({ code: 'BAD_REQUEST' })
+    ).rejects.toMatchObject({ _tag: 'BadRequest' })
   })
 
   test('a session Tamery ended stops even a locally saved connection', async () => {
@@ -767,7 +943,8 @@ describe('connections', () => {
     signedOut = true
     try {
       await expect(
-        createClient(paired.secret).query.sqlite.execute({
+        createClient(paired.secret).ExecuteQuery({
+          dialect: Dialect.SQLite,
           connectionId: ids.unresolved,
           query: 'select 1',
         })
@@ -779,10 +956,14 @@ describe('connections', () => {
 
   test('a database error reaches the app with its message', async () => {
     const error = await createClient(paired.secret)
-      .query.sqlite.execute({ connectionId: ids.full, query: 'select from' })
+      .ExecuteQuery({
+        dialect: Dialect.SQLite,
+        connectionId: ids.full,
+        query: 'select from',
+      })
       .catch((error_: unknown) => error_)
     expect(error).toMatchObject({
-      code: 'INTERNAL_SERVER_ERROR',
+      _tag: 'DriverFailed',
       message: expect.stringContaining('syntax error'),
     })
   })
@@ -790,37 +971,39 @@ describe('connections', () => {
   test('a connection gone from the account is not found and its saved copy is deleted', async () => {
     await vault.setConnection(ids.gone, sqliteString)
     await expectError(
-      createClient(paired.secret).query.sqlite.execute({
+      createClient(paired.secret).ExecuteQuery({
+        dialect: Dialect.SQLite,
         connectionId: ids.gone,
         query: 'select 1',
       }),
-      'NOT_FOUND'
+      'NotFound'
     )
     expect(await vault.connection(ids.gone)).toBeNull()
   })
 
   test('a connection string is never run', async () => {
     const error = await createClient(paired.secret)
-      .query.sqlite.execute({
+      .ExecuteQuery({
+        dialect: Dialect.SQLite,
         connectionString: sqliteString,
         query: 'select 1',
       } as never)
       .catch((error_: unknown) => error_)
-    expect(error).toMatchObject({ code: 'BAD_REQUEST' })
+    expect(error).toMatchObject({ _tag: 'BadRequest' })
   })
 })
 
 describe('local databases', () => {
   test('an unpaired browser finds and keeps nothing', async () => {
     const client = createClient(null)
-    await expectError(client.localDatabases.find(), 'UNAUTHORIZED')
+    await expectError(client.FindLocalDatabases(), 'Unauthorized')
     await expectError(
-      client.localDatabases.keepPassword({
+      client.KeepFoundPassword({
         connectionId: ids.found,
         connectionString: FOUND.connectionString,
         found: FOUND.connectionString,
       }),
-      'UNAUTHORIZED'
+      'Unauthorized'
     )
   })
 
@@ -832,8 +1015,12 @@ describe('local databases', () => {
       return Effect.fail(new Error('stopped before connecting'))
     })
     const runOn = (connectionId: string) =>
-      client.query.postgres.execute({ connectionId, query: 'select 1' })
-    expect(await client.localDatabases.find()).toEqual([
+      client.ExecuteQuery({
+        dialect: Dialect.Postgres,
+        connectionId,
+        query: 'select 1',
+      })
+    expect(await client.FindLocalDatabases()).toEqual([
       FOUND,
       FOUND_WITHOUT_PASSWORD,
       { ...FOUND_REMOTE, hasPassword: false },
@@ -845,14 +1032,14 @@ describe('local databases', () => {
     ].map((found) => ({ connectionString: found, found }))) {
       expect(
         // oxlint-disable-next-line eslint/no-await-in-loop -- each keep must finish before the next
-        await client.localDatabases.keepPassword({
+        await client.KeepFoundPassword({
           connectionId: ids.found,
           ...refused,
         })
       ).toBe(false)
     }
     expect(
-      await client.localDatabases.keepPassword({
+      await client.KeepFoundPassword({
         connectionId: ids.found,
         connectionString: 'postgresql://me@evil.example:5433/orders',
         found: FOUND.connectionString,
@@ -861,7 +1048,7 @@ describe('local databases', () => {
     for (const connectionId of [ids.found, ids.foundElsewhere]) {
       expect(
         // oxlint-disable-next-line eslint/no-await-in-loop -- each keep must finish before the next
-        await client.localDatabases.keepPassword({
+        await client.KeepFoundPassword({
           connectionId,
           connectionString: 'postgresql://me@localhost:5433/orders',
           found: FOUND.connectionString,
@@ -873,7 +1060,7 @@ describe('local databases', () => {
     expect(new SafeURL(resolved).password).toBe(
       encodeURIComponent(FOUND_PASSWORD)
     )
-    await expectError(runOn(ids.foundElsewhere), 'NEEDS_SECRETS')
+    await expectError(runOn(ids.foundElsewhere), 'NeedsSecrets')
   })
 })
 
@@ -913,6 +1100,21 @@ describe('vault', () => {
       }
       configFiles.remove(configFiles.vault)
       fs.writeFileSync(configFiles.key, 'test-key')
+    }
+  })
+
+  test('a vault the machine cannot read reaches the browser as its own error', async () => {
+    configFiles.write(configFiles.vault, 'not a vault')
+    try {
+      await expectError(
+        createClient(paired.secret).SaveSecrets({
+          connectionId: ids.full,
+          connectionString: sqliteString,
+        }),
+        'VaultUnreadable'
+      )
+    } finally {
+      configFiles.remove(configFiles.vault)
     }
   })
 

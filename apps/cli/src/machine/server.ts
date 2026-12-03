@@ -1,22 +1,45 @@
 import { log } from '@clack/prompts'
-import { ORPCError } from '@orpc/server'
-import { RPCHandler } from '@orpc/server/fetch'
-import { querySerializer } from '@tamery/query-proxy/serializer'
-import { LOOPBACK_HOST, MACHINE_RPC_PATH } from '@tamery/shared/ports'
+import type { QueryServices } from '@tamery/connection/queries/executors'
+import { InternalError, Unauthorized } from '@tamery/shared/errors/http'
+import { LOOPBACK_HOST, RPC_PATH } from '@tamery/shared/ports'
+import { VERSION_HEADER } from '@tamery/shared/rpc'
+import {
+  heartbeat,
+  httpRequestHeaders,
+  serveRpc,
+} from '@tamery/shared/rpc-server'
 import { redactSecrets } from '@tamery/shared/sanitize-log'
 import { toError } from '@tamery/shared/utils'
-import { Effect } from 'effect'
+import { Effect, Layer } from 'effect'
+import { HttpRouter } from 'effect/http'
+import { RpcSerialization, RpcServer } from 'effect/rpc'
 import { serve } from 'srvx'
 
+import type { Analytics } from '../analytics'
+import type { Api } from '../api'
 import { env } from '../env'
 import { causedBy, ListenFailed } from '../errors'
-import type { createRouter, MachineServices } from './router'
+import type { Updates } from '../update-check'
+import type { Connections } from './connections'
+import type { Approver } from './handlers'
+import { machineHandlers, ThisMachine } from './handlers'
+import { handleLegacyRpc } from './legacy'
+import { BrowserId, Paired, Unexpected } from './middleware'
+import { pairings } from './pairings'
+import { MachineRpcs } from './rpcs'
+
+export type MachineServices =
+  | Analytics
+  | Api
+  | Connections
+  | QueryServices
+  | Updates
 
 /** WARN(engine): Bun's maximum, since its 10 s default cuts off any query that runs longer. */
 const IDLE_TIMEOUT_S = 255
 
 const PREFLIGHT_HEADERS = {
-  'access-control-allow-headers': 'authorization, content-type',
+  'access-control-allow-headers': `authorization, content-type, ${VERSION_HEADER}`,
   'access-control-allow-methods': 'GET, POST',
   'access-control-allow-private-network': 'true',
   'access-control-max-age': '600',
@@ -32,35 +55,75 @@ const refuse = (status: number, reason: string) => {
   return new Response(reason, { status })
 }
 
+const pairedLayer = Layer.succeed(Paired, (effect) =>
+  Effect.gen(function* checkPairing() {
+    const headers = yield* httpRequestHeaders
+    const browserId = pairings.authenticate(headers.get('authorization'))
+    if (!browserId) {
+      return yield* new Unauthorized({
+        message: 'This browser is not paired with the machine.',
+      })
+    }
+    return yield* Effect.provideService(effect, BrowserId, browserId)
+  })
+)
+
+const unexpectedLayer = Layer.succeed(Unexpected, (effect) =>
+  Effect.catchDefect(effect, (defect) =>
+    Effect.fail(
+      new InternalError({ message: redactSecrets(toError(defect).message) })
+    )
+  )
+)
+
 export const serveMachine = Effect.fn(function* serveMachine({
+  machine,
   port,
   publicUrl,
-  router,
 }: {
+  machine: {
+    approver: Approver
+    id: string
+    name: string
+    userId: string
+  }
   port: number
   publicUrl: URL | null
-  router: ReturnType<typeof createRouter>
 }) {
   const services = yield* Effect.context<MachineServices>()
   const webOrigin = new URL(env.WEB_URL).origin
-  const handler = new RPCHandler(router, {
-    interceptors: [
-      async ({ next }) => {
-        try {
-          return await next()
-        } catch (error) {
-          if (error instanceof ORPCError) {
-            throw error
-          }
-          throw new ORPCError('INTERNAL_SERVER_ERROR', {
-            cause: error,
-            message: redactSecrets(toError(error).message),
-          })
-        }
-      },
-    ],
-    serializer: querySerializer,
-  })
+  const handlers = yield* Layer.build(
+    machineHandlers.pipe(
+      Layer.provide(
+        Layer.succeed(ThisMachine, {
+          ...machine,
+          // WARN(security): `host` is the request's own, already checked below to be loopback or the public URL; the loopback origin takes the port this server listens on.
+          origin: (host) =>
+            publicUrl !== null && host === publicUrl.host
+              ? publicUrl.origin
+              : `http://127.0.0.1:${getPort()}`,
+        })
+      ),
+      Layer.provide(Layer.succeedContext(services))
+    )
+  )
+  const { dispose, handler } = HttpRouter.toWebHandler(
+    RpcServer.layerHttp({
+      group: MachineRpcs,
+      path: `${RPC_PATH}/`,
+      protocol: 'http',
+    }).pipe(
+      Layer.provide(heartbeat()),
+      Layer.provide([
+        Layer.succeedContext(handlers),
+        pairedLayer,
+        unexpectedLayer,
+        RpcSerialization.layerNdjson,
+      ])
+    ),
+    { disableLogger: true }
+  )
+  yield* Effect.addFinalizer(() => Effect.promise(dispose))
 
   const server = serve({
     bun: { idleTimeout: IDLE_TIMEOUT_S },
@@ -90,18 +153,10 @@ export const serveMachine = Effect.fn(function* serveMachine({
           status: 204,
         })
       }
-      const { matched, response } = await handler.handle(request, {
-        context: {
-          authorization: request.headers.get('authorization'),
-          'effect/context': services,
-          // WARN(security): Never built from the Host header, whose port a relay on another loopback port picks.
-          origin: isPublic ? publicUrl.origin : `http://127.0.0.1:${getPort()}`,
-        },
-        prefix: MACHINE_RPC_PATH,
+      const answer = await serveRpc(request, {
+        effect: handler,
+        legacy: (legacy) => handleLegacyRpc(legacy, handlers),
       })
-      const answer = matched
-        ? response
-        : new Response('Not found', { status: 404 })
       for (const [name, value] of Object.entries(cors)) {
         answer.headers.set(name, value)
       }

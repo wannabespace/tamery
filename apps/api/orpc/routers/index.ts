@@ -53,33 +53,35 @@ const routes = {
   workspaces,
 }
 
-type Mutable<T> = T extends
-  | Date
-  | bigint
-  | boolean
-  | number
-  | string
-  | symbol
-  | ((...args: never[]) => unknown)
-  | AsyncIteratorObject<unknown, unknown, unknown>
+type Mutable<T> = 0 extends 1 & T
   ? T
-  : T extends AsyncIterable<infer A>
-    ? AsyncIteratorObject<Mutable<A>, unknown, unknown> & {
-        return: (
-          value?: unknown
-        ) => Promise<IteratorResult<Mutable<A>, unknown>>
-      }
-    : T extends readonly (infer A)[]
-      ? Mutable<A>[]
-      : T extends object
-        ? { -readonly [K in keyof T]: Mutable<T[K]> }
-        : T
+  : T extends
+        | Date
+        | bigint
+        | boolean
+        | number
+        | string
+        | symbol
+        | ((...args: never[]) => unknown)
+        | AsyncIteratorObject<unknown, unknown, unknown>
+    ? T
+    : T extends AsyncIterable<infer A>
+      ? AsyncIteratorObject<Mutable<A>, unknown, unknown> & {
+          return: (
+            value?: unknown
+          ) => Promise<IteratorResult<Mutable<A>, unknown>>
+        }
+      : T extends readonly (infer A)[]
+        ? Mutable<A>[]
+        : T extends object
+          ? { -readonly [K in keyof T]: Mutable<T[K]> }
+          : T
 
 type LegacyOutput<T> = Mutable<
   Exclude<T, { readonly '~effect/Deferred': unknown }>
 >
 
-type LegacyRouter<T> = T extends {
+export type LegacyRouter<T> = T extends {
   '~orpc': ProcedureDefinition<
     infer IC,
     infer CC,
