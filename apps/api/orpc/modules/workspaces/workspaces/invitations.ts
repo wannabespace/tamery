@@ -1,4 +1,8 @@
-import { InvitationPayload, WorkspacesRpcs } from '~/modules/workspaces/rpcs'
+import {
+  AcceptWorkspaceInvitation,
+  RejectWorkspaceInvitation,
+  WorkspacesRpcs,
+} from '~/modules/workspaces/rpcs'
 import { authMiddleware, legacyCall, orpc } from '~/orpc'
 
 export const invitations = orpc
@@ -12,7 +16,7 @@ export const invitations = orpc
 
 export const acceptInvitation = orpc
   .use(authMiddleware)
-  .input(InvitationPayload)
+  .input(AcceptWorkspaceInvitation.payloadSchema)
   .effect(function* acceptInvitationHandler({ input }) {
     const handler = yield* WorkspacesRpcs.accessHandler(
       'AcceptWorkspaceInvitation'
@@ -22,7 +26,7 @@ export const acceptInvitation = orpc
 
 export const rejectInvitation = orpc
   .use(authMiddleware)
-  .input(InvitationPayload)
+  .input(RejectWorkspaceInvitation.payloadSchema)
   .effect(function* rejectInvitationHandler({ input }) {
     const handler = yield* WorkspacesRpcs.accessHandler(
       'RejectWorkspaceInvitation'
