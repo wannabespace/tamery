@@ -142,7 +142,7 @@ If a dependency owns the concern (retry, queueing, ordering, ids, streaming stat
 | Hand-rolled | Owner |
 | --- | --- |
 | Cached async function | `memoize` (memoza) |
-| Redis counter with a window | `RateLimiter` (`effect/persistence`); an rpc's: `rateLimit` first in its handler |
+| Redis counter with a window | `RateLimiter` (`effect/persistence`); an rpc's: `RateLimit` (`effect.md`) |
 | Shared or persisted UI state | seitu stores |
 | `keydown` / `onKeyDown` | `useShortcut(s)`, else `@tanstack/react-hotkeys`; typed characters: `useTypedCharacter` |
 | App-wide event | `globalHooks` |

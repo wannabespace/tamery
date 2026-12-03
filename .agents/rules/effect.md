@@ -20,8 +20,10 @@ Native Effect only: an Effect primitive before hand-rolled machinery, no side ta
 
 ## RPC
 
-- Handlers are `XRpcs.toLayer(Effect.gen(…))` resolving services once and returning `XRpcs.of({…})`; per request they read `CurrentSession`/`RequestInfo`; payloads are Effect Schema. An RPC payload is the decoded type: a client passes what the server decodes.
+- A handler is `XRpcs.toLayerHandler('X', Effect.gen(…))`, its services resolved once at build; per request it reads `CurrentSession`/`RequestInfo`; payloads are Effect Schema. An RPC payload is the decoded type: a client passes what the server decodes.
 - A stream handler returns a `Stream`; a client leaving interrupts it, so setup that pays or writes is `Effect.uninterruptible`. A long-lived one wraps in `keepAlive` (Bun drops a connection idle 60 s).
+- A limit is `.annotate(RateLimit, …)` plus `IpRateLimit`, or `UserRateLimit` added after `PaidAi` and before the session middleware; `/rpc` reads the same pair.
+- Contract arrays are readonly: a consumer takes `readonly T[]`, never `Schema.mutable`.
 - A permission check that must precede `PaidAi` (else a refused call takes a paid slot) is `.annotate(RequiredPermission, path)`.
 
 ## Running
