@@ -7,7 +7,7 @@ import type { RouterClient } from '@orpc/server'
 import { RPCHandler } from '@orpc/server/fetch'
 import { DriverErrorSchema } from '@tamery/connection/errors/errors'
 import { SSH_TUNNEL_ERROR } from '@tamery/connection/ssh/params'
-import { QueryPayloads } from '@tamery/query-proxy/rpcs'
+import { legacyQueryPayloads } from '@tamery/query-proxy/rpcs'
 import { base64ToBytes, bytesToBase64 } from '@tamery/shared/base64'
 import { Dialect } from '@tamery/shared/enums/connection-type'
 import { MachineHostKey } from '@tamery/shared/errors/machine'
@@ -153,6 +153,8 @@ const legacyCall = ({ host }: { host: string }) => ({
   requestId: RpcMessage.RequestId(0),
 })
 
+type LegacyQueryPayloads = ReturnType<typeof legacyQueryPayloads>
+
 const QUERY_TAGS = {
   beginTransaction: 'BeginTransaction',
   cancel: 'CancelQuery',
@@ -162,28 +164,28 @@ const QUERY_TAGS = {
   openSession: 'OpenSession',
   rollbackTransaction: 'RollbackTransaction',
   transactionStatus: 'GetTransactionStatus',
-} as const satisfies Record<keyof typeof QueryPayloads, string>
+} as const satisfies Record<keyof LegacyQueryPayloads, string>
 
-const queryProcedure = <Method extends keyof typeof QueryPayloads>(
+const queryProcedure = <Method extends keyof LegacyQueryPayloads>(
   dialect: Dialect,
   method: Method
 ) =>
   authed
     .errors(queryErrors)
-    .input(QueryPayloads[method])
+    .input(legacyQueryPayloads(dialect)[method])
     .effect(function* query({ context, input }) {
       // WARN(cast): The tag is picked per method, so `accessHandler` cannot name its one handler; `toLayer` registers every one.
       const handler = yield* MachineRpcs.accessHandler(
         QUERY_TAGS[method]
       ) as unknown as Effect.Effect<
         (
-          payload: typeof input & { dialect: Dialect },
+          payload: typeof input,
           options: ReturnType<typeof legacyCall>
         ) => Effect.Effect<unknown, Failure>,
         never,
         Handlers
       >
-      return yield* handler({ ...input, dialect }, legacyCall(context)).pipe(
+      return yield* handler(input, legacyCall(context)).pipe(
         Effect.mapError(toLegacyError)
       )
     })
@@ -198,7 +200,7 @@ const dialectProcedures = (dialect: Dialect) =>
     openSession: queryProcedure(dialect, 'openSession'),
     rollbackTransaction: queryProcedure(dialect, 'rollbackTransaction'),
     transactionStatus: queryProcedure(dialect, 'transactionStatus'),
-  }) satisfies Record<keyof typeof QueryPayloads, unknown>
+  }) satisfies Record<keyof LegacyQueryPayloads, unknown>
 
 const legacyRouter = {
   localDatabases: {
