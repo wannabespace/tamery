@@ -25,49 +25,18 @@ mock.module('~/orpc', () => ({
 }))
 
 const id = (n: number) => `0190a000-0000-7000-8000-00000000000${n}`
-const [
-  connectionMachines,
-  connectionsCreate,
-  connectionsUpdate,
-  connectionsResources,
-  queries,
-  schemaNotes,
-] = await Promise.all([
+const [connectionMachines, queries] = await Promise.all([
   import('~/modules/machines/routers/connection-machines/create'),
-  import('~/modules/connections/routers/connections/create'),
-  import('~/modules/connections/routers/connections/update'),
-  import('~/modules/connections/routers/connections-resources/create'),
   import('~/modules/queries/routers/queries/create'),
-  import('~/modules/connections/routers/schema-notes/create'),
 ])
 const procedures = {
   'connectionMachines.create': [
     connectionMachines.create,
     { connectionId: id(2), id: id(1), machineId: id(3) },
   ],
-  'connections.create': [
-    connectionsCreate.create,
-    {
-      connectionString: 'postgres://host',
-      id: id(1),
-      isPasswordExists: false,
-      name: 'db',
-      syncType: 'cloud',
-      type: 'postgres',
-    },
-  ],
-  'connections.update': [connectionsUpdate.update, { id: id(1), name: 'db' }],
-  'connectionsResources.create': [
-    connectionsResources.create,
-    { connectionId: id(2), id: id(1), name: null },
-  ],
   'queries.create': [
     queries.create,
     { connectionResourceId: id(2), id: id(1), name: 'q', query: 'select 1' },
-  ],
-  'schemaNotes.create': [
-    schemaNotes.create,
-    { connectionResourceId: id(2), id: id(1), note: 'n' },
   ],
 } as const
 

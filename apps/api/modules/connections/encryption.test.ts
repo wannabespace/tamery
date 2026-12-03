@@ -18,17 +18,16 @@ const { connections, members, users, workspaces } =
 
 const published: { payload: unknown; userId: string }[] = []
 const publisher = {
-  publish: (userId: string, payload: unknown) => {
-    published.push({ payload, userId })
-    return Promise.resolve()
-  },
+  publish: (userId: string, payload: unknown) =>
+    Effect.sync(() => {
+      published.push({ payload, userId })
+    }),
 }
 
 const { EncryptionKeys, workspacesLayer } = await import('~/modules/workspaces')
 const { BackgroundWork } = await import('~/platform/background')
 const { Db } = await import('~/platform/db')
-const { LegacyPublisher: Publisher } =
-  await import('~/platform/legacy-publisher')
+const { Publisher } = await import('~/platform/publisher')
 const { Connections } = await import('./connections')
 const runtime = ManagedRuntime.make(
   Connections.layer.pipe(

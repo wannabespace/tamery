@@ -1,4 +1,4 @@
-import { createEventsEndpoint } from '~/orpc/lib/sync'
+import { createEventsEndpoint } from '~/orpc/lib/legacy-sync'
 
 import { output, publisher } from '../../publisher'
 

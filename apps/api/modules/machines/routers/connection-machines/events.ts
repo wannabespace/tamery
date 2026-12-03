@@ -4,7 +4,7 @@ import {
   createEventsEndpoint,
   createSyncOutputSchema,
   createSyncPublisher,
-} from '~/orpc/lib/sync'
+} from '~/orpc/lib/legacy-sync'
 
 const output = createSyncOutputSchema(connectionMachinesSelectSchema)
 

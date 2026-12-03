@@ -1,6 +1,6 @@
 import { chats } from '@tamery/db/schema'
 
-import { createUserScopedSync } from '~/orpc/lib/sync'
+import { createUserScopedSync } from '~/orpc/lib/legacy-sync'
 
 import { chatsOutput } from '../../publishers'
 
