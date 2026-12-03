@@ -11,7 +11,7 @@ const payloads = {
     id: id(1),
     machineId: id(3),
   },
-  'connections.create': {
+  CreateConnection: {
     connectionString: 'postgres://host',
     id: id(1),
     isPasswordExists: false,
@@ -19,19 +19,19 @@ const payloads = {
     syncType: 'cloud',
     type: 'postgres',
   },
-  'connections.update': { id: id(1), name: 'db' },
-  'connectionsResources.create': {
+  UpdateConnection: { id: id(1), name: 'db' },
+  CreateConnectionResource: {
     connectionId: id(2),
     id: id(1),
     name: null,
   },
-  'queries.create': {
+  CreateSavedQuery: {
     connectionResourceId: id(2),
     id: id(1),
     name: 'q',
     query: 'select 1',
   },
-  'schemaNotes.create': {
+  CreateSchemaNote: {
     connectionResourceId: id(2),
     id: id(1),
     note: 'n',

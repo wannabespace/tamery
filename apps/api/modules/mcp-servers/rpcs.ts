@@ -58,7 +58,7 @@ export const McpServer = Schema.Struct({
 })
 
 export const McpServersRpcs = RpcGroup.make(
-  Rpc.make('account.mcpServers.add', {
+  Rpc.make('AddMcpServer', {
     error: Schema.Union([McpServerNotPublic, McpServersFull, TooManyRequests]),
     payload: McpServersAddPayload,
     success: Schema.Struct({
@@ -67,18 +67,18 @@ export const McpServersRpcs = RpcGroup.make(
       kind: Schema.Literal('added'),
     }),
   }).middleware(Auth),
-  Rpc.make('account.mcpServers.connect', {
+  Rpc.make('ConnectMcpServer', {
     error: TooManyRequests,
     payload: McpServersIdPayload,
     success: Schema.NullOr(Schema.Struct(McpServerRefresh)),
   }).middleware(Auth),
-  Rpc.make('account.mcpServers.list', {
+  Rpc.make('ListMcpServers', {
     success: Schema.mutable(Schema.Array(McpServer)),
   }).middleware(Auth),
-  Rpc.make('account.mcpServers.remove', {
+  Rpc.make('RemoveMcpServer', {
     payload: McpServersIdPayload,
   }).middleware(Auth),
-  Rpc.make('account.mcpServers.setEnabled', {
+  Rpc.make('SetMcpServerEnabled', {
     payload: McpServersSetEnabledPayload,
   }).middleware(Auth)
 ).middleware(RequestLog)

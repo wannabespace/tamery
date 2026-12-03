@@ -128,15 +128,13 @@ const api = {
       },
     },
   },
-  connections: {
-    resolve: ({ id }: { id: string }) => {
-      if (signedOut) {
-        return Promise.reject(new Unauthorized())
-      }
-      return apiDown
-        ? Promise.reject(new Error('fetch failed'))
-        : Promise.resolve(serverCopies[id])
-    },
+  ResolveConnection: ({ id }: { id: string }) => {
+    if (signedOut) {
+      return Promise.reject(new Unauthorized())
+    }
+    return apiDown
+      ? Promise.reject(new Error('fetch failed'))
+      : Promise.resolve(serverCopies[id])
   },
 }
 

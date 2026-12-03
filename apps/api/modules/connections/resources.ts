@@ -11,7 +11,7 @@ import { inMemberWorkspace, Workspaces } from '~/modules/workspaces'
 import { Db } from '~/platform/db'
 import { idIn, syncDiff } from '~/rpc/sync-diff'
 
-import { resourcesPublisher } from './publishers'
+import { publishToUsers, resourcesPublisher } from './publishers'
 
 type Insert = typeof connectionsResources.$inferInsert
 
@@ -65,10 +65,11 @@ const make = Effect.gen(function* makeConnectionResources() {
           },
         })
       }
-      yield* workspaces.publish(resourceEvents, connection.workspaceId, {
-        type: 'insert',
-        value: inserted,
-      })
+      yield* publishToUsers(
+        resourceEvents,
+        yield* workspaces.memberIds(connection.workspaceId),
+        [{ type: 'insert', value: inserted }]
+      )
       return inserted
     }),
     remove: Effect.fn(function* remove(userId: string, id: string) {
@@ -82,10 +83,11 @@ const make = Effect.gen(function* makeConnectionResources() {
       yield* db
         .delete(connectionsResources)
         .where(eq(connectionsResources.id, id))
-      yield* workspaces.publish(resourceEvents, workspaceId, {
-        key: id,
-        type: 'delete',
-      })
+      yield* publishToUsers(
+        resourceEvents,
+        yield* workspaces.memberIds(workspaceId),
+        [{ key: id, type: 'delete' }]
+      )
     }),
     requireMember: Effect.fn(function* requireMember(
       userId: string,

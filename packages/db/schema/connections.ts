@@ -2,12 +2,6 @@ import { ConnectionType, Provider } from '@tamery/shared/enums/connection-type'
 import { SyncType } from '@tamery/shared/enums/sync-type'
 import { defineRelationsPart } from 'drizzle-orm'
 import * as d from 'drizzle-orm/pg-core'
-import {
-  createInsertSchema,
-  createSelectSchema,
-  createUpdateSchema,
-} from 'drizzle-orm/zod'
-import { z } from 'zod'
 
 import { baseTable } from '../base-table'
 import { encryptedText } from '../utils'
@@ -43,26 +37,6 @@ export const connections = d.snakeCase.table(
   ]
 )
 
-const connectionsColumns = {
-  connectionString: () => z.string(),
-  provider: () => z.enum(Provider),
-  syncType: () => z.enum(SyncType),
-  type: () => z.enum(ConnectionType),
-}
-
-export const connectionsSelectSchema = createSelectSchema(
-  connections,
-  connectionsColumns
-)
-export const connectionsUpdateSchema = createUpdateSchema(
-  connections,
-  connectionsColumns
-)
-export const connectionsInsertSchema = createInsertSchema(
-  connections,
-  connectionsColumns
-)
-
 export const connectionsResources = d.snakeCase.table(
   'connections_resources',
   {
@@ -75,11 +49,6 @@ export const connectionsResources = d.snakeCase.table(
   },
   (t) => [d.unique().on(t.connectionId, t.name)]
 )
-
-export const connectionsResourcesSelectSchema =
-  createSelectSchema(connectionsResources)
-export const connectionsResourcesInsertSchema =
-  createInsertSchema(connectionsResources)
 
 export const connectionsRelations = defineRelationsPart(
   { connections, connectionsResources, users },

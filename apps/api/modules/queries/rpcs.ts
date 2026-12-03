@@ -37,23 +37,23 @@ export const SavedQuery = Schema.Struct({
 })
 
 export const QueriesRpcs = RpcGroup.make(
-  Rpc.make('queries.create', {
+  Rpc.make('CreateSavedQuery', {
     error: ConnectionResourceNotFound,
     payload: QueriesCreatePayload,
     success: Schema.UndefinedOr(SavedQuery),
   }).middleware(Auth),
-  Rpc.make('queries.events', {
+  Rpc.make('SavedQueryEvents', {
     stream: true,
     success: Schema.Union([SyncChange(SavedQuery), KeepAlive]),
   }).middleware(Auth),
-  Rpc.make('queries.remove', {
+  Rpc.make('RemoveSavedQuery', {
     payload: QueriesRemovePayload,
   }).middleware(Auth),
-  Rpc.make('queries.sync', {
+  Rpc.make('SyncSavedQueries', {
     payload: SyncPayload,
     success: Schema.mutable(Schema.Array(SyncChange(SavedQuery))),
   }).middleware(Auth),
-  Rpc.make('queries.update', {
+  Rpc.make('UpdateSavedQuery', {
     error: SavedQueryNotFound,
     payload: QueriesUpdatePayload,
     success: SavedQuery,

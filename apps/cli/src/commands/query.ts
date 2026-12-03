@@ -35,7 +35,7 @@ const getServerConnectionString = Effect.fn(function* getServerConnectionString(
   id: string
 ) {
   const api = yield* Api
-  const server = yield* api.rpc.connections.resolve({ id })
+  const server = yield* api.rpc.ResolveConnection({ id })
   if (server.status !== 'modified') {
     return yield* new NotFound({
       message: 'This connection is not in your account.',

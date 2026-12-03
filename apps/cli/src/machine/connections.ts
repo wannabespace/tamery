@@ -86,7 +86,7 @@ const make = Effect.gen(function* makeConnections() {
       return cached
     }
     const result = yield* Effect.result(
-      api.rpc.connections.resolve({
+      api.rpc.ResolveConnection({
         id: connectionId,
         ...(cached?.updatedAt && { version: cached.updatedAt }),
       })

@@ -126,69 +126,69 @@ export const ConnectionResolution = Schema.Union([
 ])
 
 export const ConnectionsRpcs = RpcGroup.make(
-  Rpc.make('connections.create', {
+  Rpc.make('CreateConnection', {
     error: NotWorkspaceEditor,
     payload: ConnectionsCreatePayload,
     success: Schema.UndefinedOr(Connection),
   }).middleware(Auth),
-  Rpc.make('connections.events', {
+  Rpc.make('ConnectionEvents', {
     stream: true,
     success: Schema.Union([SyncChange(Connection), KeepAlive]),
   }).middleware(Auth),
-  Rpc.make('connections.move', {
+  Rpc.make('MoveConnection', {
     error: Schema.Union([ConnectionNotFound, NotWorkspaceEditor]),
     payload: ConnectionsMovePayload,
   }).middleware(Auth),
-  Rpc.make('connections.remove', {
+  Rpc.make('RemoveConnection', {
     error: NotWorkspaceEditor,
     payload: IdPayload,
   }).middleware(Auth),
-  Rpc.make('connections.resolve', {
+  Rpc.make('ResolveConnection', {
     payload: ConnectionsResolvePayload,
     success: ConnectionResolution,
   }).middleware(Auth),
-  Rpc.make('connections.sync', {
+  Rpc.make('SyncConnections', {
     payload: SyncPayload,
     success: Schema.mutable(Schema.Array(SyncChange(Connection))),
   }).middleware(Auth),
-  Rpc.make('connections.update', {
+  Rpc.make('UpdateConnection', {
     error: ConnectionNotFound,
     payload: ConnectionsUpdatePayload,
     success: Connection,
   }).middleware(Auth),
-  Rpc.make('connectionsResources.create', {
+  Rpc.make('CreateConnectionResource', {
     error: ConnectionNotFound,
     payload: ConnectionsResourcesCreatePayload,
     success: Schema.UndefinedOr(ConnectionResource),
   }).middleware(Auth),
-  Rpc.make('connectionsResources.events', {
+  Rpc.make('ConnectionResourceEvents', {
     stream: true,
     success: Schema.Union([SyncChange(ConnectionResource), KeepAlive]),
   }).middleware(Auth),
-  Rpc.make('connectionsResources.remove', {
+  Rpc.make('RemoveConnectionResource', {
     payload: IdPayload,
   }).middleware(Auth),
-  Rpc.make('connectionsResources.sync', {
+  Rpc.make('SyncConnectionResources', {
     payload: SyncPayload,
     success: Schema.mutable(Schema.Array(SyncChange(ConnectionResource))),
   }).middleware(Auth),
-  Rpc.make('schemaNotes.create', {
+  Rpc.make('CreateSchemaNote', {
     error: ConnectionResourceNotFound,
     payload: SchemaNotesCreatePayload,
     success: Schema.UndefinedOr(SchemaNote),
   }).middleware(Auth),
-  Rpc.make('schemaNotes.events', {
+  Rpc.make('SchemaNoteEvents', {
     stream: true,
     success: Schema.Union([SyncChange(SchemaNote), KeepAlive]),
   }).middleware(Auth),
-  Rpc.make('schemaNotes.remove', {
+  Rpc.make('RemoveSchemaNote', {
     payload: IdPayload,
   }).middleware(Auth),
-  Rpc.make('schemaNotes.sync', {
+  Rpc.make('SyncSchemaNotes', {
     payload: SyncPayload,
     success: Schema.mutable(Schema.Array(SyncChange(SchemaNote))),
   }).middleware(Auth),
-  Rpc.make('schemaNotes.update', {
+  Rpc.make('UpdateSchemaNote', {
     error: SchemaNoteNotFound,
     payload: SchemaNotesUpdatePayload,
     success: SchemaNote,

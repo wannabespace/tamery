@@ -1,11 +1,5 @@
 import { sql } from 'drizzle-orm'
 import * as d from 'drizzle-orm/pg-core'
-import {
-  createInsertSchema,
-  createSelectSchema,
-  createUpdateSchema,
-} from 'drizzle-orm/zod'
-import { z } from 'zod'
 
 import { baseTable } from '../base-table'
 import { encryptedText } from '../utils'
@@ -36,19 +30,4 @@ export const schemaNotes = d.snakeCase.table(
       sql`${t.column} IS NULL OR ${t.table} IS NOT NULL`
     ),
   ]
-)
-
-const schemaNotesColumns = { note: () => z.string() }
-
-export const schemaNotesSelectSchema = createSelectSchema(
-  schemaNotes,
-  schemaNotesColumns
-)
-export const schemaNotesInsertSchema = createInsertSchema(
-  schemaNotes,
-  schemaNotesColumns
-)
-export const schemaNotesUpdateSchema = createUpdateSchema(
-  schemaNotes,
-  schemaNotesColumns
 )

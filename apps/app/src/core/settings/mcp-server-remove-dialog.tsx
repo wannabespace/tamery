@@ -17,7 +17,7 @@ import { rpc } from '~/lib/rpc'
 const removeServer = async (server: McpServer) => {
   await (server.local
     ? window.electron?.mcpServers.remove(server.id)
-    : rpc.account.mcpServers.remove.call({ id: server.id }))
+    : rpc.RemoveMcpServer.call({ id: server.id }))
 }
 
 export const McpServerRemoveDialog = ({
