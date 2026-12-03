@@ -84,7 +84,7 @@ const { MachineAttestations } = await import('./attestation')
 const { ConnectionMachines } = await import('./connection-machines')
 const { machinesHandlers } = await import('./handlers')
 const { Machines } = await import('./machines')
-const { ConnectionMachinesUpdatePayload, MachinesRpcs } = await import('./rpcs')
+const { MachinesRpcs, UpdateConnectionMachine } = await import('./rpcs')
 const { SignInChallenges } = await import('./sign-in-challenge')
 
 const runtime = ManagedRuntime.make(
@@ -161,7 +161,7 @@ test('Tamery Cloud is stored as TAMERY_CLOUD, never checked as a machine', async
 
 test('no machine is refused', () => {
   expect(() =>
-    Schema.decodeUnknownSync(ConnectionMachinesUpdatePayload)({
+    Schema.decodeUnknownSync(UpdateConnectionMachine.payloadSchema)({
       id: id(1),
       machineId: null,
     })
