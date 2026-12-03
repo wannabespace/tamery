@@ -1,8 +1,4 @@
-import {
-  BillingRpcs,
-  SubscriptionSeatsAddPayload,
-  SubscriptionSeatsRemovePayload,
-} from '~/modules/billing/rpcs'
+import { BillingRpcs, AddSeat, RemoveSeat } from '~/modules/billing/rpcs'
 import { authMiddleware, legacyCall, orpc } from '~/orpc'
 
 const list = orpc.use(authMiddleware).effect(function* listHandler() {
@@ -12,7 +8,7 @@ const list = orpc.use(authMiddleware).effect(function* listHandler() {
 
 const add = orpc
   .use(authMiddleware)
-  .input(SubscriptionSeatsAddPayload)
+  .input(AddSeat.payloadSchema)
   .effect(function* addHandler({ input }) {
     const handler = yield* BillingRpcs.accessHandler('AddSeat')
     return yield* handler(input, legacyCall)
@@ -20,7 +16,7 @@ const add = orpc
 
 const remove = orpc
   .use(authMiddleware)
-  .input(SubscriptionSeatsRemovePayload)
+  .input(RemoveSeat.payloadSchema)
   .effect(function* removeHandler({ input }) {
     const handler = yield* BillingRpcs.accessHandler('RemoveSeat')
     return yield* handler(input, legacyCall)
