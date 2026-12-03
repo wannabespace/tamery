@@ -180,19 +180,6 @@ export const makeRpcClient = <R extends Rpc.Any>(
   ) as unknown as Client<R>
 }
 
-// WARN(cast): `RpcClient.Flat` keeps keep-alive in a stream's element type, which `makeRpcClient` already drops.
-export const toFlatClient = <R extends Rpc.Any>(client: Client<R>) =>
-  ((tag: string, payload: unknown, options?: object) =>
-    (
-      client as unknown as Record<
-        string,
-        (payload: unknown, options?: object) => unknown
-      >
-    )[tag]?.(payload, options)) as unknown as RpcClient.RpcClient.Flat<
-    R,
-    RpcClientError.RpcClientError
-  >
-
 /** WARN(contract): Rejects with the failure itself, never a wrapper, so callers match it by `_tag`. */
 export const runRpc = async <A, E>(
   effect: Effect.Effect<A, E>,

@@ -135,7 +135,7 @@ export const fullSignOut = async () => {
     { clearDb },
     { subscriptionsCache },
     { machine },
-    { registry, runtime },
+    { runtime },
     { resetDeviceEncryption },
   ] = await Promise.all([
     import('~/core/collections'),
@@ -167,6 +167,5 @@ export const fullSignOut = async () => {
   subscriptionsCache.clear()
   posthog.reset()
   queryClient.removeQueries({ queryKey: [API_QUERY_KEY] })
-  registry.reset()
   await Promise.all([clearDb(), runtime.runPromise(resetDeviceEncryption)])
 }

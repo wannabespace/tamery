@@ -1,13 +1,10 @@
 import { ApiRpcs } from '@tamery/api/rpcs'
 import { RPC_PATH } from '@tamery/shared/ports'
-import { makeRpcClient, toFlatClient } from '@tamery/shared/rpc-client'
-import { Effect, Layer } from 'effect'
-import { AtomRpc } from 'effect/reactivity'
+import { makeRpcClient } from '@tamery/shared/rpc-client'
 
 import { handleError, handleUpdateRequired } from '~/utils/error'
 
 import { bearerToken } from './auth'
-import { atomRuntime } from './runtime'
 import { apiUrl } from './urls'
 
 export const api = makeRpcClient(ApiRpcs, {
@@ -27,10 +24,3 @@ export const api = makeRpcClient(ApiRpcs, {
   requestInit: { credentials: 'include' },
   url: `${apiUrl}${RPC_PATH}`,
 })
-
-export class Api extends AtomRpc.Service<Api>()('app/Api', {
-  group: ApiRpcs,
-  makeEffect: Effect.succeed(toFlatClient(api)),
-  protocol: Layer.empty,
-  runtime: atomRuntime,
-}) {}

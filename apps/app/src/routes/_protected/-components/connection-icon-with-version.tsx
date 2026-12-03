@@ -1,21 +1,28 @@
-import { useAtomValue } from '@effect/atom-react'
 import { ConnectionIcon } from '@tamery/ui/components/icons/connection-icon'
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from '@tamery/ui/components/tooltip'
-import { Option } from 'effect'
-import { AsyncResult } from 'effect/reactivity'
+import { useQuery } from '@tanstack/react-query'
 
 import { useFetchingConfig } from '~/core/connection/fetching'
 import type { Connection } from '~/core/connection/sync'
-import { connectionVersionAtom } from '~/core/queries/connection/version'
+import { connectionVersionQueryOptions } from '~/core/queries/connection/version'
 
-const ConnectionVersion = ({ connection }: { connection: Connection }) => {
-  const result = useAtomValue(connectionVersionAtom(connection))
-  const version = Option.getOrUndefined(AsyncResult.value(result))
-  if (AsyncResult.isInitial(result)) {
+const VersionTooltipContent = ({
+  canSend,
+  isVersionPending,
+  version,
+}: {
+  canSend: boolean
+  isVersionPending: boolean
+  version: string | undefined
+}) => {
+  if (!canSend) {
+    return <span className="opacity-50">Version is unavailable</span>
+  }
+  if (isVersionPending) {
     return <span className="animate-pulse">Loading version...</span>
   }
   if (version) {
@@ -30,6 +37,10 @@ export const ConnectionIconWithVersion = ({
   connection: Connection
 }) => {
   const { canSend } = useFetchingConfig(connection)
+  const { data: version, isPending: isVersionPending } = useQuery({
+    ...connectionVersionQueryOptions(connection),
+    enabled: canSend,
+  })
 
   return (
     <Tooltip>
@@ -50,11 +61,11 @@ export const ConnectionIconWithVersion = ({
       >
         <span className="flex items-center gap-1">
           <span className="opacity-50">Version: </span>
-          {canSend ? (
-            <ConnectionVersion connection={connection} />
-          ) : (
-            <span className="opacity-50">Version is unavailable</span>
-          )}
+          <VersionTooltipContent
+            canSend={canSend}
+            isVersionPending={isVersionPending}
+            version={version}
+          />
         </span>
       </TooltipContent>
     </Tooltip>

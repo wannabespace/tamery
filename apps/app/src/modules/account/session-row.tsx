@@ -1,43 +1,38 @@
-import { useAtomSet, useAtomValue } from '@effect/atom-react'
 import { formatDeviceLabel } from '@tamery/shared/device-label'
 import { Badge } from '@tamery/ui/components/badge'
 import { SettingsRow } from '@tamery/ui/components/custom/settings-group'
+import { useMutation } from '@tanstack/react-query'
 import { formatDistanceToNow } from 'date-fns'
-import { Effect, Exit } from 'effect'
-import { Atom } from 'effect/reactivity'
 import { toast } from 'sonner'
 
-import { Api } from '~/lib/api'
-import { tracked } from '~/lib/posthog'
+import { rpc } from '~/lib/rpc'
 
 import { ConfirmAction } from './confirm-action'
-
-const revokeSessionAtom = Atom.family((id: string) =>
-  Api.runtime.fn<undefined>()(
-    () =>
-      Api.use((api) => api('RevokeSession', { id })).pipe(
-        Effect.tap(() => Effect.sync(() => toast.success('Session revoked'))),
-        tracked('session_revoked')
-      ),
-    { reactivityKeys: ['ListSessions'] }
-  )
-)
 
 export const SessionRow = ({
   current,
   id,
   ipAddress,
   lastActiveAt,
+  onRevoked,
   userAgent,
 }: {
   current: boolean
   id: string
   ipAddress: string | null
   lastActiveAt: Date
+  onRevoked: () => void
   userAgent: string | null
 }) => {
-  const revoke = useAtomSet(revokeSessionAtom(id), { mode: 'promiseExit' })
-  const { waiting } = useAtomValue(revokeSessionAtom(id))
+  const { mutate: revoke, isPending } = useMutation(
+    rpc.RevokeSession.mutationOptions({
+      meta: { event: 'session_revoked' },
+      onSuccess: () => {
+        onRevoked()
+        toast.success('Session revoked')
+      },
+    })
+  )
 
   return (
     <SettingsRow
@@ -61,10 +56,8 @@ export const SessionRow = ({
           action="Revoke"
           title="Revoke this session?"
           description="The device is signed out right away."
-          isPending={waiting}
-          onConfirm={(close) =>
-            revoke(undefined).then((exit) => Exit.isSuccess(exit) && close())
-          }
+          isPending={isPending}
+          onConfirm={(close) => revoke({ id }, { onSuccess: close })}
         />
       )}
     </SettingsRow>

@@ -22,7 +22,6 @@ import type { z } from 'zod'
 import { getCollections } from '~/core/collections'
 import type { Connection, ConnectionResource } from '~/core/connection/sync'
 import { getConnectionStringToShow } from '~/core/connection/utils'
-import { failedAttempt } from '~/lib/failed-attempt'
 
 import { dialects } from './dialects'
 import type { MongoDatabase } from './dialects/mongodb'
@@ -234,9 +233,6 @@ export const createQuery = <T extends z.ZodType = z.ZodType<unknown>>(options: {
       }
 
       const failure = Cause.squash(exit.cause)
-      if (failure instanceof Error) {
-        failedAttempt(failure)
-      }
       if (canShowToast() && isConnectionError(failure)) {
         toast.error(
           'Could not connect to the connection. Please check your network or connection server and try again.',
