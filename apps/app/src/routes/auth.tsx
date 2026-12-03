@@ -45,7 +45,7 @@ const AuthPage = () => {
     mutate: exchange,
     reset: resetExchange,
   } = useMutation(
-    rpc.account.challenge.exchange.mutationOptions({
+    rpc.ExchangeSignInChallenge.mutationOptions({
       onSuccess: async (exchangeData) => {
         bearerToken.set(exchangeData.token)
         await refetch()
@@ -69,7 +69,7 @@ const AuthPage = () => {
       // WARN(race): The confirm page refuses a challenge no device listens for, so open the browser only once this listens.
       await runRpc(
         Stream.runHead(
-          api.account.challenge.listen({ codeChallenge: signIn.codeChallenge })
+          api.ListenSignInChallenge({ codeChallenge: signIn.codeChallenge })
         )
       )
 
@@ -83,7 +83,7 @@ const AuthPage = () => {
     queryFn: codeChallenge
       ? ({ signal }) =>
           runRpc(
-            api.account.challenge.listen({ codeChallenge }).pipe(
+            api.ListenSignInChallenge({ codeChallenge }).pipe(
               Stream.takeUntil(({ ready }) => ready),
               Stream.runLast,
               Effect.map(Option.getOrNull)

@@ -234,8 +234,7 @@ export const machine = {
     // WARN(security): Both nonces name the URL this browser calls: a machine reached through a relay at another one attests its own.
     yield* Effect.tryPromise({
       catch: toError,
-      try: () =>
-        rpc.account.machine.attest.call({ nonce: browserNonce, origin }),
+      try: () => rpc.AttestMachine.call({ nonce: browserNonce, origin }),
     })
     const nonce = machineKey.nonce()
     const { info, ...paired } = yield* getMachineClient(origin).machine.pair({
@@ -246,7 +245,7 @@ export const machine = {
     })
     const verified = yield* Effect.tryPromise({
       catch: toError,
-      try: () => rpc.account.machine.verify.call({ nonce, origin }),
+      try: () => rpc.VerifyMachineAttestation.call({ nonce, origin }),
     })
     // WARN(security): The machine's own account check proves nothing, since any server can pass it: only Tamery knows whom the machine signed in as.
     if (!verified) {
@@ -346,7 +345,7 @@ export const machine = {
     const id = getThisMachineId()
     await window.electron?.machine.forget(signedOutToken)
     if (id !== null) {
-      await silently(() => rpc.machines.remove.call({ id }))
+      await silently(() => rpc.RemoveMachine.call({ id }))
     }
   },
 }

@@ -89,7 +89,7 @@ export const ConnectionMachine = Schema.Struct({
 })
 
 export const MachinesRpcs = RpcGroup.make(
-  Rpc.make('account.challenge.device', {
+  Rpc.make('GetSignInDevice', {
     payload: ChallengePayload,
     success: Schema.NullOr(
       Schema.Struct({
@@ -98,61 +98,64 @@ export const MachinesRpcs = RpcGroup.make(
       })
     ),
   }).middleware(Auth),
-  Rpc.make('account.challenge.exchange', {
+  Rpc.make('ExchangeSignInChallenge', {
     error: Schema.Union([ChallengeMismatch, Forbidden]),
     payload: ChallengeExchangePayload,
     success: Schema.Struct({ newUser: Schema.Boolean, token: Schema.String }),
   }),
-  Rpc.make('account.challenge.listen', {
+  Rpc.make('ListenSignInChallenge', {
     payload: ChallengePayload,
     stream: true,
-    success: Schema.Union([Schema.Struct({ ready: Schema.Boolean }), KeepAlive]),
+    success: Schema.Union([
+      Schema.Struct({ ready: Schema.Boolean }),
+      KeepAlive,
+    ]),
   }),
-  Rpc.make('account.challenge.publish', {
+  Rpc.make('PublishSignInChallenge', {
     error: NotFound,
     payload: ChallengePayload,
   }).middleware(Auth),
-  Rpc.make('account.machine.attest', {
+  Rpc.make('AttestMachine', {
     error: TooManyRequests,
     payload: MachineAttestationPayload,
   }).middleware(Auth),
-  Rpc.make('account.machine.verify', {
+  Rpc.make('VerifyMachineAttestation', {
     payload: MachineAttestationPayload,
     success: Schema.Boolean,
   }).middleware(Auth),
-  Rpc.make('connectionMachines.create', {
+  Rpc.make('CreateConnectionMachine', {
     error: NotFound,
     payload: ConnectionMachinesCreatePayload,
     success: ConnectionMachine,
   }).middleware(Auth),
-  Rpc.make('connectionMachines.events', {
+  Rpc.make('ConnectionMachineEvents', {
     stream: true,
     success: Schema.Union([SyncChange(ConnectionMachine), KeepAlive]),
   }).middleware(Auth),
-  Rpc.make('connectionMachines.remove', {
+  Rpc.make('RemoveConnectionMachine', {
     payload: RemovePayload,
   }).middleware(Auth),
-  Rpc.make('connectionMachines.sync', {
+  Rpc.make('SyncConnectionMachines', {
     payload: SyncPayload,
     success: Schema.mutable(Schema.Array(SyncChange(ConnectionMachine))),
   }).middleware(Auth),
-  Rpc.make('connectionMachines.update', {
+  Rpc.make('UpdateConnectionMachine', {
     error: NotFound,
     payload: ConnectionMachinesUpdatePayload,
     success: ConnectionMachine,
   }).middleware(Auth),
-  Rpc.make('machines.events', {
+  Rpc.make('MachineEvents', {
     stream: true,
     success: Schema.Union([SyncChange(Machine), KeepAlive]),
   }).middleware(Auth),
-  Rpc.make('machines.register', {
+  Rpc.make('RegisterMachine', {
     error: Conflict,
     payload: MachinesRegisterPayload,
   }).middleware(Auth),
-  Rpc.make('machines.remove', {
+  Rpc.make('RemoveMachine', {
     payload: RemovePayload,
   }).middleware(Auth),
-  Rpc.make('machines.sync', {
+  Rpc.make('SyncMachines', {
     payload: SyncPayload,
     success: Schema.mutable(Schema.Array(SyncChange(Machine))),
   }).middleware(Auth)

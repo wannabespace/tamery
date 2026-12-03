@@ -1,34 +1,51 @@
 import { dropKeepAlive } from '@tamery/shared/rpc'
-import type { Context as EffectContext, Effect } from 'effect'
-import { Stream } from 'effect'
+import type { Cause, Context as EffectContext, Queue } from 'effect'
+import { Effect, Stream } from 'effect'
 
-import { authMiddleware, orpc } from '~/orpc'
+import { authMiddleware, legacyCall, orpc } from '~/orpc'
 import type { Context } from '~/orpc/context'
-import type { Db } from '~/platform/db'
-import type { CurrentSession } from '~/rpc/context'
 import { SyncPayload } from '~/rpc/schemas'
 
 type Services =
-  | CurrentSession
-  | (Context['effect/context'] extends EffectContext.Context<infer S>
-      ? S
-      : never)
+  Context['effect/context'] extends EffectContext.Context<infer S> ? S : never
 
-export const createSync = <A>(
-  handler: (
-    input: typeof SyncPayload.Type
-  ) => Effect.Effect<A, never, CurrentSession | Db>
+type Handler<I, O> = Effect.Effect<
+  (input: I, options: typeof legacyCall) => O,
+  never,
+  Services
+>
+
+export const legacyStream = <A, E>(
+  result:
+    | Stream.Stream<A, E>
+    | Effect.Effect<Queue.Dequeue<A, E | Cause.Done>, E>
+) =>
+  Stream.toAsyncIterableEffect(
+    dropKeepAlive(
+      Stream.isStream(result)
+        ? result
+        : Stream.unwrap(result.pipe(Effect.map(Stream.fromQueue)))
+    )
+  )
+
+export const createSync = <A, E>(
+  handler: Handler<typeof SyncPayload.Type, Effect.Effect<A, E>>
 ) =>
   orpc
     .use(authMiddleware)
     .input(SyncPayload)
     .effect(function* syncHandler({ input }) {
-      return yield* handler(input)
+      const sync = yield* handler
+      return yield* sync(input, legacyCall)
     })
 
-export const createEventsEndpoint = <A>(
-  handler: () => Stream.Stream<A, never, Services>
+export const createEventsEndpoint = <A, E>(
+  handler: Handler<
+    void,
+    Stream.Stream<A, E> | Effect.Effect<Queue.Dequeue<A, E | Cause.Done>, E>
+  >
 ) =>
   orpc.use(authMiddleware).effect(function* eventsHandler() {
-    return yield* Stream.toAsyncIterableEffect(dropKeepAlive(handler()))
+    const events = yield* handler
+    return yield* legacyStream(events(undefined, legacyCall))
   })

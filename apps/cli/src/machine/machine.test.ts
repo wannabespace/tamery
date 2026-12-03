@@ -111,22 +111,18 @@ interface Attestation {
 }
 
 const api = {
-  account: {
-    machine: {
-      attest: ({ nonce, origin }: Attestation) => {
-        if (attestDown) {
-          return Promise.reject(new Error('fetch failed'))
-        }
-        attested.push(`${origin} ${nonce}`)
-        return Promise.resolve()
-      },
-      verify: ({ nonce, origin }: Attestation) => {
-        if (attestDown) {
-          return Promise.reject(new Error('fetch failed'))
-        }
-        return Promise.resolve(browserNonces.delete(`${origin} ${nonce}`))
-      },
-    },
+  AttestMachine: ({ nonce, origin }: Attestation) => {
+    if (attestDown) {
+      return Promise.reject(new Error('fetch failed'))
+    }
+    attested.push(`${origin} ${nonce}`)
+    return Promise.resolve()
+  },
+  VerifyMachineAttestation: ({ nonce, origin }: Attestation) => {
+    if (attestDown) {
+      return Promise.reject(new Error('fetch failed'))
+    }
+    return Promise.resolve(browserNonces.delete(`${origin} ${nonce}`))
   },
   connections: {
     resolve: ({ id }: { id: string }) => {

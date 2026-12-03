@@ -28,7 +28,7 @@ const CLIENT_NAMES = {
 const deviceQueryOptions = (codeChallenge: string) =>
   queryOptions({
     queryFn: ({ signal }) =>
-      runRpc(api.account.challenge.device({ codeChallenge }), { signal }),
+      runRpc(api.GetSignInDevice({ codeChallenge }), { signal }),
     queryKey: ['account', 'challenge', 'device', codeChallenge],
     staleTime: 'static',
   })
@@ -41,7 +41,7 @@ const ConfirmSignIn = () => {
   const { mutate: publish, isPending } = useMutation({
     meta: { event: 'sign_in_confirmed' },
     mutationFn: (input: { codeChallenge: string }) =>
-      runRpc(api.account.challenge.publish(input)),
+      runRpc(api.PublishSignInChallenge(input)),
     onSuccess: () => navigate({ to: '/open', search: { type: clientType } }),
   })
   const clientName = CLIENT_NAMES[clientType]

@@ -1,14 +1,15 @@
-import { machineAttestationInput } from '@tamery/shared/machine'
-
-import { MachineAttestations } from '~/modules/machines/attestation'
-import { authMiddleware, orpc } from '~/orpc'
+import {
+  MachineAttestationPayload,
+  MachinesRpcs,
+} from '~/modules/machines/rpcs'
+import { authMiddleware, legacyCall, orpc } from '~/orpc'
 
 export const verify = orpc
   .use(authMiddleware)
-  .input(machineAttestationInput)
-  .effect(function* verifyHandler({ context, input }) {
-    const attestations = yield* MachineAttestations
-    return (
-      (yield* attestations.take(input.nonce, input.origin)) === context.user.id
+  .input(MachineAttestationPayload)
+  .effect(function* verifyHandler({ input }) {
+    const handler = yield* MachinesRpcs.accessHandler(
+      'VerifyMachineAttestation'
     )
+    return yield* handler(input, legacyCall)
   })

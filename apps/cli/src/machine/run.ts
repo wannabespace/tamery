@@ -46,7 +46,7 @@ export const startMachine = Effect.fn(function* startMachine({
   })
   const url = `http://127.0.0.1:${server.port}`
   onListening?.(url)
-  const register = api.rpc.machines.register({
+  const register = api.rpc.RegisterMachine({
     id,
     name: name.slice(0, MAX_NAME_LENGTH),
     urls: publicUrl ? [publicUrl.origin, url] : [url],

@@ -25,7 +25,7 @@ export const createSync = <
   ) => Parameters<typeof syncDiff<S['Type'], never, never>>[0]['queries']
 ) => {
   const strip = Schema.decodeUnknownEffect(
-    Schema.toType(Schema.Array(SyncChange(row)))
+    Schema.toType(Schema.mutable(Schema.Array(SyncChange(row))))
   )
   return Effect.fn('sync')(function* syncHandler(
     input: typeof SyncPayload.Type

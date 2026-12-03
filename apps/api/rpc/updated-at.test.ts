@@ -6,7 +6,7 @@ import { ApiRpcs } from '~/rpcs'
 
 const id = (n: number) => `0190a000-0000-7000-8000-00000000000${n}`
 const payloads = {
-  'connectionMachines.create': {
+  CreateConnectionMachine: {
     connectionId: id(2),
     id: id(1),
     machineId: id(3),
