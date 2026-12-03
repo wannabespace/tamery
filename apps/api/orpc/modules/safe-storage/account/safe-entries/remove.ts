@@ -1,15 +1,13 @@
-import { Effect, Schema } from 'effect'
-
-import { SafeEntries } from '~/modules/safe-storage/safe-entries'
-import { authMiddleware, orpc } from '~/orpc'
-
-import { safeEntryName } from './name'
+import {
+  SafeEntriesRemovePayload,
+  SafeStorageRpcs,
+} from '~/modules/safe-storage/rpcs'
+import { authMiddleware, legacyCall, orpc } from '~/orpc'
 
 export const remove = orpc
   .use(authMiddleware)
-  .input(Schema.Struct({ name: safeEntryName }))
-  .effect(function* removeHandler({ context, input }) {
-    yield* Effect.andThen(SafeEntries, (entries) =>
-      entries.remove(context.user.id, input.name)
-    )
+  .input(SafeEntriesRemovePayload)
+  .effect(function* removeHandler({ input }) {
+    const handler = yield* SafeStorageRpcs.accessHandler('RemoveSafeEntry')
+    return yield* handler(input, legacyCall)
   })

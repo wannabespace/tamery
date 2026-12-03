@@ -25,7 +25,7 @@ export const SessionRow = ({
   userAgent: string | null
 }) => {
   const { mutate: revoke, isPending } = useMutation(
-    rpc.account.revokeSession.mutationOptions({
+    rpc.RevokeSession.mutationOptions({
       meta: { event: 'session_revoked' },
       onSuccess: () => {
         onRevoked()

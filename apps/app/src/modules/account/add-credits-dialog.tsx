@@ -56,7 +56,7 @@ export const AddCreditsDialog = ({
   const { isPending, mutate: checkout } = useMutation({
     meta: { event: 'ai_credits_checkout_started' },
     mutationFn: (dollars: number) =>
-      rpc.account.credits.topUp.call({
+      rpc.TopUpCredits.call({
         amount: dollars,
         cancelUrl: stripeReturnUrl('ai'),
         successUrl: stripeReturnUrl('ai'),

@@ -1,31 +1,10 @@
-import { Effect } from 'effect'
-import { z } from 'zod'
-
-import { Contact } from '~/modules/contact/contact'
-import { authMiddleware, orpc, rateLimitMiddleware } from '~/orpc'
-
-import { message } from './message'
+import { ContactPayload, ContactRpcs } from '~/modules/contact/rpcs'
+import { authMiddleware, legacyCall, orpc } from '~/orpc'
 
 export const contact = orpc
   .use(authMiddleware)
-  .use(
-    rateLimitMiddleware({
-      key: (context) => context.user.id,
-      limit: 5,
-      prefix: 'contact:',
-      window: '1 hour',
-    })
-  )
-  .input(z.object({ message }))
-  .effect(function* contactHandler({ context, input }) {
-    const emailData = yield* Effect.andThen(Contact, (service) =>
-      service.send(context.user, input.message)
-    )
-
-    if (emailData === null) {
-      context.addLogData({ warning: 'Resend is not configured' })
-      return
-    }
-
-    context.addLogData({ emailData, emailSent: true })
+  .input(ContactPayload)
+  .effect(function* contactHandler({ input }) {
+    const handler = yield* ContactRpcs.accessHandler('ContactSupport')
+    return yield* handler(input, legacyCall)
   })

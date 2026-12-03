@@ -5,7 +5,7 @@ import { Cause, Effect, Redacted, Schema } from 'effect'
 import { safeEqual } from '~/lib/safe-equal'
 import { ApiConfig } from '~/platform/config'
 
-import { Releases } from '../../releases'
+import { Releases } from '../releases'
 
 const toDesktopBuild = Schema.fromJsonString(
   Schema.Struct({

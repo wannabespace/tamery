@@ -6,11 +6,11 @@ import { ApiRpcs } from '~/rpcs'
 const PUBLIC = new Set([
   'account.challenge.exchange',
   'account.challenge.listen',
-  'banner',
-  'contactSales',
-  'hasPasskey',
-  'releases',
-  'userCount',
+  'ContactSales',
+  'GetBanner',
+  'GetUserCount',
+  'HasPasskey',
+  'ListReleases',
 ])
 
 const GUARDS = new Set([

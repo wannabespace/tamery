@@ -1,15 +1,32 @@
 import type { SubscriptionStatus } from '@tamery/db/schema'
 import { subscriptions, subscriptionSeats, users } from '@tamery/db/schema'
 import { ACTIVE_SUBSCRIPTION_STATUSES } from '@tamery/shared/constants'
+import { PRO_TRIAL_DAYS } from '@tamery/shared/credits'
+import {
+  CheckoutTimedOut,
+  StripeNotConfigured,
+} from '@tamery/shared/errors/billing'
+import {
+  BadRequest,
+  Conflict,
+  InternalError,
+  NotFound,
+  TooManyRequests,
+} from '@tamery/shared/errors/http'
+import { pick } from '@tamery/shared/utils'
 import { and, desc, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm'
 import { Context, Effect, Layer } from 'effect'
+import { RateLimiter } from 'effect/persistence'
 import type { Stripe as StripeClient } from 'stripe'
 import { v7 } from 'uuid'
+import normalizeEmail from 'validator/lib/normalizeEmail.js'
 
+import { Emails } from '~/lib/resend'
 import { ApiConfig } from '~/platform/config'
 import { Db } from '~/platform/db'
 import { Stripe } from '~/platform/stripe'
 
+import { getStripeCustomerId } from './customer'
 import { STRIPE_UNDER_LOCK, underLock } from './lock'
 import { stripePrices } from './prices'
 
@@ -47,10 +64,18 @@ export const getAssignableSeats = (subscription: SeatPlan) =>
 const toDate = (seconds: number | null) =>
   seconds ? new Date(seconds * 1000) : null
 
+const DEFAULT_TEAM_SEATS = 2
+
+const noTeam = () =>
+  new NotFound({ message: 'You need a Team plan to assign seats.' })
+
 const make = Effect.gen(function* makeSubscriptions() {
   const db = yield* Db
-  const prices = stripePrices(yield* ApiConfig)
+  const config = yield* ApiConfig
+  const prices = stripePrices(config)
   const stripe = yield* Stripe
+  const emails = yield* Emails
+  const limiter = yield* RateLimiter.RateLimiter
 
   const getAll = (userId: string) =>
     db
@@ -221,7 +246,299 @@ const make = Effect.gen(function* makeSubscriptions() {
     )
   })
 
-  return { get, getAll, sync }
+  const getOwnTeam = (userId: string) =>
+    get(userId).pipe(
+      Effect.map((subscription) =>
+        subscription?.userId === userId && subscription.plan === 'team'
+          ? subscription
+          : null
+      )
+    )
+
+  const list = (userId: string) =>
+    getAll(userId).pipe(
+      Effect.map((rows) =>
+        rows.map((subscription) =>
+          subscription.userId === userId
+            ? {
+                ...pick(subscription, [
+                  'cancelAt',
+                  'cancelAtPeriodEnd',
+                  'id',
+                  'period',
+                  'periodEnd',
+                  'periodStart',
+                  'plan',
+                  'price',
+                  'seats',
+                  'status',
+                  'trialEnd',
+                  'trialStart',
+                ]),
+                assignableSeats: getAssignableSeats(subscription),
+                isOwner: true as const,
+              }
+            : {
+                ...pick(subscription, ['plan', 'status']),
+                isOwner: false as const,
+              }
+        )
+      )
+    )
+
+  const addSeat = Effect.fn(function* addSeat(
+    owner: { email: string; id: string },
+    email: string
+  ) {
+    const normalizedEmail = normalizeEmail(email) || email
+
+    if (normalizedEmail === (normalizeEmail(owner.email) || owner.email)) {
+      return yield* new BadRequest({
+        message: 'You already have a seat on your own plan.',
+      })
+    }
+
+    const team = yield* getOwnTeam(owner.id)
+
+    if (!team) {
+      return yield* noTeam()
+    }
+
+    const inserted = yield* db.transaction(() =>
+      Effect.gen(function* assignSeat() {
+        const [locked] = yield* db
+          .select({
+            plan: subscriptions.plan,
+            seats: subscriptions.seats,
+            status: subscriptions.status,
+          })
+          .from(subscriptions)
+          .where(eq(subscriptions.id, team.id))
+          .for('update')
+
+        const assigned = yield* db
+          .select({ normalizedEmail: subscriptionSeats.normalizedEmail })
+          .from(subscriptionSeats)
+          .where(eq(subscriptionSeats.subscriptionId, team.id))
+
+        if (assigned.some((seat) => seat.normalizedEmail === normalizedEmail)) {
+          return false
+        }
+
+        if (!locked) {
+          return yield* noTeam()
+        }
+
+        if (locked.status === 'past_due' && locked.plan === 'team') {
+          return yield* new Conflict({
+            message: 'Update your payment method before assigning more seats.',
+          })
+        }
+
+        const assignable = getAssignableSeats(locked)
+
+        if (assigned.length >= assignable) {
+          return yield* new Conflict({
+            message:
+              locked.status === 'trialing' &&
+              assignable < locked.seats - OWNER_SEATS
+                ? 'During the trial you can give one seat. Add more once your plan is paid.'
+                : 'Every seat is taken. Add seats or remove someone first.',
+          })
+        }
+
+        const allowed = yield* Effect.all(
+          [
+            { key: `team-seat-email:owner:${owner.id}`, limit: 20 },
+            { key: `team-seat-email:recipient:${normalizedEmail}`, limit: 3 },
+          ].map((seatEmails) =>
+            limiter.consume({ ...seatEmails, window: '1 day' }).pipe(
+              Effect.as(true),
+              Effect.catchReason(
+                'RateLimiterError',
+                'RateLimitExceeded',
+                () => Effect.succeed(false),
+                (reason) => Effect.die(reason)
+              )
+            )
+          ),
+          { concurrency: 'unbounded' }
+        )
+
+        if (allowed.includes(false)) {
+          return yield* new TooManyRequests({
+            message: 'Too many seat emails today. Try again tomorrow.',
+          })
+        }
+
+        yield* db
+          .insert(subscriptionSeats)
+          .values({ email, normalizedEmail, subscriptionId: team.id })
+
+        return true
+      })
+    )
+
+    if (!inserted) {
+      return { alreadyAssigned: true, emailed: false }
+    }
+
+    const emailed = yield* emails.send({
+      props: {
+        ownerEmail: owner.email,
+        url: `${config.MAIN_URL}/account/plan`,
+      },
+      subject: 'You have a seat on a Tamery Team plan',
+      template: 'TeamSeat',
+      to: email,
+    })
+
+    return { alreadyAssigned: false, emailed }
+  })
+
+  const seats = {
+    add: addSeat,
+    list: (userId: string) =>
+      getOwnTeam(userId).pipe(
+        Effect.andThen((team) =>
+          team
+            ? db
+                .select({
+                  email: subscriptionSeats.email,
+                  id: subscriptionSeats.id,
+                })
+                .from(subscriptionSeats)
+                .where(eq(subscriptionSeats.subscriptionId, team.id))
+                .orderBy(subscriptionSeats.id)
+            : Effect.succeed([])
+        )
+      ),
+    remove: (userId: string, id: string) =>
+      getOwnTeam(userId).pipe(
+        Effect.andThen((team) =>
+          team
+            ? Effect.asVoid(
+                db
+                  .delete(subscriptionSeats)
+                  .where(
+                    and(
+                      eq(subscriptionSeats.id, id),
+                      eq(subscriptionSeats.subscriptionId, team.id)
+                    )
+                  )
+              )
+            : Effect.void
+        )
+      ),
+  }
+
+  const checkout = Effect.fn(function* checkout(
+    userId: string,
+    {
+      cancelUrl,
+      isYearly,
+      plan,
+      successUrl,
+    }: {
+      cancelUrl: string
+      isYearly: boolean
+      plan: 'pro' | 'team'
+      successUrl: string
+    }
+  ) {
+    if (!stripe) {
+      return yield* new StripeNotConfigured()
+    }
+
+    const priceId = prices.getId(plan, isYearly ? 'yearly' : 'monthly')
+
+    if (!priceId) {
+      return yield* new InternalError({
+        message: 'Stripe price is not configured',
+      })
+    }
+
+    const customerId = yield* getStripeCustomerId(db, stripe, userId)
+
+    // WARN(race): The row lock serializes a user's checkouts, so two tabs cannot pay for two plans.
+    return yield* underLock(
+      db,
+      Effect.gen(function* lockedCheckout() {
+        yield* db
+          .select({ id: users.id })
+          .from(users)
+          .where(eq(users.id, userId))
+          .for('update')
+
+        const subscription = yield* get(userId)
+
+        if (subscription?.userId === userId) {
+          return yield* new Conflict({
+            message:
+              'You already have a plan. Change it in the billing portal.',
+          })
+        }
+
+        const [previous] = yield* db
+          .select({ id: subscriptions.id })
+          .from(subscriptions)
+          .where(and(eq(subscriptions.userId, userId), tamerySubscriptions))
+          .limit(1)
+
+        const session = yield* Effect.promise(async () => {
+          const open = await stripe.checkout.sessions.list(
+            { customer: customerId, status: 'open' },
+            STRIPE_UNDER_LOCK
+          )
+
+          // WARN(contract): Expires subscription checkouts only: the same customer's open AI credits checkout must survive.
+          await Promise.all(
+            open.data
+              .filter(({ mode }) => mode === 'subscription')
+              .map(({ id }) =>
+                stripe.checkout.sessions.expire(id, {}, STRIPE_UNDER_LOCK)
+              )
+          )
+
+          return stripe.checkout.sessions.create(
+            {
+              cancel_url: cancelUrl,
+              customer: customerId,
+              line_items: [
+                {
+                  price: priceId,
+                  ...(plan === 'team'
+                    ? {
+                        adjustable_quantity: { enabled: true, minimum: 1 },
+                        quantity: DEFAULT_TEAM_SEATS,
+                      }
+                    : { quantity: 1 }),
+                },
+              ],
+              metadata: { userId },
+              mode: 'subscription',
+              subscription_data: {
+                metadata: { userId },
+                ...(!previous && { trial_period_days: PRO_TRIAL_DAYS }),
+              },
+              success_url: successUrl,
+            },
+            STRIPE_UNDER_LOCK
+          )
+        })
+
+        if (!session.url) {
+          return yield* new InternalError({
+            message: 'Failed to create checkout session',
+          })
+        }
+
+        return { url: session.url }
+      })
+    ).pipe(Effect.catchTag('LockTimedOut', () => new CheckoutTimedOut()))
+  })
+
+  return { checkout, get, getAll, list, seats, sync }
 })
 
 export class Subscriptions extends Context.Service<

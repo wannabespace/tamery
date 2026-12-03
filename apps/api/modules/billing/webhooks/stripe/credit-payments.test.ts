@@ -27,7 +27,7 @@ const stripe = {
   refunds: { create: createRefund },
 }
 
-const { Credits } = await import('../../../credits')
+const { Credits } = await import('../../credits')
 const { creditPayments: handle } = await import('./credit-payments')
 const creditPayments = (event: StripeClient.Event) =>
   Effect.runPromiseWith(

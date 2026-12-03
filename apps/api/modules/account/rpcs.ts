@@ -1,15 +1,9 @@
 import { TooManyRequests } from '@tamery/shared/errors/http'
-import { Output } from '@tamery/shared/rpc'
-import type { Handled } from '@tamery/shared/rpc'
 import { Schema } from 'effect'
 import { Rpc, RpcGroup } from 'effect/rpc'
 import { z } from 'zod'
 
 import { Auth, RequestLog } from '../../rpc/middleware'
-import type { revokeSession } from './routers/account/revoke-session'
-import type { sessions } from './routers/account/sessions'
-import type { hasPasskey } from './routers/has-passkey'
-import type { userCount } from './routers/user-count'
 
 export const RevokeSessionPayload = Schema.Struct({ id: Schema.String })
 
@@ -20,20 +14,27 @@ export const HasPasskeyPayload = Schema.Struct({
   ),
 })
 
+export const AccountSession = Schema.Struct({
+  current: Schema.Boolean,
+  id: Schema.String,
+  ipAddress: Schema.NullOr(Schema.String),
+  lastActiveAt: Schema.Date,
+  userAgent: Schema.NullOr(Schema.String),
+})
+
 export const AccountRpcs = RpcGroup.make(
-  Rpc.make('account.revokeSession', {
+  Rpc.make('RevokeSession', {
     payload: RevokeSessionPayload,
-    success: Output<Handled<typeof revokeSession>>(),
   }).middleware(Auth),
-  Rpc.make('account.sessions', {
-    success: Output<Handled<typeof sessions>>(),
+  Rpc.make('ListSessions', {
+    success: Schema.mutable(Schema.Array(AccountSession)),
   }).middleware(Auth),
-  Rpc.make('hasPasskey', {
+  Rpc.make('HasPasskey', {
     error: TooManyRequests,
     payload: HasPasskeyPayload,
-    success: Output<Handled<typeof hasPasskey>>(),
+    success: Schema.Boolean,
   }),
-  Rpc.make('userCount', {
-    success: Output<Handled<typeof userCount>>(),
+  Rpc.make('GetUserCount', {
+    success: Schema.Number,
   })
 ).middleware(RequestLog)

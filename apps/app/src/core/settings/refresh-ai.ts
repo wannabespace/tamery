@@ -9,5 +9,5 @@ export const refreshAi = () =>
       queryKey: rpc.ListAiProviders.key(),
     }),
     queryClient.invalidateQueries({ queryKey: rpc.ai.models.key() }),
-    queryClient.invalidateQueries({ queryKey: rpc.usage.key() }),
+    queryClient.invalidateQueries({ queryKey: rpc.GetUsage.key() }),
   ])

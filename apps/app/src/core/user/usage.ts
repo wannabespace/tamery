@@ -3,10 +3,10 @@ import { rpc } from '~/lib/rpc'
 
 import { permix } from './permissions'
 
-export const usageQueryOptions = rpc.usage.get.queryOptions()
+export const usageQueryOptions = rpc.GetUsage.queryOptions()
 
 export const isCompletionLimitReached = (
-  usage: RpcOutputs['usage']['get'] | null
+  usage: RpcOutputs['GetUsage'] | null
 ) =>
   !!usage?.complete &&
   !permix.check('ai.query.completeUnlimited') &&

@@ -6,9 +6,9 @@ import type StripeClient from 'stripe'
 import { ApiConfig } from '~/platform/config'
 import { Db } from '~/platform/db'
 
-import type { Credits } from '../../../credits'
-import { stripePrices } from '../../../prices'
-import { Subscriptions, tamerySubscriptions } from '../../../subscription'
+import type { Credits } from '../../credits'
+import { stripePrices } from '../../prices'
+import { Subscriptions, tamerySubscriptions } from '../../subscription'
 import { CREDIT_PAYMENT_EVENTS, creditPayments } from './credit-payments'
 import { validateRequest } from './validate'
 

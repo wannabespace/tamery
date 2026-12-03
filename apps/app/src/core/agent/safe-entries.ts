@@ -34,7 +34,7 @@ export const safeEntries = {
     if (names.length === 0) {
       return []
     }
-    const entries = yield* api.account.safeEntries.values({ names })
+    const entries = yield* api.GetSafeEntryValues({ names })
     posthog.capture('safe_entry_used', { entries: names.length })
     return entries
   }),

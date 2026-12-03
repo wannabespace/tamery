@@ -8,8 +8,8 @@ import { Db } from '~/platform/db'
 import { Stripe as StripeService } from '~/platform/stripe'
 
 import { stripeWebhook } from '.'
-import { Credits } from '../../../credits'
-import { Subscriptions } from '../../../subscription'
+import { Credits } from '../../credits'
+import { Subscriptions } from '../../subscription'
 
 const STRIPE_WEBHOOK_SECRET = 'whsec_test'
 
