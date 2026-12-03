@@ -1,6 +1,9 @@
 import type { Permissions } from '@tamery/shared/permissions'
 import { getPermissions } from '@tamery/shared/permissions'
-import { FREE_SHARE_LIMIT_MESSAGE } from '@tamery/shared/usage'
+import {
+  FREE_SHARE_LIMIT_MESSAGE,
+  FREE_WEEKLY_LIMITS,
+} from '@tamery/shared/usage'
 import { Effect } from 'effect'
 import { createPermix } from 'permix'
 import { usePermix } from 'permix/react'
@@ -26,6 +29,7 @@ export const permix = createPermix<Permissions>()
 export const usePermissions = () => usePermix(permix)
 
 const UPGRADE_HINTS: Record<string, string> = {
+  'ai.query.completeUnlimited': `The Free plan includes ${FREE_WEEKLY_LIMITS.complete} AI completions a week. Upgrade to Pro for unlimited suggestions.`,
   'share.create': FREE_SHARE_LIMIT_MESSAGE,
 }
 
