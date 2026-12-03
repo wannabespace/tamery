@@ -55,8 +55,6 @@ const LOGGED_PAYLOADS: ReadonlySet<string> = new Set([
   'workspaces',
 ])
 
-const QUIET_STATUSES: ReadonlySet<number> = new Set([401, 403, 404, 409, 499])
-
 const errorLogData = (error: unknown) => ({
   cause: error instanceof Error ? error.cause : undefined,
   message: error instanceof Error ? error.message : String(error),
@@ -80,7 +78,7 @@ const rpcLog = Effect.gen(function* makeRpcLog() {
   const background = yield* BackgroundWork
   return (status: number, logInfo: Record<string, unknown>) =>
     Effect.andThen(
-      status >= 400 && !QUIET_STATUSES.has(status)
+      status >= 500
         ? background.fork(
             emails.alert({
               service: 'API',
@@ -89,7 +87,7 @@ const rpcLog = Effect.gen(function* makeRpcLog() {
             })
           )
         : Effect.void,
-      (status >= 400 ? Effect.logError : Effect.logInfo)('rpc').pipe(
+      (status >= 500 ? Effect.logError : Effect.logInfo)('rpc').pipe(
         Effect.annotateLogs(logInfo)
       )
     )
