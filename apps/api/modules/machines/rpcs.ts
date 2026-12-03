@@ -7,7 +7,7 @@ import {
 import { ChallengeMismatch } from '@tamery/shared/errors/machines'
 import type { MachineId } from '@tamery/shared/machine'
 import { machineIdSchema, TAMERY_CLOUD } from '@tamery/shared/machine'
-import { withKeepAlive } from '@tamery/shared/rpc'
+import { KeepAlive } from '@tamery/shared/rpc'
 import { Schema } from 'effect'
 import { Rpc, RpcGroup } from 'effect/rpc'
 import { z } from 'zod'
@@ -106,7 +106,7 @@ export const MachinesRpcs = RpcGroup.make(
   Rpc.make('account.challenge.listen', {
     payload: ChallengePayload,
     stream: true,
-    success: withKeepAlive(Schema.Struct({ ready: Schema.Boolean })),
+    success: Schema.Union([Schema.Struct({ ready: Schema.Boolean }), KeepAlive]),
   }),
   Rpc.make('account.challenge.publish', {
     error: NotFound,
@@ -127,7 +127,7 @@ export const MachinesRpcs = RpcGroup.make(
   }).middleware(Auth),
   Rpc.make('connectionMachines.events', {
     stream: true,
-    success: withKeepAlive(SyncChange(ConnectionMachine)),
+    success: Schema.Union([SyncChange(ConnectionMachine), KeepAlive]),
   }).middleware(Auth),
   Rpc.make('connectionMachines.remove', {
     payload: RemovePayload,
@@ -143,7 +143,7 @@ export const MachinesRpcs = RpcGroup.make(
   }).middleware(Auth),
   Rpc.make('machines.events', {
     stream: true,
-    success: withKeepAlive(SyncChange(Machine)),
+    success: Schema.Union([SyncChange(Machine), KeepAlive]),
   }).middleware(Auth),
   Rpc.make('machines.register', {
     error: Conflict,

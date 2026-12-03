@@ -204,7 +204,7 @@ export const UPDATE_REQUIRED_STATUS = 426
 export const UPDATE_REQUIRED_MESSAGE =
   'This version of Tamery is out of date. Update Tamery to continue.'
 
-export const KEEP_ALIVE = '\u0000keep-alive'
+export const KEEP_ALIVE: '\u0000keep-alive' = '\u0000keep-alive'
 
 export const KeepAlive = Schema.Literal(KEEP_ALIVE)
 
@@ -212,18 +212,9 @@ export const KeepAlive = Schema.Literal(KEEP_ALIVE)
 export const keepAlive = <A, E, R>(stream: Stream.Stream<A, E, R>) =>
   Stream.merge(
     stream,
-    Stream.tick(Duration.seconds(15)).pipe(Stream.map(() => KEEP_ALIVE as A)),
+    Stream.tick(Duration.seconds(15)).pipe(Stream.as(KEEP_ALIVE)),
     { haltStrategy: 'left' }
   )
-
-/** WARN(cast): Typed as `chunk` alone, like `keepAlive`'s ticks: `makeRpcClient` drops them before any caller reads the stream. */
-export const withKeepAlive = <S extends Schema.Top>(chunk: S) =>
-  Schema.Union([chunk, Schema.Literal(KEEP_ALIVE)]) as Schema.Codec<
-    S['Type'],
-    S['Encoded'],
-    S['DecodingServices'],
-    S['EncodingServices']
-  >
 
 export const dropKeepAlive = <A, E, R>(stream: Stream.Stream<A, E, R>) =>
   stream.pipe(Stream.filter((item) => item !== KEEP_ALIVE))

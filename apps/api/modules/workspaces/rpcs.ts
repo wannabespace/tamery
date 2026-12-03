@@ -7,7 +7,7 @@ import {
   Unauthorized,
 } from '@tamery/shared/errors/http'
 import { MissingPermission } from '@tamery/shared/errors/permissions'
-import { withKeepAlive } from '@tamery/shared/rpc'
+import { KeepAlive } from '@tamery/shared/rpc'
 import { INVITABLE_ROLES, WORKSPACE_ROLES } from '@tamery/shared/workspace'
 import { Schema } from 'effect'
 import { Rpc, RpcGroup } from 'effect/rpc'
@@ -92,7 +92,7 @@ export const WorkspacesRpcs = RpcGroup.make(
   }).middleware(Permissions),
   Rpc.make('workspaces.events', {
     stream: true,
-    success: withKeepAlive(SyncChange(Workspace)),
+    success: Schema.Union([SyncChange(Workspace), KeepAlive]),
   }).middleware(Auth),
   Rpc.make('workspaces.invitations', {
     error: AuthApiError,

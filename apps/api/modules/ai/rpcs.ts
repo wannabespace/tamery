@@ -1,4 +1,4 @@
-import { Diagnosis } from '@tamery/ai/features'
+import { Diagnosis } from '@tamery/ai/features/diagnosis'
 import { AI_QUERY_LIMITS } from '@tamery/ai/limits'
 import {
   AGENT_FAMILY_NAMES,

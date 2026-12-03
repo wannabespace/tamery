@@ -1,65 +1,97 @@
-import { NodeRedis } from '@effect/platform-node'
-import { redisSubscriber } from '@tamery/ai/redis-subscriber'
-import { runInBackground } from '@tamery/shared/background'
-import { Output } from '@tamery/shared/rpc'
-import { Context, Effect, Layer, Option, Queue, Schema, Stream } from 'effect'
+import {
+  Context,
+  Effect,
+  Layer,
+  Option,
+  PubSub,
+  RcMap,
+  Schema,
+  Stream,
+} from 'effect'
+import { Redis } from 'effect/persistence'
 
-const codec = Schema.toCodecJson(Output<object>())
-const encode = Schema.encodeSync(codec)
-const decode = Schema.decodeUnknownOption(Schema.fromJsonString(codec))
+const Envelope = Schema.Struct({ key: Schema.String, value: Schema.Unknown })
+const decodeEnvelope = Schema.decodeUnknownEffect(
+  Schema.fromJsonString(Envelope)
+)
+const encodeEnvelope = Schema.encodeSync(Schema.fromJsonString(Envelope))
 
 // WARN(race): A subscriber that stops reading keeps only the newest events, so a stalled stream cannot grow memory until it closes.
 const SUBSCRIBER_BUFFER = 1024
 
-const connected = async (client: {
-  isOpen: boolean
-  connect: () => Promise<unknown>
-}) => {
-  if (!client.isOpen) {
-    await client.connect()
-  }
-}
-
 const make = Effect.gen(function* makePublisher() {
-  const { client } = yield* NodeRedis.NodeRedis
-  const subscriber = yield* redisSubscriber
-  return <T extends object>(prefix: string) => ({
-    // WARN(race): Callers never await a publish: a bare rejection exits Bun, and an awaited one hangs the write while Redis is down.
-    publish: (event: string, payload: T) =>
-      runInBackground(
-        connected(client).then(() =>
-          client.publish(`${prefix}${event}`, JSON.stringify(encode(payload)))
-        )
-      ),
-    subscribe: Effect.fn('Publisher.subscribe')(function* subscribe(
-      event: string
-    ) {
-      const channel = `${prefix}${event}`
-      const queue = yield* Queue.sliding<T>(SUBSCRIBER_BUFFER)
-      const context = yield* Effect.context<never>()
-      // WARN(engine): Runs inside the shared Redis subscriber, where a throw would break every other channel's delivery.
-      const listener = (message: string) => {
-        const payload = decode(message)
-        if (Option.isSome(payload)) {
-          Queue.offerUnsafe(queue, payload.value as T)
-          return
-        }
-        Effect.runForkWith(context)(
-          Effect.logError('Unreadable publisher message').pipe(
-            Effect.annotateLogs({ channel })
+  const redis = yield* Redis.Redis
+  // WARN(engine): `Redis.subscribe` opens a connection per call, so each instance holds one per channel and fans its keys out in memory.
+  const hubs = yield* RcMap.make({
+    idleTimeToLive: '1 minute',
+    lookup: Effect.fn('Publisher.hub')(function* hub(channel: string) {
+      const pubsub =
+        yield* PubSub.sliding<typeof Envelope.Type>(SUBSCRIBER_BUFFER)
+      const messages = yield* redis.subscribe(channel)
+      yield* Stream.fromQueue(messages).pipe(
+        Stream.runForEach(({ message }) =>
+          decodeEnvelope(message).pipe(
+            Effect.flatMap((envelope) => PubSub.publish(pubsub, envelope)),
+            Effect.catch((error) =>
+              Effect.logError('Unreadable publisher message', error)
+            )
           )
-        )
-      }
-      yield* Effect.acquireRelease(
-        Effect.promise(async () => {
-          await connected(subscriber)
-          await subscriber.subscribe(channel, listener)
-        }),
-        () => Effect.promise(() => subscriber.unsubscribe(channel, listener))
+        ),
+        Effect.catch((error) =>
+          Effect.logError('Publisher channel closed', error)
+        ),
+        Effect.annotateLogs({ channel }),
+        Effect.forkScoped
       )
-      return Stream.fromQueue(queue)
+      return pubsub
     }),
   })
+
+  return <
+    S extends Schema.Top & {
+      readonly DecodingServices: never
+      readonly EncodingServices: never
+    },
+  >(
+    channel: string,
+    schema: S
+  ) => {
+    const codec = Schema.toCodecJson(schema)
+    const encode = Schema.encodeEffect(codec)
+    const decode = Schema.decodeUnknownOption(codec)
+    return {
+      // WARN(race): Callers never wait on a publish: while Redis is down the client queues commands, so an awaited one hangs the write.
+      publish: (key: string, value: S['Type']) =>
+        encode(value).pipe(
+          Effect.flatMap((encoded) =>
+            redis.send(
+              'PUBLISH',
+              channel,
+              encodeEnvelope({ key, value: encoded })
+            )
+          ),
+          Effect.catchCause((cause) =>
+            Effect.logError('Publish failed', cause)
+          ),
+          Effect.annotateLogs({ channel }),
+          Effect.forkDetach,
+          Effect.asVoid
+        ),
+      subscribe: (key: string): Stream.Stream<S['Type']> =>
+        Stream.unwrap(
+          RcMap.get(hubs, channel).pipe(
+            Effect.map((pubsub) =>
+              Stream.fromPubSub(pubsub).pipe(
+                Stream.filter((envelope) => envelope.key === key),
+                Stream.map((envelope) => decode(envelope.value)),
+                Stream.filter(Option.isSome),
+                Stream.map((value) => value.value)
+              )
+            )
+          )
+        ),
+    }
+  }
 })
 
 export class Publisher extends Context.Service<
@@ -67,4 +99,14 @@ export class Publisher extends Context.Service<
   Effect.Success<typeof make>
 >()('platform/Publisher') {
   static readonly layer = Layer.effect(this, make)
+
+  static readonly channel = <
+    S extends Schema.Top & {
+      readonly DecodingServices: never
+      readonly EncodingServices: never
+    },
+  >(
+    channel: string,
+    schema: S
+  ) => Publisher.pipe(Effect.map((publisher) => publisher(channel, schema)))
 }

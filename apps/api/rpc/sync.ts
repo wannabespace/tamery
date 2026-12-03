@@ -1,29 +1,35 @@
 import { keepAlive } from '@tamery/shared/rpc'
 import { and, eq, getColumns } from 'drizzle-orm'
 import type { AnyPgColumn, PgTable } from 'drizzle-orm/pg-core'
-import type { Scope } from 'effect'
-import { Effect, Stream } from 'effect'
-import type { z } from 'zod'
+import { Effect, Schema, Stream } from 'effect'
 
 import { Db } from '~/platform/db'
 
 import { CurrentSession } from './context'
+import { SyncChange } from './schemas'
 import type { SyncPayload } from './schemas'
 import { idIn, syncDiff } from './sync-diff'
 
 export { idIn, syncDiff } from './sync-diff'
-export { createSyncOutputSchema, createSyncPublisher } from './sync-publisher'
 
 export const createSync = <
-  O extends z.ZodType<{ type: 'insert' | 'update' | 'delete' }[]>,
+  S extends Schema.Top & {
+    readonly DecodingServices: never
+    readonly Type: { readonly id: string }
+  },
 >(
-  output: O,
+  row: S,
   queries: (
     db: Db['Service'],
     userId: string
-  ) => Parameters<typeof syncDiff<{ id: string }, never, never>>[0]['queries']
-) =>
-  Effect.fn('sync')(function* syncHandler(input: typeof SyncPayload.Type) {
+  ) => Parameters<typeof syncDiff<S['Type'], never, never>>[0]['queries']
+) => {
+  const strip = Schema.decodeUnknownEffect(
+    Schema.toType(Schema.Array(SyncChange(row)))
+  )
+  return Effect.fn('sync')(function* syncHandler(
+    input: typeof SyncPayload.Type
+  ) {
     const db = yield* Db
     const { user } = yield* CurrentSession
     const { updatedItems, newItems, missingIds } = yield* syncDiff({
@@ -32,24 +38,26 @@ export const createSync = <
     })
 
     // WARN(security): Parsing strips every column the schema does not list, a second guard after the query's own columns.
-    return yield* Effect.sync(() =>
-      output.parse([
-        ...updatedItems.map((value) => ({ type: 'update', value })),
-        ...newItems.map((value) => ({ type: 'insert', value })),
-        ...missingIds.map((key) => ({ key, type: 'delete' })),
-      ])
-    )
+    return yield* strip([
+      ...updatedItems.map((value) => ({ type: 'update', value })),
+      ...newItems.map((value) => ({ type: 'insert', value })),
+      ...missingIds.map((key) => ({ key, type: 'delete' })),
+    ]).pipe(Effect.orDie)
   })
+}
 
 export const createUserScopedSync = <
-  O extends z.ZodType<{ type: 'insert' | 'update' | 'delete' }[]>,
+  S extends Schema.Top & {
+    readonly DecodingServices: never
+    readonly Type: { readonly id: string }
+  },
 >(
   table: PgTable &
     Record<'id' | 'userId', AnyPgColumn<{ data: string; notNull: true }>> &
     Record<'updatedAt', AnyPgColumn<{ data: Date; notNull: true }>>,
-  output: O
+  row: S
 ) =>
-  createSync(output, (db, userId) => {
+  createSync(row, (db, userId) => {
     const ownRows = eq(table.userId, userId)
     return {
       rows: (ids) =>
@@ -65,13 +73,9 @@ export const createUserScopedSync = <
   })
 
 export const createEvents =
-  <T, R>(
-    publisher: Effect.Effect<
-      {
-        subscribe: (
-          event: string
-        ) => Effect.Effect<Stream.Stream<T>, never, Scope.Scope>
-      },
+  <A, R>(
+    channel: Effect.Effect<
+      { subscribe: (key: string) => Stream.Stream<A> },
       never,
       R
     >
@@ -79,8 +83,8 @@ export const createEvents =
   () =>
     Stream.unwrap(
       Effect.gen(function* eventsHandler() {
-        const events = yield* publisher
+        const events = yield* channel
         const { user } = yield* CurrentSession
-        return keepAlive(yield* events.subscribe(user.id))
+        return keepAlive(events.subscribe(user.id))
       })
     )
