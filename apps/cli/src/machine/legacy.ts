@@ -10,7 +10,6 @@ import { SSH_TUNNEL_ERROR } from '@tamery/connection/ssh/params'
 import { QueryPayloads } from '@tamery/query-proxy/rpcs'
 import { base64ToBytes, bytesToBase64 } from '@tamery/shared/base64'
 import { Dialect } from '@tamery/shared/enums/connection-type'
-import { MachineHostKey } from '@tamery/shared/errors/machine'
 import {
   machineHostKey,
   machineNeedsSecrets,
@@ -26,11 +25,12 @@ import type { RpcGroup } from 'effect/rpc'
 import { BrowserId } from './middleware'
 import { pairings } from './pairings'
 import {
-  HelloPayload,
-  KeepPasswordPayload,
+  GreetMachine,
+  KeepFoundPassword,
   MachineRpcs,
-  PairPayload,
-  SaveSecretsPayload,
+  PairBrowser,
+  SaveSecrets,
+  TrustHostKey,
 } from './rpcs'
 
 const pairErrors = {
@@ -210,7 +210,7 @@ const legacyRouter = {
     }),
     keepPassword: authed
       .errors({ NOT_FOUND: queryErrors.NOT_FOUND })
-      .input(KeepPasswordPayload)
+      .input(KeepFoundPassword.payloadSchema)
       .effect(function* keepPassword({ context, input }) {
         const handler = yield* MachineRpcs.accessHandler('KeepFoundPassword')
         return yield* handler(input, legacyCall(context)).pipe(
@@ -227,7 +227,10 @@ const legacyRouter = {
     }),
   },
   machine: {
-    hello: base.input(HelloPayload).effect(function* hello({ context, input }) {
+    hello: base.input(GreetMachine.payloadSchema).effect(function* hello({
+      context,
+      input,
+    }) {
       const handler = yield* MachineRpcs.accessHandler('GreetMachine')
       return yield* handler(input, legacyCall(context)).pipe(
         Effect.mapError(toLegacyError)
@@ -235,7 +238,7 @@ const legacyRouter = {
     }),
     pair: base
       .errors(pairErrors)
-      .input(PairPayload)
+      .input(PairBrowser.payloadSchema)
       .effect(function* pair({ context, input }) {
         const handler = yield* MachineRpcs.accessHandler('PairBrowser')
         return yield* handler(input, legacyCall(context)).pipe(
@@ -244,22 +247,21 @@ const legacyRouter = {
       }),
     saveSecrets: authed
       .errors({ NOT_FOUND: queryErrors.NOT_FOUND })
-      .input(SaveSecretsPayload)
+      .input(SaveSecrets.payloadSchema)
       .effect(function* saveSecrets({ context, input }) {
         const handler = yield* MachineRpcs.accessHandler('SaveSecrets')
         return yield* handler(input, legacyCall(context)).pipe(
           Effect.mapError(toLegacyError)
         )
       }),
-    trustHostKey: authed.input(MachineHostKey).effect(function* trustHostKey({
-      context,
-      input,
-    }) {
-      const handler = yield* MachineRpcs.accessHandler('TrustHostKey')
-      return yield* handler(input, legacyCall(context)).pipe(
-        Effect.mapError(toLegacyError)
-      )
-    }),
+    trustHostKey: authed
+      .input(TrustHostKey.payloadSchema)
+      .effect(function* trustHostKey({ context, input }) {
+        const handler = yield* MachineRpcs.accessHandler('TrustHostKey')
+        return yield* handler(input, legacyCall(context)).pipe(
+          Effect.mapError(toLegacyError)
+        )
+      }),
     unpair: authed.effect(function* unpair({ context }) {
       const handler = yield* MachineRpcs.accessHandler('UnpairBrowser')
       return yield* handler(undefined, legacyCall(context)).pipe(
