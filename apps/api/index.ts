@@ -119,8 +119,10 @@ const app = new Hono<{
 
     await next()
   })
-  .post(RPC_PATH, (c) =>
-    isCurrentProtocol(c.req.raw) ? rpc.handler(c.req.raw) : updateRequired()
+  .post(RPC_PATH, async (c) =>
+    isCurrentProtocol(c.req.raw)
+      ? await rpc.handler(c.req.raw)
+      : updateRequired()
   )
   .all('/rpc/*', handleLegacyRpc)
   .route('/attachments', attachmentsRouter)

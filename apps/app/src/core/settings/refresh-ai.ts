@@ -6,7 +6,7 @@ export const AI_PROVIDERS_SCOPE = { id: 'ai-providers' }
 export const refreshAi = () =>
   Promise.all([
     queryClient.invalidateQueries({
-      queryKey: rpc.account.aiProviders.key(),
+      queryKey: rpc.ListAiProviders.key(),
     }),
     queryClient.invalidateQueries({ queryKey: rpc.ai.models.key() }),
     queryClient.invalidateQueries({ queryKey: rpc.usage.key() }),

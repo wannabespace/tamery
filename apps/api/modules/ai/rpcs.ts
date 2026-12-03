@@ -32,6 +32,7 @@ import {
   Auth,
   PaidAi,
   Permissions,
+  RateLimit,
   RequestLog,
   RequiredPermission,
 } from '../../rpc/middleware'
@@ -203,7 +204,7 @@ export const Filters = Schema.Struct({
 })
 
 export const AiRpcs = RpcGroup.make(
-  Rpc.make('account.aiProviders.add', {
+  Rpc.make('AddAiProvider', {
     error: Schema.Union([
       AiEndpointRejected,
       AiKeyRefused,
@@ -213,27 +214,27 @@ export const AiRpcs = RpcGroup.make(
     ]),
     payload: AiProvidersAddPayload,
   }).middleware(Auth),
-  Rpc.make('account.aiProviders.list', {
+  Rpc.make('ListAiProviders', {
     success: Schema.mutable(Schema.Array(AiProvider)),
   }).middleware(Permissions),
-  Rpc.make('account.aiProviders.recordAgentFailure', {
+  Rpc.make('RecordAgentFailure', {
     payload: AiProvidersRecordAgentFailurePayload,
   }).middleware(Auth),
-  Rpc.make('account.aiProviders.remove', {
+  Rpc.make('RemoveAiProvider', {
     payload: AiProvidersIdPayload,
   }).middleware(Auth),
-  Rpc.make('account.aiProviders.reorder', {
+  Rpc.make('ReorderAiProviders', {
     error: AiProvidersChanged,
     payload: AiProvidersReorderPayload,
   }).middleware(Auth),
-  Rpc.make('account.aiProviders.setEnabled', {
+  Rpc.make('SetAiProviderEnabled', {
     payload: AiProvidersSetEnabledPayload,
   }).middleware(Auth),
-  Rpc.make('account.aiUsage', {
+  Rpc.make('GetAiUsage', {
     payload: AiUsagePayload,
     success: Schema.mutable(Schema.Array(AiUsageMonth)),
   }).middleware(Auth),
-  Rpc.make('ai.completeQuery', {
+  Rpc.make('CompleteQuery', {
     error: Schema.Union([
       AiBudgetSpent,
       AiRequestFailed,
@@ -243,13 +244,19 @@ export const AiRpcs = RpcGroup.make(
     ]),
     payload: CompleteQueryPayload,
     success: Schema.String,
-  }).middleware(Permissions),
-  Rpc.make('ai.diagnoseConnection', {
+  })
+    .middleware(Permissions)
+    .annotate(RateLimit, {
+      key: 'ai-complete-query',
+      limit: 1200,
+      window: '1 hour',
+    }),
+  Rpc.make('DiagnoseConnection', {
     error: Schema.Union([AiRequestFailed, TooManyRequests]),
     payload: DiagnoseConnectionPayload,
     success: Diagnosis,
   }).middleware(Auth),
-  Rpc.make('ai.filters', {
+  Rpc.make('GenerateFilters', {
     error: Schema.Union([
       AiBudgetSpent,
       AiRequestFailed,
@@ -259,9 +266,11 @@ export const AiRpcs = RpcGroup.make(
     ]),
     payload: FiltersPayload,
     success: Filters,
-  }).middleware(Permissions),
+  })
+    .middleware(Permissions)
+    .annotate(RateLimit, { key: 'ai-filters', limit: 100, window: '1 hour' }),
   // WARN(contract): `Permissions`, not `AiPermissions`: these run Tamery's own query model, so Tamery always pays and a user's provider never does.
-  Rpc.make('ai.fixQuery', {
+  Rpc.make('FixQuery', {
     error: AiRequestFailed,
     payload: FixQueryPayload,
     success: Schema.String,
@@ -269,7 +278,7 @@ export const AiRpcs = RpcGroup.make(
     .middleware(PaidAi)
     .middleware(Permissions)
     .annotate(RequiredPermission, 'ai.query.use'),
-  Rpc.make('ai.updateQuery', {
+  Rpc.make('UpdateQuery', {
     error: AiRequestFailed,
     payload: UpdateQueryPayload,
     success: Schema.String,

@@ -63,7 +63,7 @@ export const addAgent = Effect.fn(function* addAgent(
     return agents
   }
   yield* Effect.promise(() =>
-    rpc.account.aiProviders.add.call({
+    rpc.AddAiProvider.call({
       agentId: added.id,
       family,
       kind: 'agent',

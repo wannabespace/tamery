@@ -1,9 +1,13 @@
 import { AI_QUERY_LIMITS } from '@tamery/ai/limits'
 import { Effect, Schema } from 'effect'
 
-import { updateQuery as handler } from '~/modules/ai/routers/ai/update-query'
-import { UpdateQueryPayload } from '~/modules/ai/rpcs'
-import { orpc, paidAiMiddleware, permissionsMiddleware } from '~/orpc'
+import { AiRpcs, UpdateQueryPayload } from '~/modules/ai/rpcs'
+import {
+  legacyCall,
+  paidAiMiddleware,
+  permissionsMiddleware,
+  orpc,
+} from '~/orpc'
 import { requirePermissionMiddleware } from '~/orpc/permissions'
 import { Payer } from '~/rpc/context'
 
@@ -29,6 +33,7 @@ export const updateQuery = orpc
   )
   .use(paidAiMiddleware)
   .effect(function* updateQueryHandler({ context, input }) {
+    const handler = yield* AiRpcs.accessHandler('UpdateQuery')
     const images = yield* Effect.promise(() =>
       Promise.all(
         input.images.map(async (image) => ({
@@ -37,7 +42,7 @@ export const updateQuery = orpc
         }))
       )
     )
-    return yield* handler({ ...input, images }).pipe(
+    return yield* handler({ ...input, images }, legacyCall).pipe(
       Effect.provideService(Payer, context.payer)
     )
   })

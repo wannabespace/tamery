@@ -213,8 +213,8 @@ export const useAiEdit = ({
     close()
     editorRef.current?.focus()
     return request(range, { error, kind: 'fixing' }, (input) =>
-      api.ai
-        .fixQuery({ ...input, error: error.slice(0, AI_QUERY_LIMITS.error) })
+      api
+        .FixQuery({ ...input, error: error.slice(0, AI_QUERY_LIMITS.error) })
         .pipe(Effect.provideService(SilentFailures, true))
     )
   }
@@ -240,7 +240,7 @@ export const useAiEdit = ({
           )
         ).pipe(
           Effect.andThen((data) =>
-            api.ai.updateQuery({
+            api.UpdateQuery({
               ...input,
               images: data,
               prompt: prompt.slice(0, AI_QUERY_LIMITS.prompt),

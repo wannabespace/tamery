@@ -1,10 +1,10 @@
-import { recordAgentFailure as handler } from '~/modules/ai/routers/account/ai-providers/record-agent-failure'
-import { AiProvidersRecordAgentFailurePayload } from '~/modules/ai/rpcs'
-import { authMiddleware, orpc } from '~/orpc'
+import { AiRpcs, AiProvidersRecordAgentFailurePayload } from '~/modules/ai/rpcs'
+import { authMiddleware, legacyCall, orpc } from '~/orpc'
 
 export const recordAgentFailure = orpc
   .use(authMiddleware)
   .input(AiProvidersRecordAgentFailurePayload)
   .effect(function* recordAgentFailureHandler({ input }) {
-    return yield* handler(input)
+    const handler = yield* AiRpcs.accessHandler('RecordAgentFailure')
+    return yield* handler(input, legacyCall)
   })

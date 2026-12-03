@@ -55,7 +55,7 @@ export const AiKeyForm = ({
   const isEndpoint = kind === 'endpoint'
   const name = isEndpoint ? CUSTOM_ENDPOINT : AI_KEY_PROVIDERS[kind]
   const { error, isPending, mutate } = useMutation({
-    ...rpc.account.aiProviders.add.mutationOptions({
+    ...rpc.AddAiProvider.mutationOptions({
       context: { silent: true },
     }),
     meta: { event: 'ai_provider_added', properties: { kind } },

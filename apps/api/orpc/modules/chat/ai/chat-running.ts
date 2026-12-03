@@ -3,7 +3,7 @@ import { Schema } from 'effect'
 
 import { ChatSession } from '~/modules/chat/session'
 import { aiPermissionsMiddleware, orpc } from '~/orpc'
-import { requirePermission } from '~/orpc/permissions'
+import { requirePermission } from '~/rpc/permissions'
 
 export const chatRunning = orpc
   .use(aiPermissionsMiddleware)

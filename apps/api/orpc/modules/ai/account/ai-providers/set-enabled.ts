@@ -1,10 +1,10 @@
-import { setEnabled as handler } from '~/modules/ai/routers/account/ai-providers/set-enabled'
-import { AiProvidersSetEnabledPayload } from '~/modules/ai/rpcs'
-import { authMiddleware, orpc } from '~/orpc'
+import { AiRpcs, AiProvidersSetEnabledPayload } from '~/modules/ai/rpcs'
+import { authMiddleware, legacyCall, orpc } from '~/orpc'
 
 export const setEnabled = orpc
   .use(authMiddleware)
   .input(AiProvidersSetEnabledPayload)
   .effect(function* setEnabledHandler({ input }) {
-    return yield* handler(input)
+    const handler = yield* AiRpcs.accessHandler('SetAiProviderEnabled')
+    return yield* handler(input, legacyCall)
   })

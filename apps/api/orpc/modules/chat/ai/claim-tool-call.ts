@@ -5,7 +5,7 @@ import { Schema } from 'effect'
 import { ChatPersist } from '~/modules/chat/persist'
 import { ChatSession } from '~/modules/chat/session'
 import { aiPermissionsMiddleware, orpc } from '~/orpc'
-import { requirePermission } from '~/orpc/permissions'
+import { requirePermission } from '~/rpc/permissions'
 
 export const claimToolCall = orpc
   .use(aiPermissionsMiddleware)

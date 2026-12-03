@@ -4,8 +4,8 @@ import { Effect, Schema } from 'effect'
 
 import { ChatPersist } from '~/modules/chat/persist'
 import { aiPermissionsMiddleware, orpc } from '~/orpc'
-import { requirePermission } from '~/orpc/permissions'
 import { Db } from '~/platform/db'
+import { requirePermission } from '~/rpc/permissions'
 
 export const update = orpc
   .use(aiPermissionsMiddleware)

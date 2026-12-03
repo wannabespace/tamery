@@ -77,7 +77,7 @@ export const ProviderRow = ({
   const [isConfirming, setIsConfirming] = useState(false)
   const event = { properties: { kind: provider.kind } }
   const remove = useMutation({
-    ...rpc.account.aiProviders.remove.mutationOptions(),
+    ...rpc.RemoveAiProvider.mutationOptions(),
     meta: { event: 'ai_provider_removed', ...event },
     scope: AI_PROVIDERS_SCOPE,
     onSuccess: async () => {
@@ -96,7 +96,7 @@ export const ProviderRow = ({
     },
   })
   const toggle = useMutation({
-    ...rpc.account.aiProviders.setEnabled.mutationOptions(),
+    ...rpc.SetAiProviderEnabled.mutationOptions(),
     meta: { event: 'ai_provider_toggled', ...event },
     scope: AI_PROVIDERS_SCOPE,
     onSuccess: refreshAi,

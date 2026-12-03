@@ -6,10 +6,9 @@ import { useIsSignedIn } from '~/lib/auth'
 import type { RpcOutputs } from '~/lib/rpc'
 import { rpc } from '~/lib/rpc'
 
-export type AiProvider = RpcOutputs['account']['aiProviders']['list'][number]
+export type AiProvider = RpcOutputs['ListAiProviders'][number]
 
-export const aiProvidersQueryOptions =
-  rpc.account.aiProviders.list.queryOptions()
+export const aiProvidersQueryOptions = rpc.ListAiProviders.queryOptions()
 
 export const hasOwnAiProvider = (providers: AiProvider[]) =>
   providers.some(({ enabled, kind }) => enabled && kind !== 'tamery')

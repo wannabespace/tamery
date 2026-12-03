@@ -11,7 +11,9 @@ import type { Permissions } from '@tamery/shared/permissions'
 import { getPermissions } from '@tamery/shared/permissions'
 import { isAPIError } from 'better-auth/api'
 import { Duration, Context as EffectContext, Effect } from 'effect'
+import { Headers } from 'effect/http'
 import { RateLimiter } from 'effect/persistence'
+import { Rpc, RpcMessage } from 'effect/rpc'
 import { createPermix } from 'permix'
 
 import { auth } from '~/lib/auth'
@@ -19,11 +21,19 @@ import { SessionActivity } from '~/lib/session-activity'
 import { AiProviders, Credits, Subscriptions } from '~/modules/billing'
 import type { AiPayer, AiProviderRow, Subscription } from '~/modules/billing'
 import type { Context } from '~/orpc/context'
-import { permissions } from '~/orpc/permissions'
 import type { router } from '~/orpc/routers'
 import { AiAccess, CurrentSession, MaybeSession } from '~/rpc/context'
+import { permissions } from '~/rpc/permissions'
 
 export const orpc = os.$context<Context>()
+
+/** Call options for `RpcGroup.accessHandler`: a legacy call has no Effect RPC client, request id or span. */
+export const legacyCall = {
+  client: new Rpc.ServerClient(0),
+  headers: Headers.empty,
+  remoteParentSpan: undefined,
+  requestId: RpcMessage.RequestId(0),
+}
 
 type AuthErrorCode = keyof typeof auth.$ERROR_CODES
 

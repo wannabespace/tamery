@@ -6,8 +6,8 @@ import { z } from 'zod'
 
 import { chatsPublisher } from '~/modules/chat/publishers'
 import { aiPermissionsMiddleware, orpc } from '~/orpc'
-import { requirePermission } from '~/orpc/permissions'
 import { Db } from '~/platform/db'
+import { requirePermission } from '~/rpc/permissions'
 
 export const update = orpc
   .use(aiPermissionsMiddleware)

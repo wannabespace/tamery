@@ -55,7 +55,7 @@ export const AiUsage = () => {
     isPlaceholderData,
     refetch,
   } = useQuery(
-    rpc.account.aiUsage.queryOptions({
+    rpc.GetAiUsage.queryOptions({
       input: { from: range?.from, to: range?.to && endOfDay(range.to) },
     })
   )

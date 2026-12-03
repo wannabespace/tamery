@@ -5,8 +5,8 @@ import { beforeEach, expect, mock, test } from 'bun:test'
 import { call, os } from '@orpc/server'
 import { Context, Effect, Layer, ManagedRuntime } from 'effect'
 
-import { permissions } from '~/orpc/permissions'
 import { Db } from '~/platform/db'
+import { permissions } from '~/rpc/permissions'
 
 const passThrough = os.middleware(({ next }) => next())
 mock.module('~/orpc', () => ({

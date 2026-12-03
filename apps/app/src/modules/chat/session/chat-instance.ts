@@ -271,8 +271,8 @@ export const getChatInstance = memoize(
                       failedProviders,
                       fallBack: (failure, failed) =>
                         provider.id === chatProviderPinsValue.get()[data.chatId]
-                          ? api.account.aiProviders
-                              .recordAgentFailure({
+                          ? api
+                              .RecordAgentFailure({
                                 id: provider.id,
                                 startedAt,
                                 status: failed.status,

@@ -12,9 +12,9 @@ import { Attachments } from '~/modules/chat/attachments'
 import { ChatPersist } from '~/modules/chat/persist'
 import { ChatSession } from '~/modules/chat/session'
 import { ChatTurn } from '~/modules/chat/turn'
-import { permissions } from '~/orpc/permissions'
 import { BackgroundWork } from '~/platform/background'
 import { Db } from '~/platform/db'
+import { permissions } from '~/rpc/permissions'
 
 const anyPayer = { name: 'any' }
 mock.module('~/orpc', () => ({

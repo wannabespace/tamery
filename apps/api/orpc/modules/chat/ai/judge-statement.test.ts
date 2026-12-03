@@ -5,7 +5,7 @@ import { beforeEach, expect, mock, test } from 'bun:test'
 import { call, os } from '@orpc/server'
 import { Context, Effect, Layer, ManagedRuntime, Option } from 'effect'
 
-import { permissions } from '~/orpc/permissions'
+import { permissions } from '~/rpc/permissions'
 
 const judge = mock(() => Effect.succeed({ approve: true }))
 const ChatStream = Context.Service<never, never>()('ai/ChatStream')

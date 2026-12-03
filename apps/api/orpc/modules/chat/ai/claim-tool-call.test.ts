@@ -5,7 +5,7 @@ import { expect, mock, test } from 'bun:test'
 import { call, os } from '@orpc/server'
 import { Context, Effect, Layer, ManagedRuntime } from 'effect'
 
-import { permissions } from '~/orpc/permissions'
+import { permissions } from '~/rpc/permissions'
 
 const ChatStream = Context.Service<never, never>()('ai/ChatStream')
 const ChatPersist = Context.Service<never, never>()('chat/ChatPersist')

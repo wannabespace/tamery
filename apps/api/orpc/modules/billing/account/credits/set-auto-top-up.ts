@@ -3,7 +3,7 @@ import { Effect, Schema } from 'effect'
 
 import { Credits } from '~/modules/billing/credits'
 import { orpc, permissionsMiddleware } from '~/orpc'
-import { permissions } from '~/orpc/permissions'
+import { permissions } from '~/rpc/permissions'
 
 import { topUpAmount } from './amount'
 

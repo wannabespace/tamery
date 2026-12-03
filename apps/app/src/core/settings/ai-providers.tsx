@@ -68,7 +68,7 @@ export const ProvidersSettings = () => {
     model: string | null
   } | null>(null)
   const reorder = useMutation({
-    ...rpc.account.aiProviders.reorder.mutationOptions(),
+    ...rpc.ReorderAiProviders.mutationOptions(),
     meta: { event: 'ai_providers_reordered' },
     onMutate: async ({ ids }) => {
       await queryClient.cancelQueries({
@@ -86,7 +86,7 @@ export const ProvidersSettings = () => {
   const link = useMutation({
     meta: { event: 'acp_agent_linked' },
     mutationFn: ({ args, command, id, name }: (typeof agents)[number]) =>
-      rpc.account.aiProviders.add.call({
+      rpc.AddAiProvider.call({
         agentId: id,
         family: getAgentFamily([command, ...args]),
         kind: 'agent',

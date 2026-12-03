@@ -1,8 +1,9 @@
-import { list as handler } from '~/modules/ai/routers/account/ai-providers/list'
-import { permissionsMiddleware, orpc } from '~/orpc'
+import { AiRpcs } from '~/modules/ai/rpcs'
+import { legacyCall, orpc, permissionsMiddleware } from '~/orpc'
 
 export const list = orpc
   .use(permissionsMiddleware)
   .effect(function* listHandler() {
-    return yield* handler()
+    const handler = yield* AiRpcs.accessHandler('ListAiProviders')
+    return yield* handler(undefined, legacyCall)
   })

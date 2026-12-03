@@ -1,10 +1,10 @@
-import { reorder as handler } from '~/modules/ai/routers/account/ai-providers/reorder'
-import { AiProvidersReorderPayload } from '~/modules/ai/rpcs'
-import { authMiddleware, orpc } from '~/orpc'
+import { AiRpcs, AiProvidersReorderPayload } from '~/modules/ai/rpcs'
+import { authMiddleware, legacyCall, orpc } from '~/orpc'
 
 export const reorder = orpc
   .use(authMiddleware)
   .input(AiProvidersReorderPayload)
   .effect(function* reorderHandler({ input }) {
-    return yield* handler(input)
+    const handler = yield* AiRpcs.accessHandler('ReorderAiProviders')
+    return yield* handler(input, legacyCall)
   })

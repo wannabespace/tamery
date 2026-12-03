@@ -9,8 +9,8 @@ import { Effect, Layer, ManagedRuntime } from 'effect'
 import { AiProviders } from '~/modules/billing'
 import { ChatSession } from '~/modules/chat/session'
 import { ChatTurn } from '~/modules/chat/turn'
-import { permissions } from '~/orpc/permissions'
 import { Db } from '~/platform/db'
+import { permissions } from '~/rpc/permissions'
 
 const passThrough = os.middleware(({ next }) => next())
 mock.module('~/orpc', () => ({

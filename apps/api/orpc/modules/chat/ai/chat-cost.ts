@@ -3,8 +3,8 @@ import { and, eq, or, sum } from 'drizzle-orm'
 import { Schema } from 'effect'
 
 import { aiPermissionsMiddleware, orpc } from '~/orpc'
-import { requirePermission } from '~/orpc/permissions'
 import { Db } from '~/platform/db'
+import { requirePermission } from '~/rpc/permissions'
 
 export const chatCost = orpc
   .use(aiPermissionsMiddleware)

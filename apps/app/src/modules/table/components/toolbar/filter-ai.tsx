@@ -101,7 +101,7 @@ export const useFilterAi = ({
       sent: Pick<ReturnType<typeof store.get>, 'filters' | 'orderBy'>
     }) => {
       requestRef.current = new AbortController()
-      return rpc.ai.filters.call(
+      return rpc.GenerateFilters.call(
         {
           context: await runtime.runPromise(
             schemaNotes.inContext(context, connectionResource.id)

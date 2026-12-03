@@ -1,10 +1,23 @@
-import { completeQuery as handler } from '~/modules/ai/routers/ai/complete-query'
-import { CompleteQueryPayload } from '~/modules/ai/rpcs'
-import { permissionsMiddleware, orpc } from '~/orpc'
+import { AiRpcs, CompleteQueryPayload } from '~/modules/ai/rpcs'
+import {
+  legacyCall,
+  orpc,
+  permissionsMiddleware,
+  rateLimitMiddleware,
+} from '~/orpc'
 
 export const completeQuery = orpc
   .use(permissionsMiddleware)
+  .use(
+    rateLimitMiddleware({
+      key: (context) => context.user.id,
+      limit: 1200,
+      prefix: 'ai-complete-query:',
+      window: '1 hour',
+    })
+  )
   .input(CompleteQueryPayload)
   .effect(function* completeQueryHandler({ input }) {
-    return yield* handler(input)
+    const handler = yield* AiRpcs.accessHandler('CompleteQuery')
+    return yield* handler(input, legacyCall)
   })

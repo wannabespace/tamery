@@ -121,8 +121,8 @@ const querySourceFor = (
       runtime.runPromise(
         schemaNotes.inContext(input.context, connectionResource.id).pipe(
           Effect.andThen((context) =>
-            api.ai
-              .completeQuery({ ...input, context, type: connectionType })
+            api
+              .CompleteQuery({ ...input, context, type: connectionType })
               .pipe(Effect.provideService(SilentFailures, true))
           ),
           Effect.tapError((failure) => {

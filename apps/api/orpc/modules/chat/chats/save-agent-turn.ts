@@ -9,8 +9,8 @@ import { FailedAgents, namedAgents } from '~/modules/chat/failed-agents'
 import { ChatPersist } from '~/modules/chat/persist'
 import { ChatSession } from '~/modules/chat/session'
 import { aiPermissionsMiddleware, orpc } from '~/orpc'
-import { requirePermission } from '~/orpc/permissions'
 import { Db } from '~/platform/db'
+import { requirePermission } from '~/rpc/permissions'
 
 type PartType = AppUIMessage['parts'][number]['type']
 

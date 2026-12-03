@@ -2,7 +2,7 @@ import { Schema } from 'effect'
 
 import { Workspaces } from '~/modules/workspaces/workspaces'
 import { orpc, permissionsMiddleware } from '~/orpc'
-import { requirePermission } from '~/orpc/permissions'
+import { requirePermission } from '~/rpc/permissions'
 
 import { publisher } from './events'
 
