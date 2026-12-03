@@ -1,12 +1,12 @@
 import { base64ToBytes } from '@tamery/shared/base64'
 import { Predicate } from 'effect'
 
-import { AiAttachmentPayload, ChatRpcs } from '~/modules/chat/rpcs'
+import { ChatRpcs, GetChatAttachment } from '~/modules/chat/rpcs'
 import { authMiddleware, legacyCall, orpc } from '~/orpc'
 
 export const attachment = orpc
   .use(authMiddleware)
-  .input(AiAttachmentPayload)
+  .input(GetChatAttachment.payloadSchema)
   .effect(function* attachmentHandler({ input }) {
     const handler = yield* ChatRpcs.accessHandler('GetChatAttachment')
     const base64 = yield* handler(input, legacyCall)

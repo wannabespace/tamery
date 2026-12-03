@@ -8,13 +8,11 @@ const saved: unknown[] = []
 let saveFails = false
 mock.module('~/lib/api', () => ({
   api: {
-    chats: {
-      saveAgentTurn: (input: unknown) =>
-        Effect.suspend(() => {
-          saved.push(input)
-          return saveFails ? Effect.fail(new Error('offline')) : Effect.void
-        }),
-    },
+    SaveAgentTurn: (input: unknown) =>
+      Effect.suspend(() => {
+        saved.push(input)
+        return saveFails ? Effect.fail(new Error('offline')) : Effect.void
+      }),
   },
 }))
 mock.module('~/lib/posthog', () => ({ posthog: { capture: () => {} } }))

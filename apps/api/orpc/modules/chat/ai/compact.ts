@@ -1,6 +1,6 @@
 import { Effect } from 'effect'
 
-import { ChatPayload, ChatRpcs } from '~/modules/chat/rpcs'
+import { ChatRpcs, CompactChat } from '~/modules/chat/rpcs'
 import {
   aiPermissionsMiddleware,
   legacyCall,
@@ -14,7 +14,7 @@ export const compact = orpc
   .use(aiPermissionsMiddleware)
   .use(requirePermissionMiddleware('ai.chat.use'))
   .use(paidAiMiddleware)
-  .input(ChatPayload)
+  .input(CompactChat.payloadSchema)
   .effect(function* compactHandler({ context, input }) {
     const handler = yield* ChatRpcs.accessHandler('CompactChat')
     return yield* handler(input, legacyCall).pipe(

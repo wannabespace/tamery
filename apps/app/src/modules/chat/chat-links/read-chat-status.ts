@@ -43,8 +43,8 @@ export const readChatStatus = Effect.fn(function* readChatStatus(
   const running =
     instance.status === 'submitted' ||
     instance.status === 'streaming' ||
-    (yield* api.ai
-      .chatRunning({ chatId: chat.id })
+    (yield* api
+      .IsChatRunning({ chatId: chat.id })
       .pipe(Effect.provideService(SilentFailures, true)))
   return getChatStatus({
     errored: instance.status === 'error',

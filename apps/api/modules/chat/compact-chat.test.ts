@@ -2,13 +2,7 @@ import { expect, mock, test } from 'bun:test'
 
 import { ProviderFailure } from '@tamery/ai/errors'
 import { ChatStream } from '@tamery/ai/features'
-import {
-  Effect,
-  Layer,
-  ManagedRuntime,
-  Option,
-  Redacted,
-} from 'effect'
+import { Effect, Layer, ManagedRuntime, Option, Redacted } from 'effect'
 import { Headers } from 'effect/http'
 import { Rpc, RpcMessage } from 'effect/rpc'
 

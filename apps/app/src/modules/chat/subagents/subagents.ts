@@ -132,7 +132,7 @@ export const spawnSubagent = Effect.fn(function* spawnSubagent({
   const stopChild = () => {
     chatToolRuns.stop(chatId)
     void child.stop()
-    void Effect.runPromise(api.ai.abortStream({ chatId }))
+    void Effect.runPromise(api.AbortChatStream({ chatId }))
   }
   const abort = () => {
     stopChild()

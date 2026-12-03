@@ -15,11 +15,11 @@ import { AiAccess, CurrentSession, Payer } from '~/rpc/context'
 
 import { Attachments } from './attachments'
 import { ChatCompaction } from './compaction'
+import { chatHandlers } from './handlers'
 import { ChatPersist } from './persist'
 import { ChatRpcs } from './rpcs'
 import { ChatSession } from './session'
 import { ChatTurn } from './turn'
-import { chatHandlers } from './handlers'
 
 const anyPayer = { name: 'any' }
 let pinnedPayer: unknown = null

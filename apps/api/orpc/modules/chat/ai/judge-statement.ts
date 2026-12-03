@@ -1,6 +1,6 @@
 import { Effect } from 'effect'
 
-import { ChatRpcs, ToolCallPayload } from '~/modules/chat/rpcs'
+import { ChatRpcs, JudgeStatement } from '~/modules/chat/rpcs'
 import {
   aiPermissionsMiddleware,
   legacyCall,
@@ -23,7 +23,7 @@ export const judgeStatement = orpc
     })
   )
   .use(paidAiMiddleware)
-  .input(ToolCallPayload)
+  .input(JudgeStatement.payloadSchema)
   .effect(function* judgeStatementHandler({ context, input }) {
     const handler = yield* ChatRpcs.accessHandler('JudgeStatement')
     return yield* handler(input, legacyCall).pipe(

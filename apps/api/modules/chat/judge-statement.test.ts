@@ -68,9 +68,13 @@ const runtime = ManagedRuntime.make(
           loadMessages: () => Effect.sync(() => messages),
         } as never),
         Layer.succeed(ChatSession, {
-          connection: () => Effect.succeed({ id: 'connection', type: 'postgres' }),
+          connection: () =>
+            Effect.succeed({ id: 'connection', type: 'postgres' }),
           owned: () =>
-            Effect.sync(() => ({ connectionResourceId: 'resource', parentChatId })),
+            Effect.sync(() => ({
+              connectionResourceId: 'resource',
+              parentChatId,
+            })),
         } as never),
         Layer.succeed(features.ChatStream, {
           isRunning: () => Effect.succeed(false),

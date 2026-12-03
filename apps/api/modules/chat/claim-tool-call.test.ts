@@ -15,11 +15,11 @@ import { permissions } from '~/rpc/permissions'
 
 import { Attachments } from './attachments'
 import { ChatCompaction } from './compaction'
+import { chatHandlers } from './handlers'
 import { ChatPersist } from './persist'
 import { ChatRpcs } from './rpcs'
 import { ChatSession } from './session'
 import { ChatTurn } from './turn'
-import { chatHandlers } from './handlers'
 
 let stopped = false
 const claims: { resumes: boolean; windowId: string }[] = []

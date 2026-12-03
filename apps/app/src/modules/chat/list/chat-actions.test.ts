@@ -28,11 +28,9 @@ mock.module('../tools/chat-tools', () => ({
 }))
 mock.module('~/lib/rpc', () => ({
   rpc: {
-    ai: {
-      abortStream: {
-        call: ({ chatId }: { chatId: string }) =>
-          stopped.push(`stream:${chatId}`),
-      },
+    AbortChatStream: {
+      call: ({ chatId }: { chatId: string }) =>
+        stopped.push(`stream:${chatId}`),
     },
   },
 }))

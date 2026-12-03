@@ -34,7 +34,7 @@ export const saveAgentAnswer = ({
   messages: AppUIMessage[]
   provider: Pick<AgentProvider, 'id' | 'name'>
 }): Effect.Effect<void> =>
-  api.chats.saveAgentTurn({ ...turn, providerId: provider.id }).pipe(
+  api.SaveAgentTurn({ ...turn, providerId: provider.id }).pipe(
     Effect.provideService(SilentFailures, true),
     Effect.catchCause(() =>
       Effect.sync(() =>
@@ -162,7 +162,7 @@ export const sendToAgent = Effect.fn(function* sendToAgent({
         yield* Effect.promise(
           () => cancels.get(turn.chatId) ?? Promise.resolve()
         )
-        yield* api.chats.saveAgentTurn({
+        yield* api.SaveAgentTurn({
           chatId: turn.chatId,
           connectionResourceId: turn.connectionResourceId,
           messages: [message],

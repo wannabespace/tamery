@@ -6,7 +6,7 @@ import { agentsQuery } from '../agent/agents'
 
 // WARN(contract): Never `staleTime: Infinity`: a series moves to a new version on the server, so focus and every answer refetch the names and prices shown.
 export const chatModelsQuery = (agentIds: string[]) =>
-  rpc.ai.models.queryOptions({ input: { agentIds }, staleTime: 60_000 })
+  rpc.ListChatModels.queryOptions({ input: { agentIds }, staleTime: 60_000 })
 
 export const useChatModels = () => {
   const { data: agents = [] } = useQuery({

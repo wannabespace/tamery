@@ -39,7 +39,7 @@ export const chatActions = {
     const { chatsCollection } = getCollections()
     if (chatsCollection.has(chatId)) {
       chatToolRuns.stop(chatId)
-      void rpc.ai.abortStream.call({ chatId })
+      void rpc.AbortChatStream.call({ chatId })
       void getChatInstance({ chatId, connectionResourceId: resourceId }).stop()
       mutateOffline(() => chatsCollection.delete(chatId))
     }

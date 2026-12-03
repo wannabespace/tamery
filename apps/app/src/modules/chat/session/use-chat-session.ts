@@ -187,7 +187,7 @@ export const useChatSession = ({
 
   const halt = () => {
     chatToolRuns.stop(chatId)
-    return Promise.allSettled([rpc.ai.abortStream.call({ chatId }), stop()])
+    return Promise.allSettled([rpc.AbortChatStream.call({ chatId }), stop()])
   }
 
   const deliver = (message: Omit<QueuedMessage, 'id'>) =>

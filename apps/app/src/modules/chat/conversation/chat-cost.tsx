@@ -8,7 +8,7 @@ const formatCost = (usd: number) =>
 
 export const ChatCost = ({ chatId }: { chatId: string }) => {
   const { data: cost, isError } = useQuery(
-    rpc.ai.chatCost.queryOptions({ input: { chatId }, staleTime: 0 })
+    rpc.GetChatCost.queryOptions({ input: { chatId }, staleTime: 0 })
   )
   return (
     <div className="flex items-baseline justify-between">

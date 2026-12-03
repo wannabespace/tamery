@@ -24,8 +24,7 @@ let lockedAnswer: unknown[] = []
 let isNewMessage = true
 let resumes = true
 const published: unknown[] = []
-const publish = (...args: unknown[]) =>
-  Effect.sync(() => published.push(args))
+const publish = (...args: unknown[]) => Effect.sync(() => published.push(args))
 const row = (id: string) => ({ id, messageId: 'asked' })
 const built = drizzle.mock({ relations })
 const query = {

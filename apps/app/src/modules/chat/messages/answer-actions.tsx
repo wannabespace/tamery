@@ -47,9 +47,10 @@ export const AnswerActions = ({
     const next = pressed === rating ? null : pressed
     setRating(next)
     posthog.capture('ai_chat_answer_rated', { model, rating: next ?? 'none' })
-    rpc.chatsMessages.update
-      .call({ id: message.id, rating: next }, { context: { silent: true } })
-      .catch(() => setRating(rating))
+    rpc.RateChatMessage.call(
+      { id: message.id, rating: next },
+      { context: { silent: true } }
+    ).catch(() => setRating(rating))
   }
 
   return (

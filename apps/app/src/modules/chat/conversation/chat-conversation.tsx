@@ -91,7 +91,7 @@ export const ChatConversation = ({
   }
   const compact = useMutation({
     mutationFn: (_from: 'command' | 'meter') =>
-      rpc.ai.compact.call(
+      rpc.CompactChat.call(
         { chatId: session.chatId },
         { context: { silent: true } }
       ),

@@ -78,8 +78,8 @@ export const mcpToolRuns = {
     const electron = original === null ? null : (window.electron ?? null)
     const run: Effect.Effect<McpToolResult, unknown> =
       original === null || !electron
-        ? api.ai
-            .callMcpTool({ chatId: chat.id, toolCallId: call.toolCallId })
+        ? api
+            .CallMcpTool({ chatId: chat.id, toolCallId: call.toolCallId })
             .pipe(Effect.provideService(SilentFailures, true))
         : Effect.tryPromise({
             catch: toError,

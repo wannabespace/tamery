@@ -1,6 +1,6 @@
 import { Effect, Schema } from 'effect'
 
-import { AiTranscribePayload, ChatRpcs } from '~/modules/chat/rpcs'
+import { ChatRpcs, TranscribeDictation } from '~/modules/chat/rpcs'
 import {
   aiPermissionsMiddleware,
   legacyCall,
@@ -18,7 +18,9 @@ export const transcribe = orpc
   .effect(function* transcribeHandler({ context, input }) {
     const handler = yield* ChatRpcs.accessHandler('TranscribeDictation')
     const audio = yield* Effect.promise(() => input.audio.bytes())
-    const payload = yield* Schema.decodeEffect(AiTranscribePayload)({ audio })
+    const payload = yield* Schema.decodeEffect(
+      TranscribeDictation.payloadSchema
+    )({ audio })
     return yield* handler(payload, legacyCall).pipe(
       Effect.provideService(Payer, context.payer)
     )

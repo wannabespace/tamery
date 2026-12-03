@@ -44,7 +44,7 @@ const useFile = (url: string, chip: RefObject<HTMLDivElement | null>) => {
     queryFn:
       ref && isInView
         ? async () => {
-            const bytes = base64ToBytes(await rpc.ai.attachment.call(ref))
+            const bytes = base64ToBytes(await rpc.GetChatAttachment.call(ref))
             return {
               size: bytes.length,
               url: URL.createObjectURL(new Blob([bytes])),

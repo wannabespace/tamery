@@ -36,15 +36,15 @@ export const createChatsCollection = () =>
   createCollection(
     persistedCollectionOptions({
       ...syncCollectionOptions<Chat>({
-        events: api.chats.events(),
+        events: api.ChatEvents(),
         getKey: (item) => item.id,
         id: 'chats',
         mutations: {
-          delete: (id) => api.chats.remove({ id }),
+          delete: (id) => api.RemoveChat({ id }),
           update: (id, { compactAt, pinnedAt, title }) =>
-            api.chats.update({ compactAt, id, pinnedAt, title }),
+            api.UpdateChat({ compactAt, id, pinnedAt, title }),
         },
-        sync: (rows) => api.chats.sync(rows),
+        sync: (rows) => api.SyncChats(rows),
       }),
       persistence,
       schemaVersion: PERSISTED_SCHEMA_VERSION,
@@ -55,10 +55,10 @@ export const createChatsMessagesCollection = () =>
   createCollection(
     persistedCollectionOptions({
       ...syncCollectionOptions<ChatMessage>({
-        events: api.chatsMessages.events(),
+        events: api.ChatMessageEvents(),
         getKey: (item) => item.id,
         id: 'chatsMessages',
-        sync: (rows) => api.chatsMessages.sync(rows),
+        sync: (rows) => api.SyncChatMessages(rows),
       }),
       persistence,
       schemaVersion: PERSISTED_SCHEMA_VERSION,
@@ -69,10 +69,10 @@ export const createChatsMessagesPartsCollection = () =>
   createCollection(
     persistedCollectionOptions({
       ...syncCollectionOptions<ChatMessagePart>({
-        events: api.chatsMessagesParts.events(),
+        events: api.ChatMessagePartEvents(),
         getKey: (item) => item.id,
         id: 'chatsMessagesParts',
-        sync: (rows) => api.chatsMessagesParts.sync(rows),
+        sync: (rows) => api.SyncChatMessageParts(rows),
       }),
       persistence,
       schemaVersion: PERSISTED_SCHEMA_VERSION,

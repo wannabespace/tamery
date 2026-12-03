@@ -14,11 +14,11 @@ import { CurrentSession } from '~/rpc/context'
 
 import { Attachments } from './attachments'
 import { ChatCompaction } from './compaction'
+import { chatHandlers } from './handlers'
 import { ChatPersist } from './persist'
 import { ChatRpcs } from './rpcs'
 import { ChatSession } from './session'
 import { ChatTurn } from './turn'
-import { chatHandlers } from './handlers'
 
 const steps: string[] = []
 const call = {
@@ -52,8 +52,7 @@ const runtime = ManagedRuntime.make(
           }),
           select: () => ({
             from: () => ({
-              where: () =>
-                Effect.succeed([{ id: 'chat' }, { id: 'subagent' }]),
+              where: () => Effect.succeed([{ id: 'chat' }, { id: 'subagent' }]),
             }),
           }),
         } as never),

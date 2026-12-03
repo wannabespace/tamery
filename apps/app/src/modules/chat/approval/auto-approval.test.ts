@@ -16,7 +16,7 @@ mock.module('~/core/agent/database', () => ({
   agentDatabase: { prepareWrite },
 }))
 mock.module('~/lib/api', () => ({
-  api: { ai: { judgeStatement: () => Effect.sync(judge) } },
+  api: { JudgeStatement: () => Effect.sync(judge) },
 }))
 mock.module('~/lib/posthog', () => ({ posthog: { capture: mock() } }))
 mock.module('~/lib/query-client', () => ({

@@ -100,8 +100,8 @@ export const autoApprove = Effect.fn(function* autoApprove({
     return
   }
   const { additive, connection, kind } = write.value
-  const verdict = yield* api.ai
-    .judgeStatement({ chatId: chat.id, toolCallId })
+  const verdict = yield* api
+    .JudgeStatement({ chatId: chat.id, toolCallId })
     .pipe(
       Effect.provideService(SilentFailures, true),
       Effect.raceFirst(untilAborted(signal)),

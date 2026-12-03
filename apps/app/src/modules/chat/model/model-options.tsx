@@ -83,7 +83,7 @@ export const ModelOptions = ({
   efforts: readonly ChatEffort[]
   options: Required<ChatModelOptions>
   pinned: AiProvider | undefined
-  price: RpcOutputs['ai']['models']['models'][number]['price']
+  price: RpcOutputs['ListChatModels']['models'][number]['price']
   onChange: (option: ChatModelOptions) => void
   onLeave: () => void
   onPin: (provider: AiProvider | null) => void

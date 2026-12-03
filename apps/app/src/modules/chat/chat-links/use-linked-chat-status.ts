@@ -30,12 +30,12 @@ export const useLinkedChatStatus = (
   const last = messages.at(-1)
   const input = { chatId: chat.id }
   const { data: runsElsewhere } = useQuery({
-    ...rpc.ai.chatRunning.queryOptions({
+    ...rpc.IsChatRunning.queryOptions({
       enabled: !isLive,
       input,
       refetchInterval: (query) => (query.state.data ? RUNNING_POLL_MS : false),
     }),
-    queryKey: [...rpc.ai.chatRunning.key({ input }), last?.id],
+    queryKey: [...rpc.IsChatRunning.key({ input }), last?.id],
   })
   return getChatStatus({
     errored: live === 'error',

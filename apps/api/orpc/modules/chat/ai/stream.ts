@@ -1,6 +1,6 @@
 import { Effect } from 'effect'
 
-import { AiStreamPayload, ChatRpcs } from '~/modules/chat/rpcs'
+import { ChatRpcs, StreamChat } from '~/modules/chat/rpcs'
 import {
   aiPermissionsMiddleware,
   legacyCall,
@@ -14,7 +14,7 @@ import { Payer } from '~/rpc/context'
 export const stream = orpc
   .use(aiPermissionsMiddleware)
   .use(requirePermissionMiddleware('ai.chat.use'))
-  .input(AiStreamPayload)
+  .input(StreamChat.payloadSchema)
   .use(paidAiMiddleware)
   .effect(function* streamHandler({ context, input }) {
     const handler = yield* ChatRpcs.accessHandler('StreamChat')

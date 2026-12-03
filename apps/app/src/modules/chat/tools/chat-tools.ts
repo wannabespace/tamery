@@ -176,8 +176,8 @@ const getReadOutput = Effect.fn(function* getReadOutput(
       )
     }
     case 'web_search': {
-      return yield* api.ai
-        .webSearch({ chatId: chat.id, query: toolCall.input.query })
+      return yield* api
+        .SearchWeb({ chatId: chat.id, query: toolCall.input.query })
         .pipe(
           Effect.provideService(SilentFailures, true),
           Effect.raceFirst(untilAborted(signal))

@@ -80,7 +80,7 @@ mock.module('~/lib/query-client', () => ({
 const streamed: Record<string, unknown>[] = []
 const attached: Record<string, unknown>[] = []
 mock.module('~/lib/rpc', () => ({
-  rpc: { ai: { models: { key: () => ['models'] } } },
+  rpc: { ListChatModels: { key: () => ['models'] } },
 }))
 const sentToAgent: {
   failedProviders: unknown[]
@@ -101,22 +101,16 @@ mock.module('../agent/agent-transport', () => ({
 const failures: unknown[] = []
 mock.module('~/lib/api', () => ({
   api: {
-    ai: {
-      attachStream: (input: Record<string, unknown>) => {
-        attached.push(input)
-        return Stream.empty
-      },
-      stream: (input: Record<string, unknown>) => {
-        streamed.push(input)
-        return Stream.empty
-      },
+    AttachChatStream: (input: Record<string, unknown>) => {
+      attached.push(input)
+      return Stream.empty
     },
-    account: {
-      aiProviders: {
-        recordAgentFailure: (input: unknown) =>
-          Effect.sync(() => failures.push(input)),
-      },
+    StreamChat: (input: Record<string, unknown>) => {
+      streamed.push(input)
+      return Stream.empty
     },
+    RecordAgentFailure: (input: unknown) =>
+      Effect.sync(() => failures.push(input)),
   },
 }))
 mock.module('../approval/auto-approval', () => ({ autoApprove: () => {} }))

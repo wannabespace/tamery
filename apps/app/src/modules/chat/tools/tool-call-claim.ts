@@ -47,8 +47,8 @@ const requestClaim = (
   toolName: string,
   byUser = false
 ) =>
-  api.ai
-    .claimToolCall({
+  api
+    .ClaimToolCall({
       byUser,
       chatId,
       toolCallId,

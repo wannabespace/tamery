@@ -1,6 +1,6 @@
 import { Effect } from 'effect'
 
-import { AiWebSearchPayload, ChatRpcs } from '~/modules/chat/rpcs'
+import { ChatRpcs, SearchWeb } from '~/modules/chat/rpcs'
 import {
   aiPermissionsMiddleware,
   legacyCall,
@@ -13,7 +13,7 @@ import { Payer } from '~/rpc/context'
 export const webSearch = orpc
   .use(aiPermissionsMiddleware)
   .use(requirePermissionMiddleware('ai.chat.use'))
-  .input(AiWebSearchPayload)
+  .input(SearchWeb.payloadSchema)
   .use(paidAiMiddleware)
   .effect(function* webSearchHandler({ context, input }) {
     const handler = yield* ChatRpcs.accessHandler('SearchWeb')

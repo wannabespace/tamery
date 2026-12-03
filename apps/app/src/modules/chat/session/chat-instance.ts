@@ -140,7 +140,9 @@ export const getChatInstance = memoize(
         }
       },
       onFinish: (event) => {
-        void queryClient.invalidateQueries({ queryKey: rpc.ai.models.key() })
+        void queryClient.invalidateQueries({
+          queryKey: rpc.ListChatModels.key(),
+        })
         if (!data.subagent && !event.isAbort) {
           unreadChatsValue.set((ids) => [...new Set([...ids, data.chatId])])
         }
@@ -192,8 +194,8 @@ export const getChatInstance = memoize(
             pinnedProviderId(data.chatId)
           )
           const [probe, chunks] = Stream.toReadableStreamWith(
-            api.ai
-              .attachStream({
+            api
+              .AttachChatStream({
                 chatId: data.chatId,
                 localTools: data.subagent
                   ? undefined
@@ -227,8 +229,8 @@ export const getChatInstance = memoize(
               ? undefined
               : yield* Effect.promise(getLocalMcpTools)
             return Stream.toReadableStreamWith(
-              api.ai
-                .stream({
+              api
+                .StreamChat({
                   chatId: data.chatId,
                   connectionResourceId: data.connectionResourceId,
                   failedProviders: failedProviders.map(({ id, status }) => ({

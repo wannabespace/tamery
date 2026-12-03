@@ -1,9 +1,9 @@
-import { ChatRpcs, ChatsRemovePayload } from '~/modules/chat/rpcs'
+import { ChatRpcs, RemoveChat } from '~/modules/chat/rpcs'
 import { authMiddleware, legacyCall, orpc } from '~/orpc'
 
 export const remove = orpc
   .use(authMiddleware)
-  .input(ChatsRemovePayload)
+  .input(RemoveChat.payloadSchema)
   .effect(function* removeHandler({ input }) {
     const handler = yield* ChatRpcs.accessHandler('RemoveChat')
     return yield* handler(input, legacyCall)

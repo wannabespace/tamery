@@ -63,7 +63,7 @@ const toWav = async (recording: Blob) => {
 
 const transcribeRecording = async (recording: Blob) => {
   const audio = await toWav(recording)
-  return audio ? rpc.ai.transcribe.call({ audio }) : ''
+  return audio ? rpc.TranscribeDictation.call({ audio }) : ''
 }
 
 // WARN(contract): The recorder keeps the first render's callbacks, so they may only call state setters and refs.
