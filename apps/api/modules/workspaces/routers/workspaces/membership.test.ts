@@ -11,7 +11,8 @@ mock.module('~/orpc', () => ({
 
 const { Connections } = await import('~/modules/connections')
 const { BackgroundWork } = await import('~/platform/background')
-const { Publisher } = await import('~/platform/publisher')
+const { LegacyPublisher: Publisher } =
+  await import('~/platform/legacy-publisher')
 const { Workspaces } = await import('../../workspaces')
 const { changeMembership } = await import('./membership')
 

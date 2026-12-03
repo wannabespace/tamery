@@ -43,7 +43,8 @@ const { Attachments } = await import('./attachments')
 const { ChatCompaction } = await import('./compaction')
 const { ChatPersist } = await import('./persist')
 const { Db } = await import('~/platform/db')
-const { Publisher } = await import('~/platform/publisher')
+const { LegacyPublisher: Publisher } =
+  await import('~/platform/legacy-publisher')
 const { ChatTurn } = await import('./turn')
 
 const turns = await ManagedRuntime.make(

@@ -48,7 +48,8 @@ mock.module('~/orpc', () => ({ authMiddleware: passThrough, orpc: os }))
 const { ConnectionMachines } = await import('../../connection-machines')
 const { Machines } = await import('../../machines')
 const { Db } = await import('~/platform/db')
-const { Publisher } = await import('~/platform/publisher')
+const { LegacyPublisher: Publisher } =
+  await import('~/platform/legacy-publisher')
 const { create } = await import('./create')
 const { update } = await import('./update')
 
