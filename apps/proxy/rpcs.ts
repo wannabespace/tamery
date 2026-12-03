@@ -1,7 +1,12 @@
 import { makeQueryRpcs } from '@tamery/query-proxy/rpcs'
 import { Dialect } from '@tamery/shared/enums/connection-type'
-import { Output } from '@tamery/shared/rpc'
-import type { Handled } from '@tamery/shared/rpc'
+import { ShareRefresh } from '@tamery/shared/enums/share-refresh'
+import {
+  ShareHostPrivate,
+  ShareUnavailable,
+  ShareUnreachable,
+} from '@tamery/shared/errors/shares'
+import { OutputValues } from '@tamery/shared/rpc'
 import { SHARE_MAX_PAGES, ShareViewFields } from '@tamery/shared/share'
 import { Schema } from 'effect'
 import { Rpc, RpcGroup } from 'effect/rpc'
@@ -12,12 +17,8 @@ import {
   MachineCredentialsUnsupported,
   PrivateHost,
   ShareError,
-  ShareHostPrivate,
-  ShareUnavailable,
-  ShareUnreachable,
   TooManyDatabaseReads,
 } from './errors'
-import type * as shares from './routers/shares'
 import { RequestLog, WebOrigin } from './rpc/middleware'
 
 const Uuid = Schema.String.check(Schema.isUUID())
@@ -55,17 +56,28 @@ export const SharesRpcs = RpcGroup.make(
   Rpc.make('shares.info', {
     error: ShareError,
     payload: SharesAccessPayload,
-    success: Output<Handled<typeof shares.info>>(),
+    success: Schema.Struct({
+      description: Schema.NullOr(Schema.String),
+      filters: ShareViewFields.filters,
+      name: Schema.String,
+    }),
   }),
   Rpc.make('shares.rows', {
     error: Schema.Union([ShareError, ShareUnavailable, TooManyDatabaseReads]),
     payload: SharesRowsPayload,
-    success: Output<Handled<typeof shares.rows>>(),
+    success: Schema.Struct({
+      columns: ShareViewFields.columns,
+      fetchedAt: Schema.Date,
+      hasMore: Schema.Boolean,
+      orderBy: ShareViewFields.orderBy,
+      refresh: Schema.Enum(ShareRefresh),
+      rows: Schema.Array(OutputValues),
+    }),
   }),
   Rpc.make('shares.unlock', {
     error: ShareError,
     payload: SharesUnlockPayload,
-    success: Output<Handled<typeof shares.unlock>>(),
+    success: Schema.Struct({ token: Schema.NullOr(Schema.String) }),
   })
 ).middleware(RequestLog)
 

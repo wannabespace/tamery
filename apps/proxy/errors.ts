@@ -57,29 +57,6 @@ export class ShareUnreadable extends Schema.TaggedError<ShareUnreadable>()(
   { cause: Schema.Unknown }
 ) {}
 
-export class ShareHostPrivate extends Schema.TaggedError<ShareHostPrivate>()(
-  'ShareHostPrivate',
-  withMessage(
-    'Shared tables are read from Tamery’s servers, which reach only databases on the internet. This connection’s host is local or on a private network.'
-  )
-) {
-  static readonly status = 500
-}
-
-export class ShareUnreachable extends Schema.TaggedError<ShareUnreachable>()(
-  'ShareUnreachable',
-  withMessage('Tamery’s servers could not read this table.')
-) {
-  static readonly status = 500
-}
-
-export class ShareUnavailable extends Schema.TaggedError<ShareUnavailable>()(
-  'ShareUnavailable',
-  withMessage('This table cannot be loaded right now. Try again later.')
-) {
-  static readonly status = 500
-}
-
 export const ConnectionError = Schema.Union([Forbidden, NotFound, Unauthorized])
 
 export const ShareError = Schema.Union([
