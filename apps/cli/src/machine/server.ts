@@ -3,7 +3,7 @@ import type { QueryServices } from '@tamery/connection/queries/executors'
 import { InternalError, Unauthorized } from '@tamery/shared/errors/http'
 import { LOOPBACK_HOST, RPC_PATH } from '@tamery/shared/ports'
 import { RPC_PROTOCOL_HEADER } from '@tamery/shared/rpc'
-import { httpRequestHeaders, updateRequired } from '@tamery/shared/rpc-server'
+import { httpRequestHeaders } from '@tamery/shared/rpc-server'
 import { redactSecrets } from '@tamery/shared/sanitize-log'
 import { toError } from '@tamery/shared/utils'
 import { Effect, Layer } from 'effect'
@@ -17,6 +17,7 @@ import { env } from '../env'
 import { causedBy, ListenFailed } from '../errors'
 import type { Updates } from '../update-check'
 import type { Connections } from './connections'
+import { handleLegacyRpc } from './legacy'
 import { BrowserId, Paired, Unexpected } from './middleware'
 import { pairings } from './pairings'
 import type { Approver } from './router'
@@ -87,18 +88,8 @@ export const serveMachine = Effect.fn(function* serveMachine({
 }) {
   const services = yield* Effect.context<MachineServices>()
   const webOrigin = new URL(env.WEB_URL).origin
-  const { dispose, handler } = HttpRouter.toWebHandler(
-    RpcServer.layerHttp({
-      group: MachineRpcs,
-      path: RPC_PATH,
-      protocol: 'http',
-    }).pipe(
-      Layer.provide([
-        machineHandlers,
-        pairedLayer,
-        unexpectedLayer,
-        RpcSerialization.layerNdjson,
-      ]),
+  const handlers = yield* Layer.build(
+    machineHandlers.pipe(
       Layer.provide(
         Layer.succeed(ThisMachine, {
           ...machine,
@@ -110,6 +101,20 @@ export const serveMachine = Effect.fn(function* serveMachine({
         })
       ),
       Layer.provide(Layer.succeedContext(services))
+    )
+  )
+  const { dispose, handler } = HttpRouter.toWebHandler(
+    RpcServer.layerHttp({
+      group: MachineRpcs,
+      path: RPC_PATH,
+      protocol: 'http',
+    }).pipe(
+      Layer.provide([
+        Layer.succeedContext(handlers),
+        pairedLayer,
+        unexpectedLayer,
+        RpcSerialization.layerNdjson,
+      ])
     ),
     { disableLogger: true }
   )
@@ -146,7 +151,7 @@ export const serveMachine = Effect.fn(function* serveMachine({
       const { pathname } = new URL(request.url)
       const answer =
         pathname !== RPC_PATH && pathname.startsWith('/rpc/')
-          ? updateRequired()
+          ? await handleLegacyRpc(request, handlers)
           : await handler(request)
       for (const [name, value] of Object.entries(cors)) {
         answer.headers.set(name, value)

@@ -13,6 +13,8 @@ import os from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
 
+import { createORPCClient, isDefinedError, safe } from '@orpc/client'
+import { RPCLink } from '@orpc/client/fetch'
 import { confineSqliteFiles } from '@tamery/connection/dialects/sqlite/client'
 import { forwarding } from '@tamery/connection/forwarding'
 import { queryLayer } from '@tamery/connection/queries/executors'
@@ -23,13 +25,14 @@ import { encrypt } from '@tamery/shared/crypto-node'
 import { ConnectionType } from '@tamery/shared/enums/connection-type'
 import { Unauthorized } from '@tamery/shared/errors/http'
 import { machineKey } from '@tamery/shared/machine'
-import { UPDATE_REQUIRED_STATUS } from '@tamery/shared/rpc'
+import { RPC_PATH } from '@tamery/shared/ports'
 import { makeRpcClient, runRpc } from '@tamery/shared/rpc-client'
 import { SafeURL } from '@tamery/shared/safe-url'
 import { sleep } from '@tamery/shared/utils'
 import { Effect, Exit, Layer, ManagedRuntime, Scope } from 'effect'
 import { FetchHttpClient } from 'effect/http'
 
+import type { LegacyMachineRouter } from './legacy'
 import { MachineRpcs } from './rpcs'
 
 const WEB_URL = 'https://app.tamery.test'
@@ -57,6 +60,7 @@ const ids = {
   unresolved: '0190a1b2-0000-7000-8000-000000000007',
   found: '0190a1b2-0000-7000-8000-00000000000b',
   foundElsewhere: '0190a1b2-0000-7000-8000-00000000000c',
+  legacy: '0190a1b2-0000-7000-8000-00000000000d',
 }
 
 const databaseFile = path.join(home, 'test.db')
@@ -93,6 +97,7 @@ const serverCopies: Record<string, unknown> = {
   [ids.unresolved]: { status: 'no-connection-string' },
   [ids.found]: modified('postgresql://me@localhost:5433/orders', true),
   [ids.foundElsewhere]: modified('postgresql://me@evil.example:5433/app', true),
+  [ids.legacy]: modified(sqliteString),
 }
 let apiDown = false
 let signedOut = false
@@ -272,7 +277,19 @@ const createClient = (secret: string | null) =>
         ...(secret && { authorization: `Bearer ${secret}` }),
         origin: WEB_URL,
       }),
-      url: `${machineUrl}/rpc`,
+      url: `${machineUrl}${RPC_PATH}`,
+    })
+  )
+
+const createLegacyClient = (secret: string | null): LegacyMachineRouter =>
+  createORPCClient(
+    new RPCLink({
+      headers: {
+        ...(secret && { authorization: `Bearer ${secret}` }),
+        origin: WEB_URL,
+      },
+      origin: machineUrl,
+      url: '/rpc',
     })
   )
 
@@ -373,14 +390,14 @@ describe('requests', () => {
       return fetch(input, init)
     }
     await Effect.runPromise(
-      makeRpcClient(MachineRpcs, { url: `${machineUrl}/rpc` })
+      makeRpcClient(MachineRpcs, { url: `${machineUrl}${RPC_PATH}` })
         .machine.hello({ browserId: 'probe', nonce: machineKey.nonce() })
         .pipe(
           Effect.provideService(FetchHttpClient.Fetch, capture),
           Effect.ignore
         )
     )
-    const preflight = await fetch(`${machineUrl}/rpc`, {
+    const preflight = await fetch(`${machineUrl}${RPC_PATH}`, {
       headers: { origin: WEB_URL },
       method: 'OPTIONS',
     })
@@ -390,13 +407,58 @@ describe('requests', () => {
     expect(sent.length).toBeGreaterThan(0)
     expect(sent.filter((name) => !allowed.includes(name))).toEqual([])
   })
+})
 
-  test('a request from an app on the old protocol is told to update', async () => {
-    const response = await fetch(`${machineUrl}/rpc/machine/hello`, {
-      headers: { origin: WEB_URL },
-      method: 'POST',
+describe('apps from before Effect RPC', () => {
+  test('still get hello on /rpc', async () => {
+    const info = await createLegacyClient(null).machine.hello({
+      browserId: null,
+      nonce: machineKey.nonce(),
     })
-    expect(response.status).toBe(UPDATE_REQUIRED_STATUS)
+    expect(info).toMatchObject({ name: 'test-box', proof: null })
+  })
+
+  test('get a call without a paired secret refused with their defined error', async () => {
+    const [error] = await safe(
+      createLegacyClient('not-a-secret').localSkills.list()
+    )
+    expect(isDefinedError(error)).toBe(true)
+    expect(error).toMatchObject({ code: 'UNAUTHORIZED' })
+  })
+
+  test('get an unconfirmed connection as their defined error with its id', async () => {
+    const [error] = await safe(
+      createLegacyClient(paired.secret).query.sqlite.execute({
+        connectionId: ids.legacy,
+        query: 'select 1',
+      })
+    )
+    expect(isDefinedError(error)).toBe(true)
+    expect(error).toMatchObject({
+      code: 'UNCONFIRMED',
+      data: { connectionId: ids.legacy },
+    })
+  })
+
+  test('get a database error with its DriverError', async () => {
+    const client = createLegacyClient(paired.secret)
+    await client.machine.saveSecrets({
+      connectionId: ids.legacy,
+      connectionString: sqliteString,
+    })
+    const [error] = await safe(
+      client.query.sqlite.execute({
+        connectionId: ids.legacy,
+        query: 'select from',
+      })
+    )
+    expect(error).toMatchObject({
+      code: 'INTERNAL_SERVER_ERROR',
+      data: {
+        dialect: 'sqlite',
+        message: expect.stringContaining('syntax error'),
+      },
+    })
   })
 })
 
@@ -707,7 +769,7 @@ describe('connections', () => {
       'NotFound'
     )
     const notV7 = '6f1c2b3a-0000-4000-8000-000000000001'
-    const response = await fetch(`${machineUrl}/rpc`, {
+    const response = await fetch(`${machineUrl}${RPC_PATH}`, {
       body: `${JSON.stringify({
         _tag: 'Request',
         headers: [],

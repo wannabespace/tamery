@@ -1,4 +1,5 @@
 import { makeQueryRpcs } from '@tamery/query-proxy/rpcs'
+import { ConnectionType } from '@tamery/shared/enums/connection-type'
 import { BadRequest, NotFound } from '@tamery/shared/errors/http'
 import {
   KeychainRefused,
@@ -12,14 +13,13 @@ import {
   UnknownHostKey,
   VaultUnreadable,
 } from '@tamery/shared/errors/machine'
-import { Output } from '@tamery/shared/rpc'
-import type { Handled } from '@tamery/shared/rpc'
+import { MACHINE_INSTALL_COMMANDS } from '@tamery/shared/machine'
+import { objectEntries } from '@tamery/shared/utils'
 import { Schema, SchemaTransformation } from 'effect'
 import { Rpc, RpcGroup } from 'effect/rpc'
 
 import { Paired, Unexpected } from './middleware'
 import { printable } from './printable'
-import type * as handlers from './router'
 
 const HEX_64 = /^[\dA-Fa-f]{64}$/u
 const MAX_LABEL_LENGTH = 100
@@ -71,15 +71,50 @@ export const KeepPasswordPayload = Schema.Struct({
   found: ConnectionString,
 })
 
+export const MachineInfo = Schema.Struct({
+  id: Schema.String,
+  installer: Schema.Literals(
+    objectEntries(MACHINE_INSTALL_COMMANDS).map(([installer]) => installer)
+  ),
+  latestVersion: Schema.NullOr(Schema.String),
+  name: Schema.String,
+  protocol: Schema.Number,
+  version: Schema.String,
+})
+
+export const FoundDatabase = Schema.Struct({
+  connectionString: Schema.String,
+  hasPassword: Schema.Boolean,
+  name: Schema.String,
+  source: Schema.String,
+  type: Schema.Enum(ConnectionType),
+})
+
+export const LocalSkill = Schema.Struct({
+  description: Schema.NullOr(Schema.String),
+  instructions: Schema.String,
+  kind: Schema.Literals(['command', 'skill']),
+  name: Schema.String,
+  path: Schema.String,
+  source: Schema.Literals(['Agents', 'Claude', 'Codex']),
+})
+
 export const MachineRpcs = RpcGroup.make(
   Rpc.make('machine.hello', {
     payload: HelloPayload,
-    success: Output<Handled<typeof handlers.hello>>(),
+    success: Schema.Struct({
+      ...MachineInfo.fields,
+      proof: Schema.NullOr(Schema.String),
+    }),
   }),
   Rpc.make('machine.pair', {
     error: Schema.Union([NotAttested, OtherAccount, PairingDeclined]),
     payload: PairPayload,
-    success: Output<Handled<typeof handlers.pair>>(),
+    success: Schema.Struct({
+      browserId: Schema.String,
+      info: MachineInfo,
+      secret: Schema.String,
+    }),
   }),
   Rpc.make('machine.saveSecrets', {
     error: Schema.Union([NotFound, ...VaultErrors]),
@@ -90,7 +125,7 @@ export const MachineRpcs = RpcGroup.make(
   ),
   Rpc.make('machine.unpair').middleware(Paired),
   Rpc.make('localDatabases.find', {
-    success: Output<Handled<typeof handlers.findLocalDatabases>>(),
+    success: Schema.Array(FoundDatabase),
   }).middleware(Paired),
   Rpc.make('localDatabases.keepPassword', {
     error: Schema.Union([NotFound, ...VaultErrors]),
@@ -98,7 +133,7 @@ export const MachineRpcs = RpcGroup.make(
     success: Schema.Boolean,
   }).middleware(Paired),
   Rpc.make('localSkills.list', {
-    success: Output<Handled<typeof handlers.listLocalSkills>>(),
+    success: Schema.Array(LocalSkill),
   }).middleware(Paired)
 )
   .merge(makeQueryRpcs(QueryErrors).middleware(Paired))
