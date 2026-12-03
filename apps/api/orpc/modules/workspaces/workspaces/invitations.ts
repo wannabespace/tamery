@@ -1,67 +1,31 @@
-import { users } from '@tamery/db/schema'
-import { invitableRole } from '@tamery/shared/workspace'
-import { inArray } from 'drizzle-orm'
-import { Effect, Schema } from 'effect'
-
-import { auth } from '~/lib/auth'
-import { authMiddleware, orpc } from '~/orpc'
-import { Db } from '~/platform/db'
-
-import { changeMembership } from './membership'
-
-const invitationInput = Schema.Struct({ invitationId: Schema.String })
+import { InvitationPayload, WorkspacesRpcs } from '~/modules/workspaces/rpcs'
+import { authMiddleware, legacyCall, orpc } from '~/orpc'
 
 export const invitations = orpc
   .use(authMiddleware)
-  .effect(function* invitationsHandler({ context: { headers } }) {
-    const now = new Date()
-    const all = yield* Effect.promise(() =>
-      auth.api.listUserInvitations({ headers })
+  .effect(function* invitationsHandler() {
+    const handler = yield* WorkspacesRpcs.accessHandler(
+      'ListWorkspaceInvitations'
     )
-    const pending = all.filter((invitation) => invitation.expiresAt > now)
-    const db = yield* Db
-    const inviters =
-      pending.length > 0
-        ? yield* db
-            .select({ id: users.id, name: users.name })
-            .from(users)
-            .where(
-              inArray(
-                users.id,
-                pending.map((invitation) => invitation.inviterId)
-              )
-            )
-        : []
-
-    return pending.map(({ id, inviterId, organizationName, role }) => ({
-      id,
-      inviterName:
-        inviters.find((inviter) => inviter.id === inviterId)?.name ?? null,
-      role: invitableRole.parse(role),
-      workspaceName: organizationName,
-    }))
+    return yield* handler(undefined, legacyCall)
   })
 
 export const acceptInvitation = orpc
   .use(authMiddleware)
-  .input(invitationInput)
-  .effect(function* acceptInvitationHandler({
-    context: { headers, user },
-    input,
-  }) {
-    const accepted = yield* changeMembership(
-      () => auth.api.acceptInvitation({ body: input, headers }),
-      (joined) => [user.id, joined.member.organizationId]
+  .input(InvitationPayload)
+  .effect(function* acceptInvitationHandler({ input }) {
+    const handler = yield* WorkspacesRpcs.accessHandler(
+      'AcceptWorkspaceInvitation'
     )
-
-    return { workspaceId: accepted.member.organizationId }
+    return yield* handler(input, legacyCall)
   })
 
 export const rejectInvitation = orpc
   .use(authMiddleware)
-  .input(invitationInput)
-  .effect(function* rejectInvitationHandler({ context: { headers }, input }) {
-    yield* Effect.promise(() =>
-      auth.api.rejectInvitation({ body: input, headers })
+  .input(InvitationPayload)
+  .effect(function* rejectInvitationHandler({ input }) {
+    const handler = yield* WorkspacesRpcs.accessHandler(
+      'RejectWorkspaceInvitation'
     )
+    return yield* handler(input, legacyCall)
   })

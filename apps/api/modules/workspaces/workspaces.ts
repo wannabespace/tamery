@@ -16,17 +16,12 @@ import { and, asc, eq, inArray, notInArray, sql } from 'drizzle-orm'
 import { Context, Effect, Layer } from 'effect'
 import { nanoid } from 'nanoid'
 
-import { BackgroundWork } from '~/platform/background'
 import { Db } from '~/platform/db'
 
 import { EncryptionKeys } from './encryption-keys'
 import { hasEditorRole, inEditableWorkspace, memberWorkspaces } from './scope'
 
 const DEFAULT_WORKSPACE_NAME = 'Personal'
-
-interface UserEvents<TPayload> {
-  publish: (userId: string, payload: TPayload) => Promise<unknown>
-}
 
 const workspaceSlug = (name: string) =>
   `${slugify(name) || 'workspace'}-${nanoid(8)}`
@@ -39,7 +34,6 @@ const updatedAt =
 const make = Effect.gen(function* makeWorkspaces() {
   const db = yield* Db
   const keys = yield* EncryptionKeys
-  const background = yield* BackgroundWork
 
   const getDefaultId = (userId: string) =>
     db
@@ -80,21 +74,6 @@ const make = Effect.gen(function* makeWorkspaces() {
       .from(members)
       .where(eq(members.workspaceId, workspaceId))
       .pipe(Effect.map((rows) => rows.map((row) => row.userId)))
-
-  const publishToUsers = <TPayload extends object>(
-    publisher: UserEvents<TPayload>,
-    userIds: string[],
-    payloads: TPayload[]
-  ) =>
-    background.fork(
-      Effect.tryPromise(() =>
-        Promise.all(
-          userIds.flatMap((userId) =>
-            payloads.map((payload) => publisher.publish(userId, payload))
-          )
-        )
-      )
-    )
 
   return {
     create: (userId: string, name: string) =>
@@ -188,17 +167,6 @@ const make = Effect.gen(function* makeWorkspaces() {
         )
         .pipe(Effect.map((count) => count > 0)),
     memberIds,
-    publish: <TPayload extends object>(
-      publisher: UserEvents<TPayload>,
-      workspaceId: string,
-      payload: TPayload
-    ) =>
-      memberIds(workspaceId).pipe(
-        Effect.andThen((userIds) =>
-          publishToUsers(publisher, userIds, [payload])
-        )
-      ),
-    publishToUsers,
     rename: (userId: string, workspaceId: string, name: string) =>
       db
         .update(workspaces)

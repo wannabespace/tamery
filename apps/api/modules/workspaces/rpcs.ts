@@ -13,7 +13,7 @@ import { Schema } from 'effect'
 import { Rpc, RpcGroup } from 'effect/rpc'
 import { z } from 'zod'
 
-import { Auth, Permissions, RequestLog } from '../../rpc/middleware'
+import { Auth, LogPayload, Permissions, RequestLog } from '../../rpc/middleware'
 import { SyncChange, SyncPayload } from '../../rpc/schemas'
 
 const AuthApiError = Schema.Union([
@@ -76,25 +76,33 @@ export const Workspace = Schema.Struct({
 })
 
 export const WorkspacesRpcs = RpcGroup.make(
-  Rpc.make('workspaces.acceptInvitation', {
+  Rpc.make('AcceptWorkspaceInvitation', {
     error: AuthApiError,
     payload: InvitationPayload,
     success: Schema.Struct({ workspaceId: Schema.String }),
-  }).middleware(Auth),
-  Rpc.make('workspaces.cancelInvitation', {
+  })
+    .middleware(Auth)
+    .annotate(LogPayload, true),
+  Rpc.make('CancelWorkspaceInvitation', {
     error: AuthApiError,
     payload: InvitationPayload,
-  }).middleware(Auth),
-  Rpc.make('workspaces.create', {
+  })
+    .middleware(Auth)
+    .annotate(LogPayload, true),
+  Rpc.make('CreateWorkspace', {
     error: MissingPermission,
     payload: WorkspacesCreatePayload,
     success: Workspace,
-  }).middleware(Permissions),
-  Rpc.make('workspaces.events', {
+  })
+    .middleware(Permissions)
+    .annotate(LogPayload, true),
+  Rpc.make('WorkspaceEvents', {
     stream: true,
     success: Schema.Union([SyncChange(Workspace), KeepAlive]),
-  }).middleware(Auth),
-  Rpc.make('workspaces.invitations', {
+  })
+    .middleware(Auth)
+    .annotate(LogPayload, true),
+  Rpc.make('ListWorkspaceInvitations', {
     error: AuthApiError,
     success: Schema.Array(
       Schema.Struct({
@@ -104,16 +112,22 @@ export const WorkspacesRpcs = RpcGroup.make(
         workspaceName: Schema.String,
       })
     ),
-  }).middleware(Auth),
-  Rpc.make('workspaces.invite', {
+  })
+    .middleware(Auth)
+    .annotate(LogPayload, true),
+  Rpc.make('InviteWorkspaceMember', {
     error: AuthApiError,
     payload: WorkspacesInvitePayload,
-  }).middleware(Auth),
-  Rpc.make('workspaces.leave', {
+  })
+    .middleware(Auth)
+    .annotate(LogPayload, true),
+  Rpc.make('LeaveWorkspace', {
     error: AuthApiError,
     payload: WorkspacePayload,
-  }).middleware(Auth),
-  Rpc.make('workspaces.members', {
+  })
+    .middleware(Auth)
+    .annotate(LogPayload, true),
+  Rpc.make('ListWorkspaceMembers', {
     error: AuthApiError,
     payload: WorkspacePayload,
     success: Schema.Struct({
@@ -134,25 +148,37 @@ export const WorkspacesRpcs = RpcGroup.make(
         })
       ),
     }),
-  }).middleware(Auth),
-  Rpc.make('workspaces.rejectInvitation', {
+  })
+    .middleware(Auth)
+    .annotate(LogPayload, true),
+  Rpc.make('RejectWorkspaceInvitation', {
     error: AuthApiError,
     payload: InvitationPayload,
-  }).middleware(Auth),
-  Rpc.make('workspaces.removeMember', {
+  })
+    .middleware(Auth)
+    .annotate(LogPayload, true),
+  Rpc.make('RemoveWorkspaceMember', {
     error: AuthApiError,
     payload: WorkspacesRemoveMemberPayload,
-  }).middleware(Auth),
-  Rpc.make('workspaces.rename', {
+  })
+    .middleware(Auth)
+    .annotate(LogPayload, true),
+  Rpc.make('RenameWorkspace', {
     error: Forbidden,
     payload: WorkspacesRenamePayload,
-  }).middleware(Auth),
-  Rpc.make('workspaces.sync', {
+  })
+    .middleware(Auth)
+    .annotate(LogPayload, true),
+  Rpc.make('SyncWorkspaces', {
     payload: SyncPayload,
     success: Schema.mutable(Schema.Array(SyncChange(Workspace))),
-  }).middleware(Auth),
-  Rpc.make('workspaces.updateMemberRole', {
+  })
+    .middleware(Auth)
+    .annotate(LogPayload, true),
+  Rpc.make('UpdateWorkspaceMemberRole', {
     error: AuthApiError,
     payload: WorkspacesUpdateMemberRolePayload,
-  }).middleware(Auth)
+  })
+    .middleware(Auth)
+    .annotate(LogPayload, true)
 ).middleware(RequestLog)

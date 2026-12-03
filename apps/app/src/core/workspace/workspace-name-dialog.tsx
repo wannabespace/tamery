@@ -36,7 +36,7 @@ const WorkspaceNameForm = ({
     meta: { event: workspace ? 'workspace_renamed' : 'workspace_created' },
     mutationFn: async () => {
       await (workspace
-        ? rpc.workspaces.rename.call({
+        ? rpc.RenameWorkspace.call({
             name: trimmedName,
             workspaceId: workspace.id,
           })

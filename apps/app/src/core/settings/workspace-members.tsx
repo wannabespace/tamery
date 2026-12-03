@@ -50,33 +50,33 @@ export const WorkspaceMembers = ({ workspace }: { workspace: Workspace }) => {
   const [confirmation, setConfirmation] = useState<MemberConfirmation | null>(
     null
   )
-  const { data } = useQuery(rpc.workspaces.members.queryOptions({ input }))
+  const { data } = useQuery(rpc.ListWorkspaceMembers.queryOptions({ input }))
   const refresh = () =>
     queryClient.invalidateQueries({
-      queryKey: rpc.workspaces.members.key({ input }),
+      queryKey: rpc.ListWorkspaceMembers.key({ input }),
     })
 
   const updateRole = useMutation({
     meta: { event: 'workspace_member_role_changed' },
     mutationFn: (change: { memberId: string; role: WorkspaceRole }) =>
-      rpc.workspaces.updateMemberRole.call({ ...change, ...input }),
+      rpc.UpdateWorkspaceMemberRole.call({ ...change, ...input }),
     onSettled: refresh,
   })
   const remove = useMutation({
     meta: { event: 'workspace_member_removed' },
     mutationFn: (memberId: string) =>
-      rpc.workspaces.removeMember.call({ memberId, ...input }),
+      rpc.RemoveWorkspaceMember.call({ memberId, ...input }),
     onSettled: refresh,
   })
   const cancel = useMutation({
     meta: { event: 'workspace_invitation_canceled' },
     mutationFn: (invitationId: string) =>
-      rpc.workspaces.cancelInvitation.call({ invitationId }),
+      rpc.CancelWorkspaceInvitation.call({ invitationId }),
     onSettled: refresh,
   })
   const leave = useMutation({
     meta: { event: 'workspace_left' },
-    mutationFn: () => rpc.workspaces.leave.call(input),
+    mutationFn: () => rpc.LeaveWorkspace.call(input),
     onSuccess: async () => {
       toast.success(`You left ${workspace.name}`)
       await navigate({ to: '/' })

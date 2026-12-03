@@ -32,7 +32,7 @@ const InviteForm = ({
   const invite = useMutation({
     meta: { event: 'workspace_member_invited' },
     mutationFn: () =>
-      rpc.workspaces.invite.call({
+      rpc.InviteWorkspaceMember.call({
         email: email.trim(),
         role,
         workspaceId: workspace.id,

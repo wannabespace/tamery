@@ -1,129 +1,61 @@
 import {
-  invitableRole,
-  MEMBER_MANAGER_ROLES,
-  workspaceRole,
-} from '@tamery/shared/workspace'
-import { Effect } from 'effect'
-import { z } from 'zod'
-
-import { auth } from '~/lib/auth'
-import { authMiddleware, orpc } from '~/orpc'
-
-import { changeMembership } from './membership'
-
-const workspaceId = z.uuid({ version: 'v7' })
+  InvitationPayload,
+  WorkspacePayload,
+  WorkspacesInvitePayload,
+  WorkspacesRemoveMemberPayload,
+  WorkspacesRpcs,
+  WorkspacesUpdateMemberRolePayload,
+} from '~/modules/workspaces/rpcs'
+import { authMiddleware, legacyCall, orpc } from '~/orpc'
 
 export const members = orpc
   .use(authMiddleware)
-  .input(z.object({ workspaceId }))
-  .effect(function* membersHandler({ context: { headers, user }, input }) {
-    const query = { organizationId: input.workspaceId }
-    const { members: rows } = yield* Effect.promise(() =>
-      auth.api.listMembers({ headers, query })
-    )
-    const canManage = rows.some(
-      (row) =>
-        row.userId === user.id &&
-        MEMBER_MANAGER_ROLES.includes(workspaceRole.parse(row.role))
-    )
-    const invitations = canManage
-      ? yield* Effect.promise(() =>
-          auth.api.listInvitations({ headers, query })
-        )
-      : []
-    const now = new Date()
-
-    return {
-      invitations: invitations
-        .filter(
-          (invitation) =>
-            invitation.status === 'pending' && invitation.expiresAt > now
-        )
-        .map(({ email, id, role }) => ({
-          email,
-          id,
-          role: invitableRole.parse(role),
-        })),
-      members: rows.map(({ id, role, user: member, userId }) => ({
-        email: member.email,
-        id,
-        isYou: userId === user.id,
-        name: member.name,
-        role: workspaceRole.parse(role),
-      })),
-    }
+  .input(WorkspacePayload)
+  .effect(function* membersHandler({ input }) {
+    const handler = yield* WorkspacesRpcs.accessHandler('ListWorkspaceMembers')
+    return yield* handler(input, legacyCall)
   })
 
 export const invite = orpc
   .use(authMiddleware)
-  .input(z.object({ email: z.email(), role: invitableRole, workspaceId }))
-  .effect(function* inviteHandler({ context: { headers }, input }) {
-    yield* Effect.promise(() =>
-      auth.api.createInvitation({
-        body: {
-          email: input.email,
-          organizationId: input.workspaceId,
-          role: input.role,
-        },
-        headers,
-      })
-    )
+  .input(WorkspacesInvitePayload)
+  .effect(function* inviteHandler({ input }) {
+    const handler = yield* WorkspacesRpcs.accessHandler('InviteWorkspaceMember')
+    return yield* handler(input, legacyCall)
   })
 
 export const cancelInvitation = orpc
   .use(authMiddleware)
-  .input(z.object({ invitationId: z.string() }))
-  .effect(function* cancelInvitationHandler({ context: { headers }, input }) {
-    yield* Effect.promise(() =>
-      auth.api.cancelInvitation({ body: input, headers })
+  .input(InvitationPayload)
+  .effect(function* cancelInvitationHandler({ input }) {
+    const handler = yield* WorkspacesRpcs.accessHandler(
+      'CancelWorkspaceInvitation'
     )
+    return yield* handler(input, legacyCall)
   })
 
 export const removeMember = orpc
   .use(authMiddleware)
-  .input(z.object({ memberId: z.string(), workspaceId }))
-  .effect(function* removeMemberHandler({ context: { headers }, input }) {
-    yield* changeMembership(
-      () =>
-        auth.api.removeMember({
-          body: {
-            memberIdOrEmail: input.memberId,
-            organizationId: input.workspaceId,
-          },
-          headers,
-        }),
-      (removed) => [removed.member.userId, input.workspaceId]
-    )
+  .input(WorkspacesRemoveMemberPayload)
+  .effect(function* removeMemberHandler({ input }) {
+    const handler = yield* WorkspacesRpcs.accessHandler('RemoveWorkspaceMember')
+    return yield* handler(input, legacyCall)
   })
 
 export const updateMemberRole = orpc
   .use(authMiddleware)
-  .input(z.object({ memberId: z.string(), role: workspaceRole, workspaceId }))
-  .effect(function* updateMemberRoleHandler({ context: { headers }, input }) {
-    yield* changeMembership(
-      () =>
-        auth.api.updateMemberRole({
-          body: {
-            memberId: input.memberId,
-            organizationId: input.workspaceId,
-            role: input.role,
-          },
-          headers,
-        }),
-      (member) => [member.userId, input.workspaceId]
+  .input(WorkspacesUpdateMemberRolePayload)
+  .effect(function* updateMemberRoleHandler({ input }) {
+    const handler = yield* WorkspacesRpcs.accessHandler(
+      'UpdateWorkspaceMemberRole'
     )
+    return yield* handler(input, legacyCall)
   })
 
 export const leave = orpc
   .use(authMiddleware)
-  .input(z.object({ workspaceId }))
-  .effect(function* leaveHandler({ context: { headers, user }, input }) {
-    yield* changeMembership(
-      () =>
-        auth.api.leaveOrganization({
-          body: { organizationId: input.workspaceId },
-          headers,
-        }),
-      () => [user.id, input.workspaceId]
-    )
+  .input(WorkspacePayload)
+  .effect(function* leaveHandler({ input }) {
+    const handler = yield* WorkspacesRpcs.accessHandler('LeaveWorkspace')
+    return yield* handler(input, legacyCall)
   })

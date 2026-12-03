@@ -26,7 +26,7 @@ import { rpc } from '~/lib/rpc'
 const settle = () => {
   openedInvitationId.set(null)
   return queryClient.invalidateQueries({
-    queryKey: rpc.workspaces.invitations.key(),
+    queryKey: rpc.ListWorkspaceInvitations.key(),
   })
 }
 
@@ -42,7 +42,7 @@ export const WorkspaceInvitationDialog = () => {
   const accept = useMutation({
     meta: { event: 'workspace_invitation_accepted' },
     mutationFn: (invitationId: string) =>
-      rpc.workspaces.acceptInvitation.call({ invitationId }),
+      rpc.AcceptWorkspaceInvitation.call({ invitationId }),
     onSettled: settle,
     onSuccess: async ({ workspaceId }) => {
       workspaceSelection.set(workspaceId)
@@ -53,7 +53,7 @@ export const WorkspaceInvitationDialog = () => {
   const decline = useMutation({
     meta: { event: 'workspace_invitation_declined' },
     mutationFn: (invitationId: string) =>
-      rpc.workspaces.rejectInvitation.call({ invitationId }),
+      rpc.RejectWorkspaceInvitation.call({ invitationId }),
     onSettled: settle,
   })
   const pending = accept.isPending || decline.isPending
