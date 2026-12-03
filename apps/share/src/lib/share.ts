@@ -39,7 +39,7 @@ export const getShare = createServerFn({ method: 'GET' })
   .validator(z.object({ id: z.string(), page: sharePage }))
   .handler(async ({ data }) => {
     const read = await Effect.runPromiseExit(
-      proxy.shares.rows({ ...data, token: unlockToken.get(data.id) })
+      proxy.GetShareRows({ ...data, token: unlockToken.get(data.id) })
     )
 
     if (Exit.isFailure(read)) {
@@ -61,7 +61,7 @@ export const getShareInfo = createServerFn({ method: 'GET' })
   .validator(z.object({ id: z.string() }))
   .handler(async ({ data }) => {
     const read = await Effect.runPromiseExit(
-      proxy.shares.info({ id: data.id, token: unlockToken.get(data.id) })
+      proxy.GetShareInfo({ id: data.id, token: unlockToken.get(data.id) })
     )
 
     if (Exit.isFailure(read)) {
@@ -94,7 +94,7 @@ export const unlockShare = async (data: {
   id: string
   password: string
 }): Promise<string | null> => {
-  const unlocked = await Effect.runPromiseExit(proxy.shares.unlock(data))
+  const unlocked = await Effect.runPromiseExit(proxy.UnlockShare(data))
 
   if (Exit.isFailure(unlocked)) {
     const error = Cause.squash(unlocked.cause)

@@ -104,14 +104,14 @@ export const ShareLinkForm = ({
     mutationFn: async (values: typeof form.state.values) => {
       const shared = {
         ...view,
-        // WARN(cast): `shares.check` below refuses an SQL filter before `shares.save` runs.
+        // WARN(cast): `CheckShare` below refuses an SQL filter before `shares.save` runs.
         filters: (values.includeFilters
           ? filters
           : []) as ShareSaveInput['filters'],
       }
       await runRpc(
         catchProxyUnreachable(
-          proxy.shares.check({
+          proxy.CheckShare({
             ...shared,
             dialect,
             resourceId: connectionResource.id,

@@ -1,6 +1,7 @@
 import { expect, mock, test } from 'bun:test'
 
 import { PROXY_ERROR_MESSAGE } from '@tamery/shared/constants'
+import { Dialect } from '@tamery/shared/enums/connection-type'
 import { runRpc } from '@tamery/shared/rpc-client'
 
 Object.assign(globalThis, { window: {} })
@@ -30,7 +31,7 @@ test('a gateway answering for a dead proxy reads as the proxy being unreachable'
   await expect(
     runRpc(
       catchProxyUnreachable(
-        proxy.query.postgres.transactionStatus({ txId: 'tx' })
+        proxy.GetTransactionStatus({ dialect: Dialect.Postgres, txId: 'tx' })
       )
     )
   ).rejects.toThrow(PROXY_ERROR_MESSAGE)
