@@ -17,68 +17,73 @@ const text = (max: number) =>
 
 const ServerId = Schema.String.check(Schema.isUUID(7))
 
-export const McpServersAddPayload = Schema.Struct({
-  headers: Schema.Array(
-    Schema.Struct({
-      name: Schema.Trim.check(
-        Schema.isPattern(MCP_HEADER_NAME),
-        Schema.isMaxLength(100)
-      ),
-      value: text(4000),
-    })
-  ).check(Schema.isMaxLength(10)),
-  name: text(MCP_SERVER_NAME_CHARS),
-  url: text(500),
-})
-
-export const McpServersIdPayload = Schema.Struct({ id: ServerId })
-
-export const McpServersSetEnabledPayload = Schema.Struct({
-  enabled: Schema.Boolean,
-  id: ServerId,
-})
+const McpServerStatus = Schema.Literals(['ready', 'sign-in', 'unreachable'])
 
 const McpServerRefresh = {
   authorizationUrl: Schema.NullOr(Schema.String),
   error: Schema.NullOr(Schema.String),
-  status: Schema.Literals(['ready', 'sign-in', 'unreachable']),
+  status: McpServerStatus,
 }
 
-export const McpServer = Schema.Struct({
-  createdAt: Schema.Date,
-  enabled: Schema.Boolean,
-  headers: Schema.Array(Schema.String),
-  host: Schema.String,
-  id: Schema.String,
-  name: Schema.String,
-  status: Schema.NullOr(McpServerRefresh.status),
-  tools: Schema.Array(
-    Schema.Struct({ name: Schema.String, title: Schema.String })
+export const AddMcpServer = Rpc.make('AddMcpServer', {
+  error: Schema.Union([McpServerNotPublic, McpServersFull, TooManyRequests]),
+  payload: {
+    headers: Schema.Array(
+      Schema.Struct({
+        name: Schema.Trim.check(
+          Schema.isPattern(MCP_HEADER_NAME),
+          Schema.isMaxLength(100)
+        ),
+        value: text(4000),
+      })
+    ).check(Schema.isMaxLength(10)),
+    name: text(MCP_SERVER_NAME_CHARS),
+    url: text(500),
+  },
+  success: Schema.Struct({
+    ...McpServerRefresh,
+    id: Schema.String,
+    kind: Schema.Literal('added'),
+  }),
+}).middleware(Auth)
+
+export const ConnectMcpServer = Rpc.make('ConnectMcpServer', {
+  error: TooManyRequests,
+  payload: { id: ServerId },
+  success: Schema.NullOr(Schema.Struct(McpServerRefresh)),
+}).middleware(Auth)
+
+export const ListMcpServers = Rpc.make('ListMcpServers', {
+  success: Schema.mutable(
+    Schema.Array(
+      Schema.Struct({
+        createdAt: Schema.Date,
+        enabled: Schema.Boolean,
+        headers: Schema.Array(Schema.String),
+        host: Schema.String,
+        id: Schema.String,
+        name: Schema.String,
+        status: Schema.NullOr(McpServerStatus),
+        tools: Schema.Array(
+          Schema.Struct({ name: Schema.String, title: Schema.String })
+        ),
+      })
+    )
   ),
-})
+}).middleware(Auth)
+
+export const RemoveMcpServer = Rpc.make('RemoveMcpServer', {
+  payload: { id: ServerId },
+}).middleware(Auth)
+
+export const SetMcpServerEnabled = Rpc.make('SetMcpServerEnabled', {
+  payload: { enabled: Schema.Boolean, id: ServerId },
+}).middleware(Auth)
 
 export const McpServersRpcs = RpcGroup.make(
-  Rpc.make('AddMcpServer', {
-    error: Schema.Union([McpServerNotPublic, McpServersFull, TooManyRequests]),
-    payload: McpServersAddPayload,
-    success: Schema.Struct({
-      ...McpServerRefresh,
-      id: Schema.String,
-      kind: Schema.Literal('added'),
-    }),
-  }).middleware(Auth),
-  Rpc.make('ConnectMcpServer', {
-    error: TooManyRequests,
-    payload: McpServersIdPayload,
-    success: Schema.NullOr(Schema.Struct(McpServerRefresh)),
-  }).middleware(Auth),
-  Rpc.make('ListMcpServers', {
-    success: Schema.mutable(Schema.Array(McpServer)),
-  }).middleware(Auth),
-  Rpc.make('RemoveMcpServer', {
-    payload: McpServersIdPayload,
-  }).middleware(Auth),
-  Rpc.make('SetMcpServerEnabled', {
-    payload: McpServersSetEnabledPayload,
-  }).middleware(Auth)
+  AddMcpServer,
+  ConnectMcpServer,
+  ListMcpServers,
+  RemoveMcpServer,
+  SetMcpServerEnabled
 ).middleware(RequestLog)

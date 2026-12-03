@@ -1,10 +1,11 @@
 import { SUBSCRIPTION_PAST_DUE_MESSAGE } from '@tamery/shared/constants'
 import { Context, Effect, Layer } from 'effect'
+import type { Rpc } from 'effect/rpc'
 
 import { Subscriptions } from '~/modules/billing'
 import { ApiConfig } from '~/platform/config'
 
-import type { BannerItems } from './rpcs'
+import type { GetBanner } from './rpcs'
 
 const make = Effect.gen(function* makeBanner() {
   const subscriptions = yield* Subscriptions
@@ -20,7 +21,7 @@ const make = Effect.gen(function* makeBanner() {
     }) {
       const subscription = userId ? yield* subscriptions.get(userId) : null
 
-      const items: typeof BannerItems.Type = []
+      const items: Rpc.Success<typeof GetBanner> = []
 
       if (
         subscription?.status === 'past_due' &&

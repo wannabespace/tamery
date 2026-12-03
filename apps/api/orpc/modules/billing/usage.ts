@@ -1,4 +1,4 @@
-import { BillingRpcs, UsageRecordPayload } from '~/modules/billing/rpcs'
+import { BillingRpcs, RecordUsage } from '~/modules/billing/rpcs'
 import { legacyCall, orpc, permissionsMiddleware } from '~/orpc'
 
 export const get = orpc
@@ -10,7 +10,7 @@ export const get = orpc
 
 export const record = orpc
   .use(permissionsMiddleware)
-  .input(UsageRecordPayload)
+  .input(RecordUsage.payloadSchema)
   .effect(function* recordHandler({ input }) {
     const handler = yield* BillingRpcs.accessHandler('RecordUsage')
     return yield* handler(input, legacyCall)

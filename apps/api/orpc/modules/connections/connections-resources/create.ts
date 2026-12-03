@@ -1,12 +1,12 @@
 import {
   ConnectionsRpcs,
-  ConnectionsResourcesCreatePayload,
+  CreateConnectionResource,
 } from '~/modules/connections/rpcs'
 import { authMiddleware, legacyCall, orpc } from '~/orpc'
 
 export const create = orpc
   .use(authMiddleware)
-  .input(ConnectionsResourcesCreatePayload)
+  .input(CreateConnectionResource.payloadSchema)
   .effect(function* createHandler({ input }) {
     const handler = yield* ConnectionsRpcs.accessHandler(
       'CreateConnectionResource'

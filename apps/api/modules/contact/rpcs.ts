@@ -10,23 +10,23 @@ const Message = Schema.String.check(
   Schema.isMaxLength(4000)
 )
 
-export const ContactPayload = Schema.Struct({ message: Message })
+export const ContactSupport = Rpc.make('ContactSupport', {
+  error: TooManyRequests,
+  payload: { message: Message },
+}).middleware(Auth)
 
-export const ContactSalesPayload = Schema.Struct({
-  email: Schema.String.check(
-    Schema.isPattern(z.regexes.email),
-    Schema.isMaxLength(254)
-  ),
-  message: Message,
-})
+export const ContactSales = Rpc.make('ContactSales', {
+  error: TooManyRequests,
+  payload: {
+    email: Schema.String.check(
+      Schema.isPattern(z.regexes.email),
+      Schema.isMaxLength(254)
+    ),
+    message: Message,
+  },
+}).middleware(OptionalAuth)
 
 export const ContactRpcs = RpcGroup.make(
-  Rpc.make('ContactSupport', {
-    error: TooManyRequests,
-    payload: ContactPayload,
-  }).middleware(Auth),
-  Rpc.make('ContactSales', {
-    error: TooManyRequests,
-    payload: ContactSalesPayload,
-  }).middleware(OptionalAuth)
+  ContactSupport,
+  ContactSales
 ).middleware(RequestLog)

@@ -68,7 +68,7 @@ const resolveConnectionString = Effect.fn(function* resolveConnectionString(
   for (;;) {
     const resolved = yield* Effect.result(
       connections.resolve(
-        { connectionId: id, resourceName: resourceName ?? null },
+        { connectionId: id, dialect, resourceName: resourceName ?? null },
         dialect
       )
     )

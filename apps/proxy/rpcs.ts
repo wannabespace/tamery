@@ -23,63 +23,63 @@ import {
 import { RequestLog, WebOrigin } from './rpc/middleware'
 
 const Uuid = Schema.String.check(Schema.isUUID())
-const ShareToken = Schema.String.check(Schema.isPattern(/^[\dA-Fa-f]{64}$/u))
 
-export const SharesCheckPayload = Schema.Struct({
-  ...ShareViewFields,
-  dialect: Schema.Enum(Dialect),
-  resourceId: Uuid,
-})
-
-export const SharesAccessPayload = Schema.Struct({
+const shareAccess = {
   id: Uuid,
-  token: Schema.NullOr(ShareToken),
-})
-
-export const SharesRowsPayload = Schema.Struct({
-  ...SharesAccessPayload.fields,
-  page: Schema.Number.check(
-    Schema.isInt(),
-    Schema.isBetween({ maximum: SHARE_MAX_PAGES, minimum: 1 })
+  token: Schema.NullOr(
+    Schema.String.check(Schema.isPattern(/^[\dA-Fa-f]{64}$/u))
   ),
+}
+
+export const CheckShare = Rpc.make('CheckShare', {
+  error: Schema.Union([ConnectionError, ShareHostPrivate, ShareUnreachable]),
+  payload: {
+    ...ShareViewFields,
+    dialect: Schema.Enum(Dialect),
+    resourceId: Uuid,
+  },
+}).middleware(WebOrigin)
+
+export const GetShareInfo = Rpc.make('GetShareInfo', {
+  error: ShareError,
+  payload: shareAccess,
+  success: Schema.Struct({
+    description: Schema.NullOr(Schema.String),
+    filters: ResolveShare.successSchema.fields.view.fields.filters,
+    name: Schema.String,
+  }),
 })
 
-export const SharesUnlockPayload = Schema.Struct({
-  id: Uuid,
-  password: Schema.String.check(Schema.isNonEmpty()),
+export const GetShareRows = Rpc.make('GetShareRows', {
+  error: Schema.Union([ShareError, ShareUnavailable, TooManyDatabaseReads]),
+  payload: {
+    ...shareAccess,
+    page: Schema.Number.check(
+      Schema.isInt(),
+      Schema.isBetween({ maximum: SHARE_MAX_PAGES, minimum: 1 })
+    ),
+  },
+  success: Schema.Struct({
+    columns: ShareViewFields.columns,
+    fetchedAt: Schema.Date,
+    hasMore: Schema.Boolean,
+    orderBy: ShareViewFields.orderBy,
+    refresh: Schema.Enum(ShareRefresh),
+    rows: Schema.Array(OutputValues),
+  }),
+})
+
+export const UnlockShare = Rpc.make('UnlockShare', {
+  error: ShareError,
+  payload: { id: Uuid, password: Schema.String.check(Schema.isNonEmpty()) },
+  success: Schema.Struct({ token: Schema.NullOr(Schema.String) }),
 })
 
 export const SharesRpcs = RpcGroup.make(
-  Rpc.make('CheckShare', {
-    error: Schema.Union([ConnectionError, ShareHostPrivate, ShareUnreachable]),
-    payload: SharesCheckPayload,
-  }).middleware(WebOrigin),
-  Rpc.make('GetShareInfo', {
-    error: ShareError,
-    payload: SharesAccessPayload,
-    success: Schema.Struct({
-      description: Schema.NullOr(Schema.String),
-      filters: ResolveShare.successSchema.fields.view.fields.filters,
-      name: Schema.String,
-    }),
-  }),
-  Rpc.make('GetShareRows', {
-    error: Schema.Union([ShareError, ShareUnavailable, TooManyDatabaseReads]),
-    payload: SharesRowsPayload,
-    success: Schema.Struct({
-      columns: ShareViewFields.columns,
-      fetchedAt: Schema.Date,
-      hasMore: Schema.Boolean,
-      orderBy: ShareViewFields.orderBy,
-      refresh: Schema.Enum(ShareRefresh),
-      rows: Schema.Array(OutputValues),
-    }),
-  }),
-  Rpc.make('UnlockShare', {
-    error: ShareError,
-    payload: SharesUnlockPayload,
-    success: Schema.Struct({ token: Schema.NullOr(Schema.String) }),
-  })
+  CheckShare,
+  GetShareInfo,
+  GetShareRows,
+  UnlockShare
 ).middleware(RequestLog)
 
 export const QueryRpcs = makeQueryRpcs(

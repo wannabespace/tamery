@@ -7,10 +7,9 @@ import type { RouterClient } from '@orpc/server'
 import { RPCHandler } from '@orpc/server/fetch'
 import { DriverErrorSchema } from '@tamery/connection/errors/errors'
 import { SSH_TUNNEL_ERROR } from '@tamery/connection/ssh/params'
-import { QueryPayloads } from '@tamery/query-proxy/rpcs'
+import { legacyQueryPayloads } from '@tamery/query-proxy/rpcs'
 import { base64ToBytes, bytesToBase64 } from '@tamery/shared/base64'
 import { Dialect } from '@tamery/shared/enums/connection-type'
-import { MachineHostKey } from '@tamery/shared/errors/machine'
 import {
   machineHostKey,
   machineNeedsSecrets,
@@ -26,11 +25,12 @@ import type { RpcGroup } from 'effect/rpc'
 import { BrowserId } from './middleware'
 import { pairings } from './pairings'
 import {
-  HelloPayload,
-  KeepPasswordPayload,
+  GreetMachine,
+  KeepFoundPassword,
   MachineRpcs,
-  PairPayload,
-  SaveSecretsPayload,
+  PairBrowser,
+  SaveSecrets,
+  TrustHostKey,
 } from './rpcs'
 
 const pairErrors = {
@@ -153,6 +153,8 @@ const legacyCall = ({ host }: { host: string }) => ({
   requestId: RpcMessage.RequestId(0),
 })
 
+type LegacyQueryPayloads = ReturnType<typeof legacyQueryPayloads>
+
 const QUERY_TAGS = {
   beginTransaction: 'BeginTransaction',
   cancel: 'CancelQuery',
@@ -162,28 +164,28 @@ const QUERY_TAGS = {
   openSession: 'OpenSession',
   rollbackTransaction: 'RollbackTransaction',
   transactionStatus: 'GetTransactionStatus',
-} as const satisfies Record<keyof typeof QueryPayloads, string>
+} as const satisfies Record<keyof LegacyQueryPayloads, string>
 
-const queryProcedure = <Method extends keyof typeof QueryPayloads>(
+const queryProcedure = <Method extends keyof LegacyQueryPayloads>(
   dialect: Dialect,
   method: Method
 ) =>
   authed
     .errors(queryErrors)
-    .input(QueryPayloads[method])
+    .input(legacyQueryPayloads(dialect)[method])
     .effect(function* query({ context, input }) {
       // WARN(cast): The tag is picked per method, so `accessHandler` cannot name its one handler; `toLayer` registers every one.
       const handler = yield* MachineRpcs.accessHandler(
         QUERY_TAGS[method]
       ) as unknown as Effect.Effect<
         (
-          payload: typeof input & { dialect: Dialect },
+          payload: typeof input,
           options: ReturnType<typeof legacyCall>
         ) => Effect.Effect<unknown, Failure>,
         never,
         Handlers
       >
-      return yield* handler({ ...input, dialect }, legacyCall(context)).pipe(
+      return yield* handler(input, legacyCall(context)).pipe(
         Effect.mapError(toLegacyError)
       )
     })
@@ -198,7 +200,7 @@ const dialectProcedures = (dialect: Dialect) =>
     openSession: queryProcedure(dialect, 'openSession'),
     rollbackTransaction: queryProcedure(dialect, 'rollbackTransaction'),
     transactionStatus: queryProcedure(dialect, 'transactionStatus'),
-  }) satisfies Record<keyof typeof QueryPayloads, unknown>
+  }) satisfies Record<keyof LegacyQueryPayloads, unknown>
 
 const legacyRouter = {
   localDatabases: {
@@ -210,7 +212,7 @@ const legacyRouter = {
     }),
     keepPassword: authed
       .errors({ NOT_FOUND: queryErrors.NOT_FOUND })
-      .input(KeepPasswordPayload)
+      .input(KeepFoundPassword.payloadSchema)
       .effect(function* keepPassword({ context, input }) {
         const handler = yield* MachineRpcs.accessHandler('KeepFoundPassword')
         return yield* handler(input, legacyCall(context)).pipe(
@@ -227,7 +229,10 @@ const legacyRouter = {
     }),
   },
   machine: {
-    hello: base.input(HelloPayload).effect(function* hello({ context, input }) {
+    hello: base.input(GreetMachine.payloadSchema).effect(function* hello({
+      context,
+      input,
+    }) {
       const handler = yield* MachineRpcs.accessHandler('GreetMachine')
       return yield* handler(input, legacyCall(context)).pipe(
         Effect.mapError(toLegacyError)
@@ -235,7 +240,7 @@ const legacyRouter = {
     }),
     pair: base
       .errors(pairErrors)
-      .input(PairPayload)
+      .input(PairBrowser.payloadSchema)
       .effect(function* pair({ context, input }) {
         const handler = yield* MachineRpcs.accessHandler('PairBrowser')
         return yield* handler(input, legacyCall(context)).pipe(
@@ -244,22 +249,21 @@ const legacyRouter = {
       }),
     saveSecrets: authed
       .errors({ NOT_FOUND: queryErrors.NOT_FOUND })
-      .input(SaveSecretsPayload)
+      .input(SaveSecrets.payloadSchema)
       .effect(function* saveSecrets({ context, input }) {
         const handler = yield* MachineRpcs.accessHandler('SaveSecrets')
         return yield* handler(input, legacyCall(context)).pipe(
           Effect.mapError(toLegacyError)
         )
       }),
-    trustHostKey: authed.input(MachineHostKey).effect(function* trustHostKey({
-      context,
-      input,
-    }) {
-      const handler = yield* MachineRpcs.accessHandler('TrustHostKey')
-      return yield* handler(input, legacyCall(context)).pipe(
-        Effect.mapError(toLegacyError)
-      )
-    }),
+    trustHostKey: authed
+      .input(TrustHostKey.payloadSchema)
+      .effect(function* trustHostKey({ context, input }) {
+        const handler = yield* MachineRpcs.accessHandler('TrustHostKey')
+        return yield* handler(input, legacyCall(context)).pipe(
+          Effect.mapError(toLegacyError)
+        )
+      }),
     unpair: authed.effect(function* unpair({ context }) {
       const handler = yield* MachineRpcs.accessHandler('UnpairBrowser')
       return yield* handler(undefined, legacyCall(context)).pipe(
