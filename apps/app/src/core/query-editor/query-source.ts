@@ -139,7 +139,7 @@ const querySourceFor = (
               return Effect.void
             }
             return Effect.tryPromise(() =>
-              queryClient.fetchQuery({ ...usageQueryOptions, staleTime: 0 })
+              queryClient.query({ ...usageQueryOptions, staleTime: 0 })
             ).pipe(
               Effect.orElseSucceed(() => null),
               Effect.andThen((usage) =>
