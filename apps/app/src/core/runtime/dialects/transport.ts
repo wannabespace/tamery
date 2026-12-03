@@ -9,7 +9,6 @@ import { Context, Effect, Layer, Predicate, Schema } from 'effect'
 import { getCollections } from '~/core/collections'
 import { fetchingConfig } from '~/core/connection/fetching-config'
 import type { QueryLogEntry, QueryLogFinish } from '~/core/runtime/log'
-import type { MachineClient } from '~/core/runtime/machine/client'
 import { MachineNotPairedError } from '~/core/runtime/machine/errors'
 import { machine } from '~/core/runtime/machine/machine'
 import type { RunsOn } from '~/core/runtime/machine/pairing'
@@ -33,11 +32,6 @@ export interface DialectOptions {
   txId?: string
   log?: (entry: QueryLogEntry) => QueryLogFinish
 }
-
-// WARN(cast): Every dialect shares one payload and success shape, and TypeScript cannot call the union of all dialects' clients.
-type DialectQuery =
-  | typeof proxy.query.postgres
-  | MachineClient['query']['postgres']
 
 const getCloudProxyInput = (options: DialectOptions) => {
   if (options.resourceId) {
@@ -89,9 +83,7 @@ const resolveTransport = (dialect: Dialect, options: DialectOptions) =>
       return {
         input: { connectionId, resourceName: resource?.name ?? null },
         kind: 'proxy' as const,
-        proxy: machine.client(machineRoute.pairing).query[
-          dialect
-        ] as DialectQuery,
+        proxy: machine.client(machineRoute.pairing),
       }
     }
 
@@ -103,7 +95,7 @@ const resolveTransport = (dialect: Dialect, options: DialectOptions) =>
     return {
       input: getCloudProxyInput(options),
       kind: 'proxy' as const,
-      proxy: proxy.query[dialect] as DialectQuery,
+      proxy,
     }
   })
 

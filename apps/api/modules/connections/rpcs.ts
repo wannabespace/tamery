@@ -11,6 +11,8 @@ import { KeepAlive } from '@tamery/shared/rpc'
 import { Schema } from 'effect'
 import { Rpc, RpcGroup } from 'effect/rpc'
 
+import { LogPayload } from '~/rpc/middleware'
+
 import { Auth, RequestLog } from '../../rpc/middleware'
 import { SyncChange, SyncPayload } from '../../rpc/schemas'
 
@@ -160,18 +162,26 @@ export const ConnectionsRpcs = RpcGroup.make(
     error: ConnectionNotFound,
     payload: ConnectionsResourcesCreatePayload,
     success: Schema.UndefinedOr(ConnectionResource),
-  }).middleware(Auth),
+  })
+    .middleware(Auth)
+    .annotate(LogPayload, true),
   Rpc.make('ConnectionResourceEvents', {
     stream: true,
     success: Schema.Union([SyncChange(ConnectionResource), KeepAlive]),
-  }).middleware(Auth),
+  })
+    .middleware(Auth)
+    .annotate(LogPayload, true),
   Rpc.make('RemoveConnectionResource', {
     payload: IdPayload,
-  }).middleware(Auth),
+  })
+    .middleware(Auth)
+    .annotate(LogPayload, true),
   Rpc.make('SyncConnectionResources', {
     payload: SyncPayload,
     success: Schema.mutable(Schema.Array(SyncChange(ConnectionResource))),
-  }).middleware(Auth),
+  })
+    .middleware(Auth)
+    .annotate(LogPayload, true),
   Rpc.make('CreateSchemaNote', {
     error: ConnectionResourceNotFound,
     payload: SchemaNotesCreatePayload,

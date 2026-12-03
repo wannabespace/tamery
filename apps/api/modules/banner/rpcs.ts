@@ -1,6 +1,8 @@
 import { Schema } from 'effect'
 import { Rpc, RpcGroup } from 'effect/rpc'
 
+import { LogPayload } from '~/rpc/middleware'
+
 import { OptionalAuth, RequestLog } from '../../rpc/middleware'
 
 export const BannerItems = Schema.mutable(
@@ -16,5 +18,7 @@ export const BannerItems = Schema.mutable(
 export const BannerRpcs = RpcGroup.make(
   Rpc.make('GetBanner', {
     success: BannerItems,
-  }).middleware(OptionalAuth)
+  })
+    .middleware(OptionalAuth)
+    .annotate(LogPayload, true)
 ).middleware(RequestLog)
