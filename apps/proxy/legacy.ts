@@ -5,7 +5,7 @@ import { ORPCError, os, RPCSerializer } from '@orpc/server'
 import { RPCHandler } from '@orpc/server/fetch'
 import { ERROR_STATUS, toORPCError } from '@tamery/api/orpc/errors'
 import { DriverErrorSchema } from '@tamery/connection/errors/errors'
-import { QueryPayloads } from '@tamery/query-proxy/rpcs'
+import { legacyQueryPayloads } from '@tamery/query-proxy/rpcs'
 import { base64ToBytes, bytesToBase64 } from '@tamery/shared/base64'
 import {
   CLIENT_IP_HEADER,
@@ -24,11 +24,11 @@ import type { proxyHandlers } from './handlers'
 import { RequestInfo } from './rpc/context'
 import { errorLogData, isWebOrigin } from './rpc/middleware-live'
 import {
+  CheckShare,
+  GetShareInfo,
+  GetShareRows,
   ProxyRpcs,
-  SharesAccessPayload,
-  SharesCheckPayload,
-  SharesRowsPayload,
-  SharesUnlockPayload,
+  UnlockShare,
 } from './rpcs'
 
 type Handlers = Layer.Success<typeof proxyHandlers>
@@ -69,75 +69,77 @@ const webOrigin = base
     return next()
   })
 
-const dialectProcedures = (dialect: Dialect) =>
-  ({
+const dialectProcedures = (dialect: Dialect) => {
+  const payloads = legacyQueryPayloads(dialect)
+  return {
     beginTransaction: webOrigin
-      .input(QueryPayloads.beginTransaction)
+      .input(payloads.beginTransaction)
       .effect(function* beginTransaction({ input }) {
         const handler = yield* ProxyRpcs.accessHandler('BeginTransaction')
-        return yield* handler({ ...input, dialect }, legacyCall).pipe(
+        return yield* handler(input, legacyCall).pipe(
           Effect.mapError(toLegacyError)
         )
       }),
-    cancel: webOrigin.input(QueryPayloads.cancel).effect(function* cancel({
+    cancel: webOrigin.input(payloads.cancel).effect(function* cancel({
       input,
     }) {
       const handler = yield* ProxyRpcs.accessHandler('CancelQuery')
-      return yield* handler({ ...input, dialect }, legacyCall).pipe(
+      return yield* handler(input, legacyCall).pipe(
         Effect.mapError(toLegacyError)
       )
     }),
     commitTransaction: webOrigin
-      .input(QueryPayloads.commitTransaction)
+      .input(payloads.commitTransaction)
       .effect(function* commitTransaction({ input }) {
         const handler = yield* ProxyRpcs.accessHandler('CommitTransaction')
-        return yield* handler({ ...input, dialect }, legacyCall).pipe(
+        return yield* handler(input, legacyCall).pipe(
           Effect.mapError(toLegacyError)
         )
       }),
-    execute: webOrigin.input(QueryPayloads.execute).effect(function* execute({
+    execute: webOrigin.input(payloads.execute).effect(function* execute({
       input,
     }) {
       const handler = yield* ProxyRpcs.accessHandler('ExecuteQuery')
-      return yield* handler({ ...input, dialect }, legacyCall).pipe(
+      return yield* handler(input, legacyCall).pipe(
         Effect.mapError(toLegacyError)
       )
     }),
     executeTransaction: webOrigin
-      .input(QueryPayloads.executeTransaction)
+      .input(payloads.executeTransaction)
       .effect(function* executeTransaction({ input }) {
         const handler = yield* ProxyRpcs.accessHandler(
           'ExecuteTransactionQuery'
         )
-        return yield* handler({ ...input, dialect }, legacyCall).pipe(
+        return yield* handler(input, legacyCall).pipe(
           Effect.mapError(toLegacyError)
         )
       }),
     openSession: webOrigin
-      .input(QueryPayloads.openSession)
+      .input(payloads.openSession)
       .effect(function* openSession({ input }) {
         const handler = yield* ProxyRpcs.accessHandler('OpenSession')
-        return yield* handler({ ...input, dialect }, legacyCall).pipe(
+        return yield* handler(input, legacyCall).pipe(
           Effect.mapError(toLegacyError)
         )
       }),
     rollbackTransaction: webOrigin
-      .input(QueryPayloads.rollbackTransaction)
+      .input(payloads.rollbackTransaction)
       .effect(function* rollbackTransaction({ input }) {
         const handler = yield* ProxyRpcs.accessHandler('RollbackTransaction')
-        return yield* handler({ ...input, dialect }, legacyCall).pipe(
+        return yield* handler(input, legacyCall).pipe(
           Effect.mapError(toLegacyError)
         )
       }),
     transactionStatus: webOrigin
-      .input(QueryPayloads.transactionStatus)
+      .input(payloads.transactionStatus)
       .effect(function* transactionStatus({ input }) {
         const handler = yield* ProxyRpcs.accessHandler('GetTransactionStatus')
-        return yield* handler({ ...input, dialect }, legacyCall).pipe(
+        return yield* handler(input, legacyCall).pipe(
           Effect.mapError(toLegacyError)
         )
       }),
-  }) satisfies Record<keyof typeof QueryPayloads, unknown>
+  } satisfies Record<keyof typeof payloads, unknown>
+}
 
 // WARN(contract): Old share sites read `definedError`, which oRPC sets only for a code the procedure declares.
 const legacyRouter = {
@@ -154,7 +156,7 @@ const legacyRouter = {
   shares: {
     check: webOrigin
       .errors({ PRIVATE_HOST: {}, UNREACHABLE: {} })
-      .input(SharesCheckPayload)
+      .input(CheckShare.payloadSchema)
       .effect(function* check({ input }) {
         const handler = yield* ProxyRpcs.accessHandler('CheckShare')
         return yield* handler(input, legacyCall).pipe(
@@ -163,7 +165,7 @@ const legacyRouter = {
       }),
     info: base
       .errors({ LOCKED: {}, NOT_FOUND: {} })
-      .input(SharesAccessPayload)
+      .input(GetShareInfo.payloadSchema)
       .effect(function* info({ input }) {
         const handler = yield* ProxyRpcs.accessHandler('GetShareInfo')
         return yield* handler(input, legacyCall).pipe(
@@ -172,7 +174,7 @@ const legacyRouter = {
       }),
     rows: base
       .errors({ LOCKED: {}, NOT_FOUND: {}, UNAVAILABLE: {} })
-      .input(SharesRowsPayload)
+      .input(GetShareRows.payloadSchema)
       .effect(function* rows({ input }) {
         const handler = yield* ProxyRpcs.accessHandler('GetShareRows')
         return yield* handler(input, legacyCall).pipe(
@@ -181,7 +183,7 @@ const legacyRouter = {
       }),
     unlock: base
       .errors({ NOT_FOUND: {}, TOO_MANY_ATTEMPTS: {}, WRONG_PASSWORD: {} })
-      .input(SharesUnlockPayload)
+      .input(UnlockShare.payloadSchema)
       .effect(function* unlock({ input }) {
         const handler = yield* ProxyRpcs.accessHandler('UnlockShare')
         return yield* handler(input, legacyCall).pipe(
