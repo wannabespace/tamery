@@ -16,56 +16,49 @@ export class AiBudgetSpent extends Schema.TaggedError<AiBudgetSpent>()(
   'AiBudgetSpent',
   withMessage(
     "You've used this month's included AI budget and your credits. Add credits or turn on auto top-up to keep going."
-  )
-) {
-  static readonly status = 429
-}
+  ),
+  { httpApiStatus: 429 }
+) {}
 
 export class AutoTopUpNeedsCard extends Schema.TaggedError<AutoTopUpNeedsCard>()(
   'AutoTopUpNeedsCard',
   withMessage(
     'Auto top-up charges the card of your last top-up: add credits once first.'
-  )
-) {
-  static readonly status = 412
-}
+  ),
+  { httpApiStatus: 412 }
+) {}
 
 export class CheckoutTimedOut extends Schema.TaggedError<CheckoutTimedOut>()(
   'CheckoutTimedOut',
-  withMessage('Checkout took too long to open. Try again in a moment.')
-) {
-  static readonly status = 504
-}
+  withMessage('Checkout took too long to open. Try again in a moment.'),
+  { httpApiStatus: 504 }
+) {}
 
 export class NoAiProvider extends Schema.TaggedError<NoAiProvider>()(
   'NoAiProvider',
-  withMessage('None of your AI providers can answer here.')
-) {
-  static readonly status = 403
-}
+  withMessage('None of your AI providers can answer here.'),
+  { httpApiStatus: 403 }
+) {}
 
 export class PaidCallsBusy extends Schema.TaggedError<PaidCallsBusy>()(
   'PaidCallsBusy',
   withMessage(
     'Tamery AI is already answering several of your requests. Try again once one of them finishes.'
-  )
-) {
-  static readonly status = 429
-}
+  ),
+  { httpApiStatus: 429 }
+) {}
 
 export class StripeNotConfigured extends Schema.TaggedError<StripeNotConfigured>()(
   'StripeNotConfigured',
-  withMessage('Stripe is not configured')
-) {
-  static readonly status = 500
-}
+  withMessage('Stripe is not configured'),
+  { httpApiStatus: 500 }
+) {}
 
 export class WeeklyLimitReached extends Schema.TaggedError<WeeklyLimitReached>()(
   'WeeklyLimitReached',
-  { message: Schema.String }
+  { message: Schema.String },
+  { httpApiStatus: 429 }
 ) {
-  static readonly status = 429
-
   static of(feature: WeeklyLimitedFeature) {
     return new WeeklyLimitReached({ message: LIMIT_REACHED_MESSAGES[feature] })
   }
