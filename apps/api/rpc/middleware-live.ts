@@ -1,6 +1,5 @@
 import { CLIENT_IP_HEADER } from '@tamery/shared/constants'
 import { AiBudgetSpent, NoAiProvider } from '@tamery/shared/errors/billing'
-import type { TooManyRequests } from '@tamery/shared/errors/http'
 import {
   Forbidden,
   Unauthorized,
@@ -16,7 +15,6 @@ import {
 } from '@tamery/shared/rpc-server'
 import { sanitizeLogData } from '@tamery/shared/sanitize-log'
 import { Cause, Context, Effect, Exit, Layer, Redacted } from 'effect'
-import { RateLimiter } from 'effect/persistence'
 import type { RpcMiddleware } from 'effect/rpc'
 import { RpcSerialization } from 'effect/rpc'
 import { createPermix } from 'permix'
@@ -49,7 +47,7 @@ import {
   RequiredPermission,
 } from './middleware'
 import { permissions, requirePermission } from './permissions'
-import { consumeRateLimit } from './rate-limit'
+import { ipRateLimitLayer, userRateLimitLayer } from './rate-limit'
 
 // WARN(security): Every other procedure carries user input or secrets: connection strings, SQL, chat text, share passwords.
 const errorLogData = (error: unknown) => ({
@@ -112,7 +110,6 @@ const requestLog = Layer.effect(
   Effect.gen(function* makeRequestLog() {
     const log = yield* rpcLog
     const config = yield* ApiConfig
-    const limiter = yield* RateLimiter.RateLimiter
     return (effect, { payload, rpc }) =>
       Effect.gen(function* logRequest() {
         const startTime = Date.now()
@@ -140,11 +137,7 @@ const requestLog = Layer.effect(
         if (Context.get(rpc.annotations, LogPayload)) {
           data.input = payload
         }
-        return yield* consumeRateLimit(rpc.annotations, {
-          ip: info.clientIp,
-        }).pipe(
-          Effect.provideService(RateLimiter.RateLimiter, limiter),
-          Effect.andThen(effect),
+        return yield* effect.pipe(
           Effect.provideService(RequestInfo, info),
           Effect.onExit((exit) => {
             const status = exitStatus(exit)
@@ -174,8 +167,7 @@ const authLayer = Layer.effect(
   Auth,
   Effect.gen(function* makeAuth() {
     const activity = yield* SessionActivity
-    const limiter = yield* RateLimiter.RateLimiter
-    return (effect, { rpc }) =>
+    return (effect) =>
       Effect.gen(function* authenticate() {
         const session = yield* getSession()
         if (!session) {
@@ -184,9 +176,6 @@ const authLayer = Layer.effect(
         const info = yield* RequestInfo
         info.log({ userId: session.user.id })
         void activity.touch(session.session.id, info.clientIp)
-        yield* consumeRateLimit(rpc.annotations, {
-          user: session.user.id,
-        }).pipe(Effect.provideService(RateLimiter.RateLimiter, limiter))
         return yield* Effect.provideService(effect, CurrentSession, session)
       })
   })
@@ -212,10 +201,9 @@ const permissionsWith = (readsAiProviders: boolean) =>
   Effect.gen(function* makePermissions() {
     const subscriptions = yield* Subscriptions
     const aiProviders = yield* AiProviders
-    const limiter = yield* RateLimiter.RateLimiter
     const middleware: RpcMiddleware.RpcMiddleware<
       AiAccess | CurrentSession | typeof permissions.Tag.Identifier,
-      MissingPermission | TooManyRequests | Unauthorized,
+      MissingPermission | Unauthorized,
       RequestInfo
     > = (effect, { rpc }) =>
       Effect.gen(function* permissionsHandler() {
@@ -240,9 +228,6 @@ const permissionsWith = (readsAiProviders: boolean) =>
             subscriptionStatus: subscription.status,
           }),
         })
-        yield* consumeRateLimit(rpc.annotations, {
-          user: session.user.id,
-        }).pipe(Effect.provideService(RateLimiter.RateLimiter, limiter))
         const permix = createPermix<PermissionRules>(
           getPermissions({
             hasAiProvider: !!providers?.some(({ kind }) => kind !== 'tamery'),
@@ -324,5 +309,7 @@ export const middlewareLayer = Layer.mergeAll(
   permissionsLayer,
   aiPermissionsLayer,
   paidAiLayer,
-  proxySecretLayer
+  proxySecretLayer,
+  ipRateLimitLayer,
+  userRateLimitLayer
 )

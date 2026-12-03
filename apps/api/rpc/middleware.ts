@@ -25,12 +25,12 @@ import type { Permission, permissions } from './permissions'
 export class RequestLog extends RpcMiddleware.Service<
   RequestLog,
   { provides: RequestInfo }
->()('rpc/RequestLog', { error: TooManyRequests }) {}
+>()('rpc/RequestLog') {}
 
 export class Auth extends RpcMiddleware.Service<
   Auth,
   { provides: CurrentSession; requires: RequestInfo }
->()('rpc/Auth', { error: Schema.Union([Unauthorized, TooManyRequests]) }) {}
+>()('rpc/Auth', { error: Unauthorized }) {}
 
 export class OptionalAuth extends RpcMiddleware.Service<
   OptionalAuth,
@@ -46,7 +46,7 @@ export class Permissions extends RpcMiddleware.Service<
     requires: RequestInfo
   }
 >()('rpc/Permissions', {
-  error: Schema.Union([Unauthorized, MissingPermission, TooManyRequests]),
+  error: Schema.Union([Unauthorized, MissingPermission]),
 }) {}
 
 /** WARN(contract): Use after `AiPermissions`, never `Permissions`: `Permissions` reads no AI providers, so Tamery always pays. */
@@ -57,7 +57,7 @@ export class AiPermissions extends RpcMiddleware.Service<
     requires: RequestInfo
   }
 >()('rpc/AiPermissions', {
-  error: Schema.Union([Unauthorized, MissingPermission, TooManyRequests]),
+  error: Schema.Union([Unauthorized, MissingPermission]),
 }) {}
 
 export class PaidAi extends RpcMiddleware.Service<
@@ -83,13 +83,22 @@ export const LogPayload = Context.Reference<boolean>('rpc/LogPayload', {
   defaultValue: () => false,
 })
 
-/** WARN(race): Counted per IP by `RequestLog`, per user by the middleware that resolves the session, before `PaidAi` runs, so a limited call never takes a paid slot. */
 export class RateLimit extends Context.Service<
   RateLimit,
   {
-    readonly by: 'ip' | 'user'
     readonly key: string
     readonly limit: number
     readonly window: Duration.Input
   }
 >()('rpc/RateLimit') {}
+
+export class IpRateLimit extends RpcMiddleware.Service<
+  IpRateLimit,
+  { requires: RequestInfo }
+>()('rpc/IpRateLimit', { error: TooManyRequests }) {}
+
+/** WARN(race): Add it before `Auth`/`Permissions`/`AiPermissions` and after `PaidAi`, so a limited or refused call never takes a paid slot. */
+export class UserRateLimit extends RpcMiddleware.Service<
+  UserRateLimit,
+  { requires: CurrentSession }
+>()('rpc/UserRateLimit', { error: TooManyRequests }) {}

@@ -1,5 +1,4 @@
 import { ConnectionResourceNotFound } from '@tamery/shared/errors/connections'
-import { TooManyRequests } from '@tamery/shared/errors/http'
 import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
@@ -8,12 +7,13 @@ import {
   PaidAi,
   RateLimit,
   RequiredPermission,
+  UserRateLimit,
 } from '../../../rpc/middleware'
 import { Uuid7 } from '../../../rpc/schemas'
 import { ToolCallId } from './schemas'
 
 export const JudgeStatement = Rpc.make('JudgeStatement', {
-  error: Schema.Union([ConnectionResourceNotFound, TooManyRequests]),
+  error: ConnectionResourceNotFound,
   payload: { chatId: Uuid7, toolCallId: ToolCallId },
   success: Schema.NullOr(
     Schema.Union([
@@ -30,10 +30,10 @@ export const JudgeStatement = Rpc.make('JudgeStatement', {
   ),
 })
   .middleware(PaidAi)
+  .middleware(UserRateLimit)
   .middleware(AiPermissions)
   .annotate(RequiredPermission, 'ai.chat.use')
   .annotate(RateLimit, {
-    by: 'user',
     key: 'ai-judge-statement',
     limit: 120,
     window: '1 hour',

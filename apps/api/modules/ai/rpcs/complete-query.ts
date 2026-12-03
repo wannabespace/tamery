@@ -3,7 +3,7 @@ import { ConnectionType } from '@tamery/shared/enums/connection-type'
 import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
-import { Permissions, RateLimit } from '../../../rpc/middleware'
+import { Permissions, RateLimit, UserRateLimit } from '../../../rpc/middleware'
 import { limited } from '../../../rpc/schemas'
 import { PaidAiErrors } from './schemas'
 
@@ -17,9 +17,9 @@ export const CompleteQuery = Rpc.make('CompleteQuery', {
   },
   success: Schema.String,
 })
+  .middleware(UserRateLimit)
   .middleware(Permissions)
   .annotate(RateLimit, {
-    by: 'user',
     key: 'ai-complete-query',
     limit: 1200,
     window: '1 hour',

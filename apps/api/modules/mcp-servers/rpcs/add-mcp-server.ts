@@ -1,4 +1,3 @@
-import { TooManyRequests } from '@tamery/shared/errors/http'
 import {
   McpServerNotPublic,
   McpServersFull,
@@ -10,13 +9,14 @@ import {
 import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
-import { Auth, RateLimit } from '../../../rpc/middleware'
+import { Auth, RateLimit, UserRateLimit } from '../../../rpc/middleware'
 import { McpServerRefresh } from './schemas'
 
 const text = (max: number) =>
   Schema.Trim.check(Schema.isNonEmpty(), Schema.isMaxLength(max))
+
 export const AddMcpServer = Rpc.make('AddMcpServer', {
-  error: Schema.Union([McpServerNotPublic, McpServersFull, TooManyRequests]),
+  error: Schema.Union([McpServerNotPublic, McpServersFull]),
   payload: {
     headers: Schema.Array(
       Schema.Struct({
@@ -36,9 +36,9 @@ export const AddMcpServer = Rpc.make('AddMcpServer', {
     kind: Schema.Literal('added'),
   }),
 })
+  .middleware(UserRateLimit)
   .middleware(Auth)
   .annotate(RateLimit, {
-    by: 'user',
     key: 'mcp-servers-add',
     limit: 30,
     window: '1 hour',

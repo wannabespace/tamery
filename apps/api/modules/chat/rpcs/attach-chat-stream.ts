@@ -9,6 +9,7 @@ import { Uuid7 } from '../../../rpc/schemas'
 import { LocalTools, StartTurnError } from './schemas'
 
 export const ChatChunk = Output<UIMessageChunk>()
+
 export const AttachChatStream = Rpc.make('AttachChatStream', {
   error: Schema.Union(StartTurnError),
   payload: {

@@ -47,15 +47,13 @@ const make = Effect.sync(() => {
       return session.userId
     }),
     reportShare: (input: Parameters<typeof api.ReportShare>[0]) =>
-      api
-        .ReportShare(input)
-        .pipe(Effect.catchTag('TooManyRequests', Effect.die)),
+      api.ReportShare(input),
     resolveConnectionString: (
       credentials: ApiCredentials,
       input: Parameters<typeof api.ResolveConnectionString>[0]
     ) =>
       api.ResolveConnectionString(input).pipe(
-        Effect.catchTag(['RpcClientError', 'TooManyRequests'], Effect.die),
+        Effect.catchTag('RpcClientError', Effect.die),
         Effect.provideService(CallHeaders, {
           ...(credentials.authorization
             ? { authorization: credentials.authorization }
@@ -68,7 +66,6 @@ const make = Effect.sync(() => {
         Effect.catchTags({
           Forbidden: Effect.die,
           RpcClientError: Effect.die,
-          TooManyRequests: Effect.die,
         })
       ),
   }

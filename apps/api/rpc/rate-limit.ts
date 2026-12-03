@@ -1,15 +1,15 @@
 import { TooManyRequests } from '@tamery/shared/errors/http'
-import { Context, Duration, Effect, Option } from 'effect'
+import { Context, Duration, Effect, Layer, Option } from 'effect'
 import { RateLimiter } from 'effect/persistence'
 
-import { RateLimit } from './middleware'
+import { CurrentSession, RequestInfo } from './context'
+import { IpRateLimit, RateLimit, UserRateLimit } from './middleware'
 
 export const consumeRateLimit = Effect.fn(function* consumeRateLimit(
   annotations: Context.Context<never>,
-  ids: { readonly ip?: string | null; readonly user?: string }
+  id: string | null | undefined
 ) {
   const limit = Context.getOption(annotations, RateLimit)
-  const id = Option.isSome(limit) ? ids[limit.value.by] : undefined
   if (Option.isNone(limit) || id === undefined) {
     return
   }
@@ -34,3 +34,33 @@ export const consumeRateLimit = Effect.fn(function* consumeRateLimit(
       )
     )
 })
+
+export const ipRateLimitLayer = Layer.effect(
+  IpRateLimit,
+  Effect.gen(function* makeIpRateLimit() {
+    const limiter = yield* RateLimiter.RateLimiter
+    return (effect, { rpc }) =>
+      Effect.gen(function* ipRateLimit() {
+        const { clientIp } = yield* RequestInfo
+        yield* consumeRateLimit(rpc.annotations, clientIp).pipe(
+          Effect.provideService(RateLimiter.RateLimiter, limiter)
+        )
+        return yield* effect
+      })
+  })
+)
+
+export const userRateLimitLayer = Layer.effect(
+  UserRateLimit,
+  Effect.gen(function* makeUserRateLimit() {
+    const limiter = yield* RateLimiter.RateLimiter
+    return (effect, { rpc }) =>
+      Effect.gen(function* userRateLimit() {
+        const { user } = yield* CurrentSession
+        yield* consumeRateLimit(rpc.annotations, user.id).pipe(
+          Effect.provideService(RateLimiter.RateLimiter, limiter)
+        )
+        return yield* effect
+      })
+  })
+)

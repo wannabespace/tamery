@@ -1,12 +1,11 @@
 import { Diagnosis } from '@tamery/ai/features/diagnosis'
 import { ConnectionType } from '@tamery/shared/enums/connection-type'
 import { AiRequestFailed } from '@tamery/shared/errors/ai'
-import { TooManyRequests } from '@tamery/shared/errors/http'
 import { redactSecrets } from '@tamery/shared/sanitize-log'
 import { Schema, SchemaTransformation } from 'effect'
 import { Rpc } from 'effect/rpc'
 
-import { Auth, RateLimit } from '../../../rpc/middleware'
+import { Auth, RateLimit, UserRateLimit } from '../../../rpc/middleware'
 import { limited } from '../../../rpc/schemas'
 
 // WARN(security): The client redacts too, but no client may send a secret on to the model provider.
@@ -22,7 +21,7 @@ const redacted = (length: number) =>
   )
 
 export const DiagnoseConnection = Rpc.make('DiagnoseConnection', {
-  error: Schema.Union([AiRequestFailed, TooManyRequests]),
+  error: AiRequestFailed,
   payload: {
     error: redacted(4000),
     hostKind: limited(100),
@@ -35,9 +34,9 @@ export const DiagnoseConnection = Rpc.make('DiagnoseConnection', {
   },
   success: Diagnosis,
 })
+  .middleware(UserRateLimit)
   .middleware(Auth)
   .annotate(RateLimit, {
-    by: 'user',
     key: 'ai-diagnose-connection',
     limit: 30,
     window: '1 hour',

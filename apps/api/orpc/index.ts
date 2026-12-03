@@ -28,6 +28,7 @@ import {
   MaybeSession,
   RequestInfo,
 } from '~/rpc/context'
+import { UserRateLimit } from '~/rpc/middleware'
 import { permissions } from '~/rpc/permissions'
 import { consumeRateLimit } from '~/rpc/rate-limit'
 
@@ -285,6 +286,7 @@ export const paidAiMiddleware = os
 
 export const rateLimitMiddleware = (rpc: {
   readonly annotations: EffectContext.Context<never>
+  readonly middlewares: ReadonlySet<unknown>
 }) =>
   os
     .$context<
@@ -295,10 +297,12 @@ export const rateLimitMiddleware = (rpc: {
     .middleware(
       middlewareGen(function* rateLimit({ context, next }) {
         const services = context['effect/context']
-        yield* consumeRateLimit(rpc.annotations, {
-          ip: EffectContext.get(services, RequestInfo).clientIp,
-          user: context.user?.id,
-        }).pipe(
+        yield* consumeRateLimit(
+          rpc.annotations,
+          rpc.middlewares.has(UserRateLimit)
+            ? context.user?.id
+            : EffectContext.get(services, RequestInfo).clientIp
+        ).pipe(
           Effect.provideService(
             RateLimiter.RateLimiter,
             EffectContext.get(services, RateLimiter.RateLimiter)
