@@ -206,6 +206,8 @@ export const UPDATE_REQUIRED_MESSAGE =
 
 export const KEEP_ALIVE = '\u0000keep-alive'
 
+export const KeepAlive = Schema.Literal(KEEP_ALIVE)
+
 // WARN(engine): Bun closes a connection idle for 60s and RPC over HTTP sends no pings, so a quiet stream emits one every 15s.
 export const keepAlive = <A, E, R>(stream: Stream.Stream<A, E, R>) =>
   Stream.merge(
