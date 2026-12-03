@@ -1,0 +1,39 @@
+import { diagnoseConnection } from '@tamery/ai/features'
+import { AiFeature } from '@tamery/ai/usage'
+import { AiRequestFailed } from '@tamery/shared/errors/ai'
+import { Effect } from 'effect'
+
+import { withAbortSignal } from '~/lib/abort-signal'
+import { AiUsage } from '~/modules/billing'
+import { CurrentSession, RequestInfo } from '~/rpc/context'
+
+import { providerFailed } from '../provider-failed'
+import { AiRpcs } from '../rpcs'
+
+export const diagnoseConnectionHandler = AiRpcs.toLayerHandler(
+  'DiagnoseConnection',
+  Effect.gen(function* makeDiagnoseConnection() {
+    const aiUsage = yield* AiUsage
+    return ({ error, ...settings }) =>
+      Effect.gen(function* diagnose() {
+        const { user } = yield* CurrentSession
+        const { isDesktop } = yield* RequestInfo
+        return yield* withAbortSignal((signal) =>
+          diagnoseConnection({
+            error,
+            settings: { ...settings, runtime: isDesktop ? 'desktop' : 'web' },
+            signal,
+            telemetry: aiUsage.telemetry({
+              feature: AiFeature.DiagnoseConnection,
+              ownKey: false,
+              userId: user.id,
+            }),
+          }).pipe(Effect.orDie)
+        ).pipe(
+          providerFailed('connection diagnosis', () =>
+            AiRequestFailed.of('diagnose')
+          )
+        )
+      })
+  })
+)

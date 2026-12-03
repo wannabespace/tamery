@@ -1,18 +1,11 @@
 import { SUBSCRIPTION_PAST_DUE_MESSAGE } from '@tamery/shared/constants'
-import { Context, Effect, Layer, Schema } from 'effect'
+import { Context, Effect, Layer } from 'effect'
+import type { Rpc } from 'effect/rpc'
 
 import { Subscriptions } from '~/modules/billing'
 import { ApiConfig } from '~/platform/config'
 
-export const bannerItems = Schema.mutable(
-  Schema.Array(
-    Schema.Struct({
-      dismissible: Schema.Boolean,
-      text: Schema.String,
-      type: Schema.Literals(['info', 'warning', 'error', 'success']),
-    })
-  )
-)
+import type { GetBanner } from './rpcs/get-banner'
 
 const make = Effect.gen(function* makeBanner() {
   const subscriptions = yield* Subscriptions
@@ -28,7 +21,7 @@ const make = Effect.gen(function* makeBanner() {
     }) {
       const subscription = userId ? yield* subscriptions.get(userId) : null
 
-      const items: typeof bannerItems.Type = []
+      const items: Rpc.Success<typeof GetBanner>[number][] = []
 
       if (
         subscription?.status === 'past_due' &&
