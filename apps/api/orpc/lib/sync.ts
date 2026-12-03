@@ -26,7 +26,7 @@ export const legacyStream = <A, E, R>(
       Stream.isStream(result)
         ? result
         : Stream.unwrap(result.pipe(Effect.map(Stream.fromQueue)))
-    ).pipe(Stream.mapError((error) => toORPCError(error) ?? error))
+    ).pipe(Stream.mapError((failure) => toORPCError(failure) ?? failure))
   )
 
 export const createSync = <A, E>(
