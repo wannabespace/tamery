@@ -4,10 +4,8 @@ import { PROXY_ERROR_MESSAGE } from '@tamery/shared/constants'
 import { runRpc } from '@tamery/shared/rpc-client'
 
 Object.assign(globalThis, { window: {} })
-mock.module('~/lib/auth', () => ({
-  bearerToken: { get: () => null },
-  fullSignOut: () => Promise.resolve(),
-}))
+mock.module('~/lib/auth', () => ({ bearerToken: { get: () => null } }))
+mock.module('~/utils/error', () => ({ handleUpdateRequired: () => {} }))
 mock.module('~/lib/urls', () => ({
   apiUrl: 'https://api.test',
   proxyUrl: 'https://proxy.test',
