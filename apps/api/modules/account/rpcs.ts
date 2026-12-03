@@ -3,6 +3,8 @@ import { Schema } from 'effect'
 import { Rpc, RpcGroup } from 'effect/rpc'
 import { z } from 'zod'
 
+import { LogPayload } from '~/rpc/middleware'
+
 import { Auth, RequestLog } from '../../rpc/middleware'
 
 export const RevokeSessionPayload = Schema.Struct({ id: Schema.String })
@@ -36,5 +38,5 @@ export const AccountRpcs = RpcGroup.make(
   }),
   Rpc.make('GetUserCount', {
     success: Schema.Number,
-  })
+  }).annotate(LogPayload, true)
 ).middleware(RequestLog)

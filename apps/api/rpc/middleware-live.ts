@@ -38,6 +38,7 @@ import {
   OptionalAuth,
   PaidAi,
   Permissions,
+  LogPayload,
   RateLimit,
   RequestLog,
   RequiredPermission,
@@ -46,16 +47,6 @@ import { permissions, requirePermission } from './permissions'
 import { rateLimit } from './rate-limit'
 
 // WARN(security): Every other procedure carries user input or secrets: connection strings, SQL, chat text, share passwords.
-const LOGGED_PAYLOADS: ReadonlySet<string> = new Set([
-  'GetBanner',
-  'GetUsage',
-  'GetUserCount',
-  'ListReleases',
-  'RecordUsage',
-  'connectionsResources',
-  'workspaces',
-])
-
 const errorLogData = (error: unknown) => ({
   cause: error instanceof Error ? error.cause : undefined,
   message: error instanceof Error ? error.message : String(error),
@@ -140,7 +131,7 @@ const requestLog = Layer.effect(
           log: (more: Record<string, unknown>) => Object.assign(data, more),
           userAgent: ua ? new UAParser(ua) : null,
         }
-        if (LOGGED_PAYLOADS.has(rpc._tag.split('.')[0] ?? '')) {
+        if (Context.get(rpc.annotations, LogPayload)) {
           data.input = payload
         }
         return yield* effect.pipe(

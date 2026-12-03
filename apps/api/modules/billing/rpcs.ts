@@ -17,6 +17,8 @@ import { Schema, SchemaTransformation } from 'effect'
 import { Rpc, RpcGroup } from 'effect/rpc'
 import { z } from 'zod'
 
+import { LogPayload } from '~/rpc/middleware'
+
 import { Auth, Permissions, RequestLog } from '../../rpc/middleware'
 
 const TopUpAmount = Schema.Int.check(
@@ -204,9 +206,13 @@ export const BillingRpcs = RpcGroup.make(
       filters: UsageQuota,
       mcp: UsageQuota,
     }),
-  }).middleware(Permissions),
+  })
+    .middleware(Permissions)
+    .annotate(LogPayload, true),
   Rpc.make('RecordUsage', {
     payload: UsageRecordPayload,
     success: UsageQuota,
-  }).middleware(Permissions)
+  })
+    .middleware(Permissions)
+    .annotate(LogPayload, true)
 ).middleware(RequestLog)
