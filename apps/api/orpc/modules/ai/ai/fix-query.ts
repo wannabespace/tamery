@@ -1,6 +1,6 @@
 import { Effect } from 'effect'
 
-import { AiRpcs, FixQueryPayload } from '~/modules/ai/rpcs'
+import { AiRpcs, FixQuery } from '~/modules/ai/rpcs'
 import {
   legacyCall,
   paidAiMiddleware,
@@ -13,7 +13,7 @@ import { Payer } from '~/rpc/context'
 export const fixQuery = orpc
   .use(permissionsMiddleware)
   .use(requirePermissionMiddleware('ai.query.use'))
-  .input(FixQueryPayload)
+  .input(FixQuery.payloadSchema)
   .use(paidAiMiddleware)
   .effect(function* fixQueryHandler({ context, input }) {
     const handler = yield* AiRpcs.accessHandler('FixQuery')

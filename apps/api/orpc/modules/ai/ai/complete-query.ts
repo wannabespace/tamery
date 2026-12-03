@@ -1,4 +1,4 @@
-import { AiRpcs, CompleteQueryPayload } from '~/modules/ai/rpcs'
+import { AiRpcs, CompleteQuery } from '~/modules/ai/rpcs'
 import {
   legacyCall,
   orpc,
@@ -16,7 +16,7 @@ export const completeQuery = orpc
       window: '1 hour',
     })
   )
-  .input(CompleteQueryPayload)
+  .input(CompleteQuery.payloadSchema)
   .effect(function* completeQueryHandler({ input }) {
     const handler = yield* AiRpcs.accessHandler('CompleteQuery')
     return yield* handler(input, legacyCall)
