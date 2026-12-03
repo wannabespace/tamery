@@ -12,6 +12,7 @@ import { RpcSerialization } from 'effect/rpc'
 
 import { nodeEnv } from '~/env'
 
+import { QueryRpcs } from '../rpcs'
 import { RequestInfo } from './context'
 import { RequestLog, WebOrigin } from './middleware'
 
@@ -30,7 +31,7 @@ const exitStatus = (exit: Exit.Exit<unknown, unknown>) => {
   return failure._tag === 'Some' ? errorStatus(failure.value) : 500
 }
 
-const errorLogData = (error: unknown) => ({
+export const errorLogData = (error: unknown) => ({
   cause: error instanceof Error ? error.cause : undefined,
   message: error instanceof Error ? error.message : String(error),
   stack: error instanceof Error ? error.stack : undefined,
@@ -74,7 +75,7 @@ const requestLog = Layer.succeed(RequestLog, (effect, { rpc }) =>
             ? Cause.squash(exit.cause)
             : null
         // WARN(security): A query's failure quotes the statement the window sent, safe storage values filled in, so its log keeps the status and tag alone.
-        const failureLog = rpc._tag.startsWith('query.')
+        const failureLog = QueryRpcs.requests.has(rpc._tag)
           ? {
               tag: Predicate.hasProperty(failure, '_tag') ? failure._tag : null,
             }

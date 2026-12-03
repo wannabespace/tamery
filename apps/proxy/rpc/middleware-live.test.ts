@@ -71,10 +71,10 @@ const failing = Effect.gen(function* failingHandler() {
 })
 
 test('a failed query logs its status and tag, never the driver message', async () => {
-  const { line } = await call('query.execute', failing)
+  const { line } = await call('ExecuteQuery', failing)
   expect(JSON.stringify(line)).not.toContain('4111')
   expect(line).toMatchObject({
-    rpc: 'query.execute',
+    rpc: 'ExecuteQuery',
     status: 500,
     tag: 'ConstraintViolation',
     userId: 'owner',
@@ -82,7 +82,7 @@ test('a failed query logs its status and tag, never the driver message', async (
 })
 
 test('any other failure keeps its error', async () => {
-  const { line } = await call('shares.rows', failing)
+  const { line } = await call('GetShareRows', failing)
   expect(line.error).toMatchObject({ message: DRIVER_MESSAGE })
 })
 
@@ -90,7 +90,7 @@ test('proxy auth refuses a session cookie sent from any origin but the web app',
   const whoami = Effect.succeed('owner')
   const refused = await Promise.all(
     [ORIGINS.share, 'https://docs.tamery.app'].map((origin) =>
-      call('shares.check', whoami, { cookie: 'session=1', origin })
+      call('CheckShare', whoami, { cookie: 'session=1', origin })
     )
   )
   for (const { exit } of refused) {
@@ -98,7 +98,7 @@ test('proxy auth refuses a session cookie sent from any origin but the web app',
       _tag: 'Unauthorized',
     })
   }
-  const { exit } = await call('shares.check', whoami, {
+  const { exit } = await call('CheckShare', whoami, {
     cookie: 'session=1',
     origin: ORIGINS.web,
   })
@@ -111,7 +111,7 @@ test('headers in the RPC envelope never stand in for the HTTP request', async ()
     return info.clientIp
   })
   const { exit } = await call(
-    'shares.unlock',
+    'UnlockShare',
     ip,
     { [CLIENT_IP_HEADER]: '203.0.113.1' },
     { [CLIENT_IP_HEADER]: '198.51.100.7', origin: 'https://evil.test' }

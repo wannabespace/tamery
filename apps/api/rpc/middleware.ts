@@ -69,6 +69,11 @@ export class RequiredPermission extends Context.Service<
   Permission
 >()('rpc/RequiredPermission') {}
 
+/** WARN(security): Logged payloads reach the alert emails, so only rpcs whose input holds no secrets set it. */
+export const LogPayload = Context.Reference<boolean>('rpc/LogPayload', {
+  defaultValue: () => false,
+})
+
 /** WARN(race): Counted per user by `Permissions`/`AiPermissions` before `PaidAi` runs, so a limited call never takes a paid slot. */
 export class RateLimit extends Context.Service<
   RateLimit,

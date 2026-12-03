@@ -1,18 +1,15 @@
-import type { QueryServices } from '@tamery/connection/queries/executors'
 import { RPC_PATH } from '@tamery/shared/ports'
 import type { Context } from 'effect'
 import { Layer } from 'effect'
 import { HttpRouter } from 'effect/http'
 import { RpcServer } from 'effect/rpc'
 
-import type { ApiClient } from '../api-client'
-import { proxyHandlers } from '../handlers'
+import type { proxyHandlers } from '../handlers'
 import { ProxyRpcs } from '../rpcs'
-import type { ShareRows } from '../share-rows'
 import { middlewareLayer, rpcSerialization } from './middleware-live'
 
 export const makeRpcHandler = (
-  services: Context.Context<ApiClient | QueryServices | ShareRows>
+  handlers: Context.Context<Layer.Success<typeof proxyHandlers>>
 ) =>
   HttpRouter.toWebHandler(
     RpcServer.layerHttp({
@@ -22,8 +19,8 @@ export const makeRpcHandler = (
       path: RPC_PATH,
       protocol: 'http',
     }).pipe(
-      Layer.provide([proxyHandlers, middlewareLayer, rpcSerialization]),
-      Layer.provide(Layer.succeedContext(services))
+      Layer.provide([middlewareLayer, rpcSerialization]),
+      Layer.provide(Layer.succeedContext(handlers))
     ),
     { disableLogger: true }
   )

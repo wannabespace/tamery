@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, mock, spyOn, test } from 'bun:test'
 
 import { queryLayer } from '@tamery/connection/queries/executors'
+import { Dialect } from '@tamery/shared/enums/connection-type'
 import { Unauthorized } from '@tamery/shared/errors/http'
 import { runRpc } from '@tamery/shared/rpc-client'
 import type { Context } from 'effect'
@@ -22,23 +23,37 @@ mock.module('~/env', () => ({
 const { ApiClient } = await import('~/api-client')
 const { RequestInfo } = await import('~/rpc/context')
 const { ShareRows } = await import('~/share-rows')
-const { query } = await import('./query')
+const { legacyCall } = await import('~/legacy')
+const { ProxyRpcs } = await import('~/rpcs')
+const { proxyHandlers } = await import('./handlers')
 
 const api = await ManagedRuntime.make(ApiClient.layer).runPromise(ApiClient)
-const services = await ManagedRuntime.make(
-  Layer.mergeAll(
-    Layer.succeed(ApiClient, {
-      ...api,
-      resolveConnectionString: (_credentials, input) => resolve(input),
-    }),
-    ShareRows.layer,
-    Layer.succeed(RequestInfo, {
-      clientIp: null,
-      headers: new Headers(),
-      log: mock(),
-    })
-  ).pipe(Layer.provideMerge(queryLayer))
-).context()
+const runtime = ManagedRuntime.make(
+  proxyHandlers.pipe(
+    Layer.provideMerge(
+      Layer.mergeAll(
+        Layer.succeed(ApiClient, {
+          ...api,
+          resolveConnectionString: (_credentials, input) => resolve(input),
+        }),
+        ShareRows.layer,
+        Layer.succeed(RequestInfo, {
+          clientIp: null,
+          headers: new Headers(),
+          log: mock(),
+        })
+      )
+    ),
+    Layer.provideMerge(queryLayer)
+  )
+)
+const services = await runtime.context()
+const execute = await runtime.runPromise(
+  ProxyRpcs.accessHandler('ExecuteQuery')
+)
+const transactionStatus = await runtime.runPromise(
+  ProxyRpcs.accessHandler('GetTransactionStatus')
+)
 
 const run = <A, E>(
   effect: Effect.Effect<
@@ -60,10 +75,14 @@ afterEach(() => {
 test('a string resolved by id costs one API call and is held to public hosts too', async () => {
   await expect(
     run(
-      query['query.postgres.execute']({
-        query: 'SELECT 1',
-        resourceId: 'resource',
-      })
+      execute(
+        {
+          dialect: Dialect.Postgres,
+          query: 'SELECT 1',
+          resourceId: 'resource',
+        },
+        legacyCall
+      )
     )
   ).rejects.toMatchObject({
     _tag: 'PrivateHost',
@@ -81,10 +100,14 @@ test('an API that answers with the bare string still needs a session here', asyn
   resolve.mockReturnValueOnce(Effect.succeed(PRIVATE_STRING))
   await expect(
     run(
-      query['query.postgres.execute']({
-        connectionId: 'connection',
-        query: 'SELECT 1',
-      })
+      execute(
+        {
+          dialect: Dialect.Postgres,
+          connectionId: 'connection',
+          query: 'SELECT 1',
+        },
+        legacyCall
+      )
     )
   ).rejects.toMatchObject({ _tag: 'Unauthorized' })
   expect(getSession).toHaveBeenCalledTimes(1)
@@ -94,10 +117,14 @@ test('a session the API refuses stops a query by id', async () => {
   resolve.mockReturnValueOnce(Effect.fail(new Unauthorized()))
   await expect(
     run(
-      query['query.postgres.execute']({
-        connectionId: 'connection',
-        query: 'SELECT 1',
-      })
+      execute(
+        {
+          dialect: Dialect.Postgres,
+          connectionId: 'connection',
+          query: 'SELECT 1',
+        },
+        legacyCall
+      )
     )
   ).rejects.toMatchObject({ _tag: 'Unauthorized' })
 })
@@ -111,14 +138,20 @@ test.each([
     getSession.mockResolvedValueOnce(answer()).mockResolvedValueOnce(answer())
     await expect(
       run(
-        query['query.postgres.execute']({
-          connectionString: 'postgres://db.example.test/db',
-          query: 'SELECT 1',
-        })
+        execute(
+          {
+            dialect: Dialect.Postgres,
+            connectionString: 'postgres://db.example.test/db',
+            query: 'SELECT 1',
+          },
+          legacyCall
+        )
       )
     ).rejects.toMatchObject({ _tag: 'Unauthorized' })
     await expect(
-      run(query['query.postgres.transactionStatus']({ txId: 'tx' }))
+      run(
+        transactionStatus({ dialect: Dialect.Postgres, txId: 'tx' }, legacyCall)
+      )
     ).rejects.toMatchObject({ _tag: 'Unauthorized' })
     expect(resolve).not.toHaveBeenCalled()
   }

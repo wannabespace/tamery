@@ -1,4 +1,4 @@
-import { AiRpcs, FiltersPayload } from '~/modules/ai/rpcs'
+import { AiRpcs, GenerateFilters } from '~/modules/ai/rpcs'
 import {
   legacyCall,
   orpc,
@@ -16,7 +16,7 @@ export const filters = orpc
       window: '1 hour',
     })
   )
-  .input(FiltersPayload)
+  .input(GenerateFilters.payloadSchema)
   .effect(function* filtersHandler({ input }) {
     const handler = yield* AiRpcs.accessHandler('GenerateFilters')
     return yield* handler(input, legacyCall)

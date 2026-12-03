@@ -1618,6 +1618,12 @@ importers:
       '@mongodb-js/socksv5':
         specifier: 'catalog:'
         version: 0.0.11
+      '@orpc/effect':
+        specifier: 'catalog:'
+        version: 2.0.0-beta.52(crossws@0.4.15(srvx@1.0.8))(effect@4.1.7)
+      '@orpc/server':
+        specifier: 'catalog:'
+        version: 2.0.0-beta.52(crossws@0.4.15(srvx@1.0.8))
       '@tamery/api':
         specifier: workspace:*
         version: link:../api

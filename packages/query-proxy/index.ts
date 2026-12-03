@@ -4,8 +4,7 @@ import { Executors } from '@tamery/connection/dialects'
 import type { DriverError } from '@tamery/connection/errors/errors'
 import { DriverErrorSchema } from '@tamery/connection/errors/errors'
 import { Executor, toQueryFailure } from '@tamery/connection/queries/executor'
-import type { QueryServices } from '@tamery/connection/queries/executors'
-import { Dialect } from '@tamery/shared/enums/connection-type'
+import type { Dialect } from '@tamery/shared/enums/connection-type'
 import { redactSecrets } from '@tamery/shared/sanitize-log'
 import { Effect, Schema } from 'effect'
 
@@ -25,7 +24,7 @@ export interface QueryResolvers<E, R> {
 }
 
 type Payload<Method extends keyof typeof QueryPayloads> =
-  (typeof QueryPayloads)[Method]['Type']
+  (typeof QueryPayloads)[Method]['Type'] & { readonly dialect: Dialect }
 
 const getScopedQueryId = (ownerId: string, queryId: string) =>
   createHash('sha256')
@@ -46,118 +45,109 @@ export const toDriverFailed = (failure: DriverError) => {
   })
 }
 
-const dialectHandlers = <E, R>(
+const answer = <A>(
   dialect: Dialect,
-  resolve: QueryResolvers<E, R>
-) => {
-  const answer = <A>(
-    run: (executor: typeof Executor.Service) => Effect.Effect<A, DriverError>
-  ) =>
-    Effect.andThen(Executor, run).pipe(
-      Effect.provide(Executors.get(dialect)),
-      Effect.mapError(toDriverFailed)
+  run: (executor: typeof Executor.Service) => Effect.Effect<A, DriverError>
+) =>
+  Effect.andThen(Executor, run).pipe(
+    Effect.provide(Executors.get(dialect)),
+    Effect.mapError(toDriverFailed)
+  )
+
+export const queryHandlers = <E, R>(resolve: QueryResolvers<E, R>) => ({
+  BeginTransaction: Effect.fn(function* beginTransaction({
+    dialect,
+    ...input
+  }: Payload<'beginTransaction'>) {
+    const connection = yield* resolve.connection(input, dialect)
+    return yield* answer(dialect, (executor) =>
+      executor.beginTransaction({ ...input, ...connection })
     )
-  return {
-    beginTransaction: Effect.fn(function* beginTransaction(
-      input: Payload<'beginTransaction'>
-    ) {
-      const connection = yield* resolve.connection(input, dialect)
-      return yield* answer((executor) =>
-        executor.beginTransaction({ ...input, ...connection })
-      )
-    }),
-    cancel: Effect.fn(function* cancel(input: Payload<'cancel'>) {
-      const { connectionString, ownerId } = yield* resolve.connection(
-        input,
-        dialect
-      )
-      return yield* answer((executor) =>
-        executor.cancel({
-          connectionString,
-          queryId: getScopedQueryId(ownerId, input.queryId),
-        })
-      )
-    }),
-    commitTransaction: Effect.fn(function* commitTransaction(
-      input: Payload<'commitTransaction'>
-    ) {
-      const ownerId = yield* resolve.owner
-      return yield* answer((executor) =>
-        executor.commitTransaction({ ...input, ownerId })
-      )
-    }),
-    execute: Effect.fn(function* execute(input: Payload<'execute'>) {
-      const { connectionString, ownerId } = yield* resolve.connection(
-        input,
-        dialect
-      )
-      return yield* answer((executor) =>
-        executor.execute({
-          ...input,
-          connectionString,
-          maxRows: Math.min(input.maxRows ?? MAX_ROWS, MAX_ROWS),
-          queryId: input.queryId
-            ? getScopedQueryId(ownerId, input.queryId)
-            : undefined,
-        })
-      )
-    }),
-    executeTransaction: Effect.fn(function* executeTransaction(
-      input: Payload<'executeTransaction'>
-    ) {
-      const ownerId = yield* resolve.owner
-      return yield* answer((executor) =>
-        executor.executeTransaction({
-          ...input,
-          maxRows: Math.min(input.maxRows ?? MAX_ROWS, MAX_ROWS),
-          ownerId,
-          queryId: input.queryId
-            ? getScopedQueryId(ownerId, input.queryId)
-            : undefined,
-        })
-      )
-    }),
-    openSession: Effect.fn(function* openSession(
-      input: Payload<'openSession'>
-    ) {
-      const connection = yield* resolve.connection(input, dialect)
-      return yield* answer((executor) => executor.openSession(connection))
-    }),
-    rollbackTransaction: Effect.fn(function* rollbackTransaction(
-      input: Payload<'rollbackTransaction'>
-    ) {
-      const ownerId = yield* resolve.owner
-      return yield* answer((executor) =>
-        executor.rollbackTransaction({ ...input, ownerId })
-      )
-    }),
-    transactionStatus: Effect.fn(function* transactionStatus(
-      input: Payload<'transactionStatus'>
-    ) {
-      const ownerId = yield* resolve.owner
-      return yield* answer((executor) =>
-        executor.transactionStatus({ ...input, ownerId })
-      )
-    }),
-  } satisfies Record<keyof typeof Executor.Service, unknown>
-}
-
-type DialectHandlers<E, R> = ReturnType<typeof dialectHandlers<E, R>>
-
-export type QueryHandlers<E, R> = {
-  readonly [
-    Tag in `query.${Dialect}.${keyof DialectHandlers<E, R>}`
-  ]: Tag extends `query.${string}.${infer Method extends keyof DialectHandlers<E, R>}`
-    ? DialectHandlers<E, R>[Method]
-    : never
-}
-
-export const queryHandlers = <E, R>(resolve: QueryResolvers<E, R>) =>
-  // WARN(cast): `Object.fromEntries` loses the tags; `toLayer` still checks every handler against the contract.
-  Object.fromEntries(
-    Object.values(Dialect).flatMap((dialect) =>
-      Object.entries(dialectHandlers(dialect, resolve)).map(
-        ([method, handler]) => [`query.${dialect}.${method}`, handler]
-      )
+  }),
+  CancelQuery: Effect.fn(function* cancel({
+    dialect,
+    ...input
+  }: Payload<'cancel'>) {
+    const { connectionString, ownerId } = yield* resolve.connection(
+      input,
+      dialect
     )
-  ) as QueryHandlers<E, R | QueryServices>
+    return yield* answer(dialect, (executor) =>
+      executor.cancel({
+        connectionString,
+        queryId: getScopedQueryId(ownerId, input.queryId),
+      })
+    )
+  }),
+  CommitTransaction: Effect.fn(function* commitTransaction({
+    dialect,
+    txId,
+  }: Payload<'commitTransaction'>) {
+    const ownerId = yield* resolve.owner
+    return yield* answer(dialect, (executor) =>
+      executor.commitTransaction({ ownerId, txId })
+    )
+  }),
+  ExecuteQuery: Effect.fn(function* execute({
+    dialect,
+    ...input
+  }: Payload<'execute'>) {
+    const { connectionString, ownerId } = yield* resolve.connection(
+      input,
+      dialect
+    )
+    return yield* answer(dialect, (executor) =>
+      executor.execute({
+        ...input,
+        connectionString,
+        maxRows: Math.min(input.maxRows ?? MAX_ROWS, MAX_ROWS),
+        queryId: input.queryId
+          ? getScopedQueryId(ownerId, input.queryId)
+          : undefined,
+      })
+    )
+  }),
+  ExecuteTransactionQuery: Effect.fn(function* executeTransaction({
+    dialect,
+    ...input
+  }: Payload<'executeTransaction'>) {
+    const ownerId = yield* resolve.owner
+    return yield* answer(dialect, (executor) =>
+      executor.executeTransaction({
+        ...input,
+        maxRows: Math.min(input.maxRows ?? MAX_ROWS, MAX_ROWS),
+        ownerId,
+        queryId: input.queryId
+          ? getScopedQueryId(ownerId, input.queryId)
+          : undefined,
+      })
+    )
+  }),
+  GetTransactionStatus: Effect.fn(function* transactionStatus({
+    dialect,
+    txId,
+  }: Payload<'transactionStatus'>) {
+    const ownerId = yield* resolve.owner
+    return yield* answer(dialect, (executor) =>
+      executor.transactionStatus({ ownerId, txId })
+    )
+  }),
+  OpenSession: Effect.fn(function* openSession({
+    dialect,
+    ...input
+  }: Payload<'openSession'>) {
+    const connection = yield* resolve.connection(input, dialect)
+    return yield* answer(dialect, (executor) =>
+      executor.openSession(connection)
+    )
+  }),
+  RollbackTransaction: Effect.fn(function* rollbackTransaction({
+    dialect,
+    txId,
+  }: Payload<'rollbackTransaction'>) {
+    const ownerId = yield* resolve.owner
+    return yield* answer(dialect, (executor) =>
+      executor.rollbackTransaction({ ownerId, txId })
+    )
+  }),
+})

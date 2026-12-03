@@ -1,6 +1,8 @@
 import { Schema } from 'effect'
 import { Rpc, RpcGroup } from 'effect/rpc'
 
+import { LogPayload } from '~/rpc/middleware'
+
 import { RequestLog } from '../../rpc/middleware'
 
 export const Release = Schema.Struct({
@@ -21,5 +23,5 @@ export const Release = Schema.Struct({
 export const ReleaseAnnouncementRpcs = RpcGroup.make(
   Rpc.make('ListReleases', {
     success: Schema.mutable(Schema.Array(Release)),
-  })
+  }).annotate(LogPayload, true)
 ).middleware(RequestLog)

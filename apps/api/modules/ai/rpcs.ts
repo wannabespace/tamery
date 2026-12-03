@@ -56,96 +56,6 @@ const redacted = (length: number) =>
     )
   )
 
-export const AiProvidersAddPayload = Schema.Union([
-  Schema.Struct({
-    key: text(500),
-    kind: Schema.Literals(
-      objectEntries(AI_KEY_PROVIDERS).map(([provider]) => provider)
-    ),
-  }),
-  Schema.Struct({
-    baseUrl: text(500),
-    key: Schema.NullOr(text(500)),
-    kind: Schema.Literal('endpoint'),
-    model: text(200),
-  }),
-  Schema.Struct({
-    agentId: Schema.String.check(Schema.isUUID(7)),
-    family: Schema.NullOr(Schema.Literals(AGENT_FAMILY_NAMES)),
-    kind: Schema.Literal('agent'),
-    name: text(200),
-  }),
-])
-
-export const AiProvidersIdPayload = Schema.Struct({ id: ProviderId })
-
-export const AiProvidersRecordAgentFailurePayload = Schema.Struct({
-  id: ProviderId,
-  startedAt: Schema.Finite,
-  status: Schema.Literals(AI_PROVIDER_STATUSES),
-})
-
-export const AiProvidersReorderPayload = Schema.Struct({
-  ids: Schema.Array(ProviderId).check(Schema.isMaxLength(MAX_AI_PROVIDERS)),
-})
-
-export const AiProvidersSetEnabledPayload = Schema.Struct({
-  enabled: Schema.Boolean,
-  id: ProviderId,
-})
-
-export const AiUsagePayload = Schema.Struct({
-  from: Schema.optionalKey(Schema.Date),
-  to: Schema.optionalKey(Schema.Date),
-})
-
-export const CompleteQueryPayload = Schema.Struct({
-  context: limited(AI_QUERY_LIMITS.context),
-  prefix: limited(AI_QUERY_LIMITS.query),
-  suffix: limited(AI_QUERY_LIMITS.query),
-  type: Schema.Enum(ConnectionType),
-})
-
-export const DiagnoseConnectionPayload = Schema.Struct({
-  error: redacted(4000),
-  hostKind: limited(100),
-  options: redacted(2000),
-  passwordSet: Schema.Boolean,
-  port: limited(10),
-  sshEnabled: Schema.Boolean,
-  type: Schema.NullOr(Schema.Enum(ConnectionType)),
-  userSet: Schema.Boolean,
-})
-
-export const FiltersPayload = Schema.Struct({
-  context: limited(AI_QUERY_LIMITS.context),
-  prompt: limited(AI_QUERY_LIMITS.prompt),
-})
-
-export const FixQueryPayload = Schema.Struct({
-  context: limited(AI_QUERY_LIMITS.context),
-  editor: limited(AI_QUERY_LIMITS.query),
-  error: limited(AI_QUERY_LIMITS.error),
-  query: limited(AI_QUERY_LIMITS.query),
-  type: Schema.Enum(ConnectionType),
-})
-
-export const UpdateQueryPayload = Schema.Struct({
-  context: limited(AI_QUERY_LIMITS.context),
-  editor: limited(AI_QUERY_LIMITS.query),
-  images: Schema.Array(
-    Schema.Struct({
-      data: Schema.Uint8Array.check(
-        Schema.isMaxLength(AI_QUERY_LIMITS.imageBytes)
-      ),
-      type: Schema.String.check(Schema.isStartingWith('image/')),
-    })
-  ).check(Schema.isMaxLength(AI_QUERY_LIMITS.images)),
-  prompt: limited(AI_QUERY_LIMITS.prompt),
-  query: limited(AI_QUERY_LIMITS.query),
-  type: Schema.Enum(ConnectionType),
-})
-
 const AiProviderFields = {
   baseUrl: Schema.NullOr(Schema.String),
   enabled: Schema.Boolean,
@@ -159,131 +69,218 @@ const AiProviderFields = {
   statusAt: Schema.NullOr(Schema.Date),
 }
 
-export const AiProvider = Schema.Union([
-  Schema.Struct({
-    ...AiProviderFields,
-    agentId: Schema.String,
-    kind: Schema.Literal('agent'),
-    name: Schema.String,
-  }),
-  Schema.Struct({
-    ...AiProviderFields,
-    agentId: Schema.Null,
-    kind: Schema.Literals([
-      ...objectEntries(AI_KEY_PROVIDERS).map(([provider]) => provider),
-      'endpoint',
-      'tamery',
-    ]),
-    name: Schema.Null,
-  }),
-])
-
 const Tokens = Schema.NullOr(Schema.Number)
 
-export const AiUsageMonth = Schema.Struct({
-  calls: Schema.Number,
-  cost: Tokens,
-  inputTokens: Tokens,
-  month: Schema.String,
-  outputTokens: Tokens,
-  ownKey: Schema.Boolean,
-})
+const PaidAiErrors = Schema.Union([
+  AiBudgetSpent,
+  AiRequestFailed,
+  PaidCallsBusy,
+  TooManyRequests,
+  WeeklyLimitReached,
+])
 
-export const Filters = Schema.Struct({
-  filters: Schema.mutable(
+export const AddAiProvider = Rpc.make('AddAiProvider', {
+  error: Schema.Union([
+    AiEndpointRejected,
+    AiKeyRefused,
+    AiProvidersFull,
+    AiProviderUnreachable,
+    PrivateAiEndpoint,
+  ]),
+  payload: Schema.Union([
+    Schema.Struct({
+      key: text(500),
+      kind: Schema.Literals(
+        objectEntries(AI_KEY_PROVIDERS).map(([provider]) => provider)
+      ),
+    }),
+    Schema.Struct({
+      baseUrl: text(500),
+      key: Schema.NullOr(text(500)),
+      kind: Schema.Literal('endpoint'),
+      model: text(200),
+    }),
+    Schema.Struct({
+      agentId: Schema.String.check(Schema.isUUID(7)),
+      family: Schema.NullOr(Schema.Literals(AGENT_FAMILY_NAMES)),
+      kind: Schema.Literal('agent'),
+      name: text(200),
+    }),
+  ]),
+}).middleware(Auth)
+
+export const ListAiProviders = Rpc.make('ListAiProviders', {
+  success: Schema.mutable(
+    Schema.Array(
+      Schema.Union([
+        Schema.Struct({
+          ...AiProviderFields,
+          agentId: Schema.String,
+          kind: Schema.Literal('agent'),
+          name: Schema.String,
+        }),
+        Schema.Struct({
+          ...AiProviderFields,
+          agentId: Schema.Null,
+          kind: Schema.Literals([
+            ...objectEntries(AI_KEY_PROVIDERS).map(([provider]) => provider),
+            'endpoint',
+            'tamery',
+          ]),
+          name: Schema.Null,
+        }),
+      ])
+    )
+  ),
+}).middleware(Permissions)
+
+export const RecordAgentFailure = Rpc.make('RecordAgentFailure', {
+  payload: {
+    id: ProviderId,
+    startedAt: Schema.Finite,
+    status: Schema.Literals(AI_PROVIDER_STATUSES),
+  },
+}).middleware(Auth)
+
+export const RemoveAiProvider = Rpc.make('RemoveAiProvider', {
+  payload: { id: ProviderId },
+}).middleware(Auth)
+
+export const ReorderAiProviders = Rpc.make('ReorderAiProviders', {
+  error: AiProvidersChanged,
+  payload: {
+    ids: Schema.Array(ProviderId).check(Schema.isMaxLength(MAX_AI_PROVIDERS)),
+  },
+}).middleware(Auth)
+
+export const SetAiProviderEnabled = Rpc.make('SetAiProviderEnabled', {
+  payload: { enabled: Schema.Boolean, id: ProviderId },
+}).middleware(Auth)
+
+export const GetAiUsage = Rpc.make('GetAiUsage', {
+  payload: {
+    from: Schema.optionalKey(Schema.Date),
+    to: Schema.optionalKey(Schema.Date),
+  },
+  success: Schema.mutable(
     Schema.Array(
       Schema.Struct({
-        column: Schema.String,
-        operator: Schema.Literals(FILTER_OPERATORS),
-        values: Schema.mutable(Schema.Array(Schema.String)),
+        calls: Schema.Number,
+        cost: Tokens,
+        inputTokens: Tokens,
+        month: Schema.String,
+        outputTokens: Tokens,
+        ownKey: Schema.Boolean,
       })
     )
   ),
-  ignored: Schema.mutable(Schema.Array(Schema.String)),
-  orderBy: Schema.Record(Schema.String, Schema.Literals(['ASC', 'DESC'])),
+}).middleware(Auth)
+
+export const CompleteQuery = Rpc.make('CompleteQuery', {
+  error: PaidAiErrors,
+  payload: {
+    context: limited(AI_QUERY_LIMITS.context),
+    prefix: limited(AI_QUERY_LIMITS.query),
+    suffix: limited(AI_QUERY_LIMITS.query),
+    type: Schema.Enum(ConnectionType),
+  },
+  success: Schema.String,
 })
+  .middleware(Permissions)
+  .annotate(RateLimit, {
+    key: 'ai-complete-query',
+    limit: 1200,
+    window: '1 hour',
+  })
+
+export const DiagnoseConnection = Rpc.make('DiagnoseConnection', {
+  error: Schema.Union([AiRequestFailed, TooManyRequests]),
+  payload: {
+    error: redacted(4000),
+    hostKind: limited(100),
+    options: redacted(2000),
+    passwordSet: Schema.Boolean,
+    port: limited(10),
+    sshEnabled: Schema.Boolean,
+    type: Schema.NullOr(Schema.Enum(ConnectionType)),
+    userSet: Schema.Boolean,
+  },
+  success: Diagnosis,
+}).middleware(Auth)
+
+export const GenerateFilters = Rpc.make('GenerateFilters', {
+  error: PaidAiErrors,
+  payload: {
+    context: limited(AI_QUERY_LIMITS.context),
+    prompt: limited(AI_QUERY_LIMITS.prompt),
+  },
+  success: Schema.Struct({
+    filters: Schema.mutable(
+      Schema.Array(
+        Schema.Struct({
+          column: Schema.String,
+          operator: Schema.Literals(FILTER_OPERATORS),
+          values: Schema.mutable(Schema.Array(Schema.String)),
+        })
+      )
+    ),
+    ignored: Schema.mutable(Schema.Array(Schema.String)),
+    orderBy: Schema.Record(Schema.String, Schema.Literals(['ASC', 'DESC'])),
+  }),
+})
+  .middleware(Permissions)
+  .annotate(RateLimit, { key: 'ai-filters', limit: 100, window: '1 hour' })
+
+// WARN(contract): `Permissions`, not `AiPermissions`: these run Tamery's own query model, so Tamery always pays and a user's provider never does.
+export const FixQuery = Rpc.make('FixQuery', {
+  error: AiRequestFailed,
+  payload: {
+    context: limited(AI_QUERY_LIMITS.context),
+    editor: limited(AI_QUERY_LIMITS.query),
+    error: limited(AI_QUERY_LIMITS.error),
+    query: limited(AI_QUERY_LIMITS.query),
+    type: Schema.Enum(ConnectionType),
+  },
+  success: Schema.String,
+})
+  .middleware(PaidAi)
+  .middleware(Permissions)
+  .annotate(RequiredPermission, 'ai.query.use')
+
+export const UpdateQuery = Rpc.make('UpdateQuery', {
+  error: AiRequestFailed,
+  payload: {
+    context: limited(AI_QUERY_LIMITS.context),
+    editor: limited(AI_QUERY_LIMITS.query),
+    images: Schema.Array(
+      Schema.Struct({
+        data: Schema.Uint8Array.check(
+          Schema.isMaxLength(AI_QUERY_LIMITS.imageBytes)
+        ),
+        type: Schema.String.check(Schema.isStartingWith('image/')),
+      })
+    ).check(Schema.isMaxLength(AI_QUERY_LIMITS.images)),
+    prompt: limited(AI_QUERY_LIMITS.prompt),
+    query: limited(AI_QUERY_LIMITS.query),
+    type: Schema.Enum(ConnectionType),
+  },
+  success: Schema.String,
+})
+  .middleware(PaidAi)
+  .middleware(Permissions)
+  .annotate(RequiredPermission, 'ai.query.use')
 
 export const AiRpcs = RpcGroup.make(
-  Rpc.make('AddAiProvider', {
-    error: Schema.Union([
-      AiEndpointRejected,
-      AiKeyRefused,
-      AiProvidersFull,
-      AiProviderUnreachable,
-      PrivateAiEndpoint,
-    ]),
-    payload: AiProvidersAddPayload,
-  }).middleware(Auth),
-  Rpc.make('ListAiProviders', {
-    success: Schema.mutable(Schema.Array(AiProvider)),
-  }).middleware(Permissions),
-  Rpc.make('RecordAgentFailure', {
-    payload: AiProvidersRecordAgentFailurePayload,
-  }).middleware(Auth),
-  Rpc.make('RemoveAiProvider', {
-    payload: AiProvidersIdPayload,
-  }).middleware(Auth),
-  Rpc.make('ReorderAiProviders', {
-    error: AiProvidersChanged,
-    payload: AiProvidersReorderPayload,
-  }).middleware(Auth),
-  Rpc.make('SetAiProviderEnabled', {
-    payload: AiProvidersSetEnabledPayload,
-  }).middleware(Auth),
-  Rpc.make('GetAiUsage', {
-    payload: AiUsagePayload,
-    success: Schema.mutable(Schema.Array(AiUsageMonth)),
-  }).middleware(Auth),
-  Rpc.make('CompleteQuery', {
-    error: Schema.Union([
-      AiBudgetSpent,
-      AiRequestFailed,
-      PaidCallsBusy,
-      TooManyRequests,
-      WeeklyLimitReached,
-    ]),
-    payload: CompleteQueryPayload,
-    success: Schema.String,
-  })
-    .middleware(Permissions)
-    .annotate(RateLimit, {
-      key: 'ai-complete-query',
-      limit: 1200,
-      window: '1 hour',
-    }),
-  Rpc.make('DiagnoseConnection', {
-    error: Schema.Union([AiRequestFailed, TooManyRequests]),
-    payload: DiagnoseConnectionPayload,
-    success: Diagnosis,
-  }).middleware(Auth),
-  Rpc.make('GenerateFilters', {
-    error: Schema.Union([
-      AiBudgetSpent,
-      AiRequestFailed,
-      PaidCallsBusy,
-      TooManyRequests,
-      WeeklyLimitReached,
-    ]),
-    payload: FiltersPayload,
-    success: Filters,
-  })
-    .middleware(Permissions)
-    .annotate(RateLimit, { key: 'ai-filters', limit: 100, window: '1 hour' }),
-  // WARN(contract): `Permissions`, not `AiPermissions`: these run Tamery's own query model, so Tamery always pays and a user's provider never does.
-  Rpc.make('FixQuery', {
-    error: AiRequestFailed,
-    payload: FixQueryPayload,
-    success: Schema.String,
-  })
-    .middleware(PaidAi)
-    .middleware(Permissions)
-    .annotate(RequiredPermission, 'ai.query.use'),
-  Rpc.make('UpdateQuery', {
-    error: AiRequestFailed,
-    payload: UpdateQueryPayload,
-    success: Schema.String,
-  })
-    .middleware(PaidAi)
-    .middleware(Permissions)
-    .annotate(RequiredPermission, 'ai.query.use')
+  AddAiProvider,
+  ListAiProviders,
+  RecordAgentFailure,
+  RemoveAiProvider,
+  ReorderAiProviders,
+  SetAiProviderEnabled,
+  GetAiUsage,
+  CompleteQuery,
+  DiagnoseConnection,
+  GenerateFilters,
+  FixQuery,
+  UpdateQuery
 ).middleware(RequestLog)

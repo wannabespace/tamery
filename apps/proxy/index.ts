@@ -12,6 +12,8 @@ import { cors } from 'hono/cors'
 
 import { ApiClient } from './api-client'
 import { env, nodeEnv } from './env'
+import { proxyHandlers } from './handlers'
+import { handleLegacyRpc } from './legacy'
 import { guardedForwarding } from './public-host'
 import { isWebOrigin } from './rpc/middleware-live'
 import { makeRpcHandler } from './rpc/server'
@@ -21,12 +23,14 @@ forwarding.use(guardedForwarding)
 
 // WARN(contract): One runtime for the query rpcs and share reads, as they find each other's transactions, queries and driver pools only here.
 const runtime = ManagedRuntime.make(
-  Layer.mergeAll(ApiClient.layer, ShareRows.layer).pipe(
+  proxyHandlers.pipe(
+    Layer.provideMerge(Layer.mergeAll(ApiClient.layer, ShareRows.layer)),
     Layer.provideMerge(queryLayer),
     Layer.provideMerge(Logger.layer([jsonLogger(nodeEnv !== 'production')]))
   )
 )
-const rpc = makeRpcHandler(await runtime.context())
+const handlers = await runtime.context()
+const rpc = makeRpcHandler(handlers)
 
 // WARN(contract): `RpcClient` posts to `/rpc/`, with a trailing slash.
 const app = new Hono()
@@ -41,7 +45,7 @@ const app = new Hono()
   .post(RPC_PATH, (c) =>
     isCurrentProtocol(c.req.raw) ? rpc.handler(c.req.raw) : updateRequired()
   )
-  .all('/rpc/*', updateRequired)
+  .all('/rpc/*', (c) => handleLegacyRpc(c.req.raw, handlers))
 
 export default {
   fetch: app.fetch,
