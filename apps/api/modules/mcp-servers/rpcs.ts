@@ -7,13 +7,10 @@ import {
   MCP_HEADER_NAME,
   MCP_SERVER_NAME_CHARS,
 } from '@tamery/shared/mcp-servers'
-import { Output } from '@tamery/shared/rpc'
-import type { Handled } from '@tamery/shared/rpc'
 import { Schema } from 'effect'
 import { Rpc, RpcGroup } from 'effect/rpc'
 
 import { Auth, RequestLog } from '../../rpc/middleware'
-import type { mcpServers } from './routers/account/mcp-servers'
 
 const text = (max: number) =>
   Schema.Trim.check(Schema.isNonEmpty(), Schema.isMaxLength(max))
@@ -41,26 +38,47 @@ export const McpServersSetEnabledPayload = Schema.Struct({
   id: ServerId,
 })
 
+const McpServerRefresh = {
+  authorizationUrl: Schema.NullOr(Schema.String),
+  error: Schema.NullOr(Schema.String),
+  status: Schema.Literals(['ready', 'sign-in', 'unreachable']),
+}
+
+export const McpServer = Schema.Struct({
+  createdAt: Schema.Date,
+  enabled: Schema.Boolean,
+  headers: Schema.Array(Schema.String),
+  host: Schema.String,
+  id: Schema.String,
+  name: Schema.String,
+  status: Schema.NullOr(McpServerRefresh.status),
+  tools: Schema.Array(
+    Schema.Struct({ name: Schema.String, title: Schema.String })
+  ),
+})
+
 export const McpServersRpcs = RpcGroup.make(
   Rpc.make('account.mcpServers.add', {
     error: Schema.Union([McpServerNotPublic, McpServersFull, TooManyRequests]),
     payload: McpServersAddPayload,
-    success: Output<Handled<typeof mcpServers.add>>(),
+    success: Schema.Struct({
+      ...McpServerRefresh,
+      id: Schema.String,
+      kind: Schema.Literal('added'),
+    }),
   }).middleware(Auth),
   Rpc.make('account.mcpServers.connect', {
     error: TooManyRequests,
     payload: McpServersIdPayload,
-    success: Output<Handled<typeof mcpServers.connect>>(),
+    success: Schema.NullOr(Schema.Struct(McpServerRefresh)),
   }).middleware(Auth),
   Rpc.make('account.mcpServers.list', {
-    success: Output<Handled<typeof mcpServers.list>>(),
+    success: Schema.mutable(Schema.Array(McpServer)),
   }).middleware(Auth),
   Rpc.make('account.mcpServers.remove', {
     payload: McpServersIdPayload,
-    success: Output<Handled<typeof mcpServers.remove>>(),
   }).middleware(Auth),
   Rpc.make('account.mcpServers.setEnabled', {
     payload: McpServersSetEnabledPayload,
-    success: Output<Handled<typeof mcpServers.setEnabled>>(),
   }).middleware(Auth)
 ).middleware(RequestLog)
