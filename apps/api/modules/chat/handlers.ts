@@ -60,7 +60,12 @@ import { BackgroundWork } from '~/platform/background'
 import { Db } from '~/platform/db'
 import { AiAccess, CurrentSession, Payer } from '~/rpc/context'
 import { requirePermission } from '~/rpc/permissions'
-import { createEvents, createSync, createUserScopedSync, idIn } from '~/rpc/sync'
+import {
+  createEvents,
+  createSync,
+  createUserScopedSync,
+  idIn,
+} from '~/rpc/sync'
 
 import { Attachments } from './attachments'
 import { ChatCompaction } from './compaction'
@@ -388,7 +393,10 @@ export const chatHandlers = ChatRpcs.toLayer(
               .innerJoin(chats, eq(chatsMessages.chatId, chats.id))
               .where(and(owned, idIn(chatsMessages.id, ids))),
           versions: database
-            .select({ id: chatsMessages.id, updatedAt: chatsMessages.updatedAt })
+            .select({
+              id: chatsMessages.id,
+              updatedAt: chatsMessages.updatedAt,
+            })
             .from(chatsMessages)
             .innerJoin(chats, eq(chatsMessages.chatId, chats.id))
             .where(owned),
@@ -613,20 +621,24 @@ export const chatHandlers = ChatRpcs.toLayer(
           const sent = yield* attachments.forModel(history)
           const previous = yield* chatCompaction.get(owner)
           const next = yield* payer
-            .answer({ ...owner, feature: AiFeature.Chat }, (provider, telemetry) =>
-              chatCompaction.compact({
-                ...owner,
-                history: sent,
-                key: provider.key,
-                previous,
-                signal: null,
-                telemetry,
-              })
+            .answer(
+              { ...owner, feature: AiFeature.Chat },
+              (provider, telemetry) =>
+                chatCompaction.compact({
+                  ...owner,
+                  history: sent,
+                  key: provider.key,
+                  previous,
+                  signal: null,
+                  telemetry,
+                })
             )
             .pipe(
               Effect.catchTag(['ProviderFailure', 'ProviderRefused'], () =>
                 Effect.fail(
-                  new InternalError({ message: 'Compacting failed. Try again.' })
+                  new InternalError({
+                    message: 'Compacting failed. Try again.',
+                  })
                 )
               )
             )
@@ -739,7 +751,8 @@ export const chatHandlers = ChatRpcs.toLayer(
           const payable = yield* aiProviders.payable({ ...access, user })
           // WARN(contract): An agent answers only on the computer it was added on, named in `agentIds`.
           const answering = payable.filter(
-            ({ agentId, kind }) => kind !== 'agent' || agentIds.includes(agentId)
+            ({ agentId, kind }) =>
+              kind !== 'agent' || agentIds.includes(agentId)
           )
           const [listing, capability] = yield* Effect.all(
             [getModelListing(), getModelCapabilities()],
@@ -791,7 +804,10 @@ export const chatHandlers = ChatRpcs.toLayer(
               return yield* ATTACHMENT_ERRORS[attachmentsError]()
             }
             const owner = { chatId: input.chatId, userId: user.id }
-            const failed = namedAgents(access.aiProviders, input.failedProviders)
+            const failed = namedAgents(
+              access.aiProviders,
+              input.failedProviders
+            )
             const payer = input.providerId
               ? yield* aiProviders.payFor({ ...access, user }, input.providerId)
               : yield* Payer
@@ -866,9 +882,13 @@ export const chatHandlers = ChatRpcs.toLayer(
               message: 'The recording is not a WAV file.',
             })
           }
-          const audio = new File([new Uint8Array(input.audio)], 'recording.wav', {
-            type: 'audio/wav',
-          })
+          const audio = new File(
+            [new Uint8Array(input.audio)],
+            'recording.wav',
+            {
+              type: 'audio/wav',
+            }
+          )
           const text = yield* withAbortSignal((signal) =>
             payer.answer(
               { feature: AiFeature.Dictation, userId: user.id },

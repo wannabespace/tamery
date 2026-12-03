@@ -1,8 +1,8 @@
 import { MachineRpcs } from '@tamery/cli/src/machine/rpcs'
 import { LOOPBACK_HOST, RPC_PATH } from '@tamery/shared/ports'
-import type { RpcTree } from '@tamery/shared/rpc-client'
+import type { Client } from '@tamery/shared/rpc-client'
 import { makeRpcClient } from '@tamery/shared/rpc-client'
-import { Effect } from 'effect'
+import { Effect, pipe, Record } from 'effect'
 import { FetchHttpClient } from 'effect/http'
 import type { RpcGroup } from 'effect/rpc'
 import { RpcClientError } from 'effect/rpc'
@@ -12,7 +12,7 @@ import { MachineUnreachable } from './errors'
 
 export type MachineRpc = RpcGroup.Rpcs<typeof MachineRpcs>
 
-export type MachineClient<E = MachineUnreachable> = RpcTree<MachineRpc, E>
+export type MachineClient<E = MachineUnreachable> = Client<MachineRpc, E>
 
 export const isLoopbackUrl = (url: string) =>
   LOOPBACK_HOST.test(URL.parse(url)?.host ?? '')
@@ -51,14 +51,16 @@ const fetchThroughMain = async (
 
 type Call = Effect.Effect<unknown, unknown>
 
-export const mapCalls = <T>(node: unknown, wrap: (call: Call) => Call): T =>
-  // WARN(cast): A proxy over the client's tree, so it keeps the tree's shape; the caller names the failures `wrap` adds.
-  new Proxy(Function.prototype, {
-    apply: (_target, _this, args: unknown[]) =>
-      wrap((node as (...args: unknown[]) => Call)(...args)),
-    get: (_target, key) =>
-      mapCalls((node as Record<PropertyKey, unknown>)[key], wrap),
-  }) as T
+// WARN(cast): Keeps the client's shape; the caller names the failures `wrap` adds.
+export const mapCalls = <T>(client: object, wrap: (call: Call) => Call): T =>
+  pipe(
+    client as Record<string, (...args: unknown[]) => Call>,
+    Record.map(
+      (call) =>
+        (...args: unknown[]) =>
+          wrap(call(...args))
+    )
+  ) as T
 
 /** WARN(security): Never the account bearer: the machine signs in on its own, and the browser proves itself only with its pairing secret. */
 export const createMachineClient = (

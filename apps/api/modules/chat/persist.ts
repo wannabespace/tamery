@@ -18,10 +18,7 @@ import { SafeEntries } from '~/modules/safe-storage'
 import { Db } from '~/platform/db'
 
 import { ChatCompaction } from './compaction'
-import {
-  chatsMessagesChannel,
-  chatsMessagesPartsChannel,
-} from './publishers'
+import { chatsMessagesChannel, chatsMessagesPartsChannel } from './publishers'
 
 const TOOL_OUTPUT_KEYS: ('errorText' | 'output' | 'state')[] = [
   'errorText',

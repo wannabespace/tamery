@@ -103,7 +103,9 @@ test('values and rows round-trip exactly through an RPC server and client', asyn
     const client = makeRpcClient(EchoRpcs, {
       url: `http://localhost:${server.port}/rpc`,
     })
-    expect(await runRpc(client.query.echo({ values: sent() }))).toStrictEqual({
+    expect(
+      await runRpc(client['query.echo']({ values: sent() }))
+    ).toStrictEqual({
       result: result(),
       values: received(),
     })

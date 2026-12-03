@@ -5,6 +5,8 @@ import {
   Exit,
   Layer,
   Option,
+  pipe,
+  Record,
   Scope,
   Stream,
 } from 'effect'
@@ -37,39 +39,23 @@ type Leaf<R extends Rpc.Any, E> =
       ) => Stream.Stream<Exclude<A, typeof KEEP_ALIVE>, Failure, Requirements>
     : RpcClient.RpcClient<R, E>[R['_tag']]
 
-type Child<
-  Tag extends string,
-  Prefix extends string,
-> = Tag extends `${Prefix}${infer Rest}`
-  ? Rest extends `${infer Head}.${string}`
-    ? Head
-    : Rest
-  : never
-
-export type RpcTree<
-  R extends Rpc.Any,
-  E = RpcClientError.RpcClientError,
-  Prefix extends string = '',
-> = {
-  readonly [K in Child<R['_tag'], Prefix>]: `${Prefix}${K}` extends R['_tag']
-    ? Leaf<Extract<R, { readonly _tag: `${Prefix}${K}` }>, E>
-    : RpcTree<R, E, `${Prefix}${K}.`>
+export type Client<R extends Rpc.Any, E = RpcClientError.RpcClientError> = {
+  readonly [Tag in R['_tag']]: Leaf<Extract<R, { readonly _tag: Tag }>, E>
 }
 
-export type RpcOutputs<R extends Rpc.Any, Prefix extends string = ''> = {
-  readonly [K in Child<R['_tag'], Prefix>]: `${Prefix}${K}` extends R['_tag']
-    ? Rpc.SuccessChunk<
-        Extract<R, { readonly _tag: `${Prefix}${K}` }>
-      > extends never
-      ? Rpc.Success<Extract<R, { readonly _tag: `${Prefix}${K}` }>>
-      : Rpc.SuccessChunk<Extract<R, { readonly _tag: `${Prefix}${K}` }>>
-    : RpcOutputs<R, `${Prefix}${K}.`>
+export type RpcOutputs<R extends Rpc.Any> = {
+  readonly [Tag in R['_tag']]: Rpc.SuccessChunk<
+    Extract<R, { readonly _tag: Tag }>
+  > extends never
+    ? Rpc.Success<Extract<R, { readonly _tag: Tag }>>
+    : Exclude<
+        Rpc.SuccessChunk<Extract<R, { readonly _tag: Tag }>>,
+        typeof KEEP_ALIVE
+      >
 }
 
-export type RpcInputs<R extends Rpc.Any, Prefix extends string = ''> = {
-  readonly [K in Child<R['_tag'], Prefix>]: `${Prefix}${K}` extends R['_tag']
-    ? Rpc.Payload<Extract<R, { readonly _tag: `${Prefix}${K}` }>>
-    : RpcInputs<R, `${Prefix}${K}.`>
+export type RpcInputs<R extends Rpc.Any> = {
+  readonly [Tag in R['_tag']]: Rpc.Payload<Extract<R, { readonly _tag: Tag }>>
 }
 
 export interface RpcClientOptions {
@@ -92,18 +78,10 @@ export const SilentFailures = Context.Reference<boolean>('rpc/SilentFailures', {
   defaultValue: () => false,
 })
 
-const nest = <T>(path: readonly string[], leaf: (tag: string) => unknown): T =>
-  new Proxy(Function.prototype, {
-    apply: (_target, _this, args) =>
-      (leaf(path.join('.')) as (...args: unknown[]) => unknown)(...args),
-    get: (_target, key) =>
-      typeof key === 'string' ? nest([...path, key], leaf) : undefined,
-  }) as T
-
 export const makeRpcClient = <R extends Rpc.Any>(
   group: RpcGroup.RpcGroup<R>,
   options: RpcClientOptions
-): RpcTree<R> => {
+): Client<R> => {
   // WARN(engine): `layerProtocolHttp` posts to `url + '/'`, which Hono's strict routes and desktop's machine path check refuse, so each request is reset to `url`.
   const protocol = RpcClient.layerProtocolHttp({
     // WARN(cast): The fetch client already fails with `HttpClientError`, which `transformClient`'s generic signature cannot know.
@@ -153,65 +131,53 @@ export const makeRpcClient = <R extends Rpc.Any>(
       RpcSerialization.layerNdjson,
     ])
   )
+  // WARN(cast): `RpcClient.make` types its calls by the group, but a call looked up by a runtime tag is untyped.
   const client = Effect.runSync(
-    Effect.cached(
-      Scope.make().pipe(
-        Effect.flatMap((scope) =>
-          RpcClient.make(group).pipe(
-            Scope.provide(scope),
-            Effect.provide(protocol)
-          )
-        )
-      )
+    RpcClient.make(group).pipe(
+      Effect.provide(protocol),
+      Scope.provide(Scope.makeUnsafe())
     )
-  )
-  const invoke = (tag: string, payload: unknown, callOptions?: object) =>
-    client.pipe(
-      Effect.map((rpcs) =>
-        (rpcs as unknown as Record<string, (...args: unknown[]) => unknown>)[
-          tag
-        ]?.(payload, callOptions)
-      )
-    )
-  return nest([], (tag) => {
-    const rpc = group.requests.get(tag) as Rpc.AnyWithProps | undefined
-    const report = (cause: Cause.Cause<unknown>) =>
-      Cause.hasInterruptsOnly(cause)
-        ? Effect.void
-        : Effect.andThen(SilentFailures, (silent) =>
-            Effect.sync(() =>
-              options.onFailure?.(
-                Cause.findErrorOption(cause).pipe(
-                  Option.getOrElse(
-                    () =>
-                      new RpcClientError.RpcClientError({
-                        reason: new RpcClientError.RpcClientDefect({
-                          cause: Cause.squash(cause),
-                          message: `${tag} failed unexpectedly`,
-                        }),
-                      })
-                  )
-                ),
-                silent
-              )
+  ) as unknown as Record<
+    string,
+    (payload: unknown, options?: object) => unknown
+  >
+  const report = (tag: string) => (cause: Cause.Cause<unknown>) =>
+    Cause.hasInterruptsOnly(cause)
+      ? Effect.void
+      : Effect.andThen(SilentFailures, (silent) =>
+          Effect.sync(() =>
+            options.onFailure?.(
+              Cause.findErrorOption(cause).pipe(
+                Option.getOrElse(
+                  () =>
+                    new RpcClientError.RpcClientError({
+                      reason: new RpcClientError.RpcClientDefect({
+                        cause: Cause.squash(cause),
+                        message: `${tag} failed unexpectedly`,
+                      }),
+                    })
+                )
+              ),
+              silent
             )
           )
-    if (rpc && RpcSchema.isStreamSchema(rpc.successSchema)) {
-      return (payload: unknown, callOptions?: object) =>
-        dropKeepAlive(
-          Stream.unwrap(
-            invoke(tag, payload, callOptions) as Effect.Effect<
-              Stream.Stream<unknown, unknown>
-            >
-          )
-        ).pipe(Stream.tapCause(report))
-    }
-    return (payload: unknown, callOptions?: object) =>
-      invoke(tag, payload, callOptions).pipe(
-        Effect.flatMap((call) => call as Effect.Effect<unknown, unknown>),
-        Effect.tapCause(report)
+        )
+  return pipe(
+    client,
+    Record.map((call, tag) =>
+      RpcSchema.isStreamSchema(
+        (group.requests.get(tag) as unknown as Rpc.AnyWithProps).successSchema
       )
-  })
+        ? (payload: unknown, callOptions?: object) =>
+            dropKeepAlive(
+              call(payload, callOptions) as Stream.Stream<unknown, unknown>
+            ).pipe(Stream.tapCause(report(tag)))
+        : (payload: unknown, callOptions?: object) =>
+            (
+              call(payload, callOptions) as Effect.Effect<unknown, unknown>
+            ).pipe(Effect.tapCause(report(tag)))
+    )
+  ) as unknown as Client<R>
 }
 
 /** WARN(contract): Rejects with the failure itself, never a wrapper, so callers match it by `_tag`. */

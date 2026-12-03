@@ -5,7 +5,7 @@ import type {
   UseQueryOptions,
 } from '@tanstack/react-query'
 import { mutationOptions, queryOptions } from '@tanstack/react-query'
-import { Effect, Stream } from 'effect'
+import { Effect, pipe, Record, Stream } from 'effect'
 
 interface CallOptions {
   readonly context?: { readonly silent?: boolean }
@@ -49,7 +49,7 @@ interface StreamUtils<I, A> {
   ) => Promise<AsyncIterable<A>>
 }
 
-export type RpcQueryTree<T> = {
+export type RpcQueryClient<T> = {
   readonly [K in keyof T]: T[K] extends (
     input: infer I,
     ...rest: never[]
@@ -59,7 +59,7 @@ export type RpcQueryTree<T> = {
       : R extends Stream.Stream<infer A, unknown, never>
         ? StreamUtils<I, A>
         : never
-    : RpcQueryTree<T[K]> & { key: () => QueryKey }
+    : never
 }
 
 const quiet = (options?: CallOptions) =>
@@ -67,94 +67,63 @@ const quiet = (options?: CallOptions) =>
     ? Effect.provideService(SilentFailures, true)
     : <A, E, R>(effect: Effect.Effect<A, E, R>) => effect
 
-const queryKeyOf = (
-  prefix: string,
-  path: readonly string[],
-  input: unknown
-): QueryKey =>
-  input === undefined ? [prefix, ...path] : [prefix, ...path, { input }]
+const queryKeyOf = (prefix: string, tag: string, input: unknown): QueryKey =>
+  input === undefined ? [prefix, tag] : [prefix, tag, { input }]
 
-const nest = <T>(target: unknown, prefix: string, path: readonly string[]): T =>
-  new Proxy(
-    {},
-    {
-      get: (_target, key) => {
-        if (typeof key !== 'string') {
-          return
-        }
-        const leaf = target as Record<string, unknown> &
-          ((...args: unknown[]) => unknown)
-        const run = (input: unknown, options?: CallOptions) =>
-          (leaf as (input: unknown) => Effect.Effect<unknown, unknown>)(
-            input
-          ).pipe(quiet(options))
-        switch (key) {
-          case 'call': {
-            return (input: unknown, options?: CallOptions) => {
-              const result = (leaf as (input: unknown) => unknown)(input)
-              return Effect.isEffect(result)
-                ? runRpc(
-                    (result as Effect.Effect<unknown, unknown>).pipe(
-                      quiet(options)
-                    ),
-                    options
-                  )
-                : Promise.resolve(
-                    Stream.toAsyncIterable(
-                      (result as Stream.Stream<unknown, unknown>).pipe(
-                        Stream.provideService(
-                          SilentFailures,
-                          !!options?.context?.silent
-                        )
-                      )
+export const rpcQueryUtils = <T extends object>(client: T, prefix: string) =>
+  pipe(
+    client as Record<string, (input: unknown) => unknown>,
+    Record.map((leaf, tag) => {
+      const run = (input: unknown, options?: CallOptions) =>
+        (leaf(input) as Effect.Effect<unknown, unknown>).pipe(quiet(options))
+      const key = (options?: { input?: unknown }) =>
+        queryKeyOf(prefix, tag, options?.input)
+      return {
+        call: (input: unknown, options?: CallOptions) => {
+          const result = leaf(input)
+          return Effect.isEffect(result)
+            ? runRpc(
+                (result as Effect.Effect<unknown, unknown>).pipe(
+                  quiet(options)
+                ),
+                options
+              )
+            : Promise.resolve(
+                Stream.toAsyncIterable(
+                  (result as Stream.Stream<unknown, unknown>).pipe(
+                    Stream.provideService(
+                      SilentFailures,
+                      !!options?.context?.silent
                     )
                   )
-            }
-          }
-          case 'key': {
-            return (options?: { input?: unknown }) =>
-              queryKeyOf(prefix, path, options?.input)
-          }
-          case 'queryKey': {
-            return (options?: { input?: unknown }) =>
-              queryKeyOf(prefix, path, options?.input)
-          }
-          case 'queryOptions': {
-            return ({
-              context,
-              input,
-              ...rest
-            }: Record<string, unknown> = {}) =>
-              queryOptions({
-                ...rest,
-                queryFn: ({ signal }) =>
-                  runRpc(
-                    run(input, { context: context as CallOptions['context'] }),
-                    {
-                      signal,
-                    }
-                  ),
-                queryKey: queryKeyOf(prefix, path, input),
-              })
-          }
-          case 'mutationOptions': {
-            return ({ context, ...rest }: Record<string, unknown> = {}) =>
-              mutationOptions({
-                ...rest,
-                mutationFn: (input: unknown) =>
-                  runRpc(
-                    run(input, { context: context as CallOptions['context'] })
-                  ),
-                mutationKey: [prefix, ...path],
-              })
-          }
-          default: {
-            return nest(leaf[key], prefix, [...path, key])
-          }
-        }
-      },
-    }
-  ) as T
-
-export const rpcQueryUtils = <T>(client: T, prefix: string) =>
-  nest<RpcQueryTree<T>>(client, prefix, [])
+                )
+              )
+        },
+        key,
+        mutationOptions: ({ context, ...rest }: Record<string, unknown> = {}) =>
+          mutationOptions({
+            ...rest,
+            mutationFn: (input: unknown) =>
+              runRpc(
+                run(input, { context: context as CallOptions['context'] })
+              ),
+            mutationKey: [prefix, tag],
+          }),
+        queryKey: key,
+        queryOptions: ({
+          context,
+          input,
+          ...rest
+        }: Record<string, unknown> = {}) =>
+          queryOptions({
+            ...rest,
+            queryFn: ({ signal }) =>
+              runRpc(
+                run(input, { context: context as CallOptions['context'] }),
+                { signal }
+              ),
+            queryKey: queryKeyOf(prefix, tag, input),
+          }),
+      }
+    })
+  ) as unknown as RpcQueryClient<T>
