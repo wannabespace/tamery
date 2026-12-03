@@ -8,14 +8,7 @@ import {
 
 export const filters = orpc
   .use(permissionsMiddleware)
-  .use(
-    rateLimitMiddleware({
-      key: (context) => context.user.id,
-      limit: 100,
-      prefix: 'ai-filters:',
-      window: '1 hour',
-    })
-  )
+  .use(rateLimitMiddleware(GenerateFilters))
   .input(GenerateFilters.payloadSchema)
   .effect(function* filtersHandler({ input }) {
     const handler = yield* AiRpcs.accessHandler('GenerateFilters')

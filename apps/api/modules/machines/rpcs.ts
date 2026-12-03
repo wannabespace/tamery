@@ -12,7 +12,7 @@ import { Schema } from 'effect'
 import { Rpc, RpcGroup } from 'effect/rpc'
 import { z } from 'zod'
 
-import { Auth, RequestLog } from '../../rpc/middleware'
+import { Auth, RequestLog, RateLimit } from '../../rpc/middleware'
 import { SyncChange, SyncPayload } from '../../rpc/schemas'
 
 const UuidV7 = Schema.String.check(Schema.isUUID(7))
@@ -91,7 +91,14 @@ export const PublishSignInChallenge = Rpc.make('PublishSignInChallenge', {
 export const AttestMachine = Rpc.make('AttestMachine', {
   error: TooManyRequests,
   payload: Attestation,
-}).middleware(Auth)
+})
+  .middleware(Auth)
+  .annotate(RateLimit, {
+    by: 'user',
+    key: 'machine-attest',
+    limit: 30,
+    window: '1 minute',
+  })
 
 export const VerifyMachineAttestation = Rpc.make('VerifyMachineAttestation', {
   payload: Attestation,

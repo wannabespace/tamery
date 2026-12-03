@@ -8,14 +8,7 @@ import {
 
 export const completeQuery = orpc
   .use(permissionsMiddleware)
-  .use(
-    rateLimitMiddleware({
-      key: (context) => context.user.id,
-      limit: 1200,
-      prefix: 'ai-complete-query:',
-      window: '1 hour',
-    })
-  )
+  .use(rateLimitMiddleware(CompleteQuery))
   .input(CompleteQuery.payloadSchema)
   .effect(function* completeQueryHandler({ input }) {
     const handler = yield* AiRpcs.accessHandler('CompleteQuery')

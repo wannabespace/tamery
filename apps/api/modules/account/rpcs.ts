@@ -3,7 +3,7 @@ import { Schema } from 'effect'
 import { Rpc, RpcGroup } from 'effect/rpc'
 import { z } from 'zod'
 
-import { Auth, LogPayload, RequestLog } from '../../rpc/middleware'
+import { Auth, LogPayload, RequestLog, RateLimit } from '../../rpc/middleware'
 
 export const RevokeSession = Rpc.make('RevokeSession', {
   payload: { id: Schema.String },
@@ -32,6 +32,11 @@ export const HasPasskey = Rpc.make('HasPasskey', {
     ),
   },
   success: Schema.Boolean,
+}).annotate(RateLimit, {
+  by: 'ip',
+  key: 'has-passkey',
+  limit: 20,
+  window: '1 hour',
 })
 
 export const GetUserCount = Rpc.make('GetUserCount', {

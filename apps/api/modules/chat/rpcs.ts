@@ -285,6 +285,7 @@ export const JudgeStatement = Rpc.make('JudgeStatement', {
   .middleware(AiPermissions)
   .annotate(RequiredPermission, 'ai.chat.use')
   .annotate(RateLimit, {
+    by: 'user',
     key: 'ai-judge-statement',
     limit: 120,
     window: '1 hour',

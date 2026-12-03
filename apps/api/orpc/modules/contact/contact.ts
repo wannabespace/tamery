@@ -1,8 +1,9 @@
 import { ContactSupport, ContactRpcs } from '~/modules/contact/rpcs'
-import { authMiddleware, legacyCall, orpc } from '~/orpc'
+import { authMiddleware, legacyCall, orpc, rateLimitMiddleware } from '~/orpc'
 
 export const contact = orpc
   .use(authMiddleware)
+  .use(rateLimitMiddleware(ContactSupport))
   .input(ContactSupport.payloadSchema)
   .effect(function* contactHandler({ input }) {
     const handler = yield* ContactRpcs.accessHandler('ContactSupport')

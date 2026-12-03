@@ -17,7 +17,6 @@ import { locateIp } from '~/lib/geo-ip'
 import { BackgroundWork } from '~/platform/background'
 import { Publisher } from '~/platform/publisher'
 import { CurrentSession, RequestInfo } from '~/rpc/context'
-import { rateLimit } from '~/rpc/rate-limit'
 import { SyncChange } from '~/rpc/schemas'
 import { createEvents, createUserScopedSync } from '~/rpc/sync'
 
@@ -146,11 +145,6 @@ export const machinesHandlers = MachinesRpcs.toLayer(
       AttestMachine: ({ nonce, origin }) =>
         Effect.gen(function* attest() {
           const { user } = yield* CurrentSession
-          yield* rateLimit({
-            key: `machine-attest:${user.id}`,
-            limit: 30,
-            window: '1 minute',
-          })
           yield* attestations.set(nonce, origin, user.id)
         }),
       VerifyMachineAttestation: ({ nonce, origin }) =>

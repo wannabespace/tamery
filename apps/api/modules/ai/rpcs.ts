@@ -188,6 +188,7 @@ export const CompleteQuery = Rpc.make('CompleteQuery', {
 })
   .middleware(Permissions)
   .annotate(RateLimit, {
+    by: 'user',
     key: 'ai-complete-query',
     limit: 1200,
     window: '1 hour',
@@ -206,7 +207,14 @@ export const DiagnoseConnection = Rpc.make('DiagnoseConnection', {
     userSet: Schema.Boolean,
   },
   success: Diagnosis,
-}).middleware(Auth)
+})
+  .middleware(Auth)
+  .annotate(RateLimit, {
+    by: 'user',
+    key: 'ai-diagnose-connection',
+    limit: 30,
+    window: '1 hour',
+  })
 
 export const GenerateFilters = Rpc.make('GenerateFilters', {
   error: PaidAiErrors,
@@ -229,7 +237,12 @@ export const GenerateFilters = Rpc.make('GenerateFilters', {
   }),
 })
   .middleware(Permissions)
-  .annotate(RateLimit, { key: 'ai-filters', limit: 100, window: '1 hour' })
+  .annotate(RateLimit, {
+    by: 'user',
+    key: 'ai-filters',
+    limit: 100,
+    window: '1 hour',
+  })
 
 // WARN(contract): `Permissions`, not `AiPermissions`: these run Tamery's own query model, so Tamery always pays and a user's provider never does.
 export const FixQuery = Rpc.make('FixQuery', {

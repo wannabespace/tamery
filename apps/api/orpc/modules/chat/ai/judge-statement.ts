@@ -14,14 +14,7 @@ import { Payer } from '~/rpc/context'
 export const judgeStatement = orpc
   .use(aiPermissionsMiddleware)
   .use(requirePermissionMiddleware('ai.chat.use'))
-  .use(
-    rateLimitMiddleware({
-      key: (context) => context.user.id,
-      limit: 120,
-      prefix: 'ai-judge-statement:',
-      window: '1 hour',
-    })
-  )
+  .use(rateLimitMiddleware(JudgeStatement))
   .use(paidAiMiddleware)
   .input(JudgeStatement.payloadSchema)
   .effect(function* judgeStatementHandler({ context, input }) {

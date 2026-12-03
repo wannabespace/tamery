@@ -1,7 +1,8 @@
 import { AccountRpcs, HasPasskey } from '~/modules/account/rpcs'
-import { legacyCall, orpc } from '~/orpc'
+import { legacyCall, orpc, rateLimitMiddleware } from '~/orpc'
 
 export const hasPasskey = orpc
+  .use(rateLimitMiddleware(HasPasskey))
   .input(HasPasskey.payloadSchema)
   .effect(function* hasPasskeyHandler({ input }) {
     const handler = yield* AccountRpcs.accessHandler('HasPasskey')

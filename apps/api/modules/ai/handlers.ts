@@ -30,7 +30,6 @@ import { AiProviders, AiUsage, Credits, Usage } from '~/modules/billing'
 import { BackgroundWork } from '~/platform/background'
 import { Db } from '~/platform/db'
 import { AiAccess, CurrentSession, Payer, RequestInfo } from '~/rpc/context'
-import { rateLimit } from '~/rpc/rate-limit'
 
 import { providerFailed } from './provider-failed'
 import { AiRpcs } from './rpcs'
@@ -207,11 +206,6 @@ export const aiHandlers = AiRpcs.toLayer(
       DiagnoseConnection: ({ error, ...settings }) =>
         Effect.gen(function* diagnose() {
           const { user } = yield* CurrentSession
-          yield* rateLimit({
-            key: `ai-diagnose-connection:${user.id}`,
-            limit: 30,
-            window: '1 hour',
-          })
           const { isDesktop } = yield* RequestInfo
           return yield* withAbortSignal((signal) =>
             diagnoseConnection({

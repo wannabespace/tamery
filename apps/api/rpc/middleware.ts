@@ -21,12 +21,12 @@ import type { Permission, permissions } from './permissions'
 export class RequestLog extends RpcMiddleware.Service<
   RequestLog,
   { provides: RequestInfo }
->()('rpc/RequestLog') {}
+>()('rpc/RequestLog', { error: TooManyRequests }) {}
 
 export class Auth extends RpcMiddleware.Service<
   Auth,
   { provides: CurrentSession; requires: RequestInfo }
->()('rpc/Auth', { error: Unauthorized }) {}
+>()('rpc/Auth', { error: Schema.Union([Unauthorized, TooManyRequests]) }) {}
 
 export class OptionalAuth extends RpcMiddleware.Service<
   OptionalAuth,
@@ -74,10 +74,11 @@ export const LogPayload = Context.Reference<boolean>('rpc/LogPayload', {
   defaultValue: () => false,
 })
 
-/** WARN(race): Counted per user by `Permissions`/`AiPermissions` before `PaidAi` runs, so a limited call never takes a paid slot. */
+/** WARN(race): Counted per IP by `RequestLog`, per user by the middleware that resolves the session, before `PaidAi` runs, so a limited call never takes a paid slot. */
 export class RateLimit extends Context.Service<
   RateLimit,
   {
+    readonly by: 'ip' | 'user'
     readonly key: string
     readonly limit: number
     readonly window: Duration.Input

@@ -10,7 +10,7 @@ import {
 import { Schema } from 'effect'
 import { Rpc, RpcGroup } from 'effect/rpc'
 
-import { Auth, RequestLog } from '../../rpc/middleware'
+import { Auth, RequestLog, RateLimit } from '../../rpc/middleware'
 
 const text = (max: number) =>
   Schema.Trim.check(Schema.isNonEmpty(), Schema.isMaxLength(max))
@@ -45,13 +45,27 @@ export const AddMcpServer = Rpc.make('AddMcpServer', {
     id: Schema.String,
     kind: Schema.Literal('added'),
   }),
-}).middleware(Auth)
+})
+  .middleware(Auth)
+  .annotate(RateLimit, {
+    by: 'user',
+    key: 'mcp-servers-add',
+    limit: 30,
+    window: '1 hour',
+  })
 
 export const ConnectMcpServer = Rpc.make('ConnectMcpServer', {
   error: TooManyRequests,
   payload: { id: ServerId },
   success: Schema.NullOr(Schema.Struct(McpServerRefresh)),
-}).middleware(Auth)
+})
+  .middleware(Auth)
+  .annotate(RateLimit, {
+    by: 'user',
+    key: 'mcp-servers-connect',
+    limit: 60,
+    window: '1 hour',
+  })
 
 export const ListMcpServers = Rpc.make('ListMcpServers', {
   success: Schema.mutable(

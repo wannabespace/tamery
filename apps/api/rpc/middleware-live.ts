@@ -39,12 +39,11 @@ import {
   PaidAi,
   Permissions,
   LogPayload,
-  RateLimit,
   RequestLog,
   RequiredPermission,
 } from './middleware'
 import { permissions, requirePermission } from './permissions'
-import { rateLimit } from './rate-limit'
+import { consumeRateLimit } from './rate-limit'
 
 // WARN(security): Every other procedure carries user input or secrets: connection strings, SQL, chat text, share passwords.
 const errorLogData = (error: unknown) => ({
@@ -107,6 +106,7 @@ const requestLog = Layer.effect(
   Effect.gen(function* makeRequestLog() {
     const log = yield* rpcLog
     const config = yield* ApiConfig
+    const limiter = yield* RateLimiter.RateLimiter
     return (effect, { payload, rpc }) =>
       Effect.gen(function* logRequest() {
         const startTime = Date.now()
@@ -134,7 +134,11 @@ const requestLog = Layer.effect(
         if (Context.get(rpc.annotations, LogPayload)) {
           data.input = payload
         }
-        return yield* effect.pipe(
+        return yield* consumeRateLimit(rpc.annotations, {
+          ip: info.clientIp,
+        }).pipe(
+          Effect.provideService(RateLimiter.RateLimiter, limiter),
+          Effect.andThen(effect),
           Effect.provideService(RequestInfo, info),
           Effect.onExit((exit) => {
             const status = exitStatus(exit)
@@ -164,7 +168,8 @@ const authLayer = Layer.effect(
   Auth,
   Effect.gen(function* makeAuth() {
     const activity = yield* SessionActivity
-    return (effect) =>
+    const limiter = yield* RateLimiter.RateLimiter
+    return (effect, { rpc }) =>
       Effect.gen(function* authenticate() {
         const session = yield* getSession()
         if (!session) {
@@ -173,6 +178,9 @@ const authLayer = Layer.effect(
         const info = yield* RequestInfo
         info.log({ userId: session.user.id })
         void activity.touch(session.session.id, info.clientIp)
+        yield* consumeRateLimit(rpc.annotations, {
+          user: session.user.id,
+        }).pipe(Effect.provideService(RateLimiter.RateLimiter, limiter))
         return yield* Effect.provideService(effect, CurrentSession, session)
       })
   })
@@ -226,13 +234,9 @@ const permissionsWith = (readsAiProviders: boolean) =>
             subscriptionStatus: subscription.status,
           }),
         })
-        const limit = Context.getOption(rpc.annotations, RateLimit)
-        if (limit._tag === 'Some') {
-          yield* rateLimit({
-            ...limit.value,
-            key: `${limit.value.key}:${session.user.id}`,
-          }).pipe(Effect.provideService(RateLimiter.RateLimiter, limiter))
-        }
+        yield* consumeRateLimit(rpc.annotations, {
+          user: session.user.id,
+        }).pipe(Effect.provideService(RateLimiter.RateLimiter, limiter))
         const permix = createPermix<PermissionRules>(
           getPermissions({
             hasAiProvider: !!providers?.some(({ kind }) => kind !== 'tamery'),

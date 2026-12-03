@@ -1,8 +1,7 @@
 import { Effect } from 'effect'
 
 import { auth } from '~/lib/auth'
-import { CurrentSession, RequestInfo } from '~/rpc/context'
-import { rateLimit } from '~/rpc/rate-limit'
+import { CurrentSession } from '~/rpc/context'
 
 import { AccountRpcs } from './rpcs'
 import { Sessions } from './sessions'
@@ -30,16 +29,7 @@ export const accountHandlers = AccountRpcs.toLayer(
           sessions.list(user.id, session.id)
         ),
       // WARN(security): Unauthenticated: no passkey must answer the same as no account, or this reveals who signed up.
-      HasPasskey: ({ email }) =>
-        Effect.gen(function* hasPasskey() {
-          const { clientIp } = yield* RequestInfo
-          yield* rateLimit({
-            key: `has-passkey:${clientIp ?? 'unknown'}`,
-            limit: 20,
-            window: '1 hour',
-          })
-          return yield* users.hasPasskey(email)
-        }),
+      HasPasskey: ({ email }) => users.hasPasskey(email),
       GetUserCount: () => users.getPublicCount,
     })
   })

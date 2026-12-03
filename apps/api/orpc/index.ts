@@ -10,7 +10,7 @@ import { AiBudgetSpent, NoAiProvider } from '@tamery/shared/errors/billing'
 import type { Permissions } from '@tamery/shared/permissions'
 import { getPermissions } from '@tamery/shared/permissions'
 import { isAPIError } from 'better-auth/api'
-import { Duration, Context as EffectContext, Effect } from 'effect'
+import { Context as EffectContext, Effect } from 'effect'
 import { Headers } from 'effect/http'
 import { RateLimiter } from 'effect/persistence'
 import { Rpc, RpcMessage } from 'effect/rpc'
@@ -22,8 +22,14 @@ import { AiProviders, Credits, Subscriptions } from '~/modules/billing'
 import type { AiPayer, AiProviderRow, Subscription } from '~/modules/billing'
 import type { Context } from '~/orpc/context'
 import type { router } from '~/orpc/routers'
-import { AiAccess, CurrentSession, MaybeSession } from '~/rpc/context'
+import {
+  AiAccess,
+  CurrentSession,
+  MaybeSession,
+  RequestInfo,
+} from '~/rpc/context'
 import { permissions } from '~/rpc/permissions'
+import { consumeRateLimit } from '~/rpc/rate-limit'
 
 export const orpc = os.$context<Context>()
 
@@ -277,40 +283,27 @@ export const paidAiMiddleware = os
     })
   )
 
-export const rateLimitMiddleware = <C extends object>({
-  key,
-  prefix,
-  ...limit
-}: {
-  key: (context: C) => string
-  limit: number
-  prefix: string
-  window: Duration.Input
+export const rateLimitMiddleware = (rpc: {
+  readonly annotations: EffectContext.Context<never>
 }) =>
-  os.$context<C & Pick<Context, 'effect/context'>>().middleware(
-    middlewareGen(function* rateLimit({ context, next }) {
-      // WARN(engine): Read, not yielded: middlewareGen cannot resolve the services of a generic context.
-      const limiter = EffectContext.get(
-        context['effect/context'],
-        RateLimiter.RateLimiter
-      )
-      yield* limiter.consume({ ...limit, key: prefix + key(context) }).pipe(
-        Effect.catchReason(
-          'RateLimiterError',
-          'RateLimitExceeded',
-          (exceeded) =>
-            Effect.fail(
-              new ORPCError('TOO_MANY_REQUESTS', {
-                data: {
-                  limit: exceeded.limit,
-                  remaining: 0,
-                  reset: Date.now() + Duration.toMillis(exceeded.retryAfter),
-                },
-              })
-            ),
-          (reason) => Effect.die(reason)
+  os
+    .$context<
+      Pick<Context, 'effect/context'> & {
+        readonly user?: { id: string } | null
+      }
+    >()
+    .middleware(
+      middlewareGen(function* rateLimit({ context, next }) {
+        const services = context['effect/context']
+        yield* consumeRateLimit(rpc.annotations, {
+          ip: EffectContext.get(services, RequestInfo).clientIp,
+          user: context.user?.id,
+        }).pipe(
+          Effect.provideService(
+            RateLimiter.RateLimiter,
+            EffectContext.get(services, RateLimiter.RateLimiter)
+          )
         )
-      )
-      return yield* next()
-    })
-  )
+        return yield* next()
+      })
+    )

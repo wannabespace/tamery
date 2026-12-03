@@ -3,7 +3,7 @@ import { Schema } from 'effect'
 import { Rpc, RpcGroup } from 'effect/rpc'
 import { z } from 'zod'
 
-import { Auth, OptionalAuth, RequestLog } from '../../rpc/middleware'
+import { Auth, OptionalAuth, RequestLog, RateLimit } from '../../rpc/middleware'
 
 const Message = Schema.String.check(
   Schema.isMinLength(1),
@@ -13,7 +13,14 @@ const Message = Schema.String.check(
 export const ContactSupport = Rpc.make('ContactSupport', {
   error: TooManyRequests,
   payload: { message: Message },
-}).middleware(Auth)
+})
+  .middleware(Auth)
+  .annotate(RateLimit, {
+    by: 'user',
+    key: 'contact',
+    limit: 5,
+    window: '1 hour',
+  })
 
 export const ContactSales = Rpc.make('ContactSales', {
   error: TooManyRequests,
@@ -24,7 +31,14 @@ export const ContactSales = Rpc.make('ContactSales', {
     ),
     message: Message,
   },
-}).middleware(OptionalAuth)
+})
+  .middleware(OptionalAuth)
+  .annotate(RateLimit, {
+    by: 'ip',
+    key: 'contact-sales',
+    limit: 5,
+    window: '1 hour',
+  })
 
 export const ContactRpcs = RpcGroup.make(
   ContactSupport,
