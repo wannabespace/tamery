@@ -8,8 +8,8 @@ import type { MeteredFeature } from '@tamery/shared/usage'
 import { FREE_WEEKLY_LIMITS, usageResetsAt } from '@tamery/shared/usage'
 import { Context, Effect, Exit, Layer } from 'effect'
 
-import type { Permission } from '~/orpc/permissions'
-import { permissions } from '~/orpc/permissions'
+import type { Permission } from '~/rpc/permissions'
+import { permissions } from '~/rpc/permissions'
 
 import { Credits } from './credits'
 import type { Subscription } from './subscription'

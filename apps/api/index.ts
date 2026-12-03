@@ -17,6 +17,7 @@ import { ApiConfig } from '~/platform/config'
 import { attachmentsRouter } from '~/routers/attachments'
 import { healthRouter } from '~/routers/health'
 import { mcpServersRouter } from '~/routers/mcp-servers'
+import { webhooksRouter } from '~/routers/webhooks'
 import { rpc } from '~/rpc/server'
 import { runtime, services } from '~/runtime'
 import type { AppVariables } from '~/variables'
@@ -104,6 +105,7 @@ const app = new Hono<{
 
     return handleAuth(req)
   })
+  .route('/rpc/webhooks', webhooksRouter)
   .use('/rpc/*', async (c, next) => {
     const origin = c.req.header('origin')
     if (

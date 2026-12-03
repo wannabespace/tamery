@@ -72,11 +72,6 @@ const handler = new RPCHandler(router, {
         )
       }
     },
-    // WARN(engine): oRPC's decoder rejects webhook senders' JSON, so webhook procedures verify the raw \`context.request\` body.
-    ({ next, ...options }) =>
-      options.path[0] === 'webhooks'
-        ? next({ ...options, decodeInput: () => Promise.resolve() })
-        : next(),
   ],
 })
 

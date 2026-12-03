@@ -1,8 +1,5 @@
-import '@orpc/effect/extensions/effect'
-import '@orpc/effect/extensions/schema'
 import { beforeEach, expect, mock, spyOn, test } from 'bun:test'
 
-import { call, os } from '@orpc/server'
 import { eq } from 'drizzle-orm'
 import {
   Context as EffectContext,
@@ -10,13 +7,13 @@ import {
   Layer,
   ManagedRuntime,
   Redacted,
+  Schema,
 } from 'effect'
 import { RateLimiter } from 'effect/persistence'
 import type { Stripe as StripeClient } from 'stripe'
 import { v7 } from 'uuid'
 
 import '~/test-database'
-import type { Context } from '~/orpc/context'
 
 const PRICES = {
   pro: 'price_pro_month',
@@ -25,16 +22,6 @@ const PRICES = {
 
 const consume = mock(() => Effect.succeed({} as RateLimiter.ConsumeResult))
 const sendEmail = mock(() => Effect.succeed(true))
-
-let signedIn = { email: '', id: '' }
-const orpc = os.$context<Context>()
-const asSignedIn = orpc.middleware(({ next }) =>
-  next({ context: { user: signedIn } })
-)
-mock.module('~/orpc', () => ({
-  authMiddleware: asSignedIn,
-  orpc,
-}))
 
 const { db } = await import('@tamery/db')
 const { subscriptions, subscriptionSeats, users } =
@@ -56,9 +43,7 @@ const { NodeRedis } = await import('@effect/platform-node')
 const { Stripe } = await import('~/platform/stripe')
 const { Emails } = await import('~/lib/resend')
 const { Subscriptions } = await import('./subscription')
-const { seats } = await import('./routers/account/subscription/seats')
-const { list } = await import('./routers/account/subscription/list')
-const { upgrade } = await import('./routers/account/subscription/upgrade')
+const { AddSeat } = await import('./rpcs/add-seat')
 
 const runtime = ManagedRuntime.make(
   Subscriptions.layer.pipe(
@@ -75,14 +60,10 @@ const runtime = ManagedRuntime.make(
 )
 const services = await runtime.context()
 const stripe = EffectContext.get(services, Stripe) as StripeClient
-const syncSubscription = (id: string) =>
-  runtime.runPromise(
-    Effect.andThen(Subscriptions, (service) => service.sync(id))
-  )
+const service = EffectContext.get(services, Subscriptions)
+const syncSubscription = (id: string) => runtime.runPromise(service.sync(id))
 const getSubscription = (userId: string) =>
-  runtime.runPromise(
-    Effect.andThen(Subscriptions, (service) => service.get(userId))
-  )
+  runtime.runPromise(service.get(userId))
 
 const retrieve = spyOn(stripe.subscriptions, 'retrieve')
 const cancel = spyOn(stripe.subscriptions, 'cancel')
@@ -101,16 +82,6 @@ beforeEach(async () => {
   sendEmail.mockClear()
   await db.execute('TRUNCATE users, subscriptions CASCADE')
 })
-
-const context: Context = {
-  addLogData: mock(),
-  'effect/context': services as Context['effect/context'],
-  headers: new Headers(),
-  isAppOutdated: false,
-  isDesktop: false,
-  request: new Request('https://api.tamery.test/rpc'),
-  userAgent: null,
-}
 
 const createUser = async (
   email: string,
@@ -182,10 +153,13 @@ const createTeam = async ({
   return owner
 }
 
-const assign = (owner: { email: string; id: string }, email: string) => {
-  signedIn = owner
-  return call(seats.add, { email }, { context })
-}
+const assign = (owner: { email: string; id: string }, email: string) =>
+  runtime.runPromise(
+    service.seats.add(
+      owner,
+      Schema.decodeUnknownSync(AddSeat.payloadSchema)({ email }).email
+    )
+  )
 
 const assignedEmails = async () => {
   const rows = await db
@@ -218,8 +192,7 @@ test('a seat holder sees the plan and none of the payer billing', async () => {
   const holder = await createUser('holder@tamery.test')
   await assign(owner, holder.email)
 
-  signedIn = holder
-  expect(await call(list, undefined, { context })).toEqual([
+  expect(await runtime.runPromise(service.list(holder.id))).toEqual([
     { isOwner: false, plan: 'team', status: 'active' },
   ])
 })
@@ -299,8 +272,7 @@ test("an owner cannot remove another team's seat", async () => {
     .from(subscriptionSeats)
   const stranger = await createUser('stranger@tamery.test')
 
-  signedIn = stranger
-  await call(seats.remove, { id: seat?.id ?? '' }, { context })
+  await runtime.runPromise(service.seats.remove(stranger.id, seat?.id ?? ''))
 
   expect(await assignedEmails()).toEqual(['holder@tamery.test'])
 })
@@ -419,19 +391,15 @@ test.each([
   }
 )
 
-const startCheckout = (user: { email: string; id: string }) => {
-  signedIn = user
-  return call(
-    upgrade,
-    {
+const startCheckout = (user: { email: string; id: string }) =>
+  runtime.runPromise(
+    service.checkout(user.id, {
       cancelUrl: 'https://tamery.test/account',
       isYearly: false,
       plan: 'pro',
       successUrl: 'https://tamery.test/account',
-    },
-    { context }
+    })
   )
-}
 
 test('a checkout waiting on another one for the account gives up with a retryable error', async () => {
   const buyer = await createUser('buyer@tamery.test')
@@ -448,7 +416,7 @@ test('a checkout waiting on another one for the account gives up with a retryabl
   await lockHeld
 
   await expect(startCheckout(buyer)).rejects.toMatchObject({
-    code: 'GATEWAY_TIMEOUT',
+    _tag: 'CheckoutTimedOut',
   })
   resolve({ url: 'https://checkout.stripe.test' } as never)
   expect(await first).toEqual({ url: 'https://checkout.stripe.test' })
@@ -464,6 +432,6 @@ test('a Stripe call that times out under the lock answers a retryable error', as
   )
 
   await expect(startCheckout(buyer)).rejects.toMatchObject({
-    code: 'GATEWAY_TIMEOUT',
+    _tag: 'CheckoutTimedOut',
   })
 })

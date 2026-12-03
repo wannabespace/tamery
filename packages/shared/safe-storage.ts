@@ -47,7 +47,7 @@ const redactValue = (value: unknown, entries: SafeEntry[]): unknown => {
 export const safeStorage = {
   fill: (
     statement: string,
-    entries: SafeEntry[],
+    entries: readonly SafeEntry[],
     toLiteral: (value: string) => string
   ) =>
     statement.replaceAll(PLACEHOLDER, (_match, _quote, name: string) => {
