@@ -1,5 +1,7 @@
 import { normalizeIP } from '@better-auth/core/utils/ip'
 import { resourceConnectionString } from '@tamery/connection/utils'
+import type { shares } from '@tamery/db/schema'
+import type { Dialect } from '@tamery/shared/enums/connection-type'
 import { getDialect } from '@tamery/shared/enums/connection-type'
 import { SyncType } from '@tamery/shared/enums/sync-type'
 import {
@@ -15,6 +17,16 @@ import { safeEqual } from '~/lib/safe-equal'
 import { EncryptionKeys, Workspaces } from '~/modules/workspaces'
 import { ApiConfig } from '~/platform/config'
 import { Db } from '~/platform/db'
+
+// WARN(engine): Named so the rpc contract stops at it: the inferred relational row nests too deep for `bun check`.
+export interface ResolvedShare extends Omit<
+  typeof shares.$inferSelect,
+  'connectionResourceId' | 'passwordHash' | 'userId'
+> {
+  connectionString: string
+  dialect: Dialect
+  token: string | null
+}
 
 const make = Effect.gen(function* makeShareAccess() {
   const db = yield* Db
@@ -114,7 +126,7 @@ const make = Effect.gen(function* makeShareAccess() {
         workspaceId: connection.workspaceId,
       })
 
-      return {
+      const resolved: ResolvedShare = {
         ...rest,
         connectionString: resourceConnectionString(
           connectionString,
@@ -123,6 +135,7 @@ const make = Effect.gen(function* makeShareAccess() {
         dialect: getDialect(connection.type),
         token,
       }
+      return resolved
     }),
   }
 })

@@ -17,19 +17,20 @@ const make = Effect.gen(function* makeMachines() {
         .pipe(Effect.map(([machine]) => !!machine)),
     register: (
       userId: string,
-      machine: { id: string; name: string; urls: string[] }
+      machine: { id: string; name: string; urls: readonly string[] }
     ) =>
       Effect.gen(function* register() {
         const seenAt = new Date()
+        const urls = [...machine.urls]
         const [row] = yield* db
           .insert(machines)
-          .values({ ...machine, seenAt, userId })
+          .values({ ...machine, seenAt, urls, userId })
           .onConflictDoUpdate({
             set: {
               name: machine.name,
               seenAt,
               updatedAt: seenAt,
-              urls: machine.urls,
+              urls,
             },
             setWhere: eq(machines.userId, userId),
             target: machines.id,

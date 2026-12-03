@@ -1,4 +1,4 @@
-import type { Schema } from 'effect'
+import { Effect, Option, Schema, SchemaGetter, SchemaIssue } from 'effect'
 import { z } from 'zod'
 
 import { columnKind } from './column-kind'
@@ -11,7 +11,7 @@ import {
   TooManyPasswordAttempts,
   WrongSharePassword,
 } from './errors/shares'
-import { activeFilter } from './filters'
+import { activeFilter, FILTER_OPERATORS, FILTERS_LIST } from './filters'
 
 export const SHARE_PAGE_SIZE = 100
 export const SHARE_MAX_PAGES = 100
@@ -26,6 +26,14 @@ export const shareMaxRows = z.int().min(1).max(SHARE_MAX_ROWS)
 const orderDirection = z.enum(['ASC', 'DESC'])
 
 export const shareToken = z.hex().length(64)
+
+export const ShareAccessError = Schema.Union([ShareLocked, ShareNotFound])
+
+export const ShareUnlockError = Schema.Union([
+  ShareNotFound,
+  TooManyPasswordAttempts,
+  WrongSharePassword,
+])
 
 const legacyError = (
   error: Schema.Top & (new () => { readonly message: string })
@@ -73,24 +81,133 @@ export const shareCheckInput = shareView.extend({
 
 export const NEW_SHARE = null
 
-export const shareSaveInput = shareView
-  .extend({
-    connectionResourceId: z.uuid(),
-    description: z.string().nullable(),
-    expiresAt: z.date().nullable(),
-    id: z.uuid().optional(),
-    maxRows: shareMaxRows,
-    name: z.string().min(1),
-    password: z.string().min(SHARE_PASSWORD_MIN_LENGTH).nullable().optional(),
-    refresh: z.enum(ShareRefresh),
-  })
-  .transform(({ id, password, ...share }) => ({
-    ...share,
-    id: id ?? NEW_SHARE,
-    password:
-      password === undefined
-        ? ({ kind: 'keep' } as const)
-        : ({ kind: 'set', password } as const),
-  }))
+const Uuid = Schema.String.check(Schema.isUUID())
 
-export type ShareSaveInput = z.infer<typeof shareSaveInput>
+// WARN(security): Only the operator is read: the rest of `ref` decides how values reach SQL, so it is always the canonical filter.
+const ShareFilterRef = Schema.Struct({ operator: Schema.String }).pipe(
+  Schema.decodeTo(
+    Schema.Struct({
+      hasValue: Schema.optionalKey(Schema.Boolean),
+      isArray: Schema.optionalKey(Schema.Boolean),
+      label: Schema.String,
+      operator: Schema.Literals(FILTER_OPERATORS),
+      symbol: Schema.String,
+    }),
+    {
+      decode: SchemaGetter.transformEffect(({ operator }) => {
+        const filter = FILTERS_LIST.find((known) => known.operator === operator)
+        return filter
+          ? Effect.succeed(filter)
+          : Effect.fail(
+              new SchemaIssue.InvalidValue(
+                { message: 'must be a filter other than SQL' },
+                operator
+              )
+            )
+      }),
+      encode: SchemaGetter.transform(({ operator }) => ({ operator })),
+    }
+  )
+)
+
+/** WARN(security): One schema for the proxy's check and `SaveShare`, so a view that passes one passes the other. */
+export const ShareViewFields = {
+  columnTypes: Schema.mutable(
+    Schema.Array(Schema.Struct({ id: Schema.String, type: Schema.String }))
+  ),
+  columns: Schema.mutable(
+    Schema.Array(
+      Schema.Struct({
+        id: Schema.String,
+        kind: Schema.Literals(columnKind.options),
+        type: Schema.NullOr(Schema.String),
+      })
+    )
+  ).check(Schema.isMinLength(1)),
+  filters: Schema.mutable(
+    Schema.Array(
+      Schema.Struct({
+        column: Schema.String,
+        disabled: Schema.optionalKey(Schema.Boolean),
+        path: Schema.optionalKey(
+          Schema.mutable(
+            Schema.Array(Schema.Union([Schema.String, Schema.Number]))
+          )
+        ),
+        ref: ShareFilterRef,
+        values: Schema.mutable(Schema.Array(Schema.Unknown)),
+        via: Schema.optionalKey(
+          Schema.Struct({
+            key: Schema.String,
+            schema: Schema.String,
+            table: Schema.String,
+            target: Schema.String,
+          })
+        ),
+      })
+    )
+  ),
+  orderBy: Schema.Record(Schema.String, Schema.Literals(['ASC', 'DESC'])),
+  schema: Schema.String,
+  table: Schema.String,
+}
+
+export const ShareSavePayload = Schema.Struct({
+  ...ShareViewFields,
+  connectionResourceId: Uuid,
+  description: Schema.NullOr(Schema.String),
+  expiresAt: Schema.NullOr(Schema.Date),
+  id: Schema.optionalKey(Uuid).pipe(
+    Schema.decodeTo(Schema.NullOr(Schema.String), {
+      decode: SchemaGetter.transformOptional((id) =>
+        Option.some(Option.getOrElse(id, () => NEW_SHARE))
+      ),
+      encode: SchemaGetter.transformOptional((id) =>
+        id.pipe(Option.flatMap(Option.fromNullishOr))
+      ),
+    })
+  ),
+  maxRows: Schema.Number.check(
+    Schema.isInt(),
+    Schema.isGreaterThanOrEqualTo(1),
+    Schema.isLessThanOrEqualTo(SHARE_MAX_ROWS)
+  ),
+  name: Schema.NonEmptyString,
+  password: Schema.optionalKey(
+    Schema.NullOr(
+      Schema.String.check(Schema.isMinLength(SHARE_PASSWORD_MIN_LENGTH))
+    )
+  ).pipe(
+    Schema.decodeTo(
+      Schema.Union([
+        Schema.Struct({ kind: Schema.Literal('keep') }),
+        Schema.Struct({
+          kind: Schema.Literal('set'),
+          password: Schema.NullOr(Schema.String),
+        }),
+      ]),
+      {
+        decode: SchemaGetter.transformOptional((password) =>
+          Option.some(
+            Option.match(password, {
+              onNone: () => ({ kind: 'keep' as const }),
+              onSome: (set) => ({ kind: 'set' as const, password: set }),
+            })
+          )
+        ),
+        encode: SchemaGetter.transformOptional((password) =>
+          password.pipe(
+            Option.flatMap((change) =>
+              change.kind === 'set'
+                ? Option.some(change.password)
+                : Option.none()
+            )
+          )
+        ),
+      }
+    )
+  ),
+  refresh: Schema.Enum(ShareRefresh),
+})
+
+export type ShareSaveInput = typeof ShareSavePayload.Type
