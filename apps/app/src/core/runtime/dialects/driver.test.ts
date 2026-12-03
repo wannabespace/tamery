@@ -12,16 +12,16 @@ import type { MachineRoute } from '../machine/pairing'
 const machineCall = () =>
   mock((_input: object) => Promise.resolve({ duration: 0, result: [] }))
 const machine = {
-  beginTransaction: mock(() => Promise.resolve({ txId: 'tx' })),
-  cancel: mock((_input: object) => Promise.resolve()),
-  execute: machineCall(),
-  executeTransaction: machineCall(),
+  BeginTransaction: mock(() => Promise.resolve({ txId: 'tx' })),
+  CancelQuery: mock((_input: object) => Promise.resolve()),
+  ExecuteQuery: machineCall(),
+  ExecuteTransactionQuery: machineCall(),
 }
 const unanswered = Promise.withResolvers<never>().promise
 const cloud = {
-  cancel: mock(() => unanswered),
-  execute: machineCall(),
-  executeTransaction: machineCall(),
+  CancelQuery: mock(() => unanswered),
+  ExecuteQuery: machineCall(),
+  ExecuteTransactionQuery: machineCall(),
 }
 const effects = (calls: Record<string, (input: object) => Promise<unknown>>) =>
   Object.fromEntries(
@@ -61,13 +61,13 @@ mock.module('~/core/collections', () => ({
 }))
 mock.module('~/lib/proxy-client', () => ({
   catchProxyUnreachable: <T>(call: T) => call,
-  proxy: { query: { postgres: effects(cloud) } },
+  proxy: effects(cloud),
 }))
 mock.module('~/core/connection/diagnosis', () => ({
   reportConnectionFailure: () => {},
 }))
 mock.module('~/core/runtime/machine/machine', () => ({
-  machine: { client: () => ({ query: { postgres: effects(machine) } }) },
+  machine: { client: () => effects(machine) },
 }))
 mock.module('~/core/runtime/machine/pairing', () => ({
   CLOUD: 'cloud',
@@ -121,11 +121,21 @@ test('a paired browser sends the machine ids, never a connection string', async 
     }).execute(select)
   )
 
-  expect(machine.execute.mock.calls.map(([input]) => input)).toEqual([
-    { connectionId: 'connection', resourceName: 'shop', ...select },
-    { connectionId: 'connection', resourceName: null, ...select },
+  expect(machine.ExecuteQuery.mock.calls.map(([input]) => input)).toEqual([
+    {
+      connectionId: 'connection',
+      dialect: Dialect.Postgres,
+      resourceName: 'shop',
+      ...select,
+    },
+    {
+      connectionId: 'connection',
+      dialect: Dialect.Postgres,
+      resourceName: null,
+      ...select,
+    },
   ])
-  expect(cloud.execute).not.toHaveBeenCalled()
+  expect(cloud.ExecuteQuery).not.toHaveBeenCalled()
 })
 
 test('the form tests no string on a machine, which runs saved connections only', () => {
@@ -149,8 +159,8 @@ test('a connection the machine asked secrets for waits for them instead of falli
       }).execute(select)
     )
   ).toThrow('Enter the password')
-  expect(machine.execute).not.toHaveBeenCalled()
-  expect(cloud.execute).not.toHaveBeenCalled()
+  expect(machine.ExecuteQuery).not.toHaveBeenCalled()
+  expect(cloud.ExecuteQuery).not.toHaveBeenCalled()
 })
 
 test('a transaction stays on the machine that opened it', async () => {
@@ -162,8 +172,8 @@ test('a transaction stays on the machine that opened it', async () => {
   const { txId } = await runtime.runPromise(provider.beginTransaction({}))
   state.route = null
   await runtime.runPromise(provider.executeTransaction({ txId, ...select }))
-  expect(machine.executeTransaction).toHaveBeenCalledTimes(1)
-  expect(cloud.executeTransaction).not.toHaveBeenCalled()
+  expect(machine.ExecuteTransactionQuery).toHaveBeenCalledTimes(1)
+  expect(cloud.ExecuteTransactionQuery).not.toHaveBeenCalled()
 })
 
 test('dialect caches reuse equal inputs with fresh log callbacks', async () => {
@@ -200,9 +210,11 @@ test('an SSH connection runs on the machine by id, its string never sent', async
       resourceId: 'resource',
     }).execute(select)
   )
-  expect(machine.execute).toHaveBeenCalledTimes(1)
-  expect(JSON.stringify(machine.execute.mock.calls)).not.toContain('ssh_key')
-  expect(cloud.execute).not.toHaveBeenCalled()
+  expect(machine.ExecuteQuery).toHaveBeenCalledTimes(1)
+  expect(JSON.stringify(machine.ExecuteQuery.mock.calls)).not.toContain(
+    'ssh_key'
+  )
+  expect(cloud.ExecuteQuery).not.toHaveBeenCalled()
 })
 
 test('without a machine, the web app never sends an SSH connection string anywhere', () => {
@@ -214,8 +226,8 @@ test('without a machine, the web app never sends an SSH connection string anywhe
       }).execute(select)
     )
   ).toThrow('SSH tunnels run in the Tamery desktop app or through')
-  expect(machine.execute).not.toHaveBeenCalled()
-  expect(cloud.execute).not.toHaveBeenCalled()
+  expect(machine.ExecuteQuery).not.toHaveBeenCalled()
+  expect(cloud.ExecuteQuery).not.toHaveBeenCalled()
 })
 
 const publicString = 'postgres://user:password@db.example.com/shop'
@@ -244,9 +256,9 @@ const testOnDesktop = (runsOn: 'cloud' | 'this-computer') =>
 
 test('on desktop a string under test runs in the cloud only when Runs on says so', async () => {
   expect(await testOnDesktop('this-computer')).toHaveBeenCalledTimes(1)
-  expect(cloud.execute).not.toHaveBeenCalled()
+  expect(cloud.ExecuteQuery).not.toHaveBeenCalled()
   expect(await testOnDesktop('cloud')).not.toHaveBeenCalled()
-  expect(cloud.execute).toHaveBeenCalledTimes(1)
+  expect(cloud.ExecuteQuery).toHaveBeenCalledTimes(1)
 })
 
 test('on desktop a connection the cloud cannot reach fails there instead of running on this computer', async () => {
@@ -263,7 +275,7 @@ test('on desktop a connection the cloud cannot reach fails there instead of runn
     await Promise.resolve()
   })
   expect(execute).not.toHaveBeenCalled()
-  expect(cloud.execute).not.toHaveBeenCalled()
+  expect(cloud.ExecuteQuery).not.toHaveBeenCalled()
 })
 
 test('a run pinned to where it started keeps going there after Runs on changes', async () => {
@@ -282,9 +294,9 @@ test('a run pinned to where it started keeps going there after Runs on changes',
   state.inCloud = false
   const electron = await onDesktop(() => pinned('this-computer'))
 
-  expect(machine.execute).toHaveBeenCalledTimes(1)
+  expect(machine.ExecuteQuery).toHaveBeenCalledTimes(1)
   expect(electron).toHaveBeenCalledTimes(1)
-  expect(cloud.execute).not.toHaveBeenCalled()
+  expect(cloud.ExecuteQuery).not.toHaveBeenCalled()
 })
 
 test('Stop ends with the statement it cancelled, even while the cancel request hangs', async () => {
@@ -292,11 +304,11 @@ test('Stop ends with the statement it cancelled, even while the cancel request h
   const started = Promise.withResolvers<undefined>()
   const cancelled = Promise.withResolvers<undefined>()
   const finished = mock()
-  cloud.execute.mockImplementationOnce(() => {
+  cloud.ExecuteQuery.mockImplementationOnce(() => {
     started.resolve(undefined)
     return statement.promise
   })
-  cloud.cancel.mockImplementationOnce(() => {
+  cloud.CancelQuery.mockImplementationOnce(() => {
     cancelled.resolve(undefined)
     return unanswered
   })
@@ -319,13 +331,13 @@ test('Stop ends with the statement it cancelled, even while the cancel request h
 test('a stopped run retries a failed cancel', async () => {
   state.route = paired
   const statement = Promise.withResolvers<{ duration: number; result: [] }>()
-  machine.execute.mockImplementationOnce(() => statement.promise)
-  machine.cancel
-    .mockImplementationOnce(() => Promise.reject(new Error('cancel failed')))
-    .mockImplementationOnce(() => {
-      statement.reject(new Error('canceling statement due to user request'))
-      return Promise.resolve()
-    })
+  machine.ExecuteQuery.mockImplementationOnce(() => statement.promise)
+  machine.CancelQuery.mockImplementationOnce(() =>
+    Promise.reject(new Error('cancel failed'))
+  ).mockImplementationOnce(() => {
+    statement.reject(new Error('canceling statement due to user request'))
+    return Promise.resolve()
+  })
   const controller = new AbortController()
   const running = runtime.runPromise(
     createStatementRunner(Dialect.Postgres, {
@@ -338,5 +350,5 @@ test('a stopped run retries a failed cancel', async () => {
   controller.abort()
 
   await expect(running).rejects.toThrow()
-  expect(machine.cancel).toHaveBeenCalledTimes(2)
+  expect(machine.CancelQuery).toHaveBeenCalledTimes(2)
 })

@@ -1,4 +1,4 @@
-import { Predicate } from 'effect'
+import { Schema } from 'effect'
 
 const attempts = new WeakMap<Error, { id: string; online: boolean }>()
 
@@ -10,8 +10,7 @@ export const failedAttempt = (error: Error) => {
   }
   const attempt = {
     id: crypto.randomUUID(),
-    online:
-      navigator.onLine || Predicate.hasProperty(error.constructor, 'status'),
+    online: navigator.onLine || Schema.isSchema(error.constructor),
   }
   attempts.set(error, attempt)
   return attempt

@@ -18,10 +18,10 @@ const { connections, members, users, workspaces } =
 
 const published: { payload: unknown; userId: string }[] = []
 const publisher = {
-  publish: (userId: string, payload: unknown) => {
-    published.push({ payload, userId })
-    return Promise.resolve()
-  },
+  publish: (userId: string, payload: unknown) =>
+    Effect.sync(() => {
+      published.push({ payload, userId })
+    }),
 }
 
 const { EncryptionKeys, workspacesLayer } = await import('~/modules/workspaces')

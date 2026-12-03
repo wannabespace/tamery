@@ -14,12 +14,8 @@ const capture = mock()
 
 mock.module('~/lib/api', () => ({
   api: {
-    account: {
-      safeEntries: {
-        values: (input: { names: string[] }) =>
-          Effect.promise(() => valuesCall(input)),
-      },
-    },
+    GetSafeEntryValues: (input: { names: string[] }) =>
+      Effect.promise(() => valuesCall(input)),
   },
 }))
 mock.module('~/lib/posthog', () => ({ posthog: { capture } }))

@@ -6,7 +6,7 @@ import { MissingPermission } from '@tamery/shared/errors/permissions'
 
 mock.module('~/lib/auth', () => ({ useIsSignedIn: () => true }))
 mock.module('~/lib/rpc', () => ({
-  rpc: { account: { aiProviders: { list: { queryOptions: () => ({}) } } } },
+  rpc: { ListAiProviders: { queryOptions: () => ({}) } },
 }))
 
 const { getChatBlock, getChatWriters, getProviderChoices, isChatBlockError } =
