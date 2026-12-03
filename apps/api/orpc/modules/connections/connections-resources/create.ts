@@ -1,7 +1,5 @@
-import {
-  ConnectionsRpcs,
-  CreateConnectionResource,
-} from '~/modules/connections/rpcs'
+import { ConnectionsRpcs } from '~/modules/connections/rpcs'
+import { CreateConnectionResource } from '~/modules/connections/rpcs/create-connection-resource'
 import { authMiddleware, legacyCall, orpc } from '~/orpc'
 
 export const create = orpc

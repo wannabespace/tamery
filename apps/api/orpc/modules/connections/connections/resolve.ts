@@ -1,4 +1,5 @@
-import { ConnectionsRpcs, ResolveConnection } from '~/modules/connections/rpcs'
+import { ConnectionsRpcs } from '~/modules/connections/rpcs'
+import { ResolveConnection } from '~/modules/connections/rpcs/resolve-connection'
 import { authMiddleware, legacyCall, orpc } from '~/orpc'
 
 export const resolve = orpc

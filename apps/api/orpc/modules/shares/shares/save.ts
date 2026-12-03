@@ -1,4 +1,5 @@
-import { SaveShare, SharesRpcs } from '~/modules/shares/rpcs'
+import { SharesRpcs } from '~/modules/shares/rpcs'
+import { SaveShare } from '~/modules/shares/rpcs/save-share'
 import { legacyCall, orpc, permissionsMiddleware } from '~/orpc'
 
 export const save = orpc

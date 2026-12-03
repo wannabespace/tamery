@@ -1,4 +1,5 @@
-import { AiRpcs, GenerateFilters } from '~/modules/ai/rpcs'
+import { AiRpcs } from '~/modules/ai/rpcs'
+import { GenerateFilters } from '~/modules/ai/rpcs/generate-filters'
 import {
   legacyCall,
   orpc,

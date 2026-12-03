@@ -1,4 +1,5 @@
-import { BillingRpcs, RecordUsage } from '~/modules/billing/rpcs'
+import { BillingRpcs } from '~/modules/billing/rpcs'
+import { RecordUsage } from '~/modules/billing/rpcs/record-usage'
 import { legacyCall, orpc, permissionsMiddleware } from '~/orpc'
 
 export const get = orpc

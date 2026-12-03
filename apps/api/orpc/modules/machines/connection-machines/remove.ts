@@ -1,4 +1,5 @@
-import { MachinesRpcs, RemoveConnectionMachine } from '~/modules/machines/rpcs'
+import { MachinesRpcs } from '~/modules/machines/rpcs'
+import { RemoveConnectionMachine } from '~/modules/machines/rpcs/remove-connection-machine'
 import { authMiddleware, legacyCall, orpc } from '~/orpc'
 
 export const remove = orpc

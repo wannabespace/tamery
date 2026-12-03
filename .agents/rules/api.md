@@ -2,7 +2,7 @@
 
 Effect RPC (`effect/rpc`). Placement: `architecture.md` → API modules. Permissions: `architecture.md` → Permissions.
 
-- A module's `rpcs.ts` contract is bundled by clients: runtime imports only `effect`, client-safe `@tamery/shared/*` and `rpc/` files by relative path; handlers `import type`, never `~/` or `@tamery/db`.
+- A module's `rpcs/` holds one file per endpoint (its `Rpc.make` and every schema it owns; a schema another endpoint reuses is exported from its owner) and `index.ts` with only the group. Contracts are bundled by clients: runtime imports only `effect`, client-safe `@tamery/shared/*` and `rpc/` files by relative path; handlers `import type`, never `~/` or `@tamery/db`.
 - After changing a contract, run `tsc` in `apps/api` before `check-types` elsewhere: clients check against its emitted `.types`.
 - One `export const ExecuteQuery = Rpc.make('ExecuteQuery', …)` per rpc, payload and `success` inline (`OutputValues` for drivers); `error` lists every failure produced. Legacy and clients reuse it, no copies.
 - The last `.middleware()` wraps the others; `RequestLog` goes last on each group. HTTP status is always 200, so alerts count the `rpc` log line's `status` (`static status`).

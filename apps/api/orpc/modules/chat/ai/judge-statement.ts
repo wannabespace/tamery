@@ -1,6 +1,7 @@
 import { Effect } from 'effect'
 
-import { ChatRpcs, JudgeStatement } from '~/modules/chat/rpcs'
+import { ChatRpcs } from '~/modules/chat/rpcs'
+import { JudgeStatement } from '~/modules/chat/rpcs/judge-statement'
 import {
   aiPermissionsMiddleware,
   legacyCall,

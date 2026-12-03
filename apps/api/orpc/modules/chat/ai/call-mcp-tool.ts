@@ -1,4 +1,5 @@
-import { CallMcpTool, ChatRpcs } from '~/modules/chat/rpcs'
+import { ChatRpcs } from '~/modules/chat/rpcs'
+import { CallMcpTool } from '~/modules/chat/rpcs/call-mcp-tool'
 import { aiPermissionsMiddleware, legacyCall, orpc } from '~/orpc'
 import { requirePermissionMiddleware } from '~/orpc/permissions'
 

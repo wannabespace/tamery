@@ -1,4 +1,5 @@
-import { RenameWorkspace, WorkspacesRpcs } from '~/modules/workspaces/rpcs'
+import { WorkspacesRpcs } from '~/modules/workspaces/rpcs'
+import { RenameWorkspace } from '~/modules/workspaces/rpcs/rename-workspace'
 import { authMiddleware, legacyCall, orpc } from '~/orpc'
 
 export const rename = orpc

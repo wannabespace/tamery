@@ -1,4 +1,5 @@
-import { ConnectionsRpcs, RemoveConnection } from '~/modules/connections/rpcs'
+import { ConnectionsRpcs } from '~/modules/connections/rpcs'
+import { RemoveConnection } from '~/modules/connections/rpcs/remove-connection'
 import { authMiddleware, legacyCall, orpc } from '~/orpc'
 
 export const remove = orpc

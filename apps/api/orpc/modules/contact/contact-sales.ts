@@ -1,4 +1,5 @@
-import { ContactRpcs, ContactSales } from '~/modules/contact/rpcs'
+import { ContactRpcs } from '~/modules/contact/rpcs'
+import { ContactSales } from '~/modules/contact/rpcs/contact-sales'
 import {
   legacyCall,
   optionalAuthMiddleware,

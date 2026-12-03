@@ -1,6 +1,7 @@
 import { Effect } from 'effect'
 
-import { ChatRpcs, StreamChat } from '~/modules/chat/rpcs'
+import { ChatRpcs } from '~/modules/chat/rpcs'
+import { StreamChat } from '~/modules/chat/rpcs/stream-chat'
 import {
   aiPermissionsMiddleware,
   legacyCall,

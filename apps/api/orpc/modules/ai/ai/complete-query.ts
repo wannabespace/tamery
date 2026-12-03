@@ -1,4 +1,5 @@
-import { AiRpcs, CompleteQuery } from '~/modules/ai/rpcs'
+import { AiRpcs } from '~/modules/ai/rpcs'
+import { CompleteQuery } from '~/modules/ai/rpcs/complete-query'
 import {
   legacyCall,
   orpc,

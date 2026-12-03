@@ -6,7 +6,8 @@ import { createEvents, createUserScopedSync } from '~/rpc/sync'
 
 import { publisher } from './publisher'
 import { Queries } from './queries'
-import { QueriesRpcs, SavedQuery } from './rpcs'
+import { QueriesRpcs } from './rpcs'
+import { SavedQuery } from './rpcs/create-saved-query'
 
 export const queriesHandlers = QueriesRpcs.toLayer(
   Effect.gen(function* makeQueriesHandlers() {

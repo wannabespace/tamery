@@ -1,4 +1,5 @@
-import { BillingRpcs, OpenBillingPortal } from '~/modules/billing/rpcs'
+import { BillingRpcs } from '~/modules/billing/rpcs'
+import { OpenBillingPortal } from '~/modules/billing/rpcs/open-billing-portal'
 import { authMiddleware, legacyCall, orpc } from '~/orpc'
 
 export const billingPortal = orpc

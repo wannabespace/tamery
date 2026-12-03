@@ -1,4 +1,5 @@
-import { AiRpcs, RemoveAiProvider } from '~/modules/ai/rpcs'
+import { AiRpcs } from '~/modules/ai/rpcs'
+import { RemoveAiProvider } from '~/modules/ai/rpcs/remove-ai-provider'
 import { authMiddleware, legacyCall, orpc } from '~/orpc'
 
 export const remove = orpc

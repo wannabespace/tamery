@@ -11,7 +11,8 @@ import {
   schemaNotesPublisher,
 } from './publishers'
 import { ConnectionResources } from './resources'
-import { ConnectionsRpcs, SchemaNote } from './rpcs'
+import { ConnectionsRpcs } from './rpcs'
+import { SchemaNote } from './rpcs/create-schema-note'
 import { SchemaNotes } from './schema-notes'
 
 export const connectionsHandlers = ConnectionsRpcs.toLayer(

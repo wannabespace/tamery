@@ -1,4 +1,5 @@
-import { AccountRpcs, HasPasskey } from '~/modules/account/rpcs'
+import { AccountRpcs } from '~/modules/account/rpcs'
+import { HasPasskey } from '~/modules/account/rpcs/has-passkey'
 import { legacyCall, orpc, rateLimitMiddleware } from '~/orpc'
 
 export const hasPasskey = orpc

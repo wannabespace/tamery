@@ -1,4 +1,5 @@
-import { ChatRpcs, GetChatCost } from '~/modules/chat/rpcs'
+import { ChatRpcs } from '~/modules/chat/rpcs'
+import { GetChatCost } from '~/modules/chat/rpcs/get-chat-cost'
 import { aiPermissionsMiddleware, legacyCall, orpc } from '~/orpc'
 
 export const chatCost = orpc

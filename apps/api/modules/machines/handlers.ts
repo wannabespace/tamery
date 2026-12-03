@@ -23,7 +23,9 @@ import { createEvents, createUserScopedSync } from '~/rpc/sync'
 import { MachineAttestations } from './attestation'
 import { ConnectionMachines } from './connection-machines'
 import { Machines } from './machines'
-import { ConnectionMachine, Machine, MachinesRpcs } from './rpcs'
+import { MachinesRpcs } from './rpcs'
+import { ConnectionMachine } from './rpcs/create-connection-machine'
+import { Machine } from './rpcs/machine-events'
 import { SignInChallenges } from './sign-in-challenge'
 
 const NEW_USER_WINDOW_MS = 10 * 60 * 1000

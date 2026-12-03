@@ -1,4 +1,5 @@
-import { ChatRpcs, IsChatRunning } from '~/modules/chat/rpcs'
+import { ChatRpcs } from '~/modules/chat/rpcs'
+import { IsChatRunning } from '~/modules/chat/rpcs/is-chat-running'
 import { aiPermissionsMiddleware, legacyCall, orpc } from '~/orpc'
 
 export const chatRunning = orpc

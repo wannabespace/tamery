@@ -1,4 +1,5 @@
-import { AiRpcs, ReorderAiProviders } from '~/modules/ai/rpcs'
+import { AiRpcs } from '~/modules/ai/rpcs'
+import { ReorderAiProviders } from '~/modules/ai/rpcs/reorder-ai-providers'
 import { authMiddleware, legacyCall, orpc } from '~/orpc'
 
 export const reorder = orpc

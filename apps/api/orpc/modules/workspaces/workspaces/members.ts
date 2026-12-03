@@ -1,12 +1,10 @@
-import {
-  CancelWorkspaceInvitation,
-  InviteWorkspaceMember,
-  LeaveWorkspace,
-  ListWorkspaceMembers,
-  RemoveWorkspaceMember,
-  UpdateWorkspaceMemberRole,
-  WorkspacesRpcs,
-} from '~/modules/workspaces/rpcs'
+import { WorkspacesRpcs } from '~/modules/workspaces/rpcs'
+import { CancelWorkspaceInvitation } from '~/modules/workspaces/rpcs/cancel-workspace-invitation'
+import { InviteWorkspaceMember } from '~/modules/workspaces/rpcs/invite-workspace-member'
+import { LeaveWorkspace } from '~/modules/workspaces/rpcs/leave-workspace'
+import { ListWorkspaceMembers } from '~/modules/workspaces/rpcs/list-workspace-members'
+import { RemoveWorkspaceMember } from '~/modules/workspaces/rpcs/remove-workspace-member'
+import { UpdateWorkspaceMemberRole } from '~/modules/workspaces/rpcs/update-workspace-member-role'
 import { authMiddleware, legacyCall, orpc } from '~/orpc'
 
 export const members = orpc

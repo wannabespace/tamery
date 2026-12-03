@@ -1,4 +1,5 @@
-import { MachinesRpcs, RegisterMachine } from '~/modules/machines/rpcs'
+import { MachinesRpcs } from '~/modules/machines/rpcs'
+import { RegisterMachine } from '~/modules/machines/rpcs/register-machine'
 import { authMiddleware, legacyCall, orpc } from '~/orpc'
 
 export const register = orpc

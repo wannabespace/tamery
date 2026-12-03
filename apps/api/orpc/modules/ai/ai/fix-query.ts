@@ -1,6 +1,7 @@
 import { Effect } from 'effect'
 
-import { AiRpcs, FixQuery } from '~/modules/ai/rpcs'
+import { AiRpcs } from '~/modules/ai/rpcs'
+import { FixQuery } from '~/modules/ai/rpcs/fix-query'
 import {
   legacyCall,
   paidAiMiddleware,

@@ -1,4 +1,5 @@
-import { ContactSupport, ContactRpcs } from '~/modules/contact/rpcs'
+import { ContactRpcs } from '~/modules/contact/rpcs'
+import { ContactSupport } from '~/modules/contact/rpcs/contact-support'
 import { authMiddleware, legacyCall, orpc, rateLimitMiddleware } from '~/orpc'
 
 export const contact = orpc

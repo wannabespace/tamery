@@ -1,0 +1,44 @@
+import { Diagnosis } from '@tamery/ai/features/diagnosis'
+import { ConnectionType } from '@tamery/shared/enums/connection-type'
+import { AiRequestFailed } from '@tamery/shared/errors/ai'
+import { TooManyRequests } from '@tamery/shared/errors/http'
+import { redactSecrets } from '@tamery/shared/sanitize-log'
+import { Schema, SchemaTransformation } from 'effect'
+import { Rpc } from 'effect/rpc'
+
+import { Auth, RateLimit } from '../../../rpc/middleware'
+import { limited } from './complete-query'
+
+// WARN(security): The client redacts too, but no client may send a secret on to the model provider.
+const redacted = (length: number) =>
+  Schema.String.pipe(
+    Schema.decodeTo(
+      Schema.String,
+      SchemaTransformation.transform({
+        decode: (value) => redactSecrets(value).slice(0, length),
+        encode: (value) => value,
+      })
+    )
+  )
+
+export const DiagnoseConnection = Rpc.make('DiagnoseConnection', {
+  error: Schema.Union([AiRequestFailed, TooManyRequests]),
+  payload: {
+    error: redacted(4000),
+    hostKind: limited(100),
+    options: redacted(2000),
+    passwordSet: Schema.Boolean,
+    port: limited(10),
+    sshEnabled: Schema.Boolean,
+    type: Schema.NullOr(Schema.Enum(ConnectionType)),
+    userSet: Schema.Boolean,
+  },
+  success: Diagnosis,
+})
+  .middleware(Auth)
+  .annotate(RateLimit, {
+    by: 'user',
+    key: 'ai-diagnose-connection',
+    limit: 30,
+    window: '1 hour',
+  })

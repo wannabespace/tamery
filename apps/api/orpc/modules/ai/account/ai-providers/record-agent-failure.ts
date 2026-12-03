@@ -1,4 +1,5 @@
-import { AiRpcs, RecordAgentFailure } from '~/modules/ai/rpcs'
+import { AiRpcs } from '~/modules/ai/rpcs'
+import { RecordAgentFailure } from '~/modules/ai/rpcs/record-agent-failure'
 import { authMiddleware, legacyCall, orpc } from '~/orpc'
 
 export const recordAgentFailure = orpc

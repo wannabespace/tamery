@@ -1,4 +1,5 @@
-import { SetSafeEntry, SafeStorageRpcs } from '~/modules/safe-storage/rpcs'
+import { SafeStorageRpcs } from '~/modules/safe-storage/rpcs'
+import { SetSafeEntry } from '~/modules/safe-storage/rpcs/set-safe-entry'
 import { authMiddleware, legacyCall, orpc } from '~/orpc'
 
 export const set = orpc

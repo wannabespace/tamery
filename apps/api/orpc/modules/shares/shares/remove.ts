@@ -1,4 +1,5 @@
-import { RemoveShare, SharesRpcs } from '~/modules/shares/rpcs'
+import { SharesRpcs } from '~/modules/shares/rpcs'
+import { RemoveShare } from '~/modules/shares/rpcs/remove-share'
 import { authMiddleware, legacyCall, orpc } from '~/orpc'
 
 export const remove = orpc

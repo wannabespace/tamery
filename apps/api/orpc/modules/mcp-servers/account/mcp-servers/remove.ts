@@ -1,4 +1,5 @@
-import { McpServersRpcs, RemoveMcpServer } from '~/modules/mcp-servers/rpcs'
+import { McpServersRpcs } from '~/modules/mcp-servers/rpcs'
+import { RemoveMcpServer } from '~/modules/mcp-servers/rpcs/remove-mcp-server'
 import { authMiddleware, legacyCall, orpc } from '~/orpc'
 
 export const remove = orpc

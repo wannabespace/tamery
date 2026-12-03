@@ -13,7 +13,8 @@ import { Db } from '~/platform/db'
 import { CurrentSession, RequestInfo } from '~/rpc/context'
 
 import { ShareAccess } from './access'
-import { ProxySecret, SharesRpcs } from './rpcs'
+import { SharesRpcs } from './rpcs'
+import { ProxySecret } from './rpcs/resolve-connection-string'
 import { Shares } from './shares'
 
 const CONNECTION_COLUMNS = {

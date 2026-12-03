@@ -43,7 +43,7 @@ const { NodeRedis } = await import('@effect/platform-node')
 const { Stripe } = await import('~/platform/stripe')
 const { Emails } = await import('~/lib/resend')
 const { Subscriptions } = await import('./subscription')
-const { AddSeat } = await import('./rpcs')
+const { AddSeat } = await import('./rpcs/add-seat')
 
 const runtime = ManagedRuntime.make(
   Subscriptions.layer.pipe(

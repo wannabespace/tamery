@@ -1,6 +1,7 @@
 import { Schema } from 'effect'
 
-import { ChatRpcs, UpdateChat } from '~/modules/chat/rpcs'
+import { ChatRpcs } from '~/modules/chat/rpcs'
+import { UpdateChat } from '~/modules/chat/rpcs/update-chat'
 import { aiPermissionsMiddleware, legacyCall, orpc } from '~/orpc'
 
 export const update = orpc

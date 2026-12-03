@@ -1,8 +1,6 @@
-import {
-  AcceptWorkspaceInvitation,
-  RejectWorkspaceInvitation,
-  WorkspacesRpcs,
-} from '~/modules/workspaces/rpcs'
+import { WorkspacesRpcs } from '~/modules/workspaces/rpcs'
+import { AcceptWorkspaceInvitation } from '~/modules/workspaces/rpcs/accept-workspace-invitation'
+import { RejectWorkspaceInvitation } from '~/modules/workspaces/rpcs/reject-workspace-invitation'
 import { authMiddleware, legacyCall, orpc } from '~/orpc'
 
 export const invitations = orpc

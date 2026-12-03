@@ -1,4 +1,6 @@
-import { ReportShare, ResolveShare, SharesRpcs } from '~/modules/shares/rpcs'
+import { SharesRpcs } from '~/modules/shares/rpcs'
+import { ReportShare } from '~/modules/shares/rpcs/report-share'
+import { ResolveShare } from '~/modules/shares/rpcs/resolve-share'
 import { legacyCall, orpc } from '~/orpc'
 
 import { proxySecretMiddleware } from './proxy-secret'

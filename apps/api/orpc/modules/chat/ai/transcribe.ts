@@ -1,6 +1,7 @@
 import { Effect, Schema } from 'effect'
 
-import { ChatRpcs, TranscribeDictation } from '~/modules/chat/rpcs'
+import { ChatRpcs } from '~/modules/chat/rpcs'
+import { TranscribeDictation } from '~/modules/chat/rpcs/transcribe-dictation'
 import {
   aiPermissionsMiddleware,
   legacyCall,

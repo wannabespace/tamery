@@ -1,4 +1,5 @@
-import { AiRpcs, GetAiUsage } from '~/modules/ai/rpcs'
+import { AiRpcs } from '~/modules/ai/rpcs'
+import { GetAiUsage } from '~/modules/ai/rpcs/get-ai-usage'
 import { authMiddleware, legacyCall, orpc } from '~/orpc'
 
 export const aiUsage = orpc

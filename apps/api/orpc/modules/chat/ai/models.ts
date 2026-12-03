@@ -1,4 +1,5 @@
-import { ChatRpcs, ListChatModels } from '~/modules/chat/rpcs'
+import { ChatRpcs } from '~/modules/chat/rpcs'
+import { ListChatModels } from '~/modules/chat/rpcs/list-chat-models'
 import { aiPermissionsMiddleware, legacyCall, orpc } from '~/orpc'
 
 export const models = orpc

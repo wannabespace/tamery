@@ -1,4 +1,5 @@
-import { MachinesRpcs, UpdateConnectionMachine } from '~/modules/machines/rpcs'
+import { MachinesRpcs } from '~/modules/machines/rpcs'
+import { UpdateConnectionMachine } from '~/modules/machines/rpcs/update-connection-machine'
 import { authMiddleware, legacyCall, orpc } from '~/orpc'
 
 export const update = orpc

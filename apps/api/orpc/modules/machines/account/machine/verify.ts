@@ -1,4 +1,5 @@
-import { MachinesRpcs, VerifyMachineAttestation } from '~/modules/machines/rpcs'
+import { MachinesRpcs } from '~/modules/machines/rpcs'
+import { VerifyMachineAttestation } from '~/modules/machines/rpcs/verify-machine-attestation'
 import { authMiddleware, legacyCall, orpc } from '~/orpc'
 
 export const verify = orpc

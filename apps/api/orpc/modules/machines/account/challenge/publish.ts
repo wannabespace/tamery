@@ -1,4 +1,5 @@
-import { MachinesRpcs, PublishSignInChallenge } from '~/modules/machines/rpcs'
+import { MachinesRpcs } from '~/modules/machines/rpcs'
+import { PublishSignInChallenge } from '~/modules/machines/rpcs/publish-sign-in-challenge'
 import { authMiddleware, legacyCall, orpc } from '~/orpc'
 
 export const publish = orpc

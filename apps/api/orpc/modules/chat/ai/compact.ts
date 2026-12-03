@@ -1,6 +1,7 @@
 import { Effect } from 'effect'
 
-import { ChatRpcs, CompactChat } from '~/modules/chat/rpcs'
+import { ChatRpcs } from '~/modules/chat/rpcs'
+import { CompactChat } from '~/modules/chat/rpcs/compact-chat'
 import {
   aiPermissionsMiddleware,
   legacyCall,

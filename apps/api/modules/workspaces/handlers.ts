@@ -23,7 +23,8 @@ import { requirePermission } from '~/rpc/permissions'
 import { SyncChange } from '~/rpc/schemas'
 import { createEvents, createSync, idIn } from '~/rpc/sync'
 
-import { Workspace, WorkspacesRpcs } from './rpcs'
+import { WorkspacesRpcs } from './rpcs'
+import { Workspace } from './rpcs/create-workspace'
 import { Workspaces } from './workspaces'
 
 const workspaceEvents = Publisher.channel(

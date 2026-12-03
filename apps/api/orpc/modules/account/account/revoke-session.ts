@@ -1,4 +1,5 @@
-import { AccountRpcs, RevokeSession } from '~/modules/account/rpcs'
+import { AccountRpcs } from '~/modules/account/rpcs'
+import { RevokeSession } from '~/modules/account/rpcs/revoke-session'
 import { authMiddleware, legacyCall, orpc } from '~/orpc'
 
 export const revokeSession = orpc

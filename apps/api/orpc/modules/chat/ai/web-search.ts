@@ -1,6 +1,7 @@
 import { Effect } from 'effect'
 
-import { ChatRpcs, SearchWeb } from '~/modules/chat/rpcs'
+import { ChatRpcs } from '~/modules/chat/rpcs'
+import { SearchWeb } from '~/modules/chat/rpcs/search-web'
 import {
   aiPermissionsMiddleware,
   legacyCall,

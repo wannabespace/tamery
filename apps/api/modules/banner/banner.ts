@@ -5,7 +5,7 @@ import type { Rpc } from 'effect/rpc'
 import { Subscriptions } from '~/modules/billing'
 import { ApiConfig } from '~/platform/config'
 
-import type { GetBanner } from './rpcs'
+import type { GetBanner } from './rpcs/get-banner'
 
 const make = Effect.gen(function* makeBanner() {
   const subscriptions = yield* Subscriptions

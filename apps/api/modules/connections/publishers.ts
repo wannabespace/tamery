@@ -6,7 +6,9 @@ import { Effect } from 'effect'
 import { Publisher } from '~/platform/publisher'
 import { SyncChange } from '~/rpc/schemas'
 
-import { Connection, ConnectionResource, SchemaNote } from './rpcs'
+import { Connection } from './rpcs/create-connection'
+import { ConnectionResource } from './rpcs/create-connection-resource'
+import { SchemaNote } from './rpcs/create-schema-note'
 
 /** WARN(security): A device persists synced rows as-is, so the string reaches it only through `resolve`. */
 export const syncedColumns = omit(getColumns(connections), ['connectionString'])

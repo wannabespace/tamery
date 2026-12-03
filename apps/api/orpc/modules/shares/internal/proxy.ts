@@ -1,4 +1,5 @@
-import { ResolveConnectionString, SharesRpcs } from '~/modules/shares/rpcs'
+import { SharesRpcs } from '~/modules/shares/rpcs'
+import { ResolveConnectionString } from '~/modules/shares/rpcs/resolve-connection-string'
 import { authMiddleware, legacyCall, orpc } from '~/orpc'
 
 import { proxySecretMiddleware } from './proxy-secret'

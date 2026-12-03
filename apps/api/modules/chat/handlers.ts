@@ -76,13 +76,11 @@ import {
   chatsMessagesChannel,
   chatsMessagesPartsChannel,
 } from './publishers'
-import {
-  ChatMessagePartRow,
-  ChatMessageRow,
-  ChatRow,
-  ChatRpcs,
-  FailedAgents,
-} from './rpcs'
+import { ChatRpcs } from './rpcs'
+import { ChatRow } from './rpcs/chat-events'
+import { ChatMessageRow } from './rpcs/chat-message-events'
+import { ChatMessagePartRow } from './rpcs/chat-message-part-events'
+import { FailedAgents } from './rpcs/stream-chat'
 import { ChatSession } from './session'
 import { ChatTurn } from './turn'
 

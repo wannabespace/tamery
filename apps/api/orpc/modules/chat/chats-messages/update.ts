@@ -1,4 +1,5 @@
-import { ChatRpcs, RateChatMessage } from '~/modules/chat/rpcs'
+import { ChatRpcs } from '~/modules/chat/rpcs'
+import { RateChatMessage } from '~/modules/chat/rpcs/rate-chat-message'
 import { aiPermissionsMiddleware, legacyCall, orpc } from '~/orpc'
 
 export const update = orpc

@@ -1,4 +1,5 @@
-import { AiRpcs, DiagnoseConnection } from '~/modules/ai/rpcs'
+import { AiRpcs } from '~/modules/ai/rpcs'
+import { DiagnoseConnection } from '~/modules/ai/rpcs/diagnose-connection'
 import { authMiddleware, legacyCall, orpc, rateLimitMiddleware } from '~/orpc'
 
 export const diagnoseConnection = orpc

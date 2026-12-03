@@ -1,4 +1,5 @@
-import { ChatRpcs, SaveAgentTurn } from '~/modules/chat/rpcs'
+import { ChatRpcs } from '~/modules/chat/rpcs'
+import { SaveAgentTurn } from '~/modules/chat/rpcs/save-agent-turn'
 import { aiPermissionsMiddleware, legacyCall, orpc } from '~/orpc'
 
 export const saveAgentTurn = orpc

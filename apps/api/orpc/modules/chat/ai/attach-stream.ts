@@ -1,4 +1,5 @@
-import { AttachChatStream, ChatRpcs } from '~/modules/chat/rpcs'
+import { ChatRpcs } from '~/modules/chat/rpcs'
+import { AttachChatStream } from '~/modules/chat/rpcs/attach-chat-stream'
 import { aiPermissionsMiddleware, legacyCall, orpc } from '~/orpc'
 import { legacyStream } from '~/orpc/lib/sync'
 import { requirePermissionMiddleware } from '~/orpc/permissions'

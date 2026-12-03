@@ -1,4 +1,5 @@
-import { AiRpcs, SetAiProviderEnabled } from '~/modules/ai/rpcs'
+import { AiRpcs } from '~/modules/ai/rpcs'
+import { SetAiProviderEnabled } from '~/modules/ai/rpcs/set-ai-provider-enabled'
 import { authMiddleware, legacyCall, orpc } from '~/orpc'
 
 export const setEnabled = orpc

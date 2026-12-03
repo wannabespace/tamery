@@ -1,4 +1,5 @@
-import { BillingRpcs, TopUpCredits } from '~/modules/billing/rpcs'
+import { BillingRpcs } from '~/modules/billing/rpcs'
+import { TopUpCredits } from '~/modules/billing/rpcs/top-up-credits'
 import { legacyCall, orpc, permissionsMiddleware } from '~/orpc'
 
 export const topUp = orpc

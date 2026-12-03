@@ -1,4 +1,5 @@
-import { ConnectionsRpcs, UpdateSchemaNote } from '~/modules/connections/rpcs'
+import { ConnectionsRpcs } from '~/modules/connections/rpcs'
+import { UpdateSchemaNote } from '~/modules/connections/rpcs/update-schema-note'
 import { authMiddleware, legacyCall, orpc } from '~/orpc'
 
 export const update = orpc

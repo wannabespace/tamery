@@ -1,4 +1,5 @@
-import { McpServersRpcs, ConnectMcpServer } from '~/modules/mcp-servers/rpcs'
+import { McpServersRpcs } from '~/modules/mcp-servers/rpcs'
+import { ConnectMcpServer } from '~/modules/mcp-servers/rpcs/connect-mcp-server'
 import { authMiddleware, legacyCall, orpc, rateLimitMiddleware } from '~/orpc'
 
 export const connect = orpc

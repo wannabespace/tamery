@@ -1,4 +1,5 @@
-import { QueriesRpcs, RemoveSavedQuery } from '~/modules/queries/rpcs'
+import { QueriesRpcs } from '~/modules/queries/rpcs'
+import { RemoveSavedQuery } from '~/modules/queries/rpcs/remove-saved-query'
 import { authMiddleware, legacyCall, orpc } from '~/orpc'
 
 export const remove = orpc

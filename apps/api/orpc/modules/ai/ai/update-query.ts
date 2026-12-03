@@ -1,7 +1,8 @@
 import { AI_QUERY_LIMITS } from '@tamery/ai/limits'
 import { Effect, Schema } from 'effect'
 
-import { AiRpcs, UpdateQuery } from '~/modules/ai/rpcs'
+import { AiRpcs } from '~/modules/ai/rpcs'
+import { UpdateQuery } from '~/modules/ai/rpcs/update-query'
 import {
   legacyCall,
   paidAiMiddleware,

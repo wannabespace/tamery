@@ -1,4 +1,5 @@
-import { ChatRpcs, ClaimToolCall } from '~/modules/chat/rpcs'
+import { ChatRpcs } from '~/modules/chat/rpcs'
+import { ClaimToolCall } from '~/modules/chat/rpcs/claim-tool-call'
 import { aiPermissionsMiddleware, legacyCall, orpc } from '~/orpc'
 
 export const claimToolCall = orpc

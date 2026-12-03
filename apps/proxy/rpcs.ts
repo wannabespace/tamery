@@ -1,4 +1,4 @@
-import { ResolveShare } from '@tamery/api/modules/shares/rpcs'
+import { ResolveShare } from '@tamery/api/modules/shares/rpcs/resolve-share'
 import { makeQueryRpcs } from '@tamery/query-proxy/rpcs'
 import { Dialect } from '@tamery/shared/enums/connection-type'
 import { ShareRefresh } from '@tamery/shared/enums/share-refresh'

@@ -1,4 +1,5 @@
-import { QueriesRpcs, UpdateSavedQuery } from '~/modules/queries/rpcs'
+import { QueriesRpcs } from '~/modules/queries/rpcs'
+import { UpdateSavedQuery } from '~/modules/queries/rpcs/update-saved-query'
 import { authMiddleware, legacyCall, orpc } from '~/orpc'
 
 export const update = orpc

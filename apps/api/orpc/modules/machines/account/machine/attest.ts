@@ -1,4 +1,5 @@
-import { AttestMachine, MachinesRpcs } from '~/modules/machines/rpcs'
+import { MachinesRpcs } from '~/modules/machines/rpcs'
+import { AttestMachine } from '~/modules/machines/rpcs/attest-machine'
 import { authMiddleware, legacyCall, orpc, rateLimitMiddleware } from '~/orpc'
 
 export const attest = orpc

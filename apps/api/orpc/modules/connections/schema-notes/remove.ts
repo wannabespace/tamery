@@ -1,4 +1,5 @@
-import { ConnectionsRpcs, RemoveSchemaNote } from '~/modules/connections/rpcs'
+import { ConnectionsRpcs } from '~/modules/connections/rpcs'
+import { RemoveSchemaNote } from '~/modules/connections/rpcs/remove-schema-note'
 import { authMiddleware, legacyCall, orpc } from '~/orpc'
 
 export const remove = orpc

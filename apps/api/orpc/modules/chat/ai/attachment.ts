@@ -1,7 +1,8 @@
 import { base64ToBytes } from '@tamery/shared/base64'
 import { Predicate } from 'effect'
 
-import { ChatRpcs, GetChatAttachment } from '~/modules/chat/rpcs'
+import { ChatRpcs } from '~/modules/chat/rpcs'
+import { GetChatAttachment } from '~/modules/chat/rpcs/get-chat-attachment'
 import { authMiddleware, legacyCall, orpc } from '~/orpc'
 
 export const attachment = orpc

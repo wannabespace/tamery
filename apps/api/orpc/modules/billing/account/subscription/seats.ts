@@ -1,4 +1,6 @@
-import { BillingRpcs, AddSeat, RemoveSeat } from '~/modules/billing/rpcs'
+import { BillingRpcs } from '~/modules/billing/rpcs'
+import { AddSeat } from '~/modules/billing/rpcs/add-seat'
+import { RemoveSeat } from '~/modules/billing/rpcs/remove-seat'
 import { authMiddleware, legacyCall, orpc } from '~/orpc'
 
 const list = orpc.use(authMiddleware).effect(function* listHandler() {

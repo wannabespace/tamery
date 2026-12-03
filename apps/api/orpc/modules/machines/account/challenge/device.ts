@@ -1,4 +1,5 @@
-import { GetSignInDevice, MachinesRpcs } from '~/modules/machines/rpcs'
+import { MachinesRpcs } from '~/modules/machines/rpcs'
+import { GetSignInDevice } from '~/modules/machines/rpcs/get-sign-in-device'
 import { authMiddleware, legacyCall, orpc } from '~/orpc'
 
 export const device = orpc

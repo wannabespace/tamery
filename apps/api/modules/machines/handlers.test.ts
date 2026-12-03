@@ -84,7 +84,9 @@ const { MachineAttestations } = await import('./attestation')
 const { ConnectionMachines } = await import('./connection-machines')
 const { machinesHandlers } = await import('./handlers')
 const { Machines } = await import('./machines')
-const { MachinesRpcs, UpdateConnectionMachine } = await import('./rpcs')
+const { MachinesRpcs } = await import('./rpcs')
+const { UpdateConnectionMachine } =
+  await import('./rpcs/update-connection-machine')
 const { SignInChallenges } = await import('./sign-in-challenge')
 
 const runtime = ManagedRuntime.make(

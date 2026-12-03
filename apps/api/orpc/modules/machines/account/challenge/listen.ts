@@ -1,4 +1,5 @@
-import { ListenSignInChallenge, MachinesRpcs } from '~/modules/machines/rpcs'
+import { MachinesRpcs } from '~/modules/machines/rpcs'
+import { ListenSignInChallenge } from '~/modules/machines/rpcs/listen-sign-in-challenge'
 import { legacyCall, orpc } from '~/orpc'
 import { legacyStream } from '~/orpc/lib/sync'
 

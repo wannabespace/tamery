@@ -1,4 +1,5 @@
-import { BillingRpcs, SetAutoTopUp } from '~/modules/billing/rpcs'
+import { BillingRpcs } from '~/modules/billing/rpcs'
+import { SetAutoTopUp } from '~/modules/billing/rpcs/set-auto-top-up'
 import { legacyCall, orpc, permissionsMiddleware } from '~/orpc'
 
 export const setAutoTopUp = orpc

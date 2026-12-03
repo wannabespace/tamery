@@ -1,4 +1,5 @@
-import { ExchangeSignInChallenge, MachinesRpcs } from '~/modules/machines/rpcs'
+import { MachinesRpcs } from '~/modules/machines/rpcs'
+import { ExchangeSignInChallenge } from '~/modules/machines/rpcs/exchange-sign-in-challenge'
 import { legacyCall, orpc } from '~/orpc'
 
 export const exchange = orpc
