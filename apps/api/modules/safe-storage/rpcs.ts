@@ -1,11 +1,8 @@
-import { Output } from '@tamery/shared/rpc'
-import type { Handled } from '@tamery/shared/rpc'
 import { SAFE_ENTRY_NAME, SAFE_VALUE_LENGTH } from '@tamery/shared/safe-storage'
 import { Schema } from 'effect'
 import { Rpc, RpcGroup } from 'effect/rpc'
 
 import { Auth, RequestLog } from '../../rpc/middleware'
-import type { safeEntries } from './routers/account/safe-entries'
 
 const SafeEntryName = Schema.String.check(Schema.isPattern(SAFE_ENTRY_NAME))
 
@@ -23,20 +20,28 @@ export const SafeEntriesValuesPayload = Schema.Struct({
   names: Schema.Array(SafeEntryName),
 })
 
+export const SafeEntryListItem = Schema.Struct({
+  createdAt: Schema.Date,
+  name: Schema.String,
+})
+
+export const SafeEntryValue = Schema.Struct({
+  name: Schema.String,
+  value: Schema.String,
+})
+
 export const SafeStorageRpcs = RpcGroup.make(
-  Rpc.make('account.safeEntries.list', {
-    success: Output<Handled<typeof safeEntries.list>>(),
+  Rpc.make('ListSafeEntries', {
+    success: Schema.mutable(Schema.Array(SafeEntryListItem)),
   }).middleware(Auth),
-  Rpc.make('account.safeEntries.remove', {
+  Rpc.make('RemoveSafeEntry', {
     payload: SafeEntriesRemovePayload,
-    success: Output<Handled<typeof safeEntries.remove>>(),
   }).middleware(Auth),
-  Rpc.make('account.safeEntries.set', {
+  Rpc.make('SetSafeEntry', {
     payload: SafeEntriesSetPayload,
-    success: Output<Handled<typeof safeEntries.set>>(),
   }).middleware(Auth),
-  Rpc.make('account.safeEntries.values', {
+  Rpc.make('GetSafeEntryValues', {
     payload: SafeEntriesValuesPayload,
-    success: Output<Handled<typeof safeEntries.values>>(),
+    success: Schema.mutable(Schema.Array(SafeEntryValue)),
   }).middleware(Auth)
 ).middleware(RequestLog)

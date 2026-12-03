@@ -16,11 +16,11 @@ export const api = makeRpcClient(ApiRpcs, {
 })
 
 export const releasesQueryOptions = queryOptions({
-  queryFn: ({ signal }) => runRpc(api.releases(), { signal }),
+  queryFn: ({ signal }) => runRpc(api.ListReleases(), { signal }),
   queryKey: ['releases'],
 })
 
 export const userCountQueryOptions = queryOptions({
-  queryFn: ({ signal }) => runRpc(api.userCount(), { signal }),
+  queryFn: ({ signal }) => runRpc(api.GetUserCount(), { signal }),
   queryKey: ['userCount'],
 })

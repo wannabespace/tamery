@@ -30,7 +30,7 @@ export const ContactSalesDialog = () => {
   const { isPending, mutate } = useMutation({
     meta: { event: 'contact_sales_sent' },
     mutationFn: (input: { email: string; message: string }) =>
-      runRpc(api.contactSales(input)),
+      runRpc(api.ContactSales(input)),
     onError: (error) => toast.error(error.message),
     onSuccess: () => {
       toast.success('Thanks! We will reply by email soon.')

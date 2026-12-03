@@ -2,7 +2,7 @@ import { topUpChargeCents } from '@tamery/shared/credits'
 import { Effect } from 'effect'
 import type StripeClient from 'stripe'
 
-import { Credits, CREDITS_PAYMENT_KIND } from '../../../credits'
+import { Credits, CREDITS_PAYMENT_KIND } from '../../credits'
 
 // WARN(sync): Keep in sync with the Stripe endpoint's events in `apps/api/SECRETS.md`.
 export const CREDIT_PAYMENT_EVENTS = new Set<StripeClient.Event.Type>([

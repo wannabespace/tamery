@@ -13,17 +13,11 @@ import {
   TooManyRequests,
 } from '@tamery/shared/errors/http'
 import { MissingPermission } from '@tamery/shared/errors/permissions'
-import { Output } from '@tamery/shared/rpc'
-import type { Handled } from '@tamery/shared/rpc'
 import { Schema, SchemaTransformation } from 'effect'
 import { Rpc, RpcGroup } from 'effect/rpc'
 import { z } from 'zod'
 
 import { Auth, Permissions, RequestLog } from '../../rpc/middleware'
-import type { credits } from './routers/account/credits'
-import type { invoices } from './routers/account/invoices'
-import type { subscription } from './routers/account/subscription'
-import type * as usage from './routers/usage'
 
 const TopUpAmount = Schema.Int.check(
   Schema.isBetween({ maximum: CREDIT_TOP_UP.max, minimum: CREDIT_TOP_UP.min })
@@ -75,16 +69,89 @@ export const UsageRecordPayload = Schema.Struct({
   feature: Schema.Literal('mcp'),
 })
 
+const CheckoutUrl = Schema.Struct({ url: Schema.String })
+
+export const CreditsOverview = Schema.Struct({
+  autoTopUp: Schema.Struct({
+    amount: Schema.NullOr(Schema.Number),
+    enabled: Schema.Boolean,
+    failedAt: Schema.NullOr(Schema.Date),
+    threshold: Schema.NullOr(Schema.Number),
+  }),
+  balance: Schema.Number,
+  included: Schema.Struct({
+    budget: Schema.Number,
+    since: Schema.Date,
+    spent: Schema.Number,
+  }),
+  topUps: Schema.mutable(
+    Schema.Array(
+      Schema.Struct({
+        amount: Schema.Number,
+        automatic: Schema.Boolean,
+        createdAt: Schema.Date,
+        id: Schema.String,
+      })
+    )
+  ),
+})
+
+export const Invoice = Schema.Struct({
+  amount: Schema.Number,
+  createdAt: Schema.Date,
+  id: Schema.String,
+  status: Schema.NullOr(Schema.String),
+  url: Schema.optional(Schema.NullOr(Schema.String)),
+})
+
+const SubscriptionPlan = Schema.Literals(['pro', 'team'])
+
+const SubscriptionStatus = Schema.NullOr(Schema.String)
+
+export const SubscriptionListItem = Schema.Union([
+  Schema.Struct({
+    assignableSeats: Schema.Number,
+    cancelAt: Schema.NullOr(Schema.Date),
+    cancelAtPeriodEnd: Schema.NullOr(Schema.Boolean),
+    id: Schema.String,
+    isOwner: Schema.Literal(true),
+    period: Schema.Literals(['monthly', 'yearly']),
+    periodEnd: Schema.NullOr(Schema.Date),
+    periodStart: Schema.NullOr(Schema.Date),
+    plan: SubscriptionPlan,
+    price: Schema.Number,
+    seats: Schema.Number,
+    status: SubscriptionStatus,
+    trialEnd: Schema.NullOr(Schema.Date),
+    trialStart: Schema.NullOr(Schema.Date),
+  }),
+  Schema.Struct({
+    isOwner: Schema.Literal(false),
+    plan: SubscriptionPlan,
+    status: SubscriptionStatus,
+  }),
+])
+
+export const Seat = Schema.Struct({ email: Schema.String, id: Schema.String })
+
+export const UsageQuota = Schema.NullOr(
+  Schema.Struct({
+    max: Schema.Number,
+    resetAt: Schema.Date,
+    used: Schema.Number,
+  })
+)
+
 export const BillingRpcs = RpcGroup.make(
-  Rpc.make('account.credits.get', {
-    success: Output<Handled<typeof credits.get>>(),
+  Rpc.make('GetCredits', {
+    success: CreditsOverview,
   }).middleware(Auth),
-  Rpc.make('account.credits.setAutoTopUp', {
+  Rpc.make('SetAutoTopUp', {
     error: Schema.Union([AutoTopUpNeedsCard, BadRequest, Forbidden]),
     payload: CreditsSetAutoTopUpPayload,
-    success: Output<Handled<typeof credits.setAutoTopUp>>(),
+    success: Schema.Struct({ charging: Schema.Boolean }),
   }).middleware(Permissions),
-  Rpc.make('account.credits.topUp', {
+  Rpc.make('TopUpCredits', {
     error: Schema.Union([
       BadRequest,
       InternalError,
@@ -92,33 +159,35 @@ export const BillingRpcs = RpcGroup.make(
       StripeNotConfigured,
     ]),
     payload: CreditsTopUpPayload,
-    success: Output<Handled<typeof credits.topUp>>(),
+    success: CheckoutUrl,
   }).middleware(Permissions),
-  Rpc.make('account.invoices', {
+  Rpc.make('ListInvoices', {
     error: NotFound,
-    success: Output<Handled<typeof invoices>>(),
+    success: Schema.mutable(Schema.Array(Invoice)),
   }).middleware(Auth),
-  Rpc.make('account.subscription.billingPortal', {
+  Rpc.make('OpenBillingPortal', {
     error: Schema.Union([BadRequest, NotFound, StripeNotConfigured]),
     payload: SubscriptionBillingPortalPayload,
-    success: Output<Handled<typeof subscription.billingPortal>>(),
+    success: CheckoutUrl,
   }).middleware(Auth),
-  Rpc.make('account.subscription.list', {
-    success: Output<Handled<typeof subscription.list>>(),
+  Rpc.make('ListSubscriptions', {
+    success: Schema.mutable(Schema.Array(SubscriptionListItem)),
   }).middleware(Auth),
-  Rpc.make('account.subscription.seats.add', {
+  Rpc.make('AddSeat', {
     error: Schema.Union([BadRequest, Conflict, NotFound, TooManyRequests]),
     payload: SubscriptionSeatsAddPayload,
-    success: Output<Handled<typeof subscription.seats.add>>(),
+    success: Schema.Struct({
+      alreadyAssigned: Schema.Boolean,
+      emailed: Schema.Boolean,
+    }),
   }).middleware(Auth),
-  Rpc.make('account.subscription.seats.list', {
-    success: Output<Handled<typeof subscription.seats.list>>(),
+  Rpc.make('ListSeats', {
+    success: Schema.mutable(Schema.Array(Seat)),
   }).middleware(Auth),
-  Rpc.make('account.subscription.seats.remove', {
+  Rpc.make('RemoveSeat', {
     payload: SubscriptionSeatsRemovePayload,
-    success: Output<Handled<typeof subscription.seats.remove>>(),
   }).middleware(Auth),
-  Rpc.make('account.subscription.upgrade', {
+  Rpc.make('UpgradeSubscription', {
     error: Schema.Union([
       BadRequest,
       CheckoutTimedOut,
@@ -127,13 +196,17 @@ export const BillingRpcs = RpcGroup.make(
       StripeNotConfigured,
     ]),
     payload: SubscriptionUpgradePayload,
-    success: Output<Handled<typeof subscription.upgrade>>(),
+    success: CheckoutUrl,
   }).middleware(Auth),
-  Rpc.make('usage.get', {
-    success: Output<Handled<typeof usage.get>>(),
+  Rpc.make('GetUsage', {
+    success: Schema.Struct({
+      complete: UsageQuota,
+      filters: UsageQuota,
+      mcp: UsageQuota,
+    }),
   }).middleware(Permissions),
-  Rpc.make('usage.record', {
+  Rpc.make('RecordUsage', {
     payload: UsageRecordPayload,
-    success: Output<Handled<typeof usage.record>>(),
+    success: UsageQuota,
   }).middleware(Permissions)
 ).middleware(RequestLog)

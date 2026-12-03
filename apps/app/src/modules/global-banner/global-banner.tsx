@@ -39,7 +39,7 @@ import type { RpcOutputs } from '~/lib/rpc'
 import { rpc } from '~/lib/rpc'
 import { useIsOnline } from '~/store'
 
-type BannerItem = NonNullable<RpcOutputs['banner']>[number]
+type BannerItem = NonNullable<RpcOutputs['GetBanner']>[number]
 
 const typeConfig = {
   error: {
@@ -100,14 +100,14 @@ const lastBannersValue = createWebStorageValue({
   type: 'localStorage',
 })
 
-const listQueryOptions = rpc.banner.queryOptions({
+const listQueryOptions = rpc.GetBanner.queryOptions({
   placeholderData: () => lastBannersValue.get(),
 })
 
 const bannerQueryOptions = {
   ...listQueryOptions,
   queryFn: async ({ signal }: QueryFunctionContext) => {
-    const items = await rpc.banner.call(undefined, { signal })
+    const items = await rpc.GetBanner.call(undefined, { signal })
     lastBannersValue.set(items)
     return items
   },

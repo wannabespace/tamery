@@ -7,7 +7,7 @@ import { Emails } from '~/lib/resend'
 import { ApiConfig } from '~/platform/config'
 import { GitHub } from '~/platform/github'
 
-import { Releases } from '../../releases'
+import { Releases } from '../releases'
 import { todesktopWebhook } from './todesktop'
 
 const TODESKTOP_WEBHOOK_SECRET = 'todesktop_test'

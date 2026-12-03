@@ -16,18 +16,18 @@ export const subscriptionsCache = createWebStorageValue({
   schema: z
     .array(z.looseObject({}))
     .nullable()
-    .pipe(z.custom<RpcOutputs['account']['subscription']['list'] | null>()),
+    .pipe(z.custom<RpcOutputs['ListSubscriptions'] | null>()),
   type: 'localStorage',
 })
 
-const listQueryOptions = rpc.account.subscription.list.queryOptions({
+const listQueryOptions = rpc.ListSubscriptions.queryOptions({
   initialData: () => subscriptionsCache.get() ?? undefined,
 })
 
 export const subscriptionsQueryOptions = {
   ...listQueryOptions,
   queryFn: async ({ signal }: QueryFunctionContext) => {
-    const list = await rpc.account.subscription.list.call(undefined, { signal })
+    const list = await rpc.ListSubscriptions.call(undefined, { signal })
     subscriptionsCache.set(list)
     return list
   },

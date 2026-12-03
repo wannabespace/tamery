@@ -33,7 +33,7 @@ import { rpc } from '~/lib/rpc'
 import { openStripe, stripeReturnUrl } from './stripe'
 import { TeamSeats } from './team-seats'
 
-type Subscription = RpcOutputs['account']['subscription']['list'][number]
+type Subscription = RpcOutputs['ListSubscriptions'][number]
 type OwnSubscription = Extract<Subscription, { isOwner: true }>
 
 const formatCurrency = (amount: number) =>
@@ -86,7 +86,7 @@ export const Plan = () => {
   const [isYearly, setIsYearly] = useState(false)
   const upgrade = useMutation({
     mutationFn: (plan: SubscriptionPlan) =>
-      rpc.account.subscription.upgrade.call({
+      rpc.UpgradeSubscription.call({
         cancelUrl: stripeReturnUrl('account'),
         isYearly,
         plan,
@@ -102,7 +102,7 @@ export const Plan = () => {
   })
   const portal = useMutation({
     mutationFn: (intent: 'change_seats' | 'manage' | 'switch_to_team') =>
-      rpc.account.subscription.billingPortal.call({
+      rpc.OpenBillingPortal.call({
         changePlan: intent !== 'manage',
         returnUrl: stripeReturnUrl('account'),
       }),

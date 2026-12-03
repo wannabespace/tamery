@@ -21,9 +21,9 @@ import { rpc } from '~/lib/rpc'
 import { AddCreditsDialog } from './add-credits-dialog'
 import { DollarsField } from './dollars-field'
 
-type Settings = RpcOutputs['account']['credits']['get']['autoTopUp']
+type Settings = RpcOutputs['GetCredits']['autoTopUp']
 
-const { queryKey: creditsKey } = rpc.account.credits.get.queryOptions()
+const { queryKey: creditsKey } = rpc.GetCredits.queryOptions()
 const saveKey = ['auto-top-up']
 
 const toDraft = (settings: Settings) => ({
@@ -43,7 +43,7 @@ export const AutoTopUp = ({
   const { error, mutate } = useMutation({
     meta: { event: 'ai_credits_auto_top_up_changed' },
     mutationFn: (change: Partial<typeof saved>) =>
-      rpc.account.credits.setAutoTopUp.call(change, {
+      rpc.SetAutoTopUp.call(change, {
         context: { silent: true },
       }),
     mutationKey: saveKey,

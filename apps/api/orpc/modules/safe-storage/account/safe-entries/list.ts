@@ -1,12 +1,7 @@
-import { Effect } from 'effect'
+import { SafeStorageRpcs } from '~/modules/safe-storage/rpcs'
+import { authMiddleware, legacyCall, orpc } from '~/orpc'
 
-import { SafeEntries } from '~/modules/safe-storage/safe-entries'
-import { authMiddleware, orpc } from '~/orpc'
-
-export const list = orpc.use(authMiddleware).effect(function* listHandler({
-  context,
-}) {
-  return yield* Effect.andThen(SafeEntries, (entries) =>
-    entries.list(context.user.id)
-  )
+export const list = orpc.use(authMiddleware).effect(function* listHandler() {
+  const handler = yield* SafeStorageRpcs.accessHandler('ListSafeEntries')
+  return yield* handler(undefined, legacyCall)
 })

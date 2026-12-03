@@ -10,8 +10,7 @@ export const useSubscription = () => {
   const isSignedIn = !!data?.user.id
   const { data: list } = useQuery({
     enabled: isSignedIn,
-    queryFn: ({ signal }) =>
-      runRpc(api.account.subscription.list(), { signal }),
+    queryFn: ({ signal }) => runRpc(api.ListSubscriptions(), { signal }),
     queryKey: ['account', 'subscription', 'list'],
   })
 

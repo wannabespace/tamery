@@ -47,11 +47,12 @@ import { rateLimit } from './rate-limit'
 
 // WARN(security): Every other procedure carries user input or secrets: connection strings, SQL, chat text, share passwords.
 const LOGGED_PAYLOADS: ReadonlySet<string> = new Set([
-  'banner',
+  'GetBanner',
+  'GetUsage',
+  'GetUserCount',
+  'ListReleases',
+  'RecordUsage',
   'connectionsResources',
-  'releases',
-  'usage',
-  'userCount',
   'workspaces',
 ])
 

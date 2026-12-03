@@ -14,7 +14,6 @@ import type { Stripe as StripeClient } from 'stripe'
 import { v7 } from 'uuid'
 
 import '~/test-database'
-import { CurrentSession } from '~/rpc/context'
 
 const PRICES = {
   pro: 'price_pro_month',
@@ -23,8 +22,6 @@ const PRICES = {
 
 const consume = mock(() => Effect.succeed({} as RateLimiter.ConsumeResult))
 const sendEmail = mock(() => Effect.succeed(true))
-
-let signedIn = { email: '', id: '' }
 
 const { db } = await import('@tamery/db')
 const { subscriptions, subscriptionSeats, users } =
@@ -46,9 +43,6 @@ const { NodeRedis } = await import('@effect/platform-node')
 const { Stripe } = await import('~/platform/stripe')
 const { Emails } = await import('~/lib/resend')
 const { Subscriptions } = await import('./subscription')
-const { seats } = await import('./routers/account/subscription/seats')
-const { list } = await import('./routers/account/subscription/list')
-const { upgrade } = await import('./routers/account/subscription/upgrade')
 const { SubscriptionSeatsAddPayload } = await import('./rpcs')
 
 const runtime = ManagedRuntime.make(
@@ -66,14 +60,10 @@ const runtime = ManagedRuntime.make(
 )
 const services = await runtime.context()
 const stripe = EffectContext.get(services, Stripe) as StripeClient
-const syncSubscription = (id: string) =>
-  runtime.runPromise(
-    Effect.andThen(Subscriptions, (service) => service.sync(id))
-  )
+const service = EffectContext.get(services, Subscriptions)
+const syncSubscription = (id: string) => runtime.runPromise(service.sync(id))
 const getSubscription = (userId: string) =>
-  runtime.runPromise(
-    Effect.andThen(Subscriptions, (service) => service.get(userId))
-  )
+  runtime.runPromise(service.get(userId))
 
 const retrieve = spyOn(stripe.subscriptions, 'retrieve')
 const cancel = spyOn(stripe.subscriptions, 'cancel')
@@ -92,17 +82,6 @@ beforeEach(async () => {
   sendEmail.mockClear()
   await db.execute('TRUNCATE users, subscriptions CASCADE')
 })
-
-const asSignedIn = <A, E>(
-  effect: Effect.Effect<
-    A,
-    E,
-    CurrentSession | ManagedRuntime.ManagedRuntime.Services<typeof runtime>
-  >
-) =>
-  runtime.runPromise(
-    Effect.provideService(effect, CurrentSession, { user: signedIn } as never)
-  )
 
 const createUser = async (
   email: string,
@@ -174,12 +153,13 @@ const createTeam = async ({
   return owner
 }
 
-const assign = (owner: { email: string; id: string }, email: string) => {
-  signedIn = owner
-  return asSignedIn(
-    seats.add(Schema.decodeUnknownSync(SubscriptionSeatsAddPayload)({ email }))
+const assign = (owner: { email: string; id: string }, email: string) =>
+  runtime.runPromise(
+    service.seats.add(
+      owner,
+      Schema.decodeUnknownSync(SubscriptionSeatsAddPayload)({ email }).email
+    )
   )
-}
 
 const assignedEmails = async () => {
   const rows = await db
@@ -212,8 +192,7 @@ test('a seat holder sees the plan and none of the payer billing', async () => {
   const holder = await createUser('holder@tamery.test')
   await assign(owner, holder.email)
 
-  signedIn = holder
-  expect(await asSignedIn(list())).toEqual([
+  expect(await runtime.runPromise(service.list(holder.id))).toEqual([
     { isOwner: false, plan: 'team', status: 'active' },
   ])
 })
@@ -293,8 +272,7 @@ test("an owner cannot remove another team's seat", async () => {
     .from(subscriptionSeats)
   const stranger = await createUser('stranger@tamery.test')
 
-  signedIn = stranger
-  await asSignedIn(seats.remove({ id: seat?.id ?? '' }))
+  await runtime.runPromise(service.seats.remove(stranger.id, seat?.id ?? ''))
 
   expect(await assignedEmails()).toEqual(['holder@tamery.test'])
 })
@@ -413,17 +391,15 @@ test.each([
   }
 )
 
-const startCheckout = (user: { email: string; id: string }) => {
-  signedIn = user
-  return asSignedIn(
-    upgrade({
+const startCheckout = (user: { email: string; id: string }) =>
+  runtime.runPromise(
+    service.checkout(user.id, {
       cancelUrl: 'https://tamery.test/account',
       isYearly: false,
       plan: 'pro',
       successUrl: 'https://tamery.test/account',
     })
   )
-}
 
 test('a checkout waiting on another one for the account gives up with a retryable error', async () => {
   const buyer = await createUser('buyer@tamery.test')

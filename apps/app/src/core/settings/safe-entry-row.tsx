@@ -13,15 +13,15 @@ export const SafeEntryRow = ({
   entry: { createdAt, name },
   onReplace,
 }: {
-  entry: RpcOutputs['account']['safeEntries']['list'][number]
+  entry: RpcOutputs['ListSafeEntries'][number]
   onReplace: () => void
 }) => {
   const remove = useMutation({
-    ...rpc.account.safeEntries.remove.mutationOptions(),
+    ...rpc.RemoveSafeEntry.mutationOptions(),
     meta: { event: 'safe_entry_removed' },
     onSuccess: () =>
       queryClient.invalidateQueries({
-        queryKey: rpc.account.safeEntries.list.key(),
+        queryKey: rpc.ListSafeEntries.key(),
       }),
   })
   const items: AppMenuNode[] = [

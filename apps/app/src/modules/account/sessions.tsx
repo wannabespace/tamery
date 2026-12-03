@@ -13,9 +13,7 @@ import { ConfirmAction } from './confirm-action'
 import { SessionRow } from './session-row'
 
 export const Sessions = () => {
-  const { data: sessions, refetch } = useQuery(
-    rpc.account.sessions.queryOptions()
-  )
+  const { data: sessions, refetch } = useQuery(rpc.ListSessions.queryOptions())
   const { mutate: revokeOthers, isPending } = useMutation({
     meta: { event: 'other_sessions_revoked' },
     mutationFn: () =>
