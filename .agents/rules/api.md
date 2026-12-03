@@ -4,7 +4,7 @@ Effect RPC (`effect/rpc`). Placement: `architecture.md` → API modules. Permiss
 
 - A module's `rpcs.ts` contract is bundled by clients: runtime imports only `effect`, client-safe `@tamery/shared/*` and `rpc/` files by relative path; handlers `import type`, never `~/` or `@tamery/db`.
 - After changing a contract, run `tsc` in `apps/api` before `check-types` elsewhere: clients check against its emitted `.types`.
-- No success schemas: `Output<Handled<typeof handler>>()` keeps `Date`, `bigint`, bytes, `undefined`, `Map`. An rpc's `error` lists every failure its handler and middleware produce.
+- Tags are procedure names (`ListConnections`). `success` is an explicit schema, omitted when void; `Date`, `bigint`, bytes need their own. An rpc's `error` lists every failure its handler and middleware produce.
 - The last `.middleware()` wraps the others; `RequestLog` goes last on each group. HTTP status is always 200, so alerts count the `rpc` log line's `status` (`static status`).
 - `create`/`remove` take one item: the offline outbox sends one row per call.
 - No skew tolerance: a wire change bumps `RPC_PROTOCOL`, and servers answer any other version 426 "update required".

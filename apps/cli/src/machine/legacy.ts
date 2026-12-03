@@ -192,7 +192,7 @@ const dialectProcedures = (dialect: Dialect) =>
 const legacyRouter = {
   localDatabases: {
     find: authed.effect(function* find({ context }) {
-      const handler = yield* MachineRpcs.accessHandler('localDatabases.find')
+      const handler = yield* MachineRpcs.accessHandler('FindLocalDatabases')
       return yield* handler(undefined, legacyCall(context)).pipe(
         Effect.mapError(toLegacyError)
       )
@@ -201,9 +201,7 @@ const legacyRouter = {
       .errors({ NOT_FOUND: queryErrors.NOT_FOUND })
       .input(KeepPasswordPayload)
       .effect(function* keepPassword({ context, input }) {
-        const handler = yield* MachineRpcs.accessHandler(
-          'localDatabases.keepPassword'
-        )
+        const handler = yield* MachineRpcs.accessHandler('KeepFoundPassword')
         return yield* handler(input, legacyCall(context)).pipe(
           Effect.mapError(toLegacyError)
         )
@@ -211,7 +209,7 @@ const legacyRouter = {
   },
   localSkills: {
     list: authed.effect(function* list({ context }) {
-      const handler = yield* MachineRpcs.accessHandler('localSkills.list')
+      const handler = yield* MachineRpcs.accessHandler('ListLocalSkills')
       return yield* handler(undefined, legacyCall(context)).pipe(
         Effect.mapError(toLegacyError)
       )
@@ -219,7 +217,7 @@ const legacyRouter = {
   },
   machine: {
     hello: base.input(HelloPayload).effect(function* hello({ context, input }) {
-      const handler = yield* MachineRpcs.accessHandler('machine.hello')
+      const handler = yield* MachineRpcs.accessHandler('GreetMachine')
       return yield* handler(input, legacyCall(context)).pipe(
         Effect.mapError(toLegacyError)
       )
@@ -228,7 +226,7 @@ const legacyRouter = {
       .errors(pairErrors)
       .input(PairPayload)
       .effect(function* pair({ context, input }) {
-        const handler = yield* MachineRpcs.accessHandler('machine.pair')
+        const handler = yield* MachineRpcs.accessHandler('PairBrowser')
         return yield* handler(input, legacyCall(context)).pipe(
           Effect.mapError(toLegacyError)
         )
@@ -237,7 +235,7 @@ const legacyRouter = {
       .errors({ NOT_FOUND: queryErrors.NOT_FOUND })
       .input(SaveSecretsPayload)
       .effect(function* saveSecrets({ context, input }) {
-        const handler = yield* MachineRpcs.accessHandler('machine.saveSecrets')
+        const handler = yield* MachineRpcs.accessHandler('SaveSecrets')
         return yield* handler(input, legacyCall(context)).pipe(
           Effect.mapError(toLegacyError)
         )
@@ -246,13 +244,13 @@ const legacyRouter = {
       context,
       input,
     }) {
-      const handler = yield* MachineRpcs.accessHandler('machine.trustHostKey')
+      const handler = yield* MachineRpcs.accessHandler('TrustHostKey')
       return yield* handler(input, legacyCall(context)).pipe(
         Effect.mapError(toLegacyError)
       )
     }),
     unpair: authed.effect(function* unpair({ context }) {
-      const handler = yield* MachineRpcs.accessHandler('machine.unpair')
+      const handler = yield* MachineRpcs.accessHandler('UnpairBrowser')
       return yield* handler(undefined, legacyCall(context)).pipe(
         Effect.mapError(toLegacyError)
       )

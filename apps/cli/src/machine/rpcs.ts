@@ -100,14 +100,14 @@ export const LocalSkill = Schema.Struct({
 })
 
 export const MachineRpcs = RpcGroup.make(
-  Rpc.make('machine.hello', {
+  Rpc.make('GreetMachine', {
     payload: HelloPayload,
     success: Schema.Struct({
       ...MachineInfo.fields,
       proof: Schema.NullOr(Schema.String),
     }),
   }),
-  Rpc.make('machine.pair', {
+  Rpc.make('PairBrowser', {
     error: Schema.Union([NotAttested, OtherAccount, PairingDeclined]),
     payload: PairPayload,
     success: Schema.Struct({
@@ -116,23 +116,21 @@ export const MachineRpcs = RpcGroup.make(
       secret: Schema.String,
     }),
   }),
-  Rpc.make('machine.saveSecrets', {
+  Rpc.make('SaveSecrets', {
     error: Schema.Union([NotFound, ...VaultErrors]),
     payload: SaveSecretsPayload,
   }).middleware(Paired),
-  Rpc.make('machine.trustHostKey', { payload: MachineHostKey }).middleware(
-    Paired
-  ),
-  Rpc.make('machine.unpair').middleware(Paired),
-  Rpc.make('localDatabases.find', {
+  Rpc.make('TrustHostKey', { payload: MachineHostKey }).middleware(Paired),
+  Rpc.make('UnpairBrowser').middleware(Paired),
+  Rpc.make('FindLocalDatabases', {
     success: Schema.Array(FoundDatabase),
   }).middleware(Paired),
-  Rpc.make('localDatabases.keepPassword', {
+  Rpc.make('KeepFoundPassword', {
     error: Schema.Union([NotFound, ...VaultErrors]),
     payload: KeepPasswordPayload,
     success: Schema.Boolean,
   }).middleware(Paired),
-  Rpc.make('localSkills.list', {
+  Rpc.make('ListLocalSkills', {
     success: Schema.Array(LocalSkill),
   }).middleware(Paired)
 )
