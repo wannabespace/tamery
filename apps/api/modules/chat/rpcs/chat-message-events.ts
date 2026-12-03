@@ -1,17 +1,8 @@
-import type { AppMessageMetadata } from '@tamery/ai/message'
-import { Output } from '@tamery/shared/rpc'
-import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
 import { Auth } from '../../../rpc/middleware'
-import { RowFields, SyncChange } from '../../../rpc/schemas'
-// WARN(contract): Metadata, parts and chunks are typed, never checked: the AI SDK leaves `undefined` keys, which the JSON codec refuses.
-export const ChatMessageRow = Schema.Struct({
-  ...RowFields,
-  chatId: Schema.String,
-  metadata: Schema.NullOr(Output<AppMessageMetadata>()),
-  role: Schema.Literals(['assistant', 'system', 'user']),
-})
+import { SyncChange } from '../../../rpc/schemas'
+import { ChatMessageRow } from './schemas'
 
 export const ChatMessageEvents = Rpc.make('ChatMessageEvents', {
   stream: true,

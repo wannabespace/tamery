@@ -4,7 +4,7 @@ import { and, eq, getColumns } from 'drizzle-orm'
 import { createSync, idIn } from '~/rpc/sync'
 
 import { ChatRpcs } from '../rpcs'
-import { ChatMessageRow } from '../rpcs/chat-message-events'
+import { ChatMessageRow } from '../rpcs/schemas'
 
 export const syncChatMessagesHandler = ChatRpcs.toLayerHandler(
   'SyncChatMessages',

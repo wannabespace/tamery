@@ -1,3 +1,4 @@
+import type { AppMessageMetadata, AppMessagePart } from '@tamery/ai/message'
 import {
   AiBudgetSpent,
   NoAiProvider,
@@ -16,6 +17,8 @@ import {
   MCP_TOOL_SCHEMA_CHARS,
   MCP_TOOLS_PER_SERVER,
 } from '@tamery/shared/mcp-servers'
+import { Output } from '@tamery/shared/rpc'
+import type { UIMessageChunk } from 'ai'
 import { Schema } from 'effect'
 
 import { limited, RowFields, Uuid7 } from '../../../rpc/schemas'
@@ -72,4 +75,21 @@ export const ChatRow = Schema.Struct({
   parentChatId: Schema.NullOr(Schema.String),
   pinnedAt: Schema.NullOr(Schema.Date),
   title: Schema.NullOr(Schema.String),
+})
+
+// WARN(contract): Metadata, parts and chunks are typed, never checked: the AI SDK leaves `undefined` keys, which the JSON codec refuses.
+export const ChatChunk = Output<UIMessageChunk>()
+
+export const ChatMessageRow = Schema.Struct({
+  ...RowFields,
+  chatId: Schema.String,
+  metadata: Schema.NullOr(Output<AppMessageMetadata>()),
+  role: Schema.Literals(['assistant', 'system', 'user']),
+})
+
+export const ChatMessagePartRow = Schema.Struct({
+  ...RowFields,
+  messageId: Schema.String,
+  order: Schema.Number,
+  part: Output<AppMessagePart>(),
 })

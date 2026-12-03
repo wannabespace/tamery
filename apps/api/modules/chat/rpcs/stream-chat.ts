@@ -14,8 +14,7 @@ import {
   RequiredPermission,
 } from '../../../rpc/middleware'
 import { Uuid7 } from '../../../rpc/schemas'
-import { ChatChunk } from './attach-chat-stream'
-import { LocalTools, StartTurnError } from './schemas'
+import { ChatChunk, LocalTools, StartTurnError } from './schemas'
 
 export const FailedAgents = Schema.Array(
   Schema.Struct({
