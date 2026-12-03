@@ -4,7 +4,6 @@ import type { AppUIMessage } from '@tamery/ai/message'
 import { isRelayed } from '@tamery/ai/message'
 import { chatEffort } from '@tamery/ai/models'
 import { parseAttachmentRef } from '@tamery/shared/attachments'
-import { ModelUnavailable } from '@tamery/shared/errors/chat'
 import { omit } from '@tamery/shared/utils'
 import { validateUIMessages } from 'ai'
 import { Effect, Schema } from 'effect'
@@ -97,7 +96,6 @@ export const stream = orpc
       message:
         'An attached file is no longer available. Remove it and send again.',
     },
-    [ModelUnavailable.code]: ModelUnavailable,
   })
   .use(paidAiMiddleware)
   .effect(function* streamHandler({ context, errors, input }) {

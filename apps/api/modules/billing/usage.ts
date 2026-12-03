@@ -81,7 +81,7 @@ const make = Effect.gen(function* makeUsage() {
         increment(context.user.id, feature),
         ({ used }) =>
           used > FREE_WEEKLY_LIMITS[feature]
-            ? Effect.fail(new WeeklyLimitReached(feature))
+            ? Effect.fail(WeeklyLimitReached.of(feature))
             : call,
         ({ release }, exit) =>
           Exit.isFailure(exit) || !counts ? release : Effect.void

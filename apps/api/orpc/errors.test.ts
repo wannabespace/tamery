@@ -1,51 +1,30 @@
-import '@orpc/effect/extensions/effect'
 import { expect, test } from 'bun:test'
 
-import { createORPCClient, ORPCError, ResponseError } from '@orpc/client'
-import { RPCLink } from '@orpc/client/fetch'
-import { os } from '@orpc/server'
-import type { RouterClient } from '@orpc/server'
-import { RPCHandler } from '@orpc/server/fetch'
-import { declaredErrors } from '@tamery/shared/orpc-error'
-import { Effect } from 'effect'
+import { ORPCError } from '@orpc/server'
+import { schemaStatus } from '@tamery/shared/errors/http'
 
-import { ERROR_STATUS } from './errors'
+import { ERROR_STATUS, LEGACY_CODES, toORPCError } from '~/orpc/errors'
 
-const router = Object.fromEntries(
-  declaredErrors.map((declared) => [
-    declared.name,
-    os.errors({ [declared.code]: declared }).effect(function* fail() {
-      return yield* Effect.fail(Reflect.construct(declared, []))
-    }),
-  ])
-)
+for (const [legacy, code] of LEGACY_CODES) {
+  test(`${legacy.name} answers old clients as ${code}`, () => {
+    const error = Reflect.construct(legacy, [{ message: 'legacy' }])
+    const answered = toORPCError(error)
 
-const handler = new RPCHandler(router, { errorStatusMap: ERROR_STATUS })
-
-const client: RouterClient<typeof router> = createORPCClient(
-  new RPCLink({
-    fetch: async (url, init) => {
-      const { response } = await handler.handle(new Request(url, init))
-      return response ?? new Response(null, { status: 404 })
-    },
-    origin: 'http://api.test',
-  })
-)
-
-for (const declared of declaredErrors) {
-  test(`${declared.name} answers its declared status and arrives as itself`, async () => {
-    expect(ERROR_STATUS[declared.code]).toBe(declared.status)
-
-    const received = await client[declared.name]?.().catch((error) => error)
-
-    expect(received).toBeInstanceOf(ORPCError)
-    expect(received).toBeInstanceOf(declared)
-    expect(received).toMatchObject({
-      code: declared.code,
-      defined: true,
-      message: Reflect.construct(declared, []).message,
-    })
-    expect(received.cause).toBeInstanceOf(ResponseError)
-    expect(received.cause.response.status).toBe(declared.status)
+    expect(answered).toBeInstanceOf(ORPCError)
+    expect(answered).toMatchObject({ code, message: error.message })
+    expect(ERROR_STATUS[code]).toBe(schemaStatus(legacy))
   })
 }
+
+test('an error with no legacy code answers the common code of its status', async () => {
+  const { MissingPermission } =
+    await import('@tamery/shared/errors/permissions')
+
+  expect(toORPCError(MissingPermission.of('ai.chat.use'))).toMatchObject({
+    code: 'FORBIDDEN',
+  })
+})
+
+test('an unexpected error stays unexpected', () => {
+  expect(toORPCError(new Error('boom'))).toBeNull()
+})

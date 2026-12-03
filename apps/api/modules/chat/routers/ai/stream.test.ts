@@ -98,7 +98,7 @@ test('a pinned provider other than Tamery credits that cannot pay refuses the tu
   pinnedPayer = null
 
   await expect(send(pinnedId)).rejects.toMatchObject({
-    code: 'MODEL_UNAVAILABLE',
+    _tag: 'PinnedProviderUnavailable',
     message: new PinnedProviderUnavailable().message,
   })
   expect(start).not.toHaveBeenCalled()
@@ -110,9 +110,9 @@ test('a chat pinned to Tamery credits that cannot pay asks for credits on Pro an
 
   await expect(
     send(pinnedId, { aiProviders, subscription: { id: 'pro' } })
-  ).rejects.toMatchObject({ code: 'AI_BUDGET_SPENT' })
+  ).rejects.toMatchObject({ _tag: 'AiBudgetSpent' })
   await expect(send(pinnedId, { aiProviders })).rejects.toMatchObject({
-    code: 'NO_AI_PROVIDER',
+    _tag: 'NoAiProvider',
   })
 })
 

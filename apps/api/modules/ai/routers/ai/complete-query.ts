@@ -2,7 +2,6 @@ import { completeQuery as runCompleteQuery } from '@tamery/ai/features'
 import { AI_QUERY_LIMITS } from '@tamery/ai/limits'
 import { AiFeature } from '@tamery/ai/usage'
 import { ConnectionType } from '@tamery/shared/enums/connection-type'
-import { AiBudgetSpent } from '@tamery/shared/errors/billing'
 import { Effect, Schema } from 'effect'
 
 import { AiUsage, Usage } from '~/modules/billing'
@@ -22,7 +21,6 @@ export const completeQuery = orpc
     })
   )
   .errors({
-    [AiBudgetSpent.code]: AiBudgetSpent,
     INTERNAL_SERVER_ERROR: { message: 'The completion failed. Try again.' },
   })
   .input(

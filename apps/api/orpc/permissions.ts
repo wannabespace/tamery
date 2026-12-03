@@ -1,7 +1,7 @@
 import { middlewareGen } from '@orpc/effect'
 import type { WithEffectContext } from '@orpc/effect'
 import { os } from '@orpc/server'
-import { Forbidden } from '@tamery/shared/errors/permissions'
+import { MissingPermission } from '@tamery/shared/errors/permissions'
 import type { Permissions } from '@tamery/shared/permissions'
 import { Effect } from 'effect'
 import { createPermix } from 'permix/effect'
@@ -15,7 +15,7 @@ export const requirePermission = (path: Permission) =>
     .checkOrDie(path)
     .pipe(
       Effect.flatMap((allowed) =>
-        allowed ? Effect.void : Effect.fail(new Forbidden(path))
+        allowed ? Effect.void : Effect.fail(MissingPermission.of(path))
       )
     )
 

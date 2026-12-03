@@ -1,8 +1,10 @@
+import type { Schema } from 'effect'
 import { z } from 'zod'
 
 import { columnKind } from './column-kind'
 import { Dialect } from './enums/connection-type'
 import { ShareRefresh } from './enums/share-refresh'
+import { schemaStatus } from './errors/http'
 import {
   ShareLocked,
   ShareNotFound,
@@ -25,15 +27,19 @@ const orderDirection = z.enum(['ASC', 'DESC'])
 
 export const shareToken = z.hex().length(64)
 
+const legacyError = (
+  error: Schema.Top & (new () => { readonly message: string })
+) => ({ message: new error().message, status: schemaStatus(error) })
+
 export const shareAccessErrors = {
-  [ShareLocked.code]: ShareLocked,
-  [ShareNotFound.code]: ShareNotFound,
+  LOCKED: legacyError(ShareLocked),
+  NOT_FOUND: legacyError(ShareNotFound),
 }
 
 export const shareUnlockErrors = {
-  [ShareNotFound.code]: ShareNotFound,
-  [TooManyPasswordAttempts.code]: TooManyPasswordAttempts,
-  [WrongSharePassword.code]: WrongSharePassword,
+  NOT_FOUND: legacyError(ShareNotFound),
+  TOO_MANY_ATTEMPTS: legacyError(TooManyPasswordAttempts),
+  WRONG_PASSWORD: legacyError(WrongSharePassword),
 }
 
 const shareView = z.object({

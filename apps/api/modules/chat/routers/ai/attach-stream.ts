@@ -1,7 +1,5 @@
 import { ChatStream } from '@tamery/ai/features'
 import { chatEffort } from '@tamery/ai/models'
-import { AiBudgetSpent, NoAiProvider } from '@tamery/shared/errors/billing'
-import { ModelUnavailable } from '@tamery/shared/errors/chat'
 import { Effect, Schema } from 'effect'
 
 import { AiProviders } from '~/modules/billing'
@@ -27,11 +25,6 @@ export const attachStream = orpc
       providerId: Schema.optionalKey(Schema.String.check(Schema.isUUID(7))),
     })
   )
-  .errors({
-    [AiBudgetSpent.code]: AiBudgetSpent,
-    [ModelUnavailable.code]: ModelUnavailable,
-    [NoAiProvider.code]: NoAiProvider,
-  })
   .effect(function* attachStream({ context, input }) {
     const stream = yield* Effect.gen(function* attachTurn() {
       const chatSession = yield* ChatSession

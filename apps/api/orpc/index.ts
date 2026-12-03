@@ -226,12 +226,8 @@ export const paidAiMiddleware = os
       user: { id: string }
     } & Pick<Context, 'effect/context'>
   >()
-  .errors({
-    [AiBudgetSpent.code]: AiBudgetSpent,
-    [NoAiProvider.code]: NoAiProvider,
-  })
   .middleware(
-    middlewareGen(function* paidAi({ context, errors, next }) {
+    middlewareGen(function* paidAi({ context, next }) {
       const payer: AiPayer | null = yield* Effect.andThen(
         AiProviders,
         (service) => service.payFor(context)
@@ -241,9 +237,7 @@ export const paidAiMiddleware = os
           !context.aiProviders ||
           (!!context.subscription &&
             context.aiProviders.some(({ kind }) => kind === 'tamery'))
-        return yield* Effect.fail(
-          offersCredits ? errors.AI_BUDGET_SPENT() : errors.NO_AI_PROVIDER()
-        )
+        return yield* offersCredits ? new AiBudgetSpent() : new NoAiProvider()
       }
       // WARN(race): Only a Tamery-only procedure takes its paid slot here; a chat takes one per Tamery attempt (`AiPayer.answer`, `ChatTurn`), so busy Tamery never blocks others.
       return context.aiProviders

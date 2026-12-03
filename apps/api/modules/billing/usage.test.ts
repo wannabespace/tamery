@@ -108,9 +108,9 @@ test('parallel calls at the limit run only the one unit left', async () => {
   expect(results.filter(({ status }) => status === 'fulfilled')).toHaveLength(1)
   expect(
     results.flatMap((result) =>
-      result.status === 'rejected' ? [result.reason.code] : []
+      result.status === 'rejected' ? [result.reason._tag] : []
     )
-  ).toEqual(Array.from({ length: 4 }, () => 'TOO_MANY_REQUESTS'))
+  ).toEqual(Array.from({ length: 4 }, () => 'WeeklyLimitReached'))
   expect(answer).toHaveBeenCalledTimes(1)
   expect(await used()).toBe(max)
 })
@@ -174,7 +174,7 @@ test('an unlimited call is held to the AI budget, never the weekly count', async
   aiBudgetLeft = false
   await expect(
     run(usage.metered(context, feature, answer))
-  ).rejects.toMatchObject({ code: 'AI_BUDGET_SPENT' })
+  ).rejects.toMatchObject({ _tag: 'AiBudgetSpent' })
   expect(answer).toHaveBeenCalledTimes(1)
   aiBudgetLeft = true
   slotFree = false
