@@ -1,5 +1,3 @@
-import { RPC_PATH } from '@tamery/shared/ports'
-
 /** WARN(security): Only machine RPC URLs, so no window can make main fetch anything else. */
 export const machineFetch = async (request: {
   url: string
@@ -16,7 +14,7 @@ export const machineFetch = async (request: {
       url.protocol === 'https:' ||
       (url.protocol === 'http:' && url.hostname === '127.0.0.1')
     ) ||
-    url.pathname !== RPC_PATH
+    !url.pathname.startsWith('/rpc/')
   ) {
     throw new Error(`Refused ${request.url}: not a machine’s URL.`)
   }
