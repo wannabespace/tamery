@@ -17,6 +17,7 @@ import {
   RpcSerialization,
 } from 'effect/rpc'
 
+import type { KEEP_ALIVE } from './rpc'
 import {
   dropKeepAlive,
   RPC_PROTOCOL,
@@ -24,7 +25,17 @@ import {
   UPDATE_REQUIRED_STATUS,
 } from './rpc'
 
-type Leaf<R extends Rpc.Any, E> = RpcClient.RpcClient<R, E>[R['_tag']]
+type Leaf<R extends Rpc.Any, E> =
+  RpcClient.RpcClient.Result<R, E, false, false> extends Stream.Stream<
+    infer A,
+    infer Failure,
+    infer Requirements
+  >
+    ? (
+        input: Rpc.PayloadConstructor<R>,
+        options?: RpcClient.RpcClient.Options<R, false, false>
+      ) => Stream.Stream<Exclude<A, typeof KEEP_ALIVE>, Failure, Requirements>
+    : RpcClient.RpcClient<R, E>[R['_tag']]
 
 type Child<
   Tag extends string,

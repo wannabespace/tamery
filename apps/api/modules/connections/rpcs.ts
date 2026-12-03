@@ -7,16 +7,12 @@ import {
   NotWorkspaceEditor,
   SchemaNoteNotFound,
 } from '@tamery/shared/errors/connections'
-import { Output } from '@tamery/shared/rpc'
-import type { Handled } from '@tamery/shared/rpc'
+import { KeepAlive } from '@tamery/shared/rpc'
 import { Schema } from 'effect'
 import { Rpc, RpcGroup } from 'effect/rpc'
 
 import { Auth, RequestLog } from '../../rpc/middleware'
-import { SyncPayload } from '../../rpc/schemas'
-import type * as connections from './routers/connections'
-import type * as connectionsResources from './routers/connections-resources'
-import type * as schemaNotes from './routers/schema-notes'
+import { SyncChange, SyncPayload } from '../../rpc/schemas'
 
 const Uuid = Schema.String.check(Schema.isUUID())
 const UuidV7 = Schema.String.check(Schema.isUUID(7))
@@ -82,76 +78,119 @@ export const SchemaNotesUpdatePayload = Schema.Struct({
   note: Schema.optionalKey(NoteText),
 })
 
+const Row = {
+  createdAt: Schema.Date,
+  id: Schema.String,
+  updatedAt: Schema.Date,
+}
+
+export const Connection = Schema.Struct({
+  ...Row,
+  color: Schema.NullOr(Schema.String),
+  isPasswordExists: Schema.Boolean,
+  label: Schema.NullOr(Schema.String),
+  name: Schema.String,
+  provider: Schema.NullOr(Schema.Enum(Provider)),
+  syncType: Schema.Enum(SyncType),
+  type: Schema.Enum(ConnectionType),
+  userId: Schema.NullOr(Schema.String),
+  workspaceId: Schema.String,
+})
+
+export const ConnectionResource = Schema.Struct({
+  ...Row,
+  connectionId: Schema.String,
+  name: Schema.NullOr(Schema.String),
+})
+
+export const SchemaNote = Schema.Struct({
+  ...Row,
+  column: Schema.NullOr(Schema.String),
+  connectionResourceId: Schema.String,
+  note: Schema.String,
+  schema: Schema.NullOr(Schema.String),
+  table: Schema.NullOr(Schema.String),
+  userId: Schema.String,
+})
+
+export const ConnectionResolution = Schema.Union([
+  Schema.Struct({
+    status: Schema.Literals(['no-connection-string', 'not-found', 'unchanged']),
+  }),
+  Schema.Struct({
+    connectionString: Schema.String,
+    isPasswordExists: Schema.Boolean,
+    status: Schema.Literal('modified'),
+    updatedAt: Schema.Date,
+  }),
+])
+
 export const ConnectionsRpcs = RpcGroup.make(
   Rpc.make('connections.create', {
     error: NotWorkspaceEditor,
     payload: ConnectionsCreatePayload,
-    success: Output<Handled<typeof connections.create>>(),
+    success: Schema.UndefinedOr(Connection),
   }).middleware(Auth),
   Rpc.make('connections.events', {
     stream: true,
-    success: Output<Handled<typeof connections.events>>(),
+    success: Schema.Union([SyncChange(Connection), KeepAlive]),
   }).middleware(Auth),
   Rpc.make('connections.move', {
     error: Schema.Union([ConnectionNotFound, NotWorkspaceEditor]),
     payload: ConnectionsMovePayload,
-    success: Output<Handled<typeof connections.move>>(),
   }).middleware(Auth),
   Rpc.make('connections.remove', {
     error: NotWorkspaceEditor,
     payload: IdPayload,
-    success: Output<Handled<typeof connections.remove>>(),
   }).middleware(Auth),
   Rpc.make('connections.resolve', {
     payload: ConnectionsResolvePayload,
-    success: Output<Handled<typeof connections.resolve>>(),
+    success: ConnectionResolution,
   }).middleware(Auth),
   Rpc.make('connections.sync', {
     payload: SyncPayload,
-    success: Output<Handled<typeof connections.sync>>(),
+    success: Schema.mutable(Schema.Array(SyncChange(Connection))),
   }).middleware(Auth),
   Rpc.make('connections.update', {
     error: ConnectionNotFound,
     payload: ConnectionsUpdatePayload,
-    success: Output<Handled<typeof connections.update>>(),
+    success: Connection,
   }).middleware(Auth),
   Rpc.make('connectionsResources.create', {
     error: ConnectionNotFound,
     payload: ConnectionsResourcesCreatePayload,
-    success: Output<Handled<typeof connectionsResources.create>>(),
+    success: Schema.UndefinedOr(ConnectionResource),
   }).middleware(Auth),
   Rpc.make('connectionsResources.events', {
     stream: true,
-    success: Output<Handled<typeof connectionsResources.events>>(),
+    success: Schema.Union([SyncChange(ConnectionResource), KeepAlive]),
   }).middleware(Auth),
   Rpc.make('connectionsResources.remove', {
     payload: IdPayload,
-    success: Output<Handled<typeof connectionsResources.remove>>(),
   }).middleware(Auth),
   Rpc.make('connectionsResources.sync', {
     payload: SyncPayload,
-    success: Output<Handled<typeof connectionsResources.sync>>(),
+    success: Schema.mutable(Schema.Array(SyncChange(ConnectionResource))),
   }).middleware(Auth),
   Rpc.make('schemaNotes.create', {
     error: ConnectionResourceNotFound,
     payload: SchemaNotesCreatePayload,
-    success: Output<Handled<typeof schemaNotes.create>>(),
+    success: Schema.UndefinedOr(SchemaNote),
   }).middleware(Auth),
   Rpc.make('schemaNotes.events', {
     stream: true,
-    success: Output<Handled<typeof schemaNotes.events>>(),
+    success: Schema.Union([SyncChange(SchemaNote), KeepAlive]),
   }).middleware(Auth),
   Rpc.make('schemaNotes.remove', {
     payload: IdPayload,
-    success: Output<Handled<typeof schemaNotes.remove>>(),
   }).middleware(Auth),
   Rpc.make('schemaNotes.sync', {
     payload: SyncPayload,
-    success: Output<Handled<typeof schemaNotes.sync>>(),
+    success: Schema.mutable(Schema.Array(SyncChange(SchemaNote))),
   }).middleware(Auth),
   Rpc.make('schemaNotes.update', {
     error: SchemaNoteNotFound,
     payload: SchemaNotesUpdatePayload,
-    success: Output<Handled<typeof schemaNotes.update>>(),
+    success: SchemaNote,
   }).middleware(Auth)
 ).middleware(RequestLog)
