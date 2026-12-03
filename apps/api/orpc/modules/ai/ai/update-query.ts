@@ -1,7 +1,7 @@
 import { AI_QUERY_LIMITS } from '@tamery/ai/limits'
 import { Effect, Schema } from 'effect'
 
-import { AiRpcs, UpdateQueryPayload } from '~/modules/ai/rpcs'
+import { AiRpcs, UpdateQuery } from '~/modules/ai/rpcs'
 import {
   legacyCall,
   paidAiMiddleware,
@@ -16,7 +16,7 @@ export const updateQuery = orpc
   .use(requirePermissionMiddleware('ai.query.use'))
   .input(
     Schema.Struct({
-      ...UpdateQueryPayload.fields,
+      ...UpdateQuery.payloadSchema.fields,
       images: Schema.Array(
         Schema.instanceOf(File).check(
           Schema.makeFilter(
