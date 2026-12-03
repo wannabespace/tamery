@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 
-import { Schema } from 'effect'
+import { Schema, SchemaAST } from 'effect'
 
 import * as ai from './ai'
 import * as billing from './billing'
@@ -34,7 +34,9 @@ const errors = Object.entries({
 )
 
 test.each(errors)('%s answers with an HTTP status', (_, error) => {
-  expect(error).toHaveProperty('status', expect.any(Number))
+  expect(
+    Schema.isSchema(error) && SchemaAST.resolve(error.ast)?.httpApiStatus
+  ).toEqual(expect.any(Number))
 })
 
 test('a failure keeps its tag, message and status across the wire', () => {

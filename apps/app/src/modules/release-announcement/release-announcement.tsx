@@ -38,7 +38,7 @@ const dismiss = (
 export const ReleaseAnnouncement = () => {
   const dismissed = useSubscription(dismissedVersions).includes(version)
   const { data: announcement } = useQuery(
-    rpc.releases.queryOptions({
+    rpc.ListReleases.queryOptions({
       context: { silent: true },
       enabled: !dismissed,
       select: (releases) =>

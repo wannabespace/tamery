@@ -27,12 +27,7 @@ const make = Effect.gen(function* makeSchemaNotes() {
         .onConflictDoNothing()
         .returning()
       if (inserted) {
-        yield* Effect.sync(() => {
-          noteEvents.publish(userId, {
-            type: 'insert',
-            value: inserted,
-          })
-        })
+        yield* noteEvents.publish(userId, { type: 'insert', value: inserted })
       }
       return inserted
     }),
@@ -40,9 +35,7 @@ const make = Effect.gen(function* makeSchemaNotes() {
       yield* db
         .delete(schemaNotes)
         .where(and(eq(schemaNotes.userId, userId), eq(schemaNotes.id, id)))
-      yield* Effect.sync(() => {
-        noteEvents.publish(userId, { key: id, type: 'delete' })
-      })
+      yield* noteEvents.publish(userId, { key: id, type: 'delete' })
     }),
     update: Effect.fn(function* update(
       userId: string,
@@ -56,9 +49,7 @@ const make = Effect.gen(function* makeSchemaNotes() {
       if (!updated) {
         return yield* Effect.fail(new SchemaNoteNotFound())
       }
-      yield* Effect.sync(() => {
-        noteEvents.publish(userId, { type: 'update', value: updated })
-      })
+      yield* noteEvents.publish(userId, { type: 'update', value: updated })
       return updated
     }),
   }

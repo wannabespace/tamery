@@ -25,7 +25,7 @@ export const ProCredits = () => {
     lastTopUpId: string | null
   } | null>(null)
   const { data, isError, refetch } = useQuery({
-    ...rpc.account.credits.get.queryOptions(),
+    ...rpc.GetCredits.queryOptions(),
     refetchInterval: () =>
       checkout && Date.now() - checkout.at < RECHECK_FOR
         ? RECHECK_EVERY

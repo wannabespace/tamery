@@ -48,11 +48,11 @@ export const SafeEntryForm = ({
   taken: string[]
 }) => {
   const { error, isPending, mutate } = useMutation({
-    ...rpc.account.safeEntries.set.mutationOptions(),
+    ...rpc.SetSafeEntry.mutationOptions(),
     meta: { event: name ? 'safe_entry_replaced' : 'safe_entry_added' },
     onSuccess: async () => {
       await queryClient.invalidateQueries({
-        queryKey: rpc.account.safeEntries.list.key(),
+        queryKey: rpc.ListSafeEntries.key(),
       })
       onSaved()
     },

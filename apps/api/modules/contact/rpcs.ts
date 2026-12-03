@@ -1,12 +1,9 @@
 import { TooManyRequests } from '@tamery/shared/errors/http'
-import { Output } from '@tamery/shared/rpc'
-import type { Handled } from '@tamery/shared/rpc'
 import { Schema } from 'effect'
 import { Rpc, RpcGroup } from 'effect/rpc'
 import { z } from 'zod'
 
 import { Auth, OptionalAuth, RequestLog } from '../../rpc/middleware'
-import type * as handlers from './routers'
 
 const Message = Schema.String.check(
   Schema.isMinLength(1),
@@ -24,14 +21,12 @@ export const ContactSalesPayload = Schema.Struct({
 })
 
 export const ContactRpcs = RpcGroup.make(
-  Rpc.make('contact', {
+  Rpc.make('ContactSupport', {
     error: TooManyRequests,
     payload: ContactPayload,
-    success: Output<Handled<typeof handlers.contact>>(),
   }).middleware(Auth),
-  Rpc.make('contactSales', {
+  Rpc.make('ContactSales', {
     error: TooManyRequests,
     payload: ContactSalesPayload,
-    success: Output<Handled<typeof handlers.contactSales>>(),
   }).middleware(OptionalAuth)
 ).middleware(RequestLog)

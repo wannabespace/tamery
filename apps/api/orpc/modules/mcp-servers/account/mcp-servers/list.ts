@@ -1,12 +1,7 @@
-import { Effect } from 'effect'
+import { McpServersRpcs } from '~/modules/mcp-servers/rpcs'
+import { authMiddleware, legacyCall, orpc } from '~/orpc'
 
-import { McpServers } from '~/modules/mcp-servers/mcp-servers'
-import { authMiddleware, orpc } from '~/orpc'
-
-export const list = orpc.use(authMiddleware).effect(function* listHandler({
-  context,
-}) {
-  return yield* Effect.andThen(McpServers, (mcpServers) =>
-    mcpServers.list(context.user.id)
-  )
+export const list = orpc.use(authMiddleware).effect(function* listHandler() {
+  const handler = yield* McpServersRpcs.accessHandler('ListMcpServers')
+  return yield* handler(undefined, legacyCall)
 })

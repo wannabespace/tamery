@@ -2,10 +2,9 @@ import { Schema } from 'effect'
 
 export class MissingPermission extends Schema.TaggedError<MissingPermission>()(
   'MissingPermission',
-  { message: Schema.String }
+  { message: Schema.String },
+  { httpApiStatus: 403 }
 ) {
-  static readonly status = 403
-
   static of(path: string) {
     return new MissingPermission({
       message:

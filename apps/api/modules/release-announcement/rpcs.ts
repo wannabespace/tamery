@@ -1,12 +1,25 @@
-import { Output } from '@tamery/shared/rpc'
-import type { Handled } from '@tamery/shared/rpc'
+import { Schema } from 'effect'
 import { Rpc, RpcGroup } from 'effect/rpc'
 
 import { RequestLog } from '../../rpc/middleware'
-import type { releases } from './routers/releases'
+
+export const Release = Schema.Struct({
+  announcement: Schema.NullOr(
+    Schema.Struct({
+      image: Schema.String,
+      summary: Schema.NullOr(Schema.String),
+    })
+  ),
+  body: Schema.optional(Schema.NullOr(Schema.String)),
+  createdAt: Schema.String,
+  id: Schema.Number,
+  name: Schema.NullOr(Schema.String),
+  publishedAt: Schema.NullOr(Schema.String),
+  tagName: Schema.String,
+})
 
 export const ReleaseAnnouncementRpcs = RpcGroup.make(
-  Rpc.make('releases', {
-    success: Output<Handled<typeof releases>>(),
+  Rpc.make('ListReleases', {
+    success: Schema.mutable(Schema.Array(Release)),
   })
 ).middleware(RequestLog)

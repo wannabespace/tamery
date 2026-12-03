@@ -103,6 +103,6 @@ export const Route = createFileRoute('/_layout/releases')({
       path: '/releases',
     }),
   loader: async () => ({
-    releases: await runRpc(api.releases()).catch(() => []),
+    releases: await runRpc(api.ListReleases()).catch(() => []),
   }),
 })

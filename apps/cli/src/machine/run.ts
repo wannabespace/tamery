@@ -6,9 +6,9 @@ import { toError } from '@tamery/shared/utils'
 import { Effect, Result, Schedule } from 'effect'
 
 import { Api } from '../api'
+import type { Approver } from './handlers'
 import { hostKeys } from './host-keys'
 import { machineIdentity } from './identity'
-import type { Approver } from './router'
 import { serveMachine } from './server'
 
 const REGISTER_INTERVAL_MS = 5 * 60 * 1000

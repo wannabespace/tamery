@@ -35,7 +35,7 @@ export const TeamSeats = ({
     isError,
     refetch,
   } = useQuery(
-    rpc.account.subscription.seats.list.queryOptions({
+    rpc.ListSeats.queryOptions({
       refetchOnWindowFocus: 'always',
       staleTime: 0,
       throwOnError: false,
@@ -44,7 +44,7 @@ export const TeamSeats = ({
   const [email, setEmail] = useState('')
 
   const { mutate: assign, isPending: isAssigning } = useMutation(
-    rpc.account.subscription.seats.add.mutationOptions({
+    rpc.AddSeat.mutationOptions({
       meta: { event: 'team_seat_assigned' },
       onSettled: () => refetch(),
       onSuccess: ({ alreadyAssigned, emailed }) => {
@@ -66,7 +66,7 @@ export const TeamSeats = ({
     isPending: isRemoving,
     variables: removing,
   } = useMutation(
-    rpc.account.subscription.seats.remove.mutationOptions({
+    rpc.RemoveSeat.mutationOptions({
       meta: { event: 'team_seat_removed' },
       onSettled: () => refetch(),
     })

@@ -15,42 +15,37 @@ import { Schema } from 'effect'
 
 export class PrivateHost extends Schema.TaggedError<PrivateHost>()(
   'PrivateHost',
-  withMessage(PRIVATE_HOST_MESSAGE)
-) {
-  static readonly status = 403
-}
+  withMessage(PRIVATE_HOST_MESSAGE),
+  { httpApiStatus: 403 }
+) {}
 
 export class CertificateFilesUnreadable extends Schema.TaggedError<CertificateFilesUnreadable>()(
   'CertificateFilesUnreadable',
   withMessage(
     'The cloud proxy cannot read certificate files. Run `tamery machine` or open this connection in the desktop app.'
-  )
-) {
-  static readonly status = 403
-}
+  ),
+  { httpApiStatus: 403 }
+) {}
 
 export class MachineCredentialsUnsupported extends Schema.TaggedError<MachineCredentialsUnsupported>()(
   'MachineCredentialsUnsupported',
   withMessage(
     'The cloud proxy cannot sign in with AWS, OIDC or Kerberos credentials. Run `tamery machine` or open this connection in the desktop app.'
-  )
-) {
-  static readonly status = 403
-}
+  ),
+  { httpApiStatus: 403 }
+) {}
 
 export class SqlFilterInShare extends Schema.TaggedError<SqlFilterInShare>()(
   'SqlFilterInShare',
-  withMessage('A shared view cannot hold a SQL filter')
-) {
-  static readonly status = 400
-}
+  withMessage('A shared view cannot hold a SQL filter'),
+  { httpApiStatus: 400 }
+) {}
 
 export class TooManyDatabaseReads extends Schema.TaggedError<TooManyDatabaseReads>()(
   'TooManyDatabaseReads',
-  withMessage('Too Many Requests')
-) {
-  static readonly status = 429
-}
+  withMessage('Too Many Requests'),
+  { httpApiStatus: 429 }
+) {}
 
 export class ShareUnreadable extends Schema.TaggedError<ShareUnreadable>()(
   'ShareUnreadable',

@@ -19,7 +19,7 @@ import { rpc } from '~/lib/rpc'
 import { formatDollars } from './format-dollars'
 
 export const Invoices = () => {
-  const { data: invoices = [] } = useQuery(rpc.account.invoices.queryOptions())
+  const { data: invoices = [] } = useQuery(rpc.ListInvoices.queryOptions())
 
   if (invoices.length === 0) {
     return null

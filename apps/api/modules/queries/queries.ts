@@ -27,9 +27,7 @@ const make = Effect.gen(function* makeQueries() {
         .onConflictDoNothing()
         .returning()
       if (inserted) {
-        yield* Effect.sync(() => {
-          queryEvents.publish(userId, { type: 'insert', value: inserted })
-        })
+        yield* queryEvents.publish(userId, { type: 'insert', value: inserted })
       }
       return inserted
     }),
@@ -37,9 +35,7 @@ const make = Effect.gen(function* makeQueries() {
       yield* db
         .delete(queries)
         .where(and(eq(queries.userId, userId), eq(queries.id, id)))
-      yield* Effect.sync(() => {
-        queryEvents.publish(userId, { key: id, type: 'delete' })
-      })
+      yield* queryEvents.publish(userId, { key: id, type: 'delete' })
     }),
     update: Effect.fn(function* update(
       userId: string,
@@ -53,9 +49,7 @@ const make = Effect.gen(function* makeQueries() {
       if (!updated) {
         return yield* Effect.fail(new SavedQueryNotFound())
       }
-      yield* Effect.sync(() => {
-        queryEvents.publish(userId, { type: 'update', value: updated })
-      })
+      yield* queryEvents.publish(userId, { type: 'update', value: updated })
       return updated
     }),
   }

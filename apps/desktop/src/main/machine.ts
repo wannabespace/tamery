@@ -3,7 +3,7 @@ import process from 'node:process'
 
 import { ListenFailed } from '@tamery/cli/src/errors'
 import { LocalAccount } from '@tamery/cli/src/local-account'
-import type { Approver } from '@tamery/cli/src/machine/router'
+import type { Approver } from '@tamery/cli/src/machine/handlers'
 import { startMachine } from '@tamery/cli/src/machine/run'
 import { runtime } from '@tamery/cli/src/runtime'
 import type { VaultAccount } from '@tamery/cli/src/vault'

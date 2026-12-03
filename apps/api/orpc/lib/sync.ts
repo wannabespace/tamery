@@ -9,8 +9,8 @@ import { SyncPayload } from '~/rpc/schemas'
 type Services =
   Context['effect/context'] extends EffectContext.Context<infer S> ? S : never
 
-type Handler<I, O> = Effect.Effect<
-  (input: I, options: typeof legacyCall) => O,
+type Handler<P, A> = Effect.Effect<
+  (payload: P, options: typeof legacyCall) => A,
   never,
   Services
 >
@@ -35,8 +35,7 @@ export const createSync = <A, E>(
     .use(authMiddleware)
     .input(SyncPayload)
     .effect(function* syncHandler({ input }) {
-      const sync = yield* handler
-      return yield* sync(input, legacyCall)
+      return yield* (yield* handler)(input, legacyCall)
     })
 
 export const createEventsEndpoint = <A, E>(
@@ -46,6 +45,5 @@ export const createEventsEndpoint = <A, E>(
   >
 ) =>
   orpc.use(authMiddleware).effect(function* eventsHandler() {
-    const events = yield* handler
-    return yield* legacyStream(events(undefined, legacyCall))
+    return yield* legacyStream((yield* handler)(undefined, legacyCall))
   })

@@ -16,15 +16,15 @@ export const createQueriesCollection = () =>
   createCollection(
     persistedCollectionOptions({
       ...syncCollectionOptions<Query>({
-        events: api.queries.events(),
+        events: api.SavedQueryEvents(),
         getKey: (item) => item.id,
         id: 'queries',
         mutations: {
-          delete: (id) => api.queries.remove({ id }),
-          insert: (value) => api.queries.create(value),
-          update: (id, { name }) => api.queries.update({ id, name }),
+          delete: (id) => api.RemoveSavedQuery({ id }),
+          insert: (value) => api.CreateSavedQuery(value),
+          update: (id, { name }) => api.UpdateSavedQuery({ id, name }),
         },
-        sync: (rows) => api.queries.sync(rows),
+        sync: (rows) => api.SyncSavedQueries(rows),
       }),
       persistence,
       schemaVersion: PERSISTED_SCHEMA_VERSION,

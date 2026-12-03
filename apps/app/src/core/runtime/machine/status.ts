@@ -88,7 +88,7 @@ export const forget = (pairing: MachinePairing) => {
 const check = Effect.fn(function* check(pairing: MachinePairing) {
   const nonce = machineKey.nonce()
   const hello = yield* Effect.result(
-    getMachineClient(pairing.url).machine.hello({
+    getMachineClient(pairing.url).GreetMachine({
       browserId: pairing.browserId,
       nonce,
     })

@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test'
 
 import { ORPCError } from '@orpc/server'
+import { schemaStatus } from '@tamery/shared/errors/http'
 
 import { ERROR_STATUS, LEGACY_CODES, toORPCError } from '~/orpc/errors'
 
@@ -11,7 +12,7 @@ for (const [legacy, code] of LEGACY_CODES) {
 
     expect(answered).toBeInstanceOf(ORPCError)
     expect(answered).toMatchObject({ code, message: error.message })
-    expect(ERROR_STATUS[code]).toBe(legacy.status)
+    expect(ERROR_STATUS[code]).toBe(schemaStatus(legacy))
   })
 }
 

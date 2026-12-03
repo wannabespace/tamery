@@ -122,7 +122,7 @@ export const AuthForm = () => {
 
   const { mutate: continueWithEmail, isPending: isCheckingPasskey } =
     useMutation({
-      mutationFn: (email: string) => runRpc(api.hasPasskey({ email })),
+      mutationFn: (email: string) => runRpc(api.HasPasskey({ email })),
       onSuccess: (hasPasskey, email) =>
         hasPasskey
           ? router.navigate({ to: '/passkey', search: { ...search, email } })

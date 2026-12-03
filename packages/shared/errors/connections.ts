@@ -10,24 +10,21 @@ const NOT_EDITOR_MESSAGES = {
 
 export class ConnectionNotFound extends Schema.TaggedError<ConnectionNotFound>()(
   'ConnectionNotFound',
-  withMessage('Connection not found')
-) {
-  static readonly status = 404
-}
+  withMessage('Connection not found'),
+  { httpApiStatus: 404 }
+) {}
 
 export class ConnectionResourceNotFound extends Schema.TaggedError<ConnectionResourceNotFound>()(
   'ConnectionResourceNotFound',
-  withMessage('Connection resource not found')
-) {
-  static readonly status = 404
-}
+  withMessage('Connection resource not found'),
+  { httpApiStatus: 404 }
+) {}
 
 export class NotWorkspaceEditor extends Schema.TaggedError<NotWorkspaceEditor>()(
   'NotWorkspaceEditor',
-  { message: Schema.String }
+  { message: Schema.String },
+  { httpApiStatus: 403 }
 ) {
-  static readonly status = 403
-
   static of(action: keyof typeof NOT_EDITOR_MESSAGES) {
     return new NotWorkspaceEditor({ message: NOT_EDITOR_MESSAGES[action] })
   }
@@ -35,7 +32,6 @@ export class NotWorkspaceEditor extends Schema.TaggedError<NotWorkspaceEditor>()
 
 export class SchemaNoteNotFound extends Schema.TaggedError<SchemaNoteNotFound>()(
   'SchemaNoteNotFound',
-  withMessage('Note not found')
-) {
-  static readonly status = 404
-}
+  withMessage('Note not found'),
+  { httpApiStatus: 404 }
+) {}

@@ -76,7 +76,7 @@ const sendStoredSecrets = Effect.fn(function* sendStoredSecrets(
     try: () => runtime.runPromise(getCompleteString(connectionId, false)),
   })
   if (connectionString) {
-    yield* client.machine.saveSecrets({
+    yield* client.SaveSecrets({
       connectionId,
       connectionString: Redacted.value(connectionString),
     })
@@ -93,7 +93,7 @@ const trustHostKey = Effect.fn(function* trustHostKey(
     machineHostKeys.ask(machineId, hostKey)
   )
   if (trusted) {
-    yield* client.machine.trustHostKey(hostKey)
+    yield* client.TrustHostKey(hostKey)
   }
   return trusted
 })
@@ -162,7 +162,7 @@ const findMachineUrl = Effect.fn(function* findMachineUrl(
     origins,
     (origin) =>
       getMachineClient(origin)
-        .machine.hello({ browserId: null, nonce: machineKey.nonce() })
+        .GreetMachine({ browserId: null, nonce: machineKey.nonce() })
         .pipe(
           Effect.map((info) => ({ isOther: info.id !== machineId, origin })),
           Effect.result
@@ -185,7 +185,7 @@ const findMachineUrl = Effect.fn(function* findMachineUrl(
 })
 
 const unpair = async (pairing: MachinePairing) => {
-  await silently(() => runRpc(getPairedClient(pairing).machine.unpair()))
+  await silently(() => runRpc(getPairedClient(pairing).UnpairBrowser()))
   clearMachinePairing(pairing)
   posthog.capture('machine_unpaired')
 }
@@ -204,8 +204,7 @@ export const machine = {
   }) {
     const pairing = getMachineRoute(input.connectionId)?.pairing
     const kept =
-      !!pairing &&
-      (yield* getPairedClient(pairing).localDatabases.keepPassword(input))
+      !!pairing && (yield* getPairedClient(pairing).KeepFoundPassword(input))
     if (!kept) {
       return yield* Effect.fail(
         new Error(
@@ -237,7 +236,7 @@ export const machine = {
       try: () => rpc.AttestMachine.call({ nonce: browserNonce, origin }),
     })
     const nonce = machineKey.nonce()
-    const { info, ...paired } = yield* getMachineClient(origin).machine.pair({
+    const { info, ...paired } = yield* getMachineClient(origin).PairBrowser({
       browserNonce,
       label: formatBrowserName(navigator.userAgent),
       nonce,
@@ -287,7 +286,7 @@ export const machine = {
       return false
     }
     machineAsks.set((asks) => omit(asks, [connectionId]))
-    yield* getPairedClient(pairing).machine.saveSecrets({
+    yield* getPairedClient(pairing).SaveSecrets({
       connectionId,
       connectionString: Redacted.value(connectionString),
     })

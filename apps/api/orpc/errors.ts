@@ -7,7 +7,7 @@ import {
   PinnedProviderUnavailable,
   WebSearchNotSupported,
 } from '@tamery/shared/errors/chat'
-import { errorStatus } from '@tamery/shared/errors/http'
+import { errorStatus, schemaStatus } from '@tamery/shared/errors/http'
 import {
   ShareHostPrivate,
   ShareLocked,
@@ -42,7 +42,7 @@ export const LEGACY_CODES = [
 export const ERROR_STATUS: Record<string, number> = {
   ...COMMON_ERROR_STATUS_MAP,
   ...Object.fromEntries(
-    LEGACY_CODES.map(([error, code]) => [code, error.status])
+    LEGACY_CODES.map(([error, code]) => [code, schemaStatus(error)])
   ),
 }
 

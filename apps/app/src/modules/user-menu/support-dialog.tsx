@@ -31,7 +31,7 @@ export const SupportDialog = ({
   const [message, setMessage] = useState('')
 
   const { mutate: sendSupport, isPending: loading } = useMutation(
-    rpc.contact.mutationOptions({
+    rpc.ContactSupport.mutationOptions({
       meta: { event: 'support_message_sent' },
       onError: (err) => {
         console.error(err)

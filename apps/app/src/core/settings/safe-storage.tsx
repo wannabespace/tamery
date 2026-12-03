@@ -17,9 +17,7 @@ import { SafeEntryRow } from './safe-entry-row'
 type Editing = { name: string | null } | null
 
 export const SafeStorageSettings = () => {
-  const { data: entries } = useQuery(
-    rpc.account.safeEntries.list.queryOptions()
-  )
+  const { data: entries } = useQuery(rpc.ListSafeEntries.queryOptions())
   const [editing, setEditing] = useState<Editing>(null)
   const [shown, setShown] = useState<Editing>(null)
   if (editing && editing !== shown) {

@@ -4,13 +4,13 @@ import { ApiRpcs } from '~/rpcs'
 
 // WARN(security): Add a tag only for a procedure anyone may call signed out; everything else needs a session or the proxy's secret.
 const PUBLIC = new Set([
-  'banner',
-  'contactSales',
+  'ContactSales',
   'ExchangeSignInChallenge',
-  'hasPasskey',
+  'GetBanner',
+  'GetUserCount',
+  'HasPasskey',
   'ListenSignInChallenge',
-  'releases',
-  'userCount',
+  'ListReleases',
 ])
 
 const GUARDS = new Set([
