@@ -29,6 +29,7 @@ import { resourceEnumsQueryOptions } from '~/core/queries/enums/list'
 import { resourceTableColumnsQueryOptions } from '~/core/queries/tables/columns'
 import { resourceTablesAndSchemasQueryOptions } from '~/core/queries/tables/list'
 import { schemaNotes } from '~/core/schema-notes/notes'
+import { isCompletionLimitReached, usageQueryOptions } from '~/core/user/usage'
 import { api } from '~/lib/api'
 import { queryClient } from '~/lib/query-client'
 import { runtime } from '~/lib/runtime'
@@ -125,29 +126,43 @@ const querySourceFor = (
               { context: { silent: true }, signal }
             )
           ),
-          Effect.tapError((failure) =>
-            Effect.sync(() => {
-              if (
-                !hasErrorCode(failure, 'AI_BUDGET_SPENT') &&
-                !hasErrorCode(failure, 'TOO_MANY_REQUESTS')
-              ) {
-                return
-              }
-              const { told } = completionRefusalStore.get()
-              completionRefusalStore.set({ paused: true, told: true })
-              if (!told) {
-                toast.info(toError(failure).message, {
-                  id: 'completion-refused',
+          Effect.tapError((failure) => {
+            if (
+              !hasErrorCode(failure, 'AI_BUDGET_SPENT') &&
+              !hasErrorCode(failure, 'TOO_MANY_REQUESTS')
+            ) {
+              return Effect.void
+            }
+            const { told } = completionRefusalStore.get()
+            completionRefusalStore.set({ paused: true, told: true })
+            if (told) {
+              return Effect.void
+            }
+            return Effect.tryPromise(() =>
+              queryClient.query({ ...usageQueryOptions, staleTime: 0 })
+            ).pipe(
+              Effect.orElseSucceed(() => null),
+              Effect.andThen((usage) =>
+                Effect.sync(() => {
+                  if (!isCompletionLimitReached(usage)) {
+                    toast.info(toError(failure).message, {
+                      id: 'completion-refused',
+                    })
+                  }
                 })
-              }
-            })
-          )
+              )
+            )
+          })
         ),
         { signal }
       ),
     dialect,
     ghostTextEnabled: () =>
-      appStore.get().isOnline && !completionRefusalStore.get().paused,
+      appStore.get().isOnline &&
+      !completionRefusalStore.get().paused &&
+      !isCompletionLimitReached(
+        queryClient.getQueryData(usageQueryOptions.queryKey) ?? null
+      ),
     load: (refs) =>
       [tablesOptions, enumsOptions].every(
         (options) => queryClient.getQueryData(options.queryKey) !== undefined
