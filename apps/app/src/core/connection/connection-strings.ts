@@ -36,7 +36,7 @@ type SecretInput = Omit<ConnectionStringInput, 'connectionString'> & {
 
 type ConnectionStringEffect<A> = Effect.Effect<
   A,
-  Error | Effect.Error<ReturnType<typeof api.connections.resolve>>,
+  Error | Effect.Error<ReturnType<typeof api.ResolveConnection>>,
   DeviceEncryption
 >
 
@@ -72,7 +72,7 @@ const decrypt = Effect.fn(function* decrypt(
   const record = collection.get(connectionId)
 
   if (!record) {
-    const result = yield* api.connections.resolve({ id: connectionId })
+    const result = yield* api.ResolveConnection({ id: connectionId })
 
     if (result.status === 'modified') {
       return Redacted.make(result.connectionString)
@@ -136,7 +136,7 @@ const resolveOnce = Effect.fn(function* resolveOnce(
     return true
   }
 
-  const result = yield* api.connections.resolve({
+  const result = yield* api.ResolveConnection({
     id: connection.id,
     version: local?.updatedAt,
   })

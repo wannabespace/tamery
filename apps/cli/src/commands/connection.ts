@@ -156,7 +156,7 @@ const saveLocally = Effect.fn(function* saveLocally(
   yield* Effect.all(
     [
       vault.setConnection(connectionId, connectionString),
-      api.rpc.connectionsResources.create({
+      api.rpc.CreateConnectionResource({
         connectionId,
         id: Bun.randomUUIDv7(),
         name: resourceName,
@@ -169,7 +169,7 @@ const saveLocally = Effect.fn(function* saveLocally(
 // WARN(security): Any workspace editor names shared connections, and a control character would drive this terminal.
 const fetchConnections = Effect.gen(function* fetchConnections() {
   const api = yield* Api
-  const messages = yield* api.rpc.connections.sync([])
+  const messages = yield* api.rpc.SyncConnections([])
   return messages.flatMap((message) =>
     message.type === 'delete'
       ? []
@@ -233,7 +233,7 @@ export const createConnection = Effect.fn(function* createConnection(options: {
   const tested = yield* testConnectionString
   const id = Bun.randomUUIDv7()
   const name = options.name || tested.defaultName
-  yield* api.rpc.connections.create({
+  yield* api.rpc.CreateConnection({
     color: null,
     connectionString: connectionSecrets.forSync(
       tested.connectionString,
@@ -254,7 +254,7 @@ export const createConnection = Effect.fn(function* createConnection(options: {
   ).pipe(
     Effect.onError(() =>
       Effect.andThen(
-        Effect.ignoreCause(api.rpc.connections.remove({ id })),
+        Effect.ignoreCause(api.rpc.RemoveConnection({ id })),
         Effect.ignoreCause(vault.removeConnection(id))
       )
     )
@@ -291,7 +291,7 @@ export const updateConnection = Effect.fn(function* updateConnection(options: {
   const tested = options['connection-string']
     ? yield* testConnectionString
     : null
-  yield* api.rpc.connections.update({
+  yield* api.rpc.UpdateConnection({
     id: found.id,
     ...(options.name && { name: options.name }),
     ...(options.label !== undefined && { label: options.label || null }),
@@ -344,7 +344,7 @@ export const deleteConnection = Effect.fn(function* deleteConnection(options: {
       return
     }
   }
-  yield* api.rpc.connections.remove({ id: found.id })
+  yield* api.rpc.RemoveConnection({ id: found.id })
   yield* vault.removeConnection(found.id)
   const analytics = yield* Analytics
   yield* analytics.capture('connection_removed', {

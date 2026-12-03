@@ -58,7 +58,7 @@ export const useConnectionTransfer = (connection: Connection) => {
   const moveTo = useMutation({
     meta: { event: 'connection_moved' },
     mutationFn: (workspaceId: string) =>
-      rpc.connections.move.call({ id: connection.id, workspaceId }),
+      rpc.MoveConnection.call({ id: connection.id, workspaceId }),
     onSuccess: () => toast.success('Connection moved'),
   })
 
