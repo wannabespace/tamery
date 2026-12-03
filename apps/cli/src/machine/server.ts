@@ -17,11 +17,11 @@ import { env } from '../env'
 import { causedBy, ListenFailed } from '../errors'
 import type { Updates } from '../update-check'
 import type { Connections } from './connections'
+import type { Approver } from './handlers'
+import { machineHandlers, ThisMachine } from './handlers'
 import { handleLegacyRpc } from './legacy'
 import { BrowserId, Paired, Unexpected } from './middleware'
 import { pairings } from './pairings'
-import type { Approver } from './router'
-import { machineHandlers, ThisMachine } from './router'
 import { MachineRpcs } from './rpcs'
 
 export type MachineServices =

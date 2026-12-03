@@ -318,7 +318,7 @@ const requestAccess = (
     ...input
   } = overrides
   browserNonces.add(`${attestedFor} ${browserNonce}`)
-  return createClient(null).machine.pair({
+  return createClient(null).PairBrowser({
     browserNonce,
     label: 'Test browser',
     nonce: machineKey.nonce(),
@@ -391,7 +391,7 @@ describe('requests', () => {
     }
     await Effect.runPromise(
       makeRpcClient(MachineRpcs, { url: `${machineUrl}${RPC_PATH}` })
-        .machine.hello({ browserId: 'probe', nonce: machineKey.nonce() })
+        .GreetMachine({ browserId: 'probe', nonce: machineKey.nonce() })
         .pipe(
           Effect.provideService(FetchHttpClient.Fetch, capture),
           Effect.ignore
@@ -538,14 +538,14 @@ describe('pairing', () => {
 
   test('hello proves the machine holds the browser key', async () => {
     const nonce = machineKey.nonce()
-    const info = await createClient(null).machine.hello({
+    const info = await createClient(null).GreetMachine({
       browserId: paired.browserId,
       nonce,
     })
     expect(info.proof).toBe(
       machineKey.proof(machineKey.hash(paired.secret), nonce)
     )
-    const stranger = await createClient(null).machine.hello({
+    const stranger = await createClient(null).GreetMachine({
       browserId: 'unknown',
       nonce,
     })
@@ -565,13 +565,13 @@ describe('pairing', () => {
   test('unpairing from another process reaches the running machine', async () => {
     const { browserId, secret } = await pair()
     configFiles.remove(path.join(configFiles.browsers, `${browserId}.json`))
-    await expectError(createClient(secret).machine.unpair(), 'Unauthorized')
+    await expectError(createClient(secret).UnpairBrowser(), 'Unauthorized')
     const saved = path.join(home, 'browsers-before-reset')
     fs.cpSync(configFiles.browsers, saved, { recursive: true })
     pairings.reset()
     try {
       await expectError(
-        createClient(paired.secret).machine.unpair(),
+        createClient(paired.secret).UnpairBrowser(),
         'Unauthorized'
       )
     } finally {
@@ -581,9 +581,9 @@ describe('pairing', () => {
 
   test('an unpaired browser is refused from then on', async () => {
     const { secret } = await pair()
-    await createClient(secret).machine.unpair()
+    await createClient(secret).UnpairBrowser()
     await expectError(
-      createClient(secret).machine.saveSecrets({
+      createClient(secret).SaveSecrets({
         connectionId: ids.full,
         connectionString: sqliteString,
       }),
@@ -601,12 +601,12 @@ describe('connections', () => {
         query: 'select 1 as one',
       })
     await expectError(run(), 'Unconfirmed')
-    await client.machine.saveSecrets({
+    await client.SaveSecrets({
       connectionId: ids.full,
       connectionString: `sqlite://${path.join(home, 'other.db')}`,
     })
     await expectError(run(), 'Unconfirmed')
-    await client.machine.saveSecrets({
+    await client.SaveSecrets({
       connectionId: ids.full,
       connectionString: sqliteString,
     })
@@ -630,7 +630,7 @@ describe('connections', () => {
       }),
       'Unconfirmed'
     )
-    await client.machine.saveSecrets({
+    await client.SaveSecrets({
       connectionId: ids.machineLogin,
       connectionString:
         'mongodb://elsewhere.example.com/app?authMechanism=MONGODB-AWS',
@@ -646,7 +646,7 @@ describe('connections', () => {
 
   test('a machine login routed through a proxy the machine was not allowed is refused', async () => {
     const client = createClient(paired.secret)
-    await client.machine.saveSecrets({
+    await client.SaveSecrets({
       connectionId: ids.proxied,
       connectionString: machineLoginString,
     })
@@ -682,7 +682,7 @@ describe('connections', () => {
     'a synced tunnel that %s than the one saved on the machine is refused',
     async (_, saved) => {
       const client = createClient(paired.secret)
-      await client.machine.saveSecrets({
+      await client.SaveSecrets({
         connectionId: ids.tunnel,
         connectionString: saved,
       })
@@ -715,7 +715,7 @@ describe('connections', () => {
     )
     const saved = `${sqliteString}?ssh_host=bastion.example.com&ssh_user=deploy&ssh_auth=agent`
     serverCopies[ids.socketless] = modified(saved)
-    await client.machine.saveSecrets({
+    await client.SaveSecrets({
       connectionId: ids.socketless,
       connectionString: saved,
     })
@@ -724,10 +724,10 @@ describe('connections', () => {
         connectionId: ids.socketless,
         query: 'select 1 as one',
       })
-    await client.machine.trustHostKey(hostKey)
+    await client.TrustHostKey(hostKey)
     const error = await expectError(run(), 'UnknownHostKey')
     expect(error).toMatchObject({ hostKey })
-    await client.machine.trustHostKey(hostKey)
+    await client.TrustHostKey(hostKey)
     const { result } = await run()
     expect(JSON.stringify(result)).toContain('one')
   })
@@ -738,7 +738,7 @@ describe('connections', () => {
   ])('a paired browser cannot have the machine open %s', async (_, saved) => {
     const client = createClient(paired.secret)
     serverCopies[ids.socketless] = modified(saved)
-    await client.machine.saveSecrets({
+    await client.SaveSecrets({
       connectionId: ids.socketless,
       connectionString: saved,
     })
@@ -762,7 +762,7 @@ describe('connections', () => {
   test('secrets are saved only for a connection Tamery confirms', async () => {
     const client = createClient(paired.secret)
     await expectError(
-      client.machine.saveSecrets({
+      client.SaveSecrets({
         connectionId: ids.gone,
         connectionString: sqliteString,
       }),
@@ -775,7 +775,7 @@ describe('connections', () => {
         headers: [],
         id: '1',
         payload: { connectionId: notV7, connectionString: sqliteString },
-        tag: 'machine.saveSecrets',
+        tag: 'SaveSecrets',
       })}\n`,
       headers: {
         authorization: `Bearer ${paired.secret}`,
@@ -789,7 +789,7 @@ describe('connections', () => {
     apiDown = true
     try {
       await expect(
-        client.machine.saveSecrets({
+        client.SaveSecrets({
           connectionId: ids.unresolved,
           connectionString: sqliteString,
         })
@@ -814,7 +814,7 @@ describe('connections', () => {
       connectionId: ids.metadataOnly,
       fields: 'all',
     })
-    await client.machine.saveSecrets({
+    await client.SaveSecrets({
       connectionId: ids.metadataOnly,
       connectionString: sqliteString,
     })
@@ -837,12 +837,12 @@ describe('connections', () => {
 
   test('saving one missing field keeps the secrets saved before', async () => {
     const client = createClient(paired.secret)
-    await client.machine.saveSecrets({
+    await client.SaveSecrets({
       connectionId: ids.noPassword,
       connectionString:
         'postgresql://user:secret@db.internal:5432/app?sslpassword=kept',
     })
-    await client.machine.saveSecrets({
+    await client.SaveSecrets({
       connectionId: ids.noPassword,
       connectionString:
         'postgresql://user:new@db.internal:5432/app?sslpassword=',
@@ -953,9 +953,9 @@ describe('connections', () => {
 describe('local databases', () => {
   test('an unpaired browser finds and keeps nothing', async () => {
     const client = createClient(null)
-    await expectError(client.localDatabases.find(), 'Unauthorized')
+    await expectError(client.FindLocalDatabases(), 'Unauthorized')
     await expectError(
-      client.localDatabases.keepPassword({
+      client.KeepFoundPassword({
         connectionId: ids.found,
         connectionString: FOUND.connectionString,
         found: FOUND.connectionString,
@@ -973,7 +973,7 @@ describe('local databases', () => {
     })
     const runOn = (connectionId: string) =>
       client.query.postgres.execute({ connectionId, query: 'select 1' })
-    expect(await client.localDatabases.find()).toEqual([
+    expect(await client.FindLocalDatabases()).toEqual([
       FOUND,
       FOUND_WITHOUT_PASSWORD,
       { ...FOUND_REMOTE, hasPassword: false },
@@ -985,14 +985,14 @@ describe('local databases', () => {
     ].map((found) => ({ connectionString: found, found }))) {
       expect(
         // oxlint-disable-next-line eslint/no-await-in-loop -- each keep must finish before the next
-        await client.localDatabases.keepPassword({
+        await client.KeepFoundPassword({
           connectionId: ids.found,
           ...refused,
         })
       ).toBe(false)
     }
     expect(
-      await client.localDatabases.keepPassword({
+      await client.KeepFoundPassword({
         connectionId: ids.found,
         connectionString: 'postgresql://me@evil.example:5433/orders',
         found: FOUND.connectionString,
@@ -1001,7 +1001,7 @@ describe('local databases', () => {
     for (const connectionId of [ids.found, ids.foundElsewhere]) {
       expect(
         // oxlint-disable-next-line eslint/no-await-in-loop -- each keep must finish before the next
-        await client.localDatabases.keepPassword({
+        await client.KeepFoundPassword({
           connectionId,
           connectionString: 'postgresql://me@localhost:5433/orders',
           found: FOUND.connectionString,
@@ -1060,7 +1060,7 @@ describe('vault', () => {
     configFiles.write(configFiles.vault, 'not a vault')
     try {
       await expectError(
-        createClient(paired.secret).machine.saveSecrets({
+        createClient(paired.secret).SaveSecrets({
           connectionId: ids.full,
           connectionString: sqliteString,
         }),

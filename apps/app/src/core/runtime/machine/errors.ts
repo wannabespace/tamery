@@ -5,7 +5,7 @@ import type { MachineRpc } from './client'
 import { getNotPairedMessage } from './not-paired'
 import type { MachineRoute } from './pairing'
 
-export type MachineInfo = RpcOutputs<MachineRpc>['machine']['pair']['info']
+export type MachineInfo = RpcOutputs<MachineRpc>['PairBrowser']['info']
 
 export type MachineTrouble =
   | { info: MachineInfo; state: 'outdated' }
