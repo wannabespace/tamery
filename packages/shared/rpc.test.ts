@@ -4,7 +4,7 @@ import { Effect, Layer, Schema } from 'effect'
 import { HttpRouter } from 'effect/http'
 import { Rpc, RpcGroup, RpcSerialization, RpcServer } from 'effect/rpc'
 
-import { KEEP_ALIVE, KeepAlive, Output, OutputValues } from './rpc'
+import { Output, OutputValues } from './rpc'
 import { makeRpcClient, runRpc } from './rpc-client'
 
 const sent = () => [
@@ -82,7 +82,7 @@ test('values and rows round-trip exactly through an RPC server and client', asyn
   const handler = HttpRouter.toWebHandler(
     RpcServer.layerHttp({
       group: EchoRpcs,
-      path: '/rpc',
+      path: '/rpc/',
       protocol: 'http',
     }).pipe(
       Layer.provide([
@@ -113,13 +113,4 @@ test('values and rows round-trip exactly through an RPC server and client', asyn
     await server.stop(true)
     await handler.dispose()
   }
-})
-
-test('a strict stream chunk still carries keep-alives', () => {
-  const chunk = Schema.toCodecJson(
-    Schema.Union([Schema.Struct({ ready: Schema.Boolean }), KeepAlive])
-  )
-  expect(
-    Schema.decodeUnknownSync(chunk)(Schema.encodeUnknownSync(chunk)(KEEP_ALIVE))
-  ).toBe(KEEP_ALIVE)
 })

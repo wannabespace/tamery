@@ -1,5 +1,3 @@
-import { KeepAlive } from '@tamery/shared/rpc'
-import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
 import { Auth } from '../../../rpc/middleware'
@@ -8,5 +6,5 @@ import { ConnectionMachine } from './schemas'
 
 export const ConnectionMachineEvents = Rpc.make('ConnectionMachineEvents', {
   stream: true,
-  success: Schema.Union([SyncChange(ConnectionMachine), KeepAlive]),
+  success: SyncChange(ConnectionMachine),
 }).middleware(Auth)

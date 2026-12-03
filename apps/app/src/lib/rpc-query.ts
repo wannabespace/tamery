@@ -1,3 +1,4 @@
+import type { Client } from '@tamery/shared/rpc-client'
 import { runRpc, SilentFailures } from '@tamery/shared/rpc-client'
 import type {
   QueryKey,
@@ -6,6 +7,7 @@ import type {
 } from '@tanstack/react-query'
 import { mutationOptions, queryOptions } from '@tanstack/react-query'
 import { Effect, pipe, Record, Stream } from 'effect'
+import type { Rpc } from 'effect/rpc'
 
 interface CallOptions {
   readonly context?: { readonly silent?: boolean }
@@ -49,18 +51,21 @@ interface StreamUtils<I, A> {
   ) => Promise<AsyncIterable<A>>
 }
 
-export type RpcQueryClient<T> = {
-  readonly [K in keyof T]: T[K] extends (
-    input: infer I,
-    ...rest: never[]
-  ) => infer R
-    ? R extends Effect.Effect<infer A, infer E, never>
-      ? UnaryUtils<I, A, E>
-      : R extends Stream.Stream<infer A, unknown, never>
-        ? StreamUtils<I, A>
-        : never
-    : never
+type Leaf<F> = F extends (input: infer I, ...rest: never[]) => infer R
+  ? R extends Effect.Effect<infer A, infer E, never>
+    ? UnaryUtils<I, A, E>
+    : R extends Stream.Stream<infer A, unknown, never>
+      ? StreamUtils<I, A>
+      : never
+  : never
+
+export type RpcQueryClient<R extends Rpc.Any> = {
+  readonly [Tag in R['_tag']]: Leaf<Client<R>[Tag]>
 }
+
+type Call = (
+  input: unknown
+) => Effect.Effect<unknown, unknown> | Stream.Stream<unknown, unknown>
 
 const quiet = (options?: CallOptions) =>
   options?.context?.silent
@@ -70,10 +75,16 @@ const quiet = (options?: CallOptions) =>
 const queryKeyOf = (prefix: string, tag: string, input: unknown): QueryKey =>
   input === undefined ? [prefix, tag] : [prefix, tag, { input }]
 
-export const rpcQueryUtils = <T extends object>(client: T, prefix: string) =>
-  pipe(
-    client as Record<string, (input: unknown) => unknown>,
+export const rpcQueryUtils = <R extends Rpc.Any>(
+  client: Client<R>,
+  prefix: string
+): RpcQueryClient<R> => {
+  // WARN(cast): A call looked up by a runtime tag is untyped; `RpcQueryClient` types each one from the group.
+  const calls = client as unknown as Record<string, Call>
+  const utils = pipe(
+    calls,
     Record.map((leaf, tag) => {
+      // WARN(cast): Only a unary call has query and mutation options.
       const run = (input: unknown, options?: CallOptions) =>
         (leaf(input) as Effect.Effect<unknown, unknown>).pipe(quiet(options))
       const key = (options?: { input?: unknown }) =>
@@ -81,16 +92,10 @@ export const rpcQueryUtils = <T extends object>(client: T, prefix: string) =>
       return {
         call: (input: unknown, options?: CallOptions) => {
           const result = leaf(input)
-          return Effect.isEffect(result)
-            ? runRpc(
-                (result as Effect.Effect<unknown, unknown>).pipe(
-                  quiet(options)
-                ),
-                options
-              )
-            : Promise.resolve(
+          return Stream.isStream(result)
+            ? Promise.resolve(
                 Stream.toAsyncIterable(
-                  (result as Stream.Stream<unknown, unknown>).pipe(
+                  result.pipe(
                     Stream.provideService(
                       SilentFailures,
                       !!options?.context?.silent
@@ -98,15 +103,16 @@ export const rpcQueryUtils = <T extends object>(client: T, prefix: string) =>
                   )
                 )
               )
+            : runRpc(result.pipe(quiet(options)), options)
         },
         key,
-        mutationOptions: ({ context, ...rest }: Record<string, unknown> = {}) =>
+        mutationOptions: ({
+          context,
+          ...rest
+        }: { readonly context?: CallOptions['context'] } = {}) =>
           mutationOptions({
             ...rest,
-            mutationFn: (input: unknown) =>
-              runRpc(
-                run(input, { context: context as CallOptions['context'] })
-              ),
+            mutationFn: (input: unknown) => runRpc(run(input, { context })),
             mutationKey: [prefix, tag],
           }),
         queryKey: key,
@@ -114,16 +120,19 @@ export const rpcQueryUtils = <T extends object>(client: T, prefix: string) =>
           context,
           input,
           ...rest
-        }: Record<string, unknown> = {}) =>
+        }: {
+          readonly context?: CallOptions['context']
+          readonly input?: unknown
+        } = {}) =>
           queryOptions({
             ...rest,
             queryFn: ({ signal }) =>
-              runRpc(
-                run(input, { context: context as CallOptions['context'] }),
-                { signal }
-              ),
+              runRpc(run(input, { context }), { signal }),
             queryKey: queryKeyOf(prefix, tag, input),
           }),
       }
     })
-  ) as unknown as RpcQueryClient<T>
+  )
+  // WARN(cast): Each entry implements the `UnaryUtils` or `StreamUtils` its tag maps to.
+  return utils as unknown as RpcQueryClient<R>
+}

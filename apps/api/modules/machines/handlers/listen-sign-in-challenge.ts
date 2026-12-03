@@ -1,5 +1,4 @@
 import { CLIENT_IP_HEADER } from '@tamery/shared/constants'
-import { keepAlive } from '@tamery/shared/rpc'
 import { Effect, Stream } from 'effect'
 
 import { RequestInfo } from '~/rpc/context'
@@ -23,9 +22,7 @@ export const listenSignInChallengeHandler = MachinesRpcs.toLayerHandler(
             userAgent: headers.get('User-Agent'),
           })
           const signIn = yield* challenges.getSignIn(codeChallenge)
-          return keepAlive(
-            Stream.concat(Stream.make({ ready: !!signIn }), events)
-          )
+          return Stream.concat(Stream.make({ ready: !!signIn }), events)
         })
       )
   })

@@ -1,4 +1,3 @@
-import { dropKeepAlive } from '@tamery/shared/rpc'
 import type { Cause, Context as EffectContext, Queue } from 'effect'
 import { Effect, Stream } from 'effect'
 
@@ -22,10 +21,9 @@ export const legacyStream = <A, E, R>(
     | Effect.Effect<Queue.Dequeue<A, E | Cause.Done>, E, R>
 ) =>
   Stream.toAsyncIterableEffect(
-    dropKeepAlive(
-      Stream.isStream(result)
-        ? result
-        : Stream.unwrap(result.pipe(Effect.map(Stream.fromQueue)))
+    (Stream.isStream(result)
+      ? result
+      : Stream.unwrap(result.pipe(Effect.map(Stream.fromQueue)))
     ).pipe(Stream.mapError((failure) => toORPCError(failure) ?? failure))
   )
 

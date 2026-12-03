@@ -26,6 +26,7 @@ import { Dialect, ConnectionType } from '@tamery/shared/enums/connection-type'
 import { Unauthorized } from '@tamery/shared/errors/http'
 import { machineKey } from '@tamery/shared/machine'
 import { RPC_PATH } from '@tamery/shared/ports'
+import { RPC_MIN_VERSION, VERSION_HEADER } from '@tamery/shared/rpc'
 import { makeRpcClient, runRpc } from '@tamery/shared/rpc-client'
 import { SafeURL } from '@tamery/shared/safe-url'
 import { sleep } from '@tamery/shared/utils'
@@ -412,6 +413,26 @@ describe('apps from before Effect RPC', () => {
     expect(info).toMatchObject({ name: 'test-box', proof: null })
   })
 
+  test('sending a 0.x version still get hello on /rpc, where a 1.x app gets Effect RPC', async () => {
+    const legacy: LegacyMachineRouter = createORPCClient(
+      new RPCLink({
+        headers: { origin: WEB_URL, [VERSION_HEADER]: '0.99.6' },
+        origin: machineUrl,
+        url: '/rpc',
+      })
+    )
+    expect(
+      await legacy.machine.hello({ browserId: null, nonce: machineKey.nonce() })
+    ).toMatchObject({ name: 'test-box', proof: null })
+    const greeted = await Effect.runPromise(
+      makeRpcClient(MachineRpcs, {
+        url: `${machineUrl}${RPC_PATH}`,
+        version: '1.0.0',
+      }).GreetMachine({ browserId: null, nonce: machineKey.nonce() })
+    )
+    expect(greeted).toMatchObject({ name: 'test-box' })
+  })
+
   test('get a call without a paired secret refused with their defined error', async () => {
     const [error] = await safe(
       createLegacyClient('not-a-secret').localSkills.list()
@@ -774,7 +795,7 @@ describe('connections', () => {
       'NotFound'
     )
     const notV7 = '6f1c2b3a-0000-4000-8000-000000000001'
-    const response = await fetch(`${machineUrl}${RPC_PATH}`, {
+    const response = await fetch(`${machineUrl}${RPC_PATH}/`, {
       body: `${JSON.stringify({
         _tag: 'Request',
         headers: [],
@@ -786,6 +807,7 @@ describe('connections', () => {
         authorization: `Bearer ${paired.secret}`,
         'content-type': 'application/ndjson',
         origin: WEB_URL,
+        [VERSION_HEADER]: RPC_MIN_VERSION,
       },
       method: 'POST',
     })

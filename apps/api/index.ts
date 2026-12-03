@@ -2,7 +2,7 @@ import process from 'node:process'
 
 import { isDevelopmentOrigin, ORIGINS } from '@tamery/shared/origins'
 import { RPC_PATH } from '@tamery/shared/ports'
-import { isCurrentProtocol, updateRequired } from '@tamery/shared/rpc-server'
+import { serveRpc } from '@tamery/shared/rpc-server'
 import { sanitizeLogData } from '@tamery/shared/sanitize-log'
 import { Context, Effect } from 'effect'
 import { Hono } from 'hono'
@@ -51,7 +51,7 @@ const app = new Hono<{
     const { status } = c.res
     const { method } = c.req
     const path = new URL(c.req.url).pathname
-    if (path === RPC_PATH && status === 200) {
+    if (path === `${RPC_PATH}/` && status === 200) {
       return
     }
     const userAgent = c.req.header('User-Agent')
@@ -119,12 +119,12 @@ const app = new Hono<{
 
     return await next()
   })
-  .post(RPC_PATH, async (c) =>
-    isCurrentProtocol(c.req.raw)
-      ? await rpc.handler(c.req.raw)
-      : updateRequired()
+  .all('/rpc/*', (c) =>
+    serveRpc(c.req.raw, {
+      effect: rpc.handler,
+      legacy: () => handleLegacyRpc(c),
+    })
   )
-  .all('/rpc/*', handleLegacyRpc)
   .route('/attachments', attachmentsRouter)
   .route('/health', healthRouter)
   .route('/mcp-servers', mcpServersRouter)
@@ -133,7 +133,7 @@ process.once('SIGTERM', shutdown)
 
 export default {
   fetch: app.fetch,
-  // WARN(engine): Bun's 10s default closes streams between their 15s keep-alive chunks (`keepAlive`).
+  // WARN(engine): Bun's 10s default closes streams between their 15s heartbeats (`heartbeat`).
   idleTimeout: 60,
   port: Number(process.env.PORT || 3000),
 }

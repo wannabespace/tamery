@@ -1,5 +1,5 @@
-import type { Effect } from 'effect'
-import { Duration, Schema, SchemaTransformation, Stream } from 'effect'
+import type { Effect, Stream } from 'effect'
+import { Schema, SchemaTransformation } from 'effect'
 
 import { base64ToBytes, bytesToBase64 } from './base64'
 import { noop } from './utils'
@@ -197,24 +197,10 @@ export type Handled<F> = F extends (...args: never[]) => infer R
       : never
   : never
 
-/** WARN(contract): Bump with any wire change an older client or server cannot read: servers answer a mismatch with `UPDATE_REQUIRED_STATUS`. */
-export const RPC_PROTOCOL = 1
-export const RPC_PROTOCOL_HEADER = 'x-tamery-rpc'
+/** WARN(contract): A server sends a client without a 1.x version here to legacy oRPC on the same path, so every Effect RPC client sends its app version. */
+export const VERSION_HEADER = 'x-app-version'
+/** WARN(contract): Raise with any wire change an older 1.x client cannot read: servers answer an older version with `UPDATE_REQUIRED_STATUS`. */
+export const RPC_MIN_VERSION = '1.0.0'
 export const UPDATE_REQUIRED_STATUS = 426
 export const UPDATE_REQUIRED_MESSAGE =
   'This version of Tamery is out of date. Update Tamery to continue.'
-
-export const KEEP_ALIVE = '\u0000keep-alive' as const
-
-export const KeepAlive = Schema.Literal(KEEP_ALIVE)
-
-// WARN(engine): Bun closes a connection idle for 60s and RPC over HTTP sends no pings, so a quiet stream emits one every 15s.
-export const keepAlive = <A, E, R>(stream: Stream.Stream<A, E, R>) =>
-  Stream.merge(
-    stream,
-    Stream.tick(Duration.seconds(15)).pipe(Stream.as(KEEP_ALIVE)),
-    { haltStrategy: 'left' }
-  )
-
-export const dropKeepAlive = <A, E, R>(stream: Stream.Stream<A, E, R>) =>
-  stream.pipe(Stream.filter((item) => item !== KEEP_ALIVE))

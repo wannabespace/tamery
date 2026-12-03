@@ -1,5 +1,3 @@
-import { KeepAlive } from '@tamery/shared/rpc'
-import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
 import { Auth } from '../../../rpc/middleware'
@@ -8,5 +6,5 @@ import { SavedQuery } from './schemas'
 
 export const SavedQueryEvents = Rpc.make('SavedQueryEvents', {
   stream: true,
-  success: Schema.Union([SyncChange(SavedQuery), KeepAlive]),
+  success: SyncChange(SavedQuery),
 }).middleware(Auth)

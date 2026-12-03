@@ -1,14 +1,16 @@
 import { expect, test } from 'bun:test'
 
-import { Cause, Effect, Exit, Layer, Schema } from 'effect'
+import { Cause, Effect, Exit, Layer, Schema, Stream } from 'effect'
 import { HttpRouter } from 'effect/http'
 import { Rpc, RpcGroup, RpcSerialization, RpcServer } from 'effect/rpc'
 
-import { Output } from './rpc'
+import { Output, RPC_MIN_VERSION } from './rpc'
 import { makeRpcClient } from './rpc-client'
 import {
+  heartbeat,
   httpRequestHeaders,
   redactedNdjson,
+  serveRpc,
   UNEXPECTED_DEFECT,
 } from './rpc-server'
 
@@ -35,7 +37,7 @@ const serve = async (
     RpcServer.layerHttp({
       disableFatalDefects: true,
       group: TestRpcs,
-      path: '/rpc',
+      path: '/rpc/',
       protocol: 'http',
     }).pipe(
       Layer.provide([
@@ -100,7 +102,7 @@ test('a defect reaches the client as a constant message, never its text or cause
 
 test('a payload that fails to decode is reported and redacted', async () => {
   const reported = await serve(async (_client, url) => {
-    const response = await fetch(url, {
+    const response = await fetch(`${url}/`, {
       body: `${JSON.stringify({
         _tag: 'Request',
         headers: [],
@@ -117,4 +119,119 @@ test('a payload that fails to decode is reported and redacted', async () => {
   })
   expect(reported).toHaveLength(1)
   expect(reported[0]?.[0]).toBe('typed')
+})
+
+const QuietRpcs = RpcGroup.make(
+  Rpc.make('quiet', {
+    payload: { first: Schema.Boolean },
+    stream: true,
+    success: Schema.String,
+  })
+)
+
+const quiet = ({ first }: { readonly first: boolean }) =>
+  Stream.concat(
+    first ? Stream.make('first') : Stream.empty,
+    Stream.fromEffect(Effect.as(Effect.sleep('9 seconds'), 'done'))
+  )
+
+const serveQuiet = async (
+  withHeartbeat: boolean,
+  run: (url: string) => Promise<void>
+) => {
+  const rpcs = RpcServer.layerHttp({
+    group: QuietRpcs,
+    path: '/rpc/',
+    protocol: 'http',
+  })
+  const handler = HttpRouter.toWebHandler(
+    (withHeartbeat
+      ? rpcs.pipe(Layer.provide(heartbeat('1 second')))
+      : rpcs
+    ).pipe(
+      Layer.provide([
+        QuietRpcs.toLayer({ quiet }),
+        RpcSerialization.layerNdjson,
+      ])
+    ),
+    { disableLogger: true }
+  )
+  const server = Bun.serve({
+    fetch: (request) => handler.handler(request),
+    // WARN(engine): Bun times out in 4 s steps and ignores writes below 5 s, so a shorter timeout proves nothing.
+    idleTimeout: 5,
+    port: 0,
+  })
+  try {
+    await run(`http://localhost:${server.port}/rpc`)
+  } finally {
+    await server.stop(true)
+    await handler.dispose()
+  }
+}
+
+const collect = (url: string, first: boolean) =>
+  Effect.runPromiseExit(
+    Stream.runCollect(makeRpcClient(QuietRpcs, { url }).quiet({ first }))
+  )
+
+test('Bun closes a streamed answer that stays quiet past its idle timeout', async () => {
+  await serveQuiet(false, async (url) => {
+    expect(Exit.isFailure(await collect(url, true))).toBe(true)
+  })
+}, 20_000)
+
+test('heartbeats keep a quiet stream open past the idle timeout, before and after its first value', async () => {
+  await serveQuiet(true, async (url) => {
+    const [before, after] = await Promise.all([
+      collect(url, false),
+      collect(url, true),
+    ])
+    expect(Exit.isSuccess(before) && [...before.value]).toEqual(['done'])
+    expect(Exit.isSuccess(after) && [...after.value]).toEqual(['first', 'done'])
+  })
+}, 20_000)
+
+test('an answer starts before its first value, so a proxy waiting on headers never times out', async () => {
+  await serveQuiet(true, async (url) => {
+    const started = Date.now()
+    const response = await fetch(`${url}/`, {
+      body: `${JSON.stringify({ _tag: 'Request', headers: [], id: '1', payload: { first: false }, tag: 'quiet' })}\n`,
+      headers: { 'content-type': 'application/x-ndjson' },
+      method: 'POST',
+    })
+    expect(Date.now() - started).toBeLessThan(1000)
+    await response.body?.cancel()
+  })
+})
+
+const route = async (headers: Record<string, string>) => {
+  const answer = await serveRpc(
+    new Request('https://server.test/rpc/', { headers, method: 'POST' }),
+    {
+      effect: () => Promise.resolve(new Response('effect')),
+      legacy: () => new Response('legacy'),
+    }
+  )
+  return answer.text()
+}
+
+test('a request without a 1.x version reaches legacy oRPC on the same path', async () => {
+  const headerSets: Record<string, string>[] = [
+    {},
+    { 'x-app-version': '0.99.6' },
+    { 'x-desktop': 'true', 'x-desktop-version': '0.99.6' },
+    { 'x-app-version': 'garbage' },
+  ]
+  for (const headers of headerSets) {
+    // oxlint-disable-next-line eslint/no-await-in-loop -- one request per header set
+    expect(await route(headers)).toBe('legacy')
+  }
+})
+
+test('a 1.x version reaches Effect RPC on the same path', async () => {
+  for (const version of [RPC_MIN_VERSION, '1.0.0-beta.3', '2.3.4']) {
+    // oxlint-disable-next-line eslint/no-await-in-loop -- one request per version
+    expect(await route({ 'x-app-version': version })).toBe('effect')
+  }
 })

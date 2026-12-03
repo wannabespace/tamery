@@ -12,15 +12,14 @@ export const api = makeRpcClient(ApiRpcs, {
     Authorization: bearerToken.get()
       ? `Bearer ${bearerToken.get()}`
       : undefined,
-    ...(window.electron
-      ? {
-          'x-desktop': 'true',
-          'x-desktop-version': await window.electron.versions.app(),
-        }
-      : { 'x-app-version': import.meta.env.VITE_APP_VERSION }),
+    ...(window.electron && {
+      'x-desktop': 'true',
+      'x-desktop-version': await window.electron.versions.app(),
+    }),
   }),
   onFailure: handleError,
   onUpdateRequired: handleUpdateRequired,
   requestInit: { credentials: 'include' },
   url: `${apiUrl}${RPC_PATH}`,
+  version: import.meta.env.VITE_APP_VERSION,
 })
