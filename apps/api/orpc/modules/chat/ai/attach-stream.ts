@@ -1,6 +1,6 @@
 import { AttachChatStream, ChatRpcs } from '~/modules/chat/rpcs'
 import { aiPermissionsMiddleware, legacyCall, orpc } from '~/orpc'
-import { toLegacyStream } from '~/orpc/lib/sync'
+import { legacyStream } from '~/orpc/lib/sync'
 import { requirePermissionMiddleware } from '~/orpc/permissions'
 
 export const attachStream = orpc
@@ -9,5 +9,5 @@ export const attachStream = orpc
   .input(AttachChatStream.payloadSchema)
   .effect(function* attachStreamHandler({ input }) {
     const handler = yield* ChatRpcs.accessHandler('AttachChatStream')
-    return yield* toLegacyStream(handler(input, legacyCall))
+    return yield* legacyStream(handler(input, legacyCall))
   })

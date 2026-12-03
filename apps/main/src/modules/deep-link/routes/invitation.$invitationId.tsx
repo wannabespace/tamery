@@ -17,7 +17,7 @@ const { useParams } = getRouteApi('/invitation/$invitationId')
 
 // WARN(contract): Answering removes the invitation from the list, so a refetch would turn "You joined" into "no longer open".
 const invitationsQueryOptions = queryOptions({
-  queryFn: ({ signal }) => runRpc(api.workspaces.invitations(), { signal }),
+  queryFn: ({ signal }) => runRpc(api.ListWorkspaceInvitations(), { signal }),
   queryKey: ['workspaces', 'invitations'],
   staleTime: 'static',
 })
@@ -28,11 +28,11 @@ const InvitationPage = () => {
   const invitation = invitations.find(({ id }) => id === invitationId)
   const join = useMutation({
     meta: { event: 'workspace_invitation_accepted' },
-    mutationFn: () => runRpc(api.workspaces.acceptInvitation({ invitationId })),
+    mutationFn: () => runRpc(api.AcceptWorkspaceInvitation({ invitationId })),
   })
   const decline = useMutation({
     meta: { event: 'workspace_invitation_declined' },
-    mutationFn: () => runRpc(api.workspaces.rejectInvitation({ invitationId })),
+    mutationFn: () => runRpc(api.RejectWorkspaceInvitation({ invitationId })),
   })
   const pending = join.isPending || decline.isPending
 

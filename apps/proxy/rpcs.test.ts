@@ -6,7 +6,7 @@ import { FILTERS_LIST } from '@tamery/shared/filters'
 import { ShareSavePayload } from '@tamery/shared/share'
 import { Schema } from 'effect'
 
-import { SharesCheckPayload } from './rpcs'
+import { CheckShare } from './rpcs'
 
 test('a filter built apart from the list passes the proxy check exactly when it passes saving', () => {
   const [filter] = FILTERS_LIST
@@ -20,7 +20,7 @@ test('a filter built apart from the list passes the proxy check exactly when it 
   }
   const resourceId = '0195b1a8-7c2e-7000-8000-000000000002'
   expect(() =>
-    Schema.encodeUnknownSync(SharesCheckPayload)({
+    Schema.encodeUnknownSync(CheckShare.payloadSchema)({
       ...view,
       dialect: Dialect.Postgres,
       resourceId,

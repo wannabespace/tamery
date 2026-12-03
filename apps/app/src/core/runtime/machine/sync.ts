@@ -23,13 +23,13 @@ export const createMachinesCollection = () =>
   createCollection(
     persistedCollectionOptions({
       ...syncCollectionOptions<Machine>({
-        events: api.machines.events(),
+        events: api.MachineEvents(),
         getKey: (item) => item.id,
         id: 'machines',
         mutations: {
-          delete: (id) => api.machines.remove({ id }),
+          delete: (id) => api.RemoveMachine({ id }),
         },
-        sync: (rows) => api.machines.sync(rows),
+        sync: (rows) => api.SyncMachines(rows),
       }),
       persistence,
       schemaVersion: PERSISTED_SCHEMA_VERSION,
@@ -40,16 +40,16 @@ export const createConnectionMachinesCollection = () =>
   createCollection(
     persistedCollectionOptions({
       ...syncCollectionOptions<ConnectionMachine>({
-        events: api.connectionMachines.events(),
+        events: api.ConnectionMachineEvents(),
         getKey: (item) => item.id,
         id: 'connection-machines',
         mutations: {
-          delete: (id) => api.connectionMachines.remove({ id }),
-          insert: (value) => api.connectionMachines.create(value),
+          delete: (id) => api.RemoveConnectionMachine({ id }),
+          insert: (value) => api.CreateConnectionMachine(value),
           update: (id, _changes, { machineId }) =>
-            api.connectionMachines.update({ id, machineId }),
+            api.UpdateConnectionMachine({ id, machineId }),
         },
-        sync: (rows) => api.connectionMachines.sync(rows),
+        sync: (rows) => api.SyncConnectionMachines(rows),
       }),
       persistence,
       schemaVersion: PERSISTED_SCHEMA_VERSION,

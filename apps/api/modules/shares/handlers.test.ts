@@ -2,8 +2,9 @@ import { beforeEach, expect, mock, test } from 'bun:test'
 import process from 'node:process'
 
 import { SyncType } from '@tamery/shared/enums/sync-type'
-import { Effect } from 'effect'
+import { Effect, Layer, ManagedRuntime } from 'effect'
 
+import { ApiConfig } from '~/platform/config'
 import { Db } from '~/platform/db'
 import { CurrentSession } from '~/rpc/context'
 
@@ -38,8 +39,30 @@ Object.assign(process.env, {
   ENCRYPTION_SECRET: 'test-encryption-secret-of-32-chars',
   USER_KEY_SECRET: 'test-user-key-secret-of-32-chars',
 })
-const { resolveConnectionString } = await import('./proxy')
+const { sharesHandlers } = await import('./handlers')
+const { SharesRpcs } = await import('./rpcs')
+const { ShareAccess } = await import('./access')
+const { Shares } = await import('./shares')
 const { EncryptionKeys } = await import('~/modules/workspaces')
+
+const runtime = ManagedRuntime.make(
+  sharesHandlers.pipe(
+    Layer.provide(
+      Layer.mergeAll(
+        Layer.succeed(ApiConfig, {} as never),
+        Layer.succeed(ShareAccess, {} as never),
+        Layer.succeed(Shares, {} as never),
+        Layer.succeed(EncryptionKeys, {
+          decrypt: () => Effect.succeed(stored.connectionString),
+        } as never),
+        Layer.succeed(Db, db as never)
+      )
+    )
+  )
+)
+const resolveConnectionString = await runtime.runPromise(
+  SharesRpcs.accessHandler('ResolveConnectionString')
+)
 
 const BY_RESOURCE = { resourceId: 'resource' }
 
@@ -48,16 +71,9 @@ const resolve = (
     | { resourceId: string }
     | { connectionId: string; withUserId?: true } = BY_RESOURCE
 ) =>
-  Effect.runPromise(
-    resolveConnectionString(input).pipe(
-      Effect.provideService(CurrentSession, { user: { id: 'user' } } as never),
-      Effect.provideService(EncryptionKeys, {
-        decrypt: () => Effect.succeed(stored.connectionString),
-      } as never),
-      Effect.provideService(Db, {
-        ...db,
-        transaction: (run: () => unknown) => run(),
-      } as never)
+  runtime.runPromise(
+    resolveConnectionString(input, {} as never).pipe(
+      Effect.provideService(CurrentSession, { user: { id: 'user' } } as never)
     )
   )
 

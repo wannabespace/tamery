@@ -16,7 +16,7 @@ type Handler<P, A> = Effect.Effect<
   Services
 >
 
-export const toLegacyStream = <A, E, R>(
+export const legacyStream = <A, E, R>(
   result:
     | Stream.Stream<A, E, R>
     | Effect.Effect<Queue.Dequeue<A, E | Cause.Done>, E, R>
@@ -46,5 +46,5 @@ export const createEventsEndpoint = <A, E>(
   >
 ) =>
   orpc.use(authMiddleware).effect(function* eventsHandler() {
-    return yield* toLegacyStream((yield* handler)(undefined, legacyCall))
+    return yield* legacyStream((yield* handler)(undefined, legacyCall))
   })

@@ -88,7 +88,7 @@ const ShareFilterRef = Schema.Struct({ operator: Schema.String }).pipe(
   )
 )
 
-/** WARN(security): One schema for the proxy's check and `shares.save`, so a view that passes one passes the other. */
+/** WARN(security): One schema for the proxy's check and `SaveShare`, so a view that passes one passes the other. */
 export const ShareViewFields = {
   columnTypes: Schema.mutable(
     Schema.Array(Schema.Struct({ id: Schema.String, type: Schema.String }))

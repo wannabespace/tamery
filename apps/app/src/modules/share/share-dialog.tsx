@@ -38,7 +38,7 @@ const ShareDialogBody = ({
   const [linkId, setLinkId] = useState<string | null>(
     () => shares.find((entry) => sameShareView(entry.view, view))?.id ?? null
   )
-  const saving = useIsMutating({ mutationKey: rpc.shares.save.key() }) > 0
+  const saving = useIsMutating({ mutationKey: rpc.SaveShare.key() }) > 0
   const share = shares.find(({ id }) => id === linkId) ?? null
   const linkItems = [
     ...shares.map(({ id, name }) => ({ label: name, value: id })),

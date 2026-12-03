@@ -1,4 +1,6 @@
-import { events as handler } from '~/modules/machines/routers/machines/events'
+import { MachinesRpcs } from '~/modules/machines/rpcs'
 import { createEventsEndpoint } from '~/orpc/lib/sync'
 
-export const events = createEventsEndpoint(handler)
+export const events = createEventsEndpoint(
+  MachinesRpcs.accessHandler('MachineEvents')
+)

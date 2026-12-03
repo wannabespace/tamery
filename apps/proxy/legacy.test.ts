@@ -1,4 +1,4 @@
-import { expect, mock, test } from 'bun:test'
+import { expect, mock, spyOn, test } from 'bun:test'
 
 import { queryLayer } from '@tamery/connection/queries/executors'
 import { ShareLocked, WrongSharePassword } from '@tamery/shared/errors/shares'
@@ -60,4 +60,18 @@ test('a share failure answers the defined code old share sites read', async () =
       },
     },
   })
+})
+
+test('a query on an old path takes its dialect from the path', async () => {
+  const getSession = spyOn(globalThis, 'fetch').mockResolvedValue(
+    Response.json(null)
+  )
+  try {
+    expect(
+      await call('query/postgres/transactionStatus', { txId: 'tx' })
+    ).toMatchObject({ body: { json: { code: 'UNAUTHORIZED' } }, status: 401 })
+    expect(getSession).toHaveBeenCalledTimes(1)
+  } finally {
+    getSession.mockRestore()
+  }
 })

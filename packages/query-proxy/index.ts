@@ -7,9 +7,20 @@ import { Executor, toQueryFailure } from '@tamery/connection/queries/executor'
 import type { Dialect } from '@tamery/shared/enums/connection-type'
 import { redactSecrets } from '@tamery/shared/sanitize-log'
 import { Effect, Schema } from 'effect'
+import type { Rpc } from 'effect/rpc'
 
 import { DriverFailed } from './errors'
-import type { ConnectionInput, QueryPayloads } from './rpcs'
+import type {
+  BeginTransaction,
+  CancelQuery,
+  CommitTransaction,
+  ConnectionInput,
+  ExecuteQuery,
+  ExecuteTransactionQuery,
+  GetTransactionStatus,
+  OpenSession,
+  RollbackTransaction,
+} from './rpcs'
 
 export type { ConnectionInput } from './rpcs'
 export { DriverFailed } from './errors'
@@ -22,9 +33,6 @@ export interface QueryResolvers<E, R> {
   ) => Effect.Effect<{ connectionString: string; ownerId: string }, E, R>
   owner: Effect.Effect<string, E, R>
 }
-
-type Payload<Method extends keyof typeof QueryPayloads> =
-  (typeof QueryPayloads)[Method]['Type'] & { readonly dialect: Dialect }
 
 const getScopedQueryId = (ownerId: string, queryId: string) =>
   createHash('sha256')
@@ -55,24 +63,22 @@ const answer = <A>(
   )
 
 export const queryHandlers = <E, R>(resolve: QueryResolvers<E, R>) => ({
-  BeginTransaction: Effect.fn(function* beginTransaction({
-    dialect,
-    ...input
-  }: Payload<'beginTransaction'>) {
-    const connection = yield* resolve.connection(input, dialect)
-    return yield* answer(dialect, (executor) =>
+  BeginTransaction: Effect.fn(function* beginTransaction(
+    input: Rpc.Payload<typeof BeginTransaction>
+  ) {
+    const connection = yield* resolve.connection(input, input.dialect)
+    return yield* answer(input.dialect, (executor) =>
       executor.beginTransaction({ ...input, ...connection })
     )
   }),
-  CancelQuery: Effect.fn(function* cancel({
-    dialect,
-    ...input
-  }: Payload<'cancel'>) {
+  CancelQuery: Effect.fn(function* cancel(
+    input: Rpc.Payload<typeof CancelQuery>
+  ) {
     const { connectionString, ownerId } = yield* resolve.connection(
       input,
-      dialect
+      input.dialect
     )
-    return yield* answer(dialect, (executor) =>
+    return yield* answer(input.dialect, (executor) =>
       executor.cancel({
         connectionString,
         queryId: getScopedQueryId(ownerId, input.queryId),
@@ -82,21 +88,20 @@ export const queryHandlers = <E, R>(resolve: QueryResolvers<E, R>) => ({
   CommitTransaction: Effect.fn(function* commitTransaction({
     dialect,
     txId,
-  }: Payload<'commitTransaction'>) {
+  }: Rpc.Payload<typeof CommitTransaction>) {
     const ownerId = yield* resolve.owner
     return yield* answer(dialect, (executor) =>
       executor.commitTransaction({ ownerId, txId })
     )
   }),
-  ExecuteQuery: Effect.fn(function* execute({
-    dialect,
-    ...input
-  }: Payload<'execute'>) {
+  ExecuteQuery: Effect.fn(function* execute(
+    input: Rpc.Payload<typeof ExecuteQuery>
+  ) {
     const { connectionString, ownerId } = yield* resolve.connection(
       input,
-      dialect
+      input.dialect
     )
-    return yield* answer(dialect, (executor) =>
+    return yield* answer(input.dialect, (executor) =>
       executor.execute({
         ...input,
         connectionString,
@@ -110,7 +115,7 @@ export const queryHandlers = <E, R>(resolve: QueryResolvers<E, R>) => ({
   ExecuteTransactionQuery: Effect.fn(function* executeTransaction({
     dialect,
     ...input
-  }: Payload<'executeTransaction'>) {
+  }: Rpc.Payload<typeof ExecuteTransactionQuery>) {
     const ownerId = yield* resolve.owner
     return yield* answer(dialect, (executor) =>
       executor.executeTransaction({
@@ -126,25 +131,24 @@ export const queryHandlers = <E, R>(resolve: QueryResolvers<E, R>) => ({
   GetTransactionStatus: Effect.fn(function* transactionStatus({
     dialect,
     txId,
-  }: Payload<'transactionStatus'>) {
+  }: Rpc.Payload<typeof GetTransactionStatus>) {
     const ownerId = yield* resolve.owner
     return yield* answer(dialect, (executor) =>
       executor.transactionStatus({ ownerId, txId })
     )
   }),
-  OpenSession: Effect.fn(function* openSession({
-    dialect,
-    ...input
-  }: Payload<'openSession'>) {
-    const connection = yield* resolve.connection(input, dialect)
-    return yield* answer(dialect, (executor) =>
+  OpenSession: Effect.fn(function* openSession(
+    input: Rpc.Payload<typeof OpenSession>
+  ) {
+    const connection = yield* resolve.connection(input, input.dialect)
+    return yield* answer(input.dialect, (executor) =>
       executor.openSession(connection)
     )
   }),
   RollbackTransaction: Effect.fn(function* rollbackTransaction({
     dialect,
     txId,
-  }: Payload<'rollbackTransaction'>) {
+  }: Rpc.Payload<typeof RollbackTransaction>) {
     const ownerId = yield* resolve.owner
     return yield* answer(dialect, (executor) =>
       executor.rollbackTransaction({ ownerId, txId })

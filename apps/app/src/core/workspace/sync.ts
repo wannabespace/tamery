@@ -19,10 +19,10 @@ export const createWorkspacesCollection = () =>
   createCollection(
     persistedCollectionOptions({
       ...syncCollectionOptions<Workspace>({
-        events: api.workspaces.events(),
+        events: api.WorkspaceEvents(),
         getKey: (item) => item.id,
         id: 'workspaces',
-        sync: (rows) => api.workspaces.sync(rows),
+        sync: (rows) => api.SyncWorkspaces(rows),
       }),
       persistence,
       schemaVersion: PERSISTED_SCHEMA_VERSION,

@@ -7,7 +7,7 @@ import {
   orpc,
   paidAiMiddleware,
 } from '~/orpc'
-import { toLegacyStream } from '~/orpc/lib/sync'
+import { legacyStream } from '~/orpc/lib/sync'
 import { requirePermissionMiddleware } from '~/orpc/permissions'
 import { Payer } from '~/rpc/context'
 
@@ -18,7 +18,7 @@ export const stream = orpc
   .use(paidAiMiddleware)
   .effect(function* streamHandler({ context, input }) {
     const handler = yield* ChatRpcs.accessHandler('StreamChat')
-    return yield* toLegacyStream(handler(input, legacyCall)).pipe(
+    return yield* legacyStream(handler(input, legacyCall)).pipe(
       Effect.provideService(Payer, context.payer)
     )
   })

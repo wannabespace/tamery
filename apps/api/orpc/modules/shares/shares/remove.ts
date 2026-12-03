@@ -1,12 +1,10 @@
-import { Schema } from 'effect'
-
-import { Shares } from '~/modules/shares/shares'
-import { authMiddleware, orpc } from '~/orpc'
+import { RemoveShare, SharesRpcs } from '~/modules/shares/rpcs'
+import { authMiddleware, legacyCall, orpc } from '~/orpc'
 
 export const remove = orpc
   .use(authMiddleware)
-  .input(Schema.Struct({ id: Schema.String.check(Schema.isUUID()) }))
-  .effect(function* removeHandler({ context, input }) {
-    const shares = yield* Shares
-    yield* shares.remove(context.user.id, input.id)
+  .input(RemoveShare.payloadSchema)
+  .effect(function* removeHandler({ input }) {
+    const handler = yield* SharesRpcs.accessHandler('RemoveShare')
+    return yield* handler(input, legacyCall)
   })

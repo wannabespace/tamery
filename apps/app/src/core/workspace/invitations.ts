@@ -6,7 +6,7 @@ import { rpc } from '~/lib/rpc'
 export const openedInvitationId = createStore<string | null>(null)
 
 export const useInvitations = () => {
-  const { data = [] } = useQuery(rpc.workspaces.invitations.queryOptions())
+  const { data = [] } = useQuery(rpc.ListWorkspaceInvitations.queryOptions())
 
   return data
 }

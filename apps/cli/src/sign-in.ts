@@ -39,7 +39,7 @@ const signIn = Effect.gen(function* signIn() {
   ])
 
   // WARN(race): The confirm page refuses a challenge no device listens for, so the browser opens only once this one does.
-  const listen = api.rpc.account.challenge.listen({ codeChallenge })
+  const listen = api.rpc.ListenSignInChallenge({ codeChallenge })
   const [, events] = yield* Stream.peel(
     listen,
     Sink.head<Stream.Success<typeof listen>>()
@@ -58,7 +58,7 @@ const signIn = Effect.gen(function* signIn() {
       Stream.takeUntil((event) => event.ready),
       Stream.runDrain
     )
-    const { token } = yield* api.rpc.account.challenge.exchange({
+    const { token } = yield* api.rpc.ExchangeSignInChallenge({
       codeChallenge,
       verifier,
     })

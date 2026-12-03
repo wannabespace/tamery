@@ -1,17 +1,10 @@
-import { Schema } from 'effect'
-
-import { Machines } from '~/modules/machines/machines'
-import { authMiddleware, orpc } from '~/orpc'
-
-import { publisher } from './events'
+import { MachinesRpcs, RemoveMachine } from '~/modules/machines/rpcs'
+import { authMiddleware, legacyCall, orpc } from '~/orpc'
 
 export const remove = orpc
   .use(authMiddleware)
-  .input(Schema.Struct({ id: Schema.String.check(Schema.isUUID(7)) }))
-  .effect(function* removeHandler({ context, input: { id } }) {
-    const machines = yield* Machines
-    yield* machines.remove(context.user.id, id)
-
-    const events = yield* publisher
-    events.publish(context.user.id, { key: id, type: 'delete' })
+  .input(RemoveMachine.payloadSchema)
+  .effect(function* removeHandler({ input }) {
+    const handler = yield* MachinesRpcs.accessHandler('RemoveMachine')
+    return yield* handler(input, legacyCall)
   })

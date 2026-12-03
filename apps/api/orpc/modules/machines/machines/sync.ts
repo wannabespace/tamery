@@ -1,4 +1,4 @@
-import { sync as handler } from '~/modules/machines/routers/machines/sync'
+import { MachinesRpcs } from '~/modules/machines/rpcs'
 import { createSync } from '~/orpc/lib/sync'
 
-export const sync = createSync(handler)
+export const sync = createSync(MachinesRpcs.accessHandler('SyncMachines'))

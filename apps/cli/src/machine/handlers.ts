@@ -147,12 +147,12 @@ export const machineHandlers = MachineRpcs.toLayer(
           }
           const origin = machine.origin(headers.host)
           const isUsersBrowser = yield* Effect.result(
-            api.rpc.account.machine
-              .verify({ nonce: input.browserNonce, origin })
+            api.rpc
+              .VerifyMachineAttestation({ nonce: input.browserNonce, origin })
               .pipe(
                 Effect.tap((verified) =>
                   verified
-                    ? api.rpc.account.machine.attest({
+                    ? api.rpc.AttestMachine({
                         nonce: input.nonce,
                         origin,
                       })
