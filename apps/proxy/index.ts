@@ -3,6 +3,7 @@ import process from 'node:process'
 import { forwarding } from '@tamery/connection/forwarding'
 import { queryLayer } from '@tamery/connection/queries/executors'
 import { ORIGINS } from '@tamery/shared/origins'
+import { RPC_PATH } from '@tamery/shared/ports'
 import { isCurrentProtocol, updateRequired } from '@tamery/shared/rpc-server'
 import { jsonLogger } from '@tamery/shared/sanitize-log'
 import { Layer, Logger, ManagedRuntime } from 'effect'
@@ -37,7 +38,7 @@ const app = new Hono()
     })
   )
   .get('/', (c) => c.redirect(env.MAIN_URL))
-  .post('/rpc', (c) =>
+  .post(RPC_PATH, (c) =>
     isCurrentProtocol(c.req.raw) ? rpc.handler(c.req.raw) : updateRequired()
   )
   .all('/rpc/*', updateRequired)

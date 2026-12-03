@@ -1,5 +1,6 @@
 import { ProxyRpcs } from '@tamery/proxy/rpcs'
 import { PROXY_ERROR_MESSAGE } from '@tamery/shared/constants'
+import { RPC_PATH } from '@tamery/shared/ports'
 import { makeRpcClient } from '@tamery/shared/rpc-client'
 import { Effect, Predicate } from 'effect'
 import type { RpcClientError } from 'effect/rpc'
@@ -17,7 +18,7 @@ export const proxy = makeRpcClient(ProxyRpcs, {
   onUpdateRequired: handleUpdateRequired,
   // WARN(security): The proxy refuses a cookie from any page but the web app's; the desktop's `file:` page signs in by bearer alone.
   requestInit: { credentials: window.electron ? 'omit' : 'include' },
-  url: `${proxyUrl}/rpc`,
+  url: `${proxyUrl}${RPC_PATH}`,
 })
 
 const isClientError = (

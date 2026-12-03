@@ -5,7 +5,7 @@ export const PORTS = {
 } as const
 
 /** WARN(contract): Not in `./machine`, whose zod schemas would load into the desktop main process at startup. */
-export const MACHINE_RPC_PATH = '/rpc'
+export const RPC_PATH = '/rpc/v2'
 
 /** WARN(security): A website rebinding its own domain to 127.0.0.1 arrives with its own Host. */
 export const LOOPBACK_HOST = /^(?:127\.0\.0\.1|localhost)(?::\d+)?$/u

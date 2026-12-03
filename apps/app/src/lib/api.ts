@@ -1,4 +1,5 @@
 import { ApiRpcs } from '@tamery/api/rpcs'
+import { RPC_PATH } from '@tamery/shared/ports'
 import { makeRpcClient } from '@tamery/shared/rpc-client'
 
 import { handleError, handleUpdateRequired } from '~/utils/error'
@@ -21,5 +22,5 @@ export const api = makeRpcClient(ApiRpcs, {
   onFailure: handleError,
   onUpdateRequired: handleUpdateRequired,
   requestInit: { credentials: 'include' },
-  url: `${apiUrl}/rpc`,
+  url: `${apiUrl}${RPC_PATH}`,
 })

@@ -1,7 +1,7 @@
 import { log } from '@clack/prompts'
 import type { QueryServices } from '@tamery/connection/queries/executors'
 import { InternalError, Unauthorized } from '@tamery/shared/errors/http'
-import { LOOPBACK_HOST, MACHINE_RPC_PATH } from '@tamery/shared/ports'
+import { LOOPBACK_HOST, RPC_PATH } from '@tamery/shared/ports'
 import { RPC_PROTOCOL_HEADER } from '@tamery/shared/rpc'
 import { httpRequestHeaders, updateRequired } from '@tamery/shared/rpc-server'
 import { redactSecrets } from '@tamery/shared/sanitize-log'
@@ -90,7 +90,7 @@ export const serveMachine = Effect.fn(function* serveMachine({
   const { dispose, handler } = HttpRouter.toWebHandler(
     RpcServer.layerHttp({
       group: MachineRpcs,
-      path: MACHINE_RPC_PATH,
+      path: RPC_PATH,
       protocol: 'http',
     }).pipe(
       Layer.provide([
@@ -143,11 +143,11 @@ export const serveMachine = Effect.fn(function* serveMachine({
           status: 204,
         })
       }
-      const answer = new URL(request.url).pathname.startsWith(
-        `${MACHINE_RPC_PATH}/`
-      )
-        ? updateRequired()
-        : await handler(request)
+      const { pathname } = new URL(request.url)
+      const answer =
+        pathname !== RPC_PATH && pathname.startsWith('/rpc/')
+          ? updateRequired()
+          : await handler(request)
       for (const [name, value] of Object.entries(cors)) {
         answer.headers.set(name, value)
       }

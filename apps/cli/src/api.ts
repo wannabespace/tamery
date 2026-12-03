@@ -1,5 +1,6 @@
 import { log } from '@clack/prompts'
 import { ApiRpcs } from '@tamery/api/rpcs'
+import { RPC_PATH } from '@tamery/shared/ports'
 import { UPDATE_REQUIRED_MESSAGE } from '@tamery/shared/rpc'
 import type { RpcTree } from '@tamery/shared/rpc-client'
 import { makeRpcClient } from '@tamery/shared/rpc-client'
@@ -51,7 +52,7 @@ const make = Effect.gen(function* makeApi() {
         return account ? authorization(account.token) : {}
       },
       onUpdateRequired: () => log.error(UPDATE_REQUIRED_MESSAGE),
-      url: `${env.API_URL}/rpc`,
+      url: `${env.API_URL}${RPC_PATH}`,
     }),
     signOut: (token: string) =>
       Effect.tryPromise(() =>

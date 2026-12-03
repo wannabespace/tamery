@@ -1,6 +1,7 @@
 import process from 'node:process'
 
 import { isDevelopmentOrigin, ORIGINS } from '@tamery/shared/origins'
+import { RPC_PATH } from '@tamery/shared/ports'
 import { isCurrentProtocol, updateRequired } from '@tamery/shared/rpc-server'
 import { sanitizeLogData } from '@tamery/shared/sanitize-log'
 import { Context, Effect } from 'effect'
@@ -10,6 +11,7 @@ import { cors } from 'hono/cors'
 import { handleAuth } from '~/lib/auth'
 import { Emails } from '~/lib/resend'
 import { shutdown } from '~/lib/shutdown'
+import { handleLegacyRpc } from '~/orpc/handler'
 import { BackgroundWork } from '~/platform/background'
 import { ApiConfig } from '~/platform/config'
 import { attachmentsRouter } from '~/routers/attachments'
@@ -49,7 +51,7 @@ const app = new Hono<{
     const { status } = c.res
     const { method } = c.req
     const path = new URL(c.req.url).pathname
-    if (path === '/rpc' && status === 200) {
+    if (path === RPC_PATH && status === 200) {
       return
     }
     const userAgent = c.req.header('User-Agent')
@@ -104,7 +106,7 @@ const app = new Hono<{
     return handleAuth(req)
   })
   .route('/rpc/webhooks', webhooksRouter)
-  .post('/rpc', async (c) => {
+  .use('/rpc/*', async (c, next) => {
     const origin = c.req.header('origin')
     if (
       origin &&
@@ -115,11 +117,12 @@ const app = new Hono<{
       return c.text('Forbidden', 403)
     }
 
-    return isCurrentProtocol(c.req.raw)
-      ? await rpc.handler(c.req.raw)
-      : updateRequired()
+    await next()
   })
-  .all('/rpc/*', updateRequired)
+  .post(RPC_PATH, (c) =>
+    isCurrentProtocol(c.req.raw) ? rpc.handler(c.req.raw) : updateRequired()
+  )
+  .all('/rpc/*', handleLegacyRpc)
   .route('/attachments', attachmentsRouter)
   .route('/health', healthRouter)
   .route('/mcp-servers', mcpServersRouter)

@@ -1,4 +1,5 @@
 import type { QueryServices } from '@tamery/connection/queries/executors'
+import { RPC_PATH } from '@tamery/shared/ports'
 import type { Context } from 'effect'
 import { Layer } from 'effect'
 import { HttpRouter } from 'effect/http'
@@ -18,7 +19,7 @@ export const makeRpcHandler = (
       group: ProxyRpcs,
       // WARN(contract): A fatal defect fails every call in the batch as `RpcClientError`, which the app reads as the proxy being unreachable.
       disableFatalDefects: true,
-      path: '/rpc',
+      path: RPC_PATH,
       protocol: 'http',
     }).pipe(
       Layer.provide([proxyHandlers, middlewareLayer, rpcSerialization]),

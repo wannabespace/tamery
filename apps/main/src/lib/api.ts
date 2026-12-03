@@ -1,4 +1,5 @@
 import { ApiRpcs } from '@tamery/api/rpcs'
+import { RPC_PATH } from '@tamery/shared/ports'
 import { makeRpcClient, runRpc } from '@tamery/shared/rpc-client'
 import { queryOptions } from '@tanstack/react-query'
 import { createIsomorphicFn } from '@tanstack/react-start'
@@ -11,7 +12,7 @@ const getHeaders = createIsomorphicFn()
 export const api = makeRpcClient(ApiRpcs, {
   headers: getHeaders,
   requestInit: { credentials: 'include' },
-  url: `${import.meta.env.VITE_PUBLIC_API_URL}/rpc`,
+  url: `${import.meta.env.VITE_PUBLIC_API_URL}${RPC_PATH}`,
 })
 
 export const releasesQueryOptions = queryOptions({

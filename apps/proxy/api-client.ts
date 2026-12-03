@@ -1,5 +1,6 @@
 import { ApiRpcs } from '@tamery/api/rpcs'
 import { Unauthorized } from '@tamery/shared/errors/http'
+import { RPC_PATH } from '@tamery/shared/ports'
 import { CallHeaders, makeRpcClient } from '@tamery/shared/rpc-client'
 import { Context, Effect, Layer, Schema } from 'effect'
 
@@ -19,7 +20,7 @@ const make = Effect.sync(() => {
     headers: () => ({ 'x-proxy-token': env.PROXY_SHARED_SECRET }),
     // WARN(security): A redirect would carry `x-proxy-token` to wherever it points.
     requestInit: { redirect: 'error' },
-    url: `${env.API_URL}/rpc`,
+    url: `${env.API_URL}${RPC_PATH}`,
   })
 
   return {

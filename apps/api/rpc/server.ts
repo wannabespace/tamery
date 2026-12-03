@@ -1,3 +1,4 @@
+import { RPC_PATH } from '@tamery/shared/ports'
 import { Layer } from 'effect'
 import { HttpRouter } from 'effect/http'
 import { RpcServer } from 'effect/rpc'
@@ -13,7 +14,7 @@ export const rpc = HttpRouter.toWebHandler(
     // WARN(contract): A fatal defect fails every call in the batch as `RpcClientError`, which clients read as the API being unreachable.
     disableFatalDefects: true,
     group: ApiRpcs,
-    path: '/rpc',
+    path: RPC_PATH,
     protocol: 'http',
   }).pipe(
     Layer.provide([handlersLayer, middlewareLayer, rpcSerialization]),

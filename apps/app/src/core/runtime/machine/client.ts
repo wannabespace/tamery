@@ -1,5 +1,5 @@
 import { MachineRpcs } from '@tamery/cli/src/machine/rpcs'
-import { LOOPBACK_HOST, MACHINE_RPC_PATH } from '@tamery/shared/ports'
+import { LOOPBACK_HOST, RPC_PATH } from '@tamery/shared/ports'
 import type { RpcTree } from '@tamery/shared/rpc-client'
 import { makeRpcClient } from '@tamery/shared/rpc-client'
 import { Effect } from 'effect'
@@ -76,7 +76,7 @@ export const createMachineClient = (
   const client = makeRpcClient(MachineRpcs, {
     headers: () => (secret ? { Authorization: `Bearer ${secret}` } : {}),
     requestInit,
-    url: `${url}${MACHINE_RPC_PATH}`,
+    url: `${url}${RPC_PATH}`,
   })
   const throughMain =
     machineFetch &&
