@@ -119,7 +119,8 @@ test('only the query owner can cancel a running query', async () => {
     'owner-a'
   )
   const running = owner(
-    caller['query.postgres.executeTransaction']({
+    caller.ExecuteTransactionQuery({
+      dialect: Dialect.Postgres,
       query: 'SELECT 1',
       queryId,
       txId,
@@ -129,9 +130,9 @@ test('only the query owner can cancel a running query', async () => {
   try {
     await Promise.race([started.promise, running])
     const input = { connectionString, queryId }
-    await otherUser(caller['query.postgres.cancel'](input))
+    await otherUser(caller.CancelQuery({ ...input, dialect: Dialect.Postgres }))
     expect(cancel).not.toHaveBeenCalled()
-    await owner(caller['query.postgres.cancel'](input))
+    await owner(caller.CancelQuery({ ...input, dialect: Dialect.Postgres }))
     expect(cancel).toHaveBeenCalledTimes(1)
   } finally {
     finished.resolve(null)
@@ -149,17 +150,23 @@ test('cloud transactions ignore a forged client owner for execute, commit and ro
     ownerId: 'attacker',
   }
   const { txId } = await as('owner')(
-    handlers['query.clickhouse.beginTransaction'](beginInput)
+    handlers.BeginTransaction({ ...beginInput, dialect: Dialect.ClickHouse })
   )
   const forged = { ownerId: 'owner', query: 'SELECT 1', txId, values: [] }
   const attacker = as('attacker')
   await expect(
-    attacker(handlers['query.postgres.executeTransaction'](forged))
+    attacker(
+      handlers.ExecuteTransactionQuery({ ...forged, dialect: Dialect.Postgres })
+    )
   ).rejects.toThrow('no longer open')
   await expect(
-    attacker(handlers['query.postgres.commitTransaction'](forged))
+    attacker(
+      handlers.CommitTransaction({ ...forged, dialect: Dialect.Postgres })
+    )
   ).rejects.toThrow('no longer open')
-  await attacker(handlers['query.postgres.rollbackTransaction'](forged))
+  await attacker(
+    handlers.RollbackTransaction({ ...forged, dialect: Dialect.Postgres })
+  )
   await expect(
     transactionQueries.executeTransaction({
       ownerId: 'attacker',
@@ -170,7 +177,9 @@ test('cloud transactions ignore a forged client owner for execute, commit and ro
   ).rejects.toThrow('no longer open')
   await transactionQueries.rollbackTransaction({ ownerId: 'owner', txId })
   await expect(
-    as('owner')(handlers['query.postgres.commitTransaction'](forged))
+    as('owner')(
+      handlers.CommitTransaction({ ...forged, dialect: Dialect.Postgres })
+    )
   ).rejects.toThrow('no longer open')
 })
 
@@ -198,7 +207,8 @@ test('a disconnect cancels a running statement on the server and frees its conne
         'owner',
         signal
       )(
-        postgres['query.postgres.execute']({
+        postgres.ExecuteQuery({
+          dialect: Dialect.Postgres,
           connectionString: DATABASE_URL,
           query: sleep,
           queryId: 'gone',
@@ -207,7 +217,8 @@ test('a disconnect cancels a running statement on the server and frees its conne
     )
   ).rejects.toThrow('interrupted')
   const { result } = await as('owner')(
-    postgres['query.postgres.execute']({
+    postgres.ExecuteQuery({
+      dialect: Dialect.Postgres,
       connectionString: DATABASE_URL,
       query: 'select count(*)::int from pg_stat_activity where query = $1',
       values: [sleep],
@@ -225,7 +236,8 @@ test('a disconnect without a query id lets the statement finish before its conne
         'owner',
         signal
       )(
-        postgres['query.postgres.execute']({
+        postgres.ExecuteQuery({
+          dialect: Dialect.Postgres,
           connectionString: DATABASE_URL,
           query: 'select pg_sleep(2)',
         })
@@ -234,7 +246,8 @@ test('a disconnect without a query id lets the statement finish before its conne
   ).rejects.toThrow('interrupted')
   expect(performance.now() - started).toBeGreaterThanOrEqual(2000)
   const { result } = await as('owner')(
-    postgres['query.postgres.execute']({
+    postgres.ExecuteQuery({
+      dialect: Dialect.Postgres,
       connectionString: DATABASE_URL,
       query: 'select 1',
     })
@@ -245,7 +258,8 @@ test('a disconnect without a query id lets the statement finish before its conne
 test('a disconnect leaves a statement in a transaction running and the transaction usable', async () => {
   const owner = as('owner')
   const { txId } = await owner(
-    postgres['query.postgres.beginTransaction']({
+    postgres.BeginTransaction({
+      dialect: Dialect.Postgres,
       connectionString: DATABASE_URL,
     })
   )
@@ -256,7 +270,8 @@ test('a disconnect leaves a statement in a transaction running and the transacti
           'owner',
           signal
         )(
-          postgres['query.postgres.executeTransaction']({
+          postgres.ExecuteTransactionQuery({
+            dialect: Dialect.Postgres,
             query:
               'create temp table survived as select 1 as kept from pg_sleep(1)',
             queryId: 'kept',
@@ -267,10 +282,13 @@ test('a disconnect leaves a statement in a transaction running and the transacti
       )
     ).rejects.toThrow('interrupted')
     expect(
-      await owner(postgres['query.postgres.transactionStatus']({ txId }))
+      await owner(
+        postgres.GetTransactionStatus({ dialect: Dialect.Postgres, txId })
+      )
     ).toBe('open')
     const { result } = await owner(
-      postgres['query.postgres.executeTransaction']({
+      postgres.ExecuteTransactionQuery({
+        dialect: Dialect.Postgres,
         query: 'select count(*)::int from survived',
         txId,
         values: [],
@@ -278,20 +296,24 @@ test('a disconnect leaves a statement in a transaction running and the transacti
     )
     expect(result[0]?.rows).toStrictEqual([[1]])
   } finally {
-    await owner(postgres['query.postgres.rollbackTransaction']({ txId }))
+    await owner(
+      postgres.RollbackTransaction({ dialect: Dialect.Postgres, txId })
+    )
   }
 }, 20_000)
 
 test('an explicit cancel still stops a statement in a transaction', async () => {
   const owner = as('owner')
   const { txId } = await owner(
-    postgres['query.postgres.beginTransaction']({
+    postgres.BeginTransaction({
+      dialect: Dialect.Postgres,
       connectionString: DATABASE_URL,
     })
   )
   try {
     const running = owner(
-      postgres['query.postgres.executeTransaction']({
+      postgres.ExecuteTransactionQuery({
+        dialect: Dialect.Postgres,
         query: 'select pg_sleep(30)',
         queryId: 'stop',
         txId,
@@ -300,7 +322,8 @@ test('an explicit cancel still stops a statement in a transaction', async () => 
     )
     await Bun.sleep(500)
     await owner(
-      postgres['query.postgres.cancel']({
+      postgres.CancelQuery({
+        dialect: Dialect.Postgres,
         connectionString: DATABASE_URL,
         queryId: 'stop',
       })
@@ -309,9 +332,13 @@ test('an explicit cancel still stops a statement in a transaction', async () => 
       'Canceling statement due to user request'
     )
     expect(
-      await owner(postgres['query.postgres.transactionStatus']({ txId }))
+      await owner(
+        postgres.GetTransactionStatus({ dialect: Dialect.Postgres, txId })
+      )
     ).toBe('failed')
   } finally {
-    await owner(postgres['query.postgres.rollbackTransaction']({ txId }))
+    await owner(
+      postgres.RollbackTransaction({ dialect: Dialect.Postgres, txId })
+    )
   }
 }, 20_000)

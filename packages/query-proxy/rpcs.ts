@@ -1,6 +1,6 @@
 import { Dialect } from '@tamery/shared/enums/connection-type'
 import { OutputValues } from '@tamery/shared/rpc'
-import { Schema } from 'effect'
+import { Schema, Struct, Tuple } from 'effect'
 import { Rpc, RpcGroup } from 'effect/rpc'
 
 import { DriverFailed } from './errors'
@@ -64,61 +64,45 @@ const QueryExecuteResult = Schema.Struct({
   ),
 })
 
-const dialectRpcs = <D extends Dialect, Error extends Schema.Top>(
-  dialect: D,
-  error: Error
-) =>
-  [
-    Rpc.make(`query.${dialect}.beginTransaction`, {
-      error,
-      payload: QueryPayloads.beginTransaction,
-      success: Transaction,
-    }),
-    Rpc.make(`query.${dialect}.cancel`, {
-      error,
-      payload: QueryPayloads.cancel,
-    }),
-    Rpc.make(`query.${dialect}.commitTransaction`, {
-      error,
-      payload: QueryPayloads.commitTransaction,
-    }),
-    Rpc.make(`query.${dialect}.execute`, {
-      error,
-      payload: QueryPayloads.execute,
-      success: QueryExecuteResult,
-    }),
-    Rpc.make(`query.${dialect}.executeTransaction`, {
-      error,
-      payload: QueryPayloads.executeTransaction,
-      success: QueryExecuteResult,
-    }),
-    Rpc.make(`query.${dialect}.openSession`, {
-      error,
-      payload: QueryPayloads.openSession,
-      success: Transaction,
-    }),
-    Rpc.make(`query.${dialect}.rollbackTransaction`, {
-      error,
-      payload: QueryPayloads.rollbackTransaction,
-    }),
-    Rpc.make(`query.${dialect}.transactionStatus`, {
-      error,
-      payload: QueryPayloads.transactionStatus,
-      success: Schema.Literals(['ended', 'failed', 'open']),
-    }),
-  ] as const
-
 /** WARN(contract): Both ends build it with the same `error`, which lists every failure the server's resolvers can produce beside `DriverFailed`. */
 export const makeQueryRpcs = <Error extends Schema.Top>(error: Error) => {
   const errors = Schema.Union([DriverFailed, error])
+  const dialect = { dialect: Schema.Enum(Dialect) }
+  const onDialect = Tuple.map(Schema.fieldsAssign(dialect))
+  const InTransaction = inTransaction.mapFields(Struct.assign(dialect))
   return RpcGroup.make(
-    ...dialectRpcs(Dialect.ClickHouse, errors),
-    ...dialectRpcs(Dialect.DuckDB, errors),
-    ...dialectRpcs(Dialect.MongoDB, errors),
-    ...dialectRpcs(Dialect.MSSQL, errors),
-    ...dialectRpcs(Dialect.MySQL, errors),
-    ...dialectRpcs(Dialect.Oracle, errors),
-    ...dialectRpcs(Dialect.Postgres, errors),
-    ...dialectRpcs(Dialect.SQLite, errors)
+    Rpc.make('BeginTransaction', {
+      error: errors,
+      payload: QueryPayloads.beginTransaction.mapMembers(onDialect),
+      success: Transaction,
+    }),
+    Rpc.make('CancelQuery', {
+      error: errors,
+      payload: QueryPayloads.cancel.mapMembers(onDialect),
+    }),
+    Rpc.make('CommitTransaction', { error: errors, payload: InTransaction }),
+    Rpc.make('ExecuteQuery', {
+      error: errors,
+      payload: QueryPayloads.execute.mapMembers(onDialect),
+      success: QueryExecuteResult,
+    }),
+    Rpc.make('ExecuteTransactionQuery', {
+      error: errors,
+      payload: QueryPayloads.executeTransaction.mapFields(
+        Struct.assign(dialect)
+      ),
+      success: QueryExecuteResult,
+    }),
+    Rpc.make('GetTransactionStatus', {
+      error: errors,
+      payload: InTransaction,
+      success: Schema.Literals(['ended', 'failed', 'open']),
+    }),
+    Rpc.make('OpenSession', {
+      error: errors,
+      payload: QueryPayloads.openSession.mapMembers(onDialect),
+      success: Transaction,
+    }),
+    Rpc.make('RollbackTransaction', { error: errors, payload: InTransaction })
   )
 }

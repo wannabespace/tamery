@@ -22,7 +22,7 @@ import { HOST_KEY_REFUSALS } from '@tamery/connection/ssh/host-key'
 import { tunnelError } from '@tamery/connection/ssh/params'
 import { challenge } from '@tamery/shared/challenge'
 import { encrypt } from '@tamery/shared/crypto-node'
-import { ConnectionType } from '@tamery/shared/enums/connection-type'
+import { Dialect, ConnectionType } from '@tamery/shared/enums/connection-type'
 import { Unauthorized } from '@tamery/shared/errors/http'
 import { machineKey } from '@tamery/shared/machine'
 import { RPC_PATH } from '@tamery/shared/ports'
@@ -554,7 +554,8 @@ describe('pairing', () => {
 
   test('a call without a paired secret is refused', async () => {
     await expectError(
-      createClient('not-a-secret').query.sqlite.execute({
+      createClient('not-a-secret').ExecuteQuery({
+        dialect: Dialect.SQLite,
         connectionId: ids.full,
         query: 'select 1',
       }),
@@ -596,7 +597,8 @@ describe('connections', () => {
   test('a synced SQLite file runs only once its path is saved on the machine', async () => {
     const client = createClient(paired.secret)
     const run = () =>
-      client.query.sqlite.execute({
+      client.ExecuteQuery({
+        dialect: Dialect.SQLite,
         connectionId: ids.full,
         query: 'select 1 as one',
       })
@@ -617,14 +619,16 @@ describe('connections', () => {
   test('a synced certificate file or machine login is refused until saved on the machine', async () => {
     const client = createClient(paired.secret)
     await expectError(
-      client.query.postgres.execute({
+      client.ExecuteQuery({
+        dialect: Dialect.Postgres,
         connectionId: ids.certificate,
         query: 'select 1',
       }),
       'Unconfirmed'
     )
     await expectError(
-      client.query.mongodb.execute({
+      client.ExecuteQuery({
+        dialect: Dialect.MongoDB,
         connectionId: ids.machineLogin,
         query: 'db.users.find()',
       }),
@@ -636,7 +640,8 @@ describe('connections', () => {
         'mongodb://elsewhere.example.com/app?authMechanism=MONGODB-AWS',
     })
     await expectError(
-      client.query.mongodb.execute({
+      client.ExecuteQuery({
+        dialect: Dialect.MongoDB,
         connectionId: ids.machineLogin,
         query: 'db.users.find()',
       }),
@@ -651,7 +656,8 @@ describe('connections', () => {
       connectionString: machineLoginString,
     })
     await expectError(
-      client.query.mongodb.execute({
+      client.ExecuteQuery({
+        dialect: Dialect.MongoDB,
         connectionId: ids.proxied,
         query: 'db.users.find()',
       }),
@@ -661,7 +667,8 @@ describe('connections', () => {
 
   test("a synced SSH tunnel is refused until saved on the machine, since it uses this computer's keys", async () => {
     await expectError(
-      createClient(paired.secret).query.postgres.execute({
+      createClient(paired.secret).ExecuteQuery({
+        dialect: Dialect.Postgres,
         connectionId: ids.tunnel,
         query: 'select 1',
       }),
@@ -687,7 +694,8 @@ describe('connections', () => {
         connectionString: saved,
       })
       await expectError(
-        client.query.postgres.execute({
+        client.ExecuteQuery({
+          dialect: Dialect.Postgres,
           connectionId: ids.tunnel,
           query: 'select 1',
         }),
@@ -720,7 +728,8 @@ describe('connections', () => {
       connectionString: saved,
     })
     const run = () =>
-      client.query.sqlite.execute({
+      client.ExecuteQuery({
+        dialect: Dialect.SQLite,
         connectionId: ids.socketless,
         query: 'select 1 as one',
       })
@@ -744,11 +753,13 @@ describe('connections', () => {
     })
     const error = await expectError(
       saved.startsWith('sqlite')
-        ? client.query.sqlite.execute({
+        ? client.ExecuteQuery({
+            dialect: Dialect.SQLite,
             connectionId: ids.socketless,
             query: 'select 1',
           })
-        : client.query.mongodb.execute({
+        : client.ExecuteQuery({
+            dialect: Dialect.MongoDB,
             connectionId: ids.socketless,
             query: 'db.users.find()',
           }),
@@ -804,7 +815,8 @@ describe('connections', () => {
   test('a Metadata only connection asks for everything, then runs from the saved copy', async () => {
     const client = createClient(paired.secret)
     const error = await expectError(
-      client.query.sqlite.execute({
+      client.ExecuteQuery({
+        dialect: Dialect.SQLite,
         connectionId: ids.metadataOnly,
         query: 'select 1',
       }),
@@ -818,7 +830,8 @@ describe('connections', () => {
       connectionId: ids.metadataOnly,
       connectionString: sqliteString,
     })
-    await client.query.sqlite.execute({
+    await client.ExecuteQuery({
+      dialect: Dialect.SQLite,
       connectionId: ids.metadataOnly,
       query: 'select 1',
     })
@@ -826,7 +839,8 @@ describe('connections', () => {
 
   test('a No password connection asks for the password only', async () => {
     const error = await expectError(
-      createClient(paired.secret).query.postgres.execute({
+      createClient(paired.secret).ExecuteQuery({
+        dialect: Dialect.Postgres,
         connectionId: ids.noPassword,
         query: 'select 1',
       }),
@@ -854,11 +868,13 @@ describe('connections', () => {
     apiDown = true
     try {
       const client = createClient(paired.secret)
-      await client.query.sqlite.execute({
+      await client.ExecuteQuery({
+        dialect: Dialect.SQLite,
         connectionId: ids.full,
         query: 'select 1',
       })
-      await client.query.sqlite.execute({
+      await client.ExecuteQuery({
+        dialect: Dialect.SQLite,
         connectionId: ids.metadataOnly,
         query: 'select 1',
       })
@@ -869,7 +885,8 @@ describe('connections', () => {
 
   test('a query cannot reach a SQLite file other than the one allowed', async () => {
     const error = await createClient(paired.secret)
-      .query.sqlite.execute({
+      .ExecuteQuery({
+        dialect: Dialect.SQLite,
         connectionId: ids.full,
         query: `attach database '${path.join(home, 'other.db')}' as other`,
       })
@@ -878,7 +895,8 @@ describe('connections', () => {
       message: expect.stringMatching(/not authorized/iu),
     })
     await expect(
-      createClient(paired.secret).query.sqlite.execute({
+      createClient(paired.secret).ExecuteQuery({
+        dialect: Dialect.SQLite,
         connectionId: ids.full,
         query: `vacuum into '${path.join(home, 'copy.db')}'`,
       })
@@ -887,7 +905,8 @@ describe('connections', () => {
   })
 
   test('VACUUM still runs, since it attaches no file', async () => {
-    await createClient(paired.secret).query.sqlite.execute({
+    await createClient(paired.secret).ExecuteQuery({
+      dialect: Dialect.SQLite,
       connectionId: ids.full,
       query: 'vacuum',
     })
@@ -895,7 +914,8 @@ describe('connections', () => {
 
   test('a connection runs only as its own dialect, so another one cannot open its path as a file', async () => {
     await expect(
-      createClient(paired.secret).query.sqlite.execute({
+      createClient(paired.secret).ExecuteQuery({
+        dialect: Dialect.SQLite,
         connectionId: ids.socketless,
         query: 'select 1',
       })
@@ -907,7 +927,8 @@ describe('connections', () => {
     signedOut = true
     try {
       await expect(
-        createClient(paired.secret).query.sqlite.execute({
+        createClient(paired.secret).ExecuteQuery({
+          dialect: Dialect.SQLite,
           connectionId: ids.unresolved,
           query: 'select 1',
         })
@@ -919,7 +940,11 @@ describe('connections', () => {
 
   test('a database error reaches the app with its message', async () => {
     const error = await createClient(paired.secret)
-      .query.sqlite.execute({ connectionId: ids.full, query: 'select from' })
+      .ExecuteQuery({
+        dialect: Dialect.SQLite,
+        connectionId: ids.full,
+        query: 'select from',
+      })
       .catch((error_: unknown) => error_)
     expect(error).toMatchObject({
       _tag: 'DriverFailed',
@@ -930,7 +955,8 @@ describe('connections', () => {
   test('a connection gone from the account is not found and its saved copy is deleted', async () => {
     await vault.setConnection(ids.gone, sqliteString)
     await expectError(
-      createClient(paired.secret).query.sqlite.execute({
+      createClient(paired.secret).ExecuteQuery({
+        dialect: Dialect.SQLite,
         connectionId: ids.gone,
         query: 'select 1',
       }),
@@ -941,7 +967,8 @@ describe('connections', () => {
 
   test('a connection string is never run', async () => {
     const error = await createClient(paired.secret)
-      .query.sqlite.execute({
+      .ExecuteQuery({
+        dialect: Dialect.SQLite,
         connectionString: sqliteString,
         query: 'select 1',
       } as never)
@@ -972,7 +999,11 @@ describe('local databases', () => {
       return Effect.fail(new Error('stopped before connecting'))
     })
     const runOn = (connectionId: string) =>
-      client.query.postgres.execute({ connectionId, query: 'select 1' })
+      client.ExecuteQuery({
+        dialect: Dialect.Postgres,
+        connectionId,
+        query: 'select 1',
+      })
     expect(await client.localDatabases.find()).toEqual([
       FOUND,
       FOUND_WITHOUT_PASSWORD,

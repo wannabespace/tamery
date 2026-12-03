@@ -1,3 +1,4 @@
+import { ResolvedShare } from '@tamery/api/modules/shares/rpcs'
 import { makeQueryRpcs } from '@tamery/query-proxy/rpcs'
 import { Dialect } from '@tamery/shared/enums/connection-type'
 import { ShareRefresh } from '@tamery/shared/enums/share-refresh'
@@ -49,20 +50,20 @@ export const SharesUnlockPayload = Schema.Struct({
 })
 
 export const SharesRpcs = RpcGroup.make(
-  Rpc.make('shares.check', {
+  Rpc.make('CheckShare', {
     error: Schema.Union([ConnectionError, ShareHostPrivate, ShareUnreachable]),
     payload: SharesCheckPayload,
   }).middleware(WebOrigin),
-  Rpc.make('shares.info', {
+  Rpc.make('GetShareInfo', {
     error: ShareError,
     payload: SharesAccessPayload,
     success: Schema.Struct({
       description: Schema.NullOr(Schema.String),
-      filters: ShareViewFields.filters,
+      filters: ResolvedShare.fields.view.fields.filters,
       name: Schema.String,
     }),
   }),
-  Rpc.make('shares.rows', {
+  Rpc.make('GetShareRows', {
     error: Schema.Union([ShareError, ShareUnavailable, TooManyDatabaseReads]),
     payload: SharesRowsPayload,
     success: Schema.Struct({
@@ -74,7 +75,7 @@ export const SharesRpcs = RpcGroup.make(
       rows: Schema.Array(OutputValues),
     }),
   }),
-  Rpc.make('shares.unlock', {
+  Rpc.make('UnlockShare', {
     error: ShareError,
     payload: SharesUnlockPayload,
     success: Schema.Struct({ token: Schema.NullOr(Schema.String) }),

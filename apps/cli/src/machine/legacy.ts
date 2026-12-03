@@ -153,6 +153,17 @@ const legacyCall = ({ host }: { host: string }) => ({
   requestId: RpcMessage.RequestId(0),
 })
 
+const QUERY_TAGS = {
+  beginTransaction: 'BeginTransaction',
+  cancel: 'CancelQuery',
+  commitTransaction: 'CommitTransaction',
+  execute: 'ExecuteQuery',
+  executeTransaction: 'ExecuteTransactionQuery',
+  openSession: 'OpenSession',
+  rollbackTransaction: 'RollbackTransaction',
+  transactionStatus: 'GetTransactionStatus',
+} as const satisfies Record<keyof typeof QueryPayloads, string>
+
 const queryProcedure = <Method extends keyof typeof QueryPayloads>(
   dialect: Dialect,
   method: Method
@@ -161,18 +172,18 @@ const queryProcedure = <Method extends keyof typeof QueryPayloads>(
     .errors(queryErrors)
     .input(QueryPayloads[method])
     .effect(function* query({ context, input }) {
-      // WARN(cast): The tag is built per dialect and method, so `accessHandler` cannot name its one handler; `toLayer` registers every one.
+      // WARN(cast): The tag is picked per method, so `accessHandler` cannot name its one handler; `toLayer` registers every one.
       const handler = yield* MachineRpcs.accessHandler(
-        `query.${dialect}.${method}`
+        QUERY_TAGS[method]
       ) as unknown as Effect.Effect<
         (
-          payload: typeof input,
+          payload: typeof input & { dialect: Dialect },
           options: ReturnType<typeof legacyCall>
         ) => Effect.Effect<unknown, Failure>,
         never,
         Handlers
       >
-      return yield* handler(input, legacyCall(context)).pipe(
+      return yield* handler({ ...input, dialect }, legacyCall(context)).pipe(
         Effect.mapError(toLegacyError)
       )
     })
