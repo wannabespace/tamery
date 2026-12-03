@@ -1,3 +1,4 @@
+import { runRpc } from '@tamery/shared/rpc-client'
 import { Button } from '@tamery/ui/components/button'
 import { LoadingContent } from '@tamery/ui/components/custom/loading-content'
 import {
@@ -17,8 +18,8 @@ import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 import { toast } from 'sonner'
 
+import { api } from '~/lib/api'
 import { authClient } from '~/lib/auth'
-import { orpc } from '~/lib/orpc'
 
 export const ContactSalesDialog = () => {
   const { data: session } = authClient.useSession()
@@ -26,17 +27,17 @@ export const ContactSalesDialog = () => {
   const [email, setEmail] = useState('')
   const [message, setMessage] = useState('')
 
-  const { isPending, mutate } = useMutation(
-    orpc.contactSales.mutationOptions({
-      meta: { event: 'contact_sales_sent' },
-      onError: (error) => toast.error(error.message),
-      onSuccess: () => {
-        toast.success('Thanks! We will reply by email soon.')
-        setOpen(false)
-        setMessage('')
-      },
-    })
-  )
+  const { isPending, mutate } = useMutation({
+    meta: { event: 'contact_sales_sent' },
+    mutationFn: (input: { email: string; message: string }) =>
+      runRpc(api.ContactSales(input)),
+    onError: (error) => toast.error(error.message),
+    onSuccess: () => {
+      toast.success('Thanks! We will reply by email soon.')
+      setOpen(false)
+      setMessage('')
+    },
+  })
 
   return (
     <Dialog

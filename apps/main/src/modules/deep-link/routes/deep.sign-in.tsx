@@ -1,5 +1,10 @@
+import { runRpc } from '@tamery/shared/rpc-client'
 import { Button } from '@tamery/ui/components/button'
-import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
+import {
+  queryOptions,
+  useMutation,
+  useSuspenseQuery,
+} from '@tanstack/react-query'
 import {
   createFileRoute,
   getRouteApi,
@@ -9,7 +14,7 @@ import {
 } from '@tanstack/react-router'
 import { z } from 'zod'
 
-import { orpc } from '~/lib/orpc'
+import { api } from '~/lib/api'
 
 import { OpenStatus } from '../open-status'
 
@@ -21,8 +26,10 @@ const CLIENT_NAMES = {
 }
 
 const deviceQueryOptions = (codeChallenge: string) =>
-  orpc.account.challenge.device.queryOptions({
-    input: { codeChallenge },
+  queryOptions({
+    queryFn: ({ signal }) =>
+      runRpc(api.GetSignInDevice({ codeChallenge }), { signal }),
+    queryKey: ['account', 'challenge', 'device', codeChallenge],
     staleTime: 'static',
   })
 
@@ -31,12 +38,12 @@ const ConfirmSignIn = () => {
   const { clientType, email } = useRouteContext()
   const navigate = useNavigate()
   const { data: device } = useSuspenseQuery(deviceQueryOptions(codeChallenge))
-  const { mutate: publish, isPending } = useMutation(
-    orpc.account.challenge.publish.mutationOptions({
-      meta: { event: 'sign_in_confirmed' },
-      onSuccess: () => navigate({ to: '/open', search: { type: clientType } }),
-    })
-  )
+  const { mutate: publish, isPending } = useMutation({
+    meta: { event: 'sign_in_confirmed' },
+    mutationFn: (input: { codeChallenge: string }) =>
+      runRpc(api.PublishSignInChallenge(input)),
+    onSuccess: () => navigate({ to: '/open', search: { type: clientType } }),
+  })
   const clientName = CLIENT_NAMES[clientType]
 
   if (!device) {

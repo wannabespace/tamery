@@ -1,17 +1,18 @@
 import { ACTIVE_SUBSCRIPTION_STATUSES } from '@tamery/shared/constants'
+import { runRpc } from '@tamery/shared/rpc-client'
 import { useQuery } from '@tanstack/react-query'
 
+import { api } from '~/lib/api'
 import { authClient } from '~/lib/auth'
-import { orpc } from '~/lib/orpc'
 
 export const useSubscription = () => {
   const { data } = authClient.useSession()
   const isSignedIn = !!data?.user.id
-  const { data: list } = useQuery(
-    orpc.account.subscription.list.queryOptions({
-      enabled: isSignedIn,
-    })
-  )
+  const { data: list } = useQuery({
+    enabled: isSignedIn,
+    queryFn: ({ signal }) => runRpc(api.ListSubscriptions(), { signal }),
+    queryKey: ['account', 'subscription', 'list'],
+  })
 
   if (!isSignedIn) {
     return null
