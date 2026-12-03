@@ -3,8 +3,7 @@ import process from 'node:process'
 import { forwarding } from '@tamery/connection/forwarding'
 import { queryLayer } from '@tamery/connection/queries/executors'
 import { ORIGINS } from '@tamery/shared/origins'
-import { RPC_PATH } from '@tamery/shared/ports'
-import { isCurrentProtocol, updateRequired } from '@tamery/shared/rpc-server'
+import { serveRpc } from '@tamery/shared/rpc-server'
 import { jsonLogger } from '@tamery/shared/sanitize-log'
 import { Layer, Logger, ManagedRuntime } from 'effect'
 import { Hono } from 'hono'
@@ -32,7 +31,6 @@ const runtime = ManagedRuntime.make(
 const handlers = await runtime.context()
 const rpc = makeRpcHandler(handlers)
 
-// WARN(contract): `RpcClient` posts to `/rpc/`, with a trailing slash.
 const app = new Hono()
   .use(
     cors({
@@ -42,10 +40,12 @@ const app = new Hono()
     })
   )
   .get('/', (c) => c.redirect(env.MAIN_URL))
-  .post(RPC_PATH, (c) =>
-    isCurrentProtocol(c.req.raw) ? rpc.handler(c.req.raw) : updateRequired()
+  .all('/rpc/*', (c) =>
+    serveRpc(c.req.raw, {
+      effect: rpc.handler,
+      legacy: (request) => handleLegacyRpc(request, handlers),
+    })
   )
-  .all('/rpc/*', (c) => handleLegacyRpc(c.req.raw, handlers))
 
 export default {
   fetch: app.fetch,

@@ -19,6 +19,7 @@ export const proxy = makeRpcClient(ProxyRpcs, {
   // WARN(security): The proxy refuses a cookie from any page but the web app's; the desktop's `file:` page signs in by bearer alone.
   requestInit: { credentials: window.electron ? 'omit' : 'include' },
   url: `${proxyUrl}${RPC_PATH}`,
+  version: import.meta.env.VITE_APP_VERSION,
 })
 
 const isClientError = (

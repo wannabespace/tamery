@@ -53,6 +53,7 @@ const make = Effect.gen(function* makeApi() {
       },
       onUpdateRequired: () => log.error(UPDATE_REQUIRED_MESSAGE),
       url: `${env.API_URL}${RPC_PATH}`,
+      version: env.VERSION,
     }),
     signOut: (token: string) =>
       Effect.tryPromise(() =>

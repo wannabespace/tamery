@@ -4,7 +4,7 @@ import { Effect, Layer } from 'effect'
 import { HttpRouter } from 'effect/http'
 import { Rpc, RpcGroup, RpcSerialization, RpcServer } from 'effect/rpc'
 
-import { Output, RPC_PROTOCOL, RPC_PROTOCOL_HEADER } from './rpc'
+import { Output, RPC_MIN_VERSION, VERSION_HEADER } from './rpc'
 import { CallHeaders, makeRpcClient, runRpc } from './rpc-client'
 
 const PingRpcs = RpcGroup.make(
@@ -19,7 +19,7 @@ const serve = async (
   const handler = HttpRouter.toWebHandler(
     RpcServer.layerHttp({
       group: PingRpcs,
-      path: '/rpc',
+      path: '/rpc/',
       protocol: 'http',
     }).pipe(
       Layer.provide([
@@ -46,7 +46,7 @@ const serve = async (
   }
 }
 
-test('a call sends its own headers over HTTP with the protocol, never trace headers', async () => {
+test('a call sends its own headers over HTTP with its version, never trace headers', async () => {
   await serve(async (url, seen) => {
     const client = makeRpcClient(PingRpcs, {
       headers: () => ({ authorization: 'Bearer transport' }),
@@ -60,9 +60,11 @@ test('a call sends its own headers over HTTP with the protocol, never trace head
     const [headers] = seen
     expect(headers?.get('authorization')).toBe('Bearer transport')
     expect(headers?.get('cookie')).toBe('session=1')
-    expect(headers?.get(RPC_PROTOCOL_HEADER)).toBe(String(RPC_PROTOCOL))
+    expect(headers?.get(VERSION_HEADER)).toBe(RPC_MIN_VERSION)
     expect(headers?.has('b3')).toBe(false)
     expect(headers?.has('traceparent')).toBe(false)
+    await runRpc(makeRpcClient(PingRpcs, { url, version: '1.4.2' }).ping())
+    expect(seen[1]?.get(VERSION_HEADER)).toBe('1.4.2')
   })
 })
 

@@ -1,5 +1,5 @@
 import type { AppMessageMetadata } from '@tamery/ai/message'
-import { KeepAlive, Output } from '@tamery/shared/rpc'
+import { Output } from '@tamery/shared/rpc'
 import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
@@ -17,5 +17,5 @@ export const ChatMessageRow = Schema.Struct({
 
 export const ChatMessageEvents = Rpc.make('ChatMessageEvents', {
   stream: true,
-  success: Schema.Union([SyncChange(ChatMessageRow), KeepAlive]),
+  success: SyncChange(ChatMessageRow),
 }).middleware(Auth)

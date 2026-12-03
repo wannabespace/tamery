@@ -1,4 +1,3 @@
-import { KeepAlive } from '@tamery/shared/rpc'
 import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
@@ -25,5 +24,5 @@ export const ChatRow = Schema.Struct({
 
 export const ChatEvents = Rpc.make('ChatEvents', {
   stream: true,
-  success: Schema.Union([SyncChange(ChatRow), KeepAlive]),
+  success: SyncChange(ChatRow),
 }).middleware(Auth)

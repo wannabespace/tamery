@@ -1,4 +1,3 @@
-import { keepAlive } from '@tamery/shared/rpc'
 import { and, eq, getColumns } from 'drizzle-orm'
 import type { AnyPgColumn, PgTable } from 'drizzle-orm/pg-core'
 import { Effect, Schema, Stream } from 'effect'
@@ -85,6 +84,6 @@ export const createEvents =
       Effect.gen(function* eventsHandler() {
         const events = yield* channel
         const { user } = yield* CurrentSession
-        return keepAlive(events.subscribe(user.id))
+        return events.subscribe(user.id)
       })
     )

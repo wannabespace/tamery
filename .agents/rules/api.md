@@ -7,7 +7,7 @@ Effect RPC (`effect/rpc`). Placement: `architecture.md` → API modules. Permiss
 - After changing a contract, run `tsc` in `apps/api` before `check-types` elsewhere: clients check against its emitted `.types`.
 - The last `.middleware()` wraps the others; `RequestLog` goes last on each group. HTTP status is always 200, so alerts count the `rpc` log line's `status` (`httpApiStatus`).
 - `create`/`remove` take one item: the offline outbox sends one row per call.
-- No skew tolerance: a wire change bumps `RPC_PROTOCOL`, and servers answer any other version 426 "update required".
+- A wire change raises `RPC_MIN_VERSION`; older 1.x clients get 426 "update required".
 - Request info is read via `httpRequestHeaders`: RPC envelope headers are client-set.
 - Ids go as one array through `idIn`, never `inArray` (Postgres refuses past 65535 parameters).
 - **Work that outlives its response is `BackgroundWork.fork(effect)`**, drained within `DRAIN_LIMIT_MS` (Cloud Run kills at 10 s). Never await a sync publish (a Redis outage hangs the write).

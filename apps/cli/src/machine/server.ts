@@ -2,8 +2,12 @@ import { log } from '@clack/prompts'
 import type { QueryServices } from '@tamery/connection/queries/executors'
 import { InternalError, Unauthorized } from '@tamery/shared/errors/http'
 import { LOOPBACK_HOST, RPC_PATH } from '@tamery/shared/ports'
-import { RPC_PROTOCOL_HEADER } from '@tamery/shared/rpc'
-import { httpRequestHeaders } from '@tamery/shared/rpc-server'
+import { VERSION_HEADER } from '@tamery/shared/rpc'
+import {
+  heartbeat,
+  httpRequestHeaders,
+  serveRpc,
+} from '@tamery/shared/rpc-server'
 import { redactSecrets } from '@tamery/shared/sanitize-log'
 import { toError } from '@tamery/shared/utils'
 import { Effect, Layer } from 'effect'
@@ -35,7 +39,7 @@ export type MachineServices =
 const IDLE_TIMEOUT_S = 255
 
 const PREFLIGHT_HEADERS = {
-  'access-control-allow-headers': `authorization, content-type, ${RPC_PROTOCOL_HEADER}`,
+  'access-control-allow-headers': `authorization, content-type, ${VERSION_HEADER}`,
   'access-control-allow-methods': 'GET, POST',
   'access-control-allow-private-network': 'true',
   'access-control-max-age': '600',
@@ -106,9 +110,10 @@ export const serveMachine = Effect.fn(function* serveMachine({
   const { dispose, handler } = HttpRouter.toWebHandler(
     RpcServer.layerHttp({
       group: MachineRpcs,
-      path: RPC_PATH,
+      path: `${RPC_PATH}/`,
       protocol: 'http',
     }).pipe(
+      Layer.provide(heartbeat()),
       Layer.provide([
         Layer.succeedContext(handlers),
         pairedLayer,
@@ -148,11 +153,10 @@ export const serveMachine = Effect.fn(function* serveMachine({
           status: 204,
         })
       }
-      const { pathname } = new URL(request.url)
-      const answer =
-        pathname !== RPC_PATH && pathname.startsWith('/rpc/')
-          ? await handleLegacyRpc(request, handlers)
-          : await handler(request)
+      const answer = await serveRpc(request, {
+        effect: handler,
+        legacy: (legacy) => handleLegacyRpc(legacy, handlers),
+      })
       for (const [name, value] of Object.entries(cors)) {
         answer.headers.set(name, value)
       }

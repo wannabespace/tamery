@@ -79,6 +79,7 @@ export const createMachineClient = (
     headers: () => (secret ? { Authorization: `Bearer ${secret}` } : {}),
     requestInit,
     url: `${url}${RPC_PATH}`,
+    version: import.meta.env.VITE_APP_VERSION,
   })
   const throughMain =
     machineFetch &&

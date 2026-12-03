@@ -8,7 +8,6 @@ import { formatDeviceLabel } from '@tamery/shared/device-label'
 import { Conflict, Forbidden, NotFound } from '@tamery/shared/errors/http'
 import { ChallengeMismatch } from '@tamery/shared/errors/machines'
 import { machineIdSchema, TAMERY_CLOUD } from '@tamery/shared/machine'
-import { keepAlive } from '@tamery/shared/rpc'
 import { makeSignature } from 'better-auth/crypto'
 import { Effect, Schema, Stream } from 'effect'
 
@@ -123,9 +122,7 @@ export const machinesHandlers = MachinesRpcs.toLayer(
               userAgent: headers.get('User-Agent'),
             })
             const signIn = yield* challenges.getSignIn(codeChallenge)
-            return keepAlive(
-              Stream.concat(Stream.make({ ready: !!signIn }), events)
-            )
+            return Stream.concat(Stream.make({ ready: !!signIn }), events)
           })
         ),
       PublishSignInChallenge: ({ codeChallenge }) =>

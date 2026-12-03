@@ -12,35 +12,15 @@ import {
 } from 'effect'
 import { FetchHttpClient, HttpClient, HttpClientRequest } from 'effect/http'
 import type { Rpc, RpcGroup } from 'effect/rpc'
-import {
-  RpcClient,
-  RpcClientError,
-  RpcSchema,
-  RpcSerialization,
-} from 'effect/rpc'
+import { RpcClient, RpcClientError, RpcSerialization } from 'effect/rpc'
 
-import type { KEEP_ALIVE } from './rpc'
-import {
-  dropKeepAlive,
-  RPC_PROTOCOL,
-  RPC_PROTOCOL_HEADER,
-  UPDATE_REQUIRED_STATUS,
-} from './rpc'
-
-type Leaf<R extends Rpc.Any, E> =
-  RpcClient.RpcClient.Result<R, E, false, false> extends Stream.Stream<
-    infer A,
-    infer Failure,
-    infer Requirements
-  >
-    ? (
-        input: Rpc.PayloadConstructor<R>,
-        options?: RpcClient.RpcClient.Options<R, false, false>
-      ) => Stream.Stream<Exclude<A, typeof KEEP_ALIVE>, Failure, Requirements>
-    : RpcClient.RpcClient<R, E>[R['_tag']]
+import { RPC_MIN_VERSION, UPDATE_REQUIRED_STATUS, VERSION_HEADER } from './rpc'
 
 export type Client<R extends Rpc.Any, E = RpcClientError.RpcClientError> = {
-  readonly [Tag in R['_tag']]: Leaf<Extract<R, { readonly _tag: Tag }>, E>
+  readonly [Tag in R['_tag']]: RpcClient.RpcClient<
+    Extract<R, { readonly _tag: Tag }>,
+    E
+  >[Tag]
 }
 
 export type RpcOutputs<R extends Rpc.Any> = {
@@ -48,10 +28,7 @@ export type RpcOutputs<R extends Rpc.Any> = {
     Extract<R, { readonly _tag: Tag }>
   > extends never
     ? Rpc.Success<Extract<R, { readonly _tag: Tag }>>
-    : Exclude<
-        Rpc.SuccessChunk<Extract<R, { readonly _tag: Tag }>>,
-        typeof KEEP_ALIVE
-      >
+    : Rpc.SuccessChunk<Extract<R, { readonly _tag: Tag }>>
 }
 
 export type RpcInputs<R extends Rpc.Any> = {
@@ -60,6 +37,8 @@ export type RpcInputs<R extends Rpc.Any> = {
 
 export interface RpcClientOptions {
   readonly url: string
+  /** WARN(contract): The app's own version, which picks Effect RPC over legacy oRPC; clients deployed with the api leave the default. */
+  readonly version?: string
   readonly headers?: () =>
     | Promise<Record<string, string | undefined>>
     | Record<string, string | undefined>
@@ -68,7 +47,7 @@ export interface RpcClientOptions {
   readonly onUpdateRequired?: () => unknown
 }
 
-/** WARN(security): Sent as real HTTP headers, never in the RPC envelope: servers read request info from the HTTP request alone. */
+/** WARN(security): Sent as real HTTP headers, never in the RPC envelope (`RpcClient.withHeaders`): servers read request info from the HTTP request alone. */
 export const CallHeaders = Context.Reference<Record<string, string>>(
   'rpc/CallHeaders',
   { defaultValue: () => ({}) }
@@ -82,46 +61,42 @@ export const makeRpcClient = <R extends Rpc.Any>(
   group: RpcGroup.RpcGroup<R>,
   options: RpcClientOptions
 ): Client<R> => {
-  // WARN(engine): `layerProtocolHttp` posts to `url + '/'`, which Hono's strict routes and desktop's machine path check refuse, so each request is reset to `url`.
-  const protocol = RpcClient.layerProtocolHttp({
-    // WARN(cast): The fetch client already fails with `HttpClientError`, which `transformClient`'s generic signature cannot know.
-    transformClient: <Failure, Requirement>(
-      client: HttpClient.HttpClient.With<Failure, Requirement>
-    ) =>
-      client.pipe(
-        HttpClient.mapRequestEffect((request) =>
-          Effect.gen(function* withHeaders() {
-            const headers = yield* Effect.promise(
-              async () => (await options.headers?.()) ?? {}
+  const protocol = Layer.effect(
+    RpcClient.Protocol,
+    HttpClient.HttpClient.pipe(
+      Effect.flatMap((http) =>
+        RpcClient.makeProtocolHttp(
+          http.pipe(
+            HttpClient.mapRequest(HttpClientRequest.prependUrl(options.url)),
+            HttpClient.mapRequestEffect((request) =>
+              Effect.gen(function* withHeaders() {
+                const headers = yield* Effect.promise(
+                  async () => (await options.headers?.()) ?? {}
+                )
+                return HttpClientRequest.setHeaders(request, {
+                  ...Record.getSomes(
+                    pipe(headers, Record.map(Option.fromUndefinedOr))
+                  ),
+                  ...(yield* CallHeaders),
+                  [VERSION_HEADER]: options.version ?? RPC_MIN_VERSION,
+                })
+              })
+            ),
+            HttpClient.tap((response) =>
+              response.status === UPDATE_REQUIRED_STATUS
+                ? Effect.sync(() => options.onUpdateRequired?.())
+                : Effect.void
+            ),
+            HttpClient.filterStatusOk,
+            // WARN(security): `b3` and `traceparent` need every server's CORS preflight to allow them, and the Machine's does not.
+            HttpClient.transformResponse(
+              Effect.provideService(HttpClient.TracerPropagationEnabled, false)
             )
-            const callHeaders = yield* CallHeaders
-            return HttpClientRequest.setHeaders(
-              HttpClientRequest.setUrl(request, options.url),
-              {
-                ...Object.fromEntries(
-                  Object.entries(headers).filter(
-                    (entry): entry is [string, string] => entry[1] !== undefined
-                  )
-                ),
-                ...callHeaders,
-                [RPC_PROTOCOL_HEADER]: String(RPC_PROTOCOL),
-              }
-            )
-          })
-        ),
-        HttpClient.tap((response) =>
-          response.status === UPDATE_REQUIRED_STATUS
-            ? Effect.sync(() => options.onUpdateRequired?.())
-            : Effect.void
-        ),
-        HttpClient.filterStatusOk,
-        // WARN(security): `b3` and `traceparent` need every server's CORS preflight to allow them, and the Machine's does not.
-        HttpClient.transformResponse(
-          Effect.provideService(HttpClient.TracerPropagationEnabled, false)
+          )
         )
-      ) as HttpClient.HttpClient.With<Failure, Requirement>,
-    url: options.url,
-  }).pipe(
+      )
+    )
+  ).pipe(
     Layer.provide([
       FetchHttpClient.layer.pipe(
         Layer.provide(
@@ -131,16 +106,16 @@ export const makeRpcClient = <R extends Rpc.Any>(
       RpcSerialization.layerNdjson,
     ])
   )
-  // WARN(cast): `RpcClient.make` types its calls by the group, but a call looked up by a runtime tag is untyped.
+  // WARN(engine): Lives as long as the page or process, so its scope is never closed.
   const client = Effect.runSync(
     RpcClient.make(group).pipe(
       Effect.provide(protocol),
       Scope.provide(Scope.makeUnsafe())
     )
-  ) as unknown as Record<
-    string,
-    (payload: unknown, options?: object) => unknown
-  >
+  )
+  if (!options.onFailure) {
+    return client
+  }
   const report = (tag: string) => (cause: Cause.Cause<unknown>) =>
     Cause.hasInterruptsOnly(cause)
       ? Effect.void
@@ -162,21 +137,18 @@ export const makeRpcClient = <R extends Rpc.Any>(
             )
           )
         )
+  // WARN(cast): A call looked up by a runtime tag is untyped, and the wrapper keeps each call's own signature.
   return pipe(
-    client,
-    Record.map((call, tag) =>
-      RpcSchema.isStreamSchema(
-        (group.requests.get(tag) as unknown as Rpc.AnyWithProps).successSchema
-      )
-        ? (payload: unknown, callOptions?: object) =>
-            dropKeepAlive(
-              call(payload, callOptions) as Stream.Stream<unknown, unknown>
-            ).pipe(Stream.tapCause(report(tag)))
-        : (payload: unknown, callOptions?: object) =>
-            (
-              call(payload, callOptions) as Effect.Effect<unknown, unknown>
-            ).pipe(Effect.tapCause(report(tag)))
-    )
+    client as unknown as Record<string, (...args: never[]) => unknown>,
+    Record.map((call, tag) => (...args: never[]) => {
+      const result = call(...args)
+      return Stream.isStream(result)
+        ? Stream.tapCause(result, report(tag))
+        : Effect.tapCause(
+            result as Effect.Effect<unknown, unknown>,
+            report(tag)
+          )
+    })
   ) as unknown as Client<R>
 }
 
