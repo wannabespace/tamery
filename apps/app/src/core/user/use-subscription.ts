@@ -15,6 +15,7 @@ export const subscriptionsCache = createWebStorageValue({
   key: SUBSCRIPTIONS_CACHE_KEY,
   schema: z
     .array(z.looseObject({}))
+    .readonly()
     .nullable()
     .pipe(z.custom<RpcOutputs['ListSubscriptions'] | null>()),
   type: 'localStorage',

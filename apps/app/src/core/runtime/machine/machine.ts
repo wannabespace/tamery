@@ -148,7 +148,7 @@ const getPairedClient = memoize((pairing: MachinePairing): PairedClient =>
 )
 
 const findMachineUrl = Effect.fn(function* findMachineUrl(
-  urls: string[],
+  urls: readonly string[],
   machineId: MachineId
 ) {
   const origins = urls.flatMap((url) => parseMachineUrl(url) ?? [])
@@ -221,7 +221,7 @@ export const machine = {
   }: {
     browserNonce: string
     machineId: MachineId
-    urls: string[]
+    urls: readonly string[]
   }) {
     const user = yield* Effect.promise(() => getSessionUser())
     if (!user) {

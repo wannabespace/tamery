@@ -14,16 +14,14 @@ export const GenerateFilters = Rpc.make('GenerateFilters', {
     prompt: limited(AI_QUERY_LIMITS.prompt),
   },
   success: Schema.Struct({
-    filters: Schema.mutable(
-      Schema.Array(
-        Schema.Struct({
-          column: Schema.String,
-          operator: Schema.Literals(FILTER_OPERATORS),
-          values: Schema.mutable(Schema.Array(Schema.String)),
-        })
-      )
+    filters: Schema.Array(
+      Schema.Struct({
+        column: Schema.String,
+        operator: Schema.Literals(FILTER_OPERATORS),
+        values: Schema.Array(Schema.String),
+      })
     ),
-    ignored: Schema.mutable(Schema.Array(Schema.String)),
+    ignored: Schema.Array(Schema.String),
     orderBy: Schema.Record(Schema.String, Schema.Literals(['ASC', 'DESC'])),
   }),
 })

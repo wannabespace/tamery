@@ -10,7 +10,7 @@ import { PERSISTED_SCHEMA_VERSION, syncCollectionOptions } from '~/lib/sync'
 export interface Machine extends BaseTable {
   name: string
   seenAt: Date
-  urls: string[]
+  urls: readonly string[]
 }
 
 /** WARN(contract): No row means here: the cloud proxy on the web, this computer on desktop. Read it as `RunsOn`. */

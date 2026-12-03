@@ -7,5 +7,5 @@ import { SavedQuery } from './schemas'
 
 export const SyncSavedQueries = Rpc.make('SyncSavedQueries', {
   payload: SyncPayload,
-  success: Schema.mutable(Schema.Array(SyncChange(SavedQuery))),
+  success: Schema.Array(SyncChange(SavedQuery)),
 }).middleware(Auth)

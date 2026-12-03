@@ -55,7 +55,7 @@ export const getLocalMcpTools = async () => {
 type LocalTools = Awaited<ReturnType<typeof getLocalMcpTools>>
 
 const findTool = (
-  remote: RemoteServer[],
+  remote: readonly RemoteServer[],
   local: LocalTools,
   toolName: string
 ) => {

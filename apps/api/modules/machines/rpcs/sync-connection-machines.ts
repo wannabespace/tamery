@@ -7,5 +7,5 @@ import { ConnectionMachine } from './schemas'
 
 export const SyncConnectionMachines = Rpc.make('SyncConnectionMachines', {
   payload: SyncPayload,
-  success: Schema.mutable(Schema.Array(SyncChange(ConnectionMachine))),
+  success: Schema.Array(SyncChange(ConnectionMachine)),
 }).middleware(Auth)

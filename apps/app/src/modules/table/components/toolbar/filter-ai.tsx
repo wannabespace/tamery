@@ -30,7 +30,7 @@ const SUMMARY_VISIBLE_MS = 6000
 const summarize = (
   filters: { column: string }[],
   orderBy: Record<string, 'ASC' | 'DESC'>,
-  ignored: string[]
+  ignored: readonly string[]
 ) => {
   const sorts = Object.entries(orderBy).map(
     ([column, direction]) => `${column} ${direction.toLowerCase()}`
@@ -124,7 +124,9 @@ export const useFilterAi = ({
       const offered = offeredFilters(dialect).flatMap((group) => group.filters)
       const filters = data.filters.flatMap(({ column, operator, values }) => {
         const ref = offered.find((filter) => filter.operator === operator)
-        return ref && known.has(column) ? [{ column, ref, values }] : []
+        return ref && known.has(column)
+          ? [{ column, ref, values: [...values] }]
+          : []
       })
       const orderBy = Object.fromEntries(
         Object.entries(data.orderBy).filter(([column]) => known.has(column))

@@ -37,7 +37,7 @@ export interface ListedMachine {
   isListed: boolean
   name: string
   seenAt: Date | null
-  urls: string[]
+  urls: readonly string[]
 }
 
 const UnpairedStatus = ({

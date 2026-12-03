@@ -24,7 +24,7 @@ export const Machine = Schema.Struct({
   ...Row,
   name: Schema.String,
   seenAt: Schema.Date,
-  urls: Schema.mutable(Schema.Array(Schema.String)),
+  urls: Schema.Array(Schema.String),
 })
 
 export const Attestation = {

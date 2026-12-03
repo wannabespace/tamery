@@ -21,7 +21,7 @@ const make = Effect.gen(function* makeBanner() {
     }) {
       const subscription = userId ? yield* subscriptions.get(userId) : null
 
-      const items: Rpc.Success<typeof GetBanner> = []
+      const items: Rpc.Success<typeof GetBanner>[number][] = []
 
       if (
         subscription?.status === 'past_due' &&

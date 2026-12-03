@@ -10,14 +10,14 @@ export type AiProvider = RpcOutputs['ListAiProviders'][number]
 
 export const aiProvidersQueryOptions = rpc.ListAiProviders.queryOptions()
 
-export const hasOwnAiProvider = (providers: AiProvider[]) =>
+export const hasOwnAiProvider = (providers: readonly AiProvider[]) =>
   providers.some(({ enabled, kind }) => enabled && kind !== 'tamery')
 
 export type ChatBlock = 'needs-plan' | 'off' | 'spent'
 
 /** WARN(contract): The list's Tamery status is the server's answer to whether credits pay now, so a null one on Tamery means it can answer. */
 export const getChatWriters = (
-  providers: AiProvider[],
+  providers: readonly AiProvider[],
   localAgentIds: readonly string[] | null
 ) =>
   providers.filter((provider) => {
@@ -35,7 +35,7 @@ export const getChatWriters = (
 
 /** WARN(contract): A pin stays a choice while it is off, out of credits or alone, so the chat always shows it and a way back to Automatic. */
 export const getProviderChoices = (
-  providers: AiProvider[],
+  providers: readonly AiProvider[],
   model: { provider: string },
   localAgentIds: readonly string[] | null,
   pinned: AiProvider | undefined
@@ -49,7 +49,7 @@ export const getProviderChoices = (
   return pinned || choices.length > 1 ? choices : []
 }
 
-export const getChatBlock = (providers: AiProvider[]): ChatBlock => {
+export const getChatBlock = (providers: readonly AiProvider[]): ChatBlock => {
   const tamery = providers.find(({ kind }) => kind === 'tamery')
   if (tamery?.status === 'needs-plan') {
     return 'needs-plan'

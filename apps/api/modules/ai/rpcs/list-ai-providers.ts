@@ -24,26 +24,24 @@ const AiProviderFields = {
 }
 
 export const ListAiProviders = Rpc.make('ListAiProviders', {
-  success: Schema.mutable(
-    Schema.Array(
-      Schema.Union([
-        Schema.Struct({
-          ...AiProviderFields,
-          agentId: Schema.String,
-          kind: Schema.Literal('agent'),
-          name: Schema.String,
-        }),
-        Schema.Struct({
-          ...AiProviderFields,
-          agentId: Schema.Null,
-          kind: Schema.Literals([
-            ...objectEntries(AI_KEY_PROVIDERS).map(([provider]) => provider),
-            'endpoint',
-            'tamery',
-          ]),
-          name: Schema.Null,
-        }),
-      ])
-    )
+  success: Schema.Array(
+    Schema.Union([
+      Schema.Struct({
+        ...AiProviderFields,
+        agentId: Schema.String,
+        kind: Schema.Literal('agent'),
+        name: Schema.String,
+      }),
+      Schema.Struct({
+        ...AiProviderFields,
+        agentId: Schema.Null,
+        kind: Schema.Literals([
+          ...objectEntries(AI_KEY_PROVIDERS).map(([provider]) => provider),
+          'endpoint',
+          'tamery',
+        ]),
+        name: Schema.Null,
+      }),
+    ])
   ),
 }).middleware(Permissions)

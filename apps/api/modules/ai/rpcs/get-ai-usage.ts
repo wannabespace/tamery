@@ -10,16 +10,14 @@ export const GetAiUsage = Rpc.make('GetAiUsage', {
     from: Schema.optionalKey(Schema.Date),
     to: Schema.optionalKey(Schema.Date),
   },
-  success: Schema.mutable(
-    Schema.Array(
-      Schema.Struct({
-        calls: Schema.Number,
-        cost: Tokens,
-        inputTokens: Tokens,
-        month: Schema.String,
-        outputTokens: Tokens,
-        ownKey: Schema.Boolean,
-      })
-    )
+  success: Schema.Array(
+    Schema.Struct({
+      calls: Schema.Number,
+      cost: Tokens,
+      inputTokens: Tokens,
+      month: Schema.String,
+      outputTokens: Tokens,
+      ownKey: Schema.Boolean,
+    })
   ),
 }).middleware(Auth)

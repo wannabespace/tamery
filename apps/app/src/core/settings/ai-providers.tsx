@@ -34,7 +34,7 @@ const NO_PROVIDERS: AiProvider[] = []
 // WARN(contract): Agents run in the window before anything the server runs, so they stay at the top (the server refuses another order).
 const agentsFirst = (
   ids: string[],
-  providers: { id: string; kind: string }[]
+  providers: readonly { id: string; kind: string }[]
 ) =>
   ids.toSorted(
     (a, b) =>

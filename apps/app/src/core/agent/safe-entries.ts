@@ -39,10 +39,10 @@ export const safeEntries = {
     return entries
   }),
   /** WARN(security): The only place a value enters the statement, on its way to the driver: what is stored, shown and logged keeps the placeholder. */
-  fill: (statement: string, dialect: Dialect, entries: SafeEntry[]) =>
+  fill: (statement: string, dialect: Dialect, entries: readonly SafeEntry[]) =>
     safeStorage.fill(statement, entries, toLiteral(dialect)),
   /** WARN(security): The driver, its log and its errors see the quoted literal too, so both forms are hidden. */
-  hidden: (dialect: Dialect, entries: SafeEntry[]) =>
+  hidden: (dialect: Dialect, entries: readonly SafeEntry[]) =>
     entries.flatMap((entry) => [
       entry,
       { name: entry.name, value: toLiteral(dialect)(entry.value) },

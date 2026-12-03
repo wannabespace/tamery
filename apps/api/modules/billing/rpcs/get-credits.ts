@@ -17,15 +17,13 @@ export const GetCredits = Rpc.make('GetCredits', {
       since: Schema.Date,
       spent: Schema.Number,
     }),
-    topUps: Schema.mutable(
-      Schema.Array(
-        Schema.Struct({
-          amount: Schema.Number,
-          automatic: Schema.Boolean,
-          createdAt: Schema.Date,
-          id: Schema.String,
-        })
-      )
+    topUps: Schema.Array(
+      Schema.Struct({
+        amount: Schema.Number,
+        automatic: Schema.Boolean,
+        createdAt: Schema.Date,
+        id: Schema.String,
+      })
     ),
   }),
 }).middleware(Auth)

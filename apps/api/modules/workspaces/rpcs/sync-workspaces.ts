@@ -7,7 +7,7 @@ import { Workspace } from './schemas'
 
 export const SyncWorkspaces = Rpc.make('SyncWorkspaces', {
   payload: SyncPayload,
-  success: Schema.mutable(Schema.Array(SyncChange(Workspace))),
+  success: Schema.Array(SyncChange(Workspace)),
 })
   .middleware(Auth)
   .annotate(LogPayload, true)

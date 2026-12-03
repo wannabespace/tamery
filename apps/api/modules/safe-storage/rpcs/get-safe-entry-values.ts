@@ -6,7 +6,7 @@ import { SafeEntryName } from './schemas'
 
 export const GetSafeEntryValues = Rpc.make('GetSafeEntryValues', {
   payload: { names: Schema.Array(SafeEntryName) },
-  success: Schema.mutable(
-    Schema.Array(Schema.Struct({ name: Schema.String, value: Schema.String }))
+  success: Schema.Array(
+    Schema.Struct({ name: Schema.String, value: Schema.String })
   ),
 }).middleware(Auth)

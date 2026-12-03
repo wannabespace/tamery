@@ -7,7 +7,7 @@ import { ConnectionResource } from './schemas'
 
 export const SyncConnectionResources = Rpc.make('SyncConnectionResources', {
   payload: SyncPayload,
-  success: Schema.mutable(Schema.Array(SyncChange(ConnectionResource))),
+  success: Schema.Array(SyncChange(ConnectionResource)),
 })
   .middleware(Auth)
   .annotate(LogPayload, true)

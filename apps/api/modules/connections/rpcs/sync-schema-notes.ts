@@ -7,5 +7,5 @@ import { SchemaNote } from './schemas'
 
 export const SyncSchemaNotes = Rpc.make('SyncSchemaNotes', {
   payload: SyncPayload,
-  success: Schema.mutable(Schema.Array(SyncChange(SchemaNote))),
+  success: Schema.Array(SyncChange(SchemaNote)),
 }).middleware(Auth)

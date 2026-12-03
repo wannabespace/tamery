@@ -96,7 +96,10 @@ const bannerDismissedValue = createWebStorageValue({
 const lastBannersValue = createWebStorageValue({
   defaultValue: [],
   key: 'banner-last',
-  schema: z.array(z.looseObject({})).pipe(z.custom<BannerItem[]>()),
+  schema: z
+    .array(z.looseObject({}))
+    .readonly()
+    .pipe(z.custom<readonly BannerItem[]>()),
   type: 'localStorage',
 })
 

@@ -7,5 +7,5 @@ import { Machine } from './schemas'
 
 export const SyncMachines = Rpc.make('SyncMachines', {
   payload: SyncPayload,
-  success: Schema.mutable(Schema.Array(SyncChange(Machine))),
+  success: Schema.Array(SyncChange(Machine)),
 }).middleware(Auth)
