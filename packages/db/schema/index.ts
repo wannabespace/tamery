@@ -30,13 +30,8 @@ export {
 export {
   connectionType,
   connections,
-  connectionsInsertSchema,
   connectionsRelations,
   connectionsResources,
-  connectionsResourcesInsertSchema,
-  connectionsResourcesSelectSchema,
-  connectionsSelectSchema,
-  connectionsUpdateSchema,
   provider,
   syncType,
 } from './connections'
@@ -51,19 +46,8 @@ export {
   machines,
   machinesSelectSchema,
 } from './machines'
-export {
-  queries,
-  queriesUpdateSchema,
-  queriesInsertSchema,
-  queriesRelations,
-  queriesSelectSchema,
-} from './queries'
-export {
-  schemaNotes,
-  schemaNotesInsertSchema,
-  schemaNotesSelectSchema,
-  schemaNotesUpdateSchema,
-} from './schema-notes'
+export { queries, queriesRelations } from './queries'
+export { schemaNotes } from './schema-notes'
 export { mcpServers } from './mcp-servers'
 export { safeEntries } from './safe-entries'
 export { shareRefresh, shares, sharesRelations } from './shares'
