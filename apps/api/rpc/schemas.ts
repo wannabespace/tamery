@@ -6,3 +6,10 @@ export const SyncPayload = Schema.Array(
     updatedAt: Schema.Date,
   })
 )
+
+export const SyncChange = <S extends Schema.Top>(value: S) =>
+  Schema.Union([
+    Schema.Struct({ type: Schema.Literal('insert'), value }),
+    Schema.Struct({ type: Schema.Literal('update'), value }),
+    Schema.Struct({ key: Schema.String, type: Schema.Literal('delete') }),
+  ])

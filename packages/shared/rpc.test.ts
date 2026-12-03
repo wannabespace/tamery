@@ -4,7 +4,7 @@ import { Effect, Layer, Schema } from 'effect'
 import { HttpRouter } from 'effect/http'
 import { Rpc, RpcGroup, RpcSerialization, RpcServer } from 'effect/rpc'
 
-import { Output, OutputValues } from './rpc'
+import { KEEP_ALIVE, Output, OutputValues, withKeepAlive } from './rpc'
 import { makeRpcClient, runRpc } from './rpc-client'
 
 const sent = () => [
@@ -111,4 +111,13 @@ test('values and rows round-trip exactly through an RPC server and client', asyn
     await server.stop(true)
     await handler.dispose()
   }
+})
+
+test('a strict stream chunk still carries keep-alives', () => {
+  const chunk = Schema.toCodecJson(
+    withKeepAlive(Schema.Struct({ ready: Schema.Boolean }))
+  )
+  expect(
+    Schema.decodeUnknownSync(chunk)(Schema.encodeUnknownSync(chunk)(KEEP_ALIVE))
+  ).toBe(KEEP_ALIVE)
 })
