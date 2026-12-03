@@ -94,8 +94,7 @@ export const httpRequestHeaders = Effect.serviceOption(
   Effect.map(
     Option.match({
       onNone: () => new Headers(),
-      onSome: (request) =>
-        new Headers(request.headers),
+      onSome: (request) => new Headers(request.headers),
     })
   )
 )
