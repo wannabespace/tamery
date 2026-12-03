@@ -1,10 +1,9 @@
-import { queriesSelectSchema } from '@tamery/db/schema'
+import { Publisher } from '~/platform/publisher'
+import { SyncChange } from '~/rpc/schemas'
 
-import {
-  createSyncOutputSchema,
-  createSyncPublisher,
-} from '~/rpc/sync-publisher'
+import { SavedQuery } from './rpcs'
 
-export const output = createSyncOutputSchema(queriesSelectSchema)
-
-export const publisher = createSyncPublisher(output, 'publisher:queries:')
+export const publisher = Publisher.channel(
+  'publisher:queries',
+  SyncChange(SavedQuery)
+)
