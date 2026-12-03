@@ -10,6 +10,15 @@ export class FreeShareLimitReached extends Schema.TaggedError<FreeShareLimitReac
   static readonly status = 403
 }
 
+export class ShareHostPrivate extends Schema.TaggedError<ShareHostPrivate>()(
+  'ShareHostPrivate',
+  withMessage(
+    'Shared tables are read from Tamery’s servers, which reach only databases on the internet. This connection’s host is local or on a private network.'
+  )
+) {
+  static readonly status = 500
+}
+
 export class ShareLocked extends Schema.TaggedError<ShareLocked>()(
   'ShareLocked',
   withMessage('This table needs a password.')
@@ -43,6 +52,20 @@ export class ShareTargetGone extends Schema.TaggedError<ShareTargetGone>()(
   withMessage('This share or its connection no longer exists.')
 ) {
   static readonly status = 404
+}
+
+export class ShareUnavailable extends Schema.TaggedError<ShareUnavailable>()(
+  'ShareUnavailable',
+  withMessage('This table cannot be loaded right now. Try again later.')
+) {
+  static readonly status = 500
+}
+
+export class ShareUnreachable extends Schema.TaggedError<ShareUnreachable>()(
+  'ShareUnreachable',
+  withMessage('Tamery’s servers could not read this table.')
+) {
+  static readonly status = 500
 }
 
 export class TooManyPasswordAttempts extends Schema.TaggedError<TooManyPasswordAttempts>()(

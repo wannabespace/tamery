@@ -9,9 +9,12 @@ import {
 } from '@tamery/shared/errors/chat'
 import { errorStatus } from '@tamery/shared/errors/http'
 import {
+  ShareHostPrivate,
   ShareLocked,
   ShareNotSynced,
   ShareReadOnly,
+  ShareUnavailable,
+  ShareUnreachable,
   TooManyPasswordAttempts,
   WrongSharePassword,
 } from '@tamery/shared/errors/shares'
@@ -24,9 +27,12 @@ export const LEGACY_CODES = [
   [NoAiProvider, 'NO_AI_PROVIDER'],
   [PinnedProviderUnavailable, 'MODEL_UNAVAILABLE'],
   [PrivateAiEndpoint, 'PRIVATE_ENDPOINT'],
+  [ShareHostPrivate, 'PRIVATE_HOST'],
   [ShareLocked, 'LOCKED'],
   [ShareNotSynced, 'NOT_SYNCED'],
   [ShareReadOnly, 'READ_ONLY'],
+  [ShareUnavailable, 'UNAVAILABLE'],
+  [ShareUnreachable, 'UNREACHABLE'],
   [TooManyPasswordAttempts, 'TOO_MANY_ATTEMPTS'],
   [WebSearchNotSupported, 'NOT_SUPPORTED'],
   [WrongSharePassword, 'WRONG_PASSWORD'],

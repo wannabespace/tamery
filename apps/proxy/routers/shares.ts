@@ -1,12 +1,16 @@
 import { PRIVATE_HOST_MESSAGE } from '@tamery/connection/diagnose-network'
 import { DriverErrorSchema } from '@tamery/connection/errors/errors'
 import { replaceErrorPrefix } from '@tamery/connection/queries'
+import {
+  ShareHostPrivate,
+  ShareUnavailable,
+  ShareUnreachable,
+} from '@tamery/shared/errors/shares'
 import { SHARE_PAGE_SIZE } from '@tamery/shared/share'
 import { toError, uppercaseFirst } from '@tamery/shared/utils'
 import { Cause, Effect, Exit, Redacted, Result, Schema } from 'effect'
 
 import { ApiClient } from '~/api-client'
-import { ShareHostPrivate, ShareUnavailable, ShareUnreachable } from '~/errors'
 import { RequestInfo } from '~/rpc/context'
 import { resolveConnection } from '~/session'
 import { ShareRows } from '~/share-rows'
