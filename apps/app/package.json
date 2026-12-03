@@ -16,6 +16,7 @@
     "@better-auth/passkey": "catalog:",
     "@dagrejs/dagre": "catalog:",
     "@date-fns/tz": "catalog:",
+    "@effect/atom-react": "catalog:",
     "@faker-js/faker": "catalog:",
     "@hugeicons/core-free-icons": "catalog:",
     "@hugeicons/react": "catalog:",

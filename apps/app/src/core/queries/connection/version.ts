@@ -1,11 +1,11 @@
-import { queryOptions } from '@tanstack/react-query'
+import { Atom } from 'effect/reactivity'
 import type { Kysely, RawBuilder } from 'kysely'
 import { sql } from 'kysely'
 import { z } from 'zod'
 
 import type { Connection } from '~/core/connection/sync'
 import { createQuery } from '~/core/runtime/query'
-import { runtime } from '~/lib/runtime'
+import { appAtoms, atomRuntime, prefixKeys } from '~/lib/runtime'
 
 const connectionVersionType = z
   .object({ version: z.string() })
@@ -48,12 +48,13 @@ const connectionVersionQuery = createQuery({
   type: connectionVersionType,
 })
 
-export const connectionVersionQueryOptions = (connection: Connection) =>
-  queryOptions({
-    queryFn: ({ signal }) =>
-      runtime.runPromise(connectionVersionQuery.runOnConnection(connection), {
-        signal,
-      }),
-    queryKey: ['connection-resource', connection.id, 'version'],
-    throwOnError: false,
-  })
+export const connectionVersionAtom = Atom.family((connection: Connection) =>
+  appAtoms
+    .atom(connectionVersionQuery.runOnConnection(connection))
+    .pipe(
+      atomRuntime.withReactivity(
+        prefixKeys('connection-resource', connection.id, 'version')
+      ),
+      Atom.setIdleTTL('5 minutes')
+    )
+)

@@ -209,6 +209,9 @@ catalogs:
     '@duckdb/node-api':
       specifier: 2.0.0-r.1
       version: 2.0.0-r.1
+    '@effect/atom-react':
+      specifier: 4.1.7
+      version: 4.1.7
     '@effect/platform-node':
       specifier: 4.1.7
       version: 4.1.7
@@ -951,6 +954,9 @@ importers:
       '@date-fns/tz':
         specifier: 'catalog:'
         version: 1.5.0
+      '@effect/atom-react':
+        specifier: 'catalog:'
+        version: 4.1.7(effect@4.1.7)(react@19.3.1)(scheduler@0.28.0)
       '@faker-js/faker':
         specifier: 'catalog:'
         version: 10.6.0
@@ -2944,6 +2950,13 @@ packages:
 
   '@duckdb/node-bindings@2.0.0-r.1':
     resolution: {integrity: sha512-R8mrpS9FFUNUL5Xi4NgirZWuP9/1KVEqy6b91a7s7TptIKnu4ZZLch3yBrN+GeWz3hoo5RUctfbaORLRFgqgwQ==}
+
+  '@effect/atom-react@4.1.7':
+    resolution: {integrity: sha512-DDyKohcd4NsdHygwNW2BPzqoR4axSocMOhwQN2rEHfMYKo6EqpRcAsoFRs+rkyHp7YasFcYI8KyasW2sQhvQDQ==}
+    peerDependencies:
+      effect: ^4.1.7
+      react: '>=19.0.0 <20.0.0'
+      scheduler: '>=0.25.0 <0.29.0'
 
   '@effect/platform-node-shared@4.1.7':
     resolution: {integrity: sha512-EDnlB5zL6EW0ahVAeQAUtpuMHc/0yruMLKBsX3nC4Zn3PuG4McWv2A6Rvdk2OUSFM/OFTCclt3sKWNCvk3pEUw==}
@@ -12792,6 +12805,12 @@ snapshots:
       '@duckdb/node-bindings-linux-x64-musl': 2.0.0-r.1
       '@duckdb/node-bindings-win32-arm64': 2.0.0-r.1
       '@duckdb/node-bindings-win32-x64': 2.0.0-r.1
+
+  '@effect/atom-react@4.1.7(effect@4.1.7)(react@19.3.1)(scheduler@0.28.0)':
+    dependencies:
+      effect: 4.1.7
+      react: 19.3.1
+      scheduler: 0.28.0
 
   '@effect/platform-node-shared@4.1.7(effect@4.1.7)':
     dependencies:

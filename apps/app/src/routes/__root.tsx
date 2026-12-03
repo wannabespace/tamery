@@ -1,3 +1,4 @@
+import { RegistryContext } from '@effect/atom-react'
 import { title } from '@tamery/shared/title'
 import { Toaster } from '@tamery/ui/components/sonner'
 import { TooltipProvider } from '@tamery/ui/components/tooltip'
@@ -22,6 +23,7 @@ import { useWindowFocusObserver } from '~/hooks/use-window-focus-observer'
 import { useWindowFullscreenObserver } from '~/hooks/use-window-fullscreen-observer'
 import { globalHooks } from '~/lib/global-hooks'
 import { queryClient } from '~/lib/query-client'
+import { registry } from '~/lib/runtime'
 import { UpdatesObserver } from '~/modules/updates/updates-observer'
 import { WindowTooSmall } from '~/modules/window-too-small/window-too-small'
 
@@ -54,30 +56,32 @@ const RootDocument = () => {
       <HeadContent />
       <TooltipProvider>
         <ThemeObserver />
-        <QueryClientProvider client={queryClient}>
-          <div
-            className={cn(
-              'flex h-screen flex-col',
-              '*:last:min-h-0 *:last:flex-1'
+        <RegistryContext.Provider value={registry}>
+          <QueryClientProvider client={queryClient}>
+            <div
+              className={cn(
+                'flex h-screen flex-col',
+                '*:last:min-h-0 *:last:flex-1'
+              )}
+            >
+              <Outlet />
+            </div>
+            {import.meta.env.DEV && (
+              <TanStackDevtools
+                plugins={[
+                  {
+                    name: 'TanStack Query',
+                    render: <ReactQueryDevtoolsPanel />,
+                  },
+                  {
+                    name: 'TanStack Router',
+                    render: <TanStackRouterDevtoolsPanel router={router} />,
+                  },
+                ]}
+              />
             )}
-          >
-            <Outlet />
-          </div>
-          {import.meta.env.DEV && (
-            <TanStackDevtools
-              plugins={[
-                {
-                  name: 'TanStack Query',
-                  render: <ReactQueryDevtoolsPanel />,
-                },
-                {
-                  name: 'TanStack Router',
-                  render: <TanStackRouterDevtoolsPanel router={router} />,
-                },
-              ]}
-            />
-          )}
-        </QueryClientProvider>
+          </QueryClientProvider>
+        </RegistryContext.Provider>
         <UpdatesObserver />
         <WindowTooSmall />
         <Toaster />

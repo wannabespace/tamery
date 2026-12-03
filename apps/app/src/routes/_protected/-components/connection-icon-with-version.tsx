@@ -1,28 +1,21 @@
+import { useAtomValue } from '@effect/atom-react'
 import { ConnectionIcon } from '@tamery/ui/components/icons/connection-icon'
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from '@tamery/ui/components/tooltip'
-import { useQuery } from '@tanstack/react-query'
+import { Option } from 'effect'
+import { AsyncResult } from 'effect/reactivity'
 
 import { useFetchingConfig } from '~/core/connection/fetching'
 import type { Connection } from '~/core/connection/sync'
-import { connectionVersionQueryOptions } from '~/core/queries/connection/version'
+import { connectionVersionAtom } from '~/core/queries/connection/version'
 
-const VersionTooltipContent = ({
-  canSend,
-  isVersionPending,
-  version,
-}: {
-  canSend: boolean
-  isVersionPending: boolean
-  version: string | undefined
-}) => {
-  if (!canSend) {
-    return <span className="opacity-50">Version is unavailable</span>
-  }
-  if (isVersionPending) {
+const ConnectionVersion = ({ connection }: { connection: Connection }) => {
+  const result = useAtomValue(connectionVersionAtom(connection))
+  const version = Option.getOrUndefined(AsyncResult.value(result))
+  if (AsyncResult.isInitial(result)) {
     return <span className="animate-pulse">Loading version...</span>
   }
   if (version) {
@@ -37,10 +30,6 @@ export const ConnectionIconWithVersion = ({
   connection: Connection
 }) => {
   const { canSend } = useFetchingConfig(connection)
-  const { data: version, isPending: isVersionPending } = useQuery({
-    ...connectionVersionQueryOptions(connection),
-    enabled: canSend,
-  })
 
   return (
     <Tooltip>
@@ -61,11 +50,11 @@ export const ConnectionIconWithVersion = ({
       >
         <span className="flex items-center gap-1">
           <span className="opacity-50">Version: </span>
-          <VersionTooltipContent
-            canSend={canSend}
-            isVersionPending={isVersionPending}
-            version={version}
-          />
+          {canSend ? (
+            <ConnectionVersion connection={connection} />
+          ) : (
+            <span className="opacity-50">Version is unavailable</span>
+          )}
         </span>
       </TooltipContent>
     </Tooltip>

@@ -1,4 +1,5 @@
 import { POSTHOG_API_HOST, POSTHOG_UI_HOST } from '@tamery/shared/posthog'
+import { Effect, Exit } from 'effect'
 import type { PostHog } from 'posthog-js'
 import { createWebStorageValue } from 'seitu/web'
 import { z } from 'zod'
@@ -138,3 +139,15 @@ export const posthog = {
     })
   },
 }
+
+export const tracked =
+  (event: string, properties?: Record<string, string>) =>
+  <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+    Effect.onExit(effect, (exit) =>
+      Effect.sync(() =>
+        posthog.capture(event, {
+          ...properties,
+          success: Exit.isSuccess(exit),
+        })
+      )
+    )
