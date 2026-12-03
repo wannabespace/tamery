@@ -9,7 +9,7 @@ import {
   Permissions,
   RequiredPermission,
 } from '../../../rpc/middleware'
-import { limited } from './complete-query'
+import { limited } from '../../../rpc/schemas'
 
 // WARN(contract): `Permissions`, not `AiPermissions`: these run Tamery's own query model, so Tamery always pays and a user's provider never does.
 export const FixQuery = Rpc.make('FixQuery', {

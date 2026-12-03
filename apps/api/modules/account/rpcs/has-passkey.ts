@@ -1,17 +1,14 @@
 import { TooManyRequests } from '@tamery/shared/errors/http'
 import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
-import { z } from 'zod'
 
 import { RateLimit } from '../../../rpc/middleware'
+import { Email } from '../../../rpc/schemas'
 
 export const HasPasskey = Rpc.make('HasPasskey', {
   error: TooManyRequests,
   payload: {
-    email: Schema.String.check(
-      Schema.isPattern(z.regexes.email),
-      Schema.isMaxLength(254)
-    ),
+    email: Email,
   },
   success: Schema.Boolean,
 }).annotate(RateLimit, {

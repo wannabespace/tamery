@@ -1,8 +1,8 @@
 import { Rpc } from 'effect/rpc'
 
 import { Auth } from '../../../rpc/middleware'
-import { UuidV7 } from './remove-connection-machine'
+import { Uuid7 } from '../../../rpc/schemas'
 
 export const RemoveMachine = Rpc.make('RemoveMachine', {
-  payload: { id: UuidV7 },
+  payload: { id: Uuid7 },
 }).middleware(Auth)

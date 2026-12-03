@@ -3,13 +3,12 @@ import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
 import { Auth, RateLimit } from '../../../rpc/middleware'
-import { McpServerRefresh } from './add-mcp-server'
-
-export const ServerId = Schema.String.check(Schema.isUUID(7))
+import { Uuid7 } from '../../../rpc/schemas'
+import { McpServerRefresh } from './schemas'
 
 export const ConnectMcpServer = Rpc.make('ConnectMcpServer', {
   error: TooManyRequests,
-  payload: { id: ServerId },
+  payload: { id: Uuid7 },
   success: Schema.NullOr(Schema.Struct(McpServerRefresh)),
 })
   .middleware(Auth)

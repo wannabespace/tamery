@@ -7,7 +7,7 @@ import {
   PaidAi,
   RequiredPermission,
 } from '../../../rpc/middleware'
-import { Uuid7 } from './remove-chat'
+import { Uuid7 } from '../../../rpc/schemas'
 
 export const CompactChat = Rpc.make('CompactChat', {
   error: InternalError,

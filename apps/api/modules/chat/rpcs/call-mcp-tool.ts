@@ -3,9 +3,8 @@ import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
 import { AiPermissions, RequiredPermission } from '../../../rpc/middleware'
-import { Uuid7 } from './remove-chat'
-
-export const ToolCallId = Schema.String.check(Schema.isMaxLength(200))
+import { Uuid7 } from '../../../rpc/schemas'
+import { ToolCallId } from './schemas'
 
 export const CallMcpTool = Rpc.make('CallMcpTool', {
   error: Schema.Union([Conflict, NotFound]),

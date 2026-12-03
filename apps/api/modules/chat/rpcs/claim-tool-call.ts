@@ -2,8 +2,8 @@ import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
 import { AiPermissions } from '../../../rpc/middleware'
-import { ToolCallId } from './call-mcp-tool'
-import { Uuid7 } from './remove-chat'
+import { Uuid7 } from '../../../rpc/schemas'
+import { ToolCallId } from './schemas'
 
 export const ClaimToolCall = Rpc.make('ClaimToolCall', {
   payload: {

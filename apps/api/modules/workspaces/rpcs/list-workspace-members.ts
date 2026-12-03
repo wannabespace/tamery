@@ -2,14 +2,12 @@ import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
 import { Auth, LogPayload } from '../../../rpc/middleware'
-import { AuthApiError } from './accept-workspace-invitation'
-import { WorkspaceRole } from './create-workspace'
-import { WorkspaceId } from './invite-workspace-member'
-import { InvitableRole } from './list-workspace-invitations'
+import { Uuid7 } from '../../../rpc/schemas'
+import { AuthApiError, InvitableRole, WorkspaceRole } from './schemas'
 
 export const ListWorkspaceMembers = Rpc.make('ListWorkspaceMembers', {
   error: AuthApiError,
-  payload: { workspaceId: WorkspaceId },
+  payload: { workspaceId: Uuid7 },
   success: Schema.Struct({
     invitations: Schema.Array(
       Schema.Struct({

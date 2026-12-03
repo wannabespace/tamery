@@ -1,18 +1,14 @@
 import { TooManyRequests } from '@tamery/shared/errors/http'
-import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
-import { z } from 'zod'
 
 import { OptionalAuth, RateLimit } from '../../../rpc/middleware'
-import { Message } from './contact-support'
+import { Email } from '../../../rpc/schemas'
+import { Message } from './schemas'
 
 export const ContactSales = Rpc.make('ContactSales', {
   error: TooManyRequests,
   payload: {
-    email: Schema.String.check(
-      Schema.isPattern(z.regexes.email),
-      Schema.isMaxLength(254)
-    ),
+    email: Email,
     message: Message,
   },
 })

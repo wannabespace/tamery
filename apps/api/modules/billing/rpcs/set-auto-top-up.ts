@@ -1,14 +1,10 @@
-import { CREDIT_TOP_UP } from '@tamery/shared/credits'
 import { AutoTopUpNeedsCard } from '@tamery/shared/errors/billing'
 import { BadRequest, Forbidden } from '@tamery/shared/errors/http'
 import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
 import { Permissions } from '../../../rpc/middleware'
-
-export const TopUpAmount = Schema.Int.check(
-  Schema.isBetween({ maximum: CREDIT_TOP_UP.max, minimum: CREDIT_TOP_UP.min })
-)
+import { TopUpAmount } from './schemas'
 
 export const SetAutoTopUp = Rpc.make('SetAutoTopUp', {
   error: Schema.Union([AutoTopUpNeedsCard, BadRequest, Forbidden]),

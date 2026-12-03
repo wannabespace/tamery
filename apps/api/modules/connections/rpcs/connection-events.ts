@@ -4,7 +4,7 @@ import { Rpc } from 'effect/rpc'
 
 import { Auth } from '../../../rpc/middleware'
 import { SyncChange } from '../../../rpc/schemas'
-import { Connection } from './create-connection'
+import { Connection } from './schemas'
 
 export const ConnectionEvents = Rpc.make('ConnectionEvents', {
   stream: true,

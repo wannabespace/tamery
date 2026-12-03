@@ -4,7 +4,7 @@ import { Rpc } from 'effect/rpc'
 
 import { Auth, LogPayload } from '../../../rpc/middleware'
 import { SyncChange } from '../../../rpc/schemas'
-import { Workspace } from './create-workspace'
+import { Workspace } from './schemas'
 
 export const WorkspaceEvents = Rpc.make('WorkspaceEvents', {
   stream: true,

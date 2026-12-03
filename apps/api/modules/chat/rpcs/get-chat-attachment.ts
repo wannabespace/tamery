@@ -3,7 +3,7 @@ import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
 import { Auth } from '../../../rpc/middleware'
-import { Uuid7 } from './remove-chat'
+import { Uuid7 } from '../../../rpc/schemas'
 
 export const GetChatAttachment = Rpc.make('GetChatAttachment', {
   error: NotFound,

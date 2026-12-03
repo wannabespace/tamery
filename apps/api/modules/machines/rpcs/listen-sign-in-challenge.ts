@@ -2,7 +2,7 @@ import { KeepAlive } from '@tamery/shared/rpc'
 import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
-import { Challenge } from './get-sign-in-device'
+import { Challenge } from './schemas'
 
 export const ListenSignInChallenge = Rpc.make('ListenSignInChallenge', {
   payload: Challenge,

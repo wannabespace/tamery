@@ -9,8 +9,8 @@ import {
   RateLimit,
   RequiredPermission,
 } from '../../../rpc/middleware'
-import { ToolCallId } from './call-mcp-tool'
-import { Uuid7 } from './remove-chat'
+import { Uuid7 } from '../../../rpc/schemas'
+import { ToolCallId } from './schemas'
 
 export const JudgeStatement = Rpc.make('JudgeStatement', {
   error: Schema.Union([ConnectionResourceNotFound, TooManyRequests]),

@@ -4,7 +4,7 @@ import { Effect } from 'effect'
 import { createSync, idIn } from '~/rpc/sync'
 
 import { WorkspacesRpcs } from '../rpcs'
-import { Workspace } from '../rpcs/create-workspace'
+import { Workspace } from '../rpcs/schemas'
 import { Workspaces } from '../workspaces'
 
 export const syncWorkspacesHandler = WorkspacesRpcs.toLayerHandler(

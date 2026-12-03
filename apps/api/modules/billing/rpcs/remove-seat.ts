@@ -1,8 +1,8 @@
-import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
 import { Auth } from '../../../rpc/middleware'
+import { Uuid7 } from '../../../rpc/schemas'
 
 export const RemoveSeat = Rpc.make('RemoveSeat', {
-  payload: { id: Schema.String.check(Schema.isUUID(7)) },
+  payload: { id: Uuid7 },
 }).middleware(Auth)

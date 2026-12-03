@@ -4,8 +4,7 @@ import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
 import { Auth } from '../../../rpc/middleware'
-import { SyncChange } from '../../../rpc/schemas'
-import { RowFields } from './chat-events'
+import { RowFields, SyncChange } from '../../../rpc/schemas'
 
 export const ChatMessagePartRow = Schema.Struct({
   ...RowFields,

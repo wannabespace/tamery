@@ -1,7 +1,7 @@
 import { Rpc } from 'effect/rpc'
 
 import { Auth, LogPayload } from '../../../rpc/middleware'
-import { AuthApiError, Invitation } from './accept-workspace-invitation'
+import { AuthApiError, Invitation } from './schemas'
 
 export const RejectWorkspaceInvitation = Rpc.make('RejectWorkspaceInvitation', {
   error: AuthApiError,

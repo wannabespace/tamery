@@ -3,7 +3,7 @@ import { Rpc } from 'effect/rpc'
 
 import { Auth, LogPayload } from '../../../rpc/middleware'
 import { SyncChange, SyncPayload } from '../../../rpc/schemas'
-import { ConnectionResource } from './create-connection-resource'
+import { ConnectionResource } from './schemas'
 
 export const SyncConnectionResources = Rpc.make('SyncConnectionResources', {
   payload: SyncPayload,

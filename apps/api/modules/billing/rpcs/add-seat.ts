@@ -6,21 +6,15 @@ import {
 } from '@tamery/shared/errors/http'
 import { Schema, SchemaTransformation } from 'effect'
 import { Rpc } from 'effect/rpc'
-import { z } from 'zod'
 
 import { Auth } from '../../../rpc/middleware'
+import { Email } from '../../../rpc/schemas'
 
 export const AddSeat = Rpc.make('AddSeat', {
   error: Schema.Union([BadRequest, Conflict, NotFound, TooManyRequests]),
   payload: {
     email: Schema.Trim.pipe(
-      Schema.decodeTo(
-        Schema.String.check(
-          Schema.isPattern(z.regexes.email),
-          Schema.isMaxLength(254)
-        ),
-        SchemaTransformation.toLowerCase()
-      )
+      Schema.decodeTo(Email, SchemaTransformation.toLowerCase())
     ),
   },
   success: Schema.Struct({

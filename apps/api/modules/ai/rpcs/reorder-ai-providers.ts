@@ -4,11 +4,11 @@ import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
 import { Auth } from '../../../rpc/middleware'
-import { ProviderId } from './list-ai-providers'
+import { Uuid7 } from '../../../rpc/schemas'
 
 export const ReorderAiProviders = Rpc.make('ReorderAiProviders', {
   error: AiProvidersChanged,
   payload: {
-    ids: Schema.Array(ProviderId).check(Schema.isMaxLength(MAX_AI_PROVIDERS)),
+    ids: Schema.Array(Uuid7).check(Schema.isMaxLength(MAX_AI_PROVIDERS)),
   },
 }).middleware(Auth)

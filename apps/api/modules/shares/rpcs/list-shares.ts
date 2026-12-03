@@ -3,7 +3,7 @@ import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
 import { Auth } from '../../../rpc/middleware'
-import { ShareFields } from './resolve-share'
+import { ShareFields } from './schemas'
 
 const SharedTable = Schema.Struct({
   ...ShareFields,

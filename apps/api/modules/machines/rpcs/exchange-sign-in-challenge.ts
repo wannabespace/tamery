@@ -3,7 +3,7 @@ import { ChallengeMismatch } from '@tamery/shared/errors/machines'
 import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
-import { Challenge } from './get-sign-in-device'
+import { Challenge } from './schemas'
 
 export const ExchangeSignInChallenge = Rpc.make('ExchangeSignInChallenge', {
   error: Schema.Union([ChallengeMismatch, Forbidden]),

@@ -2,8 +2,7 @@ import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
 import { Auth } from '../../../rpc/middleware'
-
-export const SubscriptionPlan = Schema.Literals(['pro', 'team'])
+import { SubscriptionPlan } from './schemas'
 
 const SubscriptionStatus = Schema.NullOr(Schema.String)
 

@@ -9,7 +9,7 @@ import {
   Permissions,
   RequiredPermission,
 } from '../../../rpc/middleware'
-import { limited } from './complete-query'
+import { limited } from '../../../rpc/schemas'
 
 export const UpdateQuery = Rpc.make('UpdateQuery', {
   error: AiRequestFailed,

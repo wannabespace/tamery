@@ -4,9 +4,7 @@ import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
 import { Auth } from '../../../rpc/middleware'
-import { SyncChange } from '../../../rpc/schemas'
-import { RowFields } from './chat-events'
-
+import { RowFields, SyncChange } from '../../../rpc/schemas'
 // WARN(contract): Metadata, parts and chunks are typed, never checked: the AI SDK leaves `undefined` keys, which the JSON codec refuses.
 export const ChatMessageRow = Schema.Struct({
   ...RowFields,

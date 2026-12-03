@@ -8,7 +8,7 @@ import {
   PaidAi,
   RequiredPermission,
 } from '../../../rpc/middleware'
-import { Uuid7 } from './remove-chat'
+import { Uuid7 } from '../../../rpc/schemas'
 
 export const SearchWeb = Rpc.make('SearchWeb', {
   error: Schema.Union([InternalError, NotFound, WebSearchNotSupported]),

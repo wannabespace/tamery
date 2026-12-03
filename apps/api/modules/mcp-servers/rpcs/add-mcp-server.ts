@@ -11,22 +11,10 @@ import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
 import { Auth, RateLimit } from '../../../rpc/middleware'
+import { McpServerRefresh } from './schemas'
 
 const text = (max: number) =>
   Schema.Trim.check(Schema.isNonEmpty(), Schema.isMaxLength(max))
-
-export const McpServerStatus = Schema.Literals([
-  'ready',
-  'sign-in',
-  'unreachable',
-])
-
-export const McpServerRefresh = {
-  authorizationUrl: Schema.NullOr(Schema.String),
-  error: Schema.NullOr(Schema.String),
-  status: McpServerStatus,
-}
-
 export const AddMcpServer = Rpc.make('AddMcpServer', {
   error: Schema.Union([McpServerNotPublic, McpServersFull, TooManyRequests]),
   payload: {

@@ -3,7 +3,8 @@ import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
 import { Auth } from '../../../rpc/middleware'
-import { SavedQuery, Uuid } from './create-saved-query'
+import { Uuid } from '../../../rpc/schemas'
+import { SavedQuery } from './schemas'
 
 export const UpdateSavedQuery = Rpc.make('UpdateSavedQuery', {
   error: SavedQueryNotFound,

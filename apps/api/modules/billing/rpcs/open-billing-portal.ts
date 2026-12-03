@@ -4,7 +4,7 @@ import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
 import { Auth } from '../../../rpc/middleware'
-import { CheckoutUrl } from './top-up-credits'
+import { CheckoutUrl } from './schemas'
 
 export const OpenBillingPortal = Rpc.make('OpenBillingPortal', {
   error: Schema.Union([BadRequest, NotFound, StripeNotConfigured]),

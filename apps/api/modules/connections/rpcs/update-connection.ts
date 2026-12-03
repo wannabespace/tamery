@@ -4,9 +4,8 @@ import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
 import { Auth } from '../../../rpc/middleware'
-import { Connection, NullableString } from './create-connection'
-
-export const Uuid = Schema.String.check(Schema.isUUID())
+import { NullableString, Uuid } from '../../../rpc/schemas'
+import { Connection } from './schemas'
 
 export const UpdateConnection = Rpc.make('UpdateConnection', {
   error: ConnectionNotFound,

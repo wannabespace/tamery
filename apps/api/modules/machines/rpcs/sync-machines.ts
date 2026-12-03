@@ -3,7 +3,7 @@ import { Rpc } from 'effect/rpc'
 
 import { Auth } from '../../../rpc/middleware'
 import { SyncChange, SyncPayload } from '../../../rpc/schemas'
-import { Machine } from './machine-events'
+import { Machine } from './schemas'
 
 export const SyncMachines = Rpc.make('SyncMachines', {
   payload: SyncPayload,

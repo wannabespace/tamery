@@ -1,22 +1,15 @@
-import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
-import { z } from 'zod'
 
 import { Auth, LogPayload } from '../../../rpc/middleware'
-import { AuthApiError } from './accept-workspace-invitation'
-import { InvitableRole } from './list-workspace-invitations'
-
-export const WorkspaceId = Schema.String.check(Schema.isUUID(7))
+import { Email, Uuid7 } from '../../../rpc/schemas'
+import { AuthApiError, InvitableRole } from './schemas'
 
 export const InviteWorkspaceMember = Rpc.make('InviteWorkspaceMember', {
   error: AuthApiError,
   payload: {
-    email: Schema.String.check(
-      Schema.isPattern(z.regexes.email),
-      Schema.isMaxLength(254)
-    ),
+    email: Email,
     role: InvitableRole,
-    workspaceId: WorkspaceId,
+    workspaceId: Uuid7,
   },
 })
   .middleware(Auth)

@@ -2,7 +2,7 @@ import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
 import { AiPermissions } from '../../../rpc/middleware'
-import { Uuid7 } from './remove-chat'
+import { Uuid7 } from '../../../rpc/schemas'
 
 export const IsChatRunning = Rpc.make('IsChatRunning', {
   payload: { chatId: Uuid7 },

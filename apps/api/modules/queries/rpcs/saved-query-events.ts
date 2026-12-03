@@ -4,7 +4,7 @@ import { Rpc } from 'effect/rpc'
 
 import { Auth } from '../../../rpc/middleware'
 import { SyncChange } from '../../../rpc/schemas'
-import { SavedQuery } from './create-saved-query'
+import { SavedQuery } from './schemas'
 
 export const SavedQueryEvents = Rpc.make('SavedQueryEvents', {
   stream: true,

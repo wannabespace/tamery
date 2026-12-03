@@ -3,14 +3,8 @@ import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
 import { Auth, LogPayload } from '../../../rpc/middleware'
-import { NullableString, Row } from './create-connection'
-import { Uuid } from './update-connection'
-
-export const ConnectionResource = Schema.Struct({
-  ...Row,
-  connectionId: Schema.String,
-  name: Schema.NullOr(Schema.String),
-})
+import { NullableString, Uuid } from '../../../rpc/schemas'
+import { ConnectionResource } from './schemas'
 
 export const CreateConnectionResource = Rpc.make('CreateConnectionResource', {
   error: ConnectionNotFound,

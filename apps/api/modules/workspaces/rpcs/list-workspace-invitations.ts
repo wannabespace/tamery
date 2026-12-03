@@ -1,11 +1,8 @@
-import { INVITABLE_ROLES } from '@tamery/shared/workspace'
 import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
 import { Auth, LogPayload } from '../../../rpc/middleware'
-import { AuthApiError } from './accept-workspace-invitation'
-
-export const InvitableRole = Schema.Literals(INVITABLE_ROLES)
+import { AuthApiError, InvitableRole } from './schemas'
 
 export const ListWorkspaceInvitations = Rpc.make('ListWorkspaceInvitations', {
   error: AuthApiError,

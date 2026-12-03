@@ -5,9 +5,7 @@ import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
 import { Permissions } from '../../../rpc/middleware'
-import { TopUpAmount } from './set-auto-top-up'
-
-export const CheckoutUrl = Schema.Struct({ url: Schema.String })
+import { CheckoutUrl, TopUpAmount } from './schemas'
 
 export const TopUpCredits = Rpc.make('TopUpCredits', {
   error: Schema.Union([

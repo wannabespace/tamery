@@ -1,9 +1,7 @@
-import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
 import { Auth } from '../../../rpc/middleware'
-
-export const Uuid7 = Schema.String.check(Schema.isUUID(7))
+import { Uuid7 } from '../../../rpc/schemas'
 
 export const RemoveChat = Rpc.make('RemoveChat', {
   payload: { id: Uuid7 },

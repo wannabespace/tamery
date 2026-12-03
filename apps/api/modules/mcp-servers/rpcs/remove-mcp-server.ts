@@ -1,8 +1,8 @@
 import { Rpc } from 'effect/rpc'
 
 import { Auth } from '../../../rpc/middleware'
-import { ServerId } from './connect-mcp-server'
+import { Uuid7 } from '../../../rpc/schemas'
 
 export const RemoveMcpServer = Rpc.make('RemoveMcpServer', {
-  payload: { id: ServerId },
+  payload: { id: Uuid7 },
 }).middleware(Auth)

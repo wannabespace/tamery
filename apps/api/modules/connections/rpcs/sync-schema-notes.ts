@@ -3,7 +3,7 @@ import { Rpc } from 'effect/rpc'
 
 import { Auth } from '../../../rpc/middleware'
 import { SyncChange, SyncPayload } from '../../../rpc/schemas'
-import { SchemaNote } from './create-schema-note'
+import { SchemaNote } from './schemas'
 
 export const SyncSchemaNotes = Rpc.make('SyncSchemaNotes', {
   payload: SyncPayload,

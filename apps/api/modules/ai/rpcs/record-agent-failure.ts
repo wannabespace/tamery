@@ -3,11 +3,11 @@ import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
 import { Auth } from '../../../rpc/middleware'
-import { ProviderId } from './list-ai-providers'
+import { Uuid7 } from '../../../rpc/schemas'
 
 export const RecordAgentFailure = Rpc.make('RecordAgentFailure', {
   payload: {
-    id: ProviderId,
+    id: Uuid7,
     startedAt: Schema.Finite,
     status: Schema.Literals(AI_PROVIDER_STATUSES),
   },

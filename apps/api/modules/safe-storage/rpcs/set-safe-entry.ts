@@ -3,7 +3,7 @@ import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
 import { Auth } from '../../../rpc/middleware'
-import { SafeEntryName } from './remove-safe-entry'
+import { SafeEntryName } from './schemas'
 
 export const SetSafeEntry = Rpc.make('SetSafeEntry', {
   payload: {

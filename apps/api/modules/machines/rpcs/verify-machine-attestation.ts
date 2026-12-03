@@ -2,7 +2,7 @@ import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
 import { Auth } from '../../../rpc/middleware'
-import { Attestation } from './attest-machine'
+import { Attestation } from './schemas'
 
 export const VerifyMachineAttestation = Rpc.make('VerifyMachineAttestation', {
   payload: Attestation,

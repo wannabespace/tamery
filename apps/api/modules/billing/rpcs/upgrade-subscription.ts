@@ -7,8 +7,7 @@ import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
 import { Auth } from '../../../rpc/middleware'
-import { SubscriptionPlan } from './list-subscriptions'
-import { CheckoutUrl } from './top-up-credits'
+import { CheckoutUrl, SubscriptionPlan } from './schemas'
 
 export const UpgradeSubscription = Rpc.make('UpgradeSubscription', {
   error: Schema.Union([

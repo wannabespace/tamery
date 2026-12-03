@@ -6,9 +6,9 @@ import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
 import { Auth } from '../../../rpc/middleware'
-import { UuidV7 } from './create-connection'
+import { Uuid7 } from '../../../rpc/schemas'
 
 export const MoveConnection = Rpc.make('MoveConnection', {
   error: Schema.Union([ConnectionNotFound, NotWorkspaceEditor]),
-  payload: { id: UuidV7, workspaceId: UuidV7 },
+  payload: { id: Uuid7, workspaceId: Uuid7 },
 }).middleware(Auth)

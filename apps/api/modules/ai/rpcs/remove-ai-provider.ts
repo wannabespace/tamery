@@ -1,8 +1,8 @@
 import { Rpc } from 'effect/rpc'
 
 import { Auth } from '../../../rpc/middleware'
-import { ProviderId } from './list-ai-providers'
+import { Uuid7 } from '../../../rpc/schemas'
 
 export const RemoveAiProvider = Rpc.make('RemoveAiProvider', {
-  payload: { id: ProviderId },
+  payload: { id: Uuid7 },
 }).middleware(Auth)

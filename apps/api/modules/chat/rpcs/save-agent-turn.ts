@@ -1,13 +1,10 @@
-import { ChatNotFound } from '@tamery/shared/errors/chat'
-import { ConnectionResourceNotFound } from '@tamery/shared/errors/connections'
 import { BadRequest, Conflict, NotFound } from '@tamery/shared/errors/http'
 import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
 import { AiPermissions } from '../../../rpc/middleware'
-import { Uuid7 } from './remove-chat'
-
-export const NoChat = [ChatNotFound, ConnectionResourceNotFound]
+import { Uuid7 } from '../../../rpc/schemas'
+import { NoChat } from './schemas'
 
 export const SaveAgentTurn = Rpc.make('SaveAgentTurn', {
   error: Schema.Union([BadRequest, Conflict, NotFound, ...NoChat]),

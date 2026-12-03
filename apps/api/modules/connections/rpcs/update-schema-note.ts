@@ -3,8 +3,8 @@ import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
 import { Auth } from '../../../rpc/middleware'
-import { NoteText, SchemaNote } from './create-schema-note'
-import { Uuid } from './update-connection'
+import { Uuid } from '../../../rpc/schemas'
+import { NoteText, SchemaNote } from './schemas'
 
 export const UpdateSchemaNote = Rpc.make('UpdateSchemaNote', {
   error: SchemaNoteNotFound,

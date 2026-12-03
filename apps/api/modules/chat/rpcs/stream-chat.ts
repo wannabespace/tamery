@@ -13,8 +13,9 @@ import {
   PaidAi,
   RequiredPermission,
 } from '../../../rpc/middleware'
-import { ChatChunk, LocalTools, StartTurnError } from './attach-chat-stream'
-import { Uuid7 } from './remove-chat'
+import { Uuid7 } from '../../../rpc/schemas'
+import { ChatChunk } from './attach-chat-stream'
+import { LocalTools, StartTurnError } from './schemas'
 
 export const FailedAgents = Schema.Array(
   Schema.Struct({

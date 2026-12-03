@@ -2,7 +2,7 @@ import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
 import { Auth } from '../../../rpc/middleware'
-import { McpServerStatus } from './add-mcp-server'
+import { McpServerStatus } from './schemas'
 
 export const ListMcpServers = Rpc.make('ListMcpServers', {
   success: Schema.mutable(

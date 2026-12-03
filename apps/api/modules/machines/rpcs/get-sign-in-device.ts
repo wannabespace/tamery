@@ -2,8 +2,7 @@ import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
 import { Auth } from '../../../rpc/middleware'
-
-export const Challenge = { codeChallenge: Schema.String }
+import { Challenge } from './schemas'
 
 export const GetSignInDevice = Rpc.make('GetSignInDevice', {
   payload: Challenge,

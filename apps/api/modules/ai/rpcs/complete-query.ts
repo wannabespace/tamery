@@ -1,27 +1,11 @@
 import { AI_QUERY_LIMITS } from '@tamery/ai/limits'
 import { ConnectionType } from '@tamery/shared/enums/connection-type'
-import { AiRequestFailed } from '@tamery/shared/errors/ai'
-import {
-  AiBudgetSpent,
-  PaidCallsBusy,
-  WeeklyLimitReached,
-} from '@tamery/shared/errors/billing'
-import { TooManyRequests } from '@tamery/shared/errors/http'
 import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
 import { Permissions, RateLimit } from '../../../rpc/middleware'
-
-export const limited = (max: number) =>
-  Schema.String.check(Schema.isMaxLength(max))
-
-export const PaidAiErrors = Schema.Union([
-  AiBudgetSpent,
-  AiRequestFailed,
-  PaidCallsBusy,
-  TooManyRequests,
-  WeeklyLimitReached,
-])
+import { limited } from '../../../rpc/schemas'
+import { PaidAiErrors } from './schemas'
 
 export const CompleteQuery = Rpc.make('CompleteQuery', {
   error: PaidAiErrors,

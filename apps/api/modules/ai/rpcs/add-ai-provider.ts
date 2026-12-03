@@ -14,6 +14,7 @@ import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
 import { Auth } from '../../../rpc/middleware'
+import { Uuid7 } from '../../../rpc/schemas'
 
 const text = (max: number) =>
   Schema.Trim.check(Schema.isNonEmpty(), Schema.isMaxLength(max))
@@ -40,7 +41,7 @@ export const AddAiProvider = Rpc.make('AddAiProvider', {
       model: text(200),
     }),
     Schema.Struct({
-      agentId: Schema.String.check(Schema.isUUID(7)),
+      agentId: Uuid7,
       family: Schema.NullOr(Schema.Literals(AGENT_FAMILY_NAMES)),
       kind: Schema.Literal('agent'),
       name: text(200),

@@ -4,7 +4,8 @@ import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
 import { Permissions, RateLimit } from '../../../rpc/middleware'
-import { PaidAiErrors, limited } from './complete-query'
+import { limited } from '../../../rpc/schemas'
+import { PaidAiErrors } from './schemas'
 
 export const GenerateFilters = Rpc.make('GenerateFilters', {
   error: PaidAiErrors,

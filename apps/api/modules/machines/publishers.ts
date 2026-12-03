@@ -3,8 +3,7 @@ import { Schema } from 'effect'
 import { Publisher } from '~/platform/publisher'
 import { SyncChange } from '~/rpc/schemas'
 
-import { ConnectionMachine } from './rpcs/create-connection-machine'
-import { Machine } from './rpcs/machine-events'
+import { ConnectionMachine, Machine } from './rpcs/schemas'
 
 export const signInEvents = Publisher.channel(
   'publisher:code-challenge',

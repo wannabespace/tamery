@@ -2,12 +2,12 @@ import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
 import { Auth, LogPayload } from '../../../rpc/middleware'
-import { AuthApiError } from './accept-workspace-invitation'
-import { WorkspaceId } from './invite-workspace-member'
+import { Uuid7 } from '../../../rpc/schemas'
+import { AuthApiError } from './schemas'
 
 export const RemoveWorkspaceMember = Rpc.make('RemoveWorkspaceMember', {
   error: AuthApiError,
-  payload: { memberId: Schema.String, workspaceId: WorkspaceId },
+  payload: { memberId: Schema.String, workspaceId: Uuid7 },
 })
   .middleware(Auth)
   .annotate(LogPayload, true)

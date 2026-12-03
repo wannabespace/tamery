@@ -3,18 +3,8 @@ import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
 import { Auth } from '../../../rpc/middleware'
-
-export const Uuid = Schema.String.check(Schema.isUUID())
-
-export const SavedQuery = Schema.Struct({
-  connectionResourceId: Schema.String,
-  createdAt: Schema.Date,
-  id: Schema.String,
-  name: Schema.String,
-  query: Schema.String,
-  updatedAt: Schema.Date,
-  userId: Schema.String,
-})
+import { Uuid } from '../../../rpc/schemas'
+import { SavedQuery } from './schemas'
 
 export const CreateSavedQuery = Rpc.make('CreateSavedQuery', {
   error: ConnectionResourceNotFound,

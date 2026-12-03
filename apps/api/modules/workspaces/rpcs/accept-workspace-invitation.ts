@@ -1,26 +1,8 @@
-import {
-  BadRequest,
-  Conflict,
-  Forbidden,
-  InternalError,
-  NotFound,
-  Unauthorized,
-} from '@tamery/shared/errors/http'
 import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
 import { Auth, LogPayload } from '../../../rpc/middleware'
-
-export const AuthApiError = Schema.Union([
-  BadRequest,
-  Conflict,
-  Forbidden,
-  InternalError,
-  NotFound,
-  Unauthorized,
-])
-
-export const Invitation = { invitationId: Schema.String }
+import { AuthApiError, Invitation } from './schemas'
 
 export const AcceptWorkspaceInvitation = Rpc.make('AcceptWorkspaceInvitation', {
   error: AuthApiError,

@@ -8,15 +8,14 @@ import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
 import { Permissions } from '../../../rpc/middleware'
-
-export const ProviderId = Schema.String.check(Schema.isUUID(7))
+import { Uuid7 } from '../../../rpc/schemas'
 
 const AiProviderFields = {
   baseUrl: Schema.NullOr(Schema.String),
   enabled: Schema.Boolean,
   end: Schema.NullOr(Schema.String),
   family: Schema.NullOr(Schema.Literals(AGENT_FAMILY_NAMES)),
-  id: ProviderId,
+  id: Uuid7,
   model: Schema.NullOr(Schema.String),
   status: Schema.NullOr(
     Schema.Literals([...AI_PROVIDER_STATUSES, 'needs-plan'])

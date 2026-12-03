@@ -7,7 +7,7 @@ import { Schema, SchemaTransformation } from 'effect'
 import { Rpc } from 'effect/rpc'
 
 import { Auth, RateLimit } from '../../../rpc/middleware'
-import { limited } from './complete-query'
+import { limited } from '../../../rpc/schemas'
 
 // WARN(security): The client redacts too, but no client may send a secret on to the model provider.
 const redacted = (length: number) =>

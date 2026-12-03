@@ -3,7 +3,7 @@ import { Rpc } from 'effect/rpc'
 
 import { Auth, LogPayload } from '../../../rpc/middleware'
 import { SyncChange, SyncPayload } from '../../../rpc/schemas'
-import { Workspace } from './create-workspace'
+import { Workspace } from './schemas'
 
 export const SyncWorkspaces = Rpc.make('SyncWorkspaces', {
   payload: SyncPayload,
