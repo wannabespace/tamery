@@ -21,6 +21,7 @@ import { runnerResultsOptions } from '../lib/run'
 import type { RunAnchor } from '../lib/statement-band'
 import { sameSpot, useStatementBand } from '../lib/statement-band'
 import { setQuery, useRunnerPageStore, useRunnerTab } from '../lib/store'
+import { CompletionLimitNote } from './completion-limit-note'
 import { openMenuFromKeyboard, StatementControls } from './statement-controls'
 
 const MONACO_OPTIONS = {
@@ -132,6 +133,7 @@ export const RunnerEditor = ({
           menuRef={statementMenuRef}
         />
       )}
+      <CompletionLimitNote />
     </div>
   )
 }

@@ -70,11 +70,7 @@ const app = new Hono<{
       ...sanitizeLogData(logEvent),
     }
 
-    if (
-      status >= 400 &&
-      ![401, 403, 404, 409, 499].includes(status) &&
-      (status >= 500 || !path.startsWith('/auth/'))
-    ) {
+    if (status >= 500) {
       runtime.runSync(
         background.fork(
           emails.alert({
@@ -88,7 +84,7 @@ const app = new Hono<{
     }
 
     runtime.runSync(
-      (status >= 400 ? Effect.logError : Effect.logInfo)('request').pipe(
+      (status >= 500 ? Effect.logError : Effect.logInfo)('request').pipe(
         Effect.annotateLogs(logInfo)
       )
     )
