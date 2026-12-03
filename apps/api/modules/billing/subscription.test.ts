@@ -43,7 +43,7 @@ const { NodeRedis } = await import('@effect/platform-node')
 const { Stripe } = await import('~/platform/stripe')
 const { Emails } = await import('~/lib/resend')
 const { Subscriptions } = await import('./subscription')
-const { SubscriptionSeatsAddPayload } = await import('./rpcs')
+const { AddSeat } = await import('./rpcs')
 
 const runtime = ManagedRuntime.make(
   Subscriptions.layer.pipe(
@@ -157,7 +157,7 @@ const assign = (owner: { email: string; id: string }, email: string) =>
   runtime.runPromise(
     service.seats.add(
       owner,
-      Schema.decodeUnknownSync(SubscriptionSeatsAddPayload)({ email }).email
+      Schema.decodeUnknownSync(AddSeat.payloadSchema)({ email }).email
     )
   )
 
