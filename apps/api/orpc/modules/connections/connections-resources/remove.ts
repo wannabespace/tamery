@@ -1,9 +1,12 @@
-import { ConnectionsRpcs, IdPayload } from '~/modules/connections/rpcs'
+import {
+  ConnectionsRpcs,
+  RemoveConnectionResource,
+} from '~/modules/connections/rpcs'
 import { authMiddleware, legacyCall, orpc } from '~/orpc'
 
 export const remove = orpc
   .use(authMiddleware)
-  .input(IdPayload)
+  .input(RemoveConnectionResource.payloadSchema)
   .effect(function* removeHandler({ input }) {
     const handler = yield* ConnectionsRpcs.accessHandler(
       'RemoveConnectionResource'

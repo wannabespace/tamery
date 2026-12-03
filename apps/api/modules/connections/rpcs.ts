@@ -11,74 +11,13 @@ import { KeepAlive } from '@tamery/shared/rpc'
 import { Schema } from 'effect'
 import { Rpc, RpcGroup } from 'effect/rpc'
 
-import { LogPayload } from '~/rpc/middleware'
-
-import { Auth, RequestLog } from '../../rpc/middleware'
+import { Auth, LogPayload, RequestLog } from '../../rpc/middleware'
 import { SyncChange, SyncPayload } from '../../rpc/schemas'
 
 const Uuid = Schema.String.check(Schema.isUUID())
 const UuidV7 = Schema.String.check(Schema.isUUID(7))
 const NullableString = Schema.optionalKey(Schema.NullOr(Schema.String))
 const NoteText = Schema.String.check(Schema.isMaxLength(SCHEMA_NOTE_LIMIT))
-
-export const IdPayload = Schema.Struct({ id: UuidV7 })
-
-export const ConnectionsCreatePayload = Schema.Struct({
-  color: NullableString,
-  connectionString: NullableString,
-  createdAt: Schema.optionalKey(Schema.Date),
-  id: UuidV7,
-  isPasswordExists: Schema.Boolean,
-  label: NullableString,
-  name: Schema.String,
-  provider: Schema.optionalKey(Schema.NullOr(Schema.Enum(Provider))),
-  syncType: Schema.Enum(SyncType),
-  type: Schema.Enum(ConnectionType),
-  workspaceId: NullableString,
-})
-
-export const ConnectionsMovePayload = Schema.Struct({
-  id: UuidV7,
-  workspaceId: UuidV7,
-})
-
-export const ConnectionsResolvePayload = Schema.Struct({
-  id: UuidV7,
-  version: Schema.optionalKey(Schema.Date),
-})
-
-export const ConnectionsUpdatePayload = Schema.Struct({
-  color: NullableString,
-  connectionString: NullableString,
-  id: Uuid,
-  isPasswordExists: Schema.optionalKey(Schema.Boolean),
-  label: NullableString,
-  name: Schema.optionalKey(Schema.String),
-  provider: Schema.optionalKey(Schema.NullOr(Schema.Enum(Provider))),
-  type: Schema.optionalKey(Schema.Enum(ConnectionType)),
-})
-
-export const ConnectionsResourcesCreatePayload = Schema.Struct({
-  connectionId: Uuid,
-  createdAt: Schema.optionalKey(Schema.Date),
-  id: Schema.optionalKey(Uuid),
-  name: NullableString,
-})
-
-export const SchemaNotesCreatePayload = Schema.Struct({
-  column: NullableString,
-  connectionResourceId: Uuid,
-  createdAt: Schema.optionalKey(Schema.Date),
-  id: Schema.optionalKey(Uuid),
-  note: NoteText,
-  schema: NullableString,
-  table: NullableString,
-})
-
-export const SchemaNotesUpdatePayload = Schema.Struct({
-  id: Uuid,
-  note: Schema.optionalKey(NoteText),
-})
 
 const Row = {
   createdAt: Schema.Date,
@@ -115,92 +54,160 @@ export const SchemaNote = Schema.Struct({
   userId: Schema.String,
 })
 
-export const ConnectionResolution = Schema.Union([
-  Schema.Struct({
-    status: Schema.Literals(['no-connection-string', 'not-found', 'unchanged']),
-  }),
-  Schema.Struct({
-    connectionString: Schema.String,
+export const CreateConnection = Rpc.make('CreateConnection', {
+  error: NotWorkspaceEditor,
+  payload: {
+    color: NullableString,
+    connectionString: NullableString,
+    createdAt: Schema.optionalKey(Schema.Date),
+    id: UuidV7,
     isPasswordExists: Schema.Boolean,
-    status: Schema.Literal('modified'),
-    updatedAt: Schema.Date,
-  }),
-])
+    label: NullableString,
+    name: Schema.String,
+    provider: Schema.optionalKey(Schema.NullOr(Schema.Enum(Provider))),
+    syncType: Schema.Enum(SyncType),
+    type: Schema.Enum(ConnectionType),
+    workspaceId: NullableString,
+  },
+  success: Schema.UndefinedOr(Connection),
+}).middleware(Auth)
+
+export const ConnectionEvents = Rpc.make('ConnectionEvents', {
+  stream: true,
+  success: Schema.Union([SyncChange(Connection), KeepAlive]),
+}).middleware(Auth)
+
+export const MoveConnection = Rpc.make('MoveConnection', {
+  error: Schema.Union([ConnectionNotFound, NotWorkspaceEditor]),
+  payload: { id: UuidV7, workspaceId: UuidV7 },
+}).middleware(Auth)
+
+export const RemoveConnection = Rpc.make('RemoveConnection', {
+  error: NotWorkspaceEditor,
+  payload: { id: UuidV7 },
+}).middleware(Auth)
+
+export const ResolveConnection = Rpc.make('ResolveConnection', {
+  payload: { id: UuidV7, version: Schema.optionalKey(Schema.Date) },
+  success: Schema.Union([
+    Schema.Struct({
+      status: Schema.Literals([
+        'no-connection-string',
+        'not-found',
+        'unchanged',
+      ]),
+    }),
+    Schema.Struct({
+      connectionString: Schema.String,
+      isPasswordExists: Schema.Boolean,
+      status: Schema.Literal('modified'),
+      updatedAt: Schema.Date,
+    }),
+  ]),
+}).middleware(Auth)
+
+export const SyncConnections = Rpc.make('SyncConnections', {
+  payload: SyncPayload,
+  success: Schema.mutable(Schema.Array(SyncChange(Connection))),
+}).middleware(Auth)
+
+export const UpdateConnection = Rpc.make('UpdateConnection', {
+  error: ConnectionNotFound,
+  payload: {
+    color: NullableString,
+    connectionString: NullableString,
+    id: Uuid,
+    isPasswordExists: Schema.optionalKey(Schema.Boolean),
+    label: NullableString,
+    name: Schema.optionalKey(Schema.String),
+    provider: Schema.optionalKey(Schema.NullOr(Schema.Enum(Provider))),
+    type: Schema.optionalKey(Schema.Enum(ConnectionType)),
+  },
+  success: Connection,
+}).middleware(Auth)
+
+export const CreateConnectionResource = Rpc.make('CreateConnectionResource', {
+  error: ConnectionNotFound,
+  payload: {
+    connectionId: Uuid,
+    createdAt: Schema.optionalKey(Schema.Date),
+    id: Schema.optionalKey(Uuid),
+    name: NullableString,
+  },
+  success: Schema.UndefinedOr(ConnectionResource),
+})
+  .middleware(Auth)
+  .annotate(LogPayload, true)
+
+export const ConnectionResourceEvents = Rpc.make('ConnectionResourceEvents', {
+  stream: true,
+  success: Schema.Union([SyncChange(ConnectionResource), KeepAlive]),
+})
+  .middleware(Auth)
+  .annotate(LogPayload, true)
+
+export const RemoveConnectionResource = Rpc.make('RemoveConnectionResource', {
+  payload: { id: UuidV7 },
+})
+  .middleware(Auth)
+  .annotate(LogPayload, true)
+
+export const SyncConnectionResources = Rpc.make('SyncConnectionResources', {
+  payload: SyncPayload,
+  success: Schema.mutable(Schema.Array(SyncChange(ConnectionResource))),
+})
+  .middleware(Auth)
+  .annotate(LogPayload, true)
+
+export const CreateSchemaNote = Rpc.make('CreateSchemaNote', {
+  error: ConnectionResourceNotFound,
+  payload: {
+    column: NullableString,
+    connectionResourceId: Uuid,
+    createdAt: Schema.optionalKey(Schema.Date),
+    id: Schema.optionalKey(Uuid),
+    note: NoteText,
+    schema: NullableString,
+    table: NullableString,
+  },
+  success: Schema.UndefinedOr(SchemaNote),
+}).middleware(Auth)
+
+export const SchemaNoteEvents = Rpc.make('SchemaNoteEvents', {
+  stream: true,
+  success: Schema.Union([SyncChange(SchemaNote), KeepAlive]),
+}).middleware(Auth)
+
+export const RemoveSchemaNote = Rpc.make('RemoveSchemaNote', {
+  payload: { id: UuidV7 },
+}).middleware(Auth)
+
+export const SyncSchemaNotes = Rpc.make('SyncSchemaNotes', {
+  payload: SyncPayload,
+  success: Schema.mutable(Schema.Array(SyncChange(SchemaNote))),
+}).middleware(Auth)
+
+export const UpdateSchemaNote = Rpc.make('UpdateSchemaNote', {
+  error: SchemaNoteNotFound,
+  payload: { id: Uuid, note: Schema.optionalKey(NoteText) },
+  success: SchemaNote,
+}).middleware(Auth)
 
 export const ConnectionsRpcs = RpcGroup.make(
-  Rpc.make('CreateConnection', {
-    error: NotWorkspaceEditor,
-    payload: ConnectionsCreatePayload,
-    success: Schema.UndefinedOr(Connection),
-  }).middleware(Auth),
-  Rpc.make('ConnectionEvents', {
-    stream: true,
-    success: Schema.Union([SyncChange(Connection), KeepAlive]),
-  }).middleware(Auth),
-  Rpc.make('MoveConnection', {
-    error: Schema.Union([ConnectionNotFound, NotWorkspaceEditor]),
-    payload: ConnectionsMovePayload,
-  }).middleware(Auth),
-  Rpc.make('RemoveConnection', {
-    error: NotWorkspaceEditor,
-    payload: IdPayload,
-  }).middleware(Auth),
-  Rpc.make('ResolveConnection', {
-    payload: ConnectionsResolvePayload,
-    success: ConnectionResolution,
-  }).middleware(Auth),
-  Rpc.make('SyncConnections', {
-    payload: SyncPayload,
-    success: Schema.mutable(Schema.Array(SyncChange(Connection))),
-  }).middleware(Auth),
-  Rpc.make('UpdateConnection', {
-    error: ConnectionNotFound,
-    payload: ConnectionsUpdatePayload,
-    success: Connection,
-  }).middleware(Auth),
-  Rpc.make('CreateConnectionResource', {
-    error: ConnectionNotFound,
-    payload: ConnectionsResourcesCreatePayload,
-    success: Schema.UndefinedOr(ConnectionResource),
-  })
-    .middleware(Auth)
-    .annotate(LogPayload, true),
-  Rpc.make('ConnectionResourceEvents', {
-    stream: true,
-    success: Schema.Union([SyncChange(ConnectionResource), KeepAlive]),
-  })
-    .middleware(Auth)
-    .annotate(LogPayload, true),
-  Rpc.make('RemoveConnectionResource', {
-    payload: IdPayload,
-  })
-    .middleware(Auth)
-    .annotate(LogPayload, true),
-  Rpc.make('SyncConnectionResources', {
-    payload: SyncPayload,
-    success: Schema.mutable(Schema.Array(SyncChange(ConnectionResource))),
-  })
-    .middleware(Auth)
-    .annotate(LogPayload, true),
-  Rpc.make('CreateSchemaNote', {
-    error: ConnectionResourceNotFound,
-    payload: SchemaNotesCreatePayload,
-    success: Schema.UndefinedOr(SchemaNote),
-  }).middleware(Auth),
-  Rpc.make('SchemaNoteEvents', {
-    stream: true,
-    success: Schema.Union([SyncChange(SchemaNote), KeepAlive]),
-  }).middleware(Auth),
-  Rpc.make('RemoveSchemaNote', {
-    payload: IdPayload,
-  }).middleware(Auth),
-  Rpc.make('SyncSchemaNotes', {
-    payload: SyncPayload,
-    success: Schema.mutable(Schema.Array(SyncChange(SchemaNote))),
-  }).middleware(Auth),
-  Rpc.make('UpdateSchemaNote', {
-    error: SchemaNoteNotFound,
-    payload: SchemaNotesUpdatePayload,
-    success: SchemaNote,
-  }).middleware(Auth)
+  CreateConnection,
+  ConnectionEvents,
+  MoveConnection,
+  RemoveConnection,
+  ResolveConnection,
+  SyncConnections,
+  UpdateConnection,
+  CreateConnectionResource,
+  ConnectionResourceEvents,
+  RemoveConnectionResource,
+  SyncConnectionResources,
+  CreateSchemaNote,
+  SchemaNoteEvents,
+  RemoveSchemaNote,
+  SyncSchemaNotes,
+  UpdateSchemaNote
 ).middleware(RequestLog)
