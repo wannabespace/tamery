@@ -34,32 +34,6 @@ export class ProxySecret extends RpcMiddleware.Service<
   { requires: RequestInfo }
 >()('shares/ProxySecret', { error: Forbidden }) {}
 
-export const SharesRemovePayload = Schema.Struct({ id: Uuid })
-
-export const ResolveConnectionStringPayload = Schema.Union([
-  Schema.Struct({ resourceId: Schema.String, withUserId }),
-  Schema.Struct({ connectionId: Schema.String, withUserId }),
-])
-
-export const SharesReportPayload = Schema.Struct({
-  failing: Schema.Boolean,
-  id: Uuid,
-})
-
-export const SharesResolvePayload = Schema.Struct({
-  id: Uuid,
-  token: Schema.NullOr(
-    Schema.String.check(
-      Schema.isPattern(z.regexes.hex),
-      Schema.isMinLength(64),
-      Schema.isMaxLength(64)
-    )
-  ),
-  unlock: Schema.NullOr(
-    Schema.Struct({ client: Schema.String, password: Schema.NonEmptyString })
-  ),
-})
-
 const ShareFields = {
   createdAt: Schema.Date,
   description: Schema.NullOr(Schema.String),
@@ -111,7 +85,7 @@ const ShareFields = {
   }),
 }
 
-export const SharedTable = Schema.Struct({
+const SharedTable = Schema.Struct({
   ...ShareFields,
   connection: Schema.NullOr(
     Schema.Struct({
@@ -125,46 +99,73 @@ export const SharedTable = Schema.Struct({
   hasPassword: Schema.Boolean,
 })
 
-export const ResolvedShare = Schema.Struct({
+const ResolvedShare = Schema.Struct({
   ...ShareFields,
   connectionString: Schema.String,
   dialect: Schema.Enum(Dialect),
   token: Schema.NullOr(Schema.String),
 })
 
+export const ResolveConnectionString = Rpc.make('ResolveConnectionString', {
+  error: Schema.Union([Forbidden, NotFound]),
+  payload: Schema.Union([
+    Schema.Struct({ resourceId: Schema.String, withUserId }),
+    Schema.Struct({ connectionId: Schema.String, withUserId }),
+  ]),
+  success: Schema.Union([
+    Schema.String,
+    Schema.Struct({ connectionString: Schema.String, userId: Schema.String }),
+  ]),
+})
+  .middleware(Auth)
+  .middleware(ProxySecret)
+
+export const ReportShare = Rpc.make('ReportShare', {
+  payload: { failing: Schema.Boolean, id: Uuid },
+}).middleware(ProxySecret)
+
+export const ResolveShare = Rpc.make('ResolveShare', {
+  error: Schema.Union([ShareAccessError, ShareUnlockError]),
+  payload: {
+    id: Uuid,
+    token: Schema.NullOr(
+      Schema.String.check(
+        Schema.isPattern(z.regexes.hex),
+        Schema.isMinLength(64),
+        Schema.isMaxLength(64)
+      )
+    ),
+    unlock: Schema.NullOr(
+      Schema.Struct({ client: Schema.String, password: Schema.NonEmptyString })
+    ),
+  },
+  success: ResolvedShare,
+}).middleware(ProxySecret)
+
+export const ListShares = Rpc.make('ListShares', {
+  success: Schema.Array(SharedTable),
+}).middleware(Auth)
+
+export const RemoveShare = Rpc.make('RemoveShare', {
+  payload: { id: Uuid },
+}).middleware(Auth)
+
+export const SaveShare = Rpc.make('SaveShare', {
+  error: Schema.Union([
+    FreeShareLimitReached,
+    ShareNotSynced,
+    ShareReadOnly,
+    ShareTargetGone,
+  ]),
+  payload: ShareSavePayload,
+  success: Schema.UndefinedOr(Schema.Struct({ id: Schema.String })),
+}).middleware(Permissions)
+
 export const SharesRpcs = RpcGroup.make(
-  Rpc.make('internal.proxy.resolveConnectionString', {
-    error: Schema.Union([Forbidden, NotFound]),
-    payload: ResolveConnectionStringPayload,
-    success: Schema.Union([
-      Schema.String,
-      Schema.Struct({ connectionString: Schema.String, userId: Schema.String }),
-    ]),
-  })
-    .middleware(Auth)
-    .middleware(ProxySecret),
-  Rpc.make('internal.shares.report', {
-    payload: SharesReportPayload,
-  }).middleware(ProxySecret),
-  Rpc.make('internal.shares.resolve', {
-    error: Schema.Union([ShareAccessError, ShareUnlockError]),
-    payload: SharesResolvePayload,
-    success: ResolvedShare,
-  }).middleware(ProxySecret),
-  Rpc.make('shares.list', {
-    success: Schema.Array(SharedTable),
-  }).middleware(Auth),
-  Rpc.make('shares.remove', {
-    payload: SharesRemovePayload,
-  }).middleware(Auth),
-  Rpc.make('shares.save', {
-    error: Schema.Union([
-      FreeShareLimitReached,
-      ShareNotSynced,
-      ShareReadOnly,
-      ShareTargetGone,
-    ]),
-    payload: ShareSavePayload,
-    success: Schema.UndefinedOr(Schema.Struct({ id: Schema.String })),
-  }).middleware(Permissions)
+  ResolveConnectionString,
+  ReportShare,
+  ResolveShare,
+  ListShares,
+  RemoveShare,
+  SaveShare
 ).middleware(RequestLog)

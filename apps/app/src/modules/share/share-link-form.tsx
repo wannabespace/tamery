@@ -104,7 +104,7 @@ export const ShareLinkForm = ({
     mutationFn: async (values: typeof form.state.values) => {
       const shared = {
         ...view,
-        // WARN(cast): `CheckShare` below refuses an SQL filter before `shares.save` runs.
+        // WARN(cast): `CheckShare` below refuses an SQL filter before `SaveShare` runs.
         filters: (values.includeFilters
           ? filters
           : []) as ShareSaveInput['filters'],
@@ -119,7 +119,7 @@ export const ShareLinkForm = ({
         )
       )
       const password = values.protect ? values.password : null
-      return rpc.shares.save.call({
+      return rpc.SaveShare.call({
         ...shared,
         connectionResourceId: connectionResource.id,
         id: share?.id ?? NEW_SHARE,
@@ -132,7 +132,7 @@ export const ShareLinkForm = ({
           password === '' ? { kind: 'keep' } : { kind: 'set', password },
       })
     },
-    mutationKey: rpc.shares.save.key(),
+    mutationKey: rpc.SaveShare.key(),
     onSuccess: async (saved) => {
       await queryClient.invalidateQueries({
         queryKey: sharesQueryOptions.queryKey,

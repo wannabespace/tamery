@@ -18,7 +18,7 @@ export const viewerQueryOptions = queryOptions({
 
 export const getMyShares = createServerFn({ method: 'GET' }).handler(
   async () => {
-    const shares = await runRpc(api.shares.list())
+    const shares = await runRpc(api.ListShares())
     return shares.map((share) =>
       pick(share, [
         'connection',
@@ -39,4 +39,4 @@ export type MyShare = Awaited<ReturnType<typeof getMyShares>>[number]
 
 export const stopSharing = createServerFn({ method: 'POST' })
   .validator(z.object({ id: z.uuid() }))
-  .handler(({ data }) => runRpc(api.shares.remove(data)))
+  .handler(({ data }) => runRpc(api.RemoveShare(data)))

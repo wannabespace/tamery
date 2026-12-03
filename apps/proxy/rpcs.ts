@@ -1,4 +1,4 @@
-import { ResolvedShare } from '@tamery/api/modules/shares/rpcs'
+import { ResolveShare } from '@tamery/api/modules/shares/rpcs'
 import { makeQueryRpcs } from '@tamery/query-proxy/rpcs'
 import { Dialect } from '@tamery/shared/enums/connection-type'
 import { ShareRefresh } from '@tamery/shared/enums/share-refresh'
@@ -59,7 +59,7 @@ export const SharesRpcs = RpcGroup.make(
     payload: SharesAccessPayload,
     success: Schema.Struct({
       description: Schema.NullOr(Schema.String),
-      filters: ResolvedShare.fields.view.fields.filters,
+      filters: ResolveShare.successSchema.fields.view.fields.filters,
       name: Schema.String,
     }),
   }),

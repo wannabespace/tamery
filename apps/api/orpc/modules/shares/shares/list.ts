@@ -1,10 +1,7 @@
-import { Effect } from 'effect'
+import { SharesRpcs } from '~/modules/shares/rpcs'
+import { authMiddleware, legacyCall, orpc } from '~/orpc'
 
-import { Shares } from '~/modules/shares/shares'
-import { authMiddleware, orpc } from '~/orpc'
-
-export const list = orpc.use(authMiddleware).effect(function* listHandler({
-  context,
-}) {
-  return yield* Effect.andThen(Shares, (shares) => shares.list(context.user.id))
+export const list = orpc.use(authMiddleware).effect(function* listHandler() {
+  const handler = yield* SharesRpcs.accessHandler('ListShares')
+  return yield* handler(undefined, legacyCall)
 })

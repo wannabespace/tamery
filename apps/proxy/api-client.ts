@@ -46,13 +46,13 @@ const make = Effect.sync(() => {
       ).pipe(Effect.orDie)
       return session.userId
     }),
-    reportShare: (input: Parameters<typeof api.internal.shares.report>[0]) =>
-      api.internal.shares.report(input),
+    reportShare: (input: Parameters<typeof api.ReportShare>[0]) =>
+      api.ReportShare(input),
     resolveConnectionString: (
       credentials: ApiCredentials,
-      input: Parameters<typeof api.internal.proxy.resolveConnectionString>[0]
+      input: Parameters<typeof api.ResolveConnectionString>[0]
     ) =>
-      api.internal.proxy.resolveConnectionString(input).pipe(
+      api.ResolveConnectionString(input).pipe(
         Effect.catchTag('RpcClientError', Effect.die),
         Effect.provideService(CallHeaders, {
           ...(credentials.authorization
@@ -61,8 +61,8 @@ const make = Effect.sync(() => {
           ...(credentials.cookie ? { cookie: credentials.cookie } : {}),
         })
       ),
-    resolveShare: (input: Parameters<typeof api.internal.shares.resolve>[0]) =>
-      api.internal.shares.resolve(input).pipe(
+    resolveShare: (input: Parameters<typeof api.ResolveShare>[0]) =>
+      api.ResolveShare(input).pipe(
         Effect.catchTags({
           Forbidden: Effect.die,
           RpcClientError: Effect.die,
