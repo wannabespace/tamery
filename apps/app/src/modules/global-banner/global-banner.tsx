@@ -6,7 +6,6 @@ import {
   InformationCircleIcon,
 } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
-import type { RouterOutputs } from '@tamery/api/orpc/routers'
 import { Button } from '@tamery/ui/components/button'
 import { ElapsedSeconds } from '@tamery/ui/components/custom/elapsed-seconds'
 import { NumberFlow } from '@tamery/ui/components/custom/number-flow'
@@ -19,6 +18,7 @@ import {
 import { useDelay } from '@tamery/ui/hooks/use-delay'
 import { cn } from '@tamery/ui/lib/utils'
 import { useLiveQuery } from '@tanstack/react-db'
+import type { QueryFunctionContext } from '@tanstack/react-query'
 import { useQuery } from '@tanstack/react-query'
 import { useParams } from '@tanstack/react-router'
 import { AnimatePresence, motion } from 'motion/react'
@@ -35,10 +35,11 @@ import {
   openedInvitationId,
   useInvitations,
 } from '~/core/workspace/invitations'
-import { orpc } from '~/lib/orpc'
+import type { RpcOutputs } from '~/lib/rpc'
+import { rpc } from '~/lib/rpc'
 import { useIsOnline } from '~/store'
 
-type BannerItem = NonNullable<RouterOutputs['banner']>[number]
+type BannerItem = NonNullable<RpcOutputs['GetBanner']>[number]
 
 const typeConfig = {
   error: {
@@ -95,18 +96,21 @@ const bannerDismissedValue = createWebStorageValue({
 const lastBannersValue = createWebStorageValue({
   defaultValue: [],
   key: 'banner-last',
-  schema: z.array(z.looseObject({})).pipe(z.custom<BannerItem[]>()),
+  schema: z
+    .array(z.looseObject({}))
+    .readonly()
+    .pipe(z.custom<readonly BannerItem[]>()),
   type: 'localStorage',
 })
 
-const listQueryOptions = orpc.banner.queryOptions({
+const listQueryOptions = rpc.GetBanner.queryOptions({
   placeholderData: () => lastBannersValue.get(),
 })
 
 const bannerQueryOptions = {
   ...listQueryOptions,
-  queryFn: async (context: Parameters<typeof listQueryOptions.queryFn>[0]) => {
-    const items = await listQueryOptions.queryFn(context)
+  queryFn: async ({ signal }: QueryFunctionContext) => {
+    const items = await rpc.GetBanner.call(undefined, { signal })
     lastBannersValue.set(items)
     return items
   },

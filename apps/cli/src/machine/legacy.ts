@@ -202,7 +202,7 @@ const dialectProcedures = (dialect: Dialect) =>
     transactionStatus: queryProcedure(dialect, 'transactionStatus'),
   }) satisfies Record<keyof LegacyQueryPayloads, unknown>
 
-export const legacyRouter = {
+const legacyRouter = {
   localDatabases: {
     find: authed.effect(function* find({ context }) {
       const handler = yield* MachineRpcs.accessHandler('FindLocalDatabases')

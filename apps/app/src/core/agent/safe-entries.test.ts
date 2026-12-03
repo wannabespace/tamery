@@ -1,9 +1,8 @@
 import { expect, mock, test } from 'bun:test'
 
-import { ORPCError } from '@orpc/client'
 import { ConstraintViolation } from '@tamery/connection/errors/errors'
 import { Dialect } from '@tamery/shared/enums/connection-type'
-import { Effect, Exit, Redacted } from 'effect'
+import { Data, Effect, Exit, Redacted } from 'effect'
 
 import { getQueryLogsStore, logQuery } from '~/core/runtime/log'
 
@@ -15,12 +14,8 @@ const capture = mock()
 
 mock.module('~/lib/api', () => ({
   api: {
-    account: {
-      safeEntries: {
-        values: (input: { names: string[] }) =>
-          Effect.promise(() => valuesCall(input)),
-      },
-    },
+    GetSafeEntryValues: (input: { names: string[] }) =>
+      Effect.promise(() => valuesCall(input)),
   },
 }))
 mock.module('~/lib/posthog', () => ({ posthog: { capture } }))
@@ -141,16 +136,20 @@ test('a failure keeps its class and fields with the value hidden', () => {
     message: 'Key (number)=([safe:Card]) already exists',
   })
 
+  class NeedsSecrets extends Data.TaggedError('NeedsSecrets')<{
+    data: { connectionId: string; fields: string[] }
+    message: string
+  }> {}
   const asked = safeEntries.redactedError(
-    new ORPCError('NEEDS_SECRETS', {
+    new NeedsSecrets({
       data: { connectionId: 'c', fields: [card.value] },
       message: `needs ${card.value}`,
     }),
     hidden
   )
-  expect(asked).toBeInstanceOf(ORPCError)
+  expect(asked).toBeInstanceOf(NeedsSecrets)
   expect(asked).toMatchObject({
-    code: 'NEEDS_SECRETS',
+    _tag: 'NeedsSecrets',
     data: { connectionId: 'c', fields: ['[safe:Card]'] },
     message: 'needs [safe:Card]',
   })

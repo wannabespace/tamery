@@ -1,12 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
 import { createStore } from 'seitu'
 
-import { orpc } from '~/lib/orpc'
+import { rpc } from '~/lib/rpc'
 
 export const openedInvitationId = createStore<string | null>(null)
 
 export const useInvitations = () => {
-  const { data = [] } = useQuery(orpc.workspaces.invitations.queryOptions())
+  const { data = [] } = useQuery(rpc.ListWorkspaceInvitations.queryOptions())
 
   return data
 }

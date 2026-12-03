@@ -4,9 +4,6 @@ export const PORTS = {
   MCP: 26_381,
 } as const
 
-/** WARN(contract): Temporary: the oRPC machine router's path until the app and machine move to `RPC_PATH`. */
-export const MACHINE_RPC_PATH = '/rpc'
-
 /** WARN(contract): Not in `./machine`, whose zod schemas load into desktop main at startup. `RpcClient` posts to `RPC_PATH/`, which oRPC never serves. */
 export const RPC_PATH = '/rpc'
 

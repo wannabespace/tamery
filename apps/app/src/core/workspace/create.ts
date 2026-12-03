@@ -10,7 +10,7 @@ export const createWorkspace = Effect.fn(function* createWorkspace(
 ) {
   const { workspacesCollection } = getCollections()
 
-  const workspace = yield* api.workspaces.create({ name })
+  const workspace = yield* api.CreateWorkspace({ name })
 
   yield* workspacesCollection.utils.awaitChange(
     workspace.id,

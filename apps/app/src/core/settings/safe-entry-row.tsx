@@ -5,23 +5,23 @@ import { format } from 'date-fns'
 
 import { AppContextMenu, AppMenuButton } from '~/components/app-context-menu'
 import type { AppMenuNode } from '~/components/app-menu'
-import type { ORPCOutputs } from '~/lib/orpc'
-import { orpc } from '~/lib/orpc'
 import { queryClient } from '~/lib/query-client'
+import type { RpcOutputs } from '~/lib/rpc'
+import { rpc } from '~/lib/rpc'
 
 export const SafeEntryRow = ({
   entry: { createdAt, name },
   onReplace,
 }: {
-  entry: ORPCOutputs['account']['safeEntries']['list'][number]
+  entry: RpcOutputs['ListSafeEntries'][number]
   onReplace: () => void
 }) => {
   const remove = useMutation({
-    ...orpc.account.safeEntries.remove.mutationOptions(),
+    ...rpc.RemoveSafeEntry.mutationOptions(),
     meta: { event: 'safe_entry_removed' },
     onSuccess: () =>
       queryClient.invalidateQueries({
-        queryKey: orpc.account.safeEntries.list.key(),
+        queryKey: rpc.ListSafeEntries.key(),
       }),
   })
   const items: AppMenuNode[] = [

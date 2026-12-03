@@ -16,7 +16,7 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 
 import type { Workspace } from '~/core/workspace/sync'
-import { orpc } from '~/lib/orpc'
+import { rpc } from '~/lib/rpc'
 
 import { RoleSelect } from './role-select'
 
@@ -32,7 +32,7 @@ const InviteForm = ({
   const invite = useMutation({
     meta: { event: 'workspace_member_invited' },
     mutationFn: () =>
-      orpc.workspaces.invite.call({
+      rpc.InviteWorkspaceMember.call({
         email: email.trim(),
         role,
         workspaceId: workspace.id,

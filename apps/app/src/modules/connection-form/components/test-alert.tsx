@@ -26,7 +26,7 @@ import { motion } from 'motion/react'
 import { useState } from 'react'
 
 import { failedAttempt } from '~/lib/failed-attempt'
-import { orpc } from '~/lib/orpc'
+import { rpc } from '~/lib/rpc'
 import { useIsOnline } from '~/store'
 
 import type { EngineFields } from '../lib/engine-fields'
@@ -71,7 +71,7 @@ export const TestAlert = ({
   }
   const diagnosis = adviseRetry(diagnoseConnectionError(context), isOnline)
   const ask = useMutation(
-    orpc.ai.diagnoseConnection.mutationOptions({
+    rpc.DiagnoseConnection.mutationOptions({
       context: { silent: true },
       meta: { event: 'connection_diagnosed' },
     })

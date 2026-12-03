@@ -1,55 +1,49 @@
-import { ORPCError, ResponseError } from '@orpc/client'
 import {
   PROXY_ERROR_MESSAGE,
   SESSION_EXPIRED_MESSAGE,
   UNKNOWN_ERROR_MESSAGE,
 } from '@tamery/shared/constants'
-import { hasErrorCode } from '@tamery/shared/orpc-error'
+import { UPDATE_REQUIRED_MESSAGE } from '@tamery/shared/rpc'
+import { Predicate } from 'effect'
 import { toast } from 'sonner'
 
 import { fullSignOut } from '~/lib/auth'
 import { isAuthLocation } from '~/lib/last-location'
 
 const getErrorMessage = (error: unknown) =>
-  (error instanceof ORPCError && error.message) ||
-  (error as Error)?.message ||
-  UNKNOWN_ERROR_MESSAGE
+  (error as Error)?.message || UNKNOWN_ERROR_MESSAGE
 
 export const isSessionExpiredError = (error: unknown) =>
-  (typeof error === 'object' &&
-    error !== null &&
-    'status' in error &&
-    error.status === 401) ||
-  hasErrorCode(error, 'UNAUTHORIZED')
+  (Predicate.hasProperty(error, 'status') && error.status === 401) ||
+  Predicate.isTagged(error, 'Unauthorized')
 
+const isTransportFailure = (error: unknown) =>
+  Predicate.isTagged(error, 'RpcClientError') &&
+  Predicate.hasProperty(error, 'reason') &&
+  !Predicate.isTagged(error.reason, 'RpcClientDefect')
+
+/** WARN(contract): A failure the rpc declares is answered with its own message, whatever its status; only an undeclared one is the server's fault. */
 export const isServerError = (error: unknown) =>
-  error instanceof ORPCError
-    ? !error.defined &&
-      (error.cause instanceof ResponseError
-        ? error.cause.response.status
-        : 500) >= 500
-    : typeof error === 'object' &&
-      error !== null &&
-      'status' in error &&
-      typeof error.status === 'number' &&
-      error.status >= 500
+  Predicate.isTagged(error, 'RpcClientError') ||
+  (!Predicate.hasProperty(error, '_tag') &&
+    Predicate.hasProperty(error, 'status') &&
+    typeof error.status === 'number' &&
+    error.status >= 500)
 
-export const handleError = async (
-  error: unknown,
-  { context }: { context?: { silent?: boolean } } = {}
-) => {
+export const handleError = async (error: unknown, silent = false) => {
   if (!error) {
     return
   }
 
   const shouldIgnoreError =
-    error instanceof Error
+    isTransportFailure(error) ||
+    (error instanceof Error
       ? error.name === 'AbortError' ||
         error.message.includes('net::') ||
         error.message.toLowerCase().includes('failed to fetch') ||
         error.message.toLowerCase().includes('cannot parse response body') ||
         error.message.includes(PROXY_ERROR_MESSAGE)
-      : false
+      : false)
 
   if (shouldIgnoreError || (!navigator.onLine && isServerError(error))) {
     return
@@ -67,7 +61,7 @@ export const handleError = async (
     return
   }
 
-  if (context?.silent) {
+  if (silent) {
     return
   }
 
@@ -79,4 +73,14 @@ export const handleError = async (
       : message,
     { id: `error-${message}` }
   )
+}
+
+export const handleUpdateRequired = () => {
+  toast.error(UPDATE_REQUIRED_MESSAGE, {
+    duration: Number.POSITIVE_INFINITY,
+    id: 'update-required',
+    ...(!window.electron && {
+      action: { label: 'Reload', onClick: () => window.location.reload() },
+    }),
+  })
 }

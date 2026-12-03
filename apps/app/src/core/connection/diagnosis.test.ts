@@ -1,7 +1,7 @@
 import { beforeEach, expect, mock, test } from 'bun:test'
 
-import { ORPCError } from '@orpc/client'
 import { PROXY_ERROR_MESSAGE } from '@tamery/shared/constants'
+import { InternalError } from '@tamery/shared/errors/http'
 import { noop } from '@tamery/shared/utils'
 import { QueryObserver } from '@tanstack/react-query'
 import { Effect, Layer, ManagedRuntime, Redacted } from 'effect'
@@ -145,9 +145,7 @@ test('a failure the cloud proxy answered with never reads as offline', async () 
 
   expect(
     await diagnose(
-      new ORPCError('INTERNAL_SERVER_ERROR', {
-        message: 'getaddrinfo ENOTFOUND db.acme.io',
-      })
+      new InternalError({ message: 'getaddrinfo ENOTFOUND db.acme.io' })
     )
   ).toMatchObject({ title: 'Host not found' })
 })

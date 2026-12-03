@@ -1,10 +1,18 @@
-import { createORPCClient } from '@orpc/client'
-import { RPCLink } from '@orpc/client/fetch'
-import type { MachineRouter } from '@tamery/cli/src/machine/router'
-import { querySerializer } from '@tamery/query-proxy/serializer'
-import { LOOPBACK_HOST, MACHINE_RPC_PATH } from '@tamery/shared/ports'
-import { Effect, Result } from 'effect'
+import { MachineRpcs } from '@tamery/cli/src/machine/rpcs'
+import { LOOPBACK_HOST, RPC_PATH } from '@tamery/shared/ports'
+import type { Client } from '@tamery/shared/rpc-client'
+import { makeRpcClient } from '@tamery/shared/rpc-client'
+import { Effect, pipe, Record } from 'effect'
+import { FetchHttpClient } from 'effect/http'
+import type { RpcGroup } from 'effect/rpc'
+import { RpcClientError } from 'effect/rpc'
 import { memoize } from 'memoza'
+
+import { MachineUnreachable } from './errors'
+
+export type MachineRpc = RpcGroup.Rpcs<typeof MachineRpcs>
+
+export type MachineClient<E = MachineUnreachable> = Client<MachineRpc, E>
 
 export const isLoopbackUrl = (url: string) =>
   LOOPBACK_HOST.test(URL.parse(url)?.host ?? '')
@@ -24,10 +32,10 @@ export const parseMachineUrl = (raw: string) => {
 /** WARN(engine): The packaged desktop page is a `file:` one, whose `Origin: null` the machine refuses, so desktop calls go through main. */
 const fetchThroughMain = async (
   machineFetch: NonNullable<Window['electron']>['machine']['fetch'],
-  url: string,
-  init: RequestInit
+  input: Request | URL | string,
+  init?: RequestInit
 ) => {
-  const request = new Request(url, init)
+  const request = new Request(input, init)
   const response = await machineFetch({
     body: request.body ? await request.arrayBuffer() : null,
     headers: [...request.headers],
@@ -41,51 +49,68 @@ const fetchThroughMain = async (
   })
 }
 
+type Call = Effect.Effect<unknown, unknown>
+
+// WARN(cast): Keeps the client's shape; the caller names the failures `wrap` adds.
+export const mapCalls = <T>(client: object, wrap: (call: Call) => Call): T =>
+  pipe(
+    client as Record<string, (...args: unknown[]) => Call>,
+    Record.map(
+      (call) =>
+        (...args: unknown[]) =>
+          wrap(call(...args))
+    )
+  ) as T
+
 /** WARN(security): Never the account bearer: the machine signs in on its own, and the browser proves itself only with its pairing secret. */
-export const createMachineLink = (url: string, secret: string | null) => {
+export const createMachineClient = (
+  url: string,
+  secret: string | null
+): MachineClient => {
   const loopback = isLoopbackUrl(url)
-  return new RPCLink({
-    fetch: async (requestUrl, init) => {
-      // WARN(cast): Not yet in the DOM typings: Local Network Access asks for loopback permission only when the request says so.
-      const options: RequestInit & { targetAddressSpace?: 'loopback' } = {
-        ...init,
-        credentials: 'omit',
-        redirect: 'error',
-        ...(loopback && { targetAddressSpace: 'loopback' }),
-      }
-      const machineFetch = window.electron?.machine.fetch
-      const response = await Effect.runPromise(
-        Effect.tryPromise(async () => {
-          if (!machineFetch) {
-            return globalThis.fetch(requestUrl, options)
-          }
-          const answered = await fetchThroughMain(
-            machineFetch,
-            requestUrl,
-            init
-          )
-          init.signal?.throwIfAborted()
-          return answered
-        }).pipe(Effect.result)
-      )
-      if (Result.isSuccess(response)) {
-        return response.success
-      }
-      if (init.signal?.aborted) {
-        throw response.failure.cause
-      }
-      throw new Error(
-        `Tamery can’t reach the machine at ${url}. Check that \`tamery machine\` runs there${loopback ? ' and that this browser allows local network access for this site' : ''}.`,
-        { cause: response.failure.cause }
-      )
-    },
+  const machineFetch = window.electron?.machine.fetch
+  // WARN(cast): Not yet in the DOM typings: Local Network Access asks for loopback permission only when the request says so.
+  const requestInit: RequestInit & { targetAddressSpace?: 'loopback' } = {
+    credentials: 'omit',
+    redirect: 'error',
+    ...(loopback && { targetAddressSpace: 'loopback' }),
+  }
+  const client = makeRpcClient(MachineRpcs, {
     headers: () => (secret ? { Authorization: `Bearer ${secret}` } : {}),
-    origin: url,
-    serializer: querySerializer,
-    url: MACHINE_RPC_PATH,
+    requestInit,
+    url: `${url}${RPC_PATH}`,
+    version: import.meta.env.VITE_APP_VERSION,
   })
+  const throughMain =
+    machineFetch &&
+    (async (input: Request | URL | string, init?: RequestInit) => {
+      const answered = await fetchThroughMain(machineFetch, input, init)
+      init?.signal?.throwIfAborted()
+      return answered
+    })
+  return mapCalls(client, (call) =>
+    (throughMain
+      ? Effect.provideService(call, FetchHttpClient.Fetch, throughMain)
+      : call
+    ).pipe(
+      Effect.mapError((failure) => {
+        if (!(failure instanceof RpcClientError.RpcClientError)) {
+          return failure
+        }
+        const answered =
+          failure.reason._tag === 'HttpError' &&
+          failure.reason.kind === 'StatusCodeError'
+        return new MachineUnreachable({
+          cause: failure,
+          message: answered
+            ? `The machine at ${url} runs another version of Tamery. Update Tamery there and here to the latest version.`
+            : `Tamery can’t reach the machine at ${url}. Check that \`tamery machine\` runs there${loopback ? ' and that this browser allows local network access for this site' : ''}.`,
+        })
+      })
+    )
+  )
 }
 
-export const getMachineClient = memoize((url: string): MachineRouter =>
-  createORPCClient(createMachineLink(url, null))
+export const getMachineClient = memoize((url: string) =>
+  createMachineClient(url, null)
 )

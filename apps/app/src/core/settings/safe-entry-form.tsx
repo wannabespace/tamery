@@ -14,8 +14,8 @@ import { Form, useAppForm } from '@tamery/ui/components/tanstack-form'
 import { useMutation } from '@tanstack/react-query'
 import { z } from 'zod'
 
-import { orpc } from '~/lib/orpc'
 import { queryClient } from '~/lib/query-client'
+import { rpc } from '~/lib/rpc'
 
 const FORM_ID = 'safe-entry-form'
 
@@ -48,11 +48,11 @@ export const SafeEntryForm = ({
   taken: string[]
 }) => {
   const { error, isPending, mutate } = useMutation({
-    ...orpc.account.safeEntries.set.mutationOptions(),
+    ...rpc.SetSafeEntry.mutationOptions(),
     meta: { event: name ? 'safe_entry_replaced' : 'safe_entry_added' },
     onSuccess: async () => {
       await queryClient.invalidateQueries({
-        queryKey: orpc.account.safeEntries.list.key(),
+        queryKey: rpc.ListSafeEntries.key(),
       })
       onSaved()
     },

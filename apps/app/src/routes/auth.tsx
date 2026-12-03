@@ -1,15 +1,18 @@
 import { Alert02Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { challenge } from '@tamery/shared/challenge'
+import { runRpc } from '@tamery/shared/rpc-client'
 import { title } from '@tamery/shared/title'
 import { Button } from '@tamery/ui/components/button'
 import { AuthSidePanel } from '@tamery/ui/components/custom/auth-side-panel'
 import { skipToken, useMutation, useQuery } from '@tanstack/react-query'
 import { createFileRoute, redirect, useRouter } from '@tanstack/react-router'
+import { Effect, Option, Stream } from 'effect'
 import { motion } from 'motion/react'
 import { useEffect, useState } from 'react'
 
 import { TitleBar } from '~/components/title-bar'
+import { api } from '~/lib/api'
 import {
   authClient,
   bearerToken,
@@ -17,8 +20,8 @@ import {
   successAuthToast,
 } from '~/lib/auth'
 import { lastLocationStorageValue } from '~/lib/last-location'
-import { orpc } from '~/lib/orpc'
 import { posthog } from '~/lib/posthog'
+import { rpc } from '~/lib/rpc'
 
 const signInUrl = (type: 'web' | 'desktop') => {
   const verifier = challenge.generateVerifier()
@@ -42,7 +45,7 @@ const AuthPage = () => {
     mutate: exchange,
     reset: resetExchange,
   } = useMutation(
-    orpc.account.challenge.exchange.mutationOptions({
+    rpc.ExchangeSignInChallenge.mutationOptions({
       onSuccess: async (exchangeData) => {
         bearerToken.set(exchangeData.token)
         await refetch()
@@ -64,11 +67,11 @@ const AuthPage = () => {
       }
 
       // WARN(race): The confirm page refuses a challenge no device listens for, so open the browser only once this listens.
-      const events = await orpc.account.challenge.listen.call({
-        codeChallenge: signIn.codeChallenge,
-      })
-      await events.next()
-      await events.return()
+      await runRpc(
+        Stream.runHead(
+          api.ListenSignInChallenge({ codeChallenge: signIn.codeChallenge })
+        )
+      )
 
       setVerifier(signIn.verifier)
       setCodeChallenge(signIn.codeChallenge)
@@ -76,11 +79,20 @@ const AuthPage = () => {
     },
   })
 
-  const { data, error } = useQuery(
-    orpc.account.challenge.listen.liveOptions({
-      input: codeChallenge ? { codeChallenge } : skipToken,
-    })
-  )
+  const { data, error } = useQuery({
+    queryFn: codeChallenge
+      ? ({ signal }) =>
+          runRpc(
+            api.ListenSignInChallenge({ codeChallenge }).pipe(
+              Stream.takeUntil(({ ready }) => ready),
+              Stream.runLast,
+              Effect.map(Option.getOrNull)
+            ),
+            { signal }
+          )
+      : skipToken,
+    queryKey: ['sign-in-challenge', codeChallenge],
+  })
 
   const isWaiting = !!codeChallenge && !data?.ready && !error
 

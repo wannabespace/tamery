@@ -142,7 +142,7 @@ const dialectProcedures = (dialect: Dialect) => {
 }
 
 // WARN(contract): Old share sites read `definedError`, which oRPC sets only for a code the procedure declares.
-export const legacyRouter = {
+const legacyRouter = {
   query: {
     clickhouse: dialectProcedures(Dialect.ClickHouse),
     duckdb: dialectProcedures(Dialect.DuckDB),

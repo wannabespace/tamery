@@ -11,7 +11,10 @@ import type { RunsOn } from '~/core/runtime/machine/pairing'
 import { getMachineRouteById } from '~/core/runtime/machine/pairing'
 import { queryClient } from '~/lib/query-client'
 
-export const connectMachineMutation = (machineId: MachineId, urls: string[]) =>
+export const connectMachineMutation = (
+  machineId: MachineId,
+  urls: readonly string[]
+) =>
   mutationOptions({
     meta: { event: 'machine_paired' },
     mutationFn: (browserNonce: string) =>

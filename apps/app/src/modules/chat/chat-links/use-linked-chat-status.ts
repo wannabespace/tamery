@@ -3,7 +3,7 @@ import { useLiveQuery } from '@tanstack/react-db'
 import { useQuery } from '@tanstack/react-query'
 
 import { useCollections } from '~/core/collections'
-import { orpc } from '~/lib/orpc'
+import { rpc } from '~/lib/rpc'
 
 import { getChatInstance } from '../session/chat-instance'
 import { transcriptQuery } from '../session/transcript-query'
@@ -29,14 +29,14 @@ export const useLinkedChatStatus = (
   const messages = mergeMessages(messagesFromPartRows(rows), instance.messages)
   const last = messages.at(-1)
   const input = { chatId: chat.id }
-  const { data: runsElsewhere } = useQuery(
-    orpc.ai.chatRunning.queryOptions({
+  const { data: runsElsewhere } = useQuery({
+    ...rpc.IsChatRunning.queryOptions({
       enabled: !isLive,
       input,
-      queryKey: [...orpc.ai.chatRunning.key({ input }), last?.id],
       refetchInterval: (query) => (query.state.data ? RUNNING_POLL_MS : false),
-    })
-  )
+    }),
+    queryKey: [...rpc.IsChatRunning.key({ input }), last?.id],
+  })
   return getChatStatus({
     errored: live === 'error',
     messages,

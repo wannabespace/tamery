@@ -19,7 +19,7 @@ import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 import { toast } from 'sonner'
 
-import { orpc } from '~/lib/orpc'
+import { rpc } from '~/lib/rpc'
 
 export const SupportDialog = ({
   open,
@@ -31,7 +31,7 @@ export const SupportDialog = ({
   const [message, setMessage] = useState('')
 
   const { mutate: sendSupport, isPending: loading } = useMutation(
-    orpc.contact.mutationOptions({
+    rpc.ContactSupport.mutationOptions({
       meta: { event: 'support_message_sent' },
       onError: (err) => {
         console.error(err)

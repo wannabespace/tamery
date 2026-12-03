@@ -33,7 +33,7 @@ import { useQuery } from '@tanstack/react-query'
 import { endOfDay, format, parse } from 'date-fns'
 import { useState } from 'react'
 
-import { orpc } from '~/lib/orpc'
+import { rpc } from '~/lib/rpc'
 
 import { formatDollars } from './format-dollars'
 
@@ -55,7 +55,7 @@ export const AiUsage = () => {
     isPlaceholderData,
     refetch,
   } = useQuery(
-    orpc.account.aiUsage.queryOptions({
+    rpc.GetAiUsage.queryOptions({
       input: { from: range?.from, to: range?.to && endOfDay(range.to) },
     })
   )

@@ -3,6 +3,7 @@ import type { AppUIMessage } from '@tamery/ai/message'
 import { isRelayed } from '@tamery/ai/message'
 import type { ChatTools } from '@tamery/ai/tools'
 import { SKIPPED } from '@tamery/ai/tools'
+import { SilentFailures } from '@tamery/shared/rpc-client'
 import { omit, toError } from '@tamery/shared/utils'
 import type { ChatOnToolCallCallback } from 'ai'
 import { Cause, Effect, Exit } from 'effect'
@@ -175,10 +176,12 @@ const getReadOutput = Effect.fn(function* getReadOutput(
       )
     }
     case 'web_search': {
-      return yield* api.ai.webSearch(
-        { chatId: chat.id, query: toolCall.input.query },
-        { context: { silent: true }, signal }
-      )
+      return yield* api
+        .SearchWeb({ chatId: chat.id, query: toolCall.input.query })
+        .pipe(
+          Effect.provideService(SilentFailures, true),
+          Effect.raceFirst(untilAborted(signal))
+        )
     }
     default: {
       return toolCall satisfies never

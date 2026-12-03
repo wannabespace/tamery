@@ -31,8 +31,8 @@ import { useState } from 'react'
 import { AppContextMenu, AppMenuButton } from '~/components/app-context-menu'
 import type { AppMenuNode } from '~/components/app-menu'
 import type { AiProvider } from '~/core/user/ai-providers'
-import { orpc } from '~/lib/orpc'
 import { queryClient } from '~/lib/query-client'
+import { rpc } from '~/lib/rpc'
 import { agentsQuery } from '~/modules/chat/agent/agents'
 import { chatProviderPinsValue } from '~/modules/chat/stores'
 import { REORDER_TRANSITION } from '~/utils/reorder'
@@ -77,7 +77,7 @@ export const ProviderRow = ({
   const [isConfirming, setIsConfirming] = useState(false)
   const event = { properties: { kind: provider.kind } }
   const remove = useMutation({
-    ...orpc.account.aiProviders.remove.mutationOptions(),
+    ...rpc.RemoveAiProvider.mutationOptions(),
     meta: { event: 'ai_provider_removed', ...event },
     scope: AI_PROVIDERS_SCOPE,
     onSuccess: async () => {
@@ -96,7 +96,7 @@ export const ProviderRow = ({
     },
   })
   const toggle = useMutation({
-    ...orpc.account.aiProviders.setEnabled.mutationOptions(),
+    ...rpc.SetAiProviderEnabled.mutationOptions(),
     meta: { event: 'ai_provider_toggled', ...event },
     scope: AI_PROVIDERS_SCOPE,
     onSuccess: refreshAi,

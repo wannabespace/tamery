@@ -62,7 +62,9 @@ const KEY_KEYWORDS: Record<AiKeyProvider, string> = {
   openrouter: 'Claude GPT Gemini',
 }
 
-export const providerChoices = (providers: AiProvider[]): ProviderChoice[] => {
+export const providerChoices = (
+  providers: readonly AiProvider[]
+): ProviderChoice[] => {
   const isAdded = (kind: string) =>
     providers.some((provider) => provider.kind === kind)
   return [

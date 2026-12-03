@@ -287,9 +287,6 @@ catalogs:
     '@orpc/server':
       specifier: 2.0.0-beta.52
       version: 2.0.0-beta.52
-    '@orpc/tanstack-query':
-      specifier: 2.0.0-beta.52
-      version: 2.0.0-beta.52
     '@paper-design/shaders-react':
       specifier: ^0.0.82
       version: 0.0.82
@@ -966,18 +963,6 @@ importers:
       '@journeyapps/wa-sqlite':
         specifier: 'catalog:'
         version: 1.7.2
-      '@orpc/client':
-        specifier: 'catalog:'
-        version: 2.0.0-beta.52
-      '@orpc/effect':
-        specifier: 'catalog:'
-        version: 2.0.0-beta.52(crossws@0.4.15(srvx@1.0.8))(effect@4.1.7)
-      '@orpc/server':
-        specifier: 'catalog:'
-        version: 2.0.0-beta.52(crossws@0.4.15(srvx@1.0.8))
-      '@orpc/tanstack-query':
-        specifier: 'catalog:'
-        version: 2.0.0-beta.52(@tanstack/query-core@5.108.2)(crossws@0.4.15(srvx@1.0.8))
       '@paper-design/shaders-react':
         specifier: 'catalog:'
         version: 0.0.82(@types/react@19.3.0)(react@19.3.1)
@@ -1082,7 +1067,7 @@ importers:
         version: 6.0.2
       permix:
         specifier: 'catalog:'
-        version: 4.5.0(@orpc/server@2.0.0-beta.52(crossws@0.4.15(srvx@1.0.8)))(@tanstack/react-start@1.169.7(esbuild@0.28.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rolldown@1.2.19)(rollup@4.65.0)(supports-color@7.2.0)(vite@8.3.8(@types/node@26.1.1)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)))(drizzle-orm@1.0.0-rc.6(@effect/sql-pg@4.1.7(effect@4.1.7))(@libsql/client@0.18.0)(@opentelemetry/api@1.9.1)(@types/mssql@12.3.0(supports-color@7.2.0))(@types/pg@8.23.1)(bun-types@1.4.5)(effect@4.1.7)(mssql@12.8.0(supports-color@7.2.0))(mysql2@3.24.6(@types/node@26.1.1))(pg@8.23.1)(valibot@1.5.0(typescript@7.0.2))(zod@4.6.7))(effect@4.1.7)(express@5.2.1(supports-color@7.2.0))(hono@4.13.19)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(reflect-metadata@0.2.2)(solid-js@1.9.20)
+        version: 4.5.0(@tanstack/react-start@1.169.7(esbuild@0.28.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rolldown@1.2.19)(rollup@4.65.0)(supports-color@7.2.0)(vite@8.3.8(@types/node@26.1.1)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)))(drizzle-orm@1.0.0-rc.6(@effect/sql-pg@4.1.7(effect@4.1.7))(@libsql/client@0.18.0)(@opentelemetry/api@1.9.1)(@types/mssql@12.3.0(supports-color@7.2.0))(@types/pg@8.23.1)(bun-types@1.4.5)(effect@4.1.7)(mssql@12.8.0(supports-color@7.2.0))(mysql2@3.24.6(@types/node@26.1.1))(pg@8.23.1)(valibot@1.5.0(typescript@7.0.2))(zod@4.6.7))(effect@4.1.7)(express@5.2.1(supports-color@7.2.0))(hono@4.13.19)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(reflect-metadata@0.2.2)(solid-js@1.9.20)
       posthog-js:
         specifier: 'catalog:'
         version: 1.453.2(@types/react@19.3.0)(react@19.3.1)
@@ -2066,9 +2051,6 @@ importers:
 
   packages/query-proxy:
     dependencies:
-      '@orpc/client':
-        specifier: 'catalog:'
-        version: 2.0.0-beta.52
       '@tamery/connection':
         specifier: workspace:*
         version: link:../connection
@@ -2110,12 +2092,6 @@ importers:
       '@noble/hashes':
         specifier: 'catalog:'
         version: 2.4.0
-      '@orpc/client':
-        specifier: 'catalog:'
-        version: 2.0.0-beta.52
-      '@orpc/contract':
-        specifier: 'catalog:'
-        version: 2.0.0-beta.52
       '@simplewebauthn/browser':
         specifier: 'catalog:'
         version: 13.3.0
@@ -4069,12 +4045,6 @@ packages:
     resolution: {integrity: sha512-hAX0pT/73190NLqBPPWSdBVGtbY6VOhWYK3qqHqtXQ1gK7kS2yz4+ivsN07hpJ6I3aeMtKP6J6npsEKOAzuTLA==}
     engines: {node: '>=20.0'}
 
-  '@openapi-spec/downgrader@0.8.0':
-    resolution: {integrity: sha512-QPVfSwd1LkhWrstgJbloRzoaiwyVMw6VwcCyV+ObxFBf8L3MDuPR3vvS0lfcn7r6cYrxsW9PDUh4bD6E9UFHhQ==}
-
-  '@openapi-spec/router@0.8.0':
-    resolution: {integrity: sha512-sNWnn2Nfu44Jym2nUCfRb4o/kUaoJvW/hQa2i/aPzxt7a3H2Uyy/U0GSOaKy2WFfvCWIiBYDTuqZc0i9TcdIOA==}
-
   '@openapi-spec/types@0.8.0':
     resolution: {integrity: sha512-MJGUd1VdG/Ty60uYObP20rnFwrObQOJIGKfBjvSKAgDzTmbKT0gzJabCupwuDu47LbphZWaFtGmZHFYv7B4huQ==}
 
@@ -4142,20 +4112,6 @@ packages:
   '@orpc/json-schema@2.0.0-beta.52':
     resolution: {integrity: sha512-QTQcDGvb/8d4RIdXDWHUUHYBOeHCJ27v7EOBjW/YveGIlXrJP1QuIw/FG5YLzpM1PurJoTUR++nsYP1HLIUEvg==}
 
-  '@orpc/openapi@2.0.0-beta.52':
-    resolution: {integrity: sha512-2E5rzQogxClPHQnxGxuSLPKScX2c7DmBh5mb76SVQxNSDMYIWNTtl+EskJnC5l2joZsBwr3SGkd/HWZui2lqJw==}
-    peerDependencies:
-      '@scalar/api-reference': '>=1.57.2'
-      '@types/swagger-ui': '>=5.32.0'
-      swagger-ui: '>=5.32.6'
-    peerDependenciesMeta:
-      '@scalar/api-reference':
-        optional: true
-      '@types/swagger-ui':
-        optional: true
-      swagger-ui:
-        optional: true
-
   '@orpc/publisher@2.0.0-beta.52':
     resolution: {integrity: sha512-ik6uZrljo9m2nVH69Sqn0pxfMjvzICbURH2rSJ4buMy4vRmUuu2y/RXZh9wBoD1am0i0b+8Md4EMio1lBIpH8Q==}
     peerDependencies:
@@ -4180,11 +4136,6 @@ packages:
 
   '@orpc/shared@2.0.0-beta.52':
     resolution: {integrity: sha512-JVOBT3MbydvRcymjCbbBc/LrfuFX/JZcvWMcnrck9bH8FWBe5gtCvd1whSV13AY4V+BxE9UoGFp801kLhGYTtQ==}
-
-  '@orpc/tanstack-query@2.0.0-beta.52':
-    resolution: {integrity: sha512-py4EzxgzlOA+CJ1TO/jdu7rwjpQaWHHcwoHZm+jtZ6F1JgWL44Gz7+I5i6AIaALhzA2vv2ALJG8kJU+ClC3Fyg==}
-    peerDependencies:
-      '@tanstack/query-core': '>=5.105.0'
 
   '@oxc-parser/binding-android-arm-eabi@0.148.0':
     resolution: {integrity: sha512-pHASv9g5pASxb7akHERZNSkrEqPhFaUix98o7d9hbTpolnnFWl7UiRrcMhCsV1+iVO4/cJwKsbKRJTFNs2tdBQ==}
@@ -7538,8 +7489,8 @@ packages:
     resolution: {integrity: sha512-yki5XnKuf750l50uGTllt6kKILY4nQ1eNIQatoXEByZ5dWgnKqbnqmTrBE5B4N7lrMJKQ2ytWMiTO2o0v6Ew/w==}
     engines: {node: '>= 0.6'}
 
-  cookie@2.0.1:
-    resolution: {integrity: sha512-yuToqVvRrj6pfDXREyQAAv8SkAEk/8GS3jQRTiUMm66TVtBYmqQeoEjL2Lmq8Rpo6271vH76InTChTitEAm65w==}
+  cookie@2.0.2:
+    resolution: {integrity: sha512-SL0cVuEdETEp7pN0FuZb01toc3vnODEfVUCooxG1SJN0yIirh7JMb9X9bvfCFf0vzzbT68RdbKDHYTiWy7a7iw==}
     engines: {node: '>=22'}
 
   copy-anything@4.1.5:
@@ -13915,12 +13866,6 @@ snapshots:
 
   '@oozcitak/util@10.0.0': {}
 
-  '@openapi-spec/downgrader@0.8.0':
-    dependencies:
-      '@openapi-spec/types': 0.8.0
-
-  '@openapi-spec/router@0.8.0': {}
-
   '@openapi-spec/types@0.8.0': {}
 
   '@openrouter/ai-sdk-provider@3.1.0(ai@7.0.179(zod@4.6.7))(zod@4.6.7)':
@@ -14008,22 +13953,6 @@ snapshots:
       - crossws
       - fastify
 
-  '@orpc/openapi@2.0.0-beta.52(crossws@0.4.15(srvx@1.0.8))':
-    dependencies:
-      '@openapi-spec/downgrader': 0.8.0
-      '@openapi-spec/router': 0.8.0
-      '@openapi-spec/types': 0.8.0
-      '@orpc/client': 2.0.0-beta.52
-      '@orpc/contract': 2.0.0-beta.52
-      '@orpc/json-schema': 2.0.0-beta.52(crossws@0.4.15(srvx@1.0.8))
-      '@orpc/server': 2.0.0-beta.52(crossws@0.4.15(srvx@1.0.8))
-      '@orpc/shared': 2.0.0-beta.52
-      '@standard-server/core': 0.16.0
-      '@standard-server/fetch': 0.16.0
-    transitivePeerDependencies:
-      - crossws
-      - fastify
-
   '@orpc/publisher@2.0.0-beta.52(redis@6.3.1(@opentelemetry/api@1.9.1))':
     dependencies:
       '@orpc/client': 2.0.0-beta.52
@@ -14043,7 +13972,7 @@ snapshots:
       '@standard-server/fetch': 0.16.0
       '@standard-server/node': 0.16.0
       '@standard-server/peer': 0.16.0
-      cookie: 2.0.1
+      cookie: 2.0.2
     optionalDependencies:
       crossws: 0.4.15(srvx@1.0.8)
 
@@ -14051,20 +13980,6 @@ snapshots:
     dependencies:
       '@standard-server/shared': 0.16.0
       type-fest: 5.10.0
-
-  '@orpc/tanstack-query@2.0.0-beta.52(@tanstack/query-core@5.108.2)(crossws@0.4.15(srvx@1.0.8))':
-    dependencies:
-      '@orpc/client': 2.0.0-beta.52
-      '@orpc/contract': 2.0.0-beta.52
-      '@orpc/openapi': 2.0.0-beta.52(crossws@0.4.15(srvx@1.0.8))
-      '@orpc/shared': 2.0.0-beta.52
-      '@tanstack/query-core': 5.108.2
-    transitivePeerDependencies:
-      - '@scalar/api-reference'
-      - '@types/swagger-ui'
-      - crossws
-      - fastify
-      - swagger-ui
 
   '@oxc-parser/binding-android-arm-eabi@0.148.0':
     optional: true
@@ -17199,7 +17114,7 @@ snapshots:
 
   cookie@0.7.2: {}
 
-  cookie@2.0.1: {}
+  cookie@2.0.2: {}
 
   copy-anything@4.1.5: {}
 
@@ -20017,9 +19932,8 @@ snapshots:
       reflect-metadata: 0.2.2
       solid-js: 1.9.20
 
-  permix@4.5.0(@orpc/server@2.0.0-beta.52(crossws@0.4.15(srvx@1.0.8)))(@tanstack/react-start@1.169.7(esbuild@0.28.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rolldown@1.2.19)(rollup@4.65.0)(supports-color@7.2.0)(vite@8.3.8(@types/node@26.1.1)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)))(drizzle-orm@1.0.0-rc.6(@effect/sql-pg@4.1.7(effect@4.1.7))(@libsql/client@0.18.0)(@opentelemetry/api@1.9.1)(@types/mssql@12.3.0(supports-color@7.2.0))(@types/pg@8.23.1)(bun-types@1.4.5)(effect@4.1.7)(mssql@12.8.0(supports-color@7.2.0))(mysql2@3.24.6(@types/node@26.1.1))(pg@8.23.1)(valibot@1.5.0(typescript@7.0.2))(zod@4.6.7))(effect@4.1.7)(express@5.2.1(supports-color@7.2.0))(hono@4.13.19)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(reflect-metadata@0.2.2)(solid-js@1.9.20):
+  permix@4.5.0(@tanstack/react-start@1.169.7(esbuild@0.28.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rolldown@1.2.19)(rollup@4.65.0)(supports-color@7.2.0)(vite@8.3.8(@types/node@26.1.1)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)))(drizzle-orm@1.0.0-rc.6(@effect/sql-pg@4.1.7(effect@4.1.7))(@libsql/client@0.18.0)(@opentelemetry/api@1.9.1)(@types/mssql@12.3.0(supports-color@7.2.0))(@types/pg@8.23.1)(bun-types@1.4.5)(effect@4.1.7)(mssql@12.8.0(supports-color@7.2.0))(mysql2@3.24.6(@types/node@26.1.1))(pg@8.23.1)(valibot@1.5.0(typescript@7.0.2))(zod@4.6.7))(effect@4.1.7)(express@5.2.1(supports-color@7.2.0))(hono@4.13.19)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(reflect-metadata@0.2.2)(solid-js@1.9.20):
     optionalDependencies:
-      '@orpc/server': 2.0.0-beta.52(crossws@0.4.15(srvx@1.0.8))
       '@tanstack/react-start': 1.169.7(esbuild@0.28.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rolldown@1.2.19)(rollup@4.65.0)(supports-color@7.2.0)(vite@8.3.8(@types/node@26.1.1)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
       drizzle-orm: 1.0.0-rc.6(@effect/sql-pg@4.1.7(effect@4.1.7))(@libsql/client@0.18.0)(@opentelemetry/api@1.9.1)(@types/mssql@12.3.0(supports-color@7.2.0))(@types/pg@8.23.1)(bun-types@1.4.5)(effect@4.1.7)(mssql@12.8.0(supports-color@7.2.0))(mysql2@3.24.6(@types/node@26.1.1))(pg@8.23.1)(valibot@1.5.0(typescript@7.0.2))(zod@4.6.7)
       effect: 4.1.7

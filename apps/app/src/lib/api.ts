@@ -1,15 +1,25 @@
-import { createEffectClient } from '@orpc/effect'
-import { Effect, Stream } from 'effect'
+import { ApiRpcs } from '@tamery/api/rpcs'
+import { RPC_PATH } from '@tamery/shared/ports'
+import { makeRpcClient } from '@tamery/shared/rpc-client'
 
-import { apiClient } from './orpc'
+import { handleError, handleUpdateRequired } from '~/utils/error'
 
-export const api = createEffectClient(apiClient)
+import { bearerToken } from './auth'
+import { apiUrl } from './urls'
 
-export const eventStream = <A, E>(events: Effect.Effect<AsyncIterable<A>, E>) =>
-  Stream.unwrap(
-    events.pipe(
-      Effect.map((iterator) =>
-        Stream.fromAsyncIterable(iterator, (cause) => cause)
-      )
-    )
-  )
+export const api = makeRpcClient(ApiRpcs, {
+  headers: async () => ({
+    Authorization: bearerToken.get()
+      ? `Bearer ${bearerToken.get()}`
+      : undefined,
+    ...(window.electron && {
+      'x-desktop': 'true',
+      'x-desktop-version': await window.electron.versions.app(),
+    }),
+  }),
+  onFailure: handleError,
+  onUpdateRequired: handleUpdateRequired,
+  requestInit: { credentials: 'include' },
+  url: `${apiUrl}${RPC_PATH}`,
+  version: import.meta.env.VITE_APP_VERSION,
+})

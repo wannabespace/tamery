@@ -1,10 +1,10 @@
 import { Chat } from '@ai-sdk/react'
-import { asyncIteratorToStream } from '@orpc/client'
 import type { AppUIMessage } from '@tamery/ai/message'
 import { AUTO_MODEL, servesModel } from '@tamery/ai/models/settings'
+import { SilentFailures } from '@tamery/shared/rpc-client'
 import type { ChatOnFinishCallback, UIMessageChunk } from 'ai'
 import { lastAssistantMessageIsCompleteWithToolCalls } from 'ai'
-import { Effect, Option } from 'effect'
+import { Context, Effect, Option, Stream } from 'effect'
 import { memoize } from 'memoza'
 import { v7 } from 'uuid'
 
@@ -15,8 +15,8 @@ import {
 } from '~/core/user/ai-providers'
 import { getLocalMcpTools } from '~/core/user/mcp-servers'
 import { api } from '~/lib/api'
-import { orpc } from '~/lib/orpc'
 import { queryClient } from '~/lib/query-client'
+import { rpc } from '~/lib/rpc'
 import { runtime } from '~/lib/runtime'
 
 import type { FailedAgent } from '../agent/agent-transport'
@@ -140,7 +140,9 @@ export const getChatInstance = memoize(
         }
       },
       onFinish: (event) => {
-        void queryClient.invalidateQueries({ queryKey: orpc.ai.models.key() })
+        void queryClient.invalidateQueries({
+          queryKey: rpc.ListChatModels.key(),
+        })
         if (!data.subagent && !event.isAbort) {
           unreadChatsValue.set((ids) => [...new Set([...ids, data.chatId])])
         }
@@ -191,25 +193,24 @@ export const getChatInstance = memoize(
           const providerId = await runtime.runPromise(
             pinnedProviderId(data.chatId)
           )
-          const chunks = await orpc.ai.attachStream.call(
-            {
-              chatId: data.chatId,
-              localTools: data.subagent ? undefined : await getLocalMcpTools(),
-              providerId,
-              ...pick,
-            },
-            { context: { silent: true }, signal: abortSignal }
-          )
-          const first = await chunks.next()
-          if (first.done) {
-            return null
-          }
-          return asyncIteratorToStream(
-            (async function* reconnectToStream() {
-              yield first.value
-              yield* chunks
-            })()
-          )
+          const [probe, chunks] = Stream.toReadableStreamWith(
+            api
+              .AttachChatStream({
+                chatId: data.chatId,
+                localTools: data.subagent
+                  ? undefined
+                  : await getLocalMcpTools(),
+                providerId,
+                ...pick,
+              })
+              .pipe(Stream.provideService(SilentFailures, true)),
+            Context.empty(),
+            { signal: abortSignal }
+          ).tee()
+          const reader = probe.getReader()
+          const { done } = await reader.read()
+          void reader.cancel()
+          return done ? null : chunks
         },
         sendMessages: ({ abortSignal, messageId, messages, trigger }) => {
           // WARN(race): An automatic continuation gated before Stop arrives here after it, so only a user's message or regenerate lifts the stop.
@@ -227,9 +228,9 @@ export const getChatInstance = memoize(
             const localTools = data.subagent
               ? undefined
               : yield* Effect.promise(getLocalMcpTools)
-            const chunks = yield* Effect.promise(() =>
-              orpc.ai.stream.call(
-                {
+            return Stream.toReadableStreamWith(
+              api
+                .StreamChat({
                   chatId: data.chatId,
                   connectionResourceId: data.connectionResourceId,
                   failedProviders: failedProviders.map(({ id, status }) => ({
@@ -241,11 +242,11 @@ export const getChatInstance = memoize(
                   providerId,
                   subagent: data.subagent,
                   ...pick,
-                },
-                { context: { silent: true }, signal: abortSignal }
-              )
+                })
+                .pipe(Stream.provideService(SilentFailures, true)),
+              Context.empty(),
+              { signal: abortSignal }
             )
-            return asyncIteratorToStream(chunks)
           })
           const message = messages.at(-1)
           return runtime.runPromise(
@@ -272,16 +273,14 @@ export const getChatInstance = memoize(
                       failedProviders,
                       fallBack: (failure, failed) =>
                         provider.id === chatProviderPinsValue.get()[data.chatId]
-                          ? api.account.aiProviders
-                              .recordAgentFailure(
-                                {
-                                  id: provider.id,
-                                  startedAt,
-                                  status: failed.status,
-                                },
-                                { context: { silent: true } }
-                              )
+                          ? api
+                              .RecordAgentFailure({
+                                id: provider.id,
+                                startedAt,
+                                status: failed.status,
+                              })
                               .pipe(
+                                Effect.provideService(SilentFailures, true),
                                 Effect.ignore,
                                 Effect.andThen(Effect.fail(failure))
                               )

@@ -2,9 +2,7 @@ import { Effect, Option, Schema, SchemaGetter, SchemaIssue } from 'effect'
 import { z } from 'zod'
 
 import { columnKind } from './column-kind'
-import { Dialect } from './enums/connection-type'
 import { ShareRefresh } from './enums/share-refresh'
-import { schemaStatus } from './errors/http'
 import {
   ShareLocked,
   ShareNotFound,
@@ -35,21 +33,6 @@ export const ShareUnlockError = Schema.Union([
   WrongSharePassword,
 ])
 
-const legacyError = (
-  error: Schema.Top & (new () => { readonly message: string })
-) => ({ message: new error().message, status: schemaStatus(error) })
-
-export const shareAccessErrors = {
-  LOCKED: legacyError(ShareLocked),
-  NOT_FOUND: legacyError(ShareNotFound),
-}
-
-export const shareUnlockErrors = {
-  NOT_FOUND: legacyError(ShareNotFound),
-  TOO_MANY_ATTEMPTS: legacyError(TooManyPasswordAttempts),
-  WRONG_PASSWORD: legacyError(WrongSharePassword),
-}
-
 const shareView = z.object({
   // WARN(engine): Every column of the table, which ClickHouse and SQLite bind filter values by.
   columnTypes: z.array(z.object({ id: z.string(), type: z.string() })),
@@ -73,11 +56,6 @@ const shareView = z.object({
 })
 
 export type ShareView = z.infer<typeof shareView>
-
-export const shareCheckInput = shareView.extend({
-  dialect: z.enum(Dialect),
-  resourceId: z.uuid(),
-})
 
 export const NEW_SHARE = null
 

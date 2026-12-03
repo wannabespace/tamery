@@ -69,14 +69,12 @@ mock.module('~/core/user/mcp-servers', () => ({
 }))
 mock.module('~/lib/api', () => ({
   api: {
-    ai: {
-      callMcpTool,
-      claimToolCall: (input: { toolCallId: string }) =>
-        Effect.tryPromise({
-          catch: (error) => error,
-          try: () => claimToolCall(input),
-        }),
-    },
+    CallMcpTool: callMcpTool,
+    ClaimToolCall: (input: { toolCallId: string }) =>
+      Effect.tryPromise({
+        catch: (error) => error,
+        try: () => claimToolCall(input),
+      }),
   },
 }))
 mock.module('~/core/collections', () => ({

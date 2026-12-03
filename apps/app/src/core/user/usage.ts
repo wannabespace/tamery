@@ -1,12 +1,12 @@
-import type { ORPCOutputs } from '~/lib/orpc'
-import { orpc } from '~/lib/orpc'
+import type { RpcOutputs } from '~/lib/rpc'
+import { rpc } from '~/lib/rpc'
 
 import { permix } from './permissions'
 
-export const usageQueryOptions = orpc.usage.get.queryOptions()
+export const usageQueryOptions = rpc.GetUsage.queryOptions()
 
 export const isCompletionLimitReached = (
-  usage: ORPCOutputs['usage']['get'] | null
+  usage: RpcOutputs['GetUsage'] | null
 ) =>
   !!usage?.complete &&
   !permix.check('ai.query.completeUnlimited') &&

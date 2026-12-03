@@ -3,7 +3,7 @@ import { beforeEach, expect, mock, test } from 'bun:test'
 import type { AppUIMessage } from '@tamery/ai/message'
 import { AUTO_MODEL } from '@tamery/ai/models/settings'
 import { noop } from '@tamery/shared/utils'
-import { Effect, Layer, ManagedRuntime } from 'effect'
+import { Effect, Layer, ManagedRuntime, Stream } from 'effect'
 
 Object.assign(globalThis, { window: { electron: {} } })
 const { getPinnedProvider } = await import('../stores')
@@ -77,27 +77,10 @@ mock.module('~/lib/query-client', () => ({
     },
   },
 }))
-const noAnswer = async function* noAnswer() {}
 const streamed: Record<string, unknown>[] = []
 const attached: Record<string, unknown>[] = []
-mock.module('~/lib/orpc', () => ({
-  orpc: {
-    ai: {
-      attachStream: {
-        call: (input: Record<string, unknown>) => {
-          attached.push(input)
-          return Promise.resolve(noAnswer())
-        },
-      },
-      models: { key: () => ['models'] },
-      stream: {
-        call: (input: Record<string, unknown>) => {
-          streamed.push(input)
-          return Promise.resolve(noAnswer())
-        },
-      },
-    },
-  },
+mock.module('~/lib/rpc', () => ({
+  rpc: { ListChatModels: { key: () => ['models'] } },
 }))
 const sentToAgent: {
   failedProviders: unknown[]
@@ -118,12 +101,16 @@ mock.module('../agent/agent-transport', () => ({
 const failures: unknown[] = []
 mock.module('~/lib/api', () => ({
   api: {
-    account: {
-      aiProviders: {
-        recordAgentFailure: (input: unknown) =>
-          Effect.sync(() => failures.push(input)),
-      },
+    AttachChatStream: (input: Record<string, unknown>) => {
+      attached.push(input)
+      return Stream.empty
     },
+    StreamChat: (input: Record<string, unknown>) => {
+      streamed.push(input)
+      return Stream.empty
+    },
+    RecordAgentFailure: (input: unknown) =>
+      Effect.sync(() => failures.push(input)),
   },
 }))
 mock.module('../approval/auto-approval', () => ({ autoApprove: () => {} }))

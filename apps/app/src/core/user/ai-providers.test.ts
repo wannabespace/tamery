@@ -1,10 +1,12 @@
 import { expect, mock, test } from 'bun:test'
 
-import { ORPCError } from '@orpc/client'
+import { AiBudgetSpent, NoAiProvider } from '@tamery/shared/errors/billing'
+import { ModelUnavailable } from '@tamery/shared/errors/chat'
+import { MissingPermission } from '@tamery/shared/errors/permissions'
 
 mock.module('~/lib/auth', () => ({ useIsSignedIn: () => true }))
-mock.module('~/lib/orpc', () => ({
-  orpc: { account: { aiProviders: { list: { queryOptions: () => ({}) } } } },
+mock.module('~/lib/rpc', () => ({
+  rpc: { ListAiProviders: { queryOptions: () => ({}) } },
 }))
 
 const { getChatBlock, getChatWriters, getProviderChoices, isChatBlockError } =
@@ -138,9 +140,9 @@ test('the block names what is missing from the Tamery row', () => {
 })
 
 test('a refused chat, a spent budget and no provider block the chat; other errors do not', () => {
-  expect(isChatBlockError(new ORPCError('FORBIDDEN'))).toBe(true)
-  expect(isChatBlockError(new ORPCError('AI_BUDGET_SPENT'))).toBe(true)
-  expect(isChatBlockError(new ORPCError('NO_AI_PROVIDER'))).toBe(true)
-  expect(isChatBlockError(new ORPCError('MODEL_UNAVAILABLE'))).toBe(false)
+  expect(isChatBlockError(MissingPermission.of('ai.chat.use'))).toBe(true)
+  expect(isChatBlockError(new AiBudgetSpent())).toBe(true)
+  expect(isChatBlockError(new NoAiProvider())).toBe(true)
+  expect(isChatBlockError(new ModelUnavailable())).toBe(false)
   expect(isChatBlockError(new Error('network'))).toBe(false)
 })

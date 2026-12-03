@@ -1,12 +1,11 @@
-import type { InferClientOutputs } from '@orpc/client'
-import type { MachineRouter } from '@tamery/cli/src/machine/router'
+import type { RpcOutputs } from '@tamery/shared/rpc-client'
 import { Data } from 'effect'
 
+import type { MachineRpc } from './client'
 import { getNotPairedMessage } from './not-paired'
 import type { MachineRoute } from './pairing'
 
-export type MachineInfo =
-  InferClientOutputs<MachineRouter>['machine']['pair']['info']
+export type MachineInfo = RpcOutputs<MachineRpc>['PairBrowser']['info']
 
 export type MachineTrouble =
   | { info: MachineInfo; state: 'outdated' }
@@ -29,6 +28,11 @@ export class MachineNotPairedError extends Data.TaggedError(
 export class UnconfirmedConnectionError extends Data.TaggedError(
   'UnconfirmedConnectionError'
 )<{ connectionId: string; message: string }> {}
+
+export class MachineUnreachable extends Data.TaggedError('MachineUnreachable')<{
+  cause: unknown
+  message: string
+}> {}
 
 export class PairingFailed extends Data.TaggedError('PairingFailed')<{
   message: string

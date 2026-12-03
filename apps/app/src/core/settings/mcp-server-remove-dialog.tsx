@@ -12,12 +12,12 @@ import { useState } from 'react'
 
 import type { McpServer } from '~/core/user/mcp-servers'
 import { refreshMcpServers } from '~/core/user/mcp-servers'
-import { orpc } from '~/lib/orpc'
+import { rpc } from '~/lib/rpc'
 
 const removeServer = async (server: McpServer) => {
   await (server.local
     ? window.electron?.mcpServers.remove(server.id)
-    : orpc.account.mcpServers.remove.call({ id: server.id }))
+    : rpc.RemoveMcpServer.call({ id: server.id }))
 }
 
 export const McpServerRemoveDialog = ({

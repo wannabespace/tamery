@@ -2,6 +2,7 @@ import type { AppUIMessage, FailedProvider } from '@tamery/ai/message'
 import { textFromMessage } from '@tamery/ai/message'
 import type { AiProviderStatus } from '@tamery/shared/ai-provider'
 import { isAgentSignedOut } from '@tamery/shared/ai-provider'
+import { SilentFailures } from '@tamery/shared/rpc-client'
 import { noop } from '@tamery/shared/utils'
 import type { UIMessageChunk } from 'ai'
 import { Effect, Result, Stream } from 'effect'
@@ -33,26 +34,22 @@ export const saveAgentAnswer = ({
   messages: AppUIMessage[]
   provider: Pick<AgentProvider, 'id' | 'name'>
 }): Effect.Effect<void> =>
-  api.chats
-    .saveAgentTurn(
-      { ...turn, providerId: provider.id },
-      { context: { silent: true } }
-    )
-    .pipe(
-      Effect.catchCause(() =>
-        Effect.sync(() =>
-          toast.error(`Tamery could not save ${provider.name}’s answer.`, {
-            action: {
-              label: 'Retry',
-              onClick: () =>
-                Effect.runPromise(saveAgentAnswer({ ...turn, provider })),
-            },
-            duration: Infinity,
-          })
-        )
-      ),
-      Effect.asVoid
-    )
+  api.SaveAgentTurn({ ...turn, providerId: provider.id }).pipe(
+    Effect.provideService(SilentFailures, true),
+    Effect.catchCause(() =>
+      Effect.sync(() =>
+        toast.error(`Tamery could not save ${provider.name}’s answer.`, {
+          action: {
+            label: 'Retry',
+            onClick: () =>
+              Effect.runPromise(saveAgentAnswer({ ...turn, provider })),
+          },
+          duration: Infinity,
+        })
+      )
+    ),
+    Effect.asVoid
+  )
 
 // WARN(contract): Only Claude Code's adapter reports plan limits, as of its last answer, so a limit an agent hits first reads as not answering.
 const failureStatus = Effect.fn(function* failureStatus(
@@ -165,7 +162,7 @@ export const sendToAgent = Effect.fn(function* sendToAgent({
         yield* Effect.promise(
           () => cancels.get(turn.chatId) ?? Promise.resolve()
         )
-        yield* api.chats.saveAgentTurn({
+        yield* api.SaveAgentTurn({
           chatId: turn.chatId,
           connectionResourceId: turn.connectionResourceId,
           messages: [message],

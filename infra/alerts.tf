@@ -32,17 +32,22 @@ locals {
   }
 
   run_requests = "metric.type=\"run.googleapis.com/request_count\" resource.type=\"cloud_run_revision\""
+  # /rpc answers 200 even for a failed call, so its outcome is counted from the `rpc` log line's status.
+  rpc_failures = "metric.type=\"logging.googleapis.com/user/${google_logging_metric.rpc_failures.name}\" resource.type=\"cloud_run_revision\""
 
   metric_alerts = {
-    "Server errors"       = { filter = "${local.run_requests} metric.labels.response_code_class=\"5xx\"", aligner = "ALIGN_RATE", threshold = 0.1 }
-    "Rate limit hammered" = { filter = "${local.run_requests} metric.labels.response_code=\"429\"", aligner = "ALIGN_RATE", threshold = 0.5 }
-    "Sign-in failures"    = { filter = "${local.run_requests} metric.labels.response_code=\"401\"", aligner = "ALIGN_RATE", threshold = 1 }
-    "Job failed"          = { filter = "metric.type=\"run.googleapis.com/job/completed_execution_count\" resource.type=\"cloud_run_job\" metric.labels.result=\"failed\"", aligner = "ALIGN_RATE", threshold = 0 }
-    "Too many instances"  = { filter = "metric.type=\"run.googleapis.com/container/instance_count\" resource.type=\"cloud_run_revision\" metric.labels.state=\"active\"", aligner = "ALIGN_MEAN", threshold = 4 }
-    "Database CPU"        = { filter = "metric.type=\"cloudsql.googleapis.com/database/cpu/utilization\" resource.type=\"cloudsql_database\"", aligner = "ALIGN_MEAN", threshold = 0.8 }
-    "Database memory"     = { filter = "metric.type=\"cloudsql.googleapis.com/database/memory/utilization\" resource.type=\"cloudsql_database\"", aligner = "ALIGN_MEAN", threshold = 0.9 }
-    "Database disk"       = { filter = "metric.type=\"cloudsql.googleapis.com/database/disk/utilization\" resource.type=\"cloudsql_database\"", aligner = "ALIGN_MEAN", threshold = 0.8 }
-    "Redis memory"        = { filter = "metric.type=\"redis.googleapis.com/stats/memory/usage_ratio\" resource.type=\"redis_instance\"", aligner = "ALIGN_MEAN", threshold = 0.8 }
+    "Server errors"        = { filter = "${local.run_requests} metric.labels.response_code_class=\"5xx\"", aligner = "ALIGN_RATE", threshold = 0.1 }
+    "Rate limit hammered"  = { filter = "${local.run_requests} metric.labels.response_code=\"429\"", aligner = "ALIGN_RATE", threshold = 0.5 }
+    "Sign-in failures"     = { filter = "${local.run_requests} metric.labels.response_code=\"401\"", aligner = "ALIGN_RATE", threshold = 1 }
+    "RPC server errors"    = { filter = "${local.rpc_failures} metric.labels.status=monitoring.regex.full_match(\"5..\")", aligner = "ALIGN_RATE", threshold = 0.1 }
+    "RPC rate limited"     = { filter = "${local.rpc_failures} metric.labels.status=\"429\"", aligner = "ALIGN_RATE", threshold = 0.5 }
+    "RPC sign-in failures" = { filter = "${local.rpc_failures} metric.labels.status=\"401\"", aligner = "ALIGN_RATE", threshold = 1 }
+    "Job failed"           = { filter = "metric.type=\"run.googleapis.com/job/completed_execution_count\" resource.type=\"cloud_run_job\" metric.labels.result=\"failed\"", aligner = "ALIGN_RATE", threshold = 0 }
+    "Too many instances"   = { filter = "metric.type=\"run.googleapis.com/container/instance_count\" resource.type=\"cloud_run_revision\" metric.labels.state=\"active\"", aligner = "ALIGN_MEAN", threshold = 4 }
+    "Database CPU"         = { filter = "metric.type=\"cloudsql.googleapis.com/database/cpu/utilization\" resource.type=\"cloudsql_database\"", aligner = "ALIGN_MEAN", threshold = 0.8 }
+    "Database memory"      = { filter = "metric.type=\"cloudsql.googleapis.com/database/memory/utilization\" resource.type=\"cloudsql_database\"", aligner = "ALIGN_MEAN", threshold = 0.9 }
+    "Database disk"        = { filter = "metric.type=\"cloudsql.googleapis.com/database/disk/utilization\" resource.type=\"cloudsql_database\"", aligner = "ALIGN_MEAN", threshold = 0.8 }
+    "Redis memory"         = { filter = "metric.type=\"redis.googleapis.com/stats/memory/usage_ratio\" resource.type=\"redis_instance\"", aligner = "ALIGN_MEAN", threshold = 0.8 }
   }
 }
 
@@ -80,6 +85,25 @@ resource "google_monitoring_alert_policy" "audit" {
   }
 
   depends_on = [google_project_iam_audit_config.data_reads]
+}
+
+resource "google_logging_metric" "rpc_failures" {
+  name   = "rpc_failures"
+  filter = "resource.type=\"cloud_run_revision\" jsonPayload.message=\"rpc\" jsonPayload.status>=400"
+
+  metric_descriptor {
+    metric_kind = "DELTA"
+    value_type  = "INT64"
+
+    labels {
+      key        = "status"
+      value_type = "STRING"
+    }
+  }
+
+  label_extractors = {
+    status = "EXTRACT(jsonPayload.status)"
+  }
 }
 
 resource "google_monitoring_alert_policy" "metric" {

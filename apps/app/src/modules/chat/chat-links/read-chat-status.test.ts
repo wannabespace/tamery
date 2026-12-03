@@ -60,7 +60,7 @@ mock.module('~/core/collections', () => ({
 }))
 mock.module('~/lib/api', () => ({
   api: {
-    ai: { chatRunning: () => Effect.sync(() => runsElsewhere) },
+    IsChatRunning: () => Effect.sync(() => runsElsewhere),
   },
 }))
 mock.module('../session/chat-instance', () => ({

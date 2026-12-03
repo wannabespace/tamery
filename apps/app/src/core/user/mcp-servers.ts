@@ -2,11 +2,11 @@ import { getMcpToolName } from '@tamery/shared/mcp-servers'
 import { queryOptions, useQuery } from '@tanstack/react-query'
 
 import { useIsSignedIn } from '~/lib/auth'
-import type { ORPCOutputs } from '~/lib/orpc'
-import { orpc } from '~/lib/orpc'
 import { queryClient } from '~/lib/query-client'
+import type { RpcOutputs } from '~/lib/rpc'
+import { rpc } from '~/lib/rpc'
 
-type RemoteServer = ORPCOutputs['account']['mcpServers']['list'][number]
+type RemoteServer = RpcOutputs['ListMcpServers'][number]
 
 export type McpServer =
   | (RemoteServer & { local: false })
@@ -18,8 +18,7 @@ export type McpServer =
       url: string
     }
 
-export const mcpServersQueryOptions =
-  orpc.account.mcpServers.list.queryOptions()
+export const mcpServersQueryOptions = rpc.ListMcpServers.queryOptions()
 
 const LOCAL_KEY = ['mcp-servers', 'local']
 
@@ -56,7 +55,7 @@ export const getLocalMcpTools = async () => {
 type LocalTools = Awaited<ReturnType<typeof getLocalMcpTools>>
 
 const findTool = (
-  remote: RemoteServer[],
+  remote: readonly RemoteServer[],
   local: LocalTools,
   toolName: string
 ) => {

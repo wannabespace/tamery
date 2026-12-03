@@ -1,4 +1,3 @@
-import { createEffectClient } from '@orpc/effect'
 import { MACHINE_PROTOCOL, machineKey } from '@tamery/shared/machine'
 import { toError } from '@tamery/shared/utils'
 import { queryOptions, skipToken, useQuery } from '@tanstack/react-query'
@@ -89,7 +88,7 @@ export const forget = (pairing: MachinePairing) => {
 const check = Effect.fn(function* check(pairing: MachinePairing) {
   const nonce = machineKey.nonce()
   const hello = yield* Effect.result(
-    createEffectClient(getMachineClient(pairing.url)).machine.hello({
+    getMachineClient(pairing.url).GreetMachine({
       browserId: pairing.browserId,
       nonce,
     })
