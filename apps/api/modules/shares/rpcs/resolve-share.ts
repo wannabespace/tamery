@@ -10,8 +10,8 @@ import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 import { z } from 'zod'
 
+import { ProxySecret } from '../../../rpc/middleware'
 import { Uuid } from './report-share'
-import { ProxySecret } from './resolve-connection-string'
 
 export const ShareFields = {
   createdAt: Schema.Date,

@@ -1,7 +1,11 @@
 import { CLIENT_IP_HEADER } from '@tamery/shared/constants'
 import { AiBudgetSpent, NoAiProvider } from '@tamery/shared/errors/billing'
 import type { TooManyRequests } from '@tamery/shared/errors/http'
-import { Unauthorized, errorStatus } from '@tamery/shared/errors/http'
+import {
+  Forbidden,
+  Unauthorized,
+  errorStatus,
+} from '@tamery/shared/errors/http'
 import type { MissingPermission } from '@tamery/shared/errors/permissions'
 import { getPermissions } from '@tamery/shared/permissions'
 import type { Permissions as PermissionRules } from '@tamery/shared/permissions'
@@ -11,7 +15,7 @@ import {
   UNEXPECTED_DEFECT,
 } from '@tamery/shared/rpc-server'
 import { sanitizeLogData } from '@tamery/shared/sanitize-log'
-import { Cause, Context, Effect, Exit, Layer } from 'effect'
+import { Cause, Context, Effect, Exit, Layer, Redacted } from 'effect'
 import { RateLimiter } from 'effect/persistence'
 import type { RpcMiddleware } from 'effect/rpc'
 import { RpcSerialization } from 'effect/rpc'
@@ -20,6 +24,7 @@ import { UAParser } from 'ua-parser-js'
 
 import { auth } from '~/lib/auth'
 import { Emails } from '~/lib/resend'
+import { safeEqual } from '~/lib/safe-equal'
 import { SessionActivity } from '~/lib/session-activity'
 import { AiProviders, Credits, Subscriptions } from '~/modules/billing'
 import { BackgroundWork } from '~/platform/background'
@@ -38,6 +43,7 @@ import {
   OptionalAuth,
   PaidAi,
   Permissions,
+  ProxySecret,
   LogPayload,
   RequestLog,
   RequiredPermission,
@@ -291,11 +297,32 @@ const paidAiLayer = Layer.effect(
   })
 )
 
+const proxySecretLayer = Layer.effect(
+  ProxySecret,
+  Effect.gen(function* makeProxySecret() {
+    const { PROXY_SHARED_SECRET } = yield* ApiConfig
+    return (effect) =>
+      Effect.gen(function* checkProxySecret() {
+        const { headers } = yield* RequestInfo
+        if (
+          !safeEqual(
+            headers.get('x-proxy-token') ?? '',
+            Redacted.value(PROXY_SHARED_SECRET)
+          )
+        ) {
+          return yield* new Forbidden({ message: 'Invalid proxy token' })
+        }
+        return yield* effect
+      })
+  })
+)
+
 export const middlewareLayer = Layer.mergeAll(
   requestLog,
   authLayer,
   optionalAuthLayer,
   permissionsLayer,
   aiPermissionsLayer,
-  paidAiLayer
+  paidAiLayer,
+  proxySecretLayer
 )

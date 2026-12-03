@@ -1,0 +1,138 @@
+import { ChatStream } from '@tamery/ai/features'
+import type { AppUIMessage } from '@tamery/ai/message'
+import { NotFound } from '@tamery/shared/errors/http'
+import { pick } from '@tamery/shared/utils'
+import { validateUIMessages } from 'ai'
+import { Effect, Schema } from 'effect'
+
+import { AiProviders } from '~/modules/billing'
+import { Db } from '~/platform/db'
+import { AiAccess, CurrentSession } from '~/rpc/context'
+import { requirePermission } from '~/rpc/permissions'
+
+import { invalidMessages, busy } from '../answer'
+import { namedAgents } from '../failed-agents'
+import { ChatPersist } from '../persist'
+import { ChatRpcs } from '../rpcs'
+import { FailedAgents } from '../rpcs/stream-chat'
+import { ChatSession } from '../session'
+
+type PartType = AppUIMessage['parts'][number]['type']
+
+const ASKED_PARTS = new Set<PartType>(['text'])
+
+const ANSWER_PARTS = new Set<PartType>([
+  'dynamic-tool',
+  'reasoning',
+  'step-start',
+  'text',
+])
+
+const agentMetadata = Schema.toStandardSchemaV1(
+  Schema.UndefinedOr(
+    Schema.Struct({
+      failedProviders: Schema.optional(FailedAgents),
+      finishedAt: Schema.optional(Schema.Number),
+      startedAt: Schema.optional(Schema.Number),
+    })
+  )
+)
+
+const holdsOnly = (message: AppUIMessage, types: ReadonlySet<PartType>) =>
+  message.parts.every((part) => types.has(part.type))
+
+// WARN(security): Stores the user's own agent's work unpaid: only parts no Tamery tool or judge reads, timing and failed agents by id; the server writes the rest.
+export const saveAgentTurnHandler = ChatRpcs.toLayerHandler(
+  'SaveAgentTurn',
+  Effect.gen(function* makeSaveAgentTurn() {
+    const aiProviders = yield* AiProviders
+    const chatSession = yield* ChatSession
+    const chatStream = yield* ChatStream
+    const db = yield* Db
+    const persist = yield* ChatPersist
+    return (input) =>
+      Effect.gen(function* saveAgentTurn() {
+        const { user } = yield* CurrentSession
+        const access = yield* AiAccess
+        yield* requirePermission('ai.chat.use')
+        const agent = access.aiProviders
+          ?.flatMap((row) => (row.kind === 'agent' ? [row] : []))
+          .find(({ id }) => id === input.providerId)
+        if (!agent) {
+          return yield* new NotFound({
+            message: 'This agent is no longer in Settings → AI.',
+          })
+        }
+        const [asked, answer] = (yield* Effect.tryPromise(() =>
+          validateUIMessages<AppUIMessage>({
+            messages: input.messages,
+            metadataSchema: agentMetadata,
+          })
+        ).pipe(Effect.catch(() => Effect.fail(invalidMessages())))).map(
+          ({ metadata, ...message }) => ({
+            ...message,
+            metadata: {
+              ...pick(metadata ?? {}, ['finishedAt', 'startedAt']),
+              ...(metadata?.failedProviders && {
+                failedProviders: namedAgents(
+                  access.aiProviders,
+                  metadata.failedProviders
+                ),
+              }),
+              provider: {
+                id: agent.id,
+                kind: 'agent' as const,
+                name: agent.name,
+              },
+            },
+          })
+        )
+        if (
+          asked?.role !== 'user' ||
+          !holdsOnly(asked, ASKED_PARTS) ||
+          (answer &&
+            (answer.role !== 'assistant' ||
+              answer.parts.length === 0 ||
+              !holdsOnly(answer, ANSWER_PARTS)))
+        ) {
+          return yield* invalidMessages()
+        }
+        const owner = { chatId: input.chatId, userId: user.id }
+        yield* chatSession.ensureChat({
+          ...owner,
+          connectionResourceId: input.connectionResourceId,
+        })
+        const turn = yield* chatStream.begin(input.chatId)
+        if (!turn) {
+          return yield* busy()
+        }
+        const publish = yield* db
+          .transaction(() =>
+            Effect.all([
+              persist.truncateFrom({ ...owner, messageId: asked.id }),
+              persist.persistMessage({ ...owner, message: asked }),
+              ...(answer
+                ? [persist.persistMessage({ ...owner, message: answer })]
+                : []),
+            ])
+          )
+          .pipe(Effect.ensuring(turn.release))
+        yield* Effect.all(publish, { discard: true })
+        if (answer) {
+          const since = new Date(
+            Math.min(answer.metadata?.startedAt ?? Date.now(), Date.now())
+          )
+          yield* Effect.all(
+            [
+              aiProviders.recordStatus(user.id, agent.id, null, since),
+              ...(answer.metadata?.failedProviders ?? []).map(
+                ({ id, status }) =>
+                  aiProviders.recordStatus(user.id, id, status, since)
+              ),
+            ],
+            { discard: true }
+          )
+        }
+      })
+  })
+)

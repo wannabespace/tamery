@@ -3,7 +3,11 @@ import {
   NoAiProvider,
   PaidCallsBusy,
 } from '@tamery/shared/errors/billing'
-import { TooManyRequests, Unauthorized } from '@tamery/shared/errors/http'
+import {
+  Forbidden,
+  TooManyRequests,
+  Unauthorized,
+} from '@tamery/shared/errors/http'
 import { MissingPermission } from '@tamery/shared/errors/permissions'
 import type { Duration } from 'effect'
 import { Context, Schema } from 'effect'
@@ -62,6 +66,11 @@ export class PaidAi extends RpcMiddleware.Service<
 >()('rpc/PaidAi', {
   error: Schema.Union([AiBudgetSpent, NoAiProvider, PaidCallsBusy]),
 }) {}
+
+export class ProxySecret extends RpcMiddleware.Service<
+  ProxySecret,
+  { requires: RequestInfo }
+>()('shares/ProxySecret', { error: Forbidden }) {}
 
 /** WARN(race): Checked by `Permissions`/`AiPermissions` before `PaidAi` runs, so a refused call never takes a paid slot. */
 export class RequiredPermission extends Context.Service<

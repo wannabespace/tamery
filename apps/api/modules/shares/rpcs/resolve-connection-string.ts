@@ -1,16 +1,10 @@
 import { Forbidden, NotFound } from '@tamery/shared/errors/http'
 import { Schema } from 'effect'
-import { Rpc, RpcMiddleware } from 'effect/rpc'
+import { Rpc } from 'effect/rpc'
 
-import type { RequestInfo } from '../../../rpc/context'
-import { Auth } from '../../../rpc/middleware'
+import { Auth, ProxySecret } from '../../../rpc/middleware'
 
 const withUserId = Schema.optionalKey(Schema.Literal(true))
-
-export class ProxySecret extends RpcMiddleware.Service<
-  ProxySecret,
-  { requires: RequestInfo }
->()('shares/ProxySecret', { error: Forbidden }) {}
 
 export const ResolveConnectionString = Rpc.make('ResolveConnectionString', {
   error: Schema.Union([Forbidden, NotFound]),
