@@ -117,7 +117,7 @@ const app = new Hono<{
       return c.text('Forbidden', 403)
     }
 
-    await next()
+    return await next()
   })
   .post(RPC_PATH, async (c) =>
     isCurrentProtocol(c.req.raw)

@@ -27,7 +27,6 @@ import { permissions } from '~/rpc/permissions'
 
 export const orpc = os.$context<Context>()
 
-/** Call options for `RpcGroup.accessHandler`: a legacy call has no Effect RPC client, request id or span. */
 export const legacyCall = {
   client: new Rpc.ServerClient(0),
   headers: Headers.empty,
