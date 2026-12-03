@@ -56,12 +56,12 @@ export const McpServerRow = ({
     mutationFn: async (enabled: boolean) => {
       await (server.local
         ? window.electron?.mcpServers.setEnabled({ enabled, id: server.id })
-        : rpc.account.mcpServers.setEnabled.call({ enabled, id: server.id }))
+        : rpc.SetMcpServerEnabled.call({ enabled, id: server.id }))
     },
     onSuccess: refreshMcpServers,
   })
   const connect = useMutation({
-    ...rpc.account.mcpServers.connect.mutationOptions(),
+    ...rpc.ConnectMcpServer.mutationOptions(),
     meta: { event: 'mcp_server_reconnected' },
     onSuccess: async (result) => {
       await refreshMcpServers()

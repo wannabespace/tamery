@@ -105,7 +105,7 @@ const addServer = async (draft: Draft) => {
       id: await electron.mcpServers.add({ name, url }),
     }
   }
-  return rpc.account.mcpServers.add.call({
+  return rpc.AddMcpServer.call({
     headers: parseHeaders(draft.headers),
     name,
     url,
