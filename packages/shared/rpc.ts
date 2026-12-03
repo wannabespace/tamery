@@ -204,7 +204,7 @@ export const UPDATE_REQUIRED_STATUS = 426
 export const UPDATE_REQUIRED_MESSAGE =
   'This version of Tamery is out of date. Update Tamery to continue.'
 
-export const KEEP_ALIVE: '\u0000keep-alive' = '\u0000keep-alive'
+export const KEEP_ALIVE = '\u0000keep-alive' as const
 
 export const KeepAlive = Schema.Literal(KEEP_ALIVE)
 
