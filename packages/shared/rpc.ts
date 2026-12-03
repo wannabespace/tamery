@@ -216,5 +216,14 @@ export const keepAlive = <A, E, R>(stream: Stream.Stream<A, E, R>) =>
     { haltStrategy: 'left' }
   )
 
+/** WARN(cast): Typed as `chunk` alone, like `keepAlive`'s ticks: `makeRpcClient` drops them before any caller reads the stream. */
+export const withKeepAlive = <S extends Schema.Top>(chunk: S) =>
+  Schema.Union([chunk, Schema.Literal(KEEP_ALIVE)]) as Schema.Codec<
+    S['Type'],
+    S['Encoded'],
+    S['DecodingServices'],
+    S['EncodingServices']
+  >
+
 export const dropKeepAlive = <A, E, R>(stream: Stream.Stream<A, E, R>) =>
   stream.pipe(Stream.filter((item) => item !== KEEP_ALIVE))

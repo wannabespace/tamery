@@ -5,19 +5,15 @@ import {
   TooManyRequests,
 } from '@tamery/shared/errors/http'
 import { ChallengeMismatch } from '@tamery/shared/errors/machines'
-import { TAMERY_CLOUD } from '@tamery/shared/machine'
-import { Output } from '@tamery/shared/rpc'
-import type { Handled } from '@tamery/shared/rpc'
+import type { MachineId } from '@tamery/shared/machine'
+import { machineIdSchema, TAMERY_CLOUD } from '@tamery/shared/machine'
+import { withKeepAlive } from '@tamery/shared/rpc'
 import { Schema } from 'effect'
 import { Rpc, RpcGroup } from 'effect/rpc'
 import { z } from 'zod'
 
 import { Auth, RequestLog } from '../../rpc/middleware'
-import { SyncPayload } from '../../rpc/schemas'
-import type * as challenge from './routers/account/challenge'
-import type * as machine from './routers/account/machine'
-import type * as connectionMachines from './routers/connection-machines'
-import type * as machines from './routers/machines'
+import { SyncChange, SyncPayload } from '../../rpc/schemas'
 
 const UuidV7 = Schema.String.check(Schema.isUUID(7))
 
@@ -65,72 +61,99 @@ export const ChallengeExchangePayload = Schema.Struct({
   verifier: Schema.String,
 })
 
+const Row = {
+  createdAt: Schema.Date,
+  id: Schema.String,
+  updatedAt: Schema.Date,
+  userId: Schema.String,
+}
+
+export const Machine = Schema.Struct({
+  ...Row,
+  name: Schema.String,
+  seenAt: Schema.Date,
+  urls: Schema.mutable(Schema.Array(Schema.String)),
+})
+
+export const ConnectionMachine = Schema.Struct({
+  ...Row,
+  connectionId: Schema.String,
+  machineId: Schema.Union([
+    Schema.Literal(TAMERY_CLOUD),
+    Schema.String.pipe(
+      Schema.refine(
+        (id): id is MachineId => machineIdSchema.safeParse(id).success
+      )
+    ),
+  ]),
+})
+
 export const MachinesRpcs = RpcGroup.make(
   Rpc.make('account.challenge.device', {
     payload: ChallengePayload,
-    success: Output<Handled<typeof challenge.device>>(),
+    success: Schema.NullOr(
+      Schema.Struct({
+        label: Schema.NullOr(Schema.String),
+        location: Schema.NullOr(Schema.String),
+      })
+    ),
   }).middleware(Auth),
   Rpc.make('account.challenge.exchange', {
     error: Schema.Union([ChallengeMismatch, Forbidden]),
     payload: ChallengeExchangePayload,
-    success: Output<Handled<typeof challenge.exchange>>(),
+    success: Schema.Struct({ newUser: Schema.Boolean, token: Schema.String }),
   }),
   Rpc.make('account.challenge.listen', {
     payload: ChallengePayload,
     stream: true,
-    success: Output<Handled<typeof challenge.listen>>(),
+    success: withKeepAlive(Schema.Struct({ ready: Schema.Boolean })),
   }),
   Rpc.make('account.challenge.publish', {
     error: NotFound,
     payload: ChallengePayload,
-    success: Output<Handled<typeof challenge.publish>>(),
   }).middleware(Auth),
   Rpc.make('account.machine.attest', {
     error: TooManyRequests,
     payload: MachineAttestationPayload,
-    success: Output<Handled<typeof machine.attest>>(),
   }).middleware(Auth),
   Rpc.make('account.machine.verify', {
     payload: MachineAttestationPayload,
-    success: Output<Handled<typeof machine.verify>>(),
+    success: Schema.Boolean,
   }).middleware(Auth),
   Rpc.make('connectionMachines.create', {
     error: NotFound,
     payload: ConnectionMachinesCreatePayload,
-    success: Output<Handled<typeof connectionMachines.create>>(),
+    success: ConnectionMachine,
   }).middleware(Auth),
   Rpc.make('connectionMachines.events', {
     stream: true,
-    success: Output<Handled<typeof connectionMachines.events>>(),
+    success: withKeepAlive(SyncChange(ConnectionMachine)),
   }).middleware(Auth),
   Rpc.make('connectionMachines.remove', {
     payload: RemovePayload,
-    success: Output<Handled<typeof connectionMachines.remove>>(),
   }).middleware(Auth),
   Rpc.make('connectionMachines.sync', {
     payload: SyncPayload,
-    success: Output<Handled<typeof connectionMachines.sync>>(),
+    success: Schema.mutable(Schema.Array(SyncChange(ConnectionMachine))),
   }).middleware(Auth),
   Rpc.make('connectionMachines.update', {
     error: NotFound,
     payload: ConnectionMachinesUpdatePayload,
-    success: Output<Handled<typeof connectionMachines.update>>(),
+    success: ConnectionMachine,
   }).middleware(Auth),
   Rpc.make('machines.events', {
     stream: true,
-    success: Output<Handled<typeof machines.events>>(),
+    success: withKeepAlive(SyncChange(Machine)),
   }).middleware(Auth),
   Rpc.make('machines.register', {
     error: Conflict,
     payload: MachinesRegisterPayload,
-    success: Output<Handled<typeof machines.register>>(),
   }).middleware(Auth),
   Rpc.make('machines.remove', {
     payload: RemovePayload,
-    success: Output<Handled<typeof machines.remove>>(),
   }).middleware(Auth),
   Rpc.make('machines.sync', {
     payload: SyncPayload,
-    success: Output<Handled<typeof machines.sync>>(),
+    success: Schema.mutable(Schema.Array(SyncChange(Machine))),
   }).middleware(Auth)
 ).middleware(RequestLog)
