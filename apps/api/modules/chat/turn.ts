@@ -27,7 +27,7 @@ import { Db } from '~/platform/db'
 import { Attachments } from './attachments'
 import { ChatCompaction } from './compaction'
 import { ChatPersist } from './persist'
-import { chatsPublisher } from './publishers'
+import { chatsChannel } from './publishers'
 import type { ChatSession } from './session'
 import { storeSuggestion, storeTitle } from './turn-extras'
 
@@ -59,7 +59,7 @@ const make = Effect.gen(function* makeChatTurn() {
   const attachments = yield* Attachments
   const compaction = yield* ChatCompaction
   const db = yield* Db
-  const chatEvents = yield* chatsPublisher
+  const chatEvents = yield* chatsChannel
   const mcpServers = yield* McpServers
 
   const compactFor = Effect.fn(function* compactFor({

@@ -1,0 +1,50 @@
+import { transcribe } from '@tamery/ai/features'
+import { dictationFor } from '@tamery/ai/models'
+import { AiFeature } from '@tamery/ai/usage'
+import { DictationNotSupported } from '@tamery/shared/errors/chat'
+import { BadRequest, InternalError } from '@tamery/shared/errors/http'
+import { Effect, Option } from 'effect'
+
+import { withAbortSignal } from '~/lib/abort-signal'
+import { CurrentSession, Payer } from '~/rpc/context'
+
+import { ChatRpcs } from '../rpcs'
+
+export const transcribeDictationHandler = ChatRpcs.toLayerHandler(
+  'TranscribeDictation',
+  (input) =>
+    Effect.gen(function* transcribeDictation() {
+      const { user } = yield* CurrentSession
+      const payer = yield* Payer
+      const head = new TextDecoder().decode(input.audio.subarray(0, 12))
+      if (!(head.startsWith('RIFF') && head.endsWith('WAVE'))) {
+        return yield* new BadRequest({
+          message: 'The recording is not a WAV file.',
+        })
+      }
+      const audio = new File([new Uint8Array(input.audio)], 'recording.wav', {
+        type: 'audio/wav',
+      })
+      const text = yield* withAbortSignal((signal) =>
+        payer.answer(
+          { feature: AiFeature.Dictation, userId: user.id },
+          ({ key }, telemetry) => {
+            const dictation = dictationFor(key)
+            return (
+              dictation && transcribe({ audio, dictation, signal, telemetry })
+            )
+          }
+        )
+      ).pipe(
+        Effect.catchTag(['ProviderFailure', 'ProviderRefused'], () =>
+          Effect.fail(
+            new InternalError({ message: 'Dictation failed. Try again.' })
+          )
+        )
+      )
+      if (Option.isNone(text)) {
+        return yield* new DictationNotSupported()
+      }
+      return text.value
+    })
+)

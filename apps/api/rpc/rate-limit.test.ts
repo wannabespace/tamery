@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test'
 
-import type { Context } from 'effect'
-import { Effect, Layer } from 'effect'
+import { TooManyRequests } from '@tamery/shared/errors/http'
+import type { Schema } from 'effect'
+import { Context, Effect, Layer } from 'effect'
 import { RateLimiter } from 'effect/persistence'
 import type { RpcMiddleware } from 'effect/rpc'
 import { Rpc, RpcGroup, RpcTest } from 'effect/rpc'
@@ -27,6 +28,65 @@ const rpcs: readonly {
   readonly annotations: Context.Context<never>
   readonly middlewares: ReadonlySet<RpcMiddleware.AnyService>
 }[] = [...ApiRpcs.requests.values()]
+
+const scopeOf = (rpc: (typeof rpcs)[number]) => {
+  if (rpc.middlewares.has(UserRateLimit)) {
+    return 'user'
+  }
+  return rpc.middlewares.has(IpRateLimit) ? 'ip' : null
+}
+
+const errorsOf = (schema: Schema.Top): readonly Schema.Top[] =>
+  'members' in schema && Array.isArray(schema.members)
+    ? schema.members.flatMap(errorsOf)
+    : [schema]
+
+test('limits keep their scope, Redis key and values', () => {
+  const limits = Object.fromEntries(
+    rpcs.flatMap((rpc) => {
+      const limit = Context.getOption(rpc.annotations, RateLimit)
+      return limit._tag === 'Some' || scopeOf(rpc)
+        ? [
+            [
+              rpc._tag,
+              limit._tag === 'Some'
+                ? [
+                    scopeOf(rpc),
+                    limit.value.key,
+                    limit.value.limit,
+                    limit.value.window,
+                  ]
+                : [scopeOf(rpc)],
+            ],
+          ]
+        : []
+    })
+  )
+  expect(limits).toEqual({
+    AddMcpServer: ['user', 'mcp-servers-add', 30, '1 hour'],
+    AttestMachine: ['user', 'machine-attest', 30, '1 minute'],
+    CompleteQuery: ['user', 'ai-complete-query', 1200, '1 hour'],
+    ConnectMcpServer: ['user', 'mcp-servers-connect', 60, '1 hour'],
+    ContactSales: ['ip', 'contact-sales', 5, '1 hour'],
+    ContactSupport: ['user', 'contact', 5, '1 hour'],
+    DiagnoseConnection: ['user', 'ai-diagnose-connection', 30, '1 hour'],
+    GenerateFilters: ['user', 'ai-filters', 100, '1 hour'],
+    HasPasskey: ['ip', 'has-passkey', 20, '1 hour'],
+    JudgeStatement: ['user', 'ai-judge-statement', 120, '1 hour'],
+  })
+})
+
+test('only the limit middlewares fail with TooManyRequests', () => {
+  const middlewares = new Set(rpcs.flatMap((rpc) => [...rpc.middlewares]))
+  expect(
+    [...middlewares]
+      .filter((middleware) =>
+        errorsOf(middleware.error).includes(TooManyRequests)
+      )
+      .map((middleware) => middleware.key)
+      .toSorted()
+  ).toEqual(['rpc/IpRateLimit', 'rpc/UserRateLimit'])
+})
 
 test.each(rpcs.filter((rpc) => rpc.middlewares.has(UserRateLimit)))(
   '$_tag counts its user limit after the session and before PaidAi',

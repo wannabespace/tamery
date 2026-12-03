@@ -13,11 +13,11 @@ import { Context, Effect, Layer } from 'effect'
 import { SafeEntries } from '~/modules/safe-storage'
 import { Db } from '~/platform/db'
 
-import { chatsPublisher } from './publishers'
+import { chatsChannel } from './publishers'
 
 const make = Effect.gen(function* makeChatCompaction() {
   const db = yield* Db
-  const chatEvents = yield* chatsPublisher
+  const chatEvents = yield* chatsChannel
   const safeEntries = yield* SafeEntries
 
   // WARN(security): A summary feeds every later prompt, so one written before a value was added loses it on read too.
@@ -45,11 +45,9 @@ const make = Effect.gen(function* makeChatCompaction() {
       .set({ compaction: data.compaction })
       .where(and(eq(chats.id, data.chatId), eq(chats.userId, data.userId)))
       .returning()
-    return Effect.sync(() => {
-      if (updated) {
-        chatEvents.publish(data.userId, { type: 'update', value: updated })
-      }
-    })
+    return updated
+      ? chatEvents.publish(data.userId, { type: 'update', value: updated })
+      : Effect.void
   })
 
   return {
