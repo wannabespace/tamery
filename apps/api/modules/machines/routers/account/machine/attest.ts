@@ -1,13 +1,13 @@
 import { machineAttestationInput } from '@tamery/shared/machine'
 
-import { authMiddleware, orpc, rateLimitMiddleware } from '~/orpc'
+import { authMiddleware, orpc, keyedRateLimitMiddleware } from '~/orpc'
 
 import { MachineAttestations } from '../../../attestation'
 
 export const attest = orpc
   .use(authMiddleware)
   .use(
-    rateLimitMiddleware({
+    keyedRateLimitMiddleware({
       key: (context) => context.user.id,
       limit: 30,
       prefix: 'machine-attest:',

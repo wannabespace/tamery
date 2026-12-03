@@ -4,14 +4,14 @@ import { AiFeature } from '@tamery/ai/usage'
 import { Effect, Schema } from 'effect'
 
 import { AiUsage, Usage } from '~/modules/billing'
-import { orpc, permissionsMiddleware, rateLimitMiddleware } from '~/orpc'
+import { orpc, permissionsMiddleware, keyedRateLimitMiddleware } from '~/orpc'
 
 import { providerFailed } from '../../provider-failed'
 
 export const filters = orpc
   .use(permissionsMiddleware)
   .use(
-    rateLimitMiddleware({
+    keyedRateLimitMiddleware({
       key: (context) => context.user.id,
       limit: 100,
       prefix: 'ai-filters:',

@@ -1,7 +1,7 @@
 import { Effect } from 'effect'
 import { z } from 'zod'
 
-import { authMiddleware, orpc, rateLimitMiddleware } from '~/orpc'
+import { authMiddleware, orpc, keyedRateLimitMiddleware } from '~/orpc'
 
 import { Contact } from '../contact'
 import { message } from './message'
@@ -9,7 +9,7 @@ import { message } from './message'
 export const contact = orpc
   .use(authMiddleware)
   .use(
-    rateLimitMiddleware({
+    keyedRateLimitMiddleware({
       key: (context) => context.user.id,
       limit: 5,
       prefix: 'contact:',

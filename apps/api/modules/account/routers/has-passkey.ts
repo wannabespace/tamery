@@ -2,14 +2,14 @@ import { CLIENT_IP_HEADER } from '@tamery/shared/constants'
 import { Effect } from 'effect'
 import { z } from 'zod'
 
-import { orpc, rateLimitMiddleware } from '~/orpc'
+import { orpc, keyedRateLimitMiddleware } from '~/orpc'
 
 import { Users } from '../users'
 
 // WARN(security): Unauthenticated: no passkey must answer the same as no account, or this reveals who signed up.
 export const hasPasskey = orpc
   .use(
-    rateLimitMiddleware({
+    keyedRateLimitMiddleware({
       key: (context) => context.headers.get(CLIENT_IP_HEADER) ?? 'unknown',
       limit: 20,
       prefix: 'has-passkey:',

@@ -13,7 +13,7 @@ import {
   aiPermissionsMiddleware,
   orpc,
   paidAiMiddleware,
-  rateLimitMiddleware,
+  keyedRateLimitMiddleware,
 } from '~/orpc'
 import { requirePermissionMiddleware } from '~/orpc/permissions'
 
@@ -43,7 +43,7 @@ export const judgeStatement = orpc
   .use(aiPermissionsMiddleware)
   .use(requirePermissionMiddleware('ai.chat.use'))
   .use(
-    rateLimitMiddleware({
+    keyedRateLimitMiddleware({
       key: (context) => context.user.id,
       limit: 120,
       prefix: 'ai-judge-statement:',

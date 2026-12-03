@@ -2,7 +2,7 @@ import { CLIENT_IP_HEADER } from '@tamery/shared/constants'
 import { Effect } from 'effect'
 import { z } from 'zod'
 
-import { optionalAuthMiddleware, orpc, rateLimitMiddleware } from '~/orpc'
+import { optionalAuthMiddleware, orpc, keyedRateLimitMiddleware } from '~/orpc'
 
 import { Contact } from '../contact'
 import { message } from './message'
@@ -10,7 +10,7 @@ import { message } from './message'
 export const contactSales = orpc
   .use(optionalAuthMiddleware)
   .use(
-    rateLimitMiddleware({
+    keyedRateLimitMiddleware({
       key: (context) => context.headers.get(CLIENT_IP_HEADER) ?? 'unknown',
       limit: 5,
       prefix: 'contact-sales:',
