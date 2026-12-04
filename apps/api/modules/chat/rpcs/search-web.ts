@@ -1,5 +1,6 @@
 import { WebSearchNotSupported } from '@tamery/shared/errors/chat'
 import { InternalError, NotFound } from '@tamery/shared/errors/http'
+import { RpcDefect } from '@tamery/shared/rpc'
 import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
@@ -11,6 +12,7 @@ import {
 import { Uuid7 } from '../../../rpc/schemas'
 
 export const SearchWeb = Rpc.make('SearchWeb', {
+  defect: RpcDefect,
   error: Schema.Union([InternalError, NotFound, WebSearchNotSupported]),
   payload: {
     chatId: Uuid7,
