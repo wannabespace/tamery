@@ -138,7 +138,7 @@ const resolveOnce = Effect.fn(function* resolveOnce(
 
   const result = yield* api.ResolveConnection({
     id: connection.id,
-    version: local?.updatedAt,
+    ...(local && { version: local.updatedAt }),
   })
 
   if (result.status !== 'modified') {
