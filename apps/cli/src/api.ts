@@ -2,10 +2,9 @@ import { log } from '@clack/prompts'
 import { ApiRpcs } from '@tamery/api/rpcs'
 import { RPC_PATH } from '@tamery/shared/ports'
 import { UPDATE_REQUIRED_MESSAGE } from '@tamery/shared/rpc'
-import type { Client } from '@tamery/shared/rpc-client'
 import { makeRpcClient } from '@tamery/shared/rpc-client'
 import { Context, Effect, Layer, Schema } from 'effect'
-import type { RpcGroup } from 'effect/rpc'
+import type { RpcClient, RpcClientError } from 'effect/rpc'
 
 import { env } from './env'
 import { causedBy, SessionCheckFailed } from './errors'
@@ -71,7 +70,10 @@ export class Api extends Context.Service<
     readonly getUser: (
       token: string
     ) => Effect.Effect<{ email: string; id: string } | null, SessionCheckFailed>
-    readonly rpc: Client<RpcGroup.Rpcs<typeof ApiRpcs>>
+    readonly rpc: RpcClient.FromGroup<
+      typeof ApiRpcs,
+      RpcClientError.RpcClientError
+    >
     readonly signOut: (token: string) => Effect.Effect<void>
   }
 >()('cli/Api') {
