@@ -1,5 +1,6 @@
 import { ConnectionType, Provider } from '@tamery/shared/enums/connection-type'
 import { ConnectionNotFound } from '@tamery/shared/errors/connections'
+import { RpcDefect } from '@tamery/shared/rpc'
 import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
@@ -8,6 +9,7 @@ import { NullableString, Uuid } from '../../../rpc/schemas'
 import { Connection } from './schemas'
 
 export const UpdateConnection = Rpc.make('UpdateConnection', {
+  defect: RpcDefect,
   error: ConnectionNotFound,
   payload: {
     color: NullableString,

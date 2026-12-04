@@ -1,4 +1,5 @@
 import { ConnectionResourceNotFound } from '@tamery/shared/errors/connections'
+import { RpcDefect } from '@tamery/shared/rpc'
 import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
@@ -7,6 +8,7 @@ import { Uuid } from '../../../rpc/schemas'
 import { SavedQuery } from './schemas'
 
 export const CreateSavedQuery = Rpc.make('CreateSavedQuery', {
+  defect: RpcDefect,
   error: ConnectionResourceNotFound,
   payload: {
     connectionResourceId: Uuid,

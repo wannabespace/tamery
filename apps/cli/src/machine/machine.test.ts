@@ -26,7 +26,11 @@ import { Dialect, ConnectionType } from '@tamery/shared/enums/connection-type'
 import { Unauthorized } from '@tamery/shared/errors/http'
 import { machineKey } from '@tamery/shared/machine'
 import { RPC_PATH } from '@tamery/shared/ports'
-import { RPC_MIN_VERSION, VERSION_HEADER } from '@tamery/shared/rpc'
+import {
+  RPC_MIN_VERSION,
+  UNEXPECTED_DEFECT,
+  VERSION_HEADER,
+} from '@tamery/shared/rpc'
 import { makeRpcClient } from '@tamery/shared/rpc-client'
 import { SafeURL } from '@tamery/shared/safe-url'
 import { sleep } from '@tamery/shared/utils'
@@ -852,7 +856,7 @@ describe('connections', () => {
       },
       method: 'POST',
     })
-    expect(await response.text()).toContain('UUID')
+    expect(await response.text()).toContain(UNEXPECTED_DEFECT)
     expect(await vault.connection(notV7)).toBeNull()
     apiDown = true
     try {
