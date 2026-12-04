@@ -202,3 +202,16 @@ export const RPC_MIN_VERSION = '1.0.0'
 export const UPDATE_REQUIRED_STATUS = 426
 export const UPDATE_REQUIRED_MESSAGE =
   'This version of Tamery is out of date. Update Tamery to continue.'
+
+export const UNEXPECTED_DEFECT = 'An unexpected error occurred'
+
+/** WARN(security): Every rpc's `defect`: a defect's text can quote SQL or a password, so each leaves as `UNEXPECTED_DEFECT`. */
+export const RpcDefect = Schema.String.pipe(
+  Schema.decodeTo(
+    Schema.Unknown,
+    SchemaTransformation.transform<unknown, string>({
+      decode: (message) => message,
+      encode: () => UNEXPECTED_DEFECT,
+    })
+  )
+)
