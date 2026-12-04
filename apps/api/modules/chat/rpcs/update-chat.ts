@@ -11,9 +11,9 @@ export const UpdateChat = Rpc.make('UpdateChat', {
   defect: RpcDefect,
   error: BadRequest,
   payload: {
-    compactAt: Schema.optionalKey(Schema.NullOr(Schema.Int)),
+    compactAt: Schema.optional(Schema.NullOr(Schema.Int)),
     id: Uuid,
-    pinnedAt: Schema.optionalKey(Schema.NullOr(Schema.Date)),
-    title: Schema.optionalKey(Schema.NullOr(Schema.String)),
+    pinnedAt: Schema.optional(Schema.NullOr(Schema.Date)),
+    title: Schema.optional(Schema.NullOr(Schema.String)),
   },
 }).middleware(AiPermissions)
