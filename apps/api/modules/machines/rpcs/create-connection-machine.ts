@@ -13,7 +13,7 @@ export const CreateConnectionMachine = Rpc.make('CreateConnectionMachine', {
   error: NotFound,
   payload: {
     connectionId: Uuid,
-    id: Schema.optionalKey(Uuid),
+    id: Schema.optional(Uuid),
     machineId: Schema.Union([Schema.Literal(TAMERY_CLOUD), Uuid]),
   },
   success: ConnectionMachine,

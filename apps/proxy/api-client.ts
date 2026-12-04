@@ -1,8 +1,9 @@
 import { ApiRpcs } from '@tamery/api/rpcs'
 import { Unauthorized } from '@tamery/shared/errors/http'
 import { RPC_PATH } from '@tamery/shared/ports'
-import { CallHeaders, makeRpcClient } from '@tamery/shared/rpc-client'
+import { makeRpcClient } from '@tamery/shared/rpc-client'
 import { Context, Effect, Layer, Schema } from 'effect'
+import { HttpClient, HttpClientRequest } from 'effect/http'
 
 import { env } from './env'
 
@@ -15,11 +16,23 @@ const sessionResponse = Schema.Struct({
   session: Schema.Struct({ userId: Schema.String }),
 })
 
+/** WARN(security): Sent as real HTTP headers, never in the RPC envelope (`RpcClient.withHeaders`): the api reads request info from the HTTP request alone. */
+const CallHeaders = Context.Reference<Record<string, string>>(
+  'proxy/CallHeaders',
+  { defaultValue: () => ({}) }
+)
+
 const make = Effect.sync(() => {
   const api = makeRpcClient(ApiRpcs, {
     headers: () => ({ 'x-proxy-token': env.PROXY_SHARED_SECRET }),
     // WARN(security): A redirect would carry `x-proxy-token` to wherever it points.
     requestInit: { redirect: 'error' },
+    transformClient: (client) =>
+      HttpClient.mapRequestEffect(client, (request) =>
+        Effect.map(Effect.service(CallHeaders), (headers) =>
+          HttpClientRequest.setHeaders(request, headers)
+        )
+      ),
     url: `${env.API_URL}${RPC_PATH}`,
   })
 

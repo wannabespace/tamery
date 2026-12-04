@@ -30,14 +30,14 @@ export const StreamChat = Rpc.make('StreamChat', {
   payload: {
     chatId: Uuid7,
     connectionResourceId: Uuid7,
-    effort: Schema.optionalKey(chatEffort),
-    failedProviders: Schema.optionalKey(FailedAgents),
-    fast: Schema.optionalKey(Schema.Boolean),
+    effort: Schema.optional(chatEffort),
+    failedProviders: Schema.optional(FailedAgents),
+    fast: Schema.optional(Schema.Boolean),
     localTools: LocalTools,
     messages: Schema.Array(Schema.ObjectKeyword),
-    model: Schema.optionalKey(Schema.String),
-    providerId: Schema.optionalKey(Uuid7),
-    subagent: Schema.optionalKey(
+    model: Schema.optional(Schema.String),
+    providerId: Schema.optional(Uuid7),
+    subagent: Schema.optional(
       Schema.Struct({
         parentChatId: Uuid7,
         title: Schema.String.check(

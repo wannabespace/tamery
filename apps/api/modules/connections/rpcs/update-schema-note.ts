@@ -10,6 +10,6 @@ import { NoteText, SchemaNote } from './schemas'
 export const UpdateSchemaNote = Rpc.make('UpdateSchemaNote', {
   defect: RpcDefect,
   error: SchemaNoteNotFound,
-  payload: { id: Uuid, note: Schema.optionalKey(NoteText) },
+  payload: { id: Uuid, note: Schema.optional(NoteText) },
   success: SchemaNote,
 }).middleware(Auth)

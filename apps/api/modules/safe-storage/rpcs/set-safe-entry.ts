@@ -13,7 +13,7 @@ export const SetSafeEntry = Rpc.make('SetSafeEntry', {
   payload: {
     name: SafeEntryName,
     // WARN(contract): Absent means replace: released clients send no flag and expect an upsert.
-    replace: Schema.optionalKey(Schema.Boolean),
+    replace: Schema.optional(Schema.Boolean),
     value: Schema.String.check(
       Schema.isMinLength(SAFE_VALUE_LENGTH.min),
       Schema.isMaxLength(SAFE_VALUE_LENGTH.max)

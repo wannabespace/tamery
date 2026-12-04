@@ -65,8 +65,8 @@ const Uuid = Schema.String.check(Schema.isUUID())
 const ShareFilterRef = Schema.Struct({ operator: Schema.String }).pipe(
   Schema.decodeTo(
     Schema.Struct({
-      hasValue: Schema.optionalKey(Schema.Boolean),
-      isArray: Schema.optionalKey(Schema.Boolean),
+      hasValue: Schema.optional(Schema.Boolean),
+      isArray: Schema.optional(Schema.Boolean),
       label: Schema.String,
       operator: Schema.Literals(FILTER_OPERATORS),
       symbol: Schema.String,
@@ -106,15 +106,15 @@ export const ShareViewFields = {
     Schema.Array(
       Schema.Struct({
         column: Schema.String,
-        disabled: Schema.optionalKey(Schema.Boolean),
-        path: Schema.optionalKey(
+        disabled: Schema.optional(Schema.Boolean),
+        path: Schema.optional(
           Schema.mutable(
             Schema.Array(Schema.Union([Schema.String, Schema.Number]))
           )
         ),
         ref: ShareFilterRef,
         values: Schema.mutable(Schema.Array(Schema.Unknown)),
-        via: Schema.optionalKey(
+        via: Schema.optional(
           Schema.Struct({
             key: Schema.String,
             schema: Schema.String,

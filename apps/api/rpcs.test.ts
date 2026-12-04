@@ -1,7 +1,10 @@
 import { expect, test } from 'bun:test'
 
 import { RpcDefect } from '@tamery/shared/rpc'
+import { Schema } from 'effect'
 
+import { StreamChat } from './modules/chat/rpcs/stream-chat'
+import { ResolveConnection } from './modules/connections/rpcs/resolve-connection'
 import { ApiRpcs } from './rpcs'
 
 test('every rpc sends its defects as the constant message', () => {
@@ -9,4 +12,33 @@ test('every rpc sends its defects as the constant message', () => {
     .filter((rpc) => rpc.defectSchema !== RpcDefect)
     .map((rpc) => rpc._tag)
   expect(leaking).toEqual([])
+})
+
+const overJson = (schema: Schema.Codec<unknown, unknown>, value: unknown) => {
+  const codec = Schema.toCodecJson(schema)
+  const wire = JSON.stringify(Schema.encodeUnknownSync(codec)(value))
+  return Schema.decodeUnknownSync(codec)(JSON.parse(wire))
+}
+
+test('a payload key a caller leaves undefined reaches the handler as absent', () => {
+  const id = '0190a5f2-8c3e-7a1b-9c2d-3e4f5a6b7c8d'
+  expect(
+    overJson(
+      ResolveConnection.payloadSchema,
+      ResolveConnection.payloadSchema.make({ id, version: undefined })
+    )
+  ).toEqual({ id, version: undefined })
+  expect(
+    overJson(
+      StreamChat.payloadSchema,
+      StreamChat.payloadSchema.make({
+        chatId: id,
+        connectionResourceId: id,
+        localTools: undefined,
+        messages: [],
+        model: undefined,
+        providerId: undefined,
+      })
+    )
+  ).toMatchObject({ chatId: id, messages: [], model: undefined })
 })
