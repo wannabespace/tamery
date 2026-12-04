@@ -76,6 +76,9 @@ const clickhouseBind =
     return clickhouseBindValue(columnType, value)
   }
 
+const bindPostgresJson = bindJsonAsText(Dialect.Postgres)
+const POSTGRES_JSON_ARRAY_TYPE = /^jsonb?\[\]$/iu
+
 const bindOracleJson = bindJsonAsText(Dialect.Oracle)
 const oracleDateTimeType = /^(?:DATE|TIMESTAMP)\b/iu
 // WARN(engine): The session's NLS formats put a space between date and time, so ISO's T fails with ORA-01861.
@@ -104,7 +107,10 @@ export const bindValue: Record<Dialect, BindValue> = {
       ? bound.replace(ISO_TIME_SEPARATOR, ' ')
       : bound
   },
-  postgres: bindJsonAsText(Dialect.Postgres),
+  postgres: (columnType, value) =>
+    Array.isArray(value) && POSTGRES_JSON_ARRAY_TYPE.test(columnType)
+      ? value.map((item) => (item === null ? null : jsonText(item)))
+      : bindPostgresJson(columnType, value),
   sqlite: bindJsonAsText(Dialect.SQLite),
 }
 

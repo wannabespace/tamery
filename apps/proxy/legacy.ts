@@ -3,7 +3,7 @@ import '@orpc/effect/extensions/schema'
 import type { WithEffectContext } from '@orpc/effect'
 import { ORPCError, os, RPCSerializer } from '@orpc/server'
 import { RPCHandler } from '@orpc/server/fetch'
-import { ERROR_STATUS, toORPCError } from '@tamery/api/orpc/errors'
+import { toORPCError } from '@tamery/api/orpc/errors'
 import { DriverErrorSchema } from '@tamery/connection/errors/errors'
 import {
   legacyQueryPayloads,
@@ -24,6 +24,7 @@ import { Headers } from 'effect/http'
 import { Rpc, RpcMessage } from 'effect/rpc'
 import type { RpcGroup } from 'effect/rpc'
 
+import { ApiClient } from './api-client'
 import type { proxyHandlers } from './handlers'
 import { RequestInfo } from './rpc/context'
 import { errorLogData, isWebOrigin } from './rpc/middleware-live'
@@ -35,7 +36,7 @@ import {
   UnlockShare,
 } from './rpcs'
 
-type Handlers = Layer.Success<typeof proxyHandlers>
+type Handlers = Layer.Success<typeof proxyHandlers> | ApiClient
 
 type Log = (data: Record<string, unknown>) => void
 
@@ -190,11 +191,21 @@ const legacyRouter = {
       .input(GetShareRows.payloadSchema)
       .effect(function* rows({ input }) {
         const handler = yield* ProxyRpcs.accessHandler('GetShareRows')
-        return yield* handler(input, legacyCall).pipe(
-          Effect.map((output) => {
+        const api = yield* ApiClient
+        return yield* Effect.all(
+          [
+            handler(input, legacyCall),
+            api.resolveShare({
+              id: input.id,
+              token: input.token,
+              unlock: null,
+            }),
+          ],
+          { concurrency: 2 }
+        ).pipe(
+          Effect.map(([output, { dialect }]) => {
             const share = output as typeof GetShareRows.successSchema.Type
-            // WARN(contract): Share rows name no dialect, so an old share site gets a MySQL json integer past 2^53 rounded, not as mysql2's digit string.
-            return { ...share, rows: legacyRows(share.rows, null) }
+            return { ...share, rows: legacyRows(share.rows, dialect) }
           }),
           Effect.mapError(toLegacyError)
         )
@@ -212,7 +223,6 @@ const legacyRouter = {
 }
 
 const handler = new RPCHandler(legacyRouter, {
-  errorStatusMap: ERROR_STATUS,
   interceptors: [
     async ({ context, next }) => {
       try {

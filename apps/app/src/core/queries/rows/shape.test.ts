@@ -68,6 +68,20 @@ test('a json column binds json text, NULL as is and undefined as DEFAULT', () =>
   expect(parameters).toEqual(['["a"]', null])
 })
 
+test('a Postgres json[] column binds each element as json text, big integers exact', () => {
+  const columns = [{ id: 'docs', type: 'jsonb[]' }]
+  const { parameters } = postgres
+    .updateTable('posts')
+    .set(
+      bindRow(bindValue.postgres, columns, {
+        docs: [{ n: 9_007_199_254_740_993n }, null],
+      })
+    )
+    .compile()
+
+  expect(parameters).toEqual([['{"n":9007199254740993}', null]])
+})
+
 test('a ClickHouse write without format() runs again with JSONExtract', async () => {
   const columns = [{ id: 'tags', type: 'Map(String, UInt8)' }]
   const sent: string[] = []
