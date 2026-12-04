@@ -2,10 +2,17 @@ import { expect, test } from 'bun:test'
 
 import { Context, Effect, Layer } from 'effect'
 import { HttpClient, HttpClientRequest, HttpRouter } from 'effect/http'
-import { Rpc, RpcGroup, RpcSerialization, RpcServer } from 'effect/rpc'
+import {
+  Rpc,
+  RpcClient,
+  RpcGroup,
+  RpcSerialization,
+  RpcServer,
+} from 'effect/rpc'
 
 import { Output, RPC_MIN_VERSION, VERSION_HEADER } from './rpc'
-import { makeRpcClient } from './rpc-client'
+import type { RpcProtocolOptions } from './rpc-client'
+import { rpcProtocol } from './rpc-client'
 
 const CallHeaders = Context.Reference<Record<string, string>>('CallHeaders', {
   defaultValue: () => ({}),
@@ -14,6 +21,13 @@ const CallHeaders = Context.Reference<Record<string, string>>('CallHeaders', {
 const PingRpcs = RpcGroup.make(
   Rpc.make('ping', { success: Output<undefined>() })
 )
+
+const ping = (options: RpcProtocolOptions) =>
+  RpcClient.make(PingRpcs).pipe(
+    Effect.andThen((client) => client.ping()),
+    Effect.provide(rpcProtocol(options)),
+    Effect.scoped
+  )
 
 const serve = async (
   run: (url: string, seen: Headers[]) => Promise<void>,
@@ -52,20 +66,17 @@ const serve = async (
 
 test('a call sends its own headers over HTTP with its version, never trace headers', async () => {
   await serve(async (url, seen) => {
-    const client = makeRpcClient(PingRpcs, {
-      headers: () => ({ authorization: 'Bearer transport' }),
-      transformClient: (http) =>
-        HttpClient.mapRequestEffect(http, (request) =>
-          Effect.map(Effect.service(CallHeaders), (headers) =>
-            HttpClientRequest.setHeaders(request, headers)
-          )
-        ),
-      url,
-    })
     await Effect.runPromise(
-      client
-        .ping()
-        .pipe(Effect.provideService(CallHeaders, { cookie: 'session=1' }))
+      ping({
+        headers: Effect.succeed({ authorization: 'Bearer transport' }),
+        transformClient: (http) =>
+          HttpClient.mapRequestEffect(http, (request) =>
+            Effect.map(Effect.service(CallHeaders), (headers) =>
+              HttpClientRequest.setHeaders(request, headers)
+            )
+          ),
+        url,
+      }).pipe(Effect.provideService(CallHeaders, { cookie: 'session=1' }))
     )
     const [headers] = seen
     expect(headers?.get('authorization')).toBe('Bearer transport')
@@ -73,30 +84,30 @@ test('a call sends its own headers over HTTP with its version, never trace heade
     expect(headers?.get(VERSION_HEADER)).toBe(RPC_MIN_VERSION)
     expect(headers?.has('b3')).toBe(false)
     expect(headers?.has('traceparent')).toBe(false)
-    await Effect.runPromise(
-      makeRpcClient(PingRpcs, { url, version: '1.4.2' }).ping()
-    )
+    await Effect.runPromise(ping({ url, version: '1.4.2' }))
     expect(seen[1]?.get(VERSION_HEADER)).toBe('1.4.2')
   })
 })
 
 test('a void result reaches the client', async () => {
   await serve(async (url) => {
-    const client = makeRpcClient(PingRpcs, { url })
-    expect(await Effect.runPromise(client.ping())).toBeUndefined()
+    expect(await Effect.runPromise(ping({ url }))).toBeUndefined()
   })
 })
 
 test('an update-required answer tells the client to update', async () => {
   await serve(async (url) => {
     let told = 0
-    const client = makeRpcClient(PingRpcs, {
-      onUpdateRequired: () => {
-        told += 1
-      },
-      url,
-    })
-    await expect(Effect.runPromise(client.ping())).rejects.toBeDefined()
+    await expect(
+      Effect.runPromise(
+        ping({
+          onUpdateRequired: () => {
+            told += 1
+          },
+          url,
+        })
+      )
+    ).rejects.toBeDefined()
     expect(told).toBe(1)
   }, 426)
 })
