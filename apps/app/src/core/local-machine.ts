@@ -1,5 +1,4 @@
 import { isMac } from '@tamery/ui/lib/os'
-import { Effect } from 'effect'
 import { useSubscription } from 'seitu/react'
 
 import { machine } from '~/core/runtime/machine/machine'
@@ -11,6 +10,7 @@ import {
   useMachineRouteById,
   useMachines,
 } from '~/core/runtime/machine/pairing'
+import { runtime } from '~/lib/runtime'
 
 export const useLocalMachine = (runsOn: RunsOn) => {
   const route = useMachineRouteById(runsOn)
@@ -18,8 +18,8 @@ export const useLocalMachine = (runsOn: RunsOn) => {
   if (route && pairing) {
     const client = machine.client(pairing)
     return {
-      findDatabases: () => Effect.runPromise(client.FindLocalDatabases()),
-      listSkills: () => Effect.runPromise(client.ListLocalSkills()),
+      findDatabases: () => runtime.runPromise(client.FindLocalDatabases()),
+      listSkills: () => runtime.runPromise(client.ListLocalSkills()),
       name: route.name,
       // WARN(security): Keyed by the pairing, which unpairing drops, so another pairing never sees this computer's databases or skills.
       queryKey: [MACHINE_QUERY_KEY, pairing.browserId],

@@ -13,7 +13,7 @@ import {
   isChatBlockError,
 } from '~/core/user/ai-providers'
 import { getLocalMcpTools } from '~/core/user/mcp-servers'
-import { api } from '~/lib/api'
+import { ApiClient } from '~/lib/api'
 import { queryClient } from '~/lib/query-client'
 import { rpc } from '~/lib/rpc'
 import { runtime } from '~/lib/runtime'
@@ -192,14 +192,23 @@ export const getChatInstance = memoize(
           const providerId = await runtime.runPromise(
             pinnedProviderId(data.chatId)
           )
+          const localTools = data.subagent
+            ? undefined
+            : await getLocalMcpTools()
           const [probe, chunks] = Stream.toReadableStreamWith(
-            api.AttachChatStream({
-              chatId: data.chatId,
-              localTools: data.subagent ? undefined : await getLocalMcpTools(),
-              providerId,
-              ...pick,
-            }),
-            Context.empty(),
+            Stream.unwrap(
+              ApiClient.pipe(
+                Effect.map((api) =>
+                  api.AttachChatStream({
+                    chatId: data.chatId,
+                    localTools,
+                    providerId,
+                    ...pick,
+                  })
+                )
+              )
+            ),
+            await runtime.context(),
             { signal: abortSignal }
           ).tee()
           const reader = probe.getReader()
@@ -223,6 +232,7 @@ export const getChatInstance = memoize(
             const localTools = data.subagent
               ? undefined
               : yield* Effect.promise(getLocalMcpTools)
+            const api = yield* ApiClient
             return Stream.toReadableStreamWith(
               api.StreamChat({
                 chatId: data.chatId,
@@ -256,7 +266,11 @@ export const getChatInstance = memoize(
               const tryFrom = (
                 index: number,
                 failedProviders: FailedAgent[]
-              ): Effect.Effect<ReadableStream<UIMessageChunk>, unknown> => {
+              ): Effect.Effect<
+                ReadableStream<UIMessageChunk>,
+                unknown,
+                ApiClient
+              > => {
                 const provider = agents[index]
                 return provider
                   ? sendToAgent({
@@ -266,16 +280,16 @@ export const getChatInstance = memoize(
                       failedProviders,
                       fallBack: (failure, failed) =>
                         provider.id === chatProviderPinsValue.get()[data.chatId]
-                          ? api
-                              .RecordAgentFailure({
+                          ? Effect.andThen(ApiClient, (api) =>
+                              api.RecordAgentFailure({
                                 id: provider.id,
                                 startedAt,
                                 status: failed.status,
                               })
-                              .pipe(
-                                Effect.ignore,
-                                Effect.andThen(Effect.fail(failure))
-                              )
+                            ).pipe(
+                              Effect.ignore,
+                              Effect.andThen(Effect.fail(failure))
+                            )
                           : tryFrom(index + 1, [...failedProviders, failed]),
                       fresh:
                         trigger === 'regenerate-message' ||

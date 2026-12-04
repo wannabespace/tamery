@@ -3,7 +3,7 @@ import { persistedCollectionOptions } from '@tanstack/browser-db-sqlite-persiste
 import { createCollection } from '@tanstack/react-db'
 import { Effect, Stream } from 'effect'
 
-import { api } from '~/lib/api'
+import { ApiClient } from '~/lib/api'
 import { persistence } from '~/lib/database'
 import { queryClient } from '~/lib/query-client'
 import { rpc } from '~/lib/rpc'
@@ -22,34 +22,41 @@ export const createWorkspacesCollection = () =>
   createCollection(
     persistedCollectionOptions({
       ...syncCollectionOptions<Workspace>({
-        events: Stream.merge(
-          api.WorkspaceEvents().pipe(
-            Stream.tap((message) =>
-              Effect.sync(() => {
-                if (message.type !== 'delete') {
-                  void queryClient.invalidateQueries({
-                    queryKey: rpc.ListWorkspaceMembers.key({
-                      input: { workspaceId: message.value.id },
-                    }),
-                  })
-                }
-              })
+        events: Stream.unwrap(
+          ApiClient.pipe(
+            Effect.map((api) =>
+              Stream.merge(
+                api.WorkspaceEvents().pipe(
+                  Stream.tap((message) =>
+                    Effect.sync(() => {
+                      if (message.type !== 'delete') {
+                        void queryClient.invalidateQueries({
+                          queryKey: rpc.ListWorkspaceMembers.key({
+                            input: { workspaceId: message.value.id },
+                          }),
+                        })
+                      }
+                    })
+                  )
+                ),
+                api.WorkspaceInvitationEvents().pipe(
+                  Stream.tap(() =>
+                    Effect.sync(() => {
+                      void queryClient.invalidateQueries({
+                        queryKey: rpc.ListWorkspaceInvitations.key(),
+                      })
+                    })
+                  ),
+                  Stream.drain
+                )
+              )
             )
-          ),
-          api.WorkspaceInvitationEvents().pipe(
-            Stream.tap(() =>
-              Effect.sync(() => {
-                void queryClient.invalidateQueries({
-                  queryKey: rpc.ListWorkspaceInvitations.key(),
-                })
-              })
-            ),
-            Stream.drain
           )
         ),
         getKey: (item) => item.id,
         id: 'workspaces',
-        sync: (rows) => api.SyncWorkspaces(rows),
+        sync: (rows) =>
+          Effect.andThen(ApiClient, (api) => api.SyncWorkspaces(rows)),
       }),
       persistence,
       schemaVersion: PERSISTED_SCHEMA_VERSION,

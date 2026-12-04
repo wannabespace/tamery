@@ -1,7 +1,7 @@
 import { beforeEach, expect, mock, test } from 'bun:test'
 
 import type { AppUIMessage } from '@tamery/ai/message'
-import { Effect } from 'effect'
+import { Effect, Layer } from 'effect'
 
 import type { ChatStatus } from './chat-status'
 
@@ -61,7 +61,6 @@ let targetStatus: ChatStatus = 'done'
 mock.module('./read-chat-status', () => ({
   readChatStatus: () => Effect.succeed(targetStatus),
 }))
-mock.module('~/lib/api', () => ({ api: {} }))
 mock.module('~/lib/runtime', () => ({ runtime: {} }))
 mock.module('~/lib/posthog', () => ({ posthog: { capture: () => {} } }))
 mock.module('../session/deliver', () => ({ deliverMessage: mock() }))
@@ -109,6 +108,13 @@ mock.module('../session/chat-instance', () => ({
   },
 }))
 
+mock.module('~/lib/auth', () => ({ bearerToken: { get: () => null } }))
+mock.module('~/utils/error', () => ({ handleUpdateRequired: () => {} }))
+mock.module('~/lib/urls', () => ({
+  apiUrl: 'https://api.test',
+  proxyUrl: 'https://proxy.test',
+}))
+const { ApiClient } = await import('~/lib/api')
 const { MAX_MESSAGES_PER_TURN, messageChat } = await import('./message-chat')
 const { heldToolCallsStore } = await import('../tools/tool-call-claim')
 
@@ -135,7 +141,7 @@ const send = (chatId: string, { calls = 1, wait = false } = {}) =>
         ],
       } as never,
       signal: new AbortController().signal,
-    })
+    }).pipe(Effect.provide(Layer.succeed(ApiClient, {} as never)))
   )
 
 beforeEach(() => {

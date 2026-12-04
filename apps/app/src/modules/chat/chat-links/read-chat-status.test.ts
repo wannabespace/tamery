@@ -1,6 +1,6 @@
 import { expect, mock, test } from 'bun:test'
 
-import { Effect } from 'effect'
+import { Effect, Layer } from 'effect'
 
 const at = (minute: number) => new Date(Date.UTC(2026, 10, 30, 9, minute))
 const messages = [
@@ -58,16 +58,21 @@ mock.module('~/core/collections', () => ({
     chatsMessagesPartsCollection: { toArray: parts },
   }),
 }))
-mock.module('~/lib/api', () => ({
-  api: {
-    IsChatRunning: () => Effect.sync(() => runsElsewhere),
-  },
-}))
 mock.module('../session/chat-instance', () => ({
   getChatInstance: () => ({ messages: [], status: 'ready' }),
 }))
 
+mock.module('~/lib/auth', () => ({ bearerToken: { get: () => null } }))
+mock.module('~/utils/error', () => ({ handleUpdateRequired: () => {} }))
+mock.module('~/lib/urls', () => ({
+  apiUrl: 'https://api.test',
+  proxyUrl: 'https://proxy.test',
+}))
+const { ApiClient } = await import('~/lib/api')
 const { getStoredMessages, readChatStatus } = await import('./read-chat-status')
+const api = Layer.succeed(ApiClient, {
+  IsChatRunning: () => Effect.sync(() => runsElsewhere),
+} as never)
 
 test("a chat's stored messages come oldest first with their parts in order", () => {
   expect(
@@ -90,8 +95,12 @@ test('an agent turn saved in one transaction keeps its question first', () => {
 
 test('a chat another window runs is running even after an answer is stored', async () => {
   const chat = { connectionResourceId: 'resource', id: 'chat' }
-  expect(await Effect.runPromise(readChatStatus(chat))).toBe('done')
+  expect(
+    await Effect.runPromise(readChatStatus(chat).pipe(Effect.provide(api)))
+  ).toBe('done')
 
   runsElsewhere = true
-  expect(await Effect.runPromise(readChatStatus(chat))).toBe('running')
+  expect(
+    await Effect.runPromise(readChatStatus(chat).pipe(Effect.provide(api)))
+  ).toBe('running')
 })

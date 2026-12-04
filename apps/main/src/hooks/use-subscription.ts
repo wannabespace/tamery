@@ -1,9 +1,8 @@
 import { ACTIVE_SUBSCRIPTION_STATUSES } from '@tamery/shared/constants'
 import { useQuery } from '@tanstack/react-query'
-import { Effect } from 'effect'
 
-import { api } from '~/lib/api'
 import { authClient } from '~/lib/auth'
+import { callApi } from '~/lib/runtime'
 
 export const useSubscription = () => {
   const { data } = authClient.useSession()
@@ -11,7 +10,7 @@ export const useSubscription = () => {
   const { data: list } = useQuery({
     enabled: isSignedIn,
     queryFn: ({ signal }) =>
-      Effect.runPromise(api.ListSubscriptions(), { signal }),
+      callApi((api) => api.ListSubscriptions(), { signal }),
     queryKey: ['account', 'subscription', 'list'],
   })
 

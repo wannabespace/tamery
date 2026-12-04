@@ -31,24 +31,45 @@ import { paint } from './paint'
 import type { CliServices } from './runtime'
 import { runtime } from './runtime'
 
+const exit = async (code: number) => {
+  await runtime.dispose()
+  process.exit(code)
+}
+
 const reportingErrors =
   <T extends ArgsDef>(
     run: (
       context: CommandContext<T>
     ) => Effect.Effect<unknown, unknown, CliServices>
   ) =>
-  (context: CommandContext<T>) =>
-    runtime.runPromise(
+  async (context: CommandContext<T>) => {
+    const failed = await runtime.runPromise(
       Effect.gen(function* reportErrors() {
         const done = yield* Effect.exit(Effect.suspend(() => run(context)))
         const analytics = yield* Analytics
         yield* analytics.shutdown
         if (Exit.isFailure(done)) {
           log.error(redactSecrets(toError(Cause.squash(done.cause)).message))
-          process.exit(1)
         }
+        return Exit.isFailure(done)
       })
     )
+    if (failed) {
+      await exit(1)
+    }
+  }
+
+/** WARN(engine): A tested connection's driver pool would keep the process alive forever. */
+const exitingWhenDone =
+  <T extends ArgsDef>(
+    run: (
+      context: CommandContext<T>
+    ) => Effect.Effect<unknown, unknown, CliServices>
+  ) =>
+  async (context: CommandContext<T>) => {
+    await reportingErrors(run)(context)
+    await exit(0)
+  }
 
 const machineArgs = {
   port: {
@@ -85,7 +106,7 @@ const machineCommand = defineCommand({
     start: defineCommand({
       args: machineArgs,
       meta: { hidden: true, name: 'tamery machine' },
-      run: reportingErrors(({ args }) =>
+      run: exitingWhenDone(({ args }) =>
         machine({ port: args.port, publicUrl: args['public-url'] })
       ),
     }),
@@ -107,18 +128,6 @@ const machineCommand = defineCommand({
     }),
   },
 })
-
-/** WARN(engine): A tested connection's driver pool would keep the process alive forever. */
-const exitingWhenDone =
-  <T extends ArgsDef>(
-    run: (
-      context: CommandContext<T>
-    ) => Effect.Effect<unknown, unknown, CliServices>
-  ) =>
-  async (context: CommandContext<T>) => {
-    await reportingErrors(run)(context)
-    process.exit(0)
-  }
 
 const connectionArg = {
   connection: {
@@ -298,6 +307,7 @@ if (wantsHelp) {
   await runCommand(main, { rawArgs }).catch(async (error: unknown) => {
     await printHelp(await findCommand(main, rawArgs))
     log.error(redactSecrets(toError(error).message))
-    process.exit(1)
+    await exit(1)
   })
+  await runtime.dispose()
 }

@@ -3,7 +3,7 @@ import { beforeEach, expect, mock, test } from 'bun:test'
 import { Dialect } from '@tamery/shared/enums/connection-type'
 import { SyncType } from '@tamery/shared/enums/sync-type'
 import { machineIdSchema } from '@tamery/shared/machine'
-import { Effect, Exit, Fiber } from 'effect'
+import { Effect, Exit, Fiber, Layer, ManagedRuntime } from 'effect'
 import { sql } from 'kysely'
 import { clearMemoizeCache, getCacheStore } from 'memoza'
 
@@ -59,10 +59,6 @@ mock.module('~/core/collections', () => ({
     ]),
   }),
 }))
-mock.module('~/lib/proxy-client', () => ({
-  catchProxyUnreachable: <T>(call: T) => call,
-  proxy: effects(cloud),
-}))
 mock.module('~/core/connection/diagnosis', () => ({
   reportConnectionFailure: () => {},
 }))
@@ -82,6 +78,23 @@ mock.module('~/core/runtime/machine/pairing', () => ({
     state.route?.machineId === runsOn ? state.route : null,
 }))
 Object.assign(globalThis, { window: {} })
+mock.module('~/lib/auth', () => ({ bearerToken: { get: () => null } }))
+mock.module('~/utils/error', () => ({ handleUpdateRequired: () => {} }))
+mock.module('~/lib/urls', () => ({
+  apiUrl: 'https://api.test',
+  proxyUrl: 'https://proxy.test',
+}))
+
+const { ProxyClient } = await import('~/lib/proxy-client')
+const { QueryTransport } = await import('./transport')
+mock.module('~/lib/runtime', () => ({
+  runtime: ManagedRuntime.make(
+    Layer.mergeAll(
+      QueryTransport.layer,
+      Layer.succeed(ProxyClient, effects(cloud) as never)
+    )
+  ),
+}))
 
 const { fetchingConfig } = await import('~/core/connection/fetching-config')
 const { runtime } = await import('~/lib/runtime')

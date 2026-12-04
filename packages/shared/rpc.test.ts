@@ -2,10 +2,16 @@ import { expect, test } from 'bun:test'
 
 import { Effect, Layer, Schema } from 'effect'
 import { HttpRouter } from 'effect/http'
-import { Rpc, RpcGroup, RpcSerialization, RpcServer } from 'effect/rpc'
+import {
+  Rpc,
+  RpcClient,
+  RpcGroup,
+  RpcSerialization,
+  RpcServer,
+} from 'effect/rpc'
 
 import { Output, OutputValues } from './rpc'
-import { makeRpcClient } from './rpc-client'
+import { rpcProtocol } from './rpc-client'
 
 const sent = () => [
   new Date('2026-12-02T10:00:00.123Z'),
@@ -104,12 +110,14 @@ test('values and rows round-trip exactly through an RPC server and client', asyn
     port: 0,
   })
   try {
-    const client = makeRpcClient(EchoRpcs, {
-      url: `http://localhost:${server.port}/rpc`,
-    })
-    expect(
-      await Effect.runPromise(client['query.echo']({ values: sent() }))
-    ).toStrictEqual({
+    const echo = RpcClient.make(EchoRpcs).pipe(
+      Effect.andThen((client) => client['query.echo']({ values: sent() })),
+      Effect.provide(
+        rpcProtocol({ url: `http://localhost:${server.port}/rpc` })
+      ),
+      Effect.scoped
+    )
+    expect(await Effect.runPromise(echo)).toStrictEqual({
       result: result(),
       values: received(),
     })

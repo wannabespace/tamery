@@ -12,7 +12,7 @@ mock.module('~/lib/urls', () => ({
   proxyUrl: 'https://proxy.test',
 }))
 
-const { catchProxyUnreachable, proxy } = await import('./proxy-client')
+const { catchProxyUnreachable, ProxyClient } = await import('./proxy-client')
 
 test('a gateway answering for a dead proxy reads as the proxy being unreachable', async () => {
   globalThis.fetch = Object.assign(
@@ -31,8 +31,10 @@ test('a gateway answering for a dead proxy reads as the proxy being unreachable'
   await expect(
     Effect.runPromise(
       catchProxyUnreachable(
-        proxy.GetTransactionStatus({ dialect: Dialect.Postgres, txId: 'tx' })
-      )
+        Effect.andThen(ProxyClient, (proxy) =>
+          proxy.GetTransactionStatus({ dialect: Dialect.Postgres, txId: 'tx' })
+        )
+      ).pipe(Effect.provide(ProxyClient.layer))
     )
   ).rejects.toThrow(PROXY_ERROR_MESSAGE)
 })

@@ -11,6 +11,7 @@ import type {
 } from 'kysely'
 
 import { reportConnectionFailure } from '~/core/connection/diagnosis'
+import type { MachineClients } from '~/core/runtime/machine/client'
 import { runtime } from '~/lib/runtime'
 
 import type { DialectOptions, Transport } from './transport'
@@ -62,7 +63,7 @@ export const createDialectProvider = (
 
   const close = <E>(
     txId: string,
-    end: (t: Transport) => Effect.Effect<void, E>
+    end: (t: Transport) => Effect.Effect<void, E, MachineClients>
   ) => Effect.andThen(pinned(txId), end).pipe(Effect.ensuring(release(txId)))
 
   return {

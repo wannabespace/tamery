@@ -14,9 +14,8 @@ import {
 import { Response } from '@tamery/ui/components/response'
 import { createFileRoute, getRouteApi } from '@tanstack/react-router'
 import { format } from 'date-fns'
-import { Effect } from 'effect'
 
-import { api } from '~/lib/api'
+import { callApi } from '~/lib/runtime'
 import { seo } from '~/utils/seo'
 
 const { useLoaderData } = getRouteApi('/_layout/releases')
@@ -103,6 +102,6 @@ export const Route = createFileRoute('/_layout/releases')({
       path: '/releases',
     }),
   loader: async () => ({
-    releases: await Effect.runPromise(api.ListReleases()).catch(() => []),
+    releases: await callApi((api) => api.ListReleases()).catch(() => []),
   }),
 })
