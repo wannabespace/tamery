@@ -16,9 +16,8 @@ test('every rpc sends its defects as the constant message', () => {
 
 const overJson = (schema: Schema.Codec<unknown, unknown>, value: unknown) => {
   const codec = Schema.toCodecJson(schema)
-  return Schema.decodeUnknownSync(codec)(
-    JSON.parse(JSON.stringify(Schema.encodeUnknownSync(codec)(value)))
-  )
+  const wire = JSON.stringify(Schema.encodeUnknownSync(codec)(value))
+  return Schema.decodeUnknownSync(codec)(JSON.parse(wire))
 }
 
 test('a payload key a caller leaves undefined reaches the handler as absent', () => {
