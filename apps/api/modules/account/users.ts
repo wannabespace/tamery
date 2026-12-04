@@ -16,6 +16,7 @@ const make = Effect.gen(function* makeUsers() {
       ),
       Effect.cachedWithTTL((exit) => (Exit.isSuccess(exit) ? '1 hour' : 0))
     ),
+    // WARN(security): Unauthenticated callers ask this: it must not tell a missing account from a missing passkey, or it reveals who signed up.
     hasPasskey: (email: string) =>
       db
         .select({ id: passkeys.id })
