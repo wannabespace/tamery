@@ -1,4 +1,4 @@
-import { Schema, SchemaTransformation } from 'effect'
+import { Schema, SchemaGetter, SchemaTransformation } from 'effect'
 
 import { base64ToBytes, bytesToBase64 } from './base64'
 import { noop } from './utils'
@@ -204,6 +204,21 @@ export const UPDATE_REQUIRED_MESSAGE =
   'This version of Tamery is out of date. Update Tamery to continue.'
 
 export const UNEXPECTED_DEFECT = 'An unexpected error occurred'
+
+/** WARN(contract): `toCodecJson` refuses an `Unknown` or `ObjectKeyword` that nests `undefined`, so this encodes the field as `JSON.stringify` does. */
+export const jsonEncoded = <S extends Schema.Top>(schema: S) =>
+  Schema.toEncoded(schema).pipe(
+    Schema.decodeTo(
+      schema,
+      new SchemaTransformation.Transformation(
+        SchemaGetter.passthrough({ strict: false }),
+        SchemaGetter.transform((value) =>
+          // oxlint-disable-next-line unicorn/prefer-structured-clone -- the JSON text is the wire, and a structured clone keeps what JSON loses
+          JSON.parse(JSON.stringify(value))
+        )
+      )
+    )
+  )
 
 /** WARN(security): Every rpc's `defect`: a defect's text can quote SQL or a password, so each leaves as `UNEXPECTED_DEFECT`. */
 export const RpcDefect = Schema.String.pipe(
