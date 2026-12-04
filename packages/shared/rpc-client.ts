@@ -1,4 +1,4 @@
-import { Effect, Layer, pipe, Predicate, Record, Scope } from 'effect'
+import { Context, Effect, Layer, pipe, Predicate, Record, Scope } from 'effect'
 import { FetchHttpClient, HttpClient, HttpClientRequest } from 'effect/http'
 import type { Rpc, RpcGroup } from 'effect/rpc'
 import { RpcClient, RpcSerialization } from 'effect/rpc'
@@ -15,6 +15,12 @@ export interface RpcClientOptions {
   readonly requestInit?: globalThis.RequestInit
   readonly onUpdateRequired?: () => unknown
 }
+
+/** WARN(security): Sent as real HTTP headers, never in the RPC envelope (`RpcClient.withHeaders`): servers read request info from the HTTP request alone. */
+export const CallHeaders = Context.Reference<Record<string, string>>(
+  'rpc/CallHeaders',
+  { defaultValue: () => ({}) }
+)
 
 export const makeRpcClient = <R extends Rpc.Any>(
   group: RpcGroup.RpcGroup<R>,
@@ -36,8 +42,7 @@ export const makeRpcClient = <R extends Rpc.Any>(
                   HttpClientRequest.setHeaders(
                     pipe(headers, Record.filter(Predicate.isNotUndefined))
                   ),
-                  // WARN(security): Servers read request info from HTTP headers alone, never the RPC envelope, so `RpcClient.withHeaders` is copied here.
-                  HttpClientRequest.setHeaders(yield* RpcClient.CurrentHeaders),
+                  HttpClientRequest.setHeaders(yield* CallHeaders),
                   HttpClientRequest.setHeader(
                     VERSION_HEADER,
                     options.version ?? RPC_MIN_VERSION
