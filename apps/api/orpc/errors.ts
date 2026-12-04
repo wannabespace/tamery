@@ -7,7 +7,7 @@ import {
   PinnedProviderUnavailable,
   WebSearchNotSupported,
 } from '@tamery/shared/errors/chat'
-import { errorStatus, schemaStatus } from '@tamery/shared/errors/http'
+import { declaredStatus, schemaStatus } from '@tamery/shared/errors/http'
 import {
   ShareHostPrivate,
   ShareLocked,
@@ -53,18 +53,21 @@ const STATUS_CODES: Record<number, string> = Object.fromEntries(
   ])
 )
 
+// WARN(security): Only an error class annotated with an HTTP status is public; any other error answers the constant 500.
 export const toORPCError = (error: unknown) => {
-  if (!(error instanceof Error && '_tag' in error)) {
+  const status = declaredStatus(error)
+  if (status === null || !(error instanceof Error)) {
     return null
   }
-  const code =
-    LEGACY_CODES.find(([legacy]) => error instanceof legacy)?.[1] ??
-    STATUS_CODES[errorStatus(error)] ??
-    'INTERNAL_SERVER_ERROR'
+  const legacy = LEGACY_CODES.find(([declared]) => error instanceof declared)
+  const code = legacy?.[1] ?? STATUS_CODES[status] ?? 'INTERNAL_SERVER_ERROR'
   const { _tag, message, ...data } = error as Error & Record<string, unknown>
-  return new ORPCError(code, {
-    cause: error,
-    data: Object.keys(data).length > 0 ? data : undefined,
-    message,
-  })
+  return Object.assign(
+    new ORPCError(code, {
+      cause: error,
+      data: Object.keys(data).length > 0 ? data : undefined,
+      message,
+    }),
+    { defined: legacy !== undefined }
+  )
 }
