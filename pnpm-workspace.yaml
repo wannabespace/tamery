@@ -194,7 +194,7 @@ catalog:
   takumi-js: ^2.22.1
   mermaid: ^12.3.0
   unpdf: ^2.2.2
-  cross-spawn: ^7.1.0
+  cross-spawn: ^7.1.1
   '@types/cross-spawn': ^6.0.6
   # WARN(engine): Exact: 0.23.7 needs rolldown 1.3, which moves the vite plugins' rolldown peer off vite's own 1.2.
   tsdown: 0.23.5
@@ -215,7 +215,7 @@ allowBuilds:
 # @types/ssh2 pins Node 18 types, which clash with Electron's in any workspace compiling the SSH tunnel.
 overrides:
   '@tailwindcss/typography>postcss-selector-parser': 6.1.5
-  cross-spawn: ^7.1.0
+  cross-spawn: ^7.1.1
   dompurify: ^3.4.17
   '@types/ssh2>@types/node': ^24.13.3
   # Collapse esbuild to one version (drizzle-kit asks for ^0.25): it is an optional peer of better-auth, so a second copy splits better-auth/@better-auth/core into two peer variations whose types stop unifying in @tamery/api. It must stay in vite's required ^0.27.0 || ^0.28.0.
