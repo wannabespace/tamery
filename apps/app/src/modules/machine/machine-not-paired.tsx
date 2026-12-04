@@ -34,7 +34,7 @@ export const MachineNotPaired = ({ route }: { route: MachineRoute }) => {
   } else if (!listed) {
     description = (
       <>
-        {name} is no longer in your account. Pick where it runs from the
+        This machine is no longer in your account. Pick where it runs from the
         connection’s menu, under Runs on.
       </>
     )

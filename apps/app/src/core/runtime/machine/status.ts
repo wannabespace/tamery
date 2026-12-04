@@ -59,16 +59,18 @@ const toUnreachable = Effect.fn(function* toUnreachable(
   pairing: MachinePairing
 ) {
   reportOnce('machine_unreachable')
-  const known = isLoopbackUrl(pairing.url)
-    ? yield* Effect.firstSuccessOf(
-        ['loopback-network', 'local-network'].map((name) =>
-          Effect.tryPromise(() =>
-            // WARN(cast): Neither name is a `PermissionName` in the DOM typings yet; a browser that does not know one rejects it.
-            navigator.permissions.query({ name: name as PermissionName })
+  // WARN(engine): Electron answers every permission query `denied`, and its machine calls go through main, where no Local Network Access applies.
+  const known =
+    isLoopbackUrl(pairing.url) && !window.electron
+      ? yield* Effect.firstSuccessOf(
+          ['loopback-network', 'local-network'].map((name) =>
+            Effect.tryPromise(() =>
+              // WARN(cast): Neither name is a `PermissionName` in the DOM typings yet; a browser that does not know one rejects it.
+              navigator.permissions.query({ name: name as PermissionName })
+            )
           )
-        )
-      ).pipe(Effect.option)
-    : Option.none()
+        ).pipe(Effect.option)
+      : Option.none()
   const denied = Option.isSome(known) && known.value.state === 'denied'
   return {
     reason: denied ? 'denied' : 'stopped',

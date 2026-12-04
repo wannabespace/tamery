@@ -1,6 +1,7 @@
 import { createRequire } from 'node:module'
 
 import { Dialect } from '@tamery/shared/enums/connection-type'
+import { parseJson } from '@tamery/shared/value-text'
 import { Effect, Redacted } from 'effect'
 import type { PoolOptions } from 'mysql2'
 import type * as mysql2Promise from 'mysql2/promise'
@@ -56,6 +57,14 @@ const openPool = Effect.fn(function* openPool(connectionString: string) {
     connectionLimit: 1,
     dateStrings: true,
     supportBigNumbers: true,
+    // WARN(engine): With `supportBigNumbers`, mysql2 turns a JSON integer past 2^53 into a string; `parseJson` keeps it a number.
+    typeCast: (field, next) => {
+      if (field.type !== 'JSON') {
+        return next()
+      }
+      const text = field.string('utf-8')
+      return text === null ? null : parseJson(text)
+    },
     ...(tls && { ssl: tls }),
   }
 

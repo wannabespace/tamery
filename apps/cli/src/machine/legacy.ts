@@ -7,7 +7,10 @@ import type { RouterClient } from '@orpc/server'
 import { RPCHandler } from '@orpc/server/fetch'
 import { DriverErrorSchema } from '@tamery/connection/errors/errors'
 import { SSH_TUNNEL_ERROR } from '@tamery/connection/ssh/params'
-import { legacyQueryPayloads } from '@tamery/query-proxy/rpcs'
+import {
+  legacyQueryPayloads,
+  legacyQueryResult,
+} from '@tamery/query-proxy/rpcs'
 import { base64ToBytes, bytesToBase64 } from '@tamery/shared/base64'
 import { Dialect } from '@tamery/shared/enums/connection-type'
 import {
@@ -186,6 +189,14 @@ const queryProcedure = <Method extends keyof LegacyQueryPayloads>(
         Handlers
       >
       return yield* handler(input, legacyCall()).pipe(
+        Effect.map((output) =>
+          method === 'execute' || method === 'executeTransaction'
+            ? legacyQueryResult(
+                output as Parameters<typeof legacyQueryResult>[0],
+                dialect
+              )
+            : output
+        ),
         Effect.mapError(toLegacyError)
       )
     })

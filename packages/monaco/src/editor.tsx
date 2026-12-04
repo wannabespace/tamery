@@ -1,5 +1,6 @@
 import './worker'
 import { noop } from '@tamery/shared/utils'
+import { jsonText, parseJson } from '@tamery/shared/value-text'
 import { formatXml } from '@tamery/shared/xml'
 import { ResizablePin } from '@tamery/ui/components/custom/resizable'
 import { useMountedEffect } from '@tamery/ui/hookas/use-mounted-effect'
@@ -133,9 +134,9 @@ export const Monaco = ({
   const getOptionsEvent = useEffectEvent((editorLanguage?: string) => {
     let initialValue = value
     if (editorLanguage?.includes('json')) {
-      initialValue = Result.try(() =>
-        JSON.stringify(JSON.parse(value), null, 2)
-      ).pipe(Result.getOrElse(() => value))
+      initialValue = Result.try(() => jsonText(parseJson(value), 2)).pipe(
+        Result.getOrElse(() => value)
+      )
     } else if (editorLanguage?.includes('xml')) {
       initialValue = Result.try(() => formatXml(value)).pipe(
         Result.getOrElse(() => value)

@@ -1,6 +1,6 @@
 import { Dialect } from '@tamery/shared/enums/connection-type'
 import { OutputValues, RpcDefect } from '@tamery/shared/rpc'
-import { Effect, Schema, Struct, Tuple } from 'effect'
+import { Effect, pipe, Record, Schema, Struct, Tuple } from 'effect'
 import { Rpc, RpcGroup } from 'effect/rpc'
 
 import { DriverFailed } from './errors'
@@ -121,6 +121,50 @@ export const makeQueryRpcs = <Error extends Schema.Top>(error: Error) => {
     RollbackTransaction.setError(errors)
   )
 }
+
+const oldBigints = (value: unknown, dialect: Dialect): unknown => {
+  if (typeof value === 'bigint') {
+    return dialect === Dialect.MySQL ? value.toString() : Number(value)
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => oldBigints(item, dialect))
+  }
+  return typeof value === 'object' &&
+    value !== null &&
+    Object.getPrototypeOf(value) === Object.prototype
+    ? pipe(
+        value as Record<string, unknown>,
+        Record.map((item) => oldBigints(item, dialect))
+      )
+    : value
+}
+
+const JSON_ONLY_BIGINTS = new Set([Dialect.MySQL, Dialect.Postgres])
+
+/** WARN(contract): Old apps got a big json integer rounded, or as mysql2's digit string; the Postgres and MySQL drivers make a bigint only from json. */
+export const legacyRows = (
+  rows: readonly (readonly unknown[])[],
+  dialect: Dialect
+) =>
+  rows.map((row) =>
+    row.map((cell) =>
+      typeof cell === 'object' ||
+      (typeof cell === 'bigint' && JSON_ONLY_BIGINTS.has(dialect))
+        ? oldBigints(cell, dialect)
+        : cell
+    )
+  )
+
+export const legacyQueryResult = (
+  output: typeof QueryExecuteResult.Type,
+  dialect: Dialect
+): typeof QueryExecuteResult.Type => ({
+  ...output,
+  result: output.result.map((set) => ({
+    ...set,
+    rows: legacyRows(set.rows, dialect),
+  })),
+})
 
 /** WARN(contract): Old clients name the dialect in the path, never the payload, and call each rpc by its old method name. */
 export const legacyQueryPayloads = (dialect: Dialect) => {

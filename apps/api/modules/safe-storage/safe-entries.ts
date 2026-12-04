@@ -9,6 +9,13 @@ const make = Effect.gen(function* makeSafeEntries() {
   const db = yield* Db
 
   return {
+    add: (userId: string, { name, value }: SafeEntry) =>
+      db
+        .insert(safeEntries)
+        .values({ name, userId, value })
+        .onConflictDoNothing({ target: [safeEntries.userId, safeEntries.name] })
+        .returning({ name: safeEntries.name })
+        .pipe(Effect.map((added) => added.length > 0)),
     list: (userId: string) =>
       db
         .select({ createdAt: safeEntries.createdAt, name: safeEntries.name })

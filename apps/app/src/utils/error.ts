@@ -9,13 +9,15 @@ import { toast } from 'sonner'
 
 import { fullSignOut } from '~/lib/auth'
 import { isAuthLocation } from '~/lib/last-location'
+import { isSessionExpiredError } from '~/lib/session-error'
 
+// WARN(contract): Better Auth's `throw: true` error carries only the HTTP status as its message; the server's own message is in `error.error`.
 const getErrorMessage = (error: unknown) =>
-  (error as Error)?.message || UNKNOWN_ERROR_MESSAGE
-
-export const isSessionExpiredError = (error: unknown) =>
-  (Predicate.hasProperty(error, 'status') && error.status === 401) ||
-  Predicate.isTagged(error, 'Unauthorized')
+  (Predicate.hasProperty(error, 'error') &&
+  Predicate.hasProperty(error.error, 'message') &&
+  typeof error.error.message === 'string'
+    ? error.error.message
+    : (error as Error)?.message) || UNKNOWN_ERROR_MESSAGE
 
 const isTransportFailure = (error: unknown) =>
   Predicate.isTagged(error, 'RpcClientError') &&

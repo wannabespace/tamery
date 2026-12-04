@@ -4,20 +4,28 @@ import {
 } from '@tamery/shared/constants'
 import { Unauthorized } from '@tamery/shared/errors/http'
 import { UPDATE_REQUIRED_MESSAGE } from '@tamery/shared/rpc'
+import { Predicate } from 'effect'
 import { RpcClientError } from 'effect/rpc'
 import { toast } from 'sonner'
 
 import { authClient } from '~/lib/auth'
 import { posthog } from '~/lib/posthog'
 
+// WARN(contract): Better Auth's `throw: true` error carries only the HTTP status as its message; the server's own message is in `error.error`.
 const getErrorMessage = (error: unknown) =>
-  (error as Error)?.message || UNKNOWN_ERROR_MESSAGE
+  (Predicate.hasProperty(error, 'error') &&
+  Predicate.hasProperty(error.error, 'message') &&
+  typeof error.error.message === 'string'
+    ? error.error.message
+    : (error as Error)?.message) || UNKNOWN_ERROR_MESSAGE
 
+/** WARN(contract): Better Auth also answers a wrong 2FA code with 401; only its `UNAUTHORIZED` code means the session is gone. */
 const isSessionExpiredError = (error: unknown) =>
   (typeof error === 'object' &&
     error !== null &&
     'status' in error &&
-    error.status === 401) ||
+    error.status === 401 &&
+    (!('code' in error) || error.code === 'UNAUTHORIZED')) ||
   error instanceof Unauthorized
 
 export const handleError = async (error: unknown) => {

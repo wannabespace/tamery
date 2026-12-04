@@ -142,7 +142,7 @@ const resolveOnce = Effect.fn(function* resolveOnce(
   const result = yield* Effect.andThen(ApiClient, (api) =>
     api.ResolveConnection({
       id: connection.id,
-      version: local?.updatedAt,
+      ...(local && { version: local.updatedAt }),
     })
   )
 

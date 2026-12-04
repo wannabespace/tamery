@@ -5,6 +5,7 @@ import type { SqlDialect } from '@tamery/shared/enums/connection-type'
 import { Dialect } from '@tamery/shared/enums/connection-type'
 import { likeToRegex, toMongoPipeline } from '@tamery/shared/filters'
 import type { ActiveFilter } from '@tamery/shared/filters'
+import { jsonText } from '@tamery/shared/value-text'
 import type { Expression, ExpressionBuilder, SqlBool } from 'kysely'
 import { sql } from 'kysely'
 
@@ -52,9 +53,7 @@ const bindJsonAsText = (dialect: Dialect): BindValue => {
       return sql`default`
     }
     // WARN(engine): Drafts hold parsed json: bound as is, an array becomes a SQL array and a string invalid json.
-    return value !== null && json.test(columnType)
-      ? JSON.stringify(value)
-      : value
+    return value !== null && json.test(columnType) ? jsonText(value) : value
   }
 }
 
@@ -72,10 +71,13 @@ const clickhouseBind =
     }
     // WARN(engine): No string casts to a ClickHouse Map or Tuple.
     if (clickhouseJsonColumnType.test(columnType)) {
-      return parseJson(columnType, `{"v":${JSON.stringify(value)}}`)
+      return parseJson(columnType, `{"v":${jsonText(value)}}`)
     }
     return clickhouseBindValue(columnType, value)
   }
+
+const bindPostgresJson = bindJsonAsText(Dialect.Postgres)
+const POSTGRES_JSON_ARRAY_TYPE = /^jsonb?\[\]$/iu
 
 const bindOracleJson = bindJsonAsText(Dialect.Oracle)
 const oracleDateTimeType = /^(?:DATE|TIMESTAMP)\b/iu
@@ -93,7 +95,7 @@ export const bindValue: Record<Dialect, BindValue> = {
     }
     // WARN(engine): Text casts to a list or struct but not to a map.
     return value !== null && duckdbJsonColumnType.test(columnType)
-      ? sql`CAST(CAST(${JSON.stringify(value)} AS JSON) AS ${sql.raw(columnType)})`
+      ? sql`CAST(CAST(${jsonText(value)} AS JSON) AS ${sql.raw(columnType)})`
       : value
   },
   mongodb: toWire,
@@ -105,7 +107,10 @@ export const bindValue: Record<Dialect, BindValue> = {
       ? bound.replace(ISO_TIME_SEPARATOR, ' ')
       : bound
   },
-  postgres: bindJsonAsText(Dialect.Postgres),
+  postgres: (columnType, value) =>
+    Array.isArray(value) && POSTGRES_JSON_ARRAY_TYPE.test(columnType)
+      ? value.map((item) => (item === null ? null : jsonText(item)))
+      : bindPostgresJson(columnType, value),
   sqlite: bindJsonAsText(Dialect.SQLite),
 }
 

@@ -5,7 +5,11 @@ import { ORPCError, os, RPCSerializer } from '@orpc/server'
 import { RPCHandler } from '@orpc/server/fetch'
 import { toORPCError } from '@tamery/api/orpc/errors'
 import { DriverErrorSchema } from '@tamery/connection/errors/errors'
-import { legacyQueryPayloads } from '@tamery/query-proxy/rpcs'
+import {
+  legacyQueryPayloads,
+  legacyQueryResult,
+  legacyRows,
+} from '@tamery/query-proxy/rpcs'
 import { base64ToBytes, bytesToBase64 } from '@tamery/shared/base64'
 import {
   CLIENT_IP_HEADER,
@@ -20,6 +24,7 @@ import { Headers } from 'effect/http'
 import { Rpc, RpcMessage } from 'effect/rpc'
 import type { RpcGroup } from 'effect/rpc'
 
+import { ApiClient } from './api-client'
 import type { proxyHandlers } from './handlers'
 import { RequestInfo } from './rpc/context'
 import { errorLogData, isWebOrigin } from './rpc/middleware-live'
@@ -31,9 +36,12 @@ import {
   UnlockShare,
 } from './rpcs'
 
-type Handlers = Layer.Success<typeof proxyHandlers>
+type Handlers = Layer.Success<typeof proxyHandlers> | ApiClient
 
 type Log = (data: Record<string, unknown>) => void
+
+// WARN(cast): Proxy handlers never answer with a `Deferred`, which the type of `accessHandler` allows.
+type QueryResult = Parameters<typeof legacyQueryResult>[0]
 
 export const legacyCall = {
   client: new Rpc.ServerClient(0),
@@ -101,6 +109,9 @@ const dialectProcedures = (dialect: Dialect) => {
     }) {
       const handler = yield* ProxyRpcs.accessHandler('ExecuteQuery')
       return yield* handler(input, legacyCall).pipe(
+        Effect.map((output) =>
+          legacyQueryResult(output as QueryResult, dialect)
+        ),
         Effect.mapError(toLegacyError)
       )
     }),
@@ -111,6 +122,9 @@ const dialectProcedures = (dialect: Dialect) => {
           'ExecuteTransactionQuery'
         )
         return yield* handler(input, legacyCall).pipe(
+          Effect.map((output) =>
+            legacyQueryResult(output as QueryResult, dialect)
+          ),
           Effect.mapError(toLegacyError)
         )
       }),
@@ -177,7 +191,22 @@ const legacyRouter = {
       .input(GetShareRows.payloadSchema)
       .effect(function* rows({ input }) {
         const handler = yield* ProxyRpcs.accessHandler('GetShareRows')
-        return yield* handler(input, legacyCall).pipe(
+        const api = yield* ApiClient
+        return yield* Effect.all(
+          [
+            handler(input, legacyCall),
+            api.resolveShare({
+              id: input.id,
+              token: input.token,
+              unlock: null,
+            }),
+          ],
+          { concurrency: 2 }
+        ).pipe(
+          Effect.map(([output, { dialect }]) => {
+            const share = output as typeof GetShareRows.successSchema.Type
+            return { ...share, rows: legacyRows(share.rows, dialect) }
+          }),
           Effect.mapError(toLegacyError)
         )
       }),
@@ -252,7 +281,7 @@ export const handleLegacyRpc = async (
     prefix: '/rpc',
   })
   if (!matched) {
-    return new Response('Not found', { status: 404 })
+    return new Response('404 Not Found', { status: 404 })
   }
   const { status } = response
   const path = new URL(request.url).pathname

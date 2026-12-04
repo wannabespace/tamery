@@ -1,3 +1,4 @@
+import { jsonText } from '../value-text'
 import type { Filter } from './types'
 
 export const cellToFilterValues = (
@@ -12,7 +13,7 @@ export const cellToFilterValues = (
   if (cellValue === null) {
     raw = ''
   } else if (typeof cellValue === 'object') {
-    raw = JSON.stringify(cellValue)
+    raw = jsonText(cellValue)
   } else {
     raw = String(cellValue)
   }

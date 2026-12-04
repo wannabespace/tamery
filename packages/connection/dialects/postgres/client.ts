@@ -2,6 +2,7 @@ import { createRequire } from 'node:module'
 
 import { Dialect } from '@tamery/shared/enums/connection-type'
 import { logDriverError } from '@tamery/shared/sanitize-log'
+import { parseJson } from '@tamery/shared/value-text'
 import { Effect, Redacted } from 'effect'
 import type { ClientConfig, PoolConfig } from 'pg'
 import type * as PgModule from 'pg'
@@ -36,6 +37,25 @@ const OIDS_KEPT_AS_POSTGRES_TEXT: [oid: number, arrayOid: number][] = [
 for (const [oid, arrayOid] of OIDS_KEPT_AS_POSTGRES_TEXT) {
   pg.types.setTypeParser(oid, (value: string) => value)
   pg.types.setTypeParser(arrayOid, asTextArray)
+}
+
+pg.types.setTypeParser(pg.types.builtins.JSON, parseJson)
+pg.types.setTypeParser(pg.types.builtins.JSONB, parseJson)
+
+const parseJsonEntry = (entry: unknown): unknown => {
+  if (Array.isArray(entry)) {
+    return entry.map(parseJsonEntry)
+  }
+  return typeof entry === 'string' ? parseJson(entry) : entry
+}
+
+// oxlint-disable-next-line ts/no-inferrable-types -- widened: `TypeId` rejects json[] and jsonb[], missing from builtins
+const JSON_ARRAY_OIDS: number[] = [199, 3807]
+
+for (const oid of JSON_ARRAY_OIDS) {
+  pg.types.setTypeParser(oid, (value: string) =>
+    parseJsonEntry(asTextArray(value))
+  )
 }
 
 // WARN(engine): pg-pool's `connectionTimeoutMillis` also times the pool wait, so it sits on the client, and pg-pool hides `password` from a spread.

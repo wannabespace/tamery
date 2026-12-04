@@ -110,13 +110,21 @@ export const getCollections = (): Collections => init().collections
 
 export const whenOfflineReady = () => init().offline.waitForInit()
 
+let directPushes = Promise.resolve()
+
 export const mutateOffline = (mutate: () => void) => {
-  const tx = init().offline.createOfflineTransaction({
+  const { offline } = init()
+  const tx = offline.createOfflineTransaction({
     autoCommit: false,
     mutationFnName: 'push',
   })
   const transaction = tx.mutate(mutate)
-  silently(() => tx.commit())
+  if (offline.isOfflineEnabled) {
+    silently(() => tx.commit())
+  } else {
+    // WARN(race): Outside the outbox leader tab a commit pushes at once, so they chain: a connection lands before rows referencing it.
+    directPushes = directPushes.then(() => silently(() => tx.commit()))
+  }
   silently(() => transaction.when('settled'))
   return transaction
 }

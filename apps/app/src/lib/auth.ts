@@ -17,6 +17,7 @@ import {
 } from './last-location'
 import { posthog } from './posthog'
 import { API_QUERY_KEY, queryClient } from './query-client'
+import { isSessionExpiredError } from './session-error'
 import { apiUrl } from './urls'
 
 const BEARER_TOKEN_KEY = 'tamery.bearer_token'
@@ -53,7 +54,7 @@ export const authClient = createAuthClient({
       'x-desktop': JSON.stringify(!!window.electron),
     },
     onError({ error }) {
-      if (error.status === 401 && !isAuthLocation()) {
+      if (isSessionExpiredError(error) && !isAuthLocation()) {
         fullSignOut()
       }
     },

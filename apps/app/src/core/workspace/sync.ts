@@ -5,6 +5,8 @@ import { Effect, Stream } from 'effect'
 
 import { ApiClient } from '~/lib/api'
 import { persistence } from '~/lib/database'
+import { queryClient } from '~/lib/query-client'
+import { rpc } from '~/lib/rpc'
 import type { BaseTable } from '~/lib/sync'
 import { PERSISTED_SCHEMA_VERSION, syncCollectionOptions } from '~/lib/sync'
 
@@ -21,7 +23,35 @@ export const createWorkspacesCollection = () =>
     persistedCollectionOptions({
       ...syncCollectionOptions<Workspace>({
         events: Stream.unwrap(
-          ApiClient.pipe(Effect.map((api) => api.WorkspaceEvents()))
+          ApiClient.pipe(
+            Effect.map((api) =>
+              Stream.merge(
+                api.WorkspaceEvents().pipe(
+                  Stream.tap((message) =>
+                    Effect.sync(() => {
+                      if (message.type !== 'delete') {
+                        void queryClient.invalidateQueries({
+                          queryKey: rpc.ListWorkspaceMembers.key({
+                            input: { workspaceId: message.value.id },
+                          }),
+                        })
+                      }
+                    })
+                  )
+                ),
+                api.WorkspaceInvitationEvents().pipe(
+                  Stream.tap(() =>
+                    Effect.sync(() => {
+                      void queryClient.invalidateQueries({
+                        queryKey: rpc.ListWorkspaceInvitations.key(),
+                      })
+                    })
+                  ),
+                  Stream.drain
+                )
+              )
+            )
+          )
         ),
         getKey: (item) => item.id,
         id: 'workspaces',

@@ -13,6 +13,7 @@ import { renameWorkspaceHandler } from './rename-workspace'
 import { syncWorkspacesHandler } from './sync-workspaces'
 import { updateWorkspaceMemberRoleHandler } from './update-workspace-member-role'
 import { workspaceEventsHandler } from './workspace-events'
+import { workspaceInvitationEventsHandler } from './workspace-invitation-events'
 
 export const workspacesHandlers = Layer.mergeAll(
   acceptWorkspaceInvitationHandler,
@@ -27,5 +28,6 @@ export const workspacesHandlers = Layer.mergeAll(
   renameWorkspaceHandler,
   syncWorkspacesHandler,
   updateWorkspaceMemberRoleHandler,
-  workspaceEventsHandler
+  workspaceEventsHandler,
+  workspaceInvitationEventsHandler
 )

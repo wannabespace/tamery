@@ -21,12 +21,16 @@ export const SQL_OPERATORS: Record<Exclude<FilterOperator, 'sql'>, string> = {
 
 export const NONE_OF_OPERATORS = new Set<FilterOperator>(['ne', 'notLike'])
 
+const PATTERN_OPERATORS = new Set<FilterOperator>(['ilike', 'like', 'notLike'])
+
 export type FilterValueBinding = (column: string, value: unknown) => unknown
 
 export interface FilterSpelling {
   bind?: FilterValueBinding
   jsonText: (column: string, path: JsonPath) => Expression<unknown>
   placeholder: RegExp
+  /** WARN(engine): Postgres, DuckDB and ClickHouse refuse LIKE on a non-text column (enum, number, date), so the column is cast first. */
+  asText?: (subject: Expression<unknown>) => Expression<unknown>
 }
 
 const unbound: FilterValueBinding = (_, value) => value
@@ -34,7 +38,7 @@ const unbound: FilterValueBinding = (_, value) => value
 const predicate = (
   column: string,
   { path, ref, values }: ActiveFilter,
-  { bind = unbound, jsonText, placeholder }: FilterSpelling
+  { asText, bind = unbound, jsonText, placeholder }: FilterSpelling
 ) => {
   if (ref.operator === 'sql') {
     const condition = String(values[0])
@@ -46,7 +50,9 @@ const predicate = (
     }
     return sql`(${sql.raw(condition)})`
   }
-  const subject = path ? jsonText(column, path) : sql.id(column)
+  const raw = path ? jsonText(column, path) : sql.id(column)
+  const subject =
+    asText && PATTERN_OPERATORS.has(ref.operator) ? asText(raw) : raw
   const comparison = sql`${subject} ${sql.raw(SQL_OPERATORS[ref.operator])}`
   if (ref.hasValue === false) {
     return comparison

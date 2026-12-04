@@ -6,6 +6,7 @@ import { Dialect } from '@tamery/shared/enums/connection-type'
 import { MCP_MAX_ROWS } from '@tamery/shared/mcp'
 import { toToolOutput } from '@tamery/shared/tool-output'
 import { toError } from '@tamery/shared/utils'
+import { jsonText } from '@tamery/shared/value-text'
 import { quoteIdentifier } from '@tamery/sql/identifier'
 import { Effect } from 'effect'
 
@@ -44,7 +45,7 @@ const toSqliteValue = (value: unknown) => {
   ) {
     return value
   }
-  return JSON.stringify(value)
+  return jsonText(value)
 }
 
 const fill = async (

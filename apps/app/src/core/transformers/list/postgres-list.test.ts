@@ -119,6 +119,17 @@ describe('createPostgresListTransformer (enum — brace literal)', () => {
   })
 })
 
+describe('createPostgresListTransformer (json[] with integers past 2^53)', () => {
+  const t = createPostgresListTransformer(arrayColumn)
+  const docs = [{ n: 9_007_199_254_740_993n }]
+
+  it('opens and saves them exactly', () => {
+    const raw = t.fromConnection(docs).toRaw()
+    expect(raw).toBe('[{"n":9007199254740993}]')
+    expect(t.toConnection.fromRaw(raw)).toEqual(docs)
+  })
+})
+
 describe('createPostgresListTransformer (plain array — JSON)', () => {
   const t = createPostgresListTransformer(arrayColumn)
 

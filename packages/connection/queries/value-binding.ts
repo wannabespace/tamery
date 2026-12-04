@@ -44,6 +44,7 @@ export const filterSpellings: Record<
   (columns: ColumnTypes) => FilterSpelling
 > = {
   clickhouse: (columns) => ({
+    asText: (subject) => sql`toString(${subject})`,
     bind: (column, value) =>
       clickhouseBindValue(getColumnType(columns, column), value),
     // WARN(engine): JSON_VALUE answers '' for a missing path and 'null' for a JSON null; JSON_QUERY tells both from a real '' or "null".
@@ -54,6 +55,7 @@ export const filterSpellings: Record<
     placeholder: PARAMETER_PLACEHOLDERS.clickhouse,
   }),
   duckdb: () => ({
+    asText: (subject) => sql`cast(${subject} as varchar)`,
     jsonText: (column, path) =>
       sql`json_extract_string(cast(${sql.id(column)} as json), ${jsonPathLiteral(path)})`,
     placeholder: PARAMETER_PLACEHOLDERS.duckdb,
@@ -75,6 +77,7 @@ export const filterSpellings: Record<
     placeholder: PARAMETER_PLACEHOLDERS.oracle,
   }),
   postgres: () => ({
+    asText: (subject) => sql`(${subject})::text`,
     jsonText: (column, path) =>
       sql`${sql.id(column)} #>> array[${sql.join(path.map((step) => sql.val(String(step))))}]::text[]`,
     placeholder: PARAMETER_PLACEHOLDERS.postgres,
