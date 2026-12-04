@@ -5,7 +5,7 @@ import { HttpRouter } from 'effect/http'
 import { Rpc, RpcGroup, RpcSerialization, RpcServer } from 'effect/rpc'
 
 import { Output, OutputValues } from './rpc'
-import { makeRpcClient, runRpc } from './rpc-client'
+import { makeRpcClient } from './rpc-client'
 
 const sent = () => [
   new Date('2026-12-02T10:00:00.123Z'),
@@ -108,7 +108,7 @@ test('values and rows round-trip exactly through an RPC server and client', asyn
       url: `http://localhost:${server.port}/rpc`,
     })
     expect(
-      await runRpc(client['query.echo']({ values: sent() }))
+      await Effect.runPromise(client['query.echo']({ values: sent() }))
     ).toStrictEqual({
       result: result(),
       values: received(),

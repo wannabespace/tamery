@@ -1,4 +1,3 @@
-import type { Effect, Stream } from 'effect'
 import { Schema, SchemaTransformation } from 'effect'
 
 import { base64ToBytes, bytesToBase64 } from './base64'
@@ -195,14 +194,6 @@ export const Output = <A>() => wireData<A>((_value): _value is A => true)
 export const OutputValues = wireData<unknown[]>((value): value is unknown[] =>
   Array.isArray(value)
 )
-
-export type Handled<F> = F extends (...args: never[]) => infer R
-  ? R extends Effect.Effect<infer A, unknown, unknown>
-    ? A
-    : R extends Stream.Stream<infer A, unknown, unknown>
-      ? A
-      : never
-  : never
 
 /** WARN(contract): A server sends a client without a 1.x version here to legacy oRPC on the same path, so every Effect RPC client sends its app version. */
 export const VERSION_HEADER = 'x-app-version'
