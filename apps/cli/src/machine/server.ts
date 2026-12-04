@@ -71,8 +71,9 @@ const pairedLayer = Layer.succeed(Paired, (effect) =>
 
 const unexpectedLayer = Layer.succeed(Unexpected, (effect) =>
   Effect.catchDefect(effect, (defect) =>
-    Effect.fail(
-      new InternalError({ message: redactSecrets(toError(defect).message) })
+    Effect.andThen(
+      Effect.sync(() => log.error(redactSecrets(toError(defect).message))),
+      Effect.fail(new InternalError())
     )
   )
 )

@@ -32,6 +32,7 @@ import { SafeURL } from '@tamery/shared/safe-url'
 import { sleep } from '@tamery/shared/utils'
 import { Effect, Exit, Layer, ManagedRuntime, Scope } from 'effect'
 import { FetchHttpClient } from 'effect/http'
+import { RpcClient } from 'effect/rpc'
 
 import type { LegacyMachineRouter } from './legacy'
 import { MachineRpcs } from './rpcs'
@@ -358,6 +359,22 @@ describe('requests', () => {
     expect(response.status).toBe(421)
   })
 
+  test('a defect answers a constant message, never its own text', async () => {
+    apiDown = true
+    try {
+      const error = await expectError(
+        createClient(paired.secret).SaveSecrets({
+          connectionId: ids.unresolved,
+          connectionString: sqliteString,
+        }),
+        'InternalError'
+      )
+      expect(error).toMatchObject({ message: 'An unexpected error occurred' })
+    } finally {
+      apiDown = false
+    }
+  })
+
   test('an unknown origin is refused before anything runs', async () => {
     const response = await fetch(`${machineUrl}/rpc/machine/hello`, {
       headers: { origin: 'https://evil.example' },
@@ -549,6 +566,30 @@ describe('pairing', () => {
       attestDown = false
     }
     expect(approvals.waiting()).toHaveLength(0)
+  })
+
+  test('a host in the RPC envelope never changes the attested origin', async () => {
+    const publicHost = 'db-box.tail1234.ts.net'
+    const browserNonce = machineKey.nonce()
+    browserNonces.add(`https://${publicHost} ${browserNonce}`)
+    const client = makeRpcClient(MachineRpcs, {
+      headers: () => ({ host: publicHost, origin: WEB_URL }),
+      url: `${machineUrl}${RPC_PATH}`,
+    })
+    const [pairing] = await Promise.all([
+      runRpc(
+        client
+          .PairBrowser({
+            browserNonce,
+            label: 'Test browser',
+            nonce: machineKey.nonce(),
+            userId: USER_ID,
+          })
+          .pipe(RpcClient.withHeaders({ host: '127.0.0.1' }))
+      ),
+      answer(true),
+    ])
+    expect(pairing.info).toMatchObject({ name: 'test-box' })
   })
 
   test('hello proves the machine holds the browser key', async () => {
