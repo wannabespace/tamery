@@ -54,8 +54,8 @@ test('a call sends its own headers over HTTP with its version, never trace heade
   await serve(async (url, seen) => {
     const client = makeRpcClient(PingRpcs, {
       headers: () => ({ authorization: 'Bearer transport' }),
-      transformClient: (client) =>
-        HttpClient.mapRequestEffect(client, (request) =>
+      transformClient: (http) =>
+        HttpClient.mapRequestEffect(http, (request) =>
           Effect.map(Effect.service(CallHeaders), (headers) =>
             HttpClientRequest.setHeaders(request, headers)
           )

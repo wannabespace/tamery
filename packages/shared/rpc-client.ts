@@ -1,4 +1,4 @@
-import { Effect, identity, Layer, Predicate, Record, Scope } from 'effect'
+import { Effect, identity, Layer, pipe, Predicate, Record, Scope } from 'effect'
 import { FetchHttpClient, HttpClient, HttpClientRequest } from 'effect/http'
 import type { Rpc, RpcGroup } from 'effect/rpc'
 import { RpcClient, RpcSerialization } from 'effect/rpc'
@@ -33,7 +33,7 @@ export const makeRpcClient = <R extends Rpc.Any>(
             (headers) =>
               request.pipe(
                 HttpClientRequest.setHeaders(
-                  Record.filter(headers, Predicate.isNotUndefined)
+                  pipe(headers, Record.filter(Predicate.isNotUndefined))
                 ),
                 HttpClientRequest.setHeader(
                   VERSION_HEADER,
