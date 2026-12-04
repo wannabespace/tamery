@@ -3,7 +3,7 @@ import { expect, mock, test } from 'bun:test'
 import { Effect, Layer, ManagedRuntime } from 'effect'
 
 import { Db } from '~/platform/db'
-import { LegacyPublisher as Publisher } from '~/platform/legacy-publisher'
+import { Publisher } from '~/platform/publisher'
 
 const findFirst = mock()
 const query = {

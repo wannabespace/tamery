@@ -2,11 +2,6 @@ import { beforeEach, expect, mock, test } from 'bun:test'
 
 import { Context, Effect, Layer, ManagedRuntime } from 'effect'
 
-mock.module('./publishers', () => ({
-  chatsMessagesPartsPublisher: { publish: mock() },
-  chatsMessagesPublisher: { publish: mock() },
-  chatsPublisher: Effect.succeed({ publish: mock() }),
-}))
 const storeSuggestion = mock(() => Effect.void)
 mock.module('./turn-extras', () => ({
   storeSuggestion,
@@ -43,8 +38,7 @@ const { Attachments } = await import('./attachments')
 const { ChatCompaction } = await import('./compaction')
 const { ChatPersist } = await import('./persist')
 const { Db } = await import('~/platform/db')
-const { LegacyPublisher: Publisher } =
-  await import('~/platform/legacy-publisher')
+const { Publisher } = await import('~/platform/publisher')
 const { ChatTurn } = await import('./turn')
 
 const turns = await ManagedRuntime.make(

@@ -32,7 +32,6 @@ import { BackgroundWork } from '~/platform/background'
 import { ApiConfig } from '~/platform/config'
 import { Db } from '~/platform/db'
 import { GitHub } from '~/platform/github'
-import { LegacyPublisher } from '~/platform/legacy-publisher'
 import { PostHog } from '~/platform/posthog'
 import { Publisher } from '~/platform/publisher'
 import { Resend } from '~/platform/resend'
@@ -97,7 +96,6 @@ export const runtime = ManagedRuntime.make(
         Emails.layer,
         GitHub.layer,
         PostHog.layer,
-        LegacyPublisher.layer,
         Publisher.layer,
         SessionActivity.layer,
         Stripe.layer

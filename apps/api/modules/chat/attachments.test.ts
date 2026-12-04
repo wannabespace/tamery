@@ -84,11 +84,6 @@ const query = {
     },
   },
 }
-mock.module('./publishers', () => ({
-  chatsMessagesPartsPublisher: {},
-  chatsMessagesPublisher: {},
-  chatsPublisher: {},
-}))
 const config = {
   API_URL: 'https://api.test',
   NODE_ENV: 'test',

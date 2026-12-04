@@ -14,7 +14,3 @@ export const requirePermissionMiddleware = (path: Permission) =>
         return yield* next()
       })
     )
-
-/** WARN(contract): Temporary: modules still on oRPC import these from here until they move. */
-export { permissions, requirePermission } from '~/rpc/permissions'
-export type { Permission } from '~/rpc/permissions'

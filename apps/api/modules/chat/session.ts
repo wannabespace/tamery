@@ -8,11 +8,11 @@ import { SafeEntries } from '~/modules/safe-storage'
 import { inMemberWorkspace } from '~/modules/workspaces'
 import { Db } from '~/platform/db'
 
-import { chatsPublisher } from './publishers'
+import { chatsChannel } from './publishers'
 
 const make = Effect.gen(function* makeChatSession() {
   const db = yield* Db
-  const chatEvents = yield* chatsPublisher
+  const chatEvents = yield* chatsChannel
   const safeEntries = yield* SafeEntries
 
   const connection = Effect.fn(function* connection(data: {
@@ -127,7 +127,10 @@ const make = Effect.gen(function* makeChatSession() {
       }
 
       if (inserted) {
-        chatEvents.publish(data.userId, { type: 'insert', value: inserted })
+        yield* chatEvents.publish(data.userId, {
+          type: 'insert',
+          value: inserted,
+        })
       }
       return {
         compactAt: chat.compactAt,

@@ -6,13 +6,13 @@ import type {
   RouterClient,
 } from '@orpc/server'
 
-import * as chats from '~/modules/chat/routers/chats'
-import * as chatsMessages from '~/modules/chat/routers/chats-messages'
-import * as chatsMessagesParts from '~/modules/chat/routers/chats-messages-parts'
 import { hasPasskey } from '~/orpc/modules/account/has-passkey'
 import { userCount } from '~/orpc/modules/account/user-count'
 import { banner } from '~/orpc/modules/banner/banner'
 import * as usage from '~/orpc/modules/billing/usage'
+import * as chats from '~/orpc/modules/chat/chats'
+import * as chatsMessages from '~/orpc/modules/chat/chats-messages'
+import * as chatsMessagesParts from '~/orpc/modules/chat/chats-messages-parts'
 import * as connections from '~/orpc/modules/connections/connections'
 import * as connectionsResources from '~/orpc/modules/connections/connections-resources'
 import * as schemaNotes from '~/orpc/modules/connections/schema-notes'

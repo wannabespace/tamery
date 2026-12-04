@@ -18,10 +18,7 @@ import { SafeEntries } from '~/modules/safe-storage'
 import { Db } from '~/platform/db'
 
 import { ChatCompaction } from './compaction'
-import {
-  chatsMessagesPartsPublisher,
-  chatsMessagesPublisher,
-} from './publishers'
+import { chatsMessagesChannel, chatsMessagesPartsChannel } from './publishers'
 
 const TOOL_OUTPUT_KEYS: ('errorText' | 'output' | 'state')[] = [
   'errorText',
@@ -42,8 +39,8 @@ const redactPart = (part: AppMessagePart, entries: SafeEntry[]) =>
 
 const make = Effect.gen(function* makeChatPersist() {
   const db = yield* Db
-  const partEvents = yield* chatsMessagesPartsPublisher
-  const messageEvents = yield* chatsMessagesPublisher
+  const partEvents = yield* chatsMessagesPartsChannel
+  const messageEvents = yield* chatsMessagesChannel
   const compaction = yield* ChatCompaction
   const safeEntries = yield* SafeEntries
   const chatStream = yield* ChatStream
@@ -75,7 +72,10 @@ const make = Effect.gen(function* makeChatPersist() {
       })
     )
     if (updated) {
-      messageEvents.publish(data.userId, { type: 'update', value: updated })
+      yield* messageEvents.publish(data.userId, {
+        type: 'update',
+        value: updated,
+      })
     }
     return updated
   })
@@ -123,14 +123,18 @@ const make = Effect.gen(function* makeChatPersist() {
             userId: data.userId,
           })
         : Effect.void
-      return Effect.sync(() => {
-        for (const part of parts) {
-          partEvents.publish(data.userId, { key: part.id, type: 'delete' })
-        }
-        for (const id of deleted) {
-          messageEvents.publish(data.userId, { key: id, type: 'delete' })
-        }
-      }).pipe(Effect.andThen(cleared))
+      return Effect.all(
+        [
+          ...parts.map(({ id }) =>
+            partEvents.publish(data.userId, { key: id, type: 'delete' })
+          ),
+          ...deleted.map((id) =>
+            messageEvents.publish(data.userId, { key: id, type: 'delete' })
+          ),
+          cleared,
+        ],
+        { discard: true }
+      )
     }),
     // WARN(security): The model reads only this: rows stored before a value was added or changed, and agent answers, lose safe storage values here.
     loadMessages: Effect.fn(function* loadMessages(data: {
@@ -301,14 +305,13 @@ const make = Effect.gen(function* makeChatPersist() {
         })
       )
 
-      return Effect.sync(() => {
-        if (message) {
-          messageEvents.publish(data.userId, message)
-        }
-        for (const part of parts) {
-          partEvents.publish(data.userId, part)
-        }
-      })
+      return Effect.all(
+        [
+          ...(message ? [messageEvents.publish(data.userId, message)] : []),
+          ...parts.map((part) => partEvents.publish(data.userId, part)),
+        ],
+        { discard: true }
+      )
     }),
     // WARN(security): A window may only fill in tool outputs: text, steps, usage and call inputs feed turn limits and the judge. False when it changed a stored call.
     isStopped: (chatId: string) =>
@@ -391,9 +394,11 @@ const make = Effect.gen(function* makeChatPersist() {
           )
         )
       )
-      for (const value of updated.flat()) {
-        partEvents.publish(data.userId, { type: 'update', value })
-      }
+      yield* Effect.forEach(
+        updated.flat(),
+        (value) => partEvents.publish(data.userId, { type: 'update', value }),
+        { discard: true }
+      )
       // WARN(race): Only a call the user took after Stop, on the newest step, resumes a stopped turn; an Auto window's call taken before Stop may finish after it.
       if (
         (yield* chatStream.resumesStop(

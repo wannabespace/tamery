@@ -10,7 +10,7 @@ import { AiBudgetSpent, NoAiProvider } from '@tamery/shared/errors/billing'
 import type { Permissions } from '@tamery/shared/permissions'
 import { getPermissions } from '@tamery/shared/permissions'
 import { isAPIError } from 'better-auth/api'
-import { Duration, Context as EffectContext, Effect } from 'effect'
+import { Context as EffectContext, Effect } from 'effect'
 import { Headers } from 'effect/http'
 import { RateLimiter } from 'effect/persistence'
 import { Rpc, RpcMessage } from 'effect/rpc'
@@ -311,41 +311,3 @@ export const rateLimitMiddleware = (rpc: {
         return yield* next()
       })
     )
-
-export const keyedRateLimitMiddleware = <C extends object>({
-  key,
-  prefix,
-  ...limit
-}: {
-  key: (context: C) => string
-  limit: number
-  prefix: string
-  window: Duration.Input
-}) =>
-  os.$context<C & Pick<Context, 'effect/context'>>().middleware(
-    middlewareGen(function* rateLimit({ context, next }) {
-      // WARN(engine): Read, not yielded: middlewareGen cannot resolve the services of a generic context.
-      const limiter = EffectContext.get(
-        context['effect/context'],
-        RateLimiter.RateLimiter
-      )
-      yield* limiter.consume({ ...limit, key: prefix + key(context) }).pipe(
-        Effect.catchReason(
-          'RateLimiterError',
-          'RateLimitExceeded',
-          (exceeded) =>
-            Effect.fail(
-              new ORPCError('TOO_MANY_REQUESTS', {
-                data: {
-                  limit: exceeded.limit,
-                  remaining: 0,
-                  reset: Date.now() + Duration.toMillis(exceeded.retryAfter),
-                },
-              })
-            ),
-          (reason) => Effect.die(reason)
-        )
-      )
-      return yield* next()
-    })
-  )
