@@ -11,7 +11,7 @@ export const limited = (max: number) =>
 export const NullableString = Schema.optionalKey(Schema.NullOr(Schema.String))
 
 export const Email = Schema.String.check(
-  Schema.isPattern(z.regexes.email),
+  Schema.isPattern(z.regexes.email, { message: 'Invalid email address' }),
   Schema.isMaxLength(254)
 )
 
