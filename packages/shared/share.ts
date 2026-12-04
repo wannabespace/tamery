@@ -10,6 +10,7 @@ import {
   WrongSharePassword,
 } from './errors/shares'
 import { activeFilter, FILTER_OPERATORS, FILTERS_LIST } from './filters'
+import { jsonEncoded } from './rpc'
 
 export const SHARE_PAGE_SIZE = 100
 export const SHARE_MAX_PAGES = 100
@@ -113,7 +114,7 @@ export const ShareViewFields = {
           )
         ),
         ref: ShareFilterRef,
-        values: Schema.mutable(Schema.Array(Schema.Unknown)),
+        values: jsonEncoded(Schema.mutable(Schema.Array(Schema.Unknown))),
         via: Schema.optional(
           Schema.Struct({
             key: Schema.String,

@@ -3,6 +3,7 @@ import { expect, test } from 'bun:test'
 import { RpcDefect } from '@tamery/shared/rpc'
 import { Schema } from 'effect'
 
+import { SaveAgentTurn } from './modules/chat/rpcs/save-agent-turn'
 import { StreamChat } from './modules/chat/rpcs/stream-chat'
 import { ResolveConnection } from './modules/connections/rpcs/resolve-connection'
 import { ApiRpcs } from './rpcs'
@@ -41,4 +42,69 @@ test('a payload key a caller leaves undefined reaches the handler as absent', ()
       })
     )
   ).toMatchObject({ chatId: id, messages: [], model: undefined })
+})
+
+const chatMessages = () => [
+  {
+    id: 'm1',
+    metadata: undefined,
+    parts: [{ providerMetadata: undefined, text: 'hi', type: 'text' }],
+    role: 'user',
+  },
+]
+
+test('a chat message that nests undefined crosses the wire as JSON would carry it', () => {
+  const id = '0190a5f2-8c3e-7a1b-9c2d-3e4f5a6b7c8d'
+  const sent = [
+    { id: 'm1', parts: [{ text: 'hi', type: 'text' }], role: 'user' },
+  ]
+  expect(
+    overJson(
+      StreamChat.payloadSchema,
+      StreamChat.payloadSchema.make({
+        chatId: id,
+        connectionResourceId: id,
+        localTools: [
+          {
+            name: 'files',
+            serverId: id,
+            tools: [
+              {
+                description: 'Reads a file',
+                inputSchema: { properties: { path: { default: undefined } } },
+                name: 'read',
+                title: null,
+              },
+            ],
+          },
+        ],
+        messages: chatMessages(),
+      })
+    )
+  ).toMatchObject({
+    localTools: [{ tools: [{ inputSchema: { properties: { path: {} } } }] }],
+    messages: sent,
+  })
+  expect(
+    overJson(
+      SaveAgentTurn.payloadSchema,
+      SaveAgentTurn.payloadSchema.make({
+        chatId: id,
+        connectionResourceId: id,
+        messages: chatMessages(),
+        providerId: id,
+      })
+    )
+  ).toMatchObject({ messages: sent })
+})
+
+test('a legacy oRPC chat message keeps its nested undefined', () => {
+  const id = '0190a5f2-8c3e-7a1b-9c2d-3e4f5a6b7c8d'
+  expect(
+    Schema.decodeUnknownSync(StreamChat.payloadSchema)({
+      chatId: id,
+      connectionResourceId: id,
+      messages: chatMessages(),
+    }).messages
+  ).toStrictEqual(chatMessages())
 })
