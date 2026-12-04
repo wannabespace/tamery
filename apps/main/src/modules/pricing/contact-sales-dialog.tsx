@@ -14,12 +14,11 @@ import { Field, FieldGroup, FieldLabel } from '@tamery/ui/components/field'
 import { Input } from '@tamery/ui/components/input'
 import { Textarea } from '@tamery/ui/components/textarea'
 import { useMutation } from '@tanstack/react-query'
-import { Effect } from 'effect'
 import { useState } from 'react'
 import { toast } from 'sonner'
 
-import { api } from '~/lib/api'
 import { authClient } from '~/lib/auth'
+import { callApi } from '~/lib/runtime'
 
 export const ContactSalesDialog = () => {
   const { data: session } = authClient.useSession()
@@ -30,7 +29,7 @@ export const ContactSalesDialog = () => {
   const { isPending, mutate } = useMutation({
     meta: { event: 'contact_sales_sent' },
     mutationFn: (input: { email: string; message: string }) =>
-      Effect.runPromise(api.ContactSales(input)),
+      callApi((api) => api.ContactSales(input)),
     onError: (error) => toast.error(error.message),
     onSuccess: () => {
       toast.success('Thanks! We will reply by email soon.')

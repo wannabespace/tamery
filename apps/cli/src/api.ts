@@ -2,9 +2,10 @@ import { log } from '@clack/prompts'
 import { ApiRpcs } from '@tamery/api/rpcs'
 import { RPC_PATH } from '@tamery/shared/ports'
 import { UPDATE_REQUIRED_MESSAGE } from '@tamery/shared/rpc'
-import { makeRpcClient } from '@tamery/shared/rpc-client'
+import { rpcProtocol } from '@tamery/shared/rpc-client'
 import { Context, Effect, Layer, Schema } from 'effect'
-import type { RpcClient, RpcClientError } from 'effect/rpc'
+import type { RpcClientError } from 'effect/rpc'
+import { RpcClient } from 'effect/rpc'
 
 import { env } from './env'
 import { causedBy, SessionCheckFailed } from './errors'
@@ -22,6 +23,21 @@ const decodeSession = Schema.decodeUnknownEffect(
 
 const make = Effect.gen(function* makeApi() {
   const vault = yield* Vault
+  const rpc = yield* RpcClient.make(ApiRpcs).pipe(
+    Effect.provide(
+      rpcProtocol({
+        headers: vault.account.pipe(
+          Effect.map((account) =>
+            account ? authorization(account.token) : {}
+          ),
+          Effect.orDie
+        ),
+        onUpdateRequired: () => log.error(UPDATE_REQUIRED_MESSAGE),
+        url: `${env.API_URL}${RPC_PATH}`,
+        version: env.VERSION,
+      })
+    )
+  )
   return {
     getUser: Effect.fn(function* getUser(token: string) {
       const response = yield* Effect.tryPromise({
@@ -45,15 +61,7 @@ const make = Effect.gen(function* makeApi() {
       )
       return session?.user ?? null
     }),
-    rpc: makeRpcClient(ApiRpcs, {
-      headers: async () => {
-        const account = await Effect.runPromise(vault.account)
-        return account ? authorization(account.token) : {}
-      },
-      onUpdateRequired: () => log.error(UPDATE_REQUIRED_MESSAGE),
-      url: `${env.API_URL}${RPC_PATH}`,
-      version: env.VERSION,
-    }),
+    rpc,
     signOut: (token: string) =>
       Effect.tryPromise(() =>
         fetch(`${env.API_URL}/auth/sign-out`, {

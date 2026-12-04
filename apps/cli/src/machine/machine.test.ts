@@ -31,7 +31,8 @@ import {
   UNEXPECTED_DEFECT,
   VERSION_HEADER,
 } from '@tamery/shared/rpc'
-import { makeRpcClient } from '@tamery/shared/rpc-client'
+import type { RpcProtocolOptions } from '@tamery/shared/rpc-client'
+import { rpcProtocol } from '@tamery/shared/rpc-client'
 import { SafeURL } from '@tamery/shared/safe-url'
 import { sleep } from '@tamery/shared/utils'
 import { Effect, Exit, Layer, ManagedRuntime, Scope } from 'effect'
@@ -252,6 +253,16 @@ const server = await runtime.runPromise(
 )
 const machineUrl = `http://127.0.0.1:${server.port}`
 
+const machineClient = (options: Omit<RpcProtocolOptions, 'url'> = {}) =>
+  Effect.runSync(
+    RpcClient.make(MachineRpcs).pipe(
+      Effect.provide(
+        rpcProtocol({ ...options, url: `${machineUrl}${RPC_PATH}` })
+      ),
+      Scope.provide(scope)
+    )
+  )
+
 type Promised<T> = T extends (
   ...args: infer Args
 ) => Effect.Effect<infer A, infer _E, infer _R>
@@ -272,12 +283,11 @@ const promised = <T>(node: T): Promised<T> =>
 
 const createClient = (secret: string | null) =>
   promised(
-    makeRpcClient(MachineRpcs, {
-      headers: () => ({
+    machineClient({
+      headers: Effect.succeed({
         ...(secret && { authorization: `Bearer ${secret}` }),
         origin: WEB_URL,
       }),
-      url: `${machineUrl}${RPC_PATH}`,
     })
   )
 
@@ -406,7 +416,7 @@ describe('requests', () => {
       return fetch(input, init)
     }
     await Effect.runPromise(
-      makeRpcClient(MachineRpcs, { url: `${machineUrl}${RPC_PATH}` })
+      machineClient()
         .GreetMachine({ browserId: 'probe', nonce: machineKey.nonce() })
         .pipe(
           Effect.provideService(FetchHttpClient.Fetch, capture),
@@ -446,10 +456,10 @@ describe('apps from before Effect RPC', () => {
       await legacy.machine.hello({ browserId: null, nonce: machineKey.nonce() })
     ).toMatchObject({ name: 'test-box', proof: null })
     const greeted = await Effect.runPromise(
-      makeRpcClient(MachineRpcs, {
-        url: `${machineUrl}${RPC_PATH}`,
-        version: '1.0.0',
-      }).GreetMachine({ browserId: null, nonce: machineKey.nonce() })
+      machineClient({ version: '1.0.0' }).GreetMachine({
+        browserId: null,
+        nonce: machineKey.nonce(),
+      })
     )
     expect(greeted).toMatchObject({ name: 'test-box' })
   })
@@ -576,9 +586,8 @@ describe('pairing', () => {
     const publicHost = 'db-box.tail1234.ts.net'
     const browserNonce = machineKey.nonce()
     browserNonces.add(`https://${publicHost} ${browserNonce}`)
-    const client = makeRpcClient(MachineRpcs, {
-      headers: () => ({ host: publicHost, origin: WEB_URL }),
-      url: `${machineUrl}${RPC_PATH}`,
+    const client = machineClient({
+      headers: Effect.succeed({ host: publicHost, origin: WEB_URL }),
     })
     const [pairing] = await Promise.all([
       Effect.runPromise(

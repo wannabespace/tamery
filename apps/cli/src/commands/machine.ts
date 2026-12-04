@@ -123,6 +123,4 @@ export const machine = Effect.fn(function* machine(options: {
     })
   )
   outro(`Machine on ${name} stopped.`)
-  yield* analytics.shutdown
-  process.exit(0)
 })

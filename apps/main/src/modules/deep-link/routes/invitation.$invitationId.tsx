@@ -7,9 +7,8 @@ import {
   useSuspenseQuery,
 } from '@tanstack/react-query'
 import { createFileRoute, getRouteApi, redirect } from '@tanstack/react-router'
-import { Effect } from 'effect'
 
-import { api } from '~/lib/api'
+import { callApi } from '~/lib/runtime'
 
 import { OpenStatus } from '../open-status'
 
@@ -18,7 +17,7 @@ const { useParams } = getRouteApi('/invitation/$invitationId')
 // WARN(contract): Answering removes the invitation from the list, so a refetch would turn "You joined" into "no longer open".
 const invitationsQueryOptions = queryOptions({
   queryFn: ({ signal }) =>
-    Effect.runPromise(api.ListWorkspaceInvitations(), { signal }),
+    callApi((api) => api.ListWorkspaceInvitations(), { signal }),
   queryKey: ['workspaces', 'invitations'],
   staleTime: 'static',
 })
@@ -30,12 +29,12 @@ const InvitationPage = () => {
   const join = useMutation({
     meta: { event: 'workspace_invitation_accepted' },
     mutationFn: () =>
-      Effect.runPromise(api.AcceptWorkspaceInvitation({ invitationId })),
+      callApi((api) => api.AcceptWorkspaceInvitation({ invitationId })),
   })
   const decline = useMutation({
     meta: { event: 'workspace_invitation_declined' },
     mutationFn: () =>
-      Effect.runPromise(api.RejectWorkspaceInvitation({ invitationId })),
+      callApi((api) => api.RejectWorkspaceInvitation({ invitationId })),
   })
   const pending = join.isPending || decline.isPending
 

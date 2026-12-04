@@ -1,9 +1,10 @@
 import { ApiRpcs } from '@tamery/api/rpcs'
 import { Unauthorized } from '@tamery/shared/errors/http'
 import { RPC_PATH } from '@tamery/shared/ports'
-import { makeRpcClient } from '@tamery/shared/rpc-client'
+import { rpcProtocol } from '@tamery/shared/rpc-client'
 import { Context, Effect, Layer, Schema } from 'effect'
 import { HttpClient, HttpClientRequest } from 'effect/http'
+import { RpcClient } from 'effect/rpc'
 
 import { env } from './env'
 
@@ -22,19 +23,23 @@ const CallHeaders = Context.Reference<Record<string, string>>(
   { defaultValue: () => ({}) }
 )
 
-const make = Effect.sync(() => {
-  const api = makeRpcClient(ApiRpcs, {
-    headers: () => ({ 'x-proxy-token': env.PROXY_SHARED_SECRET }),
-    // WARN(security): A redirect would carry `x-proxy-token` to wherever it points.
-    requestInit: { redirect: 'error' },
-    transformClient: (client) =>
-      HttpClient.mapRequestEffect(client, (request) =>
-        Effect.map(Effect.service(CallHeaders), (headers) =>
-          HttpClientRequest.setHeaders(request, headers)
-        )
-      ),
-    url: `${env.API_URL}${RPC_PATH}`,
-  })
+const make = Effect.gen(function* makeApiClient() {
+  const api = yield* RpcClient.make(ApiRpcs).pipe(
+    Effect.provide(
+      rpcProtocol({
+        headers: Effect.succeed({ 'x-proxy-token': env.PROXY_SHARED_SECRET }),
+        // WARN(security): A redirect would carry `x-proxy-token` to wherever it points.
+        requestInit: { redirect: 'error' },
+        transformClient: (client) =>
+          HttpClient.mapRequestEffect(client, (request) =>
+            Effect.map(Effect.service(CallHeaders), (headers) =>
+              HttpClientRequest.setHeaders(request, headers)
+            )
+          ),
+        url: `${env.API_URL}${RPC_PATH}`,
+      })
+    )
+  )
 
   return {
     getSessionUserId: Effect.fn(function* getSessionUserId(headers: Headers) {

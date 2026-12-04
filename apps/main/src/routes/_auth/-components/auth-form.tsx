@@ -8,12 +8,11 @@ import { FieldSeparator, FieldSet } from '@tamery/ui/components/field'
 import { Form, useAppForm } from '@tamery/ui/components/tanstack-form'
 import { useIsMutating, useMutation } from '@tanstack/react-query'
 import { getRouteApi, useRouter } from '@tanstack/react-router'
-import { Effect } from 'effect'
 import { z } from 'zod'
 
-import { api } from '~/lib/api'
 import { authClient, getLastUsedLoginMethod } from '~/lib/auth'
 import { posthog } from '~/lib/posthog'
+import { callApi } from '~/lib/runtime'
 import { handleError } from '~/utils/error'
 
 import { sendSignInCode } from '../-lib/sign-in'
@@ -123,7 +122,7 @@ export const AuthForm = () => {
   const { mutate: continueWithEmail, isPending: isCheckingPasskey } =
     useMutation({
       mutationFn: (email: string) =>
-        Effect.runPromise(api.HasPasskey({ email })),
+        callApi((api) => api.HasPasskey({ email })),
       onSuccess: (hasPasskey, email) =>
         hasPasskey
           ? router.navigate({ to: '/passkey', search: { ...search, email } })

@@ -11,10 +11,9 @@ import {
   redirect,
   useNavigate,
 } from '@tanstack/react-router'
-import { Effect } from 'effect'
 import { z } from 'zod'
 
-import { api } from '~/lib/api'
+import { callApi } from '~/lib/runtime'
 
 import { OpenStatus } from '../open-status'
 
@@ -28,7 +27,7 @@ const CLIENT_NAMES = {
 const deviceQueryOptions = (codeChallenge: string) =>
   queryOptions({
     queryFn: ({ signal }) =>
-      Effect.runPromise(api.GetSignInDevice({ codeChallenge }), { signal }),
+      callApi((api) => api.GetSignInDevice({ codeChallenge }), { signal }),
     queryKey: ['account', 'challenge', 'device', codeChallenge],
     staleTime: 'static',
   })
@@ -41,7 +40,7 @@ const ConfirmSignIn = () => {
   const { mutate: publish, isPending } = useMutation({
     meta: { event: 'sign_in_confirmed' },
     mutationFn: (input: { codeChallenge: string }) =>
-      Effect.runPromise(api.PublishSignInChallenge(input)),
+      callApi((api) => api.PublishSignInChallenge(input)),
     onSuccess: () => navigate({ to: '/open', search: { type: clientType } }),
   })
   const clientName = CLIENT_NAMES[clientType]
