@@ -1,3 +1,4 @@
+import type { connections } from '@tamery/db/schema'
 import { shares, users } from '@tamery/db/schema'
 import { SyncType } from '@tamery/shared/enums/sync-type'
 import {
@@ -13,8 +14,20 @@ import { and, eq, gt, isNull, or, sql } from 'drizzle-orm'
 import { Context, Effect, Layer } from 'effect'
 
 import { inMemberWorkspace, Workspaces } from '~/modules/workspaces'
-import { permissions } from '~/orpc/permissions'
 import { Db } from '~/platform/db'
+import { permissions } from '~/rpc/permissions'
+
+// WARN(engine): Named so the rpc contract stops at it: the inferred relational row nests too deep for `bun check`.
+export interface SharedTable extends Omit<
+  typeof shares.$inferSelect,
+  'passwordHash' | 'userId'
+> {
+  connection: Pick<
+    typeof connections.$inferSelect,
+    'label' | 'name' | 'provider' | 'type'
+  > | null
+  hasPassword: boolean
+}
 
 const make = Effect.gen(function* makeShares() {
   const db = yield* Db
@@ -45,7 +58,7 @@ const make = Effect.gen(function* makeShares() {
         })
         .pipe(
           Effect.map((rows) =>
-            rows.map(({ connectionResource, ...share }) => ({
+            rows.map(({ connectionResource, ...share }): SharedTable => ({
               ...omit(share, ['passwordHash']),
               connection: connectionResource.connection,
               hasPassword: share.passwordHash !== null,

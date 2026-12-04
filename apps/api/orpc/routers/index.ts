@@ -9,11 +9,6 @@ import type {
 import * as chats from '~/modules/chat/routers/chats'
 import * as chatsMessages from '~/modules/chat/routers/chats-messages'
 import * as chatsMessagesParts from '~/modules/chat/routers/chats-messages-parts'
-import * as connectionMachines from '~/modules/machines/routers/connection-machines'
-import * as machines from '~/modules/machines/routers/machines'
-import * as queries from '~/modules/queries/routers/queries'
-import * as internal from '~/modules/shares/routers/internal'
-import * as shares from '~/modules/shares/routers/shares'
 import { hasPasskey } from '~/orpc/modules/account/has-passkey'
 import { userCount } from '~/orpc/modules/account/user-count'
 import { banner } from '~/orpc/modules/banner/banner'
@@ -23,7 +18,12 @@ import * as connectionsResources from '~/orpc/modules/connections/connections-re
 import * as schemaNotes from '~/orpc/modules/connections/schema-notes'
 import { contact } from '~/orpc/modules/contact/contact'
 import { contactSales } from '~/orpc/modules/contact/contact-sales'
+import * as connectionMachines from '~/orpc/modules/machines/connection-machines'
+import * as machines from '~/orpc/modules/machines/machines'
+import * as queries from '~/orpc/modules/queries/queries'
 import { releases } from '~/orpc/modules/release-announcement/releases'
+import * as internal from '~/orpc/modules/shares/internal'
+import * as shares from '~/orpc/modules/shares/shares'
 import * as workspaces from '~/orpc/modules/workspaces/workspaces'
 
 import * as account from './account'
@@ -64,7 +64,11 @@ type Mutable<T> = T extends
   | AsyncIteratorObject<unknown, unknown, unknown>
   ? T
   : T extends AsyncIterable<infer A>
-    ? AsyncIteratorObject<Mutable<A>, unknown, unknown>
+    ? AsyncIteratorObject<Mutable<A>, unknown, unknown> & {
+        return: (
+          value?: unknown
+        ) => Promise<IteratorResult<Mutable<A>, unknown>>
+      }
     : T extends readonly (infer A)[]
       ? Mutable<A>[]
       : T extends object
