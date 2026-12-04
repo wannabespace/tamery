@@ -220,6 +220,7 @@ export const runStatements = Effect.fn(function* runStatements({
   })[] = []
   let params: QueryParams | null = null
   let connectionFailed = false
+  let inFlight: { ranAt: number; sql: string } | null = null
 
   // WARN(race): Keep the body's leading `yieldNow`: it puts the fiber in the map before the run can end, and a fiber interrupted before it starts never publishes its end.
   yield* FiberMap.run(
@@ -268,12 +269,14 @@ export const runStatements = Effect.fn(function* runStatements({
         }
         for (const [index, statement] of statements.entries()) {
           const ranAt = Date.now()
+          inFlight = { ranAt, sql: statement.source }
           const results = yield* runOne({
             connectionResource,
             params,
             statement,
             tab,
           })
+          inFlight = null
           slots[index] = results
           const [head] = results
           if (head) {
@@ -305,13 +308,21 @@ export const runStatements = Effect.fn(function* runStatements({
             }
             run.running = false
             publish()
-            runHistory.add(
-              connectionResource.id,
-              ran.map((entry) => ({
+            runHistory.add(connectionResource.id, [
+              ...ran.map((entry) => ({
                 ...entry,
                 error: entry.error?.message ?? null,
-              }))
-            )
+              })),
+              ...(inFlight
+                ? [
+                    {
+                      ...inFlight,
+                      duration: Date.now() - inFlight.ranAt,
+                      error: 'Stopped',
+                    },
+                  ]
+                : []),
+            ])
             const failedAt = ran.findIndex((entry) => entry.error)
             const dialect = params?.dialect
             captureQueryRun({
