@@ -3,7 +3,6 @@ import type { StatementVerdict } from '@tamery/ai/features'
 import type { AppUIMessage } from '@tamery/ai/message'
 import type { ChatTools } from '@tamery/ai/tools'
 import { getDialect } from '@tamery/shared/enums/connection-type'
-import { SilentFailures } from '@tamery/shared/rpc-client'
 import { safeStorage } from '@tamery/shared/safe-storage'
 import { omit } from '@tamery/shared/utils'
 import { Effect, Exit } from 'effect'
@@ -103,7 +102,6 @@ export const autoApprove = Effect.fn(function* autoApprove({
   const verdict = yield* api
     .JudgeStatement({ chatId: chat.id, toolCallId })
     .pipe(
-      Effect.provideService(SilentFailures, true),
       Effect.raceFirst(untilAborted(signal)),
       Effect.catchCause(() => Effect.succeed(null))
     )

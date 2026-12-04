@@ -41,10 +41,7 @@ export const recordQuery = () =>
     if (permix.check('mcp.unlimited')) {
       return
     }
-    const mcp = await rpc.RecordUsage.call(
-      { feature: 'mcp' },
-      { context: { silent: true } }
-    )
+    const mcp = await rpc.RecordUsage.call({ feature: 'mcp' })
     queryClient.setQueryData(
       usageQueryOptions.queryKey,
       (usage) => usage && { ...usage, mcp }

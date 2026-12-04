@@ -1,11 +1,12 @@
+import type { ListSubscriptions } from '@tamery/api/modules/billing/rpcs/list-subscriptions'
 import { ACTIVE_SUBSCRIPTION_STATUSES } from '@tamery/shared/constants'
 import type { QueryFunctionContext } from '@tanstack/react-query'
 import { useQuery } from '@tanstack/react-query'
+import type { Rpc } from 'effect/rpc'
 import { createWebStorageValue } from 'seitu/web'
 import { z } from 'zod'
 
 import { useIsSignedIn } from '~/lib/auth'
-import type { RpcOutputs } from '~/lib/rpc'
 import { rpc } from '~/lib/rpc'
 
 const SUBSCRIPTIONS_CACHE_KEY = 'tamery.subscriptions'
@@ -17,7 +18,7 @@ export const subscriptionsCache = createWebStorageValue({
     .array(z.looseObject({}))
     .readonly()
     .nullable()
-    .pipe(z.custom<RpcOutputs['ListSubscriptions'] | null>()),
+    .pipe(z.custom<Rpc.Success<typeof ListSubscriptions> | null>()),
   type: 'localStorage',
 })
 

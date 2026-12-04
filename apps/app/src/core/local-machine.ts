@@ -1,5 +1,5 @@
-import { runRpc } from '@tamery/shared/rpc-client'
 import { isMac } from '@tamery/ui/lib/os'
+import { Effect } from 'effect'
 import { useSubscription } from 'seitu/react'
 
 import { machine } from '~/core/runtime/machine/machine'
@@ -18,8 +18,8 @@ export const useLocalMachine = (runsOn: RunsOn) => {
   if (route && pairing) {
     const client = machine.client(pairing)
     return {
-      findDatabases: () => runRpc(client.FindLocalDatabases()),
-      listSkills: () => runRpc(client.ListLocalSkills()),
+      findDatabases: () => Effect.runPromise(client.FindLocalDatabases()),
+      listSkills: () => Effect.runPromise(client.ListLocalSkills()),
       name: route.name,
       // WARN(security): Keyed by the pairing, which unpairing drops, so another pairing never sees this computer's databases or skills.
       queryKey: [MACHINE_QUERY_KEY, pairing.browserId],

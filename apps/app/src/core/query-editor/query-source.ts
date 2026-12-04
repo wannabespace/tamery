@@ -10,7 +10,6 @@ import type {
   ConnectionType,
   Dialect,
 } from '@tamery/shared/enums/connection-type'
-import { SilentFailures } from '@tamery/shared/rpc-client'
 import { noop, toError } from '@tamery/shared/utils'
 import {
   CASE_INSENSITIVE,
@@ -121,9 +120,7 @@ const querySourceFor = (
       runtime.runPromise(
         schemaNotes.inContext(input.context, connectionResource.id).pipe(
           Effect.andThen((context) =>
-            api
-              .CompleteQuery({ ...input, context, type: connectionType })
-              .pipe(Effect.provideService(SilentFailures, true))
+            api.CompleteQuery({ ...input, context, type: connectionType })
           ),
           Effect.tapError((failure) => {
             if (

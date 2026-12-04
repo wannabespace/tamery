@@ -60,23 +60,27 @@ export const WorkspaceMembers = ({ workspace }: { workspace: Workspace }) => {
     meta: { event: 'workspace_member_role_changed' },
     mutationFn: (change: { memberId: string; role: WorkspaceRole }) =>
       rpc.UpdateWorkspaceMemberRole.call({ ...change, ...input }),
+    mutationKey: rpc.UpdateWorkspaceMemberRole.key(),
     onSettled: refresh,
   })
   const remove = useMutation({
     meta: { event: 'workspace_member_removed' },
     mutationFn: (memberId: string) =>
       rpc.RemoveWorkspaceMember.call({ memberId, ...input }),
+    mutationKey: rpc.RemoveWorkspaceMember.key(),
     onSettled: refresh,
   })
   const cancel = useMutation({
     meta: { event: 'workspace_invitation_canceled' },
     mutationFn: (invitationId: string) =>
       rpc.CancelWorkspaceInvitation.call({ invitationId }),
+    mutationKey: rpc.CancelWorkspaceInvitation.key(),
     onSettled: refresh,
   })
   const leave = useMutation({
     meta: { event: 'workspace_left' },
     mutationFn: () => rpc.LeaveWorkspace.call(input),
+    mutationKey: rpc.LeaveWorkspace.key(),
     onSuccess: async () => {
       toast.success(`You left ${workspace.name}`)
       await navigate({ to: '/' })

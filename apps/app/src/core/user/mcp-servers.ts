@@ -1,12 +1,13 @@
+import type { ListMcpServers } from '@tamery/api/modules/mcp-servers/rpcs/list-mcp-servers'
 import { getMcpToolName } from '@tamery/shared/mcp-servers'
 import { queryOptions, useQuery } from '@tanstack/react-query'
+import type { Rpc } from 'effect/rpc'
 
 import { useIsSignedIn } from '~/lib/auth'
 import { queryClient } from '~/lib/query-client'
-import type { RpcOutputs } from '~/lib/rpc'
 import { rpc } from '~/lib/rpc'
 
-type RemoteServer = RpcOutputs['ListMcpServers'][number]
+type RemoteServer = Rpc.Success<typeof ListMcpServers>[number]
 
 export type McpServer =
   | (RemoteServer & { local: false })

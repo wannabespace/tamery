@@ -37,6 +37,7 @@ const InviteForm = ({
         role,
         workspaceId: workspace.id,
       }),
+    mutationKey: rpc.InviteWorkspaceMember.key(),
     onSuccess: () => {
       toast.success('Invitation sent')
       onInvited()

@@ -72,8 +72,7 @@ export const TestAlert = ({
   const diagnosis = adviseRetry(diagnoseConnectionError(context), isOnline)
   const ask = useMutation(
     rpc.DiagnoseConnection.mutationOptions({
-      context: { silent: true },
-      meta: { event: 'connection_diagnosed' },
+      meta: { event: 'connection_diagnosed', silent: true },
     })
   )
   const answer = ask.data

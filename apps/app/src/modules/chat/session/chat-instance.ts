@@ -1,7 +1,6 @@
 import { Chat } from '@ai-sdk/react'
 import type { AppUIMessage } from '@tamery/ai/message'
 import { AUTO_MODEL, servesModel } from '@tamery/ai/models/settings'
-import { SilentFailures } from '@tamery/shared/rpc-client'
 import type { ChatOnFinishCallback, UIMessageChunk } from 'ai'
 import { lastAssistantMessageIsCompleteWithToolCalls } from 'ai'
 import { Context, Effect, Option, Stream } from 'effect'
@@ -194,16 +193,12 @@ export const getChatInstance = memoize(
             pinnedProviderId(data.chatId)
           )
           const [probe, chunks] = Stream.toReadableStreamWith(
-            api
-              .AttachChatStream({
-                chatId: data.chatId,
-                localTools: data.subagent
-                  ? undefined
-                  : await getLocalMcpTools(),
-                providerId,
-                ...pick,
-              })
-              .pipe(Stream.provideService(SilentFailures, true)),
+            api.AttachChatStream({
+              chatId: data.chatId,
+              localTools: data.subagent ? undefined : await getLocalMcpTools(),
+              providerId,
+              ...pick,
+            }),
             Context.empty(),
             { signal: abortSignal }
           ).tee()
@@ -229,21 +224,19 @@ export const getChatInstance = memoize(
               ? undefined
               : yield* Effect.promise(getLocalMcpTools)
             return Stream.toReadableStreamWith(
-              api
-                .StreamChat({
-                  chatId: data.chatId,
-                  connectionResourceId: data.connectionResourceId,
-                  failedProviders: failedProviders.map(({ id, status }) => ({
-                    id,
-                    status,
-                  })),
-                  localTools,
-                  messages: messages.slice(-1),
-                  providerId,
-                  subagent: data.subagent,
-                  ...pick,
-                })
-                .pipe(Stream.provideService(SilentFailures, true)),
+              api.StreamChat({
+                chatId: data.chatId,
+                connectionResourceId: data.connectionResourceId,
+                failedProviders: failedProviders.map(({ id, status }) => ({
+                  id,
+                  status,
+                })),
+                localTools,
+                messages: messages.slice(-1),
+                providerId,
+                subagent: data.subagent,
+                ...pick,
+              }),
               Context.empty(),
               { signal: abortSignal }
             )
@@ -280,7 +273,6 @@ export const getChatInstance = memoize(
                                 status: failed.status,
                               })
                               .pipe(
-                                Effect.provideService(SilentFailures, true),
                                 Effect.ignore,
                                 Effect.andThen(Effect.fail(failure))
                               )
