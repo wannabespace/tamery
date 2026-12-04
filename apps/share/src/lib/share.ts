@@ -7,7 +7,8 @@ import { createServerFn } from '@tanstack/react-start'
 import { Cause, Effect, Exit, Predicate, Schema } from 'effect'
 import { z } from 'zod'
 
-import { proxy } from './proxy'
+import { ProxyClient } from './proxy'
+import { runtime } from './runtime'
 import { unlockToken } from './share.server'
 
 export const SHARE_LOCKED = 'This table needs a password'
@@ -38,8 +39,10 @@ const cellText = (value: unknown, kind: ColumnKind | null) => {
 export const getShare = createServerFn({ method: 'GET' })
   .validator(z.object({ id: z.string(), page: sharePage }))
   .handler(async ({ data }) => {
-    const read = await Effect.runPromiseExit(
-      proxy.GetShareRows({ ...data, token: unlockToken.get(data.id) })
+    const read = await runtime.runPromiseExit(
+      Effect.andThen(ProxyClient, (proxy) =>
+        proxy.GetShareRows({ ...data, token: unlockToken.get(data.id) })
+      )
     )
 
     if (Exit.isFailure(read)) {
@@ -60,8 +63,10 @@ export const getShare = createServerFn({ method: 'GET' })
 export const getShareInfo = createServerFn({ method: 'GET' })
   .validator(z.object({ id: z.string() }))
   .handler(async ({ data }) => {
-    const read = await Effect.runPromiseExit(
-      proxy.GetShareInfo({ id: data.id, token: unlockToken.get(data.id) })
+    const read = await runtime.runPromiseExit(
+      Effect.andThen(ProxyClient, (proxy) =>
+        proxy.GetShareInfo({ id: data.id, token: unlockToken.get(data.id) })
+      )
     )
 
     if (Exit.isFailure(read)) {
@@ -94,7 +99,9 @@ export const unlockShare = async (data: {
   id: string
   password: string
 }): Promise<string | null> => {
-  const unlocked = await Effect.runPromiseExit(proxy.UnlockShare(data))
+  const unlocked = await runtime.runPromiseExit(
+    Effect.andThen(ProxyClient, (proxy) => proxy.UnlockShare(data))
+  )
 
   if (Exit.isFailure(unlocked)) {
     const error = Cause.squash(unlocked.cause)
