@@ -2,10 +2,16 @@ import { expect, test } from 'bun:test'
 
 import { Effect, Layer } from 'effect'
 import { HttpRouter } from 'effect/http'
-import { Rpc, RpcGroup, RpcSerialization, RpcServer } from 'effect/rpc'
+import {
+  Rpc,
+  RpcClient,
+  RpcGroup,
+  RpcSerialization,
+  RpcServer,
+} from 'effect/rpc'
 
 import { Output, RPC_MIN_VERSION, VERSION_HEADER } from './rpc'
-import { CallHeaders, makeRpcClient, runRpc } from './rpc-client'
+import { makeRpcClient } from './rpc-client'
 
 const PingRpcs = RpcGroup.make(
   Rpc.make('ping', { success: Output<undefined>() })
@@ -52,10 +58,8 @@ test('a call sends its own headers over HTTP with its version, never trace heade
       headers: () => ({ authorization: 'Bearer transport' }),
       url,
     })
-    await runRpc(
-      client
-        .ping()
-        .pipe(Effect.provideService(CallHeaders, { cookie: 'session=1' }))
+    await Effect.runPromise(
+      client.ping().pipe(RpcClient.withHeaders({ cookie: 'session=1' }))
     )
     const [headers] = seen
     expect(headers?.get('authorization')).toBe('Bearer transport')
@@ -63,7 +67,9 @@ test('a call sends its own headers over HTTP with its version, never trace heade
     expect(headers?.get(VERSION_HEADER)).toBe(RPC_MIN_VERSION)
     expect(headers?.has('b3')).toBe(false)
     expect(headers?.has('traceparent')).toBe(false)
-    await runRpc(makeRpcClient(PingRpcs, { url, version: '1.4.2' }).ping())
+    await Effect.runPromise(
+      makeRpcClient(PingRpcs, { url, version: '1.4.2' }).ping()
+    )
     expect(seen[1]?.get(VERSION_HEADER)).toBe('1.4.2')
   })
 })
@@ -71,7 +77,7 @@ test('a call sends its own headers over HTTP with its version, never trace heade
 test('a void result reaches the client', async () => {
   await serve(async (url) => {
     const client = makeRpcClient(PingRpcs, { url })
-    expect(await runRpc(client.ping())).toBeUndefined()
+    expect(await Effect.runPromise(client.ping())).toBeUndefined()
   })
 })
 
@@ -84,7 +90,7 @@ test('an update-required answer tells the client to update', async () => {
       },
       url,
     })
-    await expect(runRpc(client.ping())).rejects.toBeDefined()
+    await expect(Effect.runPromise(client.ping())).rejects.toBeDefined()
     expect(told).toBe(1)
   }, 426)
 })
