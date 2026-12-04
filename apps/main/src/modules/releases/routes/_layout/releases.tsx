@@ -15,7 +15,7 @@ import { Response } from '@tamery/ui/components/response'
 import { createFileRoute, getRouteApi } from '@tanstack/react-router'
 import { format } from 'date-fns'
 
-import { orpc } from '~/lib/orpc'
+import { callApi } from '~/lib/runtime'
 import { seo } from '~/utils/seo'
 
 const { useLoaderData } = getRouteApi('/_layout/releases')
@@ -102,6 +102,6 @@ export const Route = createFileRoute('/_layout/releases')({
       path: '/releases',
     }),
   loader: async () => ({
-    releases: await orpc.releases.call().catch(() => []),
+    releases: await callApi((api) => api.ListReleases()).catch(() => []),
   }),
 })

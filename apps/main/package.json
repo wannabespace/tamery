@@ -9,8 +9,6 @@
   "dependencies": {
     "@better-auth/passkey": "catalog:",
     "@mdx-js/rollup": "^3.1.0",
-    "@orpc/client": "catalog:",
-    "@orpc/tanstack-query": "catalog:",
     "@tanstack/react-form": "catalog:",
     "@tanstack/react-query": "catalog:",
     "@tanstack/react-query-devtools": "catalog:",
@@ -20,6 +18,7 @@
     "@tanstack/react-start": "catalog:",
     "better-auth": "catalog:",
     "date-fns": "catalog:",
+    "effect": "catalog:",
     "js-confetti": "catalog:",
     "memoza": "catalog:",
     "motion": "catalog:",
@@ -35,7 +34,6 @@
   "devDependencies": {
     "@hugeicons/core-free-icons": "catalog:",
     "@hugeicons/react": "catalog:",
-    "@orpc/server": "catalog:",
     "@rolldown/plugin-babel": "catalog:",
     "@simplewebauthn/browser": "catalog:",
     "@tailwindcss/vite": "catalog:",

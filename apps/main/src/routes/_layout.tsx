@@ -4,7 +4,7 @@ import { createFileRoute, Outlet } from '@tanstack/react-router'
 import { Footer } from '~/components/footer'
 import { Navbar } from '~/components/navbar'
 import { ReleaseBar } from '~/components/release-bar'
-import { orpc } from '~/lib/orpc'
+import { releasesQueryOptions } from '~/lib/api'
 import { getOSIsomorphic } from '~/utils/os'
 
 const RELEASE_BAR_WAIT_MS = 500
@@ -28,7 +28,7 @@ export const Route = createFileRoute('/_layout')({
       Promise.race([
         silently(() =>
           context.queryClient.query({
-            ...orpc.releases.queryOptions(),
+            ...releasesQueryOptions,
             staleTime: 'static',
           })
         ),

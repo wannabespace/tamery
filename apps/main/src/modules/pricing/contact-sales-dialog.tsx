@@ -18,7 +18,7 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 
 import { authClient } from '~/lib/auth'
-import { orpc } from '~/lib/orpc'
+import { callApi } from '~/lib/runtime'
 
 export const ContactSalesDialog = () => {
   const { data: session } = authClient.useSession()
@@ -26,17 +26,17 @@ export const ContactSalesDialog = () => {
   const [email, setEmail] = useState('')
   const [message, setMessage] = useState('')
 
-  const { isPending, mutate } = useMutation(
-    orpc.contactSales.mutationOptions({
-      meta: { event: 'contact_sales_sent' },
-      onError: (error) => toast.error(error.message),
-      onSuccess: () => {
-        toast.success('Thanks! We will reply by email soon.')
-        setOpen(false)
-        setMessage('')
-      },
-    })
-  )
+  const { isPending, mutate } = useMutation({
+    meta: { event: 'contact_sales_sent' },
+    mutationFn: (input: { email: string; message: string }) =>
+      callApi((api) => api.ContactSales(input)),
+    onError: (error) => toast.error(error.message),
+    onSuccess: () => {
+      toast.success('Thanks! We will reply by email soon.')
+      setOpen(false)
+      setMessage('')
+    },
+  })
 
   return (
     <Dialog

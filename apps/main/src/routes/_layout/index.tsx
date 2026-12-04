@@ -1,7 +1,7 @@
 import { silently } from '@tamery/shared/utils'
 import { createFileRoute, redirect } from '@tanstack/react-router'
 
-import { orpc } from '~/lib/orpc'
+import { userCountQueryOptions } from '~/lib/api'
 
 import { homeHead } from './-home-head'
 import { HomePage } from './-home-page'
@@ -16,7 +16,7 @@ export const Route = createFileRoute('/_layout/')({
 
     await silently(() =>
       context.queryClient.query({
-        ...orpc.userCount.queryOptions(),
+        ...userCountQueryOptions,
         staleTime: 'static',
       })
     )

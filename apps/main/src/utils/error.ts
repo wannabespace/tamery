@@ -1,25 +1,24 @@
-import { ORPCError } from '@orpc/client'
 import {
   SESSION_EXPIRED_MESSAGE,
   UNKNOWN_ERROR_MESSAGE,
 } from '@tamery/shared/constants'
-import { hasErrorCode } from '@tamery/shared/orpc-error'
+import { Unauthorized } from '@tamery/shared/errors/http'
+import { UPDATE_REQUIRED_MESSAGE } from '@tamery/shared/rpc'
+import { RpcClientError } from 'effect/rpc'
 import { toast } from 'sonner'
 
 import { authClient } from '~/lib/auth'
 import { posthog } from '~/lib/posthog'
 
 const getErrorMessage = (error: unknown) =>
-  (error instanceof ORPCError && error.message) ||
-  (error as Error)?.message ||
-  UNKNOWN_ERROR_MESSAGE
+  (error as Error)?.message || UNKNOWN_ERROR_MESSAGE
 
 const isSessionExpiredError = (error: unknown) =>
   (typeof error === 'object' &&
     error !== null &&
     'status' in error &&
     error.status === 401) ||
-  hasErrorCode(error, 'UNAUTHORIZED')
+  error instanceof Unauthorized
 
 export const handleError = async (error: unknown) => {
   if (!error) {
@@ -31,7 +30,10 @@ export const handleError = async (error: unknown) => {
       ? error.name === 'AbortError' ||
         error.message.includes('net::') ||
         error.message.toLowerCase().includes('failed to fetch') ||
-        error.message.toLowerCase().includes('cannot parse response body')
+        error.message.toLowerCase().includes('cannot parse response body') ||
+        (error instanceof RpcClientError.RpcClientError &&
+          error.reason._tag === 'HttpError' &&
+          error.reason.kind === 'TransportError')
       : false
 
   if (shouldIgnoreError) {
@@ -50,4 +52,12 @@ export const handleError = async (error: unknown) => {
   const message = getErrorMessage(error)
 
   toast.error(message, { id: `error-${message}` })
+}
+
+export const handleUpdateRequired = () => {
+  toast.error(UPDATE_REQUIRED_MESSAGE, {
+    action: { label: 'Reload', onClick: () => window.location.reload() },
+    duration: Number.POSITIVE_INFINITY,
+    id: 'update-required',
+  })
 }
