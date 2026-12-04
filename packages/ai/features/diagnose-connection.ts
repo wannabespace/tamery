@@ -1,30 +1,14 @@
-import { ConnectionType } from '@tamery/shared/enums/connection-type'
 import type { TelemetryOptions } from 'ai'
 import { generateText, Output } from 'ai'
-import { Effect, Schema } from 'effect'
+import { Effect } from 'effect'
 
 import { toAiSchema } from '../ai-schema'
 import { models } from '../models/list'
 import { providerCall } from '../provider-error'
+import { Diagnosis } from './diagnosis'
 import { section } from './prompt'
 
-const diagnosisOutput = toAiSchema(
-  Schema.Struct({
-    explanation: Schema.String,
-    /** WARN(engine): Every key required and nullable: providers reject an optional key in a structured output. */
-    fix: Schema.NullOr(
-      Schema.Struct({
-        database: Schema.NullOr(Schema.String),
-        label: Schema.String,
-        port: Schema.NullOr(Schema.String),
-        sshEnabled: Schema.NullOr(Schema.Boolean),
-        ssl: Schema.NullOr(Schema.Literals(['off', 'on', 'unverified'])),
-        type: Schema.NullOr(Schema.Literals(Object.values(ConnectionType))),
-      })
-    ),
-    steps: Schema.mutable(Schema.Array(Schema.String)),
-  })
-)
+const diagnosisOutput = toAiSchema(Diagnosis)
 
 const PLACEHOLDER = /[<>]/u
 const PORT = /^\d{1,5}$/u
