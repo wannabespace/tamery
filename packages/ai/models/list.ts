@@ -203,6 +203,14 @@ export const chatModels = [
     tier: 'flagship',
   },
   {
+    id: 'minimax/minimax-m4',
+    context: 1_000_000,
+    name: 'MiniMax M4',
+    provider: 'MiniMax',
+    series: 'minimax/minimax',
+    tier: 'flagship',
+  },
+  {
     id: 'mistralai/mistral-large-4-0',
     context: 1_048_576,
     defaultEffort: 'high',

@@ -164,6 +164,7 @@ it('keeps every series in its price class, so a bump never moves a pick up', () 
     'moonshotai/kimi-pro': ['flagship', false],
     'qwen/qwen-max': ['flagship', false],
     'z-ai/glm': ['flagship', false],
+    'minimax/minimax': ['flagship', false],
     'mistralai/mistral-large': ['flagship', false],
     'z-ai/glm-flash': ['fast', true],
     'deepseek/deepseek-flash': ['fast', true],
