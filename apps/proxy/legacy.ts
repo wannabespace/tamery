@@ -253,7 +253,7 @@ export const handleLegacyRpc = async (
     prefix: '/rpc',
   })
   if (!matched) {
-    return new Response('Not found', { status: 404 })
+    return new Response('404 Not Found', { status: 404 })
   }
   const { status } = response
   const path = new URL(request.url).pathname
