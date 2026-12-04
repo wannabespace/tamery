@@ -49,7 +49,7 @@ mock.module('~/orpc', () => ({
   aiPermissionsMiddleware: passThrough,
   orpc: os.$context<{ user: { id: string } }>(),
   paidAiMiddleware: os.middleware(({ next }) => next({ context: { payer } })),
-  rateLimitMiddleware: () => passThrough,
+  keyedRateLimitMiddleware: () => passThrough,
 }))
 
 const { ChatPersist } = await import('../../persist')

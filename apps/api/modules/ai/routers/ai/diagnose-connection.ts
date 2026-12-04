@@ -5,7 +5,7 @@ import { redactSecrets } from '@tamery/shared/sanitize-log'
 import { Effect, Schema, SchemaTransformation } from 'effect'
 
 import { AiUsage } from '~/modules/billing'
-import { authMiddleware, orpc, rateLimitMiddleware } from '~/orpc'
+import { authMiddleware, orpc, keyedRateLimitMiddleware } from '~/orpc'
 
 import { providerFailed } from '../../provider-failed'
 
@@ -24,7 +24,7 @@ const redacted = (length: number) =>
 export const diagnoseConnection = orpc
   .use(authMiddleware)
   .use(
-    rateLimitMiddleware({
+    keyedRateLimitMiddleware({
       key: (context) => context.user.id,
       limit: 30,
       prefix: 'ai-diagnose-connection:',

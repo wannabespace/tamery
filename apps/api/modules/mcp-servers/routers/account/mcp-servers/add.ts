@@ -4,7 +4,7 @@ import {
 } from '@tamery/shared/mcp-servers'
 import { Effect, Schema } from 'effect'
 
-import { authMiddleware, orpc, rateLimitMiddleware } from '~/orpc'
+import { authMiddleware, orpc, keyedRateLimitMiddleware } from '~/orpc'
 
 import { McpServers } from '../../../mcp-servers'
 
@@ -14,7 +14,7 @@ const text = (max: number) =>
 export const add = orpc
   .use(authMiddleware)
   .use(
-    rateLimitMiddleware({
+    keyedRateLimitMiddleware({
       key: (context) => context.user.id,
       limit: 30,
       prefix: 'mcp-servers-add:',

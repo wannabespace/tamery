@@ -43,6 +43,7 @@ import {
   RequiredPermission,
 } from './middleware'
 import { permissions, requirePermission } from './permissions'
+import { ipRateLimitLayer, userRateLimitLayer } from './rate-limit'
 
 // WARN(security): Every other procedure carries user input or secrets: connection strings, SQL, chat text, share passwords.
 const errorLogData = (error: unknown) => ({
@@ -279,5 +280,7 @@ export const middlewareLayer = Layer.mergeAll(
   permissionsLayer,
   aiPermissionsLayer,
   paidAiLayer,
-  proxySecretLayer
+  proxySecretLayer,
+  ipRateLimitLayer,
+  userRateLimitLayer
 )

@@ -5,7 +5,7 @@ import { ConnectionType } from '@tamery/shared/enums/connection-type'
 import { Effect, Schema } from 'effect'
 
 import { AiUsage, Usage } from '~/modules/billing'
-import { orpc, permissionsMiddleware, rateLimitMiddleware } from '~/orpc'
+import { orpc, permissionsMiddleware, keyedRateLimitMiddleware } from '~/orpc'
 import { BackgroundWork } from '~/platform/background'
 
 import { providerFailed } from '../../provider-failed'
@@ -13,7 +13,7 @@ import { providerFailed } from '../../provider-failed'
 export const completeQuery = orpc
   .use(permissionsMiddleware)
   .use(
-    rateLimitMiddleware({
+    keyedRateLimitMiddleware({
       key: (context) => context.user.id,
       limit: 1200,
       prefix: 'ai-complete-query:',

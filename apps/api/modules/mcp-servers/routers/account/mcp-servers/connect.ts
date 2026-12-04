@@ -1,13 +1,13 @@
 import { Effect, Schema } from 'effect'
 
-import { authMiddleware, orpc, rateLimitMiddleware } from '~/orpc'
+import { authMiddleware, orpc, keyedRateLimitMiddleware } from '~/orpc'
 
 import { McpServers } from '../../../mcp-servers'
 
 export const connect = orpc
   .use(authMiddleware)
   .use(
-    rateLimitMiddleware({
+    keyedRateLimitMiddleware({
       key: (context) => context.user.id,
       limit: 60,
       prefix: 'mcp-servers-connect:',

@@ -3,8 +3,13 @@ import {
   NoAiProvider,
   PaidCallsBusy,
 } from '@tamery/shared/errors/billing'
-import { Forbidden, Unauthorized } from '@tamery/shared/errors/http'
+import {
+  Forbidden,
+  TooManyRequests,
+  Unauthorized,
+} from '@tamery/shared/errors/http'
 import { MissingPermission } from '@tamery/shared/errors/permissions'
+import type { Duration } from 'effect'
 import { Context, Schema } from 'effect'
 import { RpcMiddleware } from 'effect/rpc'
 
@@ -77,3 +82,23 @@ export class RequiredPermission extends Context.Service<
 export const LogPayload = Context.Reference<boolean>('rpc/LogPayload', {
   defaultValue: () => false,
 })
+
+export class RateLimit extends Context.Service<
+  RateLimit,
+  {
+    readonly key: string
+    readonly limit: number
+    readonly window: Duration.Input
+  }
+>()('rpc/RateLimit') {}
+
+export class IpRateLimit extends RpcMiddleware.Service<
+  IpRateLimit,
+  { requires: RequestInfo }
+>()('rpc/IpRateLimit', { error: TooManyRequests }) {}
+
+/** WARN(race): Add it before `Auth`/`Permissions`/`AiPermissions` and after `PaidAi`, so a limited or refused call never takes a paid slot. */
+export class UserRateLimit extends RpcMiddleware.Service<
+  UserRateLimit,
+  { requires: CurrentSession }
+>()('rpc/UserRateLimit', { error: TooManyRequests }) {}

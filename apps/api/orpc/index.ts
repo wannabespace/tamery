@@ -22,8 +22,15 @@ import { AiProviders, Credits, Subscriptions } from '~/modules/billing'
 import type { AiPayer, AiProviderRow, Subscription } from '~/modules/billing'
 import type { Context } from '~/orpc/context'
 import type { router } from '~/orpc/routers'
-import { AiAccess, CurrentSession, MaybeSession } from '~/rpc/context'
+import {
+  AiAccess,
+  CurrentSession,
+  MaybeSession,
+  RequestInfo,
+} from '~/rpc/context'
+import { UserRateLimit } from '~/rpc/middleware'
 import { permissions } from '~/rpc/permissions'
+import { consumeRateLimit } from '~/rpc/rate-limit'
 
 export const orpc = os.$context<Context>()
 
@@ -277,7 +284,35 @@ export const paidAiMiddleware = os
     })
   )
 
-export const rateLimitMiddleware = <C extends object>({
+export const rateLimitMiddleware = (rpc: {
+  readonly annotations: EffectContext.Context<never>
+  readonly middlewares: ReadonlySet<unknown>
+}) =>
+  os
+    .$context<
+      Pick<Context, 'effect/context'> & {
+        readonly user?: { id: string } | null
+      }
+    >()
+    .middleware(
+      middlewareGen(function* rateLimit({ context, next }) {
+        const services = context['effect/context']
+        yield* consumeRateLimit(
+          rpc.annotations,
+          rpc.middlewares.has(UserRateLimit)
+            ? context.user?.id
+            : EffectContext.get(services, RequestInfo).clientIp
+        ).pipe(
+          Effect.provideService(
+            RateLimiter.RateLimiter,
+            EffectContext.get(services, RateLimiter.RateLimiter)
+          )
+        )
+        return yield* next()
+      })
+    )
+
+export const keyedRateLimitMiddleware = <C extends object>({
   key,
   prefix,
   ...limit
