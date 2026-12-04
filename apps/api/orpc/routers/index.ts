@@ -6,7 +6,6 @@ import type {
   RouterClient,
 } from '@orpc/server'
 
-import { banner } from '~/modules/banner/routers/banner'
 import * as chats from '~/modules/chat/routers/chats'
 import * as chatsMessages from '~/modules/chat/routers/chats-messages'
 import * as chatsMessagesParts from '~/modules/chat/routers/chats-messages-parts'
@@ -21,6 +20,7 @@ import * as shares from '~/modules/shares/routers/shares'
 import * as workspaces from '~/modules/workspaces/routers/workspaces'
 import { hasPasskey } from '~/orpc/modules/account/has-passkey'
 import { userCount } from '~/orpc/modules/account/user-count'
+import { banner } from '~/orpc/modules/banner/banner'
 import * as usage from '~/orpc/modules/billing/usage'
 import { contact } from '~/orpc/modules/contact/contact'
 import { contactSales } from '~/orpc/modules/contact/contact-sales'

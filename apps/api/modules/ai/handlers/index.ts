@@ -1,0 +1,29 @@
+import { Layer } from 'effect'
+
+import { addAiProviderHandler } from './add-ai-provider'
+import { completeQueryHandler } from './complete-query'
+import { diagnoseConnectionHandler } from './diagnose-connection'
+import { fixQueryHandler } from './fix-query'
+import { generateFiltersHandler } from './generate-filters'
+import { getAiUsageHandler } from './get-ai-usage'
+import { listAiProvidersHandler } from './list-ai-providers'
+import { recordAgentFailureHandler } from './record-agent-failure'
+import { removeAiProviderHandler } from './remove-ai-provider'
+import { reorderAiProvidersHandler } from './reorder-ai-providers'
+import { setAiProviderEnabledHandler } from './set-ai-provider-enabled'
+import { updateQueryHandler } from './update-query'
+
+export const aiHandlers = Layer.mergeAll(
+  addAiProviderHandler,
+  completeQueryHandler,
+  diagnoseConnectionHandler,
+  fixQueryHandler,
+  generateFiltersHandler,
+  getAiUsageHandler,
+  listAiProvidersHandler,
+  recordAgentFailureHandler,
+  removeAiProviderHandler,
+  reorderAiProvidersHandler,
+  setAiProviderEnabledHandler,
+  updateQueryHandler
+)
