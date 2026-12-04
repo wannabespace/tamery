@@ -1,7 +1,6 @@
 import { Context, Effect, Layer, pipe, Predicate, Record, Scope } from 'effect'
 import { FetchHttpClient, HttpClient, HttpClientRequest } from 'effect/http'
-import type { Rpc, RpcGroup } from 'effect/rpc'
-import type { RpcClientError } from 'effect/rpc'
+import type { Rpc, RpcClientError, RpcGroup } from 'effect/rpc'
 import { RpcClient, RpcSerialization } from 'effect/rpc'
 
 import { RPC_MIN_VERSION, UPDATE_REQUIRED_STATUS, VERSION_HEADER } from './rpc'
