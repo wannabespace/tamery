@@ -12,8 +12,8 @@ export const CreateConnectionResource = Rpc.make('CreateConnectionResource', {
   error: ConnectionNotFound,
   payload: {
     connectionId: Uuid,
-    createdAt: Schema.optionalKey(Schema.Date),
-    id: Schema.optionalKey(Uuid),
+    createdAt: Schema.optional(Schema.Date),
+    id: Schema.optional(Uuid),
     name: NullableString,
   },
   success: Schema.UndefinedOr(ConnectionResource),
