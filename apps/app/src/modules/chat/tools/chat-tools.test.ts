@@ -41,9 +41,6 @@ mock.module('~/core/agent/database', () => ({
         : Effect.succeed({ run: Effect.promise(write) }),
   },
 }))
-mock.module('~/lib/runtime', () => ({
-  runtime: ManagedRuntime.make(Layer.empty),
-}))
 mock.module('~/lib/posthog', () => ({ posthog: { capture: () => {} } }))
 const claimedElsewhere = new Set<string>()
 const unanswered = new Set<string>()
@@ -67,15 +64,24 @@ mock.module('~/core/user/mcp-servers', () => ({
           }
     ),
 }))
-mock.module('~/lib/api', () => ({
-  api: {
-    CallMcpTool: callMcpTool,
-    ClaimToolCall: (input: { toolCallId: string }) =>
-      Effect.tryPromise({
-        catch: (error) => error,
-        try: () => claimToolCall(input),
-      }),
-  },
+mock.module('~/lib/auth', () => ({ bearerToken: { get: () => null } }))
+mock.module('~/utils/error', () => ({ handleUpdateRequired: () => {} }))
+mock.module('~/lib/urls', () => ({
+  apiUrl: 'https://api.test',
+  proxyUrl: 'https://proxy.test',
+}))
+const { ApiClient } = await import('~/lib/api')
+mock.module('~/lib/runtime', () => ({
+  runtime: ManagedRuntime.make(
+    Layer.succeed(ApiClient, {
+      CallMcpTool: callMcpTool,
+      ClaimToolCall: (input: { toolCallId: string }) =>
+        Effect.tryPromise({
+          catch: (error) => error,
+          try: () => claimToolCall(input),
+        }),
+    } as never)
+  ),
 }))
 mock.module('~/core/collections', () => ({
   getCollections: () => ({
@@ -809,7 +815,7 @@ test("another chat's message reads only this chat's own connection", async () =>
 test('a step that never opens the connection is not held while it is unreachable', async () => {
   claimToolCall.mockClear()
   expect(
-    await Effect.runPromise(
+    await runtime.runPromise(
       toolCallClaims.claimRead('chat', {
         input: { connectionId: LOCAL_ONLY, note: 'Amounts are in cents' },
         toolCallId: 'note-on-local',
@@ -827,7 +833,7 @@ test('Try again runs a read this window held through its own claim', async () =>
   const { chat } = createChat([])
   chat.messages = transcript
   expect(
-    await Effect.runPromise(
+    await runtime.runPromise(
       toolCallClaims.claimRead(chat.id, {
         input: part.input,
         toolCallId: part.toolCallId,
@@ -840,7 +846,7 @@ test('Try again runs a read this window held through its own claim', async () =>
   unanswered.add('held-here')
   const { part: retried } = pendingRead('held-here', 'connection')
   expect(
-    await Effect.runPromise(
+    await runtime.runPromise(
       toolCallClaims.retry({ chat, part: retried, transcript })
     )
   ).toMatchObject({ toolCallId: 'held-here' })

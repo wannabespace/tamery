@@ -9,6 +9,7 @@ import { Context, Effect, Layer, Predicate, Schema } from 'effect'
 import { getCollections } from '~/core/collections'
 import { fetchingConfig } from '~/core/connection/fetching-config'
 import type { QueryLogEntry, QueryLogFinish } from '~/core/runtime/log'
+import type { MachineClients } from '~/core/runtime/machine/client'
 import { MachineNotPairedError } from '~/core/runtime/machine/errors'
 import { machine } from '~/core/runtime/machine/machine'
 import type { RunsOn } from '~/core/runtime/machine/pairing'
@@ -18,7 +19,7 @@ import {
   getMachineRouteById,
   THIS_COMPUTER,
 } from '~/core/runtime/machine/pairing'
-import { catchProxyUnreachable, proxy } from '~/lib/proxy-client'
+import { catchProxyUnreachable, ProxyClient } from '~/lib/proxy-client'
 
 import { QueryNotSent } from './errors'
 
@@ -95,7 +96,7 @@ const resolveTransport = (dialect: Dialect, options: DialectOptions) =>
     return {
       input: getCloudProxyInput(options),
       kind: 'proxy' as const,
-      proxy,
+      proxy: yield* ProxyClient,
     }
   })
 
@@ -113,11 +114,13 @@ export const fromDesktop = <A>(call: () => Promise<QueryOutcome<A>>) =>
   )
 
 // WARN(cast): `call` is a union of the cloud's and the machine's effects, which TypeScript cannot infer one error type from.
-export const fromServer = <T extends Effect.Effect<unknown, unknown>>(
+export const fromServer = <
+  T extends Effect.Effect<unknown, unknown, MachineClients>,
+>(
   call: T
 ) =>
   catchProxyUnreachable(
-    call as Effect.Effect<Effect.Success<T>, Effect.Error<T>>
+    call as Effect.Effect<Effect.Success<T>, Effect.Error<T>, MachineClients>
   ).pipe(
     Effect.catchIf(
       (failed): failed is Extract<Effect.Error<T>, DriverFailed> =>
@@ -133,7 +136,9 @@ const make = Effect.sync(() => {
     open: <E>(
       dialect: Dialect,
       options: DialectOptions,
-      open: (transport: Transport) => Effect.Effect<{ txId: string }, E>
+      open: (
+        transport: Transport
+      ) => Effect.Effect<{ txId: string }, E, MachineClients>
     ) =>
       Effect.gen(function* openPinned() {
         const transport = yield* resolveTransport(dialect, options)

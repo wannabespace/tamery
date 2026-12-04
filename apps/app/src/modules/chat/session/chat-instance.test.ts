@@ -99,28 +99,35 @@ mock.module('../agent/agent-transport', () => ({
   },
 }))
 const failures: unknown[] = []
-mock.module('~/lib/api', () => ({
-  api: {
-    AttachChatStream: (input: Record<string, unknown>) => {
-      attached.push(input)
-      return Stream.empty
-    },
-    StreamChat: (input: Record<string, unknown>) => {
-      streamed.push(input)
-      return Stream.empty
-    },
-    RecordAgentFailure: (input: unknown) =>
-      Effect.sync(() => failures.push(input)),
-  },
-}))
 mock.module('../approval/auto-approval', () => ({ autoApprove: () => {} }))
 mock.module('../tools/chat-tools', () => ({
   chatToolRuns: { isStopped: () => false, proceed: noop },
 }))
+mock.module('~/lib/auth', () => ({ bearerToken: { get: () => null } }))
+mock.module('~/utils/error', () => ({ handleUpdateRequired: () => {} }))
+mock.module('~/lib/urls', () => ({
+  apiUrl: 'https://api.test',
+  proxyUrl: 'https://proxy.test',
+}))
+const { ApiClient } = await import('~/lib/api')
 mock.module('~/lib/runtime', () => ({
-  runtime: ManagedRuntime.make(Layer.empty),
+  runtime: ManagedRuntime.make(
+    Layer.succeed(ApiClient, {
+      AttachChatStream: (input: Record<string, unknown>) => {
+        attached.push(input)
+        return Stream.empty
+      },
+      RecordAgentFailure: (input: unknown) =>
+        Effect.sync(() => failures.push(input)),
+      StreamChat: (input: Record<string, unknown>) => {
+        streamed.push(input)
+        return Stream.empty
+      },
+    } as never)
+  ),
 }))
 
+const { runtime } = await import('~/lib/runtime')
 const { getChatInstance, onChatFinish } = await import('./chat-instance')
 
 const asked: AppUIMessage = {
@@ -237,10 +244,10 @@ test("an agent that can't answer hands the same turn to the next agent, then the
     trigger: 'submit-message',
   })
   const claudeFailed = failedAs('agent-row', 'Claude Code', 'invalid')
-  await Effect.runPromise(
+  await runtime.runPromise(
     sentToAgent[0]?.fallBack(null, claudeFailed) ?? Effect.void
   )
-  await Effect.runPromise(
+  await runtime.runPromise(
     sentToAgent[1]?.fallBack(null, failedAs('codex-row', 'Codex', 'limited')) ??
       Effect.void
   )
@@ -271,7 +278,7 @@ test('an agent the chat is pinned to keeps its own error instead of falling back
     trigger: 'submit-message',
   })
   const failure = new Error('Not signed in')
-  const outcome = await Effect.runPromise(
+  const outcome = await runtime.runPromise(
     Effect.flip(
       sentToAgent[0]?.fallBack(
         failure,
@@ -411,7 +418,7 @@ test('a pinned agent that fails records why, so Settings shows it', async () => 
     messages: [asked],
     trigger: 'submit-message',
   })
-  await Effect.runPromise(
+  await runtime.runPromise(
     Effect.flip(
       sentToAgent[0]?.fallBack(
         new Error('crashed'),

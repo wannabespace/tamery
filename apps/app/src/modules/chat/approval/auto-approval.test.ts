@@ -15,15 +15,23 @@ const prepareWrite = mock(() =>
 mock.module('~/core/agent/database', () => ({
   agentDatabase: { prepareWrite },
 }))
-mock.module('~/lib/api', () => ({
-  api: { JudgeStatement: () => Effect.sync(judge) },
-}))
 mock.module('~/lib/posthog', () => ({ posthog: { capture: mock() } }))
 mock.module('~/lib/query-client', () => ({
   queryClient: { cancelQueries: () => Promise.resolve() },
 }))
+mock.module('~/lib/auth', () => ({ bearerToken: { get: () => null } }))
+mock.module('~/utils/error', () => ({ handleUpdateRequired: () => {} }))
+mock.module('~/lib/urls', () => ({
+  apiUrl: 'https://api.test',
+  proxyUrl: 'https://proxy.test',
+}))
+const { ApiClient } = await import('~/lib/api')
 mock.module('~/lib/runtime', () => ({
-  runtime: ManagedRuntime.make(Layer.empty),
+  runtime: ManagedRuntime.make(
+    Layer.succeed(ApiClient, {
+      JudgeStatement: () => Effect.sync(judge),
+    } as never)
+  ),
 }))
 mock.module('../stores', () => ({ approvalModeValue: { get: () => 'auto' } }))
 const skip = mock(() => Effect.void)

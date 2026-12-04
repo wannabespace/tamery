@@ -9,7 +9,7 @@ import { Cause, Effect, Exit } from 'effect'
 import { sql } from 'kysely'
 
 import type { QueryParams } from '~/core/runtime/query'
-import { api } from '~/lib/api'
+import { ApiClient } from '~/lib/api'
 import { posthog } from '~/lib/posthog'
 
 const WHOLE_PLACEHOLDER = /^(?<quote>['"]?)\{\{safe:[^{}]+\}\}\k<quote>$/u
@@ -34,7 +34,9 @@ export const safeEntries = {
     if (names.length === 0) {
       return []
     }
-    const entries = yield* api.GetSafeEntryValues({ names })
+    const entries = yield* Effect.andThen(ApiClient, (api) =>
+      api.GetSafeEntryValues({ names })
+    )
     posthog.capture('safe_entry_used', { entries: names.length })
     return entries
   }),

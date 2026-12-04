@@ -1,8 +1,9 @@
 import type { MachineId, TAMERY_CLOUD } from '@tamery/shared/machine'
 import { persistedCollectionOptions } from '@tanstack/browser-db-sqlite-persistence'
 import { createCollection } from '@tanstack/react-db'
+import { Effect, Stream } from 'effect'
 
-import { api } from '~/lib/api'
+import { ApiClient } from '~/lib/api'
 import { persistence } from '~/lib/database'
 import type { BaseTable } from '~/lib/sync'
 import { PERSISTED_SCHEMA_VERSION, syncCollectionOptions } from '~/lib/sync'
@@ -23,13 +24,17 @@ export const createMachinesCollection = () =>
   createCollection(
     persistedCollectionOptions({
       ...syncCollectionOptions<Machine>({
-        events: api.MachineEvents(),
+        events: Stream.unwrap(
+          ApiClient.pipe(Effect.map((api) => api.MachineEvents()))
+        ),
         getKey: (item) => item.id,
         id: 'machines',
         mutations: {
-          delete: (id) => api.RemoveMachine({ id }),
+          delete: (id) =>
+            Effect.andThen(ApiClient, (api) => api.RemoveMachine({ id })),
         },
-        sync: (rows) => api.SyncMachines(rows),
+        sync: (rows) =>
+          Effect.andThen(ApiClient, (api) => api.SyncMachines(rows)),
       }),
       persistence,
       schemaVersion: PERSISTED_SCHEMA_VERSION,
@@ -40,16 +45,27 @@ export const createConnectionMachinesCollection = () =>
   createCollection(
     persistedCollectionOptions({
       ...syncCollectionOptions<ConnectionMachine>({
-        events: api.ConnectionMachineEvents(),
+        events: Stream.unwrap(
+          ApiClient.pipe(Effect.map((api) => api.ConnectionMachineEvents()))
+        ),
         getKey: (item) => item.id,
         id: 'connection-machines',
         mutations: {
-          delete: (id) => api.RemoveConnectionMachine({ id }),
-          insert: (value) => api.CreateConnectionMachine(value),
+          delete: (id) =>
+            Effect.andThen(ApiClient, (api) =>
+              api.RemoveConnectionMachine({ id })
+            ),
+          insert: (value) =>
+            Effect.andThen(ApiClient, (api) =>
+              api.CreateConnectionMachine(value)
+            ),
           update: (id, _changes, { machineId }) =>
-            api.UpdateConnectionMachine({ id, machineId }),
+            Effect.andThen(ApiClient, (api) =>
+              api.UpdateConnectionMachine({ id, machineId })
+            ),
         },
-        sync: (rows) => api.SyncConnectionMachines(rows),
+        sync: (rows) =>
+          Effect.andThen(ApiClient, (api) => api.SyncConnectionMachines(rows)),
       }),
       persistence,
       schemaVersion: PERSISTED_SCHEMA_VERSION,

@@ -8,6 +8,7 @@ const capture = mock((_event: string) => null)
 
 mock.module('~/lib/posthog', () => ({ posthog: { capture } }))
 mock.module('~/lib/query-client', () => ({ queryClient: {} }))
+mock.module('~/lib/runtime', () => ({ runtime: {} }))
 mock.module('./pairing', () => ({
   clearMachinePairing: () => null,
   MACHINE_QUERY_KEY: 'machine',

@@ -6,8 +6,9 @@ import { toast } from 'sonner'
 
 import { posthog } from '~/lib/posthog'
 import { queryClient } from '~/lib/query-client'
+import { runtime } from '~/lib/runtime'
 
-import { getMachineClient, isLoopbackUrl } from './client'
+import { isLoopbackUrl, machineCalls } from './client'
 import type { MachineInfo, MachineTrouble } from './errors'
 import { MachineError } from './errors'
 import type { MachinePairing } from './pairing'
@@ -88,7 +89,7 @@ export const forget = (pairing: MachinePairing) => {
 const check = Effect.fn(function* check(pairing: MachinePairing) {
   const nonce = machineKey.nonce()
   const hello = yield* Effect.result(
-    getMachineClient(pairing.url).GreetMachine({
+    machineCalls({ secret: null, url: pairing.url }).GreetMachine({
       browserId: pairing.browserId,
       nonce,
     })
@@ -109,7 +110,7 @@ const check = Effect.fn(function* check(pairing: MachinePairing) {
 export const statusQueryOptions = (pairing: MachinePairing | null) =>
   queryOptions({
     queryFn: pairing
-      ? ({ signal }) => Effect.runPromise(check(pairing), { signal })
+      ? ({ signal }) => runtime.runPromise(check(pairing), { signal })
       : skipToken,
     queryKey: [MACHINE_QUERY_KEY, pairing?.browserId ?? null],
     refetchInterval: ({ state: { data } }) =>

@@ -40,9 +40,10 @@ import { OptionField } from '~/components/option-field'
 import { useConnectionContext } from '~/core/connection/route'
 import { checkOrUpgrade } from '~/core/user/permissions'
 import { whenValid } from '~/lib/form'
-import { catchProxyUnreachable, proxy } from '~/lib/proxy-client'
+import { catchProxyUnreachable, ProxyClient } from '~/lib/proxy-client'
 import { queryClient } from '~/lib/query-client'
 import { rpc } from '~/lib/rpc'
+import { runtime } from '~/lib/runtime'
 import { shareUrl } from '~/lib/urls'
 import { plural } from '~/utils/plural'
 
@@ -109,13 +110,15 @@ export const ShareLinkForm = ({
           ? filters
           : []) as ShareSaveInput['filters'],
       }
-      await Effect.runPromise(
+      await runtime.runPromise(
         catchProxyUnreachable(
-          proxy.CheckShare({
-            ...shared,
-            dialect,
-            resourceId: connectionResource.id,
-          })
+          Effect.andThen(ProxyClient, (proxy) =>
+            proxy.CheckShare({
+              ...shared,
+              dialect,
+              resourceId: connectionResource.id,
+            })
+          )
         )
       )
       const password = values.protect ? values.password : null

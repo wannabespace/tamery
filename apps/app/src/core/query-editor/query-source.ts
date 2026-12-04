@@ -29,7 +29,7 @@ import { resourceTableColumnsQueryOptions } from '~/core/queries/tables/columns'
 import { resourceTablesAndSchemasQueryOptions } from '~/core/queries/tables/list'
 import { schemaNotes } from '~/core/schema-notes/notes'
 import { isCompletionLimitReached, usageQueryOptions } from '~/core/user/usage'
-import { api } from '~/lib/api'
+import { ApiClient } from '~/lib/api'
 import { queryClient } from '~/lib/query-client'
 import { runtime } from '~/lib/runtime'
 import { appStore } from '~/store'
@@ -120,7 +120,9 @@ const querySourceFor = (
       runtime.runPromise(
         schemaNotes.inContext(input.context, connectionResource.id).pipe(
           Effect.andThen((context) =>
-            api.CompleteQuery({ ...input, context, type: connectionType })
+            Effect.andThen(ApiClient, (api) =>
+              api.CompleteQuery({ ...input, context, type: connectionType })
+            )
           ),
           Effect.tapError((failure) => {
             if (
