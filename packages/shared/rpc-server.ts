@@ -1,8 +1,9 @@
 import type { Duration } from 'effect'
-import { Effect, Option, Result, SemVer, Stream } from 'effect'
+import { Effect, Option, Result, Schema, SemVer, Stream } from 'effect'
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from 'effect/http'
 import { RpcSerialization } from 'effect/rpc'
 
+import { BadRequest } from './errors/http'
 import {
   RPC_MIN_VERSION,
   UPDATE_REQUIRED_MESSAGE,
@@ -15,7 +16,15 @@ export const UNEXPECTED_DEFECT = 'An unexpected error occurred'
 interface Cause {
   readonly _tag: string
   readonly defect?: unknown
+  readonly error?: unknown
 }
+
+const failedToEncode = (defect: unknown) =>
+  typeof defect === 'string' && defect.startsWith('Failed to encode')
+
+const BAD_REQUEST = Schema.encodeSync(Schema.toCodecJson(BadRequest))(
+  new BadRequest()
+)
 
 interface Message {
   readonly _tag: string
@@ -36,11 +45,24 @@ export const redactedNdjson = (
 ): RpcSerialization.RpcSerialization['Service'] => {
   const redact = (tag: string | null, defect: unknown) => {
     if (defect !== UNEXPECTED_DEFECT) {
-      const failedToEncode =
-        typeof defect === 'string' && defect.startsWith('Failed to encode')
-      onDefect({ defect, status: failedToEncode ? 500 : 400, tag })
+      onDefect({ defect, status: failedToEncode(defect) ? 500 : 400, tag })
     }
     return UNEXPECTED_DEFECT
+  }
+  // WARN(contract): RpcServer refuses a bad payload with a string defect; outermost middleware turns handler defects into UNEXPECTED_DEFECT or a failure.
+  const redactReason = (tag: string | null, reason: Cause): Cause => {
+    if (reason._tag !== 'Die') {
+      return reason
+    }
+    const { defect } = reason
+    const refused =
+      typeof defect === 'string' &&
+      defect !== UNEXPECTED_DEFECT &&
+      !failedToEncode(defect)
+    redact(tag, defect)
+    return refused
+      ? { _tag: 'Fail', error: BAD_REQUEST }
+      : { ...reason, defect: UNEXPECTED_DEFECT }
   }
   return {
     ...RpcSerialization.ndjson,
@@ -60,9 +82,7 @@ export const redactedNdjson = (
           exit: {
             ...message.exit,
             cause: message.exit.cause.map((reason) =>
-              reason._tag === 'Die'
-                ? { ...reason, defect: redact(tag, reason.defect) }
-                : reason
+              redactReason(tag, reason)
             ),
           },
         }

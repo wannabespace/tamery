@@ -4,6 +4,7 @@ import {
   PaidCallsBusy,
 } from '@tamery/shared/errors/billing'
 import {
+  BadRequest,
   Forbidden,
   TooManyRequests,
   Unauthorized,
@@ -22,10 +23,11 @@ import type {
 } from './context'
 import type { Permission, permissions } from './permissions'
 
+/** WARN(contract): Declares `BadRequest` for `redactedNdjson`, which answers a payload that fails to decode with it. */
 export class RequestLog extends RpcMiddleware.Service<
   RequestLog,
   { provides: RequestInfo }
->()('rpc/RequestLog') {}
+>()('rpc/RequestLog', { error: BadRequest }) {}
 
 export class Auth extends RpcMiddleware.Service<
   Auth,

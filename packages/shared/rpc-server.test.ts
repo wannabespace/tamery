@@ -100,7 +100,7 @@ test('a defect reaches the client as a constant message, never its text or cause
   expect(reported.map(([tag]) => tag)).toEqual(['crash'])
 })
 
-test('a payload that fails to decode is reported and redacted', async () => {
+test('a payload that fails to decode is reported and answered as BadRequest', async () => {
   const reported = await serve(async (_client, url) => {
     const response = await fetch(`${url}/`, {
       body: `${JSON.stringify({
@@ -115,7 +115,7 @@ test('a payload that fails to decode is reported and redacted', async () => {
     })
     const body = await response.text()
     expect(body).not.toContain('hunter2')
-    expect(body).toContain(UNEXPECTED_DEFECT)
+    expect(body).toContain('"_tag":"Fail","error":{"_tag":"BadRequest"')
   })
   expect(reported).toHaveLength(1)
   expect(reported[0]?.[0]).toBe('typed')
