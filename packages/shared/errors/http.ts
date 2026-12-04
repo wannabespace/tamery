@@ -53,12 +53,17 @@ export class InternalError extends Schema.TaggedError<InternalError>()(
   { httpApiStatus: 500 }
 ) {}
 
-export const schemaStatus = (schema: Schema.Top) => {
+const declaredSchemaStatus = (schema: Schema.Top) => {
   const status = SchemaAST.resolve(schema.ast)?.httpApiStatus
-  return typeof status === 'number' ? status : 500
+  return typeof status === 'number' ? status : null
 }
 
-export const errorStatus = (error: unknown) => {
+export const schemaStatus = (schema: Schema.Top) =>
+  declaredSchemaStatus(schema) ?? 500
+
+export const declaredStatus = (error: unknown) => {
   const schema = (error as { constructor?: unknown } | null)?.constructor
-  return Schema.isSchema(schema) ? schemaStatus(schema) : 500
+  return Schema.isSchema(schema) ? declaredSchemaStatus(schema) : null
 }
+
+export const errorStatus = (error: unknown) => declaredStatus(error) ?? 500
