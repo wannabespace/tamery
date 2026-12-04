@@ -95,7 +95,7 @@ test('an unanswered question nobody can pay for fails like a sent one', async ()
   last = { metadata: null, role: 'user' }
   payer = null
 
-  await expect(attach()).rejects.toMatchObject({ code: 'AI_BUDGET_SPENT' })
+  await expect(attach()).rejects.toMatchObject({ _tag: 'AiBudgetSpent' })
   expect(start).not.toHaveBeenCalled()
   payer = {}
 })

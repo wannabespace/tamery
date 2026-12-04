@@ -16,7 +16,7 @@ import { handleAuth } from '~/lib/auth'
 import { Emails } from '~/lib/resend'
 import { shutdown } from '~/lib/shutdown'
 import { createContext } from '~/orpc/context'
-import { ERROR_STATUS } from '~/orpc/errors'
+import { ERROR_STATUS, toORPCError } from '~/orpc/errors'
 import { router } from '~/orpc/routers'
 import { BackgroundWork } from '~/platform/background'
 import { ApiConfig } from '~/platform/config'
@@ -81,9 +81,12 @@ const handler = new RPCHandler(router, {
           throw error
         }
 
-        throw new ORPCError('INTERNAL_SERVER_ERROR', {
-          message: 'An unexpected error occurred',
-        })
+        throw (
+          toORPCError(error) ??
+          new ORPCError('INTERNAL_SERVER_ERROR', {
+            message: 'An unexpected error occurred',
+          })
+        )
       }
     },
     // WARN(engine): oRPC's decoder rejects webhook senders' JSON, so webhook procedures verify the raw `context.request` body.
