@@ -13,8 +13,8 @@ export const CreateSchemaNote = Rpc.make('CreateSchemaNote', {
   payload: {
     column: NullableString,
     connectionResourceId: Uuid,
-    createdAt: Schema.optionalKey(Schema.Date),
-    id: Schema.optionalKey(Uuid),
+    createdAt: Schema.optional(Schema.Date),
+    id: Schema.optional(Uuid),
     note: NoteText,
     schema: NullableString,
     table: NullableString,

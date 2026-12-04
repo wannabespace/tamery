@@ -7,7 +7,7 @@ import { Uuid7 } from '../../../rpc/schemas'
 
 export const ResolveConnection = Rpc.make('ResolveConnection', {
   defect: RpcDefect,
-  payload: { id: Uuid7, version: Schema.optionalKey(Schema.Date) },
+  payload: { id: Uuid7, version: Schema.optional(Schema.Date) },
   success: Schema.Union([
     Schema.Struct({
       status: Schema.Literals([

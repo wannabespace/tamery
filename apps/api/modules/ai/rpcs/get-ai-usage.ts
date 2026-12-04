@@ -9,8 +9,8 @@ const Tokens = Schema.NullOr(Schema.Number)
 export const GetAiUsage = Rpc.make('GetAiUsage', {
   defect: RpcDefect,
   payload: {
-    from: Schema.optionalKey(Schema.Date),
-    to: Schema.optionalKey(Schema.Date),
+    from: Schema.optional(Schema.Date),
+    to: Schema.optional(Schema.Date),
   },
   success: Schema.Array(
     Schema.Struct({
