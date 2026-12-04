@@ -28,7 +28,7 @@ import {
   MaybeSession,
   RequestInfo,
 } from '~/rpc/context'
-import { UserRateLimit } from '~/rpc/middleware'
+import { RateLimit, UserRateLimit } from '~/rpc/middleware'
 import { permissions } from '~/rpc/permissions'
 import { consumeRateLimit } from '~/rpc/rate-limit'
 
@@ -306,6 +306,18 @@ export const rateLimitMiddleware = (rpc: {
           Effect.provideService(
             RateLimiter.RateLimiter,
             EffectContext.get(services, RateLimiter.RateLimiter)
+          ),
+          Effect.catchTag('TooManyRequests', ({ reset }) =>
+            Effect.fail(
+              new ORPCError('TOO_MANY_REQUESTS', {
+                data: {
+                  limit: EffectContext.getUnsafe(rpc.annotations, RateLimit)
+                    .limit,
+                  remaining: 0,
+                  reset,
+                },
+              })
+            )
           )
         )
         return yield* next()
