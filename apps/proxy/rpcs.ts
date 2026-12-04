@@ -15,6 +15,7 @@ import { Rpc, RpcGroup } from 'effect/rpc'
 import {
   CertificateFilesUnreadable,
   ConnectionError,
+  HostNotFound,
   MachineCredentialsUnsupported,
   PrivateHost,
   ShareError,
@@ -90,6 +91,7 @@ export const QueryRpcs = makeQueryRpcs(
   Schema.Union([
     CertificateFilesUnreadable,
     ConnectionError,
+    HostNotFound,
     MachineCredentialsUnsupported,
     PrivateHost,
   ])

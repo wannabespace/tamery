@@ -19,6 +19,12 @@ export class PrivateHost extends Schema.TaggedError<PrivateHost>()(
   { httpApiStatus: 403 }
 ) {}
 
+export class HostNotFound extends Schema.TaggedError<HostNotFound>()(
+  'HostNotFound',
+  { message: Schema.String },
+  { httpApiStatus: 400 }
+) {}
+
 export class CertificateFilesUnreadable extends Schema.TaggedError<CertificateFilesUnreadable>()(
   'CertificateFilesUnreadable',
   withMessage(

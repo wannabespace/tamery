@@ -14,7 +14,7 @@ export class ShareHostPrivate extends Schema.TaggedError<ShareHostPrivate>()(
   withMessage(
     'Shared tables are read from Tamery’s servers, which reach only databases on the internet. This connection’s host is local or on a private network.'
   ),
-  { httpApiStatus: 500 }
+  { httpApiStatus: 400 }
 ) {}
 
 export class ShareLocked extends Schema.TaggedError<ShareLocked>()(

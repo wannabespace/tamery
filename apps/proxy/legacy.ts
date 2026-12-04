@@ -25,6 +25,7 @@ import { Rpc, RpcMessage } from 'effect/rpc'
 import type { RpcGroup } from 'effect/rpc'
 
 import { ApiClient } from './api-client'
+import { PrivateHost } from './errors'
 import type { proxyHandlers } from './handlers'
 import { RequestInfo } from './rpc/context'
 import { errorLogData, isWebOrigin } from './rpc/middleware-live'
@@ -53,13 +54,20 @@ export const legacyCall = {
 const encodeDriverError = Schema.encodeSync(DriverErrorSchema)
 
 // WARN(contract): Old apps decode a query's `DriverError` from `INTERNAL_SERVER_ERROR` data; any other failure answers its legacy code.
-const toLegacyError = (failure: Rpc.Error<RpcGroup.Rpcs<typeof ProxyRpcs>>) =>
-  failure._tag === 'DriverFailed'
-    ? new ORPCError('INTERNAL_SERVER_ERROR', {
-        data: encodeDriverError(failure.failure),
-        message: failure.message,
-      })
-    : (toORPCError(failure) ?? failure)
+const toLegacyError = (failure: Rpc.Error<RpcGroup.Rpcs<typeof ProxyRpcs>>) => {
+  if (failure._tag === 'DriverFailed') {
+    return new ORPCError('INTERNAL_SERVER_ERROR', {
+      data: encodeDriverError(failure.failure),
+      message: failure.message,
+    })
+  }
+  // WARN(contract): Old apps got a host that does not resolve as `PrivateHost`'s 403 `FORBIDDEN`.
+  const legacy =
+    failure._tag === 'HostNotFound'
+      ? new PrivateHost({ message: failure.message })
+      : failure
+  return toORPCError(legacy) ?? legacy
+}
 
 const base = os.$context<
   { headers: globalThis.Headers; log: Log } & WithEffectContext<

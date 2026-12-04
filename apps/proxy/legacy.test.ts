@@ -5,6 +5,8 @@ import { Dialect } from '@tamery/shared/enums/connection-type'
 import { ShareLocked, WrongSharePassword } from '@tamery/shared/errors/shares'
 import { Effect, Layer, ManagedRuntime } from 'effect'
 
+const unresolvedId = '0195b1a8-7c2e-7000-8000-000000000003'
+
 mock.module('~/env', () => ({
   env: { API_URL: 'https://api.test' },
   nodeEnv: 'test',
@@ -25,9 +27,12 @@ const handlers = await ManagedRuntime.make(
             input.unlock
               ? Effect.fail(new WrongSharePassword())
               : Effect.fail(new ShareLocked()),
-          resolveConnectionString: () =>
+          resolveConnectionString: (_, input) =>
             Effect.succeed({
-              connectionString: 'postgresql://me@127.0.0.1:5432/app',
+              connectionString:
+                'resourceId' in input && input.resourceId === unresolvedId
+                  ? 'postgresql://me@db.tamery.invalid:5432/app'
+                  : 'postgresql://me@127.0.0.1:5432/app',
               userId: 'user-1',
             }),
         }),
@@ -83,6 +88,24 @@ test('a share the proxy cannot read answers old share sites 400, as before Effec
   ).toMatchObject({
     body: { json: { code: 'PRIVATE_HOST', defined: true } },
     status: 400,
+  })
+})
+
+test('a host that does not resolve answers old apps 403, as before HostNotFound', async () => {
+  expect(
+    await call('query/postgres/execute', {
+      query: 'SELECT 1',
+      resourceId: unresolvedId,
+    })
+  ).toMatchObject({
+    body: {
+      json: {
+        code: 'FORBIDDEN',
+        defined: false,
+        message: expect.stringContaining('ENOTFOUND'),
+      },
+    },
+    status: 403,
   })
 })
 

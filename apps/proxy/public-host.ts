@@ -12,6 +12,7 @@ import { Effect } from 'effect'
 
 import {
   CertificateFilesUnreadable,
+  HostNotFound,
   MachineCredentialsUnsupported,
   PrivateHost,
 } from './errors'
@@ -72,7 +73,7 @@ export const assertReachable = Effect.fn(function* assertReachable(
   }
   const address = host
     ? yield* Effect.tryPromise({
-        catch: (cause) => new PrivateHost({ message: toError(cause).message }),
+        catch: (cause) => new HostNotFound({ message: toError(cause).message }),
         try: () => getPublicAddress(host),
       })
     : null
