@@ -1,4 +1,5 @@
 import { isConnectionFailure } from '@tamery/connection/diagnose'
+import { BadRequest } from '@tamery/shared/errors/http'
 import { isKeychainLocked } from '@tamery/shared/keychain'
 import { toError } from '@tamery/shared/utils'
 import { useQueryErrorResetBoundary } from '@tanstack/react-query'
@@ -34,7 +35,10 @@ export const ConnectionError = (props: ErrorComponentProps) => {
   }
   if (
     isKeychainLocked(props.error) ||
-    !isConnectionFailure(toError(props.error).message)
+    !(
+      props.error instanceof BadRequest ||
+      isConnectionFailure(toError(props.error).message)
+    )
   ) {
     throw props.error
   }
