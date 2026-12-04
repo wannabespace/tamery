@@ -57,6 +57,25 @@ export const SilentFailures = Context.Reference<boolean>('rpc/SilentFailures', {
   defaultValue: () => false,
 })
 
+/** WARN(contract): Drops keys set to `undefined`, as JSON did on the oRPC wire: TypeScript allows them, an `optionalKey` payload refuses them. */
+const withoutUndefined = (value: unknown): unknown => {
+  if (Array.isArray(value)) {
+    return value.map(withoutUndefined)
+  }
+  if (
+    typeof value !== 'object' ||
+    value === null ||
+    Object.getPrototypeOf(value) !== Object.prototype
+  ) {
+    return value
+  }
+  return Object.fromEntries(
+    Object.entries(value).flatMap(([key, item]) =>
+      item === undefined ? [] : [[key, withoutUndefined(item)]]
+    )
+  )
+}
+
 export const makeRpcClient = <R extends Rpc.Any>(
   group: RpcGroup.RpcGroup<R>,
   options: RpcClientOptions
@@ -113,9 +132,6 @@ export const makeRpcClient = <R extends Rpc.Any>(
       Scope.provide(Scope.makeUnsafe())
     )
   )
-  if (!options.onFailure) {
-    return client
-  }
   const report = (tag: string) => (cause: Cause.Cause<unknown>) =>
     Cause.hasInterruptsOnly(cause)
       ? Effect.void
@@ -139,9 +155,15 @@ export const makeRpcClient = <R extends Rpc.Any>(
         )
   // WARN(cast): A call looked up by a runtime tag is untyped, and the wrapper keeps each call's own signature.
   return pipe(
-    client as unknown as Record<string, (...args: never[]) => unknown>,
-    Record.map((call, tag) => (...args: never[]) => {
-      const result = call(...args)
+    client as unknown as Record<
+      string,
+      (payload: unknown, ...rest: never[]) => unknown
+    >,
+    Record.map((call, tag) => (payload: unknown, ...rest: never[]) => {
+      const result = call(withoutUndefined(payload), ...rest)
+      if (!options.onFailure) {
+        return result
+      }
       return Stream.isStream(result)
         ? Stream.tapCause(result, report(tag))
         : Effect.tapCause(
