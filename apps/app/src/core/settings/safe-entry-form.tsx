@@ -61,7 +61,7 @@ export const SafeEntryForm = ({
   const form = useAppForm({
     defaultValues: { name: name ?? '', value: '' },
     onSubmit: ({ value }) => {
-      mutate(value)
+      mutate({ ...value, replace: !!name })
     },
     validators: { onChange: schema, onMount: schema },
   })
