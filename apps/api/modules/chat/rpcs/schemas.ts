@@ -25,7 +25,7 @@ import { limited, RowFields, Uuid7 } from '../../../rpc/schemas'
 
 export const NoChat = [ChatNotFound, ConnectionResourceNotFound]
 
-export const LocalTools = Schema.optionalKey(
+export const LocalTools = Schema.optional(
   Schema.Array(
     Schema.Struct({
       name: Schema.String.check(
