@@ -1,5 +1,6 @@
 import { AI_QUERY_LIMITS } from '@tamery/ai/limits'
 import { FILTER_OPERATORS } from '@tamery/shared/filters'
+import { RpcDefect } from '@tamery/shared/rpc'
 import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
@@ -8,6 +9,7 @@ import { limited } from '../../../rpc/schemas'
 import { PaidAiErrors } from './schemas'
 
 export const GenerateFilters = Rpc.make('GenerateFilters', {
+  defect: RpcDefect,
   error: PaidAiErrors,
   payload: {
     context: limited(AI_QUERY_LIMITS.context),

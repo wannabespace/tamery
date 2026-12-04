@@ -1,4 +1,5 @@
 import { chatEffort } from '@tamery/ai/models/settings'
+import { RpcDefect } from '@tamery/shared/rpc'
 import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
@@ -7,6 +8,7 @@ import { Uuid7 } from '../../../rpc/schemas'
 import { ChatChunk, LocalTools, StartTurnError } from './schemas'
 
 export const AttachChatStream = Rpc.make('AttachChatStream', {
+  defect: RpcDefect,
   error: Schema.Union(StartTurnError),
   payload: {
     chatId: Uuid7,

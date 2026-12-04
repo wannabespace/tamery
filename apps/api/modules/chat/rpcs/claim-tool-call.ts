@@ -1,3 +1,4 @@
+import { RpcDefect } from '@tamery/shared/rpc'
 import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
@@ -6,6 +7,7 @@ import { Uuid7 } from '../../../rpc/schemas'
 import { ToolCallId } from './schemas'
 
 export const ClaimToolCall = Rpc.make('ClaimToolCall', {
+  defect: RpcDefect,
   payload: {
     byUser: Schema.Boolean,
     chatId: Uuid7,

@@ -8,15 +8,10 @@ import {
 import type { MissingPermission } from '@tamery/shared/errors/permissions'
 import { getPermissions } from '@tamery/shared/permissions'
 import type { Permissions as PermissionRules } from '@tamery/shared/permissions'
-import {
-  httpRequestHeaders,
-  redactedNdjson,
-  UNEXPECTED_DEFECT,
-} from '@tamery/shared/rpc-server'
+import { httpRequestHeaders } from '@tamery/shared/rpc-server'
 import { sanitizeLogData } from '@tamery/shared/sanitize-log'
 import { Cause, Context, Effect, Exit, Layer, Redacted } from 'effect'
 import type { RpcMiddleware } from 'effect/rpc'
-import { RpcSerialization } from 'effect/rpc'
 import { createPermix } from 'permix'
 import { UAParser } from 'ua-parser-js'
 
@@ -89,23 +84,6 @@ const rpcLog = Effect.gen(function* makeRpcLog() {
     )
 })
 
-export const rpcSerialization = Layer.effect(
-  RpcSerialization.RpcSerialization,
-  Effect.gen(function* makeRpcSerialization() {
-    const log = yield* rpcLog
-    const context = yield* Effect.context<never>()
-    return redactedNdjson(({ defect, status, tag }) => {
-      Effect.runForkWith(context)(
-        log(status, {
-          error: sanitizeLogData(errorLogData(defect)),
-          rpc: tag ?? 'unknown',
-          status,
-        })
-      )
-    })
-  })
-)
-
 const requestLog = Layer.effect(
   RequestLog,
   Effect.gen(function* makeRequestLog() {
@@ -145,8 +123,7 @@ const requestLog = Layer.effect(
               ...(ua ? { userAgent: ua } : {}),
               ...sanitizeLogData(data),
             })
-          }),
-          Effect.catchDefect(() => Effect.die(UNEXPECTED_DEFECT))
+          })
         )
       })
   })

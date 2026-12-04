@@ -1,4 +1,5 @@
 import { Dialect } from '@tamery/shared/enums/connection-type'
+import { RpcDefect } from '@tamery/shared/rpc'
 import { ShareAccessError, ShareUnlockError } from '@tamery/shared/share'
 import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
@@ -16,6 +17,7 @@ const ResolvedShare = Schema.Struct({
 })
 
 export const ResolveShare = Rpc.make('ResolveShare', {
+  defect: RpcDefect,
   error: Schema.Union([ShareAccessError, ShareUnlockError]),
   payload: {
     id: Uuid,
