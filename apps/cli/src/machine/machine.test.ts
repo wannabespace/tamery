@@ -811,7 +811,7 @@ describe('connections', () => {
       },
       method: 'POST',
     })
-    expect(await response.text()).toContain('UUID')
+    expect(await response.text()).toContain('"_tag":"BadRequest"')
     expect(await vault.connection(notV7)).toBeNull()
     apiDown = true
     try {
