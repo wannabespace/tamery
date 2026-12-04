@@ -10,7 +10,7 @@ import {
   RpcServer,
 } from 'effect/rpc'
 
-import { Output, OutputValues } from './rpc'
+import { jsonEncoded, Output, OutputValues } from './rpc'
 import { rpcProtocol } from './rpc-client'
 
 const sent = () => [
@@ -121,6 +121,66 @@ test('values and rows round-trip exactly through an RPC server and client', asyn
       result: result(),
       values: received(),
     })
+  } finally {
+    await server.stop(true)
+    await handler.dispose()
+  }
+})
+
+test('a payload field that nests undefined reaches the server through the client', async () => {
+  const ChatRpcs = RpcGroup.make(
+    Rpc.make('chat.echo', {
+      payload: { messages: jsonEncoded(Schema.Array(Schema.ObjectKeyword)) },
+      success: Schema.Array(Schema.ObjectKeyword),
+    })
+  )
+  const handler = HttpRouter.toWebHandler(
+    RpcServer.layerHttp({
+      group: ChatRpcs,
+      path: '/rpc/',
+      protocol: 'http',
+    }).pipe(
+      Layer.provide([
+        ChatRpcs.toLayer({
+          'chat.echo': ({ messages }) => Effect.succeed(messages),
+        }),
+        RpcSerialization.layerNdjson,
+      ])
+    ),
+    { disableLogger: true }
+  )
+  const server = Bun.serve({
+    fetch: (request) => handler.handler(request),
+    port: 0,
+  })
+  try {
+    const echo = RpcClient.make(ChatRpcs).pipe(
+      Effect.andThen((client) =>
+        client['chat.echo']({
+          messages: [
+            {
+              id: 'm1',
+              metadata: undefined,
+              parts: [
+                {
+                  providerMetadata: undefined,
+                  states: [undefined],
+                  text: 'hi',
+                  type: 'text',
+                },
+              ],
+            },
+          ],
+        })
+      ),
+      Effect.provide(
+        rpcProtocol({ url: `http://localhost:${server.port}/rpc` })
+      ),
+      Effect.scoped
+    )
+    expect(await Effect.runPromise(echo)).toStrictEqual([
+      { id: 'm1', parts: [{ states: [null], text: 'hi', type: 'text' }] },
+    ])
   } finally {
     await server.stop(true)
     await handler.dispose()
