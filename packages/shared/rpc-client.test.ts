@@ -1,7 +1,12 @@
 import { expect, test } from 'bun:test'
 
-import { Context, Effect, Layer } from 'effect'
-import { HttpClient, HttpClientRequest, HttpRouter } from 'effect/http'
+import { Context, Effect, Layer, ManagedRuntime } from 'effect'
+import {
+  FetchHttpClient,
+  HttpClient,
+  HttpClientRequest,
+  HttpRouter,
+} from 'effect/http'
 import {
   Rpc,
   RpcClient,
@@ -110,4 +115,34 @@ test('an update-required answer tells the client to update', async () => {
     ).rejects.toBeDefined()
     expect(told).toBe(1)
   }, 426)
+})
+
+test('protocols in one runtime keep their own request init', async () => {
+  await serve(async (url) => {
+    const seen: (RequestRedirect | undefined)[] = []
+    const fetch = Object.assign(
+      (input: RequestInfo | URL, init?: RequestInit) => {
+        seen.push(init?.redirect)
+        return globalThis.fetch(input, init)
+      },
+      { preconnect: globalThis.fetch.preconnect }
+    )
+    const Pinger = Context.Service<Effect.Effect<undefined, unknown>>('Pinger')
+    const runtime = ManagedRuntime.make(
+      Layer.effect(
+        Pinger,
+        RpcClient.make(PingRpcs).pipe(Effect.map((client) => client.ping()))
+      ).pipe(
+        Layer.provide(rpcProtocol({ requestInit: { redirect: 'error' }, url }))
+      )
+    )
+    await runtime.runPromise(
+      Effect.all([
+        Effect.flatten(Pinger),
+        ping({ requestInit: { redirect: 'manual' }, url }),
+      ]).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch))
+    )
+    await runtime.dispose()
+    expect(seen).toEqual(['error', 'manual'])
+  })
 })

@@ -55,7 +55,8 @@ export const rpcProtocol = ({
     url: options.url,
   }).pipe(
     Layer.provide([
-      FetchHttpClient.layer.pipe(
+      // WARN(engine): Fresh, or a runtime's memo map gives every protocol the first one's client and its `RequestInit`.
+      Layer.fresh(FetchHttpClient.layer).pipe(
         Layer.provide(
           Layer.succeed(FetchHttpClient.RequestInit, options.requestInit ?? {})
         )
