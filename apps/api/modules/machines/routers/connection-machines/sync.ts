@@ -3,7 +3,10 @@ import {
   connectionMachinesSelectSchema,
 } from '@tamery/db/schema'
 
-import { createSyncOutputSchema, createUserScopedSync } from '~/orpc/lib/sync'
+import {
+  createSyncOutputSchema,
+  createUserScopedSync,
+} from '~/orpc/lib/legacy-sync'
 
 export const sync = createUserScopedSync(
   connectionMachines,

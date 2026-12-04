@@ -1,86 +1,48 @@
-import type { InferSchemaInput } from '@orpc/server'
-import { asyncIteratorObject } from '@orpc/server'
-import { and, eq, getColumns } from 'drizzle-orm'
-import type { AnyPgColumn, PgTable } from 'drizzle-orm/pg-core'
-import { Schema } from 'effect'
-import type { z } from 'zod'
+import type { Cause, Context as EffectContext, Queue } from 'effect'
+import { Effect, Stream } from 'effect'
 
-import { authMiddleware, orpc } from '~/orpc'
-import { Db } from '~/platform/db'
+import { authMiddleware, legacyCall, orpc } from '~/orpc'
+import type { Context } from '~/orpc/context'
+import { toORPCError } from '~/orpc/errors'
+import { SyncPayload } from '~/rpc/schemas'
 
-import { idIn, syncDiff } from './sync-diff'
-import type { createSyncPublisher } from './sync-publisher'
+type Services =
+  Context['effect/context'] extends EffectContext.Context<infer S> ? S : never
 
-export { idIn, syncDiff } from './sync-diff'
-export { createSyncOutputSchema, createSyncPublisher } from './sync-publisher'
+type Handler<P, A> = Effect.Effect<
+  (payload: P, options: typeof legacyCall) => A,
+  never,
+  Services
+>
 
-export const createSync = <
-  O extends z.ZodType<{ type: 'insert' | 'update' | 'delete' }[]>,
->(
-  output: O,
-  queries: (
-    db: Db['Service'],
-    userId: string
-  ) => Parameters<typeof syncDiff<{ id: string }, never, never>>[0]['queries']
+export const legacyStream = <A, E, R>(
+  result:
+    | Stream.Stream<A, E, R>
+    | Effect.Effect<Queue.Dequeue<A, E | Cause.Done>, E, R>
+) =>
+  Stream.toAsyncIterableEffect(
+    (Stream.isStream(result)
+      ? result
+      : Stream.unwrap(result.pipe(Effect.map(Stream.fromQueue)))
+    ).pipe(Stream.mapError((failure) => toORPCError(failure) ?? failure))
+  )
+
+export const createSync = <A, E>(
+  handler: Handler<typeof SyncPayload.Type, Effect.Effect<A, E>>
 ) =>
   orpc
     .use(authMiddleware)
-    .input(
-      Schema.Array(
-        Schema.Struct({
-          id: Schema.String.check(Schema.isUUID(7)),
-          updatedAt: Schema.Date,
-        })
-      )
-    )
-    .output(output)
-    .effect(function* syncHandler({ input, context }) {
-      const db = yield* Db
-      const { updatedItems, newItems, missingIds } = yield* syncDiff({
-        input,
-        queries: queries(db, context.user.id),
-      })
-
-      return [
-        ...updatedItems.map((value) => ({ type: 'update', value })),
-        ...newItems.map((value) => ({ type: 'insert', value })),
-        ...missingIds.map((key) => ({ key, type: 'delete' })),
-      ] as InferSchemaInput<O>
+    .input(SyncPayload)
+    .effect(function* syncHandler({ input }) {
+      return yield* (yield* handler)(input, legacyCall)
     })
 
-export const createUserScopedSync = <
-  O extends z.ZodType<{ type: 'insert' | 'update' | 'delete' }[]>,
->(
-  table: PgTable &
-    Record<'id' | 'userId', AnyPgColumn<{ data: string; notNull: true }>> &
-    Record<'updatedAt', AnyPgColumn<{ data: Date; notNull: true }>>,
-  output: O
+export const createEventsEndpoint = <A, E>(
+  handler: Handler<
+    void,
+    Stream.Stream<A, E> | Effect.Effect<Queue.Dequeue<A, E | Cause.Done>, E>
+  >
 ) =>
-  createSync(output, (db, userId) => {
-    const ownRows = eq(table.userId, userId)
-    return {
-      rows: (ids) =>
-        db
-          .select({ ...getColumns(table), id: table.id })
-          .from(table)
-          .where(and(ownRows, idIn(table.id, ids))),
-      versions: db
-        .select({ id: table.id, updatedAt: table.updatedAt })
-        .from(table)
-        .where(ownRows),
-    }
+  orpc.use(authMiddleware).effect(function* eventsHandler() {
+    return yield* legacyStream((yield* handler)(undefined, legacyCall))
   })
-
-export const createEventsEndpoint = <
-  O extends z.ZodType<{ type: 'insert' | 'update' | 'delete' }>,
->(
-  output: O,
-  publisher: ReturnType<typeof createSyncPublisher<O>>
-) =>
-  orpc
-    .use(authMiddleware)
-    .output(asyncIteratorObject(output))
-    .effect(function* eventsHandler({ context, signal, lastEventId }) {
-      const events = yield* publisher
-      return events.subscribe(context.user.id, { lastEventId, signal })
-    })

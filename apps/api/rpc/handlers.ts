@@ -4,18 +4,22 @@ import { accountHandlers } from '~/modules/account/handlers'
 import { aiHandlers } from '~/modules/ai/handlers'
 import { bannerHandlers } from '~/modules/banner/handlers'
 import { billingHandlers } from '~/modules/billing/handlers'
+import { connectionsHandlers } from '~/modules/connections/handlers'
 import { contactHandlers } from '~/modules/contact/handlers'
 import { mcpServersHandlers } from '~/modules/mcp-servers/handlers'
 import { releaseAnnouncementHandlers } from '~/modules/release-announcement/handlers'
 import { safeStorageHandlers } from '~/modules/safe-storage/handlers'
+import { workspacesHandlers } from '~/modules/workspaces/handlers'
 
 export const handlersLayer = Layer.mergeAll(
   accountHandlers,
   aiHandlers,
   bannerHandlers,
   billingHandlers,
+  connectionsHandlers,
   contactHandlers,
   mcpServersHandlers,
   releaseAnnouncementHandlers,
-  safeStorageHandlers
+  safeStorageHandlers,
+  workspacesHandlers
 )

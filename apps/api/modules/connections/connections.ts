@@ -14,13 +14,14 @@ import {
   inMemberWorkspace,
   Workspaces,
 } from '~/modules/workspaces'
-import { idIn, syncDiff } from '~/orpc/lib/sync-diff'
 import { BackgroundWork } from '~/platform/background'
 import { Db } from '~/platform/db'
+import { idIn, syncDiff } from '~/rpc/sync-diff'
 
 import { encryptConnectionString } from './connection-string'
 import {
   connectionsPublisher,
+  publishToUsers,
   resourcesPublisher,
   syncedColumns,
 } from './publishers'
@@ -34,6 +35,14 @@ const make = Effect.gen(function* makeConnections() {
   const resourceEvents = yield* resourcesPublisher
   const keys = yield* EncryptionKeys
   const workspaces = yield* Workspaces
+
+  const publishToWorkspace = (
+    workspaceId: string,
+    change: Parameters<typeof connectionEvents.publish>[1]
+  ) =>
+    Effect.andThen(workspaces.memberIds(workspaceId), (userIds) =>
+      publishToUsers(connectionEvents, userIds, [change])
+    )
 
   const publish = Effect.fn(function* publish({
     type,
@@ -54,14 +63,14 @@ const make = Effect.gen(function* makeConnections() {
           rows.map((row) => row.id)
         )
       )
-    yield* workspaces.publishToUsers(
+    yield* publishToUsers(
       connectionEvents,
       userIds,
       rows.map((row) =>
         type === 'insert' ? { type, value: row } : { key: row.id, type }
       )
     )
-    yield* workspaces.publishToUsers(
+    yield* publishToUsers(
       resourceEvents,
       userIds,
       resources.map((resource) =>
@@ -105,7 +114,7 @@ const make = Effect.gen(function* makeConnections() {
         })
       )
       if (inserted) {
-        yield* workspaces.publish(connectionEvents, workspaceId, {
+        yield* publishToWorkspace(workspaceId, {
           type: 'insert',
           value: inserted,
         })
@@ -201,7 +210,7 @@ const make = Effect.gen(function* makeConnections() {
         .where(and(where, inEditableWorkspace(userId)(connections)))
         .returning({ workspaceId: connections.workspaceId })
       if (removed) {
-        yield* workspaces.publish(connectionEvents, removed.workspaceId, {
+        yield* publishToWorkspace(removed.workspaceId, {
           key: id,
           type: 'delete',
         })
@@ -215,9 +224,7 @@ const make = Effect.gen(function* makeConnections() {
       ) {
         return yield* Effect.fail(NotWorkspaceEditor.of('remove'))
       }
-      yield* Effect.sync(() => {
-        connectionEvents.publish(userId, { key: id, type: 'delete' })
-      })
+      yield* connectionEvents.publish(userId, { key: id, type: 'delete' })
     }),
     resolve: Effect.fn(function* resolve(
       userId: string,
@@ -330,7 +337,7 @@ const make = Effect.gen(function* makeConnections() {
       if (!connection) {
         return yield* Effect.fail(new ConnectionNotFound())
       }
-      yield* workspaces.publish(connectionEvents, connection.workspaceId, {
+      yield* publishToWorkspace(connection.workspaceId, {
         type: 'update',
         value: connection,
       })
