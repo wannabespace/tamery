@@ -1,13 +1,4 @@
-import {
-  Context,
-  Effect,
-  Layer,
-  Option,
-  PubSub,
-  RcMap,
-  Schema,
-  Stream,
-} from 'effect'
+import { Context, Effect, Layer, PubSub, RcMap, Schema, Stream } from 'effect'
 import { Redis } from 'effect/persistence'
 
 const Envelope = Schema.Struct({ key: Schema.String, value: Schema.Unknown })
@@ -63,7 +54,7 @@ const make = Effect.gen(function* makePublisher() {
   ) => {
     const codec = Schema.toCodecJson(schema)
     const encode = Schema.encodeEffect(codec)
-    const decode = Schema.decodeUnknownOption(codec)
+    const decode = Schema.decodeUnknownResult(codec)
     return {
       // WARN(race): Callers never wait on a publish: while Redis is down the client queues commands, so an awaited one hangs the write.
       publish: (key: string, value: S['Type']) =>
@@ -85,20 +76,14 @@ const make = Effect.gen(function* makePublisher() {
       subscribe: (key: string): Stream.Stream<S['Type']> =>
         Stream.unwrap(
           RcMap.get(hubs, channel).pipe(
-            Effect.flatMap((pubsub) =>
+            Effect.map((pubsub) =>
               Stream.fromPubSub(pubsub).pipe(
                 Stream.filter((envelope) => envelope.key === key),
-                Stream.toQueue({
+                Stream.buffer({
                   capacity: SUBSCRIBER_BUFFER,
                   strategy: 'sliding',
-                })
-              )
-            ),
-            Effect.map((own) =>
-              Stream.fromQueue(own).pipe(
-                Stream.map((envelope) => decode(envelope.value)),
-                Stream.filter(Option.isSome),
-                Stream.map((value) => value.value)
+                }),
+                Stream.filterMap(({ value }) => decode(value))
               )
             )
           )
