@@ -13,6 +13,7 @@ import {
 } from '@tamery/shared/errors/machine'
 import { localSkills } from '@tamery/shared/local-skills'
 import { MACHINE_PROTOCOL, machineKey } from '@tamery/shared/machine'
+import { httpRequestHeaders } from '@tamery/shared/rpc-server'
 import { SafeURL } from '@tamery/shared/safe-url'
 import { Context, Effect, Result } from 'effect'
 
@@ -41,7 +42,7 @@ export class ThisMachine extends Context.Service<
     readonly id: string
     readonly name: string
     /** WARN(security): Never built from the Host header's port, which a relay on another loopback port picks. */
-    readonly origin: (host: string | undefined) => string
+    readonly origin: (host: string | null) => string
     readonly userId: string
   }
 >()('cli/ThisMachine') {}
@@ -136,7 +137,7 @@ export const machineHandlers = MachineRpcs.toLayer(
           )
         }),
       ListLocalSkills: () => Effect.promise(() => localSkills.list()),
-      PairBrowser: (input, { headers }) =>
+      PairBrowser: (input) =>
         Effect.gen(function* pairBrowser() {
           if (input.userId !== machine.userId) {
             return yield* new OtherAccount()
@@ -145,7 +146,8 @@ export const machineHandlers = MachineRpcs.toLayer(
           if (machine.approver.isFull()) {
             return yield* new PairingDeclined()
           }
-          const origin = machine.origin(headers.host)
+          const headers = yield* httpRequestHeaders
+          const origin = machine.origin(headers.get('host'))
           const isUsersBrowser = yield* Effect.result(
             api.rpc
               .VerifyMachineAttestation({ nonce: input.browserNonce, origin })

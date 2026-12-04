@@ -117,7 +117,7 @@ export const makeQueryRpcs = <Error extends Schema.Top>(error: Error) => {
 /** WARN(contract): Old clients name the dialect in the path, never the payload, and call each rpc by its old method name. */
 export const legacyQueryPayloads = (dialect: Dialect) => {
   const fromPath = {
-    dialect: Schema.Enum(Dialect).pipe(
+    dialect: Schema.Literal(dialect).pipe(
       Schema.withDecodingDefaultKey(Effect.succeed(dialect))
     ),
   }
