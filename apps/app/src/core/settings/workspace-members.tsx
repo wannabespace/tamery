@@ -156,8 +156,10 @@ export const WorkspaceMembers = ({ workspace }: { workspace: Workspace }) => {
                   value={member.role}
                   disabled={!isOnline}
                   onChange={(role) =>
-                    role === 'viewer' && EDITOR_ROLES.includes(member.role)
-                      ? setConfirmation({ action: 'demote', member })
+                    role === 'owner' ||
+                    member.role === 'owner' ||
+                    (role === 'viewer' && EDITOR_ROLES.includes(member.role))
+                      ? setConfirmation({ action: role, member })
                       : updateRole.mutate({ memberId: member.id, role })
                   }
                 />
@@ -216,7 +218,7 @@ export const WorkspaceMembers = ({ workspace }: { workspace: Workspace }) => {
           } else if (action === 'remove') {
             remove.mutate(member.id)
           } else {
-            updateRole.mutate({ memberId: member.id, role: 'viewer' })
+            updateRole.mutate({ memberId: member.id, role: action })
           }
         }}
       />
