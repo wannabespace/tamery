@@ -116,6 +116,7 @@ export const ChatInput = ({
   })
   const dictation = useDictation({
     onFailed: setNotice,
+    onStarted: () => setNotice(null),
     onText: (words) => {
       setText((current) => {
         if (current.startsWith('!')) {

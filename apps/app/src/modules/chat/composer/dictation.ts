@@ -69,9 +69,11 @@ const transcribeRecording = async (recording: Blob) => {
 // WARN(contract): The recorder keeps the first render's callbacks, so they may only call state setters and refs.
 export const useDictation = ({
   onFailed,
+  onStarted,
   onText,
 }: {
   onFailed: (notice: ComposerNotice) => void
+  onStarted: () => void
   onText: (text: string) => void
 }) => {
   const [isRecording, setIsRecording] = useState(false)
@@ -117,8 +119,9 @@ export const useDictation = ({
     isRecording,
     isTranscribing: transcribe.isPending,
     toggle: (via: 'button' | 'keyboard') =>
-      recorder.toggle(() =>
+      recorder.toggle(() => {
+        onStarted()
         posthog.capture('ai_chat_dictation_started', { via })
-      ),
+      }),
   }
 }
