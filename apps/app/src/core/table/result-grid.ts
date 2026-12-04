@@ -1,3 +1,5 @@
+import { jsonText } from '@tamery/shared/value-text'
+
 import type { ResultSet } from '~/core/queries/connection/custom'
 
 export const uniqueColumns = (columns: string[]) => {
@@ -18,7 +20,7 @@ export const resultGrid = (set: ResultSet | null, needle: string) => {
     columns,
     rows: needle
       ? records.filter((row) =>
-          JSON.stringify(Object.values(row)).toLowerCase().includes(needle)
+          jsonText(Object.values(row)).toLowerCase().includes(needle)
         )
       : records,
   }

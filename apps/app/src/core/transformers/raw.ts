@@ -1,4 +1,4 @@
-import { hexToBytes } from '@tamery/shared/value-text'
+import { hexToBytes, jsonText, parseJson } from '@tamery/shared/value-text'
 import { Result } from 'effect'
 
 import { getValueForEditor } from '~/core/connection/utils'
@@ -100,11 +100,11 @@ export const createUuidTransformer = (): ValueTransformer<unknown> => ({
 export const createJsonTransformer = (): ValueTransformer<unknown> => ({
   // WARN(engine): Drivers parse json, so a string scalar arrives bare and must get its quotes back.
   ...createRawTransformer((value) =>
-    value === null || value === undefined ? '' : JSON.stringify(value, null, 2)
+    value === null || value === undefined ? '' : jsonText(value, 2)
   ),
   toConnection: {
     fromRaw: (raw) =>
-      Result.try(() => JSON.parse(raw)).pipe(
+      Result.try(() => parseJson(raw)).pipe(
         Result.getOrThrowWith(() => new Error('Invalid JSON'))
       ),
     fromUI: (value) => value,

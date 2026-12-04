@@ -5,7 +5,11 @@ import { ORPCError, os, RPCSerializer } from '@orpc/server'
 import { RPCHandler } from '@orpc/server/fetch'
 import { ERROR_STATUS, toORPCError } from '@tamery/api/orpc/errors'
 import { DriverErrorSchema } from '@tamery/connection/errors/errors'
-import { legacyQueryPayloads } from '@tamery/query-proxy/rpcs'
+import {
+  legacyQueryPayloads,
+  legacyQueryResult,
+  legacyRows,
+} from '@tamery/query-proxy/rpcs'
 import { base64ToBytes, bytesToBase64 } from '@tamery/shared/base64'
 import {
   CLIENT_IP_HEADER,
@@ -34,6 +38,9 @@ import {
 type Handlers = Layer.Success<typeof proxyHandlers>
 
 type Log = (data: Record<string, unknown>) => void
+
+// WARN(cast): Proxy handlers never answer with a `Deferred`, which the type of `accessHandler` allows.
+type QueryResult = Parameters<typeof legacyQueryResult>[0]
 
 export const legacyCall = {
   client: new Rpc.ServerClient(0),
@@ -101,6 +108,7 @@ const dialectProcedures = (dialect: Dialect) => {
     }) {
       const handler = yield* ProxyRpcs.accessHandler('ExecuteQuery')
       return yield* handler(input, legacyCall).pipe(
+        Effect.map((output) => legacyQueryResult(output as QueryResult)),
         Effect.mapError(toLegacyError)
       )
     }),
@@ -111,6 +119,7 @@ const dialectProcedures = (dialect: Dialect) => {
           'ExecuteTransactionQuery'
         )
         return yield* handler(input, legacyCall).pipe(
+          Effect.map((output) => legacyQueryResult(output as QueryResult)),
           Effect.mapError(toLegacyError)
         )
       }),
@@ -178,6 +187,10 @@ const legacyRouter = {
       .effect(function* rows({ input }) {
         const handler = yield* ProxyRpcs.accessHandler('GetShareRows')
         return yield* handler(input, legacyCall).pipe(
+          Effect.map((output) => {
+            const share = output as typeof GetShareRows.successSchema.Type
+            return { ...share, rows: legacyRows(share.rows) }
+          }),
           Effect.mapError(toLegacyError)
         )
       }),

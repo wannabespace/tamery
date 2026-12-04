@@ -1,6 +1,6 @@
 import { Dialect } from '@tamery/shared/enums/connection-type'
 import { OutputValues } from '@tamery/shared/rpc'
-import { Effect, Schema, Struct, Tuple } from 'effect'
+import { Effect, pipe, Record, Schema, Struct, Tuple } from 'effect'
 import { Rpc, RpcGroup } from 'effect/rpc'
 
 import { DriverFailed } from './errors'
@@ -113,6 +113,33 @@ export const makeQueryRpcs = <Error extends Schema.Top>(error: Error) => {
     RollbackTransaction.setError(errors)
   )
 }
+
+const roundBigints = (value: unknown): unknown => {
+  if (typeof value === 'bigint') {
+    return Number(value)
+  }
+  if (Array.isArray(value)) {
+    return value.map(roundBigints)
+  }
+  return typeof value === 'object' &&
+    value !== null &&
+    Object.getPrototypeOf(value) === Object.prototype
+    ? pipe(value as Record<string, unknown>, Record.map(roundBigints))
+    : value
+}
+
+/** WARN(contract): Old apps throw on a bigint inside a cell (`parseJson` keeps big json integers), where they got the rounded number. */
+export const legacyRows = (rows: readonly (readonly unknown[])[]) =>
+  rows.map((row) =>
+    row.map((cell) => (typeof cell === 'object' ? roundBigints(cell) : cell))
+  )
+
+export const legacyQueryResult = (
+  output: typeof QueryExecuteResult.Type
+): typeof QueryExecuteResult.Type => ({
+  ...output,
+  result: output.result.map((set) => ({ ...set, rows: legacyRows(set.rows) })),
+})
 
 /** WARN(contract): Old clients name the dialect in the path, never the payload, and call each rpc by its old method name. */
 export const legacyQueryPayloads = (dialect: Dialect) => {

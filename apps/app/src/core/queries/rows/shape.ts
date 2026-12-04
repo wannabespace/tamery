@@ -5,6 +5,7 @@ import type { SqlDialect } from '@tamery/shared/enums/connection-type'
 import { Dialect } from '@tamery/shared/enums/connection-type'
 import { likeToRegex, toMongoPipeline } from '@tamery/shared/filters'
 import type { ActiveFilter } from '@tamery/shared/filters'
+import { jsonText } from '@tamery/shared/value-text'
 import type { Expression, ExpressionBuilder, SqlBool } from 'kysely'
 import { sql } from 'kysely'
 
@@ -52,9 +53,7 @@ const bindJsonAsText = (dialect: Dialect): BindValue => {
       return sql`default`
     }
     // WARN(engine): Drafts hold parsed json: bound as is, an array becomes a SQL array and a string invalid json.
-    return value !== null && json.test(columnType)
-      ? JSON.stringify(value)
-      : value
+    return value !== null && json.test(columnType) ? jsonText(value) : value
   }
 }
 
@@ -72,7 +71,7 @@ const clickhouseBind =
     }
     // WARN(engine): No string casts to a ClickHouse Map or Tuple.
     if (clickhouseJsonColumnType.test(columnType)) {
-      return parseJson(columnType, `{"v":${JSON.stringify(value)}}`)
+      return parseJson(columnType, `{"v":${jsonText(value)}}`)
     }
     return clickhouseBindValue(columnType, value)
   }
@@ -93,7 +92,7 @@ export const bindValue: Record<Dialect, BindValue> = {
     }
     // WARN(engine): Text casts to a list or struct but not to a map.
     return value !== null && duckdbJsonColumnType.test(columnType)
-      ? sql`CAST(CAST(${JSON.stringify(value)} AS JSON) AS ${sql.raw(columnType)})`
+      ? sql`CAST(CAST(${jsonText(value)} AS JSON) AS ${sql.raw(columnType)})`
       : value
   },
   mongodb: toWire,
