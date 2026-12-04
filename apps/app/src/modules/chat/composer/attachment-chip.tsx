@@ -1,6 +1,7 @@
 import { Cancel01Icon, Pdf01Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { parseAttachmentRef } from '@tamery/shared/attachments'
+import { base64ToBytes } from '@tamery/shared/base64'
 import { fileSize } from '@tamery/shared/files'
 import {
   Attachment,
@@ -23,8 +24,8 @@ import { useInView } from 'motion/react'
 import type { RefObject } from 'react'
 import { useRef, useState } from 'react'
 
-import { orpc } from '~/lib/orpc'
 import { posthog } from '~/lib/posthog'
+import { rpc } from '~/lib/rpc'
 
 const FETCH_STATE = {
   error: 'error',
@@ -43,8 +44,11 @@ const useFile = (url: string, chip: RefObject<HTMLDivElement | null>) => {
     queryFn:
       ref && isInView
         ? async () => {
-            const blob = await orpc.ai.attachment.call(ref)
-            return { size: blob.size, url: URL.createObjectURL(blob) }
+            const bytes = base64ToBytes(await rpc.GetChatAttachment.call(ref))
+            return {
+              size: bytes.length,
+              url: URL.createObjectURL(new Blob([bytes])),
+            }
           }
         : skipToken,
     queryKey: ['chat-attachment', ref],

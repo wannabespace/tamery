@@ -14,9 +14,9 @@ import { resourceEnumsQueryOptions } from '~/core/queries/enums/list'
 import { schemaNotes } from '~/core/schema-notes/notes'
 import { checkOrUpgrade, usePermissions } from '~/core/user/permissions'
 import { usageQueryOptions } from '~/core/user/usage'
-import { orpc } from '~/lib/orpc'
 import { posthog } from '~/lib/posthog'
 import { queryClient } from '~/lib/query-client'
+import { rpc } from '~/lib/rpc'
 import { runtime } from '~/lib/runtime'
 import { useIsOnline } from '~/store'
 import { plural } from '~/utils/plural'
@@ -30,7 +30,7 @@ const SUMMARY_VISIBLE_MS = 6000
 const summarize = (
   filters: { column: string }[],
   orderBy: Record<string, 'ASC' | 'DESC'>,
-  ignored: string[]
+  ignored: readonly string[]
 ) => {
   const sorts = Object.entries(orderBy).map(
     ([column, direction]) => `${column} ${direction.toLowerCase()}`
@@ -101,7 +101,7 @@ export const useFilterAi = ({
       sent: Pick<ReturnType<typeof store.get>, 'filters' | 'orderBy'>
     }) => {
       requestRef.current = new AbortController()
-      return orpc.ai.filters.call(
+      return rpc.GenerateFilters.call(
         {
           context: await runtime.runPromise(
             schemaNotes.inContext(context, connectionResource.id)
@@ -124,7 +124,9 @@ export const useFilterAi = ({
       const offered = offeredFilters(dialect).flatMap((group) => group.filters)
       const filters = data.filters.flatMap(({ column, operator, values }) => {
         const ref = offered.find((filter) => filter.operator === operator)
-        return ref && known.has(column) ? [{ column, ref, values }] : []
+        return ref && known.has(column)
+          ? [{ column, ref, values: [...values] }]
+          : []
       })
       const orderBy = Object.fromEntries(
         Object.entries(data.orderBy).filter(([column]) => known.has(column))

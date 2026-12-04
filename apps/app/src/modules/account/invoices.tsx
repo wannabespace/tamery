@@ -14,12 +14,12 @@ import {
 import { useQuery } from '@tanstack/react-query'
 import { format } from 'date-fns'
 
-import { orpc } from '~/lib/orpc'
+import { rpc } from '~/lib/rpc'
 
 import { formatDollars } from './format-dollars'
 
 export const Invoices = () => {
-  const { data: invoices = [] } = useQuery(orpc.account.invoices.queryOptions())
+  const { data: invoices = [] } = useQuery(rpc.ListInvoices.queryOptions())
 
   if (invoices.length === 0) {
     return null

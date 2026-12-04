@@ -1,9 +1,11 @@
-import type { ORPCOutputs } from '~/lib/orpc'
-import { orpc } from '~/lib/orpc'
+import type { ListShares } from '@tamery/api/modules/shares/rpcs/list-shares'
+import type { Rpc } from 'effect/rpc'
 
-export type Share = ORPCOutputs['shares']['list'][number]
+import { rpc } from '~/lib/rpc'
 
-export const sharesQueryOptions = orpc.shares.list.queryOptions({
+export type Share = Rpc.Success<typeof ListShares>[number]
+
+export const sharesQueryOptions = rpc.ListShares.queryOptions({
   networkMode: 'online',
   staleTime: 0,
   throwOnError: false,

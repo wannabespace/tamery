@@ -27,9 +27,9 @@ Each item, and every `WARN(security)` comment, is a review blocker. AI and chat:
 - A connection runs where its user chose (**Runs on**, per user); no member routes through another's machine. **Turn off** is checked in main, so no renderer call starts it.
 - **A device, not a proxy**: queries carry ids, never a string, resolved with the machine's own sign-in. Pairing refuses another account and needs approval at the machine.
 - Machine and CLI commands are separate processes: state is one file per entry, re-read on every call; a `machine-requests/` answer is created once, so the first stands.
-- A server copy that opens a SQLite file, names a driver-read file, uses machine credentials or tunnels via SSH fails `UNCONFIRMED` unless the local copy matches it beyond database and secrets (`connectionSecrets.isSameServer`); CLI commands saving or running such a string ask at the terminal and refuse from a pipe. A string runs only under its own dialect's executor; SQLite cannot `ATTACH` a file.
+- A server copy that opens a SQLite file, names a driver-read file, uses machine credentials or tunnels via SSH fails `Unconfirmed` unless the local copy matches it beyond database and secrets (`connectionSecrets.isSameServer`); CLI commands saving or running such a string ask at the terminal and refuse from a pipe. A string runs only under its own dialect's executor; SQLite cannot `ATTACH` a file.
 - `apps/cli/src/machine/confinement.ts` binds even a paired browser; it compares real paths, so a symlinked home still matches.
-- A local copy is kept only for a connection `connections.resolve` confirms; the offline fallback trusts it, but never past an `UNAUTHORIZED`.
+- A local copy is kept only for a connection `connections.resolve` confirms; the offline fallback trusts it, but never past an `Unauthorized`.
 - A found database's password never reaches the browser: desktop releases it only via `unlock` for a string `find` returned, a machine never, and only for a loopback host without SSH.
 
 ## Machine (app side)
@@ -37,11 +37,11 @@ Each item, and every `WARN(security)` comment, is a review blocker. AI and chat:
 - One pairing per machine, removed only by `clearMachinePairing`; disconnect, removal and sign-out go through `machine.unpair`, which revokes the secret first.
 - **Never contact an unpaired machine** before **Connect** or a **Runs on** pick, never from a synced row or opened connection: no unasked Local Network Access prompt.
 - Pair only with a listed machine whose `hello` `id` matches, at `https://` without userinfo or `http://127.0.0.1`, never `localhost` (may hit `::1`).
-- **A pairing is stored only after Tamery vouches** (`OTHER_ACCOUNT` proves nothing): each side attests a nonce with its own sign-in, kept only if `account.machine.verify` confirms the same user for the same machine URL. Before that only label, user id and nonces reach the machine.
-- **The machine proves itself before any secret leaves**: every paired call needs a fresh `hello` proof. Requests omit credentials, refuse redirects, never carry the account bearer. A machine below `MACHINE_PROTOCOL` is refused every call until it updates; bump it with any machine router change an older machine cannot serve. The update command comes from `MACHINE_INSTALL_COMMANDS`, never the machine.
+- **A pairing is stored only after Tamery vouches** (`OtherAccount` proves nothing): each side attests a nonce with its own sign-in, kept only if `account.machine.verify` confirms the same user for the same machine URL. Before that only label, user id and nonces reach the machine.
+- **The machine proves itself before any secret leaves**: every paired call needs a fresh `hello` proof. Requests omit credentials, refuse redirects, never carry the account bearer. A machine below `MACHINE_PROTOCOL` is refused every call until it updates; bump it with any machine RPC change an older machine cannot serve. The update command comes from `MACHINE_INSTALL_COMMANDS`, never the machine.
 - `writeRunsOn` never drops the other app's choice. **Runs on** writes its row in its own `mutateOffline` after the save (a refusal never undoes it) and offers only listed machines: a pairing is a credential, never a route.
 - Never fall back: an unreachable target fails the call; a run, and a transaction (`transport.pinned`), keeps its starting target. A draft runs nowhere when **Runs on** names a machine.
-- Answer `NEEDS_SECRETS` (one retry) only from a complete non-**Full** string. Send a **Full** string only on save or **Allow** (`UNCONFIRMED`): it may be another member's edit.
+- Answer `NeedsSecrets` (one retry) only from a complete non-**Full** string. Send a **Full** string only on save or **Allow** (`Unconfirmed`): it may be another member's edit.
 
 ## Desktop
 

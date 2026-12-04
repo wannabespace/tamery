@@ -6,16 +6,14 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
 
 import { authClient } from '~/lib/auth'
-import { orpc } from '~/lib/orpc'
+import { rpc } from '~/lib/rpc'
 import { handleError } from '~/utils/error'
 
 import { ConfirmAction } from './confirm-action'
 import { SessionRow } from './session-row'
 
 export const Sessions = () => {
-  const { data: sessions, refetch } = useQuery(
-    orpc.account.sessions.queryOptions()
-  )
+  const { data: sessions, refetch } = useQuery(rpc.ListSessions.queryOptions())
   const { mutate: revokeOthers, isPending } = useMutation({
     meta: { event: 'other_sessions_revoked' },
     mutationFn: () =>

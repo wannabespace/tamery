@@ -11,7 +11,7 @@ import { createStore } from 'seitu'
 import { agentDatabase } from '~/core/agent/database'
 import { getCollections } from '~/core/collections'
 import { failureMessage, untilAborted } from '~/lib/abort'
-import { api } from '~/lib/api'
+import { ApiClient } from '~/lib/api'
 import { posthog } from '~/lib/posthog'
 import {
   recordRefusal,
@@ -175,10 +175,9 @@ const getReadOutput = Effect.fn(function* getReadOutput(
       )
     }
     case 'web_search': {
-      return yield* api.ai.webSearch(
-        { chatId: chat.id, query: toolCall.input.query },
-        { context: { silent: true }, signal }
-      )
+      return yield* Effect.andThen(ApiClient, (api) =>
+        api.SearchWeb({ chatId: chat.id, query: toolCall.input.query })
+      ).pipe(Effect.raceFirst(untilAborted(signal)))
     }
     default: {
       return toolCall satisfies never

@@ -10,7 +10,6 @@ import type {
   ConnectionType,
   Dialect,
 } from '@tamery/shared/enums/connection-type'
-import { hasErrorCode } from '@tamery/shared/orpc-error'
 import { noop, toError } from '@tamery/shared/utils'
 import {
   CASE_INSENSITIVE,
@@ -19,7 +18,7 @@ import {
   findTableWithSchema,
 } from '@tamery/sql'
 import { matchQuery } from '@tanstack/react-query'
-import { Effect } from 'effect'
+import { Effect, Predicate } from 'effect'
 import type { editor } from 'monaco-editor'
 import { createStore } from 'seitu'
 import { toast } from 'sonner'
@@ -30,7 +29,7 @@ import { resourceTableColumnsQueryOptions } from '~/core/queries/tables/columns'
 import { resourceTablesAndSchemasQueryOptions } from '~/core/queries/tables/list'
 import { schemaNotes } from '~/core/schema-notes/notes'
 import { isCompletionLimitReached, usageQueryOptions } from '~/core/user/usage'
-import { api } from '~/lib/api'
+import { ApiClient } from '~/lib/api'
 import { queryClient } from '~/lib/query-client'
 import { runtime } from '~/lib/runtime'
 import { appStore } from '~/store'
@@ -121,15 +120,14 @@ const querySourceFor = (
       runtime.runPromise(
         schemaNotes.inContext(input.context, connectionResource.id).pipe(
           Effect.andThen((context) =>
-            api.ai.completeQuery(
-              { ...input, context, type: connectionType },
-              { context: { silent: true }, signal }
+            Effect.andThen(ApiClient, (api) =>
+              api.CompleteQuery({ ...input, context, type: connectionType })
             )
           ),
           Effect.tapError((failure) => {
             if (
-              !hasErrorCode(failure, 'AI_BUDGET_SPENT') &&
-              !hasErrorCode(failure, 'TOO_MANY_REQUESTS')
+              !Predicate.isTagged(failure, 'AiBudgetSpent') &&
+              !Predicate.isTagged(failure, 'TooManyRequests')
             ) {
               return Effect.void
             }

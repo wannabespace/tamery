@@ -20,7 +20,7 @@ import { z } from 'zod'
 
 import { refreshMcpServers } from '~/core/user/mcp-servers'
 import { whenValid } from '~/lib/form'
-import { orpc } from '~/lib/orpc'
+import { rpc } from '~/lib/rpc'
 
 const FORM_ID = 'mcp-server-form'
 
@@ -105,7 +105,7 @@ const addServer = async (draft: Draft) => {
       id: await electron.mcpServers.add({ name, url }),
     }
   }
-  return orpc.account.mcpServers.add.call({
+  return rpc.AddMcpServer.call({
     headers: parseHeaders(draft.headers),
     name,
     url,

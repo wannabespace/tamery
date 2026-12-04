@@ -7,8 +7,8 @@ import { useMutation } from '@tanstack/react-query'
 
 import type { McpServer } from '~/core/user/mcp-servers'
 import { refreshMcpServers } from '~/core/user/mcp-servers'
-import { orpc } from '~/lib/orpc'
 import { posthog } from '~/lib/posthog'
+import { rpc } from '~/lib/rpc'
 import { plural } from '~/utils/plural'
 
 const getDescription = (
@@ -56,12 +56,13 @@ export const McpServerRow = ({
     mutationFn: async (enabled: boolean) => {
       await (server.local
         ? window.electron?.mcpServers.setEnabled({ enabled, id: server.id })
-        : orpc.account.mcpServers.setEnabled.call({ enabled, id: server.id }))
+        : rpc.SetMcpServerEnabled.call({ enabled, id: server.id }))
     },
+    mutationKey: rpc.SetMcpServerEnabled.key(),
     onSuccess: refreshMcpServers,
   })
   const connect = useMutation({
-    ...orpc.account.mcpServers.connect.mutationOptions(),
+    ...rpc.ConnectMcpServer.mutationOptions(),
     meta: { event: 'mcp_server_reconnected' },
     onSuccess: async (result) => {
       await refreshMcpServers()

@@ -17,8 +17,8 @@ import { cn } from '@tamery/ui/lib/utils'
 import { format } from 'date-fns'
 import { useState } from 'react'
 
-import { orpc } from '~/lib/orpc'
 import { posthog } from '~/lib/posthog'
+import { rpc } from '~/lib/rpc'
 import { formatDuration } from '~/utils/duration'
 
 import { MESSAGE_ACTIONS_CLASS } from './message-actions'
@@ -47,9 +47,9 @@ export const AnswerActions = ({
     const next = pressed === rating ? null : pressed
     setRating(next)
     posthog.capture('ai_chat_answer_rated', { model, rating: next ?? 'none' })
-    orpc.chatsMessages.update
-      .call({ id: message.id, rating: next }, { context: { silent: true } })
-      .catch(() => setRating(rating))
+    rpc.RateChatMessage.call({ id: message.id, rating: next }).catch(() =>
+      setRating(rating)
+    )
   }
 
   return (

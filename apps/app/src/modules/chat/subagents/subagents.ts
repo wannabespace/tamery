@@ -5,7 +5,7 @@ import type { ChatTools } from '@tamery/ai/tools'
 import { Deferred, Effect, Exit } from 'effect'
 import { v7 } from 'uuid'
 
-import { api } from '~/lib/api'
+import { ApiClient } from '~/lib/api'
 import { posthog } from '~/lib/posthog'
 import { runtime } from '~/lib/runtime'
 
@@ -132,7 +132,9 @@ export const spawnSubagent = Effect.fn(function* spawnSubagent({
   const stopChild = () => {
     chatToolRuns.stop(chatId)
     void child.stop()
-    void Effect.runPromise(api.ai.abortStream({ chatId }))
+    void runtime.runPromise(
+      Effect.andThen(ApiClient, (api) => api.AbortChatStream({ chatId }))
+    )
   }
   const abort = () => {
     stopChild()

@@ -26,13 +26,11 @@ mock.module('../stores', () => ({
 mock.module('../tools/chat-tools', () => ({
   chatToolRuns: { stop: (chatId: string) => stopped.push(`tools:${chatId}`) },
 }))
-mock.module('~/lib/orpc', () => ({
-  orpc: {
-    ai: {
-      abortStream: {
-        call: ({ chatId }: { chatId: string }) =>
-          stopped.push(`stream:${chatId}`),
-      },
+mock.module('~/lib/rpc', () => ({
+  rpc: {
+    AbortChatStream: {
+      call: ({ chatId }: { chatId: string }) =>
+        stopped.push(`stream:${chatId}`),
     },
   },
 }))

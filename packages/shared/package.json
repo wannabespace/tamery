@@ -10,8 +10,6 @@
     "@better-auth/passkey": "catalog:",
     "@hackylabs/deep-redact": "catalog:",
     "@noble/hashes": "catalog:",
-    "@orpc/client": "catalog:",
-    "@orpc/contract": "catalog:",
     "@simplewebauthn/browser": "catalog:",
     "@tamery/configs": "workspace:*",
     "d3-dsv": "catalog:",

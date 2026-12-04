@@ -16,7 +16,7 @@ import { Form, useAppForm } from '@tamery/ui/components/tanstack-form'
 import { useMutation } from '@tanstack/react-query'
 import { z } from 'zod'
 
-import { orpc } from '~/lib/orpc'
+import { rpc } from '~/lib/rpc'
 
 import { refreshAi } from './refresh-ai'
 
@@ -55,10 +55,8 @@ export const AiKeyForm = ({
   const isEndpoint = kind === 'endpoint'
   const name = isEndpoint ? CUSTOM_ENDPOINT : AI_KEY_PROVIDERS[kind]
   const { error, isPending, mutate } = useMutation({
-    ...orpc.account.aiProviders.add.mutationOptions({
-      context: { silent: true },
-    }),
-    meta: { event: 'ai_provider_added', properties: { kind } },
+    ...rpc.AddAiProvider.mutationOptions(),
+    meta: { event: 'ai_provider_added', properties: { kind }, silent: true },
     onSuccess: refreshAi,
   })
   const schema = isEndpoint ? schemas.endpoint : schemas.key

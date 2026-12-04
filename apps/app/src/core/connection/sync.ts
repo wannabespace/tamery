@@ -8,7 +8,7 @@ import { persistedCollectionOptions } from '@tanstack/browser-db-sqlite-persiste
 import { createCollection } from '@tanstack/react-db'
 import { Effect, Redacted, Stream } from 'effect'
 
-import { api, eventStream } from '~/lib/api'
+import { ApiClient } from '~/lib/api'
 import { persistence } from '~/lib/database'
 import type { BaseTable } from '~/lib/sync'
 import { PERSISTED_SCHEMA_VERSION, syncCollectionOptions } from '~/lib/sync'
@@ -62,7 +62,9 @@ export const createConnectionsCollection = (
   return createCollection(
     persistedCollectionOptions({
       ...syncCollectionOptions<Connection>({
-        events: eventStream(api.connections.events()).pipe(
+        events: Stream.unwrap(
+          ApiClient.pipe(Effect.map((api) => api.ConnectionEvents()))
+        ).pipe(
           Stream.tap((message) =>
             Effect.sync(() => {
               if (message.type === 'delete') {
@@ -75,20 +77,28 @@ export const createConnectionsCollection = (
         id: 'connections',
         mutations: {
           delete: (id) =>
-            api.connections
-              .remove({ id })
-              .pipe(Effect.tap(() => Effect.sync(() => forgetString(id)))),
+            Effect.andThen(ApiClient, (api) =>
+              api.RemoveConnection({ id })
+            ).pipe(Effect.tap(() => Effect.sync(() => forgetString(id)))),
           insert: (value) =>
             prepareConnectionToCloud(strings, value).pipe(
-              Effect.andThen((connection) => api.connections.create(connection))
+              Effect.andThen((connection) =>
+                Effect.andThen(ApiClient, (api) =>
+                  api.CreateConnection(connection)
+                )
+              )
             ),
           update: (_id, _changes, row) =>
             prepareConnectionToCloud(strings, row).pipe(
-              Effect.andThen((connection) => api.connections.update(connection))
+              Effect.andThen((connection) =>
+                Effect.andThen(ApiClient, (api) =>
+                  api.UpdateConnection(connection)
+                )
+              )
             ),
         },
         sync: (rows) =>
-          api.connections.sync(rows).pipe(
+          Effect.andThen(ApiClient, (api) => api.SyncConnections(rows)).pipe(
             Effect.tap((messages) =>
               Effect.sync(() => {
                 for (const message of messages) {
@@ -110,14 +120,23 @@ export const createConnectionsResourcesCollection = () =>
   createCollection(
     persistedCollectionOptions({
       ...syncCollectionOptions<ConnectionResource>({
-        events: eventStream(api.connectionsResources.events()),
+        events: Stream.unwrap(
+          ApiClient.pipe(Effect.map((api) => api.ConnectionResourceEvents()))
+        ),
         getKey: (item) => item.id,
         id: 'connections-resources',
         mutations: {
-          delete: (id) => api.connectionsResources.remove({ id }),
-          insert: (value) => api.connectionsResources.create(value),
+          delete: (id) =>
+            Effect.andThen(ApiClient, (api) =>
+              api.RemoveConnectionResource({ id })
+            ),
+          insert: (value) =>
+            Effect.andThen(ApiClient, (api) =>
+              api.CreateConnectionResource(value)
+            ),
         },
-        sync: (rows) => api.connectionsResources.sync(rows),
+        sync: (rows) =>
+          Effect.andThen(ApiClient, (api) => api.SyncConnectionResources(rows)),
       }),
       persistence,
       schemaVersion: PERSISTED_SCHEMA_VERSION,

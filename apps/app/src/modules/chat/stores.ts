@@ -74,7 +74,7 @@ export const chatProviderPinsValue = createWebStorageValue({
 })
 
 export const getPinnedProvider = <P extends { id: string }>(
-  providers: P[],
+  providers: readonly P[],
   chatId: string,
   pins = chatProviderPinsValue.get()
 ) => providers.find(({ id }) => id === pins[chatId])

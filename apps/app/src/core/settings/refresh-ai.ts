@@ -1,13 +1,13 @@
-import { orpc } from '~/lib/orpc'
 import { queryClient } from '~/lib/query-client'
+import { rpc } from '~/lib/rpc'
 
 export const AI_PROVIDERS_SCOPE = { id: 'ai-providers' }
 
 export const refreshAi = () =>
   Promise.all([
     queryClient.invalidateQueries({
-      queryKey: orpc.account.aiProviders.key(),
+      queryKey: rpc.ListAiProviders.key(),
     }),
-    queryClient.invalidateQueries({ queryKey: orpc.ai.models.key() }),
-    queryClient.invalidateQueries({ queryKey: orpc.usage.key() }),
+    queryClient.invalidateQueries({ queryKey: rpc.ListChatModels.key() }),
+    queryClient.invalidateQueries({ queryKey: rpc.GetUsage.key() }),
   ])

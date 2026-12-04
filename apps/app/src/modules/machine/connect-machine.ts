@@ -2,7 +2,6 @@ import { challenge } from '@tamery/shared/challenge'
 import type { MachineId } from '@tamery/shared/machine'
 import { machineKey } from '@tamery/shared/machine'
 import { mutationOptions } from '@tanstack/react-query'
-import { Effect } from 'effect'
 import { toast } from 'sonner'
 
 import { getCollections } from '~/core/collections'
@@ -10,12 +9,16 @@ import { machine } from '~/core/runtime/machine/machine'
 import type { RunsOn } from '~/core/runtime/machine/pairing'
 import { getMachineRouteById } from '~/core/runtime/machine/pairing'
 import { queryClient } from '~/lib/query-client'
+import { runtime } from '~/lib/runtime'
 
-export const connectMachineMutation = (machineId: MachineId, urls: string[]) =>
+export const connectMachineMutation = (
+  machineId: MachineId,
+  urls: readonly string[]
+) =>
   mutationOptions({
     meta: { event: 'machine_paired' },
     mutationFn: (browserNonce: string) =>
-      Effect.runPromise(machine.pair({ browserNonce, machineId, urls })),
+      runtime.runPromise(machine.pair({ browserNonce, machineId, urls })),
     mutationKey: ['connect-machine', machineId],
   })
 

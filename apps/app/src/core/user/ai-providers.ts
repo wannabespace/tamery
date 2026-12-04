@@ -1,24 +1,24 @@
 import { servesModel } from '@tamery/ai/models/settings'
-import { hasErrorCode } from '@tamery/shared/orpc-error'
+import type { ListAiProviders } from '@tamery/api/modules/ai/rpcs/list-ai-providers'
 import { useQuery } from '@tanstack/react-query'
+import { Predicate } from 'effect'
+import type { Rpc } from 'effect/rpc'
 
 import { useIsSignedIn } from '~/lib/auth'
-import type { ORPCOutputs } from '~/lib/orpc'
-import { orpc } from '~/lib/orpc'
+import { rpc } from '~/lib/rpc'
 
-export type AiProvider = ORPCOutputs['account']['aiProviders']['list'][number]
+export type AiProvider = Rpc.Success<typeof ListAiProviders>[number]
 
-export const aiProvidersQueryOptions =
-  orpc.account.aiProviders.list.queryOptions()
+export const aiProvidersQueryOptions = rpc.ListAiProviders.queryOptions()
 
-export const hasOwnAiProvider = (providers: AiProvider[]) =>
+export const hasOwnAiProvider = (providers: readonly AiProvider[]) =>
   providers.some(({ enabled, kind }) => enabled && kind !== 'tamery')
 
 export type ChatBlock = 'needs-plan' | 'off' | 'spent'
 
 /** WARN(contract): The list's Tamery status is the server's answer to whether credits pay now, so a null one on Tamery means it can answer. */
 export const getChatWriters = (
-  providers: AiProvider[],
+  providers: readonly AiProvider[],
   localAgentIds: readonly string[] | null
 ) =>
   providers.filter((provider) => {
@@ -36,7 +36,7 @@ export const getChatWriters = (
 
 /** WARN(contract): A pin stays a choice while it is off, out of credits or alone, so the chat always shows it and a way back to Automatic. */
 export const getProviderChoices = (
-  providers: AiProvider[],
+  providers: readonly AiProvider[],
   model: { provider: string },
   localAgentIds: readonly string[] | null,
   pinned: AiProvider | undefined
@@ -50,7 +50,7 @@ export const getProviderChoices = (
   return pinned || choices.length > 1 ? choices : []
 }
 
-export const getChatBlock = (providers: AiProvider[]): ChatBlock => {
+export const getChatBlock = (providers: readonly AiProvider[]): ChatBlock => {
   const tamery = providers.find(({ kind }) => kind === 'tamery')
   if (tamery?.status === 'needs-plan') {
     return 'needs-plan'
@@ -58,11 +58,11 @@ export const getChatBlock = (providers: AiProvider[]): ChatBlock => {
   return tamery?.enabled && tamery.status === 'limited' ? 'spent' : 'off'
 }
 
-// WARN(contract): Every chat procedure checks only `ai.chat.use`, so a chat's FORBIDDEN means no plan and no provider of the user's own.
+// WARN(contract): Every chat procedure checks only `ai.chat.use`, so a chat's MissingPermission means no plan and no provider of the user's own.
 export const isChatBlockError = (error: unknown) =>
-  hasErrorCode(error, 'AI_BUDGET_SPENT') ||
-  hasErrorCode(error, 'NO_AI_PROVIDER') ||
-  hasErrorCode(error, 'FORBIDDEN')
+  Predicate.isTagged(error, 'AiBudgetSpent') ||
+  Predicate.isTagged(error, 'NoAiProvider') ||
+  Predicate.isTagged(error, 'MissingPermission')
 
 export const useAiProviders = () => {
   const isSignedIn = useIsSignedIn()

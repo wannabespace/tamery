@@ -9,7 +9,7 @@ import { Cause, Effect, Exit } from 'effect'
 import { sql } from 'kysely'
 
 import type { QueryParams } from '~/core/runtime/query'
-import { api } from '~/lib/api'
+import { ApiClient } from '~/lib/api'
 import { posthog } from '~/lib/posthog'
 
 const WHOLE_PLACEHOLDER = /^(?<quote>['"]?)\{\{safe:[^{}]+\}\}\k<quote>$/u
@@ -34,15 +34,17 @@ export const safeEntries = {
     if (names.length === 0) {
       return []
     }
-    const entries = yield* api.account.safeEntries.values({ names })
+    const entries = yield* Effect.andThen(ApiClient, (api) =>
+      api.GetSafeEntryValues({ names })
+    )
     posthog.capture('safe_entry_used', { entries: names.length })
     return entries
   }),
   /** WARN(security): The only place a value enters the statement, on its way to the driver: what is stored, shown and logged keeps the placeholder. */
-  fill: (statement: string, dialect: Dialect, entries: SafeEntry[]) =>
+  fill: (statement: string, dialect: Dialect, entries: readonly SafeEntry[]) =>
     safeStorage.fill(statement, entries, toLiteral(dialect)),
   /** WARN(security): The driver, its log and its errors see the quoted literal too, so both forms are hidden. */
-  hidden: (dialect: Dialect, entries: SafeEntry[]) =>
+  hidden: (dialect: Dialect, entries: readonly SafeEntry[]) =>
     entries.flatMap((entry) => [
       entry,
       { name: entry.name, value: toLiteral(dialect)(entry.value) },

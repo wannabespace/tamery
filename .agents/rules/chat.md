@@ -3,7 +3,7 @@
 ## Stack
 
 - AI SDK + OpenRouter (Tamery's only provider) + `ai-retry` + `ai-resumable-stream`; not `@tanstack/ai`. `@ai-sdk/anthropic`/`openai`/`google` serve own keys only, pinned to the `@ai-sdk/provider-utils` `ai` resolves (a second copy splits tool types).
-- `@tamery/ai` never imports db, auth or oRPC; those stay in `apps/api`.
+- `@tamery/ai` never imports db, auth or RPC; those stay in `apps/api`.
 - A picked model falls back only to providers running that model, never moving data to a company the user did not choose. Auto never steps a chat down a model tier (cache loss).
 - An output schema has no optional keys (`'key?'` fails JSON Schema); use a required `| null` key.
 
@@ -45,7 +45,7 @@
 - Pass `createAiUsage`'s per-call `telemetry(scope)` to every model call; never a global registration or ambient context.
 - Metered calls run in `usage.metered`, which takes the unit first so parallel calls cannot pass the limit.
 - A change to a model, prompt, input cap, limit or price runs `bun run economics` (`packages/ai`) before and after and reports cost per call and Pro's margin.
-- **Who pays**: a procedure Tamery may pay for runs `paidAiMiddleware`, `aiProviders.payFor` or `usage.metered`. A spent budget answers `AI_BUDGET_SPENT`, never `TOO_MANY_REQUESTS` (weekly limit, busy paid slots). `credits.settle` takes overage in one transaction locked on the account row; debt refuses Tamery-paid AI until credits or next period's included amount cover it.
+- **Who pays**: a procedure Tamery may pay for runs `PaidAi`, `aiProviders.payFor` or `usage.metered`. A spent budget answers `AiBudgetSpent`, never `WeeklyLimitReached` or `PaidCallsBusy`. `credits.settle` takes overage in one transaction locked on the account row; debt refuses Tamery-paid AI until credits or next period's included amount cover it.
 - **Credits**: a payment credits once per intent, for the exact charge; refunds and disputes take back once, even below zero. Auto top-up runs one attempt at a time and turns off on a decline.
 
 ## AI providers

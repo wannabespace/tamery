@@ -11,6 +11,7 @@ import type {
 } from 'kysely'
 
 import { reportConnectionFailure } from '~/core/connection/diagnosis'
+import type { MachineClients } from '~/core/runtime/machine/client'
 import { runtime } from '~/lib/runtime'
 
 import type { DialectOptions, Transport } from './transport'
@@ -44,23 +45,25 @@ export const createDialectProvider = (
       const args = { txId, ...payload, maxRows }
       return t.kind === 'electron'
         ? fromDesktop(() => t.electron.executeTransaction(args))
-        : fromServer(t.proxy.executeTransaction(args))
+        : fromServer(t.proxy.ExecuteTransactionQuery({ ...args, dialect }))
     }
     return t.kind === 'electron'
       ? fromDesktop(() =>
           t.electron.execute({ connectionString, ...payload, maxRows })
         )
-      : fromServer(t.proxy.execute({ ...t.input, ...payload, maxRows }))
+      : fromServer(
+          t.proxy.ExecuteQuery({ ...t.input, ...payload, dialect, maxRows })
+        )
   }
 
   const cancel = (t: Transport, queryId: string) =>
     t.kind === 'electron'
       ? fromDesktop(() => t.electron.cancel({ connectionString, queryId }))
-      : fromServer(t.proxy.cancel({ ...t.input, queryId }))
+      : fromServer(t.proxy.CancelQuery({ ...t.input, dialect, queryId }))
 
   const close = <E>(
     txId: string,
-    end: (t: Transport) => Effect.Effect<void, E>
+    end: (t: Transport) => Effect.Effect<void, E, MachineClients>
   ) => Effect.andThen(pinned(txId), end).pipe(Effect.ensuring(release(txId)))
 
   return {
@@ -71,7 +74,9 @@ export const createDialectProvider = (
             ? fromDesktop(() =>
                 t.electron.beginTransaction({ connectionString, ...settings })
               )
-            : fromServer(t.proxy.beginTransaction({ ...t.input, ...settings }))
+            : fromServer(
+                t.proxy.BeginTransaction({ ...t.input, ...settings, dialect })
+              )
         )
       ),
     cancel,
@@ -79,7 +84,7 @@ export const createDialectProvider = (
       close(params.txId, (t) =>
         t.kind === 'electron'
           ? fromDesktop(() => t.electron.commitTransaction(params))
-          : fromServer(t.proxy.commitTransaction(params))
+          : fromServer(t.proxy.CommitTransaction({ ...params, dialect }))
       ),
     current,
     execute: (payload: QueryPayload) =>
@@ -94,7 +99,7 @@ export const createDialectProvider = (
         transport.open(dialect, options, (t) =>
           t.kind === 'electron'
             ? fromDesktop(() => t.electron.openSession({ connectionString }))
-            : fromServer(t.proxy.openSession(t.input))
+            : fromServer(t.proxy.OpenSession({ ...t.input, dialect }))
         )
       ),
     pinned,
@@ -102,14 +107,14 @@ export const createDialectProvider = (
       close(params.txId, (t) =>
         t.kind === 'electron'
           ? fromDesktop(() => t.electron.rollbackTransaction(params))
-          : fromServer(t.proxy.rollbackTransaction(params))
+          : fromServer(t.proxy.RollbackTransaction({ ...params, dialect }))
       ),
     send,
     transactionStatus: (params: { txId: string }) =>
       Effect.andThen(pinned(params.txId), (t) =>
         t.kind === 'electron'
           ? fromDesktop(() => t.electron.transactionStatus(params))
-          : fromServer(t.proxy.transactionStatus(params))
+          : fromServer(t.proxy.GetTransactionStatus({ ...params, dialect }))
       ).pipe(
         Effect.tap((status) =>
           status === 'ended' ? release(params.txId) : Effect.void

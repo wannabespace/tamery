@@ -1,8 +1,6 @@
-import type { Schema } from '@orpc/contract'
 import type {
   InferRouterInputs,
   InferRouterOutputs,
-  ProcedureDefinition,
   RouterClient,
 } from '@orpc/server'
 
@@ -25,11 +23,10 @@ import { releases } from '~/orpc/modules/release-announcement/releases'
 import * as internal from '~/orpc/modules/shares/internal'
 import * as shares from '~/orpc/modules/shares/shares'
 import * as workspaces from '~/orpc/modules/workspaces/workspaces'
+import * as account from '~/orpc/routers/account'
+import * as ai from '~/orpc/routers/ai'
 
-import * as account from './account'
-import * as ai from './ai'
-
-const routes = {
+export const router = {
   account,
   ai,
   banner,
@@ -52,57 +49,6 @@ const routes = {
   userCount,
   workspaces,
 }
-
-type Mutable<T> = 0 extends 1 & T
-  ? T
-  : T extends
-        | Date
-        | bigint
-        | boolean
-        | number
-        | string
-        | symbol
-        | ((...args: never[]) => unknown)
-        | AsyncIteratorObject<unknown, unknown, unknown>
-    ? T
-    : T extends AsyncIterable<infer A>
-      ? AsyncIteratorObject<Mutable<A>, unknown, unknown> & {
-          return: (
-            value?: unknown
-          ) => Promise<IteratorResult<Mutable<A>, unknown>>
-        }
-      : T extends readonly (infer A)[]
-        ? Mutable<A>[]
-        : T extends object
-          ? { -readonly [K in keyof T]: Mutable<T[K]> }
-          : T
-
-type LegacyOutput<T> = Mutable<
-  Exclude<T, { readonly '~effect/Deferred': unknown }>
->
-
-export type LegacyRouter<T> = T extends {
-  '~orpc': ProcedureDefinition<
-    infer IC,
-    infer CC,
-    infer I,
-    Schema<infer O, infer OO>,
-    infer EM
-  >
-}
-  ? {
-      '~orpc': ProcedureDefinition<
-        IC,
-        CC,
-        I,
-        Schema<LegacyOutput<O>, LegacyOutput<OO>>,
-        EM
-      >
-    }
-  : { [K in keyof T]: LegacyRouter<T[K]> }
-
-// WARN(cast): Only output types change: old clients read Effect handler outputs as the plain mutable values the wire carries.
-export const router = routes as unknown as LegacyRouter<typeof routes>
 
 export type ORPCRouter = RouterClient<typeof router>
 export type RouterOutputs = InferRouterOutputs<typeof router>

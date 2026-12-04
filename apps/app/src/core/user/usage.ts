@@ -1,12 +1,14 @@
-import type { ORPCOutputs } from '~/lib/orpc'
-import { orpc } from '~/lib/orpc'
+import type { GetUsage } from '@tamery/api/modules/billing/rpcs/get-usage'
+import type { Rpc } from 'effect/rpc'
+
+import { rpc } from '~/lib/rpc'
 
 import { permix } from './permissions'
 
-export const usageQueryOptions = orpc.usage.get.queryOptions()
+export const usageQueryOptions = rpc.GetUsage.queryOptions()
 
 export const isCompletionLimitReached = (
-  usage: ORPCOutputs['usage']['get'] | null
+  usage: Rpc.Success<typeof GetUsage> | null
 ) =>
   !!usage?.complete &&
   !permix.check('ai.query.completeUnlimited') &&

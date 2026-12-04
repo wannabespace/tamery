@@ -1,7 +1,7 @@
 import { Effect } from 'effect'
 
 import { getCollections } from '~/core/collections'
-import { api } from '~/lib/api'
+import { ApiClient } from '~/lib/api'
 
 import { workspaceSelection } from './utils'
 
@@ -10,7 +10,9 @@ export const createWorkspace = Effect.fn(function* createWorkspace(
 ) {
   const { workspacesCollection } = getCollections()
 
-  const workspace = yield* api.workspaces.create({ name })
+  const workspace = yield* Effect.andThen(ApiClient, (api) =>
+    api.CreateWorkspace({ name })
+  )
 
   yield* workspacesCollection.utils.awaitChange(
     workspace.id,

@@ -1,12 +1,14 @@
-# oRPC procedures
+# RPC procedures
 
-Placement: `architecture.md` → API modules (a namespace shared by modules keeps its `index.ts` in `orpc/routers/`). Permissions: `architecture.md` → Permissions.
+Effect RPC (`effect/rpc`). Placement: `architecture.md` → API modules. Permissions: `architecture.md` → Permissions.
 
-- After changing a router, run `tsc` in `apps/api` before `check-types` elsewhere: clients check against its emitted `.types`.
-- `create`/`remove` take exactly one item, never `type.or(schema, schema.array())`: the offline outbox sends one row per call.
-- No `.output()` schemas unless one also types something else: the inferred return type is the contract.
-- **Errors are declared** in `.errors({ CODE: { message } })` and thrown as `errors.CODE()`. Clients narrow on `safe()`'s `definedError`, never code strings. A proxied error keeps its type only if the proxy declares it too (spread `@tamery/shared/share`'s maps).
-- API and proxy deploy in parallel: each tolerates the other's previous version.
-- Ids go as one array through `idIn`, never `inArray` (Postgres refuses past 65535 parameters); `syncDiff` diffs in memory.
-- **Work that outlives its response is `BackgroundWork.fork(effect)`**, drained within `DRAIN_LIMIT_MS` (under Cloud Run's 10 s SIGTERM kill); `runInBackground` only where a promise library calls back. Never await a sync publish (a Redis outage hangs the write): `Publisher` runs each one in the background.
-- **A Stripe call under a held lock is bounded** (`STRIPE_UNDER_LOCK`, `LOCK_TIMEOUT`): its transaction runs through `underLock(db, effect)`, whose `LockTimedOut` the caller answers as retryable. Client defaults hold the lock for minutes.
+- Per rpc `rpcs/<rpc>.ts` (payload, `success` inline, `OutputValues` for drivers, `error` own failures) and `handlers/<rpc>.ts`. Shared schemas: `rpcs/schemas.ts`, generic: `rpc/schemas.ts`, never an endpoint. `index.ts` composes.
+- Contracts are bundled by clients: runtime imports only `effect`, client-safe `@tamery/shared/*` and `rpc/` files by relative path; handlers `import type`, never `~/` or `@tamery/db`.
+- After changing a contract, run `tsc` in `apps/api` before `check-types` elsewhere: clients check against its emitted `.types`.
+- The last `.middleware()` wraps the others; `RequestLog` goes last on each group. HTTP status is always 200, so alerts count the `rpc` log line's `status` (`httpApiStatus`).
+- `create`/`remove` take one item: the offline outbox sends one row per call.
+- A wire change raises `RPC_MIN_VERSION`; older 1.x clients get 426 "update required".
+- Request info is read via `httpRequestHeaders`: RPC envelope headers are client-set.
+- Ids go as one array through `idIn`, never `inArray` (Postgres refuses past 65535 parameters).
+- **Work that outlives its response is `BackgroundWork.fork(effect)`**, drained within `DRAIN_LIMIT_MS` (Cloud Run kills at 10 s). Never await a sync publish (a Redis outage hangs the write).
+- **A Stripe call under a held lock is bounded** (`STRIPE_UNDER_LOCK`, `LOCK_TIMEOUT`) through `underLock(db, effect)`; the caller answers `LockTimedOut` as retryable.

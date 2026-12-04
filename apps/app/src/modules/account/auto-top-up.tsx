@@ -1,7 +1,7 @@
 import { Alert02Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
+import type { GetCredits } from '@tamery/api/modules/billing/rpcs/get-credits'
 import { CREDIT_TOP_UP } from '@tamery/shared/credits'
-import { hasErrorCode } from '@tamery/shared/orpc-error'
 import {
   Alert,
   AlertDescription,
@@ -13,17 +13,18 @@ import {
 } from '@tamery/ui/components/custom/settings-group'
 import { Switch } from '@tamery/ui/components/switch'
 import { useMutation } from '@tanstack/react-query'
+import { Predicate } from 'effect'
+import type { Rpc } from 'effect/rpc'
 
-import type { ORPCOutputs } from '~/lib/orpc'
-import { orpc } from '~/lib/orpc'
 import { queryClient } from '~/lib/query-client'
+import { rpc } from '~/lib/rpc'
 
 import { AddCreditsDialog } from './add-credits-dialog'
 import { DollarsField } from './dollars-field'
 
-type Settings = ORPCOutputs['account']['credits']['get']['autoTopUp']
+type Settings = Rpc.Success<typeof GetCredits>['autoTopUp']
 
-const creditsKey = orpc.account.credits.get.queryKey()
+const { queryKey: creditsKey } = rpc.GetCredits.queryOptions()
 const saveKey = ['auto-top-up']
 
 const toDraft = (settings: Settings) => ({
@@ -43,9 +44,7 @@ export const AutoTopUp = ({
   const { error, mutate } = useMutation({
     meta: { event: 'ai_credits_auto_top_up_changed' },
     mutationFn: (change: Partial<typeof saved>) =>
-      orpc.account.credits.setAutoTopUp.call(change, {
-        context: { silent: true },
-      }),
+      rpc.SetAutoTopUp.call(change),
     mutationKey: saveKey,
     // WARN(race): A refetch while a later save waits in the queue would bring back the old value the next save then builds on.
     onSettled: () =>
@@ -93,7 +92,7 @@ export const AutoTopUp = ({
         <Alert variant="error">
           <HugeiconsIcon icon={Alert02Icon} strokeWidth={2} />
           <AlertDescription>{error.message}</AlertDescription>
-          {hasErrorCode(error, 'PRECONDITION_FAILED') && (
+          {Predicate.isTagged(error, 'AutoTopUpNeedsCard') && (
             <AlertFooter>
               <AddCreditsDialog onCheckout={onCheckout} />
             </AlertFooter>

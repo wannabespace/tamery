@@ -2,22 +2,29 @@ import { beforeEach, expect, mock, test } from 'bun:test'
 
 import type { AppUIMessage } from '@tamery/ai/message'
 import { AGENT_SIGNED_OUT_ERROR } from '@tamery/shared/ai-provider'
-import { Effect } from 'effect'
+import { Effect, Layer, ManagedRuntime } from 'effect'
 
 const saved: unknown[] = []
 let saveFails = false
-mock.module('~/lib/api', () => ({
-  api: {
-    chats: {
-      saveAgentTurn: (input: unknown) =>
+mock.module('~/lib/posthog', () => ({ posthog: { capture: () => {} } }))
+mock.module('~/lib/auth', () => ({ bearerToken: { get: () => null } }))
+mock.module('~/utils/error', () => ({ handleUpdateRequired: () => {} }))
+mock.module('~/lib/urls', () => ({
+  apiUrl: 'https://api.test',
+  proxyUrl: 'https://proxy.test',
+}))
+const { ApiClient } = await import('~/lib/api')
+mock.module('~/lib/runtime', () => ({
+  runtime: ManagedRuntime.make(
+    Layer.succeed(ApiClient, {
+      SaveAgentTurn: (input: unknown) =>
         Effect.suspend(() => {
           saved.push(input)
           return saveFails ? Effect.fail(new Error('offline')) : Effect.void
         }),
-    },
-  },
+    } as never)
+  ),
 }))
-mock.module('~/lib/posthog', () => ({ posthog: { capture: () => {} } }))
 const toasts: { action: { onClick: () => unknown } }[] = []
 mock.module('sonner', () => ({
   toast: {
@@ -52,6 +59,7 @@ Object.assign(globalThis, {
   },
 })
 
+const { runtime } = await import('~/lib/runtime')
 const { saveAgentAnswer, sendToAgent } = await import('./agent-transport')
 
 const provider = { agentId: 'claude', id: 'agent-row', name: 'Claude Code' }
@@ -81,7 +89,7 @@ const codexFailed = {
   status: 'invalid',
 } as const
 const send = (fresh = false) =>
-  Effect.runPromise(
+  runtime.runPromise(
     sendToAgent({
       ...turn,
       abortSignal: undefined,
@@ -202,7 +210,7 @@ test('an answer that fails to save says so and saves again on Retry', async () =
     parts: [{ text: 'Done', type: 'text' }],
     role: 'assistant',
   }
-  await Effect.runPromise(
+  await runtime.runPromise(
     saveAgentAnswer({ ...turn, messages: [asked, reply], provider })
   )
   expect(toasts).toHaveLength(1)

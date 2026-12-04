@@ -3,7 +3,7 @@ import { beforeEach, expect, mock, test } from 'bun:test'
 import type { AppUIMessage } from '@tamery/ai/message'
 import { AUTO_MODEL } from '@tamery/ai/models/settings'
 import { noop } from '@tamery/shared/utils'
-import { Effect, Layer, ManagedRuntime } from 'effect'
+import { Effect, Layer, ManagedRuntime, Stream } from 'effect'
 
 Object.assign(globalThis, { window: { electron: {} } })
 const { getPinnedProvider } = await import('../stores')
@@ -77,27 +77,10 @@ mock.module('~/lib/query-client', () => ({
     },
   },
 }))
-const noAnswer = async function* noAnswer() {}
 const streamed: Record<string, unknown>[] = []
 const attached: Record<string, unknown>[] = []
-mock.module('~/lib/orpc', () => ({
-  orpc: {
-    ai: {
-      attachStream: {
-        call: (input: Record<string, unknown>) => {
-          attached.push(input)
-          return Promise.resolve(noAnswer())
-        },
-      },
-      models: { key: () => ['models'] },
-      stream: {
-        call: (input: Record<string, unknown>) => {
-          streamed.push(input)
-          return Promise.resolve(noAnswer())
-        },
-      },
-    },
-  },
+mock.module('~/lib/rpc', () => ({
+  rpc: { ListChatModels: { key: () => ['models'] } },
 }))
 const sentToAgent: {
   failedProviders: unknown[]
@@ -116,24 +99,35 @@ mock.module('../agent/agent-transport', () => ({
   },
 }))
 const failures: unknown[] = []
-mock.module('~/lib/api', () => ({
-  api: {
-    account: {
-      aiProviders: {
-        recordAgentFailure: (input: unknown) =>
-          Effect.sync(() => failures.push(input)),
-      },
-    },
-  },
-}))
 mock.module('../approval/auto-approval', () => ({ autoApprove: () => {} }))
 mock.module('../tools/chat-tools', () => ({
   chatToolRuns: { isStopped: () => false, proceed: noop },
 }))
+mock.module('~/lib/auth', () => ({ bearerToken: { get: () => null } }))
+mock.module('~/utils/error', () => ({ handleUpdateRequired: () => {} }))
+mock.module('~/lib/urls', () => ({
+  apiUrl: 'https://api.test',
+  proxyUrl: 'https://proxy.test',
+}))
+const { ApiClient } = await import('~/lib/api')
 mock.module('~/lib/runtime', () => ({
-  runtime: ManagedRuntime.make(Layer.empty),
+  runtime: ManagedRuntime.make(
+    Layer.succeed(ApiClient, {
+      AttachChatStream: (input: Record<string, unknown>) => {
+        attached.push(input)
+        return Stream.empty
+      },
+      RecordAgentFailure: (input: unknown) =>
+        Effect.sync(() => failures.push(input)),
+      StreamChat: (input: Record<string, unknown>) => {
+        streamed.push(input)
+        return Stream.empty
+      },
+    } as never)
+  ),
 }))
 
+const { runtime } = await import('~/lib/runtime')
 const { getChatInstance, onChatFinish } = await import('./chat-instance')
 
 const asked: AppUIMessage = {
@@ -250,10 +244,10 @@ test("an agent that can't answer hands the same turn to the next agent, then the
     trigger: 'submit-message',
   })
   const claudeFailed = failedAs('agent-row', 'Claude Code', 'invalid')
-  await Effect.runPromise(
+  await runtime.runPromise(
     sentToAgent[0]?.fallBack(null, claudeFailed) ?? Effect.void
   )
-  await Effect.runPromise(
+  await runtime.runPromise(
     sentToAgent[1]?.fallBack(null, failedAs('codex-row', 'Codex', 'limited')) ??
       Effect.void
   )
@@ -284,7 +278,7 @@ test('an agent the chat is pinned to keeps its own error instead of falling back
     trigger: 'submit-message',
   })
   const failure = new Error('Not signed in')
-  const outcome = await Effect.runPromise(
+  const outcome = await runtime.runPromise(
     Effect.flip(
       sentToAgent[0]?.fallBack(
         failure,
@@ -424,7 +418,7 @@ test('a pinned agent that fails records why, so Settings shows it', async () => 
     messages: [asked],
     trigger: 'submit-message',
   })
-  await Effect.runPromise(
+  await runtime.runPromise(
     Effect.flip(
       sentToAgent[0]?.fallBack(
         new Error('crashed'),

@@ -9,7 +9,7 @@ import { createConnection } from '~/core/connection/save'
 import type { Connection } from '~/core/connection/sync'
 import { defaultRunsOn } from '~/core/runtime/machine/pairing'
 import { useActiveWorkspace } from '~/core/workspace/hooks'
-import { orpc } from '~/lib/orpc'
+import { rpc } from '~/lib/rpc'
 import { runtime } from '~/lib/runtime'
 import { useIsOnline } from '~/store'
 
@@ -58,7 +58,7 @@ export const useConnectionTransfer = (connection: Connection) => {
   const moveTo = useMutation({
     meta: { event: 'connection_moved' },
     mutationFn: (workspaceId: string) =>
-      orpc.connections.move.call({ id: connection.id, workspaceId }),
+      rpc.MoveConnection.call({ id: connection.id, workspaceId }),
     onSuccess: () => toast.success('Connection moved'),
   })
 

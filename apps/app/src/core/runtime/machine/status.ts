@@ -1,4 +1,3 @@
-import { createEffectClient } from '@orpc/effect'
 import { MACHINE_PROTOCOL, machineKey } from '@tamery/shared/machine'
 import { toError } from '@tamery/shared/utils'
 import { queryOptions, skipToken, useQuery } from '@tanstack/react-query'
@@ -7,8 +6,9 @@ import { toast } from 'sonner'
 
 import { posthog } from '~/lib/posthog'
 import { queryClient } from '~/lib/query-client'
+import { runtime } from '~/lib/runtime'
 
-import { getMachineClient, isLoopbackUrl } from './client'
+import { isLoopbackUrl, machineCalls } from './client'
 import type { MachineInfo, MachineTrouble } from './errors'
 import { MachineError } from './errors'
 import type { MachinePairing } from './pairing'
@@ -89,7 +89,7 @@ export const forget = (pairing: MachinePairing) => {
 const check = Effect.fn(function* check(pairing: MachinePairing) {
   const nonce = machineKey.nonce()
   const hello = yield* Effect.result(
-    createEffectClient(getMachineClient(pairing.url)).machine.hello({
+    machineCalls({ secret: null, url: pairing.url }).GreetMachine({
       browserId: pairing.browserId,
       nonce,
     })
@@ -110,7 +110,7 @@ const check = Effect.fn(function* check(pairing: MachinePairing) {
 export const statusQueryOptions = (pairing: MachinePairing | null) =>
   queryOptions({
     queryFn: pairing
-      ? ({ signal }) => Effect.runPromise(check(pairing), { signal })
+      ? ({ signal }) => runtime.runPromise(check(pairing), { signal })
       : skipToken,
     queryKey: [MACHINE_QUERY_KEY, pairing?.browserId ?? null],
     refetchInterval: ({ state: { data } }) =>

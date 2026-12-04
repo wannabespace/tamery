@@ -9,7 +9,8 @@ import { Effect, Exit } from 'effect'
 import { createStore } from 'seitu'
 
 import { agentDatabase } from '~/core/agent/database'
-import { api } from '~/lib/api'
+import { untilAborted } from '~/lib/abort'
+import { ApiClient } from '~/lib/api'
 import { posthog } from '~/lib/posthog'
 import { queryClient } from '~/lib/query-client'
 
@@ -98,12 +99,12 @@ export const autoApprove = Effect.fn(function* autoApprove({
     return
   }
   const { additive, connection, kind } = write.value
-  const verdict = yield* api.ai
-    .judgeStatement(
-      { chatId: chat.id, toolCallId },
-      { context: { silent: true }, signal }
-    )
-    .pipe(Effect.catchCause(() => Effect.succeed(null)))
+  const verdict = yield* Effect.andThen(ApiClient, (api) =>
+    api.JudgeStatement({ chatId: chat.id, toolCallId })
+  ).pipe(
+    Effect.raceFirst(untilAborted(signal)),
+    Effect.catchCause(() => Effect.succeed(null))
+  )
   verdicts.set(toolCallId, verdict)
   let outcome = verdict ? 'skip' : 'none'
   if (verdict?.autoRun) {

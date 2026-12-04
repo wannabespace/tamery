@@ -11,7 +11,7 @@ export const useConnectMachine = ({
   urls,
 }: {
   machineId: MachineId
-  urls: string[]
+  urls: readonly string[]
 }) => {
   const options = connectMachineMutation(machineId, urls)
   const isPending = useIsMutating({ mutationKey: options.mutationKey }) > 0

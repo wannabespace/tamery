@@ -16,8 +16,8 @@ import { useSubscription } from 'seitu/react'
 import { createWebStorageValue } from 'seitu/web'
 import { z } from 'zod'
 
-import { orpc } from '~/lib/orpc'
 import { posthog } from '~/lib/posthog'
+import { rpc } from '~/lib/rpc'
 
 const version = import.meta.env.VITE_APP_VERSION
 
@@ -38,8 +38,8 @@ const dismiss = (
 export const ReleaseAnnouncement = () => {
   const dismissed = useSubscription(dismissedVersions).includes(version)
   const { data: announcement } = useQuery(
-    orpc.releases.queryOptions({
-      context: { silent: true },
+    rpc.ListReleases.queryOptions({
+      meta: { silent: true },
       enabled: !dismissed,
       select: (releases) =>
         releases.find((release) => release.tagName === `v${version}`)

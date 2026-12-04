@@ -10,7 +10,12 @@ import { posthog } from './posthog'
 
 declare module '@tanstack/react-query' {
   interface Register {
-    mutationMeta: { event?: string; properties?: Record<string, string> }
+    mutationMeta: {
+      event?: string
+      properties?: Record<string, string>
+      silent?: boolean
+    }
+    queryMeta: { silent?: boolean }
   }
 }
 

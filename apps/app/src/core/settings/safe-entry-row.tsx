@@ -1,27 +1,28 @@
 import { Delete02Icon, PencilEdit01Icon } from '@hugeicons/core-free-icons'
+import type { ListSafeEntries } from '@tamery/api/modules/safe-storage/rpcs/list-safe-entries'
 import { SettingsRow } from '@tamery/ui/components/custom/settings-group'
 import { useMutation } from '@tanstack/react-query'
 import { format } from 'date-fns'
+import type { Rpc } from 'effect/rpc'
 
 import { AppContextMenu, AppMenuButton } from '~/components/app-context-menu'
 import type { AppMenuNode } from '~/components/app-menu'
-import type { ORPCOutputs } from '~/lib/orpc'
-import { orpc } from '~/lib/orpc'
 import { queryClient } from '~/lib/query-client'
+import { rpc } from '~/lib/rpc'
 
 export const SafeEntryRow = ({
   entry: { createdAt, name },
   onReplace,
 }: {
-  entry: ORPCOutputs['account']['safeEntries']['list'][number]
+  entry: Rpc.Success<typeof ListSafeEntries>[number]
   onReplace: () => void
 }) => {
   const remove = useMutation({
-    ...orpc.account.safeEntries.remove.mutationOptions(),
+    ...rpc.RemoveSafeEntry.mutationOptions(),
     meta: { event: 'safe_entry_removed' },
     onSuccess: () =>
       queryClient.invalidateQueries({
-        queryKey: orpc.account.safeEntries.list.key(),
+        queryKey: rpc.ListSafeEntries.key(),
       }),
   })
   const items: AppMenuNode[] = [

@@ -1,9 +1,8 @@
 import { expect, mock, test } from 'bun:test'
 
-import { ORPCError } from '@orpc/client'
 import { ConstraintViolation } from '@tamery/connection/errors/errors'
 import { Dialect } from '@tamery/shared/enums/connection-type'
-import { Effect, Exit, Redacted } from 'effect'
+import { Data, Effect, Exit, Layer, Redacted } from 'effect'
 
 import { getQueryLogsStore, logQuery } from '~/core/runtime/log'
 
@@ -13,28 +12,37 @@ const valuesCall = mock((_input: { names: string[] }) =>
 )
 const capture = mock()
 
-mock.module('~/lib/api', () => ({
-  api: {
-    account: {
-      safeEntries: {
-        values: (input: { names: string[] }) =>
-          Effect.promise(() => valuesCall(input)),
-      },
-    },
-  },
-}))
 mock.module('~/lib/posthog', () => ({ posthog: { capture } }))
 
+mock.module('~/lib/auth', () => ({ bearerToken: { get: () => null } }))
+mock.module('~/utils/error', () => ({ handleUpdateRequired: () => {} }))
+mock.module('~/lib/urls', () => ({
+  apiUrl: 'https://api.test',
+  proxyUrl: 'https://proxy.test',
+}))
+const { ApiClient } = await import('~/lib/api')
 const { safeEntries } = await import('./safe-entries')
+const api = Layer.succeed(ApiClient, {
+  GetSafeEntryValues: (input: { names: string[] }) =>
+    Effect.promise(() => valuesCall(input)),
+} as never)
 const { SAFE_RUN_FAILED, safeRuns } = await import('./safe-runs')
 
 const statement = 'SELECT * FROM cards WHERE number = {{safe:Card}}'
 
 test('only a statement naming an entry fetches values, and the event counts them', async () => {
-  expect(await Effect.runPromise(safeEntries.fetch('SELECT 1'))).toEqual([])
+  expect(
+    await Effect.runPromise(
+      safeEntries.fetch('SELECT 1').pipe(Effect.provide(api))
+    )
+  ).toEqual([])
   expect(valuesCall).not.toHaveBeenCalled()
 
-  expect(await Effect.runPromise(safeEntries.fetch(statement))).toEqual([card])
+  expect(
+    await Effect.runPromise(
+      safeEntries.fetch(statement).pipe(Effect.provide(api))
+    )
+  ).toEqual([card])
   expect(valuesCall).toHaveBeenCalledWith({ names: ['Card'] })
   expect(capture).toHaveBeenCalledWith('safe_entry_used', { entries: 1 })
 })
@@ -141,16 +149,20 @@ test('a failure keeps its class and fields with the value hidden', () => {
     message: 'Key (number)=([safe:Card]) already exists',
   })
 
+  class NeedsSecrets extends Data.TaggedError('NeedsSecrets')<{
+    data: { connectionId: string; fields: string[] }
+    message: string
+  }> {}
   const asked = safeEntries.redactedError(
-    new ORPCError('NEEDS_SECRETS', {
+    new NeedsSecrets({
       data: { connectionId: 'c', fields: [card.value] },
       message: `needs ${card.value}`,
     }),
     hidden
   )
-  expect(asked).toBeInstanceOf(ORPCError)
+  expect(asked).toBeInstanceOf(NeedsSecrets)
   expect(asked).toMatchObject({
-    code: 'NEEDS_SECRETS',
+    _tag: 'NeedsSecrets',
     data: { connectionId: 'c', fields: ['[safe:Card]'] },
     message: 'needs [safe:Card]',
   })

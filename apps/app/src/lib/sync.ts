@@ -1,4 +1,3 @@
-import { hasErrorCode } from '@tamery/shared/orpc-error'
 import { silently } from '@tamery/shared/utils'
 import { NonRetriableError } from '@tanstack/offline-transactions'
 import type { PendingMutation, SyncConfig } from '@tanstack/react-db'
@@ -7,6 +6,7 @@ import {
   Deferred,
   Effect,
   Exit,
+  Predicate,
   PubSub,
   Result,
   Schedule,
@@ -91,7 +91,7 @@ export interface SyncCollectionConfig<T extends { updatedAt: Date }> {
   events: Stream.Stream<SyncMessage<T>, unknown, AppServices>
   sync: (
     rows: { id: string; updatedAt: Date }[]
-  ) => ServerEffect<SyncMessage<T>[]>
+  ) => ServerEffect<readonly SyncMessage<T>[]>
   mutations?: ServerMutations<T>
 }
 
@@ -100,7 +100,7 @@ export const syncCollectionOptions = <T extends { updatedAt: Date }>(
 ) => {
   const tracker = createSyncTracker()
   const firstSync = Deferred.makeUnsafe<undefined>()
-  let writeSynced: ((items: SyncMessage<T>[]) => void) | null = null
+  let writeSynced: ((items: readonly SyncMessage<T>[]) => void) | null = null
   let abortSync: (() => void) | null = null
 
   const sync: SyncConfig<T, string> = {
@@ -117,7 +117,7 @@ export const syncCollectionOptions = <T extends { updatedAt: Date }>(
         tracker.markSynced(config.getKey(item.value), item.value.updatedAt)
       }
 
-      const writeItems = (items: SyncMessage<T>[]) => {
+      const writeItems = (items: readonly SyncMessage<T>[]) => {
         if (stopped) {
           return
         }
@@ -197,14 +197,17 @@ export const syncCollectionOptions = <T extends { updatedAt: Date }>(
           Effect.catchDefect((defect) => Effect.fail(defect)),
           Effect.tapError((failure) =>
             Effect.sync(() => {
-              if (navigator.onLine && !hasErrorCode(failure, 'UNAUTHORIZED')) {
+              if (
+                navigator.onLine &&
+                !Predicate.isTagged(failure, 'Unauthorized')
+              ) {
                 posthog.captureException(failure)
               }
             })
           ),
           Effect.retry({
             schedule: RETRY,
-            while: (failure) => !hasErrorCode(failure, 'UNAUTHORIZED'),
+            while: (failure) => !Predicate.isTagged(failure, 'Unauthorized'),
           }),
           Effect.repeat(RESUBSCRIBE),
           Effect.catch(() =>

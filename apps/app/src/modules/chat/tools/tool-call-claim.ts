@@ -7,7 +7,7 @@ import { Effect } from 'effect'
 import { createStore } from 'seitu'
 import { v7 } from 'uuid'
 
-import { api } from '~/lib/api'
+import { ApiClient } from '~/lib/api'
 
 import type { ChatToolPart } from './chat-tool-types'
 import { getUnreachableReason } from './reachability'
@@ -46,9 +46,14 @@ const requestClaim = (
   toolName: string,
   byUser = false
 ) =>
-  api.ai.claimToolCall(
-    { byUser, chatId, toolCallId, toolName, windowId: WINDOW_ID },
-    { context: { silent: true } }
+  Effect.andThen(ApiClient, (api) =>
+    api.ClaimToolCall({
+      byUser,
+      chatId,
+      toolCallId,
+      toolName,
+      windowId: WINDOW_ID,
+    })
   )
 
 export const onHeldCall = (

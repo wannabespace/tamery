@@ -1,5 +1,6 @@
 import { Alert02Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
+import type { ListSubscriptions } from '@tamery/api/modules/billing/rpcs/list-subscriptions'
 import { SUBSCRIPTION_PAST_DUE_MESSAGE } from '@tamery/shared/constants'
 import { PRO_TRIAL_DAYS } from '@tamery/shared/credits'
 import type { SubscriptionPlan } from '@tamery/shared/permissions'
@@ -20,20 +21,20 @@ import {
 import { Tabs, TabsList, TabsTrigger } from '@tamery/ui/components/tabs'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { format, formatDistanceToNow } from 'date-fns'
+import type { Rpc } from 'effect/rpc'
 import { useState } from 'react'
 
 import {
   subscriptionsQueryOptions,
   useSubscription,
 } from '~/core/user/use-subscription'
-import type { ORPCOutputs } from '~/lib/orpc'
-import { orpc } from '~/lib/orpc'
 import { posthog } from '~/lib/posthog'
+import { rpc } from '~/lib/rpc'
 
 import { openStripe, stripeReturnUrl } from './stripe'
 import { TeamSeats } from './team-seats'
 
-type Subscription = ORPCOutputs['account']['subscription']['list'][number]
+type Subscription = Rpc.Success<typeof ListSubscriptions>[number]
 type OwnSubscription = Extract<Subscription, { isOwner: true }>
 
 const formatCurrency = (amount: number) =>
@@ -86,12 +87,13 @@ export const Plan = () => {
   const [isYearly, setIsYearly] = useState(false)
   const upgrade = useMutation({
     mutationFn: (plan: SubscriptionPlan) =>
-      orpc.account.subscription.upgrade.call({
+      rpc.UpgradeSubscription.call({
         cancelUrl: stripeReturnUrl('account'),
         isYearly,
         plan,
         successUrl: stripeReturnUrl('account'),
       }),
+    mutationKey: rpc.UpgradeSubscription.key(),
     onSettled: (_data, error, plan) => {
       posthog.capture('subscription_checkout_started', {
         plan,
@@ -102,10 +104,11 @@ export const Plan = () => {
   })
   const portal = useMutation({
     mutationFn: (intent: 'change_seats' | 'manage' | 'switch_to_team') =>
-      orpc.account.subscription.billingPortal.call({
+      rpc.OpenBillingPortal.call({
         changePlan: intent !== 'manage',
         returnUrl: stripeReturnUrl('account'),
       }),
+    mutationKey: rpc.OpenBillingPortal.key(),
     onSettled: (_data, error, intent) => {
       posthog.capture('billing_portal_opened', { intent, success: !error })
     },

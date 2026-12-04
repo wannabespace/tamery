@@ -10,7 +10,7 @@ import { useQuery } from '@tanstack/react-query'
 import { format } from 'date-fns'
 import { useState } from 'react'
 
-import { orpc } from '~/lib/orpc'
+import { rpc } from '~/lib/rpc'
 
 import { AddCreditsDialog } from './add-credits-dialog'
 import { AutoTopUp } from './auto-top-up'
@@ -25,7 +25,7 @@ export const ProCredits = () => {
     lastTopUpId: string | null
   } | null>(null)
   const { data, isError, refetch } = useQuery({
-    ...orpc.account.credits.get.queryOptions(),
+    ...rpc.GetCredits.queryOptions(),
     refetchInterval: () =>
       checkout && Date.now() - checkout.at < RECHECK_FOR
         ? RECHECK_EVERY

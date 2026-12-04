@@ -10,7 +10,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import { schemaNotes } from '~/core/schema-notes/notes'
-import { api } from '~/lib/api'
+import { ApiClient } from '~/lib/api'
 import { posthog } from '~/lib/posthog'
 import { runtime } from '~/lib/runtime'
 
@@ -141,7 +141,7 @@ export const useAiEdit = ({
       editor: string
       query: string
       type: ConnectionType
-    }) => Effect.Effect<string, unknown>
+    }) => Effect.Effect<string, unknown, ApiClient>
   ) => {
     const model = editorRef.current?.getModel()
     if (!model) {
@@ -212,9 +212,8 @@ export const useAiEdit = ({
     close()
     editorRef.current?.focus()
     return request(range, { error, kind: 'fixing' }, (input) =>
-      api.ai.fixQuery(
-        { ...input, error: error.slice(0, AI_QUERY_LIMITS.error) },
-        { context: { silent: true } }
+      Effect.andThen(ApiClient, (api) =>
+        api.FixQuery({ ...input, error: error.slice(0, AI_QUERY_LIMITS.error) })
       )
     )
   }
@@ -231,13 +230,23 @@ export const useAiEdit = ({
     const range = target()
     if (range) {
       request(range, { busy: true, error: null, kind: 'prompt' }, (input) =>
-        api.ai.updateQuery(
-          {
-            ...input,
-            images,
-            prompt: prompt.slice(0, AI_QUERY_LIMITS.prompt),
-          },
-          { context: { silent: true } }
+        Effect.promise(() =>
+          Promise.all(
+            images.map(async (file) => ({
+              data: new Uint8Array(await file.arrayBuffer()),
+              type: file.type,
+            }))
+          )
+        ).pipe(
+          Effect.andThen((data) =>
+            Effect.andThen(ApiClient, (api) =>
+              api.UpdateQuery({
+                ...input,
+                images: data,
+                prompt: prompt.slice(0, AI_QUERY_LIMITS.prompt),
+              })
+            )
+          )
         )
       )
     }

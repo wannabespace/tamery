@@ -1,6 +1,6 @@
 import { expect, mock, test } from 'bun:test'
 
-import { ORPCError } from '@orpc/client'
+import { InternalError, Unauthorized } from '@tamery/shared/errors/http'
 import { Effect, Layer, ManagedRuntime, Stream } from 'effect'
 
 const captureException = mock()
@@ -75,7 +75,7 @@ test('a failed attempt retries after 2 seconds, an unauthorized one never', asyn
     sync: () =>
       Effect.suspend(() => {
         failing += 1
-        return Effect.fail(new ORPCError('INTERNAL_SERVER_ERROR'))
+        return Effect.fail(new InternalError())
       }),
   })
   const unauthorizedOptions = syncCollectionOptions<Row>({
@@ -85,7 +85,7 @@ test('a failed attempt retries after 2 seconds, an unauthorized one never', asyn
     sync: () =>
       Effect.suspend(() => {
         unauthorized += 1
-        return Effect.fail(new ORPCError('UNAUTHORIZED'))
+        return Effect.fail(new Unauthorized())
       }),
   })
   const failingSync = start(failingOptions)
