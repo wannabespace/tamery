@@ -1,9 +1,10 @@
 import { ApiRpcs } from '@tamery/api/rpcs'
 import { RPC_PATH } from '@tamery/shared/ports'
-import { makeRpcClient, runRpc } from '@tamery/shared/rpc-client'
+import { makeRpcClient } from '@tamery/shared/rpc-client'
 import { queryOptions } from '@tanstack/react-query'
 import { createIsomorphicFn } from '@tanstack/react-start'
 import { getRequest } from '@tanstack/react-start/server'
+import { Effect } from 'effect'
 
 import { handleUpdateRequired } from '~/utils/error'
 
@@ -19,11 +20,11 @@ export const api = makeRpcClient(ApiRpcs, {
 })
 
 export const releasesQueryOptions = queryOptions({
-  queryFn: ({ signal }) => runRpc(api.ListReleases(), { signal }),
+  queryFn: ({ signal }) => Effect.runPromise(api.ListReleases(), { signal }),
   queryKey: ['releases'],
 })
 
 export const userCountQueryOptions = queryOptions({
-  queryFn: ({ signal }) => runRpc(api.GetUserCount(), { signal }),
+  queryFn: ({ signal }) => Effect.runPromise(api.GetUserCount(), { signal }),
   queryKey: ['userCount'],
 })

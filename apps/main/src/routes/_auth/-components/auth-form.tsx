@@ -1,7 +1,6 @@
 import { GithubIcon, GoogleIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { SOCIAL_PROVIDER_LABELS } from '@tamery/shared/constants'
-import { runRpc } from '@tamery/shared/rpc-client'
 import { Badge } from '@tamery/ui/components/badge'
 import { Button } from '@tamery/ui/components/button'
 import { LoadingContent } from '@tamery/ui/components/custom/loading-content'
@@ -9,6 +8,7 @@ import { FieldSeparator, FieldSet } from '@tamery/ui/components/field'
 import { Form, useAppForm } from '@tamery/ui/components/tanstack-form'
 import { useIsMutating, useMutation } from '@tanstack/react-query'
 import { getRouteApi, useRouter } from '@tanstack/react-router'
+import { Effect } from 'effect'
 import { z } from 'zod'
 
 import { api } from '~/lib/api'
@@ -122,7 +122,8 @@ export const AuthForm = () => {
 
   const { mutate: continueWithEmail, isPending: isCheckingPasskey } =
     useMutation({
-      mutationFn: (email: string) => runRpc(api.HasPasskey({ email })),
+      mutationFn: (email: string) =>
+        Effect.runPromise(api.HasPasskey({ email })),
       onSuccess: (hasPasskey, email) =>
         hasPasskey
           ? router.navigate({ to: '/passkey', search: { ...search, email } })
