@@ -1,9 +1,12 @@
 import type { WorkspaceRole } from '@tamery/shared/workspace'
 import { persistedCollectionOptions } from '@tanstack/browser-db-sqlite-persistence'
 import { createCollection } from '@tanstack/react-db'
+import { Effect, Stream } from 'effect'
 
 import { api } from '~/lib/api'
 import { persistence } from '~/lib/database'
+import { queryClient } from '~/lib/query-client'
+import { rpc } from '~/lib/rpc'
 import type { BaseTable } from '~/lib/sync'
 import { PERSISTED_SCHEMA_VERSION, syncCollectionOptions } from '~/lib/sync'
 
@@ -19,7 +22,31 @@ export const createWorkspacesCollection = () =>
   createCollection(
     persistedCollectionOptions({
       ...syncCollectionOptions<Workspace>({
-        events: api.WorkspaceEvents(),
+        events: Stream.merge(
+          api.WorkspaceEvents().pipe(
+            Stream.tap((message) =>
+              Effect.sync(() => {
+                if (message.type !== 'delete') {
+                  void queryClient.invalidateQueries({
+                    queryKey: rpc.ListWorkspaceMembers.key({
+                      input: { workspaceId: message.value.id },
+                    }),
+                  })
+                }
+              })
+            )
+          ),
+          api.WorkspaceInvitationEvents().pipe(
+            Stream.tap(() =>
+              Effect.sync(() => {
+                void queryClient.invalidateQueries({
+                  queryKey: rpc.ListWorkspaceInvitations.key(),
+                })
+              })
+            ),
+            Stream.drain
+          )
+        ),
         getKey: (item) => item.id,
         id: 'workspaces',
         sync: (rows) => api.SyncWorkspaces(rows),

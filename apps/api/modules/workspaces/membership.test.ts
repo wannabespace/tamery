@@ -29,6 +29,7 @@ test('a membership change cancelled before it lands still syncs the member once 
             publish: () => Effect.void,
           })) as never),
           Layer.succeed(Workspaces, {
+            memberIds: () => Effect.succeed([]),
             revokeNonEditorShares,
             rows: () => Effect.succeed([]),
           } as never)

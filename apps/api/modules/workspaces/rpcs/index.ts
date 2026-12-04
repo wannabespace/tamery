@@ -14,6 +14,7 @@ import { RenameWorkspace } from './rename-workspace'
 import { SyncWorkspaces } from './sync-workspaces'
 import { UpdateWorkspaceMemberRole } from './update-workspace-member-role'
 import { WorkspaceEvents } from './workspace-events'
+import { WorkspaceInvitationEvents } from './workspace-invitation-events'
 
 export const WorkspacesRpcs = RpcGroup.make(
   AcceptWorkspaceInvitation,
@@ -28,5 +29,6 @@ export const WorkspacesRpcs = RpcGroup.make(
   RemoveWorkspaceMember,
   RenameWorkspace,
   SyncWorkspaces,
-  UpdateWorkspaceMemberRole
+  UpdateWorkspaceMemberRole,
+  WorkspaceInvitationEvents
 ).middleware(RequestLog)
