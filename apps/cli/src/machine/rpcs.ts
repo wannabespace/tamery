@@ -14,6 +14,7 @@ import {
   VaultUnreadable,
 } from '@tamery/shared/errors/machine'
 import { MACHINE_INSTALL_COMMANDS } from '@tamery/shared/machine'
+import { RpcDefect } from '@tamery/shared/rpc'
 import { objectEntries } from '@tamery/shared/utils'
 import { Schema, SchemaTransformation } from 'effect'
 import { Rpc, RpcGroup } from 'effect/rpc'
@@ -42,6 +43,7 @@ const MachineInfo = Schema.Struct({
 })
 
 export const GreetMachine = Rpc.make('GreetMachine', {
+  defect: RpcDefect,
   payload: { browserId: Schema.NullOr(Schema.String), nonce: Nonce },
   success: Schema.Struct({
     ...MachineInfo.fields,
@@ -51,6 +53,7 @@ export const GreetMachine = Rpc.make('GreetMachine', {
 
 /** WARN(security): Anything reaching the port can send `userId` and `label`; only Tamery's check of `browserNonce` proves the request is the user's. */
 export const PairBrowser = Rpc.make('PairBrowser', {
+  defect: RpcDefect,
   error: Schema.Union([NotAttested, OtherAccount, PairingDeclined]),
   payload: {
     browserNonce: Nonce,
@@ -74,17 +77,22 @@ export const PairBrowser = Rpc.make('PairBrowser', {
 })
 
 export const SaveSecrets = Rpc.make('SaveSecrets', {
+  defect: RpcDefect,
   error: Schema.Union([NotFound, ...VaultErrors]),
   payload: { connectionId: ConnectionId, connectionString: ConnectionString },
 }).middleware(Paired)
 
 export const TrustHostKey = Rpc.make('TrustHostKey', {
+  defect: RpcDefect,
   payload: MachineHostKey,
 }).middleware(Paired)
 
-export const UnpairBrowser = Rpc.make('UnpairBrowser').middleware(Paired)
+export const UnpairBrowser = Rpc.make('UnpairBrowser', {
+  defect: RpcDefect,
+}).middleware(Paired)
 
 export const FindLocalDatabases = Rpc.make('FindLocalDatabases', {
+  defect: RpcDefect,
   success: Schema.Array(
     Schema.Struct({
       connectionString: Schema.String,
@@ -97,6 +105,7 @@ export const FindLocalDatabases = Rpc.make('FindLocalDatabases', {
 }).middleware(Paired)
 
 export const KeepFoundPassword = Rpc.make('KeepFoundPassword', {
+  defect: RpcDefect,
   error: Schema.Union([NotFound, ...VaultErrors]),
   payload: {
     connectionId: ConnectionId,
@@ -107,6 +116,7 @@ export const KeepFoundPassword = Rpc.make('KeepFoundPassword', {
 }).middleware(Paired)
 
 export const ListLocalSkills = Rpc.make('ListLocalSkills', {
+  defect: RpcDefect,
   success: Schema.Array(
     Schema.Struct({
       description: Schema.NullOr(Schema.String),

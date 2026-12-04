@@ -7,7 +7,7 @@ import {
   ShareUnavailable,
   ShareUnreachable,
 } from '@tamery/shared/errors/shares'
-import { OutputValues } from '@tamery/shared/rpc'
+import { OutputValues, RpcDefect } from '@tamery/shared/rpc'
 import { SHARE_MAX_PAGES, ShareViewFields } from '@tamery/shared/share'
 import { Schema } from 'effect'
 import { Rpc, RpcGroup } from 'effect/rpc'
@@ -32,6 +32,7 @@ const shareAccess = {
 }
 
 export const CheckShare = Rpc.make('CheckShare', {
+  defect: RpcDefect,
   error: Schema.Union([ConnectionError, ShareHostPrivate, ShareUnreachable]),
   payload: {
     ...ShareViewFields,
@@ -41,6 +42,7 @@ export const CheckShare = Rpc.make('CheckShare', {
 }).middleware(WebOrigin)
 
 export const GetShareInfo = Rpc.make('GetShareInfo', {
+  defect: RpcDefect,
   error: ShareError,
   payload: shareAccess,
   success: Schema.Struct({
@@ -51,6 +53,7 @@ export const GetShareInfo = Rpc.make('GetShareInfo', {
 })
 
 export const GetShareRows = Rpc.make('GetShareRows', {
+  defect: RpcDefect,
   error: Schema.Union([ShareError, ShareUnavailable, TooManyDatabaseReads]),
   payload: {
     ...shareAccess,
@@ -70,6 +73,7 @@ export const GetShareRows = Rpc.make('GetShareRows', {
 })
 
 export const UnlockShare = Rpc.make('UnlockShare', {
+  defect: RpcDefect,
   error: ShareError,
   payload: { id: Uuid, password: Schema.String.check(Schema.isNonEmpty()) },
   success: Schema.Struct({ token: Schema.NullOr(Schema.String) }),

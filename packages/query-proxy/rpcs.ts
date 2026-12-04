@@ -1,5 +1,5 @@
 import { Dialect } from '@tamery/shared/enums/connection-type'
-import { OutputValues } from '@tamery/shared/rpc'
+import { OutputValues, RpcDefect } from '@tamery/shared/rpc'
 import { Effect, Schema, Struct, Tuple } from 'effect'
 import { Rpc, RpcGroup } from 'effect/rpc'
 
@@ -49,6 +49,7 @@ const QueryExecuteResult = Schema.Struct({
 })
 
 export const BeginTransaction = Rpc.make('BeginTransaction', {
+  defect: RpcDefect,
   payload: withConnection({
     accessMode: Schema.optional(Schema.String),
     isolationLevel: Schema.optional(Schema.String),
@@ -57,14 +58,17 @@ export const BeginTransaction = Rpc.make('BeginTransaction', {
 })
 
 export const CancelQuery = Rpc.make('CancelQuery', {
+  defect: RpcDefect,
   payload: withConnection({ queryId: Schema.String }),
 })
 
 export const CommitTransaction = Rpc.make('CommitTransaction', {
+  defect: RpcDefect,
   payload: inTransaction,
 })
 
 export const ExecuteQuery = Rpc.make('ExecuteQuery', {
+  defect: RpcDefect,
   payload: withConnection({
     ...runOptions,
     query: Schema.String,
@@ -74,6 +78,7 @@ export const ExecuteQuery = Rpc.make('ExecuteQuery', {
 })
 
 export const ExecuteTransactionQuery = Rpc.make('ExecuteTransactionQuery', {
+  defect: RpcDefect,
   payload: {
     ...runOptions,
     ...inTransaction,
@@ -84,16 +89,19 @@ export const ExecuteTransactionQuery = Rpc.make('ExecuteTransactionQuery', {
 })
 
 export const GetTransactionStatus = Rpc.make('GetTransactionStatus', {
+  defect: RpcDefect,
   payload: inTransaction,
   success: Schema.Literals(['ended', 'failed', 'open']),
 })
 
 export const OpenSession = Rpc.make('OpenSession', {
+  defect: RpcDefect,
   payload: withConnection({}),
   success: Transaction,
 })
 
 export const RollbackTransaction = Rpc.make('RollbackTransaction', {
+  defect: RpcDefect,
   payload: inTransaction,
 })
 

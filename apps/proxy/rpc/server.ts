@@ -3,11 +3,11 @@ import { heartbeat } from '@tamery/shared/rpc-server'
 import type { Context } from 'effect'
 import { Layer } from 'effect'
 import { HttpRouter } from 'effect/http'
-import { RpcServer } from 'effect/rpc'
+import { RpcSerialization, RpcServer } from 'effect/rpc'
 
 import type { proxyHandlers } from '../handlers'
 import { ProxyRpcs } from '../rpcs'
-import { middlewareLayer, rpcSerialization } from './middleware-live'
+import { middlewareLayer } from './middleware-live'
 
 export const makeRpcHandler = (
   handlers: Context.Context<Layer.Success<typeof proxyHandlers>>
@@ -21,7 +21,7 @@ export const makeRpcHandler = (
       protocol: 'http',
     }).pipe(
       Layer.provide(heartbeat()),
-      Layer.provide([middlewareLayer, rpcSerialization]),
+      Layer.provide([middlewareLayer, RpcSerialization.layerNdjson]),
       Layer.provide(Layer.succeedContext(handlers))
     ),
     { disableLogger: true }
