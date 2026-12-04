@@ -1,4 +1,5 @@
 import { Conflict } from '@tamery/shared/errors/http'
+import { RpcDefect } from '@tamery/shared/rpc'
 import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
@@ -6,6 +7,7 @@ import { Auth } from '../../../rpc/middleware'
 import { Url, Uuid7 } from '../../../rpc/schemas'
 
 export const RegisterMachine = Rpc.make('RegisterMachine', {
+  defect: RpcDefect,
   error: Conflict,
   payload: {
     id: Uuid7,

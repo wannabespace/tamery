@@ -3,6 +3,7 @@ import {
   AI_KEY_PROVIDERS,
   AI_PROVIDER_STATUSES,
 } from '@tamery/shared/ai-provider'
+import { RpcDefect } from '@tamery/shared/rpc'
 import { objectEntries } from '@tamery/shared/utils'
 import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
@@ -24,6 +25,7 @@ const AiProviderFields = {
 }
 
 export const ListAiProviders = Rpc.make('ListAiProviders', {
+  defect: RpcDefect,
   success: Schema.Array(
     Schema.Union([
       Schema.Struct({

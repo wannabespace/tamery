@@ -1,4 +1,5 @@
 import { ConnectionResourceNotFound } from '@tamery/shared/errors/connections'
+import { RpcDefect } from '@tamery/shared/rpc'
 import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
@@ -7,6 +8,7 @@ import { NullableString, Uuid } from '../../../rpc/schemas'
 import { NoteText, SchemaNote } from './schemas'
 
 export const CreateSchemaNote = Rpc.make('CreateSchemaNote', {
+  defect: RpcDefect,
   error: ConnectionResourceNotFound,
   payload: {
     column: NullableString,

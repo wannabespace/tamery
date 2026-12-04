@@ -1,10 +1,12 @@
 import { NotFound } from '@tamery/shared/errors/http'
+import { RpcDefect } from '@tamery/shared/rpc'
 import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
 import { Auth } from '../../../rpc/middleware'
 
 export const ListInvoices = Rpc.make('ListInvoices', {
+  defect: RpcDefect,
   error: NotFound,
   success: Schema.Array(
     Schema.Struct({
