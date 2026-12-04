@@ -1,11 +1,15 @@
 import { expect, test } from 'bun:test'
 
-import { Effect, Layer } from 'effect'
-import { HttpRouter } from 'effect/http'
+import { Context, Effect, Layer } from 'effect'
+import { HttpClient, HttpClientRequest, HttpRouter } from 'effect/http'
 import { Rpc, RpcGroup, RpcSerialization, RpcServer } from 'effect/rpc'
 
 import { Output, RPC_MIN_VERSION, VERSION_HEADER } from './rpc'
-import { CallHeaders, makeRpcClient } from './rpc-client'
+import { makeRpcClient } from './rpc-client'
+
+const CallHeaders = Context.Reference<Record<string, string>>('CallHeaders', {
+  defaultValue: () => ({}),
+})
 
 const PingRpcs = RpcGroup.make(
   Rpc.make('ping', { success: Output<undefined>() })
@@ -50,6 +54,12 @@ test('a call sends its own headers over HTTP with its version, never trace heade
   await serve(async (url, seen) => {
     const client = makeRpcClient(PingRpcs, {
       headers: () => ({ authorization: 'Bearer transport' }),
+      transformClient: (client) =>
+        HttpClient.mapRequestEffect(client, (request) =>
+          Effect.map(Effect.service(CallHeaders), (headers) =>
+            HttpClientRequest.setHeaders(request, headers)
+          )
+        ),
       url,
     })
     await Effect.runPromise(
