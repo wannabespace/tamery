@@ -12,11 +12,13 @@ import { posthog } from '~/lib/posthog'
 const getErrorMessage = (error: unknown) =>
   (error as Error)?.message || UNKNOWN_ERROR_MESSAGE
 
+/** WARN(contract): Better Auth also answers a wrong 2FA code with 401; only its `UNAUTHORIZED` code means the session is gone. */
 const isSessionExpiredError = (error: unknown) =>
   (typeof error === 'object' &&
     error !== null &&
     'status' in error &&
-    error.status === 401) ||
+    error.status === 401 &&
+    (!('code' in error) || error.code === 'UNAUTHORIZED')) ||
   error instanceof Unauthorized
 
 export const handleError = async (error: unknown) => {

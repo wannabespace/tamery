@@ -53,7 +53,12 @@ export const authClient = createAuthClient({
       'x-desktop': JSON.stringify(!!window.electron),
     },
     onError({ error }) {
-      if (error.status === 401 && !isAuthLocation()) {
+      // WARN(contract): Better Auth also answers a wrong 2FA code with 401; only its `UNAUTHORIZED` code means the session is gone.
+      if (
+        error.status === 401 &&
+        error.code === 'UNAUTHORIZED' &&
+        !isAuthLocation()
+      ) {
         fullSignOut()
       }
     },

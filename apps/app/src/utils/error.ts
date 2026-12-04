@@ -13,8 +13,11 @@ import { isAuthLocation } from '~/lib/last-location'
 const getErrorMessage = (error: unknown) =>
   (error as Error)?.message || UNKNOWN_ERROR_MESSAGE
 
+/** WARN(contract): Better Auth also answers a wrong 2FA code with 401; only its `UNAUTHORIZED` code means the session is gone. */
 export const isSessionExpiredError = (error: unknown) =>
-  (Predicate.hasProperty(error, 'status') && error.status === 401) ||
+  (Predicate.hasProperty(error, 'status') &&
+    error.status === 401 &&
+    (!Predicate.hasProperty(error, 'code') || error.code === 'UNAUTHORIZED')) ||
   Predicate.isTagged(error, 'Unauthorized')
 
 const isTransportFailure = (error: unknown) =>

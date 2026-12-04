@@ -48,12 +48,16 @@ export const EnableTfaDialog = ({
     meta: {
       event: setup.codesFirst ? 'authenticator_added' : 'two_factor_enabled',
     },
-    mutationFn: (codeValue: string) =>
-      authClient.twoFactor.verifyTotp({
+    mutationFn: async (codeValue: string) => {
+      const { error } = await authClient.twoFactor.verifyTotp({
         code: codeValue,
-        fetchOptions: { throw: true },
         trustDevice: true,
-      }),
+      })
+
+      if (error) {
+        throw error
+      }
+    },
     onError: (error) => {
       void handleError(error)
       setCode('')
