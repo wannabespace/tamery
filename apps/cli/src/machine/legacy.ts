@@ -18,7 +18,7 @@ import {
 import { redactSecrets } from '@tamery/shared/sanitize-log'
 import { toError } from '@tamery/shared/utils'
 import { Context as EffectContext, Effect, Schema } from 'effect'
-import { Headers } from 'effect/http'
+import { Headers, HttpServerRequest } from 'effect/http'
 import { Rpc, RpcMessage } from 'effect/rpc'
 import type { RpcGroup } from 'effect/rpc'
 
@@ -123,7 +123,7 @@ const toLegacyError = (failure: Failure) => {
 }
 
 const base = os.$context<
-  { authorization: string | null; host: string } & WithEffectContext<Handlers>
+  { authorization: string | null } & WithEffectContext<Handlers>
 >()
 
 const authed = base
@@ -146,9 +146,9 @@ const authed = base
     })
   })
 
-const legacyCall = ({ host }: { host: string }) => ({
+const legacyCall = () => ({
   client: new Rpc.ServerClient(0),
-  headers: Headers.fromInput({ host }),
+  headers: Headers.empty,
   remoteParentSpan: undefined,
   requestId: RpcMessage.RequestId(0),
 })
@@ -173,7 +173,7 @@ const queryProcedure = <Method extends keyof LegacyQueryPayloads>(
   authed
     .errors(queryErrors)
     .input(legacyQueryPayloads(dialect)[method])
-    .effect(function* query({ context, input }) {
+    .effect(function* query({ input }) {
       // WARN(cast): The tag is picked per method, so `accessHandler` cannot name its one handler; `toLayer` registers every one.
       const handler = yield* MachineRpcs.accessHandler(
         QUERY_TAGS[method]
@@ -185,7 +185,7 @@ const queryProcedure = <Method extends keyof LegacyQueryPayloads>(
         never,
         Handlers
       >
-      return yield* handler(input, legacyCall(context)).pipe(
+      return yield* handler(input, legacyCall()).pipe(
         Effect.mapError(toLegacyError)
       )
     })
@@ -204,69 +204,68 @@ const dialectProcedures = (dialect: Dialect) =>
 
 const legacyRouter = {
   localDatabases: {
-    find: authed.effect(function* find({ context }) {
+    find: authed.effect(function* find() {
       const handler = yield* MachineRpcs.accessHandler('FindLocalDatabases')
-      return yield* handler(undefined, legacyCall(context)).pipe(
+      return yield* handler(undefined, legacyCall()).pipe(
         Effect.mapError(toLegacyError)
       )
     }),
     keepPassword: authed
       .errors({ NOT_FOUND: queryErrors.NOT_FOUND })
       .input(KeepFoundPassword.payloadSchema)
-      .effect(function* keepPassword({ context, input }) {
+      .effect(function* keepPassword({ input }) {
         const handler = yield* MachineRpcs.accessHandler('KeepFoundPassword')
-        return yield* handler(input, legacyCall(context)).pipe(
+        return yield* handler(input, legacyCall()).pipe(
           Effect.mapError(toLegacyError)
         )
       }),
   },
   localSkills: {
-    list: authed.effect(function* list({ context }) {
+    list: authed.effect(function* list() {
       const handler = yield* MachineRpcs.accessHandler('ListLocalSkills')
-      return yield* handler(undefined, legacyCall(context)).pipe(
+      return yield* handler(undefined, legacyCall()).pipe(
         Effect.mapError(toLegacyError)
       )
     }),
   },
   machine: {
     hello: base.input(GreetMachine.payloadSchema).effect(function* hello({
-      context,
       input,
     }) {
       const handler = yield* MachineRpcs.accessHandler('GreetMachine')
-      return yield* handler(input, legacyCall(context)).pipe(
+      return yield* handler(input, legacyCall()).pipe(
         Effect.mapError(toLegacyError)
       )
     }),
     pair: base
       .errors(pairErrors)
       .input(PairBrowser.payloadSchema)
-      .effect(function* pair({ context, input }) {
+      .effect(function* pair({ input }) {
         const handler = yield* MachineRpcs.accessHandler('PairBrowser')
-        return yield* handler(input, legacyCall(context)).pipe(
+        return yield* handler(input, legacyCall()).pipe(
           Effect.mapError(toLegacyError)
         )
       }),
     saveSecrets: authed
       .errors({ NOT_FOUND: queryErrors.NOT_FOUND })
       .input(SaveSecrets.payloadSchema)
-      .effect(function* saveSecrets({ context, input }) {
+      .effect(function* saveSecrets({ input }) {
         const handler = yield* MachineRpcs.accessHandler('SaveSecrets')
-        return yield* handler(input, legacyCall(context)).pipe(
+        return yield* handler(input, legacyCall()).pipe(
           Effect.mapError(toLegacyError)
         )
       }),
     trustHostKey: authed
       .input(TrustHostKey.payloadSchema)
-      .effect(function* trustHostKey({ context, input }) {
+      .effect(function* trustHostKey({ input }) {
         const handler = yield* MachineRpcs.accessHandler('TrustHostKey')
-        return yield* handler(input, legacyCall(context)).pipe(
+        return yield* handler(input, legacyCall()).pipe(
           Effect.mapError(toLegacyError)
         )
       }),
-    unpair: authed.effect(function* unpair({ context }) {
+    unpair: authed.effect(function* unpair() {
       const handler = yield* MachineRpcs.accessHandler('UnpairBrowser')
-      return yield* handler(undefined, legacyCall(context)).pipe(
+      return yield* handler(undefined, legacyCall()).pipe(
         Effect.mapError(toLegacyError)
       )
     }),
@@ -327,8 +326,11 @@ export const handleLegacyRpc = async (
   const { matched, response } = await handler.handle(request, {
     context: {
       authorization: request.headers.get('authorization'),
-      'effect/context': handlers,
-      host: request.headers.get('host') ?? '',
+      'effect/context': EffectContext.add(
+        handlers,
+        HttpServerRequest.HttpServerRequest,
+        HttpServerRequest.fromWeb(request)
+      ),
     },
     prefix: '/rpc',
   })

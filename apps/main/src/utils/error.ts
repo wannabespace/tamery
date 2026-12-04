@@ -3,6 +3,7 @@ import {
   UNKNOWN_ERROR_MESSAGE,
 } from '@tamery/shared/constants'
 import { Unauthorized } from '@tamery/shared/errors/http'
+import { UPDATE_REQUIRED_MESSAGE } from '@tamery/shared/rpc'
 import { RpcClientError } from 'effect/rpc'
 import { toast } from 'sonner'
 
@@ -51,4 +52,12 @@ export const handleError = async (error: unknown) => {
   const message = getErrorMessage(error)
 
   toast.error(message, { id: `error-${message}` })
+}
+
+export const handleUpdateRequired = () => {
+  toast.error(UPDATE_REQUIRED_MESSAGE, {
+    action: { label: 'Reload', onClick: () => window.location.reload() },
+    duration: Number.POSITIVE_INFINITY,
+    id: 'update-required',
+  })
 }

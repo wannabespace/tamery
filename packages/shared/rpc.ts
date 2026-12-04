@@ -11,6 +11,7 @@ const KINDS = [
   'infinity',
   'map',
   'nan',
+  'negativeZero',
   'set',
   'undefined',
   'url',
@@ -56,6 +57,9 @@ const serialize = (
       if (!Number.isFinite(value)) {
         mark('infinity')
         return value > 0 ? 'Infinity' : '-Infinity'
+      }
+      if (Object.is(value, -0)) {
+        mark('negativeZero')
       }
       return value
     }
@@ -107,7 +111,9 @@ const serializeObject = (
   meta: Meta[]
 ): Schema.Json => {
   if (Array.isArray(value)) {
-    return value.map((item, index) => serialize(item, [...path, index], meta))
+    return Array.from(value, (item, index) =>
+      serialize(item, [...path, index], meta)
+    )
   }
   if (!isPlainObject(value) && hasToJson(value)) {
     return serialize(value.toJSON(), path, meta)
@@ -131,6 +137,7 @@ const REVIVERS: Record<Kind, (json: unknown) => unknown> = {
     json === '-Infinity' ? Number.NEGATIVE_INFINITY : Number.POSITIVE_INFINITY,
   map: (json) => new Map(json as [unknown, unknown][]),
   nan: () => Number.NaN,
+  negativeZero: () => -0,
   set: (json) => new Set(json as unknown[]),
   undefined: noop,
   url: (json) => new URL(String(json)),
@@ -182,7 +189,7 @@ const wireData = <A>(is: (value: unknown) => value is A) =>
       ),
   })
 
-/** WARN(contract): Keeps the values plain JSON loses (`Date`, `bigint`, bytes, `NaN`, `Infinity`, `undefined`, `Map`, `Set`, `URL`); typed, never checked. */
+/** WARN(contract): Keeps what JSON loses (Date, bigint, bytes, NaN, Infinity, -0, undefined, Map, Set, URL); an array hole arrives as undefined. Never checked. */
 export const Output = <A>() => wireData<A>((_value): _value is A => true)
 
 export const OutputValues = wireData<unknown[]>((value): value is unknown[] =>
