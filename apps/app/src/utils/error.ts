@@ -10,8 +10,13 @@ import { toast } from 'sonner'
 import { fullSignOut } from '~/lib/auth'
 import { isAuthLocation } from '~/lib/last-location'
 
+// WARN(contract): Better Auth's `throw: true` error carries only the HTTP status as its message; the server's own message is in `error.error`.
 const getErrorMessage = (error: unknown) =>
-  (error as Error)?.message || UNKNOWN_ERROR_MESSAGE
+  (Predicate.hasProperty(error, 'error') &&
+  Predicate.hasProperty(error.error, 'message') &&
+  typeof error.error.message === 'string'
+    ? error.error.message
+    : (error as Error)?.message) || UNKNOWN_ERROR_MESSAGE
 
 /** WARN(contract): Better Auth also answers a wrong 2FA code with 401; only its `UNAUTHORIZED` code means the session is gone. */
 export const isSessionExpiredError = (error: unknown) =>
