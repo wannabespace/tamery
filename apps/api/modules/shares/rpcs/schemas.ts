@@ -1,5 +1,6 @@
 import { ShareRefresh } from '@tamery/shared/enums/share-refresh'
 import { FILTER_OPERATORS, SQL_FILTER } from '@tamery/shared/filters'
+import { jsonEncoded } from '@tamery/shared/rpc'
 import { ShareViewFields } from '@tamery/shared/share'
 import { Schema } from 'effect'
 
@@ -38,7 +39,7 @@ export const ShareFields = {
             ]),
             symbol: Schema.String,
           }),
-          values: Schema.mutable(Schema.Array(Schema.Unknown)),
+          values: jsonEncoded(Schema.mutable(Schema.Array(Schema.Unknown))),
           via: Schema.optionalKey(
             Schema.Struct({
               key: Schema.String,
