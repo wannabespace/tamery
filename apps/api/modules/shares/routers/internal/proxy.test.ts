@@ -65,7 +65,6 @@ const resolve = (
   call(proxy.resolveConnectionString, input, {
     context: {
       addLogData: mock(),
-      clientId: undefined,
       'effect/context': EffectContext.make(Stripe, null).pipe(
         EffectContext.add(NodeRedis.NodeRedis, {} as never),
         EffectContext.add(ApiConfig, {
@@ -82,9 +81,7 @@ const resolve = (
       headers: new Headers({ 'x-proxy-token': 'secret' }),
       isAppOutdated: false,
       isDesktop: false,
-      parsedAppVersion: null,
       request: new Request('https://api.test/rpc'),
-      setHeader: mock(),
       userAgent: null,
     },
   })

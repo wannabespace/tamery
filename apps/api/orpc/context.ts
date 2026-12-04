@@ -1,30 +1,48 @@
+import { CLIENT_IP_HEADER } from '@tamery/shared/constants'
+import { Context as EffectContext, Layer, Scope } from 'effect'
 import type { Context as HonoContext } from 'hono'
 import { UAParser } from 'ua-parser-js'
 
-import { services } from '~/runtime'
+import { ApiConfig } from '~/platform/config'
+import { isDesktopOutdated, RequestInfo } from '~/rpc/context'
+import { handlersLayer } from '~/rpc/handlers'
+import { runtime, services } from '~/runtime'
 import type { AppVariables } from '~/variables'
+
+const handlers = await runtime.runPromise(
+  Layer.buildWithScope(handlersLayer, Scope.makeUnsafe())
+)
 
 export const createContext = (c: HonoContext<{ Variables: AppVariables }>) => {
   const ua = c.req.raw.headers.get('User-Agent')
   const userAgent = ua ? new UAParser(ua) : null
-
-  const parsedAppVersion = c.get('parsedAppVersion')
-  const isAppOutdated = c.get('isAppOutdated')
+  const isDesktop = c.req.header('x-desktop') === 'true'
+  const isAppOutdated = isDesktopOutdated(
+    c.req.raw.headers,
+    EffectContext.get(services, ApiConfig).MIN_DESKTOP_VERSION
+  )
+  const addLogData = (data: Record<string, unknown>) => {
+    c.set('logEvent', { ...c.get('logEvent'), ...data })
+  }
 
   return {
-    addLogData: (data: Record<string, unknown>) => {
-      c.set('logEvent', { ...c.get('logEvent'), ...data })
-    },
-    clientId: c.req.header('x-client-id'),
-    'effect/context': services,
+    addLogData,
+    'effect/context': EffectContext.add(
+      EffectContext.merge(services, handlers),
+      RequestInfo,
+      {
+        clientIp: c.req.header(CLIENT_IP_HEADER) ?? null,
+        headers: c.req.raw.headers,
+        isAppOutdated,
+        isDesktop,
+        log: addLogData,
+        userAgent,
+      }
+    ),
     headers: c.req.raw.headers,
     isAppOutdated,
-    isDesktop: c.req.header('x-desktop') === 'true',
-    parsedAppVersion,
+    isDesktop,
     request: c.req.raw,
-    setHeader: (key: string, value: string) => {
-      c.res.headers.set(key, value)
-    },
     userAgent,
   }
 }
