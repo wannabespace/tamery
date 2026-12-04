@@ -1,11 +1,11 @@
-import type { RpcOutputs } from '@tamery/shared/rpc-client'
+import type { PairBrowser } from '@tamery/cli/src/machine/rpcs'
 import { Data } from 'effect'
+import type { Rpc } from 'effect/rpc'
 
-import type { MachineRpc } from './client'
 import { getNotPairedMessage } from './not-paired'
 import type { MachineRoute } from './pairing'
 
-export type MachineInfo = RpcOutputs<MachineRpc>['PairBrowser']['info']
+export type MachineInfo = Rpc.Success<typeof PairBrowser>['info']
 
 export type MachineTrouble =
   | { info: MachineInfo; state: 'outdated' }

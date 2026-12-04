@@ -3,7 +3,6 @@ import type { AppUIMessage } from '@tamery/ai/message'
 import { isRelayed } from '@tamery/ai/message'
 import type { ChatTools } from '@tamery/ai/tools'
 import { SKIPPED } from '@tamery/ai/tools'
-import { SilentFailures } from '@tamery/shared/rpc-client'
 import { omit, toError } from '@tamery/shared/utils'
 import type { ChatOnToolCallCallback } from 'ai'
 import { Cause, Effect, Exit } from 'effect'
@@ -12,7 +11,7 @@ import { createStore } from 'seitu'
 import { agentDatabase } from '~/core/agent/database'
 import { getCollections } from '~/core/collections'
 import { failureMessage, untilAborted } from '~/lib/abort'
-import { api } from '~/lib/api'
+import { ApiClient } from '~/lib/api'
 import { posthog } from '~/lib/posthog'
 import {
   recordRefusal,
@@ -176,12 +175,9 @@ const getReadOutput = Effect.fn(function* getReadOutput(
       )
     }
     case 'web_search': {
-      return yield* api
-        .SearchWeb({ chatId: chat.id, query: toolCall.input.query })
-        .pipe(
-          Effect.provideService(SilentFailures, true),
-          Effect.raceFirst(untilAborted(signal))
-        )
+      return yield* Effect.andThen(ApiClient, (api) =>
+        api.SearchWeb({ chatId: chat.id, query: toolCall.input.query })
+      ).pipe(Effect.raceFirst(untilAborted(signal)))
     }
     default: {
       return toolCall satisfies never

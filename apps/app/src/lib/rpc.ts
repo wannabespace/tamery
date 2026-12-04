@@ -1,15 +1,40 @@
-import type { ApiRpcs } from '@tamery/api/rpcs'
-import type {
-  RpcInputs as Inputs,
-  RpcOutputs as Outputs,
-} from '@tamery/shared/rpc-client'
-import type { RpcGroup } from 'effect/rpc'
+import { ApiRpcs } from '@tamery/api/rpcs'
 
-import { api } from './api'
-import { API_QUERY_KEY } from './query-client'
+import { handleError } from '~/utils/error'
+
+import { ApiClient } from './api'
+import { API_QUERY_KEY, queryClient } from './query-client'
 import { rpcQueryUtils } from './rpc-query'
+import { runtime } from './runtime'
 
-export const rpc = rpcQueryUtils(api, API_QUERY_KEY)
+export const rpc = rpcQueryUtils(ApiRpcs, ApiClient, runtime, API_QUERY_KEY)
 
-export type RpcInputs = Inputs<RpcGroup.Rpcs<typeof ApiRpcs>>
-export type RpcOutputs = Outputs<RpcGroup.Rpcs<typeof ApiRpcs>>
+const reportFailure = (
+  key: readonly unknown[] | undefined,
+  error: unknown,
+  silent: boolean | undefined
+) => {
+  if (key?.[0] === API_QUERY_KEY) {
+    void handleError(error, silent)
+  }
+}
+
+queryClient.getQueryCache().subscribe((event) => {
+  if (event.type === 'updated' && event.action.type === 'error') {
+    reportFailure(
+      event.query.queryKey,
+      event.action.error,
+      event.query.meta?.silent
+    )
+  }
+})
+
+queryClient.getMutationCache().subscribe((event) => {
+  if (event.type === 'updated' && event.action.type === 'error') {
+    reportFailure(
+      event.mutation.options.mutationKey,
+      event.action.error,
+      event.mutation.meta?.silent
+    )
+  }
+})

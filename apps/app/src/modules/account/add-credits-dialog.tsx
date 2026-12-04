@@ -61,6 +61,7 @@ export const AddCreditsDialog = ({
         cancelUrl: stripeReturnUrl('ai'),
         successUrl: stripeReturnUrl('ai'),
       }),
+    mutationKey: rpc.TopUpCredits.key(),
     onSuccess: (checkoutSession) => {
       setOpen(false)
       onCheckout()

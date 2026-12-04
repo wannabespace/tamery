@@ -2,14 +2,14 @@ import type { AppUIMessage, FailedProvider } from '@tamery/ai/message'
 import { textFromMessage } from '@tamery/ai/message'
 import type { AiProviderStatus } from '@tamery/shared/ai-provider'
 import { isAgentSignedOut } from '@tamery/shared/ai-provider'
-import { SilentFailures } from '@tamery/shared/rpc-client'
 import { noop } from '@tamery/shared/utils'
 import type { UIMessageChunk } from 'ai'
 import { Effect, Result, Stream } from 'effect'
 import { toast } from 'sonner'
 
-import { api } from '~/lib/api'
+import { ApiClient } from '~/lib/api'
 import { posthog } from '~/lib/posthog'
+import { runtime } from '~/lib/runtime'
 
 import { createAcpChunks } from './acp-chunks'
 
@@ -33,16 +33,17 @@ export const saveAgentAnswer = ({
 }: Omit<AgentTurn, 'provider'> & {
   messages: AppUIMessage[]
   provider: Pick<AgentProvider, 'id' | 'name'>
-}): Effect.Effect<void> =>
-  api.SaveAgentTurn({ ...turn, providerId: provider.id }).pipe(
-    Effect.provideService(SilentFailures, true),
+}): Effect.Effect<void, never, ApiClient> =>
+  Effect.andThen(ApiClient, (api) =>
+    api.SaveAgentTurn({ ...turn, providerId: provider.id })
+  ).pipe(
     Effect.catchCause(() =>
       Effect.sync(() =>
         toast.error(`Tamery could not save ${provider.name}’s answer.`, {
           action: {
             label: 'Retry',
             onClick: () =>
-              Effect.runPromise(saveAgentAnswer({ ...turn, provider })),
+              runtime.runPromise(saveAgentAnswer({ ...turn, provider })),
           },
           duration: Infinity,
         })
@@ -84,7 +85,7 @@ export const sendToAgent = Effect.fn(function* sendToAgent({
   fallBack: (
     failure: unknown,
     failed: FailedAgent
-  ) => Effect.Effect<ReadableStream<UIMessageChunk>, unknown>
+  ) => Effect.Effect<ReadableStream<UIMessageChunk>, unknown, ApiClient>
   fresh: boolean
   message: AppUIMessage
 }) {
@@ -162,12 +163,14 @@ export const sendToAgent = Effect.fn(function* sendToAgent({
         yield* Effect.promise(
           () => cancels.get(turn.chatId) ?? Promise.resolve()
         )
-        yield* api.SaveAgentTurn({
-          chatId: turn.chatId,
-          connectionResourceId: turn.connectionResourceId,
-          messages: [message],
-          providerId: provider.id,
-        })
+        yield* Effect.andThen(ApiClient, (api) =>
+          api.SaveAgentTurn({
+            chatId: turn.chatId,
+            connectionResourceId: turn.connectionResourceId,
+            messages: [message],
+            providerId: provider.id,
+          })
+        )
         posthog.capture('acp_chat_prompt_sent')
         yield* Effect.tryPromise({
           catch: (error) => error,
@@ -188,7 +191,7 @@ export const sendToAgent = Effect.fn(function* sendToAgent({
           controller.close()
         }
       })
-      return Effect.runPromise(
+      return runtime.runPromise(
         Effect.gen(function* run() {
           const spoke = yield* Effect.result(answer)
           if (Result.isSuccess(spoke) || !live) {

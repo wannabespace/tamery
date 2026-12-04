@@ -17,7 +17,7 @@ import {
   MCP_TOOL_SCHEMA_CHARS,
   MCP_TOOLS_PER_SERVER,
 } from '@tamery/shared/mcp-servers'
-import { Output } from '@tamery/shared/rpc'
+import { jsonEncoded, Output } from '@tamery/shared/rpc'
 import type { UIMessageChunk } from 'ai'
 import { Schema } from 'effect'
 
@@ -25,7 +25,7 @@ import { limited, RowFields, Uuid7 } from '../../../rpc/schemas'
 
 export const NoChat = [ChatNotFound, ConnectionResourceNotFound]
 
-export const LocalTools = Schema.optionalKey(
+export const LocalTools = Schema.optional(
   Schema.Array(
     Schema.Struct({
       name: Schema.String.check(
@@ -38,9 +38,12 @@ export const LocalTools = Schema.optionalKey(
           description: Schema.String.check(
             Schema.isMaxLength(MCP_TOOL_DESCRIPTION_CHARS)
           ),
-          inputSchema: Schema.Record(Schema.String, Schema.Unknown).check(
-            Schema.makeFilter(
-              (schema) => JSON.stringify(schema).length <= MCP_TOOL_SCHEMA_CHARS
+          inputSchema: jsonEncoded(
+            Schema.Record(Schema.String, Schema.Unknown).check(
+              Schema.makeFilter(
+                (schema) =>
+                  JSON.stringify(schema).length <= MCP_TOOL_SCHEMA_CHARS
+              )
             )
           ),
           name: Schema.String.check(

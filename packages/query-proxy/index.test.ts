@@ -9,7 +9,6 @@ import { queryRuntime } from '@tamery/connection/queries/executors'
 import type { TxHandle } from '@tamery/connection/queries/transactions'
 import { Transactions } from '@tamery/connection/queries/transactions'
 import { Dialect } from '@tamery/shared/enums/connection-type'
-import { runRpc } from '@tamery/shared/rpc-client'
 import { Context, Effect } from 'effect'
 
 import { queryHandlers } from '.'
@@ -79,7 +78,7 @@ const handlersFor = (connectionString: string) =>
 const as =
   (userId: string, signal?: AbortSignal) =>
   <A, E>(effect: Effect.Effect<A, E, User | QueryServices>) =>
-    runRpc(
+    Effect.runPromise(
       effect.pipe(
         Effect.provideService(User, userId),
         Effect.provideContext(queryContext)

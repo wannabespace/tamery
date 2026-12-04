@@ -1,4 +1,3 @@
-import { runRpc } from '@tamery/shared/rpc-client'
 import { Button } from '@tamery/ui/components/button'
 import {
   queryOptions,
@@ -14,7 +13,7 @@ import {
 } from '@tanstack/react-router'
 import { z } from 'zod'
 
-import { api } from '~/lib/api'
+import { callApi } from '~/lib/runtime'
 
 import { OpenStatus } from '../open-status'
 
@@ -28,7 +27,7 @@ const CLIENT_NAMES = {
 const deviceQueryOptions = (codeChallenge: string) =>
   queryOptions({
     queryFn: ({ signal }) =>
-      runRpc(api.GetSignInDevice({ codeChallenge }), { signal }),
+      callApi((api) => api.GetSignInDevice({ codeChallenge }), { signal }),
     queryKey: ['account', 'challenge', 'device', codeChallenge],
     staleTime: 'static',
   })
@@ -41,7 +40,7 @@ const ConfirmSignIn = () => {
   const { mutate: publish, isPending } = useMutation({
     meta: { event: 'sign_in_confirmed' },
     mutationFn: (input: { codeChallenge: string }) =>
-      runRpc(api.PublishSignInChallenge(input)),
+      callApi((api) => api.PublishSignInChallenge(input)),
     onSuccess: () => navigate({ to: '/open', search: { type: clientType } }),
   })
   const clientName = CLIENT_NAMES[clientType]

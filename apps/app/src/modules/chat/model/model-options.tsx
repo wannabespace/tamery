@@ -1,6 +1,7 @@
 import { DashboardSpeed01Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import type { ChatEffort } from '@tamery/ai/models'
+import type { ListChatModels } from '@tamery/api/modules/chat/rpcs/list-chat-models'
 import { Field, FieldLabel } from '@tamery/ui/components/field'
 import { Progress } from '@tamery/ui/components/progress'
 import { Separator } from '@tamery/ui/components/separator'
@@ -14,11 +15,11 @@ import {
 import { useHotkeys } from '@tanstack/react-hotkeys'
 import { useQuery } from '@tanstack/react-query'
 import { format, isToday } from 'date-fns'
+import type { Rpc } from 'effect/rpc'
 import type { ReactNode, RefObject } from 'react'
 import { useId } from 'react'
 
 import type { AiProvider } from '~/core/user/ai-providers'
-import type { RpcOutputs } from '~/lib/rpc'
 
 import { agentLimitsQuery } from '../agent/agents'
 import type { ChatModelOptions } from '../stores'
@@ -83,7 +84,7 @@ export const ModelOptions = ({
   efforts: readonly ChatEffort[]
   options: Required<ChatModelOptions>
   pinned: AiProvider | undefined
-  price: RpcOutputs['ListChatModels']['models'][number]['price']
+  price: Rpc.Success<typeof ListChatModels>['models'][number]['price']
   onChange: (option: ChatModelOptions) => void
   onLeave: () => void
   onPin: (provider: AiProvider | null) => void

@@ -5,8 +5,9 @@ import type {
 } from '@tamery/ai/message'
 import { persistedCollectionOptions } from '@tanstack/browser-db-sqlite-persistence'
 import { createCollection } from '@tanstack/react-db'
+import { Effect, Stream } from 'effect'
 
-import { api } from '~/lib/api'
+import { ApiClient } from '~/lib/api'
 import { persistence } from '~/lib/database'
 import type { BaseTable } from '~/lib/sync'
 import { PERSISTED_SCHEMA_VERSION, syncCollectionOptions } from '~/lib/sync'
@@ -36,15 +37,20 @@ export const createChatsCollection = () =>
   createCollection(
     persistedCollectionOptions({
       ...syncCollectionOptions<Chat>({
-        events: api.ChatEvents(),
+        events: Stream.unwrap(
+          ApiClient.pipe(Effect.map((api) => api.ChatEvents()))
+        ),
         getKey: (item) => item.id,
         id: 'chats',
         mutations: {
-          delete: (id) => api.RemoveChat({ id }),
+          delete: (id) =>
+            Effect.andThen(ApiClient, (api) => api.RemoveChat({ id })),
           update: (id, { compactAt, pinnedAt, title }) =>
-            api.UpdateChat({ compactAt, id, pinnedAt, title }),
+            Effect.andThen(ApiClient, (api) =>
+              api.UpdateChat({ compactAt, id, pinnedAt, title })
+            ),
         },
-        sync: (rows) => api.SyncChats(rows),
+        sync: (rows) => Effect.andThen(ApiClient, (api) => api.SyncChats(rows)),
       }),
       persistence,
       schemaVersion: PERSISTED_SCHEMA_VERSION,
@@ -55,10 +61,13 @@ export const createChatsMessagesCollection = () =>
   createCollection(
     persistedCollectionOptions({
       ...syncCollectionOptions<ChatMessage>({
-        events: api.ChatMessageEvents(),
+        events: Stream.unwrap(
+          ApiClient.pipe(Effect.map((api) => api.ChatMessageEvents()))
+        ),
         getKey: (item) => item.id,
         id: 'chatsMessages',
-        sync: (rows) => api.SyncChatMessages(rows),
+        sync: (rows) =>
+          Effect.andThen(ApiClient, (api) => api.SyncChatMessages(rows)),
       }),
       persistence,
       schemaVersion: PERSISTED_SCHEMA_VERSION,
@@ -69,10 +78,13 @@ export const createChatsMessagesPartsCollection = () =>
   createCollection(
     persistedCollectionOptions({
       ...syncCollectionOptions<ChatMessagePart>({
-        events: api.ChatMessagePartEvents(),
+        events: Stream.unwrap(
+          ApiClient.pipe(Effect.map((api) => api.ChatMessagePartEvents()))
+        ),
         getKey: (item) => item.id,
         id: 'chatsMessagesParts',
-        sync: (rows) => api.SyncChatMessageParts(rows),
+        sync: (rows) =>
+          Effect.andThen(ApiClient, (api) => api.SyncChatMessageParts(rows)),
       }),
       persistence,
       schemaVersion: PERSISTED_SCHEMA_VERSION,

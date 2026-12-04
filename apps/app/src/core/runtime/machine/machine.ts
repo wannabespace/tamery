@@ -8,10 +8,8 @@ import {
 } from '@tamery/shared/errors/machine'
 import type { MachineHostKey, MachineId } from '@tamery/shared/machine'
 import { machineIdSchema, machineKey } from '@tamery/shared/machine'
-import { runRpc } from '@tamery/shared/rpc-client'
 import { omit, silently, toError } from '@tamery/shared/utils'
 import { Effect, Redacted, Result } from 'effect'
-import { memoize } from 'memoza'
 
 import { getCollections } from '~/core/collections'
 import { bearerToken, getSessionUser } from '~/lib/auth'
@@ -20,13 +18,8 @@ import { queryClient } from '~/lib/query-client'
 import { rpc } from '~/lib/rpc'
 import { runtime } from '~/lib/runtime'
 
-import type { MachineClient } from './client'
-import {
-  createMachineClient,
-  getMachineClient,
-  mapCalls,
-  parseMachineUrl,
-} from './client'
+import type { MachineCalls, MachineClients } from './client'
+import { machineCalls, mapCalls, parseMachineUrl } from './client'
 import type { MachineError } from './errors'
 import {
   MachineUnreachable,
@@ -63,7 +56,7 @@ const getCompleteString = Effect.fn(function* getCompleteString(
     : null
 })
 
-type PairedClient = MachineClient<
+type PairedClient = MachineCalls<
   Error | MachineError | MachineUnreachable | UnconfirmedConnectionError
 >
 
@@ -100,7 +93,7 @@ const trustHostKey = Effect.fn(function* trustHostKey(
 
 const answerOrAsk = Effect.fn(function* answerOrAsk(
   pairing: MachinePairing,
-  call: Effect.Effect<unknown, unknown>
+  call: Effect.Effect<unknown, unknown, MachineClients>
 ) {
   yield* ensureConnected(pairing)
   const first = yield* Effect.result(call)
@@ -141,11 +134,10 @@ const answerOrAsk = Effect.fn(function* answerOrAsk(
   return yield* Effect.fail(error)
 })
 
-const getPairedClient = memoize((pairing: MachinePairing): PairedClient =>
-  mapCalls(createMachineClient(pairing.url, pairing.secret), (call) =>
+const getPairedClient = (pairing: MachinePairing): PairedClient =>
+  mapCalls(machineCalls({ secret: pairing.secret, url: pairing.url }), (call) =>
     answerOrAsk(pairing, call)
   )
-)
 
 const findMachineUrl = Effect.fn(function* findMachineUrl(
   urls: readonly string[],
@@ -161,7 +153,7 @@ const findMachineUrl = Effect.fn(function* findMachineUrl(
   const answers = yield* Effect.forEach(
     origins,
     (origin) =>
-      getMachineClient(origin)
+      machineCalls({ secret: null, url: origin })
         .GreetMachine({ browserId: null, nonce: machineKey.nonce() })
         .pipe(
           Effect.map((info) => ({ isOther: info.id !== machineId, origin })),
@@ -185,7 +177,9 @@ const findMachineUrl = Effect.fn(function* findMachineUrl(
 })
 
 const unpair = async (pairing: MachinePairing) => {
-  await silently(() => runRpc(getPairedClient(pairing).UnpairBrowser()))
+  await silently(() =>
+    runtime.runPromise(getPairedClient(pairing).UnpairBrowser())
+  )
   clearMachinePairing(pairing)
   posthog.capture('machine_unpaired')
 }
@@ -236,7 +230,10 @@ export const machine = {
       try: () => rpc.AttestMachine.call({ nonce: browserNonce, origin }),
     })
     const nonce = machineKey.nonce()
-    const { info, ...paired } = yield* getMachineClient(origin).PairBrowser({
+    const { info, ...paired } = yield* machineCalls({
+      secret: null,
+      url: origin,
+    }).PairBrowser({
       browserNonce,
       label: formatBrowserName(navigator.userAgent),
       nonce,

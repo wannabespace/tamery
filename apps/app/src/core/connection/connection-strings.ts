@@ -7,7 +7,8 @@ import { BasicIndex, createCollection } from '@tanstack/react-db'
 import { Effect, Redacted } from 'effect'
 import { toast } from 'sonner'
 
-import { api } from '~/lib/api'
+import type { Api } from '~/lib/api'
+import { ApiClient } from '~/lib/api'
 import { fullSignOut } from '~/lib/auth'
 import { persistence } from '~/lib/database'
 import { DeviceEncryption } from '~/lib/device-encryption'
@@ -36,8 +37,8 @@ type SecretInput = Omit<ConnectionStringInput, 'connectionString'> & {
 
 type ConnectionStringEffect<A> = Effect.Effect<
   A,
-  Error | Effect.Error<ReturnType<typeof api.ResolveConnection>>,
-  DeviceEncryption
+  Error | Effect.Error<ReturnType<Api['ResolveConnection']>>,
+  ApiClient | DeviceEncryption
 >
 
 type ResolvedConnection = Pick<
@@ -72,7 +73,9 @@ const decrypt = Effect.fn(function* decrypt(
   const record = collection.get(connectionId)
 
   if (!record) {
-    const result = yield* api.ResolveConnection({ id: connectionId })
+    const result = yield* Effect.andThen(ApiClient, (api) =>
+      api.ResolveConnection({ id: connectionId })
+    )
 
     if (result.status === 'modified') {
       return Redacted.make(result.connectionString)
@@ -136,10 +139,12 @@ const resolveOnce = Effect.fn(function* resolveOnce(
     return true
   }
 
-  const result = yield* api.ResolveConnection({
-    id: connection.id,
-    ...(local && { version: local.updatedAt }),
-  })
+  const result = yield* Effect.andThen(ApiClient, (api) =>
+    api.ResolveConnection({
+      id: connection.id,
+      ...(local && { version: local.updatedAt }),
+    })
+  )
 
   if (result.status !== 'modified') {
     return true

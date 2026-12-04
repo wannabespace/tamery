@@ -1,4 +1,5 @@
 import { Conflict, NotFound } from '@tamery/shared/errors/http'
+import { RpcDefect } from '@tamery/shared/rpc'
 import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
@@ -7,6 +8,7 @@ import { Uuid7 } from '../../../rpc/schemas'
 import { ToolCallId } from './schemas'
 
 export const CallMcpTool = Rpc.make('CallMcpTool', {
+  defect: RpcDefect,
   error: Schema.Union([Conflict, NotFound]),
   payload: { chatId: Uuid7, toolCallId: ToolCallId },
   success: Schema.Struct({ isError: Schema.Boolean, text: Schema.String }),

@@ -2,7 +2,7 @@ import { expect, mock, test } from 'bun:test'
 
 import { PROXY_ERROR_MESSAGE } from '@tamery/shared/constants'
 import { Dialect } from '@tamery/shared/enums/connection-type'
-import { runRpc } from '@tamery/shared/rpc-client'
+import { Effect } from 'effect'
 
 Object.assign(globalThis, { window: {} })
 mock.module('~/lib/auth', () => ({ bearerToken: { get: () => null } }))
@@ -12,7 +12,7 @@ mock.module('~/lib/urls', () => ({
   proxyUrl: 'https://proxy.test',
 }))
 
-const { catchProxyUnreachable, proxy } = await import('./proxy-client')
+const { catchProxyUnreachable, ProxyClient } = await import('./proxy-client')
 
 test('a gateway answering for a dead proxy reads as the proxy being unreachable', async () => {
   globalThis.fetch = Object.assign(
@@ -29,10 +29,12 @@ test('a gateway answering for a dead proxy reads as the proxy being unreachable'
     { preconnect: fetch.preconnect }
   )
   await expect(
-    runRpc(
+    Effect.runPromise(
       catchProxyUnreachable(
-        proxy.GetTransactionStatus({ dialect: Dialect.Postgres, txId: 'tx' })
-      )
+        Effect.andThen(ProxyClient, (proxy) =>
+          proxy.GetTransactionStatus({ dialect: Dialect.Postgres, txId: 'tx' })
+        )
+      ).pipe(Effect.provide(ProxyClient.layer))
     )
   ).rejects.toThrow(PROXY_ERROR_MESSAGE)
 })

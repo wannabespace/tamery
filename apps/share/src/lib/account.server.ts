@@ -1,17 +1,9 @@
-import { ApiRpcs } from '@tamery/api/rpcs'
 import { AUTH_COOKIE_PREFIX } from '@tamery/shared/constants'
-import { RPC_PATH } from '@tamery/shared/ports'
-import { makeRpcClient } from '@tamery/shared/rpc-client'
 import { getRequest } from '@tanstack/react-start/server'
 import { getSessionCookie } from 'better-auth/cookies'
 import { z } from 'zod'
 
 const cookie = () => getRequest().headers.get('cookie') ?? ''
-
-export const api = makeRpcClient(ApiRpcs, {
-  headers: () => ({ cookie: cookie() }),
-  url: `${import.meta.env.VITE_PUBLIC_API_URL}${RPC_PATH}`,
-})
 
 const sessionResponse = z
   .object({ user: z.object({ email: z.string() }) })

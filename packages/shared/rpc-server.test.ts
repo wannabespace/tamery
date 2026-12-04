@@ -2,25 +2,33 @@ import { expect, test } from 'bun:test'
 
 import { Cause, Effect, Exit, Layer, Schema, Stream } from 'effect'
 import { HttpRouter } from 'effect/http'
-import { Rpc, RpcGroup, RpcSerialization, RpcServer } from 'effect/rpc'
-
-import { Output, RPC_MIN_VERSION } from './rpc'
-import { makeRpcClient } from './rpc-client'
+import type { RpcClientError } from 'effect/rpc'
 import {
-  heartbeat,
-  httpRequestHeaders,
-  redactedNdjson,
-  serveRpc,
-  UNEXPECTED_DEFECT,
-} from './rpc-server'
+  Rpc,
+  RpcClient,
+  RpcGroup,
+  RpcSerialization,
+  RpcServer,
+} from 'effect/rpc'
+
+import { Output, RPC_MIN_VERSION, RpcDefect, UNEXPECTED_DEFECT } from './rpc'
+import { rpcProtocol } from './rpc-client'
+import { heartbeat, httpRequestHeaders, serveRpc } from './rpc-server'
 
 const SECRET =
   'insert into users values ($1) -- params: postgres://u:hunter2@db'
 
 const TestRpcs = RpcGroup.make(
-  Rpc.make('ip', { success: Output<string | null>() }),
-  Rpc.make('crash', { success: Output<undefined>() }),
+  Rpc.make('ip', {
+    defect: RpcDefect,
+    success: Output<string | null>(),
+  }),
+  Rpc.make('crash', {
+    defect: RpcDefect,
+    success: Output<undefined>(),
+  }),
   Rpc.make('typed', {
+    defect: RpcDefect,
     payload: { count: Schema.Number },
     success: Output<number>(),
   })
@@ -28,11 +36,10 @@ const TestRpcs = RpcGroup.make(
 
 const serve = async (
   run: (
-    client: ReturnType<typeof makeRpcClient<RpcGroup.Rpcs<typeof TestRpcs>>>,
+    client: RpcClient.FromGroup<typeof TestRpcs, RpcClientError.RpcClientError>,
     url: string
   ) => Promise<void>
 ) => {
-  const reported: [string | null, unknown][] = []
   const handler = HttpRouter.toWebHandler(
     RpcServer.layerHttp({
       disableFatalDefects: true,
@@ -49,10 +56,7 @@ const serve = async (
             ),
           typed: ({ count }) => Effect.succeed(count),
         }),
-        Layer.succeed(
-          RpcSerialization.RpcSerialization,
-          redactedNdjson(({ defect, tag }) => reported.push([tag, defect]))
-        ),
+        RpcSerialization.layerNdjson,
       ])
     ),
     { disableLogger: true }
@@ -63,18 +67,22 @@ const serve = async (
   })
   try {
     const url = `http://localhost:${server.port}/rpc`
-    await run(
-      makeRpcClient(TestRpcs, {
-        headers: () => ({ 'cf-connecting-ip': '203.0.113.1' }),
-        url,
-      }),
-      url
+    await Effect.runPromise(
+      RpcClient.make(TestRpcs).pipe(
+        Effect.andThen((client) => Effect.promise(() => run(client, url))),
+        Effect.provide(
+          rpcProtocol({
+            headers: Effect.succeed({ 'cf-connecting-ip': '203.0.113.1' }),
+            url,
+          })
+        ),
+        Effect.scoped
+      )
     )
   } finally {
     await server.stop(true)
     await handler.dispose()
   }
-  return reported
 }
 
 const defectOf = (exit: Exit.Exit<unknown, unknown>) =>
@@ -92,16 +100,15 @@ test('a handler reads the HTTP request, never headers the client put in the RPC 
 })
 
 test('a defect reaches the client as a constant message, never its text or cause', async () => {
-  const reported = await serve(async (client) => {
+  await serve(async (client) => {
     const exit = await Effect.runPromiseExit(client.crash())
     expect(JSON.stringify(defectOf(exit))).not.toContain('hunter2')
     expect(defectOf(exit)).toBe(UNEXPECTED_DEFECT)
   })
-  expect(reported.map(([tag]) => tag)).toEqual(['crash'])
 })
 
-test('a payload that fails to decode is reported and answered as BadRequest', async () => {
-  const reported = await serve(async (_client, url) => {
+test('a payload that fails to decode is answered with the constant defect', async () => {
+  await serve(async (_client, url) => {
     const response = await fetch(`${url}/`, {
       body: `${JSON.stringify({
         _tag: 'Request',
@@ -115,14 +122,13 @@ test('a payload that fails to decode is reported and answered as BadRequest', as
     })
     const body = await response.text()
     expect(body).not.toContain('hunter2')
-    expect(body).toContain('"_tag":"Fail","error":{"_tag":"BadRequest"')
+    expect(body).toContain(UNEXPECTED_DEFECT)
   })
-  expect(reported).toHaveLength(1)
-  expect(reported[0]?.[0]).toBe('typed')
 })
 
 const QuietRpcs = RpcGroup.make(
   Rpc.make('quiet', {
+    defect: RpcDefect,
     payload: { first: Schema.Boolean },
     stream: true,
     success: Schema.String,
@@ -172,7 +178,11 @@ const serveQuiet = async (
 
 const collect = (url: string, first: boolean) =>
   Effect.runPromiseExit(
-    Stream.runCollect(makeRpcClient(QuietRpcs, { url }).quiet({ first }))
+    RpcClient.make(QuietRpcs).pipe(
+      Effect.andThen((client) => Stream.runCollect(client.quiet({ first }))),
+      Effect.provide(rpcProtocol({ url })),
+      Effect.scoped
+    )
   )
 
 test('Bun closes a streamed answer that stays quiet past its idle timeout', async () => {

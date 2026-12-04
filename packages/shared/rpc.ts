@@ -1,5 +1,4 @@
-import type { Effect, Stream } from 'effect'
-import { Schema, SchemaTransformation } from 'effect'
+import { Schema, SchemaGetter, SchemaTransformation } from 'effect'
 
 import { base64ToBytes, bytesToBase64 } from './base64'
 import { noop } from './utils'
@@ -196,14 +195,6 @@ export const OutputValues = wireData<unknown[]>((value): value is unknown[] =>
   Array.isArray(value)
 )
 
-export type Handled<F> = F extends (...args: never[]) => infer R
-  ? R extends Effect.Effect<infer A, unknown, unknown>
-    ? A
-    : R extends Stream.Stream<infer A, unknown, unknown>
-      ? A
-      : never
-  : never
-
 /** WARN(contract): A server sends a client without a 1.x version here to legacy oRPC on the same path, so every Effect RPC client sends its app version. */
 export const VERSION_HEADER = 'x-app-version'
 /** WARN(contract): Raise with any wire change an older 1.x client cannot read: servers answer an older version with `UPDATE_REQUIRED_STATUS`. */
@@ -211,3 +202,31 @@ export const RPC_MIN_VERSION = '1.0.0'
 export const UPDATE_REQUIRED_STATUS = 426
 export const UPDATE_REQUIRED_MESSAGE =
   'This version of Tamery is out of date. Update Tamery to continue.'
+
+export const UNEXPECTED_DEFECT = 'An unexpected error occurred'
+
+/** WARN(contract): `toCodecJson` refuses an `Unknown` or `ObjectKeyword` that nests `undefined`, so this encodes the field as `JSON.stringify` does. */
+export const jsonEncoded = <S extends Schema.Top>(schema: S) =>
+  Schema.toEncoded(schema).pipe(
+    Schema.decodeTo(
+      schema,
+      new SchemaTransformation.Transformation(
+        SchemaGetter.passthrough({ strict: false }),
+        SchemaGetter.transform((value) =>
+          // oxlint-disable-next-line unicorn/prefer-structured-clone -- the JSON text is the wire, and a structured clone keeps what JSON loses
+          JSON.parse(JSON.stringify(value))
+        )
+      )
+    )
+  )
+
+/** WARN(security): Every rpc's `defect`: a defect's text can quote SQL or a password, so each leaves as `UNEXPECTED_DEFECT`. */
+export const RpcDefect = Schema.String.pipe(
+  Schema.decodeTo(
+    Schema.Unknown,
+    SchemaTransformation.transform<unknown, string>({
+      decode: (message) => message,
+      encode: () => UNEXPECTED_DEFECT,
+    })
+  )
+)

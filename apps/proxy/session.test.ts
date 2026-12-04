@@ -1,6 +1,5 @@
 import { expect, mock, spyOn, test } from 'bun:test'
 
-import { runRpc } from '@tamery/shared/rpc-client'
 import { Effect, Layer } from 'effect'
 
 mock.module('~/env', () => ({
@@ -12,7 +11,7 @@ const { RequestInfo } = await import('~/rpc/context')
 const { authenticate } = await import('./session')
 
 const whoami = () =>
-  runRpc(
+  Effect.runPromise(
     authenticate().pipe(
       Effect.provide(
         Layer.mergeAll(

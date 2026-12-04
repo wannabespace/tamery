@@ -1,7 +1,6 @@
 import { AI_QUERY_LIMITS } from '@tamery/ai/limits'
 import { catalogSummaryFor } from '@tamery/monaco/query-language'
 import type { ConnectionType } from '@tamery/shared/enums/connection-type'
-import { SilentFailures } from '@tamery/shared/rpc-client'
 import { toError } from '@tamery/shared/utils'
 import { renderWithRoot } from '@tamery/ui/lib/render'
 import { Effect, Fiber } from 'effect'
@@ -11,7 +10,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import { schemaNotes } from '~/core/schema-notes/notes'
-import { api } from '~/lib/api'
+import { ApiClient } from '~/lib/api'
 import { posthog } from '~/lib/posthog'
 import { runtime } from '~/lib/runtime'
 
@@ -142,7 +141,7 @@ export const useAiEdit = ({
       editor: string
       query: string
       type: ConnectionType
-    }) => Effect.Effect<string, unknown>
+    }) => Effect.Effect<string, unknown, ApiClient>
   ) => {
     const model = editorRef.current?.getModel()
     if (!model) {
@@ -213,9 +212,9 @@ export const useAiEdit = ({
     close()
     editorRef.current?.focus()
     return request(range, { error, kind: 'fixing' }, (input) =>
-      api
-        .FixQuery({ ...input, error: error.slice(0, AI_QUERY_LIMITS.error) })
-        .pipe(Effect.provideService(SilentFailures, true))
+      Effect.andThen(ApiClient, (api) =>
+        api.FixQuery({ ...input, error: error.slice(0, AI_QUERY_LIMITS.error) })
+      )
     )
   }
 
@@ -240,13 +239,14 @@ export const useAiEdit = ({
           )
         ).pipe(
           Effect.andThen((data) =>
-            api.UpdateQuery({
-              ...input,
-              images: data,
-              prompt: prompt.slice(0, AI_QUERY_LIMITS.prompt),
-            })
-          ),
-          Effect.provideService(SilentFailures, true)
+            Effect.andThen(ApiClient, (api) =>
+              api.UpdateQuery({
+                ...input,
+                images: data,
+                prompt: prompt.slice(0, AI_QUERY_LIMITS.prompt),
+              })
+            )
+          )
         )
       )
     }

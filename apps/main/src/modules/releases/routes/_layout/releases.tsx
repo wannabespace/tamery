@@ -1,7 +1,6 @@
 import { GitBranchIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { SOCIAL_LINKS } from '@tamery/shared/constants'
-import { runRpc } from '@tamery/shared/rpc-client'
 import { Badge } from '@tamery/ui/components/badge'
 import { Button } from '@tamery/ui/components/button'
 import {
@@ -16,7 +15,7 @@ import { Response } from '@tamery/ui/components/response'
 import { createFileRoute, getRouteApi } from '@tanstack/react-router'
 import { format } from 'date-fns'
 
-import { api } from '~/lib/api'
+import { callApi } from '~/lib/runtime'
 import { seo } from '~/utils/seo'
 
 const { useLoaderData } = getRouteApi('/_layout/releases')
@@ -103,6 +102,6 @@ export const Route = createFileRoute('/_layout/releases')({
       path: '/releases',
     }),
   loader: async () => ({
-    releases: await runRpc(api.ListReleases()).catch(() => []),
+    releases: await callApi((api) => api.ListReleases()).catch(() => []),
   }),
 })

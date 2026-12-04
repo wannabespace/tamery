@@ -34,6 +34,7 @@ export const McpServerRemoveDialog = ({
   const remove = useMutation({
     meta: { event: 'mcp_server_removed' },
     mutationFn: removeServer,
+    mutationKey: rpc.RemoveMcpServer.key(),
     onSuccess: refreshMcpServers,
   })
 

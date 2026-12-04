@@ -1,4 +1,3 @@
-import { runRpc } from '@tamery/shared/rpc-client'
 import { describeInvitation } from '@tamery/shared/workspace'
 import { Button } from '@tamery/ui/components/button'
 import { LoadingContent } from '@tamery/ui/components/custom/loading-content'
@@ -9,7 +8,7 @@ import {
 } from '@tanstack/react-query'
 import { createFileRoute, getRouteApi, redirect } from '@tanstack/react-router'
 
-import { api } from '~/lib/api'
+import { callApi } from '~/lib/runtime'
 
 import { OpenStatus } from '../open-status'
 
@@ -17,7 +16,8 @@ const { useParams } = getRouteApi('/invitation/$invitationId')
 
 // WARN(contract): Answering removes the invitation from the list, so a refetch would turn "You joined" into "no longer open".
 const invitationsQueryOptions = queryOptions({
-  queryFn: ({ signal }) => runRpc(api.ListWorkspaceInvitations(), { signal }),
+  queryFn: ({ signal }) =>
+    callApi((api) => api.ListWorkspaceInvitations(), { signal }),
   queryKey: ['workspaces', 'invitations'],
   staleTime: 'static',
 })
@@ -28,11 +28,13 @@ const InvitationPage = () => {
   const invitation = invitations.find(({ id }) => id === invitationId)
   const join = useMutation({
     meta: { event: 'workspace_invitation_accepted' },
-    mutationFn: () => runRpc(api.AcceptWorkspaceInvitation({ invitationId })),
+    mutationFn: () =>
+      callApi((api) => api.AcceptWorkspaceInvitation({ invitationId })),
   })
   const decline = useMutation({
     meta: { event: 'workspace_invitation_declined' },
-    mutationFn: () => runRpc(api.RejectWorkspaceInvitation({ invitationId })),
+    mutationFn: () =>
+      callApi((api) => api.RejectWorkspaceInvitation({ invitationId })),
   })
   const pending = join.isPending || decline.isPending
 

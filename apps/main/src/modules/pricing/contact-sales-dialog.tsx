@@ -1,4 +1,3 @@
-import { runRpc } from '@tamery/shared/rpc-client'
 import { Button } from '@tamery/ui/components/button'
 import { LoadingContent } from '@tamery/ui/components/custom/loading-content'
 import {
@@ -18,8 +17,8 @@ import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 import { toast } from 'sonner'
 
-import { api } from '~/lib/api'
 import { authClient } from '~/lib/auth'
+import { callApi } from '~/lib/runtime'
 
 export const ContactSalesDialog = () => {
   const { data: session } = authClient.useSession()
@@ -30,7 +29,7 @@ export const ContactSalesDialog = () => {
   const { isPending, mutate } = useMutation({
     meta: { event: 'contact_sales_sent' },
     mutationFn: (input: { email: string; message: string }) =>
-      runRpc(api.ContactSales(input)),
+      callApi((api) => api.ContactSales(input)),
     onError: (error) => toast.error(error.message),
     onSuccess: () => {
       toast.success('Thanks! We will reply by email soon.')

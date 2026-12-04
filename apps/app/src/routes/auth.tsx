@@ -1,7 +1,6 @@
 import { Alert02Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { challenge } from '@tamery/shared/challenge'
-import { runRpc } from '@tamery/shared/rpc-client'
 import { title } from '@tamery/shared/title'
 import { Button } from '@tamery/ui/components/button'
 import { AuthSidePanel } from '@tamery/ui/components/custom/auth-side-panel'
@@ -12,7 +11,7 @@ import { motion } from 'motion/react'
 import { useEffect, useState } from 'react'
 
 import { TitleBar } from '~/components/title-bar'
-import { api } from '~/lib/api'
+import { ApiClient } from '~/lib/api'
 import {
   authClient,
   bearerToken,
@@ -22,6 +21,7 @@ import {
 import { lastLocationStorageValue } from '~/lib/last-location'
 import { posthog } from '~/lib/posthog'
 import { rpc } from '~/lib/rpc'
+import { runtime } from '~/lib/runtime'
 
 const signInUrl = (type: 'web' | 'desktop') => {
   const verifier = challenge.generateVerifier()
@@ -67,9 +67,17 @@ const AuthPage = () => {
       }
 
       // WARN(race): The confirm page refuses a challenge no device listens for, so open the browser only once this listens.
-      await runRpc(
+      await runtime.runPromise(
         Stream.runHead(
-          api.ListenSignInChallenge({ codeChallenge: signIn.codeChallenge })
+          Stream.unwrap(
+            ApiClient.pipe(
+              Effect.map((api) =>
+                api.ListenSignInChallenge({
+                  codeChallenge: signIn.codeChallenge,
+                })
+              )
+            )
+          )
         )
       )
 
@@ -82,8 +90,14 @@ const AuthPage = () => {
   const { data, error } = useQuery({
     queryFn: codeChallenge
       ? ({ signal }) =>
-          runRpc(
-            api.ListenSignInChallenge({ codeChallenge }).pipe(
+          runtime.runPromise(
+            Stream.unwrap(
+              ApiClient.pipe(
+                Effect.map((api) =>
+                  api.ListenSignInChallenge({ codeChallenge })
+                )
+              )
+            ).pipe(
               Stream.takeUntil(({ ready }) => ready),
               Stream.runLast,
               Effect.map(Option.getOrNull)

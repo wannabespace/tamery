@@ -4,7 +4,6 @@ import {
   ShareRefresh,
   shareRefreshLabels,
 } from '@tamery/shared/enums/share-refresh'
-import { runRpc } from '@tamery/shared/rpc-client'
 import type { ShareSaveInput, ShareView } from '@tamery/shared/share'
 import {
   NEW_SHARE,
@@ -31,6 +30,7 @@ import { Form, useAppForm } from '@tamery/ui/components/tanstack-form'
 import { copy } from '@tamery/ui/lib/copy'
 import { useMutation } from '@tanstack/react-query'
 import { isFuture } from 'date-fns'
+import { Effect } from 'effect'
 import { AnimatePresence } from 'motion/react'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -40,9 +40,10 @@ import { OptionField } from '~/components/option-field'
 import { useConnectionContext } from '~/core/connection/route'
 import { checkOrUpgrade } from '~/core/user/permissions'
 import { whenValid } from '~/lib/form'
-import { catchProxyUnreachable, proxy } from '~/lib/proxy-client'
+import { catchProxyUnreachable, ProxyClient } from '~/lib/proxy-client'
 import { queryClient } from '~/lib/query-client'
 import { rpc } from '~/lib/rpc'
+import { runtime } from '~/lib/runtime'
 import { shareUrl } from '~/lib/urls'
 import { plural } from '~/utils/plural'
 
@@ -109,13 +110,15 @@ export const ShareLinkForm = ({
           ? filters
           : []) as ShareSaveInput['filters'],
       }
-      await runRpc(
+      await runtime.runPromise(
         catchProxyUnreachable(
-          proxy.CheckShare({
-            ...shared,
-            dialect,
-            resourceId: connectionResource.id,
-          })
+          Effect.andThen(ProxyClient, (proxy) =>
+            proxy.CheckShare({
+              ...shared,
+              dialect,
+              resourceId: connectionResource.id,
+            })
+          )
         )
       )
       const password = values.protect ? values.password : null

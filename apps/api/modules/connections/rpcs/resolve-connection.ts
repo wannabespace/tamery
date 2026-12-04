@@ -1,3 +1,4 @@
+import { RpcDefect } from '@tamery/shared/rpc'
 import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
@@ -5,7 +6,8 @@ import { Auth } from '../../../rpc/middleware'
 import { Uuid7 } from '../../../rpc/schemas'
 
 export const ResolveConnection = Rpc.make('ResolveConnection', {
-  payload: { id: Uuid7, version: Schema.optionalKey(Schema.Date) },
+  defect: RpcDefect,
+  payload: { id: Uuid7, version: Schema.optional(Schema.Date) },
   success: Schema.Union([
     Schema.Struct({
       status: Schema.Literals([

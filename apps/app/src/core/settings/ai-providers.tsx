@@ -92,6 +92,7 @@ export const ProvidersSettings = () => {
         kind: 'agent',
         name,
       }),
+    mutationKey: rpc.AddAiProvider.key(),
     onSuccess: refreshAi,
   })
   const removeLocal = useMutation({
