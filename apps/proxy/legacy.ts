@@ -108,7 +108,9 @@ const dialectProcedures = (dialect: Dialect) => {
     }) {
       const handler = yield* ProxyRpcs.accessHandler('ExecuteQuery')
       return yield* handler(input, legacyCall).pipe(
-        Effect.map((output) => legacyQueryResult(output as QueryResult)),
+        Effect.map((output) =>
+          legacyQueryResult(output as QueryResult, dialect)
+        ),
         Effect.mapError(toLegacyError)
       )
     }),
@@ -119,7 +121,9 @@ const dialectProcedures = (dialect: Dialect) => {
           'ExecuteTransactionQuery'
         )
         return yield* handler(input, legacyCall).pipe(
-          Effect.map((output) => legacyQueryResult(output as QueryResult)),
+          Effect.map((output) =>
+            legacyQueryResult(output as QueryResult, dialect)
+          ),
           Effect.mapError(toLegacyError)
         )
       }),
@@ -189,7 +193,8 @@ const legacyRouter = {
         return yield* handler(input, legacyCall).pipe(
           Effect.map((output) => {
             const share = output as typeof GetShareRows.successSchema.Type
-            return { ...share, rows: legacyRows(share.rows) }
+            // WARN(contract): Share rows name no dialect, so an old share site gets a MySQL json integer past 2^53 rounded, not as mysql2's digit string.
+            return { ...share, rows: legacyRows(share.rows, null) }
           }),
           Effect.mapError(toLegacyError)
         )

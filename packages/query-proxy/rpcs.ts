@@ -114,31 +114,43 @@ export const makeQueryRpcs = <Error extends Schema.Top>(error: Error) => {
   )
 }
 
-const roundBigints = (value: unknown): unknown => {
+const oldBigints = (value: unknown, dialect: Dialect | null): unknown => {
   if (typeof value === 'bigint') {
-    return Number(value)
+    return dialect === Dialect.MySQL ? value.toString() : Number(value)
   }
   if (Array.isArray(value)) {
-    return value.map(roundBigints)
+    return value.map((item) => oldBigints(item, dialect))
   }
   return typeof value === 'object' &&
     value !== null &&
     Object.getPrototypeOf(value) === Object.prototype
-    ? pipe(value as Record<string, unknown>, Record.map(roundBigints))
+    ? pipe(
+        value as Record<string, unknown>,
+        Record.map((item) => oldBigints(item, dialect))
+      )
     : value
 }
 
-/** WARN(contract): Old apps throw on a bigint inside a cell (`parseJson` keeps big json integers), where they got the rounded number. */
-export const legacyRows = (rows: readonly (readonly unknown[])[]) =>
+/** WARN(contract): Old apps throw on a bigint inside a cell (`parseJson` keeps big json integers); they got a rounded number, or mysql2's digit string. */
+export const legacyRows = (
+  rows: readonly (readonly unknown[])[],
+  dialect: Dialect | null
+) =>
   rows.map((row) =>
-    row.map((cell) => (typeof cell === 'object' ? roundBigints(cell) : cell))
+    row.map((cell) =>
+      typeof cell === 'object' ? oldBigints(cell, dialect) : cell
+    )
   )
 
 export const legacyQueryResult = (
-  output: typeof QueryExecuteResult.Type
+  output: typeof QueryExecuteResult.Type,
+  dialect: Dialect
 ): typeof QueryExecuteResult.Type => ({
   ...output,
-  result: output.result.map((set) => ({ ...set, rows: legacyRows(set.rows) })),
+  result: output.result.map((set) => ({
+    ...set,
+    rows: legacyRows(set.rows, dialect),
+  })),
 })
 
 /** WARN(contract): Old clients name the dialect in the path, never the payload, and call each rpc by its old method name. */

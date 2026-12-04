@@ -192,7 +192,8 @@ const queryProcedure = <Method extends keyof LegacyQueryPayloads>(
         Effect.map((output) =>
           method === 'execute' || method === 'executeTransaction'
             ? legacyQueryResult(
-                output as Parameters<typeof legacyQueryResult>[0]
+                output as Parameters<typeof legacyQueryResult>[0],
+                dialect
               )
             : output
         ),
