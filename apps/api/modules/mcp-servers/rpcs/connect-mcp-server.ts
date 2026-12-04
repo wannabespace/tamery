@@ -1,3 +1,4 @@
+import { RpcDefect } from '@tamery/shared/rpc'
 import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
@@ -6,6 +7,7 @@ import { Uuid7 } from '../../../rpc/schemas'
 import { McpServerRefresh } from './schemas'
 
 export const ConnectMcpServer = Rpc.make('ConnectMcpServer', {
+  defect: RpcDefect,
   payload: { id: Uuid7 },
   success: Schema.NullOr(Schema.Struct(McpServerRefresh)),
 })

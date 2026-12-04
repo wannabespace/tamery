@@ -4,23 +4,24 @@ import { Cause, Effect, Exit, Layer, Schema, Stream } from 'effect'
 import { HttpRouter } from 'effect/http'
 import { Rpc, RpcGroup, RpcSerialization, RpcServer } from 'effect/rpc'
 
-import { Output, RPC_MIN_VERSION } from './rpc'
+import { Output, RPC_MIN_VERSION, RpcDefect, UNEXPECTED_DEFECT } from './rpc'
 import { makeRpcClient } from './rpc-client'
-import {
-  heartbeat,
-  httpRequestHeaders,
-  redactedNdjson,
-  serveRpc,
-  UNEXPECTED_DEFECT,
-} from './rpc-server'
+import { heartbeat, httpRequestHeaders, serveRpc } from './rpc-server'
 
 const SECRET =
   'insert into users values ($1) -- params: postgres://u:hunter2@db'
 
 const TestRpcs = RpcGroup.make(
-  Rpc.make('ip', { success: Output<string | null>() }),
-  Rpc.make('crash', { success: Output<undefined>() }),
+  Rpc.make('ip', {
+    defect: RpcDefect,
+    success: Output<string | null>(),
+  }),
+  Rpc.make('crash', {
+    defect: RpcDefect,
+    success: Output<undefined>(),
+  }),
   Rpc.make('typed', {
+    defect: RpcDefect,
     payload: { count: Schema.Number },
     success: Output<number>(),
   })
@@ -32,7 +33,6 @@ const serve = async (
     url: string
   ) => Promise<void>
 ) => {
-  const reported: [string | null, unknown][] = []
   const handler = HttpRouter.toWebHandler(
     RpcServer.layerHttp({
       disableFatalDefects: true,
@@ -49,10 +49,7 @@ const serve = async (
             ),
           typed: ({ count }) => Effect.succeed(count),
         }),
-        Layer.succeed(
-          RpcSerialization.RpcSerialization,
-          redactedNdjson(({ defect, tag }) => reported.push([tag, defect]))
-        ),
+        RpcSerialization.layerNdjson,
       ])
     ),
     { disableLogger: true }
@@ -74,7 +71,6 @@ const serve = async (
     await server.stop(true)
     await handler.dispose()
   }
-  return reported
 }
 
 const defectOf = (exit: Exit.Exit<unknown, unknown>) =>
@@ -92,16 +88,15 @@ test('a handler reads the HTTP request, never headers the client put in the RPC 
 })
 
 test('a defect reaches the client as a constant message, never its text or cause', async () => {
-  const reported = await serve(async (client) => {
+  await serve(async (client) => {
     const exit = await Effect.runPromiseExit(client.crash())
     expect(JSON.stringify(defectOf(exit))).not.toContain('hunter2')
     expect(defectOf(exit)).toBe(UNEXPECTED_DEFECT)
   })
-  expect(reported.map(([tag]) => tag)).toEqual(['crash'])
 })
 
-test('a payload that fails to decode is reported and answered as BadRequest', async () => {
-  const reported = await serve(async (_client, url) => {
+test('a payload that fails to decode is answered with the constant defect', async () => {
+  await serve(async (_client, url) => {
     const response = await fetch(`${url}/`, {
       body: `${JSON.stringify({
         _tag: 'Request',
@@ -115,14 +110,13 @@ test('a payload that fails to decode is reported and answered as BadRequest', as
     })
     const body = await response.text()
     expect(body).not.toContain('hunter2')
-    expect(body).toContain('"_tag":"Fail","error":{"_tag":"BadRequest"')
+    expect(body).toContain(UNEXPECTED_DEFECT)
   })
-  expect(reported).toHaveLength(1)
-  expect(reported[0]?.[0]).toBe('typed')
 })
 
 const QuietRpcs = RpcGroup.make(
   Rpc.make('quiet', {
+    defect: RpcDefect,
     payload: { first: Schema.Boolean },
     stream: true,
     success: Schema.String,

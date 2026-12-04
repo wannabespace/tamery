@@ -1,14 +1,9 @@
 import { CLIENT_IP_HEADER } from '@tamery/shared/constants'
 import { errorStatus, Unauthorized } from '@tamery/shared/errors/http'
 import { isDevelopmentOrigin, ORIGINS } from '@tamery/shared/origins'
-import {
-  httpRequestHeaders,
-  redactedNdjson,
-  UNEXPECTED_DEFECT,
-} from '@tamery/shared/rpc-server'
+import { httpRequestHeaders } from '@tamery/shared/rpc-server'
 import { sanitizeLogData } from '@tamery/shared/sanitize-log'
 import { Cause, Effect, Exit, Layer, Predicate } from 'effect'
-import { RpcSerialization } from 'effect/rpc'
 
 import { nodeEnv } from '~/env'
 
@@ -37,23 +32,6 @@ export const errorLogData = (error: unknown) => ({
   stack: error instanceof Error ? error.stack : undefined,
   type: error instanceof Error ? error.constructor.name : typeof error,
 })
-
-export const rpcSerialization = Layer.effect(
-  RpcSerialization.RpcSerialization,
-  Effect.map(Effect.context<never>(), (context) =>
-    redactedNdjson(({ defect, status, tag }) => {
-      Effect.runForkWith(context)(
-        Effect.logError('rpc').pipe(
-          Effect.annotateLogs({
-            error: sanitizeLogData(errorLogData(defect)),
-            rpc: tag ?? 'unknown',
-            status,
-          })
-        )
-      )
-    })
-  )
-)
 
 const requestLog = Layer.succeed(RequestLog, (effect, { rpc }) =>
   Effect.gen(function* logRequest() {
@@ -91,8 +69,7 @@ const requestLog = Layer.succeed(RequestLog, (effect, { rpc }) =>
             ...(failure ? failureLog : {}),
           })
         )
-      }),
-      Effect.catchDefect(() => Effect.die(UNEXPECTED_DEFECT))
+      })
     )
   })
 )

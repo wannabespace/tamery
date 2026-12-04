@@ -1,4 +1,5 @@
 import { ConnectionResourceNotFound } from '@tamery/shared/errors/connections'
+import { RpcDefect } from '@tamery/shared/rpc'
 import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
@@ -13,6 +14,7 @@ import { Uuid7 } from '../../../rpc/schemas'
 import { ToolCallId } from './schemas'
 
 export const JudgeStatement = Rpc.make('JudgeStatement', {
+  defect: RpcDefect,
   error: ConnectionResourceNotFound,
   payload: { chatId: Uuid7, toolCallId: ToolCallId },
   success: Schema.NullOr(

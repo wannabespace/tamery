@@ -1,4 +1,5 @@
 import { InternalError } from '@tamery/shared/errors/http'
+import { RpcDefect } from '@tamery/shared/rpc'
 import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
@@ -10,6 +11,7 @@ import {
 import { Uuid7 } from '../../../rpc/schemas'
 
 export const CompactChat = Rpc.make('CompactChat', {
+  defect: RpcDefect,
   error: InternalError,
   payload: { chatId: Uuid7 },
   success: Schema.Boolean,

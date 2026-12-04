@@ -6,11 +6,10 @@ import { VERSION_HEADER } from '@tamery/shared/rpc'
 import {
   heartbeat,
   httpRequestHeaders,
-  redactedNdjson,
   serveRpc,
 } from '@tamery/shared/rpc-server'
 import { redactSecrets } from '@tamery/shared/sanitize-log'
-import { noop, toError } from '@tamery/shared/utils'
+import { toError } from '@tamery/shared/utils'
 import { Effect, Layer } from 'effect'
 import { HttpRouter } from 'effect/http'
 import { RpcSerialization, RpcServer } from 'effect/rpc'
@@ -120,7 +119,7 @@ export const serveMachine = Effect.fn(function* serveMachine({
         Layer.succeedContext(handlers),
         pairedLayer,
         unexpectedLayer,
-        Layer.succeed(RpcSerialization.RpcSerialization, redactedNdjson(noop)),
+        RpcSerialization.layerNdjson,
       ])
     ),
     { disableLogger: true }
