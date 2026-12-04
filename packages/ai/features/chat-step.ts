@@ -414,27 +414,32 @@ export const streamChatStep = async (data: ChatStepInput) => {
       if (part.type === 'start-step') {
         return answeredBy()
       }
-      return part.type === 'finish'
-        ? {
-            ...answeredBy(),
+      if (part.type !== 'finish' && part.type !== 'abort') {
+        return
+      }
+      const answered = {
+        ...answeredBy(),
+        effort: answering.effort,
+        finishedAt: Date.now(),
+        model: answering.model ?? undefined,
+        modelName: chatModels.find(({ id }) => id === answering.model)?.name,
+        startedAt,
+      }
+      return part.type === 'abort'
+        ? answered
+        : {
+            ...answered,
             capped: !!capped,
             context: part.totalUsage.inputTokens,
             contextWindow: answering.model
               ? chatModelVariations(answering.model).context
               : ENDPOINT_CONTEXT,
-            effort: answering.effort,
-            finishedAt: Date.now(),
-            model: answering.model ?? undefined,
-            modelName: chatModels.find(({ id }) => id === answering.model)
-              ?.name,
-            startedAt,
             tokens:
               tokens +
               (part.totalUsage.outputTokens ?? 0) +
               (part.totalUsage.inputTokens ?? 0) -
               (part.totalUsage.inputTokenDetails.cacheReadTokens ?? 0),
           }
-        : undefined
     },
     onEnd: ({ responseMessage }) =>
       Effect.runPromise(data.onEnd(responseMessage)),
