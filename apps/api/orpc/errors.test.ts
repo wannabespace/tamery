@@ -3,6 +3,7 @@ import { expect, test } from 'bun:test'
 import { ORPCError } from '@orpc/server'
 import { schemaStatus } from '@tamery/shared/errors/http'
 
+import { LockTimedOut } from '~/modules/billing/errors'
 import { ERROR_STATUS, LEGACY_CODES, toORPCError } from '~/orpc/errors'
 
 for (const [legacy, code] of LEGACY_CODES) {
@@ -11,7 +12,11 @@ for (const [legacy, code] of LEGACY_CODES) {
     const answered = toORPCError(error)
 
     expect(answered).toBeInstanceOf(ORPCError)
-    expect(answered).toMatchObject({ code, message: error.message })
+    expect(answered).toMatchObject({
+      code,
+      defined: true,
+      message: error.message,
+    })
     expect(ERROR_STATUS[code]).toBe(schemaStatus(legacy))
   })
 }
@@ -27,4 +32,13 @@ test('an error with no legacy code answers the common code of its status', async
 
 test('an unexpected error stays unexpected', () => {
   expect(toORPCError(new Error('boom'))).toBeNull()
+})
+
+test('a tagged error with no HTTP status stays unexpected', () => {
+  expect(
+    toORPCError(new LockTimedOut({ cause: 'postgres://user:secret@db' }))
+  ).toBeNull()
+  expect(
+    toORPCError(Object.assign(new Error('boom'), { _tag: 'Internal' }))
+  ).toBeNull()
 })
