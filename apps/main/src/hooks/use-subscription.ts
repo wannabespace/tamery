@@ -1,6 +1,6 @@
 import { ACTIVE_SUBSCRIPTION_STATUSES } from '@tamery/shared/constants'
-import { runRpc } from '@tamery/shared/rpc-client'
 import { useQuery } from '@tanstack/react-query'
+import { Effect } from 'effect'
 
 import { api } from '~/lib/api'
 import { authClient } from '~/lib/auth'
@@ -10,7 +10,8 @@ export const useSubscription = () => {
   const isSignedIn = !!data?.user.id
   const { data: list } = useQuery({
     enabled: isSignedIn,
-    queryFn: ({ signal }) => runRpc(api.ListSubscriptions(), { signal }),
+    queryFn: ({ signal }) =>
+      Effect.runPromise(api.ListSubscriptions(), { signal }),
     queryKey: ['account', 'subscription', 'list'],
   })
 
