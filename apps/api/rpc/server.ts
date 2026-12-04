@@ -2,13 +2,13 @@ import { RPC_PATH } from '@tamery/shared/ports'
 import { heartbeat } from '@tamery/shared/rpc-server'
 import { Layer } from 'effect'
 import { HttpRouter } from 'effect/http'
-import { RpcServer } from 'effect/rpc'
+import { RpcSerialization, RpcServer } from 'effect/rpc'
 
 import { handlersLayer } from '~/rpc/handlers'
 import { services } from '~/runtime'
 
 import { ApiRpcs } from '../rpcs'
-import { middlewareLayer, rpcSerialization } from './middleware-live'
+import { middlewareLayer } from './middleware-live'
 
 export const rpc = HttpRouter.toWebHandler(
   RpcServer.layerHttp({
@@ -19,7 +19,11 @@ export const rpc = HttpRouter.toWebHandler(
     protocol: 'http',
   }).pipe(
     Layer.provide(heartbeat()),
-    Layer.provide([handlersLayer, middlewareLayer, rpcSerialization]),
+    Layer.provide([
+      handlersLayer,
+      middlewareLayer,
+      RpcSerialization.layerNdjson,
+    ]),
     Layer.provide(Layer.succeedContext(services))
   ),
   { disableLogger: true }

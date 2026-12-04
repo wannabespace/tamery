@@ -1,3 +1,4 @@
+import { RpcDefect } from '@tamery/shared/rpc'
 import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
@@ -7,6 +8,7 @@ import { SubscriptionPlan } from './schemas'
 const SubscriptionStatus = Schema.NullOr(Schema.String)
 
 export const ListSubscriptions = Rpc.make('ListSubscriptions', {
+  defect: RpcDefect,
   success: Schema.Array(
     Schema.Union([
       Schema.Struct({
