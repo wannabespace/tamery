@@ -17,6 +17,7 @@ import {
 } from './last-location'
 import { posthog } from './posthog'
 import { API_QUERY_KEY, queryClient } from './query-client'
+import { isSessionExpiredError } from './session-error'
 import { apiUrl } from './urls'
 
 const BEARER_TOKEN_KEY = 'tamery.bearer_token'
@@ -53,12 +54,7 @@ export const authClient = createAuthClient({
       'x-desktop': JSON.stringify(!!window.electron),
     },
     onError({ error }) {
-      // WARN(contract): Better Auth also answers a wrong 2FA code with 401; only its `UNAUTHORIZED` code means the session is gone.
-      if (
-        error.status === 401 &&
-        error.code === 'UNAUTHORIZED' &&
-        !isAuthLocation()
-      ) {
+      if (isSessionExpiredError(error) && !isAuthLocation()) {
         fullSignOut()
       }
     },

@@ -20,7 +20,7 @@ import { z } from 'zod'
 import { authClient, fullSignOut } from '~/lib/auth'
 import { posthog } from '~/lib/posthog'
 import { restartToUnlock } from '~/lib/restart-to-unlock'
-import { isSessionExpiredError } from '~/utils/error'
+import { isSessionExpiredError } from '~/lib/session-error'
 
 const getStack = (error: Error) => {
   if (!error.stack) {

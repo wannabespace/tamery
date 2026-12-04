@@ -114,7 +114,7 @@ export const makeQueryRpcs = <Error extends Schema.Top>(error: Error) => {
   )
 }
 
-const oldBigints = (value: unknown, dialect: Dialect | null): unknown => {
+const oldBigints = (value: unknown, dialect: Dialect): unknown => {
   if (typeof value === 'bigint') {
     return dialect === Dialect.MySQL ? value.toString() : Number(value)
   }
@@ -131,14 +131,19 @@ const oldBigints = (value: unknown, dialect: Dialect | null): unknown => {
     : value
 }
 
-/** WARN(contract): Old apps throw on a bigint inside a cell (`parseJson` keeps big json integers); they got a rounded number, or mysql2's digit string. */
+const JSON_ONLY_BIGINTS = new Set([Dialect.MySQL, Dialect.Postgres])
+
+/** WARN(contract): Old apps got a big json integer rounded, or as mysql2's digit string; the Postgres and MySQL drivers make a bigint only from json. */
 export const legacyRows = (
   rows: readonly (readonly unknown[])[],
-  dialect: Dialect | null
+  dialect: Dialect
 ) =>
   rows.map((row) =>
     row.map((cell) =>
-      typeof cell === 'object' ? oldBigints(cell, dialect) : cell
+      typeof cell === 'object' ||
+      (typeof cell === 'bigint' && JSON_ONLY_BIGINTS.has(dialect))
+        ? oldBigints(cell, dialect)
+        : cell
     )
   )
 

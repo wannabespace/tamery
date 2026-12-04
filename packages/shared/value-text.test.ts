@@ -22,6 +22,20 @@ test('json integers past 2^53 round-trip exactly', () => {
   expect(valueToText(value)).toBe(text)
 })
 
+test('json integers past 2^53 written with a fraction or exponent stay exact', () => {
+  expect(
+    parseJson(
+      '[9007199254740993.0, 9.007199254740993e15, 1.5e300, 1.5, 1e-400]'
+    )
+  ).toEqual([
+    9_007_199_254_740_993n,
+    9_007_199_254_740_993n,
+    15n * 10n ** 299n,
+    1.5,
+    0,
+  ])
+})
+
 test('bytes round-trip through hex', () => {
   const bytes = new Uint8Array([0xde, 0xad, 0x00, 0x0f])
   expect(bytesToHex(bytes)).toBe('0xDEAD000F')

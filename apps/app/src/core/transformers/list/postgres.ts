@@ -1,3 +1,5 @@
+import { jsonText, parseJson } from '@tamery/shared/value-text'
+
 import type { Column } from '~/core/table/cell/utils'
 import type { ValueTransformer } from '~/core/transformers/value-transformer'
 import { getDisplayValue } from '~/core/transformers/value-transformer'
@@ -58,7 +60,7 @@ export const createPostgresListTransformer = (
         if (value === null) {
           return ''
         }
-        return JSON.stringify(value)
+        return jsonText(value)
       },
       toUI: () => {
         if (isEnum && typeof value === 'string') {
@@ -84,7 +86,7 @@ export const createPostgresListTransformer = (
 
         if (typeof value === 'string') {
           try {
-            return JSON.parse(value)
+            return parseJson(value)
           } catch {
             throw new Error('Invalid JSON array format')
           }

@@ -15,19 +15,31 @@ const bigintAsNumber = (_key: string, value: unknown) =>
 export const jsonText = (value: unknown, indent?: number) =>
   JSON.stringify(value, bigintAsNumber, indent)
 
-const INTEGER = /^-?\d+$/u
+const INTEGER =
+  /^(?<sign>-?)(?<whole>\d+)(?:\.(?<fraction>\d*?)0*)?(?:[Ee]\+?(?<exponent>\d{1,3}))?$/u
+
+const integerDigits = (source: string) => {
+  const groups = INTEGER.exec(source)?.groups
+  const fraction = groups?.fraction ?? ''
+  const zeros = Number(groups?.exponent ?? 0) - fraction.length
+  return groups && zeros >= 0
+    ? `${groups.sign}${groups.whole}${fraction}${'0'.repeat(zeros)}`
+    : null
+}
 
 /** WARN(engine): `JSON.parse` rounds an integer past 2^53, so this keeps one a bigint wherever the engine passes the reviver its source text. */
 export const parseJson = (text: string): unknown =>
   JSON.parse(
     text,
-    (_key, value: unknown, context?: { readonly source?: string }) =>
-      typeof value === 'number' &&
-      !Number.isSafeInteger(value) &&
-      context?.source !== undefined &&
-      INTEGER.test(context.source)
-        ? BigInt(context.source)
-        : value
+    (_key, value: unknown, context?: { readonly source?: string }) => {
+      const digits =
+        typeof value === 'number' &&
+        !Number.isSafeInteger(value) &&
+        context?.source !== undefined
+          ? integerDigits(context.source)
+          : null
+      return digits === null ? value : BigInt(digits)
+    }
   )
 
 const bytesAsHex = (key: string, value: unknown) =>
