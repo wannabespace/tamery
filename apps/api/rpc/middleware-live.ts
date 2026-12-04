@@ -31,6 +31,7 @@ import { ApiConfig } from '~/platform/config'
 import {
   AiAccess,
   CurrentSession,
+  isDesktopOutdated,
   MaybeSession,
   Payer,
   RequestInfo,
@@ -115,21 +116,14 @@ const requestLog = Layer.effect(
         const data: Record<string, unknown> = {}
         const requestHeaders = yield* httpRequestHeaders
         const ua = requestHeaders.get('User-Agent')
-        const version = (
-          requestHeaders.get('x-app-version') ||
-          requestHeaders.get('x-desktop-version')
-        )?.split('.')
-        const isDesktop = requestHeaders.get('x-desktop') === 'true'
-        const minor = Number(version?.[1])
         const info = {
           clientIp: requestHeaders.get(CLIENT_IP_HEADER),
           headers: requestHeaders,
-          isAppOutdated:
-            isDesktop &&
-            !!config.MIN_DESKTOP_VERSION &&
-            !!minor &&
-            minor < config.MIN_DESKTOP_VERSION,
-          isDesktop,
+          isAppOutdated: isDesktopOutdated(
+            requestHeaders,
+            config.MIN_DESKTOP_VERSION
+          ),
+          isDesktop: requestHeaders.get('x-desktop') === 'true',
           log: (more: Record<string, unknown>) => Object.assign(data, more),
           userAgent: ua ? new UAParser(ua) : null,
         }
