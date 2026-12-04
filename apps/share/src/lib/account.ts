@@ -1,7 +1,7 @@
-import { runRpc } from '@tamery/shared/rpc-client'
 import { pick } from '@tamery/shared/utils'
 import { queryOptions } from '@tanstack/react-query'
 import { createServerFn } from '@tanstack/react-start'
+import { Effect } from 'effect'
 import { z } from 'zod'
 
 import { api, getSessionUser } from './account.server'
@@ -18,7 +18,7 @@ export const viewerQueryOptions = queryOptions({
 
 export const getMyShares = createServerFn({ method: 'GET' }).handler(
   async () => {
-    const shares = await runRpc(api.ListShares())
+    const shares = await Effect.runPromise(api.ListShares())
     return shares.map((share) =>
       pick(share, [
         'connection',
@@ -39,4 +39,4 @@ export type MyShare = Awaited<ReturnType<typeof getMyShares>>[number]
 
 export const stopSharing = createServerFn({ method: 'POST' })
   .validator(z.object({ id: z.uuid() }))
-  .handler(({ data }) => runRpc(api.RemoveShare(data)))
+  .handler(({ data }) => Effect.runPromise(api.RemoveShare(data)))

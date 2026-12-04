@@ -1,6 +1,5 @@
 import type { AppUIMessage } from '@tamery/ai/message'
 import { mergeMessages, messagesFromPartRows } from '@tamery/ai/message'
-import { SilentFailures } from '@tamery/shared/rpc-client'
 import { Effect } from 'effect'
 
 import { getCollections } from '~/core/collections'
@@ -43,9 +42,7 @@ export const readChatStatus = Effect.fn(function* readChatStatus(
   const running =
     instance.status === 'submitted' ||
     instance.status === 'streaming' ||
-    (yield* api
-      .IsChatRunning({ chatId: chat.id })
-      .pipe(Effect.provideService(SilentFailures, true)))
+    (yield* api.IsChatRunning({ chatId: chat.id }))
   return getChatStatus({
     errored: instance.status === 'error',
     messages: mergeMessages(stored, instance.messages),

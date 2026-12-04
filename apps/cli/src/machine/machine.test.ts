@@ -27,7 +27,7 @@ import { Unauthorized } from '@tamery/shared/errors/http'
 import { machineKey } from '@tamery/shared/machine'
 import { RPC_PATH } from '@tamery/shared/ports'
 import { RPC_MIN_VERSION, VERSION_HEADER } from '@tamery/shared/rpc'
-import { makeRpcClient, runRpc } from '@tamery/shared/rpc-client'
+import { makeRpcClient } from '@tamery/shared/rpc-client'
 import { SafeURL } from '@tamery/shared/safe-url'
 import { sleep } from '@tamery/shared/utils'
 import { Effect, Exit, Layer, ManagedRuntime, Scope } from 'effect'
@@ -257,7 +257,7 @@ type Promised<T> = T extends (
 const promised = <T>(node: T): Promised<T> =>
   new Proxy(Function.prototype, {
     apply: (_target, _this, args: unknown[]) =>
-      runRpc(
+      Effect.runPromise(
         (node as (...args: unknown[]) => Effect.Effect<unknown, unknown>)(
           ...args
         )
@@ -577,7 +577,7 @@ describe('pairing', () => {
       url: `${machineUrl}${RPC_PATH}`,
     })
     const [pairing] = await Promise.all([
-      runRpc(
+      Effect.runPromise(
         client
           .PairBrowser({
             browserNonce,

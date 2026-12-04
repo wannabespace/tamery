@@ -42,6 +42,7 @@ const WorkspaceNameForm = ({
           })
         : runtime.runPromise(createWorkspace(trimmedName)))
     },
+    mutationKey: rpc.RenameWorkspace.key(),
     onSuccess: async () => {
       toast.success(workspace ? 'Workspace renamed' : 'Workspace created')
       onClose()

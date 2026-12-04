@@ -1,7 +1,6 @@
 import { Alert02Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { challenge } from '@tamery/shared/challenge'
-import { runRpc } from '@tamery/shared/rpc-client'
 import { title } from '@tamery/shared/title'
 import { Button } from '@tamery/ui/components/button'
 import { AuthSidePanel } from '@tamery/ui/components/custom/auth-side-panel'
@@ -67,7 +66,7 @@ const AuthPage = () => {
       }
 
       // WARN(race): The confirm page refuses a challenge no device listens for, so open the browser only once this listens.
-      await runRpc(
+      await Effect.runPromise(
         Stream.runHead(
           api.ListenSignInChallenge({ codeChallenge: signIn.codeChallenge })
         )
@@ -82,7 +81,7 @@ const AuthPage = () => {
   const { data, error } = useQuery({
     queryFn: codeChallenge
       ? ({ signal }) =>
-          runRpc(
+          Effect.runPromise(
             api.ListenSignInChallenge({ codeChallenge }).pipe(
               Stream.takeUntil(({ ready }) => ready),
               Stream.runLast,

@@ -1,19 +1,20 @@
 import { Delete02Icon, PencilEdit01Icon } from '@hugeicons/core-free-icons'
+import type { ListSafeEntries } from '@tamery/api/modules/safe-storage/rpcs/list-safe-entries'
 import { SettingsRow } from '@tamery/ui/components/custom/settings-group'
 import { useMutation } from '@tanstack/react-query'
 import { format } from 'date-fns'
+import type { Rpc } from 'effect/rpc'
 
 import { AppContextMenu, AppMenuButton } from '~/components/app-context-menu'
 import type { AppMenuNode } from '~/components/app-menu'
 import { queryClient } from '~/lib/query-client'
-import type { RpcOutputs } from '~/lib/rpc'
 import { rpc } from '~/lib/rpc'
 
 export const SafeEntryRow = ({
   entry: { createdAt, name },
   onReplace,
 }: {
-  entry: RpcOutputs['ListSafeEntries'][number]
+  entry: Rpc.Success<typeof ListSafeEntries>[number]
   onReplace: () => void
 }) => {
   const remove = useMutation({

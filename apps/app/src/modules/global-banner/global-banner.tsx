@@ -6,6 +6,7 @@ import {
   InformationCircleIcon,
 } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
+import type { GetBanner } from '@tamery/api/modules/banner/rpcs/get-banner'
 import { Button } from '@tamery/ui/components/button'
 import { ElapsedSeconds } from '@tamery/ui/components/custom/elapsed-seconds'
 import { NumberFlow } from '@tamery/ui/components/custom/number-flow'
@@ -21,6 +22,7 @@ import { useLiveQuery } from '@tanstack/react-db'
 import type { QueryFunctionContext } from '@tanstack/react-query'
 import { useQuery } from '@tanstack/react-query'
 import { useParams } from '@tanstack/react-router'
+import type { Rpc } from 'effect/rpc'
 import { AnimatePresence, motion } from 'motion/react'
 import type { ReactNode } from 'react'
 import { useSubscription } from 'seitu/react'
@@ -35,11 +37,10 @@ import {
   openedInvitationId,
   useInvitations,
 } from '~/core/workspace/invitations'
-import type { RpcOutputs } from '~/lib/rpc'
 import { rpc } from '~/lib/rpc'
 import { useIsOnline } from '~/store'
 
-type BannerItem = NonNullable<RpcOutputs['GetBanner']>[number]
+type BannerItem = NonNullable<Rpc.Success<typeof GetBanner>>[number]
 
 const typeConfig = {
   error: {

@@ -2,7 +2,6 @@ import type { AppUIMessage, FailedProvider } from '@tamery/ai/message'
 import { textFromMessage } from '@tamery/ai/message'
 import type { AiProviderStatus } from '@tamery/shared/ai-provider'
 import { isAgentSignedOut } from '@tamery/shared/ai-provider'
-import { SilentFailures } from '@tamery/shared/rpc-client'
 import { noop } from '@tamery/shared/utils'
 import type { UIMessageChunk } from 'ai'
 import { Effect, Result, Stream } from 'effect'
@@ -35,7 +34,6 @@ export const saveAgentAnswer = ({
   provider: Pick<AgentProvider, 'id' | 'name'>
 }): Effect.Effect<void> =>
   api.SaveAgentTurn({ ...turn, providerId: provider.id }).pipe(
-    Effect.provideService(SilentFailures, true),
     Effect.catchCause(() =>
       Effect.sync(() =>
         toast.error(`Tamery could not save ${provider.name}’s answer.`, {

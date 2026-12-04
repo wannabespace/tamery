@@ -8,7 +8,6 @@ import {
 } from '@tamery/shared/errors/machine'
 import type { MachineHostKey, MachineId } from '@tamery/shared/machine'
 import { machineIdSchema, machineKey } from '@tamery/shared/machine'
-import { runRpc } from '@tamery/shared/rpc-client'
 import { omit, silently, toError } from '@tamery/shared/utils'
 import { Effect, Redacted, Result } from 'effect'
 import { memoize } from 'memoza'
@@ -185,7 +184,9 @@ const findMachineUrl = Effect.fn(function* findMachineUrl(
 })
 
 const unpair = async (pairing: MachinePairing) => {
-  await silently(() => runRpc(getPairedClient(pairing).UnpairBrowser()))
+  await silently(() =>
+    Effect.runPromise(getPairedClient(pairing).UnpairBrowser())
+  )
   clearMachinePairing(pairing)
   posthog.capture('machine_unpaired')
 }

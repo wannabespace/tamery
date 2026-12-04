@@ -1,7 +1,6 @@
 import { AI_QUERY_LIMITS } from '@tamery/ai/limits'
 import { catalogSummaryFor } from '@tamery/monaco/query-language'
 import type { ConnectionType } from '@tamery/shared/enums/connection-type'
-import { SilentFailures } from '@tamery/shared/rpc-client'
 import { toError } from '@tamery/shared/utils'
 import { renderWithRoot } from '@tamery/ui/lib/render'
 import { Effect, Fiber } from 'effect'
@@ -213,9 +212,7 @@ export const useAiEdit = ({
     close()
     editorRef.current?.focus()
     return request(range, { error, kind: 'fixing' }, (input) =>
-      api
-        .FixQuery({ ...input, error: error.slice(0, AI_QUERY_LIMITS.error) })
-        .pipe(Effect.provideService(SilentFailures, true))
+      api.FixQuery({ ...input, error: error.slice(0, AI_QUERY_LIMITS.error) })
     )
   }
 
@@ -245,8 +242,7 @@ export const useAiEdit = ({
               images: data,
               prompt: prompt.slice(0, AI_QUERY_LIMITS.prompt),
             })
-          ),
-          Effect.provideService(SilentFailures, true)
+          )
         )
       )
     }

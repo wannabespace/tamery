@@ -1,12 +1,13 @@
 import { servesModel } from '@tamery/ai/models/settings'
+import type { ListAiProviders } from '@tamery/api/modules/ai/rpcs/list-ai-providers'
 import { useQuery } from '@tanstack/react-query'
 import { Predicate } from 'effect'
+import type { Rpc } from 'effect/rpc'
 
 import { useIsSignedIn } from '~/lib/auth'
-import type { RpcOutputs } from '~/lib/rpc'
 import { rpc } from '~/lib/rpc'
 
-export type AiProvider = RpcOutputs['ListAiProviders'][number]
+export type AiProvider = Rpc.Success<typeof ListAiProviders>[number]
 
 export const aiProvidersQueryOptions = rpc.ListAiProviders.queryOptions()
 

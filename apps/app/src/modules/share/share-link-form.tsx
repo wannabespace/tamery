@@ -4,7 +4,6 @@ import {
   ShareRefresh,
   shareRefreshLabels,
 } from '@tamery/shared/enums/share-refresh'
-import { runRpc } from '@tamery/shared/rpc-client'
 import type { ShareSaveInput, ShareView } from '@tamery/shared/share'
 import {
   NEW_SHARE,
@@ -31,6 +30,7 @@ import { Form, useAppForm } from '@tamery/ui/components/tanstack-form'
 import { copy } from '@tamery/ui/lib/copy'
 import { useMutation } from '@tanstack/react-query'
 import { isFuture } from 'date-fns'
+import { Effect } from 'effect'
 import { AnimatePresence } from 'motion/react'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -109,7 +109,7 @@ export const ShareLinkForm = ({
           ? filters
           : []) as ShareSaveInput['filters'],
       }
-      await runRpc(
+      await Effect.runPromise(
         catchProxyUnreachable(
           proxy.CheckShare({
             ...shared,

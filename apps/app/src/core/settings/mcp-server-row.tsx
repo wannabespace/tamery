@@ -58,6 +58,7 @@ export const McpServerRow = ({
         ? window.electron?.mcpServers.setEnabled({ enabled, id: server.id })
         : rpc.SetMcpServerEnabled.call({ enabled, id: server.id }))
     },
+    mutationKey: rpc.SetMcpServerEnabled.key(),
     onSuccess: refreshMcpServers,
   })
   const connect = useMutation({

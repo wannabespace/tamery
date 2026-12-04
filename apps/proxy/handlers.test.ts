@@ -3,7 +3,6 @@ import { afterEach, beforeEach, expect, mock, spyOn, test } from 'bun:test'
 import { queryLayer } from '@tamery/connection/queries/executors'
 import { Dialect } from '@tamery/shared/enums/connection-type'
 import { Unauthorized } from '@tamery/shared/errors/http'
-import { runRpc } from '@tamery/shared/rpc-client'
 import type { Context } from 'effect'
 import { Effect, Layer, ManagedRuntime } from 'effect'
 
@@ -61,7 +60,7 @@ const run = <A, E>(
     E,
     typeof services extends Context.Context<infer R> ? R : never
   >
-) => runRpc(effect.pipe(Effect.provideContext(services)))
+) => Effect.runPromise(effect.pipe(Effect.provideContext(services)))
 
 let getSession = spyOn(globalThis, 'fetch')
 beforeEach(() => {

@@ -1,10 +1,9 @@
 import { MachineRpcs } from '@tamery/cli/src/machine/rpcs'
 import { LOOPBACK_HOST, RPC_PATH } from '@tamery/shared/ports'
-import type { Client } from '@tamery/shared/rpc-client'
 import { makeRpcClient } from '@tamery/shared/rpc-client'
 import { Effect, pipe, Record } from 'effect'
 import { FetchHttpClient } from 'effect/http'
-import type { RpcGroup } from 'effect/rpc'
+import type { RpcClient, RpcGroup } from 'effect/rpc'
 import { RpcClientError } from 'effect/rpc'
 import { memoize } from 'memoza'
 
@@ -12,7 +11,10 @@ import { MachineUnreachable } from './errors'
 
 export type MachineRpc = RpcGroup.Rpcs<typeof MachineRpcs>
 
-export type MachineClient<E = MachineUnreachable> = Client<MachineRpc, E>
+export type MachineClient<E = MachineUnreachable> = RpcClient.RpcClient<
+  MachineRpc,
+  E
+>
 
 export const isLoopbackUrl = (url: string) =>
   LOOPBACK_HOST.test(URL.parse(url)?.host ?? '')

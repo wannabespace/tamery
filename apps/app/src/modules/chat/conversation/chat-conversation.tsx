@@ -91,10 +91,7 @@ export const ChatConversation = ({
   }
   const compact = useMutation({
     mutationFn: (_from: 'command' | 'meter') =>
-      rpc.CompactChat.call(
-        { chatId: session.chatId },
-        { context: { silent: true } }
-      ),
+      rpc.CompactChat.call({ chatId: session.chatId }),
     onSuccess: (compacted, from) =>
       toast.success(reportCompacted(compacted, from)),
   })
