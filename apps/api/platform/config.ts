@@ -35,6 +35,7 @@ const fields = {
   STRIPE_TEAM_MONTH_PRICE_ID: Schema.String,
   STRIPE_WEBHOOK_SECRET: secret,
   TODESKTOP_WEBHOOK_SECRET: secret,
+  WEB_URL: Schema.optionalKey(Schema.String),
 }
 
 const DEV_OPTIONAL = [

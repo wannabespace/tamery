@@ -72,6 +72,15 @@ const twoFactorPlugin = twoFactor({ allowPasswordless: true })
 
 const mainUrl = new URL(config.MAIN_URL)
 
+// WARN(security): Development only: portless puts the app beside the main site under local.tamery.app, which production's rpID cannot cover.
+const passkeyOrigins =
+  config.NODE_ENV === 'development' && config.WEB_URL
+    ? {
+        origin: [mainUrl.origin, new URL(config.WEB_URL).origin],
+        rpID: 'local.tamery.app',
+      }
+    : { origin: [mainUrl.origin, ORIGINS.web], rpID: mainUrl.hostname }
+
 const PASSKEY_EXISTS_MESSAGE =
   'This device or password manager already has a passkey for your account.'
 
@@ -90,7 +99,7 @@ const passkeyPlugin = passkey({
     residentKey: 'required',
     userVerification: 'required',
   },
-  origin: [mainUrl.origin, ORIGINS.web],
+  ...passkeyOrigins,
   registration: {
     afterVerification: async ({ ctx, user, verification }) => {
       const { aaguid, credentialDeviceType } =
@@ -119,7 +128,6 @@ const passkeyPlugin = passkey({
       }
     },
   },
-  rpID: mainUrl.hostname,
 })
 
 const workspaceAccess = createAccessControl(defaultStatements)

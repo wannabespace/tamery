@@ -47,6 +47,7 @@ const envProvider = ConfigProvider.layer(
       setupPortlessEnvs({
         API_URL: 'api.local.tamery',
         MAIN_URL: 'main.local.tamery',
+        WEB_URL: 'app.local.tamery',
       })
     }
     return ConfigProvider.fromEnv()
