@@ -12,8 +12,8 @@ export const CreateSavedQuery = Rpc.make('CreateSavedQuery', {
   error: ConnectionResourceNotFound,
   payload: {
     connectionResourceId: Uuid,
-    createdAt: Schema.optionalKey(Schema.Date),
-    id: Schema.optionalKey(Uuid),
+    createdAt: Schema.optional(Schema.Date),
+    id: Schema.optional(Uuid),
     name: Schema.String,
     query: Schema.String,
   },
