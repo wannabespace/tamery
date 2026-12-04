@@ -1,5 +1,5 @@
 import { BadRequest, Conflict, NotFound } from '@tamery/shared/errors/http'
-import { RpcDefect } from '@tamery/shared/rpc'
+import { jsonEncoded, RpcDefect } from '@tamery/shared/rpc'
 import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
@@ -13,9 +13,11 @@ export const SaveAgentTurn = Rpc.make('SaveAgentTurn', {
   payload: {
     chatId: Uuid7,
     connectionResourceId: Uuid7,
-    messages: Schema.Array(Schema.Unknown).check(
-      Schema.isMinLength(1),
-      Schema.isMaxLength(2)
+    messages: jsonEncoded(
+      Schema.Array(Schema.Unknown).check(
+        Schema.isMinLength(1),
+        Schema.isMaxLength(2)
+      )
     ),
     providerId: Uuid7,
   },

@@ -1,9 +1,12 @@
 import { pick } from '@tamery/shared/utils'
 import { queryOptions } from '@tanstack/react-query'
 import { createServerFn } from '@tanstack/react-start'
+import { Effect } from 'effect'
 import { z } from 'zod'
 
-import { api, getSessionUser } from './account.server'
+import { getSessionUser } from './account.server'
+import { ApiClient } from './api'
+import { runtime } from './runtime'
 
 const getViewer = createServerFn({ method: 'GET' }).handler(() =>
   getSessionUser()
@@ -17,7 +20,9 @@ export const viewerQueryOptions = queryOptions({
 
 export const getMyShares = createServerFn({ method: 'GET' }).handler(
   async () => {
-    const shares = await api.shares.list()
+    const shares = await runtime.runPromise(
+      Effect.andThen(ApiClient, (api) => api.ListShares())
+    )
     return shares.map((share) =>
       pick(share, [
         'connection',
@@ -38,4 +43,8 @@ export type MyShare = Awaited<ReturnType<typeof getMyShares>>[number]
 
 export const stopSharing = createServerFn({ method: 'POST' })
   .validator(z.object({ id: z.uuid() }))
-  .handler(({ data }) => api.shares.remove(data))
+  .handler(({ data }) =>
+    runtime.runPromise(
+      Effect.andThen(ApiClient, (api) => api.RemoveShare(data))
+    )
+  )

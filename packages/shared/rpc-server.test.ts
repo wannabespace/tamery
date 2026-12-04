@@ -2,10 +2,17 @@ import { expect, test } from 'bun:test'
 
 import { Cause, Effect, Exit, Layer, Schema, Stream } from 'effect'
 import { HttpRouter } from 'effect/http'
-import { Rpc, RpcGroup, RpcSerialization, RpcServer } from 'effect/rpc'
+import type { RpcClientError } from 'effect/rpc'
+import {
+  Rpc,
+  RpcClient,
+  RpcGroup,
+  RpcSerialization,
+  RpcServer,
+} from 'effect/rpc'
 
 import { Output, RPC_MIN_VERSION, RpcDefect, UNEXPECTED_DEFECT } from './rpc'
-import { makeRpcClient } from './rpc-client'
+import { rpcProtocol } from './rpc-client'
 import { heartbeat, httpRequestHeaders, serveRpc } from './rpc-server'
 
 const SECRET =
@@ -29,7 +36,7 @@ const TestRpcs = RpcGroup.make(
 
 const serve = async (
   run: (
-    client: ReturnType<typeof makeRpcClient<RpcGroup.Rpcs<typeof TestRpcs>>>,
+    client: RpcClient.FromGroup<typeof TestRpcs, RpcClientError.RpcClientError>,
     url: string
   ) => Promise<void>
 ) => {
@@ -60,12 +67,17 @@ const serve = async (
   })
   try {
     const url = `http://localhost:${server.port}/rpc`
-    await run(
-      makeRpcClient(TestRpcs, {
-        headers: () => ({ 'cf-connecting-ip': '203.0.113.1' }),
-        url,
-      }),
-      url
+    await Effect.runPromise(
+      RpcClient.make(TestRpcs).pipe(
+        Effect.andThen((client) => Effect.promise(() => run(client, url))),
+        Effect.provide(
+          rpcProtocol({
+            headers: Effect.succeed({ 'cf-connecting-ip': '203.0.113.1' }),
+            url,
+          })
+        ),
+        Effect.scoped
+      )
     )
   } finally {
     await server.stop(true)
@@ -166,7 +178,11 @@ const serveQuiet = async (
 
 const collect = (url: string, first: boolean) =>
   Effect.runPromiseExit(
-    Stream.runCollect(makeRpcClient(QuietRpcs, { url }).quiet({ first }))
+    RpcClient.make(QuietRpcs).pipe(
+      Effect.andThen((client) => Stream.runCollect(client.quiet({ first }))),
+      Effect.provide(rpcProtocol({ url })),
+      Effect.scoped
+    )
   )
 
 test('Bun closes a streamed answer that stays quiet past its idle timeout', async () => {

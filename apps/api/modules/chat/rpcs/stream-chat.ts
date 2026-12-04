@@ -5,7 +5,7 @@ import {
   MAX_AI_PROVIDERS,
 } from '@tamery/shared/ai-provider'
 import { BadRequest, Conflict, NotFound } from '@tamery/shared/errors/http'
-import { RpcDefect } from '@tamery/shared/rpc'
+import { jsonEncoded, RpcDefect } from '@tamery/shared/rpc'
 import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
@@ -34,7 +34,7 @@ export const StreamChat = Rpc.make('StreamChat', {
     failedProviders: Schema.optional(FailedAgents),
     fast: Schema.optional(Schema.Boolean),
     localTools: LocalTools,
-    messages: Schema.Array(Schema.ObjectKeyword),
+    messages: jsonEncoded(Schema.Array(Schema.ObjectKeyword)),
     model: Schema.optional(Schema.String),
     providerId: Schema.optional(Uuid7),
     subagent: Schema.optional(

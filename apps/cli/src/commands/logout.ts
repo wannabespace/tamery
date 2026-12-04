@@ -19,7 +19,7 @@ export const logout = Effect.gen(function* logout() {
     yield* analytics.capture('signed_out', {})
     const id = machineIdentity.saved()
     if (id) {
-      yield* api.rpc.machines.remove({ id }).pipe(Effect.ignore)
+      yield* api.rpc.RemoveMachine({ id }).pipe(Effect.ignore)
     }
     yield* api.signOut(current.token)
   }

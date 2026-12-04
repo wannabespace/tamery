@@ -1,9 +1,11 @@
-import { createORPCClient } from '@orpc/client'
-import { RPCLink } from '@orpc/client/fetch'
-import type { EffectClient } from '@orpc/effect'
-import { createEffectClient } from '@orpc/effect'
-import type { ORPCRouter } from '@tamery/api/orpc/routers'
+import { log } from '@clack/prompts'
+import { ApiRpcs } from '@tamery/api/rpcs'
+import { RPC_PATH } from '@tamery/shared/ports'
+import { UPDATE_REQUIRED_MESSAGE } from '@tamery/shared/rpc'
+import { rpcProtocol } from '@tamery/shared/rpc-client'
 import { Context, Effect, Layer, Schema } from 'effect'
+import type { RpcClientError } from 'effect/rpc'
+import { RpcClient } from 'effect/rpc'
 
 import { env } from './env'
 import { causedBy, SessionCheckFailed } from './errors'
@@ -21,15 +23,20 @@ const decodeSession = Schema.decodeUnknownEffect(
 
 const make = Effect.gen(function* makeApi() {
   const vault = yield* Vault
-  const client: ORPCRouter = createORPCClient(
-    new RPCLink({
-      headers: async () => {
-        const account = await Effect.runPromise(vault.account)
-        return account ? authorization(account.token) : {}
-      },
-      origin: env.API_URL,
-      url: '/rpc',
-    })
+  const rpc = yield* RpcClient.make(ApiRpcs).pipe(
+    Effect.provide(
+      rpcProtocol({
+        headers: vault.account.pipe(
+          Effect.map((account) =>
+            account ? authorization(account.token) : {}
+          ),
+          Effect.orDie
+        ),
+        onUpdateRequired: () => log.error(UPDATE_REQUIRED_MESSAGE),
+        url: `${env.API_URL}${RPC_PATH}`,
+        version: env.VERSION,
+      })
+    )
   )
   return {
     getUser: Effect.fn(function* getUser(token: string) {
@@ -54,7 +61,7 @@ const make = Effect.gen(function* makeApi() {
       )
       return session?.user ?? null
     }),
-    rpc: createEffectClient(client),
+    rpc,
     signOut: (token: string) =>
       Effect.tryPromise(() =>
         fetch(`${env.API_URL}/auth/sign-out`, {
@@ -71,7 +78,10 @@ export class Api extends Context.Service<
     readonly getUser: (
       token: string
     ) => Effect.Effect<{ email: string; id: string } | null, SessionCheckFailed>
-    readonly rpc: EffectClient<ORPCRouter>
+    readonly rpc: RpcClient.FromGroup<
+      typeof ApiRpcs,
+      RpcClientError.RpcClientError
+    >
     readonly signOut: (token: string) => Effect.Effect<void>
   }
 >()('cli/Api') {
