@@ -5,7 +5,7 @@ import { Effect, Layer, ManagedRuntime } from 'effect'
 import { EncryptionKeys, Workspaces } from '~/modules/workspaces'
 import { BackgroundWork } from '~/platform/background'
 import { Db } from '~/platform/db'
-import { Publisher } from '~/platform/publisher'
+import { LegacyPublisher as Publisher } from '~/platform/legacy-publisher'
 
 const SERVER_VERSION = new Date(Date.UTC(2026, 0, 1, 10, 30))
 const minutes = (offset: number) =>

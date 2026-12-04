@@ -1,7 +1,7 @@
 import { Effect } from 'effect'
 import { z } from 'zod'
 
-import { Publisher } from '~/platform/publisher'
+import { LegacyPublisher as Publisher } from '~/platform/legacy-publisher'
 
 export const createSyncOutputSchema = <T extends z.ZodType>(schema: T) =>
   z.discriminatedUnion('type', [
