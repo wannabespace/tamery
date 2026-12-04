@@ -25,12 +25,16 @@ const sent = () => [
   { dropped: undefined, kept: [new Date(1), { deep: 2n }] },
   { $date: '2026-12-02T10:00:00.000Z' },
   { toJSON: () => 'hex' },
+  -0,
+  // oxlint-disable-next-line no-sparse-arrays -- a hole is the case under test
+  [1, , 3],
 ]
 
 const received = () => {
   const values: unknown[] = sent()
   values[14] = { kept: [new Date(1), { deep: 2n }] }
   values[16] = {}
+  values[18] = [1, undefined, 3]
   return values
 }
 
