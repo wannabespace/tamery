@@ -5,7 +5,7 @@ import { NodeRedis } from '@effect/platform-node'
 import { FREE_WEEKLY_LIMITS } from '@tamery/shared/usage'
 import { Effect, Layer, ManagedRuntime } from 'effect'
 
-import type { permissions } from '~/orpc/permissions'
+import type { permissions } from '~/rpc/permissions'
 
 const counters = new Map<string, number>()
 const add = async (key: string, by: number) => {
@@ -39,7 +39,7 @@ let slotFree = true
 
 const { Credits } = await import('./credits')
 const { Usage } = await import('./usage')
-const { permissions: permix } = await import('~/orpc/permissions')
+const { permissions: permix } = await import('~/rpc/permissions')
 
 const usage = await ManagedRuntime.make(
   Usage.layer.pipe(
