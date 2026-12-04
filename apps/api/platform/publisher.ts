@@ -16,17 +16,19 @@ const decodeEnvelope = Schema.decodeUnknownEffect(
 )
 const encodeEnvelope = Schema.encodeSync(Schema.fromJsonString(Envelope))
 
-// WARN(race): A subscriber that stops reading keeps only the newest events, so a stalled stream cannot grow memory until it closes.
+// WARN(race): A subscriber that stops reading keeps only its newest events, so a stalled stream cannot grow memory until it closes.
 const SUBSCRIBER_BUFFER = 1024
 
 const make = Effect.gen(function* makePublisher() {
   const redis = yield* Redis.Redis
   // WARN(engine): `Redis.subscribe` opens a connection per call, so each instance holds one per channel and fans its keys out in memory.
-  const hubs = yield* RcMap.make({
+  const hubs: RcMap.RcMap<
+    string,
+    PubSub.PubSub<typeof Envelope.Type>
+  > = yield* RcMap.make({
     idleTimeToLive: '1 minute',
     lookup: Effect.fn('Publisher.hub')(function* hub(channel: string) {
-      const pubsub =
-        yield* PubSub.sliding<typeof Envelope.Type>(SUBSCRIBER_BUFFER)
+      const pubsub = yield* PubSub.unbounded<typeof Envelope.Type>()
       const messages = yield* redis.subscribe(channel)
       yield* Stream.fromQueue(messages).pipe(
         Stream.runForEach(({ message }) =>
@@ -40,6 +42,9 @@ const make = Effect.gen(function* makePublisher() {
         Effect.catch((error) =>
           Effect.logError('Publisher channel closed', error)
         ),
+        // WARN(race): A closed subscription ends its streams and leaves the map, so clients resubscribe on a new connection.
+        Effect.andThen(PubSub.shutdown(pubsub)),
+        Effect.andThen(RcMap.invalidate(hubs, channel).pipe(Effect.forkDetach)),
         Effect.annotateLogs({ channel }),
         Effect.forkScoped
       )
@@ -80,9 +85,17 @@ const make = Effect.gen(function* makePublisher() {
       subscribe: (key: string): Stream.Stream<S['Type']> =>
         Stream.unwrap(
           RcMap.get(hubs, channel).pipe(
-            Effect.map((pubsub) =>
+            Effect.flatMap((pubsub) =>
               Stream.fromPubSub(pubsub).pipe(
                 Stream.filter((envelope) => envelope.key === key),
+                Stream.toQueue({
+                  capacity: SUBSCRIBER_BUFFER,
+                  strategy: 'sliding',
+                })
+              )
+            ),
+            Effect.map((own) =>
+              Stream.fromQueue(own).pipe(
                 Stream.map((envelope) => decode(envelope.value)),
                 Stream.filter(Option.isSome),
                 Stream.map((value) => value.value)
