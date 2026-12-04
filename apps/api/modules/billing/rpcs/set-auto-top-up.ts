@@ -11,9 +11,9 @@ export const SetAutoTopUp = Rpc.make('SetAutoTopUp', {
   defect: RpcDefect,
   error: Schema.Union([AutoTopUpNeedsCard, BadRequest, Forbidden]),
   payload: {
-    amount: Schema.optionalKey(TopUpAmount),
-    enabled: Schema.optionalKey(Schema.Boolean),
-    threshold: Schema.optionalKey(
+    amount: Schema.optional(TopUpAmount),
+    enabled: Schema.optional(Schema.Boolean),
+    threshold: Schema.optional(
       Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
     ),
   },
