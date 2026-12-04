@@ -1,6 +1,7 @@
 import { expect, mock, spyOn, test } from 'bun:test'
 
 import { queryLayer } from '@tamery/connection/queries/executors'
+import { Dialect } from '@tamery/shared/enums/connection-type'
 import { ShareLocked, WrongSharePassword } from '@tamery/shared/errors/shares'
 import { Effect, Layer, ManagedRuntime } from 'effect'
 
@@ -24,6 +25,11 @@ const handlers = await ManagedRuntime.make(
             input.unlock
               ? Effect.fail(new WrongSharePassword())
               : Effect.fail(new ShareLocked()),
+          resolveConnectionString: () =>
+            Effect.succeed({
+              connectionString: 'postgresql://me@127.0.0.1:5432/app',
+              userId: 'user-1',
+            }),
         }),
         ShareRows.layer
       )
@@ -62,6 +68,24 @@ test('a share failure answers the defined code old share sites read', async () =
   })
 })
 
+test('a share the proxy cannot read answers old share sites 400, as before Effect RPC', async () => {
+  expect(
+    await call('shares/check', {
+      columnTypes: [{ id: 'name', type: 'text' }],
+      columns: [{ id: 'name', kind: 'text', type: 'text' }],
+      dialect: Dialect.Postgres,
+      filters: [],
+      orderBy: {},
+      resourceId: id,
+      schema: 'public',
+      table: 'users',
+    })
+  ).toMatchObject({
+    body: { json: { code: 'PRIVATE_HOST', defined: true } },
+    status: 400,
+  })
+})
+
 test('a query on an old path takes its dialect from the path', async () => {
   const getSession = spyOn(globalThis, 'fetch').mockResolvedValue(
     Response.json(null)
@@ -70,6 +94,13 @@ test('a query on an old path takes its dialect from the path', async () => {
     expect(
       await call('query/postgres/transactionStatus', { txId: 'tx' })
     ).toMatchObject({ body: { json: { code: 'UNAUTHORIZED' } }, status: 401 })
+    expect(getSession).toHaveBeenCalledTimes(1)
+    expect(
+      await call('query/postgres/transactionStatus', {
+        dialect: Dialect.MySQL,
+        txId: 'tx',
+      })
+    ).toMatchObject({ body: { json: { code: 'BAD_REQUEST' } }, status: 400 })
     expect(getSession).toHaveBeenCalledTimes(1)
   } finally {
     getSession.mockRestore()
