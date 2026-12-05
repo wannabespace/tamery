@@ -1,3 +1,4 @@
+import type { DefaultError, UseMutationOptions } from '@tanstack/react-query'
 import {
   keepPreviousData,
   MutationCache,
@@ -12,7 +13,9 @@ declare module '@tanstack/react-query' {
   interface Register {
     mutationMeta: {
       event?: string
-      properties?: Properties | ((variables: never, data: never) => Properties)
+      properties?:
+        | Properties
+        | ((variables: unknown, data: unknown) => Properties)
       silent?: boolean
     }
     queryMeta: { silent?: boolean }
@@ -20,6 +23,24 @@ declare module '@tanstack/react-query' {
 }
 
 type Properties = Record<string, unknown>
+
+export const trackMutation = <
+  TData,
+  TVariables,
+  TError = DefaultError,
+  TContext = unknown,
+>(
+  event: string,
+  properties: (variables: TVariables, data: TData | undefined) => Properties,
+  options: UseMutationOptions<TData, TError, TVariables, TContext>
+): UseMutationOptions<TData, TError, TVariables, TContext> => ({
+  ...options,
+  meta: {
+    ...options.meta,
+    event,
+    properties: properties as (variables: unknown, data: unknown) => Properties,
+  },
+})
 
 export const API_QUERY_KEY = 'api'
 
@@ -45,15 +66,16 @@ export const queryClient = new QueryClient({
     onSettled: (data, error, variables, _context, mutation) => {
       const { event, properties } = mutation.meta ?? {}
       if (event) {
-        posthog.capture(event, {
-          ...(typeof properties === 'function'
-            ? (properties as (variables: unknown, data: unknown) => Properties)(
-                variables,
-                data
-              )
-            : properties),
-          success: !error,
-        })
+        try {
+          posthog.capture(event, {
+            ...(typeof properties === 'function'
+              ? properties(variables, data)
+              : properties),
+            success: !error,
+          })
+        } catch (error_) {
+          void posthog.captureException(error_)
+        }
       }
     },
   }),

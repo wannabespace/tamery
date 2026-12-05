@@ -32,15 +32,11 @@ queryClient.getQueryCache().subscribe((event) => {
 })
 
 queryClient.getMutationCache().subscribe((event) => {
-  if (
-    event.type === 'updated' &&
-    event.action.type === 'error' &&
-    !event.mutation.options.onError
-  ) {
+  if (event.type === 'updated' && event.action.type === 'error') {
     reportFailure(
       event.mutation.options.mutationKey,
       event.action.error,
-      event.mutation.meta?.silent
+      event.mutation.meta?.silent || !!event.mutation.options.onError
     )
   }
 })

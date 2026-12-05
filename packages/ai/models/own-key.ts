@@ -56,7 +56,7 @@ interface ProviderModels {
 
 const bareId = (id: string) => id.replace(/^~?[^/]+\//u, '')
 
-const claudeModels = (apiKey: string): ProviderModels => {
+const anthropicModels = (apiKey: string): ProviderModels => {
   const anthropic = createAnthropic({ apiKey })
   return {
     chat: (id) => anthropic(bareId(id).replaceAll('.', '-')),
@@ -146,7 +146,7 @@ const endpointModels = ({
 }
 
 const keyModels = {
-  claude: claudeModels,
+  anthropic: anthropicModels,
   google: googleModels,
   openai: openaiModels,
   openrouter: userOpenRouterModels,
@@ -159,7 +159,7 @@ const providerModels = (key: AiKey) =>
     : keyModels[key.provider](key.key)
 
 export const OWN_KEY_AUTO_MODELS = {
-  claude: 'anthropic/claude-sonnet-5.5',
+  anthropic: 'anthropic/claude-sonnet-5.5',
   google: 'google/gemini-4-argon',
   openai: 'openai/gpt-6.2-sol',
   xai: 'x-ai/grok-4.7',

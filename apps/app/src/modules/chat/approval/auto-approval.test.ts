@@ -71,7 +71,7 @@ test('Auto never claims, judges or skips a statement using a safe storage entry'
 })
 
 test('Auto runs a statement without one that the judge clears', async () => {
-  judge.mockImplementation(() => ({ autoRun: true, judge: 'claude' }))
+  judge.mockImplementation(() => ({ autoRun: true, judge: 'anthropic' }))
 
   await approve('plain', 'INSERT INTO payments (card) VALUES (1)')
 

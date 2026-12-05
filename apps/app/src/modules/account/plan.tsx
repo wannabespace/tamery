@@ -32,6 +32,7 @@ import {
   subscriptionsQueryOptions,
   useSubscription,
 } from '~/core/user/use-subscription'
+import { trackMutation } from '~/lib/query-client'
 import { rpc } from '~/lib/rpc'
 
 import { openStripe, stripeReturnUrl } from './stripe'
@@ -88,34 +89,30 @@ export const Plan = () => {
   const ownSubscription = subscription?.isOwner ? subscription : null
   const { data: subscriptions } = useQuery(subscriptionsQueryOptions)
   const [isYearly, setIsYearly] = useState(false)
-  const upgrade = useMutation({
-    meta: {
-      event: 'subscription_checkout_started',
-      properties: (plan: SubscriptionPlan) => ({ plan }),
-    },
-    mutationFn: (plan: SubscriptionPlan) =>
-      rpc.UpgradeSubscription.call({
-        cancelUrl: stripeReturnUrl('account'),
-        isYearly,
-        plan,
-        successUrl: stripeReturnUrl('account'),
-      }),
-    mutationKey: rpc.UpgradeSubscription.key(),
-    onSuccess: openStripe,
-  })
-  const portal = useMutation({
-    meta: {
-      event: 'billing_portal_opened',
-      properties: (intent: string) => ({ intent }),
-    },
-    mutationFn: (intent: 'change_seats' | 'manage' | 'switch_to_team') =>
-      rpc.OpenBillingPortal.call({
-        changePlan: intent !== 'manage',
-        returnUrl: stripeReturnUrl('account'),
-      }),
-    mutationKey: rpc.OpenBillingPortal.key(),
-    onSuccess: openStripe,
-  })
+  const upgrade = useMutation(
+    trackMutation('subscription_checkout_started', (plan) => ({ plan }), {
+      mutationFn: (plan: SubscriptionPlan) =>
+        rpc.UpgradeSubscription.call({
+          cancelUrl: stripeReturnUrl('account'),
+          isYearly,
+          plan,
+          successUrl: stripeReturnUrl('account'),
+        }),
+      mutationKey: rpc.UpgradeSubscription.key(),
+      onSuccess: openStripe,
+    })
+  )
+  const portal = useMutation(
+    trackMutation('billing_portal_opened', (intent) => ({ intent }), {
+      mutationFn: (intent: 'change_seats' | 'manage' | 'switch_to_team') =>
+        rpc.OpenBillingPortal.call({
+          changePlan: intent !== 'manage',
+          returnUrl: stripeReturnUrl('account'),
+        }),
+      mutationKey: rpc.OpenBillingPortal.key(),
+      onSuccess: openStripe,
+    })
+  )
   const openingIntent = (portal.isPending && portal.variables) || null
   // oxlint-disable-next-line react/hook-use-state -- frozen at mount, never set
   const [mountedAt] = useState(() => Date.now())

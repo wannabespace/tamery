@@ -3,6 +3,8 @@ import { expect, test } from 'bun:test'
 import { RpcDefect } from '@tamery/shared/rpc'
 import { Schema } from 'effect'
 
+import { AddAiProvider } from './ai/add-ai-provider'
+import { ListAiProviders } from './ai/list-ai-providers'
 import { SaveAgentTurn } from './chat/save-agent-turn'
 import { StreamChat } from './chat/stream-chat'
 import { ResolveConnection } from './connections/resolve-connection'
@@ -126,4 +128,36 @@ test('a legacy oRPC chat message keeps its nested undefined', () => {
       messages: chatMessages(),
     }).messages
   ).toStrictEqual(chatMessages())
+})
+
+test('an Anthropic key and a Claude Code agent stored by an earlier release still cross the wire', () => {
+  const fields = {
+    baseUrl: null,
+    enabled: true,
+    end: 'abcd',
+    model: null,
+    status: null,
+    statusAt: null,
+  }
+  const rows = [
+    {
+      ...fields,
+      agentId: null,
+      family: null,
+      id: '0190a5f2-8c3e-7a1b-9c2d-3e4f5a6b7c8d',
+      kind: 'anthropic',
+      name: null,
+    },
+    {
+      ...fields,
+      agentId: 'claude-code',
+      family: 'Anthropic',
+      id: '0190a5f2-8c3e-7a1b-9c2d-3e4f5a6b7c8e',
+      kind: 'agent',
+      name: 'Claude Code',
+    },
+  ]
+  expect(overJson(ListAiProviders.successSchema, rows)).toEqual(rows)
+  const add = { key: 'sk-ant', kind: 'anthropic' }
+  expect(overJson(AddAiProvider.payloadSchema, add)).toEqual(add)
 })

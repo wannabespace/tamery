@@ -32,7 +32,11 @@ export const SearchInput = ({
   }) => {
   const groupRef = useRef<HTMLDivElement>(null)
   const hasValue = typeof value === 'string' ? value.length > 0 : Boolean(value)
-  useHotkey('Escape', onClear, { enabled: hasValue, target: groupRef })
+  const clear = () => {
+    onClear()
+    groupRef.current?.querySelector('input')?.focus()
+  }
+  useHotkey('Escape', clear, { enabled: hasValue, target: groupRef })
 
   return (
     <InputGroup ref={groupRef} className={className} size={size}>
@@ -50,13 +54,7 @@ export const SearchInput = ({
                     size="icon-xs"
                     aria-label="Clear"
                     className="text-muted-foreground hover:bg-foreground/10 hover:text-foreground"
-                    onClick={(event) => {
-                      onClear()
-                      event.currentTarget
-                        .closest('[data-slot=input-group]')
-                        ?.querySelector('input')
-                        ?.focus()
-                    }}
+                    onClick={clear}
                   />
                 }
               >

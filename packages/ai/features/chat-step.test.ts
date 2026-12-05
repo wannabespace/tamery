@@ -10,7 +10,13 @@ import type { AppUIMessage } from '../message'
 import type { ChatProvider } from '../models/own-key'
 import type { ChatCandidate } from './auto-model'
 
-type Behavior = 'answers' | 'calls-mcp' | 'fails-after-text' | 'fails-first'
+type Behavior =
+  | 'answers'
+  | 'calls-mcp'
+  | 'fails-after-text'
+  | 'fails-first'
+  | 'silent'
+  | 'slow-after-text'
 type StreamPart =
   Awaited<
     ReturnType<MockLanguageModelV4['doStream']>
@@ -64,6 +70,40 @@ const modelOf = (row: string) =>
       if (behavior === 'fails-first') {
         return Promise.reject(limited())
       }
+      if (behavior === 'silent') {
+        return Promise.resolve({
+          stream: new ReadableStream<StreamPart>({
+            start: (controller) => {
+              controller.enqueue({ type: 'stream-start', warnings: [] })
+              controller.enqueue({ id: 'r', type: 'response-metadata' })
+              controller.enqueue({ rawValue: {}, type: 'raw' })
+              controller.enqueue({ id: 't', type: 'text-start' })
+              controller.enqueue({ delta: '', id: 't', type: 'text-delta' })
+              options.abortSignal?.addEventListener('abort', () => {
+                if (options.abortSignal?.reason?.name === 'AbortError') {
+                  controller.error(options.abortSignal.reason)
+                }
+              })
+            },
+          }),
+        })
+      }
+      if (behavior === 'slow-after-text') {
+        return Promise.resolve({
+          stream: new ReadableStream<StreamPart>({
+            start: (controller) => {
+              controller.enqueue({ type: 'stream-start', warnings: [] })
+              controller.enqueue({ id: 't', type: 'text-start' })
+              controller.enqueue({ delta: 'Slow', id: 't', type: 'text-delta' })
+              setTimeout(() => {
+                controller.enqueue({ id: 't', type: 'text-end' })
+                controller.enqueue(FINISH)
+                controller.close()
+              }, 60)
+            },
+          }),
+        })
+      }
       if (behavior === 'calls-mcp') {
         return Promise.resolve({
           stream: convertArrayToReadableStream<StreamPart>([
@@ -99,6 +139,11 @@ const modelOf = (row: string) =>
     },
   })
 
+const limitsModule = await import('../limits')
+mock.module('../limits', () => ({
+  ...limitsModule,
+  CHAT_LIMITS: { ...limitsModule.CHAT_LIMITS, firstWordMs: 20 },
+}))
 mock.module('../models/own-key', () => ({
   chatModelFor: (_id: string, _routing: unknown, key: unknown) =>
     modelOf(typeof key === 'string' ? key : (key as { key: string }).key),
@@ -195,7 +240,7 @@ const provider = (row: string, kind: ChatProvider['kind']): ChatProvider => ({
   key:
     kind === 'tamery'
       ? 'tamery'
-      : { key: row, provider: kind as 'claude' | 'openrouter' },
+      : { key: row, provider: kind as 'anthropic' | 'openrouter' },
   kind,
   name: row,
   status: null,
@@ -216,14 +261,17 @@ const answer = async (
   admit: (provider: ChatProvider) => Effect.Effect<boolean> = () =>
     Effect.succeed(true),
   messages: AppUIMessage[] = [HI],
-  mcpTools: (typeof MCP_TOOL)[] = []
+  mcpTools: (typeof MCP_TOOL)[] = [],
+  abortSignal = STEP_DEFAULTS.abortSignal
 ) => {
   calls.length = 0
   called.length = 0
   const failed: [string, unknown][] = []
+  const interruptions: boolean[] = []
   let message = null as AppUIMessage | null
   const stream = await streamChatStep({
     ...STEP_DEFAULTS,
+    abortSignal,
     admit,
     candidates,
     connection: {
@@ -240,12 +288,15 @@ const answer = async (
       Effect.sync(() => {
         message = ended
       }),
-    onError: () => 'error',
+    onError: (_error, _failed, interrupted) => {
+      interruptions.push(interrupted)
+      return 'error'
+    },
     onProviderFailed: (failedProvider, error) =>
       failed.push([failedProvider.id, getProviderStatus(error)]),
   })
   const chunks = await Array.fromAsync(stream)
-  return { called: [...called], chunks, failed, message }
+  return { called: [...called], chunks, failed, interruptions, message }
 }
 
 describe('fallback', () => {
@@ -295,14 +346,15 @@ describe('fallback', () => {
 
   test('a provider failing after its first word keeps its partial answer and error, never another provider', async () => {
     behaviors.clear()
-    behaviors.set('claude', 'fails-after-text')
+    behaviors.set('anthropic', 'fails-after-text')
 
     const result = await answer([
-      candidate('claude', 'claude'),
+      candidate('anthropic', 'anthropic'),
       candidate('tamery', 'tamery'),
     ])
 
-    expect(result.called).toEqual(['claude'])
+    expect(result.called).toEqual(['anthropic'])
+    expect([...new Set(result.interruptions)]).toEqual([true])
     expect(result.chunks).toContainEqual(
       expect.objectContaining({ delta: 'Half', type: 'text-delta' })
     )
@@ -311,14 +363,99 @@ describe('fallback', () => {
     )
   })
 
+  test('every provider failing before a word reports no answer, never a cut-off one', async () => {
+    behaviors.clear()
+    behaviors.set('anthropic', 'fails-first')
+    behaviors.set('tamery', 'fails-first')
+
+    const result = await answer([
+      candidate('anthropic', 'anthropic'),
+      candidate('tamery', 'tamery'),
+    ])
+
+    expect([...new Set(result.interruptions)]).toEqual([false])
+  })
+
+  test('a provider that sends only metadata, starts and empty parts past the deadline hands the step on, even ignoring its abort', async () => {
+    behaviors.clear()
+    behaviors.set('own-openrouter', 'silent')
+
+    const result = await answer([
+      candidate('own-openrouter'),
+      candidate('tamery', 'tamery'),
+    ])
+
+    expect(result.called).toEqual(['own-openrouter', 'tamery'])
+    expect(result.failed).toEqual([['own-openrouter', 'unavailable']])
+    expect(result.message?.metadata?.provider?.id).toBe('tamery')
+  })
+
+  test('a provider whose first word came in time keeps the step however slowly it ends', async () => {
+    behaviors.clear()
+    behaviors.set('own-openrouter', 'slow-after-text')
+
+    const result = await answer([
+      candidate('own-openrouter'),
+      candidate('tamery', 'tamery'),
+    ])
+
+    expect(result.called).toEqual(['own-openrouter'])
+    expect(result.failed).toEqual([])
+    expect(result.message?.metadata?.provider?.id).toBe('own-openrouter')
+  })
+
+  test('a silent provider skips its other models for the next provider, while a model error still tries them', async () => {
+    behaviors.clear()
+    behaviors.set('tamery', 'silent')
+    const second = {
+      ...candidate('tamery', 'tamery'),
+      model: 'openai/gpt-6.2-sol' as const,
+    }
+
+    const silent = await answer([
+      candidate('tamery', 'tamery'),
+      second,
+      candidate('own-openrouter'),
+    ])
+
+    expect(silent.called).toEqual(['tamery', 'own-openrouter'])
+
+    behaviors.set('tamery', 'fails-first')
+    const failing = await answer([
+      candidate('tamery', 'tamery'),
+      second,
+      candidate('own-openrouter'),
+    ])
+
+    expect(failing.called).toEqual(['tamery', 'tamery', 'own-openrouter'])
+  })
+
+  test('a stop while the provider is silent ends the step, never hands it on', async () => {
+    behaviors.clear()
+    behaviors.set('own-openrouter', 'silent')
+    const stop = new AbortController()
+    setTimeout(() => stop.abort(new DOMException('stop', 'AbortError')), 5)
+
+    const result = await answer(
+      [candidate('own-openrouter'), candidate('tamery', 'tamery')],
+      undefined,
+      [HI],
+      [],
+      stop.signal
+    )
+
+    expect(result.called).toEqual(['own-openrouter'])
+    expect(result.failed).not.toContainEqual(['own-openrouter', 'unavailable'])
+  })
+
   test('a fallback the payer does not admit, such as Tamery without a free slot, is skipped for the next', async () => {
     behaviors.clear()
-    behaviors.set('claude', 'fails-first')
+    behaviors.set('anthropic', 'fails-first')
     const admitted: string[] = []
 
     const result = await answer(
       [
-        candidate('claude', 'claude'),
+        candidate('anthropic', 'anthropic'),
         candidate('tamery', 'tamery'),
         candidate('own-openrouter'),
       ],
@@ -329,16 +466,16 @@ describe('fallback', () => {
     )
 
     expect(admitted).toEqual(['tamery', 'own-openrouter'])
-    expect(result.called).toEqual(['claude', 'own-openrouter'])
+    expect(result.called).toEqual(['anthropic', 'own-openrouter'])
     expect(result.message?.metadata?.provider?.id).toBe('own-openrouter')
   })
 
   test('each attempt runs at its own effort', async () => {
     behaviors.clear()
-    behaviors.set('claude', 'fails-first')
+    behaviors.set('anthropic', 'fails-first')
 
     await answer([
-      candidate('claude', 'claude', 'high'),
+      candidate('anthropic', 'anthropic', 'high'),
       candidate('own-openrouter', 'openrouter', 'low'),
     ])
 
@@ -349,14 +486,14 @@ describe('fallback', () => {
     const endpoint = { ...candidate('endpoint'), model: null }
 
     expect(
-      getCandidatesContext([candidate('claude', 'claude'), endpoint])
+      getCandidatesContext([candidate('anthropic', 'anthropic'), endpoint])
     ).toBe(chatModelVariations('anthropic/claude-sonnet-5.5').context)
     expect(getCandidatesContext([endpoint])).toBe(ENDPOINT_CONTEXT)
   })
 
   test('an endpoint gets no effort and only the history its window holds', async () => {
     behaviors.clear()
-    behaviors.set('claude', 'fails-first')
+    behaviors.set('anthropic', 'fails-first')
     const old: AppUIMessage = {
       id: 'm0',
       parts: [{ text: 'x'.repeat(ENDPOINT_CONTEXT * 5), type: 'text' }],
@@ -365,7 +502,7 @@ describe('fallback', () => {
 
     await answer(
       [
-        candidate('claude', 'claude'),
+        candidate('anthropic', 'anthropic'),
         { ...candidate('endpoint'), model: null },
       ],
       undefined,

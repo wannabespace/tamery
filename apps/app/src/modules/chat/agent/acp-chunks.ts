@@ -94,6 +94,9 @@ export const createAcpChunks = () => {
   }
 
   const write = (kind: 'reasoning' | 'text', delta: string) => {
+    if (!delta) {
+      return []
+    }
     if (open?.kind === kind) {
       return [
         kind === 'text'

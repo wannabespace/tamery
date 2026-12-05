@@ -36,7 +36,7 @@ test('dictation runs one fixed model per way of paying', () => {
 })
 
 test('a key whose models take no audio has no dictation', () => {
-  expect(dictationFor({ key: 'k', provider: 'claude' })).toBeNull()
+  expect(dictationFor({ key: 'k', provider: 'anthropic' })).toBeNull()
   expect(
     dictationFor({
       baseUrl: 'https://llm.example.com/v1',

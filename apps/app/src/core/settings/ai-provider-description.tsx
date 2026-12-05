@@ -1,6 +1,7 @@
 import {
   AI_KEY_PROVIDERS,
   CUSTOM_ENDPOINT,
+  makerName,
   TAMERY_CREDITS,
 } from '@tamery/shared/ai/provider'
 import { format } from 'date-fns'
@@ -19,7 +20,7 @@ export const getProviderName = (provider: AiProvider) => {
       return TAMERY_CREDITS
     }
     default: {
-      return AI_KEY_PROVIDERS[provider.kind]
+      return makerName(AI_KEY_PROVIDERS[provider.kind])
     }
   }
 }
@@ -101,7 +102,7 @@ const getDetails = (provider: AiProvider, isLocal: boolean) => {
         return 'Added on another computer'
       }
       return provider.family
-        ? `${provider.family} models, on this computer`
+        ? `${makerName(provider.family)} models, on this computer`
         : 'Answers Auto, on this computer'
     }
     default: {
@@ -113,7 +114,7 @@ const getDetails = (provider: AiProvider, isLocal: boolean) => {
           </span>
           {provider.kind === 'openrouter'
             ? ', every model'
-            : `, ${AI_KEY_PROVIDERS[provider.kind]} models`}
+            : `, ${makerName(AI_KEY_PROVIDERS[provider.kind])} models`}
         </>
       )
     }

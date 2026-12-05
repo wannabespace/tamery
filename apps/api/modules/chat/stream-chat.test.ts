@@ -24,6 +24,7 @@ import { ChatTurn } from './turn'
 const anyPayer = { name: 'any' }
 let pinnedPayer: unknown = null
 const payFor = mock(() => Effect.sync(() => pinnedPayer))
+const recordStatus = mock((..._args: unknown[]) => Effect.void)
 const cancel = mock()
 const answer = () =>
   new ReadableStream({ cancel, start: (chunks) => chunks.enqueue('chunk') })
@@ -39,9 +40,11 @@ const runtime = ManagedRuntime.make(
   chatHandlers.pipe(
     Layer.provideMerge(
       Layer.mergeAll(
-        Layer.succeed(AiProviders, { payFor } as never),
+        Layer.succeed(AiProviders, { payFor, recordStatus } as never),
         Layer.succeed(Attachments, {} as never),
-        Layer.succeed(BackgroundWork, {} as never),
+        Layer.succeed(BackgroundWork, {
+          fork: (effect: Effect.Effect<void>) => effect,
+        } as never),
         Layer.succeed(ChatCompaction, {} as never),
         Layer.succeed(ChatPersist, {} as never),
         Layer.succeed(ChatSession, {
@@ -61,7 +64,12 @@ const runtime = ManagedRuntime.make(
 
 const answerStream = (
   providerId?: string,
-  { aiProviders = [], subscription = null }: Record<string, unknown> = {}
+  {
+    aiProviders = [],
+    failedProviders,
+    payer = anyPayer,
+    subscription = null,
+  }: Record<string, unknown> = {}
 ) => {
   payFor.mockClear()
   start.mockClear()
@@ -79,6 +87,9 @@ const answerStream = (
             },
           ],
           ...(providerId && { providerId }),
+          ...(failedProviders !== undefined && {
+            failedProviders: failedProviders as never,
+          }),
         },
         call
       )
@@ -87,7 +98,7 @@ const answerStream = (
   ).pipe(
     Stream.provideService(AiAccess, { aiProviders, subscription } as never),
     Stream.provideService(CurrentSession, { user: { id: 'member' } } as never),
-    Stream.provideService(Payer, anyPayer as never)
+    Stream.provideService(Payer, payer as never)
   )
 }
 
@@ -126,6 +137,34 @@ test('a chat pinned to Tamery credits that cannot pay asks for credits on Pro an
   await expect(send(pinnedId, { aiProviders })).rejects.toMatchObject({
     _tag: 'NoAiProvider',
   })
+})
+
+test('when every agent failed and no server provider pays, the refusal keeps its kind and names each agent and why', async () => {
+  const agentId = '0190a000-0000-7000-8000-000000000004'
+  const strangerId = '0190a000-0000-7000-8000-000000000005'
+  recordStatus.mockClear()
+
+  await expect(
+    send(undefined, {
+      aiProviders: [
+        { id: agentId, kind: 'agent', name: 'Claude Code' },
+        { id: pinnedId, kind: 'tamery' },
+      ],
+      failedProviders: [
+        { id: agentId, status: 'invalid' },
+        { id: strangerId, status: 'limited' },
+      ],
+      payer: null,
+    })
+  ).rejects.toMatchObject({
+    _tag: 'NoAiProvider',
+    message:
+      'Claude Code isn’t signed in. None of your AI providers can answer here.',
+  })
+  expect(recordStatus.mock.calls).toEqual([
+    ['member', agentId, 'invalid', expect.any(Date)],
+  ])
+  expect(start).not.toHaveBeenCalled()
 })
 
 test('an unpinned chat answers with every provider it has', async () => {

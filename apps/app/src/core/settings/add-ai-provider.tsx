@@ -1,4 +1,8 @@
-import { ApiIcon, Refresh01Icon } from '@hugeicons/core-free-icons'
+import {
+  AiNetworkIcon,
+  ApiIcon,
+  Refresh01Icon,
+} from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import type {
   AgentFamily,
@@ -9,6 +13,7 @@ import {
   AGENT_PRESETS,
   AI_KEY_PROVIDERS,
   CUSTOM_ENDPOINT,
+  makerName,
 } from '@tamery/shared/ai/provider'
 import { matchesSearch, objectEntries } from '@tamery/shared/utils'
 import {
@@ -36,13 +41,14 @@ import { useState } from 'react'
 
 import type { AiProvider } from '~/core/user/ai-providers'
 import { queryClient } from '~/lib/query-client'
+import { AddAgentForm } from '~/modules/chat/agent/add-agent-form'
 import { AddPresetStep } from '~/modules/chat/agent/add-preset-step'
 import { unavailablePresetsQuery } from '~/modules/chat/agent/agents'
 
 import type { KeyKind } from './ai-key-form'
 import { AiKeyForm } from './ai-key-form'
 
-type Choice = { kind: KeyKind } | { kind: 'agent'; preset: AgentPreset }
+type Choice = { kind: KeyKind } | { kind: 'agent'; preset?: AgentPreset }
 
 interface ProviderChoice {
   choice: Choice
@@ -55,7 +61,7 @@ interface ProviderChoice {
 const GROUPS = ['Coding agent', 'API key', 'Other'] as const
 
 const KEY_KEYWORDS: Record<AiKeyProvider, string> = {
-  claude: 'Anthropic',
+  anthropic: 'Anthropic',
   google: 'Gemini',
   openai: 'GPT',
   openrouter: 'Claude GPT Gemini Grok',
@@ -63,7 +69,7 @@ const KEY_KEYWORDS: Record<AiKeyProvider, string> = {
 }
 
 const AGENT_KEYWORDS: Record<AgentFamily, string> = {
-  Claude: 'ACP subscription Anthropic Claude Pro Max',
+  Anthropic: 'ACP subscription Anthropic Claude Pro Max',
   Google: 'ACP subscription Gemini Google AI Pro',
   OpenAI: 'ACP subscription ChatGPT Plus Pro',
   xAI: 'ACP subscription SuperGrok X Premium',
@@ -77,21 +83,30 @@ export const providerChoices = (
   return [
     ...objectEntries(AI_KEY_PROVIDERS)
       .filter(([kind]) => !isAdded(kind))
-      .map(([kind, name]) => ({
+      .map(([kind, maker]) => ({
         choice: { kind },
         group: 'API key' as const,
-        icon: <AiProviderIcon provider={name} />,
+        icon: <AiProviderIcon provider={maker} />,
         keywords: KEY_KEYWORDS[kind],
-        name,
+        name: makerName(maker),
       })),
     ...(window.electron
-      ? AGENT_PRESETS.map((preset) => ({
-          choice: { kind: 'agent' as const, preset },
-          group: 'Coding agent' as const,
-          icon: <AiProviderIcon provider={preset.family} />,
-          keywords: AGENT_KEYWORDS[preset.family],
-          name: preset.name,
-        }))
+      ? [
+          ...AGENT_PRESETS.map((preset) => ({
+            choice: { kind: 'agent' as const, preset },
+            group: 'Coding agent' as const,
+            icon: <AiProviderIcon provider={preset.family} />,
+            keywords: AGENT_KEYWORDS[preset.family],
+            name: preset.name,
+          })),
+          {
+            choice: { kind: 'agent' as const },
+            group: 'Coding agent' as const,
+            icon: <HugeiconsIcon icon={AiNetworkIcon} strokeWidth={2} />,
+            keywords: 'ACP command',
+            name: 'Custom agent',
+          },
+        ]
       : []),
     ...(isAdded('endpoint')
       ? []
@@ -167,10 +182,18 @@ export const AddProviderDialog = ({
     matchesSearch(search, item.name, item.group, item.keywords)
   )
   const canRecheck = Object.keys(unavailable).length > 0
-  const rows = [
-    ...choices.map(({ name }) => name),
-    ...(canRecheck ? [CHECK_AGAIN] : []),
-  ]
+  const isDisabled = ({ choice: item }: ProviderChoice) =>
+    item.kind === 'agent' &&
+    !!item.preset &&
+    (isPending || !!unavailable[item.preset.id])
+  const rows = GROUPS.flatMap((group) => [
+    ...choices
+      .filter((item) => item.group === group && !isDisabled(item))
+      .map(({ name }) => name),
+    ...(group === 'Coding agent' && canRecheck && !recheck.isPending
+      ? [CHECK_AGAIN]
+      : []),
+  ])
   const value = rows.includes(highlighted) ? highlighted : (rows[0] ?? '')
   const rowRef = (name: string) => (name === value ? showRow : undefined)
 
@@ -221,9 +244,12 @@ export const AddProviderDialog = ({
             }}
             className="flex min-h-0 flex-col gap-4"
           >
-            {choice?.kind === 'agent' && (
-              <AddPresetStep preset={choice.preset} onAdded={onClose} />
-            )}
+            {choice?.kind === 'agent' &&
+              (choice.preset ? (
+                <AddPresetStep preset={choice.preset} onAdded={onClose} />
+              ) : (
+                <AddAgentForm onAdded={onClose} />
+              ))}
             {choice && choice.kind !== 'agent' && (
               <AiKeyForm
                 kind={choice.kind}
@@ -276,7 +302,7 @@ export const AddProviderDialog = ({
                                   key={item.name}
                                   ref={rowRef(item.name)}
                                   value={item.name}
-                                  disabled={!!preset && (isPending || !!reason)}
+                                  disabled={isDisabled(item)}
                                   onSelect={() => setChoice(item.choice)}
                                 >
                                   {item.icon}

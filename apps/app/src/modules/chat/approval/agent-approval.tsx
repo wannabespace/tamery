@@ -1,6 +1,8 @@
 import { Button } from '@tamery/ui/components/button'
 import { useMutation } from '@tanstack/react-query'
 
+import { trackMutation } from '~/lib/query-client'
+
 export const AgentApproval = ({
   approvalId,
   kind,
@@ -8,15 +10,17 @@ export const AgentApproval = ({
   approvalId: string
   kind: string
 }) => {
-  const { isPending, mutate } = useMutation({
-    meta: {
-      event: 'acp_permission_answered',
-      properties: (approved: boolean) => ({ approved, kind }),
-    },
-    mutationFn: async (approved: boolean) =>
-      await window.electron?.acp.answer({ approved, id: approvalId }),
-    mutationKey: ['electron', 'acp-answer'],
-  })
+  const { isPending, mutate } = useMutation(
+    trackMutation(
+      'acp_permission_answered',
+      (approved) => ({ approved, kind }),
+      {
+        mutationFn: async (approved: boolean) =>
+          await window.electron?.acp.answer({ approved, id: approvalId }),
+        mutationKey: ['electron', 'acp-answer'],
+      }
+    )
+  )
 
   return (
     <>

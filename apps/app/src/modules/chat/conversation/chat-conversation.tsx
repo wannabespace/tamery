@@ -22,6 +22,7 @@ import type { ReactNode } from 'react'
 import { toast } from 'sonner'
 
 import { posthog } from '~/lib/posthog'
+import { trackMutation } from '~/lib/query-client'
 import { rpc } from '~/lib/rpc'
 import { plural } from '~/utils/plural'
 
@@ -89,16 +90,20 @@ export const ChatConversation = ({
       )
     }
   }
-  const compact = useMutation({
-    meta: {
-      event: 'ai_chat_compacted',
-      properties: (from: string, compacted?: boolean) => ({ compacted, from }),
-    },
-    mutationFn: (_from: 'command' | 'meter') =>
-      rpc.CompactChat.call({ chatId: session.chatId }),
-    onSuccess: (compacted) =>
-      toast.success(compacted ? 'Chat compacted' : 'Nothing to compact yet'),
-  })
+  const compact = useMutation(
+    trackMutation(
+      'ai_chat_compacted',
+      (from, compacted) => ({ compacted, from }),
+      {
+        mutationFn: (_from: 'command' | 'meter') =>
+          rpc.CompactChat.call({ chatId: session.chatId }),
+        onSuccess: (compacted) =>
+          toast.success(
+            compacted ? 'Chat compacted' : 'Nothing to compact yet'
+          ),
+      }
+    )
+  )
   const commands: Record<ChatCommand, () => void> = {
     compact: () => {
       if (session.isWorking || compact.isPending) {

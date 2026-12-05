@@ -16,7 +16,6 @@ import {
 import { getLocalMcpTools } from '~/core/user/mcp-servers'
 import { ApiClient } from '~/lib/api'
 import { queryClient } from '~/lib/query-client'
-import { rpc } from '~/lib/rpc'
 import { runtime } from '~/lib/runtime'
 
 import type { FailedAgent } from '../agent/agent-transport'
@@ -53,10 +52,10 @@ const pinnedProviderId = (chatId: string) =>
 
 const STATUS_HOLD_MS = 60_000
 
-// WARN(contract): A limit or silence skips a provider for a minute only: while an agent below answers, nothing else would retry it and clear its status.
+// WARN(contract): A limit or silence skips a provider for a minute only, as nothing retries it while an agent below answers; Tamery without credits stays down.
 const isDown = ({ kind, status, statusAt }: AiProvider) =>
   !!status &&
-  (kind === 'tamery' ||
+  ((kind === 'tamery' && status !== 'unavailable') ||
     status === 'invalid' ||
     !statusAt ||
     Date.now() - statusAt.getTime() < STATUS_HOLD_MS)
@@ -66,8 +65,12 @@ const leadingAgents = Effect.fn(function* leadingAgents(
   chatId: string,
   message: AppUIMessage
 ) {
+  // WARN(race): Every answer invalidates the list, so a failure recorded during the last turn routes this one; `'static'` would ignore that.
   const providers = yield* Effect.promise(() =>
-    queryClient.query({ ...aiProvidersQueryOptions, staleTime: 'static' })
+    queryClient.query({
+      ...aiProvidersQueryOptions,
+      staleTime: Number.POSITIVE_INFINITY,
+    })
   )
   const pinned = getPinnedProvider(providers, chatId)
   const unreached = (reason: string) =>
@@ -164,9 +167,7 @@ export const getChatInstance = memoize(
         }
       },
       onFinish: (event) => {
-        void queryClient.invalidateQueries({
-          queryKey: rpc.ListChatModels.key(),
-        })
+        void refreshAi()
         if (!data.subagent && !event.isAbort) {
           unreadChatsValue.set((ids) => [...new Set([...ids, data.chatId])])
         }

@@ -31,6 +31,7 @@ import { FieldDescription } from '@tamery/ui/components/field'
 import { Switch } from '@tamery/ui/components/switch'
 import { Form, useAppForm } from '@tamery/ui/components/tanstack-form'
 import { copy } from '@tamery/ui/lib/copy'
+import type { QueryKey } from '@tanstack/react-query'
 import { useMutation } from '@tanstack/react-query'
 import { isFuture } from 'date-fns'
 import { Effect } from 'effect'
@@ -81,10 +82,14 @@ const formDefaults = (
 
 export const ShareLinkForm = ({
   onCreated,
+  saveKey,
+  saving,
   share,
   view,
 }: {
   onCreated: (id: string) => void
+  saveKey: QueryKey
+  saving: boolean
   share: Share | null
   view: ShareView
 }) => {
@@ -136,7 +141,7 @@ export const ShareLinkForm = ({
           password === '' ? { kind: 'keep' } : { kind: 'set', password },
       })
     },
-    mutationKey: rpc.SaveShare.key(),
+    mutationKey: saveKey,
     onSuccess: async (saved) => {
       await queryClient.invalidateQueries({
         queryKey: sharesQueryOptions.queryKey,
@@ -389,8 +394,8 @@ export const ShareLinkForm = ({
           <DialogClose render={<Button type="button" variant="outline" />}>
             {share ? 'Close' : 'Cancel'}
           </DialogClose>
-          <Button type="submit" disabled={save.isPending}>
-            <LoadingContent loading={save.isPending}>
+          <Button type="submit" disabled={saving}>
+            <LoadingContent loading={saving}>
               {share ? 'Save changes' : 'Share'}
             </LoadingContent>
           </Button>

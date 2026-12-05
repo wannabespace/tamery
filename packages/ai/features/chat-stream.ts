@@ -170,8 +170,11 @@ const make = Effect.gen(function* makeChatStream() {
               ...data,
               abortSignal: abortController.signal,
               onEnd: data.onFinish,
-              onError: (error, failed) => {
+              onError: (error, failed, interrupted) => {
                 runSync(logProviderError(`chat stream ${id}`, error))
+                if (interrupted) {
+                  return 'The answer stopped partway because its provider failed. Send the message again to retry.'
+                }
                 if (!getProviderStatus(error)) {
                   return 'The model refused this message as it is, for example because the chat is too long. Compact the chat or start a new one.'
                 }

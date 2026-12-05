@@ -6,6 +6,7 @@ import {
 } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { AUTO_MODEL, servesModel } from '@tamery/ai/models/settings'
+import { makerName } from '@tamery/shared/ai/provider'
 import { matchesSearch } from '@tamery/shared/utils'
 import {
   Command,
@@ -378,7 +379,11 @@ export const ModelPicker = ({ chatId }: { chatId: string }) => {
                     key={model.series}
                     ref={rowRef(model.series)}
                     value={model.series}
-                    keywords={[model.name, model.provider]}
+                    keywords={[
+                      model.name,
+                      model.provider,
+                      makerName(model.provider),
+                    ]}
                     data-checked={model.series === current?.series}
                     onSelect={() => select(model.series)}
                   >

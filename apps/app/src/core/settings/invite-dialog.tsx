@@ -1,3 +1,4 @@
+import { Email } from '@tamery/shared/schemas'
 import type { InvitableRole } from '@tamery/shared/workspace'
 import { INVITABLE_ROLES } from '@tamery/shared/workspace'
 import { Button } from '@tamery/ui/components/button'
@@ -12,6 +13,7 @@ import {
 } from '@tamery/ui/components/dialog'
 import { Form, useAppForm } from '@tamery/ui/components/tanstack-form'
 import { useMutation } from '@tanstack/react-query'
+import { Schema } from 'effect'
 import { toast } from 'sonner'
 import { z } from 'zod'
 
@@ -29,7 +31,13 @@ const blankInvite: Invite = { email: '', role: 'editor' }
 
 const schema = z.custom<Invite>().and(
   z.object({
-    email: z.string().regex(/\S/u, { error: 'Enter an email.' }),
+    email: z
+      .string()
+      .trim()
+      .refine(Schema.is(Email), {
+        error: ({ input }) =>
+          input === '' ? 'Enter an email.' : 'Enter a valid email.',
+      }),
   })
 )
 

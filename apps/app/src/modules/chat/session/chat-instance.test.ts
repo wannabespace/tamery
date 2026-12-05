@@ -21,7 +21,7 @@ mock.module('../stores', () => ({
 const agentRow = {
   agentId: 'claude',
   enabled: true,
-  family: 'Claude',
+  family: 'Anthropic',
   id: 'agent-row',
   kind: 'agent',
   name: 'Claude Code',
@@ -39,7 +39,7 @@ const tameryRow = {
 let providers: unknown[] = []
 let agents: unknown[] = []
 const models = [
-  { provider: 'Claude', series: 'anthropic/claude-sonnet' },
+  { provider: 'Anthropic', series: 'anthropic/claude-sonnet' },
   { provider: 'OpenAI', series: 'openai/gpt-sol' },
 ]
 mock.module('~/core/user/ai-providers', () => ({
@@ -59,14 +59,29 @@ mock.module('../model/chat-models', () => ({
     queryKey: ['models', agentIds],
   }),
 }))
+let cachesProviders = false
+let cachedProviders: unknown[] | null = null
+let providersInvalid = false
 mock.module('~/lib/query-client', () => ({
   queryClient: {
-    invalidateQueries: () => Promise.resolve(),
+    invalidateQueries: ({ queryKey }: { queryKey: string[] }) => {
+      providersInvalid ||= queryKey[0] === 'providers'
+      return Promise.resolve()
+    },
     query: ({
       queryKey: [key, agentIds],
+      staleTime,
     }: {
       queryKey: [string, string[]]
+      staleTime?: number | 'static'
     }) => {
+      if (key === 'providers' && cachesProviders) {
+        if (!cachedProviders || (providersInvalid && staleTime !== 'static')) {
+          cachedProviders = providers
+          providersInvalid = false
+        }
+        return Promise.resolve(cachedProviders)
+      }
       if (key !== 'models') {
         return Promise.resolve(key === 'agents' ? agents : providers)
       }
@@ -80,7 +95,11 @@ mock.module('~/lib/query-client', () => ({
 const streamed: Record<string, unknown>[] = []
 const attached: Record<string, unknown>[] = []
 mock.module('~/lib/rpc', () => ({
-  rpc: { ListChatModels: { key: () => ['models'] } },
+  rpc: {
+    GetUsage: { key: () => ['usage'] },
+    ListAiProviders: { key: () => ['providers'] },
+    ListChatModels: { key: () => ['models'] },
+  },
 }))
 const sentToAgent: {
   failedProviders: unknown[]
@@ -155,6 +174,9 @@ const transportOf = (chatId: string) =>
   ).transport
 
 beforeEach(() => {
+  cachesProviders = false
+  cachedProviders = null
+  providersInvalid = false
   picked = AUTO_MODEL
   catalogFails = false
   catalogReads.length = 0
@@ -330,6 +352,36 @@ test('an agent below a provider that can answer keeps the turn on the server, an
     'agent-row',
   ])
   expect(streamed).toHaveLength(1)
+})
+
+test('a provider that failed the last turn in this window lets the agent below it answer the next, until its minute is up', async () => {
+  cachesProviders = true
+  providers = [tameryRow, agentRow]
+  const chat = getChatInstance({
+    chatId: 'sequential',
+    connectionResourceId: 'resource',
+  })
+  await chat.sendMessage({ text: 'Count orders' })
+  providers = [
+    { ...tameryRow, status: 'unavailable', statusAt: new Date() },
+    agentRow,
+  ]
+  await transportOf('sequential').sendMessages({
+    messages: [asked],
+    trigger: 'submit-message',
+  })
+  providers = [
+    { ...tameryRow, status: 'unavailable', statusAt: new Date(0) },
+    agentRow,
+  ]
+  providersInvalid = true
+  await transportOf('sequential').sendMessages({
+    messages: [asked],
+    trigger: 'submit-message',
+  })
+
+  expect(sentToAgent.map(({ provider }) => provider.id)).toEqual(['agent-row'])
+  expect(streamed).toHaveLength(2)
 })
 
 test("an agent answers a pick from its maker's series and leaves another maker's, or one Tamery dropped, to the server", async () => {

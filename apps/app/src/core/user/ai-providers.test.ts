@@ -28,6 +28,7 @@ const tamery = (status: Row['status']) => row({ kind: 'tamery', status })
 
 test('Tamery credits answer while the server says they pay', () => {
   expect(getChatWriters([tamery(null)], null)).toHaveLength(1)
+  expect(getChatWriters([tamery('unavailable')], null)).toHaveLength(1)
   expect(getChatWriters([tamery('limited')], null)).toEqual([])
   expect(getChatWriters([tamery('needs-plan')], null)).toEqual([])
 })
@@ -52,10 +53,10 @@ test('an agent answers only in the desktop app on its own computer', () => {
   expect(getChatWriters([agent], ['claude'])).toEqual([agent])
 })
 
-const claude = { provider: 'Claude' }
+const claude = { provider: 'Anthropic' }
 const claudeCode = row({
   agentId: 'claude',
-  family: 'Claude',
+  family: 'Anthropic',
   id: 'claude-code',
   kind: 'agent',
   name: 'Claude Code',
@@ -80,7 +81,7 @@ test('a model with fewer than two providers offers no choice', () => {
 })
 
 test('every provider that can answer the model is a choice, in the user order, failed keys included', () => {
-  const key = row({ id: 'key', kind: 'claude', status: 'limited' })
+  const key = row({ id: 'key', kind: 'anthropic', status: 'limited' })
   const credits = { ...tamery(null), id: 'credits' }
   expect(getProviderChoices([key, credits], claude, null, undefined)).toEqual([
     key,
@@ -100,7 +101,7 @@ test('every provider that can answer the model is a choice, in the user order, f
 })
 
 test('a pin stays a choice while it is the only provider, off or out of credits', () => {
-  const key = row({ id: 'key', kind: 'claude' })
+  const key = row({ id: 'key', kind: 'anthropic' })
   expect(getProviderChoices([key], claude, null, key)).toEqual([key])
   const off = row({ enabled: false, id: 'off', kind: 'openrouter' })
   expect(getProviderChoices([key, off], claude, null, off)).toEqual([key, off])

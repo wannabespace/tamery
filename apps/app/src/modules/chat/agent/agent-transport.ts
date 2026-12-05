@@ -190,24 +190,23 @@ export const sendToAgent = Effect.fn(function* sendToAgent({
               }),
           }),
           Effect.sleep(CHAT_LIMITS.firstWordMs).pipe(
-            Effect.andThen(() =>
-              answered
-                ? Effect.never
-                : Effect.sync(() =>
-                    cancels.set(
-                      turn.chatId,
-                      acp.cancel(turn.chatId).catch(noop)
-                    )
-                  ).pipe(
-                    Effect.andThen(
-                      Effect.fail(
-                        new Error(`${provider.name} sent nothing in time.`)
-                      )
-                    )
-                  )
-            )
+            Effect.andThen(() => {
+              if (answered) {
+                return Effect.never
+              }
+              stopListening?.()
+              cancels.set(turn.chatId, acp.cancel(turn.chatId).catch(noop))
+              return Effect.fail(
+                new Error(`${provider.name} sent nothing in time.`)
+              )
+            })
           )
         )
+        if (!answered) {
+          return yield* Effect.fail(
+            new Error(`${provider.name} sent no answer.`)
+          )
+        }
         push([
           ...chunks.end(),
           { type: 'finish-step' },

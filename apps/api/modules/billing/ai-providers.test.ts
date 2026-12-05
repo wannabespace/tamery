@@ -48,7 +48,7 @@ beforeEach(async () => {
     .values({ email, id: userId, name: email, normalizedEmail: email })
 })
 
-const add = (kind: 'claude' | 'openai') =>
+const add = (kind: 'anthropic' | 'openai') =>
   run(
     aiProviders.add(userId, {
       agentId: null,
@@ -63,12 +63,12 @@ const add = (kind: 'claude' | 'openai') =>
 
 const scope = { feature: AiFeature.ChatTitle, userId: 'user' }
 
-const addAgent = (agentId = 'claude') =>
+const addAgent = (agentId = 'anthropic') =>
   run(
     aiProviders.add(userId, {
       agentId,
       baseUrl: null,
-      family: 'Claude',
+      family: 'Anthropic',
       key: null,
       kind: 'agent',
       model: null,
@@ -119,9 +119,9 @@ test('a new provider goes just above Tamery credits', async () => {
   expect(await kinds()).toEqual(['tamery'])
 
   await add('openai')
-  await add('claude')
+  await add('anthropic')
 
-  expect(await kinds()).toEqual(['openai', 'claude', 'tamery'])
+  expect(await kinds()).toEqual(['openai', 'anthropic', 'tamery'])
 })
 
 test('a new provider stays above credits the user moved up', async () => {
@@ -129,9 +129,9 @@ test('a new provider stays above credits the user moved up', async () => {
   const rows = await run(aiProviders.list(userId))
   await run(aiProviders.reorder(userId, rows.map(({ id }) => id).toReversed()))
 
-  await add('claude')
+  await add('anthropic')
 
-  expect(await kinds()).toEqual(['claude', 'tamery', 'openai'])
+  expect(await kinds()).toEqual(['anthropic', 'tamery', 'openai'])
 })
 
 test('a reorder of a stale list changes nothing, and an agent can move below another provider', async () => {
@@ -164,7 +164,7 @@ test('a full list refuses another provider but still replaces a stored one', asy
     )
   )
 
-  expect(await add('claude')).toBe(false)
+  expect(await add('anthropic')).toBe(false)
   expect(await add('openai')).toBe(true)
   expect(await ids()).toHaveLength(MAX_AI_PROVIDERS)
 })
@@ -172,7 +172,7 @@ test('a full list refuses another provider but still replaces a stored one', asy
 test('every feature tries the providers in the user order, skipping agents and moving on after a failure', async () => {
   await addAgent()
   await add('openai')
-  await add('claude')
+  await add('anthropic')
   const tried: string[] = []
   const { providers, answer } = await payer()
 
@@ -189,11 +189,11 @@ test('every feature tries the providers in the user order, skipping agents and m
 
   expect(providers.map(({ kind }) => kind)).toEqual([
     'openai',
-    'claude',
+    'anthropic',
     'tamery',
   ])
-  expect(tried).toEqual(['openai', 'claude'])
-  expect(result).toEqual(Option.some('claude'))
+  expect(tried).toEqual(['openai', 'anthropic'])
+  expect(result).toEqual(Option.some('anthropic'))
 })
 
 test('Tamery credits answer only in a free paid slot, after keys that cannot do the feature', async () => {
@@ -215,7 +215,7 @@ test('credits that cannot pay leave Tamery out of every payer', async () => {
 
 test('a chat pinned to one provider pays with it alone, and with nobody when it cannot pay or is gone', async () => {
   await add('openai')
-  await add('claude')
+  await add('anthropic')
   const [openai, , tamery] = await ids()
 
   const pinned = await payerFor(openai)

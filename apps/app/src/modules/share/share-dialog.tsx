@@ -11,7 +11,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@tamery/ui/components/select'
+import { useIsMutating } from '@tanstack/react-query'
 import { useState } from 'react'
+
+import { useConnectionContext } from '~/core/connection/route'
+import { rpc } from '~/lib/rpc'
 
 import { ShareLinkField } from './share-link'
 import { ShareLinkForm } from './share-link-form'
@@ -30,6 +34,15 @@ const ShareDialogBody = ({
   const [linkId, setLinkId] = useState<string | null>(
     () => shares.find((entry) => sameShareView(entry.view, view))?.id ?? null
   )
+  const { connectionResource } = useConnectionContext()
+  const saveKey = [
+    ...rpc.SaveShare.key(),
+    connectionResource.id,
+    schema,
+    table,
+    linkId,
+  ]
+  const saving = useIsMutating({ mutationKey: saveKey }) > 0
   const share = shares.find(({ id }) => id === linkId) ?? null
   const linkItems = [
     ...shares.map(({ id, name }) => ({ label: name, value: id })),
@@ -43,7 +56,12 @@ const ShareDialogBody = ({
         <DialogDescription data-mask>{`${schema}.${table}`}</DialogDescription>
       </DialogHeader>
       {shares.length > 0 && (
-        <Select items={linkItems} value={linkId} onValueChange={setLinkId}>
+        <Select
+          items={linkItems}
+          value={linkId}
+          disabled={saving}
+          onValueChange={setLinkId}
+        >
           <SelectTrigger aria-label="Shared links">
             <SelectValue data-mask />
           </SelectTrigger>
@@ -60,6 +78,8 @@ const ShareDialogBody = ({
       {share && <ShareLinkField shareId={share.id} />}
       <ShareLinkForm
         key={linkId}
+        saveKey={saveKey}
+        saving={saving}
         share={share}
         view={view}
         onCreated={setLinkId}

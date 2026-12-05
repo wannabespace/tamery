@@ -23,8 +23,8 @@ const describeStatus = (
   }
   if (status?.status === 'on') {
     return status.registerError
-      ? `Your other devices cannot use it until it is listed in your account: ${status.registerError}`
-      : 'Your other devices can use it while Tamery is open.'
+      ? `Running while Tamery is open. Listing it in your account failed: ${status.registerError}`
+      : 'Running while Tamery is open.'
   }
   return 'Not running. Restart Tamery to try again.'
 }
