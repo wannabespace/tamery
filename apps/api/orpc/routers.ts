@@ -14,7 +14,7 @@ import { proxySecretMiddleware } from '~/orpc/proxy-secret'
 import { input, legacyRouter, rateLimit, route } from '~/orpc/router'
 
 // WARN(contract): Old clients call these paths with these middlewares in this order; `input` is where the payload is validated.
-export const router = legacyRouter({
+export const routes = {
   account: {
     aiProviders: {
       add: route('AddAiProvider', authMiddleware, input),
@@ -258,6 +258,8 @@ export const router = legacyRouter({
     sync: route('SyncWorkspaces', authMiddleware, input),
     updateMemberRole: route('UpdateWorkspaceMemberRole', authMiddleware, input),
   },
-})
+}
+
+export const router = legacyRouter(routes)
 
 export type ORPCRouter = RouterClient<typeof router>

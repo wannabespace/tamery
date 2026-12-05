@@ -32,7 +32,7 @@ export interface LegacyRoute<T extends Tag, I extends boolean> {
   ) => Effect.Effect<Rpc.Payload<RpcOf<T>>, unknown>
 }
 
-interface AnyRoute {
+export interface AnyRoute {
   readonly fromSuccess?: (output: never) => unknown
   readonly input?: Schema.Top
   readonly steps: readonly Step[]

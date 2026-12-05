@@ -16,15 +16,18 @@ import {
   SESSION_NOT_FOUND_MESSAGE,
 } from '@tamery/shared/constants'
 import { Dialect } from '@tamery/shared/enums/connection-type'
+import { errorStatus } from '@tamery/shared/errors/http'
+import { ShareUnreachable } from '@tamery/shared/errors/shares'
 import { redactSecrets, sanitizeLogData } from '@tamery/shared/sanitize-log'
 import { toError } from '@tamery/shared/utils'
 import type { Layer } from 'effect'
-import { Context, Effect, Schema } from 'effect'
+import { Context, Effect, Predicate, Schema } from 'effect'
 import { Headers } from 'effect/http'
 import { Rpc, RpcMessage } from 'effect/rpc'
 import type { RpcGroup } from 'effect/rpc'
 
 import { ApiClient } from './api-client'
+import { PrivateHost } from './errors'
 import type { proxyHandlers } from './handlers'
 import { RequestInfo } from './rpc/context'
 import { errorLogData, isWebOrigin } from './rpc/middleware-live'
@@ -53,13 +56,23 @@ export const legacyCall = {
 const encodeDriverError = Schema.encodeSync(DriverErrorSchema)
 
 // WARN(contract): Old apps decode a query's `DriverError` from `INTERNAL_SERVER_ERROR` data; any other failure answers its legacy code.
-const toLegacyError = (failure: Rpc.Error<RpcGroup.Rpcs<typeof ProxyRpcs>>) =>
-  failure._tag === 'DriverFailed'
-    ? new ORPCError('INTERNAL_SERVER_ERROR', {
-        data: encodeDriverError(failure.failure),
-        message: failure.message,
-      })
-    : (toORPCError(failure) ?? failure)
+const toLegacyError = (failure: Rpc.Error<RpcGroup.Rpcs<typeof ProxyRpcs>>) => {
+  if (failure._tag === 'DriverFailed') {
+    return new ORPCError('INTERNAL_SERVER_ERROR', {
+      data: encodeDriverError(failure.failure),
+      message: failure.message,
+    })
+  }
+  // WARN(contract): Old apps got a host that does not resolve as `PrivateHost`'s 403 and a share on one as `ShareUnreachable`; the cause keeps the real failure for the log.
+  let legacy: unknown = failure
+  if (failure._tag === 'HostNotFound') {
+    legacy = new PrivateHost({ message: failure.message })
+  } else if (failure._tag === 'ShareHostNotFound') {
+    legacy = new ShareUnreachable({ message: failure.message })
+  }
+  const error = toORPCError(legacy)
+  return error ? Object.assign(error, { cause: failure }) : failure
+}
 
 const base = os.$context<
   { headers: globalThis.Headers; log: Log } & WithEffectContext<
@@ -228,9 +241,13 @@ const handler = new RPCHandler(legacyRouter, {
       try {
         return await next()
       } catch (error) {
+        const failure = error instanceof ORPCError ? error.cause : undefined
         context.log({
           code: error instanceof ORPCError ? error.code : undefined,
           error: errorLogData(error),
+          ...(Predicate.hasProperty(failure, '_tag')
+            ? { status: errorStatus(failure), tag: failure._tag }
+            : {}),
         })
         if (error instanceof ORPCError) {
           throw error

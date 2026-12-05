@@ -11,6 +11,7 @@ import { ApiClient } from '~/lib/api'
 import { posthog } from '~/lib/posthog'
 import { runtime } from '~/lib/runtime'
 
+import { chatProviderPinsValue } from '../stores'
 import { createAcpChunks } from './acp-chunks'
 
 interface AgentProvider {
@@ -35,7 +36,11 @@ export const saveAgentAnswer = ({
   provider: Pick<AgentProvider, 'id' | 'name'>
 }): Effect.Effect<void, never, ApiClient> =>
   Effect.andThen(ApiClient, (api) =>
-    api.SaveAgentTurn({ ...turn, providerId: provider.id })
+    api.SaveAgentTurn({
+      ...turn,
+      aiTitle: !chatProviderPinsValue.get()[turn.chatId],
+      providerId: provider.id,
+    })
   ).pipe(
     Effect.catchCause(() =>
       Effect.sync(() =>

@@ -189,7 +189,11 @@ const make = Effect.gen(function* makeChatTurn() {
           yield* background.fork(
             storeTitle(
               { chatEvents, db },
-              { ...owner, messages: history, payer: data.payer }
+              {
+                ...owner,
+                messages: history,
+                payer: Effect.succeed(data.payer),
+              }
             )
           )
         }

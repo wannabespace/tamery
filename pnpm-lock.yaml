@@ -913,8 +913,8 @@ importers:
         version: 4.6.7
     devDependencies:
       '@orpc/client':
-        specifier: 2.0.0-beta.48
-        version: 2.0.0-beta.48
+        specifier: 'catalog:'
+        version: 2.0.0-beta.52
       '@playwright/test':
         specifier: 'catalog:'
         version: 1.65.1
@@ -4135,9 +4135,6 @@ packages:
     resolution: {integrity: sha512-eSYWTm620tTk45EKSedaUL8MFYI8hW164hIXsgIHyxu3VobUB3fFCu5t0hQby6OoWRPsG1KkKUG2M5UadiLiVg==}
     engines: {node: '>=14'}
 
-  '@orpc/client@2.0.0-beta.48':
-    resolution: {integrity: sha512-NN1B4XW8Sg5Jc9OizzAXZ6+hKwVO6nZrd3TmeHuLdzzH/PaIs7pmIodtztPphNy7ZtHcdPkslON05HitWnzc0Q==}
-
   '@orpc/client@2.0.0-beta.52':
     resolution: {integrity: sha512-JfKHAlQMccFFRaRDFSJt/PwGL6Y9dbXZJlew6xCS82UkUlOqw2bEyt8y0SfxYKkXnys6txbRsOVkUqkblRncNw==}
 
@@ -4173,9 +4170,6 @@ packages:
         optional: true
       fastify:
         optional: true
-
-  '@orpc/shared@2.0.0-beta.48':
-    resolution: {integrity: sha512-HRiZHf1YQ3IzPEHV25tSniw0kzsV7nIOHduD2ET8ICOW96/AyL/iRykL3FxS8evYJwGX2H09cWdpmrhzU+x5Ow==}
 
   '@orpc/shared@2.0.0-beta.52':
     resolution: {integrity: sha512-JVOBT3MbydvRcymjCbbBc/LrfuFX/JZcvWMcnrck9bH8FWBe5gtCvd1whSV13AY4V+BxE9UoGFp801kLhGYTtQ==}
@@ -5802,9 +5796,6 @@ packages:
   '@standard-server/aws-lambda@0.16.0':
     resolution: {integrity: sha512-UDrPHorUJbU3HkT35OCRnacJoX0YDtk0DYY6WegmZSZ6RP2X/En2OYymnYpDlVj6GM9jpWzDq+naarnoqj85KQ==}
 
-  '@standard-server/core@0.14.0':
-    resolution: {integrity: sha512-m3rPVmRHOIYZKrpX6WIn0idB6QvJcRpUDgoq4CbNsRBUYPJTwej1Cii4zsgLC/5nnW0DI3Iemvem/bYlkLbBtQ==}
-
   '@standard-server/core@0.16.0':
     resolution: {integrity: sha512-5jETsZoqjSuVZh2vV5zfQzcAsl8+6qFZK4tMngk0lm/1u3o2Az36GOjxF24z5grVxrnxSjsLrF+hc9+DwxmwAg==}
 
@@ -5816,23 +5807,14 @@ packages:
       fastify:
         optional: true
 
-  '@standard-server/fetch@0.14.0':
-    resolution: {integrity: sha512-pecba1nv8GgdQ4/HcLgJWB/1SfyBJDkFZeHrwwkFBbrMrxb94+c49r3L8WjhBg+MN4G80LPqtd84hh5laI9PrA==}
-
   '@standard-server/fetch@0.16.0':
     resolution: {integrity: sha512-oacHxCfyYsc1ooPwvaSRXSivGjm4xVuHXBN03Q1z9uVKuX583FSqmKAaRsh4VjYzIwMep8Ng8mBTZ8xQ7YusQQ==}
 
   '@standard-server/node@0.16.0':
     resolution: {integrity: sha512-ljI9z+3DZSUR3FcJx5w7aEA3rNroDsf8lFCV3MgG5I4Lh+ZfOiHz9/dxeGvxrlH2h+ZXSXv7Co69J5FHNre6SQ==}
 
-  '@standard-server/peer@0.14.0':
-    resolution: {integrity: sha512-wgAICEySa7CXfEC5eTpG4FNDeipwdpJ1F36RyBK7FcCWO3x+EZkGmFw2a0aVISk5UFBt2xQgA1vFQLbsiUOIgw==}
-
   '@standard-server/peer@0.16.0':
     resolution: {integrity: sha512-EGUuLbTpa4XvRRqoncpuv09q1t02TMplejN8qGEAVvm+AmdjjAfZz5NqLifKcw+PCwxnoBVb/HOKKDDbOCfN1w==}
-
-  '@standard-server/shared@0.14.0':
-    resolution: {integrity: sha512-POk/kMT0cyaLnSyYt0YuFFVIe0Dk1jDndh/4VVAzuFVXD1oP1245cI+Z6RdAqrA7vIPA+QWnIPHpCQWLHHTcUQ==}
 
   '@standard-server/shared@0.16.0':
     resolution: {integrity: sha512-biBTEcL1dbAOW8ou5DorzWNPmMZyXmu9CpxHd724RbrKvqo91fpzrJrS8QoyGUIr7hbgR8xHqejL6GYM6za6Dw==}
@@ -13971,13 +13953,6 @@ snapshots:
 
   '@opentelemetry/semantic-conventions@1.43.0': {}
 
-  '@orpc/client@2.0.0-beta.48':
-    dependencies:
-      '@orpc/shared': 2.0.0-beta.48
-      '@standard-server/core': 0.14.0
-      '@standard-server/fetch': 0.14.0
-      '@standard-server/peer': 0.14.0
-
   '@orpc/client@2.0.0-beta.52':
     dependencies:
       '@orpc/shared': 2.0.0-beta.52
@@ -14037,11 +14012,6 @@ snapshots:
       cookie: 2.0.2
     optionalDependencies:
       crossws: 0.4.15(srvx@1.0.8)
-
-  '@orpc/shared@2.0.0-beta.48':
-    dependencies:
-      '@standard-server/shared': 0.14.0
-      type-fest: 5.10.0
 
   '@orpc/shared@2.0.0-beta.52':
     dependencies:
@@ -15345,10 +15315,6 @@ snapshots:
       '@standard-server/node': 0.16.0
       '@standard-server/shared': 0.16.0
 
-  '@standard-server/core@0.14.0':
-    dependencies:
-      '@standard-server/shared': 0.14.0
-
   '@standard-server/core@0.16.0':
     dependencies:
       '@standard-server/shared': 0.16.0
@@ -15357,11 +15323,6 @@ snapshots:
     dependencies:
       '@standard-server/core': 0.16.0
       '@standard-server/node': 0.16.0
-
-  '@standard-server/fetch@0.14.0':
-    dependencies:
-      '@standard-server/core': 0.14.0
-      '@standard-server/shared': 0.14.0
 
   '@standard-server/fetch@0.16.0':
     dependencies:
@@ -15374,17 +15335,10 @@ snapshots:
       '@standard-server/fetch': 0.16.0
       '@standard-server/shared': 0.16.0
 
-  '@standard-server/peer@0.14.0':
-    dependencies:
-      '@standard-server/core': 0.14.0
-      '@standard-server/shared': 0.14.0
-
   '@standard-server/peer@0.16.0':
     dependencies:
       '@standard-server/core': 0.16.0
       '@standard-server/shared': 0.16.0
-
-  '@standard-server/shared@0.14.0': {}
 
   '@standard-server/shared@0.16.0': {}
 
