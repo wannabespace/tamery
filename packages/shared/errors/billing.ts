@@ -1,6 +1,6 @@
 import { Schema } from 'effect'
 
-import type { MeteredFeature } from '../usage'
+import type { MeteredFeature } from '../billing/usage'
 import { withMessage } from './http'
 
 const LIMIT_REACHED_MESSAGES = {

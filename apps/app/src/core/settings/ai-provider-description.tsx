@@ -2,7 +2,7 @@ import {
   AI_KEY_PROVIDERS,
   CUSTOM_ENDPOINT,
   TAMERY_CREDITS,
-} from '@tamery/shared/ai-provider'
+} from '@tamery/shared/ai/provider'
 import { format } from 'date-fns'
 
 import type { AiProvider } from '~/core/user/ai-providers'

@@ -1,5 +1,5 @@
+import { bytesToHex } from '../format/value-text'
 import { MCP_CELL_BYTES, MCP_RESULT_BYTES } from './mcp'
-import { bytesToHex } from './value-text'
 
 const encoder = new TextEncoder()
 

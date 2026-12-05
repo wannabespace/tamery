@@ -1,6 +1,6 @@
 import type { Chat } from '@ai-sdk/react'
 import type { AppUIMessage } from '@tamery/ai/message'
-import type { McpToolResult } from '@tamery/shared/mcp-servers'
+import type { McpToolResult } from '@tamery/shared/ai/mcp-servers'
 import { toError } from '@tamery/shared/utils'
 import { Cause, Effect, Exit } from 'effect'
 import { createStore } from 'seitu'

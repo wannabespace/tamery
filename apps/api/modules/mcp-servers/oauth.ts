@@ -3,7 +3,7 @@ import {
   OAuthClientInformationFullSchema,
   OAuthTokensSchema,
 } from '@modelcontextprotocol/sdk/shared/auth.js'
-import type { McpServerOAuth } from '@tamery/shared/mcp-servers'
+import type { McpServerOAuth } from '@tamery/shared/ai/mcp-servers'
 
 const EMPTY: McpServerOAuth = {
   client: null,

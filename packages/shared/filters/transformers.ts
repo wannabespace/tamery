@@ -1,4 +1,4 @@
-import { jsonText } from '../value-text'
+import { jsonText } from '../format/value-text'
 import type { Filter } from './types'
 
 export const cellToFilterValues = (

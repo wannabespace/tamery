@@ -1,4 +1,7 @@
-import { POSTHOG_API_HOST, POSTHOG_UI_HOST } from '@tamery/shared/posthog'
+import {
+  POSTHOG_API_HOST,
+  POSTHOG_UI_HOST,
+} from '@tamery/shared/telemetry/posthog'
 import type { PostHog } from 'posthog-js'
 import { createWebStorageValue } from 'seitu/web'
 import { z } from 'zod'
@@ -45,7 +48,7 @@ const init = async () => {
   ] = await Promise.all([
     import('posthog-js'),
     import('./expected-exception'),
-    import('@tamery/shared/sanitize-log'),
+    import('@tamery/shared/telemetry/sanitize-log'),
     import('./last-location'),
   ])
 

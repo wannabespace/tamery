@@ -1,6 +1,6 @@
+import type { McpAccess, McpSource, McpTarget } from '@tamery/shared/ai/mcp'
+import { safeStorage } from '@tamery/shared/ai/safe-storage'
 import type { ConnectionType } from '@tamery/shared/enums/connection-type'
-import type { McpAccess, McpSource, McpTarget } from '@tamery/shared/mcp'
-import { safeStorage } from '@tamery/shared/safe-storage'
 import { Clock, Effect, Exit } from 'effect'
 
 import { agentDatabase } from '~/core/agent/database'

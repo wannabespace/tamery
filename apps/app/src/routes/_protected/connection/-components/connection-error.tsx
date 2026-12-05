@@ -1,6 +1,6 @@
 import { isConnectionFailure } from '@tamery/connection/diagnose'
+import { isKeychainLocked } from '@tamery/shared/desktop/keychain'
 import { BadRequest } from '@tamery/shared/errors/http'
-import { isKeychainLocked } from '@tamery/shared/keychain'
 import { toError } from '@tamery/shared/utils'
 import { useQueryErrorResetBoundary } from '@tanstack/react-query'
 import type { ErrorComponentProps } from '@tanstack/react-router'

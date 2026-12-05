@@ -14,7 +14,7 @@ import {
 } from '@hugeicons/core-free-icons'
 import type { IconSvgElement } from '@hugeicons/react'
 import { HugeiconsIcon } from '@hugeicons/react'
-import type { ColumnKind } from '@tamery/shared/column-kind'
+import type { ColumnKind } from '@tamery/shared/format/column-kind'
 import { cn } from '@tamery/ui/lib/utils'
 
 const COLUMN_KIND_ICONS: Record<ColumnKind, IconSvgElement> = {

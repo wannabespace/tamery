@@ -1,4 +1,4 @@
-import { downloadFile } from '@tamery/shared/files'
+import { downloadFile } from '@tamery/shared/format/files'
 import { Button } from '@tamery/ui/components/button'
 import {
   DialogDescription,

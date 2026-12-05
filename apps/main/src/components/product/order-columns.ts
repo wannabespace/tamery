@@ -1,4 +1,4 @@
-import type { ColumnKind } from '@tamery/shared/column-kind'
+import type { ColumnKind } from '@tamery/shared/format/column-kind'
 
 import type { Order } from './orders'
 

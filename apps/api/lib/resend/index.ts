@@ -1,6 +1,6 @@
 import { NodeRedis } from '@effect/platform-node'
 import { CONTACT_EMAIL } from '@tamery/shared/constants'
-import { sanitizeLogData } from '@tamery/shared/sanitize-log'
+import { sanitizeLogData } from '@tamery/shared/telemetry/sanitize-log'
 import { Cause, Context, Effect, Layer, Redacted } from 'effect'
 import { RateLimiter } from 'effect/persistence'
 import type { ComponentProps } from 'react'

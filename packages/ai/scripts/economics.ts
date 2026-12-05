@@ -6,8 +6,8 @@ import {
   PRO_PRICE_USD,
   PRO_TRIAL_DAYS,
   topUpChargeCents,
-} from '@tamery/shared/credits'
-import { FREE_WEEKLY_LIMITS } from '@tamery/shared/usage'
+} from '@tamery/shared/billing/credits'
+import { FREE_WEEKLY_LIMITS } from '@tamery/shared/billing/usage'
 import type { LanguageModelUsage } from 'ai'
 import { Effect } from 'effect'
 

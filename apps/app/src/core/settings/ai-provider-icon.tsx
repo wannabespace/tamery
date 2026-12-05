@@ -1,6 +1,6 @@
 import { AiNetworkIcon, ApiIcon, Coins01Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { AI_KEY_PROVIDERS, isAiKeyProvider } from '@tamery/shared/ai-provider'
+import { AI_KEY_PROVIDERS, isAiKeyProvider } from '@tamery/shared/ai/provider'
 import { AiProviderIcon } from '@tamery/ui/components/icons/ai-provider-icon'
 
 import type { AiProvider } from '~/core/user/ai-providers'

@@ -1,4 +1,4 @@
-import { jsonText } from '@tamery/shared/value-text'
+import { jsonText } from '@tamery/shared/format/value-text'
 
 import type { ResultSet } from '~/core/queries/connection/custom'
 

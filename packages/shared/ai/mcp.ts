@@ -1,4 +1,4 @@
-import type { ConnectionType } from './enums/connection-type'
+import type { ConnectionType } from '../enums/connection-type'
 
 export const MCP_MAX_ROWS = 200
 export const MCP_CELL_BYTES = 2000

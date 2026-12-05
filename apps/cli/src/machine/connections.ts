@@ -16,7 +16,7 @@ import {
 import { BadRequest, NotFound } from '@tamery/shared/errors/http'
 import { NeedsSecrets, Unconfirmed } from '@tamery/shared/errors/machine'
 import { ALL_SECRET_FIELDS } from '@tamery/shared/machine'
-import { SafeURL } from '@tamery/shared/safe-url'
+import { SafeURL } from '@tamery/shared/net/safe-url'
 import { Context, Effect, Layer, Predicate, Result } from 'effect'
 
 import { Api } from '../api'

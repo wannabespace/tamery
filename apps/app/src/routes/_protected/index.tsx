@@ -1,4 +1,4 @@
-import { title } from '@tamery/shared/title'
+import { title } from '@tamery/shared/format/title'
 import { ScrollArea } from '@tamery/ui/components/custom/scroll-area'
 import { createFileRoute, useRouter } from '@tanstack/react-router'
 import { useEffect } from 'react'

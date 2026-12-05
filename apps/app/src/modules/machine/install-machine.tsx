@@ -1,5 +1,5 @@
+import { getOS } from '@tamery/shared/format/os'
 import { MACHINE_INSTALL_COMMANDS } from '@tamery/shared/machine'
-import { getOS } from '@tamery/shared/os'
 import { Button } from '@tamery/ui/components/button'
 import { CodeBlock } from '@tamery/ui/components/custom/code-block'
 import { CopyIconButton } from '@tamery/ui/components/custom/copy-button'

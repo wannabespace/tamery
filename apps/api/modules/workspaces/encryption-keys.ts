@@ -1,5 +1,5 @@
 import { workspaceEncryptionKeys } from '@tamery/db/schema'
-import { decrypt } from '@tamery/shared/crypto-node'
+import { decrypt } from '@tamery/shared/crypto/node'
 import { eq } from 'drizzle-orm'
 import { Context, Effect, Layer } from 'effect'
 import { nanoid } from 'nanoid'

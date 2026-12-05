@@ -1,4 +1,4 @@
-import { parseJson } from '@tamery/shared/value-text'
+import { parseJson } from '@tamery/shared/format/value-text'
 import { Context } from 'effect'
 import type { TypeCast } from 'mysql2'
 

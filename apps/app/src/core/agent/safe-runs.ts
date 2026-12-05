@@ -1,5 +1,5 @@
 import type { ChatTools } from '@tamery/ai/tools'
-import type { SafeEntry } from '@tamery/shared/safe-storage'
+import type { SafeEntry } from '@tamery/shared/ai/safe-storage'
 
 import { safeEntries } from './safe-entries'
 import type { AgentTarget } from './target'

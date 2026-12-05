@@ -1,7 +1,7 @@
 import type { SubscriptionStatus } from '@tamery/db/schema'
 import { subscriptions, subscriptionSeats, users } from '@tamery/db/schema'
+import { PRO_TRIAL_DAYS } from '@tamery/shared/billing/credits'
 import { ACTIVE_SUBSCRIPTION_STATUSES } from '@tamery/shared/constants'
-import { PRO_TRIAL_DAYS } from '@tamery/shared/credits'
 import {
   CheckoutTimedOut,
   StripeNotConfigured,

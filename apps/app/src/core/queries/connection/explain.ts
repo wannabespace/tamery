@@ -1,4 +1,4 @@
-import { unsupported } from '@tamery/shared/unsupported'
+import { unsupported } from '@tamery/shared/utils/unsupported'
 import { CompiledQuery } from 'kysely'
 import type { z } from 'zod'
 

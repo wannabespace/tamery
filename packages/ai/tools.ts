@@ -1,5 +1,3 @@
-import type { ConnectionType } from '@tamery/shared/enums/connection-type'
-import { FILTER_OPERATORS } from '@tamery/shared/filters'
 import {
   COLUMN_VALUES_DESCRIPTION,
   EXPLAIN_DESCRIPTION,
@@ -7,7 +5,9 @@ import {
   SEARCH_SAVED_QUERIES_DESCRIPTION,
   SEARCH_SCHEMA_DESCRIPTION,
   UNTRUSTED_WEB_NOTE,
-} from '@tamery/shared/mcp'
+} from '@tamery/shared/ai/mcp'
+import type { ConnectionType } from '@tamery/shared/enums/connection-type'
+import { FILTER_OPERATORS } from '@tamery/shared/filters'
 import type { InferUITools } from 'ai'
 import { tool } from 'ai'
 import { Effect, Schema } from 'effect'

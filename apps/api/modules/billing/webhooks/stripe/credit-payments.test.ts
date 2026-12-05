@@ -1,6 +1,6 @@
 import { beforeEach, expect, mock, test } from 'bun:test'
 
-import { topUpChargeCents } from '@tamery/shared/credits'
+import { topUpChargeCents } from '@tamery/shared/billing/credits'
 import { Context, Effect } from 'effect'
 import type StripeClient from 'stripe'
 

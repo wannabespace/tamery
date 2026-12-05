@@ -1,4 +1,4 @@
-import { drainBackground } from '@tamery/shared/background'
+import { drainBackground } from '@tamery/shared/utils/background'
 import { Cause, Context, Effect, Fiber, FiberSet, Layer } from 'effect'
 
 const make = Effect.gen(function* makeBackgroundWork() {

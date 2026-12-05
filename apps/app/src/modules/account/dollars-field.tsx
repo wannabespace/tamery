@@ -1,4 +1,4 @@
-import { CREDIT_TOP_UP } from '@tamery/shared/credits'
+import { CREDIT_TOP_UP } from '@tamery/shared/billing/credits'
 import {
   NumberField,
   NumberFieldGroup,

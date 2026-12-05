@@ -10,7 +10,7 @@ import {
 } from '@hugeicons/core-free-icons'
 import type { IconSvgElement } from '@hugeicons/react'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { getOS } from '@tamery/shared/os'
+import { getOS } from '@tamery/shared/format/os'
 import { cn } from '@tamery/ui/lib/utils'
 import type { HotkeyChord } from '@tanstack/react-hotkeys'
 import { parseHotkey } from '@tanstack/react-hotkeys'

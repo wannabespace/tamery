@@ -1,4 +1,8 @@
-import { hexToBytes, jsonText, parseJson } from '@tamery/shared/value-text'
+import {
+  hexToBytes,
+  jsonText,
+  parseJson,
+} from '@tamery/shared/format/value-text'
 import { Result } from 'effect'
 
 import { getValueForEditor } from '~/core/connection/utils'

@@ -1,6 +1,6 @@
 import { MachineRpcs } from '@tamery/cli/src/machine/rpcs'
-import { LOOPBACK_HOST, RPC_PATH } from '@tamery/shared/ports'
-import { rpcProtocol } from '@tamery/shared/rpc-client'
+import { LOOPBACK_HOST, RPC_PATH } from '@tamery/shared/net/ports'
+import { rpcProtocol } from '@tamery/shared/rpc/client'
 import { Context, Effect, Layer, pipe, RcMap, Record } from 'effect'
 import { FetchHttpClient } from 'effect/http'
 import type { Rpc, RpcGroup } from 'effect/rpc'

@@ -1,4 +1,4 @@
-import { decrypt, encrypt, parseKeyring } from '@tamery/shared/crypto-node'
+import { decrypt, encrypt, parseKeyring } from '@tamery/shared/crypto/node'
 import { customType } from 'drizzle-orm/pg-core'
 import { Result } from 'effect'
 

@@ -1,4 +1,4 @@
-import { AI_PROVIDER_STATUSES } from '@tamery/shared/ai-provider'
+import { AI_PROVIDER_STATUSES } from '@tamery/shared/ai/provider'
 import { makeRpc } from '@tamery/shared/rpc'
 import { Uuid7 } from '@tamery/shared/schemas'
 import { Schema } from 'effect'

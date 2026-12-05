@@ -1,4 +1,4 @@
-import { formatBrowserName } from '@tamery/shared/device-label'
+import { formatBrowserName } from '@tamery/shared/auth/device-label'
 import { SyncType } from '@tamery/shared/enums/sync-type'
 import { Unauthorized } from '@tamery/shared/errors/http'
 import {

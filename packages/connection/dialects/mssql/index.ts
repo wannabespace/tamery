@@ -1,5 +1,5 @@
 import { Dialect } from '@tamery/shared/enums/connection-type'
-import { logDriverError } from '@tamery/shared/sanitize-log'
+import { logDriverError } from '@tamery/shared/telemetry/sanitize-log'
 import { Effect, Layer } from 'effect'
 
 import { RunningQueries } from '../../queries/cancellation'

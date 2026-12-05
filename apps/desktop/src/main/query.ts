@@ -13,7 +13,7 @@ import {
 } from '@tamery/connection/ssh/tunnel'
 import { isConnectionError } from '@tamery/shared/connections'
 import type { Dialect } from '@tamery/shared/enums/connection-type'
-import { logDriverError } from '@tamery/shared/sanitize-log'
+import { logDriverError } from '@tamery/shared/telemetry/sanitize-log'
 import { Deferred, Effect, Exit, FiberMap, Match, Stream } from 'effect'
 
 import type { CopyDatabaseRequest } from './copy-database'

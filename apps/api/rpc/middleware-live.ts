@@ -16,6 +16,8 @@ import {
   RequestLog,
   RequiredPermission,
 } from '@tamery/api-contract/middleware'
+import { getPermissions } from '@tamery/shared/billing/permissions'
+import type { Permissions as PermissionRules } from '@tamery/shared/billing/permissions'
 import { CLIENT_IP_HEADER } from '@tamery/shared/constants'
 import { AiBudgetSpent, NoAiProvider } from '@tamery/shared/errors/billing'
 import {
@@ -24,10 +26,8 @@ import {
   errorStatus,
 } from '@tamery/shared/errors/http'
 import type { MissingPermission } from '@tamery/shared/errors/permissions'
-import { getPermissions } from '@tamery/shared/permissions'
-import type { Permissions as PermissionRules } from '@tamery/shared/permissions'
-import { httpRequestHeaders } from '@tamery/shared/rpc-server'
-import { sanitizeLogData } from '@tamery/shared/sanitize-log'
+import { httpRequestHeaders } from '@tamery/shared/rpc/server'
+import { sanitizeLogData } from '@tamery/shared/telemetry/sanitize-log'
 import { Cause, Context, Effect, Exit, Layer, Redacted } from 'effect'
 import type { RpcMiddleware } from 'effect/rpc'
 import { createPermix } from 'permix'

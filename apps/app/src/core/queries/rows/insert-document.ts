@@ -1,5 +1,5 @@
 import { parseInsertOne } from '@tamery/mongo/parse'
-import { unsupported } from '@tamery/shared/unsupported'
+import { unsupported } from '@tamery/shared/utils/unsupported'
 
 import { createQuery } from '~/core/runtime/query'
 

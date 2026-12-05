@@ -41,7 +41,7 @@ Hard deletes only: no `deleted_at`, no read filters; `deleted_records` copies ar
 
 ## Permissions
 
-- Permix in `packages/shared/permissions.ts`: user/plan grants only; engine support stays in `capabilities.ts`.
+- Permix in `packages/shared/billing/permissions.ts`: user/plan grants only; engine support stays in `capabilities.ts`.
 - **Plans belong to users, never workspaces.** A Team grants nothing beyond Pro, and a seat holder never sees the payer's billing. A Seat matches the verified, normalized email, only while the Team is active.
 - **`syncSubscription` is the only writer of subscription rows and seats**: it re-reads Stripe under a per-subscription lock, so a stale event cannot restore old state.
 - **Getting in stays easy**: getting a first connection working (form, parsing, test, diagnosis, Explain with AI on a failed test) is free on every plan, no quota.

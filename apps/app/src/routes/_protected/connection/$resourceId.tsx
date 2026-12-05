@@ -1,6 +1,6 @@
 import { UnavailableIcon } from '@hugeicons/core-free-icons'
 import { getDialect } from '@tamery/shared/enums/connection-type'
-import { title } from '@tamery/shared/title'
+import { title } from '@tamery/shared/format/title'
 import { Button } from '@tamery/ui/components/button'
 import { IconEmpty } from '@tamery/ui/components/custom/icon-empty'
 import {

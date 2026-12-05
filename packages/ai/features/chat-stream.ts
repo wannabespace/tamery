@@ -1,5 +1,5 @@
 import { NodeRedis } from '@effect/platform-node'
-import { runInBackground } from '@tamery/shared/background'
+import { runInBackground } from '@tamery/shared/utils/background'
 import type { InferUIMessageChunk } from 'ai'
 import { createRedisAdapter } from 'ai-resumable-stream/adapters/redis'
 import { createResumableUIMessageStream } from 'ai-resumable-stream/ai-sdk'

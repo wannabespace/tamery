@@ -2,9 +2,12 @@ import type { ChatTools } from '@tamery/ai/tools'
 import type {
   AgentCallArgs,
   AgentCallInput,
-} from '@tamery/shared/agent-activity'
-import { logAgentCall, refusedAgentCall } from '@tamery/shared/agent-activity'
-import type { McpTool } from '@tamery/shared/mcp'
+} from '@tamery/shared/ai/agent-activity'
+import {
+  logAgentCall,
+  refusedAgentCall,
+} from '@tamery/shared/ai/agent-activity'
+import type { McpTool } from '@tamery/shared/ai/mcp'
 import { Effect } from 'effect'
 
 import { getCollections } from '~/core/collections'

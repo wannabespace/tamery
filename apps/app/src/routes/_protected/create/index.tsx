@@ -1,5 +1,5 @@
 import { describeConnectionString } from '@tamery/connection/utils'
-import { title } from '@tamery/shared/title'
+import { title } from '@tamery/shared/format/title'
 import { createFileRoute, useRouter } from '@tanstack/react-router'
 import { toast } from 'sonner'
 

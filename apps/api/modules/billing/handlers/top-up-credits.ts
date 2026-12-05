@@ -1,6 +1,6 @@
 import { BillingRpcs } from '@tamery/api-contract/billing'
 import { CurrentSession } from '@tamery/api-contract/context'
-import { CREDIT_TOP_UP, topUpChargeCents } from '@tamery/shared/credits'
+import { CREDIT_TOP_UP, topUpChargeCents } from '@tamery/shared/billing/credits'
 import { StripeNotConfigured } from '@tamery/shared/errors/billing'
 import { InternalError } from '@tamery/shared/errors/http'
 import { Effect } from 'effect'

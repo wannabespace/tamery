@@ -1,5 +1,5 @@
+import { valueToText } from '@tamery/shared/format/value-text'
 import { omit } from '@tamery/shared/utils'
-import { valueToText } from '@tamery/shared/value-text'
 import type { GridRow } from '@tamery/table'
 import { memoize } from 'memoza'
 import { createContext, use } from 'react'

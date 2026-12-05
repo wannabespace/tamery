@@ -1,4 +1,4 @@
-import { FREE_WEEKLY_LIMITS } from '@tamery/shared/usage'
+import { FREE_WEEKLY_LIMITS } from '@tamery/shared/billing/usage'
 import { silently } from '@tamery/shared/utils'
 import { format } from 'date-fns'
 import { Effect } from 'effect'

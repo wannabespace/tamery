@@ -1,6 +1,6 @@
 import { RequestError } from '@agentclientprotocol/sdk'
-import { AGENT_SIGNED_OUT_ERROR } from '@tamery/shared/ai-provider'
-import { KEYCHAIN_LOCKED_ERROR } from '@tamery/shared/keychain'
+import { AGENT_SIGNED_OUT_ERROR } from '@tamery/shared/ai/provider'
+import { KEYCHAIN_LOCKED_ERROR } from '@tamery/shared/desktop/keychain'
 import { toError } from '@tamery/shared/utils'
 import { Cause, Schema } from 'effect'
 

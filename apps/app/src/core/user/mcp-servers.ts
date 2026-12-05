@@ -1,5 +1,5 @@
 import type { ListMcpServers } from '@tamery/api-contract/mcp-servers/list-mcp-servers'
-import { getMcpToolLabel, getMcpToolName } from '@tamery/shared/mcp-servers'
+import { getMcpToolLabel, getMcpToolName } from '@tamery/shared/ai/mcp-servers'
 import { queryOptions, useQuery } from '@tanstack/react-query'
 import type { Rpc } from 'effect/rpc'
 

@@ -54,7 +54,7 @@ import type {
   MenuPopupResult,
   NativeMenuNode,
   SFSymbol,
-} from '@tamery/shared/context-menu'
+} from '@tamery/shared/desktop/context-menu'
 
 import type { AppMenuNode } from '~/components/app-menu'
 import { SHORTCUTS } from '~/core/keyboard/shortcuts'

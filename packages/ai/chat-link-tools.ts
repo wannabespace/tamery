@@ -1,4 +1,4 @@
-import { UNTRUSTED_DATA_NOTE } from '@tamery/shared/mcp'
+import { UNTRUSTED_DATA_NOTE } from '@tamery/shared/ai/mcp'
 import { tool } from 'ai'
 import { Schema } from 'effect'
 

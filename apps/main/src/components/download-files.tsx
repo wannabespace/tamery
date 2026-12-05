@@ -1,6 +1,6 @@
 import { AppleIcon, WindowsNewIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
-import type { OS } from '@tamery/shared/os'
+import type { OS } from '@tamery/shared/format/os'
 import { Linux } from '@tamery/ui/components/icons/linux'
 import type { ReactNode } from 'react'
 

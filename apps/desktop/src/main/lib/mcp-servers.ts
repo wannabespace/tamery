@@ -1,5 +1,5 @@
 import type { Client } from '@modelcontextprotocol/sdk/client/index.js'
-import type { McpServerTool } from '@tamery/shared/mcp-servers'
+import type { McpServerTool } from '@tamery/shared/ai/mcp-servers'
 import {
   callMcpServerTool,
   describeMcpFailure,
@@ -10,7 +10,7 @@ import {
   MCP_CALL_MS,
   MCP_SERVER_NAME_CHARS,
   withSignal,
-} from '@tamery/shared/mcp-servers'
+} from '@tamery/shared/ai/mcp-servers'
 import { Uuid7 } from '@tamery/shared/schemas'
 import { Duration, Effect, Schema } from 'effect'
 import { SecureRandom } from 'effect/crypto'

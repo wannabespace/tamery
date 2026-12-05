@@ -1,11 +1,11 @@
 import {
+  MCP_HEADER_NAME,
+  MCP_SERVER_NAME_CHARS,
+} from '@tamery/shared/ai/mcp-servers'
+import {
   McpServerNotPublic,
   McpServersFull,
 } from '@tamery/shared/errors/mcp-servers'
-import {
-  MCP_HEADER_NAME,
-  MCP_SERVER_NAME_CHARS,
-} from '@tamery/shared/mcp-servers'
 import { makeRpc } from '@tamery/shared/rpc'
 import { Schema } from 'effect'
 

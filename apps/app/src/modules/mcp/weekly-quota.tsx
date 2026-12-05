@@ -1,4 +1,4 @@
-import { FREE_WEEKLY_LIMITS } from '@tamery/shared/usage'
+import { FREE_WEEKLY_LIMITS } from '@tamery/shared/billing/usage'
 import { Button } from '@tamery/ui/components/button'
 import {
   SettingsGroup,

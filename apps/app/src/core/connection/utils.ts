@@ -1,6 +1,6 @@
 import { readConnectionString } from '@tamery/connection/parse-connection-string'
-import { SafeURL } from '@tamery/shared/safe-url'
-import { valueToText } from '@tamery/shared/value-text'
+import { valueToText } from '@tamery/shared/format/value-text'
+import { SafeURL } from '@tamery/shared/net/safe-url'
 
 export const DEFAULT_PAGE_LIMIT = 100
 

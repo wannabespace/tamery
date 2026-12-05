@@ -1,3 +1,4 @@
+import type { Permissions as PermissionRules } from '@tamery/shared/billing/permissions'
 import {
   AiBudgetSpent,
   NoAiProvider,
@@ -9,7 +10,6 @@ import {
   Unauthorized,
 } from '@tamery/shared/errors/http'
 import { MissingPermission } from '@tamery/shared/errors/permissions'
-import type { Permissions as PermissionRules } from '@tamery/shared/permissions'
 import type { Duration } from 'effect'
 import { Context, Schema } from 'effect'
 import { RpcMiddleware } from 'effect/rpc'

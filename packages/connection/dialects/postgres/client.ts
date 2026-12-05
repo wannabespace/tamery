@@ -1,8 +1,8 @@
 import { createRequire } from 'node:module'
 
 import { Dialect } from '@tamery/shared/enums/connection-type'
-import { logDriverError } from '@tamery/shared/sanitize-log'
-import { parseJson } from '@tamery/shared/value-text'
+import { parseJson } from '@tamery/shared/format/value-text'
+import { logDriverError } from '@tamery/shared/telemetry/sanitize-log'
 import { Effect, Redacted } from 'effect'
 import type { ClientConfig, PoolConfig } from 'pg'
 import type * as PgModule from 'pg'

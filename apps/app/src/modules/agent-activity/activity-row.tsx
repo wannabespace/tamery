@@ -1,5 +1,5 @@
 import { SourceCodeIcon } from '@hugeicons/core-free-icons'
-import type { AgentCall } from '@tamery/shared/agent-activity'
+import type { AgentCall } from '@tamery/shared/ai/agent-activity'
 import { getDialect } from '@tamery/shared/enums/connection-type'
 import { IconButton } from '@tamery/ui/components/custom/icon-button'
 import { SettingsRow } from '@tamery/ui/components/custom/settings-group'

@@ -1,4 +1,4 @@
-import { unsupported } from '@tamery/shared/unsupported'
+import { unsupported } from '@tamery/shared/utils/unsupported'
 import { sql } from 'kysely'
 
 import { replaceWithSavedDdl } from '~/core/queries/shared/definition'

@@ -1,5 +1,5 @@
+import { toToolOutput } from '@tamery/shared/ai/tool-output'
 import { getDialect } from '@tamery/shared/enums/connection-type'
-import { toToolOutput } from '@tamery/shared/tool-output'
 import { Effect } from 'effect'
 
 import { columnStatsQuery } from '~/core/queries/rows/column-stats'

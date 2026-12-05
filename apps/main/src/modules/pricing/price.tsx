@@ -1,5 +1,5 @@
-import type { PricingPlan } from '@tamery/shared/plans'
-import { getPriceUnit } from '@tamery/shared/plans'
+import type { PricingPlan } from '@tamery/shared/billing/plans'
+import { getPriceUnit } from '@tamery/shared/billing/plans'
 import { NumberFlow } from '@tamery/ui/components/custom/number-flow'
 
 export type Period = keyof PricingPlan['price']

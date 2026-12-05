@@ -1,4 +1,4 @@
-import type { AgentCall } from '@tamery/shared/agent-activity'
+import type { AgentCall } from '@tamery/shared/ai/agent-activity'
 import { getDialect } from '@tamery/shared/enums/connection-type'
 import { Alert, AlertDescription } from '@tamery/ui/components/alert'
 import { CodeBlock } from '@tamery/ui/components/custom/code-block'

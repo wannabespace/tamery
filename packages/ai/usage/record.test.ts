@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 
-import { drainBackground } from '@tamery/shared/background'
+import { drainBackground } from '@tamery/shared/utils/background'
 import { Effect, Logger } from 'effect'
 
 import { AiFeature } from './feature'

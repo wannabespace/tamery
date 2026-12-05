@@ -1,4 +1,4 @@
-import { CREDIT_TOP_UP, topUpChargeCents } from '@tamery/shared/credits'
+import { CREDIT_TOP_UP, topUpChargeCents } from '@tamery/shared/billing/credits'
 import { Button } from '@tamery/ui/components/button'
 import { ButtonGroup } from '@tamery/ui/components/button-group'
 import { LoadingContent } from '@tamery/ui/components/custom/loading-content'

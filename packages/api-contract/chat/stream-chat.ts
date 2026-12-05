@@ -3,7 +3,7 @@ import { chatEffort } from '@tamery/ai/models/settings'
 import {
   AI_PROVIDER_STATUSES,
   MAX_AI_PROVIDERS,
-} from '@tamery/shared/ai-provider'
+} from '@tamery/shared/ai/provider'
 import { BadRequest, Conflict, NotFound } from '@tamery/shared/errors/http'
 import { jsonEncoded, makeRpc } from '@tamery/shared/rpc'
 import { Uuid7 } from '@tamery/shared/schemas'

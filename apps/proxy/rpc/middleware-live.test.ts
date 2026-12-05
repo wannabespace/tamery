@@ -2,7 +2,7 @@ import { expect, mock, test } from 'bun:test'
 
 import { CLIENT_IP_HEADER } from '@tamery/shared/constants'
 import { ShareHostPrivate } from '@tamery/shared/errors/shares'
-import { ORIGINS } from '@tamery/shared/origins'
+import { ORIGINS } from '@tamery/shared/net/origins'
 import { Cause, Data, Effect, Exit, Logger } from 'effect'
 import { HttpServerRequest } from 'effect/http'
 import { Rpc } from 'effect/rpc'

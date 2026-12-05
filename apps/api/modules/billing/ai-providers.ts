@@ -4,13 +4,13 @@ import { aiProviders, users } from '@tamery/db/schema'
 import type {
   AiProviderKind,
   AiProviderStatus,
-} from '@tamery/shared/ai-provider'
+} from '@tamery/shared/ai/provider'
 import {
   AI_KEY_PROVIDERS,
   CUSTOM_ENDPOINT,
   MAX_AI_PROVIDERS,
   TAMERY_CREDITS,
-} from '@tamery/shared/ai-provider'
+} from '@tamery/shared/ai/provider'
 import {
   and,
   asc,

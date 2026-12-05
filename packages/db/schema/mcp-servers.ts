@@ -3,7 +3,7 @@ import type {
   McpServerOAuth,
   McpServerStatus,
   McpServerTool,
-} from '@tamery/shared/mcp-servers'
+} from '@tamery/shared/ai/mcp-servers'
 import * as d from 'drizzle-orm/pg-core'
 
 import { baseTable } from '../base-table'

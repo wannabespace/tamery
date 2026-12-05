@@ -1,5 +1,5 @@
-import type { McpAccess } from '@tamery/shared/mcp'
-import { DEFAULT_MCP_ACCESS } from '@tamery/shared/mcp'
+import type { McpAccess } from '@tamery/shared/ai/mcp'
+import { DEFAULT_MCP_ACCESS } from '@tamery/shared/ai/mcp'
 import {
   SettingsGroup,
   SettingsRow,

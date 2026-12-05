@@ -1,6 +1,6 @@
 import type { AppMessagePart } from '@tamery/ai/message'
 import { textFromMessage } from '@tamery/ai/message'
-import { MCP_RESULT_BYTES } from '@tamery/shared/mcp'
+import { MCP_RESULT_BYTES } from '@tamery/shared/ai/mcp'
 import { matchesSearch } from '@tamery/shared/utils'
 import { Effect } from 'effect'
 

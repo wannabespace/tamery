@@ -1,5 +1,5 @@
 import { Section, Text } from '@react-email/components'
-import { ORIGINS } from '@tamery/shared/origins'
+import { ORIGINS } from '@tamery/shared/net/origins'
 
 import { Base } from '../components/base'
 import { Button } from '../components/button'

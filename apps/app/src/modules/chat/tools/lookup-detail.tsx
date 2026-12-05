@@ -1,6 +1,6 @@
 import { Key01Icon, Link01Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { valueToText } from '@tamery/shared/value-text'
+import { valueToText } from '@tamery/shared/format/value-text'
 import { Item } from '@tamery/ui/components/item'
 import { z } from 'zod'
 

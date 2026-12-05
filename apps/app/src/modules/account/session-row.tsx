@@ -1,4 +1,4 @@
-import { formatDeviceLabel } from '@tamery/shared/device-label'
+import { formatDeviceLabel } from '@tamery/shared/auth/device-label'
 import { Badge } from '@tamery/ui/components/badge'
 import { SettingsRow } from '@tamery/ui/components/custom/settings-group'
 import { useMutation } from '@tanstack/react-query'

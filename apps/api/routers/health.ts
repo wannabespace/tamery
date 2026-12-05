@@ -1,4 +1,4 @@
-import { logDriverError } from '@tamery/shared/sanitize-log'
+import { logDriverError } from '@tamery/shared/telemetry/sanitize-log'
 import { toError } from '@tamery/shared/utils'
 import { sql } from 'drizzle-orm'
 import { Cause, Effect } from 'effect'

@@ -2,8 +2,8 @@
 import process from 'node:process'
 
 import { log } from '@clack/prompts'
-import { PORTS } from '@tamery/shared/ports'
-import { redactSecrets } from '@tamery/shared/sanitize-log'
+import { PORTS } from '@tamery/shared/net/ports'
+import { redactSecrets } from '@tamery/shared/telemetry/sanitize-log'
 import { objectEntries, toError } from '@tamery/shared/utils'
 import type { ArgsDef, CommandContext } from 'citty'
 import { defineCommand, runCommand } from 'citty'

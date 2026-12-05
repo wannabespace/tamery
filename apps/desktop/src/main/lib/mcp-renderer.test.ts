@@ -2,7 +2,7 @@ import { beforeEach, expect, mock, test } from 'bun:test'
 import { EventEmitter } from 'node:events'
 import { setTimeout as nextTick } from 'node:timers/promises'
 
-import type { McpReply } from '@tamery/shared/mcp'
+import type { McpReply } from '@tamery/shared/ai/mcp'
 import { Effect, Fiber } from 'effect'
 import { TestClock } from 'effect/testing'
 

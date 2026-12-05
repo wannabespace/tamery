@@ -2,7 +2,7 @@ import type {
   MenuPopupRequest,
   MenuPopupResult,
   NativeMenuNode,
-} from '@tamery/shared/context-menu'
+} from '@tamery/shared/desktop/context-menu'
 import type { IpcMainInvokeEvent, MenuItemConstructorOptions } from 'electron'
 import { BrowserWindow, Menu, nativeImage } from 'electron'
 

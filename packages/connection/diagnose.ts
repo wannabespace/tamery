@@ -1,6 +1,6 @@
 import { PROXY_ERROR_MESSAGE } from '@tamery/shared/constants'
 import { ConnectionType, Dialect } from '@tamery/shared/enums/connection-type'
-import { redactSecrets } from '@tamery/shared/sanitize-log'
+import { redactSecrets } from '@tamery/shared/telemetry/sanitize-log'
 
 import type { ConnectionParts } from './connection-parts'
 import { NETWORK_RULES } from './diagnose-network'

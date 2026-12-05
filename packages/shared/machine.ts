@@ -3,7 +3,7 @@ import { sha256 } from '@noble/hashes/sha2.js'
 import { bytesToHex, randomBytes, utf8ToBytes } from '@noble/hashes/utils.js'
 import { z } from 'zod'
 
-import { PORTS } from './ports'
+import { PORTS } from './net/ports'
 
 // WARN(contract): Bump it with any change to the machine RPCs an older machine cannot serve.
 export const MACHINE_PROTOCOL = 5

@@ -1,5 +1,5 @@
-import { hasErrnoCode } from '@tamery/shared/errno'
 import { noop, toError } from '@tamery/shared/utils'
+import { hasErrnoCode } from '@tamery/shared/utils/errno'
 import {
   Deferred,
   Effect,

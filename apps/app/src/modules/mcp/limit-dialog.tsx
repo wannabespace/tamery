@@ -1,4 +1,4 @@
-import { FREE_WEEKLY_LIMITS, usageResetsAt } from '@tamery/shared/usage'
+import { FREE_WEEKLY_LIMITS, usageResetsAt } from '@tamery/shared/billing/usage'
 import { Button } from '@tamery/ui/components/button'
 import {
   Dialog,

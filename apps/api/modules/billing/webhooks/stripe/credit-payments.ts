@@ -1,4 +1,4 @@
-import { topUpChargeCents } from '@tamery/shared/credits'
+import { topUpChargeCents } from '@tamery/shared/billing/credits'
 import { Effect } from 'effect'
 import type StripeClient from 'stripe'
 

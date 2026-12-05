@@ -1,5 +1,5 @@
 import { connections, connectionsResources } from '@tamery/db/schema'
-import { decrypt, encrypt } from '@tamery/shared/crypto-node'
+import { decrypt, encrypt } from '@tamery/shared/crypto/node'
 import {
   ConnectionNotFound,
   NotWorkspaceEditor,

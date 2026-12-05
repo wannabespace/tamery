@@ -1,5 +1,5 @@
 import * as wire from '@tamery/shared/errors/machine'
-import { redactSecrets } from '@tamery/shared/sanitize-log'
+import { redactSecrets } from '@tamery/shared/telemetry/sanitize-log'
 import { Effect } from 'effect'
 
 import type {

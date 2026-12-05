@@ -1,7 +1,7 @@
 import { expect, mock, spyOn, test } from 'bun:test'
 import process from 'node:process'
 
-import { logDriverError } from '@tamery/shared/sanitize-log'
+import { logDriverError } from '@tamery/shared/telemetry/sanitize-log'
 import { Effect, Layer, ManagedRuntime } from 'effect'
 import { Pool } from 'pg'
 

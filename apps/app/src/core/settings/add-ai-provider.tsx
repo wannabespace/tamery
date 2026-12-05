@@ -4,12 +4,12 @@ import {
   Refresh01Icon,
 } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
-import type { AgentPreset, AiKeyProvider } from '@tamery/shared/ai-provider'
+import type { AgentPreset, AiKeyProvider } from '@tamery/shared/ai/provider'
 import {
   AGENT_PRESETS,
   AI_KEY_PROVIDERS,
   CUSTOM_ENDPOINT,
-} from '@tamery/shared/ai-provider'
+} from '@tamery/shared/ai/provider'
 import { matchesSearch, objectEntries } from '@tamery/shared/utils'
 import {
   Command,

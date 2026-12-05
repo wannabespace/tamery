@@ -1,6 +1,6 @@
 import process from 'node:process'
 
-import { chatAttachmentsPrefix } from '@tamery/shared/attachments'
+import { chatAttachmentsPrefix } from '@tamery/shared/ai/attachments'
 import { S3Client } from 'bun'
 import { and, eq, lt, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/node-postgres'

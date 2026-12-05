@@ -1,9 +1,9 @@
 import process from 'node:process'
 
-import { isDevelopmentOrigin, ORIGINS } from '@tamery/shared/origins'
-import { RPC_PATH } from '@tamery/shared/ports'
-import { serveRpc } from '@tamery/shared/rpc-server'
-import { sanitizeLogData } from '@tamery/shared/sanitize-log'
+import { isDevelopmentOrigin, ORIGINS } from '@tamery/shared/net/origins'
+import { RPC_PATH } from '@tamery/shared/net/ports'
+import { serveRpc } from '@tamery/shared/rpc/server'
+import { sanitizeLogData } from '@tamery/shared/telemetry/sanitize-log'
 import { Context, Effect } from 'effect'
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'

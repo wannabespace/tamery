@@ -1,10 +1,10 @@
 import type { QueryExecutor } from '@tamery/connection/queries/executor'
+import { localSkills } from '@tamery/shared/ai/local-skills'
 import type {
   MenuPopupRequest,
   MenuPopupResult,
-} from '@tamery/shared/context-menu'
+} from '@tamery/shared/desktop/context-menu'
 import { Dialect } from '@tamery/shared/enums/connection-type'
-import { localSkills } from '@tamery/shared/local-skills'
 import { omit } from '@tamery/shared/utils'
 import { Effect } from 'effect'
 import type { IpcMainInvokeEvent } from 'electron'

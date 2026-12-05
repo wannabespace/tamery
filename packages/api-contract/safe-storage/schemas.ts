@@ -1,4 +1,4 @@
-import { SAFE_ENTRY_NAME } from '@tamery/shared/safe-storage'
+import { SAFE_ENTRY_NAME } from '@tamery/shared/ai/safe-storage'
 import { Schema } from 'effect'
 
 export const SafeEntryName = Schema.String.check(

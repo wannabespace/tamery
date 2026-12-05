@@ -1,5 +1,5 @@
-import type { AiProviderKind } from '@tamery/shared/ai-provider'
-import { AI_KEY_PROVIDERS } from '@tamery/shared/ai-provider'
+import type { AiProviderKind } from '@tamery/shared/ai/provider'
+import { AI_KEY_PROVIDERS } from '@tamery/shared/ai/provider'
 import { Schema } from 'effect'
 
 /** WARN(contract): Taken from what the maker calls the model: its top line is `flagship`, its mid line `balanced`, its small fast line `fast`. */

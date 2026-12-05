@@ -1,8 +1,8 @@
+import { MCP_TOOL_PREFIX } from '@tamery/shared/ai/mcp-servers'
 import type {
   AiProviderKind,
   AiProviderStatus,
-} from '@tamery/shared/ai-provider'
-import { MCP_TOOL_PREFIX } from '@tamery/shared/mcp-servers'
+} from '@tamery/shared/ai/provider'
 import type { DynamicToolUIPart, UIMessage } from 'ai'
 import { isTextUIPart } from 'ai'
 import { Array as Arr } from 'effect'

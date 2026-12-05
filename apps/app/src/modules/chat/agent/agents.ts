@@ -1,4 +1,4 @@
-import type { AgentFamily } from '@tamery/shared/ai-provider'
+import type { AgentFamily } from '@tamery/shared/ai/provider'
 import { queryOptions, skipToken, useQuery } from '@tanstack/react-query'
 import { Effect } from 'effect'
 

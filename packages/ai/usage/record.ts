@@ -1,4 +1,4 @@
-import { runInBackground } from '@tamery/shared/background'
+import { runInBackground } from '@tamery/shared/utils/background'
 import type { LanguageModelUsage, ProviderMetadata, TelemetryOptions } from 'ai'
 import { Cause, Effect, Option, Schema } from 'effect'
 

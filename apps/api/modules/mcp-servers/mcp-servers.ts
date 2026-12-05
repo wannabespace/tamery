@@ -12,7 +12,7 @@ import type {
   McpServerOAuth,
   McpServerStatus,
   McpServerTool,
-} from '@tamery/shared/mcp-servers'
+} from '@tamery/shared/ai/mcp-servers'
 import {
   callMcpServerTool,
   describeMcpFailure,
@@ -28,7 +28,7 @@ import {
   MCP_CALL_MS,
   MCP_SIGN_IN_MS,
   withSignal,
-} from '@tamery/shared/mcp-servers'
+} from '@tamery/shared/ai/mcp-servers'
 import { Uuid7 } from '@tamery/shared/schemas'
 import { and, asc, eq, isNull, lt, or } from 'drizzle-orm'
 import { Context, Duration, Effect, Layer, Result, Schema } from 'effect'

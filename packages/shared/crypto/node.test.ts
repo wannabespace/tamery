@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test'
 
 import { nanoid } from 'nanoid'
 
-import { decrypt, encrypt } from './crypto-node'
+import { decrypt, encrypt } from './node'
 
 const secret = 'supersecret'
 

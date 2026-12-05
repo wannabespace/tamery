@@ -1,4 +1,4 @@
-import { setupPortlessEnvs } from '@tamery/shared/portless-env'
+import { setupPortlessEnvs } from '@tamery/shared/net/portless-env'
 import { Url } from '@tamery/shared/schemas'
 import { Schema } from 'effect'
 

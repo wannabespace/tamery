@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { AGENT_PRESETS, getAgentFamily } from './ai-provider'
+import { AGENT_PRESETS, getAgentFamily } from './provider'
 
 describe('AGENT_PRESETS', () => {
   it.each(AGENT_PRESETS)('resolves $name to $family', ({ command, family }) => {

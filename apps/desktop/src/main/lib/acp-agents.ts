@@ -4,7 +4,7 @@ import { homedir } from 'node:os'
 import process from 'node:process'
 import { promisify } from 'node:util'
 
-import { AGENT_PRESETS } from '@tamery/shared/ai-provider'
+import { AGENT_PRESETS } from '@tamery/shared/ai/provider'
 import spawn from 'cross-spawn'
 import { Effect, Schema } from 'effect'
 import { SecureRandom } from 'effect/crypto'

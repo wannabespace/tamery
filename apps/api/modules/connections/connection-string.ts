@@ -1,5 +1,5 @@
 import { connectionSecrets } from '@tamery/connection/secrets'
-import { encrypt } from '@tamery/shared/crypto-node'
+import { encrypt } from '@tamery/shared/crypto/node'
 import { SyncType } from '@tamery/shared/enums/sync-type'
 
 export const encryptConnectionString = ({

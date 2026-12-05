@@ -1,5 +1,5 @@
 import { Dialect } from '@tamery/shared/enums/connection-type'
-import { redactSecrets } from '@tamery/shared/sanitize-log'
+import { redactSecrets } from '@tamery/shared/telemetry/sanitize-log'
 import { toError } from '@tamery/shared/utils'
 import { Predicate, Redacted } from 'effect'
 

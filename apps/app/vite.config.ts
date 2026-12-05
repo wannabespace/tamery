@@ -2,8 +2,11 @@ import posthog from '@posthog/rollup-plugin'
 import babel from '@rolldown/plugin-babel'
 import tailwindcss from '@tailwindcss/vite'
 import { dropUnusedMonacoLanguages } from '@tamery/monaco/vite'
-import { setupPortlessEnvs } from '@tamery/shared/portless-env'
-import { POSTHOG_API_HOST, POSTHOG_UI_HOST } from '@tamery/shared/posthog'
+import { setupPortlessEnvs } from '@tamery/shared/net/portless-env'
+import {
+  POSTHOG_API_HOST,
+  POSTHOG_UI_HOST,
+} from '@tamery/shared/telemetry/posthog'
 import { inlineHtml } from '@tamery/vite-inline-html'
 import { inlineReactHtml } from '@tamery/vite-inline-html/react'
 import { tanstackRouter } from '@tanstack/router-plugin/vite'

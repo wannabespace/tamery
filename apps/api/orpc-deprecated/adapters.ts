@@ -1,7 +1,7 @@
 import { AI_QUERY_LIMITS } from '@tamery/ai/limits'
 import { UpdateQuery } from '@tamery/api-contract/ai/update-query'
 import { TranscribeDictation } from '@tamery/api-contract/chat/transcribe-dictation'
-import { base64ToBytes } from '@tamery/shared/base64'
+import { base64ToBytes } from '@tamery/shared/crypto/base64'
 import { Effect, Schema } from 'effect'
 
 import { adapt } from '~/orpc-deprecated/router'

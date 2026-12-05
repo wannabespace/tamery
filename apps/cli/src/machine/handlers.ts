@@ -3,7 +3,8 @@ import { toDriverError } from '@tamery/connection/errors/to-driver-error'
 import { forwarding } from '@tamery/connection/forwarding'
 import { connectionSecrets } from '@tamery/connection/secrets'
 import { queryHandlers, toDriverFailed } from '@tamery/query-proxy'
-import { challenge } from '@tamery/shared/challenge'
+import { localSkills } from '@tamery/shared/ai/local-skills'
+import { challenge } from '@tamery/shared/auth/challenge'
 import { BadRequest } from '@tamery/shared/errors/http'
 import {
   NotAttested,
@@ -11,10 +12,9 @@ import {
   PairingDeclined,
   UnknownHostKey,
 } from '@tamery/shared/errors/machine'
-import { localSkills } from '@tamery/shared/local-skills'
 import { MACHINE_PROTOCOL, machineKey } from '@tamery/shared/machine'
-import { httpRequestHeaders } from '@tamery/shared/rpc-server'
-import { SafeURL } from '@tamery/shared/safe-url'
+import { SafeURL } from '@tamery/shared/net/safe-url'
+import { httpRequestHeaders } from '@tamery/shared/rpc/server'
 import { Context, Effect, Result } from 'effect'
 
 import { Analytics } from '../analytics'

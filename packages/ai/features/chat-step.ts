@@ -1,8 +1,8 @@
-import type { AiProviderStatus } from '@tamery/shared/ai-provider'
+import { UNTRUSTED_DATA_NOTE } from '@tamery/shared/ai/mcp'
+import type { McpChatTool } from '@tamery/shared/ai/mcp-servers'
+import { UNTRUSTED_MCP_NOTE } from '@tamery/shared/ai/mcp-servers'
+import type { AiProviderStatus } from '@tamery/shared/ai/provider'
 import type { ConnectionType } from '@tamery/shared/enums/connection-type'
-import { UNTRUSTED_DATA_NOTE } from '@tamery/shared/mcp'
-import type { McpChatTool } from '@tamery/shared/mcp-servers'
-import { UNTRUSTED_MCP_NOTE } from '@tamery/shared/mcp-servers'
 import { noop } from '@tamery/shared/utils'
 import type { DataUIPart, TelemetryOptions, ToolSet } from 'ai'
 import {

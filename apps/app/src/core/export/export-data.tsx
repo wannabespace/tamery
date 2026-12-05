@@ -11,8 +11,8 @@ import {
   downloadFile,
   recordsToMarkdownTable,
   toCSV,
-} from '@tamery/shared/files'
-import { valueToText } from '@tamery/shared/value-text'
+} from '@tamery/shared/format/files'
+import { valueToText } from '@tamery/shared/format/value-text'
 import {
   DropdownMenu,
   DropdownMenuContent,

@@ -1,14 +1,14 @@
 import { log } from '@clack/prompts'
 import type { QueryServices } from '@tamery/connection/queries/executors'
 import { InternalError, Unauthorized } from '@tamery/shared/errors/http'
-import { LOOPBACK_HOST, RPC_PATH } from '@tamery/shared/ports'
+import { LOOPBACK_HOST, RPC_PATH } from '@tamery/shared/net/ports'
 import { VERSION_HEADER } from '@tamery/shared/rpc'
 import {
   heartbeat,
   httpRequestHeaders,
   serveRpc,
-} from '@tamery/shared/rpc-server'
-import { redactSecrets } from '@tamery/shared/sanitize-log'
+} from '@tamery/shared/rpc/server'
+import { redactSecrets } from '@tamery/shared/telemetry/sanitize-log'
 import { toError } from '@tamery/shared/utils'
 import { Effect, Layer } from 'effect'
 import { HttpRouter } from 'effect/http'

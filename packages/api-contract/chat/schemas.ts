@@ -1,5 +1,12 @@
 import type { AppMessageMetadata, AppMessagePart } from '@tamery/ai/message'
 import {
+  MAX_MCP_SERVERS,
+  MCP_SERVER_NAME_CHARS,
+  MCP_TOOL_DESCRIPTION_CHARS,
+  MCP_TOOL_SCHEMA_CHARS,
+  MCP_TOOLS_PER_SERVER,
+} from '@tamery/shared/ai/mcp-servers'
+import {
   AiBudgetSpent,
   NoAiProvider,
   PaidCallsBusy,
@@ -10,13 +17,6 @@ import {
   PinnedProviderUnavailable,
 } from '@tamery/shared/errors/chat'
 import { ConnectionResourceNotFound } from '@tamery/shared/errors/connections'
-import {
-  MAX_MCP_SERVERS,
-  MCP_SERVER_NAME_CHARS,
-  MCP_TOOL_DESCRIPTION_CHARS,
-  MCP_TOOL_SCHEMA_CHARS,
-  MCP_TOOLS_PER_SERVER,
-} from '@tamery/shared/mcp-servers'
 import { jsonEncoded, Output } from '@tamery/shared/rpc'
 import { limited, Uuid7 } from '@tamery/shared/schemas'
 import type { UIMessageChunk } from 'ai'

@@ -1,7 +1,7 @@
 import { deepRedact } from '@hackylabs/deep-redact'
 import { Cause, Logger } from 'effect'
 
-import { decodeURIComponentOrRaw } from './utils'
+import { decodeURIComponentOrRaw } from '../utils'
 
 /** WARN(security): Up to the userinfo's last `@`: a password may hold a raw `@`, a host never does. */
 const URL_PASSWORD = /(?<user>\/\/[^\s/:@]*:)\S*?@(?=[^\s/?#@]*(?:[\s/?#]|$))/gu

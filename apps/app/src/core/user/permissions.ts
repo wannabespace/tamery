@@ -1,9 +1,9 @@
-import type { Permissions } from '@tamery/shared/permissions'
-import { getPermissions } from '@tamery/shared/permissions'
+import type { Permissions } from '@tamery/shared/billing/permissions'
+import { getPermissions } from '@tamery/shared/billing/permissions'
 import {
   FREE_SHARE_LIMIT_MESSAGE,
   FREE_WEEKLY_LIMITS,
-} from '@tamery/shared/usage'
+} from '@tamery/shared/billing/usage'
 import { Effect } from 'effect'
 import { createPermix } from 'permix'
 import { usePermix } from 'permix/react'
