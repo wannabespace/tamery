@@ -3,11 +3,11 @@ import { machineIdSchema, TAMERY_CLOUD } from '@tamery/shared/machine'
 import { omit } from '@tamery/shared/utils'
 import { useLiveQuery } from '@tanstack/react-db'
 import { queryOptions, useQuery } from '@tanstack/react-query'
+import { SecureRandom } from 'effect/crypto'
 import { useEffect } from 'react'
 import { createStore } from 'seitu'
 import { useSubscription } from 'seitu/react'
 import { createWebStorageValue } from 'seitu/web'
-import { v7 } from 'uuid'
 import { z } from 'zod'
 
 import {
@@ -243,7 +243,7 @@ export const writeRunsOn = (connectionId: string, runsOn: RunsOn) => {
       connectionMachinesCollection.insert({
         connectionId,
         createdAt: now,
-        id: v7(),
+        id: SecureRandom.uuidV7Unsafe(),
         machineId: rowMachineId,
         updatedAt: now,
       })

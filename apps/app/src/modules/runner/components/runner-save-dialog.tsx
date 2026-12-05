@@ -14,9 +14,9 @@ import {
   FieldLabel,
 } from '@tamery/ui/components/field'
 import { Input } from '@tamery/ui/components/input'
+import { SecureRandom } from 'effect/crypto'
 import { useImperativeHandle, useState } from 'react'
 import { toast } from 'sonner'
-import { v7 } from 'uuid'
 
 import { mutateOffline, useCollections } from '~/core/collections'
 import { useTabContext } from '~/core/connection/route'
@@ -80,7 +80,7 @@ export const RunnerSaveDialog = ({
         queriesCollection.insert({
           connectionResourceId: connectionResource.id,
           createdAt: new Date(),
-          id: v7(),
+          id: SecureRandom.uuidV7Unsafe(),
           name: name.trim(),
           query: sql,
           updatedAt: new Date(),

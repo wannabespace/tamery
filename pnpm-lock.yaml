@@ -686,9 +686,6 @@ catalogs:
     use-stick-to-bottom:
       specifier: ^1.1.6
       version: 1.1.6
-    uuid:
-      specifier: ^14.0.3
-      version: 14.0.3
     validator:
       specifier: ^13.15.35
       version: 13.15.35
@@ -902,9 +899,6 @@ importers:
       unpdf:
         specifier: 'catalog:'
         version: 2.2.2
-      uuid:
-        specifier: 'catalog:'
-        version: 14.0.3
       validator:
         specifier: 'catalog:'
         version: 13.15.35
@@ -1101,9 +1095,6 @@ importers:
       use-stick-to-bottom:
         specifier: 'catalog:'
         version: 1.1.6(react@19.3.1)
-      uuid:
-        specifier: 'catalog:'
-        version: 14.0.3
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -1273,9 +1264,6 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
-      uuid:
-        specifier: 'catalog:'
-        version: 14.0.3
 
   apps/desktop:
     dependencies:
@@ -1342,9 +1330,6 @@ importers:
       ssh2:
         specifier: 'catalog:'
         version: 1.17.0
-      uuid:
-        specifier: 'catalog:'
-        version: 14.0.3
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -1830,9 +1815,6 @@ importers:
       memoza:
         specifier: 'catalog:'
         version: 1.4.0
-      uuid:
-        specifier: 'catalog:'
-        version: 14.0.3
     devDependencies:
       '@types/d3-dsv':
         specifier: 'catalog:'
@@ -2001,9 +1983,6 @@ importers:
       pg:
         specifier: 'catalog:'
         version: 8.23.1
-      uuid:
-        specifier: 'catalog:'
-        version: 14.0.3
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -2329,9 +2308,6 @@ importers:
       tw-animate-css:
         specifier: 'catalog:'
         version: 1.4.0
-      uuid:
-        specifier: 'catalog:'
-        version: 14.0.3
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -11530,10 +11506,6 @@ packages:
 
   util-deprecate@1.0.2:
     resolution: {integrity: sha512-EPD5q1uXyFxJpCrLnCc1nHnq3gOa6DZBocAIiI2TaSCA7VCJ1UJDMagCzIkXNsUYfD1daK//LTEQ8xiIbrHtcw==}
-
-  uuid@14.0.3:
-    resolution: {integrity: sha512-Sc5u1VVln93y1Xnz4R+CunOZc7R9LUcTmhj7Rc7Eg3HVcf7rVn2FOoa812fe0W8p3jD7xeoGSYbfqCGGH2B6xw==}
-    hasBin: true
 
   uuid@8.3.2:
     resolution: {integrity: sha512-+NYs2QeMWy+GWFOEm9xnn6HCDp0l7QBD7ml8zLUmJ+93Q5NF0NocErnwkTkXVFNiX3/fpC6afS8Dhb/gz7R7eg==}
@@ -21562,8 +21534,6 @@ snapshots:
       react: 19.3.1
 
   util-deprecate@1.0.2: {}
-
-  uuid@14.0.3: {}
 
   uuid@8.3.2:
     optional: true

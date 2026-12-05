@@ -7,9 +7,9 @@ import { promisify } from 'node:util'
 import { AGENT_PRESETS } from '@tamery/shared/ai-provider'
 import spawn from 'cross-spawn'
 import { Effect, Schema } from 'effect'
+import { SecureRandom } from 'effect/crypto'
 import type { IpcMainInvokeEvent } from 'electron'
 import { BrowserWindow, dialog } from 'electron'
-import { v7 } from 'uuid'
 
 import { AcpFailed } from '../errors'
 import { createPrivateStore } from './private-store'
@@ -45,7 +45,10 @@ const decodeAgent = Schema.decodeUnknownEffect(
 )
 
 const saveAgent = (agent: Omit<AcpAgent, 'id'>) => {
-  store.set('agents', [...listAgents(), { ...agent, id: v7() }])
+  store.set('agents', [
+    ...listAgents(),
+    { ...agent, id: SecureRandom.uuidV7Unsafe() },
+  ])
   return listAgents()
 }
 

@@ -65,7 +65,6 @@
     "srvx": "catalog:",
     "ssh-config": "catalog:",
     "ssh2": "catalog:",
-    "typescript": "catalog:",
-    "uuid": "catalog:"
+    "typescript": "catalog:"
   }
 }

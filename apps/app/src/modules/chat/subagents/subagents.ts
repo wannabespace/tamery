@@ -3,7 +3,7 @@ import type { AppUIMessage } from '@tamery/ai/message'
 import { textFromMessage } from '@tamery/ai/message'
 import type { ChatTools } from '@tamery/ai/tools'
 import { Deferred, Effect, Exit } from 'effect'
-import { v7 } from 'uuid'
+import { SecureRandom } from 'effect/crypto'
 
 import { ApiClient } from '~/lib/api'
 import { posthog } from '~/lib/posthog'
@@ -61,7 +61,7 @@ export const spawnSubagent = Effect.fn(function* spawnSubagent({
     )
   }
 
-  const chatId = v7()
+  const chatId = SecureRandom.uuidV7Unsafe()
   const child = getChatInstance({
     chatId,
     connectionResourceId,

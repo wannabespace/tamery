@@ -6,8 +6,8 @@ import type { McpServerOAuth } from '@tamery/shared/mcp-servers'
 import { getMcpToolName } from '@tamery/shared/mcp-servers'
 import { eq } from 'drizzle-orm'
 import { Effect, Layer, ManagedRuntime } from 'effect'
+import { SecureRandom } from 'effect/crypto'
 import { Client } from 'pg'
-import { v7 } from 'uuid'
 
 const DATABASE_URL =
   process.env.TEST_DATABASE_URL ??
@@ -216,7 +216,7 @@ let userId = ''
 let otherUserId = ''
 
 const addUser = async () => {
-  const id = v7()
+  const id = SecureRandom.uuidV7Unsafe()
   await db.insert(users).values({
     email: `${id}@tamery.test`,
     id,
@@ -295,7 +295,7 @@ test("a sign-in link someone else started never stores this user's tokens in the
   const row = await insertServer({
     oauth: oauth({
       startedAt: Date.now(),
-      state: `${v7()}.nonce`,
+      state: `${SecureRandom.uuidV7Unsafe()}.nonce`,
       verifier: 'verifier',
     }),
     userId: otherUserId,
@@ -352,7 +352,7 @@ test('a tool call runs once, however often the window asks', async () => {
   const row = await insertServer()
   const input = {
     args: {},
-    chatId: v7(),
+    chatId: SecureRandom.uuidV7Unsafe(),
     toolCallId: 'call',
     toolName: getMcpToolName(row.id, 'create_issue'),
   }
@@ -386,7 +386,7 @@ test('calls that find an expired token refresh it once, so a rotating server kee
     run(
       service.call(userId, {
         args: {},
-        chatId: v7(),
+        chatId: SecureRandom.uuidV7Unsafe(),
         toolCallId,
         toolName: getMcpToolName(row.id, 'create_issue'),
       })
@@ -426,7 +426,7 @@ test('a call that waits too long for a refresh under way elsewhere answers try a
   const called = await run(
     service.call(userId, {
       args: {},
-      chatId: v7(),
+      chatId: SecureRandom.uuidV7Unsafe(),
       toolCallId: 'call',
       toolName: getMcpToolName(row.id, 'create_issue'),
     })
@@ -462,7 +462,7 @@ test("the user's headers reach only the server's own origin, never its sign-in s
   await run(
     service.call(userId, {
       args: {},
-      chatId: v7(),
+      chatId: SecureRandom.uuidV7Unsafe(),
       toolCallId: 'call',
       toolName: getMcpToolName(row.id, 'create_issue'),
     })
@@ -487,7 +487,7 @@ test("a failing or oversized answer reaches the chat as a short error, never the
     run(
       service.call(userId, {
         args: {},
-        chatId: v7(),
+        chatId: SecureRandom.uuidV7Unsafe(),
         toolCallId,
         toolName: getMcpToolName(row.id, 'create_issue'),
       })
@@ -585,7 +585,7 @@ test('a chat tool carries its server name and title, so a call shows them on a d
   await insertServer()
   const local = {
     name: 'Warehouse',
-    serverId: v7(),
+    serverId: SecureRandom.uuidV7Unsafe(),
     tools: [
       {
         description: 'Looks up stock',

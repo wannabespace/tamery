@@ -1,7 +1,7 @@
 import { beforeEach, expect, mock, test } from 'bun:test'
 
 import { Effect } from 'effect'
-import { v7 } from 'uuid'
+import { SecureRandom } from 'effect/crypto'
 
 let values: Record<string, unknown> = {}
 const fetched: string[] = []
@@ -55,7 +55,7 @@ test('a window names a server by id and main calls only one it holds and that is
   await Effect.runPromise(mcpServers.setEnabled({ enabled: false, id }))
 
   const failures = await Promise.all(
-    [id, v7()].map((serverId) =>
+    [id, SecureRandom.uuidV7Unsafe()].map((serverId) =>
       failure(mcpServers.call({ args: {}, serverId, tool: 'get_selection' }))
     )
   )

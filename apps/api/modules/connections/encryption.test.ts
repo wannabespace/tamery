@@ -8,7 +8,7 @@ import {
 } from '@tamery/shared/errors/connections'
 import { eq } from 'drizzle-orm'
 import { Effect, Layer, ManagedRuntime } from 'effect'
-import { v7 } from 'uuid'
+import { SecureRandom } from 'effect/crypto'
 
 import '~/test-database'
 
@@ -41,7 +41,7 @@ const keys = await runtime.runPromise(EncryptionKeys)
 const run = Effect.runPromise
 
 const createUser = async () => {
-  const id = v7()
+  const id = SecureRandom.uuidV7Unsafe()
   const email = `${id}@tamery.test`
   await db
     .insert(users)
@@ -54,7 +54,7 @@ const createWorkspace = async (
 ) => {
   const [workspace] = await db
     .insert(workspaces)
-    .values({ name: 'Team', slug: `team-${v7()}` })
+    .values({ name: 'Team', slug: `team-${SecureRandom.uuidV7Unsafe()}` })
     .returning({ id: workspaces.id })
   if (!workspace) {
     throw new Error('workspace not created')
@@ -101,7 +101,7 @@ const create = (workspaceId: string | null = null) =>
   run(
     service.create(owner, {
       connectionString: 'postgres://user:secret@host/db',
-      id: v7(),
+      id: SecureRandom.uuidV7Unsafe(),
       isPasswordExists: true,
       name: 'db',
       syncType: SyncType.Cloud,
@@ -178,7 +178,12 @@ test('a connection moves only between workspaces its user can edit', async () =>
     message: NotWorkspaceEditor.of('move').message,
   })
   await expect(
-    run(service.move(owner, { id: v7(), workspaceId: viewerOf }))
+    run(
+      service.move(owner, {
+        id: SecureRandom.uuidV7Unsafe(),
+        workspaceId: viewerOf,
+      })
+    )
   ).rejects.toBeInstanceOf(ConnectionNotFound)
   expect(await stored(connection.id)).toBe('postgres://user:secret@host/db')
 })

@@ -6,8 +6,8 @@ import type {
 import type { SyncType } from '@tamery/shared/enums/sync-type'
 import { toError } from '@tamery/shared/utils'
 import { Effect, Exit, Fiber, Redacted } from 'effect'
+import { SecureRandom } from 'effect/crypto'
 import { toast } from 'sonner'
-import { v7 } from 'uuid'
 
 import { getCollections, mutateOffline } from '~/core/collections'
 import type {
@@ -80,7 +80,7 @@ export const saveConnectionString = Effect.fn(function* saveConnectionString({
   const stored = connectionStringsCollection.get(connectionId) ?? null
   const resource = record.defaultResourceName || null
   const existingResource = findResource(connectionId, resource)
-  const resourceId = existingResource?.id ?? v7()
+  const resourceId = existingResource?.id ?? SecureRandom.uuidV7Unsafe()
 
   // WARN(race): Before mutateOffline: outside the outbox leader tab, commit pushes synchronously and push reads the string.
   write()
@@ -216,7 +216,7 @@ export const createConnection = Effect.fn(function* createConnection({
   workspaceId,
   ...details
 }: ConnectionDetails & { syncType: SyncType; workspaceId: string }) {
-  const id = v7()
+  const id = SecureRandom.uuidV7Unsafe()
   const { resourceId } = yield* saveConnection(id, details, (row) => {
     getCollections().connectionsCollection.insert({
       ...row,

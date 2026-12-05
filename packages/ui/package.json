@@ -60,7 +60,6 @@
     "tailwind-scrollbar": "catalog:",
     "tailwindcss": "catalog:",
     "tw-animate-css": "catalog:",
-    "uuid": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
