@@ -1,7 +1,5 @@
 import { NodeRedis } from '@effect/platform-node'
-import { tryParseJson } from '@tamery/shared/utils'
-import { Context, Effect, Layer } from 'effect'
-import { z } from 'zod'
+import { Context, Effect, flow, Layer, Option, Schema } from 'effect'
 
 const TTL_S = 60 * 5
 
@@ -10,38 +8,41 @@ const signInKey = (codeChallenge: string) => `code-challenge:${codeChallenge}`
 const deviceKey = (codeChallenge: string) =>
   `code-challenge-device:${codeChallenge}`
 
-const signInSchema = z.object({ newUser: z.boolean(), userId: z.string() })
+const SignIn = Schema.Struct({ newUser: Schema.Boolean, userId: Schema.String })
 
-type SignIn = z.infer<typeof signInSchema>
-
-const deviceSchema = z.object({
-  ipAddress: z.string().nullable(),
-  userAgent: z.string().nullable(),
+const ChallengeDevice = Schema.Struct({
+  ipAddress: Schema.NullOr(Schema.String),
+  userAgent: Schema.NullOr(Schema.String),
 })
 
-type ChallengeDevice = z.infer<typeof deviceSchema>
+const decodeSignIn = flow(
+  Schema.decodeUnknownOption(Schema.fromJsonString(SignIn)),
+  Option.getOrNull
+)
 
-const parse =
-  <A>(schema: z.ZodType<A>) =>
-  (value: string | null) =>
-    value === null ? null : (schema.safeParse(tryParseJson(value)).data ?? null)
+const decodeDevice = flow(
+  Schema.decodeUnknownOption(Schema.fromJsonString(ChallengeDevice)),
+  Option.getOrNull
+)
 
 const make = Effect.gen(function* makeSignInChallenges() {
   const { client: redis } = yield* NodeRedis.NodeRedis
 
-  const read = <A>(key: string, schema: z.ZodType<A>) =>
-    Effect.promise(() => redis.get(key)).pipe(Effect.map(parse(schema)))
+  const get = (key: string) => Effect.promise(() => redis.get(key))
 
   return {
     claimSignIn: (codeChallenge: string) =>
       Effect.promise(() => redis.getDel(signInKey(codeChallenge))).pipe(
-        Effect.map(parse(signInSchema))
+        Effect.map(decodeSignIn)
       ),
     getDevice: (codeChallenge: string) =>
-      read(deviceKey(codeChallenge), deviceSchema),
+      get(deviceKey(codeChallenge)).pipe(Effect.map(decodeDevice)),
     getSignIn: (codeChallenge: string) =>
-      read(signInKey(codeChallenge), signInSchema),
-    registerDevice: (codeChallenge: string, device: ChallengeDevice) =>
+      get(signInKey(codeChallenge)).pipe(Effect.map(decodeSignIn)),
+    registerDevice: (
+      codeChallenge: string,
+      device: typeof ChallengeDevice.Type
+    ) =>
       Effect.promise(() =>
         redis.set(deviceKey(codeChallenge), JSON.stringify(device), {
           condition: 'NX',
@@ -52,7 +53,7 @@ const make = Effect.gen(function* makeSignInChallenges() {
       Effect.promise(() => redis.del(deviceKey(codeChallenge))).pipe(
         Effect.asVoid
       ),
-    setSignIn: (codeChallenge: string, signIn: SignIn) =>
+    setSignIn: (codeChallenge: string, signIn: typeof SignIn.Type) =>
       Effect.promise(() =>
         redis.setEx(signInKey(codeChallenge), TTL_S, JSON.stringify(signIn))
       ).pipe(Effect.asVoid),
