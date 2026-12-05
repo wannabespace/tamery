@@ -34,7 +34,7 @@
 
 ## Popups and menus
 
-- Context menus are always `AppContextMenu`, destructive item last after a separator. Each action item's `icon` needs an `sfSymbols` entry, or the native menu shows none; one newer than the running macOS renders empty.
+- Context menus are always `AppContextMenu`, destructive item last after a separator. An `sfSymbols` entry newer than the running macOS renders empty.
 - A row menu acts only on its row. **Open in New Window**'s target must exist before the window opens.
 - The ⋯ (`AppMenuButton`) is always visible (except Navigator rows; an empty menu only holds its space), trailing, and its items also open on right-click. A row's fill follows the states that reveal its actions, never the button's hover.
 - Only `Select` and `Combobox` popups match the anchor width.
@@ -126,7 +126,7 @@
 - **An agent's write approval** gives `Decline` initial focus, so a stray Enter never commits. Replacing the MCP token confirms (nothing undoes it).
 - **Schema visualizer**: views and generated columns are read-only (restating drops the expression); the Apply review is a queued drop's only confirmation.
 - **Auth**: email sign-in is a code, never a password. Passkeys get no entry on the form (with no account a prompt offers stale credentials). Backup codes show only on enabling 2FA (they replace the old ones at once).
-- **`MeshBackground` is auth-only** (one WebGL context each); Paper shaders parse no oklch, so no theme colour.
+- **`MeshBackground` only on the auth panel and the site hero** (one WebGL context each); Paper shaders parse no oklch, so no theme colour.
 - **App icon**: one hand-drawn image, the rest generated (`monorepo.md` → Dev commands); Icon Composer effects stay off (baked in, they would double).
 - A pending invitation opens a plain `Dialog`, never an `AlertDialog` (closing means "decide later").
 
@@ -137,4 +137,4 @@
 - The root clips with `overflow-x-clip`, never `overflow-x-hidden` (it makes a scroll container and unsticks the navbar).
 - Copy follows its source (`modules/mcp/approval-dialog.tsx`, `docs/cli/overview.mdx`, `docs/connections/security.mdx`); never say passwords stay local by default (a new connection defaults to Full sync).
 - **Links show the pointer cursor** (the exception to hard rule 3): one unlayered `a[href]` rule beats the kit's layered `cursor-default`.
-- `apps/share`: read-only. Hovering a header never preloads a sort (it would query the owner's database). Shares change only in the app; **Share** needs Full sync.
+- `apps/share`: read-only. Hovering a header never preloads a sort (it would query the owner's database). Shares change only in the app.

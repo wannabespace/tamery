@@ -1,7 +1,5 @@
 # Kit gotchas
 
-Upstream traps and the house answer to each.
-
 ## base-ui / registry components
 
 - `CommandItem` meta goes in `CommandShortcut`, row actions in flow after a `flex-1 min-w-0` block, never absolute; items mounting mid-search need `value`.

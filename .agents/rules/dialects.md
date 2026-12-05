@@ -12,7 +12,7 @@
 
 - **Anything on Kysely or `@tamery/sql` takes a `SqlDialect`**: narrow with `isSqlDialect`, or an `unsupported()` backstop on a path the gated UI cannot reach. Check statements through `getQueryLanguage(dialect)`.
 - **The executor parses, never evaluates JavaScript**, and runs only the mongosh text a `MongoDatabase` method writes; the parser enforces `read only` on any topology. `@tamery/mongo/methods` is the one method list for running, completion and the destructive and read-only checks.
-- Pass a command's name apart from its options (`command('listDatabases', {…})`): the server reads the first key as the name, and `sort-keys` would reorder a literal.
+- Pass a command's name apart from its options (`command('listDatabases', {…})`): the server reads the first key as the name.
 - **Values cross transports as relaxed Extended JSON.**
 - **The cloud proxy checks every host the driver discovers**, not only the seed: the driver skips DNS for IP literals.
 - App queries target MongoDB 5.0+.

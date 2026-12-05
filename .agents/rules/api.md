@@ -1,9 +1,9 @@
 # RPC procedures
 
-Effect RPC (`effect/rpc`). Placement, permissions: `architecture.md` → API modules, Permissions.
+Placement, permissions: `architecture.md` → API modules, Permissions.
 
 - Per rpc a contract `@tamery/api-contract/<module>/<rpc>.ts` via `makeRpc` (payload, `success` inline, `OutputValues` for drivers, `error` own failures) and a handler `handlers/<rpc>.ts`. Shared schemas: `<module>/schemas.ts`, generic: `@tamery/shared/schemas`, never an endpoint.
-- Clients import `@tamery/api-contract`, never `@tamery/api`; it never reaches the api or `@tamery/db` (`check-app-graph`). Server types reach it as `ServerTypes` (`declare module` in `rpc/context.ts`).
+- Server types reach it as `ServerTypes` (`declare module` in `rpc/context.ts`).
 - The last `.middleware()` wraps the others; `RequestLog` goes last on each group. HTTP status is always 200; alerts count the `rpc` log line's `status` (`httpApiStatus`).
 - `create`/`remove` take one item (the outbox sends a row per call).
 - A wire change raises `RPC_MIN_VERSION` (older 1.x get 426); a route in `orpc-deprecated/routers.ts` needs a legacy adapter.
