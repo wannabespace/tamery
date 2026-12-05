@@ -9,6 +9,7 @@ import type { Column } from './utils'
 import {
   canWriteDefault,
   formatColumnTime,
+  getCodeLanguage,
   getColumnKind,
   getColumnUiType,
   getLocalTime,
@@ -121,6 +122,23 @@ describe('getColumnKind', () => {
     expect(pgKind({ type: 'uuid' })).toBe('uuid')
     expect(pgKind({ type: 'bytea' })).toBe('binary')
     expect(pgKind({ type: 'text' })).toBe('text')
+  })
+})
+
+describe('getCodeLanguage', () => {
+  it('opens json, json arrays and nested values in the JSON editor', () => {
+    const list = column({ isArray: true, uiType: 'list' })
+    const pg = (over: Partial<Column>, value: unknown = null) =>
+      getCodeLanguage(Dialect.Postgres, column(over), value)
+    expect(pg({ type: 'jsonb' })).toBe('json')
+    expect(pg({ ...list, type: 'json[]' })).toBe('json')
+    expect(pg({ ...list, type: 'jsonb[]' })).toBe('json')
+    expect(pg({ type: 'text' }, { a: 1 })).toBe('json')
+    expect(pg({ type: 'xml' })).toBe('xml')
+    expect(pg({ ...list, type: 'text[]' }, ['a'])).toBeUndefined()
+    expect(
+      getCodeLanguage(Dialect.DuckDB, column({ type: 'INTEGER[]' }), null)
+    ).toBe('json')
   })
 })
 

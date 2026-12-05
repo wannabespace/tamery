@@ -1,4 +1,8 @@
 import { Executors } from '@tamery/connection/dialects'
+import {
+  deprecatedRoundingJsonCast,
+  MysqlJsonCast,
+} from '@tamery/connection/dialects/mysql/deprecated-json-cast'
 import { Executor } from '@tamery/connection/queries/executor'
 import { coldDialect, toQueryPayload } from '@tamery/connection/queries/kysely'
 import { mongoPage, selectPage } from '@tamery/connection/queries/select-page'
@@ -12,6 +16,7 @@ import type { ShareView } from '@tamery/shared/share'
 import { Context, Duration, Effect, Layer, RcMap } from 'effect'
 import { RateLimiter } from 'effect/persistence'
 import { LRUCache } from 'lru-cache'
+import type { TypeCast } from 'mysql2'
 
 import {
   ShareUnreadable,
@@ -107,9 +112,13 @@ const make = Effect.gen(function* makeShareRows() {
   const pages = new LRUCache<
     string,
     Effect.Success<ReturnType<typeof readShareRows>>,
-    { read: ShareRead; shareId: string }
+    { jsonCast: TypeCast; read: ShareRead; shareId: string }
   >({
-    fetchMethod: (_key, stale, { context: { read, shareId }, signal }) =>
+    fetchMethod: (
+      _key,
+      stale,
+      { context: { jsonCast, read, shareId }, signal }
+    ) =>
       Effect.runPromiseWith(context)(
         limiter
           .consume({
@@ -119,6 +128,7 @@ const make = Effect.gen(function* makeShareRows() {
           })
           .pipe(
             Effect.andThen(readShareRows(read)),
+            Effect.provideService(MysqlJsonCast, jsonCast),
             Effect.catchTag('RateLimiterError', () =>
               stale
                 ? Effect.succeed(stale)
@@ -137,31 +147,33 @@ const make = Effect.gen(function* makeShareRows() {
     readCached: (
       share: { id: string; refresh: ShareRefresh; updatedAt: Date },
       read: ShareRead
-    ) => {
-      const key = JSON.stringify([
-        share.id,
-        share.updatedAt,
-        read.limit,
-        read.offset,
-      ])
-      return RcMap.get(viewers, key).pipe(
-        Effect.andThen((signal) =>
-          Effect.tryPromise({
-            catch: (cause) =>
-              cause instanceof TooManyDatabaseReads
-                ? cause
-                : new ShareUnreadable({ cause }),
-            try: () =>
-              pages.forceFetch(key, {
-                context: { read, shareId: share.id },
-                signal,
-                ttl: SHARE_REFRESH_MS[share.refresh],
-              }),
-          })
-        ),
-        Effect.scoped
-      )
-    },
+    ) =>
+      Effect.andThen(MysqlJsonCast, (jsonCast) => {
+        const key = JSON.stringify([
+          share.id,
+          share.updatedAt,
+          read.limit,
+          read.offset,
+          jsonCast === deprecatedRoundingJsonCast,
+        ])
+        return RcMap.get(viewers, key).pipe(
+          Effect.andThen((signal) =>
+            Effect.tryPromise({
+              catch: (cause) =>
+                cause instanceof TooManyDatabaseReads
+                  ? cause
+                  : new ShareUnreadable({ cause }),
+              try: () =>
+                pages.forceFetch(key, {
+                  context: { jsonCast, read, shareId: share.id },
+                  signal,
+                  ttl: SHARE_REFRESH_MS[share.refresh],
+                }),
+            })
+          ),
+          Effect.scoped
+        )
+      }),
   }
 })
 

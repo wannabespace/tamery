@@ -41,6 +41,7 @@ const TIMESCALE_SCHEMAS = [
 ]
 
 export type { ArrayType, SectionCapabilities } from './capability-presets'
+export { arrayTypes } from './capability-presets'
 
 const capabilities: Record<Dialect, ConnectionCapabilities> = {
   [Dialect.ClickHouse]: {

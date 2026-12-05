@@ -3,7 +3,7 @@ import { createRequire } from 'node:module'
 import { Dialect } from '@tamery/shared/enums/connection-type'
 import { parseJson } from '@tamery/shared/value-text'
 import { Effect, Redacted } from 'effect'
-import type { PoolOptions } from 'mysql2'
+import type { PoolOptions, TypeCast } from 'mysql2'
 import type * as mysql2Promise from 'mysql2/promise'
 
 import { toDriverError } from '../../errors/to-driver-error'
@@ -17,6 +17,19 @@ import { defaultSSLConfig, parseSSLConfig } from './ssl'
 export const mysql2 = createRequire(import.meta.url)(
   'mysql2/promise'
 ) as typeof mysql2Promise
+
+export const jsonCast =
+  (parse: (text: string) => unknown): TypeCast =>
+  (field, next) => {
+    if (field.type !== 'JSON') {
+      return next()
+    }
+    const text = field.string('utf-8')
+    return text === null ? null : parse(text)
+  }
+
+// WARN(engine): With `supportBigNumbers`, mysql2 turns a JSON integer past 2^53 into a string; `parseJson` keeps it a bigint.
+export const typeCast = jsonCast((text) => parseJson(text))
 
 const connect = (conf: PoolOptions) =>
   driverCall(Dialect.MySQL, async () => {
@@ -57,14 +70,7 @@ const openPool = Effect.fn(function* openPool(connectionString: string) {
     connectionLimit: 1,
     dateStrings: true,
     supportBigNumbers: true,
-    // WARN(engine): With `supportBigNumbers`, mysql2 turns a JSON integer past 2^53 into a string; `parseJson` keeps it a number.
-    typeCast: (field, next) => {
-      if (field.type !== 'JSON') {
-        return next()
-      }
-      const text = field.string('utf-8')
-      return text === null ? null : parseJson(text)
-    },
+    typeCast,
     ...(tls && { ssl: tls }),
   }
 

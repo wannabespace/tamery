@@ -205,3 +205,22 @@ describe('createPostgresListTransformer (plain array — JSON)', () => {
     })
   })
 })
+
+describe('createPostgresListTransformer (json[] editor)', () => {
+  const t = createPostgresListTransformer(arrayColumn)
+
+  it('refuses json that is not an array', () => {
+    expect(() => t.toConnection.fromRaw('{}')).toThrow(
+      'Invalid JSON array format'
+    )
+    expect(() => t.toConnection.fromRaw('1')).toThrow(
+      'Invalid JSON array format'
+    )
+    expect(t.toConnection.fromRaw('[]')).toEqual([])
+  })
+
+  it('writes back Postgres array text the driver kept', () => {
+    const text = '{NULL,"null"}'
+    expect(t.toConnection.fromRaw(t.fromConnection(text).toRaw())).toBe(text)
+  })
+})

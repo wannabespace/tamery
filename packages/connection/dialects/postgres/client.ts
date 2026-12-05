@@ -42,20 +42,20 @@ for (const [oid, arrayOid] of OIDS_KEPT_AS_POSTGRES_TEXT) {
 pg.types.setTypeParser(pg.types.builtins.JSON, parseJson)
 pg.types.setTypeParser(pg.types.builtins.JSONB, parseJson)
 
-const parseJsonEntry = (entry: unknown): unknown => {
-  if (Array.isArray(entry)) {
-    return entry.map(parseJsonEntry)
-  }
-  return typeof entry === 'string' ? parseJson(entry) : entry
+// WARN(engine): pg's json[] parser rounds past 2^53; a SQL NULL element, more dimensions or set bounds stay Postgres text: an edit writes back a 1-D json[].
+const parseJsonArray = (value: string) => {
+  const entries: unknown[] = asTextArray(value)
+  return value.startsWith('{') &&
+    entries.every((entry) => typeof entry === 'string')
+    ? entries.map((entry) => parseJson(entry as string))
+    : value
 }
 
 // oxlint-disable-next-line ts/no-inferrable-types -- widened: `TypeId` rejects json[] and jsonb[], missing from builtins
 const JSON_ARRAY_OIDS: number[] = [199, 3807]
 
 for (const oid of JSON_ARRAY_OIDS) {
-  pg.types.setTypeParser(oid, (value: string) =>
-    parseJsonEntry(asTextArray(value))
-  )
+  pg.types.setTypeParser(oid, parseJsonArray)
 }
 
 // WARN(engine): pg-pool's `connectionTimeoutMillis` also times the pool wait, so it sits on the client, and pg-pool hides `password` from a spread.
