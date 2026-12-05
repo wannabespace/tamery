@@ -3,10 +3,9 @@ import { beforeEach, expect, mock, test } from 'bun:test'
 import { Context, Effect, Layer, ManagedRuntime } from 'effect'
 
 const storeSuggestion = mock(() => Effect.void)
-const storeTitle = mock(() => Effect.void)
 mock.module('./turn-extras', () => ({
   storeSuggestion,
-  storeTitle,
+  storeTitle: () => Effect.void,
 }))
 
 const release = mock(() => Promise.resolve())
@@ -104,14 +103,10 @@ const candidate = (provider: unknown) => ({
   model: 'anthropic/claude-sonnet-5.5',
   provider,
 })
-const turn = (
-  providers: unknown[] = [tamery],
-  signal?: AbortSignal,
-  title: string | null = 'Title'
-) =>
+const turn = (providers: unknown[] = [tamery], signal?: AbortSignal) =>
   Effect.runPromise(
     turns.start({
-      chat: { isSubagent: false, title } as never,
+      chat: { isSubagent: false, title: 'Title' } as never,
       chatId: 'chat',
       payer: {
         providers,
@@ -132,14 +127,7 @@ beforeEach(() => {
   stored = [{ id: 'm1', parts: [], role: 'user' }]
   markStopped.mockClear()
   streamFree = true
-  for (const fn of [
-    release,
-    start,
-    hold,
-    releaseSlot,
-    persistTurn,
-    storeTitle,
-  ]) {
+  for (const fn of [release, start, hold, releaseSlot, persistTurn]) {
     fn.mockClear()
   }
 })
@@ -297,17 +285,4 @@ test('a request aborted during setup still writes the turn and starts its answer
 
   await expect(turn([openRouter], request.signal)).rejects.toThrow()
   expect(start).toHaveBeenCalledTimes(1)
-})
-
-test('an untitled chat pays for its title on a question, never on the step after a tool call', async () => {
-  picked = [candidate(tamery)]
-  await turn([tamery], undefined, null)
-  expect(storeTitle).toHaveBeenCalledTimes(1)
-
-  stored = [
-    { id: 'm1', parts: [], role: 'user' },
-    { id: 'm2', parts: [], role: 'assistant' },
-  ]
-  await turn([tamery], undefined, null)
-  expect(storeTitle).toHaveBeenCalledTimes(1)
 })

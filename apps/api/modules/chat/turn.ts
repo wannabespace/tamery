@@ -47,9 +47,6 @@ const continueWith = (
   }
 }
 
-const needsTitle = (title: string | null, last: AppUIMessage | undefined) =>
-  !title && last?.role === 'user'
-
 // WARN(race): Under the 300 s setup claim: a setup that outlives it loses the chat to the next request.
 const COMPACTION_TIMEOUT_MS = 120_000
 
@@ -188,11 +185,15 @@ const make = Effect.gen(function* makeChatTurn() {
           return yield* markStopped
         }
 
-        if (needsTitle(data.chat.title, last)) {
+        if (!data.chat.title) {
           yield* background.fork(
             storeTitle(
               { chatEvents, db },
-              { ...owner, messages: history, payer: data.payer }
+              {
+                ...owner,
+                messages: history,
+                payer: Effect.succeed(data.payer),
+              }
             )
           )
         }

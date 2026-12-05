@@ -44,7 +44,7 @@ const agentMetadata = Schema.toStandardSchemaV1(
 const holdsOnly = (message: AppUIMessage, types: ReadonlySet<PartType>) =>
   message.parts.every((part) => types.has(part.type))
 
-// WARN(security): Stores the agent's work unpaid (only a new chat's title is paid): parts no Tamery tool or judge reads, timing, failed agents by id.
+// WARN(security): Stores the agent's work unpaid, bar an `aiTitle`: parts no Tamery tool or judge reads, timing, failed agents by id; the server writes the rest.
 export const saveAgentTurnHandler = ChatRpcs.toLayerHandler(
   'SaveAgentTurn',
   Effect.gen(function* makeSaveAgentTurn() {
@@ -123,15 +123,17 @@ export const saveAgentTurnHandler = ChatRpcs.toLayerHandler(
           )
           .pipe(Effect.ensuring(turn.release))
         yield* Effect.all(publish, { discard: true })
-        const payer =
-          !chat.title && answer
-            ? yield* aiProviders.payFor({ ...access, user })
-            : null
-        if (payer) {
+        if (!chat.title && answer) {
           yield* background.fork(
             storeTitle(
               { chatEvents, db },
-              { ...owner, messages: [asked], payer }
+              {
+                ...owner,
+                messages: [asked],
+                payer: input.aiTitle
+                  ? aiProviders.payFor({ ...access, user })
+                  : Effect.succeed(null),
+              }
             )
           )
         }

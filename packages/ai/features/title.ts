@@ -3,8 +3,6 @@ import { generateText } from 'ai'
 import { Effect } from 'effect'
 
 import { CHAT_LIMITS } from '../limits'
-import type { AppUIMessage } from '../message'
-import { textFromMessage } from '../message'
 import type { PayingKey } from '../models/own-key'
 import { modelsFor } from '../models/own-key'
 import { providerCall } from '../provider-error'
@@ -21,42 +19,38 @@ const TITLE_INSTRUCTIONS = [
   'Return only the title text.',
 ].join('\n')
 
-const titleFromPrompt = (prompt: string) => {
+const graphemes = (text: string) =>
+  Array.from(new Intl.Segmenter().segment(text), ({ segment }) => segment)
+
+export const titleFromPrompt = (prompt: string) => {
   const words = prompt.replaceAll(/\s+/gu, ' ').trim()
-  const cut =
-    words.length <= TITLE_MAX_LENGTH
-      ? words
-      : `${words.slice(0, words.lastIndexOf(' ', TITLE_MAX_LENGTH - 1) + 1 || TITLE_MAX_LENGTH - 1).trimEnd()}…`
-  return cut.charAt(0).toUpperCase() + cut.slice(1)
+  const chars = graphemes(words.charAt(0).toUpperCase() + words.slice(1))
+  if (chars.length <= TITLE_MAX_LENGTH) {
+    return chars.join('')
+  }
+  const space = chars.lastIndexOf(' ', TITLE_MAX_LENGTH - 1)
+  return `${chars
+    .slice(0, space > 0 ? space : TITLE_MAX_LENGTH - 1)
+    .join('')
+    .trimEnd()}…`
 }
 
 export const generateChatTitle = (data: {
-  messages: AppUIMessage[]
+  prompt: string
   key: PayingKey
   telemetry: TelemetryOptions
-}) => {
-  const prompt = data.messages
-    .filter((message) => message.role === 'user')
-    .map(textFromMessage)
-    .find(Boolean)
-  if (!prompt) {
-    return Effect.succeed(null)
-  }
-
-  return providerCall(() =>
+}) =>
+  providerCall(() =>
     generateText({
       instructions: TITLE_INSTRUCTIONS,
       maxOutputTokens: 32,
       model: modelsFor(data.key).fast,
-      prompt: section('MESSAGE', prompt.slice(0, CHAT_LIMITS.excerpt)),
+      prompt: section('MESSAGE', data.prompt.slice(0, CHAT_LIMITS.excerpt)),
       telemetry: data.telemetry,
     })
   ).pipe(
     Effect.map(({ text }) => {
       const title = text.trim()
-      return title && title.length <= TITLE_MAX_LENGTH
-        ? title
-        : titleFromPrompt(prompt)
+      return title && graphemes(title).length <= TITLE_MAX_LENGTH ? title : null
     })
   )
-}

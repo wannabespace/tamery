@@ -87,11 +87,12 @@ const codex = {
   name: 'Codex',
 }
 
-const save = (messages: unknown[]) =>
+const save = (messages: unknown[], aiTitle?: boolean) =>
   runtime.runPromise(
     Effect.flatMap(ChatRpcs.accessHandler('SaveAgentTurn'), (handler) =>
       handler(
         {
+          aiTitle,
           chatId: '0190a000-0000-7000-8000-000000000001',
           connectionResourceId: '0190a000-0000-7000-8000-000000000002',
           messages,
@@ -262,31 +263,30 @@ test('an agent turn saved while the server answers the chat is refused and write
   claimed = true
 })
 
-test('an untitled agent chat pays for its title once its agent answered, never for a question it may still hand to Tamery', async () => {
+const answered = [
+  asked,
+  { id: 'answer', parts: [{ text: '42', type: 'text' }], role: 'assistant' },
+]
+
+test('an untitled agent chat is named once its agent answered, never for a question it may still hand to Tamery', async () => {
   title = null
   await save([asked])
-  expect(payFor).not.toHaveBeenCalled()
+  expect(fork).not.toHaveBeenCalled()
 
-  await save([
-    asked,
-    {
-      id: 'answer',
-      parts: [{ text: '42', type: 'text' }],
-      role: 'assistant',
-    },
-  ])
-  expect(payFor).toHaveBeenCalledTimes(1)
+  await save(answered)
   expect(fork).toHaveBeenCalledTimes(1)
 })
 
-test('a titled agent chat pays for no title', async () => {
-  await save([
-    asked,
-    {
-      id: 'answer',
-      parts: [{ text: '42', type: 'text' }],
-      role: 'assistant',
-    },
-  ])
+test('an agent chat pays for an AI title only when the client asks, so a pinned chat or an older client pays nobody', async () => {
+  title = null
+  await save(answered)
   expect(payFor).not.toHaveBeenCalled()
+
+  await save(answered, true)
+  expect(payFor).toHaveBeenCalledTimes(1)
+})
+
+test('a titled agent chat is not named again', async () => {
+  await save(answered, true)
+  expect(fork).not.toHaveBeenCalled()
 })
