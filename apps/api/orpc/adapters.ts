@@ -1,10 +1,11 @@
 import { AI_QUERY_LIMITS } from '@tamery/ai/limits'
 import { base64ToBytes } from '@tamery/shared/base64'
-import { Effect, Predicate, Schema } from 'effect'
+import { Effect, Schema } from 'effect'
 
 import { UpdateQuery } from '~/modules/ai/rpcs/update-query'
 import { TranscribeDictation } from '~/modules/chat/rpcs/transcribe-dictation'
-import type { LegacyAdapter } from '~/orpc/router'
+import { adapt } from '~/orpc/router'
+import type { LegacyRoute } from '~/orpc/router'
 
 const UpdateQueryWithFiles = Schema.Struct({
   ...UpdateQuery.payloadSchema.fields,
@@ -24,30 +25,30 @@ const UpdateQueryWithFiles = Schema.Struct({
 
 const AudioFile = Schema.Struct({ audio: Schema.instanceOf(File) })
 
-export const imagesAsFiles: LegacyAdapter<typeof UpdateQueryWithFiles.Type> = {
-  input: UpdateQueryWithFiles,
-  toPayload: (input) =>
-    Effect.promise(() =>
-      Promise.all(
-        input.images.map(async (image) => ({
-          data: await image.bytes(),
-          type: image.type,
-        }))
-      )
-    ).pipe(Effect.map((images) => ({ ...input, images }))),
-}
+export const imagesAsFiles = (legacy: LegacyRoute<'UpdateQuery', true>) =>
+  adapt(legacy, UpdateQueryWithFiles, (input) =>
+    Effect.forEach(
+      input.images,
+      (image) =>
+        Effect.tryPromise(() => image.bytes()).pipe(
+          Effect.map((data) => ({ data, type: image.type }))
+        ),
+      { concurrency: 'unbounded' }
+    ).pipe(Effect.map((images) => ({ ...input, images })))
+  )
 
-export const audioAsFile: LegacyAdapter<typeof AudioFile.Type> = {
-  input: AudioFile,
-  toPayload: ({ audio }) =>
-    Effect.promise(() => audio.bytes()).pipe(
+export const audioAsFile = (legacy: LegacyRoute<'TranscribeDictation', true>) =>
+  adapt(legacy, AudioFile, ({ audio }) =>
+    Effect.tryPromise(() => audio.bytes()).pipe(
       Effect.andThen((bytes) =>
         Schema.decodeEffect(TranscribeDictation.payloadSchema)({ audio: bytes })
       )
-    ),
-}
+    )
+  )
 
-export const attachmentAsBlob: LegacyAdapter<never> = {
-  fromSuccess: (base64) =>
-    Predicate.isString(base64) ? new Blob([base64ToBytes(base64)]) : base64,
-}
+export const attachmentAsBlob = (
+  legacy: LegacyRoute<'GetChatAttachment', true>
+) => ({
+  ...legacy,
+  fromSuccess: (base64: string) => new Blob([base64ToBytes(base64)]),
+})

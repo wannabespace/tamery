@@ -32,6 +32,7 @@ import {
 import { ApiRpcs } from '~/rpcs'
 import type { AppVariables } from '~/variables'
 
+import { LEGACY_ANSWERS } from './wire-answers'
 import { LEGACY_REQUESTS } from './wire-requests'
 
 const USERS = {
@@ -79,9 +80,45 @@ const SCENARIOS = {
 const PROXY_SECRET = 'proxy-secret'
 
 let scenario: Scenario = SCENARIOS.paid
-let observed: Record<string, unknown[]> = {}
-const observe = (kind: string, value: unknown) => {
-  observed[kind] = [...(observed[kind] ?? []), value]
+interface Observations {
+  readonly handled: {
+    readonly aiProviders: unknown
+    readonly maybeUser: string | undefined
+    readonly payer: unknown
+    readonly payload: unknown
+    readonly tag: string
+    readonly user: string | null
+  }
+  readonly log: unknown
+  readonly paidSlot: string
+  readonly rateLimit: {
+    readonly key: string
+    readonly limit: number
+    readonly window: unknown
+  }
+  readonly status: number
+  readonly touch: unknown
+}
+
+type Observed = {
+  readonly [K in keyof Observations]?: Observations[K][]
+} & {
+  readonly error?: {
+    readonly code: string
+    readonly data: unknown
+    readonly defined: boolean
+    readonly message: string
+  }
+  readonly output?: unknown
+  readonly streamed?: unknown[]
+}
+
+let observed: { [K in keyof Observations]?: Observations[K][] } = {}
+const observe = <K extends keyof Observations>(
+  kind: K,
+  value: Observations[K]
+) => {
+  observed[kind] = [...(observed[kind] ?? []), value] as Observed[K]
 }
 
 const sessionOf = (user: User) => ({
@@ -106,6 +143,9 @@ mock.module('~/runtime', () => ({
   runtime: { runSync: Effect.runSync },
   services: Context.empty(),
 }))
+
+const fakeAnswer = (tag: string) =>
+  tag === 'GetChatAttachment' ? 'aGk=' : { at: new Date(0), tag }
 
 const handled = (tag: string, payload: unknown) =>
   Effect.gen(function* fakeHandler() {
@@ -135,7 +175,7 @@ const handled = (tag: string, payload: unknown) =>
         })
       )
     }
-    return tag === 'GetChatAttachment' ? 'aGk=' : { at: new Date(0), tag }
+    return fakeAnswer(tag)
   })
 
 const handlers = await Effect.runPromise(
@@ -258,6 +298,12 @@ walkProcedureContractsSync(router, (_procedure, path) => {
   PATHS.push(path.join('.'))
 })
 
+const FULL_PATHS = [
+  'ai.attachment',
+  'ai.stream',
+  'ai.updateQuery',
+  'internal.shares.resolve',
+]
 const plain = async (value: unknown): Promise<unknown> =>
   value instanceof Blob ? { blob: await value.text(), type: value.type } : value
 
@@ -304,12 +350,8 @@ afterAll(() => {
   setSystemTime()
 })
 
-test('old clients reach the same procedures', () => {
-  expect(PATHS).toMatchSnapshot()
-})
-
-test.each(PATHS)('%s answers old clients as on main', async (path) => {
-  const answers: Record<string, unknown> = {}
+const run = async (path: string) => {
+  const answers: Record<string, Observed> = {}
   for (const [name, next] of Object.entries(SCENARIOS)) {
     scenario = next
     observed = {}
@@ -317,5 +359,66 @@ test.each(PATHS)('%s answers old clients as on main', async (path) => {
     // oxlint-disable-next-line eslint/no-await-in-loop -- scenarios share the fakes, so they run one at a time
     answers[name] = { ...(await answer(() => call(path, input))), ...observed }
   }
-  expect(answers).toMatchSnapshot()
+  return answers
+}
+
+const show = (value: unknown) =>
+  JSON.stringify(value, function shown(key, raw) {
+    const held = (this as Record<string, unknown>)[key]
+    return held instanceof Date ? `Date(${held.toISOString()})` : raw
+  })
+
+const digest = ({
+  error,
+  handled: calls,
+  output,
+  paidSlot,
+  rateLimit,
+  status,
+  streamed,
+}: Observed) => {
+  const answered = (value: unknown) =>
+    Bun.deepEquals(value, fakeAnswer(calls?.[0]?.tag ?? ''))
+      ? 'answer'
+      : show(value)
+  return [
+    status?.join(' '),
+    error &&
+      `${error.code}${error.defined ? ' defined' : ''} ${show(error.message)}${
+        error.data === undefined ? '' : ` ${show(error.data)}`
+      }`,
+    output !== undefined && answered(output),
+    streamed && `streamed ${streamed.map(answered).join(', ')}`,
+    calls?.map(
+      ({ aiProviders, maybeUser, payer, tag, user }) =>
+        `handled ${tag} ${show({ aiProviders, maybeUser, payer, user })}`
+    ),
+    rateLimit?.map(
+      ({ key, limit, window }) => `limit ${key} ${limit}/${window}`
+    ),
+    paidSlot?.map((user) => `paid slot ${user}`),
+  ]
+    .flat()
+    .filter(Boolean)
+    .join(' · ')
+}
+
+test('old clients reach the same procedures', () => {
+  expect(PATHS).toEqual(Object.keys(LEGACY_ANSWERS))
+})
+
+// WARN(contract): `LEGACY_ANSWERS` is what installed 0.x clients get, and `bun test -u` never rewrites it: edit it only for an intended wire change.
+test.each(PATHS)('%s answers old clients as on main', async (path) => {
+  const answers = await run(path)
+  expect<unknown>({
+    payload: show(answers.paid?.handled?.[0]?.payload),
+    ...Object.fromEntries(
+      Object.entries(answers).map(([name, seen]) => [name, digest(seen)])
+    ),
+  }).toEqual(LEGACY_ANSWERS[path])
+})
+
+// WARN(contract): Full bodies of one route per kind; re-record them only for an intended wire change.
+test.each(FULL_PATHS)('%s answers old clients in full', async (path) => {
+  expect(await run(path)).toMatchSnapshot()
 })

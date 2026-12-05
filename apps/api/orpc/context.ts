@@ -47,4 +47,5 @@ export const createContext = (c: HonoContext<{ Variables: AppVariables }>) => {
   }
 }
 
-export type Context = ReturnType<typeof createContext>
+// oxlint-disable-next-line typescript/no-empty-interface, typescript/no-empty-object-type -- a named type keeps the emitted router type under the serializer limit
+export interface Context extends ReturnType<typeof createContext> {}
