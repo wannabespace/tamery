@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { createServer, connect as connectSocket } from 'node:net'
 import type { AddressInfo, Socket } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -355,35 +355,53 @@ export const unixSocket = async () => {
 
 const SSL_REQUEST = Buffer.from([0, 0, 0, 8, 4, 210, 22, 47])
 
+const selfSignedCertificate = async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'tls-'))
+  const certPath = path.join(directory, 'cert.pem')
+  const keyPath = path.join(directory, 'key.pem')
+  try {
+    // WARN(engine): macOS LibreSSL writes `-keyout -` to a file named "-" and EC keys with explicit params, which Bun's TLS rejects.
+    execFileSync(
+      'openssl',
+      [
+        'req',
+        '-x509',
+        '-newkey',
+        'ec',
+        '-pkeyopt',
+        'ec_paramgen_curve:prime256v1',
+        '-pkeyopt',
+        'ec_param_enc:named_curve',
+        '-nodes',
+        '-subj',
+        '/CN=localhost',
+        '-days',
+        '1',
+        '-keyout',
+        keyPath,
+        '-out',
+        certPath,
+      ],
+      { stdio: 'pipe' }
+    )
+    return {
+      cert: await readFile(certPath, 'utf-8'),
+      key: await readFile(keyPath, 'utf-8'),
+    }
+  } finally {
+    await rm(directory, { force: true, recursive: true })
+  }
+}
+
 export const tlsTerminator = async (negotiation: 'direct' | 'postgres') => {
-  const pem = execFileSync(
-    'openssl',
-    [
-      'req',
-      '-x509',
-      '-newkey',
-      'ec',
-      '-pkeyopt',
-      'ec_paramgen_curve:prime256v1',
-      '-nodes',
-      '-subj',
-      '/CN=localhost',
-      '-days',
-      '1',
-      '-keyout',
-      '-',
-      '-out',
-      '-',
-    ],
-    { encoding: 'utf-8', stdio: ['ignore', 'pipe', 'ignore'] }
-  )
+  const { cert, key } = await selfSignedCertificate()
   const firstPackets: Buffer[] = []
   const relay = await listen((socket, forward) => {
     const terminate = () => {
       const secure = new TLSSocket(socket, {
-        cert: pem,
+        cert,
         isServer: true,
-        key: pem,
+        key,
       })
       secure.once('data', (packet: Buffer) => {
         firstPackets.push(packet)
