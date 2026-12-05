@@ -5,6 +5,9 @@ import type { z } from 'zod'
 
 import { getCapabilities } from '~/core/catalog/capabilities'
 import type { columnType } from '~/core/queries/tables/columns'
+import { isNested } from '~/core/transformers/value-transformer'
+
+import { arrayTypes } from '../use-column-type'
 
 export interface Column extends Partial<
   Pick<
@@ -186,6 +189,24 @@ export const getColumnKind = (dialect: Dialect, column: Column): ColumnKind => {
     return 'binary'
   }
   return 'text'
+}
+
+export const getCodeLanguage = (
+  dialect: Dialect,
+  { type = '', uiType }: Column,
+  value: unknown
+) => {
+  const { array, json, xml } = getCapabilities(dialect).columnTypes
+  if (
+    json.test(type) ||
+    json.test(arrayTypes.split(array, type).element) ||
+    (uiType === 'raw' && isNested(value))
+  ) {
+    return 'json'
+  }
+  if (xml?.test(type)) {
+    return 'xml'
+  }
 }
 
 export const isComparableColumn = (

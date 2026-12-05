@@ -5,7 +5,7 @@ import { useState } from 'react'
 import type { ArrayType } from '~/core/catalog/capabilities'
 import { getCapabilities } from '~/core/catalog/capabilities'
 
-const arrayTypes = {
+export const arrayTypes = {
   join: (arrayType: ArrayType | null, array: boolean, element: string) =>
     arrayType && array && element
       ? `${arrayType.open}${element}${arrayType.close}`
