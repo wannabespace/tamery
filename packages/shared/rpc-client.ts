@@ -1,4 +1,4 @@
-import { Effect, identity, Layer, pipe, Predicate, Record } from 'effect'
+import { Effect, flow, identity, Layer, pipe, Predicate, Record } from 'effect'
 import { FetchHttpClient, HttpClient, HttpClientRequest } from 'effect/http'
 import { RpcClient, RpcSerialization } from 'effect/rpc'
 
@@ -18,6 +18,7 @@ export interface RpcProtocolOptions {
 
 export const rpcProtocol = ({
   headers = Effect.succeed({}),
+  requestInit = {},
   transformClient = identity,
   ...options
 }: RpcProtocolOptions) =>
@@ -49,18 +50,11 @@ export const rpcProtocol = ({
         HttpClient.filterStatusOk,
         // WARN(security): `b3` and `traceparent` need every server's CORS preflight to allow them, and the Machine's does not.
         HttpClient.transformResponse(
-          Effect.provideService(HttpClient.TracerPropagationEnabled, false)
+          flow(
+            Effect.provideService(HttpClient.TracerPropagationEnabled, false),
+            Effect.provideService(FetchHttpClient.RequestInit, requestInit)
+          )
         )
       ) as typeof client,
     url: options.url,
-  }).pipe(
-    Layer.provide([
-      // WARN(engine): Fresh, or a runtime's memo map gives every protocol the first one's client and its `RequestInit`.
-      Layer.fresh(FetchHttpClient.layer).pipe(
-        Layer.provide(
-          Layer.succeed(FetchHttpClient.RequestInit, options.requestInit ?? {})
-        )
-      ),
-      RpcSerialization.layerNdjson,
-    ])
-  )
+  }).pipe(Layer.provide([FetchHttpClient.layer, RpcSerialization.layerNdjson]))
