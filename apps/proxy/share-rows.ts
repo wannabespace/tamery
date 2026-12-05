@@ -1,4 +1,5 @@
 import { Executors } from '@tamery/connection/dialects'
+import { LegacyMysqlJson } from '@tamery/connection/dialects/mysql/client'
 import { Executor } from '@tamery/connection/queries/executor'
 import { coldDialect, toQueryPayload } from '@tamery/connection/queries/kysely'
 import { mongoPage, selectPage } from '@tamery/connection/queries/select-page'
@@ -107,9 +108,13 @@ const make = Effect.gen(function* makeShareRows() {
   const pages = new LRUCache<
     string,
     Effect.Success<ReturnType<typeof readShareRows>>,
-    { read: ShareRead; shareId: string }
+    { legacyJson: boolean; read: ShareRead; shareId: string }
   >({
-    fetchMethod: (_key, stale, { context: { read, shareId }, signal }) =>
+    fetchMethod: (
+      _key,
+      stale,
+      { context: { legacyJson, read, shareId }, signal }
+    ) =>
       Effect.runPromiseWith(context)(
         limiter
           .consume({
@@ -119,6 +124,7 @@ const make = Effect.gen(function* makeShareRows() {
           })
           .pipe(
             Effect.andThen(readShareRows(read)),
+            Effect.provideService(LegacyMysqlJson, legacyJson),
             Effect.catchTag('RateLimiterError', () =>
               stale
                 ? Effect.succeed(stale)
@@ -137,31 +143,33 @@ const make = Effect.gen(function* makeShareRows() {
     readCached: (
       share: { id: string; refresh: ShareRefresh; updatedAt: Date },
       read: ShareRead
-    ) => {
-      const key = JSON.stringify([
-        share.id,
-        share.updatedAt,
-        read.limit,
-        read.offset,
-      ])
-      return RcMap.get(viewers, key).pipe(
-        Effect.andThen((signal) =>
-          Effect.tryPromise({
-            catch: (cause) =>
-              cause instanceof TooManyDatabaseReads
-                ? cause
-                : new ShareUnreadable({ cause }),
-            try: () =>
-              pages.forceFetch(key, {
-                context: { read, shareId: share.id },
-                signal,
-                ttl: SHARE_REFRESH_MS[share.refresh],
-              }),
-          })
-        ),
-        Effect.scoped
-      )
-    },
+    ) =>
+      Effect.andThen(LegacyMysqlJson, (legacyJson) => {
+        const key = JSON.stringify([
+          share.id,
+          share.updatedAt,
+          read.limit,
+          read.offset,
+          legacyJson,
+        ])
+        return RcMap.get(viewers, key).pipe(
+          Effect.andThen((signal) =>
+            Effect.tryPromise({
+              catch: (cause) =>
+                cause instanceof TooManyDatabaseReads
+                  ? cause
+                  : new ShareUnreadable({ cause }),
+              try: () =>
+                pages.forceFetch(key, {
+                  context: { legacyJson, read, shareId: share.id },
+                  signal,
+                  ttl: SHARE_REFRESH_MS[share.refresh],
+                }),
+            })
+          ),
+          Effect.scoped
+        )
+      }),
   }
 })
 

@@ -115,3 +115,16 @@ test('a query queued behind one running past the connect timeout still runs', as
   expect(queued.result[0]?.rows).toStrictEqual([[1]])
   await long
 }, 45_000)
+
+test('a json[] with a SQL NULL element or two dimensions stays Postgres text', async () => {
+  const { result } = await runQuery(
+    runtime,
+    query.execute({
+      connectionString: DATABASE_URL,
+      query: `select '{"[1,2]","null"}'::jsonb[], '{NULL,"null"}'::jsonb[], '{{1,2},{3,4}}'::json[]`,
+    })
+  )
+  expect(result[0]?.rows).toStrictEqual([
+    [[[1, 2], null], '{NULL,"null"}', '{{1,2},{3,4}}'],
+  ])
+})

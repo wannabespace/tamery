@@ -4,6 +4,7 @@ import type { WithEffectContext } from '@orpc/effect'
 import { ORPCError, os, RPCSerializer } from '@orpc/server'
 import { RPCHandler } from '@orpc/server/fetch'
 import { toORPCError } from '@tamery/api/orpc/errors'
+import { LegacyMysqlJson } from '@tamery/connection/dialects/mysql/client'
 import { DriverErrorSchema } from '@tamery/connection/errors/errors'
 import {
   legacyQueryPayloads,
@@ -109,6 +110,7 @@ const dialectProcedures = (dialect: Dialect) => {
     }) {
       const handler = yield* ProxyRpcs.accessHandler('ExecuteQuery')
       return yield* handler(input, legacyCall).pipe(
+        Effect.provideService(LegacyMysqlJson, true),
         Effect.map((output) =>
           legacyQueryResult(output as QueryResult, dialect)
         ),
@@ -122,6 +124,7 @@ const dialectProcedures = (dialect: Dialect) => {
           'ExecuteTransactionQuery'
         )
         return yield* handler(input, legacyCall).pipe(
+          Effect.provideService(LegacyMysqlJson, true),
           Effect.map((output) =>
             legacyQueryResult(output as QueryResult, dialect)
           ),
@@ -194,7 +197,9 @@ const legacyRouter = {
         const api = yield* ApiClient
         return yield* Effect.all(
           [
-            handler(input, legacyCall),
+            handler(input, legacyCall).pipe(
+              Effect.provideService(LegacyMysqlJson, true)
+            ),
             api.resolveShare({
               id: input.id,
               token: input.token,

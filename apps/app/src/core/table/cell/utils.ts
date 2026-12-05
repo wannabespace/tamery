@@ -3,11 +3,9 @@ import type { Dialect } from '@tamery/shared/enums/connection-type'
 import { format, isValid, parseISO } from 'date-fns'
 import type { z } from 'zod'
 
-import { getCapabilities } from '~/core/catalog/capabilities'
+import { arrayTypes, getCapabilities } from '~/core/catalog/capabilities'
 import type { columnType } from '~/core/queries/tables/columns'
 import { isNested } from '~/core/transformers/value-transformer'
-
-import { arrayTypes } from '../use-column-type'
 
 export interface Column extends Partial<
   Pick<

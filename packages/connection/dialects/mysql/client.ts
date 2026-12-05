@@ -2,8 +2,8 @@ import { createRequire } from 'node:module'
 
 import { Dialect } from '@tamery/shared/enums/connection-type'
 import { parseJson } from '@tamery/shared/value-text'
-import { Effect, Redacted } from 'effect'
-import type { PoolOptions } from 'mysql2'
+import { Context, Effect, Redacted } from 'effect'
+import type { PoolOptions, TypeCast } from 'mysql2'
 import type * as mysql2Promise from 'mysql2/promise'
 
 import { toDriverError } from '../../errors/to-driver-error'
@@ -20,9 +20,28 @@ export const mysql2 = createRequire(import.meta.url)(
 
 const INTEGER_TEXT = /^-?\d+$/u
 
-/** WARN(engine): MySQL prints a JSON double or decimal with a point or exponent, so only plain digits are an exact integer, as with mysql2's `supportBigNumbers`. */
-export const parseMysqlJson = (text: string) =>
+const jsonCast =
+  (parse: (text: string) => unknown): TypeCast =>
+  (field, next) => {
+    if (field.type !== 'JSON') {
+      return next()
+    }
+    const text = field.string('utf-8')
+    return text === null ? null : parse(text)
+  }
+
+// WARN(engine): With `supportBigNumbers`, mysql2 turns a JSON integer past 2^53 into a string; `parseJson` keeps it a bigint.
+export const typeCast = jsonCast((text) => parseJson(text))
+
+/** WARN(contract): Clients from before Effect RPC got mysql2's JSON: a bigint only from plain digits, so a DECIMAL or double past 2^53 rounds. */
+export const legacyTypeCast = jsonCast((text) =>
   parseJson(text, (source) => (INTEGER_TEXT.test(source) ? source : null))
+)
+
+export const LegacyMysqlJson = Context.Reference<boolean>(
+  'connection/LegacyMysqlJson',
+  { defaultValue: () => false }
+)
 
 const connect = (conf: PoolOptions) =>
   driverCall(Dialect.MySQL, async () => {
@@ -63,14 +82,7 @@ const openPool = Effect.fn(function* openPool(connectionString: string) {
     connectionLimit: 1,
     dateStrings: true,
     supportBigNumbers: true,
-    // WARN(engine): With `supportBigNumbers`, mysql2 turns a JSON integer past 2^53 into a string; `parseMysqlJson` keeps it a number.
-    typeCast: (field, next) => {
-      if (field.type !== 'JSON') {
-        return next()
-      }
-      const text = field.string('utf-8')
-      return text === null ? null : parseMysqlJson(text)
-    },
+    typeCast,
     ...(tls && { ssl: tls }),
   }
 

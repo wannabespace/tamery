@@ -28,6 +28,14 @@ const parsePgArrayLiteral = (value: string): string[] | undefined => {
   )
 }
 
+const tryParseJson = (value: string) => {
+  try {
+    return parseJson(value)
+  } catch {
+    return null
+  }
+}
+
 export const toPgArrayLiteral = (items: string[], separator = ','): string => {
   const escaped = items.map((item) => {
     if (item === '') {
@@ -84,15 +92,16 @@ export const createPostgresListTransformer = (
           throw new Error('Press set null button to clear the value')
         }
 
-        if (typeof value === 'string') {
-          try {
-            return parseJson(value)
-          } catch {
-            throw new Error('Invalid JSON array format')
-          }
+        if (typeof value !== 'string') {
+          throw new TypeError('Invalid array value')
         }
 
-        throw new Error('Invalid array value')
+        const parsed = tryParseJson(value)
+        // WARN(contract): A string is Postgres array text, which the driver keeps for a json[] it cannot read as one-dimensional json.
+        if (Array.isArray(parsed) || typeof parsed === 'string') {
+          return parsed
+        }
+        throw new Error('Invalid JSON array format')
       },
       fromUI: (value) => {
         if (isEnum) {

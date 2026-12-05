@@ -9,7 +9,7 @@ import type { ResultSet, RunOptions } from '../../queries'
 import { NO_ROW_COUNT, resultSet } from '../../queries'
 import type { RunningQueries } from '../../queries/cancellation'
 import { driverCall } from '../../queries/driver'
-import { mysql2 } from './client'
+import { LegacyMysqlJson, legacyTypeCast, mysql2 } from './client'
 
 // WARN(engine): mysql2 fills every `?`, so one inside a quoted literal or identifier would take a later placeholder's value.
 const placeholderRegex =
@@ -56,6 +56,7 @@ export const runOn = Effect.fn(function* runOn(
     }
   })
 
+  const legacyJson = yield* LegacyMysqlJson
   const start = performance.now()
   const sets: Omit<ResultSet, 'truncated'>[] = []
   yield* queries.run(
@@ -72,6 +73,7 @@ export const runOn = Effect.fn(function* runOn(
             values.length > 0
               ? inlineValues(sql, values, (value) => connection.escape(value))
               : sql,
+          ...(legacyJson && { typeCast: legacyTypeCast }),
         })
         .on('fields', (fields?: mysql2Promise.FieldPacket[]) => {
           sets.push({
