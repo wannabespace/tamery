@@ -21,51 +21,24 @@ const getTimeFormatPattern = (value: Date) => {
   return 'HH:mm:ss.SSS'
 }
 
-const formatTime = (value: Date) => {
-  const tzDate = new TZDate(value)
+const formatTime = (value: unknown) => {
+  const date =
+    typeof value === 'string' || typeof value === 'number'
+      ? new Date(value)
+      : value
 
-  return format(
-    new TZDate(value, tzDate.timeZone || 'UTC'),
-    getTimeFormatPattern(value)
-  )
+  return date instanceof Date && isValid(date)
+    ? format(new TZDate(date, 'UTC'), getTimeFormatPattern(date))
+    : null
 }
 
 export const createTimeTransformer = (
   column: Column
 ): ValueTransformer<string> => ({
   fromConnection: (value) => ({
-    toRaw: () => {
-      if (value === null) {
-        return ''
-      }
-
-      if (value instanceof Date && isValid(value)) {
-        return formatTime(value)
-      }
-
-      if (
-        (typeof value === 'string' || typeof value === 'number') &&
-        isValid(new Date(value))
-      ) {
-        return formatTime(new Date(value))
-      }
-
-      return String(value).trim()
-    },
-    toUI: () => {
-      if (value instanceof Date && isValid(value)) {
-        return formatTime(value)
-      }
-
-      if (
-        (typeof value === 'string' || typeof value === 'number') &&
-        isValid(new Date(value))
-      ) {
-        return formatTime(new Date(value))
-      }
-
-      return String(value).trim()
-    },
+    toRaw: () =>
+      value === null ? '' : (formatTime(value) ?? String(value).trim()),
+    toUI: () => formatTime(value) ?? String(value).trim(),
   }),
   toConnection: {
     fromRaw: (value) => {
@@ -83,18 +56,5 @@ export const createTimeTransformer = (
       return value
     },
   },
-  toDisplay: (value, size) => {
-    if (value instanceof Date && isValid(value)) {
-      return formatTime(value)
-    }
-
-    if (
-      (typeof value === 'string' || typeof value === 'number') &&
-      isValid(new Date(value))
-    ) {
-      return formatTime(new Date(value))
-    }
-
-    return getDisplayValue(value, size)
-  },
+  toDisplay: (value, size) => formatTime(value) ?? getDisplayValue(value, size),
 })
