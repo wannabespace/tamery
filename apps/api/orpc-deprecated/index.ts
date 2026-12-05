@@ -20,8 +20,8 @@ import { auth } from '~/lib/auth'
 import { SessionActivity } from '~/lib/session-activity'
 import { AiProviders, Credits, Subscriptions } from '~/modules/billing'
 import type { AiPayer, AiProviderRow, Subscription } from '~/modules/billing'
-import type { Context } from '~/orpc/context'
-import type { router } from '~/orpc/routers'
+import type { Context } from '~/orpc-deprecated/context'
+import type { router } from '~/orpc-deprecated/routers'
 import {
   AiAccess,
   CurrentSession,

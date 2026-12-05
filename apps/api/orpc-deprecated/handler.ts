@@ -7,9 +7,9 @@ import { RPCHandler } from '@orpc/server/fetch'
 import { Effect } from 'effect'
 import type { Context as HonoContext } from 'hono'
 
-import { createContext } from '~/orpc/context'
-import { ERROR_STATUS, toORPCError } from '~/orpc/errors'
-import { router } from '~/orpc/routers'
+import { createContext } from '~/orpc-deprecated/context'
+import { ERROR_STATUS, toORPCError } from '~/orpc-deprecated/errors'
+import { router } from '~/orpc-deprecated/routers'
 import { runtime } from '~/runtime'
 import type { AppVariables } from '~/variables'
 

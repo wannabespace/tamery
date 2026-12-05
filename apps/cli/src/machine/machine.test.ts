@@ -39,7 +39,7 @@ import { Effect, Exit, Layer, ManagedRuntime, Scope } from 'effect'
 import { FetchHttpClient } from 'effect/http'
 import { RpcClient } from 'effect/rpc'
 
-import type { LegacyMachineRouter } from './legacy'
+import type { LegacyMachineRouter } from './legacy-deprecated'
 import { MachineRpcs } from './rpcs'
 
 const WEB_URL = 'https://app.tamery.test'

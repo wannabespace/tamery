@@ -7,11 +7,15 @@ import {
   optionalAuthMiddleware,
   paidAiMiddleware,
   permissionsMiddleware,
-} from '~/orpc'
-import { attachmentAsBlob, audioAsFile, imagesAsFiles } from '~/orpc/adapters'
-import { requirePermissionMiddleware } from '~/orpc/permissions'
-import { proxySecretMiddleware } from '~/orpc/proxy-secret'
-import { input, legacyRouter, rateLimit, route } from '~/orpc/router'
+} from '~/orpc-deprecated'
+import {
+  attachmentAsBlob,
+  audioAsFile,
+  imagesAsFiles,
+} from '~/orpc-deprecated/adapters'
+import { requirePermissionMiddleware } from '~/orpc-deprecated/permissions'
+import { proxySecretMiddleware } from '~/orpc-deprecated/proxy-secret'
+import { input, legacyRouter, rateLimit, route } from '~/orpc-deprecated/router'
 
 // WARN(contract): Old clients call these paths with these middlewares in this order; `input` is where the payload is validated.
 export const routes = {

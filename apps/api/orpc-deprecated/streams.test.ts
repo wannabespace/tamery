@@ -10,7 +10,7 @@ import { SessionActivity } from '~/lib/session-activity'
 import { AiProviders, Subscriptions } from '~/modules/billing'
 import { ChatRpcs } from '~/modules/chat/rpcs'
 import { MachinesRpcs } from '~/modules/machines/rpcs'
-import type { ORPCRouter } from '~/orpc/routers'
+import type { ORPCRouter } from '~/orpc-deprecated/routers'
 import { ApiConfig } from '~/platform/config'
 import type { AppVariables } from '~/variables'
 
@@ -74,7 +74,7 @@ mock.module('~/rpc/handlers', () => ({
   ),
 }))
 
-const { handleLegacyRpc } = await import('~/orpc/handler')
+const { handleLegacyRpc } = await import('~/orpc-deprecated/handler')
 
 const server = Bun.serve({
   fetch: new Hono<{ Variables: AppVariables }>().all('/rpc/*', (c) =>

@@ -4,8 +4,8 @@ import { Effect, Schema } from 'effect'
 
 import { UpdateQuery } from '~/modules/ai/rpcs/update-query'
 import { TranscribeDictation } from '~/modules/chat/rpcs/transcribe-dictation'
-import { adapt } from '~/orpc/router'
-import type { LegacyRoute } from '~/orpc/router'
+import { adapt } from '~/orpc-deprecated/router'
+import type { LegacyRoute } from '~/orpc-deprecated/router'
 
 const UpdateQueryWithFiles = Schema.Struct({
   ...UpdateQuery.payloadSchema.fields,
