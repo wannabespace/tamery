@@ -65,7 +65,6 @@
     "sonner": "catalog:",
     "sql-formatter": "catalog:",
     "use-stick-to-bottom": "catalog:",
-    "uuid": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

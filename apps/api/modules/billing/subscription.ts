@@ -16,9 +16,9 @@ import {
 import { pick } from '@tamery/shared/utils'
 import { and, desc, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm'
 import { Context, Effect, Layer } from 'effect'
+import { SecureRandom } from 'effect/crypto'
 import { RateLimiter } from 'effect/persistence'
 import type { Stripe as StripeClient } from 'stripe'
-import { v7 } from 'uuid'
 import normalizeEmail from 'validator/lib/normalizeEmail.js'
 
 import { Emails } from '~/lib/resend'
@@ -162,7 +162,7 @@ const make = Effect.gen(function* makeSubscriptions() {
       trialEnd: toDate(subscription.trial_end),
       trialStart: toDate(subscription.trial_start),
     }
-    const id = existing?.id ?? v7()
+    const id = existing?.id ?? SecureRandom.uuidV7Unsafe()
 
     if (existing) {
       yield* db

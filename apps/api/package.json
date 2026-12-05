@@ -54,7 +54,6 @@
     "stripe": "catalog:",
     "ua-parser-js": "catalog:",
     "unpdf": "catalog:",
-    "uuid": "catalog:",
     "validator": "catalog:"
   },
   "devDependencies": {

@@ -16,7 +16,7 @@ import { UNTRUSTED_FILE_NOTE } from '@tamery/shared/mcp'
 import { isFileUIPart } from 'ai'
 import { S3Client } from 'bun'
 import { Context, Effect, Layer, Redacted, Semaphore } from 'effect'
-import { v7 } from 'uuid'
+import { SecureRandom } from 'effect/crypto'
 
 import { safeEqual } from '~/lib/safe-equal'
 import { ApiConfig } from '~/platform/config'
@@ -338,7 +338,7 @@ const make = Effect.gen(function* makeAttachments() {
           if (part.type !== 'file' || !part.url.startsWith('data:')) {
             return part
           }
-          const ref = { chatId, id: v7() }
+          const ref = { chatId, id: SecureRandom.uuidV7Unsafe() }
           const keys = yield* keysOf(ref)
           if (!keys) {
             return yield* Effect.die(new Error(`Chat ${chatId} not found`))

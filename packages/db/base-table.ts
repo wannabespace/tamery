@@ -1,9 +1,9 @@
 import { timestamp, uuid } from 'drizzle-orm/pg-core'
-import { v7 } from 'uuid'
+import { SecureRandom } from 'effect/crypto'
 
 export const baseTable = {
   createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
-  id: uuid().$defaultFn(v7).primaryKey(),
+  id: uuid().$defaultFn(SecureRandom.uuidV7Unsafe).primaryKey(),
   updatedAt: timestamp({ withTimezone: true })
     .defaultNow()
     .notNull()

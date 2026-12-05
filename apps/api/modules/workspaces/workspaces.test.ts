@@ -2,7 +2,7 @@ import { beforeEach, expect, test } from 'bun:test'
 
 import { eq } from 'drizzle-orm'
 import { Effect, Layer, ManagedRuntime } from 'effect'
-import { v7 } from 'uuid'
+import { SecureRandom } from 'effect/crypto'
 
 import '~/test-database'
 
@@ -26,7 +26,7 @@ beforeEach(async () => {
 })
 
 const createUser = async () => {
-  const id = v7()
+  const id = SecureRandom.uuidV7Unsafe()
   const email = `${id}@tamery.test`
   await db
     .insert(users)

@@ -11,9 +11,9 @@ import { eq, useLiveSuspenseQuery } from '@tanstack/react-db'
 import type { FileUIPart } from 'ai'
 import { isToolUIPart, lastAssistantMessageIsCompleteWithToolCalls } from 'ai'
 import { Effect } from 'effect'
+import { SecureRandom } from 'effect/crypto'
 import { useEffect, useRef, useState } from 'react'
 import { useSubscription } from 'seitu/react'
-import { v7 } from 'uuid'
 
 import { useCollections } from '~/core/collections'
 import { posthog } from '~/lib/posthog'
@@ -199,7 +199,10 @@ export const useChatSession = ({
     )
 
   const enqueue = (message: Omit<QueuedMessage, 'id'>) =>
-    queueStore.set((current) => [...current, { ...message, id: v7() }])
+    queueStore.set((current) => [
+      ...current,
+      { ...message, id: SecureRandom.uuidV7Unsafe() },
+    ])
 
   const sendNow = async (message: Omit<QueuedMessage, 'id'>) => {
     if (isWorking) {
@@ -347,7 +350,7 @@ export const useChatSession = ({
     resume: () => {
       posthog.capture('ai_chat_continued')
       void sendMessage({
-        id: v7(),
+        id: SecureRandom.uuidV7Unsafe(),
         parts: [{ text: 'Continue', type: 'text' }],
         role: 'user',
       })

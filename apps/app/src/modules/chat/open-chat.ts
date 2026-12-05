@@ -1,6 +1,6 @@
 import { valueToText } from '@tamery/shared/value-text'
+import { SecureRandom } from 'effect/crypto'
 import { useSubscription } from 'seitu/react'
-import { v7 } from 'uuid'
 
 import { getCollections } from '~/core/collections'
 import { openTab } from '~/core/tabs/actions'
@@ -44,7 +44,7 @@ export const startNewChat = (resourceId: string) => {
   let chatId = newChatIdsValue.get()[resourceId]
   if (!chatId || !isBlankChat(resourceId, chatId)) {
     posthog.capture('ai_chat_created')
-    chatId = v7()
+    chatId = SecureRandom.uuidV7Unsafe()
     setNewChatId(resourceId, chatId)
   }
   openChat(resourceId, chatId)
@@ -73,7 +73,7 @@ const openDraftedChat = (
   draft: string
 ) => {
   posthog.capture(event)
-  const chatId = v7()
+  const chatId = SecureRandom.uuidV7Unsafe()
   setNewChatId(resourceId, chatId)
   setChatDraft(chatId, resourceId, draft)
   openChat(resourceId, chatId)

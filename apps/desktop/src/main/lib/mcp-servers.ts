@@ -13,8 +13,8 @@ import {
 } from '@tamery/shared/mcp-servers'
 import { Uuid7 } from '@tamery/shared/schemas'
 import { Duration, Effect, Schema } from 'effect'
+import { SecureRandom } from 'effect/crypto'
 import { app } from 'electron'
-import { v7 } from 'uuid'
 
 import { McpServerFailed } from '../errors'
 import { createPrivateStore } from './private-store'
@@ -109,7 +109,7 @@ export const mcpServers = {
             'This computer holds as many MCP servers as it can. Remove one first.',
         })
       }
-      const id = v7()
+      const id = SecureRandom.uuidV7Unsafe()
       setServers((servers) => [...servers, { ...server, enabled: true, id }])
       return id
     }),

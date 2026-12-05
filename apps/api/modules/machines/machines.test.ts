@@ -2,7 +2,7 @@ import { beforeEach, expect, test } from 'bun:test'
 
 import type { MachineId } from '@tamery/shared/machine'
 import { Effect, Layer, ManagedRuntime } from 'effect'
-import { v7 } from 'uuid'
+import { SecureRandom } from 'effect/crypto'
 
 import '~/test-database'
 
@@ -16,7 +16,7 @@ const machines = await ManagedRuntime.make(
 const run = Effect.runPromise
 
 const createUser = async () => {
-  const id = v7()
+  const id = SecureRandom.uuidV7Unsafe()
   const email = `${id}@tamery.test`
   await db
     .insert(users)
@@ -26,7 +26,7 @@ const createUser = async () => {
 
 let owner = ''
 let other = ''
-const machineId = v7() as MachineId
+const machineId = SecureRandom.uuidV7Unsafe() as MachineId
 const machine = (name: string) => ({
   id: machineId,
   name,

@@ -4,7 +4,7 @@ import type { InferUIMessageChunk } from 'ai'
 import { createRedisAdapter } from 'ai-resumable-stream/adapters/redis'
 import { createResumableUIMessageStream } from 'ai-resumable-stream/ai-sdk'
 import { Cause, Context, Effect, Layer, Schedule } from 'effect'
-import { v7 } from 'uuid'
+import { SecureRandom } from 'effect/crypto'
 
 import type { AppUIMessage } from '../message'
 import { getProviderStatus, logProviderError } from '../provider-error'
@@ -134,7 +134,7 @@ const make = Effect.gen(function* makeChatStream() {
           ),
     /** WARN(contract): Call before anything about the turn is written or paid for, and `release` the claim when setup ends without streaming. */
     begin: Effect.fn(function* begin(chatId: string) {
-      const id = v7()
+      const id = SecureRandom.uuidV7Unsafe()
       if (!(yield* claimChat(chatId, SETUP + id))) {
         return null
       }

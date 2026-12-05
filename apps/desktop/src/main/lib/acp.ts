@@ -15,8 +15,8 @@ import {
   RcMap,
   Schema,
 } from 'effect'
+import { SecureRandom } from 'effect/crypto'
 import type { IpcMainInvokeEvent } from 'electron'
-import { v7 } from 'uuid'
 
 import { AcpFailed, AgentSignedOut, isAuthRequired } from '../errors'
 import {
@@ -87,7 +87,7 @@ const make = Effect.gen(function* makeAcp() {
       if (!send) {
         return { outcome: permissionOutcome(params.options, false) }
       }
-      const id = v7()
+      const id = SecureRandom.uuidV7Unsafe()
       const answer = yield* Deferred.make<boolean>()
       const onAbort = () => Deferred.doneUnsafe(answer, Exit.succeed(false))
       asks.set(id, { answer, chatId })

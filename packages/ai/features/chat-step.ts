@@ -18,7 +18,7 @@ import type { LanguageModel, ModelRetryContext } from 'ai-retry'
 import { isErrorAttempt } from 'ai-retry'
 import { createRetryableModel } from 'ai-retry/language-model'
 import { Effect, Schema } from 'effect'
-import { v7 } from 'uuid'
+import { SecureRandom } from 'effect/crypto'
 
 import { spawnAgentInput } from '../chat-link-tools'
 import { CHAT_LIMITS } from '../limits'
@@ -414,7 +414,7 @@ export const streamChatStep = async (data: ChatStepInput) => {
   })
 
   return toUIMessageStream({
-    generateMessageId: () => v7(),
+    generateMessageId: () => SecureRandom.uuidV7Unsafe(),
     // WARN(contract): The answering provider goes out on `start-step`, once ai-retry picked it, so the switch notice never lands above an answer already read.
     messageMetadata: ({ part }) => {
       if (part.type === 'start-step') {

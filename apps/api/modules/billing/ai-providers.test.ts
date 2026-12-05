@@ -1,7 +1,7 @@
 import { beforeEach, expect, test } from 'bun:test'
 
 import { Effect, Layer, ManagedRuntime, Option } from 'effect'
-import { v7 } from 'uuid'
+import { SecureRandom } from 'effect/crypto'
 
 import '~/test-database'
 
@@ -41,7 +41,7 @@ beforeEach(async () => {
   creditsOn = true
   slotFree = true
   await db.execute('TRUNCATE users CASCADE')
-  userId = v7()
+  userId = SecureRandom.uuidV7Unsafe()
   const email = `${userId}@tamery.test`
   await db
     .insert(users)
@@ -224,5 +224,5 @@ test('a chat pinned to one provider pays with it alone, and with nobody when it 
 
   expect(pinned?.providers.map(({ kind }) => kind)).toEqual(['openai'])
   expect(await payerFor(tamery)).toBeNull()
-  expect(await payerFor(v7())).toBeNull()
+  expect(await payerFor(SecureRandom.uuidV7Unsafe())).toBeNull()
 })
