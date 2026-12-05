@@ -1,4 +1,5 @@
 import type { AnyMiddleware, AnyProcedure } from '@orpc/server'
+import { ApiRpcs } from '@tamery/api-contract/rpcs'
 import type { Cause, Context as EffectContext, Queue, Schema } from 'effect'
 import { Effect, Stream } from 'effect'
 import { RpcSchema } from 'effect/rpc'
@@ -7,7 +8,6 @@ import type { RpcGroup } from 'effect/rpc'
 import { legacyCall, orpc, rateLimitMiddleware } from '~/orpc'
 import type { Context } from '~/orpc/context'
 import { toORPCError } from '~/orpc/errors'
-import { ApiRpcs } from '~/rpcs'
 
 export const input = Symbol('input')
 export const rateLimit = Symbol('rateLimit')

@@ -2,16 +2,15 @@ import { beforeEach, expect, mock, test } from 'bun:test'
 import process from 'node:process'
 
 import { NodeRedis } from '@effect/platform-node'
+import type {
+  CurrentSession as Session,
+  RequestInfo as Info,
+} from '@tamery/api-contract/context'
 import { challenge } from '@tamery/shared/challenge'
 import type { MachineId } from '@tamery/shared/machine'
 import { TAMERY_CLOUD } from '@tamery/shared/machine'
 import { Effect, Layer, ManagedRuntime, Schema } from 'effect'
 import { RateLimiter } from 'effect/persistence'
-
-import type {
-  CurrentSession as Session,
-  RequestInfo as Info,
-} from '~/rpc/context'
 
 Object.assign(process.env, {
   DATABASE_URL: 'postgres://test@127.0.0.1:1/test',
@@ -79,14 +78,15 @@ const query = {
 const { BackgroundWork } = await import('~/platform/background')
 const { Db } = await import('~/platform/db')
 const { Publisher } = await import('~/platform/publisher')
-const { CurrentSession, RequestInfo } = await import('~/rpc/context')
+const { CurrentSession, RequestInfo } =
+  await import('@tamery/api-contract/context')
 const { MachineAttestations } = await import('./attestation')
 const { ConnectionMachines } = await import('./connection-machines')
 const { machinesHandlers } = await import('./handlers')
 const { Machines } = await import('./machines')
-const { MachinesRpcs } = await import('./rpcs')
+const { MachinesRpcs } = await import('@tamery/api-contract/machines')
 const { UpdateConnectionMachine } =
-  await import('./rpcs/update-connection-machine')
+  await import('@tamery/api-contract/machines/update-connection-machine')
 const { SignInChallenges } = await import('./sign-in-challenge')
 
 const runtime = ManagedRuntime.make(

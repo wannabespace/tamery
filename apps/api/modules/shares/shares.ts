@@ -1,3 +1,4 @@
+import { permissions } from '@tamery/api-contract/permissions'
 import type { connections } from '@tamery/db/schema'
 import { shares, users } from '@tamery/db/schema'
 import { SyncType } from '@tamery/shared/enums/sync-type'
@@ -15,7 +16,6 @@ import { Context, Effect, Layer } from 'effect'
 
 import { inMemberWorkspace, Workspaces } from '~/modules/workspaces'
 import { Db } from '~/platform/db'
-import { permissions } from '~/rpc/permissions'
 
 // WARN(engine): Named so the rpc contract stops at it: the inferred relational row nests too deep for `bun check`.
 export interface SharedTable extends Omit<

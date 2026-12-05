@@ -1,3 +1,5 @@
+import { BillingRpcs } from '@tamery/api-contract/billing'
+import { CurrentSession } from '@tamery/api-contract/context'
 import { users } from '@tamery/db/schema'
 import { StripeNotConfigured } from '@tamery/shared/errors/billing'
 import { NotFound } from '@tamery/shared/errors/http'
@@ -7,10 +9,8 @@ import { Effect } from 'effect'
 import { ApiConfig } from '~/platform/config'
 import { Db } from '~/platform/db'
 import { Stripe } from '~/platform/stripe'
-import { CurrentSession } from '~/rpc/context'
 
 import { checkBillingDestinations } from '../billing-destination'
-import { BillingRpcs } from '../rpcs'
 import { Subscriptions } from '../subscription'
 
 export const openBillingPortalHandler = BillingRpcs.toLayerHandler(

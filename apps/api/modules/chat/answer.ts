@@ -1,9 +1,8 @@
+import type { AiAccess } from '@tamery/api-contract/context'
 import { AiBudgetSpent, NoAiProvider } from '@tamery/shared/errors/billing'
 import { PinnedProviderUnavailable } from '@tamery/shared/errors/chat'
 import { BadRequest, Conflict } from '@tamery/shared/errors/http'
 import { Stream } from 'effect'
-
-import type { AiAccess } from '~/rpc/context'
 
 export const invalidMessages = () =>
   new BadRequest({ message: 'Invalid messages' })

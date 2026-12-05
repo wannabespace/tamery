@@ -1,9 +1,11 @@
+import {
+  ConnectionMachine,
+  Machine,
+} from '@tamery/api-contract/machines/schemas'
+import { SyncChange } from '@tamery/api-contract/schemas'
 import { Schema } from 'effect'
 
 import { Publisher } from '~/platform/publisher'
-import { SyncChange } from '~/rpc/schemas'
-
-import { ConnectionMachine, Machine } from './rpcs/schemas'
 
 export const signInEvents = Publisher.channel(
   'publisher:code-challenge',

@@ -1,9 +1,8 @@
+import { ConnectionsRpcs } from '@tamery/api-contract/connections'
+import { CurrentSession } from '@tamery/api-contract/context'
 import { Effect } from 'effect'
 
-import { CurrentSession } from '~/rpc/context'
-
 import { ConnectionResources } from '../resources'
-import { ConnectionsRpcs } from '../rpcs'
 
 export const createConnectionResourceHandler = ConnectionsRpcs.toLayerHandler(
   'CreateConnectionResource',

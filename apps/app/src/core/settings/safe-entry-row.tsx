@@ -1,5 +1,5 @@
 import { Delete02Icon, PencilEdit01Icon } from '@hugeicons/core-free-icons'
-import type { ListSafeEntries } from '@tamery/api/modules/safe-storage/rpcs/list-safe-entries'
+import type { ListSafeEntries } from '@tamery/api-contract/safe-storage/list-safe-entries'
 import { SettingsRow } from '@tamery/ui/components/custom/settings-group'
 import { useMutation } from '@tanstack/react-query'
 import { format } from 'date-fns'

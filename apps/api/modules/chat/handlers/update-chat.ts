@@ -1,15 +1,15 @@
 import { compactAt } from '@tamery/ai/models'
+import { ChatRpcs } from '@tamery/api-contract/chat'
+import { CurrentSession } from '@tamery/api-contract/context'
+import { requirePermission } from '@tamery/api-contract/permissions'
 import { chats } from '@tamery/db/schema'
 import { BadRequest } from '@tamery/shared/errors/http'
 import { and, eq } from 'drizzle-orm'
 import { Effect, Schema } from 'effect'
 
 import { Db } from '~/platform/db'
-import { CurrentSession } from '~/rpc/context'
-import { requirePermission } from '~/rpc/permissions'
 
 import { chatsChannel } from '../publishers'
-import { ChatRpcs } from '../rpcs'
 
 const isCompactAt = Schema.is(Schema.NullOr(compactAt))
 

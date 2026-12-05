@@ -1,10 +1,9 @@
+import { ChatRpcs } from '@tamery/api-contract/chat'
+import { ChatMessagePartRow } from '@tamery/api-contract/chat/schemas'
 import { chats, chatsMessages, chatsMessagesParts } from '@tamery/db/schema'
 import { and, eq, getColumns } from 'drizzle-orm'
 
 import { createSync, idIn } from '~/rpc/sync'
-
-import { ChatRpcs } from '../rpcs'
-import { ChatMessagePartRow } from '../rpcs/schemas'
 
 export const syncChatMessagePartsHandler = ChatRpcs.toLayerHandler(
   'SyncChatMessageParts',

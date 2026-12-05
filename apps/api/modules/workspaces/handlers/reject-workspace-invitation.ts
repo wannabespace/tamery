@@ -1,11 +1,11 @@
+import { RequestInfo } from '@tamery/api-contract/context'
+import { WorkspacesRpcs } from '@tamery/api-contract/workspaces'
 import { Effect } from 'effect'
 
 import { auth } from '~/lib/auth'
 import { authApi } from '~/rpc/auth-api'
-import { RequestInfo } from '~/rpc/context'
 
 import { memberEvents } from '../membership'
-import { WorkspacesRpcs } from '../rpcs'
 
 export const rejectWorkspaceInvitationHandler = WorkspacesRpcs.toLayerHandler(
   'RejectWorkspaceInvitation',

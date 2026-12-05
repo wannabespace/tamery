@@ -1,9 +1,9 @@
 import { AI_QUERY_LIMITS } from '@tamery/ai/limits'
+import { UpdateQuery } from '@tamery/api-contract/ai/update-query'
+import { TranscribeDictation } from '@tamery/api-contract/chat/transcribe-dictation'
 import { base64ToBytes } from '@tamery/shared/base64'
 import { Effect, Predicate, Schema } from 'effect'
 
-import { UpdateQuery } from '~/modules/ai/rpcs/update-query'
-import { TranscribeDictation } from '~/modules/chat/rpcs/transcribe-dictation'
 import type { LegacyAdapter } from '~/orpc/router'
 
 const UpdateQueryWithFiles = Schema.Struct({

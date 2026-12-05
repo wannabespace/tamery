@@ -1,7 +1,11 @@
-import { Publisher } from '~/platform/publisher'
-import { SyncChange } from '~/rpc/schemas'
+import {
+  ChatMessagePartRow,
+  ChatMessageRow,
+  ChatRow,
+} from '@tamery/api-contract/chat/schemas'
+import { SyncChange } from '@tamery/api-contract/schemas'
 
-import { ChatMessagePartRow, ChatMessageRow, ChatRow } from './rpcs/schemas'
+import { Publisher } from '~/platform/publisher'
 
 export const chatsChannel = Publisher.channel(
   'publisher:chats',

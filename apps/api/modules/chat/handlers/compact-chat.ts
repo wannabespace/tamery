@@ -1,13 +1,12 @@
 import { AiFeature } from '@tamery/ai/usage'
+import { ChatRpcs } from '@tamery/api-contract/chat'
+import { CurrentSession, Payer } from '@tamery/api-contract/context'
 import { InternalError } from '@tamery/shared/errors/http'
 import { Effect, Option } from 'effect'
-
-import { CurrentSession, Payer } from '~/rpc/context'
 
 import { Attachments } from '../attachments'
 import { ChatCompaction } from '../compaction'
 import { ChatPersist } from '../persist'
-import { ChatRpcs } from '../rpcs'
 
 export const compactChatHandler = ChatRpcs.toLayerHandler(
   'CompactChat',

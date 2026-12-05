@@ -1,9 +1,12 @@
+import { CurrentSession, RequestInfo } from '@tamery/api-contract/context'
+import {
+  IpRateLimit,
+  RateLimit,
+  UserRateLimit,
+} from '@tamery/api-contract/middleware'
 import { TooManyRequests } from '@tamery/shared/errors/http'
 import { Context, Duration, Effect, Layer, Option } from 'effect'
 import { RateLimiter } from 'effect/persistence'
-
-import { CurrentSession, RequestInfo } from './context'
-import { IpRateLimit, RateLimit, UserRateLimit } from './middleware'
 
 export const consumeRateLimit = Effect.fn(function* consumeRateLimit(
   annotations: Context.Context<never>,

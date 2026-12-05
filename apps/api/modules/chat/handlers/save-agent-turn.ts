@@ -1,5 +1,9 @@
 import { ChatStream } from '@tamery/ai/features'
 import type { AppUIMessage } from '@tamery/ai/message'
+import { ChatRpcs } from '@tamery/api-contract/chat'
+import { FailedAgents } from '@tamery/api-contract/chat/stream-chat'
+import { AiAccess, CurrentSession } from '@tamery/api-contract/context'
+import { requirePermission } from '@tamery/api-contract/permissions'
 import { NotFound } from '@tamery/shared/errors/http'
 import { pick } from '@tamery/shared/utils'
 import { validateUIMessages } from 'ai'
@@ -7,14 +11,10 @@ import { Effect, Schema } from 'effect'
 
 import { AiProviders } from '~/modules/billing'
 import { Db } from '~/platform/db'
-import { AiAccess, CurrentSession } from '~/rpc/context'
-import { requirePermission } from '~/rpc/permissions'
 
 import { invalidMessages, busy } from '../answer'
 import { namedAgents } from '../failed-agents'
 import { ChatPersist } from '../persist'
-import { ChatRpcs } from '../rpcs'
-import { FailedAgents } from '../rpcs/stream-chat'
 import { ChatSession } from '../session'
 
 type PartType = AppUIMessage['parts'][number]['type']

@@ -824,6 +824,9 @@ importers:
       '@tamery/ai':
         specifier: workspace:*
         version: link:../../packages/ai
+      '@tamery/api-contract':
+        specifier: workspace:*
+        version: link:../../packages/api-contract
       '@tamery/connection':
         specifier: workspace:*
         version: link:../../packages/connection
@@ -1123,9 +1126,9 @@ importers:
       '@standard-schema/spec':
         specifier: 'catalog:'
         version: 1.1.0
-      '@tamery/api':
+      '@tamery/api-contract':
         specifier: workspace:*
-        version: link:../api
+        version: link:../../packages/api-contract
       '@tamery/cli':
         specifier: workspace:*
         version: link:../cli
@@ -1207,9 +1210,9 @@ importers:
       '@orpc/server':
         specifier: 'catalog:'
         version: 2.0.0-beta.52(crossws@0.4.15(srvx@1.0.8))
-      '@tamery/api':
+      '@tamery/api-contract':
         specifier: workspace:*
-        version: link:../api
+        version: link:../../packages/api-contract
       '@tamery/configs':
         specifier: workspace:*
         version: link:../../packages/configs
@@ -1558,9 +1561,9 @@ importers:
       '@tailwindcss/vite':
         specifier: 'catalog:'
         version: 4.3.5(vite@8.3.8(@types/node@26.1.1)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
-      '@tamery/api':
+      '@tamery/api-contract':
         specifier: workspace:*
-        version: link:../api
+        version: link:../../packages/api-contract
       '@tamery/configs':
         specifier: workspace:*
         version: link:../../packages/configs
@@ -1627,6 +1630,9 @@ importers:
       '@tamery/api':
         specifier: workspace:*
         version: link:../api
+      '@tamery/api-contract':
+        specifier: workspace:*
+        version: link:../../packages/api-contract
       '@tamery/connection':
         specifier: workspace:*
         version: link:../../packages/connection
@@ -1743,9 +1749,9 @@ importers:
       '@tailwindcss/vite':
         specifier: 'catalog:'
         version: 4.3.5(vite@8.3.8(@types/node@26.1.1)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
-      '@tamery/api':
+      '@tamery/api-contract':
         specifier: workspace:*
-        version: link:../api
+        version: link:../../packages/api-contract
       '@tamery/configs':
         specifier: workspace:*
         version: link:../../packages/configs
@@ -1834,6 +1840,37 @@ importers:
       '@types/d3-dsv':
         specifier: 'catalog:'
         version: 3.0.7
+
+  packages/api-contract:
+    dependencies:
+      '@tamery/ai':
+        specifier: workspace:*
+        version: link:../ai
+      '@tamery/shared':
+        specifier: workspace:*
+        version: link:../shared
+      ai:
+        specifier: 'catalog:'
+        version: 7.0.179(zod@4.6.7)
+      effect:
+        specifier: 'catalog:'
+        version: 4.1.7
+      permix:
+        specifier: 'catalog:'
+        version: 4.5.0(@tanstack/react-start@1.169.7(esbuild@0.28.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rolldown@1.2.19)(rollup@4.65.0)(supports-color@7.2.0)(vite@8.3.8(@types/node@26.1.1)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)))(drizzle-orm@1.0.0-rc.6(@effect/sql-pg@4.1.7(effect@4.1.7))(@libsql/client@0.18.0)(@opentelemetry/api@1.9.1)(@types/mssql@12.3.0(supports-color@7.2.0))(@types/pg@8.23.1)(bun-types@1.4.5)(effect@4.1.7)(mssql@12.8.0(supports-color@7.2.0))(mysql2@3.24.6(@types/node@26.1.1))(pg@8.23.1)(valibot@1.5.0(typescript@7.0.2))(zod@4.6.7))(effect@4.1.7)(express@5.2.1(supports-color@7.2.0))(hono@4.13.19)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(reflect-metadata@0.2.2)(solid-js@1.9.20)
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+    devDependencies:
+      '@tamery/configs':
+        specifier: workspace:*
+        version: link:../configs
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      ua-parser-js:
+        specifier: 'catalog:'
+        version: 2.0.10
 
   packages/configs:
     devDependencies:

@@ -1,7 +1,7 @@
-import { Publisher } from '~/platform/publisher'
-import { SyncChange } from '~/rpc/schemas'
+import { SavedQuery } from '@tamery/api-contract/queries/schemas'
+import { SyncChange } from '@tamery/api-contract/schemas'
 
-import { SavedQuery } from './rpcs/schemas'
+import { Publisher } from '~/platform/publisher'
 
 export const publisher = Publisher.channel(
   'publisher:queries',

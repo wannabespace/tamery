@@ -1,12 +1,11 @@
+import { CurrentSession } from '@tamery/api-contract/context'
+import { MachinesRpcs } from '@tamery/api-contract/machines'
 import { NotFound } from '@tamery/shared/errors/http'
 import { Effect } from 'effect'
-
-import { CurrentSession } from '~/rpc/context'
 
 import { ConnectionMachines } from '../connection-machines'
 import { toMachineId } from '../machine-id'
 import { connectionMachineEvents, changeType } from '../publishers'
-import { MachinesRpcs } from '../rpcs'
 
 export const createConnectionMachineHandler = MachinesRpcs.toLayerHandler(
   'CreateConnectionMachine',

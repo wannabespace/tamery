@@ -1,3 +1,6 @@
+import { BillingRpcs } from '@tamery/api-contract/billing'
+import { CurrentSession } from '@tamery/api-contract/context'
+import { requirePermission } from '@tamery/api-contract/permissions'
 import { CREDIT_TOP_UP, topUpChargeCents } from '@tamery/shared/credits'
 import { StripeNotConfigured } from '@tamery/shared/errors/billing'
 import { InternalError } from '@tamery/shared/errors/http'
@@ -5,13 +8,10 @@ import { Effect } from 'effect'
 
 import { Db } from '~/platform/db'
 import { Stripe } from '~/platform/stripe'
-import { CurrentSession } from '~/rpc/context'
-import { requirePermission } from '~/rpc/permissions'
 
 import { checkBillingDestinations } from '../billing-destination'
 import { CREDITS_PAYMENT_KIND } from '../credits'
 import { getStripeCustomerId } from '../customer'
-import { BillingRpcs } from '../rpcs'
 
 export const topUpCreditsHandler = BillingRpcs.toLayerHandler(
   'TopUpCredits',

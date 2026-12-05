@@ -6,12 +6,11 @@ import {
   MAX_COMPACT_AT,
   servesModel,
 } from '@tamery/ai/models'
+import { ChatRpcs } from '@tamery/api-contract/chat'
+import { AiAccess, CurrentSession } from '@tamery/api-contract/context'
 import { Effect } from 'effect'
 
 import { AiProviders } from '~/modules/billing'
-import { AiAccess, CurrentSession } from '~/rpc/context'
-
-import { ChatRpcs } from '../rpcs'
 
 export const listChatModelsHandler = ChatRpcs.toLayerHandler(
   'ListChatModels',

@@ -1,5 +1,5 @@
 import { servesModel } from '@tamery/ai/models/settings'
-import type { ListAiProviders } from '@tamery/api/modules/ai/rpcs/list-ai-providers'
+import type { ListAiProviders } from '@tamery/api-contract/ai/list-ai-providers'
 import { useQuery } from '@tanstack/react-query'
 import { Predicate } from 'effect'
 import type { Rpc } from 'effect/rpc'

@@ -1,10 +1,9 @@
+import { CurrentSession } from '@tamery/api-contract/context'
+import { MachinesRpcs } from '@tamery/api-contract/machines'
 import { Effect } from 'effect'
-
-import { CurrentSession } from '~/rpc/context'
 
 import { ConnectionMachines } from '../connection-machines'
 import { connectionMachineEvents } from '../publishers'
-import { MachinesRpcs } from '../rpcs'
 
 export const removeConnectionMachineHandler = MachinesRpcs.toLayerHandler(
   'RemoveConnectionMachine',

@@ -28,6 +28,7 @@
     "@orpc/server": "catalog:",
     "@react-email/components": "catalog:",
     "@tamery/ai": "workspace:*",
+    "@tamery/api-contract": "workspace:*",
     "@tamery/connection": "workspace:*",
     "@tamery/db": "workspace:*",
     "@tamery/mongo": "workspace:*",

@@ -1,4 +1,4 @@
-import type { ListSubscriptions } from '@tamery/api/modules/billing/rpcs/list-subscriptions'
+import type { ListSubscriptions } from '@tamery/api-contract/billing/list-subscriptions'
 import { ACTIVE_SUBSCRIPTION_STATUSES } from '@tamery/shared/constants'
 import type { QueryFunctionContext } from '@tanstack/react-query'
 import { useQuery } from '@tanstack/react-query'

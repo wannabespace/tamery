@@ -1,15 +1,15 @@
 import { completeQuery } from '@tamery/ai/features'
 import { AiFeature } from '@tamery/ai/usage'
+import { AiRpcs } from '@tamery/api-contract/ai'
+import { AiAccess, CurrentSession } from '@tamery/api-contract/context'
 import { AiRequestFailed } from '@tamery/shared/errors/ai'
 import { Effect } from 'effect'
 
 import { withAbortSignal } from '~/lib/abort-signal'
 import { AiUsage, Usage } from '~/modules/billing'
 import { BackgroundWork } from '~/platform/background'
-import { AiAccess, CurrentSession } from '~/rpc/context'
 
 import { providerFailed } from '../provider-failed'
-import { AiRpcs } from '../rpcs'
 
 export const completeQueryHandler = AiRpcs.toLayerHandler(
   'CompleteQuery',

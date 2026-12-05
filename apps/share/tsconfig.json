@@ -9,9 +9,6 @@
   },
   "references": [
     {
-      "path": "../api"
-    },
-    {
       "path": "../proxy"
     }
   ],

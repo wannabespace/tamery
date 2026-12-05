@@ -1,8 +1,7 @@
+import { AccountRpcs } from '@tamery/api-contract/account'
+import { CurrentSession } from '@tamery/api-contract/context'
 import { Effect } from 'effect'
 
-import { CurrentSession } from '~/rpc/context'
-
-import { AccountRpcs } from '../rpcs'
 import { Sessions } from '../sessions'
 
 export const listSessionsHandler = AccountRpcs.toLayerHandler(

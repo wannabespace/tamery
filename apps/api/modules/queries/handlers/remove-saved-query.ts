@@ -1,9 +1,8 @@
+import { CurrentSession } from '@tamery/api-contract/context'
+import { QueriesRpcs } from '@tamery/api-contract/queries'
 import { Effect } from 'effect'
 
-import { CurrentSession } from '~/rpc/context'
-
 import { Queries } from '../queries'
-import { QueriesRpcs } from '../rpcs'
 
 export const removeSavedQueryHandler = QueriesRpcs.toLayerHandler(
   'RemoveSavedQuery',

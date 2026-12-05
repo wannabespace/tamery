@@ -1,14 +1,14 @@
 import { ChatStream } from '@tamery/ai/features'
+import { ChatRpcs } from '@tamery/api-contract/chat'
+import { CurrentSession } from '@tamery/api-contract/context'
 import { chats } from '@tamery/db/schema'
 import { and, eq, or } from 'drizzle-orm'
 import { Effect } from 'effect'
 
 import { Db } from '~/platform/db'
-import { CurrentSession } from '~/rpc/context'
 
 import { ChatPersist } from '../persist'
 import { chatsChannel } from '../publishers'
-import { ChatRpcs } from '../rpcs'
 
 export const removeChatHandler = ChatRpcs.toLayerHandler(
   'RemoveChat',

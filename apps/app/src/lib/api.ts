@@ -1,4 +1,4 @@
-import { ApiRpcs } from '@tamery/api/rpcs'
+import { ApiRpcs } from '@tamery/api-contract/rpcs'
 import { RPC_PATH } from '@tamery/shared/ports'
 import { rpcProtocol } from '@tamery/shared/rpc-client'
 import { Context, Effect, Layer } from 'effect'

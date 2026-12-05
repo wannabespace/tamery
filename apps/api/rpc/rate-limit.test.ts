@@ -1,15 +1,11 @@
 import { expect, test } from 'bun:test'
 
-import { TooManyRequests } from '@tamery/shared/errors/http'
-import type { Schema } from 'effect'
-import { Context, Effect, Layer } from 'effect'
-import { RateLimiter } from 'effect/persistence'
-import type { RpcMiddleware } from 'effect/rpc'
-import { Rpc, RpcGroup, RpcTest } from 'effect/rpc'
-
-import { ApiRpcs } from '~/rpcs'
-
-import { AiAccess, CurrentSession, Payer, RequestInfo } from './context'
+import {
+  AiAccess,
+  CurrentSession,
+  Payer,
+  RequestInfo,
+} from '@tamery/api-contract/context'
 import {
   AiPermissions,
   Auth,
@@ -19,8 +15,16 @@ import {
   RateLimit,
   RequestLog,
   UserRateLimit,
-} from './middleware'
-import { permissions } from './permissions'
+} from '@tamery/api-contract/middleware'
+import { permissions } from '@tamery/api-contract/permissions'
+import { ApiRpcs } from '@tamery/api-contract/rpcs'
+import { TooManyRequests } from '@tamery/shared/errors/http'
+import type { Schema } from 'effect'
+import { Context, Effect, Layer } from 'effect'
+import { RateLimiter } from 'effect/persistence'
+import type { RpcMiddleware } from 'effect/rpc'
+import { Rpc, RpcGroup, RpcTest } from 'effect/rpc'
+
 import { ipRateLimitLayer, userRateLimitLayer } from './rate-limit'
 
 const rpcs: readonly {

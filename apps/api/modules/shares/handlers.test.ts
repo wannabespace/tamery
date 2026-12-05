@@ -1,12 +1,12 @@
 import { beforeEach, expect, mock, test } from 'bun:test'
 import process from 'node:process'
 
+import { CurrentSession } from '@tamery/api-contract/context'
 import { SyncType } from '@tamery/shared/enums/sync-type'
 import { Effect, Layer, ManagedRuntime } from 'effect'
 
 import { ApiConfig } from '~/platform/config'
 import { Db } from '~/platform/db'
-import { CurrentSession } from '~/rpc/context'
 
 const storedDefaults = () => ({
   connectionString: 'postgres://user:p@ss@host/default?sslmode=require',
@@ -40,7 +40,7 @@ Object.assign(process.env, {
   USER_KEY_SECRET: 'test-user-key-secret-of-32-chars',
 })
 const { sharesHandlers } = await import('./handlers')
-const { SharesRpcs } = await import('./rpcs')
+const { SharesRpcs } = await import('@tamery/api-contract/shares')
 const { ShareAccess } = await import('./access')
 const { Shares } = await import('./shares')
 const { EncryptionKeys } = await import('~/modules/workspaces')

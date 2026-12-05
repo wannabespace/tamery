@@ -1,9 +1,8 @@
+import { BillingRpcs } from '@tamery/api-contract/billing'
+import { CurrentSession } from '@tamery/api-contract/context'
 import { Effect } from 'effect'
 
-import { CurrentSession } from '~/rpc/context'
-
 import { Credits } from '../credits'
-import { BillingRpcs } from '../rpcs'
 
 export const getCreditsHandler = BillingRpcs.toLayerHandler(
   'GetCredits',

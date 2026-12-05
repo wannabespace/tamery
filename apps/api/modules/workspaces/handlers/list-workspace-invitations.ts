@@ -1,3 +1,5 @@
+import { RequestInfo } from '@tamery/api-contract/context'
+import { WorkspacesRpcs } from '@tamery/api-contract/workspaces'
 import { users } from '@tamery/db/schema'
 import { invitableRole } from '@tamery/shared/workspace'
 import { inArray } from 'drizzle-orm'
@@ -6,9 +8,6 @@ import { Effect } from 'effect'
 import { auth } from '~/lib/auth'
 import { Db } from '~/platform/db'
 import { authApi } from '~/rpc/auth-api'
-import { RequestInfo } from '~/rpc/context'
-
-import { WorkspacesRpcs } from '../rpcs'
 
 export const listWorkspaceInvitationsHandler = WorkspacesRpcs.toLayerHandler(
   'ListWorkspaceInvitations',

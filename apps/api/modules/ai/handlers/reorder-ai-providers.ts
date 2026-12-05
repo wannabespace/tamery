@@ -1,10 +1,9 @@
+import { AiRpcs } from '@tamery/api-contract/ai'
+import { CurrentSession } from '@tamery/api-contract/context'
 import { AiProvidersChanged } from '@tamery/shared/errors/ai'
 import { Effect } from 'effect'
 
 import { AiProviders } from '~/modules/billing'
-import { CurrentSession } from '~/rpc/context'
-
-import { AiRpcs } from '../rpcs'
 
 export const reorderAiProvidersHandler = AiRpcs.toLayerHandler(
   'ReorderAiProviders',

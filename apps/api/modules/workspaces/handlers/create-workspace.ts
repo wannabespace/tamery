@@ -1,10 +1,9 @@
+import { CurrentSession } from '@tamery/api-contract/context'
+import { requirePermission } from '@tamery/api-contract/permissions'
+import { WorkspacesRpcs } from '@tamery/api-contract/workspaces'
 import { Effect } from 'effect'
 
-import { CurrentSession } from '~/rpc/context'
-import { requirePermission } from '~/rpc/permissions'
-
 import { workspaceEvents } from '../publishers'
-import { WorkspacesRpcs } from '../rpcs'
 import { Workspaces } from '../workspaces'
 
 export const createWorkspaceHandler = WorkspacesRpcs.toLayerHandler(

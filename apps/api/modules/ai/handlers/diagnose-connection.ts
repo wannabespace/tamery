@@ -1,14 +1,14 @@
 import { diagnoseConnection } from '@tamery/ai/features'
 import { AiFeature } from '@tamery/ai/usage'
+import { AiRpcs } from '@tamery/api-contract/ai'
+import { CurrentSession, RequestInfo } from '@tamery/api-contract/context'
 import { AiRequestFailed } from '@tamery/shared/errors/ai'
 import { Effect } from 'effect'
 
 import { withAbortSignal } from '~/lib/abort-signal'
 import { AiUsage } from '~/modules/billing'
-import { CurrentSession, RequestInfo } from '~/rpc/context'
 
 import { providerFailed } from '../provider-failed'
-import { AiRpcs } from '../rpcs'
 
 export const diagnoseConnectionHandler = AiRpcs.toLayerHandler(
   'DiagnoseConnection',

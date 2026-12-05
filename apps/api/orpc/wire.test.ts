@@ -11,6 +11,14 @@ import type { AnyNestedClient } from '@orpc/client'
 import { createORPCClient, ORPCError } from '@orpc/client'
 import { RPCLink } from '@orpc/client/fetch'
 import { walkProcedureContractsSync } from '@orpc/server'
+import {
+  AiAccess,
+  CurrentSession,
+  MaybeSession,
+  Payer,
+  RequestInfo,
+} from '@tamery/api-contract/context'
+import { ApiRpcs } from '@tamery/api-contract/rpcs'
 import { CLIENT_IP_HEADER } from '@tamery/shared/constants'
 import { ShareLocked } from '@tamery/shared/errors/shares'
 import { APIError } from 'better-auth/api'
@@ -22,14 +30,6 @@ import { Hono } from 'hono'
 import { SessionActivity } from '~/lib/session-activity'
 import { AiProviders, Credits, Subscriptions } from '~/modules/billing'
 import { ApiConfig } from '~/platform/config'
-import {
-  AiAccess,
-  CurrentSession,
-  MaybeSession,
-  Payer,
-  RequestInfo,
-} from '~/rpc/context'
-import { ApiRpcs } from '~/rpcs'
 import type { AppVariables } from '~/variables'
 
 import { LEGACY_REQUESTS } from './wire-requests'

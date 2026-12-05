@@ -9,10 +9,5 @@
     "allowJs": true,
     "checkJs": true
   },
-  "references": [
-    {
-      "path": "../api"
-    }
-  ],
   "include": [".", "package.json"]
 }

@@ -1,7 +1,8 @@
+import { WorkspacesRpcs } from '@tamery/api-contract/workspaces'
+
 import { createEvents } from '~/rpc/sync'
 
 import { invitationEvents } from '../publishers'
-import { WorkspacesRpcs } from '../rpcs'
 
 export const workspaceInvitationEventsHandler = WorkspacesRpcs.toLayerHandler(
   'WorkspaceInvitationEvents',

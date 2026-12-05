@@ -16,6 +16,7 @@
     "@orpc/effect": "catalog:",
     "@orpc/server": "catalog:",
     "@tamery/api": "workspace:*",
+    "@tamery/api-contract": "workspace:*",
     "@tamery/connection": "workspace:*",
     "@tamery/mongo": "workspace:*",
     "@tamery/query-proxy": "workspace:*",

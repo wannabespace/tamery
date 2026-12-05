@@ -3,6 +3,8 @@ import { CHAT_LIMITS } from '@tamery/ai/limits'
 import type { AppUIMessage } from '@tamery/ai/message'
 import { isRelayed, isSqlRun, textFromMessage } from '@tamery/ai/message'
 import { AiFeature } from '@tamery/ai/usage'
+import { ChatRpcs } from '@tamery/api-contract/chat'
+import { CurrentSession, Payer } from '@tamery/api-contract/context'
 import { additiveOnly as mongoAdditiveOnly } from '@tamery/mongo/effects'
 import { getDialect, isSqlDialect } from '@tamery/shared/enums/connection-type'
 import { safeStorage } from '@tamery/shared/safe-storage'
@@ -10,10 +12,8 @@ import { additiveOnly, dialects } from '@tamery/sql'
 import { Effect, Option, Schedule } from 'effect'
 
 import { withAbortSignal } from '~/lib/abort-signal'
-import { CurrentSession, Payer } from '~/rpc/context'
 
 import { ChatPersist } from '../persist'
-import { ChatRpcs } from '../rpcs'
 import { ChatSession } from '../session'
 
 const judgedCallPoll = Schedule.spaced(250).pipe(

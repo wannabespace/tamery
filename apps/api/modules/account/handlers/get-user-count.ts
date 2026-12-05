@@ -1,6 +1,6 @@
+import { AccountRpcs } from '@tamery/api-contract/account'
 import { Effect } from 'effect'
 
-import { AccountRpcs } from '../rpcs'
 import { Users } from '../users'
 
 export const getUserCountHandler = AccountRpcs.toLayerHandler(

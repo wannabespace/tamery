@@ -1,7 +1,8 @@
+import { QueriesRpcs } from '@tamery/api-contract/queries'
+
 import { createEvents } from '~/rpc/sync'
 
 import { publisher } from '../publisher'
-import { QueriesRpcs } from '../rpcs'
 
 export const savedQueryEventsHandler = QueriesRpcs.toLayerHandler(
   'SavedQueryEvents',

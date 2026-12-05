@@ -2,10 +2,9 @@ import { beforeEach, expect, mock, test } from 'bun:test'
 import { setTimeout as nextTick } from 'node:timers/promises'
 
 import { NodeRedis } from '@effect/platform-node'
+import type { permissions } from '@tamery/api-contract/permissions'
 import { FREE_WEEKLY_LIMITS } from '@tamery/shared/usage'
 import { Effect, Layer, ManagedRuntime } from 'effect'
-
-import type { permissions } from '~/rpc/permissions'
 
 const counters = new Map<string, number>()
 const add = async (key: string, by: number) => {
@@ -39,7 +38,7 @@ let slotFree = true
 
 const { Credits } = await import('./credits')
 const { Usage } = await import('./usage')
-const { permissions: permix } = await import('~/rpc/permissions')
+const { permissions: permix } = await import('@tamery/api-contract/permissions')
 
 const usage = await ManagedRuntime.make(
   Usage.layer.pipe(

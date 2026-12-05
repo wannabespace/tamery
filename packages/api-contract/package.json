@@ -1,0 +1,22 @@
+{
+  "name": "@tamery/api-contract",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check-types": "bun check",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@tamery/ai": "workspace:*",
+    "@tamery/shared": "workspace:*",
+    "ai": "catalog:",
+    "effect": "catalog:",
+    "permix": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@tamery/configs": "workspace:*",
+    "typescript": "catalog:",
+    "ua-parser-js": "catalog:"
+  }
+}

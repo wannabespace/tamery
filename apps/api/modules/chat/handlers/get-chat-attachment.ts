@@ -1,10 +1,9 @@
+import { ChatRpcs } from '@tamery/api-contract/chat'
+import { CurrentSession } from '@tamery/api-contract/context'
 import { NotFound } from '@tamery/shared/errors/http'
 import { Effect } from 'effect'
 
-import { CurrentSession } from '~/rpc/context'
-
 import { Attachments } from '../attachments'
-import { ChatRpcs } from '../rpcs'
 import { ChatSession } from '../session'
 
 export const getChatAttachmentHandler = ChatRpcs.toLayerHandler(

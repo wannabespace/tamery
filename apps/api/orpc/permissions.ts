@@ -1,9 +1,8 @@
 import { middlewareGen } from '@orpc/effect'
 import type { WithEffectContext } from '@orpc/effect'
 import { os } from '@orpc/server'
-
-import type { Permission, permissions } from '~/rpc/permissions'
-import { requirePermission } from '~/rpc/permissions'
+import type { Permission, permissions } from '@tamery/api-contract/permissions'
+import { requirePermission } from '@tamery/api-contract/permissions'
 
 export const requirePermissionMiddleware = (path: Permission) =>
   os
