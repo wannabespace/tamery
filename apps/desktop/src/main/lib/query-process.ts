@@ -12,7 +12,6 @@ import {
   Layer,
   Match,
   Option,
-  Queue,
   RcMap,
   Stream,
 } from 'effect'
@@ -22,6 +21,7 @@ import { utilityProcess } from 'electron'
 import type { CopyDatabaseRequest } from '../copy-database'
 import { QueryProcessFailed, QueryProcessStopped } from '../errors'
 import type { QueryProcessReply, QueryProcessRequest } from '../query'
+import { messages } from './messages'
 import { confirmHostKey } from './ssh-host-key'
 
 type Answer = Exit.Exit<unknown, QueryProcessFailed | QueryProcessStopped>
@@ -45,19 +45,8 @@ const settle = (running: Running, id: number, answer: Answer) =>
     }
   })
 
-const replies = (worker: UtilityProcess) =>
-  Stream.callback<QueryProcessReply>((queue) => {
-    const listener = (reply: QueryProcessReply) => {
-      Queue.offerUnsafe(queue, reply)
-    }
-    return Effect.acquireRelease(
-      Effect.sync(() => worker.on('message', listener)),
-      () => Effect.sync(() => worker.off('message', listener))
-    )
-  })
-
 const answerReplies = (running: Running) =>
-  Stream.runForEach(replies(running.worker), (reply) =>
+  Stream.runForEach(messages<QueryProcessReply>(running.worker), (reply) =>
     Match.value(reply).pipe(
       Match.discriminators('type')({
         copyLog: ({ id, line }) =>
