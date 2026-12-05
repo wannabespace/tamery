@@ -47,6 +47,7 @@ import {
   chatDraftWrites,
   chatFilesStore,
   composerFocusRequestStore,
+  setChatDraft,
 } from '../stores'
 import { AttachmentChip } from './attachment-chip'
 import { ATTACHMENT_ACCEPT, readAttachments } from './attachments'
@@ -204,6 +205,9 @@ export const ChatInput = ({
       }
       menu.reset()
       setText('')
+      // WARN(race): Sending renames a new chat's tab, and its remounted composer reads the draft before this one's debounced write lands.
+      chatDraftWrites.cancel(chatId)
+      setChatDraft(chatId, connectionResource.id, '')
       setNotice(null)
     }
     const keywords = isSql

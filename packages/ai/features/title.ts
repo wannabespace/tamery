@@ -21,6 +21,15 @@ const TITLE_INSTRUCTIONS = [
   'Return only the title text.',
 ].join('\n')
 
+const titleFromPrompt = (prompt: string) => {
+  const words = prompt.replaceAll(/\s+/gu, ' ').trim()
+  const cut =
+    words.length <= TITLE_MAX_LENGTH
+      ? words
+      : `${words.slice(0, words.lastIndexOf(' ', TITLE_MAX_LENGTH - 1) + 1 || TITLE_MAX_LENGTH - 1).trimEnd()}…`
+  return cut.charAt(0).toUpperCase() + cut.slice(1)
+}
+
 export const generateChatTitle = (data: {
   messages: AppUIMessage[]
   key: PayingKey
@@ -45,7 +54,9 @@ export const generateChatTitle = (data: {
   ).pipe(
     Effect.map(({ text }) => {
       const title = text.trim()
-      return title && title.length <= TITLE_MAX_LENGTH ? title : null
+      return title && title.length <= TITLE_MAX_LENGTH
+        ? title
+        : titleFromPrompt(prompt)
     })
   )
 }

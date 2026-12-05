@@ -24,6 +24,9 @@ import { ChatTurn } from './turn'
 const writes: unknown[] = []
 let claimed = true
 const recordStatus = mock(() => Effect.void)
+const payFor = mock(() => Effect.succeed({ providers: [] }))
+const fork = mock(() => Effect.void)
+let title: string | null = 'Title'
 const call = {
   client: new Rpc.ServerClient(0),
   headers: Headers.empty,
@@ -34,9 +37,9 @@ const runtime = ManagedRuntime.make(
   chatHandlers.pipe(
     Layer.provideMerge(
       Layer.mergeAll(
-        Layer.succeed(AiProviders, { recordStatus } as never),
+        Layer.succeed(AiProviders, { payFor, recordStatus } as never),
         Layer.succeed(Attachments, {} as never),
-        Layer.succeed(BackgroundWork, {} as never),
+        Layer.succeed(BackgroundWork, { fork } as never),
         Layer.succeed(ChatCompaction, {} as never),
         Layer.succeed(ChatPersist, {
           persistMessage: ({ message }: { message: unknown }) =>
@@ -50,7 +53,9 @@ const runtime = ManagedRuntime.make(
               return Effect.sync(() => writes.push('publish'))
             }),
         } as never),
-        Layer.succeed(ChatSession, { ensureChat: () => Effect.void } as never),
+        Layer.succeed(ChatSession, {
+          ensureChat: () => Effect.sync(() => ({ title })),
+        } as never),
         Layer.succeed(ChatStream, {
           begin: () =>
             Effect.sync(() => (claimed ? { release: Effect.void } : null)),
@@ -119,7 +124,10 @@ const asked = {
 
 beforeEach(() => {
   writes.length = 0
-  recordStatus.mockClear()
+  title = 'Title'
+  for (const fn of [recordStatus, payFor, fork]) {
+    fn.mockClear()
+  }
 })
 
 test("an agent's turn keeps only its timing and the agent that answered, written in one transaction and published after it commits", async () => {
@@ -252,4 +260,33 @@ test('an agent turn saved while the server answers the chat is refused and write
   await expect(save([asked])).rejects.toMatchObject({ _tag: 'Conflict' })
   expect(writes).toEqual([])
   claimed = true
+})
+
+test('an untitled agent chat pays for its title once its agent answered, never for a question it may still hand to Tamery', async () => {
+  title = null
+  await save([asked])
+  expect(payFor).not.toHaveBeenCalled()
+
+  await save([
+    asked,
+    {
+      id: 'answer',
+      parts: [{ text: '42', type: 'text' }],
+      role: 'assistant',
+    },
+  ])
+  expect(payFor).toHaveBeenCalledTimes(1)
+  expect(fork).toHaveBeenCalledTimes(1)
+})
+
+test('a titled agent chat pays for no title', async () => {
+  await save([
+    asked,
+    {
+      id: 'answer',
+      parts: [{ text: '42', type: 'text' }],
+      role: 'assistant',
+    },
+  ])
+  expect(payFor).not.toHaveBeenCalled()
 })

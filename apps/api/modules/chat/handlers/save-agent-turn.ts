@@ -6,6 +6,7 @@ import { validateUIMessages } from 'ai'
 import { Effect, Schema } from 'effect'
 
 import { AiProviders } from '~/modules/billing'
+import { BackgroundWork } from '~/platform/background'
 import { Db } from '~/platform/db'
 import { AiAccess, CurrentSession } from '~/rpc/context'
 import { requirePermission } from '~/rpc/permissions'
@@ -13,9 +14,11 @@ import { requirePermission } from '~/rpc/permissions'
 import { invalidMessages, busy } from '../answer'
 import { namedAgents } from '../failed-agents'
 import { ChatPersist } from '../persist'
+import { chatsChannel } from '../publishers'
 import { ChatRpcs } from '../rpcs'
 import { FailedAgents } from '../rpcs/stream-chat'
 import { ChatSession } from '../session'
+import { storeTitle } from '../turn-extras'
 
 type PartType = AppUIMessage['parts'][number]['type']
 
@@ -41,11 +44,13 @@ const agentMetadata = Schema.toStandardSchemaV1(
 const holdsOnly = (message: AppUIMessage, types: ReadonlySet<PartType>) =>
   message.parts.every((part) => types.has(part.type))
 
-// WARN(security): Stores the user's own agent's work unpaid: only parts no Tamery tool or judge reads, timing and failed agents by id; the server writes the rest.
+// WARN(security): Stores the agent's work unpaid (only a new chat's title is paid): parts no Tamery tool or judge reads, timing, failed agents by id.
 export const saveAgentTurnHandler = ChatRpcs.toLayerHandler(
   'SaveAgentTurn',
   Effect.gen(function* makeSaveAgentTurn() {
     const aiProviders = yield* AiProviders
+    const background = yield* BackgroundWork
+    const chatEvents = yield* chatsChannel
     const chatSession = yield* ChatSession
     const chatStream = yield* ChatStream
     const db = yield* Db
@@ -98,7 +103,7 @@ export const saveAgentTurnHandler = ChatRpcs.toLayerHandler(
           return yield* invalidMessages()
         }
         const owner = { chatId: input.chatId, userId: user.id }
-        yield* chatSession.ensureChat({
+        const chat = yield* chatSession.ensureChat({
           ...owner,
           connectionResourceId: input.connectionResourceId,
         })
@@ -118,6 +123,18 @@ export const saveAgentTurnHandler = ChatRpcs.toLayerHandler(
           )
           .pipe(Effect.ensuring(turn.release))
         yield* Effect.all(publish, { discard: true })
+        const payer =
+          !chat.title && answer
+            ? yield* aiProviders.payFor({ ...access, user })
+            : null
+        if (payer) {
+          yield* background.fork(
+            storeTitle(
+              { chatEvents, db },
+              { ...owner, messages: [asked], payer }
+            )
+          )
+        }
         if (answer) {
           const since = new Date(
             Math.min(answer.metadata?.startedAt ?? Date.now(), Date.now())

@@ -34,21 +34,30 @@ test('a huge first message reaches the title model cut to the excerpt limit', as
   expect(prompts[0]?.length).toBeLessThan(CHAT_LIMITS.excerpt + 100)
 })
 
-test('an answer longer than a title is dropped instead of stored as one', async () => {
+const titleFor = (text: string) =>
+  Effect.runPromise(
+    generateChatTitle({
+      key: TAMERY_ACCOUNT,
+      messages: [{ id: 'u', parts: [{ text, type: 'text' }], role: 'user' }],
+      telemetry: {},
+    })
+  )
+
+test('an answer longer than a title is dropped for the message’s own words', async () => {
   answers.push('Here is how you can find the duplicate orders in your table')
-  expect(
-    await Effect.runPromise(
-      generateChatTitle({
-        key: TAMERY_ACCOUNT,
-        messages: [
-          {
-            id: 'u',
-            parts: [{ text: 'find duplicates', type: 'text' }],
-            role: 'user',
-          },
-        ],
-        telemetry: {},
-      })
-    )
-  ).toBeNull()
+  expect(await titleFor('find duplicates')).toBe('Find duplicates')
+})
+
+test('an empty answer still names the chat once, from a long message cut at a word', async () => {
+  answers.push('  ')
+  const title = await titleFor(
+    'show me every order\nthat was paid twice last month'
+  )
+  expect(title).toBe('Show me every order that was…')
+  expect(title?.length).toBeLessThanOrEqual(30)
+})
+
+test('a fitting answer is the title', async () => {
+  answers.push('Duplicate orders')
+  expect(await titleFor('find duplicates')).toBe('Duplicate orders')
 })
