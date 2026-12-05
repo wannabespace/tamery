@@ -1,7 +1,7 @@
 import { PlugSocketIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import type { McpToolResult } from '@tamery/shared/mcp-servers'
-import { MCP_TOOL_PREFIX } from '@tamery/shared/mcp-servers'
+import { getMcpCallTitle } from '@tamery/shared/mcp-servers'
 import { Button } from '@tamery/ui/components/button'
 import { CodeBlock } from '@tamery/ui/components/custom/code-block'
 import { useMutation } from '@tanstack/react-query'
@@ -73,9 +73,7 @@ export const McpToolPart = ({
         },
       }) ?? Promise.resolve(),
   })
-  const title = found
-    ? `${found.server.name}: ${found.tool.title}`
-    : part.toolName.slice(MCP_TOOL_PREFIX.length).replace('__', ': ')
+  const title = getMcpCallTitle(part, found)
   const input = JSON.stringify(part.input ?? {}, null, 2)
   const icon = <HugeiconsIcon icon={PlugSocketIcon} strokeWidth={2} />
 

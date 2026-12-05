@@ -494,3 +494,42 @@ test('continuing an answer keeps the rating the user gave it meanwhile', async (
 
   expect(updates).toEqual([{ metadata: { rating: 'up', stopped: undefined } }])
 })
+
+test("an MCP call keeps the title it was made with through saving, reloading and the user's Run", async () => {
+  const titled = {
+    input: {},
+    state: 'input-available',
+    toolCallId: 'mcp-titled',
+    toolMetadata: { title: 'Warehouse: Look up stock' },
+    toolName: 'mcp__a9416ab5__qa_inventory_lookup',
+    type: 'dynamic-tool',
+  }
+  const ran = {
+    ...titled,
+    output: { isError: false, text: '3 left' },
+    state: 'output-available',
+  }
+  inserted.length = 0
+  updates.length = 0
+  await Effect.runPromise(
+    chatPersist
+      .persistMessage({
+        chatId: 'chat',
+        message: { id: 'answer', parts: [titled], role: 'assistant' } as never,
+        userId: 'user',
+      })
+      .pipe(Effect.flatten)
+  )
+  const [reloaded] = await loadStored([storedRow(titled)], null).runPromise(
+    Effect.andThen(ChatPersist, (persist) =>
+      persist.loadMessages({ chatId: 'chat', userId: 'user' })
+    )
+  )
+  stored.push({ id: 'part-4', order: 1, part: titled as never })
+  await answer(ran)
+  stored.pop()
+
+  expect(inserted).toEqual([[{ messageId: 'asked', order: 0, part: titled }]])
+  expect(reloaded?.parts).toEqual([titled] as never)
+  expect(updates).toContainEqual({ part: ran })
+})

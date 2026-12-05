@@ -580,3 +580,26 @@ test('no service call hands out a stored header, token or keyed URL', async () =
   expect(listed).not.toContain('url-secret')
   expect(Object.keys(service)).not.toContain('access')
 })
+
+test('a chat tool carries its server name and title, so a call shows them on a device that never saw the server', async () => {
+  await insertServer()
+  const local = {
+    name: 'Warehouse',
+    serverId: v7(),
+    tools: [
+      {
+        description: 'Looks up stock',
+        inputSchema: { type: 'object' },
+        name: 'qa_inventory_lookup',
+        title: 'Look up stock',
+      },
+    ],
+  }
+
+  const { tools } = await run(service.chatTools(userId, [local]))
+
+  expect(tools.map(({ title }) => title)).toEqual([
+    'Jira: create_issue',
+    'Warehouse: Look up stock',
+  ])
+})

@@ -219,7 +219,9 @@ export interface ChatStepInput {
   summary?: string
   connection: ChatConnection
   /** WARN(security): Only a lead chat's own turn: never a subagent or a relayed message, whose words must not reach another app unclicked. */
-  mcpTools?: Pick<McpServerTool, 'description' | 'inputSchema' | 'name'>[]
+  mcpTools?: (Pick<McpServerTool, 'description' | 'inputSchema' | 'name'> & {
+    title: string
+  })[]
   messages: AppUIMessage[]
   onEnd: (message: AppUIMessage) => Effect.Effect<void>
   onError: (error: unknown) => string
@@ -267,9 +269,13 @@ const getTools = (data: ChatStepInput): ToolSet => {
   return {
     ...leadTools,
     ...Object.fromEntries(
-      (data.mcpTools ?? []).map(({ description, inputSchema, name }) => [
+      (data.mcpTools ?? []).map(({ description, inputSchema, name, title }) => [
         name,
-        dynamicTool({ description, inputSchema: jsonSchema(inputSchema) }),
+        dynamicTool({
+          description,
+          inputSchema: jsonSchema(inputSchema),
+          metadata: { title },
+        }),
       ])
     ),
   }
