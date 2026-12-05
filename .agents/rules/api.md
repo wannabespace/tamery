@@ -2,9 +2,8 @@
 
 Effect RPC (`effect/rpc`). Placement: `architecture.md` → API modules. Permissions: `architecture.md` → Permissions.
 
-- Per rpc `rpcs/<rpc>.ts` (payload, `success` inline, `OutputValues` for drivers, `error` own failures) and `handlers/<rpc>.ts`. Shared schemas: `rpcs/schemas.ts`, generic: `rpc/schemas.ts`, never an endpoint. `index.ts` composes.
-- Contracts are bundled by clients: runtime imports only `effect`, client-safe `@tamery/shared/*` and `rpc/` files by relative path; handlers `import type`, never `~/` or `@tamery/db`.
-- After changing a contract, run `tsc` in `apps/api` before `check-types` elsewhere: clients check against its emitted `.types`.
+- Per rpc a contract `@tamery/api-contract/<module>/<rpc>.ts` via `makeRpc` (payload, `success` inline, `OutputValues` for drivers, `error` own failures) and a handler `handlers/<rpc>.ts`. Shared schemas: `<module>/schemas.ts`, generic: `@tamery/shared/schemas`, never an endpoint.
+- Clients import `@tamery/api-contract`, never `@tamery/api`; it never reaches the api or `@tamery/db` (`check-app-graph`). Server types reach it as `ServerTypes` (`declare module` in `rpc/context.ts`).
 - The last `.middleware()` wraps the others; `RequestLog` goes last on each group. HTTP status is always 200, so alerts count the `rpc` log line's `status` (`httpApiStatus`).
 - `create`/`remove` take one item: the offline outbox sends one row per call.
 - A wire change raises `RPC_MIN_VERSION`; older 1.x clients get 426 "update required".
