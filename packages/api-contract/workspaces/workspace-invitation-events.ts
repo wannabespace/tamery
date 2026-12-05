@@ -1,11 +1,9 @@
-import { RpcDefect } from '@tamery/shared/rpc'
 import { Schema } from 'effect'
-import { Rpc } from 'effect/rpc'
 
 import { Auth } from '../middleware'
+import { makeRpc } from '../rpc'
 
-export const WorkspaceInvitationEvents = Rpc.make('WorkspaceInvitationEvents', {
-  defect: RpcDefect,
+export const WorkspaceInvitationEvents = makeRpc('WorkspaceInvitationEvents', {
   stream: true,
   success: Schema.String,
 }).middleware(Auth)

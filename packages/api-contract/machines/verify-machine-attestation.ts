@@ -1,12 +1,10 @@
-import { RpcDefect } from '@tamery/shared/rpc'
 import { Schema } from 'effect'
-import { Rpc } from 'effect/rpc'
 
 import { Auth } from '../middleware'
+import { makeRpc } from '../rpc'
 import { Attestation } from './schemas'
 
-export const VerifyMachineAttestation = Rpc.make('VerifyMachineAttestation', {
-  defect: RpcDefect,
+export const VerifyMachineAttestation = makeRpc('VerifyMachineAttestation', {
   payload: Attestation,
   success: Schema.Boolean,
 }).middleware(Auth)

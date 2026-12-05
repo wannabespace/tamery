@@ -1,13 +1,11 @@
-import { RpcDefect } from '@tamery/shared/rpc'
 import { Uuid7 } from '@tamery/shared/schemas'
 import { Schema } from 'effect'
-import { Rpc } from 'effect/rpc'
 
 import { Auth, LogPayload } from '../middleware'
+import { makeRpc } from '../rpc'
 import { AuthApiError } from './schemas'
 
-export const RemoveWorkspaceMember = Rpc.make('RemoveWorkspaceMember', {
-  defect: RpcDefect,
+export const RemoveWorkspaceMember = makeRpc('RemoveWorkspaceMember', {
   error: AuthApiError,
   payload: { memberId: Schema.String, workspaceId: Uuid7 },
 })

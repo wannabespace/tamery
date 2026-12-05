@@ -1,8 +1,6 @@
 import { ConnectionResourceNotFound } from '@tamery/shared/errors/connections'
-import { RpcDefect } from '@tamery/shared/rpc'
 import { Uuid7 } from '@tamery/shared/schemas'
 import { Schema } from 'effect'
-import { Rpc } from 'effect/rpc'
 
 import {
   AiPermissions,
@@ -11,10 +9,10 @@ import {
   RequiredPermission,
   UserRateLimit,
 } from '../middleware'
+import { makeRpc } from '../rpc'
 import { ToolCallId } from './schemas'
 
-export const JudgeStatement = Rpc.make('JudgeStatement', {
-  defect: RpcDefect,
+export const JudgeStatement = makeRpc('JudgeStatement', {
   error: ConnectionResourceNotFound,
   payload: { chatId: Uuid7, toolCallId: ToolCallId },
   success: Schema.NullOr(

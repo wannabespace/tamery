@@ -1,12 +1,10 @@
-import { RpcDefect } from '@tamery/shared/rpc'
 import { Uuid7 } from '@tamery/shared/schemas'
 import { Schema } from 'effect'
-import { Rpc } from 'effect/rpc'
 
 import { AiPermissions } from '../middleware'
+import { makeRpc } from '../rpc'
 
-export const IsChatRunning = Rpc.make('IsChatRunning', {
-  defect: RpcDefect,
+export const IsChatRunning = makeRpc('IsChatRunning', {
   payload: { chatId: Uuid7 },
   success: Schema.Boolean,
 }).middleware(AiPermissions)

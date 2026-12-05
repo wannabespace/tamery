@@ -1,10 +1,8 @@
-import { RpcDefect } from '@tamery/shared/rpc'
 import { Schema } from 'effect'
-import { Rpc } from 'effect/rpc'
 
 import { LogPayload } from '../middleware'
+import { makeRpc } from '../rpc'
 
-export const GetUserCount = Rpc.make('GetUserCount', {
-  defect: RpcDefect,
+export const GetUserCount = makeRpc('GetUserCount', {
   success: Schema.Number,
 }).annotate(LogPayload, true)

@@ -1,12 +1,10 @@
-import { RpcDefect } from '@tamery/shared/rpc'
 import { Schema } from 'effect'
-import { Rpc } from 'effect/rpc'
 
 import { Auth } from '../middleware'
+import { makeRpc } from '../rpc'
 import { SafeEntryName } from './schemas'
 
-export const GetSafeEntryValues = Rpc.make('GetSafeEntryValues', {
-  defect: RpcDefect,
+export const GetSafeEntryValues = makeRpc('GetSafeEntryValues', {
   payload: { names: Schema.Array(SafeEntryName) },
   success: Schema.Array(
     Schema.Struct({ name: Schema.String, value: Schema.String })

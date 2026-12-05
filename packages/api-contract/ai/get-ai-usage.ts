@@ -1,13 +1,11 @@
-import { RpcDefect } from '@tamery/shared/rpc'
 import { Schema } from 'effect'
-import { Rpc } from 'effect/rpc'
 
 import { Auth } from '../middleware'
+import { makeRpc } from '../rpc'
 
 const Tokens = Schema.NullOr(Schema.Number)
 
-export const GetAiUsage = Rpc.make('GetAiUsage', {
-  defect: RpcDefect,
+export const GetAiUsage = makeRpc('GetAiUsage', {
   payload: {
     from: Schema.optional(Schema.Date),
     to: Schema.optional(Schema.Date),

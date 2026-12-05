@@ -1,13 +1,11 @@
 import { MissingPermission } from '@tamery/shared/errors/permissions'
-import { RpcDefect } from '@tamery/shared/rpc'
 import { Schema } from 'effect'
-import { Rpc } from 'effect/rpc'
 
 import { LogPayload, Permissions } from '../middleware'
+import { makeRpc } from '../rpc'
 import { Workspace } from './schemas'
 
-export const CreateWorkspace = Rpc.make('CreateWorkspace', {
-  defect: RpcDefect,
+export const CreateWorkspace = makeRpc('CreateWorkspace', {
   error: MissingPermission,
   payload: { name: Schema.NonEmptyString },
   success: Workspace,

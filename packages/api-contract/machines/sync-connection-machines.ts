@@ -1,13 +1,11 @@
-import { RpcDefect } from '@tamery/shared/rpc'
 import { Schema } from 'effect'
-import { Rpc } from 'effect/rpc'
 
 import { Auth } from '../middleware'
+import { makeRpc } from '../rpc'
 import { SyncChange, SyncPayload } from '../schemas'
 import { ConnectionMachine } from './schemas'
 
-export const SyncConnectionMachines = Rpc.make('SyncConnectionMachines', {
-  defect: RpcDefect,
+export const SyncConnectionMachines = makeRpc('SyncConnectionMachines', {
   payload: SyncPayload,
   success: Schema.Array(SyncChange(ConnectionMachine)),
 }).middleware(Auth)

@@ -1,11 +1,8 @@
-import { RpcDefect } from '@tamery/shared/rpc'
-import { Rpc } from 'effect/rpc'
-
 import { Auth, LogPayload } from '../middleware'
+import { makeRpc } from '../rpc'
 import { AuthApiError, Invitation } from './schemas'
 
-export const CancelWorkspaceInvitation = Rpc.make('CancelWorkspaceInvitation', {
-  defect: RpcDefect,
+export const CancelWorkspaceInvitation = makeRpc('CancelWorkspaceInvitation', {
   error: AuthApiError,
   payload: Invitation,
 })

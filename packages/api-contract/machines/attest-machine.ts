@@ -1,11 +1,8 @@
-import { RpcDefect } from '@tamery/shared/rpc'
-import { Rpc } from 'effect/rpc'
-
 import { Auth, RateLimit, UserRateLimit } from '../middleware'
+import { makeRpc } from '../rpc'
 import { Attestation } from './schemas'
 
-export const AttestMachine = Rpc.make('AttestMachine', {
-  defect: RpcDefect,
+export const AttestMachine = makeRpc('AttestMachine', {
   payload: Attestation,
 })
   .middleware(UserRateLimit)

@@ -1,13 +1,11 @@
-import { RpcDefect } from '@tamery/shared/rpc'
 import { Uuid7 } from '@tamery/shared/schemas'
 import { Schema } from 'effect'
-import { Rpc } from 'effect/rpc'
 
 import { Auth, RateLimit, UserRateLimit } from '../middleware'
+import { makeRpc } from '../rpc'
 import { McpServerRefresh } from './schemas'
 
-export const ConnectMcpServer = Rpc.make('ConnectMcpServer', {
-  defect: RpcDefect,
+export const ConnectMcpServer = makeRpc('ConnectMcpServer', {
   payload: { id: Uuid7 },
   success: Schema.NullOr(Schema.Struct(McpServerRefresh)),
 })

@@ -6,18 +6,16 @@ import {
   MCP_HEADER_NAME,
   MCP_SERVER_NAME_CHARS,
 } from '@tamery/shared/mcp-servers'
-import { RpcDefect } from '@tamery/shared/rpc'
 import { Schema } from 'effect'
-import { Rpc } from 'effect/rpc'
 
 import { Auth, RateLimit, UserRateLimit } from '../middleware'
+import { makeRpc } from '../rpc'
 import { McpServerRefresh } from './schemas'
 
 const text = (max: number) =>
   Schema.Trim.check(Schema.isNonEmpty(), Schema.isMaxLength(max))
 
-export const AddMcpServer = Rpc.make('AddMcpServer', {
-  defect: RpcDefect,
+export const AddMcpServer = makeRpc('AddMcpServer', {
   error: Schema.Union([McpServerNotPublic, McpServersFull]),
   payload: {
     headers: Schema.Array(

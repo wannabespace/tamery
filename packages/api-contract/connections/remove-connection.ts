@@ -1,12 +1,10 @@
 import { NotWorkspaceEditor } from '@tamery/shared/errors/connections'
-import { RpcDefect } from '@tamery/shared/rpc'
 import { Uuid7 } from '@tamery/shared/schemas'
-import { Rpc } from 'effect/rpc'
 
 import { Auth } from '../middleware'
+import { makeRpc } from '../rpc'
 
-export const RemoveConnection = Rpc.make('RemoveConnection', {
-  defect: RpcDefect,
+export const RemoveConnection = makeRpc('RemoveConnection', {
   error: NotWorkspaceEditor,
   payload: { id: Uuid7 },
 }).middleware(Auth)

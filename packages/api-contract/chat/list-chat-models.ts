@@ -1,14 +1,12 @@
 import { CHAT_EFFORTS } from '@tamery/ai/models/settings'
 import { MAX_AI_PROVIDERS } from '@tamery/shared/ai-provider'
-import { RpcDefect } from '@tamery/shared/rpc'
 import { Uuid7 } from '@tamery/shared/schemas'
 import { Schema } from 'effect'
-import { Rpc } from 'effect/rpc'
 
 import { AiPermissions } from '../middleware'
+import { makeRpc } from '../rpc'
 
-export const ListChatModels = Rpc.make('ListChatModels', {
-  defect: RpcDefect,
+export const ListChatModels = makeRpc('ListChatModels', {
   payload: {
     agentIds: Schema.Array(Uuid7).check(Schema.isMaxLength(MAX_AI_PROVIDERS)),
   },

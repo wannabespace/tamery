@@ -1,15 +1,13 @@
 import { NotFound } from '@tamery/shared/errors/http'
 import { TAMERY_CLOUD } from '@tamery/shared/machine'
-import { RpcDefect } from '@tamery/shared/rpc'
 import { Uuid } from '@tamery/shared/schemas'
 import { Schema } from 'effect'
-import { Rpc } from 'effect/rpc'
 
 import { Auth } from '../middleware'
+import { makeRpc } from '../rpc'
 import { ConnectionMachine } from './schemas'
 
-export const CreateConnectionMachine = Rpc.make('CreateConnectionMachine', {
-  defect: RpcDefect,
+export const CreateConnectionMachine = makeRpc('CreateConnectionMachine', {
   error: NotFound,
   payload: {
     connectionId: Uuid,

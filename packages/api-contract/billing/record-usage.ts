@@ -1,12 +1,10 @@
-import { RpcDefect } from '@tamery/shared/rpc'
 import { Schema } from 'effect'
-import { Rpc } from 'effect/rpc'
 
 import { LogPayload, Permissions } from '../middleware'
+import { makeRpc } from '../rpc'
 import { UsageQuota } from './schemas'
 
-export const RecordUsage = Rpc.make('RecordUsage', {
-  defect: RpcDefect,
+export const RecordUsage = makeRpc('RecordUsage', {
   payload: { feature: Schema.Literal('mcp') },
   success: UsageQuota,
 })

@@ -1,12 +1,10 @@
-import { RpcDefect } from '@tamery/shared/rpc'
 import { Schema } from 'effect'
-import { Rpc } from 'effect/rpc'
 
 import { Auth } from '../middleware'
+import { makeRpc } from '../rpc'
 import { Challenge } from './schemas'
 
-export const GetSignInDevice = Rpc.make('GetSignInDevice', {
-  defect: RpcDefect,
+export const GetSignInDevice = makeRpc('GetSignInDevice', {
   payload: Challenge,
   success: Schema.NullOr(
     Schema.Struct({

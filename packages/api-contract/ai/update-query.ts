@@ -1,15 +1,13 @@
 import { AI_QUERY_LIMITS } from '@tamery/ai/limits'
 import { ConnectionType } from '@tamery/shared/enums/connection-type'
 import { AiRequestFailed } from '@tamery/shared/errors/ai'
-import { RpcDefect } from '@tamery/shared/rpc'
 import { limited } from '@tamery/shared/schemas'
 import { Schema } from 'effect'
-import { Rpc } from 'effect/rpc'
 
 import { PaidAi, Permissions, RequiredPermission } from '../middleware'
+import { makeRpc } from '../rpc'
 
-export const UpdateQuery = Rpc.make('UpdateQuery', {
-  defect: RpcDefect,
+export const UpdateQuery = makeRpc('UpdateQuery', {
   error: AiRequestFailed,
   payload: {
     context: limited(AI_QUERY_LIMITS.context),

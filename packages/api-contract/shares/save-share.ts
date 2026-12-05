@@ -4,15 +4,13 @@ import {
   ShareReadOnly,
   ShareTargetGone,
 } from '@tamery/shared/errors/shares'
-import { RpcDefect } from '@tamery/shared/rpc'
 import { ShareSavePayload } from '@tamery/shared/share'
 import { Schema } from 'effect'
-import { Rpc } from 'effect/rpc'
 
 import { Permissions } from '../middleware'
+import { makeRpc } from '../rpc'
 
-export const SaveShare = Rpc.make('SaveShare', {
-  defect: RpcDefect,
+export const SaveShare = makeRpc('SaveShare', {
   error: Schema.Union([
     FreeShareLimitReached,
     ShareNotSynced,

@@ -1,12 +1,10 @@
 import { NotFound } from '@tamery/shared/errors/http'
-import { RpcDefect } from '@tamery/shared/rpc'
-import { Rpc } from 'effect/rpc'
 
 import { Auth } from '../middleware'
+import { makeRpc } from '../rpc'
 import { Challenge } from './schemas'
 
-export const PublishSignInChallenge = Rpc.make('PublishSignInChallenge', {
-  defect: RpcDefect,
+export const PublishSignInChallenge = makeRpc('PublishSignInChallenge', {
   error: NotFound,
   payload: Challenge,
 }).middleware(Auth)

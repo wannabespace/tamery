@@ -1,14 +1,13 @@
 import { BadRequest, Conflict, NotFound } from '@tamery/shared/errors/http'
-import { jsonEncoded, RpcDefect } from '@tamery/shared/rpc'
+import { jsonEncoded } from '@tamery/shared/rpc'
 import { Uuid7 } from '@tamery/shared/schemas'
 import { Schema } from 'effect'
-import { Rpc } from 'effect/rpc'
 
 import { AiPermissions } from '../middleware'
+import { makeRpc } from '../rpc'
 import { NoChat } from './schemas'
 
-export const SaveAgentTurn = Rpc.make('SaveAgentTurn', {
-  defect: RpcDefect,
+export const SaveAgentTurn = makeRpc('SaveAgentTurn', {
   error: Schema.Union([BadRequest, Conflict, NotFound, ...NoChat]),
   payload: {
     chatId: Uuid7,

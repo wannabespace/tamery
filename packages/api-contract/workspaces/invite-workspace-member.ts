@@ -1,12 +1,10 @@
-import { RpcDefect } from '@tamery/shared/rpc'
 import { Email, Uuid7 } from '@tamery/shared/schemas'
-import { Rpc } from 'effect/rpc'
 
 import { Auth, LogPayload } from '../middleware'
+import { makeRpc } from '../rpc'
 import { AuthApiError, InvitableRole } from './schemas'
 
-export const InviteWorkspaceMember = Rpc.make('InviteWorkspaceMember', {
-  defect: RpcDefect,
+export const InviteWorkspaceMember = makeRpc('InviteWorkspaceMember', {
   error: AuthApiError,
   payload: {
     email: Email,

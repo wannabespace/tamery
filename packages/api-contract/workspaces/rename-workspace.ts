@@ -1,13 +1,11 @@
 import { Forbidden } from '@tamery/shared/errors/http'
-import { RpcDefect } from '@tamery/shared/rpc'
 import { Uuid7 } from '@tamery/shared/schemas'
 import { Schema } from 'effect'
-import { Rpc } from 'effect/rpc'
 
 import { Auth, LogPayload } from '../middleware'
+import { makeRpc } from '../rpc'
 
-export const RenameWorkspace = Rpc.make('RenameWorkspace', {
-  defect: RpcDefect,
+export const RenameWorkspace = makeRpc('RenameWorkspace', {
   error: Forbidden,
   payload: { name: Schema.NonEmptyString, workspaceId: Uuid7 },
 })

@@ -1,12 +1,9 @@
-import { RpcDefect } from '@tamery/shared/rpc'
-import { Rpc } from 'effect/rpc'
-
 import { Auth } from '../middleware'
+import { makeRpc } from '../rpc'
 import { SyncChange } from '../schemas'
 import { SchemaNote } from './schemas'
 
-export const SchemaNoteEvents = Rpc.make('SchemaNoteEvents', {
-  defect: RpcDefect,
+export const SchemaNoteEvents = makeRpc('SchemaNoteEvents', {
   stream: true,
   success: SyncChange(SchemaNote),
 }).middleware(Auth)

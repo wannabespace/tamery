@@ -1,16 +1,14 @@
 import { ConnectionType, Provider } from '@tamery/shared/enums/connection-type'
 import { SyncType } from '@tamery/shared/enums/sync-type'
 import { NotWorkspaceEditor } from '@tamery/shared/errors/connections'
-import { RpcDefect } from '@tamery/shared/rpc'
 import { NullableString, Uuid7 } from '@tamery/shared/schemas'
 import { Schema } from 'effect'
-import { Rpc } from 'effect/rpc'
 
 import { Auth } from '../middleware'
+import { makeRpc } from '../rpc'
 import { Connection } from './schemas'
 
-export const CreateConnection = Rpc.make('CreateConnection', {
-  defect: RpcDefect,
+export const CreateConnection = makeRpc('CreateConnection', {
   error: NotWorkspaceEditor,
   payload: {
     color: NullableString,

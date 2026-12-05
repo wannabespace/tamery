@@ -1,11 +1,9 @@
-import { RpcDefect } from '@tamery/shared/rpc'
 import { Uuid } from '@tamery/shared/schemas'
 import { Schema } from 'effect'
-import { Rpc } from 'effect/rpc'
 
 import { ProxySecret } from '../middleware'
+import { makeRpc } from '../rpc'
 
-export const ReportShare = Rpc.make('ReportShare', {
-  defect: RpcDefect,
+export const ReportShare = makeRpc('ReportShare', {
   payload: { failing: Schema.Boolean, id: Uuid },
 }).middleware(ProxySecret)

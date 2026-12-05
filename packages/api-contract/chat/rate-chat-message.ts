@@ -1,13 +1,11 @@
 import { NotFound } from '@tamery/shared/errors/http'
-import { RpcDefect } from '@tamery/shared/rpc'
 import { Uuid7 } from '@tamery/shared/schemas'
 import { Schema } from 'effect'
-import { Rpc } from 'effect/rpc'
 
 import { AiPermissions } from '../middleware'
+import { makeRpc } from '../rpc'
 
-export const RateChatMessage = Rpc.make('RateChatMessage', {
-  defect: RpcDefect,
+export const RateChatMessage = makeRpc('RateChatMessage', {
   error: NotFound,
   payload: {
     id: Uuid7,

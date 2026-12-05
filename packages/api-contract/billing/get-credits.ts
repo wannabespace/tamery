@@ -1,11 +1,9 @@
-import { RpcDefect } from '@tamery/shared/rpc'
 import { Schema } from 'effect'
-import { Rpc } from 'effect/rpc'
 
 import { Auth } from '../middleware'
+import { makeRpc } from '../rpc'
 
-export const GetCredits = Rpc.make('GetCredits', {
-  defect: RpcDefect,
+export const GetCredits = makeRpc('GetCredits', {
   success: Schema.Struct({
     autoTopUp: Schema.Struct({
       amount: Schema.NullOr(Schema.Number),

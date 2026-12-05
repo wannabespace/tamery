@@ -9,19 +9,17 @@ import {
   AiProviderUnreachable,
   PrivateAiEndpoint,
 } from '@tamery/shared/errors/ai'
-import { RpcDefect } from '@tamery/shared/rpc'
 import { Uuid7 } from '@tamery/shared/schemas'
 import { objectEntries } from '@tamery/shared/utils'
 import { Schema } from 'effect'
-import { Rpc } from 'effect/rpc'
 
 import { Auth } from '../middleware'
+import { makeRpc } from '../rpc'
 
 const text = (max: number) =>
   Schema.Trim.check(Schema.isNonEmpty(), Schema.isMaxLength(max))
 
-export const AddAiProvider = Rpc.make('AddAiProvider', {
-  defect: RpcDefect,
+export const AddAiProvider = makeRpc('AddAiProvider', {
   error: Schema.Union([
     AiEndpointRejected,
     AiKeyRefused,

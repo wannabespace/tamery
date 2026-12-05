@@ -1,14 +1,12 @@
 import { AutoTopUpNeedsCard } from '@tamery/shared/errors/billing'
 import { BadRequest, Forbidden } from '@tamery/shared/errors/http'
-import { RpcDefect } from '@tamery/shared/rpc'
 import { Schema } from 'effect'
-import { Rpc } from 'effect/rpc'
 
 import { Permissions } from '../middleware'
+import { makeRpc } from '../rpc'
 import { TopUpAmount } from './schemas'
 
-export const SetAutoTopUp = Rpc.make('SetAutoTopUp', {
-  defect: RpcDefect,
+export const SetAutoTopUp = makeRpc('SetAutoTopUp', {
   error: Schema.Union([AutoTopUpNeedsCard, BadRequest, Forbidden]),
   payload: {
     amount: Schema.optional(TopUpAmount),

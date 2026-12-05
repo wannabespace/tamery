@@ -1,9 +1,8 @@
 import { ConnectionType, Provider } from '@tamery/shared/enums/connection-type'
-import { RpcDefect } from '@tamery/shared/rpc'
 import { Schema } from 'effect'
-import { Rpc } from 'effect/rpc'
 
 import { Auth } from '../middleware'
+import { makeRpc } from '../rpc'
 import { ShareFields } from './schemas'
 
 const SharedTable = Schema.Struct({
@@ -20,7 +19,6 @@ const SharedTable = Schema.Struct({
   hasPassword: Schema.Boolean,
 })
 
-export const ListShares = Rpc.make('ListShares', {
-  defect: RpcDefect,
+export const ListShares = makeRpc('ListShares', {
   success: Schema.Array(SharedTable),
 }).middleware(Auth)

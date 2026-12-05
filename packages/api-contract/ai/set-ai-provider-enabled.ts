@@ -1,11 +1,9 @@
-import { RpcDefect } from '@tamery/shared/rpc'
 import { Uuid7 } from '@tamery/shared/schemas'
 import { Schema } from 'effect'
-import { Rpc } from 'effect/rpc'
 
 import { Auth } from '../middleware'
+import { makeRpc } from '../rpc'
 
-export const SetAiProviderEnabled = Rpc.make('SetAiProviderEnabled', {
-  defect: RpcDefect,
+export const SetAiProviderEnabled = makeRpc('SetAiProviderEnabled', {
   payload: { enabled: Schema.Boolean, id: Uuid7 },
 }).middleware(Auth)

@@ -5,12 +5,12 @@ import {
   MAX_AI_PROVIDERS,
 } from '@tamery/shared/ai-provider'
 import { BadRequest, Conflict, NotFound } from '@tamery/shared/errors/http'
-import { jsonEncoded, RpcDefect } from '@tamery/shared/rpc'
+import { jsonEncoded } from '@tamery/shared/rpc'
 import { Uuid7 } from '@tamery/shared/schemas'
 import { Schema } from 'effect'
-import { Rpc } from 'effect/rpc'
 
 import { AiPermissions, PaidAi, RequiredPermission } from '../middleware'
+import { makeRpc } from '../rpc'
 import { ChatChunk, LocalTools, StartTurnError } from './schemas'
 
 export const FailedAgents = Schema.Array(
@@ -20,8 +20,7 @@ export const FailedAgents = Schema.Array(
   })
 ).check(Schema.isMaxLength(MAX_AI_PROVIDERS))
 
-export const StreamChat = Rpc.make('StreamChat', {
-  defect: RpcDefect,
+export const StreamChat = makeRpc('StreamChat', {
   error: Schema.Union([BadRequest, Conflict, NotFound, ...StartTurnError]),
   payload: {
     chatId: Uuid7,

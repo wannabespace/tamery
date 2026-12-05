@@ -1,15 +1,13 @@
 import { StripeNotConfigured } from '@tamery/shared/errors/billing'
 import { BadRequest, InternalError } from '@tamery/shared/errors/http'
 import { MissingPermission } from '@tamery/shared/errors/permissions'
-import { RpcDefect } from '@tamery/shared/rpc'
 import { Schema } from 'effect'
-import { Rpc } from 'effect/rpc'
 
 import { Permissions } from '../middleware'
+import { makeRpc } from '../rpc'
 import { CheckoutUrl, TopUpAmount } from './schemas'
 
-export const TopUpCredits = Rpc.make('TopUpCredits', {
-  defect: RpcDefect,
+export const TopUpCredits = makeRpc('TopUpCredits', {
   error: Schema.Union([
     BadRequest,
     InternalError,

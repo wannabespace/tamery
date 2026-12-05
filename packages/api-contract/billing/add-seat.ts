@@ -4,15 +4,13 @@ import {
   NotFound,
   TooManyRequests,
 } from '@tamery/shared/errors/http'
-import { RpcDefect } from '@tamery/shared/rpc'
 import { Email } from '@tamery/shared/schemas'
 import { Schema, SchemaTransformation } from 'effect'
-import { Rpc } from 'effect/rpc'
 
 import { Auth } from '../middleware'
+import { makeRpc } from '../rpc'
 
-export const AddSeat = Rpc.make('AddSeat', {
-  defect: RpcDefect,
+export const AddSeat = makeRpc('AddSeat', {
   error: Schema.Union([BadRequest, Conflict, NotFound, TooManyRequests]),
   payload: {
     email: Schema.Trim.pipe(

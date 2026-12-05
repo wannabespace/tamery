@@ -1,10 +1,8 @@
-import { RpcDefect } from '@tamery/shared/rpc'
 import { Uuid7 } from '@tamery/shared/schemas'
-import { Rpc } from 'effect/rpc'
 
 import { Auth } from '../middleware'
+import { makeRpc } from '../rpc'
 
-export const RemoveChat = Rpc.make('RemoveChat', {
-  defect: RpcDefect,
+export const RemoveChat = makeRpc('RemoveChat', {
   payload: { id: Uuid7 },
 }).middleware(Auth)

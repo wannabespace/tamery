@@ -1,12 +1,11 @@
 import { Dialect } from '@tamery/shared/enums/connection-type'
-import { RpcDefect } from '@tamery/shared/rpc'
 import { Uuid } from '@tamery/shared/schemas'
 import { ShareAccessError, ShareUnlockError } from '@tamery/shared/share'
 import { Schema } from 'effect'
-import { Rpc } from 'effect/rpc'
 import { z } from 'zod'
 
 import { ProxySecret } from '../middleware'
+import { makeRpc } from '../rpc'
 import { ShareFields } from './schemas'
 
 const ResolvedShare = Schema.Struct({
@@ -16,8 +15,7 @@ const ResolvedShare = Schema.Struct({
   token: Schema.NullOr(Schema.String),
 })
 
-export const ResolveShare = Rpc.make('ResolveShare', {
-  defect: RpcDefect,
+export const ResolveShare = makeRpc('ResolveShare', {
   error: Schema.Union([ShareAccessError, ShareUnlockError]),
   payload: {
     id: Uuid,

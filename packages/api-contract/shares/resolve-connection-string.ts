@@ -1,14 +1,12 @@
 import { Forbidden, NotFound } from '@tamery/shared/errors/http'
-import { RpcDefect } from '@tamery/shared/rpc'
 import { Schema } from 'effect'
-import { Rpc } from 'effect/rpc'
 
 import { Auth, ProxySecret } from '../middleware'
+import { makeRpc } from '../rpc'
 
 const withUserId = Schema.optional(Schema.Literal(true))
 
-export const ResolveConnectionString = Rpc.make('ResolveConnectionString', {
-  defect: RpcDefect,
+export const ResolveConnectionString = makeRpc('ResolveConnectionString', {
   error: Schema.Union([Forbidden, NotFound]),
   payload: Schema.Union([
     Schema.Struct({ resourceId: Schema.String, withUserId }),

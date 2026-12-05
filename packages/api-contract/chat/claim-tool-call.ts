@@ -1,13 +1,11 @@
-import { RpcDefect } from '@tamery/shared/rpc'
 import { Uuid7 } from '@tamery/shared/schemas'
 import { Schema } from 'effect'
-import { Rpc } from 'effect/rpc'
 
 import { AiPermissions } from '../middleware'
+import { makeRpc } from '../rpc'
 import { ToolCallId } from './schemas'
 
-export const ClaimToolCall = Rpc.make('ClaimToolCall', {
-  defect: RpcDefect,
+export const ClaimToolCall = makeRpc('ClaimToolCall', {
   payload: {
     byUser: Schema.Boolean,
     chatId: Uuid7,

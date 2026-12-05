@@ -1,10 +1,8 @@
-import { RpcDefect } from '@tamery/shared/rpc'
 import { Uuid7 } from '@tamery/shared/schemas'
-import { Rpc } from 'effect/rpc'
 
 import { AiPermissions } from '../middleware'
+import { makeRpc } from '../rpc'
 
-export const AbortChatStream = Rpc.make('AbortChatStream', {
-  defect: RpcDefect,
+export const AbortChatStream = makeRpc('AbortChatStream', {
   payload: { chatId: Uuid7 },
 }).middleware(AiPermissions)

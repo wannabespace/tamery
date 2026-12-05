@@ -1,11 +1,9 @@
-import { RpcDefect } from '@tamery/shared/rpc'
 import { Schema } from 'effect'
-import { Rpc } from 'effect/rpc'
 
 import { Auth } from '../middleware'
+import { makeRpc } from '../rpc'
 
-export const ListSessions = Rpc.make('ListSessions', {
-  defect: RpcDefect,
+export const ListSessions = makeRpc('ListSessions', {
   success: Schema.Array(
     Schema.Struct({
       current: Schema.Boolean,

@@ -1,19 +1,17 @@
 import { DICTATION } from '@tamery/ai/limits'
 import { DictationNotSupported } from '@tamery/shared/errors/chat'
 import { BadRequest, InternalError } from '@tamery/shared/errors/http'
-import { RpcDefect } from '@tamery/shared/rpc'
 import { Schema } from 'effect'
-import { Rpc } from 'effect/rpc'
 
 import { AiPermissions, PaidAi, RequiredPermission } from '../middleware'
+import { makeRpc } from '../rpc'
 
 const WAV_HEADER_BYTES = 44
 
 const MAX_AUDIO_BYTES =
   WAV_HEADER_BYTES + DICTATION.sampleRate * 2 * (DICTATION.seconds + 1)
 
-export const TranscribeDictation = Rpc.make('TranscribeDictation', {
-  defect: RpcDefect,
+export const TranscribeDictation = makeRpc('TranscribeDictation', {
   error: Schema.Union([BadRequest, DictationNotSupported, InternalError]),
   payload: {
     // WARN(engine): Base64 on the wire and no media type, so the handler checks the WAV header.

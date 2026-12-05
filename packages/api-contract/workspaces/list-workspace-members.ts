@@ -1,13 +1,11 @@
-import { RpcDefect } from '@tamery/shared/rpc'
 import { Uuid7 } from '@tamery/shared/schemas'
 import { Schema } from 'effect'
-import { Rpc } from 'effect/rpc'
 
 import { Auth, LogPayload } from '../middleware'
+import { makeRpc } from '../rpc'
 import { AuthApiError, InvitableRole, WorkspaceRole } from './schemas'
 
-export const ListWorkspaceMembers = Rpc.make('ListWorkspaceMembers', {
-  defect: RpcDefect,
+export const ListWorkspaceMembers = makeRpc('ListWorkspaceMembers', {
   error: AuthApiError,
   payload: { workspaceId: Uuid7 },
   success: Schema.Struct({

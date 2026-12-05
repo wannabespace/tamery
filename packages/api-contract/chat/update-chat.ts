@@ -1,14 +1,12 @@
 import { BadRequest } from '@tamery/shared/errors/http'
-import { RpcDefect } from '@tamery/shared/rpc'
 import { Uuid } from '@tamery/shared/schemas'
 import { Schema } from 'effect'
-import { Rpc } from 'effect/rpc'
 
 import { AiPermissions } from '../middleware'
+import { makeRpc } from '../rpc'
 
 /** WARN(contract): `compactAt` is bounds-checked by the handler: its maximum comes from the model list, which the app does not bundle. */
-export const UpdateChat = Rpc.make('UpdateChat', {
-  defect: RpcDefect,
+export const UpdateChat = makeRpc('UpdateChat', {
   error: BadRequest,
   payload: {
     compactAt: Schema.optional(Schema.NullOr(Schema.Int)),

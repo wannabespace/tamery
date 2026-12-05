@@ -1,12 +1,9 @@
-import { RpcDefect } from '@tamery/shared/rpc'
-import { Rpc } from 'effect/rpc'
-
 import { Auth } from '../middleware'
+import { makeRpc } from '../rpc'
 import { SyncChange } from '../schemas'
 import { Connection } from './schemas'
 
-export const ConnectionEvents = Rpc.make('ConnectionEvents', {
-  defect: RpcDefect,
+export const ConnectionEvents = makeRpc('ConnectionEvents', {
   stream: true,
   success: SyncChange(Connection),
 }).middleware(Auth)

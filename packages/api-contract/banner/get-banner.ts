@@ -1,11 +1,9 @@
-import { RpcDefect } from '@tamery/shared/rpc'
 import { Schema } from 'effect'
-import { Rpc } from 'effect/rpc'
 
 import { LogPayload, OptionalAuth } from '../middleware'
+import { makeRpc } from '../rpc'
 
-export const GetBanner = Rpc.make('GetBanner', {
-  defect: RpcDefect,
+export const GetBanner = makeRpc('GetBanner', {
   success: Schema.Array(
     Schema.Struct({
       dismissible: Schema.Boolean,
