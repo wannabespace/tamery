@@ -194,12 +194,9 @@ export const toolCallClaims = {
   ) {
     return yield* Effect.raceFirst(
       run,
-      Effect.sleep(RENEW_MS).pipe(
-        Effect.andThen(
-          requestClaim(chatId, toolCallId, toolName).pipe(
-            Effect.catchCause(() => Effect.succeed(true))
-          )
-        ),
+      requestClaim(chatId, toolCallId, toolName).pipe(
+        Effect.catchCause(() => Effect.succeed(true)),
+        Effect.delay(RENEW_MS),
         Effect.repeat({ until: (claimed) => !claimed }),
         Effect.as(null)
       )
