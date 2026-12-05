@@ -15,6 +15,12 @@ type Handler<P, A> = Effect.Effect<
   Services
 >
 
+// WARN(engine): oRPC streams only an object with `next` and `Symbol.asyncIterator`; a generator would queue a leaving client's `return()` behind a read.
+const iterate = <A>(iterable: AsyncIterable<A>) => {
+  const iterator = iterable[Symbol.asyncIterator]()
+  return Object.assign(iterator, { [Symbol.asyncIterator]: () => iterator })
+}
+
 export const legacyStream = <A, E, R>(
   result:
     | Stream.Stream<A, E, R>
@@ -25,7 +31,7 @@ export const legacyStream = <A, E, R>(
       ? result
       : Stream.unwrap(result.pipe(Effect.map(Stream.fromQueue)))
     ).pipe(Stream.mapError((failure) => toORPCError(failure) ?? failure))
-  )
+  ).pipe(Effect.map(iterate))
 
 export const createSync = <A, E>(
   handler: Handler<typeof SyncPayload.Type, Effect.Effect<A, E>>
