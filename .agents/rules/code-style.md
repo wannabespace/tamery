@@ -9,7 +9,7 @@ Ultracite (Oxlint + Oxfmt): `pnpm run check`, `pnpm run fix`; per file `pnpm oxl
 
 **A comment is a warning or it does not exist** (repo-wide, any file type). Write one only for a constraint the code hides that an innocent edit would break: a dialect or platform trap, a race or ordering, the reason for a lint or type escape, a pointer to a file that must change in sync, a security invariant, a non-obvious contract. Never when the code visibly enforces it. Rationale, what the code does, history and section headers go in names or nowhere.
 
-First rename or restructure until the code says it. A kept warning is `WARN(<kind>): …` in any comment syntax, one per place, at most 160 characters; kinds are in `packages/configs/oxlint-plugin.ts`, and a comment fitting none is deleted. The rule lints JS/TS only and rejects every other comment; a lint escape's reason goes in its directive (`-- reason`, same limit). CI fails any directive disabling it.
+First rename or restructure until the code says it. A kept warning is `WARN(<kind>): …` in any comment syntax, one per place, at most 160 characters; kinds are in `packages/configs/oxlint-plugin.ts`, and a comment fitting none is deleted. The rule lints JS/TS only and rejects every other comment; a lint escape's reason goes in its directive (`-- reason`, same limit).
 
 ## Design-system lint (`@shadcn/lint`)
 
@@ -31,7 +31,7 @@ First rename or restructure until the code says it. A kept warning is `WARN(<kin
 
 - Seitu `useSubscription`s feeding effect deps stay separate: it deep-compares selector results.
 - **One subject per file**: a second component, a stateful hook, a layout branch or a helper set gets its own file, however short. Library plumbing goes to the package owning it.
-- One `utils.ts` per folder for unrelated one-offs; no nested `utils/` except an app's `src/utils/`.
+- One `utils.ts` per folder for unrelated one-offs; no nested `utils/` except an app's `src/utils/` and `packages/shared/utils/`.
 - A prefetch is `queryClient.query({ ...options, staleTime: 'static' })` in `silently()`.
 - **Absence is `null`**, never `undefined`: convert library `undefined` on entry (`?? null`); omittable props and params stay `?:`. `''` is never a placeholder.
 - **A cast is a smell**: use the dependency's exported type or `z.infer`, narrow or parse; a surviving cast sits at a wire boundary with a warning comment.

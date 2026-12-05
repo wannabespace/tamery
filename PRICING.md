@@ -18,11 +18,9 @@ Why this model (and not feature gating):
 
 | Metric | Free | Pro |
 | --- | --- | --- |
-| Connections | 3 | Unlimited |
 | Workspaces | 1 (personal, auto-created) | Unlimited |
 | AI requests | Limited per week; chat with BYOK | Unlimited filters; every AI feature together up to $5 of model cost each month (`PRO_INCLUDED_AI_USD`), then bought credits (1:1 with model cost, never expire, optional auto top-up) |
-| Cloud sync | Included (within connection limit) | Included |
-| Chats & query history | Limited retention | Unlimited |
+| Cloud sync | Included | Included |
 
 Exact numbers are product decisions and may change; the structure should not.
 
@@ -48,7 +46,7 @@ AI tokens, storage, compute we pay for per request.
 
 Members, invitations, shared workspaces, roles, audit.
 
-→ **Team tier** (future). Per-seat pricing. Multi-player is the one category that is genuinely a different product promise, not a bigger quota.
+→ **Team tier**. Per-seat pricing. Multi-player is the one category that is genuinely a different product promise, not a bigger quota.
 
 ### 4. None of the above — a pure capability?
 
@@ -69,19 +67,16 @@ Before shipping a gate, check:
 Commitments we don't walk back — churning these breaks trust:
 
 - Working with a local connection end to end: connect, browse, query, edit.
-- `SyncType: Local` — data never leaving the device is a right, not a plan feature.
 - Anything already shipped as free. Limits may apply to _new_ accounts, but features don't move behind the paywall retroactively.
 
 ## Planned reworks
 
 Where today's wiring contradicts the framework. Read the routers for the current state; this is the direction, in priority order, each naming the principle it serves.
 
-1. **One pooled AI quota instead of a hard paywall.** Every AI endpoint shares one weekly counter (a `FREE_WEEKLY_LIMITS` entry, counted through `apps/api/modules/billing/usage.ts`) behind `optionalSubscriptionMiddleware`; a subscription skips it. A hard gate hides the product's best conversion surface from free users, and per-feature counters produce a plan nobody can describe. The story has to fit one sentence: "N AI filters a week free, unlimited on Pro; other AI spends Pro credits, buy more when they run out."
+1. **One pooled AI quota instead of a hard paywall.** Every AI endpoint shares one weekly counter (a `FREE_WEEKLY_LIMITS` entry, counted through `apps/api/modules/billing/usage.ts`); a subscription skips it. A hard gate hides the product's best conversion surface from free users, and per-feature counters produce a plan nobody can describe. The story has to fit one sentence: "N AI filters a week free, unlimited on Pro; other AI spends Pro credits, buy more when they run out."
 2. **Gate generation, never chat persistence.** Storing chat rows costs nothing, and a lapsed subscriber must not lose the ability to edit or delete their own history. Chats and messages mutations belong on `authMiddleware`; the model call is the enforcement point. Retention, if ever needed, is a quantity limit.
-3. **Implement the connection limit before tiers launch** — it is the model's primary quantity lever. Count server-side in `connections/create`, block only new creates, and ship the UI mirror in the same release: a silent server rejection reads as a bug, not a plan.
-4. **BYOK is the free tier's AI escape hatch.** User-stored Anthropic, OpenAI, Google and OpenRouter keys (per-user secrets, encrypted like other columns, one per provider) run the chat on them, open the chat on Free and skip Pro's budget and credits for it; every other AI feature stays on Tamery with its plan limits, so the keys stay one clear thing — which makes the free story honest, serves privacy-sensitive users, and removes token cost as an argument for hard gates.
-5. **One limit contract.** Every limit, metered or quantity, reports through `usage.get` as a `{ max, used, resetAt }` quota, so clients share one upgrade-prompt component instead of per-feature paywall screens.
-6. **Workspace gating stays as it is** — one free personal workspace is a quantity limit. When members and invitations ship, resist moving _collaboration_ under Pro: multi-player belongs to a per-seat Team tier and Pro stays a single-player scale upgrade. Deciding this now avoids re-gating workspaces twice.
+3. **One limit contract.** Every limit, metered or quantity, reports through `usage.get` as a `{ max, used, resetAt }` quota, so clients share one upgrade-prompt component instead of per-feature paywall screens.
+4. **Workspace gating stays as it is** — one free personal workspace is a quantity limit. When members and invitations ship, resist moving _collaboration_ under Pro: multi-player belongs to a per-seat Team tier and Pro stays a single-player scale upgrade. Deciding this now avoids re-gating workspaces twice.
 
 ## Team tier ideas
 
@@ -89,7 +84,7 @@ Proposals for shared workspaces (members, invitations, roles Owner / Editor / Vi
 
 - **Seats are Editors.** Bill per Editor; Viewers are free (or free up to a generous count). Viewers only use connections someone else maintains and cost us nothing, and free Viewers let a team pull in the whole company — the land-and-expand path.
 - **The workspace pays, not the member.** An invited Free user works in a paid workspace without upgrading; the workspace's plan sets the limits inside it, the member's own plan sets them in their Personal workspace.
-- **Count limits per workspace, not per author.** The connection limit counts the author's rows today, so a Free Editor in a paid workspace would hit 3 there. Shared workspaces need the count scoped to the workspace's plan before Team launches.
+- **Count limits per workspace, not per author.** Shared workspaces need the count scoped to the workspace's plan.
 - **A free taste of sharing.** One shared workspace with one invitee on Free (or Pro) keeps "collaboration is Team" honest while letting a pair try it — the limit is a natural quantity (members), so it passes the explainability test. Sending the second invite is the upgrade moment, with a 14-day Team trial.
 - **Pooled AI credits per workspace.** Team credits belong to the workspace, so a heavy user doesn't need their own Pro.
 - **Real enforcement as the Team/Enterprise differentiator.** Today anyone who can open a connection can read its password. A workspace policy that runs Viewers only through the cloud proxy (the string never reaches their device), a policy forcing **No password** / **Metadata only** sync, and an audit log of who opened or copied which connection are worth paying for and cost us real infra.
@@ -101,10 +96,10 @@ Proposals for shared workspaces (members, invitations, roles Owner / Editor / Vi
 How to wire a gate once the framework has decided where a feature lands:
 
 1. **Gate at the API boundary, never only in the client.** The desktop app, web app, and CLI all speak to the same RPC procedures; a client-side check is a suggestion, not a limit. UI may _mirror_ the limit (disable buttons, show upgrade prompts) but the router enforces it. The one exception is work the client runs itself (MCP queries against the user's own database): the API can only count it, so the client checks `usage.get` before a run and reports it through `usage.record`, which never refuses, and an unreachable API fails open. Meter that way only what costs us nothing when bypassed.
-2. **Metered features copy the `ai/filters` pattern** (`apps/api/modules/ai/routers/ai/filters.ts`): `permissionsMiddleware`, then the model call inside `usage.metered` (`apps/api/modules/billing/usage.ts`, Redis `usage:{userId}:{feature}:{resetsAt}` expiring when the period ends). It takes the unit before the call, so parallel requests cannot pass the limit, and gives it back when the call fails or counts nothing; a check before the work and a count after it would let a burst through. That file maps each feature to its `unlimited` permission, which skips the count and holds the user to the AI budget and credits instead. Clients read every quota from the one `usage.get` endpoint; the `usage.record` endpoint exists only for runs the client performs itself (rule 1).
+2. **Metered features copy the `ai/filters` pattern** (`apps/api/modules/ai/handlers/generate-filters.ts`): the model call inside `usage.metered` (`apps/api/modules/billing/usage.ts`, Redis `usage:{userId}:{feature}:{resetsAt}` expiring when the period ends). It takes the unit before the call, so parallel requests cannot pass the limit, and gives it back when the call fails or counts nothing; a check before the work and a count after it would let a burst through. That file maps each feature to its `unlimited` permission, which skips the count and holds the user to the AI budget and credits instead. Clients read every quota from the one `usage.get` endpoint; the `usage.record` endpoint exists only for runs the client performs itself (rule 1).
 3. **Clients read the numbers from `usage.get`, not from the error.** The quota it returns (`{ max, used, resetAt }`) lets every client render "37 of 50 left, resets March 1" and the upgrade prompt before the call; refresh it after a metered call. A refusal is a declared `FORBIDDEN` with an upgrade message and no data — never a per-feature error payload.
 4. **Limits live in `FREE_WEEKLY_LIMITS` (`packages/shared/billing/usage.ts`)**, one weekly max per metered feature, all resetting Monday 00:00 UTC. Shared package so clients render the same numbers the server enforces — no hardcoded copies in UI code.
-5. **Boolean gates use `permix.checkMiddleware('<entity>.<action>')` after `permissionsMiddleware`; metered ones go through `usage` (rule 2).** Reserve the hard check for things that are structurally Pro/Team (extra workspaces, future member management), not for capping usage.
+5. **Boolean gates use `requirePermission('<entity>.<action>')`; metered ones go through `usage` (rule 2).** Reserve the hard check for things that are structurally Pro/Team (extra workspaces, future member management), not for capping usage.
 6. **Quantity limits (connections, workspaces) are enforced on create**, counting server-side rows — never trust a client-reported count. Existing over-limit data stays readable when a subscription lapses; the limit blocks _new_ creates only. Downgrade must never lock users out of their data.
 
 ## Surface-specific rules

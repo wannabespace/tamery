@@ -31,7 +31,6 @@
 - A service's paths in `.github/deploy-services.yml` cover the root's files, `.dockerignore`, `packages/**`, its own folder and every app it depends on.
 - A migration stays compatible with the previous code: that code serves during rollout, and a rollback keeps the migration. A deliberate contract step takes `-- squawk-ignore <rule>`.
 - Cloud Run runs job commands without a shell, in the app's folder: never an unfiltered root `pnpm run` there (it installs everything).
-- `api-migrate` gates the api deploy; `api-purge-deleted-records` runs daily; `api-rotate` by hand (`apps/api/SECRETS.md`).
 - GCP settings change only in `infra/` (OpenTofu), never by hand (`infra/README.md`).
 
 ## Opening the running app in a browser

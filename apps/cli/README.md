@@ -1,11 +1,11 @@
 # Tamery CLI
 
-The command-line companion to [Tamery](https://tamery.app), the database client for PostgreSQL, MySQL, SQL Server, Oracle, ClickHouse, MongoDB and SQLite.
+The command-line companion to [Tamery](https://tamery.app), the database client for PostgreSQL, MySQL, SQL Server, Oracle, ClickHouse, MongoDB, SQLite and DuckDB.
 
 Its main job is `tamery machine`: it lets the [Tamery web app](https://web.tamery.app) run your saved connections on your own computer or server. Use it for:
 
 - databases on localhost or a private network
-- SQLite files
+- SQLite and DuckDB files
 - SSH tunnels that use the computer's keys and `~/.ssh/config`
 - connections whose password never goes to Tamery's servers
 
@@ -52,6 +52,8 @@ From then on, the web app sends this browser's queries through the machine for a
 | `tamery machine` | Run the web app's queries on this computer. `--port` changes the port (default `26380`), and `--public-url` serves it through a tunnel or reverse proxy. |
 | `tamery machine approve` | Allow a browser from another terminal when the machine runs as a service or in a container. |
 | `tamery machine unpair-all` | Disconnect every paired browser. |
+| `tamery connection` | List, create, update and delete your connections (`list`, `create`, `update`, `delete`). |
+| `tamery query` | Run a statement on a connection, read-only by default. |
 | `tamery login` | Sign this computer in to your Tamery account. |
 | `tamery whoami` | Show which account this computer is signed in to. |
 | `tamery update` | Update the CLI the same way you installed it. |

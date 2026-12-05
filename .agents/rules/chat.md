@@ -3,7 +3,6 @@
 ## Stack
 
 - AI SDK + OpenRouter (Tamery's only provider) + `ai-retry` + `ai-resumable-stream`; not `@tanstack/ai`. `@ai-sdk/anthropic`/`openai`/`google` serve own keys only, pinned to the `@ai-sdk/provider-utils` `ai` resolves (a second copy splits tool types).
-- `@tamery/ai` never imports db, auth or RPC; those stay in `apps/api`.
 - A picked model falls back only to providers running that model, never moving data to a company the user did not choose. Auto never steps a chat down a model tier (cache loss).
 - An output schema has no optional keys (`'key?'` fails JSON Schema); use a required `| null` key.
 
@@ -52,7 +51,7 @@
 
 - One ordered `ai_providers` list per user decides who pays the chat and its features. Tamery credits are a row, stored last and on at the first read. `reorder` keeps agents first. A turned-on provider other than Tamery opens the chat (Permix).
 - The chat falls back through `createRetryableModel` once per candidate (Auto adds `CHAT_FALLBACKS` on Tamery and OpenRouter), each at its own effort; every other feature goes through `AiPayer.answer`. Tamery takes a paid slot when its attempt comes, first or fallback, never waits. An endpoint gets no effort (strict servers refuse it). `recordStatus` never overwrites a newer status; a request error or a stop records nothing.
-- Agents run in the window only. A failure before the first chunk passes the turn on (`fellBackFrom`) unless pinned; after it the error stands, so one answer never mixes providers. `attachStream` never restarts a question an agent took.
+- Agents run in the window only. A failure before the first chunk passes the turn on (`failedProviders`) unless pinned; after it the error stands, so one answer never mixes providers. `attachStream` never restarts a question an agent took.
 - A key runs the chat and its features only (`ai.chat.use`); every other AI feature runs on Tamery under the plan, diagnosis free. Only `aiPermissionsMiddleware` reads keys. Keyed calls (`ownKey`) never count toward Pro's budget or credits. Buying credits stays Pro.
 - Auto on a provider key is its `OWN_KEY_AUTO_MODELS` entry. Dictation runs on the first provider that takes audio, refused with none.
 

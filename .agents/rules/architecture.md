@@ -3,7 +3,7 @@
 | Topic | Rule |
 | --- | --- |
 | API layer | Effect RPC, not REST or tRPC (`api.md`). |
-| Effect | All non-UI logic, app included (`effect.md`); `runPromise` only at a boundary: React, event handlers, library callbacks. |
+| Effect | All non-UI logic, app included (`effect.md`). |
 | Client state | TanStack DB collections, not Zustand or React Context for data. `useLiveQuery({ query })`; `queryKey` only for `.fn.where`/opaque queries or a measured hot path. |
 | Cloud DB | Drizzle (`packages/db`), not raw SQL or Prisma. In Effect: `packages/drizzle-effect` on the one `pg` pool Better Auth shares, never `@effect/sql-pg` or `drizzle-orm/postgres/effect` (a second pool). It is published: no `@tamery/*` import, `drizzle-orm`/`effect`/`pg` only as peers. |
 | Runtime | Bun, Node 22+ as fallback; Playwright for E2E. |
@@ -98,10 +98,9 @@ Better Auth, never custom JWT or NextAuth (`security.md` → Auth). The site cac
 
 - `src/entry.ts` runs `z.config({ jitless: true })` before `import('./main')` (zod's eval probe breaks the CSP): never make `main.tsx` the entry.
 - `beforeLoad` imports stay eager: reach collections via parent route context or `await import()`.
-- `core/queries` and `core/runtime` stay acyclic, or `createQuery` throws "before initialization".
 - `main.tsx` exports nothing; singletons live in leaves; library code uses the stored history, never the router instance.
 - Only `src/lib/warmup.ts` starts heavy chunks early; reach an editor dialog through a ref outside its module.
-- One browser runtime (`lib/runtime.ts`), run only at a TanStack boundary (`queryFn`, `mutationFn`, a DB callback) as `runtime.runPromise(effect, { signal })`, so a cancel interrupts it. The Effect API client is `lib/api.ts`.
+- One browser runtime (`lib/runtime.ts`), run only at a TanStack boundary (`queryFn`, `mutationFn`, a DB callback) as `runtime.runPromise(effect, { signal })`, so a cancel interrupts it.
 
 ## Connection routes
 
