@@ -34,7 +34,6 @@ import {
 import type { RpcProtocolOptions } from '@tamery/shared/rpc-client'
 import { rpcProtocol } from '@tamery/shared/rpc-client'
 import { SafeURL } from '@tamery/shared/safe-url'
-import { sleep } from '@tamery/shared/utils'
 import { Effect, Exit, Layer, ManagedRuntime, Scope } from 'effect'
 import { FetchHttpClient } from 'effect/http'
 import { RpcClient } from 'effect/rpc'
@@ -308,7 +307,7 @@ const createLegacyClient = (secret: string | null): LegacyMachineRouter =>
 const answer = async (allowed: boolean) => {
   while (approvals.waiting().length === 0) {
     // oxlint-disable-next-line eslint/no-await-in-loop -- waiting for the request to arrive
-    await sleep(10)
+    await Bun.sleep(10)
   }
   const [request] = approvals.waiting()
   approvals.decide(request?.id ?? '', allowed)
@@ -1225,7 +1224,7 @@ describe('vault', () => {
       configFiles.write(configFiles.vault, 'not a vault')
       const first = await Promise.race([
         done.then(() => 'stopped'),
-        sleep(50).then(() => 'running'),
+        Bun.sleep(50).then(() => 'running'),
       ])
       expect(first).toBe('running')
       configFiles.remove(configFiles.vault)

@@ -1,14 +1,3 @@
-export const sleep = (ms: number, signal?: AbortSignal) =>
-  // oxlint-disable-next-line promise/avoid-new -- timer-based delay requires Promise constructor
-  new Promise<void>((resolve) => {
-    const timer = setTimeout(resolve, ms)
-    signal?.addEventListener('abort', () => {
-      clearTimeout(timer)
-      // oxlint-disable-next-line promise/no-multiple-resolved
-      resolve()
-    })
-  })
-
 export const pick = <T extends object, K extends keyof T>(
   obj: T,
   keys: K[]

@@ -1,5 +1,6 @@
 import { AI_QUERY_LIMITS } from '@tamery/ai/limits'
-import { noop, sleep } from '@tamery/shared/utils'
+import { noop } from '@tamery/shared/utils'
+import { Effect } from 'effect'
 import type { CancellationToken, editor, Position } from 'monaco-editor'
 import { KeyCode, languages, Range } from 'monaco-editor'
 
@@ -250,7 +251,7 @@ export const registerGhostText = (id: string, lang: GhostTextLanguage) =>
       if (!text.slice(window.start, window.end).trim()) {
         return { items: [] }
       }
-      await sleep(GHOST_TEXT_DELAY)
+      await Effect.runPromise(Effect.sleep(GHOST_TEXT_DELAY))
       if (!requestCurrent(model, source, token)) {
         return { items: [] }
       }

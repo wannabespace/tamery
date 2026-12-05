@@ -1,5 +1,6 @@
-import { silently, sleep } from '@tamery/shared/utils'
+import { silently } from '@tamery/shared/utils'
 import { createFileRoute, Outlet } from '@tanstack/react-router'
+import { Effect } from 'effect'
 
 import { Footer } from '~/components/footer'
 import { Navbar } from '~/components/navbar'
@@ -32,7 +33,7 @@ export const Route = createFileRoute('/_layout')({
             staleTime: 'static',
           })
         ),
-        sleep(RELEASE_BAR_WAIT_MS),
+        Effect.runPromise(Effect.sleep(RELEASE_BAR_WAIT_MS)),
       ]),
     ])
     return os
