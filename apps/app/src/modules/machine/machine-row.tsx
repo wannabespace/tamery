@@ -6,6 +6,7 @@ import { Button } from '@tamery/ui/components/button'
 import { CopyButton } from '@tamery/ui/components/custom/copy-button'
 import { InlineCode } from '@tamery/ui/components/custom/inline-code'
 import { LoadingContent } from '@tamery/ui/components/custom/loading-content'
+import { RemoveDialog } from '@tamery/ui/components/custom/remove-dialog'
 import { SettingsRow } from '@tamery/ui/components/custom/settings-group'
 import {
   Tooltip,
@@ -76,6 +77,7 @@ export const MachineRow = ({
   pairing: MachinePairing | null
 }) => {
   const { machinesCollection } = useCollections()
+  const [isConfirming, setIsConfirming] = useState(false)
   const status = useMachineStatus(pairing)
   const connect = useConnectMachine({
     machineId: listed.id,
@@ -151,7 +153,7 @@ export const MachineRow = ({
                 size="icon-xs"
                 variant="ghost-destructive"
                 aria-label="Remove"
-                onClick={remove}
+                onClick={() => setIsConfirming(true)}
               >
                 <HugeiconsIcon icon={Delete02Icon} />
               </Button>
@@ -162,6 +164,13 @@ export const MachineRow = ({
           </TooltipContent>
         </Tooltip>
       </SettingsRow>
+      <RemoveDialog
+        open={isConfirming}
+        title={<>Remove {name}</>}
+        description="It leaves your account, and this browser and your other devices disconnect from it. A machine that still runs shows up again."
+        onClose={() => setIsConfirming(false)}
+        onRemove={remove}
+      />
       {info && (info.latestVersion || status?.state === 'outdated') && (
         <SettingsRow
           title={

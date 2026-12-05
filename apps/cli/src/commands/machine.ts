@@ -16,7 +16,7 @@ import { approvals } from '../machine/approvals'
 import { pairings } from '../machine/pairings'
 import { startMachine } from '../machine/run'
 import { paint } from '../paint'
-import { getAccount } from '../sign-in'
+import { getAccount, untilSignedOut } from '../sign-in'
 import { Updates } from '../update-check'
 import { Vault } from '../vault'
 
@@ -26,6 +26,10 @@ const stopSignal = Effect.callback<undefined>((resume) => {
   const stop = () => resume(Effect.undefined)
   process.once('SIGINT', stop)
   process.once('SIGTERM', stop)
+  return Effect.sync(() => {
+    process.off('SIGINT', stop)
+    process.off('SIGTERM', stop)
+  })
 })
 
 export const machine = Effect.fn(function* machine(options: {
@@ -55,7 +59,7 @@ export const machine = Effect.fn(function* machine(options: {
   const account = yield* getAccount()
   const name = os.hostname().replace(/\.local$/u, '')
   approvals.clear()
-  yield* Effect.scoped(
+  const running = Effect.scoped(
     Effect.gen(function* runningMachine() {
       const { registerError, url } = yield* startMachine({
         approver: approvals,
@@ -122,5 +126,13 @@ export const machine = Effect.fn(function* machine(options: {
       yield* stopSignal
     })
   )
-  outro(`Machine on ${name} stopped.`)
+  const signedOut = yield* Effect.raceFirst(
+    Effect.as(running, false),
+    Effect.as(untilSignedOut(account), true)
+  )
+  outro(
+    signedOut
+      ? `${account.email} signed out of this computer, so the machine on ${name} stopped. Run ${paint.accent('tamery machine')} to sign in again.`
+      : `Machine on ${name} stopped.`
+  )
 })

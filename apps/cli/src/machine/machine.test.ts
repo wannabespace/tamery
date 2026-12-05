@@ -202,6 +202,7 @@ const { Updates } = await import('../update-check')
 const { Vault } = await import('../vault')
 const { configFiles } = await import('../config-files')
 const commands = await import('../commands/logout')
+const { untilSignedOut } = await import('../sign-in')
 
 const runtime = ManagedRuntime.make(
   Layer.mergeAll(
@@ -1186,5 +1187,49 @@ describe('vault', () => {
       keychain.mockRestore()
       fs.writeFileSync(configFiles.key, 'test-key')
     }
+  })
+
+  describe('a running machine', () => {
+    const account = { email: 'me@tamery.test', id: USER_ID, token: 't' }
+    const setAccount = (saved: typeof account | null) =>
+      runtime.runPromise(Effect.andThen(Vault, (it) => it.setAccount(saved)))
+    const watch = () => runtime.runPromise(untilSignedOut(account, '5 millis'))
+
+    test('stops once its account signs out on this computer', async () => {
+      await setAccount(account)
+      const keychain = spyOn(Bun.secrets, 'delete').mockResolvedValue(true)
+      try {
+        const done = watch()
+        await logout()
+        await done
+      } finally {
+        keychain.mockRestore()
+        fs.writeFileSync(configFiles.key, 'test-key')
+      }
+    })
+
+    test.each([
+      ['account', { ...account, id: 'user-2' }],
+      ['session', { ...account, token: 'other' }],
+    ])('stops once another %s signs in', async (_, other) => {
+      await setAccount(account)
+      const done = watch()
+      await setAccount(other)
+      await done
+      configFiles.remove(configFiles.vault)
+    })
+
+    test('keeps running while the vault cannot be read', async () => {
+      await setAccount(account)
+      const done = watch()
+      configFiles.write(configFiles.vault, 'not a vault')
+      const first = await Promise.race([
+        done.then(() => 'stopped'),
+        sleep(50).then(() => 'running'),
+      ])
+      expect(first).toBe('running')
+      configFiles.remove(configFiles.vault)
+      await done
+    })
   })
 })

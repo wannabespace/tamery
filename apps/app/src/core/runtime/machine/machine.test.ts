@@ -1,5 +1,9 @@
 import { beforeEach, expect, mock, test } from 'bun:test'
 
+import {
+  createCollection,
+  localOnlyCollectionOptions,
+} from '@tanstack/react-db'
 import { Effect } from 'effect'
 
 const account = { email: 'a@example.com', id: 'user-a', token: 'token-a' }
@@ -7,7 +11,10 @@ const turnOn = mock((_input: object) =>
   Promise.resolve<object>({ status: 'on' })
 )
 
-mock.module('~/core/collections', () => ({ getCollections: () => ({}) }))
+mock.module('~/core/collections', () => ({
+  getCollections: () => ({}),
+  useCollections: () => ({}),
+}))
 mock.module('~/lib/auth', () => ({
   bearerToken: { get: () => account.token },
   getSessionUser: () => Promise.resolve(account),
@@ -15,13 +22,24 @@ mock.module('~/lib/auth', () => ({
 mock.module('~/lib/rpc', () => ({ rpc: {} }))
 mock.module('~/lib/posthog', () => ({ posthog: { capture: () => null } }))
 mock.module('~/lib/query-client', () => ({ queryClient: {} }))
-mock.module('~/lib/runtime', () => ({ runtime: {} }))
+const runPromise = mock((effect: Effect.Effect<unknown>) =>
+  Effect.runPromise(effect)
+)
+mock.module('~/lib/runtime', () => ({ runtime: { runPromise } }))
+const pairing = {
+  browserId: 'browser-a',
+  machineId: '0190a1b2-0000-7000-8000-000000000001',
+  name: 'db-box',
+  secret: 'secret-a',
+  url: 'http://127.0.0.1:7466',
+}
+const clearMachinePairing = mock((_pairing: object) => null)
 mock.module('./pairing', () => ({
-  clearMachinePairing: () => null,
+  clearMachinePairing,
   getMachineRoute: () => null,
   getThisMachineId: () => null,
   machineAsks: {},
-  machinePairings: {},
+  machinePairings: { get: () => ({ [pairing.machineId]: pairing }) },
   thisMachineQuery: {},
 }))
 mock.module('./status', () => ({
@@ -37,11 +55,29 @@ Object.assign(globalThis, {
   window: { electron: { machine: { setPublicUrl, turnOn } } },
 })
 
-const { machine } = await import('./machine')
+const { machine, unpairRemovedMachines } = await import('./machine')
 
 beforeEach(() => {
   turnOn.mockClear()
   setPublicUrl.mockClear()
+})
+
+test('a machine removed elsewhere is unpaired here, even one loaded before', async () => {
+  const machines = createCollection(
+    localOnlyCollectionOptions({
+      getKey: (item: { id: string }) => item.id,
+      initialData: [{ id: pairing.machineId }, { id: 'other' }],
+    })
+  )
+  const subscription = unpairRemovedMachines(machines as never)
+  expect(runPromise).not.toHaveBeenCalled()
+
+  machines.delete(pairing.machineId)
+  await Promise.all(runPromise.mock.results.map(({ value }) => value))
+
+  expect(runPromise).toHaveBeenCalledTimes(1)
+  expect(clearMachinePairing).toHaveBeenCalledWith(pairing)
+  subscription.unsubscribe()
 })
 
 test('turn on sends the signed-in account', async () => {

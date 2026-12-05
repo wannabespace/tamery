@@ -150,13 +150,7 @@ export const ModelPicker = ({ chatId }: { chatId: string }) => {
     }
   }
 
-  const setOpen = (next: boolean) => {
-    openStore.set(next)
-    if (!next) {
-      setSearch('')
-      setHighlighted('')
-    }
-  }
+  const setOpen = (next: boolean) => openStore.set(next)
 
   const select = (pick: string) => {
     choose(pick)
@@ -210,6 +204,12 @@ export const ModelPicker = ({ chatId }: { chatId: string }) => {
           return
         }
         setOpen(next)
+      }}
+      onOpenChangeComplete={(next) => {
+        if (!next) {
+          setSearch('')
+          setHighlighted('')
+        }
       }}
     >
       <PopoverTrigger
