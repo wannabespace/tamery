@@ -1,8 +1,4 @@
-export const toBase64 = (str: string) => {
-  const bytes = new TextEncoder().encode(str)
-  const binString = String.fromCodePoint(...bytes)
-  return btoa(binString)
-}
+import { Base64, Base64Url } from 'effect/encoding'
 
 const toCodePoint = (char: string) => {
   const code = char.codePointAt(0)
@@ -12,25 +8,12 @@ const toCodePoint = (char: string) => {
   return code
 }
 
-export const fromBase64 = (base64: string) =>
-  new TextDecoder().decode(Uint8Array.from(atob(base64), toCodePoint))
+export const bytesToBase64 = (bytes: Uint8Array) => Base64.encode(bytes)
 
-// WARN(engine): Spreading a whole blob into `fromCodePoint` overflows the call stack.
-const BYTE_CHUNK = 0x80_00
-
-export const bytesToBase64 = (bytes: Uint8Array) => {
-  let binary = ''
-  for (let index = 0; index < bytes.length; index += BYTE_CHUNK) {
-    binary += String.fromCodePoint(...bytes.subarray(index, index + BYTE_CHUNK))
-  }
-  return btoa(binary)
-}
-
+// WARN(engine): `atob` also accepts unpadded input and ASCII whitespace; Effect's `Base64.decode` rejects both.
 export const base64ToBytes = (base64: string) =>
   Uint8Array.from(atob(base64), toCodePoint)
 
+// WARN(contract): Base64url of each byte's UTF-8 as a char, not of the bytes: every CLI release sends sign-in challenges made this way.
 export const b64UrlEncode = (buf: Uint8Array) =>
-  toBase64(String.fromCodePoint(...buf))
-    .replaceAll('+', '-')
-    .replaceAll('/', '_')
-    .replace(/[=]+$/u, '')
+  Base64Url.encode(String.fromCodePoint(...buf))
