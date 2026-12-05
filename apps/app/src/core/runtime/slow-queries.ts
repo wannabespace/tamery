@@ -21,15 +21,11 @@ export const watchForSlowQuery = (resourceId: string) =>
       )
     )
     yield* Effect.forkScoped(
-      Effect.sleep(SLOW_QUERY_TIMEOUT).pipe(
-        Effect.andThen(
-          Effect.sync(() =>
-            slowQueries.set((state) => ({
-              ...state,
-              [resourceId]: [...(state[resourceId] ?? []), startedAt],
-            }))
-          )
-        )
-      )
+      Effect.sync(() =>
+        slowQueries.set((state) => ({
+          ...state,
+          [resourceId]: [...(state[resourceId] ?? []), startedAt],
+        }))
+      ).pipe(Effect.delay(SLOW_QUERY_TIMEOUT))
     )
   })
