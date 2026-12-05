@@ -7,6 +7,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import { mcpServers, users } from '@tamery/db/schema'
 import type {
+  McpChatTool,
   McpServerHeader,
   McpServerOAuth,
   McpServerStatus,
@@ -18,7 +19,9 @@ import {
   describeMcpTool,
   findMcpTool,
   fitMcpTools,
+  getMcpToolLabel,
   getMcpToolName,
+  getMcpToolTitle,
   limitMcpResponses,
   listMcpServerTools,
   MAX_MCP_SERVERS,
@@ -361,10 +364,11 @@ const make = Effect.gen(function* makeMcpServers() {
         ),
         tools: fitMcpTools(
           servers.flatMap((server) =>
-            server.tools.map((tool) => ({
+            server.tools.map((tool): McpChatTool => ({
               description: describeMcpTool(server.name, tool),
               inputSchema: tool.inputSchema,
               name: getMcpToolName(server.id, tool.name),
+              title: getMcpToolTitle(server.name, getMcpToolLabel(tool)),
             }))
           )
         ),
@@ -421,7 +425,7 @@ const make = Effect.gen(function* makeMcpServers() {
         status: row.status,
         tools: (row.tools ?? []).map((tool) => ({
           name: getMcpToolName(row.id, tool.name),
-          title: tool.title ?? tool.name,
+          title: getMcpToolLabel(tool),
         })),
       }))
     }),

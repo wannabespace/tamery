@@ -3,7 +3,10 @@ import { expect, test } from 'bun:test'
 import {
   describeMcpFailure,
   findMcpTool,
+  getMcpCallTitle,
+  getMcpToolLabel,
   getMcpToolName,
+  getMcpToolTitle,
   isLoopbackUrl,
   limitMcpResponses,
   listMcpServerTools,
@@ -78,4 +81,38 @@ test("a failure never repeats the server's words", () => {
   expect(describeMcpFailure(new Error('secret-token'))).toBe(
     "Tamery couldn't reach the app's server."
   )
+})
+
+test('an MCP call shows the server this device knows, then the title it was made with, then its model tool name', () => {
+  const call = { toolName: 'mcp__a9416ab5__qa_inventory_lookup' }
+  const titled = {
+    ...call,
+    toolMetadata: { title: 'Warehouse: Look up stock' },
+  }
+  const found = { server: { name: 'Stock' }, tool: { title: 'Find stock' } }
+
+  expect(getMcpCallTitle(titled, found)).toBe('Stock: Find stock')
+  expect(getMcpCallTitle(titled, null)).toBe('Warehouse: Look up stock')
+  expect(getMcpCallTitle(call, null)).toBe('a9416ab5: qa_inventory_lookup')
+})
+
+test('a tool without a readable title is labelled by its name', () => {
+  const name = 'qa_inventory_lookup'
+
+  expect(getMcpToolLabel({ name, title: null })).toBe(name)
+  expect(getMcpToolLabel({ name, title: '' })).toBe(name)
+  expect(getMcpToolLabel({ name, title: ' \u200B\n' })).toBe(name)
+})
+
+test('a label drops bidi, control and zero-width characters and keeps right-to-left text', () => {
+  expect(
+    getMcpToolTitle('Ware\u202Ehouse\u2066', 'Look\nup\u200B stock\u0007')
+  ).toBe('Warehouse: Look up stock')
+  expect(getMcpToolTitle('מחסן', 'חיפוש מלאי')).toBe('מחסן: חיפוש מלאי')
+  expect(
+    getMcpCallTitle(
+      { toolMetadata: { title: 'Stock:\u202E kcots' }, toolName: 'mcp__a' },
+      null
+    )
+  ).toBe('Stock: kcots')
 })
