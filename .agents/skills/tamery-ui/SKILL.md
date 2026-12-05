@@ -29,5 +29,5 @@ Every screen reads like a native macOS app. Hard rules are review blockers; read
 11. **A className on a kit component is a missing prop**: call sites pass `size`/`variant` and own only layout.
 12. **Keyboard-complete**: arrows within a surface, Enter descends, each Escape undoes one innermost step toward the Navigator (`stopPropagation` only after consuming one); Tab moves between surfaces. Focus is visible, set on open, returned on close, never trapped.
 13. **Holding ⌘ shows each live shortcut on its control** without reflow; a new or changed shortcut updates Settings → Keyboard in the same task.
-14. **Nullable-driven popups close with their fade**: content renders from a copy of the last non-null value, cleared in `onOpenChangeComplete(false)`; `open` and actions read the live one.
+14. **Nullable-driven popups close with their fade**: content renders from a copy of the last non-null value, cleared in `onOpenChangeComplete(false)`; `open` and actions read the live one. A confirm that removes its opener is `RemoveDialog`.
 15. **Minimum UI, full power**: make a control smarter before adding one; never two controls for one job.
