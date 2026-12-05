@@ -520,4 +520,5 @@ test('an MCP call carries its server name and tool title to the window and into 
     toolName: MCP_TOOL.name,
     type: 'dynamic-tool',
   })
+  expect(JSON.stringify(calls)).not.toContain(MCP_TOOL.title)
 })
