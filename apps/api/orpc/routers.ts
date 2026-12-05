@@ -75,10 +75,9 @@ export const router = legacyRouter({
       requirePermissionMiddleware('ai.chat.use'),
       input
     ),
-    attachment: {
-      ...route('GetChatAttachment', authMiddleware, input),
-      ...attachmentAsBlob,
-    },
+    attachment: attachmentAsBlob(
+      route('GetChatAttachment', authMiddleware, input)
+    ),
     callMcpTool: route(
       'CallMcpTool',
       aiPermissionsMiddleware,
@@ -131,26 +130,24 @@ export const router = legacyRouter({
       input,
       paidAiMiddleware
     ),
-    transcribe: {
-      ...route(
+    transcribe: audioAsFile(
+      route(
         'TranscribeDictation',
         aiPermissionsMiddleware,
         requirePermissionMiddleware('ai.chat.use'),
         input,
         paidAiMiddleware
-      ),
-      ...audioAsFile,
-    },
-    updateQuery: {
-      ...route(
+      )
+    ),
+    updateQuery: imagesAsFiles(
+      route(
         'UpdateQuery',
         permissionsMiddleware,
         requirePermissionMiddleware('ai.query.use'),
         input,
         paidAiMiddleware
-      ),
-      ...imagesAsFiles,
-    },
+      )
+    ),
     webSearch: route(
       'SearchWeb',
       aiPermissionsMiddleware,
