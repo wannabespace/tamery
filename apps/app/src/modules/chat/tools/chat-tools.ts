@@ -242,7 +242,6 @@ const read = Effect.fn(function* read(
 })
 
 export const chatToolRuns = {
-  // WARN(contract): `execute` and `ask_user` always wait for the user; a change aimed at another connection or whose statement is invalid is failed and claimed, even in Auto.
   answer: Effect.fn(function* answer(
     chat: AppChat,
     toolCall: AnyToolCall,

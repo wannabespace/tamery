@@ -51,7 +51,6 @@ export const getKeptParts = (parts: AppUIMessage['parts'], text: string) =>
       : part.type !== 'text'
   })
 
-// WARN(contract): Two things can share a label (`@orders` in two schemas), so a fresh pick replaces the old part under its label.
 export const withoutRepicked = (
   kept: AppUIMessage['parts'],
   added: AppUIMessage['parts']

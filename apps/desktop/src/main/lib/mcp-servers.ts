@@ -154,7 +154,6 @@ export const mcpServers = {
         )
       )
     }),
-  /** WARN(contract): `null` tools means the server did not answer; the turn still goes without them. */
   tools: () =>
     Effect.forEach(
       getServers().filter(({ enabled, url }) => enabled && isLoopbackUrl(url)),

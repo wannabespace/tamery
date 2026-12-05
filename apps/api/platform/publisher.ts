@@ -7,7 +7,6 @@ const decodeEnvelope = Schema.decodeUnknownEffect(
 )
 const encodeEnvelope = Schema.encodeSync(Schema.fromJsonString(Envelope))
 
-// WARN(race): A subscriber that stops reading keeps only its newest events, so a stalled stream cannot grow memory until it closes.
 const SUBSCRIBER_BUFFER = 1024
 
 const make = Effect.gen(function* makePublisher() {
@@ -33,7 +32,6 @@ const make = Effect.gen(function* makePublisher() {
         Effect.catch((error) =>
           Effect.logError('Publisher channel closed', error)
         ),
-        // WARN(race): A closed subscription ends its streams and leaves the map, so clients resubscribe on a new connection.
         Effect.andThen(PubSub.shutdown(pubsub)),
         Effect.andThen(RcMap.invalidate(hubs, channel).pipe(Effect.forkDetach)),
         Effect.annotateLogs({ channel }),

@@ -34,7 +34,6 @@ export const getChatWriters = (
     )
   })
 
-/** WARN(contract): A pin stays a choice while it is off, out of credits or alone, so the chat always shows it and a way back to Automatic. */
 export const getProviderChoices = (
   providers: readonly AiProvider[],
   model: { provider: string },

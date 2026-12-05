@@ -25,7 +25,6 @@ const WINDOW_ID = SecureRandom.uuidV7Unsafe()
 /** WARN(sync): Under the server's claim TTL for a resumable read (`RESUMABLE_CLAIM_SECONDS` in `@tamery/ai`), or a long read loses its claim to another window. */
 const RENEW_MS = 20_000
 
-/** WARN(contract): Only these open the connection: a note, a share or a tab never waits until it is reachable. */
 const DATABASE_TOOLS = new Set<string>([
   'column_values',
   'describe_table',

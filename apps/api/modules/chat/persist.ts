@@ -313,7 +313,6 @@ const make = Effect.gen(function* makeChatPersist() {
         { discard: true }
       )
     }),
-    // WARN(security): A window may only fill in tool outputs: text, steps, usage and call inputs feed turn limits and the judge. False when it changed a stored call.
     isStopped: (chatId: string) =>
       db.query.chatsMessages
         .findFirst({
@@ -322,6 +321,7 @@ const make = Effect.gen(function* makeChatPersist() {
           where: { chatId: { eq: chatId }, role: { eq: 'user' } },
         })
         .pipe(Effect.map((question) => !!question?.metadata?.stopped)),
+    // WARN(security): A window may only fill in tool outputs: text, steps, usage and call inputs feed turn limits and the judge. False when it changed a stored call.
     persistToolOutputs: Effect.fn(function* persistToolOutputs(data: {
       chatId: string
       message: AppUIMessage

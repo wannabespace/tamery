@@ -72,7 +72,6 @@ const twoFactorPlugin = twoFactor({ allowPasswordless: true })
 
 const mainUrl = new URL(config.MAIN_URL)
 
-// WARN(security): Development only: portless puts the app beside the main site under local.tamery.app, which production's rpID cannot cover.
 const passkeyOrigins =
   config.NODE_ENV === 'development' && config.WEB_URL
     ? {
