@@ -2,28 +2,7 @@ import type { Dialect } from '@tamery/shared/enums/connection-type'
 import type { EditableListItem } from '@tamery/ui/components/custom/editable-list'
 import { useState } from 'react'
 
-import type { ArrayType } from '~/core/catalog/capabilities'
-import { getCapabilities } from '~/core/catalog/capabilities'
-
-const arrayTypes = {
-  join: (arrayType: ArrayType | null, array: boolean, element: string) =>
-    arrayType && array && element
-      ? `${arrayType.open}${element}${arrayType.close}`
-      : element,
-  split: (arrayType: ArrayType | null, type: string) => {
-    const array =
-      !!arrayType &&
-      type.length > arrayType.open.length + arrayType.close.length &&
-      type.startsWith(arrayType.open) &&
-      type.endsWith(arrayType.close)
-    return {
-      array,
-      element: array
-        ? type.slice(arrayType.open.length, -arrayType.close.length)
-        : type,
-    }
-  },
-}
+import { arrayTypes, getCapabilities } from '~/core/catalog/capabilities'
 
 export const useColumnType = (dialect: Dialect, declared: string) => {
   const { array: arrayType, enum: inlineEnum } =

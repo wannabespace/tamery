@@ -46,6 +46,7 @@ To delete saved rows, tick their checkboxes and click **Delete**, or right-click
 - Select several cells, edit one, and press **Cmd+Enter** (**Ctrl+Enter**) to write that value into all of them.
 - **Fill Down** copies the top value of a selection into the cells below it.
 - **Set Null** clears a value to `NULL`.
+- JSON cells open in a JSON editor, PostgreSQL `json[]` and `jsonb[]` arrays included, where **Enter** starts a new line and **Apply** makes the draft. A `json[]` with a `NULL` element or more than one dimension opens as PostgreSQL array text instead.
 
 Without a primary key, Tamery finds a row by a unique key with no nullable columns, or else by its values. On MySQL and MariaDB that lookup leaves out FLOAT and JSON columns, whose values never compare equal to what the table shows, and Distinct Values is not offered for them. When an edit or delete would reach more rows than you picked, it tells you how many first, and when no row has those values anymore, it blocks the delete instead of reporting one. If Tamery cannot count those rows, it blocks the delete and shows the error. Open the dialog again to count once more. Adding rows still needs a primary key, and generated columns are read-only.
 

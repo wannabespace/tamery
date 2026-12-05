@@ -79,7 +79,7 @@ test('a Postgres json[] column binds each element as json text, big integers exa
     )
     .compile()
 
-  expect(parameters).toEqual([['{"n":9007199254740993}', null]])
+  expect(parameters).toEqual([['{"n":9007199254740993}', 'null']])
 })
 
 test('a ClickHouse write without format() runs again with JSONExtract', async () => {

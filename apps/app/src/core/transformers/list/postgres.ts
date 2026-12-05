@@ -1,4 +1,5 @@
 import { jsonText, parseJson } from '@tamery/shared/value-text'
+import { Result } from 'effect'
 
 import type { Column } from '~/core/table/cell/utils'
 import type { ValueTransformer } from '~/core/transformers/value-transformer'
@@ -84,15 +85,16 @@ export const createPostgresListTransformer = (
           throw new Error('Press set null button to clear the value')
         }
 
-        if (typeof value === 'string') {
-          try {
-            return parseJson(value)
-          } catch {
-            throw new Error('Invalid JSON array format')
-          }
+        if (typeof value !== 'string') {
+          throw new TypeError('Invalid array value')
         }
 
-        throw new Error('Invalid array value')
+        const parsed = Result.getOrNull(Result.try(() => parseJson(value)))
+        // WARN(contract): A string is Postgres array text, which the driver keeps for a json[] it cannot read as one-dimensional json.
+        if (Array.isArray(parsed) || typeof parsed === 'string') {
+          return parsed
+        }
+        throw new Error('Invalid JSON array format')
       },
       fromUI: (value) => {
         if (isEnum) {

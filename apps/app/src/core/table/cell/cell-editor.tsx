@@ -1,5 +1,4 @@
 import { Monaco } from '@tamery/monaco/editor'
-import type { Dialect } from '@tamery/shared/enums/connection-type'
 import { Button } from '@tamery/ui/components/button'
 import { Popover, PopoverContent } from '@tamery/ui/components/popover'
 import { Textarea } from '@tamery/ui/components/textarea'
@@ -10,10 +9,8 @@ import type { RefObject } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { useSubscription } from 'seitu/react'
 
-import { getCapabilities } from '~/core/catalog/capabilities'
 import { useShortcuts } from '~/core/keyboard/use-shortcuts'
 import { createTransformer } from '~/core/transformers/create-transformer'
-import { isNested } from '~/core/transformers/value-transformer'
 
 import type { CellEdit, GridCursor } from '../cursor'
 import { useGridCursorContext } from '../cursor'
@@ -21,21 +18,12 @@ import { CellFieldActions } from './cell-field-actions'
 import { CellReference } from './cell-reference'
 import { CellSelect, isPickColumn } from './cell-select'
 import type { Column } from './utils'
-import { formatColumnTime, hasTabularFigures, TIME_FORMATS } from './utils'
-
-const codeLanguage = (
-  dialect: Dialect,
-  { type = '', uiType }: Column,
-  value: unknown
-) => {
-  const { json, xml } = getCapabilities(dialect).columnTypes
-  if (json.test(type) || (uiType === 'raw' && isNested(value))) {
-    return 'json'
-  }
-  if (xml?.test(type)) {
-    return 'xml'
-  }
-}
+import {
+  formatColumnTime,
+  getCodeLanguage,
+  hasTabularFigures,
+  TIME_FORMATS,
+} from './utils'
 
 interface FieldProps {
   column: Column
@@ -174,7 +162,7 @@ export const CellField = ({
   })
   const transformer = createTransformer(dialect, column)
   const readOnly = !cursor.isEditable(column, rowIndex)
-  const language = codeLanguage(dialect, column, value)
+  const language = getCodeLanguage(dialect, column, value)
   const reference =
     isPickColumn(column) || readOnly ? undefined : column.foreign
   const props = { column, cursor, edit, readOnly }
