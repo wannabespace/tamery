@@ -11,7 +11,7 @@ import { cors } from 'hono/cors'
 import { handleAuth } from '~/lib/auth'
 import { Emails } from '~/lib/resend'
 import { shutdown } from '~/lib/shutdown'
-import { handleLegacyRpc } from '~/orpc/handler'
+import { handleLegacyRpc } from '~/orpc-deprecated/handler'
 import { BackgroundWork } from '~/platform/background'
 import { ApiConfig } from '~/platform/config'
 import { attachmentsRouter } from '~/routers/attachments'
@@ -122,6 +122,7 @@ const app = new Hono<{
   .all('/rpc/*', (c) =>
     serveRpc(c.req.raw, {
       effect: rpc.handler,
+      // WARN(deprecated): 0.x clients' legacy oRPC; remove after 2027-01.
       legacy: () => handleLegacyRpc(c),
     })
   )

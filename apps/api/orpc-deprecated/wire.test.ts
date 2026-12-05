@@ -22,7 +22,7 @@ import { Hono } from 'hono'
 
 import { SessionActivity } from '~/lib/session-activity'
 import { AiProviders, Credits, Subscriptions } from '~/modules/billing'
-import type { AnyRoute } from '~/orpc/router'
+import type { AnyRoute } from '~/orpc-deprecated/router'
 import { ApiConfig } from '~/platform/config'
 import type { AppVariables } from '~/variables'
 
@@ -163,7 +163,7 @@ const services = Context.mergeAll(
   } as never)
 )
 
-mock.module('~/orpc/context', () => ({
+mock.module('~/orpc-deprecated/context', () => ({
   createContext: (c: { req: { raw: Request } }) => {
     const { headers } = c.req.raw
     const info = {
@@ -183,7 +183,7 @@ mock.module('~/orpc/context', () => ({
   },
 }))
 
-const { handleLegacyRpc } = await import('~/orpc/handler')
+const { handleLegacyRpc } = await import('~/orpc-deprecated/handler')
 const {
   aiPermissionsMiddleware,
   authMiddleware,
@@ -191,11 +191,11 @@ const {
   optionalAuthMiddleware,
   paidAiMiddleware,
   permissionsMiddleware,
-} = await import('~/orpc')
-const { proxySecretMiddleware } = await import('~/orpc/proxy-secret')
-const { input, rateLimit } = await import('~/orpc/router')
+} = await import('~/orpc-deprecated')
+const { proxySecretMiddleware } = await import('~/orpc-deprecated/proxy-secret')
+const { input, rateLimit } = await import('~/orpc-deprecated/router')
 
-const { routes } = await import('~/orpc/routers')
+const { routes } = await import('~/orpc-deprecated/routers')
 
 const app = new Hono<{ Variables: AppVariables }>().all('/rpc/*', (c) =>
   handleLegacyRpc(c)

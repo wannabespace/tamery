@@ -4,8 +4,8 @@ import { TranscribeDictation } from '@tamery/api-contract/chat/transcribe-dictat
 import { base64ToBytes } from '@tamery/shared/base64'
 import { Effect, Schema } from 'effect'
 
-import { adapt } from '~/orpc/router'
-import type { LegacyRoute } from '~/orpc/router'
+import { adapt } from '~/orpc-deprecated/router'
+import type { LegacyRoute } from '~/orpc-deprecated/router'
 
 const UpdateQueryWithFiles = Schema.Struct({
   ...UpdateQuery.payloadSchema.fields,

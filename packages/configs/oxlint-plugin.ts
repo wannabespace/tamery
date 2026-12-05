@@ -5,6 +5,7 @@ const KINDS = {
   security: 'a security invariant',
   contract: 'what callers must honour that types cannot express',
   cast: 'why a type escape is safe',
+  deprecated: '0.x-only code, deleted after 2027-01',
 }
 
 const WARNING = new RegExp(

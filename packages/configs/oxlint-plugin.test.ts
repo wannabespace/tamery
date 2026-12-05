@@ -28,6 +28,7 @@ test.each([
   '// WARN(security): The token never leaves the main process.',
   '// WARN(contract): Callers pass the rows sorted by id.',
   '// WARN(cast): The guard above narrows it to a string.',
+  '// WARN(deprecated): Only 0.x clients call this.',
   `// WARN(engine): ${TEXT_160}`,
   '/** WARN(contract): Callers pass the rows sorted by id. */',
   'const a = <div>{/* WARN(engine): Safari drops the focus ring here. */}</div>',

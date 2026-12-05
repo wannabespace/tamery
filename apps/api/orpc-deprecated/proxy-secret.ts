@@ -1,7 +1,7 @@
 import { Context, Redacted } from 'effect'
 
 import { safeEqual } from '~/lib/safe-equal'
-import { orpc } from '~/orpc'
+import { orpc } from '~/orpc-deprecated'
 import { ApiConfig } from '~/platform/config'
 
 export const proxySecretMiddleware = orpc

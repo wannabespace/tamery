@@ -39,7 +39,7 @@ import { Effect, Exit, Layer, ManagedRuntime, Scope } from 'effect'
 import { FetchHttpClient } from 'effect/http'
 import { RpcClient } from 'effect/rpc'
 
-import type { LegacyMachineRouter } from './legacy'
+import type { LegacyMachineRouter } from './legacy-deprecated'
 import { MachineRpcs } from './rpcs'
 
 const WEB_URL = 'https://app.tamery.test'
@@ -291,6 +291,7 @@ const createClient = (secret: string | null) =>
     })
   )
 
+// WARN(deprecated): 0.x apps' legacy oRPC client; remove after 2027-01.
 const createLegacyClient = (secret: string | null): LegacyMachineRouter =>
   createORPCClient(
     new RPCLink({
@@ -435,6 +436,7 @@ describe('requests', () => {
   })
 })
 
+// WARN(deprecated): Tests 0.x legacy oRPC; remove after 2027-01.
 describe('apps from before Effect RPC', () => {
   test('still get hello on /rpc', async () => {
     const info = await createLegacyClient(null).machine.hello({

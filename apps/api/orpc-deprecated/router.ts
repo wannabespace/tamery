@@ -1,14 +1,14 @@
 import type { Schema as ORPCSchema } from '@orpc/contract'
 import type { AnyMiddleware, AnyProcedure, Procedure } from '@orpc/server'
-import { toORPCError } from '@tamery/api-contract/legacy-errors'
+import { toORPCError } from '@tamery/api-contract/legacy-errors-deprecated'
 import { ApiRpcs } from '@tamery/api-contract/rpcs'
 import type { Cause, Context as EffectContext, Queue, Schema } from 'effect'
 import { Array as Arr, Effect, Stream } from 'effect'
 import { RpcSchema } from 'effect/rpc'
 import type { Rpc, RpcGroup } from 'effect/rpc'
 
-import { legacyCall, orpc, rateLimitMiddleware } from '~/orpc'
-import type { Context } from '~/orpc/context'
+import { legacyCall, orpc, rateLimitMiddleware } from '~/orpc-deprecated'
+import type { Context } from '~/orpc-deprecated/context'
 
 export const input = Symbol('input')
 export const rateLimit = Symbol('rateLimit')

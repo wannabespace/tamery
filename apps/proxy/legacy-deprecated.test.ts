@@ -14,7 +14,7 @@ mock.module('~/env', () => ({
 const { ApiClient } = await import('~/api-client')
 const { ShareRows } = await import('~/share-rows')
 const { proxyHandlers } = await import('./handlers')
-const { handleLegacyRpc } = await import('./legacy')
+const { handleLegacyRpc } = await import('./legacy-deprecated')
 
 const api = await ManagedRuntime.make(ApiClient.layer).runPromise(ApiClient)
 const handlers = await ManagedRuntime.make(

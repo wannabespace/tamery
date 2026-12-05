@@ -23,7 +23,7 @@ mock.module('~/env', () => ({
 const { ApiClient } = await import('~/api-client')
 const { RequestInfo } = await import('~/rpc/context')
 const { ShareRows } = await import('~/share-rows')
-const { legacyCall } = await import('~/legacy')
+const { legacyCall } = await import('~/legacy-deprecated')
 const { ProxyRpcs } = await import('~/rpcs')
 const { proxyHandlers } = await import('./handlers')
 

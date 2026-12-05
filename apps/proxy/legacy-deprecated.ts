@@ -3,7 +3,7 @@ import '@orpc/effect/extensions/schema'
 import type { WithEffectContext } from '@orpc/effect'
 import { ORPCError, os, RPCSerializer } from '@orpc/server'
 import { RPCHandler } from '@orpc/server/fetch'
-import { toORPCError } from '@tamery/api-contract/legacy-errors'
+import { toORPCError } from '@tamery/api-contract/legacy-errors-deprecated'
 import { DriverErrorSchema } from '@tamery/connection/errors/errors'
 import {
   legacyQueryPayloads,
