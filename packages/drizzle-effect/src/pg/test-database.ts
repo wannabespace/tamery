@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { createServer, connect as connectSocket } from 'node:net'
 import type { AddressInfo, Socket } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -357,37 +357,49 @@ export const unixSocket = async () => {
 const SSL_REQUEST = Buffer.from([0, 0, 0, 8, 4, 210, 22, 47])
 
 export const tlsTerminator = async (negotiation: 'direct' | 'postgres') => {
-  // WARN(engine): macOS LibreSSL takes "-" as a file name and writes explicit EC params, which Bun rejects: keep /dev/stdout and named_curve.
-  const { stdout: pem } = await Effect.runPromise(
-    Effect.tryPromise(() =>
-      promisify(execFile)('openssl', [
-        'req',
-        '-x509',
-        '-newkey',
-        'ec',
-        '-pkeyopt',
-        'ec_paramgen_curve:prime256v1',
-        '-pkeyopt',
-        'ec_param_enc:named_curve',
-        '-nodes',
-        '-subj',
-        '/CN=localhost',
-        '-days',
-        '1',
-        '-keyout',
-        '/dev/stdout',
-        '-out',
-        '/dev/stdout',
-      ])
+  // WARN(engine): LibreSSL takes "-" as a file name and Linux cannot reopen a socket stdout as /dev/stdout: write files. Bun rejects explicit EC params: keep named_curve.
+  const [key, cert] = await Effect.runPromise(
+    Effect.acquireUseRelease(
+      Effect.promise(() => mkdtemp(path.join(tmpdir(), 'tls-'))),
+      (directory) =>
+        Effect.tryPromise(async () => {
+          const keyFile = path.join(directory, 'key.pem')
+          const certFile = path.join(directory, 'cert.pem')
+          await promisify(execFile)('openssl', [
+            'req',
+            '-x509',
+            '-newkey',
+            'ec',
+            '-pkeyopt',
+            'ec_paramgen_curve:prime256v1',
+            '-pkeyopt',
+            'ec_param_enc:named_curve',
+            '-nodes',
+            '-subj',
+            '/CN=localhost',
+            '-days',
+            '1',
+            '-keyout',
+            keyFile,
+            '-out',
+            certFile,
+          ])
+          return Promise.all([
+            readFile(keyFile, 'utf-8'),
+            readFile(certFile, 'utf-8'),
+          ])
+        }),
+      (directory) =>
+        Effect.promise(() => rm(directory, { force: true, recursive: true }))
     )
   )
   const firstPackets: Buffer[] = []
   const relay = await listen((socket, forward) => {
     const terminate = () => {
       const secure = new TLSSocket(socket, {
-        cert: pem,
+        cert,
         isServer: true,
-        key: pem,
+        key,
       })
       secure.once('data', (packet: Buffer) => {
         firstPackets.push(packet)
