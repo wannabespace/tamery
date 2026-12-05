@@ -1,4 +1,4 @@
-import type { Permissions } from '@tamery/shared/permissions'
+import type { Permissions } from '@tamery/shared/billing/permissions'
 import { Context } from 'effect'
 import type { Permix } from 'permix'
 import type { UAParser } from 'ua-parser-js'

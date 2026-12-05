@@ -6,7 +6,7 @@ import type {
   CurrentSession as Session,
   RequestInfo as Info,
 } from '@tamery/api-contract/context'
-import { challenge } from '@tamery/shared/challenge'
+import { challenge } from '@tamery/shared/auth/challenge'
 import type { MachineId } from '@tamery/shared/machine'
 import { TAMERY_CLOUD } from '@tamery/shared/machine'
 import { Effect, Layer, ManagedRuntime, Schema } from 'effect'

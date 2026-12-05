@@ -11,7 +11,7 @@ import {
   CREDIT_TOP_UP,
   PRO_INCLUDED_AI_USD,
   topUpChargeCents,
-} from '@tamery/shared/credits'
+} from '@tamery/shared/billing/credits'
 import { PaidCallsBusy } from '@tamery/shared/errors/billing'
 import { addMonths, differenceInCalendarMonths } from 'date-fns'
 import {

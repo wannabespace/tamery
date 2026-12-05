@@ -15,14 +15,14 @@ import {
   legacyQueryPayloads,
   legacyQueryResult,
 } from '@tamery/query-proxy/rpcs'
-import { base64ToBytes, bytesToBase64 } from '@tamery/shared/base64'
+import { base64ToBytes, bytesToBase64 } from '@tamery/shared/crypto/base64'
 import { Dialect } from '@tamery/shared/enums/connection-type'
 import {
   machineHostKey,
   machineNeedsSecrets,
   machineUnconfirmed,
 } from '@tamery/shared/machine'
-import { redactSecrets } from '@tamery/shared/sanitize-log'
+import { redactSecrets } from '@tamery/shared/telemetry/sanitize-log'
 import { toError } from '@tamery/shared/utils'
 import { Context as EffectContext, Effect, Schema } from 'effect'
 import { Headers, HttpServerRequest } from 'effect/http'

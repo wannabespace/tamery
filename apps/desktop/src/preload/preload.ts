@@ -1,6 +1,6 @@
 import { replaceErrorPrefix } from '@tamery/connection/queries'
-import type { McpReply, McpRequest, McpSource } from '@tamery/shared/mcp'
-import type { UpdatesStatus } from '@tamery/shared/updates'
+import type { McpReply, McpRequest, McpSource } from '@tamery/shared/ai/mcp'
+import type { UpdatesStatus } from '@tamery/shared/desktop/updates'
 import type { AnyFunction } from '@tamery/shared/utils'
 import { toError } from '@tamery/shared/utils'
 import type { Effect } from 'effect'

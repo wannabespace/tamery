@@ -1,6 +1,6 @@
 import { Cancel01Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { fileSize } from '@tamery/shared/files'
+import { fileSize } from '@tamery/shared/format/files'
 import {
   Attachment,
   AttachmentAction,

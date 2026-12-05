@@ -1,6 +1,6 @@
 import process from 'node:process'
 
-import { setupPortlessEnvs } from '@tamery/shared/portless-env'
+import { setupPortlessEnvs } from '@tamery/shared/net/portless-env'
 import type { InlineConfig } from 'vite'
 import { defineConfig } from 'vite'
 import electron from 'vite-plugin-electron/simple'

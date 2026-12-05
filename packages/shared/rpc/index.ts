@@ -1,8 +1,8 @@
 import { Schema, SchemaGetter, SchemaTransformation } from 'effect'
 import { Rpc } from 'effect/rpc'
 
-import { base64ToBytes, bytesToBase64 } from './base64'
-import { noop } from './utils'
+import { base64ToBytes, bytesToBase64 } from '../crypto/base64'
+import { noop } from '../utils'
 
 const KINDS = [
   'bigint',

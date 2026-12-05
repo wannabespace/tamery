@@ -7,7 +7,7 @@ import {
   deletedRecords,
   workspaceEncryptionKeys,
 } from '@tamery/db/schema'
-import { decrypt, encrypt } from '@tamery/shared/crypto-node'
+import { decrypt, encrypt } from '@tamery/shared/crypto/node'
 import { toError } from '@tamery/shared/utils'
 import { and, eq, isNotNull } from 'drizzle-orm'
 import { nanoid } from 'nanoid'

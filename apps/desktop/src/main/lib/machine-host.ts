@@ -6,7 +6,7 @@ import process from 'node:process'
 
 import { configFiles } from '@tamery/cli/src/config-files'
 import type { VaultAccount } from '@tamery/cli/src/vault'
-import { PORTS } from '@tamery/shared/ports'
+import { PORTS } from '@tamery/shared/net/ports'
 import {
   Context,
   Deferred,

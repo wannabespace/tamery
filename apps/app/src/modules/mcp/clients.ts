@@ -1,4 +1,4 @@
-import type { McpStatus } from '@tamery/shared/mcp'
+import type { McpStatus } from '@tamery/shared/ai/mcp'
 
 export type McpEndpoint = Omit<
   Extract<McpStatus, { state: 'running' }>,

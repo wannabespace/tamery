@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'bun:test'
 
 import { nanoid } from 'nanoid'
 
-import { decryptWithKey, encryptWithKey } from './crypto-web'
+import { decryptWithKey, encryptWithKey } from './web'
 
 let key: CryptoKey
 

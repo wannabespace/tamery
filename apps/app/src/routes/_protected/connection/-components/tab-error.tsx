@@ -2,7 +2,7 @@ import {
   isConnectionFailure,
   isProxyFailure,
 } from '@tamery/connection/diagnose'
-import { isKeychainLocked } from '@tamery/shared/keychain'
+import { isKeychainLocked } from '@tamery/shared/desktop/keychain'
 import { toError } from '@tamery/shared/utils'
 import type { ErrorComponentProps } from '@tanstack/react-router'
 

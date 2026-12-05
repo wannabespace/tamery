@@ -1,4 +1,4 @@
-import { UNTRUSTED_DATA_NOTE } from '@tamery/shared/mcp'
+import { UNTRUSTED_DATA_NOTE } from '@tamery/shared/ai/mcp'
 import { Schema } from 'effect'
 
 /** WARN(engine): The AI SDK sends the JSON Schema and validates through Standard Schema, so a schema missing either adapter fails at the call. */

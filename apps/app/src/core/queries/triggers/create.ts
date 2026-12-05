@@ -1,4 +1,4 @@
-import { unsupported } from '@tamery/shared/unsupported'
+import { unsupported } from '@tamery/shared/utils/unsupported'
 
 import { plsqlUnit } from '~/core/queries/shared/plsql'
 import { createQuery } from '~/core/runtime/query'

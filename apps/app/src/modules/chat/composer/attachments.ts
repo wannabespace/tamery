@@ -1,5 +1,5 @@
 import { CHAT_LIMITS } from '@tamery/ai/limits'
-import { bytesToBase64 } from '@tamery/shared/base64'
+import { bytesToBase64 } from '@tamery/shared/crypto/base64'
 import type { FileUIPart } from 'ai'
 
 export const ATTACHMENT_ACCEPT = [...CHAT_LIMITS.attachmentTypes].join(',')

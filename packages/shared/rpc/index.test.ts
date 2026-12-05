@@ -10,8 +10,8 @@ import {
   RpcServer,
 } from 'effect/rpc'
 
-import { jsonEncoded, Output, OutputValues } from './rpc'
-import { rpcProtocol } from './rpc-client'
+import { rpcProtocol } from './client'
+import { jsonEncoded, Output, OutputValues } from './index'
 
 const sent = () => [
   new Date('2026-12-02T10:00:00.123Z'),

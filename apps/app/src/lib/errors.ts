@@ -1,4 +1,4 @@
-import { KEYCHAIN_LOCKED_ERROR } from '@tamery/shared/keychain'
+import { KEYCHAIN_LOCKED_ERROR } from '@tamery/shared/desktop/keychain'
 import { Effect, Schema } from 'effect'
 
 const withMessage = (message: string) => ({

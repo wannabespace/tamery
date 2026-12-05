@@ -2,7 +2,7 @@ import type {
   AgentFamily,
   AiProviderKind,
   AiProviderStatus,
-} from '@tamery/shared/ai-provider'
+} from '@tamery/shared/ai/provider'
 import * as d from 'drizzle-orm/pg-core'
 
 import { baseTable } from '../base-table'

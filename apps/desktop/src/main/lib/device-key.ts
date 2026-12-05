@@ -1,4 +1,4 @@
-import { decryptWithKey, encryptWithKey } from '@tamery/shared/crypto-web'
+import { decryptWithKey, encryptWithKey } from '@tamery/shared/crypto/web'
 import { Duration, Effect, Exit, Redacted, Semaphore } from 'effect'
 import type { safeStorage } from 'electron'
 

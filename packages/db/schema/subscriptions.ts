@@ -1,4 +1,4 @@
-import type { SubscriptionPlan } from '@tamery/shared/permissions'
+import type { SubscriptionPlan } from '@tamery/shared/billing/permissions'
 import * as d from 'drizzle-orm/pg-core'
 import type Stripe from 'stripe'
 

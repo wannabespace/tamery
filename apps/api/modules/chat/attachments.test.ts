@@ -13,8 +13,8 @@ import {
   attachmentRef,
   chatAttachmentsPrefix,
   parseAttachmentRef,
-} from '@tamery/shared/attachments'
-import { UNTRUSTED_FILE_NOTE } from '@tamery/shared/mcp'
+} from '@tamery/shared/ai/attachments'
+import { UNTRUSTED_FILE_NOTE } from '@tamery/shared/ai/mcp'
 import { Effect, Layer, ManagedRuntime, Redacted } from 'effect'
 
 import { ApiConfig } from '~/platform/config'

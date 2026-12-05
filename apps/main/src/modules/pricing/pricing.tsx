@@ -1,4 +1,4 @@
-import { HOBBY_PLAN, PAID_PLANS, TEAM_PLAN } from '@tamery/shared/plans'
+import { HOBBY_PLAN, PAID_PLANS, TEAM_PLAN } from '@tamery/shared/billing/plans'
 import { Button } from '@tamery/ui/components/button'
 import { Tabs, TabsList, TabsTrigger } from '@tamery/ui/components/tabs'
 import { cn } from '@tamery/ui/lib/utils'

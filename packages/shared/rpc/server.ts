@@ -8,7 +8,7 @@ import {
   UPDATE_REQUIRED_MESSAGE,
   UPDATE_REQUIRED_STATUS,
   VERSION_HEADER,
-} from './rpc'
+} from './index'
 
 /** WARN(security): The HTTP request's own headers: an RPC envelope's headers are the client's to set, so they never decide identity, IP or origin. */
 export const httpRequestHeaders = Effect.serviceOption(

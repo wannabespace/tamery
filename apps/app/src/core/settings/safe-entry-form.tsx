@@ -1,4 +1,7 @@
-import { SAFE_ENTRY_NAME, SAFE_VALUE_LENGTH } from '@tamery/shared/safe-storage'
+import {
+  SAFE_ENTRY_NAME,
+  SAFE_VALUE_LENGTH,
+} from '@tamery/shared/ai/safe-storage'
 import { Alert, AlertDescription } from '@tamery/ui/components/alert'
 import { Button } from '@tamery/ui/components/button'
 import { LoadingContent } from '@tamery/ui/components/custom/loading-content'

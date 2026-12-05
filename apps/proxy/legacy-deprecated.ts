@@ -14,15 +14,18 @@ import {
   legacyQueryResult,
   legacyRows,
 } from '@tamery/query-proxy/rpcs'
-import { base64ToBytes, bytesToBase64 } from '@tamery/shared/base64'
 import {
   CLIENT_IP_HEADER,
   SESSION_NOT_FOUND_MESSAGE,
 } from '@tamery/shared/constants'
+import { base64ToBytes, bytesToBase64 } from '@tamery/shared/crypto/base64'
 import { Dialect } from '@tamery/shared/enums/connection-type'
 import { errorStatus } from '@tamery/shared/errors/http'
 import { ShareUnreachable } from '@tamery/shared/errors/shares'
-import { redactSecrets, sanitizeLogData } from '@tamery/shared/sanitize-log'
+import {
+  redactSecrets,
+  sanitizeLogData,
+} from '@tamery/shared/telemetry/sanitize-log'
 import { toError } from '@tamery/shared/utils'
 import type { Layer } from 'effect'
 import { Context, Effect, Predicate, Schema } from 'effect'

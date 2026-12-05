@@ -1,5 +1,5 @@
 import { safeEntries } from '@tamery/db/schema'
-import type { SafeEntry } from '@tamery/shared/safe-storage'
+import type { SafeEntry } from '@tamery/shared/ai/safe-storage'
 import { and, asc, eq } from 'drizzle-orm'
 import { Context, Effect, Layer } from 'effect'
 

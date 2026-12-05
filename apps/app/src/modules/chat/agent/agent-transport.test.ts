@@ -1,7 +1,7 @@
 import { beforeEach, expect, mock, test } from 'bun:test'
 
 import type { AppUIMessage } from '@tamery/ai/message'
-import { AGENT_SIGNED_OUT_ERROR } from '@tamery/shared/ai-provider'
+import { AGENT_SIGNED_OUT_ERROR } from '@tamery/shared/ai/provider'
 import { Effect, Layer, ManagedRuntime } from 'effect'
 
 const saved: unknown[] = []

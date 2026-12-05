@@ -6,7 +6,7 @@ import { filterSpellings } from '@tamery/connection/queries/value-binding'
 import type { SqlDialect } from '@tamery/shared/enums/connection-type'
 import { Dialect, isSqlDialect } from '@tamery/shared/enums/connection-type'
 import { toKyselyFilter } from '@tamery/shared/filters'
-import { unsupported } from '@tamery/shared/unsupported'
+import { unsupported } from '@tamery/shared/utils/unsupported'
 import { quoteIdentifier } from '@tamery/sql/identifier'
 
 import { explicitIndexes } from '~/core/codegen/indexes'

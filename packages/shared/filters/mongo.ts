@@ -1,4 +1,4 @@
-import { unsupported } from '../unsupported'
+import { unsupported } from '../utils/unsupported'
 import { NONE_OF_OPERATORS } from './kysely'
 import type { FilterValueBinding } from './kysely'
 import type { ActiveFilter, FilterOperator } from './types'

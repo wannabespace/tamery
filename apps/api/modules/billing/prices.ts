@@ -1,4 +1,4 @@
-import type { SubscriptionPlan } from '@tamery/shared/permissions'
+import type { SubscriptionPlan } from '@tamery/shared/billing/permissions'
 
 import type { ApiConfig } from '~/platform/config'
 

@@ -1,5 +1,7 @@
 import { beforeEach, expect, mock, test } from 'bun:test'
 
+import type { Permissions } from '@tamery/shared/billing/permissions'
+import { getPermissions } from '@tamery/shared/billing/permissions'
 import { ConnectionType } from '@tamery/shared/enums/connection-type'
 import { ShareRefresh } from '@tamery/shared/enums/share-refresh'
 import { SyncType } from '@tamery/shared/enums/sync-type'
@@ -13,8 +15,6 @@ import {
   TooManyPasswordAttempts,
   WrongSharePassword,
 } from '@tamery/shared/errors/shares'
-import type { Permissions } from '@tamery/shared/permissions'
-import { getPermissions } from '@tamery/shared/permissions'
 import { NEW_SHARE } from '@tamery/shared/share'
 import type { ShareSaveInput } from '@tamery/shared/share'
 import { eq } from 'drizzle-orm'
@@ -52,7 +52,7 @@ const {
   workspaceEncryptionKeys,
   workspaces,
 } = await import('@tamery/db/schema')
-const { encrypt } = await import('@tamery/shared/crypto-node')
+const { encrypt } = await import('@tamery/shared/crypto/node')
 const { workspacesLayer } = await import('~/modules/workspaces')
 const { permissions } = await import('~/rpc/permissions')
 const { BackgroundWork } = await import('~/platform/background')

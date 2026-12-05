@@ -3,7 +3,7 @@ import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 
 import { MIN_WINDOW_HEIGHT, MIN_WINDOW_WIDTH } from '@tamery/shared/constants'
-import type { UpdatesStatus } from '@tamery/shared/updates'
+import type { UpdatesStatus } from '@tamery/shared/desktop/updates'
 import { Effect, Result } from 'effect'
 import type { Rectangle } from 'electron'
 import { app, BrowserWindow, ipcMain, screen, session, shell } from 'electron'

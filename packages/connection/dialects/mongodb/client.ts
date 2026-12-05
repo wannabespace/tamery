@@ -2,7 +2,7 @@ import { createRequire } from 'node:module'
 
 import type * as ShellParser from '@mongodb-js/shell-bson-parser'
 import { Dialect } from '@tamery/shared/enums/connection-type'
-import { SafeURL } from '@tamery/shared/safe-url'
+import { SafeURL } from '@tamery/shared/net/safe-url'
 import { Effect } from 'effect'
 import type * as Mongo from 'mongodb'
 

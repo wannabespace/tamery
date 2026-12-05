@@ -6,7 +6,7 @@ import { readConnectionString } from '@tamery/connection/parse-connection-string
 import { SSH_ELSEWHERE } from '@tamery/connection/ssh/params'
 import { tunnelSocket } from '@tamery/connection/ssh/socket'
 import { describeConnectionString, FILE_PARAMS } from '@tamery/connection/utils'
-import { getPublicAddress } from '@tamery/shared/public-host-node'
+import { getPublicAddress } from '@tamery/shared/net/public-host-node'
 import { toError } from '@tamery/shared/utils'
 import { Effect, Predicate } from 'effect'
 

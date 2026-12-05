@@ -8,9 +8,9 @@ import {
   TextIcon,
   ViewIcon,
 } from '@hugeicons/core-free-icons'
-import { recordToMarkdownTable, toCSV } from '@tamery/shared/files'
+import { recordToMarkdownTable, toCSV } from '@tamery/shared/format/files'
+import { valueToText } from '@tamery/shared/format/value-text'
 import { uppercaseFirst } from '@tamery/shared/utils'
-import { valueToText } from '@tamery/shared/value-text'
 import { copy } from '@tamery/ui/lib/copy'
 
 import type { AppMenuNode } from '~/components/app-menu'

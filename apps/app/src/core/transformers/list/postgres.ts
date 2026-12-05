@@ -1,4 +1,4 @@
-import { jsonText, parseJson } from '@tamery/shared/value-text'
+import { jsonText, parseJson } from '@tamery/shared/format/value-text'
 import { Result } from 'effect'
 
 import type { Column } from '~/core/table/cell/utils'

@@ -8,16 +8,16 @@ import { db as promiseDb } from '@tamery/db'
 import { users } from '@tamery/db/schema'
 import * as schema from '@tamery/db/schema'
 import {
+  formatBrowserName,
+  formatDeviceLabel,
+} from '@tamery/shared/auth/device-label'
+import {
   AUTH_COOKIE_PREFIX,
   CLIENT_IP_HEADER,
   SOCIAL_PROVIDER_LABELS,
 } from '@tamery/shared/constants'
-import {
-  formatBrowserName,
-  formatDeviceLabel,
-} from '@tamery/shared/device-label'
-import { ORIGINS } from '@tamery/shared/origins'
-import { sanitizeLogData } from '@tamery/shared/sanitize-log'
+import { ORIGINS } from '@tamery/shared/net/origins'
+import { sanitizeLogData } from '@tamery/shared/telemetry/sanitize-log'
 import {
   invitableRole,
   isDefaultWorkspaceMetadata,

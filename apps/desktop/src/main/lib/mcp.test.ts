@@ -2,7 +2,7 @@ import { expect, mock, test } from 'bun:test'
 import { once } from 'node:events'
 import { createServer } from 'node:net'
 
-import * as ports from '@tamery/shared/ports'
+import * as ports from '@tamery/shared/net/ports'
 import { Effect, Layer, ManagedRuntime } from 'effect'
 
 let values: Record<string, unknown> = {}
@@ -29,7 +29,7 @@ await once(probe, 'listening')
 const { port } = probe.address() as { port: number }
 probe.close()
 
-mock.module('@tamery/shared/ports', () => ({
+mock.module('@tamery/shared/net/ports', () => ({
   ...ports,
   PORTS: { ...ports.PORTS, MCP: port },
 }))

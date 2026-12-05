@@ -1,6 +1,6 @@
 import { ArrowLeft01Icon, Search01Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { title } from '@tamery/shared/title'
+import { title } from '@tamery/shared/format/title'
 import { matchesSearch } from '@tamery/shared/utils'
 import { IconEmpty } from '@tamery/ui/components/custom/icon-empty'
 import { ScrollArea } from '@tamery/ui/components/custom/scroll-area'

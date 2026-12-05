@@ -2,7 +2,11 @@ import { Effect, flow, identity, Layer, pipe, Predicate, Record } from 'effect'
 import { FetchHttpClient, HttpClient, HttpClientRequest } from 'effect/http'
 import { RpcClient, RpcSerialization } from 'effect/rpc'
 
-import { RPC_MIN_VERSION, UPDATE_REQUIRED_STATUS, VERSION_HEADER } from './rpc'
+import {
+  RPC_MIN_VERSION,
+  UPDATE_REQUIRED_STATUS,
+  VERSION_HEADER,
+} from './index'
 
 export interface RpcProtocolOptions {
   readonly url: string

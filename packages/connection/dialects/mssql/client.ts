@@ -3,7 +3,7 @@ import { createRequire } from 'node:module'
 import type net from 'node:net'
 
 import { Dialect } from '@tamery/shared/enums/connection-type'
-import { logDriverError } from '@tamery/shared/sanitize-log'
+import { logDriverError } from '@tamery/shared/telemetry/sanitize-log'
 import { Effect } from 'effect'
 import type * as mssqlModule from 'mssql'
 

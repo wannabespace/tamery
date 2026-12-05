@@ -3,7 +3,7 @@ import { chmod, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
-import { AGENT_PRESETS } from '@tamery/shared/ai-provider'
+import { AGENT_PRESETS } from '@tamery/shared/ai/provider'
 import { Effect } from 'effect'
 
 import { hasProgram, unavailablePresets } from './acp-detect'

@@ -5,7 +5,7 @@ import type {
 } from '@tamery/ai/message'
 import type { PayingKey } from '@tamery/ai/models'
 import { chats } from '@tamery/db/schema'
-import { safeStorage } from '@tamery/shared/safe-storage'
+import { safeStorage } from '@tamery/shared/ai/safe-storage'
 import type { TelemetryOptions } from 'ai'
 import { and, eq } from 'drizzle-orm'
 import { Context, Effect, Layer } from 'effect'

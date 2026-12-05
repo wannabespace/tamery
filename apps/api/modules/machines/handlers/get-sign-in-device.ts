@@ -1,5 +1,5 @@
 import { MachinesRpcs } from '@tamery/api-contract/machines'
-import { formatDeviceLabel } from '@tamery/shared/device-label'
+import { formatDeviceLabel } from '@tamery/shared/auth/device-label'
 import { Effect } from 'effect'
 
 import { locateIp } from '~/lib/geo-ip'

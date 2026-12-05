@@ -1,5 +1,5 @@
 import { ConnectionType, Provider } from '@tamery/shared/enums/connection-type'
-import { SafeURL } from '@tamery/shared/safe-url'
+import { SafeURL } from '@tamery/shared/net/safe-url'
 import { objectEntries } from '@tamery/shared/utils'
 
 import { databaseFile } from './database-file'

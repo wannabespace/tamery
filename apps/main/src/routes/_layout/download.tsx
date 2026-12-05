@@ -1,7 +1,7 @@
 import { ComputerTerminal01Icon, Globe02Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { BREW_INSTALL_COMMAND } from '@tamery/shared/constants'
-import { osMap } from '@tamery/shared/os'
+import { osMap } from '@tamery/shared/format/os'
 import { Button } from '@tamery/ui/components/button'
 import { CopyButton } from '@tamery/ui/components/custom/copy-button'
 import {

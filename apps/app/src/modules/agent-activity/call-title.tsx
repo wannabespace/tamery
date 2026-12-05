@@ -1,5 +1,5 @@
-import type { AgentCall } from '@tamery/shared/agent-activity'
-import type { McpTool } from '@tamery/shared/mcp'
+import type { AgentCall } from '@tamery/shared/ai/agent-activity'
+import type { McpTool } from '@tamery/shared/ai/mcp'
 import { ConnectionIcon } from '@tamery/ui/components/icons/connection-icon'
 
 import { clientLabel } from '~/modules/mcp/clients'

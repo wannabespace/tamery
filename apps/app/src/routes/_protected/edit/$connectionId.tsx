@@ -1,6 +1,6 @@
+import { isKeychainLocked } from '@tamery/shared/desktop/keychain'
 import { SyncType } from '@tamery/shared/enums/sync-type'
-import { isKeychainLocked } from '@tamery/shared/keychain'
-import { title } from '@tamery/shared/title'
+import { title } from '@tamery/shared/format/title'
 import { EDITOR_ROLES } from '@tamery/shared/workspace'
 import { Spinner } from '@tamery/ui/components/spinner'
 import { useMutation } from '@tanstack/react-query'

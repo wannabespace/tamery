@@ -2,7 +2,7 @@ import {
   isLoopbackUrl,
   MCP_HEADER_NAME,
   MCP_SERVER_NAME_CHARS,
-} from '@tamery/shared/mcp-servers'
+} from '@tamery/shared/ai/mcp-servers'
 import { Alert, AlertDescription } from '@tamery/ui/components/alert'
 import { Button } from '@tamery/ui/components/button'
 import { LoadingContent } from '@tamery/ui/components/custom/loading-content'

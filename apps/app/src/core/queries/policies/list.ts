@@ -1,4 +1,4 @@
-import { unsupported } from '@tamery/shared/unsupported'
+import { unsupported } from '@tamery/shared/utils/unsupported'
 import { queryOptions } from '@tanstack/react-query'
 import { sql } from 'kysely'
 import { z } from 'zod'

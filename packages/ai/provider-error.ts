@@ -1,4 +1,4 @@
-import type { AiProviderStatus } from '@tamery/shared/ai-provider'
+import type { AiProviderStatus } from '@tamery/shared/ai/provider'
 import { APICallError, RetryError } from 'ai'
 import { Effect, Redacted, Schema } from 'effect'
 

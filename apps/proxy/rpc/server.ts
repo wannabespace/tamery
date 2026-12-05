@@ -1,5 +1,5 @@
-import { RPC_PATH } from '@tamery/shared/ports'
-import { heartbeat } from '@tamery/shared/rpc-server'
+import { RPC_PATH } from '@tamery/shared/net/ports'
+import { heartbeat } from '@tamery/shared/rpc/server'
 import type { Context } from 'effect'
 import { Layer } from 'effect'
 import { HttpRouter } from 'effect/http'

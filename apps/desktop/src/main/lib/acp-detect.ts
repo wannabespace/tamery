@@ -2,7 +2,7 @@ import { access, constants } from 'node:fs/promises'
 import path from 'node:path'
 import process from 'node:process'
 
-import { AGENT_PRESETS } from '@tamery/shared/ai-provider'
+import { AGENT_PRESETS } from '@tamery/shared/ai/provider'
 import { Effect, Option } from 'effect'
 
 const WINDOWS_EXTENSIONS = ['.cmd', '.exe']

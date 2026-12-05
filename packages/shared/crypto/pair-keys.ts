@@ -1,5 +1,5 @@
 import { base64ToBytes, bytesToBase64 } from './base64'
-import { decryptWithKey, encryptWithKey } from './crypto-web'
+import { decryptWithKey, encryptWithKey } from './web'
 
 const EC_PARAMS = { name: 'ECDH', namedCurve: 'P-256' } as const
 const AES_PARAMS = { length: 256, name: 'AES-GCM' } as const

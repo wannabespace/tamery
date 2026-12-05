@@ -1,5 +1,5 @@
 import { Dialect } from '@tamery/shared/enums/connection-type'
-import { unsupported } from '@tamery/shared/unsupported'
+import { unsupported } from '@tamery/shared/utils/unsupported'
 import { memoize } from 'memoza'
 
 import { createQuery } from '~/core/runtime/query'

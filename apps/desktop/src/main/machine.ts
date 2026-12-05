@@ -8,8 +8,8 @@ import { startMachine } from '@tamery/cli/src/machine/run'
 import { runtime } from '@tamery/cli/src/runtime'
 import type { VaultAccount } from '@tamery/cli/src/vault'
 import { Vault } from '@tamery/cli/src/vault'
-import { hasErrnoCode } from '@tamery/shared/errno'
 import { toError } from '@tamery/shared/utils'
+import { hasErrnoCode } from '@tamery/shared/utils/errno'
 import { Cause, Deferred, Effect, Exit, Redacted } from 'effect'
 
 export type MachineAccount =

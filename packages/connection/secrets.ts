@@ -1,5 +1,5 @@
 import { SyncType } from '@tamery/shared/enums/sync-type'
-import { SafeURL } from '@tamery/shared/safe-url'
+import { SafeURL } from '@tamery/shared/net/safe-url'
 import { lowercaseKeys } from '@tamery/shared/utils'
 
 import { SSH_PARAMS } from './ssh/params'

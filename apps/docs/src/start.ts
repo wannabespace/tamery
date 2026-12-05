@@ -1,4 +1,4 @@
-import { getTrailingSlashRedirect } from '@tamery/shared/trailing-slash'
+import { getTrailingSlashRedirect } from '@tamery/shared/net/trailing-slash'
 import { createMiddleware, createStart } from '@tanstack/react-start'
 
 const trailingSlashMiddleware = createMiddleware().server(

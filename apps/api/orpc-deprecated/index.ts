@@ -10,13 +10,13 @@ import {
   RequestInfo,
 } from '@tamery/api-contract/context'
 import { RateLimit, UserRateLimit } from '@tamery/api-contract/middleware'
+import type { Permissions } from '@tamery/shared/billing/permissions'
+import { getPermissions } from '@tamery/shared/billing/permissions'
 import {
   CLIENT_IP_HEADER,
   SESSION_NOT_FOUND_MESSAGE,
 } from '@tamery/shared/constants'
 import { AiBudgetSpent, NoAiProvider } from '@tamery/shared/errors/billing'
-import type { Permissions } from '@tamery/shared/permissions'
-import { getPermissions } from '@tamery/shared/permissions'
 import { isAPIError } from 'better-auth/api'
 import { Context as EffectContext, Effect } from 'effect'
 import { Headers } from 'effect/http'

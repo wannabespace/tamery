@@ -1,6 +1,6 @@
 import { ProxyRpcs } from '@tamery/proxy/rpcs'
-import { RPC_PATH } from '@tamery/shared/ports'
-import { rpcProtocol } from '@tamery/shared/rpc-client'
+import { RPC_PATH } from '@tamery/shared/net/ports'
+import { rpcProtocol } from '@tamery/shared/rpc/client'
 import { Context, Layer } from 'effect'
 import type { RpcClientError } from 'effect/rpc'
 import { RpcClient } from 'effect/rpc'

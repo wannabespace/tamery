@@ -2,9 +2,9 @@ import os from 'node:os'
 import process from 'node:process'
 
 import { intro, log, outro } from '@clack/prompts'
-import { hasErrnoCode } from '@tamery/shared/errno'
 import { MACHINE_PAIR_PATH } from '@tamery/shared/machine'
-import { PORTS } from '@tamery/shared/ports'
+import { PORTS } from '@tamery/shared/net/ports'
+import { hasErrnoCode } from '@tamery/shared/utils/errno'
 import { Effect, Redacted } from 'effect'
 
 import { Analytics } from '../analytics'

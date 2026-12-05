@@ -1,4 +1,4 @@
-import { getOS } from '@tamery/shared/os'
+import { getOS } from '@tamery/shared/format/os'
 import { createIsomorphicFn } from '@tanstack/react-start'
 import { getRequestHeader } from '@tanstack/react-start/server'
 

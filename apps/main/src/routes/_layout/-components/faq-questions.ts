@@ -1,6 +1,6 @@
-import { PRO_TRIAL_DAYS } from '@tamery/shared/credits'
-import { PRO_PLAN, TEAM_PLAN } from '@tamery/shared/plans'
-import { FREE_WEEKLY_LIMITS } from '@tamery/shared/usage'
+import { PRO_TRIAL_DAYS } from '@tamery/shared/billing/credits'
+import { PRO_PLAN, TEAM_PLAN } from '@tamery/shared/billing/plans'
+import { FREE_WEEKLY_LIMITS } from '@tamery/shared/billing/usage'
 
 export const FAQ_QUESTIONS = [
   {

@@ -1,6 +1,6 @@
 import type { ChatTools } from '@tamery/ai/tools'
+import { safeStorage } from '@tamery/shared/ai/safe-storage'
 import { getDialect } from '@tamery/shared/enums/connection-type'
-import { safeStorage } from '@tamery/shared/safe-storage'
 import { Button } from '@tamery/ui/components/button'
 import { Spinner } from '@tamery/ui/components/spinner'
 import {

@@ -1,7 +1,7 @@
 /* oxlint-disable jsx-a11y/prefer-tag-over-role -- the app's virtualized flex grid cannot be built from table elements */
 import { ArrowDown02Icon, ArrowUp02Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
-import type { ColumnKind } from '@tamery/shared/column-kind'
+import type { ColumnKind } from '@tamery/shared/format/column-kind'
 import type { GridRow } from '@tamery/table'
 import {
   ARIA_SORT,

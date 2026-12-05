@@ -1,6 +1,6 @@
 import { ApiRpcs } from '@tamery/api-contract/rpcs'
-import { RPC_PATH } from '@tamery/shared/ports'
-import { heartbeat } from '@tamery/shared/rpc-server'
+import { RPC_PATH } from '@tamery/shared/net/ports'
+import { heartbeat } from '@tamery/shared/rpc/server'
 import { Layer } from 'effect'
 import { HttpRouter } from 'effect/http'
 import { RpcSerialization, RpcServer } from 'effect/rpc'

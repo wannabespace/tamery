@@ -1,7 +1,7 @@
 import { coldDialect } from '@tamery/connection/queries/kysely'
 import type { Dialect } from '@tamery/shared/enums/connection-type'
 import { isSqlDialect } from '@tamery/shared/enums/connection-type'
-import { unsupported } from '@tamery/shared/unsupported'
+import { unsupported } from '@tamery/shared/utils/unsupported'
 import {
   Alert,
   AlertDescription,

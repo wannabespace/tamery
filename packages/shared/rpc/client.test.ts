@@ -15,9 +15,9 @@ import {
   RpcServer,
 } from 'effect/rpc'
 
-import { Output, RPC_MIN_VERSION, VERSION_HEADER } from './rpc'
-import type { RpcProtocolOptions } from './rpc-client'
-import { rpcProtocol } from './rpc-client'
+import type { RpcProtocolOptions } from './client'
+import { rpcProtocol } from './client'
+import { Output, RPC_MIN_VERSION, VERSION_HEADER } from './index'
 
 const CallHeaders = Context.Reference<Record<string, string>>('CallHeaders', {
   defaultValue: () => ({}),

@@ -1,5 +1,5 @@
-import type { ColumnKind } from '@tamery/shared/column-kind'
 import type { Dialect } from '@tamery/shared/enums/connection-type'
+import type { ColumnKind } from '@tamery/shared/format/column-kind'
 import { format, isValid, parseISO } from 'date-fns'
 import type { z } from 'zod'
 

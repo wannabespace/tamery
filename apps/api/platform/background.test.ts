@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 
-import { runInBackground } from '@tamery/shared/background'
+import { runInBackground } from '@tamery/shared/utils/background'
 import {
   Context,
   Deferred,

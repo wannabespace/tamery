@@ -1,4 +1,4 @@
-import type { McpReply, McpRequest, McpSource } from '@tamery/shared/mcp'
+import type { McpReply, McpRequest, McpSource } from '@tamery/shared/ai/mcp'
 import { toError } from '@tamery/shared/utils'
 import { Effect, Schedule } from 'effect'
 import { BrowserWindow, MessageChannelMain } from 'electron'

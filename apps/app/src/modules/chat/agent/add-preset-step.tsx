@@ -1,4 +1,4 @@
-import type { AgentPreset } from '@tamery/shared/ai-provider'
+import type { AgentPreset } from '@tamery/shared/ai/provider'
 import { Alert, AlertDescription } from '@tamery/ui/components/alert'
 import { Button } from '@tamery/ui/components/button'
 import { LoadingContent } from '@tamery/ui/components/custom/loading-content'

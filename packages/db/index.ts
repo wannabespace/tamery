@@ -1,4 +1,4 @@
-import { logDriverError } from '@tamery/shared/sanitize-log'
+import { logDriverError } from '@tamery/shared/telemetry/sanitize-log'
 import { drizzle } from 'drizzle-orm/node-postgres'
 
 import { env } from './env'

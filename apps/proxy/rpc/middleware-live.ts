@@ -1,8 +1,8 @@
 import { CLIENT_IP_HEADER } from '@tamery/shared/constants'
 import { errorStatus, Unauthorized } from '@tamery/shared/errors/http'
-import { isDevelopmentOrigin, ORIGINS } from '@tamery/shared/origins'
-import { httpRequestHeaders } from '@tamery/shared/rpc-server'
-import { sanitizeLogData } from '@tamery/shared/sanitize-log'
+import { isDevelopmentOrigin, ORIGINS } from '@tamery/shared/net/origins'
+import { httpRequestHeaders } from '@tamery/shared/rpc/server'
+import { sanitizeLogData } from '@tamery/shared/telemetry/sanitize-log'
 import { Cause, Effect, Exit, Layer, Predicate } from 'effect'
 
 import { nodeEnv } from '~/env'

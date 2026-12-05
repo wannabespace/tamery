@@ -9,7 +9,7 @@ import {
   sql as raw,
 } from 'kysely'
 
-import { unsupported } from '../unsupported'
+import { unsupported } from '../utils/unsupported'
 import { toKyselyFilter } from './kysely'
 import { EQUAL_FILTER } from './list'
 

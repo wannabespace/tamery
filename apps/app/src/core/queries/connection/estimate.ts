@@ -1,6 +1,6 @@
 import type { Dialect } from '@tamery/shared/enums/connection-type'
 import { isSqlDialect } from '@tamery/shared/enums/connection-type'
-import { unsupported } from '@tamery/shared/unsupported'
+import { unsupported } from '@tamery/shared/utils/unsupported'
 import { dialects, splitStatements } from '@tamery/sql'
 import { CompiledQuery } from 'kysely'
 import { z } from 'zod'

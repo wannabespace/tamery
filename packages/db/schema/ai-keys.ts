@@ -1,4 +1,4 @@
-import type { AiKeyProvider } from '@tamery/shared/ai-provider'
+import type { AiKeyProvider } from '@tamery/shared/ai/provider'
 import * as d from 'drizzle-orm/pg-core'
 
 import { baseTable } from '../base-table'

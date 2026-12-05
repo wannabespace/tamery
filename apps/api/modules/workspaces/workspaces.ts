@@ -5,7 +5,7 @@ import {
   shares,
   workspaces,
 } from '@tamery/db/schema'
-import { slugify } from '@tamery/shared/slugify'
+import { slugify } from '@tamery/shared/format/slugify'
 import {
   isDefaultWorkspaceMetadata,
   MEMBER_MANAGER_ROLES,

@@ -1,7 +1,6 @@
 import { Effect, Option, Schema, SchemaGetter, SchemaIssue } from 'effect'
 import { z } from 'zod'
 
-import { columnKind } from './column-kind'
 import { ShareRefresh } from './enums/share-refresh'
 import {
   ShareLocked,
@@ -10,6 +9,7 @@ import {
   WrongSharePassword,
 } from './errors/shares'
 import { activeFilter, FILTER_OPERATORS, FILTERS_LIST } from './filters'
+import { columnKind } from './format/column-kind'
 import { jsonEncoded } from './rpc'
 import { Uuid } from './schemas'
 

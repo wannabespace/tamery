@@ -2,14 +2,14 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import type {
   AgentCallArgs,
   AgentCallInput,
-} from '@tamery/shared/agent-activity'
-import { logAgentCall } from '@tamery/shared/agent-activity'
+} from '@tamery/shared/ai/agent-activity'
+import { logAgentCall } from '@tamery/shared/ai/agent-activity'
 import type {
   McpAccess,
   McpRequest,
   McpTarget,
   McpTool,
-} from '@tamery/shared/mcp'
+} from '@tamery/shared/ai/mcp'
 import {
   COLUMN_VALUES_DESCRIPTION,
   DEFAULT_MCP_ACCESS,
@@ -18,7 +18,7 @@ import {
   SEARCH_SAVED_QUERIES_DESCRIPTION,
   SEARCH_SCHEMA_DESCRIPTION,
   UNTRUSTED_DATA_NOTE,
-} from '@tamery/shared/mcp'
+} from '@tamery/shared/ai/mcp'
 import { Duration, Effect, Option } from 'effect'
 import { app } from 'electron'
 import { z } from 'zod'

@@ -10,9 +10,9 @@ import {
   attachmentRef,
   chatAttachmentsPrefix,
   parseAttachmentRef,
-} from '@tamery/shared/attachments'
-import { parseKeyring } from '@tamery/shared/crypto-node'
-import { UNTRUSTED_FILE_NOTE } from '@tamery/shared/mcp'
+} from '@tamery/shared/ai/attachments'
+import { UNTRUSTED_FILE_NOTE } from '@tamery/shared/ai/mcp'
+import { parseKeyring } from '@tamery/shared/crypto/node'
 import { isFileUIPart } from 'ai'
 import { S3Client } from 'bun'
 import { Context, Effect, Layer, Redacted, Semaphore } from 'effect'

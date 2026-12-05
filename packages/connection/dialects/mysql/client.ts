@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module'
 
 import { Dialect } from '@tamery/shared/enums/connection-type'
-import { parseJson } from '@tamery/shared/value-text'
+import { parseJson } from '@tamery/shared/format/value-text'
 import { Effect, Redacted } from 'effect'
 import type { PoolOptions, TypeCast } from 'mysql2'
 import type * as mysql2Promise from 'mysql2/promise'

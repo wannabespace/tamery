@@ -1,5 +1,5 @@
+import type { Permissions } from '@tamery/shared/billing/permissions'
 import { MissingPermission } from '@tamery/shared/errors/permissions'
-import type { Permissions } from '@tamery/shared/permissions'
 import { Effect } from 'effect'
 import { createPermix } from 'permix/effect'
 

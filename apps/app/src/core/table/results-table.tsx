@@ -1,6 +1,6 @@
 import type { Dialect } from '@tamery/shared/enums/connection-type'
+import { valueToText } from '@tamery/shared/format/value-text'
 import { omit } from '@tamery/shared/utils'
-import { valueToText } from '@tamery/shared/value-text'
 import type { ColumnAlign } from '@tamery/ui/components/response'
 import { useState } from 'react'
 

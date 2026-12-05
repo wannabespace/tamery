@@ -1,9 +1,9 @@
 import type { AppUIMessage } from '@tamery/ai/message'
 import type { ChatTools } from '@tamery/ai/tools'
 import { getDialect } from '@tamery/shared/enums/connection-type'
-import { downloadFile, toCSV } from '@tamery/shared/files'
 import { FILTERS_LIST } from '@tamery/shared/filters'
-import { valueToText } from '@tamery/shared/value-text'
+import { downloadFile, toCSV } from '@tamery/shared/format/files'
+import { valueToText } from '@tamery/shared/format/value-text'
 
 import { resolveResource } from '~/core/agent/target'
 import { openTab } from '~/core/tabs/actions'

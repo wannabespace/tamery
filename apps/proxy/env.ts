@@ -1,6 +1,6 @@
 import process from 'node:process'
 
-import { setupPortlessEnvs } from '@tamery/shared/portless-env'
+import { setupPortlessEnvs } from '@tamery/shared/net/portless-env'
 import { Schema } from 'effect'
 
 export const nodeEnv = Schema.decodeUnknownSync(

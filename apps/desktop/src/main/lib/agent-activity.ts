@@ -2,14 +2,17 @@ import { randomUUID } from 'node:crypto'
 import { rmSync } from 'node:fs'
 import path from 'node:path'
 
-import type { AgentCall, AgentCallInput } from '@tamery/shared/agent-activity'
+import type {
+  AgentCall,
+  AgentCallInput,
+} from '@tamery/shared/ai/agent-activity'
 import {
   AGENT_CALL_LIMIT,
   AgentCallInputSchema,
   AgentCallSchema,
   clipAgentCall,
   TAMERY_AI_AGENT,
-} from '@tamery/shared/agent-activity'
+} from '@tamery/shared/ai/agent-activity'
 import {
   Clock,
   Context,

@@ -1,4 +1,4 @@
-import { valueToText } from '@tamery/shared/value-text'
+import { valueToText } from '@tamery/shared/format/value-text'
 import { SecureRandom } from 'effect/crypto'
 import { useSubscription } from 'seitu/react'
 

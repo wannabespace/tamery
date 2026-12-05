@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 import fs from 'node:fs'
 import process from 'node:process'
 
-import { decrypt, encrypt } from '@tamery/shared/crypto-node'
+import { decrypt, encrypt } from '@tamery/shared/crypto/node'
 import { omit } from '@tamery/shared/utils'
 import { Context, Effect, Layer, Ref, Result, Schema } from 'effect'
 

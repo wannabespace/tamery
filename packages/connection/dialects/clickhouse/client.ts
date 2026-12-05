@@ -6,7 +6,7 @@ import tls from 'node:tls'
 
 import type * as ClickHouse from '@clickhouse/client'
 import { Dialect } from '@tamery/shared/enums/connection-type'
-import { SafeURL } from '@tamery/shared/safe-url'
+import { SafeURL } from '@tamery/shared/net/safe-url'
 import { Effect } from 'effect'
 
 import type { Destination } from '../../forwarding'

@@ -1,4 +1,4 @@
-import { SafeURL } from '@tamery/shared/safe-url'
+import { SafeURL } from '@tamery/shared/net/safe-url'
 import { decodeURIComponentOrRaw, lowercaseKeys } from '@tamery/shared/utils'
 
 // WARN(contract): Read every stored string through here: it decodes percent-encoded fields and lowercases option keys.

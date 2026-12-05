@@ -1,5 +1,5 @@
 import { PlusSignIcon } from '@hugeicons/core-free-icons'
-import { MCP_SIGN_IN_MS } from '@tamery/shared/mcp-servers'
+import { MCP_SIGN_IN_MS } from '@tamery/shared/ai/mcp-servers'
 import { IconButton } from '@tamery/ui/components/custom/icon-button'
 import {
   SettingsGroup,

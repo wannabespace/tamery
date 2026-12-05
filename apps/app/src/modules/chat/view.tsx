@@ -1,4 +1,4 @@
-import { title } from '@tamery/shared/title'
+import { title } from '@tamery/shared/format/title'
 import { Suspense, useEffect } from 'react'
 import { useSubscription } from 'seitu/react'
 

@@ -4,7 +4,7 @@ import {
 } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import type { Dialect } from '@tamery/shared/enums/connection-type'
-import { fileSize } from '@tamery/shared/files'
+import { fileSize } from '@tamery/shared/format/files'
 import { matchesSearch, pushUnique, sameList } from '@tamery/shared/utils'
 import { Badge } from '@tamery/ui/components/badge'
 import { MotionCollapse } from '@tamery/ui/components/collapse.motion'

@@ -1,5 +1,5 @@
 import { Delete02Icon, PlusSignIcon } from '@hugeicons/core-free-icons'
-import { getAgentFamily } from '@tamery/shared/ai-provider'
+import { getAgentFamily } from '@tamery/shared/ai/provider'
 import { Button } from '@tamery/ui/components/button'
 import { IconButton } from '@tamery/ui/components/custom/icon-button'
 import {

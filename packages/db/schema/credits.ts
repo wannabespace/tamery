@@ -1,4 +1,4 @@
-import { CREDIT_TOP_UP } from '@tamery/shared/credits'
+import { CREDIT_TOP_UP } from '@tamery/shared/billing/credits'
 import * as d from 'drizzle-orm/pg-core'
 
 import { baseTable } from '../base-table'

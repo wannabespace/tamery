@@ -11,9 +11,9 @@ import {
   RpcServer,
 } from 'effect/rpc'
 
-import { Output, RPC_MIN_VERSION, RpcDefect, UNEXPECTED_DEFECT } from './rpc'
-import { rpcProtocol } from './rpc-client'
-import { heartbeat, httpRequestHeaders, serveRpc } from './rpc-server'
+import { rpcProtocol } from './client'
+import { Output, RPC_MIN_VERSION, RpcDefect, UNEXPECTED_DEFECT } from './index'
+import { heartbeat, httpRequestHeaders, serveRpc } from './server'
 
 const SECRET =
   'insert into users values ($1) -- params: postgres://u:hunter2@db'

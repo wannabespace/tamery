@@ -5,7 +5,7 @@ import type { DriverError } from '@tamery/connection/errors/errors'
 import { DriverErrorSchema } from '@tamery/connection/errors/errors'
 import { Executor, toQueryFailure } from '@tamery/connection/queries/executor'
 import type { Dialect } from '@tamery/shared/enums/connection-type'
-import { redactSecrets } from '@tamery/shared/sanitize-log'
+import { redactSecrets } from '@tamery/shared/telemetry/sanitize-log'
 import { Effect, Schema } from 'effect'
 import type { Rpc } from 'effect/rpc'
 

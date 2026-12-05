@@ -1,7 +1,7 @@
 import { describe, expect, mock, test } from 'bun:test'
 
+import { UNTRUSTED_MCP_NOTE } from '@tamery/shared/ai/mcp-servers'
 import { ConnectionType } from '@tamery/shared/enums/connection-type'
-import { UNTRUSTED_MCP_NOTE } from '@tamery/shared/mcp-servers'
 import { APICallError } from 'ai'
 import { convertArrayToReadableStream, MockLanguageModelV4 } from 'ai/test'
 import { Effect } from 'effect'

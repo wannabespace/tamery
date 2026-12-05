@@ -1,6 +1,6 @@
 import { Schema } from 'effect'
 
-import { FREE_SHARE_LIMIT_MESSAGE } from '../usage'
+import { FREE_SHARE_LIMIT_MESSAGE } from '../billing/usage'
 import { withMessage } from './http'
 
 export class FreeShareLimitReached extends Schema.TaggedError<FreeShareLimitReached>()(

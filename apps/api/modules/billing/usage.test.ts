@@ -2,7 +2,7 @@ import { beforeEach, expect, mock, test } from 'bun:test'
 import { setTimeout as nextTick } from 'node:timers/promises'
 
 import { NodeRedis } from '@effect/platform-node'
-import { FREE_WEEKLY_LIMITS } from '@tamery/shared/usage'
+import { FREE_WEEKLY_LIMITS } from '@tamery/shared/billing/usage'
 import { Effect, Layer, ManagedRuntime } from 'effect'
 
 import type { permissions } from '~/rpc/permissions'

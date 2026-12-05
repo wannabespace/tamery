@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
-import type { AgentCallInput } from '@tamery/shared/agent-activity'
+import type { AgentCallInput } from '@tamery/shared/ai/agent-activity'
 import { Effect, Layer, ManagedRuntime } from 'effect'
 import { TestClock } from 'effect/testing'
 

@@ -1,8 +1,8 @@
 import { Cancel01Icon, Pdf01Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { parseAttachmentRef } from '@tamery/shared/attachments'
-import { base64ToBytes } from '@tamery/shared/base64'
-import { fileSize } from '@tamery/shared/files'
+import { parseAttachmentRef } from '@tamery/shared/ai/attachments'
+import { base64ToBytes } from '@tamery/shared/crypto/base64'
+import { fileSize } from '@tamery/shared/format/files'
 import {
   Attachment,
   AttachmentAction,

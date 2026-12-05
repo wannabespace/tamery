@@ -1,6 +1,6 @@
 import { SQLITE_RESOURCE_NAME } from '@tamery/connection/utils'
 import { Dialect } from '@tamery/shared/enums/connection-type'
-import { unsupported } from '@tamery/shared/unsupported'
+import { unsupported } from '@tamery/shared/utils/unsupported'
 import { queryOptions } from '@tanstack/react-query'
 import { sql } from 'kysely'
 import { z } from 'zod'

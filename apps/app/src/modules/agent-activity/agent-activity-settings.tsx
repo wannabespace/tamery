@@ -1,5 +1,5 @@
 import { Activity01Icon, Delete02Icon } from '@hugeicons/core-free-icons'
-import type { AgentCall } from '@tamery/shared/agent-activity'
+import type { AgentCall } from '@tamery/shared/ai/agent-activity'
 import {
   AlertDialog,
   AlertDialogAction,

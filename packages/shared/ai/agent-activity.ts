@@ -1,9 +1,9 @@
 import { Cause, Clock, Effect, Exit, Schema } from 'effect'
 
-import { ConnectionType } from './enums/connection-type'
+import { ConnectionType } from '../enums/connection-type'
+import { toError } from '../utils'
 import { MCP_TOOLS } from './mcp'
 import type { McpTool } from './mcp'
-import { toError } from './utils'
 
 export const TAMERY_AI_AGENT = 'Tamery AI'
 

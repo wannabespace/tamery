@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import process from 'node:process'
 
 import { log, spinner } from '@clack/prompts'
-import { challenge } from '@tamery/shared/challenge'
+import { challenge } from '@tamery/shared/auth/challenge'
 import type { Duration } from 'effect'
 import { Effect, Result, Sink, Stream } from 'effect'
 

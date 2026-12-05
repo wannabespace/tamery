@@ -1,4 +1,4 @@
-import { challenge } from '@tamery/shared/challenge'
+import { challenge } from '@tamery/shared/auth/challenge'
 import type { MachineId } from '@tamery/shared/machine'
 import { machineKey } from '@tamery/shared/machine'
 import { mutationOptions } from '@tanstack/react-query'

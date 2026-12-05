@@ -1,5 +1,5 @@
-import { decryptWithKey, encryptWithKey } from '@tamery/shared/crypto-web'
-import { isKeychainLocked } from '@tamery/shared/keychain'
+import { decryptWithKey, encryptWithKey } from '@tamery/shared/crypto/web'
+import { isKeychainLocked } from '@tamery/shared/desktop/keychain'
 import { toError } from '@tamery/shared/utils'
 import { Context, Duration, Effect, Exit, Layer, Redacted } from 'effect'
 import { createIndexedDb, createIndexedDbStorage } from 'seitu/web'

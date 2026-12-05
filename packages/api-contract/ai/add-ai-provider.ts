@@ -1,7 +1,7 @@
 import {
   AGENT_FAMILY_NAMES,
   AI_KEY_PROVIDERS,
-} from '@tamery/shared/ai-provider'
+} from '@tamery/shared/ai/provider'
 import {
   AiEndpointRejected,
   AiKeyRefused,

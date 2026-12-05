@@ -6,7 +6,7 @@ import type {
   AiKeyProvider,
   AiProviderKind,
   AiProviderStatus,
-} from '@tamery/shared/ai-provider'
+} from '@tamery/shared/ai/provider'
 import type { LanguageModel, Tool, ToolSet, TranscriptionModel } from 'ai'
 import { generateText, jsonSchema, tool } from 'ai'
 import type { LanguageModel as ChatLanguageModel } from 'ai-retry'

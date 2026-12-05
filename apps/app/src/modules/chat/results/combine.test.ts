@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 
 import type { AppUIMessage } from '@tamery/ai/message'
-import { MCP_MAX_ROWS } from '@tamery/shared/mcp'
+import { MCP_MAX_ROWS } from '@tamery/shared/ai/mcp'
 import { Effect } from 'effect'
 
 import { combineResults as combine } from './combine'

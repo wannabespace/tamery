@@ -1,6 +1,6 @@
 import { ApiRpcs } from '@tamery/api-contract/rpcs'
-import { RPC_PATH } from '@tamery/shared/ports'
-import { rpcProtocol } from '@tamery/shared/rpc-client'
+import { RPC_PATH } from '@tamery/shared/net/ports'
+import { rpcProtocol } from '@tamery/shared/rpc/client'
 import { createIsomorphicFn } from '@tanstack/react-start'
 import { getRequest } from '@tanstack/react-start/server'
 import { Context, Effect, Layer } from 'effect'

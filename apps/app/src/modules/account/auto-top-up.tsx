@@ -1,7 +1,7 @@
 import { Alert02Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import type { GetCredits } from '@tamery/api-contract/billing/get-credits'
-import { CREDIT_TOP_UP } from '@tamery/shared/credits'
+import { CREDIT_TOP_UP } from '@tamery/shared/billing/credits'
 import {
   Alert,
   AlertDescription,

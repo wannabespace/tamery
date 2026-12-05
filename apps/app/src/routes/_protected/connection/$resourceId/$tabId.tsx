@@ -1,4 +1,4 @@
-import { title } from '@tamery/shared/title'
+import { title } from '@tamery/shared/format/title'
 import { createFileRoute, redirect } from '@tanstack/react-router'
 import { AnimateView } from 'motion/react-animate-view'
 import { useDeferredValue, useEffect } from 'react'

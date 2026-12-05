@@ -1,7 +1,7 @@
 import { Alert02Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { isConnectionFailure } from '@tamery/connection/diagnose'
-import { isKeychainLocked } from '@tamery/shared/keychain'
+import { isKeychainLocked } from '@tamery/shared/desktop/keychain'
 import { toError } from '@tamery/shared/utils'
 import { Button } from '@tamery/ui/components/button'
 import { CopyButton } from '@tamery/ui/components/custom/copy-button'

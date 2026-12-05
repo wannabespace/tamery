@@ -1,5 +1,5 @@
 import { CHAT_EFFORTS } from '@tamery/ai/models/settings'
-import { MAX_AI_PROVIDERS } from '@tamery/shared/ai-provider'
+import { MAX_AI_PROVIDERS } from '@tamery/shared/ai/provider'
 import { makeRpc } from '@tamery/shared/rpc'
 import { Uuid7 } from '@tamery/shared/schemas'
 import { Schema } from 'effect'

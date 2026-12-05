@@ -1,6 +1,6 @@
 import { describe, expect, it, mock } from 'bun:test'
 
-import { encrypt } from '@tamery/shared/crypto-node'
+import { encrypt } from '@tamery/shared/crypto/node'
 
 mock.module('./env', () => ({ env: {} }))
 

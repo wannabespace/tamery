@@ -6,7 +6,7 @@ import {
   PencilEdit01Icon,
 } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { isAiKeyProvider } from '@tamery/shared/ai-provider'
+import { isAiKeyProvider } from '@tamery/shared/ai/provider'
 import { RemoveDialog } from '@tamery/ui/components/custom/remove-dialog'
 import { SettingsRow } from '@tamery/ui/components/custom/settings-group'
 import { Switch } from '@tamery/ui/components/switch'

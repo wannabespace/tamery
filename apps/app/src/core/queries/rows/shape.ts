@@ -5,7 +5,7 @@ import type { SqlDialect } from '@tamery/shared/enums/connection-type'
 import { Dialect } from '@tamery/shared/enums/connection-type'
 import { likeToRegex, toMongoPipeline } from '@tamery/shared/filters'
 import type { ActiveFilter } from '@tamery/shared/filters'
-import { jsonText } from '@tamery/shared/value-text'
+import { jsonText } from '@tamery/shared/format/value-text'
 import type { Expression, ExpressionBuilder, SqlBool } from 'kysely'
 import { sql } from 'kysely'
 

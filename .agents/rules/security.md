@@ -83,7 +83,7 @@ Each item, and every `WARN(security)` comment, is a review blocker. AI and chat:
 
 - Workspace keys live in `workspace_encryption_keys` wrapped by `USER_KEY_SECRET`, other encrypted columns by `ENCRYPTION_SECRET`, never plaintext.
 - **Logs go through `sanitizeLogData`**: on the API and proxy, `Effect.log*` with `Effect.annotateLogs` fields; driver `error` events through `logDriverError`, never `console.error` (pg-pool's client prints its `password`). Better Auth's `logger` and alert emails too: Drizzle and Postgres errors carry bound values.
-- **Credentialed origins are listed, never suffix-matched** (`@tamery/shared/origins`): the session cookie covers every `*.tamery.app`. The API refuses the share site's origin; `/rpc/*` and the proxy refuse a cookie-carrying request from an unlisted origin.
+- **Credentialed origins are listed, never suffix-matched** (`@tamery/shared/net/origins`): the session cookie covers every `*.tamery.app`. The API refuses the share site's origin; `/rpc/*` and the proxy refuse a cookie-carrying request from an unlisted origin.
 - Config secrets are `Schema.Redacted`, so a log or error prints `<redacted>`.
 - **Production wrapping keys live in Secret Manager** under Cloud KMS; no app code touches KMS. Rotate only through `bun run rotate:*` as the `api-rotate` job, so no secret passes through a shell; a half-done run is valid, rerun it. Keyring and steps: `apps/api/SECRETS.md`.
 

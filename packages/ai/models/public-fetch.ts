@@ -1,4 +1,4 @@
-import { getPublicAddress } from '@tamery/shared/public-host-node'
+import { getPublicAddress } from '@tamery/shared/net/public-host-node'
 import { Effect } from 'effect'
 
 export const PRIVATE_ENDPOINT_MESSAGE =

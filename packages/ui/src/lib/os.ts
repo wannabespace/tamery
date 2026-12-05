@@ -1,4 +1,4 @@
-import { getOS } from '@tamery/shared/os'
+import { getOS } from '@tamery/shared/format/os'
 
 const os = getOS(navigator.userAgent).type
 
