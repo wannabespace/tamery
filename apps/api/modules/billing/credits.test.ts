@@ -3,7 +3,7 @@ import { beforeEach, expect, mock, test } from 'bun:test'
 import { AiFeature } from '@tamery/ai/usage'
 import { addMonths } from 'date-fns'
 import { eq } from 'drizzle-orm'
-import { Effect, Fiber, Layer, ManagedRuntime } from 'effect'
+import { Effect, Latch, Layer, ManagedRuntime } from 'effect'
 import { SecureRandom } from 'effect/crypto'
 import { TestClock } from 'effect/testing'
 import { Stripe as StripeClient } from 'stripe'
@@ -530,25 +530,29 @@ test('a disconnect during an auto top-up charge still settles the attempt', asyn
       threshold: 5,
     })
   )
+  const charging = Latch.makeUnsafe()
+  const declining = Latch.makeUnsafe()
   createIntent.mockImplementationOnce(async () => {
-    await Bun.sleep(20)
+    charging.openUnsafe()
+    await run(declining.await)
     throw declined()
   })
+  const disconnect = new AbortController()
 
-  const settling = Effect.runFork(
+  const settling = Effect.runPromiseExit(
     credits.settle({
       cost: 7,
       feature: AiFeature.Chat,
       model: 'test',
       ownKey: false,
       userId,
-    })
+    }),
+    { signal: disconnect.signal }
   )
-  while (createIntent.mock.calls.length === 0) {
-    // oxlint-disable-next-line no-await-in-loop -- polling the fake
-    await Bun.sleep(1)
-  }
-  await run(Fiber.interrupt(settling))
+  await run(charging.await)
+  disconnect.abort()
+  declining.openUnsafe()
+  await settling
 
   expect(await attempt()).toBeNull()
   const { autoTopUp } = await run(credits.get(userId))
