@@ -1,27 +1,23 @@
+import { Option, Schema } from 'effect'
 import { z } from 'zod'
 
-const workspaceMetadataSchema = z.object({ default: z.boolean().optional() })
+const WorkspaceMetadata = Schema.Struct({
+  default: Schema.optional(Schema.Boolean),
+})
 
-type WorkspaceMetadata = z.infer<typeof workspaceMetadataSchema>
+const decodeWorkspaceMetadata = Schema.decodeUnknownOption(
+  Schema.fromJsonString(WorkspaceMetadata)
+)
 
-const parseWorkspaceMetadata = (metadata: string | null): WorkspaceMetadata => {
-  if (!metadata) {
-    return {}
-  }
-
-  try {
-    const parsed = workspaceMetadataSchema.safeParse(JSON.parse(metadata))
-    return parsed.success ? parsed.data : {}
-  } catch {
-    return {}
-  }
-}
-
-export const serializeWorkspaceMetadata = (metadata: WorkspaceMetadata) =>
-  JSON.stringify(metadata)
+export const serializeWorkspaceMetadata = (
+  metadata: typeof WorkspaceMetadata.Type
+) => JSON.stringify(metadata)
 
 export const isDefaultWorkspaceMetadata = (metadata: string | null) =>
-  parseWorkspaceMetadata(metadata).default === true
+  Option.exists(
+    decodeWorkspaceMetadata(metadata),
+    (parsed) => parsed.default === true
+  )
 
 export const INVITABLE_ROLES = ['admin', 'editor', 'viewer'] as const
 
