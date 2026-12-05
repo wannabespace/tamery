@@ -6,7 +6,9 @@ import { Schema } from 'effect'
 import { SaveAgentTurn } from './chat/save-agent-turn'
 import { StreamChat } from './chat/stream-chat'
 import { ResolveConnection } from './connections/resolve-connection'
+import { AttestMachine } from './machines/attest-machine'
 import { ApiRpcs } from './rpcs'
+import { ResolveShare } from './shares/resolve-share'
 
 test('every rpc sends its defects as the constant message', () => {
   const leaking = [...ApiRpcs.requests.values()]
@@ -42,6 +44,22 @@ test('a payload key a caller leaves undefined reaches the handler as absent', ()
       })
     )
   ).toMatchObject({ chatId: id, messages: [], model: undefined })
+})
+
+const isShare = Schema.is(ResolveShare.payloadSchema)
+
+const isNonce = (nonce: unknown) =>
+  Schema.is(AttestMachine.payloadSchema)({ nonce, origin: 'https://a.b' })
+
+test('a share token and a machine nonce take 64 hex characters, and the token null', () => {
+  const id = '0190a5f2-8c3e-7a1b-9c2d-3e4f5a6b7c8d'
+  const hex = 'aB'.repeat(32)
+  for (const token of [hex, `${hex}a`, hex.slice(1), `${hex.slice(1)}g`]) {
+    expect(isShare({ id, token, unlock: null })).toBe(token === hex)
+    expect(isNonce(token)).toBe(token === hex)
+  }
+  expect(isShare({ id, token: null, unlock: null })).toBe(true)
+  expect(isNonce(null)).toBe(false)
 })
 
 const chatMessages = () => [
