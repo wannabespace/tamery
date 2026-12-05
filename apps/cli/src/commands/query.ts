@@ -11,6 +11,7 @@ import type { Dialect } from '@tamery/shared/enums/connection-type'
 import { getDialect, isSqlDialect } from '@tamery/shared/enums/connection-type'
 import { NotFound } from '@tamery/shared/errors/http'
 import { dialects, readsOnly as sqlReadsOnly } from '@tamery/sql'
+import { csvFormatRow } from 'd3-dsv'
 import { Effect, Exit, Predicate, Result } from 'effect'
 
 import { Analytics } from '../analytics'
@@ -199,14 +200,12 @@ const printTable = ({ affectedRows, columns, rows, truncated }: ResultSet) => {
   )
 }
 
-const csvField = (value: unknown) => {
-  const text = process.stdout.isTTY ? printable(toText(value)) : toText(value)
-  return /[",\n\r]/u.test(text) ? `"${text.replaceAll('"', '""')}"` : text
-}
+const csvText = (value: unknown) =>
+  process.stdout.isTTY ? printable(toText(value)) : toText(value)
 
 const printCsv = ({ columns, rows, truncated }: ResultSet) => {
   for (const row of [columns, ...rows]) {
-    console.log(row.map(csvField).join(','))
+    console.log(csvFormatRow(row.map(csvText)))
   }
   if (truncated) {
     process.stderr.write(

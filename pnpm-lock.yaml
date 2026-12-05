@@ -1231,9 +1231,15 @@ importers:
       '@types/bun':
         specifier: 'catalog:'
         version: 1.4.5
+      '@types/d3-dsv':
+        specifier: 'catalog:'
+        version: 3.0.7
       citty:
         specifier: 'catalog:'
         version: 0.2.2
+      d3-dsv:
+        specifier: 'catalog:'
+        version: 3.0.2
       effect:
         specifier: 'catalog:'
         version: 4.1.7
