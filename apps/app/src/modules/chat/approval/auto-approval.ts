@@ -88,7 +88,7 @@ export const autoApprove = Effect.fn(function* autoApprove({
             toolCallId,
             transcript,
           })
-          .pipe(Effect.catchCause(() => Effect.void))
+          .pipe(Effect.ignoreCause)
       )
     )
   })
