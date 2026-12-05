@@ -1,4 +1,5 @@
 import { ConnectionType, Provider } from '@tamery/shared/enums/connection-type'
+import { Uuid } from '@tamery/shared/schemas'
 import { Schema } from 'effect'
 
 import { D1_HOST } from '../connection-parts'
@@ -12,7 +13,7 @@ const D1_DASHBOARD_HOST = 'dash.cloudflare.com'
 const isAccountId = Schema.is(
   Schema.String.check(Schema.isPattern(/^[\dA-Fa-f]{32}$/u))
 )
-const isDatabaseId = Schema.is(Schema.String.check(Schema.isUUID()))
+const isDatabaseId = Schema.is(Uuid)
 const isApiToken = Schema.is(
   Schema.String.check(Schema.isPattern(/^[\w-]{40,}$/u))
 )

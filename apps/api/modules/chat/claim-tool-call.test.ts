@@ -1,6 +1,8 @@
 import { expect, test } from 'bun:test'
 
 import { ChatStream } from '@tamery/ai/features'
+import { ChatRpcs } from '@tamery/api-contract/chat'
+import { CurrentSession } from '@tamery/api-contract/context'
 import { Effect, Layer, ManagedRuntime } from 'effect'
 import { Headers } from 'effect/http'
 import { Rpc, RpcMessage } from 'effect/rpc'
@@ -10,14 +12,12 @@ import { McpServers } from '~/modules/mcp-servers'
 import { BackgroundWork } from '~/platform/background'
 import { Db } from '~/platform/db'
 import { Publisher } from '~/platform/publisher'
-import { CurrentSession } from '~/rpc/context'
 import { permissions } from '~/rpc/permissions'
 
 import { Attachments } from './attachments'
 import { ChatCompaction } from './compaction'
 import { chatHandlers } from './handlers'
 import { ChatPersist } from './persist'
-import { ChatRpcs } from './rpcs'
 import { ChatSession } from './session'
 import { ChatTurn } from './turn'
 

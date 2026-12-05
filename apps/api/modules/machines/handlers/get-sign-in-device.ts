@@ -1,9 +1,9 @@
+import { MachinesRpcs } from '@tamery/api-contract/machines'
 import { formatDeviceLabel } from '@tamery/shared/device-label'
 import { Effect } from 'effect'
 
 import { locateIp } from '~/lib/geo-ip'
 
-import { MachinesRpcs } from '../rpcs'
 import { SignInChallenges } from '../sign-in-challenge'
 
 export const getSignInDeviceHandler = MachinesRpcs.toLayerHandler(

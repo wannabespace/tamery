@@ -3,6 +3,8 @@ import { expect, mock, test } from 'bun:test'
 import type { AnyNestedClient } from '@orpc/client'
 import { createORPCClient, ORPCError } from '@orpc/client'
 import { RPCLink } from '@orpc/client/fetch'
+import { Payer, RequestInfo } from '@tamery/api-contract/context'
+import { ApiRpcs } from '@tamery/api-contract/rpcs'
 import { CLIENT_IP_HEADER } from '@tamery/shared/constants'
 import {
   Arbitrary,
@@ -22,8 +24,6 @@ import { SessionActivity } from '~/lib/session-activity'
 import { AiProviders, Credits, Subscriptions } from '~/modules/billing'
 import type { AnyRoute } from '~/orpc-deprecated/router'
 import { ApiConfig } from '~/platform/config'
-import { Payer, RequestInfo } from '~/rpc/context'
-import { ApiRpcs } from '~/rpcs'
 import type { AppVariables } from '~/variables'
 
 const USERS = {

@@ -1,3 +1,5 @@
+import { CurrentSession, RequestInfo } from '@tamery/api-contract/context'
+import { WorkspacesRpcs } from '@tamery/api-contract/workspaces'
 import {
   invitableRole,
   MEMBER_MANAGER_ROLES,
@@ -7,9 +9,6 @@ import { Effect } from 'effect'
 
 import { auth } from '~/lib/auth'
 import { authApi } from '~/rpc/auth-api'
-import { CurrentSession, RequestInfo } from '~/rpc/context'
-
-import { WorkspacesRpcs } from '../rpcs'
 
 export const listWorkspaceMembersHandler = WorkspacesRpcs.toLayerHandler(
   'ListWorkspaceMembers',

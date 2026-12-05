@@ -75,7 +75,7 @@
     "@rolldown/plugin-babel": "catalog:",
     "@simplewebauthn/browser": "catalog:",
     "@standard-schema/spec": "catalog:",
-    "@tamery/api": "workspace:*",
+    "@tamery/api-contract": "workspace:*",
     "@tamery/cli": "workspace:*",
     "@tamery/configs": "workspace:*",
     "@tamery/connection": "workspace:*",

@@ -12,8 +12,9 @@ const { Connections } = await import('~/modules/connections')
 const { BackgroundWork } = await import('~/platform/background')
 const { Db } = await import('~/platform/db')
 const { Publisher } = await import('~/platform/publisher')
-const { CurrentSession, RequestInfo } = await import('~/rpc/context')
-const { WorkspacesRpcs } = await import('./rpcs')
+const { CurrentSession, RequestInfo } =
+  await import('@tamery/api-contract/context')
+const { WorkspacesRpcs } = await import('@tamery/api-contract/workspaces')
 const { Workspaces } = await import('./workspaces')
 
 test('a membership change cancelled before it lands still syncs the member once it does', async () => {

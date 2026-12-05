@@ -1,4 +1,5 @@
 import { Schema, SchemaGetter, SchemaTransformation } from 'effect'
+import { Rpc } from 'effect/rpc'
 
 import { base64ToBytes, bytesToBase64 } from './base64'
 import { noop } from './utils'
@@ -230,3 +231,13 @@ export const RpcDefect = Schema.String.pipe(
     })
   )
 )
+
+interface WithRpcDefect extends Rpc.Custom {
+  readonly out: Rpc.Custom.Out<this['success'], this['error']>
+}
+
+export const makeRpc = Rpc.custom<WithRpcDefect>(({ error, success }) => ({
+  defect: RpcDefect,
+  error,
+  success,
+}))

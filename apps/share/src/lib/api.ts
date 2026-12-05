@@ -1,4 +1,4 @@
-import { ApiRpcs } from '@tamery/api/rpcs'
+import { ApiRpcs } from '@tamery/api-contract/rpcs'
 import { RPC_PATH } from '@tamery/shared/ports'
 import { rpcProtocol } from '@tamery/shared/rpc-client'
 import { createIsomorphicFn } from '@tanstack/react-start'

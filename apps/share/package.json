@@ -29,7 +29,7 @@
   "devDependencies": {
     "@rolldown/plugin-babel": "catalog:",
     "@tailwindcss/vite": "catalog:",
-    "@tamery/api": "workspace:*",
+    "@tamery/api-contract": "workspace:*",
     "@tamery/configs": "workspace:*",
     "@tamery/proxy": "workspace:*",
     "@tamery/query-proxy": "workspace:*",

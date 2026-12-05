@@ -6,7 +6,7 @@ import {
   InformationCircleIcon,
 } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
-import type { GetBanner } from '@tamery/api/modules/banner/rpcs/get-banner'
+import type { GetBanner } from '@tamery/api-contract/banner/get-banner'
 import { Button } from '@tamery/ui/components/button'
 import { ElapsedSeconds } from '@tamery/ui/components/custom/elapsed-seconds'
 import { NumberFlow } from '@tamery/ui/components/custom/number-flow'

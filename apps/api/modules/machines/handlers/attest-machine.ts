@@ -1,9 +1,8 @@
+import { CurrentSession } from '@tamery/api-contract/context'
+import { MachinesRpcs } from '@tamery/api-contract/machines'
 import { Effect } from 'effect'
 
-import { CurrentSession } from '~/rpc/context'
-
 import { MachineAttestations } from '../attestation'
-import { MachinesRpcs } from '../rpcs'
 
 export const attestMachineHandler = MachinesRpcs.toLayerHandler(
   'AttestMachine',

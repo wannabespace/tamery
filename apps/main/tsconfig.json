@@ -7,11 +7,6 @@
     "noEmit": true,
     "strictNullChecks": true
   },
-  "references": [
-    {
-      "path": "../api"
-    }
-  ],
   "include": ["**/*.ts", "**/*.tsx"],
   "exclude": ["node_modules"]
 }

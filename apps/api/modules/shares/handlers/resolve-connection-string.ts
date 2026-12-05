@@ -1,3 +1,5 @@
+import { CurrentSession } from '@tamery/api-contract/context'
+import { SharesRpcs } from '@tamery/api-contract/shares'
 import {
   describeConnectionString,
   resourceConnectionString,
@@ -8,9 +10,6 @@ import { Effect } from 'effect'
 
 import { EncryptionKeys, inMemberWorkspace } from '~/modules/workspaces'
 import { Db } from '~/platform/db'
-import { CurrentSession } from '~/rpc/context'
-
-import { SharesRpcs } from '../rpcs'
 
 const CONNECTION_COLUMNS = {
   connectionString: true,

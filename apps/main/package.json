@@ -37,7 +37,7 @@
     "@rolldown/plugin-babel": "catalog:",
     "@simplewebauthn/browser": "catalog:",
     "@tailwindcss/vite": "catalog:",
-    "@tamery/api": "workspace:*",
+    "@tamery/api-contract": "workspace:*",
     "@tamery/configs": "workspace:*",
     "@tamery/shared": "workspace:*",
     "@tamery/ui": "workspace:*",

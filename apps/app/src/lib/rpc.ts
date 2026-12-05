@@ -1,4 +1,4 @@
-import { ApiRpcs } from '@tamery/api/rpcs'
+import { ApiRpcs } from '@tamery/api-contract/rpcs'
 
 import { handleError } from '~/utils/error'
 

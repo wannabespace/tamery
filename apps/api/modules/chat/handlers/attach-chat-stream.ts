@@ -1,12 +1,12 @@
 import { ChatStream } from '@tamery/ai/features'
+import { ChatRpcs } from '@tamery/api-contract/chat'
+import { AiAccess, CurrentSession } from '@tamery/api-contract/context'
 import { Effect, Stream } from 'effect'
 
 import { AiProviders } from '~/modules/billing'
 import { Db } from '~/platform/db'
-import { AiAccess, CurrentSession } from '~/rpc/context'
 
 import { getUnpaidError, fromAnswer } from '../answer'
-import { ChatRpcs } from '../rpcs'
 import { ChatSession } from '../session'
 import { ChatTurn } from '../turn'
 

@@ -1,9 +1,8 @@
+import { AiRpcs } from '@tamery/api-contract/ai'
+import { AiAccess, CurrentSession } from '@tamery/api-contract/context'
 import { Effect } from 'effect'
 
 import { AiProviders, Credits } from '~/modules/billing'
-import { AiAccess, CurrentSession } from '~/rpc/context'
-
-import { AiRpcs } from '../rpcs'
 
 const VISIBLE_CHARS = 4
 

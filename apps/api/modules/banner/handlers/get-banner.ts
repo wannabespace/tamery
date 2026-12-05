@@ -1,9 +1,8 @@
+import { BannerRpcs } from '@tamery/api-contract/banner'
+import { MaybeSession, RequestInfo } from '@tamery/api-contract/context'
 import { Effect } from 'effect'
 
-import { MaybeSession, RequestInfo } from '~/rpc/context'
-
 import { Banner } from '../banner'
-import { BannerRpcs } from '../rpcs'
 
 export const getBannerHandler = BannerRpcs.toLayerHandler(
   'GetBanner',

@@ -1,7 +1,8 @@
+import { ChatRpcs } from '@tamery/api-contract/chat'
+
 import { createEvents } from '~/rpc/sync'
 
 import { chatsMessagesPartsChannel } from '../publishers'
-import { ChatRpcs } from '../rpcs'
 
 export const chatMessagePartEventsHandler = ChatRpcs.toLayerHandler(
   'ChatMessagePartEvents',

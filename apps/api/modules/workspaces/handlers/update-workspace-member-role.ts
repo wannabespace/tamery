@@ -1,10 +1,10 @@
+import { RequestInfo } from '@tamery/api-contract/context'
+import { WorkspacesRpcs } from '@tamery/api-contract/workspaces'
 import { Effect } from 'effect'
 
 import { auth } from '~/lib/auth'
-import { RequestInfo } from '~/rpc/context'
 
 import { membershipChanges } from '../membership'
-import { WorkspacesRpcs } from '../rpcs'
 
 export const updateWorkspaceMemberRoleHandler = WorkspacesRpcs.toLayerHandler(
   'UpdateWorkspaceMemberRole',

@@ -1,12 +1,12 @@
 import { ChatStream } from '@tamery/ai/features'
 import { waitsForUser } from '@tamery/ai/message'
+import { ChatRpcs } from '@tamery/api-contract/chat'
+import { CurrentSession } from '@tamery/api-contract/context'
 import { Effect } from 'effect'
 
-import { CurrentSession } from '~/rpc/context'
 import { requirePermission } from '~/rpc/permissions'
 
 import { ChatPersist } from '../persist'
-import { ChatRpcs } from '../rpcs'
 import { ChatSession } from '../session'
 
 export const claimToolCallHandler = ChatRpcs.toLayerHandler(

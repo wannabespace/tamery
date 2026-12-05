@@ -1,8 +1,7 @@
+import { CurrentSession } from '@tamery/api-contract/context'
+import { SharesRpcs } from '@tamery/api-contract/shares'
 import { Effect } from 'effect'
 
-import { CurrentSession } from '~/rpc/context'
-
-import { SharesRpcs } from '../rpcs'
 import { Shares } from '../shares'
 
 export const saveShareHandler = SharesRpcs.toLayerHandler(

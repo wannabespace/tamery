@@ -1,3 +1,4 @@
+import { ApiRpcs } from '@tamery/api-contract/rpcs'
 import { RPC_PATH } from '@tamery/shared/ports'
 import { heartbeat } from '@tamery/shared/rpc-server'
 import { Layer } from 'effect'
@@ -7,7 +8,6 @@ import { RpcSerialization, RpcServer } from 'effect/rpc'
 import { handlersLayer } from '~/rpc/handlers'
 import { services } from '~/runtime'
 
-import { ApiRpcs } from '../rpcs'
 import { middlewareLayer } from './middleware-live'
 
 export const rpc = HttpRouter.toWebHandler(

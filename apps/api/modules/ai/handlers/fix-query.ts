@@ -1,13 +1,13 @@
 import { fixQuery } from '@tamery/ai/features'
 import { AiFeature } from '@tamery/ai/usage'
+import { AiRpcs } from '@tamery/api-contract/ai'
+import { CurrentSession, Payer } from '@tamery/api-contract/context'
 import { AiRequestFailed } from '@tamery/shared/errors/ai'
 import { Effect } from 'effect'
 
 import { withAbortSignal } from '~/lib/abort-signal'
-import { CurrentSession, Payer } from '~/rpc/context'
 
 import { providerFailed } from '../provider-failed'
-import { AiRpcs } from '../rpcs'
 
 export const fixQueryHandler = AiRpcs.toLayerHandler('FixQuery', (input) =>
   Effect.gen(function* fix() {

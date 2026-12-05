@@ -1,13 +1,12 @@
+import { CurrentSession } from '@tamery/api-contract/context'
+import { McpServersRpcs } from '@tamery/api-contract/mcp-servers'
 import {
   McpServerNotPublic,
   McpServersFull,
 } from '@tamery/shared/errors/mcp-servers'
 import { Effect } from 'effect'
 
-import { CurrentSession } from '~/rpc/context'
-
 import { McpServers } from '../mcp-servers'
-import { McpServersRpcs } from '../rpcs'
 
 export const addMcpServerHandler = McpServersRpcs.toLayerHandler(
   'AddMcpServer',

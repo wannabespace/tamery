@@ -1,14 +1,13 @@
 import { transcribe } from '@tamery/ai/features'
 import { dictationFor } from '@tamery/ai/models'
 import { AiFeature } from '@tamery/ai/usage'
+import { ChatRpcs } from '@tamery/api-contract/chat'
+import { CurrentSession, Payer } from '@tamery/api-contract/context'
 import { DictationNotSupported } from '@tamery/shared/errors/chat'
 import { BadRequest, InternalError } from '@tamery/shared/errors/http'
 import { Effect, Option } from 'effect'
 
 import { withAbortSignal } from '~/lib/abort-signal'
-import { CurrentSession, Payer } from '~/rpc/context'
-
-import { ChatRpcs } from '../rpcs'
 
 export const transcribeDictationHandler = ChatRpcs.toLayerHandler(
   'TranscribeDictation',

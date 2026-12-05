@@ -1,10 +1,9 @@
+import { RequestInfo } from '@tamery/api-contract/context'
+import { MachinesRpcs } from '@tamery/api-contract/machines'
 import { CLIENT_IP_HEADER } from '@tamery/shared/constants'
 import { Effect, Stream } from 'effect'
 
-import { RequestInfo } from '~/rpc/context'
-
 import { signInEvents } from '../publishers'
-import { MachinesRpcs } from '../rpcs'
 import { SignInChallenges } from '../sign-in-challenge'
 
 export const listenSignInChallengeHandler = MachinesRpcs.toLayerHandler(

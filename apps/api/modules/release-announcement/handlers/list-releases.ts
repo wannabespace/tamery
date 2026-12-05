@@ -1,7 +1,7 @@
+import { ReleaseAnnouncementRpcs } from '@tamery/api-contract/release-announcement'
 import { Effect } from 'effect'
 
 import { Releases } from '../releases'
-import { ReleaseAnnouncementRpcs } from '../rpcs'
 
 export const listReleasesHandler = ReleaseAnnouncementRpcs.toLayerHandler(
   'ListReleases',

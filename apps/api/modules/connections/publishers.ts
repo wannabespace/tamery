@@ -1,12 +1,15 @@
+import {
+  Connection,
+  ConnectionResource,
+  SchemaNote,
+} from '@tamery/api-contract/connections/schemas'
+import { SyncChange } from '@tamery/api-contract/schemas'
 import { connections } from '@tamery/db/schema'
 import { omit } from '@tamery/shared/utils'
 import { getColumns } from 'drizzle-orm'
 import { Effect } from 'effect'
 
 import { Publisher } from '~/platform/publisher'
-import { SyncChange } from '~/rpc/schemas'
-
-import { Connection, ConnectionResource, SchemaNote } from './rpcs/schemas'
 
 /** WARN(security): A device persists synced rows as-is, so the string reaches it only through `resolve`. */
 export const syncedColumns = omit(getColumns(connections), ['connectionString'])

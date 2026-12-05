@@ -1,9 +1,8 @@
+import { ContactRpcs } from '@tamery/api-contract/contact'
+import { CurrentSession, RequestInfo } from '@tamery/api-contract/context'
 import { Effect } from 'effect'
 
-import { CurrentSession, RequestInfo } from '~/rpc/context'
-
 import { Contact } from '../contact'
-import { ContactRpcs } from '../rpcs'
 
 export const contactSupportHandler = ContactRpcs.toLayerHandler(
   'ContactSupport',

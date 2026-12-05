@@ -1,10 +1,11 @@
+import { RequestInfo } from '@tamery/api-contract/context'
 import { CLIENT_IP_HEADER } from '@tamery/shared/constants'
 import { Context as EffectContext, Layer, Scope } from 'effect'
 import type { Context as HonoContext } from 'hono'
 import { UAParser } from 'ua-parser-js'
 
 import { ApiConfig } from '~/platform/config'
-import { isDesktopOutdated, RequestInfo } from '~/rpc/context'
+import { isDesktopOutdated } from '~/rpc/context'
 import { handlersLayer } from '~/rpc/handlers'
 import { runtime, services } from '~/runtime'
 import type { AppVariables } from '~/variables'

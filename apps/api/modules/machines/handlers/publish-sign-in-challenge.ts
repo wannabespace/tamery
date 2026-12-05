@@ -1,10 +1,9 @@
+import { CurrentSession } from '@tamery/api-contract/context'
+import { MachinesRpcs } from '@tamery/api-contract/machines'
 import { NotFound } from '@tamery/shared/errors/http'
 import { Effect } from 'effect'
 
-import { CurrentSession } from '~/rpc/context'
-
 import { signInEvents } from '../publishers'
-import { MachinesRpcs } from '../rpcs'
 import { SignInChallenges } from '../sign-in-challenge'
 
 const NEW_USER_WINDOW_MS = 10 * 60 * 1000

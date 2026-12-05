@@ -1,5 +1,5 @@
 import { log } from '@clack/prompts'
-import { ApiRpcs } from '@tamery/api/rpcs'
+import { ApiRpcs } from '@tamery/api-contract/rpcs'
 import { RPC_PATH } from '@tamery/shared/ports'
 import { UPDATE_REQUIRED_MESSAGE } from '@tamery/shared/rpc'
 import { rpcProtocol } from '@tamery/shared/rpc-client'

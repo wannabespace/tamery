@@ -1,11 +1,10 @@
+import { CurrentSession } from '@tamery/api-contract/context'
+import { MachinesRpcs } from '@tamery/api-contract/machines'
 import { Conflict } from '@tamery/shared/errors/http'
 import { Effect } from 'effect'
 
-import { CurrentSession } from '~/rpc/context'
-
 import { Machines } from '../machines'
 import { machineEvents, changeType } from '../publishers'
-import { MachinesRpcs } from '../rpcs'
 
 export const registerMachineHandler = MachinesRpcs.toLayerHandler(
   'RegisterMachine',

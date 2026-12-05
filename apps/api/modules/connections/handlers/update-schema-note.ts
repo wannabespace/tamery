@@ -1,8 +1,7 @@
+import { ConnectionsRpcs } from '@tamery/api-contract/connections'
+import { CurrentSession } from '@tamery/api-contract/context'
 import { Effect } from 'effect'
 
-import { CurrentSession } from '~/rpc/context'
-
-import { ConnectionsRpcs } from '../rpcs'
 import { SchemaNotes } from '../schema-notes'
 
 export const updateSchemaNoteHandler = ConnectionsRpcs.toLayerHandler(

@@ -1,15 +1,15 @@
 import { ChatStream } from '@tamery/ai/features'
 import type { AppUIMessage } from '@tamery/ai/message'
 import { isLeadTurn, isMcpToolPart } from '@tamery/ai/message'
+import { ChatRpcs } from '@tamery/api-contract/chat'
+import { CurrentSession } from '@tamery/api-contract/context'
 import { Conflict, NotFound } from '@tamery/shared/errors/http'
 import { Effect, Schedule } from 'effect'
 
 import { McpServers } from '~/modules/mcp-servers'
 import { Db } from '~/platform/db'
-import { CurrentSession } from '~/rpc/context'
 
 import { ChatPersist } from '../persist'
-import { ChatRpcs } from '../rpcs'
 
 const STORED_CALL_TRIES = 40
 

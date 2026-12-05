@@ -1,13 +1,13 @@
 import { searchWeb } from '@tamery/ai/features'
 import { AiFeature } from '@tamery/ai/usage'
+import { ChatRpcs } from '@tamery/api-contract/chat'
+import { CurrentSession, Payer } from '@tamery/api-contract/context'
 import { WebSearchNotSupported } from '@tamery/shared/errors/chat'
 import { InternalError, NotFound } from '@tamery/shared/errors/http'
 import { Effect, Option } from 'effect'
 
 import { withAbortSignal } from '~/lib/abort-signal'
-import { CurrentSession, Payer } from '~/rpc/context'
 
-import { ChatRpcs } from '../rpcs'
 import { ChatSession } from '../session'
 
 export const searchWebHandler = ChatRpcs.toLayerHandler(

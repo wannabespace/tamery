@@ -1,9 +1,8 @@
+import { SyncChange } from '@tamery/api-contract/schemas'
+import { Workspace } from '@tamery/api-contract/workspaces/schemas'
 import { Schema } from 'effect'
 
 import { Publisher } from '~/platform/publisher'
-import { SyncChange } from '~/rpc/schemas'
-
-import { Workspace } from './rpcs/schemas'
 
 export const workspaceEvents = Publisher.channel(
   'publisher:workspaces',

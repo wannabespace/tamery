@@ -1,3 +1,21 @@
+import {
+  AiAccess,
+  CurrentSession,
+  MaybeSession,
+  Payer,
+  RequestInfo,
+} from '@tamery/api-contract/context'
+import {
+  AiPermissions,
+  Auth,
+  OptionalAuth,
+  PaidAi,
+  Permissions,
+  ProxySecret,
+  LogPayload,
+  RequestLog,
+  RequiredPermission,
+} from '@tamery/api-contract/middleware'
 import { CLIENT_IP_HEADER } from '@tamery/shared/constants'
 import { AiBudgetSpent, NoAiProvider } from '@tamery/shared/errors/billing'
 import {
@@ -22,27 +40,9 @@ import { SessionActivity } from '~/lib/session-activity'
 import { AiProviders, Credits, Subscriptions } from '~/modules/billing'
 import { BackgroundWork } from '~/platform/background'
 import { ApiConfig } from '~/platform/config'
+import { permissions, requirePermission } from '~/rpc/permissions'
 
-import {
-  AiAccess,
-  CurrentSession,
-  isDesktopOutdated,
-  MaybeSession,
-  Payer,
-  RequestInfo,
-} from './context'
-import {
-  AiPermissions,
-  Auth,
-  OptionalAuth,
-  PaidAi,
-  Permissions,
-  ProxySecret,
-  LogPayload,
-  RequestLog,
-  RequiredPermission,
-} from './middleware'
-import { permissions, requirePermission } from './permissions'
+import { isDesktopOutdated } from './context'
 import { ipRateLimitLayer, userRateLimitLayer } from './rate-limit'
 
 // WARN(security): Every other procedure carries user input or secrets: connection strings, SQL, chat text, share passwords.

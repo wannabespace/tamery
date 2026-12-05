@@ -1,4 +1,4 @@
-import type { ListShares } from '@tamery/api/modules/shares/rpcs/list-shares'
+import type { ListShares } from '@tamery/api-contract/shares/list-shares'
 import type { Rpc } from 'effect/rpc'
 
 import { rpc } from '~/lib/rpc'

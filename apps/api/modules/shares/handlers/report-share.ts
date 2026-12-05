@@ -1,6 +1,6 @@
+import { SharesRpcs } from '@tamery/api-contract/shares'
 import { Effect } from 'effect'
 
-import { SharesRpcs } from '../rpcs'
 import { Shares } from '../shares'
 
 export const reportShareHandler = SharesRpcs.toLayerHandler(

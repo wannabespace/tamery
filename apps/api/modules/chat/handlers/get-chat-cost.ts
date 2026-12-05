@@ -1,12 +1,11 @@
+import { ChatRpcs } from '@tamery/api-contract/chat'
+import { CurrentSession } from '@tamery/api-contract/context'
 import { aiUsage, chats } from '@tamery/db/schema'
 import { and, eq, or, sum } from 'drizzle-orm'
 import { Effect } from 'effect'
 
 import { Db } from '~/platform/db'
-import { CurrentSession } from '~/rpc/context'
 import { requirePermission } from '~/rpc/permissions'
-
-import { ChatRpcs } from '../rpcs'
 
 export const getChatCostHandler = ChatRpcs.toLayerHandler(
   'GetChatCost',

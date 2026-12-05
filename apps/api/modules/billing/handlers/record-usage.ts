@@ -1,8 +1,7 @@
+import { BillingRpcs } from '@tamery/api-contract/billing'
+import { CurrentSession } from '@tamery/api-contract/context'
 import { Effect } from 'effect'
 
-import { CurrentSession } from '~/rpc/context'
-
-import { BillingRpcs } from '../rpcs'
 import { Usage } from '../usage'
 
 export const recordUsageHandler = BillingRpcs.toLayerHandler(

@@ -1,13 +1,13 @@
+import { BillingRpcs } from '@tamery/api-contract/billing'
+import { CurrentSession } from '@tamery/api-contract/context'
 import { CREDIT_TOP_UP } from '@tamery/shared/credits'
 import { AutoTopUpNeedsCard } from '@tamery/shared/errors/billing'
 import { BadRequest, Forbidden } from '@tamery/shared/errors/http'
 import { Effect } from 'effect'
 
-import { CurrentSession } from '~/rpc/context'
 import { permissions } from '~/rpc/permissions'
 
 import { Credits } from '../credits'
-import { BillingRpcs } from '../rpcs'
 
 export const setAutoTopUpHandler = BillingRpcs.toLayerHandler(
   'SetAutoTopUp',

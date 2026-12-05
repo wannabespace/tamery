@@ -1,7 +1,7 @@
 import { DashboardSpeed01Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import type { ChatEffort } from '@tamery/ai/models'
-import type { ListChatModels } from '@tamery/api/modules/chat/rpcs/list-chat-models'
+import type { ListChatModels } from '@tamery/api-contract/chat/list-chat-models'
 import { Field, FieldLabel } from '@tamery/ui/components/field'
 import { Progress } from '@tamery/ui/components/progress'
 import { Separator } from '@tamery/ui/components/separator'

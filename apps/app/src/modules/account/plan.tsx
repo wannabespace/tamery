@@ -1,6 +1,6 @@
 import { Alert02Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
-import type { ListSubscriptions } from '@tamery/api/modules/billing/rpcs/list-subscriptions'
+import type { ListSubscriptions } from '@tamery/api-contract/billing/list-subscriptions'
 import { SUBSCRIPTION_PAST_DUE_MESSAGE } from '@tamery/shared/constants'
 import { PRO_TRIAL_DAYS } from '@tamery/shared/credits'
 import type { SubscriptionPlan } from '@tamery/shared/permissions'

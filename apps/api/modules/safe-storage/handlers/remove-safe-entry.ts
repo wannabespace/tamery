@@ -1,8 +1,7 @@
+import { CurrentSession } from '@tamery/api-contract/context'
+import { SafeStorageRpcs } from '@tamery/api-contract/safe-storage'
 import { Effect } from 'effect'
 
-import { CurrentSession } from '~/rpc/context'
-
-import { SafeStorageRpcs } from '../rpcs'
 import { SafeEntries } from '../safe-entries'
 
 export const removeSafeEntryHandler = SafeStorageRpcs.toLayerHandler(

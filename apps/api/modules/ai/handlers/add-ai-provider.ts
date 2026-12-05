@@ -4,6 +4,8 @@ import {
   verifyAiKey,
 } from '@tamery/ai/models'
 import { logProviderError } from '@tamery/ai/provider-error'
+import { AiRpcs } from '@tamery/api-contract/ai'
+import { CurrentSession } from '@tamery/api-contract/context'
 import {
   AiEndpointRejected,
   AiKeyRefused,
@@ -14,9 +16,6 @@ import {
 import { Effect } from 'effect'
 
 import { AiProviders } from '~/modules/billing'
-import { CurrentSession } from '~/rpc/context'
-
-import { AiRpcs } from '../rpcs'
 
 export const addAiProviderHandler = AiRpcs.toLayerHandler(
   'AddAiProvider',

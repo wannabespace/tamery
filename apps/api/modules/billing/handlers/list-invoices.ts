@@ -1,3 +1,5 @@
+import { BillingRpcs } from '@tamery/api-contract/billing'
+import { CurrentSession } from '@tamery/api-contract/context'
 import { users } from '@tamery/db/schema'
 import { NotFound } from '@tamery/shared/errors/http'
 import { eq } from 'drizzle-orm'
@@ -5,9 +7,6 @@ import { Effect } from 'effect'
 
 import { Db } from '~/platform/db'
 import { Stripe } from '~/platform/stripe'
-import { CurrentSession } from '~/rpc/context'
-
-import { BillingRpcs } from '../rpcs'
 
 export const listInvoicesHandler = BillingRpcs.toLayerHandler(
   'ListInvoices',

@@ -1,11 +1,10 @@
+import type { GetBanner } from '@tamery/api-contract/banner/get-banner'
 import { SUBSCRIPTION_PAST_DUE_MESSAGE } from '@tamery/shared/constants'
 import { Context, Effect, Layer } from 'effect'
 import type { Rpc } from 'effect/rpc'
 
 import { Subscriptions } from '~/modules/billing'
 import { ApiConfig } from '~/platform/config'
-
-import type { GetBanner } from './rpcs/get-banner'
 
 const make = Effect.gen(function* makeBanner() {
   const subscriptions = yield* Subscriptions

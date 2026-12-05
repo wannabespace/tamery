@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 
-import { ApiRpcs } from '~/rpcs'
+import { ApiRpcs } from '@tamery/api-contract/rpcs'
 
 // WARN(security): Add a tag only for a procedure anyone may call signed out; everything else needs a session or the proxy's secret.
 const PUBLIC = new Set([

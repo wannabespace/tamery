@@ -1,3 +1,5 @@
+import { RequestInfo } from '@tamery/api-contract/context'
+import { MachinesRpcs } from '@tamery/api-contract/machines'
 import { challenge } from '@tamery/shared/challenge'
 import { CLIENT_IP_HEADER } from '@tamery/shared/constants'
 import { Forbidden } from '@tamery/shared/errors/http'
@@ -7,9 +9,7 @@ import { Effect } from 'effect'
 
 import { auth, sendNewSignInEmail } from '~/lib/auth'
 import { BackgroundWork } from '~/platform/background'
-import { RequestInfo } from '~/rpc/context'
 
-import { MachinesRpcs } from '../rpcs'
 import { SignInChallenges } from '../sign-in-challenge'
 
 export const exchangeSignInChallengeHandler = MachinesRpcs.toLayerHandler(

@@ -1,9 +1,8 @@
+import { AiRpcs } from '@tamery/api-contract/ai'
+import { CurrentSession } from '@tamery/api-contract/context'
 import { Effect } from 'effect'
 
 import { AiProviders } from '~/modules/billing'
-import { CurrentSession } from '~/rpc/context'
-
-import { AiRpcs } from '../rpcs'
 
 export const setAiProviderEnabledHandler = AiRpcs.toLayerHandler(
   'SetAiProviderEnabled',

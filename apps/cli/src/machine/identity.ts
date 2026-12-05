@@ -1,11 +1,12 @@
 import fs from 'node:fs'
 
+import { Uuid7 } from '@tamery/shared/schemas'
 import { Result, Schema } from 'effect'
 import { v7 } from 'uuid'
 
 import { configFiles } from '../config-files'
 
-const isMachineId = Schema.is(Schema.String.check(Schema.isUUID(7)))
+const isMachineId = Schema.is(Uuid7)
 
 export const machineIdentity = {
   get: () => {

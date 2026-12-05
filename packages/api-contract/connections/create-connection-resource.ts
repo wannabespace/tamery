@@ -1,0 +1,20 @@
+import { ConnectionNotFound } from '@tamery/shared/errors/connections'
+import { makeRpc } from '@tamery/shared/rpc'
+import { NullableString, Uuid } from '@tamery/shared/schemas'
+import { Schema } from 'effect'
+
+import { Auth, LogPayload } from '../middleware'
+import { ConnectionResource } from './schemas'
+
+export const CreateConnectionResource = makeRpc('CreateConnectionResource', {
+  error: ConnectionNotFound,
+  payload: {
+    connectionId: Uuid,
+    createdAt: Schema.optional(Schema.Date),
+    id: Schema.optional(Uuid),
+    name: NullableString,
+  },
+  success: Schema.UndefinedOr(ConnectionResource),
+})
+  .middleware(Auth)
+  .annotate(LogPayload, true)

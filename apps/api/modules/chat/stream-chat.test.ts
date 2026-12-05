@@ -1,6 +1,8 @@
 import { expect, mock, test } from 'bun:test'
 
 import { ChatStream } from '@tamery/ai/features'
+import { ChatRpcs } from '@tamery/api-contract/chat'
+import { AiAccess, CurrentSession, Payer } from '@tamery/api-contract/context'
 import { PinnedProviderUnavailable } from '@tamery/shared/errors/chat'
 import { Effect, Fiber, Layer, ManagedRuntime, Stream } from 'effect'
 import { Headers } from 'effect/http'
@@ -11,13 +13,11 @@ import { McpServers } from '~/modules/mcp-servers'
 import { BackgroundWork } from '~/platform/background'
 import { Db } from '~/platform/db'
 import { Publisher } from '~/platform/publisher'
-import { AiAccess, CurrentSession, Payer } from '~/rpc/context'
 
 import { Attachments } from './attachments'
 import { ChatCompaction } from './compaction'
 import { chatHandlers } from './handlers'
 import { ChatPersist } from './persist'
-import { ChatRpcs } from './rpcs'
 import { ChatSession } from './session'
 import { ChatTurn } from './turn'
 

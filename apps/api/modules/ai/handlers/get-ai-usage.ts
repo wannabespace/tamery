@@ -1,11 +1,10 @@
+import { AiRpcs } from '@tamery/api-contract/ai'
+import { CurrentSession } from '@tamery/api-contract/context'
 import { aiUsage as aiUsageTable } from '@tamery/db/schema'
 import { and, count, desc, eq, gte, lte, sql, sum } from 'drizzle-orm'
 import { Effect } from 'effect'
 
 import { Db } from '~/platform/db'
-import { CurrentSession } from '~/rpc/context'
-
-import { AiRpcs } from '../rpcs'
 
 const month = sql<string>`to_char(date_trunc('month', ${aiUsageTable.createdAt}), 'YYYY-MM')`
 

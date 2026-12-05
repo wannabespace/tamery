@@ -1,10 +1,9 @@
+import { CurrentSession } from '@tamery/api-contract/context'
+import { WorkspacesRpcs } from '@tamery/api-contract/workspaces'
 import { Forbidden } from '@tamery/shared/errors/http'
 import { Effect } from 'effect'
 
-import { CurrentSession } from '~/rpc/context'
-
 import { memberEvents } from '../membership'
-import { WorkspacesRpcs } from '../rpcs'
 import { Workspaces } from '../workspaces'
 
 export const renameWorkspaceHandler = WorkspacesRpcs.toLayerHandler(
