@@ -8,7 +8,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@tamery/ui/components/alert-dialog'
-import { useState } from 'react'
+import { usePopupValue } from '@tamery/ui/hooks/use-popup-value'
 
 export interface MemberConfirmation {
   action: WorkspaceRole | 'leave' | 'remove'
@@ -63,17 +63,10 @@ export const MemberConfirmDialog = ({
   onCancel: () => void
   onConfirm: (confirmation: MemberConfirmation) => void
 }) => {
-  const [shown, setShown] = useState(confirmation)
-  if (confirmation && confirmation !== shown) {
-    setShown(confirmation)
-  }
+  const { shown, ...popup } = usePopupValue(confirmation)
 
   return (
-    <AlertDialog
-      open={!!confirmation}
-      onOpenChange={(open) => !open && onCancel()}
-      onOpenChangeComplete={(open) => !open && setShown(null)}
-    >
+    <AlertDialog {...popup} onOpenChange={(open) => !open && onCancel()}>
       {shown && (
         <AlertDialogContent>
           <AlertDialogHeader>

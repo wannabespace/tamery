@@ -17,6 +17,7 @@ import {
 } from '@tamery/ui/components/command'
 import { Popover, PopoverContent } from '@tamery/ui/components/popover'
 import { Skeleton } from '@tamery/ui/components/skeleton'
+import { usePopupValue } from '@tamery/ui/hooks/use-popup-value'
 import { cn } from '@tamery/ui/lib/utils'
 import { useQuery } from '@tanstack/react-query'
 import type { CSSProperties } from 'react'
@@ -286,21 +287,10 @@ export const DistinctValues = ({
     selector: (state) => state.columnLabels,
   })
 
-  const [shown, setShown] = useState(target)
-  if (target && target !== shown) {
-    setShown(target)
-  }
+  const { shown, ...popup } = usePopupValue(target)
 
   return (
-    <Popover
-      open={!!target}
-      onOpenChange={(open) => !open && onClose()}
-      onOpenChangeComplete={(open) => {
-        if (!open) {
-          setShown(null)
-        }
-      }}
-    >
+    <Popover {...popup} onOpenChange={(open) => !open && onClose()}>
       {shown && (
         <PopoverContent
           anchor={shown.anchor}

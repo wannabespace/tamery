@@ -63,7 +63,7 @@ export const EngineField = ({
             }
             inputValue={query}
             onInputValueChange={setQuery}
-            onOpenChange={(open) => !open && setQuery('')}
+            onOpenChangeComplete={(open) => !open && setQuery('')}
             disabled={locked(field.name)}
             autoHighlight
           >

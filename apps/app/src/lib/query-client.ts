@@ -12,12 +12,14 @@ declare module '@tanstack/react-query' {
   interface Register {
     mutationMeta: {
       event?: string
-      properties?: Record<string, string>
+      properties?: Properties | ((variables: never, data: never) => Properties)
       silent?: boolean
     }
     queryMeta: { silent?: boolean }
   }
 }
+
+type Properties = Record<string, unknown>
 
 export const API_QUERY_KEY = 'api'
 
@@ -40,10 +42,16 @@ export const queryClient = new QueryClient({
   },
   mutationCache: new MutationCache({
     onError: recordAttempt,
-    onSettled: (_data, error, _variables, _context, mutation) => {
-      if (mutation.meta?.event) {
-        posthog.capture(mutation.meta.event, {
-          ...mutation.meta.properties,
+    onSettled: (data, error, variables, _context, mutation) => {
+      const { event, properties } = mutation.meta ?? {}
+      if (event) {
+        posthog.capture(event, {
+          ...(typeof properties === 'function'
+            ? (properties as (variables: unknown, data: unknown) => Properties)(
+                variables,
+                data
+              )
+            : properties),
           success: !error,
         })
       }

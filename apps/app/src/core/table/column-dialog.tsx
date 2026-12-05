@@ -22,7 +22,9 @@ import {
   InputGroupInput,
 } from '@tamery/ui/components/input-group'
 import { Switch } from '@tamery/ui/components/switch'
-import { useState } from 'react'
+import { Form, useAppForm } from '@tamery/ui/components/tanstack-form'
+import { usePopupValue } from '@tamery/ui/hooks/use-popup-value'
+import { useSelector } from '@tanstack/react-form'
 
 import { OptionField } from '~/components/option-field'
 import { getCapabilities } from '~/core/catalog/capabilities'
@@ -50,8 +52,6 @@ export interface ColumnDialogRequest<
   column: Column | null
   table: Table
 }
-
-const FORM_ID = 'column-dialog'
 
 const lockedFields = (
   dialect: Dialect,
@@ -87,6 +87,14 @@ const editableComment = (
     ? { kind: 'set', text: column.comment }
     : { kind: 'keep' }
 
+interface ColumnDraft {
+  comment: CommentEdit
+  name: string
+  nullable: boolean
+  primaryKey: boolean
+  reference: ReferenceTarget | null
+}
+
 const ColumnForm = ({
   onSubmit,
   pending,
@@ -102,7 +110,6 @@ const ColumnForm = ({
 }) => {
   const { column, table } = request
   const { dialect } = useConnectionContext()
-  const [name, setName] = useState(column?.name ?? '')
   const columnType = useColumnType(dialect, column?.type ?? '')
   const {
     array,
@@ -113,11 +120,30 @@ const ColumnForm = ({
     setArray,
     setElement,
   } = columnType
-  const [reference, setReference] = useState<ReferenceTarget | null>(null)
-  const [nullable, setNullable] = useState(column?.nullable ?? true)
-  const [primaryKey, setPrimaryKey] = useState(column?.primaryKey ?? false)
-  const [comment, setComment] = useState(() => editableComment(dialect, column))
-  const [submitted, setSubmitted] = useState(false)
+  const draft: ColumnDraft = {
+    comment: editableComment(dialect, column),
+    name: column?.name ?? '',
+    nullable: column?.nullable ?? true,
+    primaryKey: column?.primaryKey ?? false,
+    reference: null,
+  }
+  const form = useAppForm({
+    defaultValues: draft,
+    onSubmit: () => {
+      const refused = getErrors(request, next, enumValues, true)
+      if (!refused.name && !refused.type && !refused.values) {
+        onSubmit(next, reference, renamedValues)
+      }
+    },
+  })
+  const { comment, name, nullable, primaryKey, reference } = useSelector(
+    form.store,
+    (state) => state.values
+  )
+  const submitted = useSelector(
+    form.store,
+    (state) => state.submissionAttempts > 0
+  )
   const locked = lockedFields(dialect, column, primaryKey, columnType.type)
   const next = normalized(column, {
     comment,
@@ -129,32 +155,21 @@ const ColumnForm = ({
   const errors = getErrors(request, next, enumValues, submitted)
 
   return (
-    <>
+    <Form form={form}>
       <DialogHeader>
         <DialogTitle>{column ? 'Edit column' : 'Add column'}</DialogTitle>
         <DialogDescription data-mask>
           {column ? `${table.name}.${column.name}` : table.name}
         </DialogDescription>
       </DialogHeader>
-      <form
-        id={FORM_ID}
-        className="flex flex-col gap-3"
-        onSubmit={(e) => {
-          e.preventDefault()
-          setSubmitted(true)
-          const refused = getErrors(request, next, enumValues, true)
-          if (!refused.name && !refused.type && !refused.values) {
-            onSubmit(next, reference, renamedValues)
-          }
-        }}
-      >
+      <div className="flex flex-col gap-3">
         <Field>
           <FieldLabel htmlFor="column-dialog-name">Name</FieldLabel>
           <InputGroup>
             <InputGroupInput
               id="column-dialog-name"
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => form.setFieldValue('name', e.target.value)}
               aria-invalid={!!errors.name}
               autoFocus={!locked.name}
               disabled={locked.name}
@@ -183,7 +198,7 @@ const ColumnForm = ({
           column={column}
           value={reference}
           onValueChange={(target) => {
-            setReference(target)
+            form.setFieldValue('reference', target)
             if (target && !element.trim()) {
               setElement(target.type)
             }
@@ -192,7 +207,9 @@ const ColumnForm = ({
         {comment.kind === 'set' && (
           <CommentField
             value={comment.text}
-            onValueChange={(text) => setComment({ kind: 'set', text })}
+            onValueChange={(text) =>
+              form.setFieldValue('comment', { kind: 'set', text })
+            }
           />
         )}
         {column === null && table.state === 'added' && (
@@ -205,7 +222,9 @@ const ColumnForm = ({
               id="column-dialog-primary-key"
               size="sm"
               checked={primaryKey}
-              onCheckedChange={setPrimaryKey}
+              onCheckedChange={(checked) =>
+                form.setFieldValue('primaryKey', checked)
+              }
             />
           </OptionField>
         )}
@@ -219,7 +238,9 @@ const ColumnForm = ({
             size="sm"
             checked={next.nullable}
             disabled={locked.nullable}
-            onCheckedChange={setNullable}
+            onCheckedChange={(checked) =>
+              form.setFieldValue('nullable', checked)
+            }
           />
         </OptionField>
         {arrayType && (
@@ -236,14 +257,13 @@ const ColumnForm = ({
             />
           </OptionField>
         )}
-      </form>
+      </div>
       <DialogFooter>
         <DialogClose render={<Button type="button" variant="outline" />}>
           Cancel
         </DialogClose>
         <Button
           type="submit"
-          form={FORM_ID}
           disabled={pending || !changed(column, next, reference)}
         >
           <LoadingContent loading={pending}>
@@ -251,7 +271,7 @@ const ColumnForm = ({
           </LoadingContent>
         </Button>
       </DialogFooter>
-    </>
+    </Form>
   )
 }
 
@@ -274,21 +294,10 @@ export const ColumnDialog = <
   pending?: boolean
   request: ColumnDialogRequest<Table, Column> | null
 }) => {
-  const [shown, setShown] = useState(request)
-  if (request && request !== shown) {
-    setShown(request)
-  }
+  const { shown, ...popup } = usePopupValue(request)
 
   return (
-    <Dialog
-      open={request !== null}
-      onOpenChange={onOpenChange}
-      onOpenChangeComplete={(open) => {
-        if (!open) {
-          setShown(null)
-        }
-      }}
-    >
+    <Dialog {...popup} onOpenChange={onOpenChange}>
       <DialogContent>
         {shown && (
           <ColumnForm

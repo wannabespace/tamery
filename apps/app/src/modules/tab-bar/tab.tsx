@@ -94,14 +94,7 @@ export const Tab = ({
 
   useHotkeys(
     [
-      {
-        callback: (event) => {
-          if (!event.isComposing) {
-            finishRename(commitRename)
-          }
-        },
-        hotkey: 'Enter',
-      },
+      { callback: () => finishRename(commitRename), hotkey: 'Enter' },
       {
         callback: () => finishRename(() => setDraft(null)),
         hotkey: 'Escape',
@@ -244,11 +237,7 @@ export const Tab = ({
           <span className="group-hover:row-action-fade group-has-data-popup-open:row-action-fade min-w-0 flex-1 truncate text-left">
             {label}
           </span>
-          <Tooltip
-            shortcut={
-              isActive && window.electron && <ShortcutKbd shortcut="closeTab" />
-            }
-          >
+          <Tooltip shortcut={isActive && <ShortcutKbd shortcut="closeTab" />}>
             <TooltipTrigger
               render={
                 // oxlint-disable-next-line jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events -- a nested button is invalid HTML inside the tab button; the keyboard closes a tab from its ⌘. menu

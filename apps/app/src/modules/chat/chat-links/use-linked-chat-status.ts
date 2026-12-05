@@ -22,9 +22,9 @@ export const useLinkedChatStatus = (
     connectionResourceId: chat.connectionResourceId,
   })
   const live = useLiveStatus(instance)
-  const { data: rows } = useLiveQuery(transcriptQuery(collections, chat.id), [
-    chat.id,
-  ])
+  const { data: rows } = useLiveQuery({
+    query: transcriptQuery(collections, chat.id),
+  })
   const isLive = live === 'submitted' || live === 'streaming'
   const messages = mergeMessages(messagesFromPartRows(rows), instance.messages)
   const last = messages.at(-1)

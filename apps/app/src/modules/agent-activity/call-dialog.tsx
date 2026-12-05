@@ -9,6 +9,7 @@ import {
   DialogContent,
   DialogTitle,
 } from '@tamery/ui/components/dialog'
+import { usePopupValue } from '@tamery/ui/hooks/use-popup-value'
 
 import { getQueryLanguage } from '~/core/runtime/language'
 import { formatSql } from '~/utils/formatter'
@@ -16,19 +17,22 @@ import { formatSql } from '~/utils/formatter'
 import { CallTitle } from './call-title'
 
 export const CallDialog = ({
-  call,
-  onOpenChange,
-  open,
+  call: openCall,
+  onClose,
 }: {
   call: AgentCall | null
-  onOpenChange: (open: boolean) => void
-  open: boolean
+  onClose: () => void
 }) => {
+  const { shown: call, ...popup } = usePopupValue(openCall)
   const statement = call?.statement
   const type = call?.connection?.type
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange} variant="panel">
+    <Dialog
+      {...popup}
+      onOpenChange={(open) => !open && onClose()}
+      variant="panel"
+    >
       {call && statement && (
         <DialogContent showCloseButton={false}>
           <div className="flex h-12 shrink-0 items-center gap-1 border-b px-2">

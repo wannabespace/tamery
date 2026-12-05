@@ -1,5 +1,4 @@
 import { queryOptions, useMutation, useQuery } from '@tanstack/react-query'
-import { toast } from 'sonner'
 
 import { queryClient } from '~/lib/query-client'
 
@@ -17,10 +16,10 @@ export const mcpStatusQuery = queryOptions({
 export const useMcpServer = () => {
   const { data: status } = useQuery(mcpStatusQuery)
   const { mutate: setEnabled } = useMutation({
-    meta: { event: 'mcp_server_toggled' },
+    meta: { event: 'tamery_mcp_server_toggled' },
     mutationFn: async (enabled: boolean) =>
       await window.electron?.mcp.setEnabled(enabled),
-    onError: (error) => toast.error(error.message),
+    mutationKey: ['electron', 'mcp-server'],
     onSuccess: (next) =>
       queryClient.setQueryData(mcpStatusQuery.queryKey, next),
   })

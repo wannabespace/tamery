@@ -14,7 +14,8 @@ import type { ConnectionResource } from '~/core/connection/sync'
 import { createQuery } from '~/core/runtime/query'
 import { runtime } from '~/lib/runtime'
 
-import { TABLE_DATA_STALE_TIME } from './list'
+import type { TableDataTarget } from './list'
+import { resourceTableDataQueryKey, TABLE_DATA_STALE_TIME } from './list'
 import type { BindValue } from './shape'
 import {
   bindValue,
@@ -211,21 +212,8 @@ export const resourceTableTotalQuery = memoize(
   }
 )
 
-export const resourceTableTotalQueryKey = ({
-  connectionResource,
-  table,
-  schema,
-}: {
-  connectionResource: ConnectionResource
-  table: string
-  schema: string
-}) => [
-  'connection-resource',
-  connectionResource.id,
-  'schema',
-  schema,
-  'table',
-  table,
+export const resourceTableTotalQueryKey = (target: TableDataTarget) => [
+  ...resourceTableDataQueryKey(target),
   'total',
 ]
 

@@ -21,7 +21,7 @@ mock.module('../stores', () => ({
 const agentRow = {
   agentId: 'claude',
   enabled: true,
-  family: 'Anthropic',
+  family: 'Claude',
   id: 'agent-row',
   kind: 'agent',
   name: 'Claude Code',
@@ -39,7 +39,7 @@ const tameryRow = {
 let providers: unknown[] = []
 let agents: unknown[] = []
 const models = [
-  { provider: 'Anthropic', series: 'anthropic/claude-sonnet' },
+  { provider: 'Claude', series: 'anthropic/claude-sonnet' },
   { provider: 'OpenAI', series: 'openai/gpt-sol' },
 ]
 mock.module('~/core/user/ai-providers', () => ({
@@ -306,6 +306,30 @@ test('an agent from another computer, or one turned off, keeps the turn on the s
 
   expect(sentToAgent).toHaveLength(0)
   expect(streamed).toHaveLength(2)
+})
+
+test('an agent below a provider that can answer keeps the turn on the server, and answers once that provider is off or failed', async () => {
+  providers = [tameryRow, agentRow]
+  await transportOf('agent-below').sendMessages({
+    messages: [asked],
+    trigger: 'submit-message',
+  })
+  providers = [{ ...tameryRow, enabled: false }, agentRow]
+  await transportOf('agent-below-off').sendMessages({
+    messages: [asked],
+    trigger: 'submit-message',
+  })
+  providers = [{ ...tameryRow, status: 'limited' }, agentRow]
+  await transportOf('agent-below-spent').sendMessages({
+    messages: [asked],
+    trigger: 'submit-message',
+  })
+
+  expect(sentToAgent.map(({ provider }) => provider.id)).toEqual([
+    'agent-row',
+    'agent-row',
+  ])
+  expect(streamed).toHaveLength(1)
 })
 
 test("an agent answers a pick from its maker's series and leaves another maker's, or one Tamery dropped, to the server", async () => {

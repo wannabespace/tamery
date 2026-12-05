@@ -17,7 +17,7 @@ export const useShortcuts = (
 ) =>
   useHotkeys(
     definitions.flatMap(({ shortcut, ...definition }) =>
-      isShortcutAvailable(shortcut)
+      options?.target !== null && isShortcutAvailable(shortcut)
         ? SHORTCUTS[shortcut].hotkeys.map((hotkey) => ({
             ...definition,
             hotkey,

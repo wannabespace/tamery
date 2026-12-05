@@ -27,11 +27,11 @@ import { OptionField } from '~/components/option-field'
 import { getCapabilities } from '~/core/catalog/capabilities'
 import type { TableType } from '~/core/catalog/table-type'
 import { getTableTypeLabel } from '~/core/catalog/table-type'
+import { refreshCatalog } from '~/core/connection/refresh-after-run'
 import { useConnectionContext } from '~/core/connection/route'
 import { dropTableQuery } from '~/core/queries/tables/drop'
 import { dropViewQuery } from '~/core/queries/views/drop'
 import { tableTabId } from '~/core/tabs/ids'
-import { queryClient } from '~/lib/query-client'
 import { runtime } from '~/lib/runtime'
 
 import { pinnedTable } from './pinned-tables'
@@ -98,9 +98,7 @@ export const DropTableDialog = ({ ref }: DropTableDialogProps) => {
       toast.success(`${label} "${table}" successfully dropped`)
       setOpen(false)
 
-      queryClient.invalidateQueries({
-        queryKey: ['connection-resource', connectionResource.id],
-      })
+      void refreshCatalog(connectionResource)
 
       // WARN(race): Before navigating, or the resource index redirects back to the still-listed tab.
       pinnedTable.remove(connectionResource.id, schema, table)

@@ -1,10 +1,6 @@
-import { Button } from '@tamery/ui/components/button'
-import { LoadingContent } from '@tamery/ui/components/custom/loading-content'
 import {
-  DialogClose,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@tamery/ui/components/dialog'
@@ -15,14 +11,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@tamery/ui/components/select'
-import { useIsMutating } from '@tanstack/react-query'
 import { useState } from 'react'
 
-import { rpc } from '~/lib/rpc'
-import { sharesUrl } from '~/lib/urls'
-
 import { ShareLinkField } from './share-link'
-import { SHARE_FORM_ID, ShareLinkForm } from './share-link-form'
+import { ShareLinkForm } from './share-link-form'
 import { useShareView } from './use-share-view'
 import { sameShareView, useTableShare } from './use-table-share'
 
@@ -38,7 +30,6 @@ const ShareDialogBody = ({
   const [linkId, setLinkId] = useState<string | null>(
     () => shares.find((entry) => sameShareView(entry.view, view))?.id ?? null
   )
-  const saving = useIsMutating({ mutationKey: rpc.SaveShare.key() }) > 0
   const share = shares.find(({ id }) => id === linkId) ?? null
   const linkItems = [
     ...shares.map(({ id, name }) => ({ label: name, value: id })),
@@ -73,24 +64,6 @@ const ShareDialogBody = ({
         view={view}
         onCreated={setLinkId}
       />
-      <DialogFooter className="sm:justify-between">
-        <Button
-          variant="link-muted"
-          onClick={() => window.open(sharesUrl, '_blank')}
-        >
-          Manage shares
-        </Button>
-        <div className="flex gap-2">
-          <DialogClose render={<Button type="button" variant="outline" />}>
-            {share ? 'Close' : 'Cancel'}
-          </DialogClose>
-          <Button type="submit" form={SHARE_FORM_ID} disabled={saving}>
-            <LoadingContent loading={saving}>
-              {share ? 'Save changes' : 'Share'}
-            </LoadingContent>
-          </Button>
-        </div>
-      </DialogFooter>
     </>
   )
 }

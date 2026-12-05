@@ -169,7 +169,7 @@ export const ModelOptions = ({
       {(choices.length > 0 || (agent && shownLimits.length > 0)) && (
         <>
           <Separator />
-          <div className="flex flex-col gap-2 text-sm">
+          <div className="flex flex-col gap-1 text-sm">
             {choices.length > 0 && (
               <InfoRow label="Provider">
                 <ProviderSelect
@@ -214,7 +214,7 @@ export const ModelOptions = ({
       {!agent && price && (
         <>
           <Separator />
-          <div className="flex flex-col gap-2 text-sm">
+          <div className="flex flex-col gap-1 text-sm">
             {Object.entries({
               Input: price.input,
               Output: price.output,

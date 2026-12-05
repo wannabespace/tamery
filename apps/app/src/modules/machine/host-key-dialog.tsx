@@ -9,7 +9,8 @@ import {
   AlertDialogTitle,
 } from '@tamery/ui/components/alert-dialog'
 import { InlineCode } from '@tamery/ui/components/custom/inline-code'
-import { useRef, useState } from 'react'
+import { usePopupValue } from '@tamery/ui/hooks/use-popup-value'
+import { useRef } from 'react'
 import { useSubscription } from 'seitu/react'
 
 import { machineHostKeys } from '~/core/runtime/machine/host-keys'
@@ -19,10 +20,7 @@ export const HostKeyDialog = () => {
   const pending = useSubscription(machineHostKeys.store, {
     selector: (keys) => keys[0] ?? null,
   })
-  const [shown, setShown] = useState(pending)
-  if (pending && pending !== shown) {
-    setShown(pending)
-  }
+  const { shown, ...popup } = usePopupValue(pending)
   const cancelRef = useRef<HTMLButtonElement>(null)
   const answer = (trusted: boolean) => {
     pending?.answer(trusted)
@@ -30,11 +28,7 @@ export const HostKeyDialog = () => {
   }
 
   return (
-    <AlertDialog
-      open={!!pending}
-      onOpenChange={(open) => !open && answer(false)}
-      onOpenChangeComplete={(open) => !open && setShown(null)}
-    >
+    <AlertDialog {...popup} onOpenChange={(open) => !open && answer(false)}>
       {shown && (
         <AlertDialogContent key={shown.id} initialFocus={cancelRef}>
           <AlertDialogHeader>

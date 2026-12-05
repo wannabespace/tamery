@@ -1,5 +1,8 @@
 import { Tooltip as TooltipPrimitive } from '@base-ui/react/tooltip'
-import { useShortcutReveal } from '@tamery/ui/hooks/use-shortcut-reveal'
+import {
+  isTriggerDisabled,
+  useShortcutReveal,
+} from '@tamery/ui/hooks/use-shortcut-reveal'
 import { cn } from '@tamery/ui/lib/utils'
 import type { ReactNode } from 'react'
 import { createContext, use, useState } from 'react'
@@ -15,13 +18,12 @@ const TooltipProvider = ({
   />
 )
 
-const noShortcut = { isGlyphOnly: false, shortcut: null }
-
-const ShortcutContext = createContext<{
+const TooltipContext = createContext<{
   isGlyphOnly: boolean
+  isOpen: boolean
   setTrigger?: (trigger: HTMLElement | null) => void
   shortcut: ReactNode
-}>(noShortcut)
+}>({ isGlyphOnly: false, isOpen: false, shortcut: null })
 
 const ShortcutTooltip = ({
   onOpenChange,
@@ -31,6 +33,7 @@ const ShortcutTooltip = ({
   ...props
 }: TooltipPrimitive.Root.Props & { shortcut: ReactNode }) => {
   const [isHovered, setIsHovered] = useState(false)
+  const [isHintHidden, setIsHintHidden] = useState(false)
   const [trigger, setTrigger] = useState<HTMLElement | null>(null)
   const isRevealed = useShortcutReveal(trigger)
   const [isClosingReveal, setIsClosingReveal] = useState(false)
@@ -38,22 +41,26 @@ const ShortcutTooltip = ({
   if (isOpenByReveal && !isClosingReveal) {
     setIsClosingReveal(true)
   }
+  const isGlyphOnly = isOpenByReveal || (isClosingReveal && !isHovered)
+  const isOpen = open ?? (isHovered || isRevealed)
 
   return (
-    <ShortcutContext
+    <TooltipContext
       value={{
-        isGlyphOnly: isOpenByReveal || (isClosingReveal && !isHovered),
+        isGlyphOnly,
+        isOpen,
         setTrigger,
-        shortcut,
+        shortcut: (isGlyphOnly || !isHintHidden) && shortcut,
       }}
     >
       <TooltipPrimitive.Root
         data-slot="tooltip"
-        open={open ?? (isHovered || isRevealed)}
+        open={isOpen}
         onOpenChange={(next, details) => {
           setIsHovered(next)
           if (next) {
             setIsClosingReveal(false)
+            setIsHintHidden(!!trigger && isTriggerDisabled(trigger))
           }
           onOpenChange?.(next, details)
         }}
@@ -65,7 +72,30 @@ const ShortcutTooltip = ({
         }}
         {...props}
       />
-    </ShortcutContext>
+    </TooltipContext>
+  )
+}
+
+const PlainTooltip = ({
+  onOpenChange,
+  open,
+  ...props
+}: TooltipPrimitive.Root.Props) => {
+  const [isHovered, setIsHovered] = useState(false)
+  return (
+    <TooltipContext
+      value={{ isGlyphOnly: false, isOpen: open ?? isHovered, shortcut: null }}
+    >
+      <TooltipPrimitive.Root
+        data-slot="tooltip"
+        open={open}
+        onOpenChange={(next, details) => {
+          setIsHovered(next)
+          onOpenChange?.(next, details)
+        }}
+        {...props}
+      />
+    </TooltipContext>
   )
 }
 
@@ -76,13 +106,11 @@ const Tooltip = ({
   shortcut ? (
     <ShortcutTooltip shortcut={shortcut} {...props} />
   ) : (
-    <ShortcutContext value={noShortcut}>
-      <TooltipPrimitive.Root data-slot="tooltip" {...props} />
-    </ShortcutContext>
+    <PlainTooltip {...props} />
   )
 
 const TooltipTrigger = (props: TooltipPrimitive.Trigger.Props) => {
-  const { setTrigger } = use(ShortcutContext)
+  const { setTrigger } = use(TooltipContext)
   return (
     <TooltipPrimitive.Trigger
       data-slot="tooltip-trigger"
@@ -105,7 +133,11 @@ const TooltipContent = ({
     TooltipPrimitive.Positioner.Props,
     'align' | 'alignOffset' | 'side' | 'sideOffset'
   >) => {
-  const { isGlyphOnly, shortcut } = use(ShortcutContext)
+  const { isGlyphOnly, isOpen, shortcut } = use(TooltipContext)
+  const [shownChildren, setShownChildren] = useState(children)
+  if (isOpen && shownChildren !== children) {
+    setShownChildren(children)
+  }
   return (
     <TooltipPrimitive.Portal>
       <TooltipPrimitive.Positioner
@@ -119,11 +151,12 @@ const TooltipContent = ({
           data-slot="tooltip-content"
           className={cn(
             `bg-foreground text-background data-[side=bottom]:slide-in-from-top-2 data-[side=inline-end]:slide-in-from-left-2 data-[side=inline-start]:slide-in-from-right-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=delayed-open]:animate-in data-[state=delayed-open]:fade-in-0 data-[state=delayed-open]:zoom-in-95 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 z-50 inline-flex w-fit max-w-xs origin-(--transform-origin) items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs`,
+            isGlyphOnly && 'not-has-[[data-slot=kbd]]:hidden',
             className
           )}
           {...props}
         >
-          {!isGlyphOnly && children}
+          {!isGlyphOnly && (isOpen ? children : shownChildren)}
           {shortcut}
           <TooltipPrimitive.Arrow className="bg-foreground fill-foreground z-50 size-2.5 translate-y-[calc(-50%-2px)] rotate-45 rounded-xs data-[side=bottom]:top-1 data-[side=inline-end]:top-1/2! data-[side=inline-end]:-left-1 data-[side=inline-end]:translate-x-[1.5px] data-[side=inline-end]:-translate-y-1/2 data-[side=inline-start]:top-1/2! data-[side=inline-start]:-right-1 data-[side=inline-start]:translate-x-[-1.5px] data-[side=inline-start]:-translate-y-1/2 data-[side=left]:top-1/2! data-[side=left]:-right-1 data-[side=left]:translate-x-[-1.5px] data-[side=left]:-translate-y-1/2 data-[side=right]:top-1/2! data-[side=right]:-left-1 data-[side=right]:translate-x-[1.5px] data-[side=right]:-translate-y-1/2 data-[side=top]:-bottom-2.5" />
         </TooltipPrimitive.Popup>

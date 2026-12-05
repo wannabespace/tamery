@@ -1,3 +1,4 @@
+import { CHAT_LIMITS } from '@tamery/ai/limits'
 import type { AppUIMessage, FailedProvider } from '@tamery/ai/message'
 import { textFromMessage } from '@tamery/ai/message'
 import type { AiProviderStatus } from '@tamery/shared/ai/provider'
@@ -177,16 +178,36 @@ export const sendToAgent = Effect.fn(function* sendToAgent({
           })
         )
         posthog.capture('acp_chat_prompt_sent')
-        yield* Effect.tryPromise({
-          catch: (error) => error,
-          try: () =>
-            acp.prompt({
-              agentId: provider.agentId,
-              chatId: turn.chatId,
-              fresh,
-              text: textFromMessage(message),
-            }),
-        })
+        yield* Effect.raceFirst(
+          Effect.tryPromise({
+            catch: (error) => error,
+            try: () =>
+              acp.prompt({
+                agentId: provider.agentId,
+                chatId: turn.chatId,
+                fresh,
+                text: textFromMessage(message),
+              }),
+          }),
+          Effect.sleep(CHAT_LIMITS.firstWordMs).pipe(
+            Effect.andThen(() =>
+              answered
+                ? Effect.never
+                : Effect.sync(() =>
+                    cancels.set(
+                      turn.chatId,
+                      acp.cancel(turn.chatId).catch(noop)
+                    )
+                  ).pipe(
+                    Effect.andThen(
+                      Effect.fail(
+                        new Error(`${provider.name} sent nothing in time.`)
+                      )
+                    )
+                  )
+            )
+          )
+        )
         push([
           ...chunks.end(),
           { type: 'finish-step' },

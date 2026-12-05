@@ -2,6 +2,7 @@ import { PlusSignIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { Button } from '@tamery/ui/components/button'
 import { Dialog } from '@tamery/ui/components/dialog'
+import { usePopupValue } from '@tamery/ui/hooks/use-popup-value'
 import { and, eq, useLiveQuery } from '@tanstack/react-db'
 import { useState } from 'react'
 
@@ -32,10 +33,7 @@ export const NotesSection = ({ table }: { table: DiagramTable }) => {
   const [dialog, setDialog] = useState<{ editing: SchemaNote | null } | null>(
     null
   )
-  const [shown, setShown] = useState(dialog)
-  if (dialog && dialog !== shown) {
-    setShown(dialog)
-  }
+  const { shown, ...popup } = usePopupValue(dialog)
 
   return (
     <Section
@@ -77,11 +75,7 @@ export const NotesSection = ({ table }: { table: DiagramTable }) => {
         ))}
         {notes.length === 0 && <EmptyRow>No notes yet</EmptyRow>}
       </List>
-      <Dialog
-        open={!!dialog}
-        onOpenChange={(open) => !open && setDialog(null)}
-        onOpenChangeComplete={(open) => !open && setShown(null)}
-      >
+      <Dialog {...popup} onOpenChange={(open) => !open && setDialog(null)}>
         {shown && (
           <NoteDialogContent
             key={shown.editing?.id ?? 'new'}

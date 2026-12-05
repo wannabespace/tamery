@@ -32,6 +32,26 @@ export interface FailedProvider extends AnsweringProvider {
   status: AiProviderStatus | null
 }
 
+export const failureReason = ({
+  kind,
+  status,
+}: Pick<FailedProvider, 'kind' | 'status'>) => {
+  switch (status) {
+    case 'invalid': {
+      return kind === 'agent' ? 'isn’t signed in' : 'key stopped working'
+    }
+    case 'limited': {
+      return 'hit its limit'
+    }
+    case 'unavailable': {
+      return 'didn’t answer'
+    }
+    default: {
+      return 'couldn’t answer'
+    }
+  }
+}
+
 interface AnsweringProvider {
   id: string
   kind: AiProviderKind

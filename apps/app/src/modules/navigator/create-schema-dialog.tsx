@@ -10,25 +10,20 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@tamery/ui/components/dialog'
-import { Field, FieldError, FieldLabel } from '@tamery/ui/components/field'
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from '@tamery/ui/components/input-group'
+import { Form, useAppForm } from '@tamery/ui/components/tanstack-form'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { createRef, useImperativeHandle, useState } from 'react'
+import { z } from 'zod'
 
 import { submittedName } from '~/core/catalog/engine-name'
 import { useConnectionContext } from '~/core/connection/route'
 import { createSchemaQuery } from '~/core/queries/schemas/create'
 import { resourceTablesAndSchemasQueryOptions } from '~/core/queries/tables/list'
+import { whenValid } from '~/lib/form'
 import { queryClient } from '~/lib/query-client'
 import { runtime } from '~/lib/runtime'
 
 import { createTableDialogRef } from './create-table-dialog'
-
-const FORM_ID = 'schema-dialog'
 
 export const createSchemaDialogRef = createRef<{ create: () => void }>()
 
@@ -37,7 +32,7 @@ export const SchemaForm = ({
   isTaken,
   onSubmit,
   pending,
-  schema,
+  schema: current,
 }: {
   error: Error | null
   isTaken: (name: string) => boolean
@@ -46,54 +41,54 @@ export const SchemaForm = ({
   schema?: string
 }) => {
   const { dialect } = useConnectionContext()
-  const [name, setName] = useState(schema ?? '')
-  const [submitted, setSubmitted] = useState(false)
-  const stored = submittedName(dialect, name, schema ? { name: schema } : null)
-  const taken = stored !== schema && isTaken(stored)
-  let nameError: string | null = null
-  if (taken) {
-    nameError = 'A schema with this name already exists'
-  } else if (submitted && !stored) {
-    nameError = 'Give the schema a name.'
-  }
+  const stored = (name: string) =>
+    submittedName(dialect, name, current ? { name: current } : null)
+  const schema = z.custom<{ name: string }>().and(
+    z
+      .object({
+        name: z.string().regex(/\S/u, { error: 'Give the schema a name.' }),
+      })
+      .refine(
+        ({ name }) => stored(name) === current || !isTaken(stored(name)),
+        {
+          error: 'A schema with this name already exists',
+          path: ['name'],
+          ...whenValid,
+        }
+      )
+  )
+  const form = useAppForm({
+    defaultValues: { name: current ?? '' },
+    onSubmit: ({ value }) => {
+      if (stored(value.name) !== current) {
+        onSubmit(stored(value.name))
+      }
+    },
+    validators: { onChange: schema, onMount: schema },
+  })
 
   return (
-    <>
+    <Form form={form}>
       <DialogHeader>
-        <DialogTitle>{schema ? 'Rename schema' : 'New schema'}</DialogTitle>
-        <DialogDescription data-mask={!!schema || undefined}>
-          {schema ?? 'Its first table is created right after.'}
+        <DialogTitle>{current ? 'Rename schema' : 'New schema'}</DialogTitle>
+        <DialogDescription data-mask={!!current || undefined}>
+          {current ?? 'Its first table is created right after.'}
         </DialogDescription>
       </DialogHeader>
-      <form
-        id={FORM_ID}
-        className="flex flex-col gap-3"
-        onSubmit={(e) => {
-          e.preventDefault()
-          setSubmitted(true)
-          if (stored && !taken && stored !== schema) {
-            onSubmit(stored)
-          }
-        }}
-      >
-        <Field>
-          <FieldLabel htmlFor="schema-dialog-name">Name</FieldLabel>
-          <InputGroup>
-            <InputGroupInput
-              id="schema-dialog-name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              aria-invalid={!!nameError}
-              autoFocus
-              spellCheck={false}
-              autoComplete="off"
-              data-mask
-            />
-            <InputGroupAddon align="inline-end">
-              {nameError && <FieldError>{nameError}</FieldError>}
-            </InputGroupAddon>
-          </InputGroup>
-        </Field>
+      <div className="flex flex-col gap-3">
+        <form.AppField name="name">
+          {(field) => (
+            <field.Field>
+              <field.Label>Name</field.Label>
+              <field.Input
+                autoFocus
+                spellCheck={false}
+                autoComplete="off"
+                data-mask
+              />
+            </field.Field>
+          )}
+        </form.AppField>
         {error && (
           <Alert variant="destructive">
             <AlertDescription data-mask className="wrap-break-word">
@@ -101,18 +96,18 @@ export const SchemaForm = ({
             </AlertDescription>
           </Alert>
         )}
-      </form>
+      </div>
       <DialogFooter>
         <DialogClose render={<Button type="button" variant="outline" />}>
           Cancel
         </DialogClose>
-        <Button type="submit" form={FORM_ID} disabled={pending}>
+        <Button type="submit" disabled={pending}>
           <LoadingContent loading={pending}>
-            {schema ? 'Rename' : 'Create schema'}
+            {current ? 'Rename' : 'Create schema'}
           </LoadingContent>
         </Button>
       </DialogFooter>
-    </>
+    </Form>
   )
 }
 

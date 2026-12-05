@@ -14,7 +14,6 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 
 import { authClient } from '~/lib/auth'
-import { handleError } from '~/utils/error'
 
 import { ConfirmAction } from './confirm-action'
 import { RenamePasskeyForm } from './rename-passkey-form'
@@ -36,7 +35,7 @@ export const PasskeyRow = ({
         throw error
       }
     },
-    onError: (error) => handleError(error),
+    mutationKey: ['auth', 'delete-passkey'],
     onSuccess: () => {
       onChange()
       toast.success('Passkey deleted')

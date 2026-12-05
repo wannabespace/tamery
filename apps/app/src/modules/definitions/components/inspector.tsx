@@ -29,7 +29,6 @@ import type { ReactNode } from 'react'
 import { getCapabilities } from '~/core/catalog/capabilities'
 import { useConnectionContext } from '~/core/connection/route'
 import { ShortcutKbd } from '~/core/keyboard/shortcut-kbd'
-import { useShortcut } from '~/core/keyboard/use-shortcuts'
 import { getQueryLanguage } from '~/core/runtime/language'
 
 import type { DefinitionsState } from '../hooks/use-definitions-state'
@@ -38,8 +37,6 @@ export interface InspectorWarning {
   action: string
   description: ReactNode
 }
-
-const FORM_ID = 'definition-inspector'
 
 export type SectionInspectorProps<T> = DefinitionsState & {
   item: T | null
@@ -73,15 +70,9 @@ export const Inspector = ({
 }) => {
   const saveEnabled = !(readOnly || mutation.isPending) && canSave
 
-  useShortcut('submit', () => form.handleSubmit(), {
-    enabled: saveEnabled,
-    preventDefault: true,
-  })
-
   const saveButton = (
     <Button
       type="submit"
-      form={FORM_ID}
       variant={warning ? 'warning' : 'default'}
       disabled={!saveEnabled}
     >
@@ -92,7 +83,7 @@ export const Inspector = ({
   )
 
   return (
-    <>
+    <Form form={form}>
       <DrawerHeader showCloseButton>
         <DrawerTitle data-mask className="truncate">
           {item ? item.name : `New ${noun}`}
@@ -102,13 +93,9 @@ export const Inspector = ({
         </DrawerDescription>
       </DrawerHeader>
       <formContext.Provider value={form}>
-        <Form
-          id={FORM_ID}
-          form={form}
-          className="scroll-fade no-scrollbar flex min-h-0 flex-1 flex-col divide-y overflow-y-auto"
-        >
+        <div className="scroll-fade no-scrollbar flex min-h-0 flex-1 flex-col divide-y overflow-y-auto">
           {children}
-        </Form>
+        </div>
       </formContext.Provider>
       <AnimatePresence initial={false}>
         {mutation.error && (
@@ -126,7 +113,7 @@ export const Inspector = ({
           {readOnly ? 'Close' : 'Cancel'}
         </DrawerClose>
         {!readOnly && (
-          <Tooltip shortcut={saveEnabled && <ShortcutKbd shortcut="submit" />}>
+          <Tooltip shortcut={<ShortcutKbd shortcut="submit" />}>
             <TooltipTrigger render={saveButton} />
             <TooltipContent>
               {warning && (
@@ -136,7 +123,7 @@ export const Inspector = ({
           </Tooltip>
         )}
       </DrawerFooter>
-    </>
+    </Form>
   )
 }
 

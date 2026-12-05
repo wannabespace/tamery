@@ -1,7 +1,6 @@
 import { SettingsRow } from '@tamery/ui/components/custom/settings-group'
 import { Switch } from '@tamery/ui/components/switch'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { toast } from 'sonner'
 
 import { queryClient } from '~/lib/query-client'
 
@@ -25,7 +24,7 @@ export const ElectronSwitchRow = ({
   const { mutate } = useMutation({
     meta: { event },
     mutationFn: async (enabled: boolean) => await set(enabled),
-    onError: (error) => toast.error(error.message),
+    mutationKey: ['electron', id],
     onSuccess: (next) => queryClient.setQueryData(queryKey, next),
   })
 

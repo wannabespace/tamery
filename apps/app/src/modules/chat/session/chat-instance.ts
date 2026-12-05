@@ -8,6 +8,7 @@ import { SecureRandom } from 'effect/crypto'
 import { memoize } from 'memoza'
 
 import { refreshAi } from '~/core/settings/refresh-ai'
+import type { AiProvider } from '~/core/user/ai-providers'
 import {
   aiProvidersQueryOptions,
   isChatBlockError,
@@ -50,6 +51,16 @@ const pinnedProviderId = (chatId: string) =>
     Effect.orElseSucceed(() => chatProviderPinsValue.get()[chatId])
   )
 
+const STATUS_HOLD_MS = 60_000
+
+// WARN(contract): A limit or silence skips a provider for a minute only: while an agent below answers, nothing else would retry it and clear its status.
+const isDown = ({ kind, status, statusAt }: AiProvider) =>
+  !!status &&
+  (kind === 'tamery' ||
+    status === 'invalid' ||
+    !statusAt ||
+    Date.now() - statusAt.getTime() < STATUS_HOLD_MS)
+
 const leadingAgents = Effect.fn(function* leadingAgents(
   pick: string,
   chatId: string,
@@ -87,6 +98,7 @@ const leadingAgents = Effect.fn(function* leadingAgents(
       'is not set up on this computer. Open the chat where it runs, or use any provider.'
     )
   }
+  let picked: { provider: string } | undefined
   if (pick !== AUTO_MODEL) {
     const catalog = yield* Effect.tryPromise(() =>
       queryClient.query({
@@ -97,15 +109,30 @@ const leadingAgents = Effect.fn(function* leadingAgents(
     if (Option.isNone(catalog)) {
       return []
     }
-    const picked = catalog.value.models.find(({ series }) => series === pick)
-    if (!picked || !local.some((provider) => servesModel(provider, picked))) {
+    const model = catalog.value.models.find(({ series }) => series === pick)
+    if (!model || !local.some((provider) => servesModel(provider, model))) {
       return yield* unreached(
         'does not run this model. Pick one it runs, or use any provider.'
       )
     }
-    return local.filter((provider) => servesModel(provider, picked))
+    picked = model
   }
-  return local
+  const serves = (provider: AiProvider) =>
+    !picked || servesModel(provider, picked)
+  const server = pinned
+    ? -1
+    : providers.findIndex(
+        (provider) =>
+          provider.kind !== 'agent' &&
+          provider.enabled &&
+          !isDown(provider) &&
+          serves(provider)
+      )
+  return local.filter(
+    (provider) =>
+      serves(provider) &&
+      (server === -1 || providers.indexOf(provider) < server)
+  )
 })
 
 type FinishListener = Parameters<ChatOnFinishCallback<AppUIMessage>>[0]

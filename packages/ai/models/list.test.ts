@@ -110,7 +110,7 @@ describe('parseCompactAt', () => {
 })
 
 describe('servesModel', () => {
-  const claude = chatModels.find(({ provider }) => provider === 'Anthropic')
+  const claude = chatModels.find(({ provider }) => provider === 'Claude')
   const gpt = chatModels.find(({ provider }) => provider === 'OpenAI')
 
   it('runs one model on every provider of its maker, and on OpenRouter and Tamery', () => {
@@ -122,8 +122,8 @@ describe('servesModel', () => {
       family: string | null = null
     ) => [claude, gpt].map((model) => servesModel({ family, kind }, model))
 
-    expect(serves('anthropic')).toEqual([true, false])
-    expect(serves('agent', 'Anthropic')).toEqual([true, false])
+    expect(serves('claude')).toEqual([true, false])
+    expect(serves('agent', 'Claude')).toEqual([true, false])
     expect(serves('openrouter')).toEqual([true, true])
     expect(serves('tamery')).toEqual([true, true])
     expect(serves('agent')).toEqual([false, false])

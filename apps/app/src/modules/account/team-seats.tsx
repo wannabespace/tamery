@@ -4,15 +4,21 @@ import {
   SettingsGroup,
   SettingsRow,
 } from '@tamery/ui/components/custom/settings-group'
-import { Input } from '@tamery/ui/components/input'
+import { Form, useAppForm } from '@tamery/ui/components/tanstack-form'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
 import { toast } from 'sonner'
+import { z } from 'zod'
 
 import { authClient } from '~/lib/auth'
 import { rpc } from '~/lib/rpc'
 
 import { ConfirmAction } from './confirm-action'
+
+const schema = z
+  .custom<{ email: string }>()
+  .and(
+    z.object({ email: z.string().regex(/\S/u, { error: 'Enter an email.' }) })
+  )
 
 export const TeamSeats = ({
   assignableSeats,
@@ -41,14 +47,12 @@ export const TeamSeats = ({
       throwOnError: false,
     })
   )
-  const [email, setEmail] = useState('')
-
   const { mutate: assign, isPending: isAssigning } = useMutation(
     rpc.AddSeat.mutationOptions({
       meta: { event: 'team_seat_assigned' },
       onSettled: () => refetch(),
       onSuccess: ({ alreadyAssigned, emailed }) => {
-        setEmail('')
+        form.reset()
         if (alreadyAssigned) {
           toast.info('This email already has a seat')
         } else if (emailed) {
@@ -71,6 +75,11 @@ export const TeamSeats = ({
       onSettled: () => refetch(),
     })
   )
+  const form = useAppForm({
+    defaultValues: { email: '' },
+    onSubmit: ({ value }) => assign({ email: value.email.trim() }),
+    validators: { onChange: schema, onMount: schema },
+  })
 
   if (isError && !assigned) {
     return (
@@ -128,26 +137,25 @@ export const TeamSeats = ({
           title="Assign a seat"
           description="They get an email and sign in with this address."
         >
-          <form
-            className="flex items-center gap-2"
-            onSubmit={(event) => {
-              event.preventDefault()
-              assign({ email })
-            }}
-          >
-            <Input
-              required
-              type="email"
-              aria-label="Email"
-              placeholder="Email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              data-mask
-            />
-            <Button type="submit" disabled={!email.trim() || isAssigning}>
-              <LoadingContent loading={isAssigning}>Assign</LoadingContent>
-            </Button>
-          </form>
+          <Form form={form}>
+            <div className="flex items-center gap-2">
+              <form.AppField name="email">
+                {(field) => (
+                  <field.Field>
+                    <field.Input
+                      type="email"
+                      aria-label="Email"
+                      placeholder="Email"
+                      data-mask
+                    />
+                  </field.Field>
+                )}
+              </form.AppField>
+              <Button type="submit" disabled={isAssigning}>
+                <LoadingContent loading={isAssigning}>Assign</LoadingContent>
+              </Button>
+            </div>
+          </Form>
         </SettingsRow>
       )}
     </SettingsGroup>

@@ -31,17 +31,6 @@ import { ReplaceKeyDialog } from './replace-key-dialog'
 const NO_AGENTS: never[] = []
 const NO_PROVIDERS: AiProvider[] = []
 
-// WARN(contract): Agents run in the window before anything the server runs, so they stay at the top (the server refuses another order).
-const agentsFirst = (
-  ids: string[],
-  providers: readonly { id: string; kind: string }[]
-) =>
-  ids.toSorted(
-    (a, b) =>
-      Number(providers.find(({ id }) => id === a)?.kind !== 'agent') -
-      Number(providers.find(({ id }) => id === b)?.kind !== 'agent')
-  )
-
 export const ProvidersSettings = () => {
   const {
     data: aiProviders = NO_PROVIDERS,
@@ -102,6 +91,7 @@ export const ProvidersSettings = () => {
         agentsQuery.queryKey,
         await window.electron?.acp.remove(id)
       ),
+    mutationKey: ['electron', 'acp-remove'],
   })
 
   if (isLoading || (isError && aiProviders.length === 0)) {
@@ -125,8 +115,6 @@ export const ProvidersSettings = () => {
 
   const ids = aiProviders.map(({ id }) => id)
   const order = dragged ?? ids
-  const isAgent = (id?: string) =>
-    aiProviders.some((row) => row.id === id && row.kind === 'agent')
   const move = (id: string, delta: number) => {
     const from = ids.indexOf(id)
     const next = ids.filter((other) => other !== id)
@@ -174,14 +162,8 @@ export const ProvidersSettings = () => {
                   <ProviderRow
                     key={id}
                     provider={provider}
-                    isFirst={
-                      index === 0 || isAgent(order[index - 1]) !== isAgent(id)
-                    }
-                    isLast={
-                      index === order.length - 1 ||
-                      isAgent(order[index + 1]) !== isAgent(id)
-                    }
-                    isOnly={order.length === 1}
+                    isFirst={index === 0}
+                    isLast={index === order.length - 1}
                     isLocal={agents.some(
                       (agent) => agent.id === provider.agentId
                     )}
@@ -194,9 +176,8 @@ export const ProvidersSettings = () => {
                       })
                     }
                     onDragEnd={() => {
-                      const next = dragged && agentsFirst(dragged, aiProviders)
-                      if (next && next.join(',') !== ids.join(',')) {
-                        reorder.mutate({ ids: next })
+                      if (dragged && dragged.join(',') !== ids.join(',')) {
+                        reorder.mutate({ ids: dragged })
                       }
                       setDragged(null)
                     }}

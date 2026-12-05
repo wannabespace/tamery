@@ -279,7 +279,6 @@ const EnumInspector = ({
                 items={field.state.value}
                 placeholder="Value"
                 readOnly={readOnly}
-                onBlur={field.handleBlur}
                 onItemsChange={field.handleChange}
               />
               <AnimatePresence initial={false}>

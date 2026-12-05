@@ -17,7 +17,6 @@ import { toast } from 'sonner'
 
 import { authClient } from '~/lib/auth'
 import { queryClient } from '~/lib/query-client'
-import { handleError } from '~/utils/error'
 
 import { BackupCodesDialog } from './backup-codes-dialog'
 import { ConfirmAction } from './confirm-action'
@@ -36,7 +35,7 @@ export const MoreOptions = () => {
       authClient.twoFactor.generateBackupCodes({
         fetchOptions: { throw: true },
       }),
-    onError: (error) => handleError(error),
+    mutationKey: ['auth', 'regenerate-backup-codes'],
     onSuccess: () => setCodesOpen(true),
   })
 
@@ -44,7 +43,7 @@ export const MoreOptions = () => {
     meta: { event: 'two_factor_disabled' },
     mutationFn: () =>
       authClient.twoFactor.disable({ fetchOptions: { throw: true } }),
-    onError: (error) => handleError(error),
+    mutationKey: ['auth', 'disable-two-factor'],
     onSuccess: async () => {
       toast.success('2FA disabled')
       await queryClient.invalidateQueries({

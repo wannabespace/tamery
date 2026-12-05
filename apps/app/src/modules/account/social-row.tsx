@@ -44,7 +44,7 @@ export const SocialRow = ({
         provider: id,
       })
     },
-    onError: (error) => handleError(error),
+    mutationKey: ['auth', 'link-social'],
   })
 
   useEffect(() => {

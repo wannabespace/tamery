@@ -8,7 +8,6 @@ import { ConnectionIcon } from '@tamery/ui/components/icons/connection-icon'
 import { smallItemInsetClassName } from '@tamery/ui/components/item'
 import { cn } from '@tamery/ui/lib/utils'
 import { eq, useLiveQuery } from '@tanstack/react-db'
-import { useHotkey } from '@tanstack/react-hotkeys'
 import { useRef, useState } from 'react'
 
 import { useCollections } from '~/core/collections'
@@ -57,10 +56,6 @@ export const SchemaNotesSettings = () => {
 
   useShortcut('search', () => searchRef.current?.focus(), {
     enabled: searchable,
-  })
-  useHotkey('Escape', () => setSearch(''), {
-    enabled: !!search,
-    target: searchRef,
   })
 
   if (!isReady) {

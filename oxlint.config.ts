@@ -127,6 +127,12 @@ const importMetaGlob = {
   selector: "MemberExpression[object.meta.name='import'][property.name='glob']",
 }
 
+const rawForm = {
+  message:
+    'A form is `useAppForm` + the kit `Form`: a raw `<form>` skips its ⌘↩, blur and error wiring.',
+  selector: "JSXOpeningElement[name.name='form']",
+}
+
 const connectionRouteApi = {
   message:
     'Read connection and tab route context through `~/core/connection/route`.',
@@ -236,6 +242,7 @@ export default defineConfig({
           ...compilerSyntax,
           importMetaGlob,
           connectionRouteApi,
+          rawForm,
         ],
       },
     },

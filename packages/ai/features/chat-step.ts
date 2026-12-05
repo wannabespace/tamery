@@ -4,7 +4,12 @@ import { UNTRUSTED_MCP_NOTE } from '@tamery/shared/ai/mcp-servers'
 import type { AiProviderStatus } from '@tamery/shared/ai/provider'
 import type { ConnectionType } from '@tamery/shared/enums/connection-type'
 import { noop } from '@tamery/shared/utils'
-import type { DataUIPart, TelemetryOptions, ToolSet } from 'ai'
+import type {
+  DataUIPart,
+  LanguageModelMiddleware,
+  TelemetryOptions,
+  ToolSet,
+} from 'ai'
 import {
   convertToModelMessages,
   dynamicTool,
@@ -147,6 +152,53 @@ const dataPartText = (part: DataUIPart<ChatDataParts>) => {
 
 const FILE_TOKENS = 1500
 
+const PREAMBLE_PARTS = new Set(['response-metadata', 'stream-start'])
+
+/** WARN(engine): A provider silent past `firstWordMs` fails before anything reached the user, so ai-retry moves on; aborting its request rejects the call or errors its stream. */
+const failSilence: NonNullable<LanguageModelMiddleware['wrapStream']> = async ({
+  model,
+  params,
+}) => {
+  const request = new AbortController()
+  const timer = setTimeout(
+    () =>
+      request.abort(
+        Object.assign(new Error('The provider sent nothing in time.'), {
+          name: 'ProviderSilent',
+        })
+      ),
+    CHAT_LIMITS.firstWordMs
+  )
+  params.abortSignal?.addEventListener('abort', () => clearTimeout(timer), {
+    once: true,
+  })
+  try {
+    const result = await model.doStream({
+      ...params,
+      abortSignal: params.abortSignal
+        ? AbortSignal.any([params.abortSignal, request.signal])
+        : request.signal,
+    })
+    return {
+      ...result,
+      stream: result.stream.pipeThrough(
+        new TransformStream({
+          flush: () => clearTimeout(timer),
+          transform: (part, controller) => {
+            if (!PREAMBLE_PARTS.has(part.type)) {
+              clearTimeout(timer)
+            }
+            controller.enqueue(part)
+          },
+        })
+      ),
+    }
+  } catch (error) {
+    clearTimeout(timer)
+    throw error
+  }
+}
+
 // WARN(engine): A file's data URL is base64, so counting it as text would drop the whole history to fit one screenshot.
 const estimatePartTokens = (part: { type: string }) =>
   part.type === 'file'
@@ -224,7 +276,7 @@ export interface ChatStepInput {
   mcpTools?: McpChatTool[]
   messages: AppUIMessage[]
   onEnd: (message: AppUIMessage) => Effect.Effect<void>
-  onError: (error: unknown) => string
+  onError: (error: unknown, failed: FailedProvider[]) => string
   onProviderFailed: (
     provider: ChatProvider,
     error: unknown,
@@ -328,6 +380,7 @@ export const streamChatStep = async (data: ChatStepInput) => {
                   ],
                 }
           ),
+        wrapStream: failSilence,
       },
       model: chatModelFor(
         candidate.model ?? DEFAULT_CHAT_MODEL,
@@ -449,7 +502,7 @@ export const streamChatStep = async (data: ChatStepInput) => {
     },
     onEnd: ({ responseMessage }) =>
       Effect.runPromise(data.onEnd(responseMessage)),
-    onError: data.onError,
+    onError: (error) => data.onError(error, [...failedProviders.values()]),
     originalMessages: data.messages,
     stream: result.stream,
   })

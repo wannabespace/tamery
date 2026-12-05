@@ -18,7 +18,6 @@ import {
 } from '@tamery/ui/components/tooltip'
 import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
-import { toast } from 'sonner'
 
 import { queryClient } from '~/lib/query-client'
 
@@ -29,7 +28,7 @@ export const RegenerateToken = () => {
   const { mutate: regenerate } = useMutation({
     meta: { event: 'mcp_token_regenerated' },
     mutationFn: async () => await window.electron?.mcp.regenerateToken(),
-    onError: (error) => toast.error(error.message),
+    mutationKey: ['electron', 'mcp-token'],
     onSuccess: (next) => {
       queryClient.setQueryData(mcpStatusQuery.queryKey, next)
       void queryClient.invalidateQueries(mcpClientsQuery)

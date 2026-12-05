@@ -17,6 +17,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@tamery/ui/components/tooltip'
+import { usePopupValue } from '@tamery/ui/hooks/use-popup-value'
 import { useState } from 'react'
 import { useSubscription } from 'seitu/react'
 
@@ -48,10 +49,10 @@ export const DraftsActions = ({
     schema,
     table,
   })
-  const [shownSharedKeys, setShownSharedKeys] = useState(sharedKeys)
-  if (sharedKeys && sharedKeys.matched !== shownSharedKeys?.matched) {
-    setShownSharedKeys(sharedKeys)
-  }
+  const { shown: shownSharedKeys, ...sharedKeysPopup } = usePopupValue(
+    sharedKeys,
+    (keys) => keys.matched
+  )
 
   useSaveHotkey(save, isSaving)
 
@@ -96,7 +97,7 @@ export const DraftsActions = ({
           </div>
         </TooltipContent>
       </Tooltip>
-      <Tooltip shortcut={!isSaving && <ShortcutKbd shortcut="saveChanges" />}>
+      <Tooltip shortcut={<ShortcutKbd shortcut="saveChanges" />}>
         <TooltipTrigger
           render={
             <Button
@@ -129,9 +130,8 @@ export const DraftsActions = ({
         }}
       />
       <AlertDialog
-        open={!!sharedKeys}
+        {...sharedKeysPopup}
         onOpenChange={(open) => !open && sharedKeys?.cancel()}
-        onOpenChangeComplete={(open) => !open && setShownSharedKeys(null)}
       >
         {shownSharedKeys && (
           <AlertDialogContent>

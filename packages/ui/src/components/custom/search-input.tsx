@@ -10,7 +10,9 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@tamery/ui/components/tooltip'
+import { useHotkey } from '@tanstack/react-hotkeys'
 import type * as React from 'react'
+import { useRef } from 'react'
 
 import { Button } from '../button'
 
@@ -28,10 +30,12 @@ export const SearchInput = ({
     onClear: () => void
     start?: React.ReactNode
   }) => {
+  const groupRef = useRef<HTMLDivElement>(null)
   const hasValue = typeof value === 'string' ? value.length > 0 : Boolean(value)
+  useHotkey('Escape', onClear, { enabled: hasValue, target: groupRef })
 
   return (
-    <InputGroup className={className} size={size}>
+    <InputGroup ref={groupRef} className={className} size={size}>
       <InputGroupInput value={value} {...props} />
       {start && <InputGroupAddon>{start}</InputGroupAddon>}
       {(hasValue || end) && (

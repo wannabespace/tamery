@@ -26,8 +26,7 @@ import { useObjectNames } from '~/core/catalog/names'
 import { useConnectionContext } from '~/core/connection/route'
 import { ShortcutKbd } from '~/core/keyboard/shortcut-kbd'
 import { useShortcut } from '~/core/keyboard/use-shortcuts'
-import { resourceRowsQueryKey } from '~/core/queries/rows/list'
-import { resourceTableTotalQueryKey } from '~/core/queries/rows/total'
+import { resourceTableDataQueryKey } from '~/core/queries/rows/list'
 import { checkOrUpgrade } from '~/core/user/permissions'
 import { queryClient } from '~/lib/query-client'
 import { plural } from '~/utils/plural'
@@ -121,7 +120,7 @@ export const SeedPanel = ({
       { callback: () => searchRef.current?.focus(), hotkey: 'ArrowRight' },
       { callback: () => searchRef.current?.focus(), hotkey: 'Enter' },
     ],
-    { preventDefault: true, target: columnsRef }
+    { target: columnsRef }
   )
 
   const activeGenerators = Object.values(columnGenerators).filter(
@@ -157,11 +156,8 @@ export const SeedPanel = ({
       toast.success(
         `Seeded ${plural(seedsCount, names.row)} into ${schema}.${table}`
       )
-      queryClient.invalidateQueries({
-        queryKey: resourceRowsQueryKey({ connectionResource, schema, table }),
-      })
-      queryClient.invalidateQueries({
-        queryKey: resourceTableTotalQueryKey({
+      void queryClient.invalidateQueries({
+        queryKey: resourceTableDataQueryKey({
           connectionResource,
           schema,
           table,

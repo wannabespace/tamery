@@ -10,15 +10,28 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@tamery/ui/components/dialog'
-import { Input } from '@tamery/ui/components/input'
+import { Form, useAppForm } from '@tamery/ui/components/tanstack-form'
 import { useMutation } from '@tanstack/react-query'
-import { useState } from 'react'
 import { toast } from 'sonner'
+import { z } from 'zod'
 
 import type { Workspace } from '~/core/workspace/sync'
 import { rpc } from '~/lib/rpc'
 
 import { RoleSelect } from './role-select'
+
+interface Invite {
+  email: string
+  role: InvitableRole
+}
+
+const blankInvite: Invite = { email: '', role: 'editor' }
+
+const schema = z.custom<Invite>().and(
+  z.object({
+    email: z.string().regex(/\S/u, { error: 'Enter an email.' }),
+  })
+)
 
 const InviteForm = ({
   onInvited,
@@ -27,11 +40,9 @@ const InviteForm = ({
   onInvited: () => void
   workspace: Workspace
 }) => {
-  const [email, setEmail] = useState('')
-  const [role, setRole] = useState<InvitableRole>('editor')
   const invite = useMutation({
     meta: { event: 'workspace_member_invited' },
-    mutationFn: () =>
+    mutationFn: ({ email, role }: Invite) =>
       rpc.InviteWorkspaceMember.call({
         email: email.trim(),
         role,
@@ -43,52 +54,54 @@ const InviteForm = ({
       onInvited()
     },
   })
+  const form = useAppForm({
+    defaultValues: blankInvite,
+    onSubmit: ({ value }) => invite.mutate(value),
+    validators: { onChange: schema, onMount: schema },
+  })
 
   return (
-    <>
+    <Form form={form}>
       <DialogHeader>
         <DialogTitle>
           Invite to <span data-mask>{workspace.name}</span>
         </DialogTitle>
       </DialogHeader>
-      <form
-        id="invite-form"
-        className="flex gap-2"
-        onSubmit={(event) => {
-          event.preventDefault()
-          invite.mutate()
-        }}
-      >
-        <Input
-          autoFocus
-          type="email"
-          aria-label="Email"
-          placeholder="Email"
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-          data-mask
-        />
-        <RoleSelect
-          label="Role"
-          roles={INVITABLE_ROLES}
-          size="default"
-          value={role}
-          onChange={setRole}
-        />
-      </form>
+      <div className="flex gap-2">
+        <form.AppField name="email">
+          {(field) => (
+            <field.Field>
+              <field.Input
+                autoFocus
+                type="email"
+                aria-label="Email"
+                placeholder="Email"
+                data-mask
+              />
+            </field.Field>
+          )}
+        </form.AppField>
+        <form.AppField name="role">
+          {(field) => (
+            <RoleSelect
+              label="Role"
+              roles={INVITABLE_ROLES}
+              size="default"
+              value={field.state.value}
+              onChange={field.handleChange}
+            />
+          )}
+        </form.AppField>
+      </div>
       <DialogFooter>
         <DialogClose render={<Button type="button" variant="outline" />}>
           Cancel
         </DialogClose>
-        <Button
-          type="submit"
-          form="invite-form"
-          disabled={!email.trim() || invite.isPending}
-        >
+        <Button type="submit" disabled={invite.isPending}>
           <LoadingContent loading={invite.isPending}>Invite</LoadingContent>
         </Button>
       </DialogFooter>
-    </>
+    </Form>
   )
 }
 

@@ -184,10 +184,10 @@ export const CellField = ({
       : [],
     { ignoreInputs: false, target: popup }
   )
-  useShortcuts(
-    popup ? [{ callback: () => cursor.fill(), shortcut: 'applyEdit' }] : [],
-    { ignoreInputs: false, target: popup }
-  )
+  useShortcuts([{ callback: () => cursor.fill(), shortcut: 'applyEdit' }], {
+    ignoreInputs: false,
+    target: popup,
+  })
 
   const field = () => {
     if (isPickColumn(column)) {

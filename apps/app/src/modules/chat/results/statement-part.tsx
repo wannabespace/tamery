@@ -23,14 +23,13 @@ import { StatementCard, summarize } from './statement-card'
 
 const usePartSource = (connectionId: string | undefined): StatementSource => {
   const { connectionsCollection } = useCollections()
-  const { data: connection } = useLiveQuery(
-    (q) =>
+  const { data: connection } = useLiveQuery({
+    query: (q) =>
       q
         .from({ row: connectionsCollection })
         .where(({ row }) => eq(row.id, connectionId))
         .findOne(),
-    [connectionId]
-  )
+  })
   return connection ? { connection, kind: 'connection' } : { kind: 'missing' }
 }
 
@@ -38,14 +37,13 @@ const usePartTarget = <T extends ChatTools['query']['input']>(
   input: T | undefined
 ) => {
   const { connectionStringsCollection } = useCollections()
-  const { data: connectionString } = useLiveQuery(
-    (q) =>
+  const { data: connectionString } = useLiveQuery({
+    query: (q) =>
       q
         .from({ row: connectionStringsCollection })
         .where(({ row }) => eq(row.connectionId, input?.connectionId))
         .findOne(),
-    [input?.connectionId]
-  )
+  })
   return (
     input && {
       ...input,

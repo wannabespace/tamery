@@ -23,7 +23,7 @@ const CHIP =
 
 const CHIP_ACTION = cn(
   CHIP,
-  'hover:bg-background/60 focus-visible:bg-background/60 data-popup-open:bg-background/60 cursor-default outline-none'
+  'hover:bg-background/60 focus-visible:bg-background/60 data-popup-open:bg-background/60 outline-none'
 )
 
 interface Mention {
@@ -39,8 +39,8 @@ const ConnectionChip = ({
   connection: ChatDataParts['connection']
 }) => {
   const { connectionsResourcesCollection } = useCollections()
-  const { data: resource } = useLiveQuery(
-    (q) =>
+  const { data: resource } = useLiveQuery({
+    query: (q) =>
       q
         .from({ row: connectionsResourcesCollection })
         .where(({ row }) =>
@@ -52,8 +52,7 @@ const ConnectionChip = ({
           )
         )
         .findOne(),
-    [connection.connectionId, connection.resource]
-  )
+  })
   if (!resource) {
     return <span className={CHIP}>{children}</span>
   }
@@ -79,14 +78,13 @@ const ChatChip = ({
   chatId: string
 }) => {
   const { chatsCollection } = useCollections()
-  const { data: chat } = useLiveQuery(
-    (q) =>
+  const { data: chat } = useLiveQuery({
+    query: (q) =>
       q
         .from({ row: chatsCollection })
         .where(({ row }) => eq(row.id, chatId))
         .findOne(),
-    [chatId]
-  )
+  })
   if (!chat) {
     return <span className={CHIP}>{children}</span>
   }

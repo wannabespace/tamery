@@ -28,7 +28,7 @@ const LastOpenedResource = ({
   return (
     <div className="group hover:bg-foreground/5 has-[[data-row-link]:focus-visible]:bg-foreground/10 flex h-7 items-center gap-1 rounded-lg pr-1 pl-2 text-sm">
       <Link
-        className="text-foreground hover:text-foreground flex min-w-0 flex-1 cursor-default items-center gap-2.5 outline-hidden"
+        className="text-foreground hover:text-foreground flex min-w-0 flex-1 items-center gap-2.5 outline-hidden"
         preload={false}
         data-row-link
         {...params}

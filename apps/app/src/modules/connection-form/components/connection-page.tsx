@@ -50,8 +50,6 @@ const REVEAL: Variants = {
   initial: { opacity: 0, y: 8 },
 }
 
-const FORM_ID = 'connection-form'
-
 const focusField = (id: string) =>
   document.querySelector<HTMLElement>(`#${CSS.escape(id)}`)?.focus()
 
@@ -69,7 +67,6 @@ export const ConnectionPage = ({
   }>()
   const [stage, setStage] = useState<'agent' | 'form'>('form')
   const pageRef = useRef<HTMLDivElement>(null)
-  const formRef = useRef<HTMLFormElement>(null)
   const back = () => {
     if (stage === 'agent') {
       setStage('form')
@@ -92,9 +89,6 @@ export const ConnectionPage = ({
     onSubmit: () => save(form, filled?.origin),
     unfilledSecrets: policy.unfilledSecrets,
   })
-  // WARN(engine): Through the form element, not `form.handleSubmit()`: only then does the kit Form focus the first invalid field.
-  const submit = () => formRef.current?.requestSubmit()
-
   // WARN(race): Before usePasteConnection, so a pasted link's focus on its first missing field runs after this.
   useEffect(() => {
     if (policy.firstField) {
@@ -145,11 +139,6 @@ export const ConnectionPage = ({
     void runTest(form.state.values)
   }
 
-  useShortcut('submit', submit, {
-    enabled: stage === 'form' && !submitting,
-    requireReset: true,
-    target: pageRef,
-  })
   useShortcut(
     'stepBack',
     () => {
@@ -167,135 +156,134 @@ export const ConnectionPage = ({
   )
 
   return (
-    <div
-      ref={pageRef}
-      tabIndex={-1}
-      className="relative flex h-full min-h-0 flex-col outline-none"
-    >
-      <DropOverlay shown={dragging} />
-      {policy.guardsUnsaved && (
-        <NavigationGuard
-          title="Discard changes?"
-          description="Your edits aren’t saved."
-          cancel="Keep editing"
-          confirm="Discard"
-          shouldBlock={() => !form.state.isDefaultValue}
-          onConfirm={() => posthog.capture('unsaved_changes_discarded')}
+    <Form form={form}>
+      <div
+        ref={pageRef}
+        tabIndex={-1}
+        className="relative flex h-full min-h-0 flex-col outline-none"
+      >
+        <DropOverlay shown={dragging} />
+        {policy.guardsUnsaved && (
+          <NavigationGuard
+            title="Discard changes?"
+            description="Your edits aren’t saved."
+            cancel="Keep editing"
+            confirm="Discard"
+            shouldBlock={() => !form.state.isDefaultValue}
+            onConfirm={() => posthog.capture('unsaved_changes_discarded')}
+          />
+        )}
+        <IconButton
+          variant="ghost-faint"
+          size="icon-sm"
+          icon={ArrowLeft01Icon}
+          label="Back"
+          shortcut={<ShortcutKbd shortcut="stepBack" />}
+          side="right"
+          className="absolute top-4 left-4 z-20"
+          onClick={back}
         />
-      )}
-      <IconButton
-        variant="ghost-faint"
-        size="icon-sm"
-        icon={ArrowLeft01Icon}
-        label="Back"
-        shortcut={<ShortcutKbd shortcut="stepBack" />}
-        side="right"
-        className="absolute top-4 left-4 z-20"
-        onClick={back}
-      />
-      <ScrollArea className="min-h-0 flex-1">
-        <Form
-          ref={formRef}
-          id={FORM_ID}
-          form={form}
-          className="flex min-h-full flex-col"
-        >
-          {stage === 'form' ? (
-            <motion.div
-              key="form"
-              className="py-16"
-              variants={{
-                animate: { transition: { delayChildren: stagger(0.04) } },
-              }}
-              initial="initial"
-              animate="animate"
-            >
-              <PageColumns
-                aside={
-                  <PasteHero
-                    flash={flash}
-                    mode={mode}
-                    pasteable={policy.pasteable}
-                    onClipboard={readClipboard}
-                    onLocalDatabase={pickLocalDatabase}
-                    onAgent={() => {
-                      posthog.capture('connection_agent_opened')
-                      setStage('agent')
-                      pageRef.current?.focus()
-                    }}
-                  />
-                }
+        <ScrollArea className="min-h-0 flex-1">
+          <div className="flex min-h-full flex-col">
+            {stage === 'form' ? (
+              <motion.div
+                key="form"
+                className="py-16"
+                variants={{
+                  animate: { transition: { delayChildren: stagger(0.04) } },
+                }}
+                initial="initial"
+                animate="animate"
               >
-                <motion.div className="flex flex-col gap-5" variants={REVEAL}>
-                  <ConnectionFields
-                    form={form}
-                    locked={policy.locked}
-                    values={values}
-                  />
-                  {filled && (
-                    <PasteNotes
-                      fixes={filled.fixes}
+                <PageColumns
+                  aside={
+                    <PasteHero
+                      flash={flash}
+                      mode={mode}
+                      pasteable={policy.pasteable}
+                      onClipboard={readClipboard}
+                      onLocalDatabase={pickLocalDatabase}
+                      onAgent={() => {
+                        posthog.capture('connection_agent_opened')
+                        setStage('agent')
+                        pageRef.current?.focus()
+                      }}
+                    />
+                  }
+                >
+                  <motion.div className="flex flex-col gap-5" variants={REVEAL}>
+                    <ConnectionFields
                       form={form}
-                      passwordWithheldBy={passwordWithheldBy}
+                      locked={policy.locked}
+                      values={values}
+                    />
+                    {filled && (
+                      <PasteNotes
+                        fixes={filled.fixes}
+                        form={form}
+                        passwordWithheldBy={passwordWithheldBy}
+                      />
+                    )}
+                  </motion.div>
+                  {engineFields.sshTunnel && (
+                    <motion.div
+                      className="flex flex-col gap-5"
+                      variants={REVEAL}
+                    >
+                      <SshFields form={form} locked={policy.locked} />
+                    </motion.div>
+                  )}
+                  {policy.showsMeta && (
+                    <motion.div variants={REVEAL}>
+                      <FieldGroup variant="card">
+                        <NameField form={form} />
+                        <LabelField form={form} />
+                        <ColorField form={form} />
+                        {mode.kind === 'create' && <SyncField form={form} />}
+                        <RunsOnField form={form} />
+                      </FieldGroup>
+                    </motion.div>
+                  )}
+                  {testStatus === 'error' && testError && (
+                    <TestAlert
+                      key={testError.message}
+                      error={testError}
+                      parts={getParts(values)}
+                      engineFields={engineFields}
+                      onAsk={focusPage}
+                      onFix={applyFix}
+                      onFocus={(field) => {
+                        posthog.capture('connection_fix_focused', { field })
+                        focusField(field)
+                      }}
                     />
                   )}
-                </motion.div>
-                {engineFields.sshTunnel && (
-                  <motion.div className="flex flex-col gap-5" variants={REVEAL}>
-                    <SshFields form={form} locked={policy.locked} />
-                  </motion.div>
-                )}
-                {policy.showsMeta && (
-                  <motion.div variants={REVEAL}>
-                    <FieldGroup variant="card">
-                      <NameField form={form} />
-                      <LabelField form={form} />
-                      <ColorField form={form} />
-                      {mode.kind === 'create' && <SyncField form={form} />}
-                      <RunsOnField form={form} />
-                    </FieldGroup>
-                  </motion.div>
-                )}
-                {testStatus === 'error' && testError && (
-                  <TestAlert
-                    key={testError.message}
-                    error={testError}
-                    parts={getParts(values)}
-                    engineFields={engineFields}
-                    onAsk={focusPage}
-                    onFix={applyFix}
-                    onFocus={(field) => {
-                      posthog.capture('connection_fix_focused', { field })
-                      focusField(field)
-                    }}
-                  />
-                )}
-              </PageColumns>
-            </motion.div>
-          ) : (
-            <motion.div
-              key="agent"
-              className="mx-auto my-auto w-full max-w-xl px-6 py-16"
-              variants={REVEAL}
-              initial="initial"
-              animate="animate"
-            >
-              <AgentPanel />
-            </motion.div>
-          )}
-        </Form>
-      </ScrollArea>
-      {stage === 'form' && (
-        <FormFooter
-          canTest={canSend}
-          editing={mode.kind === 'edit'}
-          formId={FORM_ID}
-          reason={values[engineFields.field].trim() ? reason : null}
-          submitting={submitting}
-          testStatus={testStatus}
-          onTest={() => runTest(values)}
-        />
-      )}
-    </div>
+                </PageColumns>
+              </motion.div>
+            ) : (
+              <motion.div
+                key="agent"
+                className="mx-auto my-auto w-full max-w-xl px-6 py-16"
+                variants={REVEAL}
+                initial="initial"
+                animate="animate"
+              >
+                <AgentPanel />
+              </motion.div>
+            )}
+          </div>
+        </ScrollArea>
+        {stage === 'form' && (
+          <FormFooter
+            canTest={canSend}
+            editing={mode.kind === 'edit'}
+            reason={values[engineFields.field].trim() ? reason : null}
+            submitting={submitting}
+            testStatus={testStatus}
+            onTest={() => runTest(values)}
+          />
+        )}
+      </div>
+    </Form>
   )
 }

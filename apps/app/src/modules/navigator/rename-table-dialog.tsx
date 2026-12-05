@@ -5,13 +5,13 @@ import { toast } from 'sonner'
 
 import type { TableType } from '~/core/catalog/table-type'
 import { getTableTypeLabel } from '~/core/catalog/table-type'
+import { refreshCatalog } from '~/core/connection/refresh-after-run'
 import { useConnectionContext } from '~/core/connection/route'
 import { resourceTablesAndSchemasQueryOptions } from '~/core/queries/tables/list'
 import { renameTableQuery } from '~/core/queries/tables/rename'
 import type { TableDialogRequest } from '~/core/table/table-dialog'
 import { TableDialog } from '~/core/table/table-dialog'
 import { tableTabId } from '~/core/tabs/ids'
-import { queryClient } from '~/lib/query-client'
 import { runtime } from '~/lib/runtime'
 
 import { pinnedTable } from './pinned-tables'
@@ -61,9 +61,7 @@ export const RenameTableDialog = ({ ref }: RenameTableDialogProps) => {
       toast.success(`${label} "${table}" successfully renamed to "${newTable}"`)
       setRequest(null)
 
-      await queryClient.invalidateQueries({
-        queryKey: ['connection-resource', connectionResource.id],
-      })
+      await refreshCatalog(connectionResource)
       pinnedTable.rename(connectionResource.id, schema, table, newTable)
 
       if (activeTabId === tableTabId(schema, table)) {

@@ -73,21 +73,27 @@ export const resourceRowsQuery = memoize(
   }
 )
 
-export const resourceRowsQueryKey = ({
-  connectionResource,
-  schema,
-  table,
-}: {
+export interface TableDataTarget {
   connectionResource: ConnectionResource
   schema: string
   table: string
-}) => [
+}
+
+export const resourceTableDataQueryKey = ({
+  connectionResource,
+  schema,
+  table,
+}: TableDataTarget) => [
   'connection-resource',
   connectionResource.id,
   'schema',
   schema,
   'table',
   table,
+]
+
+export const resourceRowsQueryKey = (target: TableDataTarget) => [
+  ...resourceTableDataQueryKey(target),
   'rows',
 ]
 

@@ -9,17 +9,22 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@tamery/ui/components/dialog'
-import { Field, FieldLabel } from '@tamery/ui/components/field'
-import { Input } from '@tamery/ui/components/input'
+import { Form, useAppForm } from '@tamery/ui/components/tanstack-form'
 import { useMutation } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import { useState } from 'react'
 import { toast } from 'sonner'
+import { z } from 'zod'
 
 import { createWorkspace } from '~/core/workspace/create'
 import type { Workspace } from '~/core/workspace/sync'
 import { rpc } from '~/lib/rpc'
 import { runtime } from '~/lib/runtime'
+
+const schema = z.custom<{ name: string }>().and(
+  z.object({
+    name: z.string().regex(/\S/u, { error: 'Give the workspace a name.' }),
+  })
+)
 
 const WorkspaceNameForm = ({
   workspace,
@@ -29,18 +34,13 @@ const WorkspaceNameForm = ({
   onClose: VoidFunction
 }) => {
   const navigate = useNavigate()
-  const [name, setName] = useState(workspace?.name ?? '')
-  const trimmedName = name.trim()
 
   const { mutate, isPending: loading } = useMutation({
     meta: { event: workspace ? 'workspace_renamed' : 'workspace_created' },
-    mutationFn: async () => {
+    mutationFn: async (name: string) => {
       await (workspace
-        ? rpc.RenameWorkspace.call({
-            name: trimmedName,
-            workspaceId: workspace.id,
-          })
-        : runtime.runPromise(createWorkspace(trimmedName)))
+        ? rpc.RenameWorkspace.call({ name, workspaceId: workspace.id })
+        : runtime.runPromise(createWorkspace(name)))
     },
     mutationKey: rpc.RenameWorkspace.key(),
     onSuccess: async () => {
@@ -50,19 +50,16 @@ const WorkspaceNameForm = ({
         await navigate({ to: '/' })
       }
     },
-    onError: (err: Error) => {
-      console.error(err)
-      toast.error(err.message || 'Failed to save. Please try again later.')
-    },
   })
 
-  const handleSubmit = (e: React.SubmitEvent) => {
-    e.preventDefault()
-    mutate()
-  }
+  const form = useAppForm({
+    defaultValues: { name: workspace?.name ?? '' },
+    onSubmit: ({ value }) => mutate(value.name.trim()),
+    validators: { onChange: schema, onMount: schema },
+  })
 
   return (
-    <>
+    <Form form={form}>
       <DialogHeader>
         <DialogTitle>
           {workspace ? 'Rename workspace' : 'Create workspace'}
@@ -73,34 +70,31 @@ const WorkspaceNameForm = ({
             : 'Workspaces keep your connections organized in separate groups.'}
         </DialogDescription>
       </DialogHeader>
-      <form id="workspace-name-form" onSubmit={handleSubmit}>
-        <Field>
-          <FieldLabel htmlFor="workspace-name">Name</FieldLabel>
-          <Input
-            id="workspace-name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            autoFocus
-            placeholder="My workspace"
-            data-mask
-          />
-        </Field>
-      </form>
+      <form.AppField name="name">
+        {(field) => (
+          <field.Field>
+            <field.Label>Name</field.Label>
+            <field.Input autoFocus placeholder="My workspace" data-mask />
+          </field.Field>
+        )}
+      </form.AppField>
       <DialogFooter>
         <DialogClose render={<Button type="button" variant="outline" />}>
           Cancel
         </DialogClose>
-        <Button
-          type="submit"
-          form="workspace-name-form"
-          disabled={loading || !trimmedName || trimmedName === workspace?.name}
+        <form.Subscribe
+          selector={(state) => state.values.name.trim() !== workspace?.name}
         >
-          <LoadingContent loading={loading}>
-            {workspace ? 'Rename' : 'Create'}
-          </LoadingContent>
-        </Button>
+          {(changed) => (
+            <Button type="submit" disabled={loading || !changed}>
+              <LoadingContent loading={loading}>
+                {workspace ? 'Rename' : 'Create'}
+              </LoadingContent>
+            </Button>
+          )}
+        </form.Subscribe>
       </DialogFooter>
-    </>
+    </Form>
   )
 }
 

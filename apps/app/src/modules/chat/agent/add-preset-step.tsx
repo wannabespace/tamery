@@ -38,8 +38,8 @@ export const AddPresetStep = ({
       <DialogHeader>
         <DialogTitle>Add {preset.name}</DialogTitle>
         <DialogDescription>
-          Tamery starts {preset.name} on this computer when you chat with it,
-          with access to your files and credentials. It stays on this computer.
+          {preset.name} answers on your own plan, so it spends no AI credits. It
+          runs only on this computer, with your access to files and keys.
         </DialogDescription>
       </DialogHeader>
       {error && (

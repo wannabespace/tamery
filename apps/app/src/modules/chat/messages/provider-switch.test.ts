@@ -59,9 +59,9 @@ test('a fallback names the provider that took over and why each before it failed
           { ...claudeCode, status: 'limited' },
           { id: 'codex', kind: 'agent', name: 'Codex', status: 'invalid' },
           {
-            id: 'anthropic',
-            kind: 'anthropic',
-            name: 'Anthropic',
+            id: 'claude',
+            kind: 'claude',
+            name: 'Claude',
             status: 'invalid',
           },
           {
@@ -88,7 +88,7 @@ test('a fallback names the provider that took over and why each before it failed
           { name: 'Codex' },
           ' isn’t signed in',
           ', ',
-          { name: 'Anthropic' },
+          { name: 'Claude' },
           ' key stopped working',
           ', ',
           { name: 'Custom endpoint' },

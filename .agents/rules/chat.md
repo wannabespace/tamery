@@ -50,7 +50,7 @@
 
 ## AI providers
 
-- One ordered `ai_providers` list per user decides who pays the chat and its features. Tamery credits are a row, stored last and on at the first read. `reorder` keeps agents first. A turned-on provider other than Tamery opens the chat (Permix).
+- One ordered `ai_providers` list per user decides who pays the chat and features. Tamery credits are a row, stored last and on at first read. Agents run only above every enabled, status-free provider of the pick. Any enabled non-Tamery provider opens the chat (Permix).
 - The chat falls back through `createRetryableModel` once per candidate (Auto adds `CHAT_FALLBACKS` on Tamery and OpenRouter), each at its own effort; every other feature goes through `AiPayer.answer`. Tamery takes a paid slot when its attempt comes, first or fallback, never waits. An endpoint gets no effort (strict servers refuse it). `recordStatus` never overwrites a newer status; a request error or a stop records nothing.
 - Agents run in the window only. A failure before the first chunk passes the turn on (`fellBackFrom`) unless pinned; after it the error stands, so one answer never mixes providers. `attachStream` never restarts a question an agent took.
 - A key runs the chat and its features only (`ai.chat.use`); every other AI feature runs on Tamery under the plan, diagnosis free. Only `aiPermissionsMiddleware` reads keys. Keyed calls (`ownKey`) never count toward Pro's budget or credits. Buying credits stays Pro.

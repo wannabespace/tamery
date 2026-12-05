@@ -199,7 +199,6 @@ export const ChatList = () => {
     activeId,
     nodes: shown,
     onBack: () => getNavigatorStore(connectionResource.id).set('tables'),
-    onClear: () => setSearch(''),
     search,
   })
 

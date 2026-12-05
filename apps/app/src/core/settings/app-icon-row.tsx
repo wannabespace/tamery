@@ -11,7 +11,6 @@ import {
 import { isMac } from '@tamery/ui/lib/os'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useEffect } from 'react'
-import { toast } from 'sonner'
 
 import { queryClient } from '~/lib/query-client'
 
@@ -40,7 +39,7 @@ export const AppIconRow = () => {
     meta: { event: 'app_icon_changed' },
     mutationFn: async (next: AppIcon) =>
       await window.electron?.appIcon.set(next),
-    onError: (error) => toast.error(error.message),
+    mutationKey: ['electron', 'app-icon'],
     onSuccess: (_, next) => queryClient.setQueryData(APP_ICON_QUERY_KEY, next),
   })
 

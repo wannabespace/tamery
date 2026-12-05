@@ -12,7 +12,6 @@ import {
 } from '@tamery/ui/components/tooltip'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { formatDistanceStrict } from 'date-fns'
-import { toast } from 'sonner'
 
 import { queryClient } from '~/lib/query-client'
 
@@ -25,7 +24,7 @@ export const ConnectedClients = () => {
     meta: { event: 'mcp_client_removed' },
     mutationFn: async (name: string) =>
       await window.electron?.mcp.forgetClient(name),
-    onError: (error) => toast.error(error.message),
+    mutationKey: ['electron', 'mcp-client'],
     onSuccess: (next) =>
       queryClient.setQueryData(mcpClientsQuery.queryKey, next),
   })

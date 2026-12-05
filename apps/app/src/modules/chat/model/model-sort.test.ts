@@ -9,7 +9,7 @@ const model = (
     cheap = false,
     created = null,
     price = null,
-    provider = 'Anthropic',
+    provider = 'Claude',
     tier = 'balanced',
   }: Partial<Omit<Parameters<typeof modelGroups>[0][number], 'id'>> = {}
 ) => ({ capability, cheap, created, id, price, provider, tier })
@@ -47,7 +47,7 @@ const order = (sort: Parameters<typeof modelGroups>[1]) =>
 it('puts low cost first, then each company in list order', () => {
   expect(order('company')).toEqual([
     ['cheap', ['flash']],
-    ['Anthropic', ['opus', 'haiku']],
+    ['Claude', ['opus', 'haiku']],
     ['OpenAI', ['sol', 'terra']],
   ])
 })

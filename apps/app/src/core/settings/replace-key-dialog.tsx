@@ -1,5 +1,5 @@
 import { Dialog, DialogContent } from '@tamery/ui/components/dialog'
-import { useState } from 'react'
+import { usePopupValue } from '@tamery/ui/hooks/use-popup-value'
 
 import type { KeyKind } from './ai-key-form'
 import { AiKeyForm } from './ai-key-form'
@@ -17,17 +17,10 @@ export const ReplaceKeyDialog = ({
   onClose: () => void
   replacing: Replacing | null
 }) => {
-  const [shown, setShown] = useState<Replacing | null>(null)
-  if (replacing && replacing !== shown) {
-    setShown(replacing)
-  }
+  const { shown, ...popup } = usePopupValue(replacing)
 
   return (
-    <Dialog
-      open={!!replacing}
-      onOpenChange={(open) => !open && onClose()}
-      onOpenChangeComplete={(open) => !open && setShown(null)}
-    >
+    <Dialog {...popup} onOpenChange={(open) => !open && onClose()}>
       {shown && (
         <DialogContent>
           <AiKeyForm

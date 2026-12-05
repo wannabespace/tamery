@@ -6,15 +6,14 @@ import { useCollections } from '~/core/collections'
 export const useOpenConnectionId = () => {
   const { resourceId } = useParams({ strict: false })
   const { connectionsResourcesCollection } = useCollections()
-  const { data: resource } = useLiveQuery(
-    (q) =>
+  const { data: resource } = useLiveQuery({
+    query: (q) =>
       resourceId
         ? q
             .from({ r: connectionsResourcesCollection })
             .where(({ r }) => eq(r.id, resourceId))
             .findOne()
         : null,
-    [resourceId]
-  )
+  })
   return resource?.connectionId ?? null
 }

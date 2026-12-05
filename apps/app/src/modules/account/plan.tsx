@@ -32,7 +32,6 @@ import {
   subscriptionsQueryOptions,
   useSubscription,
 } from '~/core/user/use-subscription'
-import { posthog } from '~/lib/posthog'
 import { rpc } from '~/lib/rpc'
 
 import { openStripe, stripeReturnUrl } from './stripe'
@@ -90,6 +89,10 @@ export const Plan = () => {
   const { data: subscriptions } = useQuery(subscriptionsQueryOptions)
   const [isYearly, setIsYearly] = useState(false)
   const upgrade = useMutation({
+    meta: {
+      event: 'subscription_checkout_started',
+      properties: (plan: SubscriptionPlan) => ({ plan }),
+    },
     mutationFn: (plan: SubscriptionPlan) =>
       rpc.UpgradeSubscription.call({
         cancelUrl: stripeReturnUrl('account'),
@@ -98,24 +101,19 @@ export const Plan = () => {
         successUrl: stripeReturnUrl('account'),
       }),
     mutationKey: rpc.UpgradeSubscription.key(),
-    onSettled: (_data, error, plan) => {
-      posthog.capture('subscription_checkout_started', {
-        plan,
-        success: !error,
-      })
-    },
     onSuccess: openStripe,
   })
   const portal = useMutation({
+    meta: {
+      event: 'billing_portal_opened',
+      properties: (intent: string) => ({ intent }),
+    },
     mutationFn: (intent: 'change_seats' | 'manage' | 'switch_to_team') =>
       rpc.OpenBillingPortal.call({
         changePlan: intent !== 'manage',
         returnUrl: stripeReturnUrl('account'),
       }),
     mutationKey: rpc.OpenBillingPortal.key(),
-    onSettled: (_data, error, intent) => {
-      posthog.capture('billing_portal_opened', { intent, success: !error })
-    },
     onSuccess: openStripe,
   })
   const openingIntent = (portal.isPending && portal.variables) || null

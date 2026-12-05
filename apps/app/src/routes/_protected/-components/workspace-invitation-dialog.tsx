@@ -9,9 +9,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@tamery/ui/components/dialog'
+import { usePopupValue } from '@tamery/ui/hooks/use-popup-value'
 import { useMutation } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import { useState } from 'react'
 import { useSubscription } from 'seitu/react'
 import { toast } from 'sonner'
 
@@ -34,10 +34,7 @@ export const WorkspaceInvitationDialog = () => {
   const navigate = useNavigate()
   const openedId = useSubscription(openedInvitationId)
   const invitation = useInvitations().find(({ id }) => id === openedId) ?? null
-  const [shown, setShown] = useState(invitation)
-  if (invitation && invitation !== shown) {
-    setShown(invitation)
-  }
+  const { shown, ...popup } = usePopupValue(invitation)
 
   const accept = useMutation({
     meta: { event: 'workspace_invitation_accepted' },
@@ -60,9 +57,8 @@ export const WorkspaceInvitationDialog = () => {
 
   return (
     <Dialog
-      open={!!invitation}
+      {...popup}
       onOpenChange={(open) => !open && openedInvitationId.set(null)}
-      onOpenChangeComplete={(open) => !open && setShown(null)}
     >
       {shown && (
         <DialogContent>

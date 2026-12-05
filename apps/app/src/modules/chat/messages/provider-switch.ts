@@ -1,25 +1,5 @@
-import type {
-  AppMessageMetadata,
-  AppUIMessage,
-  FailedProvider,
-} from '@tamery/ai/message'
-
-const failure = ({ kind, status }: FailedProvider) => {
-  switch (status) {
-    case 'invalid': {
-      return kind === 'agent' ? 'isn’t signed in' : 'key stopped working'
-    }
-    case 'limited': {
-      return 'hit its limit'
-    }
-    case 'unavailable': {
-      return 'didn’t answer'
-    }
-    default: {
-      return 'couldn’t answer'
-    }
-  }
-}
+import type { AppMessageMetadata, AppUIMessage } from '@tamery/ai/message'
+import { failureReason } from '@tamery/ai/message'
 
 export type SwitchText = (string | { name: string })[]
 
@@ -40,7 +20,7 @@ export const getProviderSwitches = (messages: AppUIMessage[]) => {
         ...failed.flatMap((entry, index) => [
           ...(index > 0 ? [', '] : []),
           { name: entry.name },
-          ` ${failure(entry)}`,
+          ` ${failureReason(entry)}`,
         ]),
       ])
     } else if (previous && previous.id !== provider.id) {

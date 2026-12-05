@@ -184,38 +184,30 @@ export const DefinitionsPage = <T extends { name: string }>({
         hotkey: 'Enter',
       },
       {
-        callback: () => {
-          if (search) {
-            setSearch('')
-            return
-          }
-          searchRef.current?.blur()
-        },
+        callback: () => searchRef.current?.blur(),
         hotkey: 'Escape',
+        options: { enabled: !overlayOpen && !search },
       },
     ],
-    { enabled: !overlayOpen, preventDefault: true, target: searchRef }
+    { enabled: !overlayOpen, target: searchRef }
   )
 
-  useShortcuts(
-    [
-      {
-        callback: () => inspector.open(null),
-        options: { enabled: !overlayOpen && canCreate },
-        shortcut: 'addItem',
+  useShortcuts([
+    {
+      callback: () => inspector.open(null),
+      options: { enabled: !overlayOpen && canCreate },
+      shortcut: 'addItem',
+    },
+    {
+      callback: () => {
+        if (canDrop(highlightedItem)) {
+          requestDrop(highlightedItem)
+        }
       },
-      {
-        callback: () => {
-          if (canDrop(highlightedItem)) {
-            requestDrop(highlightedItem)
-          }
-        },
-        options: { enabled: !overlayOpen && canDrop(highlightedItem) },
-        shortcut: 'dropItem',
-      },
-    ],
-    { preventDefault: true }
-  )
+      options: { enabled: !overlayOpen && canDrop(highlightedItem) },
+      shortcut: 'dropItem',
+    },
+  ])
 
   const rowMenuItems = (item: T): AppMenuNode[] => [
     {
@@ -244,11 +236,7 @@ export const DefinitionsPage = <T extends { name: string }>({
   ]
 
   const addButton = (
-    <Tooltip
-      shortcut={
-        canCreate && window.electron && <ShortcutKbd shortcut="addItem" />
-      }
-    >
+    <Tooltip shortcut={<ShortcutKbd shortcut="addItem" />}>
       <TooltipTrigger
         render={
           <Button

@@ -27,8 +27,6 @@ import { rpc } from '~/lib/rpc'
 import { formatDollars } from './format-dollars'
 import { openStripe, stripeReturnUrl } from './stripe'
 
-const FORM_ID = 'add-credits-form'
-
 const defaultValues: { amount: number | null } = {
   amount: CREDIT_TOP_UP.amounts[1],
 }
@@ -80,15 +78,15 @@ export const AddCreditsDialog = ({
         Add credits
       </DialogTrigger>
       <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Add credits</DialogTitle>
-          <DialogDescription>
-            Credits pay for AI once the month&apos;s included amount is used, at
-            what the model costs us. Each top-up adds a{' '}
-            {CREDIT_TOP_UP.fee * 100}% fee. Credits never expire.
-          </DialogDescription>
-        </DialogHeader>
-        <Form id={FORM_ID} form={form}>
+        <Form form={form}>
+          <DialogHeader>
+            <DialogTitle>Add credits</DialogTitle>
+            <DialogDescription>
+              Credits pay for AI once the month&apos;s included amount is used,
+              at what the model costs us. Each top-up adds a{' '}
+              {CREDIT_TOP_UP.fee * 100}% fee. Credits never expire.
+            </DialogDescription>
+          </DialogHeader>
           <form.AppField name="amount">
             {(field) => (
               <div className="flex flex-col gap-4">
@@ -117,30 +115,30 @@ export const AddCreditsDialog = ({
                     onValueChange={field.handleChange}
                   >
                     <NumberFieldGroup>
-                      <NumberFieldInput onBlur={field.handleBlur} />
+                      <NumberFieldInput />
                     </NumberFieldGroup>
                   </NumberField>
                 </field.Field>
               </div>
             )}
           </form.AppField>
+          <DialogFooter>
+            <DialogClose render={<Button type="button" variant="outline" />}>
+              Cancel
+            </DialogClose>
+            <form.Subscribe selector={(state) => state.values.amount}>
+              {(amount) => (
+                <Button type="submit" disabled={isPending}>
+                  <LoadingContent loading={isPending}>
+                    {schema.safeParse({ amount }).success && amount !== null
+                      ? `Pay ${formatDollars(topUpChargeCents(amount) / 100)}`
+                      : 'Pay'}
+                  </LoadingContent>
+                </Button>
+              )}
+            </form.Subscribe>
+          </DialogFooter>
         </Form>
-        <DialogFooter>
-          <DialogClose render={<Button type="button" variant="outline" />}>
-            Cancel
-          </DialogClose>
-          <form.Subscribe selector={(state) => state.values.amount}>
-            {(amount) => (
-              <Button type="submit" form={FORM_ID} disabled={isPending}>
-                <LoadingContent loading={isPending}>
-                  {schema.safeParse({ amount }).success && amount !== null
-                    ? `Pay ${formatDollars(topUpChargeCents(amount) / 100)}`
-                    : 'Pay'}
-                </LoadingContent>
-              </Button>
-            )}
-          </form.Subscribe>
-        </DialogFooter>
       </DialogContent>
     </Dialog>
   )

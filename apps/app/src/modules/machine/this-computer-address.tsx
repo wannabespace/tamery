@@ -1,9 +1,8 @@
 import { Button } from '@tamery/ui/components/button'
 import { LoadingContent } from '@tamery/ui/components/custom/loading-content'
 import { SettingsRow } from '@tamery/ui/components/custom/settings-group'
-import { Input } from '@tamery/ui/components/input'
+import { Form, useAppForm } from '@tamery/ui/components/tanstack-form'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
 
 import { machine } from '~/core/runtime/machine/machine'
 import { thisMachineQuery } from '~/core/runtime/machine/pairing'
@@ -11,42 +10,40 @@ import { bearerToken } from '~/lib/auth'
 
 import { MachineAddressDocs } from './machine-address-docs'
 
+interface AddressDraft {
+  text: string
+  token: string | null
+}
+
 // WARN(contract): A draft saves only while the session that started it is still the signed-in one.
 export const ThisComputerAddress = () => {
   const { data: status } = useQuery(thisMachineQuery)
-  const [draft, setDraft] = useState<{
-    text: string
-    token: string | null
-  } | null>(null)
-  const [shown, setShown] = useState(status)
+  const saved = status?.publicUrl ?? ''
   const { error, isPending, mutate } = useMutation({
     meta: { event: 'machine_address_saved' },
-    mutationFn: ({ text, token }: { text: string; token: string | null }) =>
+    mutationFn: ({ text, token }: AddressDraft) =>
       machine.saveThisComputerAddress({
         draftToken: token,
         publicUrl: text.trim() || null,
       }),
   })
 
-  if (status !== shown) {
-    setShown(status)
-    setDraft(null)
-  }
+  const blank: AddressDraft = { text: saved, token: null }
+  const form = useAppForm({
+    defaultValues: blank,
+    onSubmit: ({ formApi, value }) => {
+      mutate(value)
+      formApi.reset()
+    },
+  })
 
   if (status?.status !== 'on' && !status?.publicUrl) {
     return null
   }
 
-  const saved = status.publicUrl ?? ''
-
   return (
     <SettingsRow
-      title={
-        <span>
-          Address for your other computers
-          <span className="text-muted-foreground"> Optional</span>
-        </span>
-      }
+      title="Address for your other computers"
       description={
         error ? (
           <span className="text-destructive wrap-break-word">
@@ -60,38 +57,44 @@ export const ThisComputerAddress = () => {
         )
       }
     >
-      <form
-        className="flex items-center gap-2"
-        onSubmit={(event) => {
-          event.preventDefault()
-          if (draft !== null) {
-            mutate(draft)
-            setDraft(null)
-          }
-        }}
-      >
-        <Input
-          data-mask
-          aria-label="Address for your other computers"
-          className="w-56"
-          placeholder="https://mac.example.com"
-          value={draft?.text ?? saved}
-          onChange={(event) =>
-            setDraft({
-              text: event.target.value,
-              token: draft ? draft.token : bearerToken.get(),
-            })
-          }
-        />
-        <Button
-          type="submit"
-          variant="outline"
-          size="sm"
-          disabled={isPending || draft === null || draft.text.trim() === saved}
-        >
-          <LoadingContent loading={isPending}>Save</LoadingContent>
-        </Button>
-      </form>
+      <Form form={form}>
+        <div className="flex items-center gap-2">
+          <form.AppField
+            name="text"
+            listeners={{
+              onChange: () =>
+                form.setFieldValue(
+                  'token',
+                  (token) => token ?? bearerToken.get()
+                ),
+            }}
+          >
+            {(field) => (
+              <field.Field className="w-56">
+                <field.Input
+                  data-mask
+                  aria-label="Address for your other computers"
+                  placeholder="https://mac.example.com"
+                />
+              </field.Field>
+            )}
+          </form.AppField>
+          <form.Subscribe
+            selector={(state) => state.values.text.trim() === saved}
+          >
+            {(unchanged) => (
+              <Button
+                type="submit"
+                variant="outline"
+                size="sm"
+                disabled={isPending || unchanged}
+              >
+                <LoadingContent loading={isPending}>Save</LoadingContent>
+              </Button>
+            )}
+          </form.Subscribe>
+        </div>
+      </Form>
     </SettingsRow>
   )
 }

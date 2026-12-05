@@ -45,7 +45,6 @@ export const RunsOnField = ({ form }: { form: ConnectionForm }) => {
               id={field.name}
               aria-labelledby={`${field.name}-label`}
               variant="flat"
-              onBlur={field.handleBlur}
             >
               <SelectValue>
                 {(value: string | null) => {

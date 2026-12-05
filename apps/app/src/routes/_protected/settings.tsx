@@ -60,7 +60,6 @@ const SettingsPage = () => {
     useNavigatorSearch({
       activeId: section,
       nodes: results.map(({ slug }) => ({ id: slug })),
-      onClear: () => setSearch(''),
       search,
     })
 

@@ -3,7 +3,6 @@ import { toast } from 'sonner'
 
 import { fullSignOut } from '~/lib/auth'
 import { queryClient } from '~/lib/query-client'
-import { handleError } from '~/utils/error'
 
 const AUTH_PAGE_TRANSITION_MS = 1000
 
@@ -13,8 +12,7 @@ export const useSignOut = () => {
     mutationFn: async () => {
       await fullSignOut()
     },
-    mutationKey: ['sign-out'],
-    onError: handleError,
+    mutationKey: ['auth', 'sign-out'],
     onSuccess: () => {
       toast.success('You have been signed out successfully.')
 

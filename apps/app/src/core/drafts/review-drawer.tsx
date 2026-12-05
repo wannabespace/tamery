@@ -115,11 +115,7 @@ export const StagedReviewDrawer = ({
           Discard all
         </Button>
         <DrawerClose render={<Button variant="outline">Close</Button>} />
-        <Tooltip
-          shortcut={
-            !busy && count > 0 && <ShortcutKbd shortcut="saveChanges" />
-          }
-        >
+        <Tooltip shortcut={<ShortcutKbd shortcut="saveChanges" />}>
           <TooltipTrigger
             render={
               <Button

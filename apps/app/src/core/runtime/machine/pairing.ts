@@ -146,11 +146,12 @@ export const getMachineRoute = (connectionId: string | null) =>
 
 export const useMachines = () => {
   const { machinesCollection } = useCollections()
-  const { data = [] } = useLiveQuery((q) =>
-    q
-      .from({ machine: machinesCollection })
-      .orderBy(({ machine }) => machine.createdAt)
-  )
+  const { data = [] } = useLiveQuery({
+    query: (q) =>
+      q
+        .from({ machine: machinesCollection })
+        .orderBy(({ machine }) => machine.createdAt),
+  })
   return data.map((machine) => ({
     ...machine,
     id: machineIdSchema.parse(machine.id),
@@ -180,9 +181,9 @@ export const useMachineRouteById = (
 
 export const useConnectionRunsOn = (connectionId: string | null) => {
   const { connectionMachinesCollection } = useCollections()
-  const { data = [] } = useLiveQuery((q) =>
-    q.from({ row: connectionMachinesCollection })
-  )
+  const { data = [] } = useLiveQuery({
+    query: (q) => q.from({ row: connectionMachinesCollection }),
+  })
   return toRunsOn(
     data.find((row) => row.connectionId === connectionId) ?? null,
     useThisMachineId()

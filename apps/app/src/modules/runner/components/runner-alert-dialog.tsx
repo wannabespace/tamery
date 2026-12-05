@@ -50,7 +50,7 @@ export const RunnerAlertDialog = ({
     changeOpen(false)
   }
 
-  useShortcuts(popup ? [{ callback: onConfirm, shortcut: 'submit' }] : [], {
+  useShortcuts([{ callback: onConfirm, shortcut: 'submit' }], {
     target: popup,
   })
 

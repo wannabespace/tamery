@@ -42,7 +42,7 @@ import { ChatError } from './chat-error'
 import { ChatPaused } from './chat-paused'
 import { ChatStarters } from './chat-starters'
 import { ChatUnreachable } from './chat-unreachable'
-import { ContextMeter, reportCompacted } from './context-meter'
+import { ContextMeter } from './context-meter'
 
 const COMPOSER_TRANSITION = { duration: 0.3, ease: [0.32, 0.72, 0, 1] } as const
 
@@ -90,10 +90,14 @@ export const ChatConversation = ({
     }
   }
   const compact = useMutation({
+    meta: {
+      event: 'ai_chat_compacted',
+      properties: (from: string, compacted?: boolean) => ({ compacted, from }),
+    },
     mutationFn: (_from: 'command' | 'meter') =>
       rpc.CompactChat.call({ chatId: session.chatId }),
-    onSuccess: (compacted, from) =>
-      toast.success(reportCompacted(compacted, from)),
+    onSuccess: (compacted) =>
+      toast.success(compacted ? 'Chat compacted' : 'Nothing to compact yet'),
   })
   const commands: Record<ChatCommand, () => void> = {
     compact: () => {

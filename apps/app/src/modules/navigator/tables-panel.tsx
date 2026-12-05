@@ -96,7 +96,6 @@ export const TablesPanel = ({
     nodes: rows.filter(
       (row) => row.kind !== 'empty' && row.kind !== 'separator'
     ),
-    onClear: () => setSearch(''),
     search,
   })
 
