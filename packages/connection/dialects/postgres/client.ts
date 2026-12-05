@@ -42,7 +42,7 @@ for (const [oid, arrayOid] of OIDS_KEPT_AS_POSTGRES_TEXT) {
 pg.types.setTypeParser(pg.types.builtins.JSON, parseJson)
 pg.types.setTypeParser(pg.types.builtins.JSONB, parseJson)
 
-// WARN(engine): An edited cell is written back as a one-dimensional array of json, so one with a SQL NULL element, more dimensions or set bounds stays Postgres text.
+// WARN(engine): pg's json[] parser rounds past 2^53; a SQL NULL element, more dimensions or set bounds stay Postgres text: an edit writes back a 1-D json[].
 const parseJsonArray = (value: string) => {
   const entries: unknown[] = asTextArray(value)
   return value.startsWith('{') &&

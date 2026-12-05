@@ -1,4 +1,5 @@
 import { jsonText, parseJson } from '@tamery/shared/value-text'
+import { Result } from 'effect'
 
 import type { Column } from '~/core/table/cell/utils'
 import type { ValueTransformer } from '~/core/transformers/value-transformer'
@@ -26,14 +27,6 @@ const parsePgArrayLiteral = (value: string): string[] | undefined => {
   return Array.from(inner.matchAll(PG_ARRAY_ELEMENT_RE), ([m]) =>
     m[0] === '"' ? m.slice(1, -1).replaceAll(PG_UNESCAPE_RE, '$1') : m.trim()
   )
-}
-
-const tryParseJson = (value: string) => {
-  try {
-    return parseJson(value)
-  } catch {
-    return null
-  }
 }
 
 export const toPgArrayLiteral = (items: string[], separator = ','): string => {
@@ -96,7 +89,7 @@ export const createPostgresListTransformer = (
           throw new TypeError('Invalid array value')
         }
 
-        const parsed = tryParseJson(value)
+        const parsed = Result.getOrNull(Result.try(() => parseJson(value)))
         // WARN(contract): A string is Postgres array text, which the driver keeps for a json[] it cannot read as one-dimensional json.
         if (Array.isArray(parsed) || typeof parsed === 'string') {
           return parsed
