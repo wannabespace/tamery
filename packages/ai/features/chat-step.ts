@@ -274,7 +274,7 @@ const getTools = (data: ChatStepInput): ToolSet => {
         dynamicTool({
           description,
           inputSchema: jsonSchema(inputSchema),
-          title,
+          metadata: { title },
         }),
       ])
     ),

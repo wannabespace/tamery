@@ -499,8 +499,8 @@ test("an MCP call keeps the title it was made with through saving, reloading and
   const titled = {
     input: {},
     state: 'input-available',
-    title: 'Warehouse: Look up stock',
     toolCallId: 'mcp-titled',
+    toolMetadata: { title: 'Warehouse: Look up stock' },
     toolName: 'mcp__a9416ab5__qa_inventory_lookup',
     type: 'dynamic-tool',
   }

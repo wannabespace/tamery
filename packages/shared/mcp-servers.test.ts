@@ -83,7 +83,10 @@ test("a failure never repeats the server's words", () => {
 
 test('an MCP call shows the server this device knows, then the title it was made with, then its model tool name', () => {
   const call = { toolName: 'mcp__a9416ab5__qa_inventory_lookup' }
-  const titled = { ...call, title: 'Warehouse: Look up stock' }
+  const titled = {
+    ...call,
+    toolMetadata: { title: 'Warehouse: Look up stock' },
+  }
   const found = { server: { name: 'Stock' }, tool: { title: 'Find stock' } }
 
   expect(getMcpCallTitle(titled, found)).toBe('Stock: Find stock')

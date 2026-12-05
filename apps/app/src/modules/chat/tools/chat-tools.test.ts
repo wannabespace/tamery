@@ -910,9 +910,14 @@ test('a window keeps the title an MCP call was made with through Run, so its ans
     toolCallId: 'mcp-titled',
     toolName: 'mcp__0a1b2c3d__search_issues',
   }
-  const title = 'Jira: Search issues'
+  const toolMetadata = { title: 'Jira: Search issues' }
   const { chat, sent } = createChat([
-    step({ ...call, dynamic: true, title, type: 'tool-input-available' }),
+    step({
+      ...call,
+      dynamic: true,
+      toolMetadata,
+      type: 'tool-input-available',
+    }),
   ])
 
   await chat.sendMessage({ text: 'Find the orders issue' })
@@ -930,7 +935,7 @@ test('a window keeps the title an MCP call was made with through Run, so its ans
   expect(sent[1]?.at(-1)?.parts.at(-1)).toMatchObject({
     output: { text: 'Issue PROJ-1: rows from orders' },
     state: 'output-available',
-    title,
+    toolMetadata,
     type: 'dynamic-tool',
   })
 })

@@ -510,13 +510,13 @@ test('an MCP call carries its server name and tool title to the window and into 
 
   expect(chunks).toContainEqual(
     expect.objectContaining({
-      title: MCP_TOOL.title,
+      toolMetadata: { title: MCP_TOOL.title },
       type: 'tool-input-available',
     })
   )
   expect(message?.parts.at(-1)).toMatchObject({
     state: 'input-available',
-    title: MCP_TOOL.title,
+    toolMetadata: { title: MCP_TOOL.title },
     toolName: MCP_TOOL.name,
     type: 'dynamic-tool',
   })
