@@ -18,6 +18,12 @@ export const mysql2 = createRequire(import.meta.url)(
   'mysql2/promise'
 ) as typeof mysql2Promise
 
+const INTEGER_TEXT = /^-?\d+$/u
+
+/** WARN(engine): MySQL prints a JSON double or decimal with a point or exponent, so only plain digits are an exact integer, as with mysql2's `supportBigNumbers`. */
+export const parseMysqlJson = (text: string) =>
+  parseJson(text, (source) => (INTEGER_TEXT.test(source) ? source : null))
+
 const connect = (conf: PoolOptions) =>
   driverCall(Dialect.MySQL, async () => {
     const pool = mysql2.createPool(conf)
@@ -57,13 +63,13 @@ const openPool = Effect.fn(function* openPool(connectionString: string) {
     connectionLimit: 1,
     dateStrings: true,
     supportBigNumbers: true,
-    // WARN(engine): With `supportBigNumbers`, mysql2 turns a JSON integer past 2^53 into a string; `parseJson` keeps it a number.
+    // WARN(engine): With `supportBigNumbers`, mysql2 turns a JSON integer past 2^53 into a string; `parseMysqlJson` keeps it a number.
     typeCast: (field, next) => {
       if (field.type !== 'JSON') {
         return next()
       }
       const text = field.string('utf-8')
-      return text === null ? null : parseJson(text)
+      return text === null ? null : parseMysqlJson(text)
     },
     ...(tls && { ssl: tls }),
   }
