@@ -1,3 +1,5 @@
+import { Array as Arr, Equivalence, Function, Result, Struct } from 'effect'
+
 export const pick = <T extends object, K extends keyof T>(
   obj: T,
   keys: K[]
@@ -11,16 +13,9 @@ export const pick = <T extends object, K extends keyof T>(
   return result
 }
 
-export const omit = <T extends object, K extends keyof T>(
-  obj: T,
-  keys: K[]
-): Omit<T, K> =>
-  Object.fromEntries(
-    Object.entries(obj).filter(([key]) => !keys.includes(key as K))
-  ) as Omit<T, K>
+export const { omit } = Struct
 
-// oxlint-disable-next-line eslint/no-empty-function
-export const noop = () => {}
+export const { constVoid: noop } = Function
 
 export const objectEntries = Object.entries as <T extends object>(
   obj: T
@@ -57,9 +52,7 @@ export const pseudoRandom = (seed: number) =>
 export const uppercaseFirst = (string: string) =>
   string.charAt(0).toUpperCase() + string.slice(1)
 
-export const sameList = (left: string[], right: string[]) =>
-  left.length === right.length &&
-  left.every((item, index) => item === right[index])
+export const sameList = Arr.makeEquivalence(Equivalence.String)
 
 // WARN(contract): Key order decides the result, so both sides must come from one builder.
 export const sameShape = (left: object, right: object) =>
@@ -86,13 +79,8 @@ export const matchesSearch = (
   )
 }
 
-export const tryParseJson = <T>(json: string): T | null => {
-  try {
-    return JSON.parse(json) as T
-  } catch {
-    return null
-  }
-}
+export const tryParseJson = <T>(json: string): T | null =>
+  Result.getOrNull(Result.try(() => JSON.parse(json) as T))
 
 const JSON_PREVIEW_LIMIT = 20_000
 
