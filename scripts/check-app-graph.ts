@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
 
@@ -10,11 +10,10 @@ const src = path.join(root, 'apps/app/src')
 const routes = path.join(src, 'routes')
 const DATABASE = path.join(src, 'lib/database.ts')
 const ZOD = 'zod'
-const APP_SRC = /^.*\/apps\/[^/]+\/src(?=\/)/u
+const LOCAL_IMPORT = /^(?:\.|~\/|@tamery\/)/u
 const MONACO = /^(?:monaco-editor|@tamery\/monaco)(?:\/|$)/u
 const SCRIPT = /\.[cm]?[jt]sx?$/u
 const SERVER_PACKAGE = /^@tamery\/(?:api|db)(?:\/|$)/u
-const CANDIDATES = ['', '.ts', '.tsx', '/index.ts', '/index.tsx']
 const TYPE_KEYS = new Set([
   'returnType',
   'superTypeArguments',
@@ -30,54 +29,15 @@ const VITE_CONFIG_SPLIT_OPTIONS = new Set([
   'pendingComponent',
 ])
 
-const workspacePackages = new Map(
-  readdirSync(path.join(root, 'packages')).map((name) => {
-    const dir = path.join(root, 'packages', name)
-    const manifest = JSON.parse(
-      readFileSync(path.join(dir, 'package.json'), 'utf-8')
-    ) as { exports?: Record<string, string>; name: string }
-    return [manifest.name, { dir, exports: manifest.exports ?? {} }] as const
-  })
-)
-
-const findFile = (base: string) =>
-  CANDIDATES.map((suffix) => base + suffix).find(
-    (file) => existsSync(file) && statSync(file).isFile()
-  ) ?? null
-
-const resolveWorkspace = (specifier: string) => {
-  const [scope, name, ...rest] = specifier.split('/')
-  const workspace = workspacePackages.get(`${scope}/${name}`)
-  if (!workspace) {
+const resolve = (specifier: string, from: string) => {
+  if (!LOCAL_IMPORT.test(specifier)) {
     return null
   }
-  const subpath = ['.', ...rest].join('/')
-  for (const [key, target] of Object.entries(workspace.exports)) {
-    const [prefix = '', suffix = ''] = key.split('*')
-    if (key === subpath) {
-      return findFile(path.join(workspace.dir, target))
-    }
-    if (
-      key.includes('*') &&
-      subpath.startsWith(prefix) &&
-      subpath.endsWith(suffix)
-    ) {
-      const match = subpath.slice(prefix.length, subpath.length - suffix.length)
-      return findFile(path.join(workspace.dir, target.replace('*', match)))
-    }
+  try {
+    return Bun.resolveSync(specifier, path.dirname(from))
+  } catch {
+    return null
   }
-  return findFile(path.join(workspace.dir, subpath))
-}
-
-const resolve = (specifier: string, from: string) => {
-  if (specifier.startsWith('.')) {
-    return findFile(path.resolve(path.dirname(from), specifier))
-  }
-  if (specifier.startsWith('~/')) {
-    const appSrc = APP_SRC.exec(from)?.[0]
-    return appSrc ? findFile(path.join(appSrc, specifier.slice(2))) : null
-  }
-  return specifier.startsWith('@tamery/') ? resolveWorkspace(specifier) : null
 }
 
 const referencedNames = (node: unknown, names = new Set<string>()) => {
