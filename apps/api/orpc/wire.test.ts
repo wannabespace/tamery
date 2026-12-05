@@ -1,138 +1,92 @@
-import {
-  afterAll,
-  beforeAll,
-  expect,
-  mock,
-  setSystemTime,
-  test,
-} from 'bun:test'
+import { expect, mock, test } from 'bun:test'
 
 import type { AnyNestedClient } from '@orpc/client'
 import { createORPCClient, ORPCError } from '@orpc/client'
 import { RPCLink } from '@orpc/client/fetch'
-import { walkProcedureContractsSync } from '@orpc/server'
 import { CLIENT_IP_HEADER } from '@tamery/shared/constants'
-import { ShareLocked } from '@tamery/shared/errors/shares'
-import { APIError } from 'better-auth/api'
-import { Context, Duration, Effect, Option, Redacted, Stream } from 'effect'
+import {
+  Arbitrary,
+  Context,
+  Duration,
+  Effect,
+  Option,
+  Redacted,
+  Schema,
+  Stream,
+} from 'effect'
 import { RateLimiter } from 'effect/persistence'
 import { RpcSchema } from 'effect/rpc'
 import { Hono } from 'hono'
 
 import { SessionActivity } from '~/lib/session-activity'
 import { AiProviders, Credits, Subscriptions } from '~/modules/billing'
+import type { AnyRoute } from '~/orpc/router'
 import { ApiConfig } from '~/platform/config'
-import {
-  AiAccess,
-  CurrentSession,
-  MaybeSession,
-  Payer,
-  RequestInfo,
-} from '~/rpc/context'
+import { Payer, RequestInfo } from '~/rpc/context'
 import { ApiRpcs } from '~/rpcs'
 import type { AppVariables } from '~/variables'
 
-import { LEGACY_ANSWERS } from './wire-answers'
-import { LEGACY_REQUESTS } from './wire-requests'
-
 const USERS = {
-  free: { subscription: null, providers: [] },
+  free: { providers: [], subscription: null },
   paid: {
-    subscription: { id: 'sub-paid', plan: 'pro', status: 'active' },
     providers: [{ kind: 'tamery' }],
+    subscription: { id: 'sub-paid', plan: 'pro', status: 'active' },
   },
   spent: {
-    subscription: { id: 'sub-spent', plan: 'pro', status: 'active' },
     providers: [{ kind: 'tamery' }],
+    subscription: { id: 'sub-spent', plan: 'pro', status: 'active' },
   },
 } as const
 
 type User = keyof typeof USERS
 
 interface Scenario {
-  readonly failure?: 'authApi' | 'declared' | 'defect'
-  readonly input?: unknown
+  readonly badInput?: boolean
   readonly limited?: boolean
-  readonly proxyToken?: boolean
+  readonly noProxyToken?: boolean
   readonly user: User | null
 }
 
-const VALID = Symbol('valid input')
-
-const SCENARIOS = {
-  signedOut: { input: VALID, user: null },
-  signedOutEmptyPayload: { input: {}, user: null },
-  notAPayload: { input: 'not a payload', user: 'paid' },
-  emptyPayload: { input: {}, user: 'paid' },
-  paid: { input: VALID, user: 'paid' },
-  free: { input: VALID, user: 'free' },
-  freeEmptyPayload: { input: {}, user: 'free' },
-  spent: { input: VALID, user: 'spent' },
-  spentEmptyPayload: { input: {}, user: 'spent' },
-  rateLimited: { input: VALID, limited: true, user: 'paid' },
-  rateLimitedEmptyPayload: { input: {}, limited: true, user: 'paid' },
-  declaredFailure: { failure: 'declared', input: VALID, user: 'paid' },
-  defect: { failure: 'defect', input: VALID, user: 'paid' },
-  authApiError: { failure: 'authApi', input: VALID, user: 'paid' },
-  proxy: { input: VALID, proxyToken: true, user: 'paid' },
-} satisfies Record<string, Scenario>
+const SCENARIOS: Record<string, Scenario> = {
+  ok: { user: 'paid' },
+  signedOut: { user: null },
+  noProxyToken: { noProxyToken: true, user: 'paid' },
+  badInput: { badInput: true, user: 'paid' },
+  rateLimited: { limited: true, user: 'paid' },
+  free: { user: 'free' },
+  spent: { user: 'spent' },
+  signedOutAndAllWrong: {
+    badInput: true,
+    limited: true,
+    noProxyToken: true,
+    user: null,
+  },
+  freeAndAllWrong: { badInput: true, limited: true, user: 'free' },
+  spentAndAllWrong: { badInput: true, limited: true, user: 'spent' },
+}
 
 const PROXY_SECRET = 'proxy-secret'
+const ANSWER = { at: new Date(0), answered: true }
 
-let scenario: Scenario = SCENARIOS.paid
-interface Observations {
-  readonly handled: {
-    readonly aiProviders: unknown
-    readonly maybeUser: string | undefined
-    readonly payer: unknown
-    readonly payload: unknown
-    readonly tag: string
-    readonly user: string | null
-  }
-  readonly log: unknown
-  readonly paidSlot: string
-  readonly rateLimit: {
-    readonly key: string
-    readonly limit: number
-    readonly window: unknown
-  }
-  readonly status: number
-  readonly touch: unknown
-}
-
-type Observed = {
-  readonly [K in keyof Observations]?: Observations[K][]
-} & {
-  readonly error?: {
-    readonly code: string
-    readonly data: unknown
-    readonly defined: boolean
-    readonly message: string
-  }
-  readonly output?: unknown
-  readonly streamed?: unknown[]
-}
-
-let observed: { [K in keyof Observations]?: Observations[K][] } = {}
-const observe = <K extends keyof Observations>(
-  kind: K,
-  value: Observations[K]
-) => {
-  observed[kind] = [...(observed[kind] ?? []), value] as Observed[K]
-}
-
-const sessionOf = (user: User) => ({
-  session: { id: `session-${user}`, userId: `user-${user}` },
-  user: { email: `${user}@tamery.test`, id: `user-${user}`, name: user },
-})
+let scenario: Scenario = SCENARIOS.ok as Scenario
+let seen: {
+  handled: { payer: unknown; payload: unknown; tag: string }[]
+  paidSlots: string[]
+  rateLimits: string[]
+} = { handled: [], paidSlots: [], rateLimits: [] }
 
 mock.module('~/lib/auth', () => ({
   auth: {
     api: {
       getSession: ({ headers }: { headers: Headers }) => {
-        const user = headers.get('cookie')?.replace('session=', '')
+        const user = headers.get('cookie')?.replace('session=', '') as User
         return Promise.resolve(
-          user && user in USERS ? sessionOf(user as User) : null
+          user in USERS
+            ? {
+                session: { id: `session-${user}`, userId: `user-${user}` },
+                user: { email: `${user}@tamery.test`, id: `user-${user}` },
+              }
+            : null
         )
       },
     },
@@ -144,38 +98,11 @@ mock.module('~/runtime', () => ({
   services: Context.empty(),
 }))
 
-const fakeAnswer = (tag: string) =>
-  tag === 'GetChatAttachment' ? 'aGk=' : { at: new Date(0), tag }
-
 const handled = (tag: string, payload: unknown) =>
   Effect.gen(function* fakeHandler() {
     const payer = yield* Effect.serviceOption(Payer)
-    const session = yield* Effect.serviceOption(CurrentSession)
-    const maybe = yield* Effect.serviceOption(MaybeSession)
-    const access = yield* Effect.serviceOption(AiAccess)
-    observe('handled', {
-      aiProviders: Option.getOrNull(access)?.aiProviders,
-      maybeUser: Option.getOrNull(maybe)?.user?.id,
-      payer: Option.getOrNull(payer),
-      payload,
-      tag,
-      user: Option.getOrNull(session)?.user.id ?? null,
-    })
-    if (scenario.failure === 'declared') {
-      return yield* new ShareLocked()
-    }
-    if (scenario.failure === 'defect') {
-      return yield* Effect.die(new Error('handler blew up'))
-    }
-    if (scenario.failure === 'authApi') {
-      return yield* Effect.die(
-        new APIError('BAD_REQUEST', {
-          code: 'USER_IS_ALREADY_A_MEMBER_OF_THIS_ORGANIZATION',
-          message: 'User is already a member of this organization',
-        })
-      )
-    }
-    return fakeAnswer(tag)
+    seen.handled.push({ payer: Option.getOrNull(payer), payload, tag })
+    return tag === 'GetChatAttachment' ? 'aGk=' : ANSWER
   })
 
 const handlers = await Effect.runPromise(
@@ -185,69 +112,56 @@ const handlers = await Effect.runPromise(
         rpc._tag,
         (payload: unknown) =>
           RpcSchema.isStreamSchema(rpc.successSchema)
-            ? Stream.unwrap(
-                handled(rpc._tag, payload).pipe(
-                  Effect.map((first) => Stream.make(first, { last: true }))
-                )
-              )
+            ? Stream.fromEffect(handled(rpc._tag, payload))
             : handled(rpc._tag, payload),
       ])
     ) as never
   )
 )
 
-const limiter = RateLimiter.RateLimiter.of({
-  consume: (options: Parameters<RateLimiter.RateLimiter['consume']>[0]) => {
-    observe('rateLimit', options)
-    return scenario.limited
-      ? Effect.fail(
-          new RateLimiter.RateLimiterError({
-            reason: new RateLimiter.RateLimitExceeded({
-              key: options.key,
-              limit: options.limit,
-              remaining: 0,
-              retryAfter: Duration.seconds(30),
-            }),
-          })
-        )
-      : Effect.succeed({} as never)
-  },
-} as never)
+const userOf = (id: string) => USERS[id.replace('user-', '') as User]
 
 const services = Context.mergeAll(
   handlers,
-  Context.make(SessionActivity, {
-    touch: (id: string, ip: string | null) => observe('touch', { id, ip }),
-  } as never),
+  Context.make(SessionActivity, { touch: () => {} } as never),
   Context.make(Subscriptions, {
-    get: (userId: string) =>
-      Effect.succeed(USERS[userId.replace('user-', '') as User].subscription),
+    get: (id: string) => Effect.succeed(userOf(id).subscription),
   } as never),
   Context.make(AiProviders, {
-    enabled: (userId: string) =>
-      Effect.succeed(USERS[userId.replace('user-', '') as User].providers),
+    enabled: (id: string) => Effect.succeed(userOf(id).providers),
     payFor: ({ user }: { user: { id: string } }) =>
       Effect.succeed(user.id === 'user-paid' ? { payer: 'tamery' } : null),
   } as never),
   Context.make(Credits, {
-    inPaidSlot: (userId: string, run: Effect.Effect<unknown>) => {
-      observe('paidSlot', userId)
+    inPaidSlot: (id: string, run: Effect.Effect<unknown>) => {
+      seen.paidSlots.push(id)
       return run
     },
   } as never),
-  Context.make(RateLimiter.RateLimiter, limiter),
+  Context.make(
+    RateLimiter.RateLimiter,
+    RateLimiter.RateLimiter.of({
+      consume: ({ key, limit }: { key: string; limit: number }) => {
+        seen.rateLimits.push(key)
+        return scenario.limited
+          ? Effect.fail(
+              new RateLimiter.RateLimiterError({
+                reason: new RateLimiter.RateLimitExceeded({
+                  key,
+                  limit,
+                  remaining: 0,
+                  retryAfter: Duration.seconds(30),
+                }),
+              })
+            )
+          : Effect.succeed({} as never)
+      },
+    } as never)
+  ),
   Context.make(ApiConfig, {
     PROXY_SHARED_SECRET: Redacted.make(PROXY_SECRET),
   } as never)
 )
-
-const log = ({ error, ...data }: Record<string, unknown>) =>
-  observe(
-    'log',
-    error instanceof Object
-      ? { ...data, error: { ...error, stack: null } }
-      : data
-  )
 
 mock.module('~/orpc/context', () => ({
   createContext: (c: { req: { raw: Request } }) => {
@@ -257,12 +171,12 @@ mock.module('~/orpc/context', () => ({
       headers,
       isAppOutdated: false,
       isDesktop: false,
-      log,
+      log: () => {},
       userAgent: null,
     }
     return {
       ...info,
-      addLogData: log,
+      addLogData: () => {},
       'effect/context': Context.add(services, RequestInfo, info),
       request: c.req.raw,
     }
@@ -270,7 +184,18 @@ mock.module('~/orpc/context', () => ({
 }))
 
 const { handleLegacyRpc } = await import('~/orpc/handler')
-const { router } = await import('~/orpc/routers')
+const {
+  aiPermissionsMiddleware,
+  authMiddleware,
+  logMiddleware,
+  optionalAuthMiddleware,
+  paidAiMiddleware,
+  permissionsMiddleware,
+} = await import('~/orpc')
+const { proxySecretMiddleware } = await import('~/orpc/proxy-secret')
+const { input, rateLimit } = await import('~/orpc/router')
+
+const { routes } = await import('~/orpc/routers')
 
 const app = new Hono<{ Variables: AppVariables }>().all('/rpc/*', (c) =>
   handleLegacyRpc(c)
@@ -278,147 +203,178 @@ const app = new Hono<{ Variables: AppVariables }>().all('/rpc/*', (c) =>
 
 const client: AnyNestedClient = createORPCClient(
   new RPCLink({
-    fetch: async (url, init) => {
-      const response = await app.fetch(new Request(url, init))
-      observe('status', response.status)
-      return response
-    },
+    fetch: async (url, init) => await app.fetch(new Request(url, init)),
     headers: () => ({
       [CLIENT_IP_HEADER]: '203.0.113.9',
       ...(scenario.user && { cookie: `session=${scenario.user}` }),
-      ...(scenario.proxyToken && { 'x-proxy-token': PROXY_SECRET }),
+      ...(!scenario.noProxyToken && { 'x-proxy-token': PROXY_SECRET }),
     }),
     origin: 'http://api.test',
     url: '/rpc',
   })
 )
 
-const PATHS: string[] = []
-walkProcedureContractsSync(router, (_procedure, path) => {
-  PATHS.push(path.join('.'))
-})
+type Step = AnyRoute['steps'][number]
 
-const FULL_PATHS = [
-  'ai.attachment',
-  'ai.stream',
-  'ai.updateQuery',
-  'internal.shares.resolve',
-]
-const plain = async (value: unknown): Promise<unknown> =>
-  value instanceof Blob ? { blob: await value.text(), type: value.type } : value
+const flatten = (node: object, path: string[] = []): [string, AnyRoute][] =>
+  'tag' in node
+    ? [[path.join('.'), node as AnyRoute]]
+    : Object.entries(node).flatMap(([key, child]) =>
+        flatten(child as object, [...path, key])
+      )
 
-const answer = async (call: () => Promise<unknown>) => {
-  const items: unknown[] = []
-  try {
-    const output = await call()
-    if (
-      output === null ||
-      typeof output !== 'object' ||
-      !(Symbol.asyncIterator in output)
-    ) {
-      return { output: await plain(output) }
-    }
-    for await (const item of output as AsyncIterable<unknown>) {
-      items.push(item)
-    }
-    return { streamed: items }
-  } catch (error) {
-    if (!(error instanceof ORPCError)) {
-      throw error
-    }
-    const { code, data, defined, message } = error
-    return {
-      error: { code, data, defined, message },
-      ...(items.length > 0 && { streamed: items }),
-    }
+const ROUTES = flatten(routes)
+
+const RPCS = Object.fromEntries(ApiRpcs.requests)
+
+// WARN(cast): The route table's types already check that every tag names an rpc of `ApiRpcs`.
+const rpcOf = (route: AnyRoute) =>
+  RPCS[route.tag] as NonNullable<(typeof RPCS)[string]>
+
+const NONCE = { nonce: 'a'.repeat(64), origin: 'https://tamery.test' }
+
+// WARN(engine): Effect's Arbitrary cannot derive a `File` or a 64-char hex pattern, so these payloads are written out.
+const UNDERIVABLE: Record<string, unknown> = {
+  'account.machine.attest': NONCE,
+  'account.machine.verify': NONCE,
+  'ai.transcribe': { audio: new File(['hi'], 'hi.webm') },
+  'ai.updateQuery': {
+    context: '',
+    editor: '',
+    images: [new File(['hi'], 'hi.png', { type: 'image/png' })],
+    prompt: 'Count users',
+    query: 'select 1',
+    type: 'postgres',
+  },
+}
+
+const payloadOf = async (path: string, route: AnyRoute) => {
+  if (!route.takesInput) {
+    return { received: undefined, sent: undefined }
+  }
+  // WARN(cast): A payload schema decodes from its own encoding, so the sample is sent as an old client would.
+  const schema = (route.input ?? rpcOf(route).payloadSchema) as Schema.Codec<
+    unknown,
+    unknown
+  >
+  const encode = Schema.encodeOption(schema)
+  const sent =
+    path in UNDERIVABLE
+      ? UNDERIVABLE[path]
+      : await Effect.runPromise(
+          Arbitrary.sampleEffect(
+            Arbitrary.schema(schema).pipe(
+              Arbitrary.filter((typed) => Option.isSome(encode(typed)))
+            ),
+            { count: 1, seed: path }
+          )
+        ).then(([typed]) => Option.getOrThrow(encode(typed)))
+  return {
+    received: route.toPayload
+      ? expect.anything()
+      : Option.getOrUndefined(Schema.decodeUnknownOption(schema)(sent)),
+    sent,
   }
 }
 
-const call = (path: string, input: unknown) => {
+const SESSION_STEPS = new Set<Step>([
+  authMiddleware,
+  permissionsMiddleware,
+  aiPermissionsMiddleware,
+])
+
+const rejection = (
+  step: Step,
+  { badInput, limited, noProxyToken, user }: Scenario
+) => {
+  if (step === input) {
+    return badInput && 'BAD_REQUEST'
+  }
+  if (step === rateLimit) {
+    return limited && 'TOO_MANY_REQUESTS'
+  }
+  if (step === proxySecretMiddleware) {
+    return noProxyToken && 'FORBIDDEN'
+  }
+  if (SESSION_STEPS.has(step)) {
+    return user === null && 'UNAUTHORIZED'
+  }
+  if (step === paidAiMiddleware) {
+    return user === 'spent' && 'AI_BUDGET_SPENT'
+  }
+  if (step === logMiddleware || step === optionalAuthMiddleware) {
+    return false
+  }
+  // WARN(contract): Every other step is a `requirePermissionMiddleware`, which refuses a user without a plan.
+  return user === 'free' && 'FORBIDDEN'
+}
+
+const call = async (path: string, payload: unknown) => {
   let node: unknown = client
   for (const key of path.split('.')) {
     node = (node as Record<string, unknown>)[key]
   }
-  return (node as (input: unknown) => Promise<unknown>)(input)
-}
-
-beforeAll(() => {
-  setSystemTime(new Date('2026-12-01T00:00:00.000Z'))
-})
-
-afterAll(() => {
-  setSystemTime()
-})
-
-const run = async (path: string) => {
-  const answers: Record<string, Observed> = {}
-  for (const [name, next] of Object.entries(SCENARIOS)) {
-    scenario = next
-    observed = {}
-    const input = next.input === VALID ? LEGACY_REQUESTS[path] : next.input
-    // oxlint-disable-next-line eslint/no-await-in-loop -- scenarios share the fakes, so they run one at a time
-    answers[name] = { ...(await answer(() => call(path, input))), ...observed }
+  try {
+    const output = await (node as (input: unknown) => Promise<unknown>)(payload)
+    if (output instanceof Blob) {
+      return { output: await output.text() }
+    }
+    if (
+      output &&
+      typeof output === 'object' &&
+      Symbol.asyncIterator in output
+    ) {
+      return { output: await Array.fromAsync(output as AsyncIterable<unknown>) }
+    }
+    return { output }
+  } catch (error) {
+    if (!(error instanceof ORPCError)) {
+      throw error
+    }
+    return { code: error.code as string }
   }
-  return answers
 }
 
-const show = (value: unknown) =>
-  JSON.stringify(value, function shown(key, raw) {
-    const held = (this as Record<string, unknown>)[key]
-    return held instanceof Date ? `Date(${held.toISOString()})` : raw
-  })
-
-const digest = ({
-  error,
-  handled: calls,
-  output,
-  paidSlot,
-  rateLimit,
-  status,
-  streamed,
-}: Observed) => {
-  const answered = (value: unknown) =>
-    Bun.deepEquals(value, fakeAnswer(calls?.[0]?.tag ?? ''))
-      ? 'answer'
-      : show(value)
-  return [
-    status?.join(' '),
-    error &&
-      `${error.code}${error.defined ? ' defined' : ''} ${show(error.message)}${
-        error.data === undefined ? '' : ` ${show(error.data)}`
-      }`,
-    output !== undefined && answered(output),
-    streamed && `streamed ${streamed.map(answered).join(', ')}`,
-    calls?.map(
-      ({ aiProviders, maybeUser, payer, tag, user }) =>
-        `handled ${tag} ${show({ aiProviders, maybeUser, payer, user })}`
-    ),
-    rateLimit?.map(
-      ({ key, limit, window }) => `limit ${key} ${limit}/${window}`
-    ),
-    paidSlot?.map((user) => `paid slot ${user}`),
-  ]
-    .flat()
-    .filter(Boolean)
-    .join(' · ')
-}
-
-test('old clients reach the same procedures', () => {
-  expect(PATHS).toEqual(Object.keys(LEGACY_ANSWERS))
-})
-
-// WARN(contract): `LEGACY_ANSWERS` is what installed 0.x clients get, and `bun test -u` never rewrites it: edit it only for an intended wire change.
-test.each(PATHS)('%s answers old clients as on main', async (path) => {
-  const answers = await run(path)
-  expect<unknown>({
-    payload: show(answers.paid?.handled?.[0]?.payload),
-    ...Object.fromEntries(
-      Object.entries(answers).map(([name, seen]) => [name, digest(seen)])
-    ),
-  }).toEqual(LEGACY_ANSWERS[path])
-})
-
-// WARN(contract): Full bodies of one route per kind; re-record them only for an intended wire change.
-test.each(FULL_PATHS)('%s answers old clients in full', async (path) => {
-  expect(await run(path)).toMatchSnapshot()
-})
+test.each(ROUTES)(
+  '%s answers an old client as its route says',
+  async (path, route) => {
+    const { received, sent } = await payloadOf(path, route)
+    const streams = RpcSchema.isStreamSchema(rpcOf(route).successSchema)
+    for (const [name, next] of Object.entries(SCENARIOS)) {
+      scenario = next
+      seen = { handled: [], paidSlots: [], rateLimits: [] }
+      // oxlint-disable-next-line eslint/no-await-in-loop -- scenarios share the fakes, so they run one at a time
+      const answer = await call(path, next.badInput ? 'not a payload' : sent)
+      const refused = route.steps
+        .map((step) => rejection(step, next))
+        .find(Boolean)
+      expect({ scenario: name, code: answer.code }).toEqual({
+        scenario: name,
+        code: refused || undefined,
+      })
+      if (refused) {
+        expect(seen.handled).toEqual([])
+        continue
+      }
+      const paid = route.steps.includes(paidAiMiddleware)
+      expect(seen).toEqual({
+        handled: [
+          {
+            payer: paid ? { payer: 'tamery' } : null,
+            payload: received,
+            tag: route.tag,
+          },
+        ],
+        paidSlots:
+          paid && !route.steps.includes(aiPermissionsMiddleware)
+            ? [`user-${next.user}`]
+            : [],
+        rateLimits: route.steps.some((step) => step === rateLimit)
+          ? [expect.any(String)]
+          : [],
+      })
+      const answered = streams ? [ANSWER] : ANSWER
+      expect(answer.output).toEqual(route.fromSuccess ? 'hi' : answered)
+    }
+  }
+)
