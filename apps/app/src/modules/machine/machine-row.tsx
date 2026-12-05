@@ -23,7 +23,7 @@ import {
 } from '@tamery/ui/components/tooltip'
 import { formatDistanceStrict } from 'date-fns'
 import type { ReactNode } from 'react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { mutateOffline, useCollections } from '~/core/collections'
 import { FetchingReason } from '~/core/connection/fetching-reason'
@@ -77,6 +77,20 @@ const UnpairedStatus = ({
     : `Last seen ${formatDistanceStrict(seenAt, now, { addSuffix: true })}.`
 }
 
+const getSurvivor = (removing: HTMLButtonElement | null) => {
+  const buttons = [
+    ...(removing
+      ?.closest('section')
+      ?.querySelectorAll<HTMLElement>('button[aria-label="Remove"]') ?? []),
+  ]
+  const index = removing ? buttons.indexOf(removing) : -1
+  return (
+    buttons[index + 1] ??
+    buttons[index - 1] ??
+    removing?.closest<HTMLElement>('[tabindex="-1"]')
+  )
+}
+
 export const MachineRow = ({
   listed,
   pairing,
@@ -86,6 +100,8 @@ export const MachineRow = ({
 }) => {
   const { machinesCollection } = useCollections()
   const [isConfirming, setIsConfirming] = useState(false)
+  const isRemoving = useRef(false)
+  const removeButton = useRef<HTMLButtonElement>(null)
   const status = useMachineStatus(pairing)
   const connect = useConnectMachine({
     machineId: listed.id,
@@ -158,6 +174,7 @@ export const MachineRow = ({
           <TooltipTrigger
             render={
               <Button
+                ref={removeButton}
                 size="icon-xs"
                 variant="ghost-destructive"
                 aria-label="Remove"
@@ -172,18 +189,37 @@ export const MachineRow = ({
           </TooltipContent>
         </Tooltip>
       </SettingsRow>
-      <AlertDialog open={isConfirming} onOpenChange={setIsConfirming}>
-        <AlertDialogContent>
+      <AlertDialog
+        open={isConfirming}
+        onOpenChange={setIsConfirming}
+        // WARN(race): Removes only after the close moved focus to a survivor, or unmounting this row drops it to body.
+        onOpenChangeComplete={(open) => {
+          if (!open && isRemoving.current) {
+            isRemoving.current = false
+            void remove()
+          }
+        }}
+      >
+        <AlertDialogContent
+          finalFocus={() =>
+            !isRemoving.current || getSurvivor(removeButton.current)
+          }
+        >
           <AlertDialogHeader>
             <AlertDialogTitle>Remove {name}</AlertDialogTitle>
             <AlertDialogDescription>
-              It leaves your account and this browser disconnects from it. A
-              machine that still runs shows up again.
+              It leaves your account, and this browser and your other devices
+              disconnect from it. A machine that still runs shows up again.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel variant="outline">Cancel</AlertDialogCancel>
-            <AlertDialogCancel variant="destructive" onClick={remove}>
+            <AlertDialogCancel
+              variant="destructive"
+              onClick={() => {
+                isRemoving.current = true
+              }}
+            >
               Remove
             </AlertDialogCancel>
           </AlertDialogFooter>

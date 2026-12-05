@@ -6,10 +6,8 @@ import { useEffect } from 'react'
 
 import { EventsProvider } from '~/components/events-provider'
 import { useShortcut } from '~/core/keyboard/use-shortcuts'
-import {
-  useDropQueriesOnMachineChange,
-  useDropRemovedMachinePairings,
-} from '~/core/runtime/machine/pairing'
+import { useUnpairRemovedMachines } from '~/core/runtime/machine/machine'
+import { useDropQueriesOnMachineChange } from '~/core/runtime/machine/pairing'
 import {
   loadPermissions,
   permix,
@@ -37,7 +35,7 @@ const ProtectedLayout = () => {
   useLastOpenedResourcesSync()
   useConnectionLinks()
   useDropQueriesOnMachineChange()
-  useDropRemovedMachinePairings()
+  useUnpairRemovedMachines()
 
   useShortcut('settings', () => {
     if (!router.matchRoute({ to: '/settings' }, { fuzzy: true })) {

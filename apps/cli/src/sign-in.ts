@@ -1,21 +1,23 @@
+import fs from 'node:fs'
 import process from 'node:process'
 
 import { log, spinner } from '@clack/prompts'
 import { challenge } from '@tamery/shared/challenge'
-import { Effect, Result, Schedule, Sink, Stream } from 'effect'
+import type { Duration } from 'effect'
+import { Effect, Result, Sink, Stream } from 'effect'
 
 import { Analytics } from './analytics'
 import { Api } from './api'
 import { openBrowser } from './browser'
+import { configFiles } from './config-files'
 import { env } from './env'
-import { NotSignedIn, SignedOut, SignInRejected } from './errors'
+import { NotSignedIn, SignInRejected } from './errors'
 import { LocalAccount } from './local-account'
 import { paint } from './paint'
 import type { VaultAccount } from './vault'
 import { Vault } from './vault'
 
 const SIGN_IN_TIMEOUT_MS = 5 * 60 * 1000
-const ACCOUNT_CHECK_INTERVAL = '2 seconds'
 
 const abortedBy = (signal: AbortSignal) =>
   Effect.callback<never, unknown>((resume, interrupted) =>
@@ -88,17 +90,29 @@ const signIn = Effect.gen(function* signIn() {
   )
 }).pipe(Effect.scoped)
 
+const vaultStamp = () => {
+  const stat = fs.statSync(configFiles.vault, { throwIfNoEntry: false })
+  return stat ? `${stat.ino}:${stat.mtimeMs}` : null
+}
+
 export const untilSignedOut = Effect.fn(function* untilSignedOut(
-  account: VaultAccount
+  account: VaultAccount,
+  interval: Duration.Input = '2 seconds'
 ) {
   const vault = yield* Vault
-  yield* vault.account.pipe(
-    Effect.repeat({
-      schedule: Schedule.spaced(ACCOUNT_CHECK_INTERVAL),
-      until: (saved) => saved?.id !== account.id,
-    })
+  const isSignedOut = vault.account.pipe(
+    Effect.map(
+      (saved) => saved?.id !== account.id || saved.token !== account.token
+    ),
+    // WARN(engine): A refused keychain or unreadable vault says nothing about the account, so the machine keeps running.
+    Effect.orElseSucceed(() => false)
   )
-  return yield* new SignedOut({ email: account.email })
+  yield* Stream.tick(interval).pipe(
+    Stream.map(vaultStamp),
+    Stream.changes,
+    Stream.filterEffect(() => isSignedOut),
+    Stream.runHead
+  )
 })
 
 export const getAccount = Effect.fn(function* getAccount(canSignIn = true) {

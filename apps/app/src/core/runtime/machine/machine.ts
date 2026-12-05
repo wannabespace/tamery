@@ -10,8 +10,9 @@ import type { MachineHostKey, MachineId } from '@tamery/shared/machine'
 import { machineIdSchema, machineKey } from '@tamery/shared/machine'
 import { omit, silently, toError } from '@tamery/shared/utils'
 import { Effect, Redacted, Result } from 'effect'
+import { useEffect } from 'react'
 
-import { getCollections } from '~/core/collections'
+import { getCollections, useCollections } from '~/core/collections'
 import { bearerToken, getSessionUser } from '~/lib/auth'
 import { posthog } from '~/lib/posthog'
 import { queryClient } from '~/lib/query-client'
@@ -176,12 +177,41 @@ const findMachineUrl = Effect.fn(function* findMachineUrl(
   })
 })
 
-const unpair = async (pairing: MachinePairing) => {
-  await silently(() =>
-    runtime.runPromise(getPairedClient(pairing).UnpairBrowser())
-  )
+const revokePairing = Effect.fn(function* revokePairing(
+  pairing: MachinePairing
+) {
+  yield* Effect.ignoreCause(getPairedClient(pairing).UnpairBrowser())
   clearMachinePairing(pairing)
+})
+
+const unpair = async (pairing: MachinePairing) => {
+  await runtime.runPromise(revokePairing(pairing))
   posthog.capture('machine_unpaired')
+}
+
+/** WARN(engine): `includeInitialState`, or TanStack DB never reports the delete of a row loaded before the subscription. */
+export const unpairRemovedMachines = (
+  machines: ReturnType<typeof getCollections>['machinesCollection']
+) =>
+  machines.subscribeChanges(
+    (changes) => {
+      for (const change of changes) {
+        const pairing =
+          change.type === 'delete' && machinePairings.get()[change.key]
+        if (pairing) {
+          void runtime.runPromise(revokePairing(pairing))
+        }
+      }
+    },
+    { includeInitialState: true }
+  )
+
+export const useUnpairRemovedMachines = () => {
+  const { machinesCollection } = useCollections()
+  useEffect(() => {
+    const subscription = unpairRemovedMachines(machinesCollection)
+    return () => subscription.unsubscribe()
+  }, [machinesCollection])
 }
 
 const getThisComputerAccount = async () => {
