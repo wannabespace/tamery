@@ -79,6 +79,12 @@ export class NotSignedIn extends Schema.TaggedError<NotSignedIn>()(
   override readonly message = `Not signed in. Run ${paint.accent('tamery login')}.`
 }
 
+export class SignedOut extends Schema.TaggedError<SignedOut>()('SignedOut', {
+  email: Schema.String,
+}) {
+  override readonly message = `${this.email} signed out of this computer, so the machine stopped. Run ${paint.accent('tamery login')}, then ${paint.accent('tamery machine')} again.`
+}
+
 export class SignInRejected extends Schema.TaggedError<SignInRejected>()(
   'SignInRejected',
   {}

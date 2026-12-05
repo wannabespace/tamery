@@ -34,7 +34,7 @@ Prints the account this computer is signed in to, or says it isn't signed in and
 tamery machine
 ```
 
-Lets the web app run your connections on this computer until you press **Ctrl+C**. If the computer isn't signed in yet, it signs in first, as `tamery login` does. [Tamery CLI](/cli/overview#run-the-machine) walks through pairing.
+Lets the web app run your connections on this computer until you press **Ctrl+C**. If the computer isn't signed in yet, it signs in first, as `tamery login` does. It stops within a few seconds once its account signs out of this computer, for example with `tamery logout`, and asks you to run `tamery login` before you start it again. [Tamery CLI](/cli/overview#run-the-machine) walks through pairing.
 
 It lists the computer under **Settings → Machines** in your account, with its hostname and the addresses it listens at, and keeps that entry current while it runs. It prints the account, the address it listens on and a link to connect a browser. When a browser clicks **Connect**, it asks you whether to allow it. It also reports requests it refused because of a wrong host or origin.
 
@@ -161,4 +161,4 @@ If you installed with the script but run `tamery` from another folder, the updat
 tamery logout
 ```
 
-Signs the CLI out of your account, removes this computer from **Settings → Machines**, and deletes what it stored on this computer: the session, the saved secrets, their key in the keychain, and every pairing. The next `tamery machine` signs in again, so this is also how you switch accounts.
+Signs the CLI out of your account, removes this computer from **Settings → Machines**, and deletes what it stored on this computer: the session, the saved secrets, their key in the keychain, and every pairing. A running `tamery machine` stops. The next `tamery machine` signs in again, so this is also how you switch accounts.

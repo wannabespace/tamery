@@ -5,14 +5,18 @@ import { EMPTY_SSH_TUNNEL } from '@tamery/connection/ssh/params'
 import { ConnectionType } from '@tamery/shared/enums/connection-type'
 import { SyncType } from '@tamery/shared/enums/sync-type'
 
+import type { RunsOn } from '~/core/runtime/machine/pairing'
+
 import type { ConnectionFormValues } from './connection-form'
 
 mock.module('~/core/runtime/machine/pairing', () => ({
+  CLOUD: 'cloud',
   defaultRunsOn: () => 'cloud',
   getConnectionRunsOn: () => 'cloud',
 }))
 
-const { getFoundDatabase } = await import('./connection-form')
+const { getFoundDatabase, getSuggestedRunsOn } =
+  await import('./connection-form')
 
 const pickFound = (connectionString: string): ConnectionFormValues => {
   const parts = guessConnection(connectionString, true)?.parts
@@ -63,3 +67,23 @@ test.each([
     }
   }
 )
+
+const PAIRED = '0190a1b2-0000-7000-8000-000000000001' as RunsOn
+
+test.each([
+  'postgres://me@127.0.0.1:5432/app',
+  'postgres://me@10.0.0.5:5432/app',
+  'sqlite:///Users/me/app.db',
+  'duckdb:///Users/me/data.duckdb',
+])('a new %s runs on the paired machine', (connectionString) => {
+  expect(getSuggestedRunsOn(pickFound(connectionString), PAIRED)).toBe(PAIRED)
+})
+
+test('a public or blank host, or no paired machine, keeps Tamery Cloud', () => {
+  const local = pickFound('postgres://me@127.0.0.1:5432/app')
+  expect(getSuggestedRunsOn(local, null)).toBe('cloud')
+  expect(getSuggestedRunsOn({ ...local, host: 'db.example.com' }, PAIRED)).toBe(
+    'cloud'
+  )
+  expect(getSuggestedRunsOn({ ...local, host: ' ' }, PAIRED)).toBe('cloud')
+})

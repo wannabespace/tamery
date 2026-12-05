@@ -202,6 +202,7 @@ const { Updates } = await import('../update-check')
 const { Vault } = await import('../vault')
 const { configFiles } = await import('../config-files')
 const commands = await import('../commands/logout')
+const { untilSignedOut } = await import('../sign-in')
 
 const runtime = ManagedRuntime.make(
   Layer.mergeAll(
@@ -1180,6 +1181,24 @@ describe('vault', () => {
       await logout()
       expect(fs.existsSync(configFiles.vault)).toBe(false)
       expect(pairings.labels()).toHaveLength(0)
+    } finally {
+      keychain.mockRestore()
+      fs.writeFileSync(configFiles.key, 'test-key')
+    }
+  })
+
+  test('a running machine stops once its account signs out on this computer', async () => {
+    const account = { email: 'me@tamery.test', id: USER_ID, token: 't' }
+    await runtime.runPromise(
+      Effect.andThen(Vault, (it) => it.setAccount(account))
+    )
+    const keychain = spyOn(Bun.secrets, 'delete').mockResolvedValue(true)
+    try {
+      const stopped = runtime.runPromise(Effect.flip(untilSignedOut(account)))
+      await logout()
+      const failure = await stopped
+      expect(failure._tag).toBe('SignedOut')
+      expect(failure.message).toContain('tamery login')
     } finally {
       keychain.mockRestore()
       fs.writeFileSync(configFiles.key, 'test-key')

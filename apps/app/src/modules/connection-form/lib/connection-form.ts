@@ -7,7 +7,7 @@ import type { ConnectionPatch } from '@tamery/connection/diagnosis'
 import type { ConnectionGuess } from '@tamery/connection/guess'
 import { guessConnection } from '@tamery/connection/guess'
 import type { GuessedParts } from '@tamery/connection/guess/types'
-import { isLocalHost } from '@tamery/connection/hosts'
+import { isInternalHost, isLocalHost } from '@tamery/connection/hosts'
 import { connectionSecrets } from '@tamery/connection/secrets'
 import type { SshTunnel } from '@tamery/connection/ssh/params'
 import { EMPTY_SSH_TUNNEL } from '@tamery/connection/ssh/params'
@@ -22,6 +22,7 @@ import { z } from 'zod'
 import type { Connection } from '~/core/connection/sync'
 import type { RunsOn } from '~/core/runtime/machine/pairing'
 import {
+  CLOUD,
   defaultRunsOn,
   getConnectionRunsOn,
 } from '~/core/runtime/machine/pairing'
@@ -190,6 +191,18 @@ export const getFoundDatabase = (values: ConnectionFormValues) => {
       )
     ).pipe(Result.getOrElse(() => false))
   return sameServer ? foundDatabase : null
+}
+
+export const getSuggestedRunsOn = (
+  values: ConnectionFormValues,
+  pairedMachine: RunsOn | null
+): RunsOn => {
+  const fallback = defaultRunsOn()
+  const host = values.host.trim()
+  const isLocal = !!getFileType(values) || (host !== '' && isInternalHost(host))
+  return fallback === CLOUD && isLocal && pairedMachine
+    ? pairedMachine
+    : fallback
 }
 
 export const getMissing = (values: ConnectionFormValues) =>

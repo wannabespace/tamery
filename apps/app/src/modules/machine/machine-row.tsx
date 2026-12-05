@@ -2,6 +2,15 @@ import { Delete02Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import type { MachineId } from '@tamery/shared/machine'
 import { MACHINE_INSTALL_COMMANDS } from '@tamery/shared/machine'
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@tamery/ui/components/alert-dialog'
 import { Button } from '@tamery/ui/components/button'
 import { CopyButton } from '@tamery/ui/components/custom/copy-button'
 import { InlineCode } from '@tamery/ui/components/custom/inline-code'
@@ -76,6 +85,7 @@ export const MachineRow = ({
   pairing: MachinePairing | null
 }) => {
   const { machinesCollection } = useCollections()
+  const [isConfirming, setIsConfirming] = useState(false)
   const status = useMachineStatus(pairing)
   const connect = useConnectMachine({
     machineId: listed.id,
@@ -151,7 +161,7 @@ export const MachineRow = ({
                 size="icon-xs"
                 variant="ghost-destructive"
                 aria-label="Remove"
-                onClick={remove}
+                onClick={() => setIsConfirming(true)}
               >
                 <HugeiconsIcon icon={Delete02Icon} />
               </Button>
@@ -162,6 +172,23 @@ export const MachineRow = ({
           </TooltipContent>
         </Tooltip>
       </SettingsRow>
+      <AlertDialog open={isConfirming} onOpenChange={setIsConfirming}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove {name}</AlertDialogTitle>
+            <AlertDialogDescription>
+              It leaves your account and this browser disconnects from it. A
+              machine that still runs shows up again.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel variant="outline">Cancel</AlertDialogCancel>
+            <AlertDialogCancel variant="destructive" onClick={remove}>
+              Remove
+            </AlertDialogCancel>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       {info && (info.latestVersion || status?.state === 'outdated') && (
         <SettingsRow
           title={

@@ -2,18 +2,20 @@ import process from 'node:process'
 
 import { log, spinner } from '@clack/prompts'
 import { challenge } from '@tamery/shared/challenge'
-import { Effect, Result, Sink, Stream } from 'effect'
+import { Effect, Result, Schedule, Sink, Stream } from 'effect'
 
 import { Analytics } from './analytics'
 import { Api } from './api'
 import { openBrowser } from './browser'
 import { env } from './env'
-import { NotSignedIn, SignInRejected } from './errors'
+import { NotSignedIn, SignedOut, SignInRejected } from './errors'
 import { LocalAccount } from './local-account'
 import { paint } from './paint'
+import type { VaultAccount } from './vault'
 import { Vault } from './vault'
 
 const SIGN_IN_TIMEOUT_MS = 5 * 60 * 1000
+const ACCOUNT_CHECK_INTERVAL = '2 seconds'
 
 const abortedBy = (signal: AbortSignal) =>
   Effect.callback<never, unknown>((resume, interrupted) =>
@@ -85,6 +87,19 @@ const signIn = Effect.gen(function* signIn() {
     )
   )
 }).pipe(Effect.scoped)
+
+export const untilSignedOut = Effect.fn(function* untilSignedOut(
+  account: VaultAccount
+) {
+  const vault = yield* Vault
+  yield* vault.account.pipe(
+    Effect.repeat({
+      schedule: Schedule.spaced(ACCOUNT_CHECK_INTERVAL),
+      until: (saved) => saved?.id !== account.id,
+    })
+  )
+  return yield* new SignedOut({ email: account.email })
+})
 
 export const getAccount = Effect.fn(function* getAccount(canSignIn = true) {
   const api = yield* Api

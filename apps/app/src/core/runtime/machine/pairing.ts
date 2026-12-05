@@ -203,6 +203,22 @@ export const useDropQueriesOnMachineChange = () => {
   }, [connectionMachinesCollection, connectionStringsCollection])
 }
 
+export const useDropRemovedMachinePairings = () => {
+  const { machinesCollection } = useCollections()
+  useEffect(() => {
+    const subscription = machinesCollection.subscribeChanges((changes) => {
+      for (const change of changes) {
+        const pairing =
+          change.type === 'delete' && machinePairings.get()[change.key]
+        if (pairing) {
+          clearMachinePairing(pairing)
+        }
+      }
+    })
+    return () => subscription.unsubscribe()
+  }, [machinesCollection])
+}
+
 export const clearMachinePairing = (pairing: MachinePairing) => {
   machinePairings.set((all) => omit(all, [pairing.machineId]))
   queryClient.removeQueries({

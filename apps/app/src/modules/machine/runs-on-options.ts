@@ -22,6 +22,7 @@ import { connectPickedMachine } from './connect-machine'
 interface RunsOnOption {
   description: string
   icon: IconSvgElement
+  isPaired?: boolean
   label: string
   value: RunsOn
 }
@@ -59,6 +60,7 @@ export const useRunsOnOptions = (
         ? 'Connected to this app.'
         : 'Asks that computer to allow this app.',
       icon: ComputerIcon,
+      isPaired: !!pairings[id],
       label: name,
       value: id,
     })),

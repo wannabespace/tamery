@@ -16,7 +16,7 @@ import { approvals } from '../machine/approvals'
 import { pairings } from '../machine/pairings'
 import { startMachine } from '../machine/run'
 import { paint } from '../paint'
-import { getAccount } from '../sign-in'
+import { getAccount, untilSignedOut } from '../sign-in'
 import { Updates } from '../update-check'
 import { Vault } from '../vault'
 
@@ -119,7 +119,7 @@ export const machine = Effect.fn(function* machine(options: {
           paint.dim('Ctrl+C to stop'),
         ].join('\n')
       )
-      yield* stopSignal
+      yield* Effect.raceFirst(stopSignal, untilSignedOut(account))
     })
   )
   outro(`Machine on ${name} stopped.`)
