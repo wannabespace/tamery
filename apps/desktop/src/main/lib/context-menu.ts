@@ -20,15 +20,6 @@ export const popupNativeContextMenu = (
 ): Promise<MenuPopupResult> =>
   // oxlint-disable-next-line promise/avoid-new -- Electron's Menu.popup resolves via callback
   new Promise((resolve) => {
-    let settled = false
-    const settle = (id: MenuPopupResult) => {
-      if (settled) {
-        return
-      }
-      settled = true
-      resolve(id)
-    }
-
     const toTemplate = (
       nodes: NativeMenuNode[]
     ): MenuItemConstructorOptions[] =>
@@ -54,7 +45,7 @@ export const popupNativeContextMenu = (
             return {
               accelerator: node.accelerator,
               checked: node.checked,
-              click: () => settle(node.id),
+              click: () => resolve(node.id),
               enabled: node.enabled !== false,
               icon: symbolIcon(node.symbol),
               label: node.label,
@@ -78,7 +69,7 @@ export const popupNativeContextMenu = (
     const zoom = event?.sender.getZoomFactor() ?? 1
 
     Menu.buildFromTemplate(toTemplate(items)).popup({
-      callback: () => setTimeout(() => settle(null), CLOSE_RESOLVE_DELAY_MS),
+      callback: () => setTimeout(() => resolve(null), CLOSE_RESOLVE_DELAY_MS),
       window: window ?? undefined,
       ...(position && {
         x: Math.round(position.x * zoom),
