@@ -10,7 +10,7 @@ import type { AppUIMessage } from '../message'
 import type { ChatProvider } from '../models/own-key'
 import type { ChatCandidate } from './auto-model'
 
-type Behavior = 'answers' | 'fails-after-text' | 'fails-first'
+type Behavior = 'answers' | 'calls-mcp' | 'fails-after-text' | 'fails-first'
 type StreamPart =
   Awaited<
     ReturnType<MockLanguageModelV4['doStream']>
@@ -44,6 +44,13 @@ const refused = (statusCode: number) =>
     url: 'https://provider.test',
   })
 
+const MCP_TOOL = {
+  description: 'Looks up stock',
+  inputSchema: { type: 'object' },
+  name: 'mcp__a9416ab5__qa_inventory_lookup',
+  title: 'Warehouse: Look up stock',
+}
+
 const calls: Parameters<MockLanguageModelV4['doStream']>[0][] = []
 const called: string[] = []
 const behaviors = new Map<string, Behavior>()
@@ -56,6 +63,20 @@ const modelOf = (row: string) =>
       const behavior = behaviors.get(row) ?? 'answers'
       if (behavior === 'fails-first') {
         return Promise.reject(limited())
+      }
+      if (behavior === 'calls-mcp') {
+        return Promise.resolve({
+          stream: convertArrayToReadableStream<StreamPart>([
+            { type: 'stream-start', warnings: [] },
+            {
+              input: '{}',
+              toolCallId: 'call',
+              toolName: MCP_TOOL.name,
+              type: 'tool-call',
+            },
+            FINISH,
+          ]),
+        })
       }
       return Promise.resolve({
         stream: convertArrayToReadableStream<StreamPart>(
@@ -194,7 +215,8 @@ const answer = async (
   candidates: [ChatCandidate, ...ChatCandidate[]],
   admit: (provider: ChatProvider) => Effect.Effect<boolean> = () =>
     Effect.succeed(true),
-  messages: AppUIMessage[] = [HI]
+  messages: AppUIMessage[] = [HI],
+  mcpTools: (typeof MCP_TOOL)[] = []
 ) => {
   calls.length = 0
   called.length = 0
@@ -212,6 +234,7 @@ const answer = async (
       safeEntries: [],
       type: ConnectionType.Postgres,
     },
+    mcpTools,
     messages,
     onEnd: (ended) =>
       Effect.sync(() => {
@@ -473,4 +496,28 @@ test("a step counts toward the message's tokens what it costs: its output and th
     },
   ])
   expect(message?.metadata?.tokens).toBe(1015)
+})
+
+test('an MCP call carries its server name and tool title to the window and into the stored answer', async () => {
+  behaviors.set('a', 'calls-mcp')
+  const { chunks, message } = await answer(
+    [candidate('a')],
+    undefined,
+    [HI],
+    [MCP_TOOL]
+  )
+  behaviors.clear()
+
+  expect(chunks).toContainEqual(
+    expect.objectContaining({
+      title: MCP_TOOL.title,
+      type: 'tool-input-available',
+    })
+  )
+  expect(message?.parts.at(-1)).toMatchObject({
+    state: 'input-available',
+    title: MCP_TOOL.title,
+    toolName: MCP_TOOL.name,
+    type: 'dynamic-tool',
+  })
 })

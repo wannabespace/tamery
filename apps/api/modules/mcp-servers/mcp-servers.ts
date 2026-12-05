@@ -19,6 +19,7 @@ import {
   findMcpTool,
   fitMcpTools,
   getMcpToolName,
+  getMcpToolTitle,
   limitMcpResponses,
   listMcpServerTools,
   MAX_MCP_SERVERS,
@@ -365,6 +366,7 @@ const make = Effect.gen(function* makeMcpServers() {
               description: describeMcpTool(server.name, tool),
               inputSchema: tool.inputSchema,
               name: getMcpToolName(server.id, tool.name),
+              title: getMcpToolTitle(server.name, tool.title ?? tool.name),
             }))
           )
         ),

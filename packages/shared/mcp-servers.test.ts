@@ -3,6 +3,7 @@ import { expect, test } from 'bun:test'
 import {
   describeMcpFailure,
   findMcpTool,
+  getMcpCallTitle,
   getMcpToolName,
   isLoopbackUrl,
   limitMcpResponses,
@@ -78,4 +79,14 @@ test("a failure never repeats the server's words", () => {
   expect(describeMcpFailure(new Error('secret-token'))).toBe(
     "Tamery couldn't reach the app's server."
   )
+})
+
+test('an MCP call shows the server this device knows, then the title it was made with, then its model tool name', () => {
+  const call = { toolName: 'mcp__a9416ab5__qa_inventory_lookup' }
+  const titled = { ...call, title: 'Warehouse: Look up stock' }
+  const found = { server: { name: 'Stock' }, tool: { title: 'Find stock' } }
+
+  expect(getMcpCallTitle(titled, found)).toBe('Stock: Find stock')
+  expect(getMcpCallTitle(titled, null)).toBe('Warehouse: Look up stock')
+  expect(getMcpCallTitle(call, null)).toBe('a9416ab5: qa_inventory_lookup')
 })

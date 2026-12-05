@@ -903,3 +903,34 @@ test('a change the user declined or Auto skipped is in the agent activity log', 
     { error: SKIPPED, tool: 'execute' },
   ])
 })
+
+test('a window keeps the title an MCP call was made with through Run, so its answer matches the stored call', async () => {
+  const call = {
+    input: { jql: 'text ~ "orders"' },
+    toolCallId: 'mcp-titled',
+    toolName: 'mcp__0a1b2c3d__search_issues',
+  }
+  const title = 'Jira: Search issues'
+  const { chat, sent } = createChat([
+    step({ ...call, dynamic: true, title, type: 'tool-input-available' }),
+  ])
+
+  await chat.sendMessage({ text: 'Find the orders issue' })
+  await Bun.sleep(10)
+  await runtime.runPromise(
+    mcpToolRuns.decide({
+      approved: true,
+      call,
+      chat,
+      transcript: chat.messages,
+    })
+  )
+  await Bun.sleep(10)
+
+  expect(sent[1]?.at(-1)?.parts.at(-1)).toMatchObject({
+    output: { text: 'Issue PROJ-1: rows from orders' },
+    state: 'output-available',
+    title,
+    type: 'dynamic-tool',
+  })
+})
