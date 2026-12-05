@@ -2,11 +2,11 @@ import { ConnectionType, Provider } from '@tamery/shared/enums/connection-type'
 import { SyncType } from '@tamery/shared/enums/sync-type'
 import { NotWorkspaceEditor } from '@tamery/shared/errors/connections'
 import { RpcDefect } from '@tamery/shared/rpc'
+import { NullableString, Uuid7 } from '@tamery/shared/schemas'
 import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
 import { Auth } from '../../../rpc/middleware'
-import { NullableString, Uuid7 } from '../../../rpc/schemas'
 import { Connection } from './schemas'
 
 export const CreateConnection = Rpc.make('CreateConnection', {

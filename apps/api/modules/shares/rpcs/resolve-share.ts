@@ -1,12 +1,12 @@
 import { Dialect } from '@tamery/shared/enums/connection-type'
 import { RpcDefect } from '@tamery/shared/rpc'
+import { Uuid } from '@tamery/shared/schemas'
 import { ShareAccessError, ShareUnlockError } from '@tamery/shared/share'
 import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 import { z } from 'zod'
 
 import { ProxySecret } from '../../../rpc/middleware'
-import { Uuid } from '../../../rpc/schemas'
 import { ShareFields } from './schemas'
 
 const ResolvedShare = Schema.Struct({

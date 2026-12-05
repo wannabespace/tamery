@@ -10,12 +10,12 @@ import {
   PrivateAiEndpoint,
 } from '@tamery/shared/errors/ai'
 import { RpcDefect } from '@tamery/shared/rpc'
+import { Uuid7 } from '@tamery/shared/schemas'
 import { objectEntries } from '@tamery/shared/utils'
 import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
 import { Auth } from '../../../rpc/middleware'
-import { Uuid7 } from '../../../rpc/schemas'
 
 const text = (max: number) =>
   Schema.Trim.check(Schema.isNonEmpty(), Schema.isMaxLength(max))

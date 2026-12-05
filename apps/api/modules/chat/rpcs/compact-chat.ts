@@ -1,5 +1,6 @@
 import { InternalError } from '@tamery/shared/errors/http'
 import { RpcDefect } from '@tamery/shared/rpc'
+import { Uuid7 } from '@tamery/shared/schemas'
 import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
@@ -8,7 +9,6 @@ import {
   PaidAi,
   RequiredPermission,
 } from '../../../rpc/middleware'
-import { Uuid7 } from '../../../rpc/schemas'
 
 export const CompactChat = Rpc.make('CompactChat', {
   defect: RpcDefect,

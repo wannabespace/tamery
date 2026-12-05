@@ -1,8 +1,8 @@
 import { RpcDefect } from '@tamery/shared/rpc'
+import { Uuid7 } from '@tamery/shared/schemas'
 import { Rpc } from 'effect/rpc'
 
 import { AiPermissions } from '../../../rpc/middleware'
-import { Uuid7 } from '../../../rpc/schemas'
 
 export const AbortChatStream = Rpc.make('AbortChatStream', {
   defect: RpcDefect,

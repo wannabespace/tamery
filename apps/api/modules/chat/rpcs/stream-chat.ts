@@ -6,6 +6,7 @@ import {
 } from '@tamery/shared/ai-provider'
 import { BadRequest, Conflict, NotFound } from '@tamery/shared/errors/http'
 import { jsonEncoded, RpcDefect } from '@tamery/shared/rpc'
+import { Uuid7 } from '@tamery/shared/schemas'
 import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
@@ -14,7 +15,6 @@ import {
   PaidAi,
   RequiredPermission,
 } from '../../../rpc/middleware'
-import { Uuid7 } from '../../../rpc/schemas'
 import { ChatChunk, LocalTools, StartTurnError } from './schemas'
 
 export const FailedAgents = Schema.Array(

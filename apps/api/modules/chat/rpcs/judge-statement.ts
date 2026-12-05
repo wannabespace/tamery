@@ -1,5 +1,6 @@
 import { ConnectionResourceNotFound } from '@tamery/shared/errors/connections'
 import { RpcDefect } from '@tamery/shared/rpc'
+import { Uuid7 } from '@tamery/shared/schemas'
 import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
@@ -10,7 +11,6 @@ import {
   RequiredPermission,
   UserRateLimit,
 } from '../../../rpc/middleware'
-import { Uuid7 } from '../../../rpc/schemas'
 import { ToolCallId } from './schemas'
 
 export const JudgeStatement = Rpc.make('JudgeStatement', {

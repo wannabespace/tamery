@@ -5,11 +5,11 @@ import {
   TooManyRequests,
 } from '@tamery/shared/errors/http'
 import { RpcDefect } from '@tamery/shared/rpc'
+import { Email } from '@tamery/shared/schemas'
 import { Schema, SchemaTransformation } from 'effect'
 import { Rpc } from 'effect/rpc'
 
 import { Auth } from '../../../rpc/middleware'
-import { Email } from '../../../rpc/schemas'
 
 export const AddSeat = Rpc.make('AddSeat', {
   defect: RpcDefect,

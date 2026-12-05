@@ -1,9 +1,9 @@
 import { RpcDefect } from '@tamery/shared/rpc'
+import { Uuid7 } from '@tamery/shared/schemas'
 import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
 import { Auth, RateLimit, UserRateLimit } from '../../../rpc/middleware'
-import { Uuid7 } from '../../../rpc/schemas'
 import { McpServerRefresh } from './schemas'
 
 export const ConnectMcpServer = Rpc.make('ConnectMcpServer', {

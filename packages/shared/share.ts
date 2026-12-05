@@ -11,6 +11,7 @@ import {
 } from './errors/shares'
 import { activeFilter, FILTER_OPERATORS, FILTERS_LIST } from './filters'
 import { jsonEncoded } from './rpc'
+import { Uuid } from './schemas'
 
 export const SHARE_PAGE_SIZE = 100
 export const SHARE_MAX_PAGES = 100
@@ -59,8 +60,6 @@ const shareView = z.object({
 export type ShareView = z.infer<typeof shareView>
 
 export const NEW_SHARE = null
-
-const Uuid = Schema.String.check(Schema.isUUID())
 
 // WARN(security): Only the operator is read: the rest of `ref` decides how values reach SQL, so it is always the canonical filter.
 const ShareFilterRef = Schema.Struct({ operator: Schema.String }).pipe(

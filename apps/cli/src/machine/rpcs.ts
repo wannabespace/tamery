@@ -15,6 +15,7 @@ import {
 } from '@tamery/shared/errors/machine'
 import { MACHINE_INSTALL_COMMANDS } from '@tamery/shared/machine'
 import { RpcDefect } from '@tamery/shared/rpc'
+import { Uuid7 } from '@tamery/shared/schemas'
 import { objectEntries } from '@tamery/shared/utils'
 import { Schema, SchemaTransformation } from 'effect'
 import { Rpc, RpcGroup } from 'effect/rpc'
@@ -26,7 +27,6 @@ const HEX_64 = /^[\dA-Fa-f]{64}$/u
 const MAX_LABEL_LENGTH = 100
 
 const Nonce = Schema.String.check(Schema.isPattern(HEX_64))
-const ConnectionId = Schema.String.check(Schema.isUUID(7))
 const ConnectionString = Schema.String.check(Schema.isMinLength(1))
 
 const VaultErrors = [KeychainRefused, MachineKeyLost, VaultUnreadable] as const
@@ -79,7 +79,7 @@ export const PairBrowser = Rpc.make('PairBrowser', {
 export const SaveSecrets = Rpc.make('SaveSecrets', {
   defect: RpcDefect,
   error: Schema.Union([NotFound, ...VaultErrors]),
-  payload: { connectionId: ConnectionId, connectionString: ConnectionString },
+  payload: { connectionId: Uuid7, connectionString: ConnectionString },
 }).middleware(Paired)
 
 export const TrustHostKey = Rpc.make('TrustHostKey', {
@@ -108,7 +108,7 @@ export const KeepFoundPassword = Rpc.make('KeepFoundPassword', {
   defect: RpcDefect,
   error: Schema.Union([NotFound, ...VaultErrors]),
   payload: {
-    connectionId: ConnectionId,
+    connectionId: Uuid7,
     connectionString: ConnectionString,
     found: ConnectionString,
   },

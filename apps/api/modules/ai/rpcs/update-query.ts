@@ -2,6 +2,7 @@ import { AI_QUERY_LIMITS } from '@tamery/ai/limits'
 import { ConnectionType } from '@tamery/shared/enums/connection-type'
 import { AiRequestFailed } from '@tamery/shared/errors/ai'
 import { RpcDefect } from '@tamery/shared/rpc'
+import { limited } from '@tamery/shared/schemas'
 import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
@@ -10,7 +11,6 @@ import {
   Permissions,
   RequiredPermission,
 } from '../../../rpc/middleware'
-import { limited } from '../../../rpc/schemas'
 
 export const UpdateQuery = Rpc.make('UpdateQuery', {
   defect: RpcDefect,

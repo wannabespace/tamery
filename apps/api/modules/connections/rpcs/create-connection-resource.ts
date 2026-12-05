@@ -1,10 +1,10 @@
 import { ConnectionNotFound } from '@tamery/shared/errors/connections'
 import { RpcDefect } from '@tamery/shared/rpc'
+import { NullableString, Uuid } from '@tamery/shared/schemas'
 import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
 import { Auth, LogPayload } from '../../../rpc/middleware'
-import { NullableString, Uuid } from '../../../rpc/schemas'
 import { ConnectionResource } from './schemas'
 
 export const CreateConnectionResource = Rpc.make('CreateConnectionResource', {

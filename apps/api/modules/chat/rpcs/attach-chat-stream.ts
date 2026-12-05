@@ -1,10 +1,10 @@
 import { chatEffort } from '@tamery/ai/models/settings'
 import { RpcDefect } from '@tamery/shared/rpc'
+import { Uuid7 } from '@tamery/shared/schemas'
 import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
 import { AiPermissions, RequiredPermission } from '../../../rpc/middleware'
-import { Uuid7 } from '../../../rpc/schemas'
 import { ChatChunk, LocalTools, StartTurnError } from './schemas'
 
 export const AttachChatStream = Rpc.make('AttachChatStream', {

@@ -11,6 +11,7 @@ import {
   MCP_SERVER_NAME_CHARS,
   withSignal,
 } from '@tamery/shared/mcp-servers'
+import { Uuid7 } from '@tamery/shared/schemas'
 import { Duration, Effect, Schema } from 'effect'
 import { app } from 'electron'
 import { v7 } from 'uuid'
@@ -32,8 +33,6 @@ const store = createPrivateStore<{ servers: LocalServer[] }>({
 
 const LIST_TIMEOUT = Duration.seconds(10)
 
-const ServerId = Schema.String.check(Schema.isUUID(7))
-
 const refused = () =>
   new McpServerFailed({ message: 'Tamery refused this MCP server request.' })
 
@@ -50,13 +49,13 @@ const decodeAdd = Schema.Struct({
 
 const decodeCall = Schema.Struct({
   args: Schema.Unknown,
-  serverId: ServerId,
+  serverId: Uuid7,
   tool: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(200)),
 })
 
 const decodeEnabled = Schema.Struct({
   enabled: Schema.Boolean,
-  id: ServerId,
+  id: Uuid7,
 })
 
 const getServers = () => store.get('servers')
@@ -141,7 +140,7 @@ export const mcpServers = {
     })),
   remove: (id: string) =>
     Effect.gen(function* remove() {
-      const serverId = yield* decode(ServerId, id)
+      const serverId = yield* decode(Uuid7, id)
       setServers((servers) =>
         servers.filter((server) => server.id !== serverId)
       )

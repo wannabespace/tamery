@@ -18,10 +18,11 @@ import {
   MCP_TOOLS_PER_SERVER,
 } from '@tamery/shared/mcp-servers'
 import { jsonEncoded, Output } from '@tamery/shared/rpc'
+import { limited, Uuid7 } from '@tamery/shared/schemas'
 import type { UIMessageChunk } from 'ai'
 import { Schema } from 'effect'
 
-import { limited, RowFields, Uuid7 } from '../../../rpc/schemas'
+import { RowFields } from '../../../rpc/schemas'
 
 export const NoChat = [ChatNotFound, ConnectionResourceNotFound]
 

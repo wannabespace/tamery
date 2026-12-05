@@ -1,8 +1,8 @@
 import { RpcDefect } from '@tamery/shared/rpc'
+import { Uuid7 } from '@tamery/shared/schemas'
 import { Rpc } from 'effect/rpc'
 
 import { Auth, LogPayload } from '../../../rpc/middleware'
-import { Uuid7 } from '../../../rpc/schemas'
 import { AuthApiError } from './schemas'
 
 export const LeaveWorkspace = Rpc.make('LeaveWorkspace', {

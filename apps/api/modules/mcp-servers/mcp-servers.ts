@@ -26,6 +26,7 @@ import {
   MCP_SIGN_IN_MS,
   withSignal,
 } from '@tamery/shared/mcp-servers'
+import { Uuid7 } from '@tamery/shared/schemas'
 import { and, asc, eq, isNull, lt, or } from 'drizzle-orm'
 import { Context, Duration, Effect, Layer, Result, Schema } from 'effect'
 
@@ -44,7 +45,7 @@ const REFRESH_TIMEOUT = Duration.seconds(15)
 const STALE_TOOLS_MS = 60 * 60 * 1000
 const RUN_CLAIM_SECONDS = 7 * 24 * 60 * 60
 
-const isServerId = Schema.is(Schema.String.check(Schema.isUUID(7)))
+const isServerId = Schema.is(Uuid7)
 
 const make = Effect.gen(function* makeMcpServers() {
   const db = yield* Db

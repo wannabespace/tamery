@@ -1,8 +1,8 @@
 import { RpcDefect } from '@tamery/shared/rpc'
+import { Email, Uuid7 } from '@tamery/shared/schemas'
 import { Rpc } from 'effect/rpc'
 
 import { Auth, LogPayload } from '../../../rpc/middleware'
-import { Email, Uuid7 } from '../../../rpc/schemas'
 import { AuthApiError, InvitableRole } from './schemas'
 
 export const InviteWorkspaceMember = Rpc.make('InviteWorkspaceMember', {

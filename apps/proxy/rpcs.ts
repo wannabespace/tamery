@@ -8,6 +8,7 @@ import {
   ShareUnreachable,
 } from '@tamery/shared/errors/shares'
 import { OutputValues, RpcDefect } from '@tamery/shared/rpc'
+import { Uuid } from '@tamery/shared/schemas'
 import { SHARE_MAX_PAGES, ShareViewFields } from '@tamery/shared/share'
 import { Schema } from 'effect'
 import { Rpc, RpcGroup } from 'effect/rpc'
@@ -21,8 +22,6 @@ import {
   TooManyDatabaseReads,
 } from './errors'
 import { RequestLog, WebOrigin } from './rpc/middleware'
-
-const Uuid = Schema.String.check(Schema.isUUID())
 
 const shareAccess = {
   id: Uuid,

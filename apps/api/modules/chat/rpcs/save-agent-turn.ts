@@ -1,10 +1,10 @@
 import { BadRequest, Conflict, NotFound } from '@tamery/shared/errors/http'
 import { jsonEncoded, RpcDefect } from '@tamery/shared/rpc'
+import { Uuid7 } from '@tamery/shared/schemas'
 import { Schema } from 'effect'
 import { Rpc } from 'effect/rpc'
 
 import { AiPermissions } from '../../../rpc/middleware'
-import { Uuid7 } from '../../../rpc/schemas'
 import { NoChat } from './schemas'
 
 export const SaveAgentTurn = Rpc.make('SaveAgentTurn', {

@@ -4,6 +4,7 @@ import type { AppUIMessage } from '@tamery/ai/message'
 import { isRelayed } from '@tamery/ai/message'
 import { parseAttachmentRef } from '@tamery/shared/attachments'
 import { NotFound } from '@tamery/shared/errors/http'
+import { Uuid7 } from '@tamery/shared/schemas'
 import { omit } from '@tamery/shared/utils'
 import { validateUIMessages } from 'ai'
 import { Effect, Schema, Stream } from 'effect'
@@ -21,7 +22,7 @@ import { ChatRpcs } from '../rpcs'
 import { ChatSession } from '../session'
 import { ChatTurn } from '../turn'
 
-const isAttachmentId = Schema.is(Schema.String.check(Schema.isUUID(7)))
+const isAttachmentId = Schema.is(Uuid7)
 
 const ATTACHMENT_ERRORS = {
   BAD_REQUEST: invalidMessages,

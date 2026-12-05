@@ -1,9 +1,10 @@
 import type { MachineId } from '@tamery/shared/machine'
 import { machineIdSchema, TAMERY_CLOUD } from '@tamery/shared/machine'
+import { Url } from '@tamery/shared/schemas'
 import { Schema } from 'effect'
 import { z } from 'zod'
 
-import { RowFields, Url } from '../../../rpc/schemas'
+import { RowFields } from '../../../rpc/schemas'
 
 const Row = { ...RowFields, userId: Schema.String }
 
