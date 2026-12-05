@@ -4,7 +4,7 @@ import { ChatStream } from '@tamery/ai/features'
 import { ChatRpcs } from '@tamery/api-contract/chat'
 import { AiAccess, CurrentSession, Payer } from '@tamery/api-contract/context'
 import { PinnedProviderUnavailable } from '@tamery/shared/errors/chat'
-import { Effect, Fiber, Layer, ManagedRuntime, Stream } from 'effect'
+import { Effect, Fiber, Latch, Layer, ManagedRuntime, Stream } from 'effect'
 import { Headers } from 'effect/http'
 import { Rpc, RpcMessage } from 'effect/rpc'
 
@@ -154,13 +154,25 @@ test('a chat already answering refuses the send before any stream opens', async 
 
 test('a client that leaves before the first chunk cancels the answer it was sent', async () => {
   cancel.mockClear()
+  const read = Latch.makeUnsafe()
   start.mockImplementationOnce(() =>
-    Effect.succeed(new ReadableStream({ cancel }))
+    Effect.succeed(
+      new ReadableStream(
+        {
+          cancel,
+          pull: () => {
+            read.openUnsafe()
+            return Promise.withResolvers<undefined>().promise
+          },
+        },
+        { highWaterMark: 0 }
+      )
+    )
   )
   await runtime.runPromise(
     Effect.gen(function* leave() {
       const reading = yield* Effect.forkChild(Stream.runDrain(answerStream()))
-      yield* Effect.sleep(10)
+      yield* read.await
       yield* Fiber.interrupt(reading)
     })
   )
