@@ -6,6 +6,7 @@ import { legacyRows } from './rpcs'
 
 const big = 9_007_199_254_740_993n
 
+// WARN(deprecated): Tests 0.x legacy rows; remove after 2027-01.
 test('old clients get a big json integer as main sent it', () => {
   expect(legacyRows([[big, { n: [big] }]], Dialect.Postgres)).toEqual([
     [Number(big), { n: [Number(big)] }],

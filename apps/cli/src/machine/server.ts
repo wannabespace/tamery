@@ -23,7 +23,7 @@ import type { Updates } from '../update-check'
 import type { Connections } from './connections'
 import type { Approver } from './handlers'
 import { machineHandlers, ThisMachine } from './handlers'
-import { handleLegacyRpc } from './legacy'
+import { handleLegacyRpc } from './legacy-deprecated'
 import { BrowserId, Paired, Unexpected } from './middleware'
 import { pairings } from './pairings'
 import { MachineRpcs } from './rpcs'
@@ -156,6 +156,7 @@ export const serveMachine = Effect.fn(function* serveMachine({
       }
       const answer = await serveRpc(request, {
         effect: handler,
+        // WARN(deprecated): 0.x apps' legacy oRPC; remove after 2027-01.
         legacy: (legacy) => handleLegacyRpc(legacy, handlers),
       })
       for (const [name, value] of Object.entries(cors)) {

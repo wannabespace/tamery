@@ -12,7 +12,7 @@ import { cors } from 'hono/cors'
 import { ApiClient } from './api-client'
 import { env, nodeEnv } from './env'
 import { proxyHandlers } from './handlers'
-import { handleLegacyRpc } from './legacy'
+import { handleLegacyRpc } from './legacy-deprecated'
 import { guardedForwarding } from './public-host'
 import { isWebOrigin } from './rpc/middleware-live'
 import { makeRpcHandler } from './rpc/server'
@@ -48,6 +48,7 @@ const app = new Hono()
   .all('/rpc/*', (c) =>
     serveRpc(c.req.raw, {
       effect: rpc.handler,
+      // WARN(deprecated): 0.x clients' legacy oRPC; remove after 2027-01.
       legacy: (request) => handleLegacyRpc(request, handlers),
     })
   )

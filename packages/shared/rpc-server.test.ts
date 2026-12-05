@@ -226,6 +226,7 @@ const route = async (headers: Record<string, string>) => {
   return answer.text()
 }
 
+// WARN(deprecated): Tests the 0.x legacy branch of `serveRpc`; remove after 2027-01.
 test('a request without a 1.x version reaches legacy oRPC on the same path', async () => {
   const headerSets: Record<string, string>[] = [
     {},

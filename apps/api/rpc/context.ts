@@ -43,7 +43,7 @@ export class AiAccess extends Context.Service<
 
 export class Payer extends Context.Service<Payer, AiPayer>()('rpc/Payer') {}
 
-// WARN(contract): MIN_DESKTOP_VERSION is a 0.x minor; a 1.x desktop is held back by RPC_MIN_VERSION instead.
+// WARN(deprecated): MIN_DESKTOP_VERSION is a 0.x minor (1.x is held back by RPC_MIN_VERSION); remove after 2027-01.
 export const isDesktopOutdated = (
   headers: Headers,
   minDesktopVersion: number | undefined
