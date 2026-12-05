@@ -1,3 +1,5 @@
+import { Hex } from 'effect/encoding'
+
 const record = (value: unknown) =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
     ? (value as Record<string, unknown>)
@@ -65,10 +67,7 @@ export const toWire = (bsonType: string, value: unknown) =>
     ? value
     : (STORED[bsonType]?.(value) ?? value)
 
-const hex = (bytes: Uint8Array) =>
-  Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
-
 export const newObjectId = () =>
   `${Math.floor(Date.now() / 1000)
     .toString(16)
-    .padStart(8, '0')}${hex(crypto.getRandomValues(new Uint8Array(8)))}`
+    .padStart(8, '0')}${Hex.encode(crypto.getRandomValues(new Uint8Array(8)))}`
