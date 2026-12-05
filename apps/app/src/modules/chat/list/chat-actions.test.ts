@@ -9,14 +9,13 @@ let unread: string[] = []
 const events: [string, unknown][] = []
 const stopped: string[] = []
 mock.module('../stores', () => ({
-  chatDraftWrites: { cancel: () => {} },
+  chatDraftWrites: { clear: () => {} },
   chatFilesStore: () => ({ set: () => {} }),
   chatProviderPinsValue: {
     set: (update: (current: typeof pins) => typeof pins) => {
       pins = update(pins)
     },
   },
-  setChatDraft: () => {},
   unreadChatsValue: {
     set: (update: (current: string[]) => string[]) => {
       unread = update(unread)

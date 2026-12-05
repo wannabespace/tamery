@@ -3,6 +3,7 @@ import { makeQueryRpcs } from '@tamery/query-proxy/rpcs'
 import { Dialect } from '@tamery/shared/enums/connection-type'
 import { ShareRefresh } from '@tamery/shared/enums/share-refresh'
 import {
+  ShareHostNotFound,
   ShareHostPrivate,
   ShareUnavailable,
   ShareUnreachable,
@@ -15,6 +16,7 @@ import { Rpc, RpcGroup } from 'effect/rpc'
 import {
   CertificateFilesUnreadable,
   ConnectionError,
+  HostNotFound,
   MachineCredentialsUnsupported,
   PrivateHost,
   ShareError,
@@ -33,7 +35,12 @@ const shareAccess = {
 
 export const CheckShare = Rpc.make('CheckShare', {
   defect: RpcDefect,
-  error: Schema.Union([ConnectionError, ShareHostPrivate, ShareUnreachable]),
+  error: Schema.Union([
+    ConnectionError,
+    ShareHostNotFound,
+    ShareHostPrivate,
+    ShareUnreachable,
+  ]),
   payload: {
     ...ShareViewFields,
     dialect: Schema.Enum(Dialect),
@@ -90,6 +97,7 @@ export const QueryRpcs = makeQueryRpcs(
   Schema.Union([
     CertificateFilesUnreadable,
     ConnectionError,
+    HostNotFound,
     MachineCredentialsUnsupported,
     PrivateHost,
   ])

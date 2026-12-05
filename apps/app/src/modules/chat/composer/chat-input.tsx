@@ -204,6 +204,7 @@ export const ChatInput = ({
       }
       menu.reset()
       setText('')
+      chatDraftWrites.clear(chatId, connectionResource.id)
       setNotice(null)
     }
     const keywords = isSql

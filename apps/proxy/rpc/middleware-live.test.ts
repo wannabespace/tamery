@@ -1,6 +1,7 @@
 import { expect, mock, test } from 'bun:test'
 
 import { CLIENT_IP_HEADER } from '@tamery/shared/constants'
+import { ShareHostPrivate } from '@tamery/shared/errors/shares'
 import { ORIGINS } from '@tamery/shared/origins'
 import { Cause, Data, Effect, Exit, Logger } from 'effect'
 import { HttpServerRequest } from 'effect/http'
@@ -13,6 +14,7 @@ mock.module('~/env', () => ({
 const { RequestInfo } = await import('./context')
 const { RequestLog, WebOrigin } = await import('./middleware')
 const { middlewareLayer } = await import('./middleware-live')
+const { HostNotFound } = await import('../errors')
 
 const DRIVER_MESSAGE = 'Key (card)=(4111) already exists'
 
@@ -78,6 +80,24 @@ test('a failed query logs its status and tag, never the driver message', async (
     status: 500,
     tag: 'ConstraintViolation',
     userId: 'owner',
+  })
+})
+
+test('refusals of hosts the proxy cannot serve log as 4xx, out of the 5xx alerts', async () => {
+  const notFound = await call(
+    'ExecuteQuery',
+    Effect.fail(
+      new HostNotFound({ message: 'getaddrinfo ENOTFOUND db.acme.io' })
+    )
+  )
+  expect(notFound.line).toMatchObject({ status: 400, tag: 'HostNotFound' })
+  const privateShare = await call(
+    'CheckShare',
+    Effect.fail(new ShareHostPrivate())
+  )
+  expect(privateShare.line).toMatchObject({
+    error: { type: 'ShareHostPrivate' },
+    status: 400,
   })
 })
 

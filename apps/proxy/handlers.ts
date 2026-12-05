@@ -3,6 +3,7 @@ import { DriverErrorSchema } from '@tamery/connection/errors/errors'
 import { replaceErrorPrefix } from '@tamery/connection/queries'
 import { queryHandlers } from '@tamery/query-proxy'
 import {
+  ShareHostNotFound,
   ShareHostPrivate,
   ShareUnavailable,
   ShareUnreachable,
@@ -12,6 +13,7 @@ import { toError, uppercaseFirst } from '@tamery/shared/utils'
 import { Cause, Effect, Exit, Redacted, Result, Schema } from 'effect'
 
 import { ApiClient } from './api-client'
+import { HostNotFound } from './errors'
 import { assertReachable } from './public-host'
 import { RequestInfo } from './rpc/context'
 import { ProxyRpcs } from './rpcs'
@@ -67,12 +69,17 @@ export const proxyHandlers = ProxyRpcs.toLayer(
             })
           )
           if (Exit.isFailure(read)) {
-            const message = getReadMessage(Cause.squash(read.cause))
-            return yield* message === PRIVATE_HOST_MESSAGE
-              ? new ShareHostPrivate()
-              : new ShareUnreachable({
-                  message: `Tamery’s servers could not read this table: ${message}`,
-                })
+            const failure = Cause.squash(read.cause)
+            const message = getReadMessage(failure)
+            if (message === PRIVATE_HOST_MESSAGE) {
+              return yield* new ShareHostPrivate()
+            }
+            const refusal = {
+              message: `Tamery’s servers could not read this table: ${message}`,
+            }
+            return yield* failure instanceof HostNotFound
+              ? new ShareHostNotFound(refusal)
+              : new ShareUnreachable(refusal)
           }
         }),
       GetShareInfo: (input) =>
