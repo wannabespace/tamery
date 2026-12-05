@@ -1,6 +1,6 @@
 import { AiChat02Icon } from '@hugeicons/core-free-icons'
+import { SecureRandom } from 'effect/crypto'
 import { memoize } from 'memoza'
-import { v7 } from 'uuid'
 
 import type { TabKind } from '~/core/tabs/types'
 
@@ -14,7 +14,9 @@ export const newChatTabId = 'chat'
 
 export const chatTabId = (chatId: string) => `chat:${chatId}`
 
-const unsavedNewChatId = memoize((_resourceId: string) => v7())
+const unsavedNewChatId = memoize((_resourceId: string) =>
+  SecureRandom.uuidV7Unsafe()
+)
 
 const getNewChatId = (resourceId: string) =>
   newChatIdsValue.get()[resourceId] ?? unsavedNewChatId(resourceId)

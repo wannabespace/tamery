@@ -2,7 +2,7 @@ import { AI_QUERY_LIMITS } from '@tamery/ai/limits'
 import type { SchemaNoteText } from '@tamery/ai/schema-notes'
 import { formatSchemaNotes, getNoteScope } from '@tamery/ai/schema-notes'
 import { Effect } from 'effect'
-import { v7 } from 'uuid'
+import { SecureRandom } from 'effect/crypto'
 
 import { getCollections, mutateOffline } from '~/core/collections'
 import { posthog } from '~/lib/posthog'
@@ -34,7 +34,7 @@ export const schemaNotes = {
       getCollections().schemaNotesCollection.insert({
         ...target,
         createdAt: new Date(),
-        id: v7(),
+        id: SecureRandom.uuidV7Unsafe(),
         updatedAt: new Date(),
       })
     )

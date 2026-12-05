@@ -1,7 +1,7 @@
 import type { AiProviderStatus } from '@tamery/shared/ai-provider'
 import type { ConnectionType } from '@tamery/shared/enums/connection-type'
 import { UNTRUSTED_DATA_NOTE } from '@tamery/shared/mcp'
-import type { McpServerTool } from '@tamery/shared/mcp-servers'
+import type { McpChatTool } from '@tamery/shared/mcp-servers'
 import { UNTRUSTED_MCP_NOTE } from '@tamery/shared/mcp-servers'
 import { noop } from '@tamery/shared/utils'
 import type { DataUIPart, TelemetryOptions, ToolSet } from 'ai'
@@ -18,7 +18,7 @@ import type { LanguageModel, ModelRetryContext } from 'ai-retry'
 import { isErrorAttempt } from 'ai-retry'
 import { createRetryableModel } from 'ai-retry/language-model'
 import { Effect, Schema } from 'effect'
-import { v7 } from 'uuid'
+import { SecureRandom } from 'effect/crypto'
 
 import { spawnAgentInput } from '../chat-link-tools'
 import { CHAT_LIMITS } from '../limits'
@@ -149,7 +149,9 @@ const FILE_TOKENS = 1500
 
 // WARN(engine): A file's data URL is base64, so counting it as text would drop the whole history to fit one screenshot.
 const estimatePartTokens = (part: { type: string }) =>
-  part.type === 'file' ? FILE_TOKENS : JSON.stringify(part).length / 4
+  part.type === 'file'
+    ? FILE_TOKENS
+    : JSON.stringify({ ...part, toolMetadata: undefined }).length / 4
 
 export const estimateTokens = (message: AppUIMessage) =>
   message.parts.reduce((sum, part) => sum + estimatePartTokens(part), 0)
@@ -219,9 +221,7 @@ export interface ChatStepInput {
   summary?: string
   connection: ChatConnection
   /** WARN(security): Only a lead chat's own turn: never a subagent or a relayed message, whose words must not reach another app unclicked. */
-  mcpTools?: (Pick<McpServerTool, 'description' | 'inputSchema' | 'name'> & {
-    title: string
-  })[]
+  mcpTools?: McpChatTool[]
   messages: AppUIMessage[]
   onEnd: (message: AppUIMessage) => Effect.Effect<void>
   onError: (error: unknown) => string
@@ -414,7 +414,7 @@ export const streamChatStep = async (data: ChatStepInput) => {
   })
 
   return toUIMessageStream({
-    generateMessageId: () => v7(),
+    generateMessageId: () => SecureRandom.uuidV7Unsafe(),
     // WARN(contract): The answering provider goes out on `start-step`, once ai-retry picked it, so the switch notice never lands above an answer already read.
     messageMetadata: ({ part }) => {
       if (part.type === 'start-step') {

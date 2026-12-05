@@ -4,8 +4,8 @@ import type { ChatTools } from '@tamery/ai/tools'
 import { RESUMABLE_TOOLS } from '@tamery/ai/tools'
 import { getToolName, isToolUIPart } from 'ai'
 import { Effect } from 'effect'
+import { SecureRandom } from 'effect/crypto'
 import { createStore } from 'seitu'
-import { v7 } from 'uuid'
 
 import { ApiClient } from '~/lib/api'
 
@@ -21,7 +21,7 @@ interface ClaimedCall {
 export const NOT_RESUMED =
   'A step that does more than read, such as a subagent, a message to another chat or a note, runs only in the window that started it, never twice. If that window closed, click Continue.'
 
-const WINDOW_ID = v7()
+const WINDOW_ID = SecureRandom.uuidV7Unsafe()
 /** WARN(sync): Under the server's claim TTL for a resumable read (`RESUMABLE_CLAIM_SECONDS` in `@tamery/ai`), or a long read loses its claim to another window. */
 const RENEW_MS = 20_000
 
@@ -194,12 +194,9 @@ export const toolCallClaims = {
   ) {
     return yield* Effect.raceFirst(
       run,
-      Effect.sleep(RENEW_MS).pipe(
-        Effect.andThen(
-          requestClaim(chatId, toolCallId, toolName).pipe(
-            Effect.catchCause(() => Effect.succeed(true))
-          )
-        ),
+      requestClaim(chatId, toolCallId, toolName).pipe(
+        Effect.catchCause(() => Effect.succeed(true)),
+        Effect.delay(RENEW_MS),
         Effect.repeat({ until: (claimed) => !claimed }),
         Effect.as(null)
       )

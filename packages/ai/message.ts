@@ -5,6 +5,7 @@ import type {
 import { MCP_TOOL_PREFIX } from '@tamery/shared/mcp-servers'
 import type { DynamicToolUIPart, UIMessage } from 'ai'
 import { isTextUIPart } from 'ai'
+import { Array as Arr } from 'effect'
 
 import type { ChatModelId } from './models/list'
 import type { ChatEffort } from './models/settings'
@@ -100,22 +101,12 @@ interface MessagePartRow {
 }
 
 export const messagesFromPartRows = (rows: MessagePartRow[]): AppUIMessage[] =>
-  Object.values(Object.groupBy(rows, (row) => row.messageId)).flatMap(
-    (group) => {
-      const first = group?.[0]
-      if (!(first && group)) {
-        return []
-      }
-      return {
-        id: first.messageId,
-        metadata: first.metadata ?? undefined,
-        parts: group
-          .toSorted((a, b) => a.order - b.order)
-          .map(({ part }) => part),
-        role: first.role,
-      }
-    }
-  )
+  Object.values(Arr.groupBy(rows, (row) => row.messageId)).map((group) => ({
+    id: group[0].messageId,
+    metadata: group[0].metadata ?? undefined,
+    parts: group.toSorted((a, b) => a.order - b.order).map(({ part }) => part),
+    role: group[0].role,
+  }))
 
 export const mergeMessages = (
   persisted: AppUIMessage[],

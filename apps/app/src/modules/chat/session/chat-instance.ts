@@ -4,8 +4,8 @@ import { AUTO_MODEL, servesModel } from '@tamery/ai/models/settings'
 import type { ChatOnFinishCallback, UIMessageChunk } from 'ai'
 import { lastAssistantMessageIsCompleteWithToolCalls } from 'ai'
 import { Context, Effect, Option, Stream } from 'effect'
+import { SecureRandom } from 'effect/crypto'
 import { memoize } from 'memoza'
-import { v7 } from 'uuid'
 
 import { refreshAi } from '~/core/settings/refresh-ai'
 import {
@@ -131,7 +131,7 @@ export const getChatInstance = memoize(
     subagent?: { parentChatId: string; title: string }
   }) => {
     const chat: Chat<AppUIMessage> = new Chat<AppUIMessage>({
-      generateId: v7,
+      generateId: SecureRandom.uuidV7Unsafe,
       id: data.chatId,
       onError: (error) => {
         if (isChatBlockError(error)) {

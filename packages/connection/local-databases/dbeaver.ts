@@ -62,10 +62,7 @@ export const dbeaver: Finder = {
   read: Effect.fn(function* readDbeaver(dataDir: string) {
     const { connections } = yield* readText(
       path.join(dataDir, DATA_SOURCES)
-    ).pipe(
-      Effect.andThen((contents) => parse(() => JSON.parse(contents))),
-      Effect.andThen(decode(dataSourcesSchema))
-    )
+    ).pipe(Effect.andThen(decode(Schema.fromJsonString(dataSourcesSchema))))
     const credentials = yield* readBytes(path.join(dataDir, CREDENTIALS)).pipe(
       Effect.andThen((file) =>
         parse(() => {
@@ -74,15 +71,13 @@ export const dbeaver: Finder = {
             CREDENTIALS_KEY,
             file.subarray(0, IV_BYTES)
           )
-          return JSON.parse(
-            Buffer.concat([
-              decipher.update(file.subarray(IV_BYTES)),
-              decipher.final(),
-            ]).toString('utf-8')
-          )
+          return Buffer.concat([
+            decipher.update(file.subarray(IV_BYTES)),
+            decipher.final(),
+          ]).toString('utf-8')
         })
       ),
-      Effect.andThen(decode(credentialsSchema)),
+      Effect.andThen(decode(Schema.fromJsonString(credentialsSchema))),
       Effect.option
     )
     return validEntries(connectionSchema, Object.entries(connections)).map(

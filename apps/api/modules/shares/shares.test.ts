@@ -19,9 +19,9 @@ import { NEW_SHARE } from '@tamery/shared/share'
 import type { ShareSaveInput } from '@tamery/shared/share'
 import { eq } from 'drizzle-orm'
 import { Duration, Effect, Layer, ManagedRuntime, Redacted } from 'effect'
+import { SecureRandom } from 'effect/crypto'
 import { RateLimiter } from 'effect/persistence'
 import { createPermix } from 'permix'
-import { v7 } from 'uuid'
 
 import '~/test-database'
 
@@ -99,7 +99,7 @@ beforeEach(async () => {
   consume.mockClear()
   consume.mockImplementation(allow)
   await db.execute('TRUNCATE users, workspaces CASCADE')
-  userId = v7()
+  userId = SecureRandom.uuidV7Unsafe()
   await db.insert(users).values({
     email: `${userId}@tamery.test`,
     id: userId,
@@ -108,11 +108,11 @@ beforeEach(async () => {
   })
   const [workspace] = await db
     .insert(workspaces)
-    .values({ name: 'Team', slug: v7() })
+    .values({ name: 'Team', slug: SecureRandom.uuidV7Unsafe() })
     .returning({ id: workspaces.id })
   workspaceId = workspace?.id ?? ''
   await db.insert(members).values({ role: 'editor', userId, workspaceId })
-  const secret = v7()
+  const secret = SecureRandom.uuidV7Unsafe()
   await db.insert(workspaceEncryptionKeys).values({ secret, workspaceId })
   const [connection] = await db
     .insert(connections)

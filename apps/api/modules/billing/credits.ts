@@ -28,8 +28,8 @@ import {
   sum,
 } from 'drizzle-orm'
 import { Cause, Context, Effect, Exit, Layer } from 'effect'
+import { SecureRandom } from 'effect/crypto'
 import { Stripe as StripeClient } from 'stripe'
-import { v7 } from 'uuid'
 
 import { Db } from '~/platform/db'
 import { Stripe } from '~/platform/stripe'
@@ -335,7 +335,7 @@ const make = Effect.gen(function* makeCredits() {
         return false
       }
     }
-    const attemptId = v7()
+    const attemptId = SecureRandom.uuidV7Unsafe()
     const [account] = yield* db
       .update(creditAccounts)
       .set({
@@ -453,7 +453,7 @@ const make = Effect.gen(function* makeCredits() {
     inPaidSlot: <A, E, R>(userId: string, run: Effect.Effect<A, E, R>) =>
       Effect.acquireUseRelease(
         Effect.gen(function* takeSlot() {
-          const callId = v7()
+          const callId = SecureRandom.uuidV7Unsafe()
           if (!(yield* hold(userId, callId))) {
             return yield* Effect.fail(new PaidCallsBusy())
           }

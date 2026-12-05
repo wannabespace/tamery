@@ -9,9 +9,9 @@ import {
   Redacted,
   Schema,
 } from 'effect'
+import { SecureRandom } from 'effect/crypto'
 import { RateLimiter } from 'effect/persistence'
 import type { Stripe as StripeClient } from 'stripe'
-import { v7 } from 'uuid'
 
 import '~/test-database'
 
@@ -89,7 +89,13 @@ const createUser = async (
 ) => {
   const [user] = await db
     .insert(users)
-    .values({ email, emailVerified, id: v7(), name: email, normalizedEmail })
+    .values({
+      email,
+      emailVerified,
+      id: SecureRandom.uuidV7Unsafe(),
+      name: email,
+      normalizedEmail,
+    })
     .returning({ email: users.email, id: users.id })
 
   if (!user) {

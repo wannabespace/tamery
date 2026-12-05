@@ -53,7 +53,9 @@
     "@tamery/shared": "workspace:*",
     "@tamery/sql": "workspace:*",
     "@types/bun": "catalog:",
+    "@types/d3-dsv": "catalog:",
     "citty": "catalog:",
+    "d3-dsv": "catalog:",
     "effect": "catalog:",
     "mongodb": "catalog:",
     "mssql": "catalog:",
@@ -65,7 +67,6 @@
     "srvx": "catalog:",
     "ssh-config": "catalog:",
     "ssh2": "catalog:",
-    "typescript": "catalog:",
-    "uuid": "catalog:"
+    "typescript": "catalog:"
   }
 }

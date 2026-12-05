@@ -40,7 +40,6 @@
     "socks": "catalog:",
     "ssh-config": "catalog:",
     "ssh2": "catalog:",
-    "uuid": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

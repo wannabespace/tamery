@@ -5,7 +5,7 @@ import {
 import { Dialect } from '@tamery/shared/enums/connection-type'
 import { eq, queryOnce } from '@tanstack/react-db'
 import { queryOptions } from '@tanstack/react-query'
-import { v7 } from 'uuid'
+import { SecureRandom } from 'effect/crypto'
 import { z } from 'zod'
 
 import { getCapabilities } from '~/core/catalog/capabilities'
@@ -127,7 +127,7 @@ const storeResources = async (
         connectionsResourcesCollection.insert({
           connectionId: connection.id,
           createdAt: new Date(),
-          id: v7(),
+          id: SecureRandom.uuidV7Unsafe(),
           name,
           updatedAt: new Date(),
         })

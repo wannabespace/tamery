@@ -2,7 +2,7 @@ import { beforeEach, expect, mock, test } from 'bun:test'
 
 import { eq } from 'drizzle-orm'
 import { Effect, ManagedRuntime } from 'effect'
-import { v7 } from 'uuid'
+import { SecureRandom } from 'effect/crypto'
 
 import '~/test-database'
 
@@ -26,7 +26,7 @@ let userId = ''
 
 beforeEach(async () => {
   create.mockClear()
-  userId = v7()
+  userId = SecureRandom.uuidV7Unsafe()
   const email = `${userId}@tamery.test`
   await promiseDb
     .insert(users)

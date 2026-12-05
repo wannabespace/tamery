@@ -19,8 +19,7 @@
     "ai-retry": "catalog:",
     "d3-dsv": "catalog:",
     "effect": "catalog:",
-    "memoza": "catalog:",
-    "uuid": "catalog:"
+    "memoza": "catalog:"
   },
   "devDependencies": {
     "@types/d3-dsv": "catalog:"

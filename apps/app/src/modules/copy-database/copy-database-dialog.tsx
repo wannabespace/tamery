@@ -8,8 +8,8 @@ import {
 } from '@tamery/ui/components/dialog'
 import { useMutation } from '@tanstack/react-query'
 import { Effect } from 'effect'
+import { SecureRandom } from 'effect/crypto'
 import { createRef, useEffect, useImperativeHandle, useState } from 'react'
-import { v7 as uuidv7 } from 'uuid'
 
 import { getCapabilities } from '~/core/catalog/capabilities'
 import { refreshCatalog } from '~/core/connection/refresh-after-run'
@@ -186,7 +186,7 @@ export const CopyDatabaseDialog = () => {
               onSelectionChange={setSelection}
               onSubmit={(picked) =>
                 copy.mutate({
-                  id: uuidv7(),
+                  id: SecureRandom.uuidV7Unsafe(),
                   selection,
                   source,
                   stop: new AbortController(),

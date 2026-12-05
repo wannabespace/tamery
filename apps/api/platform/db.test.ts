@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test'
 
 import { eq, sql } from 'drizzle-orm'
 import { Cause, Effect, Exit, Fiber, Latch, ManagedRuntime } from 'effect'
-import { v7 } from 'uuid'
+import { SecureRandom } from 'effect/crypto'
 
 import '~/test-database'
 
@@ -14,7 +14,7 @@ const runtime = ManagedRuntime.make(Db.layer)
 const db = await runtime.runPromise(Db)
 
 const newUser = () => {
-  const id = v7()
+  const id = SecureRandom.uuidV7Unsafe()
   const email = `${id}@tamery.test`
   return { email, id, name: email, normalizedEmail: email }
 }

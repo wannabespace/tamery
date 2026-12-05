@@ -1,6 +1,5 @@
 import process from 'node:process'
-
-import { sleep } from '@tamery/shared/utils'
+import { setTimeout as sleep } from 'node:timers/promises'
 
 import { runtime } from '~/runtime'
 

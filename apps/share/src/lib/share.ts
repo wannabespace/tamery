@@ -16,14 +16,23 @@ export const SHARE_LOCKED = 'This table needs a password'
 const UNAVAILABLE = 'This table cannot be loaded right now.'
 
 // WARN(contract): Throw, never return, as data outlives invalidation under `staleTime: 'static'`, and a fresh Error keeps proxy messages from the viewer.
-const failure = (cause: Cause.Cause<unknown>) => {
-  const error = Cause.squash(cause)
+const failure = (error: unknown) => {
   if (Predicate.isTagged(error, 'ShareNotFound')) {
     return notFound()
   }
   return new Error(
     Predicate.isTagged(error, 'ShareLocked') ? SHARE_LOCKED : UNAVAILABLE
   )
+}
+
+const readProxy = async <A, E>(
+  read: (proxy: ProxyClient['Service']) => Effect.Effect<A, E>
+) => {
+  try {
+    return await runtime.runPromise(Effect.andThen(ProxyClient, read))
+  } catch (error) {
+    throw failure(error)
+  }
 }
 
 const isShareError = Schema.is(ShareError)
@@ -39,17 +48,9 @@ const cellText = (value: unknown, kind: ColumnKind | null) => {
 export const getShare = createServerFn({ method: 'GET' })
   .validator(z.object({ id: z.string(), page: sharePage }))
   .handler(async ({ data }) => {
-    const read = await runtime.runPromiseExit(
-      Effect.andThen(ProxyClient, (proxy) =>
-        proxy.GetShareRows({ ...data, token: unlockToken.get(data.id) })
-      )
+    const share = await readProxy((proxy) =>
+      proxy.GetShareRows({ ...data, token: unlockToken.get(data.id) })
     )
-
-    if (Exit.isFailure(read)) {
-      throw failure(read.cause)
-    }
-
-    const share = read.value
     const { columns, rows } = share
 
     return {
@@ -63,17 +64,9 @@ export const getShare = createServerFn({ method: 'GET' })
 export const getShareInfo = createServerFn({ method: 'GET' })
   .validator(z.object({ id: z.string() }))
   .handler(async ({ data }) => {
-    const read = await runtime.runPromiseExit(
-      Effect.andThen(ProxyClient, (proxy) =>
-        proxy.GetShareInfo({ id: data.id, token: unlockToken.get(data.id) })
-      )
+    const info = await readProxy((proxy) =>
+      proxy.GetShareInfo({ id: data.id, token: unlockToken.get(data.id) })
     )
-
-    if (Exit.isFailure(read)) {
-      throw failure(read.cause)
-    }
-
-    const info = read.value
 
     return {
       ...info,

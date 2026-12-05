@@ -54,9 +54,7 @@
     "stripe": "catalog:",
     "ua-parser-js": "catalog:",
     "unpdf": "catalog:",
-    "uuid": "catalog:",
-    "validator": "catalog:",
-    "zod": "catalog:"
+    "validator": "catalog:"
   },
   "devDependencies": {
     "@orpc/client": "catalog:",

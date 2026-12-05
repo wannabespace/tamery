@@ -4,8 +4,9 @@ import { AiFeature } from '@tamery/ai/usage'
 import { addMonths } from 'date-fns'
 import { eq } from 'drizzle-orm'
 import { Effect, Latch, Layer, ManagedRuntime } from 'effect'
+import { SecureRandom } from 'effect/crypto'
+import { TestClock } from 'effect/testing'
 import { Stripe as StripeClient } from 'stripe'
-import { v7 } from 'uuid'
 
 import '~/test-database'
 
@@ -63,7 +64,7 @@ beforeEach(async () => {
   found = []
   subscription = { periodStart: new Date(Date.now() - 60_000) }
   await db.execute('TRUNCATE users CASCADE')
-  userId = v7()
+  userId = SecureRandom.uuidV7Unsafe()
   const email = `${userId}@tamery.test`
   await db
     .insert(users)
@@ -116,7 +117,14 @@ const attempt = async () => {
 }
 
 const ageAttempt = async () => {
-  const old = v7({ msecs: Date.now() - 2 * 24 * 60 * 60 * 1000 })
+  const old = await Effect.runPromise(
+    TestClock.setTime(Date.now() - 2 * 24 * 60 * 60 * 1000).pipe(
+      Effect.andThen(
+        SecureRandom.make(SecureRandom.randomBytesUnsafe).uuidV7()
+      ),
+      Effect.provide(TestClock.layer())
+    )
+  )
   await db
     .update(creditAccounts)
     .set({ autoTopUpAttemptId: old, autoTopUpCheckedAt: null })

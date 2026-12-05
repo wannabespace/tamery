@@ -1,7 +1,7 @@
 import type { Chat } from '@ai-sdk/react'
 import type { AppUIMessage } from '@tamery/ai/message'
 import { Effect } from 'effect'
-import { v7 } from 'uuid'
+import { SecureRandom } from 'effect/crypto'
 
 import { getStatement, runSql } from '../composer/sql-run'
 import type { QueuedMessage } from '../stores'
@@ -38,5 +38,7 @@ export const deliverMessage = Effect.fn(function* deliverMessage(
         ),
       ]
     : yield* messageParts(text, mentions, files)
-  yield* Effect.promise(() => chat.send({ id: v7(), parts, role: 'user' }))
+  yield* Effect.promise(() =>
+    chat.send({ id: SecureRandom.uuidV7Unsafe(), parts, role: 'user' })
+  )
 })

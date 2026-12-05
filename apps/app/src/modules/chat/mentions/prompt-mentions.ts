@@ -3,6 +3,7 @@ import { matchesSearch } from '@tamery/shared/utils'
 import { eq, useLiveQuery } from '@tanstack/react-db'
 import { useQuery } from '@tanstack/react-query'
 import { useParams } from '@tanstack/react-router'
+import { Array as Arr } from 'effect'
 import { useId, useState } from 'react'
 import { useSubscription } from 'seitu/react'
 
@@ -277,13 +278,13 @@ export const usePromptMentions = ({
     return index === -1 ? Number.POSITIVE_INFINITY : index
   }
   const byConnection = Object.values(
-    Object.groupBy(
+    Arr.groupBy(
       resources
         .filter((item) => item.id !== connectionResource.id)
         .toSorted((a, b) => recency(a) - recency(b)),
       (item) => item.connectionId
     )
-  ).flatMap((group) => (group ? [group] : []))
+  )
   const known = (): PromptMention[] => [
     ...byConnection.flatMap((group) =>
       group.map((item) => resourceSuggestion(item, group.length).mention)
@@ -296,7 +297,7 @@ export const usePromptMentions = ({
   ]
   const expanded =
     trigger?.char === '@'
-      ? byConnection.find((group) => group[0]?.connectionId === expandedId)
+      ? byConnection.find((group) => group[0].connectionId === expandedId)
       : undefined
 
   const listed = (): PromptSuggestion[] => {
@@ -433,7 +434,7 @@ export const usePromptMentions = ({
   return {
     collapse,
     expand,
-    expanded: expanded?.[0]?.name ?? null,
+    expanded: expanded?.[0].name ?? null,
     highlighted: active?.id ?? '',
     isOpen,
     listId,

@@ -61,9 +61,12 @@ await write(
   '.codex/skills/merge/SKILL.md',
   '---\nbase: &base\n  name: merged-name\n  description: From the merge\n<<: *base\n---\nMerged.\n'
 )
+await mkdir(path.join(home, '.claude/skills/unreadable/SKILL.md'), {
+  recursive: true,
+})
 
 describe('localSkills', () => {
-  it('reads names and descriptions from front matter, falling back to the path', async () => {
+  it('reads names and descriptions from front matter, falling back to the path, and skips a file it cannot read', async () => {
     const skills = await localSkills.list()
     expect(
       skills.map(({ description, kind, name, source }) => [

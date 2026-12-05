@@ -4,7 +4,9 @@ import {
   describeMcpFailure,
   findMcpTool,
   getMcpCallTitle,
+  getMcpToolLabel,
   getMcpToolName,
+  getMcpToolTitle,
   isLoopbackUrl,
   limitMcpResponses,
   listMcpServerTools,
@@ -92,4 +94,25 @@ test('an MCP call shows the server this device knows, then the title it was made
   expect(getMcpCallTitle(titled, found)).toBe('Stock: Find stock')
   expect(getMcpCallTitle(titled, null)).toBe('Warehouse: Look up stock')
   expect(getMcpCallTitle(call, null)).toBe('a9416ab5: qa_inventory_lookup')
+})
+
+test('a tool without a readable title is labelled by its name', () => {
+  const name = 'qa_inventory_lookup'
+
+  expect(getMcpToolLabel({ name, title: null })).toBe(name)
+  expect(getMcpToolLabel({ name, title: '' })).toBe(name)
+  expect(getMcpToolLabel({ name, title: ' \u200B\n' })).toBe(name)
+})
+
+test('a label drops bidi, control and zero-width characters and keeps right-to-left text', () => {
+  expect(
+    getMcpToolTitle('Ware\u202Ehouse\u2066', 'Look\nup\u200B stock\u0007')
+  ).toBe('Warehouse: Look up stock')
+  expect(getMcpToolTitle('מחסן', 'חיפוש מלאי')).toBe('מחסן: חיפוש מלאי')
+  expect(
+    getMcpCallTitle(
+      { toolMetadata: { title: 'Stock:\u202E kcots' }, toolName: 'mcp__a' },
+      null
+    )
+  ).toBe('Stock: kcots')
 })
