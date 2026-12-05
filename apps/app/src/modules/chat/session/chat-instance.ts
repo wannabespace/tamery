@@ -50,7 +50,6 @@ const pinnedProviderId = (chatId: string) =>
     Effect.orElseSucceed(() => chatProviderPinsValue.get()[chatId])
   )
 
-// WARN(contract): Agents on this computer serving the pick run first, in order, before the server; one added elsewhere is skipped, a pinned one never passes it on.
 const leadingAgents = Effect.fn(function* leadingAgents(
   pick: string,
   chatId: string,
@@ -89,7 +88,6 @@ const leadingAgents = Effect.fn(function* leadingAgents(
     )
   }
   if (pick !== AUTO_MODEL) {
-    // WARN(contract): Only a picked series reads the catalog; one that cannot be read leaves the turn to the server, which answers or refuses the pick.
     const catalog = yield* Effect.tryPromise(() =>
       queryClient.query({
         ...chatModelsQuery(agents.map(({ id }) => id)),

@@ -43,7 +43,6 @@ export const refreshMcpServers = () =>
     queryClient.invalidateQueries({ queryKey: LOCAL_KEY }),
   ])
 
-// WARN(contract): A server on this computer that fails to list leaves only its tools out; the turn still goes.
 export const getLocalMcpTools = async () => {
   const listed = window.electron
     ? await queryClient.query(localMcpToolsQueryOptions).catch(() => [])

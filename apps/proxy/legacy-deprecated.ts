@@ -70,7 +70,7 @@ const toLegacyError = (failure: Rpc.Error<RpcGroup.Rpcs<typeof ProxyRpcs>>) => {
       message: failure.message,
     })
   }
-  // WARN(contract): Old apps got a host that does not resolve as `PrivateHost`'s 403 and a share on one as `ShareUnreachable`; the cause keeps the real failure for the log.
+  // WARN(contract): Old apps got a host that does not resolve as `PrivateHost`'s 403 and a share on one as `ShareUnreachable`.
   let legacy: unknown = failure
   if (failure._tag === 'HostNotFound') {
     legacy = new PrivateHost({ message: failure.message })

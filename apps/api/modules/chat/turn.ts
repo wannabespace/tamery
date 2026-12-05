@@ -31,7 +31,6 @@ import { chatsChannel } from './publishers'
 import type { ChatSession } from './session'
 import { storeSuggestion, storeTitle } from './turn-extras'
 
-/** WARN(contract): A step after a tool call starts with the provider that answered the step before, so one answer mixes providers only when that one fails. */
 const continueWith = (
   candidates: readonly ChatCandidate[],
   last: AppUIMessage | undefined,

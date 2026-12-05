@@ -315,7 +315,7 @@ export const AUTO_CHAT_MODELS: ChatModelId[] = [
 /** WARN(sync): In the same order as `AUTO_CHAT_MODELS`; each must be an effort its model supports. */
 export const AUTO_CHAT_EFFORTS: ChatEffort[] = ['low', 'medium', 'high']
 
-/** WARN(contract): Auto's fallbacks on Tamery and OpenRouter, each a candidate of its own; a window under Claude's would shrink every Auto chat's history and compaction point. */
+/** WARN(contract): A fallback with a window under Claude's would shrink every Auto chat's history and compaction point. */
 export const CHAT_FALLBACKS: ChatModelId[] = [
   'openai/gpt-6.2-sol',
   'google/gemini-4-argon',
