@@ -23,6 +23,7 @@ const withoutSession = async (request: Request) => {
   }
 }
 
+// WARN(deprecated): Tests 0.x legacy oRPC; remove after 2027-01.
 test('a request without a 1.x version reaches legacy oRPC on /rpc, as on main', async () => {
   const headerSets: Record<string, string>[] = [
     {},

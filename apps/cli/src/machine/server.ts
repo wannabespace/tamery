@@ -156,6 +156,7 @@ export const serveMachine = Effect.fn(function* serveMachine({
       }
       const answer = await serveRpc(request, {
         effect: handler,
+        // WARN(deprecated): 0.x apps' legacy oRPC; remove after 2027-01.
         legacy: (legacy) => handleLegacyRpc(legacy, handlers),
       })
       for (const [name, value] of Object.entries(cors)) {

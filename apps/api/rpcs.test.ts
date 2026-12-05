@@ -98,6 +98,7 @@ test('a chat message that nests undefined crosses the wire as JSON would carry i
   ).toMatchObject({ messages: sent })
 })
 
+// WARN(deprecated): Tests what 0.x legacy oRPC sends; remove after 2027-01.
 test('a legacy oRPC chat message keeps its nested undefined', () => {
   const id = '0190a5f2-8c3e-7a1b-9c2d-3e4f5a6b7c8d'
   expect(

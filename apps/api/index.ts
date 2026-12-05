@@ -122,6 +122,7 @@ const app = new Hono<{
   .all('/rpc/*', (c) =>
     serveRpc(c.req.raw, {
       effect: rpc.handler,
+      // WARN(deprecated): 0.x clients' legacy oRPC; remove after 2027-01.
       legacy: () => handleLegacyRpc(c),
     })
   )

@@ -122,6 +122,7 @@ export const makeQueryRpcs = <Error extends Schema.Top>(error: Error) => {
   )
 }
 
+// WARN(deprecated): Only 0.x legacy oRPC uses this and everything below; remove after 2027-01.
 const oldBigints = (value: unknown, dialect: Dialect): unknown => {
   if (typeof value === 'bigint') {
     return dialect === Dialect.MySQL ? value.toString() : Number(value)

@@ -68,6 +68,7 @@ export const serveRpc = (
       request.headers.get('x-desktop-version') ??
       ''
   )
+  // WARN(deprecated): Only 0.x clients reach legacy oRPC; remove this branch and `legacy` after 2027-01.
   if (Result.isFailure(version) || version.success.major === 0) {
     return serve.legacy(request)
   }
