@@ -2,7 +2,7 @@ import { glob, readFile, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import path from 'node:path'
 
-import { Effect, Result } from 'effect'
+import { Result } from 'effect'
 import { Yaml } from 'effect/encoding'
 import { z } from 'zod'
 
@@ -74,13 +74,7 @@ export const localSkills = {
           glob(path.join(homedir(), source.pattern))
         )
         return Promise.all(
-          files.map((file) =>
-            Effect.runPromise(
-              Effect.tryPromise(() => readSkill(file, source)).pipe(
-                Effect.orElseSucceed(() => null)
-              )
-            )
-          )
+          files.map((file) => readSkill(file, source).catch(() => null))
         )
       })
     )
