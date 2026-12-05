@@ -1,7 +1,7 @@
+import { makeRpc } from '@tamery/shared/rpc'
 import { Schema } from 'effect'
 
 import { Auth, LogPayload } from '../middleware'
-import { makeRpc } from '../rpc'
 import { AuthApiError, InvitableRole } from './schemas'
 
 export const ListWorkspaceInvitations = makeRpc('ListWorkspaceInvitations', {

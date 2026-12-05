@@ -1,8 +1,8 @@
 import { Forbidden } from '@tamery/shared/errors/http'
 import { ChallengeMismatch } from '@tamery/shared/errors/machines'
+import { makeRpc } from '@tamery/shared/rpc'
 import { Schema } from 'effect'
 
-import { makeRpc } from '../rpc'
 import { Challenge } from './schemas'
 
 export const ExchangeSignInChallenge = makeRpc('ExchangeSignInChallenge', {

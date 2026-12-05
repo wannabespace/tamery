@@ -16,7 +16,6 @@ import {
   RequestLog,
   UserRateLimit,
 } from '@tamery/api-contract/middleware'
-import { permissions } from '@tamery/api-contract/permissions'
 import { ApiRpcs } from '@tamery/api-contract/rpcs'
 import { TooManyRequests } from '@tamery/shared/errors/http'
 import type { Schema } from 'effect'
@@ -24,6 +23,8 @@ import { Context, Effect, Layer } from 'effect'
 import { RateLimiter } from 'effect/persistence'
 import type { RpcMiddleware } from 'effect/rpc'
 import { Rpc, RpcGroup, RpcTest } from 'effect/rpc'
+
+import { permissions } from '~/rpc/permissions'
 
 import { ipRateLimitLayer, userRateLimitLayer } from './rate-limit'
 

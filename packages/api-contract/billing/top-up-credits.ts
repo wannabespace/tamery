@@ -1,10 +1,10 @@
 import { StripeNotConfigured } from '@tamery/shared/errors/billing'
 import { BadRequest, InternalError } from '@tamery/shared/errors/http'
 import { MissingPermission } from '@tamery/shared/errors/permissions'
+import { makeRpc } from '@tamery/shared/rpc'
 import { Schema } from 'effect'
 
 import { Permissions } from '../middleware'
-import { makeRpc } from '../rpc'
 import { CheckoutUrl, TopUpAmount } from './schemas'
 
 export const TopUpCredits = makeRpc('TopUpCredits', {

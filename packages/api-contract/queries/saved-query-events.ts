@@ -1,5 +1,6 @@
+import { makeRpc } from '@tamery/shared/rpc'
+
 import { Auth } from '../middleware'
-import { makeRpc } from '../rpc'
 import { SyncChange } from '../schemas'
 import { SavedQuery } from './schemas'
 

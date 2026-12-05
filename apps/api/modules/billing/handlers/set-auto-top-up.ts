@@ -1,10 +1,11 @@
 import { BillingRpcs } from '@tamery/api-contract/billing'
 import { CurrentSession } from '@tamery/api-contract/context'
-import { permissions } from '@tamery/api-contract/permissions'
 import { CREDIT_TOP_UP } from '@tamery/shared/credits'
 import { AutoTopUpNeedsCard } from '@tamery/shared/errors/billing'
 import { BadRequest, Forbidden } from '@tamery/shared/errors/http'
 import { Effect } from 'effect'
+
+import { permissions } from '~/rpc/permissions'
 
 import { Credits } from '../credits'
 

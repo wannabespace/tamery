@@ -1,14 +1,11 @@
 {
   "extends": "@tamery/configs/ts/base.json",
   "compilerOptions": {
-    "composite": true,
     "jsx": "react-jsx",
     "paths": {
       "~/*": ["./*"]
     },
-    "declaration": true,
-    "emitDeclarationOnly": true,
-    "outDir": "./.types",
+    "noEmit": true,
     "strictNullChecks": true,
     "types": [
       "@types/bun",

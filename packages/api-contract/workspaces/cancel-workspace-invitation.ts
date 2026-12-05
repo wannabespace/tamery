@@ -1,5 +1,6 @@
+import { makeRpc } from '@tamery/shared/rpc'
+
 import { Auth, LogPayload } from '../middleware'
-import { makeRpc } from '../rpc'
 import { AuthApiError, Invitation } from './schemas'
 
 export const CancelWorkspaceInvitation = makeRpc('CancelWorkspaceInvitation', {

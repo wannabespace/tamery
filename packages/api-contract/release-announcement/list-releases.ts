@@ -1,7 +1,7 @@
+import { makeRpc } from '@tamery/shared/rpc'
 import { Schema } from 'effect'
 
 import { LogPayload } from '../middleware'
-import { makeRpc } from '../rpc'
 
 export const ListReleases = makeRpc('ListReleases', {
   success: Schema.Array(

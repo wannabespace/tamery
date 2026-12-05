@@ -1,8 +1,8 @@
 import { NotWorkspaceEditor } from '@tamery/shared/errors/connections'
+import { makeRpc } from '@tamery/shared/rpc'
 import { Uuid7 } from '@tamery/shared/schemas'
 
 import { Auth } from '../middleware'
-import { makeRpc } from '../rpc'
 
 export const RemoveConnection = makeRpc('RemoveConnection', {
   error: NotWorkspaceEditor,

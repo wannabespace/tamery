@@ -1,8 +1,8 @@
+import { makeRpc } from '@tamery/shared/rpc'
 import { Uuid7 } from '@tamery/shared/schemas'
 import { Schema } from 'effect'
 
 import { Auth, RateLimit, UserRateLimit } from '../middleware'
-import { makeRpc } from '../rpc'
 import { McpServerRefresh } from './schemas'
 
 export const ConnectMcpServer = makeRpc('ConnectMcpServer', {

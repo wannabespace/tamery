@@ -1,7 +1,7 @@
+import { makeRpc } from '@tamery/shared/rpc'
 import { Uuid7 } from '@tamery/shared/schemas'
 
 import { Auth } from '../middleware'
-import { makeRpc } from '../rpc'
 
 export const RemoveChat = makeRpc('RemoveChat', {
   payload: { id: Uuid7 },

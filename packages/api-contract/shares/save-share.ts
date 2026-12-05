@@ -4,11 +4,11 @@ import {
   ShareReadOnly,
   ShareTargetGone,
 } from '@tamery/shared/errors/shares'
+import { makeRpc } from '@tamery/shared/rpc'
 import { ShareSavePayload } from '@tamery/shared/share'
 import { Schema } from 'effect'
 
 import { Permissions } from '../middleware'
-import { makeRpc } from '../rpc'
 
 export const SaveShare = makeRpc('SaveShare', {
   error: Schema.Union([

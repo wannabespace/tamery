@@ -1,8 +1,8 @@
 import { MissingPermission } from '@tamery/shared/errors/permissions'
+import { makeRpc } from '@tamery/shared/rpc'
 import { Schema } from 'effect'
 
 import { LogPayload, Permissions } from '../middleware'
-import { makeRpc } from '../rpc'
 import { Workspace } from './schemas'
 
 export const CreateWorkspace = makeRpc('CreateWorkspace', {

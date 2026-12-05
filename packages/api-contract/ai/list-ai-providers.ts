@@ -3,12 +3,12 @@ import {
   AI_KEY_PROVIDERS,
   AI_PROVIDER_STATUSES,
 } from '@tamery/shared/ai-provider'
+import { makeRpc } from '@tamery/shared/rpc'
 import { Uuid7 } from '@tamery/shared/schemas'
 import { objectEntries } from '@tamery/shared/utils'
 import { Schema } from 'effect'
 
 import { Permissions } from '../middleware'
-import { makeRpc } from '../rpc'
 
 const AiProviderFields = {
   baseUrl: Schema.NullOr(Schema.String),

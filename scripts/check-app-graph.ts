@@ -14,8 +14,6 @@ const APP_SRC = /^.*\/apps\/[^/]+\/src(?=\/)/u
 const MONACO = /^(?:monaco-editor|@tamery\/monaco)(?:\/|$)/u
 const SCRIPT = /\.[cm]?[jt]sx?$/u
 const SERVER_PACKAGE = /^@tamery\/(?:api|db)(?:\/|$)/u
-// WARN(contract): Only the api and the proxy (legacy oRPC error codes) may depend on @tamery/api; every client bundles @tamery/api-contract.
-const API_DEPENDENTS = new Set(['api', 'proxy'])
 const CANDIDATES = ['', '.ts', '.tsx', '/index.ts', '/index.tsx']
 const TYPE_KEYS = new Set([
   'returnType',
@@ -246,33 +244,80 @@ const entryProblems = staticImports(path.join(src, 'entry.ts'), false)
       `apps/app/src/entry.ts statically imports ${specifier}; only ${ZOD} may run before z.config()`
   )
 
-const contractChain = findPath(
-  [path.join(root, 'packages/api-contract/rpcs.ts')],
-  (specifier, file) =>
-    SERVER_PACKAGE.test(specifier) ||
-    (file?.startsWith(path.join(root, 'apps')) ?? false),
-  false
-)
-const contractProblems = contractChain
-  ? [`the API contract reaches server code: ${contractChain}`]
-  : []
-
-const apiClientProblems = readdirSync(path.join(root, 'apps'))
-  .filter((app) => !API_DEPENDENTS.has(app))
-  .flatMap((app) => {
-    const manifest = path.join(root, 'apps', app, 'package.json')
-    if (!existsSync(manifest)) {
-      return []
-    }
-    const { dependencies, devDependencies } = JSON.parse(
-      readFileSync(manifest, 'utf-8')
-    ) as Record<'dependencies' | 'devDependencies', Record<string, string>>
-    return '@tamery/api' in { ...dependencies, ...devDependencies }
-      ? [
-          `apps/${app} depends on @tamery/api: import contracts from @tamery/api-contract`,
-        ]
-      : []
+const contractDir = path.join(root, 'packages/api-contract')
+const contractProblems = [...new Bun.Glob('**/*.ts').scanSync(contractDir)]
+  .filter((file) => !file.startsWith('node_modules/'))
+  .flatMap((file) => {
+    const from = path.join(contractDir, file)
+    const { module } = parseSync(from, readFileSync(from, 'utf-8'))
+    return [
+      ...module.staticImports.map(({ moduleRequest }) => moduleRequest.value),
+      ...module.staticExports.flatMap(({ entries }) =>
+        entries.flatMap(({ moduleRequest }) =>
+          moduleRequest ? [moduleRequest.value] : []
+        )
+      ),
+    ]
+      .filter(
+        (specifier) =>
+          SERVER_PACKAGE.test(specifier) ||
+          (resolve(specifier, from)?.startsWith(path.join(root, 'apps')) ??
+            false)
+      )
+      .map(
+        (specifier) =>
+          `packages/api-contract/${file} imports ${specifier}: the API contract never reaches server code`
+      )
   })
+
+const manifests = new Map(
+  ['apps', 'packages'].flatMap((group) =>
+    readdirSync(path.join(root, group))
+      .map((name) => path.join(root, group, name, 'package.json'))
+      .filter((manifest) => existsSync(manifest))
+      .map((manifest) => {
+        const { dependencies, devDependencies, name } = JSON.parse(
+          readFileSync(manifest, 'utf-8')
+        ) as {
+          dependencies?: Record<string, string>
+          devDependencies?: Record<string, string>
+          name: string
+        }
+        return [
+          name,
+          {
+            dependencies: Object.keys({ ...dependencies, ...devDependencies }),
+            isApp: group === 'apps',
+            path: path.relative(root, manifest),
+          },
+        ] as const
+      })
+  )
+)
+
+const apiClientProblems = [...manifests.values()]
+  .filter(({ dependencies }) => dependencies.includes('@tamery/api'))
+  .map(
+    (manifest) =>
+      `${manifest.path} depends on @tamery/api: import contracts from @tamery/api-contract`
+  )
+
+const contractPackages = ['@tamery/api-contract']
+for (const name of contractPackages) {
+  for (const dependency of manifests.get(name)?.dependencies ?? []) {
+    if (manifests.has(dependency) && !contractPackages.includes(dependency)) {
+      contractPackages.push(dependency)
+    }
+  }
+}
+const contractManifestProblems = contractPackages
+  .filter(
+    (name) => SERVER_PACKAGE.test(name) || (manifests.get(name)?.isApp ?? false)
+  )
+  .map(
+    (name) =>
+      `@tamery/api-contract depends on ${name}: the API contract never reaches server code`
+  )
 
 const problems = [
   ...startupProblems,
@@ -280,6 +325,7 @@ const problems = [
   ...entryProblems,
   ...contractProblems,
   ...apiClientProblems,
+  ...contractManifestProblems,
 ]
 
 if (problems.length > 0) {

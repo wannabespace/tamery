@@ -1,9 +1,9 @@
 import { SavedQueryNotFound } from '@tamery/shared/errors/queries'
+import { makeRpc } from '@tamery/shared/rpc'
 import { Uuid } from '@tamery/shared/schemas'
 import { Schema } from 'effect'
 
 import { Auth } from '../middleware'
-import { makeRpc } from '../rpc'
 import { SavedQuery } from './schemas'
 
 export const UpdateSavedQuery = makeRpc('UpdateSavedQuery', {

@@ -54,7 +54,7 @@ const {
 } = await import('@tamery/db/schema')
 const { encrypt } = await import('@tamery/shared/crypto-node')
 const { workspacesLayer } = await import('~/modules/workspaces')
-const { permissions } = await import('@tamery/api-contract/permissions')
+const { permissions } = await import('~/rpc/permissions')
 const { BackgroundWork } = await import('~/platform/background')
 const { ApiConfig } = await import('~/platform/config')
 const { Db } = await import('~/platform/db')

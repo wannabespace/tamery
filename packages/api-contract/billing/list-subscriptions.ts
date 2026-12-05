@@ -1,7 +1,7 @@
+import { makeRpc } from '@tamery/shared/rpc'
 import { Schema } from 'effect'
 
 import { Auth } from '../middleware'
-import { makeRpc } from '../rpc'
 import { SubscriptionPlan } from './schemas'
 
 const SubscriptionStatus = Schema.NullOr(Schema.String)

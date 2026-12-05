@@ -1,8 +1,9 @@
 import { ChatStream } from '@tamery/ai/features'
 import { ChatRpcs } from '@tamery/api-contract/chat'
 import { CurrentSession } from '@tamery/api-contract/context'
-import { requirePermission } from '@tamery/api-contract/permissions'
 import { Effect } from 'effect'
+
+import { requirePermission } from '~/rpc/permissions'
 
 import { ChatSession } from '../session'
 

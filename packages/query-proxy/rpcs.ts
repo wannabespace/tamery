@@ -1,7 +1,8 @@
 import { Dialect } from '@tamery/shared/enums/connection-type'
-import { OutputValues, RpcDefect } from '@tamery/shared/rpc'
+import { makeRpc, OutputValues } from '@tamery/shared/rpc'
 import { Effect, pipe, Record, Schema, Struct, Tuple } from 'effect'
-import { Rpc, RpcGroup } from 'effect/rpc'
+import { RpcGroup } from 'effect/rpc'
+import type { Rpc } from 'effect/rpc'
 
 import { DriverFailed } from './errors'
 
@@ -48,8 +49,7 @@ const QueryExecuteResult = Schema.Struct({
   ),
 })
 
-export const BeginTransaction = Rpc.make('BeginTransaction', {
-  defect: RpcDefect,
+export const BeginTransaction = makeRpc('BeginTransaction', {
   payload: withConnection({
     accessMode: Schema.optional(Schema.String),
     isolationLevel: Schema.optional(Schema.String),
@@ -57,18 +57,15 @@ export const BeginTransaction = Rpc.make('BeginTransaction', {
   success: Transaction,
 })
 
-export const CancelQuery = Rpc.make('CancelQuery', {
-  defect: RpcDefect,
+export const CancelQuery = makeRpc('CancelQuery', {
   payload: withConnection({ queryId: Schema.String }),
 })
 
-export const CommitTransaction = Rpc.make('CommitTransaction', {
-  defect: RpcDefect,
+export const CommitTransaction = makeRpc('CommitTransaction', {
   payload: inTransaction,
 })
 
-export const ExecuteQuery = Rpc.make('ExecuteQuery', {
-  defect: RpcDefect,
+export const ExecuteQuery = makeRpc('ExecuteQuery', {
   payload: withConnection({
     ...runOptions,
     query: Schema.String,
@@ -77,8 +74,7 @@ export const ExecuteQuery = Rpc.make('ExecuteQuery', {
   success: QueryExecuteResult,
 })
 
-export const ExecuteTransactionQuery = Rpc.make('ExecuteTransactionQuery', {
-  defect: RpcDefect,
+export const ExecuteTransactionQuery = makeRpc('ExecuteTransactionQuery', {
   payload: {
     ...runOptions,
     ...inTransaction,
@@ -88,20 +84,17 @@ export const ExecuteTransactionQuery = Rpc.make('ExecuteTransactionQuery', {
   success: QueryExecuteResult,
 })
 
-export const GetTransactionStatus = Rpc.make('GetTransactionStatus', {
-  defect: RpcDefect,
+export const GetTransactionStatus = makeRpc('GetTransactionStatus', {
   payload: inTransaction,
   success: Schema.Literals(['ended', 'failed', 'open']),
 })
 
-export const OpenSession = Rpc.make('OpenSession', {
-  defect: RpcDefect,
+export const OpenSession = makeRpc('OpenSession', {
   payload: withConnection({}),
   success: Transaction,
 })
 
-export const RollbackTransaction = Rpc.make('RollbackTransaction', {
-  defect: RpcDefect,
+export const RollbackTransaction = makeRpc('RollbackTransaction', {
   payload: inTransaction,
 })
 

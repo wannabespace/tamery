@@ -1,8 +1,8 @@
 import { ConnectionType, Provider } from '@tamery/shared/enums/connection-type'
+import { makeRpc } from '@tamery/shared/rpc'
 import { Schema } from 'effect'
 
 import { Auth } from '../middleware'
-import { makeRpc } from '../rpc'
 import { ShareFields } from './schemas'
 
 const SharedTable = Schema.Struct({

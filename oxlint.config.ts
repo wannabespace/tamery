@@ -130,12 +130,6 @@ const importMetaGlob = {
   selector: "MemberExpression[object.meta.name='import'][property.name='glob']",
 }
 
-const plainRpcMake = {
-  message:
-    'Define an API contract with `makeRpc` (`rpc.ts`): it sends every defect as `RpcDefect`.',
-  selector: "MemberExpression[object.name='Rpc'][property.name='make']",
-}
-
 const connectionRouteApi = {
   message:
     'Read connection and tab route context through `~/core/connection/route`.',
@@ -286,16 +280,6 @@ export default defineConfig({
     {
       files: ['apps/share/**', 'packages/**'],
       rules: { 'tamery/no-restricted-syntax': ['error', ...compilerSyntax] },
-    },
-    {
-      files: ['packages/api-contract/**'],
-      rules: {
-        'tamery/no-restricted-syntax': [
-          'error',
-          ...compilerSyntax,
-          plainRpcMake,
-        ],
-      },
     },
     {
       files: ['apps/cli/src/**'],

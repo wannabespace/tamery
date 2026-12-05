@@ -1,8 +1,8 @@
 import { NotFound } from '@tamery/shared/errors/http'
+import { makeRpc } from '@tamery/shared/rpc'
 import { Schema } from 'effect'
 
 import { Auth } from '../middleware'
-import { makeRpc } from '../rpc'
 
 export const ListInvoices = makeRpc('ListInvoices', {
   error: NotFound,

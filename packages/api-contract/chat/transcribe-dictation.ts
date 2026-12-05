@@ -1,10 +1,10 @@
 import { DICTATION } from '@tamery/ai/limits'
 import { DictationNotSupported } from '@tamery/shared/errors/chat'
 import { BadRequest, InternalError } from '@tamery/shared/errors/http'
+import { makeRpc } from '@tamery/shared/rpc'
 import { Schema } from 'effect'
 
 import { AiPermissions, PaidAi, RequiredPermission } from '../middleware'
-import { makeRpc } from '../rpc'
 
 const WAV_HEADER_BYTES = 44
 

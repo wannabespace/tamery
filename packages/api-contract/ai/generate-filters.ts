@@ -1,10 +1,10 @@
 import { AI_QUERY_LIMITS } from '@tamery/ai/limits'
 import { FILTER_OPERATORS } from '@tamery/shared/filters'
+import { makeRpc } from '@tamery/shared/rpc'
 import { limited } from '@tamery/shared/schemas'
 import { Schema } from 'effect'
 
 import { Permissions, RateLimit, UserRateLimit } from '../middleware'
-import { makeRpc } from '../rpc'
 import { PaidAiErrors } from './schemas'
 
 export const GenerateFilters = makeRpc('GenerateFilters', {

@@ -10,7 +10,6 @@ import {
   RequestInfo,
 } from '@tamery/api-contract/context'
 import { RateLimit, UserRateLimit } from '@tamery/api-contract/middleware'
-import { permissions } from '@tamery/api-contract/permissions'
 import {
   CLIENT_IP_HEADER,
   SESSION_NOT_FOUND_MESSAGE,
@@ -31,6 +30,7 @@ import { AiProviders, Credits, Subscriptions } from '~/modules/billing'
 import type { AiPayer, AiProviderRow, Subscription } from '~/modules/billing'
 import type { Context } from '~/orpc/context'
 import type { router } from '~/orpc/routers'
+import { permissions } from '~/rpc/permissions'
 import { consumeRateLimit } from '~/rpc/rate-limit'
 
 export const orpc = os.$context<Context>()

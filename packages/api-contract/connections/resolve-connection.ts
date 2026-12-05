@@ -1,8 +1,8 @@
+import { makeRpc } from '@tamery/shared/rpc'
 import { Uuid7 } from '@tamery/shared/schemas'
 import { Schema } from 'effect'
 
 import { Auth } from '../middleware'
-import { makeRpc } from '../rpc'
 
 export const ResolveConnection = makeRpc('ResolveConnection', {
   payload: { id: Uuid7, version: Schema.optional(Schema.Date) },

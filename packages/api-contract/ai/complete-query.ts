@@ -1,10 +1,10 @@
 import { AI_QUERY_LIMITS } from '@tamery/ai/limits'
 import { ConnectionType } from '@tamery/shared/enums/connection-type'
+import { makeRpc } from '@tamery/shared/rpc'
 import { limited } from '@tamery/shared/schemas'
 import { Schema } from 'effect'
 
 import { Permissions, RateLimit, UserRateLimit } from '../middleware'
-import { makeRpc } from '../rpc'
 import { PaidAiErrors } from './schemas'
 
 export const CompleteQuery = makeRpc('CompleteQuery', {

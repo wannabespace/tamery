@@ -1,7 +1,7 @@
+import { makeRpc } from '@tamery/shared/rpc'
 import { Schema } from 'effect'
 
 import { LogPayload, OptionalAuth } from '../middleware'
-import { makeRpc } from '../rpc'
 
 export const GetBanner = makeRpc('GetBanner', {
   success: Schema.Array(

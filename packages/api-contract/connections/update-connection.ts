@@ -1,10 +1,10 @@
 import { ConnectionType, Provider } from '@tamery/shared/enums/connection-type'
 import { ConnectionNotFound } from '@tamery/shared/errors/connections'
+import { makeRpc } from '@tamery/shared/rpc'
 import { NullableString, Uuid } from '@tamery/shared/schemas'
 import { Schema } from 'effect'
 
 import { Auth } from '../middleware'
-import { makeRpc } from '../rpc'
 import { Connection } from './schemas'
 
 export const UpdateConnection = makeRpc('UpdateConnection', {

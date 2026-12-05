@@ -1,7 +1,7 @@
+import { makeRpc } from '@tamery/shared/rpc'
 import { Schema } from 'effect'
 
 import { LogPayload, Permissions } from '../middleware'
-import { makeRpc } from '../rpc'
 import { UsageQuota } from './schemas'
 
 export const RecordUsage = makeRpc('RecordUsage', {

@@ -1,9 +1,9 @@
 import { Conflict } from '@tamery/shared/errors/http'
+import { makeRpc } from '@tamery/shared/rpc'
 import { SAFE_VALUE_LENGTH } from '@tamery/shared/safe-storage'
 import { Schema } from 'effect'
 
 import { Auth } from '../middleware'
-import { makeRpc } from '../rpc'
 import { SafeEntryName } from './schemas'
 
 export const SetSafeEntry = makeRpc('SetSafeEntry', {

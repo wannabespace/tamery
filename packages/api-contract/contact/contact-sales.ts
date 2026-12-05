@@ -1,7 +1,7 @@
+import { makeRpc } from '@tamery/shared/rpc'
 import { Email } from '@tamery/shared/schemas'
 
 import { IpRateLimit, OptionalAuth, RateLimit } from '../middleware'
-import { makeRpc } from '../rpc'
 import { Message } from './schemas'
 
 export const ContactSales = makeRpc('ContactSales', {

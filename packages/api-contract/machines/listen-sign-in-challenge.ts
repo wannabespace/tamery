@@ -1,6 +1,6 @@
+import { makeRpc } from '@tamery/shared/rpc'
 import { Schema } from 'effect'
 
-import { makeRpc } from '../rpc'
 import { Challenge } from './schemas'
 
 export const ListenSignInChallenge = makeRpc('ListenSignInChallenge', {

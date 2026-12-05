@@ -1,6 +1,4 @@
 import { NodeRedis } from '@effect/platform-node'
-import type { Permission } from '@tamery/api-contract/permissions'
-import { permissions } from '@tamery/api-contract/permissions'
 import type { WeeklyLimitedFeature } from '@tamery/shared/errors/billing'
 import {
   AiBudgetSpent,
@@ -9,6 +7,9 @@ import {
 import type { MeteredFeature } from '@tamery/shared/usage'
 import { FREE_WEEKLY_LIMITS, usageResetsAt } from '@tamery/shared/usage'
 import { Context, Effect, Exit, Layer } from 'effect'
+
+import type { Permission } from '~/rpc/permissions'
+import { permissions } from '~/rpc/permissions'
 
 import { Credits } from './credits'
 import type { Subscription } from './subscription'

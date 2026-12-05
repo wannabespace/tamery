@@ -1,10 +1,10 @@
 import { NotFound } from '@tamery/shared/errors/http'
 import { TAMERY_CLOUD } from '@tamery/shared/machine'
+import { makeRpc } from '@tamery/shared/rpc'
 import { Uuid } from '@tamery/shared/schemas'
 import { Schema } from 'effect'
 
 import { Auth } from '../middleware'
-import { makeRpc } from '../rpc'
 import { ConnectionMachine } from './schemas'
 
 export const CreateConnectionMachine = makeRpc('CreateConnectionMachine', {

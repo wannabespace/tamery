@@ -1,10 +1,10 @@
 import { WebSearchNotSupported } from '@tamery/shared/errors/chat'
 import { InternalError, NotFound } from '@tamery/shared/errors/http'
+import { makeRpc } from '@tamery/shared/rpc'
 import { Uuid7 } from '@tamery/shared/schemas'
 import { Schema } from 'effect'
 
 import { AiPermissions, PaidAi, RequiredPermission } from '../middleware'
-import { makeRpc } from '../rpc'
 
 export const SearchWeb = makeRpc('SearchWeb', {
   error: Schema.Union([InternalError, NotFound, WebSearchNotSupported]),

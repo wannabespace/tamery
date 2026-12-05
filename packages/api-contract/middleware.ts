@@ -9,9 +9,11 @@ import {
   Unauthorized,
 } from '@tamery/shared/errors/http'
 import { MissingPermission } from '@tamery/shared/errors/permissions'
+import type { Permissions as PermissionRules } from '@tamery/shared/permissions'
 import type { Duration } from 'effect'
 import { Context, Schema } from 'effect'
 import { RpcMiddleware } from 'effect/rpc'
+import type { Permix } from 'permix'
 
 import type {
   AiAccess,
@@ -20,7 +22,6 @@ import type {
   Payer,
   RequestInfo,
 } from './context'
-import type { Permission, permissions } from './permissions'
 
 export class RequestLog extends RpcMiddleware.Service<
   RequestLog,
@@ -37,7 +38,7 @@ export class OptionalAuth extends RpcMiddleware.Service<
   { provides: MaybeSession; requires: RequestInfo }
 >()('rpc/OptionalAuth') {}
 
-type PermissionsService = typeof permissions.Tag.Identifier
+type PermissionsService = Permix<PermissionRules>
 
 export class Permissions extends RpcMiddleware.Service<
   Permissions,
@@ -75,7 +76,7 @@ export class ProxySecret extends RpcMiddleware.Service<
 /** WARN(race): Checked by `Permissions`/`AiPermissions` before `PaidAi` runs, so a refused call never takes a paid slot. */
 export class RequiredPermission extends Context.Service<
   RequiredPermission,
-  Permission
+  PermissionsService['$inferPath']
 >()('rpc/RequiredPermission') {}
 
 /** WARN(security): Logged payloads reach the alert emails, so only rpcs whose input holds no secrets set it. */

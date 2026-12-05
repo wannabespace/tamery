@@ -1,10 +1,14 @@
 import { expect, test } from 'bun:test'
 
 import { ORPCError } from '@orpc/server'
+import {
+  ERROR_STATUS,
+  LEGACY_CODES,
+  toORPCError,
+} from '@tamery/api-contract/legacy-errors'
 import { schemaStatus } from '@tamery/shared/errors/http'
 
 import { LockTimedOut } from '~/modules/billing/errors'
-import { ERROR_STATUS, LEGACY_CODES, toORPCError } from '~/orpc/errors'
 
 for (const [legacy, code] of LEGACY_CODES) {
   test(`${legacy.name} answers old clients as ${code}`, () => {

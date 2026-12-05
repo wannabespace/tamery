@@ -5,12 +5,11 @@ import {
   MAX_AI_PROVIDERS,
 } from '@tamery/shared/ai-provider'
 import { BadRequest, Conflict, NotFound } from '@tamery/shared/errors/http'
-import { jsonEncoded } from '@tamery/shared/rpc'
+import { jsonEncoded, makeRpc } from '@tamery/shared/rpc'
 import { Uuid7 } from '@tamery/shared/schemas'
 import { Schema } from 'effect'
 
 import { AiPermissions, PaidAi, RequiredPermission } from '../middleware'
-import { makeRpc } from '../rpc'
 import { ChatChunk, LocalTools, StartTurnError } from './schemas'
 
 export const FailedAgents = Schema.Array(

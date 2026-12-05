@@ -16,10 +16,6 @@ import {
   RequestLog,
   RequiredPermission,
 } from '@tamery/api-contract/middleware'
-import {
-  permissions,
-  requirePermission,
-} from '@tamery/api-contract/permissions'
 import { CLIENT_IP_HEADER } from '@tamery/shared/constants'
 import { AiBudgetSpent, NoAiProvider } from '@tamery/shared/errors/billing'
 import {
@@ -44,6 +40,7 @@ import { SessionActivity } from '~/lib/session-activity'
 import { AiProviders, Credits, Subscriptions } from '~/modules/billing'
 import { BackgroundWork } from '~/platform/background'
 import { ApiConfig } from '~/platform/config'
+import { permissions, requirePermission } from '~/rpc/permissions'
 
 import { isDesktopOutdated } from './context'
 import { ipRateLimitLayer, userRateLimitLayer } from './rate-limit'

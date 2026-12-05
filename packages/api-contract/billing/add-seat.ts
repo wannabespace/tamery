@@ -4,11 +4,11 @@ import {
   NotFound,
   TooManyRequests,
 } from '@tamery/shared/errors/http'
+import { makeRpc } from '@tamery/shared/rpc'
 import { Email } from '@tamery/shared/schemas'
 import { Schema, SchemaTransformation } from 'effect'
 
 import { Auth } from '../middleware'
-import { makeRpc } from '../rpc'
 
 export const AddSeat = makeRpc('AddSeat', {
   error: Schema.Union([BadRequest, Conflict, NotFound, TooManyRequests]),

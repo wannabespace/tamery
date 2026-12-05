@@ -1,12 +1,12 @@
 import { ChatRpcs } from '@tamery/api-contract/chat'
 import { CurrentSession } from '@tamery/api-contract/context'
-import { requirePermission } from '@tamery/api-contract/permissions'
 import { chats, chatsMessages } from '@tamery/db/schema'
 import { NotFound } from '@tamery/shared/errors/http'
 import { and, eq, inArray } from 'drizzle-orm'
 import { Effect } from 'effect'
 
 import { Db } from '~/platform/db'
+import { requirePermission } from '~/rpc/permissions'
 
 import { ChatPersist } from '../persist'
 

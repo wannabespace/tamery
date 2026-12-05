@@ -1,9 +1,9 @@
 import { ConnectionResourceNotFound } from '@tamery/shared/errors/connections'
+import { makeRpc } from '@tamery/shared/rpc'
 import { NullableString, Uuid } from '@tamery/shared/schemas'
 import { Schema } from 'effect'
 
 import { Auth } from '../middleware'
-import { makeRpc } from '../rpc'
 import { NoteText, SchemaNote } from './schemas'
 
 export const CreateSchemaNote = makeRpc('CreateSchemaNote', {

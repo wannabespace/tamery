@@ -1,8 +1,8 @@
+import { makeRpc } from '@tamery/shared/rpc'
 import { Email } from '@tamery/shared/schemas'
 import { Schema } from 'effect'
 
 import { IpRateLimit, RateLimit } from '../middleware'
-import { makeRpc } from '../rpc'
 
 export const HasPasskey = makeRpc('HasPasskey', {
   payload: {

@@ -1,5 +1,6 @@
+import { makeRpc } from '@tamery/shared/rpc'
+
 import { Auth, RateLimit, UserRateLimit } from '../middleware'
-import { makeRpc } from '../rpc'
 import { Attestation } from './schemas'
 
 export const AttestMachine = makeRpc('AttestMachine', {

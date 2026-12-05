@@ -6,10 +6,10 @@ import {
   MCP_HEADER_NAME,
   MCP_SERVER_NAME_CHARS,
 } from '@tamery/shared/mcp-servers'
+import { makeRpc } from '@tamery/shared/rpc'
 import { Schema } from 'effect'
 
 import { Auth, RateLimit, UserRateLimit } from '../middleware'
-import { makeRpc } from '../rpc'
 import { McpServerRefresh } from './schemas'
 
 const text = (max: number) =>

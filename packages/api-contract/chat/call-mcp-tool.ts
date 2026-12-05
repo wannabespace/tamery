@@ -1,9 +1,9 @@
 import { Conflict, NotFound } from '@tamery/shared/errors/http'
+import { makeRpc } from '@tamery/shared/rpc'
 import { Uuid7 } from '@tamery/shared/schemas'
 import { Schema } from 'effect'
 
 import { AiPermissions, RequiredPermission } from '../middleware'
-import { makeRpc } from '../rpc'
 import { ToolCallId } from './schemas'
 
 export const CallMcpTool = makeRpc('CallMcpTool', {

@@ -1,9 +1,9 @@
 import { chatEffort } from '@tamery/ai/models/settings'
+import { makeRpc } from '@tamery/shared/rpc'
 import { Uuid7 } from '@tamery/shared/schemas'
 import { Schema } from 'effect'
 
 import { AiPermissions, RequiredPermission } from '../middleware'
-import { makeRpc } from '../rpc'
 import { ChatChunk, LocalTools, StartTurnError } from './schemas'
 
 export const AttachChatStream = makeRpc('AttachChatStream', {

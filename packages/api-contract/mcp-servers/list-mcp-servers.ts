@@ -1,7 +1,7 @@
+import { makeRpc } from '@tamery/shared/rpc'
 import { Schema } from 'effect'
 
 import { Auth } from '../middleware'
-import { makeRpc } from '../rpc'
 import { McpServerStatus } from './schemas'
 
 export const ListMcpServers = makeRpc('ListMcpServers', {

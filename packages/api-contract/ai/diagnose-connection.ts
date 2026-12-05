@@ -1,12 +1,12 @@
 import { Diagnosis } from '@tamery/ai/features/diagnosis'
 import { ConnectionType } from '@tamery/shared/enums/connection-type'
 import { AiRequestFailed } from '@tamery/shared/errors/ai'
+import { makeRpc } from '@tamery/shared/rpc'
 import { redactSecrets } from '@tamery/shared/sanitize-log'
 import { limited } from '@tamery/shared/schemas'
 import { Schema, SchemaTransformation } from 'effect'
 
 import { Auth, RateLimit, UserRateLimit } from '../middleware'
-import { makeRpc } from '../rpc'
 
 // WARN(security): The client redacts too, but no client may send a secret on to the model provider.
 const redacted = (length: number) =>

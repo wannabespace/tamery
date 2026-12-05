@@ -1,8 +1,8 @@
 import { Forbidden, NotFound } from '@tamery/shared/errors/http'
+import { makeRpc } from '@tamery/shared/rpc'
 import { Schema } from 'effect'
 
 import { Auth, ProxySecret } from '../middleware'
-import { makeRpc } from '../rpc'
 
 const withUserId = Schema.optional(Schema.Literal(true))
 
