@@ -16,7 +16,7 @@ export const hasOwnAiProvider = (providers: readonly AiProvider[]) =>
 
 export type ChatBlock = 'needs-plan' | 'off' | 'spent'
 
-/** WARN(contract): The list's Tamery status is the server's answer to whether credits pay now; `unavailable` is a passing outage, so Tamery still answers. */
+/** WARN(contract): The list's Tamery status is the server's answer to whether credits pay now, so a null one on Tamery means it can answer. */
 export const getChatWriters = (
   providers: readonly AiProvider[],
   localAgentIds: readonly string[] | null
@@ -26,7 +26,7 @@ export const getChatWriters = (
       return false
     }
     if (provider.kind === 'tamery') {
-      return !provider.status || provider.status === 'unavailable'
+      return !provider.status
     }
     return (
       provider.kind !== 'agent' ||

@@ -52,13 +52,18 @@ const pinnedProviderId = (chatId: string) =>
 
 const STATUS_HOLD_MS = 60_000
 
-// WARN(contract): A limit or silence skips a provider for a minute only, as nothing retries it while an agent below answers; Tamery without credits stays down.
-const isDown = ({ kind, status, statusAt }: AiProvider) =>
-  !!status &&
-  ((kind === 'tamery' && status !== 'unavailable') ||
-    status === 'invalid' ||
-    !statusAt ||
-    Date.now() - statusAt.getTime() < STATUS_HOLD_MS)
+// WARN(race): A failure this window saw routes the next turn at once: the server stores it in the background, and never Tamery's, whose status means credits.
+const failedAt = new Map<string, number>()
+
+// WARN(contract): A limit or silence skips a provider for a minute only: while an agent below answers, nothing else would retry it and clear its status.
+const isDown = ({ id, kind, status, statusAt }: AiProvider) =>
+  Date.now() - (failedAt.get(id) ?? Number.NEGATIVE_INFINITY) <
+    STATUS_HOLD_MS ||
+  (!!status &&
+    (kind === 'tamery' ||
+      status === 'invalid' ||
+      !statusAt ||
+      Date.now() - statusAt.getTime() < STATUS_HOLD_MS))
 
 const leadingAgents = Effect.fn(function* leadingAgents(
   pick: string,
@@ -175,6 +180,14 @@ export const getChatInstance = memoize(
           listener(event)
         }
         const provider = event.message.metadata?.provider
+        for (const failed of event.message.metadata?.failedProviders ?? []) {
+          if (failed.status) {
+            failedAt.set(failed.id, Date.now())
+          }
+        }
+        if (provider) {
+          failedAt.delete(provider.id)
+        }
         const asked = event.messages.at(-2)
         if (
           provider?.kind === 'agent' &&

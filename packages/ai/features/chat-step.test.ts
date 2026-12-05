@@ -15,6 +15,7 @@ type Behavior =
   | 'calls-mcp'
   | 'fails-after-text'
   | 'fails-first'
+  | 'never-opens'
   | 'silent'
   | 'slow-after-text'
 type StreamPart =
@@ -70,6 +71,9 @@ const modelOf = (row: string) =>
       if (behavior === 'fails-first') {
         return Promise.reject(limited())
       }
+      if (behavior === 'never-opens') {
+        return Promise.withResolvers<never>().promise
+      }
       if (behavior === 'silent') {
         return Promise.resolve({
           stream: new ReadableStream<StreamPart>({
@@ -79,11 +83,6 @@ const modelOf = (row: string) =>
               controller.enqueue({ rawValue: {}, type: 'raw' })
               controller.enqueue({ id: 't', type: 'text-start' })
               controller.enqueue({ delta: '', id: 't', type: 'text-delta' })
-              options.abortSignal?.addEventListener('abort', () => {
-                if (options.abortSignal?.reason?.name === 'AbortError') {
-                  controller.error(options.abortSignal.reason)
-                }
-              })
             },
           }),
         })
@@ -363,7 +362,7 @@ describe('fallback', () => {
     )
   })
 
-  test('every provider failing before a word reports no answer, never a cut-off one', async () => {
+  test('every provider failing before a word reports no answer, never a cut-off one, and names them before the error', async () => {
     behaviors.clear()
     behaviors.set('anthropic', 'fails-first')
     behaviors.set('tamery', 'fails-first')
@@ -374,6 +373,15 @@ describe('fallback', () => {
     ])
 
     expect([...new Set(result.interruptions)]).toEqual([false])
+    const failedAt = result.chunks.findIndex(
+      (chunk) =>
+        chunk.type === 'message-metadata' &&
+        chunk.messageMetadata?.failedProviders?.length === 2
+    )
+    expect(failedAt).toBeGreaterThan(-1)
+    expect(failedAt).toBeLessThan(
+      result.chunks.findIndex(({ type }) => type === 'error')
+    )
   })
 
   test('a provider that sends only metadata, starts and empty parts past the deadline hands the step on, even ignoring its abort', async () => {
@@ -430,23 +438,32 @@ describe('fallback', () => {
     expect(failing.called).toEqual(['tamery', 'tamery', 'own-openrouter'])
   })
 
-  test('a stop while the provider is silent ends the step, never hands it on', async () => {
-    behaviors.clear()
-    behaviors.set('own-openrouter', 'silent')
-    const stop = new AbortController()
-    setTimeout(() => stop.abort(new DOMException('stop', 'AbortError')), 5)
+  test.each([
+    ['sends only its preamble', 'silent'],
+    ['never opens its stream', 'never-opens'],
+  ] as const)(
+    'a stop while the provider %s and ignores its abort ends the step, never hands it on',
+    async (_, behavior) => {
+      behaviors.clear()
+      behaviors.set('own-openrouter', behavior)
+      const stop = new AbortController()
+      setTimeout(() => stop.abort(new DOMException('stop', 'AbortError')), 5)
 
-    const result = await answer(
-      [candidate('own-openrouter'), candidate('tamery', 'tamery')],
-      undefined,
-      [HI],
-      [],
-      stop.signal
-    )
+      const result = await answer(
+        [candidate('own-openrouter'), candidate('tamery', 'tamery')],
+        undefined,
+        [HI],
+        [],
+        stop.signal
+      )
 
-    expect(result.called).toEqual(['own-openrouter'])
-    expect(result.failed).not.toContainEqual(['own-openrouter', 'unavailable'])
-  })
+      expect(result.called).toEqual(['own-openrouter'])
+      expect(result.failed).not.toContainEqual([
+        'own-openrouter',
+        'unavailable',
+      ])
+    }
+  )
 
   test('a fallback the payer does not admit, such as Tamery without a free slot, is skipped for the next', async () => {
     behaviors.clear()

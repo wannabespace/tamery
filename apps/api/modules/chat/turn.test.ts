@@ -295,11 +295,11 @@ test('a request aborted during setup still writes the turn and starts its answer
   expect(start).toHaveBeenCalledTimes(1)
 })
 
-test("a provider failing records its status, Tamery's as an outage that never reads as spent credits", async () => {
+test("a provider failing records its status, never Tamery's, whose status the list keeps for credits", async () => {
   picked = [candidate(tamery), candidate(openAi)]
   recorded.length = 0
-  const both = Promise.withResolvers<null>()
-  onRecorded = () => recorded.length === 2 && both.resolve(null)
+  const written = Promise.withResolvers<null>()
+  onRecorded = () => written.resolve(null)
   start.mockImplementationOnce(((input: {
     onProviderFailed: (
       provider: unknown,
@@ -314,10 +314,7 @@ test("a provider failing records its status, Tamery's as an outage that never re
     })) as never)
 
   await turn([tamery, openAi])
-  await both.promise
+  await written.promise
 
-  expect(recorded).toEqual([
-    ['tamery-row', 'unavailable'],
-    ['openai-row', 'limited'],
-  ])
+  expect(recorded).toEqual([['openai-row', 'limited']])
 })

@@ -1,4 +1,4 @@
-import { beforeEach, expect, mock, test } from 'bun:test'
+import { beforeEach, expect, mock, setSystemTime, test } from 'bun:test'
 
 import type { AppUIMessage } from '@tamery/ai/message'
 import { AUTO_MODEL } from '@tamery/ai/models/settings'
@@ -93,6 +93,7 @@ mock.module('~/lib/query-client', () => ({
   },
 }))
 const streamed: Record<string, unknown>[] = []
+let serverChunks: unknown[] = []
 const attached: Record<string, unknown>[] = []
 mock.module('~/lib/rpc', () => ({
   rpc: {
@@ -140,7 +141,7 @@ mock.module('~/lib/runtime', () => ({
         Effect.sync(() => failures.push(input)),
       StreamChat: (input: Record<string, unknown>) => {
         streamed.push(input)
-        return Stream.empty
+        return Stream.fromIterable(serverChunks)
       },
     } as never)
   ),
@@ -174,6 +175,7 @@ const transportOf = (chatId: string) =>
   ).transport
 
 beforeEach(() => {
+  serverChunks = []
   cachesProviders = false
   cachedProviders = null
   providersInvalid = false
@@ -354,31 +356,42 @@ test('an agent below a provider that can answer keeps the turn on the server, an
   expect(streamed).toHaveLength(1)
 })
 
-test('a provider that failed the last turn in this window lets the agent below it answer the next, until its minute is up', async () => {
+test('a provider that failed the last turn lets the agent below it answer the next before the stored list shows it, until its minute is up', async () => {
   cachesProviders = true
   providers = [tameryRow, agentRow]
+  serverChunks = [
+    { type: 'start' },
+    {
+      messageMetadata: {
+        failedProviders: [
+          {
+            id: 'tamery-row',
+            kind: 'tamery',
+            name: 'Tamery credits',
+            status: 'unavailable',
+          },
+        ],
+      },
+      type: 'message-metadata',
+    },
+    { errorText: 'The model could not answer right now.', type: 'error' },
+  ]
   const chat = getChatInstance({
     chatId: 'sequential',
     connectionResourceId: 'resource',
   })
   await chat.sendMessage({ text: 'Count orders' })
-  providers = [
-    { ...tameryRow, status: 'unavailable', statusAt: new Date() },
-    agentRow,
-  ]
+  serverChunks = []
   await transportOf('sequential').sendMessages({
     messages: [asked],
     trigger: 'submit-message',
   })
-  providers = [
-    { ...tameryRow, status: 'unavailable', statusAt: new Date(0) },
-    agentRow,
-  ]
-  providersInvalid = true
+  setSystemTime(Date.now() + 61_000)
   await transportOf('sequential').sendMessages({
     messages: [asked],
     trigger: 'submit-message',
   })
+  setSystemTime()
 
   expect(sentToAgent.map(({ provider }) => provider.id)).toEqual(['agent-row'])
   expect(streamed).toHaveLength(2)

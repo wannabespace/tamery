@@ -5,7 +5,6 @@ export const AI_KEY_PROVIDERS = {
   google: 'Google',
   openai: 'OpenAI',
   openrouter: 'OpenRouter',
-  xai: 'xAI',
 } as const
 
 export type AiKeyProvider = keyof typeof AI_KEY_PROVIDERS

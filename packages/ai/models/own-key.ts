@@ -101,22 +101,6 @@ const openaiModels = (apiKey: string): ProviderModels => {
   }
 }
 
-const XAI_URL = 'https://api.x.ai/v1'
-
-const xaiModels = (apiKey: string): ProviderModels => {
-  const xai = createOpenAI({ apiKey, baseURL: XAI_URL, name: 'xai' })
-  return {
-    chat: (id) => xai(bareId(id)),
-    dictation: null,
-    models: {
-      fast: xai('grok-4.7'),
-      search: xai('grok-4.7'),
-      summary: xai('grok-4.7'),
-    },
-    webSearch: xai.tools.webSearch(),
-  }
-}
-
 const userOpenRouterModels = (apiKey: string): ProviderModels => {
   const openrouter = createOpenRouter({ apiKey })
   return {
@@ -150,7 +134,6 @@ const keyModels = {
   google: googleModels,
   openai: openaiModels,
   openrouter: userOpenRouterModels,
-  xai: xaiModels,
 } satisfies Record<AiKeyProvider, (apiKey: string) => ProviderModels>
 
 const providerModels = (key: AiKey) =>
@@ -162,7 +145,6 @@ export const OWN_KEY_AUTO_MODELS = {
   anthropic: 'anthropic/claude-sonnet-5.5',
   google: 'google/gemini-4-argon',
   openai: 'openai/gpt-6.2-sol',
-  xai: 'x-ai/grok-4.7',
 } as const satisfies Record<Exclude<AiKeyProvider, 'openrouter'>, ChatModelId>
 
 export const modelsFor = (key: PayingKey): FixedModels =>

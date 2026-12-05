@@ -6,6 +6,7 @@ import type { ConnectionType } from '@tamery/shared/enums/connection-type'
 import { noop } from '@tamery/shared/utils'
 import type {
   DataUIPart,
+  InferUIMessageChunk,
   LanguageModelMiddleware,
   TelemetryOptions,
   ToolSet,
@@ -152,6 +153,8 @@ const dataPartText = (part: DataUIPart<ChatDataParts>) => {
 
 const FILE_TOKENS = 1500
 
+type UIChunk = InferUIMessageChunk<AppUIMessage>
+
 const OUTPUT_PARTS = new Set(['file', 'reasoning-file', 'tool-call'])
 const DELTA_PARTS = new Set([
   'reasoning-delta',
@@ -167,14 +170,14 @@ const isOutput = (part: { delta?: unknown; text?: unknown; type: string }) =>
 const isSilence = (error: unknown) =>
   error instanceof Error && error.name === 'ProviderSilent'
 
-/** WARN(engine): A provider silent past `firstWordMs` fails, so ai-retry moves on; the deadline fails the attempt itself, as a provider may ignore its abort. */
+/** WARN(engine): A provider silent past `firstWordMs` fails, so ai-retry moves on; the deadline or a stop ends the attempt itself, as a provider may ignore its abort. */
 const failSilence: NonNullable<LanguageModelMiddleware['wrapStream']> = async ({
   model,
   params,
 }) => {
   const request = new AbortController()
-  const { promise: silent, reject } = Promise.withResolvers<never>()
-  silent.catch(noop)
+  const { promise: cut, reject } = Promise.withResolvers<never>()
+  cut.catch(noop)
   const timer = setTimeout(() => {
     const error = Object.assign(
       new Error('The provider sent nothing in time.'),
@@ -183,8 +186,21 @@ const failSilence: NonNullable<LanguageModelMiddleware['wrapStream']> = async ({
     reject(error)
     request.abort(error)
   }, CHAT_LIMITS.firstWordMs)
-  const settle = () => clearTimeout(timer)
-  params.abortSignal?.addEventListener('abort', settle, { once: true })
+  let armed = true
+  const settle = () => {
+    armed = false
+    clearTimeout(timer)
+  }
+  params.abortSignal?.addEventListener(
+    'abort',
+    () => {
+      if (armed) {
+        settle()
+        reject(params.abortSignal?.reason)
+      }
+    },
+    { once: true }
+  )
   const started = Promise.resolve(
     model.doStream({
       ...params,
@@ -195,7 +211,7 @@ const failSilence: NonNullable<LanguageModelMiddleware['wrapStream']> = async ({
   )
   let result: Awaited<typeof started>
   try {
-    result = await Promise.race([started, silent])
+    result = await Promise.race([started, cut])
   } catch (error) {
     settle()
     started.then(({ stream }) => stream.cancel()).catch(noop)
@@ -212,7 +228,9 @@ const failSilence: NonNullable<LanguageModelMiddleware['wrapStream']> = async ({
       pull: async (controller) => {
         let next: Awaited<ReturnType<typeof reader.read>>
         try {
-          next = await Promise.race([reader.read(), silent])
+          next = armed
+            ? await Promise.race([reader.read(), cut])
+            : await reader.read()
         } catch (error) {
           settle()
           reader.cancel(error).catch(noop)
@@ -553,5 +571,18 @@ export const streamChatStep = async (data: ChatStepInput) => {
       data.onError(error, [...failedProviders.values()], interrupted),
     originalMessages: data.messages,
     stream: result.stream,
-  })
+  }).pipeThrough(
+    new TransformStream<UIChunk, UIChunk>({
+      // WARN(contract): The window stops reading at an error, so the providers that failed go out before it, for its next turn to skip.
+      transform: (chunk, controller) => {
+        if (chunk.type === 'error' && failedProviders.size > 0) {
+          controller.enqueue({
+            messageMetadata: { failedProviders: [...failedProviders.values()] },
+            type: 'message-metadata',
+          })
+        }
+        controller.enqueue(chunk)
+      },
+    })
+  )
 }

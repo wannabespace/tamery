@@ -28,7 +28,6 @@ const tamery = (status: Row['status']) => row({ kind: 'tamery', status })
 
 test('Tamery credits answer while the server says they pay', () => {
   expect(getChatWriters([tamery(null)], null)).toHaveLength(1)
-  expect(getChatWriters([tamery('unavailable')], null)).toHaveLength(1)
   expect(getChatWriters([tamery('limited')], null)).toEqual([])
   expect(getChatWriters([tamery('needs-plan')], null)).toEqual([])
 })

@@ -65,7 +65,6 @@ const KEY_KEYWORDS: Record<AiKeyProvider, string> = {
   google: 'Gemini',
   openai: 'GPT',
   openrouter: 'Claude GPT Gemini Grok',
-  xai: 'Grok',
 }
 
 const AGENT_KEYWORDS: Record<AgentFamily, string> = {

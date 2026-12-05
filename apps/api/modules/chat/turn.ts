@@ -259,7 +259,7 @@ const make = Effect.gen(function* makeChatTurn() {
             const answered = providers.find(
               ({ id }) => id === message.metadata?.provider?.id
             )
-            if (answered) {
+            if (answered && !isTamery(answered)) {
               yield* recordStatus(answered, null)
             }
             const lastPart = message.parts.at(-1)
@@ -281,16 +281,12 @@ const make = Effect.gen(function* makeChatTurn() {
               )
             }
           }),
-          // WARN(contract): Tamery failing is an outage of its own, never the user's credits (`limited`), which the list derives apart.
           onProviderFailed: (provider, error, status) => {
             Effect.runForkWith(services)(
               Effect.andThen(
                 logProviderError(`chat on ${provider.kind}`, error),
-                status
-                  ? recordStatus(
-                      provider,
-                      isTamery(provider) ? 'unavailable' : status
-                    )
+                status && !isTamery(provider)
+                  ? recordStatus(provider, status)
                   : Effect.void
               )
             )
