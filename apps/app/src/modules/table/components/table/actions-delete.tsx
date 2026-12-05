@@ -24,7 +24,7 @@ import {
 } from '@tamery/ui/components/tooltip'
 import { cn } from '@tamery/ui/lib/utils'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { createRef, useImperativeHandle, useState } from 'react'
+import { createRef, useImperativeHandle, useRef, useState } from 'react'
 import { useSubscription } from 'seitu/react'
 import { toast } from 'sonner'
 
@@ -39,8 +39,10 @@ import {
   keyedRowsCountQuery,
   resourceTableTotalQueryKey,
 } from '~/core/queries/rows/total'
+import { focusGridWhenReady } from '~/core/table/pending-grid-focus'
 import type { PrimaryKeys } from '~/core/table/session'
 import { primaryKeysKey, useTableSessionStore } from '~/core/table/session'
+import { tableTabId } from '~/core/tabs/ids'
 import { getDisplayValue } from '~/core/transformers/value-transformer'
 import { queryClient } from '~/lib/query-client'
 import { runtime } from '~/lib/runtime'
@@ -77,8 +79,11 @@ export const DeleteRowsDialog = ({
   const sessionStore = useTableSessionStore()
   const { columns } = useTableColumnsContext()
 
+  const isDeleting = useRef(false)
+
   useImperativeHandle(deleteRowsDialogRef, () => ({
     open: (next) => {
+      isDeleting.current = false
       setRows(next)
       setOpen(true)
     },
@@ -116,7 +121,7 @@ export const DeleteRowsDialog = ({
   const only = reached === 1 ? rows[0] : undefined
   const noun = only ? names.row : plural(reached, names.row)
 
-  const { mutate: deleteRows, isPending: isDeleting } = useMutation({
+  const { mutate: deleteRows } = useMutation({
     meta: { event: 'rows_deleted' },
     mutationFn: async () => {
       await runtime.runPromise(
@@ -163,7 +168,15 @@ export const DeleteRowsDialog = ({
 
   return (
     <AlertDialog open={open} onOpenChange={setOpen}>
-      <AlertDialogContent>
+      <AlertDialogContent
+        finalFocus={() => {
+          if (!isDeleting.current) {
+            return true
+          }
+          focusGridWhenReady(tableTabId(schema, table))
+          return false
+        }}
+      >
         <AlertDialogHeader>
           <AlertDialogTitle>Delete {noun}?</AlertDialogTitle>
           <AlertDialogDescription>
@@ -224,11 +237,12 @@ export const DeleteRowsDialog = ({
           <AlertDialogCancel
             variant="destructive"
             disabled={counting || !!countError || nothingMatches}
-            onClick={() => deleteRows()}
+            onClick={() => {
+              isDeleting.current = true
+              deleteRows()
+            }}
           >
-            <LoadingContent loading={isDeleting || counting}>
-              Delete {noun}
-            </LoadingContent>
+            <LoadingContent loading={counting}>Delete {noun}</LoadingContent>
           </AlertDialogCancel>
         </AlertDialogFooter>
       </AlertDialogContent>

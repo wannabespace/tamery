@@ -59,9 +59,6 @@ export const NewTabMenu = ({
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
-  if (!open && search) {
-    setSearch('')
-  }
   const schemas = tablesAndSchemas?.schemas ?? []
   const showSchema = schemas.length > 1
   const matches = (value: string, keywords?: string[]) =>
@@ -104,7 +101,11 @@ export const NewTabMenu = ({
   })
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover
+      open={open}
+      onOpenChange={setOpen}
+      onOpenChangeComplete={(next) => !next && setSearch('')}
+    >
       <Tooltip shortcut={window.electron && <ShortcutKbd shortcut="newTab" />}>
         <TooltipTrigger
           aria-label="New tab"

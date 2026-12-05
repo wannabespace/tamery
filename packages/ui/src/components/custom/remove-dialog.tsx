@@ -7,30 +7,9 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@tamery/ui/components/alert-dialog'
+import { useFocusSurvivor } from '@tamery/ui/hooks/use-focus-survivor'
 import type { ReactNode } from 'react'
 import { useRef, useState } from 'react'
-
-const getSurvivors = (opener: Element | null) => {
-  if (!(opener instanceof HTMLElement)) {
-    return []
-  }
-  const root = opener.closest<HTMLElement>('[tabindex="-1"]')
-  const label = opener.getAttribute('aria-label')
-  const peers =
-    root && label
-      ? [
-          ...root.querySelectorAll<HTMLElement>(
-            `[aria-label="${CSS.escape(label)}"]`
-          ),
-        ]
-      : [opener]
-  const index = peers.indexOf(opener)
-  return [
-    ...peers.slice(index + 1),
-    ...peers.slice(0, index).toReversed(),
-    ...(root ? [root] : []),
-  ]
-}
 
 interface RemoveDialogProps {
   action?: string
@@ -47,13 +26,7 @@ export const RemoveDialog = (props: RemoveDialogProps) => {
     setShown(props)
   }
   const isRemoving = useRef(false)
-  const survivors = useRef<HTMLElement[]>([])
-  const capture = (popup: HTMLDivElement | null) => {
-    if (popup && !popup.contains(document.activeElement)) {
-      isRemoving.current = false
-      survivors.current = getSurvivors(document.activeElement)
-    }
-  }
+  const { capture, getSurvivor } = useFocusSurvivor()
 
   return (
     <AlertDialog
@@ -65,11 +38,14 @@ export const RemoveDialog = (props: RemoveDialogProps) => {
       }
     >
       <AlertDialogContent
-        ref={capture}
+        ref={(popup) => {
+          if (popup && !popup.contains(document.activeElement)) {
+            isRemoving.current = false
+          }
+          capture(popup)
+        }}
         finalFocus={() => {
-          const survivor =
-            isRemoving.current &&
-            survivors.current.find((element) => element.isConnected)
+          const survivor = isRemoving.current && getSurvivor()
           if (survivor && survivor.tabIndex < 0) {
             survivor.focus({ preventScroll: true })
             return false
