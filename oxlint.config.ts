@@ -1,6 +1,7 @@
 import { defineConfig } from 'oxlint'
 import core from 'ultracite/oxlint/core'
 import react from 'ultracite/oxlint/react'
+import shadcn from 'ultracite/oxlint/shadcn'
 import tanstack from 'ultracite/oxlint/tanstack'
 
 const callSiteClasses = [
@@ -9,10 +10,6 @@ const callSiteClasses = [
   'opacity',
   'truncate',
   'focus-ring',
-  'no-scrollbar',
-  'scroll-fade',
-  'scroll-fade-x',
-  'table-scroller',
   'ph-no-capture',
 ]
 
@@ -137,22 +134,14 @@ const connectionRouteApi = {
 }
 
 export default defineConfig({
-  extends: [core, react, tanstack],
+  extends: [core, react, shadcn, tanstack],
   ignorePatterns: [
     ...core.ignorePatterns,
     // WARN(engine): The presets ignore every `codegen` dir as generated output; ours is source.
     '!**/codegen',
   ],
-  jsPlugins: [
-    'oxlint-tailwindcss',
-    '@shadcn/lint',
-    './packages/configs/oxlint-plugin.ts',
-  ],
+  jsPlugins: ['oxlint-tailwindcss', './packages/configs/oxlint-plugin.ts'],
   overrides: [
-    {
-      files: ['apps/app/src/core/{queries,runtime}/**'],
-      rules: { 'promise/prefer-await-to-then': 'off' },
-    },
     {
       files: ['apps/desktop/src/main/**'],
       rules: { 'unicorn/require-post-message-target-origin': 'off' },
@@ -171,17 +160,10 @@ export default defineConfig({
     },
     {
       files: [
-        'apps/api/**/{errors,permissions}.ts',
-        'apps/app/**/errors.ts',
-        'apps/cli/**/errors.ts',
-        'apps/cli/src/machine/middleware.ts',
-        'apps/desktop/**/errors.ts',
-        'apps/proxy/**/errors.ts',
-        'apps/proxy/rpc/middleware.ts',
-        'packages/ai/**/errors.ts',
+        '**/errors.ts',
+        'apps/api/**/permissions.ts',
+        'apps/{cli/src/machine,proxy/rpc}/middleware.ts',
         'packages/api-contract/{context,middleware}.ts',
-        'packages/connection/**/errors.ts',
-        'packages/query-proxy/errors.ts',
         'packages/shared/errors/*.ts',
       ],
       rules: {
@@ -258,17 +240,7 @@ export default defineConfig({
       },
     },
     {
-      files: ['apps/app/src/core/connection/route.ts'],
-      rules: {
-        'tamery/no-restricted-syntax': [
-          'error',
-          ...compilerSyntax,
-          importMetaGlob,
-        ],
-      },
-    },
-    {
-      files: ['apps/main/**'],
+      files: ['apps/app/src/core/connection/route.ts', 'apps/main/**'],
       rules: {
         'tamery/no-restricted-syntax': [
           'error',
@@ -381,45 +353,13 @@ export default defineConfig({
       },
     ],
     'shadcn/no-unknown-classes': ['error', { allow: ['ph-no-capture'] }],
-    'shadcn/require-static-classes': 'error',
 
     'tailwindcss/consistent-variant-order': 'error',
     'tailwindcss/enforce-canonical': 'error',
     'tailwindcss/enforce-consistent-important-position': 'error',
-    'tailwindcss/enforce-consistent-line-wrapping': 'off',
-
-    'tailwindcss/enforce-sort-order': 'off',
-
     'tailwindcss/no-conflicting-classes': 'error',
     'tailwindcss/no-deprecated-classes': 'error',
     'tailwindcss/no-duplicate-classes': 'error',
-    'tailwindcss/no-unknown-classes': [
-      'error',
-      {
-        allowlist: [
-          'ph-no-capture',
-          'toaster',
-          'typography',
-          'typography-disabled',
-          'bg-fd-secondary',
-          'text-fd-secondary-foreground',
-          'text-fd-muted-foreground',
-          'fd-scroll-container',
-          'placeholder:text-fd-muted-foreground',
-          'text-fd-primary',
-          'text-fd-error',
-          'bg-fd-overlay',
-          'animate-fd-fade-in',
-          'animate-fd-fade-out',
-          'bg-fd-card',
-          'text-fd-card-foreground',
-          'animate-fd-dialog-in',
-          'animate-fd-dialog-out',
-          'text-fd-muted-foreground/80',
-          'focus-visible:ring-fd-ring',
-        ],
-      },
-    ],
     'tailwindcss/no-restricted-classes': [
       'error',
       { patterns: [...restrictedClasses, cursorPointer] },

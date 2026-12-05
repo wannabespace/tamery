@@ -182,23 +182,23 @@ export const createWindow = (route?: string, { show = true } = {}) => {
     return { action: 'deny' }
   })
 
+  const writeBounds = () => {
+    if (!win.isFullScreen() && !win.isMinimized()) {
+      store.set('bounds', win.getNormalBounds())
+      store.set('maximized', win.isMaximized())
+    }
+    store.set('fullscreen', win.isFullScreen())
+  }
+
   let saveBoundsTimeout: NodeJS.Timeout | null = null
   const saveBounds = () => {
-    if (saveBoundsTimeout) {
-      clearTimeout(saveBoundsTimeout)
-    }
-
-    saveBoundsTimeout = setTimeout(() => {
-      if (win.isDestroyed()) {
-        return
-      }
-
-      if (!win.isFullScreen() && !win.isMinimized()) {
-        store.set('bounds', win.getNormalBounds())
-        store.set('maximized', win.isMaximized())
-      }
-      store.set('fullscreen', win.isFullScreen())
-    }, 300)
+    saveBoundsTimeout =
+      saveBoundsTimeout?.refresh() ??
+      setTimeout(() => {
+        if (!win.isDestroyed()) {
+          writeBounds()
+        }
+      }, 300)
   }
 
   let tracksBounds = false
@@ -247,14 +247,11 @@ export const createWindow = (route?: string, { show = true } = {}) => {
   win.on('close', () => {
     if (saveBoundsTimeout) {
       clearTimeout(saveBoundsTimeout)
+      saveBoundsTimeout = null
     }
 
     if (tracksBounds) {
-      if (!win.isFullScreen() && !win.isMinimized()) {
-        store.set('bounds', win.getNormalBounds())
-        store.set('maximized', win.isMaximized())
-      }
-      store.set('fullscreen', win.isFullScreen())
+      writeBounds()
     }
 
     if (mainWindow === win) {

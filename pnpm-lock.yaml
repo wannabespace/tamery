@@ -902,9 +902,6 @@ importers:
       validator:
         specifier: 'catalog:'
         version: 13.15.35
-      zod:
-        specifier: 'catalog:'
-        version: 4.6.7
     devDependencies:
       '@orpc/client':
         specifier: 'catalog:'
@@ -1834,9 +1831,6 @@ importers:
       effect:
         specifier: 'catalog:'
         version: 4.1.7
-      zod:
-        specifier: 'catalog:'
-        version: 4.6.7
     devDependencies:
       '@tamery/configs':
         specifier: workspace:*

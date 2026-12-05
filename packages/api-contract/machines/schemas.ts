@@ -1,8 +1,7 @@
 import type { MachineId } from '@tamery/shared/machine'
 import { machineIdSchema, TAMERY_CLOUD } from '@tamery/shared/machine'
-import { Url } from '@tamery/shared/schemas'
+import { Hex64, Url } from '@tamery/shared/schemas'
 import { Schema } from 'effect'
-import { z } from 'zod'
 
 import { RowFields } from '../schemas'
 
@@ -29,11 +28,7 @@ export const Machine = Schema.Struct({
 })
 
 export const Attestation = {
-  nonce: Schema.String.check(
-    Schema.isPattern(z.regexes.hex),
-    Schema.isMinLength(64),
-    Schema.isMaxLength(64)
-  ),
+  nonce: Hex64,
   origin: Url,
 }
 

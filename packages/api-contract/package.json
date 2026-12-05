@@ -10,8 +10,7 @@
     "@orpc/server": "catalog:",
     "@tamery/ai": "workspace:*",
     "@tamery/shared": "workspace:*",
-    "effect": "catalog:",
-    "zod": "catalog:"
+    "effect": "catalog:"
   },
   "devDependencies": {
     "@tamery/configs": "workspace:*",

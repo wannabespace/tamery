@@ -1,13 +1,16 @@
 import { NodeRedis } from '@effect/platform-node'
-import { silently, tryParseJson } from '@tamery/shared/utils'
-import { Context, Effect, Layer } from 'effect'
-import { z } from 'zod'
+import { silently } from '@tamery/shared/utils'
+import { Context, Effect, Layer, Option, Schema } from 'effect'
 
 const TTL_SECONDS = 60 * 60 * 24 * 30
 
 const activityKey = (sessionId: string) => `session-activity:${sessionId}`
 
-const activitySchema = z.object({ at: z.number(), ip: z.string().nullable() })
+const decodeActivity = Schema.decodeUnknownOption(
+  Schema.fromJsonString(
+    Schema.Struct({ at: Schema.Finite, ip: Schema.NullOr(Schema.String) })
+  )
+)
 
 const make = Effect.gen(function* makeSessionActivity() {
   const { client: redis } = yield* NodeRedis.NodeRedis
@@ -17,14 +20,12 @@ const make = Effect.gen(function* makeSessionActivity() {
         return []
       }
       const values = await redis.mGet(sessionIds.map(activityKey))
-      return values.map((value) => {
-        const activity = activitySchema.safeParse(
-          value === null ? null : tryParseJson(value)
+      return values.map((value) =>
+        decodeActivity(value).pipe(
+          Option.map(({ at, ip }) => ({ at: new Date(at), ip })),
+          Option.getOrNull
         )
-        return activity.success
-          ? { at: new Date(activity.data.at), ip: activity.data.ip }
-          : null
-      })
+      )
     },
     touch: (sessionId: string, ip: string | null) =>
       silently(() =>

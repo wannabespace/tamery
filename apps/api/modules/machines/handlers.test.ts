@@ -199,3 +199,15 @@ test('the token does not wait for the new-sign-in email', async () => {
     await run(exchange({ codeChallenge, verifier }, {} as never))
   ).toMatchObject({ token: expect.stringMatching(/^token\./u) })
 })
+
+test.each(['{', '{"newUser":"false","userId":"user-1"}'])(
+  'a sign-in stored as %s is claimed but creates no session',
+  async (value) => {
+    store.set(`code-challenge:${codeChallenge}`, value)
+    await expect(
+      run(exchange({ codeChallenge, verifier }, {} as never))
+    ).rejects.toThrow("We couldn't authenticate you")
+    expect(store.size).toBe(0)
+    expect(createSession).not.toHaveBeenCalled()
+  }
+)

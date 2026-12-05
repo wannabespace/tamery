@@ -8,6 +8,12 @@ export const Uuid7 = Schema.String.check(Schema.isUUID(7))
 export const limited = (max: number) =>
   Schema.String.check(Schema.isMaxLength(max))
 
+export const Hex64 = Schema.String.check(
+  Schema.isPattern(z.regexes.hex),
+  Schema.isMinLength(64),
+  Schema.isMaxLength(64)
+)
+
 export const NullableString = Schema.optional(Schema.NullOr(Schema.String))
 
 export const Email = Schema.String.check(
