@@ -24,6 +24,9 @@ import { ChatTurn } from './turn'
 const writes: unknown[] = []
 let claimed = true
 const recordStatus = mock(() => Effect.void)
+const payFor = mock(() => Effect.succeed({ providers: [] }))
+const fork = mock(() => Effect.void)
+let title: string | null = 'Title'
 const call = {
   client: new Rpc.ServerClient(0),
   headers: Headers.empty,
@@ -34,9 +37,9 @@ const runtime = ManagedRuntime.make(
   chatHandlers.pipe(
     Layer.provideMerge(
       Layer.mergeAll(
-        Layer.succeed(AiProviders, { recordStatus } as never),
+        Layer.succeed(AiProviders, { payFor, recordStatus } as never),
         Layer.succeed(Attachments, {} as never),
-        Layer.succeed(BackgroundWork, {} as never),
+        Layer.succeed(BackgroundWork, { fork } as never),
         Layer.succeed(ChatCompaction, {} as never),
         Layer.succeed(ChatPersist, {
           persistMessage: ({ message }: { message: unknown }) =>
@@ -50,7 +53,9 @@ const runtime = ManagedRuntime.make(
               return Effect.sync(() => writes.push('publish'))
             }),
         } as never),
-        Layer.succeed(ChatSession, { ensureChat: () => Effect.void } as never),
+        Layer.succeed(ChatSession, {
+          ensureChat: () => Effect.sync(() => ({ title })),
+        } as never),
         Layer.succeed(ChatStream, {
           begin: () =>
             Effect.sync(() => (claimed ? { release: Effect.void } : null)),
@@ -82,11 +87,12 @@ const codex = {
   name: 'Codex',
 }
 
-const save = (messages: unknown[]) =>
+const save = (messages: unknown[], aiTitle?: boolean) =>
   runtime.runPromise(
     Effect.flatMap(ChatRpcs.accessHandler('SaveAgentTurn'), (handler) =>
       handler(
         {
+          aiTitle,
           chatId: '0190a000-0000-7000-8000-000000000001',
           connectionResourceId: '0190a000-0000-7000-8000-000000000002',
           messages,
@@ -119,7 +125,10 @@ const asked = {
 
 beforeEach(() => {
   writes.length = 0
-  recordStatus.mockClear()
+  title = 'Title'
+  for (const fn of [recordStatus, payFor, fork]) {
+    fn.mockClear()
+  }
 })
 
 test("an agent's turn keeps only its timing and the agent that answered, written in one transaction and published after it commits", async () => {
@@ -252,4 +261,32 @@ test('an agent turn saved while the server answers the chat is refused and write
   await expect(save([asked])).rejects.toMatchObject({ _tag: 'Conflict' })
   expect(writes).toEqual([])
   claimed = true
+})
+
+const answered = [
+  asked,
+  { id: 'answer', parts: [{ text: '42', type: 'text' }], role: 'assistant' },
+]
+
+test('an untitled agent chat is named once its agent answered, never for a question it may still hand to Tamery', async () => {
+  title = null
+  await save([asked])
+  expect(fork).not.toHaveBeenCalled()
+
+  await save(answered)
+  expect(fork).toHaveBeenCalledTimes(1)
+})
+
+test('an agent chat pays for an AI title only when the client asks, so a pinned chat or an older client pays nobody', async () => {
+  title = null
+  await save(answered)
+  expect(payFor).not.toHaveBeenCalled()
+
+  await save(answered, true)
+  expect(payFor).toHaveBeenCalledTimes(1)
+})
+
+test('a titled agent chat is not named again', async () => {
+  await save(answered, true)
+  expect(fork).not.toHaveBeenCalled()
 })

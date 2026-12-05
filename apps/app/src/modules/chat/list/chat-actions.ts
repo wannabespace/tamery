@@ -13,7 +13,6 @@ import {
   chatDraftWrites,
   chatFilesStore,
   chatProviderPinsValue,
-  setChatDraft,
   unreadChatsValue,
 } from '../stores'
 import { chatTabId } from '../tab'
@@ -29,9 +28,7 @@ export const chatActions = {
     if (isShown) {
       history.push(`/connection/${resourceId}`)
     }
-    // WARN(race): Cancel before clearing, or the composer unmounting with the tab writes the draft back.
-    chatDraftWrites.cancel(chatId)
-    setChatDraft(chatId, resourceId, '')
+    chatDraftWrites.clear(chatId, resourceId)
     chatFilesStore(chatId).set([])
     chatProviderPinsValue.set(({ [chatId]: _, ...pins }) => pins)
     unreadChatsValue.set((ids) => ids.filter((id) => id !== chatId))

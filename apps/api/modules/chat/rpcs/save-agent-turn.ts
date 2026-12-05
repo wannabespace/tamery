@@ -11,6 +11,7 @@ export const SaveAgentTurn = Rpc.make('SaveAgentTurn', {
   defect: RpcDefect,
   error: Schema.Union([BadRequest, Conflict, NotFound, ...NoChat]),
   payload: {
+    aiTitle: Schema.optional(Schema.Boolean),
     chatId: Uuid7,
     connectionResourceId: Uuid7,
     messages: jsonEncoded(
