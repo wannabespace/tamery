@@ -1,9 +1,8 @@
 import { Dialect } from '@tamery/shared/enums/connection-type'
 import { makeRpc } from '@tamery/shared/rpc'
-import { Uuid } from '@tamery/shared/schemas'
+import { Hex64, Uuid } from '@tamery/shared/schemas'
 import { ShareAccessError, ShareUnlockError } from '@tamery/shared/share'
 import { Schema } from 'effect'
-import { z } from 'zod'
 
 import { ProxySecret } from '../middleware'
 import { ShareFields } from './schemas'
@@ -19,13 +18,7 @@ export const ResolveShare = makeRpc('ResolveShare', {
   error: Schema.Union([ShareAccessError, ShareUnlockError]),
   payload: {
     id: Uuid,
-    token: Schema.NullOr(
-      Schema.String.check(
-        Schema.isPattern(z.regexes.hex),
-        Schema.isMinLength(64),
-        Schema.isMaxLength(64)
-      )
-    ),
+    token: Schema.NullOr(Hex64),
     unlock: Schema.NullOr(
       Schema.Struct({ client: Schema.String, password: Schema.NonEmptyString })
     ),
