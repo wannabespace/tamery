@@ -5,7 +5,10 @@ import type { WithEffectContext } from '@orpc/effect'
 import { ORPCError, os, RPCSerializer } from '@orpc/server'
 import type { RouterClient } from '@orpc/server'
 import { RPCHandler } from '@orpc/server/fetch'
-import { LegacyMysqlJson } from '@tamery/connection/dialects/mysql/client'
+import {
+  deprecatedRoundingJsonCast,
+  MysqlJsonCast,
+} from '@tamery/connection/dialects/mysql/deprecated-json-cast'
 import { DriverErrorSchema } from '@tamery/connection/errors/errors'
 import { SSH_TUNNEL_ERROR } from '@tamery/connection/ssh/params'
 import {
@@ -190,7 +193,7 @@ const queryProcedure = <Method extends keyof LegacyQueryPayloads>(
         Handlers
       >
       return yield* handler(input, legacyCall()).pipe(
-        Effect.provideService(LegacyMysqlJson, true),
+        Effect.provideService(MysqlJsonCast, deprecatedRoundingJsonCast),
         Effect.map((output) =>
           method === 'execute' || method === 'executeTransaction'
             ? legacyQueryResult(

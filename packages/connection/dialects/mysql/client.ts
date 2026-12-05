@@ -2,7 +2,7 @@ import { createRequire } from 'node:module'
 
 import { Dialect } from '@tamery/shared/enums/connection-type'
 import { parseJson } from '@tamery/shared/value-text'
-import { Context, Effect, Redacted } from 'effect'
+import { Effect, Redacted } from 'effect'
 import type { PoolOptions, TypeCast } from 'mysql2'
 import type * as mysql2Promise from 'mysql2/promise'
 
@@ -18,9 +18,7 @@ export const mysql2 = createRequire(import.meta.url)(
   'mysql2/promise'
 ) as typeof mysql2Promise
 
-const INTEGER_TEXT = /^-?\d+$/u
-
-const jsonCast =
+export const jsonCast =
   (parse: (text: string) => unknown): TypeCast =>
   (field, next) => {
     if (field.type !== 'JSON') {
@@ -32,16 +30,6 @@ const jsonCast =
 
 // WARN(engine): With `supportBigNumbers`, mysql2 turns a JSON integer past 2^53 into a string; `parseJson` keeps it a bigint.
 export const typeCast = jsonCast((text) => parseJson(text))
-
-/** WARN(contract): Clients from before Effect RPC got mysql2's JSON: a bigint only from plain digits, so a DECIMAL or double past 2^53 rounds. */
-export const legacyTypeCast = jsonCast((text) =>
-  parseJson(text, (source) => (INTEGER_TEXT.test(source) ? source : null))
-)
-
-export const LegacyMysqlJson = Context.Reference<boolean>(
-  'connection/LegacyMysqlJson',
-  { defaultValue: () => false }
-)
 
 const connect = (conf: PoolOptions) =>
   driverCall(Dialect.MySQL, async () => {

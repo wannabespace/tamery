@@ -1,5 +1,8 @@
 import { Executors } from '@tamery/connection/dialects'
-import { LegacyMysqlJson } from '@tamery/connection/dialects/mysql/client'
+import {
+  deprecatedRoundingJsonCast,
+  MysqlJsonCast,
+} from '@tamery/connection/dialects/mysql/deprecated-json-cast'
 import { Executor } from '@tamery/connection/queries/executor'
 import { coldDialect, toQueryPayload } from '@tamery/connection/queries/kysely'
 import { mongoPage, selectPage } from '@tamery/connection/queries/select-page'
@@ -13,6 +16,7 @@ import type { ShareView } from '@tamery/shared/share'
 import { Context, Duration, Effect, Layer, RcMap } from 'effect'
 import { RateLimiter } from 'effect/persistence'
 import { LRUCache } from 'lru-cache'
+import type { TypeCast } from 'mysql2'
 
 import {
   ShareUnreadable,
@@ -108,12 +112,12 @@ const make = Effect.gen(function* makeShareRows() {
   const pages = new LRUCache<
     string,
     Effect.Success<ReturnType<typeof readShareRows>>,
-    { legacyJson: boolean; read: ShareRead; shareId: string }
+    { jsonCast: TypeCast; read: ShareRead; shareId: string }
   >({
     fetchMethod: (
       _key,
       stale,
-      { context: { legacyJson, read, shareId }, signal }
+      { context: { jsonCast, read, shareId }, signal }
     ) =>
       Effect.runPromiseWith(context)(
         limiter
@@ -124,7 +128,7 @@ const make = Effect.gen(function* makeShareRows() {
           })
           .pipe(
             Effect.andThen(readShareRows(read)),
-            Effect.provideService(LegacyMysqlJson, legacyJson),
+            Effect.provideService(MysqlJsonCast, jsonCast),
             Effect.catchTag('RateLimiterError', () =>
               stale
                 ? Effect.succeed(stale)
@@ -144,13 +148,13 @@ const make = Effect.gen(function* makeShareRows() {
       share: { id: string; refresh: ShareRefresh; updatedAt: Date },
       read: ShareRead
     ) =>
-      Effect.andThen(LegacyMysqlJson, (legacyJson) => {
+      Effect.andThen(MysqlJsonCast, (jsonCast) => {
         const key = JSON.stringify([
           share.id,
           share.updatedAt,
           read.limit,
           read.offset,
-          legacyJson,
+          jsonCast === deprecatedRoundingJsonCast,
         ])
         return RcMap.get(viewers, key).pipe(
           Effect.andThen((signal) =>
@@ -161,7 +165,7 @@ const make = Effect.gen(function* makeShareRows() {
                   : new ShareUnreadable({ cause }),
               try: () =>
                 pages.forceFetch(key, {
-                  context: { legacyJson, read, shareId: share.id },
+                  context: { jsonCast, read, shareId: share.id },
                   signal,
                   ttl: SHARE_REFRESH_MS[share.refresh],
                 }),

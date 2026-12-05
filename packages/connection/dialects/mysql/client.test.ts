@@ -2,7 +2,8 @@ import { expect, test } from 'bun:test'
 
 import type { TypeCast } from 'mysql2'
 
-import { legacyTypeCast, typeCast } from './client'
+import { typeCast } from './client'
+import { deprecatedRoundingJsonCast } from './deprecated-json-cast'
 
 const doc =
   '{"int": 9007199254740993, "u": 18446744073709551615, "dbl": 1e20, "over": 1.8446744073709552e19, "dec": 12345678901234567890.0, "f": 1.5}'
@@ -25,7 +26,7 @@ test('a json decimal or double past 2^53 stays exact', () => {
 })
 
 test('old clients get a json decimal or double rounded, as mysql2 read it', () => {
-  expect(castJson(legacyTypeCast)).toEqual({
+  expect(castJson(deprecatedRoundingJsonCast)).toEqual({
     dbl: 1e20,
     dec: 12_345_678_901_234_567_000,
     f: 1.5,
