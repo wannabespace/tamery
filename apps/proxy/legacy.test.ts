@@ -91,7 +91,8 @@ test('a share the proxy cannot read answers old share sites 400, as before Effec
   })
 })
 
-test('a host that does not resolve answers old apps 403, as before HostNotFound', async () => {
+test('a host that does not resolve answers old apps 403, as before HostNotFound, and logs as one', async () => {
+  const log = spyOn(console, 'log').mockImplementation(() => {})
   expect(
     await call('query/postgres/execute', {
       query: 'SELECT 1',
@@ -106,6 +107,35 @@ test('a host that does not resolve answers old apps 403, as before HostNotFound'
       },
     },
     status: 403,
+  })
+  expect(log).toHaveBeenCalledWith(
+    expect.anything(),
+    'request',
+    expect.objectContaining({ status: 400, tag: 'HostNotFound' })
+  )
+  log.mockRestore()
+})
+
+test('a share on a host that does not resolve answers old apps UNREACHABLE, as before ShareHostNotFound', async () => {
+  expect(
+    await call('shares/check', {
+      columnTypes: [{ id: 'name', type: 'text' }],
+      columns: [{ id: 'name', kind: 'text', type: 'text' }],
+      dialect: Dialect.Postgres,
+      filters: [],
+      orderBy: {},
+      resourceId: unresolvedId,
+      schema: 'public',
+      table: 'users',
+    })
+  ).toMatchObject({
+    body: {
+      json: {
+        code: 'UNREACHABLE',
+        defined: true,
+        message: expect.stringContaining('ENOTFOUND'),
+      },
+    },
   })
 })
 

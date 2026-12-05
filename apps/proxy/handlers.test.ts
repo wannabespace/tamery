@@ -7,6 +7,7 @@ import type { Context } from 'effect'
 import { Effect, Layer, ManagedRuntime } from 'effect'
 
 const PRIVATE_STRING = 'postgres://user:password@10.0.0.5/db'
+const UNRESOLVED_STRING = 'postgres://user:password@db.tamery.invalid/db'
 const resolve = mock(
   (
     _input: unknown
@@ -53,6 +54,9 @@ const execute = await runtime.runPromise(
 const transactionStatus = await runtime.runPromise(
   ProxyRpcs.accessHandler('GetTransactionStatus')
 )
+const checkShare = await runtime.runPromise(
+  ProxyRpcs.accessHandler('CheckShare')
+)
 
 const run = <A, E>(
   effect: Effect.Effect<
@@ -93,6 +97,53 @@ test('a string resolved by id costs one API call and is held to public hosts too
     withUserId: true,
   })
   expect(getSession).not.toHaveBeenCalled()
+})
+
+test('a host that does not resolve fails as not found before a driver runs', async () => {
+  resolve.mockReturnValueOnce(
+    Effect.succeed({ connectionString: UNRESOLVED_STRING, userId: 'user' })
+  )
+  await expect(
+    run(
+      execute(
+        {
+          dialect: Dialect.Postgres,
+          query: 'SELECT 1',
+          resourceId: 'resource',
+        },
+        legacyCall
+      )
+    )
+  ).rejects.toMatchObject({
+    _tag: 'HostNotFound',
+    message: expect.stringContaining('ENOTFOUND'),
+  })
+})
+
+test('a share on a host that does not resolve is refused as a 400, not a 500', async () => {
+  resolve.mockReturnValueOnce(
+    Effect.succeed({ connectionString: UNRESOLVED_STRING, userId: 'user' })
+  )
+  await expect(
+    run(
+      checkShare(
+        {
+          columnTypes: [{ id: 'name', type: 'text' }],
+          columns: [{ id: 'name', kind: 'text', type: 'text' }],
+          dialect: Dialect.Postgres,
+          filters: [],
+          orderBy: {},
+          resourceId: 'resource',
+          schema: 'public',
+          table: 'users',
+        },
+        legacyCall
+      )
+    )
+  ).rejects.toMatchObject({
+    _tag: 'ShareHostNotFound',
+    message: expect.stringContaining('ENOTFOUND'),
+  })
 })
 
 test('an API that answers with the bare string still needs a session here', async () => {

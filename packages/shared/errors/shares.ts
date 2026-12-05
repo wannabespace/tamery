@@ -17,6 +17,12 @@ export class ShareHostPrivate extends Schema.TaggedError<ShareHostPrivate>()(
   { httpApiStatus: 400 }
 ) {}
 
+export class ShareHostNotFound extends Schema.TaggedError<ShareHostNotFound>()(
+  'ShareHostNotFound',
+  { message: Schema.String },
+  { httpApiStatus: 400 }
+) {}
+
 export class ShareLocked extends Schema.TaggedError<ShareLocked>()(
   'ShareLocked',
   withMessage('This table needs a password.'),
