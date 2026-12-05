@@ -9,7 +9,7 @@ import { getConnectionType } from '../connection-parts'
 import { EMPTY_SSH_TUNNEL } from '../ssh/params'
 import { Keychain, keychainUnlock } from './keychain'
 import type { Finder } from './local-database'
-import { decode, finderFailed, parse, validEntries } from './local-database'
+import { decode, finderFailed, validEntries } from './local-database'
 
 const run = promisify(execFile)
 
@@ -45,9 +45,9 @@ export const tablePlus: Finder = {
     const { stdout } = yield* Effect.tryPromise(() =>
       run('/usr/bin/plutil', ['-convert', 'json', '-o', '-', file])
     ).pipe(Effect.mapError(finderFailed))
-    const connections = yield* parse(() => JSON.parse(stdout)).pipe(
-      Effect.andThen(decode(Schema.Array(Schema.Unknown)))
-    )
+    const connections = yield* decode(
+      Schema.fromJsonString(Schema.Array(Schema.Unknown))
+    )(stdout)
     return validEntries(connectionSchema, connections).map((connection) => ({
       name: connection.ConnectionName,
       parts: {
