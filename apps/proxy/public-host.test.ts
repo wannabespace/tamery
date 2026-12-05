@@ -1,7 +1,8 @@
-import { expect, test } from 'bun:test'
+import { expect, spyOn, test } from 'bun:test'
+import * as dns from 'node:dns/promises'
 import { once } from 'node:events'
 
-import { Effect } from 'effect'
+import { Effect, Exit } from 'effect'
 
 import { assertReachable, guardedForwarding } from './public-host'
 
@@ -33,14 +34,27 @@ test.each([
   await expect(reach(connectionString)).rejects.toThrow('only public hosts')
 })
 
-test('a host that does not resolve fails with the resolver text, as an answer', async () => {
+test('a host that does not resolve fails as not found, with the resolver text', async () => {
   const failure = await Effect.runPromise(
     Effect.flip(assertReachable('postgres://u:p@db.tamery.invalid/db'))
   )
   expect(failure).toMatchObject({
-    _tag: 'PrivateHost',
+    _tag: 'HostNotFound',
     message: expect.stringContaining('ENOTFOUND'),
   })
+})
+
+test('a failing resolver on the proxy stays a defect, not a host the user got wrong', async () => {
+  const lookup = spyOn(dns, 'lookup').mockRejectedValueOnce(
+    Object.assign(new Error('getaddrinfo EAI_AGAIN db.example.com'), {
+      code: 'EAI_AGAIN',
+    })
+  )
+  const exit = await Effect.runPromiseExit(
+    assertReachable('postgres://u:p@db.example.com/db')
+  )
+  lookup.mockRestore()
+  expect(Exit.hasDies(exit)).toBe(true)
 })
 
 test.each(['postgres://u:p@8.8.8.8/db', 'postgres://u:p@[2001:4860::8888]/db'])(
