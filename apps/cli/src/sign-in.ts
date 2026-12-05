@@ -1,16 +1,20 @@
+import fs from 'node:fs'
 import process from 'node:process'
 
 import { log, spinner } from '@clack/prompts'
 import { challenge } from '@tamery/shared/challenge'
+import type { Duration } from 'effect'
 import { Effect, Result, Sink, Stream } from 'effect'
 
 import { Analytics } from './analytics'
 import { Api } from './api'
 import { openBrowser } from './browser'
+import { configFiles } from './config-files'
 import { env } from './env'
 import { NotSignedIn, SignInRejected } from './errors'
 import { LocalAccount } from './local-account'
 import { paint } from './paint'
+import type { VaultAccount } from './vault'
 import { Vault } from './vault'
 
 const SIGN_IN_TIMEOUT_MS = 5 * 60 * 1000
@@ -85,6 +89,31 @@ const signIn = Effect.gen(function* signIn() {
     )
   )
 }).pipe(Effect.scoped)
+
+const vaultStamp = () => {
+  const stat = fs.statSync(configFiles.vault, { throwIfNoEntry: false })
+  return stat ? `${stat.ino}:${stat.mtimeMs}` : null
+}
+
+export const untilSignedOut = Effect.fn(function* untilSignedOut(
+  account: VaultAccount,
+  interval: Duration.Input = '2 seconds'
+) {
+  const vault = yield* Vault
+  const isSignedOut = vault.account.pipe(
+    Effect.map(
+      (saved) => saved?.id !== account.id || saved.token !== account.token
+    ),
+    // WARN(engine): A refused keychain or unreadable vault says nothing about the account, so the machine keeps running.
+    Effect.orElseSucceed(() => false)
+  )
+  yield* Stream.tick(interval).pipe(
+    Stream.map(vaultStamp),
+    Stream.changes,
+    Stream.filterEffect(() => isSignedOut),
+    Stream.runHead
+  )
+})
 
 export const getAccount = Effect.fn(function* getAccount(canSignIn = true) {
   const api = yield* Api

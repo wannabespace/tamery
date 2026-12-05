@@ -118,6 +118,14 @@ const findRow = (connectionId: string) =>
 export const getConnectionRunsOn = (connectionId: string) =>
   toRunsOn(findRow(connectionId), getThisMachineId())
 
+export const getLatestPairedMachine = () => {
+  const pairings = machinePairings.get()
+  const [latest] = getCollections()
+    .machinesCollection.toArray.filter(({ id }) => pairings[id])
+    .toSorted((a, b) => b.seenAt.getTime() - a.seenAt.getTime())
+  return latest ? machineIdSchema.parse(latest.id) : null
+}
+
 export const getMachineRouteById = (
   runsOn: RunsOn,
   connectionId: string | null = null

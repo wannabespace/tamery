@@ -7,7 +7,7 @@ import type { ConnectionPatch } from '@tamery/connection/diagnosis'
 import type { ConnectionGuess } from '@tamery/connection/guess'
 import { guessConnection } from '@tamery/connection/guess'
 import type { GuessedParts } from '@tamery/connection/guess/types'
-import { isLocalHost } from '@tamery/connection/hosts'
+import { isInternalHost, isLocalHost } from '@tamery/connection/hosts'
 import { connectionSecrets } from '@tamery/connection/secrets'
 import type { SshTunnel } from '@tamery/connection/ssh/params'
 import { EMPTY_SSH_TUNNEL } from '@tamery/connection/ssh/params'
@@ -19,11 +19,14 @@ import { Result } from 'effect'
 import { useState } from 'react'
 import { z } from 'zod'
 
+import { isReachableFromWeb } from '~/core/connection/fetching-config'
 import type { Connection } from '~/core/connection/sync'
 import type { RunsOn } from '~/core/runtime/machine/pairing'
 import {
+  CLOUD,
   defaultRunsOn,
   getConnectionRunsOn,
+  getLatestPairedMachine,
 } from '~/core/runtime/machine/pairing'
 import { whenValid } from '~/lib/form'
 import { posthog } from '~/lib/posthog'
@@ -192,6 +195,39 @@ export const getFoundDatabase = (values: ConnectionFormValues) => {
   return sameServer ? foundDatabase : null
 }
 
+export const isFormReachableFromWeb = (values: ConnectionFormValues) =>
+  isReachableFromWeb(values, {
+    isInternal: isInternalHost(values.host.trim()),
+    usesSsh: values.sshEnabled && !!getEngineFields(values).sshTunnel,
+  })
+
+export const getSuggestedRunsOn = (
+  values: ConnectionFormValues,
+  pairedMachine: RunsOn | null
+): RunsOn => {
+  const fallback = defaultRunsOn()
+  const isLocal =
+    !!getFileType(values) ||
+    (values.host.trim() !== '' && !isFormReachableFromWeb(values))
+  return fallback === CLOUD && isLocal && pairedMachine
+    ? pairedMachine
+    : fallback
+}
+
+/** WARN(contract): On blur, paste and submit, never per keystroke: a public host types through a dotless service name. */
+export const suggestRunsOn = (form: ConnectionForm) => {
+  const suggested = getSuggestedRunsOn(
+    form.state.values,
+    getLatestPairedMachine()
+  )
+  if (
+    !form.getFieldMeta('runsOn')?.isDirty &&
+    suggested !== form.state.values.runsOn
+  ) {
+    form.setFieldValue('runsOn', suggested, { dontUpdateMeta: true })
+  }
+}
+
 export const getMissing = (values: ConnectionFormValues) =>
   getEngineFields(values).rows.flatMap(({ name, optional }) =>
     optional ||
@@ -294,6 +330,11 @@ export const useConnectionForm = ({
   const [initialValues] = useState(
     () => defaultValues ?? { ...DEFAULT_VALUES, name: generateRandomName() }
   )
+  const suggest = () => {
+    if (!defaultValues) {
+      suggestRunsOn(form)
+    }
+  }
   const form = useAppForm({
     defaultValues: initialValues,
     listeners: {
@@ -301,10 +342,17 @@ export const useConnectionForm = ({
         if (fieldApi.name === getEngineFields(form.state.values).field) {
           expandField(form, onFill)
         }
+        suggest()
+      },
+      onChange: ({ fieldApi }) => {
+        if (fieldApi.name !== 'host') {
+          suggest()
+        }
       },
     },
     onSubmit: () => {
       expandField(form, onFill)
+      suggest()
       return onSubmit()
     },
     validators: {
@@ -319,6 +367,7 @@ export const useConnectionForm = ({
     paste: (guess: ConnectionGuess, via: PasteVia) => {
       posthog.capture('connection_pasted', { format: guess.format, via })
       fill(form, guess)
+      suggest()
       onFill(guess, true)
     },
     patch: (patch: ConnectionPatch) => {

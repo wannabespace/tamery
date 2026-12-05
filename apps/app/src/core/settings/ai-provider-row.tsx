@@ -7,15 +7,7 @@ import {
 } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { isAiKeyProvider } from '@tamery/shared/ai-provider'
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@tamery/ui/components/alert-dialog'
+import { RemoveDialog } from '@tamery/ui/components/custom/remove-dialog'
 import { SettingsRow } from '@tamery/ui/components/custom/settings-group'
 import { Switch } from '@tamery/ui/components/switch'
 import {
@@ -217,29 +209,19 @@ export const ProviderRow = ({
         />
         <AppMenuButton variant="muted" items={items} />
       </AppContextMenu>
-      <AlertDialog open={isConfirming} onOpenChange={setIsConfirming}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              Remove {kind === 'agent' ? <span data-mask>{name}</span> : name}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {kind === 'agent'
-                ? `The chat stops using it${isLocal ? ', and it leaves this computer' : ''}.`
-                : 'The chat stops using it, and the key you saved for it is deleted.'}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel variant="outline">Cancel</AlertDialogCancel>
-            <AlertDialogCancel
-              variant="destructive"
-              onClick={() => remove.mutate({ id: provider.id })}
-            >
-              Remove
-            </AlertDialogCancel>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <RemoveDialog
+        open={isConfirming}
+        title={
+          <>Remove {kind === 'agent' ? <span data-mask>{name}</span> : name}</>
+        }
+        description={
+          kind === 'agent'
+            ? `The chat stops using it${isLocal ? ', and it leaves this computer' : ''}.`
+            : 'The chat stops using it, and the key you saved for it is deleted.'
+        }
+        onClose={() => setIsConfirming(false)}
+        onRemove={() => remove.mutate({ id: provider.id })}
+      />
     </Reorder.Item>
   )
 }
