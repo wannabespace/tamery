@@ -26,6 +26,7 @@ import {
   AiAccess,
   CurrentSession,
   MaybeSession,
+  Payer,
   RequestInfo,
 } from '~/rpc/context'
 import { RateLimit, UserRateLimit } from '~/rpc/middleware'
@@ -276,10 +277,19 @@ export const paidAiMiddleware = os
         return yield* offersCredits ? new AiBudgetSpent() : new NoAiProvider()
       }
       // WARN(race): Only a Tamery-only procedure takes its paid slot here; a chat takes one per Tamery attempt (`AiPayer.answer`, `ChatTurn`), so busy Tamery never blocks others.
+      const paid = {
+        context: {
+          'effect/context': EffectContext.add(
+            context['effect/context'],
+            Payer,
+            payer
+          ),
+        },
+      }
       return context.aiProviders
-        ? yield* next({ context: { payer } })
+        ? yield* next(paid)
         : yield* Effect.andThen(Credits, (service) =>
-            service.inPaidSlot(context.user.id, next({ context: { payer } }))
+            service.inPaidSlot(context.user.id, next(paid))
           )
     })
   )
