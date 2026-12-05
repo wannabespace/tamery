@@ -6,6 +6,10 @@ import { Effect, Layer, ManagedRuntime } from 'effect'
 
 const saved: unknown[] = []
 let saveFails = false
+let pins: Record<string, string> = {}
+mock.module('../stores', () => ({
+  chatProviderPinsValue: { get: () => pins },
+}))
 mock.module('~/lib/posthog', () => ({ posthog: { capture: () => {} } }))
 mock.module('~/lib/auth', () => ({ bearerToken: { get: () => null } }))
 mock.module('~/utils/error', () => ({ handleUpdateRequired: () => {} }))
@@ -219,6 +223,23 @@ test('an answer that fails to save says so and saves again on Retry', async () =
   await toasts[0]?.action.onClick()
   expect(saved).toHaveLength(2)
   expect(toasts).toHaveLength(1)
+})
+
+test('an answer asks for an AI title only in a chat not pinned to its agent', async () => {
+  const reply: AppUIMessage = {
+    id: 'answer',
+    parts: [{ text: 'Done', type: 'text' }],
+    role: 'assistant',
+  }
+  const save = () =>
+    runtime.runPromise(
+      saveAgentAnswer({ ...turn, messages: [asked, reply], provider })
+    )
+  await save()
+  pins = { [turn.chatId]: provider.id }
+  await save()
+  pins = {}
+  expect(saved.slice(-2)).toMatchObject([{ aiTitle: true }, { aiTitle: false }])
 })
 
 test('a message sent right after Stop waits until the agent takes the cancel', async () => {

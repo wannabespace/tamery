@@ -8,15 +8,22 @@ import { tunnelSocket } from '@tamery/connection/ssh/socket'
 import { describeConnectionString, FILE_PARAMS } from '@tamery/connection/utils'
 import { getPublicAddress } from '@tamery/shared/public-host-node'
 import { toError } from '@tamery/shared/utils'
-import { Effect } from 'effect'
+import { Effect, Predicate } from 'effect'
 
 import {
   CertificateFilesUnreadable,
+  HostNotFound,
   MachineCredentialsUnsupported,
   PrivateHost,
 } from './errors'
 
 const SRV_SCHEME = 'mongodb+srv'
+// WARN(engine): Any other lookup failure is the proxy's own resolver failing, so it stays a 500.
+const UNKNOWN_HOST_CODES = new Set(['ENODATA', 'ENOTFOUND'])
+
+const isUnknownHost = (error: Error) =>
+  Predicate.hasProperty(error, 'code') &&
+  UNKNOWN_HOST_CODES.has(String(error.code))
 
 const guardedConnect = async ({ host, port }: Destination) => {
   const address = await getPublicAddress(host)
@@ -72,9 +79,15 @@ export const assertReachable = Effect.fn(function* assertReachable(
   }
   const address = host
     ? yield* Effect.tryPromise({
-        catch: (cause) => new PrivateHost({ message: toError(cause).message }),
+        catch: toError,
         try: () => getPublicAddress(host),
-      })
+      }).pipe(
+        Effect.catchIf(
+          isUnknownHost,
+          ({ message }) => Effect.fail(new HostNotFound({ message })),
+          Effect.die
+        )
+      )
     : null
   if (!address) {
     return yield* new PrivateHost()

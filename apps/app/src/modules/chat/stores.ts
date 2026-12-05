@@ -185,6 +185,11 @@ export const chatDraftWrites = {
     clearTimeout(pendingDrafts.get(chatId)?.timer)
     pendingDrafts.delete(chatId)
   },
+  // WARN(race): Cancels first, or a pending write lands after the clear: a composer unmounting with its tab or remounting on a rename reads it back.
+  clear: (chatId: string, resourceId: string) => {
+    chatDraftWrites.cancel(chatId)
+    setChatDraft(chatId, resourceId, '')
+  },
   flush: (chatId: string) => {
     const pending = pendingDrafts.get(chatId)
     chatDraftWrites.cancel(chatId)
