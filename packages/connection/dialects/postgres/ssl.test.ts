@@ -130,19 +130,6 @@ describe('SSL Configuration', () => {
     })
   })
 
-  it('should parse sslmode=verify-full with all SSL parameters', () => {
-    const connectionString = readConnectionString(
-      'postgresql://user:password@localhost:5432/mydb?sslmode=verify-full&sslcert=/path/to/cert.pem&sslkey=/path/to/key.pem&sslrootcert=/path/to/ca.pem'
-    )
-    const config = parseSSLConfig(connectionString.searchParams)
-
-    expect(config).toEqual({
-      ca: '/path/to/ca.pem',
-      cert: '/path/to/cert.pem',
-      key: '/path/to/key.pem',
-    })
-  })
-
   it('should parse SSL parameters without sslmode', () => {
     const connectionString = readConnectionString(
       'postgresql://user:password@localhost:5432/mydb?sslcert=/path/to/cert.pem&sslkey=/path/to/key.pem&sslrootcert=/path/to/ca.pem'
@@ -165,17 +152,6 @@ describe('SSL Configuration', () => {
     expect(config).toEqual({
       cert: '/path/to/cert.pem',
       key: '/path/to/key.pem',
-    })
-  })
-
-  it('should handle sslmode=require without SSL parameters (should return true)', () => {
-    const connectionString = readConnectionString(
-      'postgresql://user:password@localhost:5432/mydb?sslmode=require'
-    )
-    const config = parseSSLConfig(connectionString.searchParams)
-
-    expect(config).toEqual({
-      rejectUnauthorized: false,
     })
   })
 

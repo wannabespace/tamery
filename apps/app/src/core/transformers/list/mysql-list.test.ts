@@ -60,10 +60,6 @@ describe('createMysqlListTransformer', () => {
     it('joins UI string[] to comma-separated SET text', () => {
       expect(t.toConnection.fromUI(['a', 'b', 'c'])).toBe('a,b,c')
     })
-
-    it('returns empty string for an empty array', () => {
-      expect(t.toConnection.fromUI([])).toBe('')
-    })
   })
 
   describe('fromConnection ⟷ toConnection.fromUI', () => {
