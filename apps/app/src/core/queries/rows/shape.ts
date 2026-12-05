@@ -109,7 +109,7 @@ export const bindValue: Record<Dialect, BindValue> = {
   },
   postgres: (columnType, value) =>
     Array.isArray(value) && POSTGRES_JSON_ARRAY_TYPE.test(columnType)
-      ? value.map((item) => (item === null ? null : jsonText(item)))
+      ? value.map((item) => jsonText(item))
       : bindPostgresJson(columnType, value),
   sqlite: bindJsonAsText(Dialect.SQLite),
 }

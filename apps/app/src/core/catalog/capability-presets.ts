@@ -56,6 +56,26 @@ export interface ArrayType {
   open: string
 }
 
+export const arrayTypes = {
+  join: (arrayType: ArrayType | null, array: boolean, element: string) =>
+    arrayType && array && element
+      ? `${arrayType.open}${element}${arrayType.close}`
+      : element,
+  split: (arrayType: ArrayType | null, type: string) => {
+    const array =
+      !!arrayType &&
+      type.length > arrayType.open.length + arrayType.close.length &&
+      type.startsWith(arrayType.open) &&
+      type.endsWith(arrayType.close)
+    return {
+      array,
+      element: array
+        ? type.slice(arrayType.open.length, -arrayType.close.length)
+        : type,
+    }
+  },
+}
+
 export interface ColumnTypeCapabilities {
   array: ArrayType | null
   boolean: RegExp | null

@@ -28,7 +28,10 @@ const integerDigits = (source: string) => {
 }
 
 /** WARN(engine): `JSON.parse` rounds an integer past 2^53, so this keeps one a bigint wherever the engine passes the reviver its source text. */
-export const parseJson = (text: string): unknown =>
+export const parseJson = (
+  text: string,
+  digitsOf: (source: string) => string | null = integerDigits
+): unknown =>
   JSON.parse(
     text,
     (_key, value: unknown, context?: { readonly source?: string }) => {
@@ -36,7 +39,7 @@ export const parseJson = (text: string): unknown =>
         typeof value === 'number' &&
         !Number.isSafeInteger(value) &&
         context?.source !== undefined
-          ? integerDigits(context.source)
+          ? digitsOf(context.source)
           : null
       return digits === null ? value : BigInt(digits)
     }
