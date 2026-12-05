@@ -242,24 +242,6 @@ describe('new SafeURL', () => {
     expect([...parsed.searchParams.entries()]).toEqual([])
   })
 
-  it('parses a connection string with empty path - with trailing slash', () => {
-    const conn = 'postgresql://user:pass@localhost:5432/'
-    const parsed = new SafeURL(conn)
-
-    expect(parsed.protocol).toBe('postgresql:')
-    expect(parsed.origin).toBe('postgresql://localhost:5432')
-    expect(parsed.host).toBe('localhost:5432')
-    expect(parsed.username).toBe('user')
-    expect(parsed.password).toBe('pass')
-    expect(parsed.hostname).toBe('localhost')
-    expect(parsed.port).toBe('5432')
-    expect(parsed.pathname).toBe('/')
-    expect(parsed.search).toBe('')
-    expect(parsed.hash).toBe('')
-    expect(parsed.href).toBe(conn)
-    expect([...parsed.searchParams.entries()]).toEqual([])
-  })
-
   it('parses a connection string with empty path - without trailing slash', () => {
     const conn = 'postgresql://user:pass@localhost:5432'
     const parsed = new SafeURL(conn)

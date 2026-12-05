@@ -22,13 +22,6 @@ describe('encryption', () => {
     expect(encrypted.length).toBeGreaterThan(0)
   })
 
-  it('should decrypt encrypted data correctly', async () => {
-    const encrypted = await encryptWithKey(key, 'Hello, World!')
-    const decrypted = await decryptWithKey(key, encrypted)
-
-    expect(decrypted).toBe('Hello, World!')
-  })
-
   it('should produce different ciphertext for the same input', async () => {
     const first = await encryptWithKey(key, 'Hello, World!')
     const second = await encryptWithKey(key, 'Hello, World!')

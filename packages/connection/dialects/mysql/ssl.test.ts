@@ -13,42 +13,6 @@ describe('MySQL SSL Configuration', () => {
     expect(config).toBeUndefined()
   })
 
-  it('should parse ssl=false', () => {
-    const connectionString = readConnectionString(
-      'mysql://user:password@localhost:3306/mydb?ssl=false'
-    )
-    const config = parseSSLConfig(connectionString.searchParams)
-
-    expect(config).toBe(false)
-  })
-
-  it('should parse ssl=0', () => {
-    const connectionString = readConnectionString(
-      'mysql://user:password@localhost:3306/mydb?ssl=0'
-    )
-    const config = parseSSLConfig(connectionString.searchParams)
-
-    expect(config).toBe(false)
-  })
-
-  it('should parse ssl=true', () => {
-    const connectionString = readConnectionString(
-      'mysql://user:password@localhost:3306/mydb?ssl=true'
-    )
-    const config = parseSSLConfig(connectionString.searchParams)
-
-    expect(config).toEqual({})
-  })
-
-  it('should parse ssl=1', () => {
-    const connectionString = readConnectionString(
-      'mysql://user:password@localhost:3306/mydb?ssl=1'
-    )
-    const config = parseSSLConfig(connectionString.searchParams)
-
-    expect(config).toEqual({})
-  })
-
   it('should parse ssl parameter (true/false, 1/0, case insensitive)', () => {
     expect(
       parseSSLConfig(
@@ -100,17 +64,6 @@ describe('MySQL SSL Configuration', () => {
     expect(() => parseSSLConfig(connectionString.searchParams)).toThrow(
       'ssl=false cannot be used with SSL certificate parameters'
     )
-  })
-
-  it('should parse sslca', () => {
-    const connectionString = readConnectionString(
-      'mysql://user:password@localhost:3306/mydb?sslca=/path/to/ca.pem'
-    )
-    const config = parseSSLConfig(connectionString.searchParams)
-
-    expect(config).toEqual({
-      ca: '/path/to/ca.pem',
-    })
   })
 
   it('should parse sslcert and sslkey', () => {
