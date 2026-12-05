@@ -17,7 +17,6 @@ import {
   Layer,
   Match,
   Option,
-  Queue,
   Redacted,
   Result,
   Semaphore,
@@ -38,6 +37,7 @@ import type {
   MachineProcessReply,
   MachineProcessRequest,
 } from '../machine'
+import { messages } from './messages'
 import { createPrivateStore } from './private-store'
 
 const KEY_BYTES = 32
@@ -131,17 +131,6 @@ const assertSignedIn = Effect.fn(function* assertSignedIn(
   }
 })
 
-const replies = (worker: UtilityProcess) =>
-  Stream.callback<MachineProcessReply>((queue) => {
-    const listener = (reply: MachineProcessReply) => {
-      Queue.offerUnsafe(queue, reply)
-    }
-    return Effect.acquireRelease(
-      Effect.sync(() => worker.on('message', listener)),
-      () => Effect.sync(() => worker.off('message', listener))
-    )
-  })
-
 /** WARN(race): Its finalizer resolves once the process exited, so a restart never finds the port still taken. */
 const forkWorker = Effect.acquireRelease(
   Effect.sync(() => {
@@ -224,7 +213,7 @@ const make = Effect.gen(function* makeMachineHost() {
   ) {
     const { exited, worker } = yield* forkWorker
     const approvals = yield* FiberMap.make<string>()
-    const answered = replies(worker).pipe(
+    const answered = messages<MachineProcessReply>(worker).pipe(
       Stream.takeUntil((reply) => reply.type === 'failed'),
       Stream.runForEach((reply) =>
         Match.value(reply).pipe(

@@ -14,11 +14,12 @@ import {
 import { isConnectionError } from '@tamery/shared/connections'
 import type { Dialect } from '@tamery/shared/enums/connection-type'
 import { logDriverError } from '@tamery/shared/sanitize-log'
-import { Deferred, Effect, Exit, FiberMap, Match, Queue, Stream } from 'effect'
+import { Deferred, Effect, Exit, FiberMap, Match, Stream } from 'effect'
 
 import type { CopyDatabaseRequest } from './copy-database'
 import { copyDatabase } from './copy-database'
 import { causeMessage } from './errors'
+import { messages } from './lib/messages'
 
 export type QueryProcessRequest =
   | {
@@ -93,15 +94,9 @@ const respond =
       )
     )
 
-const requests = Stream.callback<QueryProcessRequest>((queue) => {
-  const listener = ({ data }: { data: QueryProcessRequest }) => {
-    Queue.offerUnsafe(queue, data)
-  }
-  return Effect.acquireRelease(
-    Effect.sync(() => process.parentPort.on('message', listener)),
-    () => Effect.sync(() => process.parentPort.off('message', listener))
-  )
-})
+const requests = messages<{ data: QueryProcessRequest }>(
+  process.parentPort
+).pipe(Stream.map(({ data }) => data))
 
 const serve = Effect.gen(function* serve() {
   yield* installSshTunnels(() => askHostKey)
