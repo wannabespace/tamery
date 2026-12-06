@@ -6,7 +6,6 @@ import {
   SettingsGroup,
   SettingsRow,
 } from '@tamery/ui/components/custom/settings-group'
-import { useHotkey } from '@tanstack/react-hotkeys'
 import { useRef, useState } from 'react'
 
 import { ShortcutKbd } from '~/core/keyboard/shortcut-kbd'
@@ -56,10 +55,6 @@ export const ShortcutsList = () => {
   })).filter(({ shortcuts }) => shortcuts.length > 0)
 
   useShortcut('search', () => searchRef.current?.focus())
-  useHotkey('Escape', () => setSearch(''), {
-    enabled: !!search,
-    target: searchRef,
-  })
 
   return (
     <>

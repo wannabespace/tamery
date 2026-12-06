@@ -13,6 +13,7 @@ import { Checkbox } from '@tamery/ui/components/checkbox'
 import { ColumnKindIcon } from '@tamery/ui/components/custom/column-kind-icon'
 import { ScrollArea } from '@tamery/ui/components/custom/scroll-area'
 import { Popover, PopoverContent } from '@tamery/ui/components/popover'
+import { usePopupValue } from '@tamery/ui/hooks/use-popup-value'
 import { cn } from '@tamery/ui/lib/utils'
 import { useHotkeys } from '@tanstack/react-hotkeys'
 import type { ReactNode } from 'react'
@@ -60,10 +61,7 @@ export const ShareGrid = ({
     cursor.row === row && gridColumns[cursor.column]?.id === column
 
   const [peek, setPeek] = useState<Peek | null>(null)
-  const [shown, setShown] = useState(peek)
-  if (peek && peek !== shown) {
-    setShown(peek)
-  }
+  const { shown, ...popup } = usePopupValue(peek)
   const isPeek = (row: number, column: string) =>
     shown?.row === row && shown.column === column
 
@@ -174,11 +172,7 @@ export const ShareGrid = ({
           )
         }}
       />
-      <Popover
-        open={!!peek}
-        onOpenChange={(open) => !open && setPeek(null)}
-        onOpenChangeComplete={(open) => !open && setShown(null)}
-      >
+      <Popover {...popup} onOpenChange={(open) => !open && setPeek(null)}>
         {shown && (
           <PopoverContent
             anchor={peekAnchor}

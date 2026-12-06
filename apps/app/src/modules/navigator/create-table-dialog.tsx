@@ -5,6 +5,7 @@ import { createRef, useImperativeHandle, useState } from 'react'
 
 import { getCapabilities } from '~/core/catalog/capabilities'
 import { engineName } from '~/core/catalog/engine-name'
+import { refreshCatalog } from '~/core/connection/refresh-after-run'
 import { useConnectionContext } from '~/core/connection/route'
 import { createTableQuery } from '~/core/queries/tables/create'
 import { resourceTablesAndSchemasQueryOptions } from '~/core/queries/tables/list'
@@ -12,7 +13,6 @@ import type { TableDialogRequest } from '~/core/table/table-dialog'
 import { TableDialog } from '~/core/table/table-dialog'
 import { openTab } from '~/core/tabs/actions'
 import { tableTabId } from '~/core/tabs/ids'
-import { queryClient } from '~/lib/query-client'
 import { runtime } from '~/lib/runtime'
 
 export const createTableDialogRef = createRef<{
@@ -59,9 +59,7 @@ export const CreateTableDialog = () => {
     },
     onSuccess: async (_, { schema, table }) => {
       setRequest(null)
-      await queryClient.invalidateQueries({
-        queryKey: ['connection-resource', connectionResource.id],
-      })
+      await refreshCatalog(connectionResource)
       openTab(connectionResource.id, tableTabId(schema, table))
       router.navigate({
         params: {

@@ -10,7 +10,8 @@ import {
   AlertDialogTitle,
 } from '@tamery/ui/components/alert-dialog'
 import { CodeBlock } from '@tamery/ui/components/custom/code-block'
-import { useRef, useState } from 'react'
+import { usePopupValue } from '@tamery/ui/hooks/use-popup-value'
+import { useRef } from 'react'
 import { useSubscription } from 'seitu/react'
 
 import { getQueryLanguage } from '~/core/runtime/language'
@@ -22,23 +23,15 @@ export const ApprovalDialog = () => {
   const [pending] = useSubscription(approval.store, {
     selector: (state) => state.pending,
   })
-  const [item, setItem] = useState(pending)
-  if (pending && pending !== item) {
-    setItem(pending)
-  }
+  const { shown: item, ...popup } = usePopupValue(pending ?? null)
   const declineRef = useRef<HTMLButtonElement>(null)
 
   return (
     <AlertDialog
-      open={!!pending}
+      {...popup}
       onOpenChange={(open) => {
         if (!open) {
           pending?.decide(false)
-        }
-      }}
-      onOpenChangeComplete={(open) => {
-        if (!open) {
-          setItem(undefined)
         }
       }}
     >

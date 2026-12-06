@@ -1,13 +1,17 @@
 import { Button } from '@tamery/ui/components/button'
 import { LoadingContent } from '@tamery/ui/components/custom/loading-content'
 import { DialogFooter } from '@tamery/ui/components/dialog'
-import { Field, FieldLabel } from '@tamery/ui/components/field'
-import { Input } from '@tamery/ui/components/input'
+import { Form, useAppForm } from '@tamery/ui/components/tanstack-form'
 import { useMutation } from '@tanstack/react-query'
-import { useState } from 'react'
+import { z } from 'zod'
 
 import { authClient } from '~/lib/auth'
-import { handleError } from '~/utils/error'
+
+const schema = z.custom<{ name: string }>().and(
+  z.object({
+    name: z.string().regex(/\S/u, { error: 'Give the passkey a name.' }),
+  })
+)
 
 export const RenamePasskeyForm = ({
   currentName,
@@ -18,42 +22,46 @@ export const RenamePasskeyForm = ({
   id: string
   onRenamed: () => void
 }) => {
-  const [name, setName] = useState(currentName)
   const { mutate: rename, isPending } = useMutation({
     meta: { event: 'passkey_renamed' },
-    mutationFn: () =>
+    mutationFn: (name: string) =>
       authClient.passkey.updatePasskey({
         fetchOptions: { throw: true },
         id,
-        name: name.trim(),
+        name,
       }),
-    onError: (error) => handleError(error),
+    mutationKey: ['auth', 'rename-passkey'],
     onSuccess: onRenamed,
+  })
+  const form = useAppForm({
+    defaultValues: { name: currentName },
+    onSubmit: ({ value }) => rename(value.name.trim()),
+    validators: { onChange: schema, onMount: schema },
   })
 
   return (
-    <form
-      className="flex flex-col gap-4"
-      onSubmit={(event) => {
-        event.preventDefault()
-        rename()
-      }}
-    >
-      <Field>
-        <FieldLabel htmlFor={`passkey-name-${id}`}>Name</FieldLabel>
-        <Input
-          id={`passkey-name-${id}`}
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-          autoFocus
-          required
-        />
-      </Field>
-      <DialogFooter>
-        <Button type="submit" disabled={isPending || !name.trim()}>
-          <LoadingContent loading={isPending}>Save</LoadingContent>
-        </Button>
-      </DialogFooter>
-    </form>
+    <Form form={form}>
+      <div className="flex flex-col gap-4">
+        <form.AppField name="name">
+          {(field) => (
+            <field.Field>
+              <field.Label>Name</field.Label>
+              <field.Input autoFocus autoComplete="off" data-mask />
+            </field.Field>
+          )}
+        </form.AppField>
+        <DialogFooter>
+          <form.Subscribe
+            selector={(state) => state.values.name.trim() !== currentName}
+          >
+            {(changed) => (
+              <Button type="submit" disabled={isPending || !changed}>
+                <LoadingContent loading={isPending}>Save</LoadingContent>
+              </Button>
+            )}
+          </form.Subscribe>
+        </DialogFooter>
+      </div>
+    </Form>
   )
 }

@@ -3,6 +3,7 @@ import { HugeiconsIcon } from '@hugeicons/react'
 import { Button } from '@tamery/ui/components/button'
 import { ScrollArea } from '@tamery/ui/components/custom/scroll-area'
 import { Popover, PopoverContent } from '@tamery/ui/components/popover'
+import { usePopupValue } from '@tamery/ui/hooks/use-popup-value'
 import { AnimatePresence, motion } from 'motion/react'
 import type { RefObject } from 'react'
 import { Fragment, useEffect, useRef, useState } from 'react'
@@ -223,10 +224,7 @@ export const ReferencePeek = ({
   target: { anchor: Element; hop: Hop } | null
 }) => {
   const ref = useRef<HTMLDivElement>(null)
-  const [shown, setShown] = useState(target)
-  if (target && target !== shown) {
-    setShown(target)
-  }
+  const { shown, ...popup } = usePopupValue(target)
   const [trail, setTrail] = useState({
     direction: 1,
     hops: [] as Hop[],
@@ -245,7 +243,7 @@ export const ReferencePeek = ({
 
   return (
     <Popover
-      open={!!target}
+      {...popup}
       onOpenChange={(open, details) => {
         if (open) {
           return
@@ -265,11 +263,6 @@ export const ReferencePeek = ({
           return
         }
         onClose()
-      }}
-      onOpenChangeComplete={(open) => {
-        if (!open) {
-          setShown(null)
-        }
       }}
     >
       {shown && (

@@ -1,6 +1,5 @@
 import { Alert02Icon, Delete02Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { enabledFilters } from '@tamery/shared/filters'
 import type { GridRow } from '@tamery/table'
 import { Alert, AlertDescription } from '@tamery/ui/components/alert'
 import {
@@ -33,12 +32,9 @@ import { useConnectionContext } from '~/core/connection/route'
 import { ShortcutKbd } from '~/core/keyboard/shortcut-kbd'
 import { useShortcut } from '~/core/keyboard/use-shortcuts'
 import { deleteRowsQuery } from '~/core/queries/rows/delete'
-import { resourceRowsQueryInfiniteOptions } from '~/core/queries/rows/list'
+import { resourceTableDataQueryKey } from '~/core/queries/rows/list'
 import { rowIdentity } from '~/core/queries/rows/shape'
-import {
-  keyedRowsCountQuery,
-  resourceTableTotalQueryKey,
-} from '~/core/queries/rows/total'
+import { keyedRowsCountQuery } from '~/core/queries/rows/total'
 import { focusGridWhenReady } from '~/core/table/pending-grid-focus'
 import type { PrimaryKeys } from '~/core/table/session'
 import { primaryKeysKey, useTableSessionStore } from '~/core/table/session'
@@ -50,7 +46,6 @@ import { plural } from '~/utils/plural'
 
 import { useTableColumnsContext } from '../../lib/columns'
 import { tickedRowCount } from '../../lib/row-selection'
-import { useTablePageStore } from '../../lib/store'
 
 const display = (value: unknown) =>
   getDisplayValue(value, Number.MAX_SAFE_INTEGER)
@@ -75,7 +70,6 @@ export const DeleteRowsDialog = ({
   const { connectionResource, dialect } = useConnectionContext()
   const [open, setOpen] = useState(false)
   const [rows, setRows] = useState<PrimaryKeys[]>([])
-  const store = useTablePageStore()
   const sessionStore = useTableSessionStore()
   const { columns } = useTableColumnsContext()
 
@@ -139,18 +133,9 @@ export const DeleteRowsDialog = ({
       })
     },
     onSuccess: () => {
-      const { filters, orderBy } = store.get()
       toast.success(`${plural(reached, names.row)} successfully deleted`)
-      queryClient.invalidateQueries(
-        resourceRowsQueryInfiniteOptions({
-          connectionResource,
-          query: { filters: enabledFilters(filters), orderBy },
-          schema,
-          table,
-        })
-      )
-      queryClient.invalidateQueries({
-        queryKey: resourceTableTotalQueryKey({
+      void queryClient.invalidateQueries({
+        queryKey: resourceTableDataQueryKey({
           connectionResource,
           schema,
           table,

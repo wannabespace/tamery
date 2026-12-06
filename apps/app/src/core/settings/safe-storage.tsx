@@ -6,6 +6,7 @@ import {
   SettingsRow,
 } from '@tamery/ui/components/custom/settings-group'
 import { Dialog, DialogContent } from '@tamery/ui/components/dialog'
+import { usePopupValue } from '@tamery/ui/hooks/use-popup-value'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 
@@ -19,10 +20,7 @@ type Editing = { name: string | null } | null
 export const SafeStorageSettings = () => {
   const { data: entries } = useQuery(rpc.ListSafeEntries.queryOptions())
   const [editing, setEditing] = useState<Editing>(null)
-  const [shown, setShown] = useState<Editing>(null)
-  if (editing && editing !== shown) {
-    setShown(editing)
-  }
+  const { shown, ...popup } = usePopupValue(editing)
 
   if (!entries) {
     return null
@@ -67,11 +65,7 @@ export const SafeStorageSettings = () => {
           </SettingsRow>
         )}
       </SettingsGroup>
-      <Dialog
-        open={!!editing}
-        onOpenChange={(open) => !open && setEditing(null)}
-        onOpenChangeComplete={(open) => !open && setShown(null)}
-      >
+      <Dialog {...popup} onOpenChange={(open) => !open && setEditing(null)}>
         {shown && (
           <DialogContent>
             <SafeEntryForm

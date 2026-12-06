@@ -15,6 +15,8 @@ let stopped = false
 let picked: unknown = null
 let stored: unknown[] = []
 let askedStopped = false
+const recorded: [string, unknown][] = []
+let onRecorded = () => {}
 mock.module('@tamery/ai/features', () => ({
   afterCompaction: (history: unknown) => history,
   ChatStream: Context.Service<never, never>()('ai/ChatStream'),
@@ -59,7 +61,13 @@ const turns = await ManagedRuntime.make(
                 : null
             ),
         } as never),
-        Layer.succeed(AiProviders, {} as never),
+        Layer.succeed(AiProviders, {
+          recordStatus: (_user: string, id: string, status: unknown) =>
+            Effect.sync(() => {
+              recorded.push([id, status])
+              onRecorded()
+            }),
+        } as never),
         Layer.succeed(Credits, { hold, release: releaseSlot } as never),
         Layer.succeed(Attachments, {
           forModel: (messages: unknown) => Effect.succeed(messages),
@@ -285,4 +293,28 @@ test('a request aborted during setup still writes the turn and starts its answer
 
   await expect(turn([openRouter], request.signal)).rejects.toThrow()
   expect(start).toHaveBeenCalledTimes(1)
+})
+
+test("a provider failing records its status, never Tamery's, whose status the list keeps for credits", async () => {
+  picked = [candidate(tamery), candidate(openAi)]
+  recorded.length = 0
+  const written = Promise.withResolvers<null>()
+  onRecorded = () => written.resolve(null)
+  start.mockImplementationOnce(((input: {
+    onProviderFailed: (
+      provider: unknown,
+      error: unknown,
+      status: string
+    ) => void
+  }) =>
+    Effect.sync(() => {
+      input.onProviderFailed(tamery, new Error('limit'), 'limited')
+      input.onProviderFailed(openAi, new Error('limit'), 'limited')
+      return null
+    })) as never)
+
+  await turn([tamery, openAi])
+  await written.promise
+
+  expect(recorded).toEqual([['openai-row', 'limited']])
 })

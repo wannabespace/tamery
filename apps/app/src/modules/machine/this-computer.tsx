@@ -2,19 +2,16 @@ import { Button } from '@tamery/ui/components/button'
 import { LoadingContent } from '@tamery/ui/components/custom/loading-content'
 import { SettingsRow } from '@tamery/ui/components/custom/settings-group'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import type { ReactNode } from 'react'
 
 import { machine } from '~/core/runtime/machine/machine'
 import { thisMachineQuery } from '~/core/runtime/machine/pairing'
-
-import { OnlineStatus } from './online-status'
 
 const describeStatus = (
   status:
     | Awaited<ReturnType<NonNullable<Window['electron']>['machine']['status']>>
     | null
     | undefined
-): ReactNode => {
+) => {
   if (status?.turnedOff) {
     return 'Off. Your other devices cannot use this computer.'
   }
@@ -25,11 +22,9 @@ const describeStatus = (
     return status.message
   }
   if (status?.status === 'on') {
-    return status.registerError ? (
-      `Running, but not listed in your account: ${status.registerError}`
-    ) : (
-      <OnlineStatus>Running while Tamery is open</OnlineStatus>
-    )
+    return status.registerError
+      ? `Running while Tamery is open. Listing it in your account failed: ${status.registerError}`
+      : 'Running while Tamery is open.'
   }
   return 'Not running. Restart Tamery to try again.'
 }

@@ -1,2 +1,8 @@
 @import '@tamery/ui/globals.css';
 @import '@tamery/monaco/monaco.css';
+
+@layer base {
+  a {
+    @apply cursor-default;
+  }
+}

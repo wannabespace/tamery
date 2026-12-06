@@ -18,9 +18,8 @@
 - Never reset dialog state where it closes (still fading): reset on open, inside the content, or in `onOpenChangeComplete(false)`.
 - Kit `Item` has a transparent hairline: full-bleed rows add `border-0`.
 - `Field`/`FieldGroup` spacing is variants; a call-site `gap-*` means the wrong variant.
-- `DialogFooter` is outside the `<form>`: the form gets an `id`, the button `form="<id>"`.
+- Kit `Form` is boxless: it wraps a dialog header to footer; ⌘↩ clicks its first submit button, so a disabled one refuses it.
 - A header text slot beside buttons is `min-w-0`, never `shrink-0`.
-- Field errors show once `isBlurred`: custom controls forward `onBlur` to `field.handleBlur`.
 - TanStack Form marks a field touched on every set: cascade resets pass `{ dontUpdateMeta: true }`.
 - `Button`'s `active:translate-y-px` replaces layout transforms: never centre it with `-translate-y-1/2`.
 - `InputGroup` sizes direct-child svgs only; each `InputGroupButton` size sets its icon size, and end buttons inset by `--button-size` (a new size or raw addon button sets it).
@@ -35,12 +34,12 @@
 - Rings inside `overflow-hidden` use `focus-visible:ring-inset`.
 - React Flow strips node outlines: cards use `in-[[aria-roledescription=node]:focus-visible]:focus-ring`.
 - Form pages focus the first required field by id, never a "first input" query; paste-first pages focus the page.
-- Hotkeys always `preventDefault()`; ⌘ vs Ctrl via `getOS(navigator.userAgent)`.
+- ⌘ vs Ctrl via `getOS(navigator.userAgent)`.
 - A `target`-scoped hotkey goes deaf when the focused control unmounts: tab-wide shortcuts bind app-wide (`useHotkeys`, `ignoreInputs`, no `target`); container-only ones gate on the container holding focus.
 - A menu action that swaps out its own trigger passes `finalFocus`, or base-ui's fallback steals focus; any control unmounting itself on press hands focus to the survivor.
 - Page-sized scrollers and `tabIndex={-1}` containers are `outline-none`; an overflowing scroller with nothing tabbable gets `tabIndex={-1}` (else a Tab stop). A scrolling popup takes initial focus on the scroller.
 - A field swapping its control on blur ignores blurs into its own buttons (`relatedTarget`).
-- Text-field keys skip IME composition (`isComposing`); react-hotkeys does not.
+- A raw `onKeyDown` skips IME composition (`isComposing`); hotkeys already do.
 - Desktop disables selection app-wide: prose needs `select-text`; repro with the `electron` class.
 
 ## Animation and layout
@@ -93,10 +92,9 @@
 - Electron `Menu.popup` click can fire after close: resolve on click. `packages/ui` stays electron-agnostic.
 - Autofill: `autofill:shadow-*`, never `[box-shadow:…]` (erases rings).
 - `div` triggers need `cursor-default select-none`.
-- Hotkeys on a portaled popup bind to it held in state, passing none until it exists (`enabled: !!popup` still registers, and a `null` target falls back to `document`); a dialog shortcut mirroring a page one binds there too.
+- Hotkeys on a portaled popup bind to it held in state; raw `useHotkeys` passes none until it exists (a `null` target falls back to `document`), `useShortcuts` does that itself. A dialog shortcut mirroring a page one binds there too.
 - Each `[data-base-ui-portal]` child is its own view-transition group; other portals need the same.
 - A popover anchored to a virtual cell: one per grid in state, dropped on scroll.
-- Tooltip content never changes mid-exit: latch it, clear in `onOpenChangeComplete(false)`.
 - A flex `<fieldset>` (`Field`) ignores `min-h`: height rows from children.
 - `InputGroup variant="flat"` only tops or ends a popup card; rows use `inset`.
 - `NumberFlow` pads with a mask: zero `--number-flow-mask-height` to align, plain text `leading-none`.

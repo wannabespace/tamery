@@ -1,11 +1,8 @@
-import type {
-  HotkeyCallback,
-  UseHotkeyDefinition,
-  UseHotkeyOptions,
-} from '@tanstack/react-hotkeys'
-import { useHotkey, useHotkeys } from '@tanstack/react-hotkeys'
+import { useHotkey } from '@tanstack/react-hotkeys'
 import { useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
+
+import { useShortcuts } from '~/core/keyboard/use-shortcuts'
 
 import { navigatorOpenValue } from './stores'
 
@@ -21,35 +18,15 @@ export const focusSearchAfter = (update: () => void) => {
   mountedSearch?.input.focus()
 }
 
-const unlessComposing =
-  (handler: HotkeyCallback): HotkeyCallback =>
-  (event, context) => {
-    if (!event.isComposing) {
-      handler(event, context)
-    }
-  }
-
-const useHotkeysUnlessComposing = (
-  definitions: UseHotkeyDefinition[],
-  options: UseHotkeyOptions
-) =>
-  useHotkeys(
-    definitions.map((definition) => ({
-      ...definition,
-      callback: unlessComposing(definition.callback),
-    })),
-    options
-  )
-
 // WARN(engine): Must stay on window: base-ui popups and scoped hotkeys stop a consumed Escape at the document.
 export const useEscapeToNavigator = (enabled: boolean) =>
   useHotkey(
     'Escape',
-    unlessComposing((event) => {
+    (event) => {
       if (!event.defaultPrevented) {
         focusSearchAfter(() => navigatorOpenValue.set(true))
       }
-    }),
+    },
     { enabled, preventDefault: false, target: window }
   )
 
@@ -70,13 +47,11 @@ export const useNavigatorSearch = ({
   nodes,
   search,
   onBack,
-  onClear,
 }: {
   activeId?: string
   nodes: { id: string; open?: boolean }[]
   search: string
   onBack?: () => void
-  onClear: () => void
 }) => {
   const searchRef = useRef<HTMLInputElement>(null)
   const highlightedControlId = useId()
@@ -114,23 +89,11 @@ export const useNavigatorSearch = ({
     }
   }
 
-  useHotkeysUnlessComposing(
+  useShortcuts(
     [
-      { callback: () => move(1), hotkey: 'ArrowDown' },
-      { callback: () => move(-1), hotkey: 'ArrowUp' },
       {
-        callback: (event) => {
-          if (!claimsCaretEdge(event, 'end')) {
-            return
-          }
-          if (node?.open) {
-            move(1)
-          } else {
-            highlightedControl()?.click()
-          }
-        },
-        hotkey: 'ArrowRight',
-        options: { preventDefault: false },
+        callback: (event) => move(event.key === 'ArrowUp' ? -1 : 1),
+        shortcut: 'navigatorMove',
       },
       {
         callback: (event) => {
@@ -146,18 +109,31 @@ export const useNavigatorSearch = ({
             focusSearchAfter(onBack)
           }
         },
-        hotkey: 'ArrowLeft',
         options: { preventDefault: false },
+        shortcut: 'navigatorCollapse',
       },
-      { callback: () => highlightedControl()?.click(), hotkey: 'Enter' },
       {
-        callback: () => (search ? onClear() : setRevealed(false)),
-        hotkey: 'Escape',
-        options: { enabled: !!search || revealed },
+        callback: (event) => {
+          if (event.key === 'Enter') {
+            highlightedControl()?.click()
+          } else if (claimsCaretEdge(event, 'end')) {
+            if (node?.open) {
+              move(1)
+            } else {
+              highlightedControl()?.click()
+            }
+          }
+        },
+        options: { preventDefault: false },
+        shortcut: 'navigatorOpen',
       },
     ],
     { target: searchRef }
   )
+  useHotkey('Escape', () => setRevealed(false), {
+    enabled: !search && revealed,
+    target: searchRef,
+  })
   const highlightedId = focused ? highlighted : undefined
 
   return {

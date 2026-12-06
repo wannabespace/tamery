@@ -100,14 +100,13 @@ const ResourcePage = () => {
   const { collections, connection, connectionResource } = useConnectionContext()
   const goBack = useGoBack()
   const navigate = useNavigate()
-  const { data: liveConnection, isReady } = useLiveQuery(
-    (q) =>
+  const { data: liveConnection, isReady } = useLiveQuery({
+    query: (q) =>
       q
         .from({ c: collections.connectionsCollection })
         .where(({ c }) => eq(c.id, connection.id))
         .findOne(),
-    [collections, connection.id]
-  )
+  })
   const isRemoved = isReady && !liveConnection
 
   useEffect(() => {

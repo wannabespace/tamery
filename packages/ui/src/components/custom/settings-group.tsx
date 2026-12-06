@@ -70,7 +70,11 @@ export const SettingsRow = ({
     {icon && <ItemMedia variant={iconVariant}>{icon}</ItemMedia>}
     <ItemContent>
       <ItemTitle>{title}</ItemTitle>
-      {description && <ItemDescription>{description}</ItemDescription>}
+      {description && (
+        <ItemDescription className="line-clamp-none">
+          {description}
+        </ItemDescription>
+      )}
     </ItemContent>
     {children && <ItemActions>{children}</ItemActions>}
   </Item>

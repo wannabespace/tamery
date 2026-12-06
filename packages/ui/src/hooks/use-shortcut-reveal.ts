@@ -15,6 +15,9 @@ export const shortcutRevealStore = createWebStorageValue({
   type: 'localStorage',
 })
 
+export const isTriggerDisabled = (trigger: HTMLElement) =>
+  trigger.matches(':disabled, [data-disabled], [aria-disabled=true]')
+
 export const useShortcutReveal = (trigger: HTMLElement | null) => {
   const isEnabled = useSubscription(shortcutRevealStore)
   const isHeld = useKeyHold(isMac ? 'Meta' : 'Control')
@@ -28,9 +31,10 @@ export const useShortcutReveal = (trigger: HTMLElement | null) => {
     const timeout = setTimeout(() => {
       const { left, top, width, height } = trigger.getBoundingClientRect()
       setHeldLongEnough(
-        trigger.contains(
-          document.elementFromPoint(left + width / 2, top + height / 2)
-        )
+        !isTriggerDisabled(trigger) &&
+          trigger.contains(
+            document.elementFromPoint(left + width / 2, top + height / 2)
+          )
       )
     }, REVEAL_DELAY_MS)
     const combo = getKeyStateTracker().store.subscribe(({ heldKeys }) => {

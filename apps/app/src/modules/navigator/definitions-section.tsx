@@ -46,7 +46,6 @@ export const DefinitionsPanel = () => {
       group.items.map(({ tabId }) => ({ id: tabId }))
     ),
     onBack: () => getNavigatorStore(connectionResource.id).set('tables'),
-    onClear: () => setSearch(''),
     search,
   })
 

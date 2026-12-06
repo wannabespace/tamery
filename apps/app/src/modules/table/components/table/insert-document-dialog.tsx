@@ -30,8 +30,7 @@ import { toast } from 'sonner'
 import { useObjectNames } from '~/core/catalog/names'
 import { useConnectionContext } from '~/core/connection/route'
 import { insertDocumentQuery } from '~/core/queries/rows/insert-document'
-import { resourceRowsQueryKey } from '~/core/queries/rows/list'
-import { resourceTableTotalQueryKey } from '~/core/queries/rows/total'
+import { resourceTableDataQueryKey } from '~/core/queries/rows/list'
 import { resourceColumnsQueryKey } from '~/core/queries/tables/columns'
 import { attachQuerySource } from '~/core/query-editor/query-source'
 import { queryClient } from '~/lib/query-client'
@@ -92,17 +91,14 @@ export const InsertDocumentDialog = ({
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({
-          queryKey: resourceRowsQueryKey({ connectionResource, schema, table }),
-        }),
-        queryClient.invalidateQueries({
-          queryKey: resourceColumnsQueryKey({ connectionResource }),
-        }),
-        queryClient.invalidateQueries({
-          queryKey: resourceTableTotalQueryKey({
+          queryKey: resourceTableDataQueryKey({
             connectionResource,
             schema,
             table,
           }),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: resourceColumnsQueryKey({ connectionResource }),
         }),
       ])
       toast.success(`${uppercaseFirst(names.row)} inserted`)

@@ -9,12 +9,10 @@ import {
   DialogTitle,
 } from '@tamery/ui/components/dialog'
 import { Form, useAppForm } from '@tamery/ui/components/tanstack-form'
-import { useState } from 'react'
+import { usePopupValue } from '@tamery/ui/hooks/use-popup-value'
 import { z } from 'zod'
 
 import { chatActions } from './chat-actions'
-
-const FORM_ID = 'rename-chat-form'
 
 const schema = z.custom<{ title: string }>().and(
   z.object({
@@ -39,21 +37,19 @@ const RenameChatForm = ({
   })
 
   return (
-    <>
+    <Form form={form}>
       <DialogHeader>
         <DialogTitle>Rename chat</DialogTitle>
         <DialogDescription data-mask>{chat.title}</DialogDescription>
       </DialogHeader>
-      <Form form={form} id={FORM_ID}>
-        <form.AppField name="title">
-          {(field) => (
-            <field.Field>
-              <field.Label>Name</field.Label>
-              <field.Input autoFocus autoComplete="off" data-mask />
-            </field.Field>
-          )}
-        </form.AppField>
-      </Form>
+      <form.AppField name="title">
+        {(field) => (
+          <field.Field>
+            <field.Label>Name</field.Label>
+            <field.Input autoFocus autoComplete="off" data-mask />
+          </field.Field>
+        )}
+      </form.AppField>
       <DialogFooter>
         <DialogClose render={<Button type="button" variant="outline" />}>
           Cancel
@@ -62,13 +58,13 @@ const RenameChatForm = ({
           selector={(state) => state.values.title.trim() !== chat.title}
         >
           {(changed) => (
-            <Button type="submit" form={FORM_ID} disabled={!changed}>
+            <Button type="submit" disabled={!changed}>
               Rename
             </Button>
           )}
         </form.Subscribe>
       </DialogFooter>
-    </>
+    </Form>
   )
 }
 
@@ -79,16 +75,9 @@ export const RenameChatDialog = ({
   chat: { id: string; title: string } | null
   onClose: () => void
 }) => {
-  const [shown, setShown] = useState(chat)
-  if (chat && chat !== shown) {
-    setShown(chat)
-  }
+  const { shown, ...popup } = usePopupValue(chat)
   return (
-    <Dialog
-      open={!!chat}
-      onOpenChange={(open) => !open && onClose()}
-      onOpenChangeComplete={(open) => !open && setShown(null)}
-    >
+    <Dialog {...popup} onOpenChange={(open) => !open && onClose()}>
       <DialogContent>
         {shown && (
           <RenameChatForm key={shown.id} chat={shown} onDone={onClose} />

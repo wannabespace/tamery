@@ -131,9 +131,7 @@ export const Toolbar = ({
                   Review changes and their SQL
                 </TooltipContent>
               </Tooltip>
-              <Tooltip
-                shortcut={!applying && <ShortcutKbd shortcut="saveChanges" />}
-              >
+              <Tooltip shortcut={<ShortcutKbd shortcut="saveChanges" />}>
                 <TooltipTrigger
                   render={
                     <Button

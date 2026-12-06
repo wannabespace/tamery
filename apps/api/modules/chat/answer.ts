@@ -1,3 +1,5 @@
+import type { FailedProvider } from '@tamery/ai/message'
+import { failureReason } from '@tamery/ai/message'
 import type { AiAccess } from '@tamery/api-contract/context'
 import { AiBudgetSpent, NoAiProvider } from '@tamery/shared/errors/billing'
 import { PinnedProviderUnavailable } from '@tamery/shared/errors/chat'
@@ -13,19 +15,28 @@ export const busy = () =>
 /** WARN(sync): Unpinned, it answers what `PaidAi` does, so a question restarted on reopen fails like one just sent. */
 export const getUnpaidError = (
   access: Pick<AiAccess['Service'], 'aiProviders' | 'subscription'>,
-  providerId?: string
+  providerId?: string,
+  failed: readonly FailedProvider[] = []
 ) => {
   const offered =
     providerId === undefined
       ? access.aiProviders
       : (access.aiProviders?.filter(({ id }) => id === providerId) ?? [])
-  if (providerId !== undefined && offered?.[0]?.kind !== 'tamery') {
-    return new PinnedProviderUnavailable()
+  const unpaid = () => {
+    if (providerId !== undefined && offered?.[0]?.kind !== 'tamery') {
+      return PinnedProviderUnavailable
+    }
+    return !offered ||
+      (!!access.subscription && offered.some(({ kind }) => kind === 'tamery'))
+      ? AiBudgetSpent
+      : NoAiProvider
   }
-  return !offered ||
-    (!!access.subscription && offered.some(({ kind }) => kind === 'tamery'))
-    ? new AiBudgetSpent()
-    : new NoAiProvider()
+  const Unpaid = unpaid()
+  const { message } = new Unpaid()
+  const named = failed
+    .map((provider) => `${provider.name} ${failureReason(provider)}`)
+    .join(', ')
+  return new Unpaid({ message: named ? `${named}. ${message}` : message })
 }
 
 export const fromAnswer = <A>(answer: ReadableStream<A> | null) =>

@@ -4,7 +4,13 @@ import { UNTRUSTED_MCP_NOTE } from '@tamery/shared/ai/mcp-servers'
 import type { AiProviderStatus } from '@tamery/shared/ai/provider'
 import type { ConnectionType } from '@tamery/shared/enums/connection-type'
 import { noop } from '@tamery/shared/utils'
-import type { DataUIPart, TelemetryOptions, ToolSet } from 'ai'
+import type {
+  DataUIPart,
+  InferUIMessageChunk,
+  LanguageModelMiddleware,
+  TelemetryOptions,
+  ToolSet,
+} from 'ai'
 import {
   convertToModelMessages,
   dynamicTool,
@@ -147,6 +153,103 @@ const dataPartText = (part: DataUIPart<ChatDataParts>) => {
 
 const FILE_TOKENS = 1500
 
+type UIChunk = InferUIMessageChunk<AppUIMessage>
+
+const OUTPUT_PARTS = new Set(['file', 'reasoning-file', 'tool-call'])
+const DELTA_PARTS = new Set([
+  'reasoning-delta',
+  'text-delta',
+  'tool-input-delta',
+])
+
+/** WARN(engine): ai-retry's commit boundary (`isStreamContentPart`, not exported): a start, metadata, raw or empty part may still fail over, so it never stops the deadline. */
+const isOutput = (part: { delta?: unknown; text?: unknown; type: string }) =>
+  OUTPUT_PARTS.has(part.type) ||
+  (DELTA_PARTS.has(part.type) && (part.delta ?? part.text) !== '')
+
+const isSilence = (error: unknown) =>
+  error instanceof Error && error.name === 'ProviderSilent'
+
+/** WARN(engine): A provider silent past `firstWordMs` fails, so ai-retry moves on; the deadline or a stop ends the attempt itself, as a provider may ignore its abort. */
+const failSilence: NonNullable<LanguageModelMiddleware['wrapStream']> = async ({
+  model,
+  params,
+}) => {
+  const request = new AbortController()
+  const { promise: cut, reject } = Promise.withResolvers<never>()
+  cut.catch(noop)
+  const timer = setTimeout(() => {
+    const error = Object.assign(
+      new Error('The provider sent nothing in time.'),
+      { name: 'ProviderSilent' }
+    )
+    reject(error)
+    request.abort(error)
+  }, CHAT_LIMITS.firstWordMs)
+  let armed = true
+  const settle = () => {
+    armed = false
+    clearTimeout(timer)
+  }
+  params.abortSignal?.addEventListener(
+    'abort',
+    () => {
+      if (armed) {
+        settle()
+        reject(params.abortSignal?.reason)
+      }
+    },
+    { once: true }
+  )
+  const started = Promise.resolve(
+    model.doStream({
+      ...params,
+      abortSignal: params.abortSignal
+        ? AbortSignal.any([params.abortSignal, request.signal])
+        : request.signal,
+    })
+  )
+  let result: Awaited<typeof started>
+  try {
+    result = await Promise.race([started, cut])
+  } catch (error) {
+    settle()
+    started.then(({ stream }) => stream.cancel()).catch(noop)
+    throw error
+  }
+  const reader = result.stream.getReader()
+  return {
+    ...result,
+    stream: new ReadableStream({
+      cancel: (reason) => {
+        settle()
+        return reader.cancel(reason)
+      },
+      pull: async (controller) => {
+        let next: Awaited<ReturnType<typeof reader.read>>
+        try {
+          next = armed
+            ? await Promise.race([reader.read(), cut])
+            : await reader.read()
+        } catch (error) {
+          settle()
+          reader.cancel(error).catch(noop)
+          throw error
+        }
+        if (next.done) {
+          settle()
+          controller.close()
+          return
+        }
+        if (isOutput(next.value) || next.value.type === 'error') {
+          settle()
+        }
+        controller.enqueue(next.value)
+      },
+    }),
+  }
+}
+
 // WARN(engine): A file's data URL is base64, so counting it as text would drop the whole history to fit one screenshot.
 const estimatePartTokens = (part: { type: string }) =>
   part.type === 'file'
@@ -224,7 +327,11 @@ export interface ChatStepInput {
   mcpTools?: McpChatTool[]
   messages: AppUIMessage[]
   onEnd: (message: AppUIMessage) => Effect.Effect<void>
-  onError: (error: unknown) => string
+  onError: (
+    error: unknown,
+    failed: FailedProvider[],
+    interrupted: boolean
+  ) => string
   onProviderFailed: (
     provider: ChatProvider,
     error: unknown,
@@ -328,6 +435,7 @@ export const streamChatStep = async (data: ChatStepInput) => {
                   ],
                 }
           ),
+        wrapStream: failSilence,
       },
       model: chatModelFor(
         candidate.model ?? DEFAULT_CHAT_MODEL,
@@ -347,6 +455,8 @@ export const streamChatStep = async (data: ChatStepInput) => {
   const candidateOf = (model: unknown) =>
     attempts.find((attempt) => attempt.model === model)?.candidate ??
     first.candidate
+  // WARN(engine): A silent provider's other models are skipped, or Auto would wait out the deadline on each.
+  const silenced = new Set<string>()
   // WARN(engine): Each fallback runs once, by candidate: OpenRouter and Tamery serving one model share ai-retry's provider and model id, which would count as one already tried.
   const retries = fallbacks.map((attempt) => {
     let tried = false
@@ -355,6 +465,12 @@ export const streamChatStep = async (data: ChatStepInput) => {
         return
       }
       tried = true
+      if (isSilence(current.error)) {
+        silenced.add(candidateOf(current.model).provider.id)
+      }
+      if (silenced.has(attempt.candidate.provider.id)) {
+        return
+      }
       return (await Effect.runPromise(data.admit(attempt.candidate.provider)))
         ? { maxAttempts: attempts.length, model: attempt.model }
         : undefined
@@ -402,6 +518,7 @@ export const streamChatStep = async (data: ChatStepInput) => {
     tools,
   })
 
+  let interrupted = false
   const answeredBy = () => ({
     failedProviders: [...failedProviders.values()].filter(
       ({ id }) => id !== answering.provider.id
@@ -417,6 +534,7 @@ export const streamChatStep = async (data: ChatStepInput) => {
     generateMessageId: () => SecureRandom.uuidV7Unsafe(),
     // WARN(contract): The answering provider goes out on `start-step`, once ai-retry picked it, so the switch notice never lands above an answer already read.
     messageMetadata: ({ part }) => {
+      interrupted ||= isOutput(part)
       if (part.type === 'start-step') {
         return answeredBy()
       }
@@ -449,8 +567,22 @@ export const streamChatStep = async (data: ChatStepInput) => {
     },
     onEnd: ({ responseMessage }) =>
       Effect.runPromise(data.onEnd(responseMessage)),
-    onError: data.onError,
+    onError: (error) =>
+      data.onError(error, [...failedProviders.values()], interrupted),
     originalMessages: data.messages,
     stream: result.stream,
-  })
+  }).pipeThrough(
+    new TransformStream<UIChunk, UIChunk>({
+      // WARN(contract): The window stops reading at an error, so the providers that failed go out before it, for its next turn to skip.
+      transform: (chunk, controller) => {
+        if (chunk.type === 'error' && failedProviders.size > 0) {
+          controller.enqueue({
+            messageMetadata: { failedProviders: [...failedProviders.values()] },
+            type: 'message-metadata',
+          })
+        }
+        controller.enqueue(chunk)
+      },
+    })
+  )
 }

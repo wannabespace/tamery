@@ -30,6 +30,7 @@ export type MachineProcessRequest =
 export type MachineProcessReply =
   | { type: 'listening'; url: string }
   | { type: 'started'; registerError: string | null; url: string }
+  | { type: 'registered'; registerError: string | null }
   | { type: 'failed'; message: string }
   | { type: 'approval'; id: string; label: string; code: string }
   | { type: 'settled'; id: string }
@@ -88,6 +89,8 @@ const serve = Effect.fn(function* serve({
     approver,
     name,
     onListening: (listening) => reply({ type: 'listening', url: listening }),
+    onRegistered: (error) =>
+      reply({ registerError: error, type: 'registered' }),
     port,
     publicUrl: publicUrl === null ? null : new URL(publicUrl),
     userId: signedIn.id,

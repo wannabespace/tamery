@@ -13,6 +13,7 @@ import {
 } from '@tamery/shared/share'
 import { objectEntries } from '@tamery/shared/utils'
 import { Alert, AlertDescription } from '@tamery/ui/components/alert'
+import { Button } from '@tamery/ui/components/button'
 import { MotionCollapse } from '@tamery/ui/components/collapse.motion'
 import {
   Combobox,
@@ -24,10 +25,13 @@ import {
   ComboboxTrigger,
   ComboboxValue,
 } from '@tamery/ui/components/combobox'
+import { LoadingContent } from '@tamery/ui/components/custom/loading-content'
+import { DialogClose, DialogFooter } from '@tamery/ui/components/dialog'
 import { FieldDescription } from '@tamery/ui/components/field'
 import { Switch } from '@tamery/ui/components/switch'
 import { Form, useAppForm } from '@tamery/ui/components/tanstack-form'
 import { copy } from '@tamery/ui/lib/copy'
+import type { QueryKey } from '@tanstack/react-query'
 import { useMutation } from '@tanstack/react-query'
 import { isFuture } from 'date-fns'
 import { Effect } from 'effect'
@@ -44,7 +48,7 @@ import { catchProxyUnreachable, ProxyClient } from '~/lib/proxy-client'
 import { queryClient } from '~/lib/query-client'
 import { rpc } from '~/lib/rpc'
 import { runtime } from '~/lib/runtime'
-import { shareUrl } from '~/lib/urls'
+import { sharesUrl, shareUrl } from '~/lib/urls'
 import { plural } from '~/utils/plural'
 
 import type { Expiry } from './share-expiry'
@@ -52,8 +56,6 @@ import { getExpiresAt, getExpiryItems } from './share-expiry'
 import type { Share } from './shares-query'
 import { sharesQueryOptions } from './shares-query'
 import { sameShareView } from './use-table-share'
-
-export const SHARE_FORM_ID = 'share-dialog'
 
 const REFRESH_ITEMS = objectEntries(shareRefreshLabels).map(
   ([value, label]) => ({ label, value })
@@ -80,10 +82,14 @@ const formDefaults = (
 
 export const ShareLinkForm = ({
   onCreated,
+  saveKey,
+  saving,
   share,
   view,
 }: {
   onCreated: (id: string) => void
+  saveKey: QueryKey
+  saving: boolean
   share: Share | null
   view: ShareView
 }) => {
@@ -135,7 +141,7 @@ export const ShareLinkForm = ({
           password === '' ? { kind: 'keep' } : { kind: 'set', password },
       })
     },
-    mutationKey: rpc.SaveShare.key(),
+    mutationKey: saveKey,
     onSuccess: async (saved) => {
       await queryClient.invalidateQueries({
         queryKey: sharesQueryOptions.queryKey,
@@ -191,7 +197,7 @@ export const ShareLinkForm = ({
   })
 
   return (
-    <Form id={SHARE_FORM_ID} form={form}>
+    <Form form={form}>
       <div className="flex flex-col gap-3">
         <form.AppField name="name">
           {(field) => (
@@ -252,7 +258,7 @@ export const ShareLinkForm = ({
                   }
                   inputValue={rowsQuery}
                   onInputValueChange={setRowsQuery}
-                  onOpenChange={(open) => !open && setRowsQuery('')}
+                  onOpenChangeComplete={(open) => !open && setRowsQuery('')}
                   autoHighlight
                 >
                   <ComboboxTrigger id={field.name}>
@@ -377,6 +383,24 @@ export const ShareLinkForm = ({
           </Alert>
         )}
       </div>
+      <DialogFooter className="sm:justify-between">
+        <Button
+          variant="link-muted"
+          onClick={() => window.open(sharesUrl, '_blank')}
+        >
+          Manage shares
+        </Button>
+        <div className="flex gap-2">
+          <DialogClose render={<Button type="button" variant="outline" />}>
+            {share ? 'Close' : 'Cancel'}
+          </DialogClose>
+          <Button type="submit" disabled={saving}>
+            <LoadingContent loading={saving}>
+              {share ? 'Save changes' : 'Share'}
+            </LoadingContent>
+          </Button>
+        </div>
+      </DialogFooter>
     </Form>
   )
 }

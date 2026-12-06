@@ -115,26 +115,24 @@ export const useFetchingConfig = (
 export const useIsReachableFromWeb = (connectionId: string | null) => {
   const { connectionsCollection, connectionStringsCollection } =
     useCollections()
-  const { data: connection } = useLiveQuery(
-    (q) =>
+  const { data: connection } = useLiveQuery({
+    query: (q) =>
       connectionId
         ? q
             .from({ c: connectionsCollection })
             .where(({ c }) => eq(c.id, connectionId))
             .findOne()
         : null,
-    [connectionId]
-  )
-  const { data: connectionString } = useLiveQuery(
-    (q) =>
+  })
+  const { data: connectionString } = useLiveQuery({
+    query: (q) =>
       connectionId
         ? q
             .from({ cs: connectionStringsCollection })
             .where(({ cs }) => eq(cs.connectionId, connectionId))
             .findOne()
         : null,
-    [connectionId]
-  )
+  })
   return (
     !!connection && isReachableFromWeb(connection, connectionString ?? null)
   )

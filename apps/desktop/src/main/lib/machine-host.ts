@@ -236,6 +236,12 @@ const make = Effect.gen(function* makeMachineHost() {
                 }),
                 Deferred.succeed(ready, undefined)
               ),
+            registered: ({ registerError }) =>
+              Effect.sync(() => {
+                if (state.status === 'on') {
+                  setState({ ...state, registerError })
+                }
+              }),
             settled: ({ id: approvalId }) =>
               FiberMap.remove(approvals, approvalId),
             started: ({ registerError, url }) =>

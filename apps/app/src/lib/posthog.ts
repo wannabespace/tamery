@@ -20,6 +20,8 @@ let identity: Parameters<PostHog['identify']> | null = null
 
 const uuid = z.uuid()
 
+const MASKED_ATTRIBUTES = new Set(['aria-label', 'placeholder', 'title'])
+
 const normalizeSegment = (segment: string) => {
   const [kind = segment] = segment.split(':')
   return uuid.safeParse(segment).success ? ':id' : kind
@@ -93,6 +95,9 @@ const init = async () => {
     mask_all_text: true,
     session_recording: {
       maskAllInputs: true,
+      // WARN(security): `maskAllInputs` masks values only; these attributes can echo table and column names.
+      maskAttributeFn: (name, value) =>
+        MASKED_ATTRIBUTES.has(name) ? '*'.repeat(value.length) : value,
       maskTextSelector: '[data-mask]',
       // WARN(security): Pinned off: `connections.resolve` answers with decrypted connection strings.
       recordBody: false,

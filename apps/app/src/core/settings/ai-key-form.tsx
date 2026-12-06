@@ -22,8 +22,6 @@ import { refreshAi } from './refresh-ai'
 
 export type KeyKind = AiKeyProvider | 'endpoint'
 
-const FORM_ID = 'ai-key-form'
-
 const filled = (error: string) => z.string().regex(/\S/u, { error })
 
 const schemas = {
@@ -78,7 +76,7 @@ export const AiKeyForm = ({
   })
 
   return (
-    <>
+    <Form form={form}>
       <DialogHeader>
         <DialogTitle>
           {replaces ? `Replace ${name} key` : `Add ${name}`}
@@ -90,73 +88,71 @@ export const AiKeyForm = ({
           The key is stored encrypted and never shown again.
         </DialogDescription>
       </DialogHeader>
-      <Form id={FORM_ID} form={form}>
-        <div className="flex flex-col gap-4">
-          {isEndpoint && (
-            <>
-              <form.AppField name="baseUrl">
-                {(field) => (
-                  <field.Field>
-                    <field.Label>Base URL</field.Label>
-                    <field.Input
-                      autoFocus
-                      data-mask
-                      autoComplete="off"
-                      spellCheck={false}
-                      placeholder="https://api.example.com/v1"
-                    />
-                  </field.Field>
-                )}
-              </form.AppField>
-              <form.AppField name="model">
-                {(field) => (
-                  <field.Field>
-                    <field.Label>Model</field.Label>
-                    <field.Input
-                      data-mask
-                      autoComplete="off"
-                      spellCheck={false}
-                      placeholder="llama-4-70b"
-                    />
-                  </field.Field>
-                )}
-              </form.AppField>
-            </>
+      <div className="flex flex-col gap-4">
+        {isEndpoint && (
+          <>
+            <form.AppField name="baseUrl">
+              {(field) => (
+                <field.Field>
+                  <field.Label>Base URL</field.Label>
+                  <field.Input
+                    autoFocus
+                    data-mask
+                    autoComplete="off"
+                    spellCheck={false}
+                    placeholder="https://api.example.com/v1"
+                  />
+                </field.Field>
+              )}
+            </form.AppField>
+            <form.AppField name="model">
+              {(field) => (
+                <field.Field>
+                  <field.Label>Model</field.Label>
+                  <field.Input
+                    data-mask
+                    autoComplete="off"
+                    spellCheck={false}
+                    placeholder="llama-4-70b"
+                  />
+                </field.Field>
+              )}
+            </form.AppField>
+          </>
+        )}
+        <form.AppField name="key">
+          {(field) => (
+            <field.Field>
+              <field.Label>
+                {isEndpoint ? 'API key (optional)' : 'API key'}
+              </field.Label>
+              <field.PasswordInput
+                autoFocus={!isEndpoint}
+                autoComplete="off"
+                data-mask
+              />
+            </field.Field>
           )}
-          <form.AppField name="key">
-            {(field) => (
-              <field.Field>
-                <field.Label>
-                  {isEndpoint ? 'API key (optional)' : 'API key'}
-                </field.Label>
-                <field.PasswordInput
-                  autoFocus={!isEndpoint}
-                  autoComplete="off"
-                  data-mask
-                />
-              </field.Field>
-            )}
-          </form.AppField>
-          {error && (
-            <Alert variant="error">
-              <HugeiconsIcon icon={Alert02Icon} strokeWidth={2} />
-              <AlertDescription className="wrap-anywhere">
-                {error.message}
-              </AlertDescription>
-            </Alert>
-          )}
-        </div>
-      </Form>
+        </form.AppField>
+        {error && (
+          <Alert variant="error">
+            <HugeiconsIcon icon={Alert02Icon} strokeWidth={2} />
+            <AlertDescription className="wrap-anywhere">
+              {error.message}
+            </AlertDescription>
+          </Alert>
+        )}
+      </div>
       <DialogFooter>
         <DialogClose render={<Button type="button" variant="outline" />}>
           Cancel
         </DialogClose>
-        <Button type="submit" form={FORM_ID} disabled={isPending}>
+        <Button type="submit" disabled={isPending}>
           <LoadingContent loading={isPending}>
             {replaces ? 'Replace' : 'Add'}
           </LoadingContent>
         </Button>
       </DialogFooter>
-    </>
+    </Form>
   )
 }

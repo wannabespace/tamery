@@ -150,17 +150,10 @@ export const Visualizer = ({
   })
 
   useShortcut('search', () => searchRef.current?.focus())
-  useHotkey(
-    'Escape',
-    () => {
-      if (search) {
-        setSearch('')
-        return
-      }
-      searchRef.current?.blur()
-    },
-    { target: searchRef }
-  )
+  useHotkey('Escape', () => searchRef.current?.blur(), {
+    enabled: !search,
+    target: searchRef,
+  })
   useHotkey(
     'Escape',
     () => {

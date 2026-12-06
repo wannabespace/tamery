@@ -17,11 +17,8 @@ import { parse } from 'shell-quote'
 import { z } from 'zod'
 
 import { refreshAi } from '~/core/settings/refresh-ai'
-import { posthog } from '~/lib/posthog'
 
 import { addAgent } from './agents'
-
-const FORM_ID = 'add-agent-form'
 
 const commandWords = (command: string) =>
   parse(command.trim(), (name) => `$${name}`)
@@ -40,6 +37,10 @@ const schema = z.object({
 
 export const AddAgentForm = ({ onAdded }: { onAdded: () => void }) => {
   const { error, isPending, mutate } = useMutation({
+    meta: {
+      event: 'ai_provider_added',
+      properties: { kind: 'agent', preset: null },
+    },
     mutationFn: (value: { command: string; name: string }) => {
       const words = commandWords(value.command).filter(
         (word) => typeof word === 'string'
@@ -52,15 +53,6 @@ export const AddAgentForm = ({ onAdded }: { onAdded: () => void }) => {
           name,
         })
       )
-    },
-    onSettled: (agents, failure) => {
-      if (agents !== null) {
-        posthog.capture('ai_provider_added', {
-          kind: 'agent',
-          preset: null,
-          success: !failure,
-        })
-      }
     },
     onSuccess: async (agents) => {
       if (agents) {
@@ -76,7 +68,7 @@ export const AddAgentForm = ({ onAdded }: { onAdded: () => void }) => {
   })
 
   return (
-    <>
+    <Form form={form}>
       <DialogHeader>
         <DialogTitle>Add an agent</DialogTitle>
         <DialogDescription>
@@ -84,56 +76,54 @@ export const AddAgentForm = ({ onAdded }: { onAdded: () => void }) => {
           agent, and asks you to confirm it first. It stays on this computer.
         </DialogDescription>
       </DialogHeader>
-      <Form id={FORM_ID} form={form}>
-        <div className="flex flex-col gap-3">
-          <form.AppField name="name">
-            {(field) => (
-              <field.Field>
-                <field.Label>Name</field.Label>
-                <field.Input
-                  autoFocus
-                  autoComplete="off"
-                  placeholder="Claude Code"
-                  data-mask
-                />
-              </field.Field>
-            )}
-          </form.AppField>
-          <form.AppField name="command">
-            {(field) => (
-              <field.Field>
-                <field.Label>Command</field.Label>
-                <field.Input
-                  autoComplete="off"
-                  spellCheck={false}
-                  placeholder="npx @agentclientprotocol/claude-agent-acp"
-                  data-mask
-                />
-                {field.state.value.trim().startsWith('npx ') && (
-                  <FieldDescription>
-                    Needs Node.js on this computer, which brings npx.
-                  </FieldDescription>
-                )}
-              </field.Field>
-            )}
-          </form.AppField>
-          {error && (
-            <Alert variant="destructive">
-              <AlertDescription className="wrap-anywhere">
-                {error.message}
-              </AlertDescription>
-            </Alert>
+      <div className="flex flex-col gap-4">
+        <form.AppField name="name">
+          {(field) => (
+            <field.Field>
+              <field.Label>Name</field.Label>
+              <field.Input
+                autoFocus
+                autoComplete="off"
+                placeholder="My agent"
+                data-mask
+              />
+            </field.Field>
           )}
-        </div>
-      </Form>
+        </form.AppField>
+        <form.AppField name="command">
+          {(field) => (
+            <field.Field>
+              <field.Label>Command</field.Label>
+              <field.Input
+                autoComplete="off"
+                spellCheck={false}
+                placeholder="npx my-agent --acp"
+                data-mask
+              />
+              {field.state.value.trim().startsWith('npx ') && (
+                <FieldDescription>
+                  Needs Node.js on this computer, which brings npx.
+                </FieldDescription>
+              )}
+            </field.Field>
+          )}
+        </form.AppField>
+        {error && (
+          <Alert variant="destructive">
+            <AlertDescription className="wrap-anywhere">
+              {error.message}
+            </AlertDescription>
+          </Alert>
+        )}
+      </div>
       <DialogFooter>
         <DialogClose render={<Button type="button" variant="outline" />}>
           Cancel
         </DialogClose>
-        <Button type="submit" form={FORM_ID} disabled={isPending}>
+        <Button type="submit" disabled={isPending}>
           <LoadingContent loading={isPending}>Add</LoadingContent>
         </Button>
       </DialogFooter>
-    </>
+    </Form>
   )
 }

@@ -9,7 +9,7 @@ import {
   AlertDialogTitle,
 } from '@tamery/ui/components/alert-dialog'
 import { LoadingContent } from '@tamery/ui/components/custom/loading-content'
-import { useState } from 'react'
+import { usePopupValue } from '@tamery/ui/hooks/use-popup-value'
 
 export const StopSharingDialog = ({
   onClose,
@@ -22,17 +22,10 @@ export const StopSharingDialog = ({
   pending: boolean
   share: { id: string; name: string } | null
 }) => {
-  const [shown, setShown] = useState(share)
-  if (share && share !== shown) {
-    setShown(share)
-  }
+  const { shown, ...popup } = usePopupValue(share)
 
   return (
-    <AlertDialog
-      open={!!share}
-      onOpenChange={(open) => !open && onClose()}
-      onOpenChangeComplete={(open) => !open && setShown(null)}
-    >
+    <AlertDialog {...popup} onOpenChange={(open) => !open && onClose()}>
       {shown && (
         <AlertDialogContent>
           <AlertDialogHeader>

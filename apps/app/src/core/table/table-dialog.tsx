@@ -10,12 +10,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@tamery/ui/components/dialog'
-import { Field, FieldError, FieldLabel } from '@tamery/ui/components/field'
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from '@tamery/ui/components/input-group'
 import {
   Select,
   SelectContent,
@@ -23,17 +17,20 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@tamery/ui/components/select'
+import { Form, useAppForm } from '@tamery/ui/components/tanstack-form'
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from '@tamery/ui/components/tooltip'
+import { usePopupValue } from '@tamery/ui/hooks/use-popup-value'
 import type { ReactNode } from 'react'
-import { useRef, useState } from 'react'
+import { z } from 'zod'
 
 import { getCapabilities } from '~/core/catalog/capabilities'
 import { submittedName } from '~/core/catalog/engine-name'
 import { useConnectionContext } from '~/core/connection/route'
+import { whenValid } from '~/lib/form'
 
 interface TableTarget {
   name: string
@@ -44,8 +41,6 @@ export interface TableDialogRequest<Table extends TableTarget = TableTarget> {
   schema: string
   table: Table | null
 }
-
-const FORM_ID = 'table-dialog'
 
 const TableForm = ({
   children,
@@ -74,28 +69,33 @@ const TableForm = ({
     ? knownSchemas
     : [initialSchema, ...knownSchemas]
   const { dialect } = useConnectionContext()
-  const nameRef = useRef<HTMLInputElement>(null)
-  const [name, setName] = useState(table?.name ?? '')
-  const [schema, setSchema] = useState(initialSchema)
-  const [submitted, setSubmitted] = useState(false)
-  const stored = submittedName(dialect, name, table)
-  const taken = stored !== table?.name && isTaken(schema, stored)
-  let nameError: string | null = null
-  if (taken) {
-    nameError = `A ${getCapabilities(dialect).names.table} or view with this name already exists`
-  } else if (submitted && !stored) {
-    nameError = `Give the ${noun} a name.`
-  }
-  const submit = (
-    <Button
-      type="submit"
-      form={FORM_ID}
-      disabled={pending || stored === table?.name}
-    />
+  const validator = z.custom<TableTarget>().and(
+    z
+      .object({
+        name: z.string().regex(/\S/u, { error: `Give the ${noun} a name.` }),
+        schema: z.string(),
+      })
+      .refine(
+        ({ name, schema }) => {
+          const stored = submittedName(dialect, name, table)
+          return stored === table?.name || !isTaken(schema, stored)
+        },
+        {
+          error: `A ${getCapabilities(dialect).names.table} or view with this name already exists`,
+          path: ['name'],
+          ...whenValid,
+        }
+      )
   )
+  const form = useAppForm({
+    defaultValues: { name: table?.name ?? '', schema: initialSchema },
+    onSubmit: ({ value }) =>
+      onSubmit(value.schema, submittedName(dialect, value.name, table)),
+    validators: { onChange: validator, onMount: validator },
+  })
 
   return (
-    <>
+    <Form form={form}>
       <DialogHeader>
         <DialogTitle>{table ? `Rename ${noun}` : `New ${noun}`}</DialogTitle>
         <DialogDescription>
@@ -106,62 +106,44 @@ const TableForm = ({
           )}
         </DialogDescription>
       </DialogHeader>
-      <form
-        id={FORM_ID}
-        className="flex flex-col gap-3"
-        onSubmit={(e) => {
-          e.preventDefault()
-          if (pending) {
-            return
-          }
-          setSubmitted(true)
-          if (stored && !taken) {
-            onSubmit(schema, stored)
-          } else {
-            nameRef.current?.focus()
-          }
-        }}
-      >
+      <div className="flex flex-col gap-3">
         {table === null && schemas.length > 1 && (
-          <Field>
-            <FieldLabel htmlFor="table-dialog-schema">Schema</FieldLabel>
-            <Select value={schema} onValueChange={(v) => v && setSchema(v)}>
-              <SelectTrigger
-                id="table-dialog-schema"
-                data-mask
-                className="w-full"
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent data-mask>
-                {schemas.map((entry) => (
-                  <SelectItem key={entry} value={entry}>
-                    {entry}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
+          <form.AppField name="schema">
+            {(field) => (
+              <field.Field>
+                <field.Label>Schema</field.Label>
+                <Select
+                  value={field.state.value}
+                  onValueChange={(next) => next && field.handleChange(next)}
+                >
+                  <SelectTrigger id={field.name} data-mask className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent data-mask>
+                    {schemas.map((entry) => (
+                      <SelectItem key={entry} value={entry}>
+                        {entry}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </field.Field>
+            )}
+          </form.AppField>
         )}
-        <Field>
-          <FieldLabel htmlFor="table-dialog-name">Name</FieldLabel>
-          <InputGroup>
-            <InputGroupInput
-              ref={nameRef}
-              id="table-dialog-name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              aria-invalid={!!nameError}
-              autoFocus
-              spellCheck={false}
-              autoComplete="off"
-              data-mask
-            />
-            <InputGroupAddon align="inline-end">
-              {nameError && <FieldError>{nameError}</FieldError>}
-            </InputGroupAddon>
-          </InputGroup>
-        </Field>
+        <form.AppField name="name">
+          {(field) => (
+            <field.Field>
+              <field.Label>Name</field.Label>
+              <field.Input
+                autoFocus
+                spellCheck={false}
+                autoComplete="off"
+                data-mask
+              />
+            </field.Field>
+          )}
+        </form.AppField>
         {children}
         {error && (
           <Alert variant="destructive">
@@ -170,21 +152,31 @@ const TableForm = ({
             </AlertDescription>
           </Alert>
         )}
-      </form>
+      </div>
       <DialogFooter>
         <DialogClose render={<Button type="button" variant="outline" />}>
           Cancel
         </DialogClose>
-        <Tooltip shortcut={!pending && shortcut}>
-          <TooltipTrigger render={submit}>
-            <LoadingContent loading={pending}>
-              {table ? 'Rename' : `Create ${noun}`}
-            </LoadingContent>
-          </TooltipTrigger>
-          {shortcut && <TooltipContent />}
-        </Tooltip>
+        <form.Subscribe
+          selector={(state) =>
+            submittedName(dialect, state.values.name, table) !== table?.name
+          }
+        >
+          {(changed) => (
+            <Tooltip shortcut={shortcut}>
+              <TooltipTrigger
+                render={<Button type="submit" disabled={pending || !changed} />}
+              >
+                <LoadingContent loading={pending}>
+                  {table ? 'Rename' : `Create ${noun}`}
+                </LoadingContent>
+              </TooltipTrigger>
+              {shortcut && <TooltipContent />}
+            </Tooltip>
+          )}
+        </form.Subscribe>
       </DialogFooter>
-    </>
+    </Form>
   )
 }
 
@@ -217,21 +209,10 @@ export const TableDialog = <Table extends TableTarget>({
   schemas: string[]
   shortcut?: ReactNode
 }) => {
-  const [shown, setShown] = useState(request)
-  if (request && request !== shown) {
-    setShown(request)
-  }
+  const { shown, ...popup } = usePopupValue(request)
 
   return (
-    <Dialog
-      open={request !== null}
-      onOpenChange={onOpenChange}
-      onOpenChangeComplete={(open) => {
-        if (!open) {
-          setShown(null)
-        }
-      }}
-    >
+    <Dialog {...popup} onOpenChange={onOpenChange}>
       <DialogContent>
         {shown && (
           <TableForm

@@ -112,17 +112,17 @@ export const streamChatHandler = ChatRpcs.toLayerHandler(
           }
           const owner = { chatId: input.chatId, userId: user.id }
           const failed = namedAgents(access.aiProviders, input.failedProviders)
-          const payer = input.providerId
-            ? yield* aiProviders.payFor({ ...access, user }, input.providerId)
-            : yield* Payer
-          if (!payer) {
-            return yield* getUnpaidError(access, input.providerId)
-          }
           const since = new Date()
           for (const agent of failed) {
             yield* background.fork(
               aiProviders.recordStatus(user.id, agent.id, agent.status, since)
             )
+          }
+          const payer = input.providerId
+            ? yield* aiProviders.payFor({ ...access, user }, input.providerId)
+            : yield* Payer
+          if (!payer) {
+            return yield* getUnpaidError(access, input.providerId, failed)
           }
           const startTurn = Effect.suspend(() =>
             chatTurn.start({

@@ -7,6 +7,8 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@tamery/ui/components/tooltip'
+import { useHotkey } from '@tanstack/react-hotkeys'
+import { useRef } from 'react'
 
 const hintFor = (operator: string, isArray: boolean) => {
   if (isArray) {
@@ -34,6 +36,8 @@ export const FiltersValueSelector = ({
   onApply: () => void
 }) => {
   const hint = hintFor(operator, isArray)
+  const inputRef = useRef<HTMLInputElement>(null)
+  useHotkey('Enter', onApply, { ignoreInputs: false, target: inputRef })
 
   return (
     <Command>
@@ -43,11 +47,7 @@ export const FiltersValueSelector = ({
           onChange(isArray ? value.split(',') : [value])
         }
         placeholder={`Enter value for ${column}...`}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') {
-            onApply()
-          }
-        }}
+        ref={inputRef}
       />
       <div className="flex items-center gap-2 p-1 pl-3">
         <div className="text-muted-foreground min-w-0 flex-1 truncate text-xs">

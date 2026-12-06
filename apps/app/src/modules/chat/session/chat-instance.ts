@@ -8,6 +8,7 @@ import { SecureRandom } from 'effect/crypto'
 import { memoize } from 'memoza'
 
 import { refreshAi } from '~/core/settings/refresh-ai'
+import type { AiProvider } from '~/core/user/ai-providers'
 import {
   aiProvidersQueryOptions,
   isChatBlockError,
@@ -15,7 +16,6 @@ import {
 import { getLocalMcpTools } from '~/core/user/mcp-servers'
 import { ApiClient } from '~/lib/api'
 import { queryClient } from '~/lib/query-client'
-import { rpc } from '~/lib/rpc'
 import { runtime } from '~/lib/runtime'
 
 import type { FailedAgent } from '../agent/agent-transport'
@@ -50,13 +50,32 @@ const pinnedProviderId = (chatId: string) =>
     Effect.orElseSucceed(() => chatProviderPinsValue.get()[chatId])
   )
 
+const STATUS_HOLD_MS = 60_000
+
+// WARN(race): A failure this window saw routes the next turn at once: the server stores it in the background, and never Tamery's, whose status means credits.
+const failedAt = new Map<string, number>()
+
+// WARN(contract): A limit or silence skips a provider for a minute only: while an agent below answers, nothing else would retry it and clear its status.
+const isDown = ({ id, kind, status, statusAt }: AiProvider) =>
+  Date.now() - (failedAt.get(id) ?? Number.NEGATIVE_INFINITY) <
+    STATUS_HOLD_MS ||
+  (!!status &&
+    (kind === 'tamery' ||
+      status === 'invalid' ||
+      !statusAt ||
+      Date.now() - statusAt.getTime() < STATUS_HOLD_MS))
+
 const leadingAgents = Effect.fn(function* leadingAgents(
   pick: string,
   chatId: string,
   message: AppUIMessage
 ) {
+  // WARN(race): Every answer invalidates the list, so a failure recorded during the last turn routes this one; `'static'` would ignore that.
   const providers = yield* Effect.promise(() =>
-    queryClient.query({ ...aiProvidersQueryOptions, staleTime: 'static' })
+    queryClient.query({
+      ...aiProvidersQueryOptions,
+      staleTime: Number.POSITIVE_INFINITY,
+    })
   )
   const pinned = getPinnedProvider(providers, chatId)
   const unreached = (reason: string) =>
@@ -87,6 +106,7 @@ const leadingAgents = Effect.fn(function* leadingAgents(
       'is not set up on this computer. Open the chat where it runs, or use any provider.'
     )
   }
+  let picked: { provider: string } | undefined
   if (pick !== AUTO_MODEL) {
     const catalog = yield* Effect.tryPromise(() =>
       queryClient.query({
@@ -97,15 +117,30 @@ const leadingAgents = Effect.fn(function* leadingAgents(
     if (Option.isNone(catalog)) {
       return []
     }
-    const picked = catalog.value.models.find(({ series }) => series === pick)
-    if (!picked || !local.some((provider) => servesModel(provider, picked))) {
+    const model = catalog.value.models.find(({ series }) => series === pick)
+    if (!model || !local.some((provider) => servesModel(provider, model))) {
       return yield* unreached(
         'does not run this model. Pick one it runs, or use any provider.'
       )
     }
-    return local.filter((provider) => servesModel(provider, picked))
+    picked = model
   }
-  return local
+  const serves = (provider: AiProvider) =>
+    !picked || servesModel(provider, picked)
+  const server = pinned
+    ? -1
+    : providers.findIndex(
+        (provider) =>
+          provider.kind !== 'agent' &&
+          provider.enabled &&
+          !isDown(provider) &&
+          serves(provider)
+      )
+  return local.filter(
+    (provider) =>
+      serves(provider) &&
+      (server === -1 || providers.indexOf(provider) < server)
+  )
 })
 
 type FinishListener = Parameters<ChatOnFinishCallback<AppUIMessage>>[0]
@@ -137,9 +172,7 @@ export const getChatInstance = memoize(
         }
       },
       onFinish: (event) => {
-        void queryClient.invalidateQueries({
-          queryKey: rpc.ListChatModels.key(),
-        })
+        void refreshAi()
         if (!data.subagent && !event.isAbort) {
           unreadChatsValue.set((ids) => [...new Set([...ids, data.chatId])])
         }
@@ -147,6 +180,14 @@ export const getChatInstance = memoize(
           listener(event)
         }
         const provider = event.message.metadata?.provider
+        for (const failed of event.message.metadata?.failedProviders ?? []) {
+          if (failed.status) {
+            failedAt.set(failed.id, Date.now())
+          }
+        }
+        if (provider) {
+          failedAt.delete(provider.id)
+        }
         const asked = event.messages.at(-2)
         if (
           provider?.kind === 'agent' &&

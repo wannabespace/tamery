@@ -75,16 +75,7 @@ export const AiEditZone = ({
   useHotkeys(
     [
       { callback: onClose, hotkey: 'Escape' },
-      {
-        callback: (event) => {
-          if (!event.isComposing) {
-            event.preventDefault()
-            form?.requestSubmit()
-          }
-        },
-        hotkey: 'Enter',
-        options: { preventDefault: false },
-      },
+      { callback: () => form?.requestSubmit(), hotkey: 'Enter' },
     ],
     { ignoreInputs: false, target: inputRef }
   )
@@ -119,6 +110,7 @@ export const AiEditZone = ({
   )
 
   return (
+    // oxlint-disable-next-line tamery/no-restricted-syntax -- a prompt composer owning its keys, not a field form
     <form
       ref={setForm}
       className={cn(

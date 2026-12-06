@@ -112,14 +112,6 @@ const getChatProvider = (row: AiProviderRow): ChatProvider | null => {
   }
 }
 
-const agentsLead = (rows: { kind: string }[]) => {
-  const firstOther = rows.findIndex(({ kind }) => kind !== 'agent')
-  return (
-    firstOther === -1 ||
-    rows.slice(firstOther).every(({ kind }) => kind !== 'agent')
-  )
-}
-
 const nextPosition = (userId: string) =>
   sql`(select coalesce(max(${aiProviders.position}) + 1, 0) from ${aiProviders} where ${aiProviders.userId} = ${userId})`
 
@@ -278,8 +270,7 @@ const make = Effect.gen(function* makeAiProviders() {
           )
           if (
             new Set(ids).size !== current.length ||
-            ordered.length !== current.length ||
-            !agentsLead(ordered)
+            ordered.length !== current.length
           ) {
             return false
           }

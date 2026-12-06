@@ -108,6 +108,20 @@ describe('createAcpChunks', () => {
     ])
   })
 
+  test('an empty delta writes nothing', () => {
+    const chunks = createAcpChunks()
+    expect(chunks.map(text(''))).toEqual([])
+    expect(
+      chunks.map(
+        update({
+          content: { text: '', type: 'text' },
+          sessionUpdate: 'agent_thought_chunk',
+        })
+      )
+    ).toEqual([])
+    expect(chunks.end()).toEqual([])
+  })
+
   test('ignores non-text content and updates it does not show', () => {
     const chunks = createAcpChunks()
     expect(

@@ -18,6 +18,7 @@ import { runtime } from '~/lib/runtime'
 
 import type { CopyEnd } from './copy-end-label'
 import { canCopyHere, CopyEndLabel } from './copy-end-label'
+import type { CopyDraft } from './copy-form'
 import { CopyForm } from './copy-form'
 import type { CopyLogLine } from './copy-log-line'
 import {
@@ -38,6 +39,8 @@ interface CopyRun {
   stop: AbortController
   target: CopyEnd
 }
+
+const blankDraft: CopyDraft = { selection: WHOLE_DATABASE, target: null }
 
 export const copyDatabaseDialogRef = createRef<{
   open: (source: CopyEnd) => void
@@ -87,8 +90,7 @@ const startCopy = async (run: CopyRun) => {
 export const CopyDatabaseDialog = () => {
   const [open, setOpen] = useState(false)
   const [source, setSource] = useState<CopyEnd | null>(null)
-  const [target, setTarget] = useState<CopyEnd | null>(null)
-  const [selection, setSelection] = useState(WHOLE_DATABASE)
+  const [draft, setDraft] = useState<CopyDraft>(blankDraft)
   const [entries, setEntries] = useState<CopyLogLine[]>([])
 
   const copy = useMutation({
@@ -102,7 +104,9 @@ export const CopyDatabaseDialog = () => {
       }
     },
     onMutate: () => setEntries([]),
-    onSuccess: (_, run) => refreshCatalog(run.target.resource),
+    onSuccess: (_, run) => {
+      void refreshCatalog(run.target.resource)
+    },
   })
 
   const runId = copy.variables?.id
@@ -122,8 +126,7 @@ export const CopyDatabaseDialog = () => {
     open: (next) => {
       copy.reset()
       setSource(next)
-      setTarget(null)
-      setSelection(WHOLE_DATABASE)
+      setDraft(blankDraft)
       setOpen(true)
     },
   }))
@@ -179,20 +182,17 @@ export const CopyDatabaseDialog = () => {
             />
           ) : (
             <CopyForm
+              draft={draft}
               source={source}
-              target={target}
-              selection={selection}
-              onTargetChange={setTarget}
-              onSelectionChange={setSelection}
-              onSubmit={(picked) =>
+              onSubmit={(submitted) => {
+                setDraft(submitted)
                 copy.mutate({
+                  ...submitted,
                   id: SecureRandom.uuidV7Unsafe(),
-                  selection,
                   source,
                   stop: new AbortController(),
-                  target: picked,
                 })
-              }
+              }}
             />
           )}
         </DialogContent>

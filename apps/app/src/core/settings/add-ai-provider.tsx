@@ -4,7 +4,11 @@ import {
   Refresh01Icon,
 } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
-import type { AgentPreset, AiKeyProvider } from '@tamery/shared/ai/provider'
+import type {
+  AgentFamily,
+  AgentPreset,
+  AiKeyProvider,
+} from '@tamery/shared/ai/provider'
 import {
   AGENT_PRESETS,
   AI_KEY_PROVIDERS,
@@ -53,13 +57,21 @@ interface ProviderChoice {
   name: string
 }
 
-const GROUPS = ['API key', 'Coding agent', 'Other'] as const
+const GROUPS = ['Coding agent', 'API key', 'Other'] as const
 
 const KEY_KEYWORDS: Record<AiKeyProvider, string> = {
-  anthropic: 'Claude',
+  claude: 'Anthropic',
   google: 'Gemini',
   openai: 'GPT',
-  openrouter: 'Claude GPT Gemini',
+  openrouter: 'Claude GPT Gemini Grok',
+  xai: 'Grok',
+}
+
+const AGENT_KEYWORDS: Record<AgentFamily, string> = {
+  Claude: 'ACP subscription Anthropic Claude Pro Max',
+  Google: 'ACP subscription Gemini Google AI Pro',
+  OpenAI: 'ACP subscription ChatGPT Plus Pro',
+  xAI: 'ACP subscription SuperGrok X Premium',
 }
 
 export const providerChoices = (
@@ -83,14 +95,14 @@ export const providerChoices = (
             choice: { kind: 'agent' as const, preset },
             group: 'Coding agent' as const,
             icon: <AiProviderIcon provider={preset.family} />,
-            keywords: 'ACP',
+            keywords: AGENT_KEYWORDS[preset.family],
             name: preset.name,
           })),
           {
             choice: { kind: 'agent' as const },
             group: 'Coding agent' as const,
             icon: <HugeiconsIcon icon={AiNetworkIcon} strokeWidth={2} />,
-            keywords: 'ACP',
+            keywords: 'ACP command',
             name: 'Custom agent',
           },
         ]
@@ -163,15 +175,24 @@ export const AddProviderDialog = ({
         unavailablePresetsQuery.queryKey,
         (await window.electron?.acp.detect(true)) ?? {}
       ),
+    mutationKey: ['electron', 'acp-detect'],
   })
   const choices = all.filter((item) =>
     matchesSearch(search, item.name, item.group, item.keywords)
   )
   const canRecheck = Object.keys(unavailable).length > 0
-  const rows = [
-    ...choices.map(({ name }) => name),
-    ...(canRecheck ? [CHECK_AGAIN] : []),
-  ]
+  const isDisabled = ({ choice: item }: ProviderChoice) =>
+    item.kind === 'agent' &&
+    !!item.preset &&
+    (isPending || !!unavailable[item.preset.id])
+  const rows = GROUPS.flatMap((group) => [
+    ...choices
+      .filter((item) => item.group === group && !isDisabled(item))
+      .map(({ name }) => name),
+    ...(group === 'Coding agent' && canRecheck && !recheck.isPending
+      ? [CHECK_AGAIN]
+      : []),
+  ])
   const value = rows.includes(highlighted) ? highlighted : (rows[0] ?? '')
   const rowRef = (name: string) => (name === value ? showRow : undefined)
 
@@ -241,19 +262,21 @@ export const AddProviderDialog = ({
                   <DialogTitle>Add a provider</DialogTitle>
                   <DialogDescription>
                     The chat tries your providers from the top.
+                    {window.electron &&
+                      ' A coding agent answers on your own Claude, ChatGPT, Gemini or Grok plan.'}
                   </DialogDescription>
                 </DialogHeader>
                 <Command
                   loop
                   label="Providers"
                   shouldFilter={false}
-                  variant="block"
+                  variant="dialog"
                   value={value}
                   onValueChange={setHighlighted}
                 >
                   <CommandInput
                     autoFocus
-                    variant="flat"
+                    variant="dialog"
                     placeholder="Search providers"
                     value={search}
                     onValueChange={setSearch}
@@ -278,7 +301,7 @@ export const AddProviderDialog = ({
                                   key={item.name}
                                   ref={rowRef(item.name)}
                                   value={item.name}
-                                  disabled={!!preset && (isPending || !!reason)}
+                                  disabled={isDisabled(item)}
                                   onSelect={() => setChoice(item.choice)}
                                 >
                                   {item.icon}

@@ -92,7 +92,7 @@ Better Auth, never custom JWT or NextAuth (`security.md` → Auth). The site cac
 
 - One folder per domain, never a technical bucket; domain-less infrastructure in `lib/`, stateless helpers in `utils/`. `components/` only for app-global UI no feature owns.
 - Core holds only what more than one route or module uses.
-- Shortcuts are bound and hinted by id (`core/keyboard/shortcuts.ts`), never literal keys; a `Tooltip` hint gates `desktopOnly` itself. Arrows, Escape ladder steps and widget-local keys stay literal.
+- Shortcuts are bound and hinted by id (`core/keyboard/shortcuts.ts`), never literal keys; `ShortcutKbd` gates `desktopOnly` itself. Grid arrows, Escape ladder steps and widget-local keys stay literal.
 
 ## App startup graph (`apps/app`)
 
@@ -118,7 +118,7 @@ Better Auth, never custom JWT or NextAuth (`security.md` → Auth). The site cac
 - **A catalog query returning one row per column must ORDER BY key position** (definitions rebuild indexes and constraints from row order); SQL Server's excludes `INCLUDE` columns.
 - User-authored SQL expressions via `sql.raw`; form identifiers and values via `sql.id`/`sql.lit`.
 - A `memoize`d query factory takes what its SQL reads, never the whole `ConnectionResource` (memoza keys structurally).
-- Build API queries from `rpc` (`lib/rpc.ts`), never hand-written keys, to get the `API_QUERY_KEY` defaults.
+- Build API queries from `rpc` (`lib/rpc.ts`), never hand-written keys. A mutation keyed `api`/`auth`/`electron` without `onError` toasts failures.
 - Diagnose errors with `failedAttempt(error).online`, never `useIsOnline()`.
 - Where `keepPreviousData` would show the previous connection's data, keep it only for the same resource id.
 

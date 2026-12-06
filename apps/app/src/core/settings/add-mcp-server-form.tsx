@@ -22,8 +22,6 @@ import { refreshMcpServers } from '~/core/user/mcp-servers'
 import { whenValid } from '~/lib/form'
 import { rpc } from '~/lib/rpc'
 
-const FORM_ID = 'mcp-server-form'
-
 interface Draft {
   headers: string
   name: string
@@ -134,7 +132,7 @@ export const AddMcpServerForm = ({
   })
 
   return (
-    <>
+    <Form form={form}>
       <DialogHeader>
         <DialogTitle>Add MCP server</DialogTitle>
         <DialogDescription>
@@ -144,68 +142,66 @@ export const AddMcpServerForm = ({
           stays on this computer.
         </DialogDescription>
       </DialogHeader>
-      <Form form={form} id={FORM_ID}>
-        <div className="flex flex-col gap-4">
-          <form.AppField name="name">
-            {(field) => (
-              <field.Field>
-                <field.Label>Name</field.Label>
-                <field.Input
-                  autoFocus
-                  autoComplete="off"
-                  data-mask
-                  placeholder="Jira"
-                />
-              </field.Field>
-            )}
-          </form.AppField>
-          <form.AppField name="url">
-            {(field) => (
-              <field.Field>
-                <field.Label>URL</field.Label>
-                <field.Input
-                  autoComplete="off"
-                  data-mask
-                  placeholder="https://mcp.atlassian.com/v2/mcp"
-                  spellCheck={false}
-                />
-              </field.Field>
-            )}
-          </form.AppField>
-          <form.AppField name="headers">
-            {(field) => (
-              <field.Field>
-                <field.Label>Headers (optional)</field.Label>
-                <field.Textarea
-                  autoComplete="off"
-                  data-mask
-                  placeholder="Authorization: Bearer …"
-                  spellCheck={false}
-                />
-                <FieldDescription>
-                  One per line, for a public server that takes a token instead
-                  of a sign-in. Stored encrypted and never shown again.
-                </FieldDescription>
-              </field.Field>
-            )}
-          </form.AppField>
-          {error && (
-            <Alert variant="destructive">
-              <AlertDescription className="wrap-anywhere">
-                {error.message}
-              </AlertDescription>
-            </Alert>
+      <div className="flex flex-col gap-4">
+        <form.AppField name="name">
+          {(field) => (
+            <field.Field>
+              <field.Label>Name</field.Label>
+              <field.Input
+                autoFocus
+                autoComplete="off"
+                data-mask
+                placeholder="Jira"
+              />
+            </field.Field>
           )}
-        </div>
-      </Form>
+        </form.AppField>
+        <form.AppField name="url">
+          {(field) => (
+            <field.Field>
+              <field.Label>URL</field.Label>
+              <field.Input
+                autoComplete="off"
+                data-mask
+                placeholder="https://mcp.atlassian.com/v2/mcp"
+                spellCheck={false}
+              />
+            </field.Field>
+          )}
+        </form.AppField>
+        <form.AppField name="headers">
+          {(field) => (
+            <field.Field>
+              <field.Label>Headers (optional)</field.Label>
+              <field.Textarea
+                autoComplete="off"
+                data-mask
+                placeholder="Authorization: Bearer …"
+                spellCheck={false}
+              />
+              <FieldDescription>
+                One per line, for a public server that takes a token instead of
+                a sign-in. Stored encrypted and never shown again.
+              </FieldDescription>
+            </field.Field>
+          )}
+        </form.AppField>
+        {error && (
+          <Alert variant="destructive">
+            <AlertDescription className="wrap-anywhere">
+              {error.message}
+            </AlertDescription>
+          </Alert>
+        )}
+      </div>
       <DialogFooter>
         <DialogClose render={<Button type="button" variant="outline" />}>
           Cancel
         </DialogClose>
-        <Button type="submit" form={FORM_ID} disabled={isPending}>
+        <Button type="submit" disabled={isPending}>
           <LoadingContent loading={isPending}>Add</LoadingContent>
         </Button>
       </DialogFooter>
-    </>
+    </Form>
   )
 }

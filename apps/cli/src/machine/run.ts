@@ -18,6 +18,7 @@ export interface MachineOptions {
   approver: Approver
   name: string
   onListening?: (url: string) => void
+  onRegistered?: (registerError: string | null) => void
   port: number
   publicUrl: URL | null
   userId: string
@@ -27,6 +28,7 @@ export const startMachine = Effect.fn(function* startMachine({
   approver,
   name,
   onListening,
+  onRegistered,
   port,
   publicUrl,
   userId,
@@ -46,23 +48,30 @@ export const startMachine = Effect.fn(function* startMachine({
   })
   const url = `http://127.0.0.1:${server.port}`
   onListening?.(url)
-  const register = api.rpc.RegisterMachine({
-    id,
-    name: name.slice(0, MAX_NAME_LENGTH),
-    urls: publicUrl ? [publicUrl.origin, url] : [url],
-  })
-  const registered = yield* Effect.result(register)
+  const register = api.rpc
+    .RegisterMachine({
+      id,
+      name: name.slice(0, MAX_NAME_LENGTH),
+      urls: publicUrl ? [publicUrl.origin, url] : [url],
+    })
+    .pipe(
+      Effect.result,
+      Effect.map((registered) =>
+        Result.isFailure(registered)
+          ? toError(registered.failure).message
+          : null
+      )
+    )
+  const registerError = yield* register
   yield* Effect.forkScoped(
     Effect.schedule(
-      Effect.ignore(register),
+      Effect.tap(register, (error) => Effect.sync(() => onRegistered?.(error))),
       Schedule.fixed(REGISTER_INTERVAL_MS)
     )
   )
   return {
     id,
-    registerError: Result.isFailure(registered)
-      ? toError(registered.failure).message
-      : null,
+    registerError,
     url,
   }
 })

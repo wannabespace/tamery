@@ -14,7 +14,6 @@ import {
 } from '@tamery/ui/components/select'
 import { useLiveQuery } from '@tanstack/react-db'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { toast } from 'sonner'
 
 import { useCollections } from '~/core/collections'
 import { queryClient } from '~/lib/query-client'
@@ -44,7 +43,7 @@ export const ConnectionAccess = () => {
     meta: { event: 'mcp_connection_access_changed' },
     mutationFn: async (args: { access: McpAccess; connectionId: string }) =>
       await window.electron?.mcp.setAccess(args),
-    onError: (error) => toast.error(error.message),
+    mutationKey: ['electron', 'mcp-access'],
     onSuccess: (next) => queryClient.setQueryData(accessQueryKey, next),
   })
 

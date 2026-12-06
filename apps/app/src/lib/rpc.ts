@@ -9,12 +9,14 @@ import { runtime } from './runtime'
 
 export const rpc = rpcQueryUtils(ApiRpcs, ApiClient, runtime, API_QUERY_KEY)
 
+const REPORTED_KEYS = new Set<unknown>([API_QUERY_KEY, 'auth', 'electron'])
+
 const reportFailure = (
   key: readonly unknown[] | undefined,
   error: unknown,
   silent: boolean | undefined
 ) => {
-  if (key?.[0] === API_QUERY_KEY) {
+  if (REPORTED_KEYS.has(key?.[0])) {
     void handleError(error, silent)
   }
 }
@@ -34,7 +36,7 @@ queryClient.getMutationCache().subscribe((event) => {
     reportFailure(
       event.mutation.options.mutationKey,
       event.action.error,
-      event.mutation.meta?.silent
+      event.mutation.meta?.silent || !!event.mutation.options.onError
     )
   }
 })

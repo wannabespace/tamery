@@ -7,7 +7,6 @@ import { toast } from 'sonner'
 
 import { authClient } from '~/lib/auth'
 import { rpc } from '~/lib/rpc'
-import { handleError } from '~/utils/error'
 
 import { ConfirmAction } from './confirm-action'
 import { SessionRow } from './session-row'
@@ -18,7 +17,7 @@ export const Sessions = () => {
     meta: { event: 'other_sessions_revoked' },
     mutationFn: () =>
       authClient.revokeOtherSessions({ fetchOptions: { throw: true } }),
-    onError: (error) => handleError(error),
+    mutationKey: ['auth', 'revoke-other-sessions'],
     onSuccess: () => {
       void refetch()
       toast.success('All other sessions have been revoked')

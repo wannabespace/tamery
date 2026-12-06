@@ -174,7 +174,7 @@ export const ConnectionCard = ({
         {openResourceId && (
           <ConnectionResourceLink
             resourceId={openResourceId}
-            className="focus-visible:inset-ring-ring/50 absolute inset-0 cursor-default outline-hidden focus-visible:inset-ring-3"
+            className="focus-visible:inset-ring-ring/50 absolute inset-0 outline-hidden focus-visible:inset-ring-3"
             aria-label={`Open ${connection.name}`}
             preload={false}
             data-row-link

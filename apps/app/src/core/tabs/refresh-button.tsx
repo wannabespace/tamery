@@ -4,31 +4,47 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@tamery/ui/components/tooltip'
+import { useEffect, useEffectEvent, useState } from 'react'
 
 import { ShortcutKbd } from '~/core/keyboard/shortcut-kbd'
+import { globalHooks } from '~/lib/global-hooks'
 
 export const TabRefreshButton = ({
+  isFetching,
   label,
-  refreshing,
-  onRefresh,
+  refresh,
 }: {
+  isFetching: boolean
   label: string
-  refreshing: boolean
-  onRefresh: () => void
-}) => (
-  <Tooltip shortcut={!!window.electron && <ShortcutKbd shortcut="refresh" />}>
-    <TooltipTrigger
-      render={
-        <RefreshButton
-          variant="ghost-muted"
-          size="icon-xs"
-          aria-label="Refresh"
-          iconClassName="size-3.5"
-          refreshing={refreshing}
-          onClick={onRefresh}
-        />
-      }
-    />
-    <TooltipContent side="bottom">{label}</TooltipContent>
-  </Tooltip>
-)
+  refresh: () => Promise<unknown>
+}) => {
+  const [isRefreshing, setIsRefreshing] = useState(false)
+  const handleRefresh = async () => {
+    if (isFetching) {
+      return
+    }
+    setIsRefreshing(true)
+    await refresh().finally(() => setIsRefreshing(false))
+  }
+  const onRefreshPressed = useEffectEvent(handleRefresh)
+
+  useEffect(() => globalHooks.hook('refreshPressed', onRefreshPressed), [])
+
+  return (
+    <Tooltip shortcut={<ShortcutKbd shortcut="refresh" />}>
+      <TooltipTrigger
+        render={
+          <RefreshButton
+            variant="ghost-muted"
+            size="icon-xs"
+            aria-label="Refresh"
+            iconClassName="size-3.5"
+            refreshing={isRefreshing}
+            onClick={handleRefresh}
+          />
+        }
+      />
+      <TooltipContent side="bottom">{label}</TooltipContent>
+    </Tooltip>
+  )
+}

@@ -2,8 +2,16 @@ import type { AnyFieldApi } from '@tanstack/react-form'
 import { createFormHookContexts } from '@tanstack/react-form'
 import type { ComponentProps } from 'react'
 
-export const isFieldInvalid = (field: AnyFieldApi) =>
-  !field.state.meta.isValid && field.state.meta.isBlurred
+export const isFieldInvalid = (field: AnyFieldApi) => {
+  const { isBlurred, isDirty, isValid } = field.state.meta
+
+  // WARN(contract): Blur reveals only edited fields: closing a dialog blurs its untouched ones, which would flash errors over the fade.
+  return (
+    !isValid &&
+    isBlurred &&
+    (isDirty || field.form.state.submissionAttempts > 0)
+  )
+}
 
 export const fieldErrorMessage = (field: AnyFieldApi) => {
   if (!isFieldInvalid(field)) {
@@ -22,7 +30,6 @@ export const formInputProps = (field: AnyFieldApi) => {
     'aria-describedby': isInvalid ? `${field.name}-error` : undefined,
     'aria-invalid': isInvalid ? 'true' : undefined,
     id: field.name,
-    onBlur: field.handleBlur,
     onChange: (event: { target: { value: string } }) =>
       field.handleChange(event.target.value),
     value: field.state.value,

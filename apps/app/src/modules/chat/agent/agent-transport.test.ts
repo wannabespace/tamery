@@ -4,6 +4,11 @@ import type { AppUIMessage } from '@tamery/ai/message'
 import { AGENT_SIGNED_OUT_ERROR } from '@tamery/shared/ai/provider'
 import { Effect, Layer, ManagedRuntime } from 'effect'
 
+const limitsModule = await import('@tamery/ai/limits')
+mock.module('@tamery/ai/limits', () => ({
+  ...limitsModule,
+  CHAT_LIMITS: { ...limitsModule.CHAT_LIMITS, firstWordMs: 20 },
+}))
 const saved: unknown[] = []
 let saveFails = false
 let pins: Record<string, string> = {}
@@ -195,6 +200,69 @@ test('an agent that fails before its first word says why: not signed in, a plan 
     { ...agent, status: 'limited' },
     { ...agent, status: 'unavailable' },
   ])
+})
+
+test('an agent that ends its turn without a word, or only an empty one, fails like any other and hands the turn on', async () => {
+  const silent = await failedWith()
+  answer = () => {
+    say('')
+    return Promise.resolve('end_turn')
+  }
+  const blank = await failedWith()
+
+  const agent = { id: 'agent-row', kind: 'agent', name: 'Claude Code' }
+  expect([silent, blank]).toEqual([
+    { ...agent, status: 'unavailable' },
+    { ...agent, status: 'unavailable' },
+  ])
+})
+
+test('an empty first word does not count, the next real one answers', async () => {
+  answer = () => {
+    say('')
+    say('Renaming')
+    return Promise.resolve('end_turn')
+  }
+
+  const output = await Array.fromAsync(await send())
+
+  expect(fallBack).not.toHaveBeenCalled()
+  expect(output).toMatchObject([
+    { type: 'start' },
+    { type: 'start-step' },
+    { type: 'text-start' },
+    { delta: 'Renaming', type: 'text-delta' },
+    { type: 'text-end' },
+    { type: 'finish-step' },
+    { type: 'finish' },
+  ])
+})
+
+test('a word or an end that comes after the first-word timeout stays out of the answer', async () => {
+  answer = async () => {
+    await Bun.sleep(40)
+    say('Late')
+    return 'end_turn'
+  }
+
+  const output = await Array.fromAsync(await send())
+  await Bun.sleep(60)
+
+  expect(output).toEqual([...fallbackChunks])
+  expect(fallBack).toHaveBeenCalledTimes(1)
+  expect(listener).toBeNull()
+})
+
+test('Stop before the first word is not a failure and hands nothing on', async () => {
+  const stopped = Promise.withResolvers<string>()
+  answer = () => stopped.promise
+  const stream = await send()
+  await Bun.sleep(1)
+  await stream.cancel()
+  stopped.resolve('cancelled')
+  await Bun.sleep(40)
+
+  expect(fallBack).not.toHaveBeenCalled()
 })
 
 test('an agent that fails mid-answer shows the error instead of mixing in another provider', async () => {

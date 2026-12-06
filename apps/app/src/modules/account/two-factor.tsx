@@ -12,7 +12,6 @@ import { toast } from 'sonner'
 
 import { authClient } from '~/lib/auth'
 import { queryClient } from '~/lib/query-client'
-import { handleError } from '~/utils/error'
 
 import { BackupCodesDialog } from './backup-codes-dialog'
 import { EnableTfaDialog, NO_SETUP } from './enable-tfa-dialog'
@@ -78,7 +77,7 @@ export const TwoFactor = ({
         ? { ...result, codesFirst: twoFactorEnabled }
         : NO_SETUP
     },
-    onError: (error) => handleError(error),
+    mutationKey: ['auth', 'enable-two-factor'],
     onSuccess: () => setEnableOpen(true),
   })
 
@@ -101,7 +100,7 @@ export const TwoFactor = ({
 
       return result.method === 'totp' ? result.backupCodes : []
     },
-    onError: (error) => handleError(error),
+    mutationKey: ['auth', 'enable-two-factor-with-passkey'],
     onSuccess: async () => {
       toast.success('2FA enabled')
       setPasskeyCodesOpen(true)

@@ -25,7 +25,6 @@ import {
 import { cn } from '@tamery/ui/lib/utils'
 import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
-import { toast } from 'sonner'
 
 import { posthog } from '~/lib/posthog'
 import { queryClient } from '~/lib/query-client'
@@ -54,7 +53,7 @@ export const AgentActivitySettings = () => {
   const { mutate: clear } = useMutation({
     meta: { event: 'agent_activity_cleared' },
     mutationFn: async () => await window.electron?.agentActivity.clear(),
-    onError: (error) => toast.error(error.message),
+    mutationKey: ['electron', 'agent-activity'],
     onSuccess: () => {
       setConfirming(false)
       queryClient.setQueryData(agentActivityQuery.queryKey, [])
@@ -62,8 +61,7 @@ export const AgentActivitySettings = () => {
   })
   const [agent, setAgent] = useState<string | null>(null)
   const [connectionId, setConnectionId] = useState<string | null>(null)
-  const [open, setOpen] = useState(false)
-  const [shownCall, setShownCall] = useState<AgentCall | null>(null)
+  const [openCall, setOpenCall] = useState<AgentCall | null>(null)
 
   if (!calls) {
     return null
@@ -189,8 +187,7 @@ export const AgentActivitySettings = () => {
                     posthog.capture('agent_activity_query_opened', {
                       tool: call.tool,
                     })
-                    setShownCall(call)
-                    setOpen(true)
+                    setOpenCall(call)
                   }}
                 />
               ))}
@@ -198,7 +195,7 @@ export const AgentActivitySettings = () => {
           )}
         </SettingsGroup>
       )}
-      <CallDialog call={shownCall} open={open} onOpenChange={setOpen} />
+      <CallDialog call={openCall} onClose={() => setOpenCall(null)} />
       <AlertDialog open={confirming} onOpenChange={setConfirming}>
         <AlertDialogContent>
           <AlertDialogHeader>

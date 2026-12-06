@@ -6,12 +6,12 @@ import { getQueryLanguage } from '~/core/runtime/language'
 import { queryClient } from '~/lib/query-client'
 
 export const refreshCatalog = (connectionResource: ConnectionResource) => {
-  void queryClient.invalidateQueries({
-    queryKey: ['connection-resource', connectionResource.id],
-  })
   queryClient.removeQueries({
     queryKey: resourceColumnsQueryKey({ connectionResource }),
     type: 'inactive',
+  })
+  return queryClient.invalidateQueries({
+    queryKey: ['connection-resource', connectionResource.id],
   })
 }
 
@@ -22,9 +22,9 @@ export const refreshAfterRun = (
 ) => {
   const language = getQueryLanguage(dialect)
   if (language.invalidatesCatalog(text)) {
-    refreshCatalog(connectionResource)
+    void refreshCatalog(connectionResource)
   } else if (language.writesData(text)) {
-    // WARN(sync): Keep in sync with resourceRowsQueryKey and resourceTableTotalQueryKey: every row-data key starts with this prefix.
+    // WARN(sync): Keep in sync with resourceTableDataQueryKey: every row-data key starts with this prefix.
     void queryClient.invalidateQueries({
       queryKey: ['connection-resource', connectionResource.id, 'schema'],
     })

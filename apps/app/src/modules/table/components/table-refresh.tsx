@@ -1,6 +1,5 @@
 import { enabledFilters } from '@tamery/shared/filters'
 import { useIsFetching } from '@tanstack/react-query'
-import { useState } from 'react'
 import { useSubscription } from 'seitu/react'
 
 import { useObjectNames } from '~/core/catalog/names'
@@ -11,7 +10,6 @@ import { resourceRowsQueryInfiniteOptions } from '~/core/queries/rows/list'
 import { resourceTableTotalQueryKey } from '~/core/queries/rows/total'
 import { resourceTableColumnsQueryOptions } from '~/core/queries/tables/columns'
 import { TabRefreshButton } from '~/core/tabs/refresh-button'
-import { useRefreshHotkey } from '~/hooks/use-refresh-hotkey'
 import { queryClient } from '~/lib/query-client'
 
 import { tablePageStore } from '../lib/store'
@@ -39,12 +37,9 @@ export const TableRefresh = ({
     table,
   })
   const isFetching = useIsFetching({ queryKey: rowsQueryOpts.queryKey }) > 0
-  const [isUserRefreshing, setIsUserRefreshing] = useState(false)
 
-  const handleRefresh = () => {
-    setIsUserRefreshing(true)
-
-    return Promise.all([
+  const refresh = () =>
+    Promise.all([
       queryClient.invalidateQueries(rowsQueryOpts),
       queryClient.invalidateQueries(
         resourceTableColumnsQueryOptions({
@@ -66,16 +61,13 @@ export const TableRefresh = ({
       queryClient.invalidateQueries(
         resourceEnumsQueryOptions({ connectionResource })
       ),
-    ]).finally(() => setIsUserRefreshing(false))
-  }
-
-  useRefreshHotkey(handleRefresh, isFetching)
+    ])
 
   return (
     <TabRefreshButton
+      isFetching={isFetching}
       label={`Refresh ${names.table}`}
-      refreshing={isUserRefreshing}
-      onRefresh={handleRefresh}
+      refresh={refresh}
     />
   )
 }

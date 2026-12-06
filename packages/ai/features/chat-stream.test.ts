@@ -1,6 +1,8 @@
 import { beforeEach, expect, mock, test } from 'bun:test'
 import { setTimeout as sleep } from 'node:timers/promises'
 
+import type { FailedProvider } from '../message'
+
 const store = new Map<string, string>()
 const expiries = new Map<string, number>()
 const client = {
@@ -64,7 +66,11 @@ mock.module('ai-resumable-stream/ai-sdk', () => ({
 }))
 
 let releaseStep = () => {}
-let stepOnError = (_error: unknown) => ''
+let stepOnError = (
+  _error: unknown,
+  _failed: FailedProvider[],
+  _interrupted: boolean
+) => ''
 mock.module('./chat-step', () => ({
   streamChatStep: async ({ onError }: { onError: typeof stepOnError }) => {
     stepOnError = onError
@@ -98,7 +104,7 @@ const inputFor = (kind: string) =>
     messages: [],
     onFinish: () => {},
   }) as never
-const input = inputFor('anthropic')
+const input = inputFor('claude')
 
 beforeEach(() => {
   store.clear()
@@ -106,7 +112,7 @@ beforeEach(() => {
   logged.length = 0
 })
 
-test('a provider error in the stream is logged without its content', async () => {
+test('a provider error in the stream is logged without its content, and the failed providers are named', async () => {
   const turn = await runtime.runPromise(chatStream.begin('chat'))
   const started = turn && runtime.runPromise(turn.start(input))
   await sleep(20)
@@ -117,13 +123,23 @@ test('a provider error in the stream is logged without its content', async () =>
       requestBodyValues: {},
       statusCode: 429,
       url: 'https://provider.test',
-    })
+    }),
+    [],
+    false
   )
+  const failed: FailedProvider[] = [
+    { id: 'claude', kind: 'agent', name: 'Claude Code', status: 'invalid' },
+    { id: 'openai', kind: 'openai', name: 'OpenAI', status: 'limited' },
+  ]
+  const named = stepOnError(new Error('offline'), failed, false)
+  const cut = stepOnError(new Error('offline'), failed, true)
   releaseStep()
   await started
-  expect(shown).toBe(
-    'None of your providers could answer. Their status is in Settings → AI.'
-  )
+  expect([shown, named, cut]).toEqual([
+    'None of your providers could answer. Their status is in Settings → AI.',
+    'None of your providers could answer: Claude Code isn’t signed in, OpenAI hit its limit. Their status is in Settings → AI.',
+    'The answer stopped partway because its provider failed. Send the message again to retry.',
+  ])
   expect(logged).toContainEqual([
     `chat stream ${turn?.id} failed`,
     { status: 429, type: 'AI_APICallError' },
@@ -135,7 +151,7 @@ test('a failed turn only Tamery could answer points nowhere near Settings', asyn
   const started = turn && runtime.runPromise(turn.start(inputFor('tamery')))
   await sleep(20)
 
-  const shown = stepOnError(new Error('offline'))
+  const shown = stepOnError(new Error('offline'), [], false)
   releaseStep()
   await started
   expect(shown).toBe(
@@ -251,7 +267,9 @@ test('a request the model refuses as it is points to compacting, never to Settin
       requestBodyValues: {},
       statusCode: 413,
       url: 'https://provider.test',
-    })
+    }),
+    [],
+    false
   )
   releaseStep()
   await started

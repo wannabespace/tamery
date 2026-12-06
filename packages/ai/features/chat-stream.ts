@@ -7,6 +7,7 @@ import { Cause, Context, Effect, Layer, Schedule } from 'effect'
 import { SecureRandom } from 'effect/crypto'
 
 import type { AppUIMessage } from '../message'
+import { failureReason } from '../message'
 import { getProviderStatus, logProviderError } from '../provider-error'
 import { redisSubscriber } from '../redis-subscriber'
 import { RESUMABLE_TOOLS } from '../tools'
@@ -169,10 +170,16 @@ const make = Effect.gen(function* makeChatStream() {
               ...data,
               abortSignal: abortController.signal,
               onEnd: data.onFinish,
-              onError: (error) => {
+              onError: (error, failed, interrupted) => {
                 runSync(logProviderError(`chat stream ${id}`, error))
+                if (interrupted) {
+                  return 'The answer stopped partway because its provider failed. Send the message again to retry.'
+                }
                 if (!getProviderStatus(error)) {
                   return 'The model refused this message as it is, for example because the chat is too long. Compact the chat or start a new one.'
+                }
+                if (failed.some(({ kind }) => kind !== 'tamery')) {
+                  return `None of your providers could answer: ${failed.map((provider) => `${provider.name} ${failureReason(provider)}`).join(', ')}. Their status is in Settings → AI.`
                 }
                 return data.candidates.some(
                   ({ provider }) => provider.kind !== 'tamery'

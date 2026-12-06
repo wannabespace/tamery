@@ -218,7 +218,7 @@ export const ChatInput = ({
   }
 
   return (
-    // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- a file drop target; + and paste attach by keyboard
+    // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions, tamery/no-restricted-syntax -- a prompt composer and file drop target; + and paste attach by keyboard
     <form
       ref={formRef}
       data-dropping={isDropping || undefined}

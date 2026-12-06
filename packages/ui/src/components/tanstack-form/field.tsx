@@ -8,13 +8,25 @@ import {
 import { isFieldInvalid, useFieldContext } from './context'
 import { FieldError } from './field-error'
 
-export const Field = (props: ComponentProps<typeof FieldPrimitive>) => {
+export const Field = ({
+  onBlur,
+  ...props
+}: ComponentProps<typeof FieldPrimitive>) => {
   const field = useFieldContext()
   const isInvalid = isFieldInvalid(field)
 
   return (
     <FieldInvalidProvider value={isInvalid ? <FieldError /> : null}>
-      <FieldPrimitive data-invalid={isInvalid || undefined} {...props} />
+      <FieldPrimitive
+        data-invalid={isInvalid || undefined}
+        onBlur={(event) => {
+          onBlur?.(event)
+          if (!event.currentTarget.contains(event.relatedTarget)) {
+            field.handleBlur()
+          }
+        }}
+        {...props}
+      />
     </FieldInvalidProvider>
   )
 }

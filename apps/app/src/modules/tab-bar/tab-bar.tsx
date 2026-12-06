@@ -11,7 +11,6 @@ import { ScrollArea } from '@tamery/ui/components/scroll-area'
 import { Separator } from '@tamery/ui/components/separator'
 import { cn } from '@tamery/ui/lib/utils'
 import { eq, useLiveQuery } from '@tanstack/react-db'
-import { useHotkeys } from '@tanstack/react-hotkeys'
 import { useQuery } from '@tanstack/react-query'
 import { useParams, useRouter } from '@tanstack/react-router'
 import { Reorder } from 'motion/react'
@@ -134,11 +133,9 @@ export const TabBar = ({ className }: { className?: string }) => {
     tabButtons[index + delta]?.focus()
   }
 
-  useHotkeys(
-    [
-      { callback: () => focusSiblingTab(-1), hotkey: 'ArrowLeft' },
-      { callback: () => focusSiblingTab(1), hotkey: 'ArrowRight' },
-    ],
+  useShortcut(
+    'switchTabs',
+    (event) => focusSiblingTab(event.key === 'ArrowLeft' ? -1 : 1),
     { target: stripRef }
   )
 

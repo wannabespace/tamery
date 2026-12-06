@@ -17,21 +17,10 @@ import { Spinner } from '@tamery/ui/components/spinner'
 
 import { CompactAtField } from '~/core/settings/compact-at-field'
 import { authClient } from '~/lib/auth'
-import { posthog } from '~/lib/posthog'
 
 import { chatActions } from '../list/chat-actions'
 import { ChatCost } from './chat-cost'
 import { ContextRing } from './context-ring'
-
-export const reportCompacted = (
-  compacted: boolean,
-  from: 'command' | 'meter'
-) => {
-  if (compacted) {
-    posthog.capture('ai_chat_compacted', { from })
-  }
-  return compacted ? 'Chat compacted' : 'Nothing to compact yet'
-}
 
 const formatTokens = (tokens: number) =>
   tokens >= 1_000_000

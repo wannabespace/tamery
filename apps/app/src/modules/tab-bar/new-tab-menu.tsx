@@ -106,7 +106,7 @@ export const NewTabMenu = ({
       onOpenChange={setOpen}
       onOpenChangeComplete={(next) => !next && setSearch('')}
     >
-      <Tooltip shortcut={window.electron && <ShortcutKbd shortcut="newTab" />}>
+      <Tooltip shortcut={<ShortcutKbd shortcut="newTab" />}>
         <TooltipTrigger
           aria-label="New tab"
           render={

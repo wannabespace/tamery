@@ -17,7 +17,6 @@ import { PageColumns } from './page-columns'
 export const FormFooter = ({
   canTest,
   editing,
-  formId,
   onTest,
   reason,
   submitting,
@@ -25,7 +24,6 @@ export const FormFooter = ({
 }: {
   canTest: boolean
   editing: boolean
-  formId: string
   onTest: () => void
   reason: string | null
   submitting: boolean
@@ -70,12 +68,11 @@ export const FormFooter = ({
           >
             Test
           </Button>
-          <Tooltip shortcut={!submitting && <ShortcutKbd shortcut="submit" />}>
+          <Tooltip shortcut={<ShortcutKbd shortcut="submit" />}>
             <TooltipTrigger
               render={
                 <Button
                   type="submit"
-                  form={formId}
                   variant={failed ? 'warning' : 'default'}
                   disabled={submitting}
                   focusableWhenDisabled

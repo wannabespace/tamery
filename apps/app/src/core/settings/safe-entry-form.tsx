@@ -20,8 +20,6 @@ import { z } from 'zod'
 import { queryClient } from '~/lib/query-client'
 import { rpc } from '~/lib/rpc'
 
-const FORM_ID = 'safe-entry-form'
-
 const valueLength = `Enter ${SAFE_VALUE_LENGTH.min} to ${SAFE_VALUE_LENGTH.max} characters.`
 
 const safeEntrySchema = (taken: string[]) =>
@@ -70,7 +68,7 @@ export const SafeEntryForm = ({
   })
 
   return (
-    <>
+    <Form form={form}>
       <DialogHeader>
         <DialogTitle>
           {name ? 'Replace value' : 'Add to safe storage'}
@@ -81,57 +79,55 @@ export const SafeEntryForm = ({
           it from the AI.
         </DialogDescription>
       </DialogHeader>
-      <Form form={form} id={FORM_ID}>
-        <div className="flex flex-col gap-3">
-          <form.AppField name="name">
-            {(field) => (
-              <field.Field>
-                <field.Label>Name</field.Label>
-                <field.Input
-                  autoFocus={!name}
-                  autoComplete="off"
-                  data-mask
-                  disabled={!!name}
-                  placeholder="Card"
-                />
-              </field.Field>
-            )}
-          </form.AppField>
-          <form.AppField name="value">
-            {(field) => (
-              <field.Field>
-                <field.Label>Value</field.Label>
-                <field.PasswordInput
-                  autoFocus={!!name}
-                  autoComplete="off"
-                  data-mask
-                />
-                <FieldDescription>
-                  Stored encrypted in the Tamery cloud and never shown again or
-                  sent to the AI. Tamery decrypts it only when you press Run.
-                </FieldDescription>
-              </field.Field>
-            )}
-          </form.AppField>
-          {error && (
-            <Alert variant="destructive">
-              <AlertDescription className="wrap-anywhere">
-                {error.message}
-              </AlertDescription>
-            </Alert>
+      <div className="flex flex-col gap-3">
+        <form.AppField name="name">
+          {(field) => (
+            <field.Field>
+              <field.Label>Name</field.Label>
+              <field.Input
+                autoFocus={!name}
+                autoComplete="off"
+                data-mask
+                disabled={!!name}
+                placeholder="Card"
+              />
+            </field.Field>
           )}
-        </div>
-      </Form>
+        </form.AppField>
+        <form.AppField name="value">
+          {(field) => (
+            <field.Field>
+              <field.Label>Value</field.Label>
+              <field.PasswordInput
+                autoFocus={!!name}
+                autoComplete="off"
+                data-mask
+              />
+              <FieldDescription>
+                Stored encrypted in the Tamery cloud and never shown again or
+                sent to the AI. Tamery decrypts it only when you press Run.
+              </FieldDescription>
+            </field.Field>
+          )}
+        </form.AppField>
+        {error && (
+          <Alert variant="destructive">
+            <AlertDescription className="wrap-anywhere">
+              {error.message}
+            </AlertDescription>
+          </Alert>
+        )}
+      </div>
       <DialogFooter>
         <DialogClose render={<Button type="button" variant="outline" />}>
           Cancel
         </DialogClose>
-        <Button type="submit" form={FORM_ID} disabled={isPending}>
+        <Button type="submit" disabled={isPending}>
           <LoadingContent loading={isPending}>
             {name ? 'Replace' : 'Add'}
           </LoadingContent>
         </Button>
       </DialogFooter>
-    </>
+    </Form>
   )
 }

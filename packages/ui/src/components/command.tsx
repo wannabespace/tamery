@@ -22,7 +22,7 @@ import * as React from 'react'
 export { Command as CommandPrimitive, defaultFilter } from 'cmdk'
 
 const commandVariants = {
-  block: 'bg-popover text-popover-foreground ring-foreground/4 rounded-xl ring',
+  dialog: '-mx-3 w-auto text-foreground',
   flat: 'text-foreground **:data-[slot=command-item]:font-normal',
   popup: 'bg-popover text-popover-foreground rounded-xl',
   transparent: 'text-popover-foreground rounded-xl',
@@ -41,7 +41,7 @@ export const Command = ({
     data-slot="command"
     data-size={size}
     className={cn(
-      'group/command flex size-full flex-col overflow-hidden outline-none',
+      'group/command flex h-full w-full flex-col overflow-hidden outline-none',
       commandVariants[variant],
       className
     )}
@@ -82,6 +82,10 @@ export const CommandDialog = ({
 )
 
 const commandInputVariants = {
+  dialog: {
+    group: '',
+    wrapper: 'px-3 pb-1',
+  },
   flat: {
     group: `h-9! rounded-none border-0 border-b bg-transparent px-1 shadow-none ring-0`,
     wrapper: '',

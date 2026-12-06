@@ -16,7 +16,7 @@
 - **Disabled = `opacity-50` + no pointer events on the whole control**; a composite reads it off its input (`has-[input:disabled]:`), or a locked picker looks live.
 - A menu trigger takes no tooltip. A button acts or opens a menu, never `+` plus caret.
 - **Icon-only buttons are `IconButton`/`CopyIconButton`**, never a hand-built `Tooltip` around a `Button`. Hugeicons only, `strokeWidth={2}`. A toggle's glyph names its state, never a latched fill.
-- **Shortcuts render through `ShortcutKbd` by id** as the `Tooltip`'s `shortcut` prop, never a hand-built `Kbd` or in a label (⌘-hold reads the prop), none while disabled.
+- **Shortcuts render through `ShortcutKbd` by id** as the `Tooltip`'s `shortcut` prop, never a hand-built `Kbd` or in a label (⌘-hold reads the prop).
 - **Nav fires on mousedown** (`~/components/link.tsx` or `pressNavProps`, never router `Link`); menu items activate on click.
 - Rich tooltip content is an `openOnHover` `Popover`. The first-tooltip delay lives only on `TooltipProvider`.
 - **Column facts read as SQL clauses** (`PRIMARY KEY`, `REFERENCES users(id)`), except `NULLABLE` (a bare `NULL` reads as a value).
@@ -39,7 +39,7 @@
 - The ⋯ (`AppMenuButton`) is always visible (except Navigator rows; an empty menu only holds its space), trailing, and its items also open on right-click. A row's fill follows the states that reveal its actions, never the button's hover.
 - Only `Select` and `Combobox` popups match the anchor width.
 - **A popup listing database objects never renders them all**: cap the matches (`Combobox` `limit`, `SearchSelectField`, or cmdk `shouldFilter={false}` plus slicing).
-- **Command popups**: state is rows in the one `CommandList`; a picker lives in the same popover; a hover-only ✕ is never the only way out. Name lists search by label substring, never cmdk's fuzzy score. A pick-many list is a flat `Command`, never checkboxes. In a padded `Dialog` a `Command` is `variant="block"` with a `flat` `CommandInput`, rows inset, no bleed. Drag grips: no fill, `cursor-grab`/`grabbing`.
+- **Command popups**: state is rows in the one `CommandList`; a picker lives in the same popover; a hover-only ✕ is never the only way out. Name lists search by label substring, never cmdk's fuzzy score. A pick-many list is a flat `Command`, never checkboxes. In a padded `Dialog` `Command` and `CommandInput` are `variant="dialog"` (no box, a field-styled search). Drag grips: no fill, `cursor-grab`/`grabbing`.
 - A hidden control still holds its space; a hover-revealed one never moves out from under the pointer.
 
 ## Messages, alerts, and status

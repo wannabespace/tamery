@@ -1,7 +1,7 @@
 import { Button } from '@tamery/ui/components/button'
 import { useMutation } from '@tanstack/react-query'
 
-import { posthog } from '~/lib/posthog'
+import { trackMutation } from '~/lib/query-client'
 
 export const AgentApproval = ({
   approvalId,
@@ -10,12 +10,17 @@ export const AgentApproval = ({
   approvalId: string
   kind: string
 }) => {
-  const { isPending, mutate } = useMutation({
-    mutationFn: async (approved: boolean) => {
-      posthog.capture('acp_permission_answered', { approved, kind })
-      await window.electron?.acp.answer({ approved, id: approvalId })
-    },
-  })
+  const { isPending, mutate } = useMutation(
+    trackMutation(
+      'acp_permission_answered',
+      (approved) => ({ approved, kind }),
+      {
+        mutationFn: async (approved: boolean) =>
+          await window.electron?.acp.answer({ approved, id: approvalId }),
+        mutationKey: ['electron', 'acp-answer'],
+      }
+    )
+  )
 
   return (
     <>

@@ -41,7 +41,6 @@ export const ProviderRow = ({
   isFirst,
   isLast,
   isLocal,
-  isOnly,
   onDragEnd,
   onMove,
   onReplace,
@@ -50,20 +49,13 @@ export const ProviderRow = ({
   isFirst: boolean
   isLast: boolean
   isLocal: boolean
-  isOnly: boolean
   onDragEnd: () => void
   onMove: (delta: number) => void
   onReplace: (kind: KeyKind) => void
   provider: AiProvider
 }) => {
   const name = getProviderName(provider)
-  const isAlone = isFirst && isLast
-  let label = 'Drag or press ↑ ↓ to reorder'
-  if (isAlone) {
-    label = isOnly
-      ? 'Nothing to reorder'
-      : 'Coding agents stay above other providers'
-  }
+  const label = 'Drag or press ↑ ↓ to reorder'
   const dragControls = useDragControls()
   const [isDragging, setIsDragging] = useState(false)
   const [isConfirming, setIsConfirming] = useState(false)
@@ -158,35 +150,37 @@ export const ProviderRow = ({
         render={
           <SettingsRow
             start={
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <button
-                      type="button"
-                      aria-disabled={isAlone}
-                      aria-label={label}
-                      className="text-muted-foreground aria-[disabled=false]:hover:text-foreground focus-visible:focus-ring -mr-2.5 -ml-2.5 flex h-6 w-4 shrink-0 cursor-grab touch-none items-center justify-center rounded-md outline-none aria-disabled:cursor-default aria-disabled:opacity-50"
-                      onPointerDown={(pointer) =>
-                        !isAlone && dragControls.start(pointer)
-                      }
-                      onKeyDown={(key) => {
-                        const delta = { ArrowDown: 1, ArrowUp: -1 }[key.key]
-                        if (
-                          delta &&
-                          !(delta < 0 ? isFirst : isLast) &&
-                          !key.altKey
-                        ) {
-                          key.preventDefault()
-                          onMove(delta)
-                        }
-                      }}
+              !(isFirst && isLast) && (
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <button
+                        type="button"
+                        aria-label={label}
+                        className="text-muted-foreground hover:text-foreground focus-visible:focus-ring -mr-2.5 -ml-2.5 flex h-6 w-4 shrink-0 cursor-grab touch-none items-center justify-center rounded-md outline-none"
+                        onPointerDown={(pointer) => dragControls.start(pointer)}
+                        onKeyDown={(key) => {
+                          const delta = { ArrowDown: 1, ArrowUp: -1 }[key.key]
+                          if (
+                            delta &&
+                            !(delta < 0 ? isFirst : isLast) &&
+                            !key.altKey
+                          ) {
+                            key.preventDefault()
+                            onMove(delta)
+                          }
+                        }}
+                      />
+                    }
+                  >
+                    <HugeiconsIcon
+                      icon={DragDropVerticalIcon}
+                      strokeWidth={2}
                     />
-                  }
-                >
-                  <HugeiconsIcon icon={DragDropVerticalIcon} strokeWidth={2} />
-                </TooltipTrigger>
-                <TooltipContent>{label}</TooltipContent>
-              </Tooltip>
+                  </TooltipTrigger>
+                  <TooltipContent>{label}</TooltipContent>
+                </Tooltip>
+              )
             }
             icon={<ProviderIcon provider={provider} />}
             iconVariant="avatar"

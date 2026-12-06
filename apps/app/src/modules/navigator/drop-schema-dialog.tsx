@@ -4,12 +4,12 @@ import { useImperativeHandle, useState } from 'react'
 
 import { getCapabilities } from '~/core/catalog/capabilities'
 import { DropDialog } from '~/core/catalog/drop-dialog'
+import { refreshCatalog } from '~/core/connection/refresh-after-run'
 import { useConnectionContext } from '~/core/connection/route'
 import { getConnectionResourceStore } from '~/core/connection/stores'
 import { dropSchemaQuery } from '~/core/queries/schemas/drop'
 import { removeTabs } from '~/core/tabs/actions'
 import { parseTableTabId } from '~/core/tabs/ids'
-import { queryClient } from '~/lib/query-client'
 import { runtime } from '~/lib/runtime'
 
 export const DropSchemaDialog = ({
@@ -33,9 +33,7 @@ export const DropSchemaDialog = ({
     },
     onSuccess: async () => {
       setOpen(false)
-      queryClient.invalidateQueries({
-        queryKey: ['connection-resource', connectionResource.id],
-      })
+      void refreshCatalog(connectionResource)
       // WARN(race): Before navigating, or the resource index redirects back to the still-listed tab.
       removeTabs(
         connectionResource.id,

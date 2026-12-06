@@ -15,6 +15,7 @@ import { useEffect, useImperativeHandle, useRef, useState } from 'react'
 
 import { OptionField } from '~/components/option-field'
 import { getCapabilities } from '~/core/catalog/capabilities'
+import { refreshCatalog } from '~/core/connection/refresh-after-run'
 import { useConnectionContext } from '~/core/connection/route'
 import { ShortcutKbd } from '~/core/keyboard/shortcut-kbd'
 import { resourceTablesAndSchemasQueryOptions } from '~/core/queries/tables/list'
@@ -24,7 +25,6 @@ import type { TableDialogRequest } from '~/core/table/table-dialog'
 import { TableDialog } from '~/core/table/table-dialog'
 import { openTab } from '~/core/tabs/actions'
 import { tableTabId } from '~/core/tabs/ids'
-import { queryClient } from '~/lib/query-client'
 import { runtime } from '~/lib/runtime'
 
 import { createViewDialogRef } from './stores'
@@ -123,9 +123,7 @@ export const CreateViewDialog = ({ dialect }: { dialect: SqlDialect }) => {
     },
     onSuccess: async (_, { schema, view }) => {
       setRequest(null)
-      await queryClient.invalidateQueries({
-        queryKey: ['connection-resource', connectionResource.id],
-      })
+      await refreshCatalog(connectionResource)
       openTab(connectionResource.id, tableTabId(schema, view))
       router.navigate({
         params: {

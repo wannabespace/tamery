@@ -26,7 +26,6 @@ import { useCollections } from '~/core/collections'
 import { lastOpenedResourcesStorageValue } from '~/core/connection/last-opened-resources'
 import type { Connection } from '~/core/connection/sync'
 import { ShortcutKbd } from '~/core/keyboard/shortcut-kbd'
-import { isShortcutAvailable } from '~/core/keyboard/shortcuts'
 import { useShortcut } from '~/core/keyboard/use-shortcuts'
 import { checkWorkspaceEditable } from '~/core/workspace/check-editable'
 import { useActiveWorkspace } from '~/core/workspace/hooks'
@@ -159,8 +158,9 @@ export const ConnectionsList = () => {
         options: { enabled: matches.length > 0 },
       },
       {
-        callback: () => (search ? setSearch('') : searchRef.current?.blur()),
+        callback: () => searchRef.current?.blur(),
         hotkey: 'Escape',
+        options: { enabled: !search },
       },
     ],
     { ignoreInputs: false, target: searchRef }
@@ -221,14 +221,7 @@ export const ConnectionsList = () => {
               description="Search by name, label or database type."
             />
           )}
-          <Tooltip
-            shortcut={
-              !viewOnly &&
-              isShortcutAvailable('newConnection') && (
-                <ShortcutKbd shortcut="newConnection" />
-              )
-            }
-          >
+          <Tooltip shortcut={<ShortcutKbd shortcut="newConnection" />}>
             <TooltipTrigger
               render={
                 <Link
@@ -236,7 +229,7 @@ export const ConnectionsList = () => {
                   disabled={viewOnly}
                   data-row-link
                   className={cn(
-                    'text-muted-foreground hover:bg-popover hover:text-foreground focus-visible:focus-ring flex h-9 cursor-default items-center justify-center gap-2 rounded-xl border border-dashed text-sm outline-hidden transition-colors duration-150',
+                    'text-muted-foreground hover:bg-popover hover:text-foreground focus-visible:focus-ring flex h-9 items-center justify-center gap-2 rounded-xl border border-dashed text-sm outline-hidden transition-colors duration-150',
                     viewOnly && 'opacity-50'
                   )}
                 />

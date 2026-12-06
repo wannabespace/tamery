@@ -1,5 +1,4 @@
 import { partialMatchKey, useIsFetching } from '@tanstack/react-query'
-import { useState } from 'react'
 
 import { useConnectionContext } from '~/core/connection/route'
 import { structureQueryKey } from '~/core/queries/indexes/list'
@@ -8,7 +7,6 @@ import { resourceColumnsQueryKey } from '~/core/queries/tables/columns'
 import { resourceTablesAndSchemasQueryOptions } from '~/core/queries/tables/list'
 import { resourceTriggersQueryOptions } from '~/core/queries/triggers/list'
 import { TabRefreshButton } from '~/core/tabs/refresh-button'
-import { useRefreshHotkey } from '~/hooks/use-refresh-hotkey'
 import { queryClient } from '~/lib/query-client'
 
 export const VisualizerRefresh = () => {
@@ -36,12 +34,9 @@ export const VisualizerRefresh = () => {
       predicate: (query) =>
         keys.some((key) => partialMatchKey(query.queryKey, key)),
     }) > 0
-  const [isUserRefreshing, setIsUserRefreshing] = useState(false)
 
-  const handleRefresh = () => {
-    setIsUserRefreshing(true)
-
-    return Promise.all([
+  const refresh = () =>
+    Promise.all([
       ...keys.map((queryKey) => queryClient.invalidateQueries({ queryKey })),
       queryClient.invalidateQueries({
         predicate: ({ queryKey }) =>
@@ -50,16 +45,13 @@ export const VisualizerRefresh = () => {
             connectionResource.id,
           ]) && queryKey.includes('total'),
       }),
-    ]).finally(() => setIsUserRefreshing(false))
-  }
-
-  useRefreshHotkey(handleRefresh, isFetching)
+    ])
 
   return (
     <TabRefreshButton
+      isFetching={isFetching}
       label="Refresh diagram"
-      refreshing={isUserRefreshing}
-      onRefresh={handleRefresh}
+      refresh={refresh}
     />
   )
 }
