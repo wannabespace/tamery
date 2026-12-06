@@ -1,0 +1,1 @@
+UPDATE "ai_providers" SET "family" = 'Claude' WHERE "family" = 'Anthropic';
