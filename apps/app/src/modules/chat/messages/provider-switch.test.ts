@@ -59,8 +59,8 @@ test('a fallback names the provider that took over and why each before it failed
           { ...claudeCode, status: 'limited' },
           { id: 'codex', kind: 'agent', name: 'Codex', status: 'invalid' },
           {
-            id: 'anthropic',
-            kind: 'anthropic',
+            id: 'claude',
+            kind: 'claude',
             name: 'Claude',
             status: 'invalid',
           },

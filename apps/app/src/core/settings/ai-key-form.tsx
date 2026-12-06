@@ -1,11 +1,7 @@
 import { Alert02Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import type { AiKeyProvider } from '@tamery/shared/ai/provider'
-import {
-  AI_KEY_PROVIDERS,
-  CUSTOM_ENDPOINT,
-  makerName,
-} from '@tamery/shared/ai/provider'
+import { AI_KEY_PROVIDERS, CUSTOM_ENDPOINT } from '@tamery/shared/ai/provider'
 import { Alert, AlertDescription } from '@tamery/ui/components/alert'
 import { Button } from '@tamery/ui/components/button'
 import { LoadingContent } from '@tamery/ui/components/custom/loading-content'
@@ -55,7 +51,7 @@ export const AiKeyForm = ({
   replaces: boolean
 }) => {
   const isEndpoint = kind === 'endpoint'
-  const name = isEndpoint ? CUSTOM_ENDPOINT : makerName(AI_KEY_PROVIDERS[kind])
+  const name = isEndpoint ? CUSTOM_ENDPOINT : AI_KEY_PROVIDERS[kind]
   const { error, isPending, mutate } = useMutation({
     ...rpc.AddAiProvider.mutationOptions(),
     meta: { event: 'ai_provider_added', properties: { kind }, silent: true },

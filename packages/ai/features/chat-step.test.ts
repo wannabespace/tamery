@@ -239,7 +239,7 @@ const provider = (row: string, kind: ChatProvider['kind']): ChatProvider => ({
   key:
     kind === 'tamery'
       ? 'tamery'
-      : { key: row, provider: kind as 'anthropic' | 'openrouter' },
+      : { key: row, provider: kind as 'claude' | 'openrouter' },
   kind,
   name: row,
   status: null,
@@ -345,14 +345,14 @@ describe('fallback', () => {
 
   test('a provider failing after its first word keeps its partial answer and error, never another provider', async () => {
     behaviors.clear()
-    behaviors.set('anthropic', 'fails-after-text')
+    behaviors.set('claude', 'fails-after-text')
 
     const result = await answer([
-      candidate('anthropic', 'anthropic'),
+      candidate('claude', 'claude'),
       candidate('tamery', 'tamery'),
     ])
 
-    expect(result.called).toEqual(['anthropic'])
+    expect(result.called).toEqual(['claude'])
     expect([...new Set(result.interruptions)]).toEqual([true])
     expect(result.chunks).toContainEqual(
       expect.objectContaining({ delta: 'Half', type: 'text-delta' })
@@ -364,11 +364,11 @@ describe('fallback', () => {
 
   test('every provider failing before a word reports no answer, never a cut-off one, and names them before the error', async () => {
     behaviors.clear()
-    behaviors.set('anthropic', 'fails-first')
+    behaviors.set('claude', 'fails-first')
     behaviors.set('tamery', 'fails-first')
 
     const result = await answer([
-      candidate('anthropic', 'anthropic'),
+      candidate('claude', 'claude'),
       candidate('tamery', 'tamery'),
     ])
 
@@ -467,12 +467,12 @@ describe('fallback', () => {
 
   test('a fallback the payer does not admit, such as Tamery without a free slot, is skipped for the next', async () => {
     behaviors.clear()
-    behaviors.set('anthropic', 'fails-first')
+    behaviors.set('claude', 'fails-first')
     const admitted: string[] = []
 
     const result = await answer(
       [
-        candidate('anthropic', 'anthropic'),
+        candidate('claude', 'claude'),
         candidate('tamery', 'tamery'),
         candidate('own-openrouter'),
       ],
@@ -483,16 +483,16 @@ describe('fallback', () => {
     )
 
     expect(admitted).toEqual(['tamery', 'own-openrouter'])
-    expect(result.called).toEqual(['anthropic', 'own-openrouter'])
+    expect(result.called).toEqual(['claude', 'own-openrouter'])
     expect(result.message?.metadata?.provider?.id).toBe('own-openrouter')
   })
 
   test('each attempt runs at its own effort', async () => {
     behaviors.clear()
-    behaviors.set('anthropic', 'fails-first')
+    behaviors.set('claude', 'fails-first')
 
     await answer([
-      candidate('anthropic', 'anthropic', 'high'),
+      candidate('claude', 'claude', 'high'),
       candidate('own-openrouter', 'openrouter', 'low'),
     ])
 
@@ -503,14 +503,14 @@ describe('fallback', () => {
     const endpoint = { ...candidate('endpoint'), model: null }
 
     expect(
-      getCandidatesContext([candidate('anthropic', 'anthropic'), endpoint])
+      getCandidatesContext([candidate('claude', 'claude'), endpoint])
     ).toBe(chatModelVariations('anthropic/claude-sonnet-5.5').context)
     expect(getCandidatesContext([endpoint])).toBe(ENDPOINT_CONTEXT)
   })
 
   test('an endpoint gets no effort and only the history its window holds', async () => {
     behaviors.clear()
-    behaviors.set('anthropic', 'fails-first')
+    behaviors.set('claude', 'fails-first')
     const old: AppUIMessage = {
       id: 'm0',
       parts: [{ text: 'x'.repeat(ENDPOINT_CONTEXT * 5), type: 'text' }],
@@ -519,7 +519,7 @@ describe('fallback', () => {
 
     await answer(
       [
-        candidate('anthropic', 'anthropic'),
+        candidate('claude', 'claude'),
         { ...candidate('endpoint'), model: null },
       ],
       undefined,

@@ -88,7 +88,7 @@ test('a failed difficulty rating logs the provider error and falls back to the s
 })
 
 test('a series answers with its current version on the providers running its maker only', async () => {
-  const claude = chatModels.find(({ provider }) => provider === 'Anthropic')
+  const claude = chatModels.find(({ provider }) => provider === 'Claude')
   const gpt = chatModels.find(({ provider }) => provider === 'OpenAI')
 
   expect(

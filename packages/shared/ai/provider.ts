@@ -1,17 +1,14 @@
 import { objectEntries } from '../utils'
 
 export const AI_KEY_PROVIDERS = {
-  anthropic: 'Anthropic',
+  claude: 'Claude',
   google: 'Google',
   openai: 'OpenAI',
   openrouter: 'OpenRouter',
+  xai: 'xAI',
 } as const
 
 export type AiKeyProvider = keyof typeof AI_KEY_PROVIDERS
-
-// WARN(contract): Rows, agent families, model makers and older clients keep `anthropic`/`Anthropic`; Claude is only the name shown.
-export const makerName = (maker: string) =>
-  maker === 'Anthropic' ? 'Claude' : maker
 
 export const isAiKeyProvider = (kind: string): kind is AiKeyProvider =>
   kind in AI_KEY_PROVIDERS
@@ -41,7 +38,7 @@ export const MAX_AI_PROVIDERS = 100
 
 /** WARN(contract): The model maker of a known ACP adapter, by its exact program or package name; an unknown agent serves Auto only. */
 const AGENT_FAMILIES = {
-  Anthropic: ['claude-agent-acp', 'claude-code-acp'],
+  Claude: ['claude-agent-acp', 'claude-code-acp'],
   Google: ['gemini', 'gemini-cli'],
   OpenAI: ['codex-acp'],
   xAI: ['grok'],
@@ -67,7 +64,7 @@ const LAUNCHERS = new Set([
 export const AGENT_PRESETS = [
   {
     command: 'npx @agentclientprotocol/claude-agent-acp@0.113.0',
-    family: 'Anthropic',
+    family: 'Claude',
     id: 'claude-code',
     name: 'Claude Code',
   },

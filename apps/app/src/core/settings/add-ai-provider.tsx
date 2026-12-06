@@ -13,7 +13,6 @@ import {
   AGENT_PRESETS,
   AI_KEY_PROVIDERS,
   CUSTOM_ENDPOINT,
-  makerName,
 } from '@tamery/shared/ai/provider'
 import { matchesSearch, objectEntries } from '@tamery/shared/utils'
 import {
@@ -61,14 +60,15 @@ interface ProviderChoice {
 const GROUPS = ['Coding agent', 'API key', 'Other'] as const
 
 const KEY_KEYWORDS: Record<AiKeyProvider, string> = {
-  anthropic: 'Anthropic',
+  claude: 'Anthropic',
   google: 'Gemini',
   openai: 'GPT',
   openrouter: 'Claude GPT Gemini Grok',
+  xai: 'Grok',
 }
 
 const AGENT_KEYWORDS: Record<AgentFamily, string> = {
-  Anthropic: 'ACP subscription Anthropic Claude Pro Max',
+  Claude: 'ACP subscription Anthropic Claude Pro Max',
   Google: 'ACP subscription Gemini Google AI Pro',
   OpenAI: 'ACP subscription ChatGPT Plus Pro',
   xAI: 'ACP subscription SuperGrok X Premium',
@@ -82,12 +82,12 @@ export const providerChoices = (
   return [
     ...objectEntries(AI_KEY_PROVIDERS)
       .filter(([kind]) => !isAdded(kind))
-      .map(([kind, maker]) => ({
+      .map(([kind, name]) => ({
         choice: { kind },
         group: 'API key' as const,
-        icon: <AiProviderIcon provider={maker} />,
+        icon: <AiProviderIcon provider={name} />,
         keywords: KEY_KEYWORDS[kind],
-        name: makerName(maker),
+        name,
       })),
     ...(window.electron
       ? [

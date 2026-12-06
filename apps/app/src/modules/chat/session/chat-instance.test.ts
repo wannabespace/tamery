@@ -21,7 +21,7 @@ mock.module('../stores', () => ({
 const agentRow = {
   agentId: 'claude',
   enabled: true,
-  family: 'Anthropic',
+  family: 'Claude',
   id: 'agent-row',
   kind: 'agent',
   name: 'Claude Code',
@@ -39,7 +39,7 @@ const tameryRow = {
 let providers: unknown[] = []
 let agents: unknown[] = []
 const models = [
-  { provider: 'Anthropic', series: 'anthropic/claude-sonnet' },
+  { provider: 'Claude', series: 'anthropic/claude-sonnet' },
   { provider: 'OpenAI', series: 'openai/gpt-sol' },
 ]
 mock.module('~/core/user/ai-providers', () => ({

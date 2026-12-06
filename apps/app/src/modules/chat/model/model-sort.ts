@@ -1,5 +1,4 @@
 import type { ChatModelTier } from '@tamery/ai/models/settings'
-import { makerName } from '@tamery/shared/ai/provider'
 
 import type { ChatModelSort } from '../stores'
 
@@ -47,7 +46,7 @@ export const modelGroups = <Model extends SortableModel>(
         },
         ...[...new Set(priced.map((model) => model.provider))].map(
           (provider) => ({
-            heading: makerName(provider),
+            heading: provider,
             key: provider,
             list: priced.filter((model) => model.provider === provider),
             provider,

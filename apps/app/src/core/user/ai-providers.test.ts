@@ -52,10 +52,10 @@ test('an agent answers only in the desktop app on its own computer', () => {
   expect(getChatWriters([agent], ['claude'])).toEqual([agent])
 })
 
-const claude = { provider: 'Anthropic' }
+const claude = { provider: 'Claude' }
 const claudeCode = row({
   agentId: 'claude',
-  family: 'Anthropic',
+  family: 'Claude',
   id: 'claude-code',
   kind: 'agent',
   name: 'Claude Code',
@@ -80,7 +80,7 @@ test('a model with fewer than two providers offers no choice', () => {
 })
 
 test('every provider that can answer the model is a choice, in the user order, failed keys included', () => {
-  const key = row({ id: 'key', kind: 'anthropic', status: 'limited' })
+  const key = row({ id: 'key', kind: 'claude', status: 'limited' })
   const credits = { ...tamery(null), id: 'credits' }
   expect(getProviderChoices([key, credits], claude, null, undefined)).toEqual([
     key,
@@ -100,7 +100,7 @@ test('every provider that can answer the model is a choice, in the user order, f
 })
 
 test('a pin stays a choice while it is the only provider, off or out of credits', () => {
-  const key = row({ id: 'key', kind: 'anthropic' })
+  const key = row({ id: 'key', kind: 'claude' })
   expect(getProviderChoices([key], claude, null, key)).toEqual([key])
   const off = row({ enabled: false, id: 'off', kind: 'openrouter' })
   expect(getProviderChoices([key, off], claude, null, off)).toEqual([key, off])

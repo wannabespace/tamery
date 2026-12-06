@@ -8,7 +8,6 @@ import type {
 import {
   AI_KEY_PROVIDERS,
   CUSTOM_ENDPOINT,
-  makerName,
   MAX_AI_PROVIDERS,
   TAMERY_CREDITS,
 } from '@tamery/shared/ai/provider'
@@ -108,7 +107,7 @@ const getChatProvider = (row: AiProviderRow): ChatProvider | null => {
     id,
     key: { key: row.key, provider: row.kind },
     kind: row.kind,
-    name: makerName(AI_KEY_PROVIDERS[row.kind]),
+    name: AI_KEY_PROVIDERS[row.kind],
     status,
   }
 }

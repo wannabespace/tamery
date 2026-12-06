@@ -104,7 +104,7 @@ const inputFor = (kind: string) =>
     messages: [],
     onFinish: () => {},
   }) as never
-const input = inputFor('anthropic')
+const input = inputFor('claude')
 
 beforeEach(() => {
   store.clear()
