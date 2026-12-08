@@ -3,7 +3,7 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import { drizzleAdapter } from '@better-auth/drizzle-adapter/relations-v2'
 import { getAuthenticatorName, passkey } from '@better-auth/passkey'
 import { NodeRedis } from '@effect/platform-node'
-import { compactAt } from '@tamery/ai/models'
+import { compactPercent } from '@tamery/ai/models'
 import { db as promiseDb } from '@tamery/db'
 import { users } from '@tamery/db/schema'
 import * as schema from '@tamery/db/schema'
@@ -750,11 +750,11 @@ export const auth = betterAuth({
   ],
   user: {
     additionalFields: {
-      chatCompactAt: {
+      chatCompactPercent: {
         required: false,
         type: 'number',
         validator: {
-          input: Schema.toStandardSchemaV1(Schema.NullOr(compactAt)),
+          input: Schema.toStandardSchemaV1(Schema.NullOr(compactPercent)),
         },
       },
       desktopVersion: {

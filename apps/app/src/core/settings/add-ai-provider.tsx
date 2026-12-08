@@ -1,8 +1,4 @@
-import {
-  AiNetworkIcon,
-  ApiIcon,
-  Refresh01Icon,
-} from '@hugeicons/core-free-icons'
+import { AiNetworkIcon, ApiIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import type {
   AgentFamily,
@@ -24,22 +20,19 @@ import {
   CommandList,
   CommandShortcut,
 } from '@tamery/ui/components/command'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@tamery/ui/components/dialog'
+import { Dialog, DialogContent } from '@tamery/ui/components/dialog'
 import { AiProviderIcon } from '@tamery/ui/components/icons/ai-provider-icon'
+import {
+  createPopoverHandle,
+  Popover,
+  PopoverContent,
+} from '@tamery/ui/components/popover'
 import { Spinner } from '@tamery/ui/components/spinner'
-import { useMutation, useQuery } from '@tanstack/react-query'
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
+import { usePopupValue } from '@tamery/ui/hooks/use-popup-value'
+import { useQuery } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { useState } from 'react'
 
-import { queryClient } from '~/core/api/query-client'
-import type { AiProvider } from '~/core/user/ai-providers'
 import { AddAgentForm } from '~/modules/chat/agent/add-agent-form'
 import { AddPresetStep } from '~/modules/chat/agent/add-preset-step'
 import { unavailablePresetsQuery } from '~/modules/chat/agent/agents'
@@ -53,6 +46,7 @@ interface ProviderChoice {
   choice: Choice
   group: (typeof GROUPS)[number]
   icon: ReactNode
+  isAdded?: boolean
   keywords: string
   name: string
 }
@@ -75,60 +69,47 @@ const AGENT_KEYWORDS: Record<AgentFamily, string> = {
 }
 
 export const providerChoices = (
-  providers: readonly AiProvider[]
-): ProviderChoice[] => {
-  const isAdded = (kind: string) =>
-    providers.some((provider) => provider.kind === kind)
-  return [
-    ...objectEntries(AI_KEY_PROVIDERS)
-      .filter(([kind]) => !isAdded(kind))
-      .map(([kind, name]) => ({
-        choice: { kind },
-        group: 'API key' as const,
-        icon: <AiProviderIcon provider={name} />,
-        keywords: KEY_KEYWORDS[kind],
-        name,
-      })),
-    ...(window.electron
-      ? [
-          ...AGENT_PRESETS.map((preset) => ({
-            choice: { kind: 'agent' as const, preset },
-            group: 'Coding agent' as const,
-            icon: <AiProviderIcon provider={preset.family} />,
-            keywords: AGENT_KEYWORDS[preset.family],
-            name: preset.name,
-          })),
-          {
-            choice: { kind: 'agent' as const },
-            group: 'Coding agent' as const,
-            icon: <HugeiconsIcon icon={AiNetworkIcon} strokeWidth={2} />,
-            keywords: 'ACP command',
-            name: 'Custom agent',
-          },
-        ]
-      : []),
-    ...(isAdded('endpoint')
-      ? []
-      : [
-          {
-            choice: { kind: 'endpoint' as const },
-            group: 'Other' as const,
-            icon: <HugeiconsIcon icon={ApiIcon} strokeWidth={2} />,
-            keywords: 'OpenAI-compatible',
-            name: CUSTOM_ENDPOINT,
-          },
-        ]),
-  ]
-}
+  agents: readonly { args: string[]; command: string }[]
+): ProviderChoice[] => [
+  ...objectEntries(AI_KEY_PROVIDERS).map(([kind, name]) => ({
+    choice: { kind },
+    group: 'API key' as const,
+    icon: <AiProviderIcon provider={name} />,
+    keywords: KEY_KEYWORDS[kind],
+    name,
+  })),
+  ...(window.electron
+    ? [
+        ...AGENT_PRESETS.map((preset) => ({
+          choice: { kind: 'agent' as const, preset },
+          group: 'Coding agent' as const,
+          icon: <AiProviderIcon provider={preset.family} />,
+          isAdded: agents.some(
+            ({ args, command }) =>
+              [command, ...args].join(' ') === preset.command
+          ),
+          keywords: AGENT_KEYWORDS[preset.family],
+          name: preset.name,
+        })),
+        {
+          choice: { kind: 'agent' as const },
+          group: 'Coding agent' as const,
+          icon: <HugeiconsIcon icon={AiNetworkIcon} strokeWidth={2} />,
+          keywords: 'ACP command',
+          name: 'Custom agent',
+        },
+      ]
+    : []),
+  {
+    choice: { kind: 'endpoint' as const },
+    group: 'Other' as const,
+    icon: <HugeiconsIcon icon={ApiIcon} strokeWidth={2} />,
+    keywords: 'OpenAI-compatible',
+    name: CUSTOM_ENDPOINT,
+  },
+]
 
-const CHECK_AGAIN = 'Check again'
-
-const SLIDE_OFFSET = 12
-const slide = {
-  center: { opacity: 1, x: 0 },
-  enter: (direction: number) => ({ opacity: 0, x: direction * SLIDE_OFFSET }),
-  exit: { opacity: 0, transition: { duration: 0 } },
-}
+export const ADD_PROVIDER_TRIGGER = 'add-provider'
 
 // WARN(engine): cmdk points aria-activedescendant and scrolls a step behind a controlled value, and rewrites it after commit, so the row re-points it next frame.
 const showRow = (row: HTMLElement | null) => {
@@ -149,204 +130,147 @@ const showRow = (row: HTMLElement | null) => {
   }
 }
 
-export const AddProviderDialog = ({
+export const addProviderMenu = createPopoverHandle()
+
+export const AddProviderMenu = ({
   choices: all,
+  defaultOpen,
   finalFocus,
   onClose,
-  open,
 }: {
   choices: ProviderChoice[]
+  defaultOpen: boolean
   finalFocus: () => HTMLElement | null | undefined
   onClose: () => void
-  open: boolean
 }) => {
   const [choice, setChoice] = useState<Choice | null>(null)
+  const { shown, ...popup } = usePopupValue(choice)
+  const [isOpen, setIsOpen] = useState(defaultOpen)
   const [search, setSearch] = useState('')
   const [highlighted, setHighlighted] = useState('')
-  const reduceMotion = useReducedMotion()
   const { data: unavailable = {}, isPending } = useQuery({
     ...unavailablePresetsQuery,
-    enabled: open && !!window.electron,
-  })
-  const recheck = useMutation({
-    meta: { event: 'ai_agents_rechecked' },
-    mutationFn: async () =>
-      queryClient.setQueryData(
-        unavailablePresetsQuery.queryKey,
-        (await window.electron?.acp.detect(true)) ?? {}
-      ),
-    mutationKey: ['electron', 'acp-detect'],
+    enabled: isOpen && !!window.electron,
   })
   const choices = all.filter((item) =>
     matchesSearch(search, item.name, item.group, item.keywords)
   )
-  const canRecheck = Object.keys(unavailable).length > 0
-  const isDisabled = ({ choice: item }: ProviderChoice) =>
-    item.kind === 'agent' &&
-    !!item.preset &&
-    (isPending || !!unavailable[item.preset.id])
-  const rows = GROUPS.flatMap((group) => [
-    ...choices
+  const isDisabled = ({ choice: item, isAdded }: ProviderChoice) =>
+    !!isAdded ||
+    (item.kind === 'agent' &&
+      !!item.preset &&
+      (isPending || !!unavailable[item.preset.id]))
+  const rows = GROUPS.flatMap((group) =>
+    choices
       .filter((item) => item.group === group && !isDisabled(item))
-      .map(({ name }) => name),
-    ...(group === 'Coding agent' && canRecheck && !recheck.isPending
-      ? [CHECK_AGAIN]
-      : []),
-  ])
+      .map(({ name }) => name)
+  )
   const value = rows.includes(highlighted) ? highlighted : (rows[0] ?? '')
   const rowRef = (name: string) => (name === value ? showRow : undefined)
+  const close = () => setChoice(null)
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next, details) => {
-        if (next) {
-          return
-        }
-        if (details.reason === 'escape-key' && (choice || search)) {
-          details.cancel()
-          if (choice) {
-            setChoice(null)
-          } else {
+    <>
+      <Popover
+        handle={addProviderMenu}
+        defaultOpen={defaultOpen}
+        defaultTriggerId={defaultOpen ? ADD_PROVIDER_TRIGGER : undefined}
+        onOpenChange={(next, details) => {
+          if (!next && details.reason === 'escape-key' && search) {
+            details.cancel()
             setSearch('')
+            return
           }
-          return
-        }
-        onClose()
-      }}
-      onOpenChangeComplete={(next) => {
-        if (!next) {
-          setChoice(null)
-          setSearch('')
-        }
-      }}
-    >
-      <DialogContent
-        finalFocus={finalFocus}
-        className="flex max-h-[calc(100svh-2rem)] flex-col"
+          setIsOpen(next)
+          if (!next) {
+            onClose()
+          }
+        }}
+        onOpenChangeComplete={(next) => !next && setSearch('')}
       >
-        <AnimatePresence
-          initial={false}
-          mode="popLayout"
-          custom={choice ? 1 : -1}
+        <PopoverContent
+          side="left"
+          align="start"
+          padding="none"
+          finalFocus={!choice}
         >
-          <motion.div
-            key={choice ? 'form' : 'list'}
-            custom={choice ? 1 : -1}
-            variants={slide}
-            initial="enter"
-            animate="center"
-            exit="exit"
-            transition={{
-              duration: reduceMotion ? 0 : 0.16,
-              ease: [0.32, 0.72, 0, 1],
-            }}
-            className="flex min-h-0 flex-col gap-4"
+          <Command
+            loop
+            label="Providers"
+            shouldFilter={false}
+            value={value}
+            onValueChange={setHighlighted}
           >
-            {choice?.kind === 'agent' &&
-              (choice.preset ? (
-                <AddPresetStep preset={choice.preset} onAdded={onClose} />
-              ) : (
-                <AddAgentForm onAdded={onClose} />
-              ))}
-            {choice && choice.kind !== 'agent' && (
-              <AiKeyForm
-                kind={choice.kind}
-                replaces={false}
-                onSaved={onClose}
-              />
-            )}
-            {!choice && (
-              <>
-                <DialogHeader>
-                  <DialogTitle>Add a provider</DialogTitle>
-                  <DialogDescription>
-                    The chat tries your providers from the top.
-                    {window.electron &&
-                      ' A coding agent answers on your own Claude, ChatGPT, Gemini or Grok plan.'}
-                  </DialogDescription>
-                </DialogHeader>
-                <Command
-                  loop
-                  label="Providers"
-                  shouldFilter={false}
-                  variant="dialog"
-                  value={value}
-                  onValueChange={setHighlighted}
-                >
-                  <CommandInput
-                    autoFocus
-                    variant="dialog"
-                    placeholder="Search providers"
-                    value={search}
-                    onValueChange={setSearch}
-                  />
-                  <CommandList className="h-112 max-h-none">
-                    <CommandEmpty>No providers found</CommandEmpty>
-                    {GROUPS.map((group) => {
-                      const items = choices.filter(
-                        (item) => item.group === group
-                      )
-                      return (
-                        items.length > 0 && (
-                          <CommandGroup key={group} heading={group}>
-                            {items.map((item) => {
-                              const preset =
-                                item.choice.kind === 'agent'
-                                  ? item.choice.preset
-                                  : undefined
-                              const reason = preset && unavailable[preset.id]
-                              return (
-                                <CommandItem
-                                  key={item.name}
-                                  ref={rowRef(item.name)}
-                                  value={item.name}
-                                  disabled={isDisabled(item)}
-                                  onSelect={() => setChoice(item.choice)}
-                                >
-                                  {item.icon}
-                                  <span className="min-w-0 truncate">
-                                    {item.name}
-                                  </span>
-                                  {preset && isPending && (
-                                    <Spinner className="ml-auto" />
-                                  )}
-                                  {reason && (
-                                    <CommandShortcut className="truncate">
-                                      {reason}
-                                    </CommandShortcut>
-                                  )}
-                                </CommandItem>
-                              )
-                            })}
-                            {group === 'Coding agent' && canRecheck && (
-                              <CommandItem
-                                ref={rowRef(CHECK_AGAIN)}
-                                value={CHECK_AGAIN}
-                                disabled={recheck.isPending}
-                                onSelect={() => recheck.mutate()}
-                              >
-                                <HugeiconsIcon
-                                  icon={Refresh01Icon}
-                                  strokeWidth={2}
-                                />
-                                {CHECK_AGAIN}
-                                {recheck.isPending && (
-                                  <Spinner className="ml-auto" />
-                                )}
-                              </CommandItem>
+            <CommandInput
+              autoFocus
+              placeholder="Search providers"
+              value={search}
+              onValueChange={setSearch}
+            />
+            <CommandList className="max-h-112">
+              <CommandEmpty>No providers found</CommandEmpty>
+              {GROUPS.map((group) => {
+                const items = choices.filter((item) => item.group === group)
+                return (
+                  items.length > 0 && (
+                    <CommandGroup key={group} heading={group}>
+                      {items.map((item) => {
+                        const preset =
+                          item.choice.kind === 'agent'
+                            ? item.choice.preset
+                            : undefined
+                        const reason = item.isAdded
+                          ? 'Added'
+                          : preset && unavailable[preset.id]
+                        return (
+                          <CommandItem
+                            key={item.name}
+                            ref={rowRef(item.name)}
+                            value={item.name}
+                            disabled={isDisabled(item)}
+                            onSelect={() => {
+                              setChoice(item.choice)
+                              addProviderMenu.close()
+                            }}
+                          >
+                            {item.icon}
+                            <span className="min-w-0 truncate">
+                              {item.name}
+                            </span>
+                            {preset && isPending && !item.isAdded && (
+                              <Spinner className="ml-auto" />
                             )}
-                          </CommandGroup>
+                            {reason && (
+                              <CommandShortcut className="truncate">
+                                {reason}
+                              </CommandShortcut>
+                            )}
+                          </CommandItem>
                         )
-                      )
-                    })}
-                  </CommandList>
-                </Command>
-              </>
+                      })}
+                    </CommandGroup>
+                  )
+                )
+              })}
+            </CommandList>
+          </Command>
+        </PopoverContent>
+      </Popover>
+      <Dialog {...popup} onOpenChange={(next) => !next && close()}>
+        {shown && (
+          <DialogContent finalFocus={finalFocus}>
+            {shown.kind === 'agent' &&
+              (shown.preset ? (
+                <AddPresetStep preset={shown.preset} onAdded={close} />
+              ) : (
+                <AddAgentForm onAdded={close} />
+              ))}
+            {shown.kind !== 'agent' && (
+              <AiKeyForm kind={shown.kind} onSaved={close} />
             )}
-          </motion.div>
-        </AnimatePresence>
-      </DialogContent>
-    </Dialog>
+          </DialogContent>
+        )}
+      </Dialog>
+    </>
   )
 }

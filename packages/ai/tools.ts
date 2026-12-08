@@ -14,7 +14,7 @@ import { Effect, Schema } from 'effect'
 
 import { asDatabaseData, toAiSchema } from './ai-schema'
 import { chatLinkTools } from './chat-link-tools'
-import { SCHEMA_NOTE_LIMIT } from './schema-notes'
+import { AI_MEMORY_LIMIT } from './memory'
 
 const target = Schema.Struct({
   connectionId: Schema.String.annotate({
@@ -227,25 +227,6 @@ export const chatTools = {
     ),
     outputSchema: toAiSchema(opened),
   }),
-  propose_note: tool({
-    description:
-      'Save a note about the database: a fact its schema does not say, learned from the data or the user, e.g. "amounts are in cents" or "status 3 means refunded". It is about the whole database (schema and table null), a table (column null) or one column. It is saved at once and every later AI prompt about the database reads it; the user can edit or delete it in Settings. Never note what the schema already says or what is already noted.',
-    inputSchema: toAiSchema(
-      Schema.Struct({
-        ...target.fields,
-        column: Schema.NullOr(Schema.String),
-        note: Schema.String.check(Schema.isMaxLength(SCHEMA_NOTE_LIMIT)),
-        schema: Schema.NullOr(Schema.String),
-        table: Schema.NullOr(Schema.String),
-      })
-    ),
-    outputSchema: toAiSchema(
-      Schema.Struct({
-        note: Schema.NullOr(Schema.String),
-        saved: Schema.Boolean,
-      })
-    ),
-  }),
   query: tool({
     description: `Run one read-only SQL statement in the connection's own dialect; statements that write are rejected. ${MCP_RESULT_LIMITS} The user sees the rows as a table under your call, so never repeat them in your answer.`,
     inputSchema: toAiSchema(statementInput),
@@ -267,6 +248,15 @@ export const chatTools = {
     ),
     outputSchema: toAiSchema(Schema.Unknown),
     toModelOutput: asDatabaseData,
+  }),
+  update_memory: tool({
+    description: `Replace your memory of this user with a new full text of at most ${AI_MEMORY_LIMIT} characters; every later chat of theirs reads it. Each call rewrites all of it: start from the MEMORY section, merge what you learned into it, and drop what is stale, wrong, duplicated or already in a schema, so it stays short. Keep one fact per line, naming its connection and table where it has one. Never put rows, secrets or personal data in it.`,
+    inputSchema: toAiSchema(
+      Schema.Struct({
+        memory: Schema.String.check(Schema.isMaxLength(AI_MEMORY_LIMIT)),
+      })
+    ),
+    outputSchema: toAiSchema(Schema.Struct({ saved: Schema.Boolean })),
   }),
   web_search: tool({
     description:

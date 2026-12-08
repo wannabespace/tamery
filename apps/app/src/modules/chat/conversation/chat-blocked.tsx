@@ -212,7 +212,7 @@ const ChatProvidersFailing = ({ providers }: { providers: AiProvider[] }) => (
       <AlertDescription>
         {providers.map((provider) => (
           <span key={provider.id} className="block">
-            <span data-mask={provider.kind === 'agent' ? true : undefined}>
+            <span data-mask={provider.name ? true : undefined}>
               {getProviderName(provider)}
             </span>
             : {getStatusText(provider)}

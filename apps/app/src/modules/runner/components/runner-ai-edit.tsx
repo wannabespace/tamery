@@ -12,7 +12,6 @@ import { toast } from 'sonner'
 import { posthog } from '~/core/analytics/posthog'
 import { ApiClient } from '~/core/api/api'
 import { runtime } from '~/core/runtime/runtime'
-import { schemaNotes } from '~/core/schema-notes/notes'
 
 import { AiEditZone } from './runner-ai-edit-zone'
 import type { Phase } from './runner-ai-edit-zone'
@@ -20,11 +19,9 @@ import type { Phase } from './runner-ai-edit-zone'
 const CARD_HEIGHT = 32
 const SHADOW_ROOM = 12
 export const useAiEdit = ({
-  connectionResourceId,
   connectionType,
   editorRef,
 }: {
-  connectionResourceId: string
   connectionType: ConnectionType
   editorRef: RefObject<monacoEditor.IStandaloneCodeEditor | null>
 }) => {
@@ -172,9 +169,6 @@ export const useAiEdit = ({
         catch: toError,
         try: () => catalogSummaryFor(model, original),
       }).pipe(
-        Effect.andThen((summary) =>
-          schemaNotes.inContext(summary, connectionResourceId)
-        ),
         Effect.andThen((context) =>
           call({
             context,

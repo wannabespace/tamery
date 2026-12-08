@@ -14,7 +14,7 @@ const SUMMARY_TOKENS = 4000
 
 const SUMMARY_REQUEST = [
   'Summarize this conversation so another agent can carry it on without the transcript.',
-  'Keep every fact it relied on: connections, tables and columns, the SQL that worked and what it returned (exact numbers and names), changes proposed, applied or declined, notes, and what the user still wants.',
+  'Keep every fact it relied on: connections, tables and columns, the SQL that worked and what it returned (exact numbers and names), changes proposed, applied or declined, and what the user still wants.',
   'Drop chatter and failed attempts unless the reason they failed matters. Write in the language of the conversation, as dense plain text.',
 ].join('\n')
 
