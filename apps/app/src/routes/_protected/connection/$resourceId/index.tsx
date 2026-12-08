@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, redirect, useRouter } from '@tanstack/react-router'
 import { useEffect } from 'react'
 
+import { ROUTE_PENDING_MS, RoutePending } from '~/components/route-pending'
 import { useObjectNames } from '~/core/catalog/names'
 import { useConnectionContext } from '~/core/connection/route'
 import { getConnectionResourceStore } from '~/core/connection/stores'
@@ -59,6 +60,8 @@ const EmptyPane = () => {
 
 export const Route = createFileRoute('/_protected/connection/$resourceId/')({
   component: EmptyPane,
+  pendingComponent: RoutePending,
+  pendingMs: ROUTE_PENDING_MS,
   beforeLoad: ({ params }) => {
     const { activeTabId, tabs } = getConnectionResourceStore(
       params.resourceId
