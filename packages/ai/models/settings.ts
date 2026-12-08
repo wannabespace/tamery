@@ -17,37 +17,31 @@ export const DEFAULT_CHAT_EFFORT: ChatEffort = 'medium'
 
 export const AUTO_MODEL = 'auto'
 
-export const COMPACT_SHARE = 0.8
+export const MIN_COMPACT_PERCENT = 10
+
+export const MAX_COMPACT_PERCENT = 80
 
 export const MIN_COMPACT_AT = 50_000
 
 export const ENDPOINT_CONTEXT = 128_000
 
-export const getCompactAt = (context: number, picked: number | null) => {
-  const limit = Math.floor(context * COMPACT_SHARE)
-  return Math.min(picked ?? limit, limit)
-}
-
-const COMPACT_AT_UNITS = { '': 1, k: 1000, m: 1_000_000 } as const
-
-export const parseCompactAt = (text: string, context?: number) => {
-  const match =
-    /^(?<digits>\d{1,3}(?:[\s,_]\d{3})+|\d+)(?<fraction>\.\d+)?\s*(?<unit>[km%]?)$/u.exec(
-      text.trim().toLowerCase()
-    )
-  if (!match?.groups) {
-    return null
-  }
-  const { digits = '', fraction = '', unit } = match.groups
-  const amount = Number(digits.replaceAll(/[\s,_]/gu, '') + fraction)
-  const scale = COMPACT_AT_UNITS[unit as keyof typeof COMPACT_AT_UNITS]
-  const tokens = Math.round(
-    unit === '%'
-      ? ((context ?? Number.NaN) * amount) / 100
-      : amount * (unit === '' && amount < 1000 ? 1000 : scale)
+export const compactPercent = Schema.toStandardSchemaV1(
+  Schema.Int.check(
+    Schema.isBetween({
+      maximum: MAX_COMPACT_PERCENT,
+      minimum: MIN_COMPACT_PERCENT,
+    })
   )
-  return Number.isSafeInteger(tokens) ? tokens : null
-}
+)
+
+export const getCompactAt = (context: number, percent: number | null) =>
+  Math.max(
+    Math.floor((context * (percent ?? MAX_COMPACT_PERCENT)) / 100),
+    MIN_COMPACT_AT
+  )
+
+export const parseCompactPercent = (text: string) =>
+  /^\d{1,3}$/u.test(text.trim()) ? Number(text) : null
 
 /** WARN(contract): One model id runs on every provider serving its maker (`AI_KEY_PROVIDERS`, an agent's `family`); OpenRouter and Tamery serve all, an endpoint only Auto. */
 export const servesModel = (

@@ -138,20 +138,12 @@ const getReadOutput = Effect.fn(function* getReadOutput(
     case 'search_schema': {
       return yield* agentDatabase.searchSchema(toolCall.input)
     }
-    case 'propose_note': {
-      const [{ resolveResource }, { schemaNotes }] = yield* Effect.promise(() =>
-        Promise.all([
-          import('~/core/agent/target'),
-          import('~/core/schema-notes/notes'),
-        ])
+    case 'update_memory': {
+      const { saveAiMemory } = yield* Effect.promise(
+        () => import('~/core/user/ai-memory')
       )
-      const { column, note, schema, table } = toolCall.input
-      const { resource } = resolveResource(toolCall.input)
-      schemaNotes.add(
-        { column, connectionResourceId: resource.id, note, schema, table },
-        'agent'
-      )
-      return { note, saved: true }
+      yield* saveAiMemory(toolCall.input.memory)
+      return { saved: true }
     }
     case 'spawn_agent': {
       const { spawnSubagent } = yield* Effect.promise(

@@ -1,33 +1,32 @@
 import { Dialog, DialogContent } from '@tamery/ui/components/dialog'
 import { usePopupValue } from '@tamery/ui/hooks/use-popup-value'
 
+import type { AiProvider } from '~/core/user/ai-providers'
+
 import type { KeyKind } from './ai-key-form'
 import { AiKeyForm } from './ai-key-form'
 
-interface Replacing {
-  baseUrl: string | null
+export interface Editing {
   kind: KeyKind
-  model: string | null
+  provider: AiProvider
 }
 
-export const ReplaceKeyDialog = ({
+export const EditAiProviderDialog = ({
+  editing,
   onClose,
-  replacing,
 }: {
+  editing: Editing | null
   onClose: () => void
-  replacing: Replacing | null
 }) => {
-  const { shown, ...popup } = usePopupValue(replacing)
+  const { shown, ...popup } = usePopupValue(editing)
 
   return (
     <Dialog {...popup} onOpenChange={(open) => !open && onClose()}>
       {shown && (
         <DialogContent>
           <AiKeyForm
-            baseUrl={shown.baseUrl}
             kind={shown.kind}
-            model={shown.model}
-            replaces
+            provider={shown.provider}
             onSaved={onClose}
           />
         </DialogContent>
