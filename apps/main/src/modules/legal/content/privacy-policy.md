@@ -66,21 +66,21 @@ Who receives it depends on who answers:
 
 ## 5. Third-Party Services
 
-| Service                        | Purpose                                              |
-| ------------------------------ | ---------------------------------------------------- |
-| OpenRouter                     | Routing AI requests to the model providers           |
-| AI model providers (see 4)     | AI-powered SQL generation and assistance             |
-| Mistral                        | Query editor completions                             |
-| Exa                            | Web search for AI features                           |
-| Apps whose MCP servers you add | Tool calls you run from the AI chat                  |
-| Stripe                         | Subscription billing and payment processing          |
-| PostHog (EU)                   | Usage analytics, error reports and session recording |
-| OneDollarStats                 | Website traffic analytics (marketing site)           |
-| Resend                         | Transactional email and our contact list             |
-| ToDesktop                      | Desktop app downloads and updates                    |
-| Google Cloud (Frankfurt)       | Hosting, database and file storage                   |
-| Cloudflare                     | Network and TLS in front of our servers              |
-| Google OAuth, GitHub OAuth     | Social login                                         |
+| Service | Purpose |
+| --- | --- |
+| OpenRouter | Routing AI requests to the model providers |
+| AI model providers (see 4) | AI-powered SQL generation and assistance |
+| Mistral | Query editor completions |
+| Exa | Web search for AI features |
+| Apps whose MCP servers you add | Tool calls you run from the AI chat |
+| Stripe | Subscription billing and payment processing |
+| PostHog (EU) | Usage analytics, error reports and session recording |
+| OneDollarStats | Website traffic analytics (marketing site) |
+| Resend | Transactional email and our contact list |
+| ToDesktop | Desktop app downloads and updates |
+| Google Cloud (Frankfurt) | Hosting, database and file storage |
+| Cloudflare | Network and TLS in front of our servers |
+| Google OAuth, GitHub OAuth | Social login |
 
 ## 6. Why We Use Your Data
 
