@@ -9,7 +9,7 @@ export const users = d.snakeCase.table('users', {
   ...baseTable,
   // WARN(contract): Read by the previous release only, so it keeps serving during rollout and rollback; never use it.
   chatCompactAt: d.integer(),
-  chatCompactPercent: d.smallint(),
+  chatCompactPercent: d.integer(),
   desktopVersion: d.text(),
   email: d.text().notNull().unique(),
   emailVerified: d.boolean().default(false).notNull(),

@@ -1067,7 +1067,7 @@
       "table": "chats"
     },
     {
-      "type": "smallint",
+      "type": "integer",
       "typeSchema": null,
       "notNull": false,
       "dimensions": 0,
@@ -3693,7 +3693,7 @@
       "table": "users"
     },
     {
-      "type": "smallint",
+      "type": "integer",
       "typeSchema": null,
       "notNull": false,
       "dimensions": 0,
