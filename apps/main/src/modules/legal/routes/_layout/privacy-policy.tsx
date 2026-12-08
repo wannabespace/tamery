@@ -8,7 +8,7 @@ import { LegalDocument } from '../../legal-document'
 const PrivacyPolicy = () => (
   <LegalDocument
     title="Privacy Policy"
-    updatedAt="December 2, 2026"
+    updatedAt="December 8, 2026"
     content={privacyPolicyContent}
   />
 )

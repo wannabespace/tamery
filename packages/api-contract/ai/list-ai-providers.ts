@@ -40,7 +40,7 @@ export const ListAiProviders = makeRpc('ListAiProviders', {
           'endpoint',
           'tamery',
         ]),
-        name: Schema.Null,
+        name: Schema.NullOr(Schema.String),
       }),
     ])
   ),

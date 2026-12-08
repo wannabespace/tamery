@@ -249,7 +249,7 @@ export const useChatSession = ({
   return {
     chatHistory: chatHistory.filter((row) => !row.parentChatId),
     chatId,
-    compactAt: chat?.compactAt ?? null,
+    compactPercent: chat?.compactPercent ?? null,
     compaction: chat?.compaction ?? null,
     decide: {
       mcp: (data: {

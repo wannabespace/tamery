@@ -819,14 +819,14 @@ test('a step that never opens the connection is not held while it is unreachable
   expect(
     await runtime.runPromise(
       toolCallClaims.claimRead('chat', {
-        input: { connectionId: LOCAL_ONLY, note: 'Amounts are in cents' },
-        toolCallId: 'note-on-local',
-        toolName: 'propose_note',
+        input: { connectionId: LOCAL_ONLY, table: 'orders' },
+        toolCallId: 'open-on-local',
+        toolName: 'open_table',
       })
     )
   ).toBe(true)
   expect(claimToolCall).toHaveBeenCalledTimes(1)
-  expect(heldToolCallsStore.get()['note-on-local']).toBeUndefined()
+  expect(heldToolCallsStore.get()['open-on-local']).toBeUndefined()
 })
 
 test('Try again runs a read this window held through its own claim', async () => {

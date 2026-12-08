@@ -16,7 +16,7 @@ import {
 } from '~/core/storage/sync'
 
 export interface Chat extends BaseTable {
-  compactAt: number | null
+  compactPercent: number | null
   compaction: ChatCompaction | null
   connectionResourceId: string
   parentChatId: string | null
@@ -48,9 +48,9 @@ export const createChatsCollection = () =>
         mutations: {
           delete: (id) =>
             Effect.andThen(ApiClient, (api) => api.RemoveChat({ id })),
-          update: (id, { compactAt, pinnedAt, title }) =>
+          update: (id, { compactPercent, pinnedAt, title }) =>
             Effect.andThen(ApiClient, (api) =>
-              api.UpdateChat({ compactAt, id, pinnedAt, title })
+              api.UpdateChat({ compactPercent, id, pinnedAt, title })
             ),
         },
         sync: (rows) => Effect.andThen(ApiClient, (api) => api.SyncChats(rows)),

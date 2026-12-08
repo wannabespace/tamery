@@ -11,7 +11,6 @@ export const ListChatModels = makeRpc('ListChatModels', {
     agentIds: Schema.Array(Uuid7).check(Schema.isMaxLength(MAX_AI_PROVIDERS)),
   },
   success: Schema.Struct({
-    maxCompactAt: Schema.Number,
     models: Schema.Array(
       Schema.Struct({
         available: Schema.Boolean,
