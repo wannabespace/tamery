@@ -71,7 +71,7 @@ export const ToolCallId = limited(200)
 
 export const ChatRow = Schema.Struct({
   ...RowFields,
-  compactAt: Schema.NullOr(Schema.Number),
+  compactPercent: Schema.NullOr(Schema.Number),
   compaction: Schema.NullOr(
     Schema.Struct({ summary: Schema.String, throughMessageId: Schema.String })
   ),

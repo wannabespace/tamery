@@ -129,7 +129,8 @@ export const streamChatHandler = ChatRpcs.toLayerHandler(
               ...owner,
               chat: {
                 ...chat,
-                compactAt: chat.compactAt ?? user.chatCompactAt ?? null,
+                compactPercent:
+                  chat.compactPercent ?? user.chatCompactPercent ?? null,
               },
               failedProviders: failed,
               localTools: input.localTools,

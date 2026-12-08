@@ -41,7 +41,7 @@ const runtime = ManagedRuntime.make(
         Layer.succeed(ChatCompaction, {} as never),
         Layer.succeed(ChatPersist, {} as never),
         Layer.succeed(ChatSession, {
-          ensureChat: () => Effect.succeed({ compactAt: null }),
+          ensureChat: () => Effect.succeed({ compactPercent: null }),
           owned: () => Effect.succeed({ connectionResourceId: 'resource' }),
         } as never),
         Layer.succeed(ChatStream, {

@@ -71,7 +71,7 @@ const make = Effect.gen(function* makeChatSession() {
 
       const findOwnedChat = db.query.chats.findFirst({
         columns: {
-          compactAt: true,
+          compactPercent: true,
           parentChatId: true,
           title: true,
         },
@@ -123,7 +123,7 @@ const make = Effect.gen(function* makeChatSession() {
         })
       }
       return {
-        compactAt: chat.compactAt,
+        compactPercent: chat.compactPercent,
         connection: chatConnection,
         isSubagent: !!chat.parentChatId,
         title: chat.title,
