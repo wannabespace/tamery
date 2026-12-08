@@ -13,7 +13,7 @@ import {
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { formatDistanceStrict } from 'date-fns'
 
-import { queryClient } from '~/lib/query-client'
+import { queryClient } from '~/core/api/query-client'
 
 import { clientLabel } from './clients'
 import { mcpClientsQuery } from './use-mcp-server'

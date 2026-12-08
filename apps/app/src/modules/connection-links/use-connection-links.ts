@@ -6,12 +6,12 @@ import { useNavigate } from '@tanstack/react-router'
 import { Effect, Redacted } from 'effect'
 import { useEffect } from 'react'
 
+import { posthog } from '~/core/analytics/posthog'
 import { getCollections } from '~/core/collections'
 import { findResource } from '~/core/connection/resources'
+import { runtime } from '~/core/runtime/runtime'
 import { checkWorkspaceEditable } from '~/core/workspace/check-editable'
 import { workspaceSelection } from '~/core/workspace/utils'
-import { posthog } from '~/lib/posthog'
-import { runtime } from '~/lib/runtime'
 
 declare module '@tanstack/react-router' {
   interface HistoryState {

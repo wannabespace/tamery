@@ -7,8 +7,8 @@ import { createRouter } from '@tanstack/react-router'
 import { setupRouterSsrQueryIntegration } from '@tanstack/react-router-ssr-query'
 
 import { RoutePending } from './components/route-pending'
-import { authClient, sessionQueryOptions } from './lib/auth'
-import { posthog } from './lib/posthog'
+import { authClient, sessionQueryOptions } from './core/auth'
+import { posthog } from './core/posthog'
 import { routeTree } from './routeTree.gen'
 import { handleError } from './utils/error'
 

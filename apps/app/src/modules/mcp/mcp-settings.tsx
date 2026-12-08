@@ -4,7 +4,7 @@ import {
   SettingsRow,
 } from '@tamery/ui/components/custom/settings-group'
 import { Switch } from '@tamery/ui/components/switch'
-import { isMac } from '@tamery/ui/lib/os'
+import { isMac } from '@tamery/ui/utils/os'
 
 import { ClientSetup } from './client-setup'
 import { ConnectedClients } from './connected-clients'

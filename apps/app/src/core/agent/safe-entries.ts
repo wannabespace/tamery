@@ -8,9 +8,9 @@ import { dialects, tokenize } from '@tamery/sql'
 import { Cause, Effect, Exit } from 'effect'
 import { sql } from 'kysely'
 
+import { posthog } from '~/core/analytics/posthog'
+import { ApiClient } from '~/core/api/api'
 import type { QueryParams } from '~/core/runtime/query'
-import { ApiClient } from '~/lib/api'
-import { posthog } from '~/lib/posthog'
 
 const WHOLE_PLACEHOLDER = /^(?<quote>['"]?)\{\{safe:[^{}]+\}\}\k<quote>$/u
 

@@ -7,6 +7,7 @@ import {
 import { openTab } from '~/core/tabs/actions'
 import { tableTabId } from '~/core/tabs/ids'
 
+import { ColumnsContext, useTableColumnsQuery } from './columns'
 import { DeleteRowsDialog } from './components/table/actions-delete'
 import {
   columnDialogRef,
@@ -18,9 +19,8 @@ import {
 } from './components/table/insert-document-dialog'
 import { Table } from './components/table/table'
 import { TableToolbar } from './components/toolbar/toolbar'
-import { ColumnsContext, useTableColumnsQuery } from './lib/columns'
-import { tablePageStore, TablePageStoreContext } from './lib/store'
-import type { TableParams } from './lib/tab'
+import { tablePageStore, TablePageStoreContext } from './store'
+import type { TableParams } from './tab'
 
 const addColumn = () => columnDialogRef.current?.add()
 const insertDocument = () => insertDocumentRef.current?.open()

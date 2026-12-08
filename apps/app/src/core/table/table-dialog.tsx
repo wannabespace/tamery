@@ -30,7 +30,7 @@ import { z } from 'zod'
 import { getCapabilities } from '~/core/catalog/capabilities'
 import { submittedName } from '~/core/catalog/engine-name'
 import { useConnectionContext } from '~/core/connection/route'
-import { whenValid } from '~/lib/form'
+import { whenValid } from '~/utils/form'
 
 interface TableTarget {
   name: string

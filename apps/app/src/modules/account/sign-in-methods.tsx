@@ -10,8 +10,8 @@ import { getRouteApi } from '@tanstack/react-router'
 import { useEffect } from 'react'
 import { toast } from 'sonner'
 
-import { authClient } from '~/lib/auth'
-import { API_QUERY_KEY } from '~/lib/query-client'
+import { API_QUERY_KEY } from '~/core/api/query-client'
+import { authClient } from '~/core/auth/auth'
 
 import { Passkeys } from './passkeys'
 import { SOCIAL_PROVIDERS, SocialRow } from './social-row'

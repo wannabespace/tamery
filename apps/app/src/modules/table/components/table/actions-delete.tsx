@@ -21,12 +21,13 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@tamery/ui/components/tooltip'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { createRef, useImperativeHandle, useRef, useState } from 'react'
 import { useSubscription } from 'seitu/react'
 import { toast } from 'sonner'
 
+import { queryClient } from '~/core/api/query-client'
 import { useObjectNames } from '~/core/catalog/names'
 import { useConnectionContext } from '~/core/connection/route'
 import { ShortcutKbd } from '~/core/keyboard/shortcut-kbd'
@@ -35,17 +36,16 @@ import { deleteRowsQuery } from '~/core/queries/rows/delete'
 import { resourceTableDataQueryKey } from '~/core/queries/rows/list'
 import { rowIdentity } from '~/core/queries/rows/shape'
 import { keyedRowsCountQuery } from '~/core/queries/rows/total'
+import { runtime } from '~/core/runtime/runtime'
 import { focusGridWhenReady } from '~/core/table/pending-grid-focus'
 import type { PrimaryKeys } from '~/core/table/session'
 import { primaryKeysKey, useTableSessionStore } from '~/core/table/session'
 import { tableTabId } from '~/core/tabs/ids'
 import { getDisplayValue } from '~/core/transformers/value-transformer'
-import { queryClient } from '~/lib/query-client'
-import { runtime } from '~/lib/runtime'
 import { plural } from '~/utils/plural'
 
-import { useTableColumnsContext } from '../../lib/columns'
-import { tickedRowCount } from '../../lib/row-selection'
+import { useTableColumnsContext } from '../../columns'
+import { tickedRowCount } from '../../row-selection'
 
 const display = (value: unknown) =>
   getDisplayValue(value, Number.MAX_SAFE_INTEGER)

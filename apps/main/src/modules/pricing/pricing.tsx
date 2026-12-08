@@ -1,14 +1,14 @@
 import { HOBBY_PLAN, PAID_PLANS, TEAM_PLAN } from '@tamery/shared/billing/plans'
 import { Button } from '@tamery/ui/components/button'
 import { Tabs, TabsList, TabsTrigger } from '@tamery/ui/components/tabs'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 
 import { Chapter } from '~/components/chapter'
 import { Reveal } from '~/components/reveal'
+import { authClient } from '~/core/auth'
 import { useSubscription } from '~/hooks/use-subscription'
-import { authClient } from '~/lib/auth'
 import { pageCardClass } from '~/utils/card'
 
 import { ContactSalesDialog } from './contact-sales-dialog'

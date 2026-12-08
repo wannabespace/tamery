@@ -21,6 +21,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 
 import { NameGlyph } from '~/components/name-glyph'
+import { posthog } from '~/core/analytics/posthog'
 import { checkOrUpgrade } from '~/core/user/permissions'
 import { useActiveWorkspace } from '~/core/workspace/hooks'
 import {
@@ -29,7 +30,6 @@ import {
 } from '~/core/workspace/invitations'
 import { workspaceSelection } from '~/core/workspace/utils'
 import { WorkspaceNameDialog } from '~/core/workspace/workspace-name-dialog'
-import { posthog } from '~/lib/posthog'
 import { useIsOnline } from '~/store'
 
 export const WorkspaceSwitcher = () => {

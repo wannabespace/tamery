@@ -7,7 +7,7 @@ import { useMutation } from '@tanstack/react-query'
 import { FetchingReason } from '~/core/connection/fetching-reason'
 import type { UnconfirmedConnectionError } from '~/core/runtime/machine/errors'
 import { machine } from '~/core/runtime/machine/machine'
-import { runtime } from '~/lib/runtime'
+import { runtime } from '~/core/runtime/runtime'
 
 export const MachineUnconfirmed = ({
   error: { connectionId, message },

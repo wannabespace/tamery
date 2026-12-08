@@ -2,10 +2,13 @@ import { persistedCollectionOptions } from '@tanstack/browser-db-sqlite-persiste
 import { createCollection } from '@tanstack/react-db'
 import { Effect, Stream } from 'effect'
 
-import { ApiClient } from '~/lib/api'
-import { persistence } from '~/lib/database'
-import type { BaseTable } from '~/lib/sync'
-import { PERSISTED_SCHEMA_VERSION, syncCollectionOptions } from '~/lib/sync'
+import { ApiClient } from '~/core/api/api'
+import { persistence } from '~/core/storage/database'
+import type { BaseTable } from '~/core/storage/sync'
+import {
+  PERSISTED_SCHEMA_VERSION,
+  syncCollectionOptions,
+} from '~/core/storage/sync'
 
 export interface Query extends BaseTable {
   connectionResourceId: string

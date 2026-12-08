@@ -13,20 +13,20 @@ import { Reorder } from 'motion/react'
 import type { MouseEvent } from 'react'
 import { useRef, useState } from 'react'
 
+import { queryClient } from '~/core/api/query-client'
+import { rpc } from '~/core/api/rpc'
 import type { AiProvider } from '~/core/user/ai-providers'
 import {
   aiProvidersQueryOptions,
   hasOwnAiProvider,
 } from '~/core/user/ai-providers'
-import { queryClient } from '~/lib/query-client'
-import { rpc } from '~/lib/rpc'
 import { agentsQuery } from '~/modules/chat/agent/agents'
 
 import { AddProviderDialog, providerChoices } from './add-ai-provider'
 import type { KeyKind } from './ai-key-form'
 import { ProviderRow } from './ai-provider-row'
+import { ReplaceKeyDialog } from './edit-ai-provider-dialog'
 import { AI_PROVIDERS_SCOPE, refreshAi } from './refresh-ai'
-import { ReplaceKeyDialog } from './replace-key-dialog'
 
 const NO_AGENTS: never[] = []
 const NO_PROVIDERS: AiProvider[] = []

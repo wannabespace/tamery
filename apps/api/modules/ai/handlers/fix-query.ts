@@ -5,7 +5,7 @@ import { CurrentSession, Payer } from '@tamery/api-contract/context'
 import { AiRequestFailed } from '@tamery/shared/errors/ai'
 import { Effect } from 'effect'
 
-import { withAbortSignal } from '~/lib/abort-signal'
+import { withAbortSignal } from '~/platform/abort-signal'
 
 import { providerFailed } from '../provider-failed'
 

@@ -1,9 +1,9 @@
 import { useState } from 'react'
 
+import { posthog } from '~/core/analytics/posthog'
 import type { DefinitionsSection } from '~/core/catalog/sections'
-import { posthog } from '~/lib/posthog'
 
-import type { DefinitionsColumn, SortValue } from '../lib/columns'
+import type { DefinitionsColumn, SortValue } from '../columns'
 
 export interface DefinitionsSort {
   descending: boolean

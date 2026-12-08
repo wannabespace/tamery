@@ -15,17 +15,19 @@ mock.module('~/core/collections', () => ({
   getCollections: () => ({}),
   useCollections: () => ({}),
 }))
-mock.module('~/lib/auth', () => ({
+mock.module('~/core/auth/auth', () => ({
   bearerToken: { get: () => account.token },
   getSessionUser: () => Promise.resolve(account),
 }))
-mock.module('~/lib/rpc', () => ({ rpc: {} }))
-mock.module('~/lib/posthog', () => ({ posthog: { capture: () => null } }))
-mock.module('~/lib/query-client', () => ({ queryClient: {} }))
+mock.module('~/core/api/rpc', () => ({ rpc: {} }))
+mock.module('~/core/analytics/posthog', () => ({
+  posthog: { capture: () => null },
+}))
+mock.module('~/core/api/query-client', () => ({ queryClient: {} }))
 const runPromise = mock((effect: Effect.Effect<unknown>) =>
   Effect.runPromise(effect)
 )
-mock.module('~/lib/runtime', () => ({ runtime: { runPromise } }))
+mock.module('~/core/runtime/runtime', () => ({ runtime: { runPromise } }))
 const pairing = {
   browserId: 'browser-a',
   machineId: '0190a1b2-0000-7000-8000-000000000001',

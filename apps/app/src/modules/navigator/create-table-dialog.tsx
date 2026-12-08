@@ -9,11 +9,11 @@ import { refreshCatalog } from '~/core/connection/refresh-after-run'
 import { useConnectionContext } from '~/core/connection/route'
 import { createTableQuery } from '~/core/queries/tables/create'
 import { resourceTablesAndSchemasQueryOptions } from '~/core/queries/tables/list'
+import { runtime } from '~/core/runtime/runtime'
 import type { TableDialogRequest } from '~/core/table/table-dialog'
 import { TableDialog } from '~/core/table/table-dialog'
 import { openTab } from '~/core/tabs/actions'
 import { tableTabId } from '~/core/tabs/ids'
-import { runtime } from '~/lib/runtime'
 
 export const createTableDialogRef = createRef<{
   create: (schema?: string) => void

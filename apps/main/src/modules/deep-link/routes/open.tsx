@@ -8,7 +8,7 @@ import {
 import { useEffect } from 'react'
 import { z } from 'zod'
 
-import { authClient } from '~/lib/auth'
+import { authClient } from '~/core/auth'
 
 import { OpenStatus } from '../open-status'
 

@@ -1,7 +1,7 @@
 import { silently } from '@tamery/shared/utils'
 import { createFileRoute, redirect } from '@tanstack/react-router'
 
-import { userCountQueryOptions } from '~/lib/api'
+import { userCountQueryOptions } from '~/core/api'
 
 import { homeHead } from './-home-head'
 import { HomePage } from './-home-page'

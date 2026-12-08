@@ -26,7 +26,7 @@ import type { SearchResultRecord } from 'fumadocs-core/search/client'
 import { useState } from 'react'
 
 import { SEARCH_KEYWORDS_ANCHOR } from '~/constants'
-import { nav } from '~/lib/nav'
+import { nav } from '~/content/nav'
 import { getUserAgent } from '~/utils/user-agent'
 
 import { docsLinkProps } from './docs-link'

@@ -22,7 +22,7 @@ import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 import { z } from 'zod'
 
-import { rpc } from '~/lib/rpc'
+import { rpc } from '~/core/api/rpc'
 
 import { formatDollars } from './format-dollars'
 import { openStripe, stripeReturnUrl } from './stripe'

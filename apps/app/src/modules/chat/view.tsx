@@ -2,12 +2,12 @@ import { title } from '@tamery/shared/format/title'
 import { Suspense, useEffect } from 'react'
 import { useSubscription } from 'seitu/react'
 
+import { history } from '~/core/auth/last-location'
 import { getCollections } from '~/core/collections'
 import { useTabContext } from '~/core/connection/route'
 import { replaceTabId } from '~/core/tabs/actions'
 import { tabPath } from '~/core/tabs/ids'
 import type { TabView } from '~/core/tabs/types'
-import { history } from '~/lib/last-location'
 
 import { ChatSkeleton } from './chat-skeleton'
 import { adoptStandIn, ComposerStandIn } from './composer-stand-in'

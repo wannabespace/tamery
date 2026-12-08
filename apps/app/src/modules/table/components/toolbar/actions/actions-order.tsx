@@ -35,9 +35,9 @@ import { useObjectNames } from '~/core/catalog/names'
 import { useConnectionContext } from '~/core/connection/route'
 import { plural } from '~/utils/plural'
 
-import { isSortable } from '../../../lib/column-menu'
-import { useTableColumnsContext } from '../../../lib/columns'
-import { columnsOrder, useTablePageStore } from '../../../lib/store'
+import { isSortable } from '../../../column-menu'
+import { useTableColumnsContext } from '../../../columns'
+import { columnsOrder, useTablePageStore } from '../../../store'
 
 const SortedItem = ({
   columnId,

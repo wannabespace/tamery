@@ -9,7 +9,7 @@ import type { ConnectionResource } from '~/core/connection/sync'
 mock.module('~/core/collections', () => ({
   getCollections: () => ({ connectionsCollection: { get: () => null } }),
 }))
-mock.module('~/lib/runtime', () => ({
+mock.module('~/core/runtime/runtime', () => ({
   runtime: ManagedRuntime.make(Layer.empty),
 }))
 mock.module('./dialects', () => ({
@@ -18,7 +18,7 @@ mock.module('./dialects', () => ({
 
 const { connectionResourceToQueryParams, createQuery, reconnecting } =
   await import('./query')
-const { runtime } = await import('~/lib/runtime')
+const { runtime } = await import('~/core/runtime/runtime')
 
 const failOnce = () => {
   const run = mock()

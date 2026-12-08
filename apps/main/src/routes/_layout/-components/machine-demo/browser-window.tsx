@@ -10,7 +10,7 @@ import {
   SettingsRow,
 } from '@tamery/ui/components/custom/settings-group'
 import { ConnectionIcon } from '@tamery/ui/components/icons/connection-icon'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import { motion } from 'motion/react'
 import type { ReactNode } from 'react'
 

@@ -6,17 +6,17 @@ import { downloadFile, toCSV } from '@tamery/shared/format/files'
 import { valueToText } from '@tamery/shared/format/value-text'
 
 import { resolveResource } from '~/core/agent/target'
+import { posthog } from '~/core/analytics/posthog'
+import { history } from '~/core/auth/last-location'
 import { openTab } from '~/core/tabs/actions'
 import { tabPath, tableTabId } from '~/core/tabs/ids'
-import { history } from '~/lib/last-location'
-import { posthog } from '~/lib/posthog'
-import { openRunnerTab } from '~/modules/runner/lib/new-query'
-import { runnerPageStore, setQuery } from '~/modules/runner/lib/store'
+import { openRunnerTab } from '~/modules/runner/new-query'
+import { runnerPageStore, setQuery } from '~/modules/runner/store'
 import {
   getShareRequestKey,
   shareRequests,
 } from '~/modules/share/share-requests'
-import { tablePageStore } from '~/modules/table/lib/store'
+import { tablePageStore } from '~/modules/table/store'
 
 import { findChatResult } from '../results/chat-results'
 

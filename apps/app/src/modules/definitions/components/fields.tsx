@@ -31,7 +31,7 @@ import {
   useFieldContext,
   useFormContext,
 } from '@tamery/ui/components/tanstack-form'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import type { AnyFormApi } from '@tanstack/react-form'
 import type * as monaco from 'monaco-editor'
 import type { ComponentProps, ReactNode } from 'react'

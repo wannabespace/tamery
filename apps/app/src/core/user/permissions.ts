@@ -9,7 +9,7 @@ import { createPermix } from 'permix'
 import { usePermix } from 'permix/react'
 import { useEffect } from 'react'
 
-import { queryClient } from '~/lib/query-client'
+import { queryClient } from '~/core/api/query-client'
 import { setIsSubscriptionDialogOpen } from '~/store'
 
 import {

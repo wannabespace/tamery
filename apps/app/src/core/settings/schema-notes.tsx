@@ -6,7 +6,7 @@ import { SearchInput } from '@tamery/ui/components/custom/search-input'
 import { SettingsGroup } from '@tamery/ui/components/custom/settings-group'
 import { ConnectionIcon } from '@tamery/ui/components/icons/connection-icon'
 import { smallItemInsetClassName } from '@tamery/ui/components/item'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import { eq, useLiveQuery } from '@tanstack/react-db'
 import { useRef, useState } from 'react'
 

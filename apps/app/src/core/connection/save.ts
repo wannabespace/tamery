@@ -9,6 +9,7 @@ import { Effect, Exit, Fiber, Redacted } from 'effect'
 import { SecureRandom } from 'effect/crypto'
 import { toast } from 'sonner'
 
+import { posthog } from '~/core/analytics/posthog'
 import { getCollections, mutateOffline } from '~/core/collections'
 import type {
   ConnectionString,
@@ -20,7 +21,6 @@ import type { Connection } from '~/core/connection/sync'
 import { machine } from '~/core/runtime/machine/machine'
 import type { RunsOn } from '~/core/runtime/machine/pairing'
 import { THIS_COMPUTER, writeRunsOn } from '~/core/runtime/machine/pairing'
-import { posthog } from '~/lib/posthog'
 
 export interface ConnectionDetails {
   color?: string | null

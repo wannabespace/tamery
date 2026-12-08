@@ -1,5 +1,5 @@
 import { Badge } from '@tamery/ui/components/badge'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 
 import type { OrderStatus } from './orders'
 

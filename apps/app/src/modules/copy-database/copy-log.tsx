@@ -17,7 +17,7 @@ import {
 import type { IconSvgElement } from '@hugeicons/react'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { ScrollArea } from '@tamery/ui/components/custom/scroll-area'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import { useStickToBottom } from 'use-stick-to-bottom'
 
 import { formatClockTime } from '~/utils/clock-time'

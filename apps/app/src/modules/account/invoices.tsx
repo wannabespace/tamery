@@ -14,7 +14,7 @@ import {
 import { useQuery } from '@tanstack/react-query'
 import { format } from 'date-fns'
 
-import { rpc } from '~/lib/rpc'
+import { rpc } from '~/core/api/rpc'
 
 import { formatDollars } from './format-dollars'
 

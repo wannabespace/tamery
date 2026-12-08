@@ -17,7 +17,7 @@ import {
   useTableSessionStore,
 } from '~/core/table/session'
 
-import { rowSelection, tickedRowCount } from '../../lib/row-selection'
+import { rowSelection, tickedRowCount } from '../../row-selection'
 
 export const keysInRange =
   (rows: GridRow[], keys: string[]) => (start: number, end: number) => [

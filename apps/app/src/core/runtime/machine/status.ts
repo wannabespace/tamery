@@ -4,9 +4,9 @@ import { queryOptions, skipToken, useQuery } from '@tanstack/react-query'
 import { Effect, Option, Result } from 'effect'
 import { toast } from 'sonner'
 
-import { posthog } from '~/lib/posthog'
-import { queryClient } from '~/lib/query-client'
-import { runtime } from '~/lib/runtime'
+import { posthog } from '~/core/analytics/posthog'
+import { queryClient } from '~/core/api/query-client'
+import { runtime } from '~/core/runtime/runtime'
 
 import { isLoopbackUrl, machineCalls } from './client'
 import type { MachineInfo, MachineTrouble } from './errors'

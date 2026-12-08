@@ -4,7 +4,7 @@ import { useEffect } from 'react'
 
 import { useCollections } from '~/core/collections'
 import type { Connection } from '~/core/connection/sync'
-import { runtime } from '~/lib/runtime'
+import { runtime } from '~/core/runtime/runtime'
 import { useIsOnline } from '~/store'
 
 export const useConnectionStringsSync = () => {

@@ -8,7 +8,7 @@ import {
   InputGroupInput,
 } from '@tamery/ui/components/input-group'
 
-import { shareUrl } from '~/lib/urls'
+import { shareUrl } from '~/core/api/urls'
 
 export const ShareLinkField = ({ shareId }: { shareId: string }) => (
   <Field>

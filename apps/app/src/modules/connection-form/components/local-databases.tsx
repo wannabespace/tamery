@@ -7,7 +7,7 @@ import { useLocalMachine } from '~/core/local-machine'
 import type { RunsOn } from '~/core/runtime/machine/pairing'
 import { plural } from '~/utils/plural'
 
-import type { LocalDatabase } from '../lib/use-pick-local-database'
+import type { LocalDatabase } from '../use-pick-local-database'
 
 export const LocalDatabases = ({
   machineId,

@@ -17,8 +17,8 @@ import { Schema } from 'effect'
 import { toast } from 'sonner'
 import { z } from 'zod'
 
+import { rpc } from '~/core/api/rpc'
 import type { Workspace } from '~/core/workspace/sync'
-import { rpc } from '~/lib/rpc'
 
 import { RoleSelect } from './role-select'
 

@@ -17,7 +17,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@tamery/ui/components/tooltip'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import { useHotkeys } from '@tanstack/react-hotkeys'
 import { Reorder, useDragControls } from 'motion/react'
 import * as React from 'react'

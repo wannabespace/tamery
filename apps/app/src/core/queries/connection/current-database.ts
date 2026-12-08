@@ -5,7 +5,7 @@ import { z } from 'zod'
 
 import type { Connection } from '~/core/connection/sync'
 import { createQuery } from '~/core/runtime/query'
-import { runtime } from '~/lib/runtime'
+import { runtime } from '~/core/runtime/runtime'
 
 const connectionCurrentDatabaseQuery = createQuery({
   query: {

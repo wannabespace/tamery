@@ -1,9 +1,9 @@
 import { CONTACT_EMAIL } from '@tamery/shared/constants'
 import { Context, Effect, Layer } from 'effect'
 
-import { withMainUrl } from '~/lib/resend/components/base'
-import { ContactReceived } from '~/lib/resend/templates'
 import { ApiConfig } from '~/platform/config'
+import { withMainUrl } from '~/platform/emails/components/base'
+import { ContactReceived } from '~/platform/emails/templates'
 import { Resend } from '~/platform/resend'
 
 const FROM = `Tamery <${CONTACT_EMAIL}>`

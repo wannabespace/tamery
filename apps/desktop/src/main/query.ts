@@ -19,7 +19,7 @@ import { Deferred, Effect, Exit, FiberMap, Match, Stream } from 'effect'
 import type { CopyDatabaseRequest } from './copy-database'
 import { copyDatabase } from './copy-database'
 import { causeMessage } from './errors'
-import { messages } from './lib/messages'
+import { messages } from './processes/messages'
 
 export type QueryProcessRequest =
   | {

@@ -10,10 +10,10 @@ import { toast } from 'sonner'
 
 import type { ConnectionDetails } from '~/core/connection/save'
 import { updateConnection } from '~/core/connection/save'
+import { runtime } from '~/core/runtime/runtime'
 import { useGoBack } from '~/hooks/use-go-back'
-import { runtime } from '~/lib/runtime'
 import { ConnectionPage } from '~/modules/connection-form/components/connection-page'
-import { getEditMode } from '~/modules/connection-form/lib/form-mode'
+import { getEditMode } from '~/modules/connection-form/form-mode'
 
 const { useLoaderData } = getRouteApi('/_protected/edit/$connectionId')
 

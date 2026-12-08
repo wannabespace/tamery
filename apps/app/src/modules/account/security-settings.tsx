@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 
-import { authClient } from '~/lib/auth'
-import { API_QUERY_KEY } from '~/lib/query-client'
+import { API_QUERY_KEY } from '~/core/api/query-client'
+import { authClient } from '~/core/auth/auth'
 
 import { SignInMethods } from './sign-in-methods'
 import { TwoFactor } from './two-factor'

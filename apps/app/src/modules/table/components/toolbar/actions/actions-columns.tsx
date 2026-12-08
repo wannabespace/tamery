@@ -32,8 +32,8 @@ import { useSubscription } from 'seitu/react'
 import { useObjectNames } from '~/core/catalog/names'
 import { plural } from '~/utils/plural'
 
-import { useTableColumnsContext } from '../../../lib/columns'
-import { orderColumns, useTablePageStore } from '../../../lib/store'
+import { useTableColumnsContext } from '../../../columns'
+import { orderColumns, useTablePageStore } from '../../../store'
 
 export const ActionsColumns = () => {
   const names = useObjectNames()

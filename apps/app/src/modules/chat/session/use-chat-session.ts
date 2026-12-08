@@ -15,10 +15,10 @@ import { SecureRandom } from 'effect/crypto'
 import { useEffect, useRef, useState } from 'react'
 import { useSubscription } from 'seitu/react'
 
+import { posthog } from '~/core/analytics/posthog'
+import { rpc } from '~/core/api/rpc'
 import { useCollections } from '~/core/collections'
-import { posthog } from '~/lib/posthog'
-import { rpc } from '~/lib/rpc'
-import { runtime } from '~/lib/runtime'
+import { runtime } from '~/core/runtime/runtime'
 
 import { autoApprove } from '../approval/auto-approval'
 import { getStatement } from '../composer/sql-run'

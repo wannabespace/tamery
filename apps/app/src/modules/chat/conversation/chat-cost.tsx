@@ -1,7 +1,7 @@
 import { Spinner } from '@tamery/ui/components/spinner'
 import { useQuery } from '@tanstack/react-query'
 
-import { rpc } from '~/lib/rpc'
+import { rpc } from '~/core/api/rpc'
 
 const formatCost = (usd: number) =>
   usd < 0.01 && usd > 0 ? '< $0.01' : `$${usd.toFixed(2)}`

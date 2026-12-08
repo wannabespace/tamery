@@ -2,6 +2,7 @@ import type { ActiveFilter } from '@tamery/shared/filters'
 import { noop } from '@tamery/shared/utils'
 import { eq, useLiveQuery } from '@tanstack/react-db'
 
+import { queryClient } from '~/core/api/query-client'
 import { getCollections, useCollections } from '~/core/collections'
 import type { Connection, ConnectionResource } from '~/core/connection/sync'
 import { resourceConstraintsQueryOptions } from '~/core/queries/constraints/list'
@@ -16,7 +17,6 @@ import {
   useConnectionRunsOn,
   useMachineRouteById,
 } from '~/core/runtime/machine/pairing'
-import { queryClient } from '~/lib/query-client'
 
 import { fetchingConfig, isReachableFromWeb } from './fetching-config'
 

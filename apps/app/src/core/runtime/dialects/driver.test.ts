@@ -78,16 +78,16 @@ mock.module('~/core/runtime/machine/pairing', () => ({
     state.route?.machineId === runsOn ? state.route : null,
 }))
 Object.assign(globalThis, { window: {} })
-mock.module('~/lib/auth', () => ({ bearerToken: { get: () => null } }))
+mock.module('~/core/auth/auth', () => ({ bearerToken: { get: () => null } }))
 mock.module('~/utils/error', () => ({ handleUpdateRequired: () => {} }))
-mock.module('~/lib/urls', () => ({
+mock.module('~/core/api/urls', () => ({
   apiUrl: 'https://api.test',
   proxyUrl: 'https://proxy.test',
 }))
 
-const { ProxyClient } = await import('~/lib/proxy-client')
+const { ProxyClient } = await import('~/core/api/proxy-client')
 const { QueryTransport } = await import('./transport')
-mock.module('~/lib/runtime', () => ({
+mock.module('~/core/runtime/runtime', () => ({
   runtime: ManagedRuntime.make(
     Layer.mergeAll(
       QueryTransport.layer,
@@ -97,7 +97,7 @@ mock.module('~/lib/runtime', () => ({
 }))
 
 const { fetchingConfig } = await import('~/core/connection/fetching-config')
-const { runtime } = await import('~/lib/runtime')
+const { runtime } = await import('~/core/runtime/runtime')
 const { createDialectProvider, createStatementRunner } =
   await import('./driver')
 const { dialects } = await import('./index')

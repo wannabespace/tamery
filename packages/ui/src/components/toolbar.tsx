@@ -1,5 +1,5 @@
 import { Toolbar as ToolbarPrimitive } from '@base-ui/react/toolbar'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 
 const Toolbar = ({ className, ...props }: ToolbarPrimitive.Root.Props) => (
   <ToolbarPrimitive.Root

@@ -10,7 +10,7 @@ import { resourceTablesAndSchemasQueryOptions } from '~/core/queries/tables/list
 import { TableError } from '~/core/table/table-error'
 
 import { Visualizer } from './components/visualizer'
-import { diagramDraftsStore } from './lib/drafts'
+import { diagramDraftsStore } from './drafts'
 import { VisualizerRefresh } from './visualizer-refresh'
 import { VisualizerSkeleton } from './visualizer-skeleton'
 

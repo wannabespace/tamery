@@ -18,7 +18,7 @@ import {
 import { Popover, PopoverContent } from '@tamery/ui/components/popover'
 import { Skeleton } from '@tamery/ui/components/skeleton'
 import { usePopupValue } from '@tamery/ui/hooks/use-popup-value'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import { useQuery } from '@tanstack/react-query'
 import type { CSSProperties } from 'react'
 import { useDeferredValue, useState } from 'react'
@@ -29,14 +29,14 @@ import { useConnectionContext } from '~/core/connection/route'
 import { columnStatsQuery } from '~/core/queries/rows/column-stats'
 import { resourceRowsQueryKey } from '~/core/queries/rows/list'
 import { valueCountsQuery } from '~/core/queries/rows/value-counts'
+import { runtime } from '~/core/runtime/runtime'
 import type { Column } from '~/core/table/cell/utils'
 import { isNumericColumn } from '~/core/table/cell/utils'
 import { createTransformer } from '~/core/transformers/create-transformer'
-import { runtime } from '~/lib/runtime'
 
-import { useTableColumnsContext } from '../../lib/columns'
-import { useReferenceLabels } from '../../lib/labels'
-import { useTablePageStore } from '../../lib/store'
+import { useTableColumnsContext } from '../../columns'
+import { useReferenceLabels } from '../../labels'
+import { useTablePageStore } from '../../store'
 
 const TOP_VALUES = 50
 const VALUE_CHARS = 60

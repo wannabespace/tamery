@@ -1,6 +1,6 @@
 import { queryOptions, useMutation, useQuery } from '@tanstack/react-query'
 
-import { queryClient } from '~/lib/query-client'
+import { queryClient } from '~/core/api/query-client'
 
 export const mcpClientsQuery = queryOptions({
   queryFn: () => window.electron?.mcp.clients(),

@@ -5,6 +5,7 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { z } from 'zod'
 
+import { queryClient } from '~/core/api/query-client'
 import { grantPrivilegeQuery } from '~/core/queries/privileges/grant'
 import type { privilegeType } from '~/core/queries/privileges/list'
 import { resourcePrivilegesQueryOptions } from '~/core/queries/privileges/list'
@@ -15,8 +16,9 @@ import {
   grantCoversSchema,
   PRIVILEGE_TYPES,
 } from '~/core/queries/privileges/shape'
-import { queryClient } from '~/lib/query-client'
 
+import type { DefinitionsColumn } from '../columns'
+import { labelColumn, textColumn } from '../columns'
 import {
   SchemaField,
   SearchSelectField,
@@ -30,8 +32,6 @@ import { Inspector, InspectorSection } from '../components/inspector'
 import { DefinitionsPage } from '../components/page'
 import { useDefinitionsState } from '../hooks/use-definitions-state'
 import { useFilter } from '../hooks/use-filter'
-import type { DefinitionsColumn } from '../lib/columns'
-import { labelColumn, textColumn } from '../lib/columns'
 
 type PrivilegeItem = z.infer<typeof privilegeType>
 

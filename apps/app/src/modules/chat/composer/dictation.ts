@@ -2,8 +2,8 @@ import { DICTATION } from '@tamery/ai/limits'
 import { useMutation } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 
-import { posthog } from '~/lib/posthog'
-import { rpc } from '~/lib/rpc'
+import { posthog } from '~/core/analytics/posthog'
+import { rpc } from '~/core/api/rpc'
 
 import type { ComposerNotice } from './recorder'
 import { createRecorder } from './recorder'

@@ -14,11 +14,11 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
 
 import { OptionField } from '~/components/option-field'
+import { queryClient } from '~/core/api/query-client'
 import { resourceFunctionsQueryOptions } from '~/core/queries/functions/list'
 import { alterPolicyQuery } from '~/core/queries/policies/alter'
 import { createPolicyQuery } from '~/core/queries/policies/create'
 import { policyPredicate } from '~/core/queries/policies/shape'
-import { queryClient } from '~/lib/query-client'
 
 import {
   SchemaField,

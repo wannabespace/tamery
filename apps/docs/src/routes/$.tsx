@@ -3,7 +3,7 @@ import type { Graph, WebSite, WithContext } from 'schema-dts'
 
 import { DocsScreen } from '~/components/docs-screen'
 import { SITE_URL, WEB_URL } from '~/constants'
-import { source } from '~/lib/source'
+import { source } from '~/content/source'
 
 const OG_IMAGE_URL = `${WEB_URL}/og-image.png`
 

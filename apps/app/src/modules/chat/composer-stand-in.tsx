@@ -3,7 +3,7 @@ import {
   InputGroupAddon,
   InputGroupTextarea,
 } from '@tamery/ui/components/input-group'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import type { ComponentProps } from 'react'
 
 import { CHAT_COLUMN } from './chat-column'

@@ -21,9 +21,9 @@ import { RateLimiter } from 'effect/persistence'
 import type { Stripe as StripeClient } from 'stripe'
 import normalizeEmail from 'validator/lib/normalizeEmail.js'
 
-import { Emails } from '~/lib/resend'
 import { ApiConfig } from '~/platform/config'
 import { Db } from '~/platform/db'
+import { Emails } from '~/platform/emails'
 import { Stripe } from '~/platform/stripe'
 
 import { getStripeCustomerId } from './customer'

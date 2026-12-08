@@ -1,4 +1,4 @@
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import { useEffect, useRef, useState } from 'react'
 
 import { Spinner } from '../spinner'

@@ -2,8 +2,8 @@ import { mergeMessages, messagesFromPartRows } from '@tamery/ai/message'
 import { useLiveQuery } from '@tanstack/react-db'
 import { useQuery } from '@tanstack/react-query'
 
+import { rpc } from '~/core/api/rpc'
 import { useCollections } from '~/core/collections'
-import { rpc } from '~/lib/rpc'
 
 import { getChatInstance } from '../session/chat-instance'
 import { transcriptQuery } from '../session/transcript-query'

@@ -31,8 +31,8 @@ import { refreshCatalog } from '~/core/connection/refresh-after-run'
 import { useConnectionContext } from '~/core/connection/route'
 import { dropTableQuery } from '~/core/queries/tables/drop'
 import { dropViewQuery } from '~/core/queries/views/drop'
+import { runtime } from '~/core/runtime/runtime'
 import { tableTabId } from '~/core/tabs/ids'
-import { runtime } from '~/lib/runtime'
 
 import { pinnedTable } from './pinned-tables'
 

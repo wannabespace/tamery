@@ -17,13 +17,13 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@tamery/ui/components/tooltip'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import type { RefObject } from 'react'
 import { useState } from 'react'
 
+import { posthog } from '~/core/analytics/posthog'
 import { ShortcutKbd } from '~/core/keyboard/shortcut-kbd'
 import { useShortcuts } from '~/core/keyboard/use-shortcuts'
-import { posthog } from '~/lib/posthog'
 import { plural } from '~/utils/plural'
 
 import { sqlRuns } from '../composer/sql-run'

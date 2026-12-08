@@ -13,7 +13,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@tamery/ui/components/tooltip'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import type { Node, NodeProps } from '@xyflow/react'
 import { useUpdateNodeInternals, useViewportStore } from '@xyflow/react'
 import type { CSSProperties } from 'react'
@@ -28,8 +28,8 @@ import {
   relationTouches,
   tableMatches,
   useDiagram,
-} from '../lib/context'
-import type { DiagramColumn, DiagramTable } from '../lib/schema'
+} from '../context'
+import type { DiagramColumn, DiagramTable } from '../schema'
 import { columnMenu, tableMenu } from './menus'
 import { RowHandles } from './row-handles'
 

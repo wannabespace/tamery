@@ -9,10 +9,10 @@ import {
   DropdownMenuTrigger,
 } from '@tamery/ui/components/dropdown-menu'
 import { InputGroupButton } from '@tamery/ui/components/input-group'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import { useSubscription } from 'seitu/react'
 
-import { posthog } from '~/lib/posthog'
+import { posthog } from '~/core/analytics/posthog'
 
 import type { ApprovalMode } from '../stores'
 import { approvalModeValue } from '../stores'

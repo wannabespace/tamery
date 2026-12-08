@@ -3,12 +3,13 @@ import { HugeiconsIcon } from '@hugeicons/react'
 import type { GridHeaderProps } from '@tamery/table'
 import { ARIA_SORT, isHeaderPress } from '@tamery/table'
 import { Button } from '@tamery/ui/components/button'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import type { RefObject } from 'react'
 import { useRef } from 'react'
 import { useSubscription } from 'seitu/react'
 
 import { AppContextMenu, AppMenuButton } from '~/components/app-context-menu'
+import { posthog } from '~/core/analytics/posthog'
 /* oxlint-disable jsx-a11y/prefer-tag-over-role -- a virtualized flex grid cannot be built from table elements */
 import { useObjectNames } from '~/core/catalog/names'
 import type { Column } from '~/core/table/cell/utils'
@@ -18,12 +19,11 @@ import {
   labelCandidates,
   useReferencedColumns,
 } from '~/core/table/referenced-columns'
-import { posthog } from '~/lib/posthog'
 
-import type { ColumnActions } from '../../lib/column-menu'
-import { columnMenuItems } from '../../lib/column-menu'
-import { getLabelColumn } from '../../lib/labels'
-import { columnLayout, columnsOrder, useTablePageStore } from '../../lib/store'
+import type { ColumnActions } from '../../column-menu'
+import { columnMenuItems } from '../../column-menu'
+import { getLabelColumn } from '../../labels'
+import { columnLayout, columnsOrder, useTablePageStore } from '../../store'
 import { ColumnHeading } from './column-type'
 
 const useColumnMenu = (

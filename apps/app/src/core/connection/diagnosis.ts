@@ -11,10 +11,10 @@ import { isLocalHost } from '@tamery/connection/hosts'
 import { queryOptions, useQuery } from '@tanstack/react-query'
 import { Effect, Redacted } from 'effect'
 
+import { posthog } from '~/core/analytics/posthog'
+import { failedAttempt } from '~/core/api/failed-attempt'
 import { getCollections } from '~/core/collections'
-import { failedAttempt } from '~/lib/failed-attempt'
-import { posthog } from '~/lib/posthog'
-import { runtime } from '~/lib/runtime'
+import { runtime } from '~/core/runtime/runtime'
 import { useIsOnline } from '~/store'
 
 const NETWORK_ERROR_CODES = [

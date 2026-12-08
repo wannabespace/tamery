@@ -15,9 +15,9 @@ import { ChangeGroup, StagedReviewDrawer } from '~/core/drafts/review-drawer'
 import { formatSql } from '~/utils/formatter'
 import { plural } from '~/utils/plural'
 
-import { applyConsequence } from '../lib/apply'
-import type { DiagramDraft } from '../lib/statements'
-import { draftStatement, inApplyOrder } from '../lib/statements'
+import { applyConsequence } from '../apply'
+import type { DiagramDraft } from '../statements'
+import { draftStatement, inApplyOrder } from '../statements'
 
 const draftLabel = (draft: DiagramDraft) => {
   switch (draft.kind) {

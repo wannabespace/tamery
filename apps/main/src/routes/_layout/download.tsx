@@ -15,8 +15,8 @@ import { createFileRoute, getRouteApi } from '@tanstack/react-router'
 
 import type { DownloadPlatform } from '~/components/download-files'
 import { DOWNLOAD_PLATFORMS } from '~/components/download-files'
+import { posthog } from '~/core/posthog'
 import { useLatestVersion } from '~/hooks/use-latest-version'
-import { posthog } from '~/lib/posthog'
 import { seo } from '~/utils/seo'
 
 import { DownloadGroup } from './-components/download-group'

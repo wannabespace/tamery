@@ -13,14 +13,14 @@ import { useRef } from 'react'
 import { useCollections } from '~/core/collections'
 import { useTabContext } from '~/core/connection/route'
 
-import { useRunnerActions } from '../lib/actions'
-import { openRunnerTab } from '../lib/new-query'
+import { useRunnerActions } from '../actions'
+import { openRunnerTab } from '../new-query'
 import {
   appendQuery,
   runnerPageStore,
   setQuery,
   useRunnerPageStore,
-} from '../lib/store'
+} from '../store'
 import type { Query } from '../sync'
 import { ActionItem, ListEmpty, PopoverCommand } from './popover-list'
 import { RemoveQueryDialog } from './remove-query-dialog'

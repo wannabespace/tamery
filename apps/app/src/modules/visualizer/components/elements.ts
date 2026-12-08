@@ -1,5 +1,5 @@
-import type { Positions } from '../lib/positions'
-import type { DiagramRelation, DiagramTable } from '../lib/schema'
+import type { Positions } from '../positions'
+import type { DiagramRelation, DiagramTable } from '../schema'
 import type { RelationEdge } from './relation-edge'
 import { handleId } from './row-handles'
 import type { TableNode } from './table-node'

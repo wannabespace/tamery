@@ -6,7 +6,7 @@ import {
 } from '@tamery/ui/components/tooltip'
 import { getRouteApi, Link } from '@tanstack/react-router'
 
-import { posthog } from '~/lib/posthog'
+import { posthog } from '~/core/posthog'
 
 import { DOWNLOAD_PLATFORMS } from './download-files'
 

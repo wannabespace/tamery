@@ -4,8 +4,8 @@ import { AiBudgetSpent, NoAiProvider } from '@tamery/shared/errors/billing'
 import { ModelUnavailable } from '@tamery/shared/errors/chat'
 import { MissingPermission } from '@tamery/shared/errors/permissions'
 
-mock.module('~/lib/auth', () => ({ useIsSignedIn: () => true }))
-mock.module('~/lib/rpc', () => ({
+mock.module('~/core/auth/auth', () => ({ useIsSignedIn: () => true }))
+mock.module('~/core/api/rpc', () => ({
   rpc: { ListAiProviders: { queryOptions: () => ({}) } },
 }))
 

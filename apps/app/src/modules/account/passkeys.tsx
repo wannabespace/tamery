@@ -9,7 +9,7 @@ import { SettingsRow } from '@tamery/ui/components/custom/settings-group'
 import { useMutation } from '@tanstack/react-query'
 import { toast } from 'sonner'
 
-import { authClient } from '~/lib/auth'
+import { authClient } from '~/core/auth/auth'
 import { handleError } from '~/utils/error'
 
 import { BrowserMark, inBrowser } from './browser'

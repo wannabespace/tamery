@@ -15,7 +15,7 @@ import {
 import type { IconSvgElement } from '@hugeicons/react'
 import { HugeiconsIcon } from '@hugeicons/react'
 import type { ColumnKind } from '@tamery/shared/format/column-kind'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 
 const COLUMN_KIND_ICONS: Record<ColumnKind, IconSvgElement> = {
   binary: BinaryCodeIcon,

@@ -1,5 +1,5 @@
 import { smallItemInsetClassName } from '@tamery/ui/components/item'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 
 import { Invoices } from './invoices'
 import { Plan } from './plan'

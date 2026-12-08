@@ -1,8 +1,8 @@
 import { ACTIVE_SUBSCRIPTION_STATUSES } from '@tamery/shared/constants'
 import { useQuery } from '@tanstack/react-query'
 
-import { authClient } from '~/lib/auth'
-import { callApi } from '~/lib/runtime'
+import { authClient } from '~/core/auth'
+import { callApi } from '~/core/runtime'
 
 export const useSubscription = () => {
   const { data } = authClient.useSession()

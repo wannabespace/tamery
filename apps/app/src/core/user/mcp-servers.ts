@@ -3,9 +3,9 @@ import { getMcpToolLabel, getMcpToolName } from '@tamery/shared/ai/mcp-servers'
 import { queryOptions, useQuery } from '@tanstack/react-query'
 import type { Rpc } from 'effect/rpc'
 
-import { useIsSignedIn } from '~/lib/auth'
-import { queryClient } from '~/lib/query-client'
-import { rpc } from '~/lib/rpc'
+import { queryClient } from '~/core/api/query-client'
+import { rpc } from '~/core/api/rpc'
+import { useIsSignedIn } from '~/core/auth/auth'
 
 type RemoteServer = Rpc.Success<typeof ListMcpServers>[number]
 

@@ -18,9 +18,9 @@ import { Form, useAppForm } from '@tamery/ui/components/tanstack-form'
 import { useMutation } from '@tanstack/react-query'
 import { z } from 'zod'
 
+import { rpc } from '~/core/api/rpc'
 import { refreshMcpServers } from '~/core/user/mcp-servers'
-import { whenValid } from '~/lib/form'
-import { rpc } from '~/lib/rpc'
+import { whenValid } from '~/utils/form'
 
 interface Draft {
   headers: string

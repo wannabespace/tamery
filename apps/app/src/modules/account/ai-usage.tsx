@@ -28,12 +28,12 @@ import {
   TableHeader,
   TableRow,
 } from '@tamery/ui/components/table'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import { useQuery } from '@tanstack/react-query'
 import { endOfDay, format, parse } from 'date-fns'
 import { useState } from 'react'
 
-import { rpc } from '~/lib/rpc'
+import { rpc } from '~/core/api/rpc'
 
 import { formatDollars } from './format-dollars'
 

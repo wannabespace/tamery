@@ -9,8 +9,8 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { z } from 'zod'
 
-import { authClient } from '~/lib/auth'
-import { rpc } from '~/lib/rpc'
+import { rpc } from '~/core/api/rpc'
+import { authClient } from '~/core/auth/auth'
 
 import { ConfirmAction } from './confirm-action'
 

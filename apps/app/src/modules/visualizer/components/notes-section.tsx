@@ -10,7 +10,7 @@ import { useCollections } from '~/core/collections'
 import { useConnectionContext } from '~/core/connection/route'
 import type { SchemaNote } from '~/core/schema-notes/sync'
 
-import type { DiagramTable } from '../lib/schema'
+import type { DiagramTable } from '../schema'
 import { EmptyRow, List, Section, rowClass } from './inspector-sections'
 import { NoteDialogContent } from './note-dialog'
 

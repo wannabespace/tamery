@@ -4,7 +4,7 @@ import { useSubscription } from 'seitu/react'
 import { createWebStorageValue } from 'seitu/web'
 import { z } from 'zod'
 
-import { isMac } from '../lib/os'
+import { isMac } from '../utils/os'
 
 const REVEAL_DELAY_MS = 800
 

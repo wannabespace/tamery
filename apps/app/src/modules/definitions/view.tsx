@@ -6,7 +6,6 @@ import { definitionsTabId } from '~/core/tabs/ids'
 import type { TabView } from '~/core/tabs/types'
 
 import { DefinitionsRefresh } from './definitions-refresh'
-import type { DefinitionsParams } from './lib/tab'
 import { Constraints } from './sections/constraints'
 import { Enums } from './sections/enums'
 import { Functions } from './sections/functions'
@@ -14,6 +13,7 @@ import { Indexes } from './sections/indexes'
 import { Policies } from './sections/policies/policies'
 import { Privileges } from './sections/privileges'
 import { Triggers } from './sections/triggers/triggers'
+import type { DefinitionsParams } from './tab'
 
 const SECTIONS = {
   constraints: Constraints,

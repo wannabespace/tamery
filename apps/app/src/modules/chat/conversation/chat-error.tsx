@@ -12,12 +12,12 @@ import { useEffect, useEffectEvent, useRef } from 'react'
 import { useSubscription } from 'seitu/react'
 
 import { Link } from '~/components/link'
+import { posthog } from '~/core/analytics/posthog'
 import {
   getChatBlock,
   isChatBlockError,
   useAiProviders,
 } from '~/core/user/ai-providers'
-import { posthog } from '~/lib/posthog'
 import { isServerError } from '~/utils/error'
 
 import { chatActions } from '../list/chat-actions'

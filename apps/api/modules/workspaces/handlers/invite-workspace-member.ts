@@ -2,7 +2,7 @@ import { RequestInfo } from '@tamery/api-contract/context'
 import { WorkspacesRpcs } from '@tamery/api-contract/workspaces'
 import { Effect } from 'effect'
 
-import { auth } from '~/lib/auth'
+import { auth } from '~/auth/auth'
 import { authApi } from '~/rpc/auth-api'
 
 import { memberEvents } from '../membership'

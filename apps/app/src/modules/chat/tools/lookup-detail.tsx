@@ -6,12 +6,12 @@ import { z } from 'zod'
 
 import type { AgentTarget } from '~/core/agent/target'
 import { resolveResource } from '~/core/agent/target'
+import { posthog } from '~/core/analytics/posthog'
+import { history } from '~/core/auth/last-location'
 import type { TableType } from '~/core/catalog/table-type'
 import { tableTypeIcon } from '~/core/catalog/table-type'
 import { openTab } from '~/core/tabs/actions'
 import { tabPath, tableTabId } from '~/core/tabs/ids'
-import { history } from '~/lib/last-location'
-import { posthog } from '~/lib/posthog'
 
 import type { ChatToolPart } from './chat-tool-types'
 

@@ -15,7 +15,7 @@ import { Response } from '@tamery/ui/components/response'
 import { createFileRoute, getRouteApi } from '@tanstack/react-router'
 import { format } from 'date-fns'
 
-import { callApi } from '~/lib/runtime'
+import { callApi } from '~/core/runtime'
 import { seo } from '~/utils/seo'
 
 const { useLoaderData } = getRouteApi('/_layout/releases')

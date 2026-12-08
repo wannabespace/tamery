@@ -18,8 +18,8 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@tamery/ui/components/tooltip'
-import { copy as copyToClipboard } from '@tamery/ui/lib/copy'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
+import { copy as copyToClipboard } from '@tamery/ui/utils/copy'
 import { useParams, useRouter } from '@tanstack/react-router'
 import { useSubscription } from 'seitu/react'
 

@@ -1,5 +1,5 @@
-import { FunctionOnce } from './lib/function-once'
 import { THEME_STORAGE_KEY } from './theme-store'
+import { FunctionOnce } from './utils/function-once'
 
 export type { ResolvedTheme, Theme } from './theme-store'
 

@@ -16,14 +16,14 @@ import {
   TableRow,
 } from '@tamery/ui/components/table'
 import { Tabs, TabsList, TabsTrigger } from '@tamery/ui/components/tabs'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import { useRef, useState } from 'react'
 
 import { Chapter } from '~/components/chapter'
 import { DocsLink } from '~/components/docs-link'
 import { FactRow } from '~/components/fact-row'
 import { Reveal } from '~/components/reveal'
-import { posthog } from '~/lib/posthog'
+import { posthog } from '~/core/posthog'
 import { pageCardClass, stageClass } from '~/utils/card'
 
 import { useLoop } from './use-loop'

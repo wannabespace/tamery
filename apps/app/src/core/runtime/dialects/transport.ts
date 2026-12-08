@@ -6,6 +6,7 @@ import type { Dialect } from '@tamery/shared/enums/connection-type'
 import { toError } from '@tamery/shared/utils'
 import { Context, Effect, Layer, Predicate, Schema } from 'effect'
 
+import { catchProxyUnreachable, ProxyClient } from '~/core/api/proxy-client'
 import { getCollections } from '~/core/collections'
 import { fetchingConfig } from '~/core/connection/fetching-config'
 import type { QueryLogEntry, QueryLogFinish } from '~/core/runtime/log'
@@ -19,7 +20,6 @@ import {
   getMachineRouteById,
   THIS_COMPUTER,
 } from '~/core/runtime/machine/pairing'
-import { catchProxyUnreachable, ProxyClient } from '~/lib/proxy-client'
 
 import { QueryNotSent } from './errors'
 

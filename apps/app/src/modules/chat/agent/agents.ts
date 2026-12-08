@@ -2,8 +2,8 @@ import type { AgentFamily } from '@tamery/shared/ai/provider'
 import { queryOptions, skipToken, useQuery } from '@tanstack/react-query'
 import { Effect } from 'effect'
 
-import { queryClient } from '~/lib/query-client'
-import { rpc } from '~/lib/rpc'
+import { queryClient } from '~/core/api/query-client'
+import { rpc } from '~/core/api/rpc'
 
 type Acp = NonNullable<typeof window.electron>['acp']
 

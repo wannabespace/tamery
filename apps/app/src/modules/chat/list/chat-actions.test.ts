@@ -25,7 +25,7 @@ mock.module('../stores', () => ({
 mock.module('../tools/chat-tools', () => ({
   chatToolRuns: { stop: (chatId: string) => stopped.push(`tools:${chatId}`) },
 }))
-mock.module('~/lib/rpc', () => ({
+mock.module('~/core/api/rpc', () => ({
   rpc: {
     AbortChatStream: {
       call: ({ chatId }: { chatId: string }) =>
@@ -38,7 +38,7 @@ mock.module('../session/chat-instance', () => ({
     stop: () => stopped.push(`chat:${chatId}`),
   }),
 }))
-mock.module('~/lib/posthog', () => ({
+mock.module('~/core/analytics/posthog', () => ({
   posthog: {
     capture: (event: string, properties: unknown) =>
       events.push([event, properties]),
@@ -51,7 +51,7 @@ mock.module('~/core/collections', () => ({
   mutateOffline: () => {},
 }))
 mock.module('~/core/tabs/actions', () => ({ removeTabs: () => {} }))
-mock.module('~/lib/last-location', () => ({
+mock.module('~/core/auth/last-location', () => ({
   history: { location: { pathname: '/' } },
 }))
 mock.module('../tab', () => ({ chatTabId: (chatId: string) => chatId }))

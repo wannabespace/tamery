@@ -8,7 +8,7 @@ import {
   smallItemInsetClassName,
   ItemTitle,
 } from '@tamery/ui/components/item'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import type { ComponentProps, ReactNode } from 'react'
 
 export const SettingsGroup = ({

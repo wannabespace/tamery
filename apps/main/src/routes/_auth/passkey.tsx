@@ -9,11 +9,11 @@ import {
 } from '@tanstack/react-router'
 import { z } from 'zod'
 
-import { authClient } from '~/lib/auth'
+import { authClient } from '~/core/auth'
 import { handleError } from '~/utils/error'
 
 import { PasskeyButton } from './-components/passkey-button'
-import { sendSignInCode } from './-lib/sign-in'
+import { sendSignInCode } from './-utils/sign-in'
 
 const { useSearch } = getRouteApi('/_auth/passkey')
 

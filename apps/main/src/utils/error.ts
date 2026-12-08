@@ -8,8 +8,8 @@ import { Predicate } from 'effect'
 import { RpcClientError } from 'effect/rpc'
 import { toast } from 'sonner'
 
-import { authClient } from '~/lib/auth'
-import { posthog } from '~/lib/posthog'
+import { authClient } from '~/core/auth'
+import { posthog } from '~/core/posthog'
 
 // WARN(contract): Better Auth's `throw: true` error carries only the HTTP status as its message; the server's own message is in `error.error`.
 const getErrorMessage = (error: unknown) =>

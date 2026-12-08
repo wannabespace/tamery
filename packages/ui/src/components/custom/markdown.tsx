@@ -13,7 +13,7 @@ import {
   TableHeader,
   TableRow,
 } from '@tamery/ui/components/table'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import { isValidElement } from 'react'
 import type { ReactNode } from 'react'
 

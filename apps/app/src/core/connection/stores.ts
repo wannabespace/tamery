@@ -3,8 +3,8 @@ import { memoize } from 'memoza'
 import { createWebStorageValue } from 'seitu/web'
 import { z } from 'zod'
 
+import { connectionResourceStoreKey } from '~/core/storage/keys'
 import { connectionTabType } from '~/core/tabs/types'
-import { connectionResourceStoreKey } from '~/lib/constants'
 
 const schema = z
   .object({

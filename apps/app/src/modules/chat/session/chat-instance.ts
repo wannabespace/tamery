@@ -7,6 +7,9 @@ import { Context, Effect, Option, Stream } from 'effect'
 import { SecureRandom } from 'effect/crypto'
 import { memoize } from 'memoza'
 
+import { ApiClient } from '~/core/api/api'
+import { queryClient } from '~/core/api/query-client'
+import { runtime } from '~/core/runtime/runtime'
 import { refreshAi } from '~/core/settings/refresh-ai'
 import type { AiProvider } from '~/core/user/ai-providers'
 import {
@@ -14,9 +17,6 @@ import {
   isChatBlockError,
 } from '~/core/user/ai-providers'
 import { getLocalMcpTools } from '~/core/user/mcp-servers'
-import { ApiClient } from '~/lib/api'
-import { queryClient } from '~/lib/query-client'
-import { runtime } from '~/lib/runtime'
 
 import type { FailedAgent } from '../agent/agent-transport'
 import { saveAgentAnswer, sendToAgent } from '../agent/agent-transport'

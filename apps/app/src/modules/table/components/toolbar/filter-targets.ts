@@ -7,7 +7,7 @@ import { getColumnUiType } from '~/core/table/cell/utils'
 import { useReferencedColumns } from '~/core/table/referenced-columns'
 import { isNested } from '~/core/transformers/value-transformer'
 
-import { useTableColumnsContext } from '../../lib/columns'
+import { useTableColumnsContext } from '../../columns'
 import { filterLabel } from './filter-chip'
 import type { FilterComposer } from './filter-composer'
 import { isJsonColumn } from './filter-composer'

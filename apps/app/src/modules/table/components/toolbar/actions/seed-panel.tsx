@@ -22,17 +22,16 @@ import { useEffect, useRef, useState } from 'react'
 import { useSubscription } from 'seitu/react'
 import { toast } from 'sonner'
 
+import { queryClient } from '~/core/api/query-client'
 import { useObjectNames } from '~/core/catalog/names'
 import { useConnectionContext } from '~/core/connection/route'
 import { ShortcutKbd } from '~/core/keyboard/shortcut-kbd'
 import { useShortcut } from '~/core/keyboard/use-shortcuts'
 import { resourceTableDataQueryKey } from '~/core/queries/rows/list'
 import { checkOrUpgrade } from '~/core/user/permissions'
-import { queryClient } from '~/lib/query-client'
 import { plural } from '~/utils/plural'
 
-import { useTableColumnsContext } from '../../../lib/columns'
-import { useTablePageStore } from '../../../lib/store'
+import { useTableColumnsContext } from '../../../columns'
 import {
   autoDetectGenerator,
   getGeneratorGroups,
@@ -47,6 +46,7 @@ import {
   incrementSeedUsage,
   useSeedQuota,
 } from '../../../seeds/usage'
+import { useTablePageStore } from '../../../store'
 import { SeedColumns } from './seed-columns'
 import { SeedInspector } from './seed-inspector'
 

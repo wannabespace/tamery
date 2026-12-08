@@ -14,8 +14,8 @@ import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 
+import { posthog } from '~/core/analytics/posthog'
 import { useCollections } from '~/core/collections'
-import { posthog } from '~/lib/posthog'
 import { clientLabel, maskedToken, MCP_CLIENTS } from '~/modules/mcp/clients'
 import { mcpClientsQuery, useMcpServer } from '~/modules/mcp/use-mcp-server'
 

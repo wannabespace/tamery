@@ -4,8 +4,8 @@ import { createStore } from 'seitu'
 import { createWebStorageValue } from 'seitu/web'
 import { z } from 'zod'
 
+import { posthog } from '~/core/analytics/posthog'
 import { resolveTab, schemaItems } from '~/core/tabs/kinds'
-import { posthog } from '~/lib/posthog'
 import { chatTab } from '~/modules/chat/tab'
 
 export const navigatorOpenValue = createWebStorageValue({

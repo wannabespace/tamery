@@ -33,12 +33,12 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useDeferredValue, useState } from 'react'
 import { useSubscription } from 'seitu/react'
 
+import { posthog } from '~/core/analytics/posthog'
 import { getCapabilities } from '~/core/catalog/capabilities'
 import { useObjectNames } from '~/core/catalog/names'
 import { useConnectionContext } from '~/core/connection/route'
 import { ShortcutKbd } from '~/core/keyboard/shortcut-kbd'
 import type { ShortcutId } from '~/core/keyboard/shortcuts'
-import { posthog } from '~/lib/posthog'
 import { startNewChat, useIsBlankChatOpen } from '~/modules/chat/open-chat'
 
 import { createSchemaDialogRef } from './create-schema-dialog'

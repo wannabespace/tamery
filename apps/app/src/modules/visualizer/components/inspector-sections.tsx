@@ -7,7 +7,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@tamery/ui/components/tooltip'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import type { ReactNode } from 'react'
 import type { z } from 'zod'
 
@@ -22,8 +22,8 @@ import type { triggersType } from '~/core/queries/triggers/list'
 import { openTab } from '~/core/tabs/actions'
 import { definitionsTabId } from '~/core/tabs/ids'
 
-import { useDiagram } from '../lib/context'
-import type { DiagramRelation, DiagramTable } from '../lib/schema'
+import { useDiagram } from '../context'
+import type { DiagramRelation, DiagramTable } from '../schema'
 import { relationMenu } from './menus'
 import { draftStateClass } from './table-node'
 

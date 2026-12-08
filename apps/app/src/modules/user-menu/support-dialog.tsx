@@ -18,7 +18,7 @@ import { useMutation } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { z } from 'zod'
 
-import { rpc } from '~/lib/rpc'
+import { rpc } from '~/core/api/rpc'
 
 const schema = z.custom<{ message: string }>().and(
   z.object({

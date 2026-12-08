@@ -15,8 +15,8 @@ import {
 import { useLiveQuery } from '@tanstack/react-db'
 import { useMutation, useQuery } from '@tanstack/react-query'
 
+import { queryClient } from '~/core/api/query-client'
 import { useCollections } from '~/core/collections'
-import { queryClient } from '~/lib/query-client'
 
 const ACCESS: { label: string; value: McpAccess }[] = [
   { label: 'Not shared', value: 'off' },

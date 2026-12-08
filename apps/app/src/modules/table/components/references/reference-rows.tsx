@@ -18,7 +18,7 @@ import { useConnectionContext } from '~/core/connection/route'
 import { matchingRowsQueryOptions } from '~/core/queries/rows/list'
 import { TableError } from '~/core/table/table-error'
 
-import { useTableColumnsQuery } from '../../lib/columns'
+import { useTableColumnsQuery } from '../../columns'
 import type { Hop, RowsHop } from './hops'
 import { Display, RecordView } from './reference-views'
 

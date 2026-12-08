@@ -8,7 +8,7 @@ import type { Node, Program, StaticImport } from 'oxc-parser'
 const root = path.join(import.meta.dirname, '..')
 const src = path.join(root, 'apps/app/src')
 const routes = path.join(src, 'routes')
-const DATABASE = path.join(src, 'lib/database.ts')
+const DATABASE = path.join(src, 'core/storage/database.ts')
 const ZOD = 'zod'
 const LOCAL_IMPORT = /^(?:\.|~\/|@tamery\/)/u
 const MONACO = /^(?:monaco-editor|@tamery\/monaco)(?:\/|$)/u
@@ -186,7 +186,9 @@ const startupProblems = ['main.tsx', 'routeTree.gen.ts'].flatMap((entry) => {
     true
   )
   return chain
-    ? [`first paint statically reaches Monaco or lib/database: ${chain}`]
+    ? [
+        `first paint statically reaches Monaco or core/storage/database: ${chain}`,
+      ]
     : []
 })
 

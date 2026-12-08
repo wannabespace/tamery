@@ -1,8 +1,8 @@
 import { useMutation } from '@tanstack/react-query'
 import { toast } from 'sonner'
 
+import { queryClient } from '~/core/api/query-client'
 import { setTriggerEnabledQuery } from '~/core/queries/triggers/set-enabled'
-import { queryClient } from '~/lib/query-client'
 
 import type { SectionInspectorProps } from '../../components/inspector'
 import type { TriggerItem } from './trigger-draft'

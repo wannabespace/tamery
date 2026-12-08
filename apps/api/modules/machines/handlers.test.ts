@@ -36,7 +36,7 @@ const createSession = mock((userId: string) =>
   Promise.resolve({ ipAddress: null, token: 'token', userAgent: null, userId })
 )
 const sendNewSignInEmail = mock(() => Promise.resolve())
-mock.module('~/lib/auth', () => ({
+mock.module('~/auth/auth', () => ({
   auth: {
     $context: Promise.resolve({
       internalAdapter: { createSession },

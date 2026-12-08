@@ -21,11 +21,11 @@ import { ShortcutKbd } from '~/core/keyboard/shortcut-kbd'
 import { resourceTablesAndSchemasQueryOptions } from '~/core/queries/tables/list'
 import { createViewQuery } from '~/core/queries/views/create'
 import { attachQuerySource } from '~/core/query-editor/query-source'
+import { runtime } from '~/core/runtime/runtime'
 import type { TableDialogRequest } from '~/core/table/table-dialog'
 import { TableDialog } from '~/core/table/table-dialog'
 import { openTab } from '~/core/tabs/actions'
 import { tableTabId } from '~/core/tabs/ids'
-import { runtime } from '~/lib/runtime'
 
 import { createViewDialogRef } from './stores'
 

@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 
 import { SITE_URL } from '~/constants'
-import { source } from '~/lib/source'
+import { source } from '~/content/source'
 
 export const Route = createFileRoute('/llms.txt')({
   server: {

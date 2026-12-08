@@ -9,10 +9,10 @@ import { Cause, Effect, Exit } from 'effect'
 import { createStore } from 'seitu'
 
 import { agentDatabase } from '~/core/agent/database'
+import { posthog } from '~/core/analytics/posthog'
+import { ApiClient } from '~/core/api/api'
 import { getCollections } from '~/core/collections'
-import { failureMessage, untilAborted } from '~/lib/abort'
-import { ApiClient } from '~/lib/api'
-import { posthog } from '~/lib/posthog'
+import { failureMessage, untilAborted } from '~/core/runtime/abort'
 import {
   recordRefusal,
   withActivityLog,

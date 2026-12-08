@@ -10,7 +10,7 @@ import { useQuery } from '@tanstack/react-query'
 import { format } from 'date-fns'
 import { useState } from 'react'
 
-import { rpc } from '~/lib/rpc'
+import { rpc } from '~/core/api/rpc'
 
 import { AddCreditsDialog } from './add-credits-dialog'
 import { AutoTopUp } from './auto-top-up'

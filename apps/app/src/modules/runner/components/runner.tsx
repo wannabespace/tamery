@@ -39,21 +39,21 @@ import { useRef, useState } from 'react'
 import { useSubscription } from 'seitu/react'
 import { toast } from 'sonner'
 
+import { posthog } from '~/core/analytics/posthog'
 import { useCollections } from '~/core/collections'
 import { useTabContext } from '~/core/connection/route'
 import { wrapExplainQuery } from '~/core/connection/utils'
 import { ShortcutKbd } from '~/core/keyboard/shortcut-kbd'
 import { useShortcuts } from '~/core/keyboard/use-shortcuts'
 import { getQueryLanguage } from '~/core/runtime/language'
+import { runtime } from '~/core/runtime/runtime'
 import { checkOrUpgrade } from '~/core/user/permissions'
-import { posthog } from '~/lib/posthog'
-import { runtime } from '~/lib/runtime'
 import { formatSql } from '~/utils/formatter'
 
-import type { RunnerActions } from '../lib/actions'
-import { RunnerActionsContext } from '../lib/actions'
-import type { RunnerStatement } from '../lib/run'
-import { runnerResultsOptions, runStatements, stopRun } from '../lib/run'
+import type { RunnerActions } from '../actions'
+import { RunnerActionsContext } from '../actions'
+import type { RunnerStatement } from '../run'
+import { runnerResultsOptions, runStatements, stopRun } from '../run'
 import {
   RUNNER_RESULTS_DEFAULT_HEIGHT,
   RUNNER_RESULTS_MAX_HEIGHT,
@@ -63,8 +63,8 @@ import {
   setQuery,
   useRunnerPageStore,
   useRunnerTab,
-} from '../lib/store'
-import { runnerTransaction } from '../lib/transaction'
+} from '../store'
+import { runnerTransaction } from '../transaction'
 import { RunHistoryButton } from './run-history'
 import { useAiEdit } from './runner-ai-edit'
 import { RunnerAlertDialog } from './runner-alert-dialog'

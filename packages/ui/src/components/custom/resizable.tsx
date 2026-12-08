@@ -1,4 +1,4 @@
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import { Group, Panel, Pin, Separator } from 'motion-panels/react'
 import type { ComponentProps } from 'react'
 

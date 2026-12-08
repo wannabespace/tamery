@@ -11,9 +11,9 @@ import { Button } from '@tamery/ui/components/button'
 import { Toolbar, ToolbarButton } from '@tamery/ui/components/toolbar'
 import { useQuery } from '@tanstack/react-query'
 
+import { posthog } from '~/core/analytics/posthog'
 import { useConnectionContext } from '~/core/connection/route'
 import { resourceTablesAndSchemasQueryOptions } from '~/core/queries/tables/list'
-import { posthog } from '~/lib/posthog'
 
 const EMPTY_DATABASE_STARTERS = [
   {

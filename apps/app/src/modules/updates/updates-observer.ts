@@ -5,8 +5,8 @@ import { createStore } from 'seitu'
 import { useSubscription } from 'seitu/react'
 
 import packageJson from '~/../../desktop/package.json' with { type: 'json' }
-import { posthog } from '~/lib/posthog'
-import { queryClient } from '~/lib/query-client'
+import { posthog } from '~/core/analytics/posthog'
+import { queryClient } from '~/core/api/query-client'
 
 export const installUpdate = () => {
   posthog.capture('update_installed')

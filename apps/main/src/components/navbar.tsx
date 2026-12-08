@@ -13,9 +13,9 @@ import { Link } from '@tanstack/react-router'
 import { useMotionValueEvent, useScroll } from 'motion/react'
 import { useState } from 'react'
 
+import { authClient } from '~/core/auth'
+import { posthog } from '~/core/posthog'
 import { useHomePath } from '~/hooks/use-home-path'
-import { authClient } from '~/lib/auth'
-import { posthog } from '~/lib/posthog'
 
 import { Brand } from './brand'
 import { NavbarMenu } from './navbar-menu'

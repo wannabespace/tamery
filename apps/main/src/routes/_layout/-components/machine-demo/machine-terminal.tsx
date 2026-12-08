@@ -1,5 +1,5 @@
 import { MACHINE_URL } from '@tamery/shared/machine'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 
 import { TerminalLine } from '../terminal-line'
 import { TerminalWindow } from '../terminal-window'

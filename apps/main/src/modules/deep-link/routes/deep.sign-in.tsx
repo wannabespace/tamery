@@ -13,7 +13,7 @@ import {
 } from '@tanstack/react-router'
 import { z } from 'zod'
 
-import { callApi } from '~/lib/runtime'
+import { callApi } from '~/core/runtime'
 
 import { OpenStatus } from '../open-status'
 

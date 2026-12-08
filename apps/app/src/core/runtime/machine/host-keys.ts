@@ -2,7 +2,7 @@ import type { MachineId, machineHostKey } from '@tamery/shared/machine'
 import { createStore } from 'seitu'
 import type { z } from 'zod'
 
-import { notifications } from '~/lib/notifications'
+import { notifications } from '~/core/notifications'
 
 type MachineHostKey = z.infer<typeof machineHostKey>
 

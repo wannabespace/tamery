@@ -2,9 +2,9 @@ import { uppercaseFirst } from '@tamery/shared/utils'
 import { useMutation } from '@tanstack/react-query'
 import { toast } from 'sonner'
 
+import { queryClient } from '~/core/api/query-client'
 import { setRowLevelSecurityQuery } from '~/core/queries/policies/set-row-level-security'
 import { resourceTablesAndSchemasQueryOptions } from '~/core/queries/tables/list'
-import { queryClient } from '~/lib/query-client'
 
 import type { SectionInspectorProps } from '../../components/inspector'
 import type { PolicyItem } from './policy-draft'

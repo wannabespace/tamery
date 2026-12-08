@@ -10,13 +10,13 @@ import {
   SelectValue,
 } from '@tamery/ui/components/select'
 import { Switch } from '@tamery/ui/components/switch'
-import { isMac } from '@tamery/ui/lib/os'
 import type { Theme } from '@tamery/ui/theme-store'
 import { themeStore, useTheme } from '@tamery/ui/theme-store'
+import { isMac } from '@tamery/ui/utils/os'
 import { useSubscription } from 'seitu/react'
 
-import { posthog } from '~/lib/posthog'
-import { transparentBackgroundValue } from '~/lib/transparent-background'
+import { posthog } from '~/core/analytics/posthog'
+import { transparentBackgroundValue } from '~/core/shell/transparent-background'
 
 import { AppIconRow } from './app-icon-row'
 

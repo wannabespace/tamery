@@ -12,15 +12,15 @@ import {
   TableHeader,
   TableRow,
 } from '@tamery/ui/components/table'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import type { CSSProperties, RefObject } from 'react'
 import { Fragment } from 'react'
 
 import { AppContextMenu, AppMenuButton } from '~/components/app-context-menu'
 import type { AppMenuNode } from '~/components/app-menu'
 
+import type { CellContext, DefinitionsColumn } from '../columns'
 import type { DefinitionsSort } from '../hooks/use-sort'
-import type { CellContext, DefinitionsColumn } from '../lib/columns'
 
 const SKELETON_ROWS = 6
 const SKELETON_MIN_WIDTH = 40

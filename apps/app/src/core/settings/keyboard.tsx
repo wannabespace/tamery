@@ -7,7 +7,7 @@ import { Switch } from '@tamery/ui/components/switch'
 import { shortcutRevealStore } from '@tamery/ui/hooks/use-shortcut-reveal'
 import { useSubscription } from 'seitu/react'
 
-import { posthog } from '~/lib/posthog'
+import { posthog } from '~/core/analytics/posthog'
 
 import { ShortcutsList } from './shortcuts'
 

@@ -1,6 +1,6 @@
 import { COMPOSER_RADIUS } from '@tamery/ui/components/input-group.utils'
 import { Skeleton } from '@tamery/ui/components/skeleton'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 
 import { CHAT_COLUMN } from './chat-column'
 import { CHAT_COMPOSER_FORM } from './composer-stand-in'

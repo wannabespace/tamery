@@ -1,7 +1,7 @@
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import { Handle, Position } from '@xyflow/react'
 
-import type { DiagramColumn } from '../lib/schema'
+import type { DiagramColumn } from '../schema'
 
 export const handleId = (
   column: string,

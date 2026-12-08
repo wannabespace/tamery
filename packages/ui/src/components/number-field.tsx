@@ -1,7 +1,7 @@
 import { NumberField as NumberFieldPrimitive } from '@base-ui/react/number-field'
 import { MinusSignIcon, PlusSignIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import * as React from 'react'
 
 const stepperClassName = `text-muted-foreground hover:text-foreground relative flex h-full shrink-0 items-center justify-center px-2.5 transition-colors hover:bg-accent in-data-[size=sm]:px-2 pointer-coarse:after:absolute pointer-coarse:after:size-full pointer-coarse:after:min-h-11 pointer-coarse:after:min-w-11`

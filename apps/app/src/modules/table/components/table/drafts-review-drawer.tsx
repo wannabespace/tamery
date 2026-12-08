@@ -20,9 +20,9 @@ import { createTransformer } from '~/core/transformers/create-transformer'
 import { getDisplayValue } from '~/core/transformers/value-transformer'
 import { plural } from '~/utils/plural'
 
-import { useTableColumnsContext } from '../../lib/columns'
-import { tableGridRef } from '../../lib/grid-ref'
-import { useTablePageStore } from '../../lib/store'
+import { useTableColumnsContext } from '../../columns'
+import { tableGridRef } from '../../grid-ref'
+import { useTablePageStore } from '../../store'
 import {
   ChangeList,
   DraftChange,

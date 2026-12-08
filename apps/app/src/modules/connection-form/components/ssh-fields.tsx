@@ -11,7 +11,7 @@ import { Switch } from '@tamery/ui/components/switch'
 import { useSelector } from '@tanstack/react-form'
 import { AnimatePresence } from 'motion/react'
 
-import type { ConnectionForm } from '../lib/connection-form'
+import type { ConnectionForm } from '../connection-form'
 import { Footnote } from './footnote'
 import { PrivateKeyField } from './private-key-field'
 import { TextRow } from './text-row'

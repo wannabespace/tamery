@@ -1,8 +1,8 @@
 import { useMutation } from '@tanstack/react-query'
 import { toast } from 'sonner'
 
-import { fullSignOut } from '~/lib/auth'
-import { queryClient } from '~/lib/query-client'
+import { queryClient } from '~/core/api/query-client'
+import { fullSignOut } from '~/core/auth/auth'
 
 const AUTH_PAGE_TRANSITION_MS = 1000
 

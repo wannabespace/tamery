@@ -12,11 +12,11 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { z } from 'zod'
 
-import { authClient } from '~/lib/auth'
+import { authClient } from '~/core/auth'
 import { handleError } from '~/utils/error'
 
 import { NameStep } from './-components/name-step'
-import { sendSignInCode, useFinishSignIn } from './-lib/sign-in'
+import { sendSignInCode, useFinishSignIn } from './-utils/sign-in'
 
 const { useSearch } = getRouteApi('/_auth/email-code')
 

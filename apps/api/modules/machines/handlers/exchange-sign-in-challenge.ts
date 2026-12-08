@@ -7,7 +7,7 @@ import { ChallengeMismatch } from '@tamery/shared/errors/machines'
 import { makeSignature } from 'better-auth/crypto'
 import { Effect } from 'effect'
 
-import { auth, sendNewSignInEmail } from '~/lib/auth'
+import { auth, sendNewSignInEmail } from '~/auth/auth'
 import { BackgroundWork } from '~/platform/background'
 
 import { SignInChallenges } from '../sign-in-challenge'

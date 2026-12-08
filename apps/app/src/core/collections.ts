@@ -16,10 +16,10 @@ import {
   createConnectionMachinesCollection,
   createMachinesCollection,
 } from '~/core/runtime/machine/sync'
+import type { AppServices } from '~/core/runtime/runtime'
+import { runtime } from '~/core/runtime/runtime'
 import { createSchemaNotesCollection } from '~/core/schema-notes/sync'
 import { createWorkspacesCollection } from '~/core/workspace/sync'
-import type { AppServices } from '~/lib/runtime'
-import { runtime } from '~/lib/runtime'
 import {
   createChatsCollection,
   createChatsMessagesCollection,

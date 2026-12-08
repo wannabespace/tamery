@@ -11,17 +11,17 @@ import { motion } from 'motion/react'
 import { useEffect, useState } from 'react'
 
 import { TitleBar } from '~/components/title-bar'
-import { ApiClient } from '~/lib/api'
+import { posthog } from '~/core/analytics/posthog'
+import { ApiClient } from '~/core/api/api'
+import { rpc } from '~/core/api/rpc'
 import {
   authClient,
   bearerToken,
   isSignedIn,
   successAuthToast,
-} from '~/lib/auth'
-import { lastLocationStorageValue } from '~/lib/last-location'
-import { posthog } from '~/lib/posthog'
-import { rpc } from '~/lib/rpc'
-import { runtime } from '~/lib/runtime'
+} from '~/core/auth/auth'
+import { lastLocationStorageValue } from '~/core/auth/last-location'
+import { runtime } from '~/core/runtime/runtime'
 
 const signInUrl = (type: 'web' | 'desktop') => {
   const verifier = challenge.generateVerifier()

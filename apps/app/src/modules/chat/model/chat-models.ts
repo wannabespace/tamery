@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 
-import { rpc } from '~/lib/rpc'
+import { rpc } from '~/core/api/rpc'
 
 import { agentsQuery } from '../agent/agents'
 

@@ -14,8 +14,8 @@ import {
 import { useIsMutating } from '@tanstack/react-query'
 import { useState } from 'react'
 
+import { rpc } from '~/core/api/rpc'
 import { useConnectionContext } from '~/core/connection/route'
-import { rpc } from '~/lib/rpc'
 
 import { ShareLinkField } from './share-link'
 import { ShareLinkForm } from './share-link-form'

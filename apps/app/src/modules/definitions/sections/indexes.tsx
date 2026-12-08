@@ -23,6 +23,7 @@ import { toast } from 'sonner'
 import { z } from 'zod'
 
 import { Link } from '~/components/link'
+import { queryClient } from '~/core/api/query-client'
 import type { SectionCapabilities } from '~/core/catalog/capabilities'
 import { getCapabilities } from '~/core/catalog/capabilities'
 import { definitionKey } from '~/core/catalog/definition-keys'
@@ -40,8 +41,9 @@ import { recreateIndexQuery } from '~/core/queries/indexes/recreate'
 import { renameIndexQuery } from '~/core/queries/indexes/rename'
 import { resourceTableColumnIdsQueryOptions } from '~/core/queries/tables/columns'
 import { definitionsTabId } from '~/core/tabs/ids'
-import { queryClient } from '~/lib/query-client'
 
+import type { DefinitionsColumn } from '../columns'
+import { nameColumn, numberColumn } from '../columns'
 import {
   OptionsField,
   SchemaField,
@@ -61,8 +63,6 @@ import { DefinitionsPage } from '../components/page'
 import type { RunQuery } from '../hooks/use-definitions-state'
 import { useDefinitionsState } from '../hooks/use-definitions-state'
 import { useFilter } from '../hooks/use-filter'
-import type { DefinitionsColumn } from '../lib/columns'
-import { nameColumn, numberColumn } from '../lib/columns'
 import { MongoIndexInspector } from './mongo-index-inspector'
 
 type IndexItem = z.infer<typeof indexesType>

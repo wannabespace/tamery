@@ -15,16 +15,16 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@tamery/ui/components/tooltip'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import { useMutation } from '@tanstack/react-query'
 import { Reorder, useDragControls } from 'motion/react'
 import { useState } from 'react'
 
 import { AppContextMenu, AppMenuButton } from '~/components/app-context-menu'
 import type { AppMenuNode } from '~/components/app-menu'
+import { queryClient } from '~/core/api/query-client'
+import { rpc } from '~/core/api/rpc'
 import type { AiProvider } from '~/core/user/ai-providers'
-import { queryClient } from '~/lib/query-client'
-import { rpc } from '~/lib/rpc'
 import { agentsQuery } from '~/modules/chat/agent/agents'
 import { chatProviderPinsValue } from '~/modules/chat/stores'
 import { REORDER_TRANSITION } from '~/utils/reorder'

@@ -4,13 +4,13 @@ import { useMutation } from '@tanstack/react-query'
 import { Effect, Redacted } from 'effect'
 import { toast } from 'sonner'
 
+import { rpc } from '~/core/api/rpc'
 import { useCollections } from '~/core/collections'
 import { createConnection } from '~/core/connection/save'
 import type { Connection } from '~/core/connection/sync'
 import { defaultRunsOn } from '~/core/runtime/machine/pairing'
+import { runtime } from '~/core/runtime/runtime'
 import { useActiveWorkspace } from '~/core/workspace/hooks'
-import { rpc } from '~/lib/rpc'
-import { runtime } from '~/lib/runtime'
 import { useIsOnline } from '~/store'
 
 export const useConnectionTransfer = (connection: Connection) => {

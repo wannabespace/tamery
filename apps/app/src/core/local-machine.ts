@@ -1,4 +1,4 @@
-import { isMac } from '@tamery/ui/lib/os'
+import { isMac } from '@tamery/ui/utils/os'
 import { useSubscription } from 'seitu/react'
 
 import { machine } from '~/core/runtime/machine/machine'
@@ -10,7 +10,7 @@ import {
   useMachineRouteById,
   useMachines,
 } from '~/core/runtime/machine/pairing'
-import { runtime } from '~/lib/runtime'
+import { runtime } from '~/core/runtime/runtime'
 
 export const useLocalMachine = (runsOn: RunsOn) => {
   const route = useMachineRouteById(runsOn)

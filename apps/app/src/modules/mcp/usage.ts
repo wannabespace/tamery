@@ -4,11 +4,11 @@ import { format } from 'date-fns'
 import { Effect } from 'effect'
 import { createStore } from 'seitu'
 
+import { posthog } from '~/core/analytics/posthog'
+import { queryClient } from '~/core/api/query-client'
+import { rpc } from '~/core/api/rpc'
 import { permix } from '~/core/user/permissions'
 import { usageQueryOptions } from '~/core/user/usage'
-import { posthog } from '~/lib/posthog'
-import { queryClient } from '~/lib/query-client'
-import { rpc } from '~/lib/rpc'
 
 export const limitDialog = createStore({ open: false })
 

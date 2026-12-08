@@ -7,8 +7,8 @@ import type { Rpc } from 'effect/rpc'
 
 import { AppContextMenu, AppMenuButton } from '~/components/app-context-menu'
 import type { AppMenuNode } from '~/components/app-menu'
-import { queryClient } from '~/lib/query-client'
-import { rpc } from '~/lib/rpc'
+import { queryClient } from '~/core/api/query-client'
+import { rpc } from '~/core/api/rpc'
 
 export const SafeEntryRow = ({
   entry: { createdAt, name },

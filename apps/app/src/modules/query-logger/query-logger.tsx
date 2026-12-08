@@ -33,7 +33,7 @@ import {
   TooltipTrigger,
 } from '@tamery/ui/components/tooltip'
 import { useVirtualizer } from '@tamery/ui/hooks/use-virtualizer'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import type { CSSProperties } from 'react'
 import { useState } from 'react'
 import { useSubscription } from 'seitu/react'
