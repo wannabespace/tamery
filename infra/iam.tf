@@ -37,6 +37,7 @@ locals {
   plan_roles = concat(local.read_roles, ["roles/iam.roleViewer", "roles/iam.serviceAccountViewer", google_project_iam_custom_role.tofu_plan_refresh.id])
 
   project_roles = {
+    tamery-api    = ["roles/telemetry.tracesWriter"]
     tamery-deploy = ["roles/run.developer"]
     # Never a role that sets project IAM or edits alerts: either is a way back to owner, or to acting unseen.
     tamery-tofu      = concat(local.plan_roles, ["roles/run.developer", google_project_iam_custom_role.run_service_iam_setter.id])

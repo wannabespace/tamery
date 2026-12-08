@@ -36,6 +36,7 @@ import { PostHog } from '~/platform/posthog'
 import { Publisher } from '~/platform/publisher'
 import { Resend } from '~/platform/resend'
 import { Stripe } from '~/platform/stripe'
+import { tracingLayer } from '~/platform/tracing'
 
 // WARN(race): `fromEnv` reads the environment once, so portless fills dev URLs in before the provider exists.
 const envProvider = ConfigProvider.layer(
@@ -106,6 +107,7 @@ export const runtime = ManagedRuntime.make(
         Layer.provideMerge(RateLimiter.layerStoreRedis()),
         Layer.provideMerge(redisLayer),
         Layer.provideMerge(loggerLayer),
+        Layer.provideMerge(tracingLayer),
         Layer.provideMerge(ApiConfig.layer)
       )
     ),

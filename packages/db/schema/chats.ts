@@ -33,7 +33,7 @@ export const chats = d.snakeCase.table(
     agent: encryptedJson(),
     // WARN(contract): Read by the previous release only, so it keeps serving during rollout and rollback; never use it.
     compactAt: d.integer(),
-    compactPercent: d.smallint(),
+    compactPercent: d.integer(),
     compaction: encryptedJson().$type<ChatCompaction>(),
     lastMessageAt: d.timestamp({ withTimezone: true }),
     pinnedAt: d.timestamp({ withTimezone: true }),

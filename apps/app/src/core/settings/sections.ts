@@ -12,8 +12,6 @@ import {
   UserGroupIcon,
 } from '@hugeicons/core-free-icons'
 
-import { queryClient } from '~/core/api/query-client'
-import { aiMemoryQueryOptions } from '~/core/user/ai-memory'
 import { AccountSettings } from '~/modules/account/account-settings'
 import { SecuritySettings } from '~/modules/account/security-settings'
 import { AgentActivitySettings } from '~/modules/agent-activity/agent-activity-settings'
@@ -110,7 +108,6 @@ export const settingsSections = [
       'What Tamery AI remembers',
     ],
     slug: 'ai',
-    load: () => queryClient.prefetchQuery(aiMemoryQueryOptions),
   },
   {
     component: SafeStorageSettings,
