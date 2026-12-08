@@ -470,6 +470,9 @@ catalogs:
     date-fns:
       specifier: ^4.4.0
       version: 4.4.0
+    devalue:
+      specifier: ^5.9.4
+      version: 5.9.4
     drizzle-kit:
       specifier: ^1.0.0-rc.6
       version: 1.0.0-rc.5-ab785fc
@@ -2117,6 +2120,9 @@ importers:
       d3-dsv:
         specifier: 'catalog:'
         version: 3.0.2
+      devalue:
+        specifier: 'catalog:'
+        version: 5.9.4
       drizzle-orm:
         specifier: 'catalog:'
         version: 1.0.0-rc.6(@effect/sql-pg@4.1.7(effect@4.1.7))(@libsql/client@0.18.0)(@opentelemetry/api@1.9.1)(@types/mssql@12.3.0(supports-color@7.2.0))(@types/pg@8.23.1)(bun-types@1.4.5)(effect@4.1.7)(mssql@12.8.0(supports-color@7.2.0))(mysql2@3.24.6(@types/node@26.1.1))(pg@8.23.1)(valibot@1.5.0(typescript@7.0.2))(zod@4.6.7)
