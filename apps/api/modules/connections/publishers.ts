@@ -1,7 +1,6 @@
 import {
   Connection,
   ConnectionResource,
-  SchemaNote,
 } from '@tamery/api-contract/connections/schemas'
 import { SyncChange } from '@tamery/api-contract/schemas'
 import { connections } from '@tamery/db/schema'
@@ -36,9 +35,4 @@ export const connectionsPublisher = Publisher.channel(
 export const resourcesPublisher = Publisher.channel(
   'publisher:connections-resources',
   SyncChange(ConnectionResource)
-)
-
-export const schemaNotesPublisher = Publisher.channel(
-  'publisher:schema-notes',
-  SyncChange(SchemaNote)
 )

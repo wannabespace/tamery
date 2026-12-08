@@ -1,4 +1,5 @@
 import {
+  AiBrain01Icon,
   AiChat02Icon,
   DatabaseIcon,
   GlobalSearchIcon,
@@ -9,19 +10,20 @@ import {
   Wrench01Icon,
 } from '@hugeicons/core-free-icons'
 import { InlineCode } from '@tamery/ui/components/custom/inline-code'
+import { Response } from '@tamery/ui/components/response'
 
 import { tableTypeIcon } from '~/core/catalog/table-type'
 import { plural } from '~/utils/plural'
 
 import { LinkedChatPart } from '../chat-links/linked-chat-part'
 import { ChatDisclosure } from '../messages/chat-disclosure'
+import { MODEL_DISALLOWED_ELEMENTS } from '../messages/model-elements'
 import { StatementCard } from '../results/statement-card'
 import { ExplainPlan, StatementPart } from '../results/statement-part'
 import { SubagentPart } from '../subagents/subagent-part'
 import { AskUserPart } from './ask-user-part'
 import type { ChatToolPart, ToolPartActions } from './chat-tool-types'
 import { getLookupDetail } from './lookup-detail'
-import { NotePart } from './note-part'
 import { getStatus, isAnsweredByApp, isRunning } from './tool-status'
 import { getOwnField } from './utils'
 import { WebSources } from './web-sources'
@@ -80,12 +82,6 @@ const LABELS: Partial<
     live: 'Opening',
     object: 'a table',
   },
-  'tool-propose_note': {
-    detail: 'table',
-    done: 'Saved a schema note on',
-    live: 'Saving a schema note on',
-    object: 'this database',
-  },
   'tool-read_chat': {
     done: 'Read an earlier chat',
     live: 'Reading an earlier chat',
@@ -107,6 +103,10 @@ const LABELS: Partial<
     done: 'Searched the schema for',
     live: 'Searching the schema for',
     object: 'names',
+  },
+  'tool-update_memory': {
+    done: 'Updated memory',
+    live: 'Updating memory',
   },
   'tool-web_search': {
     detail: 'query',
@@ -228,6 +228,9 @@ const getIcon = (part: ChatToolPart) => {
     case 'tool-web_search': {
       return GlobalSearchIcon
     }
+    case 'tool-update_memory': {
+      return AiBrain01Icon
+    }
     default: {
       return Wrench01Icon
     }
@@ -240,6 +243,15 @@ const getDetail = (part: ChatToolPart) => {
   }
   if (part.type === 'tool-web_search' && part.state === 'output-available') {
     return <WebSources sources={part.output.sources} />
+  }
+  if (part.type === 'tool-update_memory' && part.input?.memory) {
+    return (
+      <div data-mask>
+        <Response disallowedElements={MODEL_DISALLOWED_ELEMENTS}>
+          {part.input.memory}
+        </Response>
+      </div>
+    )
   }
   const lookup = getLookupDetail(part)
   if (lookup) {
@@ -278,9 +290,6 @@ export const ToolPart = ({
   }
   if (part.type === 'tool-ask_user') {
     return <AskUserPart actions={actions} part={part} />
-  }
-  if (part.type === 'tool-propose_note') {
-    return <NotePart isLive={actions.isLive} part={part} />
   }
   if (part.type === 'tool-message_chat') {
     return <LinkedChatPart isLive={actions.isLive} part={part} />
