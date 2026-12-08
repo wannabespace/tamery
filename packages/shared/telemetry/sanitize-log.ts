@@ -72,7 +72,7 @@ const redactor = deepRedact({
 
 export const sanitizeLogData = <T>(data: T): T => redactor(data) as T
 
-const sanitizeCause = (cause: Cause.Cause<unknown>) =>
+export const sanitizeCause = (cause: Cause.Cause<unknown>) =>
   Cause.annotate(
     Cause.fromReasons(
       cause.reasons.map((reason) => {
@@ -89,24 +89,13 @@ const sanitizeCause = (cause: Cause.Cause<unknown>) =>
   )
 
 /** WARN(security): Every Effect log, cause included, passes `sanitizeLogData` before `formatStructured` renders it: either can hold a connection string or a token. */
-export const jsonLogger = (pretty: boolean, traceProject?: string) =>
-  Logger.make((options) => {
-    const structured = Logger.formatStructured.log({
+export const jsonLogger = (pretty: boolean) =>
+  Logger.make((options) =>
+    Logger.formatStructured.log({
       ...options,
       cause: sanitizeCause(options.cause),
     })
-    const { span } = options.fiber.cache
-    return traceProject && span
-      ? {
-          ...structured,
-          annotations: {
-            ...structured.annotations,
-            'logging.googleapis.com/spanId': span.spanId,
-            'logging.googleapis.com/trace': `projects/${traceProject}/traces/${span.traceId.padStart(32, '0')}`,
-          },
-        }
-      : structured
-  }).pipe(
+  ).pipe(
     Logger.map(({ annotations, cause, level, message, timestamp }) =>
       JSON.stringify(
         sanitizeLogData({ ...annotations, cause, level, message, timestamp }),

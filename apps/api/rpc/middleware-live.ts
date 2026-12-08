@@ -28,7 +28,7 @@ import {
 import type { MissingPermission } from '@tamery/shared/errors/permissions'
 import { httpRequestHeaders } from '@tamery/shared/rpc/server'
 import { sanitizeLogData } from '@tamery/shared/telemetry/sanitize-log'
-import { Cause, Context, Effect, Exit, Layer, Redacted } from 'effect'
+import { Cause, Context, Effect, Exit, Layer, Option, Redacted } from 'effect'
 import type { RpcMiddleware } from 'effect/rpc'
 import { createPermix } from 'permix'
 import { UAParser } from 'ua-parser-js'
@@ -65,36 +65,33 @@ const exitStatus = (exit: Exit.Exit<unknown, unknown>) => {
   return failure._tag === 'Some' ? errorStatus(failure.value) : 500
 }
 
+type RpcLogInfo = Record<string, unknown> & {
+  rpc: string
+  status: number
+  userId?: string
+}
+
 const rpcLog = Effect.gen(function* makeRpcLog() {
   const emails = yield* Emails
   const background = yield* BackgroundWork
   const posthog = yield* PostHog
-  return (status: number, logInfo: Record<string, unknown>, error: unknown) =>
-    Effect.andThen(
-      status >= 500
-        ? Effect.andThen(
-            Effect.sync(() =>
-              posthog?.captureException(error, {
-                distinctId:
-                  typeof logInfo.userId === 'string'
-                    ? logInfo.userId
-                    : undefined,
-                properties: { rpc: logInfo.rpc, status },
-              })
-            ),
-            background.fork(
-              emails.alert({
-                service: 'API',
-                subject: `${status} ${String(logInfo.rpc)}`,
-                text: JSON.stringify(logInfo, null, 2),
-              })
-            )
-          )
-        : Effect.void,
-      (status >= 500 ? Effect.logError : Effect.logInfo)('rpc').pipe(
-        Effect.annotateLogs(logInfo)
-      )
+  return Effect.fnUntraced(function* log(logInfo: RpcLogInfo, error: unknown) {
+    if (logInfo.status < 500) {
+      return yield* Effect.logInfo('rpc').pipe(Effect.annotateLogs(logInfo))
+    }
+    posthog?.captureException(error, {
+      distinctId: logInfo.userId,
+      properties: { rpc: logInfo.rpc, status: logInfo.status },
+    })
+    yield* background.fork(
+      emails.alert({
+        service: 'API',
+        subject: `${logInfo.status} ${logInfo.rpc}`,
+        text: JSON.stringify(logInfo, null, 2),
+      })
     )
+    return yield* Effect.logError('rpc').pipe(Effect.annotateLogs(logInfo))
+  })
 })
 
 const requestLog = Layer.effect(
@@ -105,7 +102,8 @@ const requestLog = Layer.effect(
     return (effect, { payload, rpc }) =>
       Effect.gen(function* logRequest() {
         const startTime = Date.now()
-        const data: Record<string, unknown> = {}
+        const data: { userId?: string; [key: string]: unknown } = {}
+        const span = yield* Effect.option(Effect.currentSpan)
         const requestHeaders = yield* httpRequestHeaders
         const ua = requestHeaders.get('User-Agent')
         const info = {
@@ -129,11 +127,10 @@ const requestLog = Layer.effect(
             const error = Exit.isFailure(exit)
               ? Cause.squash(exit.cause)
               : undefined
-            if (error !== undefined && status !== 499) {
+            if (Exit.isFailure(exit) && status !== 499) {
               data.error = errorLogData(error)
             }
             return log(
-              status,
               {
                 duration: `${Date.now() - startTime}ms`,
                 rpc: rpc._tag,
@@ -143,7 +140,15 @@ const requestLog = Layer.effect(
               },
               error
             )
-          })
+          }),
+          // WARN(engine): Cloud Logging links a line to its trace only by this field; only lines inside the RPC carry it.
+          Effect.annotateLogs(
+            config.GOOGLE_CLOUD_PROJECT && Option.isSome(span)
+              ? {
+                  'logging.googleapis.com/trace': `projects/${config.GOOGLE_CLOUD_PROJECT}/traces/${span.value.traceId}`,
+                }
+              : {}
+          )
         )
       })
   })

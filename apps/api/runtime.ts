@@ -68,10 +68,8 @@ const redisLayer = Layer.unwrap(
 
 const loggerLayer = Layer.unwrap(
   ApiConfig.pipe(
-    Effect.map(({ GOOGLE_CLOUD_PROJECT, NODE_ENV }) =>
-      Logger.layer([
-        jsonLogger(NODE_ENV !== 'production', GOOGLE_CLOUD_PROJECT),
-      ])
+    Effect.map(({ NODE_ENV }) =>
+      Logger.layer([jsonLogger(NODE_ENV !== 'production')])
     )
   )
 )

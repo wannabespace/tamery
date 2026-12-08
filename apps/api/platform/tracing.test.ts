@@ -2,11 +2,11 @@ import { expect, test } from 'bun:test'
 
 import { Cause, Effect, Tracer } from 'effect'
 
-import { withoutMessages } from './tracing'
+import { withSanitizedFailures } from './tracing'
 
-test('a failed span keeps its error type, never its message', async () => {
+test('a failed span exports its failure sanitized', async () => {
   const spans: Tracer.NativeSpan[] = []
-  const tracer = withoutMessages(
+  const tracer = withSanitizedFailures(
     Tracer.make({
       span(options) {
         const span = new Tracer.NativeSpan(options)
@@ -17,7 +17,7 @@ test('a failed span keeps its error type, never its message', async () => {
   )
 
   await Effect.runPromiseExit(
-    Effect.die(new TypeError('secret row')).pipe(
+    Effect.die(new TypeError('connect postgres://admin:hunter2@db/app')).pipe(
       Effect.withSpan('work'),
       Effect.provideService(Tracer.Tracer, tracer)
     )
@@ -28,8 +28,10 @@ test('a failed span keeps its error type, never its message', async () => {
     throw new Error('the span did not end in a failure')
   }
   const exported = Cause.prettyErrors(status.exit.cause)
-  expect(exported.map(({ name }) => name)).toEqual(['TypeError'])
+  expect(exported.map(({ message }) => message)).toEqual([
+    'connect postgres://admin:[REDACTED]@db/app',
+  ])
   expect(
     JSON.stringify(exported.map(({ message, stack }) => [message, stack]))
-  ).not.toContain('secret row')
+  ).not.toContain('hunter2')
 })

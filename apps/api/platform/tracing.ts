@@ -1,4 +1,5 @@
-import { Cause, Effect, Exit, Layer, Predicate, Schema, Tracer } from 'effect'
+import { sanitizeCause } from '@tamery/shared/telemetry/sanitize-log'
+import { Effect, Exit, Layer, Schema, Tracer } from 'effect'
 import {
   FetchHttpClient,
   HttpClient,
@@ -16,30 +17,10 @@ import { ApiConfig } from './config'
 const TOKEN_URL =
   'http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token'
 
-const errorType = (error: unknown) => {
-  if (Predicate.hasProperty(error, '_tag')) {
-    return String(error._tag)
-  }
-  return error instanceof Error ? error.name : typeof error
-}
-
-const typeOnly = (cause: Cause.Cause<unknown>) =>
-  Cause.fromReasons(
-    cause.reasons.map((reason) => {
-      if (Cause.isFailReason(reason)) {
-        const type = errorType(reason.error)
-        return Cause.makeFailReason({ message: type, name: type })
-      }
-      if (Cause.isDieReason(reason)) {
-        const type = errorType(reason.defect)
-        return Cause.makeDieReason({ message: type, name: type })
-      }
-      return reason
-    })
-  )
-
-/** WARN(security): A span exports its failure's message and stack, which can hold bound values, tokens or chat text: keep the type, the message stays in the log. */
-export const withoutMessages = (tracer: Tracer.Tracer): Tracer.Tracer => ({
+/** WARN(security): A span exports its failure's message and stack, which can hold a connection string or bound values: sanitize them as a log's. */
+export const withSanitizedFailures = (
+  tracer: Tracer.Tracer
+): Tracer.Tracer => ({
   ...tracer,
   span(options) {
     const span = tracer.span(options)
@@ -47,15 +28,15 @@ export const withoutMessages = (tracer: Tracer.Tracer): Tracer.Tracer => ({
     span.end = (endTime, exit) =>
       end(
         endTime,
-        Exit.isFailure(exit) ? Exit.failCause(typeOnly(exit.cause)) : exit
+        Exit.isFailure(exit) ? Exit.failCause(sanitizeCause(exit.cause)) : exit
       )
     return span
   },
 })
 
 const googleClient = Effect.gen(function* makeGoogleClient() {
-  const client = HttpClient.filterStatusOk(yield* HttpClient.HttpClient)
-  const token = yield* client
+  const client = yield* HttpClient.HttpClient
+  const token = yield* HttpClient.filterStatusOk(client)
     .execute(
       HttpClientRequest.get(TOKEN_URL).pipe(
         HttpClientRequest.setHeader('Metadata-Flavor', 'Google')
@@ -92,7 +73,7 @@ export const tracingLayer = Layer.unwrap(
                 serviceName: 'api',
               },
               url: 'https://telemetry.googleapis.com/v1/traces',
-            }).pipe(Effect.map(withoutMessages))
+            }).pipe(Effect.map(withSanitizedFailures))
           ).pipe(
             Layer.provideMerge(OtlpExporter.layerFlusher),
             Layer.provide(Layer.effect(HttpClient.HttpClient, googleClient)),
