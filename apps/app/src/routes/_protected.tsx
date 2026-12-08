@@ -64,7 +64,7 @@ const ProtectedLayout = () => {
         <HostKeyDialog />
         <SubscriptionModal />
         <WorkspaceInvitationDialog />
-        <div className="flex h-full flex-col">
+        <div className="flex h-full flex-col" data-live-chrome>
           <ProtectedTitleBar />
           <GlobalBanner />
           <div

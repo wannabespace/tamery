@@ -34,17 +34,23 @@ import { rpc } from '~/core/api/rpc'
 import { useCollections } from '~/core/collections'
 import { MAX_RECONNECTION_ATTEMPTS, reconnecting } from '~/core/runtime/query'
 import { slowQueries } from '~/core/runtime/slow-queries'
+import { BANNER_DISMISSED_KEY, LAST_BANNERS_KEY } from '~/core/storage/keys'
 import {
   openedInvitationId,
   useInvitations,
 } from '~/core/workspace/invitations'
+import {
+  bannerClassName,
+  bannerContentClassName,
+  bannerTypeClassName,
+} from '~/shell'
 import { useIsOnline } from '~/store'
 
 type BannerItem = NonNullable<Rpc.Success<typeof GetBanner>>[number]
 
 const typeConfig = {
   error: {
-    className: 'bg-destructive/5 border-destructive/20',
+    className: bannerTypeClassName.error,
     icon: (
       <HugeiconsIcon
         icon={Alert02Icon}
@@ -54,7 +60,7 @@ const typeConfig = {
     ),
   },
   info: {
-    className: 'bg-info/5 border-info/20',
+    className: bannerTypeClassName.info,
     icon: (
       <HugeiconsIcon
         icon={InformationCircleIcon}
@@ -64,7 +70,7 @@ const typeConfig = {
     ),
   },
   success: {
-    className: 'bg-success/5 border-success/20',
+    className: bannerTypeClassName.success,
     icon: (
       <HugeiconsIcon
         icon={CheckmarkCircle02Icon}
@@ -74,7 +80,7 @@ const typeConfig = {
     ),
   },
   warning: {
-    className: 'bg-warning/5 border-warning/20',
+    className: bannerTypeClassName.warning,
     icon: (
       <HugeiconsIcon
         icon={Alert02Icon}
@@ -89,14 +95,14 @@ const INITIAL_DELAY = 1000
 
 const bannerDismissedValue = createWebStorageValue({
   defaultValue: [],
-  key: 'banner-dismissed',
+  key: BANNER_DISMISSED_KEY,
   schema: z.array(z.string()),
   type: 'localStorage',
 })
 
 const lastBannersValue = createWebStorageValue({
   defaultValue: [],
-  key: 'banner-last',
+  key: LAST_BANNERS_KEY,
   schema: z
     .array(z.looseObject({}))
     .readonly()
@@ -128,11 +134,9 @@ const Banner = ({
     initial={{ height: 0, opacity: 0 }}
     animate={{ height: '2rem', opacity: 1 }}
     exit={{ height: 0, opacity: 0 }}
-    className={cn('relative shrink-0 border-b text-sm', className)}
+    className={cn(bannerClassName, className)}
   >
-    <div className="absolute inset-0 flex h-full items-center gap-2 px-4 py-1">
-      {children}
-    </div>
+    <div className={bannerContentClassName}>{children}</div>
   </motion.div>
 )
 
