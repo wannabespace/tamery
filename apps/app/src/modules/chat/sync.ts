@@ -19,9 +19,11 @@ export interface Chat extends BaseTable {
   compactPercent: number | null
   compaction: ChatCompaction | null
   connectionResourceId: string
+  lastMessageAt: Date | null
   parentChatId: string | null
   pinnedAt: Date | null
   title: string | null
+  waiting: boolean
 }
 
 interface ChatMessage extends BaseTable {

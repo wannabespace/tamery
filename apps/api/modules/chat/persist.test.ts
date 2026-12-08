@@ -23,12 +23,14 @@ let latest: { id: string } | null = null
 let lockedAnswer: unknown[] = []
 let isNewMessage = true
 let resumes = true
+let chat: unknown
 const published: unknown[] = []
 const publish = (...args: unknown[]) => Effect.sync(() => published.push(args))
 const row = (id: string) => ({ id, messageId: 'asked' })
 const built = drizzle.mock({ relations })
 const query = {
   query: {
+    chats: { findFirst: () => Effect.succeed(chat) },
     chatsMessages: {
       findFirst: (
         config: Parameters<typeof built.query.chatsMessages.findFirst>[0]
@@ -180,6 +182,19 @@ test('redaction touches only the output, never the call it answers', async () =>
       },
     },
   ])
+})
+
+test('a chat whose newest message awaits the user is flagged on its row, so the list never loads transcripts', async () => {
+  const lastMessageAt = new Date(1)
+  const messages = [{ createdAt: lastMessageAt, parts: [{ part: call }] }]
+  updates.length = 0
+  chat = { lastMessageAt: null, messages, waiting: false }
+  await answer({ ...call, state: 'input-available' })
+  chat = { lastMessageAt, messages, waiting: true }
+  await answer({ ...call, state: 'input-available' })
+  chat = undefined
+
+  expect(updates).toEqual([{ lastMessageAt, waiting: true }])
 })
 
 const stop = (messageId?: string) =>

@@ -4,7 +4,11 @@ import type {
   AppMessagePart,
   AppUIMessage,
 } from '@tamery/ai/message'
-import { messagesFromPartRows, waitsForUser } from '@tamery/ai/message'
+import {
+  lastMessageAwaitsUser,
+  messagesFromPartRows,
+  waitsForUser,
+} from '@tamery/ai/message'
 import { chats, chatsMessages, chatsMessagesParts } from '@tamery/db/schema'
 import type { SafeEntry } from '@tamery/shared/ai/safe-storage'
 import { safeStorage } from '@tamery/shared/ai/safe-storage'
@@ -18,7 +22,11 @@ import { SafeEntries } from '~/modules/safe-storage'
 import { Db } from '~/platform/db'
 
 import { ChatCompaction } from './compaction'
-import { chatsMessagesChannel, chatsMessagesPartsChannel } from './publishers'
+import {
+  chatsChannel,
+  chatsMessagesChannel,
+  chatsMessagesPartsChannel,
+} from './publishers'
 
 const TOOL_OUTPUT_KEYS: ('errorText' | 'output' | 'state')[] = [
   'errorText',
@@ -41,6 +49,7 @@ const make = Effect.gen(function* makeChatPersist() {
   const db = yield* Db
   const partEvents = yield* chatsMessagesPartsChannel
   const messageEvents = yield* chatsMessagesChannel
+  const chatEvents = yield* chatsChannel
   const compaction = yield* ChatCompaction
   const safeEntries = yield* SafeEntries
   const chatStream = yield* ChatStream
@@ -78,6 +87,46 @@ const make = Effect.gen(function* makeChatPersist() {
       })
     }
     return updated
+  })
+
+  // WARN(sync): Every write to a chat's messages or parts ends here, or the chat list keeps a stale order and waiting flag.
+  const refreshActivity = Effect.fn(function* refreshActivity(data: {
+    chatId: string
+    userId: string
+  }) {
+    const chat = yield* db.query.chats.findFirst({
+      columns: { lastMessageAt: true, waiting: true },
+      where: { id: { eq: data.chatId }, userId: { eq: data.userId } },
+      with: {
+        messages: {
+          columns: { createdAt: true },
+          limit: 1,
+          orderBy: { createdAt: 'desc', id: 'desc' },
+          with: { parts: { columns: { part: true } } },
+        },
+      },
+    })
+    if (!chat) {
+      return
+    }
+    const [last] = chat.messages
+    const lastMessageAt = last?.createdAt ?? null
+    const waiting =
+      !!last && lastMessageAwaitsUser(last.parts.map(({ part }) => part))
+    if (
+      waiting === chat.waiting &&
+      lastMessageAt?.getTime() === chat.lastMessageAt?.getTime()
+    ) {
+      return
+    }
+    const [updated] = yield* db
+      .update(chats)
+      .set({ lastMessageAt, waiting })
+      .where(eq(chats.id, data.chatId))
+      .returning()
+    if (updated) {
+      yield* chatEvents.publish(data.userId, { type: 'update', value: updated })
+    }
   })
 
   // WARN(race): truncateFrom and persistMessage return their events unpublished: run the result only after any outer transaction commits.
@@ -132,6 +181,7 @@ const make = Effect.gen(function* makeChatPersist() {
             messageEvents.publish(data.userId, { key: id, type: 'delete' })
           ),
           cleared,
+          refreshActivity(data),
         ],
         { discard: true }
       )
@@ -309,6 +359,7 @@ const make = Effect.gen(function* makeChatPersist() {
         [
           ...(message ? [messageEvents.publish(data.userId, message)] : []),
           ...parts.map((part) => partEvents.publish(data.userId, part)),
+          refreshActivity(data),
         ],
         { discard: true }
       )
@@ -399,6 +450,7 @@ const make = Effect.gen(function* makeChatPersist() {
         (value) => partEvents.publish(data.userId, { type: 'update', value }),
         { discard: true }
       )
+      yield* refreshActivity(data)
       // WARN(race): Only a call the user took after Stop, on the newest step, resumes a stopped turn; an Auto window's call taken before Stop may finish after it.
       if (
         (yield* chatStream.resumesStop(

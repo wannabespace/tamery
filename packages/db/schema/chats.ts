@@ -35,12 +35,14 @@ export const chats = d.snakeCase.table(
     compactAt: d.integer(),
     compactPercent: d.smallint(),
     compaction: encryptedJson().$type<ChatCompaction>(),
+    lastMessageAt: d.timestamp({ withTimezone: true }),
     pinnedAt: d.timestamp({ withTimezone: true }),
     title: encryptedText('encrypted_title'),
     userId: d
       .uuid()
       .references(() => users.id, { onDelete: 'cascade' })
       .notNull(),
+    waiting: d.boolean().default(false).notNull(),
   },
   (t) => [
     d.index().on(t.userId),
