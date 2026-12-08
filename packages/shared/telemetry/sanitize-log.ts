@@ -72,7 +72,7 @@ const redactor = deepRedact({
 
 export const sanitizeLogData = <T>(data: T): T => redactor(data) as T
 
-const sanitizeCause = (cause: Cause.Cause<unknown>) =>
+export const sanitizeCause = (cause: Cause.Cause<unknown>) =>
   Cause.annotate(
     Cause.fromReasons(
       cause.reasons.map((reason) => {

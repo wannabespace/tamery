@@ -1,5 +1,6 @@
 import { makeRpc } from '@tamery/shared/rpc'
 import { Schema } from 'effect'
+import { Rpc } from 'effect/rpc'
 
 import { LogPayload } from '../middleware'
 
@@ -20,4 +21,6 @@ export const ListReleases = makeRpc('ListReleases', {
       tagName: Schema.String,
     })
   ),
-}).annotate(LogPayload, true)
+})
+  .annotate(LogPayload, true)
+  .annotate(Rpc.TracingEnabled, 'none')
