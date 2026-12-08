@@ -230,13 +230,6 @@ export const routes = {
     update: route('UpdateSavedQuery', authMiddleware, input),
   },
   releases: route('ListReleases', logMiddleware),
-  schemaNotes: {
-    create: route('CreateSchemaNote', authMiddleware, input),
-    events: route('SchemaNoteEvents', authMiddleware),
-    remove: route('RemoveSchemaNote', authMiddleware, input),
-    sync: route('SyncSchemaNotes', authMiddleware, input),
-    update: route('UpdateSchemaNote', authMiddleware, input),
-  },
   shares: {
     list: route('ListShares', authMiddleware),
     remove: route('RemoveShare', authMiddleware, input),

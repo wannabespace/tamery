@@ -18,7 +18,6 @@ import {
 } from '~/core/runtime/machine/sync'
 import type { AppServices } from '~/core/runtime/runtime'
 import { runtime } from '~/core/runtime/runtime'
-import { createSchemaNotesCollection } from '~/core/schema-notes/sync'
 import { createWorkspacesCollection } from '~/core/workspace/sync'
 import {
   createChatsCollection,
@@ -46,7 +45,6 @@ const createCollections = () => {
     connectionsResourcesCollection,
     machinesCollection: createMachinesCollection(),
     queriesCollection: createQueriesCollection(),
-    schemaNotesCollection: createSchemaNotesCollection(),
     workspacesCollection: createWorkspacesCollection(),
   }
 }

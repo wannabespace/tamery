@@ -1,7 +1,7 @@
-import { chats, schemaNotes } from '@tamery/db/schema'
+import { aiMemories, chats } from '@tamery/db/schema'
 import { ChatNotFound } from '@tamery/shared/errors/chat'
 import { ConnectionResourceNotFound } from '@tamery/shared/errors/connections'
-import { and, eq } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import { Context, Effect, Layer } from 'effect'
 
 import { SafeEntries } from '~/modules/safe-storage'
@@ -32,24 +32,14 @@ const make = Effect.gen(function* makeChatSession() {
     if (!resource?.connection) {
       return yield* Effect.fail(new ConnectionResourceNotFound())
     }
-    const notes = yield* db
-      .select({
-        column: schemaNotes.column,
-        note: schemaNotes.note,
-        schema: schemaNotes.schema,
-        table: schemaNotes.table,
-      })
-      .from(schemaNotes)
-      .where(
-        and(
-          eq(schemaNotes.connectionResourceId, data.connectionResourceId),
-          eq(schemaNotes.userId, data.userId)
-        )
-      )
+    const [memory] = yield* db
+      .select({ memory: aiMemories.memory })
+      .from(aiMemories)
+      .where(eq(aiMemories.userId, data.userId))
     const saved = yield* safeEntries.list(data.userId)
     return {
       ...resource.connection,
-      notes,
+      memory: memory?.memory ?? '',
       resource: resource.name,
       safeEntries: saved.map(({ name }) => name),
     }

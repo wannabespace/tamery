@@ -30,11 +30,6 @@ const payloads = {
     name: 'q',
     query: 'select 1',
   },
-  CreateSchemaNote: {
-    connectionResourceId: id(2),
-    id: id(1),
-    note: 'n',
-  },
 }
 
 test.each(Object.entries(payloads))(

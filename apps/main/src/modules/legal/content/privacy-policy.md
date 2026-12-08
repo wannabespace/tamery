@@ -13,7 +13,7 @@ Tamery ("we," "our," "us"), owned by Wannabe Space, LLC, a Delaware limited liab
 
 ### Workspace Data
 
-Your workspaces, their members and the emails you invite, saved queries, schema notes, the names of your safe storage entries and their encrypted values, shares, paired machines, and your AI provider keys and endpoint addresses. Saved SQL, schema notes, safe storage values and AI provider keys are encrypted on our servers.
+Your workspaces, their members and the emails you invite, saved queries, your AI memory, the names of your safe storage entries and their encrypted values, shares, paired machines, and your AI provider keys and endpoint addresses. Saved SQL, AI memory, safe storage values and AI provider keys are encrypted on our servers.
 
 ### MCP Servers
 
@@ -37,14 +37,14 @@ Our website sends page views and account actions (such as sign-in, downloads and
 
 ## 3. What We Do Not Store
 
-- **Your database contents** (rows, query results, table data), except what an AI chat keeps: the results it read or you ran in it, its summaries, and the schema notes it saved (see Chat History). On desktop and on a machine, queries run directly between that computer and your database, unless the connection's **Runs on** is **Tamery Cloud**. In the web app without a machine, for a connection that runs on Tamery Cloud, and for a share you create, Tamery's cloud proxy runs the query and returns its results; a share's results are cached in memory for a short time.
+- **Your database contents** (rows, query results, table data), except what an AI chat keeps: the results it read or you ran in it, its summaries, and what it saved to your AI memory (see Chat History). On desktop and on a machine, queries run directly between that computer and your database, unless the connection's **Runs on** is **Tamery Cloud**. In the web app without a machine, for a connection that runs on Tamery Cloud, and for a share you create, Tamery's cloud proxy runs the query and returns its results; a share's results are cached in memory for a short time.
 - **Unencrypted credentials**: we do not store connection passwords in plain text.
 
 ## 4. What We Send to AI Providers
 
 AI features send an AI provider the data the task needs, including:
 
-- **AI chat**: your messages and attached files, your database schema, your schema notes, and the results of the read-only queries the agent runs on its own to answer you (at most 200 rows and about 60 KB per query). Depending on what you ask, the agent also reads and sends the SQL of your saved queries, the names and engines of your connections, your other chats, a column's most frequent values, query plans, the results of changes you run and of SQL you run from the chat, rows from your other connections, and the instructions of a local skill you invoke. A long chat is summarized, so the earlier messages and the rows in them are sent again for the summary.
+- **AI chat**: your messages and attached files, your database schema, your AI memory, and the results of the read-only queries the agent runs on its own to answer you (at most 200 rows and about 60 KB per query). Depending on what you ask, the agent also reads and sends the SQL of your saved queries, the names and engines of your connections, your other chats, a column's most frequent values, query plans, the results of changes you run and of SQL you run from the chat, rows from your other connections, and the instructions of a local skill you invoke. A long chat is summarized, so the earlier messages and the rows in them are sent again for the summary.
 - **Changes in Auto mode**: a change to your data or schema runs only after you click **Run**, or, in **Auto** approval mode, after a check sends the statement, your request and the agent's previous message to an AI model and judges that it does only what you asked. The check is an AI model and can be wrong.
 - **Query editor and table browser**: the editor's text, your request, attached screenshots and your database schema for AI edits, fixes and completions, plus the database's error message for fixes, which can contain values from your rows, and the table's columns for AI filters.
 - **Explain with AI**: connection diagnostics with identifiers and secrets removed.

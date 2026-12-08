@@ -4,7 +4,6 @@ import {
   ComputerTerminal01Icon,
   KeyboardIcon,
   McpServerIcon,
-  NoteIcon,
   PaintBoardIcon,
   SafeIcon,
   Settings02Icon,
@@ -13,6 +12,8 @@ import {
   UserGroupIcon,
 } from '@hugeicons/core-free-icons'
 
+import { queryClient } from '~/core/api/query-client'
+import { aiMemoryQueryOptions } from '~/core/user/ai-memory'
 import { AccountSettings } from '~/modules/account/account-settings'
 import { SecuritySettings } from '~/modules/account/security-settings'
 import { AgentActivitySettings } from '~/modules/agent-activity/agent-activity-settings'
@@ -24,7 +25,6 @@ import { AppearanceSettings } from './appearance'
 import { GeneralSettings } from './general'
 import { KeyboardSettings } from './keyboard'
 import { SafeStorageSettings } from './safe-storage'
-import { SchemaNotesSettings } from './schema-notes'
 import { WorkspaceSettings } from './workspace'
 
 // WARN(sync): Keep `keywords` in step with each page's group and row titles, and groups in order, since the sidebar labels a group above its first page.
@@ -106,8 +106,11 @@ export const settingsSections = [
       'Auto top-up',
       'Usage',
       'Tokens',
+      'Memory',
+      'What Tamery AI remembers',
     ],
     slug: 'ai',
+    load: () => queryClient.prefetchQuery(aiMemoryQueryOptions),
   },
   {
     component: SafeStorageSettings,
@@ -224,13 +227,5 @@ export const settingsSections = [
       'Leave workspace',
     ],
     slug: 'workspace',
-  },
-  {
-    component: SchemaNotesSettings,
-    group: 'Workspace',
-    icon: NoteIcon,
-    label: 'Schema notes',
-    keywords: ['Notes', 'AI context'],
-    slug: 'schema-notes',
   },
 ]
