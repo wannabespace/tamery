@@ -1,4 +1,4 @@
-import type { ChatProvider } from '@tamery/ai/models'
+import type { AiKey, ChatProvider } from '@tamery/ai/models'
 import { TAMERY_ACCOUNT } from '@tamery/ai/models'
 import { aiProviders, users } from '@tamery/db/schema'
 import type {
@@ -79,35 +79,41 @@ const TAMERY_PROVIDER: ChatProvider = {
 const ownedBy = (userId: string, id: string) =>
   and(eq(aiProviders.userId, userId), eq(aiProviders.id, id))
 
-const getChatProvider = (row: AiProviderRow): ChatProvider | null => {
-  const { id, status } = row
-  if (row.kind === 'tamery') {
-    return { ...TAMERY_PROVIDER, id, status }
-  }
+export const getAiKey = (row: AiProviderRow): AiKey | null => {
   if (row.kind === 'endpoint') {
     return row.baseUrl && row.model
       ? {
-          id,
-          key: {
-            baseUrl: row.baseUrl,
-            key: row.key,
-            model: row.model,
-            provider: 'endpoint',
-          },
-          kind: 'endpoint',
-          name: row.name ?? `${CUSTOM_ENDPOINT} (${row.model})`,
-          status,
+          baseUrl: row.baseUrl,
+          key: row.key,
+          model: row.model,
+          provider: 'endpoint',
         }
       : null
   }
-  if (row.kind === 'agent' || !row.key) {
+  if (row.kind === 'agent' || row.kind === 'tamery' || !row.key) {
+    return null
+  }
+  return { key: row.key, provider: row.kind }
+}
+
+const getChatProvider = (row: AiProviderRow): ChatProvider | null => {
+  const { id, name, status } = row
+  if (row.kind === 'tamery') {
+    return { ...TAMERY_PROVIDER, id, status }
+  }
+  const key = getAiKey(row)
+  if (!key) {
     return null
   }
   return {
     id,
-    key: { key: row.key, provider: row.kind },
-    kind: row.kind,
-    name: row.name ?? AI_KEY_PROVIDERS[row.kind],
+    key,
+    kind: key.provider,
+    name:
+      name ??
+      (key.provider === 'endpoint'
+        ? `${CUSTOM_ENDPOINT} (${key.model})`
+        : AI_KEY_PROVIDERS[key.provider]),
     status,
   }
 }
