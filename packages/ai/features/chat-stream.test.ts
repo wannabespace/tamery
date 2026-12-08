@@ -189,7 +189,7 @@ test('a stop during setup keeps the chat claimed until that setup lets it go', a
 test('only a call that only reads frees its claim soon; any other holds it an hour', async () => {
   const calls = {
     message: 'message_chat',
-    note: 'propose_note',
+    memory: 'update_memory',
     read: 'query',
     subagent: 'spawn_agent',
   }
@@ -210,7 +210,7 @@ test('only a call that only reads frees its claim soon; any other holds it an ho
   expect(expiries.get('ai:tool-call:chat:read')).toBe(60)
   expect(expiries.get('ai:tool-call:chat:subagent')).toBe(3600)
   expect(expiries.get('ai:tool-call:chat:message')).toBe(3600)
-  expect(expiries.get('ai:tool-call:chat:note')).toBe(3600)
+  expect(expiries.get('ai:tool-call:chat:memory')).toBe(3600)
 })
 
 const claimRenewed = (toolName: string, windowId: string) =>

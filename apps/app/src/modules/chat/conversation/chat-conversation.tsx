@@ -258,7 +258,7 @@ export const ChatConversation = ({
                   meter={
                     <ContextMeter
                       chatId={session.chatId}
-                      compactAt={session.compactAt}
+                      compactPercent={session.compactPercent}
                       isCompacting={compact.isPending}
                       isWorking={session.isWorking}
                       messages={session.messages}

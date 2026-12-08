@@ -1,17 +1,13 @@
-import { compactAt } from '@tamery/ai/models'
 import { ChatRpcs } from '@tamery/api-contract/chat'
 import { CurrentSession } from '@tamery/api-contract/context'
 import { chats } from '@tamery/db/schema'
-import { BadRequest } from '@tamery/shared/errors/http'
 import { and, eq } from 'drizzle-orm'
-import { Effect, Schema } from 'effect'
+import { Effect } from 'effect'
 
 import { Db } from '~/platform/db'
 import { requirePermission } from '~/rpc/permissions'
 
 import { chatsChannel } from '../publishers'
-
-const isCompactAt = Schema.is(Schema.NullOr(compactAt))
 
 export const updateChatHandler = ChatRpcs.toLayerHandler(
   'UpdateChat',
@@ -22,12 +18,6 @@ export const updateChatHandler = ChatRpcs.toLayerHandler(
       Effect.gen(function* updateChat() {
         const { user } = yield* CurrentSession
         yield* requirePermission('ai.chat.use')
-        if (
-          changes.compactAt !== undefined &&
-          !isCompactAt(changes.compactAt)
-        ) {
-          return yield* new BadRequest()
-        }
         const [chat] = yield* db
           .update(chats)
           .set(changes)

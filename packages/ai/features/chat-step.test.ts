@@ -177,7 +177,7 @@ const send = async (messages: AppUIMessage[] = [HI], isSubagent = false) => {
     connection: {
       id: 'c',
       name: 'db',
-      notes: [],
+      memory: '',
       resource: null,
       safeEntries: [],
       type: ConnectionType.Postgres,
@@ -276,7 +276,7 @@ const answer = async (
     connection: {
       id: 'c',
       name: 'db',
-      notes: [],
+      memory: '',
       resource: null,
       safeEntries: [],
       type: ConnectionType.Postgres,

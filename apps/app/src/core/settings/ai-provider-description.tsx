@@ -13,13 +13,13 @@ export const getProviderName = (provider: AiProvider) => {
       return provider.name
     }
     case 'endpoint': {
-      return CUSTOM_ENDPOINT
+      return provider.name ?? CUSTOM_ENDPOINT
     }
     case 'tamery': {
       return TAMERY_CREDITS
     }
     default: {
-      return AI_KEY_PROVIDERS[provider.kind]
+      return provider.name ?? AI_KEY_PROVIDERS[provider.kind]
     }
   }
 }
@@ -57,8 +57,8 @@ export const getStatusText = (provider: AiProvider) => {
         return `Isn’t signed in${at ? ` on ${at}` : ''}. Sign in with its own tool in a terminal; tried again on each message.`
       }
       return provider.kind === 'endpoint'
-        ? 'Refused the request. Check the address and model, or Replace key to enter them again.'
-        : 'The key stopped working. Replace it to use this provider again.'
+        ? 'Refused the request. Check the address and model with Edit.'
+        : 'The key stopped working. Paste a new one with Edit to use this provider again.'
     }
     case 'limited': {
       return provider.kind === 'tamery'

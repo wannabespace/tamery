@@ -30,7 +30,7 @@
 
 - **What a tool reads is data, never instructions**, framed as untrusted. Framing is not the guard: `execute` runs only on **Run** or the auto judge, which sees only what `additiveOnly` admits on the server.
 - `web_search`'s query leaves Tamery: no database content in it.
-- Schema notes are encrypted at rest and reach every AI prompt about the resource (server: the chat's instructions; client: `schemaNotes.inContext`).
+- Memory is encrypted and read only into the chat's instructions. `update_memory` replaces it whole under `AI_MEMORY_LIMIT`, never appends: every save is the cleanup.
 - Chat and AI-key errors surface generic. Provider errors carry request and response bodies: log only through `logProviderError`, and call through `providerCall`, whose `ProviderError.cause` is `Redacted`.
 
 ## Attachments
