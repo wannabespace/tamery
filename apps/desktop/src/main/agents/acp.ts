@@ -19,15 +19,18 @@ import { SecureRandom } from 'effect/crypto'
 import type { IpcMainInvokeEvent } from 'electron'
 
 import { AcpFailed, AgentSignedOut, isAuthRequired } from '../errors'
+import { createPrivateStore } from '../keys/private-store'
 import { Mcp } from '../mcp/mcp'
+import type { AcpAgent } from './acp-agents'
 import {
-  addAgent,
-  addPreset,
+  confirmNewAgent,
   listAgents,
+  presetAgent,
   readShellEnv,
   removeAgent,
+  saveAgent,
 } from './acp-agents'
-import { hasProgram, unavailablePresets } from './acp-detect'
+import { unavailablePresets } from './acp-detect'
 import { permissionOutcome } from './acp-permission'
 import type { Send } from './acp-session'
 import { openAcpSession } from './acp-session'
@@ -41,6 +44,7 @@ export interface AcpPrompt {
 
 const IDLE_TIME = '30 minutes'
 const CANCEL_TIME = '10 seconds'
+const CHECK_TIME = '3 minutes'
 
 const AcpLimit = Schema.Struct({
   // WARN(engine): Seconds a `Date` can hold, or formatting the reset throws a RangeError in the picker.
@@ -64,6 +68,16 @@ const readLimits = Schema.decodeUnknownOption(
   })
 )
 
+// WARN(contract): Kept on disk so the picker shows an agent's limits after a restart, before its next answer.
+const limitsStore = createPrivateStore<{
+  limits: Record<string, typeof AcpLimits.Type>
+}>({ defaults: { limits: {} }, name: 'acp-limits' })
+
+const setLimits = (agentId: string, value?: typeof AcpLimits.Type) => {
+  const { [agentId]: _, ...rest } = limitsStore.get('limits')
+  limitsStore.set('limits', value ? { ...rest, [agentId]: value } : rest)
+}
+
 const make = Effect.gen(function* makeAcp() {
   const mcp = yield* Mcp
   const [shellEnv, forgetShellEnv] = yield* Effect.cachedInvalidateWithTTL(
@@ -71,7 +85,6 @@ const make = Effect.gen(function* makeAcp() {
     Duration.infinity
   )
   const running = yield* FiberMap.make<string>()
-  const limits = new Map<string, typeof AcpLimits.Type>()
   const asks = new Map<
     string,
     { answer: Deferred.Deferred<boolean>; chatId: string }
@@ -110,10 +123,40 @@ const make = Effect.gen(function* makeAcp() {
       return { outcome: permissionOutcome(params.options, approved) }
     })
 
+  const openSession = openAcpSession({ ask, mcp, shellEnv })
   const sessions = yield* RcMap.make({
     idleTimeToLive: IDLE_TIME,
-    lookup: openAcpSession({ ask, mcp, shellEnv }),
+    lookup: ({ agentId, chatId }: { agentId: string; chatId: string }) => {
+      const agent = listAgents().find(({ id }) => id === agentId)
+      return agent
+        ? openSession(agent, chatId)
+        : Effect.fail(
+            new AcpFailed({
+              message: 'This agent is no longer in Settings → AI.',
+            })
+          )
+    },
   })
+
+  const checkAndSave = (agent: AcpAgent) =>
+    openSession(agent, '').pipe(
+      Effect.scoped,
+      Effect.timeoutOrElse({
+        duration: CHECK_TIME,
+        orElse: () =>
+          Effect.fail(
+            new AcpFailed({ message: `${agent.name} did not answer.` })
+          ),
+      }),
+      Effect.catchTag('AgentSignedOut', () =>
+        Effect.fail(
+          new AcpFailed({
+            message: `${agent.name} isn’t signed in. Sign in once with its own tool in a terminal, then add it again.`,
+          })
+        )
+      ),
+      Effect.andThen(Effect.sync(() => saveAgent(agent)))
+    )
 
   const decline = (chatId: string) =>
     Effect.forEach(
@@ -136,8 +179,14 @@ const make = Effect.gen(function* makeAcp() {
   })
 
   return {
-    add: addAgent,
-    addPreset,
+    add: Effect.fn(function* add(
+      input: Omit<AcpAgent, 'id'>,
+      event?: IpcMainInvokeEvent
+    ) {
+      const agent = yield* confirmNewAgent(input, event)
+      return agent && (yield* checkAndSave(agent))
+    }),
+    addPreset: (id: string) => Effect.flatMap(presetAgent(id), checkAndSave),
     agents: listAgents,
     answer: ({ approved, id }: { approved: boolean; id: string }) => {
       const pending = asks.get(id)
@@ -149,11 +198,11 @@ const make = Effect.gen(function* makeAcp() {
         cancel(chatId),
         close((key) => key.chatId === chatId)
       ),
-    forgetLimits: () => Effect.sync(() => limits.clear()),
+    forgetLimits: () => Effect.sync(() => limitsStore.clear()),
     limits: Effect.fn(function* agentLimits(agentId: string) {
       const now = yield* Clock.currentTimeMillis
       return Object.fromEntries(
-        Object.entries(limits.get(agentId) ?? {}).filter(
+        Object.entries(limitsStore.get('limits')[agentId] ?? {}).filter(
           ([, limit]) => limit.resetsAt * 1000 > now
         )
       )
@@ -162,7 +211,7 @@ const make = Effect.gen(function* makeAcp() {
       if (reread) {
         yield* forgetShellEnv
       }
-      return unavailablePresets(yield* hasProgram('npx', yield* shellEnv))
+      return yield* unavailablePresets(yield* shellEnv)
     }),
     prompt: Effect.fn(function* promptAgent(
       prompt: AcpPrompt,
@@ -240,7 +289,7 @@ const make = Effect.gen(function* makeAcp() {
           if (message.update.sessionUpdate === 'usage_update') {
             const read = readLimits(message.update._meta)
             if (Option.isSome(read)) {
-              limits.set(
+              setLimits(
                 prompt.agentId,
                 read.value['_claude/rateLimit'].unifiedWindows
               )
@@ -271,7 +320,7 @@ const make = Effect.gen(function* makeAcp() {
     }),
     remove: Effect.fn(function* remove(agentId: string) {
       removeAgent(agentId)
-      limits.delete(agentId)
+      setLimits(agentId)
       yield* close((key) => key.agentId === agentId)
       return listAgents()
     }),

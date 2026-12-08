@@ -14,7 +14,8 @@ import { app } from 'electron'
 import { AcpFailed, AgentSignedOut, isAuthRequired } from '../errors'
 import type { Mcp } from '../mcp/mcp'
 import { lendToken } from '../mcp/mcp-token'
-import { listAgents, spawnAgent } from './acp-agents'
+import type { AcpAgent } from './acp-agents'
+import { spawnAgent } from './acp-agents'
 
 export type AcpEvent =
   | { kind: 'update'; update: SessionUpdate }
@@ -46,19 +47,7 @@ export const openAcpSession = ({
   mcp: Mcp['Service']
   shellEnv: Effect.Effect<NodeJS.ProcessEnv>
 }) =>
-  Effect.fn(function* openSession({
-    agentId,
-    chatId,
-  }: {
-    agentId: string
-    chatId: string
-  }) {
-    const agent = listAgents().find(({ id }) => id === agentId)
-    if (!agent) {
-      return yield* new AcpFailed({
-        message: 'This agent is no longer in Settings → AI.',
-      })
-    }
+  Effect.fn(function* openSession(agent: AcpAgent, chatId: string) {
     const acp = yield* Effect.promise(() => import('@agentclientprotocol/sdk'))
     let stderr = ''
     const failed = () =>
