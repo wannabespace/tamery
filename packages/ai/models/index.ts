@@ -1,10 +1,11 @@
+export { chatModels, chatModelVariations } from './list'
 export {
-  compactAt,
-  chatModels,
-  chatModelVariations,
-  MAX_COMPACT_AT,
-} from './list'
-export { AUTO_MODEL, chatEffort, getCompactAt, servesModel } from './settings'
+  AUTO_MODEL,
+  chatEffort,
+  compactPercent,
+  getCompactAt,
+  servesModel,
+} from './settings'
 export type { ChatEffort } from './settings'
 export { dictationFor, TAMERY_ACCOUNT, verifyAiKey } from './own-key'
 export {

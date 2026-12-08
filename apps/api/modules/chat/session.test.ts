@@ -63,7 +63,7 @@ test('a concurrent chat insert requires a matching owner and resource', async ()
   expect(findFirst).toHaveBeenCalledTimes(2)
   expect(findFirst).toHaveBeenLastCalledWith({
     columns: {
-      compactAt: true,
+      compactPercent: true,
       parentChatId: true,
       title: true,
     },
