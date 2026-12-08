@@ -156,4 +156,24 @@ describe('jsonLogger', () => {
     expect(String(lines[0])).toContain('[REDACTED]')
     expect(String(lines[1])).toContain('Failed query: select 1')
   })
+
+  it('links a log inside a span to its Cloud Trace', () => {
+    const lines: unknown[] = []
+    const stdout = spyOn(console, 'info').mockImplementation((line) => {
+      lines.push(line)
+    })
+    Effect.runSync(
+      Effect.logInfo('rpc').pipe(
+        Effect.withSpan('request'),
+        Effect.provide(Logger.layer([jsonLogger(false, 'tamery')]))
+      )
+    )
+    stdout.mockRestore()
+
+    expect(JSON.parse(String(lines[0]))).toMatchObject({
+      'logging.googleapis.com/trace': expect.stringMatching(
+        /^projects\/tamery\/traces\/[\da-f]{32}$/u
+      ),
+    })
+  })
 })

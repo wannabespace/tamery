@@ -29,7 +29,7 @@ AI conversation history is stored both locally on your device and synced to our 
 
 ### Analytics
 
-Usage events collected via PostHog (EU servers), linked to your account's ID, email and name. Events carry counts and categories only, never passwords, connection strings, query text or database contents. In the app, session recording is on by default; it masks what you type and the parts of the screen that show your data and names. You can turn off the app's usage events, error reports and session recording on a device under **Settings → General**. The command-line tool (`tamery`) sends usage events too, without session recording, and sends none while the `DO_NOT_TRACK` environment variable is set.
+Usage events collected via PostHog (EU servers), linked to your account's ID, email and name. Events carry counts and categories only, never passwords, connection strings, query text or database contents. In the app, session recording is on by default; it masks what you type and the parts of the screen that show your data and names. You can turn off the app's usage events, error reports and session recording on a device under **Settings → General**. When our server fails to handle one of your requests, it sends an error report to PostHog linked to your account's ID, with secrets removed from it; that setting does not cover these. The command-line tool (`tamery`) sends usage events too, without session recording, and sends none while the `DO_NOT_TRACK` environment variable is set.
 
 ### Our Website
 
@@ -66,21 +66,21 @@ Who receives it depends on who answers:
 
 ## 5. Third-Party Services
 
-| Service                        | Purpose                                     |
-| ------------------------------ | ------------------------------------------- |
-| OpenRouter                     | Routing AI requests to the model providers  |
-| AI model providers (see 4)     | AI-powered SQL generation and assistance    |
-| Mistral                        | Query editor completions                    |
-| Exa                            | Web search for AI features                  |
-| Apps whose MCP servers you add | Tool calls you run from the AI chat         |
-| Stripe                         | Subscription billing and payment processing |
-| PostHog (EU)                   | Usage analytics and session recording       |
-| OneDollarStats                 | Website traffic analytics (marketing site)  |
-| Resend                         | Transactional email and our contact list    |
-| ToDesktop                      | Desktop app downloads and updates           |
-| Google Cloud (Frankfurt)       | Hosting, database and file storage          |
-| Cloudflare                     | Network and TLS in front of our servers     |
-| Google OAuth, GitHub OAuth     | Social login                                |
+| Service                        | Purpose                                              |
+| ------------------------------ | ---------------------------------------------------- |
+| OpenRouter                     | Routing AI requests to the model providers           |
+| AI model providers (see 4)     | AI-powered SQL generation and assistance             |
+| Mistral                        | Query editor completions                             |
+| Exa                            | Web search for AI features                           |
+| Apps whose MCP servers you add | Tool calls you run from the AI chat                  |
+| Stripe                         | Subscription billing and payment processing          |
+| PostHog (EU)                   | Usage analytics, error reports and session recording |
+| OneDollarStats                 | Website traffic analytics (marketing site)           |
+| Resend                         | Transactional email and our contact list             |
+| ToDesktop                      | Desktop app downloads and updates                    |
+| Google Cloud (Frankfurt)       | Hosting, database and file storage                   |
+| Cloudflare                     | Network and TLS in front of our servers              |
+| Google OAuth, GitHub OAuth     | Social login                                         |
 
 ## 6. Why We Use Your Data
 

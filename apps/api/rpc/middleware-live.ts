@@ -40,6 +40,7 @@ import { SessionActivity } from '~/lib/session-activity'
 import { AiProviders, Credits, Subscriptions } from '~/modules/billing'
 import { BackgroundWork } from '~/platform/background'
 import { ApiConfig } from '~/platform/config'
+import { PostHog } from '~/platform/posthog'
 import { permissions, requirePermission } from '~/rpc/permissions'
 
 import { isDesktopOutdated } from './context'
@@ -67,15 +68,27 @@ const exitStatus = (exit: Exit.Exit<unknown, unknown>) => {
 const rpcLog = Effect.gen(function* makeRpcLog() {
   const emails = yield* Emails
   const background = yield* BackgroundWork
-  return (status: number, logInfo: Record<string, unknown>) =>
+  const posthog = yield* PostHog
+  return (status: number, logInfo: Record<string, unknown>, error: unknown) =>
     Effect.andThen(
       status >= 500
-        ? background.fork(
-            emails.alert({
-              service: 'API',
-              subject: `${status} ${String(logInfo.rpc)}`,
-              text: JSON.stringify(logInfo, null, 2),
-            })
+        ? Effect.andThen(
+            Effect.sync(() =>
+              posthog?.captureException(error, {
+                distinctId:
+                  typeof logInfo.userId === 'string'
+                    ? logInfo.userId
+                    : undefined,
+                properties: { rpc: logInfo.rpc, status },
+              })
+            ),
+            background.fork(
+              emails.alert({
+                service: 'API',
+                subject: `${status} ${String(logInfo.rpc)}`,
+                text: JSON.stringify(logInfo, null, 2),
+              })
+            )
           )
         : Effect.void,
       (status >= 500 ? Effect.logError : Effect.logInfo)('rpc').pipe(
@@ -113,16 +126,23 @@ const requestLog = Layer.effect(
           Effect.provideService(RequestInfo, info),
           Effect.onExit((exit) => {
             const status = exitStatus(exit)
-            if (Exit.isFailure(exit) && status !== 499) {
-              data.error = errorLogData(Cause.squash(exit.cause))
+            const error = Exit.isFailure(exit)
+              ? Cause.squash(exit.cause)
+              : undefined
+            if (error !== undefined && status !== 499) {
+              data.error = errorLogData(error)
             }
-            return log(status, {
-              duration: `${Date.now() - startTime}ms`,
-              rpc: rpc._tag,
+            return log(
               status,
-              ...(ua ? { userAgent: ua } : {}),
-              ...sanitizeLogData(data),
-            })
+              {
+                duration: `${Date.now() - startTime}ms`,
+                rpc: rpc._tag,
+                status,
+                ...(ua ? { userAgent: ua } : {}),
+                ...sanitizeLogData(data),
+              },
+              error
+            )
           })
         )
       })
