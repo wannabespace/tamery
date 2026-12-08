@@ -1,3 +1,4 @@
+import { sanitizeLogData } from '@tamery/shared/telemetry/sanitize-log'
 import { Context, Effect, Layer } from 'effect'
 import { PostHog as PostHogClient } from 'posthog-node'
 
@@ -17,6 +18,18 @@ export class PostHog extends Context.Service<PostHog, PostHogClient | null>()(
         Effect.sync(
           () =>
             new PostHogClient(POSTHOG_TOKEN, {
+              beforeSend: (event) =>
+                event.event === '$exception'
+                  ? {
+                      ...event,
+                      properties: {
+                        ...event.properties,
+                        $exception_list: sanitizeLogData(
+                          event.properties?.$exception_list
+                        ),
+                      },
+                    }
+                  : event,
               // WARN(engine): A crash skips the SIGTERM flush, so a batched event dies with the instance.
               flushAt: 1,
               host: 'https://eu.i.posthog.com',
