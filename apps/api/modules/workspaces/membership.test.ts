@@ -3,7 +3,7 @@ import { expect, mock, test } from 'bun:test'
 import { Effect, Layer, ManagedRuntime } from 'effect'
 
 const left = Promise.withResolvers<boolean>()
-mock.module('~/lib/auth', () => ({
+mock.module('~/auth/auth', () => ({
   auth: { api: { leaveOrganization: () => left.promise } },
 }))
 

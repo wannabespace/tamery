@@ -1,10 +1,7 @@
 import type { DeepKeys } from '@tanstack/react-form'
 import type { ComponentProps, ReactNode } from 'react'
 
-import type {
-  ConnectionForm,
-  ConnectionFormValues,
-} from '../lib/connection-form'
+import type { ConnectionForm, ConnectionFormValues } from '../connection-form'
 
 type FieldName = DeepKeys<ConnectionFormValues>
 

@@ -6,15 +6,15 @@ import type { RefObject } from 'react'
 import { useState } from 'react'
 import { useSubscription } from 'seitu/react'
 
+import { posthog } from '~/core/analytics/posthog'
 import { getCapabilities } from '~/core/catalog/capabilities'
 import { useConnectionContext } from '~/core/connection/route'
 import type { Column } from '~/core/table/cell/utils'
 import { getColumnKind } from '~/core/table/cell/utils'
-import { posthog } from '~/lib/posthog'
 
-import { useTableColumnsContext } from '../../lib/columns'
-import { tableGridRef } from '../../lib/grid-ref'
-import { useTablePageStore } from '../../lib/store'
+import { useTableColumnsContext } from '../../columns'
+import { tableGridRef } from '../../grid-ref'
+import { useTablePageStore } from '../../store'
 
 export type FilterTarget = Pick<ActiveFilter, 'column' | 'path' | 'via'>
 

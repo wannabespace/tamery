@@ -5,8 +5,8 @@ import { useSubscription } from 'seitu/react'
 
 import { useConnectionContext } from '~/core/connection/route'
 import { getColumnKind } from '~/core/table/cell/utils'
-import { useTableColumnsContext } from '~/modules/table/lib/columns'
-import { columnView, useTablePageStore } from '~/modules/table/lib/store'
+import { useTableColumnsContext } from '~/modules/table/columns'
+import { columnView, useTablePageStore } from '~/modules/table/store'
 
 export const useShareView = (schema: string, table: string): ShareView => {
   const { dialect } = useConnectionContext()

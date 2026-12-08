@@ -1,4 +1,4 @@
-import type { Panel } from '~/lib/panels'
+import type { Panel } from '~/core/shell/panels'
 
 import { Navigator } from './navigator'
 import { navigatorOpenValue } from './stores'

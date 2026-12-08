@@ -16,8 +16,8 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@tamery/ui/components/tooltip'
-import { copy as copyToClipboard } from '@tamery/ui/lib/copy'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
+import { copy as copyToClipboard } from '@tamery/ui/utils/copy'
 import { useParams } from '@tanstack/react-router'
 
 import { AppContextMenu, AppMenuButton } from '~/components/app-context-menu'

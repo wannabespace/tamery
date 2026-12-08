@@ -3,10 +3,10 @@ import {
   SettingsRow,
 } from '@tamery/ui/components/custom/settings-group'
 import { Switch } from '@tamery/ui/components/switch'
-import { isLinux } from '@tamery/ui/lib/os'
+import { isLinux } from '@tamery/ui/utils/os'
 import { useSubscription } from 'seitu/react'
 
-import { analyticsStore, posthog } from '~/lib/posthog'
+import { analyticsStore, posthog } from '~/core/analytics/posthog'
 
 import { ElectronSwitchRow } from './electron-switch-row'
 

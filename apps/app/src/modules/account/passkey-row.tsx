@@ -13,7 +13,7 @@ import { format } from 'date-fns'
 import { useState } from 'react'
 import { toast } from 'sonner'
 
-import { authClient } from '~/lib/auth'
+import { authClient } from '~/core/auth/auth'
 
 import { ConfirmAction } from './confirm-action'
 import { RenamePasskeyForm } from './rename-passkey-form'

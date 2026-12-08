@@ -15,7 +15,7 @@ import {
   CommandShortcut,
 } from '@tamery/ui/components/command'
 import { EnterIcon } from '@tamery/ui/components/custom/shortcuts'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import { Fragment } from 'react'
 
 import { useConnectionContext } from '~/core/connection/route'

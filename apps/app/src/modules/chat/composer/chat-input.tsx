@@ -13,16 +13,16 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@tamery/ui/components/tooltip'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import type { FileUIPart } from 'ai'
 import type { editor } from 'monaco-editor'
 import type { ComponentRef, ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { useSubscription } from 'seitu/react'
 
+import { posthog } from '~/core/analytics/posthog'
 import { useTabContext } from '~/core/connection/route'
 import { getQueryLanguage } from '~/core/runtime/language'
-import { posthog } from '~/lib/posthog'
 import { RunnerAlertDialog } from '~/modules/runner/components/runner-alert-dialog'
 import { useIsOnline } from '~/store'
 

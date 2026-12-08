@@ -7,8 +7,10 @@ import { RpcClientError } from 'effect/rpc'
 
 Object.assign(globalThis, { window: {} })
 mock.module('sonner', () => ({ toast: { error: () => null } }))
-mock.module('~/lib/auth', () => ({ fullSignOut: () => null }))
-mock.module('~/lib/last-location', () => ({ isAuthLocation: () => false }))
+mock.module('~/core/auth/auth', () => ({ fullSignOut: () => null }))
+mock.module('~/core/auth/last-location', () => ({
+  isAuthLocation: () => false,
+}))
 
 const { isServerError } = await import('./error')
 

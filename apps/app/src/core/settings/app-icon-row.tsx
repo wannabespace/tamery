@@ -8,11 +8,11 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@tamery/ui/components/tooltip'
-import { isMac } from '@tamery/ui/lib/os'
+import { isMac } from '@tamery/ui/utils/os'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useEffect } from 'react'
 
-import { queryClient } from '~/lib/query-client'
+import { queryClient } from '~/core/api/query-client'
 
 type AppIcon = Awaited<
   ReturnType<NonNullable<typeof window.electron>['appIcon']['get']>

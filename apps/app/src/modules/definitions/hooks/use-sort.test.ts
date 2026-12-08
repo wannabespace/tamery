@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import type { DefinitionsColumn } from '../lib/columns'
+import type { DefinitionsColumn } from '../columns'
 import { nextSort, sortRows } from './use-sort'
 
 interface Row {

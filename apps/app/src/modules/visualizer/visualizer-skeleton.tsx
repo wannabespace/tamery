@@ -5,7 +5,7 @@ import {
 } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { Skeleton } from '@tamery/ui/components/skeleton'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import type { CSSProperties } from 'react'
 
 const CARD_WIDTH = 256

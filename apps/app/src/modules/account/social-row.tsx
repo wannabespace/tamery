@@ -8,7 +8,7 @@ import { useMutation } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { toast } from 'sonner'
 
-import { authClient } from '~/lib/auth'
+import { authClient } from '~/core/auth/auth'
 import { handleError } from '~/utils/error'
 
 import { BrowserMark, inBrowser } from './browser'

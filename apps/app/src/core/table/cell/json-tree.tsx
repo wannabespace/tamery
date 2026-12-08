@@ -7,7 +7,7 @@ import {
 } from '@tamery/ui/components/collapsible'
 import { ScrollArea } from '@tamery/ui/components/custom/scroll-area'
 import { Popover, PopoverContent } from '@tamery/ui/components/popover'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import type { RefObject } from 'react'
 
 import {

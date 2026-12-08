@@ -35,11 +35,11 @@ import { Effect } from 'effect'
 import { useRef, useState } from 'react'
 import { useSubscription } from 'seitu/react'
 
+import { posthog } from '~/core/analytics/posthog'
 import {
   aiProvidersQueryOptions,
   getProviderChoices,
 } from '~/core/user/ai-providers'
-import { posthog } from '~/lib/posthog'
 import { ActionItem, ListEmpty } from '~/modules/runner/components/popover-list'
 
 import { useLocalAgentIds } from '../agent/agents'

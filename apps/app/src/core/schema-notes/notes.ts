@@ -4,8 +4,8 @@ import { formatSchemaNotes, getNoteScope } from '@tamery/ai/schema-notes'
 import { Effect } from 'effect'
 import { SecureRandom } from 'effect/crypto'
 
+import { posthog } from '~/core/analytics/posthog'
 import { getCollections, mutateOffline } from '~/core/collections'
-import { posthog } from '~/lib/posthog'
 
 import type { SchemaNote } from './sync'
 

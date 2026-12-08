@@ -76,7 +76,7 @@ Better Auth, never custom JWT or NextAuth (`security.md` → Auth). The site cac
 
 ## Modules
 
-`apps/app` and `apps/main`: a core plus `src/modules/<name>/`; a single page's code sits beside its route in `-components/`, `-lib/`, `-utils/`.
+`apps/app` and `apps/main`: a core plus `src/modules/<name>/`; a single page's code sits beside its route in `-components/`, `-hooks/`, `-utils/`.
 
 - **No registries**: whoever renders or runs a feature imports it from its module file, never a slot array (hides wiring from find-references).
 - **Import where the chunk loads**: wire a feature from the layout that shows it.
@@ -85,12 +85,12 @@ Better Auth, never custom JWT or NextAuth (`security.md` → Auth). The site cac
 
 ### API modules
 
-- `apps/api/modules/<name>/` per domain term; feature-less infrastructure in `lib/`, RPC server plumbing in `rpc/`.
+- `apps/api/modules/<name>/` per domain term; feature-less infrastructure in `platform/`, RPC server plumbing in `rpc/`.
 - **Modules depend one way**: import another by `~/modules/<name>/...`, never back; own files (mocks too) by relative path.
 
 ## Core layout (`apps/app/src/core`)
 
-- One folder per domain, never a technical bucket; domain-less infrastructure in `lib/`, stateless helpers in `utils/`. `components/` only for app-global UI no feature owns.
+- One folder per domain or subject, never a technical bucket; stateless helpers in `utils/`. `components/` only for app-global UI no feature owns.
 - Core holds only what more than one route or module uses.
 - Shortcuts are bound and hinted by id (`core/keyboard/shortcuts.ts`), never literal keys; `ShortcutKbd` gates `desktopOnly` itself. Grid arrows, Escape ladder steps and widget-local keys stay literal.
 
@@ -99,8 +99,8 @@ Better Auth, never custom JWT or NextAuth (`security.md` → Auth). The site cac
 - `src/entry.ts` runs `z.config({ jitless: true })` before `import('./main')` (zod's eval probe breaks the CSP): never make `main.tsx` the entry.
 - `beforeLoad` imports stay eager: reach collections via parent route context or `await import()`.
 - `main.tsx` exports nothing; singletons live in leaves; library code uses the stored history, never the router instance.
-- Only `src/lib/warmup.ts` starts heavy chunks early; reach an editor dialog through a ref outside its module.
-- One browser runtime (`lib/runtime.ts`), run only at a TanStack boundary (`queryFn`, `mutationFn`, a DB callback) as `runtime.runPromise(effect, { signal })`, so a cancel interrupts it.
+- Only `src/warmup.ts` starts heavy chunks early; reach an editor dialog through a ref outside its module.
+- One browser runtime (`core/runtime/runtime.ts`), run only at a TanStack boundary (`queryFn`, `mutationFn`, a DB callback) as `runtime.runPromise(effect, { signal })`, so a cancel interrupts it.
 
 ## Connection routes
 
@@ -118,7 +118,7 @@ Better Auth, never custom JWT or NextAuth (`security.md` → Auth). The site cac
 - **A catalog query returning one row per column must ORDER BY key position** (definitions rebuild indexes and constraints from row order); SQL Server's excludes `INCLUDE` columns.
 - User-authored SQL expressions via `sql.raw`; form identifiers and values via `sql.id`/`sql.lit`.
 - A `memoize`d query factory takes what its SQL reads, never the whole `ConnectionResource` (memoza keys structurally).
-- Build API queries from `rpc` (`lib/rpc.ts`), never hand-written keys. A mutation keyed `api`/`auth`/`electron` without `onError` toasts failures.
+- Build API queries from `rpc` (`core/api/rpc.ts`), never hand-written keys. A mutation keyed `api`/`auth`/`electron` without `onError` toasts failures.
 - Diagnose errors with `failedAttempt(error).online`, never `useIsOnline()`.
 - Where `keepPreviousData` would show the previous connection's data, keep it only for the same resource id.
 

@@ -1,7 +1,7 @@
 import { lazy, Suspense } from 'react'
 
 import { useConnectionContext } from '~/core/connection/route'
-import type { Panel } from '~/lib/panels'
+import type { Panel } from '~/core/shell/panels'
 import { resourcePanelClassName } from '~/shell'
 
 import { loggerOpen } from './logger-open'

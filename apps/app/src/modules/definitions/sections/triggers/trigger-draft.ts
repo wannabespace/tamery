@@ -16,7 +16,7 @@ import {
   TRIGGER_TIMINGS,
   triggerBodyTemplates,
 } from '~/core/queries/triggers/shape'
-import { whenValid } from '~/lib/form'
+import { whenValid } from '~/utils/form'
 
 export type TriggerItem = z.infer<typeof triggersType>
 

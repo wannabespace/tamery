@@ -16,8 +16,8 @@ import { useMutation } from '@tanstack/react-query'
 import { Predicate } from 'effect'
 import type { Rpc } from 'effect/rpc'
 
-import { queryClient } from '~/lib/query-client'
-import { rpc } from '~/lib/rpc'
+import { queryClient } from '~/core/api/query-client'
+import { rpc } from '~/core/api/rpc'
 
 import { AddCreditsDialog } from './add-credits-dialog'
 import { DollarsField } from './dollars-field'

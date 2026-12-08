@@ -1,6 +1,6 @@
 import { Alert02Icon, ArrowRight02Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import { useHotkeys } from '@tanstack/react-hotkeys'
 import type { ReactNode, RefObject } from 'react'
 

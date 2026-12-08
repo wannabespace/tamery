@@ -8,13 +8,13 @@ import { ModelUnavailable } from '@tamery/shared/errors/chat'
 import { Deferred, Effect, Layer, ManagedRuntime, Stream } from 'effect'
 import { Hono } from 'hono'
 
-import { SessionActivity } from '~/lib/session-activity'
+import { SessionActivity } from '~/auth/session-activity'
 import { AiProviders, Subscriptions } from '~/modules/billing'
 import type { ORPCRouter } from '~/orpc-deprecated/routers'
 import { ApiConfig } from '~/platform/config'
 import type { AppVariables } from '~/variables'
 
-mock.module('~/lib/auth', () => ({
+mock.module('~/auth/auth', () => ({
   auth: {
     api: {
       getSession: () =>

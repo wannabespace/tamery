@@ -17,8 +17,8 @@ import { Form, useAppForm } from '@tamery/ui/components/tanstack-form'
 import { useMutation } from '@tanstack/react-query'
 import { z } from 'zod'
 
-import { queryClient } from '~/lib/query-client'
-import { rpc } from '~/lib/rpc'
+import { queryClient } from '~/core/api/query-client'
+import { rpc } from '~/core/api/rpc'
 
 const valueLength = `Enter ${SAFE_VALUE_LENGTH.min} to ${SAFE_VALUE_LENGTH.max} characters.`
 

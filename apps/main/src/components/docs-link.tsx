@@ -1,9 +1,9 @@
 import { ArrowRight02Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { DOCS_URL } from '@tamery/shared/constants'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 
-import { posthog } from '~/lib/posthog'
+import { posthog } from '~/core/posthog'
 
 export const DocsLink = ({
   children,

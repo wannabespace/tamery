@@ -24,8 +24,8 @@ import { useInView } from 'motion/react'
 import type { RefObject } from 'react'
 import { useRef, useState } from 'react'
 
-import { posthog } from '~/lib/posthog'
-import { rpc } from '~/lib/rpc'
+import { posthog } from '~/core/analytics/posthog'
+import { rpc } from '~/core/api/rpc'
 
 const FETCH_STATE = {
   error: 'error',

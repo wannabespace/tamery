@@ -8,13 +8,13 @@ import {
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 
+import { useIsSignedIn } from '~/core/auth/auth'
 import type { McpServer } from '~/core/user/mcp-servers'
 import {
   localMcpServersQueryOptions,
   localMcpToolsQueryOptions,
   mcpServersQueryOptions,
 } from '~/core/user/mcp-servers'
-import { useIsSignedIn } from '~/lib/auth'
 
 import { AddMcpServerDialog } from './add-mcp-server-dialog'
 import { McpServerRemoveDialog } from './mcp-server-remove-dialog'

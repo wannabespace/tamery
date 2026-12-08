@@ -1,10 +1,10 @@
 import { PlusSignIcon } from '@hugeicons/core-free-icons'
 import { getDialect } from '@tamery/shared/enums/connection-type'
 
+import { queryClient } from '~/core/api/query-client'
 import { getCapabilities } from '~/core/catalog/capabilities'
 import { resourceTablesAndSchemasQueryOptions } from '~/core/queries/tables/list'
 import { parseTableTabId } from '~/core/tabs/ids'
-import { queryClient } from '~/lib/query-client'
 import type {
   CommandContext,
   CommandEntry,

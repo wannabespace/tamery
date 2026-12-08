@@ -9,12 +9,12 @@ import { ConnectionIcon } from '@tamery/ui/components/icons/connection-icon'
 import type { ReactNode } from 'react'
 import { useState } from 'react'
 
+import { posthog } from '~/core/analytics/posthog'
 import type { Connection } from '~/core/connection/sync'
 import { getQueryLanguage } from '~/core/runtime/language'
 import { ChartToggle } from '~/core/table/chart-toggle'
 import { getResultChart } from '~/core/table/result-chart'
 import { resultGrid } from '~/core/table/result-grid'
-import { posthog } from '~/lib/posthog'
 import { plural } from '~/utils/plural'
 
 import { Clamped } from '../messages/clamped'

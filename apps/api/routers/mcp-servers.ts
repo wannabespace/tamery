@@ -1,7 +1,7 @@
 import { Effect } from 'effect'
 import { Hono } from 'hono'
 
-import { auth } from '~/lib/auth'
+import { auth } from '~/auth/auth'
 import { McpServers } from '~/modules/mcp-servers'
 import { runtime } from '~/runtime'
 

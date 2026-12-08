@@ -1,8 +1,8 @@
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import { formatDistance } from 'date-fns'
 import { useEffect, useState } from 'react'
 
-import { useShareRows } from '../-lib/use-share-rows'
+import { useShareRows } from '../-hooks/use-share-rows'
 
 const FRESH_AGE = 'less than a minute'
 const MINUTE_MS = 60 * 1000

@@ -1,7 +1,7 @@
 import type { ListShares } from '@tamery/api-contract/shares/list-shares'
 import type { Rpc } from 'effect/rpc'
 
-import { rpc } from '~/lib/rpc'
+import { rpc } from '~/core/api/rpc'
 
 export type Share = Rpc.Success<typeof ListShares>[number]
 

@@ -9,9 +9,9 @@ import { useMutation } from '@tanstack/react-query'
 import type { ComponentProps } from 'react'
 import { toast } from 'sonner'
 
-import { authClient } from '~/lib/auth'
+import { authClient } from '~/core/auth'
 
-import { useFinishSignIn } from '../-lib/sign-in'
+import { useFinishSignIn } from '../-utils/sign-in'
 
 export const PasskeyButton = (
   props: Pick<ComponentProps<typeof Button>, 'autoFocus' | 'variant'>

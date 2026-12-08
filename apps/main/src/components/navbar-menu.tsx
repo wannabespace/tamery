@@ -30,9 +30,9 @@ import { Link } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 import { useId } from 'react'
 
+import { posthog } from '~/core/posthog'
 import { useHomePath } from '~/hooks/use-home-path'
 import { useLatestVersion } from '~/hooks/use-latest-version'
-import { posthog } from '~/lib/posthog'
 import { shownEngines } from '~/utils/engines'
 
 type Destination =

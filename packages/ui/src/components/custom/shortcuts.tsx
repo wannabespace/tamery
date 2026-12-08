@@ -11,7 +11,7 @@ import {
 import type { IconSvgElement } from '@hugeicons/react'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { getOS } from '@tamery/shared/format/os'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import type { HotkeyChord } from '@tanstack/react-hotkeys'
 import { parseHotkey } from '@tanstack/react-hotkeys'
 import type { ComponentProps } from 'react'

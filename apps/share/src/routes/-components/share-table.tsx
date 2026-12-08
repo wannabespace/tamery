@@ -3,9 +3,9 @@ import { Button } from '@tamery/ui/components/button'
 import { IconEmpty } from '@tamery/ui/components/custom/icon-empty'
 import { Spinner } from '@tamery/ui/components/spinner'
 
-import { posthog } from '~/lib/posthog'
+import { posthog } from '~/posthog'
 
-import { useShareRows } from '../-lib/use-share-rows'
+import { useShareRows } from '../-hooks/use-share-rows'
 import { ShareGrid } from './share-grid'
 
 export const ShareTable = () => {

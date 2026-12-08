@@ -1,7 +1,7 @@
 import { Button } from '@tamery/ui/components/button'
 import { useMutation } from '@tanstack/react-query'
 
-import { trackMutation } from '~/lib/query-client'
+import { trackMutation } from '~/core/api/query-client'
 
 export const AgentApproval = ({
   approvalId,

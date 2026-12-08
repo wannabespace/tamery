@@ -24,5 +24,5 @@ COPY . .
 # WARN(engine): Without a reference to the checked stage BuildKit skips it, and the type check with it.
 COPY --from=checked /app/apps/api/package.json /tmp/checked
 WORKDIR /app/apps/api
-# WARN(sync): Keep in step with package.json's `start`, never `pnpm run start`: as PID 1 pnpm never passes SIGTERM on, so lib/shutdown.ts never drains.
+# WARN(sync): Keep in step with package.json's `start`, never `pnpm run start`: as PID 1 pnpm never passes SIGTERM on, so platform/shutdown.ts never drains.
 CMD ["env", "NODE_ENV=production", "bun", "run", "./index.ts"]

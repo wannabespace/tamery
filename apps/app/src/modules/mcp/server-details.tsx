@@ -4,7 +4,7 @@ import {
   SettingsRow,
 } from '@tamery/ui/components/custom/settings-group'
 
-import { posthog } from '~/lib/posthog'
+import { posthog } from '~/core/analytics/posthog'
 
 import type { McpEndpoint } from './clients'
 import { maskedToken } from './clients'

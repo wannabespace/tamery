@@ -6,7 +6,7 @@ import {
 } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { useFieldInvalidMark } from '@tamery/ui/components/field'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import type { VariantProps } from 'class-variance-authority'
 import * as React from 'react'
 

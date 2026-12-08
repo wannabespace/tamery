@@ -11,7 +11,7 @@ import {
 import type { MDXComponents } from 'mdx/types'
 import type { ReactNode } from 'react'
 
-import { source } from '~/lib/source'
+import { source } from '~/content/source'
 
 import { DocsLink } from './docs-link'
 

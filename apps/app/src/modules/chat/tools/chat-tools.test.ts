@@ -41,7 +41,9 @@ mock.module('~/core/agent/database', () => ({
         : Effect.succeed({ run: Effect.promise(write) }),
   },
 }))
-mock.module('~/lib/posthog', () => ({ posthog: { capture: () => {} } }))
+mock.module('~/core/analytics/posthog', () => ({
+  posthog: { capture: () => {} },
+}))
 const claimedElsewhere = new Set<string>()
 const unanswered = new Set<string>()
 const claimToolCall = mock(({ toolCallId }: { toolCallId: string }) =>
@@ -64,14 +66,14 @@ mock.module('~/core/user/mcp-servers', () => ({
           }
     ),
 }))
-mock.module('~/lib/auth', () => ({ bearerToken: { get: () => null } }))
+mock.module('~/core/auth/auth', () => ({ bearerToken: { get: () => null } }))
 mock.module('~/utils/error', () => ({ handleUpdateRequired: () => {} }))
-mock.module('~/lib/urls', () => ({
+mock.module('~/core/api/urls', () => ({
   apiUrl: 'https://api.test',
   proxyUrl: 'https://proxy.test',
 }))
-const { ApiClient } = await import('~/lib/api')
-mock.module('~/lib/runtime', () => ({
+const { ApiClient } = await import('~/core/api/api')
+mock.module('~/core/runtime/runtime', () => ({
   runtime: ManagedRuntime.make(
     Layer.succeed(ApiClient, {
       CallMcpTool: callMcpTool,
@@ -112,7 +114,7 @@ mock.module('./reachability', () => ({
     Effect.succeed(input.connectionId === LOCAL_ONLY ? NOT_IN_WEB : null),
 }))
 
-const { runtime } = await import('~/lib/runtime')
+const { runtime } = await import('~/core/runtime/runtime')
 const { chatToolRuns, DECLINED, READ_ONLY, RELAYED_OWN_ONLY } =
   await import('./chat-tools')
 const { DECLINED_MCP, mcpToolRuns } = await import('./mcp-tool-runs')

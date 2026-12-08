@@ -6,8 +6,8 @@ import type { Rpc } from 'effect/rpc'
 import { createWebStorageValue } from 'seitu/web'
 import { z } from 'zod'
 
-import { useIsSignedIn } from '~/lib/auth'
-import { rpc } from '~/lib/rpc'
+import { rpc } from '~/core/api/rpc'
+import { useIsSignedIn } from '~/core/auth/auth'
 
 const SUBSCRIPTIONS_CACHE_KEY = 'tamery.subscriptions'
 

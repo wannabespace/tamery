@@ -62,7 +62,7 @@ mock.module('../model/chat-models', () => ({
 let cachesProviders = false
 let cachedProviders: unknown[] | null = null
 let providersInvalid = false
-mock.module('~/lib/query-client', () => ({
+mock.module('~/core/api/query-client', () => ({
   queryClient: {
     invalidateQueries: ({ queryKey }: { queryKey: string[] }) => {
       providersInvalid ||= queryKey[0] === 'providers'
@@ -95,7 +95,7 @@ mock.module('~/lib/query-client', () => ({
 const streamed: Record<string, unknown>[] = []
 let serverChunks: unknown[] = []
 const attached: Record<string, unknown>[] = []
-mock.module('~/lib/rpc', () => ({
+mock.module('~/core/api/rpc', () => ({
   rpc: {
     GetUsage: { key: () => ['usage'] },
     ListAiProviders: { key: () => ['providers'] },
@@ -123,14 +123,14 @@ mock.module('../approval/auto-approval', () => ({ autoApprove: () => {} }))
 mock.module('../tools/chat-tools', () => ({
   chatToolRuns: { isStopped: () => false, proceed: noop },
 }))
-mock.module('~/lib/auth', () => ({ bearerToken: { get: () => null } }))
+mock.module('~/core/auth/auth', () => ({ bearerToken: { get: () => null } }))
 mock.module('~/utils/error', () => ({ handleUpdateRequired: () => {} }))
-mock.module('~/lib/urls', () => ({
+mock.module('~/core/api/urls', () => ({
   apiUrl: 'https://api.test',
   proxyUrl: 'https://proxy.test',
 }))
-const { ApiClient } = await import('~/lib/api')
-mock.module('~/lib/runtime', () => ({
+const { ApiClient } = await import('~/core/api/api')
+mock.module('~/core/runtime/runtime', () => ({
   runtime: ManagedRuntime.make(
     Layer.succeed(ApiClient, {
       AttachChatStream: (input: Record<string, unknown>) => {
@@ -147,7 +147,7 @@ mock.module('~/lib/runtime', () => ({
   ),
 }))
 
-const { runtime } = await import('~/lib/runtime')
+const { runtime } = await import('~/core/runtime/runtime')
 const { getChatInstance, onChatFinish } = await import('./chat-instance')
 
 const asked: AppUIMessage = {

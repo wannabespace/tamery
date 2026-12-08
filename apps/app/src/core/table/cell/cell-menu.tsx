@@ -11,7 +11,7 @@ import {
 import { recordToMarkdownTable, toCSV } from '@tamery/shared/format/files'
 import { valueToText } from '@tamery/shared/format/value-text'
 import { uppercaseFirst } from '@tamery/shared/utils'
-import { copy } from '@tamery/ui/lib/copy'
+import { copy } from '@tamery/ui/utils/copy'
 
 import type { AppMenuNode } from '~/components/app-menu'
 

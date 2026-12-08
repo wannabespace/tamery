@@ -1,7 +1,7 @@
 import { SidebarMenuButton } from '@tamery/ui/components/sidebar'
 import { useRouterState } from '@tanstack/react-router'
 
-import { nav } from '~/lib/nav'
+import { nav } from '~/content/nav'
 
 import { DocsLink } from './docs-link'
 

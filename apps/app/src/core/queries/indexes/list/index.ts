@@ -4,7 +4,7 @@ import { z } from 'zod'
 import type { ConnectionResource } from '~/core/connection/sync'
 import { bitFlag, nullableString } from '~/core/queries/shared/catalog-fields'
 import { createQuery } from '~/core/runtime/query'
-import { runtime } from '~/lib/runtime'
+import { runtime } from '~/core/runtime/runtime'
 
 import { clickhouseIndexes } from './clickhouse'
 import { duckdbIndexes } from './duckdb'

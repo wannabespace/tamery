@@ -12,8 +12,8 @@ import type { RunsOn } from '~/core/runtime/machine/pairing'
 import { connectPickedMachine } from '~/modules/machine/connect-machine'
 import { useRunsOnOptions } from '~/modules/machine/runs-on-options'
 
-import type { ConnectionForm } from '../lib/connection-form'
-import { isFormReachableFromWeb } from '../lib/connection-form'
+import type { ConnectionForm } from '../connection-form'
+import { isFormReachableFromWeb } from '../connection-form'
 
 export const RunsOnField = ({ form }: { form: ConnectionForm }) => {
   const runsOn = useSelector(form.store, ({ values }) => values.runsOn)

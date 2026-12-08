@@ -2,7 +2,7 @@ import { AccountRpcs } from '@tamery/api-contract/account'
 import { CurrentSession } from '@tamery/api-contract/context'
 import { Effect } from 'effect'
 
-import { auth } from '~/lib/auth'
+import { auth } from '~/auth/auth'
 
 import { Sessions } from '../sessions'
 

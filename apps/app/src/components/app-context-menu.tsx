@@ -11,7 +11,7 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from '@tamery/ui/components/dropdown-menu'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import type { HTMLAttributes, MouseEvent, ReactElement } from 'react'
 import { cloneElement, useState } from 'react'
 

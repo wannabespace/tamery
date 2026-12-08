@@ -1,5 +1,5 @@
-import { authClient } from '~/lib/auth'
-import { API_QUERY_KEY } from '~/lib/query-client'
+import { API_QUERY_KEY } from '~/core/api/query-client'
+import { authClient } from '~/core/auth/auth'
 
 export const twoFactorMethodsQuery = {
   queryFn: async () => {

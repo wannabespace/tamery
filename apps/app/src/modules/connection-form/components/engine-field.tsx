@@ -16,8 +16,8 @@ import { ConnectionIcon } from '@tamery/ui/components/icons/connection-icon'
 import { useSelector } from '@tanstack/react-form'
 import { useState } from 'react'
 
-import type { ConnectionForm } from '../lib/connection-form'
-import { switchEngine } from '../lib/connection-form'
+import type { ConnectionForm } from '../connection-form'
+import { switchEngine } from '../connection-form'
 
 type Engine = (typeof engines)[number]
 

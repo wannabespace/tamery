@@ -17,7 +17,7 @@ import {
   TooltipTrigger,
 } from '@tamery/ui/components/tooltip'
 import { useDelay } from '@tamery/ui/hooks/use-delay'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import { useLiveQuery } from '@tanstack/react-db'
 import type { QueryFunctionContext } from '@tanstack/react-query'
 import { useQuery } from '@tanstack/react-query'
@@ -30,6 +30,7 @@ import { createWebStorageValue } from 'seitu/web'
 import { z } from 'zod'
 
 import { Link } from '~/components/link'
+import { rpc } from '~/core/api/rpc'
 import { useCollections } from '~/core/collections'
 import { MAX_RECONNECTION_ATTEMPTS, reconnecting } from '~/core/runtime/query'
 import { slowQueries } from '~/core/runtime/slow-queries'
@@ -37,7 +38,6 @@ import {
   openedInvitationId,
   useInvitations,
 } from '~/core/workspace/invitations'
-import { rpc } from '~/lib/rpc'
 import { useIsOnline } from '~/store'
 
 type BannerItem = NonNullable<Rpc.Success<typeof GetBanner>>[number]

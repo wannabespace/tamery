@@ -29,11 +29,11 @@ import { getCapabilities } from '~/core/catalog/capabilities'
 import { useTabContext } from '~/core/connection/route'
 import { ShortcutKbd } from '~/core/keyboard/shortcut-kbd'
 
-import type { RunnerActions } from '../lib/actions'
-import { useRunnerActions } from '../lib/actions'
-import type { FailedRunnerResult } from '../lib/run'
-import type { RunAnchor } from '../lib/statement-band'
-import { RUN_SLOT_GAP, sameSpot } from '../lib/statement-band'
+import type { RunnerActions } from '../actions'
+import { useRunnerActions } from '../actions'
+import type { FailedRunnerResult } from '../run'
+import type { RunAnchor } from '../statement-band'
+import { RUN_SLOT_GAP, sameSpot } from '../statement-band'
 
 const statementMenuItems = (
   actions: RunnerActions,

@@ -39,7 +39,7 @@ import { openTab } from '~/core/tabs/actions'
 import { tableTabId } from '~/core/tabs/ids'
 import { schemaGroups } from '~/core/tabs/kinds'
 import { startNewChat } from '~/modules/chat/open-chat'
-import { newQueryAction } from '~/modules/runner/lib/new-query'
+import { newQueryAction } from '~/modules/runner/new-query'
 
 const MAX_TABLES = 50
 

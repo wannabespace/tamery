@@ -12,7 +12,7 @@ import { MotionConfig } from 'motion/react'
 import { useEffect } from 'react'
 
 import { StatusPage } from '~/components/status-page'
-import { posthog } from '~/lib/posthog'
+import { posthog } from '~/posthog'
 
 import appCss from '~/styles.css?url'
 

@@ -7,7 +7,7 @@ import {
 } from '@tamery/ui/components/input-group'
 import { useState } from 'react'
 
-import type { ConnectionForm } from '../lib/connection-form'
+import type { ConnectionForm } from '../connection-form'
 import { LoadFileButton } from './load-file-button'
 
 export const PrivateKeyField = ({

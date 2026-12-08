@@ -26,10 +26,10 @@ import type { RefObject } from 'react'
 import { ShortcutKbd } from '~/core/keyboard/shortcut-kbd'
 import { plural } from '~/utils/plural'
 
-import { applyConsequence } from '../lib/apply'
-import { tableMatches, useDiagram } from '../lib/context'
-import { isDrop } from '../lib/statements'
-import type { DiagramDraft } from '../lib/statements'
+import { applyConsequence } from '../apply'
+import { tableMatches, useDiagram } from '../context'
+import { isDrop } from '../statements'
+import type { DiagramDraft } from '../statements'
 
 export const Toolbar = ({
   applying,

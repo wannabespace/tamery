@@ -9,7 +9,7 @@ import { createStore } from 'seitu'
 import { createWebStorageValue } from 'seitu/web'
 import { z } from 'zod'
 
-import { CHAT_DRAFTS_KEY, CHAT_NEW_IDS_KEY } from '~/lib/constants'
+import { CHAT_DRAFTS_KEY, CHAT_NEW_IDS_KEY } from '~/core/storage/keys'
 
 import type { PromptMention } from './mentions/prompt-mentions'
 

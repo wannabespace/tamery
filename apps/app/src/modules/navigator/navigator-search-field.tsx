@@ -1,7 +1,7 @@
 import { Search01Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { SearchInput } from '@tamery/ui/components/custom/search-input'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import type { ComponentProps } from 'react'
 
 // WARN(contract): Keep it mounted and focusable while hidden (no conditional render, no `invisible`): it is the Navigator's keyboard home.

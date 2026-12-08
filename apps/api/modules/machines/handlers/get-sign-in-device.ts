@@ -2,7 +2,7 @@ import { MachinesRpcs } from '@tamery/api-contract/machines'
 import { formatDeviceLabel } from '@tamery/shared/auth/device-label'
 import { Effect } from 'effect'
 
-import { locateIp } from '~/lib/geo-ip'
+import { locateIp } from '~/platform/geo-ip'
 
 import { SignInChallenges } from '../sign-in-challenge'
 

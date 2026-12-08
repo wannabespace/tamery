@@ -1,5 +1,5 @@
 import { NumberFlow } from '@tamery/ui/components/custom/number-flow'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import { useEffect, useState } from 'react'
 
 const elapsedSeconds = (since: number) =>

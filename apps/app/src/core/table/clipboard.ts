@@ -1,9 +1,9 @@
 import type { GridRow } from '@tamery/table'
-import { copy } from '@tamery/ui/lib/copy'
+import { copy } from '@tamery/ui/utils/copy'
 import { tsvFormatRows, tsvParseRows } from 'd3-dsv'
 
+import { posthog } from '~/core/analytics/posthog'
 import { createTransformer } from '~/core/transformers/create-transformer'
-import { posthog } from '~/lib/posthog'
 
 import type { Column } from './cell/utils'
 import type { CellPosition, DataGridCell, GridCursor } from './cursor'

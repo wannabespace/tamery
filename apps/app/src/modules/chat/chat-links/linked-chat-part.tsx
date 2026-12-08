@@ -1,7 +1,7 @@
 import { AiChat02Icon, ArrowUpRight01Icon } from '@hugeicons/core-free-icons'
 import { IconButton } from '@tamery/ui/components/custom/icon-button'
 
-import { posthog } from '~/lib/posthog'
+import { posthog } from '~/core/analytics/posthog'
 
 import { ChatDisclosure } from '../messages/chat-disclosure'
 import { openChat } from '../open-chat'

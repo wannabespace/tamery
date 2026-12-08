@@ -1,5 +1,5 @@
 import { Button } from '@tamery/ui/components/button'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 
 import { DownloadButton } from '~/components/download-button'
 

@@ -5,6 +5,7 @@ import type {
 } from '@tanstack/react-query'
 import { Effect } from 'effect'
 
+import { queryClient } from '~/core/api/query-client'
 import { getCollections } from '~/core/collections'
 import { fetchingConfig } from '~/core/connection/fetching-config'
 import type { Connection } from '~/core/connection/sync'
@@ -12,7 +13,6 @@ import {
   getConnectionRunsOn,
   getMachineRoute,
 } from '~/core/runtime/machine/pairing'
-import { queryClient } from '~/lib/query-client'
 
 const AGENT_STALE_TIME = 5000
 

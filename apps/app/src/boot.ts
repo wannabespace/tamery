@@ -1,5 +1,5 @@
-import { isMac } from '@tamery/ui/lib/os'
 import { THEME_STORAGE_KEY } from '@tamery/ui/theme-constants'
+import { isMac } from '@tamery/ui/utils/os'
 
 import {
   CHAT_DRAFTS_KEY,
@@ -7,7 +7,7 @@ import {
   LAST_LOCATION_KEY,
   SHELL_LAYOUT_KEY,
   TRANSPARENT_BACKGROUND_KEY,
-} from './lib/constants'
+} from './core/storage/keys'
 
 const read = <T>(key: string): T | undefined => {
   try {

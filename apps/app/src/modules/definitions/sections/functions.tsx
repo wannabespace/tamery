@@ -9,6 +9,7 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { z } from 'zod'
 
+import { queryClient } from '~/core/api/query-client'
 import { getCapabilities } from '~/core/catalog/capabilities'
 import { submittedName } from '~/core/catalog/engine-name'
 import { createFunctionQuery } from '~/core/queries/functions/create'
@@ -22,9 +23,10 @@ import {
   getFunctionBodyTemplate,
   replacesRoutine,
 } from '~/core/queries/functions/shape'
-import { whenValid } from '~/lib/form'
-import { queryClient } from '~/lib/query-client'
+import { whenValid } from '~/utils/form'
 
+import type { DefinitionsColumn } from '../columns'
+import { labelColumn, nameColumn, textColumn } from '../columns'
 import {
   BodyField,
   resetFields,
@@ -43,8 +45,6 @@ import {
 import { DefinitionsPage } from '../components/page'
 import { useDefinitionsState } from '../hooks/use-definitions-state'
 import { useFilter } from '../hooks/use-filter'
-import type { DefinitionsColumn } from '../lib/columns'
-import { labelColumn, nameColumn, textColumn } from '../lib/columns'
 
 type FunctionItem = z.infer<typeof functionsType>
 type FunctionType = FunctionItem['type']

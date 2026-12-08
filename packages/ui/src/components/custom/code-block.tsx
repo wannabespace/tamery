@@ -1,6 +1,6 @@
 import type { CodeHighlighterPlugin, HighlightOptions } from '@streamdown/code'
 import { smallItemInsetClassName } from '@tamery/ui/components/item'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import type { VariantProps } from 'class-variance-authority'
 import { cva } from 'class-variance-authority'
 import type { ComponentProps, CSSProperties } from 'react'

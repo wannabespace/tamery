@@ -10,12 +10,12 @@ import { useIsMutating, useMutation } from '@tanstack/react-query'
 import { getRouteApi, useRouter } from '@tanstack/react-router'
 import { z } from 'zod'
 
-import { authClient, getLastUsedLoginMethod } from '~/lib/auth'
-import { posthog } from '~/lib/posthog'
-import { callApi } from '~/lib/runtime'
+import { authClient, getLastUsedLoginMethod } from '~/core/auth'
+import { posthog } from '~/core/posthog'
+import { callApi } from '~/core/runtime'
 import { handleError } from '~/utils/error'
 
-import { sendSignInCode } from '../-lib/sign-in'
+import { sendSignInCode } from '../-utils/sign-in'
 
 const { useSearch } = getRouteApi('/_auth')
 

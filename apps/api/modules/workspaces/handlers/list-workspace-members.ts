@@ -7,7 +7,7 @@ import {
 } from '@tamery/shared/workspace'
 import { Effect } from 'effect'
 
-import { auth } from '~/lib/auth'
+import { auth } from '~/auth/auth'
 import { authApi } from '~/rpc/auth-api'
 
 export const listWorkspaceMembersHandler = WorkspacesRpcs.toLayerHandler(

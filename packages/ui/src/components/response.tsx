@@ -10,7 +10,7 @@ import {
   ResponseTableHead,
   ResponseTableHeader,
 } from '@tamery/ui/components/custom/response-table'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import type { VariantProps } from 'class-variance-authority'
 import type * as React from 'react'
 import { use } from 'react'

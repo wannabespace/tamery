@@ -17,8 +17,8 @@ import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 import { toast } from 'sonner'
 
-import { authClient } from '~/lib/auth'
-import { callApi } from '~/lib/runtime'
+import { authClient } from '~/core/auth'
+import { callApi } from '~/core/runtime'
 
 export const ContactSalesDialog = () => {
   const { data: session } = authClient.useSession()

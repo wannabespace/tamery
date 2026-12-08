@@ -61,8 +61,10 @@ let targetStatus: ChatStatus = 'done'
 mock.module('./read-chat-status', () => ({
   readChatStatus: () => Effect.succeed(targetStatus),
 }))
-mock.module('~/lib/runtime', () => ({ runtime: {} }))
-mock.module('~/lib/posthog', () => ({ posthog: { capture: () => {} } }))
+mock.module('~/core/runtime/runtime', () => ({ runtime: {} }))
+mock.module('~/core/analytics/posthog', () => ({
+  posthog: { capture: () => {} },
+}))
 mock.module('../session/deliver', () => ({ deliverMessage: mock() }))
 mock.module('../tools/chat-tools', () => ({ chatToolRuns: {} }))
 const sent: AppUIMessage[] = []
@@ -108,13 +110,13 @@ mock.module('../session/chat-instance', () => ({
   },
 }))
 
-mock.module('~/lib/auth', () => ({ bearerToken: { get: () => null } }))
+mock.module('~/core/auth/auth', () => ({ bearerToken: { get: () => null } }))
 mock.module('~/utils/error', () => ({ handleUpdateRequired: () => {} }))
-mock.module('~/lib/urls', () => ({
+mock.module('~/core/api/urls', () => ({
   apiUrl: 'https://api.test',
   proxyUrl: 'https://proxy.test',
 }))
-const { ApiClient } = await import('~/lib/api')
+const { ApiClient } = await import('~/core/api/api')
 const { MAX_MESSAGES_PER_TURN, messageChat } = await import('./message-chat')
 const { heldToolCallsStore } = await import('../tools/tool-call-claim')
 

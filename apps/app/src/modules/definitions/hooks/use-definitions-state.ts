@@ -8,8 +8,8 @@ import { useConnectionContext, useTabSearch } from '~/core/connection/route'
 import type { ConnectionResource } from '~/core/connection/sync'
 import type { RelationKind } from '~/core/queries/tables/list'
 import { resourceTablesAndSchemasQueryOptions } from '~/core/queries/tables/list'
-import type { AppServices } from '~/lib/runtime'
-import { runtime } from '~/lib/runtime'
+import type { AppServices } from '~/core/runtime/runtime'
+import { runtime } from '~/core/runtime/runtime'
 
 const noTables: string[] = []
 

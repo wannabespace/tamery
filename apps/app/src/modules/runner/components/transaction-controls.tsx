@@ -11,10 +11,10 @@ import { Effect } from 'effect'
 import { useSubscription } from 'seitu/react'
 import { toast } from 'sonner'
 
-import { runtime } from '~/lib/runtime'
+import { runtime } from '~/core/runtime/runtime'
 
-import { useRunnerTab } from '../lib/store'
-import { runnerTransaction } from '../lib/transaction'
+import { useRunnerTab } from '../store'
+import { runnerTransaction } from '../transaction'
 
 const endings = {
   commit: {

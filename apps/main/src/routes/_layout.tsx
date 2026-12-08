@@ -5,7 +5,7 @@ import { Effect } from 'effect'
 import { Footer } from '~/components/footer'
 import { Navbar } from '~/components/navbar'
 import { ReleaseBar } from '~/components/release-bar'
-import { releasesQueryOptions } from '~/lib/api'
+import { releasesQueryOptions } from '~/core/api'
 import { getOSIsomorphic } from '~/utils/os'
 
 const RELEASE_BAR_WAIT_MS = 500

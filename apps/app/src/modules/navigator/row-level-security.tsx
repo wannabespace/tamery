@@ -12,12 +12,12 @@ import { useMutation } from '@tanstack/react-query'
 import { toast } from 'sonner'
 
 import type { AppMenuNode } from '~/components/app-menu'
+import { queryClient } from '~/core/api/query-client'
 import { useConnectionContext } from '~/core/connection/route'
 import { resourcePoliciesQueryOptions } from '~/core/queries/policies/list'
 import { setRowLevelSecurityQuery } from '~/core/queries/policies/set-row-level-security'
 import { resourceTablesAndSchemasQueryOptions } from '~/core/queries/tables/list'
-import { queryClient } from '~/lib/query-client'
-import { runtime } from '~/lib/runtime'
+import { runtime } from '~/core/runtime/runtime'
 
 import type { TreeRow } from './tree-row'
 

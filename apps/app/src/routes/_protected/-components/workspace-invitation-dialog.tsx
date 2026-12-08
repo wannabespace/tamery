@@ -15,13 +15,13 @@ import { useNavigate } from '@tanstack/react-router'
 import { useSubscription } from 'seitu/react'
 import { toast } from 'sonner'
 
+import { queryClient } from '~/core/api/query-client'
+import { rpc } from '~/core/api/rpc'
 import {
   openedInvitationId,
   useInvitations,
 } from '~/core/workspace/invitations'
 import { workspaceSelection } from '~/core/workspace/utils'
-import { queryClient } from '~/lib/query-client'
-import { rpc } from '~/lib/rpc'
 
 const settle = () => {
   openedInvitationId.set(null)

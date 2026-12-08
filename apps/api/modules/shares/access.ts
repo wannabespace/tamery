@@ -13,10 +13,10 @@ import {
 import { Context, Effect, Layer, Redacted } from 'effect'
 import { RateLimiter } from 'effect/persistence'
 
-import { safeEqual } from '~/lib/safe-equal'
 import { EncryptionKeys, Workspaces } from '~/modules/workspaces'
 import { ApiConfig } from '~/platform/config'
 import { Db } from '~/platform/db'
+import { safeEqual } from '~/platform/safe-equal'
 
 // WARN(engine): Named so the rpc contract stops at it: the inferred relational row nests too deep for `bun check`.
 export interface ResolvedShare extends Omit<

@@ -6,8 +6,8 @@ import { useMutation } from '@tanstack/react-query'
 import { toast } from 'sonner'
 
 import { OptionField } from '~/components/option-field'
+import { queryClient } from '~/core/api/query-client'
 import { getCapabilities } from '~/core/catalog/capabilities'
-import { queryClient } from '~/lib/query-client'
 
 import {
   SchemaField,

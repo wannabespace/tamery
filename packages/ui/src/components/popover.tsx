@@ -1,5 +1,5 @@
 import { Popover as PopoverPrimitive } from '@base-ui/react/popover'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import * as React from 'react'
 
 const Popover = <Payload,>(props: PopoverPrimitive.Root.Props<Payload>) => (

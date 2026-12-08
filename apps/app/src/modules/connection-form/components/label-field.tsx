@@ -14,7 +14,7 @@ import { useState } from 'react'
 import { useCollections } from '~/core/collections'
 import { useActiveWorkspace } from '~/core/workspace/hooks'
 
-import type { ConnectionForm } from '../lib/connection-form'
+import type { ConnectionForm } from '../connection-form'
 
 const NO_LABEL = ''
 

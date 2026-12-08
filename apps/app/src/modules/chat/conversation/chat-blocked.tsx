@@ -8,12 +8,14 @@ import {
   AlertTitle,
 } from '@tamery/ui/components/alert'
 import { Button } from '@tamery/ui/components/button'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import { focusManager, useQuery } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 
 import { Link } from '~/components/link'
+import { posthog } from '~/core/analytics/posthog'
+import { queryClient } from '~/core/api/query-client'
 import {
   getProviderName,
   getStatusText,
@@ -27,8 +29,6 @@ import {
   useAiProviders,
 } from '~/core/user/ai-providers'
 import { subscriptionsQueryOptions } from '~/core/user/use-subscription'
-import { posthog } from '~/lib/posthog'
-import { queryClient } from '~/lib/query-client'
 
 import { useLocalAgentIds } from '../agent/agents'
 

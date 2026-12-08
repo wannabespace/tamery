@@ -1,5 +1,6 @@
 import { useIsFetching } from '@tanstack/react-query'
 
+import { queryClient } from '~/core/api/query-client'
 import type { DefinitionsSection } from '~/core/catalog/sections'
 import { useConnectionContext } from '~/core/connection/route'
 import type { ConnectionResource } from '~/core/connection/sync'
@@ -12,7 +13,6 @@ import { resourcePrivilegesQueryOptions } from '~/core/queries/privileges/list'
 import { resourceTablesAndSchemasQueryOptions } from '~/core/queries/tables/list'
 import { resourceTriggersQueryOptions } from '~/core/queries/triggers/list'
 import { TabRefreshButton } from '~/core/tabs/refresh-button'
-import { queryClient } from '~/lib/query-client'
 
 const DEFINITIONS_QUERY_OPTIONS: Record<
   DefinitionsSection,

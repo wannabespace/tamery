@@ -5,7 +5,7 @@ import { z } from 'zod'
 
 import type { ConnectionResource } from '~/core/connection/sync'
 import { createQuery } from '~/core/runtime/query'
-import { runtime } from '~/lib/runtime'
+import { runtime } from '~/core/runtime/runtime'
 
 import { BLOCK_OPERATIONS } from './shape'
 

@@ -8,8 +8,8 @@ import {
   connectionResourceToQueryParams,
   transaction,
 } from '~/core/runtime/query'
+import { runtime } from '~/core/runtime/runtime'
 import type { Column } from '~/core/table/cell/utils'
-import { runtime } from '~/lib/runtime'
 
 import { generateRows } from '.'
 import type { Generator } from './registry'

@@ -1,5 +1,5 @@
 import { AppLogo } from '@tamery/ui/components/brand/app-logo'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 
 import { ComposerStandIn } from './modules/chat/composer-stand-in'
 

@@ -2,8 +2,8 @@ import { generateReleaseNotes } from '@tamery/ai/features'
 import { GITHUB_REPO_NAME, GITHUB_REPO_OWNER } from '@tamery/shared/constants'
 import { Context, Effect, Exit, Layer } from 'effect'
 
-import { Emails } from '~/lib/resend'
 import { ApiConfig } from '~/platform/config'
+import { Emails } from '~/platform/emails'
 import { GitHub } from '~/platform/github'
 
 import { releaseAnnouncement } from './release-announcement'

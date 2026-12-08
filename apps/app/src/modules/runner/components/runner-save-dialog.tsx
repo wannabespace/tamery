@@ -16,9 +16,9 @@ import { useImperativeHandle, useState } from 'react'
 import { toast } from 'sonner'
 import { z } from 'zod'
 
+import { posthog } from '~/core/analytics/posthog'
 import { mutateOffline, useCollections } from '~/core/collections'
 import { useTabContext } from '~/core/connection/route'
-import { posthog } from '~/lib/posthog'
 
 import type { Query } from '../sync'
 

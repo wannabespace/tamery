@@ -8,9 +8,9 @@ import { createFileRoute, Link, useRouter } from '@tanstack/react-router'
 import { useState } from 'react'
 import { toast } from 'sonner'
 
-import type { MyShare } from '~/lib/account'
-import { getMyShares, stopSharing, viewerQueryOptions } from '~/lib/account'
-import { posthog } from '~/lib/posthog'
+import type { MyShare } from '~/account/account'
+import { getMyShares, stopSharing, viewerQueryOptions } from '~/account/account'
+import { posthog } from '~/posthog'
 
 import { ShareRow } from './-components/share-row'
 import { SharesFrame } from './-components/shares-frame'

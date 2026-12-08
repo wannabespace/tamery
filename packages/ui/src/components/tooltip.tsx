@@ -3,7 +3,7 @@ import {
   isTriggerDisabled,
   useShortcutReveal,
 } from '@tamery/ui/hooks/use-shortcut-reveal'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import type { ReactNode } from 'react'
 import { createContext, use, useState } from 'react'
 

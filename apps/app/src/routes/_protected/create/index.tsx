@@ -3,13 +3,13 @@ import { title } from '@tamery/shared/format/title'
 import { createFileRoute, useRouter } from '@tanstack/react-router'
 import { toast } from 'sonner'
 
+import { posthog } from '~/core/analytics/posthog'
 import { getCollections } from '~/core/collections'
 import { canQueryConnection } from '~/core/connection/fetching'
 import { createConnection } from '~/core/connection/save'
+import { runtime } from '~/core/runtime/runtime'
 import { useActiveWorkspace } from '~/core/workspace/hooks'
 import { workspaceSelection } from '~/core/workspace/utils'
-import { posthog } from '~/lib/posthog'
-import { runtime } from '~/lib/runtime'
 import { ConnectionPage } from '~/modules/connection-form/components/connection-page'
 
 const CreateConnectionPage = () => {

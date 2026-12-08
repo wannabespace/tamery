@@ -4,8 +4,8 @@ import { useQuery } from '@tanstack/react-query'
 import { Predicate } from 'effect'
 import type { Rpc } from 'effect/rpc'
 
-import { useIsSignedIn } from '~/lib/auth'
-import { rpc } from '~/lib/rpc'
+import { rpc } from '~/core/api/rpc'
+import { useIsSignedIn } from '~/core/auth/auth'
 
 export type AiProvider = Rpc.Success<typeof ListAiProviders>[number]
 

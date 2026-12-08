@@ -8,7 +8,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@tamery/ui/components/tooltip'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import {
   queryOptions,
   useIsMutating,
@@ -19,9 +19,9 @@ import { useEffect } from 'react'
 import { useSubscription } from 'seitu/react'
 
 import { agentDatabase } from '~/core/agent/database'
-import { posthog } from '~/lib/posthog'
-import { queryClient } from '~/lib/query-client'
-import { runtime } from '~/lib/runtime'
+import { posthog } from '~/core/analytics/posthog'
+import { queryClient } from '~/core/api/query-client'
+import { runtime } from '~/core/runtime/runtime'
 import { plural } from '~/utils/plural'
 
 import type { StatementSource } from '../results/statement-card'

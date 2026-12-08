@@ -15,13 +15,15 @@ mock.module('~/core/collections', () => ({
     },
   }),
 }))
-mock.module('~/lib/runtime', () => ({
+mock.module('~/core/runtime/runtime', () => ({
   runtime: ManagedRuntime.make(Layer.empty),
 }))
-mock.module('~/lib/posthog', () => ({ posthog: { capture: () => {} } }))
+mock.module('~/core/analytics/posthog', () => ({
+  posthog: { capture: () => {} },
+}))
 mock.module('../approval/auto-approval', () => ({ getJudgedVerdict: () => {} }))
 
-const { runtime } = await import('~/lib/runtime')
+const { runtime } = await import('~/core/runtime/runtime')
 const { runSql } = await import('./sql-run')
 
 test('running a skipped change keeps the resource shown on the card', async () => {

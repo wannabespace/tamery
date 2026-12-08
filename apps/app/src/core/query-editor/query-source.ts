@@ -23,15 +23,15 @@ import type { editor } from 'monaco-editor'
 import { createStore } from 'seitu'
 import { toast } from 'sonner'
 
+import { ApiClient } from '~/core/api/api'
+import { queryClient } from '~/core/api/query-client'
 import type { ConnectionResource } from '~/core/connection/sync'
 import { resourceEnumsQueryOptions } from '~/core/queries/enums/list'
 import { resourceTableColumnsQueryOptions } from '~/core/queries/tables/columns'
 import { resourceTablesAndSchemasQueryOptions } from '~/core/queries/tables/list'
+import { runtime } from '~/core/runtime/runtime'
 import { schemaNotes } from '~/core/schema-notes/notes'
 import { isCompletionLimitReached, usageQueryOptions } from '~/core/user/usage'
-import { ApiClient } from '~/lib/api'
-import { queryClient } from '~/lib/query-client'
-import { runtime } from '~/lib/runtime'
 import { appStore } from '~/store'
 
 const completionRefusalStore = createStore({ paused: false, told: false })

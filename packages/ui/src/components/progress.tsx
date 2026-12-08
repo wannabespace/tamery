@@ -1,5 +1,5 @@
 import { Progress as ProgressPrimitive } from '@base-ui/react/progress'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import type { VariantProps } from 'class-variance-authority'
 
 import { progressIndicatorVariants } from './progress.utils'

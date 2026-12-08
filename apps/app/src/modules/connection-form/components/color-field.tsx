@@ -7,7 +7,7 @@ import {
 } from '@tamery/ui/components/swatch-group'
 import type { CSSProperties } from 'react'
 
-import type { ConnectionForm } from '../lib/connection-form'
+import type { ConnectionForm } from '../connection-form'
 
 const NO_COLOR = 'none'
 

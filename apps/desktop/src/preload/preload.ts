@@ -6,10 +6,10 @@ import { toError } from '@tamery/shared/utils'
 import type { Effect } from 'effect'
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 
-import type { AcpEvent } from '../main/lib/acp-session'
-import type { DesktopCapture } from '../main/lib/capture'
-import type { ElectronApi } from '../main/lib/events'
+import type { AcpEvent } from '../main/agents/acp-session'
+import type { ElectronApi } from '../main/ipc/events'
 import type { sendToast } from '../main/main'
+import type { DesktopCapture } from '../main/windows/capture'
 
 type Promisified<T> = {
   [K in keyof T]: T[K] extends Effect.Effect<infer Success, unknown, unknown>

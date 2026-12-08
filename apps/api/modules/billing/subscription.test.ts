@@ -41,7 +41,7 @@ mock.module('~/runtime', () => ({
 const { Db } = await import('~/platform/db')
 const { NodeRedis } = await import('@effect/platform-node')
 const { Stripe } = await import('~/platform/stripe')
-const { Emails } = await import('~/lib/resend')
+const { Emails } = await import('~/platform/emails')
 const { Subscriptions } = await import('./subscription')
 const { AddSeat } = await import('@tamery/api-contract/billing/add-seat')
 

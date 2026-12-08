@@ -1,9 +1,9 @@
 import { RemoveDialog } from '@tamery/ui/components/custom/remove-dialog'
 import { useMutation } from '@tanstack/react-query'
 
+import { rpc } from '~/core/api/rpc'
 import type { McpServer } from '~/core/user/mcp-servers'
 import { refreshMcpServers } from '~/core/user/mcp-servers'
-import { rpc } from '~/lib/rpc'
 
 const removeServer = async (server: McpServer) => {
   await (server.local

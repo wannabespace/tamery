@@ -3,7 +3,7 @@ import {
   SettingsRow,
 } from '@tamery/ui/components/custom/settings-group'
 import { Skeleton } from '@tamery/ui/components/skeleton'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 
 import { SharesFrame } from './shares-frame'
 

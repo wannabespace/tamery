@@ -7,7 +7,7 @@ import {
   CommandItem,
   CommandList,
 } from '@tamery/ui/components/command'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import { useRef, useState } from 'react'
 
 import { useShortcuts } from '~/core/keyboard/use-shortcuts'

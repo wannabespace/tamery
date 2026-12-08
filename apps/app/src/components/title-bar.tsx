@@ -1,5 +1,5 @@
-import { isMac } from '@tamery/ui/lib/os'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
+import { isMac } from '@tamery/ui/utils/os'
 import { useEffect, useState } from 'react'
 
 import { titleBarClassName } from '~/shell'

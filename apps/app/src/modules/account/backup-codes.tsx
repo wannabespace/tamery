@@ -6,9 +6,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@tamery/ui/components/dialog'
-import { copy } from '@tamery/ui/lib/copy'
+import { copy } from '@tamery/ui/utils/copy'
 
-import { posthog } from '~/lib/posthog'
+import { posthog } from '~/core/analytics/posthog'
 
 export const BackupCodes = ({
   codes,

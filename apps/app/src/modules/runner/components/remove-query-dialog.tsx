@@ -10,8 +10,8 @@ import {
 import { useImperativeHandle, useState } from 'react'
 import { toast } from 'sonner'
 
+import { posthog } from '~/core/analytics/posthog'
 import { mutateOffline, useCollections } from '~/core/collections'
-import { posthog } from '~/lib/posthog'
 
 import type { Query } from '../sync'
 

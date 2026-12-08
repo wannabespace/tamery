@@ -22,7 +22,7 @@ import { useConnectionContext } from '~/core/connection/route'
 import { schemaNotes } from '~/core/schema-notes/notes'
 import type { SchemaNote } from '~/core/schema-notes/sync'
 
-import type { DiagramTable } from '../lib/schema'
+import type { DiagramTable } from '../schema'
 
 export const NoteDialogContent = ({
   editing,

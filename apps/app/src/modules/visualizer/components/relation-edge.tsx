@@ -1,10 +1,10 @@
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import type { Edge, EdgeProps } from '@xyflow/react'
 import { BaseEdge, getSmoothStepPath, Position } from '@xyflow/react'
 import { useSubscription } from 'seitu/react'
 
-import { relationTouches, useDiagram } from '../lib/context'
-import type { DiagramRelation } from '../lib/schema'
+import { relationTouches, useDiagram } from '../context'
+import type { DiagramRelation } from '../schema'
 
 export type RelationEdge = Edge<{ relation: DiagramRelation }, 'relation'> & {
   data: { relation: DiagramRelation }

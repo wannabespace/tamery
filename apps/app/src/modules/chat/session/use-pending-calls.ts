@@ -3,8 +3,8 @@ import type { AppUIMessage } from '@tamery/ai/message'
 import { useEffect, useEffectEvent } from 'react'
 import { useSubscription } from 'seitu/react'
 
-import { posthog } from '~/lib/posthog'
-import { runtime } from '~/lib/runtime'
+import { posthog } from '~/core/analytics/posthog'
+import { runtime } from '~/core/runtime/runtime'
 
 import type { ChatToolPart } from '../tools/chat-tool-types'
 import { chatToolRuns } from '../tools/chat-tools'

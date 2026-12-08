@@ -7,7 +7,7 @@ import type {
   ScrollToCell,
 } from '@tamery/table'
 import { Grid } from '@tamery/table'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import type { CSSProperties, ReactNode, Ref } from 'react'
 
 import type { CellGeometry } from './cell/cell'

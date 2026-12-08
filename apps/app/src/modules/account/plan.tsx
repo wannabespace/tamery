@@ -28,12 +28,12 @@ import { format, formatDistanceToNow } from 'date-fns'
 import type { Rpc } from 'effect/rpc'
 import { useState } from 'react'
 
+import { trackMutation } from '~/core/api/query-client'
+import { rpc } from '~/core/api/rpc'
 import {
   subscriptionsQueryOptions,
   useSubscription,
 } from '~/core/user/use-subscription'
-import { trackMutation } from '~/lib/query-client'
-import { rpc } from '~/lib/rpc'
 
 import { openStripe, stripeReturnUrl } from './stripe'
 import { TeamSeats } from './team-seats'

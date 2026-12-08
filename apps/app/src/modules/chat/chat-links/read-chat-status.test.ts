@@ -62,13 +62,13 @@ mock.module('../session/chat-instance', () => ({
   getChatInstance: () => ({ messages: [], status: 'ready' }),
 }))
 
-mock.module('~/lib/auth', () => ({ bearerToken: { get: () => null } }))
+mock.module('~/core/auth/auth', () => ({ bearerToken: { get: () => null } }))
 mock.module('~/utils/error', () => ({ handleUpdateRequired: () => {} }))
-mock.module('~/lib/urls', () => ({
+mock.module('~/core/api/urls', () => ({
   apiUrl: 'https://api.test',
   proxyUrl: 'https://proxy.test',
 }))
-const { ApiClient } = await import('~/lib/api')
+const { ApiClient } = await import('~/core/api/api')
 const { getStoredMessages, readChatStatus } = await import('./read-chat-status')
 const api = Layer.succeed(ApiClient, {
   IsChatRunning: () => Effect.sync(() => runsElsewhere),

@@ -5,8 +5,8 @@ import { toError } from '@tamery/shared/utils'
 import { Cause, Effect, Exit } from 'effect'
 import { createStore } from 'seitu'
 
-import { ApiClient } from '~/lib/api'
-import { posthog } from '~/lib/posthog'
+import { posthog } from '~/core/analytics/posthog'
+import { ApiClient } from '~/core/api/api'
 
 import { toolCallClaims } from './tool-call-claim'
 

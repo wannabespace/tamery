@@ -13,7 +13,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@tamery/ui/components/tooltip'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import { useQuery } from '@tanstack/react-query'
 import { AnimatePresence, motion } from 'motion/react'
 import type { ComponentProps } from 'react'
@@ -26,8 +26,8 @@ import type { policyType } from '~/core/queries/policies/list'
 import { resourceTableTotalQueryOptions } from '~/core/queries/rows/total'
 import type { triggersType } from '~/core/queries/triggers/list'
 
-import { useDiagram } from '../lib/context'
-import type { DiagramColumn, DiagramTable } from '../lib/schema'
+import { useDiagram } from '../context'
+import type { DiagramColumn, DiagramTable } from '../schema'
 import {
   DefinitionsSections,
   EmptyRow,

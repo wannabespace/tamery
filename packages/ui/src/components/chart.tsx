@@ -1,4 +1,4 @@
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import type { ComponentProps, ReactElement, ReactNode } from 'react'
 import * as RechartsPrimitive from 'recharts'
 

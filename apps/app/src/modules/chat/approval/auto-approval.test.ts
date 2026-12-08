@@ -15,18 +15,20 @@ const prepareWrite = mock(() =>
 mock.module('~/core/agent/database', () => ({
   agentDatabase: { prepareWrite },
 }))
-mock.module('~/lib/posthog', () => ({ posthog: { capture: mock() } }))
-mock.module('~/lib/query-client', () => ({
+mock.module('~/core/analytics/posthog', () => ({
+  posthog: { capture: mock() },
+}))
+mock.module('~/core/api/query-client', () => ({
   queryClient: { cancelQueries: () => Promise.resolve() },
 }))
-mock.module('~/lib/auth', () => ({ bearerToken: { get: () => null } }))
+mock.module('~/core/auth/auth', () => ({ bearerToken: { get: () => null } }))
 mock.module('~/utils/error', () => ({ handleUpdateRequired: () => {} }))
-mock.module('~/lib/urls', () => ({
+mock.module('~/core/api/urls', () => ({
   apiUrl: 'https://api.test',
   proxyUrl: 'https://proxy.test',
 }))
-const { ApiClient } = await import('~/lib/api')
-mock.module('~/lib/runtime', () => ({
+const { ApiClient } = await import('~/core/api/api')
+mock.module('~/core/runtime/runtime', () => ({
   runtime: ManagedRuntime.make(
     Layer.succeed(ApiClient, {
       JudgeStatement: () => Effect.sync(judge),
@@ -48,7 +50,7 @@ mock.module('../tools/tool-call-claim', () => ({
   toolCallClaims: { claim, isDecided: () => false },
 }))
 
-const { runtime } = await import('~/lib/runtime')
+const { runtime } = await import('~/core/runtime/runtime')
 const { autoApprove, autoApprovalsStore } = await import('./auto-approval')
 
 const approve = (toolCallId: string, statement: string) =>

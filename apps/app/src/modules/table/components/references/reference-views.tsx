@@ -14,13 +14,13 @@ import {
   TableCell,
   TableRow,
 } from '@tamery/ui/components/table'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 
 import { useConnectionContext } from '~/core/connection/route'
 import type { Column } from '~/core/table/cell/utils'
 import { createTransformer } from '~/core/transformers/create-transformer'
 
-import { useTableColumnsQuery } from '../../lib/columns'
+import { useTableColumnsQuery } from '../../columns'
 import type { Hop } from './hops'
 import { followReference } from './hops'
 

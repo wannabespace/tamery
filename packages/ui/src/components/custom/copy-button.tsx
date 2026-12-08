@@ -1,6 +1,6 @@
 import { Copy01Icon, Tick02Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { copy } from '@tamery/ui/lib/copy'
+import { copy } from '@tamery/ui/utils/copy'
 import type { ComponentProps, ReactNode } from 'react'
 import { useState } from 'react'
 

@@ -1,7 +1,7 @@
 import { useTabContext } from '~/core/connection/route'
 
 import { Runner } from './components/runner'
-import { RunnerTabContext } from './lib/store'
+import { RunnerTabContext } from './store'
 
 const RunnerTab = ({ id: tabId }: { id: string }) => {
   const { connectionResource } = useTabContext()

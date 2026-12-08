@@ -1,5 +1,5 @@
 /* oxlint-disable jsx-a11y/prefer-tag-over-role -- a virtualized flex grid cannot be built from table elements */
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import type { VirtualItem } from '@tanstack/react-virtual'
 import type { CSSProperties, ReactNode } from 'react'
 import { Fragment, memo } from 'react'

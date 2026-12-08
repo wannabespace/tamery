@@ -1,10 +1,10 @@
 import { DiceFaces03Icon } from '@hugeicons/core-free-icons'
 import { IconButton } from '@tamery/ui/components/custom/icon-button'
 
-import { posthog } from '~/lib/posthog'
+import { posthog } from '~/core/analytics/posthog'
 import { generateRandomName } from '~/utils/faker'
 
-import type { ConnectionForm } from '../lib/connection-form'
+import type { ConnectionForm } from '../connection-form'
 
 export const NameField = ({ form }: { form: ConnectionForm }) => (
   <form.AppField name="name">

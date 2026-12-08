@@ -15,8 +15,8 @@ import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 import { toast } from 'sonner'
 
-import { authClient } from '~/lib/auth'
-import { queryClient } from '~/lib/query-client'
+import { queryClient } from '~/core/api/query-client'
+import { authClient } from '~/core/auth/auth'
 
 import { BackupCodesDialog } from './backup-codes-dialog'
 import { ConfirmAction } from './confirm-action'

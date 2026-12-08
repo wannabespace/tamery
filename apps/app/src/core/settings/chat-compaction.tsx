@@ -3,8 +3,8 @@ import {
   SettingsRow,
 } from '@tamery/ui/components/custom/settings-group'
 
-import { authClient } from '~/lib/auth'
-import { posthog } from '~/lib/posthog'
+import { posthog } from '~/core/analytics/posthog'
+import { authClient } from '~/core/auth/auth'
 import { useChatModels } from '~/modules/chat/model/chat-models'
 
 import { CompactAtField } from './compact-at-field'

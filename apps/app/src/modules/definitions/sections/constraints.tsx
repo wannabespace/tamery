@@ -14,6 +14,7 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { z } from 'zod'
 
+import { queryClient } from '~/core/api/query-client'
 import { getCapabilities } from '~/core/catalog/capabilities'
 import { submittedName, suggestedName } from '~/core/catalog/engine-name'
 import { groupInSchema } from '~/core/connection/utils'
@@ -31,9 +32,10 @@ import type {
 import { REFERENTIAL_ACTIONS } from '~/core/queries/constraints/shape'
 import { structureQueryKey } from '~/core/queries/indexes/list'
 import { resourceTableColumnIdsQueryOptions } from '~/core/queries/tables/columns'
-import { whenValid } from '~/lib/form'
-import { queryClient } from '~/lib/query-client'
+import { whenValid } from '~/utils/form'
 
+import type { DefinitionsColumn } from '../columns'
+import { labelColumn, nameColumn, textColumn } from '../columns'
 import {
   Labelled,
   OptionSelect,
@@ -57,8 +59,6 @@ import {
 import { DefinitionsPage } from '../components/page'
 import { useDefinitionsState } from '../hooks/use-definitions-state'
 import { useFilter } from '../hooks/use-filter'
-import type { DefinitionsColumn } from '../lib/columns'
-import { labelColumn, nameColumn, textColumn } from '../lib/columns'
 
 type ConstraintItem = z.infer<typeof constraintsType>
 

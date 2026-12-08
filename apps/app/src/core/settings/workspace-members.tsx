@@ -23,7 +23,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@tamery/ui/components/tooltip'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { capitalCase } from 'change-case'
@@ -31,9 +31,9 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 
 import { NameGlyph } from '~/components/name-glyph'
+import { queryClient } from '~/core/api/query-client'
+import { rpc } from '~/core/api/rpc'
 import type { Workspace } from '~/core/workspace/sync'
-import { queryClient } from '~/lib/query-client'
-import { rpc } from '~/lib/rpc'
 import { useIsOnline } from '~/store'
 import { plural } from '~/utils/plural'
 

@@ -2,6 +2,7 @@ import { enabledFilters } from '@tamery/shared/filters'
 import { useIsFetching } from '@tanstack/react-query'
 import { useSubscription } from 'seitu/react'
 
+import { queryClient } from '~/core/api/query-client'
 import { useObjectNames } from '~/core/catalog/names'
 import { useConnectionContext } from '~/core/connection/route'
 import { resourceConstraintsQueryOptions } from '~/core/queries/constraints/list'
@@ -10,10 +11,9 @@ import { resourceRowsQueryInfiniteOptions } from '~/core/queries/rows/list'
 import { resourceTableTotalQueryKey } from '~/core/queries/rows/total'
 import { resourceTableColumnsQueryOptions } from '~/core/queries/tables/columns'
 import { TabRefreshButton } from '~/core/tabs/refresh-button'
-import { queryClient } from '~/lib/query-client'
 
-import { tablePageStore } from '../lib/store'
-import type { TableParams } from '../lib/tab'
+import { tablePageStore } from '../store'
+import type { TableParams } from '../tab'
 
 export const TableRefresh = ({
   params: { schema, table },

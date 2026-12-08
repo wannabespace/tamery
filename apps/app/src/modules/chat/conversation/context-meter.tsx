@@ -15,8 +15,8 @@ import {
 import { Progress } from '@tamery/ui/components/progress'
 import { Spinner } from '@tamery/ui/components/spinner'
 
+import { authClient } from '~/core/auth/auth'
 import { CompactAtField } from '~/core/settings/compact-at-field'
-import { authClient } from '~/lib/auth'
 
 import { chatActions } from '../list/chat-actions'
 import { ChatCost } from './chat-cost'

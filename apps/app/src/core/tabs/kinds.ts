@@ -4,13 +4,10 @@ import { chatTab } from '~/modules/chat/tab'
 import {
   definitionsSchemaItem,
   definitionsTab,
-} from '~/modules/definitions/lib/tab'
-import { runnerTab } from '~/modules/runner/lib/tab'
-import { tableTab } from '~/modules/table/lib/tab'
-import {
-  visualizerSchemaItem,
-  visualizerTab,
-} from '~/modules/visualizer/lib/tab'
+} from '~/modules/definitions/tab'
+import { runnerTab } from '~/modules/runner/tab'
+import { tableTab } from '~/modules/table/tab'
+import { visualizerSchemaItem, visualizerTab } from '~/modules/visualizer/tab'
 
 import type { ConnectionTab, TabKind } from './types'
 

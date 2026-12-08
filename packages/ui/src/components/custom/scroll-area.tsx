@@ -1,4 +1,4 @@
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import type { ComponentProps } from 'react'
 
 export const ScrollArea = ({ className, ...props }: ComponentProps<'div'>) => (

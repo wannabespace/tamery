@@ -6,9 +6,9 @@ import type { ConnectionResource } from '~/core/connection/sync'
 import type { TabView } from '~/core/tabs/types'
 
 import { TableRefresh } from './components/table-refresh'
-import { prefetchReferenceLabels } from './lib/labels'
-import { tablePageStore } from './lib/store'
-import type { TableParams } from './lib/tab'
+import { prefetchReferenceLabels } from './labels'
+import { tablePageStore } from './store'
+import type { TableParams } from './tab'
 import { TableTab } from './table-tab'
 
 const prefetch = async (

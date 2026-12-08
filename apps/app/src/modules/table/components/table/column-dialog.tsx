@@ -2,6 +2,7 @@ import { useMutation } from '@tanstack/react-query'
 import { createRef, useImperativeHandle, useState } from 'react'
 import { toast } from 'sonner'
 
+import { queryClient } from '~/core/api/query-client'
 import { useConnectionContext } from '~/core/connection/route'
 import { resourceConstraintsQueryOptions } from '~/core/queries/constraints/list'
 import type { ConstraintShape } from '~/core/queries/constraints/shape'
@@ -21,15 +22,14 @@ import {
   connectionResourceToQueryParams,
   transaction,
 } from '~/core/runtime/query'
+import { runtime } from '~/core/runtime/runtime'
 import type { Column } from '~/core/table/cell/utils'
 import type { ColumnDialogRequest } from '~/core/table/column-dialog'
 import { ColumnDialog } from '~/core/table/column-dialog'
 import type { SubmittedColumn } from '~/core/table/submitted-column'
 import type { ColumnReference } from '~/core/table/use-reference-targets'
-import { queryClient } from '~/lib/query-client'
-import { runtime } from '~/lib/runtime'
 
-import { useTableColumnsContext } from '../../lib/columns'
+import { useTableColumnsContext } from '../../columns'
 
 export const columnDialogRef = createRef<{
   add: () => void

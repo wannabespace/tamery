@@ -1,7 +1,7 @@
 import { Button } from '@tamery/ui/components/button'
 import { Input } from '@tamery/ui/components/input'
 import { Textarea } from '@tamery/ui/components/textarea'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import type { VariantProps } from 'class-variance-authority'
 import * as React from 'react'
 

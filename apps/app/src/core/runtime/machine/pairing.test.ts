@@ -37,8 +37,8 @@ mock.module('~/core/collections', () => ({
   mutateOffline: (mutate: () => void) => mutate(),
   useCollections: () => ({ connectionMachinesCollection }),
 }))
-mock.module('~/lib/posthog', () => ({ posthog: { capture } }))
-mock.module('~/lib/query-client', () => ({
+mock.module('~/core/analytics/posthog', () => ({ posthog: { capture } }))
+mock.module('~/core/api/query-client', () => ({
   queryClient: {
     getQueryData: () => (window.electron ? { id: OWN_ID } : undefined),
   },

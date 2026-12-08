@@ -5,6 +5,7 @@ import { useSelector } from '@tanstack/react-form'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
 
+import { queryClient } from '~/core/api/query-client'
 import { getCapabilities } from '~/core/catalog/capabilities'
 import { resourceFunctionsQueryOptions } from '~/core/queries/functions/list'
 import { createTriggerQuery } from '~/core/queries/triggers/create'
@@ -15,7 +16,6 @@ import {
   triggerEventsFor,
   triggerOrientationsFor,
 } from '~/core/queries/triggers/shape'
-import { queryClient } from '~/lib/query-client'
 
 import {
   BodyField,

@@ -8,13 +8,13 @@ import {
 } from '@tamery/ui/components/tooltip'
 import { useSubscription } from 'seitu/react'
 
+import { posthog } from '~/core/analytics/posthog'
 import { useTabParams } from '~/core/connection/route'
 import { ShortcutKbd } from '~/core/keyboard/shortcut-kbd'
 import { useShortcut } from '~/core/keyboard/use-shortcuts'
 import { focusGridWhenReady } from '~/core/table/pending-grid-focus'
-import { posthog } from '~/lib/posthog'
 
-import { useTablePageStore } from '../../../lib/store'
+import { useTablePageStore } from '../../../store'
 
 export const ActionsView = () => {
   const { tabId } = useTabParams()

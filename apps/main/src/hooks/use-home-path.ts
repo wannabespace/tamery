@@ -1,4 +1,4 @@
-import { authClient } from '~/lib/auth'
+import { authClient } from '~/core/auth'
 
 export const useHomePath = () =>
   authClient.useSession().data?.user ? '/home' : '/'

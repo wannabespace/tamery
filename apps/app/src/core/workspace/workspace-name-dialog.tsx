@@ -15,10 +15,10 @@ import { useNavigate } from '@tanstack/react-router'
 import { toast } from 'sonner'
 import { z } from 'zod'
 
+import { rpc } from '~/core/api/rpc'
+import { runtime } from '~/core/runtime/runtime'
 import { createWorkspace } from '~/core/workspace/create'
 import type { Workspace } from '~/core/workspace/sync'
-import { rpc } from '~/lib/rpc'
-import { runtime } from '~/lib/runtime'
 
 const schema = z.custom<{ name: string }>().and(
   z.object({
