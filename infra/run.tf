@@ -49,6 +49,7 @@ locals {
       timeout     = "3600s"
       egress      = "PRIVATE_RANGES_ONLY"
       env = merge(local.public_urls, local.attachments_env, {
+        GOOGLE_CLOUD_PROJECT           = local.project
         REDIS_CA                       = google_redis_instance.tamery.server_ca_certs[0].cert
         STRIPE_PORTAL_CONFIGURATION_ID = "bpc_1UfdKRBNQiD0zfT7h52RP9NK"
         STRIPE_PRO_ANNUAL_PRICE_ID     = "price_1UOi2SBNQiD0zfT79r0o1trp"

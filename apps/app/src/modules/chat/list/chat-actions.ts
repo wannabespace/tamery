@@ -50,11 +50,13 @@ export const chatActions = {
       })
     )
   },
-  setCompactAt: (chatId: string, compactAt: number | null) => {
-    posthog.capture('ai_chat_compact_at_set', { custom: compactAt !== null })
+  setCompactPercent: (chatId: string, compactPercent: number | null) => {
+    posthog.capture('ai_chat_compact_at_set', {
+      custom: compactPercent !== null,
+    })
     mutateOffline(() =>
       getCollections().chatsCollection.update(chatId, (draft) => {
-        draft.compactAt = compactAt
+        draft.compactPercent = compactPercent
         draft.updatedAt = new Date()
       })
     )

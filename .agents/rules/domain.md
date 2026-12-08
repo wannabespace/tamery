@@ -16,6 +16,6 @@ Use these terms in UI copy, docs and names, never the avoided synonyms.
 - **SQL run**: a chat composer statement with a leading `!`. _Avoid_: bash mode, shell.
 - **Local skill**: a skill or command from the user's home folder on the connection's computer; never synced. _Avoid_: plugin, prompt.
 - **Subagent**: a child chat the chat agent starts for one task (`chat.md` → Tools and approvals). _Avoid_: worker, child agent.
-- **Schema note**: a user fact about a database its schema does not say (`chat.md` → Untrusted data). _Avoid_: annotation, memory, semantic layer (in UI copy).
+- **Memory**: the one text per user the chat agent reads and rewrites (`chat.md` → Untrusted data). _Avoid_: notes, schema notes, knowledge base.
 - UI nouns come from `getCapabilities(dialect).names` (MongoDB: collection, field, document), never a literal; code keeps table, column, row.
 - UI tab names: **Query** (`runner`), **Schema** (`definitions`).
