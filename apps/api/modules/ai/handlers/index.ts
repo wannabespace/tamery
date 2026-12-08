@@ -11,6 +11,7 @@ import { recordAgentFailureHandler } from './record-agent-failure'
 import { removeAiProviderHandler } from './remove-ai-provider'
 import { reorderAiProvidersHandler } from './reorder-ai-providers'
 import { setAiProviderEnabledHandler } from './set-ai-provider-enabled'
+import { updateAiProviderHandler } from './update-ai-provider'
 import { updateQueryHandler } from './update-query'
 
 export const aiHandlers = Layer.mergeAll(
@@ -25,5 +26,6 @@ export const aiHandlers = Layer.mergeAll(
   removeAiProviderHandler,
   reorderAiProvidersHandler,
   setAiProviderEnabledHandler,
+  updateAiProviderHandler,
   updateQueryHandler
 )

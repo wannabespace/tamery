@@ -12,6 +12,7 @@ import { RecordAgentFailure } from './record-agent-failure'
 import { RemoveAiProvider } from './remove-ai-provider'
 import { ReorderAiProviders } from './reorder-ai-providers'
 import { SetAiProviderEnabled } from './set-ai-provider-enabled'
+import { UpdateAiProvider } from './update-ai-provider'
 import { UpdateQuery } from './update-query'
 
 export const AiRpcs = RpcGroup.make(
@@ -21,6 +22,7 @@ export const AiRpcs = RpcGroup.make(
   RemoveAiProvider,
   ReorderAiProviders,
   SetAiProviderEnabled,
+  UpdateAiProvider,
   GetAiUsage,
   CompleteQuery,
   DiagnoseConnection,
