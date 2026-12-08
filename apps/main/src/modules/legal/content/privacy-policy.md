@@ -133,6 +133,5 @@ We may update this policy. The date at the top shows the latest version, and we 
 
 - **In the app**: **Support** in the avatar menu, also to report a harmful, wrong or unexpected AI answer
 - **Email**: [hello@tamery.app](mailto:hello@tamery.app)
-- **Mail**: Wannabe Space, LLC, Mykhaila Maksymovycha 28D, Kyiv 03039, Ukraine
 - **X**: [@tamery_app](https://x.com/tamery_app)
 - **Website**: [https://tamery.app](https://tamery.app)
