@@ -38,7 +38,7 @@ const BLOCKS = {
     description: window.electron
       ? 'Subscribe to Pro to chat with Tamery’s AI, or add your own AI provider: an API key, an OpenAI-compatible endpoint or a coding agent.'
       : 'Subscribe to Pro to chat with Tamery’s AI, or add your own AI provider: an API key or an OpenAI-compatible endpoint.',
-    section: 'account',
+    section: 'billing',
     title: 'Choose how the chat answers',
   },
   off: {
@@ -52,7 +52,7 @@ const BLOCKS = {
     buy: 'Add credits',
     description:
       'You’ve used this month’s included AI budget and your credits. Add credits, or add your own AI provider to keep going.',
-    section: 'ai',
+    section: 'billing',
     title: 'This month’s AI budget is used',
   },
 } as const

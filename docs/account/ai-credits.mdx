@@ -1,6 +1,6 @@
 ---
 title: 'AI credits'
-description: 'Pay for AI past what Pro includes each month, and see what your AI requests cost.'
+description: 'Pay for AI past what Pro includes each month.'
 keywords:
   [
     'top up',
@@ -15,42 +15,44 @@ keywords:
   ]
 ---
 
-Pro includes **$5 of AI** every month, in model usage: the chat, dictation, AI edits and fixes, completions in the Query editor and AI filters all spend from it; **Explain with AI** on a failed connection test is free and never does. Past that, AI spends **AI credits**: dollars you add to your account, spent at what the model costs us. Each top-up adds a 5% fee to what you pay; a $10 top-up costs $10.50. Credits never expire. They come with Pro; on Free, AI has its weekly limits instead. With [your own AI key](/account/ai-providers), your provider bills the chat and it spends no credits.
+Pro includes **$5 of AI** every month, shared by the chat, dictation, AI edits and fixes, Query editor completions and AI filters. **Explain with AI** on a failed connection test is free.
 
-Open **Settings → AI** to see how much of the month's included amount is used, your credit balance, your top-ups, and your [usage](#usage).
+Past that, AI spends **AI credits**: dollars you add, spent at what the model costs us, plus a 5% fee on each top-up ($10 costs $10.50). Credits never expire and need Pro; Free has weekly AI limits instead.
+
+With [your own AI key](/account/ai-providers), your provider bills the chat instead.
+
+**Settings → Billing** shows the month's included amount used, your balance and your top-ups; **Settings → Usage** shows your [usage](#usage).
 
 ## Add credits
 
-Click **Add credits** next to **This month**, pick $10, $25, $50 or $100, or type an amount from $10 to $1,000, and pay that amount plus the 5% fee through Stripe. The credits show up a moment after the payment goes through, and the payment's invoice is listed under **Invoices** in **Settings → Account**.
+Click **Add credits** next to **Credits**, pick $10, $25, $50 or $100 or type $10 to $1,000, and pay through Stripe. The invoice shows under **Invoices** on the same page.
 
 ## Top up automatically
 
-Turn on **Top up automatically** and set two amounts in whole dollars: when your credits fall below the first, Tamery adds the second, charging the card of your last top-up, plus the 5% fee. The first amount must be lower than the second, and you need one top-up before you can turn it on. When your credits are already below the first amount, turning it on or raising that amount charges at once. The chat never stops halfway through an answer to wait for a payment.
+Click **Set up** next to **Top up automatically**, set **When credits fall below** and **Add credits** in whole dollars (the dialog shows what each top-up charges with the fee), and click **Turn on**: when credits fall below the first amount, Tamery adds the second, plus the fee, on the card of your last top-up. The first must be lower than the second, and you need one top-up first. If credits are already below the first amount, turning it on charges at once. The row shows what is set; **Manage** changes it or turns it off.
 
-If your card declines a charge, auto top-up turns itself off and the page says so; if Stripe can't be reached, an AI request a few minutes later checks whether the charge went through: a charge that did adds its credits, and Tamery charges again only if it didn't. Check your card with **Manage** under **Billing** in **Settings → Account**, then turn it back on.
+If your card declines, auto top-up turns off. Check your card with **Manage** in **Settings → Billing**, then turn it back on.
 
 ## When credits run out
 
-With the included amount used and no credits left, AI stops before its next request: the chat offers **Add credits**, and AI edits, fixes, filters and completions say the budget is spent. Adding [your own AI key](/account/ai-providers) keeps the chat going. Everything else in Tamery keeps working.
+With the included amount and credits used up, AI stops before its next request; the chat offers **Add credits**. Your own AI key keeps the chat going, and the rest of Tamery keeps working.
 
-A request that is already running finishes. What it costs past your credits leaves your balance below zero, as **Credits** in **Settings → AI** shows, and AI that Tamery pays for stays off until a top-up or the next month's included amount covers it; that month then has the debt less to spend. A refunded or disputed top-up takes its credits back the same way.
+A running request finishes, and its cost can leave your balance below zero. AI that Tamery pays for stays off until a top-up or the next month covers it. A refunded or disputed top-up takes its credits back.
 
-Tamery's AI works on up to four of your requests at once, chat answers and other AI actions together. A fifth asks you to wait until one of them finishes.
+Tamery's AI runs up to four of your requests at once; a fifth waits.
 
-The 7-day trial includes the same $5. Each account gets one trial; subscribing again starts the paid plan right away.
-
-The month's included amount starts over with each monthly payment. On a yearly plan, it starts over on the same day each month.
+The 7-day trial includes the same $5, once per account. The included amount resets with each monthly payment, or on the same day each month on a yearly plan.
 
 ## Usage
 
-The **Usage** section lists your AI requests by month, on Free too. It shows all time by default; pick a date range to narrow it down. Requests made with [your own AI key](/account/ai-providers) get their own row, marked **Your key**, with an estimated cost: your provider bills them, so they never count toward the included amount or spend credits.
+**Settings → Usage** lists your AI requests by month, on Free too, for all time or a date range. Requests on [your own AI key](/account/ai-providers) get their own row, marked **Your key**, with an estimated cost; they never spend credits.
 
-| Column | Meaning |
-| --- | --- |
-| **Month** | The month the requests were made, in UTC. |
-| **Requests** | AI calls made from your account. |
-| **Input tokens** | Text and context sent to the model, including cached input. |
-| **Output tokens** | Text the model wrote back. |
-| **Cost** | What those requests cost us at the model provider. **Unknown** when the provider did not report it. |
+| Column            | Meaning                                        |
+| ----------------- | ---------------------------------------------- |
+| **Month**         | Month of the requests, in UTC.                 |
+| **Requests**      | AI calls from your account.                    |
+| **Input tokens**  | Text and context sent, including cached input. |
+| **Output tokens** | Text the model wrote back.                     |
+| **Cost**          | What the requests cost us, or **Unknown**.     |
 
-**Cost** is there so you can see where the tokens go. It is not an invoice: AI past the included amount spends credits at this cost, and your subscription and payments are under **Billing** in **Settings → Account**.
+**Cost** is not an invoice: credits are spent at this cost, and payments are under **Invoices** in **Settings → Billing**.

@@ -56,8 +56,8 @@ export const AddCreditsDialog = ({
     mutationFn: (dollars: number) =>
       rpc.TopUpCredits.call({
         amount: dollars,
-        cancelUrl: stripeReturnUrl('ai'),
-        successUrl: stripeReturnUrl('ai'),
+        cancelUrl: stripeReturnUrl(),
+        successUrl: stripeReturnUrl(),
       }),
     mutationKey: rpc.TopUpCredits.key(),
     onSuccess: (checkoutSession) => {

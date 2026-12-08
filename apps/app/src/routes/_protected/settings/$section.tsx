@@ -12,7 +12,7 @@ const { useLoaderData } = getRouteApi('/_protected/settings/$section')
 
 // WARN(contract): Bookmarks and links outside the app still open the pages that moved into another one.
 const MOVED = new Map([
-  ['plan', 'account'],
+  ['plan', 'billing'],
   ['providers', 'ai'],
 ])
 
@@ -36,6 +36,7 @@ export const Route = createFileRoute('/_protected/settings/$section')({
     if (!section) {
       throw notFound()
     }
+    void section.load?.()
     return section
   },
   component: SettingsSectionPage,

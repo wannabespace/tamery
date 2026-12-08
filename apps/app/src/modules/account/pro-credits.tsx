@@ -34,7 +34,7 @@ export const ProCredits = () => {
 
   if (!data) {
     return (
-      <SettingsGroup title="This month">
+      <SettingsGroup title="Credits">
         {isError ? (
           <SettingsRow title="Credits didn't load">
             <Button variant="outline" size="sm" onClick={() => refetch()}>
@@ -59,7 +59,7 @@ export const ProCredits = () => {
   return (
     <>
       <SettingsGroup
-        title="This month"
+        title="Credits"
         action={<AddCreditsDialog onCheckout={startCheckout} />}
       >
         {checkout && getLastTopUpId() === checkout.lastTopUpId && (
@@ -72,7 +72,7 @@ export const ProCredits = () => {
         )}
         <SettingsRow
           title="Included with Pro"
-          description={`${formatDollars(data.included.spent)} of ${formatDollars(data.included.budget)} used since ${format(data.included.since, 'MMMM d')}. Every AI feature spends this first.`}
+          description={`${formatDollars(data.included.spent)} of ${formatDollars(data.included.budget)} used since ${format(data.included.since, 'MMMM d')}, spent first.`}
         >
           <Progress
             className="w-32"
@@ -80,19 +80,19 @@ export const ProCredits = () => {
           />
         </SettingsRow>
         <SettingsRow
-          title="Credits"
+          title="Balance"
           description={
             data.balance < 0
-              ? 'Below zero: the included amount or your next top-up pays this back first.'
-              : 'Spent once the included amount is used. They never expire.'
+              ? 'Below zero: the next top-up or month pays it back.'
+              : 'Spent after the included amount. Never expires.'
           }
         >
           <span className="text-sm font-medium tabular-nums">
             {formatDollars(data.balance)}
           </span>
         </SettingsRow>
+        <AutoTopUp settings={data.autoTopUp} />
       </SettingsGroup>
-      <AutoTopUp settings={data.autoTopUp} onCheckout={startCheckout} />
       {data.topUps.length > 0 && (
         <SettingsGroup title="Top-ups">
           {data.topUps.map((topUp) => (
