@@ -55,14 +55,14 @@ export type AiProviderRow =
   | (RowState & {
       agentId: null
       kind: Exclude<AiProviderKind, 'agent'>
-      name: null
+      name: string | null
     })
 
 type NewAiProvider = Omit<StoredRow, 'enabled' | 'id' | 'status' | 'statusAt'>
 
 const toRow = ({ agentId, kind, name, ...row }: StoredRow): AiProviderRow[] => {
   if (kind !== 'agent') {
-    return [{ ...row, agentId: null, kind, name: null }]
+    return [{ ...row, agentId: null, kind, name }]
   }
   return agentId && name ? [{ ...row, agentId, kind, name }] : []
 }
@@ -95,7 +95,7 @@ const getChatProvider = (row: AiProviderRow): ChatProvider | null => {
             provider: 'endpoint',
           },
           kind: 'endpoint',
-          name: `${CUSTOM_ENDPOINT} (${row.model})`,
+          name: row.name ?? `${CUSTOM_ENDPOINT} (${row.model})`,
           status,
         }
       : null
@@ -107,7 +107,7 @@ const getChatProvider = (row: AiProviderRow): ChatProvider | null => {
     id,
     key: { key: row.key, provider: row.kind },
     kind: row.kind,
-    name: AI_KEY_PROVIDERS[row.kind],
+    name: row.name ?? AI_KEY_PROVIDERS[row.kind],
     status,
   }
 }
@@ -165,8 +165,7 @@ const make = Effect.gen(function* makeAiProviders() {
           yield* lockUser(userId)
           const current = yield* rows(userId)
           const stored = current.find(
-            (row) =>
-              row.kind === provider.kind && row.agentId === provider.agentId
+            (row) => row.kind === 'agent' && row.agentId === provider.agentId
           )
           if (stored) {
             yield* db
@@ -288,6 +287,22 @@ const make = Effect.gen(function* makeAiProviders() {
       ),
     setEnabled: (userId: string, id: string, enabled: boolean) =>
       db.update(aiProviders).set({ enabled }).where(ownedBy(userId, id)),
+    update: (
+      userId: string,
+      id: string,
+      values: Partial<Omit<NewAiProvider, 'agentId' | 'family' | 'kind'>> &
+        Partial<Pick<StoredRow, 'enabled' | 'status' | 'statusAt'>>
+    ) =>
+      db
+        .update(aiProviders)
+        .set(values)
+        .where(
+          and(
+            ownedBy(userId, id),
+            ne(aiProviders.kind, 'agent'),
+            ne(aiProviders.kind, 'tamery')
+          )
+        ),
   }
 })
 

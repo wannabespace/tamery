@@ -12,6 +12,6 @@ export {
   PRIVATE_ENDPOINT_MESSAGE,
   publicFetch,
 } from './public-fetch'
-export type { ChatProvider, PayingKey } from './own-key'
+export type { AiKey, ChatProvider, PayingKey } from './own-key'
 export { getModelCapabilities } from './capability'
 export { getModelListing } from './price'
