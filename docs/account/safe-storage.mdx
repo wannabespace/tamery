@@ -1,30 +1,28 @@
 ---
 title: 'Safe storage'
-description: 'Keep sensitive values such as a card number where the AI chat can use them by name without ever seeing them.'
+description: 'Let the AI chat use sensitive values by name without seeing them.'
 keywords: ['secrets', 'card number', 'sensitive data', 'redaction']
 ---
 
-Safe storage keeps values you never want the AI to see, such as a card number or a token. The [AI chat](/features/ai-assistant) sees only each entry's name. When it needs a value, it writes the name into a statement, and Tamery puts the value in when you run it.
+Safe storage keeps values you never want the AI to see, such as a card number or a token. The [AI chat](/features/ai-assistant) sees only each entry's name, and Tamery puts in the value when you run the statement.
 
 ## Add an entry
 
-1. Pick **Settings** in the avatar menu, or press **Cmd+,** (**Ctrl+,**).
-2. Pick **Safe storage**.
-3. Click **Add** (the **+** once you have an entry).
-4. Type a **Name** no other entry uses: up to 64 letters, digits, `_` or `-`, with no spaces, such as `Card` or `work_token`.
-5. Type the **Value**, at least 8 characters, and click **Add**.
+1. Open **Settings → Safe storage** (**Cmd+,** / **Ctrl+,**).
+2. Click **Add** (or **+**).
+3. Type a unique **Name**: up to 64 letters, digits, `_` or `-`, such as `Card`.
+4. Type the **Value**, at least 8 characters, and click **Add**.
 
-You type the value in Settings, never in the chat, so it never reaches the AI. The Tamery cloud stores it encrypted with the server's secret, so every chat on every device you sign in on can use it. Settings lists only each entry's name and the date you added it, never the value. The server decrypts the value and hands it to your window only when you press **Run** on a statement that uses it. **Replace value** in an entry's **⋯** menu sets a new value under the same name, and **Remove** deletes the entry.
+Type values only in Settings, never in the chat. They're stored encrypted in the Tamery cloud, so every chat on your devices can use them. Settings shows only names and dates. **Replace value** and **Remove** are in an entry's **⋯** menu.
 
 ## Use an entry in the chat
 
-Ask for what you need by the entry's name, for example "add a payment with my Card". The agent writes `{{safe:Card}}` where the value goes in the statement, as a whole value: to put it into text, it joins the pieces, such as `'Bearer ' || {{safe:Token}}`. A statement with `{{safe:Card}}` inside a quoted string or a comment is refused.
+Ask by name, such as "add a payment with my Card". The agent writes `{{safe:Card}}` as a whole value in the statement; a placeholder inside a quoted string or a comment is refused.
 
-- A statement that uses an entry always waits for your **Run**, also in **Auto** mode and also when it only reads. Its card says which entries it uses.
-- On **Run**, Tamery fetches the value and puts it into the statement as a quoted value just before the statement goes to the database. The statement on the card, in the chat and in the query log keeps `{{safe:Card}}`.
-- The agent gets back only the result's column names, row count and affected rows, never its rows, so it cannot read the value even in a changed form, such as base64. When the statement fails, the agent learns only that it failed: the error, which could quote a changed value, shows on the card for you. You see the rows on the card in the window where you ran it; elsewhere, and after a reload, the card shows the row count.
-- Wherever the value comes back to you, in the result, an error or the query log, it reads `[safe:Card]` instead.
-- A statement you run yourself with `!` in the chat shows its rows to the agent, but each value reads `[safe:Card]` there, also in its error and on its card after a reload. The agent reads every earlier message, result and summary of the chat the same way, including those from before you added or replaced the entry.
-- On a connection that runs in the Cloud, the statement with the value passes through Tamery's query proxy on its way to the database. The proxy never logs a statement or its error.
+- A statement with an entry always waits for your **Run**, even in **Auto** mode. Its card lists the entries it uses.
+- The statement on the card, in the chat and in the query log keeps `{{safe:Card}}`.
+- The agent gets only column names and row counts, never rows or error text. You see the rows on the card in the window where you ran it.
+- Wherever the value comes back, in results, errors or the query log, it reads `[safe:Card]`. The agent sees rows of statements you run with `!`, with the value masked the same way.
+- On a Cloud connection, the value passes through Tamery's query proxy, which never logs statements or errors.
 
-Only the Tamery chat uses safe storage. Agents connected through [MCP](/mcp/overview) cannot.
+Only the Tamery chat uses safe storage, not agents connected through [MCP](/mcp/overview).

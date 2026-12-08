@@ -25,12 +25,12 @@ Allow your IP address in the server's firewall settings. In the web app, allow [
 
 ## Encryption
 
-Connections are encrypted by default. The certificate is not checked unless you ask for it.
+Connections are encrypted by default, without a certificate check unless you ask.
 
 | Option | Behavior |
 | --- | --- |
-| `trustServerCertificate=false` | Verify the server's certificate. Use this for Azure SQL and anything public. |
-| `trustServerCertificate=true` | Skip the check. Fine for a local server with a self-signed certificate. |
+| `trustServerCertificate=false` | Verify the certificate. Use for Azure SQL and anything public. |
+| `trustServerCertificate=true` | Skip the check, for a local self-signed certificate. |
 | `encrypt=false` | No encryption. |
 
 For localhost in the web app, run [`tamery machine`](/cli/overview).
