@@ -1,6 +1,10 @@
 import { expireSession } from './auth/session'
 import { createConnectionStringsCollection } from './connection/connection-strings'
-import { createConnectionsCollection } from './connection/sync'
+import {
+  createConnectionsCollection,
+  createConnectionsResourcesCollection,
+} from './connection/sync'
+import { createSavedQueriesCollection } from './saved/sync'
 import { createWorkspacesCollection } from './workspace/sync'
 
 const createCollections = () => {
@@ -12,6 +16,10 @@ const createCollections = () => {
       connectionStringsCollection,
       () => expireSession()
     ),
+    connectionsResourcesCollection: createConnectionsResourcesCollection(() =>
+      expireSession()
+    ),
+    savedQueriesCollection: createSavedQueriesCollection(() => expireSession()),
     workspacesCollection: createWorkspacesCollection(() => expireSession()),
   }
 }

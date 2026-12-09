@@ -1,4 +1,7 @@
-import type { Connection as ConnectionRow } from '@tamery/api-contract/connections/schemas'
+import type {
+  Connection as ConnectionRow,
+  ConnectionResource as ConnectionResourceRow,
+} from '@tamery/api-contract/connections/schemas'
 import { persistedCollectionOptions } from '@tanstack/expo-db-sqlite-persistence'
 import { createCollection } from '@tanstack/react-db'
 import { Effect, Stream } from 'effect'
@@ -13,6 +16,8 @@ import {
 import type { ConnectionStringsCollection } from './connection-strings'
 
 export type Connection = SyncedRow<typeof ConnectionRow>
+
+export type ConnectionResource = SyncedRow<typeof ConnectionResourceRow>
 
 export const createConnectionsCollection = (
   strings: ConnectionStringsCollection,
@@ -60,3 +65,23 @@ export const createConnectionsCollection = (
     })
   )
 }
+
+export const createConnectionsResourcesCollection = (
+  onUnauthorized: () => void
+) =>
+  createCollection(
+    persistedCollectionOptions({
+      ...syncCollectionOptions<ConnectionResource>({
+        events: Stream.unwrap(
+          ApiClient.pipe(Effect.map((api) => api.ConnectionResourceEvents()))
+        ),
+        getKey: (item) => item.id,
+        id: 'connections-resources',
+        onUnauthorized,
+        sync: (rows) =>
+          Effect.andThen(ApiClient, (api) => api.SyncConnectionResources(rows)),
+      }),
+      persistence,
+      schemaVersion: PERSISTED_SCHEMA_VERSION,
+    })
+  )

@@ -2,6 +2,8 @@ import { Effect } from 'effect'
 
 import { posthog } from '../analytics/posthog'
 import { cleanCollections } from '../collections'
+import { Engine } from '../engine'
+import { queryClient } from '../query-client'
 import { Keychain } from '../storage/keychain'
 import { activeWorkspaceId, sessionUser } from '../storage/preferences'
 import { wipeLocalData } from '../storage/wipe'
@@ -27,5 +29,7 @@ export const signOut = Effect.fn(function* signOut(
   activeWorkspaceId.set(null)
   void posthog.reset()
   yield* wipeLocalData
+  yield* Effect.andThen(Engine, (engine) => engine.reset)
   sessionStore.set({ notice, status: 'signedOut' })
+  queryClient.clear()
 })

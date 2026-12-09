@@ -3,17 +3,24 @@ import { View } from 'react-native'
 
 import { FadeUp } from './fade-up'
 import { Glass } from './glass'
+import { GlassButton } from './glass-button'
 import { Icon } from './icon'
 import { Text } from './text'
 import { space, useTheme } from './theme'
 
 interface EmptyStateProps {
+  action?: { label: string; onPress: () => void }
   description: string
   icon: SymbolViewProps['name']
   title: string
 }
 
-export const EmptyState = ({ description, icon, title }: EmptyStateProps) => {
+export const EmptyState = ({
+  action,
+  description,
+  icon,
+  title,
+}: EmptyStateProps) => {
   const { colors } = useTheme()
 
   return (
@@ -24,7 +31,7 @@ export const EmptyState = ({ description, icon, title }: EmptyStateProps) => {
         gap: space(2),
         justifyContent: 'center',
         padding: space(8),
-        paddingBottom: space(16),
+        paddingBottom: space(32),
       }}
     >
       <View
@@ -59,6 +66,15 @@ export const EmptyState = ({ description, icon, title }: EmptyStateProps) => {
       >
         {description}
       </Text>
+      {action ? (
+        <View style={{ marginTop: space(3) }}>
+          <GlassButton
+            label={action.label}
+            onPress={() => action.onPress()}
+            prominent
+          />
+        </View>
+      ) : null}
     </FadeUp>
   )
 }
