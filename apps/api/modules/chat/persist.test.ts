@@ -188,13 +188,13 @@ test('a chat whose newest message awaits the user is flagged on its row, so the 
   const lastMessageAt = new Date(1)
   const messages = [{ createdAt: lastMessageAt, parts: [{ part: call }] }]
   updates.length = 0
-  chat = { lastMessageAt: null, messages, waiting: false }
+  chat = { lastMessageAt: null, messages, status: null }
   await answer({ ...call, state: 'input-available' })
-  chat = { lastMessageAt, messages, waiting: true }
+  chat = { lastMessageAt, messages, status: 'waiting' }
   await answer({ ...call, state: 'input-available' })
   chat = undefined
 
-  expect(updates).toEqual([{ lastMessageAt, waiting: true }])
+  expect(updates).toEqual([{ lastMessageAt, status: 'waiting' }])
 })
 
 const stop = (messageId?: string) =>

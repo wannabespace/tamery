@@ -1,11 +1,9 @@
-import type {
-  AppMessagePart,
-  AppUIMessage,
-  ChatCompaction,
-} from '@tamery/ai/message'
+import type { AppMessagePart, AppUIMessage } from '@tamery/ai/message'
+import type { ChatRow } from '@tamery/api-contract/chat/schemas'
 import { persistedCollectionOptions } from '@tanstack/browser-db-sqlite-persistence'
 import { createCollection } from '@tanstack/react-db'
 import { Effect, Stream } from 'effect'
+import type { Types } from 'effect'
 
 import { ApiClient } from '~/core/api/api'
 import { persistence } from '~/core/storage/database'
@@ -15,16 +13,7 @@ import {
   syncCollectionOptions,
 } from '~/core/storage/sync'
 
-export interface Chat extends BaseTable {
-  compactPercent: number | null
-  compaction: ChatCompaction | null
-  connectionResourceId: string
-  lastMessageAt: Date | null
-  parentChatId: string | null
-  pinnedAt: Date | null
-  title: string | null
-  waiting: boolean
-}
+export type Chat = Types.Mutable<typeof ChatRow.Type>
 
 interface ChatMessage extends BaseTable {
   chatId: string

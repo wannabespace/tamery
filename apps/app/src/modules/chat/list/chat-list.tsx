@@ -92,12 +92,8 @@ export const ChatList = () => {
         ),
   })
   const unread = useSubscription(unreadChatsValue)
-  const getStatus = ({ id, waiting }: Chat): ChatStatus | undefined => {
-    if (waiting) {
-      return 'waiting'
-    }
-    return unread.includes(id) ? 'unread' : undefined
-  }
+  const getStatus = ({ id, status }: Chat): ChatStatus | undefined =>
+    status ?? (unread.includes(id) ? 'unread' : undefined)
   const { tabId } = useParams({ strict: false })
   const activeId = useSubscription(newChatIdsValue, {
     selector: () =>

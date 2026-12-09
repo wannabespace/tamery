@@ -89,13 +89,13 @@ const make = Effect.gen(function* makeChatPersist() {
     return updated
   })
 
-  // WARN(sync): Every write to a chat's messages or parts ends here, or the chat list keeps a stale order and waiting flag.
+  // WARN(sync): Every write to a chat's messages or parts ends here, or the chat list keeps a stale order and status.
   const refreshActivity = Effect.fn(function* refreshActivity(data: {
     chatId: string
     userId: string
   }) {
     const chat = yield* db.query.chats.findFirst({
-      columns: { lastMessageAt: true, waiting: true },
+      columns: { lastMessageAt: true, status: true },
       where: { id: { eq: data.chatId }, userId: { eq: data.userId } },
       with: {
         messages: {
@@ -111,17 +111,19 @@ const make = Effect.gen(function* makeChatPersist() {
     }
     const [last] = chat.messages
     const lastMessageAt = last?.createdAt ?? null
-    const waiting =
-      !!last && lastMessageAwaitsUser(last.parts.map(({ part }) => part))
+    const status =
+      last && lastMessageAwaitsUser(last.parts.map(({ part }) => part))
+        ? 'waiting'
+        : null
     if (
-      waiting === chat.waiting &&
+      status === chat.status &&
       lastMessageAt?.getTime() === chat.lastMessageAt?.getTime()
     ) {
       return
     }
     const [updated] = yield* db
       .update(chats)
-      .set({ lastMessageAt, waiting })
+      .set({ lastMessageAt, status })
       .where(eq(chats.id, data.chatId))
       .returning()
     if (updated) {

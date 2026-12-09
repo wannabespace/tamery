@@ -79,8 +79,8 @@ export const ChatRow = Schema.Struct({
   lastMessageAt: Schema.NullOr(Schema.Date),
   parentChatId: Schema.NullOr(Schema.String),
   pinnedAt: Schema.NullOr(Schema.Date),
+  status: Schema.NullOr(Schema.Literal('waiting')),
   title: Schema.NullOr(Schema.String),
-  waiting: Schema.Boolean,
 })
 
 // WARN(contract): Metadata, parts and chunks are typed, never checked: the AI SDK leaves `undefined` keys, which the JSON codec refuses.

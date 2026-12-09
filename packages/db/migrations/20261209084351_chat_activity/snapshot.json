@@ -1,7 +1,7 @@
 {
   "version": "8",
   "dialect": "postgres",
-  "id": "5004c983-21ea-4bec-a9e1-8feee23f60ff",
+  "id": "3f6e6554-e5b6-4a46-991e-0cf006cca99b",
   "prevIds": [
     "878ebf6b-a3cc-4438-8001-f18e022ac39d"
   ],
@@ -1126,6 +1126,19 @@
       "default": null,
       "generated": null,
       "identity": null,
+      "name": "status",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "chats"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
       "name": "encrypted_title",
       "entityType": "columns",
       "schema": "public",
@@ -1140,19 +1153,6 @@
       "generated": null,
       "identity": null,
       "name": "user_id",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "chats"
-    },
-    {
-      "type": "boolean",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": "false",
-      "generated": null,
-      "identity": null,
-      "name": "waiting",
       "entityType": "columns",
       "schema": "public",
       "table": "chats"
