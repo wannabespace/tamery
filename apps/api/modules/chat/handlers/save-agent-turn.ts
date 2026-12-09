@@ -1,5 +1,5 @@
-import { ChatStream } from '@tamery/ai/features'
 import type { AppUIMessage } from '@tamery/ai/message'
+import { ChatStream } from '@tamery/ai/server/features'
 import { ChatRpcs } from '@tamery/api-contract/chat'
 import { FailedAgents } from '@tamery/api-contract/chat/stream-chat'
 import { AiAccess, CurrentSession } from '@tamery/api-contract/context'

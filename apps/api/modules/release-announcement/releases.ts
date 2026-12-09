@@ -1,4 +1,4 @@
-import { generateReleaseNotes } from '@tamery/ai/features'
+import { generateReleaseNotes } from '@tamery/ai/server/features'
 import { GITHUB_REPO_NAME, GITHUB_REPO_OWNER } from '@tamery/shared/constants'
 import { Context, Effect, Exit, Layer } from 'effect'
 

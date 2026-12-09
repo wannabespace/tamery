@@ -2,7 +2,7 @@ import posthog from '@posthog/rollup-plugin'
 import babel from '@rolldown/plugin-babel'
 import tailwindcss from '@tailwindcss/vite'
 import { dropUnusedMonacoLanguages } from '@tamery/monaco/vite'
-import { setupPortlessEnvs } from '@tamery/shared/net/portless-env'
+import { setupPortlessEnvs } from '@tamery/shared/net/portless-env-node'
 import {
   POSTHOG_API_HOST,
   POSTHOG_UI_HOST,

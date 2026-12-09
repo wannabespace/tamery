@@ -1,10 +1,7 @@
-import { createRequire } from 'node:module'
-
 import { Dialect } from '@tamery/shared/enums/connection-type'
 import { parseJson } from '@tamery/shared/format/value-text'
 import { Effect, Redacted } from 'effect'
 import type { PoolOptions, TypeCast } from 'mysql2'
-import type * as mysql2Promise from 'mysql2/promise'
 
 import { toDriverError } from '../../errors/to-driver-error'
 import { forwarding } from '../../forwarding'
@@ -12,11 +9,8 @@ import { getDriverConfig } from '../../parse-connection-string'
 import { driverCall } from '../../queries/driver'
 import { perConnection } from '../../queries/per-connection'
 import { readSSLFiles } from '../../read-ssl-files'
+import { mysql2 } from './driver'
 import { defaultSSLConfig, parseSSLConfig } from './ssl'
-
-export const mysql2 = createRequire(import.meta.url)(
-  'mysql2/promise'
-) as typeof mysql2Promise
 
 export const jsonCast =
   (parse: (text: string) => unknown): TypeCast =>

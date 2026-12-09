@@ -1,5 +1,5 @@
 import type { QueryExecutor } from '@tamery/connection/queries/executor'
-import { localSkills } from '@tamery/shared/ai/local-skills'
+import { localSkills } from '@tamery/shared/ai/local-skills-node'
 import type {
   MenuPopupRequest,
   MenuPopupResult,

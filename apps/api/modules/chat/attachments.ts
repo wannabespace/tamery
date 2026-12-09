@@ -2,9 +2,9 @@ import { Buffer } from 'node:buffer'
 import { createHmac, hkdfSync } from 'node:crypto'
 import { once } from 'node:events'
 
-import { section } from '@tamery/ai/features/prompt'
 import type { AppMessagePart, AppUIMessage } from '@tamery/ai/message'
 import { isContinue, isSqlRun } from '@tamery/ai/message'
+import { section } from '@tamery/ai/prompt'
 import { env } from '@tamery/db/env'
 import {
   attachmentRef,

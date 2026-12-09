@@ -30,6 +30,7 @@ catalog:
   '@simplewebauthn/server': ^13.3.3
   '@clack/prompts': ^1.9.0
   '@clickhouse/client': ^1.25.0
+  '@clickhouse/client-web': ^1.25.0
   '@duckdb/node-api': 2.0.0-r.1
   '@libsql/client': ^0.18.0
   '@manypkg/get-packages': ^3.1.0

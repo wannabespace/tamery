@@ -11,13 +11,13 @@ import { FREE_WEEKLY_LIMITS } from '@tamery/shared/billing/usage'
 import type { LanguageModelUsage } from 'ai'
 import { Effect } from 'effect'
 
-import { DIAGNOSE_INSTRUCTIONS } from '../features/diagnose-connection'
-import { filtersInstructions } from '../features/filters'
-import { fixQueryInstructions } from '../features/fix-query'
-import { updateQueryInstructions } from '../features/update-query'
 import { AI_QUERY_LIMITS, DICTATION } from '../limits'
 import { chatModels, FIM_PRICED_ID, MODEL_IDS } from '../models/list'
 import { fetchOpenRouterPrices, getModelCost } from '../models/price'
+import { DIAGNOSE_INSTRUCTIONS } from '../server/features/diagnose-connection'
+import { filtersInstructions } from '../server/features/filters'
+import { fixQueryInstructions } from '../server/features/fix-query'
+import { updateQueryInstructions } from '../server/features/update-query'
 
 const CHARS_PER_TOKEN = 3.5
 const IMAGE_TOKENS = 1600

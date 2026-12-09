@@ -1,16 +1,7 @@
 import type { Dialect } from '@tamery/shared/enums/connection-type'
 import { Duration, Effect, Layer, LayerMap } from 'effect'
 
-const DIALECTS = {
-  clickhouse: () => import('./clickhouse'),
-  duckdb: () => import('./duckdb'),
-  mongodb: () => import('./mongodb'),
-  mssql: () => import('./mssql'),
-  mysql: () => import('./mysql'),
-  oracle: () => import('./oracle'),
-  postgres: () => import('./postgres'),
-  sqlite: () => import('./sqlite'),
-} satisfies Record<Dialect, unknown>
+import { loaders } from './loaders'
 
 export class Executors extends LayerMap.Service<Executors>()(
   'connection/Executors',
@@ -18,7 +9,7 @@ export class Executors extends LayerMap.Service<Executors>()(
     idleTimeToLive: Duration.infinity,
     lookup: (dialect: Dialect) =>
       Layer.unwrap(
-        Effect.promise(DIALECTS[dialect]).pipe(
+        Effect.promise(loaders[dialect]).pipe(
           Effect.map((loaded) => loaded.layer)
         )
       ),

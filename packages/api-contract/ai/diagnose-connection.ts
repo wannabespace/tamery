@@ -1,4 +1,4 @@
-import { Diagnosis } from '@tamery/ai/features/diagnosis'
+import { Diagnosis } from '@tamery/ai/diagnosis'
 import { ConnectionType } from '@tamery/shared/enums/connection-type'
 import { AiRequestFailed } from '@tamery/shared/errors/ai'
 import { makeRpc } from '@tamery/shared/rpc'

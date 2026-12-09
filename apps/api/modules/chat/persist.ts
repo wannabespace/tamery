@@ -1,4 +1,3 @@
-import { ChatStream } from '@tamery/ai/features'
 import type {
   AppMessageMetadata,
   AppMessagePart,
@@ -9,6 +8,7 @@ import {
   messagesFromPartRows,
   waitsForUser,
 } from '@tamery/ai/message'
+import { ChatStream } from '@tamery/ai/server/features'
 import { chats, chatsMessages, chatsMessagesParts } from '@tamery/db/schema'
 import type { SafeEntry } from '@tamery/shared/ai/safe-storage'
 import { safeStorage } from '@tamery/shared/ai/safe-storage'

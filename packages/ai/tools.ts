@@ -48,6 +48,10 @@ const nullByDefault = (schema: Schema.NullOr<Schema.String>) =>
     Schema.withDecodingDefaultKey(Effect.succeed(null))
   )
 
+export type StatementVerdict =
+  | { autoRun: boolean; judge: 'jev'; probability: number }
+  | { autoRun: boolean; judge: 'fallback' }
+
 export const SKIPPED =
   'Auto mode did not run this change: it was not sure the change is what the user asked for. The user can run it from its card.'
 

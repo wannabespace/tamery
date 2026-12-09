@@ -1,4 +1,4 @@
-import { diagnoseConnection } from '@tamery/ai/features'
+import { diagnoseConnection } from '@tamery/ai/server/features'
 import { AiFeature } from '@tamery/ai/usage'
 import { AiRpcs } from '@tamery/api-contract/ai'
 import { CurrentSession, RequestInfo } from '@tamery/api-contract/context'

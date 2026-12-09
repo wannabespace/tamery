@@ -1,4 +1,4 @@
-import { generateFilters } from '@tamery/ai/features'
+import { generateFilters } from '@tamery/ai/server/features'
 import { AiFeature } from '@tamery/ai/usage'
 import { AiRpcs } from '@tamery/api-contract/ai'
 import { AiAccess, CurrentSession } from '@tamery/api-contract/context'

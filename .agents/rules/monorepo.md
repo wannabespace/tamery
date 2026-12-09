@@ -9,6 +9,7 @@
 - A build's CSP never takes `'unsafe-inline'`: `@tamery/vite-inline-html` hashes inlined scripts.
 - `apps/share` holds no data or secrets. A share password goes from the browser to the proxy's `shares.unlock`, never through the site's server; `/deep/share?path=` never redirects to another origin.
 - `apps/main` is marketing and auth only.
+- Metro imports no Node builtin outside a `.native.ts` seam (`driver.ts`, `loaders.ts`): `shared`'s `*-node` files, `ai/server/`, `local-path`, `local-databases/` and `ssh/` stay out.
 - `apps/cli`'s `src/machine/run.ts`, `src/runtime.ts` and their imports also run in Electron: a Bun-only API only inside a call, never at load.
 - CLI `<target>` names in `apps/cli/scripts/targets.ts`, `apps/main/public/cli/install.{sh,ps1}` and `apps/cli/npm/tamery.js` change together. Publishing: `apps/cli/RELEASING.md`.
 - `motion-panels` is imported only through the kit wrapper (`custom/resizable.tsx`). Test a local build through a `pnpm-workspace.yaml` `overrides` `file:` entry, never `link:` (a second React), dropped before merging.

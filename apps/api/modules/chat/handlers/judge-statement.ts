@@ -1,7 +1,7 @@
-import { ChatStream, judgeStatement } from '@tamery/ai/features'
 import { CHAT_LIMITS } from '@tamery/ai/limits'
 import type { AppUIMessage } from '@tamery/ai/message'
 import { isRelayed, isSqlRun, textFromMessage } from '@tamery/ai/message'
+import { ChatStream, judgeStatement } from '@tamery/ai/server/features'
 import { AiFeature } from '@tamery/ai/usage'
 import { ChatRpcs } from '@tamery/api-contract/chat'
 import { CurrentSession, Payer } from '@tamery/api-contract/context'

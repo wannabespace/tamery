@@ -3,7 +3,7 @@
 - **One folder per database**: `packages/connection/dialects/<name>/` holds all only it uses, tests too.
 - SQL building and gating take a `Dialect` (`getDialect(type)`), never a `ConnectionType`, which can be narrower (MariaDB). Under a resource, read `dialect` and `defaultSchema` from the `$resourceId` route context.
 - A saved string keeps its type's own scheme (`mariadb://`) so it parses back to that type.
-- Every `createQuery`, writes too, has an entry per `Dialect`; one that cannot run is `unsupported('<Feature>')`, never a hand-thrown `Error`.
+- Every `createQuery` has an entry per `Dialect`; one that cannot run is `unsupported('<Feature>')`, never a hand-thrown `Error`.
 - **A row query (`core/queries/rows/`) builds its statement once**, each entry passing its engine's piece from `shape.ts`, never a `Dialect` to re-dispatch on. Values reach SQL only through `bindValue[dialect]`, filters through `filterSpellings[dialect]`; a filter never contains a `PARAMETER_PLACEHOLDERS` placeholder (the driver would bind there).
 - **A statement the UI previews** is one builder returning a `CompiledQuery` that every entry executes, so the preview is what runs.
 - **A `.tsx` never compares `Dialect`**: a per-engine fact is a capability (`core/catalog/capabilities.ts`), per-engine logic lives in the subject's `shape.ts`.
@@ -24,7 +24,7 @@
 
 ## Never offer what the dialect cannot do
 
-**`unsupported()` is a backstop, never a user path**; reaching one in the UI is a gating bug. Gate at the coarsest level that fits: feature `getCapabilities`, section `sectionAvailable`, operation `getSectionCapabilities`, form option a narrowed list in the capability table.
+**`unsupported()` is a backstop, never a user path**; reaching one in the UI is a gating bug. Gate at the coarsest level that fits: feature `getCapabilities` (`mobile`: what `loaders.native.ts` opens on a phone), section `sectionAvailable`, operation `getSectionCapabilities`, form option a narrowed list in the capability table.
 
 A section entry `false` means *no such section*; `{}` means *read-only*. Conflating them hides sections that work.
 
