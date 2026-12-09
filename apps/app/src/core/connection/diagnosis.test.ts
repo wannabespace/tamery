@@ -13,7 +13,7 @@ const stored = {
   connectionString: `postgres://me:pw@db.acme.io/app?sslpassword=${SECRET}`,
 }
 
-mock.module('~/lib/posthog', () => ({ posthog: { capture } }))
+mock.module('~/core/analytics/posthog', () => ({ posthog: { capture } }))
 mock.module('~/core/collections', () => ({
   getCollections: () => ({
     connectionStringsCollection: {
@@ -23,7 +23,7 @@ mock.module('~/core/collections', () => ({
     },
   }),
 }))
-mock.module('~/lib/runtime', () => ({
+mock.module('~/core/runtime/runtime', () => ({
   runtime: ManagedRuntime.make(Layer.empty),
 }))
 mock.module('~/store', () => ({ useIsOnline: () => network.online }))
@@ -35,8 +35,8 @@ Object.defineProperty(globalThis.navigator, 'onLine', {
 
 const { diagnoseProxyFailure, diagnosisQueryOptions, reportConnectionFailure } =
   await import('./diagnosis')
-const { failedAttempt } = await import('~/lib/failed-attempt')
-const { queryClient } = await import('~/lib/query-client')
+const { failedAttempt } = await import('~/core/api/failed-attempt')
+const { queryClient } = await import('~/core/api/query-client')
 
 const SSL_REQUIRED = 'no pg_hba.conf entry for host "1.2.3.4", no encryption'
 

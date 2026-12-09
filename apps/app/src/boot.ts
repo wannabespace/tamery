@@ -1,13 +1,15 @@
-import { isMac } from '@tamery/ui/lib/os'
 import { THEME_STORAGE_KEY } from '@tamery/ui/theme-constants'
+import { isMac } from '@tamery/ui/utils/os'
 
 import {
+  BANNER_DISMISSED_KEY,
   CHAT_DRAFTS_KEY,
   CHAT_NEW_IDS_KEY,
+  LAST_BANNERS_KEY,
   LAST_LOCATION_KEY,
   SHELL_LAYOUT_KEY,
   TRANSPARENT_BACKGROUND_KEY,
-} from './lib/constants'
+} from './core/storage/keys'
 
 const read = <T>(key: string): T | undefined => {
   try {
@@ -24,6 +26,10 @@ const isSettings = /\/settings(?:[/?#]|$)/u.test(lastLocation ?? '')
 const layout = isConnection
   ? (read<Record<string, number>>(SHELL_LAYOUT_KEY) ?? {})
   : {}
+const dismissedBanners = read<string[]>(BANNER_DISMISSED_KEY) ?? []
+const banner = read<{ text: string }[]>(LAST_BANNERS_KEY)?.find(
+  ({ text }) => !dismissedBanners.includes(text)
+)
 const theme = read<string>(THEME_STORAGE_KEY) ?? 'system'
 const unsentChatResourceId =
   /\/connection\/(?<resourceId>[^/?#]+)\/chat(?:[?#]|$)/u.exec(
@@ -41,6 +47,7 @@ const classes = {
   mac: isElectron && isMac,
   opaque: read<boolean>(TRANSPARENT_BACKGROUND_KEY) === false,
   'shell-auth': lastLocation === undefined,
+  'shell-banner': !!banner,
   'shell-chat':
     !!unsentChatResourceId &&
     !(
@@ -65,5 +72,12 @@ for (const [region, size] of Object.entries(layout)) {
   document.documentElement.style.setProperty(
     `--shell-${region}-size`,
     `${size}px`
+  )
+}
+
+if (banner) {
+  document.documentElement.style.setProperty(
+    '--shell-banner-text',
+    JSON.stringify(banner.text)
   )
 }

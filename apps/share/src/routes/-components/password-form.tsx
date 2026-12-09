@@ -7,8 +7,8 @@ import { EmptyContent } from '@tamery/ui/components/empty'
 import { getRouteApi, useRouter } from '@tanstack/react-router'
 import { useActionState, useId, useRef } from 'react'
 
-import { posthog } from '~/lib/posthog'
-import { SHARE_LOCKED, unlockShare } from '~/lib/share'
+import { posthog } from '~/posthog'
+import { SHARE_LOCKED, unlockShare } from '~/share/share'
 
 const route = getRouteApi('/$shareId')
 

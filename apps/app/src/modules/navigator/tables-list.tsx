@@ -1,4 +1,5 @@
 import { LayoutTable02Icon, Search01Icon } from '@hugeicons/core-free-icons'
+import { Button } from '@tamery/ui/components/button'
 import { IconEmpty } from '@tamery/ui/components/custom/icon-empty'
 import {
   SidebarContent,
@@ -8,7 +9,7 @@ import {
   sidebarMenuItemClassName,
 } from '@tamery/ui/components/sidebar'
 import { useVirtualizer } from '@tamery/ui/hooks/use-virtualizer'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import { motion } from 'motion/react'
 import type { CSSProperties, ComponentRef } from 'react'
 import { useDeferredValue, useEffect, useEffectEvent, useRef } from 'react'
@@ -28,6 +29,24 @@ const ROW_HEIGHTS = {
   separator: 13,
   table: 30,
 } satisfies Record<TreeRow['kind'], number>
+
+const TablesListSkeleton = ({
+  className,
+  id,
+}: {
+  className?: string
+  id?: string
+}) => (
+  <SidebarContent id={id} className={cn('overflow-hidden pl-2', className)}>
+    <SidebarMenu>
+      {Array.from({ length: 12 }).map((_, index) => (
+        <SidebarMenuItem key={index}>
+          <SidebarMenuSkeleton seed={index} />
+        </SidebarMenuItem>
+      ))}
+    </SidebarMenu>
+  </SidebarContent>
+)
 
 export const TablesList = ({
   activeId,
@@ -101,20 +120,7 @@ export const TablesList = ({
   const isSearchSettled = deferredSearch === search
 
   if (isPending) {
-    return (
-      <SidebarContent
-        id={listId}
-        className={cn('overflow-hidden pl-2', className)}
-      >
-        <SidebarMenu>
-          {Array.from({ length: 12 }).map((_, index) => (
-            <SidebarMenuItem key={index}>
-              <SidebarMenuSkeleton seed={index} />
-            </SidebarMenuItem>
-          ))}
-        </SidebarMenu>
-      </SidebarContent>
-    )
+    return <TablesListSkeleton id={listId} className={className} />
   }
 
   if (rows.length === 0) {
@@ -133,7 +139,11 @@ export const TablesList = ({
             icon={LayoutTable02Icon}
             title={`No ${names.table}s yet`}
             description="Create the first one, or ask the AI to design it."
-          />
+          >
+            <Button variant="outline" onClick={() => onCreateTable()}>
+              New {names.table}
+            </Button>
+          </IconEmpty>
         )}
       </SidebarContent>
     )

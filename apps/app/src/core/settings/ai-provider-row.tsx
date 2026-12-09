@@ -15,16 +15,16 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@tamery/ui/components/tooltip'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import { useMutation } from '@tanstack/react-query'
 import { Reorder, useDragControls } from 'motion/react'
 import { useState } from 'react'
 
 import { AppContextMenu, AppMenuButton } from '~/components/app-context-menu'
 import type { AppMenuNode } from '~/components/app-menu'
+import { queryClient } from '~/core/api/query-client'
+import { rpc } from '~/core/api/rpc'
 import type { AiProvider } from '~/core/user/ai-providers'
-import { queryClient } from '~/lib/query-client'
-import { rpc } from '~/lib/rpc'
 import { agentsQuery } from '~/modules/chat/agent/agents'
 import { chatProviderPinsValue } from '~/modules/chat/stores'
 import { REORDER_TRANSITION } from '~/utils/reorder'
@@ -41,17 +41,19 @@ export const ProviderRow = ({
   isFirst,
   isLast,
   isLocal,
+  isReordering,
   onDragEnd,
   onMove,
-  onReplace,
+  onEdit,
   provider,
 }: {
   isFirst: boolean
   isLast: boolean
   isLocal: boolean
+  isReordering: boolean
   onDragEnd: () => void
   onMove: (delta: number) => void
-  onReplace: (kind: KeyKind) => void
+  onEdit: (kind: KeyKind) => void
   provider: AiProvider
 }) => {
   const name = getProviderName(provider)
@@ -105,8 +107,8 @@ export const ProviderRow = ({
       ? [
           {
             icon: PencilEdit01Icon,
-            label: 'Replace key',
-            onSelect: () => onReplace(kind),
+            label: 'Edit…',
+            onSelect: () => onEdit(kind),
           },
         ]
       : []),
@@ -132,9 +134,11 @@ export const ProviderRow = ({
       dragControls={dragControls}
       dragListener={false}
       layout="position"
-      transition={{ layout: isDragging ? REORDER_TRANSITION : { duration: 0 } }}
+      transition={{
+        layout: isReordering ? REORDER_TRANSITION : { duration: 0 },
+      }}
       className={cn(
-        'border-foreground/6 relative border-b last:border-b-0',
+        'group/row border-foreground/6 relative border-b last:border-b-0',
         isDragging &&
           'bg-card z-10 cursor-grabbing shadow-lg **:cursor-grabbing',
         remove.isPending && 'pointer-events-none opacity-50'
@@ -145,48 +149,37 @@ export const ProviderRow = ({
         onDragEnd()
       }}
     >
+      {!(isFirst && isLast) && (
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <button
+                type="button"
+                aria-label={label}
+                className="text-muted-foreground hover:text-foreground focus-visible:focus-ring absolute top-1/2 left-0 flex h-6 w-3.5 -translate-y-1/2 cursor-grab touch-none items-center justify-center rounded-md opacity-0 outline-none group-hover/row:opacity-100 focus-visible:opacity-100"
+                onPointerDown={(pointer) => dragControls.start(pointer)}
+                onKeyDown={(key) => {
+                  const delta = { ArrowDown: 1, ArrowUp: -1 }[key.key]
+                  if (delta && !(delta < 0 ? isFirst : isLast) && !key.altKey) {
+                    key.preventDefault()
+                    onMove(delta)
+                  }
+                }}
+              />
+            }
+          >
+            <HugeiconsIcon icon={DragDropVerticalIcon} strokeWidth={2} />
+          </TooltipTrigger>
+          <TooltipContent>{label}</TooltipContent>
+        </Tooltip>
+      )}
       <AppContextMenu
         items={items}
         render={
           <SettingsRow
-            start={
-              !(isFirst && isLast) && (
-                <Tooltip>
-                  <TooltipTrigger
-                    render={
-                      <button
-                        type="button"
-                        aria-label={label}
-                        className="text-muted-foreground hover:text-foreground focus-visible:focus-ring -mr-2.5 -ml-2.5 flex h-6 w-4 shrink-0 cursor-grab touch-none items-center justify-center rounded-md outline-none"
-                        onPointerDown={(pointer) => dragControls.start(pointer)}
-                        onKeyDown={(key) => {
-                          const delta = { ArrowDown: 1, ArrowUp: -1 }[key.key]
-                          if (
-                            delta &&
-                            !(delta < 0 ? isFirst : isLast) &&
-                            !key.altKey
-                          ) {
-                            key.preventDefault()
-                            onMove(delta)
-                          }
-                        }}
-                      />
-                    }
-                  >
-                    <HugeiconsIcon
-                      icon={DragDropVerticalIcon}
-                      strokeWidth={2}
-                    />
-                  </TooltipTrigger>
-                  <TooltipContent>{label}</TooltipContent>
-                </Tooltip>
-              )
-            }
             icon={<ProviderIcon provider={provider} />}
             iconVariant="avatar"
-            title={
-              provider.kind === 'agent' ? <span data-mask>{name}</span> : name
-            }
+            title={provider.name ? <span data-mask>{name}</span> : name}
             description={getProviderDescription(provider, isLocal)}
           />
         }
@@ -206,7 +199,7 @@ export const ProviderRow = ({
       <RemoveDialog
         open={isConfirming}
         title={
-          <>Remove {kind === 'agent' ? <span data-mask>{name}</span> : name}</>
+          <>Remove {provider.name ? <span data-mask>{name}</span> : name}</>
         }
         description={
           kind === 'agent'

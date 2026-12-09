@@ -28,7 +28,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@tamery/ui/components/tooltip'
-import { copy } from '@tamery/ui/lib/copy'
+import { copy } from '@tamery/ui/utils/copy'
 import { useMutation } from '@tanstack/react-query'
 import { formatDate } from 'date-fns'
 import { toast } from 'sonner'

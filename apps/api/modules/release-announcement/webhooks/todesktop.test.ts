@@ -3,8 +3,8 @@ import { createHmac } from 'node:crypto'
 
 import { Effect, Layer, ManagedRuntime, Redacted } from 'effect'
 
-import { Emails } from '~/lib/resend'
 import { ApiConfig } from '~/platform/config'
+import { Emails } from '~/platform/emails'
 import { GitHub } from '~/platform/github'
 
 import { Releases } from '../releases'

@@ -25,12 +25,12 @@ import { useMutation } from '@tanstack/react-query'
 import { motion } from 'motion/react'
 import { useState } from 'react'
 
-import { failedAttempt } from '~/lib/failed-attempt'
-import { rpc } from '~/lib/rpc'
+import { failedAttempt } from '~/core/api/failed-attempt'
+import { rpc } from '~/core/api/rpc'
 import { useIsOnline } from '~/store'
 
-import type { EngineFields } from '../lib/engine-fields'
-import { getFieldNoun } from '../lib/engine-fields'
+import type { EngineFields } from '../engine-fields'
+import { getFieldNoun } from '../engine-fields'
 
 export type FixSource = 'ai' | 'rule'
 

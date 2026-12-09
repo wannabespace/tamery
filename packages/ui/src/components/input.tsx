@@ -1,5 +1,5 @@
 import { Input as InputPrimitive } from '@base-ui/react/input'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import * as React from 'react'
 
 const Input = ({

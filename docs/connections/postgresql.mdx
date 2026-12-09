@@ -1,7 +1,7 @@
 ---
 title: 'PostgreSQL'
 sidebarTitle: 'PostgreSQL'
-description: 'Connect to PostgreSQL or TimescaleDB, including Supabase, Neon, Timescale Cloud, and local servers.'
+description: 'Connect to PostgreSQL or TimescaleDB, including Supabase, Neon, Timescale Cloud and local servers.'
 keywords: ['postgres', 'pg', 'psql']
 ---
 
@@ -13,35 +13,35 @@ postgresql://user:password@localhost:5432/mydb
 
 Both `postgresql://` and `postgres://` work. The default port is **5432**.
 
-Tamery signs in with the password saved in the connection only. It never reads `PGPASSWORD` or `~/.pgpass` when it connects, so a connection with no password sends none. To use a `.pgpass` entry, pick it from the databases found on this computer when you create the connection. Through a machine, the password of a database on the machine's computer stays there, which signs in with it; for any other host you type it.
+Tamery signs in only with the password saved in the connection, never `PGPASSWORD` or `~/.pgpass`. To use a `.pgpass` entry, pick it from the databases found on this computer. Through a machine, a password for a database on that computer stays there; for other hosts you type it.
 
 ## Hosted databases
 
-Copy the connection string from Supabase, Neon, Railway, or wherever your database lives. If it still says `[YOUR-PASSWORD]` or similar, Tamery clears the placeholder and asks for the real password.
+Paste the connection string from Supabase, Neon, Railway or your host. Tamery clears a placeholder like `[YOUR-PASSWORD]` and asks for the real one.
 
-Pooled addresses break transactions, so Tamery switches them to a session or direct address. Neon's `-pooler` host becomes the direct host, and Supabase's port 6543 becomes 5432. The form shows every change it made.
+Pooled addresses break transactions, so Tamery switches them to a session or direct address: Neon's `-pooler` host to the direct host, Supabase's port 6543 to 5432. The form shows every change.
 
-On Supabase, the direct server is IPv6 only. If your network has no IPv6, use the **Session pooler** string instead.
+Supabase's direct server is IPv6 only. Without IPv6, use the **Session pooler** string.
 
 ## SSL
 
-Keep whatever SSL settings your provider gives you.
+Keep your provider's SSL settings.
 
-| Option | Behavior |
-| --- | --- |
-| `sslmode=disable` | No encryption. |
-| `sslmode=require` | Encrypted, without verifying the certificate. |
-| `sslmode=no-verify` | Same as `require`. |
-| `sslmode=verify-full` | Encrypted, with certificate and hostname verification. |
+| Option                | Behavior                                      |
+| --------------------- | --------------------------------------------- |
+| `sslmode=disable`     | No encryption.                                |
+| `sslmode=require`     | Encrypted, certificate not verified.          |
+| `sslmode=no-verify`   | Same as `require`.                            |
+| `sslmode=verify-full` | Encrypted, certificate and hostname verified. |
 
 ```text
 postgresql://user:password@db.example.com:5432/mydb?sslmode=verify-full
 ```
 
-With no SSL option, Tamery tries an encrypted connection without certificate verification. It drops to an unencrypted one only if the server itself says it has no SSL, and never through the cloud proxy.
+With no SSL option, Tamery tries encryption without verification, and falls back to unencrypted only if the server has no SSL, never through the cloud proxy.
 
 ## TimescaleDB
 
-TimescaleDB is a Postgres extension, so connect to it as PostgreSQL: paste your Timescale Cloud connection string or fill in the fields. Hypertables and continuous aggregates show up in the Navigator as tables and views. TimescaleDB's internal schemas, where chunks live, stay hidden.
+Connect to TimescaleDB as PostgreSQL, with your Timescale Cloud string or the fields. Hypertables and continuous aggregates show in the Navigator as tables and views; internal schemas stay hidden.
 
 For localhost in the web app, run [`tamery machine`](/cli/overview).

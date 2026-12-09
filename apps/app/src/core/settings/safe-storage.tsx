@@ -10,7 +10,7 @@ import { usePopupValue } from '@tamery/ui/hooks/use-popup-value'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 
-import { rpc } from '~/lib/rpc'
+import { rpc } from '~/core/api/rpc'
 
 import { SafeEntryForm } from './safe-entry-form'
 import { SafeEntryRow } from './safe-entry-row'

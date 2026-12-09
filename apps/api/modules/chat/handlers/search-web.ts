@@ -6,7 +6,7 @@ import { WebSearchNotSupported } from '@tamery/shared/errors/chat'
 import { InternalError, NotFound } from '@tamery/shared/errors/http'
 import { Effect, Option } from 'effect'
 
-import { withAbortSignal } from '~/lib/abort-signal'
+import { withAbortSignal } from '~/platform/abort-signal'
 
 import { ChatSession } from '../session'
 

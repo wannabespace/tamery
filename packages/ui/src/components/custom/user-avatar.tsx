@@ -4,7 +4,7 @@ import {
   AvatarFallback,
   AvatarImage,
 } from '@tamery/ui/components/avatar'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 
 export const UserAvatar = ({
   user,

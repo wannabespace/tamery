@@ -10,7 +10,7 @@ import {
   mysqlQuotedValues,
 } from '~/core/queries/shared/inline-enum'
 import { createQuery } from '~/core/runtime/query'
-import { runtime } from '~/lib/runtime'
+import { runtime } from '~/core/runtime/runtime'
 
 export const enumType = z.object({
   metadata: z

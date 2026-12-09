@@ -21,7 +21,7 @@ import {
 import { useMutation } from '@tanstack/react-query'
 import { useSubscription } from 'seitu/react'
 
-import { posthog } from '~/lib/posthog'
+import { posthog } from '~/core/analytics/posthog'
 import { plural } from '~/utils/plural'
 
 import { ChatDisclosure } from '../messages/chat-disclosure'

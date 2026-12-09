@@ -6,10 +6,10 @@ import type { IconSvgElement } from '@hugeicons/react'
 import { silently } from '@tamery/shared/utils'
 import { IconButton } from '@tamery/ui/components/custom/icon-button'
 
+import { queryClient } from '~/core/api/query-client'
 import { useConnectionContext } from '~/core/connection/route'
 import { matchingRowsQueryOptions } from '~/core/queries/rows/list'
 import type { Column } from '~/core/table/cell/utils'
-import { queryClient } from '~/lib/query-client'
 import { plural } from '~/utils/plural'
 
 import type { Hop } from './hops'

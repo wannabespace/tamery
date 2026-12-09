@@ -1,14 +1,14 @@
 import { HOBBY_PLAN, PAID_PLANS, TEAM_PLAN } from '@tamery/shared/billing/plans'
 import { Button } from '@tamery/ui/components/button'
 import { Tabs, TabsList, TabsTrigger } from '@tamery/ui/components/tabs'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 
 import { Chapter } from '~/components/chapter'
 import { Reveal } from '~/components/reveal'
+import { authClient } from '~/core/auth'
 import { useSubscription } from '~/hooks/use-subscription'
-import { authClient } from '~/lib/auth'
 import { pageCardClass } from '~/utils/card'
 
 import { ContactSalesDialog } from './contact-sales-dialog'
@@ -16,7 +16,7 @@ import { PlanCard, PlanFeatures } from './plan-card'
 import type { Period } from './price'
 import { Price } from './price'
 
-const PLAN_SETTINGS_URL = `${import.meta.env.VITE_PUBLIC_WEB_URL}/settings/account`
+const PLAN_SETTINGS_URL = `${import.meta.env.VITE_PUBLIC_WEB_URL}/settings/billing`
 
 const ENTERPRISE_FEATURES = [
   'Volume pricing and custom terms',

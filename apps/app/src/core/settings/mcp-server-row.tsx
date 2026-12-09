@@ -5,10 +5,10 @@ import { SettingsRow } from '@tamery/ui/components/custom/settings-group'
 import { Switch } from '@tamery/ui/components/switch'
 import { useMutation } from '@tanstack/react-query'
 
+import { posthog } from '~/core/analytics/posthog'
+import { rpc } from '~/core/api/rpc'
 import type { McpServer } from '~/core/user/mcp-servers'
 import { refreshMcpServers } from '~/core/user/mcp-servers'
-import { posthog } from '~/lib/posthog'
-import { rpc } from '~/lib/rpc'
 import { plural } from '~/utils/plural'
 
 const getDescription = (

@@ -14,12 +14,12 @@ import { ColumnKindIcon } from '@tamery/ui/components/custom/column-kind-icon'
 import { ScrollArea } from '@tamery/ui/components/custom/scroll-area'
 import { Popover, PopoverContent } from '@tamery/ui/components/popover'
 import { usePopupValue } from '@tamery/ui/hooks/use-popup-value'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import { useHotkeys } from '@tanstack/react-hotkeys'
 import type { ReactNode } from 'react'
 import { useRef, useState } from 'react'
 
-import { posthog } from '~/lib/posthog'
+import { posthog } from '~/posthog'
 
 const CURSOR_CLASS =
   'pointer-events-none absolute inset-0 group-focus-within/grid:inset-ring-3 group-focus-within/grid:inset-ring-ring/50'

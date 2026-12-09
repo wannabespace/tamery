@@ -1,6 +1,6 @@
 import { skeletonBarWidth } from '@tamery/table'
 import { Skeleton } from '@tamery/ui/components/skeleton'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import type { CSSProperties } from 'react'
 
 import {

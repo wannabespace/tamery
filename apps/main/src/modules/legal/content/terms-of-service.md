@@ -43,7 +43,7 @@ Tamery's source code is available under the AGPL-3.0 license, which governs your
 
 - Provide tools to connect to and query your databases
 - Encrypt connection details and sync them as each connection's sync type allows (by default, in full and encrypted)
-- Do not store the contents of your databases, except what an AI chat keeps (the results it read or you ran in it, its summaries and the schema notes it saved)
+- Do not store the contents of your databases, except what an AI chat keeps (the results it read or you ran in it, its summaries and what it saved to your AI memory)
 - Run queries through our servers only on the cloud proxy (in the web app without a machine, for a connection that runs on Tamery Cloud, and for shares you create), and send data AI features need to AI providers (see AI Features)
 - Read or change your databases only through actions you take or allow: queries you run, the AI chat (which reads your workspace's connections on its own and changes data only as section 6 describes), the shares you create (which anyone with the link can open), and coding agents you connect through MCP, which act within the access you set for each connection
 
@@ -132,6 +132,5 @@ We may update these terms. We will notify you of material changes by email or in
 
 - **In the app**: **Support** in the avatar menu
 - **Email**: [hello@tamery.app](mailto:hello@tamery.app)
-- **Mail**: Wannabe Space, LLC, Mykhaila Maksymovycha 28D, Kyiv 03039, Ukraine
 - **X**: [@tamery_app](https://x.com/tamery_app)
 - **Website**: [https://tamery.app](https://tamery.app)

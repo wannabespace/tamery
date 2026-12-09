@@ -1,5 +1,5 @@
 import { Collapsible as CollapsiblePrimitive } from '@base-ui/react/collapsible'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 
 const Collapsible = ({ ...props }: CollapsiblePrimitive.Root.Props) => (
   <CollapsiblePrimitive.Root data-slot="collapsible" {...props} />

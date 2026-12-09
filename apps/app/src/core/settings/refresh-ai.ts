@@ -1,5 +1,5 @@
-import { queryClient } from '~/lib/query-client'
-import { rpc } from '~/lib/rpc'
+import { queryClient } from '~/core/api/query-client'
+import { rpc } from '~/core/api/rpc'
 
 export const AI_PROVIDERS_SCOPE = { id: 'ai-providers' }
 

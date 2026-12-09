@@ -1,6 +1,7 @@
 import { useChat } from '@ai-sdk/react'
 import type { AppUIMessage } from '@tamery/ai/message'
 import {
+  awaitsUser,
   mergeMessages,
   messagesFromPartRows,
   textFromMessage,
@@ -15,10 +16,10 @@ import { SecureRandom } from 'effect/crypto'
 import { useEffect, useRef, useState } from 'react'
 import { useSubscription } from 'seitu/react'
 
+import { posthog } from '~/core/analytics/posthog'
+import { rpc } from '~/core/api/rpc'
 import { useCollections } from '~/core/collections'
-import { posthog } from '~/lib/posthog'
-import { rpc } from '~/lib/rpc'
-import { runtime } from '~/lib/runtime'
+import { runtime } from '~/core/runtime/runtime'
 
 import { autoApprove } from '../approval/auto-approval'
 import { getStatement } from '../composer/sql-run'
@@ -26,7 +27,6 @@ import { getKeptParts, withoutRepicked } from '../mentions/mention-label'
 import type { PromptMention } from '../mentions/prompt-mentions'
 import type { QueuedMessage } from '../stores'
 import { chatQueueStore, setSkippedRun, skippedRunsStore } from '../stores'
-import { awaitsUser } from '../tools/chat-tool-types'
 import { chatToolRuns, stoppedChatsStore } from '../tools/chat-tools'
 import { mcpToolRuns } from '../tools/mcp-tool-runs'
 import { getChatInstance } from './chat-instance'
@@ -249,7 +249,7 @@ export const useChatSession = ({
   return {
     chatHistory: chatHistory.filter((row) => !row.parentChatId),
     chatId,
-    compactAt: chat?.compactAt ?? null,
+    compactPercent: chat?.compactPercent ?? null,
     compaction: chat?.compaction ?? null,
     decide: {
       mcp: (data: {

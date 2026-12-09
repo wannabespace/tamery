@@ -5,7 +5,7 @@ import type { ConnectionResource } from '~/core/connection/sync'
 import { structureQueryKey } from '~/core/queries/indexes/list'
 import { bitFlag, nullableString } from '~/core/queries/shared/catalog-fields'
 import { createQuery } from '~/core/runtime/query'
-import { runtime } from '~/lib/runtime'
+import { runtime } from '~/core/runtime/runtime'
 
 import type { LISTED_CONSTRAINT_TYPES } from '../shape'
 import { clickhouseConstraints } from './clickhouse'

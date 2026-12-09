@@ -1,5 +1,5 @@
 import { ResizeHandle } from '@tamery/ui/components/custom/resize-handle'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import { useRef } from 'react'
 
 const MIN_WIDTH = 100

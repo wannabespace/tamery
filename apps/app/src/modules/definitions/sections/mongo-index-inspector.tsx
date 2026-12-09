@@ -4,9 +4,9 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { z } from 'zod'
 
+import { queryClient } from '~/core/api/query-client'
 import { createIndexQuery } from '~/core/queries/indexes/create'
 import { resourceTableColumnIdsQueryOptions } from '~/core/queries/tables/columns'
-import { queryClient } from '~/lib/query-client'
 
 import {
   OptionsField,

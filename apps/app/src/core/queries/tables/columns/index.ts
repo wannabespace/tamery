@@ -10,7 +10,7 @@ import {
   nullableString,
 } from '~/core/queries/shared/catalog-fields'
 import { createQuery } from '~/core/runtime/query'
-import { runtime } from '~/lib/runtime'
+import { runtime } from '~/core/runtime/runtime'
 
 import type { ColumnDefinition, ColumnsFilter } from '../shape'
 import { clickhouseColumns } from './clickhouse'

@@ -8,21 +8,19 @@ import type { RefObject } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
+import { posthog } from '~/core/analytics/posthog'
+import { queryClient } from '~/core/api/query-client'
+import { rpc } from '~/core/api/rpc'
 import { getCapabilities } from '~/core/catalog/capabilities'
 import { useConnectionContext } from '~/core/connection/route'
 import { resourceEnumsQueryOptions } from '~/core/queries/enums/list'
-import { schemaNotes } from '~/core/schema-notes/notes'
 import { checkOrUpgrade, usePermissions } from '~/core/user/permissions'
 import { usageQueryOptions } from '~/core/user/usage'
-import { posthog } from '~/lib/posthog'
-import { queryClient } from '~/lib/query-client'
-import { rpc } from '~/lib/rpc'
-import { runtime } from '~/lib/runtime'
 import { useIsOnline } from '~/store'
 import { plural } from '~/utils/plural'
 
-import { useTableColumnsContext } from '../../lib/columns'
-import { useTablePageStore } from '../../lib/store'
+import { useTableColumnsContext } from '../../columns'
+import { useTablePageStore } from '../../store'
 import { offeredFilters } from './filter-composer'
 
 const SUMMARY_VISIBLE_MS = 6000
@@ -92,7 +90,7 @@ export const useFilterAi = ({
     reset,
   } = useMutation({
     meta: { event: 'ai_filter_generated' },
-    mutationFn: async ({
+    mutationFn: ({
       context,
       prompt,
     }: {
@@ -102,12 +100,7 @@ export const useFilterAi = ({
     }) => {
       requestRef.current = new AbortController()
       return rpc.GenerateFilters.call(
-        {
-          context: await runtime.runPromise(
-            schemaNotes.inContext(context, connectionResource.id)
-          ),
-          prompt,
-        },
+        { context, prompt },
         { signal: requestRef.current.signal }
       )
     },

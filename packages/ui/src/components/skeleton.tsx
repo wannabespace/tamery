@@ -1,4 +1,4 @@
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 
 const Skeleton = ({ className, ...props }: React.ComponentProps<'span'>) => (
   <span

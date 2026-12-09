@@ -4,12 +4,12 @@ import {
   UNKNOWN_ERROR_MESSAGE,
 } from '@tamery/shared/constants'
 import { UPDATE_REQUIRED_MESSAGE } from '@tamery/shared/rpc'
-import { Predicate } from 'effect'
+import { Predicate, Schema } from 'effect'
 import { toast } from 'sonner'
 
-import { fullSignOut } from '~/lib/auth'
-import { isAuthLocation } from '~/lib/last-location'
-import { isSessionExpiredError } from '~/lib/session-error'
+import { fullSignOut } from '~/core/auth/auth'
+import { isAuthLocation } from '~/core/auth/last-location'
+import { isSessionExpiredError } from '~/core/auth/session-error'
 
 // WARN(contract): Better Auth's `throw: true` error carries only the HTTP status as its message; the server's own message is in `error.error`.
 const getErrorMessage = (error: unknown) =>
@@ -46,6 +46,11 @@ export const handleError = async (error: unknown, silent = false) => {
         error.message.toLowerCase().includes('cannot parse response body') ||
         error.message.includes(PROXY_ERROR_MESSAGE)
       : false)
+
+  if (Schema.isSchemaError(error)) {
+    handleUpdateRequired()
+    return
+  }
 
   if (shouldIgnoreError || (!navigator.onLine && isServerError(error))) {
     return

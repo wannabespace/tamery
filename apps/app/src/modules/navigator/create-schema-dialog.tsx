@@ -15,13 +15,13 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { createRef, useImperativeHandle, useState } from 'react'
 import { z } from 'zod'
 
+import { queryClient } from '~/core/api/query-client'
 import { submittedName } from '~/core/catalog/engine-name'
 import { useConnectionContext } from '~/core/connection/route'
 import { createSchemaQuery } from '~/core/queries/schemas/create'
 import { resourceTablesAndSchemasQueryOptions } from '~/core/queries/tables/list'
-import { whenValid } from '~/lib/form'
-import { queryClient } from '~/lib/query-client'
-import { runtime } from '~/lib/runtime'
+import { runtime } from '~/core/runtime/runtime'
+import { whenValid } from '~/utils/form'
 
 import { createTableDialogRef } from './create-table-dialog'
 

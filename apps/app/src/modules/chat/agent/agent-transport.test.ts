@@ -15,15 +15,17 @@ let pins: Record<string, string> = {}
 mock.module('../stores', () => ({
   chatProviderPinsValue: { get: () => pins },
 }))
-mock.module('~/lib/posthog', () => ({ posthog: { capture: () => {} } }))
-mock.module('~/lib/auth', () => ({ bearerToken: { get: () => null } }))
+mock.module('~/core/analytics/posthog', () => ({
+  posthog: { capture: () => {} },
+}))
+mock.module('~/core/auth/auth', () => ({ bearerToken: { get: () => null } }))
 mock.module('~/utils/error', () => ({ handleUpdateRequired: () => {} }))
-mock.module('~/lib/urls', () => ({
+mock.module('~/core/api/urls', () => ({
   apiUrl: 'https://api.test',
   proxyUrl: 'https://proxy.test',
 }))
-const { ApiClient } = await import('~/lib/api')
-mock.module('~/lib/runtime', () => ({
+const { ApiClient } = await import('~/core/api/api')
+mock.module('~/core/runtime/runtime', () => ({
   runtime: ManagedRuntime.make(
     Layer.succeed(ApiClient, {
       SaveAgentTurn: (input: unknown) =>
@@ -68,7 +70,7 @@ Object.assign(globalThis, {
   },
 })
 
-const { runtime } = await import('~/lib/runtime')
+const { runtime } = await import('~/core/runtime/runtime')
 const { saveAgentAnswer, sendToAgent } = await import('./agent-transport')
 
 const provider = { agentId: 'claude', id: 'agent-row', name: 'Claude Code' }

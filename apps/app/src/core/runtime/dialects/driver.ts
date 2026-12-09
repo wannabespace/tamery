@@ -12,7 +12,7 @@ import type {
 
 import { reportConnectionFailure } from '~/core/connection/diagnosis'
 import type { MachineClients } from '~/core/runtime/machine/client'
-import { runtime } from '~/lib/runtime'
+import { runtime } from '~/core/runtime/runtime'
 
 import type { DialectOptions, Transport } from './transport'
 import { fromDesktop, fromServer, QueryTransport } from './transport'

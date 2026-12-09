@@ -8,9 +8,9 @@ import type { UIMessageChunk } from 'ai'
 import { Effect, Result, Stream } from 'effect'
 import { toast } from 'sonner'
 
-import { ApiClient } from '~/lib/api'
-import { posthog } from '~/lib/posthog'
-import { runtime } from '~/lib/runtime'
+import { posthog } from '~/core/analytics/posthog'
+import { ApiClient } from '~/core/api/api'
+import { runtime } from '~/core/runtime/runtime'
 
 import { chatProviderPinsValue } from '../stores'
 import { createAcpChunks } from './acp-chunks'

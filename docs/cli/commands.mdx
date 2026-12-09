@@ -6,7 +6,7 @@ keywords:
   ['reference', 'options', 'arguments', 'usage', 'login', 'add', 'remove']
 ---
 
-`tamery --help` (`-h`) lists the commands, and `--help` after a command, such as `tamery machine --help`, shows its options and subcommands. `tamery --version` (`-v`) prints the version.
+`tamery --help` (`-h`) lists the commands; `--help` after a command shows its options. `tamery --version` (`-v`) prints the version.
 
 ## tamery login
 
@@ -14,11 +14,9 @@ keywords:
 tamery login
 ```
 
-Opens the browser to sign this computer in to your Tamery account, and prints the link too. The link expires after 5 minutes. Confirm only if you started signing in yourself.
+Signs this computer in to your account in the browser. The link expires after 5 minutes; confirm only if you started signing in. The session is encrypted with a key in the system keychain, which may ask you to unlock it.
 
-After you confirm in the browser, the CLI saves the session encrypted with a key in the system keychain. If the keychain is locked, it may open its own unlock dialog, and the CLI waits until you answer it.
-
-If the computer is already signed in, it prints the account. To switch accounts, run `tamery logout` first. Signing in to a different account removes the secrets and paired browsers saved for the old one.
+If already signed in, it prints the account. To switch accounts, run `tamery logout` first. Signing in to a different account removes the old one's secrets and paired browsers.
 
 ## tamery whoami
 
@@ -26,7 +24,7 @@ If the computer is already signed in, it prints the account. To switch accounts,
 tamery whoami
 ```
 
-Prints the account this computer is signed in to, or says it isn't signed in and exits with code 1.
+Prints the signed-in account, or exits with code 1 if not signed in.
 
 ## tamery machine
 
@@ -34,16 +32,14 @@ Prints the account this computer is signed in to, or says it isn't signed in and
 tamery machine
 ```
 
-Lets the web app run your connections on this computer until you press **Ctrl+C**. If the computer isn't signed in yet, it signs in first, as `tamery login` does. It stops within a few seconds once its account signs out of this computer, for example with `tamery logout`, or another sign-in replaces it; run `tamery machine` again to sign in. [Tamery CLI](/cli/overview#run-the-machine) walks through pairing.
-
-It lists the computer under **Settings → Machines** in your account, with its hostname and the addresses it listens at, and keeps that entry current while it runs. It prints the account, the address it listens on and a link to connect a browser. When a browser clicks **Connect**, it asks you whether to allow it. It also reports requests it refused because of a wrong host or origin.
+Lets the web app run your connections on this computer until you press **Ctrl+C**. It signs in first if needed, and stops once its account signs out of this computer. It lists the computer under **Settings → Machines** and asks you to allow each browser that clicks **Connect**. See [Run the machine](/cli/overview#run-the-machine).
 
 | Flag | Use |
 | --- | --- |
-| `--port <port>` | Listen on another port. The default is `26380`. |
-| `--public-url <url>` | The HTTPS address a tunnel or reverse proxy on this computer serves the machine at. See [Reach a machine on another computer](/cli/remote). |
+| `--port <port>` | Listen on another port. Default `26380`. |
+| `--public-url <url>` | The HTTPS address a tunnel or reverse proxy serves the machine at. See [Reach a machine on another computer](/cli/remote). |
 
-If the port is taken, usually by another machine, it says so and exits. Stop the other one or pass `--port`.
+If the port is taken, it exits: stop the other machine or pass `--port`.
 
 ## tamery machine approve
 
@@ -51,14 +47,14 @@ If the port is taken, usually by another machine, it says so and exits. Stop the
 tamery machine approve
 ```
 
-Answers for a machine that runs without a terminal to ask in, such as a service, a container or a detached session. When `tamery machine` runs in a terminal you can see, the question appears there instead.
+Answers for a machine without a terminal, such as a service or container.
 
 1. Keep the machine running.
-2. On the same computer, run `tamery machine approve`. It waits for a browser.
+2. On the same computer, run `tamery machine approve`.
 3. In the web app, click **Connect** next to the machine in **Settings → Machines**.
-4. Answer the question in the `approve` terminal.
+4. Answer in the `approve` terminal within 2 minutes.
 
-The order of steps 2 and 3 doesn't matter, as long as you answer within 2 minutes of clicking **Connect**. At most 3 requests wait at a time; more are declined.
+Steps 2 and 3 can go in either order. At most 3 requests wait at a time.
 
 ## tamery machine unpair-all
 
@@ -66,7 +62,7 @@ The order of steps 2 and 3 doesn't matter, as long as you answer within 2 minute
 tamery machine unpair-all
 ```
 
-Disconnects every paired browser, also from a machine that is already running. Each one needs to be allowed again. Saved secrets stay.
+Disconnects every paired browser, also from a running machine. Each must be allowed again. Saved secrets stay.
 
 ## tamery connection list
 
@@ -74,7 +70,7 @@ Disconnects every paired browser, also from a machine that is already running. E
 tamery connection list
 ```
 
-Prints every connection in your workspaces with its id, name, engine and label, newest first. The other `tamery connection` commands take either the id or the name. When two connections share a name, pass the id.
+Prints every connection in your workspaces with its id, name, engine and label, newest first. Other `tamery connection` commands take the id or name; pass the id when names repeat.
 
 ## tamery connection create
 
@@ -82,7 +78,7 @@ Prints every connection in your workspaces with its id, name, engine and label, 
 tamery connection create --name "Orders" --label prod
 ```
 
-Asks for the connection string, tests it and saves the connection in your default workspace. The string is never a flag, so the password stays out of your shell history. To pass it from a script, pipe it in:
+Asks for the connection string, tests it and saves the connection in your default workspace. The string is never a flag, so the password stays out of your shell history. From a script, pipe it in:
 
 ```bash
 echo "$DATABASE_URL" | tamery connection create --name "Orders"
@@ -90,13 +86,13 @@ echo "$DATABASE_URL" | tamery connection create --name "Orders"
 
 | Flag | Use |
 | --- | --- |
-| `--name <name>` | The connection's name. Without it, the name is the host and the database the string names, such as `db.example.com:5432/orders`, or the file name for SQLite. |
-| `--label <label>` | The label it is grouped under, such as `prod` or `staging`. |
-| `--sync <full\|no-password\|metadata>` | What syncs to your other devices: **Full**, **No password** or **Metadata only**. The default is `full`. See [Security](/connections/security). |
+| `--name <name>` | The name. Default: host and database, such as `db.example.com:5432/orders`, or the SQLite file name. |
+| `--label <label>` | The label, such as `prod` or `staging`. |
+| `--sync <full\|no-password\|metadata>` | What syncs to your other devices. Default `full`. See [Security](/connections/security). |
 
-The engine comes from the string's scheme, such as `postgres://`, `mysql://` or `mongodb://`. The CLI keeps the whole string on this computer too, so `tamery machine` runs the connection without asking for its secrets or file access.
+The engine comes from the scheme, such as `postgres://`. The string stays on this computer, so `tamery machine` runs the connection without asking.
 
-When the string opens a file or uses this computer's SSH keys or credentials, such as a SQLite or DuckDB file, a certificate file, an SSH tunnel or a MongoDB login with AWS, OIDC or Kerberos, the CLI asks you to allow that before it connects. A piped string can't be allowed, so add such a connection in a terminal. `tamery connection update --connection-string` asks the same way.
+A connection that uses this computer's files, SSH keys or credentials asks you to allow it first, so add it in a terminal, not piped. `tamery connection update --connection-string` asks the same way.
 
 ## tamery connection update
 
@@ -110,7 +106,7 @@ Changes a connection for everyone in its workspace. Pass at least one flag:
 | --- | --- |
 | `--name <name>` | Rename it. |
 | `--label <label>` | Change its label. `--label ""` removes it. |
-| `--connection-string` | Ask for a new connection string, or read it from stdin, and test it before saving. |
+| `--connection-string` | Ask for a new string, or read stdin, and test it before saving. |
 
 ## tamery connection delete
 
@@ -118,7 +114,7 @@ Changes a connection for everyone in its workspace. Pass at least one flag:
 tamery connection delete Orders
 ```
 
-Asks for confirmation, then deletes the connection for everyone in its workspace and forgets its secrets on this computer. Pass `--yes` to skip the question, which a script without a terminal has to do. Only editors of the workspace can delete its connections.
+Deletes the connection for everyone in its workspace and forgets its secrets here. Only workspace editors can delete. Pass `--yes` to skip confirmation, required without a terminal.
 
 ## tamery query
 
@@ -126,22 +122,22 @@ Asks for confirmation, then deletes the connection for everyone in its workspace
 tamery query Orders "SELECT status, count(*) FROM orders GROUP BY status"
 ```
 
-Runs one statement on a connection, from this computer, and prints the rows. The connection is its id or name, as in `tamery connection list`. Write the statement in the connection's own SQL dialect, or as a mongosh call on MongoDB, such as `db.orders.find({ status: "paid" })`. Without the statement, it reads it from stdin:
+Runs one statement on a connection (id or name) from this computer and prints the rows. Use the connection's SQL dialect, or a mongosh call on MongoDB, such as `db.orders.find({ status: "paid" })`. Without a statement, it reads stdin:
 
 ```bash
 tamery query Orders < report.sql
 ```
 
-By default only one read-only statement runs, such as `SELECT`, `SHOW`, `EXPLAIN`, or a MongoDB `find` or `aggregate`. PostgreSQL, MySQL, Oracle, ClickHouse, SQLite and MongoDB also run it in a read-only transaction, which is then rolled back. A function with side effects can still act, so only a read-only database login guarantees no writes. A DuckDB query reads only its own file, never other files or URLs.
+By default only one read-only statement runs, such as `SELECT`, `SHOW`, `EXPLAIN`, `find` or `aggregate`. PostgreSQL, MySQL, Oracle, ClickHouse, SQLite and MongoDB also run it in a rolled-back read-only transaction. A function with side effects can still write: only a read-only database login guarantees no writes.
 
 | Flag | Use |
 | --- | --- |
-| `--write` | Run statements that change data or schema. They commit right away. |
-| `--format <table\|json\|csv>` | Print a table, JSON or CSV. JSON lists each result's `columns`, `rows` (one array per row, in column order), `affectedRows` and `truncated`. The default is `table`. |
-| `--max-rows <count>` | Stop after this many rows. The default is `1000`. When rows were left out, the table says so, JSON sets `truncated`, and CSV writes a note to stderr. |
-| `--database <name>` | Run in another database on the same server. |
+| `--write` | Allow statements that change data or schema. They commit right away. |
+| `--format <table\|json\|csv>` | Output format. Default `table`. JSON has `columns`, `rows`, `affectedRows` and `truncated`. |
+| `--max-rows <count>` | Stop after this many rows. Default `1000`. Cut output is flagged in the table, `truncated` in JSON, or stderr for CSV. |
+| `--database <name>` | Use another database on the same server. |
 
-It finds the connection string the way `tamery machine` does. For a **No password** or **Metadata only** connection that this computer doesn't have the secrets of yet, it asks for the connection string once and keeps it with the machine's secrets. When a connection opens a file or signs in with this computer's keys or credentials, and nobody allowed that here yet, it asks you first. Without a terminal, such as in a script, it fails instead, so run the query once in a terminal.
+A **No password** or **Metadata only** connection asks once for the connection string, and a connection using this computer's files or credentials asks to be allowed. Without a terminal it fails instead, so run it once in a terminal.
 
 ## tamery update
 
@@ -149,11 +145,9 @@ It finds the connection string the way `tamery machine` does. For a **No passwor
 tamery update
 ```
 
-Installs the latest version the way you installed the CLI: with the install script, npm, pnpm or Bun. It shows that tool's output, then asks you to restart `tamery machine` if it is running. When you already have the latest version, it says so and installs nothing. On a release candidate, it also installs a newer release candidate. It ignores `TAMERY_VERSION`: to install a specific version, run the install script with it.
+Installs the latest version with the tool you installed with (install script, npm, pnpm or Bun), then asks you to restart `tamery machine`. It ignores `TAMERY_VERSION`: for a specific version, run the install script.
 
-If the update fails, for example because npm needs permissions you don't have, it says why. Fix that and run `tamery update` again. On Windows, a `tamery machine` that is still running can hold the file the update replaces: stop it and try again.
-
-If you installed with the script but run `tamery` from another folder, the update goes to `~/.tamery/bin` and the command says so. Delete the other copy, or replace it with the new one.
+If it fails, fix the reason it prints and run it again. On Windows, stop a running `tamery machine` first. If you installed with the script but run `tamery` from another folder, the update goes to `~/.tamery/bin`: delete or replace the other copy.
 
 ## tamery logout
 
@@ -161,4 +155,4 @@ If you installed with the script but run `tamery` from another folder, the updat
 tamery logout
 ```
 
-Signs the CLI out of your account, removes this computer from **Settings → Machines**, and deletes what it stored on this computer: the session, the saved secrets, their key in the keychain, and every pairing. A running `tamery machine` stops. The next `tamery machine` signs in again, so this is also how you switch accounts.
+Signs out, removes this computer from **Settings → Machines**, stops a running `tamery machine`, and deletes the session, saved secrets, their keychain key and every pairing.

@@ -1,6 +1,6 @@
 import { createStore } from 'seitu'
 
-import { posthog } from '~/lib/posthog'
+import { posthog } from '~/core/analytics/posthog'
 
 export const actionCenterOpen = createStore(false)
 

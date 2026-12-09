@@ -1,17 +1,15 @@
 import { useMutation } from '@tanstack/react-query'
 import { toast } from 'sonner'
 
-import { fullSignOut } from '~/lib/auth'
-import { queryClient } from '~/lib/query-client'
+import { queryClient } from '~/core/api/query-client'
+import { fullSignOut } from '~/core/auth/auth'
 
 const AUTH_PAGE_TRANSITION_MS = 1000
 
 export const useSignOut = () => {
   const { mutate: signOut, isPending: isSigningOut } = useMutation({
     meta: { event: 'signed_out' },
-    mutationFn: async () => {
-      await fullSignOut()
-    },
+    mutationFn: (returnTo?: string) => fullSignOut(returnTo),
     mutationKey: ['auth', 'sign-out'],
     onSuccess: () => {
       toast.success('You have been signed out successfully.')

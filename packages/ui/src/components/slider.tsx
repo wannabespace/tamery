@@ -1,6 +1,6 @@
 import { Slider as SliderPrimitive } from '@base-ui/react/slider'
 import { DitherFill } from '@tamery/ui/components/custom/dither-fill'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import type { CSSProperties } from 'react'
 
 const Slider = ({

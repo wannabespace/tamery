@@ -2,7 +2,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { createFromSource } from 'fumadocs-core/search/server'
 
 import { SEARCH_KEYWORDS_ANCHOR } from '~/constants'
-import { source } from '~/lib/source'
+import { source } from '~/content/source'
 
 // WARN(engine): Keywords get their own record, hidden by its anchor, as zbsearch matches only `content` and in the title they sink its BM25 rank.
 const server = createFromSource(source, {

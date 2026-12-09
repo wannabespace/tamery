@@ -28,12 +28,12 @@ import { format, formatDistanceToNow } from 'date-fns'
 import type { Rpc } from 'effect/rpc'
 import { useState } from 'react'
 
+import { trackMutation } from '~/core/api/query-client'
+import { rpc } from '~/core/api/rpc'
 import {
   subscriptionsQueryOptions,
   useSubscription,
 } from '~/core/user/use-subscription'
-import { trackMutation } from '~/lib/query-client'
-import { rpc } from '~/lib/rpc'
 
 import { openStripe, stripeReturnUrl } from './stripe'
 import { TeamSeats } from './team-seats'
@@ -93,10 +93,10 @@ export const Plan = () => {
     trackMutation('subscription_checkout_started', (plan) => ({ plan }), {
       mutationFn: (plan: SubscriptionPlan) =>
         rpc.UpgradeSubscription.call({
-          cancelUrl: stripeReturnUrl('account'),
+          cancelUrl: stripeReturnUrl(),
           isYearly,
           plan,
-          successUrl: stripeReturnUrl('account'),
+          successUrl: stripeReturnUrl(),
         }),
       mutationKey: rpc.UpgradeSubscription.key(),
       onSuccess: openStripe,
@@ -107,7 +107,7 @@ export const Plan = () => {
       mutationFn: (intent: 'change_seats' | 'manage' | 'switch_to_team') =>
         rpc.OpenBillingPortal.call({
           changePlan: intent !== 'manage',
-          returnUrl: stripeReturnUrl('account'),
+          returnUrl: stripeReturnUrl(),
         }),
       mutationKey: rpc.OpenBillingPortal.key(),
       onSuccess: openStripe,

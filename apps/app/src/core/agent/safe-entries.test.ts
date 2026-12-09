@@ -12,15 +12,15 @@ const valuesCall = mock((_input: { names: string[] }) =>
 )
 const capture = mock()
 
-mock.module('~/lib/posthog', () => ({ posthog: { capture } }))
+mock.module('~/core/analytics/posthog', () => ({ posthog: { capture } }))
 
-mock.module('~/lib/auth', () => ({ bearerToken: { get: () => null } }))
+mock.module('~/core/auth/auth', () => ({ bearerToken: { get: () => null } }))
 mock.module('~/utils/error', () => ({ handleUpdateRequired: () => {} }))
-mock.module('~/lib/urls', () => ({
+mock.module('~/core/api/urls', () => ({
   apiUrl: 'https://api.test',
   proxyUrl: 'https://proxy.test',
 }))
-const { ApiClient } = await import('~/lib/api')
+const { ApiClient } = await import('~/core/api/api')
 const { safeEntries } = await import('./safe-entries')
 const api = Layer.succeed(ApiClient, {
   GetSafeEntryValues: (input: { names: string[] }) =>

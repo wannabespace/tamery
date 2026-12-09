@@ -1,8 +1,7 @@
 import type { AppUIMessage } from '@tamery/ai/message'
+import { awaitsUser } from '@tamery/ai/message'
 import type { ChatTools } from '@tamery/ai/tools'
 import { isToolUIPart } from 'ai'
-
-import { awaitsUser } from '../tools/chat-tool-types'
 
 export type ChatStatus = ChatTools['message_chat']['output']['status']
 

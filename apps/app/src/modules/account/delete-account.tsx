@@ -20,7 +20,7 @@ import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 import { toast } from 'sonner'
 
-import { authClient, fullSignOut } from '~/lib/auth'
+import { authClient, fullSignOut } from '~/core/auth/auth'
 
 export const DeleteAccount = () => {
   const [open, setOpen] = useState(false)

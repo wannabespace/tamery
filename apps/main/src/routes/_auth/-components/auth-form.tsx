@@ -10,12 +10,12 @@ import { useIsMutating, useMutation } from '@tanstack/react-query'
 import { getRouteApi, useRouter } from '@tanstack/react-router'
 import { z } from 'zod'
 
-import { authClient, getLastUsedLoginMethod } from '~/lib/auth'
-import { posthog } from '~/lib/posthog'
-import { callApi } from '~/lib/runtime'
+import { authClient, getLastUsedLoginMethod } from '~/core/auth'
+import { posthog } from '~/core/posthog'
+import { callApi } from '~/core/runtime'
 import { handleError } from '~/utils/error'
 
-import { sendSignInCode } from '../-lib/sign-in'
+import { sendSignInCode } from '../-utils/sign-in'
 
 const { useSearch } = getRouteApi('/_auth')
 
@@ -146,18 +146,6 @@ export const AuthForm = () => {
         </h1>
         <p className="text-muted-foreground text-sm">
           New here? The same email creates your account.
-        </p>
-        <p className="text-muted-foreground text-sm">
-          Conar is still available at{' '}
-          <a
-            href="https://conar.app"
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={() => posthog.capture('legacy_app_opened')}
-          >
-            conar.app
-          </a>
-          .
         </p>
       </div>
       <Form form={form}>

@@ -11,7 +11,7 @@ import {
 } from '~/core/queries/shared/definition'
 import { plsqlUnit } from '~/core/queries/shared/plsql'
 import { createQuery } from '~/core/runtime/query'
-import { runtime } from '~/lib/runtime'
+import { runtime } from '~/core/runtime/runtime'
 
 import type { functionsType } from './list'
 import { routineType, routineKeyword } from './shape'

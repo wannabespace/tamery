@@ -8,7 +8,7 @@ import { Effect } from 'effect'
 import type { TransactionSettings } from 'kysely'
 import { memoize } from 'memoza'
 
-import { runtime } from '~/lib/runtime'
+import { runtime } from '~/core/runtime/runtime'
 
 import { createStatementRunner } from './driver'
 import type { DialectOptions } from './transport'

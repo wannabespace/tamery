@@ -6,8 +6,8 @@ import {
 } from '@tamery/ui/components/tooltip'
 import { useEffect, useEffectEvent, useState } from 'react'
 
+import { globalHooks } from '~/core/global-hooks'
 import { ShortcutKbd } from '~/core/keyboard/shortcut-kbd'
-import { globalHooks } from '~/lib/global-hooks'
 
 export const TabRefreshButton = ({
   isFetching,

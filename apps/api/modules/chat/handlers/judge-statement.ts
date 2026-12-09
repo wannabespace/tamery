@@ -11,7 +11,7 @@ import { getDialect, isSqlDialect } from '@tamery/shared/enums/connection-type'
 import { additiveOnly, dialects } from '@tamery/sql'
 import { Effect, Option, Schedule } from 'effect'
 
-import { withAbortSignal } from '~/lib/abort-signal'
+import { withAbortSignal } from '~/platform/abort-signal'
 
 import { ChatPersist } from '../persist'
 import { ChatSession } from '../session'

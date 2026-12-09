@@ -1,4 +1,4 @@
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import type { ReactNode } from 'react'
 import { useEffect, useId, useState } from 'react'
 
@@ -38,6 +38,9 @@ const themeCSS = `
 const renderChart = async (id: string, chart: string) => {
   const { default: mermaid } = await import('mermaid')
   mermaid.initialize({
+    // WARN(engine): Mermaid 12 defaults diagrams to the `neo` look and ELK layout, which `themeCSS` does not style.
+    look: 'classic',
+    layout: 'dagre',
     fontFamily: 'inherit',
     startOnLoad: false,
     flowchart: {

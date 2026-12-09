@@ -1,12 +1,12 @@
-import './lib/warmup'
+import './warmup'
 import { themeStore } from '@tamery/ui/theme-store'
 import { createRouter, Navigate, RouterProvider } from '@tanstack/react-router'
 import { createRoot } from 'react-dom/client'
 import { toast } from 'sonner'
 
-import { history, lastLocationStorageValue } from './lib/last-location'
-import { posthog } from './lib/posthog'
-import { transparentBackgroundValue } from './lib/transparent-background'
+import { posthog } from './core/analytics/posthog'
+import { history, lastLocationStorageValue } from './core/auth/last-location'
+import { transparentBackgroundValue } from './core/shell/transparent-background'
 import { holdShellComposer } from './modules/chat/composer-stand-in'
 import { routeTree } from './routeTree.gen'
 

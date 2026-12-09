@@ -9,7 +9,7 @@ import {
 import { isAPIError } from 'better-auth/api'
 import { Effect } from 'effect'
 
-import type { auth } from '~/lib/auth'
+import type { auth } from '~/auth/auth'
 
 type AuthErrorCode = keyof typeof auth.$ERROR_CODES
 

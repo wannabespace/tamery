@@ -1,10 +1,24 @@
+import { InformationCircleIcon } from '@hugeicons/core-free-icons'
+import { HugeiconsIcon } from '@hugeicons/react'
 import { AppLogo } from '@tamery/ui/components/brand/app-logo'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 
 import { ComposerStandIn } from './modules/chat/composer-stand-in'
 
 export const titleBarClassName =
   'flex h-10 shrink-0 items-center border-b border-transparent'
+
+export const bannerClassName = 'relative shrink-0 border-b text-sm'
+
+export const bannerContentClassName =
+  'absolute inset-0 flex h-full items-center gap-2 px-4 py-1'
+
+export const bannerTypeClassName = {
+  error: 'bg-destructive/5 border-destructive/20',
+  info: 'bg-info/5 border-info/20',
+  success: 'bg-success/5 border-success/20',
+  warning: 'bg-warning/5 border-warning/20',
+}
 
 export const resourcePanelClassName =
   'bg-background ring-foreground/4 flex h-full min-w-0 flex-1 flex-col overflow-hidden rounded-xl ring'
@@ -42,6 +56,20 @@ const ShellFrame = ({
         <div className="shrink-0 p-1.5">
           <AppLogo className="text-primary size-4" />
         </div>
+      </div>
+    </div>
+    <div
+      aria-hidden
+      className={cn(bannerClassName, bannerTypeClassName.info, 'h-8')}
+      data-shell-banner
+    >
+      <div className={bannerContentClassName}>
+        <HugeiconsIcon
+          icon={InformationCircleIcon}
+          strokeWidth={2}
+          className="text-info size-4 shrink-0"
+        />
+        <span className="flex-1 leading-none before:content-(--shell-banner-text)" />
       </div>
     </div>
     {children}

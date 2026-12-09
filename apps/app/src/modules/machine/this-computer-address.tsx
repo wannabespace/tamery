@@ -4,9 +4,9 @@ import { SettingsRow } from '@tamery/ui/components/custom/settings-group'
 import { Form, useAppForm } from '@tamery/ui/components/tanstack-form'
 import { useMutation, useQuery } from '@tanstack/react-query'
 
+import { bearerToken } from '~/core/auth/auth'
 import { machine } from '~/core/runtime/machine/machine'
 import { thisMachineQuery } from '~/core/runtime/machine/pairing'
-import { bearerToken } from '~/lib/auth'
 
 import { MachineAddressDocs } from './machine-address-docs'
 

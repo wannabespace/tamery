@@ -2,7 +2,7 @@ import { memoize } from 'memoza'
 import { createWebStorageValue } from 'seitu/web'
 import { z } from 'zod'
 
-import { posthog } from '~/lib/posthog'
+import { posthog } from '~/core/analytics/posthog'
 
 export const loggerOpen = memoize((resourceId: string) =>
   createWebStorageValue({

@@ -1,5 +1,6 @@
 import { partialMatchKey, useIsFetching } from '@tanstack/react-query'
 
+import { queryClient } from '~/core/api/query-client'
 import { useConnectionContext } from '~/core/connection/route'
 import { structureQueryKey } from '~/core/queries/indexes/list'
 import { resourcePoliciesQueryOptions } from '~/core/queries/policies/list'
@@ -7,7 +8,6 @@ import { resourceColumnsQueryKey } from '~/core/queries/tables/columns'
 import { resourceTablesAndSchemasQueryOptions } from '~/core/queries/tables/list'
 import { resourceTriggersQueryOptions } from '~/core/queries/triggers/list'
 import { TabRefreshButton } from '~/core/tabs/refresh-button'
-import { queryClient } from '~/lib/query-client'
 
 export const VisualizerRefresh = () => {
   const { connectionResource } = useConnectionContext()

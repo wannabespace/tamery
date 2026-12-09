@@ -2,10 +2,10 @@ import { Deferred, Effect, Exit, Fiber } from 'effect'
 import { createStore } from 'seitu'
 
 import type { OperationKind, RowEstimate } from '~/core/agent/database'
+import { posthog } from '~/core/analytics/posthog'
 import type { Connection } from '~/core/connection/sync'
-import { untilAborted } from '~/lib/abort'
-import { notifications } from '~/lib/notifications'
-import { posthog } from '~/lib/posthog'
+import { notifications } from '~/core/notifications'
+import { untilAborted } from '~/core/runtime/abort'
 
 interface Approval {
   connection: Connection

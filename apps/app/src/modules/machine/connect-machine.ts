@@ -4,12 +4,12 @@ import { machineKey } from '@tamery/shared/machine'
 import { mutationOptions } from '@tanstack/react-query'
 import { toast } from 'sonner'
 
+import { queryClient } from '~/core/api/query-client'
 import { getCollections } from '~/core/collections'
 import { machine } from '~/core/runtime/machine/machine'
 import type { RunsOn } from '~/core/runtime/machine/pairing'
 import { getMachineRouteById } from '~/core/runtime/machine/pairing'
-import { queryClient } from '~/lib/query-client'
-import { runtime } from '~/lib/runtime'
+import { runtime } from '~/core/runtime/runtime'
 
 export const connectMachineMutation = (
   machineId: MachineId,

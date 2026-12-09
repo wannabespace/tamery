@@ -18,9 +18,9 @@ import { S3Client } from 'bun'
 import { Context, Effect, Layer, Redacted, Semaphore } from 'effect'
 import { SecureRandom } from 'effect/crypto'
 
-import { safeEqual } from '~/lib/safe-equal'
 import { ApiConfig } from '~/platform/config'
 import { Db } from '~/platform/db'
+import { safeEqual } from '~/platform/safe-equal'
 
 import type { PdfText } from './pdf-text'
 

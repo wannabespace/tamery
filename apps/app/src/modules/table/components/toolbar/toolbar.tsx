@@ -27,7 +27,7 @@ import {
 } from '~/core/queries/rows/list'
 import { resourceTablesAndSchemasQueryOptions } from '~/core/queries/tables/list'
 import { connectionResourceToQueryParams } from '~/core/runtime/query'
-import { runtime } from '~/lib/runtime'
+import { runtime } from '~/core/runtime/runtime'
 import { ShareDialog } from '~/modules/share/share-dialog'
 import { ShareMenuItem } from '~/modules/share/share-menu-item'
 import {
@@ -35,8 +35,8 @@ import {
   shareRequests,
 } from '~/modules/share/share-requests'
 
-import { useTableColumnsContext } from '../../lib/columns'
-import { useTablePageStore } from '../../lib/store'
+import { useTableColumnsContext } from '../../columns'
+import { useTablePageStore } from '../../store'
 import { ActionsAdd } from './actions/actions-add'
 import { ActionsColumns } from './actions/actions-columns'
 import { ActionsCopy } from './actions/actions-copy'

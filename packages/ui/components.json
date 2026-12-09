@@ -14,9 +14,9 @@
   "rtl": false,
   "aliases": {
     "components": "@tamery/ui/components",
-    "utils": "@tamery/ui/lib/utils",
+    "utils": "@tamery/ui/utils/cn",
     "ui": "@tamery/ui/components",
-    "lib": "@tamery/ui/lib",
+    "lib": "@tamery/ui/utils",
     "hooks": "@tamery/ui/hooks"
   },
   "menuColor": "default",

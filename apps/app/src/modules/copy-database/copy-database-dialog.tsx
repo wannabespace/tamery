@@ -14,7 +14,7 @@ import { createRef, useEffect, useImperativeHandle, useState } from 'react'
 import { getCapabilities } from '~/core/catalog/capabilities'
 import { refreshCatalog } from '~/core/connection/refresh-after-run'
 import { connectionResourceToQueryParams } from '~/core/runtime/query'
-import { runtime } from '~/lib/runtime'
+import { runtime } from '~/core/runtime/runtime'
 
 import type { CopyEnd } from './copy-end-label'
 import { canCopyHere, CopyEndLabel } from './copy-end-label'

@@ -4,9 +4,9 @@ import type { DataUIPart } from 'ai'
 import { Effect, Exit } from 'effect'
 
 import { agentDatabase } from '~/core/agent/database'
+import { posthog } from '~/core/analytics/posthog'
 import { getCollections } from '~/core/collections'
-import { failureMessage, untilAborted } from '~/lib/abort'
-import { posthog } from '~/lib/posthog'
+import { failureMessage, untilAborted } from '~/core/runtime/abort'
 
 import { getJudgedVerdict } from '../approval/auto-approval'
 import type { QueuedMessage } from '../stores'

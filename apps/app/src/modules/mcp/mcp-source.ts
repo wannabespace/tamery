@@ -9,11 +9,11 @@ import {
   resolveResource,
   resolveTarget,
 } from '~/core/agent/target'
+import { posthog } from '~/core/analytics/posthog'
+import { notifications } from '~/core/notifications'
 import type { ResultSet } from '~/core/queries/connection/custom'
-import { untilAborted } from '~/lib/abort'
-import { notifications } from '~/lib/notifications'
-import { posthog } from '~/lib/posthog'
-import { runtime } from '~/lib/runtime'
+import { untilAborted } from '~/core/runtime/abort'
+import { runtime } from '~/core/runtime/runtime'
 
 import { approval } from './approval'
 import { assertQuota, recordQuery } from './usage'

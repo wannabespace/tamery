@@ -16,6 +16,7 @@ import { AnimatePresence } from 'motion/react'
 import { toast } from 'sonner'
 import { z } from 'zod'
 
+import { queryClient } from '~/core/api/query-client'
 import type { ConnectionResource } from '~/core/connection/sync'
 import { alterEnumQuery } from '~/core/queries/enums/alter'
 import { createEnumQuery } from '~/core/queries/enums/create'
@@ -25,9 +26,10 @@ import type { enumType } from '~/core/queries/enums/list'
 import { resourceEnumsQueryOptions } from '~/core/queries/enums/list'
 import { recreateEnumQuery } from '~/core/queries/enums/recreate'
 import { resourceColumnsQueryKey } from '~/core/queries/tables/columns'
-import { whenValid } from '~/lib/form'
-import { queryClient } from '~/lib/query-client'
+import { whenValid } from '~/utils/form'
 
+import type { DefinitionsColumn } from '../columns'
+import { nameColumn } from '../columns'
 import { SchemaField, TextField } from '../components/fields'
 import type {
   InspectorWarning,
@@ -37,8 +39,6 @@ import { Inspector, InspectorSection } from '../components/inspector'
 import { DefinitionsPage } from '../components/page'
 import type { RunQuery } from '../hooks/use-definitions-state'
 import { useDefinitionsState } from '../hooks/use-definitions-state'
-import type { DefinitionsColumn } from '../lib/columns'
-import { nameColumn } from '../lib/columns'
 
 type EnumItem = z.infer<typeof enumType>
 

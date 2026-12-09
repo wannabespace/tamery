@@ -1,4 +1,4 @@
-import type { auth } from '../lib/auth'
+import type { auth } from '../auth/auth'
 import type { AiPayer, AiProviderRow, Subscription } from '../modules/billing'
 
 declare module '@tamery/api-contract/context' {

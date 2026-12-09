@@ -16,7 +16,7 @@ import {
   UNREADABLE_BODY,
 } from '~/core/queries/shared/definition'
 import { createQuery } from '~/core/runtime/query'
-import { runtime } from '~/lib/runtime'
+import { runtime } from '~/core/runtime/runtime'
 
 import { oracleFunctions } from './oracle'
 

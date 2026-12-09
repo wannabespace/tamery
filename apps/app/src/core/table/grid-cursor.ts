@@ -6,12 +6,12 @@ import type { RefObject } from 'react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 
+import { posthog } from '~/core/analytics/posthog'
 import {
   createTransformer,
   parseCellText,
 } from '~/core/transformers/create-transformer'
 import { isNested } from '~/core/transformers/value-transformer'
-import { posthog } from '~/lib/posthog'
 import { plural } from '~/utils/plural'
 
 import type { Column } from './cell/utils'

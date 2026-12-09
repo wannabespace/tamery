@@ -14,16 +14,16 @@ import {
   ItemGroup,
   ItemMedia,
 } from '@tamery/ui/components/item'
-import { copy } from '@tamery/ui/lib/copy'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
+import { copy } from '@tamery/ui/utils/copy'
 import { useMutation } from '@tanstack/react-query'
 import { motion, useAnimate, useReducedMotion } from 'motion/react'
 import type { ReactNode } from 'react'
 import { toast } from 'sonner'
 
-import { posthog } from '~/lib/posthog'
-import { trackMutation } from '~/lib/query-client'
-import { rpc } from '~/lib/rpc'
+import { posthog } from '~/core/analytics/posthog'
+import { trackMutation } from '~/core/api/query-client'
+import { rpc } from '~/core/api/rpc'
 import { plural } from '~/utils/plural'
 
 import { CHAT_COLUMN } from '../chat-column'
@@ -258,7 +258,7 @@ export const ChatConversation = ({
                   meter={
                     <ContextMeter
                       chatId={session.chatId}
-                      compactAt={session.compactAt}
+                      compactPercent={session.compactPercent}
                       isCompacting={compact.isPending}
                       isWorking={session.isWorking}
                       messages={session.messages}

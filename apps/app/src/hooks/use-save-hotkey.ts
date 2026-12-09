@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent } from 'react'
 
-import { globalHooks } from '~/lib/global-hooks'
+import { globalHooks } from '~/core/global-hooks'
 
 export const useSaveHotkey = (save: () => unknown, disabled = false) => {
   const saveEvent = useEffectEvent(save)

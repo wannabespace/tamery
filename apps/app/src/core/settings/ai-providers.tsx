@@ -6,6 +6,7 @@ import {
   SettingsGroup,
   SettingsRow,
 } from '@tamery/ui/components/custom/settings-group'
+import { PopoverTrigger } from '@tamery/ui/components/popover'
 import { Skeleton } from '@tamery/ui/components/skeleton'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useNavigate, useSearch } from '@tanstack/react-router'
@@ -13,20 +14,25 @@ import { Reorder } from 'motion/react'
 import type { MouseEvent } from 'react'
 import { useRef, useState } from 'react'
 
+import { queryClient } from '~/core/api/query-client'
+import { rpc } from '~/core/api/rpc'
 import type { AiProvider } from '~/core/user/ai-providers'
 import {
   aiProvidersQueryOptions,
   hasOwnAiProvider,
 } from '~/core/user/ai-providers'
-import { queryClient } from '~/lib/query-client'
-import { rpc } from '~/lib/rpc'
 import { agentsQuery } from '~/modules/chat/agent/agents'
 
-import { AddProviderDialog, providerChoices } from './add-ai-provider'
-import type { KeyKind } from './ai-key-form'
+import {
+  ADD_PROVIDER_TRIGGER,
+  AddProviderMenu,
+  addProviderMenu,
+  providerChoices,
+} from './add-ai-provider'
 import { ProviderRow } from './ai-provider-row'
+import type { Editing } from './edit-ai-provider-dialog'
+import { EditAiProviderDialog } from './edit-ai-provider-dialog'
 import { AI_PROVIDERS_SCOPE, refreshAi } from './refresh-ai'
-import { ReplaceKeyDialog } from './replace-key-dialog'
 
 const NO_AGENTS: never[] = []
 const NO_PROVIDERS: AiProvider[] = []
@@ -43,7 +49,6 @@ export const ProvidersSettings = () => {
     enabled: !!window.electron,
   })
   const [dragged, setDragged] = useState<string[] | null>(null)
-  const [isAdding, setIsAdding] = useState(false)
   const opener = useRef<HTMLElement | null>(null)
   const list = useRef<HTMLDivElement>(null)
   const isAddAsked = useSearch({
@@ -51,11 +56,7 @@ export const ProvidersSettings = () => {
     select: ({ add }) => add === 'provider',
   })
   const navigate = useNavigate()
-  const [replacing, setReplacing] = useState<{
-    baseUrl: string | null
-    kind: KeyKind
-    model: string | null
-  } | null>(null)
+  const [editing, setEditing] = useState<Editing | null>(null)
   const reorder = useMutation({
     ...rpc.ReorderAiProviders.mutationOptions(),
     meta: { event: 'ai_providers_reordered' },
@@ -124,11 +125,9 @@ export const ProvidersSettings = () => {
   const unlisted = agents.filter(
     (agent) => !aiProviders.some(({ agentId }) => agentId === agent.id)
   )
-  const choices = providerChoices(aiProviders)
-  const canAdd = choices.length > 0
+  const choices = providerChoices(agents)
   const add = (event: MouseEvent<HTMLElement>) => {
     opener.current = event.currentTarget
-    setIsAdding(true)
   }
 
   return (
@@ -136,15 +135,19 @@ export const ProvidersSettings = () => {
       <SettingsGroup
         title="Your providers"
         action={
-          canAdd && (
-            <IconButton
-              icon={PlusSignIcon}
-              label="Add provider"
-              size="icon-xs"
-              variant="ghost-muted"
-              onClick={add}
-            />
-          )
+          <PopoverTrigger
+            handle={addProviderMenu}
+            id={ADD_PROVIDER_TRIGGER}
+            render={
+              <IconButton
+                icon={PlusSignIcon}
+                label="Add provider"
+                size="icon-xs"
+                variant="ghost-muted"
+              />
+            }
+            onClick={add}
+          />
         }
       >
         <Reorder.Group
@@ -164,17 +167,12 @@ export const ProvidersSettings = () => {
                     provider={provider}
                     isFirst={index === 0}
                     isLast={index === order.length - 1}
+                    isReordering={dragged !== null}
                     isLocal={agents.some(
                       (agent) => agent.id === provider.agentId
                     )}
                     onMove={(delta) => move(id, delta)}
-                    onReplace={(kind) =>
-                      setReplacing({
-                        baseUrl: provider.baseUrl,
-                        kind,
-                        model: provider.model,
-                      })
-                    }
+                    onEdit={(kind) => setEditing({ kind, provider })}
                     onDragEnd={() => {
                       if (dragged && dragged.join(',') !== ids.join(',')) {
                         reorder.mutate({ ids: dragged })
@@ -189,7 +187,6 @@ export const ProvidersSettings = () => {
         {unlisted.map((agent) => (
           <SettingsRow
             key={agent.id}
-            start={<span aria-hidden className="w-0.5 shrink-0" />}
             title={<span data-mask>{agent.name}</span>}
             description="On this computer, not in your list"
           >
@@ -210,23 +207,27 @@ export const ProvidersSettings = () => {
             />
           </SettingsRow>
         ))}
-        {canAdd && !hasOwnAiProvider(aiProviders) && (
+        {!hasOwnAiProvider(aiProviders) && (
           <SettingsRow
             title="Use your own AI"
             description="Add an API key, an OpenAI-compatible endpoint or a coding agent. The chat tries your providers from the top."
           >
-            <Button size="sm" variant="outline" onClick={add}>
+            <PopoverTrigger
+              handle={addProviderMenu}
+              render={<Button size="sm" variant="outline" />}
+              onClick={add}
+            >
               Add provider
-            </Button>
+            </PopoverTrigger>
           </SettingsRow>
         )}
       </SettingsGroup>
-      <ReplaceKeyDialog
-        replacing={replacing}
-        onClose={() => setReplacing(null)}
+      <EditAiProviderDialog
+        editing={editing}
+        onClose={() => setEditing(null)}
       />
-      <AddProviderDialog
-        open={isAdding || (isAddAsked && canAdd)}
+      <AddProviderMenu
+        defaultOpen={isAddAsked}
         choices={choices}
         finalFocus={() =>
           opener.current?.isConnected
@@ -234,7 +235,6 @@ export const ProvidersSettings = () => {
             : list.current?.querySelector<HTMLElement>('[role="switch"]')
         }
         onClose={() => {
-          setIsAdding(false)
           if (isAddAsked) {
             void navigate({
               replace: true,

@@ -1,9 +1,9 @@
 import type { Dialect } from '@tamery/shared/enums/connection-type'
 
+import { queryClient } from '~/core/api/query-client'
 import type { ConnectionResource } from '~/core/connection/sync'
 import { resourceColumnsQueryKey } from '~/core/queries/tables/columns'
 import { getQueryLanguage } from '~/core/runtime/language'
-import { queryClient } from '~/lib/query-client'
 
 export const refreshCatalog = (connectionResource: ConnectionResource) => {
   queryClient.removeQueries({

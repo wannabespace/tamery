@@ -2,8 +2,8 @@ import crypto from 'node:crypto'
 
 import { Cause, Effect, Redacted, Schema } from 'effect'
 
-import { safeEqual } from '~/lib/safe-equal'
 import { ApiConfig } from '~/platform/config'
+import { safeEqual } from '~/platform/safe-equal'
 
 import { Releases } from '../releases'
 

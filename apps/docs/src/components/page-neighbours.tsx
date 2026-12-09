@@ -7,7 +7,7 @@ import {
   ItemTitle,
 } from '@tamery/ui/components/item'
 
-import { nav } from '~/lib/nav'
+import { nav } from '~/content/nav'
 
 import { DocsLink } from './docs-link'
 

@@ -2,11 +2,11 @@ import { valueToText } from '@tamery/shared/format/value-text'
 import { SecureRandom } from 'effect/crypto'
 import { useSubscription } from 'seitu/react'
 
+import { posthog } from '~/core/analytics/posthog'
+import { history } from '~/core/auth/last-location'
 import { getCollections } from '~/core/collections'
 import { openTab } from '~/core/tabs/actions'
 import { tabPath } from '~/core/tabs/ids'
-import { history } from '~/lib/last-location'
-import { posthog } from '~/lib/posthog'
 
 import { getChatInstance } from './session/chat-instance'
 import { useStoredChat } from './session/use-stored-chat'

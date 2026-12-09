@@ -39,7 +39,8 @@ export const AddPresetStep = ({
         <DialogTitle>Add {preset.name}</DialogTitle>
         <DialogDescription>
           {preset.name} answers on your own plan, so it spends no AI credits. It
-          runs only on this computer, with your access to files and keys.
+          runs only on this computer, with your access to files and keys. Adding
+          starts it once to check that it works and is signed in.
         </DialogDescription>
       </DialogHeader>
       {error && (

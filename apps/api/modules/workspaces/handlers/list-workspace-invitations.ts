@@ -5,7 +5,7 @@ import { invitableRole } from '@tamery/shared/workspace'
 import { inArray } from 'drizzle-orm'
 import { Effect } from 'effect'
 
-import { auth } from '~/lib/auth'
+import { auth } from '~/auth/auth'
 import { Db } from '~/platform/db'
 import { authApi } from '~/rpc/auth-api'
 

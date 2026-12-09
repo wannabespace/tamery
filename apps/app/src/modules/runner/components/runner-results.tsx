@@ -31,7 +31,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@tamery/ui/components/tooltip'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import { useQuery } from '@tanstack/react-query'
 import { useDeferredValue, useState } from 'react'
 
@@ -51,10 +51,10 @@ import { ResultsTable } from '~/core/table/results-table'
 import { TableError } from '~/core/table/table-error'
 import { plural } from '~/utils/plural'
 
-import { useRunnerActions } from '../lib/actions'
-import type { FailedRunnerResult, RunnerResult } from '../lib/run'
-import { runnerResultsOptions } from '../lib/run'
-import { useRunnerTab } from '../lib/store'
+import { useRunnerActions } from '../actions'
+import type { FailedRunnerResult, RunnerResult } from '../run'
+import { runnerResultsOptions } from '../run'
+import { useRunnerTab } from '../store'
 
 const running = (
   <div className="flex h-full flex-col items-center justify-center gap-2">

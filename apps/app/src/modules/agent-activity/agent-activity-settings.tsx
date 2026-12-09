@@ -22,12 +22,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@tamery/ui/components/select'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 
-import { posthog } from '~/lib/posthog'
-import { queryClient } from '~/lib/query-client'
+import { posthog } from '~/core/analytics/posthog'
+import { queryClient } from '~/core/api/query-client'
 
 import { ActivityRow } from './activity-row'
 import { agentActivityQuery, useAgentActivity } from './agent-activity-query'
@@ -101,11 +101,13 @@ export const AgentActivitySettings = () => {
         Tamery AI, kept on this device. The rows they read are never stored.
       </p>
       {calls.length === 0 ? (
-        <IconEmpty
-          icon={Activity01Icon}
-          title="No agent activity yet"
-          description="Calls show up here when an agent reads or changes a connection."
-        />
+        <SettingsGroup>
+          <IconEmpty
+            icon={Activity01Icon}
+            title="No agent activity yet"
+            description="Calls show up here when an agent reads or changes a connection."
+          />
+        </SettingsGroup>
       ) : (
         <SettingsGroup
           title={`${shown.length} of ${calls.length} calls`}

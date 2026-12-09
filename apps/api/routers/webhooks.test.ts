@@ -4,11 +4,11 @@ import { createHmac } from 'node:crypto'
 import { Effect, Layer, ManagedRuntime, Redacted } from 'effect'
 import { Stripe } from 'stripe'
 
-import { Emails } from '~/lib/resend'
 import { Credits, Subscriptions } from '~/modules/billing'
 import { Releases } from '~/modules/release-announcement'
 import { ApiConfig } from '~/platform/config'
 import { Db } from '~/platform/db'
+import { Emails } from '~/platform/emails'
 import { GitHub } from '~/platform/github'
 import { Stripe as StripeService } from '~/platform/stripe'
 

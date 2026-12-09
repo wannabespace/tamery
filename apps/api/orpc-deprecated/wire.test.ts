@@ -20,7 +20,7 @@ import { RateLimiter } from 'effect/persistence'
 import { RpcSchema } from 'effect/rpc'
 import { Hono } from 'hono'
 
-import { SessionActivity } from '~/lib/session-activity'
+import { SessionActivity } from '~/auth/session-activity'
 import { AiProviders, Credits, Subscriptions } from '~/modules/billing'
 import type { AnyRoute } from '~/orpc-deprecated/router'
 import { ApiConfig } from '~/platform/config'
@@ -75,7 +75,7 @@ let seen: {
   rateLimits: string[]
 } = { handled: [], paidSlots: [], rateLimits: [] }
 
-mock.module('~/lib/auth', () => ({
+mock.module('~/auth/auth', () => ({
   auth: {
     api: {
       getSession: ({ headers }: { headers: Headers }) => {

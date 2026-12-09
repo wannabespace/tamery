@@ -3,7 +3,7 @@ import { HugeiconsIcon } from '@hugeicons/react'
 import type { ChatDataParts } from '@tamery/ai/tools'
 import { Button } from '@tamery/ui/components/button'
 
-import { posthog } from '~/lib/posthog'
+import { posthog } from '~/core/analytics/posthog'
 
 import { openChat } from '../open-chat'
 import { useStoredChat } from '../session/use-stored-chat'

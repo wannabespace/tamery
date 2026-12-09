@@ -12,7 +12,7 @@ import {
 
 import { useObjectNames } from '~/core/catalog/names'
 
-import { useTableColumnsContext } from '../../../lib/columns'
+import { useTableColumnsContext } from '../../../columns'
 
 export const FiltersColumnSelector = ({
   onSelect,

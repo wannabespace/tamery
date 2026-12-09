@@ -1,5 +1,5 @@
 import { MeshGradient } from '@paper-design/shaders-react'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import { useSubscription } from 'seitu/react'
 import { createMediaQuery } from 'seitu/web'
 

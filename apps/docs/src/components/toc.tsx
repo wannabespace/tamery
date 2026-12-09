@@ -6,7 +6,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@tamery/ui/components/popover'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import { TOCItem, useActiveAnchor } from 'fumadocs-core/toc'
 import type { TOCItemType } from 'fumadocs-core/toc'
 import { useState } from 'react'

@@ -1,4 +1,4 @@
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import type { ComponentProps, MouseEvent as ReactMouseEvent } from 'react'
 import { useState } from 'react'
 

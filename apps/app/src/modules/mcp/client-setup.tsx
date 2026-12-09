@@ -12,9 +12,9 @@ import {
   TabsList,
   TabsTrigger,
 } from '@tamery/ui/components/tabs'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 
-import { posthog } from '~/lib/posthog'
+import { posthog } from '~/core/analytics/posthog'
 
 import type { McpEndpoint } from './clients'
 import { maskedToken, MCP_CLIENTS } from './clients'

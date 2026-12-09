@@ -16,7 +16,8 @@ import { Form, useAppForm } from '@tamery/ui/components/tanstack-form'
 import { useMutation } from '@tanstack/react-query'
 import { z } from 'zod'
 
-import { rpc } from '~/lib/rpc'
+import { rpc } from '~/core/api/rpc'
+import type { AiProvider } from '~/core/user/ai-providers'
 
 import { refreshAi } from './refresh-ai'
 
@@ -29,49 +30,79 @@ const schemas = {
     baseUrl: filled('Enter the base URL.'),
     key: z.string(),
     model: filled('Enter the model.'),
+    name: z.string(),
+  }),
+  edit: z.object({
+    baseUrl: z.string(),
+    key: z.string(),
+    model: z.string(),
+    name: z.string(),
   }),
   key: z.object({
     baseUrl: z.string(),
     key: filled('Paste the key.'),
     model: z.string(),
+    name: z.string(),
   }),
 }
 
 export const AiKeyForm = ({
-  baseUrl = null,
   kind,
-  model = null,
   onSaved,
-  replaces,
+  provider = null,
 }: {
-  baseUrl?: string | null
   kind: KeyKind
-  model?: string | null
   onSaved: () => void
-  replaces: boolean
+  provider?: AiProvider | null
 }) => {
   const isEndpoint = kind === 'endpoint'
-  const name = isEndpoint ? CUSTOM_ENDPOINT : AI_KEY_PROVIDERS[kind]
-  const { error, isPending, mutate } = useMutation({
+  const defaultName = isEndpoint ? CUSTOM_ENDPOINT : AI_KEY_PROVIDERS[kind]
+  const event = { properties: { kind }, silent: true }
+  const add = useMutation({
     ...rpc.AddAiProvider.mutationOptions(),
-    meta: { event: 'ai_provider_added', properties: { kind }, silent: true },
+    meta: { event: 'ai_provider_added', ...event },
     onSuccess: refreshAi,
   })
-  const schema = isEndpoint ? schemas.endpoint : schemas.key
+  const update = useMutation({
+    ...rpc.UpdateAiProvider.mutationOptions(),
+    meta: { event: 'ai_provider_updated', ...event },
+    onSuccess: refreshAi,
+  })
+  const { error, isPending } = provider ? update : add
+  const keySchema = provider ? schemas.edit : schemas.key
+  const schema = isEndpoint ? schemas.endpoint : keySchema
+  const opening = {
+    baseUrl: provider?.baseUrl ?? '',
+    key: '',
+    model: provider?.model ?? '',
+    name: provider?.name ?? defaultName,
+  }
   const form = useAppForm({
-    defaultValues: { baseUrl: baseUrl ?? '', key: '', model: model ?? '' },
-    onSubmit: ({ value }) =>
-      mutate(
+    defaultValues: opening,
+    onSubmit: ({ value }) => {
+      const typed = value.name.trim()
+      const name = typed === defaultName ? null : typed || null
+      const key = value.key.trim() || null
+      if (provider) {
+        update.mutate(
+          {
+            baseUrl: isEndpoint ? value.baseUrl : null,
+            id: provider.id,
+            key,
+            model: isEndpoint ? value.model : null,
+            name,
+          },
+          { onSuccess: onSaved }
+        )
+        return
+      }
+      add.mutate(
         isEndpoint
-          ? {
-              baseUrl: value.baseUrl,
-              key: value.key.trim() || null,
-              kind,
-              model: value.model,
-            }
-          : { key: value.key, kind },
+          ? { baseUrl: value.baseUrl, key, kind, model: value.model, name }
+          : { key: value.key, kind, name },
         { onSuccess: onSaved }
-      ),
+      )
+    },
     validators: { onChange: schema, onMount: schema },
   })
 
@@ -79,16 +110,37 @@ export const AiKeyForm = ({
     <Form form={form}>
       <DialogHeader>
         <DialogTitle>
-          {replaces ? `Replace ${name} key` : `Add ${name}`}
+          {provider ? (
+            <>
+              Edit{' '}
+              <span data-mask={provider.name ? true : undefined}>
+                {provider.name ?? defaultName}
+              </span>
+            </>
+          ) : (
+            `Add ${defaultName}`
+          )}
         </DialogTitle>
         <DialogDescription>
           {isEndpoint
-            ? 'Any OpenAI-compatible API at a public HTTPS address. It answers when Auto is picked, and gets one short request now to check it.'
-            : `${name} gets one short request to check the key, billed to it.`}{' '}
+            ? 'Any OpenAI-compatible API at a public HTTPS address. It answers when Auto is picked, and gets one short request to check it.'
+            : `${defaultName} gets one short request to check the key, billed to it.`}{' '}
           The key is stored encrypted and never shown again.
         </DialogDescription>
       </DialogHeader>
       <div className="flex flex-col gap-4">
+        <form.AppField name="name">
+          {(field) => (
+            <field.Field>
+              <field.Label>Name</field.Label>
+              <field.Input
+                data-mask
+                autoComplete="off"
+                placeholder={defaultName}
+              />
+            </field.Field>
+          )}
+        </form.AppField>
         {isEndpoint && (
           <>
             <form.AppField name="baseUrl">
@@ -123,13 +175,14 @@ export const AiKeyForm = ({
         <form.AppField name="key">
           {(field) => (
             <field.Field>
-              <field.Label>
-                {isEndpoint ? 'API key (optional)' : 'API key'}
-              </field.Label>
+              <field.Label>API key</field.Label>
               <field.PasswordInput
-                autoFocus={!isEndpoint}
+                autoFocus={!isEndpoint && !provider}
                 autoComplete="off"
                 data-mask
+                placeholder={
+                  provider ? 'Leave empty to keep the saved key' : undefined
+                }
               />
             </field.Field>
           )}
@@ -147,11 +200,23 @@ export const AiKeyForm = ({
         <DialogClose render={<Button type="button" variant="outline" />}>
           Cancel
         </DialogClose>
-        <Button type="submit" disabled={isPending}>
-          <LoadingContent loading={isPending}>
-            {replaces ? 'Replace' : 'Add'}
-          </LoadingContent>
-        </Button>
+        <form.Subscribe
+          selector={({ values }) =>
+            !provider ||
+            values.key.trim() !== '' ||
+            values.name.trim() !== opening.name ||
+            values.baseUrl.trim() !== opening.baseUrl ||
+            values.model.trim() !== opening.model
+          }
+        >
+          {(changed) => (
+            <Button type="submit" disabled={isPending || !changed}>
+              <LoadingContent loading={isPending}>
+                {provider ? 'Save' : 'Add'}
+              </LoadingContent>
+            </Button>
+          )}
+        </form.Subscribe>
       </DialogFooter>
     </Form>
   )

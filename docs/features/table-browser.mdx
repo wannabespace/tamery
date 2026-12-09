@@ -1,81 +1,61 @@
 ---
 title: 'Table browser'
-description: 'Filter, sort and edit rows without writing SQL. Edits stay drafts until you save them.'
+description: 'Filter, sort and edit rows without writing SQL.'
 keywords: ['data grid', 'datagrid', 'spreadsheet view']
 ---
 
-Open a connection and pick a table in the Navigator. A single click previews it in a reusable tab. Double-click to keep the tab open.
+Open a connection and pick a table in the Navigator. A single click previews it in a reusable tab; double-click to keep the tab.
 
 ## Find the rows you need
 
-Type in the filter field to pick a column, an operator, and a value. Values are suggested as you go. On a foreign key column you can also filter by the related table's columns, like orders whose customer lives in Berlin.
+- **Filter**: type in the filter field to pick a column, operator and value. On a foreign key you can filter by the related table's columns too. Switch a filter off to keep it without applying it.
+- **JSON**: pick **Filter inside payload** and step through the keys, or type a path like `payload.items.2.sku`. The value compares as text.
+- **SQL condition**: pick **Write a SQL condition**, like `price * quantity > 1000`. Write values literally; placeholders like `$1` are refused. A table with a SQL filter can't be shared with its filters. Not on MongoDB.
+- **Filter by Value**: right-click a cell. On a null cell it adds `IS NULL`.
+- **Ask AI**: type “unpaid orders from last week” and pick **Ask AI**. It replaces your filters and may set a sort, so check what it built. Free accounts get 20 a week, [Pro](/account/plans) has no weekly quota, and everyone gets up to 100 an hour.
 
-To filter inside a JSON column, pick **Filter inside payload** and step through its keys one level at a time, like `customer`, then `city`. The keys come from the rows on screen. For one the list does not show, type the path with dots, like `payload.items.2.sku`. The value there is compared as text. In MongoDB this works on any nested field.
+Click a column header to sort ascending, again for descending, a third time to stop. Shift-click to add another sort.
 
-When the operators are not enough, pick **Write a SQL condition** and type it, like `price * quantity > 1000`. Tamery adds it as written to the query's `WHERE`, so write values themselves: a placeholder such as `$1` or `?` is refused, since the database would read it as one of the query's own values. Click the chip's value to edit it. A table with a SQL filter cannot be shared with its filters. MongoDB has no SQL filter.
+A related cell has a small arrow: click it to peek at the linked record or the rows pointing back. **Open in Table** opens them in a tab.
 
-Faster still: right-click a cell and choose **Filter by Value**. On a null cell it adds an `IS NULL` filter.
+On large tables the row count may be an estimate (`~1.2M`); click it for the exact number.
 
-Or describe it. Type “unpaid orders from last week” and pick **Ask AI**. It replaces your filters and may set a sort too, so glance at what it built. A filter it builds with several values, like `email ilike a%, g%` for "starts with a or g", matches any of them; for **Not equal** and **Not like**, none of them. If you change the filters or sort while it works, its answer is dropped. Free accounts get 20 of these a week, and at zero **Ask AI** offers [Pro](/account/plans), which has no weekly quota. Everyone can ask up to 100 an hour.
-
-You can switch a filter off without deleting it.
-
-Click a column header to sort ascending, again for descending, a third time to stop. Shift-click another header to sort by it as well.
-
-A related cell has a small arrow. Click it to peek at the record it points to, or at the rows that point back. **Open in Table** opens those rows in their own tab.
-
-The row count may be a rounded estimate on large tables (`~1.2M`). Click it to get the exact number, shown in full.
-
-Filters, sorting, and the column layout are remembered per table on this device.
-
-A table you open again after more than five minutes reloads its rows and count. **Refresh** reloads them any time.
+Filters, sorting and column layout are remembered per table on this device. A table reopened after five minutes reloads; **Refresh** reloads any time.
 
 ## Edit rows
 
-1. Double-click a cell, press **Enter**, or just start typing.
+1. Double-click a cell, press **Enter**, or start typing.
 2. Change the value and press **Enter**. The edit becomes a draft.
-3. Click **Save** to write your drafts to the database. **Review** shows them first.
+3. Click **Save** to write drafts to the database. **Review** shows them first.
 
-To throw drafts away, open **Review** and choose **Discard all**, or right-click a cell and choose **Discard Change**. **Cmd+Z** (**Ctrl+Z**) undoes the last change and **Cmd+Shift+Z** (**Ctrl+Shift+Z**) brings it back.
+Discard drafts with **Review → Discard all** or a cell's **Discard Change**. **Cmd+Z** (**Ctrl+Z**) undoes and **Cmd+Shift+Z** (**Ctrl+Shift+Z**) redoes. Changing filters or sorting clears drafted edits, so save first; undo brings them back.
 
-Use the toolbar's **+ → Add row** for a new row, or right-click a cell and choose **Duplicate Row**. To drop a new row before saving, click **Discard row** where its checkbox would be.
+- **Add a row**: **+ → Add row**, or right-click and **Duplicate Row**. **Discard row** drops an unsaved one.
+- **Delete rows**: tick checkboxes and click **Delete**, or right-click **Delete Row**. Tamery asks first.
+- **Paste** a block from a spreadsheet, or copy cells into one.
+- **Cmd+Enter** (**Ctrl+Enter**) writes one edited value into every selected cell.
+- **Fill Down** copies the top value down; **Set Null** sets `NULL`.
+- **JSON** cells, including PostgreSQL `json[]` and `jsonb[]`, open in a JSON editor; **Apply** makes the draft.
 
-To delete saved rows, tick their checkboxes and click **Delete**, or right-click a cell and choose **Delete Row** for just that one. Tamery asks before anything goes.
-
-- Paste a block from a spreadsheet, or copy cells back into one.
-- Select several cells, edit one, and press **Cmd+Enter** (**Ctrl+Enter**) to write that value into all of them.
-- **Fill Down** copies the top value of a selection into the cells below it.
-- **Set Null** clears a value to `NULL`.
-- JSON cells open in a JSON editor, PostgreSQL `json[]` and `jsonb[]` arrays included, where **Enter** starts a new line and **Apply** makes the draft. A `json[]` with a `NULL` element or more than one dimension opens as PostgreSQL array text instead.
-
-Without a primary key, Tamery finds a row by a unique key with no nullable columns, or else by its values. On MySQL and MariaDB that lookup leaves out FLOAT and JSON columns, whose values never compare equal to what the table shows, and Distinct Values is not offered for them. When an edit or delete would reach more rows than you picked, it tells you how many first, and when no row has those values anymore, it blocks the delete instead of reporting one. If Tamery cannot count those rows, it blocks the delete and shows the error. Open the dialog again to count once more. Adding rows still needs a primary key, and generated columns are read-only.
-
-Changing filters or sorting clears drafted cell edits, so save them first. If you forget, undo brings them back. New rows you have not saved yet stay.
+Without a primary key, Tamery finds rows by a non-nullable unique key or by their values, and warns when an edit or delete would reach more rows than you picked. Adding rows needs a primary key. Generated columns are read-only.
 
 ## Choose how data looks
 
-**Cmd+Shift+E** (**Ctrl+Shift+E**) switches to the documents view, where each row is a card with expandable JSON. Press it again for the grid.
-
-In the grid, drag column edges to resize and headers to reorder. The column menu hides or pins a column and resets widths or order.
-
-**Distinct Values** in the column menu shows the most common values with their counts, plus the minimum and maximum. Click a value to filter by it.
-
-A foreign key column shows a readable name from the related table in gray after each ID, so you know who customer `42` is without opening another tab. Tamery picks a column like `name` or `email` on its own. **Show Labels** in the column menu picks another one or turns it off.
-
-A time stored with a different time zone than yours shows the stored value, then your local time.
-
-Press **Space** on a cell to peek at its full value.
+- **Cmd+Shift+E** (**Ctrl+Shift+E**) toggles the documents view, with each row as a JSON card.
+- Drag column edges to resize and headers to reorder. The column menu hides, pins and resets columns.
+- **Distinct Values** in the column menu shows the most common values, minimum and maximum; click one to filter.
+- Foreign key columns show a readable label from the related table, like a name. **Show Labels** in the column menu changes or turns it off.
+- A time in another time zone shows the stored value, then your local time.
+- **Space** on a cell shows its full value.
 
 ## Change the structure
 
-Use **+** in the toolbar or the header to add a column. Right-click a column to edit it, or a table in the Navigator to rename or drop it. See [Navigator and tabs](/features/navigator) for creating tables, views, and schemas.
-
-What you can change depends on the database engine. For changes across several tables, use the [schema visualizer](/features/schema-visualizer).
+Use **+** in the toolbar or header to add a column. Right-click a column to edit it, or a table in the Navigator to rename or drop it. See [Navigator and tabs](/features/navigator) for new tables, views and schemas, and the [schema visualizer](/features/schema-visualizer) for changes across tables. What you can change depends on the engine.
 
 ## Generate test data
 
-Choose **⋯ → Seed data**, check the generator Tamery picked for each column, choose how many rows you want, and insert. This writes real rows to your database, so point it at the right one.
+Choose **⋯ → Seed data**, check each column's generator, choose a row count and insert. This writes real rows, so check the connection.
 
-One run inserts up to 10,000 rows. Free accounts get 10 runs on each device. [Pro](/account/plans) removes the limit.
+One run inserts up to 10,000 rows. Free accounts get 10 runs per device; [Pro](/account/plans) removes the limit.
 
 To get rows out of a table, see [Export and code](/features/export).

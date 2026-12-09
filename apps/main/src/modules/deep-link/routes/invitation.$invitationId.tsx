@@ -8,7 +8,7 @@ import {
 } from '@tanstack/react-query'
 import { createFileRoute, getRouteApi, redirect } from '@tanstack/react-router'
 
-import { callApi } from '~/lib/runtime'
+import { callApi } from '~/core/runtime'
 
 import { OpenStatus } from '../open-status'
 

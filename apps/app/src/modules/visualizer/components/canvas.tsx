@@ -29,9 +29,9 @@ import {
 import type { CSSProperties } from 'react'
 import { useEffect, useState } from 'react'
 
-import { useDiagram } from '../lib/context'
-import { fitViewOptions } from '../lib/layout'
-import type { Positions } from '../lib/positions'
+import { useDiagram } from '../context'
+import { fitViewOptions } from '../layout'
+import type { Positions } from '../positions'
 import { relationEdge, tableNode } from './elements'
 import type { RelationEdge } from './relation-edge'
 import { RelationEdgeView } from './relation-edge'

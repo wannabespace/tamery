@@ -1,6 +1,6 @@
 import { Tick02Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import type { ReactNode } from 'react'
 
 import { pageCardClass } from '~/utils/card'

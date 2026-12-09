@@ -8,12 +8,14 @@ import {
   AlertTitle,
 } from '@tamery/ui/components/alert'
 import { Button } from '@tamery/ui/components/button'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import { focusManager, useQuery } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 
 import { Link } from '~/components/link'
+import { posthog } from '~/core/analytics/posthog'
+import { queryClient } from '~/core/api/query-client'
 import {
   getProviderName,
   getStatusText,
@@ -27,8 +29,6 @@ import {
   useAiProviders,
 } from '~/core/user/ai-providers'
 import { subscriptionsQueryOptions } from '~/core/user/use-subscription'
-import { posthog } from '~/lib/posthog'
-import { queryClient } from '~/lib/query-client'
 
 import { useLocalAgentIds } from '../agent/agents'
 
@@ -38,7 +38,7 @@ const BLOCKS = {
     description: window.electron
       ? 'Subscribe to Pro to chat with Tamery’s AI, or add your own AI provider: an API key, an OpenAI-compatible endpoint or a coding agent.'
       : 'Subscribe to Pro to chat with Tamery’s AI, or add your own AI provider: an API key or an OpenAI-compatible endpoint.',
-    section: 'account',
+    section: 'billing',
     title: 'Choose how the chat answers',
   },
   off: {
@@ -52,7 +52,7 @@ const BLOCKS = {
     buy: 'Add credits',
     description:
       'You’ve used this month’s included AI budget and your credits. Add credits, or add your own AI provider to keep going.',
-    section: 'ai',
+    section: 'billing',
     title: 'This month’s AI budget is used',
   },
 } as const
@@ -212,7 +212,7 @@ const ChatProvidersFailing = ({ providers }: { providers: AiProvider[] }) => (
       <AlertDescription>
         {providers.map((provider) => (
           <span key={provider.id} className="block">
-            <span data-mask={provider.kind === 'agent' ? true : undefined}>
+            <span data-mask={provider.name ? true : undefined}>
               {getProviderName(provider)}
             </span>
             : {getStatusText(provider)}

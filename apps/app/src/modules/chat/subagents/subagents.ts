@@ -5,9 +5,9 @@ import type { ChatTools } from '@tamery/ai/tools'
 import { Deferred, Effect, Exit } from 'effect'
 import { SecureRandom } from 'effect/crypto'
 
-import { ApiClient } from '~/lib/api'
-import { posthog } from '~/lib/posthog'
-import { runtime } from '~/lib/runtime'
+import { posthog } from '~/core/analytics/posthog'
+import { ApiClient } from '~/core/api/api'
+import { runtime } from '~/core/runtime/runtime'
 
 import { getTurnEnd } from '../chat-links/chat-status'
 import { getChatInstance, onChatFinish } from '../session/chat-instance'

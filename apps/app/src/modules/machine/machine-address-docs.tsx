@@ -1,4 +1,4 @@
-import { posthog } from '~/lib/posthog'
+import { posthog } from '~/core/analytics/posthog'
 
 export const MachineAddressDocs = () => (
   <a

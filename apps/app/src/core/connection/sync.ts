@@ -1,30 +1,24 @@
-import { connectionSecrets } from '@tamery/connection/secrets'
 import type {
-  ConnectionType,
-  Provider,
-} from '@tamery/shared/enums/connection-type'
+  Connection as ConnectionRow,
+  ConnectionResource as ConnectionResourceRow,
+} from '@tamery/api-contract/connections/schemas'
+import { connectionSecrets } from '@tamery/connection/secrets'
 import { SyncType } from '@tamery/shared/enums/sync-type'
 import { persistedCollectionOptions } from '@tanstack/browser-db-sqlite-persistence'
 import { createCollection } from '@tanstack/react-db'
 import { Effect, Redacted, Stream } from 'effect'
 
-import { ApiClient } from '~/lib/api'
-import { persistence } from '~/lib/database'
-import type { BaseTable } from '~/lib/sync'
-import { PERSISTED_SCHEMA_VERSION, syncCollectionOptions } from '~/lib/sync'
+import { ApiClient } from '~/core/api/api'
+import { persistence } from '~/core/storage/database'
+import type { SyncedRow } from '~/core/storage/sync'
+import {
+  PERSISTED_SCHEMA_VERSION,
+  syncCollectionOptions,
+} from '~/core/storage/sync'
 
 import type { ConnectionStringsCollection } from './connection-strings'
 
-export interface Connection extends BaseTable {
-  type: ConnectionType
-  workspaceId: string
-  name: string
-  label: string | null
-  color: string | null
-  isPasswordExists: boolean
-  provider: Provider | null
-  syncType: SyncType
-}
+export type Connection = SyncedRow<typeof ConnectionRow>
 
 const prepareConnectionToCloud = Effect.fn(function* prepareConnectionToCloud(
   collection: ConnectionStringsCollection,
@@ -44,10 +38,7 @@ const prepareConnectionToCloud = Effect.fn(function* prepareConnectionToCloud(
   }
 })
 
-export interface ConnectionResource extends BaseTable {
-  connectionId: string
-  name: string | null
-}
+export type ConnectionResource = SyncedRow<typeof ConnectionResourceRow>
 
 export const createConnectionsCollection = (
   strings: ConnectionStringsCollection

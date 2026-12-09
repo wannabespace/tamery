@@ -71,13 +71,15 @@ export const ToolCallId = limited(200)
 
 export const ChatRow = Schema.Struct({
   ...RowFields,
-  compactAt: Schema.NullOr(Schema.Number),
+  compactPercent: Schema.NullOr(Schema.Number),
   compaction: Schema.NullOr(
     Schema.Struct({ summary: Schema.String, throughMessageId: Schema.String })
   ),
   connectionResourceId: Schema.String,
+  lastMessageAt: Schema.NullOr(Schema.Date),
   parentChatId: Schema.NullOr(Schema.String),
   pinnedAt: Schema.NullOr(Schema.Date),
+  status: Schema.NullOr(Schema.Literal('waiting')),
   title: Schema.NullOr(Schema.String),
 })
 

@@ -15,7 +15,7 @@ import {
 } from '@tamery/ui/components/dialog'
 import { InputGroup, InputGroupAddon } from '@tamery/ui/components/input-group'
 import { Kbd } from '@tamery/ui/components/kbd'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import { Command as CommandPrimitive } from 'cmdk'
 import * as React from 'react'
 

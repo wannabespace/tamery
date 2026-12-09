@@ -9,8 +9,11 @@ import { z } from 'zod'
 
 import { StatusPage } from '~/components/status-page'
 import { TopBar } from '~/components/top-bar'
-import { SHARE_LOCKED } from '~/lib/share'
-import { shareInfoQueryOptions, shareRowsQueryOptions } from '~/lib/share-rows'
+import { SHARE_LOCKED } from '~/share/share'
+import {
+  shareInfoQueryOptions,
+  shareRowsQueryOptions,
+} from '~/share/share-rows'
 
 import { PasswordForm } from './-components/password-form'
 import { ShareTable } from './-components/share-table'

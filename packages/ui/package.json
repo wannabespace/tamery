@@ -4,7 +4,7 @@
   "type": "module",
   "exports": {
     "./globals.css": "./src/styles/globals.css",
-    "./lib/*": "./src/lib/*.ts",
+    "./utils/*": "./src/utils/*.ts",
     "./components/*.utils": "./src/components/*.utils.ts",
     "./components/brand/*.utils": "./src/components/brand/*.utils.ts",
     "./components/*.variants": "./src/components/*.variants.ts",

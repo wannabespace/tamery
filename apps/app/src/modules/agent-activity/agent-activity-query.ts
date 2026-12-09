@@ -1,7 +1,7 @@
 import { queryOptions, useQuery } from '@tanstack/react-query'
 import { useEffect } from 'react'
 
-import { queryClient } from '~/lib/query-client'
+import { queryClient } from '~/core/api/query-client'
 
 export const agentActivityQuery = queryOptions({
   queryFn: () => window.electron?.agentActivity.list(),

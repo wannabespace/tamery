@@ -1,5 +1,9 @@
 import type { AppUIMessage } from '@tamery/ai/message'
-import { getCompactAt, MIN_COMPACT_AT } from '@tamery/ai/models/settings'
+import {
+  getCompactAt,
+  MAX_COMPACT_PERCENT,
+  MIN_COMPACT_PERCENT,
+} from '@tamery/ai/models/settings'
 import { Button } from '@tamery/ui/components/button'
 import {
   Field,
@@ -15,8 +19,8 @@ import {
 import { Progress } from '@tamery/ui/components/progress'
 import { Spinner } from '@tamery/ui/components/spinner'
 
+import { authClient } from '~/core/auth/auth'
 import { CompactAtField } from '~/core/settings/compact-at-field'
-import { authClient } from '~/lib/auth'
 
 import { chatActions } from '../list/chat-actions'
 import { ChatCost } from './chat-cost'
@@ -29,29 +33,28 @@ const formatTokens = (tokens: number) =>
 
 export const ContextMeter = ({
   chatId,
-  compactAt,
+  compactPercent,
   isCompacting,
   isWorking,
   messages,
   onCompact,
 }: {
   chatId: string
-  compactAt: number | null
+  compactPercent: number | null
   isCompacting: boolean
   isWorking: boolean
   messages: AppUIMessage[]
   onCompact: () => void
 }) => {
-  const userCompactAt = authClient.useSession().data?.user.chatCompactAt ?? null
+  const userPercent =
+    authClient.useSession().data?.user.chatCompactPercent ?? null
   const answer = messages.findLast(
     (message) => message.role === 'assistant' && message.metadata?.contextWindow
   )
   const { context = 0, contextWindow } = answer?.metadata ?? {}
-  const limit = contextWindow && getCompactAt(contextWindow, null)
   const threshold =
-    contextWindow && getCompactAt(contextWindow, compactAt ?? userCompactAt)
+    contextWindow && getCompactAt(contextWindow, compactPercent ?? userPercent)
   const share = threshold ? Math.min(context / threshold, 1) : 0
-  const fallback = contextWindow && getCompactAt(contextWindow, userCompactAt)
 
   return (
     <Popover>
@@ -85,18 +88,12 @@ export const ContextMeter = ({
           <Field>
             <FieldLabel>Compact at</FieldLabel>
             <CompactAtField
-              context={contextWindow}
-              max={limit}
-              defaultValue={compactAt}
-              placeholder={
-                fallback ? `Default, ${formatTokens(fallback)}` : 'Default'
-              }
-              onCommit={(value) => chatActions.setCompactAt(chatId, value)}
+              defaultValue={compactPercent}
+              placeholder={`Default, ${userPercent ?? MAX_COMPACT_PERCENT}`}
+              onCommit={(value) => chatActions.setCompactPercent(chatId, value)}
             />
             <FieldDescription>
-              Tokens, from {formatTokens(MIN_COMPACT_AT)} up to{' '}
-              {limit ? formatTokens(limit) : '80% of the model’s window'}. Type
-              60k or 60%. Empty follows your default.
+              {`${MIN_COMPACT_PERCENT}% to ${MAX_COMPACT_PERCENT}% of the model’s window. Empty follows your default.`}
             </FieldDescription>
           </Field>
           <ChatCost chatId={chatId} />

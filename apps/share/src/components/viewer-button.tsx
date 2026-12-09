@@ -2,8 +2,8 @@ import { Button } from '@tamery/ui/components/button'
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { Link, useLocation } from '@tanstack/react-router'
 
-import { viewerQueryOptions } from '~/lib/account'
-import { posthog } from '~/lib/posthog'
+import { viewerQueryOptions } from '~/account/account'
+import { posthog } from '~/posthog'
 
 export const ViewerButton = () => {
   const { data: viewer } = useSuspenseQuery(viewerQueryOptions)

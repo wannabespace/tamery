@@ -5,10 +5,10 @@ import { Form, useAppForm } from '@tamery/ui/components/tanstack-form'
 import { useMutation } from '@tanstack/react-query'
 import { z } from 'zod'
 
-import { authClient } from '~/lib/auth'
+import { authClient } from '~/core/auth'
 import { handleError } from '~/utils/error'
 
-import { useFinishSignIn } from '../-lib/sign-in'
+import { useFinishSignIn } from '../-utils/sign-in'
 
 const nameSchema = z.object({
   name: z.string().regex(/\S/u, { error: 'Name is required' }),

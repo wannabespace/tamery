@@ -5,14 +5,11 @@ import { IconButton } from '@tamery/ui/components/custom/icon-button'
 import { InlineCode } from '@tamery/ui/components/custom/inline-code'
 import { FieldGroup } from '@tamery/ui/components/field'
 
+import { posthog } from '~/core/analytics/posthog'
 import { useMachineRouteById } from '~/core/runtime/machine/pairing'
-import { posthog } from '~/lib/posthog'
 
-import type {
-  ConnectionForm,
-  ConnectionFormValues,
-} from '../lib/connection-form'
-import { getEngineFields, getFileType } from '../lib/engine-fields'
+import type { ConnectionForm, ConnectionFormValues } from '../connection-form'
+import { getEngineFields, getFileType } from '../engine-fields'
 import { EngineField } from './engine-field'
 import { Footnote } from './footnote'
 import { TextRow } from './text-row'

@@ -19,6 +19,7 @@ import { useEffect } from 'react'
 import { useSubscription } from 'seitu/react'
 import { toast } from 'sonner'
 
+import { ROUTE_PENDING_MS } from '~/components/route-pending'
 import { getDefaultSchema } from '~/core/catalog/capabilities'
 import {
   prefetchConnectionResourceCore,
@@ -32,10 +33,10 @@ import {
 import { useConnectionContext } from '~/core/connection/route'
 import { useShortcut, useShortcuts } from '~/core/keyboard/use-shortcuts'
 import { useMachineRoute } from '~/core/runtime/machine/pairing'
+import type { Panel } from '~/core/shell/panels'
+import { panelSize, useShellLayout } from '~/core/shell/panels'
 import { workspaceSelection } from '~/core/workspace/utils'
 import { useGoBack } from '~/hooks/use-go-back'
-import type { Panel } from '~/lib/panels'
-import { panelSize, useShellLayout } from '~/lib/panels'
 import { MachineNotPaired } from '~/modules/machine/machine-not-paired'
 import { useEscapeToNavigator } from '~/modules/navigator/keyboard'
 import { showNavigatorSection } from '~/modules/navigator/navigator-header'
@@ -48,6 +49,7 @@ import { TabBar } from '~/modules/tab-bar/tab-bar'
 import { resourcePanelClassName } from '~/shell'
 
 import { ConnectionError } from './-components/connection-error'
+import { ConnectionSkeleton } from './-components/connection-skeleton'
 import { UnlockForm } from './-components/unlock-form'
 
 const REGION_MOTION = {
@@ -204,6 +206,8 @@ const ResourcePage = () => {
 export const Route = createFileRoute('/_protected/connection/$resourceId')({
   component: ResourcePage,
   errorComponent: ConnectionError,
+  pendingComponent: ConnectionSkeleton,
+  pendingMs: ROUTE_PENDING_MS,
   beforeLoad: async ({ context, params }) => {
     const {
       connectionsCollection,
@@ -259,8 +263,9 @@ export const Route = createFileRoute('/_protected/connection/$resourceId')({
       dialect,
     }
   },
-  loader: ({ context }) => {
+  loader: async ({ context }) => {
     prefetchConnectionResourceCore(context.connectionResource)
+    await context.collections.chatsCollection.preload()
 
     return {
       connection: context.connection,

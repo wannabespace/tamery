@@ -9,10 +9,10 @@ import { Cause, Effect, Exit } from 'effect'
 import { createStore } from 'seitu'
 
 import { agentDatabase } from '~/core/agent/database'
+import { posthog } from '~/core/analytics/posthog'
+import { ApiClient } from '~/core/api/api'
 import { getCollections } from '~/core/collections'
-import { failureMessage, untilAborted } from '~/lib/abort'
-import { ApiClient } from '~/lib/api'
-import { posthog } from '~/lib/posthog'
+import { failureMessage, untilAborted } from '~/core/runtime/abort'
 import {
   recordRefusal,
   withActivityLog,
@@ -138,20 +138,12 @@ const getReadOutput = Effect.fn(function* getReadOutput(
     case 'search_schema': {
       return yield* agentDatabase.searchSchema(toolCall.input)
     }
-    case 'propose_note': {
-      const [{ resolveResource }, { schemaNotes }] = yield* Effect.promise(() =>
-        Promise.all([
-          import('~/core/agent/target'),
-          import('~/core/schema-notes/notes'),
-        ])
+    case 'update_memory': {
+      const { saveAiMemory } = yield* Effect.promise(
+        () => import('~/core/user/ai-memory')
       )
-      const { column, note, schema, table } = toolCall.input
-      const { resource } = resolveResource(toolCall.input)
-      schemaNotes.add(
-        { column, connectionResourceId: resource.id, note, schema, table },
-        'agent'
-      )
-      return { note, saved: true }
+      yield* saveAiMemory(toolCall.input.memory)
+      return { saved: true }
     }
     case 'spawn_agent': {
       const { spawnSubagent } = yield* Effect.promise(

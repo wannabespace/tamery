@@ -33,10 +33,10 @@ import { Uuid7 } from '@tamery/shared/schemas'
 import { and, asc, eq, isNull, lt, or } from 'drizzle-orm'
 import { Context, Duration, Effect, Layer, Result, Schema } from 'effect'
 
-import { safeEqual } from '~/lib/safe-equal'
 import { underLock } from '~/modules/billing'
 import { ApiConfig } from '~/platform/config'
 import { Db } from '~/platform/db'
+import { safeEqual } from '~/platform/safe-equal'
 
 import { McpServersNetwork } from './network'
 import { createOAuth } from './oauth'

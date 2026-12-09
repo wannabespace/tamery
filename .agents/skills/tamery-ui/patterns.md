@@ -56,7 +56,7 @@
 
 - **One form per thing**: editing opens the filled-in creation form, never a second form or dialog; a form grows from its fields' values, never a mode switch.
 - **Forms are `useAppForm` + kit `Form`**, never `useState`s or a raw `<form>` (browser bubbles preempt the house errors).
-- Validation is one `z.custom<Draft>().and(z.object({ …checked fields }))` on `onChange` **and** `onMount`, refinements passing `whenValid` (`~/lib/form`); never `onSubmit` alone (marks vanish and the next press is refused).
+- Validation is one `z.custom<Draft>().and(z.object({ …checked fields }))` on `onChange` **and** `onMount`, refinements passing `whenValid` (`~/utils/form`); never `onSubmit` alone (marks vanish and the next press is refused).
 - **Save is disabled by "nothing changed", never by "not valid"**; a form with no object behind it has always changed. `changed` compares against the opening draft, never the row (the seed normalizes, so an untouched form would read as changed).
 - `onSubmit` calls `mutate`, never `mutateAsync`: `onSuccess` owns invalidation, the toast and closing.
 - **A field error takes no vertical space and never names a user value** (its portalled tooltip escapes `data-mask`).
@@ -74,7 +74,7 @@
 
 - **32px chrome strips** take `icon-xs` buttons; full-height items `h-full`.
 - **Tab strip**: ✕ overlays the label on hover; contextual controls stay mounted and `disabled`; active is surface and colour, never weight (it re-measures the tab); one Tab stop.
-- **The sidebar holds no action icons** (except a row's hover actions): an action lives on the surface it changes, the title bar only what applies everywhere.
+- **The sidebar holds no action icons** but a row's hover actions and the Navigator title's create, refresh and search: an action lives on the surface it changes, the title bar only what applies everywhere.
 - Status marks mark only the non-default state, with a kit `Tooltip`, never a native `title`. A connection's label rides beside its name wherever connections are listed flat (two often share a name).
 
 ## Lists and tables

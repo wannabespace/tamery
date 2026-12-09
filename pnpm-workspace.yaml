@@ -110,6 +110,7 @@ catalog:
   cross-env: ^10.1.0
   d3-dsv: ^3.0.2
   date-fns: ^4.4.0
+  devalue: ^5.9.4
   drizzle-kit: ^1.0.0-rc.6
   # WARN(engine): Exact: semver ranks nightlies like 1.0.0-rc.5-ab785fc above rc.6, so a caret resolves to one whose Effect types import paths effect 4 dropped.
   drizzle-orm: 1.0.0-rc.6

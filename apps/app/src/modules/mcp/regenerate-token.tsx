@@ -19,7 +19,7 @@ import {
 import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 
-import { queryClient } from '~/lib/query-client'
+import { queryClient } from '~/core/api/query-client'
 
 import { mcpClientsQuery, mcpStatusQuery } from './use-mcp-server'
 

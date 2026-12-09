@@ -8,9 +8,9 @@ import { useConnectionContext } from '~/core/connection/route'
 import { getConnectionResourceStore } from '~/core/connection/stores'
 import { renameSchemaQuery } from '~/core/queries/schemas/rename'
 import { resourceTablesAndSchemasQueryOptions } from '~/core/queries/tables/list'
+import { runtime } from '~/core/runtime/runtime'
 import { removeTabs } from '~/core/tabs/actions'
 import { parseTableTabId } from '~/core/tabs/ids'
-import { runtime } from '~/lib/runtime'
 
 import { SchemaForm } from './create-schema-dialog'
 

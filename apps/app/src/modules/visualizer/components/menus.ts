@@ -9,7 +9,7 @@ import {
   PlusSignIcon,
   Undo02Icon,
 } from '@hugeicons/core-free-icons'
-import { copy as copyToClipboard } from '@tamery/ui/lib/copy'
+import { copy as copyToClipboard } from '@tamery/ui/utils/copy'
 
 import type { AppMenuNode } from '~/components/app-menu'
 
@@ -17,12 +17,8 @@ import type {
   DiagramActions,
   DiagramContextValue,
   DiagramGates,
-} from '../lib/context'
-import type {
-  DiagramColumn,
-  DiagramRelation,
-  DiagramTable,
-} from '../lib/schema'
+} from '../context'
+import type { DiagramColumn, DiagramRelation, DiagramTable } from '../schema'
 
 const referenceMenu = (
   table: DiagramTable,

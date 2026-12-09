@@ -9,11 +9,11 @@ import type { RefObject } from 'react'
 import { Fragment, useEffect, useRef, useState } from 'react'
 
 import { Link } from '~/components/link'
+import { posthog } from '~/core/analytics/posthog'
 import { useConnectionContext } from '~/core/connection/route'
 import { tableTabId } from '~/core/tabs/ids'
-import { posthog } from '~/lib/posthog'
 
-import { tablePageStore } from '../../lib/store'
+import { tablePageStore } from '../../store'
 import type { Hop } from './hops'
 import { tableView } from './hops'
 import { RowsView } from './reference-rows'

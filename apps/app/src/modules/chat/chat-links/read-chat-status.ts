@@ -2,8 +2,8 @@ import type { AppUIMessage } from '@tamery/ai/message'
 import { mergeMessages, messagesFromPartRows } from '@tamery/ai/message'
 import { Effect } from 'effect'
 
+import { ApiClient } from '~/core/api/api'
 import { getCollections } from '~/core/collections'
-import { ApiClient } from '~/lib/api'
 
 import { getChatInstance } from '../session/chat-instance'
 import type { Chat } from '../sync'

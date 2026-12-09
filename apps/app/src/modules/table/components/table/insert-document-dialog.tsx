@@ -27,14 +27,14 @@ import {
 } from 'react'
 import { toast } from 'sonner'
 
+import { queryClient } from '~/core/api/query-client'
 import { useObjectNames } from '~/core/catalog/names'
 import { useConnectionContext } from '~/core/connection/route'
 import { insertDocumentQuery } from '~/core/queries/rows/insert-document'
 import { resourceTableDataQueryKey } from '~/core/queries/rows/list'
 import { resourceColumnsQueryKey } from '~/core/queries/tables/columns'
 import { attachQuerySource } from '~/core/query-editor/query-source'
-import { queryClient } from '~/lib/query-client'
-import { runtime } from '~/lib/runtime'
+import { runtime } from '~/core/runtime/runtime'
 
 const documentTemplate = () => `{\n  _id: ObjectId("${newObjectId()}")\n}`
 

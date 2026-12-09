@@ -13,8 +13,8 @@ import { usePopupValue } from '@tamery/ui/hooks/use-popup-value'
 import { useRef } from 'react'
 import { useSubscription } from 'seitu/react'
 
+import { posthog } from '~/core/analytics/posthog'
 import { machineHostKeys } from '~/core/runtime/machine/host-keys'
-import { posthog } from '~/lib/posthog'
 
 export const HostKeyDialog = () => {
   const pending = useSubscription(machineHostKeys.store, {

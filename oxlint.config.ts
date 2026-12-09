@@ -66,7 +66,7 @@ const restrictedImports = [
 ]
 
 const posthogImports = {
-  message: "PostHog only through the app's `~/lib/posthog` facade.",
+  message: "PostHog only through the app's `posthog.ts` facade.",
   regex: '^posthog-js(/|$)',
 }
 
@@ -200,7 +200,7 @@ export default defineConfig({
       },
     },
     {
-      files: ['apps/*/src/lib/posthog.ts'],
+      files: ['apps/*/src/**/posthog.ts'],
       rules: {
         'no-restricted-imports': [
           'error',
@@ -210,8 +210,8 @@ export default defineConfig({
     },
     {
       files: [
-        'apps/desktop/src/main/lib/mcp-tools.ts',
-        'apps/docs/src/lib/collections.ts',
+        'apps/desktop/src/main/mcp/mcp-tools.ts',
+        'apps/docs/src/content/collections.ts',
       ],
       rules: {
         'no-restricted-imports': [
@@ -285,13 +285,13 @@ export default defineConfig({
       },
     },
     {
-      files: ['**/{common,helpers,lib,module,shared}.*'],
+      files: ['**/{common,helpers,lib,module,shared}.*', '**/{lib,-lib}/**'],
       rules: {
         'tamery/no-restricted-syntax': [
           'error',
           {
             message:
-              'Name the file after its subject, never `common`, `helpers`, `lib`, `module` or `shared`.',
+              'Name the file or folder after its subject, never `common`, `helpers`, `lib`, `module` or `shared`.',
             selector: 'Program',
           },
         ],

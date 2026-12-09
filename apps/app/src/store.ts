@@ -1,7 +1,7 @@
 import { createStore } from 'seitu'
 import { useSubscription } from 'seitu/react'
 
-import { posthog } from '~/lib/posthog'
+import { posthog } from '~/core/analytics/posthog'
 
 export const appStore = createStore({
   isOnline: window.navigator.onLine,

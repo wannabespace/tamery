@@ -26,7 +26,7 @@ import { draftsActions, useTableSessionStore } from '~/core/table/session'
 import { useSaveHotkey } from '~/hooks/use-save-hotkey'
 import { plural } from '~/utils/plural'
 
-import { useSaveStaged } from '../../lib/save'
+import { useSaveStaged } from '../../save'
 import { DraftsReviewDrawer } from './drafts-review-drawer'
 
 export const DraftsActions = ({

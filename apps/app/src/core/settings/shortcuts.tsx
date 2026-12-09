@@ -69,11 +69,13 @@ export const ShortcutsList = () => {
         end={!search && <ShortcutKbd shortcut="search" />}
       />
       {groups.length === 0 && (
-        <IconEmpty
-          icon={Search01Icon}
-          title="No shortcuts found"
-          description="Search by what it does, like copy, or by its key, like F."
-        />
+        <SettingsGroup>
+          <IconEmpty
+            icon={Search01Icon}
+            title="No shortcuts found"
+            description="Search by what it does, like copy, or by its key, like F."
+          />
+        </SettingsGroup>
       )}
       {groups.map(({ shortcuts, title }) => (
         <SettingsGroup key={title} title={title}>

@@ -20,14 +20,14 @@
 - **Blur** (`filter`) animates only where a Retina performance trace drops no frames, and never loops.
 - **Conditional notes**: `MotionCollapse` under `AnimatePresence initial={false}`, keyed per condition; it clips with `clip-path`, never `overflow-hidden` (cuts focus rings).
 - **One popover for a row of triggers**: `createPopoverHandle` + `PopoverContent detached`, never one per trigger (flicker).
-- **Tab content swap** (`AnimateView`) renders from `useDeferredValue` of the route ids (sync commits start no view transition); in-page swaps use `AnimatePresence`.
+- **Only a tab swap is a view transition** (`AnimateView` around tab content, from `useDeferredValue` of the route ids: sync commits start none); any other swap (Navigator too) is `AnimatePresence`.
 - **The grid cursor jumps; its scroller glides** 120ms, restarting per key repeat; never `behavior: 'smooth'`.
 - **Data-grid columns animate through per-column custom properties**, never per-cell motion; order commits on release. Write shifts through a `MotionValue`: `animate(element, { '--var': … })` ignores `setProperty`.
 - **Reorderable strips**: `Reorder.Group`, `layout="position"` only while dragging.
 - Scroll-edge cues are `scroll-fade`/`scroll-fade-x` (on `ScrollArea` via `viewportClassName`), never scroll listeners.
 - **Changed cells flash** `bg-primary/20` once, re-keyed per change.
 - **Unknown-length work**: `Progress value={null}`, only for long, rare waits (else `Spinner`); it settles to `success`, the one place a finished run turns green.
-- **Refetching values pulse** (gate on `isFetching`); only first load gets a skeleton.
+- **Refetching values pulse** (gate on `isFetching`); only a first remote load gets a skeleton, local collections await in the route loader.
 - **Marketing** (`apps/main`): motion shows the feature doing its job in under two seconds, never a plain fade; pictures play once in view and replay on click or a real mouse hover, rewinding via `REWIND`.
 
 ## Pane folds

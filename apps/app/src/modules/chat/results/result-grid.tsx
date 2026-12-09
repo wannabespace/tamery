@@ -1,7 +1,7 @@
 import type { Dialect } from '@tamery/shared/enums/connection-type'
 import { DEFAULT_ROW_HEIGHT } from '@tamery/table/constants'
 import type { ColumnAlign } from '@tamery/ui/components/response'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import type { CSSProperties } from 'react'
 
 import { LazyResultsChart } from '~/core/table/lazy-results-chart'

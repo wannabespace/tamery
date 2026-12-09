@@ -4,7 +4,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@tamery/ui/components/tooltip'
-import { isMac } from '@tamery/ui/lib/os'
+import { isMac } from '@tamery/ui/utils/os'
 import { useKeyHold } from '@tanstack/react-hotkeys'
 import {
   AnimatePresence,
@@ -17,11 +17,11 @@ import { useEffect } from 'react'
 import { useLocalMachineIds } from '~/core/local-machine'
 import type { RunsOn } from '~/core/runtime/machine/pairing'
 
-import { getFileType } from '../lib/engine-fields'
-import type { FormMode } from '../lib/form-mode'
-import type { PasteFlash } from '../lib/use-paste-connection'
-import { PASTE_FORMATS } from '../lib/use-paste-connection'
-import type { LocalDatabase } from '../lib/use-pick-local-database'
+import { getFileType } from '../engine-fields'
+import type { FormMode } from '../form-mode'
+import type { PasteFlash } from '../use-paste-connection'
+import { PASTE_FORMATS } from '../use-paste-connection'
+import type { LocalDatabase } from '../use-pick-local-database'
 import { AgentButton } from './agent-button'
 import { Keycap } from './keycap'
 import { LocalDatabases } from './local-databases'

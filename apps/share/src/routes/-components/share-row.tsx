@@ -6,7 +6,7 @@ import { ConnectionIcon } from '@tamery/ui/components/icons/connection-icon'
 import { format } from 'date-fns'
 import type { ReactNode } from 'react'
 
-import type { MyShare } from '~/lib/account'
+import type { MyShare } from '~/account/account'
 
 export const ShareRow = ({
   children,

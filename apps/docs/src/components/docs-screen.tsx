@@ -2,7 +2,7 @@ import { responseVariants } from '@tamery/ui/components/response.utils'
 import { AnchorProvider } from 'fumadocs-core/toc'
 import { use } from 'react'
 
-import type { DocsPage } from '~/lib/source'
+import type { DocsPage } from '~/content/source'
 
 import { mdxComponents } from './mdx-components'
 import { Navbar } from './navbar'

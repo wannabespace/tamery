@@ -18,7 +18,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@tamery/ui/components/tooltip'
-import { copy as copyToClipboard } from '@tamery/ui/lib/copy'
+import { copy as copyToClipboard } from '@tamery/ui/utils/copy'
 import { useHotkeys } from '@tanstack/react-hotkeys'
 import type { QueryKey } from '@tanstack/react-query'
 import { useMutation } from '@tanstack/react-query'
@@ -28,17 +28,17 @@ import { useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import type { AppMenuNode } from '~/components/app-menu'
+import { queryClient } from '~/core/api/query-client'
 import { getCapabilities } from '~/core/catalog/capabilities'
 import type { DropWording } from '~/core/catalog/drop-dialog'
 import { DropDialog } from '~/core/catalog/drop-dialog'
 import { ShortcutKbd } from '~/core/keyboard/shortcut-kbd'
 import { useShortcuts } from '~/core/keyboard/use-shortcuts'
-import { queryClient } from '~/lib/query-client'
 
+import type { CellContext, DefinitionsColumn } from '../columns'
 import type { DefinitionsState } from '../hooks/use-definitions-state'
 import { useInspector } from '../hooks/use-inspector'
 import { useSort } from '../hooks/use-sort'
-import type { CellContext, DefinitionsColumn } from '../lib/columns'
 import { getSectionMeta } from '../section-meta'
 import { DefinitionsTable } from './definitions-table'
 import type { SectionInspectorProps } from './inspector'

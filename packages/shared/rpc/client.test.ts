@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 
-import { Context, Effect, Layer, ManagedRuntime } from 'effect'
+import { Context, Effect, Layer, ManagedRuntime, Schema } from 'effect'
 import {
   FetchHttpClient,
   HttpClient,
@@ -115,6 +115,32 @@ test('an update-required answer tells the client to update', async () => {
     ).rejects.toBeDefined()
     expect(told).toBe(1)
   }, 426)
+})
+
+test('an answer this build cannot decode tells the client to update', async () => {
+  const NewerRpcs = RpcGroup.make(
+    Rpc.make('ping', { success: Schema.Literal('pong') })
+  )
+  await serve(async (url) => {
+    let told = 0
+    await expect(
+      Effect.runPromise(
+        RpcClient.make(NewerRpcs).pipe(
+          Effect.andThen((client) => client.ping()),
+          Effect.provide(
+            rpcProtocol({
+              onUpdateRequired: () => {
+                told += 1
+              },
+              url,
+            })
+          ),
+          Effect.scoped
+        )
+      )
+    ).rejects.toBeDefined()
+    expect(told).toBe(1)
+  })
 })
 
 test('protocols in one runtime keep their own request init', async () => {

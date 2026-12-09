@@ -7,11 +7,11 @@ import { useMutation } from '@tanstack/react-query'
 import { createFileRoute, getRouteApi, redirect } from '@tanstack/react-router'
 import { useState } from 'react'
 
-import { authClient } from '~/lib/auth'
+import { authClient } from '~/core/auth'
 import { handleError } from '~/utils/error'
 
 import { PasskeyButton } from './-components/passkey-button'
-import { useFinishSignIn } from './-lib/sign-in'
+import { useFinishSignIn } from './-utils/sign-in'
 
 const { useLoaderData } = getRouteApi('/_auth/two-factor')
 

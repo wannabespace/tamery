@@ -16,8 +16,8 @@ import { useSubscription } from 'seitu/react'
 import { createWebStorageValue } from 'seitu/web'
 import { z } from 'zod'
 
-import { posthog } from '~/lib/posthog'
-import { rpc } from '~/lib/rpc'
+import { posthog } from '~/core/analytics/posthog'
+import { rpc } from '~/core/api/rpc'
 
 const version = import.meta.env.VITE_APP_VERSION
 

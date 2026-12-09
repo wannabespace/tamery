@@ -1,4 +1,4 @@
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import type * as React from 'react'
 import { use } from 'react'
 import type { ExtraProps } from 'streamdown'

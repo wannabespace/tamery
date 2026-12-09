@@ -1,6 +1,6 @@
 import { createFileRoute, redirect } from '@tanstack/react-router'
 
-import { authClient } from '~/lib/auth'
+import { authClient } from '~/core/auth'
 
 import { AuthForm } from './-components/auth-form'
 

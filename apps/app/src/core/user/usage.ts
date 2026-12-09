@@ -1,7 +1,7 @@
 import type { GetUsage } from '@tamery/api-contract/billing/get-usage'
 import type { Rpc } from 'effect/rpc'
 
-import { rpc } from '~/lib/rpc'
+import { rpc } from '~/core/api/rpc'
 
 import { permix } from './permissions'
 

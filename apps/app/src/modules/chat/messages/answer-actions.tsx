@@ -12,13 +12,13 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@tamery/ui/components/tooltip'
-import { copy } from '@tamery/ui/lib/copy'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
+import { copy } from '@tamery/ui/utils/copy'
 import { format } from 'date-fns'
 import { useState } from 'react'
 
-import { posthog } from '~/lib/posthog'
-import { rpc } from '~/lib/rpc'
+import { posthog } from '~/core/analytics/posthog'
+import { rpc } from '~/core/api/rpc'
 import { formatDuration } from '~/utils/duration'
 
 import { MESSAGE_ACTIONS_CLASS } from './message-actions'

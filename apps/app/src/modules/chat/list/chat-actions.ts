@@ -1,12 +1,12 @@
 import { Effect } from 'effect'
 
+import { posthog } from '~/core/analytics/posthog'
+import { rpc } from '~/core/api/rpc'
+import { history } from '~/core/auth/last-location'
 import { getCollections, mutateOffline } from '~/core/collections'
 import { removeTabs } from '~/core/tabs/actions'
 import { tabPath } from '~/core/tabs/ids'
 import type { AiProvider } from '~/core/user/ai-providers'
-import { history } from '~/lib/last-location'
-import { posthog } from '~/lib/posthog'
-import { rpc } from '~/lib/rpc'
 
 import { getChatInstance } from '../session/chat-instance'
 import {
@@ -50,11 +50,13 @@ export const chatActions = {
       })
     )
   },
-  setCompactAt: (chatId: string, compactAt: number | null) => {
-    posthog.capture('ai_chat_compact_at_set', { custom: compactAt !== null })
+  setCompactPercent: (chatId: string, compactPercent: number | null) => {
+    posthog.capture('ai_chat_compact_at_set', {
+      custom: compactPercent !== null,
+    })
     mutateOffline(() =>
       getCollections().chatsCollection.update(chatId, (draft) => {
-        draft.compactAt = compactAt
+        draft.compactPercent = compactPercent
         draft.updatedAt = new Date()
       })
     )

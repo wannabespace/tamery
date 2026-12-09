@@ -3,7 +3,7 @@ import { HugeiconsIcon } from '@hugeicons/react'
 import { Questionnaire as QuestionnairePrimitive } from '@shadcn/react/questionnaire'
 import type { Button } from '@tamery/ui/components/button'
 import { buttonVariants } from '@tamery/ui/components/button.utils'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import type * as React from 'react'
 
 type NavigationProps = Pick<

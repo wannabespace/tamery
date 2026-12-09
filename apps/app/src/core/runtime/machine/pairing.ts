@@ -10,13 +10,13 @@ import { useSubscription } from 'seitu/react'
 import { createWebStorageValue } from 'seitu/web'
 import { z } from 'zod'
 
+import { posthog } from '~/core/analytics/posthog'
+import { queryClient } from '~/core/api/query-client'
 import {
   getCollections,
   mutateOffline,
   useCollections,
 } from '~/core/collections'
-import { posthog } from '~/lib/posthog'
-import { queryClient } from '~/lib/query-client'
 
 import type { ConnectionMachine, Machine } from './sync'
 

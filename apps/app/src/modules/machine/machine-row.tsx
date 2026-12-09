@@ -17,6 +17,7 @@ import { formatDistanceStrict } from 'date-fns'
 import type { ReactNode } from 'react'
 import { useEffect, useState } from 'react'
 
+import { posthog } from '~/core/analytics/posthog'
 import { mutateOffline, useCollections } from '~/core/collections'
 import { FetchingReason } from '~/core/connection/fetching-reason'
 import { machine } from '~/core/runtime/machine/machine'
@@ -25,7 +26,6 @@ import {
   getMachineStatusMessage,
   useMachineStatus,
 } from '~/core/runtime/machine/status'
-import { posthog } from '~/lib/posthog'
 
 import { OnlineStatus } from './online-status'
 import { useConnectMachine } from './use-connect-machine'

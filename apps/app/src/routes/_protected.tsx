@@ -1,10 +1,11 @@
 import { silently } from '@tamery/shared/utils'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import { createFileRoute, Outlet, useRouter } from '@tanstack/react-router'
 import { PermixProvider } from 'permix/react'
 import { useEffect } from 'react'
 
 import { EventsProvider } from '~/components/events-provider'
+import { queryClient } from '~/core/api/query-client'
 import { useShortcut } from '~/core/keyboard/use-shortcuts'
 import { useUnpairRemovedMachines } from '~/core/runtime/machine/machine'
 import { useDropQueriesOnMachineChange } from '~/core/runtime/machine/pairing'
@@ -16,7 +17,6 @@ import {
 import { subscriptionsQueryOptions } from '~/core/user/use-subscription'
 import { useConnectionStringsSync } from '~/hooks/use-connection-strings-sync'
 import { useLastOpenedResourcesSync } from '~/hooks/use-last-opened-resources-sync'
-import { queryClient } from '~/lib/query-client'
 import { ActionsCenter } from '~/modules/actions-center/actions-center'
 import { useConnectionLinks } from '~/modules/connection-links/use-connection-links'
 import { CopyDatabaseDialog } from '~/modules/copy-database/copy-database-dialog'
@@ -64,7 +64,7 @@ const ProtectedLayout = () => {
         <HostKeyDialog />
         <SubscriptionModal />
         <WorkspaceInvitationDialog />
-        <div className="flex h-full flex-col">
+        <div className="flex h-full flex-col" data-live-chrome>
           <ProtectedTitleBar />
           <GlobalBanner />
           <div

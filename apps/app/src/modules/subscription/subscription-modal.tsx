@@ -12,8 +12,8 @@ import { useEffect } from 'react'
 import { useSubscription } from 'seitu/react'
 import { toast } from 'sonner'
 
+import { posthog } from '~/core/analytics/posthog'
 import { useSubscription as useUserSubscription } from '~/core/user/use-subscription'
-import { posthog } from '~/lib/posthog'
 import { appStore, setIsSubscriptionDialogOpen } from '~/store'
 
 export const SubscriptionModal = () => {
@@ -61,7 +61,7 @@ export const SubscriptionModal = () => {
           </Button>
           <Button
             render={
-              <Link to="/settings/$section" params={{ section: 'account' }} />
+              <Link to="/settings/$section" params={{ section: 'billing' }} />
             }
             onClick={() => setIsSubscriptionDialogOpen(false)}
           >

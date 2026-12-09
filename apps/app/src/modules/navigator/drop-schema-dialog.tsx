@@ -8,9 +8,9 @@ import { refreshCatalog } from '~/core/connection/refresh-after-run'
 import { useConnectionContext } from '~/core/connection/route'
 import { getConnectionResourceStore } from '~/core/connection/stores'
 import { dropSchemaQuery } from '~/core/queries/schemas/drop'
+import { runtime } from '~/core/runtime/runtime'
 import { removeTabs } from '~/core/tabs/actions'
 import { parseTableTabId } from '~/core/tabs/ids'
-import { runtime } from '~/lib/runtime'
 
 export const DropSchemaDialog = ({
   ref,

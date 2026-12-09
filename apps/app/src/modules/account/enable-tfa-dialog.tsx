@@ -11,8 +11,8 @@ import { useState } from 'react'
 import { QRCode } from 'react-qr-code'
 import { toast } from 'sonner'
 
-import { authClient } from '~/lib/auth'
-import { queryClient } from '~/lib/query-client'
+import { queryClient } from '~/core/api/query-client'
+import { authClient } from '~/core/auth/auth'
 import { handleError } from '~/utils/error'
 
 import { BackupCodes } from './backup-codes'

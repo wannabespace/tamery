@@ -38,8 +38,8 @@ import type {
 import { useConnectionContext } from '~/core/connection/route'
 import { resourceIndexesQueryOptions } from '~/core/queries/indexes/list'
 
-import { useTableColumnsContext } from '../../../lib/columns'
-import { useTablePageStore } from '../../../lib/store'
+import { useTableColumnsContext } from '../../../columns'
+import { useTablePageStore } from '../../../store'
 
 type Kind = 'schema' | 'query'
 

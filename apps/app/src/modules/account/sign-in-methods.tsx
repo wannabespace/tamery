@@ -10,13 +10,18 @@ import { getRouteApi } from '@tanstack/react-router'
 import { useEffect } from 'react'
 import { toast } from 'sonner'
 
-import { authClient } from '~/lib/auth'
-import { API_QUERY_KEY } from '~/lib/query-client'
+import { API_QUERY_KEY } from '~/core/api/query-client'
+import { authClient } from '~/core/auth/auth'
 
 import { Passkeys } from './passkeys'
 import { SOCIAL_PROVIDERS, SocialRow } from './social-row'
 
 const { useNavigate, useSearch } = getRouteApi('/_protected/settings/$section')
+
+export const accountsQuery = {
+  queryFn: () => authClient.listAccounts({ fetchOptions: { throw: true } }),
+  queryKey: [API_QUERY_KEY, 'auth', 'accounts'],
+}
 
 export const SignInMethods = ({
   email,
@@ -29,10 +34,7 @@ export const SignInMethods = ({
 }) => {
   const { connect, error } = useSearch()
   const navigate = useNavigate()
-  const { data: accounts, refetch } = useQuery({
-    queryFn: () => authClient.listAccounts({ fetchOptions: { throw: true } }),
-    queryKey: [API_QUERY_KEY, 'auth', 'accounts'],
-  })
+  const { data: accounts, refetch } = useQuery(accountsQuery)
 
   useEffect(() => {
     if (connect && accounts) {

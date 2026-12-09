@@ -1,7 +1,7 @@
 import { ArrowDown02Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { ColumnKindIcon } from '@tamery/ui/components/custom/column-kind-icon'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import type { ReactNode } from 'react'
 
 import type { OrderColumn } from './order-columns'

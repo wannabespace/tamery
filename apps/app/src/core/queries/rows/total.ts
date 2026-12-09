@@ -12,7 +12,7 @@ import { z } from 'zod'
 
 import type { ConnectionResource } from '~/core/connection/sync'
 import { createQuery } from '~/core/runtime/query'
-import { runtime } from '~/lib/runtime'
+import { runtime } from '~/core/runtime/runtime'
 
 import type { TableDataTarget } from './list'
 import { resourceTableDataQueryKey, TABLE_DATA_STALE_TIME } from './list'

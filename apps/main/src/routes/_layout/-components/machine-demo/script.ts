@@ -1,4 +1,4 @@
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 
 export const MACHINE_NAME = 'valerii-mbp'
 export const BROWSER_LABEL = 'Chrome on macOS'

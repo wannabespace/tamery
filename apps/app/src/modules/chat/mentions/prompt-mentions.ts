@@ -7,11 +7,11 @@ import { Array as Arr } from 'effect'
 import { useId, useState } from 'react'
 import { useSubscription } from 'seitu/react'
 
+import { posthog } from '~/core/analytics/posthog'
 import { useCollections } from '~/core/collections'
 import { lastOpenedResourcesStorageValue } from '~/core/connection/last-opened-resources'
 import { useConnectionContext } from '~/core/connection/route'
 import { resourceTablesAndSchemasQueryOptions } from '~/core/queries/tables/list'
-import { posthog } from '~/lib/posthog'
 
 import { chatTab } from '../tab'
 import { useLocalSkills } from './local-skills'

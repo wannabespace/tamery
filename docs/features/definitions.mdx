@@ -5,50 +5,44 @@ description: 'Inspect and edit indexes, constraints, functions, triggers, and ac
 keywords: ['ddl', 'grants', 'permissions', 'stored procedures', 'views']
 ---
 
-Pick **Schema** from the menu at the top of the Navigator, or press **Cmd+2** (**Ctrl+2**), then choose an object type. Pick a row to inspect its definition and settings.
+Pick **Schema** from the menu at the top of the Navigator, or press **Cmd+2** (**Ctrl+2**), then choose an object type and a row.
 
 | Object | What you can inspect | Engines |
 | --- | --- | --- |
-| **Enums** | Types and their allowed values. | PostgreSQL |
-| **Indexes** | Indexed columns, uniqueness, and index type. | All |
-| **Constraints** | Primary keys, foreign keys, unique keys, and checks. | All |
-| **Functions** | Functions and procedures: arguments, return type, and body. | PostgreSQL, MySQL, MariaDB, SQL Server, Oracle |
-| **Triggers** | Table, event, and trigger body or function. | All except ClickHouse |
-| **Policies** | Row access rules. | PostgreSQL, SQL Server, ClickHouse |
-| **Privileges** | Grants and who holds them. | MySQL, MariaDB |
+| **Enums** | Types and their values | PostgreSQL |
+| **Indexes** | Columns, uniqueness, type | All |
+| **Constraints** | Primary, foreign, unique keys, checks | All |
+| **Functions** | Functions and procedures: arguments, return type, body | PostgreSQL, MySQL, MariaDB, SQL Server, Oracle |
+| **Triggers** | Table, event, body or function | All except ClickHouse |
+| **Policies** | Row access rules | PostgreSQL, SQL Server, ClickHouse |
+| **Privileges** | Grants and holders | MySQL, MariaDB |
 
-Each page has a search field, a schema picker, and a filter by kind, such as constraint type or functions versus procedures. Click a column header to sort by it: numbers sort largest first, names A to Z, and a third click goes back to the original order.
+Each page has search, a schema picker and a kind filter. Click a column header to sort; a third click restores the original order.
 
 ## Indexes
 
-Indexes are grouped by table. A badge marks primary keys and unique indexes, and the index method shows next to the columns only when it isn't the engine's default, like `gin` on PostgreSQL. Partial indexes show their `where` condition, on PostgreSQL, SQL Server, and MongoDB, and PostgreSQL shows `include` columns too.
+Indexes are grouped by table, with badges for primary and unique keys. A non-default method, like `gin`, shows next to the columns. Partial indexes show their `where` condition (PostgreSQL, SQL Server, MongoDB), and PostgreSQL shows `include` columns.
 
-**Redundant** marks an index whose columns another index on the same table already starts with, such as an index on `domain` next to a primary key on `domain, user_hash`. Queries can use the other one, so this one usually only slows down writes. Point at the badge to see which index covers it.
+**Redundant** marks an index another index on the same table already starts with; it usually only slows writes. Point at the badge to see which index covers it.
 
-On PostgreSQL, each index also shows its **Size** and how many times queries have read it (**Scans**). **Unused** marks a regular index no query has read since the database's statistics were last reset. While you sort by size or scans, the table with the largest index comes first.
+On PostgreSQL, each index shows its **Size** and **Scans**. **Unused** marks a regular index no query has read since statistics were last reset.
 
 For table relationships, open the [visualizer](/features/schema-visualizer).
 
 ## Create, edit, or drop
 
-Click **Add index**, **Add enum**, and so on above the list to create an object. On desktop, **Cmd+N** (**Ctrl+N**) does the same. The button is missing where the engine can't create that kind of object, like constraints on SQLite.
+- **Create:** click **Add index**, **Add enum** and so on, or press **Cmd+N** (**Ctrl+N**) on desktop. The button is missing where the engine can't create that object, like constraints on SQLite.
+- **Edit:** open the object, change the enabled fields, and save. For read-only fields, use the [Query editor](/features/query-editor).
+- **Drop:** right-click the row and choose **Drop**, or press **Cmd+D** (**Ctrl+D**), then confirm. On PostgreSQL, **Cascade** on constraints, enums and functions also removes what depends on them.
 
-To edit an object, open it, change the enabled fields, and save.
-
-To drop one, right-click its row and choose **Drop**, or press **Cmd+D** (**Ctrl+D**). Tamery asks first. On PostgreSQL, constraints, enums, and functions can be dropped with **Cascade**, which also removes whatever depends on them.
-
-Some changes can only be made by replacing the object. The save button then says so, like **Rebuild index**, **Replace enum**, or **Recreate constraint**. Read its warning before saving: replacing can affect dependent objects or permissions.
-
-A read-only field is one Tamery can't change safely from the form. Use the [Query editor](/features/query-editor) for those.
+Some changes replace the object, and the save button says so, like **Rebuild index**, **Replace enum** or **Recreate constraint**. Read its warning first: replacing can affect dependent objects or permissions.
 
 ## Triggers
 
-On PostgreSQL, SQL Server, and Oracle, switch a trigger off and on without dropping it. Use **Enable** or **Disable** in its row menu, or the **Enabled** switch when it is open.
+On PostgreSQL, SQL Server, and Oracle, turn a trigger off without dropping it: **Enable** or **Disable** in the row menu, or the **Enabled** switch.
 
 ## Row level security
 
-On PostgreSQL, a policy only takes effect when row level security is on for its table. Right-click the table in the Navigator and choose **Enable RLS** or **Disable RLS**, or use the **Row level security** switch in the policy. Tables with RLS on show a shield in the Navigator.
+On PostgreSQL, a policy applies only with RLS on for its table. Right-click the table in the Navigator and choose **Enable RLS** or **Disable RLS**, or use the policy's **Row level security** switch. Tables with RLS on show a shield.
 
-On SQL Server, use the policy's **Enabled** switch and set its predicates in the inspector.
-
-On ClickHouse, policies are row policies for `SELECT`.
+On SQL Server, use the policy's **Enabled** switch and set predicates in the inspector. On ClickHouse, policies are row policies for `SELECT`.

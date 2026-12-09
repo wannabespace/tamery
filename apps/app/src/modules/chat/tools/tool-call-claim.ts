@@ -7,7 +7,7 @@ import { Effect } from 'effect'
 import { SecureRandom } from 'effect/crypto'
 import { createStore } from 'seitu'
 
-import { ApiClient } from '~/lib/api'
+import { ApiClient } from '~/core/api/api'
 
 import type { ChatToolPart } from './chat-tool-types'
 import { getUnreachableReason } from './reachability'

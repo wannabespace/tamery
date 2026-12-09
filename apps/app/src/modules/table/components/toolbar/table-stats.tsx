@@ -9,7 +9,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@tamery/ui/components/tooltip'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 
@@ -17,7 +17,7 @@ import { useObjectNames } from '~/core/catalog/names'
 import { useConnectionContext } from '~/core/connection/route'
 import { resourceTableTotalQueryOptions } from '~/core/queries/rows/total'
 
-import { useTableColumnsContext } from '../../lib/columns'
+import { useTableColumnsContext } from '../../columns'
 
 const COMPACT_COUNT_FORMAT = {
   maximumFractionDigits: 1,

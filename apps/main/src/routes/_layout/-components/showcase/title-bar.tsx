@@ -35,7 +35,10 @@ const Switcher = ({ children }: { children: ReactNode }) => (
 )
 
 export const TitleBar = () => (
-  <div className="border-b-border bg-card flex h-10 shrink-0 items-center gap-1.5 border-b px-2">
+  <div
+    inert
+    className="border-b-border bg-card flex h-10 shrink-0 items-center gap-1.5 border-b px-2"
+  >
     <WindowButtons className="px-2" />
     <span className="shrink-0 rounded-md p-1.5">
       <AppLogo className="text-primary size-4" />

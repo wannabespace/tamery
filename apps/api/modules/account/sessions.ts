@@ -2,7 +2,7 @@ import { sessions } from '@tamery/db/schema'
 import { and, eq, gt } from 'drizzle-orm'
 import { Context, Effect, Layer } from 'effect'
 
-import { SessionActivity } from '~/lib/session-activity'
+import { SessionActivity } from '~/auth/session-activity'
 import { Db } from '~/platform/db'
 
 const make = Effect.gen(function* makeSessions() {

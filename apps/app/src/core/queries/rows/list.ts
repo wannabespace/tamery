@@ -10,7 +10,7 @@ import { z } from 'zod'
 import type { ConnectionResource } from '~/core/connection/sync'
 import { DEFAULT_PAGE_LIMIT } from '~/core/connection/utils'
 import { createQuery } from '~/core/runtime/query'
-import { runtime } from '~/lib/runtime'
+import { runtime } from '~/core/runtime/runtime'
 
 import { fromMongodbDocument } from './shape'
 

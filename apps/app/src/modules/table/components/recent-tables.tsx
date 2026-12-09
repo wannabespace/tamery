@@ -10,7 +10,7 @@ import { useConnectionContext } from '~/core/connection/route'
 import { resourceTablesAndSchemasQueryOptions } from '~/core/queries/tables/list'
 import { tableTabId } from '~/core/tabs/ids'
 
-import { recentTables } from '../lib/tab'
+import { recentTables } from '../tab'
 
 export const RecentTables = () => {
   const { connectionResource, dialect } = useConnectionContext()

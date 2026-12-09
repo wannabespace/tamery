@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 
-import { releasesQueryOptions } from '~/lib/api'
+import { releasesQueryOptions } from '~/core/api'
 
 export const useLatestVersion = () => {
   const { data: releases } = useQuery(releasesQueryOptions)

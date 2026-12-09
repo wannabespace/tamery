@@ -2,7 +2,7 @@ import { mergeProps } from '@base-ui/react/merge-props'
 import { useRender } from '@base-ui/react/use-render'
 import { pseudoRandom } from '@tamery/shared/utils'
 import { Skeleton } from '@tamery/ui/components/skeleton'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import type { CSSProperties, ComponentProps } from 'react'
 
 const SidebarContent = ({ className, ...props }: ComponentProps<'div'>) => (

@@ -5,9 +5,9 @@ import { AnimatePresence } from 'motion/react'
 
 import { useLocalMachine } from '~/core/local-machine'
 
-import type { ConnectionForm } from '../lib/connection-form'
-import { getFoundDatabase, getMissing } from '../lib/connection-form'
-import { getEngineFields, getFieldNoun } from '../lib/engine-fields'
+import type { ConnectionForm } from '../connection-form'
+import { getFoundDatabase, getMissing } from '../connection-form'
+import { getEngineFields, getFieldNoun } from '../engine-fields'
 import { Footnote } from './footnote'
 
 const FIX_NOTES: Record<GuessFix, string> = {

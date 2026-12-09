@@ -5,7 +5,7 @@ import { Form, useAppForm } from '@tamery/ui/components/tanstack-form'
 import { useMutation } from '@tanstack/react-query'
 import { z } from 'zod'
 
-import { authClient } from '~/lib/auth'
+import { authClient } from '~/core/auth/auth'
 
 const schema = z.custom<{ name: string }>().and(
   z.object({

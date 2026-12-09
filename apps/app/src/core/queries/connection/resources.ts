@@ -13,8 +13,8 @@ import { getCollections, mutateOffline } from '~/core/collections'
 import type { Connection } from '~/core/connection/sync'
 import { duckdbCatalog } from '~/core/queries/shared/duckdb-catalog'
 import { connectionToQueryParams, createQuery } from '~/core/runtime/query'
+import { runtime } from '~/core/runtime/runtime'
 import { isViewOnly } from '~/core/workspace/utils'
-import { runtime } from '~/lib/runtime'
 
 const MONGODB_SYSTEM_DATABASES = new Set(['admin', 'config', 'local'])
 

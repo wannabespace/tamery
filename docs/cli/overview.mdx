@@ -1,11 +1,11 @@
 ---
 title: 'Tamery CLI'
 sidebarTitle: 'Overview'
-description: "Run the web app's queries on your own computer with tamery machine: localhost, private networks, SQLite and DuckDB files, and connections whose password stays with you."
+description: "Run the web app's queries on your own computer with tamery machine."
 keywords: ['command line', 'terminal', 'local proxy', 'headless']
 ---
 
-`tamery machine` turns the computer it runs on into a machine: a place where the web app, or the desktop app on another computer, runs your connections. Use it for a database on localhost or a private network, a SQLite or DuckDB file, or a connection whose password Tamery's server doesn't have. The desktop app doesn't need it for its own computer: it already runs queries there.
+`tamery machine` lets the web app, or the desktop app on another computer, run your connections on the computer it runs on. Use it for a database on localhost or a private network, a SQLite or DuckDB file, or a password Tamery's server doesn't have. The desktop app already runs queries on its own computer.
 
 ## Install
 
@@ -21,126 +21,112 @@ On Windows, in PowerShell:
 irm https://tamery.app/cli/install.ps1 | iex
 ```
 
-The script puts `tamery` in `~/.tamery/bin`, adds that folder to your `PATH`, and prints the command to run next. To install a specific version, set `TAMERY_VERSION`, for example `TAMERY_VERSION=1.2.0`.
+The script installs `tamery` in `~/.tamery/bin` and adds it to your `PATH`. For a specific version, set `TAMERY_VERSION`, such as `TAMERY_VERSION=1.2.0`. With Node.js, `npm i -g tamery` works too, as do pnpm and Bun.
 
-If you have Node.js, npm works too, and so do pnpm and Bun:
-
-```bash
-npm i -g tamery
-```
-
-The CLI runs on macOS (Apple silicon and Intel), Linux (x64 and arm64), and Windows (x64 and arm64). It needs neither Node.js nor any other runtime. On Alpine and other musl-based Linux, install `libstdc++` first, for example `apk add libstdc++`.
+It runs on macOS (Apple silicon and Intel), Linux and Windows (x64 and arm64), with no runtime needed. On Alpine and other musl-based Linux, install `libstdc++` first.
 
 ## Run the machine
 
-1. Start the machine:
+1. Run `tamery machine`. The first time, sign in in the browser with your web app account. The machine then appears under **Settings → Machines**.
+2. Choose it under a connection's **Runs on**, or click **Connect** next to it in **Settings → Machines**.
+3. If the codes in the app and the terminal match, select **Yes** in the terminal and press **Enter**. This lets the browser run connections on that computer, with its files, SSH keys and credentials. No answer within 2 minutes counts as **No**.
 
-   ```bash
-   tamery machine
-   ```
-
-   The first time, it opens the browser so you can sign in with the account you use in the web app. It then lists itself under **Settings → Machines** in every app signed in to your account, and opens that page.
-
-2. Choose the machine under a connection's **Runs on**, or click **Connect** next to it in **Settings → Machines**. Tamery tries each address the machine listens at and uses the first one this browser reaches.
-
-3. The app and the terminal running `tamery machine` both show a code. If they match, select **Yes** in the terminal and press **Enter**. This lets the browser run your connections on that computer, including ones that use its files, SSH keys or credentials. **No** is selected first, and no answer within 2 minutes counts as no.
-
-Connections run only on machines your account lists, so the machine must be signed in to the same account.
+The machine accepts only browsers signed in to its account.
 
 ## Choose where a connection runs
 
-While there is more than one place to run it, each connection has a **Runs on** choice, in its form, in its **⋯** menu on the connections page, and under the computer or cloud icon at the top of the window while it's open: **Tamery Cloud** in the web app, **This computer** in the desktop app, or one of your machines. The desktop app also offers **Tamery Cloud** for a connection the web app can reach: synced as **Full**, with a public host and no SSH tunnel. Use it when your database only lets in [the cloud proxy's addresses](/connections/security#cloud-proxy-ip-addresses), for example. Picking a database a machine found sets it to that machine. In the web app, a new connection Tamery Cloud can't reach (a local or private host, an SSH tunnel, or a sync other than **Full**) or one to a SQLite or DuckDB file starts on the machine this browser is connected to that was online most recently. A change applies from the next run: every statement of a run that already started runs where it started. The choice is yours alone: in a shared workspace, every member picks where the connection runs for them, from the menu or the icon if they can't edit it, so nobody's queries go through your computer.
+Each connection has a **Runs on** choice in its form, its **⋯** menu, and the computer or cloud icon at the top of the window: **Tamery Cloud** in the web app, **This computer** in the desktop app, or one of your machines.
 
-While a connection that runs on a machine is open, the computer icon also shows the machine's state: a green dot while it answers, red within 10 seconds of it stopping. Hover it for the reason.
+- The desktop app offers **Tamery Cloud** for a **Full** sync connection with a public host and no SSH tunnel, for example when your database only allows [the cloud proxy's addresses](/connections/security#cloud-proxy-ip-addresses).
+- A database a machine found runs on that machine.
+- In the web app, a new connection Tamery Cloud can't reach (local or private host, SSH tunnel, sync other than **Full**, SQLite or DuckDB file) starts on the most recently online machine this browser is connected to.
+- A change applies from the next run.
+- The choice is per member: in a shared workspace, nobody's queries go through your computer.
 
-If the machine stops, that connection's queries fail until you start it again. They never move to Tamery's cloud proxy on their own. To use the cloud proxy instead, for example while that computer is off, set **Runs on** back to **Tamery Cloud**. That works only for a connection the cloud proxy can reach: a public host, no SSH tunnel, and no files or credentials from that computer. It then connects from [the cloud proxy's addresses](/connections/security#cloud-proxy-ip-addresses).
+The computer icon shows the machine's state: green while it answers, red within 10 seconds of it stopping. Hover it for the reason.
 
-Every machine in your account is listed there, connected or not. Picking one this browser isn't connected to yet connects it, with the same code check. Opening a connection whose machine you picked on another device asks you to connect it first.
+If the machine stops, its connections' queries fail; they never move to the cloud on their own. To use the cloud proxy instead, set **Runs on** to **Tamery Cloud**. That works only for a public host with no SSH tunnel and no files or credentials from that computer.
 
-The machine accepts only browsers signed in to the same account as the machine.
+Picking a machine this browser isn't connected to connects it, with the same code check. Until then, the connection's **⋯** menu shows **Not connected to this app** under **Runs on**; click **Connect** there.
 
 ## Your machines
 
-**Settings → Machines** lists every machine signed in to your account, whether it's running, and which ones this browser is connected to. A browser can be connected to several machines at once. An allowed browser stays allowed when the machine restarts.
+**Settings → Machines** lists your machines, whether each is running, and which ones this browser is connected to. A browser can connect to several, and stays allowed when a machine restarts.
 
-**Disconnect** makes the machine forget this browser, and so does signing out. The trash button asks first, then removes a machine from your account and disconnects it; a machine that still runs shows up again. Other open tabs and devices disconnect from it too. Connections set to run on a removed machine keep that choice and wait for it, until you pick another place under **Runs on**. To disconnect every browser at once, run [`tamery machine unpair-all`](/cli/commands#tamery-machine-unpair-all). [`tamery logout`](/cli/commands#tamery-logout) removes the machine from your account.
+- **Disconnect**, or signing out, makes the machine forget this browser.
+- The trash button removes a machine from your account and disconnects every tab and device. A machine that still runs shows up again. Connections set to run on it wait until you pick another **Runs on**.
+- [`tamery machine unpair-all`](/cli/commands#tamery-machine-unpair-all) disconnects every browser. [`tamery logout`](/cli/commands#tamery-logout) removes the machine from your account.
 
 ## The desktop app as a machine
 
-The desktop app is a machine too, with no CLI. Once you sign in, it lists the computer in your account as `<hostname> (desktop app)`, listening at `http://127.0.0.1:26382`, and keeps serving while Tamery runs, even with every window closed. On Windows and Linux, Tamery keeps running after its last window closes only while the [MCP server](/mcp/overview) is on, from the system tray. **Settings → Machines** shows it as **This computer** under **Your machines**. To stop it, click **Turn off** there. It stays off, also after you sign out and in again, until you click **Turn on**.
+The desktop app is a machine too, without the CLI. Once you sign in, it appears as `<hostname> (desktop app)` at `http://127.0.0.1:26382`, and in **Settings → Machines** as **This computer**. It serves while Tamery runs, even with every window closed; on Windows and Linux, only while the [MCP server](/mcp/overview) is on. **Turn off** stops it until you click **Turn on**.
 
-When a browser connects to it, the desktop app asks in a dialog whether to allow it, with the same code the browser shows. **Don't Allow** is the default. If Tamery has no window, not even one it opened in the background for an agent, the request is declined: open the desktop app and connect again.
+When a browser connects, a dialog asks whether to allow it, with the same code. **Don't Allow** is the default. If Tamery has no window, the request is declined: open the app and connect again. To reach it from another computer, [give it an address](/cli/remote).
 
-Browsers on the same computer connect directly. To reach it from another computer, [give it an address](/cli/remote).
+To run a connection here from your other devices, pick this machine under **Runs on** there. Here it shows as **This computer**.
 
-On this computer, **Runs on** shows a connection that another device runs on this machine as **This computer**. To run a connection here from your other devices, pick this machine under **Runs on** there, then leave it as **This computer** here.
-
-The machine signs in with the desktop app's account and keeps its own copy of the secrets browsers send it, encrypted with a key in the system keychain. Signing out stops it, removes it from your account, and forgets the browsers it allowed and its address for your other computers.
+Its secrets are encrypted with a key in the system keychain. Signing out stops it, removes it from your account, and forgets the browsers it allowed and its address.
 
 ## Without a browser or terminal
 
-On a server without a browser, open the sign-in link that `tamery machine` prints on your own computer. Then click **Connect** next to it in **Settings → Machines**. To reach it from another computer, see [Reach a machine on another computer](/cli/remote).
-
-When the machine runs without a terminal to ask in, such as a service or a container, answer with [`tamery machine approve`](/cli/commands#tamery-machine-approve).
+On a server without a browser, open the sign-in link `tamery machine` prints on your own computer, then click **Connect** in **Settings → Machines**. Without a terminal, such as in a service or container, answer with [`tamery machine approve`](/cli/commands#tamery-machine-approve). To reach it from another computer, see [Reach a machine on another computer](/cli/remote).
 
 ## Which connections it runs
 
-The machine runs only the connections saved in your account.
+The machine runs only connections saved in your account, so save a new one before trying it.
 
-| Sync type | On the machine |
-| --- | --- |
-| **Full** | Runs right away. |
-| **No password** | Asks once for the password and the other secrets that don't sync. |
-| **Metadata only** | Asks once for the server details. |
+| Sync type         | On the machine                                |
+| ----------------- | --------------------------------------------- |
+| **Full**          | Runs right away.                              |
+| **No password**   | Asks once for the password and other secrets. |
+| **Metadata only** | Asks once for the server details.             |
 
-Some connections use this computer's files or credentials: a SQLite or DuckDB file, a certificate file (such as `sslkey` or `tlsCAFile`), an SSH tunnel, or a MongoDB login with the computer's AWS, OIDC or Kerberos credentials. The machine runs them only once you allow them:
+A connection that uses this computer's files or credentials (a SQLite or DuckDB file, a certificate file such as `sslkey`, an SSH tunnel, or a MongoDB login with AWS, OIDC or Kerberos) runs only once you allow it. One saved in this browser is already allowed.
 
-- **Saved in this browser:** already allowed.
-- **Saved by someone else:** click **Allow** on **Allow this connection on the machine**.
-- **Edited since you allowed it,** in anything but the database name and secrets: allow it again. A teammate can't point the machine at your files or credentials.
+For one saved by someone else, click **Allow** on **Allow this connection on the machine**. After an edit to anything but the database name and secrets, allow it again.
 
-To try a new connection while paired, save it first. Only saved connections run on the machine.
+- File paths, `~/` included, are on the machine's computer. It never opens app data folders (such as `~/Library`, `AppData` or dot folders in your home folder) or anything but regular files.
+- A MongoDB login with the computer's AWS, OIDC or Kerberos credentials works only for MongoDB Atlas. Open other such connections in the desktop app.
+- The first DuckDB file downloads DuckDB once. A DuckDB query reads only its own file.
+- SSH tunnels use that computer's SSH keys, agent and `~/.ssh/config`. For an unknown host, the web app shows its fingerprint: **Trust and Connect** adds it to `~/.ssh/known_hosts`.
+- A query fails after about 4 minutes.
 
-SQLite and DuckDB paths, `~/` included, point to files on the machine's computer. The machine doesn't open files in app data folders, such as `~/Library`, `AppData` or a folder in your home folder whose name starts with a dot, where browsers and other apps keep cookies and keys. It opens only regular files, never a device, pipe or folder, also for certificate and SSH key paths. A MongoDB login with the computer's AWS, OIDC or Kerberos credentials runs on the machine only for MongoDB Atlas, over TLS that checks the certificate against the system's authorities. Open other connections like these in the desktop app. The first DuckDB file downloads DuckDB for the machine, once. A DuckDB query through the machine reads only its own file, never other files or URLs. SSH tunnels open there too, with its SSH keys, agent and `~/.ssh/config`. When an SSH host isn't in that computer's `known_hosts`, the web app shows its key fingerprint and asks whether to trust it. **Trust and Connect** adds it to `~/.ssh/known_hosts` on the machine's computer, and **Cancel** doesn't connect.
+The machine has the rights of the system user that runs it. On a shared server, run it as a user with no more access than it needs.
 
-The machine reaches databases and files with the rights of the system user that runs it. On a shared server, run it as a user with no more access than it needs.
+**New connection** lists databases the machine finds: running Docker containers, and connections saved in DBeaver, TablePlus, DataGrip, pgAdmin, `pg_service.conf`, `.pgpass` or `my.cnf`.
 
-A query that runs longer than about 4 minutes fails.
+A saved password for a database on that computer, without an SSH tunnel, stays on the machine, so other places may ask for it. For a database elsewhere, or a password in the macOS Keychain, type the password.
 
-The machine also tells the web app what that computer has, as the desktop app does for its own:
-
-- **New connection** lists the databases it finds there: running Docker containers, and connections saved in DBeaver, TablePlus, DataGrip, pgAdmin, `pg_service.conf`, `.pgpass` or `my.cnf`. Picking one fills the form. A password saved with it for a database on that computer, without an SSH tunnel, never reaches the browser: the machine keeps it for the connection you save and uses it for every app you allowed on that machine. The password never leaves that machine, so another place that can run the connection may ask you for it. For a database elsewhere, such as a server behind a VPN, or a password kept in the macOS Keychain, type the password.
-- The [AI chat](/features/ai-assistant#mentions-and-commands)'s **/** menu lists your agent skills and commands from that computer's home folder.
+The [AI chat](/features/ai-assistant#mentions-and-commands)'s **/** menu lists agent skills and commands from that computer's home folder.
 
 ## Manage connections
 
-`tamery connection` creates, updates and deletes the connections in your account from the terminal. Changes show up in the app like changes made there. A connection you create with the CLI keeps its details on that computer, so once its **Runs on** names that computer's machine, it runs there without any more questions. A **Metadata only** one is the exception in the web app: each browser asks for its server details once, as for any **Metadata only** connection. [CLI commands](/cli/commands#tamery-connection-create) lists the flags.
+`tamery connection` creates, updates and deletes connections in your account ([flags](/cli/commands#tamery-connection-create)). A connection created there keeps its details on that computer, so its machine runs it without asking. In the web app, a **Metadata only** one still asks each browser once for its server details.
 
-In a script, without a terminal, `tamery connection` and `tamery query` never start signing in: they fail with **Not signed in** instead, so run `tamery login` on that computer first.
+[`tamery query`](/cli/commands#tamery-query) runs a statement and prints the rows as a table, JSON or CSV. It only reads unless you pass `--write`.
 
-`tamery query` runs a statement on a connection from the terminal and prints the rows as a table, JSON or CSV. It only reads unless you pass `--write`, so it suits scripts and coding agents that run shell commands. See [tamery query](/cli/commands#tamery-query).
+Without a terminal, both fail with **Not signed in**: run `tamery login` first.
 
 ## Where secrets are stored
 
-If this browser already has the secrets the machine needs, it sends them on its own. Otherwise the web app opens the connection form on the missing fields. What you enter is saved in this browser and sent to the machine once.
+This browser sends the secrets it has. Otherwise the connection form opens on the missing fields; what you enter is saved in this browser and sent to the machine once.
 
-The machine encrypts secrets with a key in the system keychain: the macOS Keychain, Windows Credential Manager, or the Secret Service on Linux. A Linux server often has no keychain. There the key goes into `~/.config/tamery/machine.key`, readable only by your user, and the machine warns on every start that file permissions are all that protect it. A computer you sign in to over SSH keeps the key in that file too, since a keychain prompt there would open on its own screen, where you can't answer it. Set `TAMERY_CONFIG_DIR` to keep these files somewhere other than `~/.config/tamery`.
+The machine encrypts secrets with a key in the macOS Keychain, Windows Credential Manager or Linux Secret Service. Without a keychain, or over SSH, the key goes in `~/.config/tamery/machine.key`, readable only by your user, and the machine warns on every start. Set `TAMERY_CONFIG_DIR` to use another folder.
 
-If Tamery's servers can't be reached, connections the machine ran since it started keep working, and so do connections whose details you entered or allowed on it. After a restart, other connections wait for the servers.
+If Tamery's servers are down, connections the machine ran since it started, and ones whose details you entered or allowed on it, keep working.
 
 ## Usage data
 
-The CLI sends usage events to Tamery once you sign in, linked to your account, like the app does: signing in and out, starting the machine and answering its questions, updates, and the `tamery connection` and `tamery query` commands. They carry the engine, the sync type, counts and whether a command worked, never names, connection strings, SQL or data. To turn them off, set `DO_NOT_TRACK=1`.
+Once you sign in, the CLI sends usage events linked to your account: signing in and out, the machine and its questions, updates, and `tamery connection` and `tamery query`. They carry the engine, sync type, counts and success, never names, connection strings, SQL or data. Set `DO_NOT_TRACK=1` to turn them off.
 
 ## Browser support
 
 | Browser | Support |
 | --- | --- |
-| Chrome, Edge, Brave, Arc | Supported. The first **Connect** asks for permission to access devices on your local network. Allow it. |
-| Firefox | Supported, with the same local network prompt. |
-| Safari | Can't reach `http://127.0.0.1`. Use the desktop app, or give the machine an [HTTPS address](/cli/remote). |
+| Chrome, Edge, Brave, Arc, Firefox | Supported. Allow local network access on the first **Connect**. |
+| Safari | Can't reach `http://127.0.0.1`. Use the desktop app or an [HTTPS address](/cli/remote). |
 
-If you blocked the prompt, allow local network access for the web app in the browser's site settings and reload.
+If you blocked the prompt, allow local network access in the browser's site settings and reload.
 
 ## Update
 
@@ -148,9 +134,7 @@ If you blocked the prompt, allow local network access for the web app in the bro
 tamery update
 ```
 
-Then restart the machine. `tamery update` installs the latest version the same way you installed the CLI. [CLI commands](/cli/commands#tamery-update) covers what it does when something is in the way.
-
-When it starts, `tamery machine` checks for a newer version and tells you to run `tamery update` when there is one. **Settings → Machines** shows the update too. When the web app needs a newer machine, it stops sending queries to it and shows the update there. When the app and the machine run versions too far apart to talk, queries fail with **runs another version of Tamery**: update both. When Tamery's servers no longer work with your CLI, its commands say **This version of Tamery is out of date** until you run `tamery update`.
+Then restart the machine. `tamery machine` and **Settings → Machines** tell you when an update is out. When the app needs a newer machine, or queries fail with **runs another version of Tamery**, update both. **This version of Tamery is out of date** means run `tamery update`.
 
 <Cards>
   <Card href="/cli/commands" />

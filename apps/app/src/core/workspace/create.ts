@@ -1,7 +1,7 @@
 import { Effect } from 'effect'
 
+import { ApiClient } from '~/core/api/api'
 import { getCollections } from '~/core/collections'
-import { ApiClient } from '~/lib/api'
 
 import { workspaceSelection } from './utils'
 

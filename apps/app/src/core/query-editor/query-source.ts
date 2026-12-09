@@ -23,15 +23,14 @@ import type { editor } from 'monaco-editor'
 import { createStore } from 'seitu'
 import { toast } from 'sonner'
 
+import { ApiClient } from '~/core/api/api'
+import { queryClient } from '~/core/api/query-client'
 import type { ConnectionResource } from '~/core/connection/sync'
 import { resourceEnumsQueryOptions } from '~/core/queries/enums/list'
 import { resourceTableColumnsQueryOptions } from '~/core/queries/tables/columns'
 import { resourceTablesAndSchemasQueryOptions } from '~/core/queries/tables/list'
-import { schemaNotes } from '~/core/schema-notes/notes'
+import { runtime } from '~/core/runtime/runtime'
 import { isCompletionLimitReached, usageQueryOptions } from '~/core/user/usage'
-import { ApiClient } from '~/lib/api'
-import { queryClient } from '~/lib/query-client'
-import { runtime } from '~/lib/runtime'
 import { appStore } from '~/store'
 
 const completionRefusalStore = createStore({ paused: false, told: false })
@@ -118,12 +117,9 @@ const querySourceFor = (
     catalog,
     complete: (input, signal) =>
       runtime.runPromise(
-        schemaNotes.inContext(input.context, connectionResource.id).pipe(
-          Effect.andThen((context) =>
-            Effect.andThen(ApiClient, (api) =>
-              api.CompleteQuery({ ...input, context, type: connectionType })
-            )
-          ),
+        Effect.andThen(ApiClient, (api) =>
+          api.CompleteQuery({ ...input, type: connectionType })
+        ).pipe(
           Effect.tapError((failure) => {
             if (
               !Predicate.isTagged(failure, 'AiBudgetSpent') &&

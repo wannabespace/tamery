@@ -4,8 +4,8 @@ import { chats, connections, connectionsResources } from '@tamery/db/schema'
 import { eq } from 'drizzle-orm'
 import { Context, Effect, Layer } from 'effect'
 
-import { Emails } from '~/lib/resend'
 import { Db } from '~/platform/db'
+import { Emails } from '~/platform/emails'
 
 import { Credits } from './credits'
 

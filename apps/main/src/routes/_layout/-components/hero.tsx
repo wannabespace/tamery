@@ -6,12 +6,12 @@ import {
 import { HugeiconsIcon } from '@hugeicons/react'
 import { SOCIAL_LINKS } from '@tamery/shared/constants'
 import { MeshBackground } from '@tamery/ui/components/custom/mesh-background'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import { useQuery } from '@tanstack/react-query'
 import { motion, useReducedMotion, useScroll, useTransform } from 'motion/react'
 import { Fragment } from 'react'
 
-import { userCountQueryOptions } from '~/lib/api'
+import { userCountQueryOptions } from '~/core/api'
 
 import { GetStartedButtons } from './get-started-buttons'
 import { Showcase } from './showcase/showcase'

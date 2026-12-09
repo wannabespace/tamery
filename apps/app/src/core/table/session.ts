@@ -5,7 +5,7 @@ import { memoize } from 'memoza'
 import { createContext, use } from 'react'
 import { createStore } from 'seitu'
 
-import { posthog } from '~/lib/posthog'
+import { posthog } from '~/core/analytics/posthog'
 
 export type PrimaryKeys = Record<string, unknown>
 

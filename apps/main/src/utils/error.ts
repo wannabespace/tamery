@@ -4,12 +4,12 @@ import {
 } from '@tamery/shared/constants'
 import { Unauthorized } from '@tamery/shared/errors/http'
 import { UPDATE_REQUIRED_MESSAGE } from '@tamery/shared/rpc'
-import { Predicate } from 'effect'
+import { Predicate, Schema } from 'effect'
 import { RpcClientError } from 'effect/rpc'
 import { toast } from 'sonner'
 
-import { authClient } from '~/lib/auth'
-import { posthog } from '~/lib/posthog'
+import { authClient } from '~/core/auth'
+import { posthog } from '~/core/posthog'
 
 // WARN(contract): Better Auth's `throw: true` error carries only the HTTP status as its message; the server's own message is in `error.error`.
 const getErrorMessage = (error: unknown) =>
@@ -43,6 +43,11 @@ export const handleError = async (error: unknown) => {
           error.reason._tag === 'HttpError' &&
           error.reason.kind === 'TransportError')
       : false
+
+  if (Schema.isSchemaError(error)) {
+    handleUpdateRequired()
+    return
+  }
 
   if (shouldIgnoreError) {
     return

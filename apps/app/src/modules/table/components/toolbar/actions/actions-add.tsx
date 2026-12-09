@@ -18,13 +18,13 @@ import {
   TooltipTrigger,
 } from '@tamery/ui/components/tooltip'
 
+import { posthog } from '~/core/analytics/posthog'
 import { useObjectNames } from '~/core/catalog/names'
 import { useTableSessionStore } from '~/core/table/session'
-import { posthog } from '~/lib/posthog'
 
-import { useTableColumnsContext } from '../../../lib/columns'
-import { stageRow } from '../../../lib/staged-edits'
-import { columnView, useTablePageStore } from '../../../lib/store'
+import { useTableColumnsContext } from '../../../columns'
+import { stageRow } from '../../../staged-edits'
+import { columnView, useTablePageStore } from '../../../store'
 
 export const ActionsAdd = ({
   onAddColumn,

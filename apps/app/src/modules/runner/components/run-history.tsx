@@ -16,16 +16,16 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@tamery/ui/components/popover'
-import { cn } from '@tamery/ui/lib/utils'
+import { cn } from '@tamery/ui/utils/cn'
 import { formatDistanceToNowStrict } from 'date-fns'
 import { useState } from 'react'
 import { useSubscription } from 'seitu/react'
 
 import { useTabContext } from '~/core/connection/route'
 
-import { useRunnerActions } from '../lib/actions'
-import { runHistory } from '../lib/history'
-import { appendQuery, useRunnerPageStore } from '../lib/store'
+import { useRunnerActions } from '../actions'
+import { runHistory } from '../history'
+import { appendQuery, useRunnerPageStore } from '../store'
 import { ActionItem, ListEmpty, PopoverCommand } from './popover-list'
 
 export const RunHistoryButton = () => {

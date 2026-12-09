@@ -8,11 +8,11 @@ import type { ErrorComponentProps } from '@tanstack/react-router'
 import { useNavigate } from '@tanstack/react-router'
 import { useEffect } from 'react'
 
+import { posthog } from '~/core/analytics/posthog'
+import { failedAttempt } from '~/core/api/failed-attempt'
 import { useDiagnosis } from '~/core/connection/diagnosis'
 import { useConnectionContext } from '~/core/connection/route'
 import { useGoBack } from '~/hooks/use-go-back'
-import { failedAttempt } from '~/lib/failed-attempt'
-import { posthog } from '~/lib/posthog'
 
 export const ConnectionFailure = ({
   error: thrown,

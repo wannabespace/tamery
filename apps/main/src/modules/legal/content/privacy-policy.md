@@ -13,7 +13,7 @@ Tamery ("we," "our," "us"), owned by Wannabe Space, LLC, a Delaware limited liab
 
 ### Workspace Data
 
-Your workspaces, their members and the emails you invite, saved queries, schema notes, the names of your safe storage entries and their encrypted values, shares, paired machines, and your AI provider keys and endpoint addresses. Saved SQL, schema notes, safe storage values and AI provider keys are encrypted on our servers.
+Your workspaces, their members and the emails you invite, saved queries, your AI memory, the names of your safe storage entries and their encrypted values, shares, paired machines, and your AI provider keys and endpoint addresses. Saved SQL, AI memory, safe storage values and AI provider keys are encrypted on our servers.
 
 ### MCP Servers
 
@@ -29,7 +29,7 @@ AI conversation history is stored both locally on your device and synced to our 
 
 ### Analytics
 
-Usage events collected via PostHog (EU servers), linked to your account's ID, email and name. Events carry counts and categories only, never passwords, connection strings, query text or database contents. In the app, session recording is on by default; it masks what you type and the parts of the screen that show your data and names. You can turn off the app's usage events, error reports and session recording on a device under **Settings → General**. The command-line tool (`tamery`) sends usage events too, without session recording, and sends none while the `DO_NOT_TRACK` environment variable is set.
+Usage events collected via PostHog (EU servers), linked to your account's ID, email and name. Events carry counts and categories only, never passwords, connection strings, query text or database contents. In the app, session recording is on by default; it masks what you type and the parts of the screen that show your data and names. You can turn off the app's usage events, error reports and session recording on a device under **Settings → General**. When our server fails to handle one of your requests, it sends an error report to PostHog linked to your account's ID, with secrets removed from it; that setting does not cover these. The command-line tool (`tamery`) sends usage events too, without session recording, and sends none while the `DO_NOT_TRACK` environment variable is set.
 
 ### Our Website
 
@@ -37,14 +37,14 @@ Our website sends page views and account actions (such as sign-in, downloads and
 
 ## 3. What We Do Not Store
 
-- **Your database contents** (rows, query results, table data), except what an AI chat keeps: the results it read or you ran in it, its summaries, and the schema notes it saved (see Chat History). On desktop and on a machine, queries run directly between that computer and your database, unless the connection's **Runs on** is **Tamery Cloud**. In the web app without a machine, for a connection that runs on Tamery Cloud, and for a share you create, Tamery's cloud proxy runs the query and returns its results; a share's results are cached in memory for a short time.
+- **Your database contents** (rows, query results, table data), except what an AI chat keeps: the results it read or you ran in it, its summaries, and what it saved to your AI memory (see Chat History). On desktop and on a machine, queries run directly between that computer and your database, unless the connection's **Runs on** is **Tamery Cloud**. In the web app without a machine, for a connection that runs on Tamery Cloud, and for a share you create, Tamery's cloud proxy runs the query and returns its results; a share's results are cached in memory for a short time.
 - **Unencrypted credentials**: we do not store connection passwords in plain text.
 
 ## 4. What We Send to AI Providers
 
 AI features send an AI provider the data the task needs, including:
 
-- **AI chat**: your messages and attached files, your database schema, your schema notes, and the results of the read-only queries the agent runs on its own to answer you (at most 200 rows and about 60 KB per query). Depending on what you ask, the agent also reads and sends the SQL of your saved queries, the names and engines of your connections, your other chats, a column's most frequent values, query plans, the results of changes you run and of SQL you run from the chat, rows from your other connections, and the instructions of a local skill you invoke. A long chat is summarized, so the earlier messages and the rows in them are sent again for the summary.
+- **AI chat**: your messages and attached files, your database schema, your AI memory, and the results of the read-only queries the agent runs on its own to answer you (at most 200 rows and about 60 KB per query). Depending on what you ask, the agent also reads and sends the SQL of your saved queries, the names and engines of your connections, your other chats, a column's most frequent values, query plans, the results of changes you run and of SQL you run from the chat, rows from your other connections, and the instructions of a local skill you invoke. A long chat is summarized, so the earlier messages and the rows in them are sent again for the summary.
 - **Changes in Auto mode**: a change to your data or schema runs only after you click **Run**, or, in **Auto** approval mode, after a check sends the statement, your request and the agent's previous message to an AI model and judges that it does only what you asked. The check is an AI model and can be wrong.
 - **Query editor and table browser**: the editor's text, your request, attached screenshots and your database schema for AI edits, fixes and completions, plus the database's error message for fixes, which can contain values from your rows, and the table's columns for AI filters.
 - **Explain with AI**: connection diagnostics with identifiers and secrets removed.
@@ -66,21 +66,21 @@ Who receives it depends on who answers:
 
 ## 5. Third-Party Services
 
-| Service                        | Purpose                                     |
-| ------------------------------ | ------------------------------------------- |
-| OpenRouter                     | Routing AI requests to the model providers  |
-| AI model providers (see 4)     | AI-powered SQL generation and assistance    |
-| Mistral                        | Query editor completions                    |
-| Exa                            | Web search for AI features                  |
-| Apps whose MCP servers you add | Tool calls you run from the AI chat         |
-| Stripe                         | Subscription billing and payment processing |
-| PostHog (EU)                   | Usage analytics and session recording       |
-| OneDollarStats                 | Website traffic analytics (marketing site)  |
-| Resend                         | Transactional email and our contact list    |
-| ToDesktop                      | Desktop app downloads and updates           |
-| Google Cloud (Frankfurt)       | Hosting, database and file storage          |
-| Cloudflare                     | Network and TLS in front of our servers     |
-| Google OAuth, GitHub OAuth     | Social login                                |
+| Service | Purpose |
+| --- | --- |
+| OpenRouter | Routing AI requests to the model providers |
+| AI model providers (see 4) | AI-powered SQL generation and assistance |
+| Mistral | Query editor completions |
+| Exa | Web search for AI features |
+| Apps whose MCP servers you add | Tool calls you run from the AI chat |
+| Stripe | Subscription billing and payment processing |
+| PostHog (EU) | Usage analytics, error reports and session recording |
+| OneDollarStats | Website traffic analytics (marketing site) |
+| Resend | Transactional email and our contact list |
+| ToDesktop | Desktop app downloads and updates |
+| Google Cloud (Frankfurt) | Hosting, database and file storage |
+| Cloudflare | Network and TLS in front of our servers |
+| Google OAuth, GitHub OAuth | Social login |
 
 ## 6. Why We Use Your Data
 
@@ -133,6 +133,5 @@ We may update this policy. The date at the top shows the latest version, and we 
 
 - **In the app**: **Support** in the avatar menu, also to report a harmful, wrong or unexpected AI answer
 - **Email**: [hello@tamery.app](mailto:hello@tamery.app)
-- **Mail**: Wannabe Space, LLC, Mykhaila Maksymovycha 28D, Kyiv 03039, Ukraine
 - **X**: [@tamery_app](https://x.com/tamery_app)
 - **Website**: [https://tamery.app](https://tamery.app)

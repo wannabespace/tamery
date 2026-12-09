@@ -1,37 +1,25 @@
 import type {
-  AppMessagePart,
-  AppUIMessage,
-  ChatCompaction,
-} from '@tamery/ai/message'
+  ChatMessagePartRow,
+  ChatMessageRow,
+  ChatRow,
+} from '@tamery/api-contract/chat/schemas'
 import { persistedCollectionOptions } from '@tanstack/browser-db-sqlite-persistence'
 import { createCollection } from '@tanstack/react-db'
 import { Effect, Stream } from 'effect'
 
-import { ApiClient } from '~/lib/api'
-import { persistence } from '~/lib/database'
-import type { BaseTable } from '~/lib/sync'
-import { PERSISTED_SCHEMA_VERSION, syncCollectionOptions } from '~/lib/sync'
+import { ApiClient } from '~/core/api/api'
+import { persistence } from '~/core/storage/database'
+import type { SyncedRow } from '~/core/storage/sync'
+import {
+  PERSISTED_SCHEMA_VERSION,
+  syncCollectionOptions,
+} from '~/core/storage/sync'
 
-export interface Chat extends BaseTable {
-  compactAt: number | null
-  compaction: ChatCompaction | null
-  connectionResourceId: string
-  parentChatId: string | null
-  pinnedAt: Date | null
-  title: string | null
-}
+export type Chat = SyncedRow<typeof ChatRow>
 
-interface ChatMessage extends BaseTable {
-  chatId: string
-  role: AppUIMessage['role']
-  metadata: NonNullable<AppUIMessage['metadata']> | null
-}
+type ChatMessage = SyncedRow<typeof ChatMessageRow>
 
-interface ChatMessagePart extends BaseTable {
-  messageId: string
-  order: number
-  part: AppMessagePart
-}
+type ChatMessagePart = SyncedRow<typeof ChatMessagePartRow>
 
 export const createChatsCollection = () =>
   createCollection(
@@ -45,9 +33,9 @@ export const createChatsCollection = () =>
         mutations: {
           delete: (id) =>
             Effect.andThen(ApiClient, (api) => api.RemoveChat({ id })),
-          update: (id, { compactAt, pinnedAt, title }) =>
+          update: (id, { compactPercent, pinnedAt, title }) =>
             Effect.andThen(ApiClient, (api) =>
-              api.UpdateChat({ compactAt, id, pinnedAt, title })
+              api.UpdateChat({ compactPercent, id, pinnedAt, title })
             ),
         },
         sync: (rows) => Effect.andThen(ApiClient, (api) => api.SyncChats(rows)),

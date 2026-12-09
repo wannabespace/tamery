@@ -17,9 +17,9 @@ import { useEffect } from 'react'
 import type { Graph } from 'schema-dts'
 
 import { SEO } from '~/constants'
+import { authClient, sessionQueryOptions } from '~/core/auth'
+import { posthog } from '~/core/posthog'
 import { ErrorPage } from '~/error-page'
-import { authClient, sessionQueryOptions } from '~/lib/auth'
-import { posthog } from '~/lib/posthog'
 import { NotFoundPage } from '~/not-found-page'
 import { SITE_URL } from '~/utils/seo'
 

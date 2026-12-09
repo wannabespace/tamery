@@ -2,17 +2,16 @@ import { AI_QUERY_LIMITS } from '@tamery/ai/limits'
 import { catalogSummaryFor } from '@tamery/monaco/query-language'
 import type { ConnectionType } from '@tamery/shared/enums/connection-type'
 import { toError } from '@tamery/shared/utils'
-import { renderWithRoot } from '@tamery/ui/lib/render'
+import { renderWithRoot } from '@tamery/ui/utils/render'
 import { Effect, Fiber } from 'effect'
 import { editor as monacoEditor, Range } from 'monaco-editor'
 import type { RefObject } from 'react'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
-import { schemaNotes } from '~/core/schema-notes/notes'
-import { ApiClient } from '~/lib/api'
-import { posthog } from '~/lib/posthog'
-import { runtime } from '~/lib/runtime'
+import { posthog } from '~/core/analytics/posthog'
+import { ApiClient } from '~/core/api/api'
+import { runtime } from '~/core/runtime/runtime'
 
 import { AiEditZone } from './runner-ai-edit-zone'
 import type { Phase } from './runner-ai-edit-zone'
@@ -20,11 +19,9 @@ import type { Phase } from './runner-ai-edit-zone'
 const CARD_HEIGHT = 32
 const SHADOW_ROOM = 12
 export const useAiEdit = ({
-  connectionResourceId,
   connectionType,
   editorRef,
 }: {
-  connectionResourceId: string
   connectionType: ConnectionType
   editorRef: RefObject<monacoEditor.IStandaloneCodeEditor | null>
 }) => {
@@ -172,9 +169,6 @@ export const useAiEdit = ({
         catch: toError,
         try: () => catalogSummaryFor(model, original),
       }).pipe(
-        Effect.andThen((summary) =>
-          schemaNotes.inContext(summary, connectionResourceId)
-        ),
         Effect.andThen((context) =>
           call({
             context,
