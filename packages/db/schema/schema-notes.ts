@@ -6,6 +6,7 @@ import { encryptedText } from '../utils'
 import { users } from './auth'
 import { connectionsResources } from './connections'
 
+// WARN(contract): Nothing reads it since AI memory replaced schema notes; it stays until a later migration drops it (#1172), so a rollback still finds it.
 export const schemaNotes = d.snakeCase.table(
   'schema_notes',
   {

@@ -1,6 +1,7 @@
 import { env } from '@tamery/db/env'
 import {
   aiKeys,
+  aiMemories,
   aiProviders,
   chats,
   chatsMessages,
@@ -21,6 +22,7 @@ export const ENCRYPTION_SECRET_COLUMNS: EncryptedColumn[] = [
   { cipher: queries.query, id: queries.id },
   { cipher: schemaNotes.note, id: schemaNotes.id },
   { cipher: aiKeys.key, id: aiKeys.id },
+  { cipher: aiMemories.memory, id: aiMemories.id },
   { cipher: aiProviders.key, id: aiProviders.id },
   { cipher: aiProviders.baseUrl, id: aiProviders.id },
   { cipher: aiProviders.name, id: aiProviders.id },

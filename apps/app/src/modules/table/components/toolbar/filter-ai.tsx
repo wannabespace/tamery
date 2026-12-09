@@ -14,8 +14,6 @@ import { rpc } from '~/core/api/rpc'
 import { getCapabilities } from '~/core/catalog/capabilities'
 import { useConnectionContext } from '~/core/connection/route'
 import { resourceEnumsQueryOptions } from '~/core/queries/enums/list'
-import { runtime } from '~/core/runtime/runtime'
-import { schemaNotes } from '~/core/schema-notes/notes'
 import { checkOrUpgrade, usePermissions } from '~/core/user/permissions'
 import { usageQueryOptions } from '~/core/user/usage'
 import { useIsOnline } from '~/store'
@@ -92,7 +90,7 @@ export const useFilterAi = ({
     reset,
   } = useMutation({
     meta: { event: 'ai_filter_generated' },
-    mutationFn: async ({
+    mutationFn: ({
       context,
       prompt,
     }: {
@@ -102,12 +100,7 @@ export const useFilterAi = ({
     }) => {
       requestRef.current = new AbortController()
       return rpc.GenerateFilters.call(
-        {
-          context: await runtime.runPromise(
-            schemaNotes.inContext(context, connectionResource.id)
-          ),
-          prompt,
-        },
+        { context, prompt },
         { signal: requestRef.current.signal }
       )
     },

@@ -5,13 +5,11 @@ import {
 
 import { posthog } from '~/core/analytics/posthog'
 import { authClient } from '~/core/auth/auth'
-import { useChatModels } from '~/modules/chat/model/chat-models'
 
 import { CompactAtField } from './compact-at-field'
 
 export const ChatCompaction = () => {
   const { data: session } = authClient.useSession()
-  const { data: models } = useChatModels()
   if (!session) {
     return null
   }
@@ -20,16 +18,15 @@ export const ChatCompaction = () => {
     <SettingsGroup title="Chats">
       <SettingsRow
         title="Compact at"
-        description="Tokens at which a chat summarizes its earlier messages. Empty uses 80% of the model's window."
+        description="Share of the model's window at which a chat summarizes its earlier messages, from 10% to 80%. Empty uses 80%."
       >
         <CompactAtField
-          className="w-56"
-          max={models?.maxCompactAt}
-          defaultValue={session.user.chatCompactAt ?? null}
+          className="w-28"
+          defaultValue={session.user.chatCompactPercent ?? null}
           placeholder="Default"
           onCommit={async (next) => {
             const { error } = await authClient.updateUser({
-              chatCompactAt: next,
+              chatCompactPercent: next,
             })
             posthog.capture('ai_compact_at_default_set', {
               custom: next !== null,
