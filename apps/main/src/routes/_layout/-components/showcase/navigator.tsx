@@ -140,7 +140,10 @@ export const Navigator = ({
   chatTitle: string
   tab: ShowcaseTab
 }) => (
-  <div className="text-foreground flex h-full w-52 shrink-0 flex-col pr-1.5">
+  <div
+    inert
+    className="text-foreground flex h-full w-52 shrink-0 flex-col pr-1.5"
+  >
     <div className="flex h-8 shrink-0 items-center pl-2">
       <Button variant="heading" size="sm">
         {SECTIONS[tab]}
